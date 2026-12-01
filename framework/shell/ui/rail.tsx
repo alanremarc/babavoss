@@ -212,9 +212,11 @@ function Entry({
       data-open={open || undefined}
       className={cn(
         "group/tab relative flex shrink-0 cursor-pointer items-center rounded-full text-muted-foreground outline-none hover:bg-foreground/6 hover:text-foreground focus-visible:bg-foreground/6 focus-visible:text-foreground focus-visible:ring-2 focus-visible:ring-ring/60 data-[active]:bg-foreground/11 data-[active]:text-foreground data-[open]:bg-foreground/11 data-[open]:text-foreground [&_svg:not([class*='size-'])]:size-3.5",
-        column ? "size-8 justify-center" : home ? "size-7 justify-center" : "h-7 max-w-48 min-w-0 pr-2.5 pl-[3px]",
+        home ? "size-(--mark-diameter) justify-center" : column ? "size-rail-tab justify-center" : "h-7 max-w-48 min-w-0 pr-2.5 pl-[3px]",
+        home && (column ? "[--mark-diameter:var(--spacing-rail-tab)]" : "[--mark-diameter:--spacing(7)]"),
+        home && "data-[active]:hover:bg-foreground/15 data-[open]:hover:bg-foreground/15",
         item.fresh && "animate-in duration-300 fade-in-0 zoom-in-90 motion-reduce:animate-none",
-        home && !active && !open && "not-hover:has-[[data-turn=working]]:bg-foreground/3"
+        home && !active && !open && "not-hover:not-focus-visible:has-[[data-turn=working]]:bg-foreground/3"
       )}
       onClick={() => act("click")}
       // A right click shows the tab and opens its drawer, once the click itself is over.

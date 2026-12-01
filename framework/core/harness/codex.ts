@@ -354,6 +354,7 @@ export const codex: Adapter<CodexOptions> = {
   name: "codex",
   title: "Codex",
   skill: METHOD.skill,
+  files: [METHOD.hooks, CONFIG],
   defaults: { events: [...CODEX_EVENTS], network: false },
   events: CODEX_EVENTS,
   installed: (project, events) => installedHooks(join(project, METHOD.hooks), METHOD.name, events),

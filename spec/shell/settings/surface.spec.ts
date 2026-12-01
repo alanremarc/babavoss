@@ -22,6 +22,7 @@ describe("the settings", () => {
       title: "Settings",
       pages: [
         { at: "/general", title: "General" },
+        { at: "/harnesses", title: "Harness connections" },
         { at: "/appearance", title: "Appearance" },
         { at: "/shortcuts", title: "Shortcuts" },
         { at: "/archive", title: "Data & Storage" },
@@ -32,7 +33,7 @@ describe("the settings", () => {
     expect(agent.sees("/general")).toMatchObject({ title: "General", runtime: { sleepAtEnd: false } })
     expect(agent.offered("/general")).toEqual(["sleepAtEnd"])
     expect(agent.sees("/appearance")).toMatchObject({
-      appearance: { mode: "system", same: true, theme: "neutral", rail: { side: "left", from: "bottom", drawer: "left" } },
+      appearance: { mode: "system", same: true, theme: "neutral", rail: { side: "right", from: "top", drawer: "left" } },
       preferences: { motion: "system", scale: 1, side: "right" },
       logo: { animate: true },
     })
@@ -49,7 +50,7 @@ describe("the settings", () => {
     try {
       expect(await running.call("/appearance", "mode", { mode: "dark" }, "person")).toMatchObject({ outcome: "written" })
       expect(running.cause()).toMatchObject({ actor: "person", quiet: true })
-      expect(await running.call("/appearance", "rail", { side: "right", from: "top", drawer: "left" }, "person")).toMatchObject({ outcome: "written" })
+      expect(await running.call("/appearance", "rail", { side: "left", from: "bottom", drawer: "left" }, "person")).toMatchObject({ outcome: "written" })
       expect(running.cause()).toMatchObject({ quiet: true })
       expect(await running.call("/shortcuts", "reset", { command: "all" }, "person")).toMatchObject({ outcome: "written" })
       expect(running.cause()).toMatchObject({ quiet: true })
@@ -63,15 +64,15 @@ describe("the settings", () => {
     const { agent, world } = story(settings(() => "unused"))
 
     expect(await agent.call("/appearance", "mode", { mode: "dark" })).toMatchObject({ outcome: "written" })
-    expect(await agent.call("/appearance", "theme", { mode: "both", theme: "clay" })).toMatchObject({ outcome: "written" })
+    expect(await agent.call("/appearance", "theme", { mode: "both", theme: "absolutely" })).toMatchObject({ outcome: "written" })
     expect(await agent.call("/appearance", "animate", { on: false })).toMatchObject({ outcome: "written" })
     expect(await agent.call("/general", "sleepAtEnd", { on: true })).toMatchObject({ outcome: "written" })
-    expect(agent.sees("/appearance")).toMatchObject({ appearance: { mode: "dark", same: true, theme: "clay" }, logo: { animate: false } })
+    expect(agent.sees("/appearance")).toMatchObject({ appearance: { mode: "dark", same: true, theme: "absolutely" }, logo: { animate: false } })
     expect(agent.sees("/general")).toMatchObject({ runtime: { sleepAtEnd: true } })
     expect(world.commands().filter(writing).at(-1)).toEqual({
       kind: "write",
       settings: {
-        appearance: { ...DEFAULTS.appearance, mode: "dark", same: true, themes: { light: "clay", dark: "neutral" } },
+        appearance: { ...DEFAULTS.appearance, mode: "dark", same: true, themes: { light: "absolutely", dark: "neutral" } },
         preferences: DEFAULTS.preferences,
         keys: {},
         logo: { animate: false },
@@ -98,9 +99,9 @@ describe("the settings", () => {
   it("give a mode a dynamic theme: by its numbers, or by starting from the theme it replaces", async () => {
     const { agent } = story(settings(() => "unused"))
 
-    await agent.call("/appearance", "theme", { mode: "both", theme: "moss" })
+    await agent.call("/appearance", "theme", { mode: "both", theme: "ocean" })
     expect(await agent.call("/appearance", "theme", { mode: "both", theme: "dynamic" })).toMatchObject({ outcome: "written" })
-    expect(agent.sees("/appearance")).toMatchObject({ appearance: { same: true, theme: { theme: "dynamic", hue: 145, tint: 28, vivid: 50 } } })
+    expect(agent.sees("/appearance")).toMatchObject({ appearance: { same: true, theme: { theme: "dynamic", hue: 235, tint: 22, vivid: 72 } } })
     expect(await agent.call("/appearance", "dynamic", { mode: "both", hue: 300, tint: 80, vivid: 10 })).toMatchObject({ outcome: "written" })
     expect(agent.sees("/appearance")).toMatchObject({ appearance: { theme: { theme: "dynamic", hue: 300, tint: 80, vivid: 10 } } })
   })
@@ -113,8 +114,8 @@ describe("the settings", () => {
     expect(agent.sees("/appearance")).toMatchObject({
       appearance: { same: false, light: { theme: "dynamic", hue: 300 }, dark: { theme: "dynamic", hue: 300 } },
     })
-    expect(await agent.call("/appearance", "theme", { mode: "dark", theme: "plum" })).toMatchObject({ outcome: "written" })
-    expect(agent.sees("/appearance")).toMatchObject({ appearance: { same: false, light: { hue: 300 }, dark: "plum" } })
+    expect(await agent.call("/appearance", "theme", { mode: "dark", theme: "absolutely" })).toMatchObject({ outcome: "written" })
+    expect(agent.sees("/appearance")).toMatchObject({ appearance: { same: false, light: { hue: 300 }, dark: "absolutely" } })
     expect(await agent.call("/appearance", "same", { on: true })).toMatchObject({ outcome: "written" })
     expect(agent.sees("/appearance")).toMatchObject({ appearance: { same: true, theme: { hue: 300 } } })
   })
@@ -125,9 +126,9 @@ describe("the settings", () => {
     expect(await agent.call("/appearance", "mode", { mode: "dim" })).toEqual({ outcome: "refused", reason: 'mode: mode must be one of light, dark, system, not "dim"' })
     expect(await agent.call("/appearance", "theme", { mode: "both", theme: "sepia" })).toEqual({
       outcome: "refused",
-      reason: 'theme: theme must be one of neutral, clay, slate, sand, moss, ocean, plum, dynamic, not "sepia"',
+      reason: 'theme: theme must be one of neutral, absolutely, ocean, dynamic, not "sepia"',
     })
-    expect(await agent.call("/appearance", "theme", { mode: "dark", theme: "clay" })).toEqual({
+    expect(await agent.call("/appearance", "theme", { mode: "dark", theme: "absolutely" })).toEqual({
       outcome: "refused",
       reason: "both modes use one theme: name both, or call same with on false first to give dark its own",
     })
@@ -135,11 +136,11 @@ describe("the settings", () => {
     expect(await agent.call("/appearance", "dynamic", { mode: "both", hue: 0, tint: 101, vivid: 0 })).toEqual({ outcome: "refused", reason: "dynamic: tint must be a whole number from 0 to 100, not 101" })
     expect(await agent.call("/appearance", "dynamic", { mode: "both", hue: 0, tint: 0, vivid: -1 })).toEqual({ outcome: "refused", reason: "dynamic: vivid must be a whole number from 0 to 100, not -1" })
     await agent.call("/appearance", "same", { on: false })
-    expect(await agent.call("/appearance", "theme", { mode: "both", theme: "clay" })).toEqual({
+    expect(await agent.call("/appearance", "theme", { mode: "both", theme: "absolutely" })).toEqual({
       outcome: "refused",
       reason: "the modes have themes of their own: name light or dark, or call same with on true first",
     })
-    expect(await agent.call("/appearance", "theme", { mode: "dim", theme: "clay" })).toMatchObject({ outcome: "refused", reason: 'theme: mode must be one of both, light, dark, not "dim"' })
+    expect(await agent.call("/appearance", "theme", { mode: "dim", theme: "absolutely" })).toMatchObject({ outcome: "refused", reason: 'theme: mode must be one of both, light, dark, not "dim"' })
   })
 
   it("place the rail by one action, all three of its parts given, written to the file, and refuse a part it has not", async () => {

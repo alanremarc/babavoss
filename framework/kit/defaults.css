@@ -47,6 +47,9 @@
   --spacing-menubar: 1.75rem;
   --spacing-bar: 2rem;
   --spacing-row: 1.5rem;
+  --spacing-rail-tab: 2rem;
+  /* The upright rail starts with 6px of padding and a 4px gap after Home. End the header midway through that gap. */
+  --spacing-sidebar-header: calc(var(--spacing-rail-tab) + .5rem);
   --spacing-icon: 0.875rem;
   --spacing-rail-icon: 1rem;
   --spacing-glyph: 0.75rem;

@@ -2,8 +2,8 @@
 // its own state, shows its surface's component. The rail stands at the side of the page the person chose (rail.tsx):
 // the mark first, home's tab, which is also whose move it is (turn.ts), then the open tabs newest first. A tab's content
 // fills the rest, or home, the shell's own page, a desktop or the project's own (home.tsx). Every tab, home included, has
-// a drawer (drawer.tsx): its menu, drawn from its surface's views as home's is from the shell's at /, over its activity
-// as a thread; opening it opens the highlights in it. A highlight heard while the page is open is a bubble beside its tab
+// a command palette (drawer.tsx): its menu drawn from the views, with recent activity and a way into its history.
+// Opening it opens the highlights in it. A highlight heard while the page is open is a bubble beside its tab
 // for a moment (bubbles.tsx); an ordinary entry is none. A tab the person opens becomes theirs to look at; one the agent
 // opens takes its place beside the mark, and the person stays where they are. A tab that is broken, or holds a highlight
 // the person has not opened, is marked on the rail and on home. That the session's hooks are not heard, as the turn says,
@@ -678,7 +678,7 @@ export function Shell({ surfaces: project, home: OwnHome }: { surfaces: Registry
   )
 }
 
-/** A tab's drawer: its menu, read from its surface's views as it opens, over its entries; that it is broken pinned at the foot. */
+/** A tab's command palette, with its menu read from the surface's views and its activity from the shell. */
 function TabDrawer({
   tab,
   side,

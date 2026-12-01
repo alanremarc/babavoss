@@ -455,7 +455,7 @@ test("setup gives a Settings link before the first hook, and approval rejects ag
     const started = run("--setup")
 
     expect(started.status, started.stderr).toBe(0)
-    expect(started.stdout).toMatch(/Settings: http:\/\/127\.0\.0\.1:\d+\/settings\/general#codex-hooks/)
+    expect(started.stdout).toMatch(/Settings: http:\/\/127\.0\.0\.1:\d+\/settings\/harnesses#codex-hooks/)
 
     const page = new URL(/Settings: (\S+)/.exec(started.stdout)![1]!)
     const html = await fetch(page, { headers: { accept: "text/html" } })
@@ -484,13 +484,13 @@ test("setup gives a Settings link before the first hook, and approval rejects ag
     const stale = await post(headers, "0".repeat(64))
 
     expect(stale.status).toBe(303)
-    expect(stale.headers.get("location")).toStartWith("/settings/general?codexHookError=")
+    expect(stale.headers.get("location")).toStartWith("/settings/harnesses?codexHookError=")
     expect(existsSync(state)).toBe(false)
 
     const approved = await post(headers)
 
     expect(approved.status).toBe(303)
-    expect(approved.headers.get("location")).toBe("/settings/general#codex-hooks")
+    expect(approved.headers.get("location")).toBe("/settings/harnesses#codex-hooks")
     expect(await fetch(endpoint, { headers: site }).then((answer) => answer.json())).toEqual({ status: "approved" })
     expect(JSON.parse(readFileSync(state, "utf8"))).toEqual([{ keyPath: "hooks.state", mergeStrategy: "upsert", value: { [key]: { trusted_hash: hash } } }])
   } finally {
@@ -798,9 +798,9 @@ test("each harness recovers a missed startup once and reports hook and command e
         headers: { accept: "application/json", "content-type": "application/json" },
         body: JSON.stringify({ handle, args }),
       })
-      const general = "/settings/general"
+      const connectionPage = "/settings/harnesses"
       const health = async () => {
-        const result = await fetch(base + general, { headers: { accept: "application/json" } })
+        const result = await fetch(base + connectionPage, { headers: { accept: "application/json" } })
 
         expect(result.status).toBe(200)
 
@@ -808,7 +808,7 @@ test("each harness recovers a missed startup once and reports hook and command e
       }
 
       expect((await person("/", "open", { surface: "settings" })).status).toBe(200)
-      await poll(health).toEqual({
+      await poll(health).toMatchObject({
         startupHeard: false,
         recovered: true,
         commandReached: false,
@@ -819,13 +819,13 @@ test("each harness recovers a missed startup once and reports hook and command e
         ],
       })
       await (await fetch(base + "/", { headers: { accept: "application/json", "babavoss-actor": `agent:${session}`, "babavoss-call": "browser" } })).json()
-      expect((await person(general, "checkConnection")).status).toBe(200)
+      expect((await person(connectionPage, "checkConnection")).status).toBe(200)
       await poll(health).toMatchObject({ commandReached: false })
       expect(hook(true).status).toBe(0)
-      expect((await person(general, "checkConnection")).status).toBe(200)
+      expect((await person(connectionPage, "checkConnection")).status).toBe(200)
       await poll(health).toMatchObject({ startupHeard: true, recovered: false, commandReached: false })
       expect(spawnSync(join(baba, ".state/bin/baba"), ["/"], { cwd: project, env, encoding: "utf8" }).status).toBe(0)
-      expect((await person(general, "checkConnection")).status).toBe(200)
+      expect((await person(connectionPage, "checkConnection")).status).toBe(200)
       await poll(health).toMatchObject({ commandReached: true })
       expect(hook().stdout.trim()).toBe(agy ? "{}" : "")
     } finally {
@@ -845,6 +845,9 @@ test("Settings adds and removes one harness while keeping TypeScript options, ot
     cwd: project, encoding: "utf8", env: { ...process.env, BABAVOSS_HOME: join(baba, ".state") },
   })
   const source = "export default { title: 'Fixture', harnesses: { claude: { enable: false }, codex: { enable: false, network: true } } }\n"
+  const git = (...args: string[]) => spawnSync("git", ["-c", "user.name=Fixture", "-c", "user.email=fixture@example.test", ...args], {
+    cwd: project, encoding: "utf8",
+  })
 
   try {
     const init = run("init", "antigravity", "--from", `file:${checkout}`)
@@ -852,22 +855,39 @@ test("Settings adds and removes one harness while keeping TypeScript options, ot
     expect(init.status, init.stderr).toBe(0)
     writeFileSync(settings, source)
     mkdirSync(join(project, ".codex"), { recursive: true })
+    writeFileSync(codex, JSON.stringify(other))
+    writeFileSync(join(project, ".gitignore"), "/.baba/harnesses.json\n")
+    expect(git("init").status).toBe(0)
+    expect(git("add", ".codex/hooks.json", ".agents/skills/baba/SKILL.md").status).toBe(0)
+    expect(git("-c", "core.hooksPath=/dev/null", "commit", "-m", "baseline").status).toBe(0)
     writeFileSync(codex, "{")
 
     const started = run("start", "--session", "settings-harness", "--setup")
     const page = new URL(/Settings: (\S+)/.exec(started.stdout)![1]!)
-    const general = page.pathname
+    const connectionPage = page.pathname
     const post = (harness: string, on: boolean) => fetch(page, {
       method: "POST",
       headers: { accept: "application/json", "content-type": "application/json" },
       body: JSON.stringify({ handle: "changeHarness", args: { harness, on } }),
     })
-    const read = async () => (await fetch(new URL(general, page), { headers: { accept: "application/json" } })).json()
-    const state = async () => (await read()).connection?.hooks.find((hook: { name: string }) => hook.name === "codex")?.status
+    const read = async () => (await fetch(new URL(connectionPage, page), { headers: { accept: "application/json" } })).json()
+    const card = async () => (await read()).connection?.hooks.find((hook: { name: string }) => hook.name === "codex")
+    const state = async () => (await card())?.status
+    const refresh = () => fetch(page, {
+      method: "POST",
+      headers: { accept: "application/json", "content-type": "application/json" },
+      body: JSON.stringify({ handle: "checkConnection", args: {} }),
+    })
     const agyHooks = readFileSync(join(project, ".agents/hooks.json"), "utf8")
 
     await poll(state).toBe("disabled")
-    const agent = spawnSync(join(baba, ".state/bin/baba"), ["--session", "settings-harness", general, "changeHarness", "harness=codex", "on=true"], {
+    expect((await card()).files).toEqual([
+      { path: ".baba/harnesses.json", tracking: "untracked", status: "absent" },
+      { path: ".codex/hooks.json", tracking: "tracked", status: "dirty" },
+      { path: ".codex/config.toml", tracking: "untracked", status: "absent" },
+      { path: ".agents/skills/baba/SKILL.md", tracking: "tracked", status: "clean" },
+    ])
+    const agent = spawnSync(join(baba, ".state/bin/baba"), ["--session", "settings-harness", connectionPage, "changeHarness", "harness=codex", "on=true"], {
       cwd: project, encoding: "utf8",
     })
 
@@ -877,8 +897,16 @@ test("Settings adds and removes one harness while keeping TypeScript options, ot
     await poll(async () => (await read()).harnessError).toContain("hooks.json")
     expect(existsSync(options)).toBe(false)
     writeFileSync(codex, JSON.stringify(other))
+    expect((await refresh()).status).toBe(200)
+    await poll(async () => (await card())?.files.find((file: { path: string }) => file.path === ".codex/hooks.json")?.status).toBe("clean")
     expect((await post("codex", true)).status).toBe(200)
     await poll(state).toBe("configured")
+    expect((await card()).files).toEqual([
+      { path: ".baba/harnesses.json", tracking: "ignored", status: "not-applicable" },
+      { path: ".codex/hooks.json", tracking: "tracked", status: "dirty" },
+      { path: ".codex/config.toml", tracking: "untracked", status: "dirty" },
+      { path: ".agents/skills/baba/SKILL.md", tracking: "tracked", status: "clean" },
+    ])
     expect(JSON.parse(readFileSync(options, "utf8"))).toEqual({ codex: true })
     expect(readFileSync(join(project, ".codex/config.toml"), "utf8")).toContain("network_access = true")
     expect(run("provision").status).toBe(0)

@@ -1,5 +1,4 @@
-// The island: a tab's menu as its drawer holds it, floating over the thread's head. At rest it is its search field alone, a
-// pill; while anything in it has focus it opens to its entries, scrolling inside them with no bar and a fade at either end.
+// The searchable menu in a tab's command palette, with its entries in a bounded scroll area.
 // The entries are the menu the shell draws from a surface's views (commands.ts), with its density and nesting: pills,
 // a submenu opening in place under its entry, set in. Typing searches, as the menu's `find` or its own words; Up and Down
 // move through every entry shown, nested ones too, Right and Left open and close a submenu, Enter runs, and Enter from the
@@ -39,7 +38,6 @@ export function Island({
   field?: (input: HTMLInputElement | null) => void
 }) {
   const [query, setQuery] = useState("")
-  const [engaged, setEngaged] = useState(false)
   const [opened, setOpened] = useState<ReadonlySet<string>>(new Set())
   const self = useRef<HTMLDivElement>(null)
   const asked = query.trim() !== ""
@@ -98,12 +96,7 @@ export function Island({
       role="menu"
       aria-label={label}
       data-island
-      data-engaged={engaged || undefined}
-      className="absolute inset-x-2 top-2 z-10 flex flex-col rounded-[22px] bg-popover p-1 text-popover-foreground shadow-md ring-1 ring-foreground/10"
-      onFocus={() => setEngaged(true)}
-      onBlur={(e) => {
-        if (!e.currentTarget.contains(e.relatedTarget)) setEngaged(false)
-      }}
+      className="flex min-h-0 flex-col p-2"
       onKeyDown={keys}
     >
       <label className="flex h-9 shrink-0 items-center gap-2 rounded-full bg-foreground/6 px-3">
@@ -127,15 +120,13 @@ export function Island({
           }}
         />
       </label>
-      {engaged && (
-        <div data-entries className={cn("mt-1 flex max-h-[312px] flex-col py-1", quietScroll, fade)}>
-          {items.length ? (
-            <Entries items={items} opened={opened} flip={flip} run={run} />
-          ) : (
-            <p className="flex h-row items-center px-3 text-muted-foreground">{asked ? "Nothing matches" : (empty ?? "Nothing to do here")}</p>
-          )}
-        </div>
-      )}
+      <div data-entries className={cn("mt-1 flex min-h-0 max-h-[312px] flex-col py-1", quietScroll, fade)}>
+        {items.length ? (
+          <Entries items={items} opened={opened} flip={flip} run={run} />
+        ) : (
+          <p className="flex h-row items-center px-3 text-muted-foreground">{asked ? "Nothing matches" : (empty ?? "Nothing to do here")}</p>
+        )}
+      </div>
     </div>
   )
 }

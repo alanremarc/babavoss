@@ -63,7 +63,7 @@ export const DRAWERS = ["left", "right"] as const
 export const THEMES = [...PRESETS.map((p) => p.id), "dynamic"] as const
 
 export const DEFAULTS: Settings = {
-  appearance: { mode: "system", same: true, themes: { light: "neutral", dark: "neutral" }, rail: { side: "left", from: "bottom", drawer: "left" } },
+  appearance: { mode: "system", same: true, themes: { light: "neutral", dark: "neutral" }, rail: { side: "right", from: "top", drawer: "left" } },
   preferences: Object.fromEntries(PREFERENCE_NAMES.map((name) => [name, PREFERENCES[name].default])) as Preferences,
   keys: {},
   logo: { animate: true },
@@ -100,10 +100,17 @@ export function keepOf(value: unknown): Keep {
   return { days: keeps("days", kept.days) ? kept.days : days, megabytes: keeps("megabytes", kept.megabytes) ? kept.megabytes : megabytes }
 }
 
-/** The choice a kept value says: a preset's id, or three numbers, bounded; anything else, none. Clay was once named claude. */
+/** The choice a kept value says: a preset's id, or three numbers, bounded; anything else, none. */
 export function choiceOf(value: unknown): Choice | undefined {
-  if (value === "claude") return "clay"
+  if (value === "claude" || value === "clay") return "absolutely"
   if (isPreset(value)) return value
+
+  switch (value) {
+    case "slate": return { hue: 255, tint: 32, vivid: 22 }
+    case "sand": return { hue: 78, tint: 55, vivid: 8 }
+    case "moss": return { hue: 145, tint: 28, vivid: 50 }
+    case "plum": return { hue: 335, tint: 30, vivid: 55 }
+  }
 
   const { hue, tint, vivid } = record(value)
 

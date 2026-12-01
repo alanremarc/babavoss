@@ -414,6 +414,7 @@ export const claude: Adapter<ClaudeOptions> = {
   name: "claude",
   title: "Claude Code",
   skill: METHOD.skill,
+  files: [METHOD.hooks],
   defaults: { events: [...CLAUDE_EVENTS] },
   events: CLAUDE_EVENTS,
   provision(project): SetUp {

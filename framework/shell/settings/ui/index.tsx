@@ -1,11 +1,13 @@
 // Settings navigation and the active page of the tab.
 import { Suspense } from "react"
-import { DatabaseIcon, InfoIcon, KeyboardIcon, PaletteIcon, SettingsIcon, SlidersHorizontalIcon } from "lucide-react"
+import { DatabaseIcon, InfoIcon, KeyboardIcon, PaletteIcon, PlugIcon, SettingsIcon, SlidersHorizontalIcon } from "lucide-react"
+import { WorkbenchSidebar, workbenchSidebarRow } from "../../../kit/layouts/parts.tsx"
 import { useLive, useTab } from "../../ui/tab.tsx"
 import { SETTINGS_PAGES } from "../src/pages.ts"
 import { Appearance } from "./appearance.tsx"
 import { Storage } from "./archive.tsx"
 import { General } from "./general.tsx"
+import { Harnesses } from "./harnesses.tsx"
 import { Line, Section } from "./parts.tsx"
 import { KeyboardShortcuts } from "./shortcuts.tsx"
 
@@ -13,6 +15,7 @@ export const icon = <SettingsIcon aria-hidden />
 
 const pages = {
   "/general": { panel: General, icon: SlidersHorizontalIcon },
+  "/harnesses": { panel: Harnesses, icon: PlugIcon },
   "/appearance": { panel: Appearance, icon: PaletteIcon },
   "/shortcuts": { panel: KeyboardShortcuts, icon: KeyboardIcon },
   "/archive": { panel: Storage, icon: DatabaseIcon },
@@ -27,18 +30,17 @@ export default function Settings() {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col md:flex-row-reverse side-left:md:flex-row">
-      <nav aria-label="Settings pages" className="shrink-0 border-b px-3 py-3 md:w-48 md:border-b-0 md:border-l md:p-4 side-left:md:border-l-0 side-left:md:border-r">
-        <p className="mb-2 px-2 font-semibold">Settings</p>
-        <ul className="flex flex-wrap gap-1 md:flex-col">
+      <WorkbenchSidebar label="Settings pages" title="Settings" className="border-b md:w-48 md:border-b-0 side-left:md:border-r side-right:md:border-l">
+        <ul className="flex overflow-x-auto md:flex-col">
           {SETTINGS_PAGES.map(({ at, title }) => {
             const Icon = pages[at].icon
 
             return (
-              <li key={at}>
+              <li key={at} className="shrink-0 whitespace-nowrap">
                 <a
                   href={address + at}
                   aria-current={page.at === at ? "page" : undefined}
-                  className="flex h-row items-center gap-2 rounded-md px-2 text-meta text-muted-foreground outline-none hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring aria-[current=page]:bg-accent aria-[current=page]:font-medium aria-[current=page]:text-foreground"
+                  className={workbenchSidebarRow}
                   onClick={(event) => {
                     if (event.button || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return
                     event.preventDefault()
@@ -52,9 +54,9 @@ export default function Settings() {
             )
           })}
         </ul>
-      </nav>
+      </WorkbenchSidebar>
       <div key={page.at} className="min-h-0 min-w-0 flex-1 overflow-y-auto">
-        <div className="mx-auto flex w-full max-w-2xl flex-col gap-6 px-4 py-5 text-body sm:px-7 sm:py-8">
+        <div className="mx-auto flex w-full max-w-2xl flex-col gap-6 px-4 py-5 text-body sm:px-7 sm:py-8 [&_[data-slot=toggle-group-item][data-state=on]]:bg-accent [&_[data-slot=toggle-group-item][data-state=on]]:text-accent-foreground">
           <h1 className="text-large font-semibold">{page.title}</h1>
           {view?.unsaved && <p role="alert" className="text-destructive">{view.unsaved}</p>}
           <Suspense fallback={<p role="status" className="text-meta text-muted-foreground">Loading…</p>}>

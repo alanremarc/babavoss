@@ -15,8 +15,8 @@ const prefer = (preferences: Partial<Settings["preferences"]>, appearance: Parti
 
 describe("the conventions", () => {
   it("are the person's preferences, where the rail stands and the mode, with the machine's answer where they follow it", () => {
-    expect(conventionsOf(DEFAULTS, light)).toEqual({ motion: "full", scale: 1, side: "right", rail: "left", mode: "light" })
-    expect(conventionsOf(DEFAULTS, { dark: true, reduced: true })).toEqual({ motion: "reduced", scale: 1, side: "right", rail: "left", mode: "dark" })
+    expect(conventionsOf(DEFAULTS, light)).toEqual({ motion: "full", scale: 1, side: "right", rail: "right", mode: "light" })
+    expect(conventionsOf(DEFAULTS, { dark: true, reduced: true })).toEqual({ motion: "reduced", scale: 1, side: "right", rail: "right", mode: "dark" })
     expect(conventionsOf(prefer({ motion: "full", scale: 1.25, side: "left" }, { mode: "light", rail: { side: "top", from: "bottom", drawer: "right" } }), { dark: true, reduced: true })).toEqual({
       motion: "full",
       scale: 1.25,

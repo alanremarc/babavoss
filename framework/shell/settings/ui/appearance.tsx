@@ -1,5 +1,5 @@
 // Appearance settings and their live preview.
-import { useEffect } from "react"
+import { useEffect, useState } from "react"
 import { MonitorIcon, MoonIcon, SunIcon } from "lucide-react"
 import type { Handle } from "../../../core/index.ts"
 import { ToggleGroup, ToggleGroupItem } from "../../../kit/components/toggle-group"
@@ -130,7 +130,11 @@ export function Appearance() {
           note={motion === "reduced" ? "still while motion is reduced, tinted" : root.logo.animate ? "the mark looks about" : "the mark stays still, tinted"}
         >
           <span className="flex items-center gap-3">
-            <span className="grid size-7 place-items-center rounded-full bg-foreground/3 text-muted-foreground" aria-label="The mark while the agent works" role="img">
+            <span
+              className="grid size-(--mark-diameter) place-items-center rounded-full bg-foreground/3 text-muted-foreground [--mark-diameter:--spacing(7)]"
+              aria-label="The mark while the agent works"
+              role="img"
+            >
               <Logo standing={{ state: "working", waiting: 0, said: "" }} animate={root.logo.animate} />
             </span>
             <ToggleGroup
@@ -192,9 +196,10 @@ function ThemeChoice({
   choose: (theme: string) => void
   keep: (theme: Theme) => void
 }) {
+  const [draft, setDraft] = useState<Theme>()
   const name = nameOf(choice)
   const numbers = numbersOf(choice)
-  const options = [...PRESETS.map((p) => ({ id: p.id as string, label: p.label, theme: p.theme as Theme })), { id: "dynamic", label: "Dynamic", theme: numbers }]
+  const options = [...PRESETS, { id: "dynamic", label: "Dynamic", theme: draft ?? numbers }]
 
   return (
     <div className="flex flex-col gap-2 py-1">
@@ -212,17 +217,30 @@ function ThemeChoice({
             onClick={() => o.id !== name && choose(o.id)}
             data-theme={o.id}
             style={varsOf(o.theme)}
-            className={`${dark ? "dark" : "light"} flex items-center gap-2 rounded-md border bg-background px-2 py-1.5 text-left text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring aria-checked:border-primary aria-checked:ring-1 aria-checked:ring-primary`}
+            className={`${dark ? "dark" : "light"} flex items-center gap-2 rounded-md border bg-background px-2 py-1.5 text-left text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring aria-checked:border-primary aria-checked:ring-1 aria-checked:ring-primary data-[theme=dynamic]:aria-checked:bg-accent`}
           >
             <span className="flex shrink-0 -space-x-1" aria-hidden>
               <span className="size-3 rounded-full border border-background bg-muted" />
-              <span className="size-3 rounded-full border border-background bg-primary" />
+              <span className={`size-3 rounded-full border border-background ${o.id === "absolutely" ? "bg-ring" : "bg-primary"}`} />
             </span>
             <span className="truncate text-meta">{o.label}</span>
           </button>
         ))}
       </div>
-      {name === "dynamic" && <ThemePicker value={numbers} onChange={(t) => shown && paintTheme(t)} onCommit={keep} className="pt-1" />}
+      {name === "dynamic" && (
+        <ThemePicker
+          value={numbers}
+          onChange={(theme) => {
+            setDraft(theme)
+            if (shown) paintTheme(theme)
+          }}
+          onCommit={(theme) => {
+            setDraft(undefined)
+            keep(theme)
+          }}
+          className="pt-1"
+        />
+      )}
     </div>
   )
 }

@@ -1,11 +1,28 @@
 // The parts of a surface's content the kit has an opinion on, so contents read alike: a toolbar with its spacer and
 // segments, a document's page, an empty line, and whether a content is narrow.
 import { useEffect, useState, type ReactNode } from "react"
+import { cn } from "../cn.ts"
 
 const muted = "text-muted-foreground"
 const ring = "outline-none focus-visible:ring-2 focus-visible:ring-ring"
 /** A bar's height and row, as the shell's bars have. */
 const bar = "flex h-bar shrink-0 items-center"
+
+/** A navigation sidebar with a fixed heading and a scrollable, edge-to-edge list. */
+export function WorkbenchSidebar({ label, title, className, children }: { label: string; title: ReactNode; className?: string; children: ReactNode }) {
+  return (
+    <nav aria-label={label} className={cn("flex min-h-0 shrink-0 flex-col bg-sidebar", className)}>
+      <header className="flex h-sidebar-header shrink-0 items-center gap-2 border-b px-3 text-body font-semibold">{title}</header>
+      <div className="min-h-0 flex-1 overflow-y-auto">{children}</div>
+    </nav>
+  )
+}
+
+export const workbenchSidebarRow = [
+  "flex h-row w-full items-center gap-2 px-3 text-start text-meta text-muted-foreground outline-none hover:bg-foreground/6 hover:text-foreground",
+  "focus-visible:-outline-offset-2 focus-visible:outline-2 focus-visible:outline-ring",
+  "aria-[current]:bg-foreground/8 aria-[current]:text-foreground",
+].join(" ")
 
 /**
  * Whether an element is narrower than `below` pixels, followed as it resizes: content that stacks its columns where its

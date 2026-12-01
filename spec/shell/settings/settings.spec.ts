@@ -6,7 +6,7 @@ describe("the settings a file keeps", () => {
   it("are the defaults where it keeps nothing, or nothing that can be read", () => {
     for (const kept of [undefined, null, 3, "x", [], {}]) expect(settingsOf(kept)).toEqual(DEFAULTS)
     expect(DEFAULTS).toEqual({
-      appearance: { mode: "system", same: true, themes: { light: "neutral", dark: "neutral" }, rail: { side: "left", from: "bottom", drawer: "left" } },
+      appearance: { mode: "system", same: true, themes: { light: "neutral", dark: "neutral" }, rail: { side: "right", from: "top", drawer: "left" } },
       preferences: { motion: "system", scale: 1, side: "right" },
       keys: {},
       logo: { animate: true },
@@ -18,7 +18,7 @@ describe("the settings a file keeps", () => {
   it("take what they can read, part by part, and leave the rest the default", () => {
     expect(
       settingsOf({
-        appearance: { mode: "dark", themes: { dark: "clay", light: "sepia" }, rail: { side: "top" } },
+        appearance: { mode: "dark", themes: { dark: "absolutely", light: "sepia" }, rail: { side: "top" } },
         preferences: { motion: "reduced", scale: 3 },
         keys: { drawer: "Cmd+H", next: "banana", gone: "mod+x" },
         logo: { animate: false },
@@ -26,7 +26,7 @@ describe("the settings a file keeps", () => {
         archive: { days: 7, megabytes: 0.5 },
       })
     ).toEqual({
-      appearance: { mode: "dark", same: false, themes: { light: "neutral", dark: "clay" }, rail: { side: "top", from: "bottom", drawer: "left" } },
+      appearance: { mode: "dark", same: false, themes: { light: "neutral", dark: "absolutely" }, rail: { side: "top", from: "top", drawer: "left" } },
       preferences: { motion: "reduced", scale: 1, side: "right" },
       keys: { drawer: "mod+h" },
       logo: { animate: false },
@@ -36,10 +36,10 @@ describe("the settings a file keeps", () => {
   })
 
   it("read a file of before dynamic themes: its themes are presets, and its modes the same where they name the same one", () => {
-    expect(appearanceOf({ mode: "light", themes: { light: "clay", dark: "clay" } })).toEqual({ mode: "light", same: true, themes: { light: "clay", dark: "clay" }, rail: DEFAULTS.appearance.rail })
-    // Clay was named claude: a file from then reads as clay.
-    expect(appearanceOf({ themes: { light: "claude", dark: "claude" } }).themes).toEqual({ light: "clay", dark: "clay" })
-    expect(appearanceOf({ themes: { light: "neutral", dark: "clay" } })).toEqual({ mode: "system", same: false, themes: { light: "neutral", dark: "clay" }, rail: DEFAULTS.appearance.rail })
+    expect(appearanceOf({ mode: "light", themes: { light: "absolutely", dark: "absolutely" } })).toEqual({ mode: "light", same: true, themes: { light: "absolutely", dark: "absolutely" }, rail: DEFAULTS.appearance.rail })
+    // Both previous names resolve to Absolutely.
+    expect(appearanceOf({ themes: { light: "claude", dark: "clay" } }).themes).toEqual({ light: "absolutely", dark: "absolutely" })
+    expect(appearanceOf({ themes: { light: "neutral", dark: "absolutely" } })).toEqual({ mode: "system", same: false, themes: { light: "neutral", dark: "absolutely" }, rail: DEFAULTS.appearance.rail })
   })
 
   it("read a dynamic theme as its three numbers, held to their bounds, and one that is not three numbers as the default", () => {
@@ -48,11 +48,22 @@ describe("the settings a file keeps", () => {
     expect(appearanceOf({ same: "yes", themes: { light: { hue: 10, tint: 20, vivid: 30 }, dark: { hue: 10, tint: 20, vivid: 30 } } }).same).toBe(true)
   })
 
-  it("show both modes in the one theme while they are the same, each its own otherwise", () => {
-    const appearance = { ...DEFAULTS.appearance, mode: "system", same: true, themes: { light: "moss", dark: "plum" } } as const
+  it("keeps the colors of retired presets as dynamic themes", () => {
+    expect(appearanceOf({ themes: { light: "slate", dark: "sand" } }).themes).toEqual({
+      light: { hue: 255, tint: 32, vivid: 22 },
+      dark: { hue: 78, tint: 55, vivid: 8 },
+    })
+    expect(appearanceOf({ themes: { light: "moss", dark: "plum" } }).themes).toEqual({
+      light: { hue: 145, tint: 28, vivid: 50 },
+      dark: { hue: 335, tint: 30, vivid: 55 },
+    })
+  })
 
-    expect(choiceIn(appearance, "dark")).toBe("moss")
-    expect(choiceIn({ ...appearance, same: false }, "dark")).toBe("plum")
+  it("show both modes in the one theme while they are the same, each its own otherwise", () => {
+    const appearance = { ...DEFAULTS.appearance, mode: "system", same: true, themes: { light: "ocean", dark: "absolutely" } } as const
+
+    expect(choiceIn(appearance, "dark")).toBe("ocean")
+    expect(choiceIn({ ...appearance, same: false }, "dark")).toBe("absolutely")
   })
 
   it("drop a binding that is a command's default, and one that clashes, so no two commands share keys", () => {
@@ -75,15 +86,15 @@ describe("the settings a file keeps", () => {
 
   it("read where the rail stands part by part, each part it cannot read the default, and a file of before the rail as the default rail", () => {
     expect(railOf({ side: "right", from: "top", drawer: "right" })).toEqual({ side: "right", from: "top", drawer: "right" })
-    expect(railOf({ side: "middle", from: 3, drawer: "right" })).toEqual({ side: "left", from: "bottom", drawer: "right" })
-    expect(settingsOf({ appearance: { mode: "dark", themes: { light: "clay", dark: "clay" } } }).appearance.rail).toEqual({ side: "left", from: "bottom", drawer: "left" })
+    expect(railOf({ side: "middle", from: 3, drawer: "right" })).toEqual({ side: "right", from: "top", drawer: "right" })
+    expect(settingsOf({ appearance: { mode: "dark", themes: { light: "absolutely", dark: "absolutely" } } }).appearance.rail).toEqual({ side: "right", from: "top", drawer: "left" })
   })
 
   it("round-trips the appearance the page previews, with one theme or one per mode", () => {
     const distinct: Appearance = {
       mode: "dark",
       same: false,
-      themes: { light: "moss", dark: { hue: 200, tint: 40, vivid: 60 } },
+      themes: { light: "ocean", dark: { hue: 200, tint: 40, vivid: 60 } },
       rail: { side: "top", from: "top", drawer: "right" },
     }
 

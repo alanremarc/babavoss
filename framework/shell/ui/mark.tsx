@@ -5,7 +5,7 @@
 // only while they turn.
 import { useEffect, useRef } from "react"
 import { cn } from "../../kit/cn.ts"
-import { between, eased, MOVES, next, outline, REST, SEARCH, settled, SIDES, within, type Gaze } from "./gaze.ts"
+import { between, eased, MIDDLE, MOVES, next, outline, reached, REST, SEARCH, settled, SIDES, SPHERE, within, type Gaze } from "./gaze.ts"
 import { useConventions } from "./tab.tsx"
 import type { Standing } from "./turn.ts"
 
@@ -62,7 +62,7 @@ function useGaze(eyes: { current: (SVGPathElement | null)[] }, looking: boolean,
         if (stopped) return
         if (i === through.length) return void (timer = window.setTimeout(move, within(rest)))
 
-        turn(through[i]!, within(turns), () => go(i + 1))
+        turn(reached(through[i]!), within(turns), () => go(i + 1))
       }
 
       last = name
@@ -99,11 +99,13 @@ function useGaze(eyes: { current: (SVGPathElement | null)[] }, looking: boolean,
  */
 export function Eyes({ looking = false, lost = false, move, className }: { looking?: boolean; lost?: boolean; move?: string; className?: string }) {
   const eyes = useRef<(SVGPathElement | null)[]>([])
+  const edge = MIDDLE - SPHERE.radius
+  const diameter = 2 * SPHERE.radius
 
   useGaze(eyes, looking, lost, move)
 
   return (
-    <svg viewBox="0 0 100 100" aria-hidden className={cn("overflow-visible", className)}>
+    <svg viewBox={`${edge} ${edge} ${diameter} ${diameter}`} aria-hidden className={className}>
       <g className={cn("fill-current transition-opacity duration-300 motion-reduce:transition-none", lost && "opacity-60")}>
         {SIDES.map((side, i) => (
           <path key={side} ref={(el) => void (eyes.current[i] = el)} d={outline(side, REST)} />
@@ -119,8 +121,17 @@ export function Logo({ standing, animate = true, lost = false, move }: { standin
   const working = standing.state === "working" && !lost
 
   return (
-    <span data-turn={lost ? "lost" : standing.state} data-animate={animate || undefined} className="relative grid size-[22px] place-items-center">
-      <Eyes looking={working && animate} lost={lost} move={move} className={cn("size-5", working && (animate ? "motion-reduce:text-primary" : "text-primary"))} />
+    <span
+      data-turn={lost ? "lost" : standing.state}
+      data-animate={animate || undefined}
+      className="relative grid size-[var(--mark-diameter,20px)] place-items-center"
+    >
+      <Eyes
+        looking={working && animate}
+        lost={lost}
+        move={move}
+        className={cn("size-full", working && (animate ? "motion-reduce:text-primary" : "text-primary"))}
+      />
     </span>
   )
 }

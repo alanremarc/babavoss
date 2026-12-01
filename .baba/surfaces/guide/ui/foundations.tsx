@@ -60,7 +60,7 @@ function Row({ first, family, fill, ink }: { first: boolean; family: string; fil
       {COLUMNS.map((c) => (
         <div key={c.id} className={`flex border-l ${first ? "border-t" : ""}`}>
           {(["light", "dark"] as const).map((mode) => {
-            const made = derive(c.theme, mode) as Record<string, Parameters<typeof told>[0]>
+            const made = derive(c.id, mode) as Record<string, Parameters<typeof told>[0]>
 
             return (
               // The preset in this mode, set on the cell, so var() and the kit's classes inside resolve to it.

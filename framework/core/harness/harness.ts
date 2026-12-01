@@ -87,6 +87,8 @@ export interface Adapter<O extends { events: string[] } = { events: string[] }> 
   title: string
   /** Where its skill baba is in a project, a folder from the project's directory. */
   skill: string
+  /** The project configuration files that provisioning or withdrawal may edit. */
+  files: readonly string[]
   /** The options it is set up with where the configuration does not say: every event among them. */
   defaults: O
   /** The harness's hook events the framework is told at; an option `events` names some of them. */

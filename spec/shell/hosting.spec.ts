@@ -235,17 +235,17 @@ describe("the person's settings in the page", () => {
     const file = scratch()
 
     writeSettings(file, { ...DEFAULTS, preferences: { motion: "reduced", scale: 1.25, side: "left" } })
-    expect(given(withSettings("<head></head>", file, () => "dark")).conventions).toEqual({ motion: "reduced", scale: 1.25, side: "left", rail: "left", mode: "dark" })
+    expect(given(withSettings("<head></head>", file, () => "dark")).conventions).toEqual({ motion: "reduced", scale: 1.25, side: "left", rail: "right", mode: "dark" })
   })
 
   it("give no appearance while the file has none, so the page paints by an older page's cookie, which is taken into the file once", () => {
     const file = scratch()
-    const cookie = `other=1; babavoss.appearance=${encodeURIComponent(JSON.stringify({ mode: "light", themes: { light: "clay", dark: "neutral" } }))}`
+    const cookie = `other=1; babavoss.appearance=${encodeURIComponent(JSON.stringify({ mode: "light", themes: { light: "absolutely", dark: "neutral" } }))}`
 
     expect(given(withSettings("<head></head>", file))).not.toHaveProperty("appearance")
     expect(migrated(cookie, file)).toBe(true)
-    expect(readSettings(file).appearance).toEqual({ ...DEFAULTS.appearance, mode: "light", same: false, themes: { light: "clay", dark: "neutral" } })
-    writeSettings(file, { ...readSettings(file), appearance: { ...DEFAULTS.appearance, mode: "dark", same: false, themes: { light: "clay", dark: "neutral" } } })
+    expect(readSettings(file).appearance).toEqual({ ...DEFAULTS.appearance, mode: "light", same: false, themes: { light: "absolutely", dark: "neutral" } })
+    writeSettings(file, { ...readSettings(file), appearance: { ...DEFAULTS.appearance, mode: "dark", same: false, themes: { light: "absolutely", dark: "neutral" } } })
     expect(migrated(cookie, file)).toBe(false)
     expect(readSettings(file).appearance.mode).toBe("dark")
   })

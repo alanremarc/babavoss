@@ -3,7 +3,7 @@
 // sidebar at the preferred side and its rail-facing edge by Tailwind's variants, its motion still where it is reduced, its
 // text by the scale, its colours by the mode. Changing one in the settings changes it here at once.
 import { LoaderCircleIcon, PanelLeftIcon, PanelRightIcon, SettingsIcon } from "lucide-react"
-import { Badge, Button } from "babavoss/kit/index.ts"
+import { Badge, Button, WorkbenchSidebar, workbenchSidebarRow } from "babavoss/kit/index.ts"
 import { useConventions, useShell, type Conventions } from "babavoss/shell/ui/index.tsx"
 import { State, States } from "./frame.tsx"
 
@@ -75,17 +75,17 @@ function Following() {
           </span>
         </div>
       </div>
-      <aside className="flex w-36 shrink-0 flex-col gap-1 border-l bg-sidebar p-2 side-left:border-l-0 side-left:border-r" aria-label="Sidebar">
-        <span className="flex items-center gap-1.5 text-meta font-medium">
-          <Panel aria-hidden className="size-glyph" />
-          Sidebar, {side}
-        </span>
+      <WorkbenchSidebar
+        label="Sidebar"
+        title={<><Panel aria-hidden className="size-glyph" /> Sidebar, {side}</>}
+        className="w-36 side-left:border-r side-right:border-l"
+      >
         {["One", "Two", "Three"].map((row) => (
-          <span key={row} className="rounded-sm px-1.5 py-0.5 text-body text-muted-foreground hover:bg-foreground/6">
+          <span key={row} className={workbenchSidebarRow}>
             {row}
           </span>
         ))}
-      </aside>
+      </WorkbenchSidebar>
     </div>
   )
 }
