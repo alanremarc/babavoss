@@ -2,7 +2,7 @@
 // is, and every colour token is derived from them over lightness steps fixed per mode, so contrast holds for any hue. The
 // steps here are the one source: theme.css, the derivation as CSS that the page computes as the numbers change, is
 // written from them (`bun framework/kit/theme.ts`), and a spec keeps the two equal and checks the contrast of what they make.
-// The presets are named themes, a row each.
+// The presets are named themes. Absolutely keeps the reference palette's surface, ink, and focus colors.
 
 export type Mode = "light" | "dark"
 /** `hue` 0–360; `tint`, how strongly the greys lean to it, and `vivid`, how coloured the accent is, 0–100. */
@@ -11,12 +11,8 @@ export type Theme = { hue: number; tint: number; vivid: number }
 /** The presets, the first the default. Adding one is adding its row. */
 export const PRESETS = [
   { id: "neutral", label: "Neutral", theme: { hue: 0, tint: 0, vivid: 0 } },
-  { id: "clay", label: "Clay", theme: { hue: 40, tint: 36, vivid: 68 } },
-  { id: "slate", label: "Slate", theme: { hue: 255, tint: 32, vivid: 22 } },
-  { id: "sand", label: "Sand", theme: { hue: 78, tint: 55, vivid: 8 } },
-  { id: "moss", label: "Moss", theme: { hue: 145, tint: 28, vivid: 50 } },
+  { id: "absolutely", label: "Absolutely", theme: { hue: 42, tint: 12, vivid: 52 } },
   { id: "ocean", label: "Ocean", theme: { hue: 235, tint: 22, vivid: 72 } },
-  { id: "plum", label: "Plum", theme: { hue: 335, tint: 30, vivid: 55 } },
 ] as const satisfies readonly { id: string; label: string; theme: Theme }[]
 
 export type PresetId = (typeof PRESETS)[number]["id"]
@@ -91,8 +87,8 @@ export const STEPS: Record<Mode, Record<Token, Step>> = {
     secondary: { l: 0.97, c: 1 },
     "secondary-foreground": { l: 0.205, c: 1 },
     muted: { l: 0.97, c: 1.3 },
-    "muted-foreground": { l: 0.54, c: 1.2 },
-    accent: { l: 0.97, c: 1.3 },
+    "muted-foreground": { l: 0.54, to: 0.498, c: 1.2 },
+    accent: { l: 0.97, to: 0.94, c: 1.3, v: 0.24 },
     "accent-foreground": { l: 0.205, c: 1 },
     destructive: { l: 0.577, chroma: 0.245, hue: 27.325 },
     success: { l: 0.53, chroma: 0.14, hue: 150 },
@@ -119,7 +115,7 @@ export const STEPS: Record<Mode, Record<Token, Step>> = {
     "secondary-foreground": { l: 0.985, c: 0.5 },
     muted: { l: 0.269, c: 2 },
     "muted-foreground": { l: 0.708, c: 1.6 },
-    accent: { l: 0.269, c: 2 },
+    accent: { l: 0.269, to: 0.31, c: 2, v: 0.24 },
     "accent-foreground": { l: 0.985, c: 0.5 },
     destructive: { l: 0.704, chroma: 0.191, hue: 22.216 },
     success: { l: 0.74, chroma: 0.15, hue: 150 },
@@ -132,6 +128,37 @@ export const STEPS: Record<Mode, Record<Token, Step>> = {
     ...CHARTS,
     "thread-user": { l: 0.72, chroma: 0.13, hue: 255 },
     "thread-context": { l: 0.78, chroma: 0.12, hue: 75 },
+  },
+}
+
+// Absolutely's Codex surface, ink, secondary surface, and accent, in OKLCH. Primary text needs more contrast on both surfaces.
+const paper = { l: 0.9816, chroma: 0.0026, hue: 106.4479 }
+const ink = { l: 0.2964, chroma: 0.0036, hue: 106.6142 }
+const terracotta = { l: 0.667, chroma: 0.1081, hue: 42.0301 }
+const ABSOLUTELY: Record<Mode, Partial<Record<Token, Step>>> = {
+  light: {
+    background: paper,
+    foreground: ink,
+    card: paper,
+    "card-foreground": ink,
+    popover: paper,
+    "popover-foreground": ink,
+    sidebar: { l: 0.9666, chroma: 0.0026, hue: 106.4488 },
+    primary: { l: 0.5187, chroma: 0.1082, hue: 38.8055 },
+    ring: terracotta,
+  },
+  dark: {
+    background: ink,
+    foreground: paper,
+    card: ink,
+    "card-foreground": paper,
+    popover: ink,
+    "popover-foreground": paper,
+    sidebar: { l: 0.3361, chroma: 0.0034, hue: 106.5833 },
+    accent: { l: 0.365, chroma: 0.028, hue: 42.0301 },
+    "muted-foreground": { l: 0.7574, chroma: 0.0118, hue: 89.7481 },
+    primary: { ...terracotta, l: 0.731 },
+    ring: terracotta,
   },
 }
 
@@ -155,9 +182,13 @@ export function colourOf(step: Step, theme: Theme): Oklch {
   return { l, c: (step.c ?? 0) * (tint / 100) * TINT_CHROMA + (step.v ?? 0) * (vivid / 100) * VIVID_CHROMA, h: hue, alpha: step.alpha ?? 1 }
 }
 
-/** Every token's colour in a theme and mode. */
-export const derive = (theme: Theme, mode: Mode): Record<Token, Oklch> =>
-  Object.fromEntries(TOKENS.map((token) => [token, colourOf(STEPS[mode][token], theme)])) as Record<Token, Oklch>
+/** Every token's colour in a theme and mode. Pass a preset id to include its fixed colors. */
+export function derive(choice: Theme | PresetId, mode: Mode): Record<Token, Oklch> {
+  const theme = typeof choice === "string" ? presetOf(choice) : choice
+  const steps = choice === "absolutely" ? { ...STEPS[mode], ...ABSOLUTELY[mode] } : STEPS[mode]
+
+  return Object.fromEntries(TOKENS.map((token) => [token, colourOf(steps[token], theme)])) as Record<Token, Oklch>
+}
 
 /** The custom properties a theme is given to the page by, on the element whose tokens follow it. */
 export const VARS = { hue: "--theme-hue", tint: "--theme-tint", vivid: "--theme-vivid" } as const
@@ -190,6 +221,7 @@ function cssOf(step: Step): string {
  */
 export function css(): string {
   const block = (mode: Mode) => TOKENS.map((token) => `  --${token}: ${cssOf(STEPS[mode][token])};`).join("\n")
+  const absolutely = (mode: Mode) => Object.entries(ABSOLUTELY[mode]).map(([token, step]) => `  --${token}: ${cssOf(step)};`).join("\n")
   const helpers = [
     `  --tint-chroma: calc(clamp(0, var(${VARS.tint}), 100) / 100 * ${TINT_CHROMA});`,
     `  --vivid-chroma: calc(clamp(0, var(${VARS.vivid}), 100) / 100 * ${VIVID_CHROMA});`,
@@ -205,6 +237,10 @@ export function css(): string {
     `:root,\n[data-theme] {\n${helpers}\n${block("light")}\n}`,
     "",
     `.dark,\n.dark [data-theme]:not(.light) {\n${block("dark")}\n}`,
+    "",
+    `[data-theme="absolutely"] {\n${absolutely("light")}\n}`,
+    "",
+    `.dark[data-theme="absolutely"],\n.dark [data-theme="absolutely"]:not(.light) {\n${absolutely("dark")}\n}`,
     "",
   ].join("\n")
 }

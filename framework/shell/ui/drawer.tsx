@@ -1,19 +1,7 @@
-// A tab's drawer, the same for every tab and for home: 360px over the content, which dims behind it, at the side the rail
-// says (rail.ts). Its menu floats at its head as the island (island.tsx), and its activity fills it as a thread
-// (thread.ts): newest at the foot, where it opens and stays as entries arrive unless the person scrolled up, its head kept
-// clear so the oldest entry can be scrolled out from under the island, earlier entries read as the person scrolls up.
-// The thread shows the highlights: each a message bubble under who raised it and when, ringed, where it goes under it, a
-// click going there. Every other entry is folded between them where it happened, one line that says how many and by whom,
-// opened in place to the entries as they are: a notice a bubble, the person's at the right, tinted, what was done under
-// it; calls in a row, or a batch, one small centred line that opens to them; a refusal and a tab entry each one small
-// centred line. The fold at the foot glances at its newest entry, faint, so what just happened is there without a click.
-// What is opened is forgotten as the drawer closes. That the tab is broken is pinned at the foot with Reload; on home,
-// what of the person's waits for the agent's next turn; and at the foot of home's thread, the closed tabs (closed.tsx),
-// whose list and each one's log, read only, take the thread's place with a way back. The highlights the person had not
-// opened as it opened keep a dot while it stays. Escape, a click outside, or the gesture that opened it closes it; the
-// shell gives focus back to the tab. It opens with the cursor in its search.
+// The tab's floating command palette, with recent activity at its foot. The full history and home's closed tabs
+// replace the commands in the same overlay. Escape or a click outside closes it and the shell restores focus.
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react"
-import { ChevronRightIcon } from "lucide-react"
+import { ArrowLeftIcon, ChevronRightIcon } from "lucide-react"
 import { cn } from "../../kit/cn.ts"
 import type { MenuItem } from "../../kit/layouts/menu.tsx"
 import { ArchiveHead, ClosedLine, ClosedList, CLOSED, usePaged, type Archive } from "./closed.tsx"
@@ -39,9 +27,6 @@ import {
   type Pinned,
   type Row,
 } from "./thread.ts"
-
-/** How far the thread's head is kept clear of entries, so the oldest can be scrolled out from under the open island. */
-const HEAD = "pt-[372px]"
 
 const Ago = ({ when }: { when: string }) => (
   <time dateTime={when} title={new Date(when).toLocaleString()} className="tabular-nums opacity-70">
@@ -70,36 +55,37 @@ export type DrawerProps = {
   /** Goes where an entry happened; `where` says that place in a few words, none where it is the tab itself. */
   go: (row: Row) => void
   where?: (row: Row) => string | undefined
-  /** What it shows as it opens: its thread, unless a specimen asks for a view of the archive. */
+  /** What it shows as it opens: its commands, unless a specimen asks for another view. */
   opening?: Body
   reload: () => void
   close: () => void
 }
 
-/** What home's drawer shows in the thread's place: its thread, the closed tabs, or one closed tab's log. */
-export type Body = { kind: "thread" } | { kind: "closed" } | { kind: "log"; tab: ClosedTab }
+/** The commands, this tab's history, or a view of home's archive. */
+export type Body = { kind: "palette" } | { kind: "thread" } | { kind: "closed" } | { kind: "log"; tab: ClosedTab }
 
 export function Drawer({ label, side, home = false, menu, rows, loaded, more, stay, pinned, waiting = [], archive, go, where, opening, reload, close }: DrawerProps) {
-  const field = useRef<HTMLInputElement | null>(null)
-  const [body, setBody] = useState<Body>(opening ?? { kind: "thread" })
-  // The closed tabs are read as the drawer opens, for the line at the thread's foot, and again as their list is shown: its
-  // path changes by what is shown, past the part the door reads.
-  const closed = usePaged<ClosedTab>(archive?.read ?? none, archive && body.kind !== "log" ? `${CLOSED}#${body.kind}` : undefined, "tabs")
+  const control = useRef<HTMLElement | null>(null)
+  const [body, setBody] = useState<Body>(opening ?? { kind: "palette" })
+  const archivePath = archive && (body.kind === "thread" || body.kind === "closed") ? `${CLOSED}#${body.kind}` : undefined
+  const closed = usePaged<ClosedTab>(archive?.read ?? none, archivePath, "tabs")
+  const focus = (element: HTMLElement | null) => { control.current = element }
 
   useEffect(() => {
-    field.current?.focus()
-  }, [])
+    control.current?.focus()
+  }, [body.kind])
 
   return (
     <>
-      <button type="button" aria-label="Close the drawer" tabIndex={-1} className="absolute inset-0 z-30 cursor-default bg-background/40 duration-150 animate-in fade-in-0 motion-reduce:animate-none" onClick={close} />
+      <button type="button" aria-label="Close command palette" tabIndex={-1} className="absolute inset-0 z-30 cursor-default bg-transparent" onClick={close} />
       <aside
         role="dialog"
-        aria-label={`${label}: its menu and its activity`}
+        aria-label={`${label} command palette`}
         data-drawer={side}
         className={cn(
-          "absolute inset-y-0 z-40 flex w-[360px] max-w-[calc(100%-24px)] flex-col border-border/60 bg-background text-body shadow-xl duration-150 animate-in fade-in-0 motion-reduce:animate-none",
-          side === "left" ? "left-0 border-r slide-in-from-left-2" : "right-0 border-l slide-in-from-right-2"
+          "absolute top-3 z-40 flex max-h-[calc(100%-1.5rem)] w-[360px] max-w-[calc(100%-1.5rem)] flex-col overflow-hidden rounded-xl border bg-popover text-body text-popover-foreground shadow-lg duration-150 animate-in fade-in-0 motion-reduce:animate-none",
+          side === "left" ? "left-3 slide-in-from-left-2" : "right-3 slide-in-from-right-2",
+          body.kind !== "palette" && "h-[32rem]"
         )}
         onKeyDown={(e) => {
           if (e.key !== "Escape" || e.defaultPrevented) return
@@ -108,16 +94,33 @@ export function Drawer({ label, side, home = false, menu, rows, loaded, more, st
           close()
         }}
       >
-        <Island
-          items={menu.items}
-          {...(menu.find && { find: menu.find })}
-          {...(menu.empty && { empty: menu.empty })}
-          label={`Menu for ${label}`}
-          done={close}
-          field={(input) => void (field.current = input)}
-        />
+        {body.kind === "palette" && (
+          <>
+            <Island
+              items={menu.items}
+              {...(menu.find && { find: menu.find })}
+              {...(menu.empty && { empty: menu.empty })}
+              label={`Menu for ${label}`}
+              done={close}
+              field={focus}
+            />
+            <Recent rows={rows} loaded={loaded} home={home} stay={stay} open={() => setBody({ kind: "thread" })} />
+          </>
+        )}
         {body.kind === "thread" && (
           <>
+            <div className="flex shrink-0 border-b p-2">
+              <button
+                ref={focus}
+                type="button"
+                aria-label="Back to commands"
+                onClick={() => setBody({ kind: "palette" })}
+                className="flex h-9 w-full cursor-pointer items-center gap-2 rounded-full bg-foreground/6 px-3 text-left outline-none hover:bg-foreground/10 focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <ArrowLeftIcon aria-hidden className="size-3.5 shrink-0" />
+                <span>History</span>
+              </button>
+            </div>
             <Thread
               label={label}
               home={home}
@@ -127,26 +130,59 @@ export function Drawer({ label, side, home = false, menu, rows, loaded, more, st
               stay={stay}
               go={go}
               {...(where && { where })}
-              settle={`${pinned?.text ?? ""} ${waiting.length} ${closed.kept}`}
+              settle={String(closed.kept)}
               after={archive && closed.kept > 0 && <ClosedLine kept={closed.kept} open={() => setBody({ kind: "closed" })} />}
             />
-            {(pinned || waiting.length > 0) && (
-              <div className="flex shrink-0 flex-col gap-2 px-3 pb-3">
-                {waiting.length > 0 && <Waiting rows={waiting} />}
-                {pinned && <Pin pinned={pinned} reload={reload} />}
-              </div>
-            )}
           </>
         )}
         {archive && body.kind === "closed" && (
           <>
-            <ArchiveHead back={() => setBody({ kind: "thread" })} label={`Back to ${label}`} title="Closed tabs" line="Read only: a closed tab is never opened again with its state." />
+            <ArchiveHead focus={focus} back={() => setBody({ kind: "thread" })} label="Back to history" title="Closed tabs" line="Read only: a closed tab is never opened again with its state." />
             <ClosedList tabs={closed.items} loaded={closed.loaded} {...(closed.more && { more: closed.more })} icon={archive.icon} open={(tab) => setBody({ kind: "log", tab })} />
           </>
         )}
-        {archive && body.kind === "log" && <ClosedLog archive={archive} tab={body.tab} back={() => setBody({ kind: "closed" })} />}
+        {archive && body.kind === "log" && <ClosedLog archive={archive} tab={body.tab} focus={focus} back={() => setBody({ kind: "closed" })} />}
+        {(body.kind === "palette" || body.kind === "thread") && (pinned || waiting.length > 0) && (
+          <div className="flex max-h-40 shrink-0 flex-col gap-2 overflow-y-auto px-3 pt-1 pb-3">
+            {waiting.length > 0 && <Waiting rows={waiting} />}
+            {pinned && <Pin pinned={pinned} reload={reload} />}
+          </div>
+        )}
       </aside>
     </>
+  )
+}
+
+function Recent({ rows, loaded, home, stay, open }: { rows: Row[]; loaded: boolean; home: boolean; stay: ReadonlySet<number>; open: () => void }) {
+  const recent = rows.slice(0, 3)
+  const unread = rows.find((row) => row.highlight && stay.has(row.n))
+
+  if (unread && !recent.includes(unread)) recent[2] = unread
+
+  return (
+    <div className="shrink-0 border-t px-2 py-1.5">
+      <button
+        type="button"
+        aria-label="Open activity history"
+        className="flex h-row w-full cursor-pointer items-center justify-between rounded-md px-2 text-left text-meta font-medium outline-none hover:bg-foreground/6 focus-visible:ring-2 focus-visible:ring-ring"
+        onClick={open}
+      >
+        Recent activity
+        <ChevronRightIcon aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
+      </button>
+      {recent.length > 0 ? (
+        <ul aria-label="Recent activity" className="space-y-1 px-2 py-1 text-meta text-muted-foreground">
+          {recent.map((row) => (
+            <li key={row.n} className="flex min-w-0 items-center gap-2">
+              <span className={cn("min-w-0 flex-1 truncate", row.highlight && "text-primary")}>{glanceOf(row, home)}</span>
+              <Ago when={row.when} />
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="px-2 py-1 text-meta text-muted-foreground">{loaded ? "No activity yet" : "Reading activity…"}</p>
+      )}
+    </div>
   )
 }
 
@@ -154,14 +190,14 @@ export function Drawer({ label, side, home = false, menu, rows, loaded, more, st
 const none = <V,>(): Promise<V> => Promise.reject(new Error("no archive"))
 
 /** A closed tab's log, read only, as a thread: its head says what it was, when it closed and by whom, with the way back. */
-function ClosedLog({ archive, tab, back }: { archive: Archive; tab: ClosedTab; back: () => void }) {
+function ClosedLog({ archive, tab, back, focus }: { archive: Archive; tab: ClosedTab; back: () => void; focus: (element: HTMLElement | null) => void }) {
   const log = usePaged<Row>(archive.read, tab.at, "entries")
   const name = closedName(tab)
 
   return (
     <>
-      <ArchiveHead back={back} label="Closed tabs" title={name} icon={archive.icon(tab.surface)} line={`${closedLine(tab, new Date())} · read only`} />
-      <Thread label={name} home={false} rows={log.items} loaded={log.loaded} {...(log.more && { more: log.more })} stay={EMPTY} head="pt-2" settle="" />
+      <ArchiveHead focus={focus} back={back} label="Back to closed tabs" title={name} icon={archive.icon(tab.surface)} line={`${closedLine(tab, new Date())} · read only`} />
+      <Thread label={name} home={false} rows={log.items} loaded={log.loaded} {...(log.more && { more: log.more })} stay={EMPTY} settle="" />
     </>
   )
 }
@@ -183,7 +219,6 @@ export function Thread({
   go,
   where,
   after,
-  head = HEAD,
   settle,
 }: {
   label: string
@@ -195,7 +230,6 @@ export function Thread({
   go?: (row: Row) => void
   where?: (row: Row) => string | undefined
   after?: ReactNode
-  head?: string
   settle: string
 }) {
   const thread = useRef<HTMLDivElement>(null)
@@ -245,18 +279,14 @@ export function Thread({
       ref={thread}
       role="log"
       aria-label={`What happened in ${label}, newest last`}
-      className={cn(
-        "flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain px-3 pb-3 [scrollbar-width:thin]",
-        "[mask-image:linear-gradient(to_bottom,transparent,black_24px,black_calc(100%-16px),transparent)]",
-        head
-      )}
+      className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain px-3 py-3 [scrollbar-width:thin]"
       onScroll={(e) => {
         const element = e.currentTarget
 
         atFoot.current = element.scrollHeight - element.scrollTop - element.clientHeight < 24
       }}
     >
-      <div className="mt-auto flex flex-col gap-2.5">
+      <div className="flex flex-col gap-2.5">
         <div ref={top} aria-hidden className="h-px" />
         {!loaded ? (
           <p className="py-6 text-center text-meta text-muted-foreground">Reading…</p>

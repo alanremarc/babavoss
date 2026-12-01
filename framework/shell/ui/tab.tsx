@@ -3,7 +3,7 @@
 // cache (live.ts): a page is shown once its first reads are known, and keeps what it shows while a new path is read.
 import { createContext, Suspense, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react"
 import type { Args, View } from "../../core/index.ts"
-import type { Theme } from "../../kit/theme.ts"
+import type { PresetId, Theme } from "../../kit/theme.ts"
 import { DEFAULTS } from "../settings/src/settings.ts"
 import { conventionsOf, type Conventions } from "../src/conventions.ts"
 import { call as callDoor, read as readDoor, type Answer } from "./client.ts"
@@ -33,7 +33,7 @@ export type ShellServices = {
   open: (surface: string) => Promise<void>
   go: (at: string) => void
   toast: (address: string, text: string, at?: string) => void
-  appearance: { mode: "light" | "dark"; theme: string; numbers: Theme }
+  appearance: { mode: "light" | "dark"; theme: PresetId | "dynamic"; numbers: Theme }
 }
 
 /** The shell's services as the shell gives them; a page drawn without the shell has them do nothing. */

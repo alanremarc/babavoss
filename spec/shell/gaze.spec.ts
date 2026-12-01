@@ -1,8 +1,8 @@
-// The mark's eyes on their sphere, seen by a close camera: two of one size that rest to the right of the middle and so
-// unequal, smaller and narrower towards the limb, cut by the horizon and gone behind it, and never the same move twice
-// running.
+// The mark's eyes on their sphere: equal and centered at rest, foreshortened towards the limb, and hidden behind it.
 import { expect, test } from "bun:test"
-import { between, centreOf, eased, edgeOf, MIDDLE, MOVES, next, outline, REST, SEARCH, seen, settled, SPHERE, type Gaze, type Side } from "../../framework/shell/ui/gaze.ts"
+import {
+  between, centreOf, eased, edgeOf, MIDDLE, MOVES, next, outline, reached, REST, SEARCH, seen, settled, SPHERE, type Gaze, type Side,
+} from "../../framework/shell/ui/gaze.ts"
 
 /** An eye's box as drawn: its middle, width and height. */
 const boxOf = (side: Side, gaze: Gaze) => {
@@ -23,35 +23,37 @@ test("the sphere's outline is its horizon: a point there is drawn at the sphere'
   expect(seen([0, 0, 1])).toEqual([MIDDLE, MIDDLE])
 })
 
-test("an eye dead ahead is a circle at the middle, 18 of the box's 100 from centre to edge", () => {
+test("an eye dead ahead is a circle at the middle, about 12 units from centre to edge", () => {
   for (const side of [-1, 1] as const) {
     const eye = boxOf(side, straight(side))
 
     expect(eye.x).toBeCloseTo(MIDDLE, 4)
     expect(eye.w).toBeCloseTo(eye.h, 1)
-    expect(eye.w / 2).toBeGreaterThan(17.5)
-    expect(eye.w / 2).toBeLessThan(18.5)
+    expect(eye.w / 2).toBeGreaterThan(11.5)
+    expect(eye.w / 2).toBeLessThan(12)
   }
 })
 
-test("at rest the head is turned to the right: the left eye is near the middle and nearly round, the right one beside it, smaller and narrower", () => {
+test("at rest the eyes are equally sized, nearly round and centered about the middle", () => {
   const [l, r] = [boxOf(-1, REST), boxOf(1, REST)]
 
-  expect(Math.abs(l.x - MIDDLE)).toBeLessThan(8)
-  expect(l.w).toBeGreaterThan(l.h * 0.97)
+  expect(MIDDLE - l.x).toBeCloseTo(r.x - MIDDLE, 6)
+  expect(l.w).toBeCloseTo(r.w, 6)
+  expect(l.h).toBeCloseTo(r.h, 6)
+  expect(l.w).toBeGreaterThan(l.h * 0.9)
   expect(r.x - r.w / 2).toBeGreaterThan(l.x + l.w / 2)
-  expect(r.h).toBeLessThan(l.h)
-  expect(r.w).toBeLessThan(r.h)
   expect(l.y).toBeCloseTo(MIDDLE, 6)
+  expect(r.y).toBeCloseTo(MIDDLE, 6)
   expect(edgeOf(1, REST).cut).toBe(false)
 })
 
 test("the eyes swap as the head looks the other way: what the camera sees is the same from either side", () => {
-  const away = { yaw: -2 * SPHERE.turned, pitch: 0, size: 1 }
+  const left = { ...REST, yaw: -0.3 }
+  const right = { ...REST, yaw: 0.3 }
 
-  expect(boxOf(1, away).h).toBeCloseTo(boxOf(-1, REST).h, 6)
-  expect(boxOf(-1, away).w).toBeCloseTo(boxOf(1, REST).w, 6)
-  expect(boxOf(1, away).x - MIDDLE).toBeCloseTo(MIDDLE - boxOf(-1, REST).x, 6)
+  expect(boxOf(1, left).h).toBeCloseTo(boxOf(-1, right).h, 6)
+  expect(boxOf(-1, left).w).toBeCloseTo(boxOf(1, right).w, 6)
+  expect(boxOf(1, left).x - MIDDLE).toBeCloseTo(MIDDLE - boxOf(-1, right).x, 6)
 })
 
 test("an eye that turns away gets smaller and, faster, narrower; over the horizon it is cut by the sphere's outline, and behind it is gone", () => {
@@ -84,7 +86,7 @@ test("every move but the spin keeps both eyes whole and in sight", () => {
   for (const move of MOVES.filter((m) => m.name !== "spin"))
     for (const gaze of move.through)
       for (const side of [-1, 1] as const) {
-        const { points, cut } = edgeOf(side, gaze)
+        const { points, cut } = edgeOf(side, reached(gaze))
 
         expect(points.length).toBeGreaterThan(0)
         expect(cut).toBe(false)
@@ -92,7 +94,7 @@ test("every move but the spin keeps both eyes whole and in sight", () => {
 })
 
 test("a spin takes the head once round to where it rests, and is then said as rest, so the next turn takes the short way", () => {
-  const spin = MOVES.find((m) => m.name === "spin")!.through.at(-1)!
+  const spin = reached(MOVES.find((m) => m.name === "spin")!.through.at(-1)!)
 
   for (const side of [-1, 1] as const) {
     expect(boxOf(side, spin).x).toBeCloseTo(boxOf(side, REST).x, 6)
@@ -101,6 +103,10 @@ test("a spin takes the head once round to where it rests, and is then said as re
   expect(settled(spin).yaw).toBeCloseTo(0, 6)
   expect(settled({ yaw: 3.5, pitch: 0, size: 1 }).yaw).toBeCloseTo(3.5 - 2 * Math.PI, 6)
   expect(settled(REST)).toBe(REST)
+})
+
+test("the mark's reach scales a move's yaw and pitch without changing eye size", () => {
+  expect(reached({ yaw: 0.5, pitch: 0.25, size: 0.8 })).toEqual({ yaw: 0.85, pitch: 0.425, size: 0.8 })
 })
 
 test("a turn eases in and out, and the next move is never the one just made", () => {

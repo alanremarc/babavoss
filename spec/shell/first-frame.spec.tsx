@@ -3,6 +3,7 @@
 import { describe, expect, it } from "bun:test"
 import { renderToString } from "react-dom/server"
 import { BOOT_ID } from "../../framework/core/runtime/boot.ts"
+import { MIDDLE, SPHERE } from "../../framework/shell/ui/gaze.ts"
 
 const tab = (n: number, surface: string, title: string) => ({ at: `/tabs/${n}`, n, surface, title, close: { kind: "handle", name: "close", args: { n }, open: {} } })
 const served = {
@@ -46,9 +47,14 @@ describe("a refresh's first frame", () => {
     const html = renderToString(<Shell surfaces={{ queue: { default: Queue }, notes: { default: Notes } }} />)
     const tabs = [...html.matchAll(/role="tab"[^>]*aria-selected="(true|false)"[^>]*aria-label="([^"]*)"/g)].map(([, selected, label]) => `${selected === "true" ? "*" : ""}${label}`)
 
-    // By default the rail stands at the left, from the bottom: the oldest tab at the head, the newest above the mark at the foot.
-    expect(tabs).toEqual(["Notes. to decide", "*Queue", expect.stringMatching(/^Home\. The agent is working/)])
+    expect(html).toContain('data-rail="right"')
+    expect(tabs).toEqual([expect.stringMatching(/^Home\. The agent is working/), "*Queue", "Notes. to decide"])
     expect(html).toContain('data-turn="working"')
+    const edge = MIDDLE - SPHERE.radius
+    const diameter = 2 * SPHERE.radius
+
+    expect(html).toContain(`viewBox="${edge} ${edge} ${diameter} ${diameter}"`)
+    expect(html).toContain("size-(--mark-diameter)")
     expect(html).toContain("1 issues<!-- -->: <!-- -->the shell whole in the first frame")
     expect(html).not.toContain("No issues")
     expect(html).not.toContain("onnecting")

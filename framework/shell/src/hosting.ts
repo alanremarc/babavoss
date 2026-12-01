@@ -165,7 +165,7 @@ function codexAsset(req: IncomingMessage, res: ServerResponse, project?: string)
 
       const reason = result.status === "unavailable" ? `?${new URLSearchParams({ codexHookError: result.reason })}` : ""
 
-      res.writeHead(303, { location: `/settings/general${reason}#codex-hooks`, "cache-control": "no-store" })
+      res.writeHead(303, { location: `/settings/harnesses${reason}#codex-hooks`, "cache-control": "no-store" })
       res.end()
     }).catch(() => reply(404, {}))
   }

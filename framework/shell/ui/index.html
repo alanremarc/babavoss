@@ -44,7 +44,7 @@
           if (typeof value === "number") root.style.setProperty("--" + name, String(value))
         }
         const side = root.dataset.rail
-        root.dataset.rail = side === "right" || side === "top" || side === "bottom" ? side : "left"
+        root.dataset.rail = side === "left" || side === "top" || side === "bottom" ? side : "right"
       })()
     </script>
   </head>

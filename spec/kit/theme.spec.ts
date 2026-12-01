@@ -3,7 +3,7 @@
 // in both modes, however the browser brings a colour beyond sRGB into it.
 import { describe, expect, it } from "bun:test"
 import { readFileSync } from "node:fs"
-import { css, derive, PRESETS, presetOf, type Mode, type Oklch, type Theme, type Token } from "../../framework/kit/theme.ts"
+import { css, derive, PRESETS, presetOf, type Mode, type Oklch, type PresetId, type Theme, type Token } from "../../framework/kit/theme.ts"
 
 type Rgb = [number, number, number]
 
@@ -94,7 +94,7 @@ const HUES = Array.from({ length: 36 }, (_, i) => i * 10)
 const SWEEP: [string, Theme][] = HUES.flatMap((hue) =>
   [0, 100].flatMap((tint) => [0, 50, 100].map((vivid): [string, Theme] => [`hue ${hue} tint ${tint} vivid ${vivid}`, { hue, tint, vivid }]))
 )
-const THEMES: [string, Theme][] = [...PRESETS.map((p): [string, Theme] => [p.id, p.theme]), ...SWEEP]
+const THEMES: [string, Theme | PresetId][] = [...PRESETS.map((p): [string, PresetId] => [p.id, p.id]), ...SWEEP]
 
 describe("the theme", () => {
   it("is written to theme.css as theme.ts derives it: run bun framework/kit/theme.ts after changing a step", () => {
@@ -127,6 +127,32 @@ describe("the theme", () => {
 
         for (const token of ["destructive", "success", "warning", "info", "thread-user", "thread-context"] as const) expect(made[token]).toEqual(neutral[token])
       }
+    }
+  })
+
+  it("uses Absolutely's warm paper, ink and terracotta in both modes", () => {
+    const light = derive("absolutely", "light")
+    const dark = derive("absolutely", "dark")
+    const hex = (colour: Oklch) => clip(linear(colour)).map((v) => Math.round(encode(v) * 255).toString(16).padStart(2, "0")).join("")
+
+    expect(hex(light.background)).toBe("f9f9f7")
+    expect(hex(dark.background)).toBe("2d2d2b")
+    expect(hex(light.sidebar)).toBe("f4f4f2")
+    expect(hex(dark.sidebar)).toBe("373735")
+    expect(light.foreground).toEqual(dark.background)
+    expect(dark.foreground).toEqual(light.background)
+    expect(hex(light.ring)).toBe("cc7d5e")
+    expect(dark.ring).toEqual(light.ring)
+  })
+
+  it("makes selected rows more colorful throughout the vividness range while keeping the page surface steady", () => {
+    for (const mode of ["light", "dark"] as const) {
+      const palette = (vivid: number) => derive({ hue: 42, tint: 12, vivid }, mode)
+      const [quiet, medium, vivid] = [palette(0), palette(60), palette(100)]
+
+      expect(medium.accent.c).toBeGreaterThan(quiet.accent.c)
+      expect(vivid.accent.c).toBeGreaterThan(medium.accent.c)
+      expect(vivid.background).toEqual(quiet.background)
     }
   })
 

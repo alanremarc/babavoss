@@ -162,7 +162,7 @@ const setup = `
     if (opened.outcome !== "written") throw new Error(opened.reason)
     settings = opened.view.tabs.find((tab) => tab.surface === "settings")
   }
-  print("Settings: " + root.page + settings.at + "/general#codex-hooks")
+  print("Settings: " + root.page + settings.at + "/harnesses#codex-hooks")
 `
 
 try {

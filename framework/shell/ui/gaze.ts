@@ -2,8 +2,7 @@
 // Nothing is added to the geometry: an eye is a cap of the sphere, its edge a circle in space, and what is drawn is that
 // circle through a pinhole. Near the camera a patch is large; towards the limb it is further, so smaller, and seen edge
 // on, so narrower; past the horizon, which a close camera has before the sphere's middle, it is hidden, and an eye that
-// straddles the horizon is cut by the sphere's own outline. The head rests turned a little to the right, so at rest the
-// left eye is near the middle, whole and round, and the right one smaller and narrower. Pure: the sphere, the poses a
+// straddles the horizon is cut by the sphere's own outline. The head looks straight ahead at rest. Pure: the sphere, the poses a
 // thinking face goes through, the easing between them, and the outline an eye has at a gaze.
 
 /** Where the head looks, in radians from where it rests, right and down positive; and how wide the eyes are, 1 at rest. */
@@ -16,8 +15,8 @@ export type Gaze = { yaw: number; pitch: number; size: number }
  */
 export type Sphere = { camera: number; radius: number; eye: number; apart: number; turned: number }
 
-/** The mark's sphere: a camera three and a half radii away, an eye at the middle 18 of the box's 100 from centre to edge. */
-export const SPHERE: Sphere = { camera: 3.5, radius: 56.5, eye: 0.24, apart: 0.3, turned: 0.215 }
+export const SPHERE: Sphere = { camera: 6, radius: 50, eye: 0.2, apart: 0.24, turned: 0 }
+export const REACH = 1.7
 /** The middle of the mark's box, where the sphere's is. */
 export const MIDDLE = 50
 /** The two eyes: left and right of the head's front. */
@@ -112,6 +111,11 @@ export const between = (a: Gaze, b: Gaze, t: number): Gaze => ({
 })
 
 const ROUND = 2 * Math.PI
+
+/** Adjusts how far a pose turns the head, keeping a whole spin whole. */
+export const reached = (gaze: Gaze, reach = REACH): Gaze => ({
+  ...gaze, yaw: Math.abs(gaze.yaw) > Math.PI ? gaze.yaw : gaze.yaw * reach, pitch: gaze.pitch * reach,
+})
 
 /** A gaze with its yaw brought within half a round of straight: the same look, said so the next turn takes the short way. */
 export const settled = (gaze: Gaze): Gaze => {

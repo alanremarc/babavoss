@@ -4,6 +4,7 @@
 // the sidebar without moving the route. What each specimen draws is in the group's own module.
 import { useEffect, useLayoutEffect, useRef, useState, type ComponentType } from "react"
 import { SwatchBookIcon } from "lucide-react"
+import { cn, WorkbenchSidebar, workbenchSidebarRow } from "babavoss/kit/index.ts"
 import { useLive, useTab } from "babavoss/shell/ui/index.tsx"
 import type { EntryOf, GroupId } from "../src/catalogue.ts"
 import { Specimen } from "./frame.tsx"
@@ -70,7 +71,7 @@ export default function Guide() {
 
   return (
     <div className="flex min-h-0 flex-1 side-right:flex-row-reverse">
-      <nav aria-label="Specimens" className="flex w-52 shrink-0 flex-col gap-3 overflow-y-auto border-r bg-sidebar px-2 py-3 side-right:border-r-0 side-right:border-l">
+      <WorkbenchSidebar label="Specimens" title="Guide" className="w-52 side-left:border-r side-right:border-l">
         {root!.groups.map((g) => {
           const open = g.at === group.at
 
@@ -79,7 +80,7 @@ export default function Guide() {
               <button
                 type="button"
                 aria-current={open && !entry ? "page" : undefined}
-                className={`flex h-row items-center justify-between rounded-md px-2 text-left outline-none hover:bg-foreground/6 focus-visible:ring-2 focus-visible:ring-ring ${open ? "font-medium text-foreground" : "text-muted-foreground"}`}
+                className={cn(workbenchSidebarRow, "justify-between", open && "text-foreground")}
                 onClick={() => navigate(g.at)}
               >
                 {g.title}
@@ -93,7 +94,7 @@ export default function Guide() {
                       key={s.at}
                       type="button"
                       aria-current={idOf(s.at) === inView ? "true" : undefined}
-                      className="flex h-row items-center rounded-md pr-2 pl-4 text-left text-muted-foreground outline-none hover:bg-foreground/6 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring aria-[current]:bg-foreground/8 aria-[current]:text-foreground"
+                      className={cn(workbenchSidebarRow, "pl-6")}
                       onClick={() => navigate(s.at)}
                     >
                       <span className="truncate">{s.title}</span>
@@ -102,7 +103,7 @@ export default function Guide() {
             </div>
           )
         })}
-      </nav>
+      </WorkbenchSidebar>
       <main ref={main} className="min-w-0 flex-1 overflow-y-auto">
         <div className="mx-auto flex max-w-5xl flex-col gap-6 px-6 pt-4 pb-24">
           <header className="flex items-baseline gap-3">

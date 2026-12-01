@@ -491,6 +491,7 @@ export const antigravity: Adapter<AntigravityOptions> = {
   name: "antigravity",
   title: "Antigravity",
   skill: SKILL,
+  files: [HOOKS_FILE],
   defaults: { events: [...ANTIGRAVITY_EVENTS] },
   events: ANTIGRAVITY_EVENTS,
   installed: (project, events) => installedHooks(join(project, HOOKS_FILE), "antigravity", events, HOOK_NAME),

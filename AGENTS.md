@@ -12,9 +12,8 @@ A TypeScript framework for surfaces an agent works on. A surface is a tool the a
 
 ## Canvas
 
-Use the `canvas` skill to track this worktree's work in `.baba/surfaces/canvas`. Canvas shares a worktree record across its sessions. The first open imports the old Queue records from this worktree's sessions. The source records stay in place.
+Use the `canvas` skill to show diagrams and explanations in `.baba/surfaces/canvas`. Put shared HTML canvases in `canvases/` and worktree-only canvases in `.local/canvases/`.
 
-- Add a ticket for each requested deliverable and keep its progress current. Put suggestions that need the person's decision in asks. Follow the plan's order and mark repository work done after it merges into `main`.
 - Enter `orchestration-mode` only when the person explicitly invokes it. Its skill covers worker worktrees, reports, and integration. The repository's checks and pull request rules still apply.
 - Lab's Queue is an evaluation fixture. Keep it with the campaigns that depend on it.
 

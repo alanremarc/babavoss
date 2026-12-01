@@ -134,7 +134,9 @@ const ROOT: View = {
 }
 
 /** A tab's drawer over a sample page, its menu read from the sample's views, as the shell opens it; closed, a button opens it again. */
-function TabDrawer({ side, broken, rows = entriesIn(ROWS, "/queue") }: { side: "left" | "right"; broken?: string; rows?: Row[] }) {
+function TabDrawer({ side, broken, opening, rows = entriesIn(ROWS, "/queue") }: {
+  side: "left" | "right"; broken?: string; opening?: Body; rows?: Row[]
+}) {
   const menu = useTabMenu({ door, address: "/queue", route: "/issues/4", title: "Queue", name: "queue", start: () => {}, navigate: () => {}, highlights: UNOPENED, controls: controls() })
   const pinned = pinnedOf({ ...(broken && { broken }) })
 
@@ -146,6 +148,7 @@ function TabDrawer({ side, broken, rows = entriesIn(ROWS, "/queue") }: { side: "
       rows={rows}
       loaded
       stay={new Set(FRESH)}
+      {...(opening && { opening })}
       {...(pinned && { pinned })}
       where={(row) => {
         const place = placeIn({ ...row, at: row.saidAt ?? row.at }, "/queue")
@@ -199,7 +202,7 @@ function Under({ children }: { children: ReactNode }) {
 
   return (
     <div ref={box} className="relative h-[34rem] w-full overflow-hidden rounded-lg border bg-background">
-      <div className="p-4 text-muted-foreground">The tab's content, dimmed under its drawer.</div>
+      <div className="p-4 text-muted-foreground">The tab's content behind the command palette.</div>
       {children}
     </div>
   )
@@ -211,19 +214,24 @@ const ORDINARY = entriesIn(ROWS, "/queue").filter((r) => r.n < 9)
 function DrawerSpecimen() {
   return (
     <States min={420}>
-      <State label="a tab's: its highlights, those not opened before dotted, each saying where it goes; the rest folded between them, the newest glanced at the foot. Click a fold to open it; the field to open the menu" bare>
+      <State label="a tab's command palette, with search and recent activity" bare>
         <Under>
           <TabDrawer side="left" />
         </Under>
       </State>
-      <State label="no highlight yet: the fold alone, never an empty panel" bare>
+      <State label="history replaces search and commands, with a way back" bare>
+        <Under>
+          <TabDrawer side="right" opening={{ kind: "thread" }} />
+        </Under>
+      </State>
+      <State label="recent activity before the first highlight" bare>
         <Under>
           <TabDrawer side="right" rows={ORDINARY} />
         </Under>
       </State>
-      <State label="home's: the shell's own entries folded, what waits for the agent, and the closed tabs under them; click them" bare>
+      <State label="home's history, with what waits for the agent and a link to closed tabs" bare>
         <Under>
-          <HomeDrawer />
+          <HomeDrawer opening={{ kind: "thread" }} />
         </Under>
       </State>
       <State label="home's closed tabs: the latest first, read only, more as you scroll" bare>

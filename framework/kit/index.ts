@@ -3,6 +3,7 @@
 export { cn } from "./cn.ts"
 export type { MenuItem } from "./layouts/menu.tsx"
 export { WorkbenchToolbar, WorkbenchSpacer, WorkbenchSegments, WorkbenchPage, WorkbenchEmpty, useNarrow } from "./layouts/parts.tsx"
+export { WorkbenchSidebar, workbenchSidebarRow } from "./layouts/parts.tsx"
 export { Button } from "./components/button"
 export { Input } from "./components/input"
 export { Textarea } from "./components/textarea"

@@ -1,17 +1,20 @@
 ---
 name: canvas
-description: "Plan Baba Voss work and record progress, decisions, tickets, notes, and milestones in this worktree's Canvas."
+description: "Show the person a visual explanation in Baba Voss, and render it to inspect a preview."
 ---
 
 # Canvas
 
-Open the shell's `canvas` surface if it is closed. Its views show the current work and the commands for each action. Canvas is shared by the sessions of this worktree. Git ignores its state and the root `notes/` directory.
+Save one self-contained HTML file per canvas with a lowercase kebab-case name. Save drafts to `.local/canvases/` and canvases that belong in Git to `canvases/`.
 
-- **Title and brief.** State the goal and constraints when work starts.
-- **Now.** Keep one to three short lines on active work and the next step. Update it when either changes.
-- **Asks.** Put decisions for the person here and raise them in the conversation. Write options as `a | *b`, with `*` marking a recommendation. Record the answer and withdraw an ask that no longer matters.
-- **Plan.** Add one ticket per deliverable. Use `worker=main` for direct work and `worker=subagent` for delegated work. Group related tickets into phases when it helps. Set their order with `order`. Start each ticket as work begins. Post results or blockers on the ticket. Mark repository changes done once they are merged to `main`. Use `drop` when work stops and give the reason.
-- **Notes.** Put findings and longer material in `notes/<name>.md`. Start with a title and one-line summary. Use level-two headings for the contents. Put enduring design in `docs/` and follow the approval rule for `docs/DESIGN.md`. For an embedded figure, use `![name](figures/name.html)` and follow the [figure rules](references/figures.md).
-- **Journal.** Log decisions and milestones that help the person follow the work. Canvas also logs finished tickets and answered asks.
+Start with [the example canvas](../../../canvases/canvas-workflow.html). The viewer injects its shared stylesheet.
 
-Use short, direct sentences. Put the result first. Keep supporting detail on the ticket or in a note. Use `$orchestration-mode` when the person explicitly asks to coordinate work through subagents.
+- Use `.canvas` for the page and `<section id="lowercase-kebab-case">` for each step or topic someone may want to link to.
+- Build diagrams inside `.canvas-figure` with semantic HTML for nodes and labels, and CSS for layout that reflows at narrow widths. Use inline SVG for connectors or shapes that need precise geometry. Hide decorative SVG from assistive technology and give standalone SVG an accessible name.
+- Use `.canvas-callout` for context that affects the reader's decision, `.canvas-grid` for responsive columns, and `.canvas-card` for a bordered group.
+- Use `pre > code` for snippets and add `.canvas-diff` with `ins` and `del` for a diff. Wrap semantic tables in `.canvas-table` for horizontal scrolling.
+- Use the kit's color variables and embed images as data URLs. The document runs as static HTML and CSS.
+
+Open the shell's Canvas tab and read the canvas at its listed path. Call the offered `render` action with `width=0 mode=tab` to use the last visible Canvas viewport and appearance. If the tab has not reported its size, the preview uses a neutral light theme at 900 CSS pixels. Use `width=390` for a narrow check when the canvas uses columns or a wide diagram. Open the PNG named in the notice and read the view's `preview.diagnostics` for browser messages and clipping. The render uses local Chrome or Chromium. `BABAVOSS_CANVAS_CHROME` can name its executable in the runtime environment.
+
+When sharing a reviewed canvas, highlight its path or one of its listed section paths to bring it forward. Give the person the direct link so they can return to it.

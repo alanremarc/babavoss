@@ -4,7 +4,7 @@
 import { useEffect, useRef, useState, type ComponentType } from "react"
 import { Logo } from "../../../../framework/shell/ui/mark.tsx"
 import { useConventions } from "babavoss/shell/ui/index.tsx"
-import { between, eased, MOVES, next, outline, REST, settled, SIDES, SPHERE, within, type Gaze, type Sphere } from "../../../../framework/shell/ui/gaze.ts"
+import { between, eased, MOVES, next, outline, REACH, reached, REST, settled, SIDES, SPHERE, within, type Gaze, type Sphere } from "../../../../framework/shell/ui/gaze.ts"
 import { standingOf } from "../../../../framework/shell/ui/turn.ts"
 import { WorkbenchSegments } from "babavoss/kit/index.ts"
 import { State, States } from "./frame.tsx"
@@ -12,7 +12,7 @@ import { State, States } from "./frame.tsx"
 const KEY = "babavoss.guide.sphere.2"
 /** The sphere's numbers and, with them, how far the moves turn the head: 1 as they are written. */
 type Tuned = Sphere & { reach: number }
-const START: Tuned = { ...SPHERE, reach: 1 }
+const START: Tuned = { ...SPHERE, reach: REACH }
 const kept = (): Tuned => {
   try {
     return { ...START, ...(JSON.parse(localStorage.getItem(KEY) ?? "{}") as Partial<Tuned>) }
@@ -22,9 +22,6 @@ const kept = (): Tuned => {
 }
 /** How much of the sphere the camera sees, as the angle from its middle to its horizon, in degrees. */
 const horizonOf = (s: Sphere): number => (Math.acos(1 / s.camera) * 180) / Math.PI
-
-/** A move's gaze as far as the sphere reaches: a whole turn round stays whole. */
-const reached = (gaze: Gaze, reach: number): Gaze => ({ ...gaze, yaw: Math.abs(gaze.yaw) > Math.PI ? gaze.yaw : gaze.yaw * reach, pitch: gaze.pitch * reach })
 
 /** How far the head turns with the pointer at the pad's edge, in radians: round to the side, and up or down. */
 const TURN = { yaw: 1.5, pitch: 1.1 }

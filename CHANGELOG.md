@@ -11,6 +11,24 @@ Read every section from the version the surfaces ran on up, then write to the ne
 
 Then run `bun check` and the specs in `.baba/`, and restart the shell.
 
+## 0.87.0
+
+**Canvas is an HTML viewer for visual explanations.** Put shared canvases in `canvases/` and worktree-only canvases in `.local/canvases/`. Canvas follows the shell theme, supports links to sections, and can render a PNG with layout diagnostics. Its former ticket, plan, and journal views are gone. Lab still uses its Queue fixture.
+
+**The Home mark fits its circle in the rail and in Settings.** Hovering the rail button changes its tint, and both eyes look straight ahead at rest.
+
+**Navigation sidebars use dense, full-width rows and a fixed header.** With the Home mark at the top of a side rail, the header divider sits between it and the first surface tab. The kit exports `WorkbenchSidebar` and `workbenchSidebarRow` for surface pages.
+
+**Harness connections have their own Settings page.** Each adapter lists the project files it manages with their Git status. Connection actions and Codex hook approval now live at `/settings/harnesses`. General holds session behavior.
+
+**Absolutely replaces Clay.** Saved Clay and Claude choices migrate to the warm Codex-inspired preset. Use `theme=absolutely` and `presetOf("absolutely")` in calls and code. Pass the preset id to `derive` for its fixed palette. Dynamic vividness colors selected Settings toggles and previews in its swatch as you drag. Selected sidebar rows use a neutral shade.
+
+**Appearance offers Neutral, Absolutely, Ocean, and Dynamic.** Saved Slate, Sand, Moss, and Plum selections keep their colors as Dynamic themes. For calls and code that used those presets, pass their hue, tint, and vividness as a Dynamic theme.
+
+**The tab drawer is a floating command palette.** A compact recent-activity footer opens the full history in place, with a back button where search was.
+
+**The rail defaults to the right, with Home and the newest tabs at the top.** Saved rail settings still apply.
+
 ## 0.86.0
 
 **This repository uses Canvas for project work.** Its first open imports the worktree’s Queue tickets. Lab keeps its Queue fixture for existing evaluations. Orchestration mode is available on request.
