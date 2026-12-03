@@ -71,6 +71,35 @@ it("opens notes, carries changes after calls, and reports a person's change in t
   expect(cli("wait", "1").out).toContain("due: 0 → 1")
 })
 
+// Only under the person's systemd manager, where a scope can be made: CI has none, so there it is skipped, and its green says nothing of this.
+const scopes = (() => {
+  try {
+    return (
+      process.platform === "linux" &&
+      readFileSync("/proc/self/cgroup", "utf8").includes("/user@") &&
+      spawnSync("systemd-run", ["--user", "--scope", "--collect", "--quiet", "--", "true"], { stdio: "ignore" }).status === 0
+    )
+  } catch {
+    return false
+  }
+})()
+
+it.skipIf(!scopes)("wakes its runtime in a systemd scope of its own, whose pid is the runtime's, out of its waker's", () => {
+  const state = mkdtempSync(join(tmpdir(), "demo-"))
+
+  dirs.push(state)
+
+  const entry = join(notesRoot(join(state, "root")), "scripts/open.ts")
+
+  expect(run(entry, ["--session", "S"], "", state).status).toBe(0)
+
+  const { pid } = readJsonFile<Endpoint>(endpointFile(sessionDir(state)))!
+  const cgroup = readFileSync(`/proc/${pid}/cgroup`, "utf8")
+
+  expect(cgroup).toMatch(new RegExp(`/run-p${pid}-i\\d+\\.scope\\n?$`))
+  expect(cgroup).not.toBe(readFileSync("/proc/self/cgroup", "utf8"))
+})
+
 it("in dev mode, answers with the code on disk after it is replaced, deleted and made again, or broken and then mended", async () => {
   const state = mkdtempSync(join(tmpdir(), "demo-"))
 
