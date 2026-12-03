@@ -9,6 +9,7 @@ import { spawn, spawnSync, type ChildProcess } from "node:child_process"
 import { setTimeout as sleep } from "node:timers/promises"
 import { fileURLToPath } from "node:url"
 import { ownState, sessionCwd } from "../state/state.ts"
+import { apart } from "../bv/bv.ts"
 
 // The token is one instance's secret: the command and the hooks send it as a header, read from the endpoint file, and it
 // changes as the runtime starts again. It is kept in the state directory, its owner's alone, and never given to a client
@@ -246,7 +247,7 @@ export function wakeService(dir: string, entry: string | URL, session: string, e
 
   try {
     // Never under bun's hot reload: the runtime takes changed code by starting again, as its mode says (runtime.ts).
-    const child = spawn(process.execPath, [typeof entry === "string" ? entry : fileURLToPath(entry), "--serve", session], {
+    const child = spawn(...apart(process.execPath, [typeof entry === "string" ? entry : fileURLToPath(entry), "--serve", session], env), {
       detached: true,
       stdio: ["ignore", "ignore", log],
       env,

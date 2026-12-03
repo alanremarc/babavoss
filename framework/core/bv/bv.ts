@@ -8,7 +8,32 @@ import { spawn, spawnSync } from "node:child_process"
 import { randomUUID } from "node:crypto"
 import { setTimeout as sleep } from "node:timers/promises"
 
-export const VERSION = 22
+let scoped: boolean | undefined
+
+/**
+ * The command that wakes a runtime apart from its waker: as given, or, where the person's systemd manager runs the waker,
+ * through `systemd-run --user --scope`, a scope of its own. A detached process leaves its waker's session and process group
+ * but not its cgroup, and a harness that runs its agent in a scope, as T3 Code does, stops the whole scope as the agent's
+ * process ends, the runtime with it. systemd-run execs the command in the scope, so the child's pid is the runtime's. Asked
+ * once, with the environment the runtime is given; a successor stays in its predecessor's scope and needs none.
+ */
+export function apart(command: string, args: string[], env: NodeJS.ProcessEnv = process.env): [string, string[]] {
+  const scope = ["--user", "--scope", "--collect", "--quiet", "--"]
+
+  if (scoped === undefined) {
+    scoped = false
+    try {
+      scoped =
+        process.platform === "linux" &&
+        readFileSync("/proc/self/cgroup", "utf8").includes("/user@") &&
+        spawnSync("systemd-run", [...scope, "true"], { env, stdio: "ignore", timeout: 2000 }).status === 0
+    } catch {}
+  }
+
+  return scoped ? ["systemd-run", [...scope, command, ...args]] : [command, args]
+}
+
+export const VERSION = 23
 export const SERVICE_HEADER = "babavoss-service"
 export const ACTOR_HEADER = "babavoss-actor"
 export const PROBE_HEADER = "babavoss-probe"
@@ -385,7 +410,7 @@ export async function bv(argv: string[], selected?: string, command = "bv"): Pro
 
         logged = statSync(logFile).size
         // Never under bun's hot reload: the runtime takes changed code by starting again, as its mode says.
-        const child = spawn(process.execPath, [root.entry, "--serve", session, command], {
+        const child = spawn(...apart(process.execPath, [root.entry, "--serve", session, command], process.env), {
           cwd: root.directory,
           detached: true,
           stdio: ["ignore", "ignore", log],

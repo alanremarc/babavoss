@@ -11,6 +11,10 @@ Read every section from the version the surfaces ran on up, then write to the ne
 
 Then run `bun check` and the specs in `.baba/`, and restart the shell.
 
+## 0.87.1
+
+**A runtime outlives the harness process that woke it.** On Linux under the person's systemd manager, a runtime now starts in a systemd scope of its own, through `systemd-run --user --scope`. A harness that runs its agent in a scope, as T3 Code does, stops that whole scope when the agent's process ends; a detached runtime was stopped with it, minutes after each turn, whatever its page or its wake rules said. Now it sleeps only by its own rules. The client, `bv`, takes this as it is copied again on the next start. Elsewhere, or where no scope can be made, it starts as before. Nothing to adapt.
+
 ## 0.87.0
 
 **Canvas is an HTML viewer for visual explanations.** Put shared canvases in `canvases/` and worktree-only canvases in `.local/canvases/`. Canvas follows the shell theme, supports links to sections, and can render a PNG with layout diagnostics. Its former ticket, plan, and journal views are gone. Lab still uses its Queue fixture.
