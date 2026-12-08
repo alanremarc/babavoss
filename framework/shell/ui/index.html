@@ -44,22 +44,21 @@
           if (typeof value === "number") root.style.setProperty("--" + name, String(value))
         }
         const side = root.dataset.rail
-        root.dataset.rail = side === "left" || side === "top" || side === "bottom" ? side : "right"
+        root.dataset.rail = side === "bottom" ? "bottom" : "top"
       })()
     </script>
   </head>
   <body>
-    <!-- The page's ground and the rail before the script draws them, at the side it will stand: React takes their place. -->
-    <div id="root"><div id="babavoss-ground" class="flex h-dvh min-h-64 overflow-hidden text-body"><nav class="shrink-0 bg-sidebar"></nav></div></div>
+    <!-- The page's ground and the rail before the script draws them, at the edge it will stand: React takes their place. -->
+    <div id="root"><div id="babavoss-ground" class="flex h-dvh min-h-64 overflow-hidden text-body"><nav class="h-11 shrink-0 bg-sidebar"></nav></div></div>
     <script>
       ;(() => {
         const side = document.documentElement.dataset.rail
         const ground = document.getElementById("babavoss-ground")
         const rail = ground.firstElementChild
-        const column = side === "left" || side === "right"
 
-        ground.classList.add({ left: "flex-row", right: "flex-row-reverse", top: "flex-col", bottom: "flex-col-reverse" }[side])
-        rail.classList.add(column ? "w-11" : "h-11", { left: "border-r", right: "border-l", top: "border-b", bottom: "border-t" }[side])
+        ground.classList.add(side === "bottom" ? "flex-col-reverse" : "flex-col")
+        rail.classList.add(side === "bottom" ? "border-t" : "border-b")
       })()
     </script>
     <script type="module" src="./main.tsx"></script>

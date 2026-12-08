@@ -2,11 +2,10 @@
 // of what it does not know. Pure, for the surface that changes them and for the page that applies them alike: the
 // appearance, a mode and a theme for both modes or for each, a preset or the person's own numbers (the kit's theme.ts), and
 // where the rail of tabs stands; the preferences a page follows by convention (the shell's conventions); the shortcuts, the
-// person's bindings over the shell's commands (keys.ts); whether the mark moves while the agent works; whether the session's
-// end puts the runtime to sleep, which the runtime reads itself (../../../core/runtime/wake.ts); and how long the archive of
-// closed tabs keeps them and how large it may grow (../../src/archive.ts).
+// person's bindings over the shell's commands (keys.ts); and how long the archive of closed tabs keeps them and how large
+// it may grow (../../src/archive.ts).
 import { bounded, isPreset, presetOf, PRESETS, type Mode, type PresetId, type Theme } from "../../../kit/theme.ts"
-import { COMMANDS, isCommand, normal, RENAMED, same, type CommandId } from "./keys.ts"
+import { COMMANDS, isCommand, normal, same, type CommandId } from "./keys.ts"
 
 export type { Mode, Theme }
 /** A mode's theme: a preset, by its id, or dynamic, the person's own three numbers. */
@@ -39,10 +38,7 @@ export type Keep = { days: number; megabytes: number }
 /** What each number of the archive may be. */
 export const KEEP_BOUNDS = { days: [1, 3650], megabytes: [1, 100_000] } as const
 
-/**
- * `keys`: the person's bindings, where they differ from a command's default. `runtime.sleepAtEnd`: whether the session's end
- * puts the runtime to sleep a minute later; off, for a harness that ends a session it means to resume, it stays as it was.
- */
+/** `keys`: the person's bindings, where they differ from a command's default. */
 export type Settings = {
   appearance: Appearance
   preferences: Preferences
@@ -148,16 +144,14 @@ export const numbersOf = (choice: Choice): Theme => (typeof choice === "string" 
 
 /**
  * The settings a kept value says: what is not there, or cannot be read, is the default; a binding of no command, one that
- * cannot be a binding, or one that clashes with another, is dropped. A binding kept for a command that was renamed is the
- * new command's, unless that has its own. What else the value holds is left to the file.
+ * cannot be a binding, or one that clashes with another, is dropped. What else the value holds is left to the file.
  */
 export function settingsOf(value: unknown): Settings {
   const kept = record(value)
   const keys: Partial<Record<CommandId, string>> = {}
   const written = record(kept.keys)
-  const renamed = Object.entries(RENAMED).flatMap(([was, now]) => (written[was] !== undefined && written[now] === undefined ? [[now, written[was]] as const] : []))
 
-  for (const [command, binding] of [...Object.entries(written), ...renamed]) {
+  for (const [command, binding] of Object.entries(written)) {
     const keys_ = typeof binding === "string" ? normal(binding) : undefined
 
     if (isCommand(command) && keys_ !== undefined && keys_ !== COMMANDS[command].keys) keys[command] = keys_

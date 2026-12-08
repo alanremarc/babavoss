@@ -2,7 +2,7 @@
 import { useEffect } from "react"
 import type { Handle } from "../../../core/index.ts"
 import { ToggleGroup, ToggleGroupItem } from "../../../kit/components/toggle-group"
-import type { HarnessEntry } from "../../src/harness-connection.ts"
+import type { HarnessEntry } from "../../src/harnesses.ts"
 import { useLive, useTab } from "../../ui/tab.tsx"
 import { Line, Section, useSettingAction } from "./parts.tsx"
 

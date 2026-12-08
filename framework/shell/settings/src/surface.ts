@@ -38,7 +38,7 @@ import { findBaba, setHarness } from "../../../core/provision.ts"
 import { HARNESS_NAMES, type HarnessName } from "../../../core/config.ts"
 import { isPerson } from "../../../core/session.ts"
 import { clear, measure, projectHome, projectOf, sized, type Freed, type Measure } from "../../src/archive.ts"
-import { projectHarnesses, type HarnessEntry } from "../../src/harness-connection.ts"
+import { projectHarnesses, type HarnessEntry } from "../../src/harnesses.ts"
 
 /** Which closed tabs a clear takes: this session's, or the whole project's. */
 export type Scope = "session" | "project"

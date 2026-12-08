@@ -1,5 +1,4 @@
-// What the page says when it lost the runtime, said under the mark; and what stands over a tab's content without moving
-// it, the shell's alerts. The page is served whole, so a normal load says nothing of connecting; only a stream that was up and is lost
+// What the page says when it lost the runtime, and what stands over a tab's content without moving it, the shell's alerts. The page is served whole, so a normal load says nothing of connecting; only a stream that was up and is lost
 // for more than a moment says so, or one that never came up after a while. A runtime that went to sleep says so as it goes,
 // and the page says it at once: the agent wakes it, never the page, which finds it again once it is back.
 import { useEffect, useState, type ReactNode } from "react"

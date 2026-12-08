@@ -8,9 +8,6 @@ export const COMMANDS = {
   previous: { does: "go to the previous tab along the rail, as it stands on screen, round from the first", keys: "mod+j" },
 } as const
 
-/** Commands kept under an earlier name, by it. */
-export const RENAMED: Record<string, CommandId> = {}
-
 export type CommandId = keyof typeof COMMANDS
 
 export const isCommand = (value: unknown): value is CommandId => typeof value === "string" && Object.hasOwn(COMMANDS, value)

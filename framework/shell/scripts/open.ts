@@ -1,5 +1,5 @@
-// The shell's door: opens the shell of a .baba/ in a session, or serves the session's runtime. `baba start` runs it, and
-// so does the framework's hook when a session starts. The shell is the root of .baba/ to its session, its one runtime and
+// The shell's door: opens the shell of a .baba/ in a session, or serves the session's runtime (`baba start` or cold open
+// from `.baba/node_modules/.bin/baba`). The shell is the root of .baba/ to its session, its one runtime and
 // page, which the framework provides, so a .baba/ with no surfaces has an answer all the same. It works on the .baba/ of
 // the directory the session runs in and is made from the surfaces there, as generated into .root/: when one is made or
 // removed the generated module changes, which is changed code to its runtime, taken as its mode says (runtime.ts): at once
@@ -86,8 +86,7 @@ if (baba) {
   held.babavossHome?.close()
 }
 
-// The root's title is the configuration's, or the project directory's name; a configuration that does not load names it
-// so too, and the hook says what is wrong with it. Where there is no .baba/, the page is the shell's own, with no surface to hold.
+// The root's title is the configuration's, or the project directory's name; where there is no .baba/, the page is the shell's own, with no surface to hold.
 const config: Config = baba ? await loadConfig(baba).catch(() => ({})) : {}
 const title = baba ? titleOf(config, baba) : undefined
 const dev = devMode(config.dev)

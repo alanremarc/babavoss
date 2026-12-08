@@ -399,33 +399,9 @@ function Entry({
     ...(item.owner === "agent" ? ["Agent is editing"] : item.owner === "reclaimed" ? ["You took control"] : []),
     ...(item.why ?? []),
   ]
-  const persistentDot = item.mark === undefined && (item.owner === "agent" || item.unread)
-  const showTransient = item.mark === undefined && !persistentDot && transient > 0
-
-  if (confirming && item.close) {
-    return (
-      <div className="relative flex shrink-0 items-center gap-0.5">
-        <button
-          type="button"
-          onClick={confirmClose}
-          onBlur={(e) => {
-            if (!e.currentTarget.parentElement?.contains(e.relatedTarget as Node | null)) cancelClose()
-          }}
-          className="relative flex h-7 cursor-pointer items-center gap-1.5 overflow-hidden rounded-full bg-destructive/12 px-2.5 text-meta font-medium text-destructive ring-1 ring-destructive/30 outline-none hover:bg-destructive/18 focus-visible:ring-2 focus-visible:ring-destructive"
-        >
-          <XIcon className="size-3 shrink-0" aria-hidden />
-          <span>Confirm</span>
-          {!still && (
-            <span
-              aria-hidden
-              className="pointer-events-none absolute inset-x-0 bottom-0 h-0.5 origin-left bg-destructive/50"
-              style={{ animation: `tab-confirm-drain ${CLOSE_CONFIRM_MS}ms linear forwards` }}
-            />
-          )}
-        </button>
-      </div>
-    )
-  }
+  const isConfirming = confirming && !!item.close
+  const persistentDot = !isConfirming && item.mark === undefined && (item.owner === "agent" || item.unread)
+  const showTransient = !isConfirming && item.mark === undefined && !persistentDot && transient > 0
 
   return (
     <div ref={nodeRef} className="relative flex shrink-0 items-center">
@@ -434,46 +410,74 @@ function Entry({
         role="tab"
         id={tabId(item.id)}
         data-rail-id={item.id}
+        data-confirming={isConfirming || undefined}
         aria-selected={active}
         aria-controls={contentId(item.id)}
-        aria-label={[item.fresh ? `${item.label}, new` : item.label, ...said].join(". ")}
-        tabIndex={active ? 0 : -1}
-        title={[item.label, ...said].join("\n")}
+        aria-label={isConfirming ? `Confirm closing ${item.label}` : [item.fresh ? `${item.label}, new` : item.label, ...said].join(". ")}
+        tabIndex={active || isConfirming ? 0 : -1}
+        title={isConfirming ? `Click to close ${item.label}` : [item.label, ...said].join("\n")}
         data-active={active || undefined}
         data-owner={item.owner}
         className={cn(
-          "group/tab relative flex h-7 max-w-52 min-w-0 shrink-0 cursor-pointer items-center rounded-full pr-2.5 pl-[3px] text-muted-foreground outline-none hover:bg-foreground/6 hover:text-foreground focus-visible:bg-foreground/6 focus-visible:text-foreground focus-visible:ring-2 focus-visible:ring-ring/60 data-[active]:bg-foreground/11 data-[active]:text-foreground [&_svg:not([class*='size-'])]:size-3.5",
+          "group/tab relative flex h-7 max-w-52 min-w-0 shrink-0 cursor-pointer items-center overflow-hidden rounded-full pr-2.5 pl-[3px] outline-none [&_svg:not([class*='size-'])]:size-3.5",
+          isConfirming
+            ? "bg-destructive/12 text-destructive ring-1 ring-destructive/30 hover:bg-destructive/18 focus-visible:ring-2 focus-visible:ring-destructive"
+            : "text-muted-foreground hover:bg-foreground/6 hover:text-foreground focus-visible:bg-foreground/6 focus-visible:text-foreground focus-visible:ring-2 focus-visible:ring-ring/60 data-[active]:bg-foreground/11 data-[active]:text-foreground",
           item.fresh && "animate-in duration-300 fade-in-0 zoom-in-90 motion-reduce:animate-none"
         )}
-        onClick={select}
+        onClick={isConfirming ? confirmClose : select}
+        onBlur={
+          isConfirming
+            ? (e) => {
+                if (!e.currentTarget.contains(e.relatedTarget as Node | null)) cancelClose()
+              }
+            : undefined
+        }
         onMouseDown={(e) => item.close && e.button === 1 && e.preventDefault()}
         onAuxClick={(e) => {
           if (!item.close || e.button !== 1) return
           e.preventDefault()
-          item.close()
+          if (isConfirming) confirmClose()
+          else askClose()
         }}
         onMouseEnter={() => setHover(true)}
         onMouseLeave={() => setHover(false)}
       >
-        <Icon {...(item.close && { close: askClose })}>{item.icon}</Icon>
-        <Title label={item.label} engaged={hover} />
-        {item.owner === "agent" && (
-          <span
-            role="button"
-            tabIndex={-1}
-            title="Agent is editing — click to take control"
-            onClick={(e) => {
-              e.stopPropagation()
-              item.take?.()
-            }}
-            className="ml-1.5 shrink-0 rounded-full bg-primary/14 px-1.5 py-px text-[10px] leading-tight font-medium text-primary transition-colors hover:bg-primary/24"
-          >
-            Agent
+        <Icon {...(isConfirming ? { cancel: cancelClose } : item.close ? { close: askClose } : {})}>{item.icon}</Icon>
+        <span className="relative flex min-w-0 items-center">
+          <span className={cn("flex min-w-0 items-center", isConfirming && "pointer-events-none invisible")} aria-hidden={isConfirming || undefined}>
+            <Title label={item.label} engaged={hover && !isConfirming} />
+            {item.owner === "agent" && (
+              <span
+                role="button"
+                tabIndex={-1}
+                title="Agent is editing — click to take control"
+                onClick={(e) => {
+                  e.stopPropagation()
+                  item.take?.()
+                }}
+                className="ml-1.5 shrink-0 rounded-full bg-primary/14 px-1.5 py-px text-[10px] leading-tight font-medium text-primary transition-colors hover:bg-primary/24"
+              >
+                Agent
+              </span>
+            )}
           </span>
+          {isConfirming && (
+            <span className="absolute inset-0 flex items-center pl-1.5 text-meta font-medium">
+              <span className="truncate">Close?</span>
+            </span>
+          )}
+        </span>
+        {isConfirming && !still && (
+          <span
+            aria-hidden
+            className="pointer-events-none absolute inset-x-0 bottom-0 h-0.5 origin-left bg-destructive/50"
+            style={{ animation: `tab-confirm-drain ${CLOSE_CONFIRM_MS}ms linear forwards` }}
+          />
         )}
       </button>
       {/* Dot sits outside the button's overflow box at the icon's upper-right corner. */}
-      {item.mark && (
+      {!isConfirming && item.mark && (
         <span aria-hidden className="pointer-events-none absolute top-[3px] left-[3px] z-20 size-[22px]">
           <span data-mark={item.mark} className={cn("absolute top-0 right-0 rounded-full ring-2 ring-sidebar", MARK[item.mark])} />
         </span>
@@ -515,19 +519,33 @@ function Entry({
   )
 }
 
-/** Tab icon cell: hovering reveals × when closable; clicking × triggers inline close confirmation. */
-function Icon({ close, children }: { close?: () => void; children: ReactNode }) {
+/** Tab icon cell: hovering reveals × when closable; during close confirmation, stays the icon and cancels on click. */
+function Icon({ close, cancel, children }: { close?: () => void; cancel?: () => void; children: ReactNode }) {
   return (
     <span
       data-slot="rail-icon"
-      className={cn("relative grid size-[22px] shrink-0 place-items-center rounded-full", close && "group/icon hover:bg-foreground/11")}
-      {...(close && {
-        onClick: (e: MouseEvent) => {
-          e.stopPropagation()
-          close()
-        },
-        title: "Close tab",
-      })}
+      role={cancel ? "button" : undefined}
+      aria-label={cancel ? "Cancel close" : undefined}
+      className={cn(
+        "relative grid size-[22px] shrink-0 place-items-center rounded-full",
+        close && "group/icon hover:bg-foreground/11",
+        cancel && "hover:bg-destructive/18"
+      )}
+      {...(cancel
+        ? {
+            onClick: (e: MouseEvent) => {
+              e.stopPropagation()
+              cancel()
+            },
+            title: "Cancel close",
+          }
+        : close && {
+            onClick: (e: MouseEvent) => {
+              e.stopPropagation()
+              close()
+            },
+            title: "Close tab",
+          })}
     >
       <span className={cn("col-start-1 row-start-1 grid place-items-center", swap, close && "group-hover/icon:scale-50 group-hover/icon:opacity-0")}>
         {children}

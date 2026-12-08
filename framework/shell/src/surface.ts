@@ -9,8 +9,7 @@
 // now. A tab's surface is read the same by the agent and the person. The agent marks a place in a tab important to the
 // person with `show`, which brings a tab or path inside it to the front of their page.
 // Every commit is kept as activity, who did what where, read on demand at /activity and named at / by one fact that
-// never changes (activity.ts); which highlights the person opened is marked by the page with a quiet action at
-// /activity/highlights, which is no activity and changes nothing at /. What
+// never changes (activity.ts). What
 // a surface throws breaks only what it was asked for: a tab it cannot restore or show at / is listed as broken, with why
 // and what to do, and close stays offered; a path it cannot show says so, and the rest of the tab works; a tab it cannot
 // open is not made. A surface whose code does not load is listed as broken with why, and cannot be opened; its open tabs
@@ -486,7 +485,7 @@ export function shell(
 
     if (!tab || !read) return undefined
 
-    const { highlights: _, earlier, ...rest } = read
+    const { earlier, ...rest } = read
 
     return {
       ...rest,
