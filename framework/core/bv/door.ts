@@ -1,5 +1,5 @@
 // A root's one entry: serve a session, or register it and pass its request to the standalone client.
-import { chmodSync, copyFileSync, lstatSync, mkdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
+import { chmodSync, copyFileSync, existsSync, lstatSync, mkdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
 import { homedir } from "node:os"
 import { dirname, join, relative, resolve } from "node:path"
 import { spawn } from "node:child_process"
@@ -65,51 +65,58 @@ export async function main(root: RootDefinition, serve: Pick<RuntimeOptions, "de
       throw new Error("cannot register the root in its state folder; allow writing the registry (under a sandbox, in the harness settings)")
     }
 
-    const bin = process.env.BABAVOSS_BIN ?? (project ? join(process.env.BABAVOSS_HOME, "bin") : dirname(process.execPath))
-    const target = join(bin, "bv")
     const local = project !== undefined && process.env.BABAVOSS_BIN === undefined
-    const client = local ? relative(project, target) : "bv"
-    let command = `${client} ${root.name}`
+    const pkgBin = local && root.name === "baba" && baba ? join(baba, "node_modules/.bin/baba") : undefined
+    let command: string
 
-    try {
-      if (local) mkdirSync(bin, { recursive: true })
+    if (pkgBin && existsSync(pkgBin)) {
+      command = relative(project!, pkgBin)
+    } else {
+      const bin = process.env.BABAVOSS_BIN ?? (project ? join(process.env.BABAVOSS_HOME, "bin") : dirname(process.execPath))
+      const target = join(bin, "bv")
+      const client = local ? relative(project, target) : "bv"
 
-      let version = 0
-
+      command = `${client} ${root.name}`
       try {
-        version = Number(/export const VERSION = (\d+)/.exec(readFileSync(target, "utf8"))?.[1] ?? 0)
-      } catch {}
-      if (version < VERSION) {
-        copyFileSync(new URL("./bv.ts", import.meta.url), target)
-        chmodSync(target, 0o755)
-      }
-    } catch {
-      command = `bun '${resolve(process.argv[1]!).replaceAll("'", "'\"'\"'")}'`
-      console.log(`cannot put bv beside bun at ${target}; allow writing there (under a sandbox, in the harness settings); use ${command}`)
-    }
-    try {
-      const word = join(dirname(target), root.name)
-      const called = local ? relative(project!, word) : root.name
-      const existing = local ? undefined : Bun.which(root.name)
-      const ours = (path: string) => {
-        try {
-          return realpathSync(path) === realpathSync(target)
-        } catch {
-          return false
-        }
-      }
+        if (local) mkdirSync(bin, { recursive: true })
 
-      if (command === `${client} ${root.name}` && (!existing || ours(existing))) {
-        // Said by the answer that follows, which names the command; where it was put is not the agent's to know.
-        if (!ours(word)) {
-          // In the state folder every name is baba's: a link that no longer leads to the client, as one made before the
-          // folder was moved, is replaced. There it names the client beside it, so it holds wherever the folder is.
-          if (local && lstatSync(word, { throwIfNoEntry: false })?.isSymbolicLink()) rmSync(word)
-          symlinkSync(local ? "bv" : target, word)
+        let version = 0
+
+        try {
+          version = Number(/export const VERSION = (\d+)/.exec(readFileSync(target, "utf8"))?.[1] ?? 0)
+        } catch {}
+        if (version < VERSION) {
+          copyFileSync(new URL("./bv.ts", import.meta.url), target)
+          chmodSync(target, 0o755)
         }
-        command = called
+      } catch {
+        command = `bun '${resolve(process.argv[1]!).replaceAll("'", "'\"'\"'")}'`
+        console.log(`cannot put bv beside bun at ${target}; allow writing there (under a sandbox, in the harness settings); use ${command}`)
       }
-    } catch {}
+      try {
+        const word = join(dirname(target), root.name)
+        const called = local ? relative(project!, word) : root.name
+        const existing = local ? undefined : Bun.which(root.name)
+        const ours = (path: string) => {
+          try {
+            return realpathSync(path) === realpathSync(target)
+          } catch {
+            return false
+          }
+        }
+
+        if (command === `${client} ${root.name}` && (!existing || ours(existing))) {
+          // Said by the answer that follows, which names the command; where it was put is not the agent's to know.
+          if (!ours(word)) {
+            // In the state folder every name is baba's: a link that no longer leads to the client, as one made before the
+            // folder was moved, is replaced. There it names the client beside it, so it holds wherever the folder is.
+            if (local && lstatSync(word, { throwIfNoEntry: false })?.isSymbolicLink()) rmSync(word)
+            symlinkSync(local ? "bv" : target, word)
+          }
+          command = called
+        }
+      } catch {}
+    }
 
     const roots = load<Record<string, OpenRoot>>(file)!
 
@@ -122,8 +129,8 @@ export async function main(root: RootDefinition, serve: Pick<RuntimeOptions, "de
     if (note) console.log(note)
 
     // A configuration that does not load keeps every hook silent, so the answer says it instead.
-    const baba = findBaba(process.cwd())
-    const unloaded = baba && (await loadConfig(baba).then((config) => checkConfig(config, ADAPTERS)).then(() => undefined, (error: Error) => error.message))
+    const here = findBaba(process.cwd())
+    const unloaded = here && (await loadConfig(here).then((config) => checkConfig(config, ADAPTERS)).then(() => undefined, (error: Error) => error.message))
 
     if (unloaded) console.log(`${unloaded}. The harnesses' hooks say nothing until it loads: correct it, and run \`bun run baba provision\` in .baba/`)
   } catch (error) {

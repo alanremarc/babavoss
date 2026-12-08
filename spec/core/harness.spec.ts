@@ -166,7 +166,7 @@ test("nothing of the account's is handed on: no account, organisation or user id
 test("a call is the word when it runs the root's command, and only then", () => {
   const word = (command: string) => (claudeEvents(assistant([{ type: "tool_use", id: "t", name: "Bash", input: { command } }]))[0] as { word: boolean }).word
 
-  expect([".baba/.state/bin/baba /tabs/1", "cd .baba && bun run baba start", "bv wait 60"].map(word)).toEqual([true, true, true])
+  expect([".baba/node_modules/.bin/baba /tabs/1", ".baba/.state/bin/baba /tabs/1", "cd .baba && bun run baba start", "bv wait 60"].map(word)).toEqual([true, true, true, true])
   expect(["ls .baba/.state/bin", "cat baba.md", "bvx"].map(word)).toEqual([false, false, false])
 })
 

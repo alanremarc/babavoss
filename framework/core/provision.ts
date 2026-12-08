@@ -4,12 +4,11 @@
 // generated from the surfaces. What .baba/ is made with, its tsconfig.json and shadcn's components.json, is written where
 // it is missing, so a .baba/ made by an older release gains it too. A surface has no skill and no instructions beside it:
 // what it is for is its own description, and how it is worked is what its views say.
-import { chmodSync, closeSync, copyFileSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
+import { closeSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
 import { randomUUID } from "node:crypto"
 import { homedir } from "node:os"
 import { basename, dirname, join, relative, resolve } from "node:path"
 import { CONFIG_FILE, checkConfig, HARNESS_CHOICES, harnessChoices, loadConfig, sectionOf, withHarnessChoices, type Config, type HarnessName } from "./config.ts"
-import { VERSION as BV_VERSION } from "./bv/bv.ts"
 import { ADAPTERS, type Adapter } from "./harness/index.ts"
 import { written } from "./harness/setup.ts"
 import { holdLock } from "./runtime/service.ts"
@@ -290,35 +289,17 @@ export async function setHarness(baba: string, name: HarnessName, on: boolean): 
   })
 }
 
-/** Installs `.baba/.state/bin/bv` and its `baba` symlink so cold sessions can call `.baba/.state/bin/baba` directly. */
-function installClient(baba: string) {
+/** Ensures `.baba/node_modules/.bin/baba` exists for hand-linked checkouts where `bun install` did not link package bins. */
+function ensureBin(baba: string) {
   try {
-    const bin = join(stateMade(baba), "bin")
-    const target = join(bin, "bv")
-    const word = join(bin, "baba")
+    const script = join(baba, "node_modules/babavoss/bin/baba.ts")
+    const bin = join(baba, "node_modules/.bin")
+    const link = join(bin, "baba")
 
+    if (!existsSync(script) || existsSync(link)) return
     mkdirSync(bin, { recursive: true })
-    let version = 0
-
-    try {
-      version = Number(/export const VERSION = (\d+)/.exec(readFileSync(target, "utf8"))?.[1] ?? 0)
-    } catch {}
-    if (version < BV_VERSION) {
-      copyFileSync(new URL("./bv/bv.ts", import.meta.url), target)
-      chmodSync(target, 0o755)
-    }
-    const ours = () => {
-      try {
-        return realpathSync(word) === realpathSync(target)
-      } catch {
-        return false
-      }
-    }
-
-    if (!ours()) {
-      if (lstatSync(word, { throwIfNoEntry: false })?.isSymbolicLink()) rmSync(word)
-      symlinkSync("bv", word)
-    }
+    if (lstatSync(link, { throwIfNoEntry: false })?.isSymbolicLink()) rmSync(link)
+    symlinkSync("../babavoss/bin/baba.ts", link)
   } catch {}
 }
 
@@ -340,7 +321,7 @@ export async function provision(baba: string): Promise<Provisioned> {
       if (said) done.said.push(said)
     }
     generateRoot(baba)
-    installClient(baba)
+    ensureBin(baba)
     done.written.push(relative(root, join(baba, ROOT_DIR)))
 
     return done

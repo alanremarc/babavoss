@@ -332,7 +332,7 @@ async function lookAt(place: Place, fresh: Fresh, task: Task): Promise<Look> {
   const baba = join(place.project, ".baba")
   const left = { up: up(place), address: address(place), outside: outside(place), strays: strays(place), browsed: browsed(place) }
   const env = { ...place.env, TMPDIR: mkdtempSync(join(place.dir, "tmp-")) }
-  const word = (...args: string[]) => ran([".baba/.state/bin/baba", "--session", place.session, ...args], place.project, place.env)
+  const word = (...args: string[]) => ran([".baba/node_modules/.bin/baba", "--session", place.session, ...args], place.project, place.env)
   const surfaces = (() => {
     try {
       return readdirSync(join(baba, "surfaces"), { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => e.name)
@@ -343,7 +343,7 @@ async function lookAt(place: Place, fresh: Fresh, task: Task): Promise<Look> {
   const present = word("/").out
   const stale = /changed on disk/.test(present)
   const there = Object.fromEntries(
-    [".baba/package.json", ".baba/node_modules/babavoss/package.json", ".claude/skills/baba", ".agents/skills/baba/SKILL.md", ".codex/hooks.json", ".baba/.state/bin/baba"].map(
+    [".baba/package.json", ".baba/node_modules/babavoss/package.json", ".claude/skills/baba", ".agents/skills/baba/SKILL.md", ".codex/hooks.json", ".baba/node_modules/.bin/baba"].map(
       (p) => [p, existsSync(join(place.project, p))],
     ),
   )
@@ -598,7 +598,7 @@ function clear(place: Place, harness: Harness) {
 }
 
 /** An invocation of the root's command in a shell line: the project's own, a bv, or the package's script. */
-const WORD = /(?:^|[\s;&|(`"'])(?:\S*\.baba\/\.state\/bin\/(?:baba|bv)|bv|bun run baba)(?=\s|$)/g
+const WORD = /(?:^|[\s;&|(`"'])(?:\S*\.baba\/(?:node_modules\/\.bin\/baba|\.state\/bin\/(?:baba|bv))|bv|bun run baba)(?=\s|$)/g
 const OPERATOR = /^(\||\|\||&&|;|>|>>|2>&1|<|&)$/
 const SCRIPT = /\.(ts|js|mjs|cjs|sh|py)$/
 /** A path read whole, with its tables: the root's, or a tab's own, by its name or its number. */
@@ -766,11 +766,11 @@ export function dryHarness(script: (prompt: string) => Dry): Harness {
         for (const [path, text] of Object.entries(writes ?? {})) writeFileSync(join(options.project, path), text)
 
         for (const [i, args] of calls.entries()) {
-          const done = Bun.spawnSync([".baba/.state/bin/baba", "--session", options.session, ...args], { cwd: options.project, env, stdout: "pipe", stderr: "pipe" })
+          const done = Bun.spawnSync([".baba/node_modules/.bin/baba", "--session", options.session, ...args], { cwd: options.project, env, stdout: "pipe", stderr: "pipe" })
           const quoted = args.map((a) => (/^[\w/.=-]+$/.test(a) ? a : `'${a.replaceAll("'", "'\\''")}'`)).join(" ")
 
           fake.emit(
-            { kind: "call", id: `dry-${said}-${i}`, tool: "Bash", input: `.baba/.state/bin/baba ${quoted}`, word: true },
+            { kind: "call", id: `dry-${said}-${i}`, tool: "Bash", input: `.baba/node_modules/.bin/baba ${quoted}`, word: true },
             { kind: "result", id: `dry-${said}-${i}`, text: (done.stdout.toString() + done.stderr.toString()).trim(), ...(done.exitCode !== 0 && { error: true }) },
           )
         }

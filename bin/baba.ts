@@ -1,12 +1,13 @@
 #!/usr/bin/env bun
 // baba, the package's command: makes a project's .baba/ directory, scaffolds surfaces from the template, starts the
-// shell runtime, and provisions each enabled harness's skill file and the generated root.
+// shell runtime, provisions each enabled harness's skill file and the generated root, and operates the session board.
 import { cpSync, existsSync, mkdirSync, writeFileSync } from "node:fs"
-import { basename, join } from "node:path"
+import { basename, dirname, join, relative } from "node:path"
 import { fileURLToPath } from "node:url"
+import { bv } from "../framework/core/bv/bv.ts"
 import { CONFIG_FILE } from "../framework/core/config.ts"
 import { ADAPTERS } from "../framework/core/harness/index.ts"
-import { findBaba, NAME, provision, RESERVED, ROOT_DIR, scaffold, STATE_DIR, SURFACES_DIR, type Provisioned } from "../framework/core/provision.ts"
+import { findBaba, NAME, provision, RESERVED, ROOT_DIR, scaffold, STATE_DIR, stateOf, SURFACES_DIR, type Provisioned } from "../framework/core/provision.ts"
 import { REPOSITORY, VERSION } from "../framework/core/update.ts"
 
 const NAMES = ADAPTERS.map((adapter) => adapter.name)
@@ -15,7 +16,12 @@ const USAGE = `baba init HARNESS… [--from SPEC]
 baba new NAME             make the surface NAME from the template in .baba/surfaces/NAME, and provision
 baba start [--session ID] [--setup]
                           start the shell of .baba/ for this session, or the session by-hand outside a harness; --setup opens Settings and prints its address
-baba provision            install the baba skill for each enabled harness in .baba/baba.config.ts, withdraw from the others, and generate the root from the surfaces`
+baba provision            install the baba skill for each enabled harness in .baba/baba.config.ts, withdraw from the others, and generate the root from the surfaces
+baba PATH [HANDLE arg=val…]
+                          read a view or call an action on the session board (also: --done, done, resume, wait, sleep, close, restart, -e, help)`
+const BOARD_VERBS = new Set(["done", "resume", "wait", "sleep", "close", "restart", "follow", "help"])
+const isBoard = (arg: string | undefined) =>
+  arg !== undefined && (arg.startsWith("/") || arg === "-e" || arg === "--done" || arg === "--session" || BOARD_VERBS.has(arg))
 const TEMPLATE = fileURLToPath(new URL("../template", import.meta.url))
 
 class Refusal extends Error {}
@@ -121,8 +127,14 @@ const setup = `
   print("Settings: " + root.page + settings.at + "/harnesses")
 `
 
+process.stdout.on("error", (error: NodeJS.ErrnoException) => {
+  if (error.code === "EPIPE") process.exit(0)
+  throw error
+})
+
 try {
-  const [command, ...args] = process.argv.slice(2)
+  const argv = process.argv.slice(2)
+  const [command, ...args] = argv
 
   if (command === "init") init(args)
   else if (command === "new") await create(args)
@@ -136,7 +148,14 @@ try {
         stdio: ["inherit", "inherit", "inherit"],
       }).exitCode ?? 1
   } else if (command === "provision" && !args.length) report(await provision(found()))
-  else throw new Refusal(USAGE)
+  else if (isBoard(command)) {
+    const baba = found()
+    const project = dirname(baba)
+    const pkgBin = join(baba, "node_modules/.bin/baba")
+
+    process.env.BABAVOSS_HOME ??= stateOf(baba)
+    process.exitCode = await bv(argv, "baba", existsSync(pkgBin) ? relative(project, pkgBin) : ".baba/node_modules/.bin/baba")
+  } else throw new Refusal(USAGE)
 } catch (error) {
   console.error(error instanceof Error ? error.message : String(error))
   process.exit(error instanceof Refusal ? 2 : 1)

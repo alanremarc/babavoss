@@ -170,7 +170,7 @@ test("while a turn runs the root stands still, so a wait ends with the turn; the
   harness.emit(
     { kind: "injected", event: "SessionStart", text: present },
     replay("What surfaces are there?"),
-    { kind: "call", id: "t1", tool: "Bash", input: ".baba/.state/bin/baba /", word: true, request: request("m1") },
+    { kind: "call", id: "t1", tool: "Bash", input: ".baba/node_modules/.bin/baba /", word: true, request: request("m1") },
     { kind: "result", id: "t1", text: answer },
     { kind: "injected", event: "PostToolUse", text: "What changed: tabs.1.title" }
   )
@@ -195,7 +195,7 @@ test("while a turn runs the root stands still, so a wait ends with the turn; the
   ])
   expect(agent.sees(rows[0]!.at)).toMatchObject({ kind: "hook", title: "SessionStart", text: present, size: present.length })
   expect(agent.sees(rows[1]!.at)).toMatchObject({ kind: "message", title: "the developing agent", text: "What surfaces are there?" })
-  expect(agent.sees(rows[2]!.at)).toMatchObject({ kind: "word", call: ".baba/.state/bin/baba /", text: answer, pending: false, context: 10_010, growth: 10_010 })
+  expect(agent.sees(rows[2]!.at)).toMatchObject({ kind: "word", call: ".baba/node_modules/.bin/baba /", text: answer, pending: false, context: 10_010, growth: 10_010 })
   expect(agent.sees(rows[4]!.at)).toMatchObject({ kind: "reply", context: 10_510, growth: 500 })
   expect(agent.sees(rows[5]!.at)).toMatchObject({
     kind: "turn",

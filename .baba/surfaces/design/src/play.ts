@@ -1,6 +1,6 @@
 // The player: one scenario played on the demo project through the framework's own code, with no agent and no harness. The
 // demo is made in a directory of its own, a project with a .baba/ whose surfaces are this surface's demo/surfaces. Every
-// text the agent would be given comes from running the word, .baba/.state/bin/baba, as the agent's shell runs it.
+// text the agent would be given comes from running the word, .baba/node_modules/.bin/baba, as the agent's shell runs it.
 // The root's runtime is woken as in a session, in its own process. The person acts as their page does, by the door, and
 // the build moves as its file is written. Nothing told is made here: the player only records it, with what changed in
 // the project and what the person's page showed.
@@ -18,7 +18,7 @@ import type { Scenario, Scripted, Step } from "./scenarios.ts"
 /** The session the demo runs in. */
 export const SESSION = "demo"
 /** The word in the demo project, as the root names it to the agent. */
-export const WORD = ".baba/.state/bin/baba"
+export const WORD = ".baba/node_modules/.bin/baba"
 /** What stands for the demo's own directory in what is recorded: it differs on every play and means nothing. */
 export const PROJECT = "<project>"
 
@@ -187,12 +187,12 @@ async function played(scenario: Scenario, dir: string, signal?: AbortSignal): Pr
 
   for (const key of ["CODEX_THREAD_ID", "ANTIGRAVITY_CONVERSATION_ID", "BABAVOSS_BIN"]) delete env[key]
   env.BABAVOSS_DEV = scenario.steps.some((s) => s.kind === "code") ? "1" : "0"
-  mkdirSync(join(dir, ".baba"), { recursive: true })
+  mkdirSync(join(dir, ".baba/node_modules/.bin"), { recursive: true })
+  symlinkSync(BABA, join(dir, ".baba/node_modules/.bin/baba"))
   writeFileSync(join(dir, ".baba/package.json"), JSON.stringify({ name: "demo", private: true, type: "module" }))
   cpSync(CLOCK, join(dir, "clock.ts"))
   if (scenario.steps.some((s) => s.kind === "code")) {
     cpSync(SURFACES, join(dir, ".baba/surfaces"), { recursive: true, dereference: true })
-    mkdirSync(join(dir, ".baba/node_modules"))
     symlinkSync(FRAMEWORK, join(dir, ".baba/node_modules/babavoss"))
     symlinkSync(join(FRAMEWORK, "node_modules"), join(dir, "node_modules"))
   } else symlinkSync(SURFACES, join(dir, ".baba/surfaces"))

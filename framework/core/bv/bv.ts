@@ -240,10 +240,16 @@ export async function bv(argv: string[], selected?: string, command = "bv"): Pro
     const args = [...argv]
 
     if (args[0] === "help") {
-      const bin = command.includes("/") ? dirname(command.split(" ")[0]!) : undefined
+      const base = command.split(" ")[0]!
+      const bin = command.includes("/") ? dirname(base) : undefined
+      const hasBv = bin ? existsSync(join(bin, "bv")) : true
 
       console.log(
-        bin ? guide.replaceAll(/(?<!bv )\b(?:NAME|demo)\b/g, `${bin}/${selected ?? "NAME"}`).replaceAll(/\bbv\b/g, `${bin}/bv`) : guide
+        bin
+          ? guide
+              .replaceAll(/(?<!bv )\b(?:NAME|demo)\b/g, `${bin}/${selected ?? "NAME"}`)
+              .replaceAll(/\bbv\b/g, hasBv ? `${bin}/bv` : base)
+          : guide
       )
 
       return 0
@@ -254,7 +260,7 @@ export async function bv(argv: string[], selected?: string, command = "bv"): Pro
     const roots = load<Record<string, OpenRoot>>(file) ?? {}
     const names = Object.keys(roots)
 
-    // Cold-start auto-open: when invoked via PROJECT/.baba/.state/bin/baba in an unregistered session, open `.baba/` directly.
+    // Cold-start auto-open: when invoked via `.baba/` in an unregistered session, open `.baba/` directly.
     if ((!names.length || (selected && !roots[selected])) && process.env.BABAVOSS_AUTO_OPEN !== "1" && args[0] !== "sleep" && args[0] !== "close") {
       const home = process.env.BABAVOSS_HOME
 

@@ -248,15 +248,16 @@ test("provision configures Codex's network in config.toml only where asked, and 
 
 test("baba start runs the shell with single-owner floor control and pull diffs", async () => {
   const env = { ...process.env, CLAUDE_CODE_SESSION_ID: "floor-session", CODEX_THREAD_ID: "", ANTIGRAVITY_CONVERSATION_ID: "" }
-  const word = join(project, ".baba/.state/bin/baba")
+  const word = join(project, ".baba/node_modules/.bin/baba")
   const call = (...args: string[]) => spawnSync(word, args, { cwd: project, encoding: "utf8", env })
 
   expect(run(["new", "desk"]).status).toBe(0)
   try {
-    // Cold-start auto-open: `.baba/.state/bin/baba /` works on the very first call in a brand-new session without `baba start`.
+    // Cold-start auto-open: `.baba/node_modules/.bin/baba /` works on the very first call in a brand-new session without `baba start`.
     const started = call("/")
 
     expect(started.status, started.stderr).toBe(0)
+    expect(existsSync(join(baba, ".state/bin"))).toBe(false)
     const page = new URL(/page: (http:\/\/\S+)/.exec(started.stdout)![1]!)
 
     expect(call("/", "open", "surface=desk").stdout).toMatch(/\+ \/desk "Greeting" \(tab 1\)/)
@@ -264,7 +265,7 @@ test("baba start runs the shell with single-owner floor control and pull diffs",
 
     expect(proposed.status).toBe(0)
     expect(proposed.stdout).toContain('proposed: "Welcome"')
-    expect(proposed.stdout).toContain("baba: you hold /desk (1 edit) — run `.baba/.state/bin/baba done /desk` when finished")
+    expect(proposed.stdout).toContain("baba: you hold /desk (1 edit) — run `.baba/node_modules/.bin/baba done /desk` when finished")
 
     // Browser action without TAKE_HEADER is refused while agent holds /desk.
     const blocked = await fetch(new URL("/desk", page), {
@@ -305,7 +306,7 @@ test("baba start runs the shell with single-owner floor control and pull diffs",
 
 test("in dev mode the root starts with the surfaces that load, lists one that does not as broken, and keeps its tabs until its code loads again", async () => {
   const env = { ...process.env, CLAUDE_CODE_SESSION_ID: "broken", CODEX_THREAD_ID: "", ANTIGRAVITY_CONVERSATION_ID: "", BABAVOSS_DEV: "1" }
-  const word = join(project, ".baba/.state/bin/baba")
+  const word = join(project, ".baba/node_modules/.bin/baba")
   const call = (...args: string[]) => spawnSync(word, args, { cwd: project, encoding: "utf8", env })
 
   expect(run(["new", "by-hand"]).status).toBe(0)
@@ -386,7 +387,7 @@ test("Settings adds and removes one harness while keeping TypeScript options and
 
     await poll(state).toBe("disabled")
     expect((await card()).files).toEqual([".agents/skills/baba/SKILL.md"])
-    const agent = spawnSync(join(baba, ".state/bin/baba"), ["--session", "settings-harness", connectionPage, "changeHarness", "harness=codex", "on=true"], {
+    const agent = spawnSync(join(baba, "node_modules/.bin/baba"), ["--session", "settings-harness", connectionPage, "changeHarness", "harness=codex", "on=true"], {
       cwd: project,
       encoding: "utf8",
     })

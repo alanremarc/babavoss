@@ -6,21 +6,21 @@ compatibility: Requires Bun 1.4 or later
 
 # Baba Voss
 
-Baba Voss is a live, turn-based visual board shared between the person (in the browser) and the agent (via `.baba/.state/bin/baba`). No hooks are installed — call Baba on demand whenever you work on a surface.
+Baba Voss is a live, turn-based visual board shared between the person (in the browser) and the agent (via `.baba/node_modules/.bin/baba`). No hooks are installed — call Baba on demand whenever you work on a surface.
 
 ## Operating a board
 
-Run `.baba/.state/bin/baba` from the project directory — it automatically starts the session runtime on first call:
+Run `.baba/node_modules/.bin/baba` from the project directory — it automatically starts the session runtime on first call:
 
 ```sh
-.baba/.state/bin/baba /                                  # read the shell root, open tabs, and any net diff of person changes since your last read
-.baba/.state/bin/baba / open surface=NAME                # open a surface in a tab
-.baba/.state/bin/baba /NAME                              # read a tab's view (prepends any person changes in that tab)
-.baba/.state/bin/baba --done /NAME HANDLE arg=value      # one-shot action: acquires, writes, and releases ownership in one call
-.baba/.state/bin/baba /NAME HANDLE arg=value             # multi-step action: acquires and holds ownership until `done`
-.baba/.state/bin/baba done /NAME                         # release your ownership of /NAME
-.baba/.state/bin/baba resume /NAME                       # resume /NAME after the person took control (ask the person first)
-.baba/.state/bin/baba / show at=/NAME/items/3            # bring a tab or route to the front for the person
+.baba/node_modules/.bin/baba /                                  # read the shell root, open tabs, and any net diff of person changes since your last read
+.baba/node_modules/.bin/baba / open surface=NAME                # open a surface in a tab
+.baba/node_modules/.bin/baba /NAME                              # read a tab's view (prepends any person changes in that tab)
+.baba/node_modules/.bin/baba --done /NAME HANDLE arg=value      # one-shot action: acquires, writes, and releases ownership in one call
+.baba/node_modules/.bin/baba /NAME HANDLE arg=value             # multi-step action: acquires and holds ownership until `done`
+.baba/node_modules/.bin/baba done /NAME                         # release your ownership of /NAME
+.baba/node_modules/.bin/baba resume /NAME                       # resume /NAME after the person took control (ask the person first)
+.baba/node_modules/.bin/baba / show at=/NAME/items/3            # bring a tab or route to the front for the person
 ```
 
 ### Single-owner turns
@@ -28,22 +28,22 @@ Run `.baba/.state/bin/baba` from the project directory — it automatically star
 Each open tab has **one owner at a time** (`person` or `agent`) on one live state:
 
 - **One-shot edits & batches:** Pass `--done` (`baba --done /NAME HANDLE ...` or `baba --done /NAME -e - <<'EOF'`) to release ownership automatically at the end of that call — no extra `done` round-trip needed.
-- **Multi-step turns:** Calling without `--done` lazily acquires ownership and appends a 1-line reminder (`baba: you hold /NAME (...) — run \`... done\` when finished`). Run `.baba/.state/bin/baba done /NAME` (or `baba done` for all held tabs) once finished.
-- **When the person takes control:** If the person starts editing a tab you hold and confirms taking control, your next read or write on that tab is refused with: `the person took control of /NAME: stop working on this surface and ask the person when to continue`. **Stop touching that tab and ask the person.** Once they tell you to continue, run `.baba/.state/bin/baba resume /NAME` to receive their net diff and continue.
-- **Batches:** For more than a few calls, run a program: `.baba/.state/bin/baba --done /NAME -e - <<'EOF'` with `await read(path)`, `await call(path, handle, args)`, and `print(...)`.
+- **Multi-step turns:** Calling without `--done` lazily acquires ownership and appends a 1-line reminder (`baba: you hold /NAME (...) — run \`... done\` when finished`). Run `.baba/node_modules/.bin/baba done /NAME` (or `baba done` for all held tabs) once finished.
+- **When the person takes control:** If the person starts editing a tab you hold and confirms taking control, your next read or write on that tab is refused with: `the person took control of /NAME: stop working on this surface and ask the person when to continue`. **Stop touching that tab and ask the person.** Once they tell you to continue, run `.baba/node_modules/.bin/baba resume /NAME` to receive their net diff and continue.
+- **Batches:** For more than a few calls, run a program: `.baba/node_modules/.bin/baba --done /NAME -e - <<'EOF'` with `await read(path)`, `await call(path, handle, args)`, and `print(...)`.
 
 ---
 
 ## Authoring surfaces
 
-Run `bun` commands from `.baba/`, and `.baba/.state/bin/baba` from the project directory.
+Run `bun` commands from `.baba/`, and `.baba/node_modules/.bin/baba` from the project directory.
 
 ### The loop
 
 1. `bun run baba new NAME` creates `surfaces/NAME/` from the template (`src/surface.ts`, `ui/index.tsx`, `spec/`). `NAME` is lowercase kebab-case.
 2. Build the surface. `bun test surfaces/NAME` runs its specs; `bun check` checks types.
-3. Run it in the shell: in normal mode, `/` reports `code: changed on disk…` until you run `.baba/.state/bin/baba restart` (keeps address and tab state). For live reload while iterating, set `dev: true` in `.baba/baba.config.ts` and restart once.
-4. Open it with `.baba/.state/bin/baba / open surface=NAME` and share the page address if the person does not have it.
+3. Run it in the shell: in normal mode, `/` reports `code: changed on disk…` until you run `.baba/node_modules/.bin/baba restart` (keeps address and tab state). For live reload while iterating, set `dev: true` in `.baba/baba.config.ts` and restart once.
+4. Open it with `.baba/node_modules/.bin/baba / open surface=NAME` and share the page address if the person does not have it.
 
 ### A surface
 

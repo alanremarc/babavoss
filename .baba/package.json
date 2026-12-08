@@ -6,6 +6,6 @@
   "description": "This repository's own surfaces. The framework is the checkout itself, linked, where a project names a release.",
   "scripts": {
     "baba": "bun ../bin/baba.ts",
-    "postinstall": "mkdir -p node_modules && ln -sfn ../.. node_modules/babavoss && bun ../bin/baba.ts provision"
+    "postinstall": "mkdir -p node_modules/.bin && ln -sfn ../.. node_modules/babavoss && ln -sfn ../babavoss/bin/baba.ts node_modules/.bin/baba && bun ../bin/baba.ts provision"
   }
 }
