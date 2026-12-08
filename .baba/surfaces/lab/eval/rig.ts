@@ -530,7 +530,9 @@ const workOf = (s: Saved): Work | undefined => (s.model?.tabs?.find((t) => t.sur
 /** The shell as a check reads it: the highlights the agent raised, each place and why, and each tab's surface and model. */
 const shellOf = (s: Saved): Shell => ({
   highlights: (s.model?.activity ?? []).flatMap((e) =>
-    e.who === "agent" && e.did === "highlight" && !e.refused ? [{ at: typeof e.args?.at === "string" ? e.args.at : (e.said?.[0]?.at ?? e.at ?? ""), text: e.said?.[0]?.text ?? "" }] : [],
+    e.who === "agent" && (e.did === "show" || e.did === "highlight") && !e.refused
+      ? [{ at: typeof e.args?.at === "string" ? e.args.at : (e.said?.[0]?.at ?? e.at ?? ""), text: e.said?.[0]?.text ?? "" }]
+      : [],
   ),
   tabs: (s.model?.tabs ?? []).map((t) => ({ surface: t.surface, model: t.model })),
 })

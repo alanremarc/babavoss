@@ -1,12 +1,10 @@
 // The design document's rules, as stories. The scenarios are played once for real, on the demo project through the
-// framework's hook, word and runtime, and the demo's shape read from its surfaces, both settled as the play command's
+// framework's CLI and runtime, and the demo's shape read from its surfaces, both settled as the play command's
 // event: what is shown is what that code gave, and nothing told is written here.
 import { existsSync, readdirSync, readFileSync } from "node:fs"
 import { join } from "node:path"
 import { beforeAll, expect, test } from "bun:test"
 import { story, whole, type Json } from "babavoss/core/index.ts"
-import { TELLS } from "../../../../framework/core/hook.ts"
-import { QUIET_LINE } from "../../../../framework/core/runtime/turn.ts"
 import design, { type Model } from "../src/surface.ts"
 import { play, PLAYS, SESSION, swept, WORD, type Page, type Play } from "../src/play.ts"
 import { SCENARIOS } from "../src/scenarios.ts"
@@ -26,7 +24,6 @@ beforeAll(async () => {
   ;[plays, demo] = await Promise.all([Promise.all(SCENARIOS.map((s) => play(s))), shape()])
 }, 60_000)
 
-/** The design document with the plays settled, as when its watch starts it and the play ends. */
 async function played(model?: Model) {
   const told = story(design, model ? { model } : {})
 
@@ -47,7 +44,7 @@ test("every scenario plays to its end, each step told by who moved and what the 
   for (const p of plays) expect(p.steps.flatMap((s) => s.tellings).some((t) => t.text)).toBe(true)
 })
 
-test("/ lists the scenarios with what each is about, their sizes and an at each, and a session start is played as its hook gives it", async () => {
+test("/ lists the scenarios with what each is about, their sizes and an at each, and start opens / directly via CLI", async () => {
   const { agent } = await played()
   const rows = (agent.sees() as { scenarios: Row[] }).scenarios
 
@@ -60,53 +57,60 @@ test("/ lists the scenarios with what each is about, their sizes and an at each,
   }
   expect(agent.offered()).toEqual(["play", "pin"])
 
-  // The SessionStart hook gives baba's words, then the shell's answer to its opening, which names the framework's version.
-  const framework = new URL("./", import.meta.resolve("babavoss/package.json"))
-  const words = readFileSync(new URL("framework/core/session-start.md", framework), "utf8").trim()
-  const { version } = JSON.parse(readFileSync(new URL("package.json", framework), "utf8")) as { version: string }
   const start = (agent.sees("/scenarios/start/1") as { tellings: Telling[] }).tellings[0]!
 
-  expect(start.carrier).toBe("SessionStart hook")
-  expect(start.text).toStartWith(`${words}\n\nThe shell of .baba/ was started for this session, and answered:\n`)
-  expect(start.text.split("\n")).toContain(`baba ${version}`)
+  expect(start.carrier).toBe(`answer to ${WORD} /`)
+  expect(start.text).toContain("surfaces:")
 })
 
-test("a read's answer is the door's text of the view, and what is heard after a tool call is the hook's", async () => {
+test("a read's answer is the door's text of the view plus the 1-line ownership steering footer while held", async () => {
   const { agent } = await played()
   const { n } = stepOf("work", `${WORD} /tabs/1/tasks/1`)
   const step = agent.sees(`/scenarios/work/${n}`) as Step
-  // The same view, made by the tasks surface on its own and given as the door gives a read.
   const own = story(tasks)
 
   await own.agent.call("/", "add", { title: "Write the notes" })
   await own.agent.call("/", "add", { title: "Tag the release" })
-  expect(step.tellings.map((t) => t.carrier)).toEqual([`answer to ${WORD} /tabs/1/tasks/1`, "PostToolUse hook"])
-  expect(step.tellings[0]!.text).toBe(whole(own.agent.sees("/tasks/1") as Json, { command: WORD, path: "/tabs/1/tasks/1" }).join("\n"))
-  expect(step.tellings[1]!.text).toBe("")
+  expect(step.tellings.map((t) => t.carrier)).toEqual([`answer to ${WORD} /tabs/1/tasks/1`])
+  expect(step.tellings[0]!.text).toStartWith(whole(own.agent.sees("/tasks/1") as Json, { command: WORD, path: "/tabs/1/tasks/1" }).join("\n"))
+  expect(step.tellings[0]!.text).toContain(`run \`${WORD} done /tasks\` when finished`)
 
-  const heard = stepOf("beside", "another tool: edit CHANGELOG.md").step.tellings[0]!
+  // Releasing with `done` ends ownership cleanly.
+  const doneStep = stepOf("work", `${WORD} done /tabs/1`).step
 
-  // Led as the hook leads what was heard, whatever it calls the root.
-  const [before, after] = TELLS.PostToolUse!.lead("\0").split("\0")
-  const lead = heard.text.split("\n")[0]!
-
-  expect(lead.startsWith(before!) && lead.endsWith(after!)).toBe(true)
-  expect(heard.text).toContain("the person acted on /tasks")
+  expect(doneStep.tellings[0]!.text).toContain("done: released /tasks")
 })
 
-test("the person's decision: the agent's call tells it the task waits on approval, it takes it on their word, and is told when they take it on the page", async () => {
+test("reclaim scenario: person takes control, agent read & write are refused until explicit resume pulls the net diff", async () => {
   await played()
 
-  const told = (did: string) => stepOf("decision", did).step.tellings.map((t) => t.text).join("\n")
+  const reclaim = plays.find((p) => p.name === "reclaim")!.steps
+  const blockedPerson = reclaim.find((s) => s.did.includes("Person edit blocked"))!
+  const tookPerson = reclaim.find((s) => s.did.includes("Person takes control"))!
+  const refusedRead = reclaim.find((s) => s.did === `${WORD} /tabs/1` && s.tellings[0]!.text.startsWith("refused:"))!
+  const refusedWrite = reclaim.find((s) => s.did.includes("Blocked write"))!
+  const resumed = reclaim.find((s) => s.did === `${WORD} resume /tabs/1`)!
 
-  // The task in review, told by the call's answer alone: the agent is offered approve and reopen, as the person is; whose
-  // decision it is, the person said in the conversation, never the surface.
-  expect(told(`${WORD} /tabs/1/tasks/1 done`)).toContain("+ action approve")
-  expect(told(`${WORD} /tabs/1/tasks/1 done`)).toContain('status: "todo" → "review"')
-  // On the person's word, said in the conversation, the agent approves.
-  expect(told(`${WORD} /tabs/1/tasks/1 approve`)).not.toContain("refused")
-  // Taken on the page, it is told with the person's next message, by them.
-  expect(told("says: Anything left?")).toContain("Task 2, Write the changelog, is approved (by the person)")
+  expect(blockedPerson.did).toContain("refused: agent is editing /tasks")
+  expect(tookPerson.did).not.toContain("refused")
+  expect(refusedRead.tellings[0]!.text).toContain("the person took control of /tasks")
+  expect(refusedWrite.tellings[0]!.text).toContain("the person took control of /tasks")
+  expect(resumed.tellings[0]!.text).toContain("resumed /tasks")
+  expect(resumed.tellings[0]!.text).toContain("Person takes control")
+})
+
+test("pull-based diffs: person actions appear on the agent's next read", async () => {
+  await played()
+
+  const beside = plays.find((p) => p.name === "beside")!.steps
+  const readRoot = beside.find((s) => s.did === `${WORD} /` && s.tellings[0]!.text.includes("changed by"))!
+
+  expect(readRoot.tellings[0]!.text).toContain("Bump the version")
+
+  const decision = plays.find((p) => p.name === "decision")!.steps
+  const finalRead = decision.at(-1)!
+
+  expect(finalRead.tellings[0]!.text).toContain("changed by")
 })
 
 test("a scenario's path lists its steps with sizes and an at each; a step's path has its texts whole", async () => {
@@ -115,7 +119,6 @@ test("a scenario's path lists its steps with sizes and an at each; a step's path
 
   expect(work.steps.map((s) => s.at)).toEqual(SCENARIOS.find((s) => s.name === "work")!.steps.map((_, i) => `/scenarios/work/${i + 1}`))
   expect(work.steps.reduce((a, s) => a + s.tokens, 0)).toBe(work.tokens)
-  expect(work.steps[0]).toMatchObject({ who: "harness", given: "SessionStart hook" })
 
   const step = agent.sees("/scenarios/work/3") as Step
 
@@ -132,30 +135,14 @@ test("a step carries what the person's page showed after it: each open tab at /,
   const done = at(`${WORD} /tabs/1/tasks/1 done`)
 
   expect(at("says: Write the notes and the changelog, and have me check each.")).toEqual({ tabs: [] })
-  // The agent opening a tab leaves the page on home, as the shell's page does until the person moves.
   expect(at(`${WORD} /tabs/1 add 'title=Write the notes'`)).toEqual({ tabs: [expect.objectContaining({ at: "/tasks", surface: "tasks" })] })
   expect(task(at(`${WORD} /tabs/1 add 'title=Write the notes'`))).toEqual({ at: "/tasks/1", n: 1, title: "Write the notes", status: "todo" })
-  // In review, the task carries approve and reopen, as the agent's view has them.
   expect(task(done)).toMatchObject({ status: "review", approve: { kind: "handle", name: "approve" }, reopen: { name: "reopen" } })
   expect(task(at(`${WORD} /tabs/1/tasks/1 approve`))).toMatchObject({ at: "/tasks/2", n: 2, title: "Write the changelog", status: "todo" })
 
-  // The step lists the page in a line.
-  expect((agent.sees(`/scenarios/decision/${stepOf("decision", `${WORD} /tabs/1/tasks/1 done`).n}`) as { page: Json }).page).toEqual({
-    at: `/scenarios/decision/${stepOf("decision", `${WORD} /tabs/1/tasks/1 done`).n}/page`,
-    tabs: ["tasks /tasks"],
-    front: "home",
-  })
-
-  // Where the person acts is in front from then on, and a page that sleeps is as it last was.
-  const beside = plays.find((p) => p.name === "beside")!.steps
-  const acted = stepOf("beside", "on the page: add title=\"Bump the version\" at /tabs/1").n - 1
-
-  expect(beside.slice(0, acted).map((s) => s.page.shown)).toEqual(Array(acted).fill(undefined))
-  expect(beside.slice(acted).every((s) => s.page.shown === "/tasks")).toBe(true)
-  // The agent's highlight brought to the front is gone to; a tab the person opens from home is gone to; one closed in front leaves the next, or home.
   const shownAt = (name: string, did: string) => plays.find((p) => p.name === name)!.steps[stepOf(name, did).n - 1]!.page.shown
 
-  expect(shownAt("housekeeping", `${WORD} / highlight at=/tabs/1/tasks/1 'why=the notes are next' front=true`)).toBe("/tasks")
+  expect(shownAt("housekeeping", `${WORD} / show at=/tabs/1/tasks/1`)).toBe("/tasks")
   expect(shownAt("housekeeping", 'on the page: open surface="settings" at /')).toBe("/settings")
   expect(shownAt("moved", "on the page: close n=1 at /")).toBeUndefined()
   expect(shownAt("moved", 'on the page: open surface="tasks" at /')).toBe("/tasks")
@@ -173,21 +160,6 @@ test("the demo's shape is read from its surfaces: places by pattern, their facts
   expect(tasks.description).toBe((await import("../demo/surfaces/tasks/src/surface.ts")).default.description)
   expect(tasks.views.map((v) => v.path)).toEqual(["/", "/tasks/:n"])
   expect(tasks.views[0]).toMatchObject({ facts: expect.arrayContaining(["title", "tasks: at n title status note"]), actions: [{ name: "add", inputs: ["title"] }] })
-  expect(tasks.views[0]!.actions[0]).not.toHaveProperty("notice")
-  expect(tasks.views[1]!.actions.map((a) => [a.name, a.notice ?? false])).toEqual([
-    ["annotate", false],
-    ["done", true],
-    ["approve", true],
-    ["reopen", true],
-  ])
-  // An action's description is said of any task, not of the one the exploration reached.
-  expect(tasks.views[1]!.actions.map((a) => a.description)).toEqual([
-    "what was done or found",
-    "it goes to review",
-    "",
-    "it is not done",
-  ])
-  // What the build's own command brings is in its facts too, as the plays saw it.
   expect(build).toMatchObject({ description: own.description, itself: ["watch"], views: [{ path: "/", actions: [{ name: "rerun", inputs: [] }] }] })
   expect(build.views[0]!.facts).toEqual(expect.arrayContaining(["status", "runs", "why"]))
 })
@@ -199,7 +171,6 @@ test("pinned, every telling is the same as the pin; one that changed shows its d
   expect((agent.sees() as { scenarios: Row[] }).scenarios.map((r) => r.delta)).toEqual(SCENARIOS.map(() => "same"))
   expect(agent.offered()).toEqual(["play", "pin", "unpin"])
 
-  // A pin whose session start was one line shorter: the telling now differs from it, by that line.
   const texts = Object.fromEntries(plays.map((p) => [p.name, p.steps.map((s) => s.tellings.map((t) => t.text))]))
   const start = texts.start![0]![0]!
   const pinned = start.split("\n").slice(0, -1).join("\n")
@@ -213,65 +184,27 @@ test("pinned, every telling is the same as the pin; one that changed shows its d
   expect(row.delta).toMatch(/^\+\d+ tokens, \+1 lines; text differs$/)
   expect(telling).toMatchObject({ delta: expect.stringMatching(/\+1 lines; text differs$/), pinned })
   expect(lineDiff(telling.pinned!, telling.text).filter((d) => d.op !== " ")).toEqual([{ op: "+", line: start.split("\n").at(-1)! }])
-  expect((altered.agent.sees() as { scenarios: Row[] }).scenarios.filter((r) => r.name !== "start").map((r) => r.delta)).toEqual(SCENARIOS.slice(1).map(() => "same"))
 
   await altered.agent.call("/", "unpin", {})
   expect(altered.agent.sees()).not.toHaveProperty("pinned")
   expect((altered.agent.sees() as { scenarios: Row[] }).scenarios.every((r) => r.delta === undefined)).toBe(true)
 })
 
-test("a scenario pinned before it was there is new, and pinning again takes it in", async () => {
-  const texts = Object.fromEntries(plays.filter((p) => p.name !== "quiet").map((p) => [p.name, p.steps.map((s) => s.tellings.map((t) => t.text))]))
-  const { agent, person } = await played({ plays: [], playing: false, pin: { t: 0, texts } })
-  const rows = () => (agent.sees() as { scenarios: Row[] }).scenarios
-
-  expect(rows().find((r) => r.name === "quiet")!.delta).toBe("new")
-  expect((agent.sees("/scenarios/quiet/1") as Step).tellings[0]!.delta).toBe("new")
-  expect(rows().filter((r) => r.name !== "quiet").every((r) => r.delta === "same")).toBe(true)
-  await person.call("/", "pin", {})
-  expect(rows().every((r) => r.delta === "same")).toBe(true)
-})
-
-test("the scenarios are grouped, canonical first, and each noise scenario plays the moves it is about", () => {
+test("the scenarios are grouped, canonical first, and each noise scenario plays cleanly", () => {
   const groups = SCENARIOS.map((s) => s.group)
   const steps = (name: string) => plays.find((p) => p.name === name)!.steps
 
   expect(groups.indexOf("noise")).toBeGreaterThan(0)
   expect(groups.slice(groups.indexOf("noise")).every((g) => g === "noise")).toBe(true)
-  expect(SCENARIOS.filter((s) => s.group === "noise").map((s) => s.name)).toEqual(["housekeeping", "explained", "elsewhere", "long", "moved", "reload", "quiet"])
-
-  // The person's housekeeping happens on the page and is never a call of the agent's.
-  expect(steps("housekeeping").filter((s) => s.who === "person").map((s) => s.tellings.length)).toEqual(steps("housekeeping").filter((s) => s.who === "person").map((s) => (s.did.startsWith("says") ? 1 : 0)))
+  expect(SCENARIOS.filter((s) => s.group === "noise").map((s) => s.name)).toEqual(["housekeeping", "explained", "elsewhere", "long", "moved", "reload"])
   expect(steps("housekeeping").some((s) => s.page.tabs.some((t) => t.surface === "settings"))).toBe(true)
-  // Twelve tasks are listed, and the approval moves the approved one.
-  const explained = steps("explained").at(-2)!.page.tabs[0]!.view as { tasks: { n: number; status: string }[] }
-
-  expect(explained.tasks).toHaveLength(12)
-  expect(explained.tasks.at(-1)).toMatchObject({ n: 3, status: "done" })
-  // Forty tasks, thirty of them done with a note.
-  const long = (steps("long").at(-1)!.page.tabs[0]!.view as { tasks: { status: string; note?: string }[] }).tasks
-
-  expect([long.length, long.filter((t) => t.status === "done" && t.note).length]).toEqual([40, 30])
-  // The tasks tab is closed and opened again: one tab of tasks is open in the end, and the agent's old path is refused.
   expect(steps("moved").at(-1)!.page.tabs.map((t) => t.surface)).toEqual(["tasks"])
   expect(steps("moved").find((s) => s.did.includes("/tabs/1 add") && s.page.tabs.length === 1 && s.tellings[0]!.text.startsWith("refused"))).toBeDefined()
-  // The step under the reload is marked as timing-dependent, and the root is seen to load the change.
   expect(steps("reload").filter((s) => s.timing).length).toBeGreaterThan(0)
   expect(steps("reload").find((s) => s.who === "root")!.did).toBe("the root has loaded the changed code")
-  // With the hooks stopped, the agent's calls give their answers alone, and the rest nothing.
-  const off = steps("quiet").filter((s) => s.unhooked)
-
-  expect(off.length).toBeGreaterThan(3)
-  expect(off.flatMap((s) => s.tellings.map((t) => t.carrier)).every((c) => c.startsWith("answer to"))).toBe(true)
-  // The break is compacted and resumed as separate steps, each its own SessionStart.
-  expect(steps("break").filter((s) => s.who === "harness" && s.tellings[0]?.carrier === "SessionStart hook").map((s) => s.did)).toEqual([
-    "the session starts",
-    "the session starts again after a compaction",
-    "the session resumes",
-  ])
 })
 
-test("the page reads every told text without changing a character of it; a session's start is prose, then the shell's answer", () => {
+test("the page reads every told text without changing a character of it", () => {
   const texts = plays.flatMap((p) => p.steps.flatMap((s) => s.tellings.map((t) => t.text)))
 
   for (const text of texts) {
@@ -280,20 +213,6 @@ test("the page reads every told text without changing a character of it; a sessi
     expect(read.map((p) => p.text).join("\n")).toBe(text)
     for (const p of read) if (p.kind === "shaped") expect(p.lines.map((l) => l.spans.map((s) => s.text).join("")).join("\n")).toBe(p.text)
   }
-
-  const start = parts(plays.find((p) => p.name === "start")!.steps[0]!.tellings[0]!.text)
-
-  expect(start.map((p) => p.kind)).toEqual(["prose", "shaped"])
-  expect(start[1]!.text.split("\n")[0]).toMatch(/^The shell of .* answered:$/)
-})
-
-test("a pause passes at once on the demo's clock, and the framework finds it passed: the call after it is told the hooks are quiet", async () => {
-  const began = Date.now()
-  const quiet = await play(SCENARIOS.find((s) => s.name === "quiet")!)
-  const after = quiet.steps.findIndex((s) => s.did.includes("seconds pass")) + 1
-
-  expect(Date.now() - began).toBeLessThan(8000)
-  expect(quiet.steps[after]!.tellings[0]!.text.split("\n")[0]).toBe(QUIET_LINE)
 })
 
 test("the code changing plays again, and what then tells the agent otherwise is noticed", async () => {
@@ -317,7 +236,7 @@ test("the code changing plays again, and what then tells the agent otherwise is 
 test("a play always ends: stopped, it stops the step under way and its processes; failed, or restored after a restart, it is not playing", async () => {
   const stop = new AbortController()
   const began = Date.now()
-  const waiting = play({ name: "waits", group: "noise", title: "", about: "", steps: [{ kind: "start", source: "startup" }, { kind: "wait", seconds: 30 }, { kind: "waited" }] }, stop.signal)
+  const waiting = play({ name: "waits", group: "noise", title: "", about: "", steps: [{ kind: "start" }, { kind: "wait", seconds: 30 }, { kind: "waited" }] }, stop.signal)
 
   setTimeout(() => stop.abort(), 2000)
   expect(await waiting).toMatchObject({ error: "stopped" })
@@ -345,9 +264,8 @@ test("a play leaves nothing behind; what a play whose process was killed left, i
   await play(SCENARIOS.find((s) => s.name === "start")!)
   expect(mine()).toEqual([])
 
-  // A root killed mid-play: its process ends with the demo's runtime up and the wait under way.
   const script = `import { play } from ${JSON.stringify(new URL("../src/play.ts", import.meta.url).pathname)}
-await play({ name: "killed", group: "noise", title: "", about: "", steps: [{ kind: "start", source: "startup" }, { kind: "wait", seconds: 30 }, { kind: "waited" }] })`
+await play({ name: "killed", group: "noise", title: "", about: "", steps: [{ kind: "start" }, { kind: "wait", seconds: 30 }, { kind: "waited" }] })`
   const killed = Bun.spawn([process.execPath, "-e", script], { stdout: "ignore", stderr: "ignore" })
   const left = join(PLAYS, `${killed.pid}-`)
   const service = () => readdirSync(PLAYS).map((name) => join(PLAYS, name, ".baba/.state/sessions", SESSION, "baba/service.json")).find((file) => file.startsWith(left) && existsSync(file))

@@ -1,31 +1,24 @@
-// The harness layer: Claude Code's stream lines, as recorded from a real session and trimmed, read as the framework's
-// events; a session's home given the person's login by a link, and the link taken back, and the project trusted there;
-// each adapter's hook face; the fake that stories drive.
+// The harness layer: Claude Code's, Codex's, and Antigravity's stream parsers and headless runners, session home
+// linking, and the fake harness that stories drive.
 import { expect, test } from "bun:test"
-import { spawnSync } from "node:child_process"
 import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readlinkSync, realpathSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import {
   ADAPTERS,
-  antigravity,
   antigravityArgs,
   antigravityCli,
   antigravityEvents,
-  blocked,
-  claude,
   claudeArgs,
   claudeCode,
   claudeEvents,
   cleanEnv,
-  codex,
   codexArgs,
   codexCli,
   codexEvents,
   codexInjected,
   codexTurn,
   fakeHarness,
-  managedAt,
   streamState,
   trust,
   type HarnessEvent,
@@ -264,63 +257,9 @@ test("the fake harness is driven by the story: its stream is what is emitted, an
   ])
 })
 
-test("each adapter reads its harness's hook input as the framework's moment, and names what it tells as its harness takes it", () => {
-  const input = (event: string, more: Record<string, unknown> = {}) => ({ session_id: "s1", hook_event_name: event, cwd: "/p", ...more })
-
-  expect(claude.hookEvent(input("SessionStart", { source: "compact" }))).toEqual({ session: "s1", event: "SessionStart", moment: "SessionStart", source: "compact" })
-  // A source the framework does not know is none: the start is given the whole words.
-  expect(claude.hookEvent(input("SessionStart", { source: "later" }))).toEqual({ session: "s1", event: "SessionStart", moment: "SessionStart" })
-  expect(codex.hookEvent(input("SessionStart", { source: "resume" }))).toEqual({ session: "s1", event: "SessionStart", moment: "SessionStart", source: "resume" })
-  expect(claude.hookEvent(input("Stop", { source: "resume" }))).toEqual({ session: "s1", event: "Stop", moment: "Stop" })
-  expect(claude.hookEvent(input("StopFailure"))).toEqual({ session: "s1", event: "StopFailure", moment: "Stop" })
-  expect(claude.hookEvent(input("Notification"))).toBeUndefined()
-  expect(claude.hookEvent("not an object")).toBeUndefined()
-  expect(codex.hookEvent(input("Interrupt"))).toEqual({ session: "s1", event: "Interrupt", moment: "Stop" })
-  expect(codex.hookEvent(input("UserPromptSubmit", { prompt: "hi" }))).toEqual({ session: "s1", event: "UserPromptSubmit", moment: "UserPromptSubmit" })
-  expect(codex.hookEvent(input("PreModelRequest"))).toBeUndefined()
-  for (const adapter of [claude, codex]) {
-    const tool = adapter.hookEvent(input("PostToolUse"))!
-
-    expect(adapter.hookOutput(adapter.hookEvent(input("UserPromptSubmit"))!, "told")).toBe("told")
-    expect(JSON.parse(adapter.hookOutput(tool, "told"))).toEqual({ hookSpecificOutput: { hookEventName: "PostToolUse", additionalContext: "told" } })
-  }
-  // Antigravity uses camelCase payloads, infers the event where hookEventName is absent, and injects via injectSteps.systemMessage.
-  expect(antigravity.hookEvent({ conversationId: "a1", hookEventName: "SessionStart", cwd: "/p" })).toEqual({
-    session: "a1",
-    event: "SessionStart",
-    moment: "SessionStart",
-    cwd: "/p",
-  })
-  expect(antigravity.hookEvent({ conversationId: "a1", workspacePaths: ["/w"] })).toEqual({
-    session: "a1",
-    event: "SessionStart",
-    moment: "SessionStart",
-    cwd: "/w",
-  })
-  expect(antigravity.hookEvent({ conversationId: "a1", hookEventName: "PreInvocation", invocationNum: 0, cwd: "/p" })).toEqual({
-    session: "a1",
-    event: "PreInvocation",
-    moment: "UserPromptSubmit",
-    cwd: "/p",
-  })
-  expect(antigravity.hookEvent({ conversationId: "a1", invocationNum: 2, cwd: "/p" })).toEqual({
-    session: "a1",
-    event: "PreInvocation",
-    moment: "PostToolUse",
-    cwd: "/p",
-  })
-  expect(antigravity.hookEvent({ conversationId: "a1", hookEventName: "Stop", executionNum: 1, terminationReason: "NO_TOOL_CALL" })).toEqual({
-    session: "a1",
-    event: "Stop",
-    moment: "Stop",
-  })
-  expect(antigravity.hookEvent({ conversationId: "a1", hookEventName: "PostToolUse", toolCall: { name: "run_command" } })).toBeUndefined()
-  expect(JSON.parse(antigravity.hookOutput(antigravity.hookEvent({ conversationId: "a1", hookEventName: "SessionStart" })!, "told"))).toEqual({
-    injectSteps: [{ systemMessage: { systemMessage: "told" } }],
-  })
-  expect(antigravity.hookEmpty).toBe("{}")
+test("every adapter provides defaults and a headless runner", () => {
   for (const adapter of ADAPTERS) {
-    expect(adapter.defaults.events).toEqual([...adapter.events])
+    expect(adapter.defaults).toBeDefined()
     expect(adapter.run).toBeDefined()
   }
 })
@@ -351,75 +290,7 @@ test("a session's project is trusted in its own home, so the project's settings 
   rmSync(project, { recursive: true, force: true })
 })
 
-test("an organisation's managed settings that stop the project's hooks are read where Claude Code reads them, and said in one line with what to do", () => {
-  const dir = mkdtempSync(join(tmpdir(), "managed-"))
-  const file = join(dir, "managed-settings.json")
-  const at = { profiles: [], dir }
-  const policy = (value: object) => writeFileSync(file, JSON.stringify(value))
-
-  try {
-    // Where Claude Code reads them on each system; the specs' own folder in their place, and no profile, so none reads the machine's.
-    expect(managedAt("linux", {})).toEqual({ profiles: [], dir: "/etc/claude-code" })
-    expect(managedAt("win32", {})).toEqual({ profiles: [], dir: "C:\\Program Files\\ClaudeCode" })
-    expect(managedAt("darwin", { USER: "me" })).toEqual({
-      profiles: ["/Library/Managed Preferences/com.anthropic.claudecode.plist", "/Library/Managed Preferences/me/com.anthropic.claudecode.plist"],
-      dir: "/Library/Application Support/ClaudeCode",
-    })
-    expect(managedAt("darwin", { BABAVOSS_MANAGED: dir })).toEqual(at)
-    expect(blocked(at)).toBeUndefined()
-
-    // A policy that touches none of it says nothing; nor one about plugins and their marketplaces, which baba is not.
-    policy({ permissions: { deny: ["Read(./.env)"] }, strictKnownMarketplaces: [], blockedMarketplaces: [{ source: "skills-dir" }], strictPluginOnlyCustomization: ["mcp"] })
-    expect(blocked(at)).toBeUndefined()
-
-    const said = (value: object) => (policy(value), blocked(at))
-
-    expect(said({ strictPluginOnlyCustomization: ["hooks"] })).toBe(
-      `baba: Claude Code's managed settings (${file}) lock customisation to plugins (strictPluginOnlyCustomization), so Claude Code skips this project's skills and hooks, baba's among them; ask whoever manages Claude Code here to allow it. Until then no session here is told of the surfaces.`
-    )
-    expect(said({ strictPluginOnlyCustomization: true })).toContain("lock customisation to plugins")
-    expect(said({ disableAllHooks: true })).toContain("disable every hook (disableAllHooks), baba's among them")
-    expect(said({ allowManagedHooksOnly: true })).toContain("run only the organisation's hooks (allowManagedHooksOnly), not baba's; ask whoever manages Claude Code here to allow it")
-
-    // The drop-ins merge after the file: one that disables hooks blocks, whatever the file says.
-    policy({ permissions: { deny: ["Read(./.env)"] } })
-    mkdirSync(join(dir, "managed-settings.d"))
-    writeFileSync(join(dir, "managed-settings.d/20-other.json"), JSON.stringify({ strictKnownMarketplaces: [] }))
-    expect(blocked(at)).toBeUndefined()
-    writeFileSync(join(dir, "managed-settings.d/30-hooks.json"), JSON.stringify({ disableAllHooks: true }))
-    expect(blocked(at)).toContain(`managed settings (${dir}) disable every hook`)
-    // A file that does not read as JSON sets nothing here; Claude Code refuses to start on it, and says so itself.
-    writeFileSync(join(dir, "managed-settings.d/30-hooks.json"), "{")
-    expect(blocked(at)).toBeUndefined()
-  } finally {
-    rmSync(dir, { recursive: true, force: true })
-  }
-})
-
-test.if(process.platform === "darwin")("on macOS the MDM profile comes first: a file below it is not read unless the profile says merge", () => {
-  const dir = mkdtempSync(join(tmpdir(), "managed-"))
-  const profile = join(dir, "com.anthropic.claudecode.plist")
-  const write = (value: object) => {
-    writeFileSync(join(dir, "profile.json"), JSON.stringify(value))
-    spawnSync("plutil", ["-convert", "xml1", "-o", profile, join(dir, "profile.json")])
-  }
-  const at = { profiles: [profile], dir: join(dir, "system") }
-
-  try {
-    mkdirSync(at.dir)
-    writeFileSync(join(at.dir, "managed-settings.json"), JSON.stringify({ disableAllHooks: true }))
-    write({ permissions: { deny: ["Read(./.env)"] } })
-    expect(blocked(at)).toBeUndefined()
-    write({ permissions: { deny: ["Read(./.env)"] }, managedSourcesBehavior: "merge" })
-    expect(blocked(at)).toContain(`managed settings (${profile} and ${join(at.dir, "managed-settings.json")}) disable every hook`)
-    write({ allowManagedHooksOnly: true })
-    expect(blocked(at)).toContain(`managed settings (${profile}) run only the organisation's hooks`)
-  } finally {
-    rmSync(dir, { recursive: true, force: true })
-  }
-})
-
-test("a run of Codex trusts the project and its hooks for that invocation alone, a process a turn, the later ones resuming the thread", () => {
+test("a run of Codex trusts the project for that invocation alone, a process a turn, the later ones resuming the thread", () => {
   const first = codexArgs({ project: "/runs/r1/project", model: "gpt-6-luna" })
   const later = codexArgs({ project: "/runs/r1/project", model: "gpt-6-luna" }, "01a1e475")
 

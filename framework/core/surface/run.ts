@@ -3,6 +3,7 @@
 // cannot keep memory and disk in agreement fails once: it stops, refuses calls with the error and ignores events.
 // A session's surface runs here inside its runtime; a spec or a tool runs one in its own process the same way, a door never.
 import { admit, type Args, type View } from "./view.ts"
+import { pastStore, type PastSummary } from "./past.ts"
 import type { Call, Notice, Surface } from "./surface.ts"
 
 export type Answer = { outcome: "written"; view: View } | { outcome: "refused"; reason: string }
@@ -19,6 +20,8 @@ export type Ports<M> = {
   load(): Saved | undefined
   /** Keeps the model whole or not at all; throws when it cannot. */
   save(saved: { model: M }): void
+  /** Optional persistence for turn-level version history (`versions.json`). */
+  past?: { load(): unknown; save(data: unknown): void }
   log?: (line: string) => void
 }
 
@@ -37,6 +40,20 @@ export interface Running<M> {
    * is the caller's own name for it, which the call carries.
    */
   call(path: string, name: string, args: Args, actor: string, id?: string): Promise<Answer>
+  /** Turn-level version history for `part` (default `"default"` for single-part surfaces). */
+  past(part?: string): PastSummary
+  /** Resolves `path` to its part key, or `"default"` on a single-part surface (`undefined` for root-level shell paths). */
+  partOf(path: string): string | undefined
+  /** Seals any open turn stretch on `part` (or every part when omitted) into a committed version. */
+  seal(part?: string): Promise<void>
+  /** Undoes the open turn stretch or steps back one version on `part`; returns why it could not, else undefined. */
+  undo(part?: string, actor?: string): Promise<string | undefined>
+  /** Re-applies the last undone stretch or steps forward one version on `part`; returns why it could not, else undefined. */
+  redo(part?: string, actor?: string): Promise<string | undefined>
+  /** Reverts uncommitted person edits on `part` back to the turn baseline; returns why it could not, else undefined. */
+  reset(part?: string, actor?: string): Promise<string | undefined>
+  /** Jumps to committed version `n` on `part`, sealing any open stretch first; returns why it could not, else undefined. */
+  goto(n: number, part?: string, actor?: string): Promise<string | undefined>
   /** Told after every change of the model, every command started or ended, and once on failure. */
   subscribe(fn: () => void): () => void
   /** Told of each notice a commit gives, before its subscribers are told of the commit; nothing keeps them. */
@@ -84,6 +101,18 @@ export function run<M, E extends { kind: string }, C>(surface: Surface<M, E, C>,
   }
   const listeners = new Set<() => void>()
   const hearers = new Set<(notice: Noticed) => void>()
+  const history = pastStore(ports.past?.load())
+  const savePast = () => {
+    try {
+      ports.past?.save(history.export())
+    } catch (e) {
+      log(`past save failed: ${message(e)}`)
+    }
+  }
+  const partOf = (path: string, m: M = model): string | undefined => (surface.parts ? surface.parts.of(m, path) : "default")
+  const readPart = (m: M, part: string): unknown => (surface.parts ? surface.parts.read(m, part) : m)
+  const writePart = (m: M, part: string, state: unknown): M => (surface.parts ? surface.parts.write(m, part, state) : (state as M))
+  const defaultPart = (part?: string) => part ?? "default"
 
   const tell = () => {
     for (const fn of Array.from(listeners))
@@ -303,6 +332,9 @@ export function run<M, E extends { kind: string }, C>(surface: Surface<M, E, C>,
         if ("refused" in r) return refuse(r.refused)
 
         const by: Cause = { actor, call: true, path, ...(r.quiet && { quiet: true as const }) }
+        const prevModel = model
+        const part = !r.quiet ? partOf(path, prevModel) ?? partOf(path, r.model) : undefined
+        const beforePart = part !== undefined ? readPart(prevModel, part) : undefined
 
         let answer: View
 
@@ -314,11 +346,120 @@ export function run<M, E extends { kind: string }, C>(surface: Surface<M, E, C>,
 
           return refuse(failure!)
         }
+        if (part !== undefined && beforePart !== undefined) {
+          history.record(part, actor, beforePart, readPart(r.model, part), t)
+          if (surface.parts) history.keep(surface.parts.list(r.model))
+          savePast()
+        } else if (surface.parts) {
+          history.keep(surface.parts.list(r.model))
+          savePast()
+        }
         notify(r.notices, by)
         for (const c of r.commands ?? []) start(c, actor)
         tell()
 
         return { outcome: "written", view: answer }
+      }),
+    past: (part) => history.summary(defaultPart(part)),
+    partOf: (path) => partOf(path),
+    seal: (part) =>
+      enqueue(() => {
+        if (stopped) return
+        const targets = part !== undefined ? [part] : surface.parts ? surface.parts.list(model) : ["default"]
+        const t = Date.now()
+        let changed = false
+
+        for (const key of targets) {
+          const current = readPart(model, key)
+
+          if (current !== undefined && history.seal(key, current, t)) changed = true
+        }
+        if (changed) {
+          savePast()
+          tell()
+        }
+      }),
+    undo: (part, actor = "person") =>
+      enqueue(() => {
+        if (stopped) return failure ?? "surface stopped"
+        const key = defaultPart(part)
+        const current = readPart(model, key)
+
+        if (current === undefined) return `unknown part ${key}`
+        const res = history.undo(key, current)
+
+        if ("cannot" in res) return res.cannot
+        try {
+          commit(writePart(model, key, res.state), { actor, call: true })
+          savePast()
+          tell()
+        } catch (e) {
+          fail(e)
+
+          return failure!
+        }
+
+        return undefined
+      }),
+    redo: (part, actor = "person") =>
+      enqueue(() => {
+        if (stopped) return failure ?? "surface stopped"
+        const key = defaultPart(part)
+        const res = history.redo(key)
+
+        if ("cannot" in res) return res.cannot
+        try {
+          commit(writePart(model, key, res.state), { actor, call: true })
+          savePast()
+          tell()
+        } catch (e) {
+          fail(e)
+
+          return failure!
+        }
+
+        return undefined
+      }),
+    reset: (part, actor = "person") =>
+      enqueue(() => {
+        if (stopped) return failure ?? "surface stopped"
+        const key = defaultPart(part)
+        const res = history.reset(key)
+
+        if ("cannot" in res) return res.cannot
+        try {
+          commit(writePart(model, key, res.state), { actor, call: true })
+          savePast()
+          tell()
+        } catch (e) {
+          fail(e)
+
+          return failure!
+        }
+
+        return undefined
+      }),
+    goto: (n, part, actor = "person") =>
+      enqueue(() => {
+        if (stopped) return failure ?? "surface stopped"
+        const key = defaultPart(part)
+        const current = readPart(model, key)
+
+        if (current === undefined) return `unknown part ${key}`
+        const res = history.goto(key, n, current, Date.now())
+
+        if ("cannot" in res) return res.cannot
+        try {
+          commit(writePart(model, key, res.state), { actor, call: true })
+          savePast()
+          tell()
+        } catch (e) {
+          fail(e)
+
+          return failure!
+        }
+
+        return undefined
       }),
     subscribe: (fn) => {
       listeners.add(fn)

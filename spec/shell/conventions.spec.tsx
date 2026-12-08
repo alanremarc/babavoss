@@ -15,13 +15,13 @@ const prefer = (preferences: Partial<Settings["preferences"]>, appearance: Parti
 
 describe("the conventions", () => {
   it("are the person's preferences, where the rail stands and the mode, with the machine's answer where they follow it", () => {
-    expect(conventionsOf(DEFAULTS, light)).toEqual({ motion: "full", scale: 1, side: "right", rail: "right", mode: "light" })
-    expect(conventionsOf(DEFAULTS, { dark: true, reduced: true })).toEqual({ motion: "reduced", scale: 1, side: "right", rail: "right", mode: "dark" })
-    expect(conventionsOf(prefer({ motion: "full", scale: 1.25, side: "left" }, { mode: "light", rail: { side: "top", from: "bottom", drawer: "right" } }), { dark: true, reduced: true })).toEqual({
+    expect(conventionsOf(DEFAULTS, light)).toEqual({ motion: "full", scale: 1, side: "right", rail: "top", mode: "light" })
+    expect(conventionsOf(DEFAULTS, { dark: true, reduced: true })).toEqual({ motion: "reduced", scale: 1, side: "right", rail: "top", mode: "dark" })
+    expect(conventionsOf(prefer({ motion: "full", scale: 1.25, side: "left" }, { mode: "light", rail: { side: "bottom" } }), { dark: true, reduced: true })).toEqual({
       motion: "full",
       scale: 1.25,
       side: "left",
-      rail: "top",
+      rail: "bottom",
       mode: "light",
     })
     expect(conventionsOf(prefer({ motion: "reduced" }), light).motion).toBe("reduced")
@@ -41,7 +41,7 @@ describe("the conventions", () => {
   it("are read by a page from the shell, and are the defaults in light where no shell holds the page", () => {
     const told: Conventions[] = []
     const Page = () => (told.push(useConventions()), null)
-    const given: Conventions = { motion: "reduced", scale: 1.5, side: "left", rail: "right", mode: "dark" }
+    const given: Conventions = { motion: "reduced", scale: 1.5, side: "left", rail: "bottom", mode: "dark" }
 
     renderToString(<Page />)
     renderToString(

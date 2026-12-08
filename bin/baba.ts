@@ -1,23 +1,21 @@
 #!/usr/bin/env bun
-// baba, the package's command: makes a project's .baba/ directory, makes a surface in it from the template, and provisions:
-// each harness made aware by its adapter, and the root. It works on the .baba/ it is run in, or the nearest one above.
+// baba, the package's command: makes a project's .baba/ directory, scaffolds surfaces from the template, starts the
+// shell runtime, and provisions each enabled harness's skill file and the generated root.
 import { cpSync, existsSync, mkdirSync, writeFileSync } from "node:fs"
-import { join, basename } from "node:path"
+import { basename, join } from "node:path"
 import { fileURLToPath } from "node:url"
-import { CONFIG_FILE, loadConfig, sectionOf } from "../framework/core/config.ts"
+import { CONFIG_FILE } from "../framework/core/config.ts"
 import { ADAPTERS } from "../framework/core/harness/index.ts"
-import { hookContext } from "../framework/core/hook.ts"
-import { findBaba, NAME, provision, RESERVED, scaffold, SURFACES_DIR, ROOT_DIR, STATE_DIR, type Provisioned } from "../framework/core/provision.ts"
+import { findBaba, NAME, provision, RESERVED, ROOT_DIR, scaffold, STATE_DIR, SURFACES_DIR, type Provisioned } from "../framework/core/provision.ts"
 import { REPOSITORY, VERSION } from "../framework/core/update.ts"
 
 const NAMES = ADAPTERS.map((adapter) => adapter.name)
 const USAGE = `baba init HARNESS… [--from SPEC]
-                          make .baba/ in this directory, install the framework and set up each harness named, ${NAMES.join(" or ")}; SPEC names the framework, a release by default
+                          make .baba/ in this directory, install the framework and install the baba skill for each harness named, ${NAMES.join(" or ")}; SPEC names the framework, a release by default
 baba new NAME             make the surface NAME from the template in .baba/surfaces/NAME, and provision
 baba start [--session ID] [--setup]
                           start the shell of .baba/ for this session, or the session by-hand outside a harness; --setup opens Settings and prints its address
-baba provision            make each harness .baba/baba.config.ts enables aware of the surfaces, withdraw from the others, and generate the root from the surfaces
-baba hook [HARNESS]       what a harness's hook runs, claude by default: reads the hook's input, prints the context to add`
+baba provision            install the baba skill for each enabled harness in .baba/baba.config.ts, withdraw from the others, and generate the root from the surfaces`
 const TEMPLATE = fileURLToPath(new URL("../template", import.meta.url))
 
 class Refusal extends Error {}
@@ -55,7 +53,7 @@ const listed = (items: string[]) => (items.length <= 2 ? items.join(" and ") : `
 
 /** The configuration `init` writes: each harness named enabled, each other not, so installing a clone sets up the same. */
 const configOf = (names: string[]) =>
-  `// This .baba/'s configuration: which harnesses are made aware of its surfaces. After a change, run \`bun run baba provision\` here.\n` +
+  `// This .baba/'s configuration: which harnesses have the baba skill provisioned. After a change, run \`bun run baba provision\` here.\n` +
   `import { config } from "babavoss/core/config.ts"\n\nexport default config({\n  harnesses: {\n` +
   ADAPTERS.map((adapter) => `    ${adapter.name}: { enable: ${names.includes(adapter.name)} },\n`).join("") +
   `  },\n})\n`
@@ -70,7 +68,6 @@ function init(args: string[]) {
   if (existsSync(join(baba, "package.json"))) throw new Refusal(`${baba} is there already: its harnesses are in its ${CONFIG_FILE}, and \`baba provision\` sets them up`)
   if (!names.length || wrong.length) throw new Refusal(harnessesNeeded(wrong))
   mkdirSync(join(baba, SURFACES_DIR), { recursive: true })
-  // The framework these surfaces run on is named here and nowhere else. Installing provisions, so a clone is ready.
   writeFileSync(
     join(baba, "package.json"),
     json({
@@ -91,8 +88,8 @@ function init(args: string[]) {
 
   if (install.exitCode !== 0) throw new Refusal(`cannot install the framework; allow bun to reach github.com and the package registry, then run: cd '${baba}' && bun install`)
   console.log(
-    `${baba} is made, with no surfaces yet, and set up for ${listed(titles)}. A new session there starts its shell; outside one, \`bun run baba start\` in .baba/ does. ` +
-      "How a surface is made: the skill baba.",
+    `${baba} is made, with no surfaces yet, and set up for ${listed(titles)}. Run \`bun run baba start\` in .baba/ (or invoke the baba skill) to start the shell. ` +
+      "How a surface is made: the skill baba."
   )
 }
 
@@ -105,56 +102,15 @@ async function create(args: string[]) {
   const dir = join(baba, SURFACES_DIR, name)
 
   if (existsSync(dir)) throw new Refusal(`${dir} is there already: name the surface otherwise`)
-  // Only the template's own files: what a file manager leaves beside them, as .DS_Store, is no part of a surface.
   cpSync(TEMPLATE, dir, { recursive: true, filter: (from) => !basename(from).startsWith(".") })
   console.log(`made ${dir}`)
   report(await provision(baba))
 }
 
-/**
- * What a harness's hook runs: its adapter reads the input, and the context is printed as the harness takes it. Never in
- * the agent's way: a configuration that does not load, a harness it does not enable, an event it does not list, and
- * whatever fails here, and the hook says nothing.
- */
-async function hook(args: string[]) {
-  try {
-    const adapter = ADAPTERS.find((a) => a.name === (args[0] ?? "claude"))
-    const event = adapter?.hookEvent(JSON.parse(await Bun.stdin.text()))
-
-    if (!adapter || !event) return
-
-    const baba = found()
-    const section = sectionOf(await loadConfig(baba), adapter)
-
-    if (!section.enable || !section.events.includes(event.event)) {
-      if (adapter.hookEmpty) console.log(adapter.hookEmpty)
-
-      return
-    }
-
-    const context = await hookContext(event, baba, adapter.name)
-
-    if (context) console.log(adapter.hookOutput(event, context))
-    else if (adapter.hookEmpty) console.log(adapter.hookEmpty)
-  } catch {}
-}
-
-/** What keeps each harness the configuration enables from running baba's hook here, a line each; nothing where that cannot be read. */
-async function blockedLines(): Promise<string[]> {
-  try {
-    const baba = findBaba(process.cwd())
-    const config = baba ? await loadConfig(baba) : {}
-
-    return ADAPTERS.flatMap((adapter) => (sectionOf(config, adapter).enable ? (adapter.blocked?.() ?? []) : []))
-  } catch {
-    return []
-  }
-}
-
 /** The session a root's door is to work in: the harness's where there is one, else the one started by hand. */
 const session = () => (process.env.CLAUDE_CODE_SESSION_ID || process.env.CODEX_THREAD_ID || process.env.ANTIGRAVITY_CONVERSATION_ID ? [] : ["--session", BY_HAND])
 
-/** The first Settings link can be had before any harness hook has run. */
+/** Opens Settings and prints its address. */
 const setup = `
   let settings = (await root.read("/")).tabs.find((tab) => tab.surface === "settings")
   if (!settings) {
@@ -162,7 +118,7 @@ const setup = `
     if (opened.outcome !== "written") throw new Error(opened.reason)
     settings = opened.view.tabs.find((tab) => tab.surface === "settings")
   }
-  print("Settings: " + root.page + settings.at + "/harnesses#codex-hooks")
+  print("Settings: " + root.page + settings.at + "/harnesses")
 `
 
 try {
@@ -171,17 +127,15 @@ try {
   if (command === "init") init(args)
   else if (command === "new") await create(args)
   else if (command === "start") {
-    for (const line of await blockedLines()) console.error(line)
     const at = args.indexOf("--setup")
 
     if (at !== -1) args.splice(at, 1)
     if (at !== -1 && args.length !== 0 && (args.length !== 2 || args[0] !== "--session")) throw new Refusal(USAGE)
-    process.exitCode = Bun.spawnSync([process.execPath, ROOT, ...(args.includes("--session") ? [] : session()), ...args, ...(at === -1 ? [] : ["-e", setup])], {
-      stdio: ["inherit", "inherit", "inherit"],
-    }).exitCode ?? 1
-  }
-  else if (command === "provision" && !args.length) report(await provision(found()))
-  else if (command === "hook" && args.length <= 1) await hook(args)
+    process.exitCode =
+      Bun.spawnSync([process.execPath, ROOT, ...(args.includes("--session") ? [] : session()), ...args, ...(at === -1 ? [] : ["-e", setup])], {
+        stdio: ["inherit", "inherit", "inherit"],
+      }).exitCode ?? 1
+  } else if (command === "provision" && !args.length) report(await provision(found()))
   else throw new Refusal(USAGE)
 } catch (error) {
   console.error(error instanceof Error ? error.message : String(error))

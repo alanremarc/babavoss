@@ -15,9 +15,7 @@ import { bounded } from "../../../kit/theme.ts"
 import { REPOSITORY, VERSION } from "../../../core/update.ts"
 import { SETTINGS_PAGES } from "./pages.ts"
 import {
-  DRAWERS,
   KEEP_BOUNDS,
-  ENDS,
   isChoice,
   MODES,
   numbersOf,
@@ -159,22 +157,14 @@ const animate = action({
   inputs: { on: "boolean" },
   update: (m: Model, { on }): Update<Model, Command> => changed(m, { ...m.settings, logo: { animate: on } }),
 })
-const sleepAtEnd = action({
-  name: "sleepAtEnd",
-  quiet: true,
-  description: "whether a session-end hook shortens the runtime's wake deadline to a minute; off keeps the inactivity timer",
-  subject: {},
-  inputs: { on: "boolean" },
-  update: (m: Model, { on }): Update<Model, Command> => changed(m, { ...m.settings, runtime: { sleepAtEnd: on } }),
-})
 const rail = action({
   name: "rail",
   quiet: true,
-  description: "where the tabs stand; from, the mark's end of a rail at a side; drawer, where a drawer opens under one at the top or bottom; all three given",
+  description: "whether the horizontal tab bar stands along the top or bottom of the page",
   subject: {},
-  inputs: { side: { type: "string", choices: SIDES }, from: { type: "string", choices: ENDS }, drawer: { type: "string", choices: DRAWERS } },
-  update(m: Model, { side, from, drawer }): Update<Model, Command> {
-    const placed: Rail = { side, from, drawer }
+  inputs: { side: { type: "string", choices: SIDES } },
+  update(m: Model, { side }): Update<Model, Command> {
+    const placed: Rail = { side }
 
     return changed(m, { ...m.settings, appearance: { ...m.settings.appearance, rail: placed } })
   },
@@ -331,14 +321,11 @@ const changeHarness = action({
 
 /** The settings' pages, of the session whose folder `place` names. */
 const pagesOf = (place: () => string | undefined) => view(
-  [mode, theme, dynamic, same, rail, ...preferred, animate, sleepAtEnd, checkConnection, changeHarness, bind, reset, keep, measuring, clearing], {
+  [mode, theme, dynamic, same, rail, ...preferred, animate, checkConnection, changeHarness, bind, reset, keep, measuring, clearing], {
   "/": (m) => ({
     title: "Settings",
     pages: SETTINGS_PAGES.map((page) => ({ ...page })),
     ...(m.unsaved !== undefined && { unsaved: m.unsaved }),
-  }),
-  "/general": (m) => ({
-    title: "General", runtime: m.settings.runtime, sleepAtEnd: sleepAtEnd.bind({}),
   }),
   "/harnesses": (m) => ({
     title: "Harness connections",

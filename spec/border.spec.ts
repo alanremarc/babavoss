@@ -25,17 +25,15 @@ const ENTRIES = {
  */
 const INTERNALS: Record<string, { why: string; files: string[] }> = {
   guide: {
-    why: "the Design Guide shows the shell's real parts, drawn by the shell's own code, and its samples are views made on the page",
+    why: "the Design Guide shows the shell's real parts, drawn by the shell's own code",
     files: [
-      "core/surface/view.ts",
       "shell/settings/src/settings.ts",
-      ...["actions.tsx", "bubbles.tsx", "client.ts", "closed.tsx", "commands.ts", "connection.tsx", "drawer.tsx", "gaze.ts", "home.ts", "home.tsx", "inputs.tsx"].map((f) => `shell/ui/${f}`),
-      ...["live.ts", "mark.tsx", "rail.ts", "rail.tsx", "tab.tsx", "tabs.tsx", "thread.ts", "turn.ts"].map((f) => `shell/ui/${f}`),
+      ...["connection.tsx", "floor.tsx", "gaze.ts", "home.ts", "home.tsx", "mark.tsx", "rail.tsx", "tabs.tsx", "turn.ts"].map((f) => `shell/ui/${f}`),
     ],
   },
   design: {
     why: "the design document plays the framework's real runtime and page, and its spec holds its words to the framework's own",
-    files: ["core/hook.ts", "core/runtime/service.ts", "core/runtime/turn.ts", "shell/ui/pointing.ts", "shell/ui/rail.ts"],
+    files: ["core/runtime/service.ts", "shell/ui/pointing.ts", "shell/ui/rail.ts"],
   },
 }
 

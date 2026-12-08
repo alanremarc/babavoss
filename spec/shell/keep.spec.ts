@@ -205,7 +205,7 @@ describe("the shell's state on disk", () => {
     expect(lines(join(dir, "log.jsonl")).map((e) => e.n)).toEqual([1, 4])
     expect(r.read("/tabs/1")).toMatchObject({ n: 4 })
     expect(r.model().tabs[1]!.model).toEqual({ n: 7, note: "old" })
-    expect(r.model()).toMatchObject({ next: 4, opened: { "1": 2 }, closed: [{ n: 2, surface: "counter", by: "agent" }] })
+    expect(r.model()).toMatchObject({ next: 4, closed: [{ n: 2, surface: "counter", by: "agent" }] })
     expect(r.model().activity!.map((e) => e.n)).toEqual([1, 2, 3, 4, 5])
     // The next entry is numbered on from the last.
     await r.call("/tabs/1", "bump", { by: 1 }, "agent")

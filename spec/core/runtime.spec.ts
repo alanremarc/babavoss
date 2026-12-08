@@ -11,7 +11,7 @@ import { reach } from "../../framework/core/runtime/reach.ts"
 import { devMode, startRuntime, rootVersion, type RuntimeOptions } from "../../framework/core/runtime/runtime.ts"
 import { admitted, foreign } from "../../framework/core/runtime/door.ts"
 import { BOOT_ID, island } from "../../framework/core/runtime/boot.ts"
-import { ACTOR_HEADER, SERVICE_HEADER, STALE_HEADER, endpointFile, findService, type Endpoint } from "../../framework/core/runtime/service.ts"
+import { ACTOR_HEADER, SERVICE_HEADER, STALE_HEADER, TAKE_HEADER, endpointFile, findService, type Endpoint } from "../../framework/core/runtime/service.ts"
 import { request as httpRequest, type IncomingMessage } from "node:http"
 import { readJsonFile } from "../../framework/core/state/json-file.ts"
 import { action, surface, view, type Update } from "../../framework/core/surface/index.ts"
@@ -201,7 +201,7 @@ describe("the door", () => {
   it("refuses what the browser says another site started, but a navigation to the page itself, which changes and wakes nothing", async () => {
     const dir = scratch()
     let slept = false
-    const { base, get } = await started(dir, { strengths: { weak: 300, strong: 60_000, end: 100 }, exit: () => (slept = true) })
+    const { base, get } = await started(dir, { strengths: { weak: 300, strong: 60_000 }, exit: () => (slept = true) })
     const at = (path: string, site: string, mode: string, dest: string, more: RequestInit = {}) =>
       fetch(base + path, {
         ...more,
@@ -276,11 +276,11 @@ describe("the door", () => {
     const served = JSON.parse(new RegExp(`<script type="application/json" id="${BOOT_ID}">(.*?)</script>`).exec(text)![1]!)
 
     // The views the root names for the path, read as the person; one with nothing there is left for the page to ask.
-    expect(served).toEqual({ version: expect.any(Number), turn: expect.objectContaining({ agent: "unknown" }), views: { "/": { n: 3, person: true, bump: expect.anything(), later: expect.anything() }, "/n": { n: 3 } } })
+    expect(served).toEqual({ version: expect.any(Number), owners: {}, views: { "/": { n: 3, person: true, bump: expect.anything(), later: expect.anything() }, "/n": { n: 3 } } })
     expect(text.indexOf(BOOT_ID)).toBeLessThan(text.indexOf('<meta name="babavoss:root"'))
 
     const hostile = { "/": { said: "</script><script>alert(1)</script> <!-- & \u2028 $& $1" } }
-    const element = island({ version: 1, turn: null, views: hostile })
+    const element = island({ version: 1, owners: {}, views: hostile })
     const inner = element.slice(element.indexOf(">") + 1, -"</script>".length)
 
     expect([/[<>&\u2028]/.test(inner), JSON.parse(inner).views]).toEqual([false, hostile])
@@ -309,7 +309,7 @@ describe("the door", () => {
     }
 
     expect(await next()).toEqual({ event: "change", data: { version: 0, jobs: [] } })
-    expect(await next()).toEqual({ event: "turn", data: { agent: "unknown", since: expect.any(Number), waiting: 0, drivable: false } })
+    expect(await next()).toEqual({ event: "owner", data: {} })
     await post("/", { handle: "later", args: {} }, { [ACTOR_HEADER]: "agent:s" })
     expect(await next()).toEqual({ event: "change", data: { version: 1, jobs: ["agent:s"] } })
     expect(await next()).toEqual({ event: "call", data: { path: "/", handle: "later", args: {}, actor: "agent:s" } })
@@ -583,7 +583,7 @@ describe("the two modes", () => {
 
       const page = await listen(base, endpoint.token)
 
-      await poll(() => page.heard).toEqual(["change", "turn"])
+      await poll(() => page.heard).toEqual(["change", "owner"])
       writeFileSync(join(src, "root.ts"), "// edited")
       await sleep(150)
       expect(page.heard).not.toContain("page")
@@ -630,12 +630,11 @@ it("reads the version from the package beside the root entry", () => {
   expect(rootVersion(entry)).toBe("3.0.0")
 })
 
-describe("the turn", () => {
-  /** The turns an open page is told, as they come. */
-  const turns = async (base: string, token: string) => {
+describe("single-owner floor control and turn past", () => {
+  const ownersStream = async (base: string, token: string) => {
     const ctrl = new AbortController()
     const response = await fetch(`${base}/`, { headers: { accept: "text/event-stream", [SERVICE_HEADER]: token }, signal: ctrl.signal })
-    const told: { agent: string; waiting: number; drivable: boolean }[] = []
+    const told: Record<string, unknown>[] = []
     const reader = response.body!.getReader()
     let buffer = ""
 
@@ -650,52 +649,70 @@ describe("the turn", () => {
           const blocks = buffer.split("\n\n")
 
           buffer = blocks.pop()!
-          for (const block of blocks) if (block.startsWith("event: turn\n")) told.push(JSON.parse(/^data: (.*)$/m.exec(block)![1]!))
+          for (const block of blocks) if (block.startsWith("event: owner\n")) told.push(JSON.parse(/^data: (.*)$/m.exec(block)![1]!))
         }
-      } catch {
-        // The stream was stopped.
-      }
+      } catch {}
     })()
     closers.push(async () => ctrl.abort())
 
     return told
   }
 
-  it("is told by the hooks, counts the person's calls the agent has not been told, and cannot be started from the page", async () => {
+  it("enforces single-owner floor control over HTTP and SSE, supports atomic take-control reclaim, and exposes turn-level undo/redo", async () => {
     const { base, endpoint, get, post } = await started(scratch())
-    const text = { accept: "text/plain", [ACTOR_HEADER]: "agent:S" }
-    const hook = (word: string) => fetch(base + "/_/turn", { method: "POST", body: word, headers: { ...text, [SERVICE_HEADER]: endpoint.token } })
-    const told = await turns(base, endpoint.token)
+    const text = { accept: "text/plain", [SERVICE_HEADER]: endpoint.token, [ACTOR_HEADER]: "agent:S" }
+    const told = await ownersStream(base, endpoint.token)
     const last = () => told.at(-1)
 
-    await poll(last).toEqual({ agent: "unknown", since: expect.any(Number), waiting: 0, drivable: false })
-    await (await get("/?open", text)).text()
-    expect((await hook("started")).status).toBe(200)
-    await poll(last).toMatchObject({ agent: "working", waiting: 0 })
-    expect((await hook("ended")).status).toBe(200)
-    await poll(last).toMatchObject({ agent: "idle", waiting: 0 })
+    await poll(last).toEqual({})
 
-    // The person acts while the agent is idle: each call that changed / waits, and the agent's own calls do not.
-    await post("/", { handle: "bump", args: { by: 1 } })
-    await post("/", { handle: "bump", args: { by: 1 } })
-    await poll(last).toMatchObject({ agent: "idle", waiting: 2 })
-    await post("/", { handle: "bump", args: { by: 1 } }, { [ACTOR_HEADER]: "agent:S" })
-    expect(told.filter((turn) => turn.waiting === 3)).toEqual([])
+    // Agent write acquires ownership and appends the 1-line steering footer.
+    const w1 = await (await fetch(`${base}/`, { method: "POST", headers: text, body: JSON.stringify({ handle: "bump", args: { by: "2" } }) })).text()
 
-    // The next message starts the turn and the agent is told: nothing waits.
-    await hook("started")
-    await (await get("/_/wait?seconds=0", text)).text()
-    await poll(last).toMatchObject({ agent: "working", waiting: 0 })
-    await hook("gone")
-    await poll(last).toMatchObject({ agent: "unknown" })
-    expect((await hook("asleep")).status).toBe(400)
+    expect(w1).toContain("n: 0 → 2")
+    expect(w1).toContain("baba: you hold / (1 edit) — run `bv p done` when finished")
+    await poll(last).toMatchObject({ "/": { owner: "agent", edits: 1 } })
 
-    // A harness that cannot be driven: ending the move from the page says why it cannot.
-    const ended = await post("/_/turn", { message: "take them up" })
+    // Person write without TAKE_HEADER is refused with 409 owner: "agent".
+    const blocked = await post("/", { handle: "bump", args: { by: 1 } })
 
-    expect([ended.status, await ended.json()]).toEqual([200, { cannot: expect.stringContaining("send the agent a message") }])
-    expect((await post("/_/turn", {})).status).toBe(400)
-    expect((await fetch(base + "/_/turn", { method: "POST", body: "{}", headers: { "content-type": "application/json", origin: "http://evil.example" } })).status).toBe(403)
+    expect(blocked.status).toBe(409)
+    expect(await blocked.json()).toMatchObject({ outcome: "refused", owner: "agent", slot: "/", edits: 1 })
+
+    // Person retries with TAKE_HEADER: reclaims ownership atomically and applies their edit.
+    const took = await post("/", { handle: "bump", args: { by: 3 } }, { [TAKE_HEADER]: "1" })
+
+    expect(took.status).toBe(200)
+    expect(await took.json()).toMatchObject({ outcome: "written", view: { n: 5 } })
+    await poll(last).toMatchObject({ "/": { owner: "person", reclaimed: true } })
+
+    // Agent's next read AND write are refused until it explicitly runs resume.
+    const refusedRead = await fetch(`${base}/`, { headers: text })
+
+    expect(refusedRead.status).toBe(409)
+    expect(await refusedRead.text()).toContain("the person took control of /")
+
+    const refusedWrite = await fetch(`${base}/`, { method: "POST", headers: text, body: JSON.stringify({ handle: "bump", args: { by: "1" } }) })
+
+    expect(refusedWrite.status).toBe(409)
+
+    // Explicit resume clears reclaimed and pulls the person's net diff.
+    const resumed = await fetch(`${base}/_/owner`, { method: "POST", headers: text, body: JSON.stringify({ do: "resume", path: "/" }) })
+
+    expect(resumed.status).toBe(200)
+    expect(await resumed.text()).toContain("resumed /")
+    await poll(last).toEqual({})
+
+    // Turn-level past: undo reverses the person's edit back to 2, then the agent's turn back to 0.
+    const pastBefore = await (await get("/_/past?path=/")).json()
+
+    expect(pastBefore).toMatchObject({ open: { by: "person", ops: 1 } })
+    expect((await post("/_/past", { do: "undo", path: "/" })).status).toBe(200)
+    expect(await (await get("/n")).json()).toEqual({ n: 2 })
+    expect((await post("/_/past", { do: "undo", path: "/" })).status).toBe(200)
+    expect(await (await get("/n")).json()).toEqual({ n: 0 })
+    expect((await post("/_/past", { do: "redo", path: "/" })).status).toBe(200)
+    expect(await (await get("/n")).json()).toEqual({ n: 2 })
   })
 })
 
@@ -707,9 +724,9 @@ describe("waking and sleeping", () => {
 
     return { now: () => at, pass: (ms: number) => (at += ms) }
   }
-  const asleep = async (dir: string, time = clock(), log: (line: string) => void = () => {}, endSleeps?: () => boolean) => {
+  const asleep = async (dir: string, time = clock(), log: (line: string) => void = () => {}) => {
     let slept = false
-    const up = await started(dir, { strengths: { weak: 5 * MIN, strong: 30 * MIN, end: MIN }, now: time.now, exit: () => (slept = true), log, endSleeps })
+    const up = await started(dir, { strengths: { weak: 5 * MIN, strong: 30 * MIN }, now: time.now, exit: () => (slept = true), log })
 
     return { ...up, ...time, slept: () => slept }
   }
@@ -738,21 +755,16 @@ describe("waking and sleeping", () => {
     await poll(() => page.heard).toContain("asleep")
     page.stop()
   })
-  it("stays up for the person's message, the agent's command and the person's action, and the session's end cuts it short", async () => {
-    for (const strong of ["message", "command", "action"] as const) {
-      const { base, endpoint, post, slept, pass } = await asleep(scratch(), undefined, undefined, () => true)
+  it("stays up for the agent's command and the person's action", async () => {
+    for (const strong of ["command", "action"] as const) {
+      const { base, endpoint, post, slept, pass } = await asleep(scratch())
 
-      if (strong === "message") await plain(base, endpoint.token, "/_/turn", { method: "POST", body: "started" })
       if (strong === "command") await plain(base, endpoint.token, "/")
       if (strong === "action") await post("/", { handle: "bump", args: { by: 1 } })
       // Past a weak wake by far, and short of a strong one.
       pass(29 * MIN)
       expect([strong, await stays(slept)]).toEqual([strong, true])
-      if (strong === "message") {
-        await plain(base, endpoint.token, "/_/turn", { method: "POST", body: "gone" })
-        expect(await stays(slept)).toBe(true)
-        pass(MIN + 1)
-      } else pass(MIN + 1)
+      pass(MIN + 1)
       await poll(slept).toBe(true)
     }
   })

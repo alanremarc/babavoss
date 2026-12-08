@@ -235,7 +235,7 @@ describe("the person's settings in the page", () => {
     const file = scratch()
 
     writeSettings(file, { ...DEFAULTS, preferences: { motion: "reduced", scale: 1.25, side: "left" } })
-    expect(given(withSettings("<head></head>", file, () => "dark")).conventions).toEqual({ motion: "reduced", scale: 1.25, side: "left", rail: "right", mode: "dark" })
+    expect(given(withSettings("<head></head>", file, () => "dark")).conventions).toEqual({ motion: "reduced", scale: 1.25, side: "left", rail: "top", mode: "dark" })
   })
 
   it("give no appearance while the file has none, so the page paints by an older page's cookie, which is taken into the file once", () => {

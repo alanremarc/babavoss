@@ -72,9 +72,17 @@ export function recordSessionCwd(dir: string, cwd: string): void {
   }
 }
 
-/** The model in one file, model.json, under a session's directory. */
-export const modelPorts = <M>(dir: string): Pick<Ports<M>, "load" | "save"> => {
+/** The model in model.json and turn history in versions.json under a session's directory. */
+export const modelPorts = <M>(dir: string): Pick<Ports<M>, "load" | "save" | "past"> => {
   const file = join(dir, "model.json")
+  const versions = join(dir, "versions.json")
 
-  return { load: () => readJsonFile(file), save: (saved) => writeJsonFile(file, saved, { own: true }) }
+  return {
+    load: () => readJsonFile(file),
+    save: (saved) => writeJsonFile(file, saved, { own: true }),
+    past: {
+      load: () => readJsonFile(versions),
+      save: (data) => writeJsonFile(versions, data, { own: true }),
+    },
+  }
 }

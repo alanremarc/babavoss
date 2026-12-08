@@ -1,49 +1,31 @@
 // The http door of one surface. The surface's paths are the URLs; the method is the meaning; Accept says who asks.
 //   GET  /p   application/json   the view at /p for the actor in the header     GET /p  text/html  the root's page
-//   GET  /    text/event-stream  change { version } and work { jobs }           POST /p { handle, args }  a call
-//                                 call { path, handle, args, actor, refused? }, each call through this door as it is answered
-//                                 notice { text, at?, from?, highlight?, by? }, each notice as heard, `by` absent where the person
-//                                 caused it; a line about the root's own code is one too, and is given to a page that connects
-//                                 within NOTE_MS of it, as one does when the runtime started again. Nothing else is replayed.
-//                                 turn { agent, since, waiting, drivable, harness?, unheard? }, whose move it is (turn.ts), as it
-//                                 changes and on connect; `unheard` while the hooks' silence the agent was told of lasts, for the person
-//                                 asleep {}, as the runtime goes to sleep: the page says so, and finds it again when it is woken
-//   POST /_/turn  text/plain        a hook's word on the turn: started, working, ended, gone; where the agent's word runs
-//                                   again with no hook heard since its last run, its answer says once that the hooks are quiet
-//   POST /_/turn  application/json  { message }: the person ends their move, where the harness can be driven
-//   POST /_/visible                 a visible page with an open stream renews its short keep-awake lease
-//   POST /p with CALL_ID_HEADER     a call its caller names, which the call carries, so the caller finds what came of it;
-//                                   in text too, where a program names each of its calls by its one name (bv.ts)
-//   POST /_/restart text/plain      the runtime restarts, at once or once its work ended (runtime.ts): 200 at once, 202 draining
-//   POST /_/close text/plain        the runtime goes to sleep, its state kept: the agent's word `sleep`, or `close`
-// Each request is a signal of how long it keeps the runtime up (wake.ts), classified as it enters; a hook's word on the turn
-// once its event is read.
-// /_/ is the page's own. The framework owns no page, it serves the root's; a page that cannot be served is an error, never
-// the view in its place. The page is served with meta tags saying whose it is (root, version, session): presentation, so
-// never in a view. And with what it shows first, so its first frame is whole: an island of JSON, the root's state as the
-// person reads it now: the change it counts the stream from, whose move it is, and the views at the paths the root names
-// for the page's path. The page reads it before it draws, and the stream's first change says whether it is still so.
-// Only this machine's clients: a loopback host and the runtime's own origin, where a request has one, and nothing a
-// browser says another site started (`foreign`). A program proves itself by the service token as a header, and only it is
-// told the token back, so it knows it reached its own runtime; only it reads and calls as the agent, and only it is answered
-// in text: the agent's door, the hooks, a restart, sleep. A browser is admitted as the person, at the bare address, with
-// nothing to prove: what stands between the page and another user of the machine is the account, not a secret. A runtime
-// that restarts for changed code answers 503 with STALE_HEADER, having done nothing, and ends: its clients ask again, of
-// the one in its place. A runtime draining to restart refuses calls, saying so. A client's probe for whether it is up never waits.
-import { existsSync, readFileSync, writeFileSync } from "node:fs"
+//   GET  /    text/event-stream  change { version, jobs }, owner { ... }, call { ... }, health { text }, asleep {}
+//   POST /p   { handle, args }   a call; browser calls while agent owns a tab return 409 { owner: "agent", slot } unless
+//                                TAKE_HEADER is set, which reclaims ownership and executes the call atomically
+//   GET  /_/owners               current per-tab single-owner floor state
+//   POST /_/owner                { do: done | resume | take, path? }
+//   GET  /_/past?part=P|path=P   turn-level version history and undo/redo steps for a part
+//   POST /_/past                 { do: undo | redo | reset | goto, part?, path?, n? }
+//   POST /_/visible              a visible page with an open stream renews its short keep-awake lease
+//   POST /_/restart text/plain   the runtime restarts, at once or once its work ended (runtime.ts): 200 at once, 202 draining
+//   POST /_/close text/plain     the runtime goes to sleep, its state kept: the agent's word `sleep`, or `close`
+// Only this machine's clients: loopback host and origin, no cross-site requests. A program proves itself by the service
+// token header; a browser is admitted as the person with nothing to prove.
+import { existsSync, readFileSync } from "node:fs"
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http"
 import { timingSafeEqual } from "node:crypto"
 import { extname, join, normalize } from "node:path"
 import { fileURLToPath } from "node:url"
-import type { Noticed, Running } from "../surface/run.ts"
-import { textArgs, textSession, textView } from "./text.ts"
+import { tabsIn } from "../present/present.ts"
+import type { PastSummary } from "../surface/past.ts"
+import type { Running } from "../surface/run.ts"
 import { revealed, type Args, type Json } from "../surface/view.ts"
-import { isPerson } from "../session.ts"
-import { ACTOR_HEADER, CALL_HEADER, CALL_ID_HEADER, PROBE_HEADER, SERVICE_HEADER, STALE_HEADER, type Identity } from "./service.ts"
 import { island } from "./boot.ts"
+import { ownership, type OwnerSnapshot } from "./owner.ts"
+import { ACTOR_HEADER, CALL_ID_HEADER, PROBE_HEADER, SERVICE_HEADER, STALE_HEADER, TAKE_HEADER, type Identity } from "./service.ts"
+import { textArgs, textSession, textView } from "./text.ts"
 import { signalOf, type Request, type Signal } from "./wake.ts"
-import { AGENT_COMMAND } from "../state/session-dir.ts"
-import { answered, driverOf, HARNESS_HEADER, harnessOf, hooksHeard, hushed, reading, startTurn, STALE_MS, TURN_EVENTS, turned, unheardHooks, unheardOf, unknownTurn, type Hooks, type TurnEvent } from "./turn.ts"
 
 /** A page served by code: the html for a path, the assets under /_/, and a close. Given the http server, for live reload. */
 export type UiHosting = (
@@ -71,16 +53,18 @@ export type DoorOptions = {
   restart?: () => { status: number; text: string; after?: () => void }
   /** Why calls are refused now, as while the runtime drains to restart; undefined while they are taken. */
   refusing?: () => string | undefined
-  /** What the page is the page of, put in its head as `<meta name="babavoss:KEY">`: root, version, session; update, a later release out. A key read as undefined is left out. */
+  /** What the page is the page of, put in its head as `<meta name="babavoss:KEY">`: root, version, session, update. */
   about?: Record<string, string | undefined>
   /** The paths whose views the page at a path needs first, given with its html in the boot island. */
   boot?: (path: string) => string[]
+  /** Clock override for deterministic ownership lease tests. */
+  now?: () => number
+  /** Ownership idle lease duration override for specs. */
+  leaseMs?: number
 }
 
 /** How long a line about the root's own code is still given to a page that connects. */
 export const NOTE_MS = 60_000
-/** Who caused a notice, in the page's words; nothing where the person did. */
-const byOf = ({ actor, call }: Noticed["cause"]) => (!call ? "the surface" : isPerson(actor) ? undefined : actor.startsWith("agent:") ? "the agent" : actor)
 
 const LOOPBACK = new Set(["127.0.0.1", "localhost", "[::1]"])
 const TYPES: Record<string, string> = {
@@ -133,11 +117,7 @@ const same = (given: unknown, secret: string) => {
 }
 /**
  * Whether the browser says another site started the request: Sec-Fetch-Site, which a page cannot set, as `cross-site`, or
- * `same-site`, another port of this host. Their reads, calls, images, scripts and frames are refused, since a request
- * that carries no Origin, as an image does, passes `admitted`. One thing is let in: a navigation to the page itself, GET
- * for its html outside /_/, as a link clicked in a harness's web page is; from another port of this host into a frame
- * too, as the lab shows the page under test. It is served the page and nothing more: it is no action, and wakes nothing.
- * A request without the header, a program's or an older browser's, is judged by `admitted` alone.
+ * `same-site`, another port of this host. Only direct navigation to the page html is let in.
  */
 export const foreign = (req: IncomingMessage): boolean => {
   const site = req.headers["sec-fetch-site"]
@@ -156,15 +136,31 @@ export const foreign = (req: IncomingMessage): boolean => {
   return !page
 }
 
+const formatPast = (past: PastSummary): string => {
+  const lines: string[] = []
+
+  if (past.open) lines.push(`open: ${past.open.by} (${past.open.ops} ${past.open.ops === 1 ? "edit" : "edits"})`)
+  for (const v of past.list) {
+    lines.push(`v${v.n}${past.head === v.n ? " *" : ""} ${v.by} (${v.ops} ${v.ops === 1 ? "edit" : "edits"})`)
+  }
+  if (!lines.length) lines.push("no versions yet")
+
+  return lines.join("\n")
+}
+
+const floorLines = (snap: OwnerSnapshot, command: string): string[] =>
+  Object.entries(snap).map(([slot, entry]) =>
+    entry.owner === "agent"
+      ? `floor: ${slot} held by you (${entry.edits} ${entry.edits === 1 ? "edit" : "edits"}) — run \`${command} ${slot === "/" ? "done" : `done ${slot}`}\` when finished`
+      : `floor: ${slot} reclaimed by person — ask before running \`${command} ${slot === "/" ? "resume" : `resume ${slot}`}\``
+  )
+
 export type Door = {
   server: Server
   close(): Promise<void>
   /** A file the page may be made of changed: the open pages are told to load again if the page is no longer the one they hold. */
   refresh(file: string): Promise<void>
-  /**
-   * A line about the root's own code, told to the open pages as a notice, and said first in the agent's next answer unless
-   * `agent` is false, as for what does not change what the agent should do; a later one takes its place.
-   */
+  /** A line about the root's own code, told to the open pages and said first in the agent's next answer unless `agent` is false. */
   note(line: string, agent?: boolean): void
   /** The runtime goes to sleep: the open pages are told, before their streams end. */
   asleep(): void
@@ -175,10 +171,8 @@ export function door<M>(running: Running<M>, options: DoorOptions): Door {
   const uiDir = () => (typeof ui === "function" ? undefined : typeof ui === "string" ? ui : fileURLToPath(ui))
   const hosting = () => (typeof ui === "function" ? ui : undefined)
   let hosted: ReturnType<UiHosting> | undefined
-  /** The page as the hosting last gave it: what the open pages hold. */
   let served: string | undefined
   const host = () => (hosted ??= hosting()!(server))
-  /** The page's html, or why there is none: a hosting that cannot start, as when the page's dependencies are not installed. */
   const page = async (path: string): Promise<{ html: string } | { error: string }> => {
     try {
       const html = hosting()
@@ -197,18 +191,33 @@ export function door<M>(running: Running<M>, options: DoorOptions): Door {
     }
   }
   const escaped = (text: string) => text.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`)
-  // Read at each page: a key may change while the runtime runs, as a later release does.
   const about = () =>
     Object.entries(options.about ?? {})
       .flatMap(([key, value]) => (value === undefined ? [] : [[key, value] as const]))
       .map(([key, value]) => `<meta name="babavoss:${escaped(key)}" content="${escaped(value)}">`)
       .join("")
+  const command = options.command ?? "bv root"
   const actorText = `agent:${options.about?.session ?? "session"}`
-  const text = textSession(running, options.identity.dir, actorText, options.command ?? "bv root")
-  /**
-   * Where nothing stands at a path, a fact of the view above it: /tabs/3/issues is the fact issues of /tabs/3, so a read can
-   * take one fact of a view rather than all of it. Nothing where no view above has the fact.
-   */
+  const text = textSession(running, options.identity.dir, actorText, command)
+  const streams = new Set<ServerResponse>()
+  const pushOwners = (snap: OwnerSnapshot) => {
+    const event = `event: owner\ndata: ${JSON.stringify(snap)}\n\n`
+
+    for (const res of streams) res.write(event)
+  }
+  const floor = ownership({
+    command,
+    ...(options.leaseMs !== undefined && { leaseMs: options.leaseMs }),
+    ...(options.now && { now: options.now }),
+    onChange: pushOwners,
+  })
+  const rootView = () => {
+    try {
+      return running.read("/", actorText)
+    } catch {
+      return undefined
+    }
+  }
   const factAt = (path: string): Json | undefined => {
     const parts = path.split("/").filter(Boolean)
 
@@ -222,8 +231,6 @@ export function door<M>(running: Running<M>, options: DoorOptions): Door {
 
     return undefined
   }
-  const streams = new Set<ServerResponse>()
-  // What the runtime has to say of the root's code, until an answer to the agent carries it; a wait ends for it too.
   let said: string | undefined
   const noted = new Set<() => void>()
   const told = (answer: string) => {
@@ -234,86 +241,29 @@ export function door<M>(running: Running<M>, options: DoorOptions): Door {
     return line === undefined ? answer : answer ? `${line}\n${answer}` : line
   }
   const change = () => `event: change\ndata: ${JSON.stringify({ version: running.version(), jobs: running.jobs() })}\n\n`
-  const notice = (value: { text: string; at?: string; from?: string; by?: string }) => `event: notice\ndata: ${JSON.stringify(value)}\n\n`
-  /** The last line about the root's own code, with when it was said, for a page that connects soon after. */
+  const ownerEvent = () => `event: owner\ndata: ${JSON.stringify(floor.snapshot())}\n\n`
+  const healthEvent = (line: string) => `event: health\ndata: ${JSON.stringify({ text: line })}\n\n`
   let health: { line: string; at: number } | undefined
 
-  // Whose move it is, as the hooks tell it, and how many of the person's calls wait for the agent's next answer: told to the
-  // page when it reads otherwise. The agent's calls under way keep a working turn from going stale.
-  let turn = unknownTurn(Date.now())
-  let busy = 0
-  let turnSent = ""
-  let stale: ReturnType<typeof setTimeout> | undefined
-  // Whether the hooks speak between the agent's runs of the word (turn.ts); whether any did, and whether it was told they
-  // are quiet, and since when, kept beside the session's state so a runtime that starts again tells it once; and the page,
-  // which shows the person that silence while it lasts, by the turn.
-  const hooksFile = join(options.identity.dir, "hooks.json")
-  let hooks: Hooks = unheardHooks()
-
-  try {
-    const kept = JSON.parse(readFileSync(hooksFile, "utf8")) as Partial<Hooks>
-    const told = kept.told === true
-
-    // Kept before its time was: the silence is dated from now.
-    hooks = {
-      ever: kept.ever === true,
-      told,
-      ...(told && { since: typeof kept.since === "number" ? kept.since : Date.now() }),
-      ...(harnessOf(kept.harness) && { harness: harnessOf(kept.harness) }),
-    }
-  } catch {}
-
-  const keepHooks = (next: Hooks) => {
-    const changed = next.ever !== hooks.ever || next.told !== hooks.told || next.since !== hooks.since || next.harness !== hooks.harness
-
-    hooks = next
-    if (!changed) return
-
-    // What was heard of the runs is the runtime's alone.
-    const { last: _, ...kept } = next
-
-    try {
-      writeFileSync(hooksFile, JSON.stringify(kept), { mode: 0o600 })
-    } catch {}
-    pushTurn()
-  }
-  const turnNow = () => {
-    const { agent, since } = reading(turn, Date.now(), busy > 0 && !hooks.told)
-    const unheard = unheardOf(hooks)
-
-    return {
-      agent,
-      since,
-      waiting: text.waiting(),
-      drivable: !!driverOf(options.about?.session ?? "session"),
-      ...(hooks.harness && { harness: hooks.harness }),
-      ...(unheard && { unheard }),
-    }
-  }
-  const turnEvent = () => `event: turn\ndata: ${(turnSent = JSON.stringify(turnNow()))}\n\n`
-  const pushTurn = () => {
-    clearTimeout(stale)
-    if (turn.agent === "working") (stale = setTimeout(pushTurn, Math.max(0, turn.heard + STALE_MS - Date.now()) + 1)).unref()
-    if (JSON.stringify(turnNow()) === turnSent) return
-
-    const event = turnEvent()
-
-    for (const res of streams) res.write(event)
-  }
-
   running.subscribe(() => {
-    for (const res of streams) res.write(change())
-    pushTurn()
-  })
-  running.notices(({ cause, ...rest }) => {
-    const by = byOf(cause)
+    const view = rootView()
+    const tabs = tabsIn(view)
 
-    for (const res of streams) res.write(notice({ ...rest, ...(by && { by }) }))
+    if (tabs.length || (view && typeof view === "object" && !Array.isArray(view) && Array.isArray((view as { tabs?: unknown }).tabs))) {
+      floor.prune(tabs.map((t) => t.at))
+    }
+    for (const res of streams) res.write(change())
   })
+
+  const resolvePart = (partParam?: string | null, pathParam?: string | null): string | undefined => {
+    if (partParam) return partParam
+    if (pathParam) return running.partOf(pathParam)
+
+    return running.partOf("/")
+  }
 
   const server = createServer(async (req, res) => {
     const port = (server.address() as { port: number } | null)?.port ?? 0
-    // A program's proof: the token as a header. A browser has none to give.
     const program = same(req.headers[SERVICE_HEADER], options.identity.token)
 
     if (program) res.setHeader(SERVICE_HEADER, options.identity.token)
@@ -333,7 +283,6 @@ export function door<M>(running: Running<M>, options: DoorOptions): Door {
       probe: req.headers[PROBE_HEADER] !== undefined,
       agent: program && req.headers[ACTOR_HEADER] === actorText,
     }
-    // Text is the agent's and the hooks': a request in it wakes the runtime only with the token.
     const wake = (r: Request) => {
       if (program || !r.plain) options.woken?.(signalOf(r))
     }
@@ -346,8 +295,7 @@ export function door<M>(running: Running<M>, options: DoorOptions): Door {
     }
     const sleep = request.plain && request.method === "POST" && path === "/_/close"
 
-    if (!sleep && !(request.plain && request.method === "POST" && path === "/_/turn")) wake(request)
-    // A client's probe asks only whether this service is up: the token it was answered with above says so, and no view is built.
+    if (!sleep) wake(request)
     if (program && request.probe && request.method === "GET" && path === "/") {
       res.writeHead(204)
 
@@ -362,51 +310,14 @@ export function door<M>(running: Running<M>, options: DoorOptions): Door {
       return res.end(why)
     }
 
-    // A hook's shell launcher also carries the session ID. Its opening read does not prove the agent's command reached us.
-    const call = request.agent && !request.open ? req.headers[CALL_HEADER] : undefined
-
-    if (!request.probe && typeof call === "string") {
-      const proof = join(options.identity.dir, AGENT_COMMAND)
-
-      try {
-        if (!existsSync(proof)) writeFileSync(proof, "", { mode: 0o600 })
-      } catch {}
-    }
-
+    // ── Text door (agent CLI) ──
     if (wants(req, "text/plain")) {
-      let hush: string | undefined
       const reply = (status: number, value: string) => {
         res.writeHead(status, { "content-type": "text/plain" })
-        res.end(hush ? `${hush}\n${value}` : value)
+        res.end(value)
       }
 
       if (!program) return reply(401, "service token required")
-      if (req.method === "POST" && path === "/_/turn") {
-        const event = (await body(req)).trim() as TurnEvent
-
-        if (!TURN_EVENTS.includes(event)) return reply(400, `the turn is told as one of ${TURN_EVENTS.join(", ")}`)
-        wake({ ...request, turn: event })
-        // The hook says whose it is: the session's harness is the one last heard, and kept where a hook does not say.
-        keepHooks(hooksHeard(harnessOf(req.headers[HARNESS_HEADER]) ?? hooks.harness))
-        turn = turned(turn, event, Date.now())
-        if (event === "started") text.turned()
-        pushTurn()
-
-        return reply(200, "")
-      }
-
-      if (typeof call === "string") {
-        const now = hushed(hooks, call, Date.now())
-
-        keepHooks(now.hooks)
-        hush = now.line
-        res.once("finish", () => keepHooks(answered(hooks, call, Date.now())))
-      }
-      busy += 1
-      res.once("close", () => {
-        busy -= 1
-        pushTurn()
-      })
       try {
         if (sleep) {
           res.once("finish", () => options.end?.("explicit sleep"))
@@ -421,15 +332,68 @@ export function door<M>(running: Running<M>, options: DoorOptions): Door {
 
           return reply(asked.status, asked.text)
         }
+        if (req.method === "POST" && path === "/_/owner") {
+          const parsed = JSON.parse((await body(req)) || "{}") as { do?: unknown; path?: unknown }
+          const targetPath = typeof parsed.path === "string" ? parsed.path : "/"
+          const slot = floor.slotOf(rootView(), targetPath)
+
+          if (parsed.do === "done") {
+            const released = floor.agentDone(slot)
+
+            for (const s of released) await running.seal(running.partOf(s))
+            if (!released.length) await running.seal(running.partOf(targetPath))
+
+            return reply(200, told(released.length ? `done: released ${released.join(", ")}` : "done"))
+          }
+          if (parsed.do === "resume") {
+            const resumed = floor.agentResume(slot)
+            const diffLines = slot && slot !== "/" ? text.pullTab(slot, []) : text.pull()
+            const lead = resumed.length ? [`resumed ${resumed.join(", ")}`] : ["ready"]
+
+            return reply(200, told([...lead, ...diffLines].join("\n")))
+          }
+
+          return reply(400, "owner action must be done or resume")
+        }
+        if (req.method === "GET" && path === "/_/past") {
+          const target = resolvePart(url.searchParams.get("part"), url.searchParams.get("path"))
+
+          if (target === undefined) return reply(400, "name a tab path for past, e.g. past /notes")
+
+          return reply(200, told(formatPast(running.past(target))))
+        }
+        if (req.method === "POST" && path === "/_/past") {
+          const parsed = JSON.parse((await body(req)) || "{}") as { do?: unknown; part?: unknown; path?: unknown; n?: unknown }
+          const targetPath = typeof parsed.path === "string" ? parsed.path : "/"
+          const slot = floor.slotOf(rootView(), targetPath)
+          const blocked = floor.agentCanWrite(slot)
+
+          if (blocked) return reply(409, told(`refused: ${blocked.refused}`))
+          const target = resolvePart(typeof parsed.part === "string" ? parsed.part : null, targetPath)
+
+          if (target === undefined) return reply(400, "name a tab path, e.g. undo /notes")
+
+          const cannot =
+            parsed.do === "undo"
+              ? await running.undo(target, actorText)
+              : parsed.do === "redo"
+                ? await running.redo(target, actorText)
+                : parsed.do === "reset"
+                  ? await running.reset(target, actorText)
+                  : parsed.do === "goto" && typeof parsed.n === "number"
+                    ? await running.goto(parsed.n, target, actorText)
+                    : "past action must be undo, redo, reset, or goto"
+
+          if (cannot) return reply(409, told(`refused: ${cannot}`))
+
+          return reply(200, told(formatPast(running.past(target))))
+        }
         if (req.method === "GET" && path === "/_/wait") {
           const seconds = Number(url.searchParams.get("seconds") ?? 600)
 
           if (!Number.isFinite(seconds) || seconds < 0) return reply(400, "seconds must be a nonnegative number")
 
-          // `tell=notices`, what was heard alone, as after a tool call; otherwise a boundary: what was heard, then what changed
-          // at /. A wait ends on what was heard: a fact a surface changed by itself waits for the next.
-          const heard = url.searchParams.get("tell") === "notices"
-          const due = () => text.noticed() > 0
+          const due = () => text.changed().length > 0
 
           if (!due() && said === undefined)
             await new Promise<void>((done) => {
@@ -450,19 +414,28 @@ export function door<M>(running: Running<M>, options: DoorOptions): Door {
             })
           if (res.destroyed) return
 
-          // Answered even when nothing is told: what only the agent's own calls changed is passed over, not kept for later.
-          return reply(200, told((heard ? text.heard() : text.tell()) || (said === undefined ? "nothing changed" : "")))
+          return reply(200, told(text.pull().join("\n") || (said === undefined ? "nothing changed" : "")))
         }
         if (req.method === "GET") {
+          const currentRoot = rootView()
+          const slot = floor.slotOf(currentRoot, path)
+          const check = floor.agentRead(slot, actorText)
+
+          if ("refused" in check) return reply(409, told(`refused: ${check.refused}`))
+
           const view = running.read(path, actorText) ?? factAt(path)
           const open = path === "/" && url.searchParams.has("open")
-          const lines = view === undefined ? [running.absent(path)] : textView(view, path, options.command ?? "bv root")
-
-          if (path !== "/") text.touch(path)
+          const lines = view === undefined ? [running.absent(path)] : textView(view, path, command)
           const use = path !== "/" ? [] : open ? (options.opened?.() ?? [`${options.about?.root} ${options.about?.version}`]) : (options.opened?.().slice(1) ?? [])
+          const bodyLines =
+            view === undefined
+              ? lines
+              : path === "/"
+                ? [...use, ...text.pull(lines), ...floorLines(floor.snapshot(), command)]
+                : text.pullTab(path, lines)
+          const out = [...bodyLines, ...(check.steer ? [check.steer] : [])].join("\n")
 
-          // A read of / is the present whole, and what changes is counted from it; any other read is its own, and what was heard.
-          return reply(view === undefined ? 404 : 200, told(path === "/" && view !== undefined ? text.tell([...use, ...lines], true) : text.answer(lines)))
+          return reply(view === undefined ? 404 : 200, told(out))
         }
         if (req.method === "POST") {
           const call = JSON.parse(await body(req))
@@ -471,23 +444,29 @@ export function door<M>(running: Running<M>, options: DoorOptions): Door {
 
           const refusing = options.refusing?.()
 
-          if (refusing) return reply(409, told(text.answer([`refused: ${refusing}`])))
+          if (refusing) return reply(409, told(`refused: ${refusing}`))
+
+          const currentRoot = rootView()
+          const slot = floor.slotOf(currentRoot, path)
+          const blocked = floor.agentCanWrite(slot)
+
+          if (blocked) return reply(409, told(`refused: ${blocked.refused}`))
 
           const before = running.read(path, actorText)
           const args = textArgs(before, call.handle, call.args ?? {})
-
-          text.touch(path)
           const id = req.headers[CALL_ID_HEADER]
           const answer = await running.call(path, call.handle, args, actorText, typeof id === "string" && id ? id : undefined)
           const heard = { path, handle: call.handle, args, actor: actorText, ...(answer.outcome === "refused" && { refused: answer.reason }) }
 
           for (const stream of streams) stream.write(`event: call\ndata: ${JSON.stringify(heard)}\n\n`)
-          if (answer.outcome === "refused") return reply(409, told(text.answer([`refused: ${answer.reason}`])))
+          if (answer.outcome === "refused") return reply(409, told(`refused: ${answer.reason}`))
 
-          // What the call changed where it was made, and what was heard; what others changed at / waits for a boundary.
-          const result = text.answer(text.diff(before, answer.view, path))
+          const acquired = floor.agentWrite(slot, actorText)
+          const steer = "steer" in acquired && acquired.steer ? [acquired.steer] : []
+          const diffLines = text.diff(before, answer.view, path)
+          const result = [...(diffLines.length ? diffLines : ["nothing changed"]), ...steer].join("\n")
 
-          return reply(200, told(result || "nothing changed"))
+          return reply(200, told(result))
         }
 
         return reply(405, `${req.method} is not a door`)
@@ -495,16 +474,93 @@ export function door<M>(running: Running<M>, options: DoorOptions): Door {
         return reply(409, `refused: ${error instanceof Error ? error.message : String(error)}`)
       }
     }
-    if (req.method === "POST" && path === "/_/turn") {
-      let message: unknown
+
+    // ── JSON control endpoints (browser & programs) ──
+    const actor = program && typeof req.headers[ACTOR_HEADER] === "string" ? req.headers[ACTOR_HEADER] : "person"
+    const isAgent = actor === actorText
+
+    if (req.method === "GET" && path === "/_/owners") return json(res, 200, floor.snapshot())
+    if (req.method === "POST" && path === "/_/owner") {
+      let parsed: { do?: unknown; path?: unknown } = {}
 
       try {
-        message = (JSON.parse((await body(req)) || "{}") as { message?: unknown }).message
-      } catch {}
-      if (typeof message !== "string" || !message.trim()) return json(res, 400, { error: "ending a move sends a message: { message }" })
+        parsed = JSON.parse((await body(req)) || "{}") as typeof parsed
+      } catch {
+        return json(res, 400, { error: "body must be JSON" })
+      }
+      const targetPath = typeof parsed.path === "string" ? parsed.path : "/"
+      const slot = floor.slotOf(rootView(), targetPath)
 
-      return json(res, 200, await startTurn(options.about?.session ?? "session", message))
+      if (parsed.do === "take" && !isAgent) {
+        if (!slot) return json(res, 400, { error: "name a tab path to take control of" })
+        const took = floor.personTake(slot)
+
+        if (took) await running.seal(running.partOf(targetPath))
+
+        return json(res, 200, { took, owners: floor.snapshot() })
+      }
+      if (parsed.do === "done" && isAgent) {
+        const released = floor.agentDone(slot)
+
+        for (const s of released) await running.seal(running.partOf(s))
+
+        return json(res, 200, { released, owners: floor.snapshot() })
+      }
+      if (parsed.do === "resume" && isAgent) {
+        const resumed = floor.agentResume(slot)
+
+        return json(res, 200, { resumed, owners: floor.snapshot() })
+      }
+
+      return json(res, 400, { error: "invalid owner action" })
     }
+    if (req.method === "GET" && path === "/_/past") {
+      const target = resolvePart(url.searchParams.get("part"), url.searchParams.get("path"))
+
+      return json(res, 200, target !== undefined ? running.past(target) : { list: [] })
+    }
+    if (req.method === "POST" && path === "/_/past") {
+      let parsed: { do?: unknown; part?: unknown; path?: unknown; n?: unknown } = {}
+
+      try {
+        parsed = JSON.parse((await body(req)) || "{}") as typeof parsed
+      } catch {
+        return json(res, 400, { error: "body must be JSON" })
+      }
+      const targetPath = typeof parsed.path === "string" ? parsed.path : "/"
+      const slot = floor.slotOf(rootView(), targetPath)
+
+      if (!isAgent) {
+        const take = req.headers[TAKE_HEADER] !== undefined
+        const check = floor.personWrite(slot, take)
+
+        if (check.blocked) return json(res, 409, { outcome: "refused", reason: `agent is editing ${check.slot}`, owner: "agent", slot: check.slot, edits: check.edits, since: check.since })
+        if (check.took) await running.seal(running.partOf(targetPath))
+      } else {
+        const blocked = floor.agentCanWrite(slot)
+
+        if (blocked) return json(res, 409, { outcome: "refused", reason: blocked.refused })
+      }
+
+      const target = resolvePart(typeof parsed.part === "string" ? parsed.part : null, targetPath)
+
+      if (target === undefined) return json(res, 400, { error: "unknown part" })
+      const cannot =
+        parsed.do === "undo"
+          ? await running.undo(target, actor)
+          : parsed.do === "redo"
+            ? await running.redo(target, actor)
+            : parsed.do === "reset"
+              ? await running.reset(target, actor)
+              : parsed.do === "goto" && typeof parsed.n === "number"
+                ? await running.goto(parsed.n, target, actor)
+                : "past action must be undo, redo, reset, or goto"
+
+      if (cannot) return json(res, 409, { cannot })
+
+      return json(res, 200, running.past(target))
+    }
+
     if (path.startsWith("/_/")) {
       if (hosting()) return (await host()).assets(req, res, () => json(res, 404, { error: `nothing at ${path}` }))
 
@@ -526,7 +582,6 @@ export function door<M>(running: Running<M>, options: DoorOptions): Door {
 
         return res.end(served.error)
       }
-      // Read in one go, so the views are of the version the island says; a view that cannot be read is the page's to ask for.
       const version = running.version()
       const views: Record<string, unknown> = {}
 
@@ -538,23 +593,18 @@ export function door<M>(running: Running<M>, options: DoorOptions): Door {
         } catch {}
       }
 
-      // A replacer function, so a `$` a view holds is never read as a pattern.
-      const boot = island({ version, turn: turnNow(), views })
+      const boot = island({ version, owners: floor.snapshot(), views })
 
-      // The page carries the state it was served with, so it is never kept: a refresh is served it anew.
       res.writeHead(200, { "content-type": "text/html", "cache-control": "no-store" })
 
       return res.end(served.html.replace("</head>", () => `${boot}${about()}</head>`))
     }
 
-    // Without the token, the person: no header makes a request the agent's.
-    const actor = program && typeof req.headers[ACTOR_HEADER] === "string" ? req.headers[ACTOR_HEADER] : "person"
-
     if (req.method === "GET" && wants(req, "text/event-stream")) {
       res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-cache", connection: "keep-alive" })
       res.write(change())
-      res.write(turnEvent())
-      if (health && Date.now() - health.at < NOTE_MS) res.write(notice({ text: health.line, ...(options.about?.root && { from: options.about.root }) }))
+      res.write(ownerEvent())
+      if (health && Date.now() - health.at < NOTE_MS) res.write(healthEvent(health.line))
       streams.add(res)
       req.on("close", () => streams.delete(res))
 
@@ -562,19 +612,22 @@ export function door<M>(running: Running<M>, options: DoorOptions): Door {
     }
     if (req.method === "GET") {
       try {
-        // The agent's program reads one fact of a view by its path, as the command's own read does: the fact's value alone.
+        if (isAgent) {
+          const slot = floor.slotOf(rootView(), path)
+          const check = floor.agentRead(slot, actorText)
+
+          if ("refused" in check) return json(res, 409, { outcome: "refused", reason: check.refused })
+        }
+
         const fact = () => {
-          const found = actor === actorText ? factAt(path) : undefined
+          const found = isAgent ? factAt(path) : undefined
 
           return found && Object.values(found)[0]
         }
         const view = running.read(path, actor) ?? fact()
 
-        // A program's read of / gives the agent the present whole, as the word's does.
-        if (path === "/" && actor === actorText && view !== undefined) text.seen()
-        else if (actor === actorText) text.touch(path)
+        if (path === "/" && isAgent && view !== undefined) text.seen()
 
-        // A client reads detail as ordinary values: only the agent's present at / tells it apart.
         return view === undefined ? json(res, 404, { error: running.absent(path) }) : json(res, 200, revealed(view))
       } catch (error) {
         return json(res, 500, { error: error instanceof Error ? error.message : String(error) })
@@ -594,13 +647,35 @@ export function door<M>(running: Running<M>, options: DoorOptions): Door {
 
       if (refusing) return json(res, 409, { outcome: "refused", reason: refusing })
 
-      if (actor === actorText) text.touch(path)
+      const slot = floor.slotOf(rootView(), path)
+
+      if (isAgent) {
+        const blocked = floor.agentCanWrite(slot)
+
+        if (blocked) return json(res, 409, { outcome: "refused", reason: blocked.refused })
+      } else {
+        const take = req.headers[TAKE_HEADER] !== undefined
+        const check = floor.personWrite(slot, take)
+
+        if (check.blocked) {
+          return json(res, 409, {
+            outcome: "refused",
+            reason: `agent is editing ${check.slot}`,
+            owner: "agent",
+            slot: check.slot,
+            edits: check.edits,
+            since: check.since,
+          })
+        }
+        if (check.took) await running.seal(running.partOf(path))
+      }
 
       const id = req.headers[CALL_ID_HEADER]
       const answer = await running.call(path, call.handle, (call.args ?? {}) as Args, actor, typeof id === "string" && id ? id : undefined)
       const heard = { path, handle: call.handle, args: call.args ?? {}, actor, ...(answer.outcome === "refused" && { refused: answer.reason }) }
 
-      for (const res of streams) res.write(`event: call\ndata: ${JSON.stringify(heard)}\n\n`)
+      if (isAgent && answer.outcome === "written") floor.agentWrite(slot, actorText)
+      for (const stream of streams) stream.write(`event: call\ndata: ${JSON.stringify(heard)}\n\n`)
 
       return json(res, answer.outcome === "written" ? 200 : 409, answer.outcome === "written" ? { ...answer, view: revealed(answer.view) } : answer)
     }
@@ -619,8 +694,6 @@ export function door<M>(running: Running<M>, options: DoorOptions): Door {
 
       const before = served
       const dir = uiDir()
-      // A hosting says by its page whether it changed; a directory of files is the page, so a change in it is one.
-      // A page that does not build is not told of: the open pages go on with the one they hold.
       const differs = hosting() ? !("error" in (await page("/"))) && served !== before : !!dir && file.startsWith(dir)
 
       if (differs) for (const res of streams) res.write("event: page\ndata: {}\n\n")
@@ -628,23 +701,22 @@ export function door<M>(running: Running<M>, options: DoorOptions): Door {
     note(line, agent = true) {
       if (agent) said = line
       health = { line, at: Date.now() }
-      for (const res of streams) res.write(notice({ text: line, ...(options.about?.root && { from: options.about.root }) }))
+      for (const res of streams) res.write(healthEvent(line))
       for (const finish of Array.from(noted)) finish()
     },
     asleep() {
       for (const res of streams) res.write("event: asleep\ndata: {}\n\n")
     },
-    // Streams and keep-alive connections are cut first, or a browser that reconnects keeps the server open forever.
-    close: async () => {
-      clearTimeout(stale)
+    async close() {
+      floor.close()
       for (const res of streams) res.end()
       streams.clear()
+      await ended(hosted)
 
       const closed = new Promise<void>((done) => server.close(() => done()))
 
       server.closeAllConnections()
       await closed
-      await ended(hosted)
     },
   }
 }

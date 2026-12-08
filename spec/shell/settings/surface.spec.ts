@@ -21,25 +21,22 @@ describe("the settings", () => {
     expect(agent.sees()).toEqual({
       title: "Settings",
       pages: [
-        { at: "/general", title: "General" },
-        { at: "/harnesses", title: "Harness connections" },
         { at: "/appearance", title: "Appearance" },
+        { at: "/harnesses", title: "Harness connections" },
         { at: "/shortcuts", title: "Shortcuts" },
         { at: "/archive", title: "Data & Storage" },
         { at: "/about", title: "About" },
       ],
     })
     expect(agent.offered()).toEqual([])
-    expect(agent.sees("/general")).toMatchObject({ title: "General", runtime: { sleepAtEnd: false } })
-    expect(agent.offered("/general")).toEqual(["sleepAtEnd"])
     expect(agent.sees("/appearance")).toMatchObject({
-      appearance: { mode: "system", same: true, theme: "neutral", rail: { side: "right", from: "top", drawer: "left" } },
+      appearance: { mode: "system", same: true, theme: "neutral", rail: { side: "top" } },
       preferences: { motion: "system", scale: 1, side: "right" },
       logo: { animate: true },
     })
     expect(agent.offered("/appearance")).toEqual(["mode", "theme", "dynamic", "same", "rail", "motion", "scale", "side", "animate"])
     expect(agent.offered("/shortcuts")).toEqual(["bind", "reset"])
-    expect(agent.sees("/shortcuts")).toMatchObject({ commands: [{ command: "drawer", keys: "mod+p", does: expect.any(String) }, {}, {}] })
+    expect(agent.sees("/shortcuts")).toMatchObject({ commands: [{ command: "next", keys: "mod+k", does: expect.any(String) }, {}] })
     expect(agent.sees("/about")).toMatchObject({ title: "About", version: expect.stringMatching(/^\d+\.\d+\.\d+$/) })
   })
 
@@ -50,7 +47,7 @@ describe("the settings", () => {
     try {
       expect(await running.call("/appearance", "mode", { mode: "dark" }, "person")).toMatchObject({ outcome: "written" })
       expect(running.cause()).toMatchObject({ actor: "person", quiet: true })
-      expect(await running.call("/appearance", "rail", { side: "left", from: "bottom", drawer: "left" }, "person")).toMatchObject({ outcome: "written" })
+      expect(await running.call("/appearance", "rail", { side: "bottom" }, "person")).toMatchObject({ outcome: "written" })
       expect(running.cause()).toMatchObject({ quiet: true })
       expect(await running.call("/shortcuts", "reset", { command: "all" }, "person")).toMatchObject({ outcome: "written" })
       expect(running.cause()).toMatchObject({ quiet: true })
@@ -60,15 +57,13 @@ describe("the settings", () => {
     }
   })
 
-  it("change the mode, the theme of both modes, the mark's animation and whether the session's end sleeps the runtime, each written to the file", async () => {
+  it("change the mode, the theme of both modes, and the mark's animation, each written to the file", async () => {
     const { agent, world } = story(settings(() => "unused"))
 
     expect(await agent.call("/appearance", "mode", { mode: "dark" })).toMatchObject({ outcome: "written" })
     expect(await agent.call("/appearance", "theme", { mode: "both", theme: "absolutely" })).toMatchObject({ outcome: "written" })
     expect(await agent.call("/appearance", "animate", { on: false })).toMatchObject({ outcome: "written" })
-    expect(await agent.call("/general", "sleepAtEnd", { on: true })).toMatchObject({ outcome: "written" })
     expect(agent.sees("/appearance")).toMatchObject({ appearance: { mode: "dark", same: true, theme: "absolutely" }, logo: { animate: false } })
-    expect(agent.sees("/general")).toMatchObject({ runtime: { sleepAtEnd: true } })
     expect(world.commands().filter(writing).at(-1)).toEqual({
       kind: "write",
       settings: {
@@ -76,7 +71,6 @@ describe("the settings", () => {
         preferences: DEFAULTS.preferences,
         keys: {},
         logo: { animate: false },
-        runtime: { sleepAtEnd: true },
         archive: DEFAULTS.archive,
       },
     })
@@ -143,39 +137,37 @@ describe("the settings", () => {
     expect(await agent.call("/appearance", "theme", { mode: "dim", theme: "absolutely" })).toMatchObject({ outcome: "refused", reason: 'theme: mode must be one of both, light, dark, not "dim"' })
   })
 
-  it("place the rail by one action, all three of its parts given, written to the file, and refuse a part it has not", async () => {
+  it("place the rail along top or bottom, written to the file, and refuse other sides", async () => {
     const { agent, world } = story(settings(() => "unused"))
 
-    expect(await agent.call("/appearance", "rail", { side: "top", from: "bottom", drawer: "right" })).toMatchObject({ outcome: "written" })
-    expect(agent.sees("/appearance")).toMatchObject({ appearance: { rail: { side: "top", from: "bottom", drawer: "right" } } })
-    expect(world.commands().filter(writing).at(-1)).toMatchObject({ settings: { appearance: { rail: { side: "top", from: "bottom", drawer: "right" } } } })
-    expect(await agent.call("/appearance", "rail", { side: "middle", from: "top", drawer: "left" })).toEqual({ outcome: "refused", reason: 'rail: side must be one of left, right, top, bottom, not "middle"' })
-    expect(await agent.call("/appearance", "rail", { side: "left", from: "left", drawer: "left" })).toEqual({ outcome: "refused", reason: 'rail: from must be one of top, bottom, not "left"' })
-    expect(await agent.call("/appearance", "rail", { side: "left", from: "top", drawer: "top" })).toEqual({ outcome: "refused", reason: 'rail: drawer must be one of left, right, not "top"' })
+    expect(await agent.call("/appearance", "rail", { side: "bottom" })).toMatchObject({ outcome: "written" })
+    expect(agent.sees("/appearance")).toMatchObject({ appearance: { rail: { side: "bottom" } } })
+    expect(world.commands().filter(writing).at(-1)).toMatchObject({ settings: { appearance: { rail: { side: "bottom" } } } })
+    expect(await agent.call("/appearance", "rail", { side: "middle" })).toEqual({ outcome: "refused", reason: 'rail: side must be one of top, bottom, not "middle"' })
     expect(agent.noticed()).toEqual([])
   })
 
   it("bind a command to keys, and refuse keys another command has, saying which, and keys that cannot be a binding", async () => {
     const { agent, person } = story(settings(() => "unused"))
 
-    expect(await person.call("/shortcuts", "bind", { command: "drawer", keys: "mod+shift+h" })).toMatchObject({ outcome: "written" })
-    expect((agent.sees("/shortcuts")!.commands as unknown[])[0]).toEqual({ command: "drawer", does: expect.any(String), keys: "mod+shift+h", default: "mod+p" })
-    expect(await agent.call("/shortcuts", "bind", { command: "drawer", keys: "mod+k" })).toEqual({
+    expect(await person.call("/shortcuts", "bind", { command: "next", keys: "mod+shift+h" })).toMatchObject({ outcome: "written" })
+    expect((agent.sees("/shortcuts")!.commands as unknown[])[0]).toEqual({ command: "next", does: expect.any(String), keys: "mod+shift+h", default: "mod+k" })
+    expect(await agent.call("/shortcuts", "bind", { command: "next", keys: "mod+j" })).toEqual({
       outcome: "refused",
-      reason: "mod+k is bound to next already: bind next to other keys first, or choose others",
+      reason: "mod+j is bound to previous already: bind previous to other keys first, or choose others",
     })
-    expect(await agent.call("/shortcuts", "bind", { command: "drawer", keys: "h" })).toMatchObject({ outcome: "refused", reason: expect.stringContaining("types text") })
-    expect(await agent.call("/shortcuts", "bind", { command: "jump", keys: "mod+x" })).toMatchObject({ outcome: "refused", reason: 'bind: command must be one of drawer, next, previous, not "jump"' })
+    expect(await agent.call("/shortcuts", "bind", { command: "next", keys: "h" })).toMatchObject({ outcome: "refused", reason: expect.stringContaining("types text") })
+    expect(await agent.call("/shortcuts", "bind", { command: "jump", keys: "mod+x" })).toMatchObject({ outcome: "refused", reason: 'bind: command must be one of next, previous, not "jump"' })
   })
 
   it("reset one command, or all, to the defaults, unless a default is taken meanwhile", async () => {
     const { agent } = story(settings(() => "unused"))
 
-    await agent.call("/shortcuts", "bind", { command: "drawer", keys: "mod+h" })
-    await agent.call("/shortcuts", "bind", { command: "next", keys: "mod+p" })
-    expect(await agent.call("/shortcuts", "reset", { command: "drawer" })).toMatchObject({ outcome: "refused", reason: expect.stringContaining("bound to next now") })
+    await agent.call("/shortcuts", "bind", { command: "next", keys: "mod+h" })
+    await agent.call("/shortcuts", "bind", { command: "previous", keys: "mod+k" })
+    expect(await agent.call("/shortcuts", "reset", { command: "next" })).toMatchObject({ outcome: "refused", reason: expect.stringContaining("bound to previous now") })
     expect(await agent.call("/shortcuts", "reset", { command: "all" })).toMatchObject({ outcome: "written" })
-    expect(agent.sees("/shortcuts")).toMatchObject({ commands: [{ command: "drawer", keys: "mod+p" }, { command: "next", keys: "mod+k" }, {}] })
+    expect(agent.sees("/shortcuts")).toMatchObject({ commands: [{ command: "next", keys: "mod+k" }, { command: "previous", keys: "mod+j" }] })
   })
 
   it("follow the file: what it says when read is what the tab says, but never over a change of the tab's own not yet written", async () => {
@@ -225,7 +217,7 @@ describe("the settings", () => {
       }
       await one.call("/shortcuts", "bind", { command: "next", keys: "alt+n" }, "person")
       await poll(() => readSettings(file).keys.next, late).toBe("alt+n")
-      await poll(() => (two.read("/shortcuts") as { commands: { keys: string }[] }).commands[1]!.keys, late).toBe("alt+n")
+      await poll(() => (two.read("/shortcuts") as { commands: { keys: string }[] }).commands[0]!.keys, late).toBe("alt+n")
       // Its own write done, the tab follows the file again, and not before.
       await poll(() => (one.model() as Model).writing, late).toBe(0)
       writeSettings(file, { ...readSettings(file), logo: { animate: true } })

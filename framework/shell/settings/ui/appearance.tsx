@@ -32,7 +32,6 @@ export function Appearance() {
   const mode = resolveMode(appearance, systemDark)
   const placed = appearance.rail
   const place = (change: Partial<Rail>) => void run("rail", root.rail, { ...placed, ...change })
-  const atSide = placed.side === "left" || placed.side === "right"
 
   return (
     <>
@@ -89,23 +88,14 @@ export function Appearance() {
         ))}
       </Section>
       <Section title="Layout">
-        <Line label="Tabs" note="the side of the page the rail of tabs stands at">
+        <Line label="Tabs" note="the edge of the page the tab bar stands along">
           <Choose label="Where the tabs stand" value={placed.side} options={SIDE_OPTIONS} set={(side) => place({ side })} />
         </Line>
-        {atSide ? (
-          <Line label="Tabs start from" note="the end the mark is at; the newest tab is next to it">
-            <Choose label="Where the tabs start" value={placed.from} options={END_OPTIONS} set={(from) => place({ from })} />
-          </Line>
-        ) : (
-          <Line label="Drawer opens" note="the side a tab's drawer comes in from">
-            <Choose label="Where a drawer opens" value={placed.drawer} options={DRAWER_OPTIONS} set={(drawer) => place({ drawer })} />
-          </Line>
-        )}
         <Line label={PREFERENCES.side.label} note={PREFERENCES.side.does}>
           <Choose
             label={PREFERENCES.side.label}
             value={root.preferences.side}
-            options={DRAWER_OPTIONS}
+            options={SIDEBAR_OPTIONS}
             set={(side) => void run("side", root.side, { side })}
           />
         </Line>
@@ -135,7 +125,7 @@ export function Appearance() {
               aria-label="The mark while the agent works"
               role="img"
             >
-              <Logo standing={{ state: "working", waiting: 0, said: "" }} animate={root.logo.animate} />
+              <Logo standing={{ state: "working", held: [], reclaimed: [], said: "" }} animate={root.logo.animate} />
             </span>
             <ToggleGroup
               type="single"
@@ -158,16 +148,10 @@ export function Appearance() {
 }
 
 const SIDE_OPTIONS = [
-  { value: "left", label: "Left" },
-  { value: "right", label: "Right" },
   { value: "top", label: "Top" },
   { value: "bottom", label: "Bottom" },
 ] as const
-const END_OPTIONS = [
-  { value: "top", label: "Top" },
-  { value: "bottom", label: "Bottom" },
-] as const
-const DRAWER_OPTIONS = [
+const SIDEBAR_OPTIONS = [
   { value: "left", label: "Left" },
   { value: "right", label: "Right" },
 ] as const

@@ -1,12 +1,11 @@
 // Settings navigation and the active page of the tab.
 import { Suspense } from "react"
-import { DatabaseIcon, InfoIcon, KeyboardIcon, PaletteIcon, PlugIcon, SettingsIcon, SlidersHorizontalIcon } from "lucide-react"
+import { DatabaseIcon, InfoIcon, KeyboardIcon, PaletteIcon, PlugIcon, SettingsIcon } from "lucide-react"
 import { WorkbenchSidebar, workbenchSidebarRow } from "../../../kit/layouts/parts.tsx"
 import { useLive, useTab } from "../../ui/tab.tsx"
 import { SETTINGS_PAGES } from "../src/pages.ts"
 import { Appearance } from "./appearance.tsx"
 import { Storage } from "./archive.tsx"
-import { General } from "./general.tsx"
 import { Harnesses } from "./harnesses.tsx"
 import { Line, Section } from "./parts.tsx"
 import { KeyboardShortcuts } from "./shortcuts.tsx"
@@ -14,9 +13,8 @@ import { KeyboardShortcuts } from "./shortcuts.tsx"
 export const icon = <SettingsIcon aria-hidden />
 
 const pages = {
-  "/general": { panel: General, icon: SlidersHorizontalIcon },
-  "/harnesses": { panel: Harnesses, icon: PlugIcon },
   "/appearance": { panel: Appearance, icon: PaletteIcon },
+  "/harnesses": { panel: Harnesses, icon: PlugIcon },
   "/shortcuts": { panel: KeyboardShortcuts, icon: KeyboardIcon },
   "/archive": { panel: Storage, icon: DatabaseIcon },
   "/about": { panel: About, icon: InfoIcon },

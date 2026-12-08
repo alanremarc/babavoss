@@ -401,37 +401,30 @@ describe("the shell surface", () => {
     expect(await agent.call("/", "open", { surface: "counter" })).toMatchObject({ outcome: "written", view: { tabs: [{ at: "/counter" }] } })
   })
 
-  it("lets the agent highlight a place in a tab for the person, in its thread, and bring it to the front where asked; refused with why where there is none", async () => {
+  it("lets the agent show a place in a tab to bring it to the front; refused with why where there is none", async () => {
     const { agent, person, world } = story(shell({ counter }, BABA))
 
-    expect(agent.offered("/")).not.toContain("highlight")
+    expect(agent.offered("/")).not.toContain("show")
     await agent.call("/", "open", { surface: "counter" })
     await world.settle({ kind: "tab", n: 1, event: { kind: "bumped" } })
-    expect(agent.offered("/")).toContain("highlight")
-    // The person is not offered it: home's menu, drawn from the view at /, has no way to highlight for themselves.
-    expect(person.offered("/")).not.toContain("highlight")
-    person.noticed()
-    expect(await agent.call("/", "highlight", { at: "/tabs/1/n/", why: "n is ready", front: false })).toMatchObject({ outcome: "written" })
-    expect(person.sees("/")).not.toHaveProperty("pointed")
-    expect(person.noticed()).toEqual(["highlight: n is ready"])
-    expect((person.sees("/activity/highlights")!.entries as { at: string; did: string; said: string[] }[])[0]).toMatchObject({ at: "/counter/n", said: ["n is ready"] })
+    expect(agent.offered("/")).toContain("show")
+    expect(person.offered("/")).not.toContain("show")
     // Brought to the front, by number or by name, it is said by the tab's address.
-    await agent.call("/", "highlight", { at: "/tabs/1/n", why: "look here", front: true })
+    await agent.call("/", "show", { at: "/tabs/1/n/" })
     expect(person.sees("/")!.pointed).toEqual({ at: "/counter/n", n: 1 })
     expect(agent.sees("/")!.pointed).toEqual({ at: "/counter/n", n: 1 })
-    await agent.call("/", "highlight", { at: "/counter/n", why: "again", front: true })
+    await agent.call("/", "show", { at: "/counter/n" })
     expect(person.sees("/")!.pointed).toEqual({ at: "/counter/n", n: 2 })
-    expect(await agent.call("/", "highlight", { at: "/counter/n", why: " ", front: true })).toEqual({ outcome: "refused", reason: "a highlight says why, in one line" })
-    expect(await agent.call("/", "highlight", { at: "/counter/nope", why: "x", front: false })).toEqual({
+    expect(await agent.call("/", "show", { at: "/counter/nope" })).toEqual({
       outcome: "refused",
       reason: "nothing at /counter/nope: the counter surface has no such path",
     })
-    expect(await agent.call("/", "highlight", { at: "/tabs/7", why: "x", front: false })).toEqual({ outcome: "refused", reason: "nothing at /tabs/7" })
-    expect(await agent.call("/", "highlight", { at: "/settings", why: "x", front: false })).toEqual({
+    expect(await agent.call("/", "show", { at: "/tabs/7" })).toEqual({ outcome: "refused", reason: "nothing at /tabs/7" })
+    expect(await agent.call("/", "show", { at: "/settings" })).toEqual({
       outcome: "refused",
       reason: "no settings tab is open: open one with open surface=settings at /, and it is at /settings",
     })
-    expect(await agent.call("/", "highlight", { at: "/activity", why: "x", front: false })).toMatchObject({ outcome: "refused", reason: expect.stringContaining("not in a tab") })
+    expect(await agent.call("/", "show", { at: "/activity" })).toMatchObject({ outcome: "refused", reason: expect.stringContaining("not in a tab") })
     expect(person.sees("/")!.pointed).toEqual({ at: "/counter/n", n: 2 })
   })
 
@@ -454,7 +447,7 @@ describe("the shell surface", () => {
     const { agent } = story(shell({ asker }, BABA))
 
     await agent.call("/", "open", { surface: "asker" })
-    expect(Object.keys(agent.sees()!)).toEqual(["title", "surfaces", "tabs", "highlight", "activity"])
+    expect(Object.keys(agent.sees()!)).toEqual(["title", "surfaces", "tabs", "show", "activity"])
     expect((agent.sees()!.tabs as { facts: object }[])[0]!.facts).toEqual({ attention: { who: "person", why: "to decide" } })
   })
 
@@ -568,7 +561,7 @@ describe("a tab's address", () => {
     expect(await agent.call("/counter", "bump", { by: 2 })).toMatchObject({ outcome: "written", view: { n: 2 } })
     // The number still reaches it, and what it names is said by the address.
     expect(agent.sees("/tabs/1")).toMatchObject({ n: 2, detail: { at: "/counter/n" } })
-    expect(await agent.call("/", "highlight", { at: "/counter/n", why: "n moved", front: true })).toMatchObject({ outcome: "written" })
+    expect(await agent.call("/", "show", { at: "/counter/n" })).toMatchObject({ outcome: "written" })
     expect(person.sees("/")!.pointed).toEqual({ at: "/counter/n", n: 1 })
     agent.told()
     await person.call("/counter", "bump", { by: 1 })
@@ -685,7 +678,8 @@ describe("a surface whose code does not load", () => {
     await first.stop()
 
     // The counter's code is broken: the shell is made again without it, and saves what it holds as it was.
-    const broken = run(shell({}, BABA, { counter: why }), ports)
+    const other = surface<object, never, never>({ description: "other", init: () => ({}), update: (m) => ({ model: m }), view: () => ({ title: "Other" }), run: async () => {}, failed: () => undefined as never })
+    const broken = run(shell({ other }, BABA, { counter: why }), ports)
 
     try {
       expect(broken.failure()).toBeUndefined()
@@ -699,12 +693,12 @@ describe("a surface whose code does not load", () => {
       ])
       expect(await broken.call("/tabs/1", "bump", { by: 1 }, "agent")).toMatchObject({ outcome: "refused", reason: expect.stringContaining("does not load") })
       // A commit while it is broken saves the tab as it was kept.
-      expect(await broken.call("/activity/highlights", "opened", { n: 0 }, "person")).toMatchObject({ outcome: "written" })
+      expect(await broken.call("/", "open", { surface: "other" }, "person")).toMatchObject({ outcome: "written" })
     } finally {
       await broken.stop()
     }
 
-    const mended = run(shell({ counter }, BABA), ports)
+    const mended = run(shell({ counter, other }, BABA), ports)
 
     try {
       await settled(mended)

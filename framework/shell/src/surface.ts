@@ -7,7 +7,7 @@
 // under `at`, and its notices, are given whole, below the tab's address, on the way out, a notice with its surface's name.
 // What stood at a path that is gone is said where it is asked for: which tab closed, by whom, and where its surface is
 // now. A tab's surface is read the same by the agent and the person. The agent marks a place in a tab important to the
-// person with `highlight`, which may bring it to the front of their page; a surface marks a line it says so itself.
+// person with `show`, which brings a tab or path inside it to the front of their page.
 // Every commit is kept as activity, who did what where, read on demand at /activity and named at / by one fact that
 // never changes (activity.ts); which highlights the person opened is marked by the page with a quiet action at
 // /activity/highlights, which is no activity and changes nothing at /. What
@@ -23,8 +23,8 @@
 // than a component in a tab. scripts/open.ts makes it from the surfaces of the .baba/ it finds.
 import { action, isPerson, revealed, surface, view, type AnySurface, type Call, type Json, type Notice, type Surface, type Update, type View } from "../../core/index.ts"
 import settings from "../settings/src/surface.ts"
-import { ACTIVITY, activityView, entryOf, HIGHLIGHTS, openedFrom, openUpto, PAGE, record, refusalOf, restored, stamp, unopenedIn, without } from "./activity.ts"
-import type { Entry, Opened, Tabs } from "./activity.ts"
+import { ACTIVITY, activityView, entryOf, PAGE, record, refusalOf, restored, stamp, without } from "./activity.ts"
+import type { Entry, Tabs } from "./activity.ts"
 import { sized, type Archive } from "./archive.ts"
 import { offers, type Offer, type Offered } from "../../core/present/present.ts"
 
@@ -41,11 +41,8 @@ export type Tab = { n: number; surface: string; model: unknown; broken?: string;
 export type Closed = { n: number; surface: string; by: "person" | "agent"; named?: true; title?: string; opened?: number; closed?: number }
 /** Where the agent last brought the person, and how many times it has: the page goes there when the count moves. */
 export type Pointed = { at: string; n: number }
-/**
- * `activity`: who did what in the session's tabs, oldest first (activity.ts); absent in state kept before it. `opened`:
- * which highlights the person has opened, by drawer (activity.ts); absent where they opened none.
- */
-export type ShellModel = { tabs: Tab[]; next: number; pointed?: Pointed; activity?: Entry[]; opened?: Opened; closed?: Closed[] }
+/** `activity`: who did what in the session's tabs, oldest first (activity.ts). */
+export type ShellModel = { tabs: Tab[]; next: number; pointed?: Pointed; activity?: Entry[]; closed?: Closed[] }
 /**
  * `t`: when the shell's run heard the event, in ms since the epoch, for its activity. Whose it is, for the activity too:
  * `actor`, who called what started the work it reports; else the world's, `heard` naming what heard it.
@@ -291,20 +288,16 @@ export function shell(
       return { model: { ...model, tabs: model.tabs.filter((t) => t.n !== n), ...(closed && { closed: closed.slice(-REMEMBERED) }) } }
     },
   })
-  // A highlight is the agent's line at a place, marked: a notice of the shell's, in the tab of the place, so the person's
-  // page marks the tab until they open its drawer. Bringing it to the front is a moment, not state: the place and a count
-  // the page watches, so it goes there once per highlight. It is dropped on restore, so a page loaded later does not go
-  // there again.
-  const highlight = action({
-    name: "highlight",
-    description: "marks it for the person, why in one line; front also brings it forward",
+  // Brings a tab or a route inside it to the front of the person's page; dropped on restore so refreshes don't re-jump.
+  const show = action({
+    name: "show",
+    description: "brings a tab or path inside it to the front of the person's page",
     subject: {},
-    inputs: { at: { type: "string", kind: "path" }, why: { type: "string", kind: "line" }, front: "boolean" },
-    update(model: ShellModel, { at, why, front }): Update<ShellModel, ShellCommand> {
+    inputs: { at: { type: "string", kind: "path" } },
+    update(model: ShellModel, { at }): Update<ShellModel, ShellCommand> {
       const place = addressed(at)
 
-      if (!why.trim()) return { refused: "a highlight says why, in one line" }
-      if (!place) return { refused: `${at} is not in a tab: highlight a tab's address, /NAME or /tabs/N, or a path below it` }
+      if (!place) return { refused: `${at} is not in a tab: show a tab's address, /NAME or /tabs/N, or a path below it` }
 
       const tab = tabAt(model, place)
 
@@ -315,16 +308,9 @@ export function shell(
       if ("broken" in seen) return { refused: seen.broken }
       if (!seen.ok) return { refused: `nothing at ${at}: the ${tab.surface} surface has no such path` }
 
-      // Kept by number, which names this tab alone; the present says it by the tab's address.
       const path = `/tabs/${tab.n}${place.path === "/" ? "" : place.path}`
-      const notice: Notice = {
-        text: why.trim().split("\n")[0]!,
-        at: addressOf(tab) + (place.path === "/" ? "" : place.path),
-        from: tab.surface,
-        highlight: true,
-      }
 
-      return { model: front ? { ...model, pointed: { at: path, n: (model.pointed?.n ?? 0) + 1 } } : model, notices: [notice] }
+      return { model: { ...model, pointed: { at: path, n: (model.pointed?.n ?? 0) + 1 } } }
     },
   })
   /** The open tab a place names: by number, or the tab that holds the name. */
@@ -428,17 +414,6 @@ export function shell(
       return { broken: `${addressOf(tab)}${path} cannot be shown: ${failed}, while tab ${tab.n} works at /: fix the surface's code for this path` }
     }
   }
-  // The page's mark that the person opened a drawer, at /activity/highlights: quiet, so no one is told of it.
-  const opened = action({
-    name: "opened",
-    quiet: true,
-    description: "the page's mark that the person opened the drawer it is in, and so every one there up to it",
-    subject: {},
-    inputs: { n: { type: "number", kind: "highlight" } },
-    update: (model: ShellModel, { n }): Update<ShellModel, ShellCommand> => ({
-      model: { ...model, opened: openUpto(model.opened ?? {}, model.activity ?? [], n) },
-    }),
-  })
   /** The tabs activity says an entry's place by: the address of the open tab numbered n. */
   const live = (model: ShellModel): Tabs => ({
     at: (n) => {
@@ -447,7 +422,7 @@ export function shell(
       return tab && addressOf(tab)
     },
   })
-  const desktop = view([open, close, highlight, opened], {
+  const desktop = view([open, close, show], {
     "/": (model) => ({
       title,
       ...(baba === undefined ? { missing: MISSING } : ![...held.keys()].some((name) => !(name in own)) && !unloaded.size && { empty: EMPTY }),
@@ -456,7 +431,7 @@ export function shell(
         ...[...unloaded.keys()].map((name) => ({ name, broken: unloadable(name) })),
       ],
       tabs: model.tabs.map((tab) => ({ at: addressOf(tab), n: tab.n, surface: tab.surface, close: close.bind({ n: tab.n }) })),
-      ...(model.tabs.length > 0 && { highlight: highlight.bind({}) }),
+      ...(model.tabs.length > 0 && { show: show.bind({}) }),
       ...(model.pointed && { pointed: { ...model.pointed, at: stable(model, model.pointed.at) } }),
       activity: { at: "/activity" },
     }),
@@ -465,13 +440,6 @@ export function shell(
 
       return read && { ...read, closed: { at: CLOSED } }
     },
-    // Which highlights the person has not opened, beside the page's mark of a drawer opened.
-    [HIGHLIGHTS]: (model) => ({
-      ...activityView(model.activity ?? [], live(model), undefined, true),
-      opened: opened.bind({}),
-      unopened: unopenedIn(model.activity ?? [], model.opened ?? {}),
-    }),
-    [`${HIGHLIGHTS}/:n`]: (model, { n }) => activityView(model.activity ?? [], live(model), Number(n), true),
     [CLOSED]: () => closedList(0),
     [`${CLOSED}/page/:k`]: (_, { k }) => closedList(Number(k)),
     [`${CLOSED}/:n`]: (_, { n }) => closedLog(Number(n)),
@@ -659,7 +627,6 @@ export function shell(
         next: kept.next,
         // Entries of a tab closed before entries went with their tab, or not restored, go now.
         activity: without(activity, (n) => !tabs.some((t) => t.n === n)),
-        opened: openedFrom((saved as { opened?: unknown }).opened),
         ...(Array.isArray(closed) && {
         closed: closed
           .filter(isClosed)
@@ -695,7 +662,7 @@ export function shell(
           : {
               ...message,
               path: kept(model, message.path),
-              ...(message.handle === "highlight" && typeof message.args.at === "string" && { args: { ...message.args, at: kept(model, message.args.at) } }),
+              ...(message.handle === "show" && typeof message.args.at === "string" && { args: { ...message.args, at: kept(model, message.args.at) } }),
             }
       const notices = result.notices?.map((n) => (typeof n === "string" || typeof n.at !== "string" ? n : { ...n, at: kept(model, n.at) }))
       // An event of the world that changed nothing in its tab and said nothing is no action, as a watcher hearing the
@@ -726,8 +693,7 @@ export function shell(
 
         const person = actor !== undefined && isPerson(actor)
         const { title, ...all } = home
-        // A highlight is the agent's, for the person: the person is not offered it, so home's menu, drawn from this view, has it not.
-        const { highlight: _, ...rest } = all
+        const { show: _, ...rest } = all
         const tabs = (home.tabs as View[]).map((row, i) => ({ ...row, ...said(model.tabs[i]!) }))
         const root = { title, ...(person ? rest : all), tabs }
 
@@ -750,5 +716,19 @@ export function shell(
       return held.get(c.surface)!.run(c.command, (event: { kind: string }) => send({ kind: "tab", n: c.n, event, t: Date.now(), ...from }), signal)
     },
     failed: (c, error) => ({ kind: "tab", n: c.n, event: held.get(c.surface)!.failed(c.command, error), t: Date.now(), ...origin(c) }),
+    parts: {
+      of(model, path) {
+        const place = addressed(path)
+        const tab = place && tabAt(model, place)
+
+        return tab ? String(tab.n) : undefined
+      },
+      list: (model) => model.tabs.map((t) => String(t.n)),
+      read: (model, part) => model.tabs.find((t) => String(t.n) === part)?.model,
+      write: (model, part, state) => ({
+        ...model,
+        tabs: model.tabs.map((t) => (String(t.n) === part ? { ...t, model: state } : t)),
+      }),
+    },
   })
 }

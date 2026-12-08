@@ -1,5 +1,6 @@
-// A refresh's first frame, drawn from the island the page was served with before anything is read: the rail with every
-// tab, in the order it stands, the one at the address selected, whose move it is, and that tab's page with its views, never an empty state.
+// A refresh's first frame, drawn from the island the page was served with before anything is read: the horizontal rail
+// with every tab in open order + Home, the active tab selected, floor ownership on the Eyes mark and tab badge, and the
+// active tab's page drawn with its seeded views.
 import { describe, expect, it } from "bun:test"
 import { renderToString } from "react-dom/server"
 import { BOOT_ID } from "../../framework/core/runtime/boot.ts"
@@ -8,19 +9,14 @@ import { MIDDLE, SPHERE } from "../../framework/shell/ui/gaze.ts"
 const tab = (n: number, surface: string, title: string) => ({ at: `/tabs/${n}`, n, surface, title, close: { kind: "handle", name: "close", args: { n }, open: {} } })
 const served = {
   version: 7,
-  turn: { agent: "working", since: 1, waiting: 0, drivable: false },
+  owners: { "/tabs/2": { owner: "agent", since: 1, edits: 2 } },
   views: {
     "/": { title: "baba", surfaces: [], tabs: [tab(1, "notes", "Notes"), tab(2, "queue", "Queue")] },
-    "/activity/highlights": {
-      entries: [{ n: 3, when: "2026-11-16T12:00:00Z", who: "agent", surface: "notes", at: "/tabs/1", did: "highlight", said: ["to decide"], highlight: true }],
-      unopened: [3],
-    },
     "/tabs/2": { issues: [{ n: 40, at: "/tabs/2/issues/40", title: "Refresh" }] },
     "/tabs/2/issues/40": { n: 40, title: "Refresh", about: "the shell whole in the first frame" },
   },
 }
 
-// The page's globals as a browser gives them at /tabs/2/issues/40, before the shell's module reads its island.
 Object.assign(globalThis, {
   location: { pathname: "/tabs/2/issues/40", origin: "http://127.0.0.1:1" },
   matchMedia: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }),
@@ -47,14 +43,14 @@ describe("a refresh's first frame", () => {
     const html = renderToString(<Shell surfaces={{ queue: { default: Queue }, notes: { default: Notes } }} />)
     const tabs = [...html.matchAll(/role="tab"[^>]*aria-selected="(true|false)"[^>]*aria-label="([^"]*)"/g)].map(([, selected, label]) => `${selected === "true" ? "*" : ""}${label}`)
 
-    expect(html).toContain('data-rail="right"')
-    expect(tabs).toEqual([expect.stringMatching(/^Home\. The agent is working/), "*Queue", "Notes. to decide"])
+    expect(html).toContain('data-rail="top"')
+    expect(tabs).toEqual(["Notes", "*Queue. Agent is editing", "Home"])
     expect(html).toContain('data-turn="working"')
+    expect(html).toContain('data-owner="agent"')
     const edge = MIDDLE - SPHERE.radius
     const diameter = 2 * SPHERE.radius
 
     expect(html).toContain(`viewBox="${edge} ${edge} ${diameter} ${diameter}"`)
-    expect(html).toContain("size-(--mark-diameter)")
     expect(html).toContain("1 issues<!-- -->: <!-- -->the shell whole in the first frame")
     expect(html).not.toContain("No issues")
     expect(html).not.toContain("onnecting")

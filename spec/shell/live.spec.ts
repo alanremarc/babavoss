@@ -17,25 +17,25 @@ const door = () => {
 const settled = () => new Promise((done) => setTimeout(done, 0))
 
 describe("the page's boot", () => {
-  it("names the shell, its highlights, and a tab's views at its / and its route, for the page's path", () => {
-    expect(bootPaths("/")).toEqual(["/", "/activity/highlights"])
-    expect(bootPaths("/activity")).toEqual(["/", "/activity/highlights"])
-    expect(bootPaths("/settings")).toEqual(["/", "/activity/highlights", "/settings", "/settings/general"])
-    expect(bootPaths("/settings/about")).toEqual(["/", "/activity/highlights", "/settings", "/settings/about"])
-    expect(bootPaths("/queue/issues/40")).toEqual(["/", "/activity/highlights", "/queue", "/queue/issues/40"])
-    expect(bootPaths("/tabs/3")).toEqual(["/", "/activity/highlights", "/tabs/3"])
-    expect(bootPaths("/tabs/3/issues/40")).toEqual(["/", "/activity/highlights", "/tabs/3", "/tabs/3/issues/40"])
+  it("names the shell and a tab's views at its / and its route, for the page's path", () => {
+    expect(bootPaths("/")).toEqual(["/"])
+    expect(bootPaths("/activity")).toEqual(["/"])
+    expect(bootPaths("/settings")).toEqual(["/", "/settings", "/settings/appearance"])
+    expect(bootPaths("/settings/about")).toEqual(["/", "/settings", "/settings/about"])
+    expect(bootPaths("/queue/issues/40")).toEqual(["/", "/queue", "/queue/issues/40"])
+    expect(bootPaths("/tabs/3")).toEqual(["/", "/tabs/3"])
+    expect(bootPaths("/tabs/3/issues/40")).toEqual(["/", "/tabs/3", "/tabs/3/issues/40"])
   })
 
   it("reads the island back, and nothing where there is none or it does not read", () => {
-    expect(parseBoot('{"version":4,"turn":{"agent":"idle","since":1,"waiting":0,"drivable":false},"views":{"/":{"title":"baba"}}}')).toEqual({
+    expect(parseBoot('{"version":4,"owners":{"/queue":{"owner":"agent","since":1,"edits":2}},"views":{"/":{"title":"baba"}}}')).toEqual({
       version: 4,
-      turn: { agent: "idle", since: 1, waiting: 0, drivable: false },
+      owners: { "/queue": { owner: "agent", since: 1, edits: 2 } },
       views: { "/": { title: "baba" } },
     })
-    expect(parseBoot(undefined)).toEqual({ views: {} })
-    expect(parseBoot("</script>")).toEqual({ views: {} })
-    expect(parseBoot("null")).toEqual({ views: {} })
+    expect(parseBoot(undefined)).toEqual({ owners: {}, views: {} })
+    expect(parseBoot("</script>")).toEqual({ owners: {}, views: {} })
+    expect(parseBoot("null")).toEqual({ owners: {}, views: {} })
   })
 })
 

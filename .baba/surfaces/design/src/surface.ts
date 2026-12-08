@@ -1,5 +1,5 @@
 // The design document: where the content babavoss gives an agent is inspected. Canonical scenarios are played on a small
-// demo project through the framework's real hook, word and runtime, with no agent and no harness, and every text the agent
+// demo project through the framework's real CLI and runtime, with no agent and no harness, and every text the agent
 // would be given is shown verbatim and measured, with what the person's page showed after each step. They are played again
 // whenever the framework's code, baba's words or the demo change, so what is shown follows the code. The demo's shape is
 // read from its surfaces as they are played. A pin keeps the tellings as a baseline, and each is then shown with its
@@ -31,7 +31,7 @@ const WATCHED = [join(FRAMEWORK, "framework/core"), join(FRAMEWORK, "framework/s
 /** How long a play may take before it is stopped and said to have failed: far longer than one takes, so only a play that died meets it. */
 export const PLAY_MS = 120_000
 const HOW =
-  "Each scenario is played on the demo project through the framework's own hook, word and runtime, again whenever their code changes, so this is what an agent is given now. " +
+  "Each scenario is played on the demo project through the framework's own CLI and runtime, again whenever their code changes, so this is what an agent is given now. " +
   "A step's path has its texts whole, and its page what the person's page showed after it; /demo is the demo project's shape. " +
   "pin keeps the texts as the baseline the next are compared with. Tokens are estimated: characters / 4."
 
@@ -122,7 +122,6 @@ const stepRow = (m: Model, play: Play, n: number) => {
     ...stepSize(step),
     ...(moved && { delta: against(m, play, moved) }),
     ...(step.timing && { timing: step.timing }),
-    ...(step.unhooked && { unhooked: true }),
   }
 }
 
@@ -140,7 +139,6 @@ const stepWhole = (m: Model, play: Play, n: number) => {
     who: step.who,
     did: step.did,
     ...(step.timing && { timing: step.timing }),
-    ...(step.unhooked && { unhooked: "the harness ran no hook for this step" }),
     changed: step.changed.length ? step.changed : "nothing",
     page: pageRow(step, at),
     tellings: step.tellings.map((t, i) => ({

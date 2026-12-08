@@ -33,13 +33,13 @@ export function apart(command: string, args: string[], env: NodeJS.ProcessEnv = 
   return scoped ? ["systemd-run", [...scope, command, ...args]] : [command, args]
 }
 
-export const VERSION = 23
+export const VERSION = 25
 export const SERVICE_HEADER = "babavoss-service"
 export const ACTOR_HEADER = "babavoss-actor"
 export const PROBE_HEADER = "babavoss-probe"
 export const STALE_HEADER = "babavoss-stale"
-export const CALL_HEADER = "babavoss-call"
 export const CALL_ID_HEADER = "babavoss-call-id"
+export const TAKE_HEADER = "babavoss-take"
 export const ENDPOINT_FILE = "service.json"
 /** How long a live runtime may refuse connections before it is taken for deaf: longer than one takes to close its door. */
 export const DEAF_MS = 10_000
@@ -84,10 +84,6 @@ export function sessionArgs(args: string[]) {
   return session
 }
 
-/** Whether a run in `session`'s name is its agent's own: run from that session of its harness, as its environment says. */
-export const ownRun = (session: string, env: NodeJS.ProcessEnv = process.env) =>
-  env.CLAUDE_CODE_SESSION_ID === session || env.CODEX_THREAD_ID === session || env.ANTIGRAVITY_CONVERSATION_ID === session
-
 /** A call's value that names a file: @ and a path, absolute, relative or from home. Text that begins so is given with @-. */
 const FILE_ARG = /^@(\/|\.\.?\/|~\/)/
 const fileArg = (path: string) => {
@@ -101,7 +97,7 @@ const fileArg = (path: string) => {
 
 /**
  * The name every call of one program carries, as CALL_ID_HEADER: a caller's own name for its calls, here `program:` and the
- * run's, so the log keeps the program's calls as one move. The shell's activity reads the same prefix (thread.ts).
+ * run's, so the log keeps the program's calls as one move.
  */
 export const PROGRAM = "program:"
 
@@ -121,11 +117,18 @@ const together = (paths: string[]) => {
   return paths.length > 1 && parts.every(([h]) => h === head) ? `${head}{${listed.join(",")}}` : paths.join(" ")
 }
 
-/** An answer of the text door split: its own lines, and what was heard meanwhile, under `notices:`. */
+/** An answer of the text door split into its own lines (without steering footers) and any floor steering lines. */
 const split = (text: string): [string, string[]] => {
-  const [own = "", ...rest] = text.split(/^notices:$/m)
+  const lines = text.trim().split("\n")
+  const steer: string[] = []
+  const body: string[] = []
 
-  return [own.trim(), rest.join("\n").split("\n").filter((line) => line.trim())]
+  for (const line of lines) {
+    if (line.startsWith("baba: you hold ")) steer.push(line)
+    else if (line.trim()) body.push(line)
+  }
+
+  return [body.join("\n"), steer]
 }
 
 /** A call's argument as the summary writes it: a plain word as is, anything else quoted, a long one cut. */
@@ -134,17 +137,17 @@ const argument = (value: string) => (/^[\w.,:/@+-]+$/.test(value) ? value : JSON
 /**
  * The answer to a program's calls, after what it printed: how many were done and refused; the calls done, grouped where
  * the same handle changed the same, each change as the present tells it; each refusal with its inputs and its reason;
- * where the program ended at a refusal, that no call after it was made; and what was heard meanwhile, once.
+ * where the program ended at a refusal, that no call after it was made; and the latest floor steering line, once.
  */
 export function summed(calls: Answered[], stopped = false): string {
   const groups = new Map<string, { handle: string; changed: string; paths: string[] }>()
-  const heard: string[] = []
   const refusals: string[] = []
+  let lastSteer: string | undefined
 
   for (const call of calls) {
-    const [said, notices] = split(call.refused ?? call.changed ?? "")
+    const [said, steer] = split(call.refused ?? call.changed ?? "")
 
-    for (const line of notices) if (!heard.includes(line)) heard.push(line)
+    if (steer.length) lastSteer = steer.at(-1)
     if (call.refused !== undefined) {
       refusals.push(`refused: ${call.path} ${[call.handle, ...Object.entries(call.args).map(([k, v]) => `${k}=${argument(v)}`)].join(" ")}: ${said.replace(/^refused: /, "")}`)
       continue
@@ -163,7 +166,7 @@ export function summed(calls: Answered[], stopped = false): string {
     ...[...groups.values()].map((g) => `${together(g.paths)} ${g.handle}${g.paths.length > 1 ? ` ×${g.paths.length}` : ""}: ${g.changed}`),
     ...refusals,
     ...(stopped ? ["the refusal ended the program: no call after it was made"] : []),
-    ...(heard.length ? ["notices:", ...heard] : []),
+    ...(lastSteer ? [lastSteer] : []),
   ].join("\n")
 }
 
@@ -208,6 +211,10 @@ NAME PATH or bv NAME PATH — each root has its own command when its name is fre
 bv                         list open roots and their commands
 NAME PATH                  read a view: demo /notes (or bv demo /notes)
 NAME PATH HANDLE name=value  call: demo / add text=Pharmacy; text=@- reads standard input, text=@./note.md a file
+NAME done [PATH]           release your ownership of PATH (or all tabs you hold) and seal your turn version
+NAME resume [PATH]         resume working on PATH after the person took control (ask the person first)
+NAME past [PATH]           list turn-level versions of PATH
+NAME undo|redo|reset [PATH]  step back/forward one turn version, or reset uncommitted edits
 bv NAME PATH               select a root: bv demo /notes
 bv wait [SECONDS]          wait for the person: until something is heard or who is needed changes, then what changed: bv wait 60
 bv sleep                   put the root to sleep once your work with it is over: its state is kept, the next call wakes it
@@ -299,6 +306,22 @@ export async function bv(argv: string[], selected?: string, command = "bv"): Pro
       if (args.length !== 1) throw new SyntaxError(`${command} restart`)
       route = "/_/restart"
       method = "POST"
+    } else if (path === "done" || path === "resume") {
+      if (args.length > 2 || (handle !== undefined && (!handle.startsWith("/") || handle.startsWith("//"))))
+        throw new SyntaxError(`${command} ${path} [PATH]`)
+      route = "/_/owner"
+      method = "POST"
+      body = JSON.stringify({ do: path, path: handle ?? "/" })
+    } else if (path === "past") {
+      if (args.length > 2 || (handle !== undefined && (!handle.startsWith("/") || handle.startsWith("//"))))
+        throw new SyntaxError(`${command} past [PATH]`)
+      route = `/_/past?path=${encodeURIComponent(handle ?? "/")}`
+    } else if (path === "undo" || path === "redo" || path === "reset") {
+      if (args.length > 2 || (handle !== undefined && (!handle.startsWith("/") || handle.startsWith("//"))))
+        throw new SyntaxError(`${command} ${path} [PATH]`)
+      route = "/_/past"
+      method = "POST"
+      body = JSON.stringify({ do: path, path: handle ?? "/" })
     } else if (path === "follow") {
       if (args.length > 3 || !handle || !/^[0-9a-f]+$/.test(handle) || !Number.isFinite(Number(values[0] ?? 600)) || Number(values[0] ?? 600) < 0)
         throw new SyntaxError(`${command} follow INSTANCE [SECONDS]`)
@@ -474,10 +497,6 @@ export async function bv(argv: string[], selected?: string, command = "bv"): Pro
     }
     let endpoint = await reach()
     let page = `http://127.0.0.1:${endpoint.port}`
-    // One run of the command, one tool call of the agent's: the runtime tells by it whether the hooks speak between calls.
-    // Only a run from the session's own harness session is one: another session's agent naming it by --session, or a
-    // script with none, runs in its name but is no call of its agent's, so it carries none.
-    const call = ownRun(session) ? randomUUID() : undefined
     // A program names its calls, each by the same name, so the log keeps them as one move.
     const named = path === "-e" ? `${PROGRAM}${randomUUID().slice(0, 8)}` : undefined
     const request = async (url: string, method = "GET", body?: string, accept = "text/plain") => {
@@ -490,7 +509,6 @@ export async function bv(argv: string[], selected?: string, command = "bv"): Pro
             "content-type": "application/json",
             [SERVICE_HEADER]: endpoint.token,
             [ACTOR_HEADER]: `agent:${session}`,
-            ...(call && { [CALL_HEADER]: call }),
             ...(named && method === "POST" && { [CALL_ID_HEADER]: named }),
           },
         })
@@ -575,7 +593,7 @@ export async function bv(argv: string[], selected?: string, command = "bv"): Pro
           const inputs = Object.fromEntries(Object.entries(args).map(([k, v]) => [k, typeof v === "object" && v !== null ? JSON.stringify(v) : String(v)]))
           const response = await request(at.split("/").map(encodeURIComponent).join("/"), "POST", JSON.stringify({ handle, args: inputs }))
           const text = await response.text()
-          const said = text.split(/^notices:$/m)[0]!.trim()
+          const said = split(text)[0].trim()
 
           announce()
           calls.push(response.ok ? { path: at, handle, args: inputs, changed: text } : { path: at, handle, args: inputs, refused: text })

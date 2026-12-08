@@ -1,20 +1,37 @@
-// Whose move it is, as the logo says it: still, working, or the person's changes waiting, counted; and in words, its label.
+// How the mark stands, derived purely from per-tab ownership and active jobs.
 import { describe, expect, it } from "bun:test"
 import { standingOf } from "../../framework/shell/ui/turn.ts"
 
 describe("the logo's standing", () => {
-  it("moves while the agent works, and counts nothing then, since what the person does reaches it as it goes", () => {
-    expect(standingOf({ agent: "working", waiting: 3 })).toEqual({ state: "working", waiting: 0, said: "The agent is working: what you do on the page reaches it as it goes" })
+  it("moves while the agent owns any tab or background jobs are running", () => {
+    expect(standingOf({ "/notes": { owner: "agent", since: 1, edits: 2 } })).toEqual({
+      state: "working",
+      held: ["/notes"],
+      reclaimed: [],
+      said: "Agent is editing /notes",
+    })
+    expect(standingOf({ "/a": { owner: "agent", since: 1, edits: 1 }, "/b": { owner: "agent", since: 2, edits: 3 } })).toEqual({
+      state: "working",
+      held: ["/a", "/b"],
+      reclaimed: [],
+      said: "Agent is editing 2 tabs",
+    })
+    expect(standingOf({}, ["build"])).toEqual({
+      state: "working",
+      held: [],
+      reclaimed: [],
+      said: "Running background work",
+    })
   })
 
-  it("stands still while the agent is idle, or with the person's changes counted where they wait for its next turn", () => {
-    expect(standingOf({ agent: "idle", waiting: 0 }).state).toBe("still")
-    expect(standingOf({ agent: "idle", waiting: 2 })).toEqual({ state: "waiting", waiting: 2, said: "Idle; 2 of your changes wait for its next turn" })
-    expect(standingOf({ agent: "idle", waiting: 1 }).said).toBe("Idle; 1 of your change waits for its next turn")
-  })
-
-  it("stands still where the turn is not known, and says so", () => {
-    expect(standingOf(undefined)).toEqual({ state: "still", waiting: 0, said: "Not known whether the agent is working: its harness has not said" })
-    expect(standingOf({ agent: "unknown", waiting: 1 }).state).toBe("waiting")
+  it("stands still when idle or after the person took control", () => {
+    expect(standingOf({})).toEqual({ state: "still", held: [], reclaimed: [], said: "Your turn" })
+    expect(standingOf(undefined)).toEqual({ state: "still", held: [], reclaimed: [], said: "Your turn" })
+    expect(standingOf({ "/notes": { owner: "person", reclaimed: true, reclaimedAt: 10 } })).toEqual({
+      state: "still",
+      held: [],
+      reclaimed: ["/notes"],
+      said: "You took control of /notes",
+    })
   })
 })

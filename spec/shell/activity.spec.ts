@@ -1,14 +1,14 @@
 // The shell's activity, a log of actions: one entry per call, by who made it, where, with its inputs and what came of it,
 // done or refused and why, and the surface's lines about it; the world's events, named by what heard them, folded in a
 // row; a caller's follow-up only where its surface said a line; inputs cut past BOUND and credentials never kept; the
-// shell's own open and close, and the agent's highlight in the tab it marks; the bound; what is kept from before, in this
-// shape or the one before; /activity and /activity/highlights and their pages; what the agent is told of it; which
-// highlights the person opened, by the page's quiet mark of a drawer opened; a closed tab's entries going with it.
+// shell's own open and close; the bound; what is kept from before, in this shape or the one before; /activity and its
+// pages; a closed tab's entries going with it.
 import { describe, expect, it } from "bun:test"
 import { action, story, surface, view, type Call, type Update } from "../../framework/core/index.ts"
-import { BOUND, HIDDEN, KEPT, PAGE, didLine, entryOf, inputsOf, openedFrom, openUpto, record, refusalOf, restored, unopenedIn, type Entry, type Line } from "../../framework/shell/src/activity.ts"
+import { BOUND, HIDDEN, KEPT, PAGE, didLine, entryOf, inputsOf, record, refusalOf, restored, type Entry, type Line } from "../../framework/shell/src/activity.ts"
 import { shell, type ShellCommand, type ShellModel } from "../../framework/shell/src/surface.ts"
-import type { Row } from "../../framework/shell/ui/thread.ts"
+
+type Row = { n: number; when: string; who: string; by?: string; surface?: string; at: string | null; own?: true; did?: string; times?: number; refused?: string; said?: string[]; saidAt?: string | null; id?: string }
 
 type Model = { n: number }
 type Event = { kind: "rang" } | { kind: "changed"; loud?: boolean } | { kind: "echoed" }
@@ -143,12 +143,12 @@ describe("an entry", () => {
     expect(entryOf(held, call("/tabs/2", "approve", { n: 12 }, "person"), T)).not.toHaveProperty("id")
   })
 
-  it("is the shell's own open and close, its call kept; the agent's highlight is in the tab it marks", () => {
+  it("is the shell's own open and close, its call kept; show is logged in the tab it points to", () => {
     expect(entryOf(held, call("/", "open", { surface: "lab" }, "person"), T)).toEqual({ when: T, who: "person", surface: "lab", at: "/tabs/3", did: "open", args: { surface: "lab" }, own: true })
     expect(entryOf(held, call("/", "close", { n: 2 }), T)).toMatchObject({ surface: "queue", at: "/tabs/2", did: "close", own: true })
-    const marked = entryOf(held, call("/", "highlight", { at: "/tabs/2/issues/4", why: "look", front: false }), T, [{ text: "look", at: "/tabs/2/issues/4", highlight: true }])
+    const marked = entryOf(held, call("/", "show", { at: "/tabs/2/issues/4" }), T)
 
-    expect(marked).toMatchObject({ surface: "queue", at: "/tabs/2/issues/4", did: "highlight", said: [{ text: "look", highlight: true }] })
+    expect(marked).toMatchObject({ surface: "queue", at: "/tabs/2/issues/4", did: "show" })
     expect(marked).not.toHaveProperty("own")
   })
 
@@ -362,27 +362,6 @@ describe("the shell's activity", () => {
     expect(agent.noticed()).toEqual(["Approved #12"])
   })
 
-  it("gives the entries with a highlight alone at /activity/highlights, newest first, with their pages", async () => {
-    const { agent, person } = story(shell({ things }))
-
-    await agent.call("/", "open", { surface: "things" })
-    await person.call("/tabs/1", "flag", { n: 3 })
-    await agent.call("/tabs/1", "approve", { n: 12 })
-    await agent.call("/tabs/1", "flag", { n: 4 })
-
-    expect(agent.sees("/activity")!.highlights).toEqual({ at: "/activity/highlights" })
-
-    const highlights = agent.sees("/activity/highlights")!
-
-    expect(highlights).toMatchObject({ at: "/activity/highlights", kept: 2 })
-    expect(rows(highlights).map((r) => [r.n, r.who, r.said, r.highlight, r.saidAt])).toEqual([
-      [4, "agent", ["#4 needs a look"], true, "/things/things/4"],
-      [2, "person", ["#3 needs a look"], true, "/things/things/3"],
-    ])
-    expect(rows(agent.sees("/activity")).find((r) => r.n === 3)).not.toHaveProperty("highlight")
-    expect((agent.sees("/activity/highlights/3")!.entries as Row[]).map((r) => r.n)).toEqual([2])
-  })
-
   it("keeps its entries across a restart", async () => {
     const s = story(shell({ things }))
 
@@ -399,72 +378,5 @@ describe("the shell's activity", () => {
     expect(program.update(model, call("/", "open", { surface: "things" }))).toMatchObject({ model: { activity: [{ n: 1, when: T, did: "open" }] } })
     expect(program.update(model, { kind: "tab", n: 4, event: { kind: "rang" } })).toEqual({ model })
     expect(program.refused!(model, call("/", "open", { surface: "nope" }), "no surface nope")).toMatchObject({ activity: [{ n: 1, refused: "no surface nope" }] })
-  })
-})
-
-describe("which highlights the person opened", () => {
-  const entry = (n: number, who: Entry["who"], at = "/tabs/1", highlight = true): Entry => ({ n, when: T, who, surface: "queue", at, did: "x", said: [{ text: "x", ...(highlight && { highlight: true as const }) }] })
-  const entries = [entry(1, "agent"), entry(2, "agent", "/tabs/1", false), entry(3, "person"), entry(4, "world", "/tabs/2"), entry(5, "agent"), entry(6, "world", "/")]
-
-  it("are those others raised, newer than the mark of the drawer they are in, a tab's or home's", () => {
-    expect(unopenedIn(entries, {})).toEqual([1, 4, 5, 6])
-    expect(unopenedIn(entries, { "1": 1 })).toEqual([4, 5, 6])
-    expect(unopenedIn(entries, { "1": 5, "2": 4, home: 6 })).toEqual([])
-  })
-
-  it("move a drawer's mark forward only, to the entry it was opened after, and touch no other drawer's", () => {
-    expect(openUpto({}, entries, 5)).toEqual({ "1": 5 })
-    expect(openUpto({ "1": 5 }, entries, 1)).toEqual({ "1": 5 })
-    expect(openUpto({ "1": 5 }, entries, 4)).toEqual({ "1": 5, "2": 4 })
-    expect(openUpto({}, entries, 6)).toEqual({ home: 6 })
-    expect(openUpto({}, entries, 99)).toEqual({})
-  })
-
-  it("are restored as kept, and none where state kept before has no marks", () => {
-    expect(openedFrom(undefined)).toEqual({})
-    expect(openedFrom({ "1": 3, "2": "x" })).toEqual({ "1": 3 })
-
-    const program = shell({ things })
-
-    expect(program.restore!({ tabs: [], next: 2, activity: entries, opened: { "1": 2 } }).opened).toEqual({ "1": 2 })
-  })
-})
-
-describe("the person's highlights", () => {
-  it("are the same for every reader, and opened by the page's quiet mark of a drawer, which tells the agent nothing", async () => {
-    const { agent, person } = story(shell({ things }))
-
-    await person.call("/", "open", { surface: "things" })
-    await agent.call("/tabs/1", "flag", { n: 1 })
-    await agent.call("/tabs/1", "approve", { n: 12 })
-    await agent.call("/tabs/1", "flag", { n: 2 })
-    await person.call("/tabs/1", "flag", { n: 3 })
-
-    expect(person.sees("/activity/highlights")).toMatchObject({ unopened: [2, 4] })
-    expect(person.offered("/activity/highlights")).toEqual(["opened"])
-    expect(agent.sees("/activity/highlights")).toEqual(person.sees("/activity/highlights"))
-    agent.told()
-    agent.noticed()
-
-    const kept = agent.sees("/activity")!.kept
-
-    await person.call("/activity/highlights", "opened", { n: 4 })
-    expect(person.sees("/activity/highlights")).toMatchObject({ unopened: [] })
-    expect(agent.sees("/activity")!.kept).toBe(kept)
-    expect(agent.told()).toEqual([])
-    expect(agent.noticed()).toEqual([])
-    expect(agent.sees("/")).not.toHaveProperty("opened")
-  })
-
-  it("count from the log after a restart, as for a page opened later", async () => {
-    const s = story(shell({ things }))
-
-    await s.person.call("/", "open", { surface: "things" })
-    await s.agent.call("/tabs/1", "flag", { n: 1 })
-    await s.person.call("/activity/highlights", "opened", { n: 2 })
-    await s.agent.call("/tabs/1", "flag", { n: 2 })
-    await s.restart()
-
-    expect(s.person.sees("/activity/highlights")!.unopened).toEqual([3])
   })
 })

@@ -76,9 +76,9 @@ export async function loadConfig(baba: string): Promise<Config> {
 
 /**
  * A harness's section of `config`, its options filled in from the adapter's defaults; throws where it names an option the
- * adapter has not, an event the harness has not, or gives an option of the wrong kind.
+ * adapter has not or gives an option of the wrong kind.
  */
-export function sectionOf<O extends { events: string[] }>(config: Config, adapter: Adapter<O>): { enable: boolean } & O {
+export function sectionOf<O extends Record<string, unknown>>(config: Config, adapter: Adapter<O>): { enable: boolean } & O {
   const section = ((config.harnesses ?? {}) as Record<string, Record<string, unknown> | undefined>)[adapter.name] ?? { enable: true }
   const wrong = (what: string): never => {
     throw new Error(`.baba/${CONFIG_FILE}: harnesses.${adapter.name}${what}`)
@@ -90,11 +90,13 @@ export function sectionOf<O extends { events: string[] }>(config: Config, adapte
 
     const like = (adapter.defaults as Record<string, unknown>)[key]
 
-    if (like === undefined) wrong(` has no option ${key}; it has enable, ${Object.keys(adapter.defaults).join(", ")}`)
+    if (like === undefined) {
+      const allowed = ["enable", ...Object.keys(adapter.defaults)].join(", ")
+
+      wrong(` has no option ${key}; it has ${allowed}`)
+    }
     if (Array.isArray(like) !== Array.isArray(value) || typeof like !== typeof value) wrong(`.${key} is ${Array.isArray(like) ? "a list" : typeof like}`)
   }
-  for (const event of (section.events ?? []) as unknown[])
-    if (typeof event !== "string" || !adapter.events.includes(event)) wrong(`.events has ${JSON.stringify(event)}; ${adapter.name}'s are ${adapter.events.join(", ")}`)
 
   return { ...adapter.defaults, ...section } as { enable: boolean } & O
 }

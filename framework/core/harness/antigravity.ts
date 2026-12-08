@@ -10,32 +10,12 @@ import { homedir } from "node:os"
 import { dirname, join } from "node:path"
 import type { Json } from "../surface/view.ts"
 import { cleanEnv, jsonLines, redact, scrub, sessionEnv, WORD } from "./claude.ts"
-import { NONE, type Adapter, type Harness, type HarnessEvent, type HookEvent, type Keep, type Loaded, type Moment, type Session, type SetUp, type Start, type Tokens } from "./harness.ts"
-import {
-  backedUp,
-  BIN,
-  hookCommand,
-  installSkill,
-  installedHooks,
-  isObject,
-  isOurs,
-  readJson,
-  replace,
-  same,
-  uninstallSkill,
-  Unsafe,
-  writeJson,
-  type Replaced,
-} from "./setup.ts"
+import { NONE, type Adapter, type Harness, type HarnessEvent, type Keep, type Loaded, type Session, type SetUp, type Start, type Tokens } from "./harness.ts"
+import { installedSkill, installSkill, uninstallSkill } from "./setup.ts"
 
-/** Antigravity's hook events the framework is told at: PreInvocation carries both a message's start and mid-turn notices. */
-export const ANTIGRAVITY_EVENTS = ["SessionStart", "PreInvocation", "Stop"] as const
-export type AntigravityOptions = { events: (typeof ANTIGRAVITY_EVENTS)[number][] }
+export type AntigravityOptions = Record<never, never>
 
 const SKILL = ".agents/skills/baba"
-const HOOKS_FILE = ".agents/hooks.json"
-const HOOK_NAME = "babavoss"
-const SKILL_METHOD = { skill: SKILL }
 
 type O = { [key: string]: Json | undefined }
 const obj = (value: Json | undefined): O => (value && typeof value === "object" && !Array.isArray(value) ? value : {})
@@ -43,108 +23,6 @@ const str = (value: Json | undefined): string => (typeof value === "string" ? va
 const num = (value: Json | undefined): number => (typeof value === "number" ? value : 0)
 const list = (value: Json | undefined): Json[] => (Array.isArray(value) ? value : [])
 const names = (value: Json | undefined): string[] => list(value).map((v) => str(v) || str(obj(v).name)).filter(Boolean)
-
-type Handler = { type?: string; command?: string; timeout?: number } & Record<string, unknown>
-
-/** Strips baba's handlers from one Antigravity hook event's list, flat (SessionStart/PreInvocation/Stop) or grouped (PreToolUse/PostToolUse). */
-function stripEvent(entries: unknown[]): { left: unknown[]; had: boolean } {
-  let had = false
-  const left = entries.flatMap((entry) => {
-    if (isOurs(entry)) {
-      had = true
-
-      return []
-    }
-    if (isObject(entry) && Array.isArray(entry.hooks) && entry.hooks.some(isOurs)) {
-      had = true
-
-      const hooks = entry.hooks.filter((handler) => !isOurs(handler))
-
-      return hooks.length ? [{ ...entry, hooks }] : []
-    }
-
-    return [entry]
-  })
-
-  return { left, had }
-}
-
-/** An Antigravity hooks.json object without baba's handlers; a named hook holding nothing else goes with them. */
-export function withoutAntigravity(value: Record<string, unknown>): Record<string, unknown> {
-  const kept: Record<string, unknown> = {}
-
-  for (const [name, def] of Object.entries(value)) {
-    if (!isObject(def)) {
-      kept[name] = def
-      continue
-    }
-
-    let had = false
-    const next: Record<string, unknown> = {}
-
-    for (const [key, entries] of Object.entries(def)) {
-      if (!Array.isArray(entries)) {
-        next[key] = entries
-        continue
-      }
-
-      const stripped = stripEvent(entries)
-
-      if (stripped.had) had = true
-      if (stripped.left.length) next[key] = stripped.left
-    }
-
-    const eventsLeft = Object.keys(next).some((key) => key !== "enabled")
-
-    if (!had) kept[name] = def
-    else if (eventsLeft) kept[name] = next
-  }
-
-  return kept
-}
-
-/**
- * Sets baba's hooks under `"babavoss"` in Antigravity's `.agents/hooks.json`, or removes them where `ours` is undefined.
- * Leaves every other named hook and handler untouched, proves it before writing, and writes atomically with a backup.
- */
-export function editAntigravityHooks(project: string, file: string, ours: Record<string, Handler[]> | undefined, now?: Date): Replaced {
-  const there = existsSync(file)
-
-  if (!there && !ours) return { changed: false }
-
-  const text = there ? readFileSync(file, "utf8") : ""
-
-  if (!ours && !text.includes(BIN)) return { changed: false }
-
-  const { value, ...form } = readJson(file, text)
-  const wrong = (what: string): never => {
-    throw new Unsafe(`${file} ${what}: correct it and provision again; nothing was changed`)
-  }
-
-  if (value[HOOK_NAME] !== undefined) {
-    if (!isObject(value[HOOK_NAME])) wrong(`has "${HOOK_NAME}" that is not an object`)
-    for (const [event, entries] of Object.entries(value[HOOK_NAME] as Record<string, unknown>))
-      if (event !== "enabled" && !Array.isArray(entries)) wrong(`has "${HOOK_NAME}.${event}" that is not a list`)
-  }
-
-  const next = withoutAntigravity(value)
-
-  if (ours) {
-    const existing = isObject(next[HOOK_NAME]) ? { ...(next[HOOK_NAME] as Record<string, unknown>) } : {}
-
-    for (const [event, handlers] of Object.entries(ours)) existing[event] = [...(Array.isArray(existing[event]) ? existing[event] : []), ...handlers]
-    next[HOOK_NAME] = existing
-  }
-
-  if (!same(withoutAntigravity(next), withoutAntigravity(value))) throw new Error(`${file}: the change would touch what is not baba's; nothing was changed`)
-  if (there && same(next, value)) return { changed: false }
-
-  const check = (landed: string) => {
-    if (!same(readJson(file, landed).value, next)) throw new Error(`${file}: what was written does not read back as it was meant`)
-  }
-
-  return replace(project, file, !ours && !Object.keys(next).length ? undefined : writeJson(form, next), check, now)
-}
 
 /** Cumulative counters from `agy --output-format stream-json`, so each turn's `result` diffs against the last. */
 export type StreamState = {
@@ -474,62 +352,13 @@ function spawnAntigravity(options: Start): Session {
   }
 }
 
-/** Infers the Antigravity hook event name from the payload when `hookEventName` is absent. */
-function inferEvent(i: O): string {
-  const named = str(i.hookEventName)
-
-  if (named) return named
-  if (typeof i.executionNum === "number" || typeof i.terminationReason === "string") return "Stop"
-  if (typeof i.invocationNum === "number") return "PreInvocation"
-  if (i.toolCall !== undefined) return "PostToolUse"
-  if (str(i.conversationId)) return "SessionStart"
-
-  return ""
-}
-
 export const antigravity: Adapter<AntigravityOptions> = {
   name: "antigravity",
   title: "Antigravity",
   skill: SKILL,
-  files: [HOOKS_FILE],
-  defaults: { events: [...ANTIGRAVITY_EVENTS] },
-  events: ANTIGRAVITY_EVENTS,
-  installed: (project, events) => installedHooks(join(project, HOOKS_FILE), "antigravity", events, HOOK_NAME),
-  provision(project): SetUp {
-    const paths = installSkill(project, SKILL_METHOD)
-    const command = hookCommand("antigravity")
-    const ours = Object.fromEntries(ANTIGRAVITY_EVENTS.map((event) => [event, [{ type: "command", command }]]))
-    const done = editAntigravityHooks(project, join(project, HOOKS_FILE), ours)
-
-    if (done.changed) paths.push(HOOKS_FILE)
-
-    const said = backedUp(HOOKS_FILE, done)
-
-    return { paths, ...(said.length && { said: said.join("\n") }) }
-  },
-  withdraw(project, keep?: Keep): SetUp {
-    const paths = uninstallSkill(project, SKILL_METHOD, keep)
-    const done = editAntigravityHooks(project, join(project, HOOKS_FILE), undefined)
-
-    if (done.changed) paths.push(HOOKS_FILE)
-
-    const said = backedUp(HOOKS_FILE, done)
-
-    return { paths, ...(said.length && { said: said.join("\n") }) }
-  },
-  hookEvent(input): HookEvent | undefined {
-    const i = obj(input as Json)
-    const event = inferEvent(i)
-
-    if (!(ANTIGRAVITY_EVENTS as readonly string[]).includes(event)) return undefined
-
-    const moment: Moment = event === "PreInvocation" ? (num(i.invocationNum) === 0 ? "UserPromptSubmit" : "PostToolUse") : (event as Moment)
-    const session = str(i.conversationId) || undefined
-    const cwd = str(i.cwd) || (Array.isArray(i.workspacePaths) ? str(i.workspacePaths[0]) : "") || undefined
-
-    return { session, event, moment, ...(cwd && { cwd }) }
-  },
-  hookOutput: (_event, context) => JSON.stringify({ injectSteps: [{ systemMessage: { systemMessage: context } }] }),
-  hookEmpty: "{}",
+  defaults: {},
+  installed: (project) => installedSkill(project, SKILL),
+  provision: (project): SetUp => installSkill(project, SKILL),
+  withdraw: (project, keep?: Keep): SetUp => uninstallSkill(project, SKILL, keep),
   run: () => antigravityCli(),
 }

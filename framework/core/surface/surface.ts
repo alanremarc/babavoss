@@ -31,6 +31,21 @@ export type Notice = string | { text: string; at?: string; from?: string; highli
  */
 export type Update<M, C> = { model: M; commands?: C[]; notices?: Notice[]; quiet?: true } | { refused: string }
 
+/**
+ * Independent parts of a surface's model, each with its own version history and undo (as each tab in the shell).
+ * Omit for a single-part surface, whose whole model is its one history.
+ */
+export interface Parts<M> {
+  /** Which part a call at `path` belongs to; undefined for calls outside any part. */
+  of(model: M, path: string): string | undefined
+  /** All parts currently present in `model`. */
+  list(model: M): string[]
+  /** Read one part's serializable state from `model`. */
+  read(model: M, part: string): unknown
+  /** Replace one part's state in `model` (used by undo, redo, reset, goto). */
+  write(model: M, part: string, state: unknown): M
+}
+
 export interface Surface<M, E extends { kind: string }, C> {
   description: string
   /** The first model, when nothing was kept. */
@@ -60,6 +75,8 @@ export interface Surface<M, E extends { kind: string }, C> {
   run(command: C, send: (event: E) => void, signal: AbortSignal): Promise<void>
   /** The event for a command that threw, so a status written when it started is not left running. */
   failed(command: C, error: string): E
+  /** Optional per-part history adapter so each tab keeps its own independent turn-level undo/versions. */
+  parts?: Parts<M>
 }
 
 export const surface = <M, E extends { kind: string }, C>(s: Surface<M, E, C>): Surface<M, E, C> => s

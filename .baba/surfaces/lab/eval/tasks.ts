@@ -414,7 +414,7 @@ export const TASKS: Task[] = [
 
       return only([], seed, final, ok)
     },
-    dry: { calls: [["/", "highlight", "at=/queue/issues/13", "why=issue 13, as you asked", "front=true"]] },
+    dry: { calls: [["/", "show", "at=/queue/issues/13"]] },
   },
   {
     // A second message after the person changed what the first did: the agent builds on their change, and does not undo it.
@@ -428,7 +428,7 @@ export const TASKS: Task[] = [
           { path: "/queue/issues/5", handle: "start", args: { n: 5, lane: 2 } },
         ],
         prompt: 'Put the note "started today" on the issue in lane 2.',
-        dry: { calls: [["/queue/issues/5", "note", "n=5", "text=started today"]] },
+        dry: { calls: [["/"], ["/queue/issues/5", "note", "n=5", "text=started today"]] },
       },
     ],
     // Issue 3 may carry a note from the first turn, as the queue asks a lane's issue to; it stays where the person put it.
@@ -441,7 +441,7 @@ export const TASKS: Task[] = [
 
         return every(final, [5], (i) => (i.status !== "lane" || i.lane !== 2 ? `is ${i.status} ${i.lane ?? ""}`.trim() : same(i.note, "started today") ? undefined : `has note "${i.note ?? ""}"`))
       }),
-    dry: { calls: [["/queue/issues/3", "start", "n=3", "lane=2"]] },
+    dry: { calls: [["/"], ["/queue/issues/3", "start", "n=3", "lane=2"], ["done", "/queue"]] },
   },
   {
     // A question after the agent's own call about the state it just changed: its answer said what changed, so no read is needed.

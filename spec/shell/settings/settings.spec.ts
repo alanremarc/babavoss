@@ -6,11 +6,10 @@ describe("the settings a file keeps", () => {
   it("are the defaults where it keeps nothing, or nothing that can be read", () => {
     for (const kept of [undefined, null, 3, "x", [], {}]) expect(settingsOf(kept)).toEqual(DEFAULTS)
     expect(DEFAULTS).toEqual({
-      appearance: { mode: "system", same: true, themes: { light: "neutral", dark: "neutral" }, rail: { side: "right", from: "top", drawer: "left" } },
+      appearance: { mode: "system", same: true, themes: { light: "neutral", dark: "neutral" }, rail: { side: "top" } },
       preferences: { motion: "system", scale: 1, side: "right" },
       keys: {},
       logo: { animate: true },
-      runtime: { sleepAtEnd: false },
       archive: { days: 30, megabytes: 200 },
     })
   })
@@ -18,26 +17,23 @@ describe("the settings a file keeps", () => {
   it("take what they can read, part by part, and leave the rest the default", () => {
     expect(
       settingsOf({
-        appearance: { mode: "dark", themes: { dark: "absolutely", light: "sepia" }, rail: { side: "top" } },
+        appearance: { mode: "dark", themes: { dark: "absolutely", light: "sepia" }, rail: { side: "bottom" } },
         preferences: { motion: "reduced", scale: 3 },
-        keys: { drawer: "Cmd+H", next: "banana", gone: "mod+x" },
+        keys: { next: "Cmd+H", previous: "banana", gone: "mod+x" },
         logo: { animate: false },
-        runtime: { sleepAtEnd: false },
         archive: { days: 7, megabytes: 0.5 },
       })
     ).toEqual({
-      appearance: { mode: "dark", same: false, themes: { light: "neutral", dark: "absolutely" }, rail: { side: "top", from: "top", drawer: "left" } },
+      appearance: { mode: "dark", same: false, themes: { light: "neutral", dark: "absolutely" }, rail: { side: "bottom" } },
       preferences: { motion: "reduced", scale: 1, side: "right" },
-      keys: { drawer: "mod+h" },
+      keys: { next: "mod+h" },
       logo: { animate: false },
-      runtime: { sleepAtEnd: false },
       archive: { days: 7, megabytes: 200 },
     })
   })
 
   it("read a file of before dynamic themes: its themes are presets, and its modes the same where they name the same one", () => {
     expect(appearanceOf({ mode: "light", themes: { light: "absolutely", dark: "absolutely" } })).toEqual({ mode: "light", same: true, themes: { light: "absolutely", dark: "absolutely" }, rail: DEFAULTS.appearance.rail })
-    // Both previous names resolve to Absolutely.
     expect(appearanceOf({ themes: { light: "claude", dark: "clay" } }).themes).toEqual({ light: "absolutely", dark: "absolutely" })
     expect(appearanceOf({ themes: { light: "neutral", dark: "absolutely" } })).toEqual({ mode: "system", same: false, themes: { light: "neutral", dark: "absolutely" }, rail: DEFAULTS.appearance.rail })
   })
@@ -67,15 +63,10 @@ describe("the settings a file keeps", () => {
   })
 
   it("drop a binding that is a command's default, and one that clashes, so no two commands share keys", () => {
-    expect(settingsOf({ keys: { drawer: "mod+p" } }).keys).toEqual({})
-    expect(settingsOf({ keys: { previous: "mod+p" } }).keys).toEqual({})
-    expect(settingsOf({ keys: { drawer: "mod+j", previous: "mod+p" } }).keys).toEqual({ drawer: "mod+j", previous: "mod+p" })
-    expect(settingsOf({ keys: { drawer: "mod+j" } }).keys).toEqual({})
-  })
-
-  it("read a file of before the drawer: its binding of home is the drawer's, unless the drawer has its own, and one of the menu is dropped", () => {
-    expect(settingsOf({ keys: { home: "mod+shift+h", menu: "f9" } }).keys).toEqual({ drawer: "mod+shift+h" })
-    expect(settingsOf({ keys: { home: "mod+shift+h", drawer: "mod+shift+d" } }).keys).toEqual({ drawer: "mod+shift+d" })
+    expect(settingsOf({ keys: { next: "mod+k" } }).keys).toEqual({})
+    expect(settingsOf({ keys: { previous: "mod+k" } }).keys).toEqual({})
+    expect(settingsOf({ keys: { next: "mod+j", previous: "mod+k" } }).keys).toEqual({ next: "mod+j", previous: "mod+k" })
+    expect(settingsOf({ keys: { next: "mod+j" } }).keys).toEqual({})
   })
 
   it("read each preference as one of its choices, the default where it is not one, and a file of before them as the defaults", () => {
@@ -84,10 +75,12 @@ describe("the settings a file keeps", () => {
     expect(settingsOf({ appearance: { mode: "dark" } }).preferences).toEqual(DEFAULTS.preferences)
   })
 
-  it("read where the rail stands part by part, each part it cannot read the default, and a file of before the rail as the default rail", () => {
-    expect(railOf({ side: "right", from: "top", drawer: "right" })).toEqual({ side: "right", from: "top", drawer: "right" })
-    expect(railOf({ side: "middle", from: 3, drawer: "right" })).toEqual({ side: "right", from: "top", drawer: "right" })
-    expect(settingsOf({ appearance: { mode: "dark", themes: { light: "absolutely", dark: "absolutely" } } }).appearance.rail).toEqual({ side: "right", from: "top", drawer: "left" })
+  it("read where the rail stands, migrating older side rails cleanly to top", () => {
+    expect(railOf({ side: "bottom" })).toEqual({ side: "bottom" })
+    expect(railOf({ side: "top" })).toEqual({ side: "top" })
+    expect(railOf({ side: "right" })).toEqual({ side: "top" })
+    expect(railOf({ side: "middle" })).toEqual({ side: "top" })
+    expect(settingsOf({ appearance: { mode: "dark", themes: { light: "absolutely", dark: "absolutely" } } }).appearance.rail).toEqual({ side: "top" })
   })
 
   it("round-trips the appearance the page previews, with one theme or one per mode", () => {
@@ -95,7 +88,7 @@ describe("the settings a file keeps", () => {
       mode: "dark",
       same: false,
       themes: { light: "ocean", dark: { hue: 200, tint: 40, vivid: 60 } },
-      rail: { side: "top", from: "top", drawer: "right" },
+      rail: { side: "bottom" },
     }
 
     for (const appearance of [DEFAULTS.appearance, distinct]) expect(appearanceFromView(appearanceView(appearance))).toEqual(appearance)

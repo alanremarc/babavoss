@@ -4,7 +4,7 @@ import { useState } from "react"
 import { ReceiptIcon } from "lucide-react"
 import type { Handle } from "babavoss/core/index.ts"
 import { Badge, Button, cn, Input, WorkbenchPage } from "babavoss/kit/index.ts"
-import { useLive, useShell, useTab } from "babavoss/shell/ui/index.tsx"
+import { useLive, useTab } from "babavoss/shell/ui/index.tsx"
 
 type Row = { at: string; id: number; what: string; amount: number; category: string; state: string }
 type Root = { budget: number; spent: number; over?: number; waiting: number; expenses: Row[] }
@@ -18,14 +18,13 @@ const STATES = ["submitted", "logged", "approved", "rejected"]
 function Decision({ at }: { at: string }) {
   const { view } = useLive<One>(at)
   const { call } = useTab()
-  const { toast } = useShell()
   const [why, setWhy] = useState("")
 
   if (!view?.approve) return null
 
   return (
     <div className="flex items-center gap-2">
-      <Button size="sm" onClick={() => void call(at, "approve", { id: view.id }).then(() => toast(`Expense ${view.id} approved`))}>
+      <Button size="sm" onClick={() => void call(at, "approve", { id: view.id })}>
         Approve
       </Button>
       <Input className="h-row" placeholder="why" value={why} onChange={(e) => setWhy(e.target.value)} />

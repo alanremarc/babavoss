@@ -18,7 +18,7 @@ export const GROUPS = [
   {
     id: "mark",
     title: "Mark",
-    about: "The two eyes: home's tab and whose move it is",
+    about: "The two eyes: floor control and whether the agent is working",
     sections: [
       {
         title: "Mark",
@@ -26,8 +26,8 @@ export const GROUPS = [
           {
             id: "states",
             title: "States",
-            files: [`${SHELL}/mark.tsx`, `${SHELL}/turn.ts`, `${SHELL}/rail.ts`],
-            states: ["still", "working", "working, animation off", "waiting", "lost", "hooks not heard"],
+            files: [`${SHELL}/mark.tsx`, `${SHELL}/turn.ts`],
+            states: ["still", "working", "working, animation off", "reclaimed", "lost"],
           },
           { id: "moves", title: "Moves", files: [`${SHELL}/gaze.ts`], states: ["any", ...MOVES.map((m) => m.name)] },
           { id: "sphere", title: "Sphere", files: [`${SHELL}/gaze.ts`], states: ["still", "any", ...MOVES.map((m) => m.name), "following the pointer"] },
@@ -114,29 +114,21 @@ export const GROUPS = [
     about: "What the shell draws around every surface",
     sections: [
       {
-        title: "Rail",
+        title: "Rail & Floor",
         entries: [
-          { id: "rail", title: "Rail", files: [`${SHELL}/rail.tsx`, `${SHELL}/rail.ts`, `${SHELL}/tab-scroll.ts`], states: ["left", "right", "top", "bottom", "marks", "long title", "dots"] },
-          { id: "bubble", title: "Bubble", files: [`${SHELL}/bubbles.tsx`], states: ["right", "left", "down", "up", "from"] },
-        ],
-      },
-      {
-        title: "Drawer",
-        entries: [
-          { id: "drawer", title: "Drawer", files: [`${SHELL}/drawer.tsx`, `${SHELL}/island.tsx`, `${SHELL}/closed.tsx`, `${SHELL}/actions.tsx`, `${SHELL}/commands.ts`, L("menu.tsx")], states: ["highlights with folds", "no highlight yet", "home's, closed tabs", "a closed tab's log", "hooks not heard", "broken", "menu", "search"] },
-          { id: "entries", title: "Entries", files: [`${SHELL}/thread.ts`, `${SHELL}/drawer.tsx`], states: ["highlight", "fold", "fold opened", "batch", "refusal", "the world's", "on home"] },
-          { id: "inputs", title: "Input modal", files: [`${SHELL}/inputs.tsx`], states: ["form", "refused"] },
+          { id: "rail", title: "Rail", files: [`${SHELL}/rail.tsx`, `${SHELL}/rail.ts`, `${SHELL}/tab-scroll.ts`], states: ["top", "bottom", "agent", "unread", "confirm close", "broken", "long title"] },
+          { id: "floor", title: "Floor control", files: [`${SHELL}/floor.tsx`], states: ["your turn", "agent editing", "reclaimed", "take control prompt"] },
         ],
       },
       {
         title: "Home",
-        entries: [{ id: "desktop", title: "Desktop", files: [`${SHELL}/home.tsx`, `${SHELL}/home.ts`], states: ["open", "tabs", "marked", "broken", "foot"] }],
+        entries: [{ id: "desktop", title: "Desktop", files: [`${SHELL}/home.tsx`, `${SHELL}/home.ts`], states: ["open", "tabs", "broken", "foot"] }],
       },
       {
         title: "Standing",
         entries: [
           { id: "connection", title: "Connection", files: [`${SHELL}/connection.tsx`], states: ["connecting", "reconnecting", "refused", "pointed"] },
-          { id: "tab-states", title: "Tab states", files: [`${SHELL}/tabs.tsx`, `${SHELL}/actions.tsx`], states: ["refused", "broken", "failed", "no page"] },
+          { id: "tab-states", title: "Tab states", files: [`${SHELL}/tabs.tsx`], states: ["broken", "failed", "no page"] },
         ],
       },
     ],

@@ -161,7 +161,7 @@ function Tuner() {
       localStorage.setItem(KEY, JSON.stringify(to))
     } catch {}
   }
-  const working = standingOf({ agent: move === "still" ? "idle" : "working", waiting: 0 })
+  const working = standingOf(move === "still" ? {} : { "/guide": { owner: "agent", since: 0, edits: 1 } })
   const named = MOVES.find((m) => m.name === move)
 
   return (

@@ -1,11 +1,6 @@
-// The mark's specimens: home's tab in each standing, and with its dot, the highlight that the session's hooks are not heard, at the
-// rail's size and enlarged so its motion can be judged, side by side and live; and its moves, one at a time or one after
-// another as while the agent works.
+// The mark's specimens: the Eyes button in each standing, at the rail's size and enlarged so its motion can be judged,
+// side by side and live; and its moves, one at a time or one after another as while the agent works.
 import { useState, type ComponentType } from "react"
-import { RailEntry } from "../../../../framework/shell/ui/rail.tsx"
-import { markOf } from "../../../../framework/shell/ui/rail.ts"
-import { unheardLine } from "../../../../framework/shell/ui/thread.ts"
-import type { Unheard } from "../../../../framework/shell/ui/client.ts"
 import { Logo } from "../../../../framework/shell/ui/mark.tsx"
 import { MOVES } from "../../../../framework/shell/ui/gaze.ts"
 import { standingOf, type Standing } from "../../../../framework/shell/ui/turn.ts"
@@ -14,42 +9,28 @@ import type { EntryOf } from "../src/catalogue.ts"
 import { State, States } from "./frame.tsx"
 import { sphere } from "./sphere.tsx"
 
-/** Each standing of the mark, as the rail gives it to home's tab. */
-const STANDINGS: { label: string; standing: Standing; animate?: false; lost?: string; unheard?: Unheard }[] = [
-  { label: "still", standing: standingOf({ agent: "idle", waiting: 0 }) },
-  { label: "working", standing: standingOf({ agent: "working", waiting: 0 }) },
-  { label: "working, animation off", standing: standingOf({ agent: "working", waiting: 0 }), animate: false },
-  { label: "waiting: 2 changes", standing: standingOf({ agent: "idle", waiting: 2 }) },
+/** Each standing of the mark. */
+const STANDINGS: { label: string; standing: Standing; animate?: false; lost?: string }[] = [
+  { label: "still", standing: standingOf({}) },
+  { label: "working", standing: standingOf({ "/queue": { owner: "agent", since: 0, edits: 2 } }) },
+  { label: "working, animation off", standing: standingOf({ "/queue": { owner: "agent", since: 0, edits: 2 } }), animate: false },
+  { label: "reclaimed", standing: standingOf({ "/queue": { owner: "person", reclaimed: true, reclaimedAt: 0 } }) },
   { label: "lost: reconnecting", standing: standingOf(undefined), lost: "Reconnecting" },
-  { label: "hooks not heard: its highlight's dot", standing: standingOf({ agent: "idle", waiting: 0 }), unheard: { ever: true, since: 0 } },
 ]
 /** How much bigger the enlarged mark is than the strip's. */
 const LARGE = 5
 
-/** Home's tab as a rail along the top has it, on the rail's ground; `zoom` enlarges the whole of it, crisp, as it is drawn. */
-type Shown = { standing: Standing; animate?: boolean; lost?: string; unheard?: Unheard; zoom?: number }
+type Shown = { standing: Standing; animate?: boolean; lost?: string; zoom?: number }
 
-function Tab({ standing, animate = true, lost, unheard, zoom = 1 }: Shown) {
-  const mark = markOf({ highlights: unheard ? [unheardLine(unheard)] : [] })
-
+function Tab({ standing, animate = true, lost, zoom = 1 }: Shown) {
   return (
     <div className="grid place-items-center rounded-md bg-sidebar p-1" style={{ zoom }}>
-      <RailEntry
-        item={{
-          id: "home",
-          label: "Home",
-          icon: <Logo standing={standing} animate={animate} lost={!!lost} />,
-          ...(mark && { mark }),
-          why: [lost ?? standing.said, ...(unheard ? [unheardLine(unheard)] : [])],
-        }}
-        home
-        column={false}
-        side="top"
-        active={false}
-        open={false}
-        select={() => {}}
-        toggle={() => {}}
-      />
+      <span
+        title={lost ?? standing.said}
+        className="grid size-7 place-items-center rounded-full text-foreground [--mark-diameter:--spacing(7)]"
+      >
+        <Logo standing={standing} animate={animate} lost={!!lost} />
+      </span>
     </div>
   )
 }
@@ -77,7 +58,7 @@ function States_() {
 
 function Moves() {
   const [move, setMove] = useState("any")
-  const working = standingOf({ agent: "working", waiting: 0 })
+  const working = standingOf({ "/queue": { owner: "agent", since: 0, edits: 1 } })
   const shown = MOVES.find((m) => m.name === move)
   const only = shown ? { move: shown.name } : {}
 

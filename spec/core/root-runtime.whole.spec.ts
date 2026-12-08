@@ -54,6 +54,7 @@ it("opens notes, carries changes after calls, and reports a person's change in t
   expect(called.out).toContain("notes.count: 0 → 1")
   expect(cli("/notes").out).toContain('"hello"')
   expect(cli("/notes", "remove", "n=2").status).toBe(1)
+  expect(cli("done").status).toBe(0)
 
   const endpoint = readJsonFile<Endpoint>(endpointFile(sessionDir(state)))!
   const response = await fetch(`http://127.0.0.1:${endpoint.port}/`, {
@@ -63,11 +64,10 @@ it("opens notes, carries changes after calls, and reports a person's change in t
   })
 
   expect(response.ok).toBe(true)
-  // Heard with the next answer, in one line; what it changed, at the next boundary.
-  expect(cli("/notes").out).toEndWith("notices:\nthe person acted on /\n")
+  // Pulled on the next read or wait.
   expect(cli("wait", "0").out).toContain('latest: "hello" → "from person"')
   expect(cli("/notes/1", "remind", "n=1", "seconds=0.2").status).toBe(0)
-  // A reminder due is a fact the surface changed by itself: it ends no wait, which tells it when it ends.
+  // A reminder due is a fact the surface changed by itself: wait reports it once it lands.
   expect(cli("wait", "1").out).toContain("due: 0 → 1")
 })
 

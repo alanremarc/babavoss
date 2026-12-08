@@ -1,8 +1,33 @@
-// The browser side of the door: the surface's paths are the URLs, GET reads, POST calls, the event stream tells of change.
-// The page proves nothing: the runtime admits a browser on this machine at its own address, so nothing here carries a secret.
-import type { Args, View } from "../../core/index.ts"
+// The browser side of the door: the surface's paths are the URLs, GET reads, POST calls, the event stream tells of change
+// and per-tab ownership. When a browser mutation hits an agent-owned tab (409 with owner: "agent"), the registered
+// take-control prompt asks the person to confirm and retries with TAKE_HEADER to reclaim atomically.
+import type { Args, OwnerSnapshot, PastSummary, View } from "../../core/index.ts"
 
 export type Answer<V = View> = { outcome: "written"; view: V } | { outcome: "refused"; reason: string }
+export type Change = { version: number; jobs: string[] }
+export type CallEvent = { path: string; handle: string; args: Args; actor: string; refused?: string }
+export type Health = { text: string }
+export type TakePrompt = { slot: string; edits: number; since: number }
+
+export const TAKE_HEADER = "babavoss-take"
+
+type TakeHandler = (prompt: TakePrompt) => Promise<boolean>
+
+let takeHandler: TakeHandler | undefined
+
+/** Registers the shell's inline Take-Control confirm handler for browser writes against agent-owned tabs. Returns unregister. */
+export function onTakePrompt(handler: TakeHandler | undefined): () => void {
+  takeHandler = handler
+
+  return () => {
+    if (takeHandler === handler) takeHandler = undefined
+  }
+}
+
+type RefusedBody = { outcome?: string; reason?: string; owner?: string; slot?: string; edits?: number; since?: number; error?: string }
+
+const isAgentBlock = (body: RefusedBody): body is RefusedBody & { owner: "agent"; slot: string } =>
+  body.outcome === "refused" && body.owner === "agent" && typeof body.slot === "string"
 
 /** The view at `path`; throws with the door's reason when there is none. */
 export async function read<V = View>(path: string): Promise<V> {
@@ -14,47 +39,101 @@ export async function read<V = View>(path: string): Promise<V> {
   return result
 }
 
-/** A call at `path`: written with the view after it, or refused with the reason. A lost response is uncertain: read before retrying. */
-export async function call<V = View>(path: string, handle: string, args: Args): Promise<Answer<V>> {
+/**
+ * A call at `path`: written with the view after it, or refused with the reason. If the tab is currently owned by the
+ * agent, prompts the person to take control and retries atomically with TAKE_HEADER on confirm.
+ */
+export async function call<V = View>(path: string, handle: string, args: Args, take = false): Promise<Answer<V>> {
+  const headers: Record<string, string> = { "content-type": "application/json", accept: "application/json" }
+
+  if (take) headers[TAKE_HEADER] = "1"
+
   const response = await fetch(path, {
     method: "POST",
-    headers: { "content-type": "application/json", accept: "application/json" },
+    headers,
     body: JSON.stringify({ handle, args }),
     signal: AbortSignal.timeout(30_000),
   })
 
   if (response.status !== 200 && response.status !== 409) throw new Error(((await response.json()) as { error?: string }).error ?? `could not call ${path}`)
 
-  return (await response.json()) as Answer<V>
+  const body = (await response.json()) as Answer<V> & RefusedBody
+
+  if (!take && response.status === 409 && isAgentBlock(body) && takeHandler) {
+    const confirmed = await takeHandler({ slot: body.slot, edits: body.edits ?? 0, since: body.since ?? Date.now() })
+
+    if (confirmed) return call<V>(path, handle, args, true)
+  }
+
+  return body.outcome === "written" ? { outcome: "written", view: body.view } : { outcome: "refused", reason: body.reason ?? "refused" }
 }
 
-export type Change = { version: number; jobs: string[] }
-/** What just happened, told once as it is heard: `at` the path it is about, `from` who says it, `by` who caused it where not the person. */
-export type Notice = { text: string; at?: string; from?: string; highlight?: true; by?: string }
+/** Explicitly reclaims an agent-owned tab at `path` for the person. */
+export async function takeControl(path: string): Promise<{ took: boolean; owners: OwnerSnapshot }> {
+  const response = await fetch("/_/owner", {
+    method: "POST",
+    headers: { "content-type": "application/json", accept: "application/json" },
+    body: JSON.stringify({ do: "take", path }),
+  })
+  const body = (await response.json()) as { took?: boolean; owners?: OwnerSnapshot; error?: string }
 
-/**
- * The hooks' silence the agent was told of, while it lasts: `since` when the runtime found it, `ever` where a hook was heard
- * before, so they went quiet rather than were never heard.
- */
-export type Unheard = { ever: boolean; since: number }
-/**
- * Whose move it is in the session, and how many of the person's calls wait for the agent's next answer; `drivable` where
- * the page can start a turn; `harness` the session's harness, by its adapter's name, once a hook of it was heard; `unheard`
- * while its hooks are not heard.
- */
-export type Turn = { agent: "working" | "idle" | "unknown"; since: number; waiting: number; drivable: boolean; harness?: string; unheard?: Unheard }
+  if (!response.ok) throw new Error(body.error ?? "could not take control")
+
+  return { took: Boolean(body.took), owners: body.owners ?? {} }
+}
+
+/** Reads the turn-level version history for the tab at `path`. */
+export async function readPast(path: string): Promise<PastSummary> {
+  const response = await fetch(`/_/past?path=${encodeURIComponent(path)}`, { headers: { accept: "application/json" } })
+  const body = (await response.json()) as PastSummary & { error?: string }
+
+  if (!response.ok) throw new Error(body.error ?? "could not read history")
+
+  return body
+}
+
+/** Runs an atomic turn-level undo, redo, reset, or goto on the tab at `path`. Prompts to take control if agent-owned. */
+export async function settlePast(what: "undo" | "redo" | "reset" | "goto", path: string, n?: number, take = false): Promise<PastSummary | { cannot: string }> {
+  const headers: Record<string, string> = { "content-type": "application/json", accept: "application/json" }
+
+  if (take) headers[TAKE_HEADER] = "1"
+
+  const response = await fetch("/_/past", {
+    method: "POST",
+    headers,
+    body: JSON.stringify({ do: what, path, ...(n !== undefined && { n }) }),
+  })
+  const body = (await response.json()) as PastSummary & RefusedBody & { cannot?: string }
+
+  if (!take && response.status === 409 && isAgentBlock(body) && takeHandler) {
+    const confirmed = await takeHandler({ slot: body.slot, edits: body.edits ?? 0, since: body.since ?? Date.now() })
+
+    if (confirmed) return settlePast(what, path, n, true)
+
+    return { cannot: body.reason ?? "cancelled" }
+  }
+  if (response.status === 409) return { cannot: body.cannot ?? body.reason ?? "cannot change history" }
+  if (!response.ok) throw new Error(body.error ?? `could not ${what}`)
+
+  return body
+}
+
+export type StreamListeners = {
+  onOwners?: (owners: OwnerSnapshot) => void
+  onCall?: (event: CallEvent) => void
+  onHealth?: (health: Health) => void
+}
 
 const VISIBLE_PING_MS = 30_000
 
 /**
- * Told on every change of the surface, of each notice, of the turn, and whether the stream is up, and if not, whether the
- * runtime went to sleep, which the page never wakes; the browser reconnects by itself. Returns stop.
+ * Told on every change of the surface, ownership updates, agent/person calls, health lines, and whether the stream is up
+ * or asleep. The browser reconnects by itself; returns stop.
  */
 export function changes(
   onChange: (change: Change) => void,
   onConnected?: (up: boolean, asleep?: boolean) => void,
-  onNotice?: (notice: Notice) => void,
-  onTurn?: (turn: Turn) => void
+  listen?: StreamListeners
 ): () => void {
   const source = new EventSource("/")
 
@@ -77,8 +156,9 @@ export function changes(
     asleep = true
     onConnected?.(false, true)
   })
-  source.addEventListener("notice", (event) => onNotice?.(JSON.parse((event as MessageEvent<string>).data) as Notice))
-  source.addEventListener("turn", (event) => onTurn?.(JSON.parse((event as MessageEvent<string>).data) as Turn))
+  source.addEventListener("owner", (event) => listen?.onOwners?.(JSON.parse((event as MessageEvent<string>).data) as OwnerSnapshot))
+  source.addEventListener("call", (event) => listen?.onCall?.(JSON.parse((event as MessageEvent<string>).data) as CallEvent))
+  source.addEventListener("health", (event) => listen?.onHealth?.(JSON.parse((event as MessageEvent<string>).data) as Health))
   // The page's own code changed: only a fresh page has it.
   source.addEventListener("page", () => location.reload())
   source.onerror = () => {

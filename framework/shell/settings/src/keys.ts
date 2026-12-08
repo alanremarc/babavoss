@@ -4,13 +4,12 @@
 // Pure, for the settings surface and the page alike.
 
 export const COMMANDS = {
-  drawer: { does: "open the drawer of the tab shown, or of the one focused on the rail, and close it again", keys: "mod+p" },
   next: { does: "go to the next tab along the rail, as it stands on screen, round from the last", keys: "mod+k" },
   previous: { does: "go to the previous tab along the rail, as it stands on screen, round from the first", keys: "mod+j" },
 } as const
 
-/** Commands kept under an earlier name, by it: a person's binding of `home`, which went home, is the drawer's now. */
-export const RENAMED: Record<string, CommandId> = { home: "drawer" }
+/** Commands kept under an earlier name, by it. */
+export const RENAMED: Record<string, CommandId> = {}
 
 export type CommandId = keyof typeof COMMANDS
 

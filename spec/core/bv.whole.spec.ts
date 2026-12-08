@@ -1,10 +1,9 @@
 // The standalone client and root door, exercised with isolated machine, bin and state directories: the word's runs, sessions and answers.
-import { spawnSync } from "node:child_process"
 import { readFileSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { afterEach, expect, it } from "bun:test"
-import { ownRun, SERVICE_HEADER } from "../../framework/core/bv/bv.ts"
-import { HUSH_MS, QUIET_LINE } from "../../framework/core/runtime/turn.ts"
+import { SERVICE_HEADER } from "../../framework/core/bv/bv.ts"
+import { TAKE_HEADER } from "../../framework/core/runtime/service.ts"
 import { client, setup, cleanup } from "../support/word.ts"
 
 afterEach(cleanup)
@@ -140,36 +139,52 @@ it("wait is released by a person's call", async () => {
   expect(await new Response(waiting.stdout).text()).toContain("person")
   expect(await waiting.exited).toBe(0)
 })
-it("finds the hooks quiet only where the session's own agent went unheard: a run by --session from another session, or none, is not its", async () => {
+it("supports done, resume, past, undo, and redo CLI verbs with single-owner floor control", async () => {
   const s = setup()
-  // The silence is a quarter of a second here, where it is ten in use: the runtime is started with it.
-  const hush = 250
 
-  s.env.BABAVOSS_HUSH_MS = String(hush)
   s.open()
 
-  const e = s.endpoint()
-  const hook = () => fetch(`http://127.0.0.1:${e.port}/_/turn`, { method: "POST", headers: { accept: "text/plain", [SERVICE_HEADER]: e.token }, body: "working" })
-  const by = (session: string) => spawnSync(process.execPath, [client, "--session", "S", "/notes"], { env: { ...s.env, CLAUDE_CODE_SESSION_ID: session }, encoding: "utf8" }).stdout
+  const first = s.run(["/", "add", "text=first"])
 
-  // A run is the agent's own where its harness's session is the one it runs in, as the environment says.
-  expect(ownRun("S", { CLAUDE_CODE_SESSION_ID: "S" })).toBe(true)
-  expect(ownRun("S", { CODEX_THREAD_ID: "S" })).toBe(true)
-  expect(ownRun("S", { ANTIGRAVITY_CONVERSATION_ID: "S" })).toBe(true)
-  expect(ownRun("S", { CLAUDE_CODE_SESSION_ID: "another" })).toBe(false)
-  expect(ownRun("S", {})).toBe(false)
-  // The agent's run, its hook heard after it; then a lane's worker posts in the session's name from its own session, and a
-  // script from none; the agent's next run, long after, follows only its own hook.
-  expect(s.run(["/notes"]).out).not.toContain(QUIET_LINE)
-  await hook()
-  expect(by("another")).not.toContain(QUIET_LINE)
-  expect(by("")).not.toContain(QUIET_LINE)
-  await Bun.sleep(hush + 250)
-  expect(s.run(["/notes"]).out).not.toContain(QUIET_LINE)
-  // And the silence is real: that run had no hook after it, so its next, as long after, finds them quiet.
-  await Bun.sleep(hush + 250)
-  expect(s.run(["/notes"]).out).toContain(QUIET_LINE)
-  expect(HUSH_MS).toBe(10_000)
+  expect(first.status).toBe(0)
+  expect(first.out).toContain("baba: you hold / (1 edit) — run `demo done` when finished")
+
+  const e = s.endpoint()
+  // Person write without TAKE_HEADER is refused while agent holds /.
+  const blocked = await fetch(`http://127.0.0.1:${e.port}/`, {
+    method: "POST",
+    headers: { accept: "application/json", [SERVICE_HEADER]: e.token },
+    body: JSON.stringify({ handle: "add", args: { text: "blocked" } }),
+  })
+
+  expect(blocked.status).toBe(409)
+  expect(await blocked.json()).toMatchObject({ outcome: "refused", owner: "agent" })
+
+  // Person takes control atomically with TAKE_HEADER.
+  const took = await fetch(`http://127.0.0.1:${e.port}/`, {
+    method: "POST",
+    headers: { accept: "application/json", [SERVICE_HEADER]: e.token, [TAKE_HEADER]: "1" },
+    body: JSON.stringify({ handle: "add", args: { text: "person took over" } }),
+  })
+
+  expect(took.status).toBe(200)
+  // Agent read and write are refused until resume.
+  expect(s.run(["/"]).status).toBe(1)
+  expect(s.run(["/", "add", "text=still blocked"]).status).toBe(1)
+
+  const resumed = s.run(["resume"])
+
+  expect(resumed.status).toBe(0)
+  expect(resumed.out).toContain("resumed /")
+  expect(resumed.out).toContain("person took over")
+
+  // Agent can inspect turn history and undo.
+  expect(s.run(["past"]).out).toContain("open: person (1 edit)")
+  expect(s.run(["undo"]).status).toBe(0)
+  expect(s.run(["/notes"]).out).not.toContain("person took over")
+  expect(s.run(["redo"]).status).toBe(0)
+  expect(s.run(["/notes"]).out).toContain("person took over")
+  expect(s.run(["done"]).out).toContain("done")
 })
 it("sleep then call, at once, wakes the runtime at the address the session had, so nothing is announced; close is sleep's old name", async () => {
   const s = setup()

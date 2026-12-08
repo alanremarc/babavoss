@@ -1,12 +1,10 @@
-// What the project has provisioned and what the session has proved through Baba's runtime.
-import { existsSync, lstatSync } from "node:fs"
+// What the project has provisioned (skill files per harness) and their Git status.
+import { lstatSync } from "node:fs"
 import { basename, dirname, join } from "node:path"
-import { load } from "../../core/bv/bv.ts"
 import { HARNESS_CHOICES, loadConfig, sectionOf } from "../../core/config.ts"
 import { ADAPTERS } from "../../core/harness/index.ts"
-import { AGENT_COMMAND, PRESENT_READY, STARTUP_HEARD } from "../../core/state/session-dir.ts"
 
-type Installation = "configured" | "missing" | "disabled" | "no-events" | "unreadable"
+type Installation = "configured" | "missing" | "disabled" | "unreadable"
 
 export type HarnessFile = {
   path: string
@@ -16,15 +14,15 @@ export type HarnessFile = {
 
 export type HarnessConnection = {
   hooks: { name: string; title: string; status: Installation; files: HarnessFile[] }[]
-  startupHeard: boolean
-  recovered: boolean
-  commandReached: boolean
 }
 
 async function git(project: string, args: string[]): Promise<string | undefined> {
   try {
     const child = Bun.spawn(["git", "--no-optional-locks", "--literal-pathspecs", "-c", "core.fsmonitor=false", ...args], {
-      cwd: project, stdin: "ignore", stdout: "pipe", stderr: "ignore",
+      cwd: project,
+      stdin: "ignore",
+      stdout: "pipe",
+      stderr: "ignore",
     })
     const [out, code] = await Promise.all([new Response(child.stdout).text(), child.exited])
 
@@ -61,52 +59,46 @@ async function filesIn(project: string, paths: string[]): Promise<Map<string, Ha
     if (flags === "!!") ignored.add(path)
     else {
       dirty.add(path)
-      // Staged deletions remain tracked changes even after the index entry is gone.
       if (flags !== "??") tracked.add(path)
     }
   }
 
-  return new Map(paths.map((path) => {
-    const key = (root ?? "") + path
-    const trackedFile = tracked.has(key)
-    const exists = !!stat(project, path)
-    const tracking = root === undefined || indexed === undefined || changed === undefined ? "unavailable"
-      : trackedFile ? "tracked" : ignored.has(key) ? "ignored" : "untracked"
-    const status = dirty.has(key) ? "dirty" : !exists ? "absent" : tracking === "ignored" ? "not-applicable"
-      : tracking === "unavailable" ? "unavailable" : "clean"
+  return new Map(
+    paths.map((path) => {
+      const key = (root ?? "") + path
+      const trackedFile = tracked.has(key)
+      const exists = !!stat(project, path)
+      const tracking =
+        root === undefined || indexed === undefined || changed === undefined ? "unavailable" : trackedFile ? "tracked" : ignored.has(key) ? "ignored" : "untracked"
+      const status = dirty.has(key) ? "dirty" : !exists ? "absent" : tracking === "ignored" ? "not-applicable" : tracking === "unavailable" ? "unavailable" : "clean"
 
-    return [path, { path, tracking, status }]
-  }))
+      return [path, { path, tracking, status }]
+    })
+  )
 }
 
-export async function harnessConnection(baba: string, directory: string): Promise<HarnessConnection> {
+export async function harnessConnection(baba: string, _directory: string): Promise<HarnessConnection> {
   const project = dirname(baba)
   const choices = `${basename(baba)}/${HARNESS_CHOICES}`
   const paths = ADAPTERS.map((adapter) => [
-    choices, ...adapter.files, stat(project, adapter.skill)?.isSymbolicLink() ? adapter.skill : `${adapter.skill}/SKILL.md`,
+    choices,
+    ...(adapter.files ?? []),
+    stat(project, adapter.skill)?.isSymbolicLink() ? adapter.skill : `${adapter.skill}/SKILL.md`,
   ])
-  const [config, files] = await Promise.all([
-    loadConfig(baba).catch(() => undefined),
-    filesIn(project, [...new Set(paths.flat())]),
-  ])
+  const [config, files] = await Promise.all([loadConfig(baba).catch(() => undefined), filesIn(project, [...new Set(paths.flat())])])
   const hooks = ADAPTERS.map((adapter, index) => {
     let status: Installation = "unreadable"
 
     try {
       if (config) {
-        const { enable, events } = sectionOf(config, adapter)
+        const { enable } = sectionOf(config, adapter)
 
-        status = !enable ? "disabled" : !events.length ? "no-events" : adapter.installed(project, events) ? "configured" : "missing"
+        status = !enable ? "disabled" : adapter.installed(project) ? "configured" : "missing"
       }
     } catch {}
 
     return { name: adapter.name, title: adapter.title, status, files: paths[index]!.map((path) => files.get(path)!) }
   })
 
-  return {
-    hooks,
-    startupHeard: existsSync(join(directory, STARTUP_HEARD)),
-    recovered: load<{ recovered?: boolean }>(join(directory, PRESENT_READY))?.recovered === true,
-    commandReached: existsSync(join(directory, "baba", AGENT_COMMAND)),
-  }
+  return { hooks }
 }

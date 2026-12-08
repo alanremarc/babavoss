@@ -11,11 +11,8 @@ import { COMMANDS, isCommand, normal, RENAMED, same, type CommandId } from "./ke
 export type { Mode, Theme }
 /** A mode's theme: a preset, by its id, or dynamic, the person's own three numbers. */
 export type Choice = PresetId | Theme
-/**
- * The rail of tabs: the side of the page it stands at; for a rail at the left or right, the end the mark is at, `from`;
- * for one along the top or bottom, the side a tab's drawer opens at, `drawer`. Each is kept whichever side is chosen.
- */
-export type Rail = { side: "left" | "right" | "top" | "bottom"; from: "top" | "bottom"; drawer: "left" | "right" }
+/** The horizontal rail of tabs: top or bottom edge of the page. */
+export type Rail = { side: "top" | "bottom" }
 /** `same`: one theme for both modes, `themes.light`; otherwise each mode has its own. */
 export type Appearance = { mode: Mode | "system"; same: boolean; themes: Record<Mode, Choice>; rail: Rail }
 
@@ -51,23 +48,19 @@ export type Settings = {
   preferences: Preferences
   keys: Partial<Record<CommandId, string>>
   logo: { animate: boolean }
-  runtime: { sleepAtEnd: boolean }
   archive: Keep
 }
 
 export const MODES = ["light", "dark", "system"] as const
-export const SIDES = ["left", "right", "top", "bottom"] as const
-export const ENDS = ["top", "bottom"] as const
-export const DRAWERS = ["left", "right"] as const
+export const SIDES = ["top", "bottom"] as const
 /** What a mode's theme may be called: each preset, and dynamic. */
 export const THEMES = [...PRESETS.map((p) => p.id), "dynamic"] as const
 
 export const DEFAULTS: Settings = {
-  appearance: { mode: "system", same: true, themes: { light: "neutral", dark: "neutral" }, rail: { side: "right", from: "top", drawer: "left" } },
+  appearance: { mode: "system", same: true, themes: { light: "neutral", dark: "neutral" }, rail: { side: "top" } },
   preferences: Object.fromEntries(PREFERENCE_NAMES.map((name) => [name, PREFERENCES[name].default])) as Preferences,
   keys: {},
   logo: { animate: true },
-  runtime: { sleepAtEnd: false },
   archive: { days: 30, megabytes: 200 },
 }
 
@@ -121,12 +114,12 @@ export function choiceOf(value: unknown): Choice | undefined {
 export const sameChoice = (a: Choice, b: Choice): boolean =>
   typeof a === "string" || typeof b === "string" ? a === b : a.hue === b.hue && a.tint === b.tint && a.vivid === b.vivid
 
-/** The rail a kept value says, each part it does not say, or says wrongly, the default. */
+/** The rail a kept value says; an older left/right side migrates to the default horizontal side. */
 export function railOf(value: unknown): Rail {
   const kept = record(value)
-  const { side, from, drawer } = DEFAULTS.appearance.rail
+  const { side } = DEFAULTS.appearance.rail
 
-  return { side: oneOf(SIDES, kept.side, side), from: oneOf(ENDS, kept.from, from), drawer: oneOf(DRAWERS, kept.drawer, drawer) }
+  return { side: oneOf(SIDES, kept.side, side) }
 }
 
 /**
@@ -182,7 +175,6 @@ export function settingsOf(value: unknown): Settings {
     preferences: preferencesOf(kept.preferences),
     keys,
     logo: { animate: logo.animate !== false },
-    runtime: { sleepAtEnd: record(kept.runtime).sleepAtEnd === true },
     archive: keepOf(kept.archive),
   }
 }

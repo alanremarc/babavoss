@@ -66,7 +66,7 @@ function givenMark(step: Step): { mark: string; why: string } {
   if (told.length) return { mark: tokens(told.reduce((a, t) => a + t.tokens, 0)), why: `Given by the ${carried(told)}` }
   if (step.tellings.length) return { mark: "0 tok", why: `The ${carried(step.tellings)} ran and said nothing` }
 
-  return { mark: "—", why: step.unhooked ? "No hook ran: the harness runs none now, so nothing reached the agent" : "No hook runs for this step, so nothing reached the agent" }
+  return { mark: "—", why: "No command ran for this step, so nothing reached the agent" }
 }
 
 /** The moment a text reached the agent, in plain words, the call in it apart, and what carried it, as a quiet tag. */
@@ -92,16 +92,11 @@ function momentOf(step: Step, telling: Telling): { when: string; code?: string; 
 
 /** What happened at a step with nothing told, in a line. */
 function gapOf(step: Step): ReactNode {
-  const acted = /^on the page: (\w+)(.*?) at (\S+?)(, refused: .*)?$/.exec(step.did)
+  const acted = /^on the page: (\w+)(.*?) at (\S+?)(?: \(take control\))?(, refused: .*)?$/.exec(step.did)
   const tab = acted && step.page.tabs.find((t) => acted[3]!.startsWith(t.at))
+  const said = /^says: (.*)$/.exec(step.did)?.[1]
 
-  if (step.unhooked) {
-    const said = /^says: (.*)$/.exec(step.did)?.[1]
-
-    if (said) return <>The person says: «{said}» — no hook runs, so nothing is told</>
-
-    return <>{capital(step.did.replace(/^another tool: /, "the agent's tool call: "))} — no hook runs</>
-  }
+  if (said) return <>The person says: «{said}»</>
   if (acted && tab?.surface === "settings")
     return (
       <>

@@ -46,11 +46,10 @@ test("a dry campaign runs each task on each variant in a project of its own, che
 
   // The program wrote twelve notes, which the root counts though the stream shows one call.
   expect(batch).toMatchObject({ commit: v1.commit, program: ["-e"], baba: { reads: 1, full: 1, actions: 0, programs: 1, other: 0 }, root_calls: 12, mode: "dry" })
-  // Everything baba told: the session's start, which carries the present with the fixture's tab, and each answer after it.
-  expect(batch.told.start).toBeGreaterThan(1000)
+  // Zero hooks: nothing is injected at session start; everything baba told comes from on-demand CLI answers.
+  expect(batch.told.start).toBe(0)
   expect(batch.told.answers).toBeGreaterThan(0)
   expect(existsSync(join(done.dir, batch.transcript))).toBe(true)
-  expect(readFileSync(join(done.dir, batch.transcript), "utf8")).toContain('"kind":"injected"')
 
   const text = table(done.runs, o.variants)
 
@@ -71,15 +70,9 @@ test("the probes pass by their dry scripts: a surface opened, the person's acts 
 
   const second = readFileSync(join(done.dir, done.runs.find((r) => r.task === "second-turn")!.transcript), "utf8")
 
-  // The second message is told what the person changed between the two.
-  expect(second).toContain('"event":"UserPromptSubmit"')
-  expect(second).toContain("(by the person)")
+  // On the second turn, reading `/` pulls what the person changed between the two messages.
+  expect(second).toContain("changed by the person:")
   expect(done.runs.find((r) => r.task === "busy-lane")!.refusals).toBe(1)
-  // Across a compaction, the hook gave the present whole again, the issues' actions as a pattern among it.
-  const compacted = readFileSync(join(done.dir, done.runs.find((r) => r.task === "compact-then-act")!.transcript), "utf8")
-
-  expect(compacted.match(/"event":"SessionStart"/g)).toHaveLength(2)
-  expect(compacted).toContain("/queue/issues/N ACTION n=N")
   expect(scratch()).toEqual(before)
 }, 120_000)
 

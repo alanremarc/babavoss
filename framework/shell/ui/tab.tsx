@@ -2,15 +2,15 @@
 // address, its route within, and reads, calls and watches below its address. What it reads live comes from its tab's
 // cache (live.ts): a page is shown once its first reads are known, and keeps what it shows while a new path is read.
 import { createContext, Suspense, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react"
-import type { Args, View } from "../../core/index.ts"
+import type { Args, PastSummary, View } from "../../core/index.ts"
 import type { PresetId, Theme } from "../../kit/theme.ts"
 import { DEFAULTS } from "../settings/src/settings.ts"
 import { conventionsOf, type Conventions } from "../src/conventions.ts"
-import { call as callDoor, read as readDoor, type Answer } from "./client.ts"
+import { call as callDoor, read as readDoor, readPast, settlePast, type Answer } from "./client.ts"
 import { cachesBy, liveCache, shownOf, type Entry, type LiveCache } from "./live.ts"
 
 export type TabContext = {
-  /** /tabs/N */
+  /** /NAME or /tabs/N */
   address: string
   surface: string
   route: string
@@ -23,21 +23,22 @@ export type TabContext = {
 }
 
 /**
- * What a page may ask of the shell beyond its tab, used by convention and never needed: `open` shows a tab of a surface,
- * the one open or else a new one; `go` goes to a place by its whole path, as `/queue/issues/3`; `toast` raises a bubble beside
- * the tab, which clicking returns to, kept nowhere and not told to the agent, since what happened to both sides is a notice
- * of the surface's `update`; `appearance` is the person's mode and theme, for a library that must be told them: `theme`
- * the preset's id or dynamic, `numbers` the three it is derived from, which change as a dynamic theme is changed.
+ * What a page may ask of the shell beyond its tab: `open` shows a tab of a surface, the one open or else a new one;
+ * `go` goes to a place by its whole path, as `/queue/issues/3`; `appearance` is the person's mode and theme, for a
+ * library that must be told them.
  */
 export type ShellServices = {
   open: (surface: string) => Promise<void>
   go: (at: string) => void
-  toast: (address: string, text: string, at?: string) => void
   appearance: { mode: "light" | "dark"; theme: PresetId | "dynamic"; numbers: Theme }
 }
 
 /** The shell's services as the shell gives them; a page drawn without the shell has them do nothing. */
-export const ServicesContext = createContext<ShellServices>({ open: async () => {}, go: () => {}, toast: () => {}, appearance: { mode: "light", theme: "neutral", numbers: { hue: 0, tint: 0, vivid: 0 } } })
+export const ServicesContext = createContext<ShellServices>({
+  open: async () => {},
+  go: () => {},
+  appearance: { mode: "light", theme: "neutral", numbers: { hue: 0, tint: 0, vivid: 0 } },
+})
 
 /** The conventions as the shell hands them to every page; a page drawn without the shell has the defaults, in light. */
 export const ConventionsContext = createContext<Conventions>(conventionsOf(DEFAULTS, { dark: false, reduced: false }))
@@ -92,7 +93,7 @@ export const ChangesContext = createContext<Changes>({
   cacheOf: unshelled.of,
 })
 
-/** A tab's way to its views and actions, below its address: what its context gives, and what its menu in its drawer reads by. */
+/** A tab's way to its views and actions, below its address. */
 export type Door = Pick<TabContext, "read" | "call" | "live"> & { cache: LiveCache }
 
 export function doorOf(address: string, { subscribe, connected, cacheOf }: Changes): Door {
@@ -126,7 +127,7 @@ export function doorOf(address: string, { subscribe, connected, cacheOf }: Chang
   }
 }
 
-/** `reload`: a number the shell raises to have every view of the tab read again, as its menu's Reload does. */
+/** `reload`: a number the shell raises to have every view of the tab read again. */
 export function TabProvider({
   address,
   surface,
@@ -166,12 +167,55 @@ export function useTab(): TabContext {
   return tab
 }
 
-/** The shell's services, for a page: `toast` here is from this tab, its `at` a path within it. */
-export function useShell(): Omit<ShellServices, "toast"> & { toast: (text: string, at?: string) => void } {
-  const services = useContext(ServicesContext)
-  const address = useContext(Context)?.address ?? ""
+/** The shell's services, for a page. */
+export function useShell(): ShellServices {
+  return useContext(ServicesContext)
+}
 
-  return useMemo(() => ({ ...services, toast: (text: string, at?: string) => services.toast(address, text, at) }), [services, address])
+/** Turn-level history and Undo/Redo/Reset controls for the current tab. */
+export function usePast(): {
+  past?: PastSummary
+  undo: () => Promise<void>
+  redo: () => Promise<void>
+  reset: () => Promise<void>
+  goto: (n: number) => Promise<void>
+} {
+  const tab = useTab()
+  const changes = useContext(ChangesContext)
+  const [past, setPast] = useState<PastSummary>()
+
+  useEffect(() => {
+    let alive = true
+    const load = () => void readPast(tab.address).then((next) => alive && setPast(next), () => {})
+
+    load()
+    const off = changes.subscribe(load)
+
+    return () => {
+      alive = false
+      off()
+    }
+  }, [tab.address, changes])
+
+  const run = useCallback(
+    async (what: "undo" | "redo" | "reset" | "goto", n?: number) => {
+      const next = await settlePast(what, tab.address, n)
+
+      if (!("cannot" in next)) setPast(next)
+    },
+    [tab.address]
+  )
+
+  return useMemo(
+    () => ({
+      past,
+      undo: () => run("undo"),
+      redo: () => run("redo"),
+      reset: () => run("reset"),
+      goto: (n: number) => run("goto", n),
+    }),
+    [past, run]
+  )
 }
 
 /** The tab's cache of its views, which the shell's frame around the page reads too. */

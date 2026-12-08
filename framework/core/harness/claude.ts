@@ -9,12 +9,12 @@
 // on macOS the login keychain, linked into the home; elsewhere the credentials file, linked; or a token or key the
 // environment already carries. `claudeEvents` reads one line of its stream, a pure function, and hands on nothing of the
 // account's: no account, organisation or user id, and no address, whatever field or text carries one.
-import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
+import { existsSync, lstatSync, mkdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
 import { homedir } from "node:os"
 import { basename, dirname, join } from "node:path"
 import type { Json } from "../surface/view.ts"
-import { sourceOf, type Adapter, type Harness, type HarnessEvent, type HookEvent, type Loaded, type Moment, type Request, type Session, type SetUp, type Start, type Tokens } from "./harness.ts"
-import { install, installedHooks, uninstall, type Method } from "./setup.ts"
+import type { Adapter, Harness, HarnessEvent, Loaded, Request, Session, SetUp, Start, Tokens } from "./harness.ts"
+import { installedSkill, installSkill, uninstallSkill } from "./setup.ts"
 
 /** A Bash command that is the root's word: the command a project's root names for itself, or `bun run baba`. */
 export const WORD = /(^|[\s;&|(/])(\.baba\/\.state\/bin\/(baba|bv)|bv)(\s|$)|\bbun run baba\b/
@@ -287,156 +287,17 @@ function spawnClaude(options: Start): Session {
   }
 }
 
-/** Claude Code's hook events the framework is told at; an API error ends a turn as a stop does. */
-export const CLAUDE_EVENTS = ["SessionStart", "UserPromptSubmit", "PostToolUse", "Stop", "StopFailure", "SessionEnd"] as const
-export type ClaudeOptions = { events: (typeof CLAUDE_EVENTS)[number][] }
+export type ClaudeOptions = Record<never, never>
 
-/** How Claude Code is set up in a project; an older release's link to the package's plugin, and a copy of it, are replaced. */
-const METHOD: Method = {
-  name: "claude",
-  skill: ".claude/skills/baba",
-  hooks: ".claude/settings.json",
-  events: CLAUDE_EVENTS,
-  legacy: /babavoss[/\\]plugin[/\\]claude$/,
-  stale: [".claude-plugin", "hooks", "reminder.md"],
-}
-
-/**
- * Where Claude Code reads an organisation's managed settings on this machine, as its documents say, highest first: the
- * MDM profile, on macOS, then the system directory's managed-settings.json with managed-settings.d/*.json merged after it.
- * BABAVOSS_MANAGED stands for the system directory, and leaves the profile out, so a spec reads its own and never the machine's.
- */
-export function managedAt(platform: NodeJS.Platform = process.platform, env: NodeJS.ProcessEnv = process.env): { profiles: string[]; dir?: string } {
-  if (env.BABAVOSS_MANAGED !== undefined) return { profiles: [], dir: env.BABAVOSS_MANAGED || undefined }
-  if (platform === "darwin") {
-    const domain = "com.anthropic.claudecode.plist"
-    const user = env.USER ? [join("/Library/Managed Preferences", env.USER, domain)] : []
-
-    return { profiles: [join("/Library/Managed Preferences", domain), ...user], dir: "/Library/Application Support/ClaudeCode" }
-  }
-
-  return { profiles: [], dir: platform === "win32" ? "C:\\Program Files\\ClaudeCode" : platform === "linux" ? "/etc/claude-code" : undefined }
-}
-
-/** Two documents merged as Claude Code merges its drop-ins: lists joined, objects key by key, any other value the later's. */
-const merged = (a: O, b: O): O =>
-  Object.fromEntries(
-    [...new Set([...Object.keys(a), ...Object.keys(b)])].map((key) => {
-      const [x, y] = [a[key], b[key]]
-
-      if (y === undefined) return [key, x]
-      if (Array.isArray(x) && Array.isArray(y)) return [key, [...x, ...y]]
-      if (x && y && typeof x === "object" && typeof y === "object" && !Array.isArray(x) && !Array.isArray(y)) return [key, merged(x, y)]
-
-      return [key, y]
-    })
-  )
-const readObject = (text: string): O | undefined => {
-  try {
-    const value = JSON.parse(text) as Json
-
-    return value && typeof value === "object" && !Array.isArray(value) ? value : undefined
-  } catch {
-    return undefined
-  }
-}
-/** The keys that say how managed sources combine, and set no policy themselves. */
-const CONTROL = ["managedSourcesBehavior", "parentSettingsBehavior"]
-const policyIn = (value: O | undefined): value is O => !!value && Object.keys(value).some((key) => !CONTROL.includes(key))
-
-/**
- * The managed policy Claude Code applies on this machine, as far as it can be read without changing anything, and where
- * it was read: the first source that sets a policy, or each, merged, where the first says "merge". The settings an
- * organisation's console delivers are read by Claude Code from its servers, and the registry on Windows, are not read here.
- */
-export function managedPolicy(at = managedAt()): { from: string; policy: O } | undefined {
-  const sources: { from: string; policy: O }[] = []
-
-  for (const profile of at.profiles) {
-    if (!existsSync(profile)) continue
-
-    const read = Bun.spawnSync(["plutil", "-convert", "json", "-o", "-", profile], { stdout: "pipe", stderr: "ignore" })
-    const policy = read.exitCode === 0 ? readObject(read.stdout.toString()) : undefined
-
-    if (policyIn(policy)) sources.push({ from: profile, policy })
-  }
-  if (at.dir) {
-    const drops = join(at.dir, "managed-settings.d")
-    const files = [
-      join(at.dir, "managed-settings.json"),
-      ...(existsSync(drops) ? readdirSync(drops).filter((name) => name.endsWith(".json") && !name.startsWith(".")) : []).sort().map((name) => join(drops, name)),
-    ]
-    const read = files.flatMap((file) => {
-      const policy = existsSync(file) ? readObject(readFileSync(file, "utf8")) : undefined
-
-      return policy ? [{ file, policy }] : []
-    })
-    const policy = read.reduce<O>((all, { policy }) => merged(all, policy), {})
-
-    if (policyIn(policy)) sources.push({ from: read.length === 1 ? read[0]!.file : at.dir, policy })
-  }
-
-  const [first] = sources
-
-  if (!first) return undefined
-
-  if (first.policy.managedSourcesBehavior !== "merge") return first
-
-  return { from: sources.map((s) => s.from).join(" and "), policy: sources.reduce<O>((all, s) => merged(all, s.policy), {}) }
-}
-
-/**
- * Why a managed policy keeps the project's hooks from running, as Claude Code's documents say, with what can be done;
- * undefined where nothing in it does: customisation locked to plugins, for skills or hooks; every hook disabled; or only
- * the organisation's own hooks run.
- */
-export function blockOf(policy: O): string | undefined {
-  const locked = policy.strictPluginOnlyCustomization
-  const offer = "ask whoever manages Claude Code here to allow it"
-
-  if (locked === true || (Array.isArray(locked) ? locked.some((s) => ["skills", "hooks"].includes(str(s))) : locked !== undefined && locked !== false))
-    return `lock customisation to plugins (strictPluginOnlyCustomization), so Claude Code skips this project's skills and hooks, baba's among them; ${offer}`
-  if (policy.disableAllHooks === true) return `disable every hook (disableAllHooks), baba's among them; ${offer}`
-  if (policy.allowManagedHooksOnly === true) return `run only the organisation's hooks (allowManagedHooksOnly), not baba's; ${offer}`
-
-  return undefined
-}
-
-/** What keeps Claude Code from running baba's hook on this machine, said in one line; undefined where nothing read does. */
-export function blocked(at = managedAt()): string | undefined {
-  const managed = managedPolicy(at)
-  const why = managed && blockOf(managed.policy)
-
-  return why && `baba: Claude Code's managed settings (${managed.from}) ${why}. Until then no session here is told of the surfaces.`
-}
+const SKILL = ".claude/skills/baba"
 
 export const claude: Adapter<ClaudeOptions> = {
   name: "claude",
   title: "Claude Code",
-  skill: METHOD.skill,
-  files: [METHOD.hooks],
-  defaults: { events: [...CLAUDE_EVENTS] },
-  events: CLAUDE_EVENTS,
-  provision(project): SetUp {
-    const set = install(project, METHOD)
-    const said = [set.said, blocked()].filter(Boolean).join("\n")
-
-    return { paths: set.paths, ...(said && { said }) }
-  },
-  blocked: () => blocked(),
-  installed: (project, events) => installedHooks(join(project, METHOD.hooks), METHOD.name, events),
-  withdraw: (project, keep): SetUp => uninstall(project, METHOD, keep),
-  hookEvent(input): HookEvent | undefined {
-    const i = obj(input as Json)
-    const event = str(i.hook_event_name)
-    const moment = (event === "StopFailure" ? "Stop" : (CLAUDE_EVENTS as readonly string[]).includes(event) ? event : undefined) as Moment | undefined
-
-    return moment && { session: str(i.session_id) || undefined, event, moment, ...sourceOf(event, i.source) }
-  },
-  hookOutput: (event, context) => postToolUse(event, context),
+  skill: SKILL,
+  defaults: {},
+  provision: (project): SetUp => installSkill(project, SKILL),
+  installed: (project) => installedSkill(project, SKILL),
+  withdraw: (project, keep): SetUp => uninstallSkill(project, SKILL, keep),
   run: () => claudeCode(),
 }
-
-/** A hook's output where its context is plain text, as at a session's start and with a prompt; after a tool call it is named as such. */
-export const postToolUse = (event: HookEvent, context: string): string =>
-  event.moment === "PostToolUse" ? JSON.stringify({ hookSpecificOutput: { hookEventName: "PostToolUse", additionalContext: context } }) : context

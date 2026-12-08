@@ -25,7 +25,6 @@ import { startRuntime } from "../../framework/core/runtime/runtime.ts"
 import { ACTOR_HEADER, endpointFile, SERVICE_HEADER, type Endpoint } from "../../framework/core/runtime/service.ts"
 import { readJsonFile } from "../../framework/core/state/json-file.ts"
 import { shell } from "../../framework/shell/src/surface.ts"
-import { TELLS } from "../../framework/core/hook.ts"
 
 const COMMAND = ".baba/.state/bin/baba"
 const HOW =
@@ -293,16 +292,8 @@ const notes = surface<Notes, { kind: "none" }, never>({
   failed: () => ({ kind: "none" }),
 })
 
-/** What each hook asks the runtime for. */
-export type Hooks = { PostToolUse: string; UserPromptSubmit: string }
-
-/**
- * A turn: the root opened at the session's start with both tabs and two tasks, and the person's message; then the agent's
- * eight tool calls, four of them the word's and four of other tools, each followed by its hook, while the person acts five
- * times on the two tabs and a task's checks report twice; then the person's next message. Every text the agent is given,
- * by the word or a hook.
- */
-export async function midTurn(hooks: Hooks) {
+/** A pull-based turn through a real runtime's door while the person and a surface's command act beside the agent. */
+export async function midTurn() {
   const dir = mkdtempSync(join(tmpdir(), "measure-"))
 
   writeFileSync(join(dir, "package.json"), JSON.stringify({ version: "1" }))
@@ -335,40 +326,28 @@ export async function midTurn(hooks: Hooks) {
   const rows: { name: string; text: string }[] = []
   const agent = async (name: string, path: string, handle: string, args: Record<string, string> = {}) => {
     rows.push({ name: `call: ${name}`, text: await send(path, { handle, args }) })
-    rows.push({ name: "  PostToolUse", text: hookText(await send(hooks.PostToolUse)) })
   }
-  // A tool call of another kind, an edit or a test run: the root speaks only through its hook.
-  const other = async (name: string) => rows.push({ name: `tool: ${name}`, text: "" }, { name: "  PostToolUse", text: hookText(await send(hooks.PostToolUse)) })
   const person = async (path: string, handle: string, args: Json = {}) => void (await send(path, { handle, args }, true))
   const report = async () => {
     gates.shift()!()
     await Bun.sleep(30)
   }
 
-  // As a session resumed: the tabs were opened and the tasks added before, as by a program, which is told nothing.
   await send("/", { handle: "open", args: { surface: "tasks" } }, false, true)
   await send("/", { handle: "open", args: { surface: "notes" } }, false, true)
   await send("/tabs/1", { handle: "add", args: { title: "Write the parser" } }, false, true)
   await send("/tabs/1", { handle: "add", args: { title: "Wire the parser in" } }, false, true)
-  rows.push({ name: "session start", text: await send("/?open") })
-  rows.push({ name: "UserPromptSubmit", text: hookText(await send(hooks.UserPromptSubmit)) })
+  rows.push({ name: "open /", text: await send("/?open") })
 
   await agent("begin task 1", "/tabs/1/tasks/1", "begin")
-  await person("/tabs/1/tasks/2", "rename", { n: 2, title: "Wire the parser into the reader" })
-  await other("edit parser.ts")
   await report()
   await agent("add task 3", "/tabs/1", "add", { title: "Document the grammar" })
-  await person("/tabs/2", "write", { text: "the grammar is in docs/grammar.md" })
-  await person("/tabs/2", "write", { text: "keep it LL(1)" })
-  await other("edit parser.ts")
   await report()
   await agent("finish task 1", "/tabs/1/tasks/1", "finish")
+  await send("/_/owner", { do: "done", path: "/tabs/1" })
+  await person("/tabs/2", "write", { text: "the grammar is in docs/grammar.md" })
   await person("/tabs/2", "pin", { text: "stop after the parser" })
-  await other("run the tests")
-  await person("/tabs/1/tasks/3", "rename", { n: 3, title: "Document the grammar, briefly" })
-  await agent("add task 4", "/tabs/1", "add", { title: "Benchmark the parser" })
-  await other("edit reader.ts")
-  rows.push({ name: "UserPromptSubmit", text: hookText(await send(hooks.UserPromptSubmit)) })
+  rows.push({ name: "pull /", text: await send("/") })
 
   for (const go of gates.splice(0)) go()
   await runtime.close()
@@ -376,9 +355,6 @@ export async function midTurn(hooks: Hooks) {
 
   return rows.map(({ name, text }) => ({ name, lines: text ? text.split("\n").length : 0, chars: text.length, text }))
 }
-
-/** What a hook injects of a wait's answer: nothing where nothing changed. */
-const hookText = (answer: string) => (answer.trim() === "nothing changed" ? "" : answer.trim())
 
 if (import.meta.main) {
   const print = process.argv.includes("--print")
@@ -400,16 +376,11 @@ if (import.meta.main) {
 
   report("the present", now)
 
-  const turn = await midTurn({ PostToolUse: TELLS.PostToolUse!.ask, UserPromptSubmit: TELLS.UserPromptSubmit!.ask })
+  const turn = await midTurn()
 
-  console.log("\na turn, as injected")
+  console.log("\na turn, pull-based")
   for (const row of turn) {
     console.log(`${String(row.lines).padStart(5)} lines ${String(row.chars).padStart(6)} chars  ${row.name}`)
     if (print && row.text) console.log(row.text.replace(/^/gm, "      | "))
-  }
-  for (const kind of ["call:", "  PostToolUse", "UserPromptSubmit"]) {
-    const of = turn.slice(2).filter((r) => r.name.startsWith(kind))
-
-    console.log(`${String(of.reduce((s, r) => s + r.lines, 0)).padStart(5)} lines ${String(of.reduce((s, r) => s + r.chars, 0)).padStart(6)} chars  ${kind.trim()}, summed over the turn`)
   }
 }
