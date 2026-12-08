@@ -381,30 +381,22 @@ test("Settings adds and removes one harness while keeping TypeScript options and
         body: JSON.stringify({ handle: "changeHarness", args: { harness, on } }),
       })
     const read = async () => (await fetch(new URL(connectionPage, page), { headers: { accept: "application/json" } })).json()
-    const card = async () => (await read()).connection?.hooks.find((hook: { name: string }) => hook.name === "codex")
+    const card = async () => (await read()).harnesses?.find((entry: { name: string }) => entry.name === "codex")
     const state = async () => (await card())?.status
 
     await poll(state).toBe("disabled")
-    expect((await card()).files).toEqual([
-      { path: ".baba/harnesses.json", tracking: "untracked", status: "absent" },
-      { path: ".codex/config.toml", tracking: "untracked", status: "absent" },
-      { path: ".agents/skills/baba/SKILL.md", tracking: "tracked", status: "clean" },
-    ])
+    expect((await card()).files).toEqual([".agents/skills/baba/SKILL.md"])
     const agent = spawnSync(join(baba, ".state/bin/baba"), ["--session", "settings-harness", connectionPage, "changeHarness", "harness=codex", "on=true"], {
       cwd: project,
       encoding: "utf8",
     })
 
-    expect(agent.stdout).toContain("Change harness connections from Baba Settings.")
+    expect(agent.stdout).toContain("Change harnesses from Baba Settings.")
     expect(existsSync(options)).toBe(false)
 
     expect((await post("codex", true)).status).toBe(200)
     await poll(state).toBe("configured")
-    expect((await card()).files).toEqual([
-      { path: ".baba/harnesses.json", tracking: "ignored", status: "not-applicable" },
-      { path: ".codex/config.toml", tracking: "untracked", status: "dirty" },
-      { path: ".agents/skills/baba/SKILL.md", tracking: "tracked", status: "clean" },
-    ])
+    expect((await card()).files).toEqual([".agents/skills/baba/SKILL.md", ".codex/config.toml"])
     expect(JSON.parse(readFileSync(options, "utf8"))).toEqual({ codex: true })
     expect(readFileSync(join(project, ".codex/config.toml"), "utf8")).toContain("network_access = true")
     expect(run("provision").status).toBe(0)

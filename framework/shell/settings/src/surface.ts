@@ -38,7 +38,7 @@ import { findBaba, setHarness } from "../../../core/provision.ts"
 import { HARNESS_NAMES, type HarnessName } from "../../../core/config.ts"
 import { isPerson } from "../../../core/session.ts"
 import { clear, measure, projectHome, projectOf, sized, type Freed, type Measure } from "../../src/archive.ts"
-import { harnessConnection, type HarnessConnection } from "../../src/harness-connection.ts"
+import { projectHarnesses, type HarnessEntry } from "../../src/harness-connection.ts"
 
 /** Which closed tabs a clear takes: this session's, or the whole project's. */
 export type Scope = "session" | "project"
@@ -52,7 +52,7 @@ export type Model = {
   unsaved?: string
   measured?: Measure
   clearing?: Scope
-  connection?: HarnessConnection | null
+  harnesses?: HarnessEntry[] | null
   changingHarness?: HarnessName
   harnessError?: string
 }
@@ -61,15 +61,15 @@ export type Event =
   | { kind: "wrote" }
   | { kind: "failed"; why: string; writing: boolean; clear?: true }
   | { kind: "measured"; measure: Measure }
-  | { kind: "connection"; connection: HarnessConnection | null }
-  | { kind: "harnessChanged"; connection: HarnessConnection | null }
-  | { kind: "harnessFailed"; why: string; connection?: HarnessConnection | null }
+  | { kind: "harnesses"; harnesses: HarnessEntry[] | null }
+  | { kind: "harnessChanged"; harnesses: HarnessEntry[] | null }
+  | { kind: "harnessFailed"; why: string; harnesses?: HarnessEntry[] | null }
   | { kind: "cleared"; scope: Scope; freed: Freed }
 export type Command =
   | { kind: "watch" }
   | { kind: "write"; settings: Settings }
   | { kind: "measure" }
-  | { kind: "connection" }
+  | { kind: "harnesses" }
   | { kind: "harness"; name: HarnessName; on: boolean }
   | { kind: "clear"; scope: Scope; window: Keep }
 
@@ -289,22 +289,22 @@ const archived = (m: Model, place: string | undefined) => {
   }
 }
 
-const checkConnection = action({
-  name: "checkConnection",
+const refreshHarnesses = action({
+  name: "refreshHarnesses",
   quiet: true,
-  description: "refresh what the project has configured and what this session has heard",
+  description: "refresh which harnesses are provisioned in this project",
   subject: {},
   inputs: {},
-  update: (m: Model): Update<Model, Command> => ({ model: m, commands: [{ kind: "connection" }] }),
+  update: (m: Model): Update<Model, Command> => ({ model: m, commands: [{ kind: "harnesses" }] }),
 })
 
 const changeHarness = action({
   name: "changeHarness",
-  description: "enable and provision a project harness, or remove Baba’s integration for it",
+  description: "enable and provision a project harness, or remove Baba’s skill for it",
   subject: {},
   inputs: { harness: { type: "string", choices: HARNESS_NAMES }, on: "boolean" },
   update(m: Model, { harness, on }, call): Update<Model, Command> {
-    if (!isPerson(call.actor)) return { refused: "Change harness connections from Baba Settings." }
+    if (!isPerson(call.actor)) return { refused: "Change harnesses from Baba Settings." }
     if (m.changingHarness) return { refused: "Wait for the current harness change to finish." }
 
     return { model: { ...m, changingHarness: harness, harnessError: undefined }, commands: [{ kind: "harness", name: harness, on }] }
@@ -313,18 +313,18 @@ const changeHarness = action({
 
 /** The settings' pages, of the session whose folder `place` names. */
 const pagesOf = (place: () => string | undefined) => view(
-  [mode, theme, dynamic, same, rail, ...preferred, checkConnection, changeHarness, bind, reset, keep, measuring, clearing], {
+  [mode, theme, dynamic, same, rail, ...preferred, refreshHarnesses, changeHarness, bind, reset, keep, measuring, clearing], {
   "/": (m) => ({
     title: "Settings",
     pages: SETTINGS_PAGES.map((page) => ({ ...page })),
     ...(m.unsaved !== undefined && { unsaved: m.unsaved }),
   }),
   "/harnesses": (m) => ({
-    title: "Harness connections",
+    title: "Harnesses",
     ...(place() && {
-      checkConnection: checkConnection.bind({}),
-      ...(m.connection !== undefined && { connection: m.connection }),
-      ...(m.connection && { changeHarness: changeHarness.bind({}) }),
+      refreshHarnesses: refreshHarnesses.bind({}),
+      ...(m.harnesses !== undefined && { harnesses: m.harnesses }),
+      ...(m.harnesses && { changeHarness: changeHarness.bind({}) }),
       ...(m.changingHarness && { changingHarness: m.changingHarness }),
       ...(m.harnessError && { harnessError: m.harnessError }),
     }),
@@ -363,23 +363,23 @@ export function settings(file: () => string = () => settingsFile(), place: () =>
   const pages = pagesOf(place)
 
   return surface<Model, Event, Command>({
-    description: "Shell preferences, harness connections and the running version. Use when checking harness files or changing shell settings.",
+    description: "Shell preferences, project harnesses and the running version. Use when changing harnesses or shell settings.",
     init: () => ({ settings: settingsOf(undefined), writing: 0 }),
     // What a tab kept is only a first look: the file is read again as it starts.
     restore: (saved) => ({ settings: settingsOf((saved as { settings?: unknown } | undefined)?.settings), writing: 0 }),
-    start: () => place() ? [{ kind: "watch" }, { kind: "measure" }, { kind: "connection" }] : [{ kind: "watch" }],
+    start: () => place() ? [{ kind: "watch" }, { kind: "measure" }, { kind: "harnesses" }] : [{ kind: "watch" }],
     session: (c) => c.kind === "watch",
     update(m, message): Update<Model, Command> {
       if (message.kind === "call") return pages.update(m, message)
       if (message.kind === "read") return { model: m.writing > 0 ? m : { ...m, settings: message.settings, writing: 0, unsaved: undefined }, quiet: true }
       if (message.kind === "wrote") return { model: { ...m, writing: Math.max(0, m.writing - 1), unsaved: undefined }, quiet: true }
       if (message.kind === "measured") return { model: { ...m, measured: message.measure }, quiet: true }
-      if (message.kind === "connection") return { model: m.changingHarness ? m : { ...m, connection: message.connection }, quiet: true }
-      if (message.kind === "harnessChanged") return { model: { ...m, connection: message.connection, changingHarness: undefined }, quiet: true }
+      if (message.kind === "harnesses") return { model: m.changingHarness ? m : { ...m, harnesses: message.harnesses }, quiet: true }
+      if (message.kind === "harnessChanged") return { model: { ...m, harnesses: message.harnesses, changingHarness: undefined }, quiet: true }
       if (message.kind === "harnessFailed") return {
         model: {
           ...m,
-          ...(message.connection !== undefined && { connection: message.connection }),
+          ...(message.harnesses !== undefined && { harnesses: message.harnesses }),
           changingHarness: undefined,
           harnessError: message.why,
         },
@@ -402,23 +402,23 @@ export function settings(file: () => string = () => settingsFile(), place: () =>
       const at = file()
       const own = place()
 
-      if (command.kind === "connection" || command.kind === "harness") {
+      if (command.kind === "harnesses" || command.kind === "harness") {
         const cwd = own && sessionCwd(join(own, "baba"))
         const baba = cwd && findBaba(cwd)
-        const read = async () => own && baba ? await harnessConnection(baba, own).catch(() => null) : null
+        const read = async () => own && baba ? await projectHarnesses(baba).catch(() => null) : null
 
         if (command.kind === "harness") {
           if (!baba) throw new Error("This session has no Baba project.")
           try {
             await setHarness(baba, command.name, command.on)
           } catch (error) {
-            send({ kind: "harnessFailed", why: error instanceof Error ? error.message : String(error), connection: await read() })
+            send({ kind: "harnessFailed", why: error instanceof Error ? error.message : String(error), harnesses: await read() })
             return
           }
         }
-        const connection = await read()
+        const harnesses = await read()
 
-        send({ kind: command.kind === "harness" ? "harnessChanged" : "connection", connection })
+        send({ kind: command.kind === "harness" ? "harnessChanged" : "harnesses", harnesses })
 
         return
       }
@@ -456,8 +456,8 @@ export function settings(file: () => string = () => settingsFile(), place: () =>
     failed: (c, error): Event =>
       c.kind === "harness"
         ? { kind: "harnessFailed", why: error }
-        : c.kind === "connection"
-        ? { kind: "connection", connection: null }
+        : c.kind === "harnesses"
+        ? { kind: "harnesses", harnesses: null }
         : c.kind === "write"
         ? { kind: "failed", why: error, writing: true }
         : c.kind === "clear"
