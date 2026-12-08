@@ -226,8 +226,9 @@ export function Rail({
 
     const a = shown.getBoundingClientRect()
     const b = element.getBoundingClientRect()
+    const pad = parseFloat(getComputedStyle(element).paddingLeft) || 0
 
-    element.scrollLeft += a.left < b.left ? a.left - b.left : a.right > b.right ? a.right - b.right : 0
+    element.scrollLeft += a.left < b.left + pad ? a.left - (b.left + pad) : a.right > b.right - pad ? a.right - (b.right - pad) : 0
   }, [active, tabs.length])
 
   const keys = (event: KeyboardEvent) => {
@@ -251,7 +252,7 @@ export function Rail({
       aria-label="Tabs"
       data-rail={placed.side}
       className={cn(
-        "relative z-20 flex h-11 shrink-0 items-center gap-1 border-border bg-sidebar px-2",
+        "relative z-20 flex h-11 shrink-0 items-center border-border bg-sidebar",
         placed.side === "top" ? "border-b" : "border-t"
       )}
     >
@@ -261,7 +262,7 @@ export function Rail({
         aria-label="Open tabs"
         aria-orientation="horizontal"
         onKeyDown={keys}
-        className={cn("no-scrollbar flex h-full min-w-0 flex-1 items-center gap-1 overflow-x-auto overscroll-x-contain", more && "mask-r-from-[calc(100%-32px)]")}
+        className={cn("no-scrollbar flex h-full min-w-0 flex-1 items-center gap-1 overflow-x-auto overscroll-x-contain px-2", more && "mask-r-from-[calc(100%-32px)]")}
       >
         {tabs.map((item) => (
           <Entry
