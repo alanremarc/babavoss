@@ -1,8 +1,8 @@
 // The horizontal rail: open tabs in open order and Home (+) at the end.
-// Hovering a closable tab's icon reveals an inline × that transitions to a 3-second Confirm close state; middle click
-// closes immediately. Agent activity pulses a subtle dot at the icon corner (persistent on background tabs until
-// visited), shows a 1s action bubble left-aligned above/below non-selected tabs naming the action, and shows a
-// clickable "Agent" pill to take control directly while the agent holds the tab.
+// Hovering a closable tab's icon reveals an inline × that transitions to a 3-second Close? confirmation state (middle
+// click enters the same confirmation; clicking the left icon cancels). Agent activity pulses a subtle dot at the icon
+// corner (persistent on background tabs until visited), shows a 1s action bubble left-aligned above/below non-selected
+// tabs naming the action, and shows a clickable "Agent" pill to take control directly while the agent holds the tab.
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from "react"
 import { PlusIcon, XIcon } from "lucide-react"
 import { cn } from "../../kit/cn.ts"
@@ -420,7 +420,7 @@ function Entry({
         data-active={active || undefined}
         data-owner={item.owner}
         className={cn(
-          "group/tab relative flex h-7 max-w-52 min-w-0 shrink-0 cursor-pointer items-center overflow-hidden rounded-full pr-2.5 pl-[3px] outline-none [&_svg:not([class*='size-'])]:size-3.5",
+          "group/tab relative flex h-7 max-w-52 min-w-0 shrink-0 cursor-pointer items-center rounded-full pr-2.5 pl-[3px] outline-none [&_svg:not([class*='size-'])]:size-3.5",
           isConfirming
             ? "bg-destructive/12 text-destructive ring-1 ring-destructive/30 hover:bg-destructive/18 focus-visible:ring-2 focus-visible:ring-destructive"
             : "text-muted-foreground hover:bg-foreground/6 hover:text-foreground focus-visible:bg-foreground/6 focus-visible:text-foreground focus-visible:ring-2 focus-visible:ring-ring/60 data-[active]:bg-foreground/11 data-[active]:text-foreground",
@@ -444,6 +444,14 @@ function Entry({
         onMouseEnter={() => setHover(true)}
         onMouseLeave={() => setHover(false)}
       >
+        {isConfirming && !still && (
+          <span aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden rounded-full">
+            <span
+              className="absolute inset-x-0 bottom-0 h-0.5 origin-left bg-destructive/50"
+              style={{ animation: `tab-confirm-drain ${CLOSE_CONFIRM_MS}ms linear forwards` }}
+            />
+          </span>
+        )}
         <Icon {...(isConfirming ? { cancel: cancelClose } : item.close ? { close: askClose } : {})}>{item.icon}</Icon>
         <span className="relative flex min-w-0 items-center">
           <span className={cn("flex min-w-0 items-center", isConfirming && "pointer-events-none invisible")} aria-hidden={isConfirming || undefined}>
@@ -464,18 +472,11 @@ function Entry({
             )}
           </span>
           {isConfirming && (
-            <span className="absolute inset-0 flex items-center pl-1.5 text-meta font-medium">
+            <span className="absolute inset-0 flex items-center pl-[3px] font-medium">
               <span className="truncate">Close?</span>
             </span>
           )}
         </span>
-        {isConfirming && !still && (
-          <span
-            aria-hidden
-            className="pointer-events-none absolute inset-x-0 bottom-0 h-0.5 origin-left bg-destructive/50"
-            style={{ animation: `tab-confirm-drain ${CLOSE_CONFIRM_MS}ms linear forwards` }}
-          />
-        )}
       </button>
       {/* Dot sits outside the button's overflow box at the icon's upper-right corner. */}
       {!isConfirming && item.mark && (
