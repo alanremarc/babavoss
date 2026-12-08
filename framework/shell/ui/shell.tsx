@@ -20,7 +20,7 @@ import { boot, booted, servedAs } from "./boot.ts"
 import { Overlay, PointedAlert, RefusedAlert, StatusAlert, useSaid, type Connected } from "./connection.tsx"
 import { cachesBy } from "./live.ts"
 import { arrival, HOME, placeOf, pointedSince, typingIn, type Pointed } from "./pointing.ts"
-import { cycled, markOf, newestFirst, onScreen, openOrder, standing, successor, type Mark } from "./rail.ts"
+import { cycled, markOf, newestFirst, onScreen, openOrder, standing, successor, type Mark, type TabAction } from "./rail.ts"
 import { Rail, type RailItem } from "./rail.tsx"
 import { TabBroken, TabContent, TabFailed, TabNoPage } from "./tabs.tsx"
 
@@ -65,6 +65,7 @@ export function Shell({ surfaces: project, home: OwnHome }: { surfaces: Registry
   const [routes, setRoutes] = useState<Record<string, string>>(() => (at.key.startsWith("/") ? { [at.key]: at.route } : {}))
   const [listeners] = useState(() => new Set<() => void>())
   const [pulses, setPulses] = useState<Record<string, number>>({})
+  const [actions, setActions] = useState<Record<string, TabAction>>({})
   const [unread, setUnread] = useState<ReadonlySet<string>>(() => new Set())
   const [taking, setTaking] = useState<PendingTake>()
   const up = useRef(false)
@@ -162,13 +163,16 @@ export function Shell({ surfaces: project, home: OwnHome }: { surfaces: Registry
 
           if (!row) return
           setPulses((prev) => ({ ...prev, [row.at]: (prev[row.at] ?? 0) + 1 }))
-          if (activeRef.current !== row.at) setUnread((prev) => (prev.has(row.at) ? prev : new Set([...prev, row.at])))
+          if (activeRef.current !== row.at) {
+            setUnread((prev) => (prev.has(row.at) ? prev : new Set([...prev, row.at])))
+            setActions((prev) => ({ ...prev, [row.at]: { name: event.handle, seq: (prev[row.at]?.seq ?? 0) + 1 } }))
+          }
         },
       }
     )
   }, [listeners, settingsAgain, caches])
 
-  // Clear unread indicator when visiting a tab, and drop caches/unread for closed tabs.
+  // Clear unread indicator and any pending action bubble immediately when visiting a tab.
   useEffect(() => {
     if (unread.has(active)) {
       setUnread((prev) => {
@@ -179,6 +183,14 @@ export function Shell({ surfaces: project, home: OwnHome }: { surfaces: Registry
         return next
       })
     }
+    setActions((prev) => {
+      if (!(active in prev)) return prev
+      const next = { ...prev }
+
+      delete next[active]
+
+      return next
+    })
   }, [active, unread])
 
   useEffect(() => {
@@ -197,6 +209,13 @@ export function Shell({ surfaces: project, home: OwnHome }: { surfaces: Registry
       }
 
       return trimmed ? next : prev
+    })
+    setActions((prev) => {
+      const keys = Object.keys(prev)
+
+      if (!keys.some((k) => !live.has(k))) return prev
+
+      return Object.fromEntries(keys.filter((k) => live.has(k)).map((k) => [k, prev[k]!]))
     })
   }, [root, caches])
 
@@ -397,6 +416,7 @@ export function Shell({ surfaces: project, home: OwnHome }: { surfaces: Registry
       ...(owner && { owner }),
       unread: unread.has(t.row.at),
       ...(pulses[t.row.at] !== undefined && { pulse: pulses[t.row.at] }),
+      ...(actions[t.row.at] !== undefined && { action: actions[t.row.at] }),
       ...(owner === "agent" && { take: () => void handleTake(t.row.at) }),
       ...(t.row.close && { close: () => void close(t.row) }),
     }

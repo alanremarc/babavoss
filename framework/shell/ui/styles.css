@@ -55,3 +55,42 @@
     transform: scaleX(0);
   }
 }
+
+/* Subtle 1s action bubble appearing below a top rail or above a bottom rail. */
+@keyframes tab-bubble-below {
+  0% {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.96);
+  }
+  14% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  82% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-2px) scale(0.98);
+  }
+}
+
+@keyframes tab-bubble-above {
+  0% {
+    opacity: 0;
+    transform: translateY(4px) scale(0.96);
+  }
+  14% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  82% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(2px) scale(0.98);
+  }
+}

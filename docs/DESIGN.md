@@ -80,8 +80,8 @@ ui         A surface's part of the page: its views, shown to the person.
 shell      The root surface, from the framework: the desktop. It holds every other surface as a tab.
 tab        An open surface; the same surface may be open in several.
 rail       Horizontal tab strip at top or bottom of the page: open tabs in open order (or newest first) with hover close
-           confirmation, pulsating notification dots when the agent touches a tab, clickable `Agent` pill while the agent
-           holds a tab, and Home (+) at the end.
+           confirmation, pulsating notification dots and a 1s action bubble on background tabs when the agent acts,
+           clickable `Agent` pill while the agent holds a tab, and Home (+) at the end.
 floor      Single-owner floor control per tab (person or agent) on one live state. Idle tabs belong to the person; an
            agent acquires ownership lazily on its first write and releases it with `done` (or idle lease expiry).
            Clicking a tab's `Agent` pill takes control directly; writing inside an agent-owned tab prompts inline to
@@ -98,8 +98,9 @@ What the shell offers, it offers twice: on the page for the person, in the prese
 
 ```text
 home            the trailing `+` on the rail: a desktop of the surfaces, or the project's own home.tsx
-turn            per-tab activity and ownership: a pulsating corner dot when the agent touches a tab (persistent on
-                background tabs until visited) and a clickable `Agent` pill while the agent holds the tab
+turn            per-tab activity and ownership: a pulsating corner dot and 1s action bubble (on background tabs, naming
+                the action, disappearing immediately on tab select) plus a clickable `Agent` pill while the agent holds
+                the tab
 addresses       every place has a link, a tab by its surface's name, and the agent can bring it to the front with `show`
 activity        a log of actions, for auditing and not replay: who, the person, the agent or the world; what was called,
                 with its inputs; done, or refused and why; the surface's lines about it. Kept with each tab in its own

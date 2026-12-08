@@ -26,25 +26,36 @@ const PLACES: { label: string; placed: Placed }[] = [
 ]
 const DIRECTION: Record<Placed["side"], string> = { top: "flex-col", bottom: "flex-col-reverse" }
 
+const SAMPLE_ACTIONS = ["start", "note", "approve", "done"]
+
 function RailAt({ placed }: { placed: Placed }) {
   const [active, setActive] = useState("/queue")
   const [pulse, setPulse] = useState(0)
   const [agentOwns, setAgentOwns] = useState(true)
+  const [labAction, setLabAction] = useState<{ name: string; seq: number }>()
   const tabs: RailItem[] = [
     { id: "/queue", label: "Queue", icon: ICONS.queue, ...(agentOwns && { owner: "agent" as const, take: () => setAgentOwns(false) }), pulse, close: () => {} },
-    { id: "/tabs/5", label: "Lab", icon: ICONS.lab, unread: true, pulse, close: () => {} },
+    { id: "/tabs/5", label: "Lab", icon: ICONS.lab, unread: true, pulse, ...(labAction && { action: labAction }), close: () => {} },
     { id: "/design", label: "Design", icon: ICONS.design, close: () => {} },
     { id: "/notes", label: "Notes", icon: ICONS.notes, mark: "broken", why: ["Broken"], close: () => {} },
     { id: "/tabs/9", label: "Settle the second channel's history and its dots", icon: ICONS.settings, close: () => {} },
   ]
+
   return (
     <div className={`flex h-56 w-full overflow-hidden rounded-lg border bg-background ${DIRECTION[placed.side]}`}>
       <Rail placed={placed} tabs={tabs} homeId="home" active={active} select={setActive} />
       <div className="flex flex-1 flex-col items-center justify-center gap-2 p-3 text-meta text-muted-foreground">
         <span>{active} is shown</span>
         <div className="flex gap-2">
-          <Button size="sm" variant="outline" onClick={() => setPulse((n) => n + 1)}>
-            Pulse agent activity
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => {
+              setPulse((n) => n + 1)
+              setLabAction((prev) => ({ name: SAMPLE_ACTIONS[(prev?.seq ?? 0) % SAMPLE_ACTIONS.length]!, seq: (prev?.seq ?? 0) + 1 }))
+            }}
+          >
+            Simulate agent action on Lab
           </Button>
           {!agentOwns && (
             <Button size="sm" variant="outline" onClick={() => setAgentOwns(true)}>

@@ -1,6 +1,10 @@
 // The horizontal rail's order and keys, worked out without a page: tabs in open order with Home (+) at the end;
 // where the person lands when the active tab closes; arrow/Home/End navigation along the strip; and a tab's broken mark.
 export const CLOSE_CONFIRM_MS = 3000
+export const ACTION_BUBBLE_MS = 1000
+
+/** The latest agent action on a tab, with a monotonic sequence number so repeated actions re-trigger the 1s bubble. */
+export type TabAction = { name: string; seq: number }
 
 /** The tabs in open order, oldest to newest, left to right. */
 export function openOrder<T extends { n: number }>(tabs: readonly T[]): T[] {

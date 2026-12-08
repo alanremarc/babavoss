@@ -1,12 +1,13 @@
 // The horizontal rail: open tabs in open order and Home (+) at the end.
 // Hovering a closable tab's icon reveals an inline × that transitions to a 3-second Confirm close state; middle click
 // closes immediately. Agent activity pulses a subtle dot at the icon corner (persistent on background tabs until
-// visited) and shows a clickable "Agent" pill to take control directly while the agent holds the tab.
+// visited), shows a 1s action bubble left-aligned above/below non-selected tabs naming the action, and shows a
+// clickable "Agent" pill to take control directly while the agent holds the tab.
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from "react"
 import { PlusIcon, XIcon } from "lucide-react"
 import { cn } from "../../kit/cn.ts"
 import type { Rail as Placed } from "../settings/src/settings.ts"
-import { CLOSE_CONFIRM_MS, MARK, onScreen, stepOf, type Mark } from "./rail.ts"
+import { ACTION_BUBBLE_MS, CLOSE_CONFIRM_MS, MARK, onScreen, stepOf, type Mark, type TabAction } from "./rail.ts"
 import { tabScrollOffset } from "./tab-scroll.ts"
 import { useConventions } from "./tab.tsx"
 
@@ -29,6 +30,7 @@ export type RailItem = {
   owner?: "agent" | "reclaimed"
   unread?: boolean
   pulse?: number
+  action?: TabAction
   take?: () => void
   close?: () => void
 }
@@ -49,13 +51,123 @@ export function Rail({
   active: string
   select: (id: string) => void
 }) {
+  const nav = useRef<HTMLElement>(null)
   const list = useRef<HTMLDivElement>(null)
+  const tabEls = useRef(new Map<string, HTMLElement>())
   const [more, setMore] = useState(false)
   const [confirming, setConfirming] = useState<string>()
+  const [bubbles, setBubbles] = useState<Record<string, TabAction>>({})
+  const [coords, setCoords] = useState<Record<string, number>>({})
+  const seenActions = useRef<Record<string, number>>({})
+  const timers = useRef<Record<string, number>>({})
+  const still = useConventions().motion === "reduced"
   const order = onScreen(
     tabs.map((t) => t.id),
     homeId
   )
+
+  // Trigger 1s action bubbles for new agent actions on non-selected tabs; never show on the active tab.
+  useEffect(() => {
+    const live = new Set(tabs.map((t) => t.id))
+
+    for (const id of Object.keys(timers.current)) {
+      if (!live.has(id) || id === active) {
+        clearTimeout(timers.current[id])
+        delete timers.current[id]
+      }
+    }
+    setBubbles((prev) => {
+      let changed = false
+      const next = { ...prev }
+
+      for (const id of Object.keys(next)) {
+        if (!live.has(id) || id === active) {
+          delete next[id]
+          changed = true
+        }
+      }
+      for (const item of tabs) {
+        if (!item.action) continue
+        const prevSeq = seenActions.current[item.id] ?? 0
+
+        if (item.action.seq <= prevSeq) continue
+        seenActions.current[item.id] = item.action.seq
+        if (item.id === active) continue
+
+        const action = item.action
+
+        next[item.id] = action
+        changed = true
+        if (timers.current[item.id] !== undefined) clearTimeout(timers.current[item.id])
+        timers.current[item.id] = window.setTimeout(() => {
+          delete timers.current[item.id]
+          setBubbles((cur) => {
+            if (cur[item.id]?.seq !== action.seq) return cur
+            const copy = { ...cur }
+
+            delete copy[item.id]
+
+            return copy
+          })
+        }, ACTION_BUBBLE_MS)
+      }
+
+      return changed ? next : prev
+    })
+  }, [tabs, active])
+
+  // Clear timers on unmount.
+  useEffect(() => {
+    const map = timers.current
+
+    return () => {
+      for (const id of Object.keys(map)) clearTimeout(map[id])
+    }
+  }, [])
+
+  // Measure each active bubble's left offset aligned with its tab inside `<nav>`, skipping tabs scrolled out of view.
+  const bubbleIds = Object.keys(bubbles)
+
+  useLayoutEffect(() => {
+    if (!bubbleIds.length) {
+      setCoords((prev) => (Object.keys(prev).length ? {} : prev))
+
+      return
+    }
+    const navEl = nav.current
+    const listEl = list.current
+
+    if (!navEl || !listEl) return
+
+    const measure = () => {
+      const navRect = navEl.getBoundingClientRect()
+      const listRect = listEl.getBoundingClientRect()
+      const next: Record<string, number> = {}
+
+      for (const id of bubbleIds) {
+        const el = tabEls.current.get(id)
+
+        if (!el) continue
+        const rect = el.getBoundingClientRect()
+
+        if (rect.right <= listRect.left || rect.left >= listRect.right) continue
+        next[id] = Math.max(0, rect.left - navRect.left)
+      }
+      setCoords(next)
+    }
+
+    measure()
+    const observer = new ResizeObserver(measure)
+
+    observer.observe(navEl)
+    observer.observe(listEl)
+    listEl.addEventListener("scroll", measure, { passive: true })
+
+    return () => {
+      observer.disconnect()
+      listEl.removeEventListener("scroll", measure)
+    }
+  }, [bubbleIds.join("\0"), tabs.length])
 
   useEffect(() => {
     if (!confirming) return
@@ -135,6 +247,7 @@ export function Rail({
 
   return (
     <nav
+      ref={nav}
       aria-label="Tabs"
       data-rail={placed.side}
       className={cn(
@@ -156,6 +269,10 @@ export function Rail({
             item={item}
             active={active === item.id}
             confirming={confirming === item.id}
+            nodeRef={(el) => {
+              if (el) tabEls.current.set(item.id, el)
+              else tabEls.current.delete(item.id)
+            }}
             select={() => {
               setConfirming(undefined)
               select(item.id)
@@ -188,6 +305,31 @@ export function Rail({
           <PlusIcon aria-hidden />
         </button>
       </div>
+      {bubbleIds.map((id) => {
+        const shown = bubbles[id]
+        const left = coords[id]
+
+        if (!shown || left === undefined || id === active) return null
+
+        return (
+          <div
+            key={`${id}:${shown.seq}`}
+            role="status"
+            aria-live="polite"
+            data-slot="tab-action-bubble"
+            data-tab={id}
+            style={{
+              left: `${left}px`,
+              ...(placed.side === "top" ? { top: "calc(100% + 8px)" } : { bottom: "calc(100% + 8px)" }),
+              ...(!still && { animation: `${placed.side === "top" ? "tab-bubble-below" : "tab-bubble-above"} ${ACTION_BUBBLE_MS}ms ease-out forwards` }),
+            }}
+            className="pointer-events-none absolute z-30 flex max-w-48 items-center gap-1.5 rounded-full border border-border/80 bg-popover px-2.5 py-1 text-meta font-medium text-popover-foreground shadow-sm"
+          >
+            <span className="size-1.5 shrink-0 rounded-full bg-primary" aria-hidden />
+            <span className="truncate">{shown.name}</span>
+          </div>
+        )
+      })}
     </nav>
   )
 }
@@ -222,6 +364,7 @@ function Entry({
   item,
   active,
   confirming,
+  nodeRef,
   select,
   askClose,
   confirmClose,
@@ -230,6 +373,7 @@ function Entry({
   item: RailItem
   active: boolean
   confirming: boolean
+  nodeRef?: (el: HTMLElement | null) => void
   select: () => void
   askClose: () => void
   confirmClose: () => void
@@ -284,7 +428,7 @@ function Entry({
   }
 
   return (
-    <div className="relative flex shrink-0 items-center">
+    <div ref={nodeRef} className="relative flex shrink-0 items-center">
       <button
         type="button"
         role="tab"
