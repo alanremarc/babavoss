@@ -716,19 +716,5 @@ export function shell(
       return held.get(c.surface)!.run(c.command, (event: { kind: string }) => send({ kind: "tab", n: c.n, event, t: Date.now(), ...from }), signal)
     },
     failed: (c, error) => ({ kind: "tab", n: c.n, event: held.get(c.surface)!.failed(c.command, error), t: Date.now(), ...origin(c) }),
-    parts: {
-      of(model, path) {
-        const place = addressed(path)
-        const tab = place && tabAt(model, place)
-
-        return tab ? String(tab.n) : undefined
-      },
-      list: (model) => model.tabs.map((t) => String(t.n)),
-      read: (model, part) => model.tabs.find((t) => String(t.n) === part)?.model,
-      write: (model, part, state) => ({
-        ...model,
-        tabs: model.tabs.map((t) => (String(t.n) === part ? { ...t, model: state } : t)),
-      }),
-    },
   })
 }

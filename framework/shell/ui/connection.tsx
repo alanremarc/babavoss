@@ -47,6 +47,23 @@ export function Overlay({ children }: { children: ReactNode }) {
   )
 }
 
+/** A runtime connection or health status banner shown over content when relevant. */
+export function StatusAlert({ text, dismiss }: { text: string; dismiss?: () => void }) {
+  return (
+    <Alert className="w-auto shadow-md">
+      <CircleAlertIcon />
+      <AlertTitle>{text}</AlertTitle>
+      {dismiss && (
+        <AlertAction>
+          <Button variant="ghost" size="icon" aria-label="Dismiss" onClick={dismiss}>
+            <XIcon />
+          </Button>
+        </AlertAction>
+      )}
+    </Alert>
+  )
+}
+
 /** An action the shell called that was refused, with why, until it is dismissed. */
 export function RefusedAlert({ reason, dismiss }: { reason: string; dismiss: () => void }) {
   return (

@@ -1,24 +1,26 @@
 // The shell page: the shell's view at / drives the horizontal rail (rail.tsx) and home (home.tsx); each tab, the home
-// of one instance of a surface with its own state, shows its surface's component. The leading Eyes button opens the
-// compact floor & turn-history popover (floor.tsx) for per-tab single-owner control and 1-click Undo / Redo / Reset.
-// When the person acts on a tab currently owned by the agent, client.ts intercepts the 409 and prompts inline to take
-// control atomically. Agent actions pulse a subtle dot on the touched tab (persistent on background tabs until visited).
+// of one instance of a surface with its own state, shows its surface's component. The leading Eyes mark is the ambient
+// presence indicator (still at rest, looking around while the agent owns a tab or work runs, scanning when disconnected);
+// clicking it jumps to an agent-owned tab or Home. Clicking a tab's "Agent" pill takes control directly; acting inside an
+// agent-owned tab prompts inline (floor.tsx) to take control atomically. Agent actions pulse a subtle dot on the touched
+// tab (persistent on background tabs until visited).
 // The URL is the surface path: / for home, /NAME or /tabs/N for an open tab and its route.
 import { Activity, Component, startTransition, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentType, type ReactNode } from "react"
 import { isPerson } from "../../core/session.ts"
-import type { Handle, OwnerSnapshot, PastSummary, View } from "../../core/index.ts"
+import type { Handle, OwnerSnapshot, View } from "../../core/index.ts"
 import { cn } from "../../kit/cn.ts"
-import { call, changes, onTakePrompt, read, readPast, settlePast, takeControl, type TakePrompt } from "./client.ts"
+import { call, changes, onTakePrompt, read, takeControl, type TakePrompt } from "./client.ts"
 import { Desktop, Foot } from "./home.tsx"
 import { named, type HomeProps, type SurfaceEntry } from "./home.ts"
 import * as settingsPage from "../settings/ui/index.tsx"
 import { useSettings } from "./appearance.ts"
 import { choiceIn, nameOf, numbersOf, type Rail as Placed } from "../settings/src/settings.ts"
-import { FloorMenu, TakeControlPrompt } from "./floor.tsx"
+import { TakeControlPrompt } from "./floor.tsx"
+import { Logo } from "./mark.tsx"
 import { useShortcuts } from "./shortcuts.ts"
 import { ChangesContext, ConventionsContext, Ready, ServicesContext, TabProvider, tabCache, type ShellServices } from "./tab.tsx"
 import { boot, booted, servedAs } from "./boot.ts"
-import { Overlay, PointedAlert, RefusedAlert, useSaid, type Connected } from "./connection.tsx"
+import { Overlay, PointedAlert, RefusedAlert, StatusAlert, useSaid, type Connected } from "./connection.tsx"
 import { cachesBy } from "./live.ts"
 import { arrival, HOME, placeOf, pointedSince, typingIn, type Pointed } from "./pointing.ts"
 import { cycled, markOf, newestFirst, onScreen, openOrder, standing, successor, type Mark } from "./rail.ts"
@@ -69,7 +71,6 @@ export function Shell({ surfaces: project, home: OwnHome }: { surfaces: Registry
   const [listeners] = useState(() => new Set<() => void>())
   const [pulses, setPulses] = useState<Record<string, number>>({})
   const [unread, setUnread] = useState<ReadonlySet<string>>(() => new Set())
-  const [past, setPast] = useState<PastSummary>()
   const [taking, setTaking] = useState<PendingTake>()
   const up = useRef(false)
   const [caches] = useState(() => cachesBy((address) => tabCache(address, boot().views)))
@@ -131,15 +132,6 @@ export function Shell({ surfaces: project, home: OwnHome }: { surfaces: Registry
     })
   }, [])
 
-  const refreshPast = useCallback((target: string) => {
-    if (target === HOME) return setPast(undefined)
-    void readPast(target).then(setPast, () => setPast(undefined))
-  }, [])
-
-  useEffect(() => {
-    refreshPast(active)
-  }, [active, refreshPast])
-
   useEffect(() => {
     const load = () => read<RootView>("/").then(setRoot, (e: unknown) => setError(e instanceof Error ? e.message : String(e)))
 
@@ -158,7 +150,6 @@ export function Shell({ surfaces: project, home: OwnHome }: { surfaces: Registry
         caches.changed()
         void load()
         if (settingsOpen.current) settingsAgain()
-        if (activeRef.current !== HOME) refreshPast(activeRef.current)
         for (const fn of listeners) fn()
       },
       (isConnected, asleep) => {
@@ -182,7 +173,7 @@ export function Shell({ surfaces: project, home: OwnHome }: { surfaces: Registry
         },
       }
     )
-  }, [listeners, settingsAgain, caches, refreshPast])
+  }, [listeners, settingsAgain, caches])
 
   // Clear unread indicator when visiting a tab, and drop caches/unread for closed tabs.
   useEffect(() => {
@@ -383,13 +374,22 @@ export function Shell({ surfaces: project, home: OwnHome }: { surfaces: Registry
     previous: () => go(cycled(order, active, -1) ?? HOME),
   })
 
-  const activeTab = tabs.find((t) => t.row.at === active)
   const homeTabs = newest.map((row) => {
     const t = tabs.find((x) => x.row.at === row.at)!
 
     return { at: row.at, surface: row.surface, label: t.label, icon: t.icon, ...(t.mark && { mark: t.mark }), go: () => go(row.at) }
   })
   const HomePage = OwnHome ?? Desktop
+  const handleTake = async (slot: string) => {
+    setError("")
+    try {
+      const result = await takeControl(slot)
+
+      setOwners(result.owners)
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e))
+    }
+  }
   const railTabs: RailItem[] = tabs.map((t) => {
     const entry = owners[t.row.at]
     const owner = entry?.owner === "agent" ? "agent" : entry?.owner === "person" && entry.reclaimed ? "reclaimed" : undefined
@@ -404,32 +404,15 @@ export function Shell({ surfaces: project, home: OwnHome }: { surfaces: Registry
       ...(owner && { owner }),
       unread: unread.has(t.row.at),
       ...(pulses[t.row.at] !== undefined && { pulse: pulses[t.row.at] }),
+      ...(owner === "agent" && { take: () => void handleTake(t.row.at) }),
       ...(t.row.close && { close: () => void close(t.row) }),
     }
   })
 
-  const runPast = async (what: "undo" | "redo" | "reset" | "goto", n?: number) => {
-    if (active === HOME) return
-    setError("")
-    try {
-      const next = await settlePast(what, active, n)
-
-      if ("cannot" in next) setError(next.cannot)
-      else setPast(next)
-    } catch (e) {
-      setError(e instanceof Error ? e.message : String(e))
-    }
-  }
-  const handleTake = async (slot: string) => {
-    setError("")
-    try {
-      const result = await takeControl(slot)
-
-      setOwners(result.owners)
-    } catch (e) {
-      setError(e instanceof Error ? e.message : String(e))
-    }
-  }
+  const agentSlot = Object.entries(owners).find(([, entry]) => entry.owner === "agent")?.[0]
+  const agentTab = agentSlot ? tabs.find((t) => t.row.at === agentSlot) : undefined
+  const jumpToAgent = Boolean(agentSlot && agentSlot !== active)
+  const eyesLabel = lost ?? (jumpToAgent ? `Agent is editing ${agentTab?.label ?? agentSlot} — click to jump there` : standingNow.state === "working" ? standingNow.said : "Home")
   const takingLabel = taking ? (tabs.find((t) => t.row.at === taking.slot)?.label ?? taking.slot) : ""
 
   return (
@@ -440,25 +423,19 @@ export function Shell({ surfaces: project, home: OwnHome }: { surfaces: Registry
             <Rail
               placed={placed}
               eyes={
-                <FloorMenu
-                  placed={placed}
-                  standing={standingNow}
-                  animate={settings.logo.animate}
-                  lost={lost}
-                  health={health}
-                  active={active === HOME ? undefined : active}
-                  activeLabel={activeTab?.label}
-                  owners={owners}
-                  past={past}
-                  onOpen={() => refreshPast(active)}
-                  onTake={(slot) => void handleTake(slot)}
-                  onUndo={() => void runPast("undo")}
-                  onRedo={() => void runPast("redo")}
-                  onReset={() => void runPast("reset")}
-                  onGoto={(n) => void runPast("goto", n)}
-                  onJump={(slot) => go(slot)}
-                  onSettings={() => void openSurface("settings")}
-                />
+                <button
+                  type="button"
+                  aria-label={eyesLabel}
+                  title={eyesLabel}
+                  data-eyes
+                  onClick={() => go(jumpToAgent ? agentSlot! : HOME)}
+                  className={cn(
+                    "relative grid size-7 shrink-0 cursor-pointer place-items-center rounded-full text-muted-foreground outline-none [--mark-diameter:--spacing(7)] hover:bg-foreground/6 hover:text-foreground focus-visible:bg-foreground/6 focus-visible:text-foreground focus-visible:ring-2 focus-visible:ring-ring/60",
+                    standingNow.state === "working" && !lost && "bg-foreground/4 text-foreground"
+                  )}
+                >
+                  <Logo standing={standingNow} animate={settings.logo.animate} lost={!!lost} />
+                </button>
               }
               tabs={railTabs}
               homeId={HOME}
@@ -467,6 +444,8 @@ export function Shell({ surfaces: project, home: OwnHome }: { surfaces: Registry
             />
             <main className="relative flex min-h-0 min-w-0 flex-1 flex-col">
               <Overlay>
+                {lost && <StatusAlert text={lost} />}
+                {health && <StatusAlert text={health} dismiss={() => setHealth(undefined)} />}
                 {taking && (
                   <TakeControlPrompt
                     label={takingLabel}

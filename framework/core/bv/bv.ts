@@ -33,7 +33,7 @@ export function apart(command: string, args: string[], env: NodeJS.ProcessEnv = 
   return scoped ? ["systemd-run", [...scope, command, ...args]] : [command, args]
 }
 
-export const VERSION = 25
+export const VERSION = 26
 export const SERVICE_HEADER = "babavoss-service"
 export const ACTOR_HEADER = "babavoss-actor"
 export const PROBE_HEADER = "babavoss-probe"
@@ -211,10 +211,8 @@ NAME PATH or bv NAME PATH — each root has its own command when its name is fre
 bv                         list open roots and their commands
 NAME PATH                  read a view: demo /notes (or bv demo /notes)
 NAME PATH HANDLE name=value  call: demo / add text=Pharmacy; text=@- reads standard input, text=@./note.md a file
-NAME done [PATH]           release your ownership of PATH (or all tabs you hold) and seal your turn version
+NAME done [PATH]           release your ownership of PATH (or all tabs you hold)
 NAME resume [PATH]         resume working on PATH after the person took control (ask the person first)
-NAME past [PATH]           list turn-level versions of PATH
-NAME undo|redo|reset [PATH]  step back/forward one turn version, or reset uncommitted edits
 bv NAME PATH               select a root: bv demo /notes
 bv wait [SECONDS]          wait for the person: until something is heard or who is needed changes, then what changed: bv wait 60
 bv sleep                   put the root to sleep once your work with it is over: its state is kept, the next call wakes it
@@ -310,16 +308,6 @@ export async function bv(argv: string[], selected?: string, command = "bv"): Pro
       if (args.length > 2 || (handle !== undefined && (!handle.startsWith("/") || handle.startsWith("//"))))
         throw new SyntaxError(`${command} ${path} [PATH]`)
       route = "/_/owner"
-      method = "POST"
-      body = JSON.stringify({ do: path, path: handle ?? "/" })
-    } else if (path === "past") {
-      if (args.length > 2 || (handle !== undefined && (!handle.startsWith("/") || handle.startsWith("//"))))
-        throw new SyntaxError(`${command} past [PATH]`)
-      route = `/_/past?path=${encodeURIComponent(handle ?? "/")}`
-    } else if (path === "undo" || path === "redo" || path === "reset") {
-      if (args.length > 2 || (handle !== undefined && (!handle.startsWith("/") || handle.startsWith("//"))))
-        throw new SyntaxError(`${command} ${path} [PATH]`)
-      route = "/_/past"
       method = "POST"
       body = JSON.stringify({ do: path, path: handle ?? "/" })
     } else if (path === "follow") {

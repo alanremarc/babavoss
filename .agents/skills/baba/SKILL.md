@@ -17,10 +17,8 @@ Run `.baba/.state/bin/baba` from the project directory (or `bun run baba start` 
 .baba/.state/bin/baba / open surface=NAME                # open a surface in a tab
 .baba/.state/bin/baba /NAME                              # read a tab's view (prepends any person changes in that tab)
 .baba/.state/bin/baba /NAME HANDLE arg=value             # call an action on that tab
-.baba/.state/bin/baba done /NAME                         # release your ownership of /NAME and seal your turn version
+.baba/.state/bin/baba done /NAME                         # release your ownership of /NAME
 .baba/.state/bin/baba resume /NAME                       # resume /NAME after the person took control (ask the person first)
-.baba/.state/bin/baba past /NAME                         # list turn-level versions of /NAME
-.baba/.state/bin/baba undo /NAME                         # roll back the last turn on /NAME
 .baba/.state/bin/baba / show at=/NAME/items/3            # bring a tab or route to the front for the person
 ```
 
@@ -29,7 +27,7 @@ Run `.baba/.state/bin/baba` from the project directory (or `bun run baba start` 
 Each open tab has **one owner at a time** (`person` or `agent`) on one live state:
 
 - **Lazy acquire:** Your first mutating call to a tab acquires ownership of it. Every command response appends a 1-line reminder (`baba: you hold /NAME (...) — run \`... done\` when finished`).
-- **Finish cleanly:** Run `.baba/.state/bin/baba done /NAME` (or `baba done` for all held tabs) once your edits are complete. That releases the tab back to the person and seals your edits as a single undoable turn version.
+- **Finish cleanly:** Run `.baba/.state/bin/baba done /NAME` (or `baba done` for all held tabs) once your edits are complete. That releases the tab back to the person.
 - **When the person takes control:** If the person starts editing a tab you hold and confirms taking control, your next read or write on that tab is refused with: `the person took control of /NAME: stop working on this surface and ask the person when to continue`. **Stop touching that tab and ask the person.** Once they tell you to continue, run `.baba/.state/bin/baba resume /NAME` to receive their net diff and continue.
 - **Batches:** For more than a few calls, run a program: `.baba/.state/bin/baba /NAME -e - <<'EOF'` with `await read(path)`, `await call(path, handle, args)`, and `print(...)`.
 
@@ -86,7 +84,7 @@ const pages = view([add, mark], {
 
 - Offer only actions valid right now; calling an unoffered action is refused.
 - Put lookup-only detail behind `detail(value)` so `/` stays compact while full reads see the data.
-- `quiet: true` marks UI-only bookkeeping commits so they do not appear in diffs or turn history.
+- `quiet: true` marks UI-only bookkeeping commits so they do not appear in diffs.
 
 ### Hearing the world
 
@@ -124,14 +122,14 @@ export default function Books() {
 
 - Build with `babavoss/kit/index.ts` tokens (`bg-primary`, `text-muted-foreground`, `text-meta`, `text-body`, `h-row`, etc.) and `useConventions()` (`motion`, `scale`, `side`, `rail`, `mode`).
 - Keep selection in `route` via `navigate(route)`.
-- Floor control (confirming "Take control" when the agent holds the tab) and turn-level Undo/Reset are handled automatically by the shell — a surface page never builds its own locking or turn chrome.
+- Floor control (confirming "Take control" when the agent holds the tab) is handled automatically by the shell — a surface page never builds its own locking or turn chrome.
 - Scoped styles live in `ui/styles.css` beside `ui/index.tsx`.
 
 ### Allowed imports
 
 - `babavoss/core/index.ts`: surface authoring, types, and `story`.
 - `babavoss/kit/index.ts`: UI primitives and `cn`.
-- `babavoss/shell/ui/index.tsx`: `useLive`, `useTab`, `useShell`, `useConventions`, `usePast`, `HomeProps`.
+- `babavoss/shell/ui/index.tsx`: `useLive`, `useTab`, `useShell`, `useConventions`, `HomeProps`.
 - `babavoss/core/config.ts`: `.baba/baba.config.ts` only.
 
 ### Configuration

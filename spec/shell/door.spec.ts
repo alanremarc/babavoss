@@ -221,25 +221,6 @@ it("reclaims per-tab ownership with TAKE_HEADER, refuses agent read/write until 
   expect(await request("/counter")).toContain("n: 7")
 })
 
-it("keeps independent turn-level undo/redo per tab", async () => {
-  const { request } = await started()
-
-  await request("/", { handle: "open", args: { surface: "counter" } })
-  await request("/counter", { handle: "bump", args: { by: "1" } })
-  await request("/counter", { handle: "bump", args: { by: "2" } })
-  await request("/_/owner", { do: "done", path: "/counter" })
-  await request("/counter", { handle: "bump", args: { by: 10 } }, true)
-  expect(JSON.parse(await request("/counter", undefined, true))).toMatchObject({ n: 13 })
-
-  // Undo reverses person's edit back to 3, then agent's 2-edit turn atomically back to 0.
-  await request("/_/past", { do: "undo", path: "/counter" }, true)
-  expect(JSON.parse(await request("/counter", undefined, true))).toMatchObject({ n: 3 })
-  await request("/_/past", { do: "undo", path: "/counter" }, true)
-  expect(JSON.parse(await request("/counter", undefined, true))).toMatchObject({ n: 0 })
-  await request("/_/past", { do: "redo", path: "/counter" }, true)
-  expect(JSON.parse(await request("/counter", undefined, true))).toMatchObject({ n: 3 })
-})
-
 it("reaches a tab by its surface's name, and answers a path into a closed tab with where its surface is now", async () => {
   const { request } = await started()
 

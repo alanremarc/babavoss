@@ -246,7 +246,7 @@ test("provision configures Codex's network in config.toml only where asked, and 
   expect(run(["provision"]).out).toContain("provisioned .claude/skills/baba/SKILL.md\nprovisioned .agents/skills/baba/SKILL.md\n")
 })
 
-test("baba start runs the shell with single-owner floor control, pull diffs, and turn-level undo", async () => {
+test("baba start runs the shell with single-owner floor control and pull diffs", async () => {
   const env = { ...process.env, CLAUDE_CODE_SESSION_ID: "floor-session", CODEX_THREAD_ID: "", ANTIGRAVITY_CONVERSATION_ID: "" }
   const word = join(project, ".baba/.state/bin/baba")
   const call = (...args: string[]) => spawnSync(word, args, { cwd: project, encoding: "utf8", env })
@@ -296,10 +296,6 @@ test("baba start runs the shell with single-owner floor control, pull diffs, and
     expect(resumed.status).toBe(0)
     expect(resumed.stdout).toContain("resumed /desk")
     expect(resumed.stdout).toContain('"hello" → "Welcome"')
-
-    // Turn-level undo reverses person's accept cleanly.
-    expect(call("undo", "/desk").status).toBe(0)
-    expect(call("/desk").stdout).toContain('greeting: "hello"')
     expect(call("done", "/desk").status).toBe(0)
   } finally {
     spawnSync(process.execPath, [join(checkout, "bin/baba.ts"), "start", "close"], { cwd: project, encoding: "utf8", env })

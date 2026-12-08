@@ -5,8 +5,6 @@
 //                                TAKE_HEADER is set, which reclaims ownership and executes the call atomically
 //   GET  /_/owners               current per-tab single-owner floor state
 //   POST /_/owner                { do: done | resume | take, path? }
-//   GET  /_/past?part=P|path=P   turn-level version history and undo/redo steps for a part
-//   POST /_/past                 { do: undo | redo | reset | goto, part?, path?, n? }
 //   POST /_/visible              a visible page with an open stream renews its short keep-awake lease
 //   POST /_/restart text/plain   the runtime restarts, at once or once its work ended (runtime.ts): 200 at once, 202 draining
 //   POST /_/close text/plain     the runtime goes to sleep, its state kept: the agent's word `sleep`, or `close`
@@ -18,7 +16,6 @@ import { timingSafeEqual } from "node:crypto"
 import { extname, join, normalize } from "node:path"
 import { fileURLToPath } from "node:url"
 import { tabsIn } from "../present/present.ts"
-import type { PastSummary } from "../surface/past.ts"
 import type { Running } from "../surface/run.ts"
 import { revealed, type Args, type Json } from "../surface/view.ts"
 import { island } from "./boot.ts"
@@ -136,18 +133,6 @@ export const foreign = (req: IncomingMessage): boolean => {
   return !page
 }
 
-const formatPast = (past: PastSummary): string => {
-  const lines: string[] = []
-
-  if (past.open) lines.push(`open: ${past.open.by} (${past.open.ops} ${past.open.ops === 1 ? "edit" : "edits"})`)
-  for (const v of past.list) {
-    lines.push(`v${v.n}${past.head === v.n ? " *" : ""} ${v.by} (${v.ops} ${v.ops === 1 ? "edit" : "edits"})`)
-  }
-  if (!lines.length) lines.push("no versions yet")
-
-  return lines.join("\n")
-}
-
 const floorLines = (snap: OwnerSnapshot, command: string): string[] =>
   Object.entries(snap).map(([slot, entry]) =>
     entry.owner === "agent"
@@ -255,13 +240,6 @@ export function door<M>(running: Running<M>, options: DoorOptions): Door {
     for (const res of streams) res.write(change())
   })
 
-  const resolvePart = (partParam?: string | null, pathParam?: string | null): string | undefined => {
-    if (partParam) return partParam
-    if (pathParam) return running.partOf(pathParam)
-
-    return running.partOf("/")
-  }
-
   const server = createServer(async (req, res) => {
     const port = (server.address() as { port: number } | null)?.port ?? 0
     const program = same(req.headers[SERVICE_HEADER], options.identity.token)
@@ -340,9 +318,6 @@ export function door<M>(running: Running<M>, options: DoorOptions): Door {
           if (parsed.do === "done") {
             const released = floor.agentDone(slot)
 
-            for (const s of released) await running.seal(running.partOf(s))
-            if (!released.length) await running.seal(running.partOf(targetPath))
-
             return reply(200, told(released.length ? `done: released ${released.join(", ")}` : "done"))
           }
           if (parsed.do === "resume") {
@@ -354,39 +329,6 @@ export function door<M>(running: Running<M>, options: DoorOptions): Door {
           }
 
           return reply(400, "owner action must be done or resume")
-        }
-        if (req.method === "GET" && path === "/_/past") {
-          const target = resolvePart(url.searchParams.get("part"), url.searchParams.get("path"))
-
-          if (target === undefined) return reply(400, "name a tab path for past, e.g. past /notes")
-
-          return reply(200, told(formatPast(running.past(target))))
-        }
-        if (req.method === "POST" && path === "/_/past") {
-          const parsed = JSON.parse((await body(req)) || "{}") as { do?: unknown; part?: unknown; path?: unknown; n?: unknown }
-          const targetPath = typeof parsed.path === "string" ? parsed.path : "/"
-          const slot = floor.slotOf(rootView(), targetPath)
-          const blocked = floor.agentCanWrite(slot)
-
-          if (blocked) return reply(409, told(`refused: ${blocked.refused}`))
-          const target = resolvePart(typeof parsed.part === "string" ? parsed.part : null, targetPath)
-
-          if (target === undefined) return reply(400, "name a tab path, e.g. undo /notes")
-
-          const cannot =
-            parsed.do === "undo"
-              ? await running.undo(target, actorText)
-              : parsed.do === "redo"
-                ? await running.redo(target, actorText)
-                : parsed.do === "reset"
-                  ? await running.reset(target, actorText)
-                  : parsed.do === "goto" && typeof parsed.n === "number"
-                    ? await running.goto(parsed.n, target, actorText)
-                    : "past action must be undo, redo, reset, or goto"
-
-          if (cannot) return reply(409, told(`refused: ${cannot}`))
-
-          return reply(200, told(formatPast(running.past(target))))
         }
         if (req.method === "GET" && path === "/_/wait") {
           const seconds = Number(url.searchParams.get("seconds") ?? 600)
@@ -495,14 +437,10 @@ export function door<M>(running: Running<M>, options: DoorOptions): Door {
         if (!slot) return json(res, 400, { error: "name a tab path to take control of" })
         const took = floor.personTake(slot)
 
-        if (took) await running.seal(running.partOf(targetPath))
-
         return json(res, 200, { took, owners: floor.snapshot() })
       }
       if (parsed.do === "done" && isAgent) {
         const released = floor.agentDone(slot)
-
-        for (const s of released) await running.seal(running.partOf(s))
 
         return json(res, 200, { released, owners: floor.snapshot() })
       }
@@ -513,52 +451,6 @@ export function door<M>(running: Running<M>, options: DoorOptions): Door {
       }
 
       return json(res, 400, { error: "invalid owner action" })
-    }
-    if (req.method === "GET" && path === "/_/past") {
-      const target = resolvePart(url.searchParams.get("part"), url.searchParams.get("path"))
-
-      return json(res, 200, target !== undefined ? running.past(target) : { list: [] })
-    }
-    if (req.method === "POST" && path === "/_/past") {
-      let parsed: { do?: unknown; part?: unknown; path?: unknown; n?: unknown } = {}
-
-      try {
-        parsed = JSON.parse((await body(req)) || "{}") as typeof parsed
-      } catch {
-        return json(res, 400, { error: "body must be JSON" })
-      }
-      const targetPath = typeof parsed.path === "string" ? parsed.path : "/"
-      const slot = floor.slotOf(rootView(), targetPath)
-
-      if (!isAgent) {
-        const take = req.headers[TAKE_HEADER] !== undefined
-        const check = floor.personWrite(slot, take)
-
-        if (check.blocked) return json(res, 409, { outcome: "refused", reason: `agent is editing ${check.slot}`, owner: "agent", slot: check.slot, edits: check.edits, since: check.since })
-        if (check.took) await running.seal(running.partOf(targetPath))
-      } else {
-        const blocked = floor.agentCanWrite(slot)
-
-        if (blocked) return json(res, 409, { outcome: "refused", reason: blocked.refused })
-      }
-
-      const target = resolvePart(typeof parsed.part === "string" ? parsed.part : null, targetPath)
-
-      if (target === undefined) return json(res, 400, { error: "unknown part" })
-      const cannot =
-        parsed.do === "undo"
-          ? await running.undo(target, actor)
-          : parsed.do === "redo"
-            ? await running.redo(target, actor)
-            : parsed.do === "reset"
-              ? await running.reset(target, actor)
-              : parsed.do === "goto" && typeof parsed.n === "number"
-                ? await running.goto(parsed.n, target, actor)
-                : "past action must be undo, redo, reset, or goto"
-
-      if (cannot) return json(res, 409, { cannot })
-
-      return json(res, 200, running.past(target))
     }
 
     if (path.startsWith("/_/")) {
@@ -667,7 +559,6 @@ export function door<M>(running: Running<M>, options: DoorOptions): Door {
             since: check.since,
           })
         }
-        if (check.took) await running.seal(running.partOf(path))
       }
 
       const id = req.headers[CALL_ID_HEADER]

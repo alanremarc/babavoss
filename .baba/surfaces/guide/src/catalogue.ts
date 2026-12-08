@@ -117,7 +117,7 @@ export const GROUPS = [
         title: "Rail & Floor",
         entries: [
           { id: "rail", title: "Rail", files: [`${SHELL}/rail.tsx`, `${SHELL}/rail.ts`, `${SHELL}/tab-scroll.ts`], states: ["top", "bottom", "agent", "unread", "confirm close", "broken", "long title"] },
-          { id: "floor", title: "Floor control", files: [`${SHELL}/floor.tsx`], states: ["your turn", "agent editing", "reclaimed", "take control prompt"] },
+          { id: "floor", title: "Floor control", files: [`${SHELL}/floor.tsx`], states: ["agent pill", "take control prompt"] },
         ],
       },
       {

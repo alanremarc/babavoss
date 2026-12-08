@@ -17,7 +17,7 @@ A framework for surfaces. A surface is a tool an agent works with for a person: 
        │ actions   │ net diff    │ actions   │ views
     ┌──▼───────────┴─────────────▼───────────┴──────────┐
     │ runtime, one per session                          │
-    │   shell ─┬─ surface  (per-tab floor + past)       │
+    │   shell ─┬─ surface  (per-tab floor)              │
     │          └─ surface                               │
     └───────────────────────────────────────────────────┘
 ```
@@ -66,10 +66,10 @@ ui         A surface's part of the page: its views, shown to the person.
    │  tab ── surface        ├─ each with its ui,         │
    │  tab ── surface        ┘  built with the kit        │
    │                                                     │
-   │  home · floor · past · turn · addresses · activity  │
+   │  home · floor · turn · addresses · activity         │
    │  theme · settings · health                          │
    └───────▲──────────┬──────────────────────┬───────────┘
-           │          │ present,             │ rail and floor menu,
+           │          │ present,             │ rail,
    a surface speaks   │ for the agent        │ for the person
    to the shell:
      facts at /   title, broken
@@ -79,14 +79,12 @@ ui         A surface's part of the page: its views, shown to the person.
 ```text
 shell      The root surface, from the framework: the desktop. It holds every other surface as a tab.
 tab        An open surface; the same surface may be open in several.
-rail       Horizontal tab strip at top or bottom of the page: Eyes floor menu first, tabs in open order (or newest
+rail       Horizontal tab strip at top or bottom of the page: Eyes presence beacon first, tabs in open order (or newest
            first) with hover close confirmation and agent-activity indicators, Home (+) at the end.
 floor      Single-owner floor control per tab (person or agent) on one live state. Idle tabs belong to the person; an
            agent acquires ownership lazily on its first write and releases it with `done` (or idle lease expiry).
-           Writing as the person while the agent holds a tab asks once to take control, seals the agent's turn, and
-           requires the agent to run `resume` after asking the person.
-past       Turn-level version history per tab. Consecutive writes by one actor group into one version; actor flips and
-           `done`/`take` seal it for atomic `undo`, `redo`, and `reset` from the Eyes popover or CLI.
+           Clicking a tab's `Agent` pill takes control directly; writing inside an agent-owned tab prompts inline to
+           take control, after which the agent is refused until explicit `resume` after asking the person.
 kit        What pages are built with: primitives and theming tokens; it follows the conventions unasked.
 conventions  How the person wants pages to be, from their settings and the machine: motion, text scale, a sidebar's side,
            where the rail stands, the mode. Handed to every page, which follows them by its own code; expected, never enforced.
@@ -99,9 +97,9 @@ What the shell offers, it offers twice: on the page for the person, in the prese
 
 ```text
 home            the trailing `+` on the rail: a desktop of the surfaces, or the project's own home.tsx
-floor menu      the leading Eyes popover: active tab ownership (`Your turn` / `Agent editing` / `You took control`),
-                1-click `Take control`, atomic turn-level `Undo` / `Redo` / `Reset`, version list, and Settings
-turn            whose move it is, said by the mark: its eyes look about while the agent holds a tab or work runs
+eyes            the leading mark on the rail: still at rest, looking around while the agent owns a tab or work runs,
+                scanning when disconnected; clicking jumps to an agent-owned tab or Home
+turn            whose move it is, said by the eyes and each tab's clickable `Agent` pill
 addresses       every place has a link, a tab by its surface's name, and the agent can bring it to the front with `show`
 activity        a log of actions, for auditing and not replay: who, the person, the agent or the world; what was called,
                 with its inputs; done, or refused and why; the surface's lines about it. Kept with each tab in its own
@@ -119,9 +117,9 @@ health          what is broken, and why; a page whose runtime sleeps or is lost 
    skill teaches baba ──► agent reads `/` (or tab, `resume`, `wait`) ──► net diff of non-agent changes + present + floor
 
    agent ── baba PATH HANDLE ──► acquires tab floor ──► surface changes ──► page follows (1-line steering footer)
-         ── baba done PATH   ──► releases floor & seals agent's turn version
+         ── baba done PATH   ──► releases floor
 
-   person ── page action ──► if agent holds tab, confirm Take control (seals agent turn, marks reclaimed)
+   person ── page action ──► if agent holds tab, confirm Take control (or click tab's Agent pill directly)
                          ──► surface changes; agent reads/writes on that tab are refused until explicit `baba resume PATH`
 ```
 
@@ -134,7 +132,7 @@ present      whole + net diff of non-agent changes         what it changed + flo
 
 ```text
 baba       The command the agent reads and acts with, one call at a time or as one program of many, answered by one
-           summary; plus verb-first floor and history commands (`done`, `resume`, `past`, `undo`, `redo`, `reset`).
+           summary; plus verb-first floor commands (`done`, `resume`).
 skill      The words that teach the agent `baba`, provisioned in the harness's project skill folder — no hooks.
 adapter    The one place that knows a harness: how to set up its skill (and optional sandbox config), start a session
            in it, and read its stream.
@@ -154,9 +152,8 @@ wake       Every request wakes the runtime with a strength: the agent's command 
    │   │   ├─ ui/index.tsx        its ui
    │   │   └─ spec/               its rules
    │   ├─ baba.config.ts          which harnesses are set up, named when it is made, and how; the project's title
-   │   └─ .state/                 what sessions keep, ignored by git: each tab's state, log, and turn versions
-   │                              (`versions.json`), closed tabs read only, cleared by a rolling window; the command;
-   │                              a copy of any file baba changed
+   │   └─ .state/                 what sessions keep, ignored by git: each tab's state and log, closed tabs read only,
+   │                              cleared by a rolling window; the command; a copy of any file baba changed
    └─ .claude/ · .codex/ · .agents/ …  the harnesses named when .baba/ was made, each set up with baba's skill (and
                                        optional `.codex/config.toml` loopback network access), with no hook files
 

@@ -45,7 +45,7 @@ export type Request = { method: string; path: string; open: boolean; plain: bool
 export function signalOf(r: Request): Signal {
   if (r.probe) return "watching"
   if (r.plain) return r.method === "GET" && r.path === "/" && r.open ? "opened" : "agent"
-  if (r.method === "POST" && (r.path === "/_/owner" || r.path === "/_/past")) return r.agent ? "agent" : "person"
+  if (r.method === "POST" && r.path === "/_/owner") return r.agent ? "agent" : "person"
   if (r.path.startsWith("/_/") || r.html || r.stream) return "watching"
   if (r.agent) return "agent"
 

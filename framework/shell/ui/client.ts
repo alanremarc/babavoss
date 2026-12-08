@@ -1,7 +1,7 @@
 // The browser side of the door: the surface's paths are the URLs, GET reads, POST calls, the event stream tells of change
 // and per-tab ownership. When a browser mutation hits an agent-owned tab (409 with owner: "agent"), the registered
 // take-control prompt asks the person to confirm and retries with TAKE_HEADER to reclaim atomically.
-import type { Args, OwnerSnapshot, PastSummary, View } from "../../core/index.ts"
+import type { Args, OwnerSnapshot, View } from "../../core/index.ts"
 
 export type Answer<V = View> = { outcome: "written"; view: V } | { outcome: "refused"; reason: string }
 export type Change = { version: number; jobs: string[] }
@@ -80,42 +80,6 @@ export async function takeControl(path: string): Promise<{ took: boolean; owners
   if (!response.ok) throw new Error(body.error ?? "could not take control")
 
   return { took: Boolean(body.took), owners: body.owners ?? {} }
-}
-
-/** Reads the turn-level version history for the tab at `path`. */
-export async function readPast(path: string): Promise<PastSummary> {
-  const response = await fetch(`/_/past?path=${encodeURIComponent(path)}`, { headers: { accept: "application/json" } })
-  const body = (await response.json()) as PastSummary & { error?: string }
-
-  if (!response.ok) throw new Error(body.error ?? "could not read history")
-
-  return body
-}
-
-/** Runs an atomic turn-level undo, redo, reset, or goto on the tab at `path`. Prompts to take control if agent-owned. */
-export async function settlePast(what: "undo" | "redo" | "reset" | "goto", path: string, n?: number, take = false): Promise<PastSummary | { cannot: string }> {
-  const headers: Record<string, string> = { "content-type": "application/json", accept: "application/json" }
-
-  if (take) headers[TAKE_HEADER] = "1"
-
-  const response = await fetch("/_/past", {
-    method: "POST",
-    headers,
-    body: JSON.stringify({ do: what, path, ...(n !== undefined && { n }) }),
-  })
-  const body = (await response.json()) as PastSummary & RefusedBody & { cannot?: string }
-
-  if (!take && response.status === 409 && isAgentBlock(body) && takeHandler) {
-    const confirmed = await takeHandler({ slot: body.slot, edits: body.edits ?? 0, since: body.since ?? Date.now() })
-
-    if (confirmed) return settlePast(what, path, n, true)
-
-    return { cannot: body.reason ?? "cancelled" }
-  }
-  if (response.status === 409) return { cannot: body.cannot ?? body.reason ?? "cannot change history" }
-  if (!response.ok) throw new Error(body.error ?? `could not ${what}`)
-
-  return body
 }
 
 export type StreamListeners = {

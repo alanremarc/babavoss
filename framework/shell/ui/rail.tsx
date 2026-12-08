@@ -1,7 +1,7 @@
-// The horizontal rail: leading Eyes slot (floor control + history), open tabs in open order, and Home (+) at the end.
+// The horizontal rail: leading Eyes presence/beacon button, open tabs in open order, and Home (+) at the end.
 // Hovering a closable tab's icon reveals an inline × that transitions to a 3-second Confirm close state; middle click
 // closes immediately. Agent activity shows a subtle dot pulse at the icon corner (persistent on background tabs until
-// visited) and an "Agent" pill while the agent holds the tab.
+// visited) and a clickable "Agent" pill to take control directly while the agent holds the tab.
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from "react"
 import { PlusIcon, XIcon } from "lucide-react"
 import { cn } from "../../kit/cn.ts"
@@ -29,6 +29,7 @@ export type RailItem = {
   owner?: "agent" | "reclaimed"
   unread?: boolean
   pulse?: number
+  take?: () => void
   close?: () => void
 }
 
@@ -317,7 +318,16 @@ function Entry({
         <Icon {...(item.close && { close: askClose })}>{item.icon}</Icon>
         <Title label={item.label} engaged={hover} />
         {item.owner === "agent" && (
-          <span className="ml-1.5 shrink-0 rounded-full bg-primary/14 px-1.5 py-px text-[10px] leading-tight font-medium text-primary">
+          <span
+            role="button"
+            tabIndex={-1}
+            title="Agent is editing — click to take control"
+            onClick={(e) => {
+              e.stopPropagation()
+              item.take?.()
+            }}
+            className="ml-1.5 shrink-0 rounded-full bg-primary/14 px-1.5 py-px text-[10px] leading-tight font-medium text-primary transition-colors hover:bg-primary/24"
+          >
             Agent
           </span>
         )}

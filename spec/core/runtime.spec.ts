@@ -658,8 +658,8 @@ describe("single-owner floor control and turn past", () => {
     return told
   }
 
-  it("enforces single-owner floor control over HTTP and SSE, supports atomic take-control reclaim, and exposes turn-level undo/redo", async () => {
-    const { base, endpoint, get, post } = await started(scratch())
+  it("enforces single-owner floor control over HTTP and SSE and supports atomic take-control reclaim", async () => {
+    const { base, endpoint, post } = await started(scratch())
     const text = { accept: "text/plain", [SERVICE_HEADER]: endpoint.token, [ACTOR_HEADER]: "agent:S" }
     const told = await ownersStream(base, endpoint.token)
     const last = () => told.at(-1)
@@ -702,17 +702,6 @@ describe("single-owner floor control and turn past", () => {
     expect(resumed.status).toBe(200)
     expect(await resumed.text()).toContain("resumed /")
     await poll(last).toEqual({})
-
-    // Turn-level past: undo reverses the person's edit back to 2, then the agent's turn back to 0.
-    const pastBefore = await (await get("/_/past?path=/")).json()
-
-    expect(pastBefore).toMatchObject({ open: { by: "person", ops: 1 } })
-    expect((await post("/_/past", { do: "undo", path: "/" })).status).toBe(200)
-    expect(await (await get("/n")).json()).toEqual({ n: 2 })
-    expect((await post("/_/past", { do: "undo", path: "/" })).status).toBe(200)
-    expect(await (await get("/n")).json()).toEqual({ n: 0 })
-    expect((await post("/_/past", { do: "redo", path: "/" })).status).toBe(200)
-    expect(await (await get("/n")).json()).toEqual({ n: 2 })
   })
 })
 

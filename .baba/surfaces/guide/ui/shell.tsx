@@ -1,11 +1,10 @@
 // The shell's specimens: the horizontal rail (top and bottom, agent ownership badge, unread dot pulse, confirm close,
-// broken tab), the floor popover and take-control banner, the desktop, connection alerts, and tab states.
+// broken tab), the inline take-control prompt, the desktop, connection alerts, and tab states.
 import { useState, type ComponentType, type ReactNode } from "react"
 import { BookOpenTextIcon, FlaskConicalIcon, ListTodoIcon, SettingsIcon, StickyNoteIcon } from "lucide-react"
-import type { OwnerSnapshot, PastSummary } from "babavoss/core/index.ts"
 import { Button } from "babavoss/kit/index.ts"
-import { Overlay, PointedAlert, RefusedAlert, said } from "../../../../framework/shell/ui/connection.tsx"
-import { FloorMenu, TakeControlPrompt } from "../../../../framework/shell/ui/floor.tsx"
+import { Overlay, PointedAlert, RefusedAlert, StatusAlert, said } from "../../../../framework/shell/ui/connection.tsx"
+import { TakeControlPrompt } from "../../../../framework/shell/ui/floor.tsx"
 import { Desktop, Foot } from "../../../../framework/shell/ui/home.tsx"
 import type { HomeProps } from "../../../../framework/shell/ui/home.ts"
 import { Logo } from "../../../../framework/shell/ui/mark.tsx"
@@ -31,15 +30,6 @@ const Mark = ({ lost }: { lost?: string }) => (
   </span>
 )
 
-const SAMPLE_PAST: PastSummary = {
-  head: 2,
-  list: [
-    { n: 0, by: "surface", ops: 0, t: Date.now() - 120_000 },
-    { n: 1, by: "person", ops: 2, t: Date.now() - 60_000 },
-    { n: 2, by: "agent", ops: 4, t: Date.now() - 10_000 },
-  ],
-}
-
 const PLACES: { label: string; placed: Placed }[] = [
   { label: "top: leading Eyes, open tabs in order, trailing Home (+)", placed: { side: "top" } },
   { label: "bottom: the same, along the foot", placed: { side: "bottom" } },
@@ -49,36 +39,29 @@ const DIRECTION: Record<Placed["side"], string> = { top: "flex-col", bottom: "fl
 function RailAt({ placed }: { placed: Placed }) {
   const [active, setActive] = useState("/queue")
   const [pulse, setPulse] = useState(0)
+  const [agentOwns, setAgentOwns] = useState(true)
   const tabs: RailItem[] = [
-    { id: "/queue", label: "Queue", icon: ICONS.queue, owner: "agent", pulse, close: () => {} },
+    { id: "/queue", label: "Queue", icon: ICONS.queue, ...(agentOwns && { owner: "agent" as const, take: () => setAgentOwns(false) }), pulse, close: () => {} },
     { id: "/tabs/5", label: "Lab", icon: ICONS.lab, unread: true, pulse, close: () => {} },
     { id: "/design", label: "Design", icon: ICONS.design, close: () => {} },
     { id: "/notes", label: "Notes", icon: ICONS.notes, mark: "broken", why: ["Broken"], close: () => {} },
     { id: "/tabs/9", label: "Settle the second channel's history and its dots", icon: ICONS.settings, close: () => {} },
   ]
+  const standing = standingOf(agentOwns ? { "/queue": { owner: "agent", since: 0, edits: 3 } } : {})
 
   return (
     <div className={`flex h-56 w-full overflow-hidden rounded-lg border bg-background ${DIRECTION[placed.side]}`}>
       <Rail
         placed={placed}
         eyes={
-          <FloorMenu
-            placed={placed}
-            standing={standingOf({ "/queue": { owner: "agent", since: 0, edits: 3 } })}
-            animate
-            active={active === "home" ? undefined : active}
-            activeLabel={tabs.find((t) => t.id === active)?.label}
-            owners={{ "/queue": { owner: "agent", since: 0, edits: 3 } }}
-            past={SAMPLE_PAST}
-            onOpen={() => {}}
-            onTake={() => {}}
-            onUndo={() => {}}
-            onRedo={() => {}}
-            onReset={() => {}}
-            onGoto={() => {}}
-            onJump={setActive}
-            onSettings={() => {}}
-          />
+          <button
+            type="button"
+            title={agentOwns && active !== "/queue" ? "Agent is editing Queue — click to jump there" : "Home"}
+            onClick={() => setActive(agentOwns && active !== "/queue" ? "/queue" : "home")}
+            className="relative grid size-7 shrink-0 cursor-pointer place-items-center rounded-full text-muted-foreground outline-none [--mark-diameter:--spacing(7)] hover:bg-foreground/6 hover:text-foreground"
+          >
+            <Logo standing={standing} animate />
+          </button>
         }
         tabs={tabs}
         homeId="home"
@@ -87,9 +70,16 @@ function RailAt({ placed }: { placed: Placed }) {
       />
       <div className="flex flex-1 flex-col items-center justify-center gap-2 p-3 text-meta text-muted-foreground">
         <span>{active} is shown</span>
-        <Button size="sm" variant="outline" onClick={() => setPulse((n) => n + 1)}>
-          Pulse agent activity
-        </Button>
+        <div className="flex gap-2">
+          <Button size="sm" variant="outline" onClick={() => setPulse((n) => n + 1)}>
+            Pulse agent activity
+          </Button>
+          {!agentOwns && (
+            <Button size="sm" variant="outline" onClick={() => setAgentOwns(true)}>
+              Simulate agent edit
+            </Button>
+          )}
+        </div>
       </div>
     </div>
   )
@@ -105,7 +95,7 @@ function RailSpecimen() {
       ))}
       <State label="inline close confirmation: hover icon for ×, click for 3s Confirm" className="gap-2 bg-sidebar">
         <RailEntry item={{ id: "/queue", label: "Queue", icon: ICONS.queue, close: () => {} }} active confirming />
-        <RailEntry item={{ id: "/lab", label: "Lab", icon: ICONS.lab, owner: "agent", close: () => {} }} active={false} />
+        <RailEntry item={{ id: "/lab", label: "Lab", icon: ICONS.lab, owner: "agent", take: () => {}, close: () => {} }} active={false} />
         <RailEntry item={{ id: "/notes", label: "Notes", icon: ICONS.notes, unread: true, close: () => {} }} active={false} />
       </State>
     </States>
@@ -113,35 +103,11 @@ function RailSpecimen() {
 }
 
 function FloorSpecimen() {
-  const cases: { label: string; owners: OwnerSnapshot; past?: PastSummary }[] = [
-    { label: "your turn, with turn-level Undo / Redo / Reset", owners: {}, past: SAMPLE_PAST },
-    { label: "agent editing, with Take control", owners: { "/queue": { owner: "agent", since: Date.now() - 8000, edits: 4 } }, past: { ...SAMPLE_PAST, open: { by: "agent", ops: 4 } } },
-    { label: "you took control (agent paused until resume)", owners: { "/queue": { owner: "person", reclaimed: true, reclaimedAt: Date.now() } }, past: SAMPLE_PAST },
-  ]
-
   return (
     <States min={280}>
-      {cases.map((c) => (
-        <State key={c.label} label={c.label} className="justify-center bg-sidebar">
-          <FloorMenu
-            placed={{ side: "top" }}
-            standing={standingOf(c.owners)}
-            animate
-            active="/queue"
-            activeLabel="Queue"
-            owners={c.owners}
-            past={c.past}
-            onOpen={() => {}}
-            onTake={() => {}}
-            onUndo={() => {}}
-            onRedo={() => {}}
-            onReset={() => {}}
-            onGoto={() => {}}
-            onJump={() => {}}
-            onSettings={() => {}}
-          />
-        </State>
-      ))}
+      <State label="clickable Agent pill on a tab: click directly to take control" className="justify-center bg-sidebar">
+        <RailEntry item={{ id: "/queue", label: "Queue", icon: ICONS.queue, owner: "agent", take: () => {}, close: () => {} }} active />
+      </State>
       <State label="inline Take-Control confirm banner when person acts on an agent-owned tab" wide className="relative block h-28 overflow-hidden p-0">
         <div className="p-3 pt-20 text-muted-foreground">The tab's content, unmoved under it.</div>
         <Overlay>
@@ -196,6 +162,7 @@ function Connection() {
       <State label="over the content: a refusal, and where the agent points while you are busy" wide className="relative block h-40 overflow-hidden p-0">
         <div className="p-3 pt-28 text-muted-foreground">The tab's content, unmoved under them.</div>
         <Overlay>
+          <StatusAlert text="Reconnecting" />
           <RefusedAlert reason="Lane 1 is delivering issue 4" dismiss={() => {}} />
           <PointedAlert label="Queue" route="/issues/7" go={() => {}} dismiss={() => {}} />
         </Overlay>

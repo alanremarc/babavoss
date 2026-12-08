@@ -139,7 +139,7 @@ it("wait is released by a person's call", async () => {
   expect(await new Response(waiting.stdout).text()).toContain("person")
   expect(await waiting.exited).toBe(0)
 })
-it("supports done, resume, past, undo, and redo CLI verbs with single-owner floor control", async () => {
+it("supports done and resume CLI verbs with single-owner floor control", async () => {
   const s = setup()
 
   s.open()
@@ -177,13 +177,6 @@ it("supports done, resume, past, undo, and redo CLI verbs with single-owner floo
   expect(resumed.status).toBe(0)
   expect(resumed.out).toContain("resumed /")
   expect(resumed.out).toContain("person took over")
-
-  // Agent can inspect turn history and undo.
-  expect(s.run(["past"]).out).toContain("open: person (1 edit)")
-  expect(s.run(["undo"]).status).toBe(0)
-  expect(s.run(["/notes"]).out).not.toContain("person took over")
-  expect(s.run(["redo"]).status).toBe(0)
-  expect(s.run(["/notes"]).out).toContain("person took over")
   expect(s.run(["done"]).out).toContain("done")
 })
 it("sleep then call, at once, wakes the runtime at the address the session had, so nothing is announced; close is sleep's old name", async () => {

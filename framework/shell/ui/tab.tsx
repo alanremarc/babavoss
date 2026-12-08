@@ -2,11 +2,11 @@
 // address, its route within, and reads, calls and watches below its address. What it reads live comes from its tab's
 // cache (live.ts): a page is shown once its first reads are known, and keeps what it shows while a new path is read.
 import { createContext, Suspense, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react"
-import type { Args, PastSummary, View } from "../../core/index.ts"
+import type { Args, View } from "../../core/index.ts"
 import type { PresetId, Theme } from "../../kit/theme.ts"
 import { DEFAULTS } from "../settings/src/settings.ts"
 import { conventionsOf, type Conventions } from "../src/conventions.ts"
-import { call as callDoor, read as readDoor, readPast, settlePast, type Answer } from "./client.ts"
+import { call as callDoor, read as readDoor, type Answer } from "./client.ts"
 import { cachesBy, liveCache, shownOf, type Entry, type LiveCache } from "./live.ts"
 
 export type TabContext = {
@@ -170,52 +170,6 @@ export function useTab(): TabContext {
 /** The shell's services, for a page. */
 export function useShell(): ShellServices {
   return useContext(ServicesContext)
-}
-
-/** Turn-level history and Undo/Redo/Reset controls for the current tab. */
-export function usePast(): {
-  past?: PastSummary
-  undo: () => Promise<void>
-  redo: () => Promise<void>
-  reset: () => Promise<void>
-  goto: (n: number) => Promise<void>
-} {
-  const tab = useTab()
-  const changes = useContext(ChangesContext)
-  const [past, setPast] = useState<PastSummary>()
-
-  useEffect(() => {
-    let alive = true
-    const load = () => void readPast(tab.address).then((next) => alive && setPast(next), () => {})
-
-    load()
-    const off = changes.subscribe(load)
-
-    return () => {
-      alive = false
-      off()
-    }
-  }, [tab.address, changes])
-
-  const run = useCallback(
-    async (what: "undo" | "redo" | "reset" | "goto", n?: number) => {
-      const next = await settlePast(what, tab.address, n)
-
-      if (!("cannot" in next)) setPast(next)
-    },
-    [tab.address]
-  )
-
-  return useMemo(
-    () => ({
-      past,
-      undo: () => run("undo"),
-      redo: () => run("redo"),
-      reset: () => run("reset"),
-      goto: (n: number) => run("goto", n),
-    }),
-    [past, run]
-  )
 }
 
 /** The tab's cache of its views, which the shell's frame around the page reads too. */
