@@ -28,7 +28,7 @@ const INTERNALS: Record<string, { why: string; files: string[] }> = {
     why: "the Design Guide shows the shell's real parts, drawn by the shell's own code",
     files: [
       "shell/settings/src/settings.ts",
-      ...["connection.tsx", "floor.tsx", "gaze.ts", "home.ts", "home.tsx", "mark.tsx", "rail.tsx", "tabs.tsx", "turn.ts"].map((f) => `shell/ui/${f}`),
+      ...["connection.tsx", "floor.tsx", "home.ts", "home.tsx", "rail.tsx", "tabs.tsx"].map((f) => `shell/ui/${f}`),
     ],
   },
   design: {

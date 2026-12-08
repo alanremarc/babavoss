@@ -217,7 +217,7 @@ describe("the person's settings in the page", () => {
     const html = withSettings("<html><head><script>paint()</script></head></html>", file)
 
     expect(html.indexOf("babavoss-settings")).toBeLessThan(html.indexOf("paint()"))
-    expect(given(html)).toMatchObject({ appearance: { mode: "dark", themes: { dark: { hue: 200 } } }, logo: { animate: true } })
+    expect(given(html)).toMatchObject({ appearance: { mode: "dark", themes: { dark: { hue: 200 } } }, preferences: { motion: "system" } })
     // What each mode is painted in, by name and numbers, so the page paints it before its first frame.
     expect(given(html).paint).toEqual({ light: { theme: "neutral", hue: 0, tint: 0, vivid: 0 }, dark: { theme: "dynamic", hue: 200, tint: 40, vivid: 60 } })
     writeFileSync(file, JSON.stringify({ appearance: { mode: "</script><b>" } }))

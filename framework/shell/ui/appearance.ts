@@ -23,7 +23,7 @@ export const given = (): Settings => {
 }
 
 /** Applies the appearance immediately as its Settings page changes it. The shell also follows the saved settings. */
-type AppearanceChange = Pick<Settings, "appearance" | "preferences" | "logo">
+type AppearanceChange = Pick<Settings, "appearance" | "preferences">
 export const announce = (change: AppearanceChange) => window.dispatchEvent(new CustomEvent<AppearanceChange>(CHANGED, { detail: change }))
 
 /** Paints a theme's numbers on the page's root, the tokens following at once: what a picker does as it is dragged. */

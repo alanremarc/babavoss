@@ -47,7 +47,6 @@ export type Settings = {
   appearance: Appearance
   preferences: Preferences
   keys: Partial<Record<CommandId, string>>
-  logo: { animate: boolean }
   archive: Keep
 }
 
@@ -60,7 +59,6 @@ export const DEFAULTS: Settings = {
   appearance: { mode: "system", same: true, themes: { light: "neutral", dark: "neutral" }, rail: { side: "top" } },
   preferences: Object.fromEntries(PREFERENCE_NAMES.map((name) => [name, PREFERENCES[name].default])) as Preferences,
   keys: {},
-  logo: { animate: true },
   archive: { days: 30, megabytes: 200 },
 }
 
@@ -168,13 +166,10 @@ export function settingsOf(value: unknown): Settings {
   // A binding that clashes gives way, the later command's first, until no two commands share one.
   for (let clash = clashOf(keys); clash; clash = clashOf(keys)) delete keys[clash]
 
-  const logo = record(kept.logo)
-
   return {
     appearance: appearanceOf(kept.appearance),
     preferences: preferencesOf(kept.preferences),
     keys,
-    logo: { animate: logo.animate !== false },
     archive: keepOf(kept.archive),
   }
 }

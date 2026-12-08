@@ -9,7 +9,6 @@ describe("the settings a file keeps", () => {
       appearance: { mode: "system", same: true, themes: { light: "neutral", dark: "neutral" }, rail: { side: "top" } },
       preferences: { motion: "system", scale: 1, side: "right" },
       keys: {},
-      logo: { animate: true },
       archive: { days: 30, megabytes: 200 },
     })
   })
@@ -20,14 +19,12 @@ describe("the settings a file keeps", () => {
         appearance: { mode: "dark", themes: { dark: "absolutely", light: "sepia" }, rail: { side: "bottom" } },
         preferences: { motion: "reduced", scale: 3 },
         keys: { next: "Cmd+H", previous: "banana", gone: "mod+x" },
-        logo: { animate: false },
         archive: { days: 7, megabytes: 0.5 },
       })
     ).toEqual({
       appearance: { mode: "dark", same: false, themes: { light: "neutral", dark: "absolutely" }, rail: { side: "bottom" } },
       preferences: { motion: "reduced", scale: 1, side: "right" },
       keys: { next: "mod+h" },
-      logo: { animate: false },
       archive: { days: 7, megabytes: 200 },
     })
   })

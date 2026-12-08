@@ -1,9 +1,7 @@
 // The shell page: the shell's view at / drives the horizontal rail (rail.tsx) and home (home.tsx); each tab, the home
-// of one instance of a surface with its own state, shows its surface's component. The leading Eyes mark is the ambient
-// presence indicator (still at rest, looking around while the agent owns a tab or work runs, scanning when disconnected);
-// clicking it jumps to an agent-owned tab or Home. Clicking a tab's "Agent" pill takes control directly; acting inside an
-// agent-owned tab prompts inline (floor.tsx) to take control atomically. Agent actions pulse a subtle dot on the touched
-// tab (persistent on background tabs until visited).
+// of one instance of a surface with its own state, shows its surface's component. Clicking a tab's "Agent" pill takes
+// control directly; acting inside an agent-owned tab prompts inline (floor.tsx) to take control atomically. Agent
+// actions pulse a subtle notification dot on the touched tab (persistent on background tabs until visited).
 // The URL is the surface path: / for home, /NAME or /tabs/N for an open tab and its route.
 import { Activity, Component, startTransition, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentType, type ReactNode } from "react"
 import { isPerson } from "../../core/session.ts"
@@ -16,7 +14,6 @@ import * as settingsPage from "../settings/ui/index.tsx"
 import { useSettings } from "./appearance.ts"
 import { choiceIn, nameOf, numbersOf, type Rail as Placed } from "../settings/src/settings.ts"
 import { TakeControlPrompt } from "./floor.tsx"
-import { Logo } from "./mark.tsx"
 import { useShortcuts } from "./shortcuts.ts"
 import { ChangesContext, ConventionsContext, Ready, ServicesContext, TabProvider, tabCache, type ShellServices } from "./tab.tsx"
 import { boot, booted, servedAs } from "./boot.ts"
@@ -26,7 +23,6 @@ import { arrival, HOME, placeOf, pointedSince, typingIn, type Pointed } from "./
 import { cycled, markOf, newestFirst, onScreen, openOrder, standing, successor, type Mark } from "./rail.ts"
 import { Rail, type RailItem } from "./rail.tsx"
 import { TabBroken, TabContent, TabFailed, TabNoPage } from "./tabs.tsx"
-import { standingOf } from "./turn.ts"
 
 /** Each surface's page module: its component (default export) and the icon shown on the rail and home. */
 export type Registry = Record<string, { default: ComponentType; icon?: ReactNode }>
@@ -65,7 +61,6 @@ export function Shell({ surfaces: project, home: OwnHome }: { surfaces: Registry
   const lost = useSaid(connected)
   const [health, setHealth] = useState<string>()
   const [owners, setOwners] = useState<OwnerSnapshot>(() => boot().owners)
-  const [jobs, setJobs] = useState<string[]>([])
   const [at, setAt] = useState(parse)
   const [routes, setRoutes] = useState<Record<string, string>>(() => (at.key.startsWith("/") ? { [at.key]: at.route } : {}))
   const [listeners] = useState(() => new Set<() => void>())
@@ -102,7 +97,6 @@ export function Shell({ surfaces: project, home: OwnHome }: { surfaces: Registry
   const ordered = useMemo(() => openOrder(rows), [rows])
   const newest = useMemo(() => newestFirst(rows), [rows])
   const [seen, setSeen] = useState<ReadonlySet<string> | undefined>(() => root && new Set([...root.tabs.map((r) => r.at), active]))
-  const standingNow = useMemo(() => standingOf(owners, jobs), [owners, jobs])
   const served = useRef(root !== undefined)
 
   // Register inline Take-Control prompt handler so any browser call hitting an agent-owned tab prompts seamlessly.
@@ -145,7 +139,6 @@ export function Shell({ surfaces: project, home: OwnHome }: { surfaces: Registry
         const opening = first
 
         first = false
-        setJobs(change.jobs)
         if (servedAs(opening && served.current, change.version)) return
         caches.changed()
         void load()
@@ -409,10 +402,6 @@ export function Shell({ surfaces: project, home: OwnHome }: { surfaces: Registry
     }
   })
 
-  const agentSlot = Object.entries(owners).find(([, entry]) => entry.owner === "agent")?.[0]
-  const agentTab = agentSlot ? tabs.find((t) => t.row.at === agentSlot) : undefined
-  const jumpToAgent = Boolean(agentSlot && agentSlot !== active)
-  const eyesLabel = lost ?? (jumpToAgent ? `Agent is editing ${agentTab?.label ?? agentSlot} — click to jump there` : standingNow.state === "working" ? standingNow.said : "Home")
   const takingLabel = taking ? (tabs.find((t) => t.row.at === taking.slot)?.label ?? taking.slot) : ""
 
   return (
@@ -422,21 +411,6 @@ export function Shell({ surfaces: project, home: OwnHome }: { surfaces: Registry
           <div className={cn("flex h-dvh min-h-64 overflow-hidden text-body", SIDES[placed.side])}>
             <Rail
               placed={placed}
-              eyes={
-                <button
-                  type="button"
-                  aria-label={eyesLabel}
-                  title={eyesLabel}
-                  data-eyes
-                  onClick={() => go(jumpToAgent ? agentSlot! : HOME)}
-                  className={cn(
-                    "relative grid size-7 shrink-0 cursor-pointer place-items-center rounded-full text-muted-foreground outline-none [--mark-diameter:--spacing(7)] hover:bg-foreground/6 hover:text-foreground focus-visible:bg-foreground/6 focus-visible:text-foreground focus-visible:ring-2 focus-visible:ring-ring/60",
-                    standingNow.state === "working" && !lost && "bg-foreground/4 text-foreground"
-                  )}
-                >
-                  <Logo standing={standingNow} animate={settings.logo.animate} lost={!!lost} />
-                </button>
-              }
               tabs={railTabs}
               homeId={HOME}
               active={active}

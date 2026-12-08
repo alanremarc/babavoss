@@ -7,10 +7,8 @@ import { Overlay, PointedAlert, RefusedAlert, StatusAlert, said } from "../../..
 import { TakeControlPrompt } from "../../../../framework/shell/ui/floor.tsx"
 import { Desktop, Foot } from "../../../../framework/shell/ui/home.tsx"
 import type { HomeProps } from "../../../../framework/shell/ui/home.ts"
-import { Logo } from "../../../../framework/shell/ui/mark.tsx"
 import { Rail, RailEntry, type RailItem } from "../../../../framework/shell/ui/rail.tsx"
 import { TabBroken, TabFailed, TabNoPage } from "../../../../framework/shell/ui/tabs.tsx"
-import { standingOf } from "../../../../framework/shell/ui/turn.ts"
 import type { Rail as Placed } from "../../../../framework/shell/settings/src/settings.ts"
 import type { EntryOf } from "../src/catalogue.ts"
 import { State, States } from "./frame.tsx"
@@ -22,16 +20,8 @@ const ICONS: Record<string, ReactNode> = {
   notes: <StickyNoteIcon aria-hidden />,
   settings: <SettingsIcon aria-hidden />,
 }
-const STILL = standingOf({})
-
-const Mark = ({ lost }: { lost?: string }) => (
-  <span title={lost ?? STILL.said} className="grid size-7 place-items-center rounded-full bg-sidebar [--mark-diameter:--spacing(7)]">
-    <Logo standing={STILL} lost={!!lost} />
-  </span>
-)
-
 const PLACES: { label: string; placed: Placed }[] = [
-  { label: "top: leading Eyes, open tabs in order, trailing Home (+)", placed: { side: "top" } },
+  { label: "top: open tabs in order, trailing Home (+)", placed: { side: "top" } },
   { label: "bottom: the same, along the foot", placed: { side: "bottom" } },
 ]
 const DIRECTION: Record<Placed["side"], string> = { top: "flex-col", bottom: "flex-col-reverse" }
@@ -47,27 +37,9 @@ function RailAt({ placed }: { placed: Placed }) {
     { id: "/notes", label: "Notes", icon: ICONS.notes, mark: "broken", why: ["Broken"], close: () => {} },
     { id: "/tabs/9", label: "Settle the second channel's history and its dots", icon: ICONS.settings, close: () => {} },
   ]
-  const standing = standingOf(agentOwns ? { "/queue": { owner: "agent", since: 0, edits: 3 } } : {})
-
   return (
     <div className={`flex h-56 w-full overflow-hidden rounded-lg border bg-background ${DIRECTION[placed.side]}`}>
-      <Rail
-        placed={placed}
-        eyes={
-          <button
-            type="button"
-            title={agentOwns && active !== "/queue" ? "Agent is editing Queue — click to jump there" : "Home"}
-            onClick={() => setActive(agentOwns && active !== "/queue" ? "/queue" : "home")}
-            className="relative grid size-7 shrink-0 cursor-pointer place-items-center rounded-full text-muted-foreground outline-none [--mark-diameter:--spacing(7)] hover:bg-foreground/6 hover:text-foreground"
-          >
-            <Logo standing={standing} animate />
-          </button>
-        }
-        tabs={tabs}
-        homeId="home"
-        active={active}
-        select={setActive}
-      />
+      <Rail placed={placed} tabs={tabs} homeId="home" active={active} select={setActive} />
       <div className="flex flex-1 flex-col items-center justify-center gap-2 p-3 text-meta text-muted-foreground">
         <span>{active} is shown</span>
         <div className="flex gap-2">
@@ -153,16 +125,10 @@ function Connection() {
 
   return (
     <States min={220}>
-      <State label={`${connecting.toLowerCase()}: the page never had its stream`} className="justify-center bg-sidebar">
-        <Mark lost={connecting} />
-      </State>
-      <State label={`${lost.toLowerCase()}: it had it and lost it`} className="justify-center bg-sidebar">
-        <Mark lost={lost} />
-      </State>
-      <State label="over the content: a refusal, and where the agent points while you are busy" wide className="relative block h-40 overflow-hidden p-0">
-        <div className="p-3 pt-28 text-muted-foreground">The tab's content, unmoved under them.</div>
+      <State label="status banners: connecting, reconnecting, refusal, and pointed" wide className="relative block h-48 overflow-hidden p-0">
+        <div className="p-3 pt-36 text-muted-foreground">The tab's content, unmoved under them.</div>
         <Overlay>
-          <StatusAlert text="Reconnecting" />
+          <StatusAlert text={`${connecting} / ${lost}`} />
           <RefusedAlert reason="Lane 1 is delivering issue 4" dismiss={() => {}} />
           <PointedAlert label="Queue" route="/issues/7" go={() => {}} dismiss={() => {}} />
         </Overlay>

@@ -149,14 +149,6 @@ const same = action({
     return changed(m, { ...m.settings, appearance: { ...appearance, same: on, themes: on ? appearance.themes : { ...appearance.themes, dark: appearance.themes.light } } })
   },
 })
-const animate = action({
-  name: "animate",
-  quiet: true,
-  description: "whether the mark looks about while the agent works; off, it shows the work by its tint alone",
-  subject: {},
-  inputs: { on: "boolean" },
-  update: (m: Model, { on }): Update<Model, Command> => changed(m, { ...m.settings, logo: { animate: on } }),
-})
 const rail = action({
   name: "rail",
   quiet: true,
@@ -321,7 +313,7 @@ const changeHarness = action({
 
 /** The settings' pages, of the session whose folder `place` names. */
 const pagesOf = (place: () => string | undefined) => view(
-  [mode, theme, dynamic, same, rail, ...preferred, animate, checkConnection, changeHarness, bind, reset, keep, measuring, clearing], {
+  [mode, theme, dynamic, same, rail, ...preferred, checkConnection, changeHarness, bind, reset, keep, measuring, clearing], {
   "/": (m) => ({
     title: "Settings",
     pages: SETTINGS_PAGES.map((page) => ({ ...page })),
@@ -341,14 +333,12 @@ const pagesOf = (place: () => string | undefined) => view(
     title: "Appearance",
     appearance: appearanceView(m.settings.appearance),
     preferences: m.settings.preferences,
-    logo: m.settings.logo,
     mode: mode.bind({}),
     theme: theme.bind({}),
     dynamic: dynamic.bind({}),
     same: same.bind({}),
     rail: rail.bind({}),
     ...Object.fromEntries(preferred.map((a) => [a.name, a.bind({})])),
-    animate: animate.bind({}),
   }),
   "/shortcuts": (m) => ({
     title: "Shortcuts",

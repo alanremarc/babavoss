@@ -66,9 +66,9 @@ describe("the settings file", () => {
 
     writeSettings(file, DEFAULTS)
     writeFileSync(file, JSON.stringify({ ...JSON.parse(readFileSync(file, "utf8")), later: { kept: true } }))
-    writeSettings(file, { ...DEFAULTS, logo: { animate: false } })
-    expect(JSON.parse(readFileSync(file, "utf8"))).toMatchObject({ later: { kept: true }, logo: { animate: false } })
-    expect(readSettings(file).logo.animate).toBe(false)
+    writeSettings(file, { ...DEFAULTS, preferences: { ...DEFAULTS.preferences, motion: "reduced" } })
+    expect(JSON.parse(readFileSync(file, "utf8"))).toMatchObject({ later: { kept: true }, preferences: { motion: "reduced" } })
+    expect(readSettings(file).preferences.motion).toBe("reduced")
   })
 
   it("is followed: a write to it, made or replaced, is told", async () => {

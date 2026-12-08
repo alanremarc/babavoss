@@ -1,7 +1,7 @@
-// The horizontal rail: leading Eyes presence/beacon button, open tabs in open order, and Home (+) at the end.
+// The horizontal rail: open tabs in open order and Home (+) at the end.
 // Hovering a closable tab's icon reveals an inline × that transitions to a 3-second Confirm close state; middle click
-// closes immediately. Agent activity shows a subtle dot pulse at the icon corner (persistent on background tabs until
-// visited) and a clickable "Agent" pill to take control directly while the agent holds the tab.
+// closes immediately. Agent activity pulses a subtle dot at the icon corner (persistent on background tabs until
+// visited) and shows a clickable "Agent" pill to take control directly while the agent holds the tab.
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from "react"
 import { PlusIcon, XIcon } from "lucide-react"
 import { cn } from "../../kit/cn.ts"
@@ -35,17 +35,15 @@ export type RailItem = {
 
 const swap = "transition-[scale,opacity] duration-[180ms,100ms] ease-[cubic-bezier(.3,1.6,.4,1),ease] motion-reduce:transition-none"
 
-/** Horizontal tab rail along the top or bottom edge, with leading `eyes` slot and trailing Home (+) button. */
+/** Horizontal tab rail along the top or bottom edge, with open tabs and trailing Home (+) button. */
 export function Rail({
   placed,
-  eyes,
   tabs,
   homeId,
   active,
   select,
 }: {
   placed: Placed
-  eyes: ReactNode
   tabs: RailItem[]
   homeId: string
   active: string
@@ -144,8 +142,6 @@ export function Rail({
         placed.side === "top" ? "border-b" : "border-t"
       )}
     >
-      <div className="flex shrink-0 items-center">{eyes}</div>
-      <div className="mx-0.5 h-4 w-px shrink-0 bg-border/70" aria-hidden />
       <div
         ref={list}
         role="tablist"

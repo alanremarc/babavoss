@@ -630,7 +630,7 @@ it("reads the version from the package beside the root entry", () => {
   expect(rootVersion(entry)).toBe("3.0.0")
 })
 
-describe("single-owner floor control and turn past", () => {
+describe("single-owner floor control", () => {
   const ownersStream = async (base: string, token: string) => {
     const ctrl = new AbortController()
     const response = await fetch(`${base}/`, { headers: { accept: "text/event-stream", [SERVICE_HEADER]: token }, signal: ctrl.signal })

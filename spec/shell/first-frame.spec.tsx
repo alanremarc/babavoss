@@ -1,10 +1,9 @@
 // A refresh's first frame, drawn from the island the page was served with before anything is read: the horizontal rail
-// with every tab in open order + Home, the active tab selected, floor ownership on the Eyes mark and tab badge, and the
-// active tab's page drawn with its seeded views.
+// with every tab in open order + Home, the active tab selected, floor ownership on the tab badge, and the active tab's
+// page drawn with its seeded views.
 import { describe, expect, it } from "bun:test"
 import { renderToString } from "react-dom/server"
 import { BOOT_ID } from "../../framework/core/runtime/boot.ts"
-import { MIDDLE, SPHERE } from "../../framework/shell/ui/gaze.ts"
 
 const tab = (n: number, surface: string, title: string) => ({ at: `/tabs/${n}`, n, surface, title, close: { kind: "handle", name: "close", args: { n }, open: {} } })
 const served = {
@@ -45,12 +44,7 @@ describe("a refresh's first frame", () => {
 
     expect(html).toContain('data-rail="top"')
     expect(tabs).toEqual(["Notes", "*Queue. Agent is editing", "Home"])
-    expect(html).toContain('data-turn="working"')
     expect(html).toContain('data-owner="agent"')
-    const edge = MIDDLE - SPHERE.radius
-    const diameter = 2 * SPHERE.radius
-
-    expect(html).toContain(`viewBox="${edge} ${edge} ${diameter} ${diameter}"`)
     expect(html).toContain("1 issues<!-- -->: <!-- -->the shell whole in the first frame")
     expect(html).not.toContain("No issues")
     expect(html).not.toContain("onnecting")

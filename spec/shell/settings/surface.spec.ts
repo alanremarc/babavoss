@@ -32,9 +32,8 @@ describe("the settings", () => {
     expect(agent.sees("/appearance")).toMatchObject({
       appearance: { mode: "system", same: true, theme: "neutral", rail: { side: "top" } },
       preferences: { motion: "system", scale: 1, side: "right" },
-      logo: { animate: true },
     })
-    expect(agent.offered("/appearance")).toEqual(["mode", "theme", "dynamic", "same", "rail", "motion", "scale", "side", "animate"])
+    expect(agent.offered("/appearance")).toEqual(["mode", "theme", "dynamic", "same", "rail", "motion", "scale", "side"])
     expect(agent.offered("/shortcuts")).toEqual(["bind", "reset"])
     expect(agent.sees("/shortcuts")).toMatchObject({ commands: [{ command: "next", keys: "mod+k", does: expect.any(String) }, {}] })
     expect(agent.sees("/about")).toMatchObject({ title: "About", version: expect.stringMatching(/^\d+\.\d+\.\d+$/) })
@@ -57,20 +56,18 @@ describe("the settings", () => {
     }
   })
 
-  it("change the mode, the theme of both modes, and the mark's animation, each written to the file", async () => {
+  it("change the mode and the theme of both modes, each written to the file", async () => {
     const { agent, world } = story(settings(() => "unused"))
 
     expect(await agent.call("/appearance", "mode", { mode: "dark" })).toMatchObject({ outcome: "written" })
     expect(await agent.call("/appearance", "theme", { mode: "both", theme: "absolutely" })).toMatchObject({ outcome: "written" })
-    expect(await agent.call("/appearance", "animate", { on: false })).toMatchObject({ outcome: "written" })
-    expect(agent.sees("/appearance")).toMatchObject({ appearance: { mode: "dark", same: true, theme: "absolutely" }, logo: { animate: false } })
+    expect(agent.sees("/appearance")).toMatchObject({ appearance: { mode: "dark", same: true, theme: "absolutely" } })
     expect(world.commands().filter(writing).at(-1)).toEqual({
       kind: "write",
       settings: {
         appearance: { ...DEFAULTS.appearance, mode: "dark", same: true, themes: { light: "absolutely", dark: "neutral" } },
         preferences: DEFAULTS.preferences,
         keys: {},
-        logo: { animate: false },
         archive: DEFAULTS.archive,
       },
     })
@@ -172,22 +169,22 @@ describe("the settings", () => {
 
   it("follow the file: what it says when read is what the tab says, but never over a change of the tab's own not yet written", async () => {
     const { agent, world } = story(settings(() => "unused"))
-    const elsewhere = { ...DEFAULTS, logo: { animate: false } }
+    const elsewhere = { ...DEFAULTS, preferences: { ...DEFAULTS.preferences, motion: "reduced" as const } }
 
     await world.send(watching, { kind: "read", settings: elsewhere })
-    expect(agent.sees("/appearance")).toMatchObject({ logo: { animate: false } })
+    expect(agent.sees("/appearance")).toMatchObject({ preferences: { motion: "reduced" } })
     await agent.call("/appearance", "mode", { mode: "light" })
     await world.send(watching, { kind: "read", settings: elsewhere })
     expect(agent.sees("/appearance")).toMatchObject({ appearance: { mode: "light" } })
     await world.settle(writing, { kind: "wrote" })
     await world.send(watching, { kind: "read", settings: { ...elsewhere, appearance: { ...elsewhere.appearance, mode: "light" } } })
-    expect(agent.sees("/appearance")).toMatchObject({ appearance: { mode: "light" }, logo: { animate: false } })
+    expect(agent.sees("/appearance")).toMatchObject({ appearance: { mode: "light" }, preferences: { motion: "reduced" } })
   })
 
   it("say when a change could not be saved", async () => {
     const { agent, world } = story(settings(() => "unused"))
 
-    await agent.call("/appearance", "animate", { on: false })
+    await agent.call("/appearance", "motion", { motion: "reduced" })
     await world.fail(writing, "EACCES")
     expect(agent.noticed()).toEqual(["highlight: The settings were not saved: EACCES"])
     expect(agent.sees()).toMatchObject({ unsaved: "EACCES" })
@@ -206,22 +203,22 @@ describe("the settings", () => {
 
     // A watch's events come late on a busy machine: each wait is for the condition, with the time it may take.
     const late = { timeout: 20_000 }
-    const logo = (r: { read: (path: string) => unknown }) => (r.read("/appearance") as { logo: { animate: boolean } }).logo.animate
+    const motion = (r: { read: (path: string) => unknown }) => (r.read("/appearance") as { preferences: { motion: string } }).preferences.motion
 
     try {
       // A watch may miss what is written as it starts: the file is written again until both tabs follow it.
-      for (let tries = 0; logo(one) || logo(two); tries++) {
+      for (let tries = 0; motion(one) !== "reduced" || motion(two) !== "reduced"; tries++) {
         if (tries === 20) throw new Error("the tabs never followed the file")
-        writeSettings(file, { ...readSettings(file), logo: { animate: false } })
-        await poll(() => !logo(one) && !logo(two), { timeout: 1000 }).toBe(true).catch(() => {})
+        writeSettings(file, { ...readSettings(file), preferences: { ...readSettings(file).preferences, motion: "reduced" } })
+        await poll(() => motion(one) === "reduced" && motion(two) === "reduced", { timeout: 1000 }).toBe(true).catch(() => {})
       }
       await one.call("/shortcuts", "bind", { command: "next", keys: "alt+n" }, "person")
       await poll(() => readSettings(file).keys.next, late).toBe("alt+n")
       await poll(() => (two.read("/shortcuts") as { commands: { keys: string }[] }).commands[0]!.keys, late).toBe("alt+n")
       // Its own write done, the tab follows the file again, and not before.
       await poll(() => (one.model() as Model).writing, late).toBe(0)
-      writeSettings(file, { ...readSettings(file), logo: { animate: true } })
-      await poll(() => logo(one), late).toBe(true)
+      writeSettings(file, { ...readSettings(file), preferences: { ...readSettings(file).preferences, motion: "full" } })
+      await poll(() => motion(one), late).toBe("full")
     } finally {
       await one.stop()
       await two.stop()

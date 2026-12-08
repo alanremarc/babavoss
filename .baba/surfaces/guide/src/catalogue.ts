@@ -2,7 +2,6 @@
 // and the states it is shown in. Pure data, which the surface lists and the page draws; a specimen's path is
 // /GROUP/ENTRY. A file of the kit's components or layouts that no entry names fails the guide's spec.
 import { PRESETS } from "babavoss/kit/index.ts"
-import { MOVES } from "../../../../framework/shell/ui/gaze.ts"
 
 export type Entry = { readonly id: string; readonly title: string; readonly files: readonly string[]; readonly states: readonly string[] }
 export type Section = { readonly title: string; readonly entries: readonly Entry[] }
@@ -15,26 +14,6 @@ const L = (name: string) => `${KIT}/layouts/${name}`
 const PRESET_IDS = PRESETS.map((p) => p.id)
 
 export const GROUPS = [
-  {
-    id: "mark",
-    title: "Mark",
-    about: "The two eyes: floor control and whether the agent is working",
-    sections: [
-      {
-        title: "Mark",
-        entries: [
-          {
-            id: "states",
-            title: "States",
-            files: [`${SHELL}/mark.tsx`, `${SHELL}/turn.ts`],
-            states: ["still", "working", "working, animation off", "reclaimed", "lost"],
-          },
-          { id: "moves", title: "Moves", files: [`${SHELL}/gaze.ts`], states: ["any", ...MOVES.map((m) => m.name)] },
-          { id: "sphere", title: "Sphere", files: [`${SHELL}/gaze.ts`], states: ["still", "any", ...MOVES.map((m) => m.name), "following the pointer"] },
-        ],
-      },
-    ],
-  },
   {
     id: "foundations",
     title: "Foundations",

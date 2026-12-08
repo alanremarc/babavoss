@@ -6,24 +6,22 @@ import { ToggleGroup, ToggleGroupItem } from "../../../kit/components/toggle-gro
 import { ThemePicker } from "../../../kit/components/theme-picker"
 import { PRESETS, varsOf, type Theme } from "../../../kit/theme.ts"
 import { announce, paintTheme, useSystemDark } from "../../ui/appearance.ts"
-import { Logo } from "../../ui/mark.tsx"
-import { useConventions, useLive } from "../../ui/tab.tsx"
+import { useLive } from "../../ui/tab.tsx"
 import {
   appearanceFromView, choiceIn, nameOf, numbersOf, PREFERENCE_NAMES, PREFERENCES, resolveMode,
   type Choice, type Preference, type Rail, type Settings, type ToldAppearance,
 } from "../src/settings.ts"
 import { Choose, Line, Section, useSettingAction } from "./parts.tsx"
 
-type View = Pick<Settings, "preferences" | "logo"> & { appearance: ToldAppearance } & Partial<Record<Preference | "mode" | "theme" | "dynamic" | "same" | "rail" | "animate", Handle>>
+type View = Pick<Settings, "preferences"> & { appearance: ToldAppearance } & Partial<Record<Preference | "mode" | "theme" | "dynamic" | "same" | "rail", Handle>>
 
 export function Appearance() {
   const { view: root } = useLive<View>("/appearance")
   const systemDark = useSystemDark()
-  const { motion } = useConventions()
   const { run, refused } = useSettingAction("/appearance")
 
   useEffect(() => {
-    if (root) announce({ appearance: appearanceFromView(root.appearance), preferences: root.preferences, logo: root.logo })
+    if (root) announce({ appearance: appearanceFromView(root.appearance), preferences: root.preferences })
   }, [root])
 
   if (!root) return null
@@ -115,32 +113,6 @@ export function Appearance() {
             </Line>
           )
         })}
-        <Line
-          label="Animate while the agent works"
-          note={motion === "reduced" ? "still while motion is reduced, tinted" : root.logo.animate ? "the mark looks about" : "the mark stays still, tinted"}
-        >
-          <span className="flex items-center gap-3">
-            <span
-              className="grid size-(--mark-diameter) place-items-center rounded-full bg-foreground/3 text-muted-foreground [--mark-diameter:--spacing(7)]"
-              aria-label="The mark while the agent works"
-              role="img"
-            >
-              <Logo standing={{ state: "working", held: [], reclaimed: [], said: "" }} animate={root.logo.animate} />
-            </span>
-            <ToggleGroup
-              type="single"
-              variant="outline"
-              size="sm"
-              spacing={0}
-              value={root.logo.animate ? "on" : "off"}
-              aria-label="Animate the mark"
-              onValueChange={(value) => value && void run("animate", root.animate, { on: value === "on" })}
-            >
-              <ToggleGroupItem value="on">On</ToggleGroupItem>
-              <ToggleGroupItem value="off">Off</ToggleGroupItem>
-            </ToggleGroup>
-          </span>
-        </Line>
       </Section>
       {refused && <p role="alert" className="text-destructive">{refused.reason}</p>}
     </>

@@ -9,14 +9,13 @@ import { useLive, useTab } from "babavoss/shell/ui/index.tsx"
 import type { EntryOf, GroupId } from "../src/catalogue.ts"
 import { Specimen } from "./frame.tsx"
 import { foundations } from "./foundations.tsx"
-import { mark } from "./mark.tsx"
 import { primitives } from "./primitives.tsx"
 import { shell } from "./shell.tsx"
 
 export const icon = <SwatchBookIcon aria-hidden />
 
 /** What each specimen draws, by group and entry: every entry of the catalogue has one. */
-const DRAWN: { [G in GroupId]: Record<EntryOf<G>, ComponentType> } = { mark, foundations, primitives, shell }
+const DRAWN: { [G in GroupId]: Record<EntryOf<G>, ComponentType> } = { foundations, primitives, shell }
 
 type Row = { at: string; title: string; states: string[] }
 type Root = { groups: { at: string; title: string; about: string; specimens: number }[]; specimens: Row[] }
