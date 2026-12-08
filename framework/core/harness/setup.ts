@@ -1,11 +1,13 @@
-// Skill-only harness provisioning: writes or removes baba's SKILL.md in a harness's skill folder, plus safe atomic
-// file replacement (`replace` with backups) used where an adapter touches a project file (such as Codex's config.toml).
+// Skill-only harness provisioning: writes or removes baba's skill files (`SKILL.md` and `references/`) in a harness's
+// skill folder, plus safe atomic file replacement (`replace` with backups) used where an adapter touches a project file
+// (such as Codex's config.toml).
 import { copyFileSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmdirSync, rmSync, statSync, writeFileSync } from "node:fs"
 import { dirname, join, relative } from "node:path"
+import { fileURLToPath } from "node:url"
 import type { Keep, SetUp } from "./harness.ts"
 
-/** The package's authoring & operating skill. */
-const SKILL = new URL("../../../skill/SKILL.md", import.meta.url)
+/** The package's skill directory (`SKILL.md` and `references/`). */
+const SKILL_DIR = fileURLToPath(new URL("../../../skill", import.meta.url))
 /** Where the person's files are copied before baba changes them, in the project; each file's newest few are kept. */
 export const BACKUPS = ".baba/.state/backups"
 const KEPT = 10
@@ -106,33 +108,59 @@ export const backedUp = (file: string, done: Replaced): string[] => (done.backup
 
 const isBabaSkill = (file: string): boolean => !existsSync(file) || /^name:\s*baba\s*$/m.test(readFileSync(file, "utf8"))
 
-/** Installs baba's SKILL.md in `skill` under `project`, refusing to overwrite an unrelated skill file. */
+/** Every file shipped under `skill/`, relative to it, with `SKILL.md` first. */
+function skillFiles(dir = SKILL_DIR, prefix = ""): string[] {
+  const out: string[] = []
+
+  for (const entry of readdirSync(dir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
+    const rel = prefix ? `${prefix}/${entry.name}` : entry.name
+
+    if (entry.isDirectory()) out.push(...skillFiles(join(dir, entry.name), rel))
+    else if (entry.isFile()) out.push(rel)
+  }
+
+  return out.sort((a, b) => (a === "SKILL.md" ? -1 : b === "SKILL.md" ? 1 : a.localeCompare(b)))
+}
+
+/** Installs baba's skill files (`SKILL.md` and `references/`) in `skill` under `project`, refusing to overwrite an unrelated skill file. */
 export function installSkill(project: string, skill: string): SetUp {
-  const rel = `${skill}/SKILL.md`
-  const file = join(project, rel)
+  const entry = join(project, skill, "SKILL.md")
 
-  if (!isBabaSkill(file)) throw new Unsafe(`${rel} is not baba's: left as it is`)
+  if (!isBabaSkill(entry)) throw new Unsafe(`${skill}/SKILL.md is not baba's: left as it is`)
 
-  const changed = written(file, readFileSync(SKILL, "utf8"))
+  const paths: string[] = []
 
-  return { paths: changed ? [rel] : [] }
+  for (const rel of skillFiles()) {
+    const dest = `${skill}/${rel}`
+
+    if (written(join(project, dest), readFileSync(join(SKILL_DIR, rel), "utf8"))) paths.push(dest)
+  }
+
+  return { paths }
 }
 
-/** Checks whether baba's SKILL.md is present in `skill` under `project`. */
+/** Checks whether baba's skill files are present in `skill` under `project`. */
 export const installedSkill = (project: string, skill: string): boolean => {
-  const file = join(project, skill, "SKILL.md")
+  const entry = join(project, skill, "SKILL.md")
 
-  return existsSync(file) && isBabaSkill(file)
+  return existsSync(entry) && isBabaSkill(entry) && skillFiles().every((rel) => existsSync(join(project, skill, rel)))
 }
 
-/** Removes baba's SKILL.md (and empty parent folders) under `project` unless another enabled harness shares it (`keep.skill`). */
+/** Removes baba's skill files (and empty parent folders) under `project` unless another enabled harness shares them (`keep.skill`). */
 export function uninstallSkill(project: string, skill: string, keep?: Keep): SetUp {
   if (keep?.skill) return { paths: [] }
 
-  const rel = `${skill}/SKILL.md`
-  const file = join(project, rel)
+  const entry = join(project, skill, "SKILL.md")
 
-  if (!existsSync(file) || !isBabaSkill(file)) return { paths: [] }
+  if (!existsSync(entry) || !isBabaSkill(entry)) return { paths: [] }
 
-  return { paths: removed(file, project) ? [rel] : [] }
+  const paths: string[] = []
+
+  for (const rel of [...skillFiles()].reverse()) {
+    const dest = `${skill}/${rel}`
+
+    if (removed(join(project, dest), project)) paths.unshift(dest)
+  }
+
+  return { paths }
 }

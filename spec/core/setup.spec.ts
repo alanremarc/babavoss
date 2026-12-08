@@ -85,16 +85,18 @@ describe("skill-only adapter provisioning", () => {
     antigravity: ".agents/skills/baba",
   }
   const words = readFileSync(new URL("../../skill/SKILL.md", import.meta.url), "utf8")
+  const building = readFileSync(new URL("../../skill/references/building.md", import.meta.url), "utf8")
 
   for (const adapter of ADAPTERS) {
     const skill = SKILLS[adapter.name as keyof typeof SKILLS]
 
-    test(`${adapter.name}: installs SKILL.md only (zero hook files), idempotent, and withdraws cleanly`, () => {
+    test(`${adapter.name}: installs skill files only (zero hook files), idempotent, and withdraws cleanly`, () => {
       const set = adapter.provision(project, adapter.defaults)
 
-      expect(set.paths).toEqual([`${skill}/SKILL.md`])
+      expect(set.paths).toEqual([`${skill}/SKILL.md`, `${skill}/references/building.md`])
       expect(readFileSync(join(project, skill, "SKILL.md"), "utf8")).toBe(words)
-      expect(readdirSync(join(project, skill))).toEqual(["SKILL.md"])
+      expect(readFileSync(join(project, skill, "references/building.md"), "utf8")).toBe(building)
+      expect(readdirSync(join(project, skill)).sort()).toEqual(["SKILL.md", "references"])
       expect(existsSync(join(project, ".claude/settings.json"))).toBe(false)
       expect(existsSync(join(project, ".codex/hooks.json"))).toBe(false)
       expect(existsSync(join(project, ".agents/hooks.json"))).toBe(false)
@@ -103,7 +105,7 @@ describe("skill-only adapter provisioning", () => {
 
       // A personal note beside the skill stays when baba's skill goes.
       writeFileSync(join(project, skill, "notes.md"), "mine\n")
-      expect(adapter.withdraw(project).paths).toEqual([`${skill}/SKILL.md`])
+      expect(adapter.withdraw(project).paths).toEqual([`${skill}/SKILL.md`, `${skill}/references/building.md`])
       expect(readdirSync(join(project, skill))).toEqual(["notes.md"])
       expect(adapter.withdraw(project).paths).toEqual([])
     })
@@ -121,7 +123,8 @@ describe("skill-only adapter provisioning", () => {
     antigravity.provision(project, antigravity.defaults)
     expect(antigravity.withdraw(project, { skill: true }).paths).toEqual([])
     expect(existsSync(join(project, ".agents/skills/baba/SKILL.md"))).toBe(true)
-    expect(antigravity.withdraw(project).paths).toEqual([".agents/skills/baba/SKILL.md"])
+    expect(existsSync(join(project, ".agents/skills/baba/references/building.md"))).toBe(true)
+    expect(antigravity.withdraw(project).paths).toEqual([".agents/skills/baba/SKILL.md", ".agents/skills/baba/references/building.md"])
     expect(existsSync(join(project, ".agents"))).toBe(false)
   })
 

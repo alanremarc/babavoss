@@ -40,7 +40,10 @@ test("init makes .baba/ as a package that names the framework and provisions ski
   expect(pack.dependencies).toEqual({ babavoss: `file:${checkout}` })
   expect(pack.scripts.postinstall).toBe("baba provision")
   expect(existsSync(join(baba, "node_modules/babavoss/package.json"))).toBe(true)
-  for (const folder of FOLDERS) expect(readFileSync(skill(folder, "baba"), "utf8")).toBe(readFileSync(join(checkout, "skill/SKILL.md"), "utf8"))
+  for (const folder of FOLDERS) {
+    expect(readFileSync(skill(folder, "baba"), "utf8")).toBe(readFileSync(join(checkout, "skill/SKILL.md"), "utf8"))
+    expect(readFileSync(join(project, folder, "baba/references/building.md"), "utf8")).toBe(readFileSync(join(checkout, "skill/references/building.md"), "utf8"))
+  }
   // Skill-only provisioning writes zero hook files.
   expect(existsSync(join(project, ".claude/settings.json"))).toBe(false)
   expect(existsSync(join(project, ".codex/hooks.json"))).toBe(false)
@@ -238,12 +241,12 @@ test("provision configures Codex's network in config.toml only where asked, and 
   config("{ harnesses: { claude: { enable: false }, codex: { enable: false }, antigravity: { enable: false } } }")
   const withdrawn = run(["provision"])
 
-  expect(withdrawn.out).toContain("withdrew .claude/skills/baba/SKILL.md\nwithdrew .agents/skills/baba/SKILL.md\n")
+  expect(withdrawn.out).toContain("withdrew .claude/skills/baba/SKILL.md\nwithdrew .claude/skills/baba/references/building.md\nwithdrew .agents/skills/baba/SKILL.md\nwithdrew .agents/skills/baba/references/building.md\n")
   expect(existsSync(join(project, ".claude"))).toBe(false)
   expect(existsSync(join(project, ".agents"))).toBe(false)
   expect(run(["provision"]).out).toBe("provisioned .baba/.root\n")
   rmSync(join(baba, "baba.config.ts"))
-  expect(run(["provision"]).out).toContain("provisioned .claude/skills/baba/SKILL.md\nprovisioned .agents/skills/baba/SKILL.md\n")
+  expect(run(["provision"]).out).toContain("provisioned .claude/skills/baba/SKILL.md\nprovisioned .claude/skills/baba/references/building.md\nprovisioned .agents/skills/baba/SKILL.md\nprovisioned .agents/skills/baba/references/building.md\n")
 })
 
 test("baba start runs the shell with single-owner floor control and pull diffs", async () => {
