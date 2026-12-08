@@ -1,7 +1,7 @@
 #!/bin/sh
 // 2>/dev/null; exec bun --loader :ts "$0" --word "${0##*/}" "$@"
 // The standalone session client, copied into the home’s bin or beside Bun; no root code or framework imports.
-import { readFileSync, mkdirSync, writeFileSync, renameSync, openSync, closeSync, statSync, realpathSync } from "node:fs"
+import { existsSync, readFileSync, mkdirSync, writeFileSync, renameSync, openSync, closeSync, statSync, realpathSync } from "node:fs"
 import { homedir } from "node:os"
 import { basename, dirname, join, relative, resolve } from "node:path"
 import { spawn, spawnSync } from "node:child_process"
@@ -33,7 +33,7 @@ export function apart(command: string, args: string[], env: NodeJS.ProcessEnv = 
   return scoped ? ["systemd-run", [...scope, command, ...args]] : [command, args]
 }
 
-export const VERSION = 26
+export const VERSION = 27
 export const SERVICE_HEADER = "babavoss-service"
 export const ACTOR_HEADER = "babavoss-actor"
 export const PROBE_HEADER = "babavoss-probe"
@@ -139,7 +139,7 @@ const argument = (value: string) => (/^[\w.,:/@+-]+$/.test(value) ? value : JSON
  * the same handle changed the same, each change as the present tells it; each refusal with its inputs and its reason;
  * where the program ended at a refusal, that no call after it was made; and the latest floor steering line, once.
  */
-export function summed(calls: Answered[], stopped = false): string {
+export function summed(calls: Answered[], stopped = false, released = false): string {
   const groups = new Map<string, { handle: string; changed: string; paths: string[] }>()
   const refusals: string[] = []
   let lastSteer: string | undefined
@@ -166,7 +166,7 @@ export function summed(calls: Answered[], stopped = false): string {
     ...[...groups.values()].map((g) => `${together(g.paths)} ${g.handle}${g.paths.length > 1 ? ` ×${g.paths.length}` : ""}: ${g.changed}`),
     ...refusals,
     ...(stopped ? ["the refusal ended the program: no call after it was made"] : []),
-    ...(lastSteer ? [lastSteer] : []),
+    ...(!released && lastSteer ? [lastSteer] : []),
   ].join("\n")
 }
 
@@ -211,6 +211,7 @@ NAME PATH or bv NAME PATH — each root has its own command when its name is fre
 bv                         list open roots and their commands
 NAME PATH                  read a view: demo /notes (or bv demo /notes)
 NAME PATH HANDLE name=value  call: demo / add text=Pharmacy; text=@- reads standard input, text=@./note.md a file
+NAME --done PATH HANDLE …  one-shot call or -e program that releases tab ownership when finished
 NAME done [PATH]           release your ownership of PATH (or all tabs you hold)
 NAME resume [PATH]         resume working on PATH after the person took control (ask the person first)
 bv NAME PATH               select a root: bv demo /notes
@@ -253,6 +254,29 @@ export async function bv(argv: string[], selected?: string, command = "bv"): Pro
     const roots = load<Record<string, OpenRoot>>(file) ?? {}
     const names = Object.keys(roots)
 
+    // Cold-start auto-open: when invoked via PROJECT/.baba/.state/bin/baba in an unregistered session, open `.baba/` directly.
+    if ((!names.length || (selected && !roots[selected])) && process.env.BABAVOSS_AUTO_OPEN !== "1" && args[0] !== "sleep" && args[0] !== "close") {
+      const home = process.env.BABAVOSS_HOME
+
+      if (home && basename(home) === ".state" && basename(dirname(home)) === ".baba") {
+        const babaDir = dirname(home)
+        const candidates = [
+          join(babaDir, "node_modules/babavoss/framework/shell/scripts/open.ts"),
+          join(dirname(babaDir), "framework/shell/scripts/open.ts"),
+        ]
+        const entry = candidates.find((p) => existsSync(p))
+
+        if (entry) {
+          const started = spawnSync(process.execPath, [entry, ...argv], {
+            stdio: "inherit",
+            env: { ...process.env, BABAVOSS_AUTO_OPEN: "1" },
+          })
+
+          return started.status ?? 1
+        }
+      }
+    }
+
     if (!names.length) {
       console.log("nothing is open in this session; open a root through its skill")
 
@@ -280,6 +304,12 @@ export async function bv(argv: string[], selected?: string, command = "bv"): Pro
 
     if (!root) throw new SyntaxError(`root ${name} is not open in this session`)
     command = root.command ?? `bv ${name}`
+    // Optional `--done` releases tab ownership immediately after a single call or `-e` batch finishes.
+    const doneIdx = args.indexOf("--done")
+    const evalIdx = args.indexOf("-e")
+    const doneAfter = doneIdx !== -1 && (evalIdx === -1 || doneIdx < evalIdx)
+
+    if (doneAfter) args.splice(doneIdx, 1)
     // A path before -e is the base the program's relative paths are under: `baba /queue -e -`.
     const base = args[1] === "-e" && args[0]?.startsWith("/") ? under("/", args.shift()) : "/"
     const [path, handle, ...values] = args
@@ -337,7 +367,7 @@ export async function bv(argv: string[], selected?: string, command = "bv"): Pro
           inputs[value.slice(0, at)] = text === "@-" ? (stdin ??= readFileSync(0, "utf8")) : FILE_ARG.test(text) ? fileArg(text.slice(1)) : text
         }
         method = "POST"
-        body = JSON.stringify({ handle, args: inputs })
+        body = JSON.stringify({ handle, args: inputs, ...(doneAfter && { done: true }) })
       }
     }
     type Endpoint = { port: number; token: string; dir: string; pid: number; instance?: string; closing?: number }
@@ -608,7 +638,10 @@ export async function bv(argv: string[], selected?: string, command = "bv"): Pro
 
       const stopped = failed instanceof Refused
 
-      if (calls.length) console.log(summed(calls, stopped))
+      if (doneAfter && calls.some((c) => c.refused === undefined)) {
+        await request("/_/owner", "POST", JSON.stringify({ do: "done", path: base })).then((r) => r.body?.cancel()).catch(() => {})
+      }
+      if (calls.length) console.log(summed(calls, stopped, doneAfter))
       if (failed !== undefined && !stopped) {
         const why = failed instanceof Error ? failed.message : String(failed)
         // A program given as a word that does not parse was likely cut by a quote inside it, the shell's taking it.

@@ -178,6 +178,27 @@ it("supports done and resume CLI verbs with single-owner floor control", async (
   expect(resumed.out).toContain("resumed /")
   expect(resumed.out).toContain("person took over")
   expect(s.run(["done"]).out).toContain("done")
+
+  // One-shot `--done` on a single call and `-e` program releases ownership without a steering footer.
+  const oneShot = s.run(["--done", "/", "add", "text=quick"])
+
+  expect(oneShot.status).toBe(0)
+  expect(oneShot.out).toContain("quick")
+  expect(oneShot.out).not.toContain("baba: you hold")
+
+  const batch = s.run(["--done", "-e", 'await call("/", "add", { text: "batch1" }); await call("/", "add", { text: "batch2" })'])
+
+  expect(batch.status).toBe(0)
+  expect(batch.out).toContain("2 calls done")
+  expect(batch.out).not.toContain("baba: you hold")
+  // Person can edit immediately without TAKE_HEADER because `--done` already released ownership.
+  const free = await fetch(`http://127.0.0.1:${e.port}/`, {
+    method: "POST",
+    headers: { accept: "application/json", [SERVICE_HEADER]: e.token },
+    body: JSON.stringify({ handle: "add", args: { text: "person free" } }),
+  })
+
+  expect(free.status).toBe(200)
 })
 it("sleep then call, at once, wakes the runtime at the address the session had, so nothing is announced; close is sleep's old name", async () => {
   const s = setup()

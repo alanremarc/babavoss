@@ -43,7 +43,8 @@ export const whoOf = (cause: Cause | undefined, actor: string): string | undefin
   !cause ? undefined : !cause.call ? "surface" : cause.actor === actor ? "you" : isPerson(cause.actor) ? "person" : cause.actor
 
 /** A view as the agent reads it at `path`: the present whole at `/`, any other path whole relative to it; handles as commands. */
-export const textView = (view: Json | undefined, path: string, command: string): string[] => whole(view, { command, path })
+export const textView = (view: Json | undefined, path: string, command: string, unchanged?: ReadonlySet<string>): string[] =>
+  whole(view, { command, path, ...(unchanged?.size && { unchanged }) })
 
 /**
  * The agent's pull-based text session: keeps the present `/` as the agent last saw it alongside who changed each fact
@@ -68,6 +69,17 @@ export function textSession<M>(running: Running<M>, dir: string, actor: string, 
   const kept = readJsonFile<{ by?: Record<string, string[]> }>(byFile)
   const by = new Map<string, Set<string>>(Object.entries(kept?.by ?? {}).map(([k, w]) => [k, new Set(w)]))
   const keep = () => writeJsonFile(byFile, { by: Object.fromEntries([...by].map(([k, w]) => [k, [...w]])) }, { own: true })
+  const printedTabs = new Map<string, string>()
+  const readTabs = (v: Json | undefined) =>
+    v && typeof v === "object" && !Array.isArray(v) && Array.isArray((v as { tabs?: unknown }).tabs)
+      ? ((v as { tabs: { at?: string; n?: number }[] }).tabs)
+      : []
+  const rememberPrinted = (now: Json | undefined) => {
+    printedTabs.clear()
+    for (const tab of readTabs(now)) {
+      if (typeof tab.at === "string") printedTabs.set(`${tab.at} ${tab.n ?? ""}`, JSON.stringify(tab))
+    }
+  }
   let acts = 0
 
   running.subscribe(() => {
@@ -114,7 +126,8 @@ export function textSession<M>(running: Running<M>, dir: string, actor: string, 
   }
   const head = (change: Change) => `changed by ${names(whose(change)!)}:`
 
-  const since = (now: Json | undefined): Change[] => (before === undefined ? [] : diff(before, now, { command }).filter(external))
+  const since = (now: Json | undefined, extra: { actions?: false } = {}): Change[] =>
+    before === undefined ? [] : diff(before, now, { command, ...extra }).filter(external)
 
   const seen = (now: Json | undefined) => {
     if (now !== undefined) writeJsonFile(file, now, { own: true })
@@ -132,19 +145,32 @@ export function textSession<M>(running: Running<M>, dir: string, actor: string, 
     waiting: () => acts,
     /** Non-agent changes at `/` since the agent last saw it. */
     changed: () => since(root()),
+    /** Tab paths in `/` identical to what the last `/` read already printed in full (collapsed to 1 line on repeat `/` reads). */
+    unchangedTabs(): Set<string> {
+      const result = new Set<string>()
+
+      if (!printedTabs.size) return result
+      for (const tab of readTabs(root())) {
+        if (typeof tab.at !== "string") continue
+        if (printedTabs.get(`${tab.at} ${tab.n ?? ""}`) === JSON.stringify(tab)) result.add(tab.at)
+      }
+
+      return result
+    },
     /** Marks the current `/` as seen (baseline for future diffs). */
     seen: () => seen(root()),
     /**
      * Pulls the net diff of non-agent changes at `/` since the last read, advances the baseline, and returns either:
-     * - `[...diffLines, ...lines]` when `lines` is given (e.g. a read of `/`), or
-     * - `diffLines` alone (e.g. `wait` or `resume`).
+     * - `[...diffLines, ...lines]` when `lines` is given (omitting redundant `actions:` diffs since the view follows), or
+     * - `diffLines` alone (e.g. `wait` or `resume`, keeping newly offered `actions:`).
      */
     pull(lines: string[] = []): string[] {
       const now = root()
-      const changes = since(now)
+      const changes = since(now, lines.length > 0 ? { actions: false } : {})
       const diffLines = changes.length ? tell(changes, head) : []
 
       seen(now)
+      if (lines.length > 0) rememberPrinted(now)
 
       return [...diffLines, ...lines]
     },
@@ -154,7 +180,7 @@ export function textSession<M>(running: Running<M>, dir: string, actor: string, 
      */
     pullTab(path: string, lines: string[]): string[] {
       const now = root()
-      const changes = since(now)
+      const changes = since(now, lines.length > 0 ? { actions: false } : {})
 
       if (!changes.length) return lines
 

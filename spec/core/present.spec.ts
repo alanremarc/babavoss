@@ -80,7 +80,7 @@ describe("whole", () => {
       "  add title=line",
     ])
   })
-  it("says each open tab under one heading, its facts relative to it, then its actions with their commands: its own, and its rows' as one pattern", () => {
+  it("says each open tab under one heading, its facts relative to it, then its actions with their commands; root tab handles fold into / actions", () => {
     const text = whole(root([issue(1)]), say)
 
     expect(text).toEqual([
@@ -88,6 +88,7 @@ describe("whole", () => {
       'surfaces: name\tdescription\n"queue"\t"Track the work"',
       "actions: baba / ACTION name=value…",
       '  open surface="queue"   in a new tab',
+      "  close n=3   its state is dropped",
       "",
       '/tabs/3 queue "Queue"',
       `how: ${JSON.stringify(HOW)}`,
@@ -99,21 +100,25 @@ describe("whole", () => {
       "actions: baba /tabs/3/issues/N ACTION n=N name=value…",
       "  note text=line",
       "  done   its work is merged into main",
-      "actions: baba / ACTION name=value…",
-      "  close n=3   its state is dropped",
     ])
+
+    // Two tabs fold per-tab `close` into a single `close n=N` under `/` actions; unchanged tabs collapse to 1 line.
+    const one = (root([issue(1)]) as { tabs: Record<string, Json>[] }).tabs[0]!
+    const two = { ...one, at: "/tabs/4", n: 4, close: handle("close", "its state is dropped", { n: 4 }) }
+    const multi = whole({ ...(root([issue(1)]) as Record<string, Json>), tabs: [one, two] }, { ...say, unchanged: new Set(["/tabs/4"]) })
+
+    expect(multi).toContain("  close n=N   its state is dropped")
+    expect(multi).toContain('/tabs/4 queue "Queue" — unchanged; read /tabs/4')
   })
   it("leaves detail out, a list's rows and a fact, and says in one line how much there is and where it is read", () => {
     const view = root([issue(1), detail(issue(2, "done", { note: "merged" })), detail(issue(3, "done"))], { tokens: detail(1200) })
 
     const text = whole({ ...(view as Record<string, Json>), tabs: [{ ...(view as { tabs: Record<string, Json>[] }).tabs[0]!, actions: [] }] }, say)
 
-    expect(text.slice(-5)).toEqual([
+    expect(text.slice(-3)).toEqual([
       "free: [1, 2]",
       'issues: at\tn\ttitle\tstatus\n"/tabs/3/issues/1"\t1\t"Issue 1"\t"backlog"',
       "+2 more in issues, tokens in detail; read /tabs/3",
-      "actions: baba / ACTION name=value…",
-      "  close n=3   its state is dropped",
     ])
     expect(whole({ count: detail(3), name: "x" }, { ...say, path: "/tabs/1" })).toEqual(['name: "x"', "+count in detail; read /tabs/1"])
   })

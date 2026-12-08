@@ -367,7 +367,8 @@ export function door<M>(running: Running<M>, options: DoorOptions): Door {
 
           const view = running.read(path, actorText) ?? factAt(path)
           const open = path === "/" && url.searchParams.has("open")
-          const lines = view === undefined ? [running.absent(path)] : textView(view, path, command)
+          const unchanged = path === "/" && !open ? text.unchangedTabs() : undefined
+          const lines = view === undefined ? [running.absent(path)] : textView(view, path, command, unchanged)
           const use = path !== "/" ? [] : open ? (options.opened?.() ?? [`${options.about?.root} ${options.about?.version}`]) : (options.opened?.().slice(1) ?? [])
           const bodyLines =
             view === undefined
@@ -403,9 +404,16 @@ export function door<M>(running: Running<M>, options: DoorOptions): Door {
           for (const stream of streams) stream.write(`event: call\ndata: ${JSON.stringify(heard)}\n\n`)
           if (answer.outcome === "refused") return reply(409, told(`refused: ${answer.reason}`))
 
+          const diffLines = text.diff(before, answer.view, path)
+
+          if (call.done === true) {
+            floor.agentDone(slot)
+
+            return reply(200, told((diffLines.length ? diffLines : ["nothing changed"]).join("\n")))
+          }
+
           const acquired = floor.agentWrite(slot, actorText)
           const steer = "steer" in acquired && acquired.steer ? [acquired.steer] : []
-          const diffLines = text.diff(before, answer.view, path)
           const result = [...(diffLines.length ? diffLines : ["nothing changed"]), ...steer].join("\n")
 
           return reply(200, told(result))

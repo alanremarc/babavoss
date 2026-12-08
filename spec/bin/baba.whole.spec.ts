@@ -253,7 +253,8 @@ test("baba start runs the shell with single-owner floor control and pull diffs",
 
   expect(run(["new", "desk"]).status).toBe(0)
   try {
-    const started = spawnSync(process.execPath, [join(checkout, "bin/baba.ts"), "start"], { cwd: baba, encoding: "utf8", env })
+    // Cold-start auto-open: `.baba/.state/bin/baba /` works on the very first call in a brand-new session without `baba start`.
+    const started = call("/")
 
     expect(started.status, started.stderr).toBe(0)
     const page = new URL(/page: (http:\/\/\S+)/.exec(started.stdout)![1]!)

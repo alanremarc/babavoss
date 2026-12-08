@@ -21,7 +21,15 @@ const CUT = 100
  * How handles are said: as the command that calls them at `path`; without a command, as their name and arguments. `opened`:
  * a tab the change opens is told whole, as the answer to the agent's own call that opened it; otherwise in one line.
  */
-export type Say = { command?: string; path?: string; opened?: "whole" }
+export type Say = {
+  command?: string
+  path?: string
+  opened?: "whole"
+  /** When false, omits action-offer diffs (used when a full view with all current actions immediately follows). */
+  actions?: false
+  /** Tab paths unchanged since the agent's last `/` read, collapsed to a 1-line pointer on subsequent `/` reads. */
+  unchanged?: ReadonlySet<string>
+}
 /**
  * One change: its line or lines; the keys of `entries` it covers, for who made it; where it is read whole; its tab's
  * heading; and `whole`, a tab told whole, never cut.
@@ -341,12 +349,16 @@ function told(value: Json | undefined, say: Say, where: string, label = "", out:
  * for each path they are offered at, its own and a pattern for its rows', each with its command, so acting needs no read;
  * then the root's handles its row offers, as the tab's close, in a block of their own.
  */
-function tabLines(tab: Tab, say: Say): string[] {
+function tabLines(tab: Tab, say: Say, skipTabHandles = false): string[] {
   const out: string[] = []
   const acts: Act[] = []
   const gather = say.command === undefined ? undefined : acts
 
-  for (const [k, v] of Object.entries(tab)) if (!SAID.has(k) && v !== undefined) said(revealed(v), say, k, out, gather)
+  for (const [k, v] of Object.entries(tab)) {
+    if (SAID.has(k) || v === undefined) continue
+    if (skipTabHandles && isHandle(v)) continue
+    said(revealed(v), say, k, out, gather)
+  }
   if (tab.facts !== undefined) told(tab.facts, say, tab.at, "", out)
   if (isOffered(tab.actions))
     for (const at of tab.actions)
@@ -360,15 +372,40 @@ function tabLines(tab: Tab, say: Say): string[] {
 const ownNames = (tab: Tab) => (isOffered(tab.actions) ? (tab.actions.find((a) => a.at === tab.at)?.offers.map((o) => o.name) ?? []) : [])
 
 /**
- * The present whole: the root's own facts, then each open tab under its heading. A view not shaped as the shell's is told
- * as it is. Detail is left out, and how much of it there is said in one line with where to read it.
+ * The present whole: the root's own facts (with per-tab root handles such as `close` folded once into `/` actions),
+ * then each open tab under its heading (collapsed to 1 line where listed in `say.unchanged`). A view not shaped as the
+ * shell's is told as it is. Detail is left out, and how much of it there is said in one line with where to read it.
  */
 export function whole(view: Json | undefined, say: Say = {}): string[] {
   const tabs = tabsOf(view)
 
   if (!tabs) return told(view, say, say.path ?? "/")
 
-  return [...told(own(view as Row), say, "/"), ...tabs.flatMap((tab) => ["", heading(tab), ...tabLines(tab, say)])]
+  const h = hid()
+  const out: string[] = []
+  const acts: Act[] = []
+  const gather = say.command === undefined ? undefined : acts
+
+  said(hidden(own(view as Row), h), say, "", out, gather)
+  if (h.rows.size || h.facts.length) out.push(`+${counted(h)}; read /`)
+  if (gather && tabs.length) {
+    const handleKeys = [...new Set(tabs.flatMap((tab) => Object.keys(tab).filter((k) => !SAID.has(k) && isHandle(tab[k]))))]
+
+    for (const k of handleKeys) {
+      const shared = column(tabs, k, say)
+
+      if (shared) acts.push(shared)
+      else for (const tab of tabs) if (isHandle(tab[k])) acts.push(act(tab[k] as Handle))
+    }
+  }
+  out.push(...block(acts, say))
+
+  return [
+    ...out,
+    ...tabs.flatMap((tab) =>
+      say.unchanged?.has(tab.at) ? ["", `${heading(tab)} — unchanged; read ${tab.at}`] : ["", heading(tab), ...tabLines(tab, say, gather !== undefined)]
+    ),
+  ]
 }
 
 /** The identity of a list's rows across its versions: the first of IDENTITY that every row has, as a scalar, unique in each. */
@@ -644,6 +681,8 @@ function tabsChanged(a: Tab[], b: Tab[], say: Say, out: Change[]): Change[] {
     for (const k of [...Object.keys(t), ...Object.keys(old).filter((k) => !Object.hasOwn(t, k))]) {
       if (k === "facts" || same(old[k], t[k])) continue
       if (k === "actions" && isOffered(old[k]) && isOffered(t[k])) {
+        if (say.actions === false) continue
+
         const was = old[k] as Offered[]
 
         for (const place of t[k] as Offered[]) {

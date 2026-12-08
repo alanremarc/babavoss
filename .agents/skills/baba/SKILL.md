@@ -10,13 +10,14 @@ Baba Voss is a live, turn-based visual board shared between the person (in the b
 
 ## Operating a board
 
-Run `.baba/.state/bin/baba` from the project directory (or `bun run baba start` from `.baba/` if no runtime is open yet):
+Run `.baba/.state/bin/baba` from the project directory — it automatically starts the session runtime on first call:
 
 ```sh
 .baba/.state/bin/baba /                                  # read the shell root, open tabs, and any net diff of person changes since your last read
 .baba/.state/bin/baba / open surface=NAME                # open a surface in a tab
 .baba/.state/bin/baba /NAME                              # read a tab's view (prepends any person changes in that tab)
-.baba/.state/bin/baba /NAME HANDLE arg=value             # call an action on that tab
+.baba/.state/bin/baba --done /NAME HANDLE arg=value      # one-shot action: acquires, writes, and releases ownership in one call
+.baba/.state/bin/baba /NAME HANDLE arg=value             # multi-step action: acquires and holds ownership until `done`
 .baba/.state/bin/baba done /NAME                         # release your ownership of /NAME
 .baba/.state/bin/baba resume /NAME                       # resume /NAME after the person took control (ask the person first)
 .baba/.state/bin/baba / show at=/NAME/items/3            # bring a tab or route to the front for the person
@@ -26,10 +27,10 @@ Run `.baba/.state/bin/baba` from the project directory (or `bun run baba start` 
 
 Each open tab has **one owner at a time** (`person` or `agent`) on one live state:
 
-- **Lazy acquire:** Your first mutating call to a tab acquires ownership of it. Every command response appends a 1-line reminder (`baba: you hold /NAME (...) — run \`... done\` when finished`).
-- **Finish cleanly:** Run `.baba/.state/bin/baba done /NAME` (or `baba done` for all held tabs) once your edits are complete. That releases the tab back to the person.
+- **One-shot edits & batches:** Pass `--done` (`baba --done /NAME HANDLE ...` or `baba --done /NAME -e - <<'EOF'`) to release ownership automatically at the end of that call — no extra `done` round-trip needed.
+- **Multi-step turns:** Calling without `--done` lazily acquires ownership and appends a 1-line reminder (`baba: you hold /NAME (...) — run \`... done\` when finished`). Run `.baba/.state/bin/baba done /NAME` (or `baba done` for all held tabs) once finished.
 - **When the person takes control:** If the person starts editing a tab you hold and confirms taking control, your next read or write on that tab is refused with: `the person took control of /NAME: stop working on this surface and ask the person when to continue`. **Stop touching that tab and ask the person.** Once they tell you to continue, run `.baba/.state/bin/baba resume /NAME` to receive their net diff and continue.
-- **Batches:** For more than a few calls, run a program: `.baba/.state/bin/baba /NAME -e - <<'EOF'` with `await read(path)`, `await call(path, handle, args)`, and `print(...)`.
+- **Batches:** For more than a few calls, run a program: `.baba/.state/bin/baba --done /NAME -e - <<'EOF'` with `await read(path)`, `await call(path, handle, args)`, and `print(...)`.
 
 ---
 

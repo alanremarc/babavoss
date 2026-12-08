@@ -316,6 +316,36 @@ it("keeps detail out of the present at /, counted in one line with where to read
   expect(pulled).toContain("detail changed: tokens in detail; read /board")
 })
 
+it("supports one-shot done on a call, collapses unchanged tabs on repeat / reads, and omits duplicate actions in pulled diffs", async () => {
+  const { request } = await started()
+
+  await request("/", { handle: "open", args: { surface: "counter" } })
+  await request("/", { handle: "open", args: { surface: "board" } })
+  // One-shot done releases ownership immediately without a steering line.
+  const oneShot = await request("/counter", { handle: "bump", args: { by: "2" }, done: true })
+
+  expect(oneShot).toContain("n: 0 → 2")
+  expect(oneShot).not.toContain("baba: you hold")
+  expect(JSON.parse(await request("/_/owners", undefined, true))).toEqual({})
+
+  // First `/` read prints both tabs full; person then edits only /board.
+  const firstRoot = await request("/")
+
+  expect(firstRoot).toContain("  close n=N   ")
+  expect(firstRoot).toContain("n: 2")
+  await request("/board", { handle: "add", args: { title: "ship it" } }, true)
+
+  // Second `/` read collapses unchanged /counter and omits redundant actions: inside the diff header.
+  const secondRoot = await request("/")
+
+  expect(secondRoot).toContain('/counter "Counter" (tab 1) — unchanged; read /counter')
+  expect(secondRoot).toContain("changed by the person:")
+  expect(secondRoot).toContain('+ /board/items/1: n 1, title "ship it", done false')
+  const diffSection = secondRoot.split('title: "baba"')[0]!
+
+  expect(diffSection).not.toContain("actions:")
+})
+
 it("answers a call by its outcome alone and reads one fact of a view by its path", async () => {
   const { request } = await started()
 
