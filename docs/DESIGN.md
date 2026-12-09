@@ -96,7 +96,7 @@ present    The shell at /: every open tab's facts and actions, each with its com
 What the shell offers, it offers twice: on the page for the person, in the present for the agent.
 
 ```text
-home            the trailing `+` on the rail: a desktop of the surfaces, or the project's own home.tsx
+home            the trailing `+` on the rail: a fixed built-in desktop listing the project's surfaces
 turn            per-tab activity indicator: a pulsating corner dot and 1s action bubble on background tabs naming the
                 action, disappearing immediately on tab select
 addresses       every place has a link, a tab by its surface's name, and the agent can bring it to the front with `show`
@@ -130,9 +130,8 @@ present      whole + net diff of non-agent changes + gen    what it changed + ge
 ```text
 baba       The command the agent reads and acts with, one call at a time or as one program of many, answered by one
            summary.
-skill      The words that teach the agent `baba`, provisioned in the harness's project skill folder — no hooks.
-adapter    The one place that knows a harness: how to set up its skill (and optional sandbox config), start a session
-           in it, and read its stream.
+skill      The words that teach the agent `baba`, synced on install into `.claude/skills/baba` and `.agents/skills/baba` — no hooks.
+adapter    The one place that knows a harness's runner: how to start a headless session in it and read its stream.
 wake       Every request wakes the runtime with a strength: the agent's command and the person's action strongly, half
            an hour; a visible page with an open stream keeps it awake while watched. It sleeps, its state kept, once the
            furthest lease is spent and nothing runs, or at once when the agent says `sleep`. Any command wakes it; the
@@ -148,11 +147,10 @@ wake       Every request wakes the runtime with a strength: the agent's command 
    │   │   ├─ src/surface.ts      the surface
    │   │   ├─ ui/index.tsx        its ui
    │   │   └─ spec/               its rules
-   │   ├─ baba.config.ts          which harnesses are set up, named when it is made, and how; the project's title
-   │   └─ .state/                 what sessions keep, ignored by git: each tab's state and log, closed tabs read only,
-   │                              cleared by a rolling window; the command; a copy of any file baba changed
-   └─ .claude/ · .codex/ · .agents/ …  the harnesses named when .baba/ was made, each set up with baba's skill (and
-                                       optional `.codex/config.toml` loopback network access), with no hook files
+   │   ├─ baba.config.ts          optional: the project's title and dev mode
+   │   └─ .state/                 what sessions keep, ignored by git: each tab's state, generation and log, closed tabs
+   │                              read only, cleared by a rolling window
+   └─ .claude/skills/baba · .agents/skills/baba   synced automatically from the installed package version, with no hook files
 
 ```
 
