@@ -19,9 +19,10 @@ import {
   SmartphoneIcon,
   SparklesIcon,
   SwatchBookIcon,
+  TableIcon,
   WorkflowIcon,
 } from "lucide-react"
-import { Button, cn, Frame, Header, Sidebar, Toolbar, useSidebar } from "babavoss/kit/index.ts"
+import { cn, Frame, Header, Sidebar, Switch, Toolbar } from "babavoss/kit/index.ts"
 import { useLive, useTab } from "babavoss/shell/ui/index.tsx"
 import {
   CONTENT_LAYOUTS,
@@ -61,6 +62,7 @@ const SIDEBAR_ICONS: Record<SidebarId, ComponentType<{ className?: string }>> = 
 const CONTENT_ICONS: Record<ContentId, ComponentType<{ className?: string }>> = {
   prose: FileTextIcon,
   list: ListIcon,
+  table: TableIcon,
   split: Columns2Icon,
   stage: FrameIcon,
   grid: LayoutGridIcon,
@@ -79,7 +81,6 @@ function focusedSpecOf(view: RootView): LayoutSpec {
 export default function Guide() {
   const { view } = useLive<RootView>("/")
   const { address, call } = useTab()
-  const composer = useSidebar("guide-composer", 720, true)
 
   if (!view) return null
 
@@ -213,24 +214,18 @@ export default function Guide() {
         )}
 
         {view.focusedSlot === "header" && (
-          <div className="mt-1 flex items-center justify-between gap-2 border-t border-border/60 pt-2 text-meta">
-            <span className="text-muted-foreground">Sub-page breadcrumb</span>
-            <Button variant={view.headerDrill ? "secondary" : "outline"} size="xs" onClick={() => setOption("headerDrill", String(!view.headerDrill))}>
-              {view.headerDrill ? "Drilled in" : "Root title"}
-            </Button>
+          <div className="mt-1 border-t border-border/60 pt-2">
+            <Sidebar.Field label="Sub-page breadcrumb">
+              <Switch checked={view.headerDrill} onCheckedChange={(next) => setOption("headerDrill", String(next))} />
+            </Sidebar.Field>
           </div>
         )}
 
         {view.focusedSlot === "toolbar" && (
-          <div className="mt-1 flex items-center justify-between gap-2 border-t border-border/60 pt-2 text-meta">
-            <span className="text-muted-foreground">Selection actions</span>
-            <Button
-              variant={view.toolbarSelected ? "secondary" : "outline"}
-              size="xs"
-              onClick={() => setOption("toolbarSelected", String(!view.toolbarSelected))}
-            >
-              {view.toolbarSelected ? "Shown" : "Hidden"}
-            </Button>
+          <div className="mt-1 border-t border-border/60 pt-2">
+            <Sidebar.Field label="Selection actions">
+              <Switch checked={view.toolbarSelected} onCheckedChange={(next) => setOption("toolbarSelected", String(next))} />
+            </Sidebar.Field>
           </div>
         )}
 
@@ -265,12 +260,8 @@ export default function Guide() {
 
   return (
     <Frame.Split
-      containerRef={composer.ref}
-      narrow={composer.narrow}
-      open={composer.open}
-      onToggle={composer.toggle}
-      onClose={composer.close}
-      storageKey={composer.storageKey}
+      id="guide-composer"
+      below={720}
       side="right"
       defaultSize="30%"
       minSize="22%"

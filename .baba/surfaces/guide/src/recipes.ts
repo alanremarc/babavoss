@@ -3,7 +3,7 @@
 // `toolbar/*`) defines layouts that fill those slots. Every entry specifies Good at, Bad at, and its Contract.
 export type FrameId = "split" | "canvas" | "sheet"
 export type SidebarId = "tree" | "inspector" | "list"
-export type ContentId = "prose" | "list" | "split" | "stage" | "grid"
+export type ContentId = "prose" | "list" | "table" | "split" | "stage" | "grid"
 export type SlotId = "sidebar" | "panel" | "header" | "content" | "stage" | "toolbar"
 
 export type LayoutSpec = {
@@ -109,8 +109,18 @@ export const CONTENT_LAYOUTS: readonly (LayoutSpec & { readonly id: ContentId })
     title: "List",
     summary: "Edge-to-edge dense hairline rows with status, tabular meta, hover actions, and drill-down.",
     goodAt: "Checks, runs, issues, queues, and filterable inventories where rows are scanned quickly and drilled into.",
-    badAt: "Visual thumbnail comparison (use content/grid) or long-form reading (use content/prose).",
+    badAt: "Multi-column structured comparisons (use content/table), visual thumbnails (use content/grid), or long-form reading (use content/prose).",
     contract: "Contains Content.Row entries separated by divide-y hairlines. Row quick actions hide until group-hover / focus-visible; counts & timings use font-mono tabular-nums; clicking a drillable row opens a sub-page with Header.Crumb.",
+  },
+  {
+    id: "table",
+    key: "content/table",
+    symbol: "Content.Table",
+    title: "Table",
+    summary: "Multi-column hairline table with sticky sortable headers and narrow-pane column priority.",
+    goodAt: "Benchmarks, DB rows, HTTP requests, audit matrices, and records compared across multiple typed columns.",
+    badAt: "Single-title feeds without real columns (use content/list) or visual galleries (use content/grid).",
+    contract: "Sticky header row, clickable column sort, tabular-nums alignment, and a strict 420px contract: columns marked priority=\"secondary\" hide cleanly below 640px so narrow sidekicks stay legible without horizontal-scroll soup.",
   },
   {
     id: "split",

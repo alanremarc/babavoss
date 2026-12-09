@@ -1,6 +1,6 @@
 // The Canvas tab (`frame/split` = `sidebar/tree` + `header/bar` + `content/stage`): tracked and local HTML files.
 import { FileCode2Icon, LayoutTemplateIcon } from "lucide-react"
-import { Alert, AlertDescription, Content, Frame, Header, Sidebar, useSidebar } from "babavoss/kit/index.ts"
+import { Content, Frame, Header, Sidebar } from "babavoss/kit/index.ts"
 import { useConventions, useLive, useShell, useTab } from "babavoss/shell/ui/index.tsx"
 import { useEffect, useRef } from "react"
 import { documentOf, frameSandbox } from "../document.ts"
@@ -101,10 +101,22 @@ function Document({ row, section }: { row: Row; section?: string }) {
       clearTimeout(pending)
       pending = setTimeout(() => {
         if (document.visibilityState !== "visible" || !el.clientWidth || !el.clientHeight) return
-        void call("/viewport", "viewport", {
-          width: Math.min(el.clientWidth, 3840), height: Math.min(el.clientHeight, 2400), mode,
-          scale: Math.round(scale * 100), reduced, theme, hue, tint, vivid,
-        }).catch(() => {})
+        void call(
+          "/viewport",
+          "viewport",
+          {
+            width: Math.min(el.clientWidth, 3840),
+            height: Math.min(el.clientHeight, 2400),
+            mode,
+            scale: Math.round(scale * 100),
+            reduced,
+            theme,
+            hue,
+            tint,
+            vivid,
+          },
+          { quiet: true },
+        ).catch(() => {})
       }, 120)
     }
     const observer = new ResizeObserver(measure)
@@ -120,15 +132,7 @@ function Document({ row, section }: { row: Row; section?: string }) {
     }
   }, [active, call, ready, section, mode, scale, reduced, theme, hue, tint, vivid])
 
-  if (error) {
-    return (
-      <div className="p-4">
-        <Alert variant="destructive">
-          <AlertDescription>{error}</AlertDescription>
-        </Alert>
-      </div>
-    )
-  }
+  if (error) return <Content.Error title="Could not load canvas" message={error} />
   if (!view) return null
 
   return (
@@ -148,15 +152,10 @@ export default function Canvas() {
   const { view, error } = useLive<{ canvases: Row[]; broken?: string }>("/")
   const { address, route, navigate } = useTab()
   const { side } = useConventions()
-  const sidebar = useSidebar("canvas", 640)
   const rows = view?.canvases ?? []
   const selected = rows.find((row) => route === row.at || route.startsWith(`${row.at}/sections/`)) ?? rows[0]
   const section = selected && route.startsWith(`${selected.at}/sections/`) ? route.slice(selected.at.length + "/sections/".length) : undefined
   const uri = selected ? `${address}${section ? `${selected.at}/sections/${section}` : selected.at}` : address
-  const pick = (at: string) => {
-    navigate(at)
-    sidebar.close()
-  }
 
   const tree = (
     <Sidebar.Tree label="Canvases tree">
@@ -174,7 +173,7 @@ export default function Canvas() {
             storageKey={`canvas.${source}`}
             count={group.length}
           >
-            <FolderBranches node={root} depth={1} selectedAt={selected?.at} onPick={pick} />
+            <FolderBranches node={root} depth={1} selectedAt={selected?.at} onPick={navigate} />
           </Sidebar.Group>
         )
       })}
@@ -183,12 +182,7 @@ export default function Canvas() {
 
   return (
     <Frame.Split
-      containerRef={sidebar.ref}
-      narrow={sidebar.narrow}
-      open={sidebar.open}
-      onToggle={sidebar.toggle}
-      onClose={sidebar.close}
-      storageKey={sidebar.storageKey}
+      id="canvas"
       hasSidebar={rows.length > 0}
       side={side}
       defaultSize="22%"
@@ -203,24 +197,20 @@ export default function Canvas() {
           section ? (
             <>
               <Header.Crumb label={selected.name.replaceAll("-", " ")} onClick={() => navigate(selected.at)} />
-              <span className="min-w-0 truncate px-1 font-mono text-body font-semibold">#{section}</span>
+              <Header.Title className="font-mono">#{section}</Header.Title>
             </>
           ) : (
-            <span className="min-w-0 truncate px-1 text-body font-semibold">{selected.name.replaceAll("-", " ")}</span>
+            <Header.Title>{selected.name.replaceAll("-", " ")}</Header.Title>
           )
         ) : (
-          <span className="min-w-0 truncate px-1 text-body font-semibold">Canvas</span>
+          <Header.Title>Canvas</Header.Title>
         )
       }
       headerTools={<Header.Copy uri={uri} />}
     >
       <Content.Stage label="Canvas preview">
         {error || view?.broken ? (
-          <div className="p-4">
-            <Alert variant="destructive">
-              <AlertDescription>{error ?? view?.broken}</AlertDescription>
-            </Alert>
-          </div>
+          <Content.Error title="Canvas unavailable" message={error ?? view?.broken} />
         ) : selected ? (
           <Document key={selected.at} row={selected} section={section} />
         ) : (

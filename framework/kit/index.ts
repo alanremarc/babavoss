@@ -1,32 +1,27 @@
-// The kit: shadcn's primitives with one layer of opinions, the parts of a content and the design language a page is built
-// with; the shell's page and every surface's own use it.
+// The kit: shadcn's primitives with one layer of opinions, the 2-layer composable layout system, worktree-shared
+// prefs, a minimal selector store, and the design language every surface page is built with; it imports no shell.
 export { cn } from "./cn.ts"
-export { readPref, writePref } from "./prefs.ts"
-export {
-  Content,
-  Frame,
-  Header,
-  Sidebar,
-  Toolbar,
-  WorkbenchAddress,
-  WorkbenchCanvas,
-  WorkbenchEmpty,
-  WorkbenchPage,
-  WorkbenchSegments,
-  WorkbenchSidebar,
-  WorkbenchSpacer,
-  WorkbenchSplit,
-  WorkbenchToolbar,
-  WorkbenchTree,
-  WorkbenchTreeGroup,
-  WorkbenchTreeItem,
-  useNarrow,
-  useSidebar,
-  workbenchSidebarRow,
-} from "./layouts/parts.tsx"
-export { Button } from "./components/button"
+export { readPref, usePref, writePref } from "./prefs.ts"
+export { createStore, type StoreHook, type StoreSetter } from "./store.ts"
+export { Content, Frame, Header, Sidebar, Toolbar, useNarrow, useSidebar, type StatusTone, type TableColumn } from "./layouts/parts.tsx"
+export { Button, buttonVariants } from "./components/button"
 export { Input } from "./components/input"
 export { Textarea } from "./components/textarea"
+export { Switch } from "./components/switch"
+export { Checkbox } from "./components/checkbox"
+export { Slider } from "./components/slider"
+export {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectLabel,
+  SelectScrollDownButton,
+  SelectScrollUpButton,
+  SelectSeparator,
+  SelectTrigger,
+  SelectValue,
+} from "./components/select"
 export { Alert, AlertAction, AlertDescription, AlertTitle } from "./components/alert"
 export { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "./components/empty"
 export { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "./components/dialog"

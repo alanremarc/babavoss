@@ -14,9 +14,14 @@ Baba Voss runs as a **narrow sidekick pane** beside the harness chat (`420px–7
    - **UI-coherent actions (visible vs. hidden agent-only):** Every action on the surface is designed *as if it belonged on that UI* — acting on the same visible objects, states, and invariants.
      - **Human-visible actions** are wired to minimal UI controls the person actually needs (tweaks, scrubs, toggles, focused reviews).
      - **Hidden (agent-only) actions** are conceptually valid actions on that same UI, **intentionally not built as human UI controls** — they live only on the agent's surface (e.g. seeding items, pushing generated drafts, batch updates, reporting build/compile telemetry). Never bloat the UI with forms just because the agent needs to write.
-4. **Build with the primitive library:** Use `babavoss/kit/index.ts` (bundled shadcn primitives + 2-layer layout namespaces) and `lucide-react` icons with instant tooltips first; install specialized domain renderers only when needed. Use `useShell().notify(...)` and `useShell().confirm(...)` for shell-level notifications and modals. Read [primitives.md](primitives.md).
-5. **Package & declare in `baba.json`:** Each surface is a standalone Bun package (`package.json` with `"baba": { description, icon, serve }`, `src/surface.ts`, `src/serve.ts` calling `serveSurface()`, `ui/index.tsx`, `spec/`) declared in root `baba.json`. The shell spawns each surface lazily in its own process after verifying its handshake (`IFF` valid).
-6. **Verify:** Write `story()` specs in `spec/`, run `bun check` and `bun test surfaces/NAME` in `.baba/`, then restart (`baba restart` or `dev: true`) and open the tab (`baba / open surface=NAME`).
+4. **Place state cleanly (4-tier rule):**
+   - **Both person and agent must see it** → surface model (`useLive()` + `call()`; `call()` auto-toasts refusals by default, pass `{ quiet: true }` for silent bookkeeping; use `onCommit` / `onValueCommit` on drags so you never spam writes or churn `--gen`).
+   - **One addressable place or object** → `route` (`useTab().route`, `navigate()`, `matchRoute(route, "/items/:id")`).
+   - **The person's layout habit** → `usePref("my-surface.key", defaultValue)` (persisted across sessions and git worktrees in `prefs.json`).
+   - **Ephemeral UI state** → `useState` inside one component, or `createStore(initial)` (selector-based `useSyncExternalStore` hook from `babavoss/kit/index.ts`) when multiple slots share local state (active tool, filter query, camera/zoom) without prop-drilling.
+5. **Build with the primitive library:** Use `babavoss/kit/index.ts` (bundled shadcn primitives including `Button` with `tip`, `Switch`, `Checkbox`, `Slider`, `Select`, plus 2-layer layout namespaces) and `lucide-react` icons first; install specialized domain renderers only when needed. Use `useShell().notify(...)` and `useShell().confirm(...)` for shell-level notifications and modals. Read [primitives.md](primitives.md).
+6. **Package & declare in `baba.json`:** Each surface is a standalone Bun package (`package.json` with `"baba": { description, icon, serve }`, `src/surface.ts`, `src/serve.ts` calling `serveSurface()`, `ui/index.tsx`, `spec/`) declared in root `baba.json`. The shell spawns each surface lazily in its own process after verifying its handshake (`IFF` valid).
+7. **Verify:** Write `story()` specs in `spec/`, run `bun check` and `bun test surfaces/NAME` in `.baba/`, then restart (`baba restart` or `dev: true`) and open the tab (`baba / open surface=NAME`).
 
 ## Authoring workflow
 

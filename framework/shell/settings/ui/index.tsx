@@ -2,7 +2,7 @@
 import { Suspense, type MouseEvent } from "react"
 import { DatabaseIcon, InfoIcon, KeyboardIcon, PaletteIcon, SettingsIcon } from "lucide-react"
 import { Alert, AlertDescription } from "../../../kit/components/alert.tsx"
-import { Frame, Header, Sidebar, useSidebar } from "../../../kit/layouts/parts.tsx"
+import { Frame, Header, Sidebar } from "../../../kit/layouts/parts.tsx"
 import { useConventions, useLive, useTab } from "../../ui/tab.tsx"
 import { SETTINGS_PAGES } from "../src/pages.ts"
 import { Appearance } from "./appearance.tsx"
@@ -28,14 +28,12 @@ export default function Settings() {
   const { view } = useLive<{ unsaved?: string }>("/")
   const { address, route, navigate } = useTab()
   const { side } = useConventions()
-  const sidebar = useSidebar("settings", 640)
   const page = SETTINGS_PAGES.find(({ at }) => at === route) ?? SETTINGS_PAGES[0]
   const Panel = pages[page.at].panel
   const pick = (at: (typeof SETTINGS_PAGES)[number]["at"]) => (event: MouseEvent<HTMLElement>) => {
     if (event.button || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return
     event.preventDefault()
     navigate(at)
-    sidebar.close()
   }
 
   const tree = (
@@ -68,12 +66,7 @@ export default function Settings() {
 
   return (
     <Frame.Split
-      containerRef={sidebar.ref}
-      narrow={sidebar.narrow}
-      open={sidebar.open}
-      onToggle={sidebar.toggle}
-      onClose={sidebar.close}
-      storageKey={sidebar.storageKey}
+      id="settings"
       side={side}
       defaultSize="26%"
       minSize="18%"
@@ -82,7 +75,7 @@ export default function Settings() {
       sidebarTitle="Settings"
       sidebar={tree}
       headerLabel="Settings"
-      headerNav={<h1 className="min-w-0 truncate px-1 text-body font-semibold">{page.title}</h1>}
+      headerNav={<Header.Title>{page.title}</Header.Title>}
       headerTools={<Header.Copy uri={`${address}${page.at}`} />}
     >
       <div key={page.at} className="min-h-0 min-w-0 flex-1 overflow-y-auto">

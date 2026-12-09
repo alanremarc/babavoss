@@ -11,6 +11,11 @@ import { cachesBy, liveCache, shownOf, type Entry, type LiveCache } from "./live
 import type { ConfirmOptions, CustomModalOptions } from "./modals.ts"
 import type { NotificationInput } from "./notifications.ts"
 
+export type CallOptions = {
+  /** Suppress the automatic shell error toast if the call is refused. */
+  quiet?: boolean
+}
+
 export type TabContext = {
   /** /NAME or /tabs/N */
   address: string
@@ -19,9 +24,45 @@ export type TabContext = {
   active: boolean
   navigate: (route: string) => void
   read: <V = View>(path?: string) => Promise<V>
-  call: <V = View>(path: string, handle: string, args: Args) => Promise<Answer<V>>
+  call: <V = View>(path: string, handle: string, args: Args, options?: CallOptions) => Promise<Answer<V>>
   /** The view at `path` now and after every change; `onError` when there is none; `onConnected` as the page's stream goes up or down. Returns stop. */
   live: <V = View>(path: string, onView: (view: V) => void, onError?: (error: string) => void, onConnected?: (up: boolean) => void) => () => void
+}
+
+/**
+ * Matches a tab `route` against a parameterized `pattern` (e.g. `"/files/:source/:name"`).
+ * Returns decoded parameter values on match, or `null` when it does not match.
+ */
+export function matchRoute(route: string, pattern: string): Record<string, string> | null {
+  const clean = (value: string) => value.replace(/^\/+|\/+$/g, "")
+  const actual = clean(route)
+  const expected = clean(pattern)
+
+  if (!expected) return actual === "" ? {} : null
+
+  const actualParts = actual ? actual.split("/") : []
+  const expectedParts = expected.split("/")
+
+  if (actualParts.length !== expectedParts.length) return null
+
+  const params: Record<string, string> = {}
+
+  for (let i = 0; i < expectedParts.length; i++) {
+    const want = expectedParts[i]!
+    const got = actualParts[i]!
+
+    if (want.startsWith(":")) {
+      try {
+        params[want.slice(1)] = decodeURIComponent(got)
+      } catch {
+        params[want.slice(1)] = got
+      }
+    } else if (want !== got) {
+      return null
+    }
+  }
+
+  return params
 }
 
 /**
@@ -106,13 +147,23 @@ export const ChangesContext = createContext<Changes>({
 /** A tab's way to its views and actions, below its address. */
 export type Door = Pick<TabContext, "read" | "call" | "live"> & { cache: LiveCache }
 
-export function doorOf(prefix: string, { subscribe, connected, cacheOf }: Changes): Door {
+export function doorOf(
+  prefix: string,
+  { subscribe, connected, cacheOf }: Changes,
+  onRefused?: (reason: string) => void
+): Door {
   const cache = cacheOf(prefix)
 
   return {
     cache,
     read: async (path = "/") => (prefix ? own(await readDoor(fullPath(prefix, path)), prefix) : await readDoor(fullPath("", path))) as never,
-    call: async (path, handle, args) => (prefix ? own(await callDoor(fullPath(prefix, path), handle, args), prefix) : await callDoor(fullPath("", path), handle, args)) as never,
+    call: async (path, handle, args, options) => {
+      const answer = (prefix ? own(await callDoor(fullPath(prefix, path), handle, args), prefix) : await callDoor(fullPath("", path), handle, args)) as Answer<never>
+
+      if (answer.outcome === "refused" && !options?.quiet) onRefused?.(answer.reason)
+
+      return answer
+    },
     live: (path, onView, onError, onConnected) => {
       let last: Entry | undefined
       const tell = () => {
@@ -149,8 +200,15 @@ export function TabProvider({
   children,
 }: Omit<TabContext, "read" | "call" | "live"> & { doorPrefix?: string; reload?: number; children?: ReactNode }) {
   const changes = useContext(ChangesContext)
+  const services = useContext(ServicesContext)
+  const notifyRef = useRef(services.notify)
+
+  notifyRef.current = services.notify
   const prefix = doorPrefix ?? address
-  const door = useMemo(() => doorOf(prefix, changes), [prefix, changes])
+  const door = useMemo(
+    () => doorOf(prefix, changes, (reason) => notifyRef.current({ text: reason, from: surface, tone: "error" })),
+    [prefix, changes, surface]
+  )
   const value = useMemo<TabContext & { cache: LiveCache }>(() => ({ address, surface, route, active, navigate, ...door }), [address, surface, route, active, navigate, door])
   const reloaded = useRef(reload)
 

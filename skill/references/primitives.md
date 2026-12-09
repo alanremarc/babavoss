@@ -1,20 +1,21 @@
 # Primitive Sets Library & Visual Craft
 
-Solve every UI control with `babavoss/kit/index.ts` (bundled shadcn primitives + 2-layer layout namespaces) and `lucide-react` icons + Tailwind utilities. Install specialized domain libraries in `.baba/` (`bun add NAME`) only for specialized renderers.
+Solve every UI control with `babavoss/kit/index.ts` (bundled shadcn primitives + 2-layer layout namespaces + state helpers) and `lucide-react` icons + Tailwind utilities. If you need an uncommon shadcn primitive not bundled in the kit, run `bunx shadcn@latest add NAME` inside `.baba/` or build a tiny surface-local component. Install specialized domain libraries in `.baba/` (`bun add NAME`) only for specialized renderers.
 
 ## 1. Bundled kit primitive sets (`babavoss/kit/index.ts`)
 
-Zero extra install required — all styled with kit theme tokens and conventions:
+Zero extra install required — all styled with kit theme tokens, compact sidekick density, and conventions:
 
 | Set | Exports | Use for |
 |---|---|---|
-| **Layouts (L1 & L2)** | `Frame`, `Sidebar`, `Content`, `Header`, `Toolbar`, `useSidebar`, `useNarrow`, `readPref`, `writePref` | Composing screens and worktree-shared UI prefs (see `layouts.md`). |
-| **Actions & toggles** | `Button`, `Toggle`, `ToggleGroup`, `ToggleGroupItem` | One primary action at most (`variant="default"`); keep toolbar actions `ghost`/`outline` icon buttons with tooltips. |
-| **Inputs** | `Input`, `Textarea`, `Sidebar.Scrub` | Forms, inline edits, and scrubbable numeric parameters. |
-| **Overlays & disclosure** | `Tooltip`, `TooltipTrigger`, `TooltipContent`, `Popover`, `PopoverTrigger`, `PopoverContent`, `DropdownMenu*`, `Dialog*` | On-demand controls (Level 2 disclosure), inline pickers, short creation/delete confirmations. `Shell` wraps all tabs in `TooltipProvider`; tooltips are non-interactive and dismiss immediately on mouseout. |
-| **Feedback & empty** | `Alert`, `AlertTitle`, `AlertDescription`, `AlertAction`, `Badge`, `Empty*` | Inline errors with exact detail (e.g. compiler line numbers), minimal status signals, quiet empty states. |
+| **Layouts (L1 & L2)** | `Frame`, `Sidebar`, `Content`, `Header`, `Toolbar`, `useSidebar`, `useNarrow` | Composing screens (`Frame.Split`, `Frame.Canvas`, `Frame.Sheet`, `Content.Table`, `Content.Error`, `Sidebar.Field`, `Header.Title`, etc. — see `layouts.md`). |
+| **State helpers** | `usePref`, `createStore`, `readPref`, `writePref` | Typed worktree-shared layout prefs (`usePref(key, initial)`) and lightweight selector-based cross-slot ephemeral UI stores (`createStore(initial)`). |
+| **Actions & toggles** | `Button` (supports `tip` prop for instant tooltip + `aria-label`), `Toggle`, `ToggleGroup`, `ToggleGroupItem` | One primary action at most (`variant="default"`); keep toolbar actions `<Button variant="ghost" size="icon-sm" tip="…">`. |
+| **Inputs & pickers** | `Input`, `Textarea`, `Switch`, `Checkbox`, `Slider` (`onValueCommit`), `Select*`, `Sidebar.Scrub` (`onCommit`) | Forms, boolean toggles, enum pickers, sliders (preview via `onValueChange`, commit once via `onValueCommit`), and scrubbable numeric fields. |
+| **Overlays & disclosure** | `Tooltip*`, `Popover*`, `DropdownMenu*`, `Dialog*` | On-demand controls (Level 2 disclosure), inline pickers, short creation forms. `Shell` wraps all tabs in `TooltipProvider`; tooltips are non-interactive and dismiss immediately on mouseout. Prefer `useShell().confirm(...)` for confirmations so dialogs escape iframe clipping. |
+| **Feedback & empty** | `Alert*`, `Badge`, `Empty*`, `Content.Empty`, `Content.Error` | Inline errors with exact detail (e.g. compiler line numbers), minimal status signals, quiet empty states. |
 | **Splits & theme** | `ResizablePanelGroup`, `ResizablePanel`, `ResizableHandle`, `ThemePicker`, `cn`, `derive`, `PRESETS` | Custom draggable splits and theme inspection. |
-| **Icons** | `lucide-react` | Prefer crisp icons with `Tooltip` over verbose text buttons (`size-glyph` in compact rows/bars). |
+| **Icons** | `lucide-react` | Prefer crisp icons with `Button tip="…"` over verbose text buttons (`size-glyph` in compact rows/bars). |
 
 ## 2. Visual craft rules
 
@@ -33,7 +34,7 @@ Install only what the primary artifact genuinely requires:
 
 | Domain set | Library | Notes |
 |---|---|---|
-| **Data tables** | `@tanstack/react-table` | Headless sorting/filtering/columns styled with Tailwind & kit tokens inside `Content.List`. |
+| **Large data tables (500+ rows / complex filtering)** | `@tanstack/react-table` | Use kit `Content.Table` first for ordinary tables; reach for TanStack Table when you need complex faceting or virtualized columns. |
 | **Large lists / logs (500+ rows)** | `@tanstack/react-virtual` | Smooth scrolling without DOM bloat. |
 | **Markdown & prose** | `react-markdown` + `remark-gfm` | Render docs, specs, and writeups cleanly inside `Content.Prose`. |
 | **Syntax highlighting** | `shiki` | Use `shiki/core` + `shiki/engine/javascript` + specific lang/theme imports for small, synchronous bundles. |

@@ -5,10 +5,18 @@ import { useEffect, useRef, useState, type ReactNode } from "react"
 import { CheckIcon, CopyIcon } from "lucide-react"
 import { cn } from "../cn.ts"
 import { Tooltip, TooltipContent, TooltipTrigger } from "../components/tooltip.tsx"
+import type { StatusTone } from "./sidebar.tsx"
 
 const muted = "text-muted-foreground"
 const ring = "outline-none focus-visible:ring-2 focus-visible:ring-ring"
 const bar = "flex h-bar shrink-0 items-center"
+const STATUS_DOT: Record<StatusTone, string> = {
+  neutral: "bg-muted-foreground/45",
+  ok: "bg-success",
+  warn: "bg-warning",
+  error: "bg-destructive",
+  active: "bg-primary",
+}
 
 /** A thin content header bar: navigation on the left, spacer, current page's toolbar on the right. */
 export function HeaderBar({ label, className, children }: { label: string; className?: string; children: ReactNode }) {
@@ -16,6 +24,27 @@ export function HeaderBar({ label, className, children }: { label: string; class
     <div role="toolbar" aria-label={label} className={cn(`${bar} gap-1 border-b px-2`, className)}>
       {children}
     </div>
+  )
+}
+
+/** Standard single-line page heading inside `Header.Bar` (`headerNav`), with optional status dot and muted meta. */
+export function HeaderTitle({
+  status,
+  meta,
+  className,
+  children,
+}: {
+  status?: StatusTone
+  meta?: ReactNode
+  className?: string
+  children: ReactNode
+}) {
+  return (
+    <span className={cn("inline-flex min-w-0 items-center gap-1.5 px-1", className)}>
+      {status && <span aria-hidden className={cn("size-1.5 shrink-0 rounded-full", STATUS_DOT[status])} />}
+      <h1 className="min-w-0 truncate text-body font-semibold text-foreground">{children}</h1>
+      {meta && <span className="shrink-0 font-mono text-meta text-muted-foreground tabular-nums">{meta}</span>}
+    </span>
   )
 }
 
@@ -177,6 +206,7 @@ export const ToolbarDivider = () => <span aria-hidden className="h-3.5 w-px shri
 
 export const Header = {
   Bar: HeaderBar,
+  Title: HeaderTitle,
   Spacer: HeaderSpacer,
   Crumb: HeaderCrumb,
   Segments: HeaderSegments,

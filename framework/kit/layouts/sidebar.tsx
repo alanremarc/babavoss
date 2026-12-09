@@ -1,34 +1,21 @@
-// Sidebar layout primitives (Layer 2: sidebar/*): FS-tree navigation (Sidebar.Tree / Group / Item), searchable flat
-// feed (Sidebar.List), and inspector building blocks (Sidebar.Section / Scrub) for Frame.Split and Frame.Canvas panels.
+// Sidebar layout primitives (Layer 2: sidebar/*): FS-tree navigation with roving arrow-key focus (Sidebar.Tree /
+// Group / Item), searchable flat feed (Sidebar.List + flat Sidebar.Item), and inspector building blocks
+// (Sidebar.Section / Field / Scrub) for Frame.Split and Frame.Canvas panels.
 import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode } from "react"
 import { ChevronRightIcon, FileIcon, FolderIcon, FolderOpenIcon, RotateCcwIcon, SearchIcon, XIcon } from "lucide-react"
 import { cn } from "../cn.ts"
 import { Tooltip, TooltipContent, TooltipTrigger } from "../components/tooltip.tsx"
-import { readPref, writePref } from "../prefs.ts"
+import { usePref } from "../prefs.ts"
+import { SidebarModeContext, useFrameChrome, useSidebarMode } from "./context.ts"
 
-/** A navigation sidebar with a fixed heading aligned to the toolbar and a scrollable, edge-to-edge list. */
-export function WorkbenchSidebar({ label, title, className, children }: { label: string; title: ReactNode; className?: string; children: ReactNode }) {
-  return (
-    <nav aria-label={label} className={cn("flex min-h-0 shrink-0 flex-col bg-sidebar", className)}>
-      <header className="flex h-bar shrink-0 items-center gap-2 border-b px-3 text-body font-semibold">{title}</header>
-      <div className="min-h-0 flex-1 overflow-y-auto">{children}</div>
-    </nav>
-  )
-}
+export type StatusTone = "neutral" | "ok" | "warn" | "error" | "active"
 
-export const workbenchSidebarRow = [
-  "flex h-row w-full items-center gap-2 px-3 text-start text-meta text-muted-foreground outline-none hover:bg-foreground/6 hover:text-foreground",
-  "focus-visible:-outline-offset-2 focus-visible:outline-2 focus-visible:outline-ring",
-  "aria-[current]:bg-foreground/8 aria-[current]:text-foreground",
-].join(" ")
-
-/** A filesystem-style sidebar tree container for nested sections, groups, and entries. */
-export function SidebarTree({ label, className, children }: { label?: string; className?: string; children: ReactNode }) {
-  return (
-    <div role="tree" aria-label={label} className={cn("flex flex-col py-1 select-none", className)}>
-      {children}
-    </div>
-  )
+const STATUS_DOT: Record<StatusTone, string> = {
+  neutral: "bg-muted-foreground/45",
+  ok: "bg-success",
+  warn: "bg-warning",
+  error: "bg-destructive",
+  active: "bg-primary",
 }
 
 const treeRow = [
@@ -36,6 +23,44 @@ const treeRow = [
   "focus-visible:-outline-offset-2 focus-visible:outline-2 focus-visible:outline-ring",
   "aria-[current]:bg-foreground/8 aria-[current]:font-medium aria-[current]:text-foreground",
 ].join(" ")
+
+const listRow = [
+  "flex h-row w-full items-center gap-2 px-3 text-start text-meta text-muted-foreground outline-none hover:bg-foreground/6 hover:text-foreground",
+  "focus-visible:-outline-offset-2 focus-visible:outline-2 focus-visible:outline-ring",
+  "aria-[current]:bg-foreground/8 aria-[current]:font-medium aria-[current]:text-foreground",
+].join(" ")
+
+/** A filesystem-style sidebar tree container with arrow-key roving focus across visible rows. */
+export function SidebarTree({ label, className, children }: { label?: string; className?: string; children: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null)
+  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) return
+    const container = ref.current
+
+    if (!container) return
+    const focusables = [...container.querySelectorAll<HTMLElement>('[data-sidebar-focus="1"]')]
+    const idx = focusables.indexOf(document.activeElement as HTMLElement)
+
+    if (idx < 0 || !focusables.length) return
+    event.preventDefault()
+    const next =
+      event.key === "Home"
+        ? 0
+        : event.key === "End"
+          ? focusables.length - 1
+          : (idx + (event.key === "ArrowDown" ? 1 : -1) + focusables.length) % focusables.length
+
+    focusables[next]?.focus()
+  }
+
+  return (
+    <SidebarModeContext.Provider value="tree">
+      <div ref={ref} role="tree" aria-label={label} onKeyDown={onKeyDown} className={cn("flex flex-col py-1 select-none", className)}>
+        {children}
+      </div>
+    </SidebarModeContext.Provider>
+  )
+}
 
 /** A collapsible folder/section node in a Sidebar.Tree, persisted in canonical project prefs when `storageKey` is set. */
 export function SidebarGroup({
@@ -63,17 +88,12 @@ export function SidebarGroup({
   onSelect?: () => void
   children?: ReactNode
 }) {
-  const [uncontrolledOpen, setUncontrolledOpen] = useState(() => {
-    if (!storageKey) return defaultOpen
-
-    const stored = readPref(`babavoss.tree.${storageKey}`)
-
-    return stored === "0" ? false : stored === "1" ? true : defaultOpen
-  })
-  const open = controlledOpen ?? uncontrolledOpen
+  const [persistedOpen, setPersistedOpen] = usePref<boolean>(storageKey ? `babavoss.tree.${storageKey}` : "__ephemeral.tree.open", defaultOpen)
+  const [localOpen, setLocalOpen] = useState(defaultOpen)
+  const open = controlledOpen ?? (storageKey ? persistedOpen : localOpen)
   const setOpen = (next: boolean) => {
-    setUncontrolledOpen(next)
-    if (storageKey) writePref(`babavoss.tree.${storageKey}`, next ? "1" : "0")
+    if (storageKey) setPersistedOpen(next)
+    else setLocalOpen(next)
   }
   const toggle = () => {
     if (onToggle) onToggle()
@@ -97,6 +117,7 @@ export function SidebarGroup({
       <div className={cn(treeRow, active && "bg-foreground/8 font-medium text-foreground")} style={{ paddingLeft: indent }}>
         <button
           type="button"
+          tabIndex={-1}
           aria-label={open ? "Collapse group" : "Expand group"}
           onClick={toggle}
           className="inline-flex size-4 shrink-0 items-center justify-center rounded-xs text-muted-foreground/80 hover:text-foreground"
@@ -105,7 +126,17 @@ export function SidebarGroup({
         </button>
         <button
           type="button"
+          data-sidebar-focus="1"
           aria-current={active ? "page" : undefined}
+          onKeyDown={(event) => {
+            if (event.key === "ArrowRight" && !open) {
+              event.preventDefault()
+              toggle()
+            } else if (event.key === "ArrowLeft" && open) {
+              event.preventDefault()
+              toggle()
+            }
+          }}
           onClick={() => {
             if (onSelect) {
               if (!open && !onToggle) setOpen(true)
@@ -131,11 +162,15 @@ export function SidebarGroup({
   )
 }
 
-/** A leaf entry inside a Sidebar.Tree, indented to align with its nesting depth. */
+/**
+ * A selectable row inside `Sidebar.Tree` (indented with default file icon) or `Sidebar.List` (flat edge-to-edge row
+ * with optional status dot). Automatically closes narrow Frame drawers on click.
+ */
 export function SidebarItem({
   label,
   depth = 0,
   icon,
+  status,
   active,
   href,
   title,
@@ -145,14 +180,29 @@ export function SidebarItem({
   label: ReactNode
   depth?: number
   icon?: ReactNode
+  status?: StatusTone
   active?: boolean
   href?: string
   title?: string
   meta?: ReactNode
   onClick?: (event: MouseEvent<HTMLElement>) => void
 }) {
+  const mode = useSidebarMode()
+  const { closeDrawer } = useFrameChrome()
+  const isList = mode === "list"
   const indent = `${0.5 + depth * 0.75 + 1.125}rem`
-  const glyph = icon === undefined ? <FileIcon aria-hidden className="size-glyph shrink-0 opacity-65" /> : icon
+  const glyph =
+    icon !== undefined ? (
+      icon
+    ) : status !== undefined ? (
+      <span aria-hidden className={cn("size-1.5 shrink-0 rounded-full", STATUS_DOT[status])} />
+    ) : isList ? null : (
+      <FileIcon aria-hidden className="size-glyph shrink-0 opacity-65" />
+    )
+  const handleClick = (event: MouseEvent<HTMLElement>) => {
+    onClick?.(event)
+    closeDrawer()
+  }
   const inner = (
     <>
       {glyph}
@@ -160,17 +210,40 @@ export function SidebarItem({
       {meta && <span className="shrink-0 font-mono text-meta text-muted-foreground/70 tabular-nums">{meta}</span>}
     </>
   )
+  const cls = isList ? listRow : treeRow
+  const style = isList ? undefined : { paddingLeft: indent }
+  const role = isList ? "option" : "treeitem"
 
   if (href) {
     return (
-      <a role="treeitem" href={href} title={title} aria-current={active ? "page" : undefined} className={treeRow} style={{ paddingLeft: indent }} onClick={onClick}>
+      <a
+        role={role}
+        data-sidebar-focus="1"
+        href={href}
+        title={title}
+        aria-current={active ? "page" : undefined}
+        aria-selected={isList ? active : undefined}
+        className={cls}
+        style={style}
+        onClick={handleClick}
+      >
         {inner}
       </a>
     )
   }
 
   return (
-    <button role="treeitem" type="button" title={title} aria-current={active ? "page" : undefined} className={treeRow} style={{ paddingLeft: indent }} onClick={onClick}>
+    <button
+      role={role}
+      data-sidebar-focus="1"
+      type="button"
+      title={title}
+      aria-current={active ? "page" : undefined}
+      aria-selected={isList ? active : undefined}
+      className={cls}
+      style={style}
+      onClick={handleClick}
+    >
       {inner}
     </button>
   )
@@ -193,29 +266,33 @@ export function SidebarList({
   children?: ReactNode
 }) {
   return (
-    <div className={cn("flex min-h-0 flex-1 flex-col", className)}>
-      {onQuery && (
-        <div className="shrink-0 p-2 pb-1">
-          <div className="flex h-6 items-center gap-1.5 rounded-full bg-foreground/[0.04] px-2.5 focus-within:bg-foreground/[0.06]">
-            <SearchIcon aria-hidden className="size-glyph shrink-0 text-muted-foreground/70" />
-            <input
-              type="text"
-              value={query ?? ""}
-              onChange={(e) => onQuery(e.target.value)}
-              placeholder={placeholder}
-              aria-label={placeholder}
-              className="w-full min-w-0 bg-transparent text-meta text-foreground outline-none placeholder:text-muted-foreground/70"
-            />
-            {query && (
-              <button type="button" aria-label="Clear filter" onClick={() => onQuery("")} className="text-muted-foreground hover:text-foreground">
-                <XIcon aria-hidden className="size-glyph" />
-              </button>
-            )}
+    <SidebarModeContext.Provider value="list">
+      <div className={cn("flex min-h-0 flex-1 flex-col", className)}>
+        {onQuery && (
+          <div className="shrink-0 p-2 pb-1">
+            <div className="flex h-6 items-center gap-1.5 rounded-full bg-foreground/[0.04] px-2.5 focus-within:bg-foreground/[0.06]">
+              <SearchIcon aria-hidden className="size-glyph shrink-0 text-muted-foreground/70" />
+              <input
+                type="text"
+                value={query ?? ""}
+                onChange={(e) => onQuery(e.target.value)}
+                placeholder={placeholder}
+                aria-label={placeholder}
+                className="w-full min-w-0 bg-transparent text-meta text-foreground outline-none placeholder:text-muted-foreground/70"
+              />
+              {query && (
+                <button type="button" aria-label="Clear filter" onClick={() => onQuery("")} className="text-muted-foreground hover:text-foreground">
+                  <XIcon aria-hidden className="size-glyph" />
+                </button>
+              )}
+            </div>
           </div>
+        )}
+        <div role="listbox" className="flex min-h-0 flex-1 flex-col overflow-y-auto py-1">
+          {children ?? empty}
         </div>
-      )}
-      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto py-1">{children ?? empty}</div>
-    </div>
+      </div>
+    </SidebarModeContext.Provider>
   )
 }
 
@@ -233,21 +310,12 @@ export function SidebarSection({
   action?: ReactNode
   children: ReactNode
 }) {
-  const [open, setOpen] = useState(() => {
-    if (!storageKey) return defaultOpen
-
-    const stored = readPref(`babavoss.inspector.${storageKey}`)
-
-    return stored === "0" ? false : stored === "1" ? true : defaultOpen
-  })
+  const [persistedOpen, setPersistedOpen] = usePref<boolean>(storageKey ? `babavoss.inspector.${storageKey}` : "__ephemeral.inspector.open", defaultOpen)
+  const [localOpen, setLocalOpen] = useState(defaultOpen)
+  const open = storageKey ? persistedOpen : localOpen
   const toggle = () => {
-    setOpen((was) => {
-      const next = !was
-
-      if (storageKey) writePref(`babavoss.inspector.${storageKey}`, next ? "1" : "0")
-
-      return next
-    })
+    if (storageKey) setPersistedOpen((was) => !was)
+    else setLocalOpen((was) => !was)
   }
 
   return (
@@ -269,8 +337,70 @@ export function SidebarSection({
 }
 
 /**
- * Scrubbable compact numeric inspector field: drag horizontally on the prefix label (Shift = 10x), click to type
- * (Enter commits, Escape reverts, ArrowUp/ArrowDown steps), supports `mixed` multi-select state and hover-revealed reset.
+ * Universal inspector property row (`Sidebar.Field`): pairs a compact label (and optional tooltip, modified indicator,
+ * and hover-revealed reset action) with any kit control (`Switch`, `Select`, `Slider`, `Input`, `Sidebar.Scrub`).
+ */
+export function SidebarField({
+  label,
+  tip,
+  modified,
+  onReset,
+  stacked = false,
+  className,
+  children,
+}: {
+  label: ReactNode
+  tip?: string
+  modified?: boolean
+  onReset?: () => void
+  stacked?: boolean
+  className?: string
+  children: ReactNode
+}) {
+  const labelNode = (
+    <span className="inline-flex min-w-0 items-center gap-1 text-meta text-muted-foreground">
+      <span className="truncate">{label}</span>
+      {modified && <span aria-hidden className="size-1 shrink-0 rounded-full bg-primary" />}
+    </span>
+  )
+  const renderedLabel = tip ? (
+    <Tooltip>
+      <TooltipTrigger asChild>{labelNode}</TooltipTrigger>
+      <TooltipContent>{tip}</TooltipContent>
+    </Tooltip>
+  ) : (
+    labelNode
+  )
+
+  return (
+    <div className={cn("group flex min-w-0 gap-1.5", stacked ? "flex-col" : "items-center justify-between", className)}>
+      <div className="flex min-w-0 items-center gap-1">
+        {renderedLabel}
+        {modified && onReset && (
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <button
+                type="button"
+                aria-label={`Reset ${typeof label === "string" ? label : "field"}`}
+                onClick={onReset}
+                className="shrink-0 text-muted-foreground opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100 hover:text-foreground"
+              >
+                <RotateCcwIcon aria-hidden className="size-2.5" />
+              </button>
+            </TooltipTrigger>
+            <TooltipContent>Reset</TooltipContent>
+          </Tooltip>
+        )}
+      </div>
+      <div className={cn("flex min-w-0 items-center", stacked ? "w-full" : "justify-end")}>{children}</div>
+    </div>
+  )
+}
+
+/**
+ * Scrubbable compact numeric inspector field: drag horizontally on the prefix label (Shift = 10x) for 60fps preview
+ * (`onChange`) and single commit on release (`onCommit`) so dragging never spams surface calls or churns `--gen`.
+ * Click to type (Enter/blur commits, Escape reverts, ArrowUp/ArrowDown steps), supports `mixed` multi-select and reset.
  */
 export function SidebarScrub({
   label,
@@ -284,6 +414,7 @@ export function SidebarScrub({
   modified,
   onReset,
   onChange,
+  onCommit,
 }: {
   label: string
   tip: string
@@ -296,10 +427,11 @@ export function SidebarScrub({
   modified?: boolean
   onReset?: () => void
   onChange: (next: number) => void
+  onCommit?: (final: number) => void
 }) {
   const [editing, setEditing] = useState(false)
   const [draft, setDraft] = useState("")
-  const drag = useRef<{ startX: number; origin: number } | null>(null)
+  const drag = useRef<{ startX: number; origin: number; latest: number; moved: boolean } | null>(null)
   const clamp = (n: number) => Math.min(max, Math.max(min, Math.round(n)))
 
   useEffect(() => {
@@ -310,7 +442,9 @@ export function SidebarScrub({
     if (event.button !== 0) return
     event.preventDefault()
     event.currentTarget.setPointerCapture(event.pointerId)
-    drag.current = { startX: event.clientX, origin: mixed ? 0 : value }
+    const origin = mixed ? 0 : value
+
+    drag.current = { startX: event.clientX, origin, latest: origin, moved: false }
   }
 
   const moveScrub = (event: PointerEvent<HTMLSpanElement>) => {
@@ -318,12 +452,20 @@ export function SidebarScrub({
 
     const dx = event.clientX - drag.current.startX
     const mult = event.shiftKey ? step * 10 : event.altKey ? Math.max(1, step * 0.5) : step
+    const next = clamp(drag.current.origin + Math.round(dx / 3) * mult)
 
-    onChange(clamp(drag.current.origin + Math.round(dx / 3) * mult))
+    if (next !== drag.current.latest) {
+      drag.current.latest = next
+      drag.current.moved = true
+      onChange(next)
+    }
   }
 
   const endScrub = () => {
+    const active = drag.current
+
     drag.current = null
+    if (active?.moved) onCommit?.(active.latest)
   }
 
   const commit = () => {
@@ -331,27 +473,37 @@ export function SidebarScrub({
 
     const parsed = Number(draft.trim())
 
-    if (draft.trim() !== "" && Number.isFinite(parsed)) onChange(clamp(parsed))
-    else setDraft(mixed ? "" : String(value))
+    if (draft.trim() !== "" && Number.isFinite(parsed)) {
+      const next = clamp(parsed)
+
+      onChange(next)
+      onCommit?.(next)
+    } else {
+      setDraft(mixed ? "" : String(value))
+    }
   }
 
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
     if (event.key === "Enter") {
       event.currentTarget.blur()
+
       return
     }
     if (event.key === "Escape") {
       setDraft(mixed ? "" : String(value))
       setEditing(false)
       event.currentTarget.blur()
+
       return
     }
     if (event.key === "ArrowUp" || event.key === "ArrowDown") {
       event.preventDefault()
 
       const delta = (event.key === "ArrowUp" ? 1 : -1) * (event.shiftKey ? step * 10 : step)
+      const next = clamp((mixed ? 0 : value) + delta)
 
-      onChange(clamp((mixed ? 0 : value) + delta))
+      onChange(next)
+      onCommit?.(next)
     }
   }
 
@@ -363,6 +515,7 @@ export function SidebarScrub({
             onPointerDown={startScrub}
             onPointerMove={moveScrub}
             onPointerUp={endScrub}
+            onPointerCancel={endScrub}
             className="shrink-0 cursor-ew-resize text-meta font-medium text-muted-foreground select-none hover:text-foreground"
           >
             {label}
@@ -412,5 +565,6 @@ export const Sidebar = {
   Item: SidebarItem,
   List: SidebarList,
   Section: SidebarSection,
+  Field: SidebarField,
   Scrub: SidebarScrub,
 } as const

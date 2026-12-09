@@ -6,10 +6,10 @@ import { PanelLeftIcon, PanelRightIcon } from "lucide-react"
 import { cn } from "../cn.ts"
 import { Button } from "../components/button.tsx"
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "../components/resizable.tsx"
-import { Tooltip, TooltipContent, TooltipTrigger } from "../components/tooltip.tsx"
-import { readPref, writePref } from "../prefs.ts"
+import { usePref } from "../prefs.ts"
 import { HeaderBar, HeaderSpacer } from "./bars.tsx"
 import { useNarrow } from "./content.tsx"
+import { FrameChromeContext } from "./context.ts"
 
 const parsePct = (value: string, fallback: number) => {
   const n = Number.parseFloat(value)
@@ -17,22 +17,33 @@ const parsePct = (value: string, fallback: number) => {
   return Number.isFinite(n) ? n : fallback
 }
 
+/** Dismisses a narrow overlay drawer on Escape. */
+function useDrawerEscape(active: boolean, onClose: (() => void) | undefined) {
+  useEffect(() => {
+    if (!active || !onClose) return
+
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") onClose()
+    }
+
+    window.addEventListener("keydown", onKey)
+
+    return () => window.removeEventListener("keydown", onKey)
+  }, [active, onClose])
+}
+
 /** State for a hideable sidebar whose collapse state persists across worktrees and collapses to a drawer below `below` pixels. */
 export function useSidebar(storageKey?: string, below = 640, initialOpen = true) {
   const [ref, narrow] = useNarrow(below)
-  const [sidebarOpen, setSidebarOpen] = useState(() => {
-    if (!storageKey) return initialOpen
-
-    const stored = readPref(`babavoss.sidebar.${storageKey}.open`)
-
-    return stored === "0" ? false : stored === "1" ? true : initialOpen
-  })
+  const [persistedOpen, setPersistedOpen] = usePref<boolean>(storageKey ? `babavoss.sidebar.${storageKey}.open` : "__ephemeral.sidebar.open", initialOpen)
+  const [localOpen, setLocalOpen] = useState(initialOpen)
   const [drawerOpen, setDrawerOpen] = useState(false)
 
   useEffect(() => {
     if (!narrow) setDrawerOpen(false)
   }, [narrow])
 
+  const sidebarOpen = storageKey ? persistedOpen : localOpen
   const open = narrow ? drawerOpen : sidebarOpen
   const toggle = () => {
     if (narrow) {
@@ -40,13 +51,8 @@ export function useSidebar(storageKey?: string, below = 640, initialOpen = true)
 
       return
     }
-    setSidebarOpen((was) => {
-      const next = !was
-
-      if (storageKey) writePref(`babavoss.sidebar.${storageKey}.open`, next ? "1" : "0")
-
-      return next
-    })
+    if (storageKey) setPersistedOpen((was) => !was)
+    else setLocalOpen((was) => !was)
   }
   const close = () => {
     if (narrow) setDrawerOpen(false)
@@ -57,94 +63,92 @@ export function useSidebar(storageKey?: string, below = 640, initialOpen = true)
 
 /**
  * Layer 1 `frame/split`: resizable, hideable sidebar beside a main pane (draggable split when wide, overlay drawer
- * below 640px — never stacked vertically). The sidebar toggle lives in the sidebar header and stays at the exact same
- * edge position on collapse, honoring `side` ("left" | "right"). Collapse state and dragged width persist in prefs.json.
+ * below 640px — never stacked vertically). Pass `id` to let Frame.Split own sidebar persistence, narrow detection, and
+ * drawer dismissal automatically; controlled `open`/`onToggle`/`narrow`/`containerRef` props remain supported for previews.
  */
 export function FrameSplit({
+  id,
   sidebar,
   sidebarTitle,
   sidebarLabel = "Sidebar",
   hasSidebar = true,
+  defaultOpen = true,
+  below = 640,
   headerNav,
   headerTools,
   headerLabel,
-  open,
-  narrow,
-  onToggle,
-  onClose,
-  storageKey,
+  open: controlledOpen,
+  narrow: controlledNarrow,
+  onToggle: controlledToggle,
+  onClose: controlledClose,
+  storageKey: controlledStorageKey,
   side = "left",
   defaultSize = "24%",
   minSize = "16%",
   maxSize = "45%",
-  containerRef,
+  containerRef: controlledRef,
   children,
 }: {
+  id?: string
   sidebar: ReactNode
   sidebarTitle: ReactNode
   sidebarLabel?: string
   hasSidebar?: boolean
+  defaultOpen?: boolean
+  below?: number
   headerNav?: ReactNode
   headerTools?: ReactNode
   headerLabel?: string
-  open: boolean
-  narrow: boolean
-  onToggle: () => void
-  onClose: () => void
+  open?: boolean
+  narrow?: boolean
+  onToggle?: () => void
+  onClose?: () => void
   storageKey?: string
   side?: "left" | "right"
   defaultSize?: string
   minSize?: string
   maxSize?: string
-  containerRef: (node: HTMLElement | null) => void
+  containerRef?: (node: HTMLElement | null) => void
   children: ReactNode
 }) {
+  const key = controlledStorageKey ?? id
+  const internal = useSidebar(key, below, defaultOpen)
+  const open = controlledOpen ?? internal.open
+  const narrow = controlledNarrow ?? internal.narrow
+  const onToggle = controlledToggle ?? internal.toggle
+  const onClose = controlledClose ?? internal.close
+  const containerRef = controlledRef ?? internal.ref
+
   const minPct = parsePct(minSize, 16)
   const maxPct = parsePct(maxSize, 45)
   const fallbackPct = parsePct(defaultSize, 24)
-  const [widthPct, setWidthPct] = useState<number>(() => {
-    if (!storageKey) return fallbackPct
+  const [persistedPct, setPersistedPct] = usePref<number>(key ? `babavoss.sidebar.${key}.size` : "__ephemeral.sidebar.size", fallbackPct)
+  const [localPct, setLocalPct] = useState(fallbackPct)
+  const rawPct = key ? persistedPct : localPct
+  const widthPct = Math.min(maxPct, Math.max(minPct, rawPct))
 
-    const stored = Number.parseFloat(readPref(`babavoss.sidebar.${storageKey}.size`) ?? "")
-
-    return Number.isFinite(stored) ? Math.min(maxPct, Math.max(minPct, stored)) : fallbackPct
-  })
-
-  useEffect(() => {
-    if (!narrow || !open) return
-
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose()
-    }
-
-    window.addEventListener("keydown", onKey)
-
-    return () => window.removeEventListener("keydown", onKey)
-  }, [narrow, open, onClose])
+  useDrawerEscape(narrow && open, onClose)
 
   const docked = hasSidebar && !narrow && open
   const drawer = hasSidebar && narrow && open
   const ToggleIcon = side === "right" ? PanelRightIcon : PanelLeftIcon
   const toggleLabel = open ? "Hide sidebar" : "Show sidebar"
   const toggleButton = (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <Button variant="ghost" size="icon-sm" aria-pressed={open} aria-label={toggleLabel} onClick={onToggle}>
-          <ToggleIcon />
-        </Button>
-      </TooltipTrigger>
-      <TooltipContent>{toggleLabel}</TooltipContent>
-    </Tooltip>
+    <Button variant="ghost" size="icon-sm" tip={toggleLabel} aria-pressed={open} onClick={onToggle}>
+      <ToggleIcon />
+    </Button>
   )
   const sidebarPanel = (
-    <nav aria-label={sidebarLabel} className="flex h-full min-h-0 flex-col bg-sidebar">
-      <header className="flex h-bar shrink-0 items-center gap-1 border-b px-2 text-body font-semibold">
-        {side === "left" && toggleButton}
-        <span className="min-w-0 flex-1 truncate px-1">{sidebarTitle}</span>
-        {side === "right" && toggleButton}
-      </header>
-      <div className="min-h-0 flex-1 overflow-y-auto">{sidebar}</div>
-    </nav>
+    <FrameChromeContext.Provider value={{ closeDrawer: onClose, narrow, side }}>
+      <nav aria-label={sidebarLabel} className="flex h-full min-h-0 flex-col bg-sidebar">
+        <header className="flex h-bar shrink-0 items-center gap-1 border-b px-2 text-body font-semibold">
+          {side === "left" && toggleButton}
+          <span className="min-w-0 flex-1 truncate px-1">{sidebarTitle}</span>
+          {side === "right" && toggleButton}
+        </header>
+        <div className="min-h-0 flex-1 overflow-y-auto">{sidebar}</div>
+      </nav>
+    </FrameChromeContext.Provider>
   )
 
   return (
@@ -166,10 +170,10 @@ export function FrameSplit({
           const next = layout.sidebar
 
           if (typeof next === "number" && next > 0) {
-            const clamped = Math.min(maxPct, Math.max(minPct, next))
+            const clamped = Number(Math.min(maxPct, Math.max(minPct, next)).toFixed(2))
 
-            setWidthPct(clamped)
-            if (storageKey) writePref(`babavoss.sidebar.${storageKey}.size`, clamped.toFixed(2))
+            if (key) setPersistedPct(clamped)
+            else setLocalPct(clamped)
           }
         }}
       >
@@ -209,9 +213,11 @@ export function FrameSplit({
 /**
  * Layer 1 `frame/canvas`: full-bleed interactive stage (`children`) with zero docked chrome, a floating top identity
  * pill, a bottom-center floating icon toolbar, an optional quiet corner HUD, and an opaque collapsible floating
- * sidebar/inspector card honoring `side` ("left" | "right") without resizing the stage underneath.
+ * sidebar/inspector card honoring `side` ("left" | "right") without resizing the stage underneath. Pass `id` to let
+ * Frame.Canvas own panel state and persistence automatically, or pass controlled `open`/`onToggle`/`onClose`.
  */
 export function FrameCanvas({
+  id,
   identity,
   toolbar,
   toolbarLabel = "Canvas tools",
@@ -219,15 +225,18 @@ export function FrameCanvas({
   panelTitle,
   panelLabel = "Canvas panel",
   panelHeaderTools,
+  defaultOpen = true,
+  below = 640,
   hud,
-  open = false,
-  narrow = false,
-  onToggle,
-  onClose,
+  open: controlledOpen,
+  narrow: controlledNarrow,
+  onToggle: controlledToggle,
+  onClose: controlledClose,
   side = "left",
-  containerRef,
+  containerRef: controlledRef,
   children,
 }: {
+  id?: string
   identity?: ReactNode
   toolbar?: ReactNode
   toolbarLabel?: string
@@ -235,6 +244,8 @@ export function FrameCanvas({
   panelTitle?: ReactNode
   panelLabel?: string
   panelHeaderTools?: ReactNode
+  defaultOpen?: boolean
+  below?: number
   hud?: ReactNode
   open?: boolean
   narrow?: boolean
@@ -244,31 +255,23 @@ export function FrameCanvas({
   containerRef?: (node: HTMLElement | null) => void
   children: ReactNode
 }) {
+  const internal = useSidebar(id, below, defaultOpen)
+  const isControlled = controlledOpen !== undefined || controlledToggle !== undefined
+  const open = isControlled ? (controlledOpen ?? false) : internal.open
+  const narrow = controlledNarrow ?? internal.narrow
+  const onToggle = isControlled ? controlledToggle : internal.toggle
+  const onClose = isControlled ? controlledClose : internal.close
+  const containerRef = controlledRef ?? internal.ref
   const hasPanel = panel !== undefined && onToggle !== undefined
 
-  useEffect(() => {
-    if (!narrow || !open || !onClose) return
-
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose()
-    }
-
-    window.addEventListener("keydown", onKey)
-
-    return () => window.removeEventListener("keydown", onKey)
-  }, [narrow, open, onClose])
+  useDrawerEscape(narrow && open, onClose)
 
   const ToggleIcon = side === "right" ? PanelRightIcon : PanelLeftIcon
   const toggleLabel = open ? "Hide panel" : "Show panel"
   const toggleButton = hasPanel ? (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <Button variant="ghost" size="icon-sm" aria-pressed={open} aria-label={toggleLabel} onClick={onToggle}>
-          <ToggleIcon />
-        </Button>
-      </TooltipTrigger>
-      <TooltipContent>{toggleLabel}</TooltipContent>
-    </Tooltip>
+    <Button variant="ghost" size="icon-sm" tip={toggleLabel} aria-pressed={open} onClick={onToggle}>
+      <ToggleIcon />
+    </Button>
   ) : null
 
   return (
@@ -301,21 +304,23 @@ export function FrameCanvas({
       </div>
 
       {hasPanel && open && (
-        <aside
-          aria-label={panelLabel}
-          className={cn(
-            "absolute top-13 bottom-14 z-30 flex w-68 max-w-[calc(100%-1.5rem)] flex-col overflow-hidden rounded-lg border bg-popover shadow-sm",
-            side === "right" ? "right-3" : "left-3",
-          )}
-        >
-          {(panelTitle !== undefined || panelHeaderTools !== undefined) && (
-            <header className="flex h-bar shrink-0 items-center justify-between gap-1 border-b px-2.5 text-body font-semibold">
-              <span className="min-w-0 truncate">{panelTitle}</span>
-              {panelHeaderTools && <div className="flex shrink-0 items-center gap-1">{panelHeaderTools}</div>}
-            </header>
-          )}
-          <div className="min-h-0 flex-1 overflow-y-auto">{panel}</div>
-        </aside>
+        <FrameChromeContext.Provider value={{ closeDrawer: onClose ?? (() => {}), narrow, side }}>
+          <aside
+            aria-label={panelLabel}
+            className={cn(
+              "absolute top-13 bottom-14 z-30 flex w-68 max-w-[calc(100%-1.5rem)] flex-col overflow-hidden rounded-lg border bg-popover shadow-sm",
+              side === "right" ? "right-3" : "left-3",
+            )}
+          >
+            {(panelTitle !== undefined || panelHeaderTools !== undefined) && (
+              <header className="flex h-bar shrink-0 items-center justify-between gap-1 border-b px-2.5 text-body font-semibold">
+                <span className="min-w-0 truncate">{panelTitle}</span>
+                {panelHeaderTools && <div className="flex shrink-0 items-center gap-1">{panelHeaderTools}</div>}
+              </header>
+            )}
+            <div className="min-h-0 flex-1 overflow-y-auto">{panel}</div>
+          </aside>
+        </FrameChromeContext.Provider>
       )}
 
       {toolbar && (

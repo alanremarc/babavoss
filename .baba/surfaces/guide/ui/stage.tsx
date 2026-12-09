@@ -277,17 +277,14 @@ export function ComposedStage({
       return (
         <Sidebar.List query={listQuery} onQuery={setListQuery} placeholder="Filter items…">
           {filtered.map((n) => (
-            <button
+            <Sidebar.Item
               key={n.id}
-              type="button"
-              aria-current={selectedIds.includes(n.id) ? "page" : undefined}
+              label={n.title}
+              meta={n.kind}
+              status={n.status === "live" ? "ok" : "neutral"}
+              active={selectedIds.includes(n.id)}
               onClick={() => focusNode(n.id)}
-              className="flex h-row w-full items-center gap-2 px-3 text-start text-meta text-muted-foreground hover:bg-foreground/6 hover:text-foreground aria-[current]:bg-foreground/8 aria-[current]:font-medium aria-[current]:text-foreground"
-            >
-              <span aria-hidden className={cn("size-1.5 shrink-0 rounded-full", STATUS_DOT[n.status])} />
-              <span className="min-w-0 flex-1 truncate">{n.title}</span>
-              <span className="font-mono text-meta text-muted-foreground/70">{n.kind}</span>
-            </button>
+            />
           ))}
         </Sidebar.List>
       )
@@ -498,6 +495,38 @@ export function ComposedStage({
       )
     }
 
+    if (content === "table") {
+      return (
+        <Content.Table
+          rows={nodes}
+          rowKey={(n) => n.id}
+          activeKey={activeItem}
+          onSelect={(n) => {
+            setActiveItem(n.id)
+            setSelectedIds([n.id])
+          }}
+          defaultSort={{ id: "timeout", dir: "desc" }}
+          columns={[
+            {
+              id: "node",
+              header: "Node",
+              priority: "primary",
+              sortValue: (n) => n.title,
+              cell: (n) => (
+                <span className="inline-flex items-center gap-1.5 font-medium">
+                  <span aria-hidden className={cn("size-1.5 rounded-full", STATUS_DOT[n.status])} />
+                  {n.title}
+                </span>
+              ),
+            },
+            { id: "kind", header: "Kind", priority: "secondary", mono: true, sortValue: (n) => n.kind, cell: (n) => n.kind },
+            { id: "concurrency", header: "Workers", priority: "secondary", align: "right", mono: true, sortValue: (n) => n.concurrency, cell: (n) => n.concurrency },
+            { id: "timeout", header: "Timeout", priority: "primary", align: "right", mono: true, sortValue: (n) => n.timeoutMs, cell: (n) => `${n.timeoutMs}ms` },
+          ]}
+        />
+      )
+    }
+
     // Default: content/prose
     return (
       <Content.Prose
@@ -537,10 +566,10 @@ export function ComposedStage({
   const headerNav = headerDrill ? (
     <>
       <Header.Crumb label={activeNode.title} onClick={() => onHeaderDrill(false)} />
-      <span className="min-w-0 truncate px-1 text-body font-semibold">Details</span>
+      <Header.Title>Details</Header.Title>
     </>
   ) : (
-    <span className="min-w-0 truncate px-1 text-body font-semibold">{activeNode.title}</span>
+    <Header.Title>{activeNode.title}</Header.Title>
   )
 
   const headerTools = (

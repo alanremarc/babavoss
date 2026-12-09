@@ -136,7 +136,7 @@ test("a book added is to-read, and the person sets its status on the page", asyn
 
 ## 7. Page hooks, allowed imports & config
 
-- **Hooks (`babavoss/shell/ui/index.tsx`):** `useLive<T>(path)`, `useTab()` (`address`, `route`, `navigate`, `call`, `active`), `useConventions()` (`motion`, `scale`, `side`, `rail`, `mode`), `useShell()` (`open`, `go`, `notify`, `confirm`, `modal`). Keep active object/lens in `route` via `navigate(route)`; draw no initial loading spinner; never build turn/locking banners (shell handles `--gen` CAS automatically).
+- **Hooks (`babavoss/shell/ui/index.tsx`):** `useLive<T>(path)`, `useTab()` (`address`, `route`, `navigate`, `call`, `active`), `matchRoute(route, pattern)`, `useConventions()` (`motion`, `scale`, `side`, `rail`, `mode`), `useShell()` (`open`, `go`, `notify`, `confirm`, `modal`). `call(path, handle, args)` automatically toasts refusals in the shell (pass `{ quiet: true }` as the 4th arg to opt out). Keep active object/lens in `route` via `navigate(route)`; draw no initial loading spinner; never build turn/locking banners (shell handles `--gen` CAS automatically).
 - **Standalone package entry (`src/serve.ts`):**
   ```ts
   import { serveSurface } from "babavoss/core/index.ts"
@@ -156,8 +156,8 @@ test("a book added is to-read, and the person sets its status on the page", asyn
   ```
 - **Allowed imports (border enforced):**
   - `babavoss/core/index.ts` — `surface`, `view`, `action`, `detail`, `story`, `serveSurface`, types.
-  - `babavoss/kit/index.ts` — layout namespaces (`Frame`, `Sidebar`, `Content`, `Header`, `Toolbar`), primitives, `cn`, `readPref`, `writePref`.
-  - `babavoss/shell/ui/index.tsx` — tab/live/conventions/shell hooks (`useLive`, `useTab`, `useConventions`, `useShell`, `mountSurface`).
+  - `babavoss/kit/index.ts` — layout namespaces (`Frame`, `Sidebar`, `Content`, `Header`, `Toolbar`), primitives (`Button`, `Switch`, `Checkbox`, `Slider`, `Select*`, `Input`, `Textarea`, `Dialog*`, `Popover*`, `DropdownMenu*`, etc.), `cn`, `usePref`, `createStore`.
+  - `babavoss/shell/ui/index.tsx` — tab/live/conventions/shell hooks (`useLive`, `useTab`, `matchRoute`, `useConventions`, `useShell`, `mountSurface`).
   - `babavoss/core/config.ts` — optional `.baba/baba.config.ts`.
 - **Live loop:** Surfaces declared in `baba.json` (or `.baba/surfaces/NAME/` when no `baba.json` exists) are listed without spawning child processes until opened (`NAME` lowercase kebab-case; cannot be `baba`, `settings`, `tabs`, or `activity`). Normal mode requires `baba restart` after code edits; `dev: true` hot-reloads UI and restarts surfaces on edit.
 - **Syncing skills & updating:** `bun install` in `.baba/` runs `baba sync` automatically to sync the single `baba` skill (`SKILL.md` + `references/`) into `.claude/skills/baba/` and `.agents/skills/baba/`.
