@@ -1,7 +1,9 @@
 // Bridge connecting process-isolated surfaces (managed by Supervisor) into the Shell surface and HTTP door.
 // Exposes lightweight proxy Surface adapters so ShellModel owns tabs, addresses, generations, activity, and `/`
 // present natively, while HTTP `/_s/<name>/*`, `/_/supervisor*`, reads, and calls forward over authenticated loopback.
+import { existsSync } from "node:fs"
 import type { IncomingMessage, ServerResponse } from "node:http"
+import { join } from "node:path"
 import {
   createSupervisor,
   loadProject,
@@ -15,6 +17,8 @@ import {
   type SupervisorEvent,
   type View,
 } from "../../core/index.ts"
+import { SURFACES_DIR } from "../../core/provision.ts"
+import { runSurfaceChecks, type SurfaceChecks } from "./checks.ts"
 import { withSettings } from "./hosting.ts"
 import { addressed, whole } from "./surface.ts"
 
@@ -61,6 +65,7 @@ export function createExternalBridge(options: ExternalBridgeOptions): {
   const views = new Map<string, Map<string, View>>()
   const pushers = new Map<string, Set<(event: { kind: "sync"; rev: number }) => void>>()
   const emitters = new Set<(event: string, data: unknown) => void>()
+  const checksCache = new Map<string, SurfaceChecks>()
   let rev = 1
 
   const emitAll = (event: string, data: unknown) => {
@@ -208,6 +213,42 @@ export function createExternalBridge(options: ExternalBridgeOptions): {
         bumpTabs(name)
         emitAll("supervisor", supervisor.allStatus())
         sendJson(res, 200, next)
+
+        return true
+      }
+
+      const checksMatch = /^\/_\/checks\/([a-z][a-z0-9-]*)$/.exec(path)
+
+      if (checksMatch && (req.method === "GET" || req.method === "POST")) {
+        const name = checksMatch[1]!
+        let dir = supervisor.spec(name)?.dir
+
+        if (!dir && options.projectRoot) {
+          const fresh = await loadProject(options.projectRoot).catch(() => undefined)
+          const spec = fresh?.surfaces.find((s) => s.name === name && !s.broken)
+
+          dir = spec?.dir
+          if (!dir) {
+            const candidate = join(options.projectRoot, ".baba", SURFACES_DIR, name)
+
+            if (existsSync(candidate)) dir = candidate
+          }
+        }
+        if (!dir) {
+          sendJson(res, 404, { error: `unknown surface ${name}` })
+
+          return true
+        }
+        if (req.method === "GET" && checksCache.has(name)) {
+          sendJson(res, 200, checksCache.get(name))
+
+          return true
+        }
+
+        const result = await runSurfaceChecks(dir, name)
+
+        checksCache.set(name, result)
+        sendJson(res, 200, result)
 
         return true
       }

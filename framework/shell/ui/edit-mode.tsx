@@ -6,13 +6,17 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react"
 import {
   BoxIcon,
+  CheckCircle2Icon,
+  CircleMinusIcon,
   CrosshairIcon,
+  LayersIcon,
   MonitorIcon,
   MoonIcon,
   PanelLeftIcon,
   PanelRightCloseIcon,
   PanelRightIcon,
   PanelRightOpenIcon,
+  PlayIcon,
   RefreshCwIcon,
   ScanIcon,
   SmartphoneIcon,
@@ -20,6 +24,7 @@ import {
   SunIcon,
   TabletIcon,
   Trash2Icon,
+  XCircleIcon,
   XIcon,
   ZoomInIcon,
 } from "lucide-react"
@@ -37,6 +42,7 @@ import {
   type InspectorSnapshot,
 } from "../../kit/index.ts"
 import { invokeInspectorControl, snapshotInspectors, subscribeInspectors } from "../../kit/inspector.ts"
+import type { CheckSuite, SurfaceChecks } from "../src/checks.ts"
 import { BRIDGE_VERSION, type ParentMessage } from "./bridge.ts"
 import { useConventions } from "./tab.tsx"
 import {
@@ -54,6 +60,7 @@ export type PreviewOverrides = {
   side?: "left" | "right"
 }
 
+type InspectorTab = "overview" | "checks"
 type ViewportSize = "narrow" | "medium" | "wide"
 type PreviewMode = "inherit" | "light" | "dark"
 type ZoomLevel = 0.75 | 0.85 | 1
@@ -140,6 +147,82 @@ function collectCustomNodes(nodes: readonly InspectedNode[]): InspectedNode[] {
 
 const normalizeName = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, "")
 
+function suiteCounts(suite: CheckSuite): { passed: number; total: number } {
+  let passed = 0
+  let total = 0
+
+  for (const c of suite.cases) {
+    total++
+    if (c.status === "passed") passed++
+  }
+  for (const child of suite.suites) {
+    const sub = suiteCounts(child)
+
+    passed += sub.passed
+    total += sub.total
+  }
+
+  return { passed, total }
+}
+
+function ScenarioBranch({ suites, depth = 0 }: { suites: readonly CheckSuite[]; depth?: number }) {
+  return (
+    <div className={cn("flex flex-col", depth === 0 ? "gap-3" : "mt-1.5 gap-2 border-l border-border/60 pl-2.5")}>
+      {suites.map((suite, i) => {
+        const { passed, total } = suiteCounts(suite)
+        const allPass = total > 0 && passed === total
+
+        return (
+          <div key={`${suite.name}-${i}`} className="flex flex-col gap-1.5">
+            <div className="flex items-center justify-between gap-2">
+              <span className="truncate text-badge font-medium tracking-wide text-muted-foreground uppercase">{suite.name}</span>
+              {total > 0 && (
+                <span className={cn("shrink-0 font-mono text-badge tabular-nums", allPass ? "text-muted-foreground" : "text-destructive")}>
+                  {passed}/{total}
+                </span>
+              )}
+            </div>
+            {suite.cases.length > 0 && (
+              <ul className="flex flex-col gap-1">
+                {suite.cases.map((c, j) => (
+                  <li
+                    key={`${c.name}-${j}`}
+                    className={cn(
+                      "flex flex-col gap-1 rounded-md border px-2 py-1.5",
+                      c.status === "failed" ? "border-destructive/40 bg-destructive/5" : "border-border/60 bg-background/60"
+                    )}
+                  >
+                    <div className="flex items-start gap-1.5">
+                      {c.status === "passed" ? (
+                        <CheckCircle2Icon aria-hidden className="mt-0.5 size-3.5 shrink-0 text-success" />
+                      ) : c.status === "failed" ? (
+                        <XCircleIcon aria-hidden className="mt-0.5 size-3.5 shrink-0 text-destructive" />
+                      ) : (
+                        <CircleMinusIcon aria-hidden className="mt-0.5 size-3.5 shrink-0 text-muted-foreground" />
+                      )}
+                      <span className="min-w-0 flex-1 text-meta leading-snug text-foreground">{c.name}</span>
+                    </div>
+                    <div className="flex items-center gap-2 pl-5 font-mono text-badge text-muted-foreground/75 tabular-nums">
+                      {c.assertions > 0 && <span>{c.assertions} expect</span>}
+                      <span>{c.durationMs < 1 ? "<1ms" : `${Math.round(c.durationMs)}ms`}</span>
+                    </div>
+                    {c.failure && (
+                      <pre className="mt-0.5 ml-5 max-h-32 overflow-auto rounded bg-destructive/10 p-1.5 font-mono text-badge whitespace-pre-wrap text-destructive">
+                        {c.failure}
+                      </pre>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )}
+            {suite.suites.length > 0 && <ScenarioBranch suites={suite.suites} depth={depth + 1} />}
+          </div>
+        )
+      })}
+    </div>
+  )
+}
+
 function PortControlRow({
   control,
   onInvoke,
@@ -217,6 +300,7 @@ export function EditModeShell({
   const [narrowDrawerOpen, setNarrowDrawerOpen] = useState(false)
   const [dragWidth, setDragWidth] = useState<number>()
 
+  const [panelTab, setPanelTab] = useState<InspectorTab>("overview")
   const [viewport, setViewport] = useState<ViewportSize>("wide")
   const [sideOverride, setSideOverride] = useState<"left" | "right">()
   const [previewMode, setPreviewMode] = useState<PreviewMode>("inherit")
@@ -227,6 +311,8 @@ export function EditModeShell({
   const [liveNodes, setLiveNodes] = useState<InspectedNode[]>([])
   const [localInspectors, setLocalInspectors] = useState<InspectorSnapshot[]>([])
   const [snapshot, setSnapshot] = useState<unknown>()
+  const [checks, setChecks] = useState<SurfaceChecks>()
+  const [checksLoading, setChecksLoading] = useState(false)
   const lastNodesSigRef = useRef("")
 
   const effectiveSide = sideOverride ?? conventions.side
@@ -315,6 +401,63 @@ export function EditModeShell({
       })
       .catch(() => {})
   }, [address, isSupervised, route, surface])
+
+  const loadChecks = useCallback(
+    async (force: boolean) => {
+      setChecksLoading(true)
+      try {
+        const res = await fetch(`/_/checks/${encodeURIComponent(surface)}`, {
+          method: force ? "POST" : "GET",
+          headers: { accept: "application/json" },
+        })
+        const data = (await res.json()) as SurfaceChecks & { error?: string }
+
+        if (res.ok) setChecks(data)
+        else {
+          setChecks({
+            surface,
+            status: "error",
+            ranAt: Date.now(),
+            durationMs: 0,
+            total: 0,
+            passed: 0,
+            failed: 0,
+            skipped: 0,
+            assertions: 0,
+            specFiles: [],
+            narrative: `Could not run checks for ${surface}.`,
+            suites: [],
+            error: data.error ?? `HTTP ${res.status}`,
+          })
+        }
+      } catch (e) {
+        setChecks({
+          surface,
+          status: "error",
+          ranAt: Date.now(),
+          durationMs: 0,
+          total: 0,
+          passed: 0,
+          failed: 0,
+          skipped: 0,
+          assertions: 0,
+          specFiles: [],
+          narrative: `Could not run checks for ${surface}.`,
+          suites: [],
+          error: e instanceof Error ? e.message : String(e),
+        })
+      } finally {
+        setChecksLoading(false)
+      }
+    },
+    [surface]
+  )
+
+  useEffect(() => {
+    if (editing && panelTab === "checks" && !checks && !checksLoading) {
+      void loadChecks(false)
+    }
+  }, [editing, panelTab, checks, checksLoading, loadChecks])
 
   const requestInspectors = useCallback(() => {
     if (isSupervised) {
@@ -537,150 +680,221 @@ export function EditModeShell({
         </div>
       </div>
 
-      {/* Unified bird's-eye inspector body: layout summary -> mounted widget ports -> offered handles. */}
-      <div className="min-h-0 flex-1 overflow-y-auto">
-        {/* Abstract layout & route summary */}
-        <div className="flex flex-col gap-1.5 border-b border-border/70 px-3 py-2.5">
-          <div className="flex items-center justify-between gap-2">
-            <span className="truncate font-mono text-badge text-muted-foreground">
-              {address}
-              {route === "/" ? "" : route}
-            </span>
-            <Button
-              variant="ghost"
-              size="icon-xs"
-              tip="Refresh inspector"
-              onClick={() => {
-                scanTree()
-                requestInspectors()
-                refreshView()
-              }}
-            >
-              <RefreshCwIcon />
-            </Button>
-          </div>
-          <div className="rounded-md bg-foreground/[0.04] px-2 py-1 font-mono text-badge text-foreground">{formula}</div>
-          {description && <p className="line-clamp-2 text-meta leading-snug text-muted-foreground">{description}</p>}
-        </div>
-
-        {/* Mounted custom widgets (one summary card per active inspector port, plus undeclared fallback). */}
-        <div className="flex flex-col gap-2 border-b border-border/70 px-3 py-2.5">
-          <div className="flex items-center justify-between">
-            <span className="text-badge font-medium tracking-wide text-muted-foreground uppercase">
-              Mounted Widgets ({totalWidgets})
-            </span>
-          </div>
-
-          {portWidgets.map((widget) => {
-            const factEntries = Object.entries(widget.facts ?? {})
-            const rect = widget.rect
-
-            return (
-              <div
-                key={widget.id}
-                onMouseEnter={() => rect && setHighlight({ name: widget.name, rect })}
-                onMouseLeave={() => setHighlight(undefined)}
-                className="flex flex-col gap-1.5 rounded-lg border border-border/70 bg-background/70 px-2.5 py-2 transition-colors hover:border-primary/40"
-              >
+      {/* Two focused inspector tabs: Overview (bird's-eye widgets & handles) and Checks (behavioral test narrative). */}
+      <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+        <Sidebar.Tabs
+          label="Edit mode inspector tabs"
+          value={panelTab}
+          onChange={(next) => setPanelTab(next as InspectorTab)}
+          tabs={[
+            { id: "overview", label: "Overview", icon: <LayersIcon aria-hidden />, badge: totalWidgets || undefined },
+            {
+              id: "checks",
+              label: "Checks",
+              icon: <CheckCircle2Icon aria-hidden />,
+              badge: checks && checks.total > 0 ? `${checks.passed}/${checks.total}` : undefined,
+            },
+          ]}
+        >
+          {panelTab === "overview" && (
+            <div className="flex flex-col">
+              {/* Abstract layout & route summary */}
+              <div className="flex flex-col gap-1.5 border-b border-border/70 px-3 py-2.5">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="flex min-w-0 items-center gap-1.5 text-meta font-medium text-foreground">
-                    <BoxIcon aria-hidden className="size-3.5 shrink-0 text-primary" />
-                    <span className="truncate">{widget.name}</span>
+                  <span className="truncate font-mono text-badge text-muted-foreground">
+                    {address}
+                    {route === "/" ? "" : route}
                   </span>
-                  {widget.slot && (
-                    <span className="shrink-0 rounded bg-foreground/[0.06] px-1.5 py-0 font-mono text-badge text-muted-foreground">
-                      {widget.slot}
-                    </span>
-                  )}
+                  <Button
+                    variant="ghost"
+                    size="icon-xs"
+                    tip="Refresh inspector"
+                    onClick={() => {
+                      scanTree()
+                      requestInspectors()
+                      refreshView()
+                    }}
+                  >
+                    <RefreshCwIcon />
+                  </Button>
+                </div>
+                <div className="rounded-md bg-foreground/[0.04] px-2 py-1 font-mono text-badge text-foreground">{formula}</div>
+                {description && <p className="line-clamp-2 text-meta leading-snug text-muted-foreground">{description}</p>}
+              </div>
+
+              {/* Mounted custom widgets (one summary card per active inspector port, plus undeclared fallback). */}
+              <div className="flex flex-col gap-2 border-b border-border/70 px-3 py-2.5">
+                <div className="flex items-center justify-between">
+                  <span className="text-badge font-medium tracking-wide text-muted-foreground uppercase">
+                    Mounted Widgets ({totalWidgets})
+                  </span>
                 </div>
 
-                <p className="text-meta leading-snug text-muted-foreground">{widget.summary}</p>
+                {portWidgets.map((widget) => {
+                  const factEntries = Object.entries(widget.facts ?? {})
+                  const rect = widget.rect
 
-                {factEntries.length > 0 && (
-                  <div className="flex flex-col gap-0.5 border-t border-border/50 pt-1.5 font-mono text-badge">
-                    {factEntries.map(([k, v]) => (
-                      <div key={k} className="flex items-center justify-between gap-2">
-                        <span className="text-muted-foreground">{k}</span>
-                        <span className="truncate text-foreground">{String(v)}</span>
+                  return (
+                    <div
+                      key={widget.id}
+                      onMouseEnter={() => rect && setHighlight({ name: widget.name, rect })}
+                      onMouseLeave={() => setHighlight(undefined)}
+                      className="flex flex-col gap-1.5 rounded-lg border border-border/70 bg-background/70 px-2.5 py-2 transition-colors hover:border-primary/40"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="flex min-w-0 items-center gap-1.5 text-meta font-medium text-foreground">
+                          <BoxIcon aria-hidden className="size-3.5 shrink-0 text-primary" />
+                          <span className="truncate">{widget.name}</span>
+                        </span>
+                        {widget.slot && (
+                          <span className="shrink-0 rounded bg-foreground/[0.06] px-1.5 py-0 font-mono text-badge text-muted-foreground">
+                            {widget.slot}
+                          </span>
+                        )}
+                      </div>
+
+                      <p className="text-meta leading-snug text-muted-foreground">{widget.summary}</p>
+
+                      {factEntries.length > 0 && (
+                        <div className="flex flex-col gap-0.5 border-t border-border/50 pt-1.5 font-mono text-badge">
+                          {factEntries.map(([k, v]) => (
+                            <div key={k} className="flex items-center justify-between gap-2">
+                              <span className="text-muted-foreground">{k}</span>
+                              <span className="truncate text-foreground">{String(v)}</span>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+
+                      {widget.handles && widget.handles.length > 0 && (
+                        <div className="flex flex-wrap items-center gap-1 pt-0.5">
+                          {widget.handles.map((h) => (
+                            <span key={h} className="rounded bg-primary/10 px-1.5 py-0 font-mono text-badge text-primary">
+                              {h}
+                            </span>
+                          ))}
+                        </div>
+                      )}
+
+                      {widget.controls && widget.controls.length > 0 && (
+                        <div className="flex flex-wrap items-center gap-1.5 border-t border-border/50 pt-1.5">
+                          {widget.controls.map((ctrl) => (
+                            <PortControlRow
+                              key={ctrl.id}
+                              control={ctrl}
+                              onInvoke={(controlId, value) => invokePortControl(widget.id, controlId, value)}
+                            />
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  )
+                })}
+
+                {undeclaredCustom.map((node) => (
+                  <div
+                    key={node.id}
+                    onMouseEnter={() => node.rect && setHighlight({ name: node.name, rect: node.rect })}
+                    onMouseLeave={() => setHighlight(undefined)}
+                    className="flex items-center justify-between gap-2 rounded-lg border border-dashed border-border/70 bg-background/40 px-2.5 py-1.5 text-meta transition-colors hover:border-primary/40"
+                  >
+                    <span className="flex min-w-0 items-center gap-1.5 font-mono text-foreground">
+                      <BoxIcon aria-hidden className="size-3 shrink-0 text-muted-foreground" />
+                      <span className="truncate">{node.name}</span>
+                    </span>
+                    <span className="flex shrink-0 items-center gap-1.5 font-mono text-badge text-muted-foreground tabular-nums">
+                      {node.rect && `${node.rect.width}×${node.rect.height}`}
+                      <span className="rounded bg-foreground/[0.05] px-1 text-badge">no port</span>
+                    </span>
+                  </div>
+                ))}
+
+                {totalWidgets === 0 && (
+                  <p className="text-meta text-muted-foreground">
+                    Clean slate — custom widgets mounted on this view appear here via <code className="font-mono">useInspector()</code>.
+                  </p>
+                )}
+              </div>
+
+              {/* Surface contract: offered handles at current route + collapsible raw facts */}
+              <Sidebar.Section title={`Handles (${targetHandles.length})`} defaultOpen={targetHandles.length > 0}>
+                {targetHandles.length ? (
+                  <div className="flex flex-col divide-y divide-border/60 text-meta">
+                    {targetHandles.map((h, i) => (
+                      <div key={`${h.name}-${i}`} className="flex flex-col gap-0.5 py-1.5">
+                        <span className="font-mono font-medium text-foreground">
+                          {h.name}
+                          {h.open.length > 0 && <span className="text-muted-foreground">({h.open.join(", ")})</span>}
+                        </span>
+                        {h.description && <span className="text-badge text-muted-foreground">{h.description}</span>}
                       </div>
                     ))}
                   </div>
+                ) : (
+                  <p className="text-meta text-muted-foreground">No handles offered at {route}.</p>
                 )}
+              </Sidebar.Section>
 
-                {widget.handles && widget.handles.length > 0 && (
-                  <div className="flex flex-wrap items-center gap-1 pt-0.5">
-                    {widget.handles.map((h) => (
-                      <span key={h} className="rounded bg-primary/10 px-1.5 py-0 font-mono text-badge text-primary">
-                        {h}
+              <Sidebar.Section title="Live Facts" defaultOpen={false}>
+                <pre className="max-h-64 overflow-auto rounded-md border bg-background/70 p-2 font-mono text-badge text-foreground">
+                  {targetFacts !== undefined ? JSON.stringify(targetFacts, null, 2) : "Loading…"}
+                </pre>
+              </Sidebar.Section>
+            </div>
+          )}
+
+          {panelTab === "checks" && (
+            <div className="flex flex-col gap-3 p-3">
+              {/* High-level behavioral narrative summary + live Run trigger */}
+              <div className="flex flex-col gap-2 rounded-lg border border-border/70 bg-background/70 p-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-1.5">
+                    {checks?.status === "passed" ? (
+                      <Badge variant="secondary" className="bg-success/15 text-badge text-success">
+                        Passing
+                      </Badge>
+                    ) : checks?.status === "failed" || checks?.status === "error" ? (
+                      <Badge variant="destructive" className="text-badge">
+                        {checks.status === "failed" ? "Failing" : "Error"}
+                      </Badge>
+                    ) : (
+                      <Badge variant="secondary" className="text-badge">
+                        {checksLoading ? "Running…" : "No specs"}
+                      </Badge>
+                    )}
+                    {checks && checks.total > 0 && (
+                      <span className="font-mono text-badge text-muted-foreground tabular-nums">
+                        {checks.passed}/{checks.total} · {checks.assertions} expect · {checks.durationMs}ms
                       </span>
-                    ))}
+                    )}
                   </div>
-                )}
+                  <Button
+                    size="xs"
+                    variant="outline"
+                    disabled={checksLoading}
+                    onClick={() => void loadChecks(true)}
+                  >
+                    {checksLoading ? <RefreshCwIcon className="animate-spin" /> : <PlayIcon />}
+                    Run
+                  </Button>
+                </div>
 
-                {widget.controls && widget.controls.length > 0 && (
-                  <div className="flex flex-wrap items-center gap-1.5 border-t border-border/50 pt-1.5">
-                    {widget.controls.map((ctrl) => (
-                      <PortControlRow
-                        key={ctrl.id}
-                        control={ctrl}
-                        onInvoke={(controlId, value) => invokePortControl(widget.id, controlId, value)}
-                      />
-                    ))}
-                  </div>
+                <p className="text-body leading-snug text-foreground">
+                  {checksLoading && !checks ? `Running ${surface} stories…` : (checks?.narrative ?? `Run checks to inspect ${surface}'s behavioral stories.`)}
+                </p>
+
+                {checks?.error && (
+                  <pre className="max-h-36 overflow-auto rounded bg-destructive/10 p-2 font-mono text-badge whitespace-pre-wrap text-destructive">
+                    {checks.error}
+                  </pre>
                 )}
               </div>
-            )
-          })}
 
-          {undeclaredCustom.map((node) => (
-            <div
-              key={node.id}
-              onMouseEnter={() => node.rect && setHighlight({ name: node.name, rect: node.rect })}
-              onMouseLeave={() => setHighlight(undefined)}
-              className="flex items-center justify-between gap-2 rounded-lg border border-dashed border-border/70 bg-background/40 px-2.5 py-1.5 text-meta transition-colors hover:border-primary/40"
-            >
-              <span className="flex min-w-0 items-center gap-1.5 font-mono text-foreground">
-                <BoxIcon aria-hidden className="size-3 shrink-0 text-muted-foreground" />
-                <span className="truncate">{node.name}</span>
-              </span>
-              <span className="flex shrink-0 items-center gap-1.5 font-mono text-badge text-muted-foreground tabular-nums">
-                {node.rect && `${node.rect.width}×${node.rect.height}`}
-                <span className="rounded bg-foreground/[0.05] px-1 text-badge">no port</span>
-              </span>
+              {/* Scenario story tree */}
+              {checks && checks.suites.length > 0 && <ScenarioBranch suites={checks.suites} />}
             </div>
-          ))}
-
-          {totalWidgets === 0 && (
-            <p className="text-meta text-muted-foreground">
-              Clean slate — custom widgets mounted on this view appear here via <code className="font-mono">useInspector()</code>.
-            </p>
           )}
-        </div>
-
-        {/* Surface contract: offered handles at current route + collapsible raw facts */}
-        <Sidebar.Section title={`Handles (${targetHandles.length})`} defaultOpen={targetHandles.length > 0}>
-          {targetHandles.length ? (
-            <div className="flex flex-col divide-y divide-border/60 text-meta">
-              {targetHandles.map((h, i) => (
-                <div key={`${h.name}-${i}`} className="flex flex-col gap-0.5 py-1.5">
-                  <span className="font-mono font-medium text-foreground">
-                    {h.name}
-                    {h.open.length > 0 && <span className="text-muted-foreground">({h.open.join(", ")})</span>}
-                  </span>
-                  {h.description && <span className="text-badge text-muted-foreground">{h.description}</span>}
-                </div>
-              ))}
-            </div>
-          ) : (
-            <p className="text-meta text-muted-foreground">No handles offered at {route}.</p>
-          )}
-        </Sidebar.Section>
-
-        <Sidebar.Section title="Live Facts" defaultOpen={false}>
-          <pre className="max-h-64 overflow-auto rounded-md border bg-background/70 p-2 font-mono text-badge text-foreground">
-            {targetFacts !== undefined ? JSON.stringify(targetFacts, null, 2) : "Loading…"}
-          </pre>
-        </Sidebar.Section>
+        </Sidebar.Tabs>
       </div>
     </aside>
   ) : null

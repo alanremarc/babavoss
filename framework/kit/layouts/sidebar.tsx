@@ -563,7 +563,7 @@ export type SidebarTabItem<T extends string = string> = {
   id: T
   label: string
   icon?: ReactNode
-  badge?: number
+  badge?: number | string
 }
 
 /**
@@ -605,7 +605,7 @@ export function SidebarTabs<T extends string>({
             >
               {tab.icon}
               <span className="truncate">{tab.label}</span>
-              {tab.badge !== undefined && tab.badge > 0 && (
+              {tab.badge !== undefined && (typeof tab.badge === "number" ? tab.badge > 0 : tab.badge.length > 0) && (
                 <span className="rounded-full bg-foreground/10 px-1 font-mono text-badge tabular-nums">{tab.badge}</span>
               )}
               {active && <span aria-hidden className="absolute inset-x-1.5 bottom-0 h-0.5 rounded-full bg-primary" />}
