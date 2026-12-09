@@ -1,6 +1,7 @@
 // The kit: shadcn's primitives with one layer of opinions, the parts of a content and the design language a page is built
 // with; the shell's page and every surface's own use it.
 export { cn } from "./cn.ts"
+export { readPref, writePref } from "./prefs.ts"
 export {
   WorkbenchAddress,
   WorkbenchEmpty,

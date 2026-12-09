@@ -49,7 +49,7 @@ Never turn `[sidebar | main]` into a vertical `[sidebar above / main below]` sin
 
 - **Toggle button stays in place:** The sidebar toggle lives inside the **sidebar header** (leading edge when `side === "left"`, trailing edge when `side === "right"`) and remains at that exact same edge of the main header when collapsed — never jumping across the bar.
 - **Header split:** The left side of the header (`headerNav`) is strictly for navigation (breadcrumbs, back button, current resource title); the right side (`headerTools`) holds the current page's toolbar actions and compact `<WorkbenchAddress />` copy button.
-- **Session persistence:** Pass a stable `storageKey` so both the sidebar's collapse state and dragged width persist in `sessionStorage` (and tree group collapse states persist via `WorkbenchTreeGroup`'s `storageKey`).
+- **Worktree-shared persistence:** Pass a stable `storageKey` so sidebar collapse state, dragged width, and tree group folds persist in the repository's canonical main-worktree cache (`<main-worktree>/.baba/.state/prefs.json`), shared across sessions, ports, and git worktrees. Surfaces can store additional UI preferences there via `readPref` / `writePref` from `babavoss/kit/index.ts`.
 - **FS-tree sidebar by default:** Present sidebar navigation as a nested filesystem-style tree of collapsible sections, groups, and entries (`WorkbenchTree` → `WorkbenchTreeGroup` → `WorkbenchTreeItem`) rather than flat card lists.
 - **Wide (`!narrow`, `>= 640px`) vs. Narrow (`< 640px`):** Docked in a draggable `ResizablePanelGroup` when wide (keeping the main pane mounted across toggles), and an overlay drawer below `640px` that closes on select (`sidebar.close()`), `Escape`, or backdrop click.
 
@@ -106,7 +106,7 @@ Always keep `h-full min-h-0 flex-1 overflow-hidden` on the surface root so only 
 ## Visual craft: minimal shadcn + Tailwind
 
 ### 1. shadcn primitives + Tailwind first
-Solve every UI control with `babavoss/kit/index.ts` (bundled shadcn primitives: `Button`, `Input`, `Textarea`, `Badge`, `Toggle`, `ToggleGroup`, `Popover`, `Dialog`, `Tooltip`, `DropdownMenu`, `Alert`, `Empty`, `ResizablePanelGroup`, `WorkbenchToolbar`, `WorkbenchSidebar`, `WorkbenchSplit`, `WorkbenchTree`, `WorkbenchTreeGroup`, `WorkbenchTreeItem`, `WorkbenchAddress`, `WorkbenchPage`, `WorkbenchSegments`, `WorkbenchEmpty`, `useSidebar`, `useNarrow`) + Tailwind utility classes. Do not hand-roll custom dropdowns, modals, or bespoke stylesheets when kit primitives + Tailwind handle it cleanly.
+Solve every UI control with `babavoss/kit/index.ts` (bundled shadcn primitives: `Button`, `Input`, `Textarea`, `Badge`, `Toggle`, `ToggleGroup`, `Popover`, `Dialog`, `Tooltip`, `DropdownMenu`, `Alert`, `Empty`, `ResizablePanelGroup`, `WorkbenchToolbar`, `WorkbenchSidebar`, `WorkbenchSplit`, `WorkbenchTree`, `WorkbenchTreeGroup`, `WorkbenchTreeItem`, `WorkbenchAddress`, `WorkbenchPage`, `WorkbenchSegments`, `WorkbenchEmpty`, `useSidebar`, `useNarrow`, `readPref`, `writePref`) + Tailwind utility classes. Do not hand-roll custom dropdowns, modals, or bespoke stylesheets when kit primitives + Tailwind handle it cleanly.
 
 ### 2. Flat hairline hierarchy (max 3 planes, no nested cards)
 - **Avoid card-in-card clutter:** Do not wrap every item, section, or control group in bordered `bg-card rounded-xl shadow` boxes. Prefer open `bg-background` with single-pixel hairline dividers (`border-b`, `divide-y divide-border/60`) and negative space.

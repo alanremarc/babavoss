@@ -6,25 +6,12 @@ import { CheckIcon, ChevronRightIcon, CopyIcon, FileIcon, FolderIcon, FolderOpen
 import { cn } from "../cn.ts"
 import { Button } from "../components/button.tsx"
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "../components/resizable.tsx"
+import { readPref, writePref } from "../prefs.ts"
 
 const muted = "text-muted-foreground"
 const ring = "outline-none focus-visible:ring-2 focus-visible:ring-ring"
 /** A bar's height and row, as the shell's bars have. */
 const bar = "flex h-bar shrink-0 items-center"
-
-const readSession = (key: string): string | null => {
-  try {
-    return typeof sessionStorage !== "undefined" ? sessionStorage.getItem(key) : null
-  } catch {
-    return null
-  }
-}
-
-const writeSession = (key: string, value: string) => {
-  try {
-    if (typeof sessionStorage !== "undefined") sessionStorage.setItem(key, value)
-  } catch {}
-}
 
 const parsePct = (value: string, fallback: number) => {
   const n = Number.parseFloat(value)
@@ -225,13 +212,13 @@ export function WorkbenchAddress({ uri, className }: { uri: string; className?: 
   )
 }
 
-/** State for a hideable sidebar whose collapse state persists in sessionStorage and collapses to a drawer below `below` pixels. */
+/** State for a hideable sidebar whose collapse state persists across worktrees and collapses to a drawer below `below` pixels. */
 export function useSidebar(storageKey?: string, below = 640, initialOpen = true) {
   const [ref, narrow] = useNarrow(below)
   const [sidebarOpen, setSidebarOpen] = useState(() => {
     if (!storageKey) return initialOpen
 
-    const stored = readSession(`babavoss.sidebar.${storageKey}.open`)
+    const stored = readPref(`babavoss.sidebar.${storageKey}.open`)
 
     return stored === "0" ? false : stored === "1" ? true : initialOpen
   })
@@ -251,7 +238,7 @@ export function useSidebar(storageKey?: string, below = 640, initialOpen = true)
     setSidebarOpen((was) => {
       const next = !was
 
-      if (storageKey) writeSession(`babavoss.sidebar.${storageKey}.open`, next ? "1" : "0")
+      if (storageKey) writePref(`babavoss.sidebar.${storageKey}.open`, next ? "1" : "0")
 
       return next
     })
@@ -314,7 +301,7 @@ export function WorkbenchSplit({
   const [widthPct, setWidthPct] = useState<number>(() => {
     if (!storageKey) return fallbackPct
 
-    const stored = Number.parseFloat(readSession(`babavoss.sidebar.${storageKey}.size`) ?? "")
+    const stored = Number.parseFloat(readPref(`babavoss.sidebar.${storageKey}.size`) ?? "")
 
     return Number.isFinite(stored) ? Math.min(maxPct, Math.max(minPct, stored)) : fallbackPct
   })
@@ -379,7 +366,7 @@ export function WorkbenchSplit({
             const clamped = Math.min(maxPct, Math.max(minPct, next))
 
             setWidthPct(clamped)
-            if (storageKey) writeSession(`babavoss.sidebar.${storageKey}.size`, clamped.toFixed(2))
+            if (storageKey) writePref(`babavoss.sidebar.${storageKey}.size`, clamped.toFixed(2))
           }
         }}
       >
@@ -460,14 +447,14 @@ export function WorkbenchTreeGroup({
   const [uncontrolledOpen, setUncontrolledOpen] = useState(() => {
     if (!storageKey) return defaultOpen
 
-    const stored = readSession(`babavoss.tree.${storageKey}`)
+    const stored = readPref(`babavoss.tree.${storageKey}`)
 
     return stored === "0" ? false : stored === "1" ? true : defaultOpen
   })
   const open = controlledOpen ?? uncontrolledOpen
   const setOpen = (next: boolean) => {
     setUncontrolledOpen(next)
-    if (storageKey) writeSession(`babavoss.tree.${storageKey}`, next ? "1" : "0")
+    if (storageKey) writePref(`babavoss.tree.${storageKey}`, next ? "1" : "0")
   }
   const toggle = () => {
     if (onToggle) onToggle()

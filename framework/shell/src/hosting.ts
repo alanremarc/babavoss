@@ -15,6 +15,7 @@ import { appearanceOf, choiceIn, nameOf, numbersOf, type Appearance, type Mode }
 import { conventionsOf } from "./conventions.ts"
 import { machineMode } from "../settings/src/system/index.ts"
 import { kept, readSettings, settingsFile, writeSettings } from "../settings/src/store.ts"
+import { patchPrefs, readPrefs } from "./prefs.ts"
 
 const here = dirname(fileURLToPath(import.meta.url))
 const frameworkRoot = resolve(here, "../..")
@@ -85,13 +86,19 @@ export const SETTINGS_ID = "babavoss-settings"
  * conventions as the runtime can tell them, which the page sets before its first frame, the mode and a motion that follows
  * the machine told again by its browser.
  */
-export function withSettings(html: string, file = settingsFile(), machine: () => Mode | undefined = machineMode): string {
+export function withSettings(html: string, file = settingsFile(), machine: () => Mode | undefined = machineMode, prefsFile?: string): string {
   const settings = readSettings(file)
   const { appearance, ...rest } = settings
   const system = machine()
   const paint = Object.fromEntries((["light", "dark"] as const).map((mode) => [mode, painted(appearance, mode)]))
   const conventions = conventionsOf(settings, { dark: system === "dark", reduced: false })
-  const given = { ...(kept(file)?.appearance === undefined ? rest : { appearance, paint, ...rest }), conventions, ...(system && { system }) }
+  const prefs = prefsFile ? readPrefs(prefsFile) : undefined
+  const given = {
+    ...(kept(file)?.appearance === undefined ? rest : { appearance, paint, ...rest }),
+    conventions,
+    ...(system && { system }),
+    ...(prefs && { prefs }),
+  }
 
   return html.replace(/<head>/i, `<head><script type="application/json" id="${SETTINGS_ID}">${JSON.stringify(given).replaceAll("<", "\\u003c")}</script>`)
 }
@@ -134,11 +141,74 @@ const settingsAsset = (req: IncomingMessage, res: ServerResponse): boolean => {
   return true
 }
 
+const MAX_PREFS_BODY = 64 * 1024
+
+/** The project's canonical UI preferences cache at /_/prefs.json (GET to read, PATCH/POST to merge). */
+const prefsAsset = (req: IncomingMessage, res: ServerResponse, prefsFile: string | undefined): boolean => {
+  if (!prefsFile || new URL(req.url ?? "/", "http://127.0.0.1").pathname !== "/_/prefs.json") return false
+  if (req.method === "GET") {
+    res.writeHead(200, { "content-type": "application/json", "cache-control": "no-store" })
+    res.end(JSON.stringify(readPrefs(prefsFile)))
+
+    return true
+  }
+  if (req.method === "PATCH" || req.method === "POST") {
+    const chunks: Buffer[] = []
+    let bytes = 0
+    let tooLarge = false
+
+    req.on("data", (chunk: Buffer) => {
+      bytes += chunk.length
+      if (bytes > MAX_PREFS_BODY) {
+        tooLarge = true
+        return
+      }
+      chunks.push(chunk)
+    })
+    req.on("end", () => {
+      if (tooLarge) {
+        res.writeHead(413, { "content-type": "application/json" })
+        res.end(JSON.stringify({ error: "preferences payload too large" }))
+        return
+      }
+      try {
+        const raw: unknown = JSON.parse(Buffer.concat(chunks).toString("utf8"))
+
+        if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+          res.writeHead(400, { "content-type": "application/json" })
+          res.end(JSON.stringify({ error: "expected a JSON object" }))
+          return
+        }
+
+        const patch: Record<string, string | null> = {}
+
+        for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
+          if (v === null || typeof v === "string") patch[k] = v
+        }
+
+        const next = patchPrefs(prefsFile, patch)
+
+        res.writeHead(200, { "content-type": "application/json", "cache-control": "no-store" })
+        res.end(JSON.stringify(next))
+      } catch {
+        res.writeHead(400, { "content-type": "application/json" })
+        res.end(JSON.stringify({ error: "invalid JSON" }))
+      }
+    })
+
+    return true
+  }
+  res.writeHead(405, { "content-type": "application/json" })
+  res.end(JSON.stringify({ error: "method not allowed" }))
+
+  return true
+}
+
 /**
  * Serve a built release, or build source: again on the next request after an edit where it `follow`s the source, else once;
- * each page with the person's settings.
+ * each page with the person's settings and optional canonical project UI preferences.
  */
-export function shellUi(dir: string | URL, { follow = true }: { follow?: boolean } = {}): UiHosting {
+export function shellUi(dir: string | URL, { follow = true, prefsFile }: { follow?: boolean; prefsFile?: string } = {}): UiHosting {
   const hosting = pageUi(dir, follow)
 
   return async (server) => {
@@ -148,9 +218,9 @@ export function shellUi(dir: string | URL, { follow = true }: { follow?: boolean
       page: async (path) => {
         const html = await hosted.page(path)
 
-        return html === undefined ? html : withSettings(html)
+        return html === undefined ? html : withSettings(html, undefined, undefined, prefsFile)
       },
-      assets: (req, res, next) => void (settingsAsset(req, res) || hosted.assets(req, res, next)),
+      assets: (req, res, next) => void (settingsAsset(req, res) || prefsAsset(req, res, prefsFile) || hosted.assets(req, res, next)),
       close: () => hosted.close(),
     }
   }

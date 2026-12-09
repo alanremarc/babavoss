@@ -15,6 +15,7 @@ import { shellState } from "../src/archive.ts"
 import { bootPaths } from "../src/boot.ts"
 import { shellUi } from "../src/hosting.ts"
 import { loadSurfaces, type Loaders } from "../src/loading.ts"
+import { projectPrefsFile } from "../src/prefs.ts"
 import { shell } from "../src/surface.ts"
 
 const baba = findBaba(process.cwd())
@@ -37,6 +38,7 @@ await main(
     name: "baba",
     ui: shellUi(baba ?? new URL("../ui/", import.meta.url), {
       follow: dev,
+      prefsFile: projectPrefsFile(baba),
     }),
     surface: shell(surfaces, baba, broken, undefined, title, state.archive),
     boot: bootPaths,
