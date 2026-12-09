@@ -70,6 +70,36 @@ class Failing extends Component<{ children: ReactNode }, { error?: string }> {
   }
 }
 
+const EDITING_STORAGE_KEY = () => {
+  const session = typeof document !== "undefined" ? document.querySelector<HTMLMetaElement>('meta[name="babavoss:session"]')?.content : undefined
+
+  return `babavoss.editingTabs.${session || "default"}`
+}
+
+const readEditingTabs = (): Set<number> => {
+  try {
+    const raw = window.sessionStorage.getItem(EDITING_STORAGE_KEY())
+
+    if (!raw) return new Set()
+    const parsed: unknown = JSON.parse(raw)
+
+    if (!Array.isArray(parsed)) return new Set()
+
+    return new Set(parsed.filter((n): n is number => typeof n === "number" && Number.isInteger(n)))
+  } catch {
+    return new Set()
+  }
+}
+
+const writeEditingTabs = (tabs: ReadonlySet<number>) => {
+  try {
+    const key = EDITING_STORAGE_KEY()
+
+    if (!tabs.size) window.sessionStorage.removeItem(key)
+    else window.sessionStorage.setItem(key, JSON.stringify([...tabs]))
+  } catch {}
+}
+
 export function Shell({ surfaces: project }: { surfaces: Registry }) {
   const surfaces = useMemo(() => ({ ...project, ...OWN }), [project])
   const { settings, mode, conventions } = useSettings()
@@ -92,7 +122,7 @@ export function Shell({ surfaces: project }: { surfaces: Registry }) {
   const [toasts, setToasts] = useState<NotificationItem[]>([])
   const [modals, setModals] = useState<ModalEntry[]>([])
   const [settingsOpen, setSettingsOpen] = useState(false)
-  const [editingTabs, setEditingTabs] = useState<ReadonlySet<number>>(() => new Set())
+  const [editingTabs, setEditingTabs] = useState<ReadonlySet<number>>(readEditingTabs)
   const [editOverrides, setEditOverrides] = useState<Record<number, PreviewOverrides>>({})
   const [frameEls, setFrameEls] = useState<Record<number, HTMLIFrameElement | null>>({})
   const [tabInspectors, setTabInspectors] = useState<Record<number, InspectorSnapshot[]>>({})
@@ -133,6 +163,10 @@ export function Shell({ surfaces: project }: { surfaces: Registry }) {
       for (const timer of timers) clearTimeout(timer)
     }
   }, [toasts])
+
+  useEffect(() => {
+    writeEditingTabs(editingTabs)
+  }, [editingTabs])
 
   // Load initial supervisor status snapshot (surfaces running in isolated OS processes).
   useEffect(() => {

@@ -279,7 +279,19 @@ export function EditModeShell({
   const [narrowDrawerOpen, setNarrowDrawerOpen] = useState(false)
   const [dragWidth, setDragWidth] = useState<number>()
 
-  const [panelTab, setPanelTab] = useState<InspectorTab>("overview")
+  const [panelTab, setPanelTab] = useState<InspectorTab>(() => {
+    try {
+      return window.sessionStorage.getItem(`babavoss.editTab.${address}`) === "checks" ? "checks" : "overview"
+    } catch {
+      return "overview"
+    }
+  })
+
+  useEffect(() => {
+    try {
+      window.sessionStorage.setItem(`babavoss.editTab.${address}`, panelTab)
+    } catch {}
+  }, [address, panelTab])
   const [viewport, setViewport] = useState<ViewportSize>("wide")
   const [sideOverride, setSideOverride] = useState<"left" | "right">()
   const [previewMode, setPreviewMode] = useState<PreviewMode>("inherit")
