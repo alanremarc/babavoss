@@ -1,10 +1,24 @@
-// Builds a root's page for a release:  bun node_modules/babavoss/framework/shell/scripts/build.ts UI_DIR OUT_DIR
-import { buildUi } from "../src/hosting.ts"
+// Builds a root's page or a single standalone surface's page:
+//   bun build.ts UI_DIR OUT_DIR
+//   bun build.ts --surface UI_DIR OUT_DIR [BASE_PATH]
+import { buildSurfaceUi, buildUi } from "../src/hosting.ts"
 
-const [ui, out] = process.argv.slice(2)
+const args = process.argv.slice(2)
 
-if (!ui || !out) {
-  console.error("build UI_DIR OUT_DIR")
-  process.exit(2)
+if (args[0] === "--surface") {
+  const [, ui, out, basePath] = args
+
+  if (!ui || !out) {
+    console.error("build --surface UI_DIR OUT_DIR [BASE_PATH]")
+    process.exit(2)
+  }
+  await buildSurfaceUi(ui, out, basePath ?? "")
+} else {
+  const [ui, out] = args
+
+  if (!ui || !out) {
+    console.error("build UI_DIR OUT_DIR")
+    process.exit(2)
+  }
+  await buildUi(ui, out)
 }
-await buildUi(ui, out)

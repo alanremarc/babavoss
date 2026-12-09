@@ -12,8 +12,8 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import { timingSafeEqual } from "node:crypto"
 import { extname, join, normalize } from "node:path"
 import { fileURLToPath } from "node:url"
-import type { Running } from "../surface/run.ts"
-import { revealed, type Args, type Json } from "../surface/view.ts"
+import type { Answer, Running } from "../surface/run.ts"
+import { revealed, type Args, type Json, type View } from "../surface/view.ts"
 import { island } from "./boot.ts"
 import { generations, isShellView } from "./gen.ts"
 import { ACTOR_HEADER, CALL_ID_HEADER, GEN_HEADER, GENS_HEADER, PROBE_HEADER, SERVICE_HEADER, STALE_HEADER, type Identity } from "./service.ts"
@@ -31,10 +31,30 @@ export type UiHosting = (
 /** A root's ui: a directory with index.html and assets served under /_/, or a hosting. */
 export type Ui = string | URL | UiHosting
 
+/** Optional bridge for process-isolated surfaces supervised by the shell runtime. */
+export type DoorProxy = {
+  /** Handles `/_s/<name>/*` and `/_/supervisor*` directly; returns true if the request was handled. */
+  handleHttp(req: IncomingMessage, res: ServerResponse): Promise<boolean>
+  /** Ensures cached views for supervised tabs are fresh before synchronous `running.read(path)`. */
+  beforeRead(path: string, root: View | undefined): Promise<void>
+  /** Whether `path` targets an open supervised tab whose calls should be forwarded over HTTP. */
+  isExternal(path: string, root: View | undefined): boolean
+  /** Forwards an action call to the supervised surface process and updates cached state. */
+  callExternal(path: string, handle: string, args: Args, actor: string, root: View | undefined): Promise<Answer>
+  /** Called after a shell-level `/` call succeeds (e.g. `open` or `close`) so surfaces start/stop lazily. */
+  afterShellCall(handle: string, args: Args, afterRoot: View | undefined): Promise<void>
+  /** Subscribes to live SSE events emitted by the supervisor (`supervisor`, `notice`). */
+  subscribe(emit: (event: string, data: unknown) => void): () => void
+  /** Stops all supervised child processes when the door closes. */
+  close(): Promise<void>
+}
+
 export type DoorOptions = {
   command?: string
   identity: Identity
   ui: Ui
+  /** Optional supervisor proxy for process-isolated surfaces. */
+  proxy?: DoorProxy
   /** Each request the service token admits, as the signal it is, so the runtime knows how long to stay up for it. */
   woken?: (signal: Signal) => void
   end?: (reason: "explicit sleep" | "stale code") => void
@@ -234,6 +254,17 @@ export function door<M>(running: Running<M>, options: DoorOptions): Door {
 
   let lastVersion = running.version()
 
+  running.notices((notice) => {
+    const frame = `event: notice\ndata: ${JSON.stringify(notice)}\n\n`
+
+    for (const res of streams) res.write(frame)
+  })
+  const unsubProxy = options.proxy?.subscribe((event, data) => {
+    const frame = `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`
+
+    for (const res of streams) res.write(frame)
+  })
+
   running.subscribe(() => {
     const version = running.version()
 
@@ -278,6 +309,7 @@ export function door<M>(running: Running<M>, options: DoorOptions): Door {
     if (program) res.setHeader(SERVICE_HEADER, options.identity.token)
     if (!admitted(req, port)) return json(res, 403, { error: "not this machine's client" })
     if (foreign(req)) return json(res, 403, { error: "not this page's request: another site started it" })
+    if (options.proxy && (await options.proxy.handleHttp(req, res))) return
 
     const url = new URL(req.url ?? "/", "http://127.0.0.1")
     const path = url.pathname
@@ -372,6 +404,7 @@ export function door<M>(running: Running<M>, options: DoorOptions): Door {
           return reply(200, told(text.pull([], snap).join("\n") || (said === undefined ? "nothing changed" : "")))
         }
         if (req.method === "GET") {
+          await options.proxy?.beforeRead(path, rootView())
           const currentRoot = rootView()
           const shell = isShellView(currentRoot)
           const slot = gens.slotOf(currentRoot, path)
@@ -429,14 +462,20 @@ export function door<M>(running: Running<M>, options: DoorOptions): Door {
             }
           }
 
+          await options.proxy?.beforeRead(path, rootView())
           const before = running.read(path, actorText)
           const args = textArgs(before, call.handle, call.args ?? {})
           const id = req.headers[CALL_ID_HEADER]
-          const answer = await running.call(path, call.handle, args, actorText, typeof id === "string" && id ? id : undefined)
+          const external = options.proxy?.isExternal(path, currentRoot) ?? false
+          const answer = external
+            ? await options.proxy!.callExternal(path, call.handle, args, actorText, currentRoot)
+            : await running.call(path, call.handle, args, actorText, typeof id === "string" && id ? id : undefined)
           const heard = { path, handle: call.handle, args, actor: actorText, ...(answer.outcome === "refused" && { refused: answer.reason }) }
 
           for (const stream of streams) stream.write(`event: call\ndata: ${JSON.stringify(heard)}\n\n`)
           if (answer.outcome === "refused") return reply(409, told(`refused: ${answer.reason}`))
+          if (!external && path === "/") await options.proxy?.afterShellCall(call.handle, args, rootView())
+          if (external && slot !== undefined) gens.bump(slot)
 
           const afterRoot = rootView()
           const diffLines = text.diff(before, answer.view, path, isShellView(afterRoot) ? gens.snapshot(afterRoot) : undefined)
@@ -512,6 +551,7 @@ export function door<M>(running: Running<M>, options: DoorOptions): Door {
     }
     if (req.method === "GET") {
       try {
+        await options.proxy?.beforeRead(path, rootView())
         const fact = () => {
           const found = isAgent ? factAt(path) : undefined
 
@@ -575,10 +615,17 @@ export function door<M>(running: Running<M>, options: DoorOptions): Door {
       }
 
       const id = req.headers[CALL_ID_HEADER]
-      const answer = await running.call(path, call.handle, (call.args ?? {}) as Args, actor, typeof id === "string" && id ? id : undefined)
+      const external = options.proxy?.isExternal(path, currentRoot) ?? false
+      const answer = external
+        ? await options.proxy!.callExternal(path, call.handle, (call.args ?? {}) as Args, actor, currentRoot)
+        : await running.call(path, call.handle, (call.args ?? {}) as Args, actor, typeof id === "string" && id ? id : undefined)
       const heard = { path, handle: call.handle, args: call.args ?? {}, actor, ...(answer.outcome === "refused" && { refused: answer.reason }) }
 
       for (const stream of streams) stream.write(`event: call\ndata: ${JSON.stringify(heard)}\n\n`)
+      if (answer.outcome === "written" && !external && path === "/") {
+        await options.proxy?.afterShellCall(call.handle, (call.args ?? {}) as Args, rootView())
+      }
+      if (answer.outcome === "written" && external && slot !== undefined) gens.bump(slot)
       if (answer.outcome === "written" && slot !== undefined) {
         const nextGen = gens.current(slot)
 
@@ -621,8 +668,10 @@ export function door<M>(running: Running<M>, options: DoorOptions): Door {
       for (const res of streams) res.write("event: asleep\ndata: {}\n\n")
     },
     async close() {
+      unsubProxy?.()
       for (const res of streams) res.end()
       streams.clear()
+      await options.proxy?.close()
       await ended(hosted)
 
       const closed = new Promise<void>((done) => server.close(() => done()))

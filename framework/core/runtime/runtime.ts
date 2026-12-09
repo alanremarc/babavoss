@@ -20,7 +20,7 @@ import { modelPorts, stateDir } from "../state/state.ts"
 import { run } from "../surface/run.ts"
 import type { RootDefinition } from "../root.ts"
 import { later } from "../update.ts"
-import { door } from "./door.ts"
+import { door, type DoorProxy } from "./door.ts"
 import { DENIED_EXIT, Denied, lastPort, ownService } from "./service.ts"
 import { strengthsOf, wakeful, type Strength } from "./wake.ts"
 
@@ -50,6 +50,8 @@ export type RuntimeOptions = {
   exit?: (code?: number) => void
   /** Wakes a fresh process in this one's place, as it was woken; called once this one let go of the session, as it restarts. */
   successor?: () => void
+  /** Optional supervisor proxy for process-isolated surfaces. */
+  proxy?: DoorProxy
   /** The latest release, asked once as the runtime starts: the page says so, quietly, while it is later than the version running. */
   latest?: () => Promise<string | undefined>
 }
@@ -336,6 +338,7 @@ export async function startRuntime(
   const entrance = door(running, {
     identity: owner.identity,
     ui: root.ui,
+    ...(options.proxy && { proxy: options.proxy }),
     ...(root.boot && { boot: root.boot }),
     woken: (signal) => wake.signal(signal, now()),
     end,

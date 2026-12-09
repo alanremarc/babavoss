@@ -1,7 +1,7 @@
 export { startRuntime, sessionArg, sourceDirs, RELOAD_MS, type RuntimeOptions } from "./runtime.ts"
 export { reach, type Reach } from "./reach.ts"
 export { BOOT_ID, island, type Boot } from "./boot.ts"
-export { door, admitted, type Door, type DoorOptions, type Ui, type UiHosting } from "./door.ts"
+export { door, admitted, type Door, type DoorOptions, type DoorProxy, type Ui, type UiHosting } from "./door.ts"
 export {
   createSupervisor,
   HANDSHAKE_TIMEOUT_MS,

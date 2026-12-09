@@ -2,9 +2,9 @@
 // of one instance of a surface with its own state, shows its surface's component. Agent actions pulse a subtle
 // notification dot on the touched tab (persistent on background tabs until visited) and show a 1s action bubble.
 // The URL is the surface path: / for home, /NAME or /tabs/N for an open tab and its route.
-import { Activity, Component, startTransition, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentType, type ReactNode } from "react"
+import { Activity, Component, startTransition, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentType, type ReactNode } from "react"
 import { isPerson } from "../../core/session.ts"
-import type { Handle, View } from "../../core/index.ts"
+import type { Handle, SupervisedStatus, View } from "../../core/index.ts"
 import { cn } from "../../kit/cn.ts"
 import { TooltipProvider } from "../../kit/components/tooltip.tsx"
 import { call, changes, read } from "./client.ts"
@@ -12,12 +12,18 @@ import { Desktop, Foot } from "./home.tsx"
 import { named, type SurfaceEntry } from "./home.ts"
 import * as settingsPage from "../settings/ui/index.tsx"
 import { useSettings } from "./appearance.ts"
+import { commandOf } from "../settings/src/keys.ts"
 import { choiceIn, nameOf, numbersOf, type Rail as Placed } from "../settings/src/settings.ts"
-import { ALLOW_SHORTCUTS_MARK, useShortcuts } from "./shortcuts.ts"
+import { ALLOW_SHORTCUTS_MARK, mac, useShortcuts } from "./shortcuts.ts"
 import { ChangesContext, ConventionsContext, Ready, ServicesContext, TabProvider, tabCache, type ShellServices } from "./tab.tsx"
 import { boot, booted, servedAs } from "./boot.ts"
 import { Overlay, PointedAlert, RefusedAlert, StatusAlert, useSaid, type Connected } from "./connection.tsx"
+import { IframeTab, type ForwardedShortcut } from "./iframe-tab.tsx"
 import { cachesBy } from "./live.ts"
+import { enqueueModal, settleFrontModal, type ConfirmOptions, type CustomModalOptions, type ModalEntry } from "./modals.ts"
+import { ShellModals } from "./modals.tsx"
+import { dismissNotification, pushNotification, type NotificationInput, type NotificationItem } from "./notifications.ts"
+import { Notifications } from "./notifications.tsx"
 import { arrival, HOME, placeOf, pointedSince, typingIn, type Pointed } from "./pointing.ts"
 import { cycled, markOf, newestFirst, onScreen, openOrder, standing, successor, type Mark, type TabAction } from "./rail.ts"
 import { Rail, type RailItem } from "./rail.tsx"
@@ -64,8 +70,51 @@ export function Shell({ surfaces: project }: { surfaces: Registry }) {
   const [pulses, setPulses] = useState<Record<string, number>>({})
   const [actions, setActions] = useState<Record<string, TabAction>>({})
   const [unread, setUnread] = useState<ReadonlySet<string>>(() => new Set())
+  const [supervised, setSupervised] = useState<Record<string, SupervisedStatus>>({})
+  const [restartKeys, setRestartKeys] = useState<Record<string, number>>({})
+  const [toasts, setToasts] = useState<NotificationItem[]>([])
+  const [modals, setModals] = useState<ModalEntry[]>([])
+  const seq = useRef(1)
   const up = useRef(false)
   const [caches] = useState(() => cachesBy((address) => tabCache(address, boot().views)))
+
+  const notify = useCallback((input: NotificationInput) => {
+    setToasts((cur) => pushNotification(cur, input, seq.current++, Date.now()))
+  }, [])
+
+  const confirm = useCallback(
+    (options: ConfirmOptions): Promise<boolean> =>
+      new Promise<boolean>((resolve) => {
+        setModals((cur) => enqueueModal(cur, { kind: "confirm", id: seq.current++, options, resolve }))
+      }),
+    []
+  )
+
+  const modal = useCallback((options: CustomModalOptions) => {
+    setModals((cur) => enqueueModal(cur, { kind: "custom", id: seq.current++, options }))
+  }, [])
+
+  // Auto-dismiss shell notifications once their duration elapses.
+  useEffect(() => {
+    if (!toasts.length) return
+    const timers = toasts.map((item) =>
+      window.setTimeout(() => setToasts((cur) => dismissNotification(cur, item.id)), item.durationMs)
+    )
+
+    return () => {
+      for (const timer of timers) clearTimeout(timer)
+    }
+  }, [toasts])
+
+  // Load initial supervisor status snapshot (surfaces running in isolated OS processes).
+  useEffect(() => {
+    void fetch("/_/supervisor", { headers: { accept: "application/json" } })
+      .then((res) => (res.ok ? res.json() : undefined))
+      .then((data: unknown) => {
+        if (data && typeof data === "object" && !Array.isArray(data)) setSupervised(data as Record<string, SupervisedStatus>)
+      })
+      .catch(() => {})
+  }, [])
   const stream = useMemo(
     () => ({
       subscribe: (fn: () => void) => {
@@ -123,6 +172,25 @@ export function Shell({ surfaces: project }: { surfaces: Registry }) {
       },
       {
         onHealth: (next) => setHealth(next.text),
+        onNotice: (notice) => {
+          notify({
+            text: notice.text,
+            ...(notice.from && { from: notice.from }),
+            ...(notice.at && { at: notice.at }),
+            tone: notice.highlight ? "success" : "info",
+          })
+        },
+        onSupervisor: (next) => {
+          setSupervised((prev) => {
+            for (const [name, st] of Object.entries(next)) {
+              if (st.state === "broken" && prev[name]?.state !== "broken") {
+                notify({ title: `${named(name)} stopped`, text: st.error, from: name, tone: "error" })
+              }
+            }
+
+            return next
+          })
+        },
         onCall: (event) => {
           if (isPerson(event.actor) || event.refused) return
 
@@ -280,9 +348,12 @@ export function Shell({ surfaces: project }: { surfaces: Registry }) {
     () => ({
       open: (surface) => now.current.openSurface(surface),
       go: (target) => now.current.go(placeOf(target).key, placeOf(target).route),
+      notify,
+      confirm,
+      modal,
       appearance: { mode, theme, numbers: { hue, tint, vivid } },
     }),
-    [mode, theme, hue, tint, vivid]
+    [mode, theme, hue, tint, vivid, notify, confirm, modal]
   )
 
   // Pointing: the agent's show moves `pointed` at /; the page goes there, or offers it while the person is busy.
@@ -329,9 +400,39 @@ export function Shell({ surfaces: project }: { surfaces: Registry }) {
     if (active === row.at) go(successor(ordered, row.at) ?? HOME)
   }
 
+  const restartSurface = useCallback(
+    async (name: string) => {
+      setSupervised((prev) => ({ ...prev, [name]: { state: "starting" } }))
+      try {
+        const res = await fetch(`/_/supervisor/${encodeURIComponent(name)}/restart`, {
+          method: "POST",
+          headers: { accept: "application/json" },
+        })
+        const next = (await res.json()) as SupervisedStatus
+
+        setSupervised((prev) => ({ ...prev, [name]: next }))
+        if (next.state === "ready") {
+          setRestartKeys((prev) => ({ ...prev, [name]: (prev[name] ?? 0) + 1 }))
+          notify({ text: `${named(name)} restarted`, from: name, tone: "success" })
+        }
+      } catch (e) {
+        notify({ text: e instanceof Error ? e.message : String(e), from: name, tone: "error" })
+      }
+    },
+    [notify]
+  )
+
   const tabs: Tab[] = ordered.map((row) => {
     const fresh = !!seen && !seen.has(row.at) && row.at !== active
-    const marks = { ...(row.broken !== undefined && { broken: row.broken }) }
+    const sup = supervised[row.surface]
+    const broken = row.broken ?? (sup?.state === "broken" ? sup.error : undefined)
+    const starting = sup?.state === "starting"
+    const busy = sup?.state === "ready" && sup.working
+    const marks = {
+      ...(broken !== undefined && { broken }),
+      ...(starting && { starting: true }),
+      ...(busy && { busy: true }),
+    }
     const mark = markOf(marks)
 
     return {
@@ -349,14 +450,29 @@ export function Shell({ surfaces: project }: { surfaces: Registry }) {
     HOME
   )
 
-  useShortcuts(settings.keys, {
-    next: () => go(cycled(order, active, 1) ?? HOME),
-    previous: () => go(cycled(order, active, -1) ?? HOME),
-    newTab: () => {
-      go(HOME)
-      document.querySelector<HTMLElement>(`[${ALLOW_SHORTCUTS_MARK}]`)?.focus()
+  const shortcutHandlers = useMemo(
+    () => ({
+      next: () => go(cycled(order, active, 1) ?? HOME),
+      previous: () => go(cycled(order, active, -1) ?? HOME),
+      newTab: () => {
+        go(HOME)
+        document.querySelector<HTMLElement>(`[${ALLOW_SHORTCUTS_MARK}]`)?.focus()
+      },
+    }),
+    [order, active, go]
+  )
+
+  useShortcuts(settings.keys, shortcutHandlers, modals.length > 0)
+
+  const handleForwardedShortcut = useCallback(
+    (shortcut: ForwardedShortcut) => {
+      if (modals.length > 0) return
+      const command = commandOf(shortcut, settings.keys, mac)
+
+      if (command) shortcutHandlers[command]?.()
     },
-  })
+    [modals.length, settings.keys, shortcutHandlers]
+  )
 
   const homeTabs = newest.map((row) => {
     const t = tabs.find((x) => x.row.at === row.at)!
@@ -425,12 +541,32 @@ export function Shell({ surfaces: project }: { surfaces: Registry }) {
               )}
               {rows.map((row) => {
                 const Page = surfaces[row.surface]?.default
+                const sup = supervised[row.surface]
+                const isSupervised = sup !== undefined && !(row.surface in OWN)
                 const visible = active === row.at
 
                 return (
                   <TabContent key={`${row.at} ${row.n}`} address={row.at} hidden={!visible}>
                     <Activity mode={visible ? "visible" : "hidden"}>
-                      {!visible && !drawn.has(row.at) ? null : row.broken !== undefined ? (
+                      {!visible && !drawn.has(row.at) ? null : isSupervised ? (
+                        <IframeTab
+                          address={row.at}
+                          surface={row.surface}
+                          route={routes[row.at] ?? "/"}
+                          active={visible}
+                          appearance={services.appearance}
+                          conventions={conventions}
+                          status={sup}
+                          restartKey={restartKeys[row.surface] ?? 0}
+                          onNavigate={(route) => go(row.at, route)}
+                          onNotify={notify}
+                          onConfirm={confirm}
+                          onOpen={openSurface}
+                          onGo={(target) => go(placeOf(target).key, placeOf(target).route)}
+                          onShortcut={handleForwardedShortcut}
+                          onRestart={() => void restartSurface(row.surface)}
+                        />
+                      ) : row.broken !== undefined ? (
                         <TabBroken why={row.broken} />
                       ) : Page ? (
                         <Failing>
@@ -454,6 +590,13 @@ export function Shell({ surfaces: project }: { surfaces: Registry }) {
                 )
               })}
             </main>
+            <Notifications
+              items={toasts}
+              railSide={placed.side}
+              onDismiss={(id) => setToasts((cur) => dismissNotification(cur, id))}
+              onGo={(target) => go(placeOf(target).key, placeOf(target).route)}
+            />
+            <ShellModals active={modals[0]} onResolve={(confirmed) => setModals((cur) => settleFrontModal(cur, confirmed))} />
             </div>
           </TooltipProvider>
         </ConventionsContext.Provider>

@@ -1,56 +1,87 @@
-// The shell's door: opens the shell of a .baba/ in a session, or serves the session's runtime (`baba start` or cold open
-// from `.baba/node_modules/.bin/baba`). Surfaces under `.baba/surfaces/` are discovered dynamically at runtime (no
-// generated `.root/` directory). Each surface loads independently: one whose code does not load is listed as broken,
-// while the shell starts with the rest (loading.ts). In dev mode (`.baba/baba.config.ts` `dev: true` or `BABAVOSS_DEV=1`),
-// adding, removing, or editing a surface restarts the runtime automatically; in normal mode the change is reported until
-// the agent restarts it.
-import { existsSync } from "node:fs"
+// The shell's door: opens the shell of a project (`baba.json` or `.baba/`) in a session, or serves the session's
+// runtime (`baba start` or cold open from `.baba/node_modules/.bin/baba`). Surfaces declared in `baba.json` as
+// standalone packages (`serve` or `src/serve.ts`) run in isolated OS processes supervised lazily on first open and
+// reverse-proxied under `/_s/<name>/*`; legacy `.baba/surfaces/*` without `baba.json` continue loading in-process.
+import { existsSync, readFileSync } from "node:fs"
 import { dirname, join } from "node:path"
 import { main } from "../../core/bv/door.ts"
-import { devMode, sourceDirs } from "../../core/runtime/runtime.ts"
-import { loadConfig, titleOf, type Config } from "../../core/config.ts"
+import { loadProject } from "../../core/manifest.ts"
+import { devMode, sessionArg, sourceDirs } from "../../core/runtime/runtime.ts"
 import { defineRoot } from "../../core/root.ts"
-import { findBaba, surfaces as discoverSurfaces, SURFACES_DIR } from "../../core/provision.ts"
+import { findBaba, stateMade, surfaces as discoverSurfaces, SURFACES_DIR } from "../../core/provision.ts"
 import { shellState } from "../src/archive.ts"
 import { bootPaths } from "../src/boot.ts"
+import { createExternalBridge } from "../src/external.ts"
 import { shellUi } from "../src/hosting.ts"
 import { loadSurfaces, type Loaders } from "../src/loading.ts"
 import { projectPrefsFile } from "../src/prefs.ts"
 import { shell } from "../src/surface.ts"
 
-const baba = findBaba(process.cwd())
-const initial = baba ? discoverSurfaces(baba) : []
-const loaders: Loaders = baba
-  ? Object.fromEntries(initial.map((name) => [name, () => import(join(baba, SURFACES_DIR, name, "src/surface.ts"))]))
-  : {}
-const { surfaces, broken } = baba ? await loadSurfaces(loaders, dirname(baba)) : { surfaces: {}, broken: {} }
-const initialKey = initial.join(",")
-
-// The root's title is the configuration's, or the project directory's name; where there is no .baba/, the page is the shell's own, with no surface to hold.
-const config: Config = baba ? await loadConfig(baba).catch(() => ({})) : {}
-const title = baba ? titleOf(config, baba) : undefined
-const dev = devMode(config.dev)
+const project = await loadProject(process.cwd())
+const baba = project?.baba ?? findBaba(process.cwd())
+const hasManifest = Boolean(project?.manifestFile)
+const dev = devMode(project?.dev)
+const title = project?.title
 const state = shellState()
+const prefsFile = projectPrefsFile(baba)
+
+// Partition surfaces: when `baba.json` is present, packages with `serve` run process-isolated via the supervisor;
+// otherwise legacy `.baba/surfaces/*/src/surface.ts` load in-process (and serve-only packages still use the supervisor).
+const resolved = project?.surfaces ?? []
+const supervisedSpecs = resolved.filter((s) => !s.broken && s.serve?.length && (hasManifest || !s.surfaceFile))
+const inProcessSpecs = resolved.filter((s) => !s.broken && s.surfaceFile && (!hasManifest || !s.serve?.length))
+const manifestBroken: Record<string, string> = Object.fromEntries(resolved.filter((s) => s.broken).map((s) => [s.name, s.broken!]))
+
+const loaders: Loaders = Object.fromEntries(inProcessSpecs.map((s) => [s.name, () => import(s.surfaceFile!)]))
+const loaded = await loadSurfaces(loaders, project?.root ?? (baba ? dirname(baba) : process.cwd()))
+
+const sessionId = sessionArg(process.argv.slice(2)) ?? "session"
+const supervisorStateDir = baba ? join(stateMade(baba), "sessions", sessionId) : join(project?.root ?? process.cwd(), ".baba/.state/sessions", sessionId)
+const external = supervisedSpecs.length
+  ? createExternalBridge({
+      surfaces: supervisedSpecs,
+      stateDir: supervisorStateDir,
+      dev,
+      ...(prefsFile && { prefsFile }),
+    })
+  : undefined
+
+const allSurfaces = { ...loaded.surfaces, ...(external?.surfaces ?? {}) }
+const allBroken = { ...manifestBroken, ...loaded.broken }
+const initial = baba ? discoverSurfaces(baba) : []
+const initialKey = initial.join(",")
+const initialManifest = project?.manifestFile ? readFileSync(project.manifestFile, "utf8") : undefined
 const surfacesDir = baba ? join(baba, SURFACES_DIR) : undefined
+const watchDirs = [...sourceDirs(), ...(surfacesDir && existsSync(surfacesDir) ? [surfacesDir] : [])]
+const manifestChanged = () => {
+  if (!project?.manifestFile) return undefined
+  try {
+    return readFileSync(project.manifestFile, "utf8") !== initialManifest ? project.manifestFile : undefined
+  } catch {
+    return project.manifestFile
+  }
+}
 
 await main(
   defineRoot({
     name: "baba",
     ui: shellUi(baba ?? new URL("../ui/", import.meta.url), {
       follow: dev,
-      prefsFile: projectPrefsFile(baba),
+      prefsFile,
     }),
-    surface: shell(surfaces, baba, broken, undefined, title, state.archive),
+    surface: shell(allSurfaces, baba ?? project?.root, allBroken, undefined, title, state.archive),
     boot: bootPaths,
     keep: state.keep,
     started: state.started,
   }),
-  baba
-    ? {
-        dev,
-        watch: [...sourceDirs(), ...(surfacesDir && existsSync(surfacesDir) ? [surfacesDir] : [])],
-        code: Object.keys(broken).map((name) => join(baba, SURFACES_DIR, name)),
-        codeChanged: () => (discoverSurfaces(baba).join(",") !== initialKey ? surfacesDir : undefined),
-      }
-    : { dev },
+  {
+    dev,
+    ...(external && { proxy: external.proxy }),
+    ...(baba && {
+      watch: watchDirs,
+      code: Object.keys(loaded.broken).map((name) => join(baba, SURFACES_DIR, name)),
+      codeChanged: () => manifestChanged() ?? (!hasManifest && discoverSurfaces(baba).join(",") !== initialKey ? surfacesDir : undefined),
+    }),
+    ...(!baba && project?.manifestFile && { codeChanged: manifestChanged }),
+  },
 )

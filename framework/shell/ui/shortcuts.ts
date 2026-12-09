@@ -40,12 +40,13 @@ const focusedOf = (element: Element | null): Focused | undefined =>
     : undefined
 
 /** Runs the command a key pressed is bound to, from anywhere on the page, before what has focus hears it. */
-export function useShortcuts(keys: Settings["keys"], run: Partial<Record<CommandId, () => void>>) {
-  const latest = useRef({ keys, run })
+export function useShortcuts(keys: Settings["keys"], run: Partial<Record<CommandId, () => void>>, disabled = false) {
+  const latest = useRef({ keys, run, disabled })
 
-  latest.current = { keys, run }
+  latest.current = { keys, run, disabled }
   useEffect(() => {
     const press = (event: KeyboardEvent) => {
+      if (latest.current.disabled) return
       const command = commandOf(event, latest.current.keys, mac)
       const fn = command && latest.current.run[command]
 

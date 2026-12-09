@@ -1,11 +1,12 @@
 // The browser side of the door: the surface's paths are the URLs, GET reads, POST calls, and the event stream tells of
 // changes, agent/person calls, health notices, and sleep.
-import type { Args, View } from "../../core/index.ts"
+import type { Args, Noticed, SupervisedStatus, View } from "../../core/index.ts"
 
 export type Answer<V = View> = { outcome: "written"; view: V } | { outcome: "refused"; reason: string }
 export type Change = { version: number; jobs: string[] }
 export type CallEvent = { path: string; handle: string; args: Args; actor: string; refused?: string }
 export type Health = { text: string }
+export type SupervisorSnapshot = Record<string, SupervisedStatus>
 
 /** The view at `path`; throws with the door's reason when there is none. */
 export async function read<V = View>(path: string): Promise<V> {
@@ -36,6 +37,8 @@ export async function call<V = View>(path: string, handle: string, args: Args): 
 export type StreamListeners = {
   onCall?: (event: CallEvent) => void
   onHealth?: (health: Health) => void
+  onNotice?: (notice: Noticed) => void
+  onSupervisor?: (status: SupervisorSnapshot) => void
 }
 
 const VISIBLE_PING_MS = 30_000
@@ -72,6 +75,8 @@ export function changes(
   })
   source.addEventListener("call", (event) => listen?.onCall?.(JSON.parse((event as MessageEvent<string>).data) as CallEvent))
   source.addEventListener("health", (event) => listen?.onHealth?.(JSON.parse((event as MessageEvent<string>).data) as Health))
+  source.addEventListener("notice", (event) => listen?.onNotice?.(JSON.parse((event as MessageEvent<string>).data) as Noticed))
+  source.addEventListener("supervisor", (event) => listen?.onSupervisor?.(JSON.parse((event as MessageEvent<string>).data) as SupervisorSnapshot))
   // The page's own code changed: only a fresh page has it.
   source.addEventListener("page", () => location.reload())
   source.onerror = () => {

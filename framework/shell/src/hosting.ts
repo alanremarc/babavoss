@@ -360,6 +360,100 @@ function babaEntry(baba: string): Record<string, string> {
 }
 
 /**
+ * Synthesizes virtual page entrypoints (`index.html`, `main.tsx`, `styles.css`) in memory for a standalone surface's
+ * `ui/` directory, wrapping its default export with `mountSurface()` so it runs inside the Shell iframe or standalone.
+ */
+function surfaceEntry(uiDir: string): Record<string, string> {
+  const stylesFile = join(uiDir, "styles.css")
+  const hasStyles = existsSync(stylesFile)
+  let scoped = ""
+
+  if (hasStyles) {
+    const css = readFileSync(stylesFile, "utf8")
+
+    scoped = balanced(css) ? `\n/* styles.css */\n${css.trim()}\n` : "\n/* styles.css is left out: its braces do not balance. */\n"
+  }
+
+  return {
+    [join(uiDir, "__baba_index.html")]: readFileSync(new URL("../ui/index.html", import.meta.url), "utf8").replace("./main.tsx", "./__baba_main.tsx"),
+    [join(uiDir, "__baba_main.tsx")]:
+      `import { mountSurface } from "babavoss/shell/ui/index.tsx"\nimport Page from "./index.tsx"\nimport "./__baba_styles.css"\n\nmountSurface(Page)\n`,
+    [join(uiDir, "__baba_styles.css")]: `@import "babavoss/shell/ui/styles.css";\n\n@source ".";\n${scoped}`,
+  }
+}
+
+/** Bundles a single standalone surface's UI (`ui/index.tsx`) into `out`, prefixed under `${basePath}/_/`. */
+export async function buildSurfaceUi(uiDir: string | URL, out: string, basePath = ""): Promise<void> {
+  const root = typeof uiDir === "string" ? resolve(uiDir) : fileURLToPath(uiDir)
+  const prefix = `${basePath.replace(/\/$/, "")}/_/`
+  const virtual = surfaceEntry(root)
+
+  rmSync(out, { recursive: true, force: true })
+
+  const styles = new Map<string, string>()
+  const { compile } = await import("@tailwindcss/node")
+  const { Scanner } = await import("@tailwindcss/oxide")
+  const result = await Bun.build({
+    entrypoints: [join(root, "__baba_index.html")],
+    root,
+    outdir: resolve(out),
+    target: "browser",
+    publicPath: prefix,
+    files: virtual,
+    plugins: [
+      {
+        name: "tailwind",
+        setup(build) {
+          build.onResolve({ filter: REACT }, (args) => ({ path: Bun.resolveSync(args.path, frameworkRoot) }))
+          build.onLoad({ filter: /\.css$/ }, async (args) => {
+            const base = dirname(args.path)
+            const source = virtual[args.path] ?? readFileSync(args.path, "utf8")
+            const compiler = await compile(source, { base, shouldRewriteUrls: true, onDependency() {} })
+            const scanner = new Scanner({
+              sources: [...compiler.sources, ...(compiler.root === "none" ? [] : [compiler.root ?? { base, pattern: "**/*" }])].map((source) => ({
+                ...source,
+                negated: false,
+              })),
+            })
+            let css = compiler.build(scanner.scan())
+
+            for (const match of css.matchAll(/url\(["']?([^"')]+)["']?\)/g)) {
+              const url = match[1]!
+
+              if (/^(?:data:|https?:|\/|#)/.test(url)) continue
+
+              const asset = resolve(base, url)
+              const name = `${Bun.hash(readFileSync(asset)).toString(16)}${extname(asset)}`
+
+              await Bun.write(join(out, name), Bun.file(asset))
+              css = css.replaceAll(url, `${prefix}${name}`)
+            }
+
+            const name = `${Bun.hash(css).toString(16)}.css`
+
+            styles.set(name, css)
+
+            return { contents: "", loader: "js" }
+          })
+        },
+      },
+    ],
+  })
+
+  if (!result.success) throw new AggregateError(result.logs, "surface page build failed")
+  for (const [name, css] of styles) await Bun.write(join(out, name), css)
+
+  const builtHtml = join(out, "__baba_index.html")
+  const index = join(out, "index.html")
+
+  await Bun.write(
+    index,
+    readFileSync(builtHtml, "utf8").replace("</head>", [...styles.keys()].map((name) => `<link rel="stylesheet" href="${prefix}${name}">`).join("") + "</head>")
+  )
+  rmSync(builtHtml, { force: true })
+}
+
+/**
  * Bundle the same page for source hosting and dependency-free releases. React is the framework's wherever it is imported
  * from, so a library installed in .baba/ that brought its own, or a framework installed with its own node_modules, still
  * gives the page one. When `dir` has no `index.html` (a `.baba/` directory), entrypoints are synthesized in memory.

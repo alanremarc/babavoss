@@ -49,14 +49,21 @@ export function stepOf(key: string): 1 | -1 | "first" | "last" | undefined {
   return undefined
 }
 
-/** A tab's error mark on its icon. */
+/** A tab's state mark on its icon: broken (red), starting (muted pulse), or busy (primary pulse). */
 export const MARK = {
   broken: "size-2 bg-destructive",
+  starting: "size-1.5 bg-muted-foreground animate-pulse",
+  busy: "size-1.5 bg-primary animate-pulse",
 }
 export type Mark = keyof typeof MARK
 
-/** A tab's mark: broken or none. */
-export const markOf = ({ broken }: { broken?: string }): Mark | undefined => (broken !== undefined ? "broken" : undefined)
+/** A tab's mark: broken > starting > busy > none. */
+export const markOf = ({ broken, starting, busy }: { broken?: string; starting?: boolean; busy?: boolean }): Mark | undefined =>
+  broken !== undefined ? "broken" : starting ? "starting" : busy ? "busy" : undefined
 
 /** Why a tab is marked, for its tooltip and accessible label. */
-export const standing = ({ broken }: { broken?: string }): string[] => (broken !== undefined ? ["Broken"] : [])
+export const standing = ({ broken, starting, busy }: { broken?: string; starting?: boolean; busy?: boolean }): string[] => [
+  ...(broken !== undefined ? ["Broken"] : []),
+  ...(starting ? ["Starting"] : []),
+  ...(busy ? ["Working"] : []),
+]

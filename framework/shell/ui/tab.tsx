@@ -8,6 +8,8 @@ import { DEFAULTS } from "../settings/src/settings.ts"
 import { conventionsOf, type Conventions } from "../src/conventions.ts"
 import { call as callDoor, read as readDoor, type Answer } from "./client.ts"
 import { cachesBy, liveCache, shownOf, type Entry, type LiveCache } from "./live.ts"
+import type { ConfirmOptions, CustomModalOptions } from "./modals.ts"
+import type { NotificationInput } from "./notifications.ts"
 
 export type TabContext = {
   /** /NAME or /tabs/N */
@@ -24,12 +26,15 @@ export type TabContext = {
 
 /**
  * What a page may ask of the shell beyond its tab: `open` shows a tab of a surface, the one open or else a new one;
- * `go` goes to a place by its whole path, as `/queue/issues/3`; `appearance` is the person's mode and theme, for a
- * library that must be told them.
+ * `go` goes to a place by its whole path, as `/queue/issues/3`; `notify` posts a shell-level toast; `confirm` opens a
+ * shell-owned confirmation dialog; `modal` opens a shell-owned custom dialog; `appearance` is the person's mode and theme.
  */
 export type ShellServices = {
   open: (surface: string) => Promise<void>
   go: (at: string) => void
+  notify: (input: NotificationInput) => void
+  confirm: (options: ConfirmOptions) => Promise<boolean>
+  modal: (options: CustomModalOptions) => void
   appearance: { mode: "light" | "dark"; theme: PresetId | "dynamic"; numbers: Theme }
 }
 
@@ -37,6 +42,9 @@ export type ShellServices = {
 export const ServicesContext = createContext<ShellServices>({
   open: async () => {},
   go: () => {},
+  notify: () => {},
+  confirm: async () => false,
+  modal: () => {},
   appearance: { mode: "light", theme: "neutral", numbers: { hue: 0, tint: 0, vivid: 0 } },
 })
 
@@ -65,19 +73,21 @@ export function own<V>(value: V, address: string): V {
   ) as V
 }
 
-/** A path of the tab as the door knows it: below its address. */
-const fullPath = (address: string, path: string) => {
+/** A path of the tab as the door knows it: below its prefix (empty string for standalone root, or `/_s/NAME`, or `/NAME`). */
+const fullPath = (prefix: string, path: string) => {
   if (!path.startsWith("/") || path.includes("?") || path.includes("#")) throw new Error("Tab paths start with / and carry no query or fragment")
 
-  return address + (path === "/" ? "" : path)
+  return prefix === "" ? path : prefix + (path === "/" ? "" : path)
 }
 
-/** A tab's cache of its views, read below its address, seeded with what the page was served at its paths, whole. */
-export function tabCache(address: string, served: Record<string, unknown> = {}): LiveCache {
-  const cache = liveCache(async (path) => own(await readDoor(fullPath(address, path)), address))
+/** A tab's cache of its views, read below `prefix`, seeded with what the page was served at its paths. */
+export function tabCache(prefix: string, served: Record<string, unknown> = {}): LiveCache {
+  const cache = liveCache(async (path) => (prefix ? own(await readDoor(fullPath(prefix, path)), prefix) : await readDoor(fullPath("", path))))
 
-  for (const [at, view] of Object.entries(served))
-    if (at === address || at.startsWith(`${address}/`)) cache.seed(at.slice(address.length) || "/", own(view, address))
+  for (const [at, view] of Object.entries(served)) {
+    if (prefix === "") cache.seed(at, view)
+    else if (at === prefix || at.startsWith(`${prefix}/`)) cache.seed(at.slice(prefix.length) || "/", own(view, prefix))
+  }
 
   return cache
 }
@@ -96,13 +106,13 @@ export const ChangesContext = createContext<Changes>({
 /** A tab's way to its views and actions, below its address. */
 export type Door = Pick<TabContext, "read" | "call" | "live"> & { cache: LiveCache }
 
-export function doorOf(address: string, { subscribe, connected, cacheOf }: Changes): Door {
-  const cache = cacheOf(address)
+export function doorOf(prefix: string, { subscribe, connected, cacheOf }: Changes): Door {
+  const cache = cacheOf(prefix)
 
   return {
     cache,
-    read: async (path = "/") => own(await readDoor(fullPath(address, path)), address) as never,
-    call: async (path, handle, args) => own(await callDoor(fullPath(address, path), handle, args), address) as never,
+    read: async (path = "/") => (prefix ? own(await readDoor(fullPath(prefix, path)), prefix) : await readDoor(fullPath("", path))) as never,
+    call: async (path, handle, args) => (prefix ? own(await callDoor(fullPath(prefix, path), handle, args), prefix) : await callDoor(fullPath("", path), handle, args)) as never,
     live: (path, onView, onError, onConnected) => {
       let last: Entry | undefined
       const tell = () => {
@@ -127,18 +137,20 @@ export function doorOf(address: string, { subscribe, connected, cacheOf }: Chang
   }
 }
 
-/** `reload`: a number the shell raises to have every view of the tab read again. */
+/** `reload`: a number the shell raises to have every view of the tab read again; `doorPrefix` overrides the HTTP prefix. */
 export function TabProvider({
   address,
   surface,
   route,
   active,
   navigate,
+  doorPrefix,
   reload = 0,
   children,
-}: Omit<TabContext, "read" | "call" | "live"> & { reload?: number; children?: ReactNode }) {
+}: Omit<TabContext, "read" | "call" | "live"> & { doorPrefix?: string; reload?: number; children?: ReactNode }) {
   const changes = useContext(ChangesContext)
-  const door = useMemo(() => doorOf(address, changes), [address, changes])
+  const prefix = doorPrefix ?? address
+  const door = useMemo(() => doorOf(prefix, changes), [prefix, changes])
   const value = useMemo<TabContext & { cache: LiveCache }>(() => ({ address, surface, route, active, navigate, ...door }), [address, surface, route, active, navigate, door])
   const reloaded = useRef(reload)
 
