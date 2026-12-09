@@ -1,13 +1,14 @@
 // Same-origin iframe host for a process-isolated surface tab inside the Shell.
-// Synchronizes appearance, conventions, active state, and route downward, and handles child-initiated navigation,
-// notifications, shell-owned confirmations, cross-tab opens, and forwarded shell keyboard shortcuts.
-import { useEffect, useRef } from "react"
+// Keeps the iframe invisible until its first hydrated, themed frame signals `ready`, then reveals the entire surface
+// at once (zero loading screens, zero partial paint flashes). Stays mounted across tab switches for instant swaps.
+import { useEffect, useRef, useState } from "react"
 import type { SupervisedStatus } from "../../core/index.ts"
+import { cn } from "../../kit/cn.ts"
 import type { Conventions } from "../src/conventions.ts"
 import { BRIDGE_VERSION, isChildMessage, type BridgeAppearance, type ParentMessage } from "./bridge.ts"
 import type { ConfirmOptions } from "./modals.ts"
 import type { NotificationInput } from "./notifications.ts"
-import { TabBroken, TabStarting } from "./tabs.tsx"
+import { TabBroken } from "./tabs.tsx"
 
 export type ForwardedShortcut = {
   key: string
@@ -34,6 +35,7 @@ export function IframeTab({
   onGo,
   onShortcut,
   onRestart,
+  onLoadingChange,
 }: {
   address: string
   surface: string
@@ -50,9 +52,12 @@ export function IframeTab({
   onGo: (at: string) => void
   onShortcut: (shortcut: ForwardedShortcut) => void
   onRestart: () => void
+  onLoadingChange?: (loading: boolean) => void
 }) {
   const frameRef = useRef<HTMLIFrameElement>(null)
   const initialRoute = useRef(route)
+  const fallbackTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  const [ready, setReady] = useState(false)
   const latest = useRef({
     address,
     surface,
@@ -66,6 +71,7 @@ export function IframeTab({
     onOpen,
     onGo,
     onShortcut,
+    onLoadingChange,
   })
 
   latest.current = {
@@ -81,7 +87,25 @@ export function IframeTab({
     onOpen,
     onGo,
     onShortcut,
+    onLoadingChange,
   }
+
+  // Reset ready flag only when surface or restartKey changes.
+  useEffect(() => {
+    setReady(false)
+    clearTimeout(fallbackTimer.current)
+
+    return () => clearTimeout(fallbackTimer.current)
+  }, [surface, restartKey])
+
+  const broken = status?.state === "broken"
+  const loading = !broken && (!ready || status?.state === "starting")
+
+  useEffect(() => {
+    latest.current.onLoadingChange?.(loading)
+
+    return () => latest.current.onLoadingChange?.(false)
+  }, [loading])
 
   const pushSync = () => {
     const win = frameRef.current?.contentWindow
@@ -114,8 +138,11 @@ export function IframeTab({
       if (!win || event.source !== win || !isChildMessage(event.data)) return
       const msg = event.data
 
-      if (msg.kind === "ready") pushSync()
-      else if (msg.kind === "navigate") latest.current.onNavigate(msg.route)
+      if (msg.kind === "ready") {
+        clearTimeout(fallbackTimer.current)
+        pushSync()
+        setReady(true)
+      } else if (msg.kind === "navigate") latest.current.onNavigate(msg.route)
       else if (msg.kind === "notify") latest.current.onNotify(msg.input)
       else if (msg.kind === "open") void latest.current.onOpen(msg.surface)
       else if (msg.kind === "go") latest.current.onGo(msg.at)
@@ -139,11 +166,8 @@ export function IframeTab({
     return () => window.removeEventListener("message", onMessage)
   }, [])
 
-  if (status?.state === "broken") {
+  if (broken) {
     return <TabBroken why={status.error} stderr={status.stderr} restart={onRestart} />
-  }
-  if (status?.state === "starting") {
-    return <TabStarting surface={surface} />
   }
 
   const src = `/_s/${surface}${initialRoute.current === "/" ? "/" : initialRoute.current}`
@@ -154,8 +178,16 @@ export function IframeTab({
       ref={frameRef}
       src={src}
       title={surface}
-      onLoad={pushSync}
-      className="size-full min-h-0 flex-1 border-0 bg-background"
+      onLoad={() => {
+        pushSync()
+        // Safety fallback for custom HTML surfaces that do not post a `babaBridge: ready` message.
+        clearTimeout(fallbackTimer.current)
+        fallbackTimer.current = setTimeout(() => setReady(true), 250)
+      }}
+      className={cn(
+        "size-full min-h-0 flex-1 border-0 bg-background transition-opacity duration-100 motion-reduce:transition-none",
+        ready ? "opacity-100" : "pointer-events-none opacity-0",
+      )}
     />
   )
 }

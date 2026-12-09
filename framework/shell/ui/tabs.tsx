@@ -1,17 +1,53 @@
-// A tab's panel, under the rail: the tab's content, or what stands in its place where its surface is broken, its page
-// threw while it was drawn, or it has no page.
+// A tab's panel, under the rail: stacked GPU-warm layers (`visibility: hidden` + `inert` when inactive) so switching
+// between open surfaces is sub-1ms instant with zero layout reflow, plus a subtle 2px edge loading hairline (no
+// full-screen loading spinners) and error/empty panels.
 import { type ReactNode } from "react"
-import { CircleAlertIcon, LoaderCircleIcon, RotateCwIcon } from "lucide-react"
+import { CircleAlertIcon, RotateCwIcon } from "lucide-react"
+import { cn } from "../../kit/cn.ts"
 import { Alert, AlertDescription, AlertTitle } from "../../kit/components/alert"
 import { Button } from "../../kit/components/button"
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "../../kit/components/empty"
 import { contentId, tabId } from "./rail.tsx"
 
+/**
+ * Stacked absolute-fill tab panel. Inactive panels stay mounted with `visibility: hidden` + `inert` rather than
+ * `display: none`, preserving iframe compositor layers, scroll positions, and layout boxes for instant switching.
+ */
 export function TabContent({ address, hidden, children }: { address: string; hidden: boolean; children: ReactNode }) {
   return (
-    <section className="flex min-h-0 flex-1 flex-col" hidden={hidden} role="tabpanel" id={contentId(address)} aria-labelledby={tabId(address)}>
+    <section
+      role="tabpanel"
+      id={contentId(address)}
+      aria-labelledby={tabId(address)}
+      aria-hidden={hidden || undefined}
+      inert={hidden || undefined}
+      className={cn(
+        "absolute inset-0 flex min-h-0 flex-col bg-background",
+        hidden ? "pointer-events-none invisible z-0" : "visible z-10",
+      )}
+    >
       {children}
     </section>
+  )
+}
+
+/** Razor-thin 2px indeterminate hairline along the rail edge while a surface starts or hydrates — never a loading screen. */
+export function LoadingLine({ active, edge }: { active: boolean; edge: "top" | "bottom" }) {
+  return (
+    <div
+      aria-hidden={!active}
+      data-slot="shell-loading-line"
+      className={cn(
+        "pointer-events-none absolute inset-x-0 z-40 h-0.5 overflow-hidden transition-opacity duration-150",
+        edge === "bottom" ? "bottom-0" : "top-0",
+        active ? "opacity-100" : "opacity-0",
+      )}
+    >
+      <span
+        className="block h-full w-1/2 rounded-full bg-primary/70 motion-reduce:w-full motion-reduce:animate-none"
+        style={active ? { animation: "baba-load-slide 1.1s cubic-bezier(.4,0,.2,1) infinite" } : undefined}
+      />
+    </div>
   )
 }
 
@@ -37,14 +73,6 @@ export const TabBroken = ({ why, stderr, restart }: { why: string; stderr?: stri
         )}
       </AlertDescription>
     </Alert>
-  </div>
-)
-
-/** Quiet centered state shown while a supervised surface process starts and completes its handshake. */
-export const TabStarting = ({ surface }: { surface: string }) => (
-  <div className="flex min-h-0 flex-1 items-center justify-center gap-2 text-meta text-muted-foreground" aria-busy="true">
-    <LoaderCircleIcon className="size-4 animate-spin motion-reduce:animate-none" aria-hidden />
-    <span>Starting {surface}…</span>
   </div>
 )
 

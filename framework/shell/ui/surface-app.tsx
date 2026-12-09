@@ -118,9 +118,15 @@ function SurfaceHost({ Page }: { Page: ComponentType }) {
     }
 
     window.addEventListener("message", onMessage)
-    postToParent({ babaBridge: BRIDGE_VERSION, kind: "ready" })
+    // Wait until the first themed, data-hydrated frame commits so the parent Shell reveals the whole view at once.
+    const raf = window.requestAnimationFrame(() => {
+      postToParent({ babaBridge: BRIDGE_VERSION, kind: "ready" })
+    })
 
-    return () => window.removeEventListener("message", onMessage)
+    return () => {
+      window.cancelAnimationFrame(raf)
+      window.removeEventListener("message", onMessage)
+    }
   }, [embedded, postToParent])
 
   useLayoutEffect(() => {

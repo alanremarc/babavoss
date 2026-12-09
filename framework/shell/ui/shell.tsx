@@ -2,7 +2,7 @@
 // of one instance of a surface with its own state, shows its surface's component. Agent actions pulse a subtle
 // notification dot on the touched tab (persistent on background tabs until visited) and show a 1s action bubble.
 // The URL is the surface path: / for home, /NAME or /tabs/N for an open tab and its route.
-import { Activity, Component, startTransition, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentType, type ReactNode } from "react"
+import { Component, startTransition, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentType, type ReactNode } from "react"
 import { isPerson } from "../../core/session.ts"
 import type { Handle, SupervisedStatus, View } from "../../core/index.ts"
 import { cn } from "../../kit/cn.ts"
@@ -27,7 +27,7 @@ import { Notifications } from "./notifications.tsx"
 import { arrival, HOME, placeOf, pointedSince, typingIn, type Pointed } from "./pointing.ts"
 import { cycled, markOf, newestFirst, onScreen, openOrder, standing, successor, type Mark, type TabAction } from "./rail.ts"
 import { Rail, type RailItem } from "./rail.tsx"
-import { TabBroken, TabContent, TabFailed, TabNoPage } from "./tabs.tsx"
+import { LoadingLine, TabBroken, TabContent, TabFailed, TabNoPage } from "./tabs.tsx"
 
 /** Each surface's page module: its component (default export) and the icon shown on the rail and home. */
 export type Registry = Record<string, { default: ComponentType; icon?: ReactNode }>
@@ -72,6 +72,8 @@ export function Shell({ surfaces: project }: { surfaces: Registry }) {
   const [unread, setUnread] = useState<ReadonlySet<string>>(() => new Set())
   const [supervised, setSupervised] = useState<Record<string, SupervisedStatus>>({})
   const [restartKeys, setRestartKeys] = useState<Record<string, number>>({})
+  const [openingSurface, setOpeningSurface] = useState<string>()
+  const [loadingTabs, setLoadingTabs] = useState<ReadonlySet<string>>(() => new Set())
   const [toasts, setToasts] = useState<NotificationItem[]>([])
   const [modals, setModals] = useState<ModalEntry[]>([])
   const seq = useRef(1)
@@ -283,6 +285,25 @@ export function Shell({ surfaces: project }: { surfaces: Registry }) {
     setDrawn((d) => (d.has(active) ? d : new Set([...d, active])))
   }, [active])
 
+  // Gently pre-mount other already-open tabs on idle so switching to them is 0ms instant with zero extra spawns.
+  useEffect(() => {
+    if (!rows.length) return
+    const missing = rows.map((r) => r.at).filter((key) => !drawn.has(key))
+
+    if (!missing.length) return
+    const timer = window.setTimeout(() => {
+      setDrawn((d) => {
+        const next = new Set(d)
+
+        for (const key of missing) next.add(key)
+
+        return next.size === d.size ? d : next
+      })
+    }, 150)
+
+    return () => clearTimeout(timer)
+  }, [rows, drawn])
+
   useLayoutEffect(() => {
     if (!numbered) return
     setRoutes((previous) => ({ ...previous, [numbered]: at.route }))
@@ -323,10 +344,17 @@ export function Shell({ surfaces: project }: { surfaces: Registry }) {
     }
   }
   const open = async (handle: Handle) => {
-    const view = await act("/", handle)
-    const opened = newestFirst(view?.tabs.filter((r) => r.surface === handle.args.surface) ?? [])[0]
+    const surfaceName = typeof handle.args.surface === "string" ? handle.args.surface : undefined
 
-    if (opened) go(opened.at, "/")
+    if (surfaceName) setOpeningSurface(surfaceName)
+    try {
+      const view = await act("/", handle)
+      const opened = newestFirst(view?.tabs.filter((r) => r.surface === handle.args.surface) ?? [])[0]
+
+      if (opened) go(opened.at, "/")
+    } finally {
+      setOpeningSurface((cur) => (cur === surfaceName ? undefined : cur))
+    }
   }
   const openSurface = async (surface: string) => {
     const opened = newestFirst(rowsRef.current.filter((r) => r.surface === surface))[0]
@@ -422,11 +450,25 @@ export function Shell({ surfaces: project }: { surfaces: Registry }) {
     [notify]
   )
 
+  const setTabLoading = useCallback((atKey: string, loading: boolean) => {
+    setLoadingTabs((prev) => {
+      const has = prev.has(atKey)
+
+      if (has === loading) return prev
+      const next = new Set(prev)
+
+      if (loading) next.add(atKey)
+      else next.delete(atKey)
+
+      return next
+    })
+  }, [])
+
   const tabs: Tab[] = ordered.map((row) => {
     const fresh = !!seen && !seen.has(row.at) && row.at !== active
     const sup = supervised[row.surface]
     const broken = row.broken ?? (sup?.state === "broken" ? sup.error : undefined)
-    const starting = sup?.state === "starting"
+    const starting = sup?.state === "starting" || loadingTabs.has(row.at)
     const busy = sup?.state === "ready" && sup.working
     const marks = {
       ...(broken !== undefined && { broken }),
@@ -444,6 +486,7 @@ export function Shell({ surfaces: project }: { surfaces: Registry }) {
       fresh,
     }
   })
+  const showLoadingLine = openingSurface !== undefined || loadingTabs.has(active)
   const title = root?.title ?? "babavoss"
   const order = onScreen(
     ordered.map((r) => r.at),
@@ -505,7 +548,8 @@ export function Shell({ surfaces: project }: { surfaces: Registry }) {
               active={active}
               select={(key) => go(key)}
             />
-            <main className="relative flex min-h-0 min-w-0 flex-1 flex-col">
+            <main className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+              <LoadingLine active={showLoadingLine} edge={placed.side} />
               <Overlay>
                 {lost && <StatusAlert text={lost} />}
                 {health && <StatusAlert text={health} dismiss={() => setHealth(undefined)} />}
@@ -519,26 +563,24 @@ export function Shell({ surfaces: project }: { surfaces: Registry }) {
                   />
                 )}
               </Overlay>
-              {active === HOME && (
-                <TabContent address={HOME} hidden={false}>
-                  <Failing>
-                    <Desktop
-                      title={title}
-                      {...((root?.missing ?? root?.empty) && { notice: root?.missing ?? root?.empty })}
-                      surfaces={(root?.surfaces ?? []).map((s) => ({
-                        name: s.name,
-                        label: named(s.name),
-                        description: s.description ?? "",
-                        icon: icons[s.name],
-                        ...(s.broken !== undefined && { broken: s.broken }),
-                        ...(s.open && s.broken === undefined && { open: () => void open(s.open!) }),
-                      }))}
-                      tabs={homeTabs}
-                      foot={<Foot />}
-                    />
-                  </Failing>
-                </TabContent>
-              )}
+              <TabContent address={HOME} hidden={active !== HOME}>
+                <Failing>
+                  <Desktop
+                    title={title}
+                    {...((root?.missing ?? root?.empty) && { notice: root?.missing ?? root?.empty })}
+                    surfaces={(root?.surfaces ?? []).map((s) => ({
+                      name: s.name,
+                      label: named(s.name),
+                      description: s.description ?? "",
+                      icon: icons[s.name],
+                      ...(s.broken !== undefined && { broken: s.broken }),
+                      ...(s.open && s.broken === undefined && { open: () => void open(s.open!) }),
+                    }))}
+                    tabs={homeTabs}
+                    foot={<Foot />}
+                  />
+                </Failing>
+              </TabContent>
               {rows.map((row) => {
                 const Page = surfaces[row.surface]?.default
                 const sup = supervised[row.surface]
@@ -547,45 +589,44 @@ export function Shell({ surfaces: project }: { surfaces: Registry }) {
 
                 return (
                   <TabContent key={`${row.at} ${row.n}`} address={row.at} hidden={!visible}>
-                    <Activity mode={visible ? "visible" : "hidden"}>
-                      {!visible && !drawn.has(row.at) ? null : isSupervised ? (
-                        <IframeTab
+                    {!visible && !drawn.has(row.at) ? null : isSupervised ? (
+                      <IframeTab
+                        address={row.at}
+                        surface={row.surface}
+                        route={routes[row.at] ?? "/"}
+                        active={visible}
+                        appearance={services.appearance}
+                        conventions={conventions}
+                        status={sup}
+                        restartKey={restartKeys[row.surface] ?? 0}
+                        onNavigate={(route) => go(row.at, route)}
+                        onNotify={notify}
+                        onConfirm={confirm}
+                        onOpen={openSurface}
+                        onGo={(target) => go(placeOf(target).key, placeOf(target).route)}
+                        onShortcut={handleForwardedShortcut}
+                        onRestart={() => void restartSurface(row.surface)}
+                        onLoadingChange={(loading) => setTabLoading(row.at, loading)}
+                      />
+                    ) : row.broken !== undefined ? (
+                      <TabBroken why={row.broken} />
+                    ) : Page ? (
+                      <Failing>
+                        <TabProvider
                           address={row.at}
                           surface={row.surface}
                           route={routes[row.at] ?? "/"}
                           active={visible}
-                          appearance={services.appearance}
-                          conventions={conventions}
-                          status={sup}
-                          restartKey={restartKeys[row.surface] ?? 0}
-                          onNavigate={(route) => go(row.at, route)}
-                          onNotify={notify}
-                          onConfirm={confirm}
-                          onOpen={openSurface}
-                          onGo={(target) => go(placeOf(target).key, placeOf(target).route)}
-                          onShortcut={handleForwardedShortcut}
-                          onRestart={() => void restartSurface(row.surface)}
-                        />
-                      ) : row.broken !== undefined ? (
-                        <TabBroken why={row.broken} />
-                      ) : Page ? (
-                        <Failing>
-                          <TabProvider
-                            address={row.at}
-                            surface={row.surface}
-                            route={routes[row.at] ?? "/"}
-                            active={visible}
-                            navigate={(route) => go(row.at, route)}
-                          >
-                            <Ready>
-                              <Page />
-                            </Ready>
-                          </TabProvider>
-                        </Failing>
-                      ) : (
-                        <TabNoPage surface={row.surface} />
-                      )}
-                    </Activity>
+                          navigate={(route) => go(row.at, route)}
+                        >
+                          <Ready>
+                            <Page />
+                          </Ready>
+                        </TabProvider>
+                      </Failing>
+                    ) : (
+                      <TabNoPage surface={row.surface} />
+                    )}
                   </TabContent>
                 )
               })}

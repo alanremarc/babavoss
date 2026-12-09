@@ -1,7 +1,7 @@
 // A surface's component runs inside a tab, the home of one instance of the surface with its own state: it knows its
 // address, its route within, and reads, calls and watches below its address. What it reads live comes from its tab's
 // cache (live.ts): a page is shown once its first reads are known, and keeps what it shows while a new path is read.
-import { createContext, Suspense, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react"
+import { createContext, Suspense, useCallback, useContext, useEffect, useMemo, useRef, useSyncExternalStore, type ReactNode } from "react"
 import type { Args, View } from "../../core/index.ts"
 import type { PresetId, Theme } from "../../kit/theme.ts"
 import { DEFAULTS } from "../settings/src/settings.ts"
@@ -284,26 +284,7 @@ export function useLive<V = View>(path: string): { view?: V; error?: string } {
   return shown
 }
 
-/** How long a tab waits on its first reads, quietly, before it says it is reading. */
-export const QUIET_MS = 400
-
-function Reading() {
-  const [said, setSaid] = useState(false)
-
-  useEffect(() => {
-    const timer = setTimeout(() => setSaid(true), QUIET_MS)
-
-    return () => clearTimeout(timer)
-  }, [])
-
-  return (
-    <div className="flex min-h-0 flex-1 items-center justify-center" aria-busy="true">
-      {said && <span className="animate-in text-meta text-muted-foreground duration-500 fade-in-0">Reading…</span>}
-    </div>
-  )
-}
-
-/** Where a tab's page is drawn: its ground alone until its first reads are known, then the page, once. */
+/** Quiet ground shown while a tab's first views resolve — never a centered loading screen. */
 export function Ready({ children }: { children: ReactNode }) {
-  return <Suspense fallback={<Reading />}>{children}</Suspense>
+  return <Suspense fallback={<div className="flex min-h-0 flex-1 bg-background" aria-busy="true" />}>{children}</Suspense>
 }

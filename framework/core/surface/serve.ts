@@ -3,7 +3,7 @@
 // health checks (`/_/health`), and optional standalone UI assets (`/_/*` + HTML). Announces readiness with one JSON
 // handshake line on stdout (`{"baba":1,"token":"...","url":"...","description":"...","capabilities":[...]}`) and
 // exits cleanly on `SIGTERM`, `SIGINT`, or parent-process `stdin` EOF (cross-platform macOS & Linux orphan guard).
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs"
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs"
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http"
 import { randomUUID, timingSafeEqual } from "node:crypto"
 import { tmpdir } from "node:os"
@@ -120,10 +120,15 @@ const here = dirname(fileURLToPath(import.meta.url))
 const frameworkRoot = resolve(here, "../..")
 const buildScript = resolve(here, "../../shell/scripts/build.ts")
 
-/** Lazy on-demand standalone UI bundler for a single surface package (`ui/index.tsx` → `dist/`). */
-function createUiHost(uiDir: string, basePath: string, dev: boolean, log: (line: string) => void) {
+/**
+ * On-demand + eagerly-warmed standalone UI bundler for a single surface package (`ui/index.tsx` → `dist/`).
+ * Caches built bundles in `<stateDir>/ui-cache` keyed by source stamp so re-opening an unchanged surface is instant.
+ */
+function createUiHost(uiDir: string, basePath: string, dev: boolean, stateDir: string | undefined, log: (line: string) => void) {
   const prebuilt = join(uiDir, "dist")
-  let built: { dir: string; stamp: string } | undefined
+  const persistentDir = stateDir ? join(stateDir, "ui-cache") : undefined
+  const persistentStamp = persistentDir ? join(persistentDir, ".stamp") : undefined
+  let built: { dir: string; stamp: string; persistent: boolean } | undefined
   let failed: { stamp: string; why: string } | undefined
   let pending: Promise<void> | undefined
 
@@ -145,32 +150,59 @@ function createUiHost(uiDir: string, basePath: string, dev: boolean, log: (line:
     if (pending) await pending
     if (!dev && built) return built.dir
 
-    const stamp = stampOf(uiDir) + stampOf(frameworkRoot)
+    const stamp = `${basePath}|${stampOf(uiDir)}|${stampOf(frameworkRoot)}`
 
     if (built?.stamp === stamp) return built.dir
     if (failed?.stamp === stamp) throw new Error(failed.why)
 
+    // Reuse cached persistent build on disk if source files and basePath match!
+    if (persistentDir && persistentStamp && existsSync(join(persistentDir, "index.html")) && existsSync(persistentStamp)) {
+      try {
+        if (readFileSync(persistentStamp, "utf8") === stamp) {
+          built = { dir: persistentDir, stamp, persistent: true }
+
+          return persistentDir
+        }
+      } catch {}
+    }
+
     pending = (async () => {
-      const out = mkdtempSync(join(tmpdir(), "babavoss-surface-ui-"))
-      const proc = Bun.spawn([process.execPath, buildScript, "--surface", uiDir, out, basePath], {
+      const tmpOut = mkdtempSync(join(tmpdir(), "babavoss-surface-ui-"))
+      const proc = Bun.spawn([process.execPath, buildScript, "--surface", uiDir, tmpOut, basePath], {
         stdout: "pipe",
         stderr: "pipe",
       })
       const [stdout, stderr, code] = await Promise.all([new Response(proc.stdout).text(), new Response(proc.stderr).text(), proc.exited])
 
       if (code !== 0) {
-        rmSync(out, { recursive: true, force: true })
+        rmSync(tmpOut, { recursive: true, force: true })
         failed = { stamp, why: [stdout, stderr].join("\n").trim() || `surface UI build exited ${code}` }
         log(`surface UI build failed: ${failed.why}`)
 
         return
       }
 
+      let finalDir = tmpOut
+      let isPersistent = false
+
+      if (persistentDir && persistentStamp) {
+        try {
+          mkdirSync(dirname(persistentDir), { recursive: true })
+          rmSync(persistentDir, { recursive: true, force: true })
+          renameSync(tmpOut, persistentDir)
+          writeFileSync(persistentStamp, stamp)
+          finalDir = persistentDir
+          isPersistent = true
+        } catch {
+          // Cross-device rename fallback: serve from tmpOut cleanly.
+        }
+      }
+
       const prev = built
 
       failed = undefined
-      built = { dir: out, stamp }
-      if (prev) rmSync(prev.dir, { recursive: true, force: true })
+      built = { dir: finalDir, stamp, persistent: isPersistent }
+      if (prev && !prev.persistent && prev.dir !== finalDir) rmSync(prev.dir, { recursive: true, force: true })
     })().finally(() => {
       pending = undefined
     })
@@ -182,6 +214,10 @@ function createUiHost(uiDir: string, basePath: string, dev: boolean, log: (line:
   }
 
   return {
+    /** Starts bundling in the background right after process boot so the first HTML request hits a warm cache. */
+    warm() {
+      void ensure().catch(() => {})
+    },
     async page(): Promise<string> {
       const dir = await ensure()
 
@@ -201,10 +237,10 @@ function createUiHost(uiDir: string, basePath: string, dev: boolean, log: (line:
       return true
     },
     close() {
-      if (built) {
+      if (built && !built.persistent) {
         rmSync(built.dir, { recursive: true, force: true })
-        built = undefined
       }
+      built = undefined
     },
   }
 }
@@ -230,7 +266,7 @@ export async function serveSurface<M, E extends { kind: string }, C>(
   const watchStdin = options.watchStdin ?? process.env.BABAVOSS_SUPERVISED === "1"
   const handleSignals = options.handleSignals ?? true
   const uiDir = options.ui ? (typeof options.ui === "string" ? resolve(options.ui) : fileURLToPath(options.ui)) : undefined
-  const uiHost = uiDir ? createUiHost(uiDir, basePath, dev, log) : undefined
+  const uiHost = uiDir ? createUiHost(uiDir, basePath, dev, stateDir, log) : undefined
 
   const ports: Ports<M> = stateDir
     ? { ...modelPorts(stateDir), log }
@@ -450,6 +486,8 @@ export async function serveSurface<M, E extends { kind: string }, C>(
     process.once("SIGINT", () => void shutdown())
   }
   if (announce) process.stdout.write(`${JSON.stringify(handshake)}\n`)
+  // Pre-warm UI bundle in the background immediately after announcing readiness (non-blocking).
+  uiHost?.warm()
 
   return { url, port: boundPort, token, server, handshake, close }
 }
