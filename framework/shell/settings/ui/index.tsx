@@ -1,9 +1,8 @@
 // Settings navigation and the active page of the tab.
-import { Suspense } from "react"
-import { DatabaseIcon, InfoIcon, KeyboardIcon, PaletteIcon, PanelLeftIcon, PanelRightIcon, SettingsIcon } from "lucide-react"
+import { Suspense, type MouseEvent } from "react"
+import { DatabaseIcon, InfoIcon, KeyboardIcon, PaletteIcon, SettingsIcon } from "lucide-react"
 import { Alert, AlertDescription } from "../../../kit/components/alert.tsx"
-import { Button } from "../../../kit/components/button.tsx"
-import { WorkbenchAddress, WorkbenchSidebar, WorkbenchSpacer, WorkbenchSplit, WorkbenchToolbar, useSidebar, workbenchSidebarRow } from "../../../kit/layouts/parts.tsx"
+import { WorkbenchAddress, WorkbenchSplit, WorkbenchTree, WorkbenchTreeGroup, WorkbenchTreeItem, useSidebar } from "../../../kit/layouts/parts.tsx"
 import { useConventions, useLive, useTab } from "../../ui/tab.tsx"
 import { SETTINGS_PAGES } from "../src/pages.ts"
 import { Appearance } from "./appearance.tsx"
@@ -14,48 +13,58 @@ import { KeyboardShortcuts } from "./shortcuts.tsx"
 export const icon = <SettingsIcon aria-hidden />
 
 const pages = {
-  "/appearance": { panel: Appearance, icon: PaletteIcon },
-  "/shortcuts": { panel: KeyboardShortcuts, icon: KeyboardIcon },
-  "/archive": { panel: Storage, icon: DatabaseIcon },
-  "/about": { panel: About, icon: InfoIcon },
-}
+  "/appearance": { panel: Appearance, icon: PaletteIcon, group: "preferences" },
+  "/shortcuts": { panel: KeyboardShortcuts, icon: KeyboardIcon, group: "preferences" },
+  "/archive": { panel: Storage, icon: DatabaseIcon, group: "preferences" },
+  "/about": { panel: About, icon: InfoIcon, group: "system" },
+} as const
+
+const groups = [
+  { id: "preferences", title: "Preferences" },
+  { id: "system", title: "System" },
+] as const
 
 export default function Settings() {
   const { view } = useLive<{ unsaved?: string }>("/")
   const { address, route, navigate } = useTab()
   const { side } = useConventions()
-  const sidebar = useSidebar(640)
+  const sidebar = useSidebar("settings", 640)
   const page = SETTINGS_PAGES.find(({ at }) => at === route) ?? SETTINGS_PAGES[0]
   const Panel = pages[page.at].panel
-  const ToggleIcon = side === "right" ? PanelRightIcon : PanelLeftIcon
+  const activeGroup = groups.find((g) => g.id === pages[page.at].group)
+  const pick = (at: (typeof SETTINGS_PAGES)[number]["at"]) => (event: MouseEvent<HTMLElement>) => {
+    if (event.button || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return
+    event.preventDefault()
+    navigate(at)
+    sidebar.close()
+  }
 
-  const nav = (
-    <WorkbenchSidebar label="Settings pages" title="Settings" className="h-full">
-      <ul className="flex flex-col py-1">
-        {SETTINGS_PAGES.map(({ at, title }) => {
-          const Icon = pages[at].icon
+  const tree = (
+    <WorkbenchTree label="Settings tree">
+      {groups.map((group) => {
+        const items = SETTINGS_PAGES.filter(({ at }) => pages[at].group === group.id)
 
-          return (
-            <li key={at}>
-              <a
-                href={address + at}
-                aria-current={page.at === at ? "page" : undefined}
-                className={workbenchSidebarRow}
-                onClick={(event) => {
-                  if (event.button || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return
-                  event.preventDefault()
-                  navigate(at)
-                  sidebar.close()
-                }}
-              >
-                <Icon aria-hidden className="size-glyph shrink-0" />
-                <span className="min-w-0 truncate">{title}</span>
-              </a>
-            </li>
-          )
-        })}
-      </ul>
-    </WorkbenchSidebar>
+        return (
+          <WorkbenchTreeGroup key={group.id} label={group.title} storageKey={`settings.${group.id}`} count={items.length}>
+            {items.map(({ at, title }) => {
+              const Icon = pages[at].icon
+
+              return (
+                <WorkbenchTreeItem
+                  key={at}
+                  depth={1}
+                  href={address + at}
+                  active={page.at === at}
+                  icon={<Icon aria-hidden className="size-glyph shrink-0" />}
+                  label={title}
+                  onClick={pick(at)}
+                />
+              )
+            })}
+          </WorkbenchTreeGroup>
+        )
+      })}
+    </WorkbenchTree>
   )
 
   return (
@@ -63,27 +72,30 @@ export default function Settings() {
       containerRef={sidebar.ref}
       narrow={sidebar.narrow}
       open={sidebar.open}
+      onToggle={sidebar.toggle}
       onClose={sidebar.close}
+      storageKey={sidebar.storageKey}
       side={side}
       defaultSize="26%"
       minSize="18%"
       maxSize="42%"
-      sidebar={nav}
+      sidebarLabel="Settings pages"
+      sidebarTitle="Settings"
+      sidebar={tree}
+      headerLabel="Settings"
+      headerNav={
+        <>
+          {activeGroup && (
+            <>
+              <span className="hidden text-meta text-muted-foreground sm:inline">{activeGroup.title}</span>
+              <span aria-hidden className="hidden text-meta text-muted-foreground/50 sm:inline">/</span>
+            </>
+          )}
+          <h1 className="min-w-0 truncate px-1 text-body font-semibold">{page.title}</h1>
+        </>
+      }
+      headerTools={<WorkbenchAddress uri={`${address}${page.at}`} />}
     >
-      <WorkbenchToolbar label="Settings">
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          aria-pressed={sidebar.open}
-          aria-label={sidebar.open ? "Hide sidebar" : "Show sidebar"}
-          onClick={sidebar.toggle}
-        >
-          <ToggleIcon />
-        </Button>
-        <h1 className="min-w-0 truncate px-1 text-body font-semibold">{page.title}</h1>
-        <WorkbenchSpacer />
-        <WorkbenchAddress uri={`${address}${page.at}`} />
-      </WorkbenchToolbar>
       <div key={page.at} className="min-h-0 min-w-0 flex-1 overflow-y-auto">
         <div className="mx-auto flex w-full max-w-2xl flex-col gap-6 px-4 py-5 text-body sm:px-7 sm:py-6 [&_[data-slot=toggle-group-item][data-state=on]]:bg-accent [&_[data-slot=toggle-group-item][data-state=on]]:text-accent-foreground">
           {view?.unsaved && (

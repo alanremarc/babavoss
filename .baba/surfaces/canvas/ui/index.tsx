@@ -1,17 +1,15 @@
-// The Canvas tab: a resizable, hideable list of tracked and local HTML files beside the selected document.
-import { LayoutTemplateIcon, PanelLeftIcon, PanelRightIcon } from "lucide-react"
+// The Canvas tab: a resizable, hideable FS-tree of tracked and local HTML files beside the selected document.
+import { FileCode2Icon, LayoutTemplateIcon } from "lucide-react"
 import {
   Alert,
   AlertDescription,
-  Button,
   WorkbenchAddress,
   WorkbenchEmpty,
-  WorkbenchSidebar,
-  WorkbenchSpacer,
   WorkbenchSplit,
-  WorkbenchToolbar,
+  WorkbenchTree,
+  WorkbenchTreeGroup,
+  WorkbenchTreeItem,
   useSidebar,
-  workbenchSidebarRow,
 } from "babavoss/kit/index.ts"
 import { useConventions, useLive, useShell, useTab } from "babavoss/shell/ui/index.tsx"
 import { useEffect, useRef } from "react"
@@ -21,6 +19,64 @@ import type { Source } from "../src/files.ts"
 export const icon = <LayoutTemplateIcon aria-hidden />
 
 type Row = { at: string; source: Source; name: string; file: string }
+type FolderNode = { name: string; key: string; folders: Map<string, FolderNode>; items: { row: Row; label: string }[] }
+
+function buildTree(rows: Row[], prefix: string): FolderNode {
+  const root: FolderNode = { name: "", key: prefix, folders: new Map(), items: [] }
+
+  for (const row of rows) {
+    const parts = row.name.split("/")
+    const leaf = parts.pop()!
+    let node = root
+
+    for (const part of parts) {
+      const key = `${node.key}/${part}`
+      let child = node.folders.get(part)
+
+      if (!child) {
+        child = { name: part, key, folders: new Map(), items: [] }
+        node.folders.set(part, child)
+      }
+      node = child
+    }
+    node.items.push({ row, label: leaf.replaceAll("-", " ") })
+  }
+
+  return root
+}
+
+function FolderBranches({
+  node,
+  depth,
+  selectedAt,
+  onPick,
+}: {
+  node: FolderNode
+  depth: number
+  selectedAt?: string
+  onPick: (at: string) => void
+}) {
+  return (
+    <>
+      {[...node.folders.values()].map((folder) => (
+        <WorkbenchTreeGroup key={folder.key} label={folder.name} depth={depth} storageKey={`canvas.${folder.key}`}>
+          <FolderBranches node={folder} depth={depth + 1} selectedAt={selectedAt} onPick={onPick} />
+        </WorkbenchTreeGroup>
+      ))}
+      {node.items.map(({ row, label }) => (
+        <WorkbenchTreeItem
+          key={row.at}
+          depth={depth}
+          title={row.file}
+          active={row.at === selectedAt}
+          icon={<FileCode2Icon aria-hidden className="size-glyph shrink-0 opacity-70" />}
+          label={label}
+          onClick={() => onPick(row.at)}
+        />
+      ))}
+    </>
+  )
+}
 
 function Document({ row, section }: { row: Row; section?: string }) {
   const { view, error } = useLive<Row & { html: string }>(row.at)
@@ -102,82 +158,72 @@ export default function Canvas() {
   const { view, error } = useLive<{ canvases: Row[]; broken?: string }>("/")
   const { address, route, navigate } = useTab()
   const { side } = useConventions()
-  const sidebar = useSidebar(640)
+  const sidebar = useSidebar("canvas", 640)
   const rows = view?.canvases ?? []
   const selected = rows.find((row) => route === row.at || route.startsWith(`${row.at}/sections/`)) ?? rows[0]
   const section = selected && route.startsWith(`${selected.at}/sections/`) ? route.slice(selected.at.length + "/sections/".length) : undefined
   const uri = selected ? `${address}${section ? `${selected.at}/sections/${section}` : selected.at}` : address
-  const ToggleIcon = side === "right" ? PanelRightIcon : PanelLeftIcon
-  const hasList = rows.length > 0
+  const pick = (at: string) => {
+    navigate(at)
+    sidebar.close()
+  }
 
-  const nav = (
-    <WorkbenchSidebar label="Canvases" title="Canvases" className="h-full">
-      <div className="py-1">
-        {(["tracked", "local"] as const).map((source) => {
-          const group = rows.filter((row) => row.source === source)
+  const tree = (
+    <WorkbenchTree label="Canvases tree">
+      {(["tracked", "local"] as const).map((source) => {
+        const group = rows.filter((row) => row.source === source)
 
-          if (!group.length) return null
+        if (!group.length) return null
 
-          return (
-            <section key={source}>
-              <h2 className="flex h-row items-center px-3 text-meta text-muted-foreground">{source === "tracked" ? "Tracked" : "Local"}</h2>
-              <ul>
-                {group.map((row) => (
-                  <li key={row.at}>
-                    <button
-                      type="button"
-                      title={row.file}
-                      aria-current={row.at === selected?.at ? "page" : undefined}
-                      className={workbenchSidebarRow}
-                      onClick={() => {
-                        navigate(row.at)
-                        sidebar.close()
-                      }}
-                    >
-                      <span className="truncate">{row.name.replaceAll("-", " ")}</span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )
-        })}
-      </div>
-    </WorkbenchSidebar>
+        const root = buildTree(group, source)
+
+        return (
+          <WorkbenchTreeGroup
+            key={source}
+            label={source === "tracked" ? "canvases" : ".local/canvases"}
+            storageKey={`canvas.${source}`}
+            count={group.length}
+          >
+            <FolderBranches node={root} depth={1} selectedAt={selected?.at} onPick={pick} />
+          </WorkbenchTreeGroup>
+        )
+      })}
+    </WorkbenchTree>
   )
 
   return (
     <WorkbenchSplit
       containerRef={sidebar.ref}
       narrow={sidebar.narrow}
-      open={hasList && sidebar.open}
+      open={sidebar.open}
+      onToggle={sidebar.toggle}
       onClose={sidebar.close}
+      storageKey={sidebar.storageKey}
+      hasSidebar={rows.length > 0}
       side={side}
       defaultSize="22%"
       minSize="15%"
       maxSize="40%"
-      sidebar={nav}
+      sidebarLabel="Canvases"
+      sidebarTitle="Canvases"
+      sidebar={tree}
+      headerLabel="Canvas"
+      headerNav={
+        selected ? (
+          <>
+            <span className="hidden font-mono text-meta text-muted-foreground sm:inline">
+              {selected.source === "tracked" ? "canvases" : ".local/canvases"}
+            </span>
+            <span aria-hidden className="hidden text-meta text-muted-foreground/50 sm:inline">/</span>
+            <span className="min-w-0 truncate px-1 text-body font-semibold">{selected.name.replaceAll("-", " ")}</span>
+            {section && <span className="min-w-0 truncate font-mono text-meta text-muted-foreground">#{section}</span>}
+          </>
+        ) : (
+          <span className="min-w-0 truncate px-1 text-body font-semibold">Canvas</span>
+        )
+      }
+      headerTools={<WorkbenchAddress uri={uri} />}
     >
-      <WorkbenchToolbar label="Canvas">
-        {hasList && (
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            aria-pressed={sidebar.open}
-            aria-label={sidebar.open ? "Hide canvases" : "Show canvases"}
-            onClick={sidebar.toggle}
-          >
-            <ToggleIcon />
-          </Button>
-        )}
-        <span className="min-w-0 truncate px-1 text-body font-semibold">
-          {selected ? selected.name.replaceAll("-", " ") : "Canvas"}
-        </span>
-        {section && <span className="min-w-0 truncate font-mono text-meta text-muted-foreground">#{section}</span>}
-        <WorkbenchSpacer />
-        {selected && <span className="hidden px-1 text-meta text-muted-foreground sm:inline">{selected.source}</span>}
-        <WorkbenchAddress uri={uri} />
-      </WorkbenchToolbar>
       <div role="region" aria-label="Canvas preview" className="flex min-h-0 min-w-0 flex-1 flex-col bg-background">
         {error || view?.broken ? (
           <div className="p-4">

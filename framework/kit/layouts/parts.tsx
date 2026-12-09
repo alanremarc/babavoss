@@ -1,15 +1,36 @@
 // The parts of a surface's content the kit has an opinion on, so contents read alike: a toolbar with its spacer,
-// address chip and segments, a resizable/hideable sidebar split, a document's page, an empty line, and whether a
-// content is narrow.
-import { useEffect, useRef, useState, type ReactNode } from "react"
-import { CheckIcon, CopyIcon } from "lucide-react"
+// compact 2-click address copy button and segments, a resizable/hideable sidebar split with session persistence,
+// an FS-tree sidebar, a document's page, an empty line, and whether a content is narrow.
+import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from "react"
+import { CheckIcon, ChevronRightIcon, CopyIcon, FileIcon, FolderIcon, FolderOpenIcon, PanelLeftIcon, PanelRightIcon } from "lucide-react"
 import { cn } from "../cn.ts"
+import { Button } from "../components/button.tsx"
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "../components/resizable.tsx"
 
 const muted = "text-muted-foreground"
 const ring = "outline-none focus-visible:ring-2 focus-visible:ring-ring"
 /** A bar's height and row, as the shell's bars have. */
 const bar = "flex h-bar shrink-0 items-center"
+
+const readSession = (key: string): string | null => {
+  try {
+    return typeof sessionStorage !== "undefined" ? sessionStorage.getItem(key) : null
+  } catch {
+    return null
+  }
+}
+
+const writeSession = (key: string, value: string) => {
+  try {
+    if (typeof sessionStorage !== "undefined") sessionStorage.setItem(key, value)
+  } catch {}
+}
+
+const parsePct = (value: string, fallback: number) => {
+  const n = Number.parseFloat(value)
+
+  return Number.isFinite(n) ? n : fallback
+}
 
 /** A navigation sidebar with a fixed heading aligned to the toolbar and a scrollable, edge-to-edge list. */
 export function WorkbenchSidebar({ label, title, className, children }: { label: string; title: ReactNode; className?: string; children: ReactNode }) {
@@ -135,46 +156,85 @@ export const WorkbenchEmpty = ({ children }: { children: ReactNode }) => (
   </div>
 )
 
-/** A one-click copyable URI chip for the active resource, with brief confirmation feedback. */
-export function WorkbenchAddress({ uri, label, className }: { uri: string; label?: string; className?: string }) {
-  const [copied, setCopied] = useState(false)
+/**
+ * A compact resource copy button that requires a second click to copy — icon-only at rest, arms into "Copy?" on the
+ * first click (auto-cancelling on timeout, Escape, or blur), and copies on the second click with a brief check mark.
+ */
+export function WorkbenchAddress({ uri, className }: { uri: string; className?: string }) {
+  const [state, setState] = useState<"idle" | "confirm" | "copied">("idle")
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+
+  useEffect(() => {
+    clearTimeout(timer.current)
+    setState("idle")
+  }, [uri])
 
   useEffect(() => () => clearTimeout(timer.current), [])
 
-  const copy = () => {
-    void navigator.clipboard
-      ?.writeText(uri)
-      .then(() => {
-        clearTimeout(timer.current)
-        setCopied(true)
-        timer.current = setTimeout(() => setCopied(false), 1500)
-      })
-      .catch(() => {})
+  const disarm = () => {
+    clearTimeout(timer.current)
+    setState("idle")
+  }
+
+  const click = () => {
+    if (state === "idle") {
+      clearTimeout(timer.current)
+      setState("confirm")
+      timer.current = setTimeout(() => setState("idle"), 3000)
+
+      return
+    }
+    if (state === "confirm") {
+      clearTimeout(timer.current)
+      void navigator.clipboard
+        ?.writeText(uri)
+        .then(() => {
+          setState("copied")
+          timer.current = setTimeout(() => setState("idle"), 1500)
+        })
+        .catch(() => setState("idle"))
+    }
   }
 
   return (
     <button
       type="button"
-      title={copied ? "Copied" : `Copy ${uri}`}
-      aria-label={copied ? "Copied address" : `Copy ${uri}`}
-      onClick={copy}
+      title={state === "confirm" ? "Click again to copy" : state === "copied" ? "Copied" : "Copy address"}
+      aria-label={state === "confirm" ? "Confirm copy address" : state === "copied" ? "Copied address" : "Copy address"}
+      onClick={click}
+      onBlur={() => state === "confirm" && disarm()}
+      onKeyDown={(event) => {
+        if (event.key === "Escape" && state === "confirm") {
+          event.stopPropagation()
+          disarm()
+        }
+      }}
       className={cn(
-        `inline-flex h-row max-w-56 min-w-0 shrink items-center gap-1 rounded-full bg-foreground/[0.04] px-2 font-mono text-meta transition-colors hover:bg-foreground/[0.08] ${ring}`,
-        copied ? "text-foreground" : `${muted} hover:text-foreground`,
+        `inline-flex h-row shrink-0 items-center justify-center rounded-md text-meta transition-all ${ring}`,
+        state === "confirm"
+          ? "gap-1 bg-foreground/[0.08] px-2 font-medium text-foreground"
+          : state === "copied"
+            ? "w-row bg-foreground/[0.06] text-foreground"
+            : `w-row ${muted} hover:bg-muted hover:text-foreground`,
         className,
       )}
     >
-      <span className="min-w-0 truncate">{copied ? "Copied" : (label ?? uri)}</span>
-      {copied ? <CheckIcon aria-hidden className="size-glyph shrink-0" /> : <CopyIcon aria-hidden className="size-glyph shrink-0 opacity-70" />}
+      {state === "copied" ? <CheckIcon aria-hidden className="size-glyph shrink-0" /> : <CopyIcon aria-hidden className="size-glyph shrink-0" />}
+      {state === "confirm" && <span>Copy?</span>}
     </button>
   )
 }
 
-/** State for a hideable sidebar that starts open when wide and collapses to an overlay drawer below `below` pixels. */
-export function useSidebar(below = 640, initialOpen = true) {
+/** State for a hideable sidebar whose collapse state persists in sessionStorage and collapses to a drawer below `below` pixels. */
+export function useSidebar(storageKey?: string, below = 640, initialOpen = true) {
   const [ref, narrow] = useNarrow(below)
-  const [sidebarOpen, setSidebarOpen] = useState(initialOpen)
+  const [sidebarOpen, setSidebarOpen] = useState(() => {
+    if (!storageKey) return initialOpen
+
+    const stored = readSession(`babavoss.sidebar.${storageKey}.open`)
+
+    return stored === "0" ? false : stored === "1" ? true : initialOpen
+  })
   const [drawerOpen, setDrawerOpen] = useState(false)
 
   useEffect(() => {
@@ -182,24 +242,46 @@ export function useSidebar(below = 640, initialOpen = true) {
   }, [narrow])
 
   const open = narrow ? drawerOpen : sidebarOpen
-  const toggle = () => (narrow ? setDrawerOpen((was) => !was) : setSidebarOpen((was) => !was))
+  const toggle = () => {
+    if (narrow) {
+      setDrawerOpen((was) => !was)
+
+      return
+    }
+    setSidebarOpen((was) => {
+      const next = !was
+
+      if (storageKey) writeSession(`babavoss.sidebar.${storageKey}.open`, next ? "1" : "0")
+
+      return next
+    })
+  }
   const close = () => {
     if (narrow) setDrawerOpen(false)
   }
 
-  return { ref, narrow, open, toggle, close }
+  return { ref, narrow, open, toggle, close, storageKey }
 }
 
 /**
  * A resizable, hideable sidebar beside a main pane: a draggable split when wide, and an overlay drawer when narrow —
- * never stacked into one column. Respects `side` ("left" | "right") on both wide splits and narrow drawers, and keeps
- * the main pane mounted when the sidebar toggles or crosses the narrow threshold.
+ * never stacked into one column. The sidebar toggle lives in the sidebar header and stays in the exact same edge
+ * position (left or right, following `side`) when collapsed. Both collapse state and dragged width persist in
+ * sessionStorage. The header separates navigation (left) from the current page's toolbar (right).
  */
 export function WorkbenchSplit({
   sidebar,
+  sidebarTitle,
+  sidebarLabel = "Sidebar",
+  hasSidebar = true,
+  headerNav,
+  headerTools,
+  headerLabel,
   open,
   narrow,
+  onToggle,
   onClose,
+  storageKey,
   side = "left",
   defaultSize = "24%",
   minSize = "16%",
@@ -208,9 +290,17 @@ export function WorkbenchSplit({
   children,
 }: {
   sidebar: ReactNode
+  sidebarTitle: ReactNode
+  sidebarLabel?: string
+  hasSidebar?: boolean
+  headerNav?: ReactNode
+  headerTools?: ReactNode
+  headerLabel?: string
   open: boolean
   narrow: boolean
+  onToggle: () => void
   onClose: () => void
+  storageKey?: string
   side?: "left" | "right"
   defaultSize?: string
   minSize?: string
@@ -218,6 +308,17 @@ export function WorkbenchSplit({
   containerRef: (node: HTMLElement | null) => void
   children: ReactNode
 }) {
+  const minPct = parsePct(minSize, 16)
+  const maxPct = parsePct(maxSize, 45)
+  const fallbackPct = parsePct(defaultSize, 24)
+  const [widthPct, setWidthPct] = useState<number>(() => {
+    if (!storageKey) return fallbackPct
+
+    const stored = Number.parseFloat(readSession(`babavoss.sidebar.${storageKey}.size`) ?? "")
+
+    return Number.isFinite(stored) ? Math.min(maxPct, Math.max(minPct, stored)) : fallbackPct
+  })
+
   useEffect(() => {
     if (!narrow || !open) return
 
@@ -230,40 +331,260 @@ export function WorkbenchSplit({
     return () => window.removeEventListener("keydown", onKey)
   }, [narrow, open, onClose])
 
-  const docked = !narrow && open
-  const aside = <div className="flex h-full min-h-0 flex-col overflow-hidden">{sidebar}</div>
+  const docked = hasSidebar && !narrow && open
+  const drawer = hasSidebar && narrow && open
+  const ToggleIcon = side === "right" ? PanelRightIcon : PanelLeftIcon
+  const toggleButton = (
+    <Button
+      variant="ghost"
+      size="icon-sm"
+      aria-pressed={open}
+      aria-label={open ? "Hide sidebar" : "Show sidebar"}
+      title={open ? "Hide sidebar" : "Show sidebar"}
+      onClick={onToggle}
+    >
+      <ToggleIcon />
+    </Button>
+  )
+  const sidebarPanel = (
+    <nav aria-label={sidebarLabel} className="flex h-full min-h-0 flex-col bg-sidebar">
+      <header className="flex h-bar shrink-0 items-center gap-1 border-b px-2 text-body font-semibold">
+        {side === "left" && toggleButton}
+        <span className="min-w-0 flex-1 truncate px-1">{sidebarTitle}</span>
+        {side === "right" && toggleButton}
+      </header>
+      <div className="min-h-0 flex-1 overflow-y-auto">{sidebar}</div>
+    </nav>
+  )
 
   return (
     <div ref={containerRef} className="relative flex h-full min-h-0 flex-1 overflow-hidden">
-      {narrow && open && (
+      {drawer && (
         <div className={cn("absolute inset-0 z-30 flex", side === "right" ? "flex-row-reverse" : "flex-row")}>
           <div className={cn("flex h-full w-60 max-w-[80%] shrink-0 flex-col overflow-hidden bg-sidebar shadow-lg", side === "right" ? "border-l" : "border-r")}>
-            {sidebar}
+            {sidebarPanel}
           </div>
           <button type="button" aria-label="Close sidebar" className="flex-1 bg-background/60 backdrop-blur-[1px]" onClick={onClose} />
         </div>
       )}
-      <ResizablePanelGroup orientation="horizontal" className="min-h-0 flex-1">
+      <ResizablePanelGroup
+        orientation="horizontal"
+        className="min-h-0 flex-1"
+        onLayoutChanged={(layout, meta) => {
+          if (!meta.isUserInteraction || !docked) return
+
+          const next = layout.sidebar
+
+          if (typeof next === "number" && next > 0) {
+            const clamped = Math.min(maxPct, Math.max(minPct, next))
+
+            setWidthPct(clamped)
+            if (storageKey) writeSession(`babavoss.sidebar.${storageKey}.size`, clamped.toFixed(2))
+          }
+        }}
+      >
         {docked && side === "left" && (
           <>
-            <ResizablePanel key="sidebar" id="sidebar" defaultSize={defaultSize} minSize={minSize} maxSize={maxSize}>
-              {aside}
+            <ResizablePanel key="sidebar" id="sidebar" defaultSize={`${widthPct}%`} minSize={minSize} maxSize={maxSize}>
+              <div className="flex h-full min-h-0 flex-col overflow-hidden">{sidebarPanel}</div>
             </ResizablePanel>
             <ResizableHandle />
           </>
         )}
         <ResizablePanel key="main" id="main" minSize="45%">
-          <div className="flex h-full min-h-0 min-w-0 flex-1 flex-col overflow-hidden">{children}</div>
+          <div className="flex h-full min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+            <WorkbenchToolbar label={headerLabel ?? sidebarLabel}>
+              {hasSidebar && !open && side === "left" && toggleButton}
+              <div className="flex min-w-0 items-center gap-1">{headerNav}</div>
+              <WorkbenchSpacer />
+              {headerTools && <div className="flex shrink-0 items-center gap-1">{headerTools}</div>}
+              {hasSidebar && !open && side === "right" && toggleButton}
+            </WorkbenchToolbar>
+            {children}
+          </div>
         </ResizablePanel>
         {docked && side === "right" && (
           <>
             <ResizableHandle />
-            <ResizablePanel key="sidebar" id="sidebar" defaultSize={defaultSize} minSize={minSize} maxSize={maxSize}>
-              {aside}
+            <ResizablePanel key="sidebar" id="sidebar" defaultSize={`${widthPct}%`} minSize={minSize} maxSize={maxSize}>
+              <div className="flex h-full min-h-0 flex-col overflow-hidden">{sidebarPanel}</div>
             </ResizablePanel>
           </>
         )}
       </ResizablePanelGroup>
     </div>
+  )
+}
+
+/** A filesystem-style sidebar tree container for nested sections, groups, and entries. */
+export function WorkbenchTree({ label, className, children }: { label?: string; className?: string; children: ReactNode }) {
+  return (
+    <div role="tree" aria-label={label} className={cn("flex flex-col py-1 select-none", className)}>
+      {children}
+    </div>
+  )
+}
+
+const treeRow = [
+  "flex h-row w-full items-center gap-1.5 pr-2 text-start text-meta text-muted-foreground outline-none hover:bg-foreground/6 hover:text-foreground",
+  "focus-visible:-outline-offset-2 focus-visible:outline-2 focus-visible:outline-ring",
+  "aria-[current]:bg-foreground/8 aria-[current]:font-medium aria-[current]:text-foreground",
+].join(" ")
+
+/** A collapsible folder/section node in a WorkbenchTree, with optional sessionStorage persistence. */
+export function WorkbenchTreeGroup({
+  label,
+  depth = 0,
+  defaultOpen = true,
+  open: controlledOpen,
+  onToggle,
+  storageKey,
+  count,
+  icon,
+  active,
+  onSelect,
+  children,
+}: {
+  label: ReactNode
+  depth?: number
+  defaultOpen?: boolean
+  open?: boolean
+  onToggle?: () => void
+  storageKey?: string
+  count?: number
+  icon?: ReactNode
+  active?: boolean
+  onSelect?: () => void
+  children?: ReactNode
+}) {
+  const [uncontrolledOpen, setUncontrolledOpen] = useState(() => {
+    if (!storageKey) return defaultOpen
+
+    const stored = readSession(`babavoss.tree.${storageKey}`)
+
+    return stored === "0" ? false : stored === "1" ? true : defaultOpen
+  })
+  const open = controlledOpen ?? uncontrolledOpen
+  const setOpen = (next: boolean) => {
+    setUncontrolledOpen(next)
+    if (storageKey) writeSession(`babavoss.tree.${storageKey}`, next ? "1" : "0")
+  }
+  const toggle = () => {
+    if (onToggle) onToggle()
+    else setOpen(!open)
+  }
+  const indent = `${0.5 + depth * 0.75}rem`
+  const guide = `${0.5 + depth * 0.75 + 0.375}rem`
+  const glyph =
+    icon === undefined ? (
+      open ? (
+        <FolderOpenIcon aria-hidden className="size-glyph shrink-0 text-muted-foreground/80" />
+      ) : (
+        <FolderIcon aria-hidden className="size-glyph shrink-0 text-muted-foreground/80" />
+      )
+    ) : (
+      icon
+    )
+
+  return (
+    <div role="treeitem" aria-expanded={open} className="flex flex-col">
+      <div
+        className={cn(treeRow, active && "bg-foreground/8 font-medium text-foreground")}
+        style={{ paddingLeft: indent }}
+      >
+        <button
+          type="button"
+          aria-label={open ? "Collapse group" : "Expand group"}
+          onClick={toggle}
+          className="inline-flex size-4 shrink-0 items-center justify-center rounded-xs text-muted-foreground/80 hover:text-foreground"
+        >
+          <ChevronRightIcon aria-hidden className={cn("size-3 transition-transform motion-reduce:transition-none", open && "rotate-90")} />
+        </button>
+        <button
+          type="button"
+          aria-current={active ? "page" : undefined}
+          onClick={() => {
+            if (onSelect) {
+              if (!open && !onToggle) setOpen(true)
+              onSelect()
+            } else {
+              toggle()
+            }
+          }}
+          className="flex min-w-0 flex-1 items-center gap-1.5 text-start outline-none"
+        >
+          {glyph}
+          <span className="min-w-0 flex-1 truncate">{label}</span>
+          {count !== undefined && <span className="font-mono text-meta font-normal text-muted-foreground/70 tabular-nums">{count}</span>}
+        </button>
+      </div>
+      {open && children && (
+        <div role="group" className="relative flex flex-col">
+          <span aria-hidden className="pointer-events-none absolute top-0 bottom-0 w-px bg-border/60" style={{ left: guide }} />
+          {children}
+        </div>
+      )}
+    </div>
+  )
+}
+
+/** A leaf entry inside a WorkbenchTree, indented to align with its nesting depth. */
+export function WorkbenchTreeItem({
+  label,
+  depth = 0,
+  icon,
+  active,
+  href,
+  title,
+  meta,
+  onClick,
+}: {
+  label: ReactNode
+  depth?: number
+  icon?: ReactNode
+  active?: boolean
+  href?: string
+  title?: string
+  meta?: ReactNode
+  onClick?: (event: MouseEvent<HTMLElement>) => void
+}) {
+  const indent = `${0.5 + depth * 0.75 + 1.125}rem`
+  const glyph = icon === undefined ? <FileIcon aria-hidden className="size-glyph shrink-0 opacity-65" /> : icon
+  const inner = (
+    <>
+      {glyph}
+      <span className="min-w-0 flex-1 truncate">{label}</span>
+      {meta && <span className="shrink-0 font-mono text-meta text-muted-foreground/70 tabular-nums">{meta}</span>}
+    </>
+  )
+
+  if (href) {
+    return (
+      <a
+        role="treeitem"
+        href={href}
+        title={title}
+        aria-current={active ? "page" : undefined}
+        className={treeRow}
+        style={{ paddingLeft: indent }}
+        onClick={onClick}
+      >
+        {inner}
+      </a>
+    )
+  }
+
+  return (
+    <button
+      role="treeitem"
+      type="button"
+      title={title}
+      aria-current={active ? "page" : undefined}
+      className={treeRow}
+      style={{ paddingLeft: indent }}
+      onClick={onClick}
+    >
+      {inner}
+    </button>
   )
 }

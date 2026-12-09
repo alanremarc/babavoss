@@ -676,7 +676,8 @@ function Scenario({ row, timeline, playing, picked, back }: { row: Row; timeline
           <ArrowLeftIcon className="size-3.5" aria-hidden />
           Scenarios
         </button>
-        <h1 className="min-w-0 truncate px-1 text-body font-medium" title={timeline?.about ?? row.about}>
+        <span aria-hidden className="text-meta text-muted-foreground/50">/</span>
+        <h1 className="min-w-0 truncate px-1 text-body font-semibold" title={timeline?.about ?? row.about}>
           {row.title}
         </h1>
         {(row.error || timeline?.error) && (

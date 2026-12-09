@@ -15,7 +15,7 @@ Baba Voss runs as a **narrow sidekick pane** beside the harness chat (`420px–7
 Design around **domain objects (resources)**, not abstract "screens" or wizard steps (e.g. `Shader`, `Issue`, `Draft`, `Experiment`, `Canvas`).
 
 1. **Stable, readable routes:** Give every object a clean `at` path (`/aurora` or `/items/12`) and include `at` on list rows so selection, links, refreshes, and `/ show at=…` land directly on it.
-2. **One-click copyable URI with confirmation:** Because discussion happens in the harness chat, put `<WorkbenchAddress uri={`${address}${resource.at}`} />` (from `babavoss/kit/index.ts`, with `address` from `useTab()`) on the active object's `WorkbenchToolbar` or header. It copies the URI and briefly confirms (`CheckIcon` + `"Copied"` for ~1.5s), and the pasted URI works verbatim in chat and in `baba <URI>`.
+2. **Compact 2-click resource copy button:** Because discussion happens in the harness chat, put `<WorkbenchAddress uri={`${address}${resource.at}`} />` (from `babavoss/kit/index.ts`, with `address` from `useTab()`) in the right-hand page toolbar. It stays an icon-only copy button at rest (never printing the URI inline), arms into `Copy?` on the first click, and copies on the second click with a brief check mark. The copied URI works verbatim in chat and in `baba <URI>`.
 3. **Coherent object state:** Keep an object's key facts, status vocabulary, and action names identical across `src/surface.ts`, the text view, sidebar rows, and detail views.
 4. **Targeted, state-bound actions:** Offer small, direct actions on the specific object only when valid in its current state (e.g. tune parameters, toggle a real domain state, retry a failed job, delete). Avoid catch-all edit forms and rows of disabled buttons.
 
@@ -27,7 +27,7 @@ A minimal surface is not an empty one — it is a **layered** one where secondar
 
 | Layer | What belongs here | How to present it |
 |---|---|---|
-| **1. Focal (always visible)** | The primary artifact/stage, object title, copyable URI chip, and status only when it changes meaning | Main canvas / `WorkbenchPage` + thin `WorkbenchToolbar` |
+| **1. Focal (always visible)** | The primary artifact/stage, navigation breadcrumb (left of header), compact copy button (right of header), and status only when it changes meaning | Main canvas / `WorkbenchPage` + thin header bar (`headerNav` left, `headerTools` right) |
 | **2. On-demand (1 click)** | Parameter sliders, filters, view/code switch, overflow actions, inspector panels | Compact toolbar `Popover`, `DropdownMenu`, or `WorkbenchSegments` — never permanently stacked form blocks |
 | **3. Contextual (hover / focus)** | Row-level quick actions (copy URI, delete, duplicate), timestamps, full descriptions | Reveal on `group-hover` / `focus-visible` (`opacity-0 group-hover:opacity-100 focus-visible:opacity-100`) and `Tooltip` |
 | **4. Deep (route / modal)** | Creation forms, destructive confirmations, raw source/JSON, full logs | `Dialog` for short forms/confirmations; child route (`/items/:id`) for deep inspection |
@@ -43,35 +43,43 @@ A minimal surface is not an empty one — it is a **layered** one where secondar
 
 Design **narrow-first** (`420px–640px`), then let wider panes breathe. Measure the tab container with `useNarrow(640)` from `babavoss/kit/index.ts` (`ResizeObserver`, not window width) and CSS container queries (`@container`).
 
-### Rule 1: Sidebars are resizable AND hideable — never stack 2 columns into 1
+### Rule 1: Sidebars are resizable, hideable, session-persisted FS trees — never stack 2 columns into 1
 
-Never turn `[sidebar | main]` into a vertical `[sidebar above / main below]` single column on narrow widths.
+Never turn `[sidebar | main]` into a vertical `[sidebar above / main below]` single column on narrow widths. Use **`useSidebar(storageKey)` + `WorkbenchSplit`** and **`WorkbenchTree` / `WorkbenchTreeGroup` / `WorkbenchTreeItem`** from `babavoss/kit/index.ts`:
 
-- **Always hideable:** Put a `PanelLeftIcon` / `PanelRightIcon` toggle in `WorkbenchToolbar` so the person can hide/show the sidebar at **any** width to maximize the main view.
-- **Wide (`!narrow`, `>= 640px`):** When visible, mount the sidebar in **`WorkbenchSplit`** (built on `ResizablePanelGroup`, honoring `useConventions().side`) so the split is draggable and toggling never remounts the main pane.
-- **Narrow (`narrow`, `< 640px`):** Start collapsed. Toggling opens an **overlay drawer** over the content that closes on item select (`sidebar.close()`), `Escape`, or backdrop click.
+- **Toggle button stays in place:** The sidebar toggle lives inside the **sidebar header** (leading edge when `side === "left"`, trailing edge when `side === "right"`) and remains at that exact same edge of the main header when collapsed — never jumping across the bar.
+- **Header split:** The left side of the header (`headerNav`) is strictly for navigation (breadcrumbs, back button, current resource title); the right side (`headerTools`) holds the current page's toolbar actions and compact `<WorkbenchAddress />` copy button.
+- **Session persistence:** Pass a stable `storageKey` so both the sidebar's collapse state and dragged width persist in `sessionStorage` (and tree group collapse states persist via `WorkbenchTreeGroup`'s `storageKey`).
+- **FS-tree sidebar by default:** Present sidebar navigation as a nested filesystem-style tree of collapsible sections, groups, and entries (`WorkbenchTree` → `WorkbenchTreeGroup` → `WorkbenchTreeItem`) rather than flat card lists.
+- **Wide (`!narrow`, `>= 640px`) vs. Narrow (`< 640px`):** Docked in a draggable `ResizablePanelGroup` when wide (keeping the main pane mounted across toggles), and an overlay drawer below `640px` that closes on select (`sidebar.close()`), `Escape`, or backdrop click.
 
 ```tsx
 const { side } = useConventions()
-const sidebar = useSidebar(640)
+const sidebar = useSidebar("my-surface", 640)
 
 return (
   <WorkbenchSplit
     containerRef={sidebar.ref}
     narrow={sidebar.narrow}
     open={sidebar.open}
+    onToggle={sidebar.toggle}
     onClose={sidebar.close}
+    storageKey={sidebar.storageKey}
     side={side}
-    sidebar={<Sidebar onSelect={sidebar.close} />}
+    sidebarLabel="Items"
+    sidebarTitle="Items"
+    sidebar={
+      <WorkbenchTree label="Items tree">
+        <WorkbenchTreeGroup label="Group" storageKey="my-surface.group" count={items.length}>
+          {items.map((item) => (
+            <WorkbenchTreeItem key={item.at} depth={1} label={item.title} active={item.at === current.at} onClick={() => { navigate(item.at); sidebar.close() }} />
+          ))}
+        </WorkbenchTreeGroup>
+      </WorkbenchTree>
+    }
+    headerNav={<h1 className="min-w-0 truncate px-1 text-body font-semibold">{current.title}</h1>}
+    headerTools={<WorkbenchAddress uri={`${address}${current.at}`} />}
   >
-    <WorkbenchToolbar label="Surface">
-      <Button variant="ghost" size="icon-sm" aria-pressed={sidebar.open} aria-label={sidebar.open ? "Hide sidebar" : "Show sidebar"} onClick={sidebar.toggle}>
-        {side === "right" ? <PanelRightIcon /> : <PanelLeftIcon />}
-      </Button>
-      <span className="min-w-0 truncate px-1 text-body font-semibold">{title}</span>
-      <WorkbenchSpacer />
-      <WorkbenchAddress uri={`${address}${item.at}`} />
-    </WorkbenchToolbar>
     <Main />
   </WorkbenchSplit>
 )
@@ -98,7 +106,7 @@ Always keep `h-full min-h-0 flex-1 overflow-hidden` on the surface root so only 
 ## Visual craft: minimal shadcn + Tailwind
 
 ### 1. shadcn primitives + Tailwind first
-Solve every UI control with `babavoss/kit/index.ts` (bundled shadcn primitives: `Button`, `Input`, `Textarea`, `Badge`, `Toggle`, `ToggleGroup`, `Popover`, `Dialog`, `Tooltip`, `DropdownMenu`, `Alert`, `Empty`, `ResizablePanelGroup`, `WorkbenchToolbar`, `WorkbenchSidebar`, `WorkbenchSplit`, `WorkbenchAddress`, `WorkbenchPage`, `WorkbenchSegments`, `WorkbenchEmpty`, `useSidebar`, `useNarrow`) + Tailwind utility classes. Do not hand-roll custom dropdowns, modals, or bespoke stylesheets when kit primitives + Tailwind handle it cleanly.
+Solve every UI control with `babavoss/kit/index.ts` (bundled shadcn primitives: `Button`, `Input`, `Textarea`, `Badge`, `Toggle`, `ToggleGroup`, `Popover`, `Dialog`, `Tooltip`, `DropdownMenu`, `Alert`, `Empty`, `ResizablePanelGroup`, `WorkbenchToolbar`, `WorkbenchSidebar`, `WorkbenchSplit`, `WorkbenchTree`, `WorkbenchTreeGroup`, `WorkbenchTreeItem`, `WorkbenchAddress`, `WorkbenchPage`, `WorkbenchSegments`, `WorkbenchEmpty`, `useSidebar`, `useNarrow`) + Tailwind utility classes. Do not hand-roll custom dropdowns, modals, or bespoke stylesheets when kit primitives + Tailwind handle it cleanly.
 
 ### 2. Flat hairline hierarchy (max 3 planes, no nested cards)
 - **Avoid card-in-card clutter:** Do not wrap every item, section, or control group in bordered `bg-card rounded-xl shadow` boxes. Prefer open `bg-background` with single-pixel hairline dividers (`border-b`, `divide-y divide-border/60`) and negative space.
