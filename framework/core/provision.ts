@@ -21,12 +21,14 @@ export const STATE_DIR = ".state"
 
 /** Harness skill roots kept in sync with the installed `babavoss` package. */
 export const SKILL_ROOTS = [".claude/skills", ".agents/skills"] as const
-/** The two skills shipped with `babavoss`: usage (`baba`) and surface authorship (`baba-author`). */
-export const SKILLS = ["baba", "baba-author"] as const
+/** The single skill shipped with `babavoss` (`SKILL.md` + `references/`). */
+export const SKILLS = ["baba"] as const
 /** Project-local skill folders kept in sync with the installed `babavoss` package. */
-export const SKILL_DIRS = SKILL_ROOTS.flatMap((root) => SKILLS.map((name) => `${root}/${name}`))
+export const SKILL_DIRS = SKILL_ROOTS.map((root) => `${root}/baba`)
+/** Legacy skill folder names previously provisioned by older versions, pruned on sync if owned by babavoss. */
+const LEGACY_SKILLS = ["baba-author"] as const
 
-/** The package's skills directory (`baba/` and `baba-author/`). */
+/** The package's skill directory (`SKILL.md` + `references/`). */
 const SKILL_DIR = fileURLToPath(new URL("../../skill", import.meta.url))
 
 /** The surfaces in a .baba/ directory, by name: each directory under surfaces/ that holds src/surface.ts. */
@@ -178,26 +180,30 @@ function pruneStale(targetDir: string, keep: Set<string>, prefix = "") {
 }
 
 /**
- * Copies the package's `baba` (usage) and `baba-author` (authorship) skills into `.claude/skills/` and
- * `.agents/skills/` in `project`, writing only files that differ and pruning stale files from earlier versions.
- * Refuses if an existing `SKILL.md` at a target belongs to another skill.
+ * Copies the package's `baba` skill (`SKILL.md` + `references/`) into `.claude/skills/baba/` and
+ * `.agents/skills/baba/` in `project`, writing only files that differ, pruning stale files, and removing any legacy
+ * `baba-author/` folder left by an earlier version. Refuses if an existing `SKILL.md` at a target belongs to another skill.
  */
 export function syncSkills(project: string): string[] {
+  const files = skillFiles(SKILL_DIR)
+  const keep = new Set(files)
   const changed: string[] = []
 
   for (const root of SKILL_ROOTS) {
-    for (const name of SKILLS) {
-      const sourceDir = join(SKILL_DIR, name)
-      const files = skillFiles(sourceDir)
-      const targetRel = `${root}/${name}`
-      const targetDir = join(project, targetRel)
-      const entry = join(targetDir, "SKILL.md")
+    const targetRel = `${root}/baba`
+    const targetDir = join(project, targetRel)
+    const entry = join(targetDir, "SKILL.md")
 
-      if (!isOwnSkill(entry, name)) throw new Error(`${targetRel}/SKILL.md is not baba's: left as it is`)
-      pruneStale(targetDir, new Set(files))
-      for (const rel of files) {
-        if (written(join(targetDir, rel), readFileSync(join(sourceDir, rel), "utf8"))) changed.push(`${targetRel}/${rel}`)
-      }
+    if (!isOwnSkill(entry, "baba")) throw new Error(`${targetRel}/SKILL.md is not baba's: left as it is`)
+    pruneStale(targetDir, keep)
+    for (const rel of files) {
+      if (written(join(targetDir, rel), readFileSync(join(SKILL_DIR, rel), "utf8"))) changed.push(`${targetRel}/${rel}`)
+    }
+    for (const legacy of LEGACY_SKILLS) {
+      const legacyDir = join(project, root, legacy)
+      const legacyEntry = join(legacyDir, "SKILL.md")
+
+      if (existsSync(legacyDir) && existsSync(legacyEntry) && isOwnSkill(legacyEntry, legacy)) rmSync(legacyDir, { recursive: true, force: true })
     }
   }
 

@@ -43,11 +43,12 @@ test("init makes a minimal .baba/ package and syncs skill files with zero hook f
   expect(existsSync(join(baba, ".root"))).toBe(false)
 
   for (const folder of FOLDERS) {
-    expect(readFileSync(skill(folder, "baba"), "utf8")).toBe(readFileSync(join(checkout, "skill/baba/SKILL.md"), "utf8"))
-    expect(readFileSync(skill(folder, "baba-author"), "utf8")).toBe(readFileSync(join(checkout, "skill/baba-author/SKILL.md"), "utf8"))
-    expect(readFileSync(join(project, folder, "baba-author/references/layouts.md"), "utf8")).toBe(readFileSync(join(checkout, "skill/baba-author/references/layouts.md"), "utf8"))
-    expect(readFileSync(join(project, folder, "baba-author/references/primitives.md"), "utf8")).toBe(readFileSync(join(checkout, "skill/baba-author/references/primitives.md"), "utf8"))
-    expect(readFileSync(join(project, folder, "baba-author/references/surface.md"), "utf8")).toBe(readFileSync(join(checkout, "skill/baba-author/references/surface.md"), "utf8"))
+    expect(readFileSync(skill(folder, "baba"), "utf8")).toBe(readFileSync(join(checkout, "skill/SKILL.md"), "utf8"))
+    expect(readFileSync(join(project, folder, "baba/references/author.md"), "utf8")).toBe(readFileSync(join(checkout, "skill/references/author.md"), "utf8"))
+    expect(readFileSync(join(project, folder, "baba/references/layouts.md"), "utf8")).toBe(readFileSync(join(checkout, "skill/references/layouts.md"), "utf8"))
+    expect(readFileSync(join(project, folder, "baba/references/primitives.md"), "utf8")).toBe(readFileSync(join(checkout, "skill/references/primitives.md"), "utf8"))
+    expect(readFileSync(join(project, folder, "baba/references/surface.md"), "utf8")).toBe(readFileSync(join(checkout, "skill/references/surface.md"), "utf8"))
+    expect(existsSync(join(project, folder, "baba-author"))).toBe(false)
   }
   expect(existsSync(join(project, ".claude/settings.json"))).toBe(false)
   expect(existsSync(join(project, ".codex/hooks.json"))).toBe(false)

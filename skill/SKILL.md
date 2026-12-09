@@ -1,6 +1,6 @@
 ---
 name: baba
-description: Use when working with a project's existing Baba Voss surfaces (opening tabs, reading views, acting with --gen, pointing with show, or running -e scripts). For creating or editing surfaces, use baba-author.
+description: Use when working with a project's Baba Voss surfaces (opening tabs, reading views, acting with --gen, pointing with show, or running -e scripts) or authoring new surfaces in .baba/.
 compatibility: Requires Bun 1.4 or later
 ---
 
@@ -48,4 +48,4 @@ Run `.baba/node_modules/.bin/baba` from the project directory:
   `await read()` captures each tab's current `gen` automatically and each `await call()` advances it (or pass `--gen N` before `-e`). If the person edits mid-script, the next `call` fails cleanly with their diff and stops. Read IDs, paths, and titles inside the program rather than typing from memory.
 - **`show` sparingly:** Use `/ show at=…` for a finished result or a decision waiting on the person, not for every intermediate step.
 - **Full CLI help:** Run `.baba/node_modules/.bin/baba help`.
-- **Creating or editing surfaces:** Load the `baba-author` skill instead.
+- **Creating or editing surfaces:** Read [references/author.md](references/author.md) on demand (UI-first 2-layer layouts, primitive sets, standalone surface packages, `serveSurface()`, and `story()` specs).

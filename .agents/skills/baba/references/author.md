@@ -1,9 +1,3 @@
----
-name: baba-author
-description: Use when designing, creating, editing, styling, or testing Baba Voss surfaces in .baba/. Starts from 2-layer UI layout composition and derives the surface model, routes, and visible vs. hidden (agent-only) actions from UI constraints.
-compatibility: Requires Bun 1.4 or later
----
-
 # Authoring Baba Voss Surfaces
 
 Baba Voss runs as a **narrow sidekick pane** beside the harness chat (`420px–760px` typical, wider when docked). Always author surfaces **UI-first**: design the screen the person will look at and interact with, then derive `src/surface.ts` directly from those UI constraints.
@@ -14,14 +8,15 @@ Baba Voss runs as a **narrow sidekick pane** beside the harness chat (`420px–7
 2. **Compose UI in 2 strict levels:**
    - **Level 1 — `Frame.*` (`frame/*`):** Pick the outer shell (`Frame.Split`, `Frame.Canvas`, or `Frame.Sheet`).
    - **Level 2 — Slot layouts:** Fill each slot of that frame from its own namespace (`Sidebar.*`, `Content.*`, `Header.*`, `Toolbar.*`).
-   Read [references/layouts.md](references/layouts.md) for every layout's **Good at**, **Bad at**, and **Contract**.
+   Read [layouts.md](layouts.md) for every layout's **Good at**, **Bad at**, and **Contract**.
 3. **Derive `src/surface.ts` from the UI constraints:**
    - Every visible/selectable domain object on the UI gets a clean route (`at: "/items/12"`) so `<Header.Copy />`, refresh, and `show` address it verbatim.
    - **UI-coherent actions (visible vs. hidden agent-only):** Every action on the surface is designed *as if it belonged on that UI* — acting on the same visible objects, states, and invariants.
      - **Human-visible actions** are wired to minimal UI controls the person actually needs (tweaks, scrubs, toggles, focused reviews).
      - **Hidden (agent-only) actions** are conceptually valid actions on that same UI, **intentionally not built as human UI controls** — they live only on the agent's surface (e.g. seeding items, pushing generated drafts, batch updates, reporting build/compile telemetry). Never bloat the UI with forms just because the agent needs to write.
-4. **Build with the primitive library:** Use `babavoss/kit/index.ts` (bundled shadcn primitives + 2-layer layout namespaces) and `lucide-react` icons with instant tooltips first; install specialized domain renderers only when needed. Read [references/primitives.md](references/primitives.md).
-5. **Verify:** Write `story()` specs in `spec/`, run `bun check` and `bun test surfaces/NAME` in `.baba/`, then restart (`baba restart` or `dev: true`) and open the tab (`baba / open surface=NAME`).
+4. **Build with the primitive library:** Use `babavoss/kit/index.ts` (bundled shadcn primitives + 2-layer layout namespaces) and `lucide-react` icons with instant tooltips first; install specialized domain renderers only when needed. Use `useShell().notify(...)` and `useShell().confirm(...)` for shell-level notifications and modals. Read [primitives.md](primitives.md).
+5. **Package & declare in `baba.json`:** Each surface is a standalone Bun package (`package.json` with `"baba": { description, icon, serve }`, `src/surface.ts`, `src/serve.ts` calling `serveSurface()`, `ui/index.tsx`, `spec/`) declared in root `baba.json`. The shell spawns each surface lazily in its own process after verifying its handshake (`IFF` valid).
+6. **Verify:** Write `story()` specs in `spec/`, run `bun check` and `bun test surfaces/NAME` in `.baba/`, then restart (`baba restart` or `dev: true`) and open the tab (`baba / open surface=NAME`).
 
 ## Authoring workflow
 
@@ -43,8 +38,8 @@ bun check && bun test surfaces/NAME
 
 | Step / Need | Read |
 |---|---|
-| **Level 1 & Level 2 layouts** (`frame/*`, `content/*`, `sidebar/*`, `header/*`, `toolbar/*` — Good at, Bad at, Contract) | [references/layouts.md](references/layouts.md) |
-| **Primitive sets library** (kit/shadcn controls, visual craft tokens, domain renderer libraries) | [references/primitives.md](references/primitives.md) |
-| **Surface mechanics** (deriving `src/surface.ts` from UI, visible vs. hidden actions, `detail()`, world commands, `story()` specs, imports, config) | [references/surface.md](references/surface.md) |
-| **Operating surfaces at runtime** (`--gen`, `show`, `-e` scripts) | Use the `baba` skill |
+| **Level 1 & Level 2 layouts** (`frame/*`, `content/*`, `sidebar/*`, `header/*`, `toolbar/*` — Good at, Bad at, Contract) | [layouts.md](layouts.md) |
+| **Primitive sets library** (kit/shadcn controls, visual craft tokens, domain renderer libraries) | [primitives.md](primitives.md) |
+| **Surface mechanics** (`baba.json`, standalone packages, `serveSurface()`, `src/surface.ts`, visible vs. hidden actions, `detail()`, world commands, `story()` specs, shell notifications/modals) | [surface.md](surface.md) |
+| **Operating surfaces at runtime** (`--gen`, `show`, `-e` scripts) | [../SKILL.md](../SKILL.md) |
 | **Upgrading `babavoss`** | `.baba/node_modules/babavoss/CHANGELOG.md` |

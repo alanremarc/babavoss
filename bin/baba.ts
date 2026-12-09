@@ -11,7 +11,7 @@ import { REPOSITORY, VERSION } from "../framework/core/update.ts"
 const USAGE = `baba init [--from SPEC]   make .baba/ in this directory, install babavoss and sync the baba skill; SPEC overrides the framework version
 baba new NAME             make the surface NAME from the template in .baba/surfaces/NAME
 baba start [--session ID] start the shell of .baba/ for this session, or the session by-hand outside a harness
-baba sync                 sync the baba and baba-author skills (.claude/skills/ and .agents/skills/) from the installed package
+baba sync                 sync the baba skill (.claude/skills/baba and .agents/skills/baba) from the installed package
 baba [--gen N] PATH [HANDLE arg=val…]
                           read a view or call an action on the session board (also: wait, sleep, close, restart, -e, help)`
 const BOARD_VERBS = new Set(["wait", "sleep", "close", "restart", "follow", "help"])

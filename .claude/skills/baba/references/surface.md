@@ -3,11 +3,14 @@
 Derive `src/surface.ts` **from your UI design** — never the other way around. Every route, view shape, and action should match the domain objects and states visible on the screen you designed in `layouts.md`.
 
 ```text
-.baba/surfaces/NAME/
-  src/surface.ts   the surface (default export): JSON model, pure update, views, world commands
-  ui/index.tsx     the React page (default export) and `icon` (optional `drawers`)
-  ui/styles.css    optional scoped stylesheet (do not import from index.tsx)
-  spec/            surface rules written as story() specs
+baba.json                  project root manifest declaring surface packages
+.baba/surfaces/NAME/       a standalone surface package (or an external local path)
+  package.json             names `"baba": { "description", "icon", "serve": "bun src/serve.ts" }`
+  src/surface.ts           the surface (default export): JSON model, pure update, views, world commands
+  src/serve.ts             entry point calling `serveSurface(surface, { ui })` (handshake + HTTP/SSE + parent-death guard)
+  ui/index.tsx             the React page (default export) and `icon`
+  ui/styles.css            optional scoped stylesheet (do not import from index.tsx)
+  spec/                    surface rules written as story() specs
 ```
 
 ## 1. Visible vs. hidden (agent-only) actions
@@ -133,11 +136,28 @@ test("a book added is to-read, and the person sets its status on the page", asyn
 
 ## 7. Page hooks, allowed imports & config
 
-- **Hooks (`babavoss/shell/ui/index.tsx`):** `useLive<T>(path)`, `useTab()` (`address`, `route`, `navigate`, `call`, `active`), `useConventions()` (`motion`, `scale`, `side`, `rail`, `mode`), `useShell()`. Keep active object/lens in `route` via `navigate(route)`; draw no initial loading spinner (shell seeds initial views); never build turn/locking banners (shell handles `--gen` CAS automatically).
+- **Hooks (`babavoss/shell/ui/index.tsx`):** `useLive<T>(path)`, `useTab()` (`address`, `route`, `navigate`, `call`, `active`), `useConventions()` (`motion`, `scale`, `side`, `rail`, `mode`), `useShell()` (`open`, `go`, `notify`, `confirm`, `modal`). Keep active object/lens in `route` via `navigate(route)`; draw no initial loading spinner; never build turn/locking banners (shell handles `--gen` CAS automatically).
+- **Standalone package entry (`src/serve.ts`):**
+  ```ts
+  import { serveSurface } from "babavoss/core/index.ts"
+  import page from "./surface.ts"
+
+  await serveSurface(page, { ui: new URL("../ui", import.meta.url) })
+  ```
+  `serveSurface()` binds `127.0.0.1:<BABAVOSS_SURFACE_PORT || 0>`, serves the surface's HTTP/SSE/UI endpoints, echoes `BABAVOSS_TOKEN` in its 1-line stdout handshake and `/_/health`, and exits cleanly if `stdin` closes (supervisor dies on macOS or Linux).
+- **Project manifest (`baba.json` at project root):**
+  ```json
+  {
+    "title": "My project",
+    "surfaces": {
+      "notes": "./.baba/surfaces/notes"
+    }
+  }
+  ```
 - **Allowed imports (border enforced):**
-  - `babavoss/core/index.ts` — `surface`, `view`, `action`, `detail`, `story`, types.
+  - `babavoss/core/index.ts` — `surface`, `view`, `action`, `detail`, `story`, `serveSurface`, types.
   - `babavoss/kit/index.ts` — layout namespaces (`Frame`, `Sidebar`, `Content`, `Header`, `Toolbar`), primitives, `cn`, `readPref`, `writePref`.
-  - `babavoss/shell/ui/index.tsx` — tab/live/conventions hooks.
-  - `babavoss/core/config.ts` — optional `.baba/baba.config.ts` only (`export default config({ title: "…", dev: true })`).
-- **Live loop:** Surfaces in `.baba/surfaces/NAME/` are discovered dynamically (`NAME` lowercase kebab-case; cannot be `baba`, `settings`, `tabs`, or `activity`). Normal mode requires `baba restart` after code edits; `dev: true` hot-reloads UI and auto-restarts runtime.
-- **Syncing skills & updating:** `bun install` in `.baba/` runs `baba sync` automatically to sync both `baba` and `baba-author` into `.claude/skills/` and `.agents/skills/`.
+  - `babavoss/shell/ui/index.tsx` — tab/live/conventions/shell hooks (`useLive`, `useTab`, `useConventions`, `useShell`, `mountSurface`).
+  - `babavoss/core/config.ts` — optional `.baba/baba.config.ts`.
+- **Live loop:** Surfaces declared in `baba.json` (or `.baba/surfaces/NAME/` when no `baba.json` exists) are listed without spawning child processes until opened (`NAME` lowercase kebab-case; cannot be `baba`, `settings`, `tabs`, or `activity`). Normal mode requires `baba restart` after code edits; `dev: true` hot-reloads UI and restarts surfaces on edit.
+- **Syncing skills & updating:** `bun install` in `.baba/` runs `baba sync` automatically to sync the single `baba` skill (`SKILL.md` + `references/`) into `.claude/skills/baba/` and `.agents/skills/baba/`.
