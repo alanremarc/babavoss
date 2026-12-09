@@ -115,10 +115,13 @@ export function SidebarContentRecipe() {
   )
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col overflow-hidden bg-foreground/[0.02]">
-      <div className="flex h-bar shrink-0 items-center justify-between gap-2 border-b bg-background px-3">
-        <span className="truncate text-meta text-muted-foreground">Interactive preview — drag the splitter, toggle the sidebar, or switch width and side</span>
-        <div className="flex shrink-0 items-center gap-1.5">
+    <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden bg-foreground/[0.02]">
+      <div className="pointer-events-none flex shrink-0 justify-center px-4 pt-3">
+        <div
+          role="toolbar"
+          aria-label="Preview controls"
+          className="pointer-events-auto inline-flex items-center gap-1.5 rounded-full border bg-popover/95 px-2 py-1 shadow-xs backdrop-blur-xs"
+        >
           <WorkbenchSegments
             label="Preview width"
             options={[
@@ -128,6 +131,7 @@ export function SidebarContentRecipe() {
             value={viewport}
             set={setViewport}
           />
+          <span aria-hidden className="h-3.5 w-px bg-border" />
           <WorkbenchSegments
             label="Preview sidebar side"
             options={[
@@ -139,7 +143,7 @@ export function SidebarContentRecipe() {
           />
         </div>
       </div>
-      <div className="flex min-h-0 flex-1 items-stretch justify-center overflow-hidden p-4">
+      <div className="flex min-h-0 flex-1 items-stretch justify-center overflow-hidden p-3 sm:p-4">
         <div
           className={cn(
             "flex min-h-0 flex-1 overflow-hidden rounded-lg border bg-background shadow-xs transition-[max-width] duration-150 motion-reduce:transition-none",
