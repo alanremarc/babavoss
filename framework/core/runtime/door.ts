@@ -464,6 +464,8 @@ export function door<M>(running: Running<M>, options: DoorOptions): Door {
           await options.proxy?.beforeRead(path, rootView())
           const before = running.read(path, actorText)
           const args = textArgs(before, call.handle, call.args ?? {})
+
+          if (path === "/" && call.handle === "show" && typeof args.at === "string") await options.proxy?.beforeRead(args.at, rootView())
           const id = req.headers[CALL_ID_HEADER]
           const external = options.proxy?.isExternal(path, currentRoot) ?? false
           const answer = external
@@ -616,10 +618,13 @@ export function door<M>(running: Running<M>, options: DoorOptions): Door {
       }
 
       const id = req.headers[CALL_ID_HEADER]
+      const callArgs = (call.args ?? {}) as Args
+
+      if (path === "/" && call.handle === "show" && typeof callArgs.at === "string") await options.proxy?.beforeRead(callArgs.at, currentRoot)
       const external = options.proxy?.isExternal(path, currentRoot) ?? false
       const answer = external
-        ? await options.proxy!.callExternal(path, call.handle, (call.args ?? {}) as Args, actor, currentRoot)
-        : await running.call(path, call.handle, (call.args ?? {}) as Args, actor, typeof id === "string" && id ? id : undefined)
+        ? await options.proxy!.callExternal(path, call.handle, callArgs, actor, currentRoot)
+        : await running.call(path, call.handle, callArgs, actor, typeof id === "string" && id ? id : undefined)
       const heard = { path, handle: call.handle, args: call.args ?? {}, actor, ...(answer.outcome === "refused" && { refused: answer.reason }) }
 
       for (const stream of streams) stream.write(`event: call\ndata: ${JSON.stringify(heard)}\n\n`)
