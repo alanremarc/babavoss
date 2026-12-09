@@ -126,27 +126,6 @@ function stripHandles(value: unknown): unknown {
   )
 }
 
-/** Collects mounted custom components from the live React Fiber tree (deduplicated by name, first rect kept). */
-function collectCustomNodes(nodes: readonly InspectedNode[]): InspectedNode[] {
-  const seen = new Set<string>()
-  const out: InspectedNode[] = []
-  const visit = (list: readonly InspectedNode[]) => {
-    for (const node of list) {
-      if (node.kind === "custom" && !seen.has(node.name)) {
-        seen.add(node.name)
-        out.push(node)
-      }
-      visit(node.children)
-    }
-  }
-
-  visit(nodes)
-
-  return out
-}
-
-const normalizeName = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, "")
-
 function suiteCounts(suite: CheckSuite): { passed: number; total: number } {
   let passed = 0
   let total = 0
@@ -540,21 +519,7 @@ export function EditModeShell({
   const targetFacts = useMemo(() => stripHandles(snapshot), [snapshot])
 
   const portWidgets = isSupervised ? (bridgedInspectors ?? []) : localInspectors
-  const customFiberNodes = useMemo(() => collectCustomNodes(liveNodes), [liveNodes])
-
-  // Undeclared custom components from Fiber that do not yet publish a `useInspector()` port.
-  const undeclaredCustom = useMemo(() => {
-    const declared = new Set(portWidgets.flatMap((w) => [normalizeName(w.id), normalizeName(w.name)]))
-    const rootName = normalizeName(surface)
-
-    return customFiberNodes.filter((n) => {
-      const key = normalizeName(n.name)
-
-      return !declared.has(key) && key !== rootName && key !== "page"
-    })
-  }, [customFiberNodes, portWidgets, surface])
-
-  const totalWidgets = portWidgets.length + undeclaredCustom.length
+  const totalWidgets = portWidgets.length
   const presetPx = VIEWPORT_WIDTH_PX[viewport]
   const scaledOuterWidth = presetPx !== undefined ? Math.round(presetPx * zoom) : undefined
   const scaleInvPct = `${100 / zoom}%`
@@ -722,7 +687,7 @@ export function EditModeShell({
                 {description && <p className="line-clamp-2 text-meta leading-snug text-muted-foreground">{description}</p>}
               </div>
 
-              {/* Mounted custom widgets (one summary card per active inspector port, plus undeclared fallback). */}
+              {/* Mounted custom widgets (one summary card per active `useInspector()` port). */}
               <div className="flex flex-col gap-2 border-b border-border/70 px-3 py-2.5">
                 <div className="flex items-center justify-between">
                   <span className="text-badge font-medium tracking-wide text-muted-foreground uppercase">
@@ -791,27 +756,9 @@ export function EditModeShell({
                   )
                 })}
 
-                {undeclaredCustom.map((node) => (
-                  <div
-                    key={node.id}
-                    onMouseEnter={() => node.rect && setHighlight({ name: node.name, rect: node.rect })}
-                    onMouseLeave={() => setHighlight(undefined)}
-                    className="flex items-center justify-between gap-2 rounded-lg border border-dashed border-border/70 bg-background/40 px-2.5 py-1.5 text-meta transition-colors hover:border-primary/40"
-                  >
-                    <span className="flex min-w-0 items-center gap-1.5 font-mono text-foreground">
-                      <BoxIcon aria-hidden className="size-3 shrink-0 text-muted-foreground" />
-                      <span className="truncate">{node.name}</span>
-                    </span>
-                    <span className="flex shrink-0 items-center gap-1.5 font-mono text-badge text-muted-foreground tabular-nums">
-                      {node.rect && `${node.rect.width}×${node.rect.height}`}
-                      <span className="rounded bg-foreground/[0.05] px-1 text-badge">no port</span>
-                    </span>
-                  </div>
-                ))}
-
                 {totalWidgets === 0 && (
                   <p className="text-meta text-muted-foreground">
-                    Clean slate — custom widgets mounted on this view appear here via <code className="font-mono">useInspector()</code>.
+                    No inspector ports mounted — call <code className="font-mono">useInspector()</code> in custom widgets to show them here.
                   </p>
                 )}
               </div>
