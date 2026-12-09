@@ -6,6 +6,7 @@ import { Activity, Component, startTransition, useEffect, useLayoutEffect, useMe
 import { isPerson } from "../../core/session.ts"
 import type { Handle, View } from "../../core/index.ts"
 import { cn } from "../../kit/cn.ts"
+import { TooltipProvider } from "../../kit/components/tooltip.tsx"
 import { call, changes, read } from "./client.ts"
 import { Desktop, Foot } from "./home.tsx"
 import { named, type SurfaceEntry } from "./home.ts"
@@ -379,7 +380,8 @@ export function Shell({ surfaces: project }: { surfaces: Registry }) {
     <ChangesContext.Provider value={stream}>
       <ServicesContext.Provider value={services}>
         <ConventionsContext.Provider value={conventions}>
-          <div className={cn("flex h-dvh min-h-64 overflow-hidden text-body", SIDES[placed.side])}>
+          <TooltipProvider>
+            <div className={cn("flex h-dvh min-h-64 overflow-hidden text-body", SIDES[placed.side])}>
             <Rail
               placed={placed}
               tabs={railTabs}
@@ -452,7 +454,8 @@ export function Shell({ surfaces: project }: { surfaces: Registry }) {
                 )
               })}
             </main>
-          </div>
+            </div>
+          </TooltipProvider>
         </ConventionsContext.Provider>
       </ServicesContext.Provider>
     </ChangesContext.Provider>
