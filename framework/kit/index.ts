@@ -3,6 +3,14 @@
 export { cn } from "./cn.ts"
 export { readPref, usePref, writePref } from "./prefs.ts"
 export { createStore, type StoreHook, type StoreSetter } from "./store.ts"
+export {
+  useInspector,
+  type InspectorControl,
+  type InspectorControlHandler,
+  type InspectorPort,
+  type InspectorRect,
+  type InspectorSnapshot,
+} from "./inspector.ts"
 export { Content, Frame, Header, Sidebar, Toolbar, useNarrow, useSidebar, type SidebarTabItem, type StatusTone, type TableColumn } from "./layouts/parts.tsx"
 export { Button, buttonVariants } from "./components/button"
 export { Input } from "./components/input"

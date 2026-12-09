@@ -29,6 +29,7 @@ Resolve these six inputs from the request and repository (ask 1–2 concise ques
 - **Sidekick responsiveness:** Sidebars collapse to overlay drawers below `640px`; dual panes switch to icon segments (`Content.Split`); secondary table columns hide below `640px` (`priority="secondary"`). Never stack cramped columns vertically.
 - **Minimal hairline craft:** 3 planes (`bg-background`, recessed `bg-sidebar`/`bg-foreground/[0.04]`, floating `bg-popover`), 1px hairlines, zero nested card boxes, compact `<Button variant="ghost" size="icon-sm" tip="…">`, `useShell().confirm(...)` for confirmations.
 - **Commit-on-release:** Continuous controls (`Slider`, `Sidebar.Scrub`, inline text) preview at 60fps via `onChange`/`onValueChange` and commit **once** via `onCommit`/`onValueCommit` so drags never churn `--gen`.
+- **Inspector ports on custom widgets:** Every custom widget that clicks into a layout slot should declare `useInspector({ id, name, slot, summary, facts, handles, controls, element }, onControl)` from `babavoss/kit/index.ts`. While mounted, it renders one concise summary card in the Shell's Edit Mode sidebar and cleans up automatically on unmount.
 
 ### Deterministic Layout Selection Matrix
 

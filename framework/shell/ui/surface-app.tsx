@@ -5,6 +5,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentType } from "react"
 import { createRoot } from "react-dom/client"
 import { TooltipProvider } from "../../kit/components/tooltip.tsx"
+import { invokeInspectorControl, snapshotInspectors, subscribeInspectors } from "../../kit/inspector.ts"
 import { choiceIn, DEFAULTS, nameOf, numbersOf } from "../settings/src/settings.ts"
 import { conventionsOf, type Conventions } from "../src/conventions.ts"
 import { applyConventions, given, paintTheme } from "./appearance.ts"
@@ -114,16 +115,26 @@ function SurfaceHost({ Page }: { Page: ComponentType }) {
           pendingConfirms.current.delete(msg.requestId)
           resolve(msg.confirmed)
         }
+      } else if (msg.kind === "inspect-request") {
+        postToParent({ babaBridge: BRIDGE_VERSION, kind: "inspectors", widgets: snapshotInspectors() })
+      } else if (msg.kind === "inspector-control") {
+        invokeInspectorControl(msg.widgetId, msg.controlId, msg.value)
       }
     }
+
+    const unsubInspectors = subscribeInspectors(() => {
+      postToParent({ babaBridge: BRIDGE_VERSION, kind: "inspectors", widgets: snapshotInspectors() })
+    })
 
     window.addEventListener("message", onMessage)
     // Wait until the first themed, data-hydrated frame commits so the parent Shell reveals the whole view at once.
     const raf = window.requestAnimationFrame(() => {
       postToParent({ babaBridge: BRIDGE_VERSION, kind: "ready" })
+      postToParent({ babaBridge: BRIDGE_VERSION, kind: "inspectors", widgets: snapshotInspectors() })
     })
 
     return () => {
+      unsubInspectors()
       window.cancelAnimationFrame(raf)
       window.removeEventListener("message", onMessage)
     }

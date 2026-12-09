@@ -1,15 +1,12 @@
 // Shell-owned per-tab Edit Mode: wraps any live open surface tab in place (zero iframe remount, zero state loss).
-// When active, the live surface zooms out into a floating left island on a dot-grid matte (420px / 720px / full,
-// 75%–100% zoom, X-Ray outlines, component picker crosshair) and opens a resizable, collapsible floating Author
-// Toolkit island on the right with live React 19 Fiber tree inspection, handles/facts, and Shell API harness.
+// Left island: the live surface shrinking naturally to fit (100% default, optional 75%/85% zoom, 420px/720px/full
+// presets, X-Ray outlines, and click-to-pick overlay). Right island: unified, bird's-eye inspector drawer showing
+// the layout formula, one concise summary card per mounted custom widget via its `useInspector()` port (plus a quiet
+// fallback for undeclared custom components), and offered surface handles.
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react"
 import {
-  BellIcon,
   BoxIcon,
-  Code2Icon,
   CrosshairIcon,
-  LayersIcon,
-  MessageSquareWarningIcon,
   MonitorIcon,
   MoonIcon,
   PanelLeftIcon,
@@ -26,16 +23,28 @@ import {
   XIcon,
   ZoomInIcon,
 } from "lucide-react"
-import { Badge, Button, cn, Header, Input, Sidebar, Toolbar, usePref } from "../../kit/index.ts"
-import { useConventions, useShell } from "./tab.tsx"
+import {
+  Badge,
+  Button,
+  cn,
+  Header,
+  Sidebar,
+  Switch,
+  Toolbar,
+  usePref,
+  type InspectorControl,
+  type InspectorRect,
+  type InspectorSnapshot,
+} from "../../kit/index.ts"
+import { invokeInspectorControl, snapshotInspectors, subscribeInspectors } from "../../kit/inspector.ts"
+import { BRIDGE_VERSION, type ParentMessage } from "./bridge.ts"
+import { useConventions } from "./tab.tsx"
 import {
   collectXrayNodes,
   deriveLayoutFormula,
-  findInspectedNode,
   inspectContainerTree,
   inspectIframeTree,
   pickNodeAtPoint,
-  summarizeTree,
   type ComponentKind,
   type InspectedNode,
 } from "./fiber.ts"
@@ -45,18 +54,9 @@ export type PreviewOverrides = {
   side?: "left" | "right"
 }
 
-type PanelTab = "structure" | "surface" | "shell"
 type ViewportSize = "narrow" | "medium" | "wide"
 type PreviewMode = "inherit" | "light" | "dark"
 type ZoomLevel = 0.75 | 0.85 | 1
-
-type ShellEventEntry = {
-  id: number
-  kind: "notify" | "confirm" | "modal"
-  source: string
-  detail: string
-  outcome?: string
-}
 
 const KIND_BADGE: Record<ComponentKind, { label: string; cls: string; border: string }> = {
   frame: { label: "L1", cls: "bg-primary/15 text-primary", border: "border-primary/70" },
@@ -80,30 +80,6 @@ const NARROW_BREAKPOINT = 760
 const DOT_MATTE = {
   backgroundImage: "radial-gradient(color-mix(in oklab, var(--foreground) 10%, transparent) 1px, transparent 1px)",
   backgroundSize: "16px 16px",
-}
-
-function filterTree(nodes: readonly InspectedNode[], filter: "all" | "structure" | "custom", query: string): InspectedNode[] {
-  const q = query.trim().toLowerCase()
-  const match = (n: InspectedNode) => {
-    const kindOk = filter === "all" || (filter === "structure" ? n.kind !== "kit" : n.kind === "custom")
-    const textOk = !q || n.name.toLowerCase().includes(q)
-
-    return kindOk && textOk
-  }
-  const visit = (list: readonly InspectedNode[]): InspectedNode[] => {
-    const out: InspectedNode[] = []
-
-    for (const node of list) {
-      const children = visit(node.children)
-
-      if (match(node)) out.push({ ...node, children })
-      else out.push(...children)
-    }
-
-    return out
-  }
-
-  return visit(nodes)
 }
 
 function extractHandles(value: unknown, out: { name: string; description: string; open: string[] }[] = []): { name: string; description: string; open: string[] }[] {
@@ -143,68 +119,60 @@ function stripHandles(value: unknown): unknown {
   )
 }
 
-function TreeBranch({
-  nodes,
-  depth,
-  selectedId,
-  hoveredId,
-  onSelect,
-  onHover,
-}: {
-  nodes: readonly InspectedNode[]
-  depth: number
-  selectedId?: string
-  hoveredId?: string
-  onSelect: (id: string) => void
-  onHover: (id: string | undefined) => void
-}) {
-  return (
-    <>
-      {nodes.map((node) => {
-        const badge = KIND_BADGE[node.kind]
-        const active = node.id === selectedId
-        const hovered = node.id === hoveredId
-        const indent = `${0.5 + depth * 0.65}rem`
+/** Collects mounted custom components from the live React Fiber tree (deduplicated by name, first rect kept). */
+function collectCustomNodes(nodes: readonly InspectedNode[]): InspectedNode[] {
+  const seen = new Set<string>()
+  const out: InspectedNode[] = []
+  const visit = (list: readonly InspectedNode[]) => {
+    for (const node of list) {
+      if (node.kind === "custom" && !seen.has(node.name)) {
+        seen.add(node.name)
+        out.push(node)
+      }
+      visit(node.children)
+    }
+  }
 
-        return (
-          <div key={node.id} className="flex flex-col">
-            <button
-              type="button"
-              onClick={() => onSelect(node.id)}
-              onMouseEnter={() => onHover(node.id)}
-              onMouseLeave={() => onHover(undefined)}
-              style={{ paddingLeft: indent }}
-              className={cn(
-                "flex h-6 w-full cursor-pointer items-center gap-1.5 pr-2 text-start text-meta transition-colors outline-none",
-                active
-                  ? "bg-primary/12 font-medium text-foreground"
-                  : hovered
-                    ? "bg-foreground/[0.06] text-foreground"
-                    : "text-muted-foreground hover:bg-foreground/[0.04] hover:text-foreground"
-              )}
-            >
-              <span className={cn("shrink-0 rounded px-1 py-0 text-badge leading-4", badge.cls)}>{badge.label}</span>
-              <span className="min-w-0 flex-1 truncate font-mono">{node.name}</span>
-              {node.rect && (
-                <span className="shrink-0 font-mono text-badge text-muted-foreground/70 tabular-nums">
-                  {node.rect.width}×{node.rect.height}
-                </span>
-              )}
-            </button>
-            {node.children.length > 0 && (
-              <TreeBranch
-                nodes={node.children}
-                depth={depth + 1}
-                selectedId={selectedId}
-                hoveredId={hoveredId}
-                onSelect={onSelect}
-                onHover={onHover}
-              />
-            )}
-          </div>
-        )
-      })}
-    </>
+  visit(nodes)
+
+  return out
+}
+
+const normalizeName = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, "")
+
+function PortControlRow({
+  control,
+  onInvoke,
+}: {
+  control: InspectorControl
+  onInvoke: (controlId: string, value?: string | boolean) => void
+}) {
+  if (control.kind === "action") {
+    return (
+      <Button size="xs" variant="outline" onClick={() => onInvoke(control.id)}>
+        {control.label}
+      </Button>
+    )
+  }
+  if (control.kind === "toggle") {
+    return (
+      <label className="flex w-full cursor-pointer items-center justify-between gap-2 text-meta">
+        <span className="truncate text-muted-foreground">{control.label}</span>
+        <Switch checked={control.value} onCheckedChange={(checked) => onInvoke(control.id, checked)} />
+      </label>
+    )
+  }
+
+  return (
+    <div className="flex w-full items-center justify-between gap-2 text-meta">
+      <span className="truncate text-muted-foreground">{control.label}</span>
+      <Header.Segments
+        label={control.label}
+        options={control.options.map((o) => ({ id: o.value, label: o.label }))}
+        value={control.value}
+        set={(v) => onInvoke(control.id, v)}
+      />
+    </div>
   )
 }
 
@@ -217,6 +185,7 @@ export function EditModeShell({
   route,
   isSupervised,
   iframeEl,
+  inspectors: bridgedInspectors,
   onExitEdit,
   onReload,
   onDeleteSurface,
@@ -231,13 +200,13 @@ export function EditModeShell({
   route: string
   isSupervised: boolean
   iframeEl: HTMLIFrameElement | null
+  inspectors?: InspectorSnapshot[]
   onExitEdit: () => void
   onReload?: () => void
   onDeleteSurface?: () => void
   onOverridesChange?: (overrides: PreviewOverrides) => void
   children: ReactNode
 }) {
-  const { notify, confirm, modal } = useShell()
   const conventions = useConventions()
 
   const shellRef = useRef<HTMLDivElement>(null)
@@ -248,20 +217,16 @@ export function EditModeShell({
   const [narrowDrawerOpen, setNarrowDrawerOpen] = useState(false)
   const [dragWidth, setDragWidth] = useState<number>()
 
-  const [panelTab, setPanelTab] = useState<PanelTab>("structure")
   const [viewport, setViewport] = useState<ViewportSize>("wide")
   const [sideOverride, setSideOverride] = useState<"left" | "right">()
   const [previewMode, setPreviewMode] = useState<PreviewMode>("inherit")
   const [zoom, setZoom] = useState<ZoomLevel>(1)
   const [xray, setXray] = useState(false)
   const [pickMode, setPickMode] = useState(false)
-  const [selectedNodeId, setSelectedNodeId] = useState<string>()
-  const [hoveredId, setHoveredId] = useState<string>()
-  const [treeFilter, setTreeFilter] = useState<"all" | "structure" | "custom">("structure")
-  const [treeQuery, setTreeQuery] = useState("")
+  const [highlight, setHighlight] = useState<{ name: string; rect: InspectorRect }>()
   const [liveNodes, setLiveNodes] = useState<InspectedNode[]>([])
+  const [localInspectors, setLocalInspectors] = useState<InspectorSnapshot[]>([])
   const [snapshot, setSnapshot] = useState<unknown>()
-  const [events, setEvents] = useState<ShellEventEntry[]>([])
   const lastNodesSigRef = useRef("")
 
   const effectiveSide = sideOverride ?? conventions.side
@@ -277,7 +242,6 @@ export function EditModeShell({
 
   onOverridesChangeRef.current = onOverridesChange
 
-  // Propagate color-mode & sidebar-side simulation overrides to the live IframeTab while editing, and clear on exit.
   useEffect(() => {
     if (!onOverridesChangeRef.current) return
     if (!editing) {
@@ -352,9 +316,50 @@ export function EditModeShell({
       .catch(() => {})
   }, [address, isSupervised, route, surface])
 
+  const requestInspectors = useCallback(() => {
+    if (isSupervised) {
+      const msg: ParentMessage = { babaBridge: BRIDGE_VERSION, kind: "inspect-request" }
+
+      iframeEl?.contentWindow?.postMessage(msg, window.location.origin)
+    } else {
+      setLocalInspectors(snapshotInspectors())
+    }
+  }, [iframeEl, isSupervised])
+
+  const invokePortControl = useCallback(
+    (widgetId: string, controlId: string, value?: string | boolean) => {
+      if (isSupervised) {
+        const msg: ParentMessage = {
+          babaBridge: BRIDGE_VERSION,
+          kind: "inspector-control",
+          widgetId,
+          controlId,
+          ...(value !== undefined && { value }),
+        }
+
+        iframeEl?.contentWindow?.postMessage(msg, window.location.origin)
+      } else {
+        invokeInspectorControl(widgetId, controlId, value)
+      }
+    },
+    [iframeEl, isSupervised]
+  )
+
+  // For in-process (non-iframe) surfaces, subscribe directly to the local inspector port registry.
   useEffect(() => {
-    if (editing) refreshView()
-  }, [editing, refreshView])
+    if (!editing || isSupervised) return
+    const sync = () => setLocalInspectors(snapshotInspectors())
+
+    sync()
+
+    return subscribeInspectors(sync)
+  }, [editing, isSupervised])
+
+  useEffect(() => {
+    if (!editing) return
+    refreshView()
+    requestInspectors()
+  }, [editing, refreshView, requestInspectors, viewport, zoom])
 
   const scanTree = useCallback(() => {
     const next = iframeEl ? inspectIframeTree(iframeEl) : inspectContainerTree(stageHostRef.current, zoom)
@@ -375,7 +380,7 @@ export function EditModeShell({
   useEffect(() => {
     if (!editing) {
       setPickMode(false)
-      setHoveredId(undefined)
+      setHighlight(undefined)
 
       return
     }
@@ -386,81 +391,34 @@ export function EditModeShell({
     return () => window.clearInterval(timer)
   }, [editing, iframeEl, route])
 
-  const summary = useMemo(() => summarizeTree(liveNodes), [liveNodes])
   const formula = useMemo(() => deriveLayoutFormula(liveNodes), [liveNodes])
-  const filteredNodes = useMemo(() => filterTree(liveNodes, treeFilter, treeQuery), [liveNodes, treeFilter, treeQuery])
   const xrayNodes = useMemo(() => (editing && xray ? collectXrayNodes(liveNodes) : []), [editing, liveNodes, xray])
   const targetHandles = useMemo(() => extractHandles(snapshot), [snapshot])
   const targetFacts = useMemo(() => stripHandles(snapshot), [snapshot])
 
-  const selectedNode = editing ? findInspectedNode(liveNodes, selectedNodeId) : undefined
-  const hoveredNode = editing ? findInspectedNode(liveNodes, hoveredId) : undefined
-  const highlighted = hoveredNode ?? selectedNode
+  const portWidgets = isSupervised ? (bridgedInspectors ?? []) : localInspectors
+  const customFiberNodes = useMemo(() => collectCustomNodes(liveNodes), [liveNodes])
 
-  const pushEvent = (kind: ShellEventEntry["kind"], detail: string, outcome?: string) => {
-    setEvents((cur) => [{ id: Date.now() + Math.random(), kind, source: surface, detail, ...(outcome && { outcome }) }, ...cur].slice(0, 20))
-  }
+  // Undeclared custom components from Fiber that do not yet publish a `useInspector()` port.
+  const undeclaredCustom = useMemo(() => {
+    const declared = new Set(portWidgets.flatMap((w) => [normalizeName(w.id), normalizeName(w.name)]))
+    const rootName = normalizeName(surface)
 
-  const triggerToast = (tone: "info" | "success" | "warning" | "error", withLink = false) => {
-    const text =
-      tone === "error"
-        ? `Refused action preview on ${surface}`
-        : tone === "warning"
-          ? `Narrow viewport check on ${surface}`
-          : tone === "success"
-            ? `Verified ${surface} (${summary.custom} custom components)`
-            : `Live shell toast while inspecting ${surface}`
+    return customFiberNodes.filter((n) => {
+      const key = normalizeName(n.name)
 
-    notify({ title: `Shell ${tone}`, text, tone, from: surface, ...(withLink && { at: address }) })
-    pushEvent("notify", text, tone)
-  }
-
-  const triggerConfirm = async (destructive: boolean) => {
-    const title = destructive ? `Delete ${surface} item?` : `Confirm action on ${surface}?`
-    const ok = await confirm({
-      title,
-      description: destructive
-        ? "Shell-owned destructive confirmation dialog rendered at the Shell root above the surface."
-        : "Shell-owned confirmation dialog rendered at the Shell root; shell shortcuts pause while open.",
-      confirmLabel: destructive ? "Delete" : "Confirm",
-      destructive,
+      return !declared.has(key) && key !== rootName && key !== "page"
     })
+  }, [customFiberNodes, portWidgets, surface])
 
-    pushEvent("confirm", title, ok ? "confirmed" : "cancelled")
-    notify({ text: `Confirm returned: ${ok ? "true" : "false"}`, tone: ok ? "success" : "info", from: surface })
-  }
-
-  const triggerCustomModal = () => {
-    pushEvent("modal", "Custom shell modal opened", "open")
-    modal({
-      title: `${label} · Bird's-Eye Summary`,
-      description: "Live shell-owned modal rendered at the Shell root above all tabs.",
-      render: (close) => (
-        <div className="flex flex-col gap-3">
-          <div className="rounded-md border bg-muted/40 p-2.5 font-mono text-meta">
-            <div>surface: {surface}</div>
-            <div>layout: {formula}</div>
-            <div>viewport: {viewport}</div>
-            <div>custom components: {summary.customNames.join(", ") || "none"}</div>
-          </div>
-          <div className="flex justify-end">
-            <Button size="sm" variant="outline" onClick={close}>
-              Close
-            </Button>
-          </div>
-        </div>
-      ),
-      onClose: () => pushEvent("modal", "Custom shell modal closed", "closed"),
-    })
-  }
-
+  const totalWidgets = portWidgets.length + undeclaredCustom.length
   const presetPx = VIEWPORT_WIDTH_PX[viewport]
   const scaledOuterWidth = presetPx !== undefined ? Math.round(presetPx * zoom) : undefined
   const scaleInvPct = `${100 / zoom}%`
 
   const toolkitIsland = editing ? (
     <aside
-      aria-label="Edit mode toolkit"
+      aria-label="Edit mode inspector"
       style={{ width: narrowPane ? "min(88vw, 340px)" : `${toolkitWidth}px` }}
       className={cn(
         "relative flex min-h-0 shrink-0 flex-col overflow-hidden rounded-xl border border-border/80 bg-popover/95 shadow-md ring-1 ring-foreground/[0.04] backdrop-blur-md",
@@ -471,13 +429,13 @@ export function EditModeShell({
         <div
           role="separator"
           aria-orientation="vertical"
-          aria-label="Resize toolkit"
+          aria-label="Resize inspector"
           onPointerDown={startResize}
           className="absolute inset-y-0 left-0 z-20 w-1.5 cursor-col-resize transition-colors hover:bg-primary/30"
         />
       )}
 
-      {/* Toolkit top row: surface identity + copy URI + delete surface + collapse + exit edit mode. */}
+      {/* Top row: surface identity + copy URI + delete surface + collapse + exit edit mode. */}
       <div className="flex shrink-0 items-center gap-1 border-b border-border/70 px-2.5 py-2">
         <div className="flex min-w-0 flex-1 items-center gap-1.5 pl-0.5">
           <span className="truncate text-body font-medium text-foreground">{label}</span>
@@ -491,7 +449,7 @@ export function EditModeShell({
             <Trash2Icon />
           </Button>
         )}
-        <Button variant="ghost" size="icon-sm" tip="Hide toolkit" onClick={() => setToolkitOpen(false)}>
+        <Button variant="ghost" size="icon-sm" tip="Hide inspector" onClick={() => setToolkitOpen(false)}>
           <PanelRightCloseIcon />
         </Button>
         <Button variant="ghost" size="icon-sm" tip="Exit edit mode" onClick={onExitEdit}>
@@ -499,14 +457,14 @@ export function EditModeShell({
         </Button>
       </div>
 
-      {/* Toolkit toolbar: X-Ray, Pick, Reload, Color mode, Viewport width, Sidebar side, Zoom scale. */}
+      {/* Simulation & inspection toolbar: X-Ray, Pick, Reload, Color mode, Viewport, Sidebar side, Zoom. */}
       <div className="flex shrink-0 flex-col gap-1.5 border-b border-border/70 bg-foreground/[0.02] px-2.5 py-2">
         <div className="flex items-center justify-between gap-1">
           <div className="flex items-center gap-0.5">
             <Button
               variant={xray ? "secondary" : "ghost"}
               size="icon-sm"
-              tip={xray ? "Hide bird's-eye X-Ray outlines" : "Show bird's-eye X-Ray layout outlines"}
+              tip={xray ? "Hide X-Ray layout outlines" : "Show X-Ray layout outlines"}
               aria-pressed={xray}
               onClick={() => setXray((was) => !was)}
             >
@@ -579,190 +537,150 @@ export function EditModeShell({
         </div>
       </div>
 
-      {/* Toolkit inspector tabs: Structure (live Fiber tree), Surface (handles + facts), Shell (notifications + modals). */}
-      <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
-        <Sidebar.Tabs
-          label="Edit mode inspector tabs"
-          value={panelTab}
-          onChange={(next) => setPanelTab(next as PanelTab)}
-          tabs={[
-            { id: "structure", label: "Structure", icon: <LayersIcon aria-hidden />, badge: summary.custom || undefined },
-            { id: "surface", label: "Surface", icon: <Code2Icon aria-hidden />, badge: targetHandles.length || undefined },
-            { id: "shell", label: "Shell", icon: <BellIcon aria-hidden />, badge: events.length || undefined },
-          ]}
-        >
-          {panelTab === "structure" && (
-            <div className="flex min-h-0 flex-1 flex-col">
-              <div className="flex shrink-0 flex-col gap-1.5 border-b border-border/70 p-2.5">
-                <div className="rounded-md bg-foreground/[0.04] px-2 py-1 font-mono text-badge text-foreground">{formula}</div>
-                <div className="flex items-center justify-between gap-1 text-badge text-muted-foreground">
-                  <span className="font-mono tabular-nums">
-                    {summary.frames} L1 · {summary.slots} L2 · {summary.custom} Custom · {summary.kit} Kit
-                  </span>
-                  <Button variant="ghost" size="icon-xs" tip="Rescan live component tree" onClick={scanTree}>
-                    <RefreshCwIcon />
-                  </Button>
-                </div>
-                <Input value={treeQuery} onChange={(e) => setTreeQuery(e.target.value)} placeholder="Filter components…" className="h-6 text-meta" />
-                <Header.Segments
-                  label="Component kind filter"
-                  options={[
-                    { id: "structure", label: "Layout + Custom" },
-                    { id: "custom", label: "Custom" },
-                    { id: "all", label: "All" },
-                  ]}
-                  value={treeFilter}
-                  set={setTreeFilter}
-                />
-              </div>
+      {/* Unified bird's-eye inspector body: layout summary -> mounted widget ports -> offered handles. */}
+      <div className="min-h-0 flex-1 overflow-y-auto">
+        {/* Abstract layout & route summary */}
+        <div className="flex flex-col gap-1.5 border-b border-border/70 px-3 py-2.5">
+          <div className="flex items-center justify-between gap-2">
+            <span className="truncate font-mono text-badge text-muted-foreground">
+              {address}
+              {route === "/" ? "" : route}
+            </span>
+            <Button
+              variant="ghost"
+              size="icon-xs"
+              tip="Refresh inspector"
+              onClick={() => {
+                scanTree()
+                requestInspectors()
+                refreshView()
+              }}
+            >
+              <RefreshCwIcon />
+            </Button>
+          </div>
+          <div className="rounded-md bg-foreground/[0.04] px-2 py-1 font-mono text-badge text-foreground">{formula}</div>
+          {description && <p className="line-clamp-2 text-meta leading-snug text-muted-foreground">{description}</p>}
+        </div>
 
-              <div className="min-h-0 flex-1 overflow-y-auto py-1">
-                {filteredNodes.length ? (
-                  <TreeBranch
-                    nodes={filteredNodes}
-                    depth={0}
-                    selectedId={selectedNodeId}
-                    hoveredId={hoveredId}
-                    onSelect={setSelectedNodeId}
-                    onHover={setHoveredId}
-                  />
-                ) : (
-                  <div className="p-3 text-meta text-muted-foreground">Inspecting {surface}…</div>
-                )}
-              </div>
+        {/* Mounted custom widgets (one summary card per active inspector port, plus undeclared fallback). */}
+        <div className="flex flex-col gap-2 border-b border-border/70 px-3 py-2.5">
+          <div className="flex items-center justify-between">
+            <span className="text-badge font-medium tracking-wide text-muted-foreground uppercase">
+              Mounted Widgets ({totalWidgets})
+            </span>
+          </div>
 
-              {selectedNode && (
-                <div className="shrink-0 border-t border-border bg-background/70 p-2.5 text-meta">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="flex items-center gap-1.5 truncate font-mono font-semibold text-foreground">
-                      <BoxIcon aria-hidden className="size-3.5 shrink-0 text-primary" />
-                      <span className="truncate">{selectedNode.name}</span>
-                    </span>
-                    <Badge variant="secondary" className="text-badge">
-                      {KIND_BADGE[selectedNode.kind].label}
-                    </Badge>
-                  </div>
-                  {selectedNode.rect && (
-                    <div className="mt-1 font-mono text-badge text-muted-foreground tabular-nums">
-                      {selectedNode.rect.width} × {selectedNode.rect.height}px at ({selectedNode.rect.x}, {selectedNode.rect.y})
-                    </div>
-                  )}
-                  {Object.keys(selectedNode.props).length > 0 && (
-                    <div className="mt-1.5 flex flex-col gap-0.5 border-t border-border/60 pt-1.5 font-mono text-badge">
-                      {Object.entries(selectedNode.props).map(([k, v]) => (
-                        <div key={k} className="flex items-center justify-between gap-2">
-                          <span className="text-muted-foreground">{k}</span>
-                          <span className="truncate text-foreground">{String(v)}</span>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              )}
-            </div>
-          )}
+          {portWidgets.map((widget) => {
+            const factEntries = Object.entries(widget.facts ?? {})
+            const rect = widget.rect
 
-          {panelTab === "surface" && (
-            <div className="flex flex-col">
-              <Sidebar.Section title="Surface">
-                <div className="flex flex-col gap-1 text-meta">
-                  <div className="font-mono text-badge text-foreground">
-                    {address}
-                    {route === "/" ? "" : route}
-                  </div>
-                  {description && <p className="pt-0.5 leading-relaxed text-muted-foreground">{description}</p>}
-                </div>
-              </Sidebar.Section>
-
-              <Sidebar.Section
-                title={`Offered Handles (${targetHandles.length})`}
-                action={
-                  <Button variant="ghost" size="icon-xs" tip="Refresh live view" onClick={refreshView}>
-                    <RefreshCwIcon />
-                  </Button>
-                }
+            return (
+              <div
+                key={widget.id}
+                onMouseEnter={() => rect && setHighlight({ name: widget.name, rect })}
+                onMouseLeave={() => setHighlight(undefined)}
+                className="flex flex-col gap-1.5 rounded-lg border border-border/70 bg-background/70 px-2.5 py-2 transition-colors hover:border-primary/40"
               >
-                {targetHandles.length ? (
-                  <div className="flex flex-col divide-y divide-border/60 text-meta">
-                    {targetHandles.map((h, i) => (
-                      <div key={`${h.name}-${i}`} className="flex flex-col gap-0.5 py-1.5">
-                        <span className="font-mono font-medium text-foreground">
-                          {h.name}
-                          {h.open.length > 0 && <span className="text-muted-foreground">({h.open.join(", ")})</span>}
-                        </span>
-                        {h.description && <span className="text-badge text-muted-foreground">{h.description}</span>}
+                <div className="flex items-center justify-between gap-2">
+                  <span className="flex min-w-0 items-center gap-1.5 text-meta font-medium text-foreground">
+                    <BoxIcon aria-hidden className="size-3.5 shrink-0 text-primary" />
+                    <span className="truncate">{widget.name}</span>
+                  </span>
+                  {widget.slot && (
+                    <span className="shrink-0 rounded bg-foreground/[0.06] px-1.5 py-0 font-mono text-badge text-muted-foreground">
+                      {widget.slot}
+                    </span>
+                  )}
+                </div>
+
+                <p className="text-meta leading-snug text-muted-foreground">{widget.summary}</p>
+
+                {factEntries.length > 0 && (
+                  <div className="flex flex-col gap-0.5 border-t border-border/50 pt-1.5 font-mono text-badge">
+                    {factEntries.map(([k, v]) => (
+                      <div key={k} className="flex items-center justify-between gap-2">
+                        <span className="text-muted-foreground">{k}</span>
+                        <span className="truncate text-foreground">{String(v)}</span>
                       </div>
                     ))}
                   </div>
-                ) : (
-                  <p className="text-meta text-muted-foreground">No handles offered at {route}.</p>
                 )}
-              </Sidebar.Section>
 
-              <Sidebar.Section title="Live Facts" defaultOpen={false}>
-                <pre className="max-h-72 overflow-auto rounded-md border bg-background/70 p-2 font-mono text-badge text-foreground">
-                  {targetFacts !== undefined ? JSON.stringify(targetFacts, null, 2) : "Loading…"}
-                </pre>
-              </Sidebar.Section>
-            </div>
-          )}
-
-          {panelTab === "shell" && (
-            <div className="flex flex-col">
-              <Sidebar.Section title="Notifications Preview">
-                <div className="grid grid-cols-2 gap-1.5">
-                  <Button size="xs" variant="outline" onClick={() => triggerToast("info")}>
-                    Info toast
-                  </Button>
-                  <Button size="xs" variant="outline" onClick={() => triggerToast("success", true)}>
-                    Success + Link
-                  </Button>
-                  <Button size="xs" variant="outline" onClick={() => triggerToast("warning")}>
-                    Warning
-                  </Button>
-                  <Button size="xs" variant="destructive" onClick={() => triggerToast("error")}>
-                    Refusal / Error
-                  </Button>
-                </div>
-              </Sidebar.Section>
-
-              <Sidebar.Section title="Modal API Preview">
-                <div className="flex flex-col gap-1.5">
-                  <Button size="xs" variant="outline" onClick={() => void triggerConfirm(false)}>
-                    <MessageSquareWarningIcon />
-                    Confirm dialog…
-                  </Button>
-                  <Button size="xs" variant="destructive" onClick={() => void triggerConfirm(true)}>
-                    Destructive confirm…
-                  </Button>
-                  <Button size="xs" variant="secondary" onClick={triggerCustomModal}>
-                    Custom shell modal…
-                  </Button>
-                </div>
-              </Sidebar.Section>
-
-              <Sidebar.Section title={`Event Log (${events.length})`}>
-                {events.length ? (
-                  <div className="flex flex-col divide-y divide-border/60 text-meta">
-                    {events.map((ev) => (
-                      <div key={ev.id} className="flex flex-col gap-0.5 py-1.5">
-                        <div className="flex items-center justify-between gap-1">
-                          <span className="font-mono text-badge font-medium text-foreground">
-                            {ev.kind} · {ev.source}
-                          </span>
-                          {ev.outcome && <span className="font-mono text-badge text-muted-foreground">{ev.outcome}</span>}
-                        </div>
-                        <span className="truncate text-muted-foreground">{ev.detail}</span>
-                      </div>
+                {widget.handles && widget.handles.length > 0 && (
+                  <div className="flex flex-wrap items-center gap-1 pt-0.5">
+                    {widget.handles.map((h) => (
+                      <span key={h} className="rounded bg-primary/10 px-1.5 py-0 font-mono text-badge text-primary">
+                        {h}
+                      </span>
                     ))}
                   </div>
-                ) : (
-                  <p className="text-meta text-muted-foreground">Trigger a notification or modal above to inspect shell behavior.</p>
                 )}
-              </Sidebar.Section>
+
+                {widget.controls && widget.controls.length > 0 && (
+                  <div className="flex flex-wrap items-center gap-1.5 border-t border-border/50 pt-1.5">
+                    {widget.controls.map((ctrl) => (
+                      <PortControlRow
+                        key={ctrl.id}
+                        control={ctrl}
+                        onInvoke={(controlId, value) => invokePortControl(widget.id, controlId, value)}
+                      />
+                    ))}
+                  </div>
+                )}
+              </div>
+            )
+          })}
+
+          {undeclaredCustom.map((node) => (
+            <div
+              key={node.id}
+              onMouseEnter={() => node.rect && setHighlight({ name: node.name, rect: node.rect })}
+              onMouseLeave={() => setHighlight(undefined)}
+              className="flex items-center justify-between gap-2 rounded-lg border border-dashed border-border/70 bg-background/40 px-2.5 py-1.5 text-meta transition-colors hover:border-primary/40"
+            >
+              <span className="flex min-w-0 items-center gap-1.5 font-mono text-foreground">
+                <BoxIcon aria-hidden className="size-3 shrink-0 text-muted-foreground" />
+                <span className="truncate">{node.name}</span>
+              </span>
+              <span className="flex shrink-0 items-center gap-1.5 font-mono text-badge text-muted-foreground tabular-nums">
+                {node.rect && `${node.rect.width}×${node.rect.height}`}
+                <span className="rounded bg-foreground/[0.05] px-1 text-badge">no port</span>
+              </span>
             </div>
+          ))}
+
+          {totalWidgets === 0 && (
+            <p className="text-meta text-muted-foreground">
+              Clean slate — custom widgets mounted on this view appear here via <code className="font-mono">useInspector()</code>.
+            </p>
           )}
-        </Sidebar.Tabs>
+        </div>
+
+        {/* Surface contract: offered handles at current route + collapsible raw facts */}
+        <Sidebar.Section title={`Handles (${targetHandles.length})`} defaultOpen={targetHandles.length > 0}>
+          {targetHandles.length ? (
+            <div className="flex flex-col divide-y divide-border/60 text-meta">
+              {targetHandles.map((h, i) => (
+                <div key={`${h.name}-${i}`} className="flex flex-col gap-0.5 py-1.5">
+                  <span className="font-mono font-medium text-foreground">
+                    {h.name}
+                    {h.open.length > 0 && <span className="text-muted-foreground">({h.open.join(", ")})</span>}
+                  </span>
+                  {h.description && <span className="text-badge text-muted-foreground">{h.description}</span>}
+                </div>
+              ))}
+            </div>
+          ) : (
+            <p className="text-meta text-muted-foreground">No handles offered at {route}.</p>
+          )}
+        </Sidebar.Section>
+
+        <Sidebar.Section title="Live Facts" defaultOpen={false}>
+          <pre className="max-h-64 overflow-auto rounded-md border bg-background/70 p-2 font-mono text-badge text-foreground">
+            {targetFacts !== undefined ? JSON.stringify(targetFacts, null, 2) : "Loading…"}
+          </pre>
+        </Sidebar.Section>
       </div>
     </aside>
   ) : null
@@ -832,35 +750,32 @@ export function EditModeShell({
                   const rect = e.currentTarget.getBoundingClientRect()
                   const hit = pickNodeAtPoint(liveNodes, (e.clientX - rect.left) / zoom, (e.clientY - rect.top) / zoom)
 
-                  setHoveredId(hit?.id)
+                  setHighlight(hit?.rect ? { name: hit.name, rect: hit.rect } : undefined)
                 }}
-                onMouseLeave={() => setHoveredId(undefined)}
+                onMouseLeave={() => setHighlight(undefined)}
                 onClick={(e) => {
                   const rect = e.currentTarget.getBoundingClientRect()
                   const hit = pickNodeAtPoint(liveNodes, (e.clientX - rect.left) / zoom, (e.clientY - rect.top) / zoom)
 
-                  if (hit) {
-                    setSelectedNodeId(hit.id)
-                    setPanelTab("structure")
-                  }
+                  if (hit?.rect) setHighlight({ name: hit.name, rect: hit.rect })
                   setPickMode(false)
                 }}
               />
             )}
 
-            {editing && highlighted?.rect && (
+            {editing && highlight && (
               <div
                 aria-hidden
                 className="pointer-events-none absolute z-20 rounded-xs border-2 border-primary bg-primary/10 transition-all duration-75"
                 style={{
-                  left: highlighted.rect.x,
-                  top: highlighted.rect.y,
-                  width: highlighted.rect.width,
-                  height: highlighted.rect.height,
+                  left: highlight.rect.x,
+                  top: highlight.rect.y,
+                  width: highlight.rect.width,
+                  height: highlight.rect.height,
                 }}
               >
                 <span className="absolute -top-5 left-0 rounded-xs bg-primary px-1.5 py-0.5 font-mono text-badge whitespace-nowrap text-primary-foreground shadow-xs">
-                  {highlighted.name} · {highlighted.rect.width}×{highlighted.rect.height}
+                  {highlight.name} · {highlight.rect.width}×{highlight.rect.height}
                 </span>
               </div>
             )}
@@ -887,7 +802,7 @@ export function EditModeShell({
         {editing && !toolkitOpen && (
           <div className="absolute top-0 right-0 z-30 flex items-center gap-1">
             <Toolbar.Floating label="Edit mode controls">
-              <Button variant="ghost" size="icon-sm" tip="Show Edit Mode toolkit" onClick={() => setToolkitOpen(true)}>
+              <Button variant="ghost" size="icon-sm" tip="Show inspector" onClick={() => setToolkitOpen(true)}>
                 <PanelRightOpenIcon />
               </Button>
               <Button variant="ghost" size="icon-sm" tip="Exit edit mode" onClick={onExitEdit}>

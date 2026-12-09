@@ -1,8 +1,8 @@
 // The Canvas tab (`frame/split` = `sidebar/tree` + `header/bar` + `content/stage`): tracked and local HTML files.
 import { FileCode2Icon, LayoutTemplateIcon } from "lucide-react"
-import { Content, Frame, Header, Sidebar } from "babavoss/kit/index.ts"
+import { Content, Frame, Header, Sidebar, useInspector } from "babavoss/kit/index.ts"
 import { useConventions, useLive, useShell, useTab } from "babavoss/shell/ui/index.tsx"
-import { useEffect, useRef } from "react"
+import { useEffect, useRef, useState } from "react"
 import { documentOf, frameSandbox } from "../document.ts"
 import type { Source } from "../src/files.ts"
 
@@ -74,9 +74,38 @@ function Document({ row, section }: { row: Row; section?: string }) {
   const { appearance: { theme, numbers } } = useShell()
   const { active, call } = useTab()
   const frame = useRef<HTMLIFrameElement>(null)
+  const [reloadSeq, setReloadSeq] = useState(0)
   const { hue, tint, vivid } = numbers
   const reduced = motion === "reduced"
   const ready = view !== undefined
+
+  useInspector(
+    view
+      ? {
+          id: "document",
+          name: "Canvas Document",
+          slot: "content/stage",
+          summary: `${row.source} HTML canvas · ${row.file}`,
+          facts: {
+            file: row.file,
+            source: row.source,
+            mode,
+            theme,
+            ...(section && { section: `#${section}` }),
+          },
+          handles: ["viewport"],
+          controls: [
+            { id: "scroll-top", kind: "action", label: "Scroll top" },
+            { id: "reload", kind: "action", label: "Reload" },
+          ],
+          element: frame.current,
+        }
+      : undefined,
+    (controlId) => {
+      if (controlId === "scroll-top") frame.current?.contentDocument?.documentElement.scrollTo(0, 0)
+      else if (controlId === "reload") setReloadSeq((n) => n + 1)
+    }
+  )
   const showSection = () => {
     const doc = frame.current?.contentDocument
 
@@ -137,6 +166,7 @@ function Document({ row, section }: { row: Row; section?: string }) {
 
   return (
     <iframe
+      key={reloadSeq}
       ref={frame}
       className="block h-full w-full border-0"
       title={row.name.replaceAll("-", " ")}
@@ -156,6 +186,24 @@ export default function Canvas() {
   const selected = rows.find((row) => route === row.at || route.startsWith(`${row.at}/sections/`)) ?? rows[0]
   const section = selected && route.startsWith(`${selected.at}/sections/`) ? route.slice(selected.at.length + "/sections/".length) : undefined
   const uri = selected ? `${address}${section ? `${selected.at}/sections/${section}` : selected.at}` : address
+  const trackedCount = rows.filter((row) => row.source === "tracked").length
+  const localCount = rows.length - trackedCount
+
+  useInspector(
+    rows.length > 0
+      ? {
+          id: "folder-branches",
+          name: "Canvas Tree",
+          slot: "sidebar/tree",
+          summary: `${rows.length} HTML file${rows.length === 1 ? "" : "s"} (${trackedCount} tracked, ${localCount} local)`,
+          facts: {
+            active: selected?.name ?? "none",
+            tracked: trackedCount,
+            local: localCount,
+          },
+        }
+      : undefined
+  )
 
   const tree = (
     <Sidebar.Tree label="Canvases tree">

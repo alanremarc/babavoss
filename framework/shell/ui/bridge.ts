@@ -1,5 +1,6 @@
 // Same-origin postMessage bridge protocol between the Shell (parent) and embedded surface iframes (children).
 // Keeps theme, conventions, active route, shortcuts, shell-level notifications, and shell confirmations synchronized.
+import type { InspectorSnapshot } from "../../kit/inspector.ts"
 import type { PresetId, Theme } from "../../kit/theme.ts"
 import type { Conventions } from "../src/conventions.ts"
 import type { ConfirmOptions } from "./modals.ts"
@@ -30,6 +31,17 @@ export type ParentMessage =
       requestId: string
       confirmed: boolean
     }
+  | {
+      babaBridge: typeof BRIDGE_VERSION
+      kind: "inspect-request"
+    }
+  | {
+      babaBridge: typeof BRIDGE_VERSION
+      kind: "inspector-control"
+      widgetId: string
+      controlId: string
+      value?: string | boolean
+    }
 
 export type ChildMessage =
   | { babaBridge: typeof BRIDGE_VERSION; kind: "ready" }
@@ -38,6 +50,7 @@ export type ChildMessage =
   | { babaBridge: typeof BRIDGE_VERSION; kind: "confirm"; requestId: string; options: ConfirmOptions }
   | { babaBridge: typeof BRIDGE_VERSION; kind: "open"; surface: string }
   | { babaBridge: typeof BRIDGE_VERSION; kind: "go"; at: string }
+  | { babaBridge: typeof BRIDGE_VERSION; kind: "inspectors"; widgets: InspectorSnapshot[] }
   | {
       babaBridge: typeof BRIDGE_VERSION
       kind: "shortcut"

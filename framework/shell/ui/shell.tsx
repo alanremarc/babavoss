@@ -6,6 +6,7 @@ import { Component, startTransition, useCallback, useEffect, useLayoutEffect, us
 import { isPerson } from "../../core/session.ts"
 import type { Handle, SupervisedStatus, View } from "../../core/index.ts"
 import { cn } from "../../kit/cn.ts"
+import type { InspectorSnapshot } from "../../kit/inspector.ts"
 import { Button } from "../../kit/components/button.tsx"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "../../kit/components/dialog.tsx"
 import { Input } from "../../kit/components/input.tsx"
@@ -94,6 +95,7 @@ export function Shell({ surfaces: project }: { surfaces: Registry }) {
   const [editingTabs, setEditingTabs] = useState<ReadonlySet<number>>(() => new Set())
   const [editOverrides, setEditOverrides] = useState<Record<number, PreviewOverrides>>({})
   const [frameEls, setFrameEls] = useState<Record<number, HTMLIFrameElement | null>>({})
+  const [tabInspectors, setTabInspectors] = useState<Record<number, InspectorSnapshot[]>>({})
   const [createOpen, setCreateOpen] = useState(false)
   const [createName, setCreateName] = useState("")
   const [createDesc, setCreateDesc] = useState("")
@@ -730,6 +732,7 @@ export function Shell({ surfaces: project }: { surfaces: Registry }) {
                         route={routes[row.at] ?? "/"}
                         isSupervised={isSupervised}
                         iframeEl={frameEls[row.n] ?? null}
+                        inspectors={tabInspectors[row.n]}
                         onExitEdit={() => toggleEdit(row.n, row.at)}
                         onReload={isSupervised ? () => void restartSurface(row.surface) : undefined}
                         onDeleteSurface={root?.delete_surface ? () => void deleteSurface(row.surface) : undefined}
@@ -763,6 +766,9 @@ export function Shell({ surfaces: project }: { surfaces: Registry }) {
                             onLoadingChange={(loading) => setTabLoading(row.at, loading)}
                             onFrameRef={(el) =>
                               setFrameEls((prev) => (prev[row.n] === el ? prev : { ...prev, [row.n]: el }))
+                            }
+                            onInspectors={(widgets) =>
+                              setTabInspectors((prev) => ({ ...prev, [row.n]: widgets }))
                             }
                           />
                         ) : row.broken !== undefined ? (

@@ -4,6 +4,7 @@
 import { useCallback, useEffect, useRef, useState } from "react"
 import type { SupervisedStatus } from "../../core/index.ts"
 import { cn } from "../../kit/cn.ts"
+import type { InspectorSnapshot } from "../../kit/inspector.ts"
 import type { Conventions } from "../src/conventions.ts"
 import { BRIDGE_VERSION, isChildMessage, type BridgeAppearance, type ParentMessage } from "./bridge.ts"
 import type { ConfirmOptions } from "./modals.ts"
@@ -37,6 +38,7 @@ export function IframeTab({
   onRestart,
   onLoadingChange,
   onFrameRef,
+  onInspectors,
 }: {
   address: string
   surface: string
@@ -55,6 +57,7 @@ export function IframeTab({
   onRestart: () => void
   onLoadingChange?: (loading: boolean) => void
   onFrameRef?: (el: HTMLIFrameElement | null) => void
+  onInspectors?: (widgets: InspectorSnapshot[]) => void
 }) {
   const frameRef = useRef<HTMLIFrameElement>(null)
   const initialRoute = useRef(route)
@@ -75,6 +78,7 @@ export function IframeTab({
     onShortcut,
     onLoadingChange,
     onFrameRef,
+    onInspectors,
   })
 
   latest.current = {
@@ -92,6 +96,7 @@ export function IframeTab({
     onShortcut,
     onLoadingChange,
     onFrameRef,
+    onInspectors,
   }
 
   const bindFrameRef = useCallback((el: HTMLIFrameElement | null) => {
@@ -156,6 +161,7 @@ export function IframeTab({
       else if (msg.kind === "open") void latest.current.onOpen(msg.surface)
       else if (msg.kind === "go") latest.current.onGo(msg.at)
       else if (msg.kind === "shortcut") latest.current.onShortcut(msg)
+      else if (msg.kind === "inspectors") latest.current.onInspectors?.(msg.widgets)
       else if (msg.kind === "confirm") {
         void latest.current.onConfirm(msg.options).then((confirmed) => {
           const reply: ParentMessage = {
