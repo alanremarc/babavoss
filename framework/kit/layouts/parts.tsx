@@ -597,3 +597,138 @@ export function WorkbenchTreeItem({
     </button>
   )
 }
+
+/**
+ * A freeform canvas screen: full-bleed interactive stage (`children`) with zero docked chrome, a floating top identity
+ * pill, a bottom-center floating icon toolbar, an optional quiet corner HUD, and a collapsible floating sidebar/inspector
+ * card that respects `side` ("left" | "right") without ever resizing or reflowing the stage underneath.
+ */
+export function WorkbenchCanvas({
+  identity,
+  toolbar,
+  toolbarLabel = "Canvas tools",
+  panel,
+  panelTitle,
+  panelLabel = "Canvas panel",
+  panelHeaderTools,
+  hud,
+  open = false,
+  narrow = false,
+  onToggle,
+  onClose,
+  side = "left",
+  containerRef,
+  children,
+}: {
+  identity?: ReactNode
+  toolbar?: ReactNode
+  toolbarLabel?: string
+  panel?: ReactNode
+  panelTitle?: ReactNode
+  panelLabel?: string
+  panelHeaderTools?: ReactNode
+  hud?: ReactNode
+  open?: boolean
+  narrow?: boolean
+  onToggle?: () => void
+  onClose?: () => void
+  side?: "left" | "right"
+  containerRef?: (node: HTMLElement | null) => void
+  children: ReactNode
+}) {
+  const hasPanel = panel !== undefined && onToggle !== undefined
+
+  useEffect(() => {
+    if (!narrow || !open || !onClose) return
+
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") onClose()
+    }
+
+    window.addEventListener("keydown", onKey)
+
+    return () => window.removeEventListener("keydown", onKey)
+  }, [narrow, open, onClose])
+
+  const ToggleIcon = side === "right" ? PanelRightIcon : PanelLeftIcon
+  const toggleLabel = open ? "Hide panel" : "Show panel"
+  const toggleButton = hasPanel ? (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <Button variant="ghost" size="icon-sm" aria-pressed={open} aria-label={toggleLabel} onClick={onToggle}>
+          <ToggleIcon />
+        </Button>
+      </TooltipTrigger>
+      <TooltipContent>{toggleLabel}</TooltipContent>
+    </Tooltip>
+  ) : null
+
+  return (
+    <div ref={containerRef} className="relative flex h-full min-h-0 flex-1 overflow-hidden bg-background">
+      <div className="relative flex h-full min-h-0 min-w-0 flex-1 overflow-hidden">{children}</div>
+
+      {hasPanel && narrow && open && onClose && (
+        <button
+          type="button"
+          aria-label="Close panel"
+          className="absolute inset-0 z-20 bg-background/40 backdrop-blur-[1px]"
+          onClick={onClose}
+        />
+      )}
+
+      <div className="pointer-events-none absolute inset-x-3 top-3 z-30 flex items-center justify-between gap-2">
+        {(identity || (side === "left" && toggleButton)) ? (
+          <div className="pointer-events-auto inline-flex h-bar max-w-[min(24rem,calc(100%-3rem))] min-w-0 items-center gap-1 rounded-full border bg-popover/95 px-2 shadow-xs backdrop-blur-xs">
+            {side === "left" && toggleButton}
+            {identity}
+          </div>
+        ) : (
+          <span />
+        )}
+        {side === "right" && toggleButton && (
+          <div className="pointer-events-auto inline-flex h-bar shrink-0 items-center rounded-full border bg-popover/95 px-1 shadow-xs backdrop-blur-xs">
+            {toggleButton}
+          </div>
+        )}
+      </div>
+
+      {hasPanel && open && (
+        <aside
+          aria-label={panelLabel}
+          className={cn(
+            "absolute top-13 bottom-14 z-30 flex w-64 max-w-[calc(100%-1.5rem)] flex-col overflow-hidden rounded-lg border bg-popover/95 shadow-md backdrop-blur-xs",
+            side === "right" ? "right-3" : "left-3",
+          )}
+        >
+          {(panelTitle !== undefined || panelHeaderTools !== undefined) && (
+            <header className="flex h-bar shrink-0 items-center justify-between gap-1 border-b px-2.5 text-body font-semibold">
+              <span className="min-w-0 truncate">{panelTitle}</span>
+              {panelHeaderTools && <div className="flex shrink-0 items-center gap-1">{panelHeaderTools}</div>}
+            </header>
+          )}
+          <div className="min-h-0 flex-1 overflow-y-auto">{panel}</div>
+        </aside>
+      )}
+
+      {toolbar && (
+        <div className="pointer-events-none absolute inset-x-3 bottom-3 z-30 flex items-center justify-center">
+          <div
+            role="toolbar"
+            aria-label={toolbarLabel}
+            className="pointer-events-auto inline-flex items-center gap-1 rounded-full border bg-popover/95 px-2 py-1 shadow-sm backdrop-blur-xs"
+          >
+            {toolbar}
+          </div>
+        </div>
+      )}
+
+      {hud && (
+        <div className={cn("pointer-events-none absolute bottom-3 z-20 hidden sm:flex", side === "left" ? "right-3" : "left-3")}>
+          <div className="pointer-events-auto inline-flex h-bar items-center gap-1 rounded-full border bg-popover/90 px-2 font-mono text-meta text-muted-foreground shadow-xs backdrop-blur-xs tabular-nums">
+            {hud}
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}

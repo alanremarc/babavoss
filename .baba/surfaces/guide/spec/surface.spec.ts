@@ -14,13 +14,14 @@ test("the agent reads the recipe list at / and each recipe's anatomy and rules a
   const { agent } = story(guide)
   const root = agent.sees("/") as { recipes: { at: string; title: string; usedIn: string[] }[] }
 
-  expect(root.recipes.map((r) => r.at)).toEqual(["/sidebar-content"])
-  expect(root.recipes[0]!.usedIn).toEqual(["Canvas", "Settings", "Guide"])
+  expect(root.recipes.map((r) => r.at)).toEqual(["/sidebar-content", "/freeform-canvas", "/focused-sheet"])
 
-  const detail = agent.sees("/sidebar-content") as { at: string; title: string; parts: { name: string }[]; rules: string[] }
+  for (const r of root.recipes) {
+    const detail = agent.sees(r.at) as { at: string; title: string; parts: { name: string }[]; rules: string[] }
 
-  expect(detail.title).toBe("Sidebar & Content")
-  expect(detail.parts.length).toBeGreaterThan(0)
-  expect(detail.rules.length).toBeGreaterThan(0)
+    expect(detail.title).toBe(r.title)
+    expect(detail.parts.length).toBeGreaterThan(0)
+    expect(detail.rules.length).toBeGreaterThan(0)
+  }
   expect(agent.sees("/no-such-recipe")).toBeUndefined()
 })

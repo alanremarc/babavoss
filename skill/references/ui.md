@@ -85,28 +85,29 @@ return (
 )
 ```
 
-### Rule 2: Lean draggable canvas + thin toolbar for visual previews
+### Rule 2: Freeform Canvas for spatial editors, graphs, and visual stages
 
-For visual previews, shaders, diagrams, canvases, or media inspection, never trap the preview in a small boxed card above scrolling forms:
+For editors, node graphs, diagrams, shaders, or boards with non-linear relationships, never trap the stage inside docked chrome or a boxed card above forms. Use **`WorkbenchCanvas`** from `babavoss/kit/index.ts`:
 
-- **Full-bleed draggable stage:** Fill the main area (`relative min-h-0 flex-1 overflow-hidden cursor-grab active:cursor-grabbing`) with **pointer-drag panning** (plus wheel zoom and a subtle reset-view control when transformed).
-- **Thin toolbar pattern:** Keep sidebar toggle, title + copyable URI chip, view/code switch, parameter `Popover`s, and direct actions in one `WorkbenchToolbar` along the top so the stage stays unobstructed.
+- **100% full-bleed stage:** Fill the entire tab with the pan/zoom canvas; opening or closing floating panels never resizes or reflows the stage underneath.
+- **Floating top identity pill:** Board title (or clickable sub-graph breadcrumb) + compact 2-click `<WorkbenchAddress />` dynamically targeting the **selected node/object's URI** when one is selected.
+- **Bottom-center floating toolbar:** One compact floating pill of Lucide icon buttons / segments with `Tooltip`s (Select/Pan, grid, parameter `Popover`s, fit-to-view) pinned at `bottom-center`.
+- **Collapsible floating sidebar / inspector:** Inset rounded card hovering over the canvas on `useConventions().side` (`left` or `right`), switching between an Outline and a contextual Inspector; starts collapsed below `640px` (`Escape`/backdrop dismiss) and persists in `prefs.json`.
 
-### Canonical archetypes & scrolling
+### Canonical screen recipes & scrolling
 
-Pick the simplest layout that fits:
+Pick the simplest of the 3 canonical recipes that fits:
 
-1. **Toolbar + lean draggable canvas:** Shaders, visual previews, diagrams, node graphs, interactive canvases.
-2. **Resizable/hideable sidebar + toolbar + canvas/document:** Collections of resources (shaders, drafts, runs, files).
-3. **Toolbar + single document (`WorkbenchToolbar` + `WorkbenchPage`):** Reviewing one spec, diff, or build log.
-4. **Route drill-down (`/` list ↔ `/items/:id` detail):** Dense tables/lists; detail toolbar shows `← Back` + copyable URI.
+1. **Sidebar & Content (`WorkbenchSplit` + `WorkbenchTree`):** Collections of resources, settings, and structured documents (`Canvas`, `Settings`, `Guide`).
+2. **Freeform Canvas (`WorkbenchCanvas`):** Spatial editors, node graphs, diagrams, shaders, and interactive visual boards.
+3. **Focused Sheet (`WorkbenchToolbar` + `WorkbenchPage`):** Zero-sidebar single artifact review (diffs, specs, reports) or flat list → detail drill-down with clickable header breadcrumbs.
 
 Always keep `h-full min-h-0 flex-1 overflow-hidden` on the surface root so only the intended pane scrolls (zero double vertical scrollbars).
 
 ## Visual craft: minimal shadcn + Tailwind
 
 ### 1. shadcn primitives + Tailwind first
-Solve every UI control with `babavoss/kit/index.ts` (bundled shadcn primitives: `Button`, `Input`, `Textarea`, `Badge`, `Toggle`, `ToggleGroup`, `Popover`, `Dialog`, `Tooltip`, `DropdownMenu`, `Alert`, `Empty`, `ResizablePanelGroup`, `WorkbenchToolbar`, `WorkbenchSidebar`, `WorkbenchSplit`, `WorkbenchTree`, `WorkbenchTreeGroup`, `WorkbenchTreeItem`, `WorkbenchAddress`, `WorkbenchPage`, `WorkbenchSegments`, `WorkbenchEmpty`, `useSidebar`, `useNarrow`, `readPref`, `writePref`) + Tailwind utility classes. Do not hand-roll custom dropdowns, modals, or bespoke stylesheets when kit primitives + Tailwind handle it cleanly.
+Solve every UI control with `babavoss/kit/index.ts` (bundled shadcn primitives: `Button`, `Input`, `Textarea`, `Badge`, `Toggle`, `ToggleGroup`, `Popover`, `Dialog`, `Tooltip`, `DropdownMenu`, `Alert`, `Empty`, `ResizablePanelGroup`, `WorkbenchToolbar`, `WorkbenchSidebar`, `WorkbenchSplit`, `WorkbenchCanvas`, `WorkbenchTree`, `WorkbenchTreeGroup`, `WorkbenchTreeItem`, `WorkbenchAddress`, `WorkbenchPage`, `WorkbenchSegments`, `WorkbenchEmpty`, `useSidebar`, `useNarrow`, `readPref`, `writePref`) + Tailwind utility classes. Do not hand-roll custom dropdowns, modals, or bespoke stylesheets when kit primitives + Tailwind handle it cleanly.
 
 ### 2. Flat hairline hierarchy (max 3 planes, no nested cards)
 - **Avoid card-in-card clutter:** Do not wrap every item, section, or control group in bordered `bg-card rounded-xl shadow` boxes. Prefer open `bg-background` with single-pixel hairline dividers (`border-b`, `divide-y divide-border/60`) and negative space.

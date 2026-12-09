@@ -45,6 +45,67 @@ export const RECIPES = [
       "Below 640px, collapse the sidebar to an overlay drawer (dismissing on select, Escape, or backdrop click) — never stack 2 columns vertically.",
     ],
   },
+  {
+    id: "freeform-canvas",
+    group: "Layouts",
+    title: "Freeform Canvas",
+    summary: "Full-bleed interactive stage with a bottom-center floating toolbar and a collapsible floating sidebar/inspector.",
+    usedIn: ["Graphs", "Visual editors", "Shaders"],
+    parts: [
+      {
+        name: "Full-bleed stage",
+        role: "100% of the tab is dedicated to the interactive pan/zoom canvas. Opening or closing floating chrome never resizes or reflows the stage underneath.",
+      },
+      {
+        name: "Floating identity pill (top-leading)",
+        role: "Board title (or clickable breadcrumb when focused into a sub-graph) paired with the compact 2-click copy button, dynamically targeting the selected object's URI when one is selected.",
+      },
+      {
+        name: "Floating toolbar (bottom-center)",
+        role: "Compact Lucide icon controls with tooltips (mode tools, parameter popovers, view/grid switches, fit-to-view) kept in one floating pill along the bottom edge.",
+      },
+      {
+        name: "Floating sidebar / inspector",
+        role: "Inset rounded card hovering over the canvas on the person's preferred side (left or right), switching between an Outline (to jump to nodes) and an Inspector for the active selection. Collapsible and persisted in prefs.json.",
+      },
+      {
+        name: "Viewport HUD (bottom corner)",
+        role: "Optional quiet monospace zoom/reset readout positioned in the bottom corner opposite the floating sidebar.",
+      },
+    ],
+    rules: [
+      "Give 100% of the viewport to the stage — use WorkbenchCanvas rather than docking edge-to-edge headers or sidebars.",
+      "Pin the floating tool palette at bottom-center with Lucide icon buttons and tooltips, keeping the top line clean for identity and panel toggle.",
+      "Target the selected node or object's addressable URI in the 2-click copy button so the person can paste exact graph references into chat.",
+      "Hover the floating sidebar over the canvas (never squeezing the stage) and collapse it by default below 640px with Escape/backdrop dismiss.",
+    ],
+  },
+  {
+    id: "focused-sheet",
+    group: "Layouts",
+    title: "Focused Sheet",
+    summary: "Zero-sidebar single header and content area for inspecting one artifact or drilling from a list into a detail sub-page.",
+    usedIn: ["Template", "Diffs", "Reports"],
+    parts: [
+      {
+        name: "Header — Title / Drill-down breadcrumbs (left)",
+        role: "Shows the current page title at root, and becomes clickable breadcrumbs (Parent / Item) when drilling down into a sub-page.",
+      },
+      {
+        name: "Header — Page toolbar (right)",
+        role: "Compact Lucide icon filters or view toggles paired with the 2-click copy button targeting the active route.",
+      },
+      {
+        name: "Content sheet",
+        role: "One clean scrolling WorkbenchPage (or full-height table/diff) separated by flat 1px hairline dividers with zero sidebar chrome.",
+      },
+    ],
+    rules: [
+      "Reach for Focused Sheet whenever a single artifact or flat list does not justify a persistent sidebar tree.",
+      "Keep all page-level filters and actions on the right of the single header bar; never stack secondary full-width bars underneath.",
+      "Use real clickable breadcrumbs only on page-to-page drill-down, updating the 2-click copy button to the drilled item's URI.",
+    ],
+  },
 ] as const satisfies readonly Recipe[]
 
 export type RecipeId = (typeof RECIPES)[number]["id"]

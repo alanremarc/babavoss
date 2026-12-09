@@ -4,6 +4,7 @@ export { cn } from "./cn.ts"
 export { readPref, writePref } from "./prefs.ts"
 export {
   WorkbenchAddress,
+  WorkbenchCanvas,
   WorkbenchEmpty,
   WorkbenchPage,
   WorkbenchSegments,

@@ -1,7 +1,7 @@
 // The Design Guide tab: screen layout recipes in an FS-tree sidebar, with a live interactive preview and concise
 // anatomy/rules view for the selected recipe.
 import { useState, type ComponentType } from "react"
-import { BookOpenIcon, EyeIcon, LayoutPanelLeftIcon, SwatchBookIcon } from "lucide-react"
+import { BookOpenIcon, EyeIcon, FileTextIcon, LayoutPanelLeftIcon, SwatchBookIcon, WorkflowIcon } from "lucide-react"
 import {
   WorkbenchAddress,
   WorkbenchPage,
@@ -14,12 +14,22 @@ import {
 } from "babavoss/kit/index.ts"
 import { useConventions, useLive, useTab } from "babavoss/shell/ui/index.tsx"
 import { RECIPES, type RecipeId, type RecipePart } from "../src/recipes.ts"
+import { FocusedSheetRecipe } from "./recipes/focused-sheet.tsx"
+import { FreeformCanvasRecipe } from "./recipes/freeform-canvas.tsx"
 import { SidebarContentRecipe } from "./recipes/sidebar-content.tsx"
 
 export const icon = <SwatchBookIcon aria-hidden />
 
 const PREVIEWS: Record<RecipeId, ComponentType> = {
   "sidebar-content": SidebarContentRecipe,
+  "freeform-canvas": FreeformCanvasRecipe,
+  "focused-sheet": FocusedSheetRecipe,
+}
+
+const ICONS: Record<RecipeId, ComponentType<{ className?: string }>> = {
+  "sidebar-content": LayoutPanelLeftIcon,
+  "freeform-canvas": WorkflowIcon,
+  "focused-sheet": FileTextIcon,
 }
 
 type RecipeSummary = { at: string; group: string; title: string; summary: string; usedIn: string[] }
@@ -48,6 +58,7 @@ export default function Guide() {
           <WorkbenchTreeGroup key={group} label={group} storageKey={`guide.${group.toLowerCase()}`} count={items.length}>
             {items.map((item) => {
               const at = `/${item.id}`
+              const Icon = ICONS[item.id]
 
               return (
                 <WorkbenchTreeItem
@@ -55,7 +66,7 @@ export default function Guide() {
                   depth={1}
                   label={item.title}
                   active={selected?.at === at}
-                  icon={<LayoutPanelLeftIcon aria-hidden className="size-glyph shrink-0 opacity-75" />}
+                  icon={<Icon aria-hidden className="size-glyph shrink-0 opacity-75" />}
                   onClick={() => {
                     navigate(at)
                     sidebar.close()
