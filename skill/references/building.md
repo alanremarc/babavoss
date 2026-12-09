@@ -159,6 +159,8 @@ test("a book added is to-read, and the person sets its status on the page", asyn
 
 ## The page (`ui/index.tsx`)
 
+Read [ui.md](ui.md) for UI design principles (minimal review-first OOUX, narrow sidekick layouts, collapsible sidebars, and prescribed libraries for charts, canvases, and shaders).
+
 ```tsx
 import { BookOpenIcon } from "lucide-react"
 import { Button } from "babavoss/kit/index.ts"
@@ -177,12 +179,7 @@ export default function Books() {
 - **Actions & drawers:** `call(path, handle, args)` returns `{ outcome: "written", view }` or `{ outcome: "refused", reason }` (display any refusal reason). The shell provides each tab's drawer (actions, places, search, activity) and generates input forms automatically; export `drawers = { add: AddBook }` (`DrawerProps`) only when an action needs a custom form.
 - **Icon:** Export `icon` from `lucide-react` (bundled with `babavoss`). Replace the template placeholder.
 - **Concurrency belongs to the shell:** Never build locking indicators or turn banners in a surface — the shell handles optimistic concurrency (`--gen`) and live updates automatically.
-- **Design tokens & kit:** Build with `babavoss/kit/index.ts` and project shadcn components (`bunx shadcn@latest add NAME` in `.baba/`, imported via `@/components/ui/NAME`). Never hard-code colors or pixel text sizes:
-  - Colors: `background`/`foreground`, `muted`/`muted-foreground`, `card`, `popover`, `secondary`, `primary`, `accent`, `destructive`, `success`, `warning`, `info`, `border`, `input`, `ring`, `chart-1`…`chart-5`.
-  - Typography: `text-badge`, `text-meta`, `text-body`, `text-large`, and Tailwind `text-sm`+ for headings (always `rem`, never `px`).
-  - Chrome: `h-menubar`, `h-bar`, `h-row`, `size-icon`, `size-glyph`.
-- **Conventions:** Respect the person's preferences (`motion`, `scale`, `side`, `rail`, `mode`) via `useConventions()` or CSS variants (`motion-safe:`, `motion-reduce:`, `side-left:`, `side-right:`, `rail-top:`, `rail-bottom:`, `dark:`).
-- **Scoped CSS & libraries:** Add extra packages with `bun add NAME` in `.baba/`. Place surface-only styles in `ui/styles.css` (automatically `@scope`-wrapped to the surface's tabs — do not import it from `index.tsx`). Reference external package Tailwind classes with `@source "../../../node_modules/NAME";`.
+- **Extra packages & scoped styles:** Install libraries with `bun add NAME` in `.baba/`. Place surface-only styles in `ui/styles.css` (automatically `@scope`-wrapped to the surface's tabs — do not import it from `index.tsx`). See [ui.md](ui.md) for tokens, conventions, layouts, and recommended libraries.
 
 ## Allowed imports
 

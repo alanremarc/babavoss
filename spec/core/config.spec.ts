@@ -26,6 +26,7 @@ test("syncSkills copies skill files to both .claude/skills/baba and .agents/skil
   const project = realpathSync(mkdtempSync(join(tmpdir(), "baba-sync-")))
   const words = readFileSync(new URL("../../skill/SKILL.md", import.meta.url), "utf8")
   const building = readFileSync(new URL("../../skill/references/building.md", import.meta.url), "utf8")
+  const ui = readFileSync(new URL("../../skill/references/ui.md", import.meta.url), "utf8")
 
   dirs.push(project)
 
@@ -34,12 +35,15 @@ test("syncSkills copies skill files to both .claude/skills/baba and .agents/skil
   expect(written).toEqual([
     ".claude/skills/baba/SKILL.md",
     ".claude/skills/baba/references/building.md",
+    ".claude/skills/baba/references/ui.md",
     ".agents/skills/baba/SKILL.md",
     ".agents/skills/baba/references/building.md",
+    ".agents/skills/baba/references/ui.md",
   ])
   for (const dir of SKILL_DIRS) {
     expect(readFileSync(join(project, dir, "SKILL.md"), "utf8")).toBe(words)
     expect(readFileSync(join(project, dir, "references/building.md"), "utf8")).toBe(building)
+    expect(readFileSync(join(project, dir, "references/ui.md"), "utf8")).toBe(ui)
     expect(readdirSync(join(project, dir)).sort()).toEqual(["SKILL.md", "references"])
   }
   expect(existsSync(join(project, ".claude/settings.json"))).toBe(false)

@@ -45,6 +45,7 @@ test("init makes a minimal .baba/ package and syncs skill files with zero hook f
   for (const folder of FOLDERS) {
     expect(readFileSync(skill(folder, "baba"), "utf8")).toBe(readFileSync(join(checkout, "skill/SKILL.md"), "utf8"))
     expect(readFileSync(join(project, folder, "baba/references/building.md"), "utf8")).toBe(readFileSync(join(checkout, "skill/references/building.md"), "utf8"))
+    expect(readFileSync(join(project, folder, "baba/references/ui.md"), "utf8")).toBe(readFileSync(join(checkout, "skill/references/ui.md"), "utf8"))
   }
   expect(existsSync(join(project, ".claude/settings.json"))).toBe(false)
   expect(existsSync(join(project, ".codex/hooks.json"))).toBe(false)
