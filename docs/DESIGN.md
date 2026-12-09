@@ -135,9 +135,10 @@ Pull-based diffs, per-tab generation CAS, zero hooks.
 baba       The host command (`bunx babavoss` or global `baba`): `open <name-or-path>`, `new <name> [--global]`,
            `/`, `--gen N PATH HANDLE`, `wait`, `restart`, `sleep`, `-e`, `help`. Once awake, prints the fast
            cached command path for low-latency repeat calls in the session.
-wake       Every request wakes the session runtime with a strength: agent commands and person actions strongly
-           (30 min); a visible page with an open stream keeps it awake while watched. It sleeps, state kept,
-           once the furthest lease expires and nothing runs, or immediately on `sleep`.
+wake       Every request wakes the session runtime with a strength: agent commands and person actions (including
+           proxied surface and settings mutations) strongly (30 min); any connected browser SSE stream keeps it
+           awake indefinitely, with a short grace on disconnect so reloads never drop it. It sleeps, state kept,
+           once no stream is connected, the furthest lease expires, and nothing runs, or immediately on `sleep`.
 ```
 
 ### A skill with a surface
