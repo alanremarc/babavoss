@@ -58,7 +58,7 @@ function Binding({
   cancel: () => void
 }) {
   const [recording, setRecording] = useState(false)
-  const label = isCommand(row.command) ? row.command.charAt(0).toUpperCase() + row.command.slice(1) : row.command
+  const label = isCommand(row.command) ? COMMANDS[row.command].label : row.command
 
   return (
     <div className="flex flex-col py-1">

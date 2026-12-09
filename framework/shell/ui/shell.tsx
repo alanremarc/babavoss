@@ -12,7 +12,7 @@ import { named, type SurfaceEntry } from "./home.ts"
 import * as settingsPage from "../settings/ui/index.tsx"
 import { useSettings } from "./appearance.ts"
 import { choiceIn, nameOf, numbersOf, type Rail as Placed } from "../settings/src/settings.ts"
-import { useShortcuts } from "./shortcuts.ts"
+import { ALLOW_SHORTCUTS_MARK, useShortcuts } from "./shortcuts.ts"
 import { ChangesContext, ConventionsContext, Ready, ServicesContext, TabProvider, tabCache, type ShellServices } from "./tab.tsx"
 import { boot, booted, servedAs } from "./boot.ts"
 import { Overlay, PointedAlert, RefusedAlert, StatusAlert, useSaid, type Connected } from "./connection.tsx"
@@ -351,6 +351,10 @@ export function Shell({ surfaces: project }: { surfaces: Registry }) {
   useShortcuts(settings.keys, {
     next: () => go(cycled(order, active, 1) ?? HOME),
     previous: () => go(cycled(order, active, -1) ?? HOME),
+    newTab: () => {
+      go(HOME)
+      document.querySelector<HTMLElement>(`[${ALLOW_SHORTCUTS_MARK}]`)?.focus()
+    },
   })
 
   const homeTabs = newest.map((row) => {

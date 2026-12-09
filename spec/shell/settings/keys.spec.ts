@@ -14,8 +14,8 @@ const press = (code: string, held: Partial<Pressed> = {}): Pressed => ({
 })
 
 describe("the shortcuts", () => {
-  it("bind the next tab to mod+k and the previous to mod+j", () => {
-    expect(bindings({})).toEqual({ next: "mod+k", previous: "mod+j" })
+  it("bind the next tab to mod+k, the previous to mod+j, and new tab to mod+p", () => {
+    expect(bindings({})).toEqual({ next: "mod+k", previous: "mod+j", newTab: "mod+p" })
     expect(Object.values(COMMANDS).every((c) => c.does.length > 0)).toBe(true)
   })
 
@@ -50,6 +50,8 @@ describe("the shortcuts", () => {
   it("match a key pressed to its command, by the person's bindings over the defaults", () => {
     expect(commandOf(press("KeyJ", { ctrlKey: true }), {}, false)).toBe("previous")
     expect(commandOf(press("KeyK", { metaKey: true }), {}, true)).toBe("next")
+    expect(commandOf(press("KeyP", { metaKey: true }), {}, true)).toBe("newTab")
+    expect(commandOf(press("KeyP", { ctrlKey: true }), {}, false)).toBe("newTab")
     expect(commandOf(press("KeyK", { ctrlKey: true }), {}, true)).toBeUndefined()
     expect(commandOf(press("KeyK", { metaKey: true }), { next: "mod+shift+h" }, true)).toBeUndefined()
     expect(commandOf(press("KeyH", { metaKey: true, shiftKey: true }), { next: "mod+shift+h" }, true)).toBe("next")

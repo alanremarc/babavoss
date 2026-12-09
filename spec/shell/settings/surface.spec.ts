@@ -34,7 +34,7 @@ describe("the settings", () => {
     })
     expect(agent.offered("/appearance")).toEqual(["mode", "theme", "dynamic", "same", "rail", "motion", "scale", "side"])
     expect(agent.offered("/shortcuts")).toEqual(["bind", "reset"])
-    expect(agent.sees("/shortcuts")).toMatchObject({ commands: [{ command: "next", keys: "mod+k", does: expect.any(String) }, {}] })
+    expect(agent.sees("/shortcuts")).toMatchObject({ commands: [{ command: "next", keys: "mod+k", does: expect.any(String) }, {}, { command: "newTab", keys: "mod+p" }] })
     expect(agent.sees("/about")).toMatchObject({ title: "About", version: expect.stringMatching(/^\d+\.\d+\.\d+$/) })
   })
 
@@ -153,7 +153,7 @@ describe("the settings", () => {
       reason: "mod+j is bound to previous already: bind previous to other keys first, or choose others",
     })
     expect(await agent.call("/shortcuts", "bind", { command: "next", keys: "h" })).toMatchObject({ outcome: "refused", reason: expect.stringContaining("types text") })
-    expect(await agent.call("/shortcuts", "bind", { command: "jump", keys: "mod+x" })).toMatchObject({ outcome: "refused", reason: 'bind: command must be one of next, previous, not "jump"' })
+    expect(await agent.call("/shortcuts", "bind", { command: "jump", keys: "mod+x" })).toMatchObject({ outcome: "refused", reason: 'bind: command must be one of next, previous, newTab, not "jump"' })
   })
 
   it("reset one command, or all, to the defaults, unless a default is taken meanwhile", async () => {
@@ -163,7 +163,7 @@ describe("the settings", () => {
     await agent.call("/shortcuts", "bind", { command: "previous", keys: "mod+k" })
     expect(await agent.call("/shortcuts", "reset", { command: "next" })).toMatchObject({ outcome: "refused", reason: expect.stringContaining("bound to previous now") })
     expect(await agent.call("/shortcuts", "reset", { command: "all" })).toMatchObject({ outcome: "written" })
-    expect(agent.sees("/shortcuts")).toMatchObject({ commands: [{ command: "next", keys: "mod+k" }, { command: "previous", keys: "mod+j" }] })
+    expect(agent.sees("/shortcuts")).toMatchObject({ commands: [{ command: "next", keys: "mod+k" }, { command: "previous", keys: "mod+j" }, { command: "newTab", keys: "mod+p" }] })
   })
 
   it("follow the file: what it says when read is what the tab says, but never over a change of the tab's own not yet written", async () => {

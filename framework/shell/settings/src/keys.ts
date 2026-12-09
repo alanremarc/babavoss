@@ -4,8 +4,9 @@
 // Pure, for the settings surface and the page alike.
 
 export const COMMANDS = {
-  next: { does: "go to the next tab along the rail, as it stands on screen, round from the last", keys: "mod+k" },
-  previous: { does: "go to the previous tab along the rail, as it stands on screen, round from the first", keys: "mod+j" },
+  next: { label: "Next tab", does: "go to the next tab along the rail, as it stands on screen, round from the last", keys: "mod+k" },
+  previous: { label: "Previous tab", does: "go to the previous tab along the rail, as it stands on screen, round from the first", keys: "mod+j" },
+  newTab: { label: "New tab", does: "open the new tab launcher to switch to or open a surface", keys: "mod+p" },
 } as const
 
 export type CommandId = keyof typeof COMMANDS

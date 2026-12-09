@@ -2,7 +2,7 @@
 // broken mark, and shortcuts yielding to text inputs and binding recorders.
 import { describe, expect, it } from "bun:test"
 import { cycled, markOf, newestFirst, onScreen, openOrder, standing, stepOf, successor } from "../../framework/shell/ui/rail.ts"
-import { yields, RECORDING_MARK, type Focused } from "../../framework/shell/ui/shortcuts.ts"
+import { ALLOW_SHORTCUTS_MARK, RECORDING_MARK, yields, type Focused } from "../../framework/shell/ui/shortcuts.ts"
 
 const tab = (n: number) => ({ at: `/tabs/${n}`, n })
 
@@ -56,11 +56,13 @@ describe("a tab's mark", () => {
 describe("the shortcuts", () => {
   const focused = (tagName: string, more: Partial<Focused> = {}, marks: string[] = []): Focused => ({ tagName, marked: (m) => marks.includes(m), ...more })
 
-  it("work from anywhere except text fields and active binding recorders", () => {
+  it("work from anywhere except text fields (unless marked to allow shortcuts) and active binding recorders", () => {
     expect(yields(undefined)).toBe(false)
     expect(yields(focused("BUTTON"))).toBe(false)
     expect(yields(focused("INPUT", { type: "checkbox" }))).toBe(false)
     expect(yields(focused("INPUT", { type: "text" }))).toBe(true)
+    expect(yields(focused("INPUT", { type: "text" }, [ALLOW_SHORTCUTS_MARK]))).toBe(false)
+    expect(yields(focused("INPUT", { type: "text" }, [ALLOW_SHORTCUTS_MARK, RECORDING_MARK]))).toBe(true)
     expect(yields(focused("TEXTAREA"))).toBe(true)
     expect(yields(focused("DIV", { isContentEditable: true }))).toBe(true)
     expect(yields(focused("BUTTON", {}, [RECORDING_MARK]))).toBe(true)

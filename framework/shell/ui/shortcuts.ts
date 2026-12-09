@@ -10,15 +10,19 @@ export const mac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(na
 /** What marks an element recording a binding, which takes every key. */
 export const RECORDING_MARK = "data-recording-keys"
 
+/** What marks a text input (such as the new-tab palette search box) that still allows shell shortcuts to fire. */
+export const ALLOW_SHORTCUTS_MARK = "data-allow-shortcuts"
+
 /** What a focused element is, as much as tells whether its keys are its own. */
 export type Focused = { tagName: string; type?: string; isContentEditable?: boolean; marked: (name: string) => boolean }
 
 const TYPELESS = new Set(["button", "checkbox", "radio", "submit", "reset", "range", "color", "file", "image"])
 
-/** Whether the shortcuts give way to what has focus: a field that takes text, or a recording. */
+/** Whether the shortcuts give way to what has focus: a field that takes text (unless marked to allow shortcuts), or a recording. */
 export function yields(focused: Focused | undefined): boolean {
   if (!focused) return false
   if (focused.marked(RECORDING_MARK)) return true
+  if (focused.marked(ALLOW_SHORTCUTS_MARK)) return false
 
   const tag = focused.tagName.toUpperCase()
 

@@ -6,6 +6,7 @@ import { BoxIcon, CornerDownLeftIcon, SearchIcon, XIcon } from "lucide-react"
 import { cn } from "../../kit/cn.ts"
 import { filterIcons, iconsOf, openOf, stepEnabled, type HomeProps } from "./home.ts"
 import { MARK } from "./rail.ts"
+import { ALLOW_SHORTCUTS_MARK } from "./shortcuts.ts"
 
 /** Minimal centered command-palette launcher for opening or jumping to project surfaces. */
 export function Desktop({ title, notice, surfaces, tabs, foot, autoFocus = true }: HomeProps) {
@@ -74,6 +75,7 @@ export function Desktop({ title, notice, surfaces, tabs, foot, autoFocus = true 
             aria-autocomplete="list"
             aria-controls="home-surface-list"
             aria-activedescendant={active >= 0 ? `home-surface-${items[active]!.surface.name}` : undefined}
+            {...{ [ALLOW_SHORTCUTS_MARK]: "" }}
             className="min-w-0 flex-1 bg-transparent text-body text-foreground placeholder:text-muted-foreground focus:outline-none"
           />
           {query && (
