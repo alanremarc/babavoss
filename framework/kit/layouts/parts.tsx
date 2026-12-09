@@ -696,7 +696,7 @@ export function WorkbenchCanvas({
         <aside
           aria-label={panelLabel}
           className={cn(
-            "absolute top-13 bottom-14 z-30 flex w-64 max-w-[calc(100%-1.5rem)] flex-col overflow-hidden rounded-lg border bg-popover/95 shadow-md backdrop-blur-xs",
+            "absolute top-13 bottom-14 z-30 flex w-68 max-w-[calc(100%-1.5rem)] flex-col overflow-hidden rounded-lg border bg-popover shadow-sm",
             side === "right" ? "right-3" : "left-3",
           )}
         >

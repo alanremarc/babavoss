@@ -1,8 +1,10 @@
 // Interactive live specimen of the Freeform Canvas screen recipe: pan/zoom node graph on a 100% full-bleed stage,
-// bottom-center floating icon toolbar, top identity pill with dynamic node-URI 2-click copy, and a collapsible
-// floating Outline / Inspector card respecting left/right placement.
+// selection-aware bottom-center floating icon toolbar, top identity pill with dynamic node-URI 2-click copy, and a
+// pro-grade collapsible floating Inspector / Outline panel demonstrating 3-state adaptation (canvas / single /
+// Shift+Click multi-select with Mixed states), scrubbable numeric fields, and + optional properties.
 import { useRef, useState, type PointerEvent, type WheelEvent } from "react"
 import {
+  CopyPlusIcon,
   Grid3x3Icon,
   HandIcon,
   LayersIcon,
@@ -13,6 +15,7 @@ import {
   PanelRightIcon,
   SlidersHorizontalIcon,
   SmartphoneIcon,
+  Trash2Icon,
 } from "lucide-react"
 import {
   Button,
@@ -29,84 +32,217 @@ import {
   useSidebar,
 } from "babavoss/kit/index.ts"
 import { useConventions } from "babavoss/shell/ui/index.tsx"
+import { GraphInspector, STATUS_DOT, type CanvasPrefs, type GraphEdge, type GraphNode } from "./inspector.tsx"
 
-type NodeItem = {
-  id: string
-  group: "edge" | "core"
-  title: string
-  kind: string
-  x: number
-  y: number
-  status: "live" | "idle"
-  note: string
-}
-
-const INITIAL_NODES: readonly NodeItem[] = [
-  { id: "gateway", group: "edge", title: "Gateway", kind: "http", x: 60, y: 120, status: "live", note: "Routes incoming requests and enforces rate limits." },
-  { id: "auth", group: "edge", title: "Auth", kind: "token", x: 240, y: 56, status: "live", note: "Verifies session tokens before handing off to runtime." },
-  { id: "runtime", group: "core", title: "Runtime", kind: "actor", x: 240, y: 184, status: "live", note: "Serializes surface updates and generation CAS." },
-  { id: "store", group: "core", title: "Prefs Store", kind: "disk", x: 430, y: 120, status: "idle", note: "Atomic JSON cache shared across git worktrees." },
+const INITIAL_NODES: readonly GraphNode[] = [
+  {
+    id: "gateway",
+    group: "edge",
+    title: "Gateway",
+    kind: "http",
+    status: "live",
+    x: 40,
+    y: 120,
+    w: 136,
+    timeoutMs: 1500,
+    retries: 2,
+    concurrency: 8,
+    batchMs: 0,
+    optional: { rateLimit: "240" },
+  },
+  {
+    id: "auth",
+    group: "edge",
+    title: "Auth",
+    kind: "token",
+    status: "live",
+    x: 220,
+    y: 48,
+    w: 136,
+    timeoutMs: 800,
+    retries: 1,
+    concurrency: 8,
+    batchMs: 0,
+    optional: {},
+  },
+  {
+    id: "runtime",
+    group: "core",
+    title: "Runtime",
+    kind: "actor",
+    status: "live",
+    x: 220,
+    y: 184,
+    w: 148,
+    timeoutMs: 1000,
+    retries: 0,
+    concurrency: 16,
+    batchMs: 15,
+    optional: { note: "Serializes writes via generation CAS" },
+  },
+  {
+    id: "store",
+    group: "core",
+    title: "Prefs Store",
+    kind: "disk",
+    status: "idle",
+    x: 420,
+    y: 120,
+    w: 144,
+    timeoutMs: 500,
+    retries: 0,
+    concurrency: 4,
+    batchMs: 150,
+    optional: {},
+  },
 ]
 
-const EDGES: readonly { from: string; to: string }[] = [
+const INITIAL_EDGES: readonly GraphEdge[] = [
   { from: "gateway", to: "auth" },
   { from: "gateway", to: "runtime" },
   { from: "auth", to: "runtime" },
   { from: "runtime", to: "store" },
 ]
 
-const NODE_W = 136
 const NODE_H = 54
+
+const cloneNodes = () => INITIAL_NODES.map((n) => ({ ...n, optional: { ...n.optional } }))
 
 export function FreeformCanvasRecipe() {
   const { side: preferredSide } = useConventions()
   const [viewport, setViewport] = useState<"wide" | "narrow">("wide")
   const [side, setSide] = useState<"left" | "right">(preferredSide)
   const [tool, setTool] = useState<"select" | "pan">("select")
-  const [grid, setGrid] = useState(true)
-  const [panelTab, setPanelTab] = useState<"outline" | "inspector">("outline")
-  const [nodes, setNodes] = useState<NodeItem[]>(() => INITIAL_NODES.map((n) => ({ ...n })))
-  const [selectedId, setSelectedId] = useState<string | undefined>("runtime")
-  const [pan, setPan] = useState({ x: 32, y: 36 })
+  const [canvasPrefs, setCanvasPrefs] = useState<CanvasPrefs>({ grid: true, snap: false, gridSize: 20 })
+  const [panelTab, setPanelTab] = useState<"outline" | "inspector">("inspector")
+  const [nodes, setNodes] = useState<GraphNode[]>(cloneNodes)
+  const [edges, setEdges] = useState<GraphEdge[]>(() => INITIAL_EDGES.map((e) => ({ ...e })))
+  const [selectedIds, setSelectedIds] = useState<string[]>(["runtime"])
+  const [pan, setPan] = useState({ x: 24, y: 36 })
   const [zoom, setZoom] = useState(1)
   const panel = useSidebar(undefined, 640, true)
   const dragRef = useRef<
     | { kind: "pan"; startX: number; startY: number; originX: number; originY: number }
-    | { kind: "node"; id: string; startX: number; startY: number; originX: number; originY: number }
+    | { kind: "nodes"; startX: number; startY: number; origins: { id: string; x: number; y: number }[] }
     | null
   >(null)
 
-  const selected = nodes.find((n) => n.id === selectedId)
-  const activeUri = selected ? `/graph/nodes/${selected.id}` : "/graph"
+  const single = selectedIds.length === 1 ? nodes.find((n) => n.id === selectedIds[0]) : undefined
+  const activeUri = single ? `/graph/nodes/${single.id}` : "/graph"
+  const snapCoord = (v: number) => (canvasPrefs.snap ? Math.round(v / canvasPrefs.gridSize) * canvasPrefs.gridSize : Math.round(v))
+
   const resetView = () => {
-    setPan({ x: 32, y: 36 })
+    setPan({ x: 24, y: 36 })
     setZoom(1)
   }
-  const focusNode = (node: NodeItem) => {
-    setSelectedId(node.id)
+
+  const resetLayout = () => {
+    setNodes(cloneNodes())
+    setEdges(INITIAL_EDGES.map((e) => ({ ...e })))
+    setSelectedIds(["runtime"])
+    resetView()
+  }
+
+  const focusNode = (id: string) => {
+    const node = nodes.find((n) => n.id === id)
+
+    if (!node) return
+    setSelectedIds([node.id])
+    setPanelTab("inspector")
     setPan({ x: Math.round(160 - node.x * zoom), y: Math.round(120 - node.y * zoom) })
     panel.close()
+  }
+
+  const updateNodes = (ids: readonly string[], updater: (node: GraphNode) => GraphNode) => {
+    setNodes((list) => list.map((n) => (ids.includes(n.id) ? updater(n) : n)))
+  }
+
+  const alignSelected = (mode: "left" | "centerX" | "top" | "distributeX") => {
+    const picked = nodes.filter((n) => selectedIds.includes(n.id))
+
+    if (picked.length < 2) return
+    if (mode === "left") {
+      const minX = Math.min(...picked.map((n) => n.x))
+
+      updateNodes(selectedIds, (n) => ({ ...n, x: minX }))
+    } else if (mode === "centerX") {
+      const avg = Math.round(picked.reduce((sum, n) => sum + n.x + n.w / 2, 0) / picked.length)
+
+      updateNodes(selectedIds, (n) => ({ ...n, x: Math.round(avg - n.w / 2) }))
+    } else if (mode === "top") {
+      const minY = Math.min(...picked.map((n) => n.y))
+
+      updateNodes(selectedIds, (n) => ({ ...n, y: minY }))
+    } else {
+      const sorted = [...picked].sort((a, b) => a.x - b.x)
+      const first = sorted[0]!.x
+      const last = sorted.at(-1)!.x
+      const step = sorted.length > 2 ? (last - first) / (sorted.length - 1) : 180
+      const targets = new Map(sorted.map((n, i) => [n.id, Math.round(first + i * step)]))
+
+      updateNodes(selectedIds, (n) => ({ ...n, x: targets.get(n.id) ?? n.x }))
+    }
+  }
+
+  const duplicateSelected = () => {
+    const picked = nodes.filter((n) => selectedIds.includes(n.id))
+
+    if (!picked.length) return
+
+    const copies = picked.map((n) => ({
+      ...n,
+      id: `${n.id}-${Date.now().toString(36).slice(-3)}`,
+      title: `${n.title} copy`,
+      x: n.x + 28,
+      y: n.y + 28,
+      optional: { ...n.optional },
+    }))
+
+    setNodes((list) => [...list, ...copies])
+    setSelectedIds(copies.map((c) => c.id))
+  }
+
+  const deleteSelected = () => {
+    if (!selectedIds.length) return
+    setNodes((list) => list.filter((n) => !selectedIds.includes(n.id)))
+    setEdges((list) => list.filter((e) => !selectedIds.includes(e.from) && !selectedIds.includes(e.to)))
+    setSelectedIds([])
   }
 
   const onStageDown = (event: PointerEvent<HTMLDivElement>) => {
     if (event.button !== 0) return
     event.currentTarget.setPointerCapture(event.pointerId)
     dragRef.current = { kind: "pan", startX: event.clientX, startY: event.clientY, originX: pan.x, originY: pan.y }
-    if (tool === "select") setSelectedId(undefined)
+    if (tool === "select" && !event.shiftKey) setSelectedIds([])
   }
 
-  const onNodeDown = (node: NodeItem) => (event: PointerEvent<HTMLButtonElement>) => {
+  const onNodeDown = (node: GraphNode) => (event: PointerEvent<HTMLButtonElement>) => {
     event.stopPropagation()
     if (event.button !== 0) return
-    setSelectedId(node.id)
+
+    let nextSelected: string[]
+
+    if (event.shiftKey) {
+      nextSelected = selectedIds.includes(node.id) ? selectedIds.filter((id) => id !== node.id) : [...selectedIds, node.id]
+      setSelectedIds(nextSelected)
+    } else {
+      nextSelected = selectedIds.includes(node.id) ? selectedIds : [node.id]
+      setSelectedIds(nextSelected)
+    }
     setPanelTab("inspector")
+
     if (tool === "pan") {
       event.currentTarget.setPointerCapture(event.pointerId)
       dragRef.current = { kind: "pan", startX: event.clientX, startY: event.clientY, originX: pan.x, originY: pan.y }
       return
     }
     event.currentTarget.setPointerCapture(event.pointerId)
-    dragRef.current = { kind: "node", id: node.id, startX: event.clientX, startY: event.clientY, originX: node.x, originY: node.y }
+    dragRef.current = {
+      kind: "nodes",
+      startX: event.clientX,
+      startY: event.clientY,
+      origins: nodes.filter((n) => nextSelected.includes(n.id)).map((n) => ({ id: n.id, x: n.x, y: n.y })),
+    }
   }
 
   const onMove = (event: PointerEvent<HTMLElement>) => {
@@ -120,8 +256,14 @@ export function FreeformCanvasRecipe() {
     if (drag.kind === "pan") {
       setPan({ x: Math.round(drag.originX + dx), y: Math.round(drag.originY + dy) })
     } else {
+      const originById = new Map(drag.origins.map((o) => [o.id, o]))
+
       setNodes((list) =>
-        list.map((n) => (n.id === drag.id ? { ...n, x: Math.round(drag.originX + dx / zoom), y: Math.round(drag.originY + dy / zoom) } : n)),
+        list.map((n) => {
+          const origin = originById.get(n.id)
+
+          return origin ? { ...n, x: snapCoord(origin.x + dx / zoom), y: snapCoord(origin.y + dy / zoom) } : n
+        }),
       )
     }
   }
@@ -149,42 +291,27 @@ export function FreeformCanvasRecipe() {
                   depth={1}
                   label={node.title}
                   meta={node.kind}
-                  active={node.id === selectedId}
-                  onClick={() => focusNode(node)}
+                  active={selectedIds.includes(node.id)}
+                  onClick={() => focusNode(node.id)}
                 />
               ))}
             </WorkbenchTreeGroup>
           )
         })}
       </WorkbenchTree>
-    ) : selected ? (
-      <div className="flex flex-col gap-3 p-3">
-        <div className="flex items-center justify-between gap-2">
-          <span className="text-body font-semibold text-foreground">{selected.title}</span>
-          <span className="font-mono text-meta text-muted-foreground">{selected.kind}</span>
-        </div>
-        <p className="text-meta text-muted-foreground">{selected.note}</p>
-        <div className="divide-y divide-border/60 border-t border-b text-meta">
-          <div className="flex items-center justify-between py-1.5">
-            <span className="text-muted-foreground">Status</span>
-            <span className="font-mono text-foreground">{selected.status}</span>
-          </div>
-          <div className="flex items-center justify-between py-1.5">
-            <span className="text-muted-foreground">Position</span>
-            <span className="font-mono text-foreground tabular-nums">
-              {selected.x}, {selected.y}
-            </span>
-          </div>
-          <div className="flex items-center justify-between py-1.5">
-            <span className="text-muted-foreground">Links</span>
-            <span className="font-mono text-foreground tabular-nums">
-              {EDGES.filter((e) => e.from === selected.id || e.to === selected.id).length}
-            </span>
-          </div>
-        </div>
-      </div>
     ) : (
-      <p className="p-3 text-meta text-muted-foreground">Select a node on the canvas to inspect it, or switch to Outline to jump to one.</p>
+      <GraphInspector
+        nodes={nodes}
+        defaults={INITIAL_NODES}
+        edges={edges}
+        selectedIds={selectedIds}
+        canvasPrefs={canvasPrefs}
+        onUpdateCanvas={(patch) => setCanvasPrefs((prev) => ({ ...prev, ...patch }))}
+        onResetLayout={resetLayout}
+        onUpdateNodes={updateNodes}
+        onAlign={alignSelected}
+        onFocusNode={focusNode}
+      />
     )
 
   return (
@@ -232,20 +359,22 @@ export function FreeformCanvasRecipe() {
             side={side}
             identity={
               <>
-                {selected ? (
+                {single ? (
                   <>
                     <button
                       type="button"
                       className="min-w-0 truncate rounded-sm px-1 text-meta text-muted-foreground hover:text-foreground"
-                      onClick={() => setSelectedId(undefined)}
+                      onClick={() => setSelectedIds([])}
                     >
                       System Graph
                     </button>
                     <span aria-hidden className="text-meta text-muted-foreground/50">/</span>
-                    <span className="min-w-0 truncate px-1 text-body font-semibold">{selected.title}</span>
+                    <span className="min-w-0 truncate px-1 text-body font-semibold">{single.title}</span>
                   </>
                 ) : (
-                  <span className="min-w-0 truncate px-1 text-body font-semibold">System Graph</span>
+                  <span className="min-w-0 truncate px-1 text-body font-semibold">
+                    System Graph{selectedIds.length > 1 ? ` (${selectedIds.length})` : ""}
+                  </span>
                 )}
                 <WorkbenchAddress uri={activeUri} />
               </>
@@ -256,8 +385,8 @@ export function FreeformCanvasRecipe() {
               <WorkbenchSegments
                 label="Panel view"
                 options={[
-                  { id: "outline", label: "Outline", icon: <LayersIcon aria-hidden /> },
                   { id: "inspector", label: "Inspector", icon: <SlidersHorizontalIcon aria-hidden /> },
+                  { id: "outline", label: "Outline", icon: <LayersIcon aria-hidden /> },
                 ]}
                 value={panelTab}
                 set={setPanelTab}
@@ -269,7 +398,7 @@ export function FreeformCanvasRecipe() {
                 <WorkbenchSegments
                   label="Canvas tool"
                   options={[
-                    { id: "select", label: "Select & move nodes", icon: <MousePointer2Icon aria-hidden /> },
+                    { id: "select", label: "Select & move (Shift+Click for multi)", icon: <MousePointer2Icon aria-hidden /> },
                     { id: "pan", label: "Pan canvas", icon: <HandIcon aria-hidden /> },
                   ]}
                   value={tool}
@@ -278,11 +407,17 @@ export function FreeformCanvasRecipe() {
                 <span aria-hidden className="h-3.5 w-px bg-border" />
                 <Tooltip>
                   <TooltipTrigger asChild>
-                    <Button variant={grid ? "secondary" : "ghost"} size="icon-sm" aria-pressed={grid} aria-label="Toggle grid" onClick={() => setGrid((v) => !v)}>
+                    <Button
+                      variant={canvasPrefs.grid ? "secondary" : "ghost"}
+                      size="icon-sm"
+                      aria-pressed={canvasPrefs.grid}
+                      aria-label="Toggle grid"
+                      onClick={() => setCanvasPrefs((p) => ({ ...p, grid: !p.grid }))}
+                    >
                       <Grid3x3Icon />
                     </Button>
                   </TooltipTrigger>
-                  <TooltipContent>{grid ? "Hide dot grid" : "Show dot grid"}</TooltipContent>
+                  <TooltipContent>{canvasPrefs.grid ? "Hide dot grid" : "Show dot grid"}</TooltipContent>
                 </Tooltip>
                 <Tooltip>
                   <TooltipTrigger asChild>
@@ -292,6 +427,27 @@ export function FreeformCanvasRecipe() {
                   </TooltipTrigger>
                   <TooltipContent>Fit / reset view</TooltipContent>
                 </Tooltip>
+                {selectedIds.length > 0 && (
+                  <>
+                    <span aria-hidden className="h-3.5 w-px bg-border" />
+                    <Tooltip>
+                      <TooltipTrigger asChild>
+                        <Button variant="ghost" size="icon-sm" aria-label="Duplicate selected" onClick={duplicateSelected}>
+                          <CopyPlusIcon />
+                        </Button>
+                      </TooltipTrigger>
+                      <TooltipContent>Duplicate selected</TooltipContent>
+                    </Tooltip>
+                    <Tooltip>
+                      <TooltipTrigger asChild>
+                        <Button variant="ghost" size="icon-sm" aria-label="Delete selected" onClick={deleteSelected}>
+                          <Trash2Icon />
+                        </Button>
+                      </TooltipTrigger>
+                      <TooltipContent>Delete selected</TooltipContent>
+                    </Tooltip>
+                  </>
+                )}
               </>
             }
             hud={
@@ -310,10 +466,10 @@ export function FreeformCanvasRecipe() {
                 tool === "pan" ? "cursor-grab active:cursor-grabbing" : "cursor-default",
               )}
               style={
-                grid
+                canvasPrefs.grid
                   ? {
                       backgroundImage: "radial-gradient(circle, var(--border) 1px, transparent 1px)",
-                      backgroundSize: `${Math.round(20 * zoom)}px ${Math.round(20 * zoom)}px`,
+                      backgroundSize: `${Math.round(canvasPrefs.gridSize * zoom)}px ${Math.round(canvasPrefs.gridSize * zoom)}px`,
                       backgroundPosition: `${pan.x}px ${pan.y}px`,
                     }
                   : undefined
@@ -324,18 +480,18 @@ export function FreeformCanvasRecipe() {
                 style={{ transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})` }}
               >
                 <svg aria-hidden className="pointer-events-none overflow-visible" width="1" height="1">
-                  {EDGES.map((edge) => {
+                  {edges.map((edge) => {
                     const from = nodes.find((n) => n.id === edge.from)
                     const to = nodes.find((n) => n.id === edge.to)
 
                     if (!from || !to) return null
 
-                    const x1 = from.x + NODE_W
+                    const x1 = from.x + from.w
                     const y1 = from.y + NODE_H / 2
                     const x2 = to.x
                     const y2 = to.y + NODE_H / 2
                     const mid = (x1 + x2) / 2
-                    const hot = selectedId === from.id || selectedId === to.id
+                    const hot = selectedIds.includes(from.id) || selectedIds.includes(to.id)
 
                     return (
                       <path
@@ -349,7 +505,7 @@ export function FreeformCanvasRecipe() {
                   })}
                 </svg>
                 {nodes.map((node) => {
-                  const active = node.id === selectedId
+                  const active = selectedIds.includes(node.id)
 
                   return (
                     <button
@@ -358,7 +514,7 @@ export function FreeformCanvasRecipe() {
                       onPointerDown={onNodeDown(node)}
                       onPointerMove={onMove}
                       onPointerUp={onUp}
-                      style={{ left: node.x, top: node.y, width: NODE_W, height: NODE_H }}
+                      style={{ left: node.x, top: node.y, width: node.w, height: NODE_H }}
                       className={cn(
                         "absolute flex flex-col justify-center gap-0.5 rounded-lg border px-3 text-start transition-colors outline-none",
                         active
@@ -368,12 +524,12 @@ export function FreeformCanvasRecipe() {
                     >
                       <span className="flex items-center justify-between gap-2">
                         <span className="truncate text-body font-medium">{node.title}</span>
-                        <span
-                          aria-hidden
-                          className={cn("size-1.5 shrink-0 rounded-full", node.status === "live" ? "bg-success" : "bg-muted-foreground/40")}
-                        />
+                        <span aria-hidden className={cn("size-1.5 shrink-0 rounded-full", STATUS_DOT[node.status])} />
                       </span>
-                      <span className="font-mono text-meta text-muted-foreground">{node.kind}</span>
+                      <span className="flex items-center justify-between gap-2 font-mono text-meta text-muted-foreground tabular-nums">
+                        <span>{node.kind}</span>
+                        <span>{node.group === "edge" ? `${node.timeoutMs}ms` : `${node.concurrency}w`}</span>
+                      </span>
                     </button>
                   )
                 })}

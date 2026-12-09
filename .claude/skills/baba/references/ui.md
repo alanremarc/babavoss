@@ -91,8 +91,12 @@ For editors, node graphs, diagrams, shaders, or boards with non-linear relations
 
 - **100% full-bleed stage:** Fill the entire tab with the pan/zoom canvas; opening or closing floating panels never resizes or reflows the stage underneath.
 - **Floating top identity pill:** Board title (or clickable sub-graph breadcrumb) + compact 2-click `<WorkbenchAddress />` dynamically targeting the **selected node/object's URI** when one is selected.
-- **Bottom-center floating toolbar:** One compact floating pill of Lucide icon buttons / segments with `Tooltip`s (Select/Pan, grid, parameter `Popover`s, fit-to-view) pinned at `bottom-center`.
-- **Collapsible floating sidebar / inspector:** Inset rounded card hovering over the canvas on `useConventions().side` (`left` or `right`), switching between an Outline and a contextual Inspector; starts collapsed below `640px` (`Escape`/backdrop dismiss) and persists in `prefs.json`.
+- **Bottom-center floating toolbar:** One compact floating pill of Lucide icon buttons / segments with `Tooltip`s (`Select`/`Pan`, grid, fit-to-view) that reveals contextual selection actions (e.g. `Duplicate`, `Delete`) only when objects are selected.
+- **Opaque floating inspector / outline:** Solid `bg-popover` rounded card (never translucent glass that bleeds panning motion into peripheral vision) hovering on `useConventions().side`, switching between Outline and Inspector, collapsing below `640px` (`Escape`/backdrop dismiss) and persisting in `prefs.json`.
+- **Inspector craft (3 states + scrubbers + `+` optional fields):**
+  - **0 selected:** Show canvas/document settings (grid, snap, reset) — never a dead empty box.
+  - **1 selected:** Show identity & status inline popovers, compact 2-column **scrubbable numeric fields** (`cursor-ew-resize` drag on label, `Shift` = 10×, `↑`/`↓`, `Enter`/`Escape`), **type-specific** collapsible sections only, and Level-2 optional attributes tucked behind a `+` button with hover-revealed **Reset** / **Remove**.
+  - **2+ selected:** Surface multi-select alignment tools and show honest **`Mixed`** placeholders wherever values differ (editing overwrites all selected).
 
 ### Canonical screen recipes & scrolling
 

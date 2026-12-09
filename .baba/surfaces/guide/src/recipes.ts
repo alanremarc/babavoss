@@ -62,11 +62,11 @@ export const RECIPES = [
       },
       {
         name: "Floating toolbar (bottom-center)",
-        role: "Compact Lucide icon controls with tooltips (mode tools, parameter popovers, view/grid switches, fit-to-view) kept in one floating pill along the bottom edge.",
+        role: "Compact Lucide icon controls with tooltips (Select/Pan, grid, fit-to-view) that surface contextual selection actions (Duplicate, Delete) only when objects are selected.",
       },
       {
-        name: "Floating sidebar / inspector",
-        role: "Inset rounded card hovering over the canvas on the person's preferred side (left or right), switching between an Outline (to jump to nodes) and an Inspector for the active selection. Collapsible and persisted in prefs.json.",
+        name: "Floating inspector / outline",
+        role: "Opaque rounded card on the person's preferred side (left or right) that adapts across 3 selection states: Canvas properties (0 selected), type-specific + scrubbable fields + '+' optional properties (1 selected), and alignment tools + honest Mixed placeholders (2+ selected).",
       },
       {
         name: "Viewport HUD (bottom corner)",
@@ -75,9 +75,11 @@ export const RECIPES = [
     ],
     rules: [
       "Give 100% of the viewport to the stage — use WorkbenchCanvas rather than docking edge-to-edge headers or sidebars.",
-      "Pin the floating tool palette at bottom-center with Lucide icon buttons and tooltips, keeping the top line clean for identity and panel toggle.",
+      "Keep the floating inspector opaque (bg-popover, hairline border, subtle shadow) so panning content never bleeds through and distracts peripheral vision.",
+      "Adapt the inspector to 3 selection states: canvas settings (0 selected), type-specific fields (1 selected), and alignment + honest Mixed placeholders (2+ selected) — never a dead empty box.",
+      "Use compact 2-column scrubbable numeric fields (drag label with Shift = 10x, ArrowUp/ArrowDown, Enter/Escape) and tuck optional attributes behind a '+' menu with hover-revealed Reset/Remove.",
+      "Pin the floating tool palette at bottom-center with Lucide icon buttons and tooltips, surfacing selection-specific actions only while items are selected.",
       "Target the selected node or object's addressable URI in the 2-click copy button so the person can paste exact graph references into chat.",
-      "Hover the floating sidebar over the canvas (never squeezing the stage) and collapse it by default below 640px with Escape/backdrop dismiss.",
     ],
   },
   {
