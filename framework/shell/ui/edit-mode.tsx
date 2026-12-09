@@ -37,7 +37,6 @@ import {
   Input,
   Sidebar,
   Switch,
-  Toolbar,
   usePref,
   type InspectorControl,
   type InspectorRect,
@@ -85,11 +84,6 @@ const TOOLKIT_MIN_W = 272
 const TOOLKIT_MAX_W = 460
 const TOOLKIT_DEFAULT_W = 328
 const NARROW_BREAKPOINT = 760
-
-const DOT_MATTE = {
-  backgroundImage: "radial-gradient(color-mix(in oklab, var(--foreground) 10%, transparent) 1px, transparent 1px)",
-  backgroundSize: "16px 16px",
-}
 
 function extractHandles(value: unknown, out: { name: string; description: string; open: string[] }[] = []): { name: string; description: string; open: string[] }[] {
   if (!value || typeof value !== "object") return out
@@ -559,12 +553,105 @@ export function EditModeShell({
   const scaledOuterWidth = presetPx !== undefined ? Math.round(presetPx * zoom) : undefined
   const scaleInvPct = `${100 / zoom}%`
 
+  const toolbarIsland = editing ? (
+    <div
+      role="toolbar"
+      aria-label="Edit mode preview controls"
+      className="flex shrink-0 flex-wrap items-center justify-between gap-1.5 rounded-md border border-border/80 bg-popover/95 px-2 py-1.5 shadow-xs ring-1 ring-foreground/[0.04]"
+    >
+      <div className="flex items-center gap-0.5">
+        <Button
+          variant={xray ? "secondary" : "ghost"}
+          size="icon-sm"
+          tip={xray ? "Hide X-Ray layout outlines" : "Show X-Ray layout outlines"}
+          aria-pressed={xray}
+          onClick={() => setXray((was) => !was)}
+        >
+          <ScanIcon />
+        </Button>
+        <Button
+          variant={pickMode ? "secondary" : "ghost"}
+          size="icon-sm"
+          tip={pickMode ? "Cancel component picker (Esc)" : "Pick component on live surface"}
+          aria-pressed={pickMode}
+          onClick={() => setPickMode((was) => !was)}
+        >
+          <CrosshairIcon />
+        </Button>
+        {onReload && (
+          <Button variant="ghost" size="icon-sm" tip="Reload live surface" onClick={onReload}>
+            <RefreshCwIcon />
+          </Button>
+        )}
+      </div>
+
+      <div className="flex flex-wrap items-center gap-1.5">
+        <Header.Segments
+          label="Preview width"
+          options={[
+            { id: "narrow", label: "Sidekick (420px)", icon: <SmartphoneIcon aria-hidden /> },
+            { id: "medium", label: "Docked (720px)", icon: <TabletIcon aria-hidden /> },
+            { id: "wide", label: "Full width", icon: <MonitorIcon aria-hidden /> },
+          ]}
+          value={viewport}
+          set={(v) => setViewport(v as ViewportSize)}
+        />
+        <Header.Segments
+          label="Preview sidebar side"
+          options={[
+            { id: "left", label: "Sidebar left", icon: <PanelLeftIcon aria-hidden /> },
+            { id: "right", label: "Sidebar right", icon: <PanelRightIcon aria-hidden /> },
+          ]}
+          value={effectiveSide}
+          set={(s) => setSideOverride(s as "left" | "right")}
+        />
+        <Header.Segments
+          label="Preview color mode"
+          options={[
+            { id: "inherit", label: "Inherit shell mode", icon: <SparklesIcon aria-hidden /> },
+            { id: "light", label: "Light mode", icon: <SunIcon aria-hidden /> },
+            { id: "dark", label: "Dark mode", icon: <MoonIcon aria-hidden /> },
+          ]}
+          value={previewMode}
+          set={(m) => setPreviewMode(m as PreviewMode)}
+        />
+        <div className="flex items-center gap-0.5 rounded-md border border-border/70 bg-background/70 p-0.5">
+          <ZoomInIcon aria-hidden className="mx-1 size-3 text-muted-foreground" />
+          {ZOOM_LEVELS.map((z) => (
+            <button
+              key={z}
+              type="button"
+              onClick={() => setZoom(z)}
+              aria-pressed={zoom === z}
+              className={cn(
+                "h-5 cursor-pointer rounded px-1.5 font-mono text-badge tabular-nums transition-colors outline-none",
+                zoom === z ? "bg-foreground/10 font-medium text-foreground" : "text-muted-foreground hover:text-foreground"
+              )}
+            >
+              {Math.round(z * 100)}%
+            </button>
+          ))}
+        </div>
+        {!toolkitOpen && (
+          <div className="flex items-center gap-0.5 border-l border-border/70 pl-1">
+            <Button variant="ghost" size="icon-sm" tip="Show inspector" onClick={() => setToolkitOpen(true)}>
+              <PanelRightOpenIcon />
+            </Button>
+            <Button variant="ghost" size="icon-sm" tip="Exit edit mode" onClick={onExitEdit}>
+              <XIcon />
+            </Button>
+          </div>
+        )}
+      </div>
+    </div>
+  ) : null
+
   const toolkitIsland = editing ? (
     <aside
       aria-label="Edit mode inspector"
       style={{ width: narrowPane ? "min(88vw, 340px)" : `${toolkitWidth}px` }}
       className={cn(
-        "relative flex min-h-0 shrink-0 flex-col overflow-hidden rounded-xl border border-border/80 bg-popover/95 shadow-md ring-1 ring-foreground/[0.04] backdrop-blur-md",
+        "relative flex min-h-0 shrink-0 flex-col overflow-hidden rounded-md border border-border/80 bg-popover/95 shadow-xs ring-1 ring-foreground/[0.04]",
         narrowPane && "h-full shadow-xl"
       )}
     >
@@ -632,86 +719,6 @@ export function EditModeShell({
         <Button variant="ghost" size="icon-sm" tip="Exit edit mode" onClick={onExitEdit}>
           <XIcon />
         </Button>
-      </div>
-
-      {/* Simulation & inspection toolbar: X-Ray, Pick, Reload, Color mode, Viewport, Sidebar side, Zoom. */}
-      <div className="flex shrink-0 flex-col gap-1.5 border-b border-border/70 bg-foreground/[0.02] px-2.5 py-2">
-        <div className="flex items-center justify-between gap-1">
-          <div className="flex items-center gap-0.5">
-            <Button
-              variant={xray ? "secondary" : "ghost"}
-              size="icon-sm"
-              tip={xray ? "Hide X-Ray layout outlines" : "Show X-Ray layout outlines"}
-              aria-pressed={xray}
-              onClick={() => setXray((was) => !was)}
-            >
-              <ScanIcon />
-            </Button>
-            <Button
-              variant={pickMode ? "secondary" : "ghost"}
-              size="icon-sm"
-              tip={pickMode ? "Cancel component picker (Esc)" : "Pick component on live surface"}
-              aria-pressed={pickMode}
-              onClick={() => setPickMode((was) => !was)}
-            >
-              <CrosshairIcon />
-            </Button>
-            {onReload && (
-              <Button variant="ghost" size="icon-sm" tip="Reload live surface" onClick={onReload}>
-                <RefreshCwIcon />
-              </Button>
-            )}
-          </div>
-          <Header.Segments
-            label="Preview color mode"
-            options={[
-              { id: "inherit", label: "Inherit shell mode", icon: <SparklesIcon aria-hidden /> },
-              { id: "light", label: "Light mode", icon: <SunIcon aria-hidden /> },
-              { id: "dark", label: "Dark mode", icon: <MoonIcon aria-hidden /> },
-            ]}
-            value={previewMode}
-            set={(m) => setPreviewMode(m as PreviewMode)}
-          />
-        </div>
-
-        <div className="flex flex-wrap items-center justify-between gap-1">
-          <Header.Segments
-            label="Preview width"
-            options={[
-              { id: "narrow", label: "Sidekick (420px)", icon: <SmartphoneIcon aria-hidden /> },
-              { id: "medium", label: "Docked (720px)", icon: <TabletIcon aria-hidden /> },
-              { id: "wide", label: "Full width", icon: <MonitorIcon aria-hidden /> },
-            ]}
-            value={viewport}
-            set={(v) => setViewport(v as ViewportSize)}
-          />
-          <Header.Segments
-            label="Preview sidebar side"
-            options={[
-              { id: "left", label: "Sidebar left", icon: <PanelLeftIcon aria-hidden /> },
-              { id: "right", label: "Sidebar right", icon: <PanelRightIcon aria-hidden /> },
-            ]}
-            value={effectiveSide}
-            set={(s) => setSideOverride(s as "left" | "right")}
-          />
-          <div className="flex items-center gap-0.5 rounded-md border border-border/70 bg-background/70 p-0.5">
-            <ZoomInIcon aria-hidden className="mx-1 size-3 text-muted-foreground" />
-            {ZOOM_LEVELS.map((z) => (
-              <button
-                key={z}
-                type="button"
-                onClick={() => setZoom(z)}
-                aria-pressed={zoom === z}
-                className={cn(
-                  "h-5 cursor-pointer rounded px-1.5 font-mono text-badge tabular-nums transition-colors outline-none",
-                  zoom === z ? "bg-foreground/10 font-medium text-foreground" : "text-muted-foreground hover:text-foreground"
-                )}
-              >
-                {Math.round(z * 100)}%
-              </button>
-            ))}
-          </div>
-        </div>
       </div>
 
       {/* Two focused inspector tabs: Overview (bird's-eye widgets & handles) and Checks (behavioral test narrative). */}
@@ -917,23 +924,24 @@ export function EditModeShell({
   return (
     <div
       ref={shellRef}
-      style={editing ? DOT_MATTE : undefined}
-      className={cn("relative flex min-h-0 min-w-0 flex-1 overflow-hidden", editing ? "gap-3 bg-sidebar/70 p-3" : "flex-col")}
+      className={cn("relative flex min-h-0 min-w-0 flex-1 overflow-hidden", editing ? "gap-1.5 bg-sidebar/70 p-1.5" : "flex-col")}
     >
-      {/* Left island (or full-bleed surface when not in Edit Mode): stable tree position prevents iframe remount. */}
-      <div className={cn("relative flex min-h-0 min-w-0 flex-1 overflow-hidden", editing ? "items-center justify-center" : "flex-col")}>
-        <div
-          style={editing && scaledOuterWidth !== undefined ? { width: `${scaledOuterWidth}px` } : undefined}
-          className={cn(
-            "relative flex min-h-0 min-w-0 flex-col overflow-hidden",
-            editing
-              ? cn(
-                  "h-full max-w-full rounded-xl border border-border/80 bg-background shadow-md ring-1 ring-foreground/[0.04] transition-[width] duration-150 motion-reduce:transition-none",
-                  scaledOuterWidth === undefined && "w-full"
-                )
-              : "flex-1"
-          )}
-        >
+      {/* Left column: top toolbar island (when editing) + preview island (stable tree position prevents iframe remount). */}
+      <div className={cn("relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden", editing && "gap-1.5")}>
+        {toolbarIsland}
+        <div className={cn("relative flex min-h-0 min-w-0 flex-1 overflow-hidden", editing ? "items-center justify-center" : "flex-col")}>
+          <div
+            style={editing && scaledOuterWidth !== undefined ? { width: `${scaledOuterWidth}px` } : undefined}
+            className={cn(
+              "relative flex min-h-0 min-w-0 flex-col overflow-hidden",
+              editing
+                ? cn(
+                    "h-full max-w-full rounded-md border border-border/80 bg-background shadow-xs ring-1 ring-foreground/[0.04] transition-[width] duration-150 motion-reduce:transition-none",
+                    scaledOuterWidth === undefined && "w-full"
+                  )
+                : "flex-1"
+            )}
+          >
           <div
             ref={stageHostRef}
             style={
@@ -1027,24 +1035,12 @@ export function EditModeShell({
             </div>
           )}
         </div>
-
-        {editing && !toolkitOpen && (
-          <div className="absolute top-0 right-0 z-30 flex items-center gap-1">
-            <Toolbar.Floating label="Edit mode controls">
-              <Button variant="ghost" size="icon-sm" tip="Show inspector" onClick={() => setToolkitOpen(true)}>
-                <PanelRightOpenIcon />
-              </Button>
-              <Button variant="ghost" size="icon-sm" tip="Exit edit mode" onClick={onExitEdit}>
-                <XIcon />
-              </Button>
-            </Toolbar.Floating>
-          </div>
-        )}
+        </div>
       </div>
 
       {editing && toolkitOpen && !narrowPane && toolkitIsland}
       {editing && toolkitOpen && narrowPane && (
-        <div className="absolute inset-0 z-40 flex justify-end bg-black/25 p-3 backdrop-blur-[1px]" onClick={() => setToolkitOpen(false)}>
+        <div className="absolute inset-0 z-40 flex justify-end bg-black/25 p-1.5 backdrop-blur-[1px]" onClick={() => setToolkitOpen(false)}>
           <div className="h-full" onClick={(e) => e.stopPropagation()}>
             {toolkitIsland}
           </div>
