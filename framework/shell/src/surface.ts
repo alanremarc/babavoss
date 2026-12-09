@@ -23,7 +23,7 @@ import { action, isPerson, revealed, surface, view, type AnySurface, type Call, 
 import { ACTIVITY, activityView, entryOf, PAGE, record, refusalOf, restored, stamp, without } from "./activity.ts"
 import type { Entry, Tabs } from "./activity.ts"
 import { sized, type Archive } from "./archive.ts"
-import { validateSurfaceName } from "./scaffold.ts"
+import { pickNorthernName, validateSurfaceName } from "./scaffold.ts"
 import { offers, type Offer, type Offered } from "../../core/present/present.ts"
 
 /**
@@ -48,17 +48,20 @@ export type ShellModel = { tabs: Tab[]; next: number; pointed?: Pointed; activit
 export type ShellEvent =
   | { kind: "tab"; n: number; event: { kind: string }; t?: number; actor?: string; heard?: string }
   | { kind: "surface-created"; name: string; t?: number; actor?: string; heard?: string }
+  | { kind: "surface-renamed"; from: string; to: string; t?: number; actor?: string; heard?: string }
   | { kind: "surface-deleted"; name: string; removedFiles: boolean; t?: number; actor?: string; heard?: string }
   | { kind: "surface-failed"; why: string; t?: number; actor?: string; heard?: string }
 /** A tab's command or a shell-level surface lifecycle command. */
 export type ShellCommand =
   | { kind?: "tab"; n: number; surface: string; command: unknown; actor?: string; heard?: string }
-  | { kind: "create-surface"; name: string; description: string; actor?: string; heard?: string }
+  | { kind: "create-surface"; name: string; actor?: string; heard?: string }
+  | { kind: "rename-surface"; from: string; to: string; actor?: string; heard?: string }
   | { kind: "delete-surface"; name: string; actor?: string; heard?: string }
 
-/** Hooks allowing the shell to create, delete, and ad-hoc mount surfaces live in the running supervisor. */
+/** Hooks allowing the shell to create, rename, delete, and ad-hoc mount surfaces live in the running supervisor. */
 export type SurfaceLifecycle = {
-  create: (name: string, description: string) => Promise<AnySurface> | AnySurface
+  create: (name: string) => Promise<AnySurface> | AnySurface
+  rename?: (from: string, to: string) => Promise<AnySurface> | AnySurface
   delete: (name: string) => Promise<{ removedFiles: boolean }> | { removedFiles: boolean }
   mount?: (targetPath: string) => { name: string; surface: AnySurface }
 }
@@ -438,20 +441,41 @@ export function shell(
   })
   const createSurfaceAction = action({
     name: "create_surface",
-    description: "scaffold a clean-slate skill with a live surface in .agents/skills/NAME",
+    description: "scaffold a clean-slate skill with a live surface in .agents/skills/NAME (empty name picks a random Northern character name)",
     subject: {},
     inputs: {
       name: { type: "string", kind: "line" },
-      description: { type: "string", kind: "line" },
     },
-    update(model: ShellModel, { name, description }, call): Update<ShellModel, ShellCommand> {
-      const clean = name.trim()
+    update(model: ShellModel, { name }, call): Update<ShellModel, ShellCommand> {
+      const clean = name.trim() || pickNorthernName([...held.keys(), ...unloaded.keys()])
       const invalid = validateSurfaceName(clean)
 
       if (invalid) return { refused: invalid }
       if (held.has(clean) || unloaded.has(clean)) return { refused: `surface "${clean}" already exists` }
 
-      return { model, commands: [{ kind: "create-surface", name: clean, description: description.trim(), actor: call.actor }] }
+      return { model, commands: [{ kind: "create-surface", name: clean, actor: call.actor }] }
+    },
+  })
+  const renameSurfaceAction = action({
+    name: "rename_surface",
+    description: "rename a project-local skill surface in .agents/skills/ and update its open tabs",
+    subject: {},
+    inputs: {
+      name: { type: "string", kind: "line" },
+      to: { type: "string", kind: "line" },
+    },
+    update(model: ShellModel, { name, to }, call): Update<ShellModel, ShellCommand> {
+      const from = name.trim()
+      const next = to.trim()
+      const invalid = validateSurfaceName(next)
+
+      if (invalid) return { refused: invalid }
+      if (from in builtins || PATHS.includes(from)) return { refused: `cannot rename built-in surface "${from}"` }
+      if (!held.has(from) && !unloaded.has(from)) return { refused: `no surface ${from}` }
+      if (from === next) return { refused: `surface is already named "${next}"` }
+      if (held.has(next) || unloaded.has(next)) return { refused: `surface "${next}" already exists` }
+
+      return { model, commands: [{ kind: "rename-surface", from, to: next, actor: call.actor }] }
     },
   })
   const deleteSurfaceAction = action({
@@ -524,7 +548,7 @@ export function shell(
       }
     },
   })
-  const desktop = view([open, close, show, createSurfaceAction, deleteSurfaceAction, openPathAction], {
+  const desktop = view([open, close, show, createSurfaceAction, renameSurfaceAction, deleteSurfaceAction, openPathAction], {
     "/": (model) => ({
       title,
       ...(baba === undefined ? { missing: MISSING } : ![...held.keys()].some((name) => !(name in builtins)) && !unloaded.size && { empty: EMPTY }),
@@ -536,6 +560,7 @@ export function shell(
       ...(model.tabs.length > 0 && { show: show.bind({}) }),
       ...(lifecycle?.mount && { open_path: openPathAction.bind({}) }),
       ...(lifecycle && { create_surface: createSurfaceAction.bind({}) }),
+      ...(lifecycle?.rename && ([...held.keys()].some((name) => !(name in builtins)) || unloaded.size > 0) && { rename_surface: renameSurfaceAction.bind({}) }),
       ...(lifecycle && ([...held.keys()].some((name) => !(name in builtins)) || unloaded.size > 0) && { delete_surface: deleteSurfaceAction.bind({}) }),
       ...(model.pointed && { pointed: { ...model.pointed, at: stable(model, model.pointed.at) } }),
       activity: { at: "/activity" },
@@ -664,7 +689,7 @@ export function shell(
         }
   /** Whose a command's events are: the caller's who started it, unless it is a session command, whose are the world's, heard by it. */
   const origin = (c: ShellCommand): Origin => {
-    if (c.kind === "create-surface" || c.kind === "delete-surface") {
+    if (c.kind === "create-surface" || c.kind === "rename-surface" || c.kind === "delete-surface") {
       return c.actor !== undefined ? { actor: c.actor } : { heard: c.kind }
     }
     const kind = (c.command as { kind?: unknown } | undefined)?.kind
@@ -694,6 +719,14 @@ export function shell(
       return {
         model: { ...model },
         notices: [{ text: `Created surface ${message.name}`, highlight: true }],
+      }
+    }
+    if (message.kind === "surface-renamed") {
+      const tabs = model.tabs.map((t) => (t.surface === message.from ? { ...t, surface: message.to } : t))
+
+      return {
+        model: { ...model, tabs },
+        notices: [{ text: `Renamed ${message.from} to ${message.to}`, highlight: true }],
       }
     }
     if (message.kind === "surface-deleted") {
@@ -773,7 +806,7 @@ export function shell(
         return !started ? [] : started.ok.map((command: unknown) => ({ n: tab.n, surface: tab.surface, command }))
       }),
     working: (model) => model.tabs.some((tab) => !!attempt(tab, (s) => s.working?.(tab.model) ?? false)?.ok),
-    session: (c) => (c.kind === "create-surface" || c.kind === "delete-surface" ? false : (held.get(c.surface)?.session?.(c.command) ?? false)),
+    session: (c) => (c.kind === "create-surface" || c.kind === "rename-surface" || c.kind === "delete-surface" ? false : (held.get(c.surface)?.session?.(c.command) ?? false)),
     // Every commit is kept as activity, at the message's time, or the last known where it carries none; its places by tab
     // number, which names one tab alone, as the address a name gives moves to the next tab of the surface.
     update(model, message) {
@@ -852,11 +885,23 @@ export function shell(
 
       if (c.kind === "create-surface") {
         if (!lifecycle) throw new Error("surface creation is not configured for this shell")
-        const created = await lifecycle.create(c.name, c.description)
+        const created = await lifecycle.create(c.name)
 
         held.set(c.name, created)
         unloaded.delete(c.name)
         send({ kind: "surface-created", name: c.name, t: Date.now(), ...from })
+
+        return
+      }
+      if (c.kind === "rename-surface") {
+        if (!lifecycle?.rename) throw new Error("surface renaming is not configured for this shell")
+        const renamed = await lifecycle.rename(c.from, c.to)
+
+        held.delete(c.from)
+        unloaded.delete(c.from)
+        held.set(c.to, renamed)
+        unloaded.delete(c.to)
+        send({ kind: "surface-renamed", from: c.from, to: c.to, t: Date.now(), ...from })
 
         return
       }
@@ -874,7 +919,7 @@ export function shell(
       return held.get(c.surface)!.run(c.command, (event: { kind: string }) => send({ kind: "tab", n: c.n, event, t: Date.now(), ...from }), signal)
     },
     failed: (c, error) =>
-      c.kind === "create-surface" || c.kind === "delete-surface"
+      c.kind === "create-surface" || c.kind === "rename-surface" || c.kind === "delete-surface"
         ? { kind: "surface-failed", why: error, t: Date.now(), ...origin(c) }
         : { kind: "tab", n: c.n, event: held.get(c.surface)!.failed(c.command, error), t: Date.now(), ...origin(c) },
   })

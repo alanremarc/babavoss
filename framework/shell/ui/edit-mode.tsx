@@ -16,6 +16,7 @@ import {
   PanelRightCloseIcon,
   PanelRightIcon,
   PanelRightOpenIcon,
+  PencilIcon,
   PlayIcon,
   RefreshCwIcon,
   ScanIcon,
@@ -33,6 +34,7 @@ import {
   Button,
   cn,
   Header,
+  Input,
   Sidebar,
   Switch,
   Toolbar,
@@ -242,7 +244,6 @@ export function EditModeShell({
   editing,
   surface,
   label,
-  description,
   address,
   route,
   isSupervised,
@@ -250,6 +251,7 @@ export function EditModeShell({
   inspectors: bridgedInspectors,
   onExitEdit,
   onReload,
+  onRenameSurface,
   onDeleteSurface,
   onOverridesChange,
   children,
@@ -257,7 +259,6 @@ export function EditModeShell({
   editing: boolean
   surface: string
   label: string
-  description?: string
   address: string
   route: string
   isSupervised: boolean
@@ -265,6 +266,7 @@ export function EditModeShell({
   inspectors?: InspectorSnapshot[]
   onExitEdit: () => void
   onReload?: () => void
+  onRenameSurface?: (to: string) => Promise<boolean>
   onDeleteSurface?: () => void
   onOverridesChange?: (overrides: PreviewOverrides) => void
   children: ReactNode
@@ -304,7 +306,28 @@ export function EditModeShell({
   const [snapshot, setSnapshot] = useState<unknown>()
   const [checks, setChecks] = useState<SurfaceChecks>()
   const [checksLoading, setChecksLoading] = useState(false)
+  const [renaming, setRenaming] = useState(false)
+  const [nameDraft, setNameDraft] = useState(surface)
   const lastNodesSigRef = useRef("")
+
+  useEffect(() => {
+    setRenaming(false)
+    setNameDraft(surface)
+  }, [surface])
+
+  const commitRename = async () => {
+    const next = nameDraft.trim()
+
+    setRenaming(false)
+    if (!next || next === surface || !onRenameSurface) {
+      setNameDraft(surface)
+
+      return
+    }
+    const ok = await onRenameSurface(next)
+
+    if (!ok) setNameDraft(surface)
+  }
 
   const effectiveSide = sideOverride ?? conventions.side
   const toolkitOpen = narrowPane ? narrowDrawerOpen : toolkitOpenPref !== "0"
@@ -555,10 +578,44 @@ export function EditModeShell({
         />
       )}
 
-      {/* Top row: surface identity + copy URI + delete surface + collapse + exit edit mode. */}
+      {/* Top row: surface identity (inline rename) + copy URI + delete surface + collapse + exit edit mode. */}
       <div className="flex shrink-0 items-center gap-1 border-b border-border/70 px-2.5 py-2">
         <div className="flex min-w-0 flex-1 items-center gap-1.5 pl-0.5">
-          <span className="truncate text-body font-medium text-foreground">{label}</span>
+          {renaming && onRenameSurface ? (
+            <Input
+              autoFocus
+              value={nameDraft}
+              onChange={(e) => setNameDraft(e.target.value)}
+              onBlur={() => void commitRename()}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault()
+                  void commitRename()
+                } else if (e.key === "Escape") {
+                  e.preventDefault()
+                  setRenaming(false)
+                  setNameDraft(surface)
+                }
+              }}
+              aria-label="Rename surface"
+              className="h-6 min-w-0 flex-1 px-1.5 font-mono text-meta"
+            />
+          ) : onRenameSurface ? (
+            <button
+              type="button"
+              title="Click to rename surface"
+              onClick={() => {
+                setNameDraft(surface)
+                setRenaming(true)
+              }}
+              className="group flex min-w-0 cursor-pointer items-center gap-1 rounded px-1 py-0.5 text-left transition-colors hover:bg-foreground/6"
+            >
+              <span className="truncate text-body font-medium text-foreground">{label}</span>
+              <PencilIcon aria-hidden className="size-3 shrink-0 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100" />
+            </button>
+          ) : (
+            <span className="truncate text-body font-medium text-foreground">{label}</span>
+          )}
           <Badge variant="secondary" className="shrink-0 text-badge">
             Edit
           </Badge>
@@ -696,7 +753,6 @@ export function EditModeShell({
                   </Button>
                 </div>
                 <div className="rounded-md bg-foreground/[0.04] px-2 py-1 font-mono text-badge text-foreground">{formula}</div>
-                {description && <p className="line-clamp-2 text-meta leading-snug text-muted-foreground">{description}</p>}
               </div>
 
               {/* Mounted custom widgets (one summary card per active `useInspector()` port). */}

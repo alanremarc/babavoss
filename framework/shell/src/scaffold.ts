@@ -1,12 +1,14 @@
-// Clean-slate skill + surface scaffolding and safe removal for `baba new` and the shell's `create_surface` /
-// `delete_surface` actions. Scaffolds a skill directory (`.agents/skills/<name>/` or `~/.agents/skills/<name>/` with
-// `global: true`) containing `SKILL.md` and a clean-slate standalone surface package under `surface/`. Deleting removes
-// only project-local skill or legacy `.baba/surfaces/<name>/` directories — never global user skills or external paths.
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+// Clean-slate skill + surface scaffolding, renaming, and safe removal for `baba new` and the shell's `create_surface` /
+// `rename_surface` / `delete_surface` actions. Scaffolds a skill directory (`.agents/skills/<name>/` or
+// `~/.agents/skills/<name>/` with `global: true`) containing `SKILL.md` and a clean-slate standalone surface package
+// under `surface/`. New surfaces default to a randomly chosen Northern warrior/saga name, and can be renamed later in
+// Edit Mode. Renaming and deleting operate only on project-local skills — never global user skills or external paths.
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs"
 import { homedir } from "node:os"
 import { join, resolve, sep } from "node:path"
 import { MANIFEST_FILE, SKILL_ROOTS, SKILL_SURFACE_SUBDIR } from "../../core/manifest.ts"
 import { NAME, RESERVED, SURFACES_DIR } from "../../core/provision.ts"
+export { NORTHERN_NAMES, pickNorthernName } from "./names.ts"
 
 const json = (value: unknown) => `${JSON.stringify(value, null, 2)}\n`
 
@@ -22,7 +24,7 @@ const isInside = (root: string, target: string): boolean => resolve(target).star
 /** Validates a surface name against kebab-case and reserved shell path rules; returns a refusal reason or undefined. */
 export function validateSurfaceName(name: string): string | undefined {
   if (!name || !NAME.test(name) || RESERVED.includes(name)) {
-    return `a surface's name must be lowercase kebab-case (e.g. review-queue), and not ${RESERVED.join(", ")}`
+    return `a surface's name must be lowercase kebab-case (e.g. torvald), and not ${RESERVED.join(", ")}`
   }
 
   return undefined
@@ -44,9 +46,8 @@ export type ScaffoldOptions = {
 export function createCleanSurface(
   projectRoot: string,
   name: string,
-  description = "",
   options: ScaffoldOptions = {}
-): { dir: string; skillDir: string; description: string } {
+): { dir: string; skillDir: string; name: string } {
   const clean = name.trim()
   const invalid = validateSurfaceName(clean)
 
@@ -59,7 +60,6 @@ export function createCleanSurface(
   if (existsSync(dir)) throw new Error(`surface "${clean}" already exists at ${dir}`)
 
   const title = displayTitle(clean)
-  const desc = description.trim() || `${title} surface. Use when working with ${title.toLowerCase()}.`
   const openHint = options.global ? `~/.agents/skills/${clean}/${SKILL_SURFACE_SUBDIR}` : `.agents/skills/${clean}/${SKILL_SURFACE_SUBDIR}`
 
   mkdirSync(join(dir, "src"), { recursive: true })
@@ -73,7 +73,6 @@ export function createCleanSurface(
       skillMd,
       `---\n` +
         `name: ${clean}\n` +
-        `description: ${desc}\n` +
         `---\n\n` +
         `# ${title}\n\n` +
         `Open this skill's live Baba Voss surface:\n\n` +
@@ -96,7 +95,6 @@ export function createCleanSurface(
       type: "module",
       ...(options.babavossSpec && { dependencies: { babavoss: options.babavossSpec } }),
       baba: {
-        description: desc,
         icon: "box",
         serve: "bun src/serve.ts",
       },
@@ -115,7 +113,7 @@ export function createCleanSurface(
       `  }),\n` +
       `})\n\n` +
       `export default surface<Model, Event, never>({\n` +
-      `  description: ${JSON.stringify(desc)},\n` +
+      `  description: ${JSON.stringify(title)},\n` +
       `  init: () => ({}),\n` +
       `  update: (m, message) => (message.kind === "call" ? pages.update(m, message) : { model: m }),\n` +
       `  view: pages.view,\n` +
@@ -161,7 +159,88 @@ export function createCleanSurface(
       `})\n`
   )
 
-  return { dir, skillDir, description: desc }
+  return { dir, skillDir, name: clean }
+}
+
+/**
+ * Renames a project-local skill surface (`.agents/skills/<from>` or `.claude/skills/<from>`) to `<to>`, updating
+ * `SKILL.md`, `surface/package.json`, and scaffolded titles. Never renames global or external skills.
+ */
+export function renameProjectSurface(projectRoot: string, fromName: string, toName: string): { dir: string; skillDir: string; name: string } {
+  const from = fromName.trim()
+  const to = toName.trim()
+  const invalid = validateSurfaceName(to)
+
+  if (invalid) throw new Error(invalid)
+  if (!from || RESERVED.includes(from)) throw new Error(`cannot rename reserved surface "${from}"`)
+  if (from === to) throw new Error(`surface is already named "${to}"`)
+
+  let foundBase: string | undefined
+  let fromSkillDir: string | undefined
+
+  for (const sub of SKILL_ROOTS) {
+    const base = join(projectRoot, sub)
+    const candidate = join(base, from)
+
+    if (isInside(base, candidate) && existsSync(join(candidate, SKILL_SURFACE_SUBDIR))) {
+      foundBase = base
+      fromSkillDir = candidate
+      break
+    }
+  }
+
+  if (!foundBase || !fromSkillDir) {
+    throw new Error(`surface "${from}" is not a project-local skill and cannot be renamed here`)
+  }
+
+  const toSkillDir = join(foundBase, to)
+
+  if (!isInside(foundBase, toSkillDir)) throw new Error(`invalid target name "${to}"`)
+  if (existsSync(toSkillDir)) throw new Error(`surface "${to}" already exists`)
+
+  renameSync(fromSkillDir, toSkillDir)
+
+  const dir = join(toSkillDir, SKILL_SURFACE_SUBDIR)
+  const oldTitle = displayTitle(from)
+  const newTitle = displayTitle(to)
+  const pkgFile = join(dir, "package.json")
+
+  if (existsSync(pkgFile)) {
+    try {
+      const pkg = JSON.parse(readFileSync(pkgFile, "utf8")) as Record<string, unknown>
+
+      pkg.name = to
+      writeFileSync(pkgFile, json(pkg))
+    } catch {}
+  }
+
+  const skillMd = join(toSkillDir, "SKILL.md")
+
+  if (existsSync(skillMd)) {
+    try {
+      const next = readFileSync(skillMd, "utf8")
+        .replace(new RegExp(`^name:\\s*${from}$`, "m"), `name: ${to}`)
+        .replace(new RegExp(`^# ${oldTitle}$`, "m"), `# ${newTitle}`)
+        .replaceAll(`baba open ${from}`, `baba open ${to}`)
+        .replaceAll(`/${from}/${SKILL_SURFACE_SUBDIR}`, `/${to}/${SKILL_SURFACE_SUBDIR}`)
+
+      writeFileSync(skillMd, next)
+    } catch {}
+  }
+
+  for (const rel of ["src/surface.ts", "ui/index.tsx", "spec/surface.spec.ts"]) {
+    const file = join(dir, rel)
+
+    if (!existsSync(file)) continue
+    try {
+      const text = readFileSync(file, "utf8")
+      const next = text.replaceAll(oldTitle, newTitle)
+
+      if (next !== text) writeFileSync(file, next)
+    } catch {}
+  }
+
+  return { dir, skillDir: toSkillDir, name: to }
 }
 
 /**

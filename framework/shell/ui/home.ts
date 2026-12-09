@@ -24,7 +24,7 @@ export type HomeProps = {
   notice?: string
   surfaces: { name: string; label: string; description: string; icon?: ReactNode; broken?: string; open?: () => void }[]
   tabs: { at: string; surface: string; label: string; icon?: ReactNode; mark?: Mark; go: () => void }[]
-  onCreateSurface?: (initialName?: string) => void
+  onCreateSurface?: () => void
   foot: ReactNode
   autoFocus?: boolean
 }

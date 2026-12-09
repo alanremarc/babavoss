@@ -24,7 +24,7 @@ import { createExternalBridge } from "../src/external.ts"
 import { shellUi } from "../src/hosting.ts"
 import { loadSurfaces, type Loaders } from "../src/loading.ts"
 import { projectPrefsFile } from "../src/prefs.ts"
-import { createCleanSurface, deleteProjectSurface } from "../src/scaffold.ts"
+import { createCleanSurface, deleteProjectSurface, renameProjectSurface } from "../src/scaffold.ts"
 import { shell, type SurfaceLifecycle } from "../src/surface.ts"
 
 const project = await loadProject(process.cwd())
@@ -85,13 +85,27 @@ const syncSnapshots = () => {
 }
 
 const lifecycle: SurfaceLifecycle = {
-  create(name, description) {
-    const created = createCleanSurface(projectRoot, name, description)
+  create(name) {
+    const created = createCleanSurface(projectRoot, name)
 
     syncSnapshots()
     const spec = resolveSurfacePackage(name, `./.agents/skills/${name}/${SKILL_SURFACE_SUBDIR}`, projectRoot, homedir(), {
       scope: "project",
       skillDir: created.skillDir,
+    })
+
+    if (spec.broken) throw new Error(spec.broken)
+
+    return external.registerSurface(spec)
+  },
+  async rename(from, to) {
+    await external.unregisterSurface(from)
+    const renamed = renameProjectSurface(projectRoot, from, to)
+
+    syncSnapshots()
+    const spec = resolveSurfacePackage(to, `./.agents/skills/${to}/${SKILL_SURFACE_SUBDIR}`, projectRoot, homedir(), {
+      scope: "project",
+      skillDir: renamed.skillDir,
     })
 
     if (spec.broken) throw new Error(spec.broken)

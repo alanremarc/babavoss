@@ -5,7 +5,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync,
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { run, surface, view, type AnySurface, type Ports, type Saved } from "../../framework/core/index.ts"
-import { createCleanSurface, deleteProjectSurface } from "../../framework/shell/src/scaffold.ts"
+import { createCleanSurface, deleteProjectSurface, NORTHERN_NAMES, pickNorthernName, renameProjectSurface } from "../../framework/shell/src/scaffold.ts"
 import { shell } from "../../framework/shell/src/surface.ts"
 import { classifyComponent, collectXrayNodes, deriveLayoutFormula, pickNodeAtPoint, summarizeTree, type InspectedNode } from "../../framework/shell/ui/fiber.ts"
 
@@ -52,8 +52,16 @@ const stubSurface = (title: string, description: string): AnySurface => {
   }) as AnySurface
 }
 
-describe("shell surface lifecycle (create_surface / delete_surface / open_path)", () => {
-  it("scaffolds a clean-slate skill surface in .agents/skills/NAME, mounts ad-hoc paths, and safely deletes local vs external surfaces", async () => {
+describe("shell surface lifecycle (create_surface / rename_surface / delete_surface / open_path)", () => {
+  it("picks unused Northern character names and falls back to numbered suffixes when exhausted", () => {
+    const first = pickNorthernName([], () => 0)
+
+    expect((NORTHERN_NAMES as readonly string[]).includes(first)).toBe(true)
+    expect(pickNorthernName([first], () => 0)).not.toBe(first)
+    expect(pickNorthernName(NORTHERN_NAMES, () => 0)).toBe(`${NORTHERN_NAMES[0]}-2`)
+  })
+
+  it("scaffolds a clean-slate skill surface (random Northern name or explicit), renames it, mounts ad-hoc paths, and safely deletes local vs external surfaces", async () => {
     const project = makeDir("baba-scaffold-")
     const external = makeDir("baba-ext-surface-")
     const adhoc = join(makeDir("baba-adhoc-"), "triage-tool")
@@ -73,10 +81,15 @@ describe("shell surface lifecycle (create_surface / delete_surface / open_path)"
         "Studio",
         undefined,
         {
-          create(name, description) {
-            const { description: desc } = createCleanSurface(project, name, description)
+          create(name) {
+            createCleanSurface(project, name)
 
-            return stubSurface(name, desc)
+            return stubSurface(name, name)
+          },
+          rename(from, to) {
+            renameProjectSurface(project, from, to)
+
+            return stubSurface(to, to)
           },
           delete(name) {
             return deleteProjectSurface(project, name)
@@ -93,53 +106,65 @@ describe("shell surface lifecycle (create_surface / delete_surface / open_path)"
 
     try {
       // Refuses reserved, invalid, and duplicate names.
-      expect(await r.call("/", "create_surface", { name: "tabs", description: "" }, "agent")).toMatchObject({ outcome: "refused" })
-      expect(await r.call("/", "create_surface", { name: "Bad Name", description: "" }, "agent")).toMatchObject({ outcome: "refused" })
-      expect(await r.call("/", "create_surface", { name: "ext", description: "" }, "agent")).toMatchObject({ outcome: "refused" })
+      expect(await r.call("/", "create_surface", { name: "tabs" }, "agent")).toMatchObject({ outcome: "refused" })
+      expect(await r.call("/", "create_surface", { name: "Bad Name" }, "agent")).toMatchObject({ outcome: "refused" })
+      expect(await r.call("/", "create_surface", { name: "ext" }, "agent")).toMatchObject({ outcome: "refused" })
 
-      // Creates a clean-slate skill directory with SKILL.md + surface/ package (and zero baba.json).
-      const created = await r.call("/", "create_surface", { name: "review-queue", description: "Triage incoming changes." }, "agent")
+      // Empty name picks a random Northern character name without requiring a description.
+      const randomCreated = await r.call("/", "create_surface", { name: "" }, "agent")
 
-      expect(created.outcome).toBe("written")
+      expect(randomCreated.outcome).toBe("written")
       await settled(r)
+      const createdName = (r.read("/")?.surfaces as { name: string }[]).find((s) => (NORTHERN_NAMES as readonly string[]).includes(s.name))?.name
 
-      const skillDir = join(project, ".agents/skills/review-queue")
+      expect(createdName).toBeDefined()
+
+      const skillDir = join(project, ".agents/skills", createdName!)
       const dir = join(skillDir, "surface")
 
       expect(existsSync(join(skillDir, "SKILL.md"))).toBe(true)
-      expect(readFileSync(join(skillDir, "SKILL.md"), "utf8")).toContain("baba open review-queue")
+      expect(readFileSync(join(skillDir, "SKILL.md"), "utf8")).toContain(`baba open ${createdName}`)
       expect(existsSync(join(dir, "src/surface.ts"))).toBe(true)
       expect(existsSync(join(dir, "src/serve.ts"))).toBe(true)
       expect(existsSync(join(dir, "ui/index.tsx"))).toBe(true)
       expect(readFileSync(join(dir, "ui/index.tsx"), "utf8")).toContain("Clean slate")
       expect(existsSync(join(project, "baba.json"))).toBe(false)
 
-      const pkg = JSON.parse(readFileSync(join(dir, "package.json"), "utf8")) as { name: string; baba: { description: string } }
+      const pkg = JSON.parse(readFileSync(join(dir, "package.json"), "utf8")) as { name: string; baba: { icon: string; description?: string } }
 
-      expect(pkg.name).toBe("review-queue")
-      expect(pkg.baba.description).toBe("Triage incoming changes.")
+      expect(pkg.name).toBe(createdName!)
+      expect(pkg.baba.icon).toBe("box")
+      expect(pkg.baba.description).toBeUndefined()
 
       // Newly created skill surface is immediately openable in the running shell.
-      expect(await r.call("/", "open", { surface: "review-queue" }, "agent")).toMatchObject({
+      expect(await r.call("/", "open", { surface: createdName! }, "agent")).toMatchObject({
         outcome: "written",
-        view: { tabs: [{ at: "/review-queue", surface: "review-queue" }] },
+        view: { tabs: [{ at: `/${createdName}`, surface: createdName }] },
       })
+
+      // Renaming in Edit Mode renames the skill directory, package.json, and updates the open tab.
+      expect(await r.call("/", "rename_surface", { name: createdName!, to: "valkyrie" }, "agent")).toMatchObject({ outcome: "written" })
+      await settled(r)
+      expect(existsSync(skillDir)).toBe(false)
+      expect(existsSync(join(project, ".agents/skills/valkyrie/surface/package.json"))).toBe(true)
+      expect(JSON.parse(readFileSync(join(project, ".agents/skills/valkyrie/surface/package.json"), "utf8")).name).toBe("valkyrie")
+      expect(r.read("/")?.tabs).toEqual([expect.objectContaining({ at: "/valkyrie", surface: "valkyrie" })])
 
       // Ad-hoc open_path mounts and opens a surface tab synchronously in one call.
       expect(await r.call("/", "open_path", { path: adhoc }, "agent")).toMatchObject({
         outcome: "written",
         view: {
           tabs: [
-            { at: "/review-queue", surface: "review-queue" },
+            { at: "/valkyrie", surface: "valkyrie" },
             { at: "/triage-tool", surface: "triage-tool" },
           ],
         },
       })
 
-      // Deleting the local skill surface closes its open tab and removes `.agents/skills/review-queue`.
-      expect(await r.call("/", "delete_surface", { name: "review-queue" }, "agent")).toMatchObject({ outcome: "written" })
+      // Deleting the renamed local skill surface closes its open tab and removes `.agents/skills/valkyrie`.
+      expect(await r.call("/", "delete_surface", { name: "valkyrie" }, "agent")).toMatchObject({ outcome: "written" })
       await settled(r)
-      expect(existsSync(skillDir)).toBe(false)
+      expect(existsSync(join(project, ".agents/skills/valkyrie"))).toBe(false)
       expect(r.read("/")?.tabs).toEqual([expect.objectContaining({ at: "/triage-tool", surface: "triage-tool" })])
 
       // Deleting an external surface unregisters it from the session WITHOUT touching the external directory.

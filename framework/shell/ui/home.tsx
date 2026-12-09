@@ -8,13 +8,6 @@ import { filterIcons, iconsOf, openOf, stepEnabled, type HomeProps } from "./hom
 import { MARK } from "./rail.ts"
 import { ALLOW_SHORTCUTS_MARK } from "./shortcuts.ts"
 
-const slugify = (raw: string) =>
-  raw
-    .trim()
-    .toLowerCase()
-    .replace(/[^a-z0-9-]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-
 /** Minimal centered command-palette launcher for opening, jumping to, or creating project surfaces. */
 export function Desktop({ title, notice, surfaces, tabs, onCreateSurface, foot, autoFocus = true }: HomeProps) {
   const [query, setQuery] = useState("")
@@ -31,7 +24,6 @@ export function Desktop({ title, notice, surfaces, tabs, onCreateSurface, foot, 
     [items, hasCreate]
   )
   const active = enabled[selected] ? selected : enabled.findIndex(Boolean)
-  const suggestedSlug = slugify(query)
 
   useEffect(() => {
     if (autoFocus) inputRef.current?.focus()
@@ -47,7 +39,7 @@ export function Desktop({ title, notice, surfaces, tabs, onCreateSurface, foot, 
 
   const activate = (index: number) => {
     if (hasCreate && index === createIndex) {
-      onCreateSurface?.(suggestedSlug || undefined)
+      onCreateSurface?.()
 
       return
     }
@@ -177,7 +169,7 @@ export function Desktop({ title, notice, surfaces, tabs, onCreateSurface, foot, 
                     aria-selected={active === createIndex}
                     data-surface-create=""
                     onMouseEnter={() => setSelected(createIndex)}
-                    onClick={() => onCreateSurface?.(suggestedSlug || undefined)}
+                    onClick={() => onCreateSurface?.()}
                     className={cn(
                       "flex h-7 w-full cursor-pointer items-center gap-2 overflow-hidden rounded-full pr-3 pl-2.5 text-left transition-colors outline-none",
                       active === createIndex ? "bg-foreground/8 text-foreground" : "text-muted-foreground hover:bg-foreground/5 hover:text-foreground"
@@ -186,9 +178,7 @@ export function Desktop({ title, notice, surfaces, tabs, onCreateSurface, foot, 
                     <span className="grid size-3.5 shrink-0 place-items-center [&_svg]:size-3.5">
                       <PlusIcon aria-hidden />
                     </span>
-                    <span className="min-w-0 flex-1 truncate">
-                      {suggestedSlug && items.length === 0 ? `New surface “${suggestedSlug}”…` : "New surface…"}
-                    </span>
+                    <span className="min-w-0 flex-1 truncate">New surface</span>
                     {active === createIndex && <CornerDownLeftIcon aria-hidden className="size-3 shrink-0 text-muted-foreground/70" />}
                   </button>
                 </li>

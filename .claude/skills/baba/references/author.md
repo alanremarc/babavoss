@@ -67,8 +67,8 @@ Every action on `src/surface.ts` must make sense on that UI, then split cleanly 
 ```sh
 # 1. Scaffold a skill with a clean-slate surface (`.agents/skills/NAME/` or `--global` for `~/.agents/skills/NAME/`):
 baba new NAME
-# or via the running shell (`create_surface` on /, or "New surface…" in the launcher):
-baba / create_surface name=NAME description="What it does. Use when …"
+# or via the running shell (`create_surface` on /, or "New surface" in the launcher — empty name picks a Northern character name):
+baba / create_surface name=NAME
 
 # 2. Write surface/src/surface.ts (from Brief & Action Table), surface/ui/index.tsx (from Matrix), and story() specs in surface/spec/
 #    Update SKILL.md so any agent loading the skill knows when and how to open its surface (`baba open NAME`).

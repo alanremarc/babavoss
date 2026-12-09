@@ -142,7 +142,7 @@ function create(args: string[]) {
   const projectRoot = findProject(process.cwd()).root
   const needsDep = from !== undefined || isGlobal || !hasBabavossAncestor(projectRoot)
   const babavossSpec = from ?? (needsDep ? `github:${REPOSITORY}#v${VERSION}` : undefined)
-  const created = createCleanSurface(projectRoot, name, "", {
+  const created = createCleanSurface(projectRoot, name, {
     global: isGlobal,
     ...(babavossSpec && { babavossSpec }),
   })

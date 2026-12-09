@@ -7,11 +7,8 @@ import { isPerson } from "../../core/session.ts"
 import type { Handle, SupervisedStatus, View } from "../../core/index.ts"
 import { cn } from "../../kit/cn.ts"
 import type { InspectorSnapshot } from "../../kit/inspector.ts"
-import { Button } from "../../kit/components/button.tsx"
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "../../kit/components/dialog.tsx"
-import { Input } from "../../kit/components/input.tsx"
-import { Textarea } from "../../kit/components/textarea.tsx"
 import { TooltipProvider } from "../../kit/components/tooltip.tsx"
+import { pickNorthernName } from "../src/names.ts"
 import { call, changes, read } from "./client.ts"
 import { Desktop, Foot } from "./home.tsx"
 import { named, type SurfaceEntry } from "./home.ts"
@@ -48,6 +45,7 @@ type RootView = {
   tabs: Row[]
   pointed?: Pointed
   create_surface?: Handle
+  rename_surface?: Handle
   delete_surface?: Handle
 }
 /** A tab as the page draws it. */
@@ -127,12 +125,8 @@ export function Shell({ surfaces: project }: { surfaces: Registry }) {
   const [editOverrides, setEditOverrides] = useState<Record<number, PreviewOverrides>>({})
   const [frameEls, setFrameEls] = useState<Record<number, HTMLIFrameElement | null>>({})
   const [tabInspectors, setTabInspectors] = useState<Record<number, InspectorSnapshot[]>>({})
-  const [createOpen, setCreateOpen] = useState(false)
-  const [createName, setCreateName] = useState("")
-  const [createDesc, setCreateDesc] = useState("")
-  const [createError, setCreateError] = useState<string>()
-  const [creating, setCreating] = useState(false)
   const pendingEditSurface = useRef<string>(undefined)
+  const pendingRename = useRef<{ from: string; to: string; route: string }>(undefined)
   const seq = useRef(1)
   const up = useRef(false)
   const [caches] = useState(() => cachesBy((address) => tabCache(address, boot().views)))
@@ -450,29 +444,67 @@ export function Shell({ surfaces: project }: { surfaces: Registry }) {
     void open(entry.open, true)
   }, [root])
 
-  const submitCreateSurface = async () => {
-    if (!root?.create_surface) return
-    const name = createName.trim()
+  // Once a surface rename completes in root.tabs, follow its new address seamlessly.
+  useEffect(() => {
+    const pending = pendingRename.current
 
-    setCreateError(undefined)
-    setCreating(true)
+    if (!pending || !root) return
+    const tab = root.tabs.find((t) => t.surface === pending.to)
+
+    if (!tab) return
+    pendingRename.current = undefined
+    if (activeRef.current === `/${pending.from}` || activeRef.current === HOME) {
+      go(tab.at, pending.route)
+    }
+  }, [root])
+
+  const createSurface = async () => {
+    if (!root?.create_surface) return
+    const name = pickNorthernName((root.surfaces ?? []).map((s) => s.name))
+
+    setOpeningSurface(name)
     try {
-      const result = await call<RootView>("/", root.create_surface.name, { name, description: createDesc.trim() })
+      const result = await call<RootView>("/", root.create_surface.name, { name })
 
       if (result.outcome === "refused") {
-        setCreateError(result.reason)
+        setOpeningSurface(undefined)
+        notify({ title: "Could not create surface", text: result.reason, tone: "error" })
 
         return
       }
       pendingEditSurface.current = name
-      setCreateOpen(false)
-      setCreateName("")
-      setCreateDesc("")
       setRoot(result.view)
     } catch (e) {
-      setCreateError(e instanceof Error ? e.message : String(e))
-    } finally {
-      setCreating(false)
+      setOpeningSurface(undefined)
+      notify({ title: "Could not create surface", text: e instanceof Error ? e.message : String(e), tone: "error" })
+    }
+  }
+
+  const renameSurface = async (fromName: string, toRaw: string): Promise<boolean> => {
+    if (!root?.rename_surface) return false
+    const toName = toRaw
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9-]+/g, "-")
+      .replace(/^-+|-+$/g, "")
+
+    if (!toName || toName === fromName) return false
+    try {
+      const result = await call<RootView>("/", root.rename_surface.name, { name: fromName, to: toName })
+
+      if (result.outcome === "refused") {
+        notify({ title: "Could not rename surface", text: result.reason, tone: "error" })
+
+        return false
+      }
+      pendingRename.current = { from: fromName, to: toName, route: routes[`/${fromName}`] ?? "/" }
+      setRoot(result.view)
+
+      return true
+    } catch (e) {
+      notify({ title: "Could not rename surface", text: e instanceof Error ? e.message : String(e), tone: "error" })
+
+      return false
     }
   }
 
@@ -649,7 +681,7 @@ export function Shell({ surfaces: project }: { surfaces: Registry }) {
     [order, active, go]
   )
 
-  const modalBlocking = modals.length > 0 || settingsOpen || createOpen
+  const modalBlocking = modals.length > 0 || settingsOpen
 
   useShortcuts(settings.keys, shortcutHandlers, modalBlocking)
 
@@ -732,16 +764,7 @@ export function Shell({ surfaces: project }: { surfaces: Registry }) {
                       ...(s.open && s.broken === undefined && { open: () => void open(s.open!) }),
                     }))}
                     tabs={homeTabs}
-                    onCreateSurface={
-                      root?.create_surface
-                        ? (initialName) => {
-                            setCreateError(undefined)
-                            setCreateName(initialName ?? "")
-                            setCreateDesc("")
-                            setCreateOpen(true)
-                          }
-                        : undefined
-                    }
+                    onCreateSurface={root?.create_surface ? () => void createSurface() : undefined}
                     foot={<Foot />}
                   />
                 </Failing>
@@ -758,7 +781,6 @@ export function Shell({ surfaces: project }: { surfaces: Registry }) {
                   overrides?.mode || overrides?.side
                     ? { ...conventions, ...(overrides.mode && { mode: overrides.mode }), ...(overrides.side && { side: overrides.side }) }
                     : conventions
-                const surfaceEntry = root?.surfaces.find((s) => s.name === row.surface)
                 const tabLabel = row.title ?? named(row.surface)
 
                 return (
@@ -768,7 +790,6 @@ export function Shell({ surfaces: project }: { surfaces: Registry }) {
                         editing={editing}
                         surface={row.surface}
                         label={tabLabel}
-                        description={surfaceEntry?.description}
                         address={row.at}
                         route={routes[row.at] ?? "/"}
                         isSupervised={isSupervised}
@@ -776,6 +797,7 @@ export function Shell({ surfaces: project }: { surfaces: Registry }) {
                         inspectors={tabInspectors[row.n]}
                         onExitEdit={() => toggleEdit(row.n, row.at)}
                         onReload={isSupervised ? () => void restartSurface(row.surface) : undefined}
+                        onRenameSurface={root?.rename_surface ? (to) => renameSurface(row.surface, to) : undefined}
                         onDeleteSurface={root?.delete_surface ? () => void deleteSurface(row.surface) : undefined}
                         onOverridesChange={(next) =>
                           setEditOverrides((prev) => {
@@ -845,54 +867,6 @@ export function Shell({ surfaces: project }: { surfaces: Registry }) {
             />
             <ShellModals active={modals[0]} onResolve={(confirmed) => setModals((cur) => settleFrontModal(cur, confirmed))} />
             <SettingsModal open={settingsOpen} onOpenChange={setSettingsOpen} settings={settings} />
-            <Dialog open={createOpen} onOpenChange={setCreateOpen}>
-              <DialogContent className="sm:max-w-md">
-                <DialogHeader>
-                  <DialogTitle>New surface</DialogTitle>
-                  <DialogDescription>Scaffolds a clean-slate skill with a live surface in .agents/skills/ and opens it in Edit Mode.</DialogDescription>
-                </DialogHeader>
-                <form
-                  className="flex flex-col gap-3"
-                  onSubmit={(e) => {
-                    e.preventDefault()
-                    void submitCreateSurface()
-                  }}
-                >
-                  <label className="flex flex-col gap-1">
-                    <span className="text-meta font-medium text-foreground">Name (kebab-case)</span>
-                    <Input
-                      autoFocus
-                      value={createName}
-                      onChange={(e) => setCreateName(e.target.value)}
-                      placeholder="e.g. review-queue"
-                      className="font-mono"
-                    />
-                  </label>
-                  <label className="flex flex-col gap-1">
-                    <span className="text-meta font-medium text-foreground">Description</span>
-                    <Textarea
-                      rows={2}
-                      value={createDesc}
-                      onChange={(e) => setCreateDesc(e.target.value)}
-                      placeholder="What it does. Use when ..."
-                    />
-                  </label>
-                  {createError && (
-                    <p role="alert" className="text-meta text-destructive">
-                      {createError}
-                    </p>
-                  )}
-                  <DialogFooter>
-                    <Button type="button" variant="outline" onClick={() => setCreateOpen(false)}>
-                      Cancel
-                    </Button>
-                    <Button type="submit" disabled={!createName.trim() || creating}>
-                      Create surface
-                    </Button>
-                  </DialogFooter>
-                </form>
-              </DialogContent>
-            </Dialog>
             </div>
           </TooltipProvider>
         </ConventionsContext.Provider>
