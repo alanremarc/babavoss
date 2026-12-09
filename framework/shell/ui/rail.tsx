@@ -447,13 +447,13 @@ function Entry({
           </span>
         )}
         <Icon {...(isConfirming ? { cancel: cancelClose } : item.close ? { close: askClose } : {})}>{item.icon}</Icon>
-        <span className="relative flex min-w-0 items-center">
+        <span className="relative flex min-w-[4.25em] items-center overflow-hidden">
           <span className={cn("flex min-w-0 items-center", isConfirming && "pointer-events-none invisible")} aria-hidden={isConfirming || undefined}>
             <Title label={item.label} engaged={hover && !isConfirming} />
           </span>
           {isConfirming && (
-            <span className="absolute inset-0 flex items-center pl-[3px] font-medium">
-              <span className="truncate">Close?</span>
+            <span className="absolute inset-0 flex items-center pl-[3px] font-medium whitespace-nowrap">
+              Close?
             </span>
           )}
         </span>
