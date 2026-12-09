@@ -4,7 +4,7 @@
 // corner (persistent on background tabs until visited) and shows a 1s action bubble left-aligned above/below
 // non-selected tabs naming the action.
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from "react"
-import { PlusIcon, XIcon } from "lucide-react"
+import { PlusIcon, SettingsIcon, XIcon } from "lucide-react"
 import { cn } from "../../kit/cn.ts"
 import type { Rail as Placed } from "../settings/src/settings.ts"
 import { ACTION_BUBBLE_MS, CLOSE_CONFIRM_MS, MARK, onScreen, stepOf, type Mark, type TabAction } from "./rail.ts"
@@ -35,19 +35,23 @@ export type RailItem = {
 
 const swap = "transition-[scale,opacity] duration-[180ms,100ms] ease-[cubic-bezier(.3,1.6,.4,1),ease] motion-reduce:transition-none"
 
-/** Horizontal tab rail along the top or bottom edge, with open tabs and trailing Home (+) button. */
+/** Horizontal tab rail along the top or bottom edge, with open tabs, trailing Home (+), and right-pinned Settings. */
 export function Rail({
   placed,
   tabs,
   homeId,
   active,
   select,
+  settingsOpen,
+  onOpenSettings,
 }: {
   placed: Placed
   tabs: RailItem[]
   homeId: string
   active: string
   select: (id: string) => void
+  settingsOpen?: boolean
+  onOpenSettings?: () => void
 }) {
   const nav = useRef<HTMLElement>(null)
   const list = useRef<HTMLDivElement>(null)
@@ -304,6 +308,26 @@ export function Rail({
           <PlusIcon aria-hidden />
         </button>
       </div>
+      {onOpenSettings && (
+        <div className="flex shrink-0 items-center pr-2 pl-1">
+          <button
+            type="button"
+            data-slot="rail-settings"
+            aria-label="Settings"
+            aria-haspopup="dialog"
+            aria-expanded={settingsOpen || undefined}
+            title="Settings"
+            data-active={settingsOpen || undefined}
+            onClick={() => {
+              setConfirming(undefined)
+              onOpenSettings()
+            }}
+            className="grid size-7 shrink-0 cursor-pointer place-items-center rounded-full text-muted-foreground outline-none hover:bg-foreground/6 hover:text-foreground focus-visible:bg-foreground/6 focus-visible:text-foreground focus-visible:ring-2 focus-visible:ring-ring/60 data-[active]:bg-foreground/11 data-[active]:text-foreground [&_svg]:size-3.5"
+          >
+            <SettingsIcon aria-hidden />
+          </button>
+        </div>
+      )}
       {bubbleIds.map((id) => {
         const shown = bubbles[id]
         const left = coords[id]

@@ -33,7 +33,7 @@ describe("the kit's type scale", () => {
 
   it("uses none of Tailwind's sizes outside the scale, nor does the shell's own page", async () => {
     expect(
-      [...(await uses(kit, "**/*.{ts,tsx,css}", tailwind)), ...(await uses(shell, "{ui,settings}/**/*.{ts,tsx,html}", tailwind)).map((at) => `shell/${at}`)],
+      [...(await uses(kit, "**/*.{ts,tsx,css}", tailwind)), ...(await uses(shell, "{ui,settings,author}/**/*.{ts,tsx,html}", tailwind)).map((at) => `shell/${at}`)],
       `the kit and the shell keep to the type scale: use ${SCALE} in place of Tailwind's text-xs (text-body) or text-sm (text-large), keeping a /leading`,
     ).toEqual([])
   })

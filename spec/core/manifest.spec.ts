@@ -92,7 +92,7 @@ test("parseManifest rejects invalid names, reserved names, and malformed fields"
   expect(() => parseManifest([])).toThrow("must be a JSON object")
   expect(() => parseManifest({ title: "  " })).toThrow("title must be a non-empty string")
   expect(() => parseManifest({ dev: "yes" })).toThrow("dev must be true or false")
-  expect(() => parseManifest({ surfaces: { settings: "./x" } })).toThrow("invalid surface name")
+  expect(() => parseManifest({ surfaces: { author: "./x" } })).toThrow("invalid surface name")
   expect(() => parseManifest({ surfaces: { "Bad Name": "./x" } })).toThrow("invalid surface name")
   expect(() => parseManifest({ surfaces: { ok: { notSource: 1 } } })).toThrow("must be a path string")
 })

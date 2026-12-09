@@ -1,35 +1,44 @@
-// Appearance settings and their live preview.
-import { useEffect, useState } from "react"
+// Appearance settings and live theme preview inside the shell's Settings modal.
+import { useState } from "react"
 import { MonitorIcon, MoonIcon, SunIcon } from "lucide-react"
-import type { Handle } from "../../../core/index.ts"
 import { ToggleGroup, ToggleGroupItem } from "../../../kit/components/toggle-group"
 import { ThemePicker } from "../../../kit/components/theme-picker"
-import { PRESETS, varsOf, type Theme } from "../../../kit/theme.ts"
-import { announce, paintTheme, useSystemDark } from "../../ui/appearance.ts"
-import { useLive } from "../../ui/tab.tsx"
+import { bounded, isPreset, PRESETS, varsOf, type Theme } from "../../../kit/theme.ts"
+import { paintTheme, useSystemDark } from "../../ui/appearance.ts"
 import {
-  appearanceFromView, choiceIn, nameOf, numbersOf, PREFERENCE_NAMES, PREFERENCES, resolveMode,
-  type Choice, type Preference, type Rail, type Settings, type ToldAppearance,
+  choiceIn,
+  nameOf,
+  numbersOf,
+  PREFERENCE_NAMES,
+  PREFERENCES,
+  resolveMode,
+  type Choice,
+  type Mode,
+  type Rail,
+  type Settings,
 } from "../src/settings.ts"
-import { Choose, Line, Section, useSettingAction } from "./parts.tsx"
+import { Choose, Line, Section } from "./parts.tsx"
 
-type View = Pick<Settings, "preferences"> & { appearance: ToldAppearance } & Partial<Record<Preference | "mode" | "theme" | "dynamic" | "same" | "rail", Handle>>
-
-export function Appearance() {
-  const { view: root } = useLive<View>("/appearance")
+export function Appearance({ settings, save }: { settings: Settings; save: (patch: Partial<Settings>) => Promise<void> }) {
   const systemDark = useSystemDark()
-  const { run, refused } = useSettingAction("/appearance")
-
-  useEffect(() => {
-    if (root) announce({ appearance: appearanceFromView(root.appearance), preferences: root.preferences })
-  }, [root])
-
-  if (!root) return null
-
-  const appearance = appearanceFromView(root.appearance)
+  const { appearance, preferences } = settings
   const mode = resolveMode(appearance, systemDark)
   const placed = appearance.rail
-  const place = (change: Partial<Rail>) => void run("rail", root.rail, { ...placed, ...change })
+
+  const updateAppearance = (next: Settings["appearance"]) => void save({ appearance: next })
+  const place = (change: Partial<Rail>) => updateAppearance({ ...appearance, rail: { ...placed, ...change } })
+  const setTheme = (slot: "both" | Mode, theme: string) => {
+    const key = slot === "both" ? "light" : slot
+    const now = appearance.themes[key]
+    const choice: Choice = theme === "dynamic" ? numbersOf(now) : isPreset(theme) ? theme : "neutral"
+
+    updateAppearance({ ...appearance, themes: { ...appearance.themes, [key]: choice } })
+  }
+  const setDynamic = (slot: "both" | Mode, value: Theme) => {
+    const key = slot === "both" ? "light" : slot
+
+    updateAppearance({ ...appearance, themes: { ...appearance.themes, [key]: bounded(value) } })
+  }
 
   return (
     <>
@@ -40,9 +49,11 @@ export function Appearance() {
             variant="outline"
             size="sm"
             spacing={0}
-            value={root.appearance.mode}
+            value={appearance.mode}
             aria-label="Colour mode"
-            onValueChange={(value) => value && void run("mode", root.mode, { mode: value })}
+            onValueChange={(value) => {
+              if (value === "light" || value === "dark" || value === "system") updateAppearance({ ...appearance, mode: value })
+            }}
           >
             <ToggleGroupItem value="light">
               <SunIcon data-icon="inline-start" />
@@ -66,7 +77,17 @@ export function Appearance() {
             spacing={0}
             value={appearance.same ? "on" : "off"}
             aria-label="Both modes in one theme"
-            onValueChange={(value) => value && void run("same", root.same, { on: value === "on" })}
+            onValueChange={(value) => {
+              if (!value) return
+              const on = value === "on"
+
+              if (on === appearance.same) return
+              updateAppearance({
+                ...appearance,
+                same: on,
+                themes: on ? appearance.themes : { ...appearance.themes, dark: appearance.themes.light },
+              })
+            }}
           >
             <ToggleGroupItem value="on">Same</ToggleGroupItem>
             <ToggleGroupItem value="off">Distinct</ToggleGroupItem>
@@ -80,8 +101,8 @@ export function Appearance() {
             choice={choiceIn(appearance, m === "both" ? mode : m)}
             dark={m === "both" ? mode === "dark" : m === "dark"}
             shown={m === "both" || m === mode}
-            choose={(theme) => void run(`theme ${m}`, root.theme, { mode: m, theme })}
-            keep={(t) => void run(`theme ${m}`, root.dynamic, { mode: m, ...t })}
+            choose={(theme) => setTheme(m, theme)}
+            keep={(t) => setDynamic(m, t)}
           />
         ))}
       </Section>
@@ -92,9 +113,9 @@ export function Appearance() {
         <Line label={PREFERENCES.side.label} note={PREFERENCES.side.does}>
           <Choose
             label={PREFERENCES.side.label}
-            value={root.preferences.side}
+            value={preferences.side}
             options={SIDEBAR_OPTIONS}
-            set={(side) => void run("side", root.side, { side })}
+            set={(side) => void save({ preferences: { ...preferences, side } })}
           />
         </Line>
       </Section>
@@ -106,15 +127,18 @@ export function Appearance() {
             <Line key={name} label={label} note={does}>
               <Choose
                 label={label}
-                value={String(root.preferences[name])}
+                value={String(preferences[name])}
                 options={choices.map((value) => ({ value: String(value), label: choiceLabel(value) }))}
-                set={(value) => void run(name, root[name], { [name]: typeof usual === "number" ? Number(value) : value })}
+                set={(value) => {
+                  const parsed = typeof usual === "number" ? Number(value) : value
+
+                  void save({ preferences: { ...preferences, [name]: parsed } as Settings["preferences"] })
+                }}
               />
             </Line>
           )
         })}
       </Section>
-      {refused && <p role="alert" className="text-destructive">{refused.reason}</p>}
     </>
   )
 }
@@ -128,13 +152,8 @@ const SIDEBAR_OPTIONS = [
   { value: "right", label: "Right" },
 ] as const
 
-/** A preference's choice as its row says it: a word as it is, capitalised, a share as a percentage. */
 const choiceLabel = (value: string | number): string => (typeof value === "number" ? `${Math.round(value * 100)}%` : value.charAt(0).toUpperCase() + value.slice(1))
 
-/**
- * A mode's theme: a swatch for each preset and Dynamic, each painted in its own theme in that mode, and under Dynamic the
- * picker. While it is dragged the page is painted in it, where this choice is what is shown; it is kept once let go.
- */
 function ThemeChoice({
   label,
   note,

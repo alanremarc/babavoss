@@ -37,14 +37,17 @@ const loaded = await loadSurfaces(loaders, project?.root ?? (baba ? dirname(baba
 
 const sessionId = sessionArg(process.argv.slice(2)) ?? "session"
 const supervisorStateDir = baba ? join(stateMade(baba), "sessions", sessionId) : join(project?.root ?? process.cwd(), ".baba/.state/sessions", sessionId)
-const external = supervisedSpecs.length
-  ? createExternalBridge({
-      surfaces: supervisedSpecs,
-      stateDir: supervisorStateDir,
-      dev,
-      ...(prefsFile && { prefsFile }),
-    })
-  : undefined
+const projectRoot = project?.root ?? (baba ? dirname(baba) : undefined)
+const external =
+  supervisedSpecs.length || projectRoot
+    ? createExternalBridge({
+        surfaces: supervisedSpecs,
+        stateDir: supervisorStateDir,
+        ...(projectRoot && { projectRoot }),
+        dev,
+        ...(prefsFile && { prefsFile }),
+      })
+    : undefined
 
 const allSurfaces = { ...loaded.surfaces, ...(external?.surfaces ?? {}) }
 const allBroken = { ...manifestBroken, ...loaded.broken }

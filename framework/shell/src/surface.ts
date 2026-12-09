@@ -14,14 +14,15 @@
 // and what to do, and close stays offered; a path it cannot show says so, and the rest of the tab works; a tab it cannot
 // open is not made. A surface whose code does not load is listed as broken with why, and cannot be opened; its open tabs
 // keep what they hold, broken, until its code loads again. Beside the project's surfaces, after them, it holds its own,
-// which no project's surface can be named for: the settings (../settings/), of which one tab is enough, so opening them
-// again points to the tab open.
+// which no project's surface can be named for: the built-in author surface (../author/), of which one tab is enough, so
+// opening it again points to the tab open. Settings live in a shell-owned modal rather than a surface tab.
 //
 // Laid out as a surface is, src/surface.ts with its page in ui/index.tsx, it differs in two ways: it is made from the
 // project's surfaces, so this is a function of them rather than a default export, and its page is the whole page rather
 // than a component in a tab. scripts/open.ts makes it from the surfaces of the .baba/ it finds.
+import { basename, dirname } from "node:path"
 import { action, isPerson, revealed, surface, view, type AnySurface, type Call, type Json, type Notice, type Surface, type Update, type View } from "../../core/index.ts"
-import settings from "../settings/src/surface.ts"
+import { author } from "../author/src/surface.ts"
 import { ACTIVITY, activityView, entryOf, PAGE, record, refusalOf, restored, stamp, without } from "./activity.ts"
 import type { Entry, Tabs } from "./activity.ts"
 import { sized, type Archive } from "./archive.ts"
@@ -51,16 +52,16 @@ export type ShellEvent = { kind: "tab"; n: number; event: { kind: string }; t?: 
 export type ShellCommand = { n: number; surface: string; command: unknown; actor?: string; heard?: string }
 
 /** What the desktop says when there is no surface to open: how one is made. */
-export const EMPTY = "this project has no surfaces of its own yet, only the shell's settings; one is made with `bun run baba new NAME` in .baba/, as the skill baba explains"
+export const EMPTY = "this project has no surfaces of its own yet, only the shell's author; create one from /author or with `bun run baba new NAME` in .baba/, as the skill baba explains"
 /** What the desktop says where there is no .baba/. */
 export const MISSING = "there is no .baba/ in this directory or above: make one with `baba init`"
 /** The name a tab of state kept from before gives the picker, which the shell no longer has: its desktop lists the surfaces. */
 const PICKER = "surfaces"
 
 /** The surfaces that come with the shell, listed after the project's: a project's surface cannot take their names. */
-export const OWN: Record<string, AnySurface> = { settings }
+export const OWN: Record<string, AnySurface> = { author: author() }
 /** The shell's own surfaces of which one tab is enough: opening another shows the one open. */
-const SINGLE = new Set(["settings"])
+const SINGLE = new Set(["author"])
 
 /** Where the archive of the session's closed tabs is read. */
 export const CLOSED = `${ACTIVITY}/closed`
@@ -230,11 +231,13 @@ export function shell(
   surfaces: Record<string, AnySurface>,
   baba?: string,
   broken: Record<string, string> = {},
-  own: Record<string, AnySurface> = OWN,
+  own?: Record<string, AnySurface>,
   title = "baba",
   archive: Archive = { closed: () => [], log: () => undefined }
 ): Surface<ShellModel, ShellEvent, ShellCommand> {
-  const held = new Map([...Object.entries(surfaces).filter(([name]) => !(name in own) && !PATHS.includes(name)), ...Object.entries(own)])
+  const projectRoot = baba ? (basename(baba) === ".baba" ? dirname(baba) : baba) : undefined
+  const builtins = own ?? { author: author(projectRoot) }
+  const held = new Map([...Object.entries(surfaces).filter(([name]) => !(name in builtins) && !PATHS.includes(name)), ...Object.entries(builtins)])
   const unloaded = new Map(Object.entries(broken).filter(([name]) => !held.has(name)))
   /** Why a surface that does not load is broken, and what mends it. */
   const unloadable = (name: string) => `the ${name} surface does not load (${unloaded.get(name)}); fix its code, and it is loaded again`
@@ -424,7 +427,7 @@ export function shell(
   const desktop = view([open, close, show], {
     "/": (model) => ({
       title,
-      ...(baba === undefined ? { missing: MISSING } : ![...held.keys()].some((name) => !(name in own)) && !unloaded.size && { empty: EMPTY }),
+      ...(baba === undefined ? { missing: MISSING } : ![...held.keys()].some((name) => !(name in builtins)) && !unloaded.size && { empty: EMPTY }),
       surfaces: [
         ...[...held].map(([name, s]) => ({ name, description: s.description, open: open.bind({ surface: name }) })),
         ...[...unloaded.keys()].map((name) => ({ name, broken: unloadable(name) })),

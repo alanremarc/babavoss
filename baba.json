@@ -1,7 +1,6 @@
 {
-  "title": "babavoss",
+  "title": "Baba Voss",
   "surfaces": {
-    "canvas": "./.baba/surfaces/canvas",
-    "composer": "./.baba/surfaces/composer"
+    "canvas": "./.baba/surfaces/canvas"
   }
 }

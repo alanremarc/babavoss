@@ -249,4 +249,54 @@ describe("the person's settings in the page", () => {
     expect(migrated(cookie, file)).toBe(false)
     expect(readSettings(file).appearance.mode).toBe("dark")
   })
+
+  it("serves GET and PATCH /_/settings.json to read and persist shell settings directly", async () => {
+    const file = scratch()
+    const prev = process.env.BABAVOSS_SETTINGS
+
+    process.env.BABAVOSS_SETTINGS = file
+    const dir = mkdtempSync(join(tmpdir(), "babavoss-settings-http-"))
+
+    mkdirSync(join(dir, "dist"), { recursive: true })
+    writeFileSync(join(dir, "dist/index.html"), "<html><head></head><body>ok</body></html>")
+
+    const hosted = await shellUi(dir)({} as never)
+    const server = createServer((req, res) => {
+      hosted.assets(req, res, () => {
+        res.writeHead(404)
+        res.end("not found")
+      })
+    })
+
+    await new Promise<void>((done) => server.listen(0, "127.0.0.1", () => done()))
+    const { port } = server.address() as { port: number }
+    const base = `http://127.0.0.1:${port}`
+
+    try {
+      const initial = (await (await fetch(`${base}/_/settings.json`)).json()) as { appearance: { mode: string }; version: string }
+
+      expect(initial.appearance.mode).toBe("system")
+      expect(typeof initial.version).toBe("string")
+
+      const patched = await fetch(`${base}/_/settings.json`, {
+        method: "PATCH",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ appearance: { ...DEFAULTS.appearance, mode: "dark" }, preferences: { side: "left" } }),
+      })
+
+      expect(patched.status).toBe(200)
+      const saved = (await patched.json()) as { appearance: { mode: string }; preferences: { side: string } }
+
+      expect(saved.appearance.mode).toBe("dark")
+      expect(saved.preferences.side).toBe("left")
+      expect(readSettings(file).appearance.mode).toBe("dark")
+      expect(readSettings(file).preferences.side).toBe("left")
+    } finally {
+      server.close()
+      await hosted.close()
+      rmSync(dir, { recursive: true, force: true })
+      if (prev === undefined) delete process.env.BABAVOSS_SETTINGS
+      else process.env.BABAVOSS_SETTINGS = prev
+    }
+  })
 })

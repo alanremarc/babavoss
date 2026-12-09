@@ -611,12 +611,35 @@ export function createSupervisor(options: SupervisorOptions) {
     }
   }
 
+  const register = (spec: ResolvedSurface) => {
+    if (!spec.serve?.length) return
+    if (managed.has(spec.name)) {
+      const existing = managed.get(spec.name)!
+
+      existing.spec = spec
+
+      return
+    }
+    const status: SupervisedStatus = spec.broken ? { state: "broken", error: spec.broken, stderr: "" } : { state: "stopped" }
+
+    managed.set(spec.name, { spec, status, stderr: "" })
+    emit({ kind: "status", name: spec.name, status })
+  }
+
+  const unregister = async (name: string): Promise<void> => {
+    if (!managed.has(name)) return
+    await stop(name)
+    managed.delete(name)
+  }
+
   return {
     names: () => [...managed.keys()],
     has: (name: string) => managed.has(name),
     spec: (name: string) => managed.get(name)?.spec,
     status: (name: string): SupervisedStatus => managed.get(name)?.status ?? { state: "stopped" },
     allStatus: (): Record<string, SupervisedStatus> => Object.fromEntries([...managed.entries()].map(([name, entry]) => [name, entry.status])),
+    register,
+    unregister,
     ensure,
     stop,
     restart,

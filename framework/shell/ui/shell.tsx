@@ -10,7 +10,8 @@ import { TooltipProvider } from "../../kit/components/tooltip.tsx"
 import { call, changes, read } from "./client.ts"
 import { Desktop, Foot } from "./home.tsx"
 import { named, type SurfaceEntry } from "./home.ts"
-import * as settingsPage from "../settings/ui/index.tsx"
+import * as authorPage from "../author/ui/index.tsx"
+import { SettingsModal } from "../settings/ui/modal.tsx"
 import { useSettings } from "./appearance.ts"
 import { commandOf } from "../settings/src/keys.ts"
 import { choiceIn, nameOf, numbersOf, type Rail as Placed } from "../settings/src/settings.ts"
@@ -40,7 +41,7 @@ type Tab = { row: Row; label: string; icon: ReactNode; mark?: Mark; why: string[
 const parse = () => placeOf(location.pathname)
 const urlOf = (key: string, route = "/") => (key === HOME ? "/" : key + (route === "/" ? "" : route))
 /** The pages of the surfaces that come with the shell, beside the project's. */
-const OWN: Registry = { settings: settingsPage }
+const OWN: Registry = { author: authorPage }
 const SIDES: Record<Placed["side"], string> = { top: "flex-col", bottom: "flex-col-reverse" }
 
 class Failing extends Component<{ children: ReactNode }, { error?: string }> {
@@ -57,7 +58,7 @@ class Failing extends Component<{ children: ReactNode }, { error?: string }> {
 
 export function Shell({ surfaces: project }: { surfaces: Registry }) {
   const surfaces = useMemo(() => ({ ...project, ...OWN }), [project])
-  const { settings, mode, conventions, again: settingsAgain } = useSettings()
+  const { settings, mode, conventions } = useSettings()
   const placed = settings.appearance.rail
   const [root, setRoot] = useState<RootView | undefined>(() => booted<RootView>("/"))
   const [error, setError] = useState("")
@@ -76,6 +77,7 @@ export function Shell({ surfaces: project }: { surfaces: Registry }) {
   const [loadingTabs, setLoadingTabs] = useState<ReadonlySet<string>>(() => new Set())
   const [toasts, setToasts] = useState<NotificationItem[]>([])
   const [modals, setModals] = useState<ModalEntry[]>([])
+  const [settingsOpen, setSettingsOpen] = useState(false)
   const seq = useRef(1)
   const up = useRef(false)
   const [caches] = useState(() => cachesBy((address) => tabCache(address, boot().views)))
@@ -130,9 +132,6 @@ export function Shell({ surfaces: project }: { surfaces: Registry }) {
     [listeners, caches]
   )
   const rows = root?.tabs ?? []
-  const settingsOpen = useRef(false)
-
-  settingsOpen.current = rows.some((r) => r.surface === "settings")
   const numbered = rows.find((r) => at.key === `/tabs/${r.n}` && r.at !== at.key)?.at
   const active = at.key === HOME || rows.some((r) => r.at === at.key) ? at.key : (numbered ?? HOME)
   const activeRef = useRef(active)
@@ -163,7 +162,6 @@ export function Shell({ surfaces: project }: { surfaces: Registry }) {
         if (servedAs(opening && served.current, change.version)) return
         caches.changed()
         void load()
-        if (settingsOpen.current) settingsAgain()
         for (const fn of listeners) fn()
       },
       (isConnected, asleep) => {
@@ -208,7 +206,7 @@ export function Shell({ surfaces: project }: { surfaces: Registry }) {
         },
       }
     )
-  }, [listeners, settingsAgain, caches])
+  }, [listeners, caches])
 
   // Clear unread indicator and any pending action bubble immediately when visiting a tab.
   useEffect(() => {
@@ -505,16 +503,16 @@ export function Shell({ surfaces: project }: { surfaces: Registry }) {
     [order, active, go]
   )
 
-  useShortcuts(settings.keys, shortcutHandlers, modals.length > 0)
+  useShortcuts(settings.keys, shortcutHandlers, modals.length > 0 || settingsOpen)
 
   const handleForwardedShortcut = useCallback(
     (shortcut: ForwardedShortcut) => {
-      if (modals.length > 0) return
+      if (modals.length > 0 || settingsOpen) return
       const command = commandOf(shortcut, settings.keys, mac)
 
       if (command) shortcutHandlers[command]?.()
     },
-    [modals.length, settings.keys, shortcutHandlers]
+    [modals.length, settingsOpen, settings.keys, shortcutHandlers]
   )
 
   const homeTabs = newest.map((row) => {
@@ -547,6 +545,8 @@ export function Shell({ surfaces: project }: { surfaces: Registry }) {
               homeId={HOME}
               active={active}
               select={(key) => go(key)}
+              settingsOpen={settingsOpen}
+              onOpenSettings={() => setSettingsOpen(true)}
             />
             <main className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
               <LoadingLine active={showLoadingLine} edge={placed.side} />
@@ -638,6 +638,7 @@ export function Shell({ surfaces: project }: { surfaces: Registry }) {
               onGo={(target) => go(placeOf(target).key, placeOf(target).route)}
             />
             <ShellModals active={modals[0]} onResolve={(confirmed) => setModals((cur) => settleFrontModal(cur, confirmed))} />
+            <SettingsModal open={settingsOpen} onOpenChange={setSettingsOpen} settings={settings} />
             </div>
           </TooltipProvider>
         </ConventionsContext.Provider>

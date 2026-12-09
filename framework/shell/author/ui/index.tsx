@@ -1,7 +1,6 @@
-// Bird's-eye Surface Inspector & Live Preview UI: pick any real surface in the project, preview it live at
-// 420px / 720px / full width with optional X-Ray layout outlines, inspect its real mounted React component tree
-// (L1 Frames, L2 Slots, Kit primitives, and surface-authored Custom components), view its live actions/facts JSON,
-// and exercise Shell notifications & modals. Read-only bird's-eye view — never mutates the target surface's layout.
+// Built-in Author UI: create or delete project surfaces, preview any real surface in the project at 420px / 720px /
+// full width with optional X-Ray layout outlines, inspect its live mounted React component tree (L1 Frames, L2 Slots,
+// Kit primitives, and Custom components), view its live actions/facts JSON, and test Shell notifications & modals.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import {
   BellIcon,
@@ -14,6 +13,7 @@ import {
   MoonIcon,
   PanelLeftIcon,
   PanelRightIcon,
+  PlusIcon,
   RefreshCwIcon,
   ScanIcon,
   SmartphoneIcon,
@@ -21,12 +21,19 @@ import {
   SunIcon,
   SwatchBookIcon,
   TabletIcon,
+  Trash2Icon,
 } from "lucide-react"
 import {
   Badge,
   Button,
   cn,
   Content,
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
   Frame,
   Header,
   Input,
@@ -36,9 +43,10 @@ import {
   SelectTrigger,
   SelectValue,
   Sidebar,
+  Textarea,
   Toolbar,
-} from "babavoss/kit/index.ts"
-import { useConventions, useLive, useShell, useTab } from "babavoss/shell/ui/index.tsx"
+} from "../../../kit/index.ts"
+import { useConventions, useLive, useShell, useTab } from "../../ui/tab.tsx"
 import type { Model, PanelTab, PreviewMode, ShellEventEntry, TargetSurface, ViewportSize } from "../src/surface.ts"
 import {
   collectXrayNodes,
@@ -125,7 +133,7 @@ function stripHandles(value: unknown): unknown {
       const next = stripHandles(v)
 
       return next === undefined ? [] : [[k, next]]
-    }),
+    })
   )
 }
 
@@ -166,7 +174,7 @@ function TreeBranch({
                   ? "bg-primary/12 font-medium text-foreground"
                   : hovered
                     ? "bg-foreground/[0.06] text-foreground"
-                    : "text-muted-foreground hover:bg-foreground/[0.04] hover:text-foreground",
+                    : "text-muted-foreground hover:bg-foreground/[0.04] hover:text-foreground"
               )}
             >
               <span className={cn("shrink-0 rounded px-1 py-0 text-badge leading-4", badge.cls)}>{badge.label}</span>
@@ -194,7 +202,7 @@ function TreeBranch({
   )
 }
 
-export default function Composer() {
+export default function Author() {
   const { view } = useLive<RootView>("/")
   const { address, call } = useTab()
   const { appearance, notify, confirm, modal, open, go } = useShell()
@@ -211,6 +219,10 @@ export default function Composer() {
   const [innerRoute, setInnerRoute] = useState("/")
   const [targetSnapshot, setTargetSnapshot] = useState<unknown>()
   const [localEvents, setLocalEvents] = useState<ShellEventEntry[]>([])
+  const [createOpen, setCreateOpen] = useState(false)
+  const [newName, setNewName] = useState("")
+  const [newDesc, setNewDesc] = useState("")
+  const [createError, setCreateError] = useState<string>()
   const lastReportRef = useRef("")
 
   const pushShellEvent = useCallback(
@@ -218,7 +230,7 @@ export default function Composer() {
       setLocalEvents((cur) => [{ id: Date.now() + Math.random(), kind, source, detail: text, ...(outcome && { outcome }) }, ...cur].slice(0, 20))
       void call("/", "record_shell_event", { kind, source, detail: text, outcome }, { quiet: true }).catch(() => {})
     },
-    [call],
+    [call]
   )
 
   const targets: TargetSurface[] = view?.targets ?? []
@@ -226,7 +238,6 @@ export default function Composer() {
   const previewModeResolved = view?.previewMode && view.previewMode !== "inherit" ? view.previewMode : appearance.mode
   const previewSideResolved = view?.side ?? conventions.side
 
-  // Push live preview appearance & conventions downward into the real running surface iframe.
   const syncInnerIframe = useCallback(() => {
     const win = iframeRef.current?.contentWindow
 
@@ -242,7 +253,7 @@ export default function Composer() {
         appearance: { ...appearance, mode: previewModeResolved },
         conventions: { ...conventions, mode: previewModeResolved, side: previewSideResolved },
       },
-      window.location.origin,
+      window.location.origin
     )
   }, [appearance, conventions, innerRoute, previewModeResolved, previewSideResolved, targetInfo])
 
@@ -250,7 +261,6 @@ export default function Composer() {
     syncInnerIframe()
   }, [syncInnerIframe])
 
-  // Bridge child messages from the previewed surface iframe up to the real Shell (modals, notifications, navigation).
   useEffect(() => {
     const onMessage = (event: MessageEvent) => {
       if (event.origin !== window.location.origin || !targetInfo) return
@@ -277,7 +287,7 @@ export default function Composer() {
           pushShellEvent("confirm", targetInfo.id, opts.title, confirmed ? "confirmed" : "cancelled")
           iframeRef.current?.contentWindow?.postMessage(
             { babaBridge: 1, kind: "confirm-result", requestId: msg.requestId, confirmed },
-            window.location.origin,
+            window.location.origin
           )
         })
       } else if (msg.kind === "open" && typeof msg.surface === "string") {
@@ -292,7 +302,6 @@ export default function Composer() {
     return () => window.removeEventListener("message", onMessage)
   }, [confirm, go, notify, open, pushShellEvent, syncInnerIframe, targetInfo])
 
-  // Fetch the target surface's live JSON view (handles + facts) at its current route for the Surface contract tab.
   const refreshTargetView = useCallback(() => {
     if (!targetInfo) return
     const path = `/_s/${targetInfo.id}${innerRoute === "/" ? "/" : innerRoute}`
@@ -309,7 +318,6 @@ export default function Composer() {
     refreshTargetView()
   }, [refreshTargetView, reloadSeq])
 
-  // Inspect the REAL mounted React Fiber tree inside the live preview iframe and publish quiet telemetry to `/tree`.
   const scanTree = useCallback(() => {
     if (!targetInfo) return
     const next = inspectIframeTree(iframeRef.current)
@@ -355,8 +363,37 @@ export default function Composer() {
   const setPreview = (name: string, value: string) => void call("/", "set_preview", { name, value })
   const selectNode = (nodeId: string) => void call("/", "select_node", { nodeId }, { quiet: true })
 
+  const handleCreate = async () => {
+    setCreateError(undefined)
+    const answer = await call("/", "create", { name: newName.trim(), description: newDesc.trim() }, { quiet: true })
+
+    if (answer.outcome === "refused") {
+      setCreateError(answer.reason)
+
+      return
+    }
+    setCreateOpen(false)
+    setNewName("")
+    setNewDesc("")
+  }
+
+  const handleDelete = async () => {
+    if (!targetInfo) return
+    const ok = await confirm({
+      title: targetInfo.local ? `Delete "${targetInfo.id}"?` : `Unregister "${targetInfo.id}"?`,
+      description: targetInfo.local
+        ? `Removes "${targetInfo.id}" from baba.json and deletes ${targetInfo.source} from disk.`
+        : `Removes "${targetInfo.id}" from baba.json. External files at ${targetInfo.source} are kept.`,
+      confirmLabel: targetInfo.local ? "Delete surface" : "Unregister",
+      destructive: true,
+    })
+
+    if (!ok) return
+    await call("/", "delete", { name: targetInfo.id })
+  }
+
   const triggerToast = (tone: "info" | "success" | "warning" | "error", withLink = false) => {
-    const label = targetInfo?.id ?? "composer"
+    const label = targetInfo?.id ?? "author"
     const text =
       tone === "error"
         ? `Refused action preview on ${label}`
@@ -367,7 +404,7 @@ export default function Composer() {
             : `Live shell toast while inspecting ${label}`
 
     notify({ title: `Shell ${tone}`, text, tone, from: label, ...(withLink && { at: address }) })
-    pushShellEvent("notify", "composer", text, tone)
+    pushShellEvent("notify", "author", text, tone)
   }
 
   const triggerConfirm = async (destructive: boolean) => {
@@ -382,12 +419,12 @@ export default function Composer() {
       destructive,
     })
 
-    pushShellEvent("confirm", "composer", title, ok ? "confirmed" : "cancelled")
-    notify({ text: `Confirm returned: ${ok ? "true" : "false"}`, tone: ok ? "success" : "info", from: "composer" })
+    pushShellEvent("confirm", "author", title, ok ? "confirmed" : "cancelled")
+    notify({ text: `Confirm returned: ${ok ? "true" : "false"}`, tone: ok ? "success" : "info", from: "author" })
   }
 
   const triggerCustomModal = () => {
-    pushShellEvent("modal", "composer", "Custom shell modal opened", "open")
+    pushShellEvent("modal", "author", "Custom shell modal opened", "open")
     modal({
       title: `${targetInfo?.id ?? "Surface"} · Bird's-Eye Summary`,
       description: "Live shell-owned modal rendered at the Shell root above all tabs.",
@@ -406,7 +443,7 @@ export default function Composer() {
           </div>
         </div>
       ),
-      onClose: () => pushShellEvent("modal", "composer", "Custom shell modal closed", "closed"),
+      onClose: () => pushShellEvent("modal", "author", "Custom shell modal closed", "closed"),
     })
   }
 
@@ -460,7 +497,7 @@ export default function Composer() {
               />
             ) : (
               <div className="p-3 text-meta text-muted-foreground">
-                {targetInfo ? `Mounting ${targetInfo.id}…` : "Select a surface to inspect its component tree."}
+                {targetInfo ? `Mounting ${targetInfo.id}…` : "Create or select a surface to inspect its component tree."}
               </div>
             )}
           </div>
@@ -593,197 +630,283 @@ export default function Composer() {
   )
 
   return (
-    <Frame.Split
-      id="composer"
-      below={720}
-      side="right"
-      defaultSize="30%"
-      minSize="22%"
-      maxSize="44%"
-      sidebarLabel="Surface Inspector"
-      sidebarTitle="Inspector"
-      sidebar={inspectorPanel}
-      headerLabel="Surface Composer"
-      headerNav={
-        <div className="flex min-w-0 items-center gap-1.5">
-          {targets.length > 0 ? (
-            <Select value={targetInfo?.id ?? ""} onValueChange={(next) => void call("/", "select_target", { target: next })}>
-              <SelectTrigger size="sm" className="w-40">
-                <SelectValue placeholder="Pick surface" />
-              </SelectTrigger>
-              <SelectContent>
-                {targets.map((t) => (
-                  <SelectItem key={t.id} value={t.id}>
-                    {t.id}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          ) : (
-            <Header.Title>Composer</Header.Title>
-          )}
-          {targetInfo && (
-            <span className="hidden truncate font-mono text-badge text-muted-foreground md:inline">
-              {targetInfo.id}
-              {innerRoute === "/" ? "" : innerRoute}
-            </span>
-          )}
-        </div>
-      }
-      headerTools={
-        <>
-          <Button
-            variant={view.xray ? "secondary" : "ghost"}
-            size="icon-sm"
-            tip={view.xray ? "Hide bird's-eye X-Ray outlines" : "Show bird's-eye X-Ray layout outlines"}
-            aria-pressed={view.xray}
-            onClick={() => setPreview("xray", String(!view.xray))}
-          >
-            <ScanIcon />
-          </Button>
-          <Button
-            variant={pickMode ? "secondary" : "ghost"}
-            size="icon-sm"
-            tip={pickMode ? "Cancel component picker" : "Pick component in live surface"}
-            aria-pressed={pickMode}
-            onClick={() => setPickMode((was) => !was)}
-          >
-            <CrosshairIcon />
-          </Button>
-          <Button variant="ghost" size="icon-sm" tip="Reload live surface" onClick={() => setReloadSeq((n) => n + 1)}>
-            <RefreshCwIcon />
-          </Button>
-          <Toolbar.Divider />
-          <Header.Segments
-            label="Preview width"
-            options={[
-              { id: "narrow", label: "Sidekick (420px)", icon: <SmartphoneIcon aria-hidden /> },
-              { id: "medium", label: "Docked (720px)", icon: <TabletIcon aria-hidden /> },
-              { id: "wide", label: "Full width", icon: <MonitorIcon aria-hidden /> },
-            ]}
-            value={view.viewport}
-            set={(v) => setPreview("viewport", v)}
-          />
-          <Header.Segments
-            label="Preview sidebar side"
-            options={[
-              { id: "left", label: "Sidebar left", icon: <PanelLeftIcon aria-hidden /> },
-              { id: "right", label: "Sidebar right", icon: <PanelRightIcon aria-hidden /> },
-            ]}
-            value={view.side}
-            set={(s) => setPreview("side", s)}
-          />
-          <Header.Segments
-            label="Preview color mode"
-            options={[
-              { id: "inherit", label: "Inherit shell mode", icon: <SparklesIcon aria-hidden /> },
-              { id: "light", label: "Light mode", icon: <SunIcon aria-hidden /> },
-              { id: "dark", label: "Dark mode", icon: <MoonIcon aria-hidden /> },
-            ]}
-            value={view.previewMode}
-            set={(m) => setPreview("previewMode", m as PreviewMode)}
-          />
-          <Toolbar.Divider />
-          <Header.Copy uri={targetInfo ? `/${targetInfo.id}${innerRoute === "/" ? "" : innerRoute}` : address} />
-        </>
-      }
-    >
-      {!targetInfo ? (
-        <Content.Empty>
-          No other surfaces found in <code className="font-mono">baba.json</code> yet. Scaffold one with <code className="font-mono">baba new NAME</code> to preview and inspect it here.
-        </Content.Empty>
-      ) : (
-        <div className="flex min-h-0 flex-1 items-stretch justify-center overflow-hidden bg-foreground/[0.02] p-3 sm:p-4">
-          <div
-            className={cn(
-              "relative flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg border bg-background shadow-xs transition-[max-width] duration-150 motion-reduce:transition-none",
-              VIEWPORT_MAX_W[view.viewport],
+    <>
+      <Frame.Split
+        id="author"
+        below={720}
+        side="right"
+        defaultSize="30%"
+        minSize="22%"
+        maxSize="44%"
+        sidebarLabel="Surface Inspector"
+        sidebarTitle="Inspector"
+        sidebar={inspectorPanel}
+        headerLabel="Surface Author"
+        headerNav={
+          <div className="flex min-w-0 items-center gap-1.5">
+            {targets.length > 0 ? (
+              <Select value={targetInfo?.id ?? ""} onValueChange={(next) => void call("/", "select_target", { target: next })}>
+                <SelectTrigger size="sm" className="w-40">
+                  <SelectValue placeholder="Pick surface" />
+                </SelectTrigger>
+                <SelectContent>
+                  {targets.map((t) => (
+                    <SelectItem key={t.id} value={t.id}>
+                      {t.id}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            ) : (
+              <Header.Title>Author</Header.Title>
             )}
-          >
-            <iframe
-              key={`${targetInfo.id}:${reloadSeq}`}
-              ref={iframeRef}
-              src={targetInfo.url}
-              title={`Live preview: ${targetInfo.id}`}
-              onLoad={() => {
-                syncInnerIframe()
-                window.setTimeout(() => {
-                  setFrameReady(true)
-                  scanTree()
-                }, 120)
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              tip="New surface"
+              disabled={Boolean(view.busy)}
+              onClick={() => {
+                setCreateError(undefined)
+                setCreateOpen(true)
               }}
-              className={cn(
-                "size-full min-h-0 flex-1 border-0 bg-background transition-opacity duration-100 motion-reduce:transition-none",
-                frameReady ? "opacity-100" : "opacity-0",
-              )}
-            />
-
-            {/* Bird's-eye X-Ray outlines showing all mounted L1 Frames, L2 Slots, and Custom components simultaneously. */}
-            {view.xray &&
-              xrayNodes.map((node) =>
-                node.rect ? (
-                  <div
-                    key={`xray-${node.id}`}
-                    aria-hidden
-                    className={cn("pointer-events-none absolute z-10 border border-dashed", KIND_BADGE[node.kind].border)}
-                    style={{
-                      left: node.rect.x,
-                      top: node.rect.y,
-                      width: node.rect.width,
-                      height: node.rect.height,
-                    }}
-                  >
-                    <span className={cn("inline-block rounded-br px-1 py-0 font-mono text-badge leading-4", KIND_BADGE[node.kind].cls)}>
-                      {node.name}
-                    </span>
-                  </div>
-                ) : null,
-              )}
-
-            {/* Pick-mode crosshair layer captures clicks directly on the live surface to select any mounted component. */}
-            {pickMode && (
-              <div
-                className="absolute inset-0 z-30 cursor-crosshair"
-                onMouseMove={(e) => {
-                  const rect = e.currentTarget.getBoundingClientRect()
-                  const hit = pickNodeAtPoint(liveNodes, e.clientX - rect.left, e.clientY - rect.top)
-
-                  setHoveredId(hit?.id)
-                }}
-                onMouseLeave={() => setHoveredId(undefined)}
-                onClick={(e) => {
-                  const rect = e.currentTarget.getBoundingClientRect()
-                  const hit = pickNodeAtPoint(liveNodes, e.clientX - rect.left, e.clientY - rect.top)
-
-                  if (hit) {
-                    selectNode(hit.id)
-                    setPreview("panelTab", "structure")
-                  }
-                  setPickMode(false)
-                }}
-              />
-            )}
-
-            {/* Focused hover / selected component bounding box overlay. */}
-            {highlighted?.rect && (
-              <div
-                aria-hidden
-                className="pointer-events-none absolute z-20 rounded-xs border-2 border-primary bg-primary/10 transition-all duration-75"
-                style={{
-                  left: highlighted.rect.x,
-                  top: highlighted.rect.y,
-                  width: highlighted.rect.width,
-                  height: highlighted.rect.height,
-                }}
+            >
+              <PlusIcon />
+            </Button>
+            {targetInfo && (
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                tip={targetInfo.local ? `Delete ${targetInfo.id}` : `Unregister ${targetInfo.id}`}
+                disabled={Boolean(view.busy)}
+                onClick={() => void handleDelete()}
               >
-                <span className="absolute -top-5 left-0 rounded-xs bg-primary px-1.5 py-0.5 font-mono text-badge whitespace-nowrap text-primary-foreground shadow-xs">
-                  {highlighted.name} · {highlighted.rect.width}×{highlighted.rect.height}
-                </span>
-              </div>
+                <Trash2Icon />
+              </Button>
+            )}
+            {targetInfo && (
+              <span className="hidden truncate font-mono text-badge text-muted-foreground md:inline">
+                {targetInfo.id}
+                {innerRoute === "/" ? "" : innerRoute}
+              </span>
             )}
           </div>
-        </div>
-      )}
-    </Frame.Split>
+        }
+        headerTools={
+          <>
+            <Button
+              variant={view.xray ? "secondary" : "ghost"}
+              size="icon-sm"
+              tip={view.xray ? "Hide bird's-eye X-Ray outlines" : "Show bird's-eye X-Ray layout outlines"}
+              aria-pressed={view.xray}
+              onClick={() => setPreview("xray", String(!view.xray))}
+            >
+              <ScanIcon />
+            </Button>
+            <Button
+              variant={pickMode ? "secondary" : "ghost"}
+              size="icon-sm"
+              tip={pickMode ? "Cancel component picker" : "Pick component in live surface"}
+              aria-pressed={pickMode}
+              onClick={() => setPickMode((was) => !was)}
+            >
+              <CrosshairIcon />
+            </Button>
+            <Button variant="ghost" size="icon-sm" tip="Reload live surface" onClick={() => setReloadSeq((n) => n + 1)}>
+              <RefreshCwIcon />
+            </Button>
+            <Toolbar.Divider />
+            <Header.Segments
+              label="Preview width"
+              options={[
+                { id: "narrow", label: "Sidekick (420px)", icon: <SmartphoneIcon aria-hidden /> },
+                { id: "medium", label: "Docked (720px)", icon: <TabletIcon aria-hidden /> },
+                { id: "wide", label: "Full width", icon: <MonitorIcon aria-hidden /> },
+              ]}
+              value={view.viewport}
+              set={(v) => setPreview("viewport", v)}
+            />
+            <Header.Segments
+              label="Preview sidebar side"
+              options={[
+                { id: "left", label: "Sidebar left", icon: <PanelLeftIcon aria-hidden /> },
+                { id: "right", label: "Sidebar right", icon: <PanelRightIcon aria-hidden /> },
+              ]}
+              value={view.side}
+              set={(s) => setPreview("side", s)}
+            />
+            <Header.Segments
+              label="Preview color mode"
+              options={[
+                { id: "inherit", label: "Inherit shell mode", icon: <SparklesIcon aria-hidden /> },
+                { id: "light", label: "Light mode", icon: <SunIcon aria-hidden /> },
+                { id: "dark", label: "Dark mode", icon: <MoonIcon aria-hidden /> },
+              ]}
+              value={view.previewMode}
+              set={(m) => setPreview("previewMode", m as PreviewMode)}
+            />
+            <Toolbar.Divider />
+            <Header.Copy uri={targetInfo ? `/${targetInfo.id}${innerRoute === "/" ? "" : innerRoute}` : address} />
+          </>
+        }
+      >
+        {!targetInfo ? (
+          <Content.Empty>
+            <div className="flex flex-col items-center gap-3">
+              <p>
+                No project surfaces declared in <code className="font-mono">baba.json</code> yet.
+              </p>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => {
+                  setCreateError(undefined)
+                  setCreateOpen(true)
+                }}
+              >
+                <PlusIcon />
+                New surface
+              </Button>
+            </div>
+          </Content.Empty>
+        ) : (
+          <div className="flex min-h-0 flex-1 items-stretch justify-center overflow-hidden bg-foreground/[0.02] p-3 sm:p-4">
+            <div
+              className={cn(
+                "relative flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg border bg-background shadow-xs transition-[max-width] duration-150 motion-reduce:transition-none",
+                VIEWPORT_MAX_W[view.viewport]
+              )}
+            >
+              <iframe
+                key={`${targetInfo.id}:${reloadSeq}`}
+                ref={iframeRef}
+                src={targetInfo.url}
+                title={`Live preview: ${targetInfo.id}`}
+                onLoad={() => {
+                  syncInnerIframe()
+                  window.setTimeout(() => {
+                    setFrameReady(true)
+                    scanTree()
+                  }, 120)
+                }}
+                className={cn(
+                  "size-full min-h-0 flex-1 border-0 bg-background transition-opacity duration-100 motion-reduce:transition-none",
+                  frameReady ? "opacity-100" : "opacity-0"
+                )}
+              />
+
+              {view.xray &&
+                xrayNodes.map((node) =>
+                  node.rect ? (
+                    <div
+                      key={`xray-${node.id}`}
+                      aria-hidden
+                      className={cn("pointer-events-none absolute z-10 border border-dashed", KIND_BADGE[node.kind].border)}
+                      style={{
+                        left: node.rect.x,
+                        top: node.rect.y,
+                        width: node.rect.width,
+                        height: node.rect.height,
+                      }}
+                    >
+                      <span className={cn("inline-block rounded-br px-1 py-0 font-mono text-badge leading-4", KIND_BADGE[node.kind].cls)}>
+                        {node.name}
+                      </span>
+                    </div>
+                  ) : null
+                )}
+
+              {pickMode && (
+                <div
+                  className="absolute inset-0 z-30 cursor-crosshair"
+                  onMouseMove={(e) => {
+                    const rect = e.currentTarget.getBoundingClientRect()
+                    const hit = pickNodeAtPoint(liveNodes, e.clientX - rect.left, e.clientY - rect.top)
+
+                    setHoveredId(hit?.id)
+                  }}
+                  onMouseLeave={() => setHoveredId(undefined)}
+                  onClick={(e) => {
+                    const rect = e.currentTarget.getBoundingClientRect()
+                    const hit = pickNodeAtPoint(liveNodes, e.clientX - rect.left, e.clientY - rect.top)
+
+                    if (hit) {
+                      selectNode(hit.id)
+                      setPreview("panelTab", "structure")
+                    }
+                    setPickMode(false)
+                  }}
+                />
+              )}
+
+              {highlighted?.rect && (
+                <div
+                  aria-hidden
+                  className="pointer-events-none absolute z-20 rounded-xs border-2 border-primary bg-primary/10 transition-all duration-75"
+                  style={{
+                    left: highlighted.rect.x,
+                    top: highlighted.rect.y,
+                    width: highlighted.rect.width,
+                    height: highlighted.rect.height,
+                  }}
+                >
+                  <span className="absolute -top-5 left-0 rounded-xs bg-primary px-1.5 py-0.5 font-mono text-badge whitespace-nowrap text-primary-foreground shadow-xs">
+                    {highlighted.name} · {highlighted.rect.width}×{highlighted.rect.height}
+                  </span>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+      </Frame.Split>
+
+      <Dialog open={createOpen} onOpenChange={setCreateOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>New surface</DialogTitle>
+            <DialogDescription>Scaffolds a standalone surface package under .baba/surfaces/ and registers it in baba.json.</DialogDescription>
+          </DialogHeader>
+          <form
+            className="flex flex-col gap-3"
+            onSubmit={(e) => {
+              e.preventDefault()
+              void handleCreate()
+            }}
+          >
+            <label className="flex flex-col gap-1">
+              <span className="text-meta font-medium text-foreground">Name (kebab-case)</span>
+              <Input
+                autoFocus
+                value={newName}
+                onChange={(e) => setNewName(e.target.value)}
+                placeholder="e.g. review-queue"
+                className="font-mono"
+              />
+            </label>
+            <label className="flex flex-col gap-1">
+              <span className="text-meta font-medium text-foreground">Description</span>
+              <Textarea
+                rows={2}
+                value={newDesc}
+                onChange={(e) => setNewDesc(e.target.value)}
+                placeholder="What it does. Use when ..."
+              />
+            </label>
+            {createError && (
+              <p role="alert" className="text-meta text-destructive">
+                {createError}
+              </p>
+            )}
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={() => setCreateOpen(false)}>
+                Cancel
+              </Button>
+              <Button type="submit" disabled={!newName.trim() || Boolean(view.busy)}>
+                Create surface
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+    </>
   )
 }

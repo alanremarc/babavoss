@@ -11,7 +11,10 @@ import { dirname, extname, join, normalize, relative, resolve, sep } from "node:
 import { fileURLToPath } from "node:url"
 import type { UiHosting } from "../../core/index.ts"
 import { surfaces, SURFACES_DIR } from "../../core/provision.ts"
-import { appearanceOf, choiceIn, nameOf, numbersOf, type Appearance, type Mode } from "../settings/src/settings.ts"
+import { sessionDir } from "../../core/state/session-dir.ts"
+import { REPOSITORY, VERSION } from "../../core/update.ts"
+import { appearanceOf, choiceIn, nameOf, numbersOf, settingsOf, type Appearance, type Mode, type Settings } from "../settings/src/settings.ts"
+import { clear as clearArchive, measure as measureArchive, projectHome, projectOf, sized } from "./archive.ts"
 import { conventionsOf } from "./conventions.ts"
 import { machineMode } from "../settings/src/system/index.ts"
 import { kept, readSettings, settingsFile, writeSettings } from "../settings/src/store.ts"
@@ -129,19 +132,161 @@ export function migrated(cookie: string | undefined, file = settingsFile()): boo
   }
 }
 
-/** The person's settings and the machine's mode, at /_/settings.json, read each time; the cookie of an older page is taken in first. */
-const settingsAsset = (req: IncomingMessage, res: ServerResponse): boolean => {
-  if (new URL(req.url ?? "/", "http://127.0.0.1").pathname !== "/_/settings.json") return false
-  migrated(req.headers.cookie)
-  res.writeHead(200, { "content-type": "application/json", "cache-control": "no-store" })
+const MAX_JSON_BODY = 64 * 1024
+
+const readJsonBody = (req: IncomingMessage, res: ServerResponse, onJson: (raw: Record<string, unknown>) => void) => {
+  const chunks: Buffer[] = []
+  let bytes = 0
+  let tooLarge = false
+
+  req.on("data", (chunk: Buffer) => {
+    bytes += chunk.length
+    if (bytes > MAX_JSON_BODY) {
+      tooLarge = true
+      return
+    }
+    chunks.push(chunk)
+  })
+  req.on("end", () => {
+    if (tooLarge) {
+      res.writeHead(413, { "content-type": "application/json" })
+      res.end(JSON.stringify({ error: "payload too large" }))
+      return
+    }
+    try {
+      const raw: unknown = JSON.parse(Buffer.concat(chunks).toString("utf8"))
+
+      if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+        res.writeHead(400, { "content-type": "application/json" })
+        res.end(JSON.stringify({ error: "expected a JSON object" }))
+        return
+      }
+      onJson(raw as Record<string, unknown>)
+    } catch {
+      res.writeHead(400, { "content-type": "application/json" })
+      res.end(JSON.stringify({ error: "invalid JSON" }))
+    }
+  })
+}
+
+const settingsPayload = (settings: Settings) => {
   const system = machineMode()
 
-  res.end(JSON.stringify({ ...readSettings(settingsFile()), ...(system && { system }) }))
+  return {
+    ...settings,
+    ...(system && { system }),
+    version: VERSION,
+    website: "https://babavoss.org",
+    source: `https://github.com/${REPOSITORY}`,
+  }
+}
+
+/** The person's settings and the machine's mode, at /_/settings.json (GET to read, PATCH/POST to update). */
+const settingsAsset = (req: IncomingMessage, res: ServerResponse): boolean => {
+  if (new URL(req.url ?? "/", "http://127.0.0.1").pathname !== "/_/settings.json") return false
+  const file = settingsFile()
+
+  migrated(req.headers.cookie, file)
+  if (req.method === "GET") {
+    res.writeHead(200, { "content-type": "application/json", "cache-control": "no-store" })
+    res.end(JSON.stringify(settingsPayload(readSettings(file))))
+
+    return true
+  }
+  if (req.method === "PATCH" || req.method === "POST") {
+    readJsonBody(req, res, (raw) => {
+      try {
+        const current = readSettings(file)
+        const next = settingsOf({
+          appearance: raw.appearance !== undefined ? raw.appearance : current.appearance,
+          preferences: raw.preferences !== undefined ? { ...current.preferences, ...(raw.preferences as Record<string, unknown>) } : current.preferences,
+          keys: raw.keys !== undefined ? raw.keys : current.keys,
+          archive: raw.archive !== undefined ? { ...current.archive, ...(raw.archive as Record<string, unknown>) } : current.archive,
+        })
+
+        writeSettings(file, next)
+        res.writeHead(200, { "content-type": "application/json", "cache-control": "no-store" })
+        res.end(JSON.stringify(settingsPayload(next)))
+      } catch (error) {
+        res.writeHead(500, { "content-type": "application/json" })
+        res.end(JSON.stringify({ error: error instanceof Error ? error.message : String(error) }))
+      }
+    })
+
+    return true
+  }
+  res.writeHead(405, { "content-type": "application/json" })
+  res.end(JSON.stringify({ error: "method not allowed" }))
 
   return true
 }
 
-const MAX_PREFS_BODY = 64 * 1024
+/** Closed-tab archive metrics and clear actions for the shell's Settings modal at /_/archive.json. */
+const archiveAsset = (req: IncomingMessage, res: ServerResponse): boolean => {
+  if (new URL(req.url ?? "/", "http://127.0.0.1").pathname !== "/_/archive.json") return false
+
+  const own = sessionDir()
+  const measurePayload = () => {
+    if (!own) return { project: null }
+    const m = measureArchive(own, readSettings(settingsFile()).archive)
+
+    return {
+      project: projectOf(projectHome(own)),
+      session: { tabs: m.session.tabs, size: sized(m.session.bytes) },
+      wholeProject: {
+        tabs: m.project.tabs,
+        sessions: m.project.sessions,
+        size: sized(m.project.bytes),
+        ...(m.project.running && {
+          running:
+            m.project.running === 1
+              ? "1 other session runs now, and is left as it is"
+              : `${m.project.running} other sessions run now, and are left as they are`,
+        }),
+      },
+    }
+  }
+
+  if (req.method === "GET") {
+    res.writeHead(200, { "content-type": "application/json", "cache-control": "no-store" })
+    res.end(JSON.stringify(measurePayload()))
+
+    return true
+  }
+  if (req.method === "POST") {
+    readJsonBody(req, res, (raw) => {
+      const scope = raw.scope
+
+      if (scope !== "session" && scope !== "project") {
+        res.writeHead(400, { "content-type": "application/json" })
+        res.end(JSON.stringify({ error: "scope must be session or project" }))
+
+        return
+      }
+      if (!own) {
+        res.writeHead(400, { "content-type": "application/json" })
+        res.end(JSON.stringify({ error: "not running inside a session" }))
+
+        return
+      }
+      try {
+        const freed = clearArchive(own, scope, readSettings(settingsFile()).archive)
+
+        res.writeHead(200, { "content-type": "application/json", "cache-control": "no-store" })
+        res.end(JSON.stringify({ freed: { tabs: freed.tabs, sessions: freed.sessions, size: sized(freed.bytes) }, ...measurePayload() }))
+      } catch (error) {
+        res.writeHead(500, { "content-type": "application/json" })
+        res.end(JSON.stringify({ error: error instanceof Error ? error.message : String(error) }))
+      }
+    })
+
+    return true
+  }
+  res.writeHead(405, { "content-type": "application/json" })
+  res.end(JSON.stringify({ error: "method not allowed" }))
+
+  return true
+}
 
 /** The project's canonical UI preferences cache at /_/prefs.json (GET to read, PATCH/POST to merge). */
 const prefsAsset = (req: IncomingMessage, res: ServerResponse, prefsFile: string | undefined): boolean => {
@@ -153,47 +298,17 @@ const prefsAsset = (req: IncomingMessage, res: ServerResponse, prefsFile: string
     return true
   }
   if (req.method === "PATCH" || req.method === "POST") {
-    const chunks: Buffer[] = []
-    let bytes = 0
-    let tooLarge = false
+    readJsonBody(req, res, (raw) => {
+      const patch: Record<string, string | null> = {}
 
-    req.on("data", (chunk: Buffer) => {
-      bytes += chunk.length
-      if (bytes > MAX_PREFS_BODY) {
-        tooLarge = true
-        return
+      for (const [k, v] of Object.entries(raw)) {
+        if (v === null || typeof v === "string") patch[k] = v
       }
-      chunks.push(chunk)
-    })
-    req.on("end", () => {
-      if (tooLarge) {
-        res.writeHead(413, { "content-type": "application/json" })
-        res.end(JSON.stringify({ error: "preferences payload too large" }))
-        return
-      }
-      try {
-        const raw: unknown = JSON.parse(Buffer.concat(chunks).toString("utf8"))
 
-        if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
-          res.writeHead(400, { "content-type": "application/json" })
-          res.end(JSON.stringify({ error: "expected a JSON object" }))
-          return
-        }
+      const next = patchPrefs(prefsFile, patch)
 
-        const patch: Record<string, string | null> = {}
-
-        for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
-          if (v === null || typeof v === "string") patch[k] = v
-        }
-
-        const next = patchPrefs(prefsFile, patch)
-
-        res.writeHead(200, { "content-type": "application/json", "cache-control": "no-store" })
-        res.end(JSON.stringify(next))
-      } catch {
-        res.writeHead(400, { "content-type": "application/json" })
-        res.end(JSON.stringify({ error: "invalid JSON" }))
-      }
+      res.writeHead(200, { "content-type": "application/json", "cache-control": "no-store" })
+      res.end(JSON.stringify(next))
     })
 
     return true
@@ -220,7 +335,7 @@ export function shellUi(dir: string | URL, { follow = true, prefsFile }: { follo
 
         return html === undefined ? html : withSettings(html, undefined, undefined, prefsFile)
       },
-      assets: (req, res, next) => void (settingsAsset(req, res) || prefsAsset(req, res, prefsFile) || hosted.assets(req, res, next)),
+      assets: (req, res, next) => void (settingsAsset(req, res) || archiveAsset(req, res) || prefsAsset(req, res, prefsFile) || hosted.assets(req, res, next)),
       close: () => hosted.close(),
     }
   }

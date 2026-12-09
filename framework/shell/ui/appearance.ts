@@ -22,9 +22,9 @@ export const given = (): Settings => {
   }
 }
 
-/** Applies the appearance immediately as its Settings page changes it. The shell also follows the saved settings. */
-type AppearanceChange = Pick<Settings, "appearance" | "preferences">
-export const announce = (change: AppearanceChange) => window.dispatchEvent(new CustomEvent<AppearanceChange>(CHANGED, { detail: change }))
+/** Applies updated settings immediately as the shell's Settings modal changes them. */
+type SettingsChange = Partial<Settings>
+export const announce = (change: SettingsChange) => window.dispatchEvent(new CustomEvent<SettingsChange>(CHANGED, { detail: change }))
 
 /** Paints a theme's numbers on the page's root, the tokens following at once: what a picker does as it is dragged. */
 export function paintTheme(theme: Theme, root: HTMLElement = document.documentElement): void {
@@ -123,7 +123,7 @@ export function useSettings(): { settings: Settings; mode: Mode; conventions: Co
   })
 
   useEffect(() => {
-    const told = (event: Event) => setSettings((settings) => ({ ...settings, ...(event as CustomEvent<AppearanceChange>).detail }))
+    const told = (event: Event) => setSettings((settings) => ({ ...settings, ...(event as CustomEvent<SettingsChange>).detail }))
 
     window.addEventListener(CHANGED, told)
     window.addEventListener("focus", again)

@@ -14,7 +14,7 @@ export const NAME = /^[a-z][a-z0-9-]*$/
  * Names a surface cannot take: the shell's, which is the word; those of the surfaces that come with it; and the shell's
  * own paths, which /NAME, a tab's address by its surface's name, would stand on.
  */
-export const RESERVED = ["baba", "settings", "tabs", "activity"]
+export const RESERVED = ["baba", "author", "tabs", "activity"]
 
 /** Where a .baba/ keeps what its sessions write, ignored by git. */
 export const STATE_DIR = ".state"

@@ -4,6 +4,7 @@
 import type { IncomingMessage, ServerResponse } from "node:http"
 import {
   createSupervisor,
+  loadProject,
   revealed,
   surface,
   type Answer,
@@ -45,6 +46,7 @@ const sendJson = (res: ServerResponse, status: number, value: unknown) => {
 export type ExternalBridgeOptions = {
   surfaces: ResolvedSurface[]
   stateDir: string
+  projectRoot?: string
   dev?: boolean
   prefsFile?: string
   log?: (line: string) => void
@@ -193,6 +195,12 @@ export function createExternalBridge(options: ExternalBridgeOptions): {
       if (proxyMatch) {
         const name = proxyMatch[1]!
 
+        if (!supervisor.has(name) && options.projectRoot) {
+          const fresh = await loadProject(options.projectRoot).catch(() => undefined)
+          const spec = fresh?.surfaces.find((s) => s.name === name && !s.broken && s.serve?.length)
+
+          if (spec) supervisor.register(spec)
+        }
         if (!supervisor.has(name)) {
           sendJson(res, 404, { error: `unknown supervised surface ${name}` })
 
