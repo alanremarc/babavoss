@@ -1,7 +1,6 @@
 // The border between the framework and a project's surfaces: the package exports only its entries, and nothing a project
-// keeps, here .baba/ and the template a new surface starts from, imports the framework by any other path. This repository's
-// own guide and design document reach some of the framework's internals, because their work is to show or run them; they
-// do it by a relative path into the checkout, which a project cannot take, and only to the files listed in INTERNALS.
+// keeps, here .baba/ and the template a new surface starts from, imports the framework by any other path. Any repository
+// surface that must reach a framework internal is allow-listed in INTERNALS with why.
 import { Glob } from "bun"
 import { existsSync, readFileSync } from "node:fs"
 import { dirname, join, relative, resolve } from "node:path"
@@ -23,19 +22,7 @@ const ENTRIES = {
  * and why. It holds here because .baba/'s framework is this checkout; it is not part of what a project may import, and
  * the package does not export it.
  */
-const INTERNALS: Record<string, { why: string; files: string[] }> = {
-  guide: {
-    why: "the Design Guide shows the shell's real parts, drawn by the shell's own code",
-    files: [
-      "shell/settings/src/settings.ts",
-      ...["connection.tsx", "home.ts", "home.tsx", "rail.tsx", "tabs.tsx"].map((f) => `shell/ui/${f}`),
-    ],
-  },
-  design: {
-    why: "the design document plays the framework's real runtime and page, and its spec holds its words to the framework's own",
-    files: ["core/runtime/service.ts", "shell/ui/pointing.ts", "shell/ui/rail.ts"],
-  },
-}
+const INTERNALS: Record<string, { why: string; files: string[] }> = {}
 
 const exported = (JSON.parse(readFileSync(join(checkout, "package.json"), "utf8")) as { exports: Record<string, string> }).exports
 const SPECIFIER = /(?:\bfrom|\bimport)\s*\(?\s*["']([^"'\n]+)["']/g
