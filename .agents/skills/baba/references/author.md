@@ -65,20 +65,22 @@ Every action on `src/surface.ts` must make sense on that UI, then split cleanly 
 ## Phase 2 — Implement, Package & Verify
 
 ```sh
-# 1. Scaffold a clean-slate surface via the shell (`create_surface` on /, or "New surface…" in the launcher), or CLI:
-.baba/node_modules/.bin/baba / create_surface name=NAME description="What it does. Use when …"
-# or from .baba/: bun run baba new NAME
+# 1. Scaffold a skill with a clean-slate surface (`.agents/skills/NAME/` or `--global` for `~/.agents/skills/NAME/`):
+baba new NAME
+# or via the running shell (`create_surface` on /, or "New surface…" in the launcher):
+baba / create_surface name=NAME description="What it does. Use when …"
 
-# 2. Write src/surface.ts (from Brief & Action Table), ui/index.tsx (from Matrix), and story() specs in spec/
+# 2. Write surface/src/surface.ts (from Brief & Action Table), surface/ui/index.tsx (from Matrix), and story() specs in surface/spec/
+#    Update SKILL.md so any agent loading the skill knows when and how to open its surface (`baba open NAME`).
 
-# 3. Verify types and stories inside .baba/
-cd .baba && bun check && bun test surfaces/NAME
+# 3. Verify types and stories inside the skill's surface/ package:
+cd .agents/skills/NAME/surface && bun test
 
-# 4. Open live (right-click any tab on the rail for Edit Mode: zoomed-out viewport island, X-Ray, live Fiber tree & handles)
-.baba/node_modules/.bin/baba / open surface=NAME
+# 4. Open live (right-click any tab on the rail for Edit Mode: live component tree, inspector ports, X-Ray & Checks):
+baba open NAME
 ```
 
-The shell ships with **zero built-in surfaces**: Settings (right-edge gear icon), Edit Mode (right-click any tab), and surface creation/deletion (`create_surface` / `delete_surface` on `/`, plus **New surface…** in the launcher) are shell features. Each project surface is a standalone Bun package (`package.json` with `"baba": { description, icon, serve }`, `src/surface.ts`, `src/serve.ts` calling `serveSurface()`, `ui/index.tsx`, `spec/`) declared in root `baba.json`. The shell spawns each surface lazily in its own process after verifying its handshake (`IFF` valid).
+The shell ships with **zero built-in surfaces**: Settings (right-edge gear icon), Edit Mode (right-click any tab), and surface creation/deletion (`create_surface` / `delete_surface` on `/`, plus **New surface…** in the launcher) are shell features. Each skill surface is a self-contained Bun package inside `<skill>/surface/` (`package.json` pinning its own `babavoss` SDK version + `"baba": { description, icon, serve }`, `src/surface.ts`, `src/serve.ts` calling `serveSurface()`, `ui/index.tsx`, `spec/`). The evergreen Host discovers skills automatically (project overrides global), lazily installs missing deps on first launch, passes `BABAVOSS_PROJECT_DIR` so global skills operate on the active repo, and spawns each surface in its own isolated OS process after verifying its handshake (`IFF` valid).
 
 ## Reference map
 
@@ -86,6 +88,5 @@ The shell ships with **zero built-in surfaces**: Settings (right-edge gear icon)
 |---|---|
 | **Level 1 & Level 2 layouts** (`frame/*`, `content/*`, `sidebar/*`, `header/*`, `toolbar/*` — Good at, Bad at, Contract) | [layouts.md](layouts.md) |
 | **Primitive sets library** (kit/shadcn controls, visual craft tokens, domain renderer libraries) | [primitives.md](primitives.md) |
-| **Surface mechanics & agent efficiency** (`baba.json`, standalone packages, `serveSurface()`, `src/surface.ts`, surface-only handles, `detail()`, world commands, `story()` specs) | [surface.md](surface.md) |
-| **Operating surfaces at runtime** (`--gen`, `show`, `-e` scripts) | [../SKILL.md](../SKILL.md) |
-| **Upgrading `babavoss`** | `.baba/node_modules/babavoss/CHANGELOG.md` |
+| **Surface mechanics & agent efficiency** (skill `surface/` packages, `BABAVOSS_PROJECT_DIR`, `serveSurface()`, `src/surface.ts`, surface-only handles, `detail()`, world commands, `story()` specs) | [surface.md](surface.md) |
+| **Operating surfaces at runtime** (`baba open`, `--gen`, `show`, `-e` scripts) | [../SKILL.md](../SKILL.md) |

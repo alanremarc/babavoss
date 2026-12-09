@@ -258,26 +258,32 @@ export async function bv(argv: string[], selected?: string, command = "bv"): Pro
     const roots = load<Record<string, OpenRoot>>(file) ?? {}
     const names = Object.keys(roots)
 
-    // Cold-start auto-open: when invoked via `.baba/` in an unregistered session, open `.baba/` directly.
+    // Cold-start auto-open: when invoked in an unregistered session, wake the shell root directly.
     if ((!names.length || (selected && !roots[selected])) && process.env.BABAVOSS_AUTO_OPEN !== "1" && args[0] !== "sleep" && args[0] !== "close") {
-      const home = process.env.BABAVOSS_HOME
+      const explicitEntry = process.env.BABAVOSS_OPEN_ENTRY
+      let entry = explicitEntry && existsSync(explicitEntry) ? explicitEntry : undefined
 
-      if (home && basename(home) === ".state" && basename(dirname(home)) === ".baba") {
-        const babaDir = dirname(home)
-        const candidates = [
-          join(babaDir, "node_modules/babavoss/framework/shell/scripts/open.ts"),
-          join(dirname(babaDir), "framework/shell/scripts/open.ts"),
-        ]
-        const entry = candidates.find((p) => existsSync(p))
+      if (!entry) {
+        const home = process.env.BABAVOSS_HOME
 
-        if (entry) {
-          const started = spawnSync(process.execPath, [entry, ...argv], {
-            stdio: "inherit",
-            env: { ...process.env, BABAVOSS_AUTO_OPEN: "1" },
-          })
+        if (home && basename(home) === ".state" && basename(dirname(home)) === ".baba") {
+          const babaDir = dirname(home)
+          const candidates = [
+            join(babaDir, "node_modules/babavoss/framework/shell/scripts/open.ts"),
+            join(dirname(babaDir), "framework/shell/scripts/open.ts"),
+          ]
 
-          return started.status ?? 1
+          entry = candidates.find((p) => existsSync(p))
         }
+      }
+
+      if (entry) {
+        const started = spawnSync(process.execPath, [entry, ...argv], {
+          stdio: "inherit",
+          env: { ...process.env, BABAVOSS_AUTO_OPEN: "1" },
+        })
+
+        return started.status ?? 1
       }
     }
 

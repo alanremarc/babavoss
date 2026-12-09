@@ -30,8 +30,9 @@ const SPECIFIER = /(?:\bfrom|\bimport)\s*\(?\s*["']([^"'\n]+)["']/g
 /** Every module a file imports, by its specifier: an import, an export from, a dynamic import, a stylesheet's @import. */
 const imports = (file: string) => [...readFileSync(file, "utf8").matchAll(SPECIFIER)].map((m) => m[1]!)
 
-/** What a project keeps, from the checkout: its surfaces, its own files beside them, and the template. */
+/** What a project keeps, from the checkout: its skill surfaces, any legacy .baba/ surfaces, and the template. */
 const kept = () => [
+  ...new Glob(".agents/skills/*/surface/**/*.{ts,tsx,css}").scanSync({ cwd: checkout, dot: true }),
   ...new Glob(".baba/*.{ts,tsx,css}").scanSync({ cwd: checkout, dot: true }),
   ...new Glob(".baba/surfaces/**/*.{ts,tsx,css}").scanSync({ cwd: checkout, dot: true }),
   ...new Glob("template/**/*.{ts,tsx,css}").scanSync(checkout),
@@ -54,8 +55,9 @@ describe("the border", () => {
     const reached = new Set<string>()
 
     for (const file of kept()) {
-      const surface = /^\.baba\/surfaces\/([^/]+)\//.exec(file)?.[1]
-      const home = file.startsWith("template/") ? "template" : ".baba"
+      const skillMatch = /^\.agents\/skills\/([^/]+)\/surface\//.exec(file)
+      const surface = skillMatch?.[1] ?? /^\.baba\/surfaces\/([^/]+)\//.exec(file)?.[1]
+      const home = skillMatch ? `.agents/skills/${skillMatch[1]}/surface` : file.startsWith("template/") ? "template" : ".baba"
 
       for (const specifier of imports(join(checkout, file))) {
         if (specifier === "babavoss" || specifier.startsWith("babavoss/")) {

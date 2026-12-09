@@ -1,20 +1,24 @@
 #!/usr/bin/env bun
-// baba, the package's command: initializes a project's .baba/ package, scaffolds surfaces from the template, syncs the
-// project's skill files with the installed package, starts the shell runtime, and operates the session board.
+// baba, the evergreen CLI & shell host: opens discovered skill surfaces or any surface path in the active chat session,
+// scaffolds new UI-capable skills (`baba new NAME [--global]`), starts the session shell, and operates the session board.
+// Remains backward-compatible with legacy `.baba/` projects (`baba init`, `baba sync`).
 import { cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
-import { basename, dirname, join, relative } from "node:path"
+import { homedir } from "node:os"
+import { basename, dirname, join, relative, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 import { bv } from "../framework/core/bv/bv.ts"
-import { MANIFEST_FILE } from "../framework/core/manifest.ts"
+import { findProject, MANIFEST_FILE } from "../framework/core/manifest.ts"
 import { findBaba, NAME, RESERVED, scaffold, STATE_DIR, stateOf, SURFACES_DIR, sync } from "../framework/core/provision.ts"
 import { REPOSITORY, VERSION } from "../framework/core/update.ts"
+import { createCleanSurface } from "../framework/shell/src/scaffold.ts"
 
-const USAGE = `baba init [--from SPEC]   make .baba/ in this directory, install babavoss and sync the baba skill; SPEC overrides the framework version
-baba new NAME             make the surface NAME from the template in .baba/surfaces/NAME
-baba start [--session ID] start the shell of .baba/ for this session, or the session by-hand outside a harness
-baba sync                 sync the baba skill (.claude/skills/baba and .agents/skills/baba) from the installed package
+const USAGE = `baba open <name-or-path> [--session ID]
+                          open a discovered skill surface by name, or any surface/skill directory by path
+baba new NAME [--global] [--from SPEC]
+                          scaffold a skill with a live surface in .agents/skills/NAME (or ~/.agents/skills/NAME)
+baba start [--session ID] start the session shell (uses the harness session or --session by-hand)
 baba [--gen N] PATH [HANDLE arg=val…]
-                          read a view or call an action on the session board (also: wait, sleep, close, restart, -e, help)`
+                          read a view or call an action on the session board (also: wait, sleep, restart, follow, -e, help)`
 const BOARD_VERBS = new Set(["wait", "sleep", "close", "restart", "follow", "help"])
 const isBoard = (arg: string | undefined) =>
   arg !== undefined && (arg.startsWith("/") || arg === "-e" || arg === "--gen" || arg === "--session" || BOARD_VERBS.has(arg))
@@ -24,7 +28,7 @@ class Refusal extends Error {}
 
 const json = (value: unknown) => `${JSON.stringify(value, null, 2)}\n`
 
-/** The .baba/ directory the command works on: the one it is run in, or the nearest above. */
+/** The legacy .baba/ directory when running `baba sync` or legacy `.baba/` commands. */
 function found(): string {
   return findBaba(process.cwd()) ?? refuse("there is no .baba/ here or above: make one with `baba init`")
 }
@@ -32,19 +36,35 @@ function found(): string {
 const refuse = (message: string): never => {
   throw new Refusal(message)
 }
-/** The root's door, which opens the root of a .baba/ in a session. */
+/** The root's door, which opens the session shell. */
 const ROOT = fileURLToPath(new URL("../framework/shell/scripts/open.ts", import.meta.url))
 /** Without a harness's session, as when the person starts it by hand, the session is this one. */
 const BY_HAND = "by-hand"
 
+const hasBabavossAncestor = (fromDir: string): boolean => {
+  for (let cursor = resolve(fromDir); ; cursor = dirname(cursor)) {
+    if (existsSync(join(cursor, "node_modules", "babavoss"))) return true
+    if (cursor === dirname(cursor)) return false
+  }
+}
+
+const isPathTarget = (raw: string): boolean => {
+  if (raw === "." || raw === ".." || raw.startsWith("/") || raw.startsWith("./") || raw.startsWith("../") || raw.startsWith("~/") || raw.includes("/")) {
+    return true
+  }
+
+  return existsSync(resolve(process.cwd(), raw))
+}
+
 function init(args: string[]) {
   const baba = join(process.cwd(), ".baba")
   const at = args.indexOf("--from")
-  const from = at < 0 ? undefined : (args[at + 1] ?? refuse(USAGE))
+  const initUsage = "baba init [--from SPEC]"
+  const from = at < 0 ? undefined : (args[at + 1] ?? refuse(initUsage))
   const rest = at < 0 ? args : [...args.slice(0, at), ...args.slice(at + 2)]
 
   if (existsSync(join(baba, "package.json"))) throw new Refusal(`${baba} is there already: run \`bun install\` inside it to sync`)
-  if (rest.length) throw new Refusal(USAGE)
+  if (rest.length) throw new Refusal(initUsage)
   mkdirSync(join(baba, SURFACES_DIR), { recursive: true })
   writeFileSync(
     join(baba, "package.json"),
@@ -67,45 +87,90 @@ function init(args: string[]) {
 }
 
 function create(args: string[]) {
-  const [name] = args
-  const baba = found()
+  const remaining = [...args]
+  const globalIdx = remaining.indexOf("--global")
+  const isGlobal = globalIdx >= 0
 
-  if (!name || !NAME.test(name) || RESERVED.includes(name)) throw new Refusal(`a surface's name is lowercase kebab-case, such as month-close, and not ${RESERVED.join(" or ")}`)
+  if (isGlobal) remaining.splice(globalIdx, 1)
 
-  const dir = join(baba, SURFACES_DIR, name)
+  const fromIdx = remaining.indexOf("--from")
+  const from = fromIdx >= 0 ? (remaining.splice(fromIdx, 2)[1] ?? refuse(USAGE)) : undefined
+  const [name] = remaining
 
-  if (existsSync(dir)) throw new Refusal(`${dir} is there already: name the surface otherwise`)
-  cpSync(TEMPLATE, dir, { recursive: true, filter: (from) => !basename(from).startsWith(".") })
-
-  const pkgFile = join(dir, "package.json")
-
-  if (existsSync(pkgFile)) {
-    try {
-      const pkg = JSON.parse(readFileSync(pkgFile, "utf8")) as Record<string, unknown>
-
-      pkg.name = name
-      writeFileSync(pkgFile, json(pkg))
-    } catch {}
+  if (!name || remaining.length > 1 || !NAME.test(name) || RESERVED.includes(name)) {
+    throw new Refusal(`a surface's name is lowercase kebab-case, such as month-close, and not ${RESERVED.join(" or ")}`)
   }
 
-  const manifestFile = join(dirname(baba), MANIFEST_FILE)
+  // Legacy `.baba/` mode: if inside a legacy `.baba/` project without `--global`, scaffold inside `.baba/surfaces/`.
+  const legacyBaba = !isGlobal ? findBaba(process.cwd()) : undefined
 
-  if (existsSync(manifestFile)) {
-    try {
-      const manifest = JSON.parse(readFileSync(manifestFile, "utf8")) as { surfaces?: Record<string, unknown> }
+  if (legacyBaba && !from) {
+    const dir = join(legacyBaba, SURFACES_DIR, name)
 
-      manifest.surfaces ??= {}
-      if (!(name in manifest.surfaces)) {
-        manifest.surfaces[name] = `./.baba/${SURFACES_DIR}/${name}`
-        writeFileSync(manifestFile, json(manifest))
-      }
-    } catch {}
+    if (existsSync(dir)) throw new Refusal(`${dir} is there already: name the surface otherwise`)
+    cpSync(TEMPLATE, dir, { recursive: true, filter: (p) => !basename(p).startsWith(".") })
+
+    const pkgFile = join(dir, "package.json")
+
+    if (existsSync(pkgFile)) {
+      try {
+        const pkg = JSON.parse(readFileSync(pkgFile, "utf8")) as Record<string, unknown>
+
+        pkg.name = name
+        writeFileSync(pkgFile, json(pkg))
+      } catch {}
+    }
+
+    const manifestFile = join(dirname(legacyBaba), MANIFEST_FILE)
+
+    if (existsSync(manifestFile)) {
+      try {
+        const manifest = JSON.parse(readFileSync(manifestFile, "utf8")) as { surfaces?: Record<string, unknown> }
+
+        manifest.surfaces ??= {}
+        if (!(name in manifest.surfaces)) {
+          manifest.surfaces[name] = `./.baba/${SURFACES_DIR}/${name}`
+          writeFileSync(manifestFile, json(manifest))
+        }
+      } catch {}
+    }
+    console.log(`made ${dir}`)
+
+    return
   }
-  console.log(`made ${dir}`)
+
+  const projectRoot = findProject(process.cwd()).root
+  const needsDep = from !== undefined || isGlobal || !hasBabavossAncestor(projectRoot)
+  const babavossSpec = from ?? (needsDep ? `github:${REPOSITORY}#v${VERSION}` : undefined)
+  const created = createCleanSurface(projectRoot, name, "", {
+    global: isGlobal,
+    ...(babavossSpec && { babavossSpec }),
+  })
+
+  console.log(`made ${created.skillDir}\nopen with: baba open ${name}`)
 }
 
 /** The session a root's door is to work in: the harness's where there is one, else the one started by hand. */
 const session = () => (process.env.CLAUDE_CODE_SESSION_ID || process.env.CODEX_THREAD_ID || process.env.ANTIGRAVITY_CONVERSATION_ID ? [] : ["--session", BY_HAND])
+
+/** Configures environment defaults for invoking `bv` in either skill-native or legacy `.baba/` mode. */
+function boardEnv(): { command: string } {
+  const baba = findBaba(process.cwd())
+
+  process.env.BABAVOSS_OPEN_ENTRY ??= ROOT
+  if (baba) {
+    const project = dirname(baba)
+    const pkgBin = join(baba, "node_modules/.bin/baba")
+
+    process.env.BABAVOSS_HOME ??= stateOf(baba)
+
+    return { command: existsSync(pkgBin) ? relative(project, pkgBin) : ".baba/node_modules/.bin/baba" }
+  }
+  process.env.BABAVOSS_HOME ??= join(homedir(), ".baba", STATE_DIR)
+  process.env.BABAVOSS_COMMAND ??= "baba"
+
+  return { command: "baba" }
+}
 
 process.stdout.on("error", (error: NodeJS.ErrnoException) => {
   if (error.code === "EPIPE") process.exit(0)
@@ -118,7 +183,25 @@ try {
 
   if (command === "init") init(args)
   else if (command === "new") create(args)
-  else if (command === "start") {
+  else if (command === "open") {
+    const rest = [...args]
+    const sIdx = rest.indexOf("--session")
+    const sessionFlags = sIdx >= 0 ? rest.splice(sIdx, 2) : session()
+
+    if (sIdx >= 0 && sessionFlags.length < 2) throw new Refusal("--session requires ID")
+
+    const [target] = rest
+
+    if (!target || rest.length > 1) throw new Refusal(USAGE)
+
+    const { command: cmd } = boardEnv()
+    const expanded = target.startsWith("~/") ? join(homedir(), target.slice(2)) : target
+    const boardArgs = isPathTarget(target)
+      ? [...sessionFlags, "/", "open_path", `path=${resolve(process.cwd(), expanded)}`]
+      : [...sessionFlags, "/", "open", `surface=${target}`]
+
+    process.exitCode = await bv(boardArgs, "baba", cmd)
+  } else if (command === "start") {
     process.exitCode =
       Bun.spawnSync([process.execPath, ROOT, ...(args.includes("--session") ? [] : session()), ...args], {
         stdio: ["inherit", "inherit", "inherit"],
@@ -128,12 +211,9 @@ try {
 
     if (written.length) console.log(written.map((path) => `synced ${path}`).join("\n"))
   } else if (isBoard(command)) {
-    const baba = found()
-    const project = dirname(baba)
-    const pkgBin = join(baba, "node_modules/.bin/baba")
+    const { command: cmd } = boardEnv()
 
-    process.env.BABAVOSS_HOME ??= stateOf(baba)
-    process.exitCode = await bv(argv, "baba", existsSync(pkgBin) ? relative(project, pkgBin) : ".baba/node_modules/.bin/baba")
+    process.exitCode = await bv(argv, "baba", cmd)
   } else throw new Refusal(USAGE)
 } catch (error) {
   console.error(error instanceof Error ? error.message : String(error))

@@ -56,16 +56,17 @@ export type ShellCommand =
   | { kind: "create-surface"; name: string; description: string; actor?: string; heard?: string }
   | { kind: "delete-surface"; name: string; actor?: string; heard?: string }
 
-/** Hooks allowing the shell to create and delete project surfaces live on disk and in the running supervisor. */
+/** Hooks allowing the shell to create, delete, and ad-hoc mount surfaces live in the running supervisor. */
 export type SurfaceLifecycle = {
   create: (name: string, description: string) => Promise<AnySurface> | AnySurface
   delete: (name: string) => Promise<{ removedFiles: boolean }> | { removedFiles: boolean }
+  mount?: (targetPath: string) => { name: string; surface: AnySurface }
 }
 
 /** What the desktop says when there is no surface to open: how one is made. */
-export const EMPTY = "this project has no surfaces yet; create one from the launcher, via create_surface at /, or with `bun run baba new NAME` in .baba/"
-/** What the desktop says where there is no .baba/. */
-export const MISSING = "there is no .baba/ in this directory or above: make one with `baba init`"
+export const EMPTY = "no surfaces discovered yet; create one from the launcher, via create_surface at /, or with `baba new NAME`"
+/** What the desktop says where there is no project root. */
+export const MISSING = "no surfaces discovered yet; scaffold one with `baba new NAME` or open any surface directory with `baba open PATH`"
 /** The name a tab of state kept from before gives the picker, which the shell no longer has: its desktop lists the surfaces. */
 const PICKER = "surfaces"
 
@@ -437,7 +438,7 @@ export function shell(
   })
   const createSurfaceAction = action({
     name: "create_surface",
-    description: "scaffold a clean-slate surface package in .baba/surfaces/NAME and register it in baba.json",
+    description: "scaffold a clean-slate skill with a live surface in .agents/skills/NAME",
     subject: {},
     inputs: {
       name: { type: "string", kind: "line" },
@@ -455,7 +456,7 @@ export function shell(
   })
   const deleteSurfaceAction = action({
     name: "delete_surface",
-    description: "remove a surface from baba.json, close its tabs, and delete its local .baba/surfaces/NAME folder",
+    description: "close a surface's tabs and delete its project-local skill folder if local (never deletes global or external skills)",
     subject: {},
     inputs: {
       name: { type: "string", kind: "line" },
@@ -469,7 +470,61 @@ export function shell(
       return { model, commands: [{ kind: "delete-surface", name: clean, actor: call.actor }] }
     },
   })
-  const desktop = view([open, close, show, createSurfaceAction, deleteSurfaceAction], {
+  const openPathAction = action({
+    name: "open_path",
+    description: "mount a surface package or skill directory by path and open it in a tab",
+    subject: {},
+    inputs: {
+      path: { type: "string", kind: "path" },
+    },
+    update(model: ShellModel, { path }): Update<ShellModel, ShellCommand> {
+      const target = path.trim()
+
+      if (!target) return { refused: "path is required" }
+      if (!lifecycle?.mount) return { refused: "mounting a surface by path is not configured for this shell" }
+
+      let mounted: { name: string; surface: AnySurface }
+
+      try {
+        mounted = lifecycle.mount(target)
+      } catch (error) {
+        return { refused: `cannot open ${target}: ${message(error)}` }
+      }
+
+      const { name, surface: s } = mounted
+
+      held.set(name, s)
+      unloaded.delete(name)
+
+      const existing = model.tabs.find((t) => t.surface === name && t.named) ?? model.tabs.find((t) => t.surface === name)
+
+      if (existing) {
+        return { model: { ...model, pointed: { at: `/tabs/${existing.n}`, n: (model.pointed?.n ?? 0) + 1 } } }
+      }
+
+      try {
+        const named = !model.tabs.some((t) => t.surface === name && t.named)
+        const tab: Tab = { n: model.next, surface: name, model: s.init(), ...(named && { named: true as const }) }
+
+        s.view(tab.model, "/")
+
+        const commands = (s.start?.(tab.model) ?? []).map((command: unknown) => ({ n: tab.n, surface: name, command }))
+
+        return {
+          model: {
+            ...model,
+            tabs: [...model.tabs, tab],
+            next: model.next + 1,
+            pointed: { at: `/tabs/${tab.n}`, n: (model.pointed?.n ?? 0) + 1 },
+          },
+          commands,
+        }
+      } catch (error) {
+        return { refused: `no ${name} tab is opened: its surface fails as it opens (${message(error)}); fix the surface's code` }
+      }
+    },
+  })
+  const desktop = view([open, close, show, createSurfaceAction, deleteSurfaceAction, openPathAction], {
     "/": (model) => ({
       title,
       ...(baba === undefined ? { missing: MISSING } : ![...held.keys()].some((name) => !(name in builtins)) && !unloaded.size && { empty: EMPTY }),
@@ -479,6 +534,7 @@ export function shell(
       ],
       tabs: model.tabs.map((tab) => ({ at: addressOf(tab), n: tab.n, surface: tab.surface, close: close.bind({ n: tab.n }) })),
       ...(model.tabs.length > 0 && { show: show.bind({}) }),
+      ...(lifecycle?.mount && { open_path: openPathAction.bind({}) }),
       ...(lifecycle && { create_surface: createSurfaceAction.bind({}) }),
       ...(lifecycle && ([...held.keys()].some((name) => !(name in builtins)) || unloaded.size > 0) && { delete_surface: deleteSurfaceAction.bind({}) }),
       ...(model.pointed && { pointed: { ...model.pointed, at: stable(model, model.pointed.at) } }),

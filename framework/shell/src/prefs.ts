@@ -1,8 +1,10 @@
 // Project-level UI preferences shared across a repository's main checkout and all of its git worktrees: sidebar widths,
-// collapse states, tree fold states, and any surface UI preference keyed by string. Stored in the main worktree's
-// `.baba/.state/prefs.json` (gitignored), so every worktree and session reads and updates the same canonical cache
-// rather than starting from scratch on each new port or worktree. Global user shell settings stay in ~/.baba/settings.json.
+// collapse states, tree fold states, and any surface UI preference keyed by string. Stored in `~/.baba/prefs/<hash>.json`
+// keyed by the main worktree root (or in `<main>/.baba/.state/prefs.json` for legacy `.baba/` checkouts), so every
+// worktree and session shares the same canonical cache while keeping repos git-clean. Global user shell settings stay in
+// ~/.baba/settings.json.
 import { existsSync, readFileSync, statSync } from "node:fs"
+import { homedir } from "node:os"
 import { basename, dirname, join, resolve } from "node:path"
 import { writeJsonFile } from "../../core/state/json-file.ts"
 import { STATE_DIR } from "../../core/provision.ts"
@@ -61,20 +63,32 @@ export function mainWorktree(projectRoot: string): string {
 }
 
 /**
- * The canonical project preferences file for a `.baba/` directory: `<main-worktree>/.baba/.state/prefs.json` when the
- * main worktree has a `.baba/` directory, else this checkout's own `.baba/.state/prefs.json` so an untracked `.baba/`
- * is never created in an older main checkout. `BABAVOSS_PROJECT_PREFS` overrides the path (used by specs).
+ * The canonical project preferences file:
+ * - If given a legacy `.baba/` directory that exists, resolves to `<main-worktree>/.baba/.state/prefs.json` when main
+ *   also has `.baba/`, else `<babaDir>/.state/prefs.json`.
+ * - Otherwise (skill-native projects with no `.baba/`), resolves to `~/.baba/prefs/<hash(mainWorktree)>.json` (or under
+ *   `BABAVOSS_HOME/prefs/` when overridden), shared across all linked git worktrees with zero files in the repo.
+ * `BABAVOSS_PROJECT_PREFS` overrides the path (used by specs).
  */
-export function projectPrefsFile(babaDir: string | undefined, env: Env = process.env): string | undefined {
+export function projectPrefsFile(projectOrBabaDir: string | undefined, env: Env = process.env): string | undefined {
   if (env.BABAVOSS_PROJECT_PREFS) return env.BABAVOSS_PROJECT_PREFS
-  if (!babaDir) return undefined
+  if (!projectOrBabaDir) return undefined
 
-  const localRoot = dirname(resolve(babaDir))
-  const mainRoot = mainWorktree(localRoot)
-  const mainBaba = join(mainRoot, ".baba")
-  const canonicalBaba = existsSync(mainBaba) ? mainBaba : resolve(babaDir)
+  const resolved = resolve(projectOrBabaDir)
 
-  return join(canonicalBaba, STATE_DIR, "prefs.json")
+  if (basename(resolved) === ".baba" && existsSync(resolved)) {
+    const localRoot = dirname(resolved)
+    const mainRoot = mainWorktree(localRoot)
+    const mainBaba = join(mainRoot, ".baba")
+    const canonicalBaba = existsSync(mainBaba) ? mainBaba : resolved
+
+    return join(canonicalBaba, STATE_DIR, "prefs.json")
+  }
+
+  const mainRoot = mainWorktree(resolved)
+  const homeBase = env.BABAVOSS_HOME ?? join(homedir(), ".baba")
+
+  return join(homeBase, "prefs", `${Bun.hash(mainRoot).toString(16)}.json`)
 }
 
 /** Reads the preference map tolerantly: missing or malformed JSON yields an empty object. */

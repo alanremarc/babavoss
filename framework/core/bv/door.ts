@@ -12,7 +12,7 @@ import { recordSessionCwd, sessionCwd, stateDir } from "../state/state.ts"
 import { bv, VERSION, load, save, sessionArgs, registryFile, type OpenRoot } from "./bv.ts"
 
 /** `serve`: how its runtime runs, as the root's entry knows it: its mode, what its page is made of, and code it runs that it did not load. */
-export async function main(root: RootDefinition, serve: Pick<RuntimeOptions, "dev" | "watch" | "code" | "codeChanged"> = {}) {
+export async function main(root: RootDefinition, serve: Pick<RuntimeOptions, "dev" | "watch" | "code" | "codeChanged" | "proxy"> = {}) {
   const args = process.argv.slice(2)
   const directory = dirname(dirname(realpathSync(process.argv[1]!)))
   // A root is of a .baba/ directory and keeps what it writes beside it: in the person's home, or in a project. One run
@@ -22,8 +22,9 @@ export async function main(root: RootDefinition, serve: Pick<RuntimeOptions, "de
   const beside = baba ? dirname(baba) : process.cwd()
   const project = beside === realpathSync(homedir()) ? undefined : beside
 
-  // In the .baba/ itself, .baba/.state; where there is none, the same place under the directory the door was run in.
-  process.env.BABAVOSS_HOME ??= baba ? stateOf(baba) : join(project ?? homedir(), ".baba", STATE_DIR)
+  // In a legacy .baba/ checkout, keep state in .baba/.state; for skill-native `baba` without `.baba/`, keep session
+  // state under ~/.baba/.state so repos stay git-clean; for other custom roots run from source, keep beside cwd.
+  process.env.BABAVOSS_HOME ??= baba ? stateOf(baba) : root.name === "baba" ? join(homedir(), ".baba", STATE_DIR) : join(project ?? homedir(), ".baba", STATE_DIR)
   // The person's settings, where an older release kept them; not where another file is named, as the specs name theirs.
   if (process.env.BABAVOSS_SETTINGS === undefined) adoptHome()
 
@@ -50,10 +51,8 @@ export async function main(root: RootDefinition, serve: Pick<RuntimeOptions, "de
     const file = registryFile(session)
 
     try {
-      if (project) {
-        mkdirSync(process.env.BABAVOSS_HOME, { recursive: true })
-        writeFileSync(join(process.env.BABAVOSS_HOME, ".gitignore"), "*\n")
-      }
+      mkdirSync(process.env.BABAVOSS_HOME, { recursive: true })
+      if (baba || (project && root.name !== "baba")) writeFileSync(join(process.env.BABAVOSS_HOME, ".gitignore"), "*\n")
       recordSessionCwd(state, process.cwd())
 
       const roots = load<Record<string, OpenRoot>>(file) ?? {}
@@ -68,7 +67,9 @@ export async function main(root: RootDefinition, serve: Pick<RuntimeOptions, "de
     const pkgBin = local && root.name === "baba" && baba ? join(baba, "node_modules/.bin/baba") : undefined
     let command: string
 
-    if (pkgBin && existsSync(pkgBin)) {
+    if (!baba && root.name === "baba" && process.env.BABAVOSS_BIN === undefined) {
+      command = process.env.BABAVOSS_COMMAND ?? "baba"
+    } else if (pkgBin && existsSync(pkgBin)) {
       command = relative(project!, pkgBin)
     } else {
       const bin = process.env.BABAVOSS_BIN ?? (project ? join(process.env.BABAVOSS_HOME, "bin") : dirname(process.execPath))

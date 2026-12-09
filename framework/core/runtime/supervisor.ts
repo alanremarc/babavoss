@@ -2,9 +2,9 @@
 // (macOS & Linux), verifies its 1-line stdout JSON handshake and `/_/health` token (`IFF` valid), streams its SSE
 // changes/notices, reverse-proxies `/_s/<name>/*` on the shell's single port, detects crashes with captured stderr,
 // supports 1-click restarts, and tears down cleanly via stdin EOF + PGID SIGTERM -> grace -> SIGKILL.
-import { mkdirSync } from "node:fs"
+import { existsSync, mkdirSync, readFileSync } from "node:fs"
 import type { IncomingMessage, ServerResponse } from "node:http"
-import { join } from "node:path"
+import { dirname, join, resolve } from "node:path"
 import { randomUUID } from "node:crypto"
 import { spawn, type ChildProcess } from "node:child_process"
 import { setTimeout as sleep } from "node:timers/promises"
@@ -32,6 +32,8 @@ export type SupervisorEvent =
 export type SupervisorOptions = {
   surfaces: ResolvedSurface[]
   stateDir: string
+  /** Working project directory passed as `BABAVOSS_PROJECT_DIR` so global skills operate on the active repo. */
+  projectRoot?: string
   dev?: boolean
   handshakeTimeoutMs?: number
   stopGraceMs?: number
@@ -126,6 +128,71 @@ export function verifyHandshake(line: string, expectedToken: string): { ok: Surf
       description,
       capabilities,
     },
+  }
+}
+
+const hasInstalledPackage = (fromDir: string, pkgName: string): boolean => {
+  for (let cursor = resolve(fromDir); ; cursor = dirname(cursor)) {
+    if (existsSync(join(cursor, "node_modules", pkgName))) return true
+    if (cursor === dirname(cursor)) return false
+  }
+}
+
+/**
+ * Lazily installs dependencies declared in a surface package's `package.json` when any dependency cannot yet be
+ * resolved from `dir` or its ancestors (e.g. a freshly cloned skill under `~/.agents/skills/<name>/surface`).
+ */
+const ensureDependencies = async (dir: string, log: (line: string) => void): Promise<{ ok: true } | { ok: false; error: string; stderr: string }> => {
+  const pkgFile = join(dir, "package.json")
+
+  if (!existsSync(pkgFile)) return { ok: true }
+
+  let deps: string[] = []
+
+  try {
+    const parsed = JSON.parse(readFileSync(pkgFile, "utf8")) as { dependencies?: unknown }
+
+    if (parsed.dependencies && typeof parsed.dependencies === "object" && !Array.isArray(parsed.dependencies)) {
+      deps = Object.keys(parsed.dependencies as Record<string, unknown>)
+    }
+  } catch {
+    return { ok: true }
+  }
+
+  const missing = deps.filter((dep) => !hasInstalledPackage(dir, dep))
+
+  if (!missing.length) return { ok: true }
+
+  log(`installing dependencies for surface at ${dir} (${missing.join(", ")})`)
+  try {
+    const proc = Bun.spawn([process.execPath, "install"], {
+      cwd: dir,
+      stdout: "pipe",
+      stderr: "pipe",
+    })
+    const timer = setTimeout(() => {
+      try {
+        proc.kill()
+      } catch {}
+    }, 60_000)
+    const [stdout, stderr, code] = await Promise.all([new Response(proc.stdout).text(), new Response(proc.stderr).text(), proc.exited])
+
+    clearTimeout(timer)
+    if (code !== 0) {
+      return {
+        ok: false,
+        error: `bun install failed in ${dir} (exit ${code})`,
+        stderr: [stdout, stderr].join("\n").trim().slice(-MAX_STDERR_BYTES),
+      }
+    }
+
+    return { ok: true }
+  } catch (error) {
+    return {
+      ok: false,
+      error: `failed to run bun install in ${dir}: ${error instanceof Error ? error.message : String(error)}`,
+      stderr: "",
+    }
   }
 }
 
@@ -269,6 +336,16 @@ export function createSupervisor(options: SupervisorOptions) {
     entry.stopping = false
     setStatus(entry, { state: "starting" })
 
+    const installed = await ensureDependencies(entry.spec.dir, log)
+
+    if (!installed.ok) {
+      const broken: SupervisedStatus = { state: "broken", error: installed.error, stderr: installed.stderr }
+
+      setStatus(entry, broken)
+
+      return broken
+    }
+
     let child: ChildProcess
 
     try {
@@ -284,6 +361,7 @@ export function createSupervisor(options: SupervisorOptions) {
           BABAVOSS_SUPERVISED: "1",
           BABAVOSS_BASE_PATH: `/_s/${entry.spec.name}`,
           BABAVOSS_DEV: options.dev ? "1" : "0",
+          ...(options.projectRoot && { BABAVOSS_PROJECT_DIR: options.projectRoot }),
         },
       })
     } catch (error) {

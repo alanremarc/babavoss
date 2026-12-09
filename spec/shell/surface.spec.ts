@@ -122,9 +122,9 @@ describe("the shell surface", () => {
     }
   })
 
-  it("is an empty desktop with no surfaces, which says how one is made, and says where there is no .baba/", () => {
+  it("is an empty desktop with no surfaces, which says how one is made, and says where there is no project root", () => {
     expect(story(shell({}, BABA)).agent.sees("/")).toEqual({ title: "baba", empty: EMPTY, surfaces: [], tabs: [], activity: { at: "/activity" } })
-    expect(EMPTY).toContain("bun run baba new NAME")
+    expect(EMPTY).toContain("baba new NAME")
     expect(story(shell({})).agent.sees("/")).toEqual({ title: "baba", missing: MISSING, surfaces: [], tabs: [], activity: { at: "/activity" } })
     // The root is named by its title, the configuration's or the project directory's, to the agent and the person alike.
     const titled = story(shell({}, BABA, {}, undefined, "Billing desk"))

@@ -112,6 +112,7 @@ export function createExternalBridge(options: ExternalBridgeOptions): {
   const supervisor = createSupervisor({
     surfaces: options.surfaces,
     stateDir: options.stateDir,
+    ...(options.projectRoot && { projectRoot: options.projectRoot }),
     ...(options.dev !== undefined && { dev: options.dev }),
     ...(options.log && { log: options.log }),
     onEvent: handleEvent,
@@ -321,6 +322,19 @@ export function createExternalBridge(options: ExternalBridgeOptions): {
 
         if (st.state === "ready") await refreshPath(args.surface, "/")
         bumpTabs(args.surface)
+      } else if (handle === "open_path") {
+        const openSurfaces = [...new Set(tabsOf(afterRoot).map((t) => t.surface).filter((name) => supervisor.has(name)))]
+
+        await Promise.all(
+          openSurfaces.map(async (name) => {
+            if (supervisor.status(name).state === "stopped") {
+              const st = await supervisor.ensure(name)
+
+              if (st.state === "ready") await refreshPath(name, "/")
+              bumpTabs(name)
+            }
+          })
+        )
       } else if (handle === "close") {
         const stillOpen = new Set(tabsOf(afterRoot).map((t) => t.surface))
 

@@ -149,13 +149,13 @@ export default surface<Model, Event, Command>({
       return
     }
 
-    const project = new URL("../../../../", import.meta.url)
+    const project = process.env.BABAVOSS_PROJECT_DIR || Bun.fileURLToPath(new URL("../../../../../", import.meta.url))
     let last = ""
     const read = () => {
       let event: Event
 
       try {
-        event = { kind: "files", canvases: scan(Bun.fileURLToPath(project)) }
+        event = { kind: "files", canvases: scan(project) }
       } catch (error) {
         event = { kind: "files", canvases: [], broken: String(error) }
       }

@@ -479,7 +479,7 @@ export function Shell({ surfaces: project }: { surfaces: Registry }) {
     if (!root?.delete_surface) return
     const ok = await confirm({
       title: `Delete "${surfaceName}"?`,
-      description: `Removes "${surfaceName}" from baba.json, closes its open tabs, and deletes its local .baba/surfaces/${surfaceName} folder if local.`,
+      description: `Closes open tabs for "${surfaceName}" and deletes its project-local skill folder if local (never deletes global or external skills).`,
       confirmLabel: "Delete surface",
       destructive: true,
     })
@@ -842,7 +842,7 @@ export function Shell({ surfaces: project }: { surfaces: Registry }) {
               <DialogContent className="sm:max-w-md">
                 <DialogHeader>
                   <DialogTitle>New surface</DialogTitle>
-                  <DialogDescription>Scaffolds a clean-slate surface package in .baba/surfaces/ and opens it in Edit Mode.</DialogDescription>
+                  <DialogDescription>Scaffolds a clean-slate skill with a live surface in .agents/skills/ and opens it in Edit Mode.</DialogDescription>
                 </DialogHeader>
                 <form
                   className="flex flex-col gap-3"

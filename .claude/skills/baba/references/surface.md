@@ -3,14 +3,15 @@
 Derive `src/surface.ts` **from your UI design** — never the other way around. Every route, view shape, and action should match the domain objects and states visible on the screen you designed in `layouts.md`.
 
 ```text
-baba.json                  project root manifest declaring surface packages
-.baba/surfaces/NAME/       a standalone surface package (or an external local path)
-  package.json             names `"baba": { "description", "icon", "serve": "bun src/serve.ts" }`
-  src/surface.ts           the surface (default export): JSON model, pure update, views, world commands
-  src/serve.ts             entry point calling `serveSurface(surface, { ui })` (handshake + HTTP/SSE + parent-death guard)
-  ui/index.tsx             the React page (default export) and `icon`
-  ui/styles.css            optional scoped stylesheet (do not import from index.tsx)
-  spec/                    surface rules written as story() specs
+.agents/skills/NAME/          a project skill (or ~/.agents/skills/NAME/ for a global skill)
+  SKILL.md                    the skill manual telling agents when & how to use the surface (`baba open NAME`)
+  surface/                    standalone surface package pinned to its own `babavoss` SDK version
+    package.json              dependencies + `"baba": { "description", "icon", "serve": "bun src/serve.ts" }`
+    src/surface.ts            the surface (default export): JSON model, pure update, views, world commands
+    src/serve.ts              entry point calling `serveSurface(surface, { ui })` (handshake + HTTP/SSE + parent-death guard)
+    ui/index.tsx              the React page (default export) and `icon`
+    ui/styles.css             optional scoped stylesheet (do not import from index.tsx)
+    spec/                     surface rules written as story() specs
 ```
 
 ## 1. Agent-efficient control plane (visible vs. surface-only handles)
@@ -103,8 +104,11 @@ Observe external state via `session` commands started in `start`, kept alive by 
 
 ```ts
 import { readFileSync, watch } from "node:fs"
+import { join } from "node:path"
 
-const FILE = new URL("../../../../books.json", import.meta.url) // .baba/surfaces/NAME/src/ → project root
+// Prefer BABAVOSS_PROJECT_DIR (injected by the Host supervisor) so global skills operate on the active repo.
+const PROJECT = process.env.BABAVOSS_PROJECT_DIR ?? process.cwd()
+const FILE = join(PROJECT, "books.json")
 
 run: async (command, send, signal) => {
   const read = () => send({ kind: "file-read", books: JSON.parse(readFileSync(FILE, "utf8")) })
@@ -150,19 +154,23 @@ test("a book added is to-read, and the person sets its status on the page", asyn
   await serveSurface(page, { ui: new URL("../ui", import.meta.url) })
   ```
   `serveSurface()` binds `127.0.0.1:<BABAVOSS_SURFACE_PORT || 0>`, serves the surface's HTTP/SSE/UI endpoints, echoes `BABAVOSS_TOKEN` in its 1-line stdout handshake and `/_/health`, and exits cleanly if `stdin` closes (supervisor dies on macOS or Linux).
-- **Project manifest (`baba.json` at project root):**
+- **Skill package manifest (`surface/package.json`):**
   ```json
   {
-    "title": "My project",
-    "surfaces": {
-      "notes": "./.baba/surfaces/notes"
+    "name": "notes",
+    "private": true,
+    "type": "module",
+    "dependencies": {
+      "babavoss": "github:alanremarc/babavoss#v0.87.1"
+    },
+    "baba": {
+      "description": "Project notes. Use when taking notes.",
+      "serve": "bun src/serve.ts"
     }
   }
   ```
 - **Allowed imports (border enforced):**
   - `babavoss/core/index.ts` — `surface`, `view`, `action`, `detail`, `story`, `serveSurface`, types.
-  - `babavoss/kit/index.ts` — layout namespaces (`Frame`, `Sidebar`, `Content`, `Header`, `Toolbar`), primitives (`Button`, `Switch`, `Checkbox`, `Slider`, `Select*`, `Input`, `Textarea`, `Dialog*`, `Popover*`, `DropdownMenu*`, etc.), `cn`, `usePref`, `createStore`.
+  - `babavoss/kit/index.ts` — layout namespaces (`Frame`, `Sidebar`, `Content`, `Header`, `Toolbar`), primitives (`Button`, `Switch`, `Checkbox`, `Slider`, `Select*`, `Input`, `Textarea`, `Dialog*`, `Popover*`, `DropdownMenu*`, etc.), `cn`, `usePref`, `createStore`, `useInspector`.
   - `babavoss/shell/ui/index.tsx` — tab/live/conventions/shell hooks (`useLive`, `useTab`, `matchRoute`, `useConventions`, `useShell`, `mountSurface`).
-  - `babavoss/core/config.ts` — optional `.baba/baba.config.ts`.
-- **Live loop:** Surfaces declared in `baba.json` (or `.baba/surfaces/NAME/` when no `baba.json` exists) are listed without spawning child processes until opened (`NAME` lowercase kebab-case; cannot be `baba`, `settings`, `tabs`, or `activity`). Normal mode requires `baba restart` after code edits; `dev: true` hot-reloads UI and restarts surfaces on edit.
-- **Syncing skills & updating:** `bun install` in `.baba/` runs `baba sync` automatically to sync the single `baba` skill (`SKILL.md` + `references/`) into `.claude/skills/baba/` and `.agents/skills/baba/`.
+- **Live loop & discovery:** Skills with a `surface/` directory under `.agents/skills/`, `.claude/skills/`, `~/.agents/skills/`, or `~/.claude/skills/` are discovered automatically without spawning child processes until opened (`NAME` lowercase kebab-case; cannot be `baba`, `tabs`, or `activity`). Any external surface path can also be opened on the fly with `baba open <path>`. Normal mode requires `baba restart` after code edits; `BABAVOSS_DEV=1` hot-reloads UI and restarts surfaces on edit.

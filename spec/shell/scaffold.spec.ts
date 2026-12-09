@@ -52,19 +52,22 @@ const stubSurface = (title: string, description: string): AnySurface => {
   }) as AnySurface
 }
 
-describe("shell surface lifecycle (create_surface / delete_surface)", () => {
-  it("scaffolds a clean-slate surface package, registers it in baba.json, opens it, and safely deletes local vs external surfaces", async () => {
+describe("shell surface lifecycle (create_surface / delete_surface / open_path)", () => {
+  it("scaffolds a clean-slate skill surface in .agents/skills/NAME, mounts ad-hoc paths, and safely deletes local vs external surfaces", async () => {
     const project = makeDir("baba-scaffold-")
     const external = makeDir("baba-ext-surface-")
+    const adhoc = join(makeDir("baba-adhoc-"), "triage-tool")
 
     mkdirSync(join(external, "src"), { recursive: true })
     writeFileSync(join(external, "src/serve.ts"), "// external")
-    writeFileSync(join(project, "baba.json"), JSON.stringify({ title: "Studio", surfaces: { ext: external } }))
+    mkdirSync(join(adhoc, "surface/src"), { recursive: true })
+    writeFileSync(join(adhoc, "SKILL.md"), "---\nname: triage-tool\ndescription: Triage bugs.\n---\n")
+    writeFileSync(join(adhoc, "surface/src/serve.ts"), "// adhoc")
 
     const r = run(
       shell(
         { ext: stubSurface("Ext", "External tool") },
-        join(project, ".baba"),
+        project,
         {},
         undefined,
         "Studio",
@@ -78,6 +81,11 @@ describe("shell surface lifecycle (create_surface / delete_surface)", () => {
           delete(name) {
             return deleteProjectSurface(project, name)
           },
+          mount(targetPath) {
+            if (!existsSync(targetPath)) throw new Error(`not found: ${targetPath}`)
+
+            return { name: "triage-tool", surface: stubSurface("Triage Tool", "Triage bugs.") }
+          },
         }
       ),
       memory()
@@ -89,43 +97,55 @@ describe("shell surface lifecycle (create_surface / delete_surface)", () => {
       expect(await r.call("/", "create_surface", { name: "Bad Name", description: "" }, "agent")).toMatchObject({ outcome: "refused" })
       expect(await r.call("/", "create_surface", { name: "ext", description: "" }, "agent")).toMatchObject({ outcome: "refused" })
 
-      // Creates a clean-slate surface package and registers it live.
+      // Creates a clean-slate skill directory with SKILL.md + surface/ package (and zero baba.json).
       const created = await r.call("/", "create_surface", { name: "review-queue", description: "Triage incoming changes." }, "agent")
 
       expect(created.outcome).toBe("written")
       await settled(r)
 
-      const dir = join(project, ".baba/surfaces/review-queue")
+      const skillDir = join(project, ".agents/skills/review-queue")
+      const dir = join(skillDir, "surface")
 
+      expect(existsSync(join(skillDir, "SKILL.md"))).toBe(true)
+      expect(readFileSync(join(skillDir, "SKILL.md"), "utf8")).toContain("baba open review-queue")
       expect(existsSync(join(dir, "src/surface.ts"))).toBe(true)
       expect(existsSync(join(dir, "src/serve.ts"))).toBe(true)
       expect(existsSync(join(dir, "ui/index.tsx"))).toBe(true)
       expect(readFileSync(join(dir, "ui/index.tsx"), "utf8")).toContain("Clean slate")
+      expect(existsSync(join(project, "baba.json"))).toBe(false)
 
       const pkg = JSON.parse(readFileSync(join(dir, "package.json"), "utf8")) as { name: string; baba: { description: string } }
 
       expect(pkg.name).toBe("review-queue")
       expect(pkg.baba.description).toBe("Triage incoming changes.")
-      expect(JSON.parse(readFileSync(join(project, "baba.json"), "utf8")).surfaces["review-queue"]).toBe("./.baba/surfaces/review-queue")
 
-      // Newly created surface is immediately openable in the running shell.
+      // Newly created skill surface is immediately openable in the running shell.
       expect(await r.call("/", "open", { surface: "review-queue" }, "agent")).toMatchObject({
         outcome: "written",
         view: { tabs: [{ at: "/review-queue", surface: "review-queue" }] },
       })
 
-      // Deleting the local surface closes its open tab, unregisters from baba.json, and removes local files.
+      // Ad-hoc open_path mounts and opens a surface tab synchronously in one call.
+      expect(await r.call("/", "open_path", { path: adhoc }, "agent")).toMatchObject({
+        outcome: "written",
+        view: {
+          tabs: [
+            { at: "/review-queue", surface: "review-queue" },
+            { at: "/triage-tool", surface: "triage-tool" },
+          ],
+        },
+      })
+
+      // Deleting the local skill surface closes its open tab and removes `.agents/skills/review-queue`.
       expect(await r.call("/", "delete_surface", { name: "review-queue" }, "agent")).toMatchObject({ outcome: "written" })
       await settled(r)
-      expect(existsSync(dir)).toBe(false)
-      expect(r.read("/")?.tabs).toEqual([])
-      expect(JSON.parse(readFileSync(join(project, "baba.json"), "utf8")).surfaces["review-queue"]).toBeUndefined()
+      expect(existsSync(skillDir)).toBe(false)
+      expect(r.read("/")?.tabs).toEqual([expect.objectContaining({ at: "/triage-tool", surface: "triage-tool" })])
 
-      // Deleting an external surface unregisters it from baba.json WITHOUT touching the external directory.
+      // Deleting an external surface unregisters it from the session WITHOUT touching the external directory.
       expect(await r.call("/", "delete_surface", { name: "ext" }, "agent")).toMatchObject({ outcome: "written" })
       await settled(r)
       expect(existsSync(external)).toBe(true)
-      expect(JSON.parse(readFileSync(join(project, "baba.json"), "utf8")).surfaces).toEqual({})
     } finally {
       await r.stop()
     }

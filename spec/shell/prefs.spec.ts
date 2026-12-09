@@ -71,6 +71,15 @@ describe("canonical worktree preferences", () => {
 
     // Environment override always wins.
     expect(projectPrefsFile(join(wt, ".baba"), { BABAVOSS_PROJECT_PREFS: "/tmp/custom-prefs.json" })).toBe("/tmp/custom-prefs.json")
+
+    // Skill-native project root (no .baba/): both main and linked worktree share one canonical file under BABAVOSS_HOME/prefs/.
+    const skillHome = temp("babavoss-prefs-home-")
+    const mainFile = projectPrefsFile(main, { BABAVOSS_HOME: skillHome })
+    const wtFile = projectPrefsFile(wt, { BABAVOSS_HOME: skillHome })
+
+    expect(mainFile).toBeDefined()
+    expect(wtFile).toBe(mainFile)
+    expect(mainFile!.startsWith(join(skillHome, "prefs"))).toBe(true)
   })
 
   it("reads tolerantly, merges patches atomically, and deletes keys patched with null", () => {

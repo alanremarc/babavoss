@@ -307,3 +307,66 @@ test("baba.json runs declared standalone surface packages in isolated processes 
     spawnSync(process.execPath, [join(checkout, "bin/baba.ts"), "start", "close"], { cwd: project, encoding: "utf8", env })
   }
 }, 60_000)
+
+test("skill-native workflow runs with zero .baba/ or baba.json: baba new, baba open <name>, and baba open <path>", async () => {
+  const cleanRepo = realpathSync(mkdtempSync(join(tmpdir(), "baba-skill-repo-")))
+  const isolatedHome = realpathSync(mkdtempSync(join(tmpdir(), "baba-skill-home-")))
+  const adhocDir = realpathSync(mkdtempSync(join(tmpdir(), "baba-adhoc-skill-")))
+  const env = {
+    ...process.env,
+    HOME: isolatedHome,
+    BABAVOSS_HOME: join(isolatedHome, ".baba/.state"),
+    CLAUDE_CODE_SESSION_ID: "skill-native-sess",
+    CODEX_THREAD_ID: "",
+    ANTIGRAVITY_CONVERSATION_ID: "",
+  }
+  const babaCmd = (args: string[], cwd = cleanRepo) =>
+    spawnSync(process.execPath, [join(checkout, "bin/baba.ts"), ...args], { cwd, encoding: "utf8", env })
+
+  try {
+    // 1. Scaffold a skill with a live surface inside a completely clean repo (zero .baba/, zero baba.json).
+    const made = babaCmd(["new", "brief-board", "--from", `file:${checkout}`])
+
+    expect(made.status, made.stderr).toBe(0)
+    expect(existsSync(join(cleanRepo, ".agents/skills/brief-board/SKILL.md"))).toBe(true)
+    expect(existsSync(join(cleanRepo, ".agents/skills/brief-board/surface/package.json"))).toBe(true)
+    expect(existsSync(join(cleanRepo, ".baba"))).toBe(false)
+    expect(existsSync(join(cleanRepo, "baba.json"))).toBe(false)
+
+    // 2. `baba open brief-board` auto-wakes the session shell in ~/.baba/.state, lazily installs surface deps, and opens the tab.
+    const opened = babaCmd(["open", "brief-board"])
+
+    expect(opened.status, opened.stderr).toBe(0)
+    const pageMatch = /page: (http:\/\/\S+)/.exec(opened.stdout)
+
+    expect(pageMatch).not.toBeNull()
+    const page = new URL(pageMatch![1]!)
+
+    expect(existsSync(join(cleanRepo, ".baba"))).toBe(false)
+    const sup = (await (await fetch(new URL("/_/supervisor", page), { headers: { accept: "application/json" } })).json()) as Record<string, { state: string }>
+
+    expect(sup["brief-board"]?.state).toBe("ready")
+    const proxied = await fetch(new URL("/_s/brief-board/", page), { headers: { accept: "application/json" } })
+
+    expect(proxied.status).toBe(200)
+    expect(await proxied.json()).toMatchObject({ title: "Brief Board" })
+
+    // 3. `baba open <adhoc-path>` mounts and opens an arbitrary external skill directory on the fly.
+    const madeAdhoc = babaCmd(["new", "sketch-pad", "--from", `file:${checkout}`], adhocDir)
+
+    expect(madeAdhoc.status, madeAdhoc.stderr).toBe(0)
+    const adhocSkill = join(adhocDir, ".agents/skills/sketch-pad")
+    const openedAdhoc = babaCmd(["open", adhocSkill])
+
+    expect(openedAdhoc.status, openedAdhoc.stderr).toBe(0)
+    const proxiedAdhoc = await fetch(new URL("/_s/sketch-pad/", page), { headers: { accept: "application/json" } })
+
+    expect(proxiedAdhoc.status).toBe(200)
+    expect(await proxiedAdhoc.json()).toMatchObject({ title: "Sketch Pad" })
+  } finally {
+    babaCmd(["sleep"])
+    rmSync(cleanRepo, { recursive: true, force: true })
+    rmSync(isolatedHome, { recursive: true, force: true })
+    rmSync(adhocDir, { recursive: true, force: true })
+  }
+}, 90_000)

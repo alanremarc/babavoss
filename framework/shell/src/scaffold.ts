@@ -1,10 +1,11 @@
-// Clean-slate surface scaffolding and safe removal for the shell's own `create_surface` and `delete_surface` actions.
-// Creates a minimal empty placeholder standalone surface package in `.baba/surfaces/<name>/` and registers it in root
-// `baba.json`; deleting removes it from `baba.json` and deletes local `.baba/surfaces/<name>/` files while leaving any
-// external path outside `.baba/surfaces/` untouched.
+// Clean-slate skill + surface scaffolding and safe removal for `baba new` and the shell's `create_surface` /
+// `delete_surface` actions. Scaffolds a skill directory (`.agents/skills/<name>/` or `~/.agents/skills/<name>/` with
+// `global: true`) containing `SKILL.md` and a clean-slate standalone surface package under `surface/`. Deleting removes
+// only project-local skill or legacy `.baba/surfaces/<name>/` directories — never global user skills or external paths.
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { homedir } from "node:os"
 import { join, resolve, sep } from "node:path"
-import { MANIFEST_FILE } from "../../core/manifest.ts"
+import { MANIFEST_FILE, SKILL_ROOTS, SKILL_SURFACE_SUBDIR } from "../../core/manifest.ts"
 import { NAME, RESERVED, SURFACES_DIR } from "../../core/provision.ts"
 
 const json = (value: unknown) => `${JSON.stringify(value, null, 2)}\n`
@@ -16,11 +17,7 @@ const displayTitle = (name: string) =>
     .map((w) => w[0]!.toUpperCase() + w.slice(1))
     .join(" ")
 
-const isInsideLocalSurfaces = (projectRoot: string, dir: string): boolean => {
-  const localRoot = resolve(projectRoot, ".baba", SURFACES_DIR)
-
-  return resolve(dir).startsWith(localRoot + sep)
-}
+const isInside = (root: string, target: string): boolean => resolve(target).startsWith(resolve(root) + sep)
 
 /** Validates a surface name against kebab-case and reserved shell path rules; returns a refusal reason or undefined. */
 export function validateSurfaceName(name: string): string | undefined {
@@ -31,37 +28,64 @@ export function validateSurfaceName(name: string): string | undefined {
   return undefined
 }
 
+export type ScaffoldOptions = {
+  /** Scaffold into `~/.agents/skills/<name>/` instead of `<projectRoot>/.agents/skills/<name>/`. */
+  global?: boolean
+  /** Override home directory when `global: true` (used by specs). */
+  home?: string
+  /** Explicit `babavoss` dependency specifier to write into `surface/package.json`. */
+  babavossSpec?: string
+}
+
 /**
- * Scaffolds an empty, clean-slate placeholder surface package at `.baba/surfaces/<name>/` and registers it in root
- * `baba.json`.
+ * Scaffolds a skill directory (`.agents/skills/<name>/` or `~/.agents/skills/<name>/`) containing `SKILL.md` (if not
+ * already present) and a clean-slate standalone surface package in `surface/`.
  */
-export function createCleanSurface(projectRoot: string, name: string, description = ""): { dir: string; description: string } {
+export function createCleanSurface(
+  projectRoot: string,
+  name: string,
+  description = "",
+  options: ScaffoldOptions = {}
+): { dir: string; skillDir: string; description: string } {
   const clean = name.trim()
   const invalid = validateSurfaceName(clean)
 
   if (invalid) throw new Error(invalid)
 
-  const surfacesDir = join(projectRoot, ".baba", SURFACES_DIR)
-  const dir = join(surfacesDir, clean)
+  const baseRoot = options.global ? join(options.home ?? homedir(), ".agents", "skills") : join(projectRoot, ".agents", "skills")
+  const skillDir = join(baseRoot, clean)
+  const dir = join(skillDir, SKILL_SURFACE_SUBDIR)
 
-  if (existsSync(dir)) throw new Error(`surface "${clean}" already exists at .baba/${SURFACES_DIR}/${clean}`)
-
-  const manifestPath = join(projectRoot, MANIFEST_FILE)
-  let manifest: Record<string, unknown> = {}
-
-  if (existsSync(manifestPath)) {
-    manifest = JSON.parse(readFileSync(manifestPath, "utf8")) as Record<string, unknown>
-    const existing = (manifest.surfaces ?? {}) as Record<string, unknown>
-
-    if (clean in existing) throw new Error(`surface "${clean}" is already declared in ${MANIFEST_FILE}`)
-  }
+  if (existsSync(dir)) throw new Error(`surface "${clean}" already exists at ${dir}`)
 
   const title = displayTitle(clean)
   const desc = description.trim() || `${title} surface. Use when working with ${title.toLowerCase()}.`
+  const openHint = options.global ? `~/.agents/skills/${clean}/${SKILL_SURFACE_SUBDIR}` : `.agents/skills/${clean}/${SKILL_SURFACE_SUBDIR}`
 
   mkdirSync(join(dir, "src"), { recursive: true })
   mkdirSync(join(dir, "ui"), { recursive: true })
   mkdirSync(join(dir, "spec"), { recursive: true })
+
+  const skillMd = join(skillDir, "SKILL.md")
+
+  if (!existsSync(skillMd)) {
+    writeFileSync(
+      skillMd,
+      `---\n` +
+        `name: ${clean}\n` +
+        `description: ${desc}\n` +
+        `---\n\n` +
+        `# ${title}\n\n` +
+        `Open this skill's live Baba Voss surface:\n\n` +
+        `\`\`\`bash\n` +
+        `baba open ${clean}\n` +
+        `\`\`\`\n\n` +
+        `Or directly by path:\n\n` +
+        `\`\`\`bash\n` +
+        `bunx babavoss open ${openHint}\n` +
+        `\`\`\`\n`
+    )
+  }
 
   writeFileSync(
     join(dir, "package.json"),
@@ -70,6 +94,7 @@ export function createCleanSurface(projectRoot: string, name: string, descriptio
       version: "0.1.0",
       private: true,
       type: "module",
+      ...(options.babavossSpec && { dependencies: { babavoss: options.babavossSpec } }),
       baba: {
         description: desc,
         serve: "bun src/serve.ts",
@@ -135,23 +160,31 @@ export function createCleanSurface(projectRoot: string, name: string, descriptio
       `})\n`
   )
 
-  const currentSurfaces =
-    manifest.surfaces && typeof manifest.surfaces === "object" && !Array.isArray(manifest.surfaces)
-      ? ({ ...(manifest.surfaces as Record<string, unknown>) } as Record<string, unknown>)
-      : {}
-
-  currentSurfaces[clean] = `./.baba/${SURFACES_DIR}/${clean}`
-  writeFileSync(manifestPath, json({ ...manifest, surfaces: currentSurfaces }))
-
-  return { dir, description: desc }
+  return { dir, skillDir, description: desc }
 }
 
-/** Unregisters `<name>` from `baba.json` and deletes `.baba/surfaces/<name>/` if it lives inside the project. */
+/**
+ * Deletes a project-local skill surface (`.agents/skills/<name>/` or `.claude/skills/<name>/`) or legacy
+ * `baba.json` / `.baba/surfaces/<name>/` entry. Never deletes global `~/.agents/skills/` or external directories.
+ */
 export function deleteProjectSurface(projectRoot: string, name: string): { removedFiles: boolean } {
   const clean = name.trim()
 
   if (!clean || RESERVED.includes(clean)) throw new Error(`cannot delete reserved surface "${clean}"`)
 
+  let removedFiles = false
+
+  for (const sub of SKILL_ROOTS) {
+    const skillsBase = join(projectRoot, sub)
+    const skillDir = join(skillsBase, clean)
+
+    if (isInside(skillsBase, skillDir) && existsSync(join(skillDir, SKILL_SURFACE_SUBDIR))) {
+      rmSync(skillDir, { recursive: true, force: true })
+      removedFiles = true
+    }
+  }
+
+  // Legacy baba.json / .baba/surfaces/<name> support.
   const manifestPath = join(projectRoot, MANIFEST_FILE)
   let declaredSource: string | undefined
 
@@ -173,16 +206,13 @@ export function deleteProjectSurface(projectRoot: string, name: string): { remov
     }
   }
 
-  const localDir = join(projectRoot, ".baba", SURFACES_DIR, clean)
-  const targetDir = declaredSource ? resolve(projectRoot, declaredSource) : localDir
-  let removedFiles = false
+  const legacyBase = join(projectRoot, ".baba", SURFACES_DIR)
+  const legacyDir = declaredSource ? resolve(projectRoot, declaredSource) : join(legacyBase, clean)
 
-  if (isInsideLocalSurfaces(projectRoot, targetDir) && existsSync(targetDir)) {
-    rmSync(targetDir, { recursive: true, force: true })
+  if (isInside(legacyBase, legacyDir) && existsSync(legacyDir)) {
+    rmSync(legacyDir, { recursive: true, force: true })
     removedFiles = true
   }
-
-  if (!declaredSource && !removedFiles) throw new Error(`unknown surface "${clean}"`)
 
   return { removedFiles }
 }

@@ -8,20 +8,26 @@ export { readJsonFile, writeJsonFile } from "./state/json-file.ts"
 export { sessionDir } from "./state/session-dir.ts"
 export { defineRoot, type RootDefinition } from "./root.ts"
 export {
+  discoverSkillSurfaces,
   findProject,
   loadManifest,
   loadProject,
   MANIFEST_FILE,
   parseManifest,
   parseServeCommand,
+  readSkillDescription,
+  resolveAdhocSurface,
   resolveSourcePath,
   resolveSurfacePackage,
+  SKILL_ROOTS,
+  SKILL_SURFACE_SUBDIR,
   type LoadedProject,
   type Manifest,
   type PackageBabaMeta,
   type ProjectLocation,
   type ResolvedSurface,
   type SurfaceObjectSpec,
+  type SurfaceScope,
   type SurfaceSpec,
 } from "./manifest.ts"
 export { diff, tell, whole } from "./present/present.ts"
