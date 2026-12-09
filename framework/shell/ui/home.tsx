@@ -123,7 +123,7 @@ export function Desktop({ title, notice, surfaces, tabs, foot, autoFocus = true 
                     }}
                     onClick={() => click?.()}
                     className={cn(
-                      "flex h-7 w-full cursor-pointer items-center gap-2 rounded-full pr-3 pl-2.5 text-left transition-colors outline-none disabled:cursor-default disabled:opacity-45",
+                      "flex h-7 w-full cursor-pointer items-center gap-2 overflow-hidden rounded-full pr-3 pl-2.5 text-left transition-colors outline-none disabled:cursor-default disabled:opacity-45",
                       isActive ? "bg-foreground/8 text-foreground" : "text-foreground/85 hover:bg-foreground/5 hover:text-foreground"
                     )}
                   >
@@ -131,9 +131,9 @@ export function Desktop({ title, notice, surfaces, tabs, foot, autoFocus = true 
                       {surface.icon ?? <BoxIcon aria-hidden />}
                       {mark && <span aria-hidden data-mark={mark} className={cn("absolute -top-0.5 -right-0.5 rounded-full ring-2 ring-background", MARK[mark])} />}
                     </span>
-                    <span className="min-w-0 flex-1 truncate leading-none">{surface.label}</span>
+                    <span className="min-w-0 flex-1 truncate">{surface.label}</span>
                     {status && (
-                      <span className={cn("shrink-0 text-meta leading-none", broken ? "text-destructive" : "text-muted-foreground")}>
+                      <span className={cn("shrink-0 text-meta", broken ? "text-destructive" : "text-muted-foreground")}>
                         {status}
                       </span>
                     )}
