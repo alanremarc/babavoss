@@ -85,6 +85,11 @@ Fills `frame/split.content`, `frame/sheet.content`, or `frame/canvas.stage`.
 
 Fills `frame/split.sidebar` or `frame/canvas.panel`.
 
+### `sidebar/tabs` → `Sidebar.Tabs`
+- **Good at:** Complex multi-tab sidebars (e.g., `Tree` + `Feed` + `Inspect`, or `Tree` + `Compose` + `Shell`) inside a single sidebar or floating panel without adding a second sidebar.
+- **Bad at:** Single-purpose sidebars with only one view (avoid an unnecessary tab strip).
+- **Contract:** Thin hairline tab strip (`tabs: { id, label, icon?, badge? }[]`, `value`, `onChange`) directly inside `Frame.Split.sidebar` or `Frame.Canvas.panel`. Keep to 2–4 concise tabs.
+
 ### `sidebar/tree` → `Sidebar.Tree` + `Sidebar.Group` + `Sidebar.Item`
 - **Good at:** Default sidebar for grouped or hierarchical resources (files, docs, settings groups, canvas folders, graph outline groups).
 - **Bad at:** Flat chronological feeds without real hierarchy — never invent fake folders (use `sidebar/list`).
@@ -107,11 +112,11 @@ Fills `frame/split.sidebar` or `frame/canvas.panel`.
 
 ## Level 2 — `header/*` & `toolbar/*`
 
-### `header/bar` → `Header.Bar`, `Header.Title`, `Header.Spacer`, `Header.Crumb`, `Header.Segments`, `Header.Copy`
+### `header/bar` → `Header.Bar`, `Header.Title`, `Header.Menu`, `Header.Spacer`, `Header.Crumb`, `Header.Segments`, `Header.Copy`
 - **Good at:** Single `32px` (`h-bar`) header on every `frame/split` and `frame/sheet`.
 - **Bad at:** Full-bleed spatial editors (`frame/canvas` uses floating pills instead).
 - **Contract:**
-  - **Left = Navigation:** `<Header.Title>` at root (with optional `status` dot and `meta`); clickable `Header.Crumb` **strictly** for page-to-page sub-page drill-down (never for non-navigable sidebar folders).
+  - **Left = Navigation & Menus:** `<Header.Title>` at root (with optional `status` dot and `meta`); clickable `Header.Crumb` **strictly** for page-to-page sub-page drill-down (never for non-navigable sidebar folders); optional compact `<Header.Menu label="File">` dropdown menus for grouped commands.
   - **Right = Current page toolbar:** Compact `<Button variant="ghost" size="icon-sm" tip="…">`, icon-mode `Header.Segments` (`{ id, label, icon }`), and 2-click `<Header.Copy uri={...} />`.
 
 ### `toolbar/floating` → `Toolbar.Floating` + `Toolbar.Divider`

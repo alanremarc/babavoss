@@ -2,8 +2,9 @@
 // breadcrumbs (strictly for sub-page drill-down), icon/text segments with non-blocking tooltips, 2-click resource
 // copy button, and floating icon pills.
 import { useEffect, useRef, useState, type ReactNode } from "react"
-import { CheckIcon, CopyIcon } from "lucide-react"
+import { CheckIcon, ChevronDownIcon, CopyIcon } from "lucide-react"
 import { cn } from "../cn.ts"
+import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from "../components/dropdown-menu.tsx"
 import { Tooltip, TooltipContent, TooltipTrigger } from "../components/tooltip.tsx"
 import type { StatusTone } from "./sidebar.tsx"
 
@@ -204,9 +205,41 @@ export function ToolbarFloating({ label, className, children }: { label: string;
 /** A quiet hairline divider between icon groups in a toolbar. */
 export const ToolbarDivider = () => <span aria-hidden className="h-3.5 w-px shrink-0 bg-border" />
 
+/** Compact file/command menu trigger (`Header.Menu`) styled for `Header.Bar`, wrapping `DropdownMenu` items. */
+export function HeaderMenu({
+  label,
+  align = "start",
+  className,
+  children,
+}: {
+  label: ReactNode
+  align?: "start" | "center" | "end"
+  className?: string
+  children: ReactNode
+}) {
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <button
+          type="button"
+          className={cn(
+            `inline-flex h-6 shrink-0 items-center gap-1 rounded-md px-1.5 text-meta font-medium ${muted} transition-colors hover:bg-foreground/6 hover:text-foreground data-[state=open]:bg-foreground/8 data-[state=open]:text-foreground ${ring}`,
+            className,
+          )}
+        >
+          <span>{label}</span>
+          <ChevronDownIcon aria-hidden className="size-3 opacity-60" />
+        </button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align={align}>{children}</DropdownMenuContent>
+    </DropdownMenu>
+  )
+}
+
 export const Header = {
   Bar: HeaderBar,
   Title: HeaderTitle,
+  Menu: HeaderMenu,
   Spacer: HeaderSpacer,
   Crumb: HeaderCrumb,
   Segments: HeaderSegments,

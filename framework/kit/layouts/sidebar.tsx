@@ -559,7 +559,67 @@ export function SidebarScrub({
   )
 }
 
+export type SidebarTabItem<T extends string = string> = {
+  id: T
+  label: string
+  icon?: ReactNode
+  badge?: number
+}
+
+/**
+ * Multi-tab sidebar container (`sidebar/tabs`): places a thin hairline tab strip at the top of a sidebar or floating
+ * panel so complex tools can cleanly switch between panes (e.g. Tree, Inspector, Outline, Shell API) without stacking.
+ */
+export function SidebarTabs<T extends string>({
+  tabs,
+  value,
+  onChange,
+  label = "Sidebar views",
+  className,
+  children,
+}: {
+  tabs: readonly SidebarTabItem<T>[]
+  value: T
+  onChange: (next: T) => void
+  label?: string
+  className?: string
+  children: ReactNode
+}) {
+  return (
+    <div className={cn("flex min-h-0 flex-1 flex-col", className)}>
+      <div role="tablist" aria-label={label} className="flex h-7 shrink-0 items-stretch border-b border-border/70 px-1">
+        {tabs.map((tab) => {
+          const active = tab.id === value
+
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              onClick={() => onChange(tab.id)}
+              className={cn(
+                "relative flex min-w-0 flex-1 items-center justify-center gap-1 px-1.5 text-meta transition-colors outline-none focus-visible:text-foreground [&_svg]:size-3",
+                active ? "font-medium text-foreground" : "text-muted-foreground hover:text-foreground",
+              )}
+            >
+              {tab.icon}
+              <span className="truncate">{tab.label}</span>
+              {tab.badge !== undefined && tab.badge > 0 && (
+                <span className="rounded-full bg-foreground/10 px-1 font-mono text-badge tabular-nums">{tab.badge}</span>
+              )}
+              {active && <span aria-hidden className="absolute inset-x-1.5 bottom-0 h-0.5 rounded-full bg-primary" />}
+            </button>
+          )
+        })}
+      </div>
+      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">{children}</div>
+    </div>
+  )
+}
+
 export const Sidebar = {
+  Tabs: SidebarTabs,
   Tree: SidebarTree,
   Group: SidebarGroup,
   Item: SidebarItem,

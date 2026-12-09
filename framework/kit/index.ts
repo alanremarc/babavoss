@@ -3,7 +3,7 @@
 export { cn } from "./cn.ts"
 export { readPref, usePref, writePref } from "./prefs.ts"
 export { createStore, type StoreHook, type StoreSetter } from "./store.ts"
-export { Content, Frame, Header, Sidebar, Toolbar, useNarrow, useSidebar, type StatusTone, type TableColumn } from "./layouts/parts.tsx"
+export { Content, Frame, Header, Sidebar, Toolbar, useNarrow, useSidebar, type SidebarTabItem, type StatusTone, type TableColumn } from "./layouts/parts.tsx"
 export { Button, buttonVariants } from "./components/button"
 export { Input } from "./components/input"
 export { Textarea } from "./components/textarea"
@@ -31,6 +31,23 @@ export { Toggle, toggleVariants } from "./components/toggle"
 export { ToggleGroup, ToggleGroupItem } from "./components/toggle-group"
 export { Badge, badgeVariants } from "./components/badge"
 export { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "./components/resizable"
+export {
+  ContextMenu,
+  ContextMenuCheckboxItem,
+  ContextMenuContent,
+  ContextMenuGroup,
+  ContextMenuItem,
+  ContextMenuLabel,
+  ContextMenuPortal,
+  ContextMenuRadioGroup,
+  ContextMenuRadioItem,
+  ContextMenuSeparator,
+  ContextMenuShortcut,
+  ContextMenuSub,
+  ContextMenuSubContent,
+  ContextMenuSubTrigger,
+  ContextMenuTrigger,
+} from "./components/context-menu"
 export {
   DropdownMenu,
   DropdownMenuCheckboxItem,

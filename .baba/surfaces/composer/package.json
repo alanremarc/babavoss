@@ -1,0 +1,10 @@
+{
+  "name": "@babavoss/composer",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "baba": {
+    "description": "Live Surface Composer & Component Tree Inspector: run any project surface (or a non-recursive self-preview sandbox with multi-tab sidebars, nested toolbars, file/context menus, modals, and notifications), inspect its real React component tree (frames, slots, kit, and custom components), and verify layouts at 420px sidekick width. Use when designing, composing, or inspecting a surface.",
+    "serve": "bun src/serve.ts"
+  }
+}

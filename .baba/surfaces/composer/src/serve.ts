@@ -1,4 +1,4 @@
-// Standalone process entry point for the Layout Composer & Design Guide surface package.
+// Standalone process entry point for the Surface Composer package.
 import { serveSurface } from "babavoss/core/index.ts"
 import page from "./surface.ts"
 
