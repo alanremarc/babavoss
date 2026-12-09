@@ -41,11 +41,10 @@ export type StreamListeners = {
   onSupervisor?: (status: SupervisorSnapshot) => void
 }
 
-const VISIBLE_PING_MS = 30_000
-
 /**
  * Told on every change of the surface, agent/person calls, health lines, and whether the stream is up or asleep.
- * The browser reconnects by itself; returns stop.
+ * The open EventSource itself keeps the session runtime awake while connected. The browser reconnects by itself;
+ * returns stop.
  */
 export function changes(
   onChange: (change: Change) => void,
@@ -56,14 +55,6 @@ export function changes(
 
   let asleep = false
 
-  const keepAwake = () => {
-    if (source.readyState !== EventSource.OPEN || document.visibilityState !== "visible") return
-    void fetch("/_/visible", { method: "POST" }).catch(() => {})
-  }
-  const ping = setInterval(keepAwake, VISIBLE_PING_MS)
-
-  source.addEventListener("open", keepAwake)
-  document.addEventListener("visibilitychange", keepAwake)
   source.addEventListener("change", (event) => {
     asleep = false
     onChange(JSON.parse((event as MessageEvent<string>).data) as Change)
@@ -87,8 +78,6 @@ export function changes(
   }
 
   return () => {
-    clearInterval(ping)
-    document.removeEventListener("visibilitychange", keepAwake)
     source.close()
   }
 }

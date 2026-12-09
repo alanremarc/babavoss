@@ -708,9 +708,8 @@ describe("waking and sleeping", () => {
   const plain = (base: string, token: string, path: string, init: RequestInit = {}) =>
     fetch(base + path, { ...init, headers: { accept: "text/plain", [SERVICE_HEADER]: token, ...init.headers } }).then((r) => r.text())
 
-  it("sleeps once a weak wake is spent, telling the page that watches it, whose reads and stream keep it no longer", async () => {
+  it("sleeps once a weak wake is spent when no UI stream is connected, even with passive GET reads", async () => {
     const { base, endpoint, get, slept, pass } = await asleep(scratch())
-    const page = await listen(base, endpoint.token)
 
     await plain(base, endpoint.token, "/?open")
     for (let i = 0; i < 4; i++) {
@@ -718,11 +717,8 @@ describe("waking and sleeping", () => {
       await get("/")
       expect(await stays(slept)).toBe(true)
     }
-    // The page read all along, and its stream is open: the open alone kept it, five minutes.
     pass(MIN + 1)
     await poll(slept).toBe(true)
-    await poll(() => page.heard).toContain("asleep")
-    page.stop()
   })
   it("stays up for the agent's command and the person's action", async () => {
     for (const strong of ["command", "action"] as const) {
@@ -737,36 +733,68 @@ describe("waking and sleeping", () => {
       await poll(slept).toBe(true)
     }
   })
-  it("stays awake for a visible page with a stream and sleeps after its last lease expires", async () => {
+  it("counts proxied /_s/<name>/* POST actions as strong person activity before proxying", async () => {
+    const dir = scratch()
+    const time = clock()
+    let slept = false
+    const proxy = {
+      async handleHttp(req: import("node:http").IncomingMessage, res: import("node:http").ServerResponse) {
+        if (!req.url?.startsWith("/_s/demo/")) return false
+        res.writeHead(200, { "content-type": "application/json" })
+        res.end(JSON.stringify({ ok: true }))
+
+        return true
+      },
+      beforeRead: async () => {},
+      isExternal: () => false,
+      callExternal: async () => ({ outcome: "refused" as const, reason: "unused" }),
+      afterShellCall: async () => {},
+      subscribe: () => () => {},
+      close: async () => {},
+    }
+    const up = await started(dir, {
+      strengths: { weak: 5 * MIN, strong: 30 * MIN },
+      now: time.now,
+      exit: () => void (slept = true),
+      proxy,
+    })
+
+    const res = await fetch(`${up.base}/_s/demo/action`, { method: "POST", body: "{}" })
+
+    expect(res.status).toBe(200)
+    time.pass(29 * MIN)
+    expect(await stays(() => slept)).toBe(true)
+    time.pass(MIN + 1)
+    await poll(() => slept).toBe(true)
+  })
+  it("stays awake indefinitely while any UI SSE stream is connected, then sleeps after disconnect grace expires", async () => {
     const lines: string[] = []
     const { base, endpoint, slept, pass } = await asleep(scratch(), clock(), (line) => lines.push(line))
     const page = await listen(base, endpoint.token)
-    const visible = (headers?: HeadersInit) => fetch(base + "/_/visible", { method: "POST", headers })
 
-    pass(4.5 * MIN)
-    expect((await visible({ "sec-fetch-site": "cross-site" })).status).toBe(403)
-    expect((await visible()).status).toBe(204)
-    pass(MIN)
+    // Even hours past both weak and strong deadlines, an open SSE stream keeps the runtime awake with zero polling.
+    pass(120 * MIN)
     expect(await stays(slept)).toBe(true)
-    expect((await visible()).status).toBe(204)
-    pass(MIN)
-    expect(await stays(slept)).toBe(true)
-    pass(MIN / 2 + 1)
-    await poll(slept).toBe(true)
-    await poll(() => page.heard).toContain("asleep")
-    expect(lines.join("\n")).toContain("sleeps (idle timeout); last activity: startup")
+
+    // Once the page disconnects, it keeps a 90s grace (so reloads never kill it), then sleeps cleanly.
     page.stop()
+    await sleep(40)
+    pass(MIN)
+    expect(await stays(slept)).toBe(true)
+    pass(MIN)
+    await poll(slept).toBe(true)
+    expect(lines.join("\n")).toContain("sleeps (idle timeout); last activity: startup")
   })
-  it("sleeps when asked, at once, and the next runtime has the state", async () => {
+  it("sleeps immediately when asked even with an open UI stream, telling the page, and the next runtime keeps state", async () => {
     const dir = scratch()
     const lines: string[] = []
     const { base, endpoint, post, slept } = await asleep(dir, clock(), (line) => lines.push(line))
     const page = await listen(base, endpoint.token)
 
-    expect((await fetch(base + "/_/visible", { method: "POST" })).status).toBe(204)
     await post("/", { handle: "bump", args: { by: 2 } })
     expect(await plain(base, endpoint.token, "/_/close", { method: "POST" })).toBe("p asleep; any call wakes it, its state kept")
     await poll(slept).toBe(true)
+    await poll(() => page.heard).toContain("asleep")
     expect(lines.join("\n")).toContain("sleeps (explicit sleep); last activity: person")
     page.stop()
 

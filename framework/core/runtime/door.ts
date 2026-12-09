@@ -1,8 +1,7 @@
 // The http door of one surface. The surface's paths are the URLs; the method is the meaning; Accept says who asks.
 //   GET  /p   application/json   the view at /p for the actor in the header     GET /p  text/html  the root's page
-//   GET  /    text/event-stream  change { version, jobs }, call { ... }, health { text }, asleep {}
+//   GET  /    text/event-stream  change { version, jobs }, call { ... }, health { text }, asleep {}; keeps runtime awake while connected
 //   POST /p   { handle, args, gen? } a call; agent tab writes must pass current generation (`gen`), else 409 with net diff + fresh view
-//   POST /_/visible              a visible page with an open stream renews its short keep-awake lease
 //   POST /_/restart text/plain   the runtime restarts, at once or once its work ended (runtime.ts): 200 at once, 202 draining
 //   POST /_/close text/plain     the runtime goes to sleep, its state kept: the agent's word `sleep`, or `close`
 // Only this machine's clients: loopback host and origin, no cross-site requests. A program proves itself by the service
@@ -175,6 +174,8 @@ const staleMessage = (slot: string, expected: number | undefined, current: numbe
 export type Door = {
   server: Server
   close(): Promise<void>
+  /** Number of currently connected browser SSE streams; keeps the runtime awake while > 0. */
+  clients(): number
   /** A file the page may be made of changed: the open pages are told to load again if the page is no longer the one they hold. */
   refresh(file: string): Promise<void>
   /** A line about the root's own code, told to the open pages and said first in the agent's next answer unless `agent` is false. */
@@ -309,7 +310,6 @@ export function door<M>(running: Running<M>, options: DoorOptions): Door {
     if (program) res.setHeader(SERVICE_HEADER, options.identity.token)
     if (!admitted(req, port)) return json(res, 403, { error: "not this machine's client" })
     if (foreign(req)) return json(res, 403, { error: "not this page's request: another site started it" })
-    if (options.proxy && (await options.proxy.handleHttp(req, res))) return
 
     const url = new URL(req.url ?? "/", "http://127.0.0.1")
     const path = url.pathname
@@ -327,16 +327,15 @@ export function door<M>(running: Running<M>, options: DoorOptions): Door {
     const wake = (r: Request) => {
       if (program || !r.plain) options.woken?.(signalOf(r))
     }
+    const sleep = request.plain && request.method === "POST" && path === "/_/close"
 
+    if (!sleep) wake(request)
+    if (options.proxy && (await options.proxy.handleHttp(req, res))) return
     if (path === "/_/visible" && request.method === "POST" && !request.plain && !request.probe) {
-      if (streams.size) options.woken?.("visible")
       res.writeHead(204)
 
       return res.end()
     }
-    const sleep = request.plain && request.method === "POST" && path === "/_/close"
-
-    if (!sleep) wake(request)
     if (program && request.probe && request.method === "GET" && path === "/") {
       res.writeHead(204)
 
@@ -545,7 +544,9 @@ export function door<M>(running: Running<M>, options: DoorOptions): Door {
       res.write(change())
       if (health && Date.now() - health.at < NOTE_MS) res.write(healthEvent(health.line))
       streams.add(res)
-      req.on("close", () => streams.delete(res))
+      req.on("close", () => {
+        if (streams.delete(res)) options.woken?.("client")
+      })
 
       return
     }
@@ -649,6 +650,7 @@ export function door<M>(running: Running<M>, options: DoorOptions): Door {
 
   return {
     server,
+    clients: () => streams.size,
     async refresh(file) {
       if (!streams.size || served === undefined) return
 

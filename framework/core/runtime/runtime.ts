@@ -272,7 +272,7 @@ export async function startRuntime(
     if (!existsSync(dir)) {
       return end(`state directory ${dir} removed`)
     }
-    if (now() >= wake.until && running.active() === 0) return end("idle timeout")
+    if (now() >= wake.until && running.active() === 0 && entrance.clients() === 0) return end("idle timeout")
     if (stale) return
     loaded(entry, code)
 
