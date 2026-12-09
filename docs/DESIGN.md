@@ -17,7 +17,7 @@ A framework for surfaces. A surface is a tool an agent works with for a person: 
        │ actions   │ net diff    │ actions   │ views
     ┌──▼───────────┴─────────────▼───────────┴──────────┐
     │ runtime, one per session                          │
-    │   shell ─┬─ surface  (per-tab floor)              │
+    │   shell ─┬─ surface  (per-tab gen)                │
     │          └─ surface                               │
     └───────────────────────────────────────────────────┘
 ```
@@ -66,8 +66,8 @@ ui         A surface's part of the page: its views, shown to the person.
    │  tab ── surface        ├─ each with its ui,         │
    │  tab ── surface        ┘  built with the kit        │
    │                                                     │
-   │  home · floor · turn · addresses · activity         │
-   │  theme · settings · health                          │
+   │  home · gen · activity · addresses · theme          │
+   │  settings · health                                  │
    └───────▲──────────┬──────────────────────┬───────────┘
            │          │ present,             │ rail,
    a surface speaks   │ for the agent        │ for the person
@@ -81,11 +81,10 @@ shell      The root surface, from the framework: the desktop. It holds every oth
 tab        An open surface; the same surface may be open in several.
 rail       Horizontal tab strip at top or bottom of the page: open tabs in open order (or newest first) with hover close
            confirmation, pulsating notification dots and a 1s action bubble on background tabs when the agent acts,
-           clickable `Agent` pill while the agent holds a tab, and Home (+) at the end.
-floor      Single-owner floor control per tab (person or agent) on one live state. Idle tabs belong to the person; an
-           agent acquires ownership lazily on its first write and releases it with `done` (or idle lease expiry).
-           Clicking a tab's `Agent` pill takes control directly; writing inside an agent-owned tab prompts inline to
-           take control, after which the agent is refused until explicit `resume` after asking the person.
+           and Home (+) at the end.
+gen        Per-tab monotonic generation counter (persisted, bumped on every non-quiet change). Every agent write passes
+           `--gen N`; a missing or stale generation is refused with the net diff of what changed, the fresh view, and
+           the current generation. The person never passes a generation and is never blocked.
 kit        What pages are built with: primitives and theming tokens; it follows the conventions unasked.
 conventions  How the person wants pages to be, from their settings and the machine: motion, text scale, a sidebar's side,
            where the rail stands, the mode. Handed to every page, which follows them by its own code; expected, never enforced.
@@ -98,9 +97,8 @@ What the shell offers, it offers twice: on the page for the person, in the prese
 
 ```text
 home            the trailing `+` on the rail: a desktop of the surfaces, or the project's own home.tsx
-turn            per-tab activity and ownership: a pulsating corner dot and 1s action bubble (on background tabs, naming
-                the action, disappearing immediately on tab select) plus a clickable `Agent` pill while the agent holds
-                the tab
+turn            per-tab activity indicator: a pulsating corner dot and 1s action bubble on background tabs naming the
+                action, disappearing immediately on tab select
 addresses       every place has a link, a tab by its surface's name, and the agent can bring it to the front with `show`
 activity        a log of actions, for auditing and not replay: who, the person, the agent or the world; what was called,
                 with its inputs; done, or refused and why; the surface's lines about it. Kept with each tab in its own
@@ -114,25 +112,24 @@ health          what is broken, and why; a page whose runtime sleeps or is lost 
 ### A turn
 
 ```text
-   skill teaches baba ──► agent reads `/` (or tab, `resume`, `wait`) ──► net diff of non-agent changes + present + floor
+   skill teaches baba ──► agent reads `/` (or tab, `wait`) ──► net diff of non-agent changes + present + gen
 
-   agent ── baba PATH HANDLE ──► acquires tab floor ──► surface changes ──► page follows (1-line steering footer)
-         ── baba done PATH   ──► releases floor
+   agent ── baba --gen N PATH HANDLE ──► gen matches ──► surface changes ──► diff + gen: N+1
+                                     ──► gen stale   ──► refused (409) with net diff + refreshed view + current gen
 
-   person ── page action ──► if agent holds tab, confirm Take control (or click tab's Agent pill directly)
-                         ──► surface changes; agent reads/writes on that tab are refused until explicit `baba resume PATH`
+   person ── page action ──► always applies immediately ──► bumps tab gen; agent discovers on next read or write
 ```
 
-Pull-based diffs, single-owner turns, zero hooks.
+Pull-based diffs, per-tab generation CAS, zero hooks.
 
 ```text
-             on-demand read (`/`, tab, `resume`, `wait`)   agent's own call              during work
-present      whole + net diff of non-agent changes         what it changed + floor line  nothing pushed
+             on-demand read (`/`, tab, `wait`)              agent's own call             during work
+present      whole + net diff of non-agent changes + gen    what it changed + gen: N+1   nothing pushed
 ```
 
 ```text
 baba       The command the agent reads and acts with, one call at a time or as one program of many, answered by one
-           summary; plus verb-first floor commands (`done`, `resume`).
+           summary.
 skill      The words that teach the agent `baba`, provisioned in the harness's project skill folder — no hooks.
 adapter    The one place that knows a harness: how to set up its skill (and optional sandbox config), start a session
            in it, and read its stream.
@@ -167,7 +164,7 @@ framework  One version, named in .baba/. The agent is told of a later one, takes
 ## Agent, surface, person
 
 ```text
-shared    both act on the same live surface in turns; per-tab floor control prevents concurrent overwrites without forks,
+shared    both act on the same live surface without locks or forks; per-tab generation CAS prevents blind overwrites,
           and a change by the person is a move to take up, never to undo
 held      the agent pulls state on demand: read whole once, then net diffs of non-agent changes on subsequent reads,
           with its own edits rebased out
@@ -175,8 +172,8 @@ learned   a surface is all an agent learns of how it works: its description to c
           what to do, which the person and their instructions say
 dynamic   a surface made, changed or removed runs once the shell restarts: at once in dev mode, else when the agent
           restarts it, the present saying the code changed until then
-soft      zero hooks and no extra hard guards: when the person takes control, the runtime refuses until explicit `resume`
-          so the agent pauses and asks the person before continuing; hard limits stay the person's, in the harness
+soft      zero hooks and no locks: stale agent writes are refused with the diff and fresh generation so the agent
+          re-orients before acting; hard limits stay the person's, in the harness
 ```
 
 ## Lab
