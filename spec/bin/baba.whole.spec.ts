@@ -78,7 +78,7 @@ test("new makes a surface from the template, with a passing spec, without genera
   const made = run(["new", "month-close"])
 
   expect(made.status, made.err).toBe(0)
-  expect(readdirSync(join(baba, "surfaces/month-close")).sort()).toEqual(["spec", "src", "ui"])
+  expect(readdirSync(join(baba, "surfaces/month-close")).sort()).toEqual(["package.json", "spec", "src", "ui"])
   expect(existsSync(join(baba, ".root"))).toBe(false)
   for (const folder of FOLDERS) expect(existsSync(join(project, folder, "month-close"))).toBe(false)
   expect(run(["new", "month-close"])).toMatchObject({ status: 2, err: expect.stringContaining("is there already") })
@@ -225,6 +225,85 @@ test("in dev mode the root discovers surfaces dynamically, lists one that does n
     rmSync(missing, { force: true })
     rmSync(join(baba, "surfaces/live-added"), { recursive: true, force: true })
     writeFileSync(code, mended)
+    spawnSync(process.execPath, [join(checkout, "bin/baba.ts"), "start", "close"], { cwd: project, encoding: "utf8", env })
+  }
+}, 60_000)
+
+test("baba.json runs declared standalone surface packages in isolated processes with reverse proxy and --gen CAS", async () => {
+  const manifestPath = join(project, "baba.json")
+  const env = { ...process.env, CLAUDE_CODE_SESSION_ID: "manifest-isolated", CODEX_THREAD_ID: "", ANTIGRAVITY_CONVERSATION_ID: "" }
+  const word = join(project, ".baba/node_modules/.bin/baba")
+  const call = (...args: string[]) => spawnSync(word, args, { cwd: project, encoding: "utf8", env })
+
+  writeFileSync(
+    manifestPath,
+    JSON.stringify({
+      title: "Manifest Studio",
+      surfaces: {
+        desk: "./.baba/surfaces/desk",
+      },
+    })
+  )
+  try {
+    const rootOut = call("/")
+
+    expect(rootOut.status, rootOut.stderr).toBe(0)
+    expect(rootOut.stdout).toContain('"desk"\t"The greeting in use, and one proposed in its place.')
+    const page = new URL(/page: (http:\/\/\S+)/.exec(rootOut.stdout)![1]!)
+
+    // Surface is stopped (lazy) before first open.
+    const beforeOpen = (await (await fetch(new URL("/_/supervisor", page), { headers: { accept: "application/json" } })).json()) as Record<string, { state: string }>
+
+    expect(beforeOpen.desk?.state).toBe("stopped")
+
+    // Opening spawns the child surface process lazily and completes handshake + /_/health.
+    const opened = call("/", "open", "surface=desk")
+
+    expect(opened.status, opened.stderr).toBe(0)
+    const afterOpen = (await (await fetch(new URL("/_/supervisor", page), { headers: { accept: "application/json" } })).json()) as Record<string, { state: string }>
+
+    expect(afterOpen.desk?.state).toBe("ready")
+
+    // Reverse proxy `/_s/desk/` serves the supervised surface's JSON view on the shell's single port.
+    const proxied = await fetch(new URL("/_s/desk/", page), { headers: { accept: "application/json" } })
+
+    expect(proxied.status).toBe(200)
+    expect(await proxied.json()).toMatchObject({ title: "Greeting", greeting: "hello" })
+
+    // Agent write with current --gen succeeds over the supervisor bridge and bumps gen.
+    const tabRead = call("/desk")
+    const genMatch = /--gen (\d+)/.exec(tabRead.stdout)
+
+    expect(genMatch).not.toBeNull()
+    const g1 = genMatch![1]!
+    const wrote = call("--gen", g1, "/desk", "propose", "text=Isolated")
+
+    expect(wrote.status, wrote.stderr).toBe(0)
+    expect(wrote.stdout).toContain('proposed: "Isolated"')
+
+    // Proxied browser write succeeds and bumps gen; agent stale --gen is safely refused.
+    const accepted = await fetch(new URL("/_s/desk/", page), {
+      method: "POST",
+      headers: { accept: "application/json", "content-type": "application/json" },
+      body: JSON.stringify({ handle: "accept", args: {} }),
+    })
+
+    expect(accepted.status).toBe(200)
+    expect(await accepted.json()).toMatchObject({ outcome: "written", view: { greeting: "Isolated" } })
+
+    await poll(() => call("/desk").stdout, { timeout: 10_000 }).toContain('greeting: "Isolated"')
+    const stale = call("--gen", g1, "/desk", "propose", "text=Stale")
+
+    expect(stale.status).toBe(1)
+    expect(stale.stdout).toContain("stale generation")
+
+    // Closing the tab stops the supervised child process cleanly.
+    expect(call("/", "close", "n=1").status).toBe(0)
+    const afterClose = (await (await fetch(new URL("/_/supervisor", page), { headers: { accept: "application/json" } })).json()) as Record<string, { state: string }>
+
+    expect(afterClose.desk?.state).toBe("stopped")
+  } finally {
+    rmSync(manifestPath, { force: true })
     spawnSync(process.execPath, [join(checkout, "bin/baba.ts"), "start", "close"], { cwd: project, encoding: "utf8", env })
   }
 }, 60_000)

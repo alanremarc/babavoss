@@ -1,0 +1,10 @@
+{
+  "name": "@babavoss/canvas",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "baba": {
+    "description": "Show this worktree's HTML canvases in a tab and prepare visual previews. Use when showing a diagram or examining a canvas.",
+    "serve": "bun src/serve.ts"
+  }
+}

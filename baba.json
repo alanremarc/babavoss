@@ -1,0 +1,7 @@
+{
+  "title": "babavoss",
+  "surfaces": {
+    "canvas": "./.baba/surfaces/canvas",
+    "guide": "./.baba/surfaces/guide"
+  }
+}

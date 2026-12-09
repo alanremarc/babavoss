@@ -1,0 +1,10 @@
+{
+  "name": "baba-surface",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "baba": {
+    "description": "The greeting in use, and one proposed in its place. Use when the greeting is read or changed.",
+    "serve": "bun src/serve.ts"
+  }
+}

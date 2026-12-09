@@ -1,10 +1,11 @@
 #!/usr/bin/env bun
 // baba, the package's command: initializes a project's .baba/ package, scaffolds surfaces from the template, syncs the
 // project's skill files with the installed package, starts the shell runtime, and operates the session board.
-import { cpSync, existsSync, mkdirSync, writeFileSync } from "node:fs"
+import { cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { basename, dirname, join, relative } from "node:path"
 import { fileURLToPath } from "node:url"
 import { bv } from "../framework/core/bv/bv.ts"
+import { MANIFEST_FILE } from "../framework/core/manifest.ts"
 import { findBaba, NAME, RESERVED, scaffold, STATE_DIR, stateOf, SURFACES_DIR, sync } from "../framework/core/provision.ts"
 import { REPOSITORY, VERSION } from "../framework/core/update.ts"
 
@@ -75,6 +76,31 @@ function create(args: string[]) {
 
   if (existsSync(dir)) throw new Refusal(`${dir} is there already: name the surface otherwise`)
   cpSync(TEMPLATE, dir, { recursive: true, filter: (from) => !basename(from).startsWith(".") })
+
+  const pkgFile = join(dir, "package.json")
+
+  if (existsSync(pkgFile)) {
+    try {
+      const pkg = JSON.parse(readFileSync(pkgFile, "utf8")) as Record<string, unknown>
+
+      pkg.name = name
+      writeFileSync(pkgFile, json(pkg))
+    } catch {}
+  }
+
+  const manifestFile = join(dirname(baba), MANIFEST_FILE)
+
+  if (existsSync(manifestFile)) {
+    try {
+      const manifest = JSON.parse(readFileSync(manifestFile, "utf8")) as { surfaces?: Record<string, unknown> }
+
+      manifest.surfaces ??= {}
+      if (!(name in manifest.surfaces)) {
+        manifest.surfaces[name] = `./.baba/${SURFACES_DIR}/${name}`
+        writeFileSync(manifestFile, json(manifest))
+      }
+    } catch {}
+  }
   console.log(`made ${dir}`)
 }
 
