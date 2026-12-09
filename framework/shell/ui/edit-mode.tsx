@@ -252,7 +252,7 @@ export function EditModeShell({
   const [viewport, setViewport] = useState<ViewportSize>("wide")
   const [sideOverride, setSideOverride] = useState<"left" | "right">()
   const [previewMode, setPreviewMode] = useState<PreviewMode>("inherit")
-  const [zoom, setZoom] = useState<ZoomLevel>(0.85)
+  const [zoom, setZoom] = useState<ZoomLevel>(1)
   const [xray, setXray] = useState(false)
   const [pickMode, setPickMode] = useState(false)
   const [selectedNodeId, setSelectedNodeId] = useState<string>()
@@ -790,7 +790,7 @@ export function EditModeShell({
           <div
             ref={stageHostRef}
             style={
-              editing
+              editing && zoom !== 1
                 ? {
                     width: presetPx !== undefined ? `${presetPx}px` : scaleInvPct,
                     height: scaleInvPct,
@@ -799,7 +799,7 @@ export function EditModeShell({
                   }
                 : undefined
             }
-            className={cn("relative flex min-h-0 min-w-0 flex-col", !editing && "flex-1")}
+            className={cn("relative flex min-h-0 min-w-0 flex-col", (!editing || zoom === 1) && "flex-1")}
           >
             {children}
 
@@ -874,8 +874,12 @@ export function EditModeShell({
               </span>
               <span>·</span>
               <span>{presetPx !== undefined ? `${presetPx}px` : "full"}</span>
-              <span>·</span>
-              <span>{Math.round(zoom * 100)}%</span>
+              {zoom !== 1 && (
+                <>
+                  <span>·</span>
+                  <span>{Math.round(zoom * 100)}%</span>
+                </>
+              )}
             </div>
           )}
         </div>
