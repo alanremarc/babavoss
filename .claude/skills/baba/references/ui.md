@@ -27,7 +27,7 @@ A minimal surface is not an empty one — it is a **layered** one where secondar
 
 | Layer | What belongs here | How to present it |
 |---|---|---|
-| **1. Focal (always visible)** | The primary artifact/stage, navigation breadcrumb (left of header), compact copy button (right of header), and status only when it changes meaning | Main canvas / `WorkbenchPage` + thin header bar (`headerNav` left, `headerTools` right) |
+| **1. Focal (always visible)** | The primary artifact/stage, active page title (with breadcrumbs only on sub-page drill-down), compact copy button (right of header), and status only when it changes meaning | Main canvas / `WorkbenchPage` + thin header bar (`headerNav` left, `headerTools` right) |
 | **2. On-demand (1 click)** | Parameter sliders, filters, view/code switch, overflow actions, inspector panels | Compact toolbar `Popover`, `DropdownMenu`, or `WorkbenchSegments` — never permanently stacked form blocks |
 | **3. Contextual (hover / focus)** | Row-level quick actions (copy URI, delete, duplicate), timestamps, full descriptions | Reveal on `group-hover` / `focus-visible` (`opacity-0 group-hover:opacity-100 focus-visible:opacity-100`) and `Tooltip` |
 | **4. Deep (route / modal)** | Creation forms, destructive confirmations, raw source/JSON, full logs | `Dialog` for short forms/confirmations; child route (`/items/:id`) for deep inspection |
@@ -48,7 +48,7 @@ Design **narrow-first** (`420px–640px`), then let wider panes breathe. Measure
 Never turn `[sidebar | main]` into a vertical `[sidebar above / main below]` single column on narrow widths. Use **`useSidebar(storageKey)` + `WorkbenchSplit`** and **`WorkbenchTree` / `WorkbenchTreeGroup` / `WorkbenchTreeItem`** from `babavoss/kit/index.ts`:
 
 - **Toggle button stays in place:** The sidebar toggle lives inside the **sidebar header** (leading edge when `side === "left"`, trailing edge when `side === "right"`) and remains at that exact same edge of the main header when collapsed — never jumping across the bar.
-- **Header split:** The left side of the header (`headerNav`) is strictly for navigation (breadcrumbs, back button, current resource title); the right side (`headerTools`) holds the current page's toolbar actions and compact `<WorkbenchAddress />` copy button.
+- **Header split:** The left side of the header (`headerNav`) shows the active page title, and uses clickable **breadcrumbs strictly for page-to-page drill-down** when an opened page navigates into a sub-page — never for non-navigable sidebar folder groups. The right side (`headerTools`) holds the current page's toolbar actions and compact `<WorkbenchAddress />` copy button.
 - **Worktree-shared persistence:** Pass a stable `storageKey` so sidebar collapse state, dragged width, and tree group folds persist in the repository's canonical main-worktree cache (`<main-worktree>/.baba/.state/prefs.json`), shared across sessions, ports, and git worktrees. Surfaces can store additional UI preferences there via `readPref` / `writePref` from `babavoss/kit/index.ts`.
 - **FS-tree sidebar by default:** Present sidebar navigation as a nested filesystem-style tree of collapsible sections, groups, and entries (`WorkbenchTree` → `WorkbenchTreeGroup` → `WorkbenchTreeItem`) rather than flat card lists.
 - **Wide (`!narrow`, `>= 640px`) vs. Narrow (`< 640px`):** Docked in a draggable `ResizablePanelGroup` when wide (keeping the main pane mounted across toggles), and an overlay drawer below `640px` that closes on select (`sidebar.close()`), `Escape`, or backdrop click.

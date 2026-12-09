@@ -1,7 +1,7 @@
 // Interactive live specimen of the Sidebar & Content screen recipe: lets the person test wide resizable split vs.
 // narrow overlay drawer, left vs. right sidebar placement (with pinned toggle), FS-tree navigation, and 2-click copy.
 import { useState } from "react"
-import { FileCode2Icon, FileTextIcon, FrameIcon, MonitorIcon, PanelLeftIcon, PanelRightIcon, SmartphoneIcon } from "lucide-react"
+import { ChevronRightIcon, FileCode2Icon, FileTextIcon, FrameIcon, MonitorIcon, PanelLeftIcon, PanelRightIcon, SmartphoneIcon } from "lucide-react"
 import {
   cn,
   WorkbenchAddress,
@@ -22,7 +22,7 @@ type SampleItem = {
   path: string
   kind: "doc" | "stage"
   lead: string
-  details: readonly { label: string; value: string }[]
+  details: readonly { label: string; value: string; subpage?: { id: string; title: string; summary: string } }[]
 }
 
 const SAMPLES: readonly SampleItem[] = [
@@ -34,7 +34,15 @@ const SAMPLES: readonly SampleItem[] = [
     kind: "doc",
     lead: "Single-column document with flat hairline rows and zero nested card chrome.",
     details: [
-      { label: "Layout", value: "WorkbenchSplit + WorkbenchPage" },
+      {
+        label: "Layout",
+        value: "WorkbenchSplit + WorkbenchPage",
+        subpage: {
+          id: "layout",
+          title: "Layout sub-page",
+          summary: "Drilling from a page into a sub-page shows real clickable breadcrumbs in the header — click Architecture above to return.",
+        },
+      },
       { label: "Sidebar", value: "Resizable, hideable FS tree" },
       { label: "Persistence", value: "<main-worktree>/.baba/.state/prefs.json" },
     ],
@@ -76,11 +84,14 @@ export function SidebarContentRecipe() {
   const [viewport, setViewport] = useState<"wide" | "narrow">("wide")
   const [side, setSide] = useState<"left" | "right">(preferredSide)
   const [selectedId, setSelectedId] = useState<string>(SAMPLES[0]!.id)
+  const [subpageId, setSubpageId] = useState<string>()
   const [lens, setLens] = useState<"doc" | "stage">("doc")
   const previewSidebar = useSidebar(undefined, 640, true)
   const selected = SAMPLES.find((item) => item.id === selectedId) ?? SAMPLES[0]!
+  const subpage = subpageId ? selected.details.find((d) => d.subpage?.id === subpageId)?.subpage : undefined
   const pick = (item: SampleItem) => {
     setSelectedId(item.id)
+    setSubpageId(undefined)
     setLens(item.kind)
     previewSidebar.close()
   }
@@ -165,11 +176,21 @@ export function SidebarContentRecipe() {
             sidebar={tree}
             headerLabel="Example page"
             headerNav={
-              <>
-                <span className="hidden font-mono text-meta text-muted-foreground sm:inline">{selected.group}</span>
-                <span aria-hidden className="hidden text-meta text-muted-foreground/50 sm:inline">/</span>
+              subpage ? (
+                <>
+                  <button
+                    type="button"
+                    className="min-w-0 truncate rounded-sm px-1 text-meta text-muted-foreground hover:text-foreground"
+                    onClick={() => setSubpageId(undefined)}
+                  >
+                    {selected.title}
+                  </button>
+                  <span aria-hidden className="text-meta text-muted-foreground/50">/</span>
+                  <span className="min-w-0 truncate px-1 text-body font-semibold">{subpage.title}</span>
+                </>
+              ) : (
                 <span className="min-w-0 truncate px-1 text-body font-semibold">{selected.title}</span>
-              </>
+              )
             }
             headerTools={
               <>
@@ -182,21 +203,44 @@ export function SidebarContentRecipe() {
                   value={lens}
                   set={setLens}
                 />
-                <WorkbenchAddress uri={`/demo${selected.path}`} />
+                <WorkbenchAddress uri={`/demo${selected.path}${subpage ? `/${subpage.id}` : ""}`} />
               </>
             }
           >
             {lens === "doc" ? (
-              <WorkbenchPage title={selected.title} meta={selected.lead}>
-                <div className="divide-y divide-border/60 border-t border-b">
-                  {selected.details.map((row) => (
-                    <div key={row.label} className="flex items-center justify-between gap-4 py-2 text-body">
-                      <span className="text-muted-foreground">{row.label}</span>
-                      <span className="font-mono text-meta text-foreground">{row.value}</span>
-                    </div>
-                  ))}
-                </div>
-              </WorkbenchPage>
+              subpage ? (
+                <WorkbenchPage title={subpage.title} meta={subpage.summary}>
+                  <p className="text-meta text-muted-foreground">
+                    Non-navigable sidebar folders stay in the tree only; header breadcrumbs appear strictly for nested page-to-page navigation.
+                  </p>
+                </WorkbenchPage>
+              ) : (
+                <WorkbenchPage title={selected.title} meta={selected.lead}>
+                  <div className="divide-y divide-border/60 border-t border-b">
+                    {selected.details.map((row) =>
+                      row.subpage ? (
+                        <button
+                          key={row.label}
+                          type="button"
+                          onClick={() => setSubpageId(row.subpage!.id)}
+                          className="flex w-full items-center justify-between gap-4 py-2 text-start text-body hover:text-foreground"
+                        >
+                          <span className="text-muted-foreground">{row.label}</span>
+                          <span className="inline-flex items-center gap-1 font-mono text-meta text-foreground">
+                            {row.value}
+                            <ChevronRightIcon aria-hidden className="size-glyph text-muted-foreground" />
+                          </span>
+                        </button>
+                      ) : (
+                        <div key={row.label} className="flex items-center justify-between gap-4 py-2 text-body">
+                          <span className="text-muted-foreground">{row.label}</span>
+                          <span className="font-mono text-meta text-foreground">{row.value}</span>
+                        </div>
+                      ),
+                    )}
+                  </div>
+                </WorkbenchPage>
+              )
             ) : (
               <div className="relative flex min-h-0 flex-1 flex-col items-center justify-center overflow-hidden bg-background p-6 text-center">
                 <div

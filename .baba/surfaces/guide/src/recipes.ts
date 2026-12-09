@@ -22,7 +22,7 @@ export const RECIPES = [
     parts: [
       {
         name: "Header — Navigation (left)",
-        role: "Breadcrumbs or current resource title. When side is left and the sidebar is collapsed, the sidebar toggle pins at this leading edge.",
+        role: "Current page title. Shows clickable breadcrumbs only when drilling from a page into a sub-page (never for non-navigable sidebar folders). When side is left and the sidebar is collapsed, the sidebar toggle pins at this leading edge.",
       },
       {
         name: "Header — Page toolbar (right)",
@@ -40,7 +40,7 @@ export const RECIPES = [
     rules: [
       "Place the sidebar toggle in the sidebar header and keep it at the exact same edge position on collapse, respecting left/right.",
       "Persist sidebar collapse state, dragged width, and tree group folds in the main worktree's .baba/.state/prefs.json.",
-      "Keep the header split clean: navigation on the left, current page toolbar on the right.",
+      "Keep the header split clean: page title (and real page-to-page breadcrumbs when inside a sub-page) on the left, current page toolbar on the right.",
       "Use a compact icon-only copy button that requires a second click (Copy?) rather than printing the URI inline.",
       "Below 640px, collapse the sidebar to an overlay drawer (dismissing on select, Escape, or backdrop click) — never stack 2 columns vertically.",
     ],

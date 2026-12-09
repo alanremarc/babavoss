@@ -31,7 +31,6 @@ export default function Settings() {
   const sidebar = useSidebar("settings", 640)
   const page = SETTINGS_PAGES.find(({ at }) => at === route) ?? SETTINGS_PAGES[0]
   const Panel = pages[page.at].panel
-  const activeGroup = groups.find((g) => g.id === pages[page.at].group)
   const pick = (at: (typeof SETTINGS_PAGES)[number]["at"]) => (event: MouseEvent<HTMLElement>) => {
     if (event.button || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return
     event.preventDefault()
@@ -83,17 +82,7 @@ export default function Settings() {
       sidebarTitle="Settings"
       sidebar={tree}
       headerLabel="Settings"
-      headerNav={
-        <>
-          {activeGroup && (
-            <>
-              <span className="hidden text-meta text-muted-foreground sm:inline">{activeGroup.title}</span>
-              <span aria-hidden className="hidden text-meta text-muted-foreground/50 sm:inline">/</span>
-            </>
-          )}
-          <h1 className="min-w-0 truncate px-1 text-body font-semibold">{page.title}</h1>
-        </>
-      }
+      headerNav={<h1 className="min-w-0 truncate px-1 text-body font-semibold">{page.title}</h1>}
       headerTools={<WorkbenchAddress uri={`${address}${page.at}`} />}
     >
       <div key={page.at} className="min-h-0 min-w-0 flex-1 overflow-y-auto">

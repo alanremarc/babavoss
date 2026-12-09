@@ -210,14 +210,21 @@ export default function Canvas() {
       headerLabel="Canvas"
       headerNav={
         selected ? (
-          <>
-            <span className="hidden font-mono text-meta text-muted-foreground sm:inline">
-              {selected.source === "tracked" ? "canvases" : ".local/canvases"}
-            </span>
-            <span aria-hidden className="hidden text-meta text-muted-foreground/50 sm:inline">/</span>
+          section ? (
+            <>
+              <button
+                type="button"
+                className="min-w-0 truncate rounded-sm px-1 text-meta text-muted-foreground hover:text-foreground"
+                onClick={() => navigate(selected.at)}
+              >
+                {selected.name.replaceAll("-", " ")}
+              </button>
+              <span aria-hidden className="text-meta text-muted-foreground/50">/</span>
+              <span className="min-w-0 truncate px-1 font-mono text-body font-semibold">#{section}</span>
+            </>
+          ) : (
             <span className="min-w-0 truncate px-1 text-body font-semibold">{selected.name.replaceAll("-", " ")}</span>
-            {section && <span className="min-w-0 truncate font-mono text-meta text-muted-foreground">#{section}</span>}
-          </>
+          )
         ) : (
           <span className="min-w-0 truncate px-1 text-body font-semibold">Canvas</span>
         )

@@ -85,17 +85,7 @@ export default function Guide() {
       sidebarTitle="Guide"
       sidebar={tree}
       headerLabel="Design Guide"
-      headerNav={
-        selected ? (
-          <>
-            <span className="hidden text-meta text-muted-foreground sm:inline">{selected.group}</span>
-            <span aria-hidden className="hidden text-meta text-muted-foreground/50 sm:inline">/</span>
-            <h1 className="min-w-0 truncate px-1 text-body font-semibold">{selected.title}</h1>
-          </>
-        ) : (
-          <h1 className="min-w-0 truncate px-1 text-body font-semibold">Design Guide</h1>
-        )
-      }
+      headerNav={<h1 className="min-w-0 truncate px-1 text-body font-semibold">{selected?.title ?? "Design Guide"}</h1>}
       headerTools={
         <>
           <WorkbenchSegments
