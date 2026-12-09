@@ -1,29 +1,22 @@
-// Surface Composer — an actual usable workbench for agents and humans to compose, run, and inspect real Baba Voss
-// surfaces. Watches root `baba.json` to list every real surface (excluding itself to avoid recursion, while offering
-// its own non-recursive `/sandbox` self-preview), hosts the live running surface inside a resizable viewport stage,
-// and receives live React component tree telemetry (`quiet: true` `report_tree`) so agents can inspect mounted
-// frames, slots, kit controls, and custom components at `/composer/tree`.
-import { existsSync, readFileSync } from "node:fs"
+// Surface Composer — bird's-eye live surface inspector and composition viewer.
+// Discovers every real surface declared in `baba.json` (or `.baba/surfaces/*`), excluding `composer` itself to avoid
+// recursion, runs the chosen surface live inside a bird's-eye preview viewport, and receives quiet live React Fiber
+// component-tree telemetry (`report_tree`) so both the person and authoring agents can inspect mounted frames, slots,
+// kit primitives, and custom surface components.
+import { existsSync, readdirSync, readFileSync } from "node:fs"
+import { dirname, join, resolve } from "node:path"
 import { action, detail, surface, view, type Update } from "babavoss/core/index.ts"
-import {
-  ADVANCED_FEATURES,
-  CONTENT_LAYOUTS,
-  contentOf,
-  frameOf,
-  FRAMES,
-  HEADER_SPEC,
-  SIDEBAR_LAYOUTS,
-  sidebarOf,
-  TOOLBAR_SPEC,
-  type AdvancedFeatureId,
-  type ContentId,
-  type FrameId,
-  type SidebarId,
-  type SlotId,
-} from "./recipes.ts"
 
-export type PanelTab = "tree" | "compose" | "shell"
+export type PanelTab = "structure" | "surface" | "shell"
+export type ViewportSize = "narrow" | "medium" | "wide"
 export type PreviewMode = "inherit" | "light" | "dark"
+
+export type TargetSurface = {
+  id: string
+  source: string
+  description: string
+  url: string
+}
 
 export type TreeSummary = {
   total: number
@@ -52,158 +45,64 @@ export type ShellEventEntry = {
 }
 
 export type Model = {
-  target: string
-  targets: string[]
+  target?: string
+  targets: TargetSurface[]
   panelTab: PanelTab
-  frame: FrameId
-  sidebar: SidebarId
-  content: ContentId
-  features: Record<AdvancedFeatureId, boolean>
-  headerDrill: boolean
-  toolbarSelected: boolean
-  viewport: "wide" | "narrow"
+  viewport: ViewportSize
   side: "left" | "right"
   previewMode: PreviewMode
-  focusedSlot: "frame" | SlotId
+  xray: boolean
   selectedNodeId?: string
+  layoutFormula?: string
   treeSummary?: TreeSummary
   liveTree?: TreeSnapshotNode[]
   shellEvents: ShellEventEntry[]
   nextEventId: number
 }
 
-type Event = { kind: "targets"; targets: string[] }
-type Command = { kind: "watch-manifest" }
-
-const isFrame = (v: string): v is FrameId => FRAMES.some((f) => f.id === v)
-const isSidebar = (v: string): v is SidebarId => SIDEBAR_LAYOUTS.some((s) => s.id === v)
-const isContent = (v: string): v is ContentId => CONTENT_LAYOUTS.some((c) => c.id === v)
-const isFeature = (v: string): v is AdvancedFeatureId => ADVANCED_FEATURES.some((f) => f.id === v)
+type Event = { kind: "targets"; targets: TargetSurface[] }
+type Command = { kind: "watch-project" }
 
 const defaultModel = (): Model => ({
-  target: "sandbox",
   targets: [],
-  panelTab: "tree",
-  frame: "split",
-  sidebar: "tree",
-  content: "stage",
-  features: {
-    sidebarTabs: true,
-    fileMenu: true,
-    nestedToolbar: true,
-    contextMenu: true,
-  },
-  headerDrill: false,
-  toolbarSelected: true,
+  panelTab: "structure",
   viewport: "wide",
   side: "left",
   previewMode: "inherit",
-  focusedSlot: "content",
+  xray: false,
   shellEvents: [],
   nextEventId: 1,
 })
 
-export function formulaOf(m: Model): string {
-  if (m.frame === "split") return `frame/split = sidebar/${m.sidebar} + header/bar + content/${m.content}`
-  if (m.frame === "canvas") return `frame/canvas = content/stage + sidebar/${m.sidebar} + toolbar/floating`
-
-  return `frame/sheet = header/bar + content/${m.content}`
-}
-
-const slotsOf = (m: Model): Record<string, string> => {
-  if (m.frame === "split") return { sidebar: `sidebar/${m.sidebar}`, header: "header/bar", content: `content/${m.content}` }
-  if (m.frame === "canvas") return { stage: "content/stage", panel: `sidebar/${m.sidebar}`, toolbar: "toolbar/floating" }
-
-  return { header: "header/bar", content: `content/${m.content}` }
-}
-
-const availableTargets = (m: Model) => [
-  { id: "sandbox", label: "Self (Advanced Sandbox)", url: "/_s/composer/sandbox", kind: "self" as const },
-  ...m.targets.map((name) => ({ id: name, label: name, url: `/_s/${name}/`, kind: "surface" as const })),
-]
-
 const selectTarget = action({
   name: "select_target",
-  description: "choose which live surface runs in the preview stage (sandbox or any project surface from baba.json)",
+  description: "choose which real project surface to preview and inspect",
   subject: {},
   inputs: { target: { type: "string", kind: "line" } },
   update: (m: Model, { target }): Update<Model, never> => {
-    const allowed = new Set(["sandbox", ...m.targets])
+    if (!m.targets.some((t) => t.id === target)) {
+      const names = m.targets.map((t) => t.id).join(", ") || "none"
 
-    if (!allowed.has(target)) return { refused: `unknown target "${target}"; available: ${[...allowed].join(", ")}` }
+      return { refused: `unknown surface "${target}"; available: ${names}` }
+    }
 
     return {
-      model: { ...m, target, selectedNodeId: undefined, liveTree: undefined, treeSummary: undefined },
-      notices: [{ text: `Previewing ${target === "sandbox" ? "Self (Advanced Sandbox)" : target}`, at: "/" }],
+      model: { ...m, target, selectedNodeId: undefined, layoutFormula: undefined, liveTree: undefined, treeSummary: undefined },
     }
   },
 })
 
-const setFrame = action({
-  name: "set_frame",
-  description: "pick the Layer 1 outer frame (split, canvas, or sheet) for the live sandbox blueprint",
-  subject: {},
-  inputs: { frame: { type: "string", choices: FRAMES.map((f) => f.id) } },
-  update: (m: Model, { frame }): Update<Model, never> => {
-    if (!isFrame(frame)) return { refused: `unknown frame "${frame}"` }
-
-    const spec = frameOf(frame)
-    const focusedSlot = m.focusedSlot === "frame" || spec.slots.includes(m.focusedSlot) ? m.focusedSlot : spec.slots[0]!
-
-    return { model: { ...m, frame, focusedSlot } }
-  },
-})
-
-const setSlot = action({
-  name: "set_slot",
-  description: "fill a Layer 2 slot (sidebar, panel, or content) with a layout from its namespace",
+const setPreview = action({
+  name: "set_preview",
+  description: "adjust bird's-eye preview controls (viewport, side, previewMode, xray, panelTab) without mutating the target surface",
   subject: {},
   inputs: {
-    slot: { type: "string", choices: ["sidebar", "panel", "content"] },
-    layout: { type: "string", kind: "line" },
-  },
-  update: (m: Model, { slot, layout }): Update<Model, never> => {
-    if (slot === "sidebar" || slot === "panel") {
-      if (!isSidebar(layout)) return { refused: `sidebar layout must be one of ${SIDEBAR_LAYOUTS.map((s) => s.id).join(", ")}` }
-
-      return { model: { ...m, sidebar: layout, focusedSlot: m.frame === "canvas" ? "panel" : "sidebar" } }
-    }
-    if (slot === "content") {
-      if (!isContent(layout)) return { refused: `content layout must be one of ${CONTENT_LAYOUTS.map((c) => c.id).join(", ")}` }
-
-      return { model: { ...m, content: layout, focusedSlot: "content" } }
-    }
-
-    return { refused: `slot "${slot}" has a fixed layout` }
-  },
-})
-
-const setFeature = action({
-  name: "set_feature",
-  description: "toggle an advanced layout feature (sidebarTabs, fileMenu, nestedToolbar, contextMenu) in the live sandbox",
-  subject: {},
-  inputs: {
-    feature: { type: "string", choices: ADVANCED_FEATURES.map((f) => f.id) },
-    enabled: "boolean",
-  },
-  update: (m: Model, { feature, enabled }): Update<Model, never> => {
-    if (!isFeature(feature)) return { refused: `unknown feature "${feature}"` }
-
-    return { model: { ...m, features: { ...m.features, [feature]: enabled } } }
-  },
-})
-
-const setOption = action({
-  name: "set_option",
-  description: "adjust viewport width, preview side, preview mode, panel tab, header drill-down, toolbar selection, or focused slot",
-  subject: {},
-  inputs: {
-    name: { type: "string", choices: ["viewport", "side", "previewMode", "panelTab", "headerDrill", "toolbarSelected", "focusedSlot"] },
+    name: { type: "string", choices: ["viewport", "side", "previewMode", "xray", "panelTab"] },
     value: { type: "string", kind: "line" },
   },
   update: (m: Model, { name, value }): Update<Model, never> => {
     if (name === "viewport") {
-      if (value !== "wide" && value !== "narrow") return { refused: "viewport must be wide or narrow" }
+      if (value !== "narrow" && value !== "medium" && value !== "wide") return { refused: "viewport must be narrow, medium, or wide" }
 
       return { model: { ...m, viewport: value } }
     }
@@ -217,28 +116,20 @@ const setOption = action({
 
       return { model: { ...m, previewMode: value } }
     }
+    if (name === "xray") return { model: { ...m, xray: value === "true" } }
     if (name === "panelTab") {
-      if (value !== "tree" && value !== "compose" && value !== "shell") return { refused: "panelTab must be tree, compose, or shell" }
+      if (value !== "structure" && value !== "surface" && value !== "shell") return { refused: "panelTab must be structure, surface, or shell" }
 
       return { model: { ...m, panelTab: value } }
     }
-    if (name === "headerDrill") return { model: { ...m, headerDrill: value === "true" } }
-    if (name === "toolbarSelected") return { model: { ...m, toolbarSelected: value === "true" } }
-    if (name === "focusedSlot") {
-      const valid: readonly string[] = ["frame", ...frameOf(m.frame).slots]
 
-      if (!valid.includes(value)) return { refused: `focusedSlot for ${m.frame} must be one of ${valid.join(", ")}` }
-
-      return { model: { ...m, focusedSlot: value as Model["focusedSlot"] } }
-    }
-
-    return { refused: `unknown option "${name}"` }
+    return { refused: `unknown preview option "${name}"` }
   },
 })
 
 const selectNode = action({
   name: "select_node",
-  description: "select a mounted component node by id to highlight it in the live surface preview",
+  description: "select a mounted component node by id to highlight it in the bird's-eye preview",
   quiet: true,
   subject: {},
   inputs: { nodeId: { type: "string", kind: "line" } },
@@ -249,21 +140,22 @@ const selectNode = action({
 
 const reportTree = action({
   name: "report_tree",
-  description: "records the live React component tree (frames, slots, kit, and custom components) inspected from the running iframe",
+  description: "records the live mounted React component tree (frames, slots, kit, and custom components) inspected from the target surface",
   quiet: true,
   subject: {},
   inputs: {
+    formula: "string",
     summaryJson: "string",
     treeJson: "string",
   },
-  update: (m: Model, { summaryJson, treeJson }): Update<Model, never> => {
+  update: (m: Model, { formula, summaryJson, treeJson }): Update<Model, never> => {
     try {
       const summary = JSON.parse(summaryJson) as TreeSummary
       const tree = JSON.parse(treeJson) as TreeSnapshotNode[]
 
       if (!summary || !Array.isArray(tree)) return { refused: "invalid tree telemetry payload" }
 
-      return { model: { ...m, treeSummary: summary, liveTree: tree } }
+      return { model: { ...m, layoutFormula: formula, treeSummary: summary, liveTree: tree } }
     } catch {
       return { refused: "tree telemetry must be valid JSON" }
     }
@@ -272,7 +164,7 @@ const reportTree = action({
 
 const recordShellEvent = action({
   name: "record_shell_event",
-  description: "records a Shell API preview event (notify, confirm, modal) triggered from Composer or the live preview surface",
+  description: "records a Shell API preview event (notify, confirm, modal) observed during inspection",
   quiet: true,
   subject: {},
   inputs: {
@@ -294,86 +186,95 @@ const recordShellEvent = action({
   },
 })
 
-const pages = view<Model, never>([selectTarget, setFrame, setSlot, setFeature, setOption, selectNode, reportTree, recordShellEvent], {
+const pages = view<Model, never>([selectTarget, setPreview, selectNode, reportTree, recordShellEvent], {
   "/": (m) => ({
-    title: "Surface Composer",
-    target: m.target,
-    targets: availableTargets(m),
+    title: "Composer",
+    ...(m.target && { target: m.target }),
+    targets: m.targets,
     panelTab: m.panelTab,
-    formula: formulaOf(m),
-    frame: m.frame,
-    sidebar: m.sidebar,
-    content: m.content,
-    slots: slotsOf(m),
-    features: m.features,
     viewport: m.viewport,
     side: m.side,
     previewMode: m.previewMode,
-    headerDrill: m.headerDrill,
-    toolbarSelected: m.toolbarSelected,
-    focusedSlot: m.focusedSlot,
+    xray: m.xray,
+    ...(m.layoutFormula && { layoutFormula: m.layoutFormula }),
     ...(m.selectedNodeId && { selectedNodeId: m.selectedNodeId }),
     ...(m.treeSummary && { treeSummary: m.treeSummary }),
     shellEvents: detail(m.shellEvents),
     tree: detail({ at: "/tree" }),
-    catalogue: detail({ at: "/catalogue" }),
     select_target: selectTarget.bind({}),
-    set_frame: setFrame.bind({}),
-    set_slot: setSlot.bind({}),
-    set_feature: setFeature.bind({}),
-    set_option: setOption.bind({}),
+    set_preview: setPreview.bind({}),
     select_node: selectNode.bind({}),
     report_tree: reportTree.bind({}),
     record_shell_event: recordShellEvent.bind({}),
   }),
-  "/sandbox": (m) => ({
-    title: "Composer Sandbox",
-    frame: m.frame,
-    sidebar: m.sidebar,
-    content: m.content,
-    features: m.features,
-    headerDrill: m.headerDrill,
-    toolbarSelected: m.toolbarSelected,
-    side: m.side,
-    set_option: setOption.bind({}),
-    set_feature: setFeature.bind({}),
-  }),
   "/tree": (m) => ({
-    target: m.target,
+    ...(m.target && { target: m.target }),
     viewport: m.viewport,
+    ...(m.layoutFormula && { layoutFormula: m.layoutFormula }),
     ...(m.selectedNodeId && { selectedNodeId: m.selectedNodeId }),
     summary: m.treeSummary ?? { total: 0, frames: 0, slots: 0, kit: 0, custom: 0, customNames: [] },
     nodes: m.liveTree ?? [],
   }),
-  "/catalogue": () => ({
-    frames: FRAMES.map((f) => ({ ...f, slots: [...f.slots] })),
-    sidebar: SIDEBAR_LAYOUTS.map((s) => ({ ...s })),
-    content: CONTENT_LAYOUTS.map((c) => ({ ...c })),
-    advanced: ADVANCED_FEATURES.map((a) => ({ ...a })),
-    header: { ...HEADER_SPEC },
-    toolbar: { ...TOOLBAR_SPEC },
-  }),
 })
 
-/** Reads declared surface names from project root `baba.json`, excluding `composer` to avoid recursion. */
-export function discoverManifestTargets(manifestPath: string): string[] {
-  if (!existsSync(manifestPath)) return []
+function readPackageDescription(dir: string): string {
+  const pkgFile = join(dir, "package.json")
+
+  if (!existsSync(pkgFile)) return ""
   try {
-    const parsed = JSON.parse(readFileSync(manifestPath, "utf8")) as { surfaces?: Record<string, unknown> }
+    const pkg = JSON.parse(readFileSync(pkgFile, "utf8")) as { description?: string; baba?: { description?: string } }
 
-    if (!parsed.surfaces || typeof parsed.surfaces !== "object") return []
-
-    return Object.keys(parsed.surfaces)
-      .filter((name) => name !== "composer")
-      .sort()
+    return pkg.baba?.description ?? pkg.description ?? ""
   } catch {
-    return []
+    return ""
   }
+}
+
+/** Discovers every real surface in the project (`baba.json` or `.baba/surfaces/*`), excluding `composer` to avoid recursion. */
+export function discoverProjectSurfaces(projectRoot: string): TargetSurface[] {
+  const manifestPath = join(projectRoot, "baba.json")
+  const found = new Map<string, TargetSurface>()
+
+  if (existsSync(manifestPath)) {
+    try {
+      const parsed = JSON.parse(readFileSync(manifestPath, "utf8")) as { surfaces?: Record<string, string | { source: string; description?: string }> }
+
+      for (const [name, spec] of Object.entries(parsed.surfaces ?? {})) {
+        if (name === "composer") continue
+        const source = typeof spec === "string" ? spec : spec.source
+        const dir = resolve(projectRoot, source)
+        const description = (typeof spec === "object" && spec.description) || readPackageDescription(dir)
+
+        found.set(name, { id: name, source, description, url: `/_s/${name}/` })
+      }
+    } catch {}
+  }
+
+  const localDir = join(projectRoot, ".baba/surfaces")
+
+  if (existsSync(localDir)) {
+    try {
+      for (const entry of readdirSync(localDir, { withFileTypes: true })) {
+        if (!entry.isDirectory() || entry.name === "composer" || found.has(entry.name)) continue
+        const dir = join(localDir, entry.name)
+
+        if (!existsSync(join(dir, "src/serve.ts")) && !existsSync(join(dir, "src/surface.ts"))) continue
+        found.set(entry.name, {
+          id: entry.name,
+          source: `./.baba/surfaces/${entry.name}`,
+          description: readPackageDescription(dir),
+          url: `/_s/${entry.name}/`,
+        })
+      }
+    } catch {}
+  }
+
+  return [...found.values()].sort((a, b) => a.id.localeCompare(b.id))
 }
 
 export default surface<Model, Event, Command>({
   description:
-    "Live Surface Composer & Component Tree Inspector: run any project surface (or a non-recursive self-preview sandbox with multi-tab sidebars, nested toolbars, file/context menus, modals, and notifications), inspect its real React component tree (frames, slots, kit, and custom components), and verify layouts at 420px sidekick width. Use when designing, composing, or inspecting a surface.",
+    "Bird's-eye Surface Inspector & Live Preview: pick any surface in the project, run it live at 420px/720px/full width with X-Ray layout outlines, inspect its real mounted React component tree (frames, slots, kit, and custom components), view its live actions/facts, and test shell modals and notifications. Use when inspecting or composing a project's surfaces.",
   init: defaultModel,
   restore: (saved) => {
     const s = saved as Partial<Model> | undefined
@@ -381,56 +282,39 @@ export default surface<Model, Event, Command>({
 
     if (!s || typeof s !== "object") return d
 
-    const frame = typeof s.frame === "string" && isFrame(s.frame) ? s.frame : d.frame
-    const sidebar = typeof s.sidebar === "string" && isSidebar(s.sidebar) ? s.sidebar : d.sidebar
-    const content = typeof s.content === "string" && isContent(s.content) ? s.content : d.content
-    const viewport = s.viewport === "narrow" ? "narrow" : "wide"
+    const viewport = s.viewport === "narrow" || s.viewport === "medium" ? s.viewport : "wide"
     const side = s.side === "right" ? "right" : "left"
     const previewMode = s.previewMode === "light" || s.previewMode === "dark" ? s.previewMode : "inherit"
-    const panelTab = s.panelTab === "compose" || s.panelTab === "shell" ? s.panelTab : "tree"
-    const spec = frameOf(frame)
-    const focusedSlot = s.focusedSlot === "frame" || (typeof s.focusedSlot === "string" && spec.slots.includes(s.focusedSlot as SlotId)) ? (s.focusedSlot as Model["focusedSlot"]) : spec.slots[0]!
-    const f = (s.features ?? {}) as Partial<Record<AdvancedFeatureId, boolean>>
+    const panelTab = s.panelTab === "surface" || s.panelTab === "shell" ? s.panelTab : "structure"
 
     return {
       ...d,
-      target: typeof s.target === "string" && s.target.trim() ? s.target : "sandbox",
+      ...(typeof s.target === "string" && s.target.trim() && { target: s.target.trim() }),
       panelTab,
-      frame,
-      sidebar,
-      content,
-      features: {
-        sidebarTabs: f.sidebarTabs !== false,
-        fileMenu: f.fileMenu !== false,
-        nestedToolbar: f.nestedToolbar !== false,
-        contextMenu: f.contextMenu !== false,
-      },
-      headerDrill: Boolean(s.headerDrill),
-      toolbarSelected: s.toolbarSelected !== false,
       viewport,
       side,
       previewMode,
-      focusedSlot,
+      xray: Boolean(s.xray),
     }
   },
-  start: () => [{ kind: "watch-manifest" }],
-  session: (c) => c.kind === "watch-manifest",
+  start: () => [{ kind: "watch-project" }],
+  session: (c) => c.kind === "watch-project",
   update: (m, message) => {
     if (message.kind === "call") return pages.update(m, message)
     if (message.kind === "targets") {
-      const nextTarget = message.targets.includes(m.target) ? m.target : "sandbox"
+      const target = m.target && message.targets.some((t) => t.id === m.target) ? m.target : message.targets[0]?.id
 
-      return { model: { ...m, targets: message.targets, target: nextTarget }, quiet: true }
+      return { model: { ...m, targets: message.targets, target }, quiet: true }
     }
 
     return { model: m }
   },
   view: pages.view,
   async run(_command, send, signal) {
-    const manifestPath = Bun.fileURLToPath(new URL("../../../../baba.json", import.meta.url))
+    const projectRoot = dirname(Bun.fileURLToPath(new URL("../../../../baba.json", import.meta.url)))
     let last = ""
     const read = () => {
-      const targets = discoverManifestTargets(manifestPath)
+      const targets = discoverProjectSurfaces(projectRoot)
       const serialized = JSON.stringify(targets)
 
       if (serialized === last) return
@@ -455,5 +339,3 @@ export default surface<Model, Event, Command>({
   },
   failed: () => ({ kind: "targets", targets: [] }),
 })
-
-export { contentOf, frameOf, sidebarOf }

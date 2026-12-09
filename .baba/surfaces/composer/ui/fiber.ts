@@ -402,3 +402,83 @@ export function summarizeTree(nodes: readonly InspectedNode[]): TreeSummary {
 
   return { total, frames, slots, kit, custom, customNames: [...customSet] }
 }
+
+const PRETTY_NAME: Record<string, string> = {
+  FrameSplit: "Frame.Split",
+  FrameCanvas: "Frame.Canvas",
+  FrameSheet: "Frame.Sheet",
+  SidebarTabs: "Sidebar.Tabs",
+  SidebarTree: "Sidebar.Tree",
+  SidebarList: "Sidebar.List",
+  SidebarSection: "Sidebar.Inspector",
+  HeaderBar: "Header.Bar",
+  ContentProse: "Content.Prose",
+  ContentList: "Content.List",
+  ContentTable: "Content.Table",
+  ContentSplit: "Content.Split",
+  ContentStage: "Content.Stage",
+  ContentGrid: "Content.Grid",
+  ToolbarFloating: "Toolbar.Floating",
+}
+
+/** Derives a human-readable layout formula from the real mounted React Fiber tree (e.g. `Frame.Split = Sidebar.Tree + Header.Bar + Content.Stage`). */
+export function deriveLayoutFormula(nodes: readonly InspectedNode[]): string {
+  const frames: string[] = []
+  const slots: string[] = []
+  const seenFrames = new Set<string>()
+  const seenSlots = new Set<string>()
+
+  const visit = (list: readonly InspectedNode[]) => {
+    for (const node of list) {
+      const pretty = PRETTY_NAME[node.name]
+
+      if (pretty) {
+        if (node.kind === "frame" && !seenFrames.has(pretty)) {
+          seenFrames.add(pretty)
+          frames.push(pretty)
+        } else if (node.kind === "slot" && !seenSlots.has(pretty)) {
+          seenSlots.add(pretty)
+          slots.push(pretty)
+        }
+      }
+      visit(node.children)
+    }
+  }
+
+  visit(nodes)
+  if (!frames.length && !slots.length) return "Custom layout"
+  if (!frames.length) return slots.join(" + ")
+  if (!slots.length) return frames.join(" · ")
+
+  return `${frames[0]} = ${slots.join(" + ")}`
+}
+
+/** Collects key structural nodes (`frame`, top `slot` containers, and `custom` components) with rects for Bird's-Eye X-Ray view. */
+export function collectXrayNodes(nodes: readonly InspectedNode[]): InspectedNode[] {
+  const out: InspectedNode[] = []
+  const majorSlots = new Set([
+    "SidebarTabs",
+    "SidebarTree",
+    "SidebarList",
+    "HeaderBar",
+    "ContentProse",
+    "ContentList",
+    "ContentTable",
+    "ContentSplit",
+    "ContentStage",
+    "ContentGrid",
+    "ToolbarFloating",
+  ])
+  const visit = (list: readonly InspectedNode[]) => {
+    for (const node of list) {
+      if (node.rect && node.rect.width >= 24 && node.rect.height >= 16) {
+        if (node.kind === "frame" || node.kind === "custom" || majorSlots.has(node.name)) out.push(node)
+      }
+      visit(node.children)
+    }
+  }
+
+  visit(nodes)
+
+  return out
+}

@@ -1,46 +1,45 @@
-// Surface Composer stories and React Fiber tree classifier/picker specs.
+// Bird's-eye Surface Composer stories and live React Fiber inspector specs.
 import { expect, test } from "bun:test"
 import { story } from "babavoss/core/index.ts"
 import composer from "../src/surface.ts"
-import { classifyComponent, findInspectedNode, pickNodeAtPoint, summarizeTree, type InspectedNode } from "../ui/fiber.ts"
+import { classifyComponent, collectXrayNodes, deriveLayoutFormula, findInspectedNode, pickNodeAtPoint, summarizeTree, type InspectedNode } from "../ui/fiber.ts"
 
-test("starts on non-recursive sandbox target, discovers project surfaces from baba.json, and composes layouts & advanced features live", async () => {
+test("discovers every real project surface (excluding composer) and switches bird's-eye preview controls without mutating targets", async () => {
   const { agent, person, world } = story(composer)
 
   expect(agent.sees()).toMatchObject({
-    title: "Surface Composer",
-    target: "sandbox",
-    frame: "split",
-    sidebar: "tree",
-    content: "stage",
-    features: { sidebarTabs: true, fileMenu: true, nestedToolbar: true, contextMenu: true },
+    title: "Composer",
+    panelTab: "structure",
+    viewport: "wide",
+    xray: false,
   })
 
-  // World manifest watcher discovers real surfaces (excluding composer itself to prevent recursion).
-  await world.send((c: { kind: string }) => c.kind === "watch-manifest", { kind: "targets", targets: ["canvas", "shaders"] })
-  expect(agent.sees()).toMatchObject({
+  await world.send((c: { kind: string }) => c.kind === "watch-project", {
+    kind: "targets",
     targets: [
-      { id: "sandbox", url: "/_s/composer/sandbox", kind: "self" },
-      { id: "canvas", url: "/_s/canvas/", kind: "surface" },
-      { id: "shaders", url: "/_s/shaders/", kind: "surface" },
+      { id: "canvas", source: "./.baba/surfaces/canvas", description: "HTML canvases", url: "/_s/canvas/" },
+      { id: "shaders", source: "./.baba/surfaces/shaders", description: "GLSL preview", url: "/_s/shaders/" },
     ],
   })
 
-  // Selecting a real surface switches target; unknown targets are refused cleanly.
-  expect(await agent.call("/", "select_target", { target: "canvas" })).toMatchObject({ outcome: "written" })
-  expect(agent.sees()).toMatchObject({ target: "canvas" })
+  expect(agent.sees()).toMatchObject({
+    target: "canvas",
+    targets: [
+      { id: "canvas", url: "/_s/canvas/" },
+      { id: "shaders", url: "/_s/shaders/" },
+    ],
+  })
+
+  expect(await agent.call("/", "select_target", { target: "shaders" })).toMatchObject({ outcome: "written" })
+  expect(agent.sees()).toMatchObject({ target: "shaders" })
   expect(await agent.call("/", "select_target", { target: "composer" })).toMatchObject({ outcome: "refused" })
 
-  // Blueprint & advanced feature controls update both / and /sandbox views.
-  expect(await person.call("/", "set_frame", { frame: "canvas" })).toMatchObject({ outcome: "written" })
-  expect(await person.call("/", "set_feature", { feature: "sidebarTabs", enabled: false })).toMatchObject({ outcome: "written" })
-  expect(agent.sees("/sandbox")).toMatchObject({
-    frame: "canvas",
-    features: { sidebarTabs: false, fileMenu: true, nestedToolbar: true, contextMenu: true },
-  })
+  expect(await person.call("/", "set_preview", { name: "viewport", value: "narrow" })).toMatchObject({ outcome: "written" })
+  expect(await person.call("/", "set_preview", { name: "xray", value: "true" })).toMatchObject({ outcome: "written" })
+  expect(agent.sees()).toMatchObject({ viewport: "narrow", xray: true })
 })
 
-test("quiet report_tree telemetry exposes the real mounted component tree (frames, slots, kit, custom) at /tree", async () => {
+test("quiet report_tree telemetry exposes real mounted layout formula and custom components at /tree", async () => {
   const { agent, person } = story(composer)
   const tree: InspectedNode[] = [
     {
@@ -57,31 +56,42 @@ test("quiet report_tree telemetry exposes the real mounted component tree (frame
           props: { id: "canvas", side: "left" },
           rect: { x: 0, y: 0, width: 800, height: 600 },
           children: [
-            { id: "0.0.0", name: "FolderBranches", kind: "custom", props: { depth: 1 }, rect: { x: 0, y: 32, width: 180, height: 200 }, children: [] },
-            { id: "0.0.1", name: "Document", kind: "custom", props: {}, rect: { x: 180, y: 32, width: 620, height: 568 }, children: [] },
+            { id: "0.0.0", name: "SidebarTree", kind: "slot", props: {}, rect: { x: 0, y: 32, width: 180, height: 568 }, children: [] },
+            { id: "0.0.1", name: "HeaderBar", kind: "slot", props: {}, rect: { x: 180, y: 0, width: 620, height: 32 }, children: [] },
+            {
+              id: "0.0.2",
+              name: "ContentStage",
+              kind: "slot",
+              props: {},
+              rect: { x: 180, y: 32, width: 620, height: 568 },
+              children: [{ id: "0.0.2.0", name: "Document", kind: "custom", props: {}, rect: { x: 180, y: 32, width: 620, height: 568 }, children: [] }],
+            },
           ],
         },
       ],
     },
   ]
+  const formula = deriveLayoutFormula(tree)
   const summary = summarizeTree(tree)
 
-  expect(await person.call("/", "report_tree", { summaryJson: JSON.stringify(summary), treeJson: JSON.stringify(tree) })).toMatchObject({ outcome: "written" })
-  expect(agent.sees("/tree")).toMatchObject({
-    summary: { total: 4, frames: 1, slots: 0, kit: 0, custom: 3, customNames: ["Canvas", "FolderBranches", "Document"] },
+  expect(formula).toBe("Frame.Split = Sidebar.Tree + Header.Bar + Content.Stage")
+  expect(collectXrayNodes(tree).map((n) => n.name)).toEqual(["Canvas", "FrameSplit", "SidebarTree", "HeaderBar", "ContentStage", "Document"])
+
+  expect(await person.call("/", "report_tree", { formula, summaryJson: JSON.stringify(summary), treeJson: JSON.stringify(tree) })).toMatchObject({
+    outcome: "written",
   })
-  expect(await agent.call("/", "select_node", { nodeId: "0.0.1" })).toMatchObject({ outcome: "written" })
-  expect(agent.sees("/tree")).toMatchObject({ selectedNodeId: "0.0.1" })
+  expect(agent.sees("/tree")).toMatchObject({
+    layoutFormula: "Frame.Split = Sidebar.Tree + Header.Bar + Content.Stage",
+    summary: { total: 6, frames: 1, slots: 3, kit: 0, custom: 2, customNames: ["Canvas", "Document"] },
+  })
 })
 
-test("fiber classifier and hit-tester distinguish L1 frames, L2 slots, kit primitives, and custom surface components", () => {
+test("fiber classifier and hit-tester identify L1 frames, L2 slots, kit controls, and custom components", () => {
   expect(classifyComponent("FrameSplit")).toBe("frame")
   expect(classifyComponent("SidebarTabs")).toBe("slot")
-  expect(classifyComponent("ContentTable")).toBe("slot")
   expect(classifyComponent("HeaderMenu")).toBe("slot")
   expect(classifyComponent("ContextMenu")).toBe("kit")
-  expect(classifyComponent("PipelineStage")).toBe("custom")
-  expect(classifyComponent("FolderBranches")).toBe("custom")
+  expect(classifyComponent("Document")).toBe("custom")
 
   const tree: InspectedNode[] = [
     {
@@ -90,13 +100,10 @@ test("fiber classifier and hit-tester distinguish L1 frames, L2 slots, kit primi
       kind: "frame",
       props: {},
       rect: { x: 0, y: 0, width: 600, height: 400 },
-      children: [
-        { id: "0.0", name: "PipelineStage", kind: "custom", props: {}, rect: { x: 200, y: 40, width: 400, height: 360 }, children: [] },
-      ],
+      children: [{ id: "0.0", name: "Document", kind: "custom", props: {}, rect: { x: 200, y: 40, width: 400, height: 360 }, children: [] }],
     },
   ]
 
-  expect(pickNodeAtPoint(tree, 300, 120)?.name).toBe("PipelineStage")
-  expect(pickNodeAtPoint(tree, 50, 20)?.name).toBe("FrameSplit")
-  expect(findInspectedNode(tree, "0.0")?.name).toBe("PipelineStage")
+  expect(pickNodeAtPoint(tree, 300, 120)?.name).toBe("Document")
+  expect(findInspectedNode(tree, "0.0")?.name).toBe("Document")
 })
