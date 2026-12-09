@@ -1,8 +1,19 @@
 // The kit: shadcn's primitives with one layer of opinions, the parts of a content and the design language a page is built
 // with; the shell's page and every surface's own use it.
 export { cn } from "./cn.ts"
-export { WorkbenchToolbar, WorkbenchSpacer, WorkbenchSegments, WorkbenchPage, WorkbenchEmpty, useNarrow } from "./layouts/parts.tsx"
-export { WorkbenchSidebar, workbenchSidebarRow } from "./layouts/parts.tsx"
+export {
+  WorkbenchAddress,
+  WorkbenchEmpty,
+  WorkbenchPage,
+  WorkbenchSegments,
+  WorkbenchSidebar,
+  WorkbenchSpacer,
+  WorkbenchSplit,
+  WorkbenchToolbar,
+  useNarrow,
+  useSidebar,
+  workbenchSidebarRow,
+} from "./layouts/parts.tsx"
 export { Button } from "./components/button"
 export { Input } from "./components/input"
 export { Textarea } from "./components/textarea"

@@ -5,7 +5,7 @@
 import { useState } from "react"
 import { HandIcon } from "lucide-react"
 import type { Handle } from "babavoss/core/index.ts"
-import { Button } from "babavoss/kit/index.ts"
+import { Alert, AlertDescription, Button, WorkbenchAddress, WorkbenchPage, WorkbenchSpacer, WorkbenchToolbar } from "babavoss/kit/index.ts"
 import { useLive, useTab } from "babavoss/shell/ui/index.tsx"
 
 export const icon = <HandIcon aria-hidden />
@@ -14,7 +14,7 @@ type Root = { greeting: string; proposed?: string; accept?: Handle; decline?: Ha
 
 export default function Greeting() {
   const { view, error } = useLive<Root>("/")
-  const { call } = useTab()
+  const { address, call } = useTab()
   const [refused, setRefused] = useState("")
   const decide = async (handle: Handle) => {
     const answer = await call("/", handle.name, handle.args)
@@ -23,29 +23,40 @@ export default function Greeting() {
   }
 
   return (
-    <div className="mx-auto flex w-full max-w-xl flex-col gap-6 overflow-auto p-6">
-      <h1 className="text-3xl font-medium">{view?.greeting}</h1>
-      {view?.proposed !== undefined ? (
-        <section className="flex flex-col gap-3 rounded-lg border p-4" aria-label="Proposed greeting">
-          <p className="text-muted-foreground">Proposed</p>
-          <p className="text-xl">{view.proposed}</p>
-          <div className="flex gap-2">
-            {view.accept && <Button onClick={() => void decide(view.accept!)}>Accept</Button>}
-            {view.decline && (
-              <Button variant="outline" onClick={() => void decide(view.decline!)}>
-                Decline
-              </Button>
-            )}
-          </div>
-        </section>
-      ) : (
-        <p className="text-muted-foreground">A greeting proposed shows here, to accept or decline, here or in the conversation.</p>
-      )}
-      {(refused || error) && (
-        <p role="alert" className="text-destructive">
-          {refused || error}
-        </p>
-      )}
+    <div className="flex h-full min-h-0 flex-1 flex-col overflow-hidden">
+      <WorkbenchToolbar label="Greeting">
+        <span className="min-w-0 truncate px-1 text-body font-semibold">Greeting</span>
+        <WorkbenchSpacer />
+        <WorkbenchAddress uri={address} />
+      </WorkbenchToolbar>
+      <WorkbenchPage>
+        <h1 className="text-large font-semibold">{view?.greeting}</h1>
+        {view?.proposed !== undefined ? (
+          <section className="flex flex-col gap-3 border-t pt-4" aria-label="Proposed greeting">
+            <p className="text-meta text-muted-foreground">Proposed</p>
+            <p className="text-body">{view.proposed}</p>
+            <div className="flex gap-2">
+              {view.accept && (
+                <Button size="sm" onClick={() => void decide(view.accept!)}>
+                  Accept
+                </Button>
+              )}
+              {view.decline && (
+                <Button variant="outline" size="sm" onClick={() => void decide(view.decline!)}>
+                  Decline
+                </Button>
+              )}
+            </div>
+          </section>
+        ) : (
+          <p className="text-meta text-muted-foreground">A greeting proposed shows here, to accept or decline, here or in the conversation.</p>
+        )}
+        {(refused || error) && (
+          <Alert variant="destructive">
+            <AlertDescription>{refused || error}</AlertDescription>
+          </Alert>
+        )}
+      </WorkbenchPage>
     </div>
   )
 }

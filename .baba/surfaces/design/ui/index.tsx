@@ -9,7 +9,19 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react"
 import { ArrowLeftIcon, BellIcon, BookOpenTextIcon, EllipsisIcon, PauseIcon, PlayIcon } from "lucide-react"
 import type { Handle, Json } from "babavoss/core/index.ts"
-import { Popover, PopoverContent, PopoverTrigger } from "babavoss/kit/index.ts"
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+  ResizableHandle,
+  ResizablePanel,
+  ResizablePanelGroup,
+  useNarrow,
+  WorkbenchAddress,
+  WorkbenchSegments,
+  WorkbenchSpacer,
+  WorkbenchToolbar,
+} from "babavoss/kit/index.ts"
 import { useLive, useTab } from "babavoss/shell/ui/index.tsx"
 import type { Page } from "../src/play.ts"
 import type { Shape } from "../src/shape.ts"
@@ -615,7 +627,9 @@ const typing = (target: EventTarget | null) => target instanceof HTMLElement && 
 
 /** A scenario: its bar, the two screens at the selected step, and the playback. */
 function Scenario({ row, timeline, playing, picked, back }: { row: Row; timeline?: Timeline; playing?: true; picked?: string; back: () => void }) {
-  const { navigate, active } = useTab()
+  const { address, navigate, active } = useTab()
+  const [measure, narrow] = useNarrow(720)
+  const [pane, setPane] = useState<"page" | "agent">("page")
   const [compare, setCompare] = useState<Compare>("diff")
   const [wrap, setWrap] = useState(true)
   const [peek, setPeek] = useState<{ step: number; at: string }>()
@@ -623,12 +637,14 @@ function Scenario({ row, timeline, playing, picked, back }: { row: Row; timeline
   const selected = steps.find((s) => String(s.n) === picked) ?? steps[0]
   const at = selected ? steps.indexOf(selected) : -1
   const go = (n: number) => navigate(`/scenarios/${row.name}/${n}`)
+  const uri = selected ? `${address}/scenarios/${row.name}/${selected.n}` : `${address}/scenarios/${row.name}`
   /** A path clicked in a text: the page shows the tab it is in, where the page has it. */
   const onPath = (path: string) => {
     const tab = selected?.page.tabs.find((t) => path === t.at || path.startsWith(`${t.at}/`))?.at
 
     if (!tab || !selected) return false
     setPeek({ step: selected.n, at: tab })
+    if (narrow) setPane("page")
 
     return true
   }
@@ -654,34 +670,73 @@ function Scenario({ row, timeline, playing, picked, back }: { row: Row; timeline
   })
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-hidden p-2">
-      <header className="flex h-bar shrink-0 items-center gap-2 px-1">
-        <button type="button" onClick={back} className={`${quiet} flex h-6 items-center gap-1 rounded-sm px-1 text-meta`} title="All scenarios">
+    <div ref={measure} className="flex h-full min-h-0 flex-1 flex-col overflow-hidden">
+      <WorkbenchToolbar label="Scenario">
+        <button type="button" onClick={back} className={`${quiet} flex h-row items-center gap-1 rounded-sm px-1 text-meta`} title="All scenarios">
           <ArrowLeftIcon className="size-3.5" aria-hidden />
           Scenarios
         </button>
-        <h1 className="min-w-0 truncate text-body font-medium" title={timeline?.about ?? row.about}>
+        <h1 className="min-w-0 truncate px-1 text-body font-medium" title={timeline?.about ?? row.about}>
           {row.title}
         </h1>
-        {(row.error || timeline?.error) && <span className="text-destructive min-w-0 truncate text-meta" title={row.error ?? timeline?.error}>failed: {row.error ?? timeline?.error}</span>}
-        <span className="ml-auto flex shrink-0 items-baseline gap-2.5">
+        {(row.error || timeline?.error) && (
+          <span className="text-destructive min-w-0 truncate text-meta" title={row.error ?? timeline?.error}>
+            failed: {row.error ?? timeline?.error}
+          </span>
+        )}
+        <WorkbenchSpacer />
+        {narrow && steps.length > 0 && (
+          <WorkbenchSegments
+            label="Pane"
+            options={[
+              { id: "page", label: "Page" },
+              { id: "agent", label: "Agent" },
+            ]}
+            value={pane}
+            set={setPane}
+          />
+        )}
+        <span className="hidden shrink-0 items-baseline gap-2 px-1 sm:flex">
           <Delta delta={row.delta} short />
-          <span className="text-muted-foreground text-meta tabular-nums" title={`${row.steps} steps · ${row.lines ?? "–"} lines · ${row.chars?.toLocaleString("en") ?? "–"} chars, over the scenario`}>
+          <span
+            className="font-mono text-meta text-muted-foreground tabular-nums"
+            title={`${row.steps} steps · ${row.lines ?? "–"} lines · ${row.chars?.toLocaleString("en") ?? "–"} chars, over the scenario`}
+          >
             {tokens(row.tokens)}
           </span>
         </span>
-      </header>
+        <WorkbenchAddress uri={uri} />
+      </WorkbenchToolbar>
       {!steps.length ? (
         // A played scenario's timeline is on its way: the view before it is kept until it lands.
         row.tokens === undefined && <p className="text-muted-foreground p-6 text-body">{playing ? "Playing the scenarios…" : "Not played yet."}</p>
       ) : (
-        <>
-          <div className="grid min-h-0 flex-1 grid-cols-2 gap-2 max-md:grid-cols-1 max-md:grid-rows-2">
-            <PageScreen step={selected} before={at > 0 ? steps[at - 1] : undefined} peek={peek?.step === selected?.n ? peek?.at : undefined} />
-            <AgentScreen step={selected} total={before} compare={compare} setCompare={setCompare} wrap={wrap} setWrap={setWrap} onPath={onPath} />
-          </div>
+        <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-hidden p-2">
+          {narrow ? (
+            <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+              {pane === "page" ? (
+                <PageScreen step={selected} before={at > 0 ? steps[at - 1] : undefined} peek={peek?.step === selected?.n ? peek?.at : undefined} />
+              ) : (
+                <AgentScreen step={selected} total={before} compare={compare} setCompare={setCompare} wrap={wrap} setWrap={setWrap} onPath={onPath} />
+              )}
+            </div>
+          ) : (
+            <ResizablePanelGroup orientation="horizontal" className="min-h-0 flex-1">
+              <ResizablePanel id="page" defaultSize="50%" minSize="30%">
+                <div className="flex h-full min-h-0 flex-col pr-1">
+                  <PageScreen step={selected} before={at > 0 ? steps[at - 1] : undefined} peek={peek?.step === selected?.n ? peek?.at : undefined} />
+                </div>
+              </ResizablePanel>
+              <ResizableHandle />
+              <ResizablePanel id="agent" defaultSize="50%" minSize="30%">
+                <div className="flex h-full min-h-0 flex-col pl-1">
+                  <AgentScreen step={selected} total={before} compare={compare} setCompare={setCompare} wrap={wrap} setWrap={setWrap} onPath={onPath} />
+                </div>
+              </ResizablePanel>
+            </ResizablePanelGroup>
+          )}
           <Strip steps={steps} selected={selected} go={go} />
-        </>
+        </div>
       )}
     </div>
   )

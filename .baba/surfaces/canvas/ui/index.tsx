@@ -1,8 +1,20 @@
-// The Canvas tab: a list of tracked and local HTML files beside the selected document.
-import { ChevronDown, LayoutTemplateIcon } from "lucide-react"
-import { Button, Popover, PopoverContent, PopoverTrigger, useNarrow, WorkbenchSidebar, workbenchSidebarRow } from "babavoss/kit/index.ts"
+// The Canvas tab: a resizable, hideable list of tracked and local HTML files beside the selected document.
+import { LayoutTemplateIcon, PanelLeftIcon, PanelRightIcon } from "lucide-react"
+import {
+  Alert,
+  AlertDescription,
+  Button,
+  WorkbenchAddress,
+  WorkbenchEmpty,
+  WorkbenchSidebar,
+  WorkbenchSpacer,
+  WorkbenchSplit,
+  WorkbenchToolbar,
+  useSidebar,
+  workbenchSidebarRow,
+} from "babavoss/kit/index.ts"
 import { useConventions, useLive, useShell, useTab } from "babavoss/shell/ui/index.tsx"
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useRef } from "react"
 import { documentOf, frameSandbox } from "../document.ts"
 import type { Source } from "../src/files.ts"
 
@@ -62,7 +74,15 @@ function Document({ row, section }: { row: Row; section?: string }) {
     }
   }, [active, call, ready, section, mode, scale, reduced, theme, hue, tint, vivid])
 
-  if (error) return <p role="status" className="p-5 text-muted-foreground">{error}</p>
+  if (error) {
+    return (
+      <div className="p-4">
+        <Alert variant="destructive">
+          <AlertDescription>{error}</AlertDescription>
+        </Alert>
+      </div>
+    )
+  }
   if (!view) return null
 
   return (
@@ -80,71 +100,99 @@ function Document({ row, section }: { row: Row; section?: string }) {
 
 export default function Canvas() {
   const { view, error } = useLive<{ canvases: Row[]; broken?: string }>("/")
-  const { route, navigate } = useTab()
-  const [measure, narrow] = useNarrow(720)
-  const [choosing, setChoosing] = useState(false)
+  const { address, route, navigate } = useTab()
+  const { side } = useConventions()
+  const sidebar = useSidebar(640)
   const rows = view?.canvases ?? []
   const selected = rows.find((row) => route === row.at || route.startsWith(`${row.at}/sections/`)) ?? rows[0]
   const section = selected && route.startsWith(`${selected.at}/sections/`) ? route.slice(selected.at.length + "/sections/".length) : undefined
-  const list = (
-    <div>
-      {(["tracked", "local"] as const).map((source) => {
-        const group = rows.filter((row) => row.source === source)
+  const uri = selected ? `${address}${section ? `${selected.at}/sections/${section}` : selected.at}` : address
+  const ToggleIcon = side === "right" ? PanelRightIcon : PanelLeftIcon
+  const hasList = rows.length > 0
 
-        if (!group.length) return null
+  const nav = (
+    <WorkbenchSidebar label="Canvases" title="Canvases" className="h-full">
+      <div className="py-1">
+        {(["tracked", "local"] as const).map((source) => {
+          const group = rows.filter((row) => row.source === source)
 
-        return (
-          <section key={source}>
-            <h2 className="flex h-row items-center px-3 text-meta text-muted-foreground">{source === "tracked" ? "Tracked" : "Local"}</h2>
-            <ul>
-              {group.map((row) => (
-                <li key={row.at}>
-                  <button
-                    type="button"
-                    title={row.file}
-                    aria-current={row.at === selected?.at ? "page" : undefined}
-                    className={workbenchSidebarRow}
-                    onClick={() => { navigate(row.at); setChoosing(false) }}
-                  >
-                    <span className="truncate">{row.name.replaceAll("-", " ")}</span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </section>
-        )
-      })}
-    </div>
+          if (!group.length) return null
+
+          return (
+            <section key={source}>
+              <h2 className="flex h-row items-center px-3 text-meta text-muted-foreground">{source === "tracked" ? "Tracked" : "Local"}</h2>
+              <ul>
+                {group.map((row) => (
+                  <li key={row.at}>
+                    <button
+                      type="button"
+                      title={row.file}
+                      aria-current={row.at === selected?.at ? "page" : undefined}
+                      className={workbenchSidebarRow}
+                      onClick={() => {
+                        navigate(row.at)
+                        sidebar.close()
+                      }}
+                    >
+                      <span className="truncate">{row.name.replaceAll("-", " ")}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )
+        })}
+      </div>
+    </WorkbenchSidebar>
   )
 
   return (
-    <div ref={measure} className="flex min-h-0 flex-1 flex-col bg-background">
-      {narrow && rows.length > 0 && (
-        <div className="flex h-sidebar-header shrink-0 items-center border-b px-2 side-right:justify-end">
-          <Popover open={choosing} onOpenChange={setChoosing}>
-            <PopoverTrigger asChild>
-              <Button variant="ghost" size="sm" className="text-muted-foreground">Canvases <ChevronDown aria-hidden /></Button>
-            </PopoverTrigger>
-            <PopoverContent aria-label="Choose a canvas" className="max-h-[min(50dvh,var(--radix-popover-content-available-height))] max-w-[85dvw] overflow-auto p-0">
-              <nav aria-label="Canvases">{list}</nav>
-            </PopoverContent>
-          </Popover>
-        </div>
-      )}
-      <div className="flex min-h-0 flex-1 flex-row-reverse side-left:flex-row">
-        {!narrow && rows.length > 0 && (
-          <WorkbenchSidebar label="Canvases" title="Canvases" className="w-40 side-left:border-r side-right:border-l">{list}</WorkbenchSidebar>
+    <WorkbenchSplit
+      containerRef={sidebar.ref}
+      narrow={sidebar.narrow}
+      open={hasList && sidebar.open}
+      onClose={sidebar.close}
+      side={side}
+      defaultSize="22%"
+      minSize="15%"
+      maxSize="40%"
+      sidebar={nav}
+    >
+      <WorkbenchToolbar label="Canvas">
+        {hasList && (
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            aria-pressed={sidebar.open}
+            aria-label={sidebar.open ? "Hide canvases" : "Show canvases"}
+            onClick={sidebar.toggle}
+          >
+            <ToggleIcon />
+          </Button>
         )}
-        <div role="region" aria-label="Canvas preview" className="min-w-0 flex-1">
-          {error || view?.broken ? (
-            <p role="status" className="p-5 text-muted-foreground">{error ?? view?.broken}</p>
-          ) : selected ? (
-            <Document key={selected.at} row={selected} section={section} />
-          ) : (
-            <p className="p-5 text-muted-foreground">Add an HTML file to <code>canvases/</code> or <code>.local/canvases/</code>.</p>
-          )}
-        </div>
+        <span className="min-w-0 truncate px-1 text-body font-semibold">
+          {selected ? selected.name.replaceAll("-", " ") : "Canvas"}
+        </span>
+        {section && <span className="min-w-0 truncate font-mono text-meta text-muted-foreground">#{section}</span>}
+        <WorkbenchSpacer />
+        {selected && <span className="hidden px-1 text-meta text-muted-foreground sm:inline">{selected.source}</span>}
+        <WorkbenchAddress uri={uri} />
+      </WorkbenchToolbar>
+      <div role="region" aria-label="Canvas preview" className="flex min-h-0 min-w-0 flex-1 flex-col bg-background">
+        {error || view?.broken ? (
+          <div className="p-4">
+            <Alert variant="destructive">
+              <AlertDescription>{error ?? view?.broken}</AlertDescription>
+            </Alert>
+          </div>
+        ) : selected ? (
+          <Document key={selected.at} row={selected} section={section} />
+        ) : (
+          <WorkbenchEmpty>
+            Add an HTML file to <code className="font-mono">canvases/</code> or <code className="font-mono">.local/canvases/</code>.
+          </WorkbenchEmpty>
+        )}
       </div>
-    </div>
+    </WorkbenchSplit>
   )
 }
