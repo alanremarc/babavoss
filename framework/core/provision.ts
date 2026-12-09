@@ -19,10 +19,14 @@ export const RESERVED = ["baba", "settings", "tabs", "activity"]
 /** Where a .baba/ keeps what its sessions write, ignored by git. */
 export const STATE_DIR = ".state"
 
+/** Harness skill roots kept in sync with the installed `babavoss` package. */
+export const SKILL_ROOTS = [".claude/skills", ".agents/skills"] as const
+/** The two skills shipped with `babavoss`: usage (`baba`) and surface authorship (`baba-author`). */
+export const SKILLS = ["baba", "baba-author"] as const
 /** Project-local skill folders kept in sync with the installed `babavoss` package. */
-export const SKILL_DIRS = [".claude/skills/baba", ".agents/skills/baba"] as const
+export const SKILL_DIRS = SKILL_ROOTS.flatMap((root) => SKILLS.map((name) => `${root}/${name}`))
 
-/** The package's skill directory (`SKILL.md` and `references/`). */
+/** The package's skills directory (`baba/` and `baba-author/`). */
 const SKILL_DIR = fileURLToPath(new URL("../../skill", import.meta.url))
 
 /** The surfaces in a .baba/ directory, by name: each directory under surfaces/ that holds src/surface.ts. */
@@ -139,10 +143,12 @@ export function findBaba(from: string): string | undefined {
   }
 }
 
-const isBabaSkill = (file: string): boolean => !existsSync(file) || /^name:\s*baba\s*$/m.test(readFileSync(file, "utf8"))
+const isOwnSkill = (file: string, name: string): boolean => !existsSync(file) || new RegExp(`^name:\\s*${name}\\s*$`, "m").test(readFileSync(file, "utf8"))
 
-/** Every file shipped under `skill/`, relative to it, with `SKILL.md` first. */
-function skillFiles(dir = SKILL_DIR, prefix = ""): string[] {
+/** Every file under `dir`, relative to it, with `SKILL.md` first. */
+function skillFiles(dir: string, prefix = ""): string[] {
+  if (!existsSync(dir)) return []
+
   const out: string[] = []
 
   for (const entry of readdirSync(dir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
@@ -155,20 +161,43 @@ function skillFiles(dir = SKILL_DIR, prefix = ""): string[] {
   return out.sort((a, b) => (a === "SKILL.md" ? -1 : b === "SKILL.md" ? 1 : a.localeCompare(b)))
 }
 
+/** Removes stale files left behind from an older synced version of the skill and prunes empty directories. */
+function pruneStale(targetDir: string, keep: Set<string>, prefix = "") {
+  if (!existsSync(targetDir)) return
+  for (const entry of readdirSync(targetDir, { withFileTypes: true })) {
+    const rel = prefix ? `${prefix}/${entry.name}` : entry.name
+    const full = join(targetDir, entry.name)
+
+    if (entry.isDirectory()) {
+      pruneStale(full, keep, rel)
+      if (!readdirSync(full).length) rmdirSync(full)
+    } else if (entry.isFile() && !keep.has(rel)) {
+      rmSync(full)
+    }
+  }
+}
+
 /**
- * Copies the package's `skill/` directory into `.claude/skills/baba` and `.agents/skills/baba` in `project`,
- * writing only files that differ. Refuses if an existing `SKILL.md` at either target is not baba's.
+ * Copies the package's `baba` (usage) and `baba-author` (authorship) skills into `.claude/skills/` and
+ * `.agents/skills/` in `project`, writing only files that differ and pruning stale files from earlier versions.
+ * Refuses if an existing `SKILL.md` at a target belongs to another skill.
  */
 export function syncSkills(project: string): string[] {
-  const files = skillFiles()
   const changed: string[] = []
 
-  for (const skill of SKILL_DIRS) {
-    const entry = join(project, skill, "SKILL.md")
+  for (const root of SKILL_ROOTS) {
+    for (const name of SKILLS) {
+      const sourceDir = join(SKILL_DIR, name)
+      const files = skillFiles(sourceDir)
+      const targetRel = `${root}/${name}`
+      const targetDir = join(project, targetRel)
+      const entry = join(targetDir, "SKILL.md")
 
-    if (!isBabaSkill(entry)) throw new Error(`${skill}/SKILL.md is not baba's: left as it is`)
-    for (const rel of files) {
-      if (written(join(project, skill, rel), readFileSync(join(SKILL_DIR, rel), "utf8"))) changed.push(`${skill}/${rel}`)
+      if (!isOwnSkill(entry, name)) throw new Error(`${targetRel}/SKILL.md is not baba's: left as it is`)
+      pruneStale(targetDir, new Set(files))
+      for (const rel of files) {
+        if (written(join(targetDir, rel), readFileSync(join(sourceDir, rel), "utf8"))) changed.push(`${targetRel}/${rel}`)
+      }
     }
   }
 

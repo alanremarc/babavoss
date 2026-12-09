@@ -29,7 +29,8 @@ framework/shell/            the shell, the root of a .baba/, laid out as a surfa
 framework/kit/              the kit: shadcn's primitives with one layer of opinions, the parts of a content, and the design language every
                             page is built with; it imports no shell
 framework/core/session-start.md  baba's operating guidance, given by the session-start hook with the whole present
-skill/SKILL.md              baba: the skill for authoring and maintaining .baba/, provisioned in the harness's skill folder
+skill/baba/                 baba: the usage skill, provisioned into .claude/skills/baba and .agents/skills/baba
+skill/baba-author/          baba-author: the UI-first surface authorship skill (layouts, primitive sets, surface mechanics)
 template/                   the surface a new one starts from: the surface, its component and a spec; `baba new` copies it
 CHANGELOG.md                what each release changed; an agent reads it after taking one
 spec/{core,shell,kit,bin}/  the specs, mirroring the code
@@ -89,5 +90,5 @@ Style, which no tool enforces:
 
 ## Skills
 
-- framework/core/session-start.md is given to every session of a project, so every line earns its place. skill/SKILL.md covers authoring and maintenance.
+- skill/baba/SKILL.md covers operating existing surfaces; skill/baba-author/ covers UI-first authoring and maintenance.
 - A surface's description says what it does and when to use it: a phrase and a "use when". How it is worked is said by its views; no file of instructions stands beside a surface.

@@ -1,205 +1,329 @@
-// The Design Guide tab (`frame/split` = `sidebar/tree` + `header/bar` + `content/stage` | `content/prose`):
-// mirrors the 2-layer composable layout taxonomy (`frame/*`, `content/*`, `sidebar/*`, `toolbar/*`) 1:1.
-import { useState, type ComponentType } from "react"
+// The Design Guide tab — interactive 2-level Layout Composer / Mock Builder.
+// Left/Center: live composed mock screen built from real kit primitives.
+// Right: collapsible Composer toolbar where you pick Level 1 (`frame/*`), select any of that frame's slots, and
+// choose its Level 2 layout (`sidebar/*`, `content/*`, `header/bar`, `toolbar/floating`) alongside its Good at /
+// Bad at / Contract spec.
+import type { ComponentType } from "react"
 import {
-  BookOpenIcon,
   Columns2Icon,
-  EyeIcon,
   FileTextIcon,
   FolderTreeIcon,
   FrameIcon,
   LayoutGridIcon,
   LayoutPanelLeftIcon,
   ListIcon,
+  MonitorIcon,
+  PanelLeftIcon,
+  PanelRightIcon,
   SlidersHorizontalIcon,
+  SmartphoneIcon,
   SparklesIcon,
   SwatchBookIcon,
   WorkflowIcon,
 } from "lucide-react"
-import { Content, Frame, Header, Sidebar, useSidebar } from "babavoss/kit/index.ts"
-import { useConventions, useLive, useTab } from "babavoss/shell/ui/index.tsx"
-import { keyOf, NAMESPACES, RECIPES, type Namespace, type RecipeKey, type RecipePart } from "../src/recipes.ts"
-import { ContentGridRecipe, ContentListRecipe, ContentProseRecipe, ContentSplitRecipe, ContentStageRecipe } from "./recipes/content-layouts.tsx"
-import { FocusedSheetRecipe } from "./recipes/focused-sheet.tsx"
-import { FreeformCanvasRecipe } from "./recipes/freeform-canvas.tsx"
-import { SidebarContentRecipe } from "./recipes/sidebar-content.tsx"
-import { SidebarInspectorRecipe, SidebarListRecipe, SidebarTreeRecipe, ToolbarFloatingRecipe } from "./recipes/slot-layouts.tsx"
+import { Button, cn, Frame, Header, Sidebar, Toolbar, useSidebar } from "babavoss/kit/index.ts"
+import { useLive, useTab } from "babavoss/shell/ui/index.tsx"
+import {
+  CONTENT_LAYOUTS,
+  contentOf,
+  frameOf,
+  FRAMES,
+  HEADER_SPEC,
+  SIDEBAR_LAYOUTS,
+  sidebarOf,
+  SLOT_LABELS,
+  TOOLBAR_SPEC,
+  type ContentId,
+  type FrameId,
+  type LayoutSpec,
+  type SidebarId,
+  type SlotId,
+} from "../src/recipes.ts"
+import type { Model } from "../src/surface.ts"
+import { ComposedStage } from "./stage.tsx"
 
 export const icon = <SwatchBookIcon aria-hidden />
 
-const PREVIEWS: Record<RecipeKey, ComponentType> = {
-  "frame/split": SidebarContentRecipe,
-  "frame/canvas": FreeformCanvasRecipe,
-  "frame/sheet": FocusedSheetRecipe,
-  "content/prose": ContentProseRecipe,
-  "content/list": ContentListRecipe,
-  "content/split": ContentSplitRecipe,
-  "content/stage": ContentStageRecipe,
-  "content/grid": ContentGridRecipe,
-  "sidebar/tree": SidebarTreeRecipe,
-  "sidebar/inspector": SidebarInspectorRecipe,
-  "sidebar/list": SidebarListRecipe,
-  "toolbar/floating": ToolbarFloatingRecipe,
+type RootView = Model & { title: string; formula: string; slots: Record<string, string> }
+
+const FRAME_ICONS: Record<FrameId, ComponentType<{ className?: string }>> = {
+  split: LayoutPanelLeftIcon,
+  canvas: WorkflowIcon,
+  sheet: FileTextIcon,
 }
 
-const ICONS: Record<RecipeKey, ComponentType<{ className?: string }>> = {
-  "frame/split": LayoutPanelLeftIcon,
-  "frame/canvas": WorkflowIcon,
-  "frame/sheet": FileTextIcon,
-  "content/prose": FileTextIcon,
-  "content/list": ListIcon,
-  "content/split": Columns2Icon,
-  "content/stage": FrameIcon,
-  "content/grid": LayoutGridIcon,
-  "sidebar/tree": FolderTreeIcon,
-  "sidebar/inspector": SlidersHorizontalIcon,
-  "sidebar/list": ListIcon,
-  "toolbar/floating": SparklesIcon,
+const SIDEBAR_ICONS: Record<SidebarId, ComponentType<{ className?: string }>> = {
+  tree: FolderTreeIcon,
+  inspector: SlidersHorizontalIcon,
+  list: ListIcon,
 }
 
-type RecipeSummary = {
-  at: string
-  ns: Namespace
-  name: string
-  layer: 1 | 2
-  symbol: string
-  title: string
-  summary: string
-  fills?: string
-  usedIn: string[]
+const CONTENT_ICONS: Record<ContentId, ComponentType<{ className?: string }>> = {
+  prose: FileTextIcon,
+  list: ListIcon,
+  split: Columns2Icon,
+  stage: FrameIcon,
+  grid: LayoutGridIcon,
 }
-type Root = { title: string; recipes: RecipeSummary[] }
-type Detail = RecipeSummary & { parts: RecipePart[]; rules: string[] }
+
+function focusedSpecOf(view: RootView): LayoutSpec {
+  if (view.focusedSlot === "frame") return frameOf(view.frame)
+  if (view.focusedSlot === "sidebar" || view.focusedSlot === "panel") return sidebarOf(view.sidebar)
+  if (view.focusedSlot === "content") return contentOf(view.content)
+  if (view.focusedSlot === "stage") return contentOf("stage")
+  if (view.focusedSlot === "header") return HEADER_SPEC
+
+  return TOOLBAR_SPEC
+}
 
 export default function Guide() {
-  const { view: root } = useLive<Root>("/")
-  const { address, route, navigate } = useTab()
-  const { side } = useConventions()
-  const sidebar = useSidebar("guide", 640)
-  const [lens, setLens] = useState<"preview" | "spec">("preview")
-  const recipes = root?.recipes ?? []
-  const selected = recipes.find((r) => route === r.at) ?? recipes[0]
-  const { view: detail } = useLive<Detail>(selected ? selected.at : "/")
-  const selectedKey = selected ? (selected.at.slice(1) as RecipeKey) : undefined
-  const Preview = selectedKey ? PREVIEWS[selectedKey] : undefined
-  const uri = selected ? `${address}${selected.at}` : address
+  const { view } = useLive<RootView>("/")
+  const { address, call } = useTab()
+  const composer = useSidebar("guide-composer", 720, true)
 
-  const tree = (
-    <Sidebar.Tree label="Layout taxonomy tree">
-      {NAMESPACES.map((ns) => {
-        const items = RECIPES.filter((r) => r.ns === ns.id)
+  if (!view) return null
 
-        return (
-          <Sidebar.Group key={ns.id} label={`${ns.label}/`} storageKey={`guide.ns.${ns.id}`} count={items.length}>
-            {items.map((item) => {
-              const key = keyOf(item)
-              const at = `/${key}`
-              const Icon = ICONS[key]
+  const frameSpec = frameOf(view.frame)
+  const activeSpec = focusedSpecOf(view)
+  const hasSide = view.frame !== "sheet"
 
-              return (
-                <Sidebar.Item
-                  key={at}
-                  depth={1}
-                  label={item.name}
-                  active={selected?.at === at}
-                  icon={<Icon aria-hidden className="size-glyph shrink-0 opacity-75" />}
-                  onClick={() => {
-                    navigate(at)
-                    sidebar.close()
-                  }}
-                />
-              )
-            })}
-          </Sidebar.Group>
-        )
-      })}
-    </Sidebar.Tree>
+  const setFrame = (frame: FrameId) => void call("/", "set_frame", { frame })
+  const setSlot = (slot: SlotId, layout: string) => void call("/", "set_slot", { slot, layout })
+  const setOption = (name: string, value: string) => void call("/", "set_option", { name, value })
+
+  const composerPanel = (
+    <div className="flex flex-col">
+      {/* Level 1: Frame picker */}
+      <Sidebar.Section title="Level 1 · Frame" storageKey="guide.level1">
+        <div className="grid grid-cols-3 gap-1">
+          {FRAMES.map((f) => {
+            const Icon = FRAME_ICONS[f.id]
+            const active = view.frame === f.id
+
+            return (
+              <button
+                key={f.id}
+                type="button"
+                aria-pressed={active}
+                onClick={() => {
+                  setFrame(f.id)
+                  setOption("focusedSlot", "frame")
+                }}
+                className={cn(
+                  "flex flex-col items-center gap-1 rounded-md border px-2 py-1.5 text-meta transition-colors outline-none",
+                  active
+                    ? "border-primary/40 bg-primary/10 font-medium text-foreground"
+                    : "border-transparent bg-foreground/[0.04] text-muted-foreground hover:bg-foreground/[0.08] hover:text-foreground",
+                )}
+              >
+                <Icon aria-hidden className="size-3.5" />
+                <span>{f.title}</span>
+              </button>
+            )
+          })}
+        </div>
+      </Sidebar.Section>
+
+      {/* Level 2: Slots belonging to the chosen Frame */}
+      <Sidebar.Section title="Level 2 · Slots" storageKey="guide.level2">
+        <div className="flex flex-col gap-1">
+          {frameSpec.slots.map((slot) => {
+            const selected = view.focusedSlot === slot
+            const currentKey = view.slots[slot] ?? ""
+
+            return (
+              <button
+                key={slot}
+                type="button"
+                aria-current={selected ? "true" : undefined}
+                onClick={() => setOption("focusedSlot", slot)}
+                className={cn(
+                  "flex h-7 items-center justify-between gap-2 rounded-md px-2 text-start text-meta transition-colors outline-none",
+                  selected
+                    ? "bg-foreground/[0.08] font-medium text-foreground"
+                    : "text-muted-foreground hover:bg-foreground/[0.05] hover:text-foreground",
+                )}
+              >
+                <span className="font-mono">{SLOT_LABELS[slot]}</span>
+                <span className="truncate font-mono text-badge text-muted-foreground">{currentKey}</span>
+              </button>
+            )
+          })}
+        </div>
+
+        {/* Picker for the currently selected slot */}
+        {(view.focusedSlot === "sidebar" || view.focusedSlot === "panel") && (
+          <div className="mt-1 flex flex-col gap-1 border-t border-border/60 pt-2">
+            <span className="text-badge font-medium tracking-wide text-muted-foreground uppercase">Fill {view.focusedSlot} with</span>
+            <div className="grid grid-cols-3 gap-1">
+              {SIDEBAR_LAYOUTS.map((s) => {
+                const Icon = SIDEBAR_ICONS[s.id]
+                const active = view.sidebar === s.id
+
+                return (
+                  <button
+                    key={s.id}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => setSlot(view.focusedSlot as SlotId, s.id)}
+                    className={cn(
+                      "flex flex-col items-center gap-1 rounded-md border px-1.5 py-1.5 text-meta transition-colors outline-none",
+                      active
+                        ? "border-primary/40 bg-primary/10 font-medium text-foreground"
+                        : "border-transparent bg-foreground/[0.04] text-muted-foreground hover:bg-foreground/[0.08] hover:text-foreground",
+                    )}
+                  >
+                    <Icon aria-hidden className="size-3.5" />
+                    <span>{s.title}</span>
+                  </button>
+                )
+              })}
+            </div>
+          </div>
+        )}
+
+        {view.focusedSlot === "content" && (
+          <div className="mt-1 flex flex-col gap-1 border-t border-border/60 pt-2">
+            <span className="text-badge font-medium tracking-wide text-muted-foreground uppercase">Fill content with</span>
+            <div className="grid grid-cols-2 gap-1">
+              {CONTENT_LAYOUTS.map((c) => {
+                const Icon = CONTENT_ICONS[c.id]
+                const active = view.content === c.id
+
+                return (
+                  <button
+                    key={c.id}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => setSlot("content", c.id)}
+                    className={cn(
+                      "flex items-center gap-1.5 rounded-md border px-2 py-1.5 text-meta transition-colors outline-none",
+                      active
+                        ? "border-primary/40 bg-primary/10 font-medium text-foreground"
+                        : "border-transparent bg-foreground/[0.04] text-muted-foreground hover:bg-foreground/[0.08] hover:text-foreground",
+                    )}
+                  >
+                    <Icon aria-hidden className="size-glyph shrink-0" />
+                    <span className="truncate">{c.title}</span>
+                  </button>
+                )
+              })}
+            </div>
+          </div>
+        )}
+
+        {view.focusedSlot === "header" && (
+          <div className="mt-1 flex items-center justify-between gap-2 border-t border-border/60 pt-2 text-meta">
+            <span className="text-muted-foreground">Sub-page breadcrumb</span>
+            <Button variant={view.headerDrill ? "secondary" : "outline"} size="xs" onClick={() => setOption("headerDrill", String(!view.headerDrill))}>
+              {view.headerDrill ? "Drilled in" : "Root title"}
+            </Button>
+          </div>
+        )}
+
+        {view.focusedSlot === "toolbar" && (
+          <div className="mt-1 flex items-center justify-between gap-2 border-t border-border/60 pt-2 text-meta">
+            <span className="text-muted-foreground">Selection actions</span>
+            <Button
+              variant={view.toolbarSelected ? "secondary" : "outline"}
+              size="xs"
+              onClick={() => setOption("toolbarSelected", String(!view.toolbarSelected))}
+            >
+              {view.toolbarSelected ? "Shown" : "Hidden"}
+            </Button>
+          </div>
+        )}
+
+        {view.focusedSlot === "stage" && (
+          <div className="mt-1 flex items-center gap-1.5 border-t border-border/60 pt-2 text-meta text-muted-foreground">
+            <SparklesIcon aria-hidden className="size-glyph shrink-0 text-primary" />
+            <span>Fixed to <code className="font-mono text-foreground">content/stage</code> (100% full-bleed).</span>
+          </div>
+        )}
+      </Sidebar.Section>
+
+      {/* Contract & guidance for the focused layout */}
+      <Sidebar.Section title={activeSpec.key} storageKey="guide.contract">
+        <div className="flex flex-col gap-2.5 text-meta">
+          <div className="font-mono text-badge text-primary">{activeSpec.symbol}</div>
+          <div className="flex flex-col gap-0.5">
+            <span className="font-medium text-foreground">Good at</span>
+            <p className="leading-relaxed text-muted-foreground">{activeSpec.goodAt}</p>
+          </div>
+          <div className="flex flex-col gap-0.5">
+            <span className="font-medium text-foreground">Bad at</span>
+            <p className="leading-relaxed text-muted-foreground">{activeSpec.badAt}</p>
+          </div>
+          <div className="flex flex-col gap-0.5">
+            <span className="font-medium text-foreground">Contract</span>
+            <p className="leading-relaxed text-muted-foreground">{activeSpec.contract}</p>
+          </div>
+        </div>
+      </Sidebar.Section>
+    </div>
   )
 
   return (
     <Frame.Split
-      containerRef={sidebar.ref}
-      narrow={sidebar.narrow}
-      open={sidebar.open}
-      onToggle={sidebar.toggle}
-      onClose={sidebar.close}
-      storageKey={sidebar.storageKey}
-      side={side}
-      defaultSize="22%"
-      minSize="16%"
-      maxSize="38%"
-      sidebarLabel="Layout namespaces"
-      sidebarTitle="Guide"
-      sidebar={tree}
+      containerRef={composer.ref}
+      narrow={composer.narrow}
+      open={composer.open}
+      onToggle={composer.toggle}
+      onClose={composer.close}
+      storageKey={composer.storageKey}
+      side="right"
+      defaultSize="30%"
+      minSize="22%"
+      maxSize="44%"
+      sidebarLabel="Layout composer"
+      sidebarTitle="Composer"
+      sidebar={composerPanel}
       headerLabel="Design Guide"
       headerNav={
-        <h1 className="min-w-0 truncate px-1 font-mono text-body font-semibold">
-          {selected?.title ?? "Design Guide"}
-        </h1>
+        <span className="min-w-0 truncate px-1 font-mono text-meta text-foreground" title={view.formula}>
+          {view.formula}
+        </span>
       }
       headerTools={
         <>
           <Header.Segments
-            label="Recipe view"
+            label="Preview width"
             options={[
-              { id: "preview", label: "Interactive preview", icon: <EyeIcon aria-hidden /> },
-              { id: "spec", label: "Recipe spec", icon: <BookOpenIcon aria-hidden /> },
+              { id: "wide", label: "Wide viewport", icon: <MonitorIcon aria-hidden /> },
+              { id: "narrow", label: "Narrow sidekick (420px)", icon: <SmartphoneIcon aria-hidden /> },
             ]}
-            value={lens}
-            set={setLens}
+            value={view.viewport}
+            set={(v) => setOption("viewport", v)}
           />
-          <Header.Copy uri={uri} />
+          {hasSide && (
+            <>
+              <Toolbar.Divider />
+              <Header.Segments
+                label="Mock sidebar side"
+                options={[
+                  { id: "left", label: "Mock sidebar on left", icon: <PanelLeftIcon aria-hidden /> },
+                  { id: "right", label: "Mock sidebar on right", icon: <PanelRightIcon aria-hidden /> },
+                ]}
+                value={view.side}
+                set={(s) => setOption("side", s)}
+              />
+            </>
+          )}
+          <Toolbar.Divider />
+          <Header.Copy uri={address} />
         </>
       }
     >
-      {lens === "preview" ? (
-        Preview ? <Preview /> : null
-      ) : (
-        <Content.Prose
-          title={detail?.title ?? selected?.title}
-          aside={detail ? `Layer ${detail.layer} · ${detail.symbol}` : undefined}
-          meta={detail?.summary ?? selected?.summary}
-        >
-          {detail?.fills && (
-            <section className="flex flex-col gap-1 border-t pt-3">
-              <h2 className="text-meta font-medium text-muted-foreground">Fills slot</h2>
-              <p className="font-mono text-meta text-foreground">{detail.fills}</p>
-            </section>
-          )}
-          {detail?.usedIn && detail.usedIn.length > 0 && (
-            <section className="flex flex-col gap-1 border-t pt-3">
-              <h2 className="text-meta font-medium text-muted-foreground">Used in</h2>
-              <p className="text-body text-foreground">{detail.usedIn.join(" · ")}</p>
-            </section>
-          )}
-          {detail?.parts && (
-            <section className="flex flex-col gap-1 border-t pt-3">
-              <h2 className="pb-1 text-meta font-medium text-muted-foreground">Anatomy</h2>
-              <div className="divide-y divide-border/60">
-                {detail.parts.map((part) => (
-                  <div key={part.name} className="flex flex-col gap-0.5 py-2">
-                    <span className="font-mono text-body font-medium text-foreground">{part.name}</span>
-                    <span className="text-meta text-muted-foreground">{part.role}</span>
-                  </div>
-                ))}
-              </div>
-            </section>
-          )}
-          {detail?.rules && (
-            <section className="flex flex-col gap-1.5 border-t pt-3">
-              <h2 className="text-meta font-medium text-muted-foreground">Rules</h2>
-              <ul className="flex flex-col gap-1.5 text-body text-foreground">
-                {detail.rules.map((rule) => (
-                  <li key={rule} className="flex gap-2">
-                    <span aria-hidden className="text-muted-foreground">·</span>
-                    <span>{rule}</span>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )}
-        </Content.Prose>
-      )}
+      <ComposedStage
+        frame={view.frame}
+        sidebar={view.sidebar}
+        content={view.content}
+        viewport={view.viewport}
+        side={view.side}
+        headerDrill={view.headerDrill}
+        toolbarSelected={view.toolbarSelected}
+        onHeaderDrill={(next) => setOption("headerDrill", String(next))}
+      />
     </Frame.Split>
   )
 }

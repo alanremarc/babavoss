@@ -22,29 +22,42 @@ test("the root's title is the configuration's, else the project directory's name
   expect(() => checkConfig({ dev: "yes" } as never)).toThrow("dev is true or false")
 })
 
-test("syncSkills copies skill files to both .claude/skills/baba and .agents/skills/baba, idempotently, without touching non-baba skills", () => {
+test("syncSkills copies both baba (usage) and baba-author (authorship) skills into .claude/skills/ and .agents/skills/, idempotently, pruning stale files", () => {
   const project = realpathSync(mkdtempSync(join(tmpdir(), "baba-sync-")))
-  const words = readFileSync(new URL("../../skill/SKILL.md", import.meta.url), "utf8")
-  const building = readFileSync(new URL("../../skill/references/building.md", import.meta.url), "utf8")
-  const ui = readFileSync(new URL("../../skill/references/ui.md", import.meta.url), "utf8")
+  const usage = readFileSync(new URL("../../skill/baba/SKILL.md", import.meta.url), "utf8")
+  const author = readFileSync(new URL("../../skill/baba-author/SKILL.md", import.meta.url), "utf8")
+  const layouts = readFileSync(new URL("../../skill/baba-author/references/layouts.md", import.meta.url), "utf8")
+  const primitives = readFileSync(new URL("../../skill/baba-author/references/primitives.md", import.meta.url), "utf8")
+  const surface = readFileSync(new URL("../../skill/baba-author/references/surface.md", import.meta.url), "utf8")
 
   dirs.push(project)
+
+  // Seed a stale legacy file inside .claude/skills/baba/references to ensure pruning cleans it up.
+  mkdirSync(join(project, ".claude/skills/baba/references"), { recursive: true })
+  writeFileSync(join(project, ".claude/skills/baba/references/old.md"), "stale")
 
   const written = syncSkills(project)
 
   expect(written).toEqual([
     ".claude/skills/baba/SKILL.md",
-    ".claude/skills/baba/references/building.md",
-    ".claude/skills/baba/references/ui.md",
+    ".claude/skills/baba-author/SKILL.md",
+    ".claude/skills/baba-author/references/layouts.md",
+    ".claude/skills/baba-author/references/primitives.md",
+    ".claude/skills/baba-author/references/surface.md",
     ".agents/skills/baba/SKILL.md",
-    ".agents/skills/baba/references/building.md",
-    ".agents/skills/baba/references/ui.md",
+    ".agents/skills/baba-author/SKILL.md",
+    ".agents/skills/baba-author/references/layouts.md",
+    ".agents/skills/baba-author/references/primitives.md",
+    ".agents/skills/baba-author/references/surface.md",
   ])
-  for (const dir of SKILL_DIRS) {
-    expect(readFileSync(join(project, dir, "SKILL.md"), "utf8")).toBe(words)
-    expect(readFileSync(join(project, dir, "references/building.md"), "utf8")).toBe(building)
-    expect(readFileSync(join(project, dir, "references/ui.md"), "utf8")).toBe(ui)
-    expect(readdirSync(join(project, dir)).sort()).toEqual(["SKILL.md", "references"])
+  expect(SKILL_DIRS).toEqual([".claude/skills/baba", ".claude/skills/baba-author", ".agents/skills/baba", ".agents/skills/baba-author"])
+  for (const root of [".claude/skills", ".agents/skills"]) {
+    expect(readFileSync(join(project, root, "baba/SKILL.md"), "utf8")).toBe(usage)
+    expect(readdirSync(join(project, root, "baba"))).toEqual(["SKILL.md"])
+    expect(readFileSync(join(project, root, "baba-author/SKILL.md"), "utf8")).toBe(author)
+    expect(readFileSync(join(project, root, "baba-author/references/layouts.md"), "utf8")).toBe(layouts)
+    expect(readFileSync(join(project, root, "baba-author/references/primitives.md"), "utf8")).toBe(primitives)
+    expect(readFileSync(join(project, root, "baba-author/references/surface.md"), "utf8")).toBe(surface)
   }
   expect(existsSync(join(project, ".claude/settings.json"))).toBe(false)
   expect(existsSync(join(project, ".codex/hooks.json"))).toBe(false)
