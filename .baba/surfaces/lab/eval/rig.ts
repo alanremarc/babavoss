@@ -149,16 +149,16 @@ export function makePlace(variant: Variant, session: string, files: Record<strin
     )
     writeFileSync(
       join(baba, "baba.config.ts"),
-      `import { config } from "babavoss/core/config.ts"\n\nexport default config({ title: "Eval", harnesses: { claude: { enable: true }, codex: { enable: false }, antigravity: { enable: false } } })\n`,
+      `import { config } from "babavoss/core/config.ts"\n\nexport default config({ title: "Eval" })\n`,
     )
     for (const name of readdirSync(FIXTURES)) cpSync(join(FIXTURES, name), join(baba, "surfaces", name), { recursive: true })
     if (variant.words) cpSync(join(WORDS, `${variant.words}.ts`), join(baba, "surfaces", SURFACE, "src/words.ts"))
     // The release the variant runs is the latest heard: no lookup, and no word of an update in what the agent is told.
     mkdirSync(join(project, ".baba/.state"), { recursive: true })
     writeFileSync(join(project, ".baba/.state/latest.json"), JSON.stringify({ asked: Date.now(), version: variant.version }))
-    sh(["bun", "run", "baba", "provision"], baba, env)
+    sh(["bun", "run", "baba", "sync"], baba, env)
     // A repository with a first commit, as a project is: the harness's own tools, a worktree for a subagent, need one.
-    writeFileSync(join(project, ".gitignore"), "node_modules\n.state\n.root\n")
+    writeFileSync(join(project, ".gitignore"), "node_modules\n.state\n")
     for (const [path, text] of Object.entries(files)) {
       mkdirSync(join(project, path, ".."), { recursive: true })
       writeFileSync(join(project, path), text)
@@ -204,7 +204,7 @@ export function makeFresh(variant: Variant, session: string, fresh: Fresh, files
       return { dir, project, home, session, state: join(project, ".baba/.state/sessions", session, "baba"), env, entry: join(baba, "node_modules/babavoss/framework/shell/scripts/open.ts") }
     }
     // The person's own package cache, read and filled by the install, so a run does not download the framework's dependencies.
-    sh(["bun", join(variant.path, "bin/baba.ts"), "init", "claude", "codex", "--from", `file:${variant.path}`], project, { ...env, BUN_INSTALL_CACHE_DIR: join(homedir(), ".bun/install/cache") })
+    sh(["bun", join(variant.path, "bin/baba.ts"), "init", "--from", `file:${variant.path}`], project, { ...env, BUN_INSTALL_CACHE_DIR: join(homedir(), ".bun/install/cache") })
     // A release is a copy of the package, its dependencies beside it in .baba/node_modules; installed from a checkout, its
     // files link back into it, where the checkout's own dependencies would be a second copy of every type. So it is copied.
     rmSync(join(baba, "node_modules/babavoss"), { recursive: true, force: true })
@@ -215,7 +215,7 @@ export function makeFresh(variant: Variant, session: string, fresh: Fresh, files
       mkdirSync(join(project, path, ".."), { recursive: true })
       writeFileSync(join(project, path), text)
     }
-    sh(["bun", "run", "baba", "provision"], baba, env)
+    sh(["bun", "run", "baba", "sync"], baba, env)
     if (fresh.was) {
       const file = join(baba, "package.json")
       const now = readFileSync(file, "utf8")
@@ -365,7 +365,7 @@ async function lookAt(place: Place, fresh: Fresh, task: Task): Promise<Look> {
   }
 
   const opened = Object.fromEntries(surfaces.map((name) => [name, word("/", "open", `surface=${name}`).out]))
-  const page = ran(["bun", "node_modules/babavoss/framework/shell/scripts/build.ts", ".root", join(place.dir, "page")], baba, env)
+  const page = ran(["bun", "node_modules/babavoss/framework/shell/scripts/build.ts", ".", join(place.dir, "page")], baba, env)
   const touched = Date.now()
 
   for (const [path, change] of Object.entries(fresh.touch ?? {})) {

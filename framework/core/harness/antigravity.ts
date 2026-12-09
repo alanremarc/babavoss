@@ -1,21 +1,12 @@
-// Antigravity's adapter. Set up: baba's skill in .agents/skills/baba (shared with Codex) and baba's hooks under the named
-// entry "babavoss" in .agents/hooks.json, among the person's own named hooks, through setup.ts's backup and atomic write
-// checks. Hooks: Antigravity's camelCase JSON input and JSON output (`injectSteps` with `systemMessage`, or `{}` when
-// nothing is added). Because Antigravity's PostToolUse returns `{}` and cannot inject context, PreInvocation carries both
-// turn-start updates (invocationNum === 0) and mid-turn notices (invocationNum > 0). Run: a long-lived headless `agy`
-// process, replaced on the next message after an interrupt to resume the conversation. The session has its own home and reaches
-// the person's login by a link (macOS keychain, Linux keyring, ADC) or GEMINI_API_KEY. It hands on nothing of the account's.
+// Antigravity's runner adapter: a long-lived headless `agy` process, replaced on the next message after an interrupt to
+// resume the conversation. The session has its own home and reaches the person's login by a link (macOS keychain, Linux
+// keyring, ADC) or GEMINI_API_KEY. It hands on nothing of the account's.
 import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
 import { homedir } from "node:os"
 import { dirname, join } from "node:path"
 import type { Json } from "../surface/view.ts"
 import { cleanEnv, jsonLines, redact, scrub, sessionEnv, WORD } from "./claude.ts"
-import { NONE, type Adapter, type Harness, type HarnessEvent, type Keep, type Loaded, type Session, type SetUp, type Start, type Tokens } from "./harness.ts"
-import { installedSkill, installSkill, uninstallSkill } from "./setup.ts"
-
-export type AntigravityOptions = Record<never, never>
-
-const SKILL = ".agents/skills/baba"
+import { NONE, type Adapter, type Harness, type HarnessEvent, type Loaded, type Session, type Start, type Tokens } from "./harness.ts"
 
 type O = { [key: string]: Json | undefined }
 const obj = (value: Json | undefined): O => (value && typeof value === "object" && !Array.isArray(value) ? value : {})
@@ -352,13 +343,8 @@ function spawnAntigravity(options: Start): Session {
   }
 }
 
-export const antigravity: Adapter<AntigravityOptions> = {
+export const antigravity: Adapter = {
   name: "antigravity",
   title: "Antigravity",
-  skill: SKILL,
-  defaults: {},
-  installed: (project) => installedSkill(project, SKILL),
-  provision: (project): SetUp => installSkill(project, SKILL),
-  withdraw: (project, keep?: Keep): SetUp => uninstallSkill(project, SKILL, keep),
   run: () => antigravityCli(),
 }

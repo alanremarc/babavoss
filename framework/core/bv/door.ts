@@ -6,14 +6,13 @@ import { spawn } from "node:child_process"
 import type { RootDefinition } from "../root.ts"
 import { startRuntime, type RuntimeOptions } from "../runtime/runtime.ts"
 import { checkConfig, loadConfig } from "../config.ts"
-import { ADAPTERS } from "../harness/index.ts"
 import { adoptHome, findBaba, STATE_DIR, stateOf } from "../provision.ts"
 import { latestRelease, updateNote } from "../update.ts"
 import { recordSessionCwd, sessionCwd, stateDir } from "../state/state.ts"
 import { bv, VERSION, load, save, sessionArgs, registryFile, type OpenRoot } from "./bv.ts"
 
 /** `serve`: how its runtime runs, as the root's entry knows it: its mode, what its page is made of, and code it runs that it did not load. */
-export async function main(root: RootDefinition, serve: Pick<RuntimeOptions, "dev" | "watch" | "code"> = {}) {
+export async function main(root: RootDefinition, serve: Pick<RuntimeOptions, "dev" | "watch" | "code" | "codeChanged"> = {}) {
   const args = process.argv.slice(2)
   const directory = dirname(dirname(realpathSync(process.argv[1]!)))
   // A root is of a .baba/ directory and keeps what it writes beside it: in the person's home, or in a project. One run
@@ -128,11 +127,10 @@ export async function main(root: RootDefinition, serve: Pick<RuntimeOptions, "de
 
     if (note) console.log(note)
 
-    // A configuration that does not load keeps every hook silent, so the answer says it instead.
     const here = findBaba(process.cwd())
-    const unloaded = here && (await loadConfig(here).then((config) => checkConfig(config, ADAPTERS)).then(() => undefined, (error: Error) => error.message))
+    const unloaded = here && (await loadConfig(here).then((config) => checkConfig(config)).then(() => undefined, (error: Error) => error.message))
 
-    if (unloaded) console.log(`${unloaded}. The harnesses' hooks say nothing until it loads: correct it, and run \`bun run baba provision\` in .baba/`)
+    if (unloaded) console.log(unloaded)
   } catch (error) {
     console.error(error instanceof Error ? error.message : String(error))
     process.exitCode = error instanceof SyntaxError ? 2 : 1

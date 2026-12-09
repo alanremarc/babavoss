@@ -8,7 +8,6 @@
 // person's in every project as the rest is; and two clears, which act on the project of the session the tab is open in,
 // each saying what it frees before it is taken, as measured by a command as the tab starts and after each clear, or when
 // asked. A clear is no bookkeeping: it is kept as activity, and says what it freed.
-import { join } from "node:path"
 import { action, surface, view, type Update } from "../../../core/index.ts"
 import { clashing, COMMANDS, parse, type CommandId } from "./keys.ts"
 import { bounded } from "../../../kit/theme.ts"
@@ -33,12 +32,7 @@ import {
 } from "./settings.ts"
 import { readSettings, settingsFile, watchSettings, writeSettings } from "./store.ts"
 import { sessionDir } from "../../../core/state/session-dir.ts"
-import { sessionCwd } from "../../../core/state/state.ts"
-import { findBaba, setHarness } from "../../../core/provision.ts"
-import { HARNESS_NAMES, type HarnessName } from "../../../core/config.ts"
-import { isPerson } from "../../../core/session.ts"
 import { clear, measure, projectHome, projectOf, sized, type Freed, type Measure } from "../../src/archive.ts"
-import { projectHarnesses, type HarnessEntry } from "../../src/harnesses.ts"
 
 /** Which closed tabs a clear takes: this session's, or the whole project's. */
 export type Scope = "session" | "project"
@@ -52,25 +46,17 @@ export type Model = {
   unsaved?: string
   measured?: Measure
   clearing?: Scope
-  harnesses?: HarnessEntry[] | null
-  changingHarness?: HarnessName
-  harnessError?: string
 }
 export type Event =
   | { kind: "read"; settings: Settings }
   | { kind: "wrote" }
   | { kind: "failed"; why: string; writing: boolean; clear?: true }
   | { kind: "measured"; measure: Measure }
-  | { kind: "harnesses"; harnesses: HarnessEntry[] | null }
-  | { kind: "harnessChanged"; harnesses: HarnessEntry[] | null }
-  | { kind: "harnessFailed"; why: string; harnesses?: HarnessEntry[] | null }
   | { kind: "cleared"; scope: Scope; freed: Freed }
 export type Command =
   | { kind: "watch" }
   | { kind: "write"; settings: Settings }
   | { kind: "measure" }
-  | { kind: "harnesses" }
-  | { kind: "harness"; name: HarnessName; on: boolean }
   | { kind: "clear"; scope: Scope; window: Keep }
 
 const changed = (m: Model, settings: Settings): Update<Model, Command> => ({
@@ -289,45 +275,13 @@ const archived = (m: Model, place: string | undefined) => {
   }
 }
 
-const refreshHarnesses = action({
-  name: "refreshHarnesses",
-  quiet: true,
-  description: "refresh which harnesses are provisioned in this project",
-  subject: {},
-  inputs: {},
-  update: (m: Model): Update<Model, Command> => ({ model: m, commands: [{ kind: "harnesses" }] }),
-})
-
-const changeHarness = action({
-  name: "changeHarness",
-  description: "enable and provision a project harness, or remove Baba’s skill for it",
-  subject: {},
-  inputs: { harness: { type: "string", choices: HARNESS_NAMES }, on: "boolean" },
-  update(m: Model, { harness, on }, call): Update<Model, Command> {
-    if (!isPerson(call.actor)) return { refused: "Change harnesses from Baba Settings." }
-    if (m.changingHarness) return { refused: "Wait for the current harness change to finish." }
-
-    return { model: { ...m, changingHarness: harness, harnessError: undefined }, commands: [{ kind: "harness", name: harness, on }] }
-  },
-})
-
 /** The settings' pages, of the session whose folder `place` names. */
 const pagesOf = (place: () => string | undefined) => view(
-  [mode, theme, dynamic, same, rail, ...preferred, refreshHarnesses, changeHarness, bind, reset, keep, measuring, clearing], {
+  [mode, theme, dynamic, same, rail, ...preferred, bind, reset, keep, measuring, clearing], {
   "/": (m) => ({
     title: "Settings",
     pages: SETTINGS_PAGES.map((page) => ({ ...page })),
     ...(m.unsaved !== undefined && { unsaved: m.unsaved }),
-  }),
-  "/harnesses": (m) => ({
-    title: "Harnesses",
-    ...(place() && {
-      refreshHarnesses: refreshHarnesses.bind({}),
-      ...(m.harnesses !== undefined && { harnesses: m.harnesses }),
-      ...(m.harnesses && { changeHarness: changeHarness.bind({}) }),
-      ...(m.changingHarness && { changingHarness: m.changingHarness }),
-      ...(m.harnessError && { harnessError: m.harnessError }),
-    }),
   }),
   "/appearance": (m) => ({
     title: "Appearance",
@@ -363,28 +317,17 @@ export function settings(file: () => string = () => settingsFile(), place: () =>
   const pages = pagesOf(place)
 
   return surface<Model, Event, Command>({
-    description: "Shell preferences, project harnesses and the running version. Use when changing harnesses or shell settings.",
+    description: "Shell preferences and the running version. Use when changing shell settings.",
     init: () => ({ settings: settingsOf(undefined), writing: 0 }),
     // What a tab kept is only a first look: the file is read again as it starts.
     restore: (saved) => ({ settings: settingsOf((saved as { settings?: unknown } | undefined)?.settings), writing: 0 }),
-    start: () => place() ? [{ kind: "watch" }, { kind: "measure" }, { kind: "harnesses" }] : [{ kind: "watch" }],
+    start: () => place() ? [{ kind: "watch" }, { kind: "measure" }] : [{ kind: "watch" }],
     session: (c) => c.kind === "watch",
     update(m, message): Update<Model, Command> {
       if (message.kind === "call") return pages.update(m, message)
       if (message.kind === "read") return { model: m.writing > 0 ? m : { ...m, settings: message.settings, writing: 0, unsaved: undefined }, quiet: true }
       if (message.kind === "wrote") return { model: { ...m, writing: Math.max(0, m.writing - 1), unsaved: undefined }, quiet: true }
       if (message.kind === "measured") return { model: { ...m, measured: message.measure }, quiet: true }
-      if (message.kind === "harnesses") return { model: m.changingHarness ? m : { ...m, harnesses: message.harnesses }, quiet: true }
-      if (message.kind === "harnessChanged") return { model: { ...m, harnesses: message.harnesses, changingHarness: undefined }, quiet: true }
-      if (message.kind === "harnessFailed") return {
-        model: {
-          ...m,
-          ...(message.harnesses !== undefined && { harnesses: message.harnesses }),
-          changingHarness: undefined,
-          harnessError: message.why,
-        },
-        quiet: true,
-      }
       if (message.kind === "cleared")
         return {
           model: { ...m, clearing: undefined },
@@ -402,26 +345,6 @@ export function settings(file: () => string = () => settingsFile(), place: () =>
       const at = file()
       const own = place()
 
-      if (command.kind === "harnesses" || command.kind === "harness") {
-        const cwd = own && sessionCwd(join(own, "baba"))
-        const baba = cwd && findBaba(cwd)
-        const read = async () => own && baba ? await projectHarnesses(baba).catch(() => null) : null
-
-        if (command.kind === "harness") {
-          if (!baba) throw new Error("This session has no Baba project.")
-          try {
-            await setHarness(baba, command.name, command.on)
-          } catch (error) {
-            send({ kind: "harnessFailed", why: error instanceof Error ? error.message : String(error), harnesses: await read() })
-            return
-          }
-        }
-        const harnesses = await read()
-
-        send({ kind: command.kind === "harness" ? "harnessChanged" : "harnesses", harnesses })
-
-        return
-      }
       if (command.kind === "measure") {
         if (own) send({ kind: "measured", measure: measure(own, readSettings(at).archive) })
 
@@ -454,11 +377,7 @@ export function settings(file: () => string = () => settingsFile(), place: () =>
       stop()
     },
     failed: (c, error): Event =>
-      c.kind === "harness"
-        ? { kind: "harnessFailed", why: error }
-        : c.kind === "harnesses"
-        ? { kind: "harnesses", harnesses: null }
-        : c.kind === "write"
+      c.kind === "write"
         ? { kind: "failed", why: error, writing: true }
         : c.kind === "clear"
           ? { kind: "failed", why: `the closed tabs were not cleared: ${error}`, writing: false, clear: true }

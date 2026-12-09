@@ -36,6 +36,8 @@ export type RuntimeOptions = {
   watch?: string[]
   /** Directories of code the runtime runs although it did not load it, as a surface whose code did not load: a change there is changed code. */
   code?: string[]
+  /** Dynamic check for changed code outside `require.cache`, e.g. surfaces added or removed under `.baba/surfaces/`. */
+  codeChanged?: () => string | undefined
   /** Dev mode: changed code restarts the runtime at once, cutting what runs. Default: normal mode, unless BABAVOSS_DEV says. */
   dev?: boolean
   /** The time, where not the machine's; for specs, which move it on in place of waiting. */
@@ -272,7 +274,7 @@ export async function startRuntime(
     if (stale) return
     loaded(entry, code)
 
-    const file = changedFile(code) ?? heard
+    const file = changedFile(code) ?? heard ?? options.codeChanged?.()
 
     if (!file) return void (due = undefined)
     if (!dev) return changed(file)
@@ -308,7 +310,7 @@ export async function startRuntime(
     if (!dev) return undefined
     loaded(entry, code)
 
-    const file = changedFile(code) ?? heard
+    const file = changedFile(code) ?? heard ?? options.codeChanged?.()
 
     // The door answers that it is asked again, and then ends this runtime.
     if (file && existsSync(entry)) return leave(`its code changed (${file}) and it restarted`)

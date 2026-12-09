@@ -22,7 +22,6 @@ describe("the settings", () => {
       title: "Settings",
       pages: [
         { at: "/appearance", title: "Appearance" },
-        { at: "/harnesses", title: "Harnesses" },
         { at: "/shortcuts", title: "Shortcuts" },
         { at: "/archive", title: "Data & Storage" },
         { at: "/about", title: "About" },

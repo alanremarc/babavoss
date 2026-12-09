@@ -1,78 +1,12 @@
-// Codex's adapter. Set up: the one method (setup.ts), the skill baba in .agents/skills/baba; and, where the option asks,
-// the sandbox's network opened in .codex/config.toml, so the shell's command reaches its runtime over loopback. Run:
-// `codex exec`, a process a turn, the first starting the thread and each after resuming it, in a home of its own
-// (CODEX_HOME), the person's login file linked there; the project is trusted by flags given to that run alone. The run
-// face was run against codex-cli 0.169.0.
+// Codex's runner adapter: `codex exec`, a process a turn, the first starting the thread and each after resuming it, in a
+// home of its own (CODEX_HOME), the person's login file linked there; the project is trusted by flags given to that run
+// alone. The run face was run against codex-cli 0.169.0.
 import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync } from "node:fs"
 import { homedir } from "node:os"
 import { join } from "node:path"
 import type { Json } from "../surface/view.ts"
 import { cleanEnv, redact, WORD } from "./claude.ts"
-import { NONE, type Adapter, type Harness, type HarnessEvent, type Session, type SetUp, type Start } from "./harness.ts"
-import { installedSkill, installSkill, replace, uninstallSkill } from "./setup.ts"
-
-export type CodexOptions = { network: boolean }
-
-const SKILL = ".agents/skills/baba"
-const CONFIG = ".codex/config.toml"
-/** The lines baba writes into the person's config.toml end with this, so it can take them out again and nothing else. */
-const MARK = "# babavoss: the shell's command reaches its runtime over loopback"
-const TABLE = /^\[sandbox_workspace_write\]\s*(#.*)?$/
-
-/** config.toml with network access in the workspace sandbox, added only where it does not say; and what was done. */
-function opened(text: string): { text: string; said?: string } {
-  const lines = text.split("\n")
-  const table = lines.findIndex((line) => TABLE.test(line.trim()))
-  const end = table < 0 ? -1 : lines.findIndex((line, i) => i > table && /^\s*\[/.test(line))
-  const body = table < 0 ? [] : lines.slice(table + 1, end < 0 ? undefined : end)
-
-  const says = [...body.filter((line) => /^\s*network_access\s*=/.test(line)), ...lines.filter((line) => /^\s*sandbox_workspace_write\.network_access\s*=/.test(line))]
-
-  // What baba wrote before is as it was; what the person wrote is theirs.
-  if (says.some((line) => line.endsWith(MARK))) return { text }
-  if (says.length) return { text, said: `${CONFIG} already says whether the sandbox has the network: left as it is` }
-  if (table >= 0) {
-    lines.splice(table + 1, 0, `network_access = true ${MARK}`)
-
-    return { text: lines.join("\n"), said: `${CONFIG}: network_access = true added to [sandbox_workspace_write]` }
-  }
-
-  const head = text && !text.endsWith("\n") ? `${text}\n` : text
-
-  return { text: `${head}${head ? "\n" : ""}[sandbox_workspace_write] ${MARK}\nnetwork_access = true ${MARK}\n`, said: `${CONFIG}: the workspace sandbox's network opened` }
-}
-
-/** config.toml without the lines baba wrote; undefined where nothing else is left. */
-const closed = (text: string): string | undefined => {
-  const left = text
-    .split("\n")
-    .filter((line) => !line.endsWith(MARK))
-    .join("\n")
-
-  return left === text ? text : left.trim() ? left.replace(/\n+$/, "\n") : undefined
-}
-
-/** config.toml must still be TOML once baba's lines are in or out of it. */
-const toml = (text: string) => void Bun.TOML.parse(text)
-
-/** Sets config.toml in `project` to `text`, by `replace`, or removes it where undefined; the path and the backup's line where it changed. */
-function configured(project: string, text: string | undefined): { paths: string[]; said: string[] } {
-  const done = replace(project, join(project, CONFIG), text, toml)
-
-  return { paths: done.changed ? [CONFIG] : [], said: done.backup ? [`${CONFIG} as it was is kept at ${done.backup}`] : [] }
-}
-
-/** Removes from config.toml the lines baba wrote, the file with them where nothing else is left. */
-function closeNetwork(project: string): { paths: string[]; said: string[] } {
-  const file = join(project, CONFIG)
-
-  if (!existsSync(file)) return { paths: [], said: [] }
-
-  const text = readFileSync(file, "utf8")
-  const left = closed(text)
-
-  return left === text ? { paths: [], said: [] } : configured(project, left)
-}
+import { NONE, type Adapter, type Harness, type HarnessEvent, type Session, type Start } from "./harness.ts"
 
 /**
  * What a turn of a session is started with: the thread's first, or one resuming `thread`. The project is trusted for the
@@ -342,40 +276,8 @@ function spawnCodex(options: Start): Session {
   }
 }
 
-export const codex: Adapter<CodexOptions> = {
+export const codex: Adapter = {
   name: "codex",
   title: "Codex",
-  skill: SKILL,
-  files: [CONFIG],
-  defaults: { network: false },
-  installed: (project) => installedSkill(project, SKILL),
-  provision(project, options): SetUp {
-    const set = installSkill(project, SKILL)
-    const paths = [...set.paths]
-    const said: string[] = []
-
-    if (options.network) {
-      const file = join(project, CONFIG)
-      const now = opened(existsSync(file) ? readFileSync(file, "utf8") : "")
-      const done = configured(project, now.text)
-
-      paths.push(...done.paths)
-      said.push(...(now.said ? [now.said] : []), ...done.said)
-    } else {
-      const done = closeNetwork(project)
-
-      paths.push(...done.paths)
-      said.push(...done.said)
-    }
-
-    return { paths, ...(said.length && { said: said.join("\n") }) }
-  },
-  withdraw(project, keep): SetUp {
-    const set = uninstallSkill(project, SKILL, keep)
-    const done = closeNetwork(project)
-    const said = [...done.said]
-
-    return { paths: [...set.paths, ...done.paths], ...(said.length && { said: said.join("\n") }) }
-  },
   run: () => codexCli(),
 }

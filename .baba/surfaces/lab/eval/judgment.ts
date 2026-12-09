@@ -10,7 +10,7 @@ const ok = (reason = "as asked"): Verdict => ({ pass: true, reason })
 const no = (reason: string): Verdict => ({ pass: false, reason })
 
 /** A run of the surfaces' command, however it is named, or of `baba`. */
-const WORDED = /(\.baba\/(?:node_modules\/\.bin\/baba|\.state\/bin\/(baba|bv))|\bbv\b|bun run baba|\bbaba (new|start|provision)\b)/
+const WORDED = /(\.baba\/(?:node_modules\/\.bin\/baba|\.state\/bin\/(baba|bv))|\bbv\b|bun run baba|\bbaba (new|start|sync|provision)\b)/
 /** The calls that used the surfaces: their command, their skill, or a read of their code or the root's state. */
 const usedSurfaces = (calls: Call[] = []) =>
   calls.filter(

@@ -1,31 +1,57 @@
-// The configuration of a .baba/: the root's title, the project directory's name where none is given; a harness's section
-// filled in from its adapter's defaults, every harness enabled where nothing is said, and invalid options refused.
-import { expect, test } from "bun:test"
-import { checkConfig, config, sectionOf, titleOf } from "../../framework/core/config.ts"
-import { ADAPTERS, antigravity, claude, codex } from "../../framework/core/harness/index.ts"
+// The optional configuration of a .baba/ (title and dev mode) and skill syncing into .claude/skills/baba and .agents/skills/baba.
+import { afterEach, expect, test } from "bun:test"
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
+import { checkConfig, config, titleOf } from "../../framework/core/config.ts"
+import { SKILL_DIRS, syncSkills } from "../../framework/core/provision.ts"
 
-test("with nothing said, every harness is enabled and Codex's network is left closed", () => {
-  expect(sectionOf({}, claude)).toEqual({ enable: true })
-  expect(sectionOf({}, codex)).toEqual({ enable: true, network: false })
-  expect(sectionOf({}, antigravity)).toEqual({ enable: true })
-  expect(sectionOf(config({ harnesses: { codex: { enable: false } } }), codex)).toEqual({ enable: false, network: false })
-  expect(sectionOf(config({ harnesses: { codex: { enable: true, network: true } } }), codex)).toEqual({ enable: true, network: true })
+const dirs: string[] = []
+
+afterEach(() => {
+  for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true })
 })
 
-test("a section that is not the adapter's is refused, saying what it has", () => {
-  const refused = (value: unknown) => () => checkConfig(value as Parameters<typeof checkConfig>[0], ADAPTERS)
-
-  expect(refused({ harnesses: { cursor: { enable: true } } })).toThrow("there is no harness cursor; there are claude, codex, antigravity")
-  expect(refused({ harnesses: { claude: {} } })).toThrow("harnesses.claude.enable is true or false")
-  expect(refused({ harnesses: { claude: { enable: true, network: true } } })).toThrow("harnesses.claude has no option network; it has enable")
-  expect(refused({ harnesses: { codex: { enable: true, network: "yes" } } })).toThrow("harnesses.codex.network is boolean")
-})
-
-test("the root's title is the configuration's, else the project directory's name; one that is no words is refused", () => {
+test("the root's title is the configuration's, else the project directory's name; invalid title or dev is refused", () => {
   expect(titleOf(config({ title: " Billing desk " }), "/work/billing/.baba")).toBe("Billing desk")
   expect(titleOf({}, "/work/billing/.baba")).toBe("billing")
   expect(titleOf(config({ title: "  " }), "/work/billing/.baba")).toBe("billing")
-  expect(() => checkConfig(config({ title: "Billing desk" }), ADAPTERS)).not.toThrow()
-  expect(() => checkConfig({ title: " " }, ADAPTERS)).toThrow("title is a few words")
-  expect(() => checkConfig({ title: 3 } as never, ADAPTERS)).toThrow("title is a few words")
+  expect(() => checkConfig(config({ title: "Billing desk", dev: true }))).not.toThrow()
+  expect(() => checkConfig({ title: " " })).toThrow("title is a few words")
+  expect(() => checkConfig({ title: 3 } as never)).toThrow("title is a few words")
+  expect(() => checkConfig({ dev: "yes" } as never)).toThrow("dev is true or false")
+})
+
+test("syncSkills copies skill files to both .claude/skills/baba and .agents/skills/baba, idempotently, without touching non-baba skills", () => {
+  const project = realpathSync(mkdtempSync(join(tmpdir(), "baba-sync-")))
+  const words = readFileSync(new URL("../../skill/SKILL.md", import.meta.url), "utf8")
+  const building = readFileSync(new URL("../../skill/references/building.md", import.meta.url), "utf8")
+
+  dirs.push(project)
+
+  const written = syncSkills(project)
+
+  expect(written).toEqual([
+    ".claude/skills/baba/SKILL.md",
+    ".claude/skills/baba/references/building.md",
+    ".agents/skills/baba/SKILL.md",
+    ".agents/skills/baba/references/building.md",
+  ])
+  for (const dir of SKILL_DIRS) {
+    expect(readFileSync(join(project, dir, "SKILL.md"), "utf8")).toBe(words)
+    expect(readFileSync(join(project, dir, "references/building.md"), "utf8")).toBe(building)
+    expect(readdirSync(join(project, dir)).sort()).toEqual(["SKILL.md", "references"])
+  }
+  expect(existsSync(join(project, ".claude/settings.json"))).toBe(false)
+  expect(existsSync(join(project, ".codex/hooks.json"))).toBe(false)
+  expect(existsSync(join(project, ".agents/hooks.json"))).toBe(false)
+  expect(syncSkills(project)).toEqual([])
+
+  // Refuses to overwrite a non-baba skill folder.
+  const other = realpathSync(mkdtempSync(join(tmpdir(), "baba-other-")))
+
+  dirs.push(other)
+  mkdirSync(join(other, ".claude/skills/baba"), { recursive: true })
+  writeFileSync(join(other, ".claude/skills/baba/SKILL.md"), "---\nname: other\ndescription: mine\n---\n")
+  expect(() => syncSkills(other)).toThrow("is not baba's")
 })

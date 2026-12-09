@@ -7,9 +7,10 @@
 import { existsSync, readFileSync, mkdtempSync, readdirSync, statSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"
 import type { IncomingMessage, ServerResponse } from "node:http"
-import { dirname, extname, join, normalize, resolve, sep } from "node:path"
+import { dirname, extname, join, normalize, relative, resolve, sep } from "node:path"
 import { fileURLToPath } from "node:url"
 import type { UiHosting } from "../../core/index.ts"
+import { surfaces, SURFACES_DIR } from "../../core/provision.ts"
 import { appearanceOf, choiceIn, nameOf, numbersOf, type Appearance, type Mode } from "../settings/src/settings.ts"
 import { conventionsOf } from "./conventions.ts"
 import { machineMode } from "../settings/src/system/index.ts"
@@ -165,9 +166,10 @@ function pageUi(dir: string | URL, follow: boolean): UiHosting {
     /** The files' times a build last failed at, and why: not built again until they change. */
     let failed: { stamp: string; why: string } | undefined
     let pending: Promise<void> | undefined
+    const watchDir = existsSync(join(root, "index.html")) ? dirname(root) : root
     const changed = (dir: string): string =>
       readdirSync(dir, { withFileTypes: true })
-        .filter((entry) => !["node_modules", ".git", "dist"].includes(entry.name))
+        .filter((entry) => !["node_modules", ".git", "dist", ".state", ".root"].includes(entry.name))
         .map((entry) => {
           const path = join(dir, entry.name)
 
@@ -178,7 +180,7 @@ function pageUi(dir: string | URL, follow: boolean): UiHosting {
       if (pending) return pending
       if (!follow && pages.has(root)) return
 
-      const next = changed(dirname(root)) + changed(frameworkRoot)
+      const next = changed(watchDir) + changed(frameworkRoot)
 
       if (pages.get(root)?.stamp === next || failed?.stamp === next) return
       // A fresh process: it sees packages installed after this runtime started. Built beside the page served, which it
@@ -237,14 +239,64 @@ function pageUi(dir: string | URL, follow: boolean): UiHosting {
 
 /** Every import of React, from any package: one copy for the page, the framework's, or a library's hooks would run on another. */
 const REACT = /^react(?:-dom)?(?:\/.*)?$/
+/** A `@source` line of a surface's stylesheet: `not`, and a path or an `inline(…)`. */
+const SOURCE = /@source\s+(not\s+)?(?:(["'])(.*?)\2|(inline\([^;]*\)))\s*;/g
+
+const balanced = (css: string) => {
+  let depth = 0
+
+  for (const brace of css.replace(/\/\*[\s\S]*?\*\/|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'/g, "").replace(/[^{}]/g, "")) {
+    depth += brace === "{" ? 1 : -1
+    if (depth < 0) return false
+  }
+
+  return depth === 0
+}
+
+/**
+ * Synthesizes virtual page entrypoints (`index.html`, `main.tsx`, `styles.css`) in memory for a `.baba/` directory
+ * from its discovered surfaces — no generated `.root/` directory on disk.
+ */
+function babaEntry(baba: string): Record<string, string> {
+  const names = surfaces(baba)
+  const paged = names.filter((name) => existsSync(join(baba, SURFACES_DIR, name, "ui/index.tsx")))
+  const sources: string[] = []
+  const styled = paged.flatMap((name) => {
+    const file = join(baba, SURFACES_DIR, name, "ui/styles.css")
+
+    if (!existsSync(file)) return []
+
+    let css = readFileSync(file, "utf8")
+    const at = `${SURFACES_DIR}/${name}/ui/styles.css`
+
+    if (!balanced(css)) return [`\n/* ${at} is left out: its braces do not balance. */\n`]
+    for (const [line, not = "", , path, inline] of css.replace(/\/\*[\s\S]*?\*\//g, "").matchAll(SOURCE)) {
+      css = css.replace(line, "")
+      sources.push(`@source ${not}${inline ?? JSON.stringify(relative(baba, resolve(dirname(file), path!)))};\n`)
+    }
+
+    return [`\n/* ${at} */\n@scope ([data-surface="${name}"]) {\n${css.trim()}\n}\n`]
+  })
+
+  return {
+    [join(baba, "index.html")]: readFileSync(new URL("../ui/index.html", import.meta.url), "utf8"),
+    [join(baba, "main.tsx")]:
+      `import { createRoot } from "react-dom/client"\nimport Shell from "babavoss/shell/ui/index.tsx"\n` +
+      paged.map((name, i) => `import * as p${i} from "./${SURFACES_DIR}/${name}/ui/index.tsx"\n`).join("") +
+      `import "./styles.css"\n\ncreateRoot(document.getElementById("root")!).render(<Shell surfaces={{ ${paged.map((name, i) => `${JSON.stringify(name)}: p${i}`).join(", ")} }} />)\n`,
+    [join(baba, "styles.css")]:
+      `@import "babavoss/shell/ui/styles.css";\n\n@source ".";\n${sources.join("")}${styled.join("")}`,
+  }
+}
 
 /**
  * Bundle the same page for source hosting and dependency-free releases. React is the framework's wherever it is imported
  * from, so a library installed in .baba/ that brought its own, or a framework installed with its own node_modules, still
- * gives the page one.
+ * gives the page one. When `dir` has no `index.html` (a `.baba/` directory), entrypoints are synthesized in memory.
  */
 export async function buildUi(dir: string | URL, out: string): Promise<void> {
   const root = typeof dir === "string" ? resolve(dir) : fileURLToPath(dir)
+  const virtual = existsSync(join(root, "index.html")) ? undefined : babaEntry(root)
 
   rmSync(out, { recursive: true, force: true })
 
@@ -254,9 +306,11 @@ export async function buildUi(dir: string | URL, out: string): Promise<void> {
   const { Scanner } = await import("@tailwindcss/oxide")
   const result = await Bun.build({
     entrypoints: [join(root, "index.html")],
+    root,
     outdir: resolve(out),
     target: "browser",
     publicPath: "/_/",
+    ...(virtual && { files: virtual }),
     plugins: [
       {
         name: "tailwind",
@@ -270,7 +324,8 @@ export async function buildUi(dir: string | URL, out: string): Promise<void> {
           })
           build.onLoad({ filter: /\.css$/ }, async (args) => {
             const base = dirname(args.path)
-            const compiler = await compile(readFileSync(args.path, "utf8"), { base, shouldRewriteUrls: true, onDependency() {} })
+            const source = virtual?.[args.path] ?? readFileSync(args.path, "utf8")
+            const compiler = await compile(source, { base, shouldRewriteUrls: true, onDependency() {} })
             const scanner = new Scanner({
               sources: [...compiler.sources, ...(compiler.root === "none" ? [] : [compiler.root ?? { base, pattern: "**/*" }])].map((source) => ({
                 ...source,

@@ -8,7 +8,7 @@ import type { Handle, View } from "../../core/index.ts"
 import { cn } from "../../kit/cn.ts"
 import { call, changes, read } from "./client.ts"
 import { Desktop, Foot } from "./home.tsx"
-import { named, type HomeProps, type SurfaceEntry } from "./home.ts"
+import { named, type SurfaceEntry } from "./home.ts"
 import * as settingsPage from "../settings/ui/index.tsx"
 import { useSettings } from "./appearance.ts"
 import { choiceIn, nameOf, numbersOf, type Rail as Placed } from "../settings/src/settings.ts"
@@ -48,7 +48,7 @@ class Failing extends Component<{ children: ReactNode }, { error?: string }> {
   }
 }
 
-export function Shell({ surfaces: project, home: OwnHome }: { surfaces: Registry; home?: ComponentType<HomeProps> }) {
+export function Shell({ surfaces: project }: { surfaces: Registry }) {
   const surfaces = useMemo(() => ({ ...project, ...OWN }), [project])
   const { settings, mode, conventions, again: settingsAgain } = useSettings()
   const placed = settings.appearance.rail
@@ -358,7 +358,6 @@ export function Shell({ surfaces: project, home: OwnHome }: { surfaces: Registry
 
     return { at: row.at, surface: row.surface, label: t.label, icon: t.icon, ...(t.mark && { mark: t.mark }), go: () => go(row.at) }
   })
-  const HomePage = OwnHome ?? Desktop
   const railTabs: RailItem[] = tabs.map((t) => ({
     id: t.row.at,
     label: t.label,
@@ -401,7 +400,7 @@ export function Shell({ surfaces: project, home: OwnHome }: { surfaces: Registry
               {active === HOME && (
                 <TabContent address={HOME} hidden={false}>
                   <Failing>
-                    <HomePage
+                    <Desktop
                       title={title}
                       {...((root?.missing ?? root?.empty) && { notice: root?.missing ?? root?.empty })}
                       surfaces={(root?.surfaces ?? []).map((s) => ({

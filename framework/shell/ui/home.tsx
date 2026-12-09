@@ -1,8 +1,7 @@
-// Home: what a click on + shows, and the page where no tab is open. By default a desktop: an icon a surface with its name,
-// Open or how many tabs under it, marked where a tab of it is broken; a click goes to its newest tab, or opens one.
-// A surface that does not load is shown faint, and says why on hover. A project may draw its own home, `.baba/home.tsx`,
-// given the same (HomeProps in home.ts). At the desktop's foot, and given to a project's home to place, one muted line:
-// the root and its version, the session, and a later release where one is out.
+// Home: what a click on + shows, and the page where no tab is open. A fixed built-in desktop: an icon per surface with
+// its name, Open or how many tabs under it, marked where a tab of it is broken; a click goes to its newest tab, or opens
+// one. A surface that does not load is shown faint, and says why on hover. At the foot, one muted line: the root and its
+// version, the session, and a later release where one is out.
 import { useEffect, useState, type ReactNode } from "react"
 import { BoxIcon } from "lucide-react"
 import { cn } from "../../kit/cn.ts"

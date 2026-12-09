@@ -257,9 +257,8 @@ test("the fake harness is driven by the story: its stream is what is emitted, an
   ])
 })
 
-test("every adapter provides defaults and a headless runner", () => {
+test("every adapter provides a headless runner", () => {
   for (const adapter of ADAPTERS) {
-    expect(adapter.defaults).toBeDefined()
     expect(adapter.run).toBeDefined()
   }
 })

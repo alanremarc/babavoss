@@ -5,7 +5,7 @@ Run `bun` commands from `.baba/`, and `.baba/node_modules/.bin/baba` from the pr
 
 ## The authoring loop
 
-1. `bun run baba new NAME` creates `.baba/surfaces/NAME/` from the template (`src/surface.ts`, `ui/index.tsx`, `spec/`) and provisions `.baba/.root/`. `NAME` is lowercase kebab-case and cannot be `baba`, `settings`, `tabs`, or `activity`. Agree with the person on what the surface is for and what they see in its tab.
+1. `bun run baba new NAME` creates `.baba/surfaces/NAME/` from the template (`src/surface.ts`, `ui/index.tsx`, `spec/`). Surfaces in `.baba/surfaces/` are discovered dynamically at runtime — no codegen or provision step. `NAME` is lowercase kebab-case and cannot be `baba`, `settings`, `tabs`, or `activity`. Agree with the person on what the surface is for and what they see in its tab.
 2. Edit the surface, UI, and specs. Run `bun test surfaces/NAME` for specs and `bun check` for types.
 3. Run it in the shell:
    - **Normal mode (default):** `/` reports `code: changed on disk…` until you run `.baba/node_modules/.bin/baba restart` from the project directory. Restart keeps the page address and tab state, and drains active work (the answer may name an instance to follow with `follow ID`).
@@ -183,7 +183,6 @@ export default function Books() {
   - Chrome: `h-menubar`, `h-bar`, `h-row`, `size-icon`, `size-glyph`.
 - **Conventions:** Respect the person's preferences (`motion`, `scale`, `side`, `rail`, `mode`) via `useConventions()` or CSS variants (`motion-safe:`, `motion-reduce:`, `side-left:`, `side-right:`, `rail-top:`, `rail-bottom:`, `dark:`).
 - **Scoped CSS & libraries:** Add extra packages with `bun add NAME` in `.baba/`. Place surface-only styles in `ui/styles.css` (automatically `@scope`-wrapped to the surface's tabs — do not import it from `index.tsx`). Reference external package Tailwind classes with `@source "../../../node_modules/NAME";`.
-- **Custom Home:** An optional `.baba/home.tsx` component receiving `HomeProps` replaces the default Home desktop.
 
 ## Allowed imports
 
@@ -191,10 +190,12 @@ A project imports `babavoss` strictly through its exported entries (nothing else
 
 - `babavoss/core/index.ts` — `surface`, `view`, `action`, `detail`, `story`, `Update`, `Handle`, types.
 - `babavoss/kit/index.ts` — kit UI primitives and `cn`.
-- `babavoss/shell/ui/index.tsx` — `useLive`, `useTab`, `useShell`, `useConventions`, `DrawerProps`, `HomeProps`.
-- `babavoss/core/config.ts` — `.baba/baba.config.ts` only.
+- `babavoss/shell/ui/index.tsx` — `useLive`, `useTab`, `useShell`, `useConventions`, `DrawerProps`.
+- `babavoss/core/config.ts` — optional `.baba/baba.config.ts` only.
 
-## Configuration & provisioning
+## Configuration
+
+`.baba/baba.config.ts` is optional:
 
 ```ts
 import { config } from "babavoss/core/config.ts"
@@ -202,14 +203,12 @@ import { config } from "babavoss/core/config.ts"
 export default config({
   title: "Reading desk",
   dev: true,
-  harnesses: { claude: { enable: true }, codex: { enable: false }, antigravity: { enable: false } },
 })
 ```
 
 - `title` names the root (defaults to the project directory).
 - `dev: true` enables live page reload and automatic runtime restart (`BABAVOSS_DEV=1` / `0` overrides).
-- Each enabled harness receives only Baba's skill folder (`.claude/skills/baba/` or `.agents/skills/baba/`). Codex also supports `network: true` to open loopback access in `.codex/config.toml` (backed up to `.baba/.state/backups/` before edits).
-- Run `bun run baba provision` in `.baba/` after changing `baba.config.ts` or adding/removing surfaces.
+- Installing `.baba/` (`bun install`) automatically runs `baba sync` to keep `.claude/skills/baba/` and `.agents/skills/baba/` matching the installed `babavoss` version.
 
 ## Updating `babavoss`
 

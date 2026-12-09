@@ -1,20 +1,13 @@
-// Claude Code's adapter. Set up: the one method (setup.ts), the skill baba in .claude/skills/baba and the framework's
-// hook for each event among the person's own in .claude/settings.json, which Claude Code reads in a trusted folder; what
-// an older release left, a link to a plugin in the package, is replaced; an organisation's managed settings that keep the
-// project's hooks from running are read, where they can be, and said. Hooks: Claude Code's input and output, whose names
-// the framework's moments are. Run: one long-lived headless process per session, spoken to and read as JSON lines, in a
-// home of its own, so its transcripts, settings and caches land there and the person's own are neither read nor written;
-// the project is trusted in that home, so its own settings, baba's hooks among them, apply as in the person's session,
-// and only the project's and local layers of settings are read. Its login is the person's:
-// on macOS the login keychain, linked into the home; elsewhere the credentials file, linked; or a token or key the
-// environment already carries. `claudeEvents` reads one line of its stream, a pure function, and hands on nothing of the
-// account's: no account, organisation or user id, and no address, whatever field or text carries one.
+// Claude Code's runner adapter: one long-lived headless process per session, spoken to and read as JSON lines, in a
+// home of its own, so its transcripts, settings and caches land there and the person's own are neither read nor written.
+// Its login is the person's: on macOS the login keychain, linked into the home; elsewhere the credentials file, linked;
+// or a token or key the environment already carries. `claudeEvents` reads one line of its stream, a pure function, and
+// hands on nothing of the account's: no account, organisation or user id, and no address, whatever field or text carries one.
 import { existsSync, lstatSync, mkdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
 import { homedir } from "node:os"
 import { basename, dirname, join } from "node:path"
 import type { Json } from "../surface/view.ts"
-import type { Adapter, Harness, HarnessEvent, Loaded, Request, Session, SetUp, Start, Tokens } from "./harness.ts"
-import { installedSkill, installSkill, uninstallSkill } from "./setup.ts"
+import type { Adapter, Harness, HarnessEvent, Loaded, Request, Session, Start, Tokens } from "./harness.ts"
 
 /** A Bash command that is the root's word: the command a project's root names for itself, or `bun run baba`. */
 export const WORD = /(^|[\s;&|(/])(\.baba\/(?:node_modules\/\.bin\/baba|\.state\/bin\/(?:baba|bv))|bv)(\s|$)|\bbun run baba\b/
@@ -287,17 +280,8 @@ function spawnClaude(options: Start): Session {
   }
 }
 
-export type ClaudeOptions = Record<never, never>
-
-const SKILL = ".claude/skills/baba"
-
-export const claude: Adapter<ClaudeOptions> = {
+export const claude: Adapter = {
   name: "claude",
   title: "Claude Code",
-  skill: SKILL,
-  defaults: {},
-  provision: (project): SetUp => installSkill(project, SKILL),
-  installed: (project) => installedSkill(project, SKILL),
-  withdraw: (project, keep): SetUp => uninstallSkill(project, SKILL, keep),
   run: () => claudeCode(),
 }

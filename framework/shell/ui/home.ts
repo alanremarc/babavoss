@@ -17,10 +17,8 @@ export const named = (name: string): string =>
     .join(" ")
 
 /**
- * What a home is given to draw itself, the desktop or a project's own `.baba/home.tsx`: the project's title, and what the
- * shell says where there are no surfaces or no .baba/; its surfaces, each with a way to open a tab of it, none where it
- * does not load, saying why; the open tabs, newest first, each with its mark and a way to go there; and the foot that says
- * whose page this is.
+ * What the built-in desktop home is given to draw itself: the project's title, any empty/missing notice, its surfaces,
+ * open tabs (newest first), and the foot that says whose page this is.
  */
 export type HomeProps = {
   title: string
