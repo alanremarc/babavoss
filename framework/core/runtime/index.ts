@@ -2,6 +2,16 @@ export { startRuntime, sessionArg, sourceDirs, RELOAD_MS, type RuntimeOptions } 
 export { reach, type Reach } from "./reach.ts"
 export { BOOT_ID, island, type Boot } from "./boot.ts"
 export { door, admitted, type Door, type DoorOptions, type Ui, type UiHosting } from "./door.ts"
+export {
+  createSupervisor,
+  HANDSHAKE_TIMEOUT_MS,
+  STOP_GRACE_MS,
+  verifyHandshake,
+  type SupervisedStatus,
+  type Supervisor,
+  type SupervisorEvent,
+  type SupervisorOptions,
+} from "./supervisor.ts"
 export { generations, isShellView, slotOf, type Generations } from "./gen.ts"
 export {
   findService,
