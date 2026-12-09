@@ -381,6 +381,10 @@ function Entry({
   const [hover, setHover] = useState(false)
   const [transient, setTransient] = useState(0)
   const lastPulse = useRef(item.pulse ?? 0)
+  const slotRef = useRef<HTMLSpanElement>(null)
+  const titleWrapRef = useRef<HTMLSpanElement>(null)
+  const confirmSizerRef = useRef<HTMLSpanElement>(null)
+  const wasConfirming = useRef(confirming && !!item.close)
   const still = useConventions().motion === "reduced"
 
   useEffect(() => {
@@ -398,6 +402,49 @@ function Entry({
   const isConfirming = confirming && !!item.close
   const persistentDot = !isConfirming && item.mark === undefined && !!item.unread
   const showTransient = !isConfirming && item.mark === undefined && !persistentDot && transient > 0
+
+  // Smoothly expand narrow tabs to fit "Close?" on confirm, and ease back on cancel; wider tabs stay put.
+  useLayoutEffect(() => {
+    const slot = slotRef.current
+    const titleWrap = titleWrapRef.current
+    const sizer = confirmSizerRef.current
+    const prev = wasConfirming.current
+
+    wasConfirming.current = isConfirming
+    if (!slot || !titleWrap || !sizer) return
+
+    const closeW = Math.ceil(sizer.getBoundingClientRect().width)
+    const titleW = Math.ceil(titleWrap.getBoundingClientRect().width)
+
+    if (isConfirming) {
+      if (closeW <= titleW) return
+      if (!prev && !still) {
+        slot.style.width = `${titleW}px`
+        slot.getBoundingClientRect()
+      }
+      slot.style.width = `${closeW}px`
+
+      return
+    }
+    if (!slot.style.width) return
+    if (still) {
+      slot.style.width = ""
+
+      return
+    }
+    slot.style.width = `${titleW}px`
+    const clear = () => {
+      if (!wasConfirming.current) slot.style.width = ""
+    }
+    const timer = window.setTimeout(clear, 180)
+
+    slot.addEventListener("transitionend", clear, { once: true })
+
+    return () => {
+      clearTimeout(timer)
+      slot.removeEventListener("transitionend", clear)
+    }
+  }, [isConfirming, still])
 
   return (
     <div ref={nodeRef} className="relative flex shrink-0 items-center">
@@ -447,8 +494,22 @@ function Entry({
           </span>
         )}
         <Icon {...(isConfirming ? { cancel: cancelClose } : item.close ? { close: askClose } : {})}>{item.icon}</Icon>
-        <span className="relative flex min-w-[4.25em] items-center overflow-hidden">
-          <span className={cn("flex min-w-0 items-center", isConfirming && "pointer-events-none invisible")} aria-hidden={isConfirming || undefined}>
+        <span
+          ref={slotRef}
+          className="relative flex min-w-0 items-center overflow-hidden transition-[width] duration-150 ease-out motion-reduce:transition-none"
+        >
+          <span
+            ref={confirmSizerRef}
+            aria-hidden
+            className="pointer-events-none invisible absolute pl-[3px] font-medium whitespace-nowrap"
+          >
+            Close?
+          </span>
+          <span
+            ref={titleWrapRef}
+            className={cn("flex min-w-0 items-center", isConfirming && "pointer-events-none invisible")}
+            aria-hidden={isConfirming || undefined}
+          >
             <Title label={item.label} engaged={hover && !isConfirming} />
           </span>
           {isConfirming && (
