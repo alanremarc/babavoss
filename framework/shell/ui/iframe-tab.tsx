@@ -1,7 +1,7 @@
 // Same-origin iframe host for a process-isolated surface tab inside the Shell.
 // Keeps the iframe invisible until its first hydrated, themed frame signals `ready`, then reveals the entire surface
 // at once (zero loading screens, zero partial paint flashes). Stays mounted across tab switches for instant swaps.
-import { useEffect, useRef, useState } from "react"
+import { useCallback, useEffect, useRef, useState } from "react"
 import type { SupervisedStatus } from "../../core/index.ts"
 import { cn } from "../../kit/cn.ts"
 import type { Conventions } from "../src/conventions.ts"
@@ -74,6 +74,7 @@ export function IframeTab({
     onGo,
     onShortcut,
     onLoadingChange,
+    onFrameRef,
   })
 
   latest.current = {
@@ -90,7 +91,13 @@ export function IframeTab({
     onGo,
     onShortcut,
     onLoadingChange,
+    onFrameRef,
   }
+
+  const bindFrameRef = useCallback((el: HTMLIFrameElement | null) => {
+    frameRef.current = el
+    latest.current.onFrameRef?.(el)
+  }, [])
 
   // Reset ready flag only when surface or restartKey changes.
   useEffect(() => {
@@ -177,10 +184,7 @@ export function IframeTab({
   return (
     <iframe
       key={`${surface}:${restartKey}`}
-      ref={(el) => {
-        frameRef.current = el
-        onFrameRef?.(el)
-      }}
+      ref={bindFrameRef}
       src={src}
       title={surface}
       onLoad={() => {
