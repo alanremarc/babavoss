@@ -13,14 +13,19 @@ baba.json                  project root manifest declaring surface packages
   spec/                    surface rules written as story() specs
 ```
 
-## 1. Visible vs. hidden (agent-only) actions
+## 1. Agent-efficient control plane (visible vs. surface-only handles)
 
-Every action on a surface must **make sense on that UI** — operating on the same visible objects, invariants, and state transitions as if it were a control on that screen. Then split cleanly:
+Every action on a surface must **make sense on that UI** — operating on the same visible objects, invariants, and state transitions as if it were a control on that screen. Split cleanly between **Human + Agent** actions (wired to minimal UI controls) and **Agent-only (surface-only)** actions (intentionally omitted from human UI so screens stay uncluttered).
 
-- **Visible actions (human + agent):** Wired to minimal UI controls the person actually needs (toggles, scrubs, direct edits, deletes, focused reviews). Both the person and the agent can call them.
-- **Hidden actions (agent-only on the surface):** Conceptually valid actions on that same UI that are **intentionally not built as human UI controls** — they exist on `src/surface.ts` so the agent can create/seed objects, push generated drafts, run batch updates, or record external results without cluttering the person's screen with CRUD forms.
+Design the surface API so an operating agent can work in **1–2 calls with zero wasted tokens**:
+
+- **Coarse-grained, atomic mutations:** Prefer intent-sized payloads (`upsert(slug, title, source, params?)`, `tune(speed, scale, intensity)` all at once, `seed` / `replace_all`) over micro-step setters that force 6 `--gen` round-trips.
+- **Stable slugs over array indices:** Address items by deterministic slugs/IDs (`/shaders/aurora`) so retries after a `--gen` refusal never mutate the wrong row and copied `<Header.Copy />` URIs stay meaningful in chat.
+- **Pattern-foldable list views:** Include each row's `at`, key column, and key filter/status fields right on `/`, and bind row actions on the row's route using that exact column in `subject`. `/` automatically folds all rows into one compact pattern line — eliminating N+1 reads and enabling 3-line `-e` batch scripts.
+- **Strict `detail()` token budgeting:** Keep decision-making facts visible at `/` (slugs, titles, statuses, active errors, counts, current params) and wrap bulky payloads (source code, HTML, full logs, long prose) in `detail(...)` so `/` stays short while direct reads and the browser receive them whole.
+- **Quiet browser-to-agent telemetry (`quiet: true`):** Expose narrow `quiet: true` actions (`report_compile`, `viewport`, etc.) for facts only the browser can observe (compile line errors, viewport size, runtime errors) and render the result as a first-class fact on the view — feeding ground truth back to the agent without bumping `--gen` or polluting pull diffs.
+- **Steer via offered handles + self-correcting refusals:** Omit actions that cannot legally run right now; omitting a handle removes invalid moves from the agent's action space. When a call fails validation, return a crisp refusal naming the exact invariant (`"source must define mainImage"`, `"speed must be 0..300"`).
 - **No chat/handoff ceremony:** Never create *"submit for review"* or *"send to agent"* actions — discussion belongs in the harness chat, using copied resource URIs from `<Header.Copy />`.
-- **Offer only actions valid right now:** Omitting an action from a view *is* the rule; unoffered calls are refused automatically.
 
 ## 2. Surface structure
 
