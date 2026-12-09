@@ -73,8 +73,15 @@ function SurfaceHost({ Page }: { Page: ComponentType }) {
     [embedded]
   )
 
-  // Live SSE connection to this surface's own `/_/events` endpoint (proxied under `/_s/<name>/_/events`).
+  // Standalone mode connects directly to this surface's `/_/events` SSE stream. When embedded inside the Shell
+  // iframe, the Shell's single SSE stream forwards `change` messages over postMessage so open tabs never exhaust
+  // Chromium's 6-connection-per-origin HTTP/1.1 pool.
   useEffect(() => {
+    if (embedded) {
+      up.current = true
+
+      return
+    }
     const source = new EventSource(`${base}/_/events`)
     let first = true
 
@@ -92,9 +99,9 @@ function SurfaceHost({ Page }: { Page: ComponentType }) {
     }
 
     return () => source.close()
-  }, [base, caches, listeners])
+  }, [base, caches, embedded, listeners])
 
-  // Receive live theme, conventions, route, active state, and confirmation results from the parent Shell.
+  // Receive live theme, conventions, route, active state, change ticks, and confirmation results from the parent Shell.
   useEffect(() => {
     if (!embedded) return
     const onMessage = (event: MessageEvent) => {
@@ -108,6 +115,10 @@ function SurfaceHost({ Page }: { Page: ComponentType }) {
         setActive(msg.active)
         setAppearance(msg.appearance)
         setConventions(msg.conventions)
+      } else if (msg.kind === "change") {
+        up.current = true
+        caches.changed()
+        for (const fn of listeners) fn()
       } else if (msg.kind === "confirm-result") {
         const resolve = pendingConfirms.current.get(msg.requestId)
 

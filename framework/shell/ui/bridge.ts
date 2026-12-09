@@ -27,6 +27,10 @@ export type ParentMessage =
     }
   | {
       babaBridge: typeof BRIDGE_VERSION
+      kind: "change"
+    }
+  | {
+      babaBridge: typeof BRIDGE_VERSION
       kind: "confirm-result"
       requestId: string
       confirmed: boolean

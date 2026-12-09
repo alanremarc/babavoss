@@ -1,7 +1,7 @@
 // Same-origin iframe host for a process-isolated surface tab inside the Shell.
 // Keeps the iframe invisible until its first hydrated, themed frame signals `ready`, then reveals the entire surface
 // at once (zero loading screens, zero partial paint flashes). Stays mounted across tab switches for instant swaps.
-import { useCallback, useEffect, useRef, useState } from "react"
+import { useCallback, useContext, useEffect, useRef, useState } from "react"
 import type { SupervisedStatus } from "../../core/index.ts"
 import { cn } from "../../kit/cn.ts"
 import type { InspectorSnapshot } from "../../kit/inspector.ts"
@@ -9,6 +9,7 @@ import type { Conventions } from "../src/conventions.ts"
 import { BRIDGE_VERSION, isChildMessage, type BridgeAppearance, type ParentMessage } from "./bridge.ts"
 import type { ConfirmOptions } from "./modals.ts"
 import type { NotificationInput } from "./notifications.ts"
+import { ChangesContext } from "./tab.tsx"
 import { TabBroken } from "./tabs.tsx"
 
 export type ForwardedShortcut = {
@@ -59,6 +60,7 @@ export function IframeTab({
   onFrameRef?: (el: HTMLIFrameElement | null) => void
   onInspectors?: (widgets: InspectorSnapshot[]) => void
 }) {
+  const changes = useContext(ChangesContext)
   const frameRef = useRef<HTMLIFrameElement>(null)
   const initialRoute = useRef(route)
   const fallbackTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
@@ -143,6 +145,17 @@ export function IframeTab({
   useEffect(() => {
     pushSync()
   }, [address, surface, route, active, appearance, conventions])
+
+  // Forward Shell SSE changes to the embedded iframe over postMessage (1 SSE per Shell window, never per iframe).
+  useEffect(
+    () =>
+      changes.subscribe(() => {
+        const msg: ParentMessage = { babaBridge: BRIDGE_VERSION, kind: "change" }
+
+        frameRef.current?.contentWindow?.postMessage(msg, window.location.origin)
+      }),
+    [changes]
+  )
 
   useEffect(() => {
     const onMessage = (event: MessageEvent) => {

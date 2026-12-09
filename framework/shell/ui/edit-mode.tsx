@@ -307,6 +307,7 @@ export function EditModeShell({
   useEffect(() => {
     setRenaming(false)
     setNameDraft(surface)
+    setChecks(undefined)
   }, [surface])
 
   const commitRename = async () => {
@@ -417,6 +418,7 @@ export function EditModeShell({
         const res = await fetch(`/_/checks/${encodeURIComponent(surface)}`, {
           method: force ? "POST" : "GET",
           headers: { accept: "application/json" },
+          signal: AbortSignal.timeout(20_000),
         })
         const data = (await res.json()) as SurfaceChecks & { error?: string }
 
