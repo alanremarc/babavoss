@@ -5,6 +5,7 @@
   "type": "module",
   "baba": {
     "description": "Show this worktree's HTML canvases in a tab and prepare visual previews. Use when showing a diagram or examining a canvas.",
+    "icon": "layout-template",
     "serve": "bun src/serve.ts"
   }
 }

@@ -5,7 +5,7 @@ import type { Handle } from "../../core/index.ts"
 import { MARK, type Mark } from "./rail.ts"
 
 /** A surface as / lists it: one that loads, with what it is for and how to open it; or one whose code does not load, with why. */
-export type SurfaceEntry = { name: string; description?: string; open?: Handle; broken?: string }
+export type SurfaceEntry = { name: string; description?: string; icon?: string; open?: Handle; broken?: string }
 
 /** A surface's display name: capitalised words from its kebab-case directory name. */
 export const named = (name: string): string =>

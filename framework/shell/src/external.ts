@@ -125,6 +125,7 @@ export function createExternalBridge(options: ExternalBridgeOptions): {
 
     return surface<{ rev: number }, { kind: "sync"; rev: number }, { kind: "watch" }>({
       description: spec.description,
+      ...(spec.icon && { icon: spec.icon }),
       init: () => ({ rev: 0 }),
       restore: () => ({ rev: 0 }),
       start: () => [{ kind: "watch" }],

@@ -825,7 +825,14 @@ export function shell(
         const { title, ...all } = home
         const { show: _, ...rest } = all
         const tabs = (home.tabs as View[]).map((row, i) => ({ ...row, ...said(model.tabs[i]!) }))
-        const root = { title, ...(person ? rest : all), tabs }
+        const surfacesList = person
+          ? (home.surfaces as View[]).map((row) => {
+              const icon = typeof row.name === "string" ? held.get(row.name)?.icon : undefined
+
+              return icon ? { ...row, icon } : row
+            })
+          : home.surfaces
+        const root = { title, ...(person ? rest : all), surfaces: surfacesList, tabs }
 
         // A tab's detail stays marked only in the agent's present, which counts it; the person reads it as it is.
         return person ? revealed(root) : root

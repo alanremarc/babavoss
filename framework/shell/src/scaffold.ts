@@ -97,6 +97,7 @@ export function createCleanSurface(
       ...(options.babavossSpec && { dependencies: { babavoss: options.babavossSpec } }),
       baba: {
         description: desc,
+        icon: "box",
         serve: "bun src/serve.ts",
       },
     })

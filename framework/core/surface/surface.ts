@@ -33,6 +33,8 @@ export type Update<M, C> = { model: M; commands?: C[]; notices?: Notice[]; quiet
 
 export interface Surface<M, E extends { kind: string }, C> {
   description: string
+  /** Optional Lucide icon name (kebab-case, e.g. `"layout-template"`) shown in the shell rail and launcher. */
+  icon?: string
   /** The first model, when nothing was kept. */
   init(): M
   /** The model from what was kept, validated or migrated; it throws when the saved state is unusable. The saved value as is by default. */

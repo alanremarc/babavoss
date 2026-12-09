@@ -24,6 +24,7 @@ import { ChangesContext, ConventionsContext, Ready, ServicesContext, TabProvider
 import { boot, booted, servedAs } from "./boot.ts"
 import { Overlay, PointedAlert, RefusedAlert, StatusAlert, useSaid, type Connected } from "./connection.tsx"
 import { EditModeShell, type PreviewOverrides } from "./edit-mode.tsx"
+import { iconFor } from "./icons.tsx"
 import { IframeTab, type ForwardedShortcut } from "./iframe-tab.tsx"
 import { cachesBy } from "./live.ts"
 import { enqueueModal, settleFrontModal, type ConfirmOptions, type CustomModalOptions, type ModalEntry } from "./modals.ts"
@@ -601,6 +602,12 @@ export function Shell({ surfaces: project }: { surfaces: Registry }) {
     })
   }, [])
 
+  const surfaceIcons = useMemo(
+    () => Object.fromEntries((root?.surfaces ?? []).filter((s) => s.icon).map((s) => [s.name, s.icon!])),
+    [root?.surfaces]
+  )
+  const iconOf = (name: string) => icons[name] ?? iconFor(surfaceIcons[name])
+
   const tabs: Tab[] = ordered.map((row) => {
     const fresh = !!seen && !seen.has(row.at) && row.at !== active
     const sup = supervised[row.surface]
@@ -617,7 +624,7 @@ export function Shell({ surfaces: project }: { surfaces: Registry }) {
     return {
       row,
       label: row.title ?? `${named(row.surface)} ${row.n}`,
-      icon: icons[row.surface] ?? <span className="size-3.5 rounded-full bg-foreground/30" aria-hidden />,
+      icon: iconOf(row.surface),
       ...(mark && { mark }),
       why: standing(marks),
       fresh,
@@ -720,7 +727,7 @@ export function Shell({ surfaces: project }: { surfaces: Registry }) {
                       name: s.name,
                       label: named(s.name),
                       description: s.description ?? "",
-                      icon: icons[s.name],
+                      icon: iconOf(s.name),
                       ...(s.broken !== undefined && { broken: s.broken }),
                       ...(s.open && s.broken === undefined && { open: () => void open(s.open!) }),
                     }))}
