@@ -58,10 +58,10 @@ export function Desktop({ title, notice, surfaces, tabs, foot, autoFocus = true 
   }
 
   return (
-    <section aria-label="Home" className="flex min-h-0 flex-1 flex-col items-center overflow-auto px-4 pt-[min(18vh,140px)] pb-4 text-body">
+    <section aria-label="Home" className="flex min-h-0 flex-1 flex-col items-center overflow-auto px-4 py-4 text-body">
       <h1 className="sr-only">{title}</h1>
-      <div className="flex w-full max-w-sm flex-col gap-3">
-        <div className="flex items-center gap-2 rounded-full border border-border px-3.5 py-2 transition-colors focus-within:border-foreground/30">
+      <div className="my-auto flex w-full max-w-sm flex-col gap-2 py-4">
+        <div className="flex h-8 items-center gap-2 rounded-full bg-foreground/[0.055] pr-3 pl-2.5 transition-colors focus-within:bg-foreground/[0.08]">
           <SearchIcon aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
           <input
             ref={inputRef}
@@ -90,10 +90,10 @@ export function Desktop({ title, notice, surfaces, tabs, foot, autoFocus = true 
             </button>
           )}
         </div>
-        {notice && <p className="px-3.5 text-meta text-muted-foreground">{notice}</p>}
-        <ul id="home-surface-list" role="listbox" aria-label="Surfaces" className="flex max-h-[min(54vh,380px)] flex-col gap-0.5 overflow-y-auto">
+        {notice && <p className="px-2.5 text-meta text-muted-foreground">{notice}</p>}
+        <ul id="home-surface-list" role="listbox" aria-label="Surfaces" className="flex max-h-[min(54vh,360px)] flex-col gap-px overflow-y-auto">
           {items.length === 0 ? (
-            <li className="px-3.5 py-6 text-center text-meta text-muted-foreground">
+            <li className="px-2.5 py-5 text-center text-meta text-muted-foreground">
               {query.trim() ? `No surfaces matching “${query.trim()}”` : "No surfaces available"}
             </li>
           ) : (
@@ -121,7 +121,7 @@ export function Desktop({ title, notice, surfaces, tabs, foot, autoFocus = true 
                     }}
                     onClick={() => click?.()}
                     className={cn(
-                      "flex w-full cursor-pointer items-center gap-2.5 rounded-full px-3.5 py-1.5 text-left transition-colors outline-none disabled:cursor-default disabled:opacity-45",
+                      "flex h-7 w-full cursor-pointer items-center gap-2 rounded-full pr-3 pl-2.5 text-left transition-colors outline-none disabled:cursor-default disabled:opacity-45",
                       isActive ? "bg-foreground/8 text-foreground" : "text-foreground/85 hover:bg-foreground/5 hover:text-foreground"
                     )}
                   >
@@ -129,9 +129,9 @@ export function Desktop({ title, notice, surfaces, tabs, foot, autoFocus = true 
                       {surface.icon ?? <BoxIcon aria-hidden />}
                       {mark && <span aria-hidden data-mark={mark} className={cn("absolute -top-0.5 -right-0.5 rounded-full ring-2 ring-background", MARK[mark])} />}
                     </span>
-                    <span className="min-w-0 flex-1 truncate">{surface.label}</span>
+                    <span className="min-w-0 flex-1 truncate leading-none">{surface.label}</span>
                     {status && (
-                      <span className={cn("shrink-0 text-meta", broken ? "text-destructive" : "text-muted-foreground")}>
+                      <span className={cn("shrink-0 text-meta leading-none", broken ? "text-destructive" : "text-muted-foreground")}>
                         {status}
                       </span>
                     )}
@@ -145,7 +145,7 @@ export function Desktop({ title, notice, surfaces, tabs, foot, autoFocus = true 
           )}
         </ul>
       </div>
-      <div className="mt-auto pt-8">{foot}</div>
+      <div className="pt-2">{foot}</div>
     </section>
   )
 }
