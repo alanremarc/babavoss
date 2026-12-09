@@ -6,6 +6,7 @@ import { CheckIcon, ChevronRightIcon, CopyIcon, FileIcon, FolderIcon, FolderOpen
 import { cn } from "../cn.ts"
 import { Button } from "../components/button.tsx"
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "../components/resizable.tsx"
+import { Tooltip, TooltipContent, TooltipTrigger } from "../components/tooltip.tsx"
 import { readPref, writePref } from "../prefs.ts"
 
 const muted = "text-muted-foreground"
@@ -68,7 +69,7 @@ export function WorkbenchToolbar({ label, children }: { label: string; children:
 /** Pushes what follows it in a toolbar to the far end. */
 export const WorkbenchSpacer = () => <div className="flex-1" />
 
-/** One choice among a few, shown side by side: a view, a lens. */
+/** One choice among a few, shown side by side: a view, a lens. Passing `icon` renders compact icon toggles with tooltips. */
 export function WorkbenchSegments<T extends string>({
   label,
   options,
@@ -76,24 +77,40 @@ export function WorkbenchSegments<T extends string>({
   set,
 }: {
   label: string
-  options: { id: T; label: string }[]
+  options: { id: T; label: string; icon?: ReactNode }[]
   value: T
   set: (value: T) => void
 }) {
   return (
     <div role="radiogroup" aria-label={label} className="flex h-row shrink-0 rounded-md bg-foreground/5 p-0.5">
-      {options.map((o) => (
-        <button
-          key={o.id}
-          type="button"
-          role="radio"
-          aria-checked={value === o.id}
-          className={`flex-1 rounded-[5px] px-2 text-meta ${ring} ${value === o.id ? "bg-background text-foreground shadow-xs" : `${muted} hover:text-foreground`}`}
-          onClick={() => set(o.id)}
-        >
-          {o.label}
-        </button>
-      ))}
+      {options.map((o) => {
+        const button = (
+          <button
+            key={o.id}
+            type="button"
+            role="radio"
+            aria-checked={value === o.id}
+            aria-label={o.icon ? o.label : undefined}
+            className={cn(
+              `inline-flex items-center justify-center rounded-[5px] text-meta ${ring}`,
+              o.icon ? "w-6 px-0 [&_svg]:size-glyph" : "flex-1 px-2",
+              value === o.id ? "bg-background text-foreground shadow-xs" : `${muted} hover:text-foreground`,
+            )}
+            onClick={() => set(o.id)}
+          >
+            {o.icon ?? o.label}
+          </button>
+        )
+
+        if (!o.icon) return button
+
+        return (
+          <Tooltip key={o.id}>
+            <TooltipTrigger asChild>{button}</TooltipTrigger>
+            <TooltipContent>{o.label}</TooltipContent>
+          </Tooltip>
+        )
+      })}
     </div>
   )
 }
@@ -183,32 +200,38 @@ export function WorkbenchAddress({ uri, className }: { uri: string; className?: 
     }
   }
 
+  const tip = state === "confirm" ? "Click again to copy" : state === "copied" ? "Copied" : "Copy address"
+
   return (
-    <button
-      type="button"
-      title={state === "confirm" ? "Click again to copy" : state === "copied" ? "Copied" : "Copy address"}
-      aria-label={state === "confirm" ? "Confirm copy address" : state === "copied" ? "Copied address" : "Copy address"}
-      onClick={click}
-      onBlur={() => state === "confirm" && disarm()}
-      onKeyDown={(event) => {
-        if (event.key === "Escape" && state === "confirm") {
-          event.stopPropagation()
-          disarm()
-        }
-      }}
-      className={cn(
-        `inline-flex h-row shrink-0 items-center justify-center rounded-md text-meta transition-all ${ring}`,
-        state === "confirm"
-          ? "gap-1 bg-foreground/[0.08] px-2 font-medium text-foreground"
-          : state === "copied"
-            ? "w-row bg-foreground/[0.06] text-foreground"
-            : `w-row ${muted} hover:bg-muted hover:text-foreground`,
-        className,
-      )}
-    >
-      {state === "copied" ? <CheckIcon aria-hidden className="size-glyph shrink-0" /> : <CopyIcon aria-hidden className="size-glyph shrink-0" />}
-      {state === "confirm" && <span>Copy?</span>}
-    </button>
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <button
+          type="button"
+          aria-label={state === "confirm" ? "Confirm copy address" : state === "copied" ? "Copied address" : "Copy address"}
+          onClick={click}
+          onBlur={() => state === "confirm" && disarm()}
+          onKeyDown={(event) => {
+            if (event.key === "Escape" && state === "confirm") {
+              event.stopPropagation()
+              disarm()
+            }
+          }}
+          className={cn(
+            `inline-flex h-row shrink-0 items-center justify-center rounded-md text-meta transition-all ${ring}`,
+            state === "confirm"
+              ? "gap-1 bg-foreground/[0.08] px-2 font-medium text-foreground"
+              : state === "copied"
+                ? "w-row bg-foreground/[0.06] text-foreground"
+                : `w-row ${muted} hover:bg-muted hover:text-foreground`,
+            className,
+          )}
+        >
+          {state === "copied" ? <CheckIcon aria-hidden className="size-glyph shrink-0" /> : <CopyIcon aria-hidden className="size-glyph shrink-0" />}
+          {state === "confirm" && <span>Copy?</span>}
+        </button>
+      </TooltipTrigger>
+      <TooltipContent>{tip}</TooltipContent>
+    </Tooltip>
   )
 }
 
@@ -321,17 +344,16 @@ export function WorkbenchSplit({
   const docked = hasSidebar && !narrow && open
   const drawer = hasSidebar && narrow && open
   const ToggleIcon = side === "right" ? PanelRightIcon : PanelLeftIcon
+  const toggleLabel = open ? "Hide sidebar" : "Show sidebar"
   const toggleButton = (
-    <Button
-      variant="ghost"
-      size="icon-sm"
-      aria-pressed={open}
-      aria-label={open ? "Hide sidebar" : "Show sidebar"}
-      title={open ? "Hide sidebar" : "Show sidebar"}
-      onClick={onToggle}
-    >
-      <ToggleIcon />
-    </Button>
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <Button variant="ghost" size="icon-sm" aria-pressed={open} aria-label={toggleLabel} onClick={onToggle}>
+          <ToggleIcon />
+        </Button>
+      </TooltipTrigger>
+      <TooltipContent>{toggleLabel}</TooltipContent>
+    </Tooltip>
   )
   const sidebarPanel = (
     <nav aria-label={sidebarLabel} className="flex h-full min-h-0 flex-col bg-sidebar">

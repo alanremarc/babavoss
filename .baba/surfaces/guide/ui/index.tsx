@@ -1,7 +1,7 @@
 // The Design Guide tab: screen layout recipes in an FS-tree sidebar, with a live interactive preview and concise
 // anatomy/rules view for the selected recipe.
 import { useState, type ComponentType } from "react"
-import { LayoutPanelLeftIcon, SwatchBookIcon } from "lucide-react"
+import { BookOpenIcon, EyeIcon, LayoutPanelLeftIcon, SwatchBookIcon } from "lucide-react"
 import {
   WorkbenchAddress,
   WorkbenchPage,
@@ -101,8 +101,8 @@ export default function Guide() {
           <WorkbenchSegments
             label="Recipe view"
             options={[
-              { id: "preview", label: "Preview" },
-              { id: "spec", label: "Spec" },
+              { id: "preview", label: "Interactive preview", icon: <EyeIcon aria-hidden /> },
+              { id: "spec", label: "Recipe spec", icon: <BookOpenIcon aria-hidden /> },
             ]}
             value={lens}
             set={setLens}

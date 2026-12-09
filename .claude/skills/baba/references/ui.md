@@ -124,7 +124,7 @@ Solve every UI control with `babavoss/kit/index.ts` (bundled shadcn primitives: 
 - **Kit type scale only:** `text-large` (titles), `text-body` (primary content), `text-meta` (secondary labels, URIs, timestamps), `text-badge` (micro tags) — always `rem`, never literal `px`.
 - **Differentiate by contrast, not size:** Use `text-foreground` vs. `text-muted-foreground` and `font-medium` instead of oversized headings or heavy chrome.
 - **Tabular numbers:** Always apply `font-mono tabular-nums` to counts, slider values, timings, line numbers, and coordinates so live updates never jitter.
-- **Compact chrome, generous content:** Keep toolbars and rows tight (`h-bar`, `h-row`, `gap-1.5`–`gap-2`, 1–2 word labels, `min-w-0 truncate`), giving visual breathing room to the primary artifact instead.
+- **Compact chrome, Lucide icons with tooltips:** Keep toolbars and rows tight (`h-bar`, `h-row`, `gap-1.5`–`gap-2`, `min-w-0 truncate`). Prefer crisp `lucide-react` icon buttons and icon-mode `WorkbenchSegments` (`{ id, label, icon }`) paired with `Tooltip` over verbose text buttons, giving visual breathing room to the primary artifact instead.
 
 ### 5. Conventions & scoped styles
 - Honor `useConventions()` (`motion`, `scale`, `side`, `rail`, `mode`) and CSS variants (`motion-safe:`, `motion-reduce:`, `side-left:`, `side-right:`, `dark:`). Pause/freeze animated shaders and transitions when `motion === "reduced"`.

@@ -1,7 +1,7 @@
 // Interactive live specimen of the Sidebar & Content screen recipe: lets the person test wide resizable split vs.
 // narrow overlay drawer, left vs. right sidebar placement (with pinned toggle), FS-tree navigation, and 2-click copy.
 import { useState } from "react"
-import { FileCode2Icon, FileTextIcon } from "lucide-react"
+import { FileCode2Icon, FileTextIcon, FrameIcon, MonitorIcon, PanelLeftIcon, PanelRightIcon, SmartphoneIcon } from "lucide-react"
 import {
   cn,
   WorkbenchAddress,
@@ -125,8 +125,8 @@ export function SidebarContentRecipe() {
           <WorkbenchSegments
             label="Preview width"
             options={[
-              { id: "wide", label: "Wide" },
-              { id: "narrow", label: "Narrow" },
+              { id: "wide", label: "Wide viewport", icon: <MonitorIcon aria-hidden /> },
+              { id: "narrow", label: "Narrow sidekick", icon: <SmartphoneIcon aria-hidden /> },
             ]}
             value={viewport}
             set={setViewport}
@@ -135,8 +135,8 @@ export function SidebarContentRecipe() {
           <WorkbenchSegments
             label="Preview sidebar side"
             options={[
-              { id: "left", label: "Left" },
-              { id: "right", label: "Right" },
+              { id: "left", label: "Sidebar on left", icon: <PanelLeftIcon aria-hidden /> },
+              { id: "right", label: "Sidebar on right", icon: <PanelRightIcon aria-hidden /> },
             ]}
             value={side}
             set={setSide}
@@ -176,8 +176,8 @@ export function SidebarContentRecipe() {
                 <WorkbenchSegments
                   label="Content mode"
                   options={[
-                    { id: "doc", label: "Document" },
-                    { id: "stage", label: "Stage" },
+                    { id: "doc", label: "Document view", icon: <FileTextIcon aria-hidden /> },
+                    { id: "stage", label: "Stage view", icon: <FrameIcon aria-hidden /> },
                   ]}
                   value={lens}
                   set={setLens}
