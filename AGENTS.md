@@ -15,17 +15,13 @@ A TypeScript framework for surfaces an agent works on. A surface is a tool the a
 Use the `canvas` skill to show diagrams and explanations in `.baba/surfaces/canvas`. Put shared HTML canvases in `canvases/` and worktree-only canvases in `.local/canvases/`.
 
 - Enter `orchestration-mode` only when the person explicitly invokes it. Its skill covers worker worktrees, reports, and integration. The repository's checks and pull request rules still apply.
-- Lab's Queue is an evaluation fixture. Keep it with the campaigns that depend on it.
 
 ## Layout
 
 ```text
 package.json                the package babavoss, at the repository's root, where a git dependency finds it
 bin/baba.ts                 the package's command: init, which is given the harnesses to set up, new, start, provision, hook
-framework/core/             the framework's layers; bv/ holds bv and the door; harness/ the adapters, one per harness, each the only code that
-                            knows it: set up (provision, withdraw), hooks (its input and output), run; harness/setup.ts the one way a harness
-                            is set up, a skill file and baba's hooks in the harness's own project file, the person's file copied first and
-                            written whole; provision.ts, config.ts, hook.ts, update.ts
+framework/core/             the framework's layers; bv/ holds bv and the door; provision.ts, config.ts, update.ts
 framework/shell/            the shell, the root of a .baba/, laid out as a surface: src/surface.ts its surface, a function of the project's
                             surfaces; ui/ its whole page, the tabs, home, the shortcuts and the tab hooks; scripts/open.ts its door,
                             which finds, generates and follows .baba/; src/hosting.ts and scripts/build.ts host and build any root's page;
@@ -46,8 +42,6 @@ docs/DESIGN.md              the design
 site/                       babavoss.org as it is served, no build: index.html, the page; llms.txt, what an agent asked to install follows;
                             the Site workflow publishes it
 .baba/                      this repository's own surfaces: its framework is the checkout, linked by its postinstall, not a release
-.baba/surfaces/lab/eval/    the eval: a campaign of tasks run by headless agents on variants, checkouts, of a fixture surface; tokens and
-                            what the agent did, tabled; eval.ts is its command, --dry plays scripts through the fake harness for free
 .claude/  .agents/  .codex/ provisioned from .baba/, each harness the same way: baba's skill in .claude/skills/baba and .agents/skills/baba,
                             and the framework's hook among this repository's own in .claude/settings.json, .codex/hooks.json and .agents/hooks.json
 .codex/config.toml          the shell sandbox with loopback open, so a command reaches its runtime

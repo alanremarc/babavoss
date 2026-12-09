@@ -14,7 +14,7 @@
   },
   "scripts": {
     "spec": "bun test --parallel --timeout=30000",
-    "spec:whole": "bun test --parallel --timeout=30000 --path-ignore-patterns='template/**' --path-ignore-patterns='**/eval/fresh/**' --path-ignore-patterns='spec/surfaces.spec.ts' . ./.baba/surfaces"
+    "spec:whole": "bun test --parallel --timeout=30000 --path-ignore-patterns='template/**' --path-ignore-patterns='spec/surfaces.spec.ts' . ./.baba/surfaces"
   },
   "bin": {
     "baba": "./bin/baba.ts",
