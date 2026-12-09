@@ -1,13 +1,13 @@
-// Home: what a click on + shows, and the page where no tab is open. A centered command palette with a focused search
-// box and one row per surface (icon, name, concise summary, and open/broken state), supporting ArrowUp/ArrowDown/Enter
-// navigation. At the foot, one muted line: the root and its version, the session, and a later release where one is out.
+// Home: what a click on + shows, and the page where no tab is open. A minimal centered command palette with no card
+// background: a pill-shaped focused search box and one-line pill rows per surface (small icon, label, open/broken state),
+// with ArrowUp/ArrowDown/Enter navigation. At the foot, one muted line: root, version, session, and updates.
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react"
 import { BoxIcon, CornerDownLeftIcon, SearchIcon, XIcon } from "lucide-react"
 import { cn } from "../../kit/cn.ts"
-import { filterIcons, iconsOf, openOf, stepEnabled, summaryOf, type HomeProps } from "./home.ts"
+import { filterIcons, iconsOf, openOf, stepEnabled, type HomeProps } from "./home.ts"
 import { MARK } from "./rail.ts"
 
-/** Centered command-palette launcher for opening or jumping to project surfaces. */
+/** Minimal centered command-palette launcher for opening or jumping to project surfaces. */
 export function Desktop({ title, notice, surfaces, tabs, foot, autoFocus = true }: HomeProps) {
   const [query, setQuery] = useState("")
   const [selected, setSelected] = useState(0)
@@ -58,11 +58,11 @@ export function Desktop({ title, notice, surfaces, tabs, foot, autoFocus = true 
   }
 
   return (
-    <section aria-label="Home" className="flex min-h-0 flex-1 flex-col items-center overflow-auto px-4 pt-[min(14vh,112px)] pb-4 text-body">
+    <section aria-label="Home" className="flex min-h-0 flex-1 flex-col items-center overflow-auto px-4 pt-[min(18vh,140px)] pb-4 text-body">
       <h1 className="sr-only">{title}</h1>
-      <div className="w-full max-w-lg overflow-hidden rounded-xl border border-border bg-popover text-popover-foreground shadow-sm">
-        <div className="flex items-center gap-2.5 border-b border-border px-3.5 py-2.5">
-          <SearchIcon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+      <div className="flex w-full max-w-sm flex-col gap-3">
+        <div className="flex items-center gap-2 rounded-full border border-border px-3.5 py-2 transition-colors focus-within:border-foreground/30">
+          <SearchIcon aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
           <input
             ref={inputRef}
             type="text"
@@ -74,7 +74,7 @@ export function Desktop({ title, notice, surfaces, tabs, foot, autoFocus = true 
             aria-autocomplete="list"
             aria-controls="home-surface-list"
             aria-activedescendant={active >= 0 ? `home-surface-${items[active]!.surface.name}` : undefined}
-            className="min-w-0 flex-1 bg-transparent text-large text-foreground placeholder:text-muted-foreground focus:outline-none"
+            className="min-w-0 flex-1 bg-transparent text-body text-foreground placeholder:text-muted-foreground focus:outline-none"
           />
           {query && (
             <button
@@ -84,18 +84,16 @@ export function Desktop({ title, notice, surfaces, tabs, foot, autoFocus = true 
                 setQuery("")
                 inputRef.current?.focus()
               }}
-              className="grid size-5 shrink-0 cursor-pointer place-items-center rounded text-muted-foreground hover:bg-foreground/8 hover:text-foreground"
+              className="grid size-4 shrink-0 cursor-pointer place-items-center rounded-full text-muted-foreground hover:bg-foreground/8 hover:text-foreground"
             >
-              <XIcon aria-hidden className="size-3.5" />
+              <XIcon aria-hidden className="size-3" />
             </button>
           )}
         </div>
-        {notice && (
-          <p className="border-b border-border bg-muted/40 px-3.5 py-2.5 text-meta text-muted-foreground">{notice}</p>
-        )}
-        <ul id="home-surface-list" role="listbox" aria-label="Surfaces" className="max-h-[min(56vh,420px)] overflow-y-auto p-1.5">
+        {notice && <p className="px-3.5 text-meta text-muted-foreground">{notice}</p>}
+        <ul id="home-surface-list" role="listbox" aria-label="Surfaces" className="flex max-h-[min(54vh,380px)] flex-col gap-0.5 overflow-y-auto">
           {items.length === 0 ? (
-            <li className="px-3 py-8 text-center text-meta text-muted-foreground">
+            <li className="px-3.5 py-6 text-center text-meta text-muted-foreground">
               {query.trim() ? `No surfaces matching “${query.trim()}”` : "No surfaces available"}
             </li>
           ) : (
@@ -103,7 +101,6 @@ export function Desktop({ title, notice, surfaces, tabs, foot, autoFocus = true 
               const click = mine[0]?.go ?? surface.open
               const broken = surface.broken !== undefined
               const status = broken ? "Does not load" : openOf(mine.length)
-              const summary = broken ? surface.broken : summaryOf(surface.description)
               const isActive = index === active
 
               return (
@@ -124,34 +121,22 @@ export function Desktop({ title, notice, surfaces, tabs, foot, autoFocus = true 
                     }}
                     onClick={() => click?.()}
                     className={cn(
-                      "flex w-full cursor-pointer items-center gap-3 rounded-lg px-2.5 py-2 text-left transition-colors outline-none disabled:cursor-default disabled:opacity-50",
-                      isActive ? "bg-accent text-accent-foreground" : "hover:bg-accent/60"
+                      "flex w-full cursor-pointer items-center gap-2.5 rounded-full px-3.5 py-1.5 text-left transition-colors outline-none disabled:cursor-default disabled:opacity-45",
+                      isActive ? "bg-foreground/8 text-foreground" : "text-foreground/85 hover:bg-foreground/5 hover:text-foreground"
                     )}
                   >
-                    <span className="relative grid size-8 shrink-0 place-items-center rounded-md bg-foreground/6 text-foreground ring-1 ring-foreground/8 [&_svg]:size-4">
+                    <span className="relative grid size-3.5 shrink-0 place-items-center text-muted-foreground [&_svg]:size-3.5">
                       {surface.icon ?? <BoxIcon aria-hidden />}
-                      {mark && <span aria-hidden data-mark={mark} className={cn("absolute -top-0.5 -right-0.5 rounded-full ring-2 ring-popover", MARK[mark])} />}
+                      {mark && <span aria-hidden data-mark={mark} className={cn("absolute -top-0.5 -right-0.5 rounded-full ring-2 ring-background", MARK[mark])} />}
                     </span>
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate font-medium text-foreground">{surface.label}</span>
-                      {summary && (
-                        <span className={cn("block truncate text-meta", broken ? "text-destructive" : "text-muted-foreground")}>
-                          {summary}
-                        </span>
-                      )}
-                    </span>
+                    <span className="min-w-0 flex-1 truncate">{surface.label}</span>
                     {status && (
-                      <span
-                        className={cn(
-                          "shrink-0 rounded-md px-1.5 py-0.5 text-meta",
-                          broken ? "text-destructive" : "bg-foreground/6 text-muted-foreground"
-                        )}
-                      >
+                      <span className={cn("shrink-0 text-meta", broken ? "text-destructive" : "text-muted-foreground")}>
                         {status}
                       </span>
                     )}
                     {isActive && click && (
-                      <CornerDownLeftIcon aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
+                      <CornerDownLeftIcon aria-hidden className="size-3 shrink-0 text-muted-foreground/70" />
                     )}
                   </button>
                 </li>

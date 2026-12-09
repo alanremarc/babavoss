@@ -1,7 +1,7 @@
-// Home, the shell's command-palette page at / and where no tab is open: surface rows, open tabs, broken marks,
-// description summaries, search filtering, and keyboard stepping across openable entries.
+// Home, the shell's minimal command-palette page at / and where no tab is open: one-line surface rows, open tabs,
+// broken marks, search filtering, and keyboard stepping across openable entries.
 import { describe, expect, it } from "bun:test"
-import { filterIcons, iconsOf, named, openOf, stepEnabled, summaryOf } from "../../framework/shell/ui/home.ts"
+import { filterIcons, iconsOf, named, openOf, stepEnabled } from "../../framework/shell/ui/home.ts"
 import { HOME, placeOf } from "../../framework/shell/ui/pointing.ts"
 
 describe("home", () => {
@@ -29,10 +29,7 @@ describe("home", () => {
     expect([named("design-guide"), named("notes")]).toEqual(["Design Guide", "Notes"])
   })
 
-  it("strips the agent-routing Use when clause for palette summaries and filters across name, label, and description", () => {
-    expect(summaryOf("Track the session's work as issues. Use when work is asked for.")).toBe("Track the session's work as issues.")
-    expect(summaryOf("Plain summary.")).toBe("Plain summary.")
-
+  it("filters across name, label, and description", () => {
     const items = iconsOf(
       [
         { name: "queue", label: "Queue", description: "Track issues. Use when work is asked for." },

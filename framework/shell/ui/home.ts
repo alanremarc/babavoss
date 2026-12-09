@@ -1,5 +1,5 @@
-// What home offers, worked out without a page: a command palette listing every surface with its open tabs and broken
-// mark, instant text filtering, human-facing summaries, and keyboard stepping across openable rows.
+// What home offers, worked out without a page: a minimal command palette listing every surface with its open tabs and
+// broken mark, instant text filtering, and keyboard stepping across openable rows.
 import type { ReactNode } from "react"
 import type { Handle } from "../../core/index.ts"
 import { MARK, type Mark } from "./rail.ts"
@@ -45,10 +45,6 @@ export function iconsOf<S extends { name: string }, T extends { surface: string;
 
 /** What an entry says beside its name: Open, or how many tabs; nothing where none is open. */
 export const openOf = (tabs: number): string | undefined => (tabs === 0 ? undefined : tabs === 1 ? "Open" : `${tabs} tabs`)
-
-/** Human-facing summary of a surface description, stripping the trailing agent-routing "Use when …" clause. */
-export const summaryOf = (description: string): string =>
-  description.replace(/\s+Use when\b[\s\S]*$/i, "").trim()
 
 /** Filters launcher items case-insensitively across surface name, label, and description. */
 export function filterIcons<S extends { name: string; label: string; description: string }, T>(items: readonly Icon<S, T>[], query: string): Icon<S, T>[] {
