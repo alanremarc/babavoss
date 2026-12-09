@@ -11,12 +11,12 @@ afterEach(cleanup)
 
 describe("the program door", () => {
   it("names the call's header as the runtime does", () => expect(CALL_ID_HEADER).toBe(callIdHeader))
-  it("sums calls up: the same change once, its places together, past ten elided; each refusal with its inputs; latest steering line once", () => {
+  it("sums calls up: the same change once, its places together, past ten elided; each refusal with its inputs; latest gen line once", () => {
     const calls = Array.from({ length: 12 }, (_, i) => ({
       path: `/queue/issues/${i + 3}`,
       handle: "note",
       args: { text: "x" },
-      changed: `+ note: "x"\nbaba: you hold /queue (${i + 1} ${i === 0 ? "edit" : "edits"}) — run \`baba done /queue\` when finished`,
+      changed: `+ note: "x"\ngen: ${i + 2}`,
     }))
 
     expect(summed([...calls, { path: "/queue/issues/20", handle: "note", args: { text: "a long note, said in more words than forty" }, refused: "refused: issue 20 is done" }], true)).toBe(
@@ -25,7 +25,7 @@ describe("the program door", () => {
         '/queue/issues/{3,4,5,6,7,8,9,10,…} note ×12: + note: "x"',
         'refused: /queue/issues/20 note text="a long note, said in more words than fo…": issue 20 is done',
         "the refusal ended the program: no call after it was made",
-        "baba: you hold /queue (12 edits) — run `baba done /queue` when finished",
+        "gen: 13",
       ].join("\n"),
     )
     expect(summed([{ path: "/a", handle: "go", args: {}, changed: "" }, { path: "/b/c", handle: "go", args: {}, changed: "" }])).toBe("2 calls done\n/a /b/c go ×2: nothing changed")
@@ -51,6 +51,7 @@ describe("the program door", () => {
     s.open()
 
     const program = `
+      await read("/")
       for (const text of ["a", "b", "c"]) await call("/", "add", { text })
       const view: { notes: { at: string; remind: { handle: string; args: object; inputs: object } }[] } = await read("notes")
       print(view.notes.length, view.notes[0].remind)
@@ -71,7 +72,7 @@ describe("the program door", () => {
 
     s.open()
 
-    const answer = s.run(["-e", "-"], client, 'await call("/", "add", { text: "a" })\nawait call("/", "add", { text: "" })\nawait call("/", "add", { text: "b" })')
+    const answer = s.run(["--gen", "1", "-e", "-"], client, 'await call("/", "add", { text: "a" })\nawait call("/", "add", { text: "" })\nawait call("/", "add", { text: "b" })')
 
     expect(answer.status).toBe(1)
     expect(answer.out).toContain('1 call done, 1 refused\n')
@@ -83,7 +84,7 @@ describe("the program door", () => {
 
     s.open()
 
-    const answer = s.run(["-e", "-"], client, 'for (const text of ["a", "", "b"]) await call("/", "add", { text }).catch((e) => print(e.message))')
+    const answer = s.run(["--gen", "1", "-e", "-"], client, 'for (const text of ["a", "", "b"]) await call("/", "add", { text }).catch((e) => print(e.message))')
 
     expect(answer.status).toBe(0)
     expect(answer.out).toStartWith("refused: / add: A note needs text\n2 calls done, 1 refused\n")
@@ -98,7 +99,7 @@ describe("the program door", () => {
 
     expect(split.status).toBe(2)
     expect(split.err).toContain("the program came as 2 words, not one: a quote inside it ended the shell's. Give it on standard input: demo -e - <<'EOF'")
-    expect(s.run(["-e", 'await call("/", "add", { text: "one" })']).out).toContain('1 call done\n/ add: notes.count: 0 → 1; latest: null → "one"; + action clear')
+    expect(s.run(["--gen", "1", "-e", 'await call("/", "add", { text: "one" })']).out).toContain('1 call done\n/ add: notes.count: 0 → 1; latest: null → "one"; + action clear')
     expect(s.run(["/", "add", "-e", "-"]).err).toContain("-e follows a path alone: demo / -e - <<'EOF' with the program")
     expect(s.run(["-e", `await call("/", "add", { text: "its })`]).err).toContain("a quote inside it may have ended the shell's")
   })
@@ -156,7 +157,7 @@ it("door works when bin cannot be written", () => {
 it("door takes a request", () => {
   const s = setup()
 
-  expect(s.run(["/", "add", "text=door"], s.entry).status).toBe(0)
+  expect(s.run(["--gen", "1", "/", "add", "text=door"], s.entry).status).toBe(0)
   expect(s.run(["/notes"]).out).toContain("door")
 })
 it("duplicates the framework's constants exactly", () => {

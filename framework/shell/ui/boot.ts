@@ -1,24 +1,22 @@
 // What the page was served with, read once before it first draws: the door's boot island (core/runtime/door.ts), the
-// change the stream counts from, the per-tab ownership snapshot, and the views the shell named for the page's path.
-import type { OwnerSnapshot } from "../../core/index.ts"
+// change the stream counts from, and the views the shell named for the page's path.
 import { BOOT_ID } from "../../core/runtime/boot.ts"
 
-export type Boot = { version?: number; owners: OwnerSnapshot; views: Record<string, unknown> }
+export type Boot = { version?: number; views: Record<string, unknown> }
 
 /** The island's text as the page's state: nothing where there is none or it does not read. */
 export function parseBoot(text: string | null | undefined): Boot {
   try {
     const value = JSON.parse(text ?? "") as Partial<Boot> | null
 
-    if (!value || typeof value !== "object") return { owners: {}, views: {} }
+    if (!value || typeof value !== "object") return { views: {} }
 
     return {
       ...(typeof value.version === "number" && { version: value.version }),
-      owners: value.owners && typeof value.owners === "object" ? value.owners : {},
       views: value.views && typeof value.views === "object" ? value.views : {},
     }
   } catch {
-    return { owners: {}, views: {} }
+    return { views: {} }
   }
 }
 

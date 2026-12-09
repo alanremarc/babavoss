@@ -43,8 +43,19 @@ export const whoOf = (cause: Cause | undefined, actor: string): string | undefin
   !cause ? undefined : !cause.call ? "surface" : cause.actor === actor ? "you" : isPerson(cause.actor) ? "person" : cause.actor
 
 /** A view as the agent reads it at `path`: the present whole at `/`, any other path whole relative to it; handles as commands. */
-export const textView = (view: Json | undefined, path: string, command: string, unchanged?: ReadonlySet<string>): string[] =>
-  whole(view, { command, path, ...(unchanged?.size && { unchanged }) })
+export const textView = (
+  view: Json | undefined,
+  path: string,
+  command: string,
+  options?: { unchanged?: ReadonlySet<string>; gen?: number; gens?: Record<string, number> }
+): string[] =>
+  whole(view, {
+    command,
+    path,
+    ...(options?.unchanged?.size && { unchanged: options.unchanged }),
+    ...(options?.gen !== undefined && { gen: options.gen }),
+    ...(options?.gens && { gens: options.gens }),
+  })
 
 /**
  * The agent's pull-based text session: keeps the present `/` as the agent last saw it alongside who changed each fact
@@ -126,7 +137,7 @@ export function textSession<M>(running: Running<M>, dir: string, actor: string, 
   }
   const head = (change: Change) => `changed by ${names(whose(change)!)}:`
 
-  const since = (now: Json | undefined, extra: { actions?: false } = {}): Change[] =>
+  const since = (now: Json | undefined, extra: { actions?: false; gens?: Record<string, number> } = {}): Change[] =>
     before === undefined ? [] : diff(before, now, { command, ...extra }).filter(external)
 
   const seen = (now: Json | undefined) => {
@@ -140,7 +151,8 @@ export function textSession<M>(running: Running<M>, dir: string, actor: string, 
   return {
     root,
     /** What a call changed at `path`, as its answer says it: a tab it opened whole, as the agent has not seen it. */
-    diff: (old: Json | undefined, now: Json | undefined, path: string) => tell(diff(old, now, { command, path, opened: "whole" })),
+    diff: (old: Json | undefined, now: Json | undefined, path: string, gens?: Record<string, number>) =>
+      tell(diff(old, now, { command, path, opened: "whole", ...(gens && { gens }) })),
     /** How many of the person's calls changed `/` since the agent last read it. */
     waiting: () => acts,
     /** Non-agent changes at `/` since the agent last saw it. */
@@ -164,9 +176,9 @@ export function textSession<M>(running: Running<M>, dir: string, actor: string, 
      * - `[...diffLines, ...lines]` when `lines` is given (omitting redundant `actions:` diffs since the view follows), or
      * - `diffLines` alone (e.g. `wait` or `resume`, keeping newly offered `actions:`).
      */
-    pull(lines: string[] = []): string[] {
+    pull(lines: string[] = [], gens?: Record<string, number>): string[] {
       const now = root()
-      const changes = since(now, lines.length > 0 ? { actions: false } : {})
+      const changes = since(now, { ...(lines.length > 0 && { actions: false as const }), ...(gens && { gens }) })
       const diffLines = changes.length ? tell(changes, head) : []
 
       seen(now)

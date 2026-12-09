@@ -48,13 +48,12 @@ it("opens notes, carries changes after calls, and reports a person's change in t
   expect(start.out).toContain("notes.count: 0")
   expect(start.out).toContain("page: http://127.0.0.1:")
 
-  const called = cli("/", "add", "text=hello")
+  const called = cli("--gen", "1", "/", "add", "text=hello")
 
   expect(called.status, called.err).toBe(0)
   expect(called.out).toContain("notes.count: 0 → 1")
   expect(cli("/notes").out).toContain('"hello"')
-  expect(cli("/notes", "remove", "n=2").status).toBe(1)
-  expect(cli("done").status).toBe(0)
+  expect(cli("--gen", "2", "/notes", "remove", "n=2").status).toBe(1)
 
   const endpoint = readJsonFile<Endpoint>(endpointFile(sessionDir(state)))!
   const response = await fetch(`http://127.0.0.1:${endpoint.port}/`, {
@@ -66,7 +65,7 @@ it("opens notes, carries changes after calls, and reports a person's change in t
   expect(response.ok).toBe(true)
   // Pulled on the next read or wait.
   expect(cli("wait", "0").out).toContain('latest: "hello" → "from person"')
-  expect(cli("/notes/1", "remind", "n=1", "seconds=0.2").status).toBe(0)
+  expect(cli("--gen", "3", "/notes/1", "remind", "n=1", "seconds=0.2").status).toBe(0)
   // A reminder due is a fact the surface changed by itself: wait reports it once it lands.
   expect(cli("wait", "1").out).toContain("due: 0 → 1")
 })
@@ -115,7 +114,7 @@ it("in dev mode, answers with the code on disk after it is replaced, deleted and
   const edition = (name: string) => original.replace("due: m.items.filter", `edition: "${name}",\n    due: m.items.filter`)
 
   expect(run(entry, ["--session", "S"], "", state, true).status).toBe(0)
-  expect(bv("/", "add", "text=kept").status).toBe(0)
+  expect(bv("--gen", "1", "/", "add", "text=kept").status).toBe(0)
 
   // Written to a temporary file and renamed over the source, as editors and agents' tools write.
   writeFileSync(`${source}.tmp`, edition("renamed"))

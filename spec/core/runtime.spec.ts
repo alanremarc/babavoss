@@ -11,7 +11,7 @@ import { reach } from "../../framework/core/runtime/reach.ts"
 import { devMode, startRuntime, rootVersion, type RuntimeOptions } from "../../framework/core/runtime/runtime.ts"
 import { admitted, foreign } from "../../framework/core/runtime/door.ts"
 import { BOOT_ID, island } from "../../framework/core/runtime/boot.ts"
-import { ACTOR_HEADER, SERVICE_HEADER, STALE_HEADER, TAKE_HEADER, endpointFile, findService, type Endpoint } from "../../framework/core/runtime/service.ts"
+import { ACTOR_HEADER, GEN_HEADER, SERVICE_HEADER, STALE_HEADER, endpointFile, findService, type Endpoint } from "../../framework/core/runtime/service.ts"
 import { request as httpRequest, type IncomingMessage } from "node:http"
 import { readJsonFile } from "../../framework/core/state/json-file.ts"
 import { action, surface, view, type Update } from "../../framework/core/surface/index.ts"
@@ -120,7 +120,7 @@ describe("the door", () => {
 
     const written = await post("/", { handle: "bump", args: { by: 2 } })
 
-    expect([written.status, await written.json()]).toEqual([200, { outcome: "written", view: expect.objectContaining({ n: 2 }) }])
+    expect([written.status, await written.json()]).toEqual([200, { outcome: "written", gen: 2, view: expect.objectContaining({ n: 2 }) }])
 
     const refused = await post("/", { handle: "bump", args: { by: "2" } })
 
@@ -276,11 +276,11 @@ describe("the door", () => {
     const served = JSON.parse(new RegExp(`<script type="application/json" id="${BOOT_ID}">(.*?)</script>`).exec(text)![1]!)
 
     // The views the root names for the path, read as the person; one with nothing there is left for the page to ask.
-    expect(served).toEqual({ version: expect.any(Number), owners: {}, views: { "/": { n: 3, person: true, bump: expect.anything(), later: expect.anything() }, "/n": { n: 3 } } })
+    expect(served).toEqual({ version: expect.any(Number), views: { "/": { n: 3, person: true, bump: expect.anything(), later: expect.anything() }, "/n": { n: 3 } } })
     expect(text.indexOf(BOOT_ID)).toBeLessThan(text.indexOf('<meta name="babavoss:root"'))
 
     const hostile = { "/": { said: "</script><script>alert(1)</script> <!-- & \u2028 $& $1" } }
-    const element = island({ version: 1, owners: {}, views: hostile })
+    const element = island({ version: 1, views: hostile })
     const inner = element.slice(element.indexOf(">") + 1, -"</script>".length)
 
     expect([/[<>&\u2028]/.test(inner), JSON.parse(inner).views]).toEqual([false, hostile])
@@ -309,7 +309,6 @@ describe("the door", () => {
     }
 
     expect(await next()).toEqual({ event: "change", data: { version: 0, jobs: [] } })
-    expect(await next()).toEqual({ event: "owner", data: {} })
     await post("/", { handle: "later", args: {} }, { [ACTOR_HEADER]: "agent:s" })
     expect(await next()).toEqual({ event: "change", data: { version: 1, jobs: ["agent:s"] } })
     expect(await next()).toEqual({ event: "call", data: { path: "/", handle: "later", args: {}, actor: "agent:s" } })
@@ -451,8 +450,8 @@ describe("the two modes", () => {
     const headers = { accept: "text/plain", [SERVICE_HEADER]: endpoint.token }
     const base = `http://127.0.0.1:${runtime.port}`
     const read = async (path = "/") => (await fetch(`${base}${path}`, { headers })).text()
-    const call = async (handle: string) => {
-      const response = await fetch(`${base}/`, { method: "POST", body: JSON.stringify({ handle, args: {} }), headers })
+    const call = async (handle: string, gen = 1) => {
+      const response = await fetch(`${base}/`, { method: "POST", body: JSON.stringify({ handle, args: {}, gen }), headers })
 
       return { status: response.status, text: await response.text() }
     }
@@ -478,7 +477,7 @@ describe("the two modes", () => {
     it("runs the code it started with, and says the code changed: once to the agent, and as a fact of / until it restarts", async () => {
       const { runtime, read, edit, successors, ended } = await begun()
 
-      expect(await read("/?open")).toStartWith("h 1.0\nn: 0")
+      expect(await read("/?open")).toStartWith("h 1.0\ngen: 1\nn: 0")
       edit()
       // As the hooks ask it, with nothing else to tell: the line alone.
       await poll(() => read("/_/wait?seconds=0")).toBe("h: its code changed on disk; it runs once restarted: bv h restart")
@@ -583,7 +582,7 @@ describe("the two modes", () => {
 
       const page = await listen(base, endpoint.token)
 
-      await poll(() => page.heard).toEqual(["change", "owner"])
+      await poll(() => page.heard).toEqual(["change"])
       writeFileSync(join(src, "root.ts"), "// edited")
       await sleep(150)
       expect(page.heard).not.toContain("page")
@@ -630,78 +629,59 @@ it("reads the version from the package beside the root entry", () => {
   expect(rootVersion(entry)).toBe("3.0.0")
 })
 
-describe("single-owner floor control", () => {
-  const ownersStream = async (base: string, token: string) => {
-    const ctrl = new AbortController()
-    const response = await fetch(`${base}/`, { headers: { accept: "text/event-stream", [SERVICE_HEADER]: token }, signal: ctrl.signal })
-    const told: Record<string, unknown>[] = []
-    const reader = response.body!.getReader()
-    let buffer = ""
-
-    void (async () => {
-      try {
-        for (;;) {
-          const { done, value } = await reader.read()
-
-          if (done) break
-          buffer += new TextDecoder().decode(value)
-
-          const blocks = buffer.split("\n\n")
-
-          buffer = blocks.pop()!
-          for (const block of blocks) if (block.startsWith("event: owner\n")) told.push(JSON.parse(/^data: (.*)$/m.exec(block)![1]!))
-        }
-      } catch {}
-    })()
-    closers.push(async () => ctrl.abort())
-
-    return told
-  }
-
-  it("enforces single-owner floor control over HTTP and SSE and supports atomic take-control reclaim", async () => {
+describe("generation compare-and-swap", () => {
+  it("enforces per-tab generation CAS over HTTP: requires gen on agent writes, never blocks the person, and feeds back diff + fresh gen on mismatch", async () => {
     const { base, endpoint, post } = await started(scratch())
     const text = { accept: "text/plain", [SERVICE_HEADER]: endpoint.token, [ACTOR_HEADER]: "agent:S" }
-    const told = await ownersStream(base, endpoint.token)
-    const last = () => told.at(-1)
 
-    await poll(last).toEqual({})
+    // Initial read prints gen: 1 and sets the GEN_HEADER.
+    const r1 = await fetch(`${base}/`, { headers: text })
 
-    // Agent write acquires ownership and appends the 1-line steering footer.
-    const w1 = await (await fetch(`${base}/`, { method: "POST", headers: text, body: JSON.stringify({ handle: "bump", args: { by: "2" } }) })).text()
+    expect(r1.status).toBe(200)
+    expect(r1.headers.get(GEN_HEADER)).toBe("1")
+    expect(await r1.text()).toContain("gen: 1")
 
-    expect(w1).toContain("n: 0 → 2")
-    expect(w1).toContain("baba: you hold / (1 edit) — run `bv p done` when finished")
-    await poll(last).toMatchObject({ "/": { owner: "agent", edits: 1 } })
+    // Agent write without gen is refused with 409 and returns fresh state + current gen.
+    const missing = await fetch(`${base}/`, { method: "POST", headers: text, body: JSON.stringify({ handle: "bump", args: { by: "2" } }) })
 
-    // Person write without TAKE_HEADER is refused with 409 owner: "agent".
-    const blocked = await post("/", { handle: "bump", args: { by: 1 } })
+    expect(missing.status).toBe(409)
+    expect(missing.headers.get(GEN_HEADER)).toBe("1")
+    const missingBody = await missing.text()
 
-    expect(blocked.status).toBe(409)
-    expect(await blocked.json()).toMatchObject({ outcome: "refused", owner: "agent", slot: "/", edits: 1 })
+    expect(missingBody).toContain("gen: 1")
+    expect(missingBody).toContain("missing --gen")
 
-    // Person retries with TAKE_HEADER: reclaims ownership atomically and applies their edit.
-    const took = await post("/", { handle: "bump", args: { by: 3 } }, { [TAKE_HEADER]: "1" })
+    // Agent write with matching gen: 1 succeeds and advances to gen: 2.
+    const w1 = await fetch(`${base}/`, { method: "POST", headers: text, body: JSON.stringify({ handle: "bump", args: { by: "2" }, gen: 1 }) })
 
-    expect(took.status).toBe(200)
-    expect(await took.json()).toMatchObject({ outcome: "written", view: { n: 5 } })
-    await poll(last).toMatchObject({ "/": { owner: "person", reclaimed: true } })
+    expect(w1.status).toBe(200)
+    expect(w1.headers.get(GEN_HEADER)).toBe("2")
+    expect(await w1.text()).toBe("n: 0 → 2\ngen: 2")
 
-    // Agent's next read AND write are refused until it explicitly runs resume.
-    const refusedRead = await fetch(`${base}/`, { headers: text })
+    // Person write succeeds immediately without headers and advances gen to 3.
+    const personEdit = await post("/", { handle: "bump", args: { by: 3 } })
 
-    expect(refusedRead.status).toBe(409)
-    expect(await refusedRead.text()).toContain("the person took control of /")
+    expect(personEdit.status).toBe(200)
+    expect(await personEdit.json()).toMatchObject({ outcome: "written", view: { n: 5 } })
 
-    const refusedWrite = await fetch(`${base}/`, { method: "POST", headers: text, body: JSON.stringify({ handle: "bump", args: { by: "1" } }) })
+    // Agent write with stale gen: 2 is refused with 409, returning the person's net diff, refreshed view, and current gen 3.
+    const stale = await fetch(`${base}/`, { method: "POST", headers: text, body: JSON.stringify({ handle: "bump", args: { by: "1" }, gen: 2 }) })
 
-    expect(refusedWrite.status).toBe(409)
+    expect(stale.status).toBe(409)
+    expect(stale.headers.get(GEN_HEADER)).toBe("3")
+    const staleBody = await stale.text()
 
-    // Explicit resume clears reclaimed and pulls the person's net diff.
-    const resumed = await fetch(`${base}/_/owner`, { method: "POST", headers: text, body: JSON.stringify({ do: "resume", path: "/" }) })
+    expect(staleBody).toContain("changed by the person:")
+    expect(staleBody).toContain("n: 2 → 5")
+    expect(staleBody).toContain("gen: 3")
+    expect(staleBody).toContain("stale generation for / (passed 2, current is 3)")
 
-    expect(resumed.status).toBe(200)
-    expect(await resumed.text()).toContain("resumed /")
-    await poll(last).toEqual({})
+    // Agent retries with fresh gen: 3 and succeeds (gen: 4).
+    const w2 = await fetch(`${base}/`, { method: "POST", headers: text, body: JSON.stringify({ handle: "bump", args: { by: "1" }, gen: 3 }) })
+
+    expect(w2.status).toBe(200)
+    expect(w2.headers.get(GEN_HEADER)).toBe("4")
+    expect(await w2.text()).toBe("n: 5 → 6\ngen: 4")
   })
 })
 

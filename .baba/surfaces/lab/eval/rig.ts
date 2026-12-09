@@ -614,7 +614,7 @@ export function babaIn(line: string): Baba {
       .trim()
       .split(/\s+/)
       .map((word) => word.replace(/^["']|["']$/g, ""))
-      .filter((word, i, all) => !(word === "--session" || all[i - 1] === "--session"))
+      .filter((word, i, all) => !((word === "--session" || word === "--gen") || (all[i - 1] === "--session" || all[i - 1] === "--gen")))
 
     // A program may follow a path, as `baba / -e CODE`, which the command refuses: it is counted as the program it was meant to be.
     if (first === "-e" || second === "-e") seen.programs++
@@ -765,13 +765,40 @@ export function dryHarness(script: (prompt: string) => Dry): Harness {
 
         for (const [path, text] of Object.entries(writes ?? {})) writeFileSync(join(options.project, path), text)
 
-        for (const [i, args] of calls.entries()) {
+        const gens = new Map<string, number>()
+        const learn = (at: string | undefined, out: string) => {
+          for (const m of out.matchAll(/(\/[^\s"]+)[^(\n]*\(tab \d+, gen (\d+)\)/g)) gens.set(m[1]!, Number(m[2]))
+          const key = at && at.startsWith("/") && at !== "/" ? `/${at.split("/")[1]}` : undefined
+          const single = [...out.matchAll(/^gen: (\d+)$/gm)].at(-1)
+
+          if (key && single) gens.set(key, Number(single[1]))
+        }
+
+        for (const [i, rawArgs] of calls.entries()) {
+          let args = rawArgs
+          const target = args[0]
+
+          if (target && target.startsWith("/") && target !== "/" && args[1] && args[1] !== "-e" && !args.includes("--gen")) {
+            const tab = `/${target.split("/")[1]}`
+
+            if (!gens.has(tab)) {
+              const peek = Bun.spawnSync([".baba/node_modules/.bin/baba", "--session", options.session, tab], { cwd: options.project, env, stdout: "pipe", stderr: "pipe" })
+
+              learn(tab, peek.stdout.toString())
+            }
+            const g = gens.get(tab)
+
+            if (g !== undefined) args = ["--gen", String(g), ...args]
+          }
+
           const done = Bun.spawnSync([".baba/node_modules/.bin/baba", "--session", options.session, ...args], { cwd: options.project, env, stdout: "pipe", stderr: "pipe" })
+          const out = (done.stdout.toString() + done.stderr.toString()).trim()
           const quoted = args.map((a) => (/^[\w/.=-]+$/.test(a) ? a : `'${a.replaceAll("'", "'\\''")}'`)).join(" ")
 
+          learn(target, out)
           fake.emit(
             { kind: "call", id: `dry-${said}-${i}`, tool: "Bash", input: `.baba/node_modules/.bin/baba ${quoted}`, word: true },
-            { kind: "result", id: `dry-${said}-${i}`, text: (done.stdout.toString() + done.stderr.toString()).trim(), ...(done.exitCode !== 0 && { error: true }) },
+            { kind: "result", id: `dry-${said}-${i}`, text: out, ...(done.exitCode !== 0 && { error: true }) },
           )
         }
         fake.emit({ kind: "reply", text: answer ?? "Done." }, { kind: "turn", ok: true, text: "", tokens: { ...NONE }, total: 0, ms: 0, calls: calls.length + 1 })

@@ -1,8 +1,8 @@
 // The horizontal rail: open tabs in open order and Home (+) at the end.
 // Hovering a closable tab's icon reveals an inline × that transitions to a 3-second Close? confirmation state (middle
 // click enters the same confirmation; clicking the left icon cancels). Agent activity pulses a subtle dot at the icon
-// corner (persistent on background tabs until visited), shows a 1s action bubble left-aligned above/below non-selected
-// tabs naming the action, and shows a clickable "Agent" pill to take control directly while the agent holds the tab.
+// corner (persistent on background tabs until visited) and shows a 1s action bubble left-aligned above/below
+// non-selected tabs naming the action.
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from "react"
 import { PlusIcon, XIcon } from "lucide-react"
 import { cn } from "../../kit/cn.ts"
@@ -17,8 +17,8 @@ export const tabId = (key: string) => `tab-${key.replaceAll("/", "-")}`
 export const contentId = (key: string) => `content-${key.replaceAll("/", "-")}`
 
 /**
- * One open tab on the rail: `owner` when the agent holds it or the person reclaimed it; `unread` when the agent touched
- * it in the background; `pulse` increments on each agent action to trigger a subtle dot pulse; `close` where closable.
+ * One open tab on the rail: `unread` when the agent touched it in the background; `pulse` increments on each agent
+ * action to trigger a subtle dot pulse; `action` shows the 1s action bubble on background tabs; `close` where closable.
  */
 export type RailItem = {
   id: string
@@ -27,11 +27,9 @@ export type RailItem = {
   mark?: Mark
   why?: string[]
   fresh?: boolean
-  owner?: "agent" | "reclaimed"
   unread?: boolean
   pulse?: number
   action?: TabAction
-  take?: () => void
   close?: () => void
 }
 
@@ -396,12 +394,9 @@ function Entry({
     return () => clearTimeout(timer)
   }, [item.pulse])
 
-  const said = [
-    ...(item.owner === "agent" ? ["Agent is editing"] : item.owner === "reclaimed" ? ["You took control"] : []),
-    ...(item.why ?? []),
-  ]
+  const said = item.why ?? []
   const isConfirming = confirming && !!item.close
-  const persistentDot = !isConfirming && item.mark === undefined && (item.owner === "agent" || item.unread)
+  const persistentDot = !isConfirming && item.mark === undefined && !!item.unread
   const showTransient = !isConfirming && item.mark === undefined && !persistentDot && transient > 0
 
   return (
@@ -418,7 +413,6 @@ function Entry({
         tabIndex={active || isConfirming ? 0 : -1}
         title={isConfirming ? `Click to close ${item.label}` : [item.label, ...said].join("\n")}
         data-active={active || undefined}
-        data-owner={item.owner}
         className={cn(
           "group/tab relative flex h-7 max-w-52 min-w-0 shrink-0 cursor-pointer items-center rounded-full pr-2.5 pl-[3px] outline-none [&_svg:not([class*='size-'])]:size-3.5",
           isConfirming
@@ -456,20 +450,6 @@ function Entry({
         <span className="relative flex min-w-0 items-center">
           <span className={cn("flex min-w-0 items-center", isConfirming && "pointer-events-none invisible")} aria-hidden={isConfirming || undefined}>
             <Title label={item.label} engaged={hover && !isConfirming} />
-            {item.owner === "agent" && (
-              <span
-                role="button"
-                tabIndex={-1}
-                title="Agent is editing — click to take control"
-                onClick={(e) => {
-                  e.stopPropagation()
-                  item.take?.()
-                }}
-                className="ml-1.5 shrink-0 rounded-full bg-primary/14 px-1.5 py-px text-[10px] leading-tight font-medium text-primary transition-colors hover:bg-primary/24"
-              >
-                Agent
-              </span>
-            )}
           </span>
           {isConfirming && (
             <span className="absolute inset-0 flex items-center pl-[3px] font-medium">
@@ -495,7 +475,7 @@ function Entry({
           )}
           <span
             key={transient > 0 ? `bump-${transient}` : "steady"}
-            data-mark={item.owner === "agent" ? "agent" : "unread"}
+            data-mark="unread"
             className="absolute top-0 right-0 size-1.5 rounded-full bg-primary ring-2 ring-sidebar"
             style={!still && transient > 0 ? { animation: "tab-dot-bump 500ms ease-out" } : undefined}
           />

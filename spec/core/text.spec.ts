@@ -95,7 +95,7 @@ it("1: reads relative facts, quoted table rows and handle declarations; unknown 
 
   expect(response.headers.get("content-type")).toBe("text/plain")
   expect(text).toContain('rows: at\ttext\n"/one"\t"two words"')
-  expect(text).toContain("actions: bv text /one ACTION name=value…\n  later   Count one, by a command\n  say text=string   Notice a line\n  set id=1 n=number yes=boolean   Set values")
+  expect(text).toContain("actions: bv text --gen 1 /one ACTION name=value…\n  later   Count one, by a command\n  say text=string   Notice a line\n  set id=1 n=number yes=boolean   Set values")
   expect(text).toContain("n: 0")
 
   const missing = await request("/missing")
@@ -112,32 +112,32 @@ it("2: opens without client use lines and marks the session told", async () => {
   expect(await (await request("/")).text()).not.toContain("since your last read")
 })
 
-it("3: converts numbers and booleans, refuses invalid text and ambiguous fixed arguments, returns changes + steering footer", async () => {
+it("3: converts numbers and booleans, refuses invalid text and ambiguous fixed arguments, returns changes + updated gen", async () => {
   const { request } = await setup()
 
   await request("/?open")
 
-  const call = { handle: "set", args: { n: "2", yes: "true" } }
+  const call = { handle: "set", args: { n: "2", yes: "true" }, gen: 1 }
   const answer = await request("/one", call)
   const text = await answer.text()
 
   expect(answer.status).toBe(200)
   expect(text).toContain("n: 0 → 2")
   expect(text).toContain("yes: false → true")
-  expect(text).toContain("baba: you hold / (1 edit) — run `bv text done` when finished")
+  expect(text).toContain("gen: 2")
   expect(text).not.toContain("rows:")
   for (const args of [
     { n: "oops", yes: "true" },
     { n: "2", yes: "yes" },
   ]) {
-    const bad = await request("/one", { handle: "set", args })
+    const bad = await request("/one", { handle: "set", args, gen: 2 })
 
     expect(bad.status).toBe(409)
     expect(await bad.text()).toMatch(/refused: .*must be a (number|boolean)/)
   }
-  expect((await request("/two", call)).status).toBe(409)
-  expect((await request("/two", { handle: "set", args: { ...call.args, id: "2" } })).status).toBe(200)
-  expect(await (await request("/one", call)).text()).toContain("nothing changed")
+  expect((await request("/two", { ...call, gen: 2 })).status).toBe(409)
+  expect((await request("/two", { handle: "set", args: { ...call.args, id: "2" }, gen: 2 })).status).toBe(200)
+  expect(await (await request("/one", { ...call, gen: 3 })).text()).toContain("nothing changed")
 })
 
 it("4: pull-based net diffs appear on next read of / or tab, and clear once pulled", async () => {
@@ -189,11 +189,10 @@ it("7: ignores agent-only writes in pull diffs, and diffs person changes from th
   const { request } = await setup()
 
   await request("/?open")
-  await request("/one", { handle: "set", args: { id: 1, n: 5, yes: true } }, false, "agent:S")
+  await request("/one", { handle: "set", args: { id: 1, n: 5, yes: true }, gen: 1 }, false, "agent:S")
   expect(await (await request("/_/wait?seconds=0")).text()).toBe("nothing changed")
 
-  // Release ownership so the person can edit without taking control.
-  await request("/_/owner", { do: "done", path: "/" })
+  // Person edits freely at any time without releasing anything.
   await request("/one", { handle: "set", args: { id: 1, n: 8, yes: true } }, false)
 
   const pulled = await (await request("/_/wait?seconds=0")).text()

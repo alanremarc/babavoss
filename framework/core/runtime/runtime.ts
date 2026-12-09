@@ -40,8 +40,6 @@ export type RuntimeOptions = {
   dev?: boolean
   /** The time, where not the machine's; for specs, which move it on in place of waiting. */
   now?: () => number
-  /** Ownership idle lease duration override for specs. */
-  leaseMs?: number
   /** How often it looks at its deadline and its code, where not every LOOK_MS; for specs. */
   lookMs?: number
   /** How long changed code stands before a dev runtime restarts, or a page loads again, where not RELOAD_MS; for specs. */
@@ -342,8 +340,6 @@ export async function startRuntime(
     about,
     command,
     current,
-    ...(options.now && { now: options.now }),
-    ...(options.leaseMs !== undefined && { leaseMs: options.leaseMs }),
     opened: () => [`${root.name} ${version}${dev ? ", in dev mode: changed code restarts it at once" : ""}`, ...(stale ? [staleLine(stale)] : [])],
     restart: restartAsked,
     refusing: () => draining,

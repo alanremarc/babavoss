@@ -3,7 +3,6 @@ import { readFileSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { afterEach, expect, it } from "bun:test"
 import { SERVICE_HEADER } from "../../framework/core/bv/bv.ts"
-import { TAKE_HEADER } from "../../framework/core/runtime/service.ts"
 import { client, setup, cleanup } from "../support/word.ts"
 
 afterEach(cleanup)
@@ -77,14 +76,14 @@ it("calls with name=value", () => {
   const s = setup()
 
   s.open()
-  expect(s.run(["/", "add", "text=Pharmacy"]).status).toBe(0)
+  expect(s.run(["--gen", "1", "/", "add", "text=Pharmacy"]).status).toBe(0)
   expect(s.run(["/notes"]).out).toContain("Pharmacy")
 })
 it("reads stdin containing an apostrophe", () => {
   const s = setup()
 
   s.open()
-  expect(s.run(["/", "add", "text=@-"], client, "person's note").status).toBe(0)
+  expect(s.run(["--gen", "1", "/", "add", "text=@-"], client, "person's note").status).toBe(0)
   expect(s.run(["/notes"]).out).toContain("person's note")
 })
 it("reads a value @PATH from its file, refuses one with no file, and keeps other text that begins with @", () => {
@@ -93,15 +92,15 @@ it("reads a value @PATH from its file, refuses one with no file, and keeps other
 
   writeFileSync(note, "# From a file\n")
   s.open()
-  expect(s.run(["/", "add", `text=@${note}`]).status).toBe(0)
+  expect(s.run(["--gen", "1", "/", "add", `text=@${note}`]).status).toBe(0)
   expect(s.run(["/notes"]).out).toContain("From a file")
 
-  const missing = s.run(["/", "add", `text=@${join(s.root, "none.md")}`])
+  const missing = s.run(["--gen", "2", "/", "add", `text=@${join(s.root, "none.md")}`])
 
   expect(missing.status).toBe(2)
   expect(missing.err).toContain(`no file at ${join(s.root, "none.md")}`)
-  expect(s.run(["/", "add", "text=@alice says hi"]).status).toBe(0)
-  expect(s.run(["/", "add", "text=@-"], client, "@/not/a/file").status).toBe(0)
+  expect(s.run(["--gen", "2", "/", "add", "text=@alice says hi"]).status).toBe(0)
+  expect(s.run(["--gen", "3", "/", "add", "text=@-"], client, "@/not/a/file").status).toBe(0)
   expect(s.run(["/notes"]).out).toContain("@alice says hi")
   expect(s.run(["/notes"]).out).toContain("@/not/a/file")
 })
@@ -109,7 +108,7 @@ it("returns exit 1 for refusal", () => {
   const s = setup()
 
   s.open()
-  expect(s.run(["/", "add", "text= "]).status).toBe(1)
+  expect(s.run(["--gen", "1", "/", "add", "text= "]).status).toBe(1)
 })
 it("returns exit 1 for missing path", () => {
   const s = setup()
@@ -121,7 +120,7 @@ it("returns exit 2 for usage", () => {
   const s = setup()
 
   s.open()
-  expect(s.run(["/", "add", "bad"]).status).toBe(2)
+  expect(s.run(["--gen", "1", "/", "add", "bad"]).status).toBe(2)
 })
 it("wait is released by a person's call", async () => {
   const s = setup()
@@ -139,66 +138,55 @@ it("wait is released by a person's call", async () => {
   expect(await new Response(waiting.stdout).text()).toContain("person")
   expect(await waiting.exited).toBe(0)
 })
-it("supports done and resume CLI verbs with single-owner floor control", async () => {
+it("enforces --gen CAS on CLI calls and auto-tracks generation inside -e programs", async () => {
   const s = setup()
 
   s.open()
 
-  const first = s.run(["/", "add", "text=first"])
+  // Missing --gen is refused with fresh state and current gen.
+  const missing = s.run(["/", "add", "text=first"])
+
+  expect(missing.status).toBe(1)
+  expect(missing.out).toContain("gen: 1")
+  expect(missing.out).toContain("missing --gen")
+
+  // Matching --gen 1 succeeds and reports gen: 2.
+  const first = s.run(["--gen", "1", "/", "add", "text=first"])
 
   expect(first.status).toBe(0)
-  expect(first.out).toContain("baba: you hold / (1 edit) — run `demo done` when finished")
+  expect(first.out).toContain("gen: 2")
 
   const e = s.endpoint()
-  // Person write without TAKE_HEADER is refused while agent holds /.
-  const blocked = await fetch(`http://127.0.0.1:${e.port}/`, {
+  // Person edits freely at any time without headers, advancing gen to 3.
+  const personEdit = await fetch(`http://127.0.0.1:${e.port}/`, {
     method: "POST",
     headers: { accept: "application/json", [SERVICE_HEADER]: e.token },
-    body: JSON.stringify({ handle: "add", args: { text: "blocked" } }),
+    body: JSON.stringify({ handle: "add", args: { text: "person edited" } }),
   })
 
-  expect(blocked.status).toBe(409)
-  expect(await blocked.json()).toMatchObject({ outcome: "refused", owner: "agent" })
+  expect(personEdit.status).toBe(200)
 
-  // Person takes control atomically with TAKE_HEADER.
-  const took = await fetch(`http://127.0.0.1:${e.port}/`, {
-    method: "POST",
-    headers: { accept: "application/json", [SERVICE_HEADER]: e.token, [TAKE_HEADER]: "1" },
-    body: JSON.stringify({ handle: "add", args: { text: "person took over" } }),
-  })
+  // Stale --gen 2 is refused with the person's net diff, refreshed view, and current gen 3.
+  const stale = s.run(["--gen", "2", "/", "add", "text=stale"])
 
-  expect(took.status).toBe(200)
-  // Agent read and write are refused until resume.
-  expect(s.run(["/"]).status).toBe(1)
-  expect(s.run(["/", "add", "text=still blocked"]).status).toBe(1)
+  expect(stale.status).toBe(1)
+  expect(stale.out).toContain("changed by the person:")
+  expect(stale.out).toContain("person edited")
+  expect(stale.out).toContain("gen: 3")
+  expect(stale.out).toContain("stale generation for / (passed 2, current is 3)")
 
-  const resumed = s.run(["resume"])
+  // Retrying with --gen 3 succeeds (gen: 4).
+  const retry = s.run(["--gen", "3", "/", "add", "text=aware"])
 
-  expect(resumed.status).toBe(0)
-  expect(resumed.out).toContain("resumed /")
-  expect(resumed.out).toContain("person took over")
-  expect(s.run(["done"]).out).toContain("done")
+  expect(retry.status).toBe(0)
+  expect(retry.out).toContain("gen: 4")
 
-  // One-shot `--done` on a single call and `-e` program releases ownership without a steering footer.
-  const oneShot = s.run(["--done", "/", "add", "text=quick"])
-
-  expect(oneShot.status).toBe(0)
-  expect(oneShot.out).toContain("quick")
-  expect(oneShot.out).not.toContain("baba: you hold")
-
-  const batch = s.run(["--done", "-e", 'await call("/", "add", { text: "batch1" }); await call("/", "add", { text: "batch2" })'])
+  // `-e` programs auto-track gen from read() and advance it on each call().
+  const batch = s.run(["-e", 'await read("/"); await call("/", "add", { text: "batch1" }); await call("/", "add", { text: "batch2" })'])
 
   expect(batch.status).toBe(0)
   expect(batch.out).toContain("2 calls done")
-  expect(batch.out).not.toContain("baba: you hold")
-  // Person can edit immediately without TAKE_HEADER because `--done` already released ownership.
-  const free = await fetch(`http://127.0.0.1:${e.port}/`, {
-    method: "POST",
-    headers: { accept: "application/json", [SERVICE_HEADER]: e.token },
-    body: JSON.stringify({ handle: "add", args: { text: "person free" } }),
-  })
-
-  expect(free.status).toBe(200)
+  expect(batch.out).toContain("gen: 6")
 })
 it("sleep then call, at once, wakes the runtime at the address the session had, so nothing is announced; close is sleep's old name", async () => {
   const s = setup()

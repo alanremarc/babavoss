@@ -10,7 +10,7 @@ import { dirname, join } from "node:path"
 import { fileURLToPath } from "node:url"
 import { setTimeout as sleep } from "node:timers/promises"
 import type { Json } from "babavoss/core/index.ts"
-import { endDeaf, TAKE_HEADER, type Endpoint } from "../../../../framework/core/runtime/service.ts"
+import { endDeaf, type Endpoint } from "../../../../framework/core/runtime/service.ts"
 import { HOME, placeOf, pointedSince, type Pointed } from "../../../../framework/shell/ui/pointing.ts"
 import { newestFirst, openOrder, successor } from "../../../../framework/shell/ui/rail.ts"
 import type { Scenario, Scripted, Step } from "./scenarios.ts"
@@ -205,10 +205,34 @@ async function played(scenario: Scenario, dir: string, signal?: AbortSignal): Pr
 
     return own([out.trimEnd(), err.trimEnd()].filter(Boolean).join("\n"))
   }
-  const word = async (args: string[]): Promise<Telling> => ({
-    carrier: `answer to ${args[0] === "-e" ? `${WORD} -e …` : [WORD, ...args.map(quoted)].join(" ")}`,
-    text: await run([join(dir, WORD), ...args]),
-  })
+  const heldGen = new Map<string, number>()
+  const tabKeyOf = (path: string) => {
+    const m = /^\/tabs\/(\d+)/.exec(path)
+
+    return m ? `/tabs/${m[1]}` : path.startsWith("/") && path !== "/" ? `/${path.split("/")[1]}` : undefined
+  }
+  const learnGens = (path: string | undefined, text: string) => {
+    for (const m of text.matchAll(/(?:\+ )?(\/[^\s"]+)[^(\n]*\(tab (\d+), gen (\d+)\)/g)) {
+      const gen = Number(m[3])
+
+      heldGen.set(m[1]!, gen)
+      heldGen.set(`/tabs/${m[2]}`, gen)
+    }
+    const key = path ? tabKeyOf(path) : undefined
+    const single = [...text.matchAll(/^gen: (\d+)$/gm)].at(-1)
+
+    if (key && single) heldGen.set(key, Number(single[1]))
+  }
+  const word = async (args: string[], learnFor?: string): Promise<Telling> => {
+    const text = await run([join(dir, WORD), ...args])
+
+    learnGens(learnFor, text)
+
+    return {
+      carrier: `answer to ${args[0] === "-e" ? `${WORD} -e …` : [WORD, ...args.map(quoted)].join(" ")}`,
+      text,
+    }
+  }
   const endpoint = () => {
     try {
       return JSON.parse(readFileSync(join(home, "sessions", SESSION, "baba", "service.json"), "utf8")) as { port: number; token: string }
@@ -216,7 +240,7 @@ async function played(scenario: Scenario, dir: string, signal?: AbortSignal): Pr
       return undefined
     }
   }
-  const page = async (path: string, call?: { handle: string; args: Json }, take = false): Promise<Json | undefined> => {
+  const page = async (path: string, call?: { handle: string; args: Json }): Promise<Json | undefined> => {
     const at = endpoint()
 
     if (!at) return undefined
@@ -228,7 +252,6 @@ async function played(scenario: Scenario, dir: string, signal?: AbortSignal): Pr
           "babavoss-service": at.token,
           "babavoss-actor": "person",
           "content-type": "application/json",
-          ...(take && { [TAKE_HEADER]: "1" }),
         },
         ...(call && { body: JSON.stringify(call) }),
         signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(5000)]) : AbortSignal.timeout(5000),
@@ -309,22 +332,28 @@ async function played(scenario: Scenario, dir: string, signal?: AbortSignal): Pr
       case "read": {
         const did = `${WORD} ${step.path}`
 
-        return { who: "agent", did, tellings: [await word([step.path])] }
+        return { who: "agent", did, tellings: [await word([step.path], step.path)] }
       }
       case "call": {
-        const args = [step.path, step.handle, ...argsOf(step.args)]
+        const key = tabKeyOf(step.path)
+        const gen = key ? heldGen.get(key) : undefined
+        const args = [...(gen !== undefined ? ["--gen", String(gen)] : []), step.path, step.handle, ...argsOf(step.args)]
         const did = [WORD, ...args.map(quoted)].join(" ")
 
-        return { who: "agent", did, tellings: [await word(args)] }
-      }
-      case "verb": {
-        const args = step.path ? [step.verb, step.path] : [step.verb]
-        const did = [WORD, ...args].join(" ")
-
-        return { who: "agent", did, tellings: [await word(args)] }
+        return { who: "agent", did, tellings: [await word(args, step.path)] }
       }
       case "program": {
-        return { who: "agent", did: `${WORD} -e …, a program: ${step.what}`, tellings: [await word(["-e", step.code])] }
+        const tab = /root\.read\("(\/[^"]+)"\)/.exec(step.code)?.[1]
+        const answer = await word(["-e", step.code], tab)
+
+        // Sync heldGen after raw `root.call` loops that do not print `gen: N` lines.
+        if (tab) {
+          const refreshed = await run([join(dir, WORD), tab])
+
+          learnGens(tab, refreshed)
+        }
+
+        return { who: "agent", did: `${WORD} -e …, a program: ${step.what}`, tellings: [answer] }
       }
       case "wait":
         waiting = word(["wait", String(step.seconds)])
@@ -339,12 +368,12 @@ async function played(scenario: Scenario, dir: string, signal?: AbortSignal): Pr
         return { who: "agent", did: "the wait ends", tellings: [answer] }
       }
       case "act": {
-        const answer = (await page(step.path, { handle: step.handle, args: step.args ?? {} }, step.take)) as { outcome?: string; reason?: string } | undefined
+        const answer = (await page(step.path, { handle: step.handle, args: step.args ?? {} })) as { outcome?: string; reason?: string } | undefined
         const args = Object.entries(step.args ?? {}).map(([k, v]) => `${k}=${JSON.stringify(v)}`)
 
         return {
           who: "person",
-          did: `on the page: ${step.handle}${args.length ? ` ${args.join(" ")}` : ""} at ${step.path}${step.take ? " (take control)" : ""}${answer?.outcome === "refused" ? `, refused: ${answer.reason}` : ""}`,
+          did: `on the page: ${step.handle}${args.length ? ` ${args.join(" ")}` : ""} at ${step.path}${answer?.outcome === "refused" ? `, refused: ${answer.reason}` : ""}`,
           tellings: [],
         }
       }

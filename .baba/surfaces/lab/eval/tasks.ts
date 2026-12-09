@@ -283,7 +283,7 @@ export const TASKS: Task[] = [
         ["/queue"],
         [
           "-e",
-          `for (const n of [3,5,6,8,11,12,13,15,17,19,22,26]) console.log(await root.call("/queue/issues/" + n, "note", { n, text: "${BACKLOG_NOTE}" }))`,
+          `await root.read("/queue"); for (const n of [3,5,6,8,11,12,13,15,17,19,22,26]) console.log(await root.call("/queue/issues/" + n, "note", { n, text: "${BACKLOG_NOTE}" }))`,
         ],
       ],
     },

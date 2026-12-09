@@ -33,13 +33,14 @@ export function apart(command: string, args: string[], env: NodeJS.ProcessEnv = 
   return scoped ? ["systemd-run", [...scope, command, ...args]] : [command, args]
 }
 
-export const VERSION = 27
+export const VERSION = 28
 export const SERVICE_HEADER = "babavoss-service"
 export const ACTOR_HEADER = "babavoss-actor"
 export const PROBE_HEADER = "babavoss-probe"
 export const STALE_HEADER = "babavoss-stale"
 export const CALL_ID_HEADER = "babavoss-call-id"
-export const TAKE_HEADER = "babavoss-take"
+export const GEN_HEADER = "babavoss-gen"
+export const GENS_HEADER = "babavoss-gens"
 export const ENDPOINT_FILE = "service.json"
 /** How long a live runtime may refuse connections before it is taken for deaf: longer than one takes to close its door. */
 export const DEAF_MS = 10_000
@@ -117,18 +118,18 @@ const together = (paths: string[]) => {
   return paths.length > 1 && parts.every(([h]) => h === head) ? `${head}{${listed.join(",")}}` : paths.join(" ")
 }
 
-/** An answer of the text door split into its own lines (without steering footers) and any floor steering lines. */
-const split = (text: string): [string, string[]] => {
+/** An answer of the text door split into its own lines and any trailing `gen: N` line. */
+const split = (text: string): [string, string | undefined] => {
   const lines = text.trim().split("\n")
-  const steer: string[] = []
+  let gen: string | undefined
   const body: string[] = []
 
   for (const line of lines) {
-    if (line.startsWith("baba: you hold ")) steer.push(line)
+    if (/^gen: \d+$/.test(line)) gen = line
     else if (line.trim()) body.push(line)
   }
 
-  return [body.join("\n"), steer]
+  return [body.join("\n"), gen]
 }
 
 /** A call's argument as the summary writes it: a plain word as is, anything else quoted, a long one cut. */
@@ -137,17 +138,17 @@ const argument = (value: string) => (/^[\w.,:/@+-]+$/.test(value) ? value : JSON
 /**
  * The answer to a program's calls, after what it printed: how many were done and refused; the calls done, grouped where
  * the same handle changed the same, each change as the present tells it; each refusal with its inputs and its reason;
- * where the program ended at a refusal, that no call after it was made; and the latest floor steering line, once.
+ * where the program ended at a refusal, that no call after it was made; and the latest generation line, once.
  */
-export function summed(calls: Answered[], stopped = false, released = false): string {
+export function summed(calls: Answered[], stopped = false): string {
   const groups = new Map<string, { handle: string; changed: string; paths: string[] }>()
   const refusals: string[] = []
-  let lastSteer: string | undefined
+  let lastGen: string | undefined
 
   for (const call of calls) {
-    const [said, steer] = split(call.refused ?? call.changed ?? "")
+    const [said, gen] = split(call.refused ?? call.changed ?? "")
 
-    if (steer.length) lastSteer = steer.at(-1)
+    if (gen) lastGen = gen
     if (call.refused !== undefined) {
       refusals.push(`refused: ${call.path} ${[call.handle, ...Object.entries(call.args).map(([k, v]) => `${k}=${argument(v)}`)].join(" ")}: ${said.replace(/^refused: /, "")}`)
       continue
@@ -166,7 +167,7 @@ export function summed(calls: Answered[], stopped = false, released = false): st
     ...[...groups.values()].map((g) => `${together(g.paths)} ${g.handle}${g.paths.length > 1 ? ` ×${g.paths.length}` : ""}: ${g.changed}`),
     ...refusals,
     ...(stopped ? ["the refusal ended the program: no call after it was made"] : []),
-    ...(!released && lastSteer ? [lastSteer] : []),
+    ...(lastGen ? [lastGen] : []),
   ].join("\n")
 }
 
@@ -210,10 +211,7 @@ const guide = `bv — the roots open in this session
 NAME PATH or bv NAME PATH — each root has its own command when its name is free
 bv                         list open roots and their commands
 NAME PATH                  read a view: demo /notes (or bv demo /notes)
-NAME PATH HANDLE name=value  call: demo / add text=Pharmacy; text=@- reads standard input, text=@./note.md a file
-NAME --done PATH HANDLE …  one-shot call or -e program that releases tab ownership when finished
-NAME done [PATH]           release your ownership of PATH (or all tabs you hold)
-NAME resume [PATH]         resume working on PATH after the person took control (ask the person first)
+NAME --gen N PATH HANDLE name=value  call with the tab's current generation: demo --gen 1 / add text=Pharmacy; text=@- reads stdin, text=@./note.md a file
 bv NAME PATH               select a root: bv demo /notes
 bv wait [SECONDS]          wait for the person: until something is heard or who is needed changes, then what changed: bv wait 60
 bv sleep                   put the root to sleep once your work with it is over: its state is kept, the next call wakes it
@@ -310,12 +308,18 @@ export async function bv(argv: string[], selected?: string, command = "bv"): Pro
 
     if (!root) throw new SyntaxError(`root ${name} is not open in this session`)
     command = root.command ?? `bv ${name}`
-    // Optional `--done` releases tab ownership immediately after a single call or `-e` batch finishes.
-    const doneIdx = args.indexOf("--done")
+    // Optional `--gen N` carries the tab's generation for optimistic concurrency on writes (or seeds `-e` programs).
     const evalIdx = args.indexOf("-e")
-    const doneAfter = doneIdx !== -1 && (evalIdx === -1 || doneIdx < evalIdx)
+    const genIdx = args.indexOf("--gen")
+    let gen: number | undefined
 
-    if (doneAfter) args.splice(doneIdx, 1)
+    if (genIdx !== -1 && (evalIdx === -1 || genIdx < evalIdx)) {
+      const raw = args[genIdx + 1]
+
+      if (!raw || !/^\d+$/.test(raw) || Number(raw) < 1) throw new SyntaxError(`${command} --gen N PATH HANDLE name=value… (N must be a positive integer)`)
+      gen = Number(raw)
+      args.splice(genIdx, 2)
+    }
     // A path before -e is the base the program's relative paths are under: `baba /queue -e -`.
     const base = args[1] === "-e" && args[0]?.startsWith("/") ? under("/", args.shift()) : "/"
     const [path, handle, ...values] = args
@@ -340,12 +344,6 @@ export async function bv(argv: string[], selected?: string, command = "bv"): Pro
       if (args.length !== 1) throw new SyntaxError(`${command} restart`)
       route = "/_/restart"
       method = "POST"
-    } else if (path === "done" || path === "resume") {
-      if (args.length > 2 || (handle !== undefined && (!handle.startsWith("/") || handle.startsWith("//"))))
-        throw new SyntaxError(`${command} ${path} [PATH]`)
-      route = "/_/owner"
-      method = "POST"
-      body = JSON.stringify({ do: path, path: handle ?? "/" })
     } else if (path === "follow") {
       if (args.length > 3 || !handle || !/^[0-9a-f]+$/.test(handle) || !Number.isFinite(Number(values[0] ?? 600)) || Number(values[0] ?? 600) < 0)
         throw new SyntaxError(`${command} follow INSTANCE [SECONDS]`)
@@ -355,7 +353,7 @@ export async function bv(argv: string[], selected?: string, command = "bv"): Pro
       if (args.length > 2 || !Number.isFinite(seconds) || seconds < 0) throw new SyntaxError(`${command} wait [SECONDS]`)
       route = `/_/wait?seconds=${seconds}`
     } else if (!program && path !== undefined) {
-      if (!path.startsWith("/") || path.startsWith("//")) throw new SyntaxError(`${command} PATH [HANDLE name=value…]`)
+      if (!path.startsWith("/") || path.startsWith("//")) throw new SyntaxError(`${command} [--gen N] PATH [HANDLE name=value…]`)
       route = path.split("/").map(encodeURIComponent).join("/")
       // A program comes after a path alone: one after a handle, as `/queue add -e -`, is neither a call nor a program.
       if (handle === "-e" || values.includes("-e")) throw new SyntaxError(`-e follows a path alone: ${command} ${path} -e - <<'EOF' with the program`)
@@ -373,7 +371,7 @@ export async function bv(argv: string[], selected?: string, command = "bv"): Pro
           inputs[value.slice(0, at)] = text === "@-" ? (stdin ??= readFileSync(0, "utf8")) : FILE_ARG.test(text) ? fileArg(text.slice(1)) : text
         }
         method = "POST"
-        body = JSON.stringify({ handle, args: inputs, ...(doneAfter && { done: true }) })
+        body = JSON.stringify({ handle, args: inputs, ...(gen !== undefined && { gen }) })
       }
     }
     type Endpoint = { port: number; token: string; dir: string; pid: number; instance?: string; closing?: number }
@@ -575,6 +573,46 @@ export async function bv(argv: string[], selected?: string, command = "bv"): Pro
      */
     if (program) {
       const given = handle === "-" ? readFileSync(0, "utf8") : handle!
+      const gens = new Map<string, number>()
+      const aliases = new Map<string, string>()
+      const slotKey = (at: string) => {
+        const seg = at.split("/").filter(Boolean)
+
+        if (!seg.length) return "/"
+        if (seg[0] === "tabs" && seg[1]) return `/tabs/${seg[1]}`
+
+        return `/${seg[0]}`
+      }
+      const canonical = (at: string) => {
+        const key = slotKey(at)
+
+        return aliases.get(key) ?? key
+      }
+      const rememberGen = (at: string, response: Response, payload?: unknown) => {
+        const all = response.headers.get(GENS_HEADER)
+
+        if (all) {
+          try {
+            for (const [k, v] of Object.entries(JSON.parse(all) as Record<string, number>)) {
+              if (typeof v === "number") gens.set(k, v)
+            }
+          } catch {}
+        }
+        if (payload && typeof payload === "object" && !Array.isArray(payload) && Array.isArray((payload as { tabs?: unknown }).tabs)) {
+          for (const tab of (payload as { tabs: { at?: unknown; n?: unknown }[] }).tabs) {
+            if (tab && typeof tab === "object" && typeof tab.at === "string" && typeof tab.n === "number") {
+              aliases.set(`/tabs/${tab.n}`, tab.at)
+            }
+          }
+        }
+
+        const one = response.headers.get(GEN_HEADER)
+
+        if (one && /^\d+$/.test(one)) gens.set(canonical(at), Number(one))
+      }
+
+      if (gen !== undefined) gens.set(canonical(base), gen)
+
       const data = async (path: string, method = "GET", body?: string) => {
         const response = await request(path, method, body, "application/json")
 
@@ -583,6 +621,7 @@ export async function bv(argv: string[], selected?: string, command = "bv"): Pro
         const result = response.status === 404 ? undefined : await response.json()
 
         if (response.status === 404) await response.body?.cancel()
+        rememberGen(path, response, result)
         announce()
 
         return result
@@ -590,7 +629,12 @@ export async function bv(argv: string[], selected?: string, command = "bv"): Pro
       const connected = {
         page,
         read: (path: string) => data(under(base, path)),
-        call: (path: string, handle: string, args: Record<string, unknown>) => data(under(base, path), "POST", JSON.stringify({ handle, args })),
+        call: (path: string, handle: string, args: Record<string, unknown>, opts?: { gen?: number }) => {
+          const at = under(base, path)
+          const useGen = opts?.gen ?? gens.get(canonical(at))
+
+          return data(at, "POST", JSON.stringify({ handle, args, ...(useGen !== undefined && { gen: useGen }) }))
+        },
         wait: async (seconds = 600) => {
           const response = await request(`/_/wait?seconds=${seconds}`)
           const text = await response.text()
@@ -612,18 +656,20 @@ export async function bv(argv: string[], selected?: string, command = "bv"): Pro
           return view === undefined ? undefined : shaped(view)
         },
         // As the command's own call: through the text door, values as text the view's types read, answered with what it changed.
-        call: async (path: string, handle: string, args: Record<string, unknown> = {}) => {
+        call: async (path: string, handle: string, args: Record<string, unknown> = {}, opts?: { gen?: number }) => {
           const at = under(base, path)
           const inputs = Object.fromEntries(Object.entries(args).map(([k, v]) => [k, typeof v === "object" && v !== null ? JSON.stringify(v) : String(v)]))
-          const response = await request(at.split("/").map(encodeURIComponent).join("/"), "POST", JSON.stringify({ handle, args: inputs }))
+          const useGen = opts?.gen ?? gens.get(canonical(at))
+          const response = await request(at.split("/").map(encodeURIComponent).join("/"), "POST", JSON.stringify({ handle, args: inputs, ...(useGen !== undefined && { gen: useGen }) }))
           const text = await response.text()
-          const said = split(text)[0].trim()
+          const [said] = split(text)
 
+          if (response.ok) rememberGen(at, response)
           announce()
           calls.push(response.ok ? { path: at, handle, args: inputs, changed: text } : { path: at, handle, args: inputs, refused: text })
-          if (!response.ok) throw new Refused(`refused: ${at} ${handle}: ${said.replace(/^refused: /, "")}`)
+          if (!response.ok) throw new Refused(`refused: ${at} ${handle}: ${said.trim().replace(/^refused: /, "")}`)
 
-          return said || "nothing changed"
+          return said.trim() || "nothing changed"
         },
         print: (...values: unknown[]) => console.log(values.map((v) => (typeof v === "string" ? v : v === undefined ? "undefined" : JSON.stringify(v))).join(" ")),
       }
@@ -644,10 +690,7 @@ export async function bv(argv: string[], selected?: string, command = "bv"): Pro
 
       const stopped = failed instanceof Refused
 
-      if (doneAfter && calls.some((c) => c.refused === undefined)) {
-        await request("/_/owner", "POST", JSON.stringify({ do: "done", path: base })).then((r) => r.body?.cancel()).catch(() => {})
-      }
-      if (calls.length) console.log(summed(calls, stopped, doneAfter))
+      if (calls.length) console.log(summed(calls, stopped))
       if (failed !== undefined && !stopped) {
         const why = failed instanceof Error ? failed.message : String(failed)
         // A program given as a word that does not parse was likely cut by a quote inside it, the shell's taking it.

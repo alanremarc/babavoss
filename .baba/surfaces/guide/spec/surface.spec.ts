@@ -30,7 +30,7 @@ test("the agent reads the groups at /, a group's specimens below it, and a speci
   const { agent } = story(guide)
 
   expect((agent.sees() as { groups: { at: string }[] }).groups.map((g) => g.at)).toEqual(["/foundations", "/primitives", "/shell"])
-  expect(agent.sees("/shell/floor")).toMatchObject({ title: "Floor control", group: { at: "/shell" }, files: expect.arrayContaining(["framework/shell/ui/floor.tsx"]) })
+  expect(agent.sees("/shell/rail")).toMatchObject({ title: "Rail", group: { at: "/shell" }, files: expect.arrayContaining(["framework/shell/ui/rail.tsx"]) })
   expect(agent.sees("/primitives/nothing")).toBeUndefined()
   expect(agent.offered()).toEqual([])
 })

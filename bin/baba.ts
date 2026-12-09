@@ -17,11 +17,11 @@ baba new NAME             make the surface NAME from the template in .baba/surfa
 baba start [--session ID] [--setup]
                           start the shell of .baba/ for this session, or the session by-hand outside a harness; --setup opens Settings and prints its address
 baba provision            install the baba skill for each enabled harness in .baba/baba.config.ts, withdraw from the others, and generate the root from the surfaces
-baba PATH [HANDLE arg=val…]
-                          read a view or call an action on the session board (also: --done, done, resume, wait, sleep, close, restart, -e, help)`
-const BOARD_VERBS = new Set(["done", "resume", "wait", "sleep", "close", "restart", "follow", "help"])
+baba [--gen N] PATH [HANDLE arg=val…]
+                          read a view or call an action on the session board (also: wait, sleep, close, restart, -e, help)`
+const BOARD_VERBS = new Set(["wait", "sleep", "close", "restart", "follow", "help"])
 const isBoard = (arg: string | undefined) =>
-  arg !== undefined && (arg.startsWith("/") || arg === "-e" || arg === "--done" || arg === "--session" || BOARD_VERBS.has(arg))
+  arg !== undefined && (arg.startsWith("/") || arg === "-e" || arg === "--gen" || arg === "--session" || BOARD_VERBS.has(arg))
 const TEMPLATE = fileURLToPath(new URL("../template", import.meta.url))
 
 class Refusal extends Error {}

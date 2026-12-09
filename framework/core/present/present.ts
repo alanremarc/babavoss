@@ -29,6 +29,10 @@ export type Say = {
   actions?: false
   /** Tab paths unchanged since the agent's last `/` read, collapsed to a 1-line pointer on subsequent `/` reads. */
   unchanged?: ReadonlySet<string>
+  /** Current optimistic-concurrency generation for a single tab or single-surface view, printed in `actions:`. */
+  gen?: number
+  /** Current generation map per open tab path (`tab.at -> gen`), printed in shell `/` headings and tab `actions:`. */
+  gens?: Record<string, number>
 }
 /**
  * One change: its line or lines; the keys of `entries` it covers, for who made it; where it is read whole; its tab's
@@ -114,8 +118,10 @@ function block(acts: Act[], say: Say): string[] {
   const own = (a: Act) => [...a.fixed.filter(([k]) => !common.some(([j]) => j === k)), ...a.open]
   const more = acts.some((a) => own(a).length) ? [OWN] : []
 
+  const gen = say.gen !== undefined ? ["--gen", String(say.gen)] : []
+
   return [
-    `actions: ${[say.command, say.path ?? "/", "ACTION", ...common.map(pair), ...more].join(" ")}`,
+    `actions: ${[say.command, ...gen, say.path ?? "/", "ACTION", ...common.map(pair), ...more].join(" ")}`,
     ...acts.map((a) => `  ${[a.name, ...own(a).map(pair)].join(" ")}${tail(a.description)}`),
   ]
 }
@@ -295,15 +301,18 @@ const named = (tab: Tab) => typeof tab.surface === "string" && tab.at === `/${ta
  * A tab's one line: its path, its surface where the path does not say it, its title; and where it stands at its surface's
  * name, its number, so a tab opened again at the name reads as another.
  */
-export const heading = (tab: Tab) =>
-  [
+export const heading = (tab: Tab, gen?: number) => {
+  const meta = [named(tab) && typeof tab.n === "number" && `tab ${tab.n}`, gen !== undefined && `gen ${gen}`].filter(Boolean).join(", ")
+
+  return [
     tab.at,
     !named(tab) && typeof tab.surface === "string" && tab.surface,
     typeof tab.title === "string" && JSON.stringify(tab.title),
-    named(tab) && typeof tab.n === "number" && `(tab ${tab.n})`,
+    meta && `(${meta})`,
   ]
     .filter(Boolean)
     .join(" ")
+}
 const SAID = new Set(["at", "n", "surface", "title", "actions", "facts"])
 
 /** What was left out as detail, by where: a list's label with how many of its rows, and each fact's label; and their keys. */
@@ -353,18 +362,19 @@ function tabLines(tab: Tab, say: Say, skipTabHandles = false): string[] {
   const out: string[] = []
   const acts: Act[] = []
   const gather = say.command === undefined ? undefined : acts
+  const rootSay = say.gen === undefined ? say : { ...say, gen: undefined }
 
   for (const [k, v] of Object.entries(tab)) {
     if (SAID.has(k) || v === undefined) continue
     if (skipTabHandles && isHandle(v)) continue
-    said(revealed(v), say, k, out, gather)
+    said(revealed(v), rootSay, k, out, gather)
   }
   if (tab.facts !== undefined) told(tab.facts, say, tab.at, "", out)
   if (isOffered(tab.actions))
     for (const at of tab.actions)
       if (say.command === undefined) out.push(`actions at ${at.at}: ${at.offers.map((o) => o.name).join(", ")}`)
       else out.push(...block(at.offers.map(fromOffer), { ...say, path: at.at }))
-  out.push(...block(acts, say))
+  out.push(...block(acts, rootSay))
 
   return out
 }
@@ -379,32 +389,38 @@ const ownNames = (tab: Tab) => (isOffered(tab.actions) ? (tab.actions.find((a) =
 export function whole(view: Json | undefined, say: Say = {}): string[] {
   const tabs = tabsOf(view)
 
-  if (!tabs) return told(view, say, say.path ?? "/")
+  if (!tabs) return [...(say.gen !== undefined ? [`gen: ${say.gen}`] : []), ...told(view, say, say.path ?? "/")]
 
   const h = hid()
   const out: string[] = []
   const acts: Act[] = []
   const gather = say.command === undefined ? undefined : acts
+  const rootSay = say.gen === undefined ? say : { ...say, gen: undefined }
 
-  said(hidden(own(view as Row), h), say, "", out, gather)
+  said(hidden(own(view as Row), h), rootSay, "", out, gather)
   if (h.rows.size || h.facts.length) out.push(`+${counted(h)}; read /`)
   if (gather && tabs.length) {
     const handleKeys = [...new Set(tabs.flatMap((tab) => Object.keys(tab).filter((k) => !SAID.has(k) && isHandle(tab[k]))))]
 
     for (const k of handleKeys) {
-      const shared = column(tabs, k, say)
+      const shared = column(tabs, k, rootSay)
 
       if (shared) acts.push(shared)
       else for (const tab of tabs) if (isHandle(tab[k])) acts.push(act(tab[k] as Handle))
     }
   }
-  out.push(...block(acts, say))
+  out.push(...block(acts, rootSay))
 
   return [
     ...out,
-    ...tabs.flatMap((tab) =>
-      say.unchanged?.has(tab.at) ? ["", `${heading(tab)} — unchanged; read ${tab.at}`] : ["", heading(tab), ...tabLines(tab, say, gather !== undefined)]
-    ),
+    ...tabs.flatMap((tab) => {
+      const tabGen = say.gens?.[tab.at]
+      const tabSay = tabGen !== undefined ? { ...say, gen: tabGen } : say
+
+      return say.unchanged?.has(tab.at)
+        ? ["", `${heading(tab, tabGen)} — unchanged; read ${tab.at}`]
+        : ["", heading(tab, tabGen), ...tabLines(tab, tabSay, gather !== undefined)]
+    }),
   ]
 }
 
@@ -664,14 +680,18 @@ function tabsChanged(a: Tab[], b: Tab[], say: Say, out: Change[]): Change[] {
     const key = keyOf("tabs", t.at)
 
     if (!old) {
+      const tabGen = say.gens?.[t.at]
+
       if (say.opened === "whole") {
-        out.push({ line: [`+ ${heading(t)}`, ...tabLines(t, say)].join("\n"), keys: [key], where: t.at, whole: true })
+        const tabSay = tabGen !== undefined ? { ...say, gen: tabGen } : say
+
+        out.push({ line: [`+ ${heading(t, tabGen)}`, ...tabLines(t, tabSay)].join("\n"), keys: [key], where: t.at, whole: true })
         continue
       }
 
       const actions = ownNames(t).length ? `, actions: ${ownNames(t).join(", ")}` : ""
 
-      out.push({ line: `+ ${heading(t)}${actions}; read ${t.at}`, keys: [key], where: t.at })
+      out.push({ line: `+ ${heading(t, tabGen)}${actions}; read ${t.at}`, keys: [key], where: t.at })
       continue
     }
     if (same(old, t)) continue
@@ -689,9 +709,13 @@ function tabsChanged(a: Tab[], b: Tab[], say: Say, out: Change[]): Change[] {
           const before = was.find((p) => p.at === place.at)?.offers ?? []
 
           // An action offered now, or changed, is told with its command, so acting on it needs no read; one withdrawn, by its name.
+          const tabGen = say.gens?.[t.at]
           const fresh = place.offers.filter((o) => !before.some((b) => same(b as Json, o as Json)))
           const gone = before.filter((b) => !place.offers.some((o) => o.name === b.name)).map((b) => `- ${b.name}`)
-          const lines = [...(gone.length ? [`actions at ${place.at}: ${gone.join(", ")}`] : []), ...block(fresh.map(fromOffer), { ...say, path: place.at })]
+          const lines = [
+            ...(gone.length ? [`actions at ${place.at}: ${gone.join(", ")}`] : []),
+            ...block(fresh.map(fromOffer), { ...say, path: place.at, ...(tabGen !== undefined && { gen: tabGen }) }),
+          ]
 
           if (lines.length) out.push({ line: lines.join("\n"), keys: [`${key}.${k}`], where: t.at, tab: at.tab! })
         }

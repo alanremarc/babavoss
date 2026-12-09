@@ -1,6 +1,5 @@
 // A refresh's first frame, drawn from the island the page was served with before anything is read: the horizontal rail
-// with every tab in open order + Home, the active tab selected, floor ownership on the tab badge, and the active tab's
-// page drawn with its seeded views.
+// with every tab in open order + Home, the active tab selected, and the active tab's page drawn with its seeded views.
 import { describe, expect, it } from "bun:test"
 import { renderToString } from "react-dom/server"
 import { BOOT_ID } from "../../framework/core/runtime/boot.ts"
@@ -8,7 +7,6 @@ import { BOOT_ID } from "../../framework/core/runtime/boot.ts"
 const tab = (n: number, surface: string, title: string) => ({ at: `/tabs/${n}`, n, surface, title, close: { kind: "handle", name: "close", args: { n }, open: {} } })
 const served = {
   version: 7,
-  owners: { "/tabs/2": { owner: "agent", since: 1, edits: 2 } },
   views: {
     "/": { title: "baba", surfaces: [], tabs: [tab(1, "notes", "Notes"), tab(2, "queue", "Queue")] },
     "/tabs/2": { issues: [{ n: 40, at: "/tabs/2/issues/40", title: "Refresh" }] },
@@ -43,8 +41,7 @@ describe("a refresh's first frame", () => {
     const tabs = [...html.matchAll(/role="tab"[^>]*aria-selected="(true|false)"[^>]*aria-label="([^"]*)"/g)].map(([, selected, label]) => `${selected === "true" ? "*" : ""}${label}`)
 
     expect(html).toContain('data-rail="top"')
-    expect(tabs).toEqual(["Notes", "*Queue. Agent is editing", "Home"])
-    expect(html).toContain('data-owner="agent"')
+    expect(tabs).toEqual(["Notes", "*Queue", "Home"])
     expect(html).toContain("1 issues<!-- -->: <!-- -->the shell whole in the first frame")
     expect(html).not.toContain("No issues")
     expect(html).not.toContain("onnecting")

@@ -28,14 +28,13 @@ describe("the page's boot", () => {
   })
 
   it("reads the island back, and nothing where there is none or it does not read", () => {
-    expect(parseBoot('{"version":4,"owners":{"/queue":{"owner":"agent","since":1,"edits":2}},"views":{"/":{"title":"baba"}}}')).toEqual({
+    expect(parseBoot('{"version":4,"views":{"/":{"title":"baba"}}}')).toEqual({
       version: 4,
-      owners: { "/queue": { owner: "agent", since: 1, edits: 2 } },
       views: { "/": { title: "baba" } },
     })
-    expect(parseBoot(undefined)).toEqual({ owners: {}, views: {} })
-    expect(parseBoot("</script>")).toEqual({ owners: {}, views: {} })
-    expect(parseBoot("null")).toEqual({ owners: {}, views: {} })
+    expect(parseBoot(undefined)).toEqual({ views: {} })
+    expect(parseBoot("</script>")).toEqual({ views: {} })
+    expect(parseBoot("null")).toEqual({ views: {} })
   })
 })
 

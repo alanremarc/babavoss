@@ -1,19 +1,17 @@
 // The shell page: the shell's view at / drives the horizontal rail (rail.tsx) and home (home.tsx); each tab, the home
-// of one instance of a surface with its own state, shows its surface's component. Clicking a tab's "Agent" pill takes
-// control directly; acting inside an agent-owned tab prompts inline (floor.tsx) to take control atomically. Agent
-// actions pulse a subtle notification dot on the touched tab (persistent on background tabs until visited).
+// of one instance of a surface with its own state, shows its surface's component. Agent actions pulse a subtle
+// notification dot on the touched tab (persistent on background tabs until visited) and show a 1s action bubble.
 // The URL is the surface path: / for home, /NAME or /tabs/N for an open tab and its route.
-import { Activity, Component, startTransition, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentType, type ReactNode } from "react"
+import { Activity, Component, startTransition, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentType, type ReactNode } from "react"
 import { isPerson } from "../../core/session.ts"
-import type { Handle, OwnerSnapshot, View } from "../../core/index.ts"
+import type { Handle, View } from "../../core/index.ts"
 import { cn } from "../../kit/cn.ts"
-import { call, changes, onTakePrompt, read, takeControl, type TakePrompt } from "./client.ts"
+import { call, changes, read } from "./client.ts"
 import { Desktop, Foot } from "./home.tsx"
 import { named, type HomeProps, type SurfaceEntry } from "./home.ts"
 import * as settingsPage from "../settings/ui/index.tsx"
 import { useSettings } from "./appearance.ts"
 import { choiceIn, nameOf, numbersOf, type Rail as Placed } from "../settings/src/settings.ts"
-import { TakeControlPrompt } from "./floor.tsx"
 import { useShortcuts } from "./shortcuts.ts"
 import { ChangesContext, ConventionsContext, Ready, ServicesContext, TabProvider, tabCache, type ShellServices } from "./tab.tsx"
 import { boot, booted, servedAs } from "./boot.ts"
@@ -31,7 +29,6 @@ type Row = { at: string; n: number; surface: string; title?: string; close?: Han
 type RootView = { title: string; missing?: string; empty?: string; surfaces: SurfaceEntry[]; tabs: Row[]; pointed?: Pointed }
 /** A tab as the page draws it. */
 type Tab = { row: Row; label: string; icon: ReactNode; mark?: Mark; why: string[]; fresh: boolean }
-type PendingTake = TakePrompt & { resolve: (confirmed: boolean) => void }
 
 const parse = () => placeOf(location.pathname)
 const urlOf = (key: string, route = "/") => (key === HOME ? "/" : key + (route === "/" ? "" : route))
@@ -60,14 +57,12 @@ export function Shell({ surfaces: project, home: OwnHome }: { surfaces: Registry
   const [connected, setConnected] = useState<Connected>("connecting")
   const lost = useSaid(connected)
   const [health, setHealth] = useState<string>()
-  const [owners, setOwners] = useState<OwnerSnapshot>(() => boot().owners)
   const [at, setAt] = useState(parse)
   const [routes, setRoutes] = useState<Record<string, string>>(() => (at.key.startsWith("/") ? { [at.key]: at.route } : {}))
   const [listeners] = useState(() => new Set<() => void>())
   const [pulses, setPulses] = useState<Record<string, number>>({})
   const [actions, setActions] = useState<Record<string, TabAction>>({})
   const [unread, setUnread] = useState<ReadonlySet<string>>(() => new Set())
-  const [taking, setTaking] = useState<PendingTake>()
   const up = useRef(false)
   const [caches] = useState(() => cachesBy((address) => tabCache(address, boot().views)))
   const stream = useMemo(
@@ -100,33 +95,6 @@ export function Shell({ surfaces: project, home: OwnHome }: { surfaces: Registry
   const [seen, setSeen] = useState<ReadonlySet<string> | undefined>(() => root && new Set([...root.tabs.map((r) => r.at), active]))
   const served = useRef(root !== undefined)
 
-  // Register inline Take-Control prompt handler so any browser call hitting an agent-owned tab prompts seamlessly.
-  useEffect(() => {
-    let pending: PendingTake | undefined
-
-    const off = onTakePrompt(
-      (prompt) =>
-        new Promise<boolean>((resolve) => {
-          pending?.resolve(false)
-          pending = { ...prompt, resolve }
-          setTaking(pending)
-        })
-    )
-
-    return () => {
-      pending?.resolve(false)
-      off()
-    }
-  }, [])
-
-  const finishTake = useCallback((confirmed: boolean) => {
-    setTaking((current) => {
-      current?.resolve(confirmed)
-
-      return undefined
-    })
-  }, [])
-
   useEffect(() => {
     const load = () => read<RootView>("/").then(setRoot, (e: unknown) => setError(e instanceof Error ? e.message : String(e)))
 
@@ -153,7 +121,6 @@ export function Shell({ surfaces: project, home: OwnHome }: { surfaces: Registry
         setConnected((was) => (isConnected ? "up" : asleep ? "asleep" : was === "connecting" ? "connecting" : "lost"))
       },
       {
-        onOwners: setOwners,
         onHealth: (next) => setHealth(next.text),
         onCall: (event) => {
           if (isPerson(event.actor) || event.refused) return
@@ -392,37 +359,18 @@ export function Shell({ surfaces: project, home: OwnHome }: { surfaces: Registry
     return { at: row.at, surface: row.surface, label: t.label, icon: t.icon, ...(t.mark && { mark: t.mark }), go: () => go(row.at) }
   })
   const HomePage = OwnHome ?? Desktop
-  const handleTake = async (slot: string) => {
-    setError("")
-    try {
-      const result = await takeControl(slot)
-
-      setOwners(result.owners)
-    } catch (e) {
-      setError(e instanceof Error ? e.message : String(e))
-    }
-  }
-  const railTabs: RailItem[] = tabs.map((t) => {
-    const entry = owners[t.row.at]
-    const owner = entry?.owner === "agent" ? "agent" : entry?.owner === "person" && entry.reclaimed ? "reclaimed" : undefined
-
-    return {
-      id: t.row.at,
-      label: t.label,
-      icon: t.icon,
-      ...(t.mark && { mark: t.mark }),
-      why: t.why,
-      fresh: t.fresh,
-      ...(owner && { owner }),
-      unread: unread.has(t.row.at),
-      ...(pulses[t.row.at] !== undefined && { pulse: pulses[t.row.at] }),
-      ...(actions[t.row.at] !== undefined && { action: actions[t.row.at] }),
-      ...(owner === "agent" && { take: () => void handleTake(t.row.at) }),
-      ...(t.row.close && { close: () => void close(t.row) }),
-    }
-  })
-
-  const takingLabel = taking ? (tabs.find((t) => t.row.at === taking.slot)?.label ?? taking.slot) : ""
+  const railTabs: RailItem[] = tabs.map((t) => ({
+    id: t.row.at,
+    label: t.label,
+    icon: t.icon,
+    ...(t.mark && { mark: t.mark }),
+    why: t.why,
+    fresh: t.fresh,
+    unread: unread.has(t.row.at),
+    ...(pulses[t.row.at] !== undefined && { pulse: pulses[t.row.at] }),
+    ...(actions[t.row.at] !== undefined && { action: actions[t.row.at] }),
+    ...(t.row.close && { close: () => void close(t.row) }),
+  }))
 
   return (
     <ChangesContext.Provider value={stream}>
@@ -440,14 +388,6 @@ export function Shell({ surfaces: project, home: OwnHome }: { surfaces: Registry
               <Overlay>
                 {lost && <StatusAlert text={lost} />}
                 {health && <StatusAlert text={health} dismiss={() => setHealth(undefined)} />}
-                {taking && (
-                  <TakeControlPrompt
-                    label={takingLabel}
-                    edits={taking.edits}
-                    onConfirm={() => finishTake(true)}
-                    onCancel={() => finishTake(false)}
-                  />
-                )}
                 {error && <RefusedAlert reason={error} dismiss={() => setError("")} />}
                 {offer && offered && (
                   <PointedAlert

@@ -93,10 +93,9 @@ export const GROUPS = [
     about: "What the shell draws around every surface",
     sections: [
       {
-        title: "Rail & Floor",
+        title: "Rail",
         entries: [
-          { id: "rail", title: "Rail", files: [`${SHELL}/rail.tsx`, `${SHELL}/rail.ts`, `${SHELL}/tab-scroll.ts`], states: ["top", "bottom", "agent", "unread", "confirm close", "broken", "long title"] },
-          { id: "floor", title: "Floor control", files: [`${SHELL}/floor.tsx`], states: ["agent pill", "take control prompt"] },
+          { id: "rail", title: "Rail", files: [`${SHELL}/rail.tsx`, `${SHELL}/rail.ts`, `${SHELL}/tab-scroll.ts`], states: ["top", "bottom", "unread", "confirm close", "broken", "long title"] },
         ],
       },
       {

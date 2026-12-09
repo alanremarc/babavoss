@@ -1,10 +1,7 @@
 // The http door of one surface. The surface's paths are the URLs; the method is the meaning; Accept says who asks.
 //   GET  /p   application/json   the view at /p for the actor in the header     GET /p  text/html  the root's page
-//   GET  /    text/event-stream  change { version, jobs }, owner { ... }, call { ... }, health { text }, asleep {}
-//   POST /p   { handle, args }   a call; browser calls while agent owns a tab return 409 { owner: "agent", slot } unless
-//                                TAKE_HEADER is set, which reclaims ownership and executes the call atomically
-//   GET  /_/owners               current per-tab single-owner floor state
-//   POST /_/owner                { do: done | resume | take, path? }
+//   GET  /    text/event-stream  change { version, jobs }, call { ... }, health { text }, asleep {}
+//   POST /p   { handle, args, gen? } a call; agent tab writes must pass current generation (`gen`), else 409 with net diff + fresh view
 //   POST /_/visible              a visible page with an open stream renews its short keep-awake lease
 //   POST /_/restart text/plain   the runtime restarts, at once or once its work ended (runtime.ts): 200 at once, 202 draining
 //   POST /_/close text/plain     the runtime goes to sleep, its state kept: the agent's word `sleep`, or `close`
@@ -15,12 +12,11 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import { timingSafeEqual } from "node:crypto"
 import { extname, join, normalize } from "node:path"
 import { fileURLToPath } from "node:url"
-import { tabsIn } from "../present/present.ts"
 import type { Running } from "../surface/run.ts"
 import { revealed, type Args, type Json } from "../surface/view.ts"
 import { island } from "./boot.ts"
-import { ownership, type OwnerSnapshot } from "./owner.ts"
-import { ACTOR_HEADER, CALL_ID_HEADER, PROBE_HEADER, SERVICE_HEADER, STALE_HEADER, TAKE_HEADER, type Identity } from "./service.ts"
+import { generations, isShellView } from "./gen.ts"
+import { ACTOR_HEADER, CALL_ID_HEADER, GEN_HEADER, GENS_HEADER, PROBE_HEADER, SERVICE_HEADER, STALE_HEADER, type Identity } from "./service.ts"
 import { textArgs, textSession, textView } from "./text.ts"
 import { signalOf, type Request, type Signal } from "./wake.ts"
 
@@ -54,10 +50,6 @@ export type DoorOptions = {
   about?: Record<string, string | undefined>
   /** The paths whose views the page at a path needs first, given with its html in the boot island. */
   boot?: (path: string) => string[]
-  /** Clock override for deterministic ownership lease tests. */
-  now?: () => number
-  /** Ownership idle lease duration override for specs. */
-  leaseMs?: number
 }
 
 /** How long a line about the root's own code is still given to a page that connects. */
@@ -133,12 +125,32 @@ export const foreign = (req: IncomingMessage): boolean => {
   return !page
 }
 
-const floorLines = (snap: OwnerSnapshot, command: string): string[] =>
-  Object.entries(snap).map(([slot, entry]) =>
-    entry.owner === "agent"
-      ? `floor: ${slot} held by you (${entry.edits} ${entry.edits === 1 ? "edit" : "edits"}) — run \`${command} ${slot === "/" ? "done" : `done ${slot}`}\` when finished`
-      : `floor: ${slot} reclaimed by person — ask before running \`${command} ${slot === "/" ? "resume" : `resume ${slot}`}\``
-  )
+const tabMap = (view: Json | undefined): Map<string, string> => {
+  const out = new Map<string, string>()
+
+  if (!view || typeof view !== "object" || Array.isArray(view) || !Array.isArray((view as { tabs?: unknown }).tabs)) return out
+  for (const tab of (view as { tabs: { at?: unknown }[] }).tabs) {
+    if (tab && typeof tab === "object" && typeof tab.at === "string") out.set(tab.at, JSON.stringify(tab))
+  }
+
+  return out
+}
+
+const parsedGen = (bodyValue: unknown, headerValue: string | string[] | undefined): number | undefined => {
+  if (typeof bodyValue === "number" && Number.isInteger(bodyValue) && bodyValue >= 1) return bodyValue
+  if (typeof headerValue === "string" && /^\d+$/.test(headerValue)) {
+    const n = Number(headerValue)
+
+    if (Number.isInteger(n) && n >= 1) return n
+  }
+
+  return undefined
+}
+
+const staleMessage = (slot: string, expected: number | undefined, current: number) =>
+  expected === undefined
+    ? `missing --gen for ${slot} (current gen is ${current}): review the state above and re-run with \`--gen ${current}\``
+    : `stale generation for ${slot} (passed ${expected}, current is ${current}): review what changed above and re-run with \`--gen ${current}\` if your call still applies`
 
 export type Door = {
   server: Server
@@ -185,17 +197,7 @@ export function door<M>(running: Running<M>, options: DoorOptions): Door {
   const actorText = `agent:${options.about?.session ?? "session"}`
   const text = textSession(running, options.identity.dir, actorText, command)
   const streams = new Set<ServerResponse>()
-  const pushOwners = (snap: OwnerSnapshot) => {
-    const event = `event: owner\ndata: ${JSON.stringify(snap)}\n\n`
-
-    for (const res of streams) res.write(event)
-  }
-  const floor = ownership({
-    command,
-    ...(options.leaseMs !== undefined && { leaseMs: options.leaseMs }),
-    ...(options.now && { now: options.now }),
-    onChange: pushOwners,
-  })
+  const gens = generations(options.identity.dir)
   const rootView = () => {
     try {
       return running.read("/", actorText)
@@ -203,6 +205,7 @@ export function door<M>(running: Running<M>, options: DoorOptions): Door {
       return undefined
     }
   }
+  let lastTabs = tabMap(rootView())
   const factAt = (path: string): Json | undefined => {
     const parts = path.split("/").filter(Boolean)
 
@@ -226,16 +229,44 @@ export function door<M>(running: Running<M>, options: DoorOptions): Door {
     return line === undefined ? answer : answer ? `${line}\n${answer}` : line
   }
   const change = () => `event: change\ndata: ${JSON.stringify({ version: running.version(), jobs: running.jobs() })}\n\n`
-  const ownerEvent = () => `event: owner\ndata: ${JSON.stringify(floor.snapshot())}\n\n`
   const healthEvent = (line: string) => `event: health\ndata: ${JSON.stringify({ text: line })}\n\n`
   let health: { line: string; at: number } | undefined
 
-  running.subscribe(() => {
-    const view = rootView()
-    const tabs = tabsIn(view)
+  let lastVersion = running.version()
 
-    if (tabs.length || (view && typeof view === "object" && !Array.isArray(view) && Array.isArray((view as { tabs?: unknown }).tabs))) {
-      floor.prune(tabs.map((t) => t.at))
+  running.subscribe(() => {
+    const version = running.version()
+
+    if (version !== lastVersion) {
+      lastVersion = version
+
+      const cause = running.cause()
+      const view = rootView()
+
+      if (isShellView(view)) {
+        const nextTabs = tabMap(view)
+
+        if (!cause?.quiet) {
+          const bumped = new Set<string>()
+
+          for (const [at, serialized] of nextTabs) {
+            if (!lastTabs.has(at)) gens.current(at)
+            else if (lastTabs.get(at) !== serialized) {
+              gens.bump(at)
+              bumped.add(at)
+            }
+          }
+          if (cause?.call && cause.path) {
+            const callSlot = gens.slotOf(view, cause.path)
+
+            if (callSlot && lastTabs.has(callSlot) && !bumped.has(callSlot)) gens.bump(callSlot)
+          }
+        }
+        gens.prune([...nextTabs.keys()])
+        lastTabs = nextTabs
+      } else if (!cause?.quiet) {
+        gens.bump("/")
+      }
     }
     for (const res of streams) res.write(change())
   })
@@ -310,26 +341,6 @@ export function door<M>(running: Running<M>, options: DoorOptions): Door {
 
           return reply(asked.status, asked.text)
         }
-        if (req.method === "POST" && path === "/_/owner") {
-          const parsed = JSON.parse((await body(req)) || "{}") as { do?: unknown; path?: unknown }
-          const targetPath = typeof parsed.path === "string" ? parsed.path : "/"
-          const slot = floor.slotOf(rootView(), targetPath)
-
-          if (parsed.do === "done") {
-            const released = floor.agentDone(slot)
-
-            return reply(200, told(released.length ? `done: released ${released.join(", ")}` : "done"))
-          }
-          if (parsed.do === "resume") {
-            const resumed = floor.agentResume(slot)
-            const diffLines = slot && slot !== "/" ? text.pullTab(slot, []) : text.pull()
-            const lead = resumed.length ? [`resumed ${resumed.join(", ")}`] : ["ready"]
-
-            return reply(200, told([...lead, ...diffLines].join("\n")))
-          }
-
-          return reply(400, "owner action must be done or resume")
-        }
         if (req.method === "GET" && path === "/_/wait") {
           const seconds = Number(url.searchParams.get("seconds") ?? 600)
 
@@ -356,29 +367,39 @@ export function door<M>(running: Running<M>, options: DoorOptions): Door {
             })
           if (res.destroyed) return
 
-          return reply(200, told(text.pull().join("\n") || (said === undefined ? "nothing changed" : "")))
+          const snap = gens.snapshot(rootView())
+
+          return reply(200, told(text.pull([], snap).join("\n") || (said === undefined ? "nothing changed" : "")))
         }
         if (req.method === "GET") {
           const currentRoot = rootView()
-          const slot = floor.slotOf(currentRoot, path)
-          const check = floor.agentRead(slot, actorText)
-
-          if ("refused" in check) return reply(409, told(`refused: ${check.refused}`))
-
+          const shell = isShellView(currentRoot)
+          const slot = gens.slotOf(currentRoot, path)
           const view = running.read(path, actorText) ?? factAt(path)
           const open = path === "/" && url.searchParams.has("open")
           const unchanged = path === "/" && !open ? text.unchangedTabs() : undefined
-          const lines = view === undefined ? [running.absent(path)] : textView(view, path, command, unchanged)
+          const snap = shell && path === "/" ? gens.snapshot(view) : undefined
+          const tabGen = slot !== undefined ? gens.current(slot) : undefined
+
+          if (snap) res.setHeader(GENS_HEADER, JSON.stringify(snap))
+          else if (tabGen !== undefined) res.setHeader(GEN_HEADER, String(tabGen))
+
+          const lines =
+            view === undefined
+              ? [running.absent(path)]
+              : textView(view, path, command, {
+                  ...(unchanged && { unchanged }),
+                  ...(snap ? { gens: snap } : tabGen !== undefined ? { gen: tabGen } : {}),
+                })
           const use = path !== "/" ? [] : open ? (options.opened?.() ?? [`${options.about?.root} ${options.about?.version}`]) : (options.opened?.().slice(1) ?? [])
           const bodyLines =
             view === undefined
               ? lines
               : path === "/"
-                ? [...use, ...text.pull(lines), ...floorLines(floor.snapshot(), command)]
+                ? [...use, ...text.pull(lines, snap)]
                 : text.pullTab(path, lines)
-          const out = [...bodyLines, ...(check.steer ? [check.steer] : [])].join("\n")
 
-          return reply(view === undefined ? 404 : 200, told(out))
+          return reply(view === undefined ? 404 : 200, told(bodyLines.join("\n")))
         }
         if (req.method === "POST") {
           const call = JSON.parse(await body(req))
@@ -390,10 +411,23 @@ export function door<M>(running: Running<M>, options: DoorOptions): Door {
           if (refusing) return reply(409, told(`refused: ${refusing}`))
 
           const currentRoot = rootView()
-          const slot = floor.slotOf(currentRoot, path)
-          const blocked = floor.agentCanWrite(slot)
+          const slot = gens.slotOf(currentRoot, path)
+          const expected = parsedGen(call.gen, req.headers[GEN_HEADER])
 
-          if (blocked) return reply(409, told(`refused: ${blocked.refused}`))
+          if (slot !== undefined) {
+            const current = gens.current(slot)
+
+            if (expected !== current) {
+              res.setHeader(GEN_HEADER, String(current))
+
+              const view = running.read(path, actorText) ?? running.read(slot, actorText)
+              const viewPath = running.read(path, actorText) !== undefined ? path : slot
+              const viewLines = view === undefined ? [] : textView(view, viewPath, command, { gen: current })
+              const feedback = isShellView(currentRoot) ? text.pullTab(slot, viewLines) : text.pull(viewLines)
+
+              return reply(409, told([...feedback, `refused: ${staleMessage(slot, expected, current)}`].join("\n")))
+            }
+          }
 
           const before = running.read(path, actorText)
           const args = textArgs(before, call.handle, call.args ?? {})
@@ -404,19 +438,18 @@ export function door<M>(running: Running<M>, options: DoorOptions): Door {
           for (const stream of streams) stream.write(`event: call\ndata: ${JSON.stringify(heard)}\n\n`)
           if (answer.outcome === "refused") return reply(409, told(`refused: ${answer.reason}`))
 
-          const diffLines = text.diff(before, answer.view, path)
+          const afterRoot = rootView()
+          const diffLines = text.diff(before, answer.view, path, isShellView(afterRoot) ? gens.snapshot(afterRoot) : undefined)
 
-          if (call.done === true) {
-            floor.agentDone(slot)
+          if (slot !== undefined) {
+            const nextGen = gens.current(slot)
 
-            return reply(200, told((diffLines.length ? diffLines : ["nothing changed"]).join("\n")))
+            res.setHeader(GEN_HEADER, String(nextGen))
+
+            return reply(200, told([...(diffLines.length ? diffLines : ["nothing changed"]), `gen: ${nextGen}`].join("\n")))
           }
 
-          const acquired = floor.agentWrite(slot, actorText)
-          const steer = "steer" in acquired && acquired.steer ? [acquired.steer] : []
-          const result = [...(diffLines.length ? diffLines : ["nothing changed"]), ...steer].join("\n")
-
-          return reply(200, told(result))
+          return reply(200, told((diffLines.length ? diffLines : ["nothing changed"]).join("\n")))
         }
 
         return reply(405, `${req.method} is not a door`)
@@ -425,41 +458,9 @@ export function door<M>(running: Running<M>, options: DoorOptions): Door {
       }
     }
 
-    // ── JSON control endpoints (browser & programs) ──
+    // ── JSON door (browser & programs) ──
     const actor = program && typeof req.headers[ACTOR_HEADER] === "string" ? req.headers[ACTOR_HEADER] : "person"
     const isAgent = actor === actorText
-
-    if (req.method === "GET" && path === "/_/owners") return json(res, 200, floor.snapshot())
-    if (req.method === "POST" && path === "/_/owner") {
-      let parsed: { do?: unknown; path?: unknown } = {}
-
-      try {
-        parsed = JSON.parse((await body(req)) || "{}") as typeof parsed
-      } catch {
-        return json(res, 400, { error: "body must be JSON" })
-      }
-      const targetPath = typeof parsed.path === "string" ? parsed.path : "/"
-      const slot = floor.slotOf(rootView(), targetPath)
-
-      if (parsed.do === "take" && !isAgent) {
-        if (!slot) return json(res, 400, { error: "name a tab path to take control of" })
-        const took = floor.personTake(slot)
-
-        return json(res, 200, { took, owners: floor.snapshot() })
-      }
-      if (parsed.do === "done" && isAgent) {
-        const released = floor.agentDone(slot)
-
-        return json(res, 200, { released, owners: floor.snapshot() })
-      }
-      if (parsed.do === "resume" && isAgent) {
-        const resumed = floor.agentResume(slot)
-
-        return json(res, 200, { resumed, owners: floor.snapshot() })
-      }
-
-      return json(res, 400, { error: "invalid owner action" })
-    }
 
     if (path.startsWith("/_/")) {
       if (hosting()) return (await host()).assets(req, res, () => json(res, 404, { error: `nothing at ${path}` }))
@@ -493,7 +494,7 @@ export function door<M>(running: Running<M>, options: DoorOptions): Door {
         } catch {}
       }
 
-      const boot = island({ version, owners: floor.snapshot(), views })
+      const boot = island({ version, views })
 
       res.writeHead(200, { "content-type": "text/html", "cache-control": "no-store" })
 
@@ -503,7 +504,6 @@ export function door<M>(running: Running<M>, options: DoorOptions): Door {
     if (req.method === "GET" && wants(req, "text/event-stream")) {
       res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-cache", connection: "keep-alive" })
       res.write(change())
-      res.write(ownerEvent())
       if (health && Date.now() - health.at < NOTE_MS) res.write(healthEvent(health.line))
       streams.add(res)
       req.on("close", () => streams.delete(res))
@@ -512,20 +512,23 @@ export function door<M>(running: Running<M>, options: DoorOptions): Door {
     }
     if (req.method === "GET") {
       try {
-        if (isAgent) {
-          const slot = floor.slotOf(rootView(), path)
-          const check = floor.agentRead(slot, actorText)
-
-          if ("refused" in check) return json(res, 409, { outcome: "refused", reason: check.refused })
-        }
-
         const fact = () => {
           const found = isAgent ? factAt(path) : undefined
 
           return found && Object.values(found)[0]
         }
         const view = running.read(path, actor) ?? fact()
+        const currentRoot = rootView()
 
+        if (view !== undefined) {
+          if (isShellView(currentRoot) && path === "/") {
+            res.setHeader(GENS_HEADER, JSON.stringify(gens.snapshot(view)))
+          } else {
+            const slot = gens.slotOf(currentRoot, path)
+
+            if (slot !== undefined) res.setHeader(GEN_HEADER, String(gens.current(slot)))
+          }
+        }
         if (path === "/" && isAgent && view !== undefined) text.seen()
 
         return view === undefined ? json(res, 404, { error: running.absent(path) }) : json(res, 200, revealed(view))
@@ -534,7 +537,7 @@ export function door<M>(running: Running<M>, options: DoorOptions): Door {
       }
     }
     if (req.method === "POST") {
-      let call: { handle?: unknown; args?: unknown }
+      let call: { handle?: unknown; args?: unknown; gen?: unknown }
 
       try {
         call = JSON.parse((await body(req)) || "{}") as typeof call
@@ -547,24 +550,26 @@ export function door<M>(running: Running<M>, options: DoorOptions): Door {
 
       if (refusing) return json(res, 409, { outcome: "refused", reason: refusing })
 
-      const slot = floor.slotOf(rootView(), path)
+      const currentRoot = rootView()
+      const slot = gens.slotOf(currentRoot, path)
 
-      if (isAgent) {
-        const blocked = floor.agentCanWrite(slot)
+      if (isAgent && slot !== undefined) {
+        const expected = parsedGen(call.gen, req.headers[GEN_HEADER])
+        const current = gens.current(slot)
 
-        if (blocked) return json(res, 409, { outcome: "refused", reason: blocked.refused })
-      } else {
-        const take = req.headers[TAKE_HEADER] !== undefined
-        const check = floor.personWrite(slot, take)
+        if (expected !== current) {
+          res.setHeader(GEN_HEADER, String(current))
 
-        if (check.blocked) {
+          const fresh = running.read(path, actor) ?? running.read(slot, actor)
+
           return json(res, 409, {
             outcome: "refused",
-            reason: `agent is editing ${check.slot}`,
-            owner: "agent",
-            slot: check.slot,
-            edits: check.edits,
-            since: check.since,
+            stale: true,
+            slot,
+            ...(expected !== undefined && { expected }),
+            gen: current,
+            reason: staleMessage(slot, expected, current),
+            ...(fresh !== undefined && { view: revealed(fresh) }),
           })
         }
       }
@@ -573,8 +578,17 @@ export function door<M>(running: Running<M>, options: DoorOptions): Door {
       const answer = await running.call(path, call.handle, (call.args ?? {}) as Args, actor, typeof id === "string" && id ? id : undefined)
       const heard = { path, handle: call.handle, args: call.args ?? {}, actor, ...(answer.outcome === "refused" && { refused: answer.reason }) }
 
-      if (isAgent && answer.outcome === "written") floor.agentWrite(slot, actorText)
       for (const stream of streams) stream.write(`event: call\ndata: ${JSON.stringify(heard)}\n\n`)
+      if (answer.outcome === "written" && slot !== undefined) {
+        const nextGen = gens.current(slot)
+
+        res.setHeader(GEN_HEADER, String(nextGen))
+
+        return json(res, 200, { ...answer, gen: nextGen, view: revealed(answer.view) })
+      }
+      if (answer.outcome === "written" && isShellView(rootView())) {
+        res.setHeader(GENS_HEADER, JSON.stringify(gens.snapshot(rootView())))
+      }
 
       return json(res, answer.outcome === "written" ? 200 : 409, answer.outcome === "written" ? { ...answer, view: revealed(answer.view) } : answer)
     }
@@ -607,7 +621,6 @@ export function door<M>(running: Running<M>, options: DoorOptions): Door {
       for (const res of streams) res.write("event: asleep\ndata: {}\n\n")
     },
     async close() {
-      floor.close()
       for (const res of streams) res.end()
       streams.clear()
       await ended(hosted)

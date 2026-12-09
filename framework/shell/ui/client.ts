@@ -1,33 +1,11 @@
-// The browser side of the door: the surface's paths are the URLs, GET reads, POST calls, the event stream tells of change
-// and per-tab ownership. When a browser mutation hits an agent-owned tab (409 with owner: "agent"), the registered
-// take-control prompt asks the person to confirm and retries with TAKE_HEADER to reclaim atomically.
-import type { Args, OwnerSnapshot, View } from "../../core/index.ts"
+// The browser side of the door: the surface's paths are the URLs, GET reads, POST calls, and the event stream tells of
+// changes, agent/person calls, health notices, and sleep.
+import type { Args, View } from "../../core/index.ts"
 
 export type Answer<V = View> = { outcome: "written"; view: V } | { outcome: "refused"; reason: string }
 export type Change = { version: number; jobs: string[] }
 export type CallEvent = { path: string; handle: string; args: Args; actor: string; refused?: string }
 export type Health = { text: string }
-export type TakePrompt = { slot: string; edits: number; since: number }
-
-export const TAKE_HEADER = "babavoss-take"
-
-type TakeHandler = (prompt: TakePrompt) => Promise<boolean>
-
-let takeHandler: TakeHandler | undefined
-
-/** Registers the shell's inline Take-Control confirm handler for browser writes against agent-owned tabs. Returns unregister. */
-export function onTakePrompt(handler: TakeHandler | undefined): () => void {
-  takeHandler = handler
-
-  return () => {
-    if (takeHandler === handler) takeHandler = undefined
-  }
-}
-
-type RefusedBody = { outcome?: string; reason?: string; owner?: string; slot?: string; edits?: number; since?: number; error?: string }
-
-const isAgentBlock = (body: RefusedBody): body is RefusedBody & { owner: "agent"; slot: string } =>
-  body.outcome === "refused" && body.owner === "agent" && typeof body.slot === "string"
 
 /** The view at `path`; throws with the door's reason when there is none. */
 export async function read<V = View>(path: string): Promise<V> {
@@ -39,51 +17,23 @@ export async function read<V = View>(path: string): Promise<V> {
   return result
 }
 
-/**
- * A call at `path`: written with the view after it, or refused with the reason. If the tab is currently owned by the
- * agent, prompts the person to take control and retries atomically with TAKE_HEADER on confirm.
- */
-export async function call<V = View>(path: string, handle: string, args: Args, take = false): Promise<Answer<V>> {
-  const headers: Record<string, string> = { "content-type": "application/json", accept: "application/json" }
-
-  if (take) headers[TAKE_HEADER] = "1"
-
+/** A call at `path`: written with the view after it, or refused with the reason. */
+export async function call<V = View>(path: string, handle: string, args: Args): Promise<Answer<V>> {
   const response = await fetch(path, {
     method: "POST",
-    headers,
+    headers: { "content-type": "application/json", accept: "application/json" },
     body: JSON.stringify({ handle, args }),
     signal: AbortSignal.timeout(30_000),
   })
 
   if (response.status !== 200 && response.status !== 409) throw new Error(((await response.json()) as { error?: string }).error ?? `could not call ${path}`)
 
-  const body = (await response.json()) as Answer<V> & RefusedBody
-
-  if (!take && response.status === 409 && isAgentBlock(body) && takeHandler) {
-    const confirmed = await takeHandler({ slot: body.slot, edits: body.edits ?? 0, since: body.since ?? Date.now() })
-
-    if (confirmed) return call<V>(path, handle, args, true)
-  }
+  const body = (await response.json()) as Answer<V> & { reason?: string }
 
   return body.outcome === "written" ? { outcome: "written", view: body.view } : { outcome: "refused", reason: body.reason ?? "refused" }
 }
 
-/** Explicitly reclaims an agent-owned tab at `path` for the person. */
-export async function takeControl(path: string): Promise<{ took: boolean; owners: OwnerSnapshot }> {
-  const response = await fetch("/_/owner", {
-    method: "POST",
-    headers: { "content-type": "application/json", accept: "application/json" },
-    body: JSON.stringify({ do: "take", path }),
-  })
-  const body = (await response.json()) as { took?: boolean; owners?: OwnerSnapshot; error?: string }
-
-  if (!response.ok) throw new Error(body.error ?? "could not take control")
-
-  return { took: Boolean(body.took), owners: body.owners ?? {} }
-}
-
 export type StreamListeners = {
-  onOwners?: (owners: OwnerSnapshot) => void
   onCall?: (event: CallEvent) => void
   onHealth?: (health: Health) => void
 }
@@ -91,8 +41,8 @@ export type StreamListeners = {
 const VISIBLE_PING_MS = 30_000
 
 /**
- * Told on every change of the surface, ownership updates, agent/person calls, health lines, and whether the stream is up
- * or asleep. The browser reconnects by itself; returns stop.
+ * Told on every change of the surface, agent/person calls, health lines, and whether the stream is up or asleep.
+ * The browser reconnects by itself; returns stop.
  */
 export function changes(
   onChange: (change: Change) => void,
@@ -120,7 +70,6 @@ export function changes(
     asleep = true
     onConnected?.(false, true)
   })
-  source.addEventListener("owner", (event) => listen?.onOwners?.(JSON.parse((event as MessageEvent<string>).data) as OwnerSnapshot))
   source.addEventListener("call", (event) => listen?.onCall?.(JSON.parse((event as MessageEvent<string>).data) as CallEvent))
   source.addEventListener("health", (event) => listen?.onHealth?.(JSON.parse((event as MessageEvent<string>).data) as Health))
   // The page's own code changed: only a fresh page has it.

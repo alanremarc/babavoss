@@ -63,7 +63,7 @@ test("/ lists the scenarios with what each is about, their sizes and an at each,
   expect(start.text).toContain("surfaces:")
 })
 
-test("a read's answer is the door's text of the view plus the 1-line ownership steering footer while held", async () => {
+test("a read's answer is the door's text of the view with the tab's current generation", async () => {
   const { agent } = await played()
   const { n } = stepOf("work", `${WORD} /tabs/1/tasks/1`)
   const step = agent.sees(`/scenarios/work/${n}`) as Step
@@ -72,31 +72,24 @@ test("a read's answer is the door's text of the view plus the 1-line ownership s
   await own.agent.call("/", "add", { title: "Write the notes" })
   await own.agent.call("/", "add", { title: "Tag the release" })
   expect(step.tellings.map((t) => t.carrier)).toEqual([`answer to ${WORD} /tabs/1/tasks/1`])
-  expect(step.tellings[0]!.text).toStartWith(whole(own.agent.sees("/tasks/1") as Json, { command: WORD, path: "/tabs/1/tasks/1" }).join("\n"))
-  expect(step.tellings[0]!.text).toContain(`run \`${WORD} done /tasks\` when finished`)
-
-  // Releasing with `done` ends ownership cleanly.
-  const doneStep = stepOf("work", `${WORD} done /tabs/1`).step
-
-  expect(doneStep.tellings[0]!.text).toContain("done: released /tasks")
+  expect(step.tellings[0]!.text).toBe(whole(own.agent.sees("/tasks/1") as Json, { command: WORD, path: "/tabs/1/tasks/1", gen: 3 }).join("\n"))
 })
 
-test("reclaim scenario: person takes control, agent read & write are refused until explicit resume pulls the net diff", async () => {
+test("stale scenario: person edits freely, agent's stale write is refused with net diff + fresh gen, then succeeds on retry", async () => {
   await played()
 
-  const reclaim = plays.find((p) => p.name === "reclaim")!.steps
-  const blockedPerson = reclaim.find((s) => s.did.includes("Person edit blocked"))!
-  const tookPerson = reclaim.find((s) => s.did.includes("Person takes control"))!
-  const refusedRead = reclaim.find((s) => s.did === `${WORD} /tabs/1` && s.tellings[0]!.text.startsWith("refused:"))!
-  const refusedWrite = reclaim.find((s) => s.did.includes("Blocked write"))!
-  const resumed = reclaim.find((s) => s.did === `${WORD} resume /tabs/1`)!
+  const stale = plays.find((p) => p.name === "stale")!.steps
+  const personEdit = stale.find((s) => s.did.includes("Person edits freely"))!
+  const refusedWrite = stale.find((s) => s.did.includes("Stale write"))!
+  const retriedWrite = stale.find((s) => s.did.includes("Retried with fresh gen"))!
 
-  expect(blockedPerson.did).toContain("refused: agent is editing /tasks")
-  expect(tookPerson.did).not.toContain("refused")
-  expect(refusedRead.tellings[0]!.text).toContain("the person took control of /tasks")
-  expect(refusedWrite.tellings[0]!.text).toContain("the person took control of /tasks")
-  expect(resumed.tellings[0]!.text).toContain("resumed /tasks")
-  expect(resumed.tellings[0]!.text).toContain("Person takes control")
+  expect(personEdit.did).not.toContain("refused")
+  expect(refusedWrite.tellings[0]!.text).toContain("changed by the person:")
+  expect(refusedWrite.tellings[0]!.text).toContain("Person edits freely")
+  expect(refusedWrite.tellings[0]!.text).toContain("refused: stale generation for /tasks (passed 2, current is 3)")
+  expect(retriedWrite.did).toContain("--gen 3")
+  expect(retriedWrite.tellings[0]!.text).toContain("Retried with fresh gen")
+  expect(retriedWrite.tellings[0]!.text).toContain("gen: 4")
 })
 
 test("pull-based diffs: person actions appear on the agent's next read", async () => {
@@ -132,13 +125,13 @@ test("a step carries what the person's page showed after it: each open tab at /,
   const { agent } = await played()
   const at = (did: string) => agent.sees(`/scenarios/decision/${stepOf("decision", did).n}/page`) as Page
   const task = (page: Page) => (page.tabs.find((t) => t.at === "/tasks")!.view as { tasks: Json[] }).tasks[0]
-  const done = at(`${WORD} /tabs/1/tasks/1 done`)
+  const done = at(`${WORD} --gen 3 /tabs/1/tasks/1 done`)
 
   expect(at("says: Write the notes and the changelog, and have me check each.")).toEqual({ tabs: [] })
-  expect(at(`${WORD} /tabs/1 add 'title=Write the notes'`)).toEqual({ tabs: [expect.objectContaining({ at: "/tasks", surface: "tasks" })] })
-  expect(task(at(`${WORD} /tabs/1 add 'title=Write the notes'`))).toEqual({ at: "/tasks/1", n: 1, title: "Write the notes", status: "todo" })
+  expect(at(`${WORD} --gen 1 /tabs/1 add 'title=Write the notes'`)).toEqual({ tabs: [expect.objectContaining({ at: "/tasks", surface: "tasks" })] })
+  expect(task(at(`${WORD} --gen 1 /tabs/1 add 'title=Write the notes'`))).toEqual({ at: "/tasks/1", n: 1, title: "Write the notes", status: "todo" })
   expect(task(done)).toMatchObject({ status: "review", approve: { kind: "handle", name: "approve" }, reopen: { name: "reopen" } })
-  expect(task(at(`${WORD} /tabs/1/tasks/1 approve`))).toMatchObject({ at: "/tasks/2", n: 2, title: "Write the changelog", status: "todo" })
+  expect(task(at(`${WORD} --gen 4 /tabs/1/tasks/1 approve`))).toMatchObject({ at: "/tasks/2", n: 2, title: "Write the changelog", status: "todo" })
 
   const shownAt = (name: string, did: string) => plays.find((p) => p.name === name)!.steps[stepOf(name, did).n - 1]!.page.shown
 

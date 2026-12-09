@@ -1,13 +1,12 @@
 // The package's command, as a project uses it: init makes .baba/ and provisions skills, new makes a surface from the
 // template, provision sets up enabled harnesses (skill-only, plus optional Codex network) and generates the root, and
-// start runs the session shell with single-owner floor control and pull-based diffs.
+// start runs the session shell with per-tab generation CAS and pull-based diffs.
 import { spawnSync } from "node:child_process"
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { fileURLToPath } from "node:url"
 import { afterAll, beforeAll, expect, test } from "bun:test"
-import { TAKE_HEADER } from "../../framework/core/runtime/service.ts"
 import { poll } from "../support/poll.ts"
 
 const checkout = fileURLToPath(new URL("../..", import.meta.url))
@@ -249,8 +248,8 @@ test("provision configures Codex's network in config.toml only where asked, and 
   expect(run(["provision"]).out).toContain("provisioned .claude/skills/baba/SKILL.md\nprovisioned .claude/skills/baba/references/building.md\nprovisioned .agents/skills/baba/SKILL.md\nprovisioned .agents/skills/baba/references/building.md\n")
 })
 
-test("baba start runs the shell with single-owner floor control and pull diffs", async () => {
-  const env = { ...process.env, CLAUDE_CODE_SESSION_ID: "floor-session", CODEX_THREAD_ID: "", ANTIGRAVITY_CONVERSATION_ID: "" }
+test("baba start runs the shell with per-tab generation CAS and pull diffs", async () => {
+  const env = { ...process.env, CLAUDE_CODE_SESSION_ID: "gen-session", CODEX_THREAD_ID: "", ANTIGRAVITY_CONVERSATION_ID: "" }
   const word = join(project, ".baba/node_modules/.bin/baba")
   const call = (...args: string[]) => spawnSync(word, args, { cwd: project, encoding: "utf8", env })
 
@@ -263,45 +262,39 @@ test("baba start runs the shell with single-owner floor control and pull diffs",
     expect(existsSync(join(baba, ".state/bin"))).toBe(false)
     const page = new URL(/page: (http:\/\/\S+)/.exec(started.stdout)![1]!)
 
-    expect(call("/", "open", "surface=desk").stdout).toMatch(/\+ \/desk "Greeting" \(tab 1\)/)
-    const proposed = call("/desk", "propose", "text=Welcome")
+    expect(call("/", "open", "surface=desk").stdout).toMatch(/\+ \/desk "Greeting" \(tab 1, gen 1\)/)
+    // Agent write with matching --gen 1 succeeds and advances to gen 2.
+    const proposed = call("--gen", "1", "/desk", "propose", "text=Welcome")
 
     expect(proposed.status).toBe(0)
     expect(proposed.stdout).toContain('proposed: "Welcome"')
-    expect(proposed.stdout).toContain("baba: you hold /desk (1 edit) — run `.baba/node_modules/.bin/baba done /desk` when finished")
+    expect(proposed.stdout).toContain("gen: 2")
 
-    // Browser action without TAKE_HEADER is refused while agent holds /desk.
-    const blocked = await fetch(new URL("/desk", page), {
+    // Browser action succeeds immediately without any confirmation header, bumping gen to 3.
+    const accepted = await fetch(new URL("/desk", page), {
       method: "POST",
       headers: { accept: "application/json", "content-type": "application/json" },
       body: JSON.stringify({ handle: "accept", args: {} }),
     })
 
-    expect(blocked.status).toBe(409)
-    expect(await blocked.json()).toMatchObject({ outcome: "refused", owner: "agent", slot: "/desk" })
+    expect(accepted.status).toBe(200)
+    expect(await accepted.json()).toMatchObject({ outcome: "written", view: { greeting: "Welcome" } })
 
-    // Browser retries with TAKE_HEADER: reclaims ownership atomically and accepts the greeting.
-    const took = await fetch(new URL("/desk", page), {
-      method: "POST",
-      headers: { accept: "application/json", "content-type": "application/json", [TAKE_HEADER]: "1" },
-      body: JSON.stringify({ handle: "accept", args: {} }),
-    })
+    // Agent write with stale --gen 2 is refused with the person's net diff, refreshed view, and current gen 3.
+    const stale = call("--gen", "2", "/desk", "propose", "text=No")
 
-    expect(took.status).toBe(200)
-    expect(await took.json()).toMatchObject({ outcome: "written", view: { greeting: "Welcome" } })
+    expect(stale.status).toBe(1)
+    expect(stale.stdout).toContain("changed by the person:")
+    expect(stale.stdout).toContain('"hello" → "Welcome"')
+    expect(stale.stdout).toContain("gen: 3")
+    expect(stale.stdout).toContain("stale generation for /desk (passed 2, current is 3)")
 
-    // Agent read and write are refused until explicit resume.
-    expect(call("/desk").status).toBe(1)
-    expect(call("/desk").stdout).toContain("the person took control of /desk")
-    expect(call("/desk", "propose", "text=No").status).toBe(1)
+    // Agent retries with --gen 3 and succeeds (gen 4).
+    const retry = call("--gen", "3", "/desk", "propose", "text=Next")
 
-    // Explicit resume clears reclaimed and pulls person's net diff.
-    const resumed = call("resume", "/desk")
-
-    expect(resumed.status).toBe(0)
-    expect(resumed.stdout).toContain("resumed /desk")
-    expect(resumed.stdout).toContain('"hello" → "Welcome"')
-    expect(call("done", "/desk").status).toBe(0)
+    expect(retry.status).toBe(0)
+    expect(retry.stdout).toContain('proposed: "Next"')
+    expect(retry.stdout).toContain("gen: 4")
   } finally {
     spawnSync(process.execPath, [join(checkout, "bin/baba.ts"), "start", "close"], { cwd: project, encoding: "utf8", env })
   }
@@ -324,12 +317,12 @@ test("in dev mode the root starts with the surfaces that load, lists one that do
     expect(started.status, started.stderr).toBe(0)
     expect(started.stdout).toContain('"by-hand"\t\t"the by-hand surface does not load (not configured, at .baba/surfaces/by-hand/src/surface.ts:')
     expect(started.stdout).toContain('"desk"\t"The greeting in use, and one proposed in its place.')
-    expect(call("/", "open", "surface=desk").stdout).toMatch(/\+ \/desk "Greeting" \(tab 1\)/)
+    expect(call("/", "open", "surface=desk").stdout).toMatch(/\+ \/desk "Greeting" \(tab 1, gen 1\)/)
 
     writeFileSync(code, mended)
     await poll(() => call("/").stdout, { timeout: 20_000 }).toContain('"by-hand"\t"The greeting in use, and one proposed in its place.')
     expect(call("/", "open", "surface=by-hand").status).toBe(0)
-    expect(call("/tabs/2", "propose", "text=kept").status).toBe(0)
+    expect(call("--gen", "1", "/tabs/2", "propose", "text=kept").status).toBe(0)
     writeFileSync(code, `${mended}\nexport const broken = (\n`)
     await poll(() => call("/tabs/2").stdout, { timeout: 20_000 }).toContain("tab 2 is broken: the by-hand surface does not load (Unexpected end of file")
     expect(call("/tabs/1").stdout).toContain('greeting: "hello"')
@@ -390,7 +383,12 @@ test("Settings adds and removes one harness while keeping TypeScript options and
 
     await poll(state).toBe("disabled")
     expect((await card()).files).toEqual([".agents/skills/baba/SKILL.md"])
-    const agent = spawnSync(join(baba, "node_modules/.bin/baba"), ["--session", "settings-harness", connectionPage, "changeHarness", "harness=codex", "on=true"], {
+    const settingsRead = spawnSync(join(baba, "node_modules/.bin/baba"), ["--session", "settings-harness", connectionPage], {
+      cwd: project,
+      encoding: "utf8",
+    })
+    const settingsGen = /^gen: (\d+)$/m.exec(settingsRead.stdout)?.[1] ?? "1"
+    const agent = spawnSync(join(baba, "node_modules/.bin/baba"), ["--session", "settings-harness", "--gen", settingsGen, connectionPage, "changeHarness", "harness=codex", "on=true"], {
       cwd: project,
       encoding: "utf8",
     })

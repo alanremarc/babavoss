@@ -18,8 +18,8 @@ describe("changed code", () => {
     const s = setup(true)
 
     s.open()
-    s.run(["/", "add", "text=Pharmacy"])
-    s.run(["/notes/1", "remind", "seconds=60"])
+    s.run(["--gen", "1", "/", "add", "text=Pharmacy"])
+    s.run(["--gen", "2", "/notes/1", "remind", "seconds=60"])
 
     const before = s.endpoint()
 
@@ -60,8 +60,8 @@ describe("changed code", () => {
     const s = setup()
 
     s.open()
-    s.run(["/", "add", "text=Pharmacy"])
-    s.run(["/notes/1", "remind", "seconds=2"])
+    s.run(["--gen", "1", "/", "add", "text=Pharmacy"])
+    s.run(["--gen", "2", "/notes/1", "remind", "seconds=2"])
 
     const { instance } = s.endpoint()
     const asked = Date.now()
@@ -71,7 +71,7 @@ describe("changed code", () => {
     expect(draining.out).toBe(
       `demo: instance ${instance} is draining to restart: it takes no new calls and restarts once remind by agent:S ended. Wait for it: demo follow ${instance}\n`,
     )
-    expect(s.run(["/", "add", "text=Later"])).toMatchObject({ status: 1, out: expect.stringContaining("refused: demo: instance") })
+    expect(s.run(["--gen", "3", "/", "add", "text=Later"])).toMatchObject({ status: 1, out: expect.stringContaining("refused: demo: instance") })
 
     const followed = s.run(["follow", instance])
 
@@ -116,7 +116,7 @@ it("runs a loop of calls", () => {
   const s = setup()
 
   s.open()
-  expect(s.run(["-e", 'for(let i=0;i<3;i++) console.log(await root.call("/","add",{text:String(i)}))']).status).toBe(0)
+  expect(s.run(["-e", 'await root.read("/"); for(let i=0;i<3;i++) console.log(await root.call("/","add",{text:String(i)}))']).status).toBe(0)
   expect(s.run(["/"]).out).toContain("notes.count: 3")
 })
 it("returns a program refusal as data", () => {
@@ -124,7 +124,7 @@ it("returns a program refusal as data", () => {
 
   s.open()
 
-  const answer = s.run(["-e", 'console.log(await root.call("/","add",{text:""}))'])
+  const answer = s.run(["-e", 'await root.read("/"); console.log(await root.call("/","add",{text:""}))'])
 
   expect(answer.status).toBe(0)
   expect(answer.out).toContain("A note needs text")

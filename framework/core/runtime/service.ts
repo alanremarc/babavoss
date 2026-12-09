@@ -28,8 +28,10 @@ export const PROBE_HEADER = "babavoss-probe"
 export const STALE_HEADER = "babavoss-stale"
 /** The request header a client names a call it makes by, which the call carries: a program acting as the person finds its own by it. */
 export const CALL_ID_HEADER = "babavoss-call-id"
-/** The request header sent by the browser when the person explicitly confirms taking control from the agent. */
-export const TAKE_HEADER = "babavoss-take"
+/** The request/response header carrying a tab's optimistic-concurrency generation. */
+export const GEN_HEADER = "babavoss-gen"
+/** The response header carrying every open tab's generation map on a shell `/` read. */
+export const GENS_HEADER = "babavoss-gens"
 export const STARTUP_MS = 10_000
 export const REQUEST_MS = 30_000
 /**

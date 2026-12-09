@@ -176,7 +176,7 @@ export default function Books() {
 - **Live views & routing:** Views update live in place; the shell waits for initial reads before showing the tab, so draw no initial loading spinner. Keep selection in `route` via `navigate(route)` rather than local component state, and fall back gracefully on unknown routes.
 - **Actions & drawers:** `call(path, handle, args)` returns `{ outcome: "written", view }` or `{ outcome: "refused", reason }` (display any refusal reason). The shell provides each tab's drawer (actions, places, search, activity) and generates input forms automatically; export `drawers = { add: AddBook }` (`DrawerProps`) only when an action needs a custom form.
 - **Icon:** Export `icon` from `lucide-react` (bundled with `babavoss`). Replace the template placeholder.
-- **Floor control belongs to the shell:** Never build locking indicators, turn banners, or "Take control" UI in a surface — the shell handles floor control and the inline confirmation prompt automatically.
+- **Concurrency belongs to the shell:** Never build locking indicators or turn banners in a surface — the shell handles optimistic concurrency (`--gen`) and live updates automatically.
 - **Design tokens & kit:** Build with `babavoss/kit/index.ts` and project shadcn components (`bunx shadcn@latest add NAME` in `.baba/`, imported via `@/components/ui/NAME`). Never hard-code colors or pixel text sizes:
   - Colors: `background`/`foreground`, `muted`/`muted-foreground`, `card`, `popover`, `secondary`, `primary`, `accent`, `destructive`, `success`, `warning`, `info`, `border`, `input`, `ring`, `chart-1`…`chart-5`.
   - Typography: `text-badge`, `text-meta`, `text-body`, `text-large`, and Tailwind `text-sm`+ for headings (always `rem`, never `px`).

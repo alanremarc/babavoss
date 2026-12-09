@@ -1,10 +1,9 @@
-// The shell's specimens: the horizontal rail (top and bottom, agent ownership badge, unread dot pulse, confirm close,
-// broken tab), the inline take-control prompt, the desktop, connection alerts, and tab states.
+// The shell's specimens: the horizontal rail (top and bottom, unread dot pulse, 1s action bubble, confirm close,
+// broken tab), the desktop, connection alerts, and tab states.
 import { useState, type ComponentType, type ReactNode } from "react"
 import { BookOpenTextIcon, FlaskConicalIcon, ListTodoIcon, SettingsIcon, StickyNoteIcon } from "lucide-react"
 import { Button } from "babavoss/kit/index.ts"
 import { Overlay, PointedAlert, RefusedAlert, StatusAlert, said } from "../../../../framework/shell/ui/connection.tsx"
-import { TakeControlPrompt } from "../../../../framework/shell/ui/floor.tsx"
 import { Desktop, Foot } from "../../../../framework/shell/ui/home.tsx"
 import type { HomeProps } from "../../../../framework/shell/ui/home.ts"
 import { Rail, RailEntry, type RailItem } from "../../../../framework/shell/ui/rail.tsx"
@@ -31,10 +30,9 @@ const SAMPLE_ACTIONS = ["start", "note", "approve", "done"]
 function RailAt({ placed }: { placed: Placed }) {
   const [active, setActive] = useState("/queue")
   const [pulse, setPulse] = useState(0)
-  const [agentOwns, setAgentOwns] = useState(true)
   const [labAction, setLabAction] = useState<{ name: string; seq: number }>()
   const tabs: RailItem[] = [
-    { id: "/queue", label: "Queue", icon: ICONS.queue, ...(agentOwns && { owner: "agent" as const, take: () => setAgentOwns(false) }), pulse, close: () => {} },
+    { id: "/queue", label: "Queue", icon: ICONS.queue, pulse, close: () => {} },
     { id: "/tabs/5", label: "Lab", icon: ICONS.lab, unread: true, pulse, ...(labAction && { action: labAction }), close: () => {} },
     { id: "/design", label: "Design", icon: ICONS.design, close: () => {} },
     { id: "/notes", label: "Notes", icon: ICONS.notes, mark: "broken", why: ["Broken"], close: () => {} },
@@ -46,23 +44,16 @@ function RailAt({ placed }: { placed: Placed }) {
       <Rail placed={placed} tabs={tabs} homeId="home" active={active} select={setActive} />
       <div className="flex flex-1 flex-col items-center justify-center gap-2 p-3 text-meta text-muted-foreground">
         <span>{active} is shown</span>
-        <div className="flex gap-2">
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={() => {
-              setPulse((n) => n + 1)
-              setLabAction((prev) => ({ name: SAMPLE_ACTIONS[(prev?.seq ?? 0) % SAMPLE_ACTIONS.length]!, seq: (prev?.seq ?? 0) + 1 }))
-            }}
-          >
-            Simulate agent action on Lab
-          </Button>
-          {!agentOwns && (
-            <Button size="sm" variant="outline" onClick={() => setAgentOwns(true)}>
-              Simulate agent edit
-            </Button>
-          )}
-        </div>
+        <Button
+          size="sm"
+          variant="outline"
+          onClick={() => {
+            setPulse((n) => n + 1)
+            setLabAction((prev) => ({ name: SAMPLE_ACTIONS[(prev?.seq ?? 0) % SAMPLE_ACTIONS.length]!, seq: (prev?.seq ?? 0) + 1 }))
+          }}
+        >
+          Simulate agent action on Lab
+        </Button>
       </div>
     </div>
   )
@@ -76,26 +67,9 @@ function RailSpecimen() {
           <RailAt placed={p.placed} />
         </State>
       ))}
-      <State label="inline close confirmation: hover icon for ×, click for 3s Confirm" className="gap-2 bg-sidebar">
+      <State label="inline close confirmation: hover icon for ×, click for 3s Close?" className="gap-2 bg-sidebar">
         <RailEntry item={{ id: "/queue", label: "Queue", icon: ICONS.queue, close: () => {} }} active confirming />
-        <RailEntry item={{ id: "/lab", label: "Lab", icon: ICONS.lab, owner: "agent", take: () => {}, close: () => {} }} active={false} />
         <RailEntry item={{ id: "/notes", label: "Notes", icon: ICONS.notes, unread: true, close: () => {} }} active={false} />
-      </State>
-    </States>
-  )
-}
-
-function FloorSpecimen() {
-  return (
-    <States min={280}>
-      <State label="clickable Agent pill on a tab: click directly to take control" className="justify-center bg-sidebar">
-        <RailEntry item={{ id: "/queue", label: "Queue", icon: ICONS.queue, owner: "agent", take: () => {}, close: () => {} }} active />
-      </State>
-      <State label="inline Take-Control confirm banner when person acts on an agent-owned tab" wide className="relative block h-28 overflow-hidden p-0">
-        <div className="p-3 pt-20 text-muted-foreground">The tab's content, unmoved under it.</div>
-        <Overlay>
-          <TakeControlPrompt label="Queue" edits={4} onConfirm={() => {}} onCancel={() => {}} />
-        </Overlay>
       </State>
     </States>
   )
@@ -171,7 +145,6 @@ function TabStates() {
 
 export const shell: Record<EntryOf<"shell">, ComponentType> = {
   rail: RailSpecimen,
-  floor: FloorSpecimen,
   desktop: DesktopSpecimen,
   connection: Connection,
   "tab-states": TabStates,

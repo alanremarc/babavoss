@@ -1,13 +1,13 @@
-// The shell through the runtime's door: pull-based net diffs on read/wait, per-tab single-owner floor control (lazy
-// acquire, 1-line steering footer, `done` release, 409 + TAKE_HEADER atomic reclaim, refusal until `resume`), turn-level
-// Undo/Redo per tab, detail hiding at /, call id propagation, and probe behavior.
+// The shell through the runtime's door: pull-based net diffs on read/wait, per-tab optimistic concurrency via generation
+// CAS (refusing missing/stale gen with net diff + refreshed view, never blocking the person, quiet edits don't bump gen),
+// detail hiding at /, call id propagation, and probe behavior.
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { afterEach, expect, it } from "bun:test"
 import { action, defineRoot, detail, surface, view, type Update } from "../../framework/core/index.ts"
 import { startRuntime } from "../../framework/core/runtime/runtime.ts"
-import { ACTOR_HEADER, CALL_ID_HEADER, endpointFile, PROBE_HEADER, SERVICE_HEADER, STALE_HEADER, TAKE_HEADER, type Endpoint } from "../../framework/core/runtime/service.ts"
+import { ACTOR_HEADER, CALL_ID_HEADER, endpointFile, PROBE_HEADER, SERVICE_HEADER, STALE_HEADER, type Endpoint } from "../../framework/core/runtime/service.ts"
 import { readJsonFile } from "../../framework/core/state/json-file.ts"
 import { shell } from "../../framework/shell/src/surface.ts"
 
@@ -161,64 +161,61 @@ const started = async (dir = mkdtempSync(join(tmpdir(), "shell-door-"))) => {
   return { runtime, endpoint, request, dir }
 }
 
-it("lazily acquires per-tab ownership on agent write, steers with 1-line footer, releases on done, and pulls person diffs on read", async () => {
+it("tracks per-tab generations, requires matching gen on agent writes, never blocks the person, and feeds back diff + fresh gen on mismatch", async () => {
   const { request } = await started()
 
   expect(await request("/?open")).toContain("actions: bv tabs / ACTION name=value…\n  open surface=NAME   in a new tab, unless its surface keeps one")
   expect((await request("/", { handle: "open", args: { surface: "counter" } })).split("\n").slice(0, 7)).toEqual([
-    '+ /counter "Counter" (tab 1)',
+    '+ /counter "Counter" (tab 1, gen 1)',
     "n: 0",
     'note: ""',
-    "actions: bv tabs /counter ACTION name=value…",
+    "actions: bv tabs --gen 1 /counter ACTION name=value…",
     "  bump by=number   add",
     "  note text=string   note",
     "  grow   add six, by a command",
   ])
-  expect(await request("/tabs/1", { handle: "bump", args: { by: "2" } })).toBe(
-    "n: 0 → 2\nbaba: you hold /counter (1 edit) — run `bv tabs done /counter` when finished"
-  )
-  // Person write while agent holds /counter is blocked with 409 owner: "agent".
-  expect(JSON.parse(await request("/tabs/1", { handle: "note", args: { text: "mine" } }, true))).toMatchObject({
-    outcome: "refused",
-    owner: "agent",
-    slot: "/counter",
-    edits: 1,
-  })
-  // Agent releases via done; person can now edit cleanly, and agent pulls net diff on next read.
-  expect(await request("/_/owner", { do: "done", path: "/tabs/1" })).toBe("done: released /counter")
-  expect(JSON.parse(await request("/tabs/1", { handle: "note", args: { text: "mine" } }, true))).toMatchObject({ outcome: "written", view: { note: "mine" } })
-  const pulled = await request("/tabs/1")
+  // Missing gen on agent write is refused with refreshed view and current gen.
+  const missing = await request("/tabs/1", { handle: "bump", args: { by: "2" } })
 
-  expect(pulled).toContain('note: "" → "mine"')
-  // Already pulled: reading / now has no duplicate diff.
+  expect(missing).toContain("gen: 1")
+  expect(missing).toContain("refused: missing --gen for /counter (current gen is 1)")
+
+  // Matching gen succeeds and returns the new generation.
+  expect(await request("/tabs/1", { handle: "bump", args: { by: "2" }, gen: 1 })).toBe("n: 0 → 2\ngen: 2")
+
+  // Person writes freely without headers, bumping gen to 3.
+  expect(JSON.parse(await request("/tabs/1", { handle: "note", args: { text: "mine" } }, true))).toMatchObject({ outcome: "written", view: { note: "mine" } })
+
+  // Agent write with stale gen: 2 is refused with the person's net diff, refreshed view, and current gen 3.
+  const stale = await request("/tabs/1", { handle: "bump", args: { by: "1" }, gen: 2 })
+
+  expect(stale).toContain("changed by the person:")
+  expect(stale).toContain('note: "" → "mine"')
+  expect(stale).toContain("gen: 3")
+  expect(stale).toContain("refused: stale generation for /counter (passed 2, current is 3)")
+
+  // Already pulled via stale feedback: reading / now has no duplicate diff.
   expect(await request("/")).not.toContain("changed by")
+
+  // Retrying with fresh gen: 3 succeeds and advances to gen: 4.
+  expect(await request("/tabs/1", { handle: "bump", args: { by: "1" }, gen: 3 })).toBe("n: 2 → 3\ngen: 4")
 })
 
-it("reclaims per-tab ownership with TAKE_HEADER, refuses agent read/write until resume, and isolates other tabs", async () => {
+it("isolates generations per tab so edits on one tab do not invalidate another tab's gen", async () => {
   const { request } = await started()
 
   await request("/?open")
   await request("/", { handle: "open", args: { surface: "counter" } })
   await request("/", { handle: "open", args: { surface: "board" } })
-  await request("/counter", { handle: "bump", args: { by: "2" } })
+  expect(await request("/counter", { handle: "bump", args: { by: "2" }, gen: 1 })).toBe("n: 0 → 2\ngen: 2")
 
-  // Board is NOT held by agent, so person can edit /board freely.
+  // Person edits /board freely; /counter stays at gen 2.
   expect(JSON.parse(await request("/board", { handle: "add", args: { title: "free" } }, true))).toMatchObject({ outcome: "written" })
+  expect(await request("/counter", { handle: "bump", args: { by: "5" }, gen: 2 })).toBe("n: 2 → 7\ngen: 3")
 
-  // Person reclaims /counter atomically with TAKE_HEADER.
-  expect(JSON.parse(await request("/counter", { handle: "bump", args: { by: 5 } }, true, { [TAKE_HEADER]: "1" }))).toMatchObject({
-    outcome: "written",
-    view: { n: 7 },
-  })
-  // Agent read AND write on /counter are refused until explicit resume.
-  expect(await request("/counter")).toContain("refused: the person took control of /counter")
-  expect(await request("/counter", { handle: "bump", args: { by: "1" } })).toContain("refused: the person took control of /counter")
-  // Explicit resume clears reclaimed and pulls the person's diff.
-  const resumed = await request("/_/owner", { do: "resume", path: "/counter" })
-
-  expect(resumed).toContain("resumed /counter")
-  expect(resumed).toContain("n: 2 → 7")
-  expect(await request("/counter")).toContain("n: 7")
+  // /board's gen bumped to 2, so agent's gen 1 on /board is stale while gen 2 succeeds.
+  expect(await request("/board", { handle: "add", args: { title: "second" }, gen: 1 })).toContain("refused: stale generation for /board (passed 1, current is 2)")
+  expect(await request("/board", { handle: "add", args: { title: "second" }, gen: 2 })).toContain("gen: 3")
 })
 
 it("reaches a tab by its surface's name, and answers a path into a closed tab with where its surface is now", async () => {
@@ -226,18 +223,17 @@ it("reaches a tab by its surface's name, and answers a path into a closed tab wi
 
   await request("/?open")
   await request("/", { handle: "open", args: { surface: "counter" } })
-  await request("/counter", { handle: "bump", args: { by: "2" } })
-  await request("/_/owner", { do: "done", path: "/counter" })
+  await request("/counter", { handle: "bump", args: { by: "2" }, gen: 1 })
   await request("/", { handle: "close", args: { n: 1 } }, true)
-  expect(await request("/tabs/1", { handle: "bump", args: { by: "1" } })).toStartWith(
+  expect(await request("/tabs/1", { handle: "bump", args: { by: "1" }, gen: 2 })).toStartWith(
     "refused: /tabs/1, the counter tab 1, was closed by the person, its log kept at /activity/closed/1: open one with open surface=counter at /, and it is at /counter"
   )
   expect(await request("/counter")).toBe("/counter, the counter tab 1, was closed by the person, its log kept at /activity/closed/1: open one with open surface=counter at /, and it is at /counter")
   await request("/", { handle: "open", args: { surface: "counter" } }, true)
-  expect(await request("/tabs/1", { handle: "bump", args: { by: "1" } })).toStartWith(
+  expect(await request("/tabs/1", { handle: "bump", args: { by: "1" }, gen: 1 })).toStartWith(
     "refused: /tabs/1, the counter tab 1, was closed by the person, its log kept at /activity/closed/1; counter is now at /counter (tab 2)"
   )
-  expect(await request("/counter", { handle: "bump", args: { by: "1" } })).toStartWith("n: 0 → 1")
+  expect(await request("/counter", { handle: "bump", args: { by: "1" }, gen: 1 })).toStartWith("n: 0 → 1")
 })
 
 it("ends a wait on a surface command's state change", async () => {
@@ -248,7 +244,7 @@ it("ends a wait on a surface command's state change", async () => {
 
   const from = Date.now()
 
-  await request("/tabs/1", { handle: "grow", args: {} })
+  await request("/tabs/1", { handle: "grow", args: {}, gen: 1 })
   expect(await request("/_/wait?seconds=5")).toContain("n: 0 → 6")
   expect(Date.now() - from).toBeLessThan(4000)
 })
@@ -264,8 +260,8 @@ it("carries call id headers into activity for both JSON and text doors", async (
 
   await request("/", { handle: "open", args: { surface: "counter" } })
   expect((await named("/tabs/1", { handle: "note", args: { text: "mine" } }, "lab:act-2", "application/json")).status).toBe(200)
-  expect((await named("/tabs/1", { handle: "bump", args: { by: "1" } }, "program:3f2a9c1b", "text/plain")).status).toBe(200)
-  expect((await named("/tabs/1", { handle: "drop", args: {} }, "program:3f2a9c1b", "text/plain")).status).toBe(409)
+  expect((await named("/tabs/1", { handle: "bump", args: { by: "1" }, gen: 2 }, "program:3f2a9c1b", "text/plain")).status).toBe(200)
+  expect((await named("/tabs/1", { handle: "drop", args: {}, gen: 3 }, "program:3f2a9c1b", "text/plain")).status).toBe(409)
 
   const rows = JSON.parse(await request("/activity", undefined, true)) as { entries: { did: string; refused?: string; id?: string }[] }
 
@@ -276,16 +272,18 @@ it("carries call id headers into activity for both JSON and text doors", async (
   ])
 })
 
-it("tells nothing of quiet actions on the page", async () => {
+it("tells nothing of quiet actions on the page and does not bump generation for them", async () => {
   const { request } = await started()
 
   await request("/?open")
   await request("/", { handle: "open", args: { surface: "board" } })
   await request("/tabs/1", { handle: "add", args: { title: "one" } }, true)
   await request("/_/wait?seconds=0")
+  // Quiet action must not emit a diff or bump gen (still 2).
   await request("/tabs/1", { handle: "mark", args: { n: 1 } }, true)
   expect(await request("/_/wait?seconds=0")).toBe("nothing changed")
   expect(JSON.parse(await request("/tabs/1", undefined, true))).toMatchObject({ marked: [1] })
+  expect(await request("/tabs/1", { handle: "add", args: { title: "two" }, gen: 2 })).toContain("gen: 3")
 })
 
 it("keeps detail out of the present at /, counted in one line with where to read it, and tells it whole at the tab's path and to the page", async () => {
@@ -293,11 +291,10 @@ it("keeps detail out of the present at /, counted in one line with where to read
 
   await request("/?open")
   await request("/", { handle: "open", args: { surface: "board" } })
-  await request("/tabs/1", { handle: "add", args: { title: "one" } })
-  await request("/tabs/1", { handle: "add", args: { title: "two" } })
-  await request("/tabs/1/items/1", { handle: "finish", args: {} })
-  await request("/tabs/1/items/1", { handle: "review", args: {} })
-  await request("/_/owner", { do: "done", path: "/tabs/1" })
+  await request("/tabs/1", { handle: "add", args: { title: "one" }, gen: 1 })
+  await request("/tabs/1", { handle: "add", args: { title: "two" }, gen: 2 })
+  await request("/tabs/1/items/1", { handle: "finish", args: {}, gen: 3 })
+  await request("/tabs/1/items/1", { handle: "review", args: {}, gen: 4 })
 
   const present = await request("/")
 
@@ -316,17 +313,14 @@ it("keeps detail out of the present at /, counted in one line with where to read
   expect(pulled).toContain("detail changed: tokens in detail; read /board")
 })
 
-it("supports one-shot done on a call, collapses unchanged tabs on repeat / reads, and omits duplicate actions in pulled diffs", async () => {
+it("collapses unchanged tabs on repeat / reads, folds close actions, and omits duplicate actions in pulled diffs", async () => {
   const { request } = await started()
 
   await request("/", { handle: "open", args: { surface: "counter" } })
   await request("/", { handle: "open", args: { surface: "board" } })
-  // One-shot done releases ownership immediately without a steering line.
-  const oneShot = await request("/counter", { handle: "bump", args: { by: "2" }, done: true })
+  const bumped = await request("/counter", { handle: "bump", args: { by: "2" }, gen: 1 })
 
-  expect(oneShot).toContain("n: 0 → 2")
-  expect(oneShot).not.toContain("baba: you hold")
-  expect(JSON.parse(await request("/_/owners", undefined, true))).toEqual({})
+  expect(bumped).toBe("n: 0 → 2\ngen: 2")
 
   // First `/` read prints both tabs full; person then edits only /board.
   const firstRoot = await request("/")
@@ -335,10 +329,10 @@ it("supports one-shot done on a call, collapses unchanged tabs on repeat / reads
   expect(firstRoot).toContain("n: 2")
   await request("/board", { handle: "add", args: { title: "ship it" } }, true)
 
-  // Second `/` read collapses unchanged /counter and omits redundant actions: inside the diff header.
+  // Second `/` read collapses unchanged /counter (showing its gen) and omits redundant actions: inside the diff header.
   const secondRoot = await request("/")
 
-  expect(secondRoot).toContain('/counter "Counter" (tab 1) — unchanged; read /counter')
+  expect(secondRoot).toContain('/counter "Counter" (tab 1, gen 2) — unchanged; read /counter')
   expect(secondRoot).toContain("changed by the person:")
   expect(secondRoot).toContain('+ /board/items/1: n 1, title "ship it", done false')
   const diffSection = secondRoot.split('title: "baba"')[0]!
@@ -350,11 +344,11 @@ it("answers a call by its outcome alone and reads one fact of a view by its path
   const { request } = await started()
 
   await request("/?open")
-  expect(await request("/", { handle: "open", args: { surface: "board" } })).toStartWith('+ /board "Board" (tab 1)\nitems: []')
-  await request("/tabs/1", { handle: "add", args: { title: "one" } })
-  expect(await request("/board/items/1", { handle: "finish", args: {} })).toStartWith("done: false → true\n+ action review\n- action finish")
-  expect(await request("/tabs/1/marked")).toBe("marked: []\nbaba: you hold /board (2 edits) — run `bv tabs done /board` when finished")
-  expect(await request("/board/items/1/title")).toStartWith('title: "one"')
+  expect(await request("/", { handle: "open", args: { surface: "board" } })).toStartWith('+ /board "Board" (tab 1, gen 1)\nitems: []')
+  await request("/tabs/1", { handle: "add", args: { title: "one" }, gen: 1 })
+  expect(await request("/board/items/1", { handle: "finish", args: {}, gen: 2 })).toStartWith("done: false → true\n+ action review\n- action finish")
+  expect(await request("/tabs/1/marked")).toBe("gen: 3\nmarked: []")
+  expect(await request("/board/items/1/title")).toBe('gen: 3\ntitle: "one"')
   expect(await request("/tabs/1/nothing")).toStartWith("nothing at /tabs/1/nothing")
 })
 

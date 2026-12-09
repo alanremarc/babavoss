@@ -9,9 +9,9 @@ export type Strength = "weak" | "strong" | "none"
 export const SIGNALS = {
   /** The shell opened in the session (`GET /?open`). */
   opened: "weak",
-  /** The agent's command: a read, a call, owner/past action, wait, restart, or program call. */
+  /** The agent's command: a read, a call, wait, restart, or program call. */
   agent: "strong",
-  /** An action the person takes on the page (call, take control, undo/redo/reset). */
+  /** An action the person takes on the page. */
   person: "strong",
   /** A page that only watches: its event stream, its reads, its assets; and a client's probe. */
   watching: "none",
@@ -45,7 +45,6 @@ export type Request = { method: string; path: string; open: boolean; plain: bool
 export function signalOf(r: Request): Signal {
   if (r.probe) return "watching"
   if (r.plain) return r.method === "GET" && r.path === "/" && r.open ? "opened" : "agent"
-  if (r.method === "POST" && r.path === "/_/owner") return r.agent ? "agent" : "person"
   if (r.path.startsWith("/_/") || r.html || r.stream) return "watching"
   if (r.agent) return "agent"
 

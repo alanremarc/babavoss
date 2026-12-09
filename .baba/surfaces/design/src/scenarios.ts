@@ -1,8 +1,7 @@
 // The scenarios, one table: each a script of steps played on the demo project, in order. A step is one move by one party:
-// starting the root, the agent reading, calling, finishing (`done`), resuming (`resume`), checking/undoing history,
-// waiting, or running a program with `baba`; the person acting on the page (optionally reclaiming control with `take`);
-// the build moving by itself; the demo's code changing under the root; the root going to sleep. Nothing told is written here.
-// The demo's tabs open in the order the script opens them: tasks is /tabs/1 wherever it is opened first.
+// starting the root, the agent reading, calling (with `--gen N`), waiting, or running a program with `baba`; the person
+// acting on the page; the build moving by itself; the demo's code changing under the root; the root going to sleep.
+// Nothing told is written here. The demo's tabs open in the order the script opens them: tasks is /tabs/1 wherever it is opened first.
 
 export type Step =
   /** Starts the demo runtime (`baba start`) and opens `/` as the agent's first read. */
@@ -11,16 +10,14 @@ export type Step =
   | { kind: "say"; text: string }
   /** The agent reads a path with the word (`baba PATH`). */
   | { kind: "read"; path: string }
-  /** The agent calls a handle with the word (`baba PATH HANDLE ...`). */
+  /** The agent calls a handle with the word (`baba [--gen N] PATH HANDLE ...`). */
   | { kind: "call"; path: string; handle: string; args?: Record<string, string> }
-  /** The agent runs a floor/history verb (`baba [PATH] done|resume|past|undo|redo|reset`). */
-  | { kind: "verb"; verb: "done" | "resume" | "past" | "undo" | "redo" | "reset"; path?: string }
   /** The agent starts `wait SECONDS` with the word; its answer comes at the next `waited`. */
   | { kind: "wait"; seconds: number }
   /** The wait ends: its answer. */
   | { kind: "waited" }
-  /** The person calls a handle on the page; `take` sends TAKE_HEADER to reclaim an agent-owned tab atomically. */
-  | { kind: "act"; path: string; handle: string; args?: Record<string, string | number>; take?: true }
+  /** The person calls a handle on the page. */
+  | { kind: "act"; path: string; handle: string; args?: Record<string, string | number> }
   /** The build moves by itself: a status line, `running`, `passed` or `failed: why`. */
   | { kind: "build"; line: string }
   /** The root goes to sleep, as the agent's `sleep` puts it; the next command wakes it. */
@@ -47,7 +44,7 @@ export const GROUPS: Record<Scenario["group"], string> = { canonical: "Canonical
 const opened = (...surfaces: string[]): Scripted[] => surfaces.map((surface) => ({ kind: "call", path: "/", handle: "open", args: { surface } }))
 
 /** A program that adds each title as a task at a tab, printing each call's outcome. */
-const adding = (tab: string, titles: string[]) => `for (const title of ${JSON.stringify(titles)}) console.log((await root.call(${JSON.stringify(tab)}, "add", { title })).outcome)`
+const adding = (tab: string, titles: string[]) => `await root.read(${JSON.stringify(tab)}); for (const title of ${JSON.stringify(titles)}) console.log((await root.call(${JSON.stringify(tab)}, "add", { title })).outcome)`
 
 const RELEASE = [
   "Freeze the branch",
@@ -77,7 +74,7 @@ export const SCENARIOS: Scenario[] = [
     name: "work",
     group: "canonical",
     title: "The agent works a surface",
-    about: "The agent opens tasks, reads it, adds two (lazily taking ownership with a 1-line steering footer), marks one done, and releases with `done`.",
+    about: "The agent opens tasks, reads it, adds two (passing each tab's current `--gen`), reads one, and marks it done.",
     steps: [
       { kind: "start" },
       { kind: "say", text: "Track the release as tasks." },
@@ -87,20 +84,18 @@ export const SCENARIOS: Scenario[] = [
       { kind: "call", path: "/tabs/1", handle: "add", args: { title: "Tag the release" } },
       { kind: "read", path: "/tabs/1/tasks/1" },
       { kind: "call", path: "/tabs/1/tasks/1", handle: "done" },
-      { kind: "verb", verb: "done", path: "/tabs/1" },
     ],
   },
   {
     name: "beside",
     group: "canonical",
     title: "Pull-based diffs after the person acts",
-    about: "After the agent releases tasks with `done`, the person adds a task and the build changes: the agent pulls the net diff on its next read.",
+    about: "The person adds a task and the build changes while the agent is idle: the agent pulls the net diff on its next read.",
     steps: [
       { kind: "start" },
       { kind: "say", text: "Add a task for the changelog and keep an eye on the build." },
       ...opened("tasks", "build"),
       { kind: "call", path: "/tabs/1", handle: "add", args: { title: "Write the changelog" } },
-      { kind: "verb", verb: "done", path: "/tabs/1" },
       { kind: "act", path: "/tabs/1", handle: "add", args: { title: "Bump the version" } },
       { kind: "build", line: "running" },
       { kind: "build", line: "failed: 2 specs fail" },
@@ -113,28 +108,24 @@ export const SCENARIOS: Scenario[] = [
     ],
   },
   {
-    name: "reclaim",
+    name: "stale",
     group: "canonical",
-    title: "Single-owner floor control and reclaim",
-    about: "The agent holds tasks; the person takes control to edit; the agent's next read and write are refused until it explicitly runs `resume`.",
+    title: "Optimistic concurrency and stale generation",
+    about: "The person edits tasks on the page; the agent's write with the previous `--gen` is refused with the person's net diff and fresh generation, then succeeds on retry.",
     steps: [
       { kind: "start" },
       ...opened("tasks"),
       { kind: "call", path: "/tabs/1", handle: "add", args: { title: "Draft the release notes" } },
-      { kind: "act", path: "/tabs/1", handle: "add", args: { title: "Person edit blocked" } },
-      { kind: "act", path: "/tabs/1", handle: "add", args: { title: "Person takes control" }, take: true },
-      { kind: "read", path: "/tabs/1" },
-      { kind: "call", path: "/tabs/1", handle: "add", args: { title: "Blocked write" } },
-      { kind: "say", text: "Okay, go ahead." },
-      { kind: "verb", verb: "resume", path: "/tabs/1" },
-      { kind: "read", path: "/tabs/1" },
+      { kind: "act", path: "/tabs/1", handle: "add", args: { title: "Person edits freely" } },
+      { kind: "call", path: "/tabs/1", handle: "add", args: { title: "Stale write" } },
+      { kind: "call", path: "/tabs/1", handle: "add", args: { title: "Retried with fresh gen" } },
     ],
   },
   {
     name: "decision",
     group: "canonical",
     title: "The person's decision",
-    about: "The agent marks a task done and releases; approves the first on the person's word; the person approves the second on the page, and the agent pulls the diff.",
+    about: "The agent marks a task done; approves the first on the person's word; the person approves the second on the page, and the agent pulls the diff.",
     steps: [
       { kind: "start" },
       { kind: "say", text: "Write the notes and the changelog, and have me check each." },
@@ -142,11 +133,9 @@ export const SCENARIOS: Scenario[] = [
       { kind: "call", path: "/tabs/1", handle: "add", args: { title: "Write the notes" } },
       { kind: "call", path: "/tabs/1", handle: "add", args: { title: "Write the changelog" } },
       { kind: "call", path: "/tabs/1/tasks/1", handle: "done" },
-      { kind: "verb", verb: "done", path: "/tabs/1" },
       { kind: "say", text: "The notes are good: approve them." },
       { kind: "call", path: "/tabs/1/tasks/1", handle: "approve" },
       { kind: "call", path: "/tabs/1/tasks/2", handle: "done" },
-      { kind: "verb", verb: "done", path: "/tabs/1" },
       { kind: "act", path: "/tabs/1/tasks/2", handle: "approve", args: { n: 2 } },
       { kind: "say", text: "Anything left?" },
       { kind: "read", path: "/tabs/1" },
@@ -155,14 +144,13 @@ export const SCENARIOS: Scenario[] = [
   {
     name: "break",
     group: "canonical",
-    title: "A break and turn history",
-    about: "Work, sleep overnight, wake on read, and inspect turn-level versions with `past`.",
+    title: "A break and waking up",
+    about: "Work, sleep overnight, wake on read, and inspect activity.",
     steps: [
       { kind: "start" },
       { kind: "say", text: "Track the release as tasks." },
       ...opened("tasks", "build"),
       { kind: "call", path: "/tabs/1", handle: "add", args: { title: "Write the notes" } },
-      { kind: "verb", verb: "done", path: "/tabs/1" },
       { kind: "act", path: "/tabs/1", handle: "add", args: { title: "Tag the release" } },
       { kind: "build", line: "running" },
       { kind: "read", path: "/activity" },
@@ -171,7 +159,6 @@ export const SCENARIOS: Scenario[] = [
       { kind: "sleep" },
       { kind: "say", text: "Where were we?" },
       { kind: "read", path: "/" },
-      { kind: "verb", verb: "past", path: "/tabs/1" },
       { kind: "read", path: "/activity" },
     ],
   },
@@ -191,7 +178,6 @@ function NOISE(): Scenario[] {
         { kind: "say", text: "Add the release tasks and watch the build." },
         ...opened("tasks", "build"),
         { kind: "call", path: "/tabs/1", handle: "add", args: { title: "Write the notes" } },
-        { kind: "verb", verb: "done", path: "/tabs/1" },
         { kind: "build", line: "running" },
         { kind: "build", line: "failed: 1 spec fails" },
         { kind: "call", path: "/", handle: "show", args: { at: "/tabs/1/tasks/1" } },
@@ -216,7 +202,6 @@ function NOISE(): Scenario[] {
         ...opened("tasks"),
         { kind: "program", what: "add the twelve release tasks", code: adding("/tabs/1", RELEASE) },
         { kind: "call", path: "/tabs/1/tasks/3", handle: "done" },
-        { kind: "verb", verb: "done", path: "/tabs/1" },
         { kind: "act", path: "/tabs/1/tasks/3", handle: "approve", args: { n: 3 } },
         { kind: "say", text: "Next one." },
         { kind: "read", path: "/tabs/1" },
@@ -238,13 +223,11 @@ function NOISE(): Scenario[] {
         { kind: "build", line: "running" },
         { kind: "build", line: "failed: 1 spec fails" },
         { kind: "call", path: "/tabs/1", handle: "add", args: { title: "Proofread the notes" } },
-        { kind: "verb", verb: "done", path: "/tabs/1" },
         { kind: "act", path: "/tabs/2", handle: "rerun" },
         { kind: "build", line: "running" },
         { kind: "build", line: "passed: 214 specs" },
         { kind: "say", text: "And the proofreading?" },
         { kind: "call", path: "/tabs/1/tasks/2", handle: "done" },
-        { kind: "verb", verb: "done", path: "/tabs/1" },
       ],
     },
     {
@@ -260,6 +243,7 @@ function NOISE(): Scenario[] {
           kind: "program",
           what: "add forty tasks, note thirty and mark them done",
           code:
+            `await root.read("/tabs/1")\n` +
             `for (const title of ${JSON.stringify(FORTY)}) await root.call("/tabs/1", "add", { title })\n` +
             `for (let n = 1; n <= 30; n++) {\n` +
             `  await root.call(\`/tabs/1/tasks/\${n}\`, "annotate", { n, text: \`Checked on staging, see PR #\${100 + n}\` })\n` +
@@ -267,7 +251,6 @@ function NOISE(): Scenario[] {
             `}\n` +
             `console.log("40 added, 30 in review")`,
         },
-        { kind: "verb", verb: "done", path: "/tabs/1" },
         { kind: "acts", what: "approves tasks 1 to 30", calls: Array.from({ length: 30 }, (_, i) => ({ path: `/tabs/1/tasks/${i + 1}`, handle: "approve", args: { n: i + 1 } })) },
         { kind: "say", text: "Where are we with the port?" },
         { kind: "read", path: "/" },
@@ -283,14 +266,12 @@ function NOISE(): Scenario[] {
         { kind: "say", text: "Track the release as tasks." },
         ...opened("tasks"),
         { kind: "call", path: "/tabs/1", handle: "add", args: { title: "Write the notes" } },
-        { kind: "verb", verb: "done", path: "/tabs/1" },
         { kind: "act", path: "/", handle: "close", args: { n: 1 } },
         { kind: "act", path: "/", handle: "open", args: { surface: "tasks" } },
         { kind: "call", path: "/tabs/1", handle: "add", args: { title: "Tag the release" } },
         { kind: "read", path: "/tabs/1/tasks/1" },
         { kind: "read", path: "/" },
         { kind: "call", path: "/tabs/2", handle: "add", args: { title: "Tag the release" } },
-        { kind: "verb", verb: "done", path: "/tabs/2" },
       ],
     },
     {
@@ -317,7 +298,6 @@ function NOISE(): Scenario[] {
         { kind: "call", path: "/tabs/1", handle: "add", args: { title: "Tag the release" }, timing: "called while the root loads the changed code: what it is told depends on how far the reload is" },
         { kind: "reloaded" },
         { kind: "call", path: "/tabs/1", handle: "add", args: { title: "Publish the package" } },
-        { kind: "verb", verb: "done", path: "/tabs/1" },
       ],
     },
   ]
