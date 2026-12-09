@@ -95,9 +95,9 @@ const DESKTOP: HomeProps = {
 function DesktopSpecimen() {
   return (
     <States>
-      <State label="a surface each: open, two tabs, one that does not load; whose page this is at the foot" wide bare>
-        <div className="flex h-80 w-full overflow-hidden rounded-lg border bg-background">
-          <Desktop {...DESKTOP} />
+      <State label="command palette: focused search, one row per surface (open, two tabs, broken), foot below" wide bare>
+        <div className="flex h-[420px] w-full overflow-hidden rounded-lg border bg-background">
+          <Desktop {...DESKTOP} autoFocus={false} />
         </div>
       </State>
     </States>
