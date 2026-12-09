@@ -53,6 +53,6 @@ Run `.baba/node_modules/.bin/baba` from the project directory:
 | Need | Where to read |
 |---|---|
 | **Build, edit, test, or configure `.baba/` surfaces** (`baba new`, models, actions, specs, `dev: true`) | Read [references/building.md](references/building.md) before making changes |
-| **Design surface UIs** (minimal OOUX, copyable URIs, resizable/hideable sidebars, draggable canvases, prescribed libraries) | Read [references/ui.md](references/ui.md) before designing or building UI |
+| **Design surface UIs** (focal intent, progressive disclosure, OOUX + copyable URIs, shadcn/Tailwind minimal craft, sidekick layouts, libraries) | Read [references/ui.md](references/ui.md) before designing or building UI |
 | **Full CLI & `-e` program reference** | Run `.baba/node_modules/.bin/baba help` |
 | **Migration notes after updating `babavoss`** | Read `.baba/node_modules/babavoss/CHANGELOG.md` |

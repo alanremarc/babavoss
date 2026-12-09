@@ -2,21 +2,20 @@
 
 Read this guide before designing or building any surface's model, views, or React UI (`ui/index.tsx`).
 
-## What a Baba surface is
+## Core principle: a tool surface beside chat
 
-Baba Voss runs as a **narrow sidekick pane** beside the harness chat (typically `420px–760px` wide, sometimes wider when docked). Its job is not to mimic a standalone SaaS app or ticketing system — its job is to make shared state **scannable, inspectable, and directly manipulable** while the **conversation stays in the harness chat**.
+Baba Voss runs as a **narrow sidekick pane** beside the harness chat (`420px–760px` typical, wider when docked). Model your craft on modern developer/creative tools (Linear, Raycast, Figma, Zed) adapted for a compact pane — never a marketing page or sprawling CRUD dashboard.
 
-- **Minimal by default:** Start with the fewest views and controls that show what is true now and let the person inspect or adjust it. Add structure only when real data demands it.
-- **No fake chat/handoff ceremony on the surface:** The conversation already lives in the harness chat. Do **not** put bureaucratic workflow buttons like *"Submit for review"*, *"Send to agent"*, or *"Request review"* on a surface. Actions belong on the surface only when they directly mutate real domain state or run real domain work.
+- **One focal intent per screen:** Decide the single thing the person came to this tab to inspect or manipulate, and give **75–85% of the viewport** to that primary artifact/stage. Everything else steps back.
+- **No chat/handoff ceremony on surfaces:** The conversation already lives in the harness chat. Do **not** add bureaucratic workflow buttons like *"Submit for review"*, *"Send to agent"*, or *"Request review"*. Surface actions exist only to directly mutate domain state or run real domain commands.
 - **Zero redundant chrome:** The shell already provides the tab strip, theme, light/dark mode, and navigation shortcuts. Start directly with a thin `WorkbenchToolbar` and the content/stage.
-- **No decorative bloat:** Skip hero banners, marketing padding, fake KPI card walls, and hard-coded colors. Every element earns its pixels.
 
 ## Resource-based models & addressable URIs (OOUX)
 
-Design the surface around **domain objects (resources)**, not abstract "screens" or wizard steps (e.g. `Shader`, `Issue`, `Draft`, `Experiment`, `Canvas`).
+Design around **domain objects (resources)**, not abstract "screens" or wizard steps (e.g. `Shader`, `Issue`, `Draft`, `Experiment`, `Canvas`).
 
-1. **Every object has a clean, addressable URI:** Give each resource a stable, readable route (`at: "/aurora"` or `at: "/items/12"`) and include `at` on list rows so selection, links, refreshes, and `/ show at=…` land directly on it.
-2. **One-click copyable URI with confirmation:** Because discussion happens in the harness chat, put a clickable URI chip on the active resource (typically in `WorkbenchToolbar` or its header) that copies `${address}${resource.at}` (using `address` from `useTab()`) to the clipboard and briefly confirms (`CheckIcon` + `"Copied"` for ~1.5s). The pasted URI works verbatim in chat and in `baba <URI>`.
+1. **Stable, readable routes:** Give every object a clean `at` path (`/aurora` or `/items/12`) and include `at` on list rows so selection, links, refreshes, and `/ show at=…` land directly on it.
+2. **One-click copyable URI with confirmation:** Because discussion happens in the harness chat, put a clickable URI chip on the active object (in `WorkbenchToolbar` or its header) that copies `${address}${resource.at}` (using `address` from `useTab()`) and briefly confirms (`CheckIcon` + `"Copied"` for ~1.5s). The pasted URI works verbatim in chat and in `baba <URI>`.
    ```tsx
    const { address } = useTab()
    const [copied, setCopied] = useState(false)
@@ -29,21 +28,40 @@ Design the surface around **domain objects (resources)**, not abstract "screens"
      })
    }
    ```
-3. **State lives on the object:** Show an object's key facts and relationships directly on the object — consistent across sidebar rows and detail panes.
-4. **Targeted, state-bound actions:** Offer small, direct actions on the specific object and only when valid right now (e.g. tuning parameters, toggling a domain state, retrying a failed command, deleting). Avoid generic "Edit everything" forms and disabled buttons.
-5. **Coherent object grammar:** Keep the same nouns and action names across `src/surface.ts`, the text view, and `ui/index.tsx`.
+3. **Coherent object state:** Keep an object's key facts, status vocabulary, and action names identical across `src/surface.ts`, the text view, sidebar rows, and detail views.
+4. **Targeted, state-bound actions:** Offer small, direct actions on the specific object only when valid in its current state (e.g. tune parameters, toggle a real domain state, retry a failed job, delete). Avoid catch-all edit forms and rows of disabled buttons.
+
+## Design patterns: hiding secondary info & focusing intent
+
+A minimal surface is not an empty one — it is a **layered** one where secondary controls and metadata stay out of sight until asked for.
+
+### The 4-layer progressive disclosure hierarchy
+
+| Layer | What belongs here | How to present it |
+|---|---|---|
+| **1. Focal (always visible)** | The primary artifact/stage, object title, copyable URI chip, and status only when it changes meaning | Main canvas / `WorkbenchPage` + thin `WorkbenchToolbar` |
+| **2. On-demand (1 click)** | Parameter sliders, filters, view/code switch, overflow actions, inspector panels | Compact toolbar `Popover`, `DropdownMenu`, or `WorkbenchSegments` — never permanently stacked form blocks |
+| **3. Contextual (hover / focus)** | Row-level quick actions (copy URI, delete, duplicate), timestamps, full descriptions | Reveal on `group-hover` / `focus-visible` (`opacity-0 group-hover:opacity-100 focus-visible:opacity-100`) and `Tooltip` |
+| **4. Deep (route / modal)** | Creation forms, destructive confirmations, raw source/JSON, full logs | `Dialog` for short forms/confirmations; child route (`/items/:id`) for deep inspection |
+
+### Interaction standards
+
+- **Direct manipulation over Save forms:** Toggles, sliders, and segmented lenses should reflect immediately on the stage and commit cleanly (e.g. on pointer release for sliders, on click for toggles) rather than forcing edit → Save ceremonies.
+- **One primary action at most:** If a view has actions, promote at most one (`variant="default"`); keep all other toolbar buttons `variant="ghost"` or `variant="outline"` and tuck rare actions into a `DropdownMenu`.
+- **Keyboard & URL parity:** Keep selected object/lens in `route` (`navigate(route)`) so reload and history work; close popovers/drawers on `Escape`.
+- **Quiet empty & inline error states:** Use `WorkbenchEmpty` / `Empty` with one calm line and at most one action (no marketing illustrations). Show errors inline where they happen (`Alert` inside the pane/stage with exact detail like line numbers), never crashing the tab.
 
 ## Sidekick-first responsive layouts
 
-Design **narrow-first** (`420px–640px`), then let wider panes breathe. Measure the tab container with `useNarrow(640)` from `babavoss/kit/index.ts` (uses `ResizeObserver`, not window width) and CSS container queries (`@container`).
+Design **narrow-first** (`420px–640px`), then let wider panes breathe. Measure the tab container with `useNarrow(640)` from `babavoss/kit/index.ts` (`ResizeObserver`, not window width) and CSS container queries (`@container`).
 
 ### Rule 1: Sidebars are resizable AND hideable — never stack 2 columns into 1
 
-Never turn a `[sidebar | main]` layout into a stacked `[sidebar on top / main below]` single column on narrow widths.
+Never turn `[sidebar | main]` into a vertical `[sidebar above / main below]` single column on narrow widths.
 
-- **Always hideable:** Provide a `PanelLeftIcon` toggle button in `WorkbenchToolbar` so the person can hide/show the sidebar at **any** width (wide or narrow) to give full room to the main view.
-- **Wide (`!narrow`, `>= 640px`):** When open, render the sidebar inside a **`ResizablePanelGroup`** (`ResizablePanel` + `ResizableHandle` from `babavoss/kit/index.ts`, respecting `side-left:` / `side-right:`) so the person can drag-resize the split freely.
-- **Narrow (`narrow`, `< 640px`):** Start collapsed (`drawerOpen = false`). Toggling opens the sidebar as an **overlay drawer** over the content that dismisses on item select, `Escape`, or backdrop click.
+- **Always hideable:** Put a `PanelLeftIcon` toggle in `WorkbenchToolbar` so the person can hide/show the sidebar at **any** width to maximize the main view.
+- **Wide (`!narrow`, `>= 640px`):** When visible, mount the sidebar in **`ResizablePanelGroup`** (`ResizablePanel` + `ResizableHandle` from `babavoss/kit/index.ts`, honoring `side-left:` / `side-right:`) so the split is draggable.
+- **Narrow (`narrow`, `< 640px`):** Start collapsed (`drawerOpen = false`). Toggling opens an **overlay drawer** over the content that closes on item select, `Escape`, or backdrop click.
 
 ```tsx
 const [rootRef, narrow] = useNarrow(640)
@@ -77,51 +95,66 @@ return (
 )
 ```
 
-### Rule 2: Lean draggable canvas + toolbar for big preview areas
+### Rule 2: Lean draggable canvas + thin toolbar for visual previews
 
-For visual previews, shaders, diagrams, canvases, or media inspection, **do not** trap the preview in a small fixed-aspect box surrounded by scrolling form blocks:
+For visual previews, shaders, diagrams, canvases, or media inspection, never trap the preview in a small boxed card above scrolling forms:
 
-- **Full-bleed draggable stage:** Fill the main area (`relative min-h-0 flex-1 overflow-hidden cursor-grab active:cursor-grabbing`) and support **pointer-drag panning** (plus wheel zoom and a one-click reset view button in the toolbar when zoomed/panned).
-- **Toolbar pattern:** Keep every control — sidebar toggle, resource title + copyable URI chip, view/code switch, parameter `Popover`s, and direct actions — in a single thin **`WorkbenchToolbar`** along the top so the canvas stays clean and unobstructed.
+- **Full-bleed draggable stage:** Fill the main area (`relative min-h-0 flex-1 overflow-hidden cursor-grab active:cursor-grabbing`) with **pointer-drag panning** (plus wheel zoom and a subtle reset-view control when transformed).
+- **Thin toolbar pattern:** Keep sidebar toggle, title + copyable URI chip, view/code switch, parameter `Popover`s, and direct actions in one `WorkbenchToolbar` along the top so the stage stays unobstructed.
 
-### Canonical layout archetypes
+### Canonical archetypes & scrolling
 
-Pick the simplest pattern that fits the surface:
+Pick the simplest layout that fits:
 
-1. **Toolbar + lean draggable canvas (`WorkbenchToolbar` + full-bleed stage):** Best for shaders, visual previews, diagrams, node graphs, and interactive canvases. Parameters and source live in compact toolbar `Popover`s or a view toggle (`WorkbenchSegments`), never crowding the stage.
-2. **Resizable/hideable sidebar + toolbar + canvas/document:** Best for collections of resources (shaders, drafts, runs, files). Resizable via `ResizablePanelGroup` when wide, hideable at any width, and overlay drawer below `640px`.
-3. **Toolbar + single scrolling document (`WorkbenchToolbar` + `WorkbenchPage`):** Best for reviewing a single spec, diff, or build log.
-4. **Route drill-down (`/` list ↔ `/items/:id` detail):** Best when the list itself is dense (tables/filters). Clicking a row navigates to its route; the detail toolbar shows `← Back` + copyable URI.
+1. **Toolbar + lean draggable canvas:** Shaders, visual previews, diagrams, node graphs, interactive canvases.
+2. **Resizable/hideable sidebar + toolbar + canvas/document:** Collections of resources (shaders, drafts, runs, files).
+3. **Toolbar + single document (`WorkbenchToolbar` + `WorkbenchPage`):** Reviewing one spec, diff, or build log.
+4. **Route drill-down (`/` list ↔ `/items/:id` detail):** Dense tables/lists; detail toolbar shows `← Back` + copyable URI.
 
-### Scrolling & density rules
+Always keep `h-full min-h-0 flex-1 overflow-hidden` on the surface root so only the intended pane scrolls (zero double vertical scrollbars).
 
-- Keep `h-full min-h-0 flex-1 overflow-hidden` on the surface root so only the intended pane scrolls (never double vertical scrollbars).
-- Keep toolbars and list rows compact (`h-bar`, `h-row`, `text-body`, `text-meta`).
-- Put secondary controls, parameter sliders, and source inspectors in popovers or toggles rather than permanently eating vertical canvas height.
+## Visual craft: minimal shadcn + Tailwind
 
-## Prescribed libraries
+### 1. shadcn primitives + Tailwind first
+Solve every UI control with `babavoss/kit/index.ts` (bundled shadcn primitives: `Button`, `Input`, `Textarea`, `Badge`, `Toggle`, `ToggleGroup`, `Popover`, `Dialog`, `Tooltip`, `DropdownMenu`, `Alert`, `Empty`, `ResizablePanelGroup`, `Workbench*`) + Tailwind utility classes. Do not hand-roll custom dropdowns, modals, or bespoke stylesheets when kit primitives + Tailwind handle it cleanly.
 
-Install surface-specific packages inside `.baba/` with `bun add NAME`. Prefer these well-maintained, React 19 / ESM-friendly libraries instead of hand-rolling complex widgets or pulling obscure packages:
+### 2. Flat hairline hierarchy (max 3 planes, no nested cards)
+- **Avoid card-in-card clutter:** Do not wrap every item, section, or control group in bordered `bg-card rounded-xl shadow` boxes. Prefer open `bg-background` with single-pixel hairline dividers (`border-b`, `divide-y divide-border/60`) and negative space.
+- **Stick to 3 quiet surface planes:**
+  1. **Base (`bg-background`):** Primary stage or document.
+  2. **Recessed / subtle fill (`bg-sidebar`, `bg-foreground/[0.04]`–`[0.08]`):** Sidebars, active pills, borderless search/filter inputs.
+  3. **Floating (`bg-popover border shadow-md`):** Reserved strictly for `Popover`, `DropdownMenu`, `Dialog`, and narrow overlay drawers.
+
+### 3. Color restraint (95% neutral, 5% signal)
+- Never hard-code hex/rgb/hsl colors. Use kit tokens (`background`, `foreground`, `sidebar`, `card`, `popover`, `muted`, `muted-foreground`, `primary`, `secondary`, `accent`, `destructive`, `success`, `warning`, `info`, `border`, `input`, `ring`, `chart-1`…`chart-5`).
+- Keep 95% of pixels monochrome neutral; use `primary` sparingly for one focal action or active indicator, and `destructive`/`warning`/`success`/`info` strictly for real status signals (no rainbow pill walls).
+- **Canvas, charts & shaders:** Sample live CSS variables from `getComputedStyle(document.documentElement)` and re-sample on `useConventions().mode` or `useShell().appearance` changes.
+
+### 4. Typography, numbers & compact density
+- **Kit type scale only:** `text-large` (titles), `text-body` (primary content), `text-meta` (secondary labels, URIs, timestamps), `text-badge` (micro tags) — always `rem`, never literal `px`.
+- **Differentiate by contrast, not size:** Use `text-foreground` vs. `text-muted-foreground` and `font-medium` instead of oversized headings or heavy chrome.
+- **Tabular numbers:** Always apply `font-mono tabular-nums` to counts, slider values, timings, line numbers, and coordinates so live updates never jitter.
+- **Compact chrome, generous content:** Keep toolbars and rows tight (`h-bar`, `h-row`, `gap-1.5`–`gap-2`, 1–2 word labels, `min-w-0 truncate`), giving visual breathing room to the primary artifact instead.
+
+### 5. Conventions & scoped styles
+- Honor `useConventions()` (`motion`, `scale`, `side`, `rail`, `mode`) and CSS variants (`motion-safe:`, `motion-reduce:`, `side-left:`, `side-right:`, `dark:`). Pause/freeze animated shaders and transitions when `motion === "reduced"`.
+- Put surface-only CSS in `ui/styles.css` (auto-`@scope`d to the surface's tabs — do not import it from `index.tsx`). Add `@source "../../../node_modules/NAME";` only if a third-party package relies on Tailwind utility classes.
+
+## Prescribed domain libraries
+
+Use shadcn + Tailwind for UI chrome; install these well-maintained React 19 / ESM libraries inside `.baba/` (`bun add NAME`) only for specialized domain renderers:
 
 | Need | Library | Notes |
 |---|---|---|
-| **Primitives & layouts** | `babavoss/kit/index.ts`, `lucide-react` | Already bundled — install nothing. Includes `ResizablePanelGroup`, `Popover`, `Dialog`, `WorkbenchToolbar`, `WorkbenchSidebar`, `useNarrow`. |
-| **Data tables** | `@tanstack/react-table` | Headless sorting, filtering, column sizing; style with kit tokens. |
+| **UI controls & layouts** | `babavoss/kit/index.ts`, `lucide-react` | Already bundled — install nothing. |
+| **Data tables** | `@tanstack/react-table` | Headless sorting/filtering/columns styled with Tailwind & kit tokens. |
 | **Large lists / logs (500+ rows)** | `@tanstack/react-virtual` | Smooth scrolling without DOM bloat. |
-| **Markdown & prose** | `react-markdown` + `remark-gfm` | Render docs, notes, and agent writeups cleanly. |
-| **Syntax highlighting** | `shiki` | Use `shiki/core` + `shiki/engine/javascript` + specific lang/theme imports to keep bundles small and synchronous. |
-| **Text / code diffs** | `diff` (or `@pierre/diffs`) | Unified diffs for narrow panes; split diffs only when `!narrow`. |
-| **Charts** | `recharts` (standard) · `echarts` (dense / scientific) · `d3` (custom SVG) | Always size via container (`ResponsiveContainer` / `ResizeObserver`), never fixed pixel widths. |
-| **Node graphs & flows** | `@xyflow/react` | Pipelines, state machines, architecture graphs; built-in pan/zoom canvas. |
+| **Markdown & prose** | `react-markdown` + `remark-gfm` | Render docs, specs, and writeups cleanly. |
+| **Syntax highlighting** | `shiki` | Use `shiki/core` + `shiki/engine/javascript` + specific lang/theme imports for small, synchronous bundles. |
+| **Text / code diffs** | `diff` (or `@pierre/diffs`) | Unified diffs on narrow panes; split diffs only when `!narrow`. |
+| **Charts** | `recharts` (standard) · `echarts` (dense / scientific) · `d3` (custom SVG) | Size via container (`ResponsiveContainer` / `ResizeObserver`), never fixed widths. |
+| **Node graphs & flows** | `@xyflow/react` | Pipelines, state machines, architecture graphs with built-in pan/zoom. |
 | **Diagrams from text** | `mermaid` | Flowcharts, sequence, and ER diagrams from declarative text. |
-| **2D interactive canvas** | `konva` + `react-konva` (or native Canvas2D) | Annotations, spatial boards, pan/zoom 2D editors. |
-| **3D scenes & shaders** | `three` + `@react-three/fiber` + `@react-three/drei` | 3D scenes, custom `ShaderMaterial`, post-processing. For lightweight single-pass fragment shaders without a 3D scene graph, use raw WebGL2 or `twgl.js`. |
-| **Drag & drop / sorting** | `@dnd-kit/core` + `@dnd-kit/sortable` | Accessible reordering and lane movement. |
-
-## Styling, theming & conventions
-
-- **Theme tokens only:** Never hard-code hex/rgb/hsl colors. Use kit tokens (`background`, `foreground`, `sidebar`, `card`, `popover`, `muted`, `muted-foreground`, `primary`, `secondary`, `accent`, `destructive`, `success`, `warning`, `info`, `border`, `input`, `ring`, `chart-1`…`chart-5`).
-- **Canvas, charts & shaders:** Read live CSS variables from `getComputedStyle(document.documentElement)` (and re-read when `useConventions().mode` changes) so charts, canvases, and shaders match the person's active light/dark theme.
-- **Type scale:** Use `text-badge`, `text-meta`, `text-body`, `text-large` (and `rem` headings, never `px`).
-- **Conventions:** Honor `useConventions()` (`motion`, `scale`, `side`, `rail`, `mode`) and CSS variants (`motion-safe:`, `motion-reduce:`, `side-left:`, `side-right:`, `dark:`). Pause or freeze animated shaders and transitions when `motion === "reduced"`.
-- **Scoped CSS:** Put custom rules in `ui/styles.css` (auto-`@scope`d to the surface's tabs — do not import it from `index.tsx`). If a third-party package relies on Tailwind utility classes, add `@source "../../../node_modules/NAME";` to `ui/styles.css`.
+| **2D interactive canvas** | `konva` + `react-konva` (or native Canvas2D) | Spatial boards, annotations, pan/zoom 2D editors. |
+| **3D scenes & shaders** | `three` + `@react-three/fiber` + `@react-three/drei` | 3D scenes, custom `ShaderMaterial`, post-processing. Use raw WebGL2 or `twgl.js` for lean single-pass fragment shaders. |
+| **Drag & drop / sorting** | `@dnd-kit/core` + `@dnd-kit/sortable` | Accessible list and lane reordering. |
