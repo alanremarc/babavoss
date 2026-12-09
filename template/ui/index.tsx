@@ -1,11 +1,9 @@
-// The surface's page, shown in its tab: what the surface says, live, and the same actions the agent is offered.
-// `icon` is the surface's mark on the rail, its tabs and home: change it to one for what the surface is. It is drawn
-// with the kit and the theme's tokens, so it follows the person's theme, mode, text size and motion unasked; a page that
-// moves by script or has a sidebar reads `useConventions()` for the rest.
+// The surface's page (`frame/sheet` = `header/bar` + `content/prose`): what the surface says, live, and the same
+// actions the agent is offered. `icon` is the surface's mark on the rail, its tabs and home.
 import { useState } from "react"
 import { HandIcon } from "lucide-react"
 import type { Handle } from "babavoss/core/index.ts"
-import { Alert, AlertDescription, Button, WorkbenchAddress, WorkbenchPage, WorkbenchSpacer, WorkbenchToolbar } from "babavoss/kit/index.ts"
+import { Alert, AlertDescription, Button, Content, Frame, Header } from "babavoss/kit/index.ts"
 import { useLive, useTab } from "babavoss/shell/ui/index.tsx"
 
 export const icon = <HandIcon aria-hidden />
@@ -23,13 +21,12 @@ export default function Greeting() {
   }
 
   return (
-    <div className="flex h-full min-h-0 flex-1 flex-col overflow-hidden">
-      <WorkbenchToolbar label="Greeting">
-        <span className="min-w-0 truncate px-1 text-body font-semibold">Greeting</span>
-        <WorkbenchSpacer />
-        <WorkbenchAddress uri={address} />
-      </WorkbenchToolbar>
-      <WorkbenchPage>
+    <Frame.Sheet
+      headerLabel="Greeting"
+      headerNav={<span className="min-w-0 truncate px-1 text-body font-semibold">Greeting</span>}
+      headerTools={<Header.Copy uri={address} />}
+    >
+      <Content.Prose>
         <h1 className="text-large font-semibold">{view?.greeting}</h1>
         {view?.proposed !== undefined ? (
           <section className="flex flex-col gap-3 border-t pt-4" aria-label="Proposed greeting">
@@ -56,7 +53,7 @@ export default function Greeting() {
             <AlertDescription>{refused || error}</AlertDescription>
           </Alert>
         )}
-      </WorkbenchPage>
-    </div>
+      </Content.Prose>
+    </Frame.Sheet>
   )
 }

@@ -9,30 +9,25 @@ import {
   HandIcon,
   LayersIcon,
   Maximize2Icon,
-  MonitorIcon,
   MousePointer2Icon,
-  PanelLeftIcon,
-  PanelRightIcon,
   SlidersHorizontalIcon,
-  SmartphoneIcon,
   Trash2Icon,
 } from "lucide-react"
 import {
   Button,
   cn,
+  Frame,
+  Header,
+  Sidebar,
+  Toolbar,
   Tooltip,
   TooltipContent,
   TooltipTrigger,
-  WorkbenchAddress,
-  WorkbenchCanvas,
-  WorkbenchSegments,
-  WorkbenchTree,
-  WorkbenchTreeGroup,
-  WorkbenchTreeItem,
   useSidebar,
 } from "babavoss/kit/index.ts"
 import { useConventions } from "babavoss/shell/ui/index.tsx"
 import { GraphInspector, STATUS_DOT, type CanvasPrefs, type GraphEdge, type GraphNode } from "./inspector.tsx"
+import { PreviewFrame } from "./preview-box.tsx"
 
 const INITIAL_NODES: readonly GraphNode[] = [
   {
@@ -279,14 +274,14 @@ export function FreeformCanvasRecipe() {
 
   const floatingPanel =
     panelTab === "outline" ? (
-      <WorkbenchTree label="Graph outline">
+      <Sidebar.Tree label="Graph outline">
         {(["edge", "core"] as const).map((group) => {
           const items = nodes.filter((n) => n.group === group)
 
           return (
-            <WorkbenchTreeGroup key={group} label={group} count={items.length}>
+            <Sidebar.Group key={group} label={group} count={items.length}>
               {items.map((node) => (
-                <WorkbenchTreeItem
+                <Sidebar.Item
                   key={node.id}
                   depth={1}
                   label={node.title}
@@ -295,10 +290,10 @@ export function FreeformCanvasRecipe() {
                   onClick={() => focusNode(node.id)}
                 />
               ))}
-            </WorkbenchTreeGroup>
+            </Sidebar.Group>
           )
         })}
-      </WorkbenchTree>
+      </Sidebar.Tree>
     ) : (
       <GraphInspector
         nodes={nodes}
@@ -315,147 +310,106 @@ export function FreeformCanvasRecipe() {
     )
 
   return (
-    <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden bg-foreground/[0.02]">
-      <div className="pointer-events-none flex shrink-0 justify-center px-4 pt-3">
-        <div
-          role="toolbar"
-          aria-label="Preview controls"
-          className="pointer-events-auto inline-flex items-center gap-1.5 rounded-full border bg-popover/95 px-2 py-1 shadow-xs backdrop-blur-xs"
-        >
-          <WorkbenchSegments
-            label="Preview width"
-            options={[
-              { id: "wide", label: "Wide viewport", icon: <MonitorIcon aria-hidden /> },
-              { id: "narrow", label: "Narrow sidekick", icon: <SmartphoneIcon aria-hidden /> },
-            ]}
-            value={viewport}
-            set={setViewport}
-          />
-          <span aria-hidden className="h-3.5 w-px bg-border" />
-          <WorkbenchSegments
-            label="Preview panel side"
-            options={[
-              { id: "left", label: "Floating panel on left", icon: <PanelLeftIcon aria-hidden /> },
-              { id: "right", label: "Floating panel on right", icon: <PanelRightIcon aria-hidden /> },
-            ]}
-            value={side}
-            set={setSide}
-          />
-        </div>
-      </div>
-      <div className="flex min-h-0 flex-1 items-stretch justify-center overflow-hidden p-3 sm:p-4">
-        <div
-          className={cn(
-            "flex min-h-0 flex-1 overflow-hidden rounded-lg border bg-background shadow-xs transition-[max-width] duration-150 motion-reduce:transition-none",
-            viewport === "narrow" ? "max-w-[420px]" : "max-w-full",
-          )}
-        >
-          <WorkbenchCanvas
-            containerRef={panel.ref}
-            narrow={panel.narrow}
-            open={panel.open}
-            onToggle={panel.toggle}
-            onClose={panel.close}
-            side={side}
-            identity={
+    <PreviewFrame viewport={viewport} onViewport={setViewport} side={side} onSide={setSide}>
+      <Frame.Canvas
+        containerRef={panel.ref}
+        narrow={panel.narrow}
+        open={panel.open}
+        onToggle={panel.toggle}
+        onClose={panel.close}
+        side={side}
+        identity={
+          <>
+            {single ? (
               <>
-                {single ? (
-                  <>
-                    <button
-                      type="button"
-                      className="min-w-0 truncate rounded-sm px-1 text-meta text-muted-foreground hover:text-foreground"
-                      onClick={() => setSelectedIds([])}
-                    >
-                      System Graph
-                    </button>
-                    <span aria-hidden className="text-meta text-muted-foreground/50">/</span>
-                    <span className="min-w-0 truncate px-1 text-body font-semibold">{single.title}</span>
-                  </>
-                ) : (
-                  <span className="min-w-0 truncate px-1 text-body font-semibold">
-                    System Graph{selectedIds.length > 1 ? ` (${selectedIds.length})` : ""}
-                  </span>
-                )}
-                <WorkbenchAddress uri={activeUri} />
+                <Header.Crumb label="System Graph" onClick={() => setSelectedIds([])} />
+                <span className="min-w-0 truncate px-1 text-body font-semibold">{single.title}</span>
               </>
-            }
-            panelTitle={panelTab === "outline" ? "Outline" : "Inspector"}
-            panelLabel="Graph panel"
-            panelHeaderTools={
-              <WorkbenchSegments
-                label="Panel view"
-                options={[
-                  { id: "inspector", label: "Inspector", icon: <SlidersHorizontalIcon aria-hidden /> },
-                  { id: "outline", label: "Outline", icon: <LayersIcon aria-hidden /> },
-                ]}
-                value={panelTab}
-                set={setPanelTab}
-              />
-            }
-            panel={floatingPanel}
-            toolbar={
+            ) : (
+              <span className="min-w-0 truncate px-1 text-body font-semibold">
+                System Graph{selectedIds.length > 1 ? ` (${selectedIds.length})` : ""}
+              </span>
+            )}
+            <Header.Copy uri={activeUri} />
+          </>
+        }
+        panelTitle={panelTab === "outline" ? "Outline" : "Inspector"}
+        panelLabel="Graph panel"
+        panelHeaderTools={
+          <Header.Segments
+            label="Panel view"
+            options={[
+              { id: "inspector", label: "Inspector", icon: <SlidersHorizontalIcon aria-hidden /> },
+              { id: "outline", label: "Outline", icon: <LayersIcon aria-hidden /> },
+            ]}
+            value={panelTab}
+            set={setPanelTab}
+          />
+        }
+        panel={floatingPanel}
+        toolbar={
+          <>
+            <Header.Segments
+              label="Canvas tool"
+              options={[
+                { id: "select", label: "Select & move (Shift+Click for multi)", icon: <MousePointer2Icon aria-hidden /> },
+                { id: "pan", label: "Pan canvas", icon: <HandIcon aria-hidden /> },
+              ]}
+              value={tool}
+              set={setTool}
+            />
+            <Toolbar.Divider />
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  variant={canvasPrefs.grid ? "secondary" : "ghost"}
+                  size="icon-sm"
+                  aria-pressed={canvasPrefs.grid}
+                  aria-label="Toggle grid"
+                  onClick={() => setCanvasPrefs((p) => ({ ...p, grid: !p.grid }))}
+                >
+                  <Grid3x3Icon />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>{canvasPrefs.grid ? "Hide dot grid" : "Show dot grid"}</TooltipContent>
+            </Tooltip>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button variant="ghost" size="icon-sm" aria-label="Reset view" onClick={resetView}>
+                  <Maximize2Icon />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>Fit / reset view</TooltipContent>
+            </Tooltip>
+            {selectedIds.length > 0 && (
               <>
-                <WorkbenchSegments
-                  label="Canvas tool"
-                  options={[
-                    { id: "select", label: "Select & move (Shift+Click for multi)", icon: <MousePointer2Icon aria-hidden /> },
-                    { id: "pan", label: "Pan canvas", icon: <HandIcon aria-hidden /> },
-                  ]}
-                  value={tool}
-                  set={setTool}
-                />
-                <span aria-hidden className="h-3.5 w-px bg-border" />
+                <Toolbar.Divider />
                 <Tooltip>
                   <TooltipTrigger asChild>
-                    <Button
-                      variant={canvasPrefs.grid ? "secondary" : "ghost"}
-                      size="icon-sm"
-                      aria-pressed={canvasPrefs.grid}
-                      aria-label="Toggle grid"
-                      onClick={() => setCanvasPrefs((p) => ({ ...p, grid: !p.grid }))}
-                    >
-                      <Grid3x3Icon />
+                    <Button variant="ghost" size="icon-sm" aria-label="Duplicate selected" onClick={duplicateSelected}>
+                      <CopyPlusIcon />
                     </Button>
                   </TooltipTrigger>
-                  <TooltipContent>{canvasPrefs.grid ? "Hide dot grid" : "Show dot grid"}</TooltipContent>
+                  <TooltipContent>Duplicate selected</TooltipContent>
                 </Tooltip>
                 <Tooltip>
                   <TooltipTrigger asChild>
-                    <Button variant="ghost" size="icon-sm" aria-label="Reset view" onClick={resetView}>
-                      <Maximize2Icon />
+                    <Button variant="ghost" size="icon-sm" aria-label="Delete selected" onClick={deleteSelected}>
+                      <Trash2Icon />
                     </Button>
                   </TooltipTrigger>
-                  <TooltipContent>Fit / reset view</TooltipContent>
+                  <TooltipContent>Delete selected</TooltipContent>
                 </Tooltip>
-                {selectedIds.length > 0 && (
-                  <>
-                    <span aria-hidden className="h-3.5 w-px bg-border" />
-                    <Tooltip>
-                      <TooltipTrigger asChild>
-                        <Button variant="ghost" size="icon-sm" aria-label="Duplicate selected" onClick={duplicateSelected}>
-                          <CopyPlusIcon />
-                        </Button>
-                      </TooltipTrigger>
-                      <TooltipContent>Duplicate selected</TooltipContent>
-                    </Tooltip>
-                    <Tooltip>
-                      <TooltipTrigger asChild>
-                        <Button variant="ghost" size="icon-sm" aria-label="Delete selected" onClick={deleteSelected}>
-                          <Trash2Icon />
-                        </Button>
-                      </TooltipTrigger>
-                      <TooltipContent>Delete selected</TooltipContent>
-                    </Tooltip>
-                  </>
-                )}
               </>
-            }
-            hud={
-              <button type="button" onClick={resetView} className="hover:text-foreground" aria-label="Reset zoom">
-                {Math.round(zoom * 100)}%
-              </button>
-            }
-          >
+            )}
+          </>
+        }
+        hud={
+          <button type="button" onClick={resetView} className="hover:text-foreground" aria-label="Reset zoom">
+            {Math.round(zoom * 100)}%
+          </button>
+        }
+      >
             <div
               onPointerDown={onStageDown}
               onPointerMove={onMove}
@@ -535,9 +489,7 @@ export function FreeformCanvasRecipe() {
                 })}
               </div>
             </div>
-          </WorkbenchCanvas>
-        </div>
-      </div>
-    </div>
+          </Frame.Canvas>
+        </PreviewFrame>
   )
 }

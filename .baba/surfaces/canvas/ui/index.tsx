@@ -1,16 +1,6 @@
-// The Canvas tab: a resizable, hideable FS-tree of tracked and local HTML files beside the selected document.
+// The Canvas tab (`frame/split` = `sidebar/tree` + `header/bar` + `content/stage`): tracked and local HTML files.
 import { FileCode2Icon, LayoutTemplateIcon } from "lucide-react"
-import {
-  Alert,
-  AlertDescription,
-  WorkbenchAddress,
-  WorkbenchEmpty,
-  WorkbenchSplit,
-  WorkbenchTree,
-  WorkbenchTreeGroup,
-  WorkbenchTreeItem,
-  useSidebar,
-} from "babavoss/kit/index.ts"
+import { Alert, AlertDescription, Content, Frame, Header, Sidebar, useSidebar } from "babavoss/kit/index.ts"
 import { useConventions, useLive, useShell, useTab } from "babavoss/shell/ui/index.tsx"
 import { useEffect, useRef } from "react"
 import { documentOf, frameSandbox } from "../document.ts"
@@ -59,12 +49,12 @@ function FolderBranches({
   return (
     <>
       {[...node.folders.values()].map((folder) => (
-        <WorkbenchTreeGroup key={folder.key} label={folder.name} depth={depth} storageKey={`canvas.${folder.key}`}>
+        <Sidebar.Group key={folder.key} label={folder.name} depth={depth} storageKey={`canvas.${folder.key}`}>
           <FolderBranches node={folder} depth={depth + 1} selectedAt={selectedAt} onPick={onPick} />
-        </WorkbenchTreeGroup>
+        </Sidebar.Group>
       ))}
       {node.items.map(({ row, label }) => (
-        <WorkbenchTreeItem
+        <Sidebar.Item
           key={row.at}
           depth={depth}
           title={row.file}
@@ -169,7 +159,7 @@ export default function Canvas() {
   }
 
   const tree = (
-    <WorkbenchTree label="Canvases tree">
+    <Sidebar.Tree label="Canvases tree">
       {(["tracked", "local"] as const).map((source) => {
         const group = rows.filter((row) => row.source === source)
 
@@ -178,21 +168,21 @@ export default function Canvas() {
         const root = buildTree(group, source)
 
         return (
-          <WorkbenchTreeGroup
+          <Sidebar.Group
             key={source}
             label={source === "tracked" ? "canvases" : ".local/canvases"}
             storageKey={`canvas.${source}`}
             count={group.length}
           >
             <FolderBranches node={root} depth={1} selectedAt={selected?.at} onPick={pick} />
-          </WorkbenchTreeGroup>
+          </Sidebar.Group>
         )
       })}
-    </WorkbenchTree>
+    </Sidebar.Tree>
   )
 
   return (
-    <WorkbenchSplit
+    <Frame.Split
       containerRef={sidebar.ref}
       narrow={sidebar.narrow}
       open={sidebar.open}
@@ -212,14 +202,7 @@ export default function Canvas() {
         selected ? (
           section ? (
             <>
-              <button
-                type="button"
-                className="min-w-0 truncate rounded-sm px-1 text-meta text-muted-foreground hover:text-foreground"
-                onClick={() => navigate(selected.at)}
-              >
-                {selected.name.replaceAll("-", " ")}
-              </button>
-              <span aria-hidden className="text-meta text-muted-foreground/50">/</span>
+              <Header.Crumb label={selected.name.replaceAll("-", " ")} onClick={() => navigate(selected.at)} />
               <span className="min-w-0 truncate px-1 font-mono text-body font-semibold">#{section}</span>
             </>
           ) : (
@@ -229,9 +212,9 @@ export default function Canvas() {
           <span className="min-w-0 truncate px-1 text-body font-semibold">Canvas</span>
         )
       }
-      headerTools={<WorkbenchAddress uri={uri} />}
+      headerTools={<Header.Copy uri={uri} />}
     >
-      <div role="region" aria-label="Canvas preview" className="flex min-h-0 min-w-0 flex-1 flex-col bg-background">
+      <Content.Stage label="Canvas preview">
         {error || view?.broken ? (
           <div className="p-4">
             <Alert variant="destructive">
@@ -241,11 +224,11 @@ export default function Canvas() {
         ) : selected ? (
           <Document key={selected.at} row={selected} section={section} />
         ) : (
-          <WorkbenchEmpty>
+          <Content.Empty>
             Add an HTML file to <code className="font-mono">canvases/</code> or <code className="font-mono">.local/canvases/</code>.
-          </WorkbenchEmpty>
+          </Content.Empty>
         )}
-      </div>
-    </WorkbenchSplit>
+      </Content.Stage>
+    </Frame.Split>
   )
 }

@@ -3,6 +3,11 @@
 export { cn } from "./cn.ts"
 export { readPref, writePref } from "./prefs.ts"
 export {
+  Content,
+  Frame,
+  Header,
+  Sidebar,
+  Toolbar,
   WorkbenchAddress,
   WorkbenchCanvas,
   WorkbenchEmpty,

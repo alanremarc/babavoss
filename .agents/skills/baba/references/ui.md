@@ -8,14 +8,14 @@ Baba Voss runs as a **narrow sidekick pane** beside the harness chat (`420px–7
 
 - **One focal intent per screen:** Decide the single thing the person came to this tab to inspect or manipulate, and give **75–85% of the viewport** to that primary artifact/stage. Everything else steps back.
 - **No chat/handoff ceremony on surfaces:** The conversation already lives in the harness chat. Do **not** add bureaucratic workflow buttons like *"Submit for review"*, *"Send to agent"*, or *"Request review"*. Surface actions exist only to directly mutate domain state or run real domain commands.
-- **Zero redundant chrome:** The shell already provides the tab strip, theme, light/dark mode, and navigation shortcuts. Start directly with a thin `WorkbenchToolbar` and the content/stage.
+- **Zero redundant chrome:** The shell already provides the tab strip, theme, light/dark mode, and navigation shortcuts. Compose every surface cleanly from the kit's 2-layer layout namespaces (`Frame`, `Sidebar`, `Content`, `Header`, `Toolbar`).
 
 ## Resource-based models & addressable URIs (OOUX)
 
 Design around **domain objects (resources)**, not abstract "screens" or wizard steps (e.g. `Shader`, `Issue`, `Draft`, `Experiment`, `Canvas`).
 
 1. **Stable, readable routes:** Give every object a clean `at` path (`/aurora` or `/items/12`) and include `at` on list rows so selection, links, refreshes, and `/ show at=…` land directly on it.
-2. **Compact 2-click resource copy button:** Because discussion happens in the harness chat, put `<WorkbenchAddress uri={`${address}${resource.at}`} />` (from `babavoss/kit/index.ts`, with `address` from `useTab()`) in the right-hand page toolbar. It stays an icon-only copy button at rest (never printing the URI inline), arms into `Copy?` on the first click, and copies on the second click with a brief check mark. The copied URI works verbatim in chat and in `baba <URI>`.
+2. **Compact 2-click resource copy button:** Because discussion happens in the harness chat, put `<Header.Copy uri={`${address}${resource.at}`} />` (from `babavoss/kit/index.ts`, with `address` from `useTab()`) in the right-hand page toolbar. It stays an icon-only copy button at rest (never printing the URI inline), arms into `Copy?` on the first click, and copies on the second click with a brief check mark. The copied URI works verbatim in chat and in `baba <URI>`.
 3. **Coherent object state:** Keep an object's key facts, status vocabulary, and action names identical across `src/surface.ts`, the text view, sidebar rows, and detail views.
 4. **Targeted, state-bound actions:** Offer small, direct actions on the specific object only when valid in its current state (e.g. tune parameters, toggle a real domain state, retry a failed job, delete). Avoid catch-all edit forms and rows of disabled buttons.
 
@@ -27,8 +27,8 @@ A minimal surface is not an empty one — it is a **layered** one where secondar
 
 | Layer | What belongs here | How to present it |
 |---|---|---|
-| **1. Focal (always visible)** | The primary artifact/stage, active page title (with breadcrumbs only on sub-page drill-down), compact copy button (right of header), and status only when it changes meaning | Main canvas / `WorkbenchPage` + thin header bar (`headerNav` left, `headerTools` right) |
-| **2. On-demand (1 click)** | Parameter sliders, filters, view/code switch, overflow actions, inspector panels | Compact toolbar `Popover`, `DropdownMenu`, or `WorkbenchSegments` — never permanently stacked form blocks |
+| **1. Focal (always visible)** | The primary artifact/stage, active page title (with `Header.Crumb` only on sub-page drill-down), compact `Header.Copy` (right of header), and status only when it changes meaning | Layer 1 `Frame.*` + Layer 2 `Content.*` |
+| **2. On-demand (1 click)** | Parameter sliders, filters, view/code switch, overflow actions, inspector panels | Compact toolbar `Popover`, `DropdownMenu`, `Header.Segments`, or `Sidebar.Section` — never permanently stacked form blocks |
 | **3. Contextual (hover / focus)** | Row-level quick actions (copy URI, delete, duplicate), timestamps, full descriptions | Reveal on `group-hover` / `focus-visible` (`opacity-0 group-hover:opacity-100 focus-visible:opacity-100`) and `Tooltip` |
 | **4. Deep (route / modal)** | Creation forms, destructive confirmations, raw source/JSON, full logs | `Dialog` for short forms/confirmations; child route (`/items/:id`) for deep inspection |
 
@@ -37,28 +37,48 @@ A minimal surface is not an empty one — it is a **layered** one where secondar
 - **Direct manipulation over Save forms:** Toggles, sliders, and segmented lenses should reflect immediately on the stage and commit cleanly (e.g. on pointer release for sliders, on click for toggles) rather than forcing edit → Save ceremonies.
 - **One primary action at most:** If a view has actions, promote at most one (`variant="default"`); keep all other toolbar buttons `variant="ghost"` or `variant="outline"` and tuck rare actions into a `DropdownMenu`.
 - **Keyboard & URL parity:** Keep selected object/lens in `route` (`navigate(route)`) so reload and history work; close popovers/drawers on `Escape`.
-- **Quiet empty & inline error states:** Use `WorkbenchEmpty` / `Empty` with one calm line and at most one action (no marketing illustrations). Show errors inline where they happen (`Alert` inside the pane/stage with exact detail like line numbers), never crashing the tab.
+- **Quiet empty & inline error states:** Use `Content.Empty` / `Empty` with one calm line and at most one action (no marketing illustrations). Show errors inline where they happen (`Alert` inside the pane/stage with exact detail like line numbers), never crashing the tab.
 
-## Sidekick-first responsive layouts
+## 2-Layer Composable Layout System
 
-Design **narrow-first** (`420px–640px`), then let wider panes breathe. Measure the tab container with `useNarrow(640)` from `babavoss/kit/index.ts` (`ResizeObserver`, not window width) and CSS container queries (`@container`).
+Design **narrow-first** (`420px–640px`), then let wider panes breathe. Compose every surface in **two steps** from `babavoss/kit/index.ts`: pick **one Layer 1 `Frame.*`**, then fill each of its slots with a **Layer 2** layout from that slot's namespace.
 
-### Rule 1: Sidebars are resizable, hideable, session-persisted FS trees — never stack 2 columns into 1
+### Layer 1 — `Frame.*` (Outer Screen Shells)
 
-Never turn `[sidebar | main]` into a vertical `[sidebar above / main below]` single column on narrow widths. Use **`useSidebar(storageKey)` + `WorkbenchSplit`** and **`WorkbenchTree` / `WorkbenchTreeGroup` / `WorkbenchTreeItem`** from `babavoss/kit/index.ts`:
+| Namespace | Component | Slots | Use when |
+|---|---|---|---|
+| `frame/split` | `Frame.Split` | `sidebar`, `headerNav`, `headerTools`, `children` | Collections, settings, docs (`Canvas`, `Settings`, `Guide`). Resizable/hideable sidebar; overlay drawer on `<640px` (never stacked vertically). |
+| `frame/canvas` | `Frame.Canvas` | `identity`, `panel`, `toolbar`, `hud`, `children` | Spatial editors, node graphs, shaders, visual boards. 100% stage, bottom-center floating toolbar, opaque floating inspector. |
+| `frame/sheet` | `Frame.Sheet` | `headerNav`, `headerTools`, `children` | Zero-sidebar single artifact review (diffs, specs, reports) or flat list → sub-page drill-down (`Template`). |
 
-- **Toggle button stays in place:** The sidebar toggle lives inside the **sidebar header** (leading edge when `side === "left"`, trailing edge when `side === "right"`) and remains at that exact same edge of the main header when collapsed — never jumping across the bar.
-- **Header split:** The left side of the header (`headerNav`) shows the active page title, and uses clickable **breadcrumbs strictly for page-to-page drill-down** when an opened page navigates into a sub-page — never for non-navigable sidebar folder groups. The right side (`headerTools`) holds the current page's toolbar actions and compact `<WorkbenchAddress />` copy button.
-- **Worktree-shared persistence:** Pass a stable `storageKey` so sidebar collapse state, dragged width, and tree group folds persist in the repository's canonical main-worktree cache (`<main-worktree>/.baba/.state/prefs.json`), shared across sessions, ports, and git worktrees. Surfaces can store additional UI preferences there via `readPref` / `writePref` from `babavoss/kit/index.ts`.
-- **FS-tree sidebar by default:** Present sidebar navigation as a nested filesystem-style tree of collapsible sections, groups, and entries (`WorkbenchTree` → `WorkbenchTreeGroup` → `WorkbenchTreeItem`) rather than flat card lists.
-- **Wide (`!narrow`, `>= 640px`) vs. Narrow (`< 640px`):** Docked in a draggable `ResizablePanelGroup` when wide (keeping the main pane mounted across toggles), and an overlay drawer below `640px` that closes on select (`sidebar.close()`), `Escape`, or backdrop click.
+### Layer 2 — Slot Layouts (Namespaced per Area)
+
+- **`Content.*`** *(fills `Frame.Split`, `Frame.Sheet`, or `Frame.Canvas`)*:
+  - `Content.Prose` — Single measured column with flat hairline sections & key-value rows.
+  - `Content.List` + `Content.Row` — Edge-to-edge dense hairline rows with hover-revealed actions, tabular meta, and drill chevron.
+  - `Content.Split` — Dual-pane horizontal `ResizablePanelGroup` (`>=720px`) that switches to icon `Header.Segments` when narrow — never stacks vertically.
+  - `Content.Stage` — 100% full-bleed zero-padding container for canvases, iframes, WebGL, and graphs.
+  - `Content.Grid` — `@container` auto-fit gallery strictly for side-by-side visual comparisons/variants.
+  - `Content.Empty` — Quiet centered empty state.
+- **`Sidebar.*`** *(fills `Frame.Split.sidebar` or `Frame.Canvas.panel`)*:
+  - `Sidebar.Tree` + `Sidebar.Group` + `Sidebar.Item` — Default FS-tree navigation with collapsible folders, indent guides, counts, and worktree-persisted fold state.
+  - `Sidebar.Section` + `Sidebar.Scrub` — Inspector building blocks: collapsible hairline accordions (`+` for Level-2 optional props) and drag-to-scrub numeric fields (`Shift` = 10×, `↑`/`↓`, `Mixed` placeholder, hover-revealed reset).
+  - `Sidebar.List` — Flat searchable feed when items have no folder hierarchy (runs, logs, issues).
+- **`Header.*` & `Toolbar.*`**:
+  - `Header.Bar`, `Header.Spacer`, `Header.Crumb` (clickable breadcrumbs strictly for sub-page drill-down — never for sidebar folders), `Header.Segments` (pass `icon` for compact icon toggles with instant non-blocking tooltips), `Header.Copy` (2-click icon-only URI copy).
+  - `Toolbar.Floating`, `Toolbar.Divider` — Compact floating icon pill for `Frame.Canvas` or stage-local controls (never stack a second edge-to-edge bar).
+
+### Frame & Inspector Rules
+
+- **Pinned sidebar toggle & worktree persistence:** With `useSidebar(storageKey)` + `Frame.Split`, the sidebar toggle lives in the sidebar header and stays at the exact same left/right edge on collapse; collapse state, dragged width, and tree folds persist in `<main-worktree>/.baba/.state/prefs.json` (extra surface prefs via `readPref` / `writePref`).
+- **3-state contextual inspector (`Frame.Canvas`):** Adapt to **0 selected** (canvas/grid settings — never a dead empty box), **1 selected** (type-specific sections only + `Sidebar.Scrub` + `+` optional props), and **2+ selected** (alignment tools + honest `Mixed` placeholders). Keep the floating panel opaque (`bg-popover`), pin tools at `bottom-center`, and reveal selection actions (`Duplicate`, `Delete`) only while items are selected.
 
 ```tsx
 const { side } = useConventions()
 const sidebar = useSidebar("my-surface", 640)
 
 return (
-  <WorkbenchSplit
+  <Frame.Split
     containerRef={sidebar.ref}
     narrow={sidebar.narrow}
     open={sidebar.open}
@@ -69,49 +89,28 @@ return (
     sidebarLabel="Items"
     sidebarTitle="Items"
     sidebar={
-      <WorkbenchTree label="Items tree">
-        <WorkbenchTreeGroup label="Group" storageKey="my-surface.group" count={items.length}>
+      <Sidebar.Tree label="Items tree">
+        <Sidebar.Group label="Group" storageKey="my-surface.group" count={items.length}>
           {items.map((item) => (
-            <WorkbenchTreeItem key={item.at} depth={1} label={item.title} active={item.at === current.at} onClick={() => { navigate(item.at); sidebar.close() }} />
+            <Sidebar.Item key={item.at} depth={1} label={item.title} active={item.at === current.at} onClick={() => { navigate(item.at); sidebar.close() }} />
           ))}
-        </WorkbenchTreeGroup>
-      </WorkbenchTree>
+        </Sidebar.Group>
+      </Sidebar.Tree>
     }
     headerNav={<h1 className="min-w-0 truncate px-1 text-body font-semibold">{current.title}</h1>}
-    headerTools={<WorkbenchAddress uri={`${address}${current.at}`} />}
+    headerTools={<Header.Copy uri={`${address}${current.at}`} />}
   >
-    <Main />
-  </WorkbenchSplit>
+    <Content.Prose title={current.title}>…</Content.Prose>
+  </Frame.Split>
 )
 ```
 
-### Rule 2: Freeform Canvas for spatial editors, graphs, and visual stages
-
-For editors, node graphs, diagrams, shaders, or boards with non-linear relationships, never trap the stage inside docked chrome or a boxed card above forms. Use **`WorkbenchCanvas`** from `babavoss/kit/index.ts`:
-
-- **100% full-bleed stage:** Fill the entire tab with the pan/zoom canvas; opening or closing floating panels never resizes or reflows the stage underneath.
-- **Floating top identity pill:** Board title (or clickable sub-graph breadcrumb) + compact 2-click `<WorkbenchAddress />` dynamically targeting the **selected node/object's URI** when one is selected.
-- **Bottom-center floating toolbar:** One compact floating pill of Lucide icon buttons / segments with `Tooltip`s (`Select`/`Pan`, grid, fit-to-view) that reveals contextual selection actions (e.g. `Duplicate`, `Delete`) only when objects are selected.
-- **Opaque floating inspector / outline:** Solid `bg-popover` rounded card (never translucent glass that bleeds panning motion into peripheral vision) hovering on `useConventions().side`, switching between Outline and Inspector, collapsing below `640px` (`Escape`/backdrop dismiss) and persisting in `prefs.json`.
-- **Inspector craft (3 states + scrubbers + `+` optional fields):**
-  - **0 selected:** Show canvas/document settings (grid, snap, reset) — never a dead empty box.
-  - **1 selected:** Show identity & status inline popovers, compact 2-column **scrubbable numeric fields** (`cursor-ew-resize` drag on label, `Shift` = 10×, `↑`/`↓`, `Enter`/`Escape`), **type-specific** collapsible sections only, and Level-2 optional attributes tucked behind a `+` button with hover-revealed **Reset** / **Remove**.
-  - **2+ selected:** Surface multi-select alignment tools and show honest **`Mixed`** placeholders wherever values differ (editing overwrites all selected).
-
-### Canonical screen recipes & scrolling
-
-Pick the simplest of the 3 canonical recipes that fits:
-
-1. **Sidebar & Content (`WorkbenchSplit` + `WorkbenchTree`):** Collections of resources, settings, and structured documents (`Canvas`, `Settings`, `Guide`).
-2. **Freeform Canvas (`WorkbenchCanvas`):** Spatial editors, node graphs, diagrams, shaders, and interactive visual boards.
-3. **Focused Sheet (`WorkbenchToolbar` + `WorkbenchPage`):** Zero-sidebar single artifact review (diffs, specs, reports) or flat list → detail drill-down with clickable header breadcrumbs.
-
-Always keep `h-full min-h-0 flex-1 overflow-hidden` on the surface root so only the intended pane scrolls (zero double vertical scrollbars).
+Always keep `h-full min-h-0 flex-1 overflow-hidden` on any custom root so only the intended pane scrolls (zero double vertical scrollbars).
 
 ## Visual craft: minimal shadcn + Tailwind
 
 ### 1. shadcn primitives + Tailwind first
-Solve every UI control with `babavoss/kit/index.ts` (bundled shadcn primitives: `Button`, `Input`, `Textarea`, `Badge`, `Toggle`, `ToggleGroup`, `Popover`, `Dialog`, `Tooltip`, `DropdownMenu`, `Alert`, `Empty`, `ResizablePanelGroup`, `WorkbenchToolbar`, `WorkbenchSidebar`, `WorkbenchSplit`, `WorkbenchCanvas`, `WorkbenchTree`, `WorkbenchTreeGroup`, `WorkbenchTreeItem`, `WorkbenchAddress`, `WorkbenchPage`, `WorkbenchSegments`, `WorkbenchEmpty`, `useSidebar`, `useNarrow`, `readPref`, `writePref`) + Tailwind utility classes. Do not hand-roll custom dropdowns, modals, or bespoke stylesheets when kit primitives + Tailwind handle it cleanly.
+Solve every UI control with `babavoss/kit/index.ts` (bundled shadcn primitives: `Button`, `Input`, `Textarea`, `Badge`, `Toggle`, `ToggleGroup`, `Popover`, `Dialog`, `Tooltip`, `DropdownMenu`, `Alert`, `Empty`, `ResizablePanelGroup`, plus the 2-layer namespaces `Frame`, `Sidebar`, `Content`, `Header`, `Toolbar`, `useSidebar`, `useNarrow`, `readPref`, `writePref`) + Tailwind utility classes. Do not hand-roll custom dropdowns, modals, or bespoke stylesheets when kit primitives + Tailwind handle it cleanly.
 
 ### 2. Flat hairline hierarchy (max 3 planes, no nested cards)
 - **Avoid card-in-card clutter:** Do not wrap every item, section, or control group in bordered `bg-card rounded-xl shadow` boxes. Prefer open `bg-background` with single-pixel hairline dividers (`border-b`, `divide-y divide-border/60`) and negative space.
@@ -129,7 +128,7 @@ Solve every UI control with `babavoss/kit/index.ts` (bundled shadcn primitives: 
 - **Kit type scale only:** `text-large` (titles), `text-body` (primary content), `text-meta` (secondary labels, URIs, timestamps), `text-badge` (micro tags) — always `rem`, never literal `px`.
 - **Differentiate by contrast, not size:** Use `text-foreground` vs. `text-muted-foreground` and `font-medium` instead of oversized headings or heavy chrome.
 - **Tabular numbers:** Always apply `font-mono tabular-nums` to counts, slider values, timings, line numbers, and coordinates so live updates never jitter.
-- **Compact chrome, Lucide icons with tooltips:** Keep toolbars and rows tight (`h-bar`, `h-row`, `gap-1.5`–`gap-2`, `min-w-0 truncate`). Prefer crisp `lucide-react` icon buttons and icon-mode `WorkbenchSegments` (`{ id, label, icon }`) paired with `Tooltip` over verbose text buttons, giving visual breathing room to the primary artifact instead.
+- **Compact chrome, Lucide icons with tooltips:** Keep toolbars and rows tight (`h-bar`, `h-row`, `gap-1.5`–`gap-2`, `min-w-0 truncate`). Prefer crisp `lucide-react` icon buttons and icon-mode `Header.Segments` (`{ id, label, icon }`) paired with `Tooltip` over verbose text buttons, giving visual breathing room to the primary artifact instead.
 
 ### 5. Conventions & scoped styles
 - Honor `useConventions()` (`motion`, `scale`, `side`, `rail`, `mode`) and CSS variants (`motion-safe:`, `motion-reduce:`, `side-left:`, `side-right:`, `dark:`). Pause/freeze animated shaders and transitions when `motion === "reduced"`.

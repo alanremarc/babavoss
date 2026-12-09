@@ -1,19 +1,30 @@
-// Design Guide: screen layout recipes for Baba Voss surfaces. Pure read-only views backed by recipes.ts — `/` lists
-// all recipes by group, and `/:id` returns one recipe's anatomy and rules.
+// Design Guide: 2-layer composable layout recipes (`frame/*`, `content/*`, `sidebar/*`, `toolbar/*`). Pure read-only
+// views backed by recipes.ts — `/` lists every recipe by namespace, and `/:ns/:name` returns its anatomy and rules.
 import { surface, view } from "babavoss/core/index.ts"
-import { RECIPES, type Recipe } from "./recipes.ts"
+import { keyOf, NAMESPACES, RECIPES, type Recipe } from "./recipes.ts"
 
 type Model = Record<string, never>
 
-const summary = (r: Recipe) => ({ at: `/${r.id}`, group: r.group, title: r.title, summary: r.summary, usedIn: [...r.usedIn] })
+const summary = (r: Recipe) => ({
+  at: `/${keyOf(r)}`,
+  ns: r.ns,
+  name: r.name,
+  layer: r.layer,
+  symbol: r.symbol,
+  title: r.title,
+  summary: r.summary,
+  ...(r.fills && { fills: r.fills }),
+  usedIn: [...r.usedIn],
+})
 
 const pages = view<Model, never>([], {
   "/": () => ({
     title: "Design Guide",
+    namespaces: NAMESPACES.map((n) => ({ ...n })),
     recipes: RECIPES.map(summary),
   }),
-  "/:id": (_, { id }) => {
-    const recipe = RECIPES.find((r) => r.id === id)
+  "/:ns/:name": (_, { ns, name }) => {
+    const recipe = RECIPES.find((r) => r.ns === ns && r.name === name)
 
     return (
       recipe && {
@@ -26,7 +37,7 @@ const pages = view<Model, never>([], {
 })
 
 export default surface<Model, never, never>({
-  description: "Screen layout recipes for Baba Voss surfaces, with live interactive previews and structure rules. Use when designing or reviewing a surface layout.",
+  description: "2-layer composable layout recipes (frame/*, content/*, sidebar/*, toolbar/*) with live interactive previews and structure rules. Use when designing or reviewing a surface layout.",
   init: () => ({}),
   update: (m) => ({ model: m }),
   view: pages.view,

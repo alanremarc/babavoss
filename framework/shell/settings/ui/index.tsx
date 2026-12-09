@@ -1,8 +1,8 @@
-// Settings navigation and the active page of the tab.
+// Settings navigation and the active page of the tab (`frame/split` = `sidebar/tree` + `header/bar` + `content/prose`).
 import { Suspense, type MouseEvent } from "react"
 import { DatabaseIcon, InfoIcon, KeyboardIcon, PaletteIcon, SettingsIcon } from "lucide-react"
 import { Alert, AlertDescription } from "../../../kit/components/alert.tsx"
-import { WorkbenchAddress, WorkbenchSplit, WorkbenchTree, WorkbenchTreeGroup, WorkbenchTreeItem, useSidebar } from "../../../kit/layouts/parts.tsx"
+import { Frame, Header, Sidebar, useSidebar } from "../../../kit/layouts/parts.tsx"
 import { useConventions, useLive, useTab } from "../../ui/tab.tsx"
 import { SETTINGS_PAGES } from "../src/pages.ts"
 import { Appearance } from "./appearance.tsx"
@@ -39,17 +39,17 @@ export default function Settings() {
   }
 
   const tree = (
-    <WorkbenchTree label="Settings tree">
+    <Sidebar.Tree label="Settings tree">
       {groups.map((group) => {
         const items = SETTINGS_PAGES.filter(({ at }) => pages[at].group === group.id)
 
         return (
-          <WorkbenchTreeGroup key={group.id} label={group.title} storageKey={`settings.${group.id}`} count={items.length}>
+          <Sidebar.Group key={group.id} label={group.title} storageKey={`settings.${group.id}`} count={items.length}>
             {items.map(({ at, title }) => {
               const Icon = pages[at].icon
 
               return (
-                <WorkbenchTreeItem
+                <Sidebar.Item
                   key={at}
                   depth={1}
                   href={address + at}
@@ -60,14 +60,14 @@ export default function Settings() {
                 />
               )
             })}
-          </WorkbenchTreeGroup>
+          </Sidebar.Group>
         )
       })}
-    </WorkbenchTree>
+    </Sidebar.Tree>
   )
 
   return (
-    <WorkbenchSplit
+    <Frame.Split
       containerRef={sidebar.ref}
       narrow={sidebar.narrow}
       open={sidebar.open}
@@ -83,7 +83,7 @@ export default function Settings() {
       sidebar={tree}
       headerLabel="Settings"
       headerNav={<h1 className="min-w-0 truncate px-1 text-body font-semibold">{page.title}</h1>}
-      headerTools={<WorkbenchAddress uri={`${address}${page.at}`} />}
+      headerTools={<Header.Copy uri={`${address}${page.at}`} />}
     >
       <div key={page.at} className="min-h-0 min-w-0 flex-1 overflow-y-auto">
         <div className="mx-auto flex w-full max-w-2xl flex-col gap-6 px-4 py-5 text-body sm:px-7 sm:py-6 [&_[data-slot=toggle-group-item][data-state=on]]:bg-accent [&_[data-slot=toggle-group-item][data-state=on]]:text-accent-foreground">
@@ -97,7 +97,7 @@ export default function Settings() {
           </Suspense>
         </div>
       </div>
-    </WorkbenchSplit>
+    </Frame.Split>
   )
 }
 

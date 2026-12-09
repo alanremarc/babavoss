@@ -1,20 +1,33 @@
-// The Design Guide's screen recipes: unique ids, listed at /, and read in full at /:id.
+// The Design Guide's 2-layer layout recipes: unique namespace/name keys, listed at /, and read in full at /:ns/:name.
 import { expect, test } from "bun:test"
 import { story } from "babavoss/core/index.ts"
-import { RECIPES } from "../src/recipes.ts"
+import { keyOf, RECIPES } from "../src/recipes.ts"
 import guide from "../src/surface.ts"
 
-test("each screen recipe has a unique id", () => {
-  const ids = RECIPES.map((r) => r.id)
+test("each layout recipe has a unique namespace/name key", () => {
+  const keys = RECIPES.map(keyOf)
 
-  expect(new Set(ids).size).toBe(ids.length)
+  expect(new Set(keys).size).toBe(keys.length)
 })
 
-test("the agent reads the recipe list at / and each recipe's anatomy and rules at /:id", () => {
+test("the agent reads the 2-layer taxonomy at / and every recipe's anatomy and rules at /:ns/:name", () => {
   const { agent } = story(guide)
-  const root = agent.sees("/") as { recipes: { at: string; title: string; usedIn: string[] }[] }
+  const root = agent.sees("/") as { recipes: { at: string; ns: string; name: string; title: string }[] }
 
-  expect(root.recipes.map((r) => r.at)).toEqual(["/sidebar-content", "/freeform-canvas", "/focused-sheet"])
+  expect(root.recipes.map((r) => r.at)).toEqual([
+    "/frame/split",
+    "/frame/canvas",
+    "/frame/sheet",
+    "/content/prose",
+    "/content/list",
+    "/content/split",
+    "/content/stage",
+    "/content/grid",
+    "/sidebar/tree",
+    "/sidebar/inspector",
+    "/sidebar/list",
+    "/toolbar/floating",
+  ])
 
   for (const r of root.recipes) {
     const detail = agent.sees(r.at) as { at: string; title: string; parts: { name: string }[]; rules: string[] }
@@ -23,5 +36,5 @@ test("the agent reads the recipe list at / and each recipe's anatomy and rules a
     expect(detail.parts.length).toBeGreaterThan(0)
     expect(detail.rules.length).toBeGreaterThan(0)
   }
-  expect(agent.sees("/no-such-recipe")).toBeUndefined()
+  expect(agent.sees("/frame/missing")).toBeUndefined()
 })

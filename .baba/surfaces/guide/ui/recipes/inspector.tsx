@@ -1,17 +1,12 @@
-// Mock inspector panel demonstrating modern property-inspector UX patterns (Figma, Linear, tldraw, Apple HIG):
-// 3-state contextual adaptation (canvas / single / multi-select with Mixed states), scrubbable numeric inputs
-// (drag label with Shift 10x / arrow keys), 3-tier progressive disclosure (+ add optional attributes), inline
-// popovers over heavy selects, hover-revealed reset/remove actions, and multi-select alignment tools.
-import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from "react"
+// Mock inspector panel demonstrating modern property-inspector UX patterns (Figma, Linear, tldraw, Apple HIG)
+// built directly on kit's `Sidebar.Section` and `Sidebar.Scrub` primitives.
 import {
   AlignCenterHorizontalIcon,
   AlignHorizontalSpaceAroundIcon,
   AlignStartHorizontalIcon,
   AlignStartVerticalIcon,
   ArrowRightIcon,
-  ChevronRightIcon,
   PlusIcon,
-  RotateCcwIcon,
   XIcon,
 } from "lucide-react"
 import {
@@ -21,6 +16,7 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
+  Sidebar,
   Tooltip,
   TooltipContent,
   TooltipTrigger,
@@ -81,177 +77,8 @@ export const STATUS_DOT: Record<NodeStatus, string> = {
   idle: "bg-muted-foreground/40",
 }
 
-/** Flat hairline collapsible section (Level 1 progressive disclosure) with optional trailing action (`+`). */
-function InspectorSection({
-  title,
-  defaultOpen = true,
-  action,
-  children,
-}: {
-  title: string
-  defaultOpen?: boolean
-  action?: ReactNode
-  children: ReactNode
-}) {
-  const [open, setOpen] = useState(defaultOpen)
-
-  return (
-    <section className="border-t border-border/70">
-      <div className="flex h-7 items-center justify-between gap-1 px-2.5">
-        <button
-          type="button"
-          onClick={() => setOpen((v) => !v)}
-          className="flex min-w-0 flex-1 items-center gap-1 text-start text-meta font-medium text-muted-foreground hover:text-foreground"
-        >
-          <ChevronRightIcon aria-hidden className={cn("size-3 shrink-0 transition-transform motion-reduce:transition-none", open && "rotate-90")} />
-          <span className="truncate">{title}</span>
-        </button>
-        {action}
-      </div>
-      {open && <div className="flex flex-col gap-2 px-2.5 pt-0.5 pb-2.5">{children}</div>}
-    </section>
-  )
-}
-
-/**
- * Scrubbable compact numeric field (Figma / Blender / Xcode pattern):
- * - Drag horizontally on the prefix label (`cursor-ew-resize`) to scrub live; hold Shift for 10x step.
- * - Click input to type directly (`Enter` commits, `Escape` reverts, ArrowUp/ArrowDown steps by 1 or 10 with Shift).
- * - Displays `—` placeholder when `mixed` is true; committing overwrites all selected items.
- * - Hover reveals a quiet Reset button when `modified` is true.
- */
-function ScrubField({
-  label,
-  tip,
-  value,
-  mixed,
-  unit,
-  min = -9999,
-  max = 9999,
-  step = 1,
-  modified,
-  onReset,
-  onChange,
-}: {
-  label: string
-  tip: string
-  value: number
-  mixed?: boolean
-  unit?: string
-  min?: number
-  max?: number
-  step?: number
-  modified?: boolean
-  onReset?: () => void
-  onChange: (next: number) => void
-}) {
-  const [editing, setEditing] = useState(false)
-  const [draft, setDraft] = useState("")
-  const drag = useRef<{ startX: number; origin: number } | null>(null)
-  const clamp = (n: number) => Math.min(max, Math.max(min, Math.round(n)))
-
-  useEffect(() => {
-    if (!editing) setDraft(mixed ? "" : String(value))
-  }, [value, mixed, editing])
-
-  const startScrub = (event: PointerEvent<HTMLSpanElement>) => {
-    if (event.button !== 0) return
-    event.preventDefault()
-    event.currentTarget.setPointerCapture(event.pointerId)
-    drag.current = { startX: event.clientX, origin: mixed ? 0 : value }
-  }
-
-  const moveScrub = (event: PointerEvent<HTMLSpanElement>) => {
-    if (!drag.current) return
-
-    const dx = event.clientX - drag.current.startX
-    const mult = event.shiftKey ? step * 10 : event.altKey ? Math.max(1, step * 0.5) : step
-
-    onChange(clamp(drag.current.origin + Math.round(dx / 3) * mult))
-  }
-
-  const endScrub = () => {
-    drag.current = null
-  }
-
-  const commit = () => {
-    setEditing(false)
-    const parsed = Number(draft.trim())
-
-    if (draft.trim() !== "" && Number.isFinite(parsed)) onChange(clamp(parsed))
-    else setDraft(mixed ? "" : String(value))
-  }
-
-  const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
-    if (event.key === "Enter") {
-      event.currentTarget.blur()
-      return
-    }
-    if (event.key === "Escape") {
-      setDraft(mixed ? "" : String(value))
-      setEditing(false)
-      event.currentTarget.blur()
-      return
-    }
-    if (event.key === "ArrowUp" || event.key === "ArrowDown") {
-      event.preventDefault()
-
-      const delta = (event.key === "ArrowUp" ? 1 : -1) * (event.shiftKey ? step * 10 : step)
-
-      onChange(clamp((mixed ? 0 : value) + delta))
-    }
-  }
-
-  return (
-    <div className="group relative flex h-6 min-w-0 items-center gap-1 rounded-md bg-foreground/[0.04] px-1.5 ring-ring/40 transition-colors focus-within:bg-background focus-within:ring-1 hover:bg-foreground/[0.06]">
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <span
-            onPointerDown={startScrub}
-            onPointerMove={moveScrub}
-            onPointerUp={endScrub}
-            className="shrink-0 cursor-ew-resize text-meta font-medium text-muted-foreground select-none hover:text-foreground"
-          >
-            {label}
-          </span>
-        </TooltipTrigger>
-        <TooltipContent>{tip} — drag to scrub (Shift = 10×)</TooltipContent>
-      </Tooltip>
-      <input
-        type="text"
-        inputMode="numeric"
-        aria-label={tip}
-        value={editing ? draft : mixed ? "" : String(value)}
-        placeholder={mixed ? "Mixed" : undefined}
-        onFocus={(e) => {
-          setEditing(true)
-          setDraft(mixed ? "" : String(value))
-          e.currentTarget.select()
-        }}
-        onChange={(e) => setDraft(e.target.value)}
-        onBlur={commit}
-        onKeyDown={onKeyDown}
-        className="w-full min-w-0 bg-transparent font-mono text-meta text-foreground tabular-nums outline-none placeholder:text-muted-foreground/70"
-      />
-      {unit && !modified && <span className="shrink-0 font-mono text-badge text-muted-foreground/70 select-none">{unit}</span>}
-      {modified && onReset && (
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <button
-              type="button"
-              aria-label={`Reset ${tip}`}
-              onClick={onReset}
-              className="shrink-0 text-muted-foreground opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100 hover:text-foreground"
-            >
-              <RotateCcwIcon aria-hidden className="size-2.5" />
-            </button>
-          </TooltipTrigger>
-          <TooltipContent>Reset {tip}</TooltipContent>
-        </Tooltip>
-      )}
-    </div>
-  )
-}
+const InspectorSection = Sidebar.Section
+const ScrubField = Sidebar.Scrub
 
 /** Inline Linear-style metadata picker over DropdownMenu. */
 function InlineChoice<T extends string>({
