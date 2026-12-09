@@ -224,6 +224,7 @@ export default function Author() {
   const [newDesc, setNewDesc] = useState("")
   const [createError, setCreateError] = useState<string>()
   const lastReportRef = useRef("")
+  const lastNodesSigRef = useRef("")
 
   const pushShellEvent = useCallback(
     (kind: ShellEventEntry["kind"], source: string, text: string, outcome = "") => {
@@ -234,20 +235,21 @@ export default function Author() {
   )
 
   const targets: TargetSurface[] = view?.targets ?? []
-  const targetInfo = useMemo(() => targets.find((t) => t.id === view?.target) ?? targets[0], [targets, view?.target])
+  const targetInfo = targets.find((t) => t.id === view?.target) ?? targets[0]
+  const targetId = targetInfo?.id
   const previewModeResolved = view?.previewMode && view.previewMode !== "inherit" ? view.previewMode : appearance.mode
   const previewSideResolved = view?.side ?? conventions.side
 
   const syncInnerIframe = useCallback(() => {
     const win = iframeRef.current?.contentWindow
 
-    if (!win || !targetInfo) return
+    if (!win || !targetId) return
     win.postMessage(
       {
         babaBridge: 1,
         kind: "sync",
-        address: `/${targetInfo.id}`,
-        surface: targetInfo.id,
+        address: `/${targetId}`,
+        surface: targetId,
         route: innerRoute,
         active: true,
         appearance: { ...appearance, mode: previewModeResolved },
@@ -255,7 +257,7 @@ export default function Author() {
       },
       window.location.origin
     )
-  }, [appearance, conventions, innerRoute, previewModeResolved, previewSideResolved, targetInfo])
+  }, [appearance, conventions, innerRoute, previewModeResolved, previewSideResolved, targetId])
 
   useEffect(() => {
     syncInnerIframe()
@@ -263,7 +265,7 @@ export default function Author() {
 
   useEffect(() => {
     const onMessage = (event: MessageEvent) => {
-      if (event.origin !== window.location.origin || !targetInfo) return
+      if (event.origin !== window.location.origin || !targetId) return
       const win = iframeRef.current?.contentWindow
 
       if (!win || event.source !== win || !event.data || typeof event.data !== "object") return
@@ -279,12 +281,12 @@ export default function Author() {
         const input = msg.input as { title?: string; text: string; tone?: "info" | "success" | "warning" | "error"; from?: string; at?: string }
 
         notify(input)
-        pushShellEvent("notify", targetInfo.id, `${input.title ? `${input.title}: ` : ""}${input.text}`, input.tone ?? "info")
+        pushShellEvent("notify", targetId, `${input.title ? `${input.title}: ` : ""}${input.text}`, input.tone ?? "info")
       } else if (msg.kind === "confirm" && typeof msg.requestId === "string" && msg.options && typeof msg.options === "object") {
         const opts = msg.options as { title: string; description?: string; confirmLabel?: string; cancelLabel?: string; destructive?: boolean }
 
         void confirm(opts).then((confirmed) => {
-          pushShellEvent("confirm", targetInfo.id, opts.title, confirmed ? "confirmed" : "cancelled")
+          pushShellEvent("confirm", targetId, opts.title, confirmed ? "confirmed" : "cancelled")
           iframeRef.current?.contentWindow?.postMessage(
             { babaBridge: 1, kind: "confirm-result", requestId: msg.requestId, confirmed },
             window.location.origin
@@ -300,11 +302,11 @@ export default function Author() {
     window.addEventListener("message", onMessage)
 
     return () => window.removeEventListener("message", onMessage)
-  }, [confirm, go, notify, open, pushShellEvent, syncInnerIframe, targetInfo])
+  }, [confirm, go, notify, open, pushShellEvent, syncInnerIframe, targetId])
 
   const refreshTargetView = useCallback(() => {
-    if (!targetInfo) return
-    const path = `/_s/${targetInfo.id}${innerRoute === "/" ? "/" : innerRoute}`
+    if (!targetId) return
+    const path = `/_s/${targetId}${innerRoute === "/" ? "/" : innerRoute}`
 
     void fetch(path, { headers: { accept: "application/json" } })
       .then((res) => (res.ok ? res.json() : undefined))
@@ -312,40 +314,53 @@ export default function Author() {
         if (data !== undefined) setTargetSnapshot(data)
       })
       .catch(() => {})
-  }, [innerRoute, targetInfo])
+  }, [innerRoute, targetId])
 
   useEffect(() => {
     refreshTargetView()
   }, [refreshTargetView, reloadSeq])
 
   const scanTree = useCallback(() => {
-    if (!targetInfo) return
+    if (!targetId) return
     const next = inspectIframeTree(iframeRef.current)
 
     if (!next.length) return
-    setLiveNodes(next)
+    setFrameReady(true)
+
+    const treeJson = JSON.stringify(next)
+
+    if (treeJson !== lastNodesSigRef.current) {
+      lastNodesSigRef.current = treeJson
+      setLiveNodes(next)
+    }
 
     const formula = deriveLayoutFormula(next)
     const summary = summarizeTree(next)
     const summaryJson = JSON.stringify(summary)
-    const treeJson = JSON.stringify(next)
-    const signature = `${targetInfo.id}:${view?.viewport ?? "wide"}:${formula}:${summaryJson}:${treeJson.length}`
+    const signature = `${targetId}:${view?.viewport ?? "wide"}:${formula}:${summaryJson}:${treeJson.length}`
 
     if (signature !== lastReportRef.current) {
       lastReportRef.current = signature
       void call("/", "report_tree", { formula, summaryJson, treeJson }, { quiet: true }).catch(() => {})
     }
-  }, [call, targetInfo, view?.viewport])
+  }, [call, targetId, view?.viewport])
+
+  const scanTreeRef = useRef(scanTree)
+
+  scanTreeRef.current = scanTree
 
   useEffect(() => {
     setInnerRoute("/")
     setFrameReady(false)
     setLiveNodes([])
     lastReportRef.current = ""
-    const timer = window.setInterval(scanTree, 750)
+    lastNodesSigRef.current = ""
+    if (!targetId) return
+
+    const timer = window.setInterval(() => scanTreeRef.current(), 750)
 
     return () => window.clearInterval(timer)
-  }, [scanTree, targetInfo?.id, reloadSeq])
+  }, [targetId, reloadSeq])
 
   const summary = useMemo(() => summarizeTree(liveNodes), [liveNodes])
   const formula = useMemo(() => deriveLayoutFormula(liveNodes), [liveNodes])
