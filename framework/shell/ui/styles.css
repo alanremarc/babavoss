@@ -3,7 +3,6 @@
 
 @source ".";
 @source "../settings";
-@source "../author";
 
 /* Subtle tab notification dot pulse on agent activity. */
 @keyframes tab-dot-halo {

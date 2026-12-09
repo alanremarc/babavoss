@@ -5,7 +5,7 @@
 import { existsSync, readFileSync } from "node:fs"
 import { dirname, join } from "node:path"
 import { main } from "../../core/bv/door.ts"
-import { loadProject } from "../../core/manifest.ts"
+import { loadProject, MANIFEST_FILE, resolveSurfacePackage } from "../../core/manifest.ts"
 import { devMode, sessionArg, sourceDirs } from "../../core/runtime/runtime.ts"
 import { defineRoot } from "../../core/root.ts"
 import { findBaba, stateMade, surfaces as discoverSurfaces, SURFACES_DIR } from "../../core/provision.ts"
@@ -15,7 +15,8 @@ import { createExternalBridge } from "../src/external.ts"
 import { shellUi } from "../src/hosting.ts"
 import { loadSurfaces, type Loaders } from "../src/loading.ts"
 import { projectPrefsFile } from "../src/prefs.ts"
-import { shell } from "../src/surface.ts"
+import { createCleanSurface, deleteProjectSurface } from "../src/scaffold.ts"
+import { shell, type SurfaceLifecycle } from "../src/surface.ts"
 
 const project = await loadProject(process.cwd())
 const baba = project?.baba ?? findBaba(process.cwd())
@@ -52,18 +53,47 @@ const external =
 const allSurfaces = { ...loaded.surfaces, ...(external?.surfaces ?? {}) }
 const allBroken = { ...manifestBroken, ...loaded.broken }
 const initial = baba ? discoverSurfaces(baba) : []
-const initialKey = initial.join(",")
-const initialManifest = project?.manifestFile ? readFileSync(project.manifestFile, "utf8") : undefined
+let initialKey = initial.join(",")
+const manifestPath = project?.manifestFile ?? (projectRoot ? join(projectRoot, MANIFEST_FILE) : undefined)
+let initialManifest = manifestPath && existsSync(manifestPath) ? readFileSync(manifestPath, "utf8") : undefined
 const surfacesDir = baba ? join(baba, SURFACES_DIR) : undefined
 const watchDirs = [...sourceDirs(), ...(surfacesDir && existsSync(surfacesDir) ? [surfacesDir] : [])]
 const manifestChanged = () => {
-  if (!project?.manifestFile) return undefined
+  if (!manifestPath || initialManifest === undefined) return undefined
   try {
-    return readFileSync(project.manifestFile, "utf8") !== initialManifest ? project.manifestFile : undefined
+    return readFileSync(manifestPath, "utf8") !== initialManifest ? manifestPath : undefined
   } catch {
-    return project.manifestFile
+    return manifestPath
   }
 }
+
+const syncManifestSnapshot = () => {
+  if (manifestPath && existsSync(manifestPath)) initialManifest = readFileSync(manifestPath, "utf8")
+  if (baba) initialKey = discoverSurfaces(baba).join(",")
+}
+
+const lifecycle: SurfaceLifecycle | undefined =
+  projectRoot && external
+    ? {
+        create(name, description) {
+          createCleanSurface(projectRoot, name, description)
+          syncManifestSnapshot()
+          const spec = resolveSurfacePackage(name, `./.baba/${SURFACES_DIR}/${name}`, projectRoot)
+
+          if (spec.broken) throw new Error(spec.broken)
+
+          return external.registerSurface(spec)
+        },
+        async delete(name) {
+          await external.unregisterSurface(name)
+          const res = deleteProjectSurface(projectRoot, name)
+
+          syncManifestSnapshot()
+
+          return res
+        },
+      }
+    : undefined
 
 await main(
   defineRoot({
@@ -72,7 +102,7 @@ await main(
       follow: dev,
       prefsFile,
     }),
-    surface: shell(allSurfaces, baba ?? project?.root, allBroken, undefined, title, state.archive),
+    surface: shell(allSurfaces, baba ?? project?.root, allBroken, undefined, title, state.archive, lifecycle),
     boot: bootPaths,
     keep: state.keep,
     started: state.started,

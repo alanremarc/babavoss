@@ -270,8 +270,8 @@ describe("the shell's activity", () => {
 
   it("names the world's events by what heard them and folds a run of them; a caller's follow-up is theirs, kept where its surface said a line", async () => {
     const { agent, person, world } = story(shell({ things }))
-    const watch = (c: ShellCommand) => (c.command as Command).kind === "watch"
-    const ringing = (c: ShellCommand) => (c.command as Command).kind === "ring"
+    const watch = (c: ShellCommand) => "command" in c && (c.command as Command).kind === "watch"
+    const ringing = (c: ShellCommand) => "command" in c && (c.command as Command).kind === "ring"
 
     await agent.call("/", "open", { surface: "things" })
     expect(world.commands()).toEqual([{ n: 1, surface: "things", command: { kind: "watch" } }])

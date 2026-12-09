@@ -6,11 +6,14 @@ import { Component, startTransition, useCallback, useEffect, useLayoutEffect, us
 import { isPerson } from "../../core/session.ts"
 import type { Handle, SupervisedStatus, View } from "../../core/index.ts"
 import { cn } from "../../kit/cn.ts"
+import { Button } from "../../kit/components/button.tsx"
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "../../kit/components/dialog.tsx"
+import { Input } from "../../kit/components/input.tsx"
+import { Textarea } from "../../kit/components/textarea.tsx"
 import { TooltipProvider } from "../../kit/components/tooltip.tsx"
 import { call, changes, read } from "./client.ts"
 import { Desktop, Foot } from "./home.tsx"
 import { named, type SurfaceEntry } from "./home.ts"
-import * as authorPage from "../author/ui/index.tsx"
 import { SettingsModal } from "../settings/ui/modal.tsx"
 import { useSettings } from "./appearance.ts"
 import { commandOf } from "../settings/src/keys.ts"
@@ -19,6 +22,7 @@ import { ALLOW_SHORTCUTS_MARK, mac, useShortcuts } from "./shortcuts.ts"
 import { ChangesContext, ConventionsContext, Ready, ServicesContext, TabProvider, tabCache, type ShellServices } from "./tab.tsx"
 import { boot, booted, servedAs } from "./boot.ts"
 import { Overlay, PointedAlert, RefusedAlert, StatusAlert, useSaid, type Connected } from "./connection.tsx"
+import { EditModeShell, type PreviewOverrides } from "./edit-mode.tsx"
 import { IframeTab, type ForwardedShortcut } from "./iframe-tab.tsx"
 import { cachesBy } from "./live.ts"
 import { enqueueModal, settleFrontModal, type ConfirmOptions, type CustomModalOptions, type ModalEntry } from "./modals.ts"
@@ -34,14 +38,23 @@ import { LoadingLine, TabBroken, TabContent, TabFailed, TabNoPage } from "./tabs
 export type Registry = Record<string, { default: ComponentType; icon?: ReactNode }>
 /** A tab as / lists it; `broken` says why its surface fails on what it keeps. */
 type Row = { at: string; n: number; surface: string; title?: string; close?: Handle; broken?: string }
-type RootView = { title: string; missing?: string; empty?: string; surfaces: SurfaceEntry[]; tabs: Row[]; pointed?: Pointed }
+type RootView = {
+  title: string
+  missing?: string
+  empty?: string
+  surfaces: SurfaceEntry[]
+  tabs: Row[]
+  pointed?: Pointed
+  create_surface?: Handle
+  delete_surface?: Handle
+}
 /** A tab as the page draws it. */
 type Tab = { row: Row; label: string; icon: ReactNode; mark?: Mark; why: string[]; fresh: boolean }
 
 const parse = () => placeOf(location.pathname)
 const urlOf = (key: string, route = "/") => (key === HOME ? "/" : key + (route === "/" ? "" : route))
-/** The pages of the surfaces that come with the shell, beside the project's. */
-const OWN: Registry = { author: authorPage }
+/** The pages of the surfaces that come with the shell (none: settings and edit mode are shell features). */
+const OWN: Registry = {}
 const SIDES: Record<Placed["side"], string> = { top: "flex-col", bottom: "flex-col-reverse" }
 
 class Failing extends Component<{ children: ReactNode }, { error?: string }> {
@@ -78,6 +91,15 @@ export function Shell({ surfaces: project }: { surfaces: Registry }) {
   const [toasts, setToasts] = useState<NotificationItem[]>([])
   const [modals, setModals] = useState<ModalEntry[]>([])
   const [settingsOpen, setSettingsOpen] = useState(false)
+  const [editingTabs, setEditingTabs] = useState<ReadonlySet<number>>(() => new Set())
+  const [editOverrides, setEditOverrides] = useState<Record<number, PreviewOverrides>>({})
+  const [frameEls, setFrameEls] = useState<Record<number, HTMLIFrameElement | null>>({})
+  const [createOpen, setCreateOpen] = useState(false)
+  const [createName, setCreateName] = useState("")
+  const [createDesc, setCreateDesc] = useState("")
+  const [createError, setCreateError] = useState<string>()
+  const [creating, setCreating] = useState(false)
+  const pendingEditSurface = useRef<string>(undefined)
   const seq = useRef(1)
   const up = useRef(false)
   const [caches] = useState(() => cachesBy((address) => tabCache(address, boot().views)))
@@ -233,8 +255,21 @@ export function Shell({ surfaces: project }: { surfaces: Registry }) {
     if (!root) return
 
     const live = new Set(root.tabs.map((r) => r.at))
+    const liveNums = new Set(root.tabs.map((r) => r.n))
 
     caches.keep([...live])
+    setEditingTabs((prev) => {
+      if (!prev.size) return prev
+      let trimmed = false
+      const next = new Set<number>()
+
+      for (const n of prev) {
+        if (liveNums.has(n)) next.add(n)
+        else trimmed = true
+      }
+
+      return trimmed ? next : prev
+    })
     setUnread((prev) => {
       let trimmed = false
       const next = new Set<string>()
@@ -341,7 +376,7 @@ export function Shell({ surfaces: project }: { surfaces: Registry }) {
       setError(e instanceof Error ? e.message : String(e))
     }
   }
-  const open = async (handle: Handle) => {
+  const open = async (handle: Handle, enterEdit = false) => {
     const surfaceName = typeof handle.args.surface === "string" ? handle.args.surface : undefined
 
     if (surfaceName) setOpeningSurface(surfaceName)
@@ -349,7 +384,10 @@ export function Shell({ surfaces: project }: { surfaces: Registry }) {
       const view = await act("/", handle)
       const opened = newestFirst(view?.tabs.filter((r) => r.surface === handle.args.surface) ?? [])[0]
 
-      if (opened) go(opened.at, "/")
+      if (opened) {
+        if (enterEdit) setEditingTabs((prev) => new Set([...prev, opened.n]))
+        go(opened.at, "/")
+      }
     } finally {
       setOpeningSurface((cur) => (cur === surfaceName ? undefined : cur))
     }
@@ -361,6 +399,71 @@ export function Shell({ surfaces: project }: { surfaces: Registry }) {
     if (opened) go(opened.at)
     else if (handle) await open(handle)
     else setError(`there is no surface ${surface} to open`)
+  }
+
+  // Once a surface created from the launcher registers in root.surfaces, open it immediately in Edit Mode.
+  useEffect(() => {
+    const pending = pendingEditSurface.current
+
+    if (!pending || !root) return
+    const entry = root.surfaces.find((s) => s.name === pending)
+
+    if (!entry?.open) return
+    pendingEditSurface.current = undefined
+    void open(entry.open, true)
+  }, [root])
+
+  const submitCreateSurface = async () => {
+    if (!root?.create_surface) return
+    const name = createName.trim()
+
+    setCreateError(undefined)
+    setCreating(true)
+    try {
+      const result = await call<RootView>("/", root.create_surface.name, { name, description: createDesc.trim() })
+
+      if (result.outcome === "refused") {
+        setCreateError(result.reason)
+
+        return
+      }
+      pendingEditSurface.current = name
+      setCreateOpen(false)
+      setCreateName("")
+      setCreateDesc("")
+      setRoot(result.view)
+    } catch (e) {
+      setCreateError(e instanceof Error ? e.message : String(e))
+    } finally {
+      setCreating(false)
+    }
+  }
+
+  const deleteSurface = async (surfaceName: string) => {
+    if (!root?.delete_surface) return
+    const ok = await confirm({
+      title: `Delete "${surfaceName}"?`,
+      description: `Removes "${surfaceName}" from baba.json, closes its open tabs, and deletes its local .baba/surfaces/${surfaceName} folder if local.`,
+      confirmLabel: "Delete surface",
+      destructive: true,
+    })
+
+    if (!ok) return
+    await act("/", { ...root.delete_surface, args: { ...root.delete_surface.args, name: surfaceName } })
+  }
+
+  const toggleEdit = (n: number, tabAt: string) => {
+    setEditingTabs((prev) => {
+      const next = new Set(prev)
+
+      if (next.has(n)) next.delete(n)
+      else {
+        next.add(n)
+        if (activeRef.current !== tabAt) go(tabAt)
+      }
+
+      return next
+    })
   }
 
   const now = useRef({ go, openSurface })
@@ -503,16 +606,18 @@ export function Shell({ surfaces: project }: { surfaces: Registry }) {
     [order, active, go]
   )
 
-  useShortcuts(settings.keys, shortcutHandlers, modals.length > 0 || settingsOpen)
+  const modalBlocking = modals.length > 0 || settingsOpen || createOpen
+
+  useShortcuts(settings.keys, shortcutHandlers, modalBlocking)
 
   const handleForwardedShortcut = useCallback(
     (shortcut: ForwardedShortcut) => {
-      if (modals.length > 0 || settingsOpen) return
+      if (modalBlocking) return
       const command = commandOf(shortcut, settings.keys, mac)
 
       if (command) shortcutHandlers[command]?.()
     },
-    [modals.length, settingsOpen, settings.keys, shortcutHandlers]
+    [modalBlocking, settings.keys, shortcutHandlers]
   )
 
   const homeTabs = newest.map((row) => {
@@ -520,18 +625,25 @@ export function Shell({ surfaces: project }: { surfaces: Registry }) {
 
     return { at: row.at, surface: row.surface, label: t.label, icon: t.icon, ...(t.mark && { mark: t.mark }), go: () => go(row.at) }
   })
-  const railTabs: RailItem[] = tabs.map((t) => ({
-    id: t.row.at,
-    label: t.label,
-    icon: t.icon,
-    ...(t.mark && { mark: t.mark }),
-    why: t.why,
-    fresh: t.fresh,
-    unread: unread.has(t.row.at),
-    ...(pulses[t.row.at] !== undefined && { pulse: pulses[t.row.at] }),
-    ...(actions[t.row.at] !== undefined && { action: actions[t.row.at] }),
-    ...(t.row.close && { close: () => void close(t.row) }),
-  }))
+  const railTabs: RailItem[] = tabs.map((t) => {
+    const isSup = supervised[t.row.surface] !== undefined && !(t.row.surface in OWN)
+
+    return {
+      id: t.row.at,
+      label: t.label,
+      icon: t.icon,
+      ...(t.mark && { mark: t.mark }),
+      why: t.why,
+      fresh: t.fresh,
+      unread: unread.has(t.row.at),
+      editing: editingTabs.has(t.row.n),
+      toggleEdit: () => toggleEdit(t.row.n, t.row.at),
+      ...(isSup && { reload: () => void restartSurface(t.row.surface) }),
+      ...(pulses[t.row.at] !== undefined && { pulse: pulses[t.row.at] }),
+      ...(actions[t.row.at] !== undefined && { action: actions[t.row.at] }),
+      ...(t.row.close && { close: () => void close(t.row) }),
+    }
+  })
 
   return (
     <ChangesContext.Provider value={stream}>
@@ -577,6 +689,16 @@ export function Shell({ surfaces: project }: { surfaces: Registry }) {
                       ...(s.open && s.broken === undefined && { open: () => void open(s.open!) }),
                     }))}
                     tabs={homeTabs}
+                    onCreateSurface={
+                      root?.create_surface
+                        ? (initialName) => {
+                            setCreateError(undefined)
+                            setCreateName(initialName ?? "")
+                            setCreateDesc("")
+                            setCreateOpen(true)
+                          }
+                        : undefined
+                    }
                     foot={<Foot />}
                   />
                 </Failing>
@@ -586,46 +708,83 @@ export function Shell({ surfaces: project }: { surfaces: Registry }) {
                 const sup = supervised[row.surface]
                 const isSupervised = sup !== undefined && !(row.surface in OWN)
                 const visible = active === row.at
+                const editing = editingTabs.has(row.n)
+                const overrides = editOverrides[row.n]
+                const tabAppearance = overrides?.mode ? { ...services.appearance, mode: overrides.mode } : services.appearance
+                const tabConventions =
+                  overrides?.mode || overrides?.side
+                    ? { ...conventions, ...(overrides.mode && { mode: overrides.mode }), ...(overrides.side && { side: overrides.side }) }
+                    : conventions
+                const surfaceEntry = root?.surfaces.find((s) => s.name === row.surface)
+                const tabLabel = row.title ?? named(row.surface)
 
                 return (
                   <TabContent key={`${row.at} ${row.n}`} address={row.at} hidden={!visible}>
-                    {!visible && !drawn.has(row.at) ? null : isSupervised ? (
-                      <IframeTab
-                        address={row.at}
+                    {!visible && !drawn.has(row.at) ? null : (
+                      <EditModeShell
+                        editing={editing}
                         surface={row.surface}
+                        label={tabLabel}
+                        description={surfaceEntry?.description}
+                        address={row.at}
                         route={routes[row.at] ?? "/"}
-                        active={visible}
-                        appearance={services.appearance}
-                        conventions={conventions}
-                        status={sup}
-                        restartKey={restartKeys[row.surface] ?? 0}
-                        onNavigate={(route) => go(row.at, route)}
-                        onNotify={notify}
-                        onConfirm={confirm}
-                        onOpen={openSurface}
-                        onGo={(target) => go(placeOf(target).key, placeOf(target).route)}
-                        onShortcut={handleForwardedShortcut}
-                        onRestart={() => void restartSurface(row.surface)}
-                        onLoadingChange={(loading) => setTabLoading(row.at, loading)}
-                      />
-                    ) : row.broken !== undefined ? (
-                      <TabBroken why={row.broken} />
-                    ) : Page ? (
-                      <Failing>
-                        <TabProvider
-                          address={row.at}
-                          surface={row.surface}
-                          route={routes[row.at] ?? "/"}
-                          active={visible}
-                          navigate={(route) => go(row.at, route)}
-                        >
-                          <Ready>
-                            <Page />
-                          </Ready>
-                        </TabProvider>
-                      </Failing>
-                    ) : (
-                      <TabNoPage surface={row.surface} />
+                        isSupervised={isSupervised}
+                        iframeEl={frameEls[row.n] ?? null}
+                        onExitEdit={() => toggleEdit(row.n, row.at)}
+                        onReload={isSupervised ? () => void restartSurface(row.surface) : undefined}
+                        onDeleteSurface={root?.delete_surface ? () => void deleteSurface(row.surface) : undefined}
+                        onOverridesChange={(next) =>
+                          setEditOverrides((prev) => {
+                            const cur = prev[row.n]
+
+                            if (cur?.mode === next.mode && cur?.side === next.side) return prev
+
+                            return { ...prev, [row.n]: next }
+                          })
+                        }
+                      >
+                        {isSupervised ? (
+                          <IframeTab
+                            address={row.at}
+                            surface={row.surface}
+                            route={routes[row.at] ?? "/"}
+                            active={visible}
+                            appearance={tabAppearance}
+                            conventions={tabConventions}
+                            status={sup}
+                            restartKey={restartKeys[row.surface] ?? 0}
+                            onNavigate={(route) => go(row.at, route)}
+                            onNotify={notify}
+                            onConfirm={confirm}
+                            onOpen={openSurface}
+                            onGo={(target) => go(placeOf(target).key, placeOf(target).route)}
+                            onShortcut={handleForwardedShortcut}
+                            onRestart={() => void restartSurface(row.surface)}
+                            onLoadingChange={(loading) => setTabLoading(row.at, loading)}
+                            onFrameRef={(el) =>
+                              setFrameEls((prev) => (prev[row.n] === el ? prev : { ...prev, [row.n]: el }))
+                            }
+                          />
+                        ) : row.broken !== undefined ? (
+                          <TabBroken why={row.broken} />
+                        ) : Page ? (
+                          <Failing>
+                            <TabProvider
+                              address={row.at}
+                              surface={row.surface}
+                              route={routes[row.at] ?? "/"}
+                              active={visible}
+                              navigate={(route) => go(row.at, route)}
+                            >
+                              <Ready>
+                                <Page />
+                              </Ready>
+                            </TabProvider>
+                          </Failing>
+                        ) : (
+                          <TabNoPage surface={row.surface} />
+                        )}
+                      </EditModeShell>
                     )}
                   </TabContent>
                 )
@@ -639,6 +798,54 @@ export function Shell({ surfaces: project }: { surfaces: Registry }) {
             />
             <ShellModals active={modals[0]} onResolve={(confirmed) => setModals((cur) => settleFrontModal(cur, confirmed))} />
             <SettingsModal open={settingsOpen} onOpenChange={setSettingsOpen} settings={settings} />
+            <Dialog open={createOpen} onOpenChange={setCreateOpen}>
+              <DialogContent className="sm:max-w-md">
+                <DialogHeader>
+                  <DialogTitle>New surface</DialogTitle>
+                  <DialogDescription>Scaffolds a clean-slate surface package in .baba/surfaces/ and opens it in Edit Mode.</DialogDescription>
+                </DialogHeader>
+                <form
+                  className="flex flex-col gap-3"
+                  onSubmit={(e) => {
+                    e.preventDefault()
+                    void submitCreateSurface()
+                  }}
+                >
+                  <label className="flex flex-col gap-1">
+                    <span className="text-meta font-medium text-foreground">Name (kebab-case)</span>
+                    <Input
+                      autoFocus
+                      value={createName}
+                      onChange={(e) => setCreateName(e.target.value)}
+                      placeholder="e.g. review-queue"
+                      className="font-mono"
+                    />
+                  </label>
+                  <label className="flex flex-col gap-1">
+                    <span className="text-meta font-medium text-foreground">Description</span>
+                    <Textarea
+                      rows={2}
+                      value={createDesc}
+                      onChange={(e) => setCreateDesc(e.target.value)}
+                      placeholder="What it does. Use when ..."
+                    />
+                  </label>
+                  {createError && (
+                    <p role="alert" className="text-meta text-destructive">
+                      {createError}
+                    </p>
+                  )}
+                  <DialogFooter>
+                    <Button type="button" variant="outline" onClick={() => setCreateOpen(false)}>
+                      Cancel
+                    </Button>
+                    <Button type="submit" disabled={!createName.trim() || creating}>
+                      Create surface
+                    </Button>
+                  </DialogFooter>
+                </form>
+              </DialogContent>
+            </Dialog>
             </div>
           </TooltipProvider>
         </ConventionsContext.Provider>

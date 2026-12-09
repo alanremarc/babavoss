@@ -2,14 +2,21 @@
 // background: a pill-shaped focused search box and one-line pill rows per surface (small icon, label, open/broken state),
 // with ArrowUp/ArrowDown/Enter navigation. At the foot, one muted line: root, version, session, and updates.
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react"
-import { BoxIcon, CornerDownLeftIcon, SearchIcon, XIcon } from "lucide-react"
+import { BoxIcon, CornerDownLeftIcon, PlusIcon, SearchIcon, XIcon } from "lucide-react"
 import { cn } from "../../kit/cn.ts"
 import { filterIcons, iconsOf, openOf, stepEnabled, type HomeProps } from "./home.ts"
 import { MARK } from "./rail.ts"
 import { ALLOW_SHORTCUTS_MARK } from "./shortcuts.ts"
 
-/** Minimal centered command-palette launcher for opening or jumping to project surfaces. */
-export function Desktop({ title, notice, surfaces, tabs, foot, autoFocus = true }: HomeProps) {
+const slugify = (raw: string) =>
+  raw
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9-]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+
+/** Minimal centered command-palette launcher for opening, jumping to, or creating project surfaces. */
+export function Desktop({ title, notice, surfaces, tabs, onCreateSurface, foot, autoFocus = true }: HomeProps) {
   const [query, setQuery] = useState("")
   const [selected, setSelected] = useState(0)
   const inputRef = useRef<HTMLInputElement>(null)
@@ -17,8 +24,14 @@ export function Desktop({ title, notice, surfaces, tabs, foot, autoFocus = true 
 
   const all = useMemo(() => iconsOf(surfaces, tabs), [surfaces, tabs])
   const items = useMemo(() => filterIcons(all, query), [all, query])
-  const enabled = useMemo(() => items.map(({ surface, tabs: mine }) => Boolean(mine[0]?.go ?? surface.open)), [items])
+  const hasCreate = Boolean(onCreateSurface)
+  const createIndex = hasCreate ? items.length : -1
+  const enabled = useMemo(
+    () => [...items.map(({ surface, tabs: mine }) => Boolean(mine[0]?.go ?? surface.open)), ...(hasCreate ? [true] : [])],
+    [items, hasCreate]
+  )
   const active = enabled[selected] ? selected : enabled.findIndex(Boolean)
+  const suggestedSlug = slugify(query)
 
   useEffect(() => {
     if (autoFocus) inputRef.current?.focus()
@@ -33,6 +46,11 @@ export function Desktop({ title, notice, surfaces, tabs, foot, autoFocus = true 
   }, [active])
 
   const activate = (index: number) => {
+    if (hasCreate && index === createIndex) {
+      onCreateSurface?.(suggestedSlug || undefined)
+
+      return
+    }
     const item = items[index]
 
     if (!item) return
@@ -74,7 +92,9 @@ export function Desktop({ title, notice, surfaces, tabs, foot, autoFocus = true 
             aria-label="Search surfaces"
             aria-autocomplete="list"
             aria-controls="home-surface-list"
-            aria-activedescendant={active >= 0 ? `home-surface-${items[active]!.surface.name}` : undefined}
+            aria-activedescendant={
+              active >= 0 ? (active === createIndex ? "home-surface-create" : `home-surface-${items[active]!.surface.name}`) : undefined
+            }
             {...{ [ALLOW_SHORTCUTS_MARK]: "" }}
             className="min-w-0 flex-1 bg-transparent text-body text-foreground placeholder:text-muted-foreground focus:outline-none"
           />
@@ -94,56 +114,86 @@ export function Desktop({ title, notice, surfaces, tabs, foot, autoFocus = true 
         </div>
         {notice && <p className="px-2.5 text-meta text-muted-foreground">{notice}</p>}
         <ul id="home-surface-list" role="listbox" aria-label="Surfaces" className="flex max-h-[min(54vh,360px)] flex-col gap-px overflow-y-auto">
-          {items.length === 0 ? (
+          {items.length === 0 && !hasCreate ? (
             <li className="px-2.5 py-5 text-center text-meta text-muted-foreground">
               {query.trim() ? `No surfaces matching “${query.trim()}”` : "No surfaces available"}
             </li>
           ) : (
-            items.map(({ surface, tabs: mine, mark }, index) => {
-              const click = mine[0]?.go ?? surface.open
-              const broken = surface.broken !== undefined
-              const status = broken ? "Does not load" : openOf(mine.length)
-              const isActive = index === active
+            <>
+              {items.map(({ surface, tabs: mine, mark }, index) => {
+                const click = mine[0]?.go ?? surface.open
+                const broken = surface.broken !== undefined
+                const status = broken ? "Does not load" : openOf(mine.length)
+                const isActive = index === active
 
-              return (
-                <li key={surface.name} role="presentation">
+                return (
+                  <li key={surface.name} role="presentation">
+                    <button
+                      ref={(el) => {
+                        rowRefs.current[index] = el
+                      }}
+                      id={`home-surface-${surface.name}`}
+                      type="button"
+                      role="option"
+                      aria-selected={isActive}
+                      title={surface.broken ?? surface.description}
+                      disabled={!click}
+                      data-surface-icon={surface.name}
+                      onMouseEnter={() => {
+                        if (click) setSelected(index)
+                      }}
+                      onClick={() => click?.()}
+                      className={cn(
+                        "flex h-7 w-full cursor-pointer items-center gap-2 overflow-hidden rounded-full pr-3 pl-2.5 text-left transition-colors outline-none disabled:cursor-default disabled:opacity-45",
+                        isActive ? "bg-foreground/8 text-foreground" : "text-foreground/85 hover:bg-foreground/5 hover:text-foreground"
+                      )}
+                    >
+                      <span className="relative grid size-3.5 shrink-0 place-items-center text-muted-foreground [&_svg]:size-3.5">
+                        {surface.icon ?? <BoxIcon aria-hidden />}
+                        {mark && <span aria-hidden data-mark={mark} className={cn("absolute -top-0.5 -right-0.5 rounded-full ring-2 ring-background", MARK[mark])} />}
+                      </span>
+                      <span className="min-w-0 flex-1 truncate">{surface.label}</span>
+                      {status && (
+                        <span className={cn("shrink-0 text-meta", broken ? "text-destructive" : "text-muted-foreground")}>
+                          {status}
+                        </span>
+                      )}
+                      {isActive && click && (
+                        <CornerDownLeftIcon aria-hidden className="size-3 shrink-0 text-muted-foreground/70" />
+                      )}
+                    </button>
+                  </li>
+                )
+              })}
+              {hasCreate && (
+                <li role="presentation" className={items.length > 0 ? "mt-1 border-t border-border/50 pt-1" : undefined}>
                   <button
                     ref={(el) => {
-                      rowRefs.current[index] = el
+                      rowRefs.current[createIndex] = el
                     }}
-                    id={`home-surface-${surface.name}`}
+                    id="home-surface-create"
                     type="button"
                     role="option"
-                    aria-selected={isActive}
-                    title={surface.broken ?? surface.description}
-                    disabled={!click}
-                    data-surface-icon={surface.name}
-                    onMouseEnter={() => {
-                      if (click) setSelected(index)
-                    }}
-                    onClick={() => click?.()}
+                    aria-selected={active === createIndex}
+                    data-surface-create=""
+                    onMouseEnter={() => setSelected(createIndex)}
+                    onClick={() => onCreateSurface?.(suggestedSlug || undefined)}
                     className={cn(
-                      "flex h-7 w-full cursor-pointer items-center gap-2 overflow-hidden rounded-full pr-3 pl-2.5 text-left transition-colors outline-none disabled:cursor-default disabled:opacity-45",
-                      isActive ? "bg-foreground/8 text-foreground" : "text-foreground/85 hover:bg-foreground/5 hover:text-foreground"
+                      "flex h-7 w-full cursor-pointer items-center gap-2 overflow-hidden rounded-full pr-3 pl-2.5 text-left transition-colors outline-none",
+                      active === createIndex ? "bg-foreground/8 text-foreground" : "text-muted-foreground hover:bg-foreground/5 hover:text-foreground"
                     )}
                   >
-                    <span className="relative grid size-3.5 shrink-0 place-items-center text-muted-foreground [&_svg]:size-3.5">
-                      {surface.icon ?? <BoxIcon aria-hidden />}
-                      {mark && <span aria-hidden data-mark={mark} className={cn("absolute -top-0.5 -right-0.5 rounded-full ring-2 ring-background", MARK[mark])} />}
+                    <span className="grid size-3.5 shrink-0 place-items-center [&_svg]:size-3.5">
+                      <PlusIcon aria-hidden />
                     </span>
-                    <span className="min-w-0 flex-1 truncate">{surface.label}</span>
-                    {status && (
-                      <span className={cn("shrink-0 text-meta", broken ? "text-destructive" : "text-muted-foreground")}>
-                        {status}
-                      </span>
-                    )}
-                    {isActive && click && (
-                      <CornerDownLeftIcon aria-hidden className="size-3 shrink-0 text-muted-foreground/70" />
-                    )}
+                    <span className="min-w-0 flex-1 truncate">
+                      {suggestedSlug && items.length === 0 ? `New surface “${suggestedSlug}”…` : "New surface…"}
+                    </span>
+                    {active === createIndex && <CornerDownLeftIcon aria-hidden className="size-3 shrink-0 text-muted-foreground/70" />}
                   </button>
                 </li>
-              )
-            })
+              )}
+            </>
           )}
         </ul>
       </div>

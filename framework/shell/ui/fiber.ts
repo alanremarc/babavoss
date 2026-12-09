@@ -1,7 +1,7 @@
-// Live React 19 Fiber tree inspector for same-origin Baba Voss surface iframes.
-// Walks the mounted `#root` container fiber to extract the REAL component hierarchy — distinguishing Layer 1 Frames,
+// Live React 19 Fiber tree inspector for same-origin Baba Voss surface iframes and in-process tab containers.
+// Walks the mounted React fiber tree to extract the REAL component hierarchy — distinguishing Layer 1 Frames,
 // Layer 2 Slots, Kit primitives, and surface-authored Custom components — along with summarized props and live DOM
-// bounding boxes for Figma/DevTools-style hover/selection overlays and agent `/tree` telemetry.
+// bounding boxes for Figma/DevTools-style X-Ray, hover, and click-to-pick overlays in Shell Edit Mode.
 export type ComponentKind = "frame" | "slot" | "kit" | "custom"
 
 export type ComponentRect = {
@@ -244,7 +244,7 @@ function findFirstElement(fiber: FiberLike | null, depth = 0): HTMLElement | nul
   return null
 }
 
-function rectOf(fiber: FiberLike): ComponentRect | undefined {
+function rectOf(fiber: FiberLike, offsetX = 0, offsetY = 0, scale = 1): ComponentRect | undefined {
   const el = findFirstElement(fiber)
 
   if (!el) return undefined
@@ -253,18 +253,16 @@ function rectOf(fiber: FiberLike): ComponentRect | undefined {
   if (r.width === 0 && r.height === 0) return undefined
 
   return {
-    x: Math.round(r.x),
-    y: Math.round(r.y),
-    width: Math.round(r.width),
-    height: Math.round(r.height),
+    x: Math.round((r.x - offsetX) / scale),
+    y: Math.round((r.y - offsetY) / scale),
+    width: Math.round(r.width / scale),
+    height: Math.round(r.height / scale),
   }
 }
 
-function rootFiberOf(doc: Document): FiberLike | null {
-  const root = doc.getElementById("root")
-
-  if (!root) return null
-  const record = root as unknown as Record<string, unknown>
+function fiberFromElement(el: Element | null): FiberLike | null {
+  if (!el) return null
+  const record = el as unknown as Record<string, unknown>
   const containerKey = Object.keys(record).find((k) => k.startsWith("__reactContainer$"))
 
   if (containerKey) {
@@ -273,33 +271,14 @@ function rootFiberOf(doc: Document): FiberLike | null {
     if (container) return container
   }
 
-  const first = root.firstElementChild as unknown as Record<string, unknown> | null
+  const fiberKey = Object.keys(record).find((k) => k.startsWith("__reactFiber$"))
 
-  if (first) {
-    const fiberKey = Object.keys(first).find((k) => k.startsWith("__reactFiber$"))
-
-    if (fiberKey) return (first[fiberKey] as FiberLike | undefined) ?? null
-  }
+  if (fiberKey) return (record[fiberKey] as FiberLike | undefined) ?? null
 
   return null
 }
 
-/** Walks a same-origin iframe's mounted React 19 Fiber tree and returns its real layout & custom component hierarchy. */
-export function inspectIframeTree(iframe: HTMLIFrameElement | null): InspectedNode[] {
-  if (!iframe) return []
-  let doc: Document | null
-
-  try {
-    doc = iframe.contentDocument
-  } catch {
-    return []
-  }
-  if (!doc) return []
-
-  const root = rootFiberOf(doc)
-
-  if (!root) return []
-
+function walkFiber(start: FiberLike | null, offsetX = 0, offsetY = 0, scale = 1): InspectedNode[] {
   const walk = (fiber: FiberLike | null, pathPrefix: string, depth: number): InspectedNode[] => {
     if (!fiber || depth > 60) return []
     const out: InspectedNode[] = []
@@ -319,7 +298,7 @@ export function inspectIframeTree(iframe: HTMLIFrameElement | null): InspectedNo
           name,
           kind: classifyComponent(name),
           props: summarizeProps(cur.memoizedProps),
-          rect: rectOf(cur),
+          rect: rectOf(cur, offsetX, offsetY, scale),
           children,
         })
         index++
@@ -337,10 +316,41 @@ export function inspectIframeTree(iframe: HTMLIFrameElement | null): InspectedNo
     return out
   }
 
-  return walk(root.child, "", 0)
+  return walk(start, "", 0)
 }
 
-/** Finds the deepest inspected component whose bounding box contains `(x, y)` inside the iframe viewport. */
+/** Walks a same-origin iframe's mounted React 19 Fiber tree and returns its real layout & custom component hierarchy. */
+export function inspectIframeTree(iframe: HTMLIFrameElement | null): InspectedNode[] {
+  if (!iframe) return []
+  let doc: Document | null
+
+  try {
+    doc = iframe.contentDocument
+  } catch {
+    return []
+  }
+  if (!doc) return []
+
+  const rootEl = doc.getElementById("root")
+  const root = fiberFromElement(rootEl) ?? fiberFromElement(rootEl?.firstElementChild ?? null)
+
+  if (!root) return []
+
+  return walkFiber(root.child)
+}
+
+/** Walks an in-process mounted React container's Fiber tree, normalizing rects relative to `container`. */
+export function inspectContainerTree(container: HTMLElement | null, scale = 1): InspectedNode[] {
+  if (!container) return []
+  const fiber = fiberFromElement(container.firstElementChild)
+
+  if (!fiber) return []
+  const rect = container.getBoundingClientRect()
+
+  return walkFiber(fiber, rect.left, rect.top, scale)
+}
+
+/** Finds the deepest inspected component whose bounding box contains `(x, y)` inside the stage viewport. */
 export function pickNodeAtPoint(nodes: readonly InspectedNode[], x: number, y: number): InspectedNode | undefined {
   let best: { node: InspectedNode; area: number; depth: number } | undefined
   const visit = (list: readonly InspectedNode[], depth: number) => {
@@ -421,7 +431,7 @@ const PRETTY_NAME: Record<string, string> = {
   ToolbarFloating: "Toolbar.Floating",
 }
 
-/** Derives a human-readable layout formula from the real mounted React Fiber tree (e.g. `Frame.Split = Sidebar.Tree + Header.Bar + Content.Stage`). */
+/** Derives a human-readable layout formula from the real mounted React Fiber tree. */
 export function deriveLayoutFormula(nodes: readonly InspectedNode[]): string {
   const frames: string[] = []
   const slots: string[] = []
@@ -453,7 +463,7 @@ export function deriveLayoutFormula(nodes: readonly InspectedNode[]): string {
   return `${frames[0]} = ${slots.join(" + ")}`
 }
 
-/** Collects key structural nodes (`frame`, top `slot` containers, and `custom` components) with rects for Bird's-Eye X-Ray view. */
+/** Collects key structural nodes (`frame`, top `slot` containers, and `custom` components) with rects for X-Ray view. */
 export function collectXrayNodes(nodes: readonly InspectedNode[]): InspectedNode[] {
   const out: InspectedNode[] = []
   const majorSlots = new Set([

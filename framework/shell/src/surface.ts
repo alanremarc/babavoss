@@ -13,19 +13,17 @@
 // a surface throws breaks only what it was asked for: a tab it cannot restore or show at / is listed as broken, with why
 // and what to do, and close stays offered; a path it cannot show says so, and the rest of the tab works; a tab it cannot
 // open is not made. A surface whose code does not load is listed as broken with why, and cannot be opened; its open tabs
-// keep what they hold, broken, until its code loads again. Beside the project's surfaces, after them, it holds its own,
-// which no project's surface can be named for: the built-in author surface (../author/), of which one tab is enough, so
-// opening it again points to the tab open. Settings live in a shell-owned modal rather than a surface tab.
+// keep what they hold, broken, until its code loads again. Shell-level features (settings modal, per-tab Edit Mode, and
+// creating/deleting project surfaces) belong to the shell itself rather than built-in surfaces.
 //
 // Laid out as a surface is, src/surface.ts with its page in ui/index.tsx, it differs in two ways: it is made from the
 // project's surfaces, so this is a function of them rather than a default export, and its page is the whole page rather
 // than a component in a tab. scripts/open.ts makes it from the surfaces of the .baba/ it finds.
-import { basename, dirname } from "node:path"
 import { action, isPerson, revealed, surface, view, type AnySurface, type Call, type Json, type Notice, type Surface, type Update, type View } from "../../core/index.ts"
-import { author } from "../author/src/surface.ts"
 import { ACTIVITY, activityView, entryOf, PAGE, record, refusalOf, restored, stamp, without } from "./activity.ts"
 import type { Entry, Tabs } from "./activity.ts"
 import { sized, type Archive } from "./archive.ts"
+import { validateSurfaceName } from "./scaffold.ts"
 import { offers, type Offer, type Offered } from "../../core/present/present.ts"
 
 /**
@@ -47,21 +45,34 @@ export type ShellModel = { tabs: Tab[]; next: number; pointed?: Pointed; activit
  * `t`: when the shell's run heard the event, in ms since the epoch, for its activity. Whose it is, for the activity too:
  * `actor`, who called what started the work it reports; else the world's, `heard` naming what heard it.
  */
-export type ShellEvent = { kind: "tab"; n: number; event: { kind: string }; t?: number; actor?: string; heard?: string }
-/** A tab's command, and whose its events are: `actor`, the caller whose call started it, else `heard`, the world's hearer that did. */
-export type ShellCommand = { n: number; surface: string; command: unknown; actor?: string; heard?: string }
+export type ShellEvent =
+  | { kind: "tab"; n: number; event: { kind: string }; t?: number; actor?: string; heard?: string }
+  | { kind: "surface-created"; name: string; t?: number; actor?: string; heard?: string }
+  | { kind: "surface-deleted"; name: string; removedFiles: boolean; t?: number; actor?: string; heard?: string }
+  | { kind: "surface-failed"; why: string; t?: number; actor?: string; heard?: string }
+/** A tab's command or a shell-level surface lifecycle command. */
+export type ShellCommand =
+  | { kind?: "tab"; n: number; surface: string; command: unknown; actor?: string; heard?: string }
+  | { kind: "create-surface"; name: string; description: string; actor?: string; heard?: string }
+  | { kind: "delete-surface"; name: string; actor?: string; heard?: string }
+
+/** Hooks allowing the shell to create and delete project surfaces live on disk and in the running supervisor. */
+export type SurfaceLifecycle = {
+  create: (name: string, description: string) => Promise<AnySurface> | AnySurface
+  delete: (name: string) => Promise<{ removedFiles: boolean }> | { removedFiles: boolean }
+}
 
 /** What the desktop says when there is no surface to open: how one is made. */
-export const EMPTY = "this project has no surfaces of its own yet, only the shell's author; create one from /author or with `bun run baba new NAME` in .baba/, as the skill baba explains"
+export const EMPTY = "this project has no surfaces yet; create one from the launcher, via create_surface at /, or with `bun run baba new NAME` in .baba/"
 /** What the desktop says where there is no .baba/. */
 export const MISSING = "there is no .baba/ in this directory or above: make one with `baba init`"
 /** The name a tab of state kept from before gives the picker, which the shell no longer has: its desktop lists the surfaces. */
 const PICKER = "surfaces"
 
-/** The surfaces that come with the shell, listed after the project's: a project's surface cannot take their names. */
-export const OWN: Record<string, AnySurface> = { author: author() }
+/** The surfaces that come with the shell (none by default: settings and edit mode are shell features). */
+export const OWN: Record<string, AnySurface> = {}
 /** The shell's own surfaces of which one tab is enough: opening another shows the one open. */
-const SINGLE = new Set(["author"])
+const SINGLE = new Set<string>()
 
 /** Where the archive of the session's closed tabs is read. */
 export const CLOSED = `${ACTIVITY}/closed`
@@ -231,12 +242,12 @@ export function shell(
   surfaces: Record<string, AnySurface>,
   baba?: string,
   broken: Record<string, string> = {},
-  own?: Record<string, AnySurface>,
+  own: Record<string, AnySurface> = OWN,
   title = "baba",
-  archive: Archive = { closed: () => [], log: () => undefined }
+  archive: Archive = { closed: () => [], log: () => undefined },
+  lifecycle?: SurfaceLifecycle
 ): Surface<ShellModel, ShellEvent, ShellCommand> {
-  const projectRoot = baba ? (basename(baba) === ".baba" ? dirname(baba) : baba) : undefined
-  const builtins = own ?? { author: author(projectRoot) }
+  const builtins = own
   const held = new Map([...Object.entries(surfaces).filter(([name]) => !(name in builtins) && !PATHS.includes(name)), ...Object.entries(builtins)])
   const unloaded = new Map(Object.entries(broken).filter(([name]) => !held.has(name)))
   /** Why a surface that does not load is broken, and what mends it. */
@@ -424,7 +435,41 @@ export function shell(
       return tab && addressOf(tab)
     },
   })
-  const desktop = view([open, close, show], {
+  const createSurfaceAction = action({
+    name: "create_surface",
+    description: "scaffold a clean-slate surface package in .baba/surfaces/NAME and register it in baba.json",
+    subject: {},
+    inputs: {
+      name: { type: "string", kind: "line" },
+      description: { type: "string", kind: "line" },
+    },
+    update(model: ShellModel, { name, description }, call): Update<ShellModel, ShellCommand> {
+      const clean = name.trim()
+      const invalid = validateSurfaceName(clean)
+
+      if (invalid) return { refused: invalid }
+      if (held.has(clean) || unloaded.has(clean)) return { refused: `surface "${clean}" already exists` }
+
+      return { model, commands: [{ kind: "create-surface", name: clean, description: description.trim(), actor: call.actor }] }
+    },
+  })
+  const deleteSurfaceAction = action({
+    name: "delete_surface",
+    description: "remove a surface from baba.json, close its tabs, and delete its local .baba/surfaces/NAME folder",
+    subject: {},
+    inputs: {
+      name: { type: "string", kind: "line" },
+    },
+    update(model: ShellModel, { name }, call): Update<ShellModel, ShellCommand> {
+      const clean = name.trim()
+
+      if (clean in builtins || PATHS.includes(clean)) return { refused: `cannot delete built-in surface "${clean}"` }
+      if (!held.has(clean) && !unloaded.has(clean)) return { refused: `no surface ${clean}` }
+
+      return { model, commands: [{ kind: "delete-surface", name: clean, actor: call.actor }] }
+    },
+  })
+  const desktop = view([open, close, show, createSurfaceAction, deleteSurfaceAction], {
     "/": (model) => ({
       title,
       ...(baba === undefined ? { missing: MISSING } : ![...held.keys()].some((name) => !(name in builtins)) && !unloaded.size && { empty: EMPTY }),
@@ -434,6 +479,8 @@ export function shell(
       ],
       tabs: model.tabs.map((tab) => ({ at: addressOf(tab), n: tab.n, surface: tab.surface, close: close.bind({ n: tab.n }) })),
       ...(model.tabs.length > 0 && { show: show.bind({}) }),
+      ...(lifecycle && { create_surface: createSurfaceAction.bind({}) }),
+      ...(lifecycle && ([...held.keys()].some((name) => !(name in builtins)) || unloaded.size > 0) && { delete_surface: deleteSurfaceAction.bind({}) }),
       ...(model.pointed && { pointed: { ...model.pointed, at: stable(model, model.pointed.at) } }),
       activity: { at: "/activity" },
     }),
@@ -561,6 +608,9 @@ export function shell(
         }
   /** Whose a command's events are: the caller's who started it, unless it is a session command, whose are the world's, heard by it. */
   const origin = (c: ShellCommand): Origin => {
+    if (c.kind === "create-surface" || c.kind === "delete-surface") {
+      return c.actor !== undefined ? { actor: c.actor } : { heard: c.kind }
+    }
     const kind = (c.command as { kind?: unknown } | undefined)?.kind
     let session = false
 
@@ -582,6 +632,28 @@ export function shell(
       if (!tab) return { refused: gone(model, message.path) ?? `nothing at ${message.path}` }
 
       return called(tab, { ...message, path: at.path }, model)
+    }
+
+    if (message.kind === "surface-created") {
+      return {
+        model: { ...model },
+        notices: [{ text: `Created surface ${message.name}`, highlight: true }],
+      }
+    }
+    if (message.kind === "surface-deleted") {
+      const tabs = model.tabs.filter((t) => t.surface !== message.name)
+      const verb = message.removedFiles ? "Deleted surface" : "Unregistered external surface"
+
+      return {
+        model: { ...model, tabs },
+        notices: [{ text: `${verb} ${message.name}`, highlight: true }],
+      }
+    }
+    if (message.kind === "surface-failed") {
+      return {
+        model: { ...model },
+        notices: [{ text: message.why, highlight: true }],
+      }
     }
 
     const tab = model.tabs.find((t) => t.n === message.n)
@@ -645,7 +717,7 @@ export function shell(
         return !started ? [] : started.ok.map((command: unknown) => ({ n: tab.n, surface: tab.surface, command }))
       }),
     working: (model) => model.tabs.some((tab) => !!attempt(tab, (s) => s.working?.(tab.model) ?? false)?.ok),
-    session: (c) => held.get(c.surface)?.session?.(c.command) ?? false,
+    session: (c) => (c.kind === "create-surface" || c.kind === "delete-surface" ? false : (held.get(c.surface)?.session?.(c.command) ?? false)),
     // Every commit is kept as activity, at the message's time, or the last known where it carries none; its places by tab
     // number, which names one tab alone, as the address a name gives moves to the next tab of the surface.
     update(model, message) {
@@ -669,8 +741,8 @@ export function shell(
       const notices = result.notices?.map((n) => (typeof n === "string" || typeof n.at !== "string" ? n : { ...n, at: kept(model, n.at) }))
       // An event of the world that changed nothing in its tab and said nothing is no action, as a watcher hearing the
       // surface's own write comes back to what the tab holds.
-      const echo = message.kind !== "call" && message.actor === undefined && !notices?.length && same(model, result.model, message.n)
-      const line = echo ? undefined : entryOf(model, numbered, when, notices)
+      const echo = message.kind === "tab" && message.actor === undefined && !notices?.length && same(model, result.model, message.n)
+      const line = echo || (numbered.kind !== "call" && numbered.kind !== "tab") ? undefined : entryOf(model, numbered, when, notices)
       // A closed tab's entries go with it, once its own line is kept: that line is the newest, so numbers never repeat.
       const gone = (n: number) => model.tabs.some((t) => t.n === n) && !result.model.tabs.some((t) => t.n === n)
       const activity = without(record(log, line), gone)
@@ -712,11 +784,35 @@ export function shell(
       // At its own path a tab is read whole, its detail as ordinary values.
       return "broken" in seen ? { at: `${addressOf(tab)}${at.path === "/" ? "" : at.path}`, broken: seen.broken } : revealed(whole(seen.ok, addressOf(tab)))
     },
-    run: (c, send, signal) => {
+    run: async (c, send, signal) => {
       const from = origin(c)
+
+      if (c.kind === "create-surface") {
+        if (!lifecycle) throw new Error("surface creation is not configured for this shell")
+        const created = await lifecycle.create(c.name, c.description)
+
+        held.set(c.name, created)
+        unloaded.delete(c.name)
+        send({ kind: "surface-created", name: c.name, t: Date.now(), ...from })
+
+        return
+      }
+      if (c.kind === "delete-surface") {
+        if (!lifecycle) throw new Error("surface deletion is not configured for this shell")
+        const { removedFiles } = await lifecycle.delete(c.name)
+
+        held.delete(c.name)
+        unloaded.delete(c.name)
+        send({ kind: "surface-deleted", name: c.name, removedFiles, t: Date.now(), ...from })
+
+        return
+      }
 
       return held.get(c.surface)!.run(c.command, (event: { kind: string }) => send({ kind: "tab", n: c.n, event, t: Date.now(), ...from }), signal)
     },
-    failed: (c, error) => ({ kind: "tab", n: c.n, event: held.get(c.surface)!.failed(c.command, error), t: Date.now(), ...origin(c) }),
+    failed: (c, error) =>
+      c.kind === "create-surface" || c.kind === "delete-surface"
+        ? { kind: "surface-failed", why: error, t: Date.now(), ...origin(c) }
+        : { kind: "tab", n: c.n, event: held.get(c.surface)!.failed(c.command, error), t: Date.now(), ...origin(c) },
   })
 }

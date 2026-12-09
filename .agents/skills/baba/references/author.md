@@ -64,20 +64,20 @@ Every action on `src/surface.ts` must make sense on that UI, then split cleanly 
 ## Phase 2 — Implement, Package & Verify
 
 ```sh
-# 1. Scaffold via the built-in /author surface (`create name=NAME description="..."`), or CLI:
-cd .baba && bun run baba new NAME
+# 1. Scaffold a clean-slate surface via the shell (`create_surface` on /, or "New surface…" in the launcher), or CLI:
+.baba/node_modules/.bin/baba / create_surface name=NAME description="What it does. Use when …"
+# or from .baba/: bun run baba new NAME
 
 # 2. Write src/surface.ts (from Brief & Action Table), ui/index.tsx (from Matrix), and story() specs in spec/
 
 # 3. Verify types and stories inside .baba/
-bun check && bun test surfaces/NAME
+cd .baba && bun check && bun test surfaces/NAME
 
-# 4. Inspect live in /author (420px/720px/full width, X-Ray outlines, live React Fiber tree at /author/tree) or open directly:
-.baba/node_modules/.bin/baba / open surface=author
+# 4. Open live (right-click any tab on the rail for Edit Mode: zoomed-out viewport island, X-Ray, live Fiber tree & handles)
 .baba/node_modules/.bin/baba / open surface=NAME
 ```
 
-Use `/author` to create (`create`), delete (`delete`), and inspect any project surface without recursion (`author` is the shell's sole built-in surface; shell settings live in a shell modal on the right edge of the tab rail). Each project surface is a standalone Bun package (`package.json` with `"baba": { description, icon, serve }`, `src/surface.ts`, `src/serve.ts` calling `serveSurface()`, `ui/index.tsx`, `spec/`) declared in root `baba.json`. The shell spawns each surface lazily in its own process after verifying its handshake (`IFF` valid).
+The shell ships with **zero built-in surfaces**: Settings (right-edge gear icon), Edit Mode (right-click any tab), and surface creation/deletion (`create_surface` / `delete_surface` on `/`, plus **New surface…** in the launcher) are shell features. Each project surface is a standalone Bun package (`package.json` with `"baba": { description, icon, serve }`, `src/surface.ts`, `src/serve.ts` calling `serveSurface()`, `ui/index.tsx`, `spec/`) declared in root `baba.json`. The shell spawns each surface lazily in its own process after verifying its handshake (`IFF` valid).
 
 ## Reference map
 

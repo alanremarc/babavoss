@@ -36,6 +36,7 @@ export function IframeTab({
   onShortcut,
   onRestart,
   onLoadingChange,
+  onFrameRef,
 }: {
   address: string
   surface: string
@@ -53,6 +54,7 @@ export function IframeTab({
   onShortcut: (shortcut: ForwardedShortcut) => void
   onRestart: () => void
   onLoadingChange?: (loading: boolean) => void
+  onFrameRef?: (el: HTMLIFrameElement | null) => void
 }) {
   const frameRef = useRef<HTMLIFrameElement>(null)
   const initialRoute = useRef(route)
@@ -175,7 +177,10 @@ export function IframeTab({
   return (
     <iframe
       key={`${surface}:${restartKey}`}
-      ref={frameRef}
+      ref={(el) => {
+        frameRef.current = el
+        onFrameRef?.(el)
+      }}
       src={src}
       title={surface}
       onLoad={() => {

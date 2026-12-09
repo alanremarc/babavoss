@@ -4,8 +4,9 @@
 // corner (persistent on background tabs until visited) and shows a 1s action bubble left-aligned above/below
 // non-selected tabs naming the action.
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from "react"
-import { PlusIcon, SettingsIcon, XIcon } from "lucide-react"
+import { PencilRulerIcon, PlusIcon, RefreshCwIcon, SettingsIcon, XIcon } from "lucide-react"
 import { cn } from "../../kit/cn.ts"
+import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuSeparator, ContextMenuTrigger } from "../../kit/components/context-menu.tsx"
 import type { Rail as Placed } from "../settings/src/settings.ts"
 import { ACTION_BUBBLE_MS, CLOSE_CONFIRM_MS, MARK, onScreen, stepOf, type Mark, type TabAction } from "./rail.ts"
 import { tabScrollOffset } from "./tab-scroll.ts"
@@ -30,6 +31,9 @@ export type RailItem = {
   unread?: boolean
   pulse?: number
   action?: TabAction
+  editing?: boolean
+  toggleEdit?: () => void
+  reload?: () => void
   close?: () => void
 }
 
@@ -470,7 +474,8 @@ function Entry({
     }
   }, [isConfirming, still])
 
-  return (
+  const hasMenu = Boolean(item.toggleEdit || item.reload || item.close)
+  const pill = (
     <div ref={nodeRef} className="relative flex shrink-0 items-center">
       <button
         type="button"
@@ -478,17 +483,21 @@ function Entry({
         id={tabId(item.id)}
         data-rail-id={item.id}
         data-confirming={isConfirming || undefined}
+        data-editing={item.editing || undefined}
         aria-selected={active}
         aria-controls={contentId(item.id)}
-        aria-label={isConfirming ? `Confirm closing ${item.label}` : [item.fresh ? `${item.label}, new` : item.label, ...said].join(". ")}
+        aria-label={isConfirming ? `Confirm closing ${item.label}` : [item.fresh ? `${item.label}, new` : item.label, ...(item.editing ? ["editing"] : []), ...said].join(". ")}
         tabIndex={active || isConfirming ? 0 : -1}
-        title={isConfirming ? `Click to close ${item.label}` : [item.label, ...said].join("\n")}
+        title={isConfirming ? `Click to close ${item.label}` : [item.label, ...(item.editing ? ["Edit mode"] : []), ...said].join("\n")}
         data-active={active || undefined}
         className={cn(
           "group/tab relative flex h-7 max-w-52 min-w-0 shrink-0 cursor-pointer items-center rounded-full pr-2.5 pl-[3px] outline-none [&_svg:not([class*='size-'])]:size-3.5",
           isConfirming
             ? "bg-destructive/12 text-destructive ring-1 ring-destructive/30 hover:bg-destructive/18 focus-visible:ring-2 focus-visible:ring-destructive"
-            : "text-muted-foreground hover:bg-foreground/6 hover:text-foreground focus-visible:bg-foreground/6 focus-visible:text-foreground focus-visible:ring-2 focus-visible:ring-ring/60 data-[active]:bg-foreground/11 data-[active]:text-foreground",
+            : cn(
+                "text-muted-foreground hover:bg-foreground/6 hover:text-foreground focus-visible:bg-foreground/6 focus-visible:text-foreground focus-visible:ring-2 focus-visible:ring-ring/60 data-[active]:bg-foreground/11 data-[active]:text-foreground",
+                item.editing && "ring-1 ring-primary/45"
+              ),
           item.fresh && "animate-in duration-300 fade-in-0 zoom-in-90 motion-reduce:animate-none"
         )}
         onClick={isConfirming ? confirmClose : select}
@@ -583,6 +592,35 @@ function Entry({
         </span>
       )}
     </div>
+  )
+
+  if (!hasMenu) return pill
+
+  return (
+    <ContextMenu>
+      <ContextMenuTrigger asChild>{pill}</ContextMenuTrigger>
+      <ContextMenuContent>
+        {item.toggleEdit && (
+          <ContextMenuItem onSelect={() => item.toggleEdit?.()}>
+            <PencilRulerIcon aria-hidden />
+            {item.editing ? "Exit edit mode" : "Edit mode"}
+          </ContextMenuItem>
+        )}
+        {item.reload && (
+          <ContextMenuItem onSelect={() => item.reload?.()}>
+            <RefreshCwIcon aria-hidden />
+            Reload surface
+          </ContextMenuItem>
+        )}
+        {(item.toggleEdit || item.reload) && item.close && <ContextMenuSeparator />}
+        {item.close && (
+          <ContextMenuItem variant="destructive" onSelect={() => item.close?.()}>
+            <XIcon aria-hidden />
+            Close tab
+          </ContextMenuItem>
+        )}
+      </ContextMenuContent>
+    </ContextMenu>
   )
 }
 

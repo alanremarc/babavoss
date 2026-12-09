@@ -93,7 +93,6 @@ describe("the shell surface", () => {
         title: "baba",
         surfaces: [
           { name: "counter", description: "counts things", open: expect.objectContaining({ name: "open", args: { surface: "counter" } }) },
-          { name: "author", description: expect.stringContaining("Use when"), open: expect.objectContaining({ name: "open", args: { surface: "author" } }) },
         ],
         tabs: [],
         activity: { at: "/activity" },
@@ -124,11 +123,9 @@ describe("the shell surface", () => {
   })
 
   it("is an empty desktop with no surfaces, which says how one is made, and says where there is no .baba/", () => {
-    const own = [{ name: "author", description: expect.any(String), open: expect.objectContaining({ name: "open" }) }]
-
-    expect(story(shell({}, BABA)).agent.sees("/")).toEqual({ title: "baba", empty: EMPTY, surfaces: own, tabs: [], activity: { at: "/activity" } })
+    expect(story(shell({}, BABA)).agent.sees("/")).toEqual({ title: "baba", empty: EMPTY, surfaces: [], tabs: [], activity: { at: "/activity" } })
     expect(EMPTY).toContain("bun run baba new NAME")
-    expect(story(shell({})).agent.sees("/")).toEqual({ title: "baba", missing: MISSING, surfaces: own, tabs: [], activity: { at: "/activity" } })
+    expect(story(shell({})).agent.sees("/")).toEqual({ title: "baba", missing: MISSING, surfaces: [], tabs: [], activity: { at: "/activity" } })
     // The root is named by its title, the configuration's or the project directory's, to the agent and the person alike.
     const titled = story(shell({}, BABA, {}, undefined, "Billing desk"))
 
@@ -420,10 +417,6 @@ describe("the shell surface", () => {
       reason: "nothing at /counter/nope: the counter surface has no such path",
     })
     expect(await agent.call("/", "show", { at: "/tabs/7" })).toEqual({ outcome: "refused", reason: "nothing at /tabs/7" })
-    expect(await agent.call("/", "show", { at: "/author" })).toEqual({
-      outcome: "refused",
-      reason: "no author tab is open: open one with open surface=author at /, and it is at /author",
-    })
     expect(await agent.call("/", "show", { at: "/activity" })).toMatchObject({ outcome: "refused", reason: expect.stringContaining("not in a tab") })
     expect(person.sees("/")!.pointed).toEqual({ at: "/counter/n", n: 2 })
   })
@@ -637,7 +630,7 @@ describe("a tab's address", () => {
 
     const listed = story(shell({ tabs: counter, activity: counter, counter }, BABA)).agent.sees("/")!.surfaces as { name: string }[]
 
-    expect(listed.map((s) => s.name)).toEqual(["counter", "author"])
+    expect(listed.map((s) => s.name)).toEqual(["counter"])
   })
 
   it("is given, in state kept before tabs held names, to each surface's oldest tab", () => {
@@ -657,7 +650,6 @@ describe("a surface whose code does not load", () => {
 
     expect(home.surfaces).toEqual([
       { name: "counter", description: "counts things", open: expect.objectContaining({ name: "open" }) },
-      { name: "author", description: expect.any(String), open: expect.objectContaining({ name: "open" }) },
       { name: "queue", broken: `the queue surface does not load (${why}); fix its code, and it is loaded again` },
     ])
     expect(home).not.toHaveProperty("empty")

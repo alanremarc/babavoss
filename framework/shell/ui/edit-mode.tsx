@@ -1,15 +1,13 @@
-// Built-in Author UI: zoomed-out studio canvas with two detached floating islands and no top header.
-// Left island: the live target surface running inside an elevated viewport frame (420px / 720px / full, 75%–100%
-// zoom, X-Ray outlines, and click-to-pick component overlay). Right island: resizable, collapsible Author Toolkit
-// drawer holding the surface switcher, create/delete lifecycle controls, preview/simulation toolbar, and Structure /
-// Surface / Shell inspector tabs.
-import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react"
+// Shell-owned per-tab Edit Mode: wraps any live open surface tab in place (zero iframe remount, zero state loss).
+// When active, the live surface zooms out into a floating left island on a dot-grid matte (420px / 720px / full,
+// 75%–100% zoom, X-Ray outlines, component picker crosshair) and opens a resizable, collapsible floating Author
+// Toolkit island on the right with live React 19 Fiber tree inspection, handles/facts, and Shell API harness.
+import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react"
 import {
   BellIcon,
   BoxIcon,
   Code2Icon,
   CrosshairIcon,
-  ExternalLinkIcon,
   LayersIcon,
   MessageSquareWarningIcon,
   MonitorIcon,
@@ -18,46 +16,23 @@ import {
   PanelRightCloseIcon,
   PanelRightIcon,
   PanelRightOpenIcon,
-  PlusIcon,
   RefreshCwIcon,
   ScanIcon,
   SmartphoneIcon,
   SparklesIcon,
   SunIcon,
-  SwatchBookIcon,
   TabletIcon,
   Trash2Icon,
+  XIcon,
   ZoomInIcon,
 } from "lucide-react"
-import {
-  Badge,
-  Button,
-  cn,
-  Content,
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  Header,
-  Input,
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-  Sidebar,
-  Textarea,
-  Toolbar,
-  usePref,
-} from "../../../kit/index.ts"
-import { useConventions, useLive, useShell, useTab } from "../../ui/tab.tsx"
-import type { Model, PanelTab, PreviewMode, ShellEventEntry, TargetSurface, ViewportSize } from "../src/surface.ts"
+import { Badge, Button, cn, Header, Input, Sidebar, Toolbar, usePref } from "../../kit/index.ts"
+import { useConventions, useShell } from "./tab.tsx"
 import {
   collectXrayNodes,
   deriveLayoutFormula,
   findInspectedNode,
+  inspectContainerTree,
   inspectIframeTree,
   pickNodeAtPoint,
   summarizeTree,
@@ -65,10 +40,23 @@ import {
   type InspectedNode,
 } from "./fiber.ts"
 
-export const icon = <SwatchBookIcon aria-hidden />
+export type PreviewOverrides = {
+  mode?: "light" | "dark"
+  side?: "left" | "right"
+}
 
-type RootView = Omit<Model, "shellEvents"> & { title: string; shellEvents?: ShellEventEntry[] }
+type PanelTab = "structure" | "surface" | "shell"
+type ViewportSize = "narrow" | "medium" | "wide"
+type PreviewMode = "inherit" | "light" | "dark"
 type ZoomLevel = 0.75 | 0.85 | 1
+
+type ShellEventEntry = {
+  id: number
+  kind: "notify" | "confirm" | "modal"
+  source: string
+  detail: string
+  outcome?: string
+}
 
 const KIND_BADGE: Record<ComponentKind, { label: string; cls: string; border: string }> = {
   frame: { label: "L1", cls: "bg-primary/15 text-primary", border: "border-primary/70" },
@@ -220,37 +208,63 @@ function TreeBranch({
   )
 }
 
-export default function Author() {
-  const { view } = useLive<RootView>("/")
-  const { address, call } = useTab()
-  const { appearance, notify, confirm, modal, open, go } = useShell()
+export function EditModeShell({
+  editing,
+  surface,
+  label,
+  description,
+  address,
+  route,
+  isSupervised,
+  iframeEl,
+  onExitEdit,
+  onReload,
+  onDeleteSurface,
+  onOverridesChange,
+  children,
+}: {
+  editing: boolean
+  surface: string
+  label: string
+  description?: string
+  address: string
+  route: string
+  isSupervised: boolean
+  iframeEl: HTMLIFrameElement | null
+  onExitEdit: () => void
+  onReload?: () => void
+  onDeleteSurface?: () => void
+  onOverridesChange?: (overrides: PreviewOverrides) => void
+  children: ReactNode
+}) {
+  const { notify, confirm, modal } = useShell()
   const conventions = useConventions()
 
   const shellRef = useRef<HTMLDivElement>(null)
-  const iframeRef = useRef<HTMLIFrameElement>(null)
+  const stageHostRef = useRef<HTMLDivElement>(null)
   const [narrowPane, setNarrowPane] = useState(false)
   const [toolkitOpenPref, setToolkitOpenPref] = usePref<string>("author.toolkit.open", "1")
   const [toolkitWidthPref, setToolkitWidthPref] = usePref<string>("author.toolkit.width", String(TOOLKIT_DEFAULT_W))
   const [narrowDrawerOpen, setNarrowDrawerOpen] = useState(false)
   const [dragWidth, setDragWidth] = useState<number>()
+
+  const [panelTab, setPanelTab] = useState<PanelTab>("structure")
+  const [viewport, setViewport] = useState<ViewportSize>("wide")
+  const [sideOverride, setSideOverride] = useState<"left" | "right">()
+  const [previewMode, setPreviewMode] = useState<PreviewMode>("inherit")
   const [zoom, setZoom] = useState<ZoomLevel>(0.85)
-  const [reloadSeq, setReloadSeq] = useState(0)
-  const [frameReady, setFrameReady] = useState(false)
-  const [liveNodes, setLiveNodes] = useState<InspectedNode[]>([])
-  const [hoveredId, setHoveredId] = useState<string>()
+  const [xray, setXray] = useState(false)
   const [pickMode, setPickMode] = useState(false)
+  const [selectedNodeId, setSelectedNodeId] = useState<string>()
+  const [hoveredId, setHoveredId] = useState<string>()
   const [treeFilter, setTreeFilter] = useState<"all" | "structure" | "custom">("structure")
   const [treeQuery, setTreeQuery] = useState("")
-  const [innerRoute, setInnerRoute] = useState("/")
-  const [targetSnapshot, setTargetSnapshot] = useState<unknown>()
-  const [localEvents, setLocalEvents] = useState<ShellEventEntry[]>([])
-  const [createOpen, setCreateOpen] = useState(false)
-  const [newName, setNewName] = useState("")
-  const [newDesc, setNewDesc] = useState("")
-  const [createError, setCreateError] = useState<string>()
-  const lastReportRef = useRef("")
+  const [liveNodes, setLiveNodes] = useState<InspectedNode[]>([])
+  const [snapshot, setSnapshot] = useState<unknown>()
+  const [events, setEvents] = useState<ShellEventEntry[]>([])
   const lastNodesSigRef = useRef("")
 
+  const effectiveSide = sideOverride ?? conventions.side
   const toolkitOpen = narrowPane ? narrowDrawerOpen : toolkitOpenPref !== "0"
   const setToolkitOpen = (next: boolean) => {
     if (narrowPane) setNarrowDrawerOpen(next)
@@ -259,8 +273,26 @@ export default function Author() {
   const savedWidth = Math.min(TOOLKIT_MAX_W, Math.max(TOOLKIT_MIN_W, Number(toolkitWidthPref) || TOOLKIT_DEFAULT_W))
   const toolkitWidth = dragWidth ?? savedWidth
 
-  // Track container width so the toolkit island switches cleanly to an overlay drawer on narrow sidekick panes.
+  const onOverridesChangeRef = useRef(onOverridesChange)
+
+  onOverridesChangeRef.current = onOverridesChange
+
+  // Propagate color-mode & sidebar-side simulation overrides to the live IframeTab while editing, and clear on exit.
   useEffect(() => {
+    if (!onOverridesChangeRef.current) return
+    if (!editing) {
+      onOverridesChangeRef.current({})
+
+      return
+    }
+    onOverridesChangeRef.current({
+      ...(previewMode !== "inherit" && { mode: previewMode }),
+      ...(sideOverride && { side: sideOverride }),
+    })
+  }, [editing, previewMode, sideOverride])
+
+  useEffect(() => {
+    if (!editing) return
     const el = shellRef.current
 
     if (!el) return
@@ -272,11 +304,10 @@ export default function Author() {
     observer.observe(el)
 
     return () => observer.disconnect()
-  }, [])
+  }, [editing])
 
-  // Escape closes narrow overlay drawer or cancels active pick mode.
   useEffect(() => {
-    if (!pickMode && !(narrowPane && narrowDrawerOpen)) return
+    if (!editing || (!pickMode && !(narrowPane && narrowDrawerOpen))) return
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "Escape") return
       if (pickMode) setPickMode(false)
@@ -286,7 +317,7 @@ export default function Author() {
     window.addEventListener("keydown", onKey)
 
     return () => window.removeEventListener("keydown", onKey)
-  }, [pickMode, narrowPane, narrowDrawerOpen])
+  }, [editing, pickMode, narrowPane, narrowDrawerOpen])
 
   const startResize = (event: ReactPointerEvent<HTMLDivElement>) => {
     if (narrowPane) return
@@ -310,229 +341,106 @@ export default function Author() {
     window.addEventListener("pointerup", onUp)
   }
 
-  const pushShellEvent = useCallback(
-    (kind: ShellEventEntry["kind"], source: string, text: string, outcome = "") => {
-      setLocalEvents((cur) => [{ id: Date.now() + Math.random(), kind, source, detail: text, ...(outcome && { outcome }) }, ...cur].slice(0, 20))
-      void call("/", "record_shell_event", { kind, source, detail: text, outcome }, { quiet: true }).catch(() => {})
-    },
-    [call]
-  )
-
-  const targets: TargetSurface[] = view?.targets ?? []
-  const targetInfo = targets.find((t) => t.id === view?.target) ?? targets[0]
-  const targetId = targetInfo?.id
-  const previewModeResolved = view?.previewMode && view.previewMode !== "inherit" ? view.previewMode : appearance.mode
-  const previewSideResolved = view?.side ?? conventions.side
-
-  const syncInnerIframe = useCallback(() => {
-    const win = iframeRef.current?.contentWindow
-
-    if (!win || !targetId) return
-    win.postMessage(
-      {
-        babaBridge: 1,
-        kind: "sync",
-        address: `/${targetId}`,
-        surface: targetId,
-        route: innerRoute,
-        active: true,
-        appearance: { ...appearance, mode: previewModeResolved },
-        conventions: { ...conventions, mode: previewModeResolved, side: previewSideResolved },
-      },
-      window.location.origin
-    )
-  }, [appearance, conventions, innerRoute, previewModeResolved, previewSideResolved, targetId])
-
-  useEffect(() => {
-    syncInnerIframe()
-  }, [syncInnerIframe])
-
-  useEffect(() => {
-    const onMessage = (event: MessageEvent) => {
-      if (event.origin !== window.location.origin || !targetId) return
-      const win = iframeRef.current?.contentWindow
-
-      if (!win || event.source !== win || !event.data || typeof event.data !== "object") return
-      const msg = event.data as { babaBridge?: number; kind?: string; [key: string]: unknown }
-
-      if (msg.babaBridge !== 1) return
-      if (msg.kind === "ready") {
-        setFrameReady(true)
-        syncInnerIframe()
-      } else if (msg.kind === "navigate" && typeof msg.route === "string") {
-        setInnerRoute(msg.route)
-      } else if (msg.kind === "notify" && msg.input && typeof msg.input === "object") {
-        const input = msg.input as { title?: string; text: string; tone?: "info" | "success" | "warning" | "error"; from?: string; at?: string }
-
-        notify(input)
-        pushShellEvent("notify", targetId, `${input.title ? `${input.title}: ` : ""}${input.text}`, input.tone ?? "info")
-      } else if (msg.kind === "confirm" && typeof msg.requestId === "string" && msg.options && typeof msg.options === "object") {
-        const opts = msg.options as { title: string; description?: string; confirmLabel?: string; cancelLabel?: string; destructive?: boolean }
-
-        void confirm(opts).then((confirmed) => {
-          pushShellEvent("confirm", targetId, opts.title, confirmed ? "confirmed" : "cancelled")
-          iframeRef.current?.contentWindow?.postMessage(
-            { babaBridge: 1, kind: "confirm-result", requestId: msg.requestId, confirmed },
-            window.location.origin
-          )
-        })
-      } else if (msg.kind === "open" && typeof msg.surface === "string") {
-        void open(msg.surface)
-      } else if (msg.kind === "go" && typeof msg.at === "string") {
-        go(msg.at)
-      }
-    }
-
-    window.addEventListener("message", onMessage)
-
-    return () => window.removeEventListener("message", onMessage)
-  }, [confirm, go, notify, open, pushShellEvent, syncInnerIframe, targetId])
-
-  const refreshTargetView = useCallback(() => {
-    if (!targetId) return
-    const path = `/_s/${targetId}${innerRoute === "/" ? "/" : innerRoute}`
+  const refreshView = useCallback(() => {
+    const path = isSupervised ? `/_s/${surface}${route === "/" ? "/" : route}` : `${address}${route === "/" ? "" : route}`
 
     void fetch(path, { headers: { accept: "application/json" } })
       .then((res) => (res.ok ? res.json() : undefined))
       .then((data) => {
-        if (data !== undefined) setTargetSnapshot(data)
+        if (data !== undefined) setSnapshot(data)
       })
       .catch(() => {})
-  }, [innerRoute, targetId])
+  }, [address, isSupervised, route, surface])
 
   useEffect(() => {
-    refreshTargetView()
-  }, [refreshTargetView, reloadSeq])
+    if (editing) refreshView()
+  }, [editing, refreshView])
 
   const scanTree = useCallback(() => {
-    if (!targetId) return
-    const next = inspectIframeTree(iframeRef.current)
+    const next = iframeEl ? inspectIframeTree(iframeEl) : inspectContainerTree(stageHostRef.current, zoom)
 
     if (!next.length) return
-    setFrameReady(true)
+    const sig = JSON.stringify(next)
 
-    const treeJson = JSON.stringify(next)
-
-    if (treeJson !== lastNodesSigRef.current) {
-      lastNodesSigRef.current = treeJson
+    if (sig !== lastNodesSigRef.current) {
+      lastNodesSigRef.current = sig
       setLiveNodes(next)
     }
-
-    const formula = deriveLayoutFormula(next)
-    const summary = summarizeTree(next)
-    const summaryJson = JSON.stringify(summary)
-    const signature = `${targetId}:${view?.viewport ?? "wide"}:${formula}:${summaryJson}:${treeJson.length}`
-
-    if (signature !== lastReportRef.current) {
-      lastReportRef.current = signature
-      void call("/", "report_tree", { formula, summaryJson, treeJson }, { quiet: true }).catch(() => {})
-    }
-  }, [call, targetId, view?.viewport])
+  }, [iframeEl, zoom])
 
   const scanTreeRef = useRef(scanTree)
 
   scanTreeRef.current = scanTree
 
   useEffect(() => {
-    setInnerRoute("/")
-    setFrameReady(false)
-    setLiveNodes([])
-    lastReportRef.current = ""
-    lastNodesSigRef.current = ""
-    if (!targetId) return
+    if (!editing) {
+      setPickMode(false)
+      setHoveredId(undefined)
 
+      return
+    }
+    lastNodesSigRef.current = ""
+    scanTreeRef.current()
     const timer = window.setInterval(() => scanTreeRef.current(), 750)
 
     return () => window.clearInterval(timer)
-  }, [targetId, reloadSeq])
+  }, [editing, iframeEl, route])
 
   const summary = useMemo(() => summarizeTree(liveNodes), [liveNodes])
   const formula = useMemo(() => deriveLayoutFormula(liveNodes), [liveNodes])
   const filteredNodes = useMemo(() => filterTree(liveNodes, treeFilter, treeQuery), [liveNodes, treeFilter, treeQuery])
-  const xrayNodes = useMemo(() => (view?.xray ? collectXrayNodes(liveNodes) : []), [liveNodes, view?.xray])
-  const targetHandles = useMemo(() => extractHandles(targetSnapshot), [targetSnapshot])
-  const targetFacts = useMemo(() => stripHandles(targetSnapshot), [targetSnapshot])
+  const xrayNodes = useMemo(() => (editing && xray ? collectXrayNodes(liveNodes) : []), [editing, liveNodes, xray])
+  const targetHandles = useMemo(() => extractHandles(snapshot), [snapshot])
+  const targetFacts = useMemo(() => stripHandles(snapshot), [snapshot])
 
-  if (!view) return null
-
-  const selectedNode = findInspectedNode(liveNodes, view.selectedNodeId)
-  const hoveredNode = findInspectedNode(liveNodes, hoveredId)
+  const selectedNode = editing ? findInspectedNode(liveNodes, selectedNodeId) : undefined
+  const hoveredNode = editing ? findInspectedNode(liveNodes, hoveredId) : undefined
   const highlighted = hoveredNode ?? selectedNode
 
-  const setPreview = (name: string, value: string) => void call("/", "set_preview", { name, value })
-  const selectNode = (nodeId: string) => void call("/", "select_node", { nodeId }, { quiet: true })
-
-  const handleCreate = async () => {
-    setCreateError(undefined)
-    const answer = await call("/", "create", { name: newName.trim(), description: newDesc.trim() }, { quiet: true })
-
-    if (answer.outcome === "refused") {
-      setCreateError(answer.reason)
-
-      return
-    }
-    setCreateOpen(false)
-    setNewName("")
-    setNewDesc("")
-  }
-
-  const handleDelete = async () => {
-    if (!targetInfo) return
-    const ok = await confirm({
-      title: targetInfo.local ? `Delete "${targetInfo.id}"?` : `Unregister "${targetInfo.id}"?`,
-      description: targetInfo.local
-        ? `Removes "${targetInfo.id}" from baba.json and deletes ${targetInfo.source} from disk.`
-        : `Removes "${targetInfo.id}" from baba.json. External files at ${targetInfo.source} are kept.`,
-      confirmLabel: targetInfo.local ? "Delete surface" : "Unregister",
-      destructive: true,
-    })
-
-    if (!ok) return
-    await call("/", "delete", { name: targetInfo.id })
+  const pushEvent = (kind: ShellEventEntry["kind"], detail: string, outcome?: string) => {
+    setEvents((cur) => [{ id: Date.now() + Math.random(), kind, source: surface, detail, ...(outcome && { outcome }) }, ...cur].slice(0, 20))
   }
 
   const triggerToast = (tone: "info" | "success" | "warning" | "error", withLink = false) => {
-    const label = targetInfo?.id ?? "author"
     const text =
       tone === "error"
-        ? `Refused action preview on ${label}`
+        ? `Refused action preview on ${surface}`
         : tone === "warning"
-          ? `Narrow viewport check on ${label}`
+          ? `Narrow viewport check on ${surface}`
           : tone === "success"
-            ? `Verified ${label} (${summary.custom} custom components)`
-            : `Live shell toast while inspecting ${label}`
+            ? `Verified ${surface} (${summary.custom} custom components)`
+            : `Live shell toast while inspecting ${surface}`
 
-    notify({ title: `Shell ${tone}`, text, tone, from: label, ...(withLink && { at: address }) })
-    pushShellEvent("notify", "author", text, tone)
+    notify({ title: `Shell ${tone}`, text, tone, from: surface, ...(withLink && { at: address }) })
+    pushEvent("notify", text, tone)
   }
 
   const triggerConfirm = async (destructive: boolean) => {
-    const label = targetInfo?.id ?? "surface"
-    const title = destructive ? `Delete ${label} item?` : `Confirm action on ${label}?`
+    const title = destructive ? `Delete ${surface} item?` : `Confirm action on ${surface}?`
     const ok = await confirm({
       title,
       description: destructive
-        ? "Shell-owned destructive confirmation dialog rendered at the Shell root above the iframe."
+        ? "Shell-owned destructive confirmation dialog rendered at the Shell root above the surface."
         : "Shell-owned confirmation dialog rendered at the Shell root; shell shortcuts pause while open.",
       confirmLabel: destructive ? "Delete" : "Confirm",
       destructive,
     })
 
-    pushShellEvent("confirm", "author", title, ok ? "confirmed" : "cancelled")
-    notify({ text: `Confirm returned: ${ok ? "true" : "false"}`, tone: ok ? "success" : "info", from: "author" })
+    pushEvent("confirm", title, ok ? "confirmed" : "cancelled")
+    notify({ text: `Confirm returned: ${ok ? "true" : "false"}`, tone: ok ? "success" : "info", from: surface })
   }
 
   const triggerCustomModal = () => {
-    pushShellEvent("modal", "author", "Custom shell modal opened", "open")
+    pushEvent("modal", "Custom shell modal opened", "open")
     modal({
-      title: `${targetInfo?.id ?? "Surface"} · Bird's-Eye Summary`,
+      title: `${label} · Bird's-Eye Summary`,
       description: "Live shell-owned modal rendered at the Shell root above all tabs.",
       render: (close) => (
         <div className="flex flex-col gap-3">
           <div className="rounded-md border bg-muted/40 p-2.5 font-mono text-meta">
-            <div>surface: {targetInfo?.id ?? "none"}</div>
+            <div>surface: {surface}</div>
             <div>layout: {formula}</div>
-            <div>viewport: {view.viewport}</div>
+            <div>viewport: {viewport}</div>
             <div>custom components: {summary.customNames.join(", ") || "none"}</div>
           </div>
           <div className="flex justify-end">
@@ -542,25 +450,23 @@ export default function Author() {
           </div>
         </div>
       ),
-      onClose: () => pushShellEvent("modal", "author", "Custom shell modal closed", "closed"),
+      onClose: () => pushEvent("modal", "Custom shell modal closed", "closed"),
     })
   }
 
-  const events = localEvents.length ? localEvents : (view.shellEvents ?? [])
-  const presetPx = VIEWPORT_WIDTH_PX[view.viewport]
+  const presetPx = VIEWPORT_WIDTH_PX[viewport]
   const scaledOuterWidth = presetPx !== undefined ? Math.round(presetPx * zoom) : undefined
   const scaleInvPct = `${100 / zoom}%`
 
-  const toolkitIsland = (
+  const toolkitIsland = editing ? (
     <aside
-      aria-label="Author toolkit"
+      aria-label="Edit mode toolkit"
       style={{ width: narrowPane ? "min(88vw, 340px)" : `${toolkitWidth}px` }}
       className={cn(
         "relative flex min-h-0 shrink-0 flex-col overflow-hidden rounded-xl border border-border/80 bg-popover/95 shadow-md ring-1 ring-foreground/[0.04] backdrop-blur-md",
         narrowPane && "h-full shadow-xl"
       )}
     >
-      {/* Left-edge drag handle for resizing the floating toolkit island on wide viewports. */}
       {!narrowPane && (
         <div
           role="separator"
@@ -571,63 +477,38 @@ export default function Author() {
         />
       )}
 
-      {/* Toolkit top row: target surface picker + create / delete / copy / collapse. */}
+      {/* Toolkit top row: surface identity + copy URI + delete surface + collapse + exit edit mode. */}
       <div className="flex shrink-0 items-center gap-1 border-b border-border/70 px-2.5 py-2">
-        {targets.length > 0 ? (
-          <Select value={targetInfo?.id ?? ""} onValueChange={(next) => void call("/", "select_target", { target: next })}>
-            <SelectTrigger size="sm" className="min-w-0 flex-1">
-              <SelectValue placeholder="Pick surface" />
-            </SelectTrigger>
-            <SelectContent>
-              {targets.map((t) => (
-                <SelectItem key={t.id} value={t.id}>
-                  {t.id}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        ) : (
-          <span className="min-w-0 flex-1 truncate px-1 text-body font-medium text-foreground">Author</span>
-        )}
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          tip="New surface"
-          disabled={Boolean(view.busy)}
-          onClick={() => {
-            setCreateError(undefined)
-            setCreateOpen(true)
-          }}
-        >
-          <PlusIcon />
-        </Button>
-        {targetInfo && (
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            tip={targetInfo.local ? `Delete ${targetInfo.id}` : `Unregister ${targetInfo.id}`}
-            disabled={Boolean(view.busy)}
-            onClick={() => void handleDelete()}
-          >
+        <div className="flex min-w-0 flex-1 items-center gap-1.5 pl-0.5">
+          <span className="truncate text-body font-medium text-foreground">{label}</span>
+          <Badge variant="secondary" className="shrink-0 text-badge">
+            Edit
+          </Badge>
+        </div>
+        <Header.Copy uri={`${address}${route === "/" ? "" : route}`} />
+        {onDeleteSurface && (
+          <Button variant="ghost" size="icon-sm" tip={`Delete ${surface}`} onClick={onDeleteSurface}>
             <Trash2Icon />
           </Button>
         )}
-        <Header.Copy uri={targetInfo ? `/${targetInfo.id}${innerRoute === "/" ? "" : innerRoute}` : address} />
         <Button variant="ghost" size="icon-sm" tip="Hide toolkit" onClick={() => setToolkitOpen(false)}>
           <PanelRightCloseIcon />
         </Button>
+        <Button variant="ghost" size="icon-sm" tip="Exit edit mode" onClick={onExitEdit}>
+          <XIcon />
+        </Button>
       </div>
 
-      {/* Toolkit toolbar: inspection tools, color mode, viewport preset, sidebar side, and zoom scale. */}
+      {/* Toolkit toolbar: X-Ray, Pick, Reload, Color mode, Viewport width, Sidebar side, Zoom scale. */}
       <div className="flex shrink-0 flex-col gap-1.5 border-b border-border/70 bg-foreground/[0.02] px-2.5 py-2">
         <div className="flex items-center justify-between gap-1">
           <div className="flex items-center gap-0.5">
             <Button
-              variant={view.xray ? "secondary" : "ghost"}
+              variant={xray ? "secondary" : "ghost"}
               size="icon-sm"
-              tip={view.xray ? "Hide bird's-eye X-Ray outlines" : "Show bird's-eye X-Ray layout outlines"}
-              aria-pressed={view.xray}
-              onClick={() => setPreview("xray", String(!view.xray))}
+              tip={xray ? "Hide bird's-eye X-Ray outlines" : "Show bird's-eye X-Ray layout outlines"}
+              aria-pressed={xray}
+              onClick={() => setXray((was) => !was)}
             >
               <ScanIcon />
             </Button>
@@ -640,12 +521,9 @@ export default function Author() {
             >
               <CrosshairIcon />
             </Button>
-            <Button variant="ghost" size="icon-sm" tip="Reload live surface" onClick={() => setReloadSeq((n) => n + 1)}>
-              <RefreshCwIcon />
-            </Button>
-            {targetInfo && (
-              <Button variant="ghost" size="icon-sm" tip={`Open ${targetInfo.id} in its own tab`} onClick={() => void open(targetInfo.id)}>
-                <ExternalLinkIcon />
+            {onReload && (
+              <Button variant="ghost" size="icon-sm" tip="Reload live surface" onClick={onReload}>
+                <RefreshCwIcon />
               </Button>
             )}
           </div>
@@ -656,8 +534,8 @@ export default function Author() {
               { id: "light", label: "Light mode", icon: <SunIcon aria-hidden /> },
               { id: "dark", label: "Dark mode", icon: <MoonIcon aria-hidden /> },
             ]}
-            value={view.previewMode}
-            set={(m) => setPreview("previewMode", m as PreviewMode)}
+            value={previewMode}
+            set={(m) => setPreviewMode(m as PreviewMode)}
           />
         </div>
 
@@ -669,8 +547,8 @@ export default function Author() {
               { id: "medium", label: "Docked (720px)", icon: <TabletIcon aria-hidden /> },
               { id: "wide", label: "Full width", icon: <MonitorIcon aria-hidden /> },
             ]}
-            value={view.viewport}
-            set={(v) => setPreview("viewport", v)}
+            value={viewport}
+            set={(v) => setViewport(v as ViewportSize)}
           />
           <Header.Segments
             label="Preview sidebar side"
@@ -678,8 +556,8 @@ export default function Author() {
               { id: "left", label: "Sidebar left", icon: <PanelLeftIcon aria-hidden /> },
               { id: "right", label: "Sidebar right", icon: <PanelRightIcon aria-hidden /> },
             ]}
-            value={view.side}
-            set={(s) => setPreview("side", s)}
+            value={effectiveSide}
+            set={(s) => setSideOverride(s as "left" | "right")}
           />
           <div className="flex items-center gap-0.5 rounded-md border border-border/70 bg-background/70 p-0.5">
             <ZoomInIcon aria-hidden className="mx-1 size-3 text-muted-foreground" />
@@ -704,16 +582,16 @@ export default function Author() {
       {/* Toolkit inspector tabs: Structure (live Fiber tree), Surface (handles + facts), Shell (notifications + modals). */}
       <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
         <Sidebar.Tabs
-          label="Author toolkit tabs"
-          value={view.panelTab}
-          onChange={(next) => setPreview("panelTab", next as PanelTab)}
+          label="Edit mode inspector tabs"
+          value={panelTab}
+          onChange={(next) => setPanelTab(next as PanelTab)}
           tabs={[
             { id: "structure", label: "Structure", icon: <LayersIcon aria-hidden />, badge: summary.custom || undefined },
             { id: "surface", label: "Surface", icon: <Code2Icon aria-hidden />, badge: targetHandles.length || undefined },
             { id: "shell", label: "Shell", icon: <BellIcon aria-hidden />, badge: events.length || undefined },
           ]}
         >
-          {view.panelTab === "structure" && (
+          {panelTab === "structure" && (
             <div className="flex min-h-0 flex-1 flex-col">
               <div className="flex shrink-0 flex-col gap-1.5 border-b border-border/70 p-2.5">
                 <div className="rounded-md bg-foreground/[0.04] px-2 py-1 font-mono text-badge text-foreground">{formula}</div>
@@ -743,15 +621,13 @@ export default function Author() {
                   <TreeBranch
                     nodes={filteredNodes}
                     depth={0}
-                    selectedId={view.selectedNodeId}
+                    selectedId={selectedNodeId}
                     hoveredId={hoveredId}
-                    onSelect={selectNode}
+                    onSelect={setSelectedNodeId}
                     onHover={setHoveredId}
                   />
                 ) : (
-                  <div className="p-3 text-meta text-muted-foreground">
-                    {targetInfo ? `Inspecting ${targetInfo.id}…` : "Create or select a surface to inspect its component tree."}
-                  </div>
+                  <div className="p-3 text-meta text-muted-foreground">Inspecting {surface}…</div>
                 )}
               </div>
 
@@ -786,27 +662,22 @@ export default function Author() {
             </div>
           )}
 
-          {view.panelTab === "surface" && (
+          {panelTab === "surface" && (
             <div className="flex flex-col">
-              {targetInfo && (
-                <Sidebar.Section title="Package">
-                  <div className="flex flex-col gap-1 text-meta">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="truncate font-mono text-badge text-foreground">{targetInfo.source}</span>
-                      <Badge variant="outline" className="shrink-0 text-badge">
-                        {targetInfo.local ? "local" : "external"}
-                      </Badge>
-                    </div>
-                    <div className="font-mono text-badge text-muted-foreground">route: {innerRoute}</div>
-                    {targetInfo.description && <p className="pt-0.5 leading-relaxed text-muted-foreground">{targetInfo.description}</p>}
+              <Sidebar.Section title="Surface">
+                <div className="flex flex-col gap-1 text-meta">
+                  <div className="font-mono text-badge text-foreground">
+                    {address}
+                    {route === "/" ? "" : route}
                   </div>
-                </Sidebar.Section>
-              )}
+                  {description && <p className="pt-0.5 leading-relaxed text-muted-foreground">{description}</p>}
+                </div>
+              </Sidebar.Section>
 
               <Sidebar.Section
                 title={`Offered Handles (${targetHandles.length})`}
                 action={
-                  <Button variant="ghost" size="icon-xs" tip="Refresh live view" onClick={refreshTargetView}>
+                  <Button variant="ghost" size="icon-xs" tip="Refresh live view" onClick={refreshView}>
                     <RefreshCwIcon />
                   </Button>
                 }
@@ -824,7 +695,7 @@ export default function Author() {
                     ))}
                   </div>
                 ) : (
-                  <p className="text-meta text-muted-foreground">No handles offered at {innerRoute}.</p>
+                  <p className="text-meta text-muted-foreground">No handles offered at {route}.</p>
                 )}
               </Sidebar.Section>
 
@@ -836,7 +707,7 @@ export default function Author() {
             </div>
           )}
 
-          {view.panelTab === "shell" && (
+          {panelTab === "shell" && (
             <div className="flex flex-col">
               <Sidebar.Section title="Notifications Preview">
                 <div className="grid grid-cols-2 gap-1.5">
@@ -886,7 +757,7 @@ export default function Author() {
                     ))}
                   </div>
                 ) : (
-                  <p className="text-meta text-muted-foreground">Trigger a notification or modal above, or interact with the live surface, to inspect shell behavior.</p>
+                  <p className="text-meta text-muted-foreground">Trigger a notification or modal above to inspect shell behavior.</p>
                 )}
               </Sidebar.Section>
             </div>
@@ -894,215 +765,143 @@ export default function Author() {
         </Sidebar.Tabs>
       </div>
     </aside>
-  )
+  ) : null
 
   return (
-    <div ref={shellRef} style={DOT_MATTE} className="relative flex min-h-0 min-w-0 flex-1 gap-3 overflow-hidden bg-sidebar/70 p-3">
-      {/* Left island: zoomed-out live surface viewport stage (no header). */}
-      <section aria-label="Surface preview island" className="relative flex min-h-0 min-w-0 flex-1 items-center justify-center overflow-hidden">
-        {!targetInfo ? (
-          <div className="flex size-full items-center justify-center rounded-xl border border-dashed border-border/80 bg-background/80 shadow-xs">
-            <Content.Empty>
-              <div className="flex flex-col items-center gap-3">
-                <p>
-                  No project surfaces declared in <code className="font-mono">baba.json</code> yet.
-                </p>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={() => {
-                    setCreateError(undefined)
-                    setCreateOpen(true)
-                  }}
-                >
-                  <PlusIcon />
-                  New surface
-                </Button>
-              </div>
-            </Content.Empty>
-          </div>
-        ) : (
+    <div
+      ref={shellRef}
+      style={editing ? DOT_MATTE : undefined}
+      className={cn("relative flex min-h-0 min-w-0 flex-1 overflow-hidden", editing ? "gap-3 bg-sidebar/70 p-3" : "flex-col")}
+    >
+      {/* Left island (or full-bleed surface when not in Edit Mode): stable tree position prevents iframe remount. */}
+      <div className={cn("relative flex min-h-0 min-w-0 flex-1 overflow-hidden", editing ? "items-center justify-center" : "flex-col")}>
+        <div
+          style={editing && scaledOuterWidth !== undefined ? { width: `${scaledOuterWidth}px` } : undefined}
+          className={cn(
+            "relative flex min-h-0 min-w-0 flex-col overflow-hidden",
+            editing
+              ? cn(
+                  "h-full max-w-full rounded-xl border border-border/80 bg-background shadow-md ring-1 ring-foreground/[0.04] transition-[width] duration-150 motion-reduce:transition-none",
+                  scaledOuterWidth === undefined && "w-full"
+                )
+              : "flex-1"
+          )}
+        >
           <div
-            style={scaledOuterWidth !== undefined ? { width: `${scaledOuterWidth}px` } : undefined}
-            className={cn(
-              "relative h-full max-w-full overflow-hidden rounded-xl border border-border/80 bg-background shadow-md ring-1 ring-foreground/[0.04] transition-[width] duration-150 motion-reduce:transition-none",
-              scaledOuterWidth === undefined && "w-full"
-            )}
+            ref={stageHostRef}
+            style={
+              editing
+                ? {
+                    width: presetPx !== undefined ? `${presetPx}px` : scaleInvPct,
+                    height: scaleInvPct,
+                    transform: `scale(${zoom})`,
+                    transformOrigin: "top left",
+                  }
+                : undefined
+            }
+            className={cn("relative flex min-h-0 min-w-0 flex-col", !editing && "flex-1")}
           >
-            {/* Scaled viewport layer: iframe + X-Ray / pick / selection overlays share exact unscaled coordinates. */}
-            <div
-              style={{
-                width: presetPx !== undefined ? `${presetPx}px` : scaleInvPct,
-                height: scaleInvPct,
-                transform: `scale(${zoom})`,
-                transformOrigin: "top left",
-              }}
-              className="relative"
-            >
-              <iframe
-                key={`${targetInfo.id}:${reloadSeq}`}
-                ref={iframeRef}
-                src={targetInfo.url}
-                title={`Live preview: ${targetInfo.id}`}
-                onLoad={() => {
-                  syncInnerIframe()
-                  window.setTimeout(() => {
-                    setFrameReady(true)
-                    scanTreeRef.current()
-                  }, 120)
+            {children}
+
+            {editing &&
+              xray &&
+              xrayNodes.map((node) =>
+                node.rect ? (
+                  <div
+                    key={`xray-${node.id}`}
+                    aria-hidden
+                    className={cn("pointer-events-none absolute z-10 border border-dashed", KIND_BADGE[node.kind].border)}
+                    style={{
+                      left: node.rect.x,
+                      top: node.rect.y,
+                      width: node.rect.width,
+                      height: node.rect.height,
+                    }}
+                  >
+                    <span className={cn("inline-block rounded-br px-1 py-0 font-mono text-badge leading-4", KIND_BADGE[node.kind].cls)}>
+                      {node.name}
+                    </span>
+                  </div>
+                ) : null
+              )}
+
+            {editing && pickMode && (
+              <div
+                className="absolute inset-0 z-30 cursor-crosshair"
+                onMouseMove={(e) => {
+                  const rect = e.currentTarget.getBoundingClientRect()
+                  const hit = pickNodeAtPoint(liveNodes, (e.clientX - rect.left) / zoom, (e.clientY - rect.top) / zoom)
+
+                  setHoveredId(hit?.id)
                 }}
-                className={cn(
-                  "size-full border-0 bg-background transition-opacity duration-100 motion-reduce:transition-none",
-                  frameReady ? "opacity-100" : "opacity-0"
-                )}
+                onMouseLeave={() => setHoveredId(undefined)}
+                onClick={(e) => {
+                  const rect = e.currentTarget.getBoundingClientRect()
+                  const hit = pickNodeAtPoint(liveNodes, (e.clientX - rect.left) / zoom, (e.clientY - rect.top) / zoom)
+
+                  if (hit) {
+                    setSelectedNodeId(hit.id)
+                    setPanelTab("structure")
+                  }
+                  setPickMode(false)
+                }}
               />
+            )}
 
-              {view.xray &&
-                xrayNodes.map((node) =>
-                  node.rect ? (
-                    <div
-                      key={`xray-${node.id}`}
-                      aria-hidden
-                      className={cn("pointer-events-none absolute z-10 border border-dashed", KIND_BADGE[node.kind].border)}
-                      style={{
-                        left: node.rect.x,
-                        top: node.rect.y,
-                        width: node.rect.width,
-                        height: node.rect.height,
-                      }}
-                    >
-                      <span className={cn("inline-block rounded-br px-1 py-0 font-mono text-badge leading-4", KIND_BADGE[node.kind].cls)}>
-                        {node.name}
-                      </span>
-                    </div>
-                  ) : null
-                )}
+            {editing && highlighted?.rect && (
+              <div
+                aria-hidden
+                className="pointer-events-none absolute z-20 rounded-xs border-2 border-primary bg-primary/10 transition-all duration-75"
+                style={{
+                  left: highlighted.rect.x,
+                  top: highlighted.rect.y,
+                  width: highlighted.rect.width,
+                  height: highlighted.rect.height,
+                }}
+              >
+                <span className="absolute -top-5 left-0 rounded-xs bg-primary px-1.5 py-0.5 font-mono text-badge whitespace-nowrap text-primary-foreground shadow-xs">
+                  {highlighted.name} · {highlighted.rect.width}×{highlighted.rect.height}
+                </span>
+              </div>
+            )}
+          </div>
 
-              {pickMode && (
-                <div
-                  className="absolute inset-0 z-30 cursor-crosshair"
-                  onMouseMove={(e) => {
-                    const rect = e.currentTarget.getBoundingClientRect()
-                    const hit = pickNodeAtPoint(liveNodes, (e.clientX - rect.left) / zoom, (e.clientY - rect.top) / zoom)
-
-                    setHoveredId(hit?.id)
-                  }}
-                  onMouseLeave={() => setHoveredId(undefined)}
-                  onClick={(e) => {
-                    const rect = e.currentTarget.getBoundingClientRect()
-                    const hit = pickNodeAtPoint(liveNodes, (e.clientX - rect.left) / zoom, (e.clientY - rect.top) / zoom)
-
-                    if (hit) {
-                      selectNode(hit.id)
-                      setPreview("panelTab", "structure")
-                    }
-                    setPickMode(false)
-                  }}
-                />
-              )}
-
-              {highlighted?.rect && (
-                <div
-                  aria-hidden
-                  className="pointer-events-none absolute z-20 rounded-xs border-2 border-primary bg-primary/10 transition-all duration-75"
-                  style={{
-                    left: highlighted.rect.x,
-                    top: highlighted.rect.y,
-                    width: highlighted.rect.width,
-                    height: highlighted.rect.height,
-                  }}
-                >
-                  <span className="absolute -top-5 left-0 rounded-xs bg-primary px-1.5 py-0.5 font-mono text-badge whitespace-nowrap text-primary-foreground shadow-xs">
-                    {highlighted.name} · {highlighted.rect.width}×{highlighted.rect.height}
-                  </span>
-                </div>
-              )}
-            </div>
-
-            {/* Subtle floating canvas badge showing active target route, viewport width, and zoom. */}
+          {editing && (
             <div className="pointer-events-none absolute bottom-2.5 left-2.5 z-20 flex items-center gap-1.5 rounded-full border border-border/70 bg-popover/85 px-2.5 py-0.5 font-mono text-badge text-muted-foreground shadow-xs backdrop-blur-sm">
               <span className="font-medium text-foreground">
-                /{targetInfo.id}
-                {innerRoute === "/" ? "" : innerRoute}
+                {address}
+                {route === "/" ? "" : route}
               </span>
               <span>·</span>
               <span>{presetPx !== undefined ? `${presetPx}px` : "full"}</span>
               <span>·</span>
               <span>{Math.round(zoom * 100)}%</span>
             </div>
-          </div>
-        )}
+          )}
+        </div>
 
-        {/* Floating reopen trigger when the right toolkit island is hidden. */}
-        {!toolkitOpen && (
-          <div className="absolute top-0 right-0 z-30">
-            <Toolbar.Floating label="Open toolkit">
-              <Button variant="ghost" size="icon-sm" tip="Show Author toolkit" onClick={() => setToolkitOpen(true)}>
+        {editing && !toolkitOpen && (
+          <div className="absolute top-0 right-0 z-30 flex items-center gap-1">
+            <Toolbar.Floating label="Edit mode controls">
+              <Button variant="ghost" size="icon-sm" tip="Show Edit Mode toolkit" onClick={() => setToolkitOpen(true)}>
                 <PanelRightOpenIcon />
+              </Button>
+              <Button variant="ghost" size="icon-sm" tip="Exit edit mode" onClick={onExitEdit}>
+                <XIcon />
               </Button>
             </Toolbar.Floating>
           </div>
         )}
-      </section>
+      </div>
 
-      {/* Right island: docked floating toolkit on wide panes, overlay drawer on narrow panes. */}
-      {toolkitOpen && !narrowPane && toolkitIsland}
-      {toolkitOpen && narrowPane && (
+      {editing && toolkitOpen && !narrowPane && toolkitIsland}
+      {editing && toolkitOpen && narrowPane && (
         <div className="absolute inset-0 z-40 flex justify-end bg-black/25 p-3 backdrop-blur-[1px]" onClick={() => setToolkitOpen(false)}>
           <div className="h-full" onClick={(e) => e.stopPropagation()}>
             {toolkitIsland}
           </div>
         </div>
       )}
-
-      <Dialog open={createOpen} onOpenChange={setCreateOpen}>
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>New surface</DialogTitle>
-            <DialogDescription>Scaffolds a standalone surface package under .baba/surfaces/ and registers it in baba.json.</DialogDescription>
-          </DialogHeader>
-          <form
-            className="flex flex-col gap-3"
-            onSubmit={(e) => {
-              e.preventDefault()
-              void handleCreate()
-            }}
-          >
-            <label className="flex flex-col gap-1">
-              <span className="text-meta font-medium text-foreground">Name (kebab-case)</span>
-              <Input
-                autoFocus
-                value={newName}
-                onChange={(e) => setNewName(e.target.value)}
-                placeholder="e.g. review-queue"
-                className="font-mono"
-              />
-            </label>
-            <label className="flex flex-col gap-1">
-              <span className="text-meta font-medium text-foreground">Description</span>
-              <Textarea
-                rows={2}
-                value={newDesc}
-                onChange={(e) => setNewDesc(e.target.value)}
-                placeholder="What it does. Use when ..."
-              />
-            </label>
-            {createError && (
-              <p role="alert" className="text-meta text-destructive">
-                {createError}
-              </p>
-            )}
-            <DialogFooter>
-              <Button type="button" variant="outline" onClick={() => setCreateOpen(false)}>
-                Cancel
-              </Button>
-              <Button type="submit" disabled={!newName.trim() || Boolean(view.busy)}>
-                Create surface
-              </Button>
-            </DialogFooter>
-          </form>
-        </DialogContent>
-      </Dialog>
     </div>
   )
 }

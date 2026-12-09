@@ -55,6 +55,8 @@ export type ExternalBridgeOptions = {
 export function createExternalBridge(options: ExternalBridgeOptions): {
   surfaces: Record<string, AnySurface>
   proxy: DoorProxy
+  registerSurface: (spec: ResolvedSurface) => AnySurface
+  unregisterSurface: (name: string) => Promise<void>
 } {
   const views = new Map<string, Map<string, View>>()
   const pushers = new Map<string, Set<(event: { kind: "sync"; rev: number }) => void>>()
@@ -112,12 +114,10 @@ export function createExternalBridge(options: ExternalBridgeOptions): {
 
   const adapted: Record<string, AnySurface> = {}
 
-  for (const spec of options.surfaces) {
-    if (!spec.serve?.length || spec.broken) continue
-
+  const makeAdapter = (spec: ResolvedSurface): AnySurface => {
     const name = spec.name
 
-    adapted[name] = surface<{ rev: number }, { kind: "sync"; rev: number }, { kind: "watch" }>({
+    return surface<{ rev: number }, { kind: "sync"; rev: number }, { kind: "watch" }>({
       description: spec.description,
       init: () => ({ rev: 0 }),
       restore: () => ({ rev: 0 }),
@@ -157,6 +157,28 @@ export function createExternalBridge(options: ExternalBridgeOptions): {
       },
       failed: () => ({ kind: "sync", rev: rev++ }),
     }) as AnySurface
+  }
+
+  for (const spec of options.surfaces) {
+    if (!spec.serve?.length || spec.broken) continue
+    adapted[spec.name] = makeAdapter(spec)
+  }
+
+  const registerSurface = (spec: ResolvedSurface): AnySurface => {
+    supervisor.register(spec)
+    const adapter = makeAdapter(spec)
+
+    adapted[spec.name] = adapter
+    emitAll("supervisor", supervisor.allStatus())
+
+    return adapter
+  }
+
+  const unregisterSurface = async (name: string): Promise<void> => {
+    await supervisor.unregister(name)
+    delete adapted[name]
+    views.delete(name)
+    emitAll("supervisor", supervisor.allStatus())
   }
 
   const proxy: DoorProxy = {
@@ -283,5 +305,5 @@ export function createExternalBridge(options: ExternalBridgeOptions): {
     },
   }
 
-  return { surfaces: adapted, proxy }
+  return { surfaces: adapted, proxy, registerSurface, unregisterSurface }
 }
