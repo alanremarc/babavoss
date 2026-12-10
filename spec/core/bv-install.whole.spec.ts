@@ -1,7 +1,7 @@
 // The standalone client and root door, exercised with isolated machine, bin and state directories: where an install keeps its state, bin and words.
 import { notesRoot } from "../support/notes.ts"
 import { spawnSync } from "node:child_process"
-import { copyFileSync, mkdtempSync, readFileSync, realpathSync, writeFileSync, mkdirSync, existsSync, readdirSync, readlinkSync, symlinkSync } from "node:fs"
+import { copyFileSync, mkdtempSync, readFileSync, writeFileSync, mkdirSync, existsSync, readdirSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { afterEach, expect, it } from "bun:test"
@@ -95,18 +95,6 @@ function installation(location = "project", configured = false) {
   return { root, home, project, bin, directory, env, run, open, state, word, close }
 }
 
-it("a person's agents install uses their home and configured bin", () => {
-  const s = installation("personal", true)
-
-  try {
-    expect(s.open().status).toBe(0)
-    expect(existsSync(join(s.home, ".baba/.state/sessions/S/open.json"))).toBe(true)
-    expect(s.run(s.word(), ["/"]).status).toBe(0)
-    expect(existsSync(join(s.bin, "bv"))).toBe(true)
-  } finally {
-    s.close()
-  }
-})
 it("a project's roots keep their home and words in the project", () => {
     const s = installation("project")
 
@@ -119,23 +107,6 @@ it("a project's roots keep their home and words in the project", () => {
       s.close()
     }
   })
-it("a root's door says when a later babavoss is out, after its answer", () => {
-  const s = installation()
-
-  s.env.BABAVOSS_LATEST = "99.0.0"
-  try {
-    const answer = s.open()
-
-    expect(answer.status).toBe(0)
-    expect(answer.stdout).toContain(`babavoss 99.0.0 is out`)
-    expect(answer.stdout).toContain(`in ${realpathSync(join(s.project, ".baba"))}`)
-    expect(answer.stdout.indexOf("notes.count")).toBeLessThan(answer.stdout.indexOf("babavoss 99.0.0"))
-    s.env.BABAVOSS_LATEST = ""
-    expect(s.open().stdout).not.toContain("is out")
-  } finally {
-    s.close()
-  }
-})
 it("opening and calling a project root leaves git clean", () => {
   const s = installation()
   const git = (args: string[]) => spawnSync("git", args, { cwd: s.project, encoding: "utf8" })
@@ -180,31 +151,6 @@ it("a project handle runs exactly as printed from the project root", () => {
 
     expect(called.status, called.stderr).toBe(0)
     expect(s.run(s.word(), ["/notes"]).stdout).toContain("Printed")
-  } finally {
-    s.close()
-  }
-})
-it("what an older release kept beside .baba/, as .babavoss/, is moved into it once, and its command's link, which led there, is made again", () => {
-  const s = installation()
-  const older = join(s.project, ".babavoss")
-
-  mkdirSync(join(older, "bin"), { recursive: true })
-  mkdirSync(join(older, "sessions/earlier"), { recursive: true })
-  writeFileSync(join(older, "sessions/earlier/kept.json"), "{}\n")
-  symlinkSync(join(older, "bin/bv"), join(older, "bin/demo"))
-  try {
-    const answer = s.open()
-
-    expect(answer.status, answer.stderr).toBe(0)
-    expect(answer.stdout).toContain("command: .baba/.state/bin/demo, from the project's directory;")
-    expect(existsSync(older)).toBe(false)
-    expect(readFileSync(join(s.state(), "sessions/earlier/kept.json"), "utf8")).toBe("{}\n")
-    expect(readlinkSync(join(s.state(), "bin/demo"))).toBe("bv")
-    expect(s.run(s.word(), ["/"]).status).toBe(0)
-    // Both there, as a session of the older release may have left: neither is touched.
-    mkdirSync(older)
-    expect(s.run(s.word(), ["/"]).status).toBe(0)
-    expect(readdirSync(older)).toEqual([])
   } finally {
     s.close()
   }

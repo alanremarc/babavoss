@@ -1,0 +1,188 @@
+/* Clean studio-table aesthetic for Canvas: calm warm matte backdrop, clean paper sheets with tight contact
+   shadows, background/foreground salience, and architectural drafting guides — harmonized for light and dark modes. */
+
+:scope {
+  /* Warm alabaster backdrop & clean paper stock (light mode) */
+  --wall-bg: color-mix(in oklch, var(--background) 94%, oklch(0.91 0.014 82));
+  --wall-dot: color-mix(in oklch, var(--foreground) 6%, transparent);
+  --paper-bg: color-mix(in oklch, var(--card) 98%, oklch(0.99 0.004 85));
+  --paper-edge: color-mix(in oklch, var(--foreground) 10%, transparent);
+  --paper-edge-focal: color-mix(in oklch, var(--foreground) 20%, transparent);
+  --paper-note-bg: color-mix(in oklch, var(--card) 86%, oklch(0.96 0.025 88));
+  --paper-frame-bg: color-mix(in oklch, var(--foreground) 1.8%, transparent);
+  --paper-frame-edge: color-mix(in oklch, var(--foreground) 12%, transparent);
+  --diff-mark: oklch(0.58 0.065 72);
+
+  /* Grounded flush contact shadows — sheets rest flat on the table until picked up */
+  --shadow-flush:
+    0 0.5px 1px color-mix(in oklch, oklch(0.25 0.01 70) 8%, transparent),
+    0 2px 6px -2px color-mix(in oklch, oklch(0.25 0.01 70) 7%, transparent);
+  --shadow-focal:
+    0 1px 2px color-mix(in oklch, oklch(0.25 0.01 70) 10%, transparent),
+    0 6px 16px -6px color-mix(in oklch, oklch(0.25 0.01 70) 11%, transparent);
+  --shadow-lift:
+    0 4px 10px -2px color-mix(in oklch, oklch(0.25 0.01 70) 12%, transparent),
+    0 16px 32px -10px color-mix(in oklch, oklch(0.25 0.01 70) 16%, transparent);
+
+  /* SketchUp-inspired architectural drafting pencil guides (light mode) */
+  --guide-x: oklch(0.56 0.16 24);
+  --guide-y: oklch(0.54 0.13 155);
+  --guide-center: oklch(0.55 0.13 255);
+  --guide-equal: oklch(0.62 0.14 70);
+}
+
+.dark :scope,
+:scope.dark {
+  /* Warm matte slate backdrop & soft charcoal paper stock (dark mode) */
+  --wall-bg: color-mix(in oklch, var(--background) 94%, oklch(0.22 0.008 75));
+  --wall-dot: color-mix(in oklch, var(--foreground) 5.5%, transparent);
+  --paper-bg: color-mix(in oklch, var(--card) 94%, oklch(0.28 0.006 75));
+  --paper-edge: color-mix(in oklch, var(--foreground) 10%, transparent);
+  --paper-edge-focal: color-mix(in oklch, var(--foreground) 22%, transparent);
+  --paper-note-bg: color-mix(in oklch, var(--card) 88%, oklch(0.32 0.018 82));
+  --paper-frame-bg: color-mix(in oklch, var(--foreground) 2%, transparent);
+  --paper-frame-edge: color-mix(in oklch, var(--foreground) 12%, transparent);
+  --diff-mark: oklch(0.68 0.06 75);
+
+  --shadow-flush:
+    0 0.5px 1px color-mix(in oklch, black 34%, transparent),
+    0 2px 7px -2px color-mix(in oklch, black 32%, transparent);
+  --shadow-focal:
+    0 1px 2px color-mix(in oklch, black 38%, transparent),
+    0 8px 20px -6px color-mix(in oklch, black 44%, transparent);
+  --shadow-lift:
+    0 6px 14px -2px color-mix(in oklch, black 42%, transparent),
+    0 20px 38px -10px color-mix(in oklch, black 55%, transparent);
+
+  /* SketchUp-inspired architectural drafting pencil guides (dark mode) */
+  --guide-x: oklch(0.70 0.15 24);
+  --guide-y: oklch(0.70 0.13 155);
+  --guide-center: oklch(0.72 0.13 255);
+  --guide-equal: oklch(0.76 0.13 72);
+}
+
+/* Matte studio plaster surface — completely free of cockpit vignettes, with whisper-fine organic grain */
+.wall-stage {
+  background-color: var(--wall-bg);
+}
+
+.wall-stage::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  opacity: 0.022;
+  background-image: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxNjAiIGhlaWdodD0iMTYwIj48ZmlsdGVyIGlkPSJuIj48ZmVUdXJidWxlbmNlIHR5cGU9ImZyYWN0YWxOb2lzZSIgYmFzZUZyZXF1ZW5jeT0iMC44NSIgbnVtT2N0YXZlcz0iMiIgc3RpdGNoVGlsZXM9InN0aXRjaCIvPjwvZmlsdGVyPjxyZWN0IHdpZHRoPSIxMDAlIiBoZWlnaHQ9IjEwMCUiIGZpbHRlcj0idXJsKCNuKSIvPjwvc3ZnPg==");
+}
+
+.dark .wall-stage::before {
+  opacity: 0.03;
+}
+
+/* Crisp paper sheet resting flush on the wall */
+.studio-sheet {
+  background-color: var(--paper-bg);
+  border: 1px solid var(--paper-edge);
+  box-shadow: var(--shadow-flush);
+  transition: box-shadow 150ms ease, opacity 150ms ease, border-color 150ms ease;
+}
+
+/* Warm tinted sticky note */
+.studio-note {
+  background-color: var(--paper-note-bg);
+  border: 1px solid var(--paper-edge);
+  box-shadow: var(--shadow-flush);
+  transition: box-shadow 150ms ease, opacity 150ms ease;
+}
+
+/* Quiet dashed grouping area */
+.studio-frame {
+  background-color: var(--paper-frame-bg);
+  border: 1px dashed var(--paper-frame-edge);
+}
+
+/* Focal plaque / mind-map hub */
+.studio-topic {
+  background-color: var(--paper-bg);
+  border: 1.5px solid var(--paper-edge-focal);
+  box-shadow: var(--shadow-focal);
+  transition: box-shadow 150ms ease, opacity 150ms ease;
+}
+
+/* Lightweight pill tag for mind-map leaves */
+.studio-pill {
+  background-color: var(--paper-bg);
+  border: 1px solid var(--paper-edge);
+  box-shadow: var(--shadow-flush);
+  transition: box-shadow 150ms ease, opacity 150ms ease;
+}
+
+/* Background salience: quietly recessed until hovered */
+.studio-bg {
+  opacity: 0.64;
+  box-shadow: 0 0.5px 1px color-mix(in oklch, black 10%, transparent);
+}
+
+.studio-bg:hover {
+  opacity: 0.96;
+}
+
+/* Foreground focal salience: stronger border & lift */
+.studio-fg {
+  border-color: var(--paper-edge-focal);
+  box-shadow: var(--shadow-focal);
+}
+
+/* Gently lifted while dragging */
+.studio-lifted {
+  box-shadow: var(--shadow-lift);
+}
+
+/* Interactive Gestalt <-> Feature spotlight dimming */
+.studio-dimmed {
+  opacity: 0.24;
+  transition: opacity 160ms ease;
+}
+
+.studio-dimmed:hover {
+  opacity: 0.78;
+}
+
+/* Pick-up / Loupe inspection sheet resting cleanly over the softened studio table */
+.studio-loupe-backdrop {
+  background-color: color-mix(in oklch, var(--wall-bg) 72%, transparent);
+  backdrop-filter: blur(4px);
+}
+
+.studio-loupe-sheet {
+  background-color: var(--paper-bg);
+  border: 1px solid var(--paper-edge-focal);
+  box-shadow: var(--shadow-lift);
+}
+
+/* Bookmarked line inside a unified/split diff sheet */
+.studio-diff-marked {
+  box-shadow: inset 2px 0 0 var(--diff-mark);
+  background-color: color-mix(in oklch, var(--diff-mark) 11%, transparent);
+}
+
+/* Canvas-owned widget scroll viewport: hide native scrollbars so scroll never shifts internal layout */
+.canvas-scroll-viewport {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.canvas-scroll-viewport::-webkit-scrollbar {
+  display: none;
+}
+
+/* Stylized overlay thumb drawn directly on the widget's right border edge */
+.canvas-scrollbar-thumb {
+  background-color: color-mix(in oklch, var(--foreground) 32%, transparent);
+}
+
+.group\/sb:hover .canvas-scrollbar-thumb,
+.canvas-scrollbar-thumb-active {
+  background-color: color-mix(in oklch, var(--foreground) 58%, transparent);
+}

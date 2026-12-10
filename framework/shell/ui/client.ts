@@ -1,8 +1,12 @@
-// The browser side of the door: the surface's paths are the URLs, GET reads, POST calls, the event stream tells of change.
-// The page proves nothing: the runtime admits a browser on this machine at its own address, so nothing here carries a secret.
-import type { Args, View } from "../../core/index.ts"
+// The browser side of the door: the surface's paths are the URLs, GET reads, POST calls, and the event stream tells of
+// changes, agent/person calls, health notices, and sleep.
+import type { Args, Noticed, SupervisedStatus, View } from "../../core/index.ts"
 
 export type Answer<V = View> = { outcome: "written"; view: V } | { outcome: "refused"; reason: string }
+export type Change = { version: number; jobs: string[] }
+export type CallEvent = { path: string; handle: string; args: Args; actor: string; refused?: string }
+export type Health = { text: string }
+export type SupervisorSnapshot = Record<string, SupervisedStatus>
 
 /** The view at `path`; throws with the door's reason when there is none. */
 export async function read<V = View>(path: string): Promise<V> {
@@ -14,7 +18,7 @@ export async function read<V = View>(path: string): Promise<V> {
   return result
 }
 
-/** A call at `path`: written with the view after it, or refused with the reason. A lost response is uncertain: read before retrying. */
+/** A call at `path`: written with the view after it, or refused with the reason. */
 export async function call<V = View>(path: string, handle: string, args: Args): Promise<Answer<V>> {
   const response = await fetch(path, {
     method: "POST",
@@ -25,49 +29,32 @@ export async function call<V = View>(path: string, handle: string, args: Args): 
 
   if (response.status !== 200 && response.status !== 409) throw new Error(((await response.json()) as { error?: string }).error ?? `could not call ${path}`)
 
-  return (await response.json()) as Answer<V>
+  const body = (await response.json()) as Answer<V> & { reason?: string }
+
+  return body.outcome === "written" ? { outcome: "written", view: body.view } : { outcome: "refused", reason: body.reason ?? "refused" }
 }
 
-export type Change = { version: number; jobs: string[] }
-/** What just happened, told once as it is heard: `at` the path it is about, `from` who says it, `by` who caused it where not the person. */
-export type Notice = { text: string; at?: string; from?: string; highlight?: true; by?: string }
+export type StreamListeners = {
+  onCall?: (event: CallEvent) => void
+  onHealth?: (health: Health) => void
+  onNotice?: (notice: Noticed) => void
+  onSupervisor?: (status: SupervisorSnapshot) => void
+}
 
 /**
- * The hooks' silence the agent was told of, while it lasts: `since` when the runtime found it, `ever` where a hook was heard
- * before, so they went quiet rather than were never heard.
- */
-export type Unheard = { ever: boolean; since: number }
-/**
- * Whose move it is in the session, and how many of the person's calls wait for the agent's next answer; `drivable` where
- * the page can start a turn; `harness` the session's harness, by its adapter's name, once a hook of it was heard; `unheard`
- * while its hooks are not heard.
- */
-export type Turn = { agent: "working" | "idle" | "unknown"; since: number; waiting: number; drivable: boolean; harness?: string; unheard?: Unheard }
-
-const VISIBLE_PING_MS = 30_000
-
-/**
- * Told on every change of the surface, of each notice, of the turn, and whether the stream is up, and if not, whether the
- * runtime went to sleep, which the page never wakes; the browser reconnects by itself. Returns stop.
+ * Told on every change of the surface, agent/person calls, health lines, and whether the stream is up or asleep.
+ * The open EventSource itself keeps the session runtime awake while connected. The browser reconnects by itself;
+ * returns stop.
  */
 export function changes(
   onChange: (change: Change) => void,
   onConnected?: (up: boolean, asleep?: boolean) => void,
-  onNotice?: (notice: Notice) => void,
-  onTurn?: (turn: Turn) => void
+  listen?: StreamListeners
 ): () => void {
   const source = new EventSource("/")
 
   let asleep = false
 
-  const keepAwake = () => {
-    if (source.readyState !== EventSource.OPEN || document.visibilityState !== "visible") return
-    void fetch("/_/visible", { method: "POST" }).catch(() => {})
-  }
-  const ping = setInterval(keepAwake, VISIBLE_PING_MS)
-
-  source.addEventListener("open", keepAwake)
-  document.addEventListener("visibilitychange", keepAwake)
   source.addEventListener("change", (event) => {
     asleep = false
     onChange(JSON.parse((event as MessageEvent<string>).data) as Change)
@@ -77,8 +64,10 @@ export function changes(
     asleep = true
     onConnected?.(false, true)
   })
-  source.addEventListener("notice", (event) => onNotice?.(JSON.parse((event as MessageEvent<string>).data) as Notice))
-  source.addEventListener("turn", (event) => onTurn?.(JSON.parse((event as MessageEvent<string>).data) as Turn))
+  source.addEventListener("call", (event) => listen?.onCall?.(JSON.parse((event as MessageEvent<string>).data) as CallEvent))
+  source.addEventListener("health", (event) => listen?.onHealth?.(JSON.parse((event as MessageEvent<string>).data) as Health))
+  source.addEventListener("notice", (event) => listen?.onNotice?.(JSON.parse((event as MessageEvent<string>).data) as Noticed))
+  source.addEventListener("supervisor", (event) => listen?.onSupervisor?.(JSON.parse((event as MessageEvent<string>).data) as SupervisorSnapshot))
   // The page's own code changed: only a fresh page has it.
   source.addEventListener("page", () => location.reload())
   source.onerror = () => {
@@ -89,8 +78,6 @@ export function changes(
   }
 
   return () => {
-    clearInterval(ping)
-    document.removeEventListener("visibilitychange", keepAwake)
     source.close()
   }
 }

@@ -1,10 +1,8 @@
 // What the page was served with, read once before it first draws: the door's boot island (core/runtime/door.ts), the
-// change the stream counts from, whose move it is, and the views the shell named for the page's path. So the first frame
-// is the shell whole, on the right tab, and often that tab's content too; the stream's first change says whether it still is.
+// change the stream counts from, and the views the shell named for the page's path.
 import { BOOT_ID } from "../../core/runtime/boot.ts"
-import type { Turn } from "./client.ts"
 
-export type Boot = { version?: number; turn?: Turn; views: Record<string, unknown> }
+export type Boot = { version?: number; views: Record<string, unknown> }
 
 /** The island's text as the page's state: nothing where there is none or it does not read. */
 export function parseBoot(text: string | null | undefined): Boot {
@@ -15,7 +13,6 @@ export function parseBoot(text: string | null | undefined): Boot {
 
     return {
       ...(typeof value.version === "number" && { version: value.version }),
-      ...(value.turn && typeof value.turn === "object" && { turn: value.turn }),
       views: value.views && typeof value.views === "object" ? value.views : {},
     }
   } catch {

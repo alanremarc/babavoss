@@ -7,11 +7,12 @@ import { join } from "node:path"
 import { setTimeout as sleep } from "node:timers/promises"
 import { afterEach, describe, expect, it } from "bun:test"
 import { defineRoot } from "../../framework/core/root.ts"
+import { agentNameOf } from "../../framework/core/session.ts"
 import { reach } from "../../framework/core/runtime/reach.ts"
 import { devMode, startRuntime, rootVersion, type RuntimeOptions } from "../../framework/core/runtime/runtime.ts"
 import { admitted, foreign } from "../../framework/core/runtime/door.ts"
 import { BOOT_ID, island } from "../../framework/core/runtime/boot.ts"
-import { ACTOR_HEADER, SERVICE_HEADER, STALE_HEADER, endpointFile, findService, type Endpoint } from "../../framework/core/runtime/service.ts"
+import { ACTOR_HEADER, GEN_HEADER, SERVICE_HEADER, STALE_HEADER, endpointFile, findService, type Endpoint } from "../../framework/core/runtime/service.ts"
 import { request as httpRequest, type IncomingMessage } from "node:http"
 import { readJsonFile } from "../../framework/core/state/json-file.ts"
 import { action, surface, view, type Update } from "../../framework/core/surface/index.ts"
@@ -120,7 +121,7 @@ describe("the door", () => {
 
     const written = await post("/", { handle: "bump", args: { by: 2 } })
 
-    expect([written.status, await written.json()]).toEqual([200, { outcome: "written", view: expect.objectContaining({ n: 2 }) }])
+    expect([written.status, await written.json()]).toEqual([200, { outcome: "written", gen: 2, view: expect.objectContaining({ n: 2 }) }])
 
     const refused = await post("/", { handle: "bump", args: { by: "2" } })
 
@@ -151,7 +152,9 @@ describe("the door", () => {
     const text = await page.text()
 
     expect([page.status, page.headers.get("content-type"), page.headers.get("set-cookie"), page.headers.get(SERVICE_HEADER)]).toEqual([200, "text/html", null, null])
-    expect(text).toContain(`<meta name="babavoss:root" content="p"><meta name="babavoss:version" content="1.0"><meta name="babavoss:session" content="S"></head>`)
+    expect(text).toContain(
+      `<meta name="babavoss:root" content="p"><meta name="babavoss:version" content="1.0"><meta name="babavoss:session" content="S"><meta name="babavoss:agent" content="${agentNameOf("S")}"></head>`
+    )
     expect([text.includes(endpoint.token), text.includes("%TOKEN%"), text.includes(BOOT_ID)]).toEqual([false, true, true])
     expect(text).not.toContain("babavoss:update")
     expect((await fetch(base + "/_/root.js")).headers.get("content-type")).toBe("text/javascript")
@@ -201,7 +204,7 @@ describe("the door", () => {
   it("refuses what the browser says another site started, but a navigation to the page itself, which changes and wakes nothing", async () => {
     const dir = scratch()
     let slept = false
-    const { base, get } = await started(dir, { strengths: { weak: 300, strong: 60_000, end: 100 }, exit: () => (slept = true) })
+    const { base, get } = await started(dir, { strengths: { weak: 300, strong: 60_000 }, exit: () => (slept = true) })
     const at = (path: string, site: string, mode: string, dest: string, more: RequestInit = {}) =>
       fetch(base + path, {
         ...more,
@@ -276,11 +279,11 @@ describe("the door", () => {
     const served = JSON.parse(new RegExp(`<script type="application/json" id="${BOOT_ID}">(.*?)</script>`).exec(text)![1]!)
 
     // The views the root names for the path, read as the person; one with nothing there is left for the page to ask.
-    expect(served).toEqual({ version: expect.any(Number), turn: expect.objectContaining({ agent: "unknown" }), views: { "/": { n: 3, person: true, bump: expect.anything(), later: expect.anything() }, "/n": { n: 3 } } })
+    expect(served).toEqual({ version: expect.any(Number), views: { "/": { n: 3, person: true, bump: expect.anything(), later: expect.anything() }, "/n": { n: 3 } } })
     expect(text.indexOf(BOOT_ID)).toBeLessThan(text.indexOf('<meta name="babavoss:root"'))
 
     const hostile = { "/": { said: "</script><script>alert(1)</script> <!-- & \u2028 $& $1" } }
-    const element = island({ version: 1, turn: null, views: hostile })
+    const element = island({ version: 1, views: hostile })
     const inner = element.slice(element.indexOf(">") + 1, -"</script>".length)
 
     expect([/[<>&\u2028]/.test(inner), JSON.parse(inner).views]).toEqual([false, hostile])
@@ -309,7 +312,6 @@ describe("the door", () => {
     }
 
     expect(await next()).toEqual({ event: "change", data: { version: 0, jobs: [] } })
-    expect(await next()).toEqual({ event: "turn", data: { agent: "unknown", since: expect.any(Number), waiting: 0, drivable: false } })
     await post("/", { handle: "later", args: {} }, { [ACTOR_HEADER]: "agent:s" })
     expect(await next()).toEqual({ event: "change", data: { version: 1, jobs: ["agent:s"] } })
     expect(await next()).toEqual({ event: "call", data: { path: "/", handle: "later", args: {}, actor: "agent:s" } })
@@ -451,8 +453,8 @@ describe("the two modes", () => {
     const headers = { accept: "text/plain", [SERVICE_HEADER]: endpoint.token }
     const base = `http://127.0.0.1:${runtime.port}`
     const read = async (path = "/") => (await fetch(`${base}${path}`, { headers })).text()
-    const call = async (handle: string) => {
-      const response = await fetch(`${base}/`, { method: "POST", body: JSON.stringify({ handle, args: {} }), headers })
+    const call = async (handle: string, gen = 1) => {
+      const response = await fetch(`${base}/`, { method: "POST", body: JSON.stringify({ handle, args: {}, gen }), headers })
 
       return { status: response.status, text: await response.text() }
     }
@@ -478,7 +480,7 @@ describe("the two modes", () => {
     it("runs the code it started with, and says the code changed: once to the agent, and as a fact of / until it restarts", async () => {
       const { runtime, read, edit, successors, ended } = await begun()
 
-      expect(await read("/?open")).toStartWith("h 1.0\nn: 0")
+      expect(await read("/?open")).toStartWith("h 1.0\ngen: 1\nn: 0")
       edit()
       // As the hooks ask it, with nothing else to tell: the line alone.
       await poll(() => read("/_/wait?seconds=0")).toBe("h: its code changed on disk; it runs once restarted: bv h restart")
@@ -583,7 +585,7 @@ describe("the two modes", () => {
 
       const page = await listen(base, endpoint.token)
 
-      await poll(() => page.heard).toEqual(["change", "turn"])
+      await poll(() => page.heard).toEqual(["change"])
       writeFileSync(join(src, "root.ts"), "// edited")
       await sleep(150)
       expect(page.heard).not.toContain("page")
@@ -630,72 +632,62 @@ it("reads the version from the package beside the root entry", () => {
   expect(rootVersion(entry)).toBe("3.0.0")
 })
 
-describe("the turn", () => {
-  /** The turns an open page is told, as they come. */
-  const turns = async (base: string, token: string) => {
-    const ctrl = new AbortController()
-    const response = await fetch(`${base}/`, { headers: { accept: "text/event-stream", [SERVICE_HEADER]: token }, signal: ctrl.signal })
-    const told: { agent: string; waiting: number; drivable: boolean }[] = []
-    const reader = response.body!.getReader()
-    let buffer = ""
+describe("generation compare-and-swap", () => {
+  it("enforces per-tab generation CAS over HTTP: requires gen on agent writes, never blocks the person, and feeds back diff + fresh gen on mismatch", async () => {
+    const { base, endpoint, post } = await started(scratch())
+    const text = { accept: "text/plain", [SERVICE_HEADER]: endpoint.token, [ACTOR_HEADER]: "agent:S" }
 
-    void (async () => {
-      try {
-        for (;;) {
-          const { done, value } = await reader.read()
+    // Initial read prints gen: 1 and sets the GEN_HEADER.
+    const r1 = await fetch(`${base}/`, { headers: text })
 
-          if (done) break
-          buffer += new TextDecoder().decode(value)
+    expect(r1.status).toBe(200)
+    expect(r1.headers.get(GEN_HEADER)).toBe("1")
+    expect(await r1.text()).toContain("gen: 1")
 
-          const blocks = buffer.split("\n\n")
+    // Unlocked agent write (no gen) succeeds immediately and advances to gen: 2.
+    const w1 = await fetch(`${base}/`, { method: "POST", headers: text, body: JSON.stringify({ handle: "bump", args: { by: "2" } }) })
 
-          buffer = blocks.pop()!
-          for (const block of blocks) if (block.startsWith("event: turn\n")) told.push(JSON.parse(/^data: (.*)$/m.exec(block)![1]!))
-        }
-      } catch {
-        // The stream was stopped.
-      }
-    })()
-    closers.push(async () => ctrl.abort())
+    expect(w1.status).toBe(200)
+    expect(w1.headers.get(GEN_HEADER)).toBe("2")
+    expect(await w1.text()).toBe("n: 0 → 2\ngen: 2")
 
-    return told
-  }
+    // Person write succeeds immediately without headers and advances gen to 3.
+    const personEdit = await post("/", { handle: "bump", args: { by: 3 } })
 
-  it("is told by the hooks, counts the person's calls the agent has not been told, and cannot be started from the page", async () => {
-    const { base, endpoint, get, post } = await started(scratch())
-    const text = { accept: "text/plain", [ACTOR_HEADER]: "agent:S" }
-    const hook = (word: string) => fetch(base + "/_/turn", { method: "POST", body: word, headers: { ...text, [SERVICE_HEADER]: endpoint.token } })
-    const told = await turns(base, endpoint.token)
-    const last = () => told.at(-1)
+    expect(personEdit.status).toBe(200)
+    expect(await personEdit.json()).toMatchObject({ outcome: "written", view: { n: 5 } })
 
-    await poll(last).toEqual({ agent: "unknown", since: expect.any(Number), waiting: 0, drivable: false })
-    await (await get("/?open", text)).text()
-    expect((await hook("started")).status).toBe(200)
-    await poll(last).toMatchObject({ agent: "working", waiting: 0 })
-    expect((await hook("ended")).status).toBe(200)
-    await poll(last).toMatchObject({ agent: "idle", waiting: 0 })
+    // Unlocked agent write succeeds and prepends the person's net diff in one turn (advancing to gen: 4).
+    const piggybacked = await fetch(`${base}/`, { method: "POST", headers: text, body: JSON.stringify({ handle: "bump", args: { by: "1" } }) })
 
-    // The person acts while the agent is idle: each call that changed / waits, and the agent's own calls do not.
-    await post("/", { handle: "bump", args: { by: 1 } })
-    await post("/", { handle: "bump", args: { by: 1 } })
-    await poll(last).toMatchObject({ agent: "idle", waiting: 2 })
-    await post("/", { handle: "bump", args: { by: 1 } }, { [ACTOR_HEADER]: "agent:S" })
-    expect(told.filter((turn) => turn.waiting === 3)).toEqual([])
+    expect(piggybacked.status).toBe(200)
+    expect(piggybacked.headers.get(GEN_HEADER)).toBe("4")
+    const piggyBody = await piggybacked.text()
 
-    // The next message starts the turn and the agent is told: nothing waits.
-    await hook("started")
-    await (await get("/_/wait?seconds=0", text)).text()
-    await poll(last).toMatchObject({ agent: "working", waiting: 0 })
-    await hook("gone")
-    await poll(last).toMatchObject({ agent: "unknown" })
-    expect((await hook("asleep")).status).toBe(400)
+    expect(piggyBody).toContain("changed by the person:")
+    expect(piggyBody).toContain("n: 2 → 5")
+    expect(piggyBody).toContain("n: 5 → 6")
+    expect(piggyBody).toContain("gen: 4")
 
-    // A harness that cannot be driven: ending the move from the page says why it cannot.
-    const ended = await post("/_/turn", { message: "take them up" })
+    // Person edits again (gen 5); agent write WITH stale gen: 4 is refused with 409, returning net diff + fresh view + current gen 5.
+    expect((await post("/", { handle: "bump", args: { by: 2 } })).status).toBe(200)
+    const stale = await fetch(`${base}/`, { method: "POST", headers: text, body: JSON.stringify({ handle: "bump", args: { by: "1" }, gen: 4 }) })
 
-    expect([ended.status, await ended.json()]).toEqual([200, { cannot: expect.stringContaining("send the agent a message") }])
-    expect((await post("/_/turn", {})).status).toBe(400)
-    expect((await fetch(base + "/_/turn", { method: "POST", body: "{}", headers: { "content-type": "application/json", origin: "http://evil.example" } })).status).toBe(403)
+    expect(stale.status).toBe(409)
+    expect(stale.headers.get(GEN_HEADER)).toBe("5")
+    const staleBody = await stale.text()
+
+    expect(staleBody).toContain("changed by the person:")
+    expect(staleBody).toContain("n: 6 → 8")
+    expect(staleBody).toContain("gen: 5")
+    expect(staleBody).toContain("stale generation for / (passed 4, current is 5)")
+
+    // Agent retries with matching gen: 5 and succeeds (gen: 6).
+    const w2 = await fetch(`${base}/`, { method: "POST", headers: text, body: JSON.stringify({ handle: "bump", args: { by: "1" }, gen: 5 }) })
+
+    expect(w2.status).toBe(200)
+    expect(w2.headers.get(GEN_HEADER)).toBe("6")
+    expect(await w2.text()).toBe("n: 8 → 9\ngen: 6")
   })
 })
 
@@ -707,9 +699,9 @@ describe("waking and sleeping", () => {
 
     return { now: () => at, pass: (ms: number) => (at += ms) }
   }
-  const asleep = async (dir: string, time = clock(), log: (line: string) => void = () => {}, endSleeps?: () => boolean) => {
+  const asleep = async (dir: string, time = clock(), log: (line: string) => void = () => {}) => {
     let slept = false
-    const up = await started(dir, { strengths: { weak: 5 * MIN, strong: 30 * MIN, end: MIN }, now: time.now, exit: () => (slept = true), log, endSleeps })
+    const up = await started(dir, { strengths: { weak: 5 * MIN, strong: 30 * MIN }, now: time.now, exit: () => (slept = true), log })
 
     return { ...up, ...time, slept: () => slept }
   }
@@ -722,9 +714,8 @@ describe("waking and sleeping", () => {
   const plain = (base: string, token: string, path: string, init: RequestInit = {}) =>
     fetch(base + path, { ...init, headers: { accept: "text/plain", [SERVICE_HEADER]: token, ...init.headers } }).then((r) => r.text())
 
-  it("sleeps once a weak wake is spent, telling the page that watches it, whose reads and stream keep it no longer", async () => {
+  it("sleeps once a weak wake is spent when no UI stream is connected, even with passive GET reads", async () => {
     const { base, endpoint, get, slept, pass } = await asleep(scratch())
-    const page = await listen(base, endpoint.token)
 
     await plain(base, endpoint.token, "/?open")
     for (let i = 0; i < 4; i++) {
@@ -732,60 +723,84 @@ describe("waking and sleeping", () => {
       await get("/")
       expect(await stays(slept)).toBe(true)
     }
-    // The page read all along, and its stream is open: the open alone kept it, five minutes.
     pass(MIN + 1)
     await poll(slept).toBe(true)
-    await poll(() => page.heard).toContain("asleep")
-    page.stop()
   })
-  it("stays up for the person's message, the agent's command and the person's action, and the session's end cuts it short", async () => {
-    for (const strong of ["message", "command", "action"] as const) {
-      const { base, endpoint, post, slept, pass } = await asleep(scratch(), undefined, undefined, () => true)
+  it("stays up for the agent's command and the person's action", async () => {
+    for (const strong of ["command", "action"] as const) {
+      const { base, endpoint, post, slept, pass } = await asleep(scratch())
 
-      if (strong === "message") await plain(base, endpoint.token, "/_/turn", { method: "POST", body: "started" })
       if (strong === "command") await plain(base, endpoint.token, "/")
       if (strong === "action") await post("/", { handle: "bump", args: { by: 1 } })
       // Past a weak wake by far, and short of a strong one.
       pass(29 * MIN)
       expect([strong, await stays(slept)]).toEqual([strong, true])
-      if (strong === "message") {
-        await plain(base, endpoint.token, "/_/turn", { method: "POST", body: "gone" })
-        expect(await stays(slept)).toBe(true)
-        pass(MIN + 1)
-      } else pass(MIN + 1)
+      pass(MIN + 1)
       await poll(slept).toBe(true)
     }
   })
-  it("stays awake for a visible page with a stream and sleeps after its last lease expires", async () => {
+  it("counts proxied /_s/<name>/* POST actions as strong person activity before proxying", async () => {
+    const dir = scratch()
+    const time = clock()
+    let slept = false
+    const proxy = {
+      async handleHttp(req: import("node:http").IncomingMessage, res: import("node:http").ServerResponse) {
+        if (!req.url?.startsWith("/_s/demo/")) return false
+        res.writeHead(200, { "content-type": "application/json" })
+        res.end(JSON.stringify({ ok: true }))
+
+        return true
+      },
+      beforeRead: async () => {},
+      isExternal: () => false,
+      callExternal: async () => ({ outcome: "refused" as const, reason: "unused" }),
+      afterShellCall: async () => {},
+      subscribe: () => () => {},
+      close: async () => {},
+    }
+    const up = await started(dir, {
+      strengths: { weak: 5 * MIN, strong: 30 * MIN },
+      now: time.now,
+      exit: () => void (slept = true),
+      proxy,
+    })
+
+    const res = await fetch(`${up.base}/_s/demo/action`, { method: "POST", body: "{}" })
+
+    expect(res.status).toBe(200)
+    time.pass(29 * MIN)
+    expect(await stays(() => slept)).toBe(true)
+    time.pass(MIN + 1)
+    await poll(() => slept).toBe(true)
+  })
+  it("stays awake indefinitely while any UI SSE stream is connected, then sleeps after disconnect grace expires", async () => {
     const lines: string[] = []
     const { base, endpoint, slept, pass } = await asleep(scratch(), clock(), (line) => lines.push(line))
     const page = await listen(base, endpoint.token)
-    const visible = (headers?: HeadersInit) => fetch(base + "/_/visible", { method: "POST", headers })
 
-    pass(4.5 * MIN)
-    expect((await visible({ "sec-fetch-site": "cross-site" })).status).toBe(403)
-    expect((await visible()).status).toBe(204)
-    pass(MIN)
+    // Even hours past both weak and strong deadlines, an open SSE stream keeps the runtime awake with zero polling.
+    pass(120 * MIN)
     expect(await stays(slept)).toBe(true)
-    expect((await visible()).status).toBe(204)
-    pass(MIN)
-    expect(await stays(slept)).toBe(true)
-    pass(MIN / 2 + 1)
-    await poll(slept).toBe(true)
-    await poll(() => page.heard).toContain("asleep")
-    expect(lines.join("\n")).toContain("sleeps (idle timeout); last activity: startup")
+
+    // Once the page disconnects, it keeps a 90s grace (so reloads never kill it), then sleeps cleanly.
     page.stop()
+    await sleep(40)
+    pass(MIN)
+    expect(await stays(slept)).toBe(true)
+    pass(MIN)
+    await poll(slept).toBe(true)
+    expect(lines.join("\n")).toContain("sleeps (idle timeout); last activity: startup")
   })
-  it("sleeps when asked, at once, and the next runtime has the state", async () => {
+  it("sleeps immediately when asked even with an open UI stream, telling the page, and the next runtime keeps state", async () => {
     const dir = scratch()
     const lines: string[] = []
     const { base, endpoint, post, slept } = await asleep(dir, clock(), (line) => lines.push(line))
     const page = await listen(base, endpoint.token)
 
-    expect((await fetch(base + "/_/visible", { method: "POST" })).status).toBe(204)
     await post("/", { handle: "bump", args: { by: 2 } })
     expect(await plain(base, endpoint.token, "/_/close", { method: "POST" })).toBe("p asleep; any call wakes it, its state kept")
     await poll(slept).toBe(true)
+    await poll(() => page.heard).toContain("asleep")
     expect(lines.join("\n")).toContain("sleeps (explicit sleep); last activity: person")
     page.stop()
 

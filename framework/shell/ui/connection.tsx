@@ -1,5 +1,4 @@
-// What the page says when it lost the runtime, said under the mark; and what stands over a tab's content without moving
-// it, the shell's alerts. The page is served whole, so a normal load says nothing of connecting; only a stream that was up and is lost
+// What the page says when it lost the runtime, and what stands over a tab's content without moving it, the shell's alerts. The page is served whole, so a normal load says nothing of connecting; only a stream that was up and is lost
 // for more than a moment says so, or one that never came up after a while. A runtime that went to sleep says so as it goes,
 // and the page says it at once: the agent wakes it, never the page, which finds it again once it is back.
 import { useEffect, useState, type ReactNode } from "react"
@@ -44,6 +43,23 @@ export function useSaid(state: Connected): string | undefined {
 export function Overlay({ children }: { children: ReactNode }) {
   return (
     <div className="pointer-events-none absolute inset-x-0 top-0 z-20 flex flex-col items-center gap-2 p-2 *:pointer-events-auto *:max-w-xl">{children}</div>
+  )
+}
+
+/** A runtime connection or health status banner shown over content when relevant. */
+export function StatusAlert({ text, dismiss }: { text: string; dismiss?: () => void }) {
+  return (
+    <Alert className="w-auto shadow-md">
+      <CircleAlertIcon />
+      <AlertTitle>{text}</AlertTitle>
+      {dismiss && (
+        <AlertAction>
+          <Button variant="ghost" size="icon" aria-label="Dismiss" onClick={dismiss}>
+            <XIcon />
+          </Button>
+        </AlertAction>
+      )}
+    </Alert>
   )
 }
 

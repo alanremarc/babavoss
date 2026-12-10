@@ -26,10 +26,12 @@ export const ACTOR_HEADER = "babavoss-actor"
 export const PROBE_HEADER = "babavoss-probe"
 /** The response header of a service that restarts for changed code without doing what it was asked: ask again, of the one in its place. */
 export const STALE_HEADER = "babavoss-stale"
-/** The request header naming one run of the word, one tool call of the agent's: what tells calls apart for the hooks' silence. */
-export const CALL_HEADER = "babavoss-call"
 /** The request header a client names a call it makes by, which the call carries: a program acting as the person finds its own by it. */
 export const CALL_ID_HEADER = "babavoss-call-id"
+/** The request/response header carrying a tab's optimistic-concurrency generation. */
+export const GEN_HEADER = "babavoss-gen"
+/** The response header carrying every open tab's generation map on a shell `/` read. */
+export const GENS_HEADER = "babavoss-gens"
 export const STARTUP_MS = 10_000
 export const REQUEST_MS = 30_000
 /**

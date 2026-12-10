@@ -1,8 +1,9 @@
 // The page's boot island: what a root's page is served with, so its first frame is whole (door.ts). Pure, for the page reads it too.
+
 /** The id of the page's boot island, `<script type="application/json" id="babavoss-boot">`. */
 export const BOOT_ID = "babavoss-boot"
-/** What the page is served with: the change its stream counts from, whose move it is, and views by their path, as the person reads them. */
-export type Boot = { version: number; turn: unknown; views: Record<string, unknown> }
+/** What the page is served with: the change its stream counts from, and views by their path. */
+export type Boot = { version: number; views: Record<string, unknown> }
 
 /**
  * The boot island: JSON in a script element that is never run. What a surface says may hold anything, so every character

@@ -15,9 +15,8 @@
     "noUnusedParameters": true,
     "noFallthroughCasesInSwitch": true,
     "noUncheckedIndexedAccess": true,
-    "jsx": "react-jsx",
-    "paths": { "@/*": ["./.baba/*"] }
+    "jsx": "react-jsx"
   },
-  "include": ["bin", "framework", "spec", ".baba/surfaces"],
+  "include": ["bin", "framework", "spec", ".agents/skills/*/surface"],
   "exclude": ["**/node_modules/**"]
 }

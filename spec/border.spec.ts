@@ -1,7 +1,6 @@
 // The border between the framework and a project's surfaces: the package exports only its entries, and nothing a project
-// keeps, here .baba/ and the template a new surface starts from, imports the framework by any other path. This repository's
-// own guide and design document reach some of the framework's internals, because their work is to show or run them; they
-// do it by a relative path into the checkout, which a project cannot take, and only to the files listed in INTERNALS.
+// keeps, here .baba/ and the template a new surface starts from, imports the framework by any other path. Any repository
+// surface that must reach a framework internal is allow-listed in INTERNALS with why.
 import { Glob } from "bun"
 import { existsSync, readFileSync } from "node:fs"
 import { dirname, join, relative, resolve } from "node:path"
@@ -11,11 +10,10 @@ const checkout = join(import.meta.dir, "..")
 
 /** What a project may import, each for whom: these and the package's package.json are all the package exports. */
 const ENTRIES = {
-  "./core/index.ts": "a surface's source and specs: surfaces, views, actions, stories, a harness",
-  "./core/config.ts": ".baba/baba.config.ts: the project's configuration",
-  "./kit/index.ts": "a page: the kit's primitives, cn and the theme",
+  "./core/index.ts": "a surface's source and specs: surfaces, views, actions, stories, discovery, supervision",
+  "./kit/index.ts": "a page: the kit's primitives, layouts, cn and the theme",
   "./shell/ui/index.tsx": "a page: its tab, its live views, the shell's services and the person's conventions",
-  "./shell/ui/styles.css": "the generated root's stylesheet: the shell's page in the kit's design language",
+  "./shell/ui/styles.css": "a page's stylesheet: the kit's design language",
 }
 
 /**
@@ -23,21 +21,7 @@ const ENTRIES = {
  * and why. It holds here because .baba/'s framework is this checkout; it is not part of what a project may import, and
  * the package does not export it.
  */
-const INTERNALS: Record<string, { why: string; files: string[] }> = {
-  guide: {
-    why: "the Design Guide shows the shell's real parts, drawn by the shell's own code, and its samples are views made on the page",
-    files: [
-      "core/surface/view.ts",
-      "shell/settings/src/settings.ts",
-      ...["actions.tsx", "bubbles.tsx", "client.ts", "closed.tsx", "commands.ts", "connection.tsx", "drawer.tsx", "gaze.ts", "home.ts", "home.tsx", "inputs.tsx"].map((f) => `shell/ui/${f}`),
-      ...["live.ts", "mark.tsx", "rail.ts", "rail.tsx", "tab.tsx", "tabs.tsx", "thread.ts", "turn.ts"].map((f) => `shell/ui/${f}`),
-    ],
-  },
-  design: {
-    why: "the design document plays the framework's real runtime and page, and its spec holds its words to the framework's own",
-    files: ["core/hook.ts", "core/runtime/service.ts", "core/runtime/turn.ts", "shell/ui/pointing.ts", "shell/ui/rail.ts"],
-  },
-}
+const INTERNALS: Record<string, { why: string; files: string[] }> = {}
 
 const exported = (JSON.parse(readFileSync(join(checkout, "package.json"), "utf8")) as { exports: Record<string, string> }).exports
 const SPECIFIER = /(?:\bfrom|\bimport)\s*\(?\s*["']([^"'\n]+)["']/g
@@ -45,12 +29,12 @@ const SPECIFIER = /(?:\bfrom|\bimport)\s*\(?\s*["']([^"'\n]+)["']/g
 /** Every module a file imports, by its specifier: an import, an export from, a dynamic import, a stylesheet's @import. */
 const imports = (file: string) => [...readFileSync(file, "utf8").matchAll(SPECIFIER)].map((m) => m[1]!)
 
-/** What a project keeps, from the checkout: its surfaces, its own files beside them, and the template. */
-const kept = () => [
-  ...new Glob(".baba/*.{ts,tsx,css}").scanSync({ cwd: checkout, dot: true }),
-  ...new Glob(".baba/surfaces/**/*.{ts,tsx,css}").scanSync({ cwd: checkout, dot: true }),
-  ...new Glob("template/**/*.{ts,tsx,css}").scanSync(checkout),
-]
+/** What a project keeps, from the checkout: its skill surfaces under .agents/skills and .claude/skills. */
+const kept = () =>
+  [
+    ...new Glob(".agents/skills/*/surface/**/*.{ts,tsx,css}").scanSync({ cwd: checkout, dot: true }),
+    ...new Glob(".claude/skills/*/surface/**/*.{ts,tsx,css}").scanSync({ cwd: checkout, dot: true }),
+  ].filter((file) => !file.includes("/node_modules/"))
 
 describe("the border", () => {
   test("the package exports its entries and nothing else", () => {
@@ -69,8 +53,9 @@ describe("the border", () => {
     const reached = new Set<string>()
 
     for (const file of kept()) {
-      const surface = /^\.baba\/surfaces\/([^/]+)\//.exec(file)?.[1]
-      const home = file.startsWith("template/") ? "template" : ".baba"
+      const skillMatch = /^\.(?:agents|claude)\/skills\/([^/]+)\/surface\//.exec(file)
+      const surface = skillMatch?.[1]
+      const home = file.split("/surface/")[0] + "/surface"
 
       for (const specifier of imports(join(checkout, file))) {
         if (specifier === "babavoss" || specifier.startsWith("babavoss/")) {

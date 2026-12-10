@@ -54,7 +54,7 @@ setInterval(() => {}, 60_000)
   }
   const settle = async (s: ReturnType<typeof setup>) => {
     s.open()
-    expect(s.run(["/", "add", "text=Pharmacy"]).status).toBe(0)
+    expect(s.run(["--gen", "1", "/", "add", "text=Pharmacy"]).status).toBe(0)
 
     const { pid } = s.endpoint()
 

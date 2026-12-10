@@ -19,10 +19,11 @@ import { dirname, join, resolve, sep } from "node:path"
 import { modelPorts, stateDir } from "../state/state.ts"
 import { run } from "../surface/run.ts"
 import type { RootDefinition } from "../root.ts"
+import { agentNameOf } from "../session.ts"
 import { later } from "../update.ts"
-import { door } from "./door.ts"
+import { door, type DoorProxy } from "./door.ts"
 import { DENIED_EXIT, Denied, lastPort, ownService } from "./service.ts"
-import { sleepsAtEnd, strengthsOf, wakeful, type Strength } from "./wake.ts"
+import { strengthsOf, wakeful, type Strength } from "./wake.ts"
 
 export type RuntimeOptions = {
   command?: string
@@ -36,8 +37,8 @@ export type RuntimeOptions = {
   watch?: string[]
   /** Directories of code the runtime runs although it did not load it, as a surface whose code did not load: a change there is changed code. */
   code?: string[]
-  /** Whether the session's end puts it to sleep; default: as the person's settings say (wake.ts). */
-  endSleeps?: () => boolean
+  /** Dynamic check for changed code outside `require.cache`, e.g. surfaces added or removed under `.baba/surfaces/`. */
+  codeChanged?: () => string | undefined
   /** Dev mode: changed code restarts the runtime at once, cutting what runs. Default: normal mode, unless BABAVOSS_DEV says. */
   dev?: boolean
   /** The time, where not the machine's; for specs, which move it on in place of waiting. */
@@ -50,6 +51,8 @@ export type RuntimeOptions = {
   exit?: (code?: number) => void
   /** Wakes a fresh process in this one's place, as it was woken; called once this one let go of the session, as it restarts. */
   successor?: () => void
+  /** Optional supervisor proxy for process-isolated surfaces. */
+  proxy?: DoorProxy
   /** The latest release, asked once as the runtime starts: the page says so, quietly, while it is later than the version running. */
   latest?: () => Promise<string | undefined>
 }
@@ -186,7 +189,7 @@ export async function startRuntime(
   const now = options.now ?? Date.now
   const lookMs = options.lookMs ?? LOOK_MS
   const reloadMs = options.reloadMs ?? RELOAD_MS
-  const wake = wakeful({ ...strengthsOf(options.env), ...options.strengths }, now(), options.endSleeps ?? (() => sleepsAtEnd(options.env)))
+  const wake = wakeful({ ...strengthsOf(options.env), ...options.strengths }, now())
   let looking: ReturnType<typeof setInterval> | undefined
   let closing: Promise<void> | undefined
   // The lock is let go within CLOSE_MS of the decision, whatever refuses to close: it must not outlive the service. The
@@ -270,11 +273,11 @@ export async function startRuntime(
     if (!existsSync(dir)) {
       return end(`state directory ${dir} removed`)
     }
-    if (now() >= wake.until && running.active() === 0) return end(wake.state.last.signal === "gone" ? "session ended" : "idle timeout")
+    if (now() >= wake.until && running.active() === 0 && entrance.clients() === 0) return end("idle timeout")
     if (stale) return
     loaded(entry, code)
 
-    const file = changedFile(code) ?? heard
+    const file = changedFile(code) ?? heard ?? options.codeChanged?.()
 
     if (!file) return void (due = undefined)
     if (!dev) return changed(file)
@@ -310,7 +313,7 @@ export async function startRuntime(
     if (!dev) return undefined
     loaded(entry, code)
 
-    const file = changedFile(code) ?? heard
+    const file = changedFile(code) ?? heard ?? options.codeChanged?.()
 
     // The door answers that it is asked again, and then ends this runtime.
     if (file && existsSync(entry)) return leave(`its code changed (${file}) and it restarted`)
@@ -322,6 +325,7 @@ export async function startRuntime(
     root: root.name,
     version,
     session,
+    agent: agentNameOf(session),
     get update() {
       return released && later(released, version) ? released : undefined
     },
@@ -336,6 +340,7 @@ export async function startRuntime(
   const entrance = door(running, {
     identity: owner.identity,
     ui: root.ui,
+    ...(options.proxy && { proxy: options.proxy }),
     ...(root.boot && { boot: root.boot }),
     woken: (signal) => wake.signal(signal, now()),
     end,

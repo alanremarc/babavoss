@@ -1,6 +1,6 @@
 # Changelog
 
-What each version of babavoss changed, newest first. A release is the tag vX.Y.Z of this repository; a project's `.baba/` names one. Versions follow semantic versioning and are set by hand, in `package.json`, in the commit that makes the change. An agent reads this after taking a release, from the version its surfaces ran on up, to adapt them.
+What each version of babavoss changed, newest first. A release is the tag `vX.Y.Z` of this repository; each skill's `surface/package.json` pins one. Versions follow semantic versioning and are set by hand, in `package.json`, in the commit that makes the change. An agent reads this after taking a release, from the version its surfaces ran on up, to adapt them.
 
 ## Adapting across several releases
 
@@ -9,7 +9,138 @@ Read every section from the version the surfaces ran on up, then write to the ne
 - **Who decides is never in a surface.** 0.71.0 said to write in `how` that a decision is the person's, and to keep `attention`; 0.72.0 removed `attention`, and 0.76.0 says a surface's words never say who decides or when to act. Write neither: baba's words have the agent raise such a decision in the conversation. What waits on the person is told by a highlight, the notice of the update that made it wait.
 - **A `kind` changes how an input is shown and printed, never what is admitted.** Admission checks the base type, `choices` and `range` alone. Declare `{ type: "string", kind: "line" }` on a text input and keep your own check that it is not empty; drop only the checks that `choices` and `range` now make.
 
-Then run `bun check` and the specs in `.baba/`, and restart the shell.
+Then run `bun test` in each skill's `surface/` package, open it with `baba open <name>`, and restart the shell if running.
+
+## 0.88.0
+
+**Breaking architectural release: skill-native surfaces, evergreen host, zero hooks, pull-based diffs, opt-in `--gen` locks, 2-layer kit layouts, and Edit Mode.**
+
+### Summary of changes since 0.87.1
+
+- **Skill-native discovery & evergreen host (replaces `.baba/` and hooks):** Harness hooks (`SessionStart`, `PreInvocation`, `PostToolUse`, `Stop`), `baba init`, `baba sync`, `baba provision`, `.baba/baba.config.ts`, `.baba/harnesses.json`, `.baba/.root/`, `.baba/surfaces/`, and `babavoss/core/config.ts` are **removed**. Every UI-capable skill bundles a standalone `surface/` Bun package beside its `SKILL.md` under `.agents/skills/<name>/`, `.claude/skills/<name>/`, `~/.agents/skills/<name>/`, or `~/.claude/skills/<name>/` (project overrides global; any external path also opens on the fly via `baba open <path>`). The evergreen CLI (`baba` / `bunx babavoss`) discovers skills lazily, installs missing dependencies on first launch, supervises each surface in its own isolated OS process with its own pinned `babavoss` SDK, and reverse-proxies HTTP/SSE/UI under `/_s/<name>/*`. All runtime state lives under `~/.baba/` so repositories stay git-clean.
+- **Pull-based diffs & opt-in `--gen N` locks:** Hooks, push notices, and turn/owner locks are gone. Reading `/` or `/<name>` pulls only the net diff of non-agent changes (`changed by the person:` / `changed by the surface:`). Unlocked action calls (`baba /<name> ACTION ...`) succeed immediately and prepend any pending non-agent diff plus the new `gen: N`, saving a turn. Passing `--gen N` guards destructive or overwrite writes — refusing with `409`, the net diff, refreshed view (including supervised sub-routes), and current `gen` if state drifted. `-e` scripts auto-track `gen` after `read()`.
+- **Singleton tabs & agent acknowledgement:** Supervised skill surfaces run as singletons per skill. The person can open any discovered skill from the top rail's `+` launcher (`⌘P`) — person-opened tabs show a subtle dashed outline (`unacknowledged: true` in `/`) until the agent runs `baba open <name>`, which registers acknowledgement and focuses the tab.
+- **Northern agent identities:** Every session deterministically hashes to a two-word Northern name (e.g. `Jorunn Icebound`), printed as `agent: <Name>` by `baba open`, exposed on `/`, shown in the browser footer and `document.title`. Skills instruct the agent to introduce itself by that name on first use so the person can match concurrent chats to their Baba Voss windows.
+- **Zero built-in surfaces, Settings modal, and Edit Mode:** The shell ships with zero built-in surfaces (old built-in Settings/Lab/Design/Guide/Activity/Archive surfaces and `/activity` are removed). Settings is a compact shell modal opened from the right-edge gear icon (Mode, Neutral/Absolutely/Ocean + 2D OKLCH Dynamic pad with Wash moods & Surprise dice, Text size slider, Sidebar side, Motion; rail is always top). Right-clicking any tab opens **Edit Mode** (persisted per tab in `sessionStorage`, zero iframe remount) with three tabs: **Overview** (`useInspector()` ports), **Layouts** (live L1/L2 hierarchy + interactive kit layout gallery modal), and **Checks** (live `story()` narrative from `bun test`).
+- **Keep-alive while UI is open:** The runtime stays awake indefinitely while any browser SSE stream is connected, counts proxied `POST /_s/<name>/*` actions as strong person activity, and multiplexes one Shell SSE stream to all iframes over `postMessage`.
+- **2-layer Kit Layout System & SDK:** Replaced `WorkbenchSidebar` and `workbenchSidebarRow` with namespaced Level 1 (`Frame.Split`, `Frame.Sheet`, `Frame.Canvas`) and Level 2 (`Sidebar.*`, `Content.*`, `Header.*`, `Toolbar.*`) layouts, plus `usePref()`, `createStore()`, and `useInspector()`. `useConventions()` returns `{ mode, motion, scale, side }` (`rail` removed); `useShell()` returns `{ open, go, notify, confirm, appearance }` (`modal` removed). Framework-level `past`/`undo` is removed.
+- **Declarative Canvas v2 & Files skills:** HTML canvases (`canvases/*.html`) are removed in favor of declarative spatial boards (`*.canvas.json` v2 mounting composable React view trees + custom `canvases/views/*.tsx`). A read-only `files` skill explorer is bundled in `.agents/skills/files/`.
+
+---
+
+### Migrating an existing 0.87.1 `.baba/` project to 0.88.0 (Agent Playbook)
+
+Follow these steps in order to migrate a repository currently running on `0.87.1` (with `.baba/` and harness hooks) to `0.88.0`.
+
+#### 1. Stop any running 0.87.1 runtime and upgrade the `baba` CLI & skill
+
+```sh
+# Put any running 0.87.1 runtime to sleep first (ignore if already asleep):
+bun run --cwd .baba baba sleep 2>/dev/null || true
+```
+
+- Ensure the host CLI is `babavoss@0.88.0` (either global `bun install -g github:alanremarc/babavoss#v0.88.0`, or invoke on demand via `bunx github:alanremarc/babavoss#v0.88.0`).
+- Replace the old `baba` skill folder(s) (`.agents/skills/baba/` and `.claude/skills/baba/`) with the `skill/` directory from `v0.88.0` (`SKILL.md` + `references/{author,layouts,primitives,surface}.md`). Delete obsolete `making-surfaces.md` if present.
+
+#### 2. Remove all Baba Voss harness hooks (hooks are gone)
+
+Inspect these files if they exist in the repository and remove **only** the Baba Voss entries (leave any non-Baba hooks or sandbox settings intact):
+
+- **Claude Code:** `.claude/settings.json` and `.claude/settings.local.json` — remove any `SessionStart`, `UserPromptSubmit`, `PostToolUse`, or `Stop` hook entries that invoke `baba`, `bv`, or `.baba/`.
+- **Codex:** `.codex/hooks.json` — remove any `"babavoss"` / `.baba/` hook entries (keep `.codex/config.toml` loopback sandbox rules if present).
+- **Antigravity:** `.agents/hooks.json` — remove the `"babavoss"` hook entries (`SessionStart`, `PreInvocation`, `Stop`).
+
+#### 3. Move every surface from `.baba/surfaces/<name>/` into an Agent Skill
+
+For each custom surface directory `<name>` that existed under `.baba/surfaces/<name>/`:
+
+1. Create `.agents/skills/<name>/` (and if the project uses Claude Code, symlink `.claude/skills/<name> -> ../../.agents/skills/<name>`).
+2. Move your surface source into `.agents/skills/<name>/surface/`:
+   ```text
+   .agents/skills/<name>/
+   ├── SKILL.md
+   └── surface/
+       ├── package.json
+       ├── src/
+       │   ├── surface.ts          # moved from .baba/surfaces/<name>/src/surface.ts (plus any helper files)
+       │   └── serve.ts            # new 4-line standalone process entrypoint
+       ├── ui/
+       │   ├── index.tsx           # moved from .baba/surfaces/<name>/ui/index.tsx
+       │   └── styles.css          # optional: surface-only CSS (do NOT import from index.tsx)
+       └── spec/
+           └── surface.spec.ts     # moved from .baba/surfaces/<name>/spec/
+   ```
+   *(You can also run `baba new <name>` first to generate the skeleton, then copy your `src/`, `ui/`, and `spec/` files into it.)*
+3. Write `.agents/skills/<name>/SKILL.md` describing **when** to use the skill and requiring `baba open <name>`:
+   ```markdown
+   ---
+   name: <name>
+   description: <one-sentence description of what this surface is for and when to use it>
+   ---
+
+   # <Title>
+
+   Always run `baba open <name>` first to open this skill's live Baba Voss surface (or acknowledge it if the person already opened its tab). Introduce yourself on first use by the Northern `agent:` name printed by `baba open` so the person can match this chat to their Baba Voss window.
+
+   ```bash
+   baba open <name>
+   baba /<name>
+   ```
+   ```
+4. Write `.agents/skills/<name>/surface/package.json` (copy any extra third-party dependencies your surface used from the old `.baba/package.json`):
+   ```json
+   {
+     "name": "<name>",
+     "version": "0.1.0",
+     "private": true,
+     "type": "module",
+     "dependencies": {
+       "babavoss": "github:alanremarc/babavoss#v0.88.0"
+     },
+     "baba": {
+       "description": "<short description shown on / and in the launcher>",
+       "icon": "<lucide icon name, e.g. layout-template, folder-tree, box>",
+       "serve": "bun src/serve.ts"
+     }
+   }
+   ```
+5. Create `.agents/skills/<name>/surface/src/serve.ts`:
+   ```ts
+   import { serveSurface } from "babavoss/core/index.ts"
+   import page from "./surface.ts"
+
+   await serveSurface(page, { ui: new URL("../ui", import.meta.url) })
+   ```
+   Delete any old `ui/main.tsx` or `ui/index.html` copied from 0.87 templates — `serveSurface()` mounts `ui/index.tsx` automatically via `mountSurface()`.
+
+#### 4. Adapt surface code to 0.88.0 APIs
+
+Check each migrated surface for these breaking changes:
+
+- **Project directory resolution:** Each surface process runs with its own `surface/` as cwd and receives the active repo path in `process.env.BABAVOSS_PROJECT_DIR`. Replace any relative `..` / `process.cwd()` project path lookups in `src/surface.ts` with `process.env.BABAVOSS_PROJECT_DIR ?? process.cwd()`.
+- **Allowed SDK imports only:** Import exclusively from `babavoss/core/index.ts`, `babavoss/kit/index.ts`, `babavoss/shell/ui/index.tsx`, and `babavoss/shell/ui/styles.css`. Remove any `babavoss/core/config.ts` imports.
+- **Layout & hook renames:**
+  - Replace `WorkbenchSidebar` / `workbenchSidebarRow` with `Frame.Split` + `Sidebar.Tree` / `Sidebar.List` / `Sidebar.Item` (see `skill/references/layouts.md`).
+  - Remove `useConventions().rail` (rail is always top).
+  - Replace `useShell().modal(...)` with `useShell().confirm(...)` or kit `<Dialog>`.
+  - Remove any `past`/`undo` logic or `attention` fields.
+  - Ensure `view(model, "/")` returns a `title: string` (used as the live tab label) and `ui/index.tsx` exports `export const icon = <...Icon aria-hidden />` and `export default function Page()`.
+  - Optionally add 1–2 focal `useInspector(...)` calls (see `skill/references/author.md`) so the surface exposes live diagnostics and controls in Edit Mode.
+- **Built-in surfaces you no longer maintain:** If `.baba/surfaces/` only contained copies of old built-in `settings`, `lab`, `design`, or `guide` surfaces, drop them — Settings is now a shell modal, and layout previews live in Edit Mode's **Layouts** gallery. If you used `canvas` or want `files`, copy `.agents/skills/canvas/` and `.agents/skills/files/` from `v0.88.0` (and convert any tracked `canvases/*.html` files to declarative `*.canvas.json` v2 boards, or remove stale drafts).
+
+#### 5. Delete `.baba/` and verify
+
+1. Once every custom surface has been moved and checked, delete the legacy `.baba/` directory from the repository (runtime state now lives in `~/.baba/`).
+2. Inside each migrated `.agents/skills/<name>/surface/`, install dependencies and run its specs:
+   ```sh
+   cd .agents/skills/<name>/surface && bun install && bun test
+   ```
+3. From the project root, open each surface and verify it boots cleanly:
+   ```sh
+   baba open <name>
+   baba /<name>
+   ```
+   Confirm `baba open` prints `agent: <Northern Name>` and `page: http://127.0.0.1:<port>`, and confirm `git status` is clean of any runtime state files.
 
 ## 0.87.1
 

@@ -1,0 +1,239 @@
+// Process supervisor & serveSurface() end-to-end specs: lazy spawn, strict IFF handshake + /_/health verification,
+// bad-handshake rejection, crash detection & restart, cross-platform macOS/Linux stdin-EOF parent-death guard,
+// SSE change/notice forwarding, and reverse-proxying `/_s/<name>/*`.
+import { afterEach, expect, test } from "bun:test"
+import { spawn } from "node:child_process"
+import { createServer } from "node:http"
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
+import { fileURLToPath } from "node:url"
+import { createSupervisor, verifyHandshake, type ResolvedSurface, type Supervisor, type SupervisorEvent } from "../../framework/core/index.ts"
+import { poll } from "../support/poll.ts"
+
+const coreIndex = fileURLToPath(new URL("../../framework/core/index.ts", import.meta.url))
+const dirs: string[] = []
+const supervisors: Supervisor[] = []
+
+const makeDir = (prefix: string) => {
+  const dir = realpathSync(mkdtempSync(join(tmpdir(), prefix)))
+
+  dirs.push(dir)
+
+  return dir
+}
+
+const makeCounterPackage = (root: string, name = "counter"): ResolvedSurface => {
+  const dir = join(root, name)
+
+  mkdirSync(join(dir, "src"), { recursive: true })
+  writeFileSync(
+    join(dir, "src/serve.ts"),
+    `import { action, detail, serveSurface, surface, view } from ${JSON.stringify(coreIndex)}
+
+type Model = { count: number; note: string }
+const bump = action({
+  name: "bump",
+  description: "increment counter",
+  subject: {},
+  inputs: { by: "number" },
+  update: (m: Model, { by }) => ({
+    model: { ...m, count: m.count + by },
+    notices: [{ text: \`bumped by \${by}\`, at: "/" }],
+  }),
+})
+const pages = view([bump], {
+  "/": (m: Model) => ({
+    title: "Counter",
+    count: m.count,
+    secret: detail(m.note),
+    bump: bump.bind({}),
+  }),
+})
+const s = surface<Model, { kind: "none" }, never>({
+  description: "A counter surface. Use when counting.",
+  init: () => ({ count: 0, note: "hidden-detail" }),
+  update: (m, msg) => (msg.kind === "call" ? pages.update(m, msg) : { model: m }),
+  view: pages.view,
+  run: async () => {},
+  failed: () => ({ kind: "none" }),
+})
+await serveSurface(s)
+`
+  )
+
+  return {
+    name,
+    source: `./${name}`,
+    dir,
+    description: "A counter surface. Use when counting.",
+    serve: [process.execPath, "src/serve.ts"],
+  }
+}
+
+afterEach(async () => {
+  for (const sup of supervisors.splice(0)) await sup.stopAll()
+  for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true })
+})
+
+test("verifyHandshake enforces version 1, exact token, and loopback URL", () => {
+  expect(verifyHandshake("not json", "tok")).toMatchObject({ error: expect.stringContaining("invalid handshake JSON") })
+  expect(verifyHandshake(JSON.stringify({ baba: 2, token: "tok", url: "http://127.0.0.1:4000" }), "tok")).toMatchObject({
+    error: expect.stringContaining("unsupported handshake version"),
+  })
+  expect(verifyHandshake(JSON.stringify({ baba: 1, token: "wrong", url: "http://127.0.0.1:4000" }), "tok")).toMatchObject({
+    error: "handshake token mismatch",
+  })
+  expect(verifyHandshake(JSON.stringify({ baba: 1, token: "tok", url: "https://evil.example:4000" }), "tok")).toMatchObject({
+    error: expect.stringContaining("loopback"),
+  })
+  expect(
+    verifyHandshake(JSON.stringify({ baba: 1, token: "tok", url: "http://127.0.0.1:4000/", description: "ok", capabilities: ["http"] }), "tok")
+  ).toEqual({
+    ok: { baba: 1, token: "tok", url: "http://127.0.0.1:4000", description: "ok", capabilities: ["http"] },
+  })
+})
+
+test("supervisor spawns lazily, verifies handshake + health, reads/calls/persists across restart, and forwards SSE events", async () => {
+  const root = makeDir("baba-sup-")
+  const stateDir = join(root, ".state")
+  const spec = makeCounterPackage(root)
+  const events: SupervisorEvent[] = []
+  const sup = createSupervisor({ surfaces: [spec], stateDir, onEvent: (e) => events.push(e) })
+
+  supervisors.push(sup)
+  // Lazy: stopped before first use.
+  expect(sup.status("counter")).toEqual({ state: "stopped" })
+
+  // Read triggers lazy spawn + handshake + health check.
+  const first = await sup.read("counter", "/", "agent:test", true)
+
+  expect(first).toMatchObject({ ok: true, view: { title: "Counter", count: 0, secret: { kind: "detail", value: "hidden-detail" } } })
+  const ready = sup.status("counter")
+
+  expect(ready.state).toBe("ready")
+
+  // Call mutates state and emits SSE change + notice.
+  const called = await sup.call("counter", "/", "bump", { by: 3 }, "agent:test")
+
+  expect(called).toMatchObject({ outcome: "written", view: { count: 3 } })
+  await poll(() => events.some((e) => e.kind === "notice" && e.notice.text === "bumped by 3")).toBe(true)
+
+  // Crash detection: kill the child externally and observe broken status.
+  if (ready.state === "ready") process.kill(ready.pid, "SIGKILL")
+  await poll(() => sup.status("counter").state).toBe("broken")
+
+  // Restart recovers with persisted state intact!
+  const restarted = await sup.restart("counter")
+
+  expect(restarted.state).toBe("ready")
+  const after = await sup.read("counter", "/", "person")
+
+  expect(after).toMatchObject({ ok: true, view: { count: 3, secret: "hidden-detail" } })
+}, 30_000)
+
+test("supervisor rejects processes that fail the IFF handshake (bad token, invalid JSON, timeout) and kills them", async () => {
+  const root = makeDir("baba-bad-")
+  const stateDir = join(root, ".state")
+  const mkScript = (name: string, code: string): ResolvedSurface => {
+    const dir = join(root, name)
+
+    mkdirSync(dir, { recursive: true })
+    writeFileSync(join(dir, "serve.ts"), code)
+
+    return { name, source: `./${name}`, dir, description: name, serve: [process.execPath, "serve.ts"] }
+  }
+
+  const badJson = mkScript("bad-json", `console.error("oops stderr"); console.log("not-json"); setInterval(() => {}, 10_000)`)
+  const badToken = mkScript(
+    "bad-token",
+    `console.log(JSON.stringify({ baba: 1, token: "forged", url: "http://127.0.0.1:49999" })); setInterval(() => {}, 10_000)`
+  )
+  const hangs = mkScript("hangs", `setInterval(() => {}, 10_000)`)
+
+  const sup = createSupervisor({ surfaces: [badJson, badToken, hangs], stateDir, handshakeTimeoutMs: 400 })
+
+  supervisors.push(sup)
+
+  const r1 = await sup.ensure("bad-json")
+
+  expect(r1).toMatchObject({ state: "broken", error: expect.stringContaining("invalid handshake JSON"), stderr: expect.stringContaining("oops stderr") })
+
+  const r2 = await sup.ensure("bad-token")
+
+  expect(r2).toMatchObject({ state: "broken", error: "handshake token mismatch" })
+
+  const r3 = await sup.ensure("hangs")
+
+  expect(r3).toMatchObject({ state: "broken", error: expect.stringContaining("timed out") })
+}, 30_000)
+
+test("supervised serveSurface process exits cleanly on stdin EOF (macOS & Linux parent-death guard)", async () => {
+  const root = makeDir("baba-eof-")
+  const spec = makeCounterPackage(root)
+  const child = spawn(spec.serve![0]!, spec.serve!.slice(1), {
+    cwd: spec.dir,
+    stdio: ["pipe", "pipe", "pipe"],
+    env: { ...process.env, BABAVOSS_TOKEN: "eof-tok", BABAVOSS_SUPERVISED: "1", BABAVOSS_SURFACE_PORT: "0" },
+  })
+
+  try {
+    const line = await new Promise<string>((done, fail) => {
+      let buf = ""
+
+      child.stdout?.setEncoding("utf8")
+      child.stdout?.on("data", (chunk: string) => {
+        buf += chunk
+        const nl = buf.indexOf("\n")
+
+        if (nl !== -1) done(buf.slice(0, nl))
+      })
+      child.once("error", fail)
+    })
+
+    expect(verifyHandshake(line, "eof-tok")).toMatchObject({ ok: { baba: 1, token: "eof-tok" } })
+
+    const exited = new Promise<number | null>((done) => child.once("exit", (code) => done(code)))
+
+    // Closing stdin simulates supervisor death (even SIGKILL where macOS has no PR_SET_PDEATHSIG).
+    child.stdin?.end()
+    const code = await Promise.race([exited, new Promise<string>((done) => setTimeout(() => done("timeout"), 5_000))])
+
+    expect(code).toBe(0)
+  } finally {
+    if (child.exitCode === null) child.kill("SIGKILL")
+  }
+}, 20_000)
+
+test("supervisor reverse-proxies /_s/<name>/* over a single shell port", async () => {
+  const root = makeDir("baba-proxy-")
+  const stateDir = join(root, ".state")
+  const spec = makeCounterPackage(root)
+  const sup = createSupervisor({ surfaces: [spec], stateDir })
+
+  supervisors.push(sup)
+
+  const shellServer = createServer((req, res) => {
+    void sup.proxy("counter", req, res)
+  })
+
+  await new Promise<void>((done) => shellServer.listen(0, "127.0.0.1", done))
+  try {
+    const { port } = shellServer.address() as { port: number }
+    const res = await fetch(`http://127.0.0.1:${port}/_s/counter/`, { headers: { accept: "application/json" } })
+
+    expect(res.status).toBe(200)
+    expect(await res.json()).toMatchObject({ title: "Counter", count: 0 })
+
+    const post = await fetch(`http://127.0.0.1:${port}/_s/counter/`, {
+      method: "POST",
+      headers: { accept: "application/json", "content-type": "application/json" },
+      body: JSON.stringify({ handle: "bump", args: { by: 7 } }),
+    })
+
+    expect(post.status).toBe(200)
+    expect(await post.json()).toMatchObject({ outcome: "written", view: { count: 7 } })
+  } finally {
+    await new Promise<void>((done) => shellServer.close(() => done()))
+  }
+}, 30_000)

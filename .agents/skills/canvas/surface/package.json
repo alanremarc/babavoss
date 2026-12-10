@@ -1,0 +1,11 @@
+{
+  "name": "@babavoss/canvas",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "baba": {
+    "description": "Declarative spatial boards (*.canvas.json v2) where widgets mount composable React view trees (built-in stdlib + custom *.tsx views) with reactive state, auto-sizing, relative placement, and nested drill-down links. Use when laying out visual explanations, diffs, or diagrams.",
+    "icon": "layout-template",
+    "serve": "bun src/serve.ts"
+  }
+}

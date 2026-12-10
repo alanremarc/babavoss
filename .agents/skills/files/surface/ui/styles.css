@@ -1,0 +1,362 @@
+/* Files surface: read-only code typography, WCAG-tuned OKLCH syntax palette for light & dark modes,
+   sticky non-selectable line-number gutter, inline find-in-file highlights, and measured Markdown/image previews. */
+
+:scope {
+  --files-mono: ui-monospace, "JetBrains Mono", "Fira Code", "SF Mono", "Cascadia Code", Menlo, Consolas, monospace;
+  --files-code-size: 0.8125rem;
+  --files-code-leading: 1.6;
+
+  /* Light mode syntax palette (crisp contrast on every kit theme). */
+  --syn-comment: oklch(0.54 0.015 250);
+  --syn-keyword: oklch(0.46 0.175 300);
+  --syn-string: oklch(0.45 0.145 152);
+  --syn-number: oklch(0.5 0.16 55);
+  --syn-function: oklch(0.44 0.165 252);
+  --syn-type: oklch(0.46 0.135 205);
+  --syn-attr: oklch(0.48 0.15 275);
+  --syn-variable: oklch(0.49 0.145 25);
+  --syn-meta: oklch(0.48 0.12 225);
+  --syn-punctuation: oklch(0.48 0.012 250);
+  --syn-add-bg: oklch(0.92 0.06 150 / 55%);
+  --syn-add-fg: oklch(0.38 0.14 150);
+  --syn-del-bg: oklch(0.92 0.06 25 / 55%);
+  --syn-del-fg: oklch(0.44 0.18 25);
+
+  --files-line-hover: color-mix(in oklch, var(--foreground) 3.5%, transparent);
+  --files-line-selected: color-mix(in oklch, var(--primary) 10%, transparent);
+  --files-gutter-selected: color-mix(in oklch, var(--primary) 16%, var(--background));
+  --files-match-bg: oklch(0.88 0.14 90 / 55%);
+  --files-match-active-bg: oklch(0.78 0.18 65 / 85%);
+  --files-match-active-fg: oklch(0.18 0.02 60);
+}
+
+.dark :scope,
+:scope.dark {
+  /* Dark mode syntax palette (calm, legible contrast on dark surfaces). */
+  --syn-comment: oklch(0.62 0.015 250);
+  --syn-keyword: oklch(0.77 0.145 305);
+  --syn-string: oklch(0.77 0.13 150);
+  --syn-number: oklch(0.8 0.135 65);
+  --syn-function: oklch(0.77 0.135 245);
+  --syn-type: oklch(0.78 0.115 200);
+  --syn-attr: oklch(0.78 0.12 275);
+  --syn-variable: oklch(0.78 0.135 25);
+  --syn-meta: oklch(0.75 0.11 225);
+  --syn-punctuation: oklch(0.68 0.012 250);
+  --syn-add-bg: oklch(0.36 0.09 150 / 45%);
+  --syn-add-fg: oklch(0.82 0.13 150);
+  --syn-del-bg: oklch(0.36 0.1 25 / 45%);
+  --syn-del-fg: oklch(0.82 0.14 25);
+
+  --files-line-hover: color-mix(in oklch, var(--foreground) 4.5%, transparent);
+  --files-line-selected: color-mix(in oklch, var(--primary) 14%, transparent);
+  --files-gutter-selected: color-mix(in oklch, var(--primary) 22%, var(--background));
+  --files-match-bg: oklch(0.55 0.13 85 / 45%);
+  --files-match-active-bg: oklch(0.76 0.16 70 / 85%);
+  --files-match-active-fg: oklch(0.16 0.02 60);
+}
+
+/* Code reader grid & sticky gutter */
+.files-code-scroll {
+  font-family: var(--files-mono);
+  font-size: var(--files-code-size);
+  line-height: var(--files-code-leading);
+  -webkit-font-smoothing: antialiased;
+  background: var(--background);
+  color: var(--foreground);
+}
+
+.files-code-table {
+  display: grid;
+  grid-template-columns: var(--files-gutter, 3.25rem) minmax(0, 1fr);
+  padding-block: 0.5rem 2.5rem;
+}
+
+.files-code-table.is-nowrap {
+  min-inline-size: max-content;
+}
+
+.files-code-row {
+  display: contents;
+}
+
+.files-code-row:hover > .files-gutter-cell,
+.files-code-row:hover > .files-line-cell {
+  background: var(--files-line-hover);
+}
+
+.files-code-row.is-selected > .files-line-cell {
+  background: var(--files-line-selected);
+}
+
+.files-code-row.is-selected > .files-gutter-cell {
+  background: var(--files-gutter-selected);
+  color: var(--foreground);
+  box-shadow: inset 2px 0 0 var(--primary);
+}
+
+.files-gutter-cell {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  display: flex;
+  align-items: flex-start;
+  justify-content: flex-end;
+  padding-inline: 0.5rem 0.75rem;
+  border-inline-end: 1px solid color-mix(in oklch, var(--border) 70%, transparent);
+  background: var(--background);
+  color: color-mix(in oklch, var(--muted-foreground) 72%, transparent);
+  font-variant-numeric: tabular-nums;
+  user-select: none;
+  cursor: pointer;
+}
+
+.files-gutter-cell:hover {
+  color: var(--foreground);
+}
+
+.files-line-cell {
+  padding-inline: 1rem 1.5rem;
+  white-space: pre;
+  min-height: calc(var(--files-code-size) * var(--files-code-leading));
+}
+
+.files-code-table.is-wrap .files-line-cell {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  word-break: normal;
+}
+
+/* Inline find-in-file highlights */
+.files-match {
+  border-radius: 0.15rem;
+  background: var(--files-match-bg);
+  color: inherit;
+  padding-inline: 0;
+}
+
+.files-match-active {
+  background: var(--files-match-active-bg);
+  color: var(--files-match-active-fg);
+  outline: 1px solid color-mix(in oklch, var(--primary) 65%, transparent);
+}
+
+/* highlight.js semantic token classes */
+.hljs-comment,
+.hljs-quote {
+  color: var(--syn-comment);
+  font-style: italic;
+}
+
+.hljs-keyword,
+.hljs-selector-tag,
+.hljs-meta .hljs-keyword,
+.hljs-template-tag {
+  color: var(--syn-keyword);
+}
+
+.hljs-string,
+.hljs-doctag,
+.hljs-regexp,
+.hljs-template-variable,
+.hljs-selector-attr,
+.hljs-selector-pseudo {
+  color: var(--syn-string);
+}
+
+.hljs-number,
+.hljs-literal,
+.hljs-symbol,
+.hljs-bullet {
+  color: var(--syn-number);
+}
+
+.hljs-title,
+.hljs-title\.function_,
+.hljs-section {
+  color: var(--syn-function);
+}
+
+.hljs-type,
+.hljs-built_in,
+.hljs-title\.class_,
+.hljs-title\.class_\.inherited__,
+.hljs-name,
+.hljs-tag {
+  color: var(--syn-type);
+}
+
+.hljs-attr,
+.hljs-attribute,
+.hljs-property,
+.hljs-selector-id,
+.hljs-selector-class {
+  color: var(--syn-attr);
+}
+
+.hljs-variable,
+.hljs-params,
+.hljs-subst {
+  color: var(--syn-variable);
+}
+
+.hljs-meta,
+.hljs-meta .hljs-string,
+.hljs-link {
+  color: var(--syn-meta);
+}
+
+.hljs-operator,
+.hljs-punctuation {
+  color: var(--syn-punctuation);
+}
+
+.hljs-addition {
+  display: inline-block;
+  min-inline-size: 100%;
+  background: var(--syn-add-bg);
+  color: var(--syn-add-fg);
+}
+
+.hljs-deletion {
+  display: inline-block;
+  min-inline-size: 100%;
+  background: var(--syn-del-bg);
+  color: var(--syn-del-fg);
+}
+
+.hljs-emphasis {
+  font-style: italic;
+}
+
+.hljs-strong {
+  font-weight: 650;
+}
+
+/* Checkerboard stage for image and SVG previews */
+.files-checkerboard {
+  background-image:
+    linear-gradient(45deg, color-mix(in oklch, var(--foreground) 6%, transparent) 25%, transparent 25%),
+    linear-gradient(-45deg, color-mix(in oklch, var(--foreground) 6%, transparent) 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, color-mix(in oklch, var(--foreground) 6%, transparent) 75%),
+    linear-gradient(-45deg, transparent 75%, color-mix(in oklch, var(--foreground) 6%, transparent) 75%);
+  background-size: 16px 16px;
+  background-position: 0 0, 0 8px, 8px -8px, -8px 0;
+}
+
+/* Rendered Markdown prose inside Content.Prose */
+.files-markdown {
+  min-inline-size: 0;
+  font-size: var(--text-body);
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+
+.files-markdown > :first-child {
+  margin-block-start: 0;
+}
+
+.files-markdown > :last-child {
+  margin-block-end: 0;
+}
+
+.files-markdown :is(h1, h2, h3, h4, h5, h6) {
+  margin-block: 1.6em 0.5em;
+  color: var(--foreground);
+  font-weight: 650;
+  line-height: 1.25;
+}
+
+.files-markdown h1 {
+  font-size: 1.25em;
+}
+
+.files-markdown h2 {
+  font-size: 1.15em;
+}
+
+.files-markdown h3 {
+  font-size: var(--text-large);
+}
+
+.files-markdown :is(p, ul, ol, blockquote, pre, hr, .files-table) {
+  margin-block: 0.9em;
+}
+
+.files-markdown :is(ul, ol) {
+  padding-inline-start: 1.4em;
+}
+
+.files-markdown ul {
+  list-style-type: disc;
+}
+
+.files-markdown ul ul {
+  list-style-type: circle;
+}
+
+.files-markdown ol {
+  list-style-type: decimal;
+}
+
+.files-markdown li + li {
+  margin-block-start: 0.3em;
+}
+
+.files-markdown a {
+  text-decoration: underline;
+  text-underline-offset: 0.18em;
+}
+
+.files-markdown blockquote {
+  border-inline-start: 0.2rem solid var(--border);
+  padding-inline-start: 1em;
+  color: var(--muted-foreground);
+}
+
+.files-markdown code {
+  font-family: var(--files-mono);
+  font-size: 0.9em;
+}
+
+.files-markdown :not(pre) > code {
+  border-radius: 0.25rem;
+  background: var(--muted);
+  padding: 0.08em 0.3em;
+}
+
+.files-markdown pre,
+.files-table {
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+}
+
+.files-markdown pre {
+  background: var(--muted);
+  padding: 0.85rem 1rem;
+  line-height: 1.5;
+}
+
+.files-table table {
+  inline-size: 100%;
+  min-inline-size: 24rem;
+  border-collapse: collapse;
+  line-height: 1.5;
+}
+
+.files-table :is(th, td) {
+  padding: 0.55rem 0.75rem;
+  border-block-end: 1px solid var(--border);
+  text-align: start;
+  vertical-align: top;
+}
+
+.files-table th {
+  background: var(--muted);
+  font-weight: 650;
+}
+
+.files-table tbody tr:last-child td {
+  border-block-end: 0;
+}

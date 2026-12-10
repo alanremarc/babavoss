@@ -1,10 +1,8 @@
 // The standalone client and root door, exercised with isolated machine, bin and state directories: the word's runs, sessions and answers.
-import { spawnSync } from "node:child_process"
 import { readFileSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { afterEach, expect, it } from "bun:test"
-import { ownRun, SERVICE_HEADER } from "../../framework/core/bv/bv.ts"
-import { HUSH_MS, QUIET_LINE } from "../../framework/core/runtime/turn.ts"
+import { SERVICE_HEADER } from "../../framework/core/bv/bv.ts"
 import { client, setup, cleanup } from "../support/word.ts"
 
 afterEach(cleanup)
@@ -78,14 +76,14 @@ it("calls with name=value", () => {
   const s = setup()
 
   s.open()
-  expect(s.run(["/", "add", "text=Pharmacy"]).status).toBe(0)
+  expect(s.run(["--gen", "1", "/", "add", "text=Pharmacy"]).status).toBe(0)
   expect(s.run(["/notes"]).out).toContain("Pharmacy")
 })
 it("reads stdin containing an apostrophe", () => {
   const s = setup()
 
   s.open()
-  expect(s.run(["/", "add", "text=@-"], client, "person's note").status).toBe(0)
+  expect(s.run(["--gen", "1", "/", "add", "text=@-"], client, "person's note").status).toBe(0)
   expect(s.run(["/notes"]).out).toContain("person's note")
 })
 it("reads a value @PATH from its file, refuses one with no file, and keeps other text that begins with @", () => {
@@ -94,15 +92,15 @@ it("reads a value @PATH from its file, refuses one with no file, and keeps other
 
   writeFileSync(note, "# From a file\n")
   s.open()
-  expect(s.run(["/", "add", `text=@${note}`]).status).toBe(0)
+  expect(s.run(["--gen", "1", "/", "add", `text=@${note}`]).status).toBe(0)
   expect(s.run(["/notes"]).out).toContain("From a file")
 
-  const missing = s.run(["/", "add", `text=@${join(s.root, "none.md")}`])
+  const missing = s.run(["--gen", "2", "/", "add", `text=@${join(s.root, "none.md")}`])
 
   expect(missing.status).toBe(2)
   expect(missing.err).toContain(`no file at ${join(s.root, "none.md")}`)
-  expect(s.run(["/", "add", "text=@alice says hi"]).status).toBe(0)
-  expect(s.run(["/", "add", "text=@-"], client, "@/not/a/file").status).toBe(0)
+  expect(s.run(["--gen", "2", "/", "add", "text=@alice says hi"]).status).toBe(0)
+  expect(s.run(["--gen", "3", "/", "add", "text=@-"], client, "@/not/a/file").status).toBe(0)
   expect(s.run(["/notes"]).out).toContain("@alice says hi")
   expect(s.run(["/notes"]).out).toContain("@/not/a/file")
 })
@@ -110,7 +108,7 @@ it("returns exit 1 for refusal", () => {
   const s = setup()
 
   s.open()
-  expect(s.run(["/", "add", "text= "]).status).toBe(1)
+  expect(s.run(["--gen", "1", "/", "add", "text= "]).status).toBe(1)
 })
 it("returns exit 1 for missing path", () => {
   const s = setup()
@@ -122,7 +120,7 @@ it("returns exit 2 for usage", () => {
   const s = setup()
 
   s.open()
-  expect(s.run(["/", "add", "bad"]).status).toBe(2)
+  expect(s.run(["--gen", "1", "/", "add", "bad"]).status).toBe(2)
 })
 it("wait is released by a person's call", async () => {
   const s = setup()
@@ -140,36 +138,61 @@ it("wait is released by a person's call", async () => {
   expect(await new Response(waiting.stdout).text()).toContain("person")
   expect(await waiting.exited).toBe(0)
 })
-it("finds the hooks quiet only where the session's own agent went unheard: a run by --session from another session, or none, is not its", async () => {
+it("supports unlocked calls with piggybacked diffs, optional --gen CAS locks, and auto-tracks generation inside -e programs", async () => {
   const s = setup()
-  // The silence is a quarter of a second here, where it is ten in use: the runtime is started with it.
-  const hush = 250
 
-  s.env.BABAVOSS_HUSH_MS = String(hush)
   s.open()
 
-  const e = s.endpoint()
-  const hook = () => fetch(`http://127.0.0.1:${e.port}/_/turn`, { method: "POST", headers: { accept: "text/plain", [SERVICE_HEADER]: e.token }, body: "working" })
-  const by = (session: string) => spawnSync(process.execPath, [client, "--session", "S", "/notes"], { env: { ...s.env, CLAUDE_CODE_SESSION_ID: session }, encoding: "utf8" }).stdout
+  // Unlocked call (without --gen) succeeds immediately and reports gen: 2.
+  const first = s.run(["/", "add", "text=first"])
 
-  // A run is the agent's own where its harness's session is the one it runs in, as the environment says.
-  expect(ownRun("S", { CLAUDE_CODE_SESSION_ID: "S" })).toBe(true)
-  expect(ownRun("S", { CODEX_THREAD_ID: "S" })).toBe(true)
-  expect(ownRun("S", { ANTIGRAVITY_CONVERSATION_ID: "S" })).toBe(true)
-  expect(ownRun("S", { CLAUDE_CODE_SESSION_ID: "another" })).toBe(false)
-  expect(ownRun("S", {})).toBe(false)
-  // The agent's run, its hook heard after it; then a lane's worker posts in the session's name from its own session, and a
-  // script from none; the agent's next run, long after, follows only its own hook.
-  expect(s.run(["/notes"]).out).not.toContain(QUIET_LINE)
-  await hook()
-  expect(by("another")).not.toContain(QUIET_LINE)
-  expect(by("")).not.toContain(QUIET_LINE)
-  await Bun.sleep(hush + 250)
-  expect(s.run(["/notes"]).out).not.toContain(QUIET_LINE)
-  // And the silence is real: that run had no hook after it, so its next, as long after, finds them quiet.
-  await Bun.sleep(hush + 250)
-  expect(s.run(["/notes"]).out).toContain(QUIET_LINE)
-  expect(HUSH_MS).toBe(10_000)
+  expect(first.status).toBe(0)
+  expect(first.out).toContain("gen: 2")
+
+  const e = s.endpoint()
+  // Person edits freely at any time without headers, advancing gen to 3.
+  const personEdit = await fetch(`http://127.0.0.1:${e.port}/`, {
+    method: "POST",
+    headers: { accept: "application/json", [SERVICE_HEADER]: e.token },
+    body: JSON.stringify({ handle: "add", args: { text: "person edited" } }),
+  })
+
+  expect(personEdit.status).toBe(200)
+
+  // Stale --gen 2 is refused with the person's net diff, refreshed view, and current gen 3.
+  const stale = s.run(["--gen", "2", "/", "add", "text=stale"])
+
+  expect(stale.status).toBe(1)
+  expect(stale.out).toContain("changed by the person:")
+  expect(stale.out).toContain("person edited")
+  expect(stale.out).toContain("gen: 3")
+  expect(stale.out).toContain("stale generation for / (passed 2, current is 3)")
+
+  // Retrying with matching --gen 3 succeeds (gen: 4).
+  const retry = s.run(["--gen", "3", "/", "add", "text=aware"])
+
+  expect(retry.status).toBe(0)
+  expect(retry.out).toContain("gen: 4")
+
+  // Another person edit (gen 5), followed by an unlocked call: succeeds and piggybacks the person's diff (gen: 6).
+  await fetch(`http://127.0.0.1:${e.port}/`, {
+    method: "POST",
+    headers: { accept: "application/json", [SERVICE_HEADER]: e.token },
+    body: JSON.stringify({ handle: "add", args: { text: "person two" } }),
+  })
+  const piggybacked = s.run(["/", "add", "text=additive"])
+
+  expect(piggybacked.status).toBe(0)
+  expect(piggybacked.out).toContain("changed by the person:")
+  expect(piggybacked.out).toContain("person two")
+  expect(piggybacked.out).toContain("gen: 6")
+
+  // `-e` programs auto-track gen from read() and advance it on each call().
+  const batch = s.run(["-e", 'await read("/"); await call("/", "add", { text: "batch1" }); await call("/", "add", { text: "batch2" })'])
+
+  expect(batch.status).toBe(0)
+  expect(batch.out).toContain("2 calls done")
+  expect(batch.out).toContain("gen: 8")
 })
 it("sleep then call, at once, wakes the runtime at the address the session had, so nothing is announced; close is sleep's old name", async () => {
   const s = setup()

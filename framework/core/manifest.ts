@@ -1,0 +1,328 @@
+// Skill-native project discovery and standalone surface package resolution. Surfaces live inside agent skill folders
+// (`<project>/.agents/skills/<name>/surface`, `<project>/.claude/skills/<name>/surface`, `~/.agents/skills/<name>/surface`,
+// `~/.claude/skills/<name>/surface`) or can be opened ad-hoc by any local directory path. Metadata is read from
+// `package.json` `"baba"` and sibling `SKILL.md` frontmatter without spawning any child process until a tab opens.
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs"
+import { homedir } from "node:os"
+import { basename, dirname, join, relative, resolve } from "node:path"
+import { NAME, RESERVED } from "./provision.ts"
+
+export const SKILL_SURFACE_SUBDIR = "surface"
+export const SKILL_ROOTS = [".agents/skills", ".claude/skills"] as const
+
+export type SurfaceScope = "project" | "global" | "adhoc"
+
+export type PackageBabaMeta = {
+  description?: string
+  icon?: string
+  serve?: string | string[]
+}
+
+export type ResolvedSurface = {
+  name: string
+  source: string
+  dir: string
+  description: string
+  icon?: string
+  scope?: SurfaceScope
+  skillDir?: string
+  serve?: string[]
+  surfaceFile?: string
+  uiDir?: string
+  broken?: string
+}
+
+export type ProjectLocation = {
+  root: string
+}
+
+export type LoadedProject = ProjectLocation & {
+  title: string
+  dev?: boolean
+  surfaces: ResolvedSurface[]
+}
+
+const REMOTE_PREFIX = /^(?:github:|npm:|jsr:|https?:\/\/)/i
+
+/** Splits a shell-like command string into argv tokens, rewriting a leading `bun` to the running Bun binary. */
+export function parseServeCommand(serve: string | string[]): string[] {
+  const parts = Array.isArray(serve) ? serve.filter((part) => part.length > 0) : (serve.match(/(?:[^\s"']+|"[^"]*"|'[^']*')+/g) ?? []).map((s) => s.replace(/^["']|["']$/g, ""))
+
+  if (!parts.length) return []
+
+  return parts[0] === "bun" ? [process.execPath, ...parts.slice(1)] : parts
+}
+
+/** Extracts the `description:` field from a skill's `SKILL.md` YAML frontmatter, if present. */
+export function readSkillDescription(skillDir: string): string | undefined {
+  const file = join(skillDir, "SKILL.md")
+
+  if (!existsSync(file)) return undefined
+  try {
+    const text = readFileSync(file, "utf8")
+    const fm = /^---\r?\n([\s\S]*?)\r?\n---/.exec(text)
+
+    if (!fm) return undefined
+
+    const lines = fm[1]!.split(/\r?\n/)
+
+    for (let i = 0; i < lines.length; i++) {
+      const m = /^description:\s*(.*)$/.exec(lines[i]!)
+
+      if (!m) continue
+      const inline = m[1]!.trim()
+
+      if (inline && inline !== ">" && inline !== "|" && inline !== ">-" && inline !== "|-") {
+        return inline.replace(/^["']|["']$/g, "").trim() || undefined
+      }
+
+      const folded: string[] = []
+
+      for (let j = i + 1; j < lines.length; j++) {
+        if (/^\s+/.test(lines[j]!)) folded.push(lines[j]!.trim())
+        else break
+      }
+
+      return folded.join(" ").trim() || undefined
+    }
+  } catch {}
+
+  return undefined
+}
+
+/**
+ * Finds the nearest project root at or above `from`: a directory containing `.git` or project-local `.agents/skills` /
+ * `.claude/skills` (excluding `home` itself). Falls back to `resolve(from)` so Baba works anywhere with zero setup.
+ */
+export function findProject(from: string, home = homedir()): ProjectLocation {
+  const start = resolve(from)
+  const resolvedHome = resolve(home)
+
+  for (let dir = start; ; dir = dirname(dir)) {
+    const hasGit = existsSync(join(dir, ".git"))
+    const hasLocalSkills = dir !== resolvedHome && SKILL_ROOTS.some((sub) => existsSync(join(dir, sub)))
+
+    if (hasLocalSkills || hasGit) return { root: dir }
+    if (dir === dirname(dir)) return { root: start }
+  }
+}
+
+/** Expands a local source specifier (`~/...`, relative, or absolute) against `projectRoot`, rejecting remote URLs. */
+export function resolveSourcePath(source: string, projectRoot: string, home = homedir()): { dir: string } | { error: string } {
+  const trimmed = source.trim()
+
+  if (!trimmed) return { error: "surface source path is empty" }
+  if (REMOTE_PREFIX.test(trimmed)) return { error: `remote surface source "${trimmed}" is not supported; use a local path` }
+
+  const expanded = trimmed === "~" ? home : trimmed.startsWith("~/") ? join(home, trimmed.slice(2)) : trimmed
+  const dir = resolve(projectRoot, expanded)
+
+  if (!existsSync(dir)) return { error: `surface directory not found: ${trimmed}` }
+
+  return { dir }
+}
+
+function readPackageMeta(dir: string): { meta?: PackageBabaMeta; error?: string } {
+  const file = join(dir, "package.json")
+
+  if (!existsSync(file)) return {}
+  try {
+    const parsed = JSON.parse(readFileSync(file, "utf8")) as { description?: unknown; baba?: unknown }
+    const raw = parsed.baba
+
+    if (raw !== undefined && (!raw || typeof raw !== "object" || Array.isArray(raw))) {
+      return { error: `invalid "baba" field in ${file}` }
+    }
+
+    const baba = (raw ?? {}) as Record<string, unknown>
+    const description =
+      typeof baba.description === "string" && baba.description.trim()
+        ? baba.description.trim()
+        : typeof parsed.description === "string" && parsed.description.trim()
+          ? parsed.description.trim()
+          : undefined
+    const icon = typeof baba.icon === "string" && baba.icon.trim() ? baba.icon.trim() : undefined
+    const serve =
+      typeof baba.serve === "string" || (Array.isArray(baba.serve) && baba.serve.every((x) => typeof x === "string"))
+        ? (baba.serve as string | string[])
+        : undefined
+
+    return { meta: { ...(description && { description }), ...(icon && { icon }), ...(serve && { serve }) } }
+  } catch (error) {
+    return { error: `invalid package.json in ${dir}: ${error instanceof Error ? error.message : String(error)}` }
+  }
+}
+
+/** Resolves one surface package directory against `projectRoot` without spawning anything. */
+export function resolveSurfacePackage(
+  name: string,
+  source: string,
+  projectRoot: string,
+  home = homedir(),
+  extra: { scope?: SurfaceScope; skillDir?: string; fallbackDescription?: string } = {}
+): ResolvedSurface {
+  const located = resolveSourcePath(source, projectRoot, home)
+
+  if ("error" in located) {
+    return {
+      name,
+      source,
+      dir: resolve(projectRoot, source),
+      description: extra.fallbackDescription ?? "",
+      ...(extra.scope && { scope: extra.scope }),
+      ...(extra.skillDir && { skillDir: extra.skillDir }),
+      broken: located.error,
+    }
+  }
+
+  const { dir } = located
+  const pkg = readPackageMeta(dir)
+
+  if (pkg.error) {
+    return {
+      name,
+      source,
+      dir,
+      description: extra.fallbackDescription ?? "",
+      ...(extra.scope && { scope: extra.scope }),
+      ...(extra.skillDir && { skillDir: extra.skillDir }),
+      broken: pkg.error,
+    }
+  }
+
+  const meta = pkg.meta ?? {}
+  const serveEntry = join(dir, "src/serve.ts")
+  const surfacePath = join(dir, "src/surface.ts")
+  const uiIndex = join(dir, "ui/index.tsx")
+  const serve = meta.serve !== undefined ? parseServeCommand(meta.serve) : existsSync(serveEntry) ? [process.execPath, "src/serve.ts"] : undefined
+  const surfaceFile = existsSync(surfacePath) ? surfacePath : undefined
+  const uiDir = existsSync(uiIndex) ? join(dir, "ui") : undefined
+  const description = meta.description ?? extra.fallbackDescription ?? `${name} surface`
+  const broken = !serve?.length && !surfaceFile ? `surface package at ${source} has neither src/serve.ts (or package.json "baba".serve) nor src/surface.ts` : undefined
+
+  return {
+    name,
+    source,
+    dir,
+    description,
+    ...(meta.icon && { icon: meta.icon }),
+    ...(extra.scope && { scope: extra.scope }),
+    ...(extra.skillDir && { skillDir: extra.skillDir }),
+    ...(serve?.length && { serve }),
+    ...(surfaceFile && { surfaceFile }),
+    ...(uiDir && { uiDir }),
+    ...(broken && { broken }),
+  }
+}
+
+/**
+ * Discovers UI-capable skills in project and user skill directories (project overriding global):
+ * 1. `<projectRoot>/.agents/skills/<name>/surface`
+ * 2. `<projectRoot>/.claude/skills/<name>/surface`
+ * 3. `<home>/.agents/skills/<name>/surface`
+ * 4. `<home>/.claude/skills/<name>/surface`
+ */
+export function discoverSkillSurfaces(projectRoot: string, home = homedir()): ResolvedSurface[] {
+  const resolvedProject = resolve(projectRoot)
+  const resolvedHome = resolve(home)
+  const roots: { base: string; scope: "project" | "global"; prefix: string }[] = [
+    ...SKILL_ROOTS.map((sub) => ({ base: join(resolvedProject, sub), scope: "project" as const, prefix: `./${sub}` })),
+    ...(resolvedProject === resolvedHome
+      ? []
+      : SKILL_ROOTS.map((sub) => ({ base: join(resolvedHome, sub), scope: "global" as const, prefix: `~/${sub}` }))),
+  ]
+  const seen = new Set<string>()
+  const out: ResolvedSurface[] = []
+
+  for (const { base, scope, prefix } of roots) {
+    if (!existsSync(base)) continue
+    let entries: string[]
+
+    try {
+      entries = readdirSync(base).sort()
+    } catch {
+      continue
+    }
+    for (const entry of entries) {
+      if (seen.has(entry) || !NAME.test(entry) || RESERVED.includes(entry)) continue
+
+      const skillDir = join(base, entry)
+      const surfaceDir = join(skillDir, SKILL_SURFACE_SUBDIR)
+
+      try {
+        if (!statSync(surfaceDir).isDirectory()) continue
+      } catch {
+        continue
+      }
+      seen.add(entry)
+
+      const fallbackDescription = readSkillDescription(skillDir)
+      const source = `${prefix}/${entry}/${SKILL_SURFACE_SUBDIR}`
+
+      out.push(resolveSurfacePackage(entry, source, resolvedProject, resolvedHome, { scope, skillDir, fallbackDescription }))
+    }
+  }
+
+  return out
+}
+
+const slugifySurfaceName = (raw: string): string => {
+  const slug = raw
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9-]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+
+  if (!slug || !/^[a-z]/.test(slug) || RESERVED.includes(slug)) return `s-${slug || "surface"}`
+
+  return slug
+}
+
+/** Resolves any ad-hoc surface or skill directory path into a `ResolvedSurface`. */
+export function resolveAdhocSurface(targetPath: string, cwd = process.cwd(), home = homedir()): ResolvedSurface {
+  const located = resolveSourcePath(targetPath, cwd, home)
+
+  if ("error" in located) {
+    return {
+      name: slugifySurfaceName(basename(targetPath)),
+      source: targetPath,
+      dir: resolve(cwd, targetPath),
+      description: "",
+      scope: "adhoc",
+      broken: located.error,
+    }
+  }
+
+  let dir = located.dir
+  let skillDir: string | undefined
+  const childSurface = join(dir, SKILL_SURFACE_SUBDIR)
+
+  if (!existsSync(join(dir, "src/serve.ts")) && !existsSync(join(dir, "src/surface.ts")) && existsSync(childSurface)) {
+    try {
+      if (statSync(childSurface).isDirectory()) {
+        skillDir = dir
+        dir = childSurface
+      }
+    } catch {}
+  } else if (basename(dir) === SKILL_SURFACE_SUBDIR && existsSync(join(dirname(dir), "SKILL.md"))) {
+    skillDir = dirname(dir)
+  }
+
+  const name = slugifySurfaceName(basename(skillDir ?? dir))
+  const fallbackDescription = skillDir ? readSkillDescription(skillDir) : undefined
+  const rel = relative(cwd, dir)
+  const source = rel && !rel.startsWith("..") ? `./${rel}` : dir
+
+  return resolveSurfacePackage(name, source, cwd, home, { scope: "adhoc", skillDir, fallbackDescription })
+}
+
+/** Loads a project's discovered skill surfaces (works in any directory with zero Baba config). */
+export async function loadProject(from: string, home = homedir()): Promise<LoadedProject> {
+  const located = findProject(from, home)
+
+  return {
+    ...located,
+    title: basename(located.root),
+    surfaces: discoverSkillSurfaces(located.root, home),
+  }
+}

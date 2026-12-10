@@ -1,7 +1,7 @@
 {
   "name": "babavoss",
-  "version": "0.87.1",
-  "description": "A TypeScript framework for surfaces an agent works on: what is true now and what can be done now, read and acted on through a command, and a page where the person watches and acts on the same thing. Carries baba, the skill for authoring and maintaining surfaces.",
+  "version": "0.88.0",
+  "description": "A TypeScript framework that gives Agent Skills live, stateful UI surfaces: read and acted on through `baba`, and a live browser tab where the person watches and steers over the same state.",
   "license": "Apache-2.0",
   "repository": {
     "type": "git",
@@ -14,7 +14,7 @@
   },
   "scripts": {
     "spec": "bun test --parallel --timeout=30000",
-    "spec:whole": "bun test --parallel --timeout=30000 --path-ignore-patterns='template/**' --path-ignore-patterns='**/eval/fresh/**' --path-ignore-patterns='spec/surfaces.spec.ts' . ./.baba/surfaces"
+    "spec:whole": "bun test --parallel --timeout=30000 --path-ignore-patterns='spec/surfaces.spec.ts' . ./.agents/skills"
   },
   "bin": {
     "baba": "./bin/baba.ts",
@@ -22,7 +22,6 @@
   },
   "exports": {
     "./core/index.ts": "./framework/core/index.ts",
-    "./core/config.ts": "./framework/core/config.ts",
     "./kit/index.ts": "./framework/kit/index.ts",
     "./shell/ui/index.tsx": "./framework/shell/ui/index.tsx",
     "./shell/ui/styles.css": "./framework/shell/ui/styles.css",
@@ -49,6 +48,7 @@
   "devDependencies": {
     "@shadcn/react": "^0.3.1",
     "babavoss": "link:.",
+    "highlight.js": "^11.11.1",
     "react-markdown": "^10.1.0",
     "remark-gfm": "^4.0.1"
   }
