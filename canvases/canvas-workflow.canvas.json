@@ -1,0 +1,211 @@
+{
+  "version": 2,
+  "title": "How Canvas Works",
+  "grid": 20,
+  "widgets": [
+    {
+      "id": "title",
+      "chrome": "bare",
+      "x": 40,
+      "y": 40,
+      "w": 720,
+      "h": 60,
+      "title": "How Canvas works",
+      "tone": "neutral",
+      "z": 1,
+      "view": {
+        "type": "Heading",
+        "props": {
+          "title": "How Canvas works",
+          "subtitle": "Declarative spatial boards (*.canvas.json v2) mounting composable React views + reactive state",
+          "size": "lg"
+        }
+      }
+    },
+    {
+      "id": "agent-step",
+      "chrome": "sheet",
+      "x": 40,
+      "y": 140,
+      "w": 260,
+      "h": 140,
+      "title": "Agent composes",
+      "tone": "neutral",
+      "z": 2,
+      "view": {
+        "type": "Stack",
+        "props": {
+          "gap": 6,
+          "padding": 14
+        },
+        "children": [
+          {
+            "type": "Heading",
+            "props": {
+              "title": "Agent composes",
+              "size": "sm"
+            }
+          },
+          {
+            "type": "Text",
+            "props": {
+              "content": "Composes widgets from the React standard library or custom canvases/views/*.tsx with place_near, auto-sizing, and fit_frame."
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "board-file",
+      "chrome": "sheet",
+      "x": 360,
+      "y": 140,
+      "w": 280,
+      "h": 140,
+      "title": "Declarative Board JSON",
+      "salience": "foreground",
+      "tone": "accent",
+      "z": 3,
+      "view": {
+        "type": "Stack",
+        "props": {
+          "gap": 6,
+          "padding": 14
+        },
+        "children": [
+          {
+            "type": "Heading",
+            "props": {
+              "title": "Declarative Board JSON",
+              "size": "sm"
+            }
+          },
+          {
+            "type": "Text",
+            "props": {
+              "content": "Declares widget geometry, nested React component trees, and shared board/widget state bound to props ({ \"$\": \"path\" })."
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "person-step",
+      "chrome": "sheet",
+      "x": 700,
+      "y": 140,
+      "w": 280,
+      "h": 140,
+      "title": "Person explores",
+      "tone": "success",
+      "z": 4,
+      "view": {
+        "type": "Stack",
+        "props": {
+          "gap": 6,
+          "padding": 14
+        },
+        "children": [
+          {
+            "type": "Heading",
+            "props": {
+              "title": "Person explores",
+              "size": "sm"
+            }
+          },
+          {
+            "type": "Text",
+            "props": {
+              "content": "Move & select by default (middle-click drag to pan), SketchUp magnet guides, marquee multi-select, and interactive widgets."
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "storage-table",
+      "chrome": "sheet",
+      "x": 40,
+      "y": 340,
+      "w": 520,
+      "h": 160,
+      "title": "Where boards & views live",
+      "tone": "neutral",
+      "z": 5,
+      "view": {
+        "type": "Table",
+        "props": {
+          "columns": [
+            {
+              "key": "kind",
+              "label": "Asset"
+            },
+            {
+              "key": "dir",
+              "label": "Directory",
+              "mono": true
+            },
+            {
+              "key": "use",
+              "label": "Use"
+            }
+          ],
+          "rows": [
+            {
+              "kind": "Tracked boards",
+              "dir": "canvases/*.canvas.json",
+              "use": "Shared diagrams in Git"
+            },
+            {
+              "kind": "Local boards",
+              "dir": ".local/canvases/*.canvas.json",
+              "use": "Worktree drafts & investigations"
+            },
+            {
+              "kind": "Custom views",
+              "dir": "canvases/views/*.tsx",
+              "use": "Custom React components (hot-reloaded)"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "nesting-note",
+      "chrome": "note",
+      "x": 620,
+      "y": 340,
+      "w": 360,
+      "h": 160,
+      "title": "Composable views & links",
+      "tone": "neutral",
+      "z": 6,
+      "view": {
+        "type": "Markdown",
+        "props": {
+          "content": "### Composable views & links\n- Keep each wall at **one abstraction level**.\n- Wire `link` to drill deeper with breadcrumbs.\n- Inspect `/views` for all built-in and `custom/*` React views."
+        }
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "agent-step->board-file",
+      "from": "agent-step",
+      "to": "board-file",
+      "label": "writes",
+      "style": "solid",
+      "route": "curve",
+      "tone": "neutral"
+    },
+    {
+      "id": "board-file->person-step",
+      "from": "board-file",
+      "to": "person-step",
+      "label": "streams live",
+      "style": "solid",
+      "route": "curve",
+      "tone": "accent"
+    }
+  ]
+}

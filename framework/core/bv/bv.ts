@@ -211,7 +211,7 @@ const guide = `bv — the roots open in this session
 NAME PATH or bv NAME PATH — each root has its own command when its name is free
 bv                         list open roots and their commands
 NAME PATH                  read a view: demo /notes (or bv demo /notes)
-NAME --gen N PATH HANDLE name=value  call with the tab's current generation: demo --gen 1 / add text=Pharmacy; text=@- reads stdin, text=@./note.md a file
+NAME [--gen N] PATH HANDLE name=value  call an action (optional --gen N refuses if stale; unlocked calls prepend recent diffs): demo / add text=Pharmacy; text=@- reads stdin, text=@./note.md a file
 bv NAME PATH               select a root: bv demo /notes
 bv wait [SECONDS]          wait for the person: until something is heard or who is needed changes, then what changed: bv wait 60
 bv sleep                   put the root to sleep once your work with it is over: its state is kept, the next call wakes it

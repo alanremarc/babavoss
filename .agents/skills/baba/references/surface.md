@@ -145,7 +145,7 @@ test("a book added is to-read, and the person sets its status on the page", asyn
 
 ## 7. Page hooks, allowed imports & config
 
-- **Hooks (`babavoss/shell/ui/index.tsx`):** `useLive<T>(path)`, `useTab()` (`address`, `route`, `navigate`, `call`, `active`), `matchRoute(route, pattern)`, `useConventions()` (`motion`, `scale`, `side`, `rail`, `mode`), `useShell()` (`open`, `go`, `notify`, `confirm`, `modal`). `call(path, handle, args)` automatically toasts refusals in the shell (pass `{ quiet: true }` as the 4th arg to opt out). Keep active object/lens in `route` via `navigate(route)`; draw no initial loading spinner; never build turn/locking banners (shell handles `--gen` CAS automatically).
+- **Hooks (`babavoss/shell/ui/index.tsx`):** `useLive<T>(path)`, `useTab()` (`address`, `route`, `navigate`, `call`, `active`), `matchRoute(route, pattern)`, `useConventions()` (`motion`, `scale`, `side`, `mode`), `useShell()` (`open`, `go`, `notify`, `confirm`, `appearance`). `call(path, handle, args)` automatically toasts refusals in the shell (pass `{ quiet: true }` as the 4th arg to opt out). Keep active object/lens in `route` via `navigate(route)`; draw no initial loading spinner; never build turn/locking banners (the shell handles opt-in `--gen` locks and piggybacked diffs automatically).
 - **Standalone package entry (`src/serve.ts`):**
   ```ts
   import { serveSurface } from "babavoss/core/index.ts"
@@ -161,7 +161,7 @@ test("a book added is to-read, and the person sets its status on the page", asyn
     "private": true,
     "type": "module",
     "dependencies": {
-      "babavoss": "github:alanremarc/babavoss#v0.87.1"
+      "babavoss": "github:alanremarc/babavoss#v0.88.0"
     },
     "baba": {
       "description": "Project notes. Use when taking notes.",
@@ -173,4 +173,4 @@ test("a book added is to-read, and the person sets its status on the page", asyn
   - `babavoss/core/index.ts` — `surface`, `view`, `action`, `detail`, `story`, `serveSurface`, types.
   - `babavoss/kit/index.ts` — layout namespaces (`Frame`, `Sidebar`, `Content`, `Header`, `Toolbar`), primitives (`Button`, `Switch`, `Checkbox`, `Slider`, `Select*`, `Input`, `Textarea`, `Dialog*`, `Popover*`, `DropdownMenu*`, etc.), `cn`, `usePref`, `createStore`, `useInspector`.
   - `babavoss/shell/ui/index.tsx` — tab/live/conventions/shell hooks (`useLive`, `useTab`, `matchRoute`, `useConventions`, `useShell`, `mountSurface`).
-- **Live loop & discovery:** Skills with a `surface/` directory under `.agents/skills/`, `.claude/skills/`, `~/.agents/skills/`, or `~/.claude/skills/` are discovered automatically without spawning child processes until opened (`NAME` lowercase kebab-case; cannot be `baba`, `tabs`, or `activity`). Any external surface path can also be opened on the fly with `baba open <path>`. Normal mode requires `baba restart` after code edits; `BABAVOSS_DEV=1` hot-reloads UI and restarts surfaces on edit.
+- **Live loop & discovery:** Skills with a `surface/` directory under `.agents/skills/`, `.claude/skills/`, `~/.agents/skills/`, or `~/.claude/skills/` are discovered automatically without spawning child processes until opened (`NAME` lowercase kebab-case; cannot be `baba` or `tabs`). Any external surface path can also be opened on the fly with `baba open <path>`. Normal mode requires `baba restart` after code edits; `BABAVOSS_DEV=1` hot-reloads UI and restarts surfaces on edit.

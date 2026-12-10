@@ -10,11 +10,10 @@ const checkout = join(import.meta.dir, "..")
 
 /** What a project may import, each for whom: these and the package's package.json are all the package exports. */
 const ENTRIES = {
-  "./core/index.ts": "a surface's source and specs: surfaces, views, actions, stories, a harness",
-  "./core/config.ts": ".baba/baba.config.ts: the project's configuration",
-  "./kit/index.ts": "a page: the kit's primitives, cn and the theme",
+  "./core/index.ts": "a surface's source and specs: surfaces, views, actions, stories, discovery, supervision",
+  "./kit/index.ts": "a page: the kit's primitives, layouts, cn and the theme",
   "./shell/ui/index.tsx": "a page: its tab, its live views, the shell's services and the person's conventions",
-  "./shell/ui/styles.css": "the generated root's stylesheet: the shell's page in the kit's design language",
+  "./shell/ui/styles.css": "a page's stylesheet: the kit's design language",
 }
 
 /**
@@ -30,13 +29,12 @@ const SPECIFIER = /(?:\bfrom|\bimport)\s*\(?\s*["']([^"'\n]+)["']/g
 /** Every module a file imports, by its specifier: an import, an export from, a dynamic import, a stylesheet's @import. */
 const imports = (file: string) => [...readFileSync(file, "utf8").matchAll(SPECIFIER)].map((m) => m[1]!)
 
-/** What a project keeps, from the checkout: its skill surfaces, any legacy .baba/ surfaces, and the template. */
-const kept = () => [
-  ...new Glob(".agents/skills/*/surface/**/*.{ts,tsx,css}").scanSync({ cwd: checkout, dot: true }),
-  ...new Glob(".baba/*.{ts,tsx,css}").scanSync({ cwd: checkout, dot: true }),
-  ...new Glob(".baba/surfaces/**/*.{ts,tsx,css}").scanSync({ cwd: checkout, dot: true }),
-  ...new Glob("template/**/*.{ts,tsx,css}").scanSync(checkout),
-]
+/** What a project keeps, from the checkout: its skill surfaces under .agents/skills and .claude/skills. */
+const kept = () =>
+  [
+    ...new Glob(".agents/skills/*/surface/**/*.{ts,tsx,css}").scanSync({ cwd: checkout, dot: true }),
+    ...new Glob(".claude/skills/*/surface/**/*.{ts,tsx,css}").scanSync({ cwd: checkout, dot: true }),
+  ].filter((file) => !file.includes("/node_modules/"))
 
 describe("the border", () => {
   test("the package exports its entries and nothing else", () => {
@@ -55,9 +53,9 @@ describe("the border", () => {
     const reached = new Set<string>()
 
     for (const file of kept()) {
-      const skillMatch = /^\.agents\/skills\/([^/]+)\/surface\//.exec(file)
-      const surface = skillMatch?.[1] ?? /^\.baba\/surfaces\/([^/]+)\//.exec(file)?.[1]
-      const home = skillMatch ? `.agents/skills/${skillMatch[1]}/surface` : file.startsWith("template/") ? "template" : ".baba"
+      const skillMatch = /^\.(?:agents|claude)\/skills\/([^/]+)\/surface\//.exec(file)
+      const surface = skillMatch?.[1]
+      const home = file.split("/surface/")[0] + "/surface"
 
       for (const specifier of imports(join(checkout, file))) {
         if (specifier === "babavoss" || specifier.startsWith("babavoss/")) {

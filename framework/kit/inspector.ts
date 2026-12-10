@@ -11,27 +11,39 @@ export type InspectorRect = {
   height: number
 }
 
+export type InspectorStatus = "ok" | "warn" | "error"
+
 export type InspectorControl =
-  | { id: string; kind: "action"; label: string }
-  | { id: string; kind: "toggle"; label: string; value: boolean }
-  | { id: string; kind: "select"; label: string; value: string; options: readonly { value: string; label: string }[] }
+  | { id: string; kind: "action"; label: string; tone?: "default" | "destructive"; disabled?: boolean }
+  | { id: string; kind: "toggle"; label: string; value: boolean; hint?: string; disabled?: boolean }
+  | {
+      id: string
+      kind: "select"
+      label: string
+      value: string
+      options: readonly { value: string; label: string }[]
+      hint?: string
+      disabled?: boolean
+    }
 
 export type InspectorPort = {
-  /** Stable identifier for this widget instance (e.g. "canvas-document"). */
+  /** Stable identifier for this widget instance (e.g. "canvas-stage"). */
   id: string
-  /** Short human-readable widget name (e.g. "Canvas Document"). */
+  /** Short 2–3 word widget name (e.g. "Studio Wall", "File Reader"). */
   name: string
-  /** Layout slot this widget occupies (e.g. "content/stage", "sidebar/tree"). */
+  /** Optional layout slot locator (e.g. "frame/canvas", "content/viewer"). */
   slot?: string
-  /** One-line bird's-eye summary of what this widget currently shows. */
-  summary: string
-  /** High-signal key/value facts about the widget's live state. */
+  /** Optional status tone dot when this widget has a notable condition (e.g. warn on overlaps, error on read failure). */
+  status?: InspectorStatus
+  /** Optional one-line summary of what this widget currently shows (omit if name + facts already say it). */
+  summary?: string
+  /** Compact, high-signal scalar metrics (prefer 2–4 short key/value pairs; never duplicate summary). */
   facts?: Record<string, string | number | boolean>
-  /** Surface handle names associated with this widget. */
+  /** Optional surface handle names specifically tied to this widget (omit when the Overview Handles section suffices). */
   handles?: string[]
-  /** Optional interactive controls rendered inside this widget's inspector card. */
+  /** High-leverage authoring, lens, diagnostic, or recovery controls (Settings first, Actions grouped below). */
   controls?: InspectorControl[]
-  /** Optional DOM element for highlighting this widget's bounds on the surface. */
+  /** Optional DOM element for highlighting this widget's bounds on hover in Edit Mode. */
   element?: HTMLElement | null
 }
 

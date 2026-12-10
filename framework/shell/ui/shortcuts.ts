@@ -1,32 +1,44 @@
-// The shell's shortcuts on the page: a key pressed anywhere, a surface's content too, is matched to the command the
-// person bound it to (settings/src/keys.ts), and the browser's own use of the keys is prevented. Not while they write in
-// a field, which keeps its keys, nor while a binding is being recorded.
+// Shell keyboard shortcuts: fixed `mod+k` (next tab), `mod+j` (previous tab), and `mod+p` (launcher), yielding to text inputs.
 import { useEffect, useRef } from "react"
-import { commandOf, type CommandId } from "../settings/src/keys.ts"
-import type { Settings } from "../settings/src/settings.ts"
+
+export type CommandId = "next" | "previous" | "home"
+
+export type KeyEventLike = {
+  key: string
+  code?: string
+  metaKey: boolean
+  ctrlKey: boolean
+  altKey: boolean
+  shiftKey: boolean
+}
 
 export const mac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform)
-
-/** What marks an element recording a binding, which takes every key. */
-export const RECORDING_MARK = "data-recording-keys"
-
-/** What marks a text input (such as the new-tab palette search box) that still allows shell shortcuts to fire. */
 export const ALLOW_SHORTCUTS_MARK = "data-allow-shortcuts"
 
-/** What a focused element is, as much as tells whether its keys are its own. */
 export type Focused = { tagName: string; type?: string; isContentEditable?: boolean; marked: (name: string) => boolean }
 
 const TYPELESS = new Set(["button", "checkbox", "radio", "submit", "reset", "range", "color", "file", "image"])
 
-/** Whether the shortcuts give way to what has focus: a field that takes text (unless marked to allow shortcuts), or a recording. */
+/** Whether shortcuts give way to a focused text-entry field. */
 export function yields(focused: Focused | undefined): boolean {
   if (!focused) return false
-  if (focused.marked(RECORDING_MARK)) return true
   if (focused.marked(ALLOW_SHORTCUTS_MARK)) return false
 
   const tag = focused.tagName.toUpperCase()
 
   return (tag === "INPUT" && !TYPELESS.has((focused.type ?? "text").toLowerCase())) || tag === "TEXTAREA" || tag === "SELECT" || focused.isContentEditable === true
+}
+
+/** Matches a keyboard event to `next` (`mod+k`), `previous` (`mod+j`), or `home` (`mod+p`). */
+export function commandOf(event: KeyEventLike, isMac = mac): CommandId | undefined {
+  const mod = isMac ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey
+
+  if (!mod || event.altKey || event.shiftKey) return undefined
+  if (event.code === "KeyK" || event.key.toLowerCase() === "k") return "next"
+  if (event.code === "KeyJ" || event.key.toLowerCase() === "j") return "previous"
+  if (event.code === "KeyP" || event.key.toLowerCase() === "p") return "home"
+
+  return undefined
 }
 
 const focusedOf = (element: Element | null): Focused | undefined =>
@@ -39,15 +51,15 @@ const focusedOf = (element: Element | null): Focused | undefined =>
       }
     : undefined
 
-/** Runs the command a key pressed is bound to, from anywhere on the page, before what has focus hears it. */
-export function useShortcuts(keys: Settings["keys"], run: Partial<Record<CommandId, () => void>>, disabled = false) {
-  const latest = useRef({ keys, run, disabled })
+/** Listens for shell tab-switching shortcuts across the page. */
+export function useShortcuts(run: Partial<Record<CommandId, () => void>>, disabled = false) {
+  const latest = useRef({ run, disabled })
 
-  latest.current = { keys, run, disabled }
+  latest.current = { run, disabled }
   useEffect(() => {
     const press = (event: KeyboardEvent) => {
       if (latest.current.disabled) return
-      const command = commandOf(event, latest.current.keys, mac)
+      const command = commandOf(event, mac)
       const fn = command && latest.current.run[command]
 
       if (!fn || yields(focusedOf(document.activeElement))) return

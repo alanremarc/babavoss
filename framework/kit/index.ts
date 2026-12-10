@@ -2,7 +2,6 @@
 // prefs, a minimal selector store, and the design language every surface page is built with; it imports no shell.
 export { cn } from "./cn.ts"
 export { readPref, usePref, writePref } from "./prefs.ts"
-export { createStore, type StoreHook, type StoreSetter } from "./store.ts"
 export {
   useInspector,
   type InspectorControl,
@@ -10,7 +9,9 @@ export {
   type InspectorPort,
   type InspectorRect,
   type InspectorSnapshot,
+  type InspectorStatus,
 } from "./inspector.ts"
+export { createStore, type StoreHook, type StoreSetter } from "./store.ts"
 export { Content, Frame, Header, Sidebar, Toolbar, useNarrow, useSidebar, type SidebarTabItem, type StatusTone, type TableColumn } from "./layouts/parts.tsx"
 export { Button, buttonVariants } from "./components/button"
 export { Input } from "./components/input"

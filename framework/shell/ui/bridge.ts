@@ -1,5 +1,5 @@
 // Same-origin postMessage bridge protocol between the Shell (parent) and embedded surface iframes (children).
-// Keeps theme, conventions, active route, shortcuts, shell-level notifications, and shell confirmations synchronized.
+// Keeps theme, conventions, active route, SSE changes, shortcuts, shell notifications, and confirmations synchronized.
 import type { InspectorSnapshot } from "../../kit/inspector.ts"
 import type { PresetId, Theme } from "../../kit/theme.ts"
 import type { Conventions } from "../src/conventions.ts"

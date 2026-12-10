@@ -7,6 +7,7 @@ import { join } from "node:path"
 import { setTimeout as sleep } from "node:timers/promises"
 import { afterEach, describe, expect, it } from "bun:test"
 import { defineRoot } from "../../framework/core/root.ts"
+import { agentNameOf } from "../../framework/core/session.ts"
 import { reach } from "../../framework/core/runtime/reach.ts"
 import { devMode, startRuntime, rootVersion, type RuntimeOptions } from "../../framework/core/runtime/runtime.ts"
 import { admitted, foreign } from "../../framework/core/runtime/door.ts"
@@ -151,7 +152,9 @@ describe("the door", () => {
     const text = await page.text()
 
     expect([page.status, page.headers.get("content-type"), page.headers.get("set-cookie"), page.headers.get(SERVICE_HEADER)]).toEqual([200, "text/html", null, null])
-    expect(text).toContain(`<meta name="babavoss:root" content="p"><meta name="babavoss:version" content="1.0"><meta name="babavoss:session" content="S"></head>`)
+    expect(text).toContain(
+      `<meta name="babavoss:root" content="p"><meta name="babavoss:version" content="1.0"><meta name="babavoss:session" content="S"><meta name="babavoss:agent" content="${agentNameOf("S")}"></head>`
+    )
     expect([text.includes(endpoint.token), text.includes("%TOKEN%"), text.includes(BOOT_ID)]).toEqual([false, true, true])
     expect(text).not.toContain("babavoss:update")
     expect((await fetch(base + "/_/root.js")).headers.get("content-type")).toBe("text/javascript")
@@ -641,18 +644,8 @@ describe("generation compare-and-swap", () => {
     expect(r1.headers.get(GEN_HEADER)).toBe("1")
     expect(await r1.text()).toContain("gen: 1")
 
-    // Agent write without gen is refused with 409 and returns fresh state + current gen.
-    const missing = await fetch(`${base}/`, { method: "POST", headers: text, body: JSON.stringify({ handle: "bump", args: { by: "2" } }) })
-
-    expect(missing.status).toBe(409)
-    expect(missing.headers.get(GEN_HEADER)).toBe("1")
-    const missingBody = await missing.text()
-
-    expect(missingBody).toContain("gen: 1")
-    expect(missingBody).toContain("missing --gen")
-
-    // Agent write with matching gen: 1 succeeds and advances to gen: 2.
-    const w1 = await fetch(`${base}/`, { method: "POST", headers: text, body: JSON.stringify({ handle: "bump", args: { by: "2" }, gen: 1 }) })
+    // Unlocked agent write (no gen) succeeds immediately and advances to gen: 2.
+    const w1 = await fetch(`${base}/`, { method: "POST", headers: text, body: JSON.stringify({ handle: "bump", args: { by: "2" } }) })
 
     expect(w1.status).toBe(200)
     expect(w1.headers.get(GEN_HEADER)).toBe("2")
@@ -664,24 +657,37 @@ describe("generation compare-and-swap", () => {
     expect(personEdit.status).toBe(200)
     expect(await personEdit.json()).toMatchObject({ outcome: "written", view: { n: 5 } })
 
-    // Agent write with stale gen: 2 is refused with 409, returning the person's net diff, refreshed view, and current gen 3.
-    const stale = await fetch(`${base}/`, { method: "POST", headers: text, body: JSON.stringify({ handle: "bump", args: { by: "1" }, gen: 2 }) })
+    // Unlocked agent write succeeds and prepends the person's net diff in one turn (advancing to gen: 4).
+    const piggybacked = await fetch(`${base}/`, { method: "POST", headers: text, body: JSON.stringify({ handle: "bump", args: { by: "1" } }) })
+
+    expect(piggybacked.status).toBe(200)
+    expect(piggybacked.headers.get(GEN_HEADER)).toBe("4")
+    const piggyBody = await piggybacked.text()
+
+    expect(piggyBody).toContain("changed by the person:")
+    expect(piggyBody).toContain("n: 2 → 5")
+    expect(piggyBody).toContain("n: 5 → 6")
+    expect(piggyBody).toContain("gen: 4")
+
+    // Person edits again (gen 5); agent write WITH stale gen: 4 is refused with 409, returning net diff + fresh view + current gen 5.
+    expect((await post("/", { handle: "bump", args: { by: 2 } })).status).toBe(200)
+    const stale = await fetch(`${base}/`, { method: "POST", headers: text, body: JSON.stringify({ handle: "bump", args: { by: "1" }, gen: 4 }) })
 
     expect(stale.status).toBe(409)
-    expect(stale.headers.get(GEN_HEADER)).toBe("3")
+    expect(stale.headers.get(GEN_HEADER)).toBe("5")
     const staleBody = await stale.text()
 
     expect(staleBody).toContain("changed by the person:")
-    expect(staleBody).toContain("n: 2 → 5")
-    expect(staleBody).toContain("gen: 3")
-    expect(staleBody).toContain("stale generation for / (passed 2, current is 3)")
+    expect(staleBody).toContain("n: 6 → 8")
+    expect(staleBody).toContain("gen: 5")
+    expect(staleBody).toContain("stale generation for / (passed 4, current is 5)")
 
-    // Agent retries with fresh gen: 3 and succeeds (gen: 4).
-    const w2 = await fetch(`${base}/`, { method: "POST", headers: text, body: JSON.stringify({ handle: "bump", args: { by: "1" }, gen: 3 }) })
+    // Agent retries with matching gen: 5 and succeeds (gen: 6).
+    const w2 = await fetch(`${base}/`, { method: "POST", headers: text, body: JSON.stringify({ handle: "bump", args: { by: "1" }, gen: 5 }) })
 
     expect(w2.status).toBe(200)
-    expect(w2.headers.get(GEN_HEADER)).toBe("4")
-    expect(await w2.text()).toBe("n: 5 → 6\ngen: 4")
+    expect(w2.headers.get(GEN_HEADER)).toBe("6")
+    expect(await w2.text()).toBe("n: 8 → 9\ngen: 6")
   })
 })
 

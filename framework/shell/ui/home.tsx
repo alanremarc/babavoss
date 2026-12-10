@@ -1,15 +1,16 @@
-// Home: what a click on + shows, and the page where no tab is open. A minimal centered command palette with no card
-// background: a pill-shaped focused search box and one-line pill rows per surface (small icon, label, open/broken state),
-// with ArrowUp/ArrowDown/Enter navigation. At the foot, one muted line: root, version, session, and updates.
+// Home: what clicking `+` (or `mod+p`) shows, and the page where no tab is open. A minimal centered command palette
+// listing discovered skill surfaces so the person can open or jump to any surface directly; person-opened tabs stay
+// marked unacknowledged until the agent opens them via its skill (`baba open <name>`).
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react"
-import { BoxIcon, CornerDownLeftIcon, PlusIcon, SearchIcon, XIcon } from "lucide-react"
+import { BoxIcon, CornerDownLeftIcon, SearchIcon, XIcon } from "lucide-react"
+import { agentNameOf } from "../../core/session.ts"
 import { cn } from "../../kit/cn.ts"
+import { Tooltip, TooltipContent, TooltipTrigger } from "../../kit/components/tooltip.tsx"
 import { filterIcons, iconsOf, openOf, stepEnabled, type HomeProps } from "./home.ts"
 import { MARK } from "./rail.ts"
 import { ALLOW_SHORTCUTS_MARK } from "./shortcuts.ts"
 
-/** Minimal centered command-palette launcher for opening, jumping to, or creating project surfaces. */
-export function Desktop({ title, notice, surfaces, tabs, onCreateSurface, foot, autoFocus = true }: HomeProps) {
+export function Desktop({ title, notice, surfaces, tabs, foot, autoFocus = true }: HomeProps) {
   const [query, setQuery] = useState("")
   const [selected, setSelected] = useState(0)
   const inputRef = useRef<HTMLInputElement>(null)
@@ -17,12 +18,7 @@ export function Desktop({ title, notice, surfaces, tabs, onCreateSurface, foot, 
 
   const all = useMemo(() => iconsOf(surfaces, tabs), [surfaces, tabs])
   const items = useMemo(() => filterIcons(all, query), [all, query])
-  const hasCreate = Boolean(onCreateSurface)
-  const createIndex = hasCreate ? items.length : -1
-  const enabled = useMemo(
-    () => [...items.map(({ surface, tabs: mine }) => Boolean(mine[0]?.go ?? surface.open)), ...(hasCreate ? [true] : [])],
-    [items, hasCreate]
-  )
+  const enabled = useMemo(() => items.map(({ surface, tabs: mine }) => Boolean(mine[0]?.go ?? surface.open)), [items])
   const active = enabled[selected] ? selected : enabled.findIndex(Boolean)
 
   useEffect(() => {
@@ -38,15 +34,9 @@ export function Desktop({ title, notice, surfaces, tabs, onCreateSurface, foot, 
   }, [active])
 
   const activate = (index: number) => {
-    if (hasCreate && index === createIndex) {
-      onCreateSurface?.()
-
-      return
-    }
     const item = items[index]
 
     if (!item) return
-
     const click = item.tabs[0]?.go ?? item.surface.open
 
     click?.()
@@ -84,9 +74,7 @@ export function Desktop({ title, notice, surfaces, tabs, onCreateSurface, foot, 
             aria-label="Search surfaces"
             aria-autocomplete="list"
             aria-controls="home-surface-list"
-            aria-activedescendant={
-              active >= 0 ? (active === createIndex ? "home-surface-create" : `home-surface-${items[active]!.surface.name}`) : undefined
-            }
+            aria-activedescendant={active >= 0 ? `home-surface-${items[active]!.surface.name}` : undefined}
             {...{ [ALLOW_SHORTCUTS_MARK]: "" }}
             className="min-w-0 flex-1 bg-transparent text-body text-foreground placeholder:text-muted-foreground focus:outline-none"
           />
@@ -106,84 +94,54 @@ export function Desktop({ title, notice, surfaces, tabs, onCreateSurface, foot, 
         </div>
         {notice && <p className="px-2.5 text-meta text-muted-foreground">{notice}</p>}
         <ul id="home-surface-list" role="listbox" aria-label="Surfaces" className="flex max-h-[min(54vh,360px)] flex-col gap-px overflow-y-auto">
-          {items.length === 0 && !hasCreate ? (
+          {items.length === 0 ? (
             <li className="px-2.5 py-5 text-center text-meta text-muted-foreground">
               {query.trim() ? `No surfaces matching “${query.trim()}”` : "No surfaces available"}
             </li>
           ) : (
-            <>
-              {items.map(({ surface, tabs: mine, mark }, index) => {
-                const click = mine[0]?.go ?? surface.open
-                const broken = surface.broken !== undefined
-                const status = broken ? "Does not load" : openOf(mine.length)
-                const isActive = index === active
+            items.map(({ surface, tabs: mine, mark }, index) => {
+              const click = mine[0]?.go ?? surface.open
+              const broken = surface.broken !== undefined
+              const status = broken ? "Does not load" : openOf(mine)
+              const isActive = index === active
 
-                return (
-                  <li key={surface.name} role="presentation">
-                    <button
-                      ref={(el) => {
-                        rowRefs.current[index] = el
-                      }}
-                      id={`home-surface-${surface.name}`}
-                      type="button"
-                      role="option"
-                      aria-selected={isActive}
-                      title={surface.broken ?? surface.description}
-                      disabled={!click}
-                      data-surface-icon={surface.name}
-                      onMouseEnter={() => {
-                        if (click) setSelected(index)
-                      }}
-                      onClick={() => click?.()}
-                      className={cn(
-                        "flex h-7 w-full cursor-pointer items-center gap-2 overflow-hidden rounded-full pr-3 pl-2.5 text-left transition-colors outline-none disabled:cursor-default disabled:opacity-45",
-                        isActive ? "bg-foreground/8 text-foreground" : "text-foreground/85 hover:bg-foreground/5 hover:text-foreground"
-                      )}
-                    >
-                      <span className="relative grid size-3.5 shrink-0 place-items-center text-muted-foreground [&_svg]:size-3.5">
-                        {surface.icon ?? <BoxIcon aria-hidden />}
-                        {mark && <span aria-hidden data-mark={mark} className={cn("absolute -top-0.5 -right-0.5 rounded-full ring-2 ring-background", MARK[mark])} />}
-                      </span>
-                      <span className="min-w-0 flex-1 truncate">{surface.label}</span>
-                      {status && (
-                        <span className={cn("shrink-0 text-meta", broken ? "text-destructive" : "text-muted-foreground")}>
-                          {status}
-                        </span>
-                      )}
-                      {isActive && click && (
-                        <CornerDownLeftIcon aria-hidden className="size-3 shrink-0 text-muted-foreground/70" />
-                      )}
-                    </button>
-                  </li>
-                )
-              })}
-              {hasCreate && (
-                <li role="presentation" className={items.length > 0 ? "mt-1 border-t border-border/50 pt-1" : undefined}>
+              return (
+                <li key={surface.name} role="presentation">
                   <button
                     ref={(el) => {
-                      rowRefs.current[createIndex] = el
+                      rowRefs.current[index] = el
                     }}
-                    id="home-surface-create"
+                    id={`home-surface-${surface.name}`}
                     type="button"
                     role="option"
-                    aria-selected={active === createIndex}
-                    data-surface-create=""
-                    onMouseEnter={() => setSelected(createIndex)}
-                    onClick={() => onCreateSurface?.()}
+                    aria-selected={isActive}
+                    title={surface.broken ?? surface.description}
+                    disabled={!click}
+                    data-surface-icon={surface.name}
+                    onMouseEnter={() => {
+                      if (click) setSelected(index)
+                    }}
+                    onClick={() => click?.()}
                     className={cn(
-                      "flex h-7 w-full cursor-pointer items-center gap-2 overflow-hidden rounded-full pr-3 pl-2.5 text-left transition-colors outline-none",
-                      active === createIndex ? "bg-foreground/8 text-foreground" : "text-muted-foreground hover:bg-foreground/5 hover:text-foreground"
+                      "flex h-7 w-full cursor-pointer items-center gap-2 overflow-hidden rounded-full pr-3 pl-2.5 text-left transition-colors outline-none disabled:cursor-default disabled:opacity-45",
+                      isActive ? "bg-foreground/8 text-foreground" : "text-foreground/85 hover:bg-foreground/5 hover:text-foreground"
                     )}
                   >
-                    <span className="grid size-3.5 shrink-0 place-items-center [&_svg]:size-3.5">
-                      <PlusIcon aria-hidden />
+                    <span className="relative grid size-3.5 shrink-0 place-items-center text-muted-foreground [&_svg]:size-3.5">
+                      {surface.icon ?? <BoxIcon aria-hidden />}
+                      {mark && <span aria-hidden data-mark={mark} className={cn("absolute -top-0.5 -right-0.5 rounded-full ring-2 ring-background", MARK[mark])} />}
                     </span>
-                    <span className="min-w-0 flex-1 truncate">New surface</span>
-                    {active === createIndex && <CornerDownLeftIcon aria-hidden className="size-3 shrink-0 text-muted-foreground/70" />}
+                    <span className="min-w-0 flex-1 truncate">{surface.label}</span>
+                    {status && (
+                      <span className={cn("shrink-0 text-meta", broken ? "text-destructive" : "text-muted-foreground")}>
+                        {status}
+                      </span>
+                    )}
+                    {isActive && click && <CornerDownLeftIcon aria-hidden className="size-3 shrink-0 text-muted-foreground/70" />}
                   </button>
                 </li>
-              )}
-            </>
+              )
+            })
           )}
         </ul>
       </div>
@@ -192,20 +150,26 @@ export function Desktop({ title, notice, surfaces, tabs, onCreateSurface, foot, 
   )
 }
 
-/** Whose page this is, from the meta tags the runtime serves the page with; presentation, never in a view. */
-const about = (key: string): string | undefined => (typeof document === "undefined" ? undefined : document.querySelector<HTMLMetaElement>(`meta[name="babavoss:${key}"]`)?.content || undefined)
+const about = (key: string): string | undefined =>
+  typeof document === "undefined" ? undefined : document.querySelector<HTMLMetaElement>(`meta[name="babavoss:${key}"]`)?.content || undefined
 
-/** The facts home's foot says, read once from the page's head. */
-export const factsOf = () => ({ root: about("root"), version: about("version"), session: about("session"), update: about("update") })
+export const factsOf = () => {
+  const session = about("session")
 
-/**
- * Home's foot, one muted line: the root and its version, then the session shortened, whole on hover and copied on a
- * click; and a later release, where one is out.
- */
+  return {
+    root: about("root"),
+    version: about("version"),
+    session,
+    agent: about("agent") ?? (session ? agentNameOf(session) : undefined),
+    update: about("update"),
+  }
+}
+
+/** Muted session footer: root/version, Northern agent name (click to copy session id), and update notice if any. */
 export function Foot({ className, facts: given }: { className?: string; facts?: ReturnType<typeof factsOf> }): ReactNode {
   const [facts] = useState(() => given ?? factsOf())
   const [copied, setCopied] = useState(false)
-  const { root, version, session, update } = facts
+  const { root, version, session, agent, update } = facts
 
   useEffect(() => {
     if (!copied) return
@@ -215,25 +179,34 @@ export function Foot({ className, facts: given }: { className?: string; facts?: 
     return () => clearTimeout(timer)
   }, [copied])
 
-  if (!root && !session) return null
+  if (!root && !session && !agent) return null
+
+  const identity = agent ?? (session ? `session ${session.slice(0, 8)}` : undefined)
 
   return (
     <footer className={cn("flex w-full flex-wrap justify-center gap-x-3 px-2 text-meta text-muted-foreground", className)}>
       {root && <span className="truncate">{version ? `${root} ${version}` : root}</span>}
-      {session && (
-        <button
-          type="button"
-          title={session}
-          aria-label={`Copy session id ${session}`}
-          className="cursor-pointer rounded-sm whitespace-nowrap hover:text-foreground focus-visible:text-foreground focus-visible:outline-none"
-          onClick={() => void navigator.clipboard?.writeText(session).then(() => setCopied(true))}
-        >
-          {copied ? "Copied" : `session ${session.slice(0, 8)}`}
-        </button>
-      )}
+      {identity &&
+        (session ? (
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <button
+                type="button"
+                aria-label={`Copy session id for ${identity}`}
+                className="cursor-pointer rounded-sm font-medium whitespace-nowrap text-foreground/75 transition-colors hover:text-foreground focus-visible:text-foreground focus-visible:outline-none"
+                onClick={() => void navigator.clipboard?.writeText(session).then(() => setCopied(true))}
+              >
+                {copied ? "Copied" : identity}
+              </button>
+            </TooltipTrigger>
+            <TooltipContent side="top">session {session.slice(0, 8)} · click to copy</TooltipContent>
+          </Tooltip>
+        ) : (
+          <span className="font-medium whitespace-nowrap text-foreground/75">{identity}</span>
+        ))}
       {update && (
-        <span className="truncate" title={`babavoss ${update} is out; the agent is told how to take it`}>
-          babavoss {update} is out: ask the agent to update
+        <span className="truncate" title={`babavoss ${update} is out; ask the agent to update`}>
+          babavoss {update} is out
         </span>
       )}
     </footer>

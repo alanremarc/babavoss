@@ -1,9 +1,7 @@
 // Bridge connecting process-isolated surfaces (managed by Supervisor) into the Shell surface and HTTP door.
 // Exposes lightweight proxy Surface adapters so ShellModel owns tabs, addresses, generations, activity, and `/`
 // present natively, while HTTP `/_s/<name>/*`, `/_/supervisor*`, reads, and calls forward over authenticated loopback.
-import { existsSync } from "node:fs"
 import type { IncomingMessage, ServerResponse } from "node:http"
-import { join } from "node:path"
 import {
   createSupervisor,
   loadProject,
@@ -17,7 +15,6 @@ import {
   type SupervisorEvent,
   type View,
 } from "../../core/index.ts"
-import { SURFACES_DIR } from "../../core/provision.ts"
 import { runSurfaceChecks, type SurfaceChecks } from "./checks.ts"
 import { withSettings } from "./hosting.ts"
 import { addressed, whole } from "./surface.ts"
@@ -63,7 +60,7 @@ export function createExternalBridge(options: ExternalBridgeOptions): {
   unregisterSurface: (name: string) => Promise<void>
 } {
   const views = new Map<string, Map<string, View>>()
-  const pushers = new Map<string, Set<(event: { kind: "sync"; rev: number }) => void>>()
+  const pushers = new Map<string, Set<(event: { kind: "sync"; rev: number; quiet?: true }) => void>>()
   const emitters = new Set<(event: string, data: unknown) => void>()
   const checksCache = new Map<string, SurfaceChecks>()
   let rev = 1
@@ -83,10 +80,10 @@ export function createExternalBridge(options: ExternalBridgeOptions): {
     else byPath.set(subPath, view)
   }
 
-  const bumpTabs = (name: string) => {
+  const bumpTabs = (name: string, quiet = false) => {
     const next = rev++
 
-    for (const send of pushers.get(name) ?? []) send({ kind: "sync", rev: next })
+    for (const send of pushers.get(name) ?? []) send({ kind: "sync", rev: next, ...(quiet && { quiet: true as const }) })
   }
 
   const refreshPath = async (name: string, subPath: string, actor = "person") => {
@@ -101,11 +98,19 @@ export function createExternalBridge(options: ExternalBridgeOptions): {
   const handleEvent = (event: SupervisorEvent) => {
     if (event.kind === "status") {
       emitAll("supervisor", supervisor.allStatus())
-      if (event.status.state === "broken") bumpTabs(event.name)
+      if (event.status.state === "broken") bumpTabs(event.name, true)
     } else if (event.kind === "notice") {
       emitAll("notice", { ...event.notice, from: event.notice.from ?? event.name })
     } else if (event.kind === "change") {
-      void refreshPath(event.name, "/", "person").then(() => bumpTabs(event.name))
+      const shouldBump = !event.cause?.quiet && !(event.cause?.actor === "agent" || event.cause?.actor?.startsWith("agent:"))
+      const prevRoot = views.get(event.name)?.get("/")
+
+      void refreshPath(event.name, "/", "person").then((res) => {
+        const rootChanged = res.ok && JSON.stringify(prevRoot) !== JSON.stringify(res.view)
+
+        if (shouldBump && !rootChanged) emitAll("gen-bump", event.name)
+        bumpTabs(event.name, !shouldBump)
+      })
     }
   }
 
@@ -123,7 +128,7 @@ export function createExternalBridge(options: ExternalBridgeOptions): {
   const makeAdapter = (spec: ResolvedSurface): AnySurface => {
     const name = spec.name
 
-    return surface<{ rev: number }, { kind: "sync"; rev: number }, { kind: "watch" }>({
+    return surface<{ rev: number }, { kind: "sync"; rev: number; quiet?: true }, { kind: "watch" }>({
       description: spec.description,
       ...(spec.icon && { icon: spec.icon }),
       init: () => ({ rev: 0 }),
@@ -135,7 +140,10 @@ export function createExternalBridge(options: ExternalBridgeOptions): {
 
         return st.state === "ready" && st.working
       },
-      update: (_model, msg) => (msg.kind === "sync" ? { model: { rev: msg.rev } } : { refused: `calls to ${name} must go through its process` }),
+      update: (_model, msg) =>
+        msg.kind === "sync"
+          ? { model: { rev: msg.rev }, ...(msg.quiet && { quiet: true as const }) }
+          : { refused: `calls to ${name} must go through its process` },
       view: (_model, path) => {
         const st = supervisor.status(name)
 
@@ -212,7 +220,7 @@ export function createExternalBridge(options: ExternalBridgeOptions): {
         const next = await supervisor.restart(name)
 
         if (next.state === "ready") await refreshPath(name, "/")
-        bumpTabs(name)
+        bumpTabs(name, true)
         emitAll("supervisor", supervisor.allStatus())
         sendJson(res, 200, next)
 
@@ -230,11 +238,6 @@ export function createExternalBridge(options: ExternalBridgeOptions): {
           const spec = fresh?.surfaces.find((s) => s.name === name && !s.broken)
 
           dir = spec?.dir
-          if (!dir) {
-            const candidate = join(options.projectRoot, ".baba", SURFACES_DIR, name)
-
-            if (existsSync(candidate)) dir = candidate
-          }
         }
         if (!dir) {
           sendJson(res, 404, { error: `unknown surface ${name}` })
@@ -271,7 +274,7 @@ export function createExternalBridge(options: ExternalBridgeOptions): {
 
           return true
         }
-        await supervisor.proxy(name, req, res, (html) => withSettings(html, undefined, undefined, options.prefsFile))
+        await supervisor.proxy(name, req, res, (html) => withSettings(html, undefined, options.prefsFile))
 
         return true
       }
@@ -312,7 +315,7 @@ export function createExternalBridge(options: ExternalBridgeOptions): {
       if (result.outcome === "refused") return result
       await refreshPath(tab.surface, "/")
       if (subPath !== "/") await refreshPath(tab.surface, subPath)
-      bumpTabs(tab.surface)
+      bumpTabs(tab.surface, true)
 
       return { outcome: "written", view: revealed(whole(result.view, tab.at)) }
     },
@@ -322,7 +325,7 @@ export function createExternalBridge(options: ExternalBridgeOptions): {
         const st = await supervisor.ensure(args.surface)
 
         if (st.state === "ready") await refreshPath(args.surface, "/")
-        bumpTabs(args.surface)
+        bumpTabs(args.surface, true)
       } else if (handle === "open_path") {
         const openSurfaces = [...new Set(tabsOf(afterRoot).map((t) => t.surface).filter((name) => supervisor.has(name)))]
 
@@ -332,7 +335,7 @@ export function createExternalBridge(options: ExternalBridgeOptions): {
               const st = await supervisor.ensure(name)
 
               if (st.state === "ready") await refreshPath(name, "/")
-              bumpTabs(name)
+              bumpTabs(name, true)
             }
           })
         )

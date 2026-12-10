@@ -5,10 +5,10 @@
 // fallback for undeclared custom components), and offered surface handles.
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react"
 import {
-  BoxIcon,
   CheckCircle2Icon,
   CircleMinusIcon,
   CrosshairIcon,
+  LayoutGridIcon,
   LayersIcon,
   MonitorIcon,
   MoonIcon,
@@ -41,6 +41,7 @@ import {
   type InspectorControl,
   type InspectorRect,
   type InspectorSnapshot,
+  type InspectorStatus,
 } from "../../kit/index.ts"
 import { invokeInspectorControl, snapshotInspectors, subscribeInspectors } from "../../kit/inspector.ts"
 import type { CheckSuite, SurfaceChecks } from "../src/checks.ts"
@@ -55,13 +56,21 @@ import {
   type ComponentKind,
   type InspectedNode,
 } from "./fiber.ts"
+import {
+  extractLayoutHierarchy,
+  LAYOUT_CATALOG,
+  LayoutCatalogList,
+  LayoutHierarchyTree,
+  LayoutMockModal,
+  type LayoutCatalogItem,
+} from "./layout-catalog.tsx"
 
 export type PreviewOverrides = {
   mode?: "light" | "dark"
   side?: "left" | "right"
 }
 
-type InspectorTab = "overview" | "checks"
+type InspectorTab = "overview" | "layouts" | "checks"
 type ViewportSize = "narrow" | "medium" | "wide"
 type PreviewMode = "inherit" | "light" | "dark"
 type ZoomLevel = 0.75 | 0.85 | 1
@@ -198,32 +207,42 @@ function ScenarioBranch({ suites, depth = 0 }: { suites: readonly CheckSuite[]; 
   )
 }
 
-function PortControlRow({
+const STATUS_DOT: Record<InspectorStatus, string> = {
+  ok: "bg-success",
+  warn: "bg-warning",
+  error: "bg-destructive",
+}
+
+function PortSettingRow({
   control,
   onInvoke,
 }: {
-  control: InspectorControl
+  control: Extract<InspectorControl, { kind: "toggle" | "select" }>
   onInvoke: (controlId: string, value?: string | boolean) => void
 }) {
-  if (control.kind === "action") {
-    return (
-      <Button size="xs" variant="outline" onClick={() => onInvoke(control.id)}>
-        {control.label}
-      </Button>
-    )
-  }
   if (control.kind === "toggle") {
     return (
-      <label className="flex w-full cursor-pointer items-center justify-between gap-2 text-meta">
-        <span className="truncate text-muted-foreground">{control.label}</span>
-        <Switch checked={control.value} onCheckedChange={(checked) => onInvoke(control.id, checked)} />
+      <label
+        className={cn(
+          "flex min-h-6 w-full items-center justify-between gap-3 text-meta",
+          control.disabled ? "cursor-not-allowed opacity-50" : "cursor-pointer"
+        )}
+      >
+        <span className="flex min-w-0 flex-col">
+          <span className="truncate text-foreground/85">{control.label}</span>
+          {control.hint && <span className="truncate text-badge text-muted-foreground">{control.hint}</span>}
+        </span>
+        <Switch checked={control.value} disabled={control.disabled} onCheckedChange={(checked) => onInvoke(control.id, checked)} />
       </label>
     )
   }
 
   return (
-    <div className="flex w-full items-center justify-between gap-2 text-meta">
-      <span className="truncate text-muted-foreground">{control.label}</span>
+    <div className={cn("flex min-h-6 w-full items-center justify-between gap-3 text-meta", control.disabled && "pointer-events-none opacity-50")}>
+      <span className="flex min-w-0 flex-col">
+        <span className="truncate text-foreground/85">{control.label}</span>
+        {control.hint && <span className="truncate text-badge text-muted-foreground">{control.hint}</span>}
+      </span>
       <Header.Segments
         label={control.label}
         options={control.options.map((o) => ({ id: o.value, label: o.label }))}
@@ -231,6 +250,88 @@ function PortControlRow({
         set={(v) => onInvoke(control.id, v)}
       />
     </div>
+  )
+}
+
+function InspectorItem({
+  widget,
+  onHover,
+  onInvoke,
+}: {
+  widget: InspectorSnapshot
+  onHover: (target: { name: string; rect: InspectorRect } | undefined) => void
+  onInvoke: (controlId: string, value?: string | boolean) => void
+}) {
+  const factEntries = Object.entries(widget.facts ?? {})
+  const controls = widget.controls ?? []
+  const settings = controls.filter((c): c is Extract<InspectorControl, { kind: "toggle" | "select" }> => c.kind !== "action")
+  const actions = controls.filter((c): c is Extract<InspectorControl, { kind: "action" }> => c.kind === "action")
+  const rect = widget.rect
+
+  return (
+    <section
+      aria-label={widget.name}
+      onMouseEnter={() => rect && onHover({ name: widget.name, rect })}
+      onMouseLeave={() => onHover(undefined)}
+      className="flex flex-col gap-2 px-3 py-2.5 transition-colors hover:bg-foreground/[0.025]"
+    >
+      {/* Tier 1: Widget identity, optional status dot, and quiet slot locator */}
+      <div className="flex items-center justify-between gap-2">
+        <span className="flex min-w-0 items-center gap-1.5 text-body font-medium text-foreground">
+          {widget.status && <span aria-label={`Status: ${widget.status}`} className={cn("size-1.5 shrink-0 rounded-full", STATUS_DOT[widget.status])} />}
+          <span className="truncate">{widget.name}</span>
+        </span>
+        {widget.slot && <span className="shrink-0 font-mono text-badge text-muted-foreground/65">{widget.slot}</span>}
+      </div>
+
+      {/* Tier 2: Concise live state summary */}
+      {widget.summary && <p className="text-meta leading-snug text-muted-foreground">{widget.summary}</p>}
+
+      {/* Tier 3: Compact inline metrics strip */}
+      {factEntries.length > 0 && (
+        <dl className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
+          {factEntries.map(([k, v]) => (
+            <div key={k} className="flex items-baseline gap-1.5">
+              <dt className="text-badge text-muted-foreground/80">{k}</dt>
+              <dd className="font-mono text-badge font-medium text-foreground tabular-nums">{String(v)}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
+
+      {/* Tier 4a: Settings (toggles & segmented selects) */}
+      {settings.length > 0 && (
+        <div className="flex flex-col gap-1.5 pt-0.5">
+          {settings.map((ctrl) => (
+            <PortSettingRow key={ctrl.id} control={ctrl} onInvoke={onInvoke} />
+          ))}
+        </div>
+      )}
+
+      {/* Tier 4b: Actions grouped cleanly on one bar */}
+      {actions.length > 0 && (
+        <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+          {actions.map((ctrl) => (
+            <Button
+              key={ctrl.id}
+              size="xs"
+              variant={ctrl.tone === "destructive" ? "destructive" : "outline"}
+              disabled={ctrl.disabled}
+              onClick={() => onInvoke(ctrl.id)}
+            >
+              {ctrl.label}
+            </Button>
+          ))}
+        </div>
+      )}
+
+      {/* Quiet handle note only when a widget explicitly scopes handles */}
+      {widget.handles && widget.handles.length > 0 && (
+        <div className="truncate font-mono text-badge text-muted-foreground/65" title={widget.handles.join(", ")}>
+          {widget.handles.join(" · ")}
+        </div>
+      )}
+    </section>
   )
 }
 
@@ -277,11 +378,14 @@ export function EditModeShell({
 
   const [panelTab, setPanelTab] = useState<InspectorTab>(() => {
     try {
-      return window.sessionStorage.getItem(`babavoss.editTab.${address}`) === "checks" ? "checks" : "overview"
+      const saved = window.sessionStorage.getItem(`babavoss.editTab.${address}`)
+
+      return saved === "checks" || saved === "layouts" ? saved : "overview"
     } catch {
       return "overview"
     }
   })
+  const [mockLayout, setMockLayout] = useState<LayoutCatalogItem>()
 
   useEffect(() => {
     try {
@@ -545,6 +649,7 @@ export function EditModeShell({
   }, [editing, iframeEl, route])
 
   const formula = useMemo(() => deriveLayoutFormula(liveNodes), [liveNodes])
+  const layoutInfo = useMemo(() => extractLayoutHierarchy(liveNodes), [liveNodes])
   const xrayNodes = useMemo(() => (editing && xray ? collectXrayNodes(liveNodes) : []), [editing, liveNodes, xray])
   const targetHandles = useMemo(() => extractHandles(snapshot), [snapshot])
   const targetFacts = useMemo(() => stripHandles(snapshot), [snapshot])
@@ -723,7 +828,7 @@ export function EditModeShell({
         </Button>
       </div>
 
-      {/* Two focused inspector tabs: Overview (bird's-eye widgets & handles) and Checks (behavioral test narrative). */}
+      {/* Three focused inspector tabs: Overview (inspectors), Layouts (hierarchy & mock catalog), and Checks (stories). */}
       <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
         <Sidebar.Tabs
           label="Edit mode inspector tabs"
@@ -731,6 +836,7 @@ export function EditModeShell({
           onChange={(next) => setPanelTab(next as InspectorTab)}
           tabs={[
             { id: "overview", label: "Overview", icon: <LayersIcon aria-hidden />, badge: totalWidgets || undefined },
+            { id: "layouts", label: "Layouts", icon: <LayoutGridIcon aria-hidden />, badge: layoutInfo.used.size || undefined },
             {
               id: "checks",
               label: "Checks",
@@ -741,107 +847,51 @@ export function EditModeShell({
         >
           {panelTab === "overview" && (
             <div className="flex flex-col">
-              {/* Abstract layout & route summary */}
-              <div className="flex flex-col gap-1.5 border-b border-border/70 px-3 py-2.5">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="truncate font-mono text-badge text-muted-foreground">
+              {/* Compact route & layout formula strip */}
+              <div className="flex items-center justify-between gap-2 border-b border-border/70 px-3 py-2">
+                <div className="flex min-w-0 flex-col gap-0.5">
+                  <span className="truncate font-mono text-badge text-foreground/85">{formula}</span>
+                  <span className="truncate font-mono text-badge text-muted-foreground/70">
                     {address}
                     {route === "/" ? "" : route}
                   </span>
-                  <Button
-                    variant="ghost"
-                    size="icon-xs"
-                    tip="Refresh inspector"
-                    onClick={() => {
-                      scanTree()
-                      requestInspectors()
-                      refreshView()
-                    }}
-                  >
-                    <RefreshCwIcon />
-                  </Button>
                 </div>
-                <div className="rounded-md bg-foreground/[0.04] px-2 py-1 font-mono text-badge text-foreground">{formula}</div>
+                <Button
+                  variant="ghost"
+                  size="icon-xs"
+                  tip="Refresh inspector"
+                  onClick={() => {
+                    scanTree()
+                    requestInspectors()
+                    refreshView()
+                  }}
+                >
+                  <RefreshCwIcon />
+                </Button>
               </div>
 
-              {/* Mounted custom widgets (one summary card per active `useInspector()` port). */}
-              <div className="flex flex-col gap-2 border-b border-border/70 px-3 py-2.5">
-                <div className="flex items-center justify-between">
-                  <span className="text-badge font-medium tracking-wide text-muted-foreground uppercase">
-                    Mounted Widgets ({totalWidgets})
-                  </span>
-                </div>
-
-                {portWidgets.map((widget) => {
-                  const factEntries = Object.entries(widget.facts ?? {})
-                  const rect = widget.rect
-
-                  return (
-                    <div
+              {/* Hairline-divided inspector sections — zero nested card boxes */}
+              {portWidgets.length > 0 ? (
+                <div className="flex flex-col divide-y divide-border/70 border-b border-border/70">
+                  {portWidgets.map((widget) => (
+                    <InspectorItem
                       key={widget.id}
-                      onMouseEnter={() => rect && setHighlight({ name: widget.name, rect })}
-                      onMouseLeave={() => setHighlight(undefined)}
-                      className="flex flex-col gap-1.5 rounded-lg border border-border/70 bg-background/70 px-2.5 py-2 transition-colors hover:border-primary/40"
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="flex min-w-0 items-center gap-1.5 text-meta font-medium text-foreground">
-                          <BoxIcon aria-hidden className="size-3.5 shrink-0 text-primary" />
-                          <span className="truncate">{widget.name}</span>
-                        </span>
-                        {widget.slot && (
-                          <span className="shrink-0 rounded bg-foreground/[0.06] px-1.5 py-0 font-mono text-badge text-muted-foreground">
-                            {widget.slot}
-                          </span>
-                        )}
-                      </div>
-
-                      <p className="text-meta leading-snug text-muted-foreground">{widget.summary}</p>
-
-                      {factEntries.length > 0 && (
-                        <div className="flex flex-col gap-0.5 border-t border-border/50 pt-1.5 font-mono text-badge">
-                          {factEntries.map(([k, v]) => (
-                            <div key={k} className="flex items-center justify-between gap-2">
-                              <span className="text-muted-foreground">{k}</span>
-                              <span className="truncate text-foreground">{String(v)}</span>
-                            </div>
-                          ))}
-                        </div>
-                      )}
-
-                      {widget.handles && widget.handles.length > 0 && (
-                        <div className="flex flex-wrap items-center gap-1 pt-0.5">
-                          {widget.handles.map((h) => (
-                            <span key={h} className="rounded bg-primary/10 px-1.5 py-0 font-mono text-badge text-primary">
-                              {h}
-                            </span>
-                          ))}
-                        </div>
-                      )}
-
-                      {widget.controls && widget.controls.length > 0 && (
-                        <div className="flex flex-wrap items-center gap-1.5 border-t border-border/50 pt-1.5">
-                          {widget.controls.map((ctrl) => (
-                            <PortControlRow
-                              key={ctrl.id}
-                              control={ctrl}
-                              onInvoke={(controlId, value) => invokePortControl(widget.id, controlId, value)}
-                            />
-                          ))}
-                        </div>
-                      )}
-                    </div>
-                  )
-                })}
-
-                {totalWidgets === 0 && (
+                      widget={widget}
+                      onHover={setHighlight}
+                      onInvoke={(controlId, value) => invokePortControl(widget.id, controlId, value)}
+                    />
+                  ))}
+                </div>
+              ) : (
+                <div className="border-b border-border/70 px-3 py-3">
                   <p className="text-meta text-muted-foreground">
-                    No inspector ports mounted — call <code className="font-mono">useInspector()</code> in custom widgets to show them here.
+                    No inspectors mounted — call <code className="font-mono">useInspector()</code> in focal widgets to surface live state and controls here.
                   </p>
-                )}
-              </div>
+                </div>
+              )}
 
-              {/* Surface contract: offered handles at current route + collapsible raw facts */}
-              <Sidebar.Section title={`Handles (${targetHandles.length})`} defaultOpen={targetHandles.length > 0}>
+              {/* Surface contract: offered handles collapsed when inspectors are present so widgets stay the focus */}
+              <Sidebar.Section title={`Handles (${targetHandles.length})`} defaultOpen={totalWidgets === 0 && targetHandles.length > 0}>
                 {targetHandles.length ? (
                   <div className="flex flex-col divide-y divide-border/60 text-meta">
                     {targetHandles.map((h, i) => (
@@ -864,6 +914,40 @@ export function EditModeShell({
                   {targetFacts !== undefined ? JSON.stringify(targetFacts, null, 2) : "Loading…"}
                 </pre>
               </Sidebar.Section>
+            </div>
+          )}
+
+          {panelTab === "layouts" && (
+            <div className="flex flex-col">
+              {/* Minimal live layout hierarchy chosen by this surface */}
+              <div className="flex flex-col border-b border-border/70 py-2">
+                <div className="flex items-center justify-between px-3 pb-1">
+                  <span className="text-badge font-medium tracking-wide text-muted-foreground/80 uppercase">Chosen here</span>
+                  <span className="font-mono text-badge text-muted-foreground/70">{formula}</span>
+                </div>
+                {layoutInfo.tree.length > 0 ? (
+                  <LayoutHierarchyTree
+                    nodes={layoutInfo.tree}
+                    onHover={setHighlight}
+                    onSelectCatalog={(id) => {
+                      const found = LAYOUT_CATALOG.find((c) => c.id === id)
+
+                      if (found) setMockLayout(found)
+                    }}
+                  />
+                ) : (
+                  <p className="px-3 py-1.5 text-meta text-muted-foreground">No kit Frame or Slot mounted at {route}.</p>
+                )}
+              </div>
+
+              {/* All available kit layouts — click any to open a live interactive mock in a modal */}
+              <div className="flex flex-col">
+                <div className="flex items-center justify-between border-b border-border/50 px-3 py-2">
+                  <span className="text-badge font-medium tracking-wide text-muted-foreground/80 uppercase">All kit layouts</span>
+                  <span className="text-badge text-muted-foreground/70">Click to preview</span>
+                </div>
+                <LayoutCatalogList used={layoutInfo.used} onPreview={setMockLayout} />
+              </div>
             </div>
           )}
 
@@ -1048,6 +1132,13 @@ export function EditModeShell({
           </div>
         </div>
       )}
+
+      <LayoutMockModal
+        item={mockLayout}
+        used={layoutInfo.used}
+        onSelect={setMockLayout}
+        onClose={() => setMockLayout(undefined)}
+      />
     </div>
   )
 }

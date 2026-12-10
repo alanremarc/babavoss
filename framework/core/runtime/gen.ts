@@ -1,7 +1,7 @@
-// Per-tab generation tracking for optimistic concurrency (CAS): every open tab (or single-surface root) has a monotonic
-// positive integer generation that increments on every non-quiet state mutation by person, surface, or agent. Agent
-// writes pass the generation they read (`--gen N`); a mismatch or missing generation is refused with the net diff of
-// what changed and the fresh generation so the agent can never act on stale state.
+// Per-tab generation tracking for opt-in optimistic concurrency (CAS): every open tab (or single-surface root) has a
+// monotonic positive integer generation that increments on every non-quiet state mutation by person, surface, or agent.
+// Unlocked agent calls succeed and prepend recent person/surface diffs; passing `--gen N` guards against stale state
+// and refuses with 409 + net diff + fresh view if the tab changed since generation N.
 import { join } from "node:path"
 import { tabAt, tabsIn } from "../present/present.ts"
 import { readJsonFile, writeJsonFile } from "../state/json-file.ts"

@@ -1,26 +1,18 @@
-// The horizontal rail: open tabs in open order and Home (+) at the end.
-// Hovering a closable tab's icon reveals an inline × that transitions to a 3-second Close? confirmation state (middle
-// click enters the same confirmation; clicking the left icon cancels). Agent activity pulses a subtle dot at the icon
-// corner (persistent on background tabs until visited) and shows a 1s action bubble left-aligned above/below
-// non-selected tabs naming the action.
+// The top horizontal tab strip: open skill surface tabs in open order (with hover-to-× icon, inline Close? confirmation
+// with smooth width/drain animation, status/unread dots, fade-scroll marquee titles, and Reload/Close context menu) plus
+// the right-pinned Settings gear icon.
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from "react"
 import { PencilRulerIcon, PlusIcon, RefreshCwIcon, SettingsIcon, XIcon } from "lucide-react"
 import { cn } from "../../kit/cn.ts"
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuSeparator, ContextMenuTrigger } from "../../kit/components/context-menu.tsx"
-import type { Rail as Placed } from "../settings/src/settings.ts"
-import { ACTION_BUBBLE_MS, CLOSE_CONFIRM_MS, MARK, onScreen, stepOf, type Mark, type TabAction } from "./rail.ts"
+import { Tooltip, TooltipContent, TooltipTrigger } from "../../kit/components/tooltip.tsx"
+import { CLOSE_CONFIRM_MS, MARK, stepOf, type Mark } from "./rail.ts"
 import { tabScrollOffset } from "./tab-scroll.ts"
 import { useConventions } from "./tab.tsx"
 
-/** A tab's button id by its address. */
 export const tabId = (key: string) => `tab-${key.replaceAll("/", "-")}`
-/** The panel a tab's button shows. */
 export const contentId = (key: string) => `content-${key.replaceAll("/", "-")}`
 
-/**
- * One open tab on the rail: `unread` when the agent touched it in the background; `pulse` increments on each agent
- * action to trigger a subtle dot pulse; `action` shows the 1s action bubble on background tabs; `close` where closable.
- */
 export type RailItem = {
   id: string
   label: string
@@ -29,9 +21,9 @@ export type RailItem = {
   why?: string[]
   fresh?: boolean
   unread?: boolean
-  pulse?: number
-  action?: TabAction
+  unacknowledged?: boolean
   editing?: boolean
+  pulse?: number
   toggleEdit?: () => void
   reload?: () => void
   close?: () => void
@@ -39,9 +31,7 @@ export type RailItem = {
 
 const swap = "transition-[scale,opacity] duration-[180ms,100ms] ease-[cubic-bezier(.3,1.6,.4,1),ease] motion-reduce:transition-none"
 
-/** Horizontal tab rail along the top or bottom edge, with open tabs, trailing Home (+), and right-pinned Settings. */
 export function Rail({
-  placed,
   tabs,
   homeId,
   active,
@@ -49,170 +39,33 @@ export function Rail({
   settingsOpen,
   onOpenSettings,
 }: {
-  placed: Placed
   tabs: RailItem[]
-  homeId: string
+  homeId?: string
   active: string
   select: (id: string) => void
   settingsOpen?: boolean
   onOpenSettings?: () => void
 }) {
-  const nav = useRef<HTMLElement>(null)
   const list = useRef<HTMLDivElement>(null)
-  const tabEls = useRef(new Map<string, HTMLElement>())
   const [more, setMore] = useState(false)
   const [confirming, setConfirming] = useState<string>()
-  const [bubbles, setBubbles] = useState<Record<string, TabAction>>({})
-  const [coords, setCoords] = useState<Record<string, number>>({})
-  const seenActions = useRef<Record<string, number>>({})
-  const timers = useRef<Record<string, number>>({})
-  const still = useConventions().motion === "reduced"
-  const order = onScreen(
-    tabs.map((t) => t.id),
-    homeId
-  )
-
-  // Trigger 1s action bubbles for new agent actions on non-selected tabs; never show on the active tab.
-  useEffect(() => {
-    const live = new Set(tabs.map((t) => t.id))
-
-    for (const id of Object.keys(timers.current)) {
-      if (!live.has(id) || id === active) {
-        clearTimeout(timers.current[id])
-        delete timers.current[id]
-      }
-    }
-    setBubbles((prev) => {
-      let changed = false
-      const next = { ...prev }
-
-      for (const id of Object.keys(next)) {
-        if (!live.has(id) || id === active) {
-          delete next[id]
-          changed = true
-        }
-      }
-      for (const item of tabs) {
-        if (!item.action) continue
-        const prevSeq = seenActions.current[item.id] ?? 0
-
-        if (item.action.seq <= prevSeq) continue
-        seenActions.current[item.id] = item.action.seq
-        if (item.id === active) continue
-
-        const action = item.action
-
-        next[item.id] = action
-        changed = true
-        if (timers.current[item.id] !== undefined) clearTimeout(timers.current[item.id])
-        timers.current[item.id] = window.setTimeout(() => {
-          delete timers.current[item.id]
-          setBubbles((cur) => {
-            if (cur[item.id]?.seq !== action.seq) return cur
-            const copy = { ...cur }
-
-            delete copy[item.id]
-
-            return copy
-          })
-        }, ACTION_BUBBLE_MS)
-      }
-
-      return changed ? next : prev
-    })
-  }, [tabs, active])
-
-  // Clear timers on unmount.
-  useEffect(() => {
-    const map = timers.current
-
-    return () => {
-      for (const id of Object.keys(map)) clearTimeout(map[id])
-    }
-  }, [])
-
-  // Measure each active bubble's left offset aligned with its tab inside `<nav>`, skipping tabs scrolled out of view.
-  const bubbleIds = Object.keys(bubbles)
-
-  useLayoutEffect(() => {
-    if (!bubbleIds.length) {
-      setCoords((prev) => (Object.keys(prev).length ? {} : prev))
-
-      return
-    }
-    const navEl = nav.current
-    const listEl = list.current
-
-    if (!navEl || !listEl) return
-
-    const measure = () => {
-      const navRect = navEl.getBoundingClientRect()
-      const listRect = listEl.getBoundingClientRect()
-      const next: Record<string, number> = {}
-
-      for (const id of bubbleIds) {
-        const el = tabEls.current.get(id)
-
-        if (!el) continue
-        const rect = el.getBoundingClientRect()
-
-        if (rect.right <= listRect.left || rect.left >= listRect.right) continue
-        next[id] = Math.max(0, rect.left - navRect.left)
-      }
-      setCoords(next)
-    }
-
-    measure()
-    const observer = new ResizeObserver(measure)
-
-    observer.observe(navEl)
-    observer.observe(listEl)
-    listEl.addEventListener("scroll", measure, { passive: true })
-
-    return () => {
-      observer.disconnect()
-      listEl.removeEventListener("scroll", measure)
-    }
-  }, [bubbleIds.join("\0"), tabs.length])
+  const order = homeId ? [...tabs.map((t) => t.id), homeId] : tabs.map((t) => t.id)
 
   useEffect(() => {
-    if (!confirming) return
+    const element = list.current
 
-    const timer = window.setTimeout(() => setConfirming(undefined), CLOSE_CONFIRM_MS)
-    const cancel = (e: KeyboardEvent | globalThis.KeyboardEvent) => {
-      if (e.key === "Escape") setConfirming(undefined)
-    }
-
-    window.addEventListener("keydown", cancel)
-
-    return () => {
-      clearTimeout(timer)
-      window.removeEventListener("keydown", cancel)
-    }
-  }, [confirming])
-
-  // Clear stale confirm state if the tab closed.
-  useEffect(() => {
-    if (confirming && !tabs.some((t) => t.id === confirming)) setConfirming(undefined)
-  }, [confirming, tabs])
-
-  // Where the tabs overflow, the far end fades; vertical wheel scrolls sideways.
-  useLayoutEffect(() => {
-    const element = list.current!
+    if (!element) return
     const measure = () => setMore(element.scrollLeft + element.clientWidth < element.scrollWidth - 1)
     const wheel = (event: WheelEvent) => {
       if (event.ctrlKey || event.metaKey || element.scrollWidth <= element.clientWidth) return
-
-      const unit = event.deltaMode === 1 ? parseFloat(getComputedStyle(element).lineHeight) || 16 : event.deltaMode === 2 ? element.clientWidth : 1
-
-      element.scrollLeft += (event.deltaX || event.deltaY) * unit
+      if (Math.abs(event.deltaY) <= Math.abs(event.deltaX)) return
+      element.scrollLeft += event.deltaY
       event.preventDefault()
     }
     const observer = new ResizeObserver(measure)
 
     measure()
     observer.observe(element)
-    for (const child of element.children) observer.observe(child)
     element.addEventListener("scroll", measure, { passive: true })
     element.addEventListener("wheel", wheel, { passive: false })
 
@@ -221,46 +74,54 @@ export function Rail({
       element.removeEventListener("scroll", measure)
       element.removeEventListener("wheel", wheel)
     }
-  })
+  }, [tabs.length])
 
-  // Keep the active tab scrolled into view.
-  useLayoutEffect(() => {
-    const element = list.current
-    const shown = element?.querySelector('[aria-selected="true"]')
+  useEffect(() => {
+    if (!confirming) return
+    const timer = window.setTimeout(() => setConfirming(undefined), CLOSE_CONFIRM_MS)
 
-    if (!element || !shown) return
+    return () => window.clearTimeout(timer)
+  }, [confirming])
 
-    const a = shown.getBoundingClientRect()
-    const b = element.getBoundingClientRect()
-    const pad = parseFloat(getComputedStyle(element).paddingLeft) || 0
-
-    element.scrollLeft += a.left < b.left + pad ? a.left - (b.left + pad) : a.right > b.right - pad ? a.right - (b.right - pad) : 0
-  }, [active, tabs.length])
+  useEffect(() => {
+    if (confirming && !tabs.some((t) => t.id === confirming && t.close)) setConfirming(undefined)
+  }, [confirming, tabs])
 
   const keys = (event: KeyboardEvent) => {
-    const buttons = [...list.current!.querySelectorAll<HTMLButtonElement>('[role="tab"]')]
-    const at = buttons.indexOf(document.activeElement as HTMLButtonElement)
-    const step = at < 0 ? undefined : stepOf(event.key)
+    if (event.key === "Escape" && confirming) {
+      setConfirming(undefined)
+      event.preventDefault()
 
-    if (step === undefined) return
+      return
+    }
 
-    const to = step === "first" ? 0 : step === "last" ? buttons.length - 1 : (at + step + buttons.length) % buttons.length
-    const target = order[to]!
+    const step = stepOf(event.key)
 
+    if (!step || !order.length) return
+
+    const buttons = [...(list.current?.querySelectorAll<HTMLButtonElement>('[role="tab"]') ?? [])]
+    const current = (event.target as HTMLElement).closest<HTMLElement>("[data-rail-id]")?.dataset.railId ?? active
+    const i = order.indexOf(current)
+    const nextIndex =
+      step === "first"
+        ? 0
+        : step === "last"
+          ? order.length - 1
+          : (((i < 0 ? 0 : i + step) % order.length) + order.length) % order.length
+    const target = order[nextIndex]
+
+    if (!target) return
+    setConfirming(undefined)
     event.preventDefault()
     if (target !== active) select(target)
-    buttons[to]!.focus()
+    buttons[nextIndex]?.focus()
   }
 
   return (
     <nav
-      ref={nav}
       aria-label="Tabs"
-      data-rail={placed.side}
-      className={cn(
-        "relative z-20 flex h-11 shrink-0 items-center border-border bg-sidebar",
-        placed.side === "top" ? "border-b" : "border-t"
-      )}
+      data-rail="top"
+      className="relative z-20 flex h-11 shrink-0 items-center border-b border-border bg-sidebar"
     >
       <div
         ref={list}
@@ -268,7 +129,10 @@ export function Rail({
         aria-label="Open tabs"
         aria-orientation="horizontal"
         onKeyDown={keys}
-        className={cn("no-scrollbar flex h-full min-w-0 flex-1 items-center gap-1 overflow-x-auto overscroll-x-contain px-2", more && "mask-r-from-[calc(100%-32px)]")}
+        className={cn(
+          "no-scrollbar flex h-full min-w-0 flex-1 items-center gap-1 overflow-x-auto overscroll-x-contain px-2",
+          more && "mask-r-from-[calc(100%-32px)]"
+        )}
       >
         {tabs.map((item) => (
           <Entry
@@ -276,10 +140,6 @@ export function Rail({
             item={item}
             active={active === item.id}
             confirming={confirming === item.id}
-            nodeRef={(el) => {
-              if (el) tabEls.current.set(item.id, el)
-              else tabEls.current.delete(item.id)
-            }}
             select={() => {
               setConfirming(undefined)
               select(item.id)
@@ -292,25 +152,27 @@ export function Rail({
             cancelClose={() => setConfirming(undefined)}
           />
         ))}
-        <button
-          type="button"
-          role="tab"
-          id={tabId(homeId)}
-          data-rail-id={homeId}
-          aria-selected={active === homeId}
-          aria-controls={contentId(homeId)}
-          aria-label="Home"
-          title="Home"
-          tabIndex={active === homeId ? 0 : -1}
-          data-active={active === homeId || undefined}
-          onClick={() => {
-            setConfirming(undefined)
-            select(homeId)
-          }}
-          className="grid size-7 shrink-0 cursor-pointer place-items-center rounded-full text-muted-foreground outline-none hover:bg-foreground/6 hover:text-foreground focus-visible:bg-foreground/6 focus-visible:text-foreground focus-visible:ring-2 focus-visible:ring-ring/60 data-[active]:bg-foreground/11 data-[active]:text-foreground [&_svg]:size-3.5"
-        >
-          <PlusIcon aria-hidden />
-        </button>
+        {homeId && (
+          <button
+            type="button"
+            role="tab"
+            id={tabId(homeId)}
+            data-rail-id={homeId}
+            aria-selected={active === homeId}
+            aria-controls={contentId(homeId)}
+            aria-label="Open surface"
+            title="Open surface"
+            tabIndex={active === homeId ? 0 : -1}
+            data-active={active === homeId || undefined}
+            onClick={() => {
+              setConfirming(undefined)
+              select(homeId)
+            }}
+            className="grid size-7 shrink-0 cursor-pointer place-items-center rounded-full text-muted-foreground outline-none hover:bg-foreground/6 hover:text-foreground focus-visible:bg-foreground/6 focus-visible:text-foreground focus-visible:ring-2 focus-visible:ring-ring/60 data-[active]:bg-foreground/11 data-[active]:text-foreground [&_svg]:size-3.5"
+          >
+            <PlusIcon aria-hidden />
+          </button>
+        )}
       </div>
       {onOpenSettings && (
         <div className="flex shrink-0 items-center pr-2 pl-1">
@@ -332,66 +194,14 @@ export function Rail({
           </button>
         </div>
       )}
-      {bubbleIds.map((id) => {
-        const shown = bubbles[id]
-        const left = coords[id]
-
-        if (!shown || left === undefined || id === active) return null
-
-        return (
-          <div
-            key={`${id}:${shown.seq}`}
-            role="status"
-            aria-live="polite"
-            data-slot="tab-action-bubble"
-            data-tab={id}
-            style={{
-              left: `${left}px`,
-              ...(placed.side === "top" ? { top: "calc(100% + 8px)" } : { bottom: "calc(100% + 8px)" }),
-              ...(!still && { animation: `${placed.side === "top" ? "tab-bubble-below" : "tab-bubble-above"} ${ACTION_BUBBLE_MS}ms ease-out forwards` }),
-            }}
-            className="pointer-events-none absolute z-30 flex max-w-48 items-center gap-1.5 rounded-full border border-border/80 bg-popover px-2.5 py-1 text-meta font-medium text-popover-foreground shadow-sm"
-          >
-            <span className="size-1.5 shrink-0 rounded-full bg-primary" aria-hidden />
-            <span className="truncate">{shown.name}</span>
-          </div>
-        )
-      })}
     </nav>
   )
 }
 
-/** One entry of the rail standing alone, as the guide shows a tab in a state. */
-export function RailEntry({
-  item,
-  active,
-  confirming = false,
-  select = () => {},
-  askClose = () => {},
-  confirmClose = () => {},
-  cancelClose = () => {},
-}: {
-  item: RailItem
-  active: boolean
-  confirming?: boolean
-  select?: () => void
-  askClose?: () => void
-  confirmClose?: () => void
-  cancelClose?: () => void
-}) {
-  return (
-    <div role="tablist" className="contents">
-      <Entry item={item} active={active} confirming={confirming} select={select} askClose={askClose} confirmClose={confirmClose} cancelClose={cancelClose} />
-    </div>
-  )
-}
-
-/** One tab pill on the horizontal rail, with hover × -> 3s Confirm close and subtle corner dot pulse. */
 function Entry({
   item,
   active,
   confirming,
-  nodeRef,
   select,
   askClose,
   confirmClose,
@@ -400,7 +210,6 @@ function Entry({
   item: RailItem
   active: boolean
   confirming: boolean
-  nodeRef?: (el: HTMLElement | null) => void
   select: () => void
   askClose: () => void
   confirmClose: () => void
@@ -475,29 +284,39 @@ function Entry({
   }, [isConfirming, still])
 
   const hasMenu = Boolean(item.toggleEdit || item.reload || item.close)
+  const unacked = Boolean(item.unacknowledged)
+  const unackedNote = unacked ? ["Not yet opened by agent"] : []
+  const tipText = [...unackedNote, ...(item.editing ? ["Edit mode"] : []), ...said].join(" · ")
+  const showTip = !isConfirming && tipText.length > 0
   const pill = (
-    <div ref={nodeRef} className="relative flex shrink-0 items-center">
+    <div className="relative flex shrink-0 items-center">
       <button
         type="button"
         role="tab"
         id={tabId(item.id)}
         data-rail-id={item.id}
         data-confirming={isConfirming || undefined}
+        data-unacknowledged={unacked || undefined}
         data-editing={item.editing || undefined}
         aria-selected={active}
         aria-controls={contentId(item.id)}
-        aria-label={isConfirming ? `Confirm closing ${item.label}` : [item.fresh ? `${item.label}, new` : item.label, ...(item.editing ? ["editing"] : []), ...said].join(". ")}
+        aria-label={isConfirming ? `Confirm closing ${item.label}` : [item.fresh ? `${item.label}, new` : item.label, ...unackedNote, ...(item.editing ? ["editing"] : []), ...said].join(". ")}
         tabIndex={active || isConfirming ? 0 : -1}
-        title={isConfirming ? `Click to close ${item.label}` : [item.label, ...(item.editing ? ["Edit mode"] : []), ...said].join("\n")}
+        title={showTip ? undefined : isConfirming ? `Click to close ${item.label}` : item.label}
         data-active={active || undefined}
         className={cn(
           "group/tab relative flex h-7 max-w-52 min-w-0 shrink-0 cursor-pointer items-center rounded-full pr-2.5 pl-[3px] outline-none [&_svg:not([class*='size-'])]:size-3.5",
           isConfirming
             ? "bg-destructive/12 text-destructive ring-1 ring-destructive/30 hover:bg-destructive/18 focus-visible:ring-2 focus-visible:ring-destructive"
-            : cn(
-                "text-muted-foreground hover:bg-foreground/6 hover:text-foreground focus-visible:bg-foreground/6 focus-visible:text-foreground focus-visible:ring-2 focus-visible:ring-ring/60 data-[active]:bg-foreground/11 data-[active]:text-foreground",
-                item.editing && "ring-1 ring-primary/45"
-              ),
+            : unacked
+              ? cn(
+                  "border border-dashed border-foreground/12 pr-[9px] pl-[2px] text-muted-foreground/85 hover:border-foreground/20 hover:bg-foreground/4 hover:text-foreground focus-visible:border-foreground/20 focus-visible:bg-foreground/4 focus-visible:text-foreground focus-visible:ring-2 focus-visible:ring-ring/60 data-[active]:border-foreground/20 data-[active]:bg-foreground/[0.06] data-[active]:text-foreground/90",
+                  item.editing && "ring-1 ring-primary/45"
+                )
+              : cn(
+                  "text-muted-foreground hover:bg-foreground/6 hover:text-foreground focus-visible:bg-foreground/6 focus-visible:text-foreground focus-visible:ring-2 focus-visible:ring-ring/60 data-[active]:bg-foreground/11 data-[active]:text-foreground",
+                  item.editing && "ring-1 ring-primary/45"
+                ),
           item.fresh && "animate-in duration-300 fade-in-0 zoom-in-90 motion-reduce:animate-none"
         )}
         onClick={isConfirming ? confirmClose : select}
@@ -594,11 +413,31 @@ function Entry({
     </div>
   )
 
-  if (!hasMenu) return pill
+  const tipContent = showTip ? <TooltipContent side="bottom">{tipText}</TooltipContent> : null
+
+  if (!hasMenu) {
+    return showTip ? (
+      <Tooltip>
+        <TooltipTrigger asChild>{pill}</TooltipTrigger>
+        {tipContent}
+      </Tooltip>
+    ) : (
+      pill
+    )
+  }
 
   return (
     <ContextMenu>
-      <ContextMenuTrigger asChild>{pill}</ContextMenuTrigger>
+      {showTip ? (
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <ContextMenuTrigger asChild>{pill}</ContextMenuTrigger>
+          </TooltipTrigger>
+          {tipContent}
+        </Tooltip>
+      ) : (
+        <ContextMenuTrigger asChild>{pill}</ContextMenuTrigger>
+      )}
       <ContextMenuContent>
         {item.toggleEdit && (
           <ContextMenuItem onSelect={() => item.toggleEdit?.()}>

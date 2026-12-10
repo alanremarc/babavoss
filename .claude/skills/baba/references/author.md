@@ -29,7 +29,7 @@ Resolve these six inputs from the request and repository (ask 1–2 concise ques
 - **Sidekick responsiveness:** Sidebars collapse to overlay drawers below `640px`; dual panes switch to icon segments (`Content.Split`); secondary table columns hide below `640px` (`priority="secondary"`). Never stack cramped columns vertically.
 - **Minimal hairline craft:** 3 planes (`bg-background`, recessed `bg-sidebar`/`bg-foreground/[0.04]`, floating `bg-popover`), 1px hairlines, zero nested card boxes, compact `<Button variant="ghost" size="icon-sm" tip="…">`, `useShell().confirm(...)` for confirmations.
 - **Commit-on-release:** Continuous controls (`Slider`, `Sidebar.Scrub`, inline text) preview at 60fps via `onChange`/`onValueChange` and commit **once** via `onCommit`/`onValueCommit` so drags never churn `--gen`.
-- **Inspector ports on custom widgets:** Every custom widget that clicks into a layout slot should declare `useInspector({ id, name, slot, summary, facts, handles, controls, element }, onControl)` from `babavoss/kit/index.ts`. While mounted, it renders one concise summary card in the Shell's Edit Mode sidebar and cleans up automatically on unmount.
+- **Minimal viable UI, full power for the agent:** Only put the controls the person directly manipulates on screen; expose bulk creation, updates, and structured inspection as surface-only handles on the same routes. A minimal surface can be just two files (`src/surface.ts` + `ui/index.tsx`), while richer surfaces can install any npm package in their own `surface/package.json`.
 
 ### Deterministic Layout Selection Matrix
 
@@ -45,11 +45,31 @@ Resolve these six inputs from the request and repository (ask 1–2 concise ques
 
 Read [layouts.md](layouts.md) for every layout's **Good at**, **Bad at**, and **Contract**.
 
-### State Placement (4-Tier Rule)
-- **Both person and agent must see it** → surface model (`useLive()` + `call()`; `call()` auto-toasts refusals by default, pass `{ quiet: true }` to opt out).
-- **One addressable place or object** → `route` (`useTab().route`, `navigate()`, `matchRoute(route, "/items/:id")`).
-- **The person's layout habit** → `usePref("my-surface.key", defaultValue)` (persisted across sessions and git worktrees in `prefs.json`).
-- **Ephemeral UI state** → `useState` inside one component, or `createStore(initial)` (selector-based `useSyncExternalStore` hook from `babavoss/kit/index.ts`) when multiple slots share local state (active tool, filter query, camera/zoom) without prop-drilling.
+### Storages & State Placement
+Every piece of state belongs in exactly one storage tier — never duplicate across tiers and keep repositories git-clean:
+
+| Storage | Location / API | Scope | Convention (what goes here) |
+|---|---|---|---|
+| **Surface model** | `~/.baba/sessions/<session>/` · `useLive()` + `call()` | Per chat session (git-clean) | Shared live truth **both person and agent** read and mutate (`call()` auto-toasts refusals; pass `{ quiet: true }` to opt out). |
+| **Route (`url`)** | Tab path · `useTab().route`, `navigate()`, `matchRoute()` | Per open tab (copyable URI) | Active focal object or lens (`/boards/local/foo`, `/open/:file`). |
+| **Worktree prefs** | `~/.baba/projects/<hash>/prefs.json` · `usePref(key, def)` | Shared across sessions & git worktrees (git-clean) | The person's layout/tool habits (sidebar width, snap/grid toggles, view mode). |
+| **Machine settings** | `~/.baba/settings.json` · `useConventions()`, `useShell().appearance` | Machine-global (shell-owned) | Appearance (`mode`, preset or dynamic OKLCH theme) and conventions (`scale`, `side`, `motion`). Read-only to surfaces. |
+| **Ephemeral UI state** | `useState` / `createStore(initial)` (or `sessionStorage`) | Single browser tab | Transient hover, drag, filter, camera, or breadcrumb state without prop-drilling. |
+| **World / Repo files** | `BABAVOSS_PROJECT_DIR` (e.g. tracked `canvases/` vs. gitignored `.local/`) | Repo or worktree | Durable domain artifacts that outlive a chat session, watched via a `session` command. |
+
+### Designing Edit Mode Inspectors (`useInspector`)
+When the person right-clicks a tab → **Edit mode**, the shell shows **Overview** (your mounted inspectors), **Layouts** (live L1/L2 hierarchy + interactive mock catalog), and **Checks** (live `story()` narrative). Treat every `useInspector()` call as a surgical diagnostic & steering panel — **minimal, zero redundancy, high leverage**:
+
+- **Attach only to focal components (1–3 per screen):** Register an inspector only where Edit Mode adds real diagnosis, lens switching, or recovery controls (e.g. `Studio Wall`, `Explorer Tree`, `File Reader`). Never register a noisy card that merely echoes visible chrome (such as a tab strip with a count and no controls).
+- **Respect the 4-tier visual hierarchy (omit any tier that doesn't earn its line):**
+  1. **Identity + status (`name`, `slot`, optional `status: "ok" | "warn" | "error"`):** Short 2–3 word noun phrase. Set `status` only when something merits attention (overlaps, compile error, truncated output).
+  2. **One-line state (`summary`):** One calm phrase saying *what* is loaded or active (`relPath`, active board + source) — never repeat metrics from `facts`.
+  3. **Compact metrics (`facts`):** At most 2–4 short key/value pairs (`Widgets`, `Overlaps`, `Lines`, `Size`) rendered inline. Never dump raw JSON or duplicate a toggle's boolean state.
+  4. **Thoughtful controls (`controls` — Settings first, Actions second):**
+     - **Bias toward what belongs in an inspector, not primary toolbar clones:** surface authoring/diagnostic toggles (`Pinboard grid`, `Magnet guides`, `Show dotfiles`, `Word wrap`, `Preview/Code`) and recovery/layout actions (`Fix overlaps`, `Reset view`, `Collapse all`, `Reload`).
+     - Keep it to **1–4 high-leverage controls** per widget. Pass `disabled: true` when an action's precondition isn't met (e.g. `Fix overlaps` when `overlaps === 0`) instead of unpredictably hiding it; use `tone: "destructive"` for clear/reset actions; add `hint` only when a setting's effect isn't self-evident.
+- **Skip `handles` unless scoping a sub-widget:** The Overview panel already has a collapsible `Handles` section for the active route — don't repeat every handle name inside every widget inspector.
+- **Pass `element: ref.current`** whenever the widget has a clear DOM container so hovering its inspector highlights that exact region on the live surface.
 
 ### Action Table (Human + Agent vs. Surface-Only Handles)
 Every action on `src/surface.ts` must make sense on that UI, then split cleanly before writing code:
@@ -65,10 +85,8 @@ Every action on `src/surface.ts` must make sense on that UI, then split cleanly 
 ## Phase 2 — Implement, Package & Verify
 
 ```sh
-# 1. Scaffold a skill with a clean-slate surface (`.agents/skills/NAME/` or `--global` for `~/.agents/skills/NAME/`):
+# 1. Scaffold a skill with a minimal live surface (`.agents/skills/NAME/` or `--global` for `~/.agents/skills/NAME/`):
 baba new NAME
-# or via the running shell (`create_surface` on /, or "New surface" in the launcher — empty name picks a Northern character name):
-baba / create_surface name=NAME
 
 # 2. Write surface/src/surface.ts (from Brief & Action Table), surface/ui/index.tsx (from Matrix), and story() specs in surface/spec/
 #    Update SKILL.md so any agent loading the skill knows when and how to open its surface (`baba open NAME`).
@@ -76,11 +94,11 @@ baba / create_surface name=NAME
 # 3. Verify types and stories inside the skill's surface/ package:
 cd .agents/skills/NAME/surface && bun test
 
-# 4. Open live (right-click any tab on the rail for Edit Mode: live component tree, inspector ports, X-Ray & Checks):
+# 4. Open live (via `baba open` so the agent acknowledges the tab; the person can also open discovered skills via `+`):
 baba open NAME
 ```
 
-The shell ships with **zero built-in surfaces**: Settings (right-edge gear icon), Edit Mode (right-click any tab), and surface creation/deletion (`create_surface` / `delete_surface` on `/`, plus **New surface…** in the launcher) are shell features. Each skill surface is a self-contained Bun package inside `<skill>/surface/` (`package.json` pinning its own `babavoss` SDK version + `"baba": { description, icon, serve }`, `src/surface.ts`, `src/serve.ts` calling `serveSurface()`, `ui/index.tsx`, `spec/`). The evergreen Host discovers skills automatically (project overrides global), lazily installs missing deps on first launch, passes `BABAVOSS_PROJECT_DIR` so global skills operate on the active repo, and spawns each surface in its own isolated OS process after verifying its handshake (`IFF` valid).
+The shell ships with **zero built-in surfaces**: Settings (right-edge gear icon), the `+` launcher, and per-tab Edit Mode (right-click tab → Edit mode) belong to the shell. Each skill surface is a self-contained Bun package inside `<skill>/surface/` (`package.json` pinning its own `babavoss` SDK version + `"baba": { description, icon, serve }`, `src/surface.ts`, `src/serve.ts` calling `serveSurface()`, `ui/index.tsx`, `spec/`). The evergreen Host discovers skills automatically (project overrides global), lazily installs missing deps on first launch, passes `BABAVOSS_PROJECT_DIR` so global skills operate on the active repo, and spawns each surface in its own isolated OS process after verifying its handshake (`IFF` valid).
 
 ## Reference map
 

@@ -1,7 +1,6 @@
 // Shell-level toast stack: displays surface notices, refused actions, process events, and useShell().notify() calls.
 import { AlertTriangleIcon, CheckCircle2Icon, CircleAlertIcon, InfoIcon, XIcon } from "lucide-react"
 import { cn } from "../../kit/cn.ts"
-import type { Rail } from "../settings/src/settings.ts"
 import type { NotificationItem, NotificationTone } from "./notifications.ts"
 
 const TONE_ICON: Record<NotificationTone, typeof InfoIcon> = {
@@ -18,15 +17,13 @@ const TONE_CLASS: Record<NotificationTone, string> = {
   error: "text-destructive",
 }
 
-/** Floating toast stack positioned away from the rail, never blocking page interaction outside individual cards. */
+/** Floating toast stack in the bottom-right corner, never blocking page interaction outside individual cards. */
 export function Notifications({
   items,
-  railSide,
   onDismiss,
   onGo,
 }: {
   items: readonly NotificationItem[]
-  railSide: Rail["side"]
   onDismiss: (id: number) => void
   onGo: (at: string) => void
 }) {
@@ -37,10 +34,7 @@ export function Notifications({
       data-slot="shell-notifications"
       aria-live="polite"
       aria-label="Notifications"
-      className={cn(
-        "pointer-events-none fixed right-3 z-50 flex w-80 max-w-[calc(100vw-1.5rem)] flex-col gap-1.5",
-        railSide === "bottom" ? "top-3" : "bottom-3"
-      )}
+      className="pointer-events-none fixed right-3 bottom-3 z-50 flex w-80 max-w-[calc(100vw-1.5rem)] flex-col gap-1.5"
     >
       {items.map((item) => {
         const Icon = TONE_ICON[item.tone]

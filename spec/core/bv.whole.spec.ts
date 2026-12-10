@@ -138,20 +138,13 @@ it("wait is released by a person's call", async () => {
   expect(await new Response(waiting.stdout).text()).toContain("person")
   expect(await waiting.exited).toBe(0)
 })
-it("enforces --gen CAS on CLI calls and auto-tracks generation inside -e programs", async () => {
+it("supports unlocked calls with piggybacked diffs, optional --gen CAS locks, and auto-tracks generation inside -e programs", async () => {
   const s = setup()
 
   s.open()
 
-  // Missing --gen is refused with fresh state and current gen.
-  const missing = s.run(["/", "add", "text=first"])
-
-  expect(missing.status).toBe(1)
-  expect(missing.out).toContain("gen: 1")
-  expect(missing.out).toContain("missing --gen")
-
-  // Matching --gen 1 succeeds and reports gen: 2.
-  const first = s.run(["--gen", "1", "/", "add", "text=first"])
+  // Unlocked call (without --gen) succeeds immediately and reports gen: 2.
+  const first = s.run(["/", "add", "text=first"])
 
   expect(first.status).toBe(0)
   expect(first.out).toContain("gen: 2")
@@ -175,18 +168,31 @@ it("enforces --gen CAS on CLI calls and auto-tracks generation inside -e program
   expect(stale.out).toContain("gen: 3")
   expect(stale.out).toContain("stale generation for / (passed 2, current is 3)")
 
-  // Retrying with --gen 3 succeeds (gen: 4).
+  // Retrying with matching --gen 3 succeeds (gen: 4).
   const retry = s.run(["--gen", "3", "/", "add", "text=aware"])
 
   expect(retry.status).toBe(0)
   expect(retry.out).toContain("gen: 4")
+
+  // Another person edit (gen 5), followed by an unlocked call: succeeds and piggybacks the person's diff (gen: 6).
+  await fetch(`http://127.0.0.1:${e.port}/`, {
+    method: "POST",
+    headers: { accept: "application/json", [SERVICE_HEADER]: e.token },
+    body: JSON.stringify({ handle: "add", args: { text: "person two" } }),
+  })
+  const piggybacked = s.run(["/", "add", "text=additive"])
+
+  expect(piggybacked.status).toBe(0)
+  expect(piggybacked.out).toContain("changed by the person:")
+  expect(piggybacked.out).toContain("person two")
+  expect(piggybacked.out).toContain("gen: 6")
 
   // `-e` programs auto-track gen from read() and advance it on each call().
   const batch = s.run(["-e", 'await read("/"); await call("/", "add", { text: "batch1" }); await call("/", "add", { text: "batch2" })'])
 
   expect(batch.status).toBe(0)
   expect(batch.out).toContain("2 calls done")
-  expect(batch.out).toContain("gen: 6")
+  expect(batch.out).toContain("gen: 8")
 })
 it("sleep then call, at once, wakes the runtime at the address the session had, so nothing is announced; close is sleep's old name", async () => {
   const s = setup()

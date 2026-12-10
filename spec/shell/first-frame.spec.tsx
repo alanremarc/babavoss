@@ -1,5 +1,5 @@
-// A refresh's first frame, drawn from the island the page was served with before anything is read: the horizontal rail
-// with every tab in open order + Home, the active tab selected, and the active tab's page drawn with its seeded views.
+// A refresh's first frame, drawn from the boot island before any client fetch: top rail with every open tab in open
+// order, the active tab selected, and its iframe mounted pointing at `/_s/<surface><route>`.
 import { describe, expect, it } from "bun:test"
 import { renderToString } from "react-dom/server"
 import { BOOT_ID } from "../../framework/core/runtime/boot.ts"
@@ -9,8 +9,6 @@ const served = {
   version: 7,
   views: {
     "/": { title: "baba", surfaces: [], tabs: [tab(1, "notes", "Notes"), tab(2, "queue", "Queue")] },
-    "/tabs/2": { issues: [{ n: 40, at: "/tabs/2/issues/40", title: "Refresh" }] },
-    "/tabs/2/issues/40": { n: 40, title: "Refresh", about: "the shell whole in the first frame" },
   },
 }
 
@@ -20,32 +18,17 @@ Object.assign(globalThis, {
   document: { getElementById: (id: string) => (id === BOOT_ID ? { textContent: JSON.stringify(served) } : null), querySelector: () => null },
 })
 
-const { useLive } = await import("../../framework/shell/ui/tab.tsx")
 const { Shell } = await import("../../framework/shell/ui/shell.tsx")
 
-function Queue() {
-  const { view: root } = useLive<{ issues: { n: number; title: string }[] }>("/")
-  const { view: issue } = useLive<{ about: string }>("/issues/40")
-
-  return (
-    <p data-page>
-      {root?.issues.length ? `${root.issues.length} issues` : "No issues"}: {issue?.about}
-    </p>
-  )
-}
-const Notes = () => <p data-page>notes</p>
-
 describe("a refresh's first frame", () => {
-  it("is the shell whole on the tab at the address, with that tab's page drawn from what the page was served", () => {
-    const html = renderToString(<Shell surfaces={{ queue: { default: Queue }, notes: { default: Notes } }} />)
-    const tabs = [...html.matchAll(/role="tab"[^>]*aria-selected="(true|false)"[^>]*aria-label="([^"]*)"/g)].map(([, selected, label]) => `${selected === "true" ? "*" : ""}${label}`)
+  it("renders the top rail with open tabs and mounts the active tab's iframe", () => {
+    const html = renderToString(<Shell />)
 
     expect(html).toContain('data-rail="top"')
-    expect(tabs).toEqual(["Notes", "*Queue", "Home"])
-    expect(html).toContain("1 issues<!-- -->: <!-- -->the shell whole in the first frame")
-    expect(html).not.toContain("No issues")
+    expect(html).toContain('data-rail-id="/tabs/1"')
+    expect(html).toContain('data-rail-id="/tabs/2"')
+    expect(html).toContain('src="/_s/queue/issues/40"')
+    expect(html).not.toContain('src="/_s/notes')
     expect(html).not.toContain("onnecting")
-    // A tab not yet shown reads and draws nothing.
-    expect(html).not.toContain(">notes<")
   })
 })

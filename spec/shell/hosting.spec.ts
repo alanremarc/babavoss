@@ -6,7 +6,7 @@ import type { IncomingMessage, Server, ServerResponse } from "node:http"
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
 import { afterEach, describe, expect, it } from "bun:test"
-import { BUILT, shellUi, buildUi, migrated, withSettings } from "../../framework/shell/src/hosting.ts"
+import { BUILT, shellUi, buildUi, withSettings } from "../../framework/shell/src/hosting.ts"
 import { readSettings, writeSettings } from "../../framework/shell/settings/src/store.ts"
 import { DEFAULTS } from "../../framework/shell/settings/src/settings.ts"
 import { copyNotes } from "../support/notes.ts"
@@ -212,42 +212,22 @@ describe("the person's settings in the page", () => {
   it("are given in its head as it is served, before what reads them, and no markup in them can close the script", () => {
     const file = scratch()
 
-    writeSettings(file, { ...DEFAULTS, appearance: { ...DEFAULTS.appearance, mode: "dark", same: false, themes: { light: "neutral", dark: { hue: 200, tint: 40, vivid: 60 } } } })
+    writeSettings(file, { ...DEFAULTS, appearance: { mode: "dark", theme: "ocean" } })
 
     const html = withSettings("<html><head><script>paint()</script></head></html>", file)
 
     expect(html.indexOf("babavoss-settings")).toBeLessThan(html.indexOf("paint()"))
-    expect(given(html)).toMatchObject({ appearance: { mode: "dark", themes: { dark: { hue: 200 } } }, preferences: { motion: "system" } })
-    // What each mode is painted in, by name and numbers, so the page paints it before its first frame.
-    expect(given(html).paint).toEqual({ light: { theme: "neutral", hue: 0, tint: 0, vivid: 0 }, dark: { theme: "dynamic", hue: 200, tint: 40, vivid: 60 } })
+    expect(given(html)).toMatchObject({ appearance: { mode: "dark", theme: "ocean" }, preferences: { motion: "system" } })
+    expect(given(html).paint).toMatchObject({ theme: "ocean" })
     writeFileSync(file, JSON.stringify({ appearance: { mode: "</script><b>" } }))
     expect(withSettings("<head></head>", file)).not.toContain("</script><b>")
   })
 
-  it("come with the machine's mode where it is known, and without it where it is not", () => {
+  it("come with the conventions, which the page sets before its first frame", () => {
     const file = scratch()
 
-    expect(given(withSettings("<head></head>", file, () => "dark"))).toMatchObject({ system: "dark" })
-    expect(given(withSettings("<head></head>", file, () => undefined))).not.toHaveProperty("system")
-  })
-
-  it("come with the conventions as the runtime can tell them, which the page sets before its first frame", () => {
-    const file = scratch()
-
-    writeSettings(file, { ...DEFAULTS, preferences: { motion: "reduced", scale: 1.25, side: "left" } })
-    expect(given(withSettings("<head></head>", file, () => "dark")).conventions).toEqual({ motion: "reduced", scale: 1.25, side: "left", rail: "top", mode: "dark" })
-  })
-
-  it("give no appearance while the file has none, so the page paints by an older page's cookie, which is taken into the file once", () => {
-    const file = scratch()
-    const cookie = `other=1; babavoss.appearance=${encodeURIComponent(JSON.stringify({ mode: "light", themes: { light: "absolutely", dark: "neutral" } }))}`
-
-    expect(given(withSettings("<head></head>", file))).not.toHaveProperty("appearance")
-    expect(migrated(cookie, file)).toBe(true)
-    expect(readSettings(file).appearance).toEqual({ ...DEFAULTS.appearance, mode: "light", same: false, themes: { light: "absolutely", dark: "neutral" } })
-    writeSettings(file, { ...readSettings(file), appearance: { ...DEFAULTS.appearance, mode: "dark", same: false, themes: { light: "absolutely", dark: "neutral" } } })
-    expect(migrated(cookie, file)).toBe(false)
-    expect(readSettings(file).appearance.mode).toBe("dark")
+    writeSettings(file, { ...DEFAULTS, appearance: { mode: "dark", theme: "neutral" }, preferences: { motion: "reduced", scale: 1.25, side: "left" } })
+    expect(given(withSettings("<head></head>", file)).conventions).toEqual({ motion: "reduced", scale: 1.25, side: "left", mode: "dark" })
   })
 
   it("serves GET and PATCH /_/settings.json to read and persist shell settings directly", async () => {

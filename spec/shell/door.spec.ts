@@ -7,7 +7,7 @@ import { join } from "node:path"
 import { afterEach, expect, it } from "bun:test"
 import { action, defineRoot, detail, surface, view, type Update } from "../../framework/core/index.ts"
 import { startRuntime } from "../../framework/core/runtime/runtime.ts"
-import { ACTOR_HEADER, CALL_ID_HEADER, endpointFile, PROBE_HEADER, SERVICE_HEADER, STALE_HEADER, type Endpoint } from "../../framework/core/runtime/service.ts"
+import { ACTOR_HEADER, endpointFile, PROBE_HEADER, SERVICE_HEADER, STALE_HEADER, type Endpoint } from "../../framework/core/runtime/service.ts"
 import { readJsonFile } from "../../framework/core/state/json-file.ts"
 import { shell } from "../../framework/shell/src/surface.ts"
 
@@ -135,7 +135,7 @@ const started = async (dir = mkdtempSync(join(tmpdir(), "shell-door-"))) => {
   if (!dirs.includes(dir)) dirs.push(dir)
   writeFileSync(join(dir, "package.json"), JSON.stringify({ version: "1" }))
 
-  const root = defineRoot({ name: "tabs", ui: dir, surface: shell({ counter, board }, dir) })
+  const root = defineRoot({ name: "tabs", ui: dir, surface: shell({ counter, board }) })
   const runtime = await startRuntime(root, ["--session", "S"], {
     entry: join(dir, "scripts/open.ts"),
     env: { BABAVOSS_HOME: dir },
@@ -161,44 +161,47 @@ const started = async (dir = mkdtempSync(join(tmpdir(), "shell-door-"))) => {
   return { runtime, endpoint, request, dir }
 }
 
-it("tracks per-tab generations, requires matching gen on agent writes, never blocks the person, and feeds back diff + fresh gen on mismatch", async () => {
+it("tracks per-tab generations: unlocked calls prepend recent person diffs, optional --gen locks against stale state, and never blocks the person", async () => {
   const { request } = await started()
 
-  expect(await request("/?open")).toContain("actions: bv tabs / ACTION name=value…\n  open surface=NAME   in a new tab, unless its surface keeps one")
+  expect(await request("/?open")).toContain("actions: bv tabs / ACTION name=value…\n  open surface=NAME   open a surface tab (or focus and acknowledge it if already open)")
   expect((await request("/", { handle: "open", args: { surface: "counter" } })).split("\n").slice(0, 7)).toEqual([
     '+ /counter "Counter" (tab 1, gen 1)',
     "n: 0",
     'note: ""',
-    "actions: bv tabs --gen 1 /counter ACTION name=value…",
+    "actions: bv tabs /counter ACTION name=value…",
     "  bump by=number   add",
     "  note text=string   note",
     "  grow   add six, by a command",
   ])
-  // Missing gen on agent write is refused with refreshed view and current gen.
-  const missing = await request("/tabs/1", { handle: "bump", args: { by: "2" } })
-
-  expect(missing).toContain("gen: 1")
-  expect(missing).toContain("refused: missing --gen for /counter (current gen is 1)")
-
-  // Matching gen succeeds and returns the new generation.
-  expect(await request("/tabs/1", { handle: "bump", args: { by: "2" }, gen: 1 })).toBe("n: 0 → 2\ngen: 2")
+  // Unlocked agent write (no --gen) succeeds immediately and advances generation.
+  expect(await request("/tabs/1", { handle: "bump", args: { by: "2" } })).toBe("n: 0 → 2\ngen: 2")
 
   // Person writes freely without headers, bumping gen to 3.
   expect(JSON.parse(await request("/tabs/1", { handle: "note", args: { text: "mine" } }, true))).toMatchObject({ outcome: "written", view: { note: "mine" } })
 
-  // Agent write with stale gen: 2 is refused with the person's net diff, refreshed view, and current gen 3.
-  const stale = await request("/tabs/1", { handle: "bump", args: { by: "1" }, gen: 2 })
+  // Unlocked agent write succeeds and prepends the person's net diff in one turn (advancing to gen 4).
+  const piggybacked = await request("/tabs/1", { handle: "bump", args: { by: "1" } })
 
-  expect(stale).toContain("changed by the person:")
-  expect(stale).toContain('note: "" → "mine"')
-  expect(stale).toContain("gen: 3")
-  expect(stale).toContain("refused: stale generation for /counter (passed 2, current is 3)")
+  expect(piggybacked).toContain("changed by the person:")
+  expect(piggybacked).toContain('note: "" → "mine"')
+  expect(piggybacked).toContain("n: 2 → 3")
+  expect(piggybacked).toContain("gen: 4")
 
-  // Already pulled via stale feedback: reading / now has no duplicate diff.
+  // Already pulled via the unlocked call: reading / now has no duplicate diff.
   expect(await request("/")).not.toContain("changed by")
 
-  // Retrying with fresh gen: 3 succeeds and advances to gen: 4.
-  expect(await request("/tabs/1", { handle: "bump", args: { by: "1" }, gen: 3 })).toBe("n: 2 → 3\ngen: 4")
+  // Person edits again (gen 5); agent write WITH stale --gen 4 is refused with diff, refreshed view, and current gen 5.
+  expect(JSON.parse(await request("/tabs/1", { handle: "note", args: { text: "v2" } }, true))).toMatchObject({ outcome: "written", view: { note: "v2" } })
+  const stale = await request("/tabs/1", { handle: "bump", args: { by: "1" }, gen: 4 })
+
+  expect(stale).toContain("changed by the person:")
+  expect(stale).toContain('note: "mine" → "v2"')
+  expect(stale).toContain("gen: 5")
+  expect(stale).toContain("refused: stale generation for /counter (passed 4, current is 5)")
+
+  // Retrying with matching gen: 5 succeeds and advances to gen: 6.
+  expect(await request("/tabs/1", { handle: "bump", args: { by: "1" }, gen: 5 })).toBe("n: 3 → 4\ngen: 6")
 })
 
 it("isolates generations per tab so edits on one tab do not invalidate another tab's gen", async () => {
@@ -226,12 +229,12 @@ it("reaches a tab by its surface's name, and answers a path into a closed tab wi
   await request("/counter", { handle: "bump", args: { by: "2" }, gen: 1 })
   await request("/", { handle: "close", args: { n: 1 } }, true)
   expect(await request("/tabs/1", { handle: "bump", args: { by: "1" }, gen: 2 })).toStartWith(
-    "refused: /tabs/1, the counter tab 1, was closed by the person, its log kept at /activity/closed/1: open one with open surface=counter at /, and it is at /counter"
+    "refused: /tabs/1, the counter tab 1, was closed by the person: open one with open surface=counter at /, and it is at /counter"
   )
-  expect(await request("/counter")).toBe("/counter, the counter tab 1, was closed by the person, its log kept at /activity/closed/1: open one with open surface=counter at /, and it is at /counter")
+  expect(await request("/counter")).toBe("/counter, the counter tab 1, was closed by the person: open one with open surface=counter at /, and it is at /counter")
   await request("/", { handle: "open", args: { surface: "counter" } }, true)
   expect(await request("/tabs/1", { handle: "bump", args: { by: "1" }, gen: 1 })).toStartWith(
-    "refused: /tabs/1, the counter tab 1, was closed by the person, its log kept at /activity/closed/1; counter is now at /counter (tab 2)"
+    "refused: /tabs/1, the counter tab 1, was closed by the person; counter is now at /counter (tab 2)"
   )
   expect(await request("/counter", { handle: "bump", args: { by: "1" }, gen: 1 })).toStartWith("n: 0 → 1")
 })
@@ -247,29 +250,6 @@ it("ends a wait on a surface command's state change", async () => {
   await request("/tabs/1", { handle: "grow", args: {}, gen: 1 })
   expect(await request("/_/wait?seconds=5")).toContain("n: 0 → 6")
   expect(Date.now() - from).toBeLessThan(4000)
-})
-
-it("carries call id headers into activity for both JSON and text doors", async () => {
-  const { request, runtime, endpoint } = await started()
-  const named = (path: string, call: unknown, id: string, accept: string) =>
-    fetch(`http://127.0.0.1:${runtime.port}${path}`, {
-      method: "POST",
-      headers: { accept, [SERVICE_HEADER]: endpoint.token, [CALL_ID_HEADER]: id },
-      body: JSON.stringify(call),
-    })
-
-  await request("/", { handle: "open", args: { surface: "counter" } })
-  expect((await named("/tabs/1", { handle: "note", args: { text: "mine" } }, "lab:act-2", "application/json")).status).toBe(200)
-  expect((await named("/tabs/1", { handle: "bump", args: { by: "1" }, gen: 2 }, "program:3f2a9c1b", "text/plain")).status).toBe(200)
-  expect((await named("/tabs/1", { handle: "drop", args: {}, gen: 3 }, "program:3f2a9c1b", "text/plain")).status).toBe(409)
-
-  const rows = JSON.parse(await request("/activity", undefined, true)) as { entries: { did: string; refused?: string; id?: string }[] }
-
-  expect(rows.entries.slice(0, 3).map(({ did, refused, id }) => ({ did, refused: refused !== undefined, id }))).toEqual([
-    { did: "drop", refused: true, id: "program:3f2a9c1b" },
-    { did: "bump by=1", refused: false, id: "program:3f2a9c1b" },
-    { did: "note text=mine", refused: false, id: "lab:act-2" },
-  ])
 })
 
 it("tells nothing of quiet actions on the page and does not bump generation for them", async () => {

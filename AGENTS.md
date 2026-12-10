@@ -1,6 +1,6 @@
 # Baba Voss
 
-A TypeScript framework for surfaces an agent works on. A surface is a tool the agent works with for a person: what is true now and what can be done now, read and acted on through a command, and a tab where the person watches and steers over the same thing. A project's surfaces are code in its `.baba/` directory, a Bun package that names this framework. `.baba/` has a root, one runtime and one page per session: the shell, a surface the framework provides, which lists the surfaces and holds each open one as a tab. The session-start hook gives the agent baba's operating guidance and the root's present. The repository is being reshaped: much was cut so the design can change fast, and git history on main holds what was cut.
+A TypeScript framework that gives Agent Skills live, stateful UI surfaces. A surface is a tool an agent works with for a person: what is true now and what can be done now, read and acted on through `baba`, and a live browser tab where the person watches and steers over the same state. Each UI-capable skill bundles a standalone `surface/` Bun package beside its `SKILL.md`. `babavoss` is one package with two halves: the evergreen **Host** (`bin/baba.ts` + per-session shell runtime) and the **SDK** (`core`, `kit`, `shell/ui`). The person can open any discovered skill surface via the `+` launcher (shown as unacknowledged until the agent runs `baba open <name>`), and skills require the agent to run `baba open <name>` to open and acknowledge the shared surface; all runtime state lives under `~/.baba/` so repositories stay git-clean.
 
 ## Rules
 
@@ -12,65 +12,41 @@ A TypeScript framework for surfaces an agent works on. A surface is a tool the a
 
 ## Canvas
 
-Use the `canvas` skill to show diagrams and explanations in `.baba/surfaces/canvas`. Put shared HTML canvases in `canvases/` and worktree-only canvases in `.local/canvases/`.
+Use the `canvas` skill to show diagrams and explanations as spatial boards (`*.canvas.json`). Put shared boards in `canvases/` and worktree-only boards in `.local/canvases/`.
 
 - Enter `orchestration-mode` only when the person explicitly invokes it. Its skill covers worker worktrees, reports, and integration. The repository's checks and pull request rules still apply.
 
 ## Layout
 
 ```text
-package.json                the package babavoss, at the repository's root, where a git dependency finds it
-bin/baba.ts                 the package's command: init, which is given the harnesses to set up, new, start, provision, hook
-framework/core/             the framework's layers; bv/ holds bv and the door; provision.ts, config.ts, update.ts
-framework/shell/            the shell, the root of a .baba/, laid out as a surface: src/surface.ts its surface, a function of the project's
-                            surfaces; ui/ its whole page, the tabs, home, the shortcuts and the tab hooks; scripts/open.ts its door,
-                            which finds, generates and follows .baba/; src/hosting.ts and scripts/build.ts host and build any root's page;
-                            settings/ the settings, a surface of its own that comes with it, kept in the person's ~/.baba/settings.json
-framework/kit/              the kit: shadcn's primitives with one layer of opinions, the parts of a content, and the design language every
-                            page is built with; it imports no shell
-framework/core/session-start.md  baba's operating guidance, given by the session-start hook with the whole present
-skill/                      baba: single skill provisioned into .claude/skills/baba and .agents/skills/baba (SKILL.md for usage, references/author.md + layouts/primitives/surface on demand)
-template/                   the surface a new one starts from: the surface, its component and a spec; `baba new` copies it
-CHANGELOG.md                what each release changed; an agent reads it after taking one
-spec/{core,shell,kit,bin}/  the specs, mirroring the code
-spec/support/               the notes fixture the framework's specs use; offline.ts keeps specs off the network; word.ts, a root set up for
-                            the specs of the client and the door
-spec/surfaces.spec.ts       runs .baba/'s surfaces' fast specs with the framework's, as bun check checks their types with it
-spec/border.spec.ts         the border: the package exports only its entries, and what a project keeps imports nothing else
+package.json                the package babavoss, exporting its SDK entries and `baba`/`babavoss` bin
+bin/baba.ts                 the evergreen CLI: open <name-or-path>, new NAME [--global], start, and board commands (/, --gen, wait, sleep, restart, -e)
+framework/core/             core layers: surface/ (model, view, action, serveSurface, story), runtime/ (door, gen CAS, supervisor, wake, text), manifest.ts (skill discovery), bv/ (standalone client)
+framework/shell/            the session shell (zero built-in surfaces):
+                            src/ (surface.ts tab host, external.ts supervisor bridge, hosting.ts shared Bun+Tailwind bundler, keep.ts, prefs.ts, scaffold.ts, conventions.ts)
+                            ui/ (shell.tsx, rail.tsx top tab strip, home.tsx waiting desktop, iframe-tab.tsx, surface-app.tsx, bridge.ts, notifications, confirm modal)
+                            settings/ (compact Appearance & Preferences modal backed by ~/.baba/settings.json)
+                            scripts/ (open.ts session entrypoint, build.ts UI bundler CLI)
+framework/kit/              2-layer layout namespaces (Frame, Sidebar, Content, Header, Toolbar), shadcn primitives, usePref, createStore, and theme tokens; imports no shell
+skill/                      the `baba` skill (SKILL.md for operating surfaces + references/{author,layouts,primitives,surface}.md on demand)
+CHANGELOG.md                what each release changed
+spec/{core,shell,kit,bin}/  fast (*.spec.ts) and process-spawning (*.whole.spec.ts) specs mirroring the code
+spec/surfaces.spec.ts       runs .agents/skills/*/surface fast specs alongside the framework's
+spec/border.spec.ts         enforces that skill surfaces import only babavoss's exported SDK entries
 docs/DESIGN.md              the design
-site/                       babavoss.org as it is served, no build: index.html, the page; llms.txt, what an agent asked to install follows;
-                            the Site workflow publishes it
-.baba/                      this repository's own surfaces: its framework is the checkout, linked by its postinstall, not a release
-.claude/  .agents/  .codex/ provisioned from .baba/, each harness the same way: baba's skill in .claude/skills/baba and .agents/skills/baba,
-                            and the framework's hook among this repository's own in .claude/settings.json, .codex/hooks.json and .agents/hooks.json
-.codex/config.toml          the shell sandbox with loopback open, so a command reaches its runtime
-.baba/.state/               what sessions here write; ignored by git
-```
-
-A project that uses it:
-
-```text
-.baba/                      the surfaces' package: package.json names the framework, installing provisions
-  surfaces/NAME/            a surface: src/surface.ts, ui/index.tsx, spec/
-  baba.config.ts            which harnesses are made aware, each by its adapter's name, with enable and the adapter's options; `baba init` writes it from the harnesses it is given
-  .root/                    generated from the surfaces: one module that names each, loaded on its own, and the shell's page with each one's component
-  .state/                   what the root's sessions write, ignored by git: each tab's state and log, the command, and backups/, each of the
-                            person's files below as it was before baba changed it
-.claude/skills/baba/        generated: the skill baba, SKILL.md, for Claude Code
-.claude/settings.json       the person's, with the framework's hook for each of Claude Code's events among theirs
-.agents/skills/baba/        generated: the same skill, for Codex, Antigravity and the rest
-.agents/hooks.json          the person's, with the framework's hook under "babavoss" for Antigravity's events among theirs
-.codex/hooks.json           the person's, with the framework's hook for each of Codex's events among theirs; Codex asks the person to review it
+site/                       babavoss.org static site (index.html, llms.txt)
+.agents/skills/             project-local skills in this repo: baba, canvas, files, orchestration-mode
+.claude/skills/             Claude Code mirrors/symlinks of the project-local skills
+.codex/config.toml          shell sandbox with loopback open so CLI commands reach the local runtime
 ```
 
 ## Code
 
 - Bun runs the TypeScript source: keep syntax erasable and import with `.ts` extensions.
-- A surface imports the framework only as the package, and the package exports only its entries: `babavoss/core/index.ts` for a surface's source and specs, `babavoss/kit/index.ts` and `babavoss/shell/ui/index.tsx` for a page, `babavoss/core/config.ts` for baba.config.ts, and `babavoss/shell/ui/styles.css` for the generated root's stylesheet. A file not exported does not resolve. Here the root package links itself.
+- A skill surface imports the framework only through its package entries: `babavoss/core/index.ts` for source and specs, `babavoss/kit/index.ts` and `babavoss/shell/ui/index.tsx` for UI, and `babavoss/shell/ui/styles.css` for styles. A file not exported does not resolve.
 - The framework's specs import it by relative path.
-- In the core, a root is what a runtime serves: a name, a surface and a page. The shell, the root of a .baba/, is one; the specs' notes fixture is another, with the shell's hosting and none of its surface.
 - Production never imports spec.
-- The version is semantic, in package.json, set by hand. Every version on main is a release: a change to the package raises it and adds its section to CHANGELOG.md, written for the agent that adapts a project's surfaces to it. On main, the Release workflow tags a new version vX.Y.Z; tags are never moved.
+- The version is semantic, in package.json, set by hand. Every version on main is a release: a change to the package raises it and adds its section to CHANGELOG.md. On main, the Release workflow tags a new version vX.Y.Z; tags are never moved.
 
 Style, which no tool enforces:
 
@@ -82,12 +58,12 @@ Style, which no tool enforces:
 
 ## Specs
 
-- Specs mirror the code: spec/core/ one per layer, spec/shell/, spec/kit/, spec/bin/.
-- Two tiers, told by a file's name. NAME.spec.ts is fast: in process, starting no runtime of its own process, running none of the package's commands and installing nothing, so the whole tier runs in a second or two; where it must see that nothing happens, it waits a moment, tens of milliseconds. NAME.whole.spec.ts starts a runtime's process, runs the command or installs. `bun test` and `bun run spec` run the fast ones; `bun run spec:whole` runs all, each file in a worker of its own.
-- A spec never waits out real time or fills a real bound: what takes time or size in use takes a clock, a duration or a bound the spec gives, as the runtime's `now` and `lookMs` and the log's bound. A wait for something to happen is on that, by `poll`, never a fixed sleep.
-- A surface's rules are stories, with `story()` from the framework: actors see, call and are told; the test settles the world's effects; the model is never read.
+- Specs mirror the code: spec/core/, spec/shell/, spec/kit/, spec/bin/.
+- Two tiers, told by a file's name. `NAME.spec.ts` is fast (in-process, no spawned runtimes/installs, runs in ~1-2s). `NAME.whole.spec.ts` starts real processes or runs the CLI. `bun test` / `bun run spec` runs fast specs; `bun run spec:whole` runs all.
+- A spec never waits out real time or fills a real bound; waits use `poll`, never fixed sleeps.
+- A surface's rules are stories, with `story()` from the framework: actors see, call and are told; the model is never read directly.
 
 ## Skills
 
-- skill/SKILL.md covers operating existing surfaces; skill/references/author.md (loaded on demand) covers UI-first authoring and maintenance.
-- A surface's description says what it does and when to use it: a phrase and a "use when". How it is worked is said by its views; no file of instructions stands beside a surface.
+- `skill/SKILL.md` covers operating existing skill surfaces; `skill/references/author.md` covers UI-first authoring (minimal viable UI for humans, full surface handles for agents).
+- A skill's `SKILL.md` teaches domain intent and points to `baba open <name>`; the surface's views teach its mechanics.

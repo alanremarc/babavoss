@@ -8,7 +8,7 @@ import { DEFAULTS } from "../settings/src/settings.ts"
 import { conventionsOf, type Conventions } from "../src/conventions.ts"
 import { call as callDoor, read as readDoor, type Answer } from "./client.ts"
 import { cachesBy, liveCache, shownOf, type Entry, type LiveCache } from "./live.ts"
-import type { ConfirmOptions, CustomModalOptions } from "./modals.ts"
+import type { ConfirmOptions } from "./modals.ts"
 import type { NotificationInput } from "./notifications.ts"
 
 export type CallOptions = {
@@ -66,16 +66,15 @@ export function matchRoute(route: string, pattern: string): Record<string, strin
 }
 
 /**
- * What a page may ask of the shell beyond its tab: `open` shows a tab of a surface, the one open or else a new one;
- * `go` goes to a place by its whole path, as `/queue/issues/3`; `notify` posts a shell-level toast; `confirm` opens a
- * shell-owned confirmation dialog; `modal` opens a shell-owned custom dialog; `appearance` is the person's mode and theme.
+ * What a page may ask of the shell beyond its tab: `open` focuses or opens a surface; `go` jumps to a whole path;
+ * `notify` posts a shell-level toast; `confirm` opens a shell-owned confirmation dialog; `appearance` holds the
+ * person's resolved mode and theme.
  */
 export type ShellServices = {
   open: (surface: string) => Promise<void>
   go: (at: string) => void
   notify: (input: NotificationInput) => void
   confirm: (options: ConfirmOptions) => Promise<boolean>
-  modal: (options: CustomModalOptions) => void
   appearance: { mode: "light" | "dark"; theme: PresetId | "dynamic"; numbers: Theme }
 }
 
@@ -85,7 +84,6 @@ export const ServicesContext = createContext<ShellServices>({
   go: () => {},
   notify: () => {},
   confirm: async () => false,
-  modal: () => {},
   appearance: { mode: "light", theme: "neutral", numbers: { hue: 0, tint: 0, vivid: 0 } },
 })
 
@@ -160,7 +158,8 @@ export function doorOf(
     call: async (path, handle, args, options) => {
       const answer = (prefix ? own(await callDoor(fullPath(prefix, path), handle, args), prefix) : await callDoor(fullPath("", path), handle, args)) as Answer<never>
 
-      if (answer.outcome === "refused" && !options?.quiet) onRefused?.(answer.reason)
+      if (answer.outcome === "written") cache.changed()
+      else if (answer.outcome === "refused" && !options?.quiet) onRefused?.(answer.reason)
 
       return answer
     },

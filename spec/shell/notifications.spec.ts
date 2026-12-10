@@ -2,7 +2,14 @@
 import { expect, test } from "bun:test"
 import { BRIDGE_VERSION, isChildMessage, isParentMessage } from "../../framework/shell/ui/bridge.ts"
 import { enqueueModal, settleFrontModal, type ModalEntry } from "../../framework/shell/ui/modals.ts"
-import { DEFAULT_DURATION_MS, dismissNotification, MAX_NOTIFICATIONS, pushNotification, type NotificationItem } from "../../framework/shell/ui/notifications.ts"
+import {
+  DEFAULT_DURATION_MS,
+  dismissNotification,
+  MAX_NOTIFICATIONS,
+  pushNotification,
+  shouldToastNotice,
+  type NotificationItem,
+} from "../../framework/shell/ui/notifications.ts"
 import { markOf, standing } from "../../framework/shell/ui/rail.ts"
 
 test("notifications queue trims empty text, coalesces rapid duplicates, caps at MAX_NOTIFICATIONS, and dismisses by id", () => {
@@ -30,12 +37,20 @@ test("notifications queue trims empty text, coalesces rapid duplicates, caps at 
   expect(list.map((x) => x.id)).toEqual([5, 7, 8])
 })
 
+test("shouldToastNotice skips non-highlighted notices from the person's own direct calls", () => {
+  expect(shouldToastNotice({ cause: { actor: "person", call: true } })).toBe(false)
+  expect(shouldToastNotice({ cause: { actor: "person", call: true }, highlight: true })).toBe(true)
+  expect(shouldToastNotice({ cause: { actor: "person", call: false } })).toBe(true)
+  expect(shouldToastNotice({ cause: { actor: "agent", call: true } })).toBe(true)
+  expect(shouldToastNotice({ cause: { actor: "world", call: false } })).toBe(true)
+})
+
 test("shell modal queue enqueues FIFO and resolves confirmations cleanly", () => {
   const results: boolean[] = []
   let queue: ModalEntry[] = []
 
-  queue = enqueueModal(queue, { kind: "confirm", id: 1, options: { title: "Delete item?", destructive: true }, resolve: (v) => results.push(v) })
-  queue = enqueueModal(queue, { kind: "confirm", id: 2, options: { title: "Restart?" }, resolve: (v) => results.push(v) })
+  queue = enqueueModal(queue, { id: 1, options: { title: "Delete item?", destructive: true }, resolve: (v) => results.push(v) })
+  queue = enqueueModal(queue, { id: 2, options: { title: "Restart?" }, resolve: (v) => results.push(v) })
   expect(queue).toHaveLength(2)
 
   queue = settleFrontModal(queue, true)

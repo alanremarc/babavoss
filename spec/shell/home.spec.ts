@@ -1,6 +1,6 @@
-// Home, the shell's minimal command-palette page at / and where no tab is open: one-line surface rows, open tabs,
-// broken marks, search filtering, and keyboard stepping across openable entries.
+// Home launcher helpers: path routing to HOME, kebab-case display names, tab grouping, filtering, and keyboard stepping.
 import { describe, expect, it } from "bun:test"
+import { agentNameOf } from "../../framework/core/session.ts"
 import { filterIcons, iconsOf, named, openOf, stepEnabled } from "../../framework/shell/ui/home.ts"
 import { HOME, placeOf } from "../../framework/shell/ui/pointing.ts"
 
@@ -10,46 +10,34 @@ describe("home", () => {
     expect(placeOf("/tabs")).toEqual({ key: HOME, route: "/" })
   })
 
-  it("lists each surface in order with its open tabs and broken mark", () => {
-    const icons = iconsOf(
-      [{ name: "queue" }, { name: "lab" }, { name: "notes" }],
-      [
-        { at: "/tabs/4", surface: "lab" },
-        { at: "/queue", surface: "queue" },
-        { at: "/lab", surface: "lab", mark: "broken" as const },
-      ]
-    )
-
-    expect(icons.map((i) => [i.surface.name, i.tabs.map((t) => t.at), i.mark])).toEqual([
-      ["queue", ["/queue"], undefined],
-      ["lab", ["/tabs/4", "/lab"], "broken"],
-      ["notes", [], undefined],
-    ])
-    expect([openOf(0), openOf(1), openOf(2)]).toEqual([undefined, "Open", "2 tabs"])
-    expect([named("design-guide"), named("notes")]).toEqual(["Design Guide", "Notes"])
+  it("formats kebab-case surface names into display labels", () => {
+    expect([named("design-guide"), named("notes"), named("canvas")]).toEqual(["Design Guide", "Notes", "Canvas"])
   })
 
-  it("filters across name, label, and description", () => {
-    const items = iconsOf(
-      [
-        { name: "queue", label: "Queue", description: "Track issues. Use when work is asked for." },
-        { name: "design", label: "Design", description: "Inspect transcripts. Use when words change." },
-        { name: "settings", label: "Settings", description: "Shell preferences." },
-      ],
-      []
-    )
+  it("groups open tabs by surface, formats open/unacknowledged status, filters, and steps across enabled rows", () => {
+    const surfaces = [
+      { name: "canvas", label: "Canvas", description: "Spatial boards" },
+      { name: "files", label: "Files", description: "Project explorer" },
+    ]
+    const tabs = [{ surface: "files", unacknowledged: true }]
+    const icons = iconsOf(surfaces, tabs)
 
-    expect(filterIcons(items, "").map((i) => i.surface.name)).toEqual(["queue", "design", "settings"])
-    expect(filterIcons(items, "  PREF ").map((i) => i.surface.name)).toEqual(["settings"])
-    expect(filterIcons(items, "des").map((i) => i.surface.name)).toEqual(["design"])
-    expect(filterIcons(items, "nope")).toEqual([])
+    expect(openOf([])).toBeUndefined()
+    expect(openOf([{}])).toBe("Open")
+    expect(openOf([{ unacknowledged: true }])).toBe("Not acked")
+    expect(filterIcons(icons, "spatial").map((i) => i.surface.name)).toEqual(["canvas"])
+    expect(stepEnabled([false, true, false, true], 1, 1)).toBe(3)
+    expect(stepEnabled([false, true, false, true], 1, -1)).toBe(3)
   })
 
-  it("steps keyboard selection across enabled rows, skipping disabled ones and wrapping cleanly", () => {
-    expect(stepEnabled([true, false, true], 0, 1)).toBe(2)
-    expect(stepEnabled([true, false, true], 2, 1)).toBe(0)
-    expect(stepEnabled([true, false, true], 0, -1)).toBe(2)
-    expect(stepEnabled([false, false], 0, 1)).toBe(-1)
-    expect(stepEnabled([], 0, 1)).toBe(-1)
+  it("derives a deterministic two-word Northern agent name from a session id", () => {
+    const a = agentNameOf("146da6cf-4410-4450-902b-be0d949ca051")
+    const b = agentNameOf("146da6cf-4410-4450-902b-be0d949ca051")
+    const c = agentNameOf("9f8e7d6c-0000-4000-8000-111111111111")
+
+    expect(a).toBe(b)
+    expect(a).toMatch(/^[A-Z][a-z]+ [A-Z][a-z]+$/)
+    expect(c).toMatch(/^[A-Z][a-z]+ [A-Z][a-z]+$/)
+    expect(a).not.toBe(c)
   })
 })

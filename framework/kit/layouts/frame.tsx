@@ -219,6 +219,7 @@ export function FrameSplit({
 export function FrameCanvas({
   id,
   identity,
+  headerExtra,
   toolbar,
   toolbarLabel = "Canvas tools",
   panel,
@@ -238,6 +239,7 @@ export function FrameCanvas({
 }: {
   id?: string
   identity?: ReactNode
+  headerExtra?: ReactNode
   toolbar?: ReactNode
   toolbarLabel?: string
   panel?: ReactNode
@@ -288,14 +290,19 @@ export function FrameCanvas({
       )}
 
       <div className="pointer-events-none absolute inset-x-3 top-3 z-30 flex items-center justify-between gap-2">
-        {identity || (side === "left" && toggleButton) ? (
-          <div className="pointer-events-auto inline-flex h-bar max-w-[min(24rem,calc(100%-3rem))] min-w-0 items-center gap-1 rounded-full border bg-popover/95 px-2 shadow-xs backdrop-blur-xs">
-            {side === "left" && toggleButton}
-            {identity}
-          </div>
-        ) : (
-          <span />
-        )}
+        <div className="flex min-w-0 items-center gap-2">
+          {identity || (side === "left" && toggleButton) ? (
+            <div className="pointer-events-auto inline-flex h-bar max-w-[min(56rem,calc(100%-1.5rem))] min-w-0 items-center gap-1 rounded-full border bg-popover/95 px-2.5 shadow-xs backdrop-blur-xs">
+              {side === "left" && toggleButton}
+              {identity}
+            </div>
+          ) : null}
+          {headerExtra && (
+            <div className="pointer-events-auto inline-flex h-bar shrink-0 items-center gap-1 rounded-full border bg-popover/95 px-2 shadow-xs backdrop-blur-xs">
+              {headerExtra}
+            </div>
+          )}
+        </div>
         {side === "right" && toggleButton && (
           <div className="pointer-events-auto inline-flex h-bar shrink-0 items-center rounded-full border bg-popover/95 px-1 shadow-xs backdrop-blur-xs">
             {toggleButton}

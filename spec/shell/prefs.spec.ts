@@ -114,7 +114,7 @@ describe("canonical worktree preferences", () => {
     writeFileSync(join(dist, "index.html"), "<html><head></head><body>ok</body></html>")
     patchPrefs(prefsFile, { "babavoss.sidebar.guide.size": "31.00" })
 
-    const html = withSettings("<html><head></head></html>", settingsFile, () => "light", prefsFile)
+    const html = withSettings("<html><head></head></html>", settingsFile, prefsFile)
     const injected = JSON.parse(/<script type="application\/json" id="babavoss-settings">(.*?)<\/script>/.exec(html)![1]!) as { prefs?: Record<string, string> }
 
     expect(injected.prefs).toEqual({ "babavoss.sidebar.guide.size": "31.00" })

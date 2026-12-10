@@ -118,10 +118,8 @@ function block(acts: Act[], say: Say): string[] {
   const own = (a: Act) => [...a.fixed.filter(([k]) => !common.some(([j]) => j === k)), ...a.open]
   const more = acts.some((a) => own(a).length) ? [OWN] : []
 
-  const gen = say.gen !== undefined ? ["--gen", String(say.gen)] : []
-
   return [
-    `actions: ${[say.command, ...gen, say.path ?? "/", "ACTION", ...common.map(pair), ...more].join(" ")}`,
+    `actions: ${[say.command, say.path ?? "/", "ACTION", ...common.map(pair), ...more].join(" ")}`,
     ...acts.map((a) => `  ${[a.name, ...own(a).map(pair)].join(" ")}${tail(a.description)}`),
   ]
 }

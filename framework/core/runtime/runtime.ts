@@ -19,6 +19,7 @@ import { dirname, join, resolve, sep } from "node:path"
 import { modelPorts, stateDir } from "../state/state.ts"
 import { run } from "../surface/run.ts"
 import type { RootDefinition } from "../root.ts"
+import { agentNameOf } from "../session.ts"
 import { later } from "../update.ts"
 import { door, type DoorProxy } from "./door.ts"
 import { DENIED_EXIT, Denied, lastPort, ownService } from "./service.ts"
@@ -324,6 +325,7 @@ export async function startRuntime(
     root: root.name,
     version,
     session,
+    agent: agentNameOf(session),
     get update() {
       return released && later(released, version) ? released : undefined
     },

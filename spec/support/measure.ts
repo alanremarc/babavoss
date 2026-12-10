@@ -298,7 +298,7 @@ export async function midTurn() {
 
   writeFileSync(join(dir, "package.json"), JSON.stringify({ version: "1" }))
 
-  const root = defineRoot({ name: "baba", ui: dir, surface: shell({ tasks, notes }, dir) })
+  const root = defineRoot({ name: "baba", ui: dir, surface: shell({ tasks, notes }) })
   const runtime = await startRuntime(root, ["--session", "S"], {
     entry: join(dir, "scripts/open.ts"),
     env: { BABAVOSS_HOME: dir },

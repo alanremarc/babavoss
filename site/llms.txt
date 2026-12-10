@@ -1,33 +1,26 @@
 # Baba Voss
 
-> Baba is a work surface a person shares with their agent. A surface is a small tool in the project: the agent reads it and acts on it through a command, and the person sees the same thing in a tab on a page and can act on it there. This file is for an agent asked to install it.
+> Give Agent Skills a live, stateful UI surface shared between the agent (via CLI) and the person (in browser tabs). Zero project boilerplate, zero hooks. This file is for an agent asked to install or use Baba Voss.
 
-## Install
+## Setup
 
-Run these in the project the person wants it in.
+1. Check that Bun 1.4+ is installed: `bun --version`. If missing, tell the person to install it from https://bun.sh and stop.
+2. Install the evergreen `baba` CLI globally (or run via `bunx github:alanremarc/babavoss`):
 
-1. Check that Bun is 1.4 or later: `bun --version`. If `bun` is missing, tell the person to install it from https://bun.sh and stop.
-2. From the project's root, initialize `.baba/`:
+       bun add -g github:alanremarc/babavoss
 
-       bunx github:alanremarc/babavoss init
+3. Install the `baba` skill so agents know how to operate and author surfaces (copy `skill/` into `~/.agents/skills/baba/` or `.agents/skills/baba/`).
 
-   This creates `.baba/` (`package.json`, `tsconfig.json`, `.gitignore`), installs `babavoss` in it, and automatically syncs the version-matched `baba` skill into `.claude/skills/baba/` and `.agents/skills/baba/` (zero hook files). If `.baba/` already exists, run `cd .baba && bun install` instead.
-3. Start the shell by reading `/` from the project root:
+## Using skill surfaces
 
-       .baba/node_modules/.bin/baba /
+- Discoverable skill surfaces live in `.agents/skills/<name>/surface`, `.claude/skills/<name>/surface`, `~/.agents/skills/<name>/surface`, or `~/.claude/skills/<name>/surface` (project overrides global).
+- Open a surface when the person's request calls for that skill:
 
-   It auto-starts the session's runtime, prints `page: http://127.0.0.1:<port>`, and returns the shell's view. Give the person the page address.
-4. Tell the person what was set up.
+      baba open <name-or-path>
 
-Do not make a surface as part of installing. The person says what they want next.
-
-## After installing
-
-- Use the `baba` skill (`.claude/skills/baba/SKILL.md` or `.agents/skills/baba/SKILL.md`) to work on and author `.baba/`.
-- `.baba/` is the project's own code: commit it. `.baba/node_modules` and `.baba/.state` are ignored by `.baba/.gitignore`.
-- Surfaces in `.baba/surfaces/` are discovered dynamically at runtime — no codegen or provision step.
-- An optional `.baba/baba.config.ts` can set `title` or `dev: true` (automatic restart + live UI reload while editing surfaces).
-- When an answer says a later release is out, let the person decide when to take it; adapt surfaces from `.baba/node_modules/babavoss/CHANGELOG.md`.
+  The first call auto-starts the session shell (state kept in `~/.baba/sessions/<session-id>/`, keeping repos git-clean) and prints `page: http://127.0.0.1:<port>`. Share that address with the person.
+- Read `/` or `/NAME` to pull views and net diffs; unlocked calls succeed and prepend recent person/surface diffs, while optional `--gen N` guards destructive/overwrite writes against stale state.
+- Scaffold a new UI-capable skill with `baba new <name>` (or `--global`).
 
 ## Links
 

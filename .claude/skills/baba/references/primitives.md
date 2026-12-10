@@ -26,9 +26,9 @@ Zero extra install required — all styled with kit theme tokens, compact sideki
   Never wrap every section or item in bordered `bg-card rounded-xl shadow` boxes — use 1px hairlines (`border-b`, `divide-y divide-border/60`) and negative space.
 - **Color restraint (95% neutral, 5% signal):** Never hard-code hex/rgb/hsl colors. Use kit tokens (`background`, `foreground`, `sidebar`, `popover`, `muted`, `muted-foreground`, `primary`, `secondary`, `accent`, `destructive`, `success`, `warning`, `info`, `border`, `input`, `ring`, `chart-1`…`chart-5`). For canvases/charts/shaders, sample live CSS variables via `getComputedStyle(document.documentElement)` and re-sample when `useConventions().mode` or `useShell().appearance` changes.
 - **Typography & tabular numbers:** Use the kit type scale (`text-large`, `text-body`, `text-meta`, `text-badge` — always `rem`, never literal `px`). Differentiate by contrast (`text-foreground` vs. `text-muted-foreground`) rather than oversized headings. Always apply `font-mono tabular-nums` to counts, timings, slider/scrub values, coordinates, and line numbers.
-- **Conventions & scoped CSS:** Honor `useConventions()` (`motion`, `scale`, `side`, `rail`, `mode`) and CSS variants (`motion-safe:`, `motion-reduce:`, `side-left:`, `side-right:`, `dark:`). Freeze animated shaders/transitions when `motion === "reduced"`. Put surface-only CSS in `ui/styles.css` (auto-`@scope`d to the surface's tabs — do not import it from `index.tsx`). Add `@source "../../../node_modules/NAME";` only if a third-party library relies on Tailwind utilities.
+- **Conventions & scoped CSS:** Honor `useConventions()` (`motion`, `scale`, `side`, `mode`) and CSS variants (`motion-safe:`, `motion-reduce:`, `side-left:`, `side-right:`, `dark:`). Freeze animated shaders/transitions when `motion === "reduced"`. Put surface-only CSS in `ui/styles.css` (merged automatically into the surface's Tailwind v4 bundle — do not import it from `index.tsx`). Add `@source "../node_modules/NAME";` only if a third-party library relies on Tailwind utilities.
 
-## 3. Prescribed domain renderer sets (`bun add NAME` in `.baba/`)
+## 3. Prescribed domain renderer sets (`bun add NAME` in `surface/`)
 
 Install only what the primary artifact genuinely requires:
 

@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "baba": {
-    "description": "Show this worktree's HTML canvases in a tab and prepare visual previews. Use when showing a diagram or examining a canvas.",
+    "description": "Declarative spatial boards (*.canvas.json v2) where widgets mount composable React view trees (built-in stdlib + custom *.tsx views) with reactive state, auto-sizing, relative placement, and nested drill-down links. Use when laying out visual explanations, diffs, or diagrams.",
     "icon": "layout-template",
     "serve": "bun src/serve.ts"
   }

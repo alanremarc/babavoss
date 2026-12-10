@@ -1,58 +1,50 @@
 # Baba Voss
 
-Baba is a work surface you share with your agent.
+Give Agent Skills a live, stateful UI surface you share with your agent.
 
 ```text
-           agent ◄───── state ─────► surface
-             ▲                          │ ui
+           agent ◄───── state ─────► skill/surface/ (isolated process)
+             ▲                          │ ui (iframe)
    ┌─────────┴─────────┐      ┌─────────▼─────────┐
    │ chat: the input   │      │ page: the face    │
    └─────────▲─────────┘      └─────────┬─────────┘
-             │ ask                      │ see
+             │ ask                      │ see & steer
              └────────── you ───────────┘
 ```
 
+## How it works
+
+Each UI-capable skill carries a standalone `surface/` Bun package beside its `SKILL.md` (in `<project>/.agents/skills/<name>/`, `<project>/.claude/skills/<name>/`, or machine-global under `~/.agents/skills/<name>/` and `~/.claude/skills/<name>/`).
+
+There is **zero project boilerplate and zero hooks**:
+- Run `bunx babavoss` (or install globally via `bun add -g babavoss` for `baba`).
+- When you ask your agent for a task that uses a skill with a surface, the agent runs `baba open <name>` (or `baba open <path>`), waking one per-session shell runtime and opening the live shared tab.
+- Both you and the agent act on the same state; unlocked calls piggyback net diffs of anything you changed, and optional `--gen N` guards destructive or overwrite edits against stale state.
+- All runtime state lives in `~/.baba/` so every repository stays git-clean.
+
 ## Getting started
 
-Copy this to your agent:
-
-```text
-Install babavoss in this project: read https://babavoss.org/llms.txt and follow it.
-```
-
-Then say what you want. "I want a surface…"
-
-**Software development**
-- …that tracks what still blocks the next release.
-- …that lists every failing test with the commit that broke it.
-- …where I approve your database migrations one by one.
-
-**Running a business**
-- …that matches each month's payments to our invoices.
-- …that shows which subscriptions we pay for and when each renews.
-- …that keeps every open customer request with who answers it.
-
-**Research and writing**
-- …that collects the papers we read, with your summary and my verdict.
-- …that compares five interviews answer by answer.
-- …that tracks each chapter's draft, its open questions and its sources.
-
-The agent writes it in `.baba/surfaces/`, tests it and opens it as a tab. You can open a surface on the page too, and the agent takes it up. When a later babavoss is out, the agent is told as it works, and offers to update `.baba/`.
-
-## Installing by hand
-
-You need [Bun](https://bun.sh) 1.4 or later. In your project's directory, or in your home directory for surfaces in every project, name your agent's harness:
+You need [Bun](https://bun.sh) 1.4 or later.
 
 ```sh
-bunx github:alanremarc/babavoss init claude       # Claude Code
-bunx github:alanremarc/babavoss init codex        # Codex
-bunx github:alanremarc/babavoss init antigravity  # Antigravity
+# Install the CLI globally (or run via `bunx babavoss`)
+bun add -g babavoss
+
+# Scaffold a new skill with a minimal live surface in .agents/skills/my-tool/
+baba new my-tool
+
+# Open a discovered skill surface (or any local surface directory) in this chat session
+baba open my-tool
 ```
 
-Name several for all of them. This makes `.baba/`, where the surfaces' code lives, and sets up each harness named beside it. A new session begins with the surfaces in view, on one page.
+Or copy this to your agent:
+
+```text
+Install babavoss: read https://babavoss.org/llms.txt and follow it.
+```
 
 ## Status
 
-Early, and being reshaped. The design is in [docs/DESIGN.md](docs/DESIGN.md).
+Active development. See [docs/DESIGN.md](docs/DESIGN.md) for the architecture.
 
 License: Apache 2.0.

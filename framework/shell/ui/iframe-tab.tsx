@@ -1,6 +1,6 @@
 // Same-origin iframe host for a process-isolated surface tab inside the Shell.
 // Keeps the iframe invisible until its first hydrated, themed frame signals `ready`, then reveals the entire surface
-// at once (zero loading screens, zero partial paint flashes). Stays mounted across tab switches for instant swaps.
+// at once. Stays mounted across tab switches for instant swaps and receives Shell SSE changes via postMessage.
 import { useCallback, useContext, useEffect, useRef, useState } from "react"
 import type { SupervisedStatus } from "../../core/index.ts"
 import { cn } from "../../kit/cn.ts"
@@ -106,7 +106,6 @@ export function IframeTab({
     latest.current.onFrameRef?.(el)
   }, [])
 
-  // Reset ready flag only when surface or restartKey changes.
   useEffect(() => {
     setReady(false)
     clearTimeout(fallbackTimer.current)
@@ -146,7 +145,6 @@ export function IframeTab({
     pushSync()
   }, [address, surface, route, active, appearance, conventions])
 
-  // Forward Shell SSE changes to the embedded iframe over postMessage (1 SSE per Shell window, never per iframe).
   useEffect(
     () =>
       changes.subscribe(() => {
@@ -208,13 +206,12 @@ export function IframeTab({
       title={surface}
       onLoad={() => {
         pushSync()
-        // Safety fallback for custom HTML surfaces that do not post a `babaBridge: ready` message.
         clearTimeout(fallbackTimer.current)
         fallbackTimer.current = setTimeout(() => setReady(true), 250)
       }}
       className={cn(
         "size-full min-h-0 flex-1 border-0 bg-background transition-opacity duration-100 motion-reduce:transition-none",
-        ready ? "opacity-100" : "pointer-events-none opacity-0",
+        ready ? "opacity-100" : "pointer-events-none opacity-0"
       )}
     />
   )

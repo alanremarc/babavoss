@@ -1,75 +1,49 @@
-// The shell page: the shell's view at / drives the horizontal rail (rail.tsx) and home (home.tsx); each tab, the home
-// of one instance of a surface with its own state, shows its surface's component. Agent actions pulse a subtle
-// notification dot on the touched tab (persistent on background tabs until visited) and show a 1s action bubble.
-// The URL is the surface path: / for home, /NAME or /tabs/N for an open tab and its route.
-import { Component, startTransition, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentType, type ReactNode } from "react"
+// The shell page: renders the top tab strip, hosts each open skill surface inside a warm same-origin iframe,
+// multiplexes the single Shell SSE stream to every iframe over postMessage, handles shell-level toasts, confirmations,
+// Settings, and agent `show` pointing, and shows a calm waiting desktop when no tabs are open yet.
+import { startTransition, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react"
 import { isPerson } from "../../core/session.ts"
 import type { Handle, SupervisedStatus, View } from "../../core/index.ts"
-import { cn } from "../../kit/cn.ts"
-import type { InspectorSnapshot } from "../../kit/inspector.ts"
 import { TooltipProvider } from "../../kit/components/tooltip.tsx"
-import { pickNorthernName } from "../src/names.ts"
-import { call, changes, read } from "./client.ts"
-import { Desktop, Foot } from "./home.tsx"
-import { named, type SurfaceEntry } from "./home.ts"
+import type { InspectorSnapshot } from "../../kit/inspector.ts"
 import { SettingsModal } from "../settings/ui/modal.tsx"
+import { nameOf, numbersOf } from "../settings/src/settings.ts"
 import { useSettings } from "./appearance.ts"
-import { commandOf } from "../settings/src/keys.ts"
-import { choiceIn, nameOf, numbersOf, type Rail as Placed } from "../settings/src/settings.ts"
-import { ALLOW_SHORTCUTS_MARK, mac, useShortcuts } from "./shortcuts.ts"
-import { ChangesContext, ConventionsContext, Ready, ServicesContext, TabProvider, tabCache, type ShellServices } from "./tab.tsx"
 import { boot, booted, servedAs } from "./boot.ts"
+import { call, changes, read } from "./client.ts"
 import { Overlay, PointedAlert, RefusedAlert, StatusAlert, useSaid, type Connected } from "./connection.tsx"
 import { EditModeShell, type PreviewOverrides } from "./edit-mode.tsx"
+import { named, type SurfaceEntry } from "./home.ts"
+import { Desktop, factsOf, Foot } from "./home.tsx"
 import { iconFor } from "./icons.tsx"
 import { IframeTab, type ForwardedShortcut } from "./iframe-tab.tsx"
 import { cachesBy } from "./live.ts"
-import { enqueueModal, settleFrontModal, type ConfirmOptions, type CustomModalOptions, type ModalEntry } from "./modals.ts"
+import { enqueueModal, settleFrontModal, type ConfirmOptions, type ModalEntry } from "./modals.ts"
 import { ShellModals } from "./modals.tsx"
-import { dismissNotification, pushNotification, type NotificationInput, type NotificationItem } from "./notifications.ts"
+import { dismissNotification, pushNotification, shouldToastNotice, type NotificationInput, type NotificationItem } from "./notifications.ts"
 import { Notifications } from "./notifications.tsx"
 import { arrival, HOME, placeOf, pointedSince, typingIn, type Pointed } from "./pointing.ts"
-import { cycled, markOf, newestFirst, onScreen, openOrder, standing, successor, type Mark, type TabAction } from "./rail.ts"
+import { cycled, markOf, openOrder, standing, successor, type Mark } from "./rail.ts"
 import { Rail, type RailItem } from "./rail.tsx"
-import { LoadingLine, TabBroken, TabContent, TabFailed, TabNoPage } from "./tabs.tsx"
+import { commandOf, mac, useShortcuts } from "./shortcuts.ts"
+import { ChangesContext, ConventionsContext, ServicesContext, tabCache, type ShellServices } from "./tab.tsx"
+import { LoadingLine, TabBroken, TabContent } from "./tabs.tsx"
 
-/** Each surface's page module: its component (default export) and the icon shown on the rail and home. */
-export type Registry = Record<string, { default: ComponentType; icon?: ReactNode }>
-/** A tab as / lists it; `broken` says why its surface fails on what it keeps. */
-type Row = { at: string; n: number; surface: string; title?: string; close?: Handle; broken?: string }
+type Row = { at: string; n: number; surface: string; title?: string; close?: Handle; broken?: string; unacknowledged?: boolean }
 type RootView = {
   title: string
-  missing?: string
+  agent?: string
   empty?: string
   surfaces: SurfaceEntry[]
   tabs: Row[]
   pointed?: Pointed
-  create_surface?: Handle
-  rename_surface?: Handle
-  delete_surface?: Handle
 }
-/** A tab as the page draws it. */
 type Tab = { row: Row; label: string; icon: ReactNode; mark?: Mark; why: string[]; fresh: boolean }
 
 const parse = () => placeOf(location.pathname)
 const urlOf = (key: string, route = "/") => (key === HOME ? "/" : key + (route === "/" ? "" : route))
-/** The pages of the surfaces that come with the shell (none: settings and edit mode are shell features). */
-const OWN: Registry = {}
-const SIDES: Record<Placed["side"], string> = { top: "flex-col", bottom: "flex-col-reverse" }
 
-class Failing extends Component<{ children: ReactNode }, { error?: string }> {
-  state: { error?: string } = {}
-  static getDerivedStateFromError(error: unknown) {
-    return { error: error instanceof Error ? error.message : String(error) }
-  }
-  render() {
-    if (this.state.error === undefined) return this.props.children
-
-    return <TabFailed error={this.state.error} retry={() => this.setState({ error: undefined })} />
-  }
-}
-
-const EDITING_STORAGE_KEY = () => {
+const editingStorageKey = () => {
   const session = typeof document !== "undefined" ? document.querySelector<HTMLMetaElement>('meta[name="babavoss:session"]')?.content : undefined
 
   return `babavoss.editingTabs.${session || "default"}`
@@ -77,14 +51,12 @@ const EDITING_STORAGE_KEY = () => {
 
 const readEditingTabs = (): Set<number> => {
   try {
-    const raw = window.sessionStorage.getItem(EDITING_STORAGE_KEY())
+    const raw = window.sessionStorage.getItem(editingStorageKey())
 
     if (!raw) return new Set()
     const parsed: unknown = JSON.parse(raw)
 
-    if (!Array.isArray(parsed)) return new Set()
-
-    return new Set(parsed.filter((n): n is number => typeof n === "number" && Number.isInteger(n)))
+    return Array.isArray(parsed) ? new Set(parsed.filter((n): n is number => typeof n === "number")) : new Set()
   } catch {
     return new Set()
   }
@@ -92,17 +64,13 @@ const readEditingTabs = (): Set<number> => {
 
 const writeEditingTabs = (tabs: ReadonlySet<number>) => {
   try {
-    const key = EDITING_STORAGE_KEY()
-
-    if (!tabs.size) window.sessionStorage.removeItem(key)
-    else window.sessionStorage.setItem(key, JSON.stringify([...tabs]))
+    if (tabs.size === 0) window.sessionStorage.removeItem(editingStorageKey())
+    else window.sessionStorage.setItem(editingStorageKey(), JSON.stringify([...tabs]))
   } catch {}
 }
 
-export function Shell({ surfaces: project }: { surfaces: Registry }) {
-  const surfaces = useMemo(() => ({ ...project, ...OWN }), [project])
+export function Shell() {
   const { settings, mode, conventions } = useSettings()
-  const placed = settings.appearance.rail
   const [root, setRoot] = useState<RootView | undefined>(() => booted<RootView>("/"))
   const [error, setError] = useState("")
   const [connected, setConnected] = useState<Connected>("connecting")
@@ -112,24 +80,25 @@ export function Shell({ surfaces: project }: { surfaces: Registry }) {
   const [routes, setRoutes] = useState<Record<string, string>>(() => (at.key.startsWith("/") ? { [at.key]: at.route } : {}))
   const [listeners] = useState(() => new Set<() => void>())
   const [pulses, setPulses] = useState<Record<string, number>>({})
-  const [actions, setActions] = useState<Record<string, TabAction>>({})
   const [unread, setUnread] = useState<ReadonlySet<string>>(() => new Set())
   const [supervised, setSupervised] = useState<Record<string, SupervisedStatus>>({})
   const [restartKeys, setRestartKeys] = useState<Record<string, number>>({})
-  const [openingSurface, setOpeningSurface] = useState<string>()
+  const lastReadyPid = useRef<Record<string, number>>({})
   const [loadingTabs, setLoadingTabs] = useState<ReadonlySet<string>>(() => new Set())
-  const [toasts, setToasts] = useState<NotificationItem[]>([])
-  const [modals, setModals] = useState<ModalEntry[]>([])
-  const [settingsOpen, setSettingsOpen] = useState(false)
   const [editingTabs, setEditingTabs] = useState<ReadonlySet<number>>(readEditingTabs)
   const [editOverrides, setEditOverrides] = useState<Record<number, PreviewOverrides>>({})
   const [frameEls, setFrameEls] = useState<Record<number, HTMLIFrameElement | null>>({})
   const [tabInspectors, setTabInspectors] = useState<Record<number, InspectorSnapshot[]>>({})
-  const pendingEditSurface = useRef<string>(undefined)
-  const pendingRename = useRef<{ from: string; to: string; route: string }>(undefined)
+  const [toasts, setToasts] = useState<NotificationItem[]>([])
+  const [modals, setModals] = useState<ModalEntry[]>([])
+  const [settingsOpen, setSettingsOpen] = useState(false)
   const seq = useRef(1)
   const up = useRef(false)
   const [caches] = useState(() => cachesBy((address) => tabCache(address, boot().views)))
+
+  useEffect(() => {
+    writeEditingTabs(editingTabs)
+  }, [editingTabs])
 
   const notify = useCallback((input: NotificationInput) => {
     setToasts((cur) => pushNotification(cur, input, seq.current++, Date.now()))
@@ -138,40 +107,280 @@ export function Shell({ surfaces: project }: { surfaces: Registry }) {
   const confirm = useCallback(
     (options: ConfirmOptions): Promise<boolean> =>
       new Promise<boolean>((resolve) => {
-        setModals((cur) => enqueueModal(cur, { kind: "confirm", id: seq.current++, options, resolve }))
+        setModals((cur) => enqueueModal(cur, { id: seq.current++, options, resolve }))
       }),
     []
   )
 
-  const modal = useCallback((options: CustomModalOptions) => {
-    setModals((cur) => enqueueModal(cur, { kind: "custom", id: seq.current++, options }))
-  }, [])
-
-  // Auto-dismiss shell notifications once their duration elapses.
   useEffect(() => {
     if (!toasts.length) return
-    const timers = toasts.map((item) =>
-      window.setTimeout(() => setToasts((cur) => dismissNotification(cur, item.id)), item.durationMs)
-    )
+    const timers = toasts.map((item) => window.setTimeout(() => setToasts((cur) => dismissNotification(cur, item.id)), item.durationMs))
 
     return () => {
       for (const timer of timers) clearTimeout(timer)
     }
   }, [toasts])
 
-  useEffect(() => {
-    writeEditingTabs(editingTabs)
-  }, [editingTabs])
+  const [known, setKnown] = useState<ReadonlySet<number>>(() => new Set((root?.tabs ?? []).map((t) => t.n)))
+  const had = useRef(known)
 
-  // Load initial supervisor status snapshot (surfaces running in isolated OS processes).
   useEffect(() => {
+    had.current = known
+  }, [known])
+
+  const [drawn, setDrawn] = useState<ReadonlySet<string>>(() => new Set())
+  const seenPointed = useRef(root?.pointed?.n)
+  const [offer, setOffer] = useState<string>()
+  const actedAt = useRef(0)
+
+  const setTabLoading = useCallback((address: string, loading: boolean) => {
+    setLoadingTabs((prev) => {
+      if (loading === prev.has(address)) return prev
+      const next = new Set(prev)
+
+      if (loading) next.add(address)
+      else next.delete(address)
+
+      return next
+    })
+  }, [])
+
+  const applySupervised = useCallback((map: Record<string, SupervisedStatus>) => {
+    setSupervised(map)
+    for (const [name, status] of Object.entries(map)) {
+      if (status.state === "ready") {
+        const prev = lastReadyPid.current[name]
+
+        if (prev !== undefined && prev !== status.pid) {
+          setRestartKeys((cur) => ({ ...cur, [name]: (cur[name] ?? 0) + 1 }))
+        }
+        lastReadyPid.current[name] = status.pid
+      }
+    }
+  }, [])
+
+  const sync = useCallback(() => {
+    void read("/")
+      .then((next) => {
+        const view = next as RootView
+
+        setRoot(view)
+        setError("")
+        if (seenPointed.current === undefined) seenPointed.current = view.pointed?.n ?? 0
+        if (!had.current.size && view.tabs.length) setKnown(new Set(view.tabs.map((t) => t.n)))
+      })
+      .catch((err: unknown) => setError(err instanceof Error ? err.message : String(err)))
+  }, [])
+
+  const refreshSupervised = useCallback(() => {
     void fetch("/_/supervisor", { headers: { accept: "application/json" } })
       .then((res) => (res.ok ? res.json() : undefined))
-      .then((data: unknown) => {
-        if (data && typeof data === "object" && !Array.isArray(data)) setSupervised(data as Record<string, SupervisedStatus>)
+      .then((data: Record<string, SupervisedStatus> | undefined) => {
+        if (data) applySupervised(data)
       })
       .catch(() => {})
+  }, [applySupervised])
+
+  const restartSurface = useCallback(
+    async (name: string) => {
+      try {
+        const res = await fetch(`/_/supervisor/${name}/restart`, { method: "POST" })
+
+        if (!res.ok) throw new Error(`HTTP ${res.status}`)
+        setRestartKeys((cur) => ({ ...cur, [name]: (cur[name] ?? 0) + 1 }))
+        refreshSupervised()
+        sync()
+      } catch (err) {
+        notify({ tone: "error", from: name, text: err instanceof Error ? err.message : String(err) })
+      }
+    },
+    [notify, refreshSupervised, sync]
+  )
+
+  useEffect(() => {
+    if (!root) sync()
+    refreshSupervised()
+  }, [root, refreshSupervised, sync])
+
+  useEffect(() => {
+    const onPop = () => {
+      const next = parse()
+
+      setAt(next)
+      if (next.key.startsWith("/")) setRoutes((r) => ({ ...r, [next.key]: next.route }))
+    }
+
+    window.addEventListener("popstate", onPop)
+
+    return () => window.removeEventListener("popstate", onPop)
   }, [])
+
+  useEffect(() => {
+    const markActed = () => {
+      actedAt.current = Date.now()
+    }
+
+    window.addEventListener("pointerdown", markActed, { capture: true })
+    window.addEventListener("keydown", markActed, { capture: true })
+
+    return () => {
+      window.removeEventListener("pointerdown", markActed, { capture: true })
+      window.removeEventListener("keydown", markActed, { capture: true })
+    }
+  }, [])
+
+  const rows = root?.tabs ?? []
+  const ordered = useMemo(() => openOrder(rows), [rows])
+  const openSet = useMemo(() => new Set(rows.map((r) => r.at)), [rows])
+  const active = at.key === HOME ? HOME : openSet.has(at.key) ? at.key : (ordered[0]?.at ?? HOME)
+  const activeRef = useRef(active)
+
+  activeRef.current = active
+
+  useEffect(() => {
+    if (active === HOME) return
+    setDrawn((prev) => (prev.has(active) ? prev : new Set(prev).add(active)))
+    setUnread((prev) => {
+      if (!prev.has(active)) return prev
+      const next = new Set(prev)
+
+      next.delete(active)
+
+      return next
+    })
+  }, [active])
+
+  const go = useCallback(
+    (key: string, route?: string) => {
+      const nextRoute = route ?? routes[key] ?? "/"
+      const url = urlOf(key, nextRoute)
+
+      if (location.pathname !== url) history.pushState(null, "", url)
+      startTransition(() => {
+        setAt({ key, route: nextRoute })
+        if (key.startsWith("/")) setRoutes((r) => ({ ...r, [key]: nextRoute }))
+        setOffer(undefined)
+      })
+    },
+    [routes]
+  )
+
+  useEffect(() => {
+    const { seen, fresh } = pointedSince(seenPointed.current, root?.pointed)
+
+    seenPointed.current = seen
+    if (!fresh) return
+
+    const place = placeOf(fresh.at)
+
+    if (arrival({ typing: typingIn(document.activeElement), acted: actedAt.current }, Date.now()) === "go") {
+      go(place.key, place.route)
+    } else {
+      setOffer(fresh.at)
+    }
+  }, [root?.pointed, go])
+
+  // Single SSE connection for the Shell window, multiplexed to all embedded iframes via ChangesContext.
+  useEffect(() => {
+    let first = true
+    const stop = changes(
+      (event) => {
+        const opening = first
+
+        first = false
+        up.current = true
+        setConnected("up")
+        if (servedAs(opening, event.version)) return
+        caches.changed()
+        for (const fn of listeners) fn()
+        sync()
+      },
+      (online, asleep) => {
+        up.current = online
+        setConnected(online ? "up" : asleep ? "asleep" : "lost")
+      },
+      {
+        onCall: (event) => {
+          if (!isPerson(event.actor) && event.path.startsWith("/") && event.path !== "/") {
+            const tabKey = placeOf(event.path).key
+
+            if (tabKey.startsWith("/")) {
+              setPulses((cur) => ({ ...cur, [tabKey]: (cur[tabKey] ?? 0) + 1 }))
+              if (tabKey !== activeRef.current) setUnread((cur) => new Set(cur).add(tabKey))
+            }
+          }
+        },
+        onHealth: (h) => setHealth(h.text),
+        onSupervisor: applySupervised,
+        onNotice: (notice) => {
+          if (shouldToastNotice(notice)) {
+            notify({
+              text: notice.text,
+              from: notice.from,
+              at: notice.at,
+              tone: notice.highlight ? "warning" : "info",
+            })
+          }
+        },
+      }
+    )
+
+    return () => {
+      stop()
+      up.current = false
+    }
+  }, [applySupervised, caches, listeners, notify, sync])
+
+  const openSurface = useCallback(
+    async (name: string) => {
+      const existing = rows.find((r) => r.surface === name)
+
+      if (existing) {
+        go(existing.at)
+
+        return
+      }
+
+      const entry = root?.surfaces.find((s) => s.name === name)
+
+      if (!entry?.open) return
+      const res = await call("/", entry.open.name, { surface: name })
+
+      if (res.outcome === "refused") {
+        notify({ tone: "error", from: name, text: res.reason })
+
+        return
+      }
+      const nextRoot = res.view as RootView | undefined
+      const opened = nextRoot?.tabs?.find((t) => t.surface === name)
+
+      if (nextRoot) setRoot(nextRoot)
+      if (opened) go(opened.at)
+      refreshSupervised()
+      sync()
+    },
+    [go, notify, refreshSupervised, root?.surfaces, rows, sync]
+  )
+
+  const closeTab = useCallback(
+    async (row: Row) => {
+      if (!row.close) return
+      const next = active === row.at ? (successor(ordered, row.at) ?? HOME) : active
+      const res = await call("/", row.close.name, { n: row.n })
+
+      if (res.outcome === "refused") {
+        setError(res.reason)
+
+        return
+      }
+      caches.keep(ordered.filter((r) => r.at !== row.at).map((r) => r.at))
+      if (active === row.at) go(next)
+      sync()
+      refreshSupervised()
+    },
+    [active, caches, go, ordered, refreshSupervised, sync]
+  )
+
   const stream = useMemo(
     () => ({
       subscribe: (fn: () => void) => {
@@ -182,691 +391,266 @@ export function Shell({ surfaces: project }: { surfaces: Registry }) {
       connected: () => up.current,
       cacheOf: caches.of,
     }),
-    [listeners, caches]
+    [caches, listeners]
   )
-  const rows = root?.tabs ?? []
-  const numbered = rows.find((r) => at.key === `/tabs/${r.n}` && r.at !== at.key)?.at
-  const active = at.key === HOME || rows.some((r) => r.at === at.key) ? at.key : (numbered ?? HOME)
-  const activeRef = useRef(active)
 
-  activeRef.current = active
-  const rowsRef = useRef(rows)
+  const bridgeAppearance = useMemo(
+    () => ({
+      mode,
+      theme: nameOf(settings.appearance.theme),
+      numbers: numbersOf(settings.appearance.theme),
+    }),
+    [mode, settings.appearance.theme]
+  )
 
-  rowsRef.current = rows
-  const icons = useMemo(() => Object.fromEntries(Object.entries(surfaces).map(([name, s]) => [name, s.icon])), [surfaces])
-  const ordered = useMemo(() => openOrder(rows), [rows])
-  const newest = useMemo(() => newestFirst(rows), [rows])
-  const [seen, setSeen] = useState<ReadonlySet<string> | undefined>(() => root && new Set([...root.tabs.map((r) => r.at), active]))
-  const served = useRef(root !== undefined)
-
-  useEffect(() => {
-    const load = () => read<RootView>("/").then(setRoot, (e: unknown) => setError(e instanceof Error ? e.message : String(e)))
-
-    let first = true
-    let ever = false
-
-    if (!served.current) void load()
-
-    return changes(
-      (change) => {
-        const opening = first
-
-        first = false
-        if (servedAs(opening && served.current, change.version)) return
-        caches.changed()
-        void load()
-        for (const fn of listeners) fn()
-      },
-      (isConnected, asleep) => {
-        if (up.current !== isConnected && ever) for (const fn of listeners) fn()
-        ever ||= isConnected
-        up.current = isConnected
-        setConnected((was) => (isConnected ? "up" : asleep ? "asleep" : was === "connecting" ? "connecting" : "lost"))
-      },
-      {
-        onHealth: (next) => setHealth(next.text),
-        onNotice: (notice) => {
-          notify({
-            text: notice.text,
-            ...(notice.from && { from: notice.from }),
-            ...(notice.at && { at: notice.at }),
-            tone: notice.highlight ? "success" : "info",
-          })
-        },
-        onSupervisor: (next) => {
-          setSupervised((prev) => {
-            for (const [name, st] of Object.entries(next)) {
-              if (st.state === "broken" && prev[name]?.state !== "broken") {
-                notify({ title: `${named(name)} stopped`, text: st.error, from: name, tone: "error" })
-              }
-            }
-
-            return next
-          })
-        },
-        onCall: (event) => {
-          if (isPerson(event.actor) || event.refused) return
-
-          const place = placeOf(event.path)
-          const row = rowsRef.current.find((r) => r.at === place.key || `/tabs/${r.n}` === place.key)
-
-          if (!row) return
-          setPulses((prev) => ({ ...prev, [row.at]: (prev[row.at] ?? 0) + 1 }))
-          if (activeRef.current !== row.at) {
-            setUnread((prev) => (prev.has(row.at) ? prev : new Set([...prev, row.at])))
-            setActions((prev) => ({ ...prev, [row.at]: { name: event.handle, seq: (prev[row.at]?.seq ?? 0) + 1 } }))
-          }
-        },
-      }
-    )
-  }, [listeners, caches])
-
-  // Clear unread indicator and any pending action bubble immediately when visiting a tab.
-  useEffect(() => {
-    if (unread.has(active)) {
-      setUnread((prev) => {
-        const next = new Set(prev)
-
-        next.delete(active)
-
-        return next
-      })
-    }
-    setActions((prev) => {
-      if (!(active in prev)) return prev
-      const next = { ...prev }
-
-      delete next[active]
-
-      return next
-    })
-  }, [active, unread])
-
-  useEffect(() => {
-    if (!root) return
-
-    const live = new Set(root.tabs.map((r) => r.at))
-    const liveNums = new Set(root.tabs.map((r) => r.n))
-
-    caches.keep([...live])
-    setEditingTabs((prev) => {
-      if (!prev.size) return prev
-      let trimmed = false
-      const next = new Set<number>()
-
-      for (const n of prev) {
-        if (liveNums.has(n)) next.add(n)
-        else trimmed = true
-      }
-
-      return trimmed ? next : prev
-    })
-    setUnread((prev) => {
-      let trimmed = false
-      const next = new Set<string>()
-
-      for (const k of prev) {
-        if (live.has(k)) next.add(k)
-        else trimmed = true
-      }
-
-      return trimmed ? next : prev
-    })
-    setActions((prev) => {
-      const keys = Object.keys(prev)
-
-      if (!keys.some((k) => !live.has(k))) return prev
-
-      return Object.fromEntries(keys.filter((k) => live.has(k)).map((k) => [k, prev[k]!]))
-    })
-  }, [root, caches])
-
-  // A tab's page is drawn once it is first shown, and kept: a tab not yet looked at reads nothing.
-  const [drawn, setDrawn] = useState<ReadonlySet<string>>(() => new Set([at.key]))
-
-  useEffect(() => {
-    document.title = root?.title ?? "babavoss"
-  }, [root?.title])
-
-  useLayoutEffect(() => {
-    const navigate = () => {
-      const next = parse()
-
-      if (next.key.startsWith("/")) setRoutes((previous) => ({ ...previous, [next.key]: next.route }))
-      setAt(next)
-    }
-
-    window.addEventListener("popstate", navigate)
-
-    return () => window.removeEventListener("popstate", navigate)
-  }, [])
-
-  useEffect(() => {
-    if (root) setSeen((s) => (!s ? new Set([...root.tabs.map((r) => r.at), active]) : s.has(active) ? s : new Set([...s, active])))
-  }, [root, active])
-
-  useEffect(() => {
-    setDrawn((d) => (d.has(active) ? d : new Set([...d, active])))
-  }, [active])
-
-  // Gently pre-mount other already-open tabs on idle so switching to them is 0ms instant with zero extra spawns.
-  useEffect(() => {
-    if (!rows.length) return
-    const missing = rows.map((r) => r.at).filter((key) => !drawn.has(key))
-
-    if (!missing.length) return
-    const timer = window.setTimeout(() => {
-      setDrawn((d) => {
-        const next = new Set(d)
-
-        for (const key of missing) next.add(key)
-
-        return next.size === d.size ? d : next
-      })
-    }, 150)
-
-    return () => clearTimeout(timer)
-  }, [rows, drawn])
-
-  useLayoutEffect(() => {
-    if (!numbered) return
-    setRoutes((previous) => ({ ...previous, [numbered]: at.route }))
-    setAt({ key: numbered, route: at.route })
-    history.replaceState(null, "", urlOf(numbered, at.route))
-  }, [numbered])
-
-  useEffect(() => {
-    if (root && at.key !== active && !numbered) history.replaceState(null, "", urlOf(active, routes[active]))
-  }, [root, at.key, active, routes, numbered])
-
-  const go = (key: string, route?: string) => {
-    const url = urlOf(key, route ?? routes[key])
-
-    if (location.pathname !== url) history.pushState(null, "", url)
-
-    const move = () => {
-      if (route) setRoutes((previous) => ({ ...previous, [key]: route }))
-      setAt({ key, route: route ?? routes[key] ?? "/" })
-    }
-
-    if (key === at.key) startTransition(move)
-    else move()
-  }
-  const act = async (path: string, handle: Handle) => {
-    setError("")
-    try {
-      const result = await call<RootView>(path, handle.name, handle.args)
-
-      if (result.outcome === "refused") setError(result.reason)
-      else {
-        setRoot(result.view)
-
-        return result.view
-      }
-    } catch (e) {
-      setError(e instanceof Error ? e.message : String(e))
-    }
-  }
-  const open = async (handle: Handle, enterEdit = false) => {
-    const surfaceName = typeof handle.args.surface === "string" ? handle.args.surface : undefined
-
-    if (surfaceName) setOpeningSurface(surfaceName)
-    try {
-      const view = await act("/", handle)
-      const opened = newestFirst(view?.tabs.filter((r) => r.surface === handle.args.surface) ?? [])[0]
-
-      if (opened) {
-        if (enterEdit) setEditingTabs((prev) => new Set([...prev, opened.n]))
-        go(opened.at, "/")
-      }
-    } finally {
-      setOpeningSurface((cur) => (cur === surfaceName ? undefined : cur))
-    }
-  }
-  const openSurface = async (surface: string) => {
-    const opened = newestFirst(rowsRef.current.filter((r) => r.surface === surface))[0]
-    const handle = root?.surfaces.find((s) => s.name === surface)?.open
-
-    if (opened) go(opened.at)
-    else if (handle) await open(handle)
-    else setError(`there is no surface ${surface} to open`)
-  }
-
-  // Once a surface created from the launcher registers in root.surfaces, open it immediately in Edit Mode.
-  useEffect(() => {
-    const pending = pendingEditSurface.current
-
-    if (!pending || !root) return
-    const entry = root.surfaces.find((s) => s.name === pending)
-
-    if (!entry?.open) return
-    pendingEditSurface.current = undefined
-    void open(entry.open, true)
-  }, [root])
-
-  // Once a surface rename completes in root.tabs, follow its new address seamlessly.
-  useEffect(() => {
-    const pending = pendingRename.current
-
-    if (!pending || !root) return
-    const tab = root.tabs.find((t) => t.surface === pending.to)
-
-    if (!tab) return
-    pendingRename.current = undefined
-    if (activeRef.current === `/${pending.from}` || activeRef.current === HOME) {
-      go(tab.at, pending.route)
-    }
-  }, [root])
-
-  const createSurface = async () => {
-    if (!root?.create_surface) return
-    const name = pickNorthernName((root.surfaces ?? []).map((s) => s.name))
-
-    setOpeningSurface(name)
-    try {
-      const result = await call<RootView>("/", root.create_surface.name, { name })
-
-      if (result.outcome === "refused") {
-        setOpeningSurface(undefined)
-        notify({ title: "Could not create surface", text: result.reason, tone: "error" })
-
-        return
-      }
-      pendingEditSurface.current = name
-      setRoot(result.view)
-    } catch (e) {
-      setOpeningSurface(undefined)
-      notify({ title: "Could not create surface", text: e instanceof Error ? e.message : String(e), tone: "error" })
-    }
-  }
-
-  const renameSurface = async (fromName: string, toRaw: string): Promise<boolean> => {
-    if (!root?.rename_surface) return false
-    const toName = toRaw
-      .trim()
-      .toLowerCase()
-      .replace(/[^a-z0-9-]+/g, "-")
-      .replace(/^-+|-+$/g, "")
-
-    if (!toName || toName === fromName) return false
-    try {
-      const result = await call<RootView>("/", root.rename_surface.name, { name: fromName, to: toName })
-
-      if (result.outcome === "refused") {
-        notify({ title: "Could not rename surface", text: result.reason, tone: "error" })
-
-        return false
-      }
-      pendingRename.current = { from: fromName, to: toName, route: routes[`/${fromName}`] ?? "/" }
-      setRoot(result.view)
-
-      return true
-    } catch (e) {
-      notify({ title: "Could not rename surface", text: e instanceof Error ? e.message : String(e), tone: "error" })
-
-      return false
-    }
-  }
-
-  const deleteSurface = async (surfaceName: string) => {
-    if (!root?.delete_surface) return
-    const ok = await confirm({
-      title: `Delete "${surfaceName}"?`,
-      description: `Closes open tabs for "${surfaceName}" and deletes its project-local skill folder if local (never deletes global or external skills).`,
-      confirmLabel: "Delete surface",
-      destructive: true,
-    })
-
-    if (!ok) return
-    await act("/", { ...root.delete_surface, args: { ...root.delete_surface.args, name: surfaceName } })
-  }
-
-  const toggleEdit = (n: number, tabAt: string) => {
-    setEditingTabs((prev) => {
-      const next = new Set(prev)
-
-      if (next.has(n)) next.delete(n)
-      else {
-        next.add(n)
-        if (activeRef.current !== tabAt) go(tabAt)
-      }
-
-      return next
-    })
-  }
-
-  const now = useRef({ go, openSurface })
-
-  now.current = { go, openSurface }
-
-  const choice = choiceIn(settings.appearance, mode)
-  const theme = nameOf(choice)
-  const { hue, tint, vivid } = numbersOf(choice)
   const services = useMemo<ShellServices>(
     () => ({
-      open: (surface) => now.current.openSurface(surface),
-      go: (target) => now.current.go(placeOf(target).key, placeOf(target).route),
+      open: openSurface,
+      go: (target) => {
+        const place = placeOf(target)
+
+        go(place.key, place.route)
+      },
       notify,
       confirm,
-      modal,
-      appearance: { mode, theme, numbers: { hue, tint, vivid } },
+      appearance: bridgeAppearance,
     }),
-    [mode, theme, hue, tint, vivid, notify, confirm, modal]
+    [bridgeAppearance, confirm, go, notify, openSurface]
   )
 
-  // Pointing: the agent's show moves `pointed` at /; the page goes there, or offers it while the person is busy.
-  const [offer, setOffer] = useState<Pointed>()
-  const pointedSeen = useRef<number>(undefined)
-  const acted = useRef(0)
-  const offered = offer && placeOf(offer.at)
-
-  useEffect(() => {
-    const mark = () => void (acted.current = Date.now())
-    const kinds = ["pointerdown", "keydown", "wheel"] as const
-
-    for (const kind of kinds) window.addEventListener(kind, mark, { capture: true, passive: true })
-
-    return () => {
-      for (const kind of kinds) window.removeEventListener(kind, mark, { capture: true })
-    }
-  }, [])
-
-  useEffect(() => {
-    if (!root) return
-
-    const { seen, fresh } = pointedSince(pointedSeen.current, root.pointed)
-
-    pointedSeen.current = seen
-    if (!fresh) return
-
-    const place = placeOf(fresh.at)
-
-    if (!root.tabs.some((r) => r.at === place.key) || (place.key === at.key && place.route === at.route)) return setOffer(undefined)
-    if (arrival({ typing: typingIn(document.activeElement), acted: acted.current }, Date.now()) === "go") {
-      setOffer(undefined)
-      go(place.key, place.route)
-    } else setOffer(fresh)
-  }, [root])
-
-  useEffect(() => {
-    if (offered && offered.key === at.key && offered.route === at.route) setOffer(undefined)
-  }, [offered?.key, offered?.route, at.key, at.route])
-
-  const close = async (row: Row) => {
-    if (!row.close) return
-    await act("/", row.close)
-    if (active === row.at) go(successor(ordered, row.at) ?? HOME)
-  }
-
-  const restartSurface = useCallback(
-    async (name: string) => {
-      setSupervised((prev) => ({ ...prev, [name]: { state: "starting" } }))
-      try {
-        const res = await fetch(`/_/supervisor/${encodeURIComponent(name)}/restart`, {
-          method: "POST",
-          headers: { accept: "application/json" },
-        })
-        const next = (await res.json()) as SupervisedStatus
-
-        setSupervised((prev) => ({ ...prev, [name]: next }))
-        if (next.state === "ready") {
-          setRestartKeys((prev) => ({ ...prev, [name]: (prev[name] ?? 0) + 1 }))
-          notify({ text: `${named(name)} restarted`, from: name, tone: "success" })
-        }
-      } catch (e) {
-        notify({ text: e instanceof Error ? e.message : String(e), from: name, tone: "error" })
-      }
-    },
-    [notify]
-  )
-
-  const setTabLoading = useCallback((atKey: string, loading: boolean) => {
-    setLoadingTabs((prev) => {
-      const has = prev.has(atKey)
-
-      if (has === loading) return prev
-      const next = new Set(prev)
-
-      if (loading) next.add(atKey)
-      else next.delete(atKey)
-
-      return next
-    })
-  }, [])
-
-  const surfaceIcons = useMemo(
-    () => Object.fromEntries((root?.surfaces ?? []).filter((s) => s.icon).map((s) => [s.name, s.icon!])),
-    [root?.surfaces]
-  )
-  const iconOf = (name: string) => icons[name] ?? iconFor(surfaceIcons[name])
+  const surfaceMeta = useMemo(() => new Map((root?.surfaces ?? []).map((s) => [s.name, s])), [root?.surfaces])
+  const iconOf = useCallback((name: string) => iconFor(surfaceMeta.get(name)?.icon), [surfaceMeta])
 
   const tabs: Tab[] = ordered.map((row) => {
-    const fresh = !!seen && !seen.has(row.at) && row.at !== active
     const sup = supervised[row.surface]
-    const broken = row.broken ?? (sup?.state === "broken" ? sup.error : undefined)
-    const starting = sup?.state === "starting" || loadingTabs.has(row.at)
-    const busy = sup?.state === "ready" && sup.working
     const marks = {
-      ...(broken !== undefined && { broken }),
-      ...(starting && { starting: true }),
-      ...(busy && { busy: true }),
+      broken: row.broken ?? (sup?.state === "broken" ? sup.error : undefined),
+      starting: sup?.state === "starting",
+      busy: sup?.state === "ready" && sup.working,
     }
     const mark = markOf(marks)
 
     return {
       row,
-      label: row.title ?? `${named(row.surface)} ${row.n}`,
+      label: row.title ?? (row.at === `/${row.surface}` ? named(row.surface) : `${named(row.surface)} ${row.n}`),
       icon: iconOf(row.surface),
       ...(mark && { mark }),
       why: standing(marks),
-      fresh,
+      fresh: !known.has(row.n),
     }
   })
-  const showLoadingLine = openingSurface !== undefined || loadingTabs.has(active)
-  const title = root?.title ?? "babavoss"
-  const order = onScreen(
-    ordered.map((r) => r.at),
-    HOME
-  )
 
+  useEffect(() => {
+    if (rows.some((r) => !known.has(r.n))) {
+      setKnown((prev) => new Set([...prev, ...rows.map((r) => r.n)]))
+    }
+  }, [known, rows])
+
+  const order = useMemo(() => [...ordered.map((r) => r.at), HOME], [ordered])
   const shortcutHandlers = useMemo(
     () => ({
-      next: () => go(cycled(order, active, 1) ?? HOME),
-      previous: () => go(cycled(order, active, -1) ?? HOME),
-      newTab: () => {
-        go(HOME)
-        document.querySelector<HTMLElement>(`[${ALLOW_SHORTCUTS_MARK}]`)?.focus()
+      next: () => {
+        const next = cycled(order, active, 1)
+
+        if (next) go(next)
       },
+      previous: () => {
+        const prev = cycled(order, active, -1)
+
+        if (prev) go(prev)
+      },
+      home: () => go(HOME),
     }),
-    [order, active, go]
+    [active, go, order]
   )
 
   const modalBlocking = modals.length > 0 || settingsOpen
 
-  useShortcuts(settings.keys, shortcutHandlers, modalBlocking)
+  useShortcuts(shortcutHandlers, modalBlocking)
 
   const handleForwardedShortcut = useCallback(
     (shortcut: ForwardedShortcut) => {
       if (modalBlocking) return
-      const command = commandOf(shortcut, settings.keys, mac)
+      const command = commandOf(shortcut, mac)
 
       if (command) shortcutHandlers[command]?.()
     },
-    [modalBlocking, settings.keys, shortcutHandlers]
+    [modalBlocking, shortcutHandlers]
   )
 
-  const homeTabs = newest.map((row) => {
-    const t = tabs.find((x) => x.row.at === row.at)!
+  const toggleEdit = useCallback(
+    (n: number, tabAt: string) => {
+      setEditingTabs((prev) => {
+        const next = new Set(prev)
 
-    return { at: row.at, surface: row.surface, label: t.label, icon: t.icon, ...(t.mark && { mark: t.mark }), go: () => go(row.at) }
-  })
-  const railTabs: RailItem[] = tabs.map((t) => {
-    const isSup = supervised[t.row.surface] !== undefined && !(t.row.surface in OWN)
+        if (next.has(n)) next.delete(n)
+        else {
+          next.add(n)
+          if (activeRef.current !== tabAt) go(tabAt)
+        }
 
-    return {
-      id: t.row.at,
-      label: t.label,
-      icon: t.icon,
-      ...(t.mark && { mark: t.mark }),
-      why: t.why,
-      fresh: t.fresh,
-      unread: unread.has(t.row.at),
-      editing: editingTabs.has(t.row.n),
-      toggleEdit: () => toggleEdit(t.row.n, t.row.at),
-      ...(isSup && { reload: () => void restartSurface(t.row.surface) }),
-      ...(pulses[t.row.at] !== undefined && { pulse: pulses[t.row.at] }),
-      ...(actions[t.row.at] !== undefined && { action: actions[t.row.at] }),
-      ...(t.row.close && { close: () => void close(t.row) }),
-    }
-  })
+        return next
+      })
+    },
+    [go]
+  )
+
+  const railTabs: RailItem[] = tabs.map((t) => ({
+    id: t.row.at,
+    label: t.label,
+    icon: t.icon,
+    ...(t.mark && { mark: t.mark }),
+    why: t.why,
+    fresh: t.fresh,
+    unread: unread.has(t.row.at),
+    ...(t.row.unacknowledged && { unacknowledged: true }),
+    editing: editingTabs.has(t.row.n),
+    toggleEdit: () => toggleEdit(t.row.n, t.row.at),
+    reload: () => void restartSurface(t.row.surface),
+    ...(pulses[t.row.at] !== undefined && { pulse: pulses[t.row.at] }),
+    ...(t.row.close && { close: () => void closeTab(t.row) }),
+  }))
+
+  const offered = offer ? placeOf(offer) : undefined
+  const showLoadingLine = loadingTabs.has(active)
+  const title = root?.title ?? "babavoss"
+  const agent = root?.agent ?? factsOf().agent
+
+  useEffect(() => {
+    document.title = agent ? `${agent} · ${title}` : title
+  }, [agent, title])
 
   return (
     <ChangesContext.Provider value={stream}>
       <ServicesContext.Provider value={services}>
         <ConventionsContext.Provider value={conventions}>
           <TooltipProvider>
-            <div className={cn("flex h-dvh min-h-64 overflow-hidden text-body", SIDES[placed.side])}>
-            <Rail
-              placed={placed}
-              tabs={railTabs}
-              homeId={HOME}
-              active={active}
-              select={(key) => go(key)}
-              settingsOpen={settingsOpen}
-              onOpenSettings={() => setSettingsOpen(true)}
-            />
-            <main className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
-              <LoadingLine active={showLoadingLine} edge={placed.side} />
-              <Overlay>
-                {lost && <StatusAlert text={lost} />}
-                {health && <StatusAlert text={health} dismiss={() => setHealth(undefined)} />}
-                {error && <RefusedAlert reason={error} dismiss={() => setError("")} />}
-                {offer && offered && (
-                  <PointedAlert
-                    label={tabs.find((t) => t.row.at === offered.key)?.label ?? offered.key}
-                    route={offered.route}
-                    go={() => go(offered.key, offered.route)}
-                    dismiss={() => setOffer(undefined)}
-                  />
-                )}
-              </Overlay>
-              <TabContent address={HOME} hidden={active !== HOME}>
-                <Failing>
+            <div className="flex h-dvh min-h-64 flex-col overflow-hidden text-body">
+              <Rail
+                tabs={railTabs}
+                homeId={HOME}
+                active={active}
+                select={(key) => go(key)}
+                settingsOpen={settingsOpen}
+                onOpenSettings={() => setSettingsOpen(true)}
+              />
+              <main className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+                <LoadingLine active={showLoadingLine} />
+                <Overlay>
+                  {lost && <StatusAlert text={lost} />}
+                  {health && <StatusAlert text={health} dismiss={() => setHealth(undefined)} />}
+                  {error && <RefusedAlert reason={error} dismiss={() => setError("")} />}
+                  {offer && offered && (
+                    <PointedAlert
+                      label={tabs.find((t) => t.row.at === offered.key)?.label ?? offered.key}
+                      route={offered.route}
+                      go={() => go(offered.key, offered.route)}
+                      dismiss={() => setOffer(undefined)}
+                    />
+                  )}
+                </Overlay>
+                <TabContent address={HOME} hidden={active !== HOME}>
                   <Desktop
                     title={title}
-                    {...((root?.missing ?? root?.empty) && { notice: root?.missing ?? root?.empty })}
+                    {...(root?.empty && { notice: root.empty })}
                     surfaces={(root?.surfaces ?? []).map((s) => ({
                       name: s.name,
                       label: named(s.name),
                       description: s.description ?? "",
                       icon: iconOf(s.name),
                       ...(s.broken !== undefined && { broken: s.broken }),
-                      ...(s.open && s.broken === undefined && { open: () => void open(s.open!) }),
+                      ...(s.open && { open: () => void openSurface(s.name) }),
                     }))}
-                    tabs={homeTabs}
-                    onCreateSurface={root?.create_surface ? () => void createSurface() : undefined}
+                    tabs={[...tabs].reverse().map((t) => ({
+                      at: t.row.at,
+                      surface: t.row.surface,
+                      label: t.label,
+                      icon: t.icon,
+                      ...(t.mark && { mark: t.mark }),
+                      ...(t.row.unacknowledged && { unacknowledged: true }),
+                      go: () => go(t.row.at),
+                    }))}
+                    autoFocus={active === HOME}
                     foot={<Foot />}
                   />
-                </Failing>
-              </TabContent>
-              {rows.map((row) => {
-                const Page = surfaces[row.surface]?.default
-                const sup = supervised[row.surface]
-                const isSupervised = sup !== undefined && !(row.surface in OWN)
-                const visible = active === row.at
-                const editing = editingTabs.has(row.n)
-                const overrides = editOverrides[row.n]
-                const tabAppearance = overrides?.mode ? { ...services.appearance, mode: overrides.mode } : services.appearance
-                const tabConventions =
-                  overrides?.mode || overrides?.side
-                    ? { ...conventions, ...(overrides.mode && { mode: overrides.mode }), ...(overrides.side && { side: overrides.side }) }
-                    : conventions
-                const tabLabel = row.title ?? named(row.surface)
+                </TabContent>
+                {rows.map((row) => {
+                  const sup = supervised[row.surface]
+                  const visible = active === row.at
+                  const editing = editingTabs.has(row.n)
+                  const overrides = editOverrides[row.n]
+                  const tabAppearance = overrides?.mode ? { ...bridgeAppearance, mode: overrides.mode } : bridgeAppearance
+                  const tabConventions =
+                    overrides?.mode || overrides?.side
+                      ? { ...conventions, ...(overrides.mode && { mode: overrides.mode }), ...(overrides.side && { side: overrides.side }) }
+                      : conventions
+                  const tabLabel = row.title ?? (row.at === `/${row.surface}` ? named(row.surface) : `${named(row.surface)} ${row.n}`)
 
-                return (
-                  <TabContent key={`${row.at} ${row.n}`} address={row.at} hidden={!visible}>
-                    {!visible && !drawn.has(row.at) ? null : (
-                      <EditModeShell
-                        editing={editing}
-                        surface={row.surface}
-                        label={tabLabel}
-                        address={row.at}
-                        route={routes[row.at] ?? "/"}
-                        isSupervised={isSupervised}
-                        iframeEl={frameEls[row.n] ?? null}
-                        inspectors={tabInspectors[row.n]}
-                        onExitEdit={() => toggleEdit(row.n, row.at)}
-                        onReload={isSupervised ? () => void restartSurface(row.surface) : undefined}
-                        onRenameSurface={root?.rename_surface ? (to) => renameSurface(row.surface, to) : undefined}
-                        onDeleteSurface={root?.delete_surface ? () => void deleteSurface(row.surface) : undefined}
-                        onOverridesChange={(next) =>
-                          setEditOverrides((prev) => {
-                            const cur = prev[row.n]
+                  return (
+                    <TabContent key={`${row.at} ${row.n}`} address={row.at} hidden={!visible}>
+                      {!visible && !drawn.has(row.at) ? null : (
+                        <EditModeShell
+                          editing={editing}
+                          surface={row.surface}
+                          label={tabLabel}
+                          address={row.at}
+                          route={routes[row.at] ?? "/"}
+                          isSupervised
+                          iframeEl={frameEls[row.n] ?? null}
+                          inspectors={tabInspectors[row.n]}
+                          onExitEdit={() => toggleEdit(row.n, row.at)}
+                          onReload={() => void restartSurface(row.surface)}
+                          onOverridesChange={(next) =>
+                            setEditOverrides((prev) => {
+                              const cur = prev[row.n]
 
-                            if (cur?.mode === next.mode && cur?.side === next.side) return prev
+                              if (cur?.mode === next.mode && cur?.side === next.side) return prev
 
-                            return { ...prev, [row.n]: next }
-                          })
-                        }
-                      >
-                        {isSupervised ? (
-                          <IframeTab
-                            address={row.at}
-                            surface={row.surface}
-                            route={routes[row.at] ?? "/"}
-                            active={visible}
-                            appearance={tabAppearance}
-                            conventions={tabConventions}
-                            status={sup}
-                            restartKey={restartKeys[row.surface] ?? 0}
-                            onNavigate={(route) => go(row.at, route)}
-                            onNotify={notify}
-                            onConfirm={confirm}
-                            onOpen={openSurface}
-                            onGo={(target) => go(placeOf(target).key, placeOf(target).route)}
-                            onShortcut={handleForwardedShortcut}
-                            onRestart={() => void restartSurface(row.surface)}
-                            onLoadingChange={(loading) => setTabLoading(row.at, loading)}
-                            onFrameRef={(el) =>
-                              setFrameEls((prev) => (prev[row.n] === el ? prev : { ...prev, [row.n]: el }))
-                            }
-                            onInspectors={(widgets) =>
-                              setTabInspectors((prev) => ({ ...prev, [row.n]: widgets }))
-                            }
-                          />
-                        ) : row.broken !== undefined ? (
-                          <TabBroken why={row.broken} />
-                        ) : Page ? (
-                          <Failing>
-                            <TabProvider
+                              return { ...prev, [row.n]: next }
+                            })
+                          }
+                        >
+                          {row.broken !== undefined ? (
+                            <TabBroken why={row.broken} restart={() => void restartSurface(row.surface)} />
+                          ) : (
+                            <IframeTab
                               address={row.at}
                               surface={row.surface}
                               route={routes[row.at] ?? "/"}
                               active={visible}
-                              navigate={(route) => go(row.at, route)}
-                            >
-                              <Ready>
-                                <Page />
-                              </Ready>
-                            </TabProvider>
-                          </Failing>
-                        ) : (
-                          <TabNoPage surface={row.surface} />
-                        )}
-                      </EditModeShell>
-                    )}
-                  </TabContent>
-                )
-              })}
-            </main>
-            <Notifications
-              items={toasts}
-              railSide={placed.side}
-              onDismiss={(id) => setToasts((cur) => dismissNotification(cur, id))}
-              onGo={(target) => go(placeOf(target).key, placeOf(target).route)}
-            />
-            <ShellModals active={modals[0]} onResolve={(confirmed) => setModals((cur) => settleFrontModal(cur, confirmed))} />
-            <SettingsModal open={settingsOpen} onOpenChange={setSettingsOpen} settings={settings} />
+                              appearance={tabAppearance}
+                              conventions={tabConventions}
+                              status={sup}
+                              restartKey={restartKeys[row.surface] ?? 0}
+                              onNavigate={(route) => go(row.at, route)}
+                              onNotify={notify}
+                              onConfirm={confirm}
+                              onOpen={openSurface}
+                              onGo={(target) => go(placeOf(target).key, placeOf(target).route)}
+                              onShortcut={handleForwardedShortcut}
+                              onRestart={() => void restartSurface(row.surface)}
+                              onLoadingChange={(loading) => setTabLoading(row.at, loading)}
+                              onFrameRef={(el) =>
+                                setFrameEls((prev) => (prev[row.n] === el ? prev : { ...prev, [row.n]: el }))
+                              }
+                              onInspectors={(widgets) =>
+                                setTabInspectors((prev) => ({ ...prev, [row.n]: widgets }))
+                              }
+                            />
+                          )}
+                        </EditModeShell>
+                      )}
+                    </TabContent>
+                  )
+                })}
+              </main>
+              <Notifications
+                items={toasts}
+                onDismiss={(id) => setToasts((cur) => dismissNotification(cur, id))}
+                onGo={(target) => go(placeOf(target).key, placeOf(target).route)}
+              />
+              <ShellModals active={modals[0]} onResolve={(confirmed) => setModals((cur) => settleFrontModal(cur, confirmed))} />
+              <SettingsModal open={settingsOpen} onOpenChange={setSettingsOpen} settings={settings} />
             </div>
           </TooltipProvider>
         </ConventionsContext.Provider>

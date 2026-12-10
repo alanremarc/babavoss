@@ -1,7 +1,7 @@
 // The http door of one surface. The surface's paths are the URLs; the method is the meaning; Accept says who asks.
 //   GET  /p   application/json   the view at /p for the actor in the header     GET /p  text/html  the root's page
 //   GET  /    text/event-stream  change { version, jobs }, call { ... }, health { text }, asleep {}; keeps runtime awake while connected
-//   POST /p   { handle, args, gen? } a call; agent tab writes must pass current generation (`gen`), else 409 with net diff + fresh view
+//   POST /p   { handle, args, gen? } a call; optional `gen` locks against stale state (409 + diff + fresh view), unlocked calls succeed and prepend recent person/surface diffs
 //   POST /_/restart text/plain   the runtime restarts, at once or once its work ended (runtime.ts): 200 at once, 202 draining
 //   POST /_/close text/plain     the runtime goes to sleep, its state kept: the agent's word `sleep`, or `close`
 // Only this machine's clients: loopback host and origin, no cross-site requests. A program proves itself by the service
@@ -166,10 +166,8 @@ const parsedGen = (bodyValue: unknown, headerValue: string | string[] | undefine
   return undefined
 }
 
-const staleMessage = (slot: string, expected: number | undefined, current: number) =>
-  expected === undefined
-    ? `missing --gen for ${slot} (current gen is ${current}): review the state above and re-run with \`--gen ${current}\``
-    : `stale generation for ${slot} (passed ${expected}, current is ${current}): review what changed above and re-run with \`--gen ${current}\` if your call still applies`
+const staleMessage = (slot: string, expected: number, current: number) =>
+  `stale generation for ${slot} (passed ${expected}, current is ${current}): review what changed above and re-run with \`--gen ${current}\` if your call still applies`
 
 export type Door = {
   server: Server
@@ -261,6 +259,17 @@ export function door<M>(running: Running<M>, options: DoorOptions): Door {
     for (const res of streams) res.write(frame)
   })
   const unsubProxy = options.proxy?.subscribe((event, data) => {
+    if (event === "gen-bump" && typeof data === "string") {
+      const view = rootView()
+
+      if (view && isShellView(view) && Array.isArray(view.tabs)) {
+        for (const tab of view.tabs as { at?: unknown; surface?: unknown }[]) {
+          if (tab && typeof tab.at === "string" && tab.surface === data) gens.bump(tab.at)
+        }
+      }
+
+      return
+    }
     const frame = `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`
 
     for (const res of streams) res.write(frame)
@@ -446,10 +455,11 @@ export function door<M>(running: Running<M>, options: DoorOptions): Door {
           const slot = gens.slotOf(currentRoot, path)
           const expected = parsedGen(call.gen, req.headers[GEN_HEADER])
 
-          if (slot !== undefined) {
+          if (slot !== undefined && expected !== undefined) {
             const current = gens.current(slot)
 
             if (expected !== current) {
+              await options.proxy?.beforeRead(path, currentRoot)
               res.setHeader(GEN_HEADER, String(current))
 
               const view = running.read(path, actorText) ?? running.read(slot, actorText)
@@ -462,6 +472,7 @@ export function door<M>(running: Running<M>, options: DoorOptions): Door {
           }
 
           await options.proxy?.beforeRead(path, rootView())
+          const pending = slot !== undefined ? (isShellView(currentRoot) ? text.pullTab(slot, []) : text.pull([])) : []
           const before = running.read(path, actorText)
           const args = textArgs(before, call.handle, call.args ?? {})
 
@@ -474,22 +485,23 @@ export function door<M>(running: Running<M>, options: DoorOptions): Door {
           const heard = { path, handle: call.handle, args, actor: actorText, ...(answer.outcome === "refused" && { refused: answer.reason }) }
 
           for (const stream of streams) stream.write(`event: call\ndata: ${JSON.stringify(heard)}\n\n`)
-          if (answer.outcome === "refused") return reply(409, told(`refused: ${answer.reason}`))
+          if (answer.outcome === "refused") return reply(409, told([...pending, `refused: ${answer.reason}`].join("\n")))
           if (!external && path === "/") await options.proxy?.afterShellCall(call.handle, args, rootView())
           if (external && slot !== undefined) gens.bump(slot)
 
           const afterRoot = rootView()
           const diffLines = text.diff(before, answer.view, path, isShellView(afterRoot) ? gens.snapshot(afterRoot) : undefined)
+          const bodyLines = [...pending, ...(diffLines.length ? diffLines : ["nothing changed"])]
 
           if (slot !== undefined) {
             const nextGen = gens.current(slot)
 
             res.setHeader(GEN_HEADER, String(nextGen))
 
-            return reply(200, told([...(diffLines.length ? diffLines : ["nothing changed"]), `gen: ${nextGen}`].join("\n")))
+            return reply(200, told([...bodyLines, `gen: ${nextGen}`].join("\n")))
           }
 
-          return reply(200, told((diffLines.length ? diffLines : ["nothing changed"]).join("\n")))
+          return reply(200, told(bodyLines.join("\n")))
         }
 
         return reply(405, `${req.method} is not a door`)
@@ -600,7 +612,8 @@ export function door<M>(running: Running<M>, options: DoorOptions): Door {
         const expected = parsedGen(call.gen, req.headers[GEN_HEADER])
         const current = gens.current(slot)
 
-        if (expected !== current) {
+        if (expected !== undefined && expected !== current) {
+          await options.proxy?.beforeRead(path, currentRoot)
           res.setHeader(GEN_HEADER, String(current))
 
           const fresh = running.read(path, actor) ?? running.read(slot, actor)
@@ -609,7 +622,7 @@ export function door<M>(running: Running<M>, options: DoorOptions): Door {
             outcome: "refused",
             stale: true,
             slot,
-            ...(expected !== undefined && { expected }),
+            expected,
             gen: current,
             reason: staleMessage(slot, expected, current),
             ...(fresh !== undefined && { view: revealed(fresh) }),

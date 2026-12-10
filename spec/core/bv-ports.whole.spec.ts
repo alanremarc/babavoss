@@ -157,7 +157,7 @@ it("makes a root's word and uses it", () => {
   const answer = spawnSync(join(s.bin, "demo"), ["/"], { env: s.env, encoding: "utf8" })
 
   expect(answer.status, answer.stderr).toBe(0)
-  expect(answer.stdout).toContain("actions: demo --gen 1 / ACTION")
+  expect(answer.stdout).toContain("actions: demo / ACTION")
 })
 it("keeps another command's word and uses bv NAME", () => {
   const s = setup()
@@ -167,5 +167,5 @@ it("keeps another command's word and uses bv NAME", () => {
   s.env.PATH = `${s.bin}:${process.env.PATH}`
   expect(s.open().out).toContain("command: bv demo;")
   expect(readFileSync(occupied, "utf8")).toContain("exit 0")
-  expect(s.run(["demo", "/"]).out).toContain("actions: bv demo --gen 1 / ACTION")
+  expect(s.run(["demo", "/"]).out).toContain("actions: bv demo / ACTION")
 })

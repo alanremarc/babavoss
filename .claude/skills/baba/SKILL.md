@@ -17,11 +17,15 @@ Baba Voss gives agent skills **live, stateful UI surfaces** shared between you (
   4. `~/.claude/skills/<name>/surface`
   You can also open any arbitrary surface or skill directory on the fly via `baba open <path>`.
 - **Evergreen Host & per-session Shell:** One shell runtime runs per chat session (state stored in `~/.baba/sessions/<session-id>/`, keeping repos git-clean). The first command auto-starts it and prints `page: http://127.0.0.1:<port>` — share that address with the person, and again if an answer ever names a new one. Each skill's `surface/` runs in its own isolated OS process with its own pinned `babavoss` SDK version, spawned lazily on first open (`bun install` runs automatically on first launch if needed) and reverse-proxied on the shell's single port. The shell sleeps after inactivity (30 min after activity, 5 min on cold open; never while a browser tab is connected) and wakes automatically on the next command with state intact.
+- **Agent identity (Northern name):** Every session gets a deterministic Northern name (printed as `agent: <Name>` by `baba open` and shown on `/`, in the browser footer, and in the browser tab title). The **first time** you invoke any Baba Voss surface skill in a conversation, briefly introduce yourself by that name (e.g., *"I'm Katla Frostveil on your Baba Voss window"*) so the person can match your chat to the right browser instance.
+- **Opening & agent acknowledgement:** Always run `baba open <name>` (or `baba open <path>`) first when activating a skill surface — even if the person already opened its tab from the UI launcher (`+` / `⌘P`). Tabs opened by the person stay visually marked as unacknowledged (dashed outline, `unacknowledged: true` in `/`) until you run `baba open <name>`, which registers your acknowledgement and turns the tab into a shared surface.
 - **Hold the state, pull diffs on demand:** Read `/` first to see discovered surfaces, open tabs, their current generations (`gen N`), and offered actions (including row patterns like `/tasks/tasks/N ACTION n=N`, where you substitute the row's value for `N`).
   - Your own action answers with only what it changed and the tab's new generation (`gen: N`) — do not re-read just to check your own edit.
   - Reading `/` or a tab prepends the net diff of anything the person or a surface changed since your last read (`changed by the person:` / `changed by the surface:`), and `/` collapses unchanged tabs.
   - Read a specific path when you need unseen detail (`+N more…`, truncated text, row detail) or want to pull fresh changes.
-- **Optimistic concurrency (`--gen N`):** Every open tab carries a monotonic generation `gen` that bumps on every non-quiet edit by the person, a surface, or you. Every write to a tab must pass `--gen N` (printed inside every `actions:` block). If the person or a surface changed the tab since you last read it, your write is refused safely with the net diff, refreshed view, and new `gen`. Review what changed and re-run with the new `--gen N` only if your call still applies.
+- **Opt-in generation lock (`--gen N`) & piggybacked diffs:** Every open tab carries a monotonic generation `gen` (printed on reads, tab headings, and call responses) that bumps on every non-quiet edit by the person, a surface, or you.
+  - **Unlocked calls (default):** Call any action directly without `--gen` for additive, navigational, or low-risk updates — the call succeeds immediately and prepends any `changed by the person:` / `changed by the surface:` net diff since your last interaction, saving a turn.
+  - **Guarded calls (`--gen N`):** Pass `--gen N` whenever an action could overwrite or destroy edits the person may have made. If the tab changed since generation `N`, your write is refused safely (`409`) with the net diff, refreshed view, and new `gen` before mutating anything.
 - **Intent is yours to carry:** A surface states mechanics, never policy. Act from the person's request and skill instructions, not because a surface exists or suggests an action; a task that needs no surface is done without one. Changes made by the person or a surface while you work are moves to build on, never undo. Raise decisions that belong to the person in conversation.
 - **Truth lives in answers:** Never read or edit a surface's code or `~/.baba/` state to inspect or change board state. A refusal means reality differs from what you expected — treat its reason as news and adapt.
 
@@ -30,12 +34,13 @@ Baba Voss gives agent skills **live, stateful UI surfaces** shared between you (
 Run `baba` (or `bunx babavoss` if not installed globally) from the project directory:
 
 ```sh
-baba open NAME                                  # open a discovered skill surface by name
+baba open NAME                                  # open a discovered skill surface (or acknowledge/focus it if already open)
 baba open ./path/to/skill/surface               # mount and open any surface or skill directory by path
 baba /                                          # read root, open tabs (with gen N), and pull net diffs
 baba /NAME                                      # read a tab (prepends that tab's net diff and gen N)
 baba /NAME/items/3                              # read a sub-route or row detail
-baba --gen N /NAME ACTION arg=value             # call an action on a tab using its current generation N
+baba /NAME ACTION arg=value                     # call an action directly (succeeds and prepends recent person/surface diffs)
+baba --gen N /NAME ACTION arg=value             # guarded call: refuses (409 + diff + fresh view) if tab changed since gen N
 baba / show at=/NAME/items/3                    # bring a tab/route to front for a result or decision
 baba wait 60                                    # wait for person/surface changes, then print net diff
 baba restart                                    # restart runtime when `/` says code changed on disk
@@ -44,7 +49,7 @@ baba sleep                                      # put runtime to sleep once boar
 
 ### Reading actions & batching
 
-- **`actions:` blocks are the whole syntax:** Only printed actions are offered, and tab `actions:` blocks already include `--gen N`. Substitute the action name for `ACTION` and provide every `name=value` input (`arg=@-` reads stdin, `arg=@./file` reads a file). Shell-level `/` actions (`open`, `open_path`, `close`, `show`) take no `--gen`.
+- **`actions:` blocks are the whole syntax:** Only printed actions are offered. Substitute the action name for `ACTION` and provide every `name=value` input (`arg=@-` reads stdin, `arg=@./file` reads a file). Add `--gen N` before the path when guarding a destructive or overwrite action.
 - **Use `-e` programs for batches:** For more than a few calls, run one script:
   ```sh
   baba /NAME -e - <<'EOF'
@@ -55,4 +60,4 @@ baba sleep                                      # put runtime to sleep once boar
   `await read()` captures each tab's current `gen` automatically and each `await call()` advances it (or pass `--gen N` before `-e`). If the person edits mid-script, the next `call` fails cleanly with their diff and stops. Read IDs, paths, and titles inside the program rather than typing from memory.
 - **`show` sparingly:** Use `/ show at=…` for a finished result or a decision waiting on the person, not for every intermediate step.
 - **Full CLI help:** Run `baba help`.
-- **Creating, deleting, or editing skill surfaces:** Run `baba new NAME [--global]` (or `create_surface` / `delete_surface` on `/`, or **New surface…** in the launcher), right-click any open tab to enter **Edit Mode** (live component tree, widget inspector ports, X-Ray, and narrative checks), and read [references/author.md](references/author.md) on demand (UI-first 2-layer layouts, primitive sets, `serveSurface()`, and `story()` specs). Shell settings live in the gear button on the right edge of the tab strip.
+- **Creating or editing skill surfaces:** Run `baba new NAME [--global]` to scaffold a minimal skill surface in `.agents/skills/NAME/` (or `~/.agents/skills/NAME/`), then read [references/author.md](references/author.md) on demand (UI-first 2-layer layouts, primitive sets, `serveSurface()`, and `story()` specs). Right-click any open tab on the rail to reload or close it; shell appearance and preferences live in the right-edge gear icon.

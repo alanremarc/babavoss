@@ -1,18 +1,17 @@
 // Standalone surface page host (`mountSurface`) used inside a surface package's bundled UI (whether mounted inside
-// the Shell's same-origin iframe or opened standalone). Connects to `/_/events`, provides TabProvider, Conventions,
-// TooltipProvider, and ServicesContext, and bridges theme/conventions/route/shortcuts/notifications/modals with the
-// parent Shell via same-origin postMessage.
+// the Shell's same-origin iframe or opened standalone). Connects to `/_/events` when standalone, or receives Shell SSE
+// changes, theme, conventions, route, shortcuts, notifications, and confirmations over same-origin postMessage.
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentType } from "react"
 import { createRoot } from "react-dom/client"
 import { TooltipProvider } from "../../kit/components/tooltip.tsx"
 import { invokeInspectorControl, snapshotInspectors, subscribeInspectors } from "../../kit/inspector.ts"
-import { choiceIn, DEFAULTS, nameOf, numbersOf } from "../settings/src/settings.ts"
+import { nameOf, numbersOf } from "../settings/src/settings.ts"
 import { conventionsOf, type Conventions } from "../src/conventions.ts"
 import { applyConventions, given, paintTheme } from "./appearance.ts"
 import { boot } from "./boot.ts"
 import { BRIDGE_VERSION, isParentMessage, type BridgeAppearance, type ChildMessage } from "./bridge.ts"
 import { cachesBy } from "./live.ts"
-import { enqueueModal, settleFrontModal, type ConfirmOptions, type CustomModalOptions, type ModalEntry } from "./modals.ts"
+import { enqueueModal, settleFrontModal, type ConfirmOptions, type ModalEntry } from "./modals.ts"
 import { ShellModals } from "./modals.tsx"
 import { dismissNotification, pushNotification, type NotificationInput, type NotificationItem } from "./notifications.ts"
 import { Notifications } from "./notifications.tsx"
@@ -42,7 +41,6 @@ function SurfaceHost({ Page }: { Page: ComponentType }) {
   const embedded = typeof window !== "undefined" && window.parent !== window
   const initialSettings = useMemo(given, [])
   const initialMode = typeof document !== "undefined" && document.documentElement.classList.contains("dark") ? ("dark" as const) : ("light" as const)
-  const initialChoice = choiceIn(initialSettings.appearance, initialMode)
 
   const [address, setAddress] = useState<string>(() => (base.startsWith("/_s/") ? `/${base.slice(4)}` : "/"))
   const [surface, setSurface] = useState<string>(() => (base.startsWith("/_s/") ? base.slice(4) : "surface"))
@@ -50,12 +48,10 @@ function SurfaceHost({ Page }: { Page: ComponentType }) {
   const [active, setActive] = useState(true)
   const [appearance, setAppearance] = useState<BridgeAppearance>(() => ({
     mode: initialMode,
-    theme: nameOf(initialChoice),
-    numbers: numbersOf(initialChoice),
+    theme: nameOf(initialSettings.appearance.theme),
+    numbers: numbersOf(initialSettings.appearance.theme),
   }))
-  const [conventions, setConventions] = useState<Conventions>(() =>
-    conventionsOf(initialSettings, { dark: initialMode === "dark", reduced: false })
-  )
+  const [conventions, setConventions] = useState<Conventions>(() => conventionsOf(initialSettings, { dark: initialMode === "dark", reduced: false }))
 
   const [listeners] = useState(() => new Set<() => void>())
   const [caches] = useState(() => cachesBy((prefix) => tabCache(prefix, boot().views)))
@@ -73,9 +69,6 @@ function SurfaceHost({ Page }: { Page: ComponentType }) {
     [embedded]
   )
 
-  // Standalone mode connects directly to this surface's `/_/events` SSE stream. When embedded inside the Shell
-  // iframe, the Shell's single SSE stream forwards `change` messages over postMessage so open tabs never exhaust
-  // Chromium's 6-connection-per-origin HTTP/1.1 pool.
   useEffect(() => {
     if (embedded) {
       up.current = true
@@ -101,7 +94,6 @@ function SurfaceHost({ Page }: { Page: ComponentType }) {
     return () => source.close()
   }, [base, caches, embedded, listeners])
 
-  // Receive live theme, conventions, route, active state, change ticks, and confirmation results from the parent Shell.
   useEffect(() => {
     if (!embedded) return
     const onMessage = (event: MessageEvent) => {
@@ -138,7 +130,6 @@ function SurfaceHost({ Page }: { Page: ComponentType }) {
     })
 
     window.addEventListener("message", onMessage)
-    // Wait until the first themed, data-hydrated frame commits so the parent Shell reveals the whole view at once.
     const raf = window.requestAnimationFrame(() => {
       postToParent({ babaBridge: BRIDGE_VERSION, kind: "ready" })
       postToParent({ babaBridge: BRIDGE_VERSION, kind: "inspectors", widgets: snapshotInspectors() })
@@ -149,14 +140,13 @@ function SurfaceHost({ Page }: { Page: ComponentType }) {
       window.cancelAnimationFrame(raf)
       window.removeEventListener("message", onMessage)
     }
-  }, [embedded, postToParent])
+  }, [caches, embedded, listeners, postToParent])
 
   useLayoutEffect(() => {
     applyBridgeAppearance(appearance)
     applyConventions(conventions)
   }, [appearance, conventions])
 
-  // Forward shell modifier shortcuts to the parent Shell when not typing in an input.
   useEffect(() => {
     if (!embedded) return
     const onKeyDown = (event: KeyboardEvent) => {
@@ -189,12 +179,9 @@ function SurfaceHost({ Page }: { Page: ComponentType }) {
     return () => window.removeEventListener("keydown", onKeyDown, { capture: true })
   }, [embedded, postToParent])
 
-  // Auto-dismiss standalone notifications.
   useEffect(() => {
     if (!toasts.length) return
-    const timers = toasts.map((item) =>
-      window.setTimeout(() => setToasts((cur) => dismissNotification(cur, item.id)), item.durationMs)
-    )
+    const timers = toasts.map((item) => window.setTimeout(() => setToasts((cur) => dismissNotification(cur, item.id)), item.durationMs))
 
     return () => {
       for (const t of timers) clearTimeout(t)
@@ -237,15 +224,11 @@ function SurfaceHost({ Page }: { Page: ComponentType }) {
       }
 
       return new Promise<boolean>((resolve) => {
-        setModals((cur) => enqueueModal(cur, { kind: "confirm", id: seq.current++, options, resolve }))
+        setModals((cur) => enqueueModal(cur, { id: seq.current++, options, resolve }))
       })
     },
     [embedded, postToParent]
   )
-
-  const modal = useCallback((options: CustomModalOptions) => {
-    setModals((cur) => enqueueModal(cur, { kind: "custom", id: seq.current++, options }))
-  }, [])
 
   const stream = useMemo(
     () => ({
@@ -269,10 +252,9 @@ function SurfaceHost({ Page }: { Page: ComponentType }) {
       },
       notify,
       confirm,
-      modal,
       appearance,
     }),
-    [appearance, confirm, embedded, modal, navigate, notify, postToParent]
+    [appearance, confirm, embedded, navigate, notify, postToParent]
   )
 
   return (
@@ -286,14 +268,7 @@ function SurfaceHost({ Page }: { Page: ComponentType }) {
                   <Page />
                 </Ready>
               </TabProvider>
-              {!embedded && (
-                <Notifications
-                  items={toasts}
-                  railSide={DEFAULTS.appearance.rail.side}
-                  onDismiss={(id) => setToasts((cur) => dismissNotification(cur, id))}
-                  onGo={navigate}
-                />
-              )}
+              {!embedded && <Notifications items={toasts} onDismiss={(id) => setToasts((cur) => dismissNotification(cur, id))} onGo={navigate} />}
               <ShellModals active={modals[0]} onResolve={(confirmed) => setModals((cur) => settleFrontModal(cur, confirmed))} />
             </div>
           </TooltipProvider>

@@ -1,4 +1,7 @@
 // Pure shell notification queue logic: tone classification, capped stack, rapid duplicate coalescing, and dismissal.
+import type { Noticed } from "../../core/index.ts"
+import { isPerson } from "../../core/session.ts"
+
 export type NotificationTone = "info" | "success" | "warning" | "error"
 
 export type NotificationInput = {
@@ -58,4 +61,11 @@ export function pushNotification(
 /** Removes one notification by id. */
 export function dismissNotification(list: readonly NotificationItem[], id: number): NotificationItem[] {
   return list.filter((item) => item.id !== id)
+}
+
+/** Whether an SSE surface notice should toast in the shell: skips non-highlighted notices caused directly by the person's own call. */
+export function shouldToastNotice(notice: Pick<Noticed, "cause" | "highlight">): boolean {
+  if (notice.highlight) return true
+
+  return !(notice.cause?.call && isPerson(notice.cause.actor))
 }

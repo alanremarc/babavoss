@@ -1,0 +1,16 @@
+{
+  "name": "files",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "baba": {
+    "description": "Read-only filesystem explorer for showing code, Markdown, SVG, images, or binary files on a shared surface. Use when presenting files to the person, not to replace the agent's own fs tools.",
+    "icon": "folder",
+    "serve": "bun src/serve.ts"
+  },
+  "dependencies": {
+    "highlight.js": "^11.11.1",
+    "react-markdown": "^10.1.0",
+    "remark-gfm": "^4.0.1"
+  }
+}

@@ -19,7 +19,7 @@ const settled = () => new Promise((done) => setTimeout(done, 0))
 describe("the page's boot", () => {
   it("names the shell and a tab's views at its / and its route, for the page's path", () => {
     expect(bootPaths("/")).toEqual(["/"])
-    expect(bootPaths("/activity")).toEqual(["/"])
+    expect(bootPaths("/tabs")).toEqual(["/"])
     expect(bootPaths("/author")).toEqual(["/", "/author"])
     expect(bootPaths("/author/tree")).toEqual(["/", "/author", "/author/tree"])
     expect(bootPaths("/queue/issues/40")).toEqual(["/", "/queue", "/queue/issues/40"])
