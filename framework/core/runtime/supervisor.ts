@@ -28,6 +28,8 @@ export type SupervisorEvent =
   | { kind: "status"; name: string; status: SupervisedStatus }
   | { kind: "change"; name: string; version: number; working: boolean; cause?: Cause }
   | { kind: "notice"; name: string; notice: Noticed }
+  /** A file the surface's process loaded is no longer what was loaded. */
+  | { kind: "code"; name: string; file: string }
 
 export type SupervisorOptions = {
   surfaces: ResolvedSurface[]
@@ -249,7 +251,7 @@ export function createSupervisor(options: SupervisorOptions) {
     }
   }
 
-  /** Subscribes to the child's SSE event stream to forward changes, working state, and notices to the shell. */
+  /** Subscribes to the child's SSE event stream to forward changes, working state, notices, and changed code to the shell. */
   const followEvents = (entry: Managed, url: string, token: string) => {
     entry.sseAbort?.abort()
 
@@ -307,6 +309,8 @@ export function createSupervisor(options: SupervisorOptions) {
                 })
               } else if (eventName === "notice") {
                 emit({ kind: "notice", name: entry.spec.name, notice: payload as Noticed })
+              } else if (eventName === "code" && typeof payload.file === "string") {
+                emit({ kind: "code", name: entry.spec.name, file: payload.file })
               }
             } catch {}
           }

@@ -96,14 +96,14 @@ const hashOf = (file: string) => {
   }
 }
 /** Adds to `code` what the process loaded since: its entry and every module it imported, as they are now. */
-const loaded = (entry: string, code: Code = new Map()): Code => {
+export const loaded = (entry: string, code: Code = new Map()): Code => {
   for (const file of [resolve(entry), ...Object.keys(require.cache)])
     if (file.startsWith("/") && !code.has(file)) code.set(file, { stamp: stampOf(file), hash: hashOf(file) })
 
   return code
 }
 /** The first file whose content is not what was loaded, or undefined. A file only touched is taken as it is. */
-const changedFile = (code: Code): string | undefined => {
+export const changedFile = (code: Code): string | undefined => {
   for (const [file, was] of code) {
     const stamp = stampOf(file)
 

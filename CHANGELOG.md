@@ -11,6 +11,18 @@ Read every section from the version the surfaces ran on up, then write to the ne
 
 Then run `bun test` in each skill's `surface/` package, open it with `baba open <name>`, and restart the shell if running.
 
+## 0.88.1
+
+**A surface's page is built again once any file it was made of changed, wherever the file is.** The build of a page now says which files it took in, and the stamp that decides whether the kept page still stands covers each of them beside `ui/` and the framework: the surface's own `src/`, a workspace package reached through its link in `node_modules`, a file of another package of the repository imported by a relative path, an installed package, a stylesheet another imports. Before, only `ui/` and the framework counted, so an edit elsewhere left the old page served, through `baba restart` too, and in dev mode as well. The first open after the update builds each page once more, as the kept stamp is written anew.
+
+**Tailwind scans the scripts a page imports from outside `ui/`.** A utility class used in the surface's `src/`, or in a package of the repository the page imports, is now generated as one used under `ui/` is. Files under `node_modules` are still left out: a `@source` line in `ui/styles.css` remains the way to have an installed package's classes generated. A `@source` line written for a directory the page imports from may stay or go.
+
+**A surface's process says when its own code changed, wherever that code is.** It looks at every file it loaded, and tells the host once one is no longer what was loaded: a file of its package, of a linked workspace package, of another package of the repository, of a global skill or one opened by path. In normal mode `/` says the code changed on disk and names `baba restart`, as it did before only for files under the project's skill directories. In dev mode the runtime restarts at once, cutting what runs, and its surfaces start again with the code on disk; before, dev mode restarted for no file of a surface. A file only touched is not a change. A surface that writes a file it also imports changes its own code by doing so.
+
+**In dev mode a page that does not build is tried again each time it is asked for,** and answers with why until it builds. Before, the first request after the edit was given the last page with assets that failed, and a mend in a file imported for the first time was not seen.
+
+Raise the `babavoss` pin in each `surface/package.json` to `#v0.88.1` and install: the page and the process are served by the version the surface pins, and the host that hears a process say its code changed is the `baba` command's. Nothing else to adapt.
+
 ## 0.88.0
 
 **Breaking architectural release: skill-native surfaces, evergreen host, zero hooks, pull-based diffs, opt-in `--gen` locks, 2-layer kit layouts, and Edit Mode.**

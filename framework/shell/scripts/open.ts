@@ -62,7 +62,7 @@ const lifecycle: SurfaceLifecycle = {
   },
 }
 
-const codeChanged = () => (skillKey() !== initialSkillKey ? join(projectRoot, ".agents/skills") : undefined)
+const codeChanged = () => (skillKey() !== initialSkillKey ? join(projectRoot, ".agents/skills") : external.changedCode())
 
 await main(
   defineRoot({
