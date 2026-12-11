@@ -3,6 +3,8 @@
 // health checks (`/_/health`), and optional standalone UI assets (`/_/*` + HTML). Announces readiness with one JSON
 // handshake line on stdout (`{"baba":1,"token":"...","url":"...","description":"...","capabilities":[...]}`) and
 // exits cleanly on `SIGTERM`, `SIGINT`, or parent-process `stdin` EOF (cross-platform macOS & Linux orphan guard).
+// It runs the code it started with: once a file it loaded is no longer what was loaded, wherever the file is, its
+// streams are told `code { file }`, once, and the host says so or starts again, as its mode has it (runtime.ts).
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs"
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http"
 import { randomUUID, timingSafeEqual } from "node:crypto"
@@ -10,6 +12,7 @@ import { tmpdir } from "node:os"
 import { dirname, extname, join, normalize, resolve, sep } from "node:path"
 import { fileURLToPath } from "node:url"
 import { island } from "../runtime/boot.ts"
+import { changedFile, loaded, LOOK_MS } from "../runtime/runtime.ts"
 import { ACTOR_HEADER, SERVICE_HEADER } from "../runtime/service.ts"
 import { modelPorts } from "../state/state.ts"
 import { run, type Noticed, type Ports } from "./run.ts"
@@ -123,12 +126,14 @@ const buildScript = resolve(here, "../../shell/scripts/build.ts")
 /**
  * On-demand + eagerly-warmed standalone UI bundler for a single surface package (`ui/index.tsx` → `dist/`).
  * Caches built bundles in `<stateDir>/ui-cache` keyed by source stamp so re-opening an unchanged surface is instant.
+ * The stamp is of every file of `ui/` and of the framework, and of each file the build says it was made of, wherever it
+ * is: the surface's own `src/`, another package of the repository, an installed one.
  */
 function createUiHost(uiDir: string, basePath: string, dev: boolean, stateDir: string | undefined, log: (line: string) => void) {
   const prebuilt = join(uiDir, "dist")
   const persistentDir = stateDir ? join(stateDir, "ui-cache") : undefined
   const persistentStamp = persistentDir ? join(persistentDir, ".stamp") : undefined
-  let built: { dir: string; stamp: string; persistent: boolean } | undefined
+  let built: { dir: string; stamp: string; inputs: string[]; persistent: boolean } | undefined
   let failed: { stamp: string; why: string } | undefined
   let pending: Promise<void> | undefined
 
@@ -145,26 +150,42 @@ function createUiHost(uiDir: string, basePath: string, dev: boolean, stateDir: s
       .join(";")
   }
 
-  const ensure = async (): Promise<string> => {
+  const timeOf = (file: string) => {
+    try {
+      return statSync(file).mtimeMs
+    } catch {
+      return ""
+    }
+  }
+  const stampWith = (inputs: string[]) =>
+    `${basePath}|${stampOf(uiDir)}|${stampOf(frameworkRoot)}|${inputs.map((file) => `${file}:${timeOf(file)}`).join(";")}`
+  /** The build kept on disk by a process before this one, with its stamp and what it was made of. */
+  const kept = (): typeof built => {
+    if (!persistentDir || !persistentStamp || !existsSync(join(persistentDir, "index.html"))) return undefined
+    try {
+      const { stamp, inputs } = JSON.parse(readFileSync(persistentStamp, "utf8")) as { stamp: string; inputs: string[] }
+
+      return { dir: persistentDir, stamp, inputs, persistent: true }
+    } catch {
+      return undefined
+    }
+  }
+
+  /**
+   * The directory of the page as built. `again` tries a build that failed once more: what mended it may be a file its
+   * stamp does not know, as one imported for the first time.
+   */
+  const ensure = async (again = false): Promise<string> => {
     if (existsSync(join(prebuilt, "index.html"))) return prebuilt
     if (pending) await pending
     if (!dev && built) return built.dir
 
-    const stamp = `${basePath}|${stampOf(uiDir)}|${stampOf(frameworkRoot)}`
+    // A build stands while what it was made of is as it was: this process's last build, or the one kept on disk.
+    const last = built ?? kept()
+    const stamp = stampWith(last?.inputs ?? [])
 
-    if (built?.stamp === stamp) return built.dir
-    if (failed?.stamp === stamp) throw new Error(failed.why)
-
-    // Reuse cached persistent build on disk if source files and basePath match!
-    if (persistentDir && persistentStamp && existsSync(join(persistentDir, "index.html")) && existsSync(persistentStamp)) {
-      try {
-        if (readFileSync(persistentStamp, "utf8") === stamp) {
-          built = { dir: persistentDir, stamp, persistent: true }
-
-          return persistentDir
-        }
-      } catch {}
-    }
+    if (last?.stamp === stamp) return (built = last).dir
+    if (!again && failed?.stamp === stamp) throw new Error(failed.why)
 
     pending = (async () => {
       const tmpOut = mkdtempSync(join(tmpdir(), "babavoss-surface-ui-"))
@@ -182,6 +203,10 @@ function createUiHost(uiDir: string, basePath: string, dev: boolean, stateDir: s
         return
       }
 
+      // The build prints what it was made of, last. A file that changed while it was built leaves the stamp unlike the
+      // one taken before, and the next look builds again.
+      const inputs = JSON.parse(stdout.trimEnd().split("\n").pop()!) as string[]
+      const made = stamp === stampWith(last?.inputs ?? []) ? stampWith(inputs) : ""
       let finalDir = tmpOut
       let isPersistent = false
 
@@ -190,7 +215,7 @@ function createUiHost(uiDir: string, basePath: string, dev: boolean, stateDir: s
           mkdirSync(dirname(persistentDir), { recursive: true })
           rmSync(persistentDir, { recursive: true, force: true })
           renameSync(tmpOut, persistentDir)
-          writeFileSync(persistentStamp, stamp)
+          writeFileSync(persistentStamp, JSON.stringify({ stamp: made, inputs }))
           finalDir = persistentDir
           isPersistent = true
         } catch {
@@ -201,14 +226,14 @@ function createUiHost(uiDir: string, basePath: string, dev: boolean, stateDir: s
       const prev = built
 
       failed = undefined
-      built = { dir: finalDir, stamp, persistent: isPersistent }
+      built = { dir: finalDir, stamp: made, inputs, persistent: isPersistent }
       if (prev && !prev.persistent && prev.dir !== finalDir) rmSync(prev.dir, { recursive: true, force: true })
     })().finally(() => {
       pending = undefined
     })
 
     await pending
-    if (!built) throw new Error(failed?.why ?? "surface UI was not built")
+    if (failed || !built) throw new Error(failed?.why ?? "surface UI was not built")
 
     return built.dir
   }
@@ -219,7 +244,7 @@ function createUiHost(uiDir: string, basePath: string, dev: boolean, stateDir: s
       void ensure().catch(() => {})
     },
     async page(): Promise<string> {
-      const dir = await ensure()
+      const dir = await ensure(true)
 
       return readFileSync(join(dir, "index.html"), "utf8")
     },
@@ -304,6 +329,19 @@ export async function serveSurface<M, E extends { kind: string }, C>(
     for (const stream of streams) stream.write(frame)
   })
 
+  // Its code is what it loaded, and what it loads later: a stream that opens once a file of it changed is told as it opens.
+  const code = loaded(Bun.main)
+  const codeFrame = (file: string) => `event: code\ndata: ${JSON.stringify({ file })}\n\n`
+  let stale: string | undefined
+  const looking = setInterval(() => {
+    stale = changedFile(loaded(Bun.main, code))
+    if (!stale) return
+    clearInterval(looking)
+    for (const stream of streams) stream.write(codeFrame(stale))
+  }, LOOK_MS)
+
+  looking.unref()
+
   const server = createServer(async (req, res) => {
     if (!isLoopback(req)) return sendJson(res, 403, { error: "loopback only" })
 
@@ -328,6 +366,7 @@ export async function serveSurface<M, E extends { kind: string }, C>(
     if (req.method === "GET" && (path === EVENTS_PATH || wants(req, "text/event-stream"))) {
       res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-cache", connection: "keep-alive" })
       res.write(changeFrame())
+      if (stale) res.write(codeFrame(stale))
       streams.add(res)
       req.on("close", () => streams.delete(res))
 
@@ -455,6 +494,7 @@ export async function serveSurface<M, E extends { kind: string }, C>(
   let closing: Promise<void> | undefined
   const close = () =>
     (closing ??= (async () => {
+      clearInterval(looking)
       for (const stream of streams) stream.end()
       streams.clear()
       uiHost?.close()

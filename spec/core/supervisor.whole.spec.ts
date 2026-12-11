@@ -1,10 +1,10 @@
 // Process supervisor & serveSurface() end-to-end specs: lazy spawn, strict IFF handshake + /_/health verification,
 // bad-handshake rejection, crash detection & restart, cross-platform macOS/Linux stdin-EOF parent-death guard,
-// SSE change/notice forwarding, and reverse-proxying `/_s/<name>/*`.
+// SSE change/notice forwarding, changed code said by the process that loaded it, and reverse-proxying `/_s/<name>/*`.
 import { afterEach, expect, test } from "bun:test"
 import { spawn } from "node:child_process"
 import { createServer } from "node:http"
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs"
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { fileURLToPath } from "node:url"
@@ -130,6 +130,53 @@ test("supervisor spawns lazily, verifies handshake + health, reads/calls/persist
   const after = await sup.read("counter", "/", "person")
 
   expect(after).toMatchObject({ ok: true, view: { count: 3, secret: "hidden-detail" } })
+}, 30_000)
+
+test("a surface's process says once that a file it loaded from outside its package changed, by the path its link leads to", async () => {
+  const root = makeDir("baba-code-")
+  const dir = join(root, "skill/surface")
+  const word = join(root, "packages/linked/word.ts")
+  const events: SupervisorEvent[] = []
+
+  // The surface imports a workspace package, which is a link in node_modules to a directory elsewhere in the repository.
+  for (const made of [join(dir, "src"), join(root, "packages/linked"), join(root, "node_modules")]) mkdirSync(made, { recursive: true })
+  symlinkSync(join(root, "packages/linked"), join(root, "node_modules/linked"))
+  writeFileSync(word, 'export const word = "one"\n')
+  writeFileSync(
+    join(dir, "src/serve.ts"),
+    `import { serveSurface, surface } from ${JSON.stringify(coreIndex)}
+import { word } from "linked/word.ts"
+
+await serveSurface(
+  surface<Record<string, never>, { kind: "none" }, never>({
+    description: "Says a word of another package.",
+    init: () => ({}),
+    update: (model) => ({ model }),
+    view: (_model, path) => (path === "/" ? { title: "Worded", word } : undefined),
+    run: async () => {},
+    failed: () => ({ kind: "none" }),
+  })
+)
+`
+  )
+
+  const sup = createSupervisor({
+    surfaces: [{ name: "worded", source: "./skill/surface", dir, description: "Says a word of another package.", serve: [process.execPath, "src/serve.ts"] }],
+    stateDir: join(root, ".state"),
+    onEvent: (e) => events.push(e),
+  })
+  const said = () => events.filter((e) => e.kind === "code")
+
+  supervisors.push(sup)
+  expect(await sup.read("worded", "/")).toMatchObject({ ok: true, view: { word: "one" } })
+
+  // The process goes on as it started, and says the change once.
+  writeFileSync(word, 'export const word = "two"\n')
+  await poll(said).toEqual([{ kind: "code", name: "worded", file: word }])
+  expect(await sup.read("worded", "/")).toMatchObject({ ok: true, view: { word: "one" } })
+  await sup.restart("worded")
+  expect(await sup.read("worded", "/")).toMatchObject({ ok: true, view: { word: "two" } })
+  expect(said()).toHaveLength(1)
 }, 30_000)
 
 test("supervisor rejects processes that fail the IFF handshake (bad token, invalid JSON, timeout) and kills them", async () => {

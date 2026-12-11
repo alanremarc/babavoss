@@ -1,8 +1,8 @@
 // End-to-end tests for the evergreen `baba` CLI: skill scaffolding (`baba new`), zero-config skill discovery,
-// isolated process supervision (`baba open <name>` & `baba open <path>`), singleton tabs, and sub-route `--gen` CAS
-// across proxied browser edits.
+// isolated process supervision (`baba open <name>` & `baba open <path>`), singleton tabs, sub-route `--gen` CAS
+// across proxied browser edits, and a surface's code outside its package, changed, in both modes.
 import { spawnSync } from "node:child_process"
-import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs"
+import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { fileURLToPath } from "node:url"
@@ -169,3 +169,82 @@ export default surface<Model, { kind: "none" }, never>({
     rmSync(adhocDir, { recursive: true, force: true })
   }
 }, 90_000)
+
+for (const dev of [false, true]) {
+  test(`a surface whose process and page import a file outside its package, the file changed, in ${dev ? "dev" : "normal"} mode: ${
+    dev ? "the runtime restarts at once, and both run it" : "/ says its code changed, and both run it once restarted"
+  }`, async () => {
+    const repo = realpathSync(mkdtempSync(join(tmpdir(), "baba-outside-repo-")))
+    const home = realpathSync(mkdtempSync(join(tmpdir(), "baba-outside-home-")))
+    const dir = join(repo, ".agents/skills/worded/surface")
+    const words = join(repo, "packages/engine/src/words.ts")
+    const env = {
+      ...process.env,
+      HOME: home,
+      BABAVOSS_HOME: join(home, ".baba/.state"),
+      BABAVOSS_DEV: dev ? "1" : "0",
+      CLAUDE_CODE_SESSION_ID: "outside-code-sess",
+      CODEX_THREAD_ID: "",
+      ANTIGRAVITY_CONVERSATION_ID: "",
+    }
+    const baba = (args: string[]) => spawnSync(process.execPath, [join(checkout, "bin/baba.ts"), ...args], { cwd: repo, encoding: "utf8", env }).stdout
+
+    try {
+      for (const made of [join(dir, "src"), join(dir, "ui"), join(repo, "packages/engine/src"), join(repo, "node_modules")])
+        mkdirSync(made, { recursive: true })
+      symlinkSync(checkout, join(repo, "node_modules/babavoss"))
+      writeFileSync(join(dir, "package.json"), JSON.stringify({ name: "worded", private: true, type: "module", baba: { serve: "bun src/serve.ts" } }))
+      writeFileSync(words, 'export const word = "engine-one"\n')
+      writeFileSync(
+        join(dir, "src/serve.ts"),
+        `import { serveSurface, surface } from "babavoss/core/index.ts"
+import { word } from "../../../../../packages/engine/src/words.ts"
+
+await serveSurface(
+  surface<Record<string, never>, { kind: "none" }, never>({
+    description: "Says a word of another package.",
+    init: () => ({}),
+    update: (model) => ({ model }),
+    view: (_model, path) => (path === "/" ? { title: "Worded", word } : undefined),
+    run: async () => {},
+    failed: () => ({ kind: "none" }),
+  }),
+  { ui: new URL("../ui", import.meta.url) }
+)
+`
+      )
+      writeFileSync(
+        join(dir, "ui/index.tsx"),
+        `import { word } from "../../../../../packages/engine/src/words.ts"
+
+export default function Page() {
+  return <p>{word}</p>
+}
+`
+      )
+
+      const page = new URL(/page: (http:\/\/\S+)/.exec(baba(["open", "worded"]))![1]!)
+      /** The script of the surface's page, as a browser is given it. */
+      const script = async () => {
+        const html = await (await fetch(new URL("/_s/worded/", page), { headers: { accept: "text/html" } })).text()
+
+        return (await fetch(new URL(/\/_s\/worded\/_\/[^"]+\.js/.exec(html)![0], page))).text()
+      }
+
+      expect(baba(["/worded"])).toContain('word: "engine-one"')
+      expect(await script()).toContain("engine-one")
+      writeFileSync(words, 'export const word = "engine-two"\n')
+      if (!dev) {
+        await poll(() => baba(["/"])).toContain("code: changed on disk since instance")
+        expect(baba(["/worded"])).toContain('word: "engine-one"')
+        expect(baba(["restart"])).toContain("answers")
+      }
+      await poll(() => baba(["/worded"]), { timeout: 10_000 }).toContain('word: "engine-two"')
+      expect(await script()).toContain("engine-two")
+    } finally {
+      baba(["sleep"])
+      rmSync(repo, { recursive: true, force: true })
+      rmSync(home, { recursive: true, force: true })
+    }
+  }, 60_000)
+}

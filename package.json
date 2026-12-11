@@ -1,6 +1,6 @@
 {
   "name": "babavoss",
-  "version": "0.88.0",
+  "version": "0.88.1",
   "description": "A TypeScript framework that gives Agent Skills live, stateful UI surfaces: read and acted on through `baba`, and a live browser tab where the person watches and steers over the same state.",
   "license": "Apache-2.0",
   "repository": {

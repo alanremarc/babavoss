@@ -58,12 +58,15 @@ export function createExternalBridge(options: ExternalBridgeOptions): {
   proxy: DoorProxy
   registerSurface: (spec: ResolvedSurface) => AnySurface
   unregisterSurface: (name: string) => Promise<void>
+  /** The first file a surface's process said it loaded and is no longer what was loaded, or undefined. */
+  changedCode: () => string | undefined
 } {
   const views = new Map<string, Map<string, View>>()
   const pushers = new Map<string, Set<(event: { kind: "sync"; rev: number; quiet?: true }) => void>>()
   const emitters = new Set<(event: string, data: unknown) => void>()
   const checksCache = new Map<string, SurfaceChecks>()
   let rev = 1
+  let changedCode: string | undefined
 
   const emitAll = (event: string, data: unknown) => {
     for (const fn of emitters) fn(event, data)
@@ -101,6 +104,8 @@ export function createExternalBridge(options: ExternalBridgeOptions): {
       if (event.status.state === "broken") bumpTabs(event.name, true)
     } else if (event.kind === "notice") {
       emitAll("notice", { ...event.notice, from: event.notice.from ?? event.name })
+    } else if (event.kind === "code") {
+      changedCode ??= event.file
     } else if (event.kind === "change") {
       const shouldBump = !event.cause?.quiet && !(event.cause?.actor === "agent" || event.cause?.actor?.startsWith("agent:"))
       const prevRoot = views.get(event.name)?.get("/")
@@ -364,5 +369,5 @@ export function createExternalBridge(options: ExternalBridgeOptions): {
     },
   }
 
-  return { surfaces: adapted, proxy, registerSurface, unregisterSurface }
+  return { surfaces: adapted, proxy, registerSurface, unregisterSurface, changedCode: () => changedCode }
 }

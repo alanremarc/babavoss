@@ -321,7 +321,12 @@ function surfaceEntry(uiDir: string): Record<string, string> {
   }
 }
 
-/** Shared Bun + Tailwind v4 page bundler used by both the Shell UI and standalone skill surface UIs. */
+/**
+ * Shared Bun + Tailwind v4 page bundler used by both the Shell UI and standalone skill surface UIs. Returns the files the
+ * page was made of, wherever they are: each the bundle took in, each a stylesheet imports or names by url, and each
+ * Tailwind scanned. Tailwind scans its declared sources and the scripts the bundle took in outside node_modules, so a page
+ * is styled by the code it imports from outside its own directory too.
+ */
 async function bundlePage({
   entryHtml,
   root,
@@ -336,19 +341,22 @@ async function bundlePage({
   publicPath: string
   virtual?: Record<string, string>
   checkStyles?: boolean
-}): Promise<void> {
+}): Promise<string[]> {
   rmSync(out, { recursive: true, force: true })
 
+  const made = new Set<string>()
   const styles = new Map<string, string>()
   let usesShell = false
   const { compile } = await import("@tailwindcss/node")
   const { Scanner } = await import("@tailwindcss/oxide")
+  const sheets: { base: string; compiler: Awaited<ReturnType<typeof compile>>; scanner: InstanceType<typeof Scanner>; found: string[] }[] = []
   const result = await Bun.build({
     entrypoints: [entryHtml],
     root,
     outdir: resolve(out),
     target: "browser",
     publicPath,
+    metafile: true,
     ...(virtual && { files: virtual }),
     plugins: [
       {
@@ -362,33 +370,19 @@ async function bundlePage({
               return undefined
             })
           }
+          // A stylesheet is built once the bundle is made, when every file Tailwind is to scan is known.
           build.onLoad({ filter: /\.css$/ }, async (args) => {
             const base = dirname(args.path)
             const source = virtual?.[args.path] ?? readFileSync(args.path, "utf8")
-            const compiler = await compile(source, { base, shouldRewriteUrls: true, onDependency() {} })
+            const compiler = await compile(source, { base, shouldRewriteUrls: true, onDependency: (file) => void made.add(file) })
             const scanner = new Scanner({
               sources: [...compiler.sources, ...(compiler.root === "none" ? [] : [compiler.root ?? { base, pattern: "**/*" }])].map((s) => ({
                 ...s,
                 negated: false,
               })),
             })
-            let css = compiler.build(scanner.scan())
 
-            for (const match of css.matchAll(/url\(["']?([^"')]+)["']?\)/g)) {
-              const url = match[1]!
-
-              if (/^(?:data:|https?:|\/|#)/.test(url)) continue
-
-              const asset = resolve(base, url)
-              const name = `${Bun.hash(readFileSync(asset)).toString(16)}${extname(asset)}`
-
-              await Bun.write(join(out, name), Bun.file(asset))
-              css = css.replaceAll(url, `${publicPath}${name}`)
-            }
-
-            const name = `${Bun.hash(css).toString(16)}.css`
-
-            styles.set(name, css)
+            sheets.push({ base, compiler, scanner, found: scanner.scan() })
 
             return { contents: "", loader: "js" }
           })
@@ -398,6 +392,35 @@ async function bundlePage({
   })
 
   if (!result.success) throw new AggregateError(result.logs, "page build failed")
+
+  // The bundle names its files from the working directory; an entry given as text is no file.
+  const bundled = Object.keys(result.metafile?.inputs ?? {}).map((file) => resolve(file)).filter((file) => !virtual || !(file in virtual))
+  const scripts = bundled
+    .filter((file) => /\.[cm]?[jt]sx?$/.test(file) && !file.split(sep).includes("node_modules"))
+    .map((file) => ({ content: readFileSync(file, "utf8"), extension: extname(file).slice(1) }))
+
+  for (const file of bundled) made.add(file)
+  for (const { base, compiler, scanner, found } of sheets) {
+    let css = compiler.build([...found, ...scanner.scanFiles(scripts)])
+
+    for (const file of scanner.files) made.add(file)
+    for (const match of css.matchAll(/url\(["']?([^"')]+)["']?\)/g)) {
+      const url = match[1]!
+
+      if (/^(?:data:|https?:|\/|#)/.test(url)) continue
+
+      const asset = resolve(base, url)
+      const name = `${Bun.hash(readFileSync(asset)).toString(16)}${extname(asset)}`
+
+      made.add(asset)
+      await Bun.write(join(out, name), Bun.file(asset))
+      css = css.replaceAll(url, `${publicPath}${name}`)
+    }
+
+    const name = `${Bun.hash(css).toString(16)}.css`
+
+    styles.set(name, css)
+  }
   if (checkStyles && usesShell && !styles.size) {
     throw new Error("the page has no stylesheet: import one from its entry, such as ./styles.css, which imports the kit's styles.css")
   }
@@ -409,14 +432,16 @@ async function bundlePage({
 
   await Bun.write(finalHtml, readFileSync(outHtml, "utf8").replace("</head>", `${links}</head>`))
   if (outHtml !== finalHtml) rmSync(outHtml, { force: true })
+
+  return [...made]
 }
 
-/** Bundles a standalone skill surface's UI (`ui/index.tsx`) into `out`, prefixed under `${basePath}/_/`. */
-export async function buildSurfaceUi(uiDir: string | URL, out: string, basePath = ""): Promise<void> {
+/** Bundles a standalone skill surface's UI (`ui/index.tsx`) into `out`, prefixed under `${basePath}/_/`; returns the files it was made of. */
+export async function buildSurfaceUi(uiDir: string | URL, out: string, basePath = ""): Promise<string[]> {
   const root = typeof uiDir === "string" ? resolve(uiDir) : fileURLToPath(uiDir)
   const publicPath = `${basePath.replace(/\/$/, "")}/_/`
 
-  await bundlePage({
+  return bundlePage({
     entryHtml: join(root, "__baba_index.html"),
     root,
     out,
