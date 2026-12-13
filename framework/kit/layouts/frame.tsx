@@ -9,7 +9,7 @@ import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "../compone
 import { usePref } from "../prefs.ts"
 import { HeaderBar, HeaderSpacer } from "./bars.tsx"
 import { useNarrow } from "./content.tsx"
-import { FrameChromeContext } from "./context.ts"
+import { FrameChromeContext, useDocumentSide } from "./context.ts"
 
 const parsePct = (value: string, fallback: number) => {
   const n = Number.parseFloat(value)
@@ -35,15 +35,13 @@ function useDrawerEscape(active: boolean, onClose: (() => void) | undefined) {
 /** State for a hideable sidebar whose collapse state persists across worktrees and collapses to a drawer below `below` pixels. */
 export function useSidebar(storageKey?: string, below = 640, initialOpen = true) {
   const [ref, narrow] = useNarrow(below)
-  const [persistedOpen, setPersistedOpen] = usePref<boolean>(storageKey ? `babavoss.sidebar.${storageKey}.open` : "__ephemeral.sidebar.open", initialOpen)
-  const [localOpen, setLocalOpen] = useState(initialOpen)
+  const [sidebarOpen, setSidebarOpen] = usePref<boolean>(storageKey ? `babavoss.sidebar.${storageKey}.open` : undefined, initialOpen)
   const [drawerOpen, setDrawerOpen] = useState(false)
 
   useEffect(() => {
     if (!narrow) setDrawerOpen(false)
   }, [narrow])
 
-  const sidebarOpen = storageKey ? persistedOpen : localOpen
   const open = narrow ? drawerOpen : sidebarOpen
   const toggle = () => {
     if (narrow) {
@@ -51,8 +49,7 @@ export function useSidebar(storageKey?: string, below = 640, initialOpen = true)
 
       return
     }
-    if (storageKey) setPersistedOpen((was) => !was)
-    else setLocalOpen((was) => !was)
+    setSidebarOpen((was) => !was)
   }
   const close = () => {
     if (narrow) setDrawerOpen(false)
@@ -82,7 +79,7 @@ export function FrameSplit({
   onToggle: controlledToggle,
   onClose: controlledClose,
   storageKey: controlledStorageKey,
-  side = "left",
+  side,
   defaultSize = "24%",
   minSize = "16%",
   maxSize = "45%",
@@ -111,6 +108,8 @@ export function FrameSplit({
   containerRef?: (node: HTMLElement | null) => void
   children: ReactNode
 }) {
+  const docSide = useDocumentSide()
+  const resolvedSide = side ?? docSide
   const key = controlledStorageKey ?? id
   const internal = useSidebar(key, below, defaultOpen)
   const open = controlledOpen ?? internal.open
@@ -122,16 +121,14 @@ export function FrameSplit({
   const minPct = parsePct(minSize, 16)
   const maxPct = parsePct(maxSize, 45)
   const fallbackPct = parsePct(defaultSize, 24)
-  const [persistedPct, setPersistedPct] = usePref<number>(key ? `babavoss.sidebar.${key}.size` : "__ephemeral.sidebar.size", fallbackPct)
-  const [localPct, setLocalPct] = useState(fallbackPct)
-  const rawPct = key ? persistedPct : localPct
+  const [rawPct, setPct] = usePref<number>(key ? `babavoss.sidebar.${key}.size` : undefined, fallbackPct)
   const widthPct = Math.min(maxPct, Math.max(minPct, rawPct))
 
   useDrawerEscape(narrow && open, onClose)
 
   const docked = hasSidebar && !narrow && open
   const drawer = hasSidebar && narrow && open
-  const ToggleIcon = side === "right" ? PanelRightIcon : PanelLeftIcon
+  const ToggleIcon = resolvedSide === "right" ? PanelRightIcon : PanelLeftIcon
   const toggleLabel = open ? "Hide sidebar" : "Show sidebar"
   const toggleButton = (
     <Button variant="ghost" size="icon-sm" tip={toggleLabel} aria-pressed={open} onClick={onToggle}>
@@ -139,12 +136,12 @@ export function FrameSplit({
     </Button>
   )
   const sidebarPanel = (
-    <FrameChromeContext.Provider value={{ closeDrawer: onClose, narrow, side }}>
+    <FrameChromeContext.Provider value={{ closeDrawer: onClose, narrow, side: resolvedSide }}>
       <nav aria-label={sidebarLabel} className="flex h-full min-h-0 flex-col bg-sidebar">
         <header className="flex h-bar shrink-0 items-center gap-1 border-b px-2 text-body font-semibold">
-          {side === "left" && toggleButton}
+          {resolvedSide === "left" && toggleButton}
           <span className="min-w-0 flex-1 truncate px-1">{sidebarTitle}</span>
-          {side === "right" && toggleButton}
+          {resolvedSide === "right" && toggleButton}
         </header>
         <div className="min-h-0 flex-1 overflow-y-auto">{sidebar}</div>
       </nav>
@@ -152,10 +149,15 @@ export function FrameSplit({
   )
 
   return (
-    <div ref={containerRef} className="relative flex h-full min-h-0 flex-1 overflow-hidden">
+    <div ref={containerRef} data-baba-layout="Frame.Split" data-baba-layout-level="L1" className="relative flex h-full min-h-0 flex-1 overflow-hidden">
       {drawer && (
-        <div className={cn("absolute inset-0 z-30 flex", side === "right" ? "flex-row-reverse" : "flex-row")}>
-          <div className={cn("flex h-full w-60 max-w-[80%] shrink-0 flex-col overflow-hidden bg-sidebar shadow-lg", side === "right" ? "border-l" : "border-r")}>
+        <div className={cn("absolute inset-0 z-30 flex", resolvedSide === "right" ? "flex-row-reverse" : "flex-row")}>
+          <div
+            className={cn(
+              "flex h-full w-60 max-w-[80%] shrink-0 flex-col overflow-hidden bg-sidebar shadow-lg",
+              resolvedSide === "right" ? "border-l" : "border-r",
+            )}
+          >
             {sidebarPanel}
           </div>
           <button type="button" aria-label="Close sidebar" className="flex-1 bg-background/60 backdrop-blur-[1px]" onClick={onClose} />
@@ -172,12 +174,11 @@ export function FrameSplit({
           if (typeof next === "number" && next > 0) {
             const clamped = Number(Math.min(maxPct, Math.max(minPct, next)).toFixed(2))
 
-            if (key) setPersistedPct(clamped)
-            else setLocalPct(clamped)
+            setPct(clamped)
           }
         }}
       >
-        {docked && side === "left" && (
+        {docked && resolvedSide === "left" && (
           <>
             <ResizablePanel key="sidebar" id="sidebar" defaultSize={`${widthPct}%`} minSize={minSize} maxSize={maxSize}>
               <div className="flex h-full min-h-0 flex-col overflow-hidden">{sidebarPanel}</div>
@@ -188,16 +189,16 @@ export function FrameSplit({
         <ResizablePanel key="main" id="main" minSize="45%">
           <div className="flex h-full min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
             <HeaderBar label={headerLabel ?? sidebarLabel}>
-              {hasSidebar && !open && side === "left" && toggleButton}
+              {hasSidebar && !open && resolvedSide === "left" && toggleButton}
               <div className="flex min-w-0 items-center gap-1">{headerNav}</div>
               <HeaderSpacer />
               {headerTools && <div className="flex shrink-0 items-center gap-1">{headerTools}</div>}
-              {hasSidebar && !open && side === "right" && toggleButton}
+              {hasSidebar && !open && resolvedSide === "right" && toggleButton}
             </HeaderBar>
             {children}
           </div>
         </ResizablePanel>
-        {docked && side === "right" && (
+        {docked && resolvedSide === "right" && (
           <>
             <ResizableHandle />
             <ResizablePanel key="sidebar" id="sidebar" defaultSize={`${widthPct}%`} minSize={minSize} maxSize={maxSize}>
@@ -233,7 +234,7 @@ export function FrameCanvas({
   narrow: controlledNarrow,
   onToggle: controlledToggle,
   onClose: controlledClose,
-  side = "left",
+  side,
   containerRef: controlledRef,
   children,
 }: {
@@ -257,6 +258,8 @@ export function FrameCanvas({
   containerRef?: (node: HTMLElement | null) => void
   children: ReactNode
 }) {
+  const docSide = useDocumentSide()
+  const resolvedSide = side ?? docSide
   const internal = useSidebar(id, below, defaultOpen)
   const isControlled = controlledOpen !== undefined || controlledToggle !== undefined
   const open = isControlled ? (controlledOpen ?? false) : internal.open
@@ -268,7 +271,7 @@ export function FrameCanvas({
 
   useDrawerEscape(narrow && open, onClose)
 
-  const ToggleIcon = side === "right" ? PanelRightIcon : PanelLeftIcon
+  const ToggleIcon = resolvedSide === "right" ? PanelRightIcon : PanelLeftIcon
   const toggleLabel = open ? "Hide panel" : "Show panel"
   const toggleButton = hasPanel ? (
     <Button variant="ghost" size="icon-sm" tip={toggleLabel} aria-pressed={open} onClick={onToggle}>
@@ -277,7 +280,12 @@ export function FrameCanvas({
   ) : null
 
   return (
-    <div ref={containerRef} className="relative flex h-full min-h-0 flex-1 overflow-hidden bg-background">
+    <div
+      ref={containerRef}
+      data-baba-layout="Frame.Canvas"
+      data-baba-layout-level="L1"
+      className="relative flex h-full min-h-0 flex-1 overflow-hidden bg-background"
+    >
       <div className="relative flex h-full min-h-0 min-w-0 flex-1 overflow-hidden">{children}</div>
 
       {hasPanel && narrow && open && onClose && (
@@ -291,9 +299,9 @@ export function FrameCanvas({
 
       <div className="pointer-events-none absolute inset-x-3 top-3 z-30 flex items-center justify-between gap-2">
         <div className="flex min-w-0 items-center gap-2">
-          {identity || (side === "left" && toggleButton) ? (
+          {identity || (resolvedSide === "left" && toggleButton) ? (
             <div className="pointer-events-auto inline-flex h-bar max-w-[min(56rem,calc(100%-1.5rem))] min-w-0 items-center gap-1 rounded-full border bg-popover/95 px-2.5 shadow-xs backdrop-blur-xs">
-              {side === "left" && toggleButton}
+              {resolvedSide === "left" && toggleButton}
               {identity}
             </div>
           ) : null}
@@ -303,7 +311,7 @@ export function FrameCanvas({
             </div>
           )}
         </div>
-        {side === "right" && toggleButton && (
+        {resolvedSide === "right" && toggleButton && (
           <div className="pointer-events-auto inline-flex h-bar shrink-0 items-center rounded-full border bg-popover/95 px-1 shadow-xs backdrop-blur-xs">
             {toggleButton}
           </div>
@@ -311,12 +319,12 @@ export function FrameCanvas({
       </div>
 
       {hasPanel && open && (
-        <FrameChromeContext.Provider value={{ closeDrawer: onClose ?? (() => {}), narrow, side }}>
+        <FrameChromeContext.Provider value={{ closeDrawer: onClose ?? (() => {}), narrow, side: resolvedSide }}>
           <aside
             aria-label={panelLabel}
             className={cn(
               "absolute top-13 bottom-14 z-30 flex w-68 max-w-[calc(100%-1.5rem)] flex-col overflow-hidden rounded-lg border bg-popover shadow-sm",
-              side === "right" ? "right-3" : "left-3",
+              resolvedSide === "right" ? "right-3" : "left-3",
             )}
           >
             {(panelTitle !== undefined || panelHeaderTools !== undefined) && (
@@ -343,7 +351,7 @@ export function FrameCanvas({
       )}
 
       {hud && (
-        <div className={cn("pointer-events-none absolute bottom-3 z-20 hidden sm:flex", side === "left" ? "right-3" : "left-3")}>
+        <div className={cn("pointer-events-none absolute bottom-3 z-20 hidden sm:flex", resolvedSide === "left" ? "right-3" : "left-3")}>
           <div className="pointer-events-auto inline-flex h-bar items-center gap-1 rounded-full border bg-popover/90 px-2 font-mono text-meta text-muted-foreground shadow-xs backdrop-blur-xs tabular-nums">
             {hud}
           </div>
@@ -368,7 +376,11 @@ export function FrameSheet({
   children: ReactNode
 }) {
   return (
-    <div className={cn("flex h-full min-h-0 flex-1 flex-col overflow-hidden bg-background", className)}>
+    <div
+      data-baba-layout="Frame.Sheet"
+      data-baba-layout-level="L1"
+      className={cn("flex h-full min-h-0 flex-1 flex-col overflow-hidden bg-background", className)}
+    >
       <HeaderBar label={headerLabel}>
         <div className="flex min-w-0 items-center gap-1">{headerNav}</div>
         <HeaderSpacer />

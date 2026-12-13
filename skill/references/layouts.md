@@ -1,11 +1,11 @@
-# 2-Layer Layout System (`babavoss/kit/index.ts`)
+# 2-Layer Layout System (`babavoss/kit`)
 
 Every Baba Voss surface UI is composed in **two strict levels**:
-1. Pick **one Level 1 `Frame.*`** — defines outer chrome, named slots, `useConventions().side`, worktree-persisted preferences, and `<640px` narrow adaptation.
-2. Fill each slot of that frame with **one Level 2 layout** from that slot's namespace (`Content.*`, `Sidebar.*`, `Header.*`, `Toolbar.*`).
+1. Pick **one Level 1 `Frame.*`** — defines outer chrome, named slots, automatic `:root[data-side]` alignment, worktree-persisted preferences, and `<640px` narrow adaptation.
+2. Fill each slot of that frame with **one Level 2 layout** from that slot's namespace (`Content.*`, `Sidebar.*`, `Header.*`, `Toolbar.*`). All Kit L1 and L2 layouts stamp `data-baba-layout` automatically for Edit Mode's X-Ray.
 
 ```tsx
-import { Content, Frame, Header, Sidebar, Toolbar } from "babavoss/kit/index.ts"
+import { Content, Frame, Header, Sidebar, Toolbar } from "babavoss/kit"
 ```
 
 ---
@@ -14,10 +14,10 @@ import { Content, Frame, Header, Sidebar, Toolbar } from "babavoss/kit/index.ts"
 
 ### `frame/split` → `Frame.Split`
 - **Slots:** `sidebar` (`sidebar/*`), `header` (`header/bar`), `content` (`content/*`)
-- **Good at:** Structured collections, settings, docs, HTML canvases, and multi-item review tools where switching between items stays 1 click away. Use `side="right"` for an inspector-focused workbench (as `guide` does).
+- **Good at:** Structured collections, settings, docs, HTML canvases, and multi-item review tools where switching between items stays 1 click away. Use `side="right"` for an inspector-focused workbench.
 - **Bad at:** Single-artifact screens with nothing to list (use `frame/sheet`), or spatial editors/graphs that need 100% viewport with floating tools (use `frame/canvas`).
 - **Contract:**
-  - Pass `id="my-surface"` and `side={useConventions().side}` — `Frame.Split` owns narrow detection (`below = 640`), collapse state, dragged width persistence in `<main-worktree>/.baba/.state/prefs.json`, `Escape` dismissal, and automatic narrow-drawer close when any `Sidebar.Item` is clicked.
+  - Pass `id="my-surface"` (omit `side` to auto-follow the user's `:root[data-side]` preference; pass `side="left" | "right"` only when overriding) — `Frame.Split` owns narrow detection (`below = 640`), collapse state, dragged width persistence in `~/.baba/projects/<hash>/prefs.json`, `Escape` dismissal, and automatic narrow-drawer close when any `Sidebar.Item` is clicked.
   - The sidebar toggle lives inside the **sidebar header** and stays at the exact same edge spot when collapsed — never jumping across the bar.
   - Below `640px`, collapses to an overlay drawer — **never** stacks vertically above content. Keeps `content` mounted across toggles and resizes.
 
@@ -26,7 +26,7 @@ import { Content, Frame, Header, Sidebar, Toolbar } from "babavoss/kit/index.ts"
 - **Good at:** Node graphs, visual editors, spatial boards, architecture maps, and shaders where relationships are non-linear and panning/zooming needs 100% of the viewport.
 - **Bad at:** Text-heavy reading, forms, or linear tables where floating chrome adds unnecessary visual layers (use `frame/split` or `frame/sheet`).
 - **Contract:**
-  - Pass `id="my-canvas"` (plus optional `defaultOpen={false}`) to let `Frame.Canvas` own floating panel state, persistence, and narrow `Escape`/backdrop dismissal automatically.
+  - Pass `id="my-canvas"` (plus optional `defaultOpen={false}`; omit `side` to auto-follow `:root[data-side]` unless overriding) to let `Frame.Canvas` own floating panel state, persistence, and narrow `Escape`/backdrop dismissal automatically.
   - Stage fills 100% of the tab edge-to-edge; opening or closing the floating panel **never resizes or reflows** the stage underneath.
   - Top-leading floating pill holds the board title (or clickable `Header.Crumb` for a selected sub-graph) + compact 2-click `<Header.Copy />` targeting the selected object's URI.
   - Bottom-center floating toolbar holds compact `<Button variant="ghost" size="icon-sm" tip="…">` icon tools and reveals selection-specific actions (`Duplicate`, `Delete`) only while objects are selected.
@@ -130,12 +130,10 @@ Fills `frame/split.sidebar` or `frame/canvas.panel`.
 
 ```tsx
 const { address, route, navigate } = useTab()
-const { side } = useConventions()
 
 return (
   <Frame.Split
     id="my-surface"
-    side={side}
     sidebarLabel="Items"
     sidebarTitle="Items"
     sidebar={

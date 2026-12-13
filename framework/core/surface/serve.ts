@@ -12,9 +12,11 @@ import { tmpdir } from "node:os"
 import { dirname, extname, join, normalize, resolve, sep } from "node:path"
 import { fileURLToPath } from "node:url"
 import { island } from "../runtime/boot.ts"
-import { changedFile, loaded, LOOK_MS } from "../runtime/runtime.ts"
+import { admitted, foreign } from "../runtime/door.ts"
+import { changedFile, loaded } from "../runtime/runtime.ts"
 import { ACTOR_HEADER, SERVICE_HEADER } from "../runtime/service.ts"
 import { modelPorts } from "../state/state.ts"
+import { buildSurfaceUi, MIME_TYPES } from "./bundle.ts"
 import { run, type Noticed, type Ports } from "./run.ts"
 import type { Surface } from "./surface.ts"
 import { revealed, type Args } from "./view.ts"
@@ -65,19 +67,15 @@ export type ServedSurface = {
   close(): Promise<void>
 }
 
-const LOOPBACK = new Set(["127.0.0.1", "localhost", "[::1]"])
-const TYPES: Record<string, string> = {
-  ".html": "text/html",
-  ".js": "text/javascript",
-  ".mjs": "text/javascript",
-  ".css": "text/css",
-  ".json": "application/json",
-  ".svg": "image/svg+xml",
-  ".png": "image/png",
-  ".woff": "font/woff",
-  ".woff2": "font/woff2",
-  ".ttf": "font/ttf",
-  ".map": "application/json",
+const MAX_BODY_BYTES = 4 * 1024 * 1024
+const CODE_CHECK_DEV_MS = 750
+const CODE_CHECK_NORMAL_MS = 2_000
+const MAX_NOTICE_BUCKETS = 32
+
+class BodyTooLargeError extends Error {
+  constructor() {
+    super("request body too large")
+  }
 }
 
 const sameToken = (given: unknown, secret: string): boolean => {
@@ -89,17 +87,6 @@ const sameToken = (given: unknown, secret: string): boolean => {
   return a.length === b.length && timingSafeEqual(a, b)
 }
 
-const isLoopback = (req: IncomingMessage): boolean => {
-  const host = req.headers.host
-
-  if (!host) return false
-  try {
-    return LOOPBACK.has(new URL(`http://${host}`).hostname)
-  } catch {
-    return false
-  }
-}
-
 const wants = (req: IncomingMessage, type: string) => (req.headers.accept ?? "").split(",").some((part) => part.trim().startsWith(type))
 
 const sendJson = (res: ServerResponse, status: number, value: unknown) => {
@@ -109,19 +96,60 @@ const sendJson = (res: ServerResponse, status: number, value: unknown) => {
 
 const readBody = (req: IncomingMessage) =>
   new Promise<string>((done, fail) => {
-    let text = ""
+    const chunks: Buffer[] = []
+    let bytes = 0
+    let settled = false
 
-    req.setEncoding("utf8")
-    req.on("data", (chunk: string) => (text += chunk))
-    req.on("end", () => done(text))
-    req.on("error", fail)
+    req.on("data", (chunk: Buffer) => {
+      if (settled) return
+      bytes += chunk.length
+      if (bytes > MAX_BODY_BYTES) {
+        settled = true
+        req.resume()
+        fail(new BodyTooLargeError())
+
+        return
+      }
+      chunks.push(chunk)
+    })
+    req.on("end", () => {
+      if (settled) return
+      settled = true
+      done(Buffer.concat(chunks).toString("utf8"))
+    })
+    req.on("error", (error) => {
+      if (settled) return
+      settled = true
+      fail(error)
+    })
   })
 
 const escapeAttr = (text: string) => text.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`)
 
+const formatBuildError = (error: unknown): string => {
+  if (error instanceof AggregateError) {
+    const details = error.errors
+      .map((entry) => {
+        if (entry && typeof entry === "object") {
+          const msg = "message" in entry && typeof entry.message === "string" ? entry.message : String(entry)
+          const pos =
+            "position" in entry && entry.position && typeof entry.position === "object" ? (entry.position as { file?: string; line?: number }) : undefined
+
+          return pos?.file ? `${pos.file}${pos.line ? `:${pos.line}` : ""}: ${msg}` : msg
+        }
+
+        return String(entry)
+      })
+      .filter(Boolean)
+
+    return details.length ? `${error.message}: ${details.join("\n")}` : error.message
+  }
+
+  return error instanceof Error ? error.message : String(error)
+}
+
 const here = dirname(fileURLToPath(import.meta.url))
 const frameworkRoot = resolve(here, "../..")
-const buildScript = resolve(here, "../../shell/scripts/build.ts")
 
 /**
  * On-demand + eagerly-warmed standalone UI bundler for a single surface package (`ui/index.tsx` → `dist/`).
@@ -189,23 +217,19 @@ function createUiHost(uiDir: string, basePath: string, dev: boolean, stateDir: s
 
     pending = (async () => {
       const tmpOut = mkdtempSync(join(tmpdir(), "babavoss-surface-ui-"))
-      const proc = Bun.spawn([process.execPath, buildScript, "--surface", uiDir, tmpOut, basePath], {
-        stdout: "pipe",
-        stderr: "pipe",
-      })
-      const [stdout, stderr, code] = await Promise.all([new Response(proc.stdout).text(), new Response(proc.stderr).text(), proc.exited])
+      let inputs: string[]
 
-      if (code !== 0) {
+      try {
+        inputs = await buildSurfaceUi(uiDir, tmpOut, basePath, { dev })
+      } catch (error) {
         rmSync(tmpOut, { recursive: true, force: true })
-        failed = { stamp, why: [stdout, stderr].join("\n").trim() || `surface UI build exited ${code}` }
+        failed = { stamp, why: formatBuildError(error) }
         log(`surface UI build failed: ${failed.why}`)
 
         return
       }
 
-      // The build prints what it was made of, last. A file that changed while it was built leaves the stamp unlike the
-      // one taken before, and the next look builds again.
-      const inputs = JSON.parse(stdout.trimEnd().split("\n").pop()!) as string[]
+      // A file that changed while it was built leaves the stamp unlike the one taken before, and the next look builds again.
       const made = stamp === stampWith(last?.inputs ?? []) ? stampWith(inputs) : ""
       let finalDir = tmpOut
       let isPersistent = false
@@ -254,7 +278,7 @@ function createUiHost(uiDir: string, basePath: string, dev: boolean, stateDir: s
 
       if (!file.startsWith(dir + sep) || !existsSync(file)) return false
       res.writeHead(200, {
-        "content-type": TYPES[extname(file)] ?? "application/octet-stream",
+        "content-type": MIME_TYPES[extname(file)] ?? "application/octet-stream",
         "cache-control": "public, max-age=31536000, immutable",
       })
       res.end(readFileSync(file))
@@ -293,12 +317,10 @@ export async function serveSurface<M, E extends { kind: string }, C>(
   const uiDir = options.ui ? (typeof options.ui === "string" ? resolve(options.ui) : fileURLToPath(options.ui)) : undefined
   const uiHost = uiDir ? createUiHost(uiDir, basePath, dev, stateDir, log) : undefined
 
-  const ports: Ports<M> = stateDir
-    ? { ...modelPorts(stateDir), log }
-    : { load: () => undefined, save: () => {}, log }
+  const ports: Ports<M> = stateDir ? { ...modelPorts(stateDir), log } : { load: () => undefined, save: () => {}, log }
   const running = run(surface, ports)
   const streams = new Set<ServerResponse>()
-  let pendingNotices: Noticed[] = []
+  const noticesByVersion = new Map<number, Noticed[]>()
 
   const isWorking = (): boolean => {
     try {
@@ -317,7 +339,17 @@ export async function serveSurface<M, E extends { kind: string }, C>(
     })}\n\n`
 
   running.notices((notice) => {
-    pendingNotices.push(notice)
+    const version = running.version()
+    const bucket = noticesByVersion.get(version)
+
+    if (bucket) bucket.push(notice)
+    else noticesByVersion.set(version, [notice])
+    if (noticesByVersion.size > MAX_NOTICE_BUCKETS) {
+      const oldest = noticesByVersion.keys().next().value
+
+      if (oldest !== undefined) noticesByVersion.delete(oldest)
+    }
+
     const frame = `event: notice\ndata: ${JSON.stringify(notice)}\n\n`
 
     for (const stream of streams) stream.write(frame)
@@ -333,17 +365,24 @@ export async function serveSurface<M, E extends { kind: string }, C>(
   const code = loaded(Bun.main)
   const codeFrame = (file: string) => `event: code\ndata: ${JSON.stringify({ file })}\n\n`
   let stale: string | undefined
-  const looking = setInterval(() => {
+  const checkCode = () => {
+    if (stale) return
     stale = changedFile(loaded(Bun.main, code))
     if (!stale) return
     clearInterval(looking)
     for (const stream of streams) stream.write(codeFrame(stale))
-  }, LOOK_MS)
+  }
+  const looking = setInterval(() => {
+    if (streams.size === 0) return
+    checkCode()
+  }, dev ? CODE_CHECK_DEV_MS : CODE_CHECK_NORMAL_MS)
 
   looking.unref()
 
   const server = createServer(async (req, res) => {
-    if (!isLoopback(req)) return sendJson(res, 403, { error: "loopback only" })
+    const serverPort = (server.address() as { port: number } | null)?.port ?? 0
+
+    if (!admitted(req, serverPort)) return sendJson(res, 403, { error: "loopback only" })
 
     const url = new URL(req.url ?? "/", "http://127.0.0.1")
     const path = url.pathname
@@ -351,8 +390,14 @@ export async function serveSurface<M, E extends { kind: string }, C>(
 
     if (authed) res.setHeader(SERVICE_HEADER, token)
     if (enforceToken && !authed) return sendJson(res, 401, { error: "service token required" })
+    if (!authed && foreign(req)) return sendJson(res, 403, { error: "cross-site request rejected" })
 
     if (req.method === "GET" && path === HEALTH_PATH) {
+      checkCode()
+
+      const rawRoutes = "routes" in surface.view ? (surface.view as unknown as { routes?: unknown }).routes : undefined
+      const declaredRoutes = Array.isArray(rawRoutes) ? rawRoutes.filter((r): r is string => typeof r === "string") : undefined
+
       return sendJson(res, 200, {
         ok: true,
         baba: HANDSHAKE_VERSION,
@@ -360,10 +405,12 @@ export async function serveSurface<M, E extends { kind: string }, C>(
         description: surface.description,
         version: running.version(),
         working: isWorking(),
+        ...(declaredRoutes && { routes: declaredRoutes }),
       })
     }
 
     if (req.method === "GET" && (path === EVENTS_PATH || wants(req, "text/event-stream"))) {
+      checkCode()
       res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-cache", connection: "keep-alive" })
       res.write(changeFrame())
       if (stale) res.write(codeFrame(stale))
@@ -440,16 +487,20 @@ export async function serveSurface<M, E extends { kind: string }, C>(
 
       try {
         body = JSON.parse((await readBody(req)) || "{}") as typeof body
-      } catch {
+      } catch (error) {
+        if (error instanceof BodyTooLargeError) return sendJson(res, 413, { error: error.message })
+
         return sendJson(res, 400, { error: "a call is JSON: { handle, args }" })
       }
       if (typeof body.handle !== "string") return sendJson(res, 400, { error: "a call names a handle" })
 
-      pendingNotices = []
       const answer = await running.call(path, body.handle, (body.args ?? {}) as Args, actor)
-      const notices = pendingNotices
+      const version = running.version()
+      const quiet = answer.outcome === "written" && Boolean(running.cause()?.quiet)
+      const notices = answer.outcome === "written" ? (noticesByVersion.get(version) ?? []) : []
 
-      pendingNotices = []
+      if (answer.outcome === "written") noticesByVersion.delete(version)
+
       const callEvent = {
         path,
         handle: body.handle,
@@ -465,7 +516,9 @@ export async function serveSurface<M, E extends { kind: string }, C>(
 
       return sendJson(res, 200, {
         outcome: "written",
+        version,
         view: raw ? answer.view : revealed(answer.view),
+        ...(quiet && { quiet: true }),
         ...(notices.length && { notices }),
       })
     }

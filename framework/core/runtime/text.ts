@@ -1,12 +1,14 @@
-// Pull-based text answers and net-diff session memory for the agent: tracks what the agent last saw at `/` and who
-// changed each fact since, so every on-demand read of `/` or a tab (or `resume` / `wait`) prepends only the net diff of
-// what the person or surface changed — zero hooks, zero notification spam.
+// Pull-based text answers and net-diff session memory for the agent: tracks what the agent last saw at `/` and at
+// every visited route (`routes.json`) alongside who changed each fact since (`by.json`), so every on-demand read or
+// call (unlocked or guarded `--gen N` refusal) prepends only the net diff of what the person or surface changed — zero
+// hooks, zero notification spam.
 import { join } from "node:path"
 import { readJsonFile, writeJsonFile } from "../state/json-file.ts"
 import { diff, entries, rebase, tabAt, tabsIn, tell, whole, type Change } from "../present/present.ts"
-import { handles, typeOf, type Args, type Json } from "../surface/view.ts"
+import { handles, revealed, typeOf, type Args, type Json } from "../surface/view.ts"
 import type { Cause, Running } from "../surface/run.ts"
 import { isPerson } from "../session.ts"
+import { isShellView } from "./gen.ts"
 
 /** Convert text arguments at the CLI boundary, leaving admission and fixed-argument matching to the surface. */
 export function textArgs(view: Json | undefined, name: string, input: unknown): Args {
@@ -57,15 +59,55 @@ export const textView = (
     ...(options?.gens && { gens: options.gens }),
   })
 
+type RouteMemory = { view: Json; dirtyBy: Set<string> }
+type StoredRoute = { view: Json; dirtyBy?: string[] }
+
+const readTabs = (v: Json | undefined) =>
+  v && typeof v === "object" && !Array.isArray(v) && Array.isArray((v as { tabs?: unknown }).tabs)
+    ? (v as { tabs: ({ at?: string; n?: number } & Record<string, Json>)[] }).tabs
+    : []
+
+const advanceTabInRoot = (oldRoot: Json | undefined, newRoot: Json | undefined, targetTab: string): Json | undefined => {
+  if (!oldRoot || typeof oldRoot !== "object" || Array.isArray(oldRoot) || !Array.isArray((oldRoot as { tabs?: unknown }).tabs)) return oldRoot
+
+  const oldTabs = readTabs(oldRoot)
+  const fresh = readTabs(newRoot).find((t) => t.at === targetTab)
+  const nextTabs = fresh
+    ? oldTabs.some((t) => t.at === targetTab)
+      ? oldTabs.map((t) => (t.at === targetTab ? fresh : t))
+      : [...oldTabs, fresh]
+    : oldTabs.filter((t) => t.at !== targetTab)
+
+  return { ...(oldRoot as Record<string, Json>), tabs: nextTabs }
+}
+
+const canonicalRoute = (rootView: Json | undefined, path: string): string => {
+  if (path === "/" || !isShellView(rootView)) return path
+
+  const m = /^\/tabs\/(\d+)(\/.*)?$/.exec(path)
+
+  if (!m) return path
+
+  const tab = readTabs(rootView).find((t) => t.n === Number(m[1]))
+
+  if (!tab || typeof tab.at !== "string") return path
+
+  return `${tab.at}${m[2] && m[2] !== "/" ? m[2] : ""}`
+}
+
+const routeInSlot = (routePath: string, slot: string): boolean =>
+  slot === "/" || routePath === slot || routePath.startsWith(`${slot}/`)
+
 /**
  * The agent's pull-based text session: keeps the present `/` as the agent last saw it alongside who changed each fact
- * since (`by.json`). Agent's own mutations rebase `before` so they are never echoed back. On any read of `/` (or a tab,
- * or `resume` / `wait`), Baba computes and prepends the net diff of non-agent changes and advances the baseline.
+ * since (`by.json`), plus per-route last-seen snapshots (`routes.json`). Agent's own mutations rebase `before` and
+ * advance route baselines so they are never echoed back.
  */
 export function textSession<M>(running: Running<M>, dir: string, actor: string, command: string) {
   const file = join(dir, "presented", "text.json")
   const byFile = join(dir, "presented", "by.json")
-  let before = readJsonFile<Json>(file)
+  const routesFile = join(dir, "presented", "routes.json")
+  let before = readJsonFile<Json>(file, { tolerant: true })
   const root = () => running.read("/", actor)
   const read = () => {
     try {
@@ -77,14 +119,32 @@ export function textSession<M>(running: Running<M>, dir: string, actor: string, 
   let last = read()
   let marks = entries(last)
   let version = running.version()
-  const kept = readJsonFile<{ by?: Record<string, string[]> }>(byFile)
+  const kept = readJsonFile<{ by?: Record<string, string[]> }>(byFile, { tolerant: true })
   const by = new Map<string, Set<string>>(Object.entries(kept?.by ?? {}).map(([k, w]) => [k, new Set(w)]))
   const keep = () => writeJsonFile(byFile, { by: Object.fromEntries([...by].map(([k, w]) => [k, [...w]])) }, { own: true })
+
+  const keptRoutes = readJsonFile<Record<string, StoredRoute>>(routesFile, { tolerant: true })
+  const seenRoutes = new Map<string, RouteMemory>()
+
+  if (keptRoutes && typeof keptRoutes === "object" && !Array.isArray(keptRoutes)) {
+    for (const [routePath, entry] of Object.entries(keptRoutes)) {
+      if (entry && typeof entry === "object" && "view" in entry) {
+        seenRoutes.set(routePath, {
+          view: entry.view,
+          dirtyBy: new Set(Array.isArray(entry.dirtyBy) ? entry.dirtyBy.filter((x): x is string => typeof x === "string") : []),
+        })
+      }
+    }
+  }
+
+  const keepRoutes = () =>
+    writeJsonFile(
+      routesFile,
+      Object.fromEntries([...seenRoutes].map(([k, v]) => [k, { view: v.view, ...(v.dirtyBy.size && { dirtyBy: [...v.dirtyBy] }) }])),
+      { own: true }
+    )
+
   const printedTabs = new Map<string, string>()
-  const readTabs = (v: Json | undefined) =>
-    v && typeof v === "object" && !Array.isArray(v) && Array.isArray((v as { tabs?: unknown }).tabs)
-      ? ((v as { tabs: { at?: string; n?: number }[] }).tabs)
-      : []
   const rememberPrinted = (now: Json | undefined) => {
     printedTabs.clear()
     for (const tab of readTabs(now)) {
@@ -92,6 +152,20 @@ export function textSession<M>(running: Running<M>, dir: string, actor: string, 
     }
   }
   let acts = 0
+
+  const markSlotDirty = (slot: string, who: string) => {
+    let touched = false
+
+    for (const [routePath, entry] of seenRoutes) {
+      if (routeInSlot(routePath, slot)) {
+        if (!entry.dirtyBy.has(who)) {
+          entry.dirtyBy.add(who)
+          touched = true
+        }
+      }
+    }
+    if (touched) keepRoutes()
+  }
 
   running.subscribe(() => {
     if (running.version() === version) return
@@ -112,6 +186,25 @@ export function textSession<M>(running: Running<M>, dir: string, actor: string, 
     if (who === "you" && before !== undefined) {
       before = rebase(before, last, view)
       if (before !== undefined) writeJsonFile(file, before, { own: true })
+    }
+    if (who && who !== "you") {
+      if (!isShellView(view)) {
+        markSlotDirty("/", who)
+      } else {
+        const affectedSlots = new Set<string>()
+
+        if (cause?.path) {
+          const s = tabAt(view, cause.path) ?? tabAt(last, cause.path)
+
+          if (s) affectedSlots.add(s)
+        }
+        for (const key of changed) {
+          const m = /^tabs\["([^"]+)"\]/.exec(key)
+
+          if (m?.[1]) affectedSlots.add(m[1])
+        }
+        for (const slot of affectedSlots) markSlotDirty(slot, who)
+      }
     }
     marks = now
     last = view
@@ -148,6 +241,55 @@ export function textSession<M>(running: Running<M>, dir: string, actor: string, 
     acts = 0
   }
 
+  const consumeTabBaseline = (now: Json | undefined, targetTab: string, relevant: Change[], totalChanges: number) => {
+    if (relevant.length === totalChanges) {
+      seen(now)
+    } else {
+      for (const c of relevant) for (const k of under(c)) by.delete(k)
+      before = advanceTabInRoot(before, now, targetTab)
+      if (before !== undefined) writeJsonFile(file, before, { own: true })
+      keep()
+    }
+  }
+
+  const pullTab = (path: string, lines: string[]): string[] => {
+    const now = root()
+    const changes = since(now, lines.length > 0 ? { actions: false } : {})
+
+    if (!changes.length) return lines
+
+    const targetTab = tabAt(now, path) ?? tabAt(before, path)
+    const heading = targetTab ? tabsIn(now).find((t) => t.at === targetTab)?.heading ?? tabsIn(before).find((t) => t.at === targetTab)?.heading : undefined
+    const relevant = heading ? changes.filter((c) => c.tab === heading) : changes
+
+    if (!relevant.length) return lines
+
+    const diffLines = tell(relevant, head)
+
+    if (targetTab) {
+      consumeTabBaseline(now, targetTab, relevant, changes.length)
+    } else if (relevant.length === changes.length) {
+      seen(now)
+    } else {
+      for (const c of relevant) for (const k of under(c)) by.delete(k)
+      keep()
+    }
+
+    return [...diffLines, ...lines]
+  }
+
+  const seenRoute = (path: string, view: Json | undefined) => {
+    if (path === "/" || view === undefined) return
+
+    const key = canonicalRoute(read(), path)
+    const next = revealed(view) as Json
+    const existing = seenRoutes.get(key)
+
+    if (existing && existing.dirtyBy.size === 0 && JSON.stringify(existing.view) === JSON.stringify(next)) return
+    seenRoutes.set(key, { view: next, dirtyBy: new Set() })
+    keepRoutes()
+  }
+
   return {
     root,
     /** What a call changed at `path`, as its answer says it: a tab it opened whole, as the agent has not seen it. */
@@ -171,6 +313,27 @@ export function textSession<M>(running: Running<M>, dir: string, actor: string, 
     },
     /** Marks the current `/` as seen (baseline for future diffs). */
     seen: () => seen(root()),
+    /** Marks a visited non-root route's revealed view as the agent's baseline. */
+    seenRoute,
+    /** Marks all cached routes under `slot` as dirtied by an external (non-agent) actor, e.g. a proxied browser write. */
+    markExternalChange(slot: string, externalActor: string) {
+      const who = externalActor === actor ? "you" : isPerson(externalActor) ? "person" : externalActor
+
+      if (who === "you") return
+      markSlotDirty(slot, who)
+    },
+    /** Removes per-route baselines for closed tabs no longer in `openSlots`. */
+    pruneRoutes(openSlots: readonly string[]) {
+      let changed = false
+
+      for (const routePath of [...seenRoutes.keys()]) {
+        if (!openSlots.some((slot) => routeInSlot(routePath, slot))) {
+          seenRoutes.delete(routePath)
+          changed = true
+        }
+      }
+      if (changed) keepRoutes()
+    },
     /**
      * Pulls the net diff of non-agent changes at `/` since the last read, advances the baseline, and returns either:
      * - `[...diffLines, ...lines]` when `lines` is given (omitting redundant `actions:` diffs since the view follows), or
@@ -186,32 +349,47 @@ export function textSession<M>(running: Running<M>, dir: string, actor: string, 
 
       return [...diffLines, ...lines]
     },
+    pullTab,
     /**
-     * Pulls any non-agent changes affecting the tab at `path` (when `before` is known) without wiping unrelated tabs'
-     * pending diffs; if all pending changes were in this tab, advances the baseline cleanly.
+     * Pulls per-route net diffs (including `detail()` edits) when the agent revisits a tab or sub-route after
+     * non-agent changes, falling back to `pullTab` when the route was not previously visited.
      */
-    pullTab(path: string, lines: string[]): string[] {
-      const now = root()
-      const changes = since(now, lines.length > 0 ? { actions: false } : {})
+    pullRoute(path: string, currentView: Json | undefined, lines: string[]): string[] {
+      if (path === "/") return pullTab(path, lines)
 
-      if (!changes.length) return lines
+      const now = read()
+      const shell = isShellView(now)
+      const key = canonicalRoute(now, path)
+      const targetTab = shell ? (tabAt(now, path) ?? tabAt(before, path)) : "/"
+      const prev = seenRoutes.get(key)
 
-      const targetTab = tabAt(now, path) ?? tabAt(before, path)
-      const heading = targetTab ? tabsIn(now).find((t) => t.at === targetTab)?.heading ?? tabsIn(before).find((t) => t.at === targetTab)?.heading : undefined
-      const relevant = heading ? changes.filter((c) => c.tab === heading) : changes
+      if (prev && prev.dirtyBy.size > 0 && currentView !== undefined) {
+        const revealedCurrent = revealed(currentView) as Json
+        const routeChanges = diff(prev.view, revealedCurrent, { command, path, ...(lines.length > 0 && { actions: false as const }) })
+        const label = `changed by ${names(prev.dirtyBy)}:`
 
-      if (!relevant.length) return lines
+        seenRoutes.set(key, { view: revealedCurrent, dirtyBy: new Set() })
+        keepRoutes()
+        if (shell && targetTab && key === targetTab) {
+          const allChanges = since(now, lines.length > 0 ? { actions: false } : {})
+          const tabHeading = tabsIn(now).find((t) => t.at === targetTab)?.heading ?? tabsIn(before).find((t) => t.at === targetTab)?.heading
+          const relevant = tabHeading ? allChanges.filter((c) => c.tab === tabHeading) : []
 
-      const diffLines = tell(relevant, head)
+          if (relevant.length) consumeTabBaseline(now, targetTab, relevant, allChanges.length)
+        }
+        if (routeChanges.length > 0) return [...tell(routeChanges, () => label), ...lines]
+        if (shell && key === targetTab) return pullTab(path, lines)
 
-      if (relevant.length === changes.length) {
-        seen(now)
-      } else {
-        for (const c of relevant) for (const k of under(c)) by.delete(k)
-        keep()
+        return lines
       }
+      if (!prev) {
+        if (currentView !== undefined) seenRoute(path, currentView)
 
-      return [...diffLines, ...lines]
+        return shell ? pullTab(path, lines) : lines
+      }
+      if (currentView !== undefined) seenRoute(path, currentView)
+
+      return shell && key === targetTab ? pullTab(path, lines) : lines
     },
   }
 }

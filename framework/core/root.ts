@@ -13,8 +13,6 @@ export type RootDefinition = {
   boot?: (path: string) => string[]
   /** How the surface's model is kept in the root's state directory: one file, model.json, where it says nothing (state.ts). */
   keep?: (dir: string) => Pick<Ports<unknown>, "load" | "save">
-  /** What the root does once its runtime serves, given its state directory: the shell sweeps its project's archive. */
-  started?: (dir: string) => void
 }
 
 export const defineRoot = (definition: RootDefinition): RootDefinition => {

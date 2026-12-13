@@ -49,7 +49,7 @@ export function signalOf(r: Request): Signal {
   if (r.plain) return r.method === "GET" && r.path === "/" && r.open ? "opened" : "agent"
   if (r.html || r.stream) return "watching"
   if (r.agent) return "agent"
-  if ((r.method === "POST" || r.method === "PATCH") && r.path !== "/_/close" && r.path !== "/_/visible") return "person"
+  if ((r.method === "POST" || r.method === "PATCH") && r.path !== "/_/close") return "person"
 
   return "watching"
 }
@@ -79,9 +79,9 @@ export function wakeful(strengths: Record<Exclude<Strength, "none">, number>, fr
       until = Math.max(until, now + strengths[SIGNALS[signal]])
     },
     /** The time and its cause as the runtime before this one left them. */
-    carry(state: { until: number; clientUntil?: number; visibleUntil?: number; last?: typeof last }) {
+    carry(state: { until: number; clientUntil?: number; last?: typeof last }) {
       until = state.until
-      clientUntil = state.clientUntil ?? state.visibleUntil ?? 0
+      clientUntil = state.clientUntil ?? 0
       last = state.last ?? last
     },
   }

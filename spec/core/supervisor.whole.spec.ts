@@ -8,7 +8,8 @@ import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSyn
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { fileURLToPath } from "node:url"
-import { createSupervisor, verifyHandshake, type ResolvedSurface, type Supervisor, type SupervisorEvent } from "../../framework/core/index.ts"
+import type { ResolvedSurface } from "../../framework/core/manifest.ts"
+import { createSupervisor, verifyHandshake, type Supervisor, type SupervisorEvent } from "../../framework/core/runtime/supervisor.ts"
 import { poll } from "../support/poll.ts"
 
 const coreIndex = fileURLToPath(new URL("../../framework/core/index.ts", import.meta.url))
@@ -112,6 +113,7 @@ test("supervisor spawns lazily, verifies handshake + health, reads/calls/persist
   const ready = sup.status("counter")
 
   expect(ready.state).toBe("ready")
+  if (ready.state === "ready") expect(ready.routes).toEqual(["/"])
 
   // Call mutates state and emits SSE change + notice.
   const called = await sup.call("counter", "/", "bump", { by: 3 }, "agent:test")
@@ -280,6 +282,99 @@ test("supervisor reverse-proxies /_s/<name>/* over a single shell port", async (
 
     expect(post.status).toBe(200)
     expect(await post.json()).toMatchObject({ outcome: "written", view: { count: 7 } })
+  } finally {
+    await new Promise<void>((done) => shellServer.close(() => done()))
+  }
+}, 30_000)
+
+test("supervisor proxy blocks untrusted babavoss-actor spoofing and emits proxied-write synchronously only for non-quiet writes", async () => {
+  const root = makeDir("baba-actor-spoof-")
+  const stateDir = join(root, ".state")
+  const dir = join(root, "echo")
+  const events: SupervisorEvent[] = []
+
+  mkdirSync(join(dir, "src"), { recursive: true })
+  writeFileSync(
+    join(dir, "src/serve.ts"),
+    `import { action, serveSurface, surface, view } from ${JSON.stringify(coreIndex)}
+type Model = { lastActor: string; n: number }
+const act = action({
+  name: "act",
+  description: "record actor",
+  subject: {},
+  inputs: {},
+  update: (m: Model, _a, call) => ({ model: { lastActor: call.actor, n: m.n + 1 } }),
+})
+const hush = action({
+  name: "hush",
+  description: "quiet actor",
+  subject: {},
+  inputs: {},
+  quiet: true,
+  update: (m: Model, _a, call) => ({ model: { lastActor: call.actor, n: m.n + 1 } }),
+})
+const pages = view([act, hush], {
+  "/": (m: Model) => ({ title: "Echo", lastActor: m.lastActor, n: m.n, act: act.bind({}), hush: hush.bind({}) }),
+})
+await serveSurface(surface<Model, { kind: "none" }, never>({
+  description: "Echo actor",
+  init: () => ({ lastActor: "", n: 0 }),
+  update: (m, msg) => (msg.kind === "call" ? pages.update(m, msg) : { model: m }),
+  view: pages.view,
+  run: async () => {},
+  failed: () => ({ kind: "none" }),
+}))
+`
+  )
+
+  const sup = createSupervisor({
+    surfaces: [{ name: "echo", source: "./echo", dir, description: "Echo actor", serve: [process.execPath, "src/serve.ts"] }],
+    stateDir,
+    onEvent: (e) => events.push(e),
+  })
+
+  supervisors.push(sup)
+
+  const shellServer = createServer((req, res) => {
+    const trusted = req.headers["x-test-trusted"] === "1"
+
+    void sup.proxy("echo", req, res, undefined, { trusted })
+  })
+
+  await new Promise<void>((done) => shellServer.listen(0, "127.0.0.1", done))
+  try {
+    const { port } = shellServer.address() as { port: number }
+    // Untrusted client attempting to spoof babavoss-actor: agent:S is forced to "person".
+    const spoof = await fetch(`http://127.0.0.1:${port}/_s/echo/`, {
+      method: "POST",
+      headers: { accept: "application/json", "content-type": "application/json", "babavoss-actor": "agent:S" },
+      body: JSON.stringify({ handle: "act", args: {} }),
+    })
+
+    expect(spoof.status).toBe(200)
+    expect(await spoof.json()).toMatchObject({ outcome: "written", view: { lastActor: "person", n: 1 } })
+    // proxied-write was emitted synchronously BEFORE fetch resolved!
+    expect(events.filter((e) => e.kind === "proxied-write")).toEqual([{ kind: "proxied-write", name: "echo", version: 1, actor: "person" }])
+
+    // Quiet POST does NOT emit proxied-write.
+    const quiet = await fetch(`http://127.0.0.1:${port}/_s/echo/`, {
+      method: "POST",
+      headers: { accept: "application/json", "content-type": "application/json" },
+      body: JSON.stringify({ handle: "hush", args: {} }),
+    })
+
+    expect(quiet.status).toBe(200)
+    expect(events.filter((e) => e.kind === "proxied-write")).toHaveLength(1)
+
+    // Trusted caller may forward its verified actor header.
+    const trustedRes = await fetch(`http://127.0.0.1:${port}/_s/echo/`, {
+      method: "POST",
+      headers: { accept: "application/json", "content-type": "application/json", "babavoss-actor": "agent:S", "x-test-trusted": "1" },
+      body: JSON.stringify({ handle: "act", args: {} }),
+    })
+
+    expect(trustedRes.status).toBe(200)
+    expect(await trustedRes.json()).toMatchObject({ outcome: "written", view: { lastActor: "agent:S", n: 3 } })
   } finally {
     await new Promise<void>((done) => shellServer.close(() => done()))
   }

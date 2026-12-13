@@ -6,7 +6,7 @@ import { mkdtempSync, readFileSync, rmSync, mkdirSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
 
-export const client = resolve("framework/core/bv/bv.ts")
+export const client = resolve("spec/support/bv-cli.ts")
 
 /** A handle's command as an answer prints it: its block's head, with its name for ACTION and its line's arguments for the rest. */
 export function printed(answer: string, name: string): string {

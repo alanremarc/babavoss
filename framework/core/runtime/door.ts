@@ -1,15 +1,15 @@
 // The http door of one surface. The surface's paths are the URLs; the method is the meaning; Accept says who asks.
 //   GET  /p   application/json   the view at /p for the actor in the header     GET /p  text/html  the root's page
-//   GET  /    text/event-stream  change { version, jobs }, call { ... }, health { text }, asleep {}; keeps runtime awake while connected
+//   GET  /    text/event-stream  change { version, jobs, surface? }, call { ... }, health { text }, asleep {}; keeps runtime awake while connected
 //   POST /p   { handle, args, gen? } a call; optional `gen` locks against stale state (409 + diff + fresh view), unlocked calls succeed and prepend recent person/surface diffs
 //   POST /_/restart text/plain   the runtime restarts, at once or once its work ended (runtime.ts): 200 at once, 202 draining
 //   POST /_/close text/plain     the runtime goes to sleep, its state kept: the agent's word `sleep`, or `close`
 // Only this machine's clients: loopback host and origin, no cross-site requests. A program proves itself by the service
 // token header; a browser is admitted as the person with nothing to prove.
-import { existsSync, readFileSync } from "node:fs"
+import { existsSync, readFileSync, statSync } from "node:fs"
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http"
 import { timingSafeEqual } from "node:crypto"
-import { extname, join, normalize } from "node:path"
+import { extname, join, normalize, resolve, sep } from "node:path"
 import { fileURLToPath } from "node:url"
 import type { Answer, Running } from "../surface/run.ts"
 import { revealed, type Args, type Json, type View } from "../surface/view.ts"
@@ -33,17 +33,19 @@ export type Ui = string | URL | UiHosting
 /** Optional bridge for process-isolated surfaces supervised by the shell runtime. */
 export type DoorProxy = {
   /** Handles `/_s/<name>/*` and `/_/supervisor*` directly; returns true if the request was handled. */
-  handleHttp(req: IncomingMessage, res: ServerResponse): Promise<boolean>
+  handleHttp(req: IncomingMessage, res: ServerResponse, trusted?: boolean): Promise<boolean>
   /** Ensures cached views for supervised tabs are fresh before synchronous `running.read(path)`. */
-  beforeRead(path: string, root: View | undefined): Promise<void>
+  beforeRead(path: string, root: View | undefined, actor?: string): Promise<void>
   /** Whether `path` targets an open supervised tab whose calls should be forwarded over HTTP. */
   isExternal(path: string, root: View | undefined): boolean
   /** Forwards an action call to the supervised surface process and updates cached state. */
   callExternal(path: string, handle: string, args: Args, actor: string, root: View | undefined): Promise<Answer>
   /** Called after a shell-level `/` call succeeds (e.g. `open` or `close`) so surfaces start/stop lazily. */
   afterShellCall(handle: string, args: Args, afterRoot: View | undefined): Promise<void>
-  /** Subscribes to live SSE events emitted by the supervisor (`supervisor`, `notice`). */
+  /** Subscribes to live SSE events emitted by the supervisor (`supervisor`, `notice`, `gen-bump`). */
   subscribe(emit: (event: string, data: unknown) => void): () => void
+  /** Returns and clears the name of the supervised surface whose sync commit just ran, for targeted SSE `change` frames. */
+  consumeChangedSurface?(): string | undefined
   /** Stops all supervised child processes when the door closes. */
   close(): Promise<void>
 }
@@ -65,7 +67,7 @@ export type DoorOptions = {
   restart?: () => { status: number; text: string; after?: () => void }
   /** Why calls are refused now, as while the runtime drains to restart; undefined while they are taken. */
   refusing?: () => string | undefined
-  /** What the page is the page of, put in its head as `<meta name="babavoss:KEY">`: root, version, session, update. */
+  /** What the page is the page of, put in its head as `<meta name="babavoss:KEY">`: root, version, session, agent. */
   about?: Record<string, string | undefined>
   /** The paths whose views the page at a path needs first, given with its html in the boot island. */
   boot?: (path: string) => string[]
@@ -73,6 +75,13 @@ export type DoorOptions = {
 
 /** How long a line about the root's own code is still given to a page that connects. */
 export const NOTE_MS = 60_000
+const MAX_BODY_BYTES = 4 * 1024 * 1024
+
+class BodyTooLargeError extends Error {
+  constructor() {
+    super("request body too large")
+  }
+}
 
 const LOOPBACK = new Set(["127.0.0.1", "localhost", "[::1]"])
 const TYPES: Record<string, string> = {
@@ -105,14 +114,34 @@ const json = (res: ServerResponse, status: number, value: unknown) => {
   res.writeHead(status, { "content-type": "application/json" })
   res.end(JSON.stringify(value))
 }
-const body = (req: IncomingMessage) =>
+const readBody = (req: IncomingMessage) =>
   new Promise<string>((done, fail) => {
-    let text = ""
+    const chunks: Buffer[] = []
+    let bytes = 0
+    let settled = false
 
-    req.setEncoding("utf8")
-    req.on("data", (chunk: string) => (text += chunk))
-    req.on("end", () => done(text))
-    req.on("error", fail)
+    req.on("data", (chunk: Buffer) => {
+      if (settled) return
+      bytes += chunk.length
+      if (bytes > MAX_BODY_BYTES) {
+        settled = true
+        req.resume()
+        fail(new BodyTooLargeError())
+
+        return
+      }
+      chunks.push(chunk)
+    })
+    req.on("end", () => {
+      if (settled) return
+      settled = true
+      done(Buffer.concat(chunks).toString("utf8"))
+    })
+    req.on("error", (error) => {
+      if (settled) return
+      settled = true
+      fail(error)
+    })
   })
 /** Whether `given` is `secret`, in a time that does not tell how much of it was right. */
 const same = (given: unknown, secret: string) => {
@@ -155,6 +184,14 @@ const tabMap = (view: Json | undefined): Map<string, string> => {
   return out
 }
 
+const surfaceOfSlot = (view: Json | undefined, slot: string | undefined): string | undefined => {
+  if (!slot || !view || typeof view !== "object" || Array.isArray(view) || !Array.isArray((view as { tabs?: unknown }).tabs)) return undefined
+
+  const tab = (view as { tabs: { at?: unknown; surface?: unknown }[] }).tabs.find((t) => t && typeof t === "object" && t.at === slot)
+
+  return typeof tab?.surface === "string" ? tab.surface : undefined
+}
+
 const parsedGen = (bodyValue: unknown, headerValue: string | string[] | undefined): number | undefined => {
   if (typeof bodyValue === "number" && Number.isInteger(bodyValue) && bodyValue >= 1) return bodyValue
   if (typeof headerValue === "string" && /^\d+$/.test(headerValue)) {
@@ -184,7 +221,7 @@ export type Door = {
 
 export function door<M>(running: Running<M>, options: DoorOptions): Door {
   const ui = options.ui
-  const uiDir = () => (typeof ui === "function" ? undefined : typeof ui === "string" ? ui : fileURLToPath(ui))
+  const uiDir = () => (typeof ui === "function" ? undefined : typeof ui === "string" ? resolve(ui) : resolve(fileURLToPath(ui)))
   const hosting = () => (typeof ui === "function" ? ui : undefined)
   let hosted: ReturnType<UiHosting> | undefined
   let served: string | undefined
@@ -217,6 +254,7 @@ export function door<M>(running: Running<M>, options: DoorOptions): Door {
   const text = textSession(running, options.identity.dir, actorText, command)
   const streams = new Set<ServerResponse>()
   const gens = generations(options.identity.dir)
+  const prebumped = new Map<string, number>()
   const rootView = () => {
     try {
       return running.read("/", actorText)
@@ -247,7 +285,8 @@ export function door<M>(running: Running<M>, options: DoorOptions): Door {
 
     return line === undefined ? answer : answer ? `${line}\n${answer}` : line
   }
-  const change = () => `event: change\ndata: ${JSON.stringify({ version: running.version(), jobs: running.jobs() })}\n\n`
+  const change = (surface?: string) =>
+    `event: change\ndata: ${JSON.stringify({ version: running.version(), jobs: running.jobs(), ...(surface && { surface }) })}\n\n`
   const healthEvent = (line: string) => `event: health\ndata: ${JSON.stringify({ text: line })}\n\n`
   let health: { line: string; at: number } | undefined
 
@@ -259,14 +298,28 @@ export function door<M>(running: Running<M>, options: DoorOptions): Door {
     for (const res of streams) res.write(frame)
   })
   const unsubProxy = options.proxy?.subscribe((event, data) => {
-    if (event === "gen-bump" && typeof data === "string") {
+    if (event === "gen-bump") {
+      const payload =
+        typeof data === "string"
+          ? { name: data, actor: "person", syncPending: false }
+          : (data as { name?: unknown; actor?: unknown; syncPending?: unknown } | null)
+      const surfaceName = typeof payload?.name === "string" ? payload.name : undefined
+
+      if (!surfaceName) return
+
+      const bumpActor = typeof payload?.actor === "string" ? payload.actor : "person"
+      const syncPending = payload?.syncPending === true
       const view = rootView()
 
       if (view && isShellView(view) && Array.isArray(view.tabs)) {
         for (const tab of view.tabs as { at?: unknown; surface?: unknown }[]) {
-          if (tab && typeof tab.at === "string" && tab.surface === data) gens.bump(tab.at)
+          if (tab && typeof tab.at === "string" && tab.surface === surfaceName) {
+            gens.bump(tab.at)
+            text.markExternalChange(tab.at, bumpActor)
+          }
         }
       }
+      if (syncPending) prebumped.set(surfaceName, (prebumped.get(surfaceName) ?? 0) + 1)
 
       return
     }
@@ -277,17 +330,26 @@ export function door<M>(running: Running<M>, options: DoorOptions): Door {
 
   running.subscribe(() => {
     const version = running.version()
+    let changedSurface: string | undefined
 
     if (version !== lastVersion) {
       lastVersion = version
 
       const cause = running.cause()
       const view = rootView()
+      const syncedSurface = options.proxy?.consumeChangedSurface?.()
+
+      if (syncedSurface) changedSurface = syncedSurface
+      else if (cause?.call && cause.path) changedSurface = surfaceOfSlot(view, gens.slotOf(view, cause.path))
 
       if (isShellView(view)) {
         const nextTabs = tabMap(view)
+        const pendingPrebump = syncedSurface ? (prebumped.get(syncedSurface) ?? 0) : 0
 
-        if (!cause?.quiet) {
+        if (syncedSurface && pendingPrebump > 0) {
+          if (pendingPrebump <= 1) prebumped.delete(syncedSurface)
+          else prebumped.set(syncedSurface, pendingPrebump - 1)
+        } else if (!cause?.quiet) {
           const bumped = new Set<string>()
 
           for (const [at, serialized] of nextTabs) {
@@ -303,16 +365,27 @@ export function door<M>(running: Running<M>, options: DoorOptions): Door {
             if (callSlot && lastTabs.has(callSlot) && !bumped.has(callSlot)) gens.bump(callSlot)
           }
         }
-        gens.prune([...nextTabs.keys()])
+
+        const openSlots = [...nextTabs.keys()]
+
+        gens.prune(openSlots)
+        text.pruneRoutes(openSlots)
         lastTabs = nextTabs
       } else if (!cause?.quiet) {
         gens.bump("/")
       }
     }
-    for (const res of streams) res.write(change())
+    for (const res of streams) res.write(change(changedSurface))
   })
 
-  const server = createServer(async (req, res) => {
+  const server = createServer((req, res) => {
+    void handleRequest(req, res).catch((error) => {
+      if (!res.headersSent) json(res, 500, { error: error instanceof Error ? error.message : String(error) })
+      else if (!res.writableEnded) res.end()
+    })
+  })
+
+  const handleRequest = async (req: IncomingMessage, res: ServerResponse) => {
     const port = (server.address() as { port: number } | null)?.port ?? 0
     const program = same(req.headers[SERVICE_HEADER], options.identity.token)
 
@@ -339,12 +412,7 @@ export function door<M>(running: Running<M>, options: DoorOptions): Door {
     const sleep = request.plain && request.method === "POST" && path === "/_/close"
 
     if (!sleep) wake(request)
-    if (options.proxy && (await options.proxy.handleHttp(req, res))) return
-    if (path === "/_/visible" && request.method === "POST" && !request.plain && !request.probe) {
-      res.writeHead(204)
-
-      return res.end()
-    }
+    if (options.proxy && (await options.proxy.handleHttp(req, res, program))) return
     if (program && request.probe && request.method === "GET" && path === "/") {
       res.writeHead(204)
 
@@ -412,11 +480,12 @@ export function door<M>(running: Running<M>, options: DoorOptions): Door {
           return reply(200, told(text.pull([], snap).join("\n") || (said === undefined ? "nothing changed" : "")))
         }
         if (req.method === "GET") {
-          await options.proxy?.beforeRead(path, rootView())
+          await options.proxy?.beforeRead(path, rootView(), actorText)
           const currentRoot = rootView()
           const shell = isShellView(currentRoot)
           const slot = gens.slotOf(currentRoot, path)
-          const view = running.read(path, actorText) ?? factAt(path)
+          const direct = running.read(path, actorText)
+          const view = direct ?? factAt(path)
           const open = path === "/" && url.searchParams.has("open")
           const unchanged = path === "/" && !open ? text.unchangedTabs() : undefined
           const snap = shell && path === "/" ? gens.snapshot(view) : undefined
@@ -438,13 +507,27 @@ export function door<M>(running: Running<M>, options: DoorOptions): Door {
               ? lines
               : path === "/"
                 ? [...use, ...text.pull(lines, snap)]
-                : text.pullTab(path, lines)
+                : text.pullRoute(path, direct, lines)
 
           return reply(view === undefined ? 404 : 200, told(bodyLines.join("\n")))
         }
         if (req.method === "POST") {
-          const call = JSON.parse(await body(req))
+          let rawBody: string
 
+          try {
+            rawBody = await readBody(req)
+          } catch (error) {
+            if (error instanceof BodyTooLargeError) return reply(413, error.message)
+            throw error
+          }
+
+          let call: { handle?: unknown; args?: unknown; gen?: unknown }
+
+          try {
+            call = JSON.parse(rawBody) as typeof call
+          } catch {
+            return reply(400, "a call is JSON: { handle, args }")
+          }
           if (!call || typeof call.handle !== "string") return reply(400, "a call names a handle")
 
           const refusing = options.refusing?.()
@@ -459,24 +542,39 @@ export function door<M>(running: Running<M>, options: DoorOptions): Door {
             const current = gens.current(slot)
 
             if (expected !== current) {
-              await options.proxy?.beforeRead(path, currentRoot)
+              await options.proxy?.beforeRead(path, currentRoot, actorText)
               res.setHeader(GEN_HEADER, String(current))
 
-              const view = running.read(path, actorText) ?? running.read(slot, actorText)
-              const viewPath = running.read(path, actorText) !== undefined ? path : slot
+              const direct = running.read(path, actorText)
+              const view = direct ?? running.read(slot, actorText)
+              const viewPath = direct !== undefined ? path : slot
               const viewLines = view === undefined ? [] : textView(view, viewPath, command, { gen: current })
-              const feedback = isShellView(currentRoot) ? text.pullTab(slot, viewLines) : text.pull(viewLines)
+              const feedback = viewPath === "/" ? text.pull(viewLines) : text.pullRoute(viewPath, view, viewLines)
 
               return reply(409, told([...feedback, `refused: ${staleMessage(slot, expected, current)}`].join("\n")))
             }
           }
 
-          await options.proxy?.beforeRead(path, rootView())
-          const pending = slot !== undefined ? (isShellView(currentRoot) ? text.pullTab(slot, []) : text.pull([])) : []
+          await options.proxy?.beforeRead(path, rootView(), actorText)
           const before = running.read(path, actorText)
-          const args = textArgs(before, call.handle, call.args ?? {})
+          let args: Args
 
-          if (path === "/" && call.handle === "show" && typeof args.at === "string") await options.proxy?.beforeRead(args.at, rootView())
+          try {
+            args = textArgs(before, call.handle, call.args ?? {})
+          } catch (error) {
+            return reply(400, `refused: ${error instanceof Error ? error.message : String(error)}`)
+          }
+
+          const pending =
+            slot !== undefined
+              ? path === "/"
+                ? isShellView(currentRoot)
+                  ? []
+                  : text.pull([])
+                : text.pullRoute(path, before, [])
+              : []
+
+          if (path === "/" && call.handle === "show" && typeof args.at === "string") await options.proxy?.beforeRead(args.at, rootView(), actorText)
           const id = req.headers[CALL_ID_HEADER]
           const external = options.proxy?.isExternal(path, currentRoot) ?? false
           const answer = external
@@ -487,7 +585,8 @@ export function door<M>(running: Running<M>, options: DoorOptions): Door {
           for (const stream of streams) stream.write(`event: call\ndata: ${JSON.stringify(heard)}\n\n`)
           if (answer.outcome === "refused") return reply(409, told([...pending, `refused: ${answer.reason}`].join("\n")))
           if (!external && path === "/") await options.proxy?.afterShellCall(call.handle, args, rootView())
-          if (external && slot !== undefined) gens.bump(slot)
+          if (external && !answer.quiet && slot !== undefined) gens.bump(slot)
+          if (path !== "/") text.seenRoute(path, answer.view)
 
           const afterRoot = rootView()
           const diffLines = text.diff(before, answer.view, path, isShellView(afterRoot) ? gens.snapshot(afterRoot) : undefined)
@@ -518,9 +617,23 @@ export function door<M>(running: Running<M>, options: DoorOptions): Door {
       if (hosting()) return (await host()).assets(req, res, () => json(res, 404, { error: `nothing at ${path}` }))
 
       const dir = uiDir()
-      const file = dir && normalize(join(dir, path.slice(3)))
+      let subPath: string
 
-      if (!file || !file.startsWith(dir!) || !existsSync(file)) return json(res, 404, { error: `nothing at ${path}` })
+      try {
+        subPath = decodeURIComponent(path.slice(3))
+      } catch {
+        return json(res, 400, { error: "invalid asset path" })
+      }
+
+      const file = dir && normalize(join(dir, subPath))
+      let isFile = false
+
+      if (file && file.startsWith(dir! + sep)) {
+        try {
+          isFile = statSync(file).isFile()
+        } catch {}
+      }
+      if (!file || !isFile) return json(res, 404, { error: `nothing at ${path}` })
       res.writeHead(200, { "content-type": TYPES[extname(file)] ?? "application/octet-stream" })
 
       return res.end(readFileSync(file))
@@ -566,13 +679,14 @@ export function door<M>(running: Running<M>, options: DoorOptions): Door {
     }
     if (req.method === "GET") {
       try {
-        await options.proxy?.beforeRead(path, rootView())
+        await options.proxy?.beforeRead(path, rootView(), actor)
         const fact = () => {
           const found = isAgent ? factAt(path) : undefined
 
           return found && Object.values(found)[0]
         }
-        const view = running.read(path, actor) ?? fact()
+        const direct = running.read(path, actor)
+        const view = direct ?? fact()
         const currentRoot = rootView()
 
         if (view !== undefined) {
@@ -585,6 +699,7 @@ export function door<M>(running: Running<M>, options: DoorOptions): Door {
           }
         }
         if (path === "/" && isAgent && view !== undefined) text.seen()
+        else if (path !== "/" && isAgent && direct !== undefined) text.seenRoute(path, direct)
 
         return view === undefined ? json(res, 404, { error: running.absent(path) }) : json(res, 200, revealed(view))
       } catch (error) {
@@ -595,8 +710,10 @@ export function door<M>(running: Running<M>, options: DoorOptions): Door {
       let call: { handle?: unknown; args?: unknown; gen?: unknown }
 
       try {
-        call = JSON.parse((await body(req)) || "{}") as typeof call
-      } catch {
+        call = JSON.parse((await readBody(req)) || "{}") as typeof call
+      } catch (error) {
+        if (error instanceof BodyTooLargeError) return json(res, 413, { error: error.message })
+
         return json(res, 400, { error: "a call is JSON: { handle, args }" })
       }
       if (typeof call.handle !== "string") return json(res, 400, { error: "a call names a handle" })
@@ -613,7 +730,7 @@ export function door<M>(running: Running<M>, options: DoorOptions): Door {
         const current = gens.current(slot)
 
         if (expected !== undefined && expected !== current) {
-          await options.proxy?.beforeRead(path, currentRoot)
+          await options.proxy?.beforeRead(path, currentRoot, actor)
           res.setHeader(GEN_HEADER, String(current))
 
           const fresh = running.read(path, actor) ?? running.read(slot, actor)
@@ -633,7 +750,7 @@ export function door<M>(running: Running<M>, options: DoorOptions): Door {
       const id = req.headers[CALL_ID_HEADER]
       const callArgs = (call.args ?? {}) as Args
 
-      if (path === "/" && call.handle === "show" && typeof callArgs.at === "string") await options.proxy?.beforeRead(callArgs.at, currentRoot)
+      if (path === "/" && call.handle === "show" && typeof callArgs.at === "string") await options.proxy?.beforeRead(callArgs.at, currentRoot, actor)
       const external = options.proxy?.isExternal(path, currentRoot) ?? false
       const answer = external
         ? await options.proxy!.callExternal(path, call.handle, callArgs, actor, currentRoot)
@@ -644,7 +761,8 @@ export function door<M>(running: Running<M>, options: DoorOptions): Door {
       if (answer.outcome === "written" && !external && path === "/") {
         await options.proxy?.afterShellCall(call.handle, (call.args ?? {}) as Args, rootView())
       }
-      if (answer.outcome === "written" && external && slot !== undefined) gens.bump(slot)
+      if (answer.outcome === "written" && external && !answer.quiet && slot !== undefined) gens.bump(slot)
+      if (answer.outcome === "written" && isAgent && path !== "/") text.seenRoute(path, answer.view)
       if (answer.outcome === "written" && slot !== undefined) {
         const nextGen = gens.current(slot)
 
@@ -660,7 +778,7 @@ export function door<M>(running: Running<M>, options: DoorOptions): Door {
     }
 
     return json(res, 405, { error: `${req.method} is not a door` })
-  })
+  }
 
   const ended = async (held: ReturnType<UiHosting> | undefined) => {
     if (held) await Promise.race([held.then((h) => h.close()).catch(() => {}), new Promise<void>((done) => setTimeout(done, 3000).unref())])

@@ -1,7 +1,8 @@
-// The resident process's identity and discovery. The lock says who owns the state directory; the endpoint file is
-// discovery, never a lock. A client finds a live service or wakes one, and treats a lost response as an uncertain outcome.
-// A service whose process lives on with nothing listening at its port, longer than one takes to close, is deaf: its
-// client ends that process, once and only where it is this session's runtime, and wakes a fresh one, which takes the state.
+// The resident process's identity, lock, discovery, and wake client. The lock says who owns the state directory; the
+// endpoint file is discovery, never a lock. A client finds a live service or wakes one, and treats a lost write
+// response as an uncertain outcome. A service whose process lives on with nothing listening at its port, longer than
+// one takes to close, is deaf: its client ends that process, once and only where it is this session's runtime, and
+// wakes a fresh one, which takes the state.
 import { appendFileSync, closeSync, existsSync, fstatSync, openSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { randomUUID } from "node:crypto"
@@ -9,11 +10,31 @@ import { spawn, spawnSync, type ChildProcess } from "node:child_process"
 import { setTimeout as sleep } from "node:timers/promises"
 import { fileURLToPath } from "node:url"
 import { ownState, sessionCwd } from "../state/state.ts"
-import { apart } from "../bv/bv.ts"
 
-// The token is one instance's secret: the command and the hooks send it as a header, read from the endpoint file, and it
-// changes as the runtime starts again. It is kept in the state directory, its owner's alone, and never given to a client
-// that did not send it.
+let scoped: boolean | undefined
+
+/**
+ * The command that wakes a runtime apart from its waker: as given, or, where the person's systemd manager runs the waker,
+ * through `systemd-run --user --scope`, a scope of its own. A detached process leaves its waker's session and process group
+ * but not its cgroup, and a harness that runs its agent in a scope stops the whole scope as the agent's process ends, the
+ * runtime with it. systemd-run execs the command in the scope, so the child's pid is the runtime's.
+ */
+export function apart(command: string, args: string[], env: NodeJS.ProcessEnv = process.env): [string, string[]] {
+  const scope = ["--user", "--scope", "--collect", "--quiet", "--"]
+
+  if (scoped === undefined) {
+    scoped = false
+    try {
+      scoped =
+        process.platform === "linux" &&
+        readFileSync("/proc/self/cgroup", "utf8").includes("/user@") &&
+        spawnSync("systemd-run", [...scope, "true"], { env, stdio: "ignore", timeout: 2000 }).status === 0
+    } catch {}
+  }
+
+  return scoped ? ["systemd-run", [...scope, command, ...args]] : [command, args]
+}
+
 /** `instance` names this runtime's process to the agent, as the token, a secret, cannot: a restart is followed by it. */
 export type Identity = { dir: string; token: string; pid: number; instance: string }
 /** `closing`: since when the service has been closing its door, as it does before it lets go of the session. */
@@ -32,6 +53,7 @@ export const CALL_ID_HEADER = "babavoss-call-id"
 export const GEN_HEADER = "babavoss-gen"
 /** The response header carrying every open tab's generation map on a shell `/` read. */
 export const GENS_HEADER = "babavoss-gens"
+export const ENDPOINT_FILE = "service.json"
 export const STARTUP_MS = 10_000
 export const REQUEST_MS = 30_000
 /**
@@ -40,7 +62,7 @@ export const REQUEST_MS = 30_000
  */
 export const DEAF_MS = 10_000
 
-export const endpointFile = (dir: string) => join(dir, "service.json")
+export const endpointFile = (dir: string) => join(dir, ENDPOINT_FILE)
 export const logFile = (dir: string) => join(dir, "service.log")
 /** Where the session's runtime last listened: kept when it ends, so the next instance asks for the same address. */
 export const portFile = (dir: string) => join(dir, "port")
@@ -71,7 +93,7 @@ export const deniedState = (error: unknown, dir: string): unknown =>
     : error
 
 const failedWith = (error: unknown, code: string) =>
-  error instanceof TypeError && [error, error.cause].some((e) => (e as { code?: string } | undefined)?.code === code)
+  [error, (error as { cause?: unknown } | undefined)?.cause].some((e) => (e as { code?: string } | undefined)?.code === code)
 
 /**
  * Takes the lock of `file`, made where it is not, without waiting: the open descriptor it returns holds it until closed, or
@@ -154,6 +176,17 @@ export function ownService(dir: string) {
   }
 }
 
+/** Whether `pid` currently exists. */
+export const alive = (pid: number): boolean => {
+  try {
+    process.kill(pid, 0)
+
+    return true
+  } catch (error) {
+    return (error as NodeJS.ErrnoException).code === "EPERM"
+  }
+}
+
 /** The live service of this directory, or undefined. A health check is a GET that answers with the endpoint's token. */
 export async function findService(dir: string, signal?: AbortSignal): Promise<Endpoint | undefined> {
   const found = await probeService(dir, signal)
@@ -165,7 +198,7 @@ export async function findService(dir: string, signal?: AbortSignal): Promise<En
  * The service the endpoint file names, and whether it is up; `refused` where its process is alive and nothing listens at
  * its port, as when it closes, or when its door is gone. A probe is answered at once, even while requests are held.
  */
-async function probeService(dir: string, signal?: AbortSignal): Promise<{ endpoint: Endpoint; up?: true; refused?: true } | undefined> {
+export async function probeService(dir: string, signal?: AbortSignal): Promise<{ endpoint: Endpoint; up?: true; refused?: true } | undefined> {
   let endpoint: Endpoint
 
   try {
@@ -190,15 +223,6 @@ async function probeService(dir: string, signal?: AbortSignal): Promise<{ endpoi
   return { endpoint }
 }
 
-const alive = (pid: number) => {
-  try {
-    process.kill(pid, 0)
-
-    return true
-  } catch (error) {
-    return (error as NodeJS.ErrnoException).code === "EPERM"
-  }
-}
 /** Whether a process is this session's runtime of this entry, by its command line: it was woken as `ENTRY --serve SESSION`. */
 export const isRuntime = (pid: number, entry: string, session: string): boolean => {
   if (!Number.isInteger(pid) || pid <= 1 || pid === process.pid) return false
@@ -212,6 +236,7 @@ export const isRuntime = (pid: number, entry: string, session: string): boolean 
 
   return listed.status === 0 && [...paths].some((path) => listed.stdout.includes(`${path} --serve ${session}`))
 }
+
 /**
  * Ends a deaf runtime: only the process the endpoint names, only where it is this session's runtime of this entry, SIGTERM
  * and then SIGKILL. Answers whether it is gone, so its lock is free for a fresh one.
@@ -233,27 +258,42 @@ export async function endDeaf(endpoint: Endpoint, entry: string, session: string
 
   return false
 }
+
 /** Since when a refusing service has refused: since it said it was closing, or since `seen`, the first refusal its client saw. */
 const deafSince = (endpoint: Endpoint, seen: number) => (typeof endpoint.closing === "number" ? Math.min(endpoint.closing, seen) : seen)
+
+export type WakeOptions = {
+  command?: string
+  cwd?: string
+}
 
 /**
  * Starts the root's runtime entry for a session, detached, logging to the session's state directory; it owns that directory
  * from then on. It runs in the directory the session runs in, as recorded, whoever wakes it and from wherever; before any
  * record, or when the recorded one is gone, in the waker's.
  */
-export function wakeService(dir: string, entry: string | URL, session: string, env: NodeJS.ProcessEnv = process.env): ChildProcess {
+export function wakeService(
+  dir: string,
+  entry: string | URL,
+  session: string,
+  env: NodeJS.ProcessEnv = process.env,
+  options: WakeOptions = {}
+): ChildProcess {
   ownState(dir)
 
   const log = openSync(logFile(dir), "a", 0o600)
   const recorded = sessionCwd(dir)
+  const entryPath = typeof entry === "string" ? entry : fileURLToPath(entry)
+  const serveArgs = [entryPath, "--serve", session, ...(options.command ? [options.command] : [])]
+  const cwd = options.cwd && existsSync(options.cwd) ? options.cwd : recorded && existsSync(recorded) ? recorded : process.cwd()
 
   try {
     // Never under bun's hot reload: the runtime takes changed code by starting again, as its mode says (runtime.ts).
-    const child = spawn(...apart(process.execPath, [typeof entry === "string" ? entry : fileURLToPath(entry), "--serve", session], env), {
+    const child = spawn(...apart(process.execPath, serveArgs, env), {
       detached: true,
       stdio: ["ignore", "ignore", log],
       env,
-      cwd: recorded && existsSync(recorded) ? recorded : process.cwd(),
+      cwd,
     })
 
     child.on("error", (error) => appendFileSync(logFile(dir), `${error.message}\n`))
@@ -268,13 +308,9 @@ export function wakeService(dir: string, entry: string | URL, session: string, e
 /** A request of the service; `id` names a call, as CALL_ID_HEADER carries it. */
 export type Request = { method?: string; actor?: string; id?: string; body?: string; accept?: string; signal?: AbortSignal }
 
-/** Why a runtime the environment refused gave up: the last line it logged, without the time it begins with. */
-const deniedReason = (dir: string): string => {
-  try {
-    return (readFileSync(logFile(dir), "utf8").trim().split("\n").at(-1) ?? "").replace(/^\d{4}-\d\d-\d\dT\S+Z /, "")
-  } catch {
-    return ""
-  }
+export type ServiceClientOptions = WakeOptions & {
+  name?: string
+  onReplaced?: () => void
 }
 
 export const logSize = (dir: string) => {
@@ -284,6 +320,7 @@ export const logSize = (dir: string) => {
     return 0
   }
 }
+
 /** What a runtime that did not start logged after `offset`, as bun says why code does not load: the file and the error, its last lines. */
 const saidSince = (dir: string, offset: number): string => {
   try {
@@ -293,100 +330,162 @@ const saidSince = (dir: string, offset: number): string => {
   }
 }
 
+const unreachableError = (dir: string) =>
+  new Error(
+    `cannot listen on or reach this machine’s runtime; allow resident processes and loopback listening and connections (under a sandbox, in the harness settings); see ${logFile(dir)}`
+  )
+
 /** A client of a session's service: finds it or wakes it with `entry`, then requests. */
-export function serviceClient(dir: string, session: string, entry: string | URL, env?: NodeJS.ProcessEnv) {
+export function serviceClient(
+  dir: string,
+  session: string,
+  entry: string | URL,
+  env?: NodeJS.ProcessEnv,
+  options: ServiceClientOptions = {}
+) {
   const path = typeof entry === "string" ? entry : fileURLToPath(entry)
+  const label = options.name ? `${options.name}'s` : "the"
   // A deaf runtime is ended once by this client; a second one that is deaf too is not for it to fix.
   let replaced = false
+  let told = false
+  let lastEndpoint: Endpoint | undefined
+
   const ready = async (signal?: AbortSignal): Promise<Endpoint> => {
-    let bounded = AbortSignal.any([AbortSignal.timeout(STARTUP_MS), ...(signal ? [signal] : [])])
+    const existing = await probeService(dir, signal)
+
+    if (existing?.up) {
+      lastEndpoint = existing.endpoint
+
+      return existing.endpoint
+    }
+
+    let until = Date.now() + STARTUP_MS
     let child: ChildProcess | undefined
-    let nextLaunch = 0
+    let woken = 0
     let logged = 0
-    let refusing: { token: string; seen: number } | undefined
+    let refusing: { endpoint: Endpoint; seen: number } | undefined = existing?.refused
+      ? { endpoint: existing.endpoint, seen: Date.now() }
+      : undefined
+    let failed: Error | undefined
+
+    const launch = () => {
+      logged = logSize(dir)
+      const spawned = wakeService(dir, entry, session, env, options)
+
+      spawned.on("error", (error) => {
+        failed = error
+      })
+      woken = Date.now()
+
+      return spawned
+    }
+
+    if (!refusing) child = launch()
 
     try {
-      while (!bounded.aborted) {
-        const found = await probeService(dir, bounded)
+      while (!signal?.aborted && Date.now() < until && !failed) {
+        await sleep(50, undefined, signal ? { signal } : undefined)
 
-        if (found?.up) return found.endpoint
+        const found = await probeService(dir, signal)
+
+        if (found?.up) {
+          lastEndpoint = found.endpoint
+          if (replaced && !told) {
+            told = true
+            options.onReplaced?.()
+          }
+
+          return found.endpoint
+        }
         // Alive with nothing at its port: it closes, which ends within CLOSE_MS, or its door is gone, which never ends.
         if (found?.refused) {
           const { endpoint } = found
+          const seen = refusing?.endpoint.token === endpoint.token ? refusing.seen : Date.now()
 
-          if (refusing?.token !== endpoint.token) {
-            refusing = { token: endpoint.token, seen: Date.now() }
-            bounded = AbortSignal.any([AbortSignal.timeout(DEAF_MS + STARTUP_MS), ...(signal ? [signal] : [])])
-          }
-          if (Date.now() - deafSince(endpoint, refusing.seen) < DEAF_MS) {
-            await sleep(50, undefined, { signal: bounded })
+          refusing = { endpoint, seen }
+          const since = deafSince(endpoint, seen)
+
+          if (Date.now() - since < DEAF_MS) {
+            until = Math.max(until, since + DEAF_MS + 1000)
             continue
           }
-          if (replaced || !(await endDeaf(endpoint, path, session))) throw new Error(`its runtime, process ${endpoint.pid}, does not answer at 127.0.0.1:${endpoint.port}`)
+          if (replaced || !(await endDeaf(endpoint, path, session))) throw unreachableError(dir)
           replaced = true
           refusing = undefined
-          bounded = AbortSignal.any([AbortSignal.timeout(STARTUP_MS), ...(signal ? [signal] : [])])
           appendFileSync(logFile(dir), `${new Date().toISOString()} its runtime, process ${endpoint.pid}, had stopped answering and was ended; a fresh one takes the state\n`)
+          child = launch()
+          until = Date.now() + STARTUP_MS
           continue
         }
         refusing = undefined
-        if (child?.exitCode === DENIED_EXIT) throw new Denied(deniedReason(dir) || "the environment refuses what its runtime requires")
-        if (child && !child.pid) throw new Denied("the environment refuses starting its runtime as a process of its own")
-        if (child && (child.signalCode !== null || (child.exitCode !== null && child.exitCode !== 0)))
-          throw new Error(`the runtime failed to start${saidSince(dir, logged).replace(/^(?=.)/, ": ")}`)
-        if ((!child || child.exitCode !== null) && Date.now() >= nextLaunch) {
-          logged = logSize(dir)
-          child = wakeService(dir, entry, session, env)
-          nextLaunch = Date.now() + 250
+        if (!child) {
+          child = launch()
+          continue
         }
-        await sleep(50, undefined, { signal: bounded })
+        if (child.exitCode === null && child.signalCode === null) continue
+        // Ended without serving. With 0, the runtime before it was still letting go of the session; with anything else it failed.
+        if (child.exitCode !== 0) {
+          const said = saidSince(dir, logged)
+
+          if (child.exitCode !== DENIED_EXIT && said) throw new Error(`${label} runtime did not start; it said:\n${said}`)
+          throw unreachableError(dir)
+        }
+        if (Date.now() - woken >= 250) child = launch()
       }
-      throw bounded.reason
+      throw unreachableError(dir)
     } catch (error) {
       const refused = deniedState(error, dir)
 
       if (refused instanceof Denied) throw refused
-      throw new Error(`The runtime did not become ready: ${error instanceof Error ? error.message : String(error)}. See ${logFile(dir)}`)
+      throw error
     }
   }
 
   return {
     ready,
-    async request(path: string, init: Request = {}): Promise<Response> {
-      const signal = AbortSignal.any([AbortSignal.timeout(REQUEST_MS), ...(init.signal ? [init.signal] : [])])
+    endpoint: () => lastEndpoint,
+    async request(url: string, init: Request = {}): Promise<Response> {
+      const method = init.method ?? "GET"
+      const until = Date.now() + REQUEST_MS
 
-      while (!signal.aborted) {
-        const endpoint = await ready(signal)
+      for (;;) {
+        const endpoint = lastEndpoint ?? (await ready(init.signal))
         let response: Response
 
         try {
-          response = await fetch(`http://127.0.0.1:${endpoint.port}${path}`, {
-            method: init.method ?? "GET",
-            body: init.body,
-            signal,
+          response = await fetch(`http://127.0.0.1:${endpoint.port}${url}`, {
+            method,
+            ...(init.body !== undefined && { body: init.body }),
+            ...(init.signal && { signal: init.signal }),
             headers: {
               accept: init.accept ?? "application/json",
               "content-type": "application/json",
               [SERVICE_HEADER]: endpoint.token,
               ...(init.actor && { [ACTOR_HEADER]: init.actor }),
-              ...(init.id && { [CALL_ID_HEADER]: init.id }),
+              ...(init.id && method === "POST" && { [CALL_ID_HEADER]: init.id }),
             },
           })
         } catch (error) {
-          // A refused connection carried nothing: the service is between an old port closing and a new one listening.
           if (failedWith(error, "EPERM")) throw new Denied(LOOPBACK_REFUSED)
-          if (failedWith(error, "ECONNREFUSED")) {
-            await sleep(50, undefined, { signal })
-            continue
+          // A refused connection carried nothing: the service is between an old port closing and a new one listening.
+          // A GET can always be retried; a cut-off POST may have been done.
+          if (method !== "GET" && !failedWith(error, "ECONNREFUSED")) {
+            throw new Error(
+              `the call's outcome is unknown: its runtime ended before answering; read before retrying (${error instanceof Error ? error.message : String(error)})`
+            )
           }
-          throw new Error(`Request outcome is uncertain; read state before retrying. ${error instanceof Error ? error.message : String(error)}`)
+          if (Date.now() >= until || init.signal?.aborted) throw error
+          lastEndpoint = undefined
+          await ready(init.signal)
+          continue
         }
-        if (!response.headers.has(STALE_HEADER)) return response
+        if (!response.headers.has(STALE_HEADER) || Date.now() >= until) return response
         // It gave way to a new one, having done nothing: asked again, of that one.
         await response.body?.cancel()
-        await sleep(50, undefined, { signal })
+        await sleep(50)
+        lastEndpoint = undefined
+        await ready(init.signal)
       }
-      throw signal.reason
     },
   }
 }

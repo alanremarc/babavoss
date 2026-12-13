@@ -1,9 +1,7 @@
-// The standalone client and root door, exercised with isolated machine, bin and state directories: the program door.
-import { spawnSync } from "node:child_process"
-import { readFileSync, writeFileSync, statSync } from "node:fs"
-import { join } from "node:path"
+// The session board client and root door, exercised with isolated machine and state directories: the program door.
 import { afterEach, describe, expect, it } from "bun:test"
-import { ACTOR_HEADER, CALL_ID_HEADER, DEAF_MS, ENDPOINT_FILE, SERVICE_HEADER, shaped, summed, under, VERSION } from "../../framework/core/bv/bv.ts"
+import { join } from "node:path"
+import { ACTOR_HEADER, CALL_ID_HEADER, DEAF_MS, ENDPOINT_FILE, SERVICE_HEADER, shaped, summed, under } from "../../framework/core/bv/bv.ts"
 import { ACTOR_HEADER as actorHeader, CALL_ID_HEADER as callIdHeader, DEAF_MS as deafMs, SERVICE_HEADER as serviceHeader, endpointFile } from "../../framework/core/runtime/service.ts"
 import { client, setup, cleanup } from "../support/word.ts"
 
@@ -90,6 +88,42 @@ describe("the program door", () => {
     expect(answer.out).toStartWith("refused: / add: A note needs text\n2 calls done, 1 refused\n")
     expect(answer.out).not.toContain("ended the program")
   })
+  it("omits undefined args, rejects null args, and updates tracked gen on 409 stale refusal so retry succeeds", async () => {
+    const s = setup()
+
+    s.open()
+
+    // Undefined args are omitted rather than stringified to "undefined"; null args throw TypeError.
+    const undef = s.run(["-e", 'await call("/", "add", { text: "clean", ignored: undefined })'])
+
+    expect(undef.status, undef.err).toBe(0)
+    expect(s.run(["/notes"]).out).toContain("clean")
+
+    const nul = s.run(["-e", 'await call("/", "add", { text: null })'])
+
+    expect(nul.status).toBe(1)
+    expect(nul.err).toContain("cannot be null")
+
+    // Person bumps gen behind the program's back; catching the 409 updates tracked gen so the retry succeeds!
+    const e = s.endpoint()
+
+    await fetch(`http://127.0.0.1:${e.port}/`, {
+      method: "POST",
+      headers: { accept: "application/json", [SERVICE_HEADER]: e.token },
+      body: JSON.stringify({ handle: "add", args: { text: "from-person" } }),
+    })
+
+    const retried = s.run(
+      ["--gen", "2", "-e", "-"],
+      client,
+      `try { await call("/", "add", { text: "stale" }) } catch {}
+await call("/", "add", { text: "retried" })`
+    )
+
+    expect(retried.status, retried.err).toBe(0)
+    expect(retried.out).toContain("1 call done, 1 refused")
+    expect(s.run(["/notes"]).out).toContain("retried")
+  })
   it("refuses a program that came as more than one word, saying why, and runs one that came as one", () => {
     const s = setup()
 
@@ -110,57 +144,13 @@ it("opens with the page and the command, and of the command's words only what th
   expect(out).toMatch(/^page: http:\/\/127\.0\.0\.1:\d+  a new address\ncommand: demo; demo wait \[SECONDS\] waits for the person, then tells what changed\n/)
   expect(out).not.toContain("help")
 })
-it("door installs bv", () => {
-  const s = setup()
-
-  // Put in place without a word of it: the answer names the command to call.
-  expect(s.open().out).not.toContain("is now a command")
-  expect(statSync(join(s.bin, "bv")).mode & 0o111).toBeTruthy()
-})
-it("installed bv runs as an extensionless command", () => {
-  const s = setup()
-
-  s.open()
-
-  const result = spawnSync(join(s.bin, "bv"), ["/"], { env: s.env, encoding: "utf8" })
-
-  expect(result.status, result.stderr).toBe(0)
-  expect(result.stdout).toContain("notes.count: 0")
-})
-it("door replaces an older bv", () => {
-  const s = setup()
-
-  writeFileSync(join(s.bin, "bv"), "export const VERSION = 0")
-  s.open()
-  expect(readFileSync(join(s.bin, "bv"), "utf8")).toContain(`export const VERSION = ${VERSION}`)
-})
-it("door leaves a current bv", () => {
-  const s = setup()
-  const text = `export const VERSION = ${VERSION}\n// preserved`
-
-  writeFileSync(join(s.bin, "bv"), text)
-  s.open()
-  expect(readFileSync(join(s.bin, "bv"), "utf8")).toBe(text)
-})
-it("door works when bin cannot be written", () => {
-  const s = setup()
-
-  s.env.BABAVOSS_BIN = join(s.root, "missing/bin")
-
-  const answer = s.open()
-
-  expect(answer.status, answer.err).toBe(0)
-  expect(answer.out).toContain("cannot put bv beside bun")
-  expect(answer.out).toContain("allow writing there (under a sandbox, in the harness settings)")
-  expect(answer.out).toContain(`command: bun '${s.entry}'`)
-})
 it("door takes a request", () => {
   const s = setup()
 
   expect(s.run(["--gen", "1", "/", "add", "text=door"], s.entry).status).toBe(0)
   expect(s.run(["/notes"]).out).toContain("door")
 })
-it("duplicates the framework's constants exactly", () => {
+it("shares the framework's constants directly", () => {
   expect(SERVICE_HEADER).toBe(serviceHeader)
   expect(ACTOR_HEADER).toBe(actorHeader)
   expect(DEAF_MS).toBe(deafMs)

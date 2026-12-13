@@ -1,27 +1,20 @@
 #!/usr/bin/env bun
 // baba, the evergreen CLI & shell host: opens discovered skill surfaces or any surface path in the active chat session,
-// scaffolds new UI-capable skills (`baba new NAME [--global]`), starts the session shell, and operates the session board.
-import { existsSync } from "node:fs"
-import { homedir } from "node:os"
-import { dirname, join, resolve } from "node:path"
+// scaffolds new UI-capable skills (`baba new`), installs the bundled baba skill (`baba skill`) and remote/local skills
+// (`baba add`), starts the session shell, and operates the session board.
+import { cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs"
+import { homedir, tmpdir } from "node:os"
+import { basename, dirname, join, relative, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
-import { bv } from "../framework/core/bv/bv.ts"
-import { findProject } from "../framework/core/manifest.ts"
-import { NAME, RESERVED, STATE_DIR } from "../framework/core/provision.ts"
+import { BABA_GUIDE, bv, resolveSessionId, validateSessionId } from "../framework/core/bv/bv.ts"
+import { discoverSkillSurfaces, findProject } from "../framework/core/manifest.ts"
+import { NAME, RESERVED } from "../framework/core/provision.ts"
 import { agentNameOf } from "../framework/core/session.ts"
 import { REPOSITORY, VERSION } from "../framework/core/update.ts"
-import { createCleanSurface } from "../framework/shell/src/scaffold.ts"
+import { createCleanSurface } from "../framework/host/src/scaffold.ts"
 
-const USAGE = `baba open <name-or-path> [--session ID]
-                          open a discovered skill surface by name, or any surface/skill directory by path
-baba new NAME [--global] [--from SPEC]
-                          scaffold a skill with a live surface in .agents/skills/NAME (or ~/.agents/skills/NAME)
-baba start [--session ID] start the session shell (uses the harness session or --session by-hand)
-baba [--gen N] PATH [HANDLE arg=val…]
-                          read a view or call an action on the session board (also: wait, sleep, restart, follow, -e, help)`
-const BOARD_VERBS = new Set(["wait", "sleep", "close", "restart", "follow", "help"])
-const isBoard = (arg: string | undefined) =>
-  arg !== undefined && (arg.startsWith("/") || arg === "-e" || arg === "--gen" || arg === "--session" || BOARD_VERBS.has(arg))
+const BOARD_VERBS = new Set(["wait", "sleep", "close", "restart", "follow"])
+const isBoard = (arg: string | undefined) => arg !== undefined && (arg.startsWith("/") || arg === "-e" || arg === "--gen" || BOARD_VERBS.has(arg))
 
 class Refusal extends Error {}
 
@@ -29,22 +22,38 @@ const refuse = (message: string): never => {
   throw new Refusal(message)
 }
 
-const ROOT = fileURLToPath(new URL("../framework/shell/scripts/open.ts", import.meta.url))
+const ROOT = fileURLToPath(new URL("../framework/host/scripts/open.ts", import.meta.url))
+const BUNDLED_SKILL = fileURLToPath(new URL("../skill", import.meta.url))
 const BY_HAND = "by-hand"
 
-const hasBabavossAncestor = (fromDir: string): boolean => {
-  for (let cursor = resolve(fromDir); ; cursor = dirname(cursor)) {
-    if (existsSync(join(cursor, "node_modules", "babavoss"))) return true
-    if (cursor === dirname(cursor)) return false
+const isExplicitPath = (raw: string): boolean =>
+  raw === "." || raw === ".." || raw.startsWith("/") || raw.startsWith("./") || raw.startsWith("../") || raw.startsWith("~/") || raw.includes("/")
+
+/** Extracts `--session ID` from anywhere in `argv` before `-e`, returning the explicit ID and remaining args. */
+function extractSession(argv: string[]): { explicitSession?: string; rest: string[] } {
+  const rest = [...argv]
+  const evalIdx = rest.indexOf("-e")
+  const sIdx = rest.indexOf("--session")
+
+  if (sIdx < 0 || (evalIdx >= 0 && sIdx > evalIdx)) return { rest }
+  if (sIdx + 1 >= rest.length || !rest[sIdx + 1]) refuse("--session requires ID")
+
+  const [, id] = rest.splice(sIdx, 2)
+
+  try {
+    return { explicitSession: validateSessionId(id!), rest }
+  } catch (error) {
+    throw new Refusal(error instanceof Error ? error.message : String(error))
   }
 }
 
-const isPathTarget = (raw: string): boolean => {
-  if (raw === "." || raw === ".." || raw.startsWith("/") || raw.startsWith("./") || raw.startsWith("../") || raw.startsWith("~/") || raw.includes("/")) {
-    return true
+/** Resolves the session for `open` / `start`: rejects conflicting harness env vars, defaults to `by-hand` if none. */
+function resolveStartSession(explicitSession?: string): string {
+  try {
+    return resolveSessionId(explicitSession) ?? BY_HAND
+  } catch (error) {
+    throw new Refusal(error instanceof Error ? error.message : String(error))
   }
-
-  return existsSync(resolve(process.cwd(), raw))
 }
 
 function create(args: string[]) {
@@ -55,7 +64,7 @@ function create(args: string[]) {
   if (isGlobal) remaining.splice(globalIdx, 1)
 
   const fromIdx = remaining.indexOf("--from")
-  const from = fromIdx >= 0 ? (remaining.splice(fromIdx, 2)[1] ?? refuse(USAGE)) : undefined
+  const from = fromIdx >= 0 ? (remaining.splice(fromIdx, 2)[1] ?? refuse("baba new NAME [--global] [--from SPEC]")) : undefined
   const [name] = remaining
 
   if (!name || remaining.length > 1 || !NAME.test(name) || RESERVED.includes(name)) {
@@ -63,21 +72,201 @@ function create(args: string[]) {
   }
 
   const projectRoot = findProject(process.cwd()).root
-  const needsDep = from !== undefined || isGlobal || !hasBabavossAncestor(projectRoot)
-  const babavossSpec = from ?? (needsDep ? `github:${REPOSITORY}#v${VERSION}` : undefined)
+  const babavossSpec = from ?? `github:${REPOSITORY}#v${VERSION}`
   const created = createCleanSurface(projectRoot, name, {
     global: isGlobal,
-    ...(babavossSpec && { babavossSpec }),
+    babavossSpec,
   })
 
   console.log(`made ${created.skillDir}\nopen with: baba open ${name}`)
 }
 
-const session = () => (process.env.CLAUDE_CODE_SESSION_ID || process.env.CODEX_THREAD_ID || process.env.ANTIGRAVITY_CONVERSATION_ID ? [] : ["--session", BY_HAND])
+function installBundledSkill(args: string[]) {
+  let isProject = false
+  let wantClaude = false
+
+  for (const arg of args) {
+    if (arg === "--project") isProject = true
+    else if (arg === "--claude") wantClaude = true
+    else refuse(`unknown option for baba skill: ${arg}\nusage: baba skill [--project] [--claude]`)
+  }
+  if (!existsSync(join(BUNDLED_SKILL, "SKILL.md"))) {
+    throw new Error(`bundled baba skill not found at ${BUNDLED_SKILL}`)
+  }
+
+  const baseRoot = isProject ? findProject(process.cwd()).root : homedir()
+  const agentsSkills = join(baseRoot, ".agents", "skills")
+  const dest = join(agentsSkills, "baba")
+
+  mkdirSync(agentsSkills, { recursive: true })
+  rmSync(dest, { recursive: true, force: true })
+  cpSync(BUNDLED_SKILL, dest, { recursive: true })
+
+  const installed = [dest]
+  const claudeRoot = join(baseRoot, ".claude")
+
+  if (wantClaude || existsSync(claudeRoot)) {
+    const claudeSkills = join(claudeRoot, "skills")
+    const claudeDest = join(claudeSkills, "baba")
+
+    mkdirSync(claudeSkills, { recursive: true })
+    try {
+      if (lstatSync(claudeDest, { throwIfNoEntry: false })) rmSync(claudeDest, { recursive: true, force: true })
+    } catch {}
+    try {
+      symlinkSync(relative(claudeSkills, dest), claudeDest)
+    } catch {
+      cpSync(dest, claudeDest, { recursive: true })
+    }
+    installed.push(claudeDest)
+  }
+
+  console.log(`installed baba skill:\n${installed.map((p) => `  ${p}`).join("\n")}`)
+}
+
+const copySkillDir = (src: string, dest: string) => {
+  mkdirSync(dirname(dest), { recursive: true })
+  rmSync(dest, { recursive: true, force: true })
+  cpSync(src, dest, {
+    recursive: true,
+    filter: (entry) => {
+      const base = basename(entry)
+
+      return base !== "node_modules" && base !== ".git"
+    },
+  })
+}
+
+async function fetchGithubDir(owner: string, repo: string, subpath: string | undefined, workDir: string): Promise<string> {
+  const url = `https://github.com/${owner}/${repo}/archive/HEAD.tar.gz`
+  const response = await fetch(url, { redirect: "follow", signal: AbortSignal.timeout(30_000) })
+
+  if (!response.ok) throw new Error(`failed to fetch ${owner}/${repo} from GitHub (HTTP ${response.status})`)
+
+  const archive = join(workDir, "repo.tar.gz")
+  const extracted = join(workDir, "extracted")
+
+  mkdirSync(extracted, { recursive: true })
+  writeFileSync(archive, new Uint8Array(await response.arrayBuffer()))
+
+  const untar = Bun.spawnSync(["tar", "-xzf", archive, "-C", extracted], { stdio: ["ignore", "pipe", "pipe"] })
+
+  if (untar.exitCode !== 0) throw new Error(`failed to extract archive from ${owner}/${repo}: ${untar.stderr.toString().trim()}`)
+
+  const roots = readdirSync(extracted).filter((entry) => statSync(join(extracted, entry)).isDirectory())
+
+  if (!roots.length) throw new Error(`empty archive from ${owner}/${repo}`)
+
+  const repoRoot = join(extracted, roots[0]!)
+
+  return subpath ? join(repoRoot, subpath) : repoRoot
+}
+
+async function addSkill(args: string[]) {
+  let isGlobal = false
+  let noInstall = false
+  let fromDir: string | undefined
+  const positional: string[] = []
+
+  for (let i = 0; i < args.length; i++) {
+    const arg = args[i]!
+
+    if (arg === "--global") isGlobal = true
+    else if (arg === "--no-install") noInstall = true
+    else if (arg === "--from") {
+      const next = args[++i]
+
+      if (!next) refuse("--from requires a local directory")
+      fromDir = next
+    } else if (arg.startsWith("-")) {
+      refuse(`unknown option for baba add: ${arg}\nusage: baba add <name-or-repo> [--global] [--no-install] [--from DIR]`)
+    } else {
+      positional.push(arg)
+    }
+  }
+
+  const target = positional[0]
+
+  if (positional.length > 1 || (!target && !fromDir)) {
+    refuse("usage: baba add <name-or-repo> [--global] [--no-install] [--from DIR]")
+  }
+
+  let tempDir: string | undefined
+
+  try {
+    let sourceDir: string
+    let skillName: string
+
+    if (fromDir !== undefined) {
+      const resolvedFrom = resolve(process.cwd(), fromDir.startsWith("~/") ? join(homedir(), fromDir.slice(2)) : fromDir)
+
+      if (!existsSync(resolvedFrom) || !statSync(resolvedFrom).isDirectory()) {
+        throw new Refusal(`skill source directory not found: ${fromDir}`)
+      }
+      if (target && existsSync(join(resolvedFrom, "skills", target))) {
+        sourceDir = join(resolvedFrom, "skills", target)
+        skillName = target
+      } else if (target && existsSync(join(resolvedFrom, target))) {
+        sourceDir = join(resolvedFrom, target)
+        skillName = target
+      } else {
+        sourceDir = resolvedFrom
+        skillName = target ?? basename(resolvedFrom)
+      }
+    } else {
+      const raw = target!.replace(/^(?:github:|https?:\/\/github\.com\/)/i, "").replace(/\/+$/, "")
+
+      tempDir = mkdtempSync(join(tmpdir(), "baba-add-"))
+      if (NAME.test(raw)) {
+        const [owner, repo] = REPOSITORY.split("/")
+
+        skillName = raw
+        sourceDir = await fetchGithubDir(owner!, repo!, `skills/${raw}`, tempDir)
+      } else {
+        const parts = raw.split("/").filter(Boolean)
+
+        if (parts.length < 2) refuse(`invalid skill specifier "${target}": use a skill name (e.g. canvas) or owner/repo[/subpath]`)
+
+        const [owner, repo, ...sub] = parts
+        const subpath = sub.length ? sub.join("/") : undefined
+
+        sourceDir = await fetchGithubDir(owner!, repo!, subpath, tempDir)
+        skillName = (sub.at(-1) ?? repo!).toLowerCase()
+      }
+    }
+
+    if (!NAME.test(skillName) || RESERVED.includes(skillName)) {
+      throw new Refusal(`a skill's name must be lowercase kebab-case and not ${RESERVED.join(" or ")}: got "${skillName}"`)
+    }
+    if (!existsSync(sourceDir) || !statSync(sourceDir).isDirectory()) {
+      throw new Error(`skill "${skillName}" was not found at ${sourceDir}`)
+    }
+    if (!existsSync(join(sourceDir, "SKILL.md")) && !existsSync(join(sourceDir, "surface"))) {
+      throw new Error(`directory at ${sourceDir} has neither SKILL.md nor surface/`)
+    }
+
+    const baseRoot = isGlobal ? homedir() : findProject(process.cwd()).root
+    const dest = join(baseRoot, ".agents", "skills", skillName)
+
+    copySkillDir(sourceDir, dest)
+
+    const surfaceDir = join(dest, "surface")
+
+    if (!noInstall && existsSync(join(surfaceDir, "package.json"))) {
+      const installed = Bun.spawnSync([process.execPath, "install"], { cwd: surfaceDir, stdio: ["inherit", "inherit", "inherit"] })
+
+      if (installed.exitCode !== 0) throw new Error(`bun install failed in ${surfaceDir}`)
+    }
+
+    console.log(`installed ${skillName} to ${dest}\nopen with: baba open ${skillName}`)
+  } finally {
+    if (tempDir) rmSync(tempDir, { recursive: true, force: true })
+  }
+}
 
 function boardEnv(): { command: string } {
   process.env.BABAVOSS_OPEN_ENTRY ??= ROOT
-  process.env.BABAVOSS_HOME ??= join(homedir(), ".baba", STATE_DIR)
+  process.env.BABAVOSS_HOME ??= join(homedir(), ".baba")
   process.env.BABAVOSS_COMMAND ??= "baba"
 
   return { command: "baba" }
@@ -90,42 +279,53 @@ process.stdout.on("error", (error: NodeJS.ErrnoException) => {
 
 try {
   const argv = process.argv.slice(2)
-  const [command, ...args] = argv
+  const { explicitSession, rest } = extractSession(argv)
+  const [command, ...args] = rest
 
-  if (command === "new") create(args)
-  else if (command === "open") {
-    const rest = [...args]
-    const sIdx = rest.indexOf("--session")
-    const sessionFlags = sIdx >= 0 ? rest.splice(sIdx, 2) : session()
+  if (!command || command === "help" || command === "--help" || command === "-h") {
+    console.log(BABA_GUIDE)
+  } else if (command === "--version" || command === "-v") {
+    console.log(VERSION)
+  } else if (command === "new") {
+    create(args)
+  } else if (command === "skill") {
+    installBundledSkill(args)
+  } else if (command === "add") {
+    await addSkill(args)
+  } else if (command === "open") {
+    const [target] = args
 
-    if (sIdx >= 0 && sessionFlags.length < 2) throw new Refusal("--session requires ID")
+    if (!target || args.length > 1) throw new Refusal("usage: baba open <name-or-path> [--session ID]")
 
-    const [target] = rest
-
-    if (!target || rest.length > 1) throw new Refusal(USAGE)
-
+    const activeSession = resolveStartSession(explicitSession)
+    const sessionFlags = ["--session", activeSession]
     const { command: cmd } = boardEnv()
-    const activeSession =
-      sIdx >= 0
-        ? sessionFlags[1]!
-        : process.env.CLAUDE_CODE_SESSION_ID || process.env.CODEX_THREAD_ID || process.env.ANTIGRAVITY_CONVERSATION_ID || BY_HAND
     const expanded = target.startsWith("~/") ? join(homedir(), target.slice(2)) : target
-    const boardArgs = isPathTarget(target)
+    const projectRoot = findProject(process.cwd()).root
+    const treatAsPath =
+      isExplicitPath(target) ||
+      (!discoverSkillSurfaces(projectRoot).some((s) => s.name === target) && existsSync(resolve(process.cwd(), target)))
+    const boardArgs = treatAsPath
       ? [...sessionFlags, "/", "open_path", `path=${resolve(process.cwd(), expanded)}`]
       : [...sessionFlags, "/", "open", `surface=${target}`]
 
     console.log(`agent: ${agentNameOf(activeSession)}`)
     process.exitCode = await bv(boardArgs, "baba", cmd)
   } else if (command === "start") {
+    const activeSession = resolveStartSession(explicitSession)
+
     process.exitCode =
-      Bun.spawnSync([process.execPath, ROOT, ...(args.includes("--session") ? [] : session()), ...args], {
+      Bun.spawnSync([process.execPath, ROOT, "--session", activeSession, ...args], {
         stdio: ["inherit", "inherit", "inherit"],
       }).exitCode ?? 1
   } else if (isBoard(command)) {
     const { command: cmd } = boardEnv()
+    const boardArgs = explicitSession !== undefined ? ["--session", explicitSession, ...rest] : rest
 
-    process.exitCode = await bv(argv, "baba", cmd)
-  } else throw new Refusal(USAGE)
+    process.exitCode = await bv(boardArgs, "baba", cmd)
+  } else {
+    throw new Refusal(`unknown command: ${command}\n\n${BABA_GUIDE}`)
+  }
 } catch (error) {
   console.error(error instanceof Error ? error.message : String(error))
   process.exit(error instanceof Refusal ? 2 : 1)

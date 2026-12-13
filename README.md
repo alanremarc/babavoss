@@ -1,50 +1,52 @@
 # Baba Voss
 
-Give Agent Skills a live, stateful UI surface you share with your agent.
+**Live UI for Agent Skills.** Give any skill a shared browser tab beside your chat — you shape things directly, and your agent picks up your changes on the next turn.
 
-```text
-           agent ◄───── state ─────► skill/surface/ (isolated process)
-             ▲                          │ ui (iframe)
-   ┌─────────┴─────────┐      ┌─────────▼─────────┐
-   │ chat: the input   │      │ page: the face    │
-   └─────────▲─────────┘      └─────────┬─────────┘
-             │ ask                      │ see & steer
-             └────────── you ───────────┘
-```
+![Without baba you describe a visual change in a long chat message; with baba you click it](site/point.svg)
 
-## How it works
+![Your agent reads the carousel as text; you use the same carousel as UI](site/faces.svg)
 
-Each UI-capable skill carries a standalone `surface/` Bun package beside its `SKILL.md` (in `<project>/.agents/skills/<name>/`, `<project>/.claude/skills/<name>/`, or machine-global under `~/.agents/skills/<name>/` and `~/.claude/skills/<name>/`).
+![You edit between your agent's turns; it sees your changes on the next one](site/turns.svg)
 
-There is **zero project boilerplate and zero hooks**:
-- Run `bunx babavoss` (or install globally via `bun add -g babavoss` for `baba`).
-- When you ask your agent for a task that uses a skill with a surface, the agent runs `baba open <name>` (or `baba open <path>`), waking one per-session shell runtime and opening the live shared tab.
-- Both you and the agent act on the same state; unlocked calls piggyback net diffs of anything you changed, and optional `--gen N` guards destructive or overwrite edits against stale state.
-- All runtime state lives in `~/.baba/` so every repository stays git-clean.
+[babavoss.org](https://babavoss.org)
 
-## Getting started
+Instead of describing visual edits in paragraphs or tossing away static HTML previews your agent can't see you touch, Baba Voss gives your agent a local browser tab over the same state. Clicking or dragging never triggers surprise agent turns — when you reply in chat, your agent reads exactly what you changed and builds on it. Need a new view or control? Ask in chat and your agent grows the tool without losing your work.
 
-You need [Bun](https://bun.sh) 1.4 or later.
+## Who this is for
 
-```sh
-# Install the CLI globally (or run via `bunx babavoss`)
-bun add -g babavoss
+- **Use it if** you already work in Claude Code, Codex, or Antigravity and hit tasks where linear chat is the bottleneck — diagrams, side-by-side comparisons, timelines, parameter tuning, or multi-item triage where clicking is 10× faster than explaining.
+- **Skip it if** plain chat and file edits already cover everything you need.
 
-# Scaffold a new skill with a minimal live surface in .agents/skills/my-tool/
-baba new my-tool
+## Install
 
-# Open a discovered skill surface (or any local surface directory) in this chat session
-baba open my-tool
-```
+Requires [Bun](https://bun.sh) 1.4+ on macOS or Linux. Works with Claude Code, Codex, Antigravity, and any [Agent Skills](https://agentskills.io) harness.
 
-Or copy this to your agent:
+Paste this to your agent:
 
 ```text
 Install babavoss: read https://babavoss.org/llms.txt and follow it.
 ```
 
-## Status
+<details>
+<summary>Or run the two commands yourself</summary>
 
-Active development. See [docs/DESIGN.md](docs/DESIGN.md) for the architecture.
+```sh
+bun add -g github:alanremarc/babavoss
+baba skill
+```
 
-License: Apache 2.0.
+</details>
+
+Optional skills you can ask your agent to add on demand:
+- **`canvas`** — spatial boards for diagrams, diffs, and visual explanations.
+- **`files`** — read-only code, Markdown, SVG, and image viewer beside your chat.
+
+## Properties that matter
+
+- **Local and git-clean:** Runs on `127.0.0.1`. No cloud, no repo config files, no hooks; temporary state lives under `~/.baba/`.
+- **Reusable:** Every UI lives inside a standard Agent Skill folder, so a tool your agent builds once works across future sessions and repos.
+- **Sleeps automatically:** Pauses when you close the tab and wakes with your state intact the next time you ask.
+
+---
+
+[Demo](https://babavoss.org) · [Agent manual & SDK](skill/SKILL.md) · [Architecture](docs/DESIGN.md) · [Changelog](CHANGELOG.md) · Apache 2.0

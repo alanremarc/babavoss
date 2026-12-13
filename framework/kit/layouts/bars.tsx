@@ -22,7 +22,7 @@ const STATUS_DOT: Record<StatusTone, string> = {
 /** A thin content header bar: navigation on the left, spacer, current page's toolbar on the right. */
 export function HeaderBar({ label, className, children }: { label: string; className?: string; children: ReactNode }) {
   return (
-    <div role="toolbar" aria-label={label} className={cn(`${bar} gap-1 border-b px-2`, className)}>
+    <div role="toolbar" aria-label={label} data-baba-layout="Header.Bar" data-baba-layout-level="L2" className={cn(`${bar} gap-1 border-b px-2`, className)}>
       {children}
     </div>
   )
@@ -195,6 +195,8 @@ export function ToolbarFloating({ label, className, children }: { label: string;
     <div
       role="toolbar"
       aria-label={label}
+      data-baba-layout="Toolbar.Floating"
+      data-baba-layout-level="L2"
       className={cn("inline-flex items-center gap-1 rounded-full border bg-popover/95 px-2 py-1 shadow-xs backdrop-blur-xs", className)}
     >
       {children}

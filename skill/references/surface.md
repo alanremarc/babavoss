@@ -6,10 +6,10 @@ Derive `src/surface.ts` **from your UI design** — never the other way around. 
 .agents/skills/NAME/          a project skill (or ~/.agents/skills/NAME/ for a global skill)
   SKILL.md                    the skill manual telling agents when & how to use the surface (`baba open NAME`)
   surface/                    standalone surface package pinned to its own `babavoss` SDK version
-    package.json              dependencies + `"baba": { "description", "icon", "serve": "bun src/serve.ts" }`
+    package.json              dependencies + `"baba": { "description", "icon", "serve": "bun src/serve.ts" }` (icon: kebab-case Lucide name, inline SVG, or emoji)
     src/surface.ts            the surface (default export): JSON model, pure update, views, world commands
     src/serve.ts              entry point calling `serveSurface(surface, { ui })` (handshake + HTTP/SSE + parent-death guard)
-    ui/index.tsx              the React page (default export) and `icon`
+    ui/index.tsx              the React page (default export)
     ui/styles.css             optional scoped stylesheet (do not import from index.tsx)
     spec/                     surface rules written as story() specs
 ```
@@ -33,7 +33,7 @@ Design the surface API so an operating agent can work in **1–2 calls with zero
 A surface is a JSON model, a pure synchronous `update`, and views declaring what is true and what can be done. Side effects (files, processes, network) are commands returned from `update` or `start`, executed in `run`, and reported back as events.
 
 ```ts
-import { surface } from "babavoss/core/index.ts"
+import { surface } from "babavoss/core"
 
 export default surface<Model, Event, Command>({
   description: "The books the person reads, by status. Use when a book is added, its status set or the list read.",
@@ -54,7 +54,7 @@ export default surface<Model, Event, Command>({
 ## 3. OOUX views & routes (`view`)
 
 ```ts
-import { detail, view } from "babavoss/core/index.ts"
+import { detail, view } from "babavoss/core"
 
 const pages = view([add, mark], {
   "/": (m) => ({
@@ -80,7 +80,7 @@ const row = (b: Book) => ({ at: `/books/${b.id}`, id: b.id, title: b.title, stat
 ## 4. Actions
 
 ```ts
-import { action, type Update } from "babavoss/core/index.ts"
+import { action, type Update } from "babavoss/core"
 
 const mark = action({
   name: "mark",
@@ -126,7 +126,7 @@ Compare before writing watched files to avoid self-echo loops; keep long-running
 
 ```ts
 import { expect, test } from "bun:test"
-import { story } from "babavoss/core/index.ts"
+import { story } from "babavoss/core"
 import books from "../src/surface.ts"
 
 test("a book added is to-read, and the person sets its status on the page", async () => {
@@ -145,10 +145,10 @@ test("a book added is to-read, and the person sets its status on the page", asyn
 
 ## 7. Page hooks, allowed imports & config
 
-- **Hooks (`babavoss/shell/ui/index.tsx`):** `useLive<T>(path)`, `useTab()` (`address`, `route`, `navigate`, `call`, `active`), `matchRoute(route, pattern)`, `useConventions()` (`motion`, `scale`, `side`, `mode`), `useShell()` (`open`, `go`, `notify`, `confirm`, `appearance`). `call(path, handle, args)` automatically toasts refusals in the shell (pass `{ quiet: true }` as the 4th arg to opt out). Keep active object/lens in `route` via `navigate(route)`; draw no initial loading spinner; never build turn/locking banners (the shell handles opt-in `--gen` locks and piggybacked diffs automatically).
+- **Hooks (`babavoss/ui`):** `useLive<T>(path)`, `useTab()` (`address`, `route`, `navigate`, `call`, `active`), `matchRoute(route, pattern)`, `useConventions()` (`motion`, `scale`, `side`, `mode`), `useShell()` (`open`, `go`, `notify`, `confirm`, `appearance`). `call(path, handle, args)` automatically toasts refusals in the shell (pass `{ quiet: true }` as the 4th arg to opt out). Keep active object/lens in `route` via `navigate(route)`; draw no initial loading spinner; never build turn/locking banners (the shell handles opt-in `--gen` locks and piggybacked diffs automatically).
 - **Standalone package entry (`src/serve.ts`):**
   ```ts
-  import { serveSurface } from "babavoss/core/index.ts"
+  import { serveSurface } from "babavoss/core"
   import page from "./surface.ts"
 
   await serveSurface(page, { ui: new URL("../ui", import.meta.url) })
@@ -161,16 +161,19 @@ test("a book added is to-read, and the person sets its status on the page", asyn
     "private": true,
     "type": "module",
     "dependencies": {
-      "babavoss": "github:alanremarc/babavoss#v0.88.0"
+      "babavoss": "github:alanremarc/babavoss#v0.89.0"
     },
     "baba": {
       "description": "Project notes. Use when taking notes.",
+      "icon": "notebook-pen",
       "serve": "bun src/serve.ts"
     }
   }
   ```
+  Tab icons come solely from `surface/package.json` `"baba".icon` (kebab-case Lucide icon name, inline SVG, or emoji) — do not export `icon` from `ui/index.tsx`.
 - **Allowed imports (border enforced):**
-  - `babavoss/core/index.ts` — `surface`, `view`, `action`, `detail`, `story`, `serveSurface`, types.
-  - `babavoss/kit/index.ts` — layout namespaces (`Frame`, `Sidebar`, `Content`, `Header`, `Toolbar`), primitives (`Button`, `Switch`, `Checkbox`, `Slider`, `Select*`, `Input`, `Textarea`, `Dialog*`, `Popover*`, `DropdownMenu*`, etc.), `cn`, `usePref`, `createStore`, `useInspector`.
-  - `babavoss/shell/ui/index.tsx` — tab/live/conventions/shell hooks (`useLive`, `useTab`, `matchRoute`, `useConventions`, `useShell`, `mountSurface`).
+  - `babavoss/core` — `surface`, `view`, `action`, `detail`, `story`, `serveSurface`, types.
+  - `babavoss/kit` — layout namespaces (`Frame`, `Sidebar`, `Content`, `Header`, `Toolbar`), primitives (`Button`, `Switch`, `Checkbox`, `Slider`, `Select*`, `Input`, `Textarea`, `Dialog*`, `Popover*`, `DropdownMenu*`, etc.), `cn`, `usePref`, `readPref`, `writePref`, `useInspector`.
+  - `babavoss/ui` — tab/live/conventions/shell hooks (`useLive`, `useTab`, `matchRoute`, `useConventions`, `useShell`, `mountSurface`).
+  - `babavoss/styles.css` — base kit & Tailwind theme tokens (merged automatically by the host bundler).
 - **Live loop & discovery:** Skills with a `surface/` directory under `.agents/skills/`, `.claude/skills/`, `~/.agents/skills/`, or `~/.claude/skills/` are discovered automatically without spawning child processes until opened (`NAME` lowercase kebab-case; cannot be `baba` or `tabs`). Any external surface path can also be opened on the fly with `baba open <path>`. Normal mode requires `baba restart` after code edits; `BABAVOSS_DEV=1` hot-reloads UI and restarts surfaces on edit.

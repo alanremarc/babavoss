@@ -1,8 +1,9 @@
 // The notes fixture: notes the agent keeps for the person, with reminders. The core: harness-free, a surface over one model,
 // with a page the person sees it through.
 import { setTimeout as sleep } from "node:timers/promises"
-import { action, defineRoot, surface, view, type Update } from "babavoss/core/index.ts"
-import { shellUi } from "../../../../framework/shell/src/hosting.ts"
+import { action, surface, view, type Update } from "babavoss/core"
+import { defineRoot } from "../../../../framework/core/root.ts"
+import { shellUi } from "../../../../framework/host/src/hosting.ts"
 
 type Note = { text: string; due?: "pending" | "due" }
 type Model = { items: Note[] }

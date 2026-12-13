@@ -37,7 +37,7 @@ export type Generations = {
 
 export function generations(dir?: string): Generations {
   const file = dir ? join(dir, "gens.json") : undefined
-  const kept = file ? readJsonFile<Record<string, unknown>>(file) : undefined
+  const kept = file ? readJsonFile<Record<string, unknown>>(file, { tolerant: true }) : undefined
   const slots = new Map<string, number>()
 
   if (kept && typeof kept === "object") {

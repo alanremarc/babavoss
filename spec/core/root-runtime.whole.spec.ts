@@ -7,7 +7,8 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { setTimeout as sleep } from "node:timers/promises"
 import { afterEach, expect, it } from "bun:test"
-import { endpointFile, readJsonFile, type Endpoint } from "babavoss/core/index.ts"
+import { endpointFile, type Endpoint } from "../../framework/core/runtime/service.ts"
+import { readJsonFile } from "../../framework/core/state/json-file.ts"
 
 const dirs: string[] = []
 const run = (file: string, args: string[], input: string, state: string, dev = false) => {
@@ -109,8 +110,8 @@ it("in dev mode, answers with the code on disk after it is replaced, deleted and
   const source = join(root, "src/root.ts")
   const original = readFileSync(source, "utf8")
   const opener = readFileSync(entry, "utf8")
-  // The agent calls through the standalone client, which loads none of the root's code: only the runtime does.
-  const bv = (...args: string[]) => run(join(process.cwd(), "framework/core/bv/bv.ts"), ["--session", "S", "demo", ...args], "", state, true)
+  // The agent calls through the board client, which loads none of the root's code: only the runtime does.
+  const bv = (...args: string[]) => run(join(process.cwd(), "spec/support/bv-cli.ts"), ["--session", "S", "demo", ...args], "", state, true)
   const edition = (name: string) => original.replace("due: m.items.filter", `edition: "${name}",\n    due: m.items.filter`)
 
   expect(run(entry, ["--session", "S"], "", state, true).status).toBe(0)

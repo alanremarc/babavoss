@@ -1,5 +1,5 @@
+// Core runtime exports: resident runtime, HTTP door, supervisor, per-tab generations, and service discovery.
 export { startRuntime, sessionArg, sourceDirs, RELOAD_MS, type RuntimeOptions } from "./runtime.ts"
-export { reach, type Reach } from "./reach.ts"
 export { BOOT_ID, island, type Boot } from "./boot.ts"
 export { door, admitted, type Door, type DoorOptions, type DoorProxy, type Ui, type UiHosting } from "./door.ts"
 export {

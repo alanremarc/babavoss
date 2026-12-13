@@ -1,0 +1,401 @@
+// The top horizontal tab strip: open skill surface tabs in open order (with instant 1-click hover-to-× close,
+// middle-click close, status/unread dots, fade-scroll marquee titles, and Edit mode/Reload/Close context menu) plus
+// the trailing `+` launcher and right-pinned Settings gear icon.
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from "react"
+import { PencilRulerIcon, PlusIcon, RefreshCwIcon, SettingsIcon, XIcon } from "lucide-react"
+import { cn } from "../../kit/cn.ts"
+import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuSeparator, ContextMenuTrigger } from "../../kit/components/context-menu.tsx"
+import { Tooltip, TooltipContent, TooltipTrigger } from "../../kit/components/tooltip.tsx"
+import { useConventions } from "../../ui/tab.tsx"
+import { MARK, stepOf, type Mark } from "./rail.ts"
+import { tabScrollOffset } from "./tab-scroll.ts"
+
+export const tabId = (key: string) => `tab-${key.replaceAll("/", "-")}`
+export const contentId = (key: string) => `content-${key.replaceAll("/", "-")}`
+
+export type RailItem = {
+  id: string
+  label: string
+  icon: ReactNode
+  mark?: Mark
+  why?: string[]
+  fresh?: boolean
+  unread?: boolean
+  unacknowledged?: boolean
+  editing?: boolean
+  pulse?: number
+  toggleEdit?: () => void
+  reload?: () => void
+  close?: () => void
+}
+
+const swap = "transition-[scale,opacity] duration-[180ms,100ms] ease-[cubic-bezier(.3,1.6,.4,1),ease] motion-reduce:transition-none"
+
+export function Rail({
+  tabs,
+  homeId,
+  active,
+  select,
+  settingsOpen,
+  onOpenSettings,
+}: {
+  tabs: RailItem[]
+  homeId?: string
+  active: string
+  select: (id: string) => void
+  settingsOpen?: boolean
+  onOpenSettings?: () => void
+}) {
+  const list = useRef<HTMLDivElement>(null)
+  const [more, setMore] = useState(false)
+  const order = homeId ? [...tabs.map((t) => t.id), homeId] : tabs.map((t) => t.id)
+
+  useEffect(() => {
+    const element = list.current
+
+    if (!element) return
+    const measure = () => setMore(element.scrollLeft + element.clientWidth < element.scrollWidth - 1)
+    const wheel = (event: WheelEvent) => {
+      if (event.ctrlKey || event.metaKey || element.scrollWidth <= element.clientWidth) return
+      if (Math.abs(event.deltaY) <= Math.abs(event.deltaX)) return
+      element.scrollLeft += event.deltaY
+      event.preventDefault()
+    }
+    const observer = new ResizeObserver(measure)
+
+    measure()
+    observer.observe(element)
+    element.addEventListener("scroll", measure, { passive: true })
+    element.addEventListener("wheel", wheel, { passive: false })
+
+    return () => {
+      observer.disconnect()
+      element.removeEventListener("scroll", measure)
+      element.removeEventListener("wheel", wheel)
+    }
+  }, [tabs.length])
+
+  const keys = (event: KeyboardEvent) => {
+    const step = stepOf(event.key)
+
+    if (!step || !order.length) return
+
+    const buttons = [...(list.current?.querySelectorAll<HTMLButtonElement>('[role="tab"]') ?? [])]
+    const current = (event.target as HTMLElement).closest<HTMLElement>("[data-rail-id]")?.dataset.railId ?? active
+    const i = order.indexOf(current)
+    const nextIndex =
+      step === "first"
+        ? 0
+        : step === "last"
+          ? order.length - 1
+          : (((i < 0 ? 0 : i + step) % order.length) + order.length) % order.length
+    const target = order[nextIndex]
+
+    if (!target) return
+    event.preventDefault()
+    if (target !== active) select(target)
+    buttons[nextIndex]?.focus()
+  }
+
+  return (
+    <nav aria-label="Tabs" data-rail="top" className="relative z-20 flex h-11 shrink-0 items-center border-b border-border bg-sidebar">
+      <div
+        ref={list}
+        role="tablist"
+        aria-label="Open tabs"
+        aria-orientation="horizontal"
+        onKeyDown={keys}
+        className={cn(
+          "no-scrollbar flex h-full min-w-0 flex-1 items-center gap-1 overflow-x-auto overscroll-x-contain px-2",
+          more && "mask-r-from-[calc(100%-32px)]"
+        )}
+      >
+        {tabs.map((item) => (
+          <Entry key={item.id} item={item} active={active === item.id} select={() => select(item.id)} />
+        ))}
+        {homeId && (
+          <button
+            type="button"
+            role="tab"
+            id={tabId(homeId)}
+            data-rail-id={homeId}
+            aria-selected={active === homeId}
+            aria-controls={contentId(homeId)}
+            aria-label="Open surface"
+            title="Open surface"
+            tabIndex={active === homeId ? 0 : -1}
+            data-active={active === homeId || undefined}
+            onClick={() => select(homeId)}
+            className="grid size-7 shrink-0 cursor-pointer place-items-center rounded-full text-muted-foreground outline-none hover:bg-foreground/6 hover:text-foreground focus-visible:bg-foreground/6 focus-visible:text-foreground focus-visible:ring-2 focus-visible:ring-ring/60 data-[active]:bg-foreground/11 data-[active]:text-foreground [&_svg]:size-3.5"
+          >
+            <PlusIcon aria-hidden />
+          </button>
+        )}
+      </div>
+      {onOpenSettings && (
+        <div className="flex shrink-0 items-center pr-2 pl-1">
+          <button
+            type="button"
+            data-slot="rail-settings"
+            aria-label="Settings"
+            aria-haspopup="dialog"
+            aria-expanded={settingsOpen || undefined}
+            title="Settings"
+            data-active={settingsOpen || undefined}
+            onClick={onOpenSettings}
+            className="grid size-7 shrink-0 cursor-pointer place-items-center rounded-full text-muted-foreground outline-none hover:bg-foreground/6 hover:text-foreground focus-visible:bg-foreground/6 focus-visible:text-foreground focus-visible:ring-2 focus-visible:ring-ring/60 data-[active]:bg-foreground/11 data-[active]:text-foreground [&_svg]:size-3.5"
+          >
+            <SettingsIcon aria-hidden />
+          </button>
+        </div>
+      )}
+    </nav>
+  )
+}
+
+function Entry({ item, active, select }: { item: RailItem; active: boolean; select: () => void }) {
+  const [hover, setHover] = useState(false)
+  const [transient, setTransient] = useState(0)
+  const lastPulse = useRef(item.pulse ?? 0)
+  const still = useConventions().motion === "reduced"
+
+  useEffect(() => {
+    const next = item.pulse ?? 0
+
+    if (next <= lastPulse.current) return
+    lastPulse.current = next
+    setTransient(next)
+    const timer = window.setTimeout(() => setTransient((cur) => (cur === next ? 0 : cur)), 1100)
+
+    return () => clearTimeout(timer)
+  }, [item.pulse])
+
+  const said = item.why ?? []
+  const persistentDot = item.mark === undefined && !!item.unread
+  const showTransient = item.mark === undefined && !persistentDot && transient > 0
+  const hasMenu = Boolean(item.toggleEdit || item.reload || item.close)
+  const unacked = Boolean(item.unacknowledged)
+  const unackedNote = unacked ? ["Not yet opened by agent"] : []
+  const tipText = [...unackedNote, ...(item.editing ? ["Edit mode"] : []), ...said].join(" · ")
+  const showTip = tipText.length > 0
+
+  const pill = (
+    <div className="relative flex shrink-0 items-center">
+      <button
+        type="button"
+        role="tab"
+        id={tabId(item.id)}
+        data-rail-id={item.id}
+        data-unacknowledged={unacked || undefined}
+        data-editing={item.editing || undefined}
+        aria-selected={active}
+        aria-controls={contentId(item.id)}
+        aria-label={[item.fresh ? `${item.label}, new` : item.label, ...unackedNote, ...(item.editing ? ["editing"] : []), ...said].join(". ")}
+        tabIndex={active ? 0 : -1}
+        title={showTip ? undefined : item.label}
+        data-active={active || undefined}
+        className={cn(
+          "group/tab relative flex h-7 max-w-52 min-w-0 shrink-0 cursor-pointer items-center rounded-full pr-2.5 pl-[3px] outline-none [&_svg:not([class*='size-'])]:size-3.5",
+          unacked
+            ? cn(
+                "border border-dashed border-foreground/12 pr-[9px] pl-[2px] text-muted-foreground/85 hover:border-foreground/20 hover:bg-foreground/4 hover:text-foreground focus-visible:border-foreground/20 focus-visible:bg-foreground/4 focus-visible:text-foreground focus-visible:ring-2 focus-visible:ring-ring/60 data-[active]:border-foreground/20 data-[active]:bg-foreground/[0.06] data-[active]:text-foreground/90",
+                item.editing && "ring-1 ring-primary/45"
+              )
+            : cn(
+                "text-muted-foreground hover:bg-foreground/6 hover:text-foreground focus-visible:bg-foreground/6 focus-visible:text-foreground focus-visible:ring-2 focus-visible:ring-ring/60 data-[active]:bg-foreground/11 data-[active]:text-foreground",
+                item.editing && "ring-1 ring-primary/45"
+              ),
+          item.fresh && "animate-in duration-300 fade-in-0 zoom-in-90 motion-reduce:animate-none"
+        )}
+        onClick={select}
+        onMouseDown={(e) => item.close && e.button === 1 && e.preventDefault()}
+        onAuxClick={(e) => {
+          if (!item.close || e.button !== 1) return
+          e.preventDefault()
+          item.close()
+        }}
+        onMouseEnter={() => setHover(true)}
+        onMouseLeave={() => setHover(false)}
+      >
+        <Icon {...(item.close && { close: item.close })}>{item.icon}</Icon>
+        <Title label={item.label} engaged={hover} />
+      </button>
+      {/* Dot sits outside the button's overflow box at the icon's upper-right corner. */}
+      {item.mark && (
+        <span aria-hidden className="pointer-events-none absolute top-[3px] left-[3px] z-20 size-[22px]">
+          <span data-mark={item.mark} className={cn("absolute top-0 right-0 rounded-full ring-2 ring-sidebar", MARK[item.mark])} />
+        </span>
+      )}
+      {persistentDot && (
+        <span aria-hidden className="pointer-events-none absolute top-[3px] left-[3px] z-20 size-[22px]">
+          {!still && transient > 0 && (
+            <span
+              key={`halo-${transient}`}
+              className="absolute top-0 right-0 size-1.5 rounded-full bg-primary"
+              style={{ animation: "tab-dot-halo 800ms ease-out forwards" }}
+            />
+          )}
+          <span
+            key={transient > 0 ? `bump-${transient}` : "steady"}
+            data-mark="unread"
+            className="absolute top-0 right-0 size-1.5 rounded-full bg-primary ring-2 ring-sidebar"
+            style={!still && transient > 0 ? { animation: "tab-dot-bump 500ms ease-out" } : undefined}
+          />
+        </span>
+      )}
+      {showTransient && (
+        <span aria-hidden className="pointer-events-none absolute top-[3px] left-[3px] z-20 size-[22px]">
+          {!still && (
+            <span
+              key={`halo-${transient}`}
+              className="absolute top-0 right-0 size-1.5 rounded-full bg-primary"
+              style={{ animation: "tab-dot-halo 800ms ease-out forwards" }}
+            />
+          )}
+          <span
+            key={`dot-${transient}`}
+            className="absolute top-0 right-0 size-1.5 rounded-full bg-primary ring-2 ring-sidebar"
+            style={!still ? { animation: "tab-dot-transient 1050ms ease-out forwards" } : undefined}
+          />
+        </span>
+      )}
+    </div>
+  )
+
+  const tipContent = showTip ? <TooltipContent side="bottom">{tipText}</TooltipContent> : null
+
+  if (!hasMenu) {
+    return showTip ? (
+      <Tooltip>
+        <TooltipTrigger asChild>{pill}</TooltipTrigger>
+        {tipContent}
+      </Tooltip>
+    ) : (
+      pill
+    )
+  }
+
+  return (
+    <ContextMenu>
+      {showTip ? (
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <ContextMenuTrigger asChild>{pill}</ContextMenuTrigger>
+          </TooltipTrigger>
+          {tipContent}
+        </Tooltip>
+      ) : (
+        <ContextMenuTrigger asChild>{pill}</ContextMenuTrigger>
+      )}
+      <ContextMenuContent>
+        {item.toggleEdit && (
+          <ContextMenuItem onSelect={() => item.toggleEdit?.()}>
+            <PencilRulerIcon aria-hidden />
+            {item.editing ? "Exit edit mode" : "Edit mode"}
+          </ContextMenuItem>
+        )}
+        {item.reload && (
+          <ContextMenuItem onSelect={() => item.reload?.()}>
+            <RefreshCwIcon aria-hidden />
+            Reload surface
+          </ContextMenuItem>
+        )}
+        {(item.toggleEdit || item.reload) && item.close && <ContextMenuSeparator />}
+        {item.close && (
+          <ContextMenuItem variant="destructive" onSelect={() => item.close?.()}>
+            <XIcon aria-hidden />
+            Close tab
+          </ContextMenuItem>
+        )}
+      </ContextMenuContent>
+    </ContextMenu>
+  )
+}
+
+/** Tab icon cell: hovering reveals × when closable; clicking × closes the tab immediately. */
+function Icon({ close, children }: { close?: () => void; children: ReactNode }) {
+  return (
+    <span
+      data-slot="rail-icon"
+      className={cn("relative grid size-[22px] shrink-0 place-items-center rounded-full", close && "group/icon hover:bg-foreground/11")}
+      {...(close && {
+        onClick: (e: MouseEvent) => {
+          e.stopPropagation()
+          close()
+        },
+        title: "Close tab",
+      })}
+    >
+      <span className={cn("col-start-1 row-start-1 grid place-items-center", swap, close && "group-hover/icon:scale-50 group-hover/icon:opacity-0")}>
+        {children}
+      </span>
+      {close && (
+        <span
+          aria-hidden
+          className={cn(
+            "col-start-1 row-start-1 grid scale-50 place-items-center text-foreground opacity-0 group-hover/icon:scale-100 group-hover/icon:opacity-100 [&_svg]:size-3",
+            swap
+          )}
+        >
+          <XIcon />
+        </span>
+      )}
+    </span>
+  )
+}
+
+/** A pill's title, which slides to show the rest of itself while hovered when truncated; still where motion is reduced. */
+function Title({ label, engaged }: { label: string; engaged: boolean }) {
+  const viewport = useRef<HTMLSpanElement>(null)
+  const moving = useRef<HTMLSpanElement>(null)
+  const content = useRef<HTMLSpanElement>(null)
+  const [distance, setDistance] = useState(0)
+  const still = useConventions().motion === "reduced"
+
+  useLayoutEffect(() => {
+    const measure = () => setDistance(Math.max(0, content.current!.offsetWidth - viewport.current!.clientWidth))
+    const observer = new ResizeObserver(measure)
+
+    measure()
+    observer.observe(viewport.current!)
+    observer.observe(content.current!)
+
+    return () => observer.disconnect()
+  }, [])
+
+  useLayoutEffect(() => {
+    const text = moving.current!
+    let frame: number | undefined
+    const stop = () => {
+      if (frame !== undefined) cancelAnimationFrame(frame)
+      frame = undefined
+      text.style.transform = "translateX(0)"
+    }
+
+    stop()
+    if (engaged && distance > 1 && !still) {
+      const began = performance.now()
+      const tick = (now: number) => {
+        text.style.transform = `translateX(-${tabScrollOffset(now - began - 100, content.current!.offsetWidth)}px)`
+        frame = requestAnimationFrame(tick)
+      }
+
+      frame = requestAnimationFrame(tick)
+    }
+
+    return stop
+  }, [distance, engaged, still])
+
+  return (
+    <span ref={viewport} data-slot="tab-label" className={cn("block min-w-0 overflow-clip pl-[3px] whitespace-nowrap", distance > 1 && "mask-r-from-[calc(100%-24px)]")}>
+      <span ref={moving} className="flex w-max">
+        <span ref={content} className={cn("block", distance > 1 && "pr-6")}>
+          {label}
+        </span>
+        <span aria-hidden="true" className={cn("pr-6", distance > 1 ? "block" : "hidden")}>
+          {label}
+        </span>
+      </span>
+    </span>
+  )
+}

@@ -46,7 +46,7 @@ export function ContentProse({
   children: ReactNode
 }) {
   return (
-    <div className={cn("@container min-h-0 flex-1 overflow-y-auto", className)}>
+    <div data-baba-layout="Content.Prose" data-baba-layout-level="L2" className={cn("@container min-h-0 flex-1 overflow-y-auto", className)}>
       <article className={`flex flex-col gap-4 px-4 pt-3 pb-8 ${wide ? "" : "mx-auto max-w-4xl"}`}>
         {(title !== undefined || meta !== undefined) && (
           <header className="flex flex-col gap-1">
@@ -68,7 +68,7 @@ export function ContentProse({
 /** Edge-to-edge dense hairline row list (`content/list`) for tables, checks, runs, issues, and drill-down indexes. */
 export function ContentList({ className, children }: { className?: string; children: ReactNode }) {
   return (
-    <div className={cn("min-h-0 flex-1 overflow-y-auto", className)}>
+    <div data-baba-layout="Content.List" data-baba-layout-level="L2" className={cn("min-h-0 flex-1 overflow-y-auto", className)}>
       <div className="divide-y divide-border/60 border-b">{children}</div>
     </div>
   )
@@ -159,7 +159,7 @@ export function ContentSplit({
   const [active, setActive] = useState<"primary" | "secondary">("primary")
 
   return (
-    <div ref={ref} className={cn("flex min-h-0 flex-1 flex-col overflow-hidden", className)}>
+    <div ref={ref} data-baba-layout="Content.Split" data-baba-layout-level="L2" className={cn("flex min-h-0 flex-1 flex-col overflow-hidden", className)}>
       {narrow ? (
         <>
           <div className="flex h-bar shrink-0 items-center justify-center border-b px-2">
@@ -193,7 +193,13 @@ export function ContentSplit({
 /** Full-bleed interactive container (`content/stage`) occupying 100% of the content slot with zero internal padding. */
 export function ContentStage({ label, className, children }: { label?: string; className?: string; children: ReactNode }) {
   return (
-    <div role={label ? "region" : undefined} aria-label={label} className={cn("relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-background", className)}>
+    <div
+      role={label ? "region" : undefined}
+      aria-label={label}
+      data-baba-layout="Content.Stage"
+      data-baba-layout-level="L2"
+      className={cn("relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-background", className)}
+    >
       {children}
     </div>
   )
@@ -202,7 +208,7 @@ export function ContentStage({ label, className, children }: { label?: string; c
 /** Responsive @container auto-fit grid (`content/grid`) for side-by-side visual comparisons, galleries, and variants. */
 export function ContentGrid({ minItemWidth = "13rem", className, children }: { minItemWidth?: string; className?: string; children: ReactNode }) {
   return (
-    <div className={cn("@container min-h-0 flex-1 overflow-y-auto p-4", className)}>
+    <div data-baba-layout="Content.Grid" data-baba-layout-level="L2" className={cn("@container min-h-0 flex-1 overflow-y-auto p-4", className)}>
       <div className="grid gap-3" style={{ gridTemplateColumns: `repeat(auto-fill, minmax(min(${minItemWidth}, 100%), 1fr))` }}>
         {children}
       </div>
@@ -280,7 +286,7 @@ export function ContentTable<T>({
   if (!rows.length && empty !== undefined) return <ContentEmpty>{empty}</ContentEmpty>
 
   return (
-    <div ref={ref} className={cn("min-h-0 flex-1 overflow-auto", className)}>
+    <div ref={ref} data-baba-layout="Content.Table" data-baba-layout-level="L2" className={cn("min-h-0 flex-1 overflow-auto", className)}>
       <table className="w-full border-collapse text-start">
         <thead className="sticky top-0 z-10 border-b bg-background/95 backdrop-blur-xs">
           <tr>
@@ -368,7 +374,7 @@ export function ContentTable<T>({
 
 /** A region's quiet line when it has nothing to show, centred in it. */
 export const ContentEmpty = ({ children }: { children: ReactNode }) => (
-  <div className={`grid min-h-0 flex-1 place-items-center p-6 text-center ${muted}`}>
+  <div data-baba-layout="Content.Empty" data-baba-layout-level="L2" className={`grid min-h-0 flex-1 place-items-center p-6 text-center ${muted}`}>
     <div className="max-w-72">{children}</div>
   </div>
 )
@@ -386,7 +392,7 @@ export function ContentError({
   className?: string
 }) {
   return (
-    <div className={cn("p-4", className)}>
+    <div data-baba-layout="Content.Error" data-baba-layout-level="L2" className={cn("p-4", className)}>
       <Alert variant="destructive">
         <AlertTitle>{title}</AlertTitle>
         <AlertDescription>{message}</AlertDescription>

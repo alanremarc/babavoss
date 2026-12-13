@@ -1,51 +1,32 @@
-#!/bin/sh
-// 2>/dev/null; exec bun --loader :ts "$0" --word "${0##*/}" "$@"
-// The standalone session client, copied into the home’s bin or beside Bun; no root code or framework imports.
-import { existsSync, readFileSync, mkdirSync, writeFileSync, renameSync, openSync, closeSync, statSync, realpathSync } from "node:fs"
+// The session board client: resolves the active session, wakes or reaches the session runtime through service.ts,
+// formats CLI reads/calls/wait/restart/sleep/follow, and runs `-e` TypeScript/JavaScript programs against the board.
+import { existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs"
 import { homedir } from "node:os"
-import { basename, dirname, join, relative, resolve } from "node:path"
-import { spawn, spawnSync } from "node:child_process"
+import { join, resolve } from "node:path"
+import { spawnSync } from "node:child_process"
 import { randomUUID } from "node:crypto"
 import { setTimeout as sleep } from "node:timers/promises"
+import {
+  ACTOR_HEADER,
+  CALL_ID_HEADER,
+  DEAF_MS,
+  ENDPOINT_FILE,
+  GEN_HEADER,
+  GENS_HEADER,
+  PROBE_HEADER,
+  SERVICE_HEADER,
+  STALE_HEADER,
+  alive,
+  serviceClient,
+  type Endpoint,
+} from "../runtime/service.ts"
 
-let scoped: boolean | undefined
+export { ACTOR_HEADER, CALL_ID_HEADER, DEAF_MS, ENDPOINT_FILE, GEN_HEADER, GENS_HEADER, PROBE_HEADER, SERVICE_HEADER, STALE_HEADER }
 
-/**
- * The command that wakes a runtime apart from its waker: as given, or, where the person's systemd manager runs the waker,
- * through `systemd-run --user --scope`, a scope of its own. A detached process leaves its waker's session and process group
- * but not its cgroup, and a harness that runs its agent in a scope, as T3 Code does, stops the whole scope as the agent's
- * process ends, the runtime with it. systemd-run execs the command in the scope, so the child's pid is the runtime's. Asked
- * once, with the environment the runtime is given; a successor stays in its predecessor's scope and needs none.
- */
-export function apart(command: string, args: string[], env: NodeJS.ProcessEnv = process.env): [string, string[]] {
-  const scope = ["--user", "--scope", "--collect", "--quiet", "--"]
-
-  if (scoped === undefined) {
-    scoped = false
-    try {
-      scoped =
-        process.platform === "linux" &&
-        readFileSync("/proc/self/cgroup", "utf8").includes("/user@") &&
-        spawnSync("systemd-run", [...scope, "true"], { env, stdio: "ignore", timeout: 2000 }).status === 0
-    } catch {}
-  }
-
-  return scoped ? ["systemd-run", [...scope, command, ...args]] : [command, args]
-}
-
-export const VERSION = 28
-export const SERVICE_HEADER = "babavoss-service"
-export const ACTOR_HEADER = "babavoss-actor"
-export const PROBE_HEADER = "babavoss-probe"
-export const STALE_HEADER = "babavoss-stale"
-export const CALL_ID_HEADER = "babavoss-call-id"
-export const GEN_HEADER = "babavoss-gen"
-export const GENS_HEADER = "babavoss-gens"
-export const ENDPOINT_FILE = "service.json"
-/** How long a live runtime may refuse connections before it is taken for deaf: longer than one takes to close its door. */
-export const DEAF_MS = 10_000
 export type OpenRoot = { directory: string; entry: string; state: string; command?: string; page?: string }
-export const registryFile = (session: string) => join(process.env.BABAVOSS_HOME ?? join(homedir(), ".baba", ".state"), "sessions", session, "open.json")
+
+export const registryFile = (session: string) => join(process.env.BABAVOSS_HOME ?? join(homedir(), ".baba"), "sessions", session, "open.json")
+
 export const load = <T>(file: string): T | undefined => {
   try {
     return JSON.parse(readFileSync(file, "utf8")) as T
@@ -54,6 +35,7 @@ export const load = <T>(file: string): T | undefined => {
     throw error
   }
 }
+
 export function save(file: string, value: unknown) {
   mkdirSync(join(file, ".."), { recursive: true })
 
@@ -62,25 +44,40 @@ export function save(file: string, value: unknown) {
   writeFileSync(temporary, JSON.stringify(value), { mode: 0o600 })
   renameSync(temporary, file)
 }
-export function sessionArgs(args: string[]) {
-  const at = args.indexOf("--session")
-  const explicit = at < 0 ? undefined : args.splice(at, 2)[1]
 
-  if (at >= 0 && !explicit) throw new SyntaxError("--session requires ID")
+/** Validates a session ID string. */
+export function validateSessionId(session: string): string {
+  if (!/^[A-Za-z0-9._-]+$/.test(session) || session === "." || session === "..") throw new SyntaxError("invalid session ID")
 
-  const { CLAUDE_CODE_SESSION_ID: claude, CODEX_THREAD_ID: codex, ANTIGRAVITY_CONVERSATION_ID: antigravity } = process.env
+  return session
+}
+
+/** Resolves the active session from harness env vars (throwing on conflicting multi-harness env vars) or an explicit ID. */
+export function resolveSessionId(explicit?: string, env: NodeJS.ProcessEnv = process.env): string | undefined {
+  if (explicit !== undefined) return validateSessionId(explicit)
+
+  const { CLAUDE_CODE_SESSION_ID: claude, CODEX_THREAD_ID: codex, ANTIGRAVITY_CONVERSATION_ID: antigravity } = env
   const present = [
     ...(claude ? [["CLAUDE_CODE_SESSION_ID", claude] as const] : []),
     ...(codex ? [["CODEX_THREAD_ID", codex] as const] : []),
     ...(antigravity ? [["ANTIGRAVITY_CONVERSATION_ID", antigravity] as const] : []),
   ]
 
-  if (!explicit && present.length > 1) throw new SyntaxError(`${present.map(([name]) => name).join(" and ")} require --session ID`)
+  if (present.length > 1) throw new SyntaxError(`${present.map(([name]) => name).join(" and ")} require --session ID`)
 
-  const session = explicit ?? present[0]?.[1]
+  return present[0] ? validateSessionId(present[0][1]) : undefined
+}
+
+export function sessionArgs(args: string[]) {
+  const evalAt = args.indexOf("-e")
+  const at = args.indexOf("--session")
+  const explicit = at < 0 || (evalAt >= 0 && at > evalAt) ? undefined : args.splice(at, 2)[1]
+
+  if (at >= 0 && (evalAt < 0 || at < evalAt) && !explicit) throw new SyntaxError("--session requires ID")
+
+  const session = resolveSessionId(explicit)
 
   if (!session) throw new SyntaxError("run this from an agent's shell or pass --session ID")
-  if (!/^[A-Za-z0-9._-]+$/.test(session) || session === "." || session === "..") throw new SyntaxError("invalid session ID")
 
   return session
 }
@@ -207,48 +204,44 @@ export function under(base: string, path = ""): string {
   return `/${parts.join("/")}`
 }
 
-const guide = `bv — the roots open in this session
-NAME PATH or bv NAME PATH — each root has its own command when its name is free
-bv                         list open roots and their commands
-NAME PATH                  read a view: demo /notes (or bv demo /notes)
-NAME [--gen N] PATH HANDLE name=value  call an action (optional --gen N refuses if stale; unlocked calls prepend recent diffs): demo / add text=Pharmacy; text=@- reads stdin, text=@./note.md a file
-bv NAME PATH               select a root: bv demo /notes
-bv wait [SECONDS]          wait for the person: until something is heard or who is needed changes, then what changed: bv wait 60
-bv sleep                   put the root to sleep once your work with it is over: its state is kept, the next call wakes it
-bv restart                 restart, to run changed code: at once, or once the work under way ended, naming the instance
-bv follow INSTANCE [SECONDS]  wait until that instance restarted, and say which one answers: bv follow 3f2a9c1b
-bv [PATH] -e - <<'EOF'     a program, JavaScript or TypeScript, on standard input until EOF; a path before -e is the base
-                           its relative paths are under: bv /notes -e - <<'EOF'
-                           for (const note of (await read()).notes) await call(note.at, "remind", {seconds: 60})
-                           EOF
-bv -e CODE                 a one-line program as one word; a quote inside it ends the shell's, so prefer standard input
-bv --session ID PATH       explicit session: bv --session work /notes
-bv help                    this guide
-For more than a few calls, run one program. In it: await read(path), a view as data, each action offered as
-{ handle, args, inputs }; await call(path, handle, {name: value}), what the call changed, a refusal thrown; print(...).
-A refusal ends the program unless it catches it; the calls before it stay done. The answer is what the program printed,
-then one summary of its calls: how many were done, the same change once with its count, each refusal with why.
-root.read(path) and root.call(path, handle, args), a view and an answer as JSON, root.wait(seconds) and root.page remain.
-The program runs in this command's process, with the files and network the agent's shell has: no more, no less.
-Stay under the harness's command run time limit.
-Use wait for the person; use a timer only for what the root does not report.`
+const encodePath = (at: string) => at.split("/").map(encodeURIComponent).join("/")
 
-export async function bv(argv: string[], selected?: string, command = "bv"): Promise<number> {
+export const BABA_GUIDE = `baba — live, stateful UI surfaces for Agent Skills
+
+Surfaces & skills:
+  baba open <name-or-path> [--session ID]        open a discovered skill surface by name, or any surface/skill directory by path
+  baba new NAME [--global] [--from SPEC]         scaffold a skill with a live surface in .agents/skills/NAME (or ~/.agents/skills/NAME)
+  baba skill [--project] [--claude]              install the bundled baba skill into ~/.agents/skills/baba (or project .agents/skills/baba)
+  baba add <name-or-repo> [--global] [--no-install] [--from DIR]
+                                                 install a skill surface (e.g. canvas, files, owner/repo, owner/repo/path)
+  baba start [--session ID]                      start the session shell (uses harness session or --session by-hand)
+
+Session board:
+  baba /                                         read the session board (open tabs, surfaces, generations, recent person diffs)
+  baba PATH                                      read a tab or sub-route view (e.g. baba /canvas, baba /canvas/boards/arch)
+  baba [--gen N] PATH HANDLE name=value…         call an action (optional --gen N refuses if stale; unlocked calls prepend recent diffs;
+                                                 text=@- reads stdin, text=@./file.md reads a file)
+  baba wait [SECONDS]                            wait for the person or a background surface event, then print what changed
+  baba restart                                   restart the session runtime to run changed code
+  baba sleep                                     put the session runtime to sleep (state kept; next call wakes it)
+  baba follow INSTANCE [SECONDS]                 wait until a draining instance finishes restarting
+  baba [PATH] -e - <<'EOF'                       run a JS/TS program from stdin (or -e CODE for a one-liner)
+  baba --session ID ...                          target an explicit session ID (works in any flag position)
+  baba --version | -v                            print the babavoss version
+  baba --help | -h | help                        print this guide
+
+Programs (-e):
+  In a program: await read(path) returns a view as data with offered actions as { handle, args, inputs };
+  await call(path, handle, { name: value }) returns what changed and throws on refusal; print(...) writes output.
+  A refusal ends the program unless it catches it; the calls before it stay done.
+  root.read(path), root.call(path, handle, args), root.wait(seconds), and root.page remain available.`
+
+export async function bv(argv: string[], selected?: string, command = "baba"): Promise<number> {
   try {
     const args = [...argv]
 
-    if (args[0] === "help") {
-      const base = command.split(" ")[0]!
-      const bin = command.includes("/") ? dirname(base) : undefined
-      const hasBv = bin ? existsSync(join(bin, "bv")) : true
-
-      console.log(
-        bin
-          ? guide
-              .replaceAll(/(?<!bv )\b(?:NAME|demo)\b/g, `${bin}/${selected ?? "NAME"}`)
-              .replaceAll(/\bbv\b/g, hasBv ? `${bin}/bv` : base)
-          : guide
-      )
+    if (args[0] === "help" || args[0] === "--help" || args[0] === "-h") {
+      console.log(BABA_GUIDE)
 
       return 0
     }
@@ -261,21 +254,7 @@ export async function bv(argv: string[], selected?: string, command = "bv"): Pro
     // Cold-start auto-open: when invoked in an unregistered session, wake the shell root directly.
     if ((!names.length || (selected && !roots[selected])) && process.env.BABAVOSS_AUTO_OPEN !== "1" && args[0] !== "sleep" && args[0] !== "close") {
       const explicitEntry = process.env.BABAVOSS_OPEN_ENTRY
-      let entry = explicitEntry && existsSync(explicitEntry) ? explicitEntry : undefined
-
-      if (!entry) {
-        const home = process.env.BABAVOSS_HOME
-
-        if (home && basename(home) === ".state" && basename(dirname(home)) === ".baba") {
-          const babaDir = dirname(home)
-          const candidates = [
-            join(babaDir, "node_modules/babavoss/framework/shell/scripts/open.ts"),
-            join(dirname(babaDir), "framework/shell/scripts/open.ts"),
-          ]
-
-          entry = candidates.find((p) => existsSync(p))
-        }
-      }
+      const entry = explicitEntry && existsSync(explicitEntry) ? explicitEntry : undefined
 
       if (entry) {
         const started = spawnSync(process.execPath, [entry, ...argv], {
@@ -294,7 +273,7 @@ export async function bv(argv: string[], selected?: string, command = "bv"): Pro
     }
 
     if (!selected && !args.length) {
-      console.log(names.map((name) => `${name}: ${roots[name]!.command ?? `bv ${name}`}`).join("\n"))
+      console.log(names.map((name) => `${name}: ${roots[name]!.command ?? `baba ${name}`}`).join("\n"))
 
       return 0
     }
@@ -304,8 +283,8 @@ export async function bv(argv: string[], selected?: string, command = "bv"): Pro
     if (!name && names.includes(args[0]!)) name = args.shift()
     if (!name && names.length === 1) name = names[0]
     if (!name) {
-      console.log(names.map((name) => `${name}: ${roots[name]!.command ?? `bv ${name}`}`).join("\n"))
-      if (args.length) throw new SyntaxError("name the root first: bv NAME PATH")
+      console.log(names.map((name) => `${name}: ${roots[name]!.command ?? `baba ${name}`}`).join("\n"))
+      if (args.length) throw new SyntaxError("name the root first: baba NAME PATH")
 
       return 0
     }
@@ -313,7 +292,7 @@ export async function bv(argv: string[], selected?: string, command = "bv"): Pro
     const root = roots[name]
 
     if (!root) throw new SyntaxError(`root ${name} is not open in this session`)
-    command = root.command ?? `bv ${name}`
+    command = root.command ?? name
     // Optional `--gen N` carries the tab's generation for optimistic concurrency on writes (or seeds `-e` programs).
     const evalIdx = args.indexOf("-e")
     const genIdx = args.indexOf("--gen")
@@ -338,7 +317,7 @@ export async function bv(argv: string[], selected?: string, command = "bv"): Pro
     // program other than the one written.
     if (program && args.length > 2)
       throw new SyntaxError(
-        `the program came as ${args.length - 1} words, not one: a quote inside it ended the shell's. Give it on standard input: ${command} -e - <<'EOF'`,
+        `the program came as ${args.length - 1} words, not one: a quote inside it ended the shell's. Give it on standard input: ${command} -e - <<'EOF'`
       )
     if (program && !handle) throw new SyntaxError(`${command} [PATH] -e - <<'EOF' with the program on standard input, or ${command} -e CODE`)
     // `close` is the word's old name, kept.
@@ -360,7 +339,7 @@ export async function bv(argv: string[], selected?: string, command = "bv"): Pro
       route = `/_/wait?seconds=${seconds}`
     } else if (!program && path !== undefined) {
       if (!path.startsWith("/") || path.startsWith("//")) throw new SyntaxError(`${command} [--gen N] PATH [HANDLE name=value…]`)
-      route = path.split("/").map(encodeURIComponent).join("/")
+      route = encodePath(path)
       // A program comes after a path alone: one after a handle, as `/queue add -e -`, is neither a call nor a program.
       if (handle === "-e" || values.includes("-e")) throw new SyntaxError(`-e follows a path alone: ${command} ${path} -e - <<'EOF' with the program`)
       if (handle) {
@@ -380,186 +359,33 @@ export async function bv(argv: string[], selected?: string, command = "bv"): Pro
         body = JSON.stringify({ handle, args: inputs, ...(gen !== undefined && { gen }) })
       }
     }
-    type Endpoint = { port: number; token: string; dir: string; pid: number; instance?: string; closing?: number }
 
-    const refused = (error: unknown) =>
-      [error, (error as { cause?: unknown } | undefined)?.cause].some((e) => (e as { code?: string } | undefined)?.code === "ECONNREFUSED")
-    const alive = (pid: number) => {
-      try {
-        process.kill(pid, 0)
-
-        return true
-      } catch (error) {
-        return (error as NodeJS.ErrnoException).code === "EPERM"
-      }
-    }
-    // A runtime alive with nothing listening at its port, since it said it was closing or since it was first seen so.
-    let deaf: { endpoint: Endpoint; since: number } | undefined
-    const find = async () => {
-      const endpoint = load<Endpoint>(join(root.state, ENDPOINT_FILE))
-
-      if (!endpoint || endpoint.dir !== root.state) return
-      try {
-        const response = await fetch(`http://127.0.0.1:${endpoint.port}/`, {
-          headers: { accept: "application/json", [SERVICE_HEADER]: endpoint.token, [PROBE_HEADER]: "1" },
-          signal: AbortSignal.timeout(300),
-        })
-
-        await response.body?.cancel()
-        deaf = undefined
-        if (response.headers.get(SERVICE_HEADER) === endpoint.token && !response.headers.has(STALE_HEADER)) return endpoint
-      } catch (error) {
-        // A probe is answered at once, even while requests are held: only a refused connection says nothing listens.
-        if (refused(error) && alive(endpoint.pid)) {
-          const seen = deaf?.endpoint.token === endpoint.token ? deaf.since : Date.now()
-
-          deaf = { endpoint, since: typeof endpoint.closing === "number" ? Math.min(endpoint.closing, seen) : seen }
-        } else deaf = undefined
-      }
-    }
-    /**
-     * Ends the deaf runtime the service file names: only that process, and only where its command line says it is this
-     * session's runtime of this root; SIGTERM, then SIGKILL. Answers whether it is gone, leaving the session's lock free.
-     */
-    const replace = async ({ pid }: Endpoint) => {
-      const listed = spawnSync("ps", ["-ww", "-o", "command=", "-p", String(pid)], { encoding: "utf8", timeout: 1000 })
-      const entries = new Set([root.entry])
-      const gone = async () => {
-        for (const until = Date.now() + 2000; Date.now() < until; await sleep(50)) if (!alive(pid)) return true
-
-        return !alive(pid)
-      }
-
-      try {
-        entries.add(realpathSync(root.entry))
-      } catch {}
-      if (!Number.isInteger(pid) || pid <= 1 || pid === process.pid || listed.status !== 0) return false
-      if (![...entries].some((entry) => listed.stdout.includes(`${entry} --serve ${session}`))) return false
-      for (const signal of ["SIGTERM", "SIGKILL"] as const) {
-        try {
-          process.kill(pid, signal)
-        } catch {}
-        if (await gone()) return true
-      }
-
-      return false
-    }
-    // Replaced once in a run, and said once; a fresh runtime deaf too is not for the client to fix.
-    let replaced = false
-    let told = false
-    /** The session's runtime for this root: the one up, or one woken. */
-    const reach = async (): Promise<Endpoint> => {
-      let endpoint = await find()
-
-      if (endpoint) return endpoint
-
-      let failed: Error | undefined
-      const logFile = join(root.state, "service.log")
-      let logged = 0
-      const wake = () => {
-        const log = openSync(logFile, "a", 0o600)
-
-        logged = statSync(logFile).size
-        // Never under bun's hot reload: the runtime takes changed code by starting again, as its mode says.
-        const child = spawn(...apart(process.execPath, [root.entry, "--serve", session, command], process.env), {
-          cwd: root.directory,
-          detached: true,
-          stdio: ["ignore", "ignore", log],
-          env: process.env,
-        })
-
-        closeSync(log)
-        child.on("error", (error) => {
-          failed = error
-        })
-        child.unref()
-
-        return child
-      }
-      let until = Date.now() + 10_000
-      let child = wake()
-      let woken = Date.now()
-
-      // Code that does not load says why where its runtime logs, as bun does, a line beginning with error: and the file it is in.
-      const said = () => readFileSync(logFile).subarray(logged).toString("utf8").trim().split("\n").slice(-20).join("\n")
-
-      while (!endpoint && Date.now() < until && !failed) {
-        await sleep(50)
-        endpoint = await find()
-        if (endpoint) continue
-        // The runtime named is alive with nothing at its port: one that closes lets go within DEAF_MS, and woken ones wait it
-        // out; one whose door is gone never does, and is replaced, once.
-        if (deaf) {
-          if (Date.now() - deaf.since < DEAF_MS) {
-            until = Math.max(until, deaf.since + DEAF_MS + 1000)
-            continue
-          }
-          if (replaced || !(await replace(deaf.endpoint))) break
-          replaced = true
-          deaf = undefined
-          child = wake()
-          woken = Date.now()
-          until = Date.now() + 10_000
-          continue
-        }
-        if (child.exitCode === null && child.signalCode === null) continue
-        // It ended without serving. With 0, the runtime before it was still letting go of the session, and the next one
-        // woken finds it free; with anything else it failed, and would again.
-        if (child.exitCode !== 0) {
-          if (child.exitCode !== 78 && said()) throw new Error(`${name}'s runtime did not start; it said:\n${said()}`)
-          break
-        }
-        if (Date.now() - woken >= 250) {
-          child = wake()
-          woken = Date.now()
-        }
-      }
-      if (!endpoint)
-        throw new Error(
-          `cannot listen on or reach this machine’s runtime; allow resident processes and loopback listening and connections (under a sandbox, in the harness settings); see ${join(root.state, "service.log")}`
-        )
-      if (replaced && !told) console.log(`${name}: the runtime had stopped answering and was started again; its state is kept`)
-      told = replaced
-
-      return endpoint
-    }
-    let endpoint = await reach()
+    const client = serviceClient(root.state, session, root.entry, process.env, {
+      command,
+      cwd: root.directory,
+      name,
+      onReplaced: () => console.log(`${name}: the runtime had stopped answering and was started again; its state is kept`),
+    })
+    let endpoint = await client.ready()
     let page = `http://127.0.0.1:${endpoint.port}`
     // A program names its calls, each by the same name, so the log keeps them as one move.
     const named = path === "-e" ? `${PROGRAM}${randomUUID().slice(0, 8)}` : undefined
-    const request = async (url: string, method = "GET", body?: string, accept = "text/plain") => {
-      const send = () =>
-        fetch(`${page}${url}`, {
-          method,
-          ...(body !== undefined && { body }),
-          headers: {
-            accept,
-            "content-type": "application/json",
-            [SERVICE_HEADER]: endpoint.token,
-            [ACTOR_HEADER]: `agent:${session}`,
-            ...(named && method === "POST" && { [CALL_ID_HEADER]: named }),
-          },
-        })
-      const until = Date.now() + 30_000
+    const request = async (url: string, reqMethod = "GET", reqBody?: string, accept = "text/plain") => {
+      const response = await client.request(url, {
+        method: reqMethod,
+        ...(reqBody !== undefined && { body: reqBody }),
+        accept,
+        actor: `agent:${session}`,
+        ...(named && reqMethod === "POST" && { id: named }),
+      })
+      const current = client.endpoint()
 
-      for (;;) {
-        try {
-          const response = await send()
-
-          // It restarted for changed code, having done nothing: the one woken in its place answers.
-          if (!response.headers.has(STALE_HEADER) || Date.now() >= until) return response
-          await response.body?.cancel()
-          await sleep(50)
-        } catch (error) {
-          // A refused connection carried nothing: the runtime ended between being found and being asked, as it does when it
-          // restarts; a read is asked again whatever cut it. A call cut off may have been done.
-          if (method !== "GET" && !refused(error))
-            throw new Error(`the call's outcome is unknown: its runtime ended before answering; read before retrying (${error instanceof Error ? error.message : String(error)})`)
-          if (Date.now() >= until) throw error
-        }
-        endpoint = await reach()
+      if (current) {
+        endpoint = current
         page = `http://127.0.0.1:${endpoint.port}`
       }
+
+      return response
     }
     // An open always names the page; any other answer names it only when the address is not the one last named.
     const announce = () => {
@@ -574,8 +400,7 @@ export async function bv(argv: string[], selected?: string, command = "bv"): Pro
     /**
      * The program door: the code given runs here, in this command's process, with `read`, `call` and `print` in scope, and
      * `root` as before. It is arbitrary code with this process's file and network access, which is what the agent's own
-     * shell, which runs this command, already has: the door adds no reach, and no sandbox. Its answer is what it printed,
-     * then one summary of its calls; a refusal is thrown, and ends it unless it catches it, the calls before it done.
+     * shell, which runs this command, already has: the door adds no reach, and no sandbox.
      */
     if (program) {
       const given = handle === "-" ? readFileSync(0, "utf8") : handle!
@@ -619,27 +444,29 @@ export async function bv(argv: string[], selected?: string, command = "bv"): Pro
 
       if (gen !== undefined) gens.set(canonical(base), gen)
 
-      const data = async (path: string, method = "GET", body?: string) => {
-        const response = await request(path, method, body, "application/json")
+      const data = async (at: string, reqMethod = "GET", reqBody?: string) => {
+        const response = await request(encodePath(at), reqMethod, reqBody, "application/json")
 
         if (![200, 404, 409].includes(response.status)) throw new Error(await response.text())
 
         const result = response.status === 404 ? undefined : await response.json()
 
         if (response.status === 404) await response.body?.cancel()
-        rememberGen(path, response, result)
+        rememberGen(at, response, result)
         announce()
 
         return result
       }
       const connected = {
-        page,
-        read: (path: string) => data(under(base, path)),
-        call: (path: string, handle: string, args: Record<string, unknown>, opts?: { gen?: number }) => {
-          const at = under(base, path)
-          const useGen = opts?.gen ?? gens.get(canonical(at))
+        get page() {
+          return page
+        },
+        read: (at: string) => data(under(base, at)),
+        call: (at: string, actionName: string, callArgs: Record<string, unknown>, opts?: { gen?: number }) => {
+          const target = under(base, at)
+          const useGen = opts?.gen ?? gens.get(canonical(target))
 
-          return data(at, "POST", JSON.stringify({ handle, args, ...(useGen !== undefined && { gen: useGen }) }))
+          return data(target, "POST", JSON.stringify({ handle: actionName, args: callArgs, ...(useGen !== undefined && { gen: useGen }) }))
         },
         wait: async (seconds = 600) => {
           const response = await request(`/_/wait?seconds=${seconds}`)
@@ -656,28 +483,35 @@ export async function bv(argv: string[], selected?: string, command = "bv"): Pro
 
       const scope = {
         root: connected,
-        read: async (path?: string) => {
-          const view = await connected.read(path ?? "")
+        read: async (at?: string) => {
+          const view = await connected.read(at ?? "")
 
           return view === undefined ? undefined : shaped(view)
         },
         // As the command's own call: through the text door, values as text the view's types read, answered with what it changed.
-        call: async (path: string, handle: string, args: Record<string, unknown> = {}, opts?: { gen?: number }) => {
-          const at = under(base, path)
-          const inputs = Object.fromEntries(Object.entries(args).map(([k, v]) => [k, typeof v === "object" && v !== null ? JSON.stringify(v) : String(v)]))
-          const useGen = opts?.gen ?? gens.get(canonical(at))
-          const response = await request(at.split("/").map(encodeURIComponent).join("/"), "POST", JSON.stringify({ handle, args: inputs, ...(useGen !== undefined && { gen: useGen }) }))
+        call: async (at: string, actionName: string, callArgs: Record<string, unknown> = {}, opts?: { gen?: number }) => {
+          const target = under(base, at)
+          const inputs: Record<string, string> = {}
+
+          for (const [k, v] of Object.entries(callArgs)) {
+            if (v === undefined) continue
+            if (v === null) throw new TypeError(`call argument ${k} cannot be null`)
+            inputs[k] = typeof v === "object" ? JSON.stringify(v) : String(v)
+          }
+
+          const useGen = opts?.gen ?? gens.get(canonical(target))
+          const response = await request(encodePath(target), "POST", JSON.stringify({ handle: actionName, args: inputs, ...(useGen !== undefined && { gen: useGen }) }))
           const text = await response.text()
           const [said] = split(text)
 
-          if (response.ok) rememberGen(at, response)
+          if (response.ok || response.status === 409) rememberGen(target, response)
           announce()
-          calls.push(response.ok ? { path: at, handle, args: inputs, changed: text } : { path: at, handle, args: inputs, refused: text })
-          if (!response.ok) throw new Refused(`refused: ${at} ${handle}: ${said.trim().replace(/^refused: /, "")}`)
+          calls.push(response.ok ? { path: target, handle: actionName, args: inputs, changed: text } : { path: target, handle: actionName, args: inputs, refused: text })
+          if (!response.ok) throw new Refused(`refused: ${target} ${actionName}: ${said.trim().replace(/^refused: /, "")}`)
 
           return said.trim() || "nothing changed"
         },
-        print: (...values: unknown[]) => console.log(values.map((v) => (typeof v === "string" ? v : v === undefined ? "undefined" : JSON.stringify(v))).join(" ")),
+        print: (...items: unknown[]) => console.log(items.map((v) => (typeof v === "string" ? v : v === undefined ? "undefined" : JSON.stringify(v))).join(" ")),
       }
       let source = given
 
@@ -700,7 +534,10 @@ export async function bv(argv: string[], selected?: string, command = "bv"): Pro
       if (failed !== undefined && !stopped) {
         const why = failed instanceof Error ? failed.message : String(failed)
         // A program given as a word that does not parse was likely cut by a quote inside it, the shell's taking it.
-        const cut = failed instanceof SyntaxError && handle !== "-" ? `; given as one word, a quote inside it may have ended the shell's: give it on standard input, ${command} -e - <<'EOF'` : ""
+        const cut =
+          failed instanceof SyntaxError && handle !== "-"
+            ? `; given as one word, a quote inside it may have ended the shell's: give it on standard input, ${command} -e - <<'EOF'`
+            : ""
 
         console.error(`the program failed: ${why}${cut}`)
       }
@@ -714,12 +551,12 @@ export async function bv(argv: string[], selected?: string, command = "bv"): Pro
      */
     const after = async (instance: string, ms: number): Promise<Endpoint | undefined> => {
       for (const until = Date.now() + ms; ; await sleep(100)) {
-        const named = load<Endpoint>(join(root.state, ENDPOINT_FILE))
+        const namedEndpoint = load<Endpoint>(join(root.state, ENDPOINT_FILE))
 
-        if (named?.instance !== instance || !alive(named.pid)) break
+        if (namedEndpoint?.instance !== instance || !alive(namedEndpoint.pid)) break
         if (Date.now() >= until) return undefined
       }
-      endpoint = await reach()
+      endpoint = await client.ready()
       page = `http://127.0.0.1:${endpoint.port}`
 
       return endpoint
@@ -727,8 +564,8 @@ export async function bv(argv: string[], selected?: string, command = "bv"): Pro
 
     if (path === "follow") {
       const seconds = Number(values[0] ?? 600)
-      const named = load<Endpoint>(join(root.state, ENDPOINT_FILE))
-      const running = !!named && named.instance === handle && alive(named.pid)
+      const namedEndpoint = load<Endpoint>(join(root.state, ENDPOINT_FILE))
+      const isRunning = !!namedEndpoint && namedEndpoint.instance === handle && alive(namedEndpoint.pid)
       const next = await after(handle!, seconds * 1000)
 
       if (!next) {
@@ -737,7 +574,7 @@ export async function bv(argv: string[], selected?: string, command = "bv"): Pro
         return 1
       }
       announce()
-      console.log(`${name}: instance ${handle} ${running ? "restarted" : "is gone"}; instance ${next.instance} answers`)
+      console.log(`${name}: instance ${handle} ${isRunning ? "restarted" : "is gone"}; instance ${next.instance} answers`)
 
       return 0
     }
@@ -764,7 +601,16 @@ export async function bv(argv: string[], selected?: string, command = "bv"): Pro
 
       console.log(`command: ${command}${where}; ${command} wait [SECONDS] waits for the person, then tells what changed`)
     }
-    if (response.body) for await (const chunk of response.body) process.stdout.write(chunk)
+    if (response.body) {
+      const reader = response.body.getReader()
+
+      for (;;) {
+        const { done, value } = await reader.read()
+
+        if (done) break
+        process.stdout.write(value)
+      }
+    }
     process.stdout.write("\n")
 
     return response.ok ? 0 : response.status === 400 ? 2 : 1
@@ -773,28 +619,4 @@ export async function bv(argv: string[], selected?: string, command = "bv"): Pro
 
     return error instanceof SyntaxError ? 2 : 1
   }
-}
-if (import.meta.main) {
-  // A reader that closes early, as `| head` does, ends the command quietly: what it wanted, it has.
-  process.stdout.on("error", (error: NodeJS.ErrnoException) => {
-    if (error.code === "EPIPE") process.exit(0)
-    throw error
-  })
-  const directory = dirname(resolve(process.argv[1]!))
-
-  // The command a project is given is in its state folder, PROJECT/.baba/.state/bin: that folder is the home, and the
-  // command is named from the project.
-  const state = basename(directory) === "bin" && basename(dirname(directory)) === ".state" ? dirname(directory) : undefined
-  const project = state && dirname(dirname(state))
-
-  if (state) process.env.BABAVOSS_HOME ??= state
-
-  const args = process.argv.slice(2)
-  const word = args[0] === "--word" ? (args.splice(0, 2)[1]!) : basename(process.argv[1]!)
-
-  process.exitCode = await bv(
-    args,
-    word === "bv" || word === "bv.ts" ? undefined : word,
-    project ? relative(project, process.argv[1]!) : "bv",
-  )
 }

@@ -133,7 +133,7 @@ it("3: converts numbers and booleans, refuses invalid text and ambiguous fixed a
   ]) {
     const bad = await request("/one", { handle: "set", args, gen: 2 })
 
-    expect(bad.status).toBe(409)
+    expect(bad.status).toBe(400)
     expect(await bad.text()).toMatch(/refused: .*must be a (number|boolean)/)
   }
   expect((await request("/two", { ...call, gen: 2 })).status).toBe(409)

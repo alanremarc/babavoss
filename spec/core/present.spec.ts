@@ -79,6 +79,23 @@ describe("whole", () => {
       "  approve n=N   into the backlog",
       "  add title=line",
     ])
+
+    // Single-character ids must never mangle words inside descriptions ("archive a card" stays intact); dynamic #N still generalizes.
+    const cards = ["a", "b"].map((id) => ({ id, archive: handle("archive", "archive a card", { id }) }))
+
+    expect(lines({ cards }, say)).toEqual([
+      'cards: id\n"a"\n"b"',
+      "actions: baba / ACTION name=value…",
+      "  archive id=ID   archive a card",
+    ])
+
+    const numbered = [1, 2].map((n) => ({ n, approve: handle("approve", `approve #${n}`, { n }) }))
+
+    expect(lines({ numbered }, say)).toEqual([
+      "numbered: n\n1\n2",
+      "actions: baba / ACTION name=value…",
+      "  approve n=N   approve #N",
+    ])
   })
   it("says each open tab under one heading, its facts relative to it, then its actions with their commands; root tab handles fold into / actions", () => {
     const text = whole(root([issue(1)]), say)

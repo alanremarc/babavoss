@@ -2,11 +2,12 @@
 // isolated process supervision (`baba open <name>` & `baba open <path>`), singleton tabs, sub-route `--gen` CAS
 // across proxied browser edits, and a surface's code outside its package, changed, in both modes.
 import { spawnSync } from "node:child_process"
-import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { fileURLToPath } from "node:url"
 import { expect, test } from "bun:test"
+import { REPOSITORY, VERSION } from "../../framework/core/update.ts"
 import { poll } from "../support/poll.ts"
 
 const checkout = fileURLToPath(new URL("../..", import.meta.url))
@@ -20,10 +21,26 @@ test("baba CLI validates arguments and scaffolds a skill with a passing spec", (
   }
 
   try {
-    expect(run([])).toMatchObject({ status: 2, err: expect.stringContaining("baba new NAME") })
+    expect(run([])).toMatchObject({ status: 0, out: expect.stringContaining("baba new NAME") })
+    expect(run(["--help"])).toMatchObject({ status: 0, out: expect.stringContaining("baba skill") })
+    expect(run(["-h"])).toMatchObject({ status: 0, out: expect.stringContaining("baba add") })
+    expect(run(["help"])).toMatchObject({ status: 0, out: expect.stringContaining("baba open") })
+    expect(run(["--version"])).toMatchObject({ status: 0, out: `${VERSION}\n` })
+    expect(run(["-v"])).toMatchObject({ status: 0, out: `${VERSION}\n` })
     expect(run(["new", "Month Close"])).toMatchObject({ status: 2, err: expect.stringContaining("kebab-case") })
     expect(run(["new", "baba"])).toMatchObject({ status: 2, err: expect.stringContaining("not baba") })
     expect(run(["new", "tabs"])).toMatchObject({ status: 2, err: expect.stringContaining("tabs") })
+
+    // Always writes `babavoss` dependency even when an ancestor has `node_modules/babavoss`.
+    mkdirSync(join(repo, "node_modules/babavoss"), { recursive: true })
+    const defaultDep = run(["new", "pinned-dep"])
+
+    expect(defaultDep.status, defaultDep.err).toBe(0)
+    const pinnedPkg = JSON.parse(readFileSync(join(repo, ".agents/skills/pinned-dep/surface/package.json"), "utf8")) as {
+      dependencies?: Record<string, string>
+    }
+
+    expect(pinnedPkg.dependencies?.babavoss).toBe(`github:${REPOSITORY}#v${VERSION}`)
 
     const made = run(["new", "month-close", "--from", `file:${checkout}`])
 
@@ -53,7 +70,7 @@ test("skill-native workflow: baba open <name>, baba open <path>, singleton tabs,
   const env = {
     ...process.env,
     HOME: isolatedHome,
-    BABAVOSS_HOME: join(isolatedHome, ".baba/.state"),
+    BABAVOSS_HOME: join(isolatedHome, ".baba"),
     CLAUDE_CODE_SESSION_ID: "skill-native-sess",
     CODEX_THREAD_ID: "",
     ANTIGRAVITY_CONVERSATION_ID: "",
@@ -70,7 +87,7 @@ test("skill-native workflow: baba open <name>, baba open <path>, singleton tabs,
 
     writeFileSync(
       join(surfDir, "src/surface.ts"),
-      `import { action, surface, view, type Update } from "babavoss/core/index.ts"
+      `import { action, surface, view, type Update } from "babavoss/core"
 export type Model = { text: string }
 const edit = action({
   name: "edit",
@@ -79,9 +96,17 @@ const edit = action({
   inputs: { text: "string" },
   update: (_m: Model, { text }): Update<Model, never> => ({ model: { text } }),
 })
-const pages = view([edit], {
+const peek = action({
+  name: "peek",
+  description: "quiet UI bookkeeping",
+  subject: {},
+  inputs: {},
+  quiet: true,
+  update: (m: Model): Update<Model, never> => ({ model: { ...m } }),
+})
+const pages = view([edit, peek], {
   "/": () => ({ title: "Brief Board", count: 1 }),
-  "/detail": (m) => ({ title: "Detail", text: m.text, edit: edit.bind({}) }),
+  "/detail": (m) => ({ title: "Detail", text: m.text, edit: edit.bind({}), peek: peek.bind({}) }),
 })
 export default surface<Model, { kind: "none" }, never>({
   description: "Brief board with sub-route detail.",
@@ -94,8 +119,22 @@ export default surface<Model, { kind: "none" }, never>({
 `
     )
 
-    // 2. `baba open brief-board` wakes the session shell in ~/.baba/.state, lazily installs deps, and opens the tab.
-    const opened = babaCmd(["open", "brief-board"])
+    // Even if a local directory shares the skill's name, bare `baba open brief-board` opens the discovered skill.
+    mkdirSync(join(cleanRepo, "brief-board"), { recursive: true })
+
+    // 2. `baba --session ... open brief-board` works in any flag position and opens the tab cleanly.
+    const conflictEnv = { ...env, CODEX_THREAD_ID: "conflict-sess" }
+    const conflict = spawnSync(process.execPath, [join(checkout, "bin/baba.ts"), "open", "brief-board"], {
+      cwd: cleanRepo,
+      encoding: "utf8",
+      env: conflictEnv,
+    })
+
+    expect(conflict.status).toBe(2)
+    expect(conflict.stdout).not.toContain("agent:")
+    expect(conflict.stderr).toContain("CLAUDE_CODE_SESSION_ID and CODEX_THREAD_ID")
+
+    const opened = babaCmd(["--session", "skill-native-sess", "open", "brief-board"])
 
     expect(opened.status, opened.stderr).toBe(0)
     expect(opened.stdout).toMatch(/^agent: [A-Z][a-z]+ [A-Z][a-z]+$/m)
@@ -105,9 +144,13 @@ export default surface<Model, { kind: "none" }, never>({
     const page = new URL(pageMatch![1]!)
 
     expect(existsSync(join(cleanRepo, ".baba"))).toBe(false)
-    const sup = (await (await fetch(new URL("/_/supervisor", page), { headers: { accept: "application/json" } })).json()) as Record<string, { state: string }>
+    const sup = (await (await fetch(new URL("/_/supervisor", page), { headers: { accept: "application/json" } })).json()) as Record<
+      string,
+      { state: string; routes?: string[] }
+    >
 
     expect(sup["brief-board"]?.state).toBe("ready")
+    expect(sup["brief-board"]?.routes).toEqual(["/", "/detail"])
 
     // Re-opening a skill surface focuses its existing singleton tab rather than creating a duplicate.
     const reopened = babaCmd(["open", "brief-board"])
@@ -130,7 +173,17 @@ export default surface<Model, { kind: "none" }, never>({
 
     expect(Number(gen2)).toBe(Number(gen1) + 1)
 
-    // 4. Person edits `/detail` directly via iframe proxy `POST /_s/brief-board/detail` (note: `/` summary does NOT change!).
+    // 4. Quiet action (proxied OR CLI) must NOT bump gen!
+    const quietProxy = await fetch(new URL("/_s/brief-board/detail", page), {
+      method: "POST",
+      headers: { accept: "application/json", "content-type": "application/json" },
+      body: JSON.stringify({ handle: "peek", args: {} }),
+    })
+
+    expect(quietProxy.status).toBe(200)
+    expect(babaCmd(["--gen", gen2!, "/brief-board/detail", "peek"]).stdout).toContain(`gen: ${gen2}`)
+
+    // 5. Person edits `/detail` directly via iframe proxy `POST /_s/brief-board/detail` (note: `/` summary does NOT change!).
     const personEdit = await fetch(new URL("/_s/brief-board/detail", page), {
       method: "POST",
       headers: { accept: "application/json", "content-type": "application/json" },
@@ -139,13 +192,12 @@ export default surface<Model, { kind: "none" }, never>({
 
     expect(personEdit.status).toBe(200)
 
-    // Wait for child SSE `change` -> Shell `gen-bump` to advance the tab's generation.
-    await poll(() => Number(/^gen: (\d+)/m.exec(babaCmd(["/brief-board/detail"]).stdout)?.[1] ?? 0) > Number(gen2), { timeout: 5_000 }).toBe(true)
-
-    // Agent retry with stale gen2 must be refused with 409 AND fresh sub-route view ("person-v2").
+    // Synchronous gen bump (ZERO polling needed!): immediate retry with stale gen2 refuses with 409, sub-route diff, and fresh view.
     const stale = babaCmd(["--gen", gen2!, "/brief-board/detail", "edit", "text=clobber"])
 
     expect(stale.status).toBe(1)
+    expect(stale.stdout).toContain("changed by the person:")
+    expect(stale.stdout).toContain('text: "agent-v1" → "person-v2"')
     expect(stale.stdout).toContain("stale generation")
     expect(stale.stdout).toContain('text: "person-v2"')
 
@@ -181,7 +233,7 @@ for (const dev of [false, true]) {
     const env = {
       ...process.env,
       HOME: home,
-      BABAVOSS_HOME: join(home, ".baba/.state"),
+      BABAVOSS_HOME: join(home, ".baba"),
       BABAVOSS_DEV: dev ? "1" : "0",
       CLAUDE_CODE_SESSION_ID: "outside-code-sess",
       CODEX_THREAD_ID: "",
@@ -197,7 +249,7 @@ for (const dev of [false, true]) {
       writeFileSync(words, 'export const word = "engine-one"\n')
       writeFileSync(
         join(dir, "src/serve.ts"),
-        `import { serveSurface, surface } from "babavoss/core/index.ts"
+        `import { serveSurface, surface } from "babavoss/core"
 import { word } from "../../../../../packages/engine/src/words.ts"
 
 await serveSurface(
@@ -248,3 +300,53 @@ export default function Page() {
     }
   }, 60_000)
 }
+
+test("baba skill installs the bundled baba skill globally or per-project and links ~/.claude when present", () => {
+  const repo = realpathSync(mkdtempSync(join(tmpdir(), "baba-skill-cmd-repo-")))
+  const home = realpathSync(mkdtempSync(join(tmpdir(), "baba-skill-cmd-home-")))
+  const env = { ...process.env, HOME: home }
+  const run = (args: string[]) => spawnSync(process.execPath, [join(checkout, "bin/baba.ts"), ...args], { cwd: repo, encoding: "utf8", env })
+
+  try {
+    mkdirSync(join(home, ".claude"), { recursive: true })
+    const globalInstall = run(["skill"])
+
+    expect(globalInstall.status, globalInstall.stderr).toBe(0)
+    expect(existsSync(join(home, ".agents/skills/baba/SKILL.md"))).toBe(true)
+    expect(existsSync(join(home, ".claude/skills/baba/SKILL.md"))).toBe(true)
+
+    const projInstall = run(["skill", "--project", "--claude"])
+
+    expect(projInstall.status, projInstall.stderr).toBe(0)
+    expect(existsSync(join(repo, ".agents/skills/baba/SKILL.md"))).toBe(true)
+    expect(existsSync(join(repo, ".claude/skills/baba/SKILL.md"))).toBe(true)
+  } finally {
+    rmSync(repo, { recursive: true, force: true })
+    rmSync(home, { recursive: true, force: true })
+  }
+})
+
+test("baba add installs a skill from a local --from directory into project or --global skills", () => {
+  const repo = realpathSync(mkdtempSync(join(tmpdir(), "baba-add-repo-")))
+  const home = realpathSync(mkdtempSync(join(tmpdir(), "baba-add-home-")))
+  const env = { ...process.env, HOME: home }
+  const run = (args: string[]) => spawnSync(process.execPath, [join(checkout, "bin/baba.ts"), ...args], { cwd: repo, encoding: "utf8", env })
+
+  try {
+    const projectAdd = run(["add", "files", "--from", checkout, "--no-install"])
+
+    expect(projectAdd.status, projectAdd.stderr).toBe(0)
+    expect(projectAdd.stdout).toContain("open with: baba open files")
+    expect(existsSync(join(repo, ".agents/skills/files/SKILL.md"))).toBe(true)
+    expect(existsSync(join(repo, ".agents/skills/files/surface/package.json"))).toBe(true)
+
+    const globalAdd = run(["add", "canvas", "--from", checkout, "--global", "--no-install"])
+
+    expect(globalAdd.status, globalAdd.stderr).toBe(0)
+    expect(existsSync(join(home, ".agents/skills/canvas/SKILL.md"))).toBe(true)
+    expect(existsSync(join(home, ".agents/skills/canvas/surface/package.json"))).toBe(true)
+  } finally {
+    rmSync(repo, { recursive: true, force: true })
+    rmSync(home, { recursive: true, force: true })
+  }
+})

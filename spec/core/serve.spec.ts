@@ -5,7 +5,7 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { fileURLToPath } from "node:url"
 import { afterEach, expect, it } from "bun:test"
-import { serveSurface, surface, type ServedSurface } from "../../framework/core/surface/index.ts"
+import { action, serveSurface, surface, view, type ServedSurface } from "../../framework/core/surface/index.ts"
 
 const checkout = fileURLToPath(new URL("../..", import.meta.url))
 const dirs: string[] = []
@@ -163,3 +163,58 @@ it("in dev mode tries a page that did not build again as it is asked for, though
   writeFileSync(fresh, 'export const fresh = "fresh-one"\n')
   expect((await page()).script).toContain("fresh-one")
 }, 30_000)
+
+it("exposes declared route patterns from view() on /_/health and returns version and quiet flag on POST", async () => {
+  const ping = action({
+    name: "ping",
+    description: "quiet ping",
+    subject: {},
+    inputs: {},
+    quiet: true,
+    update: (m: { n: number }) => ({ model: { n: m.n + 1 } }),
+  })
+  const bump = action({
+    name: "bump",
+    description: "bump",
+    subject: {},
+    inputs: {},
+    update: (m: { n: number }) => ({ model: { n: m.n + 1 } }),
+  })
+  const pages = view([ping, bump], {
+    "/": (m: { n: number }) => ({ title: "Demo", n: m.n, ping: ping.bind({}), bump: bump.bind({}) }),
+    "/items/:id": (m: { n: number }, { id }) => ({ title: id, n: m.n }),
+  })
+
+  expect(pages.view.routes).toEqual(["/", "/items/:id"])
+
+  const one = await serveSurface(
+    surface<{ n: number }, { kind: "none" }, never>({
+      description: "Routes test",
+      init: () => ({ n: 0 }),
+      update: (m, msg) => (msg.kind === "call" ? pages.update(m, msg) : { model: m }),
+      view: pages.view,
+      run: async () => {},
+      failed: () => ({ kind: "none" }),
+    }),
+    { announce: false, handleSignals: false, log: () => {} }
+  )
+
+  served.push(one)
+
+  const health = (await (await fetch(`${one.url}/_/health`, { headers: { accept: "application/json" } })).json()) as { routes?: string[] }
+
+  expect(health.routes).toEqual(["/", "/items/:id"])
+
+  const quietRes = (await (
+    await fetch(`${one.url}/`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ handle: "ping", args: {} }) })
+  ).json()) as { outcome: string; quiet?: boolean; version?: number }
+
+  expect(quietRes).toMatchObject({ outcome: "written", quiet: true, version: 1 })
+
+  const loudRes = (await (
+    await fetch(`${one.url}/`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ handle: "bump", args: {} }) })
+  ).json()) as { outcome: string; quiet?: boolean; version?: number }
+
+  expect(loudRes).toMatchObject({ outcome: "written", version: 2 })
+  expect(loudRes.quiet).toBeUndefined()
+})

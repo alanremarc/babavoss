@@ -1,15 +1,24 @@
 # Baba Voss
 
-> Give Agent Skills a live, stateful UI surface shared between the agent (via CLI) and the person (in browser tabs). Zero project boilerplate, zero hooks. This file is for an agent asked to install or use Baba Voss.
+> Give Agent Skills live, stateful UI surfaces shared between the agent (via CLI) and the person (in browser tabs). Zero project boilerplate, zero hooks. This file is for an agent asked to install or use Baba Voss.
 
 ## Setup
 
 1. Check that Bun 1.4+ is installed: `bun --version`. If missing, tell the person to install it from https://bun.sh and stop.
-2. Install the evergreen `baba` CLI globally (or run via `bunx github:alanremarc/babavoss`):
+2. Install the evergreen `baba` CLI globally from GitHub (npm starts at v1.0):
 
        bun add -g github:alanremarc/babavoss
 
-3. Install the `baba` skill so agents know how to operate and author surfaces (copy `skill/` into `~/.agents/skills/baba/` or `.agents/skills/baba/`).
+3. Install the bundled `baba` skill so agents know how to operate and author surfaces (writes to `~/.agents/skills/baba` and links `~/.claude/skills/baba` when `~/.claude` exists; add `--project` for repo-local):
+
+       baba skill
+
+4. Optionally install official on-demand skills when useful:
+
+       baba add canvas    # declarative spatial boards (*.canvas.json)
+       baba add files     # read-only project file explorer
+
+   Add `--global` to install a skill under `~/.agents/skills/` instead of the current repository. Third-party skills install via `baba add owner/repo[/subpath] [--global]`.
 
 ## Using skill surfaces
 
@@ -18,9 +27,9 @@
 
       baba open <name-or-path>
 
-  The first call auto-starts the session shell (state kept in `~/.baba/sessions/<session-id>/`, keeping repos git-clean) and prints `page: http://127.0.0.1:<port>`. Share that address with the person.
-- Read `/` or `/NAME` to pull views and net diffs; unlocked calls succeed and prepend recent person/surface diffs, while optional `--gen N` guards destructive/overwrite writes against stale state.
-- Scaffold a new UI-capable skill with `baba new <name>` (or `--global`).
+  The first call starts the per-session host runtime (all state lives under `~/.baba/{settings.json, sessions/<id>/, projects/<hash>/prefs.json}`, keeping repos git-clean) and prints `agent: <Name>` and `page: http://127.0.0.1:<port>`. Share that address with the person.
+- Read `/` or `/NAME` (including sub-routes) to pull views and per-route net diffs. Unlocked calls (`baba /NAME ACTION k=v`) succeed immediately and prepend recent person/surface diffs; optional `--gen N` guards destructive or overwrite writes against stale state.
+- Scaffold a new UI-capable skill with `baba new <name>` (or `--global`). Skill surfaces import the SDK through clean package entries: `babavoss/core`, `babavoss/kit`, `babavoss/ui`, and `babavoss/styles.css`.
 
 ## Links
 

@@ -1,15 +1,53 @@
 # Changelog
 
-What each version of babavoss changed, newest first. A release is the tag `vX.Y.Z` of this repository; each skill's `surface/package.json` pins one. Versions follow semantic versioning and are set by hand, in `package.json`, in the commit that makes the change. An agent reads this after taking a release, from the version its surfaces ran on up, to adapt them.
+Release notes for `babavoss`, newest first. Pre-v1 releases are tagged `vX.Y.Z` on GitHub (`github:alanremarc/babavoss#vX.Y.Z`), and each skill's `surface/package.json` pins its SDK version. When upgrading across multiple versions, read every section from your current version up—later rules supersede earlier ones—then run `bun test` in each skill's `surface/` package and `baba restart` if a session is running.
 
-## Adapting across several releases
+## 0.89.0
 
-Read every section from the version the surfaces ran on up, then write to the newest: where a later section says otherwise than an earlier one, the later stands. Taken from before 0.72.0, two things are easy to get wrong:
+**Breaking SDK export split, on-demand skills (`baba skill`, `baba add`), unified `~/.baba/` host spine, per-route pull diffs, synchronous proxy `gen` bumps, and a lean two-tab Edit Mode workbench.**
 
-- **Who decides is never in a surface.** 0.71.0 said to write in `how` that a decision is the person's, and to keep `attention`; 0.72.0 removed `attention`, and 0.76.0 says a surface's words never say who decides or when to act. Write neither: baba's words have the agent raise such a decision in the conversation. What waits on the person is told by a highlight, the notice of the update that made it wait.
-- **A `kind` changes how an input is shown and printed, never what is admitted.** Admission checks the base type, `choices` and `range` alone. Declare `{ type: "string", kind: "line" }` on a text input and keep your own check that it is not empty; drop only the checks that `choices` and `range` now make.
+### Breaking SDK exports & package boundary split
 
-Then run `bun test` in each skill's `surface/` package, open it with `baba open <name>`, and restart the shell if running.
+- **Clean package entries:** Skill surfaces now import from `babavoss/core`, `babavoss/kit`, `babavoss/ui`, and `babavoss/styles.css` instead of internal source paths (`babavoss/core/index.ts`, `babavoss/kit/index.ts`, `babavoss/shell/ui/index.tsx`, `babavoss/shell/ui/styles.css`).
+- **Pure `babavoss/ui` SDK (`framework/ui/`):** Extracted `mountSurface`, `TabProvider`, `useTab`, `useLive`, `useShell`, `useConventions`, `matchRoute`, and the door client/bridge out of the host chrome (`<Shell />`, Edit Mode, Rail, Settings), cutting surface UI JS bundle sizes by ~72%.
+- **Pure `babavoss/core` & Host rename:** Narrowed `babavoss/core` to pure surface authoring, serving, and session actor helpers (excluding Host runtime internals) and renamed `framework/shell/` to `framework/host/`.
+- **Kit cleanup:** Removed unused `createStore` and `theme-picker` exports from `babavoss/kit`.
+
+### On-demand skills & CLI
+
+- **`baba skill`:** Added `baba skill [--project] [--claude]` to install the bundled `baba` skill into `~/.agents/skills/baba` (and symlink `~/.claude/skills/baba` when `.claude/` exists).
+- **`baba add`:** Added `baba add <name-or-repo> [--global] [--no-install] [--from DIR]` to install optional skills on demand (`canvas`, `files`, or any `owner/repo[/subpath]`).
+- **Leaner core repo layout:** Moved `canvas` and `files` out of the core package install into `skills/{canvas,files}/` (symlinked under `.agents/skills/` and `.claude/skills/` for repo development).
+- **CLI polish:** Added `baba --help` / `-h` and `baba --version` / `-v`; fixed `baba open` disambiguation for local files and directories; `baba new` now scaffolds a strict `tsconfig.json` alongside clean SDK imports.
+
+### Package & build hygiene
+
+- Removed `shadcn` CLI and `@types/*` from production `dependencies`.
+- Added explicit `"files"` publish whitelist and `"os": ["darwin", "linux"]` to `package.json`.
+- Restored clean `bun check` (`tsc --noEmit`) across the framework and specs.
+
+### Host spine, pull-based diffs, `--gen`, & security
+
+- **Removed legacy modules:** Deleted the pre-0.88 `bv` self-copier and dead modules (`reach.ts`, `session-dir.ts`, duplicate server `conventions.ts`).
+- **Unified `~/.baba/` layout:** Consolidated all machine-local runtime state under `~/.baba/{settings.json, sessions/<id>/, projects/<hash>/prefs.json}` (removing `.state/`).
+- **Per-route pull diffs & synchronous proxy `gen`:** Diff baselines are now tracked per route—covering sub-routes and `detail()` views—while proxied browser writes (`POST /_s/<name>/*`) bump `gen` synchronously and preserve `quiet: true` bookkeeping actions so they never bump `gen` or pollute agent diffs.
+- **Actor-aware views & security fixes:** Root views receive the reading actor cleanly; blocked `babavoss-actor` header spoofing through the proxy; tightened standalone surface CSRF checks; eliminated the 4×/sec idle scan and O(N) SSE broadcast storm.
+
+### Lean Shell UI & Edit Mode workbench
+
+- **Two-tab Edit Mode workbench:** Replaced the React Fiber walker (`fiber.ts`) and mock layout showroom (`layout-catalog.tsx`) with a fast two-tab inspector: **Overview** (`useInspector()` controls/metrics, DOM `data-baba-layout` X-Ray overlay, live **Route Map**, live handles & facts) and **Checks** (live `story()` narrative & scenario tree backed by a robust XML test-output parser in `checks.ts`).
+- **Instant 1-click tab close:** Hover-to-× and middle-click close tabs immediately without an inline `Close?` confirmation step.
+- **UI fixes:** Fixed `baba / show` pointing, `useInspector()` status reporting, and `Cmd/Ctrl+P` Print dialog hijacking inside surface iframes; expanded the Lucide icon set in the rail and launcher.
+
+### Upgrading from 0.88.x
+
+1. Update your global CLI: `bun add -g github:alanremarc/babavoss` and refresh the `baba` skill with `baba skill`.
+2. In each skill's `surface/package.json`, bump `"babavoss"` to `"github:alanremarc/babavoss#v0.89.0"` and run `bun install`.
+3. Update surface imports to the clean SDK entries:
+   - `babavoss/core/index.ts` → `babavoss/core`
+   - `babavoss/kit/index.ts` → `babavoss/kit`
+   - `babavoss/shell/ui/index.tsx` → `babavoss/ui`
+   - `babavoss/shell/ui/styles.css` → `babavoss/styles.css`
 
 ## 0.88.1
 

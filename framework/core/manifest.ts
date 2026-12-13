@@ -27,7 +27,6 @@ export type ResolvedSurface = {
   scope?: SurfaceScope
   skillDir?: string
   serve?: string[]
-  surfaceFile?: string
   uiDir?: string
   broken?: string
 }
@@ -38,15 +37,15 @@ export type ProjectLocation = {
 
 export type LoadedProject = ProjectLocation & {
   title: string
-  dev?: boolean
   surfaces: ResolvedSurface[]
 }
 
 const REMOTE_PREFIX = /^(?:github:|npm:|jsr:|https?:\/\/)/i
+const unquote = (token: string): string => token.replace(/"([^"]*)"|'([^']*)'/g, (_, dq: string | undefined, sq: string | undefined) => dq ?? sq ?? "")
 
 /** Splits a shell-like command string into argv tokens, rewriting a leading `bun` to the running Bun binary. */
 export function parseServeCommand(serve: string | string[]): string[] {
-  const parts = Array.isArray(serve) ? serve.filter((part) => part.length > 0) : (serve.match(/(?:[^\s"']+|"[^"]*"|'[^']*')+/g) ?? []).map((s) => s.replace(/^["']|["']$/g, ""))
+  const parts = Array.isArray(serve) ? serve.filter((part) => part.length > 0) : (serve.match(/(?:[^\s"']+|"[^"]*"|'[^']*')+/g) ?? []).map(unquote)
 
   if (!parts.length) return []
 
@@ -192,13 +191,11 @@ export function resolveSurfacePackage(
 
   const meta = pkg.meta ?? {}
   const serveEntry = join(dir, "src/serve.ts")
-  const surfacePath = join(dir, "src/surface.ts")
   const uiIndex = join(dir, "ui/index.tsx")
   const serve = meta.serve !== undefined ? parseServeCommand(meta.serve) : existsSync(serveEntry) ? [process.execPath, "src/serve.ts"] : undefined
-  const surfaceFile = existsSync(surfacePath) ? surfacePath : undefined
   const uiDir = existsSync(uiIndex) ? join(dir, "ui") : undefined
   const description = meta.description ?? extra.fallbackDescription ?? `${name} surface`
-  const broken = !serve?.length && !surfaceFile ? `surface package at ${source} has neither src/serve.ts (or package.json "baba".serve) nor src/surface.ts` : undefined
+  const broken = !serve?.length ? `surface package at ${source} has no src/serve.ts (or package.json "baba".serve)` : undefined
 
   return {
     name,
@@ -209,7 +206,6 @@ export function resolveSurfacePackage(
     ...(extra.scope && { scope: extra.scope }),
     ...(extra.skillDir && { skillDir: extra.skillDir }),
     ...(serve?.length && { serve }),
-    ...(surfaceFile && { surfaceFile }),
     ...(uiDir && { uiDir }),
     ...(broken && { broken }),
   }
@@ -297,7 +293,7 @@ export function resolveAdhocSurface(targetPath: string, cwd = process.cwd(), hom
   let skillDir: string | undefined
   const childSurface = join(dir, SKILL_SURFACE_SUBDIR)
 
-  if (!existsSync(join(dir, "src/serve.ts")) && !existsSync(join(dir, "src/surface.ts")) && existsSync(childSurface)) {
+  if (!existsSync(join(dir, "src/serve.ts")) && existsSync(childSurface)) {
     try {
       if (statSync(childSurface).isDirectory()) {
         skillDir = dir

@@ -6,7 +6,8 @@ import { Glob } from "bun"
 import { join } from "node:path"
 
 const kit = join(import.meta.dir, "../../framework/kit")
-const shell = join(import.meta.dir, "../../framework/shell")
+const ui = join(import.meta.dir, "../../framework/ui")
+const host = join(import.meta.dir, "../../framework/host")
 // A literal size in a class, `text-[11px]` or `text-(length:--x)`, or in a style, `fontSize: 11`; a colour, `text-[#fff]`, is no size.
 const literal = /\btext-\[(?:length:)?[\d.]|\btext-\(length:|\bfontSize\s*:/
 // One of Tailwind's own sizes, `text-xs` to `text-9xl`, which the scale replaces.
@@ -33,7 +34,11 @@ describe("the kit's type scale", () => {
 
   it("uses none of Tailwind's sizes outside the scale, nor does the shell's own page", async () => {
     expect(
-      [...(await uses(kit, "**/*.{ts,tsx,css}", tailwind)), ...(await uses(shell, "{ui,settings}/**/*.{ts,tsx,html}", tailwind)).map((at) => `shell/${at}`)],
+      [
+        ...(await uses(kit, "**/*.{ts,tsx,css}", tailwind)),
+        ...(await uses(ui, "**/*.{ts,tsx}", tailwind)).map((at) => `ui/${at}`),
+        ...(await uses(host, "{ui,settings}/**/*.{ts,tsx,html}", tailwind)).map((at) => `host/${at}`),
+      ],
       `the kit and the shell keep to the type scale: use ${SCALE} in place of Tailwind's text-xs (text-body) or text-sm (text-large), keeping a /leading`,
     ).toEqual([])
   })

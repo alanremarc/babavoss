@@ -1,20 +1,20 @@
 # Primitive Sets Library & Visual Craft
 
-Solve every UI control with `babavoss/kit/index.ts` (bundled shadcn primitives + 2-layer layout namespaces + state helpers) and `lucide-react` icons + Tailwind utilities. If you need an uncommon shadcn primitive not bundled in the kit, run `bunx shadcn@latest add NAME` inside `.baba/` or build a tiny surface-local component. Install specialized domain libraries in `.baba/` (`bun add NAME`) only for specialized renderers.
+Solve every UI control with `babavoss/kit` (bundled shadcn primitives + 2-layer layout namespaces + state helpers) and `lucide-react` icons + Tailwind utilities. If you need an uncommon primitive not bundled in the kit, build a tiny surface-local component. Install extra libraries in `<skill>/surface/` (`bun add NAME`) only when the primary artifact genuinely needs a specialized renderer.
 
-## 1. Bundled kit primitive sets (`babavoss/kit/index.ts`)
+## 1. Bundled kit primitive sets (`babavoss/kit`)
 
 Zero extra install required — all styled with kit theme tokens, compact sidekick density, and conventions:
 
 | Set | Exports | Use for |
 |---|---|---|
 | **Layouts (L1 & L2)** | `Frame`, `Sidebar`, `Content`, `Header`, `Toolbar`, `useSidebar`, `useNarrow` | Composing screens (`Frame.Split`, `Frame.Canvas`, `Frame.Sheet`, `Content.Table`, `Content.Error`, `Sidebar.Field`, `Header.Title`, etc. — see `layouts.md`). |
-| **State & Inspector** | `usePref`, `createStore`, `useInspector`, `readPref`, `writePref` | Typed worktree-shared layout prefs (`usePref(key, initial)`), cross-slot ephemeral stores (`createStore(initial)`), and `useInspector(port, onControl)` so custom widgets plugged into a layout publish a concise summary, facts, handles, and live controls to Edit Mode while mounted. |
+| **State & Inspector** | `usePref`, `useInspector`, `readPref`, `writePref` | Typed worktree-shared layout prefs (`usePref(key, initial)`) and `useInspector(port, onControl)` (snapshots only when Edit Mode is active; preserves `status`) so custom widgets publish a concise summary, facts, handles, and live controls to Edit Mode while mounted. Use React `useState`/Context for ephemeral UI state. |
 | **Actions & toggles** | `Button` (supports `tip` prop for instant tooltip + `aria-label`), `Toggle`, `ToggleGroup`, `ToggleGroupItem` | One primary action at most (`variant="default"`); keep toolbar actions `<Button variant="ghost" size="icon-sm" tip="…">`. |
 | **Inputs & pickers** | `Input`, `Textarea`, `Switch`, `Checkbox`, `Slider` (`onValueCommit`), `Select*`, `Sidebar.Scrub` (`onCommit`) | Forms, boolean toggles, enum pickers, sliders (preview via `onValueChange`, commit once via `onValueCommit`), and scrubbable numeric fields. |
 | **Overlays & disclosure** | `Tooltip*`, `Popover*`, `DropdownMenu*`, `ContextMenu*`, `Dialog*` | On-demand controls (Level 2 disclosure), right-click context menus (`ContextMenu*`), file/command menus (`Header.Menu`), inline pickers, and short creation forms. `Shell` wraps all tabs in `TooltipProvider`; tooltips are non-interactive and dismiss immediately on mouseout. Prefer `useShell().confirm(...)` for confirmations so dialogs escape iframe clipping. |
 | **Feedback & empty** | `Alert*`, `Badge`, `Empty*`, `Content.Empty`, `Content.Error` | Inline errors with exact detail (e.g. compiler line numbers), minimal status signals, quiet empty states. |
-| **Splits & theme** | `ResizablePanelGroup`, `ResizablePanel`, `ResizableHandle`, `ThemePicker`, `cn`, `derive`, `PRESETS` | Custom draggable splits and theme inspection. |
+| **Splits & theme** | `ResizablePanelGroup`, `ResizablePanel`, `ResizableHandle`, `cn`, `derive`, `PRESETS`, `presetOf`, `varsOf` | Custom draggable splits and theme token derivation. |
 | **Icons** | `lucide-react` | Prefer crisp icons with `Button tip="…"` over verbose text buttons (`size-glyph` in compact rows/bars). |
 
 ## 2. Visual craft rules

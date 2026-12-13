@@ -67,13 +67,18 @@ export function view<M, C>(actions: readonly Action<M, C>[], routes: Routes<M>) 
     if (pattern.split("/").some((segment) => segment.startsWith("_"))) throw new Error(`A segment may not start with _, that prefix is the page's: ${pattern}`)
   }
 
-  return {
-    /** The view at a path, the same for every reader. */
-    view: (model: M, path: string): View | undefined => {
+  const viewFn = Object.assign(
+    (model: M, path: string): View | undefined => {
       const at = route(routes, path)
 
       return at && at.project(model, at.params)
     },
+    { routes: Object.keys(routes) }
+  )
+
+  return {
+    /** The view at a path, the same for every reader. Carries `routes` (the declared route patterns) for Edit Mode Route Map. */
+    view: viewFn,
     update: (model: M, call: Call): Update<M, C> => {
       const a = named.get(call.handle)
 

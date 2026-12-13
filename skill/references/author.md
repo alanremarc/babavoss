@@ -37,8 +37,8 @@ Resolve these six inputs from the request and repository (ask 1–2 concise ques
 |---|---|---|---|
 | Spatial / pan-zoom / graph / 2D–3D canvas | **`Frame.Canvas`** (`id`) | `Sidebar.Section` + `Field` + `Scrub` (inspector) or `Sidebar.Tree` | **`Content.Stage`** + `Toolbar.Floating` |
 | Singleton artifact or flat list → detail drill-down | **`Frame.Sheet`** | *(none)* | **`Content.Prose`**, **`Content.List`**, **`Content.Table`**, or **`Content.Split`** |
-| Multi-item collection needing 1-click switching | **`Frame.Split`** (`id`, `side={useConventions().side}`) | **`Sidebar.Tree`** (real hierarchy) or **`Sidebar.List`** (flat feed) | **`Content.Prose`**, **`Content.Stage`**, **`Content.Split`**, **`Content.Table`**, or **`Content.Grid`** |
-| Single artifact + parameter/property tuning | **`Frame.Split`** (`id`, `side="right"`) | **`Sidebar.Section` + `Field` + `Scrub`** | **`Content.Stage`** or **`Content.Prose`** |
+| Multi-item collection needing 1-click switching | **`Frame.Split`** (`id`; `side` auto-follows user preference) | **`Sidebar.Tree`** (real hierarchy) or **`Sidebar.List`** (flat feed) | **`Content.Prose`**, **`Content.Stage`**, **`Content.Split`**, **`Content.Table`**, or **`Content.Grid`** |
+| Single artifact + parameter/property tuning | **`Frame.Split`** (`id`, `side="right"` to override) | **`Sidebar.Section` + `Field` + `Scrub`** | **`Content.Stage`** or **`Content.Prose`** |
 | Synchronized dual view (code + preview, diff) | *(inside Split or Sheet)* | — | **`Content.Split`** |
 | Multi-column structured records (metrics, rows) | *(inside Split or Sheet)* | — | **`Content.Table`** (`priority="secondary"` for 420px collapse) |
 | Visual variant / thumbnail comparison | *(inside Split or Sheet)* | — | **`Content.Grid`** |
@@ -54,11 +54,11 @@ Every piece of state belongs in exactly one storage tier — never duplicate acr
 | **Route (`url`)** | Tab path · `useTab().route`, `navigate()`, `matchRoute()` | Per open tab (copyable URI) | Active focal object or lens (`/boards/local/foo`, `/open/:file`). |
 | **Worktree prefs** | `~/.baba/projects/<hash>/prefs.json` · `usePref(key, def)` | Shared across sessions & git worktrees (git-clean) | The person's layout/tool habits (sidebar width, snap/grid toggles, view mode). |
 | **Machine settings** | `~/.baba/settings.json` · `useConventions()`, `useShell().appearance` | Machine-global (shell-owned) | Appearance (`mode`, preset or dynamic OKLCH theme) and conventions (`scale`, `side`, `motion`). Read-only to surfaces. |
-| **Ephemeral UI state** | `useState` / `createStore(initial)` (or `sessionStorage`) | Single browser tab | Transient hover, drag, filter, camera, or breadcrumb state without prop-drilling. |
+| **Ephemeral UI state** | `useState` / React Context (or `sessionStorage`) | Single browser tab | Transient hover, drag, filter, camera, or breadcrumb state. |
 | **World / Repo files** | `BABAVOSS_PROJECT_DIR` (e.g. tracked `canvases/` vs. gitignored `.local/`) | Repo or worktree | Durable domain artifacts that outlive a chat session, watched via a `session` command. |
 
 ### Designing Edit Mode Inspectors (`useInspector`)
-When the person right-clicks a tab → **Edit mode**, the shell shows **Overview** (your mounted inspectors), **Layouts** (live L1/L2 hierarchy + interactive mock catalog), and **Checks** (live `story()` narrative). Treat every `useInspector()` call as a surgical diagnostic & steering panel — **minimal, zero redundancy, high leverage**:
+When the person right-clicks a tab → **Edit mode**, the shell shows two tabs: **Overview** (your mounted `useInspector()` panels, `data-baba-layout` X-Ray overlay stamped automatically by all Kit L1/L2 layouts, live **Route Map**, and active handles/facts) and **Checks** (live `story()` narrative & scenario tree). `useInspector()` (from `babavoss/kit`) preserves `status` cleanly and only snapshots while Edit Mode is active. Treat every `useInspector()` call as a surgical diagnostic & steering panel — **minimal, zero redundancy, high leverage**:
 
 - **Attach only to focal components (1–3 per screen):** Register an inspector only where Edit Mode adds real diagnosis, lens switching, or recovery controls (e.g. `Studio Wall`, `Explorer Tree`, `File Reader`). Never register a noisy card that merely echoes visible chrome (such as a tab strip with a count and no controls).
 - **Respect the 4-tier visual hierarchy (omit any tier that doesn't earn its line):**

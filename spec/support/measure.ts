@@ -18,13 +18,14 @@
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { action, defineRoot, surface, view as routes, type Update } from "../../framework/core/index.ts"
+import { action, surface, view as routes, type Update } from "../../framework/core/index.ts"
+import { defineRoot } from "../../framework/core/root.ts"
 import { handle, type Json } from "../../framework/core/surface/view.ts"
 import { diff, offers, tell, whole } from "../../framework/core/present/present.ts"
 import { startRuntime } from "../../framework/core/runtime/runtime.ts"
 import { ACTOR_HEADER, endpointFile, SERVICE_HEADER, type Endpoint } from "../../framework/core/runtime/service.ts"
 import { readJsonFile } from "../../framework/core/state/json-file.ts"
-import { shell } from "../../framework/shell/src/surface.ts"
+import { shell } from "../../framework/host/src/surface.ts"
 
 const COMMAND = ".baba/node_modules/.bin/baba"
 const HOW =

@@ -1,6 +1,6 @@
 {
   "name": "babavoss",
-  "version": "0.88.1",
+  "version": "0.89.0",
   "description": "A TypeScript framework that gives Agent Skills live, stateful UI surfaces: read and acted on through `baba`, and a live browser tab where the person watches and steers over the same state.",
   "license": "Apache-2.0",
   "repository": {
@@ -9,31 +9,31 @@
   },
   "homepage": "https://babavoss.org",
   "type": "module",
+  "os": ["darwin", "linux"],
   "engines": {
     "bun": ">=1.4.0"
   },
+  "files": ["bin", "framework", "skill", "README.md", "LICENSE", "CHANGELOG.md"],
   "scripts": {
+    "check": "tsc --noEmit",
     "spec": "bun test --parallel --timeout=30000",
-    "spec:whole": "bun test --parallel --timeout=30000 --path-ignore-patterns='spec/surfaces.spec.ts' . ./.agents/skills"
+    "spec:whole": "bun test --parallel --timeout=30000 --path-ignore-patterns='spec/surfaces.spec.ts' ."
   },
   "bin": {
     "baba": "./bin/baba.ts",
     "babavoss": "./bin/baba.ts"
   },
   "exports": {
-    "./core/index.ts": "./framework/core/index.ts",
-    "./kit/index.ts": "./framework/kit/index.ts",
-    "./shell/ui/index.tsx": "./framework/shell/ui/index.tsx",
-    "./shell/ui/styles.css": "./framework/shell/ui/styles.css",
+    "./core": "./framework/core/index.ts",
+    "./kit": "./framework/kit/index.ts",
+    "./ui": "./framework/ui/index.tsx",
+    "./styles.css": "./framework/kit/styles.css",
     "./package.json": "./package.json"
   },
   "dependencies": {
     "@fontsource-variable/inter": "^5.3.0",
     "@tailwindcss/node": "^4.3.3",
     "@tailwindcss/oxide": "^4.3.3",
-    "@types/bun": "^1.3.0",
-    "@types/react": "^19.2.0",
-    "@types/react-dom": "^19.2.0",
     "class-variance-authority": "^0.7.1",
     "cn": "^0.5.1",
     "lucide-react": "^1.66.0",
@@ -41,15 +41,17 @@
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-resizable-panels": "^4.17.0",
-    "shadcn": "^4.23.0",
     "tailwindcss": "^4.3.3",
     "tw-animate-css": "^1.4.0"
   },
   "devDependencies": {
-    "@shadcn/react": "^0.3.1",
+    "@types/bun": "^1.3.0",
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
     "babavoss": "link:.",
     "highlight.js": "^11.11.1",
     "react-markdown": "^10.1.0",
-    "remark-gfm": "^4.0.1"
+    "remark-gfm": "^4.0.1",
+    "typescript": "^5.9.3"
   }
 }

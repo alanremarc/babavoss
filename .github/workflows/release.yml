@@ -1,9 +1,9 @@
 name: Release
 
-# A release is a tag vX.Y.Z of this repository: a project's .baba/ names it as github:alanremarc/babavoss#vX.Y.Z and
-# installs the framework from it, and a role's door tells of a later one by the version main holds. When main holds a
-# version that has no tag yet, the checks run and the tag is made, with a GitHub release whose notes are the version's
-# section of the changelog. When main changes the package under a version that is tagged already, it fails.
+# A release is a tag vX.Y.Z of this repository: a skill surface's package.json pins it as github:alanremarc/babavoss#vX.Y.Z
+# to install the SDK from it. When main holds a version that has no tag yet, the checks run and the tag is made, with a
+# GitHub release whose notes are the version's section of the changelog. When main changes the package under a version
+# that is tagged already, it fails.
 on:
   push:
     branches: [main]
@@ -35,7 +35,7 @@ jobs:
           if ! git rev-parse -q --verify "refs/tags/v$version" > /dev/null; then
             grep -q "^## $version\$" CHANGELOG.md || { echo "CHANGELOG.md has no section ## $version"; exit 1; }
             echo "release=true" >> "$GITHUB_OUTPUT"
-          elif ! git diff --quiet "v$version" HEAD -- package.json bin framework skill template; then
+          elif ! git diff --quiet "v$version" HEAD -- package.json bin framework skill; then
             echo "The package changed since v$version: raise the version in package.json and write its section in CHANGELOG.md."
             exit 1
           else

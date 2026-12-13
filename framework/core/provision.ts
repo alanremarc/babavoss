@@ -8,9 +8,6 @@ export const NAME = /^[a-z][a-z0-9-]*$/
 /** Names a surface cannot take because they collide with shell paths or the command word. */
 export const RESERVED = ["baba", "tabs"]
 
-/** Directory under `~/.baba/` holding per-session state, logs, and registries. */
-export const STATE_DIR = ".state"
-
 /** Where the person's settings live, shared across every session and project. */
 export const settingsAt = (home: string = homedir()) => join(home, ".baba", "settings.json")
 

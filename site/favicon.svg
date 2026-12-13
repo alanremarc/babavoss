@@ -1,4 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="64" height="64">
-  <path d="M0 50a50 50 0 1 0 100 0a50 50 0 1 0-100 0Z" fill="#C2A47C"/>
-  <g fill="#231D1A"><circle cx="33.772" cy="50" r="18"/><circle cx="71.500" cy="50" r="12.728"/></g>
+  <style>circle { fill: #18181B } @media (prefers-color-scheme: dark) { circle { fill: #F4F4F5 } }</style>
+  <mask id="eyes"><rect width="100" height="100" fill="#fff"/><circle cx="33" cy="50" r="13" style="fill: #000"/><circle cx="67" cy="50" r="13" style="fill: #000"/></mask>
+  <circle cx="50" cy="50" r="50" mask="url(#eyes)"/>
 </svg>

@@ -20,7 +20,6 @@ import { modelPorts, stateDir } from "../state/state.ts"
 import { run } from "../surface/run.ts"
 import type { RootDefinition } from "../root.ts"
 import { agentNameOf } from "../session.ts"
-import { later } from "../update.ts"
 import { door, type DoorProxy } from "./door.ts"
 import { DENIED_EXIT, Denied, lastPort, ownService } from "./service.ts"
 import { strengthsOf, wakeful, type Strength } from "./wake.ts"
@@ -53,12 +52,11 @@ export type RuntimeOptions = {
   successor?: () => void
   /** Optional supervisor proxy for process-isolated surfaces. */
   proxy?: DoorProxy
-  /** The latest release, asked once as the runtime starts: the page says so, quietly, while it is later than the version running. */
-  latest?: () => Promise<string | undefined>
 }
 export const CLOSE_MS = 8000
-/** How often the runtime looks whether its code changed on disk, and, while it drains, whether its work ended. */
-export const LOOK_MS = 250
+/** How often the runtime looks whether its code changed on disk in dev mode (normal mode uses LOOK_NORMAL_MS). */
+export const LOOK_MS = 750
+export const LOOK_NORMAL_MS = 2_000
 /** How long changed code must stand before dev mode restarts for it, so a save of several files counts once. */
 export const RELOAD_MS = 500
 
@@ -187,7 +185,7 @@ export async function startRuntime(
   const code = loaded(entry)
   const watchers: FSWatcher[] = []
   const now = options.now ?? Date.now
-  const lookMs = options.lookMs ?? LOOK_MS
+  const lookMs = options.lookMs ?? (dev ? LOOK_MS : LOOK_NORMAL_MS)
   const reloadMs = options.reloadMs ?? RELOAD_MS
   const wake = wakeful({ ...strengthsOf(options.env), ...options.strengths }, now())
   let looking: ReturnType<typeof setInterval> | undefined
@@ -318,25 +316,15 @@ export async function startRuntime(
     // The door answers that it is asked again, and then ends this runtime.
     if (file && existsSync(entry)) return leave(`its code changed (${file}) and it restarted`)
   }
-  // The version is the one it started with, the code it runs; the latest release is told as an update while it is later.
+  // The version is the one it started with, the code it runs.
   const version = rootVersion(options.entry)
-  let released: string | undefined
   const about: Record<string, string | undefined> = {
     root: root.name,
     version,
     session,
     agent: agentNameOf(session),
-    get update() {
-      return released && later(released, version) ? released : undefined
-    },
   }
 
-  void options
-    .latest?.()
-    .then((latest) => {
-      released = latest
-    })
-    .catch(() => {})
   const entrance = door(running, {
     identity: owner.identity,
     ui: root.ui,
@@ -375,17 +363,6 @@ export async function startRuntime(
   const port = (entrance.server.address() as { port: number }).port
 
   owner.publish(port)
-  if (root.started) {
-    const started = root.started
-
-    setTimeout(() => {
-      try {
-        started(dir)
-      } catch (error) {
-        log(`${root.name}: ${error instanceof Error ? error.message : String(error)}`)
-      }
-    }, 0).unref()
-  }
   log(`${root.name} runtime for session ${session}, instance ${instance}, ${dev ? "dev" : "normal"} mode, on 127.0.0.1:${port}, in ${process.cwd()}, state in ${dir}`)
   // A change in a file the page may be made of: in dev mode the door builds the page again and tells the open ones if it
   // differs; in normal mode it is changed code, said.

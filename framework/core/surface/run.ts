@@ -5,7 +5,7 @@
 import { admit, type Args, type View } from "./view.ts"
 import type { Call, Notice, Surface } from "./surface.ts"
 
-export type Answer = { outcome: "written"; view: View } | { outcome: "refused"; reason: string }
+export type Answer = { outcome: "written"; view: View; quiet?: true } | { outcome: "refused"; reason: string }
 export type Saved = { model: unknown }
 /**
  * A commit's cause: an actor's call, at its path, or an event reported by a command, which carries the actor that started
@@ -318,7 +318,7 @@ export function run<M, E extends { kind: string }, C>(surface: Surface<M, E, C>,
         for (const c of r.commands ?? []) start(c, actor)
         tell()
 
-        return { outcome: "written", view: answer }
+        return { outcome: "written", view: answer, ...(r.quiet && { quiet: true as const }) }
       }),
     subscribe: (fn) => {
       listeners.add(fn)

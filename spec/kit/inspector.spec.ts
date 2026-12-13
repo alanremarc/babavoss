@@ -1,12 +1,18 @@
 // Tests for the kit's widget inspector port registry (`framework/kit/inspector.ts`): registration order, live updates,
 // subscriber notifications, declarative control invocation, and cleanup on unmount.
 import { afterEach, expect, test } from "bun:test"
+import { createElement } from "react"
+import { renderToStaticMarkup } from "react-dom/server"
 import {
+  inspectorSignature,
   invokeInspectorControl,
+  normalizeInspectorPort,
   registerInspector,
   snapshotInspectors,
   subscribeInspectors,
   unregisterInspector,
+  useInspector,
+  type InspectorStatus,
 } from "../../framework/kit/inspector.ts"
 
 afterEach(() => {
@@ -77,4 +83,33 @@ test("registerInspector preserves mount order, notifies subscribers, invokes con
   unregisterInspector("stage")
   expect(snapshotInspectors()).toEqual([])
   unsub()
+})
+
+test("useInspector preserves status across signature, port normalization, and snapshotInspectors", () => {
+  const base = { id: "wall", name: "Studio Wall", slot: "frame/canvas", summary: "4 widgets" }
+  const signatures = new Set<string>([inspectorSignature(base)])
+
+  for (const status of ["ok", "warn", "error"] as const satisfies readonly InspectorStatus[]) {
+    const port = { ...base, status }
+    const sig = inspectorSignature(port)
+
+    expect(signatures.has(sig)).toBe(false)
+    signatures.add(sig)
+
+    const next = normalizeInspectorPort(port)
+
+    expect(next.status).toBe(status)
+    registerInspector(next)
+    expect(snapshotInspectors()[0]?.status).toBe(status)
+  }
+
+  expect(normalizeInspectorPort(base)).not.toHaveProperty("status")
+
+  const Probe = ({ status }: { status: InspectorStatus }) => {
+    useInspector({ ...base, status })
+
+    return createElement("div", null, status)
+  }
+
+  expect(renderToStaticMarkup(createElement(Probe, { status: "warn" }))).toBe("<div>warn</div>")
 })

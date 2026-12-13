@@ -2,7 +2,7 @@
 // (macOS & Linux), verifies its 1-line stdout JSON handshake and `/_/health` token (`IFF` valid), streams its SSE
 // changes/notices, reverse-proxies `/_s/<name>/*` on the shell's single port, detects crashes with captured stderr,
 // supports 1-click restarts, and tears down cleanly via stdin EOF + PGID SIGTERM -> grace -> SIGKILL.
-import { existsSync, mkdirSync, readFileSync } from "node:fs"
+import { chmodSync, existsSync, mkdirSync, readFileSync } from "node:fs"
 import type { IncomingMessage, ServerResponse } from "node:http"
 import { dirname, join, resolve } from "node:path"
 import { randomUUID } from "node:crypto"
@@ -17,16 +17,25 @@ import { ACTOR_HEADER, SERVICE_HEADER } from "./service.ts"
 export const HANDSHAKE_TIMEOUT_MS = 10_000
 export const STOP_GRACE_MS = 1_500
 const MAX_STDERR_BYTES = 8 * 1024
+const MAX_BODY_BYTES = 4 * 1024 * 1024
+const SSE_MAX_RECONNECTS = 5
+
+class BodyTooLargeError extends Error {
+  constructor() {
+    super("request body too large")
+  }
+}
 
 export type SupervisedStatus =
   | { state: "stopped" }
   | { state: "starting" }
-  | { state: "ready"; url: string; token: string; pid: number; description: string; capabilities: string[]; working: boolean }
+  | { state: "ready"; url: string; token: string; pid: number; description: string; capabilities: string[]; working: boolean; routes?: string[] }
   | { state: "broken"; error: string; stderr: string; exitCode?: number | null }
 
 export type SupervisorEvent =
   | { kind: "status"; name: string; status: SupervisedStatus }
   | { kind: "change"; name: string; version: number; working: boolean; cause?: Cause }
+  | { kind: "proxied-write"; name: string; version?: number; actor: string }
   | { kind: "notice"; name: string; notice: Noticed }
   /** A file the surface's process loaded is no longer what was loaded. */
   | { kind: "code"; name: string; file: string }
@@ -96,10 +105,31 @@ const signalGroup = (pid: number, signal: NodeJS.Signals) => {
 const readRequestBody = (req: IncomingMessage) =>
   new Promise<Buffer>((done, fail) => {
     const chunks: Buffer[] = []
+    let bytes = 0
+    let settled = false
 
-    req.on("data", (chunk: Buffer) => chunks.push(chunk))
-    req.on("end", () => done(Buffer.concat(chunks)))
-    req.on("error", fail)
+    req.on("data", (chunk: Buffer) => {
+      if (settled) return
+      bytes += chunk.length
+      if (bytes > MAX_BODY_BYTES) {
+        settled = true
+        req.resume()
+        fail(new BodyTooLargeError())
+
+        return
+      }
+      chunks.push(chunk)
+    })
+    req.on("end", () => {
+      if (settled) return
+      settled = true
+      done(Buffer.concat(chunks))
+    })
+    req.on("error", (error) => {
+      if (settled) return
+      settled = true
+      fail(error)
+    })
   })
 
 /** Parses a verified handshake line; returns either the valid handshake or an explanation of why it failed. */
@@ -133,9 +163,25 @@ export function verifyHandshake(line: string, expectedToken: string): { ok: Surf
   }
 }
 
+const isWorkspaceRoot = (dir: string): boolean => {
+  const pkgFile = join(dir, "package.json")
+
+  if (!existsSync(pkgFile)) return false
+  try {
+    const parsed = JSON.parse(readFileSync(pkgFile, "utf8")) as { workspaces?: unknown; devDependencies?: Record<string, unknown> }
+
+    return Boolean(parsed.workspaces) || parsed.devDependencies?.babavoss === "link:."
+  } catch {
+    return false
+  }
+}
+
 const hasInstalledPackage = (fromDir: string, pkgName: string): boolean => {
-  for (let cursor = resolve(fromDir); ; cursor = dirname(cursor)) {
-    if (existsSync(join(cursor, "node_modules", pkgName))) return true
+  const resolved = resolve(fromDir)
+
+  if (existsSync(join(resolved, "node_modules", pkgName))) return true
+  for (let cursor = dirname(resolved); ; cursor = dirname(cursor)) {
+    if (isWorkspaceRoot(cursor) && existsSync(join(cursor, "node_modules", pkgName))) return true
     if (cursor === dirname(cursor)) return false
   }
 }
@@ -251,7 +297,7 @@ export function createSupervisor(options: SupervisorOptions) {
     }
   }
 
-  /** Subscribes to the child's SSE event stream to forward changes, working state, notices, and changed code to the shell. */
+  /** Subscribes to the child's SSE event stream with bounded reconnect/backoff if the stream drops while alive. */
   const followEvents = (entry: Managed, url: string, token: string) => {
     entry.sseAbort?.abort()
 
@@ -259,64 +305,82 @@ export function createSupervisor(options: SupervisorOptions) {
 
     entry.sseAbort = ctrl
     void (async () => {
-      try {
-        const res = await fetch(`${url}${EVENTS_PATH}`, {
-          headers: { accept: "text/event-stream", [SERVICE_HEADER]: token },
-          signal: ctrl.signal,
-        })
+      let attempt = 0
 
-        if (!res.ok || !res.body) return
+      while (!ctrl.signal.aborted && !entry.stopping) {
+        try {
+          const res = await fetch(`${url}${EVENTS_PATH}`, {
+            headers: { accept: "text/event-stream", [SERVICE_HEADER]: token },
+            signal: ctrl.signal,
+          })
 
-        const reader = res.body.getReader()
-        const decoder = new TextDecoder()
-        let buffer = ""
+          if (!res.ok || !res.body) break
 
-        while (!ctrl.signal.aborted) {
-          const { done, value } = await reader.read()
+          const reader = res.body.getReader()
+          const decoder = new TextDecoder()
+          let buffer = ""
 
-          if (done) break
-          buffer += decoder.decode(value, { stream: true })
+          while (!ctrl.signal.aborted) {
+            const { done, value } = await reader.read()
 
-          let idx: number
+            if (done) break
+            attempt = 0
+            buffer += decoder.decode(value, { stream: true })
 
-          while ((idx = buffer.indexOf("\n\n")) !== -1) {
-            const frame = buffer.slice(0, idx)
+            let idx: number
 
-            buffer = buffer.slice(idx + 2)
-            let eventName = "message"
-            const dataLines: string[] = []
+            while ((idx = buffer.indexOf("\n\n")) !== -1) {
+              const frame = buffer.slice(0, idx)
 
-            for (const line of frame.split("\n")) {
-              if (line.startsWith("event:")) eventName = line.slice(6).trim()
-              else if (line.startsWith("data:")) dataLines.push(line.slice(5).trim())
-            }
-            if (!dataLines.length) continue
-            try {
-              const payload = JSON.parse(dataLines.join("\n")) as Record<string, unknown>
+              buffer = buffer.slice(idx + 2)
+              let eventName = "message"
+              const dataLines: string[] = []
 
-              if (eventName === "change") {
-                const working = Boolean(payload.working)
-
-                if (entry.status.state === "ready" && entry.status.working !== working) {
-                  setStatus(entry, { ...entry.status, working })
-                }
-                emit({
-                  kind: "change",
-                  name: entry.spec.name,
-                  version: typeof payload.version === "number" ? payload.version : 0,
-                  working,
-                  ...(payload.cause && typeof payload.cause === "object" ? { cause: payload.cause as Cause } : {}),
-                })
-              } else if (eventName === "notice") {
-                emit({ kind: "notice", name: entry.spec.name, notice: payload as Noticed })
-              } else if (eventName === "code" && typeof payload.file === "string") {
-                emit({ kind: "code", name: entry.spec.name, file: payload.file })
+              for (const line of frame.split("\n")) {
+                if (line.startsWith("event:")) eventName = line.slice(6).trim()
+                else if (line.startsWith("data:")) dataLines.push(line.slice(5).trim())
               }
-            } catch {}
+              if (!dataLines.length) continue
+              try {
+                const payload = JSON.parse(dataLines.join("\n")) as Record<string, unknown>
+
+                if (eventName === "change") {
+                  const working = Boolean(payload.working)
+
+                  if (entry.status.state === "ready" && entry.status.working !== working) {
+                    setStatus(entry, { ...entry.status, working })
+                  }
+                  emit({
+                    kind: "change",
+                    name: entry.spec.name,
+                    version: typeof payload.version === "number" ? payload.version : 0,
+                    working,
+                    ...(payload.cause && typeof payload.cause === "object" ? { cause: payload.cause as Cause } : {}),
+                  })
+                } else if (eventName === "notice") {
+                  emit({ kind: "notice", name: entry.spec.name, notice: payload as Noticed })
+                } else if (eventName === "code" && typeof payload.file === "string") {
+                  emit({ kind: "code", name: entry.spec.name, file: payload.file })
+                }
+              } catch {}
+            }
           }
+        } catch {
+          // Stream error or abort; reconnect below if child is still alive.
         }
-      } catch {
-        // Expected on stop/abort or child crash (handled by child exit listener).
+
+        const pid = entry.child?.pid
+
+        if (ctrl.signal.aborted || entry.stopping || entry.status.state !== "ready" || !pid || !isAlive(pid)) break
+        if (attempt >= SSE_MAX_RECONNECTS) break
+        const delayMs = 100 * 2 ** attempt
+
+        attempt += 1
+        try {
+          await sleep(delayMs, undefined, { signal: ctrl.signal })
+        } catch {
+          break
+        }
       }
     })()
   }
@@ -335,7 +399,10 @@ export function createSupervisor(options: SupervisorOptions) {
     const token = randomUUID()
     const surfaceState = join(options.stateDir, "surfaces", entry.spec.name)
 
-    mkdirSync(surfaceState, { recursive: true })
+    mkdirSync(surfaceState, { recursive: true, mode: 0o700 })
+    try {
+      chmodSync(surfaceState, 0o700)
+    } catch {}
     entry.stderr = ""
     entry.stopping = false
     setStatus(entry, { state: "starting" })
@@ -446,12 +513,13 @@ export function createSupervisor(options: SupervisorOptions) {
 
       if (!health.ok) return failHandshake(`health check returned HTTP ${health.status}`)
 
-      const body = (await health.json()) as { ok?: unknown; baba?: unknown; token?: unknown; working?: unknown }
+      const body = (await health.json()) as { ok?: unknown; baba?: unknown; token?: unknown; working?: unknown; routes?: unknown }
 
       if (body.ok !== true || body.baba !== HANDSHAKE_VERSION || body.token !== token) {
         return failHandshake("health check payload failed handshake verification")
       }
 
+      const routes = Array.isArray(body.routes) ? body.routes.filter((x): x is string => typeof x === "string") : undefined
       const ready: SupervisedStatus = {
         state: "ready",
         url: handshake.url,
@@ -460,6 +528,7 @@ export function createSupervisor(options: SupervisorOptions) {
         description: handshake.description || entry.spec.description,
         capabilities: handshake.capabilities,
         working: Boolean(body.working),
+        ...(routes && { routes }),
       }
 
       setStatus(entry, ready)
@@ -557,7 +626,7 @@ export function createSupervisor(options: SupervisorOptions) {
     handle: string,
     args: Args,
     actor = "person"
-  ): Promise<{ outcome: "written"; view: View; notices?: Noticed[] } | { outcome: "refused"; reason: string }> => {
+  ): Promise<{ outcome: "written"; view: View; version?: number; quiet?: true; notices?: Noticed[] } | { outcome: "refused"; reason: string }> => {
     const st = await ensure(name)
 
     if (st.state !== "ready") {
@@ -578,14 +647,22 @@ export function createSupervisor(options: SupervisorOptions) {
       })
       const payload = (await res.json().catch(() => ({}))) as {
         outcome?: string
+        version?: number
         view?: View
+        quiet?: boolean
         notices?: Noticed[]
         reason?: string
         error?: string
       }
 
       if (payload.outcome === "written" && payload.view) {
-        return { outcome: "written", view: payload.view, ...(payload.notices && { notices: payload.notices }) }
+        return {
+          outcome: "written",
+          view: payload.view,
+          ...(typeof payload.version === "number" && { version: payload.version }),
+          ...(payload.quiet === true && { quiet: true as const }),
+          ...(payload.notices && { notices: payload.notices }),
+        }
       }
 
       return { outcome: "refused", reason: payload.reason ?? payload.error ?? `HTTP ${res.status}` }
@@ -599,7 +676,8 @@ export function createSupervisor(options: SupervisorOptions) {
     name: string,
     req: IncomingMessage,
     res: ServerResponse,
-    transformHtml?: (html: string) => string
+    transformHtml?: (html: string) => string,
+    proxyOptions?: { trusted?: boolean }
   ): Promise<void> => {
     const st = await ensure(name)
 
@@ -615,13 +693,14 @@ export function createSupervisor(options: SupervisorOptions) {
     const stripped = rawUrl.startsWith(prefix) ? rawUrl.slice(prefix.length) || "/" : rawUrl
     const subPath = stripped.startsWith("/") ? stripped : `/${stripped}`
     const target = `${st.url}${subPath}`
+    const actor = proxyOptions?.trusted && typeof req.headers[ACTOR_HEADER] === "string" && req.headers[ACTOR_HEADER] ? req.headers[ACTOR_HEADER] : "person"
     const headers: Record<string, string> = {
       [SERVICE_HEADER]: st.token,
+      [ACTOR_HEADER]: actor,
     }
 
     if (typeof req.headers.accept === "string") headers.accept = req.headers.accept
     if (typeof req.headers["content-type"] === "string") headers["content-type"] = req.headers["content-type"]
-    if (typeof req.headers[ACTOR_HEADER] === "string") headers[ACTOR_HEADER] = req.headers[ACTOR_HEADER]
 
     const ctrl = new AbortController()
     const onClose = () => {
@@ -676,6 +755,22 @@ export function createSupervisor(options: SupervisorOptions) {
 
       const buf = Buffer.from(await upstream.arrayBuffer())
 
+      // Notify the host synchronously BEFORE returning 200 on non-quiet proxied POST writes so `--gen` advances immediately.
+      if (req.method === "POST" && upstream.status === 200 && contentType.startsWith("application/json")) {
+        try {
+          const parsed = JSON.parse(buf.toString("utf8")) as { outcome?: unknown; quiet?: unknown; version?: unknown }
+
+          if (parsed.outcome === "written" && parsed.quiet !== true) {
+            emit({
+              kind: "proxied-write",
+              name,
+              ...(typeof parsed.version === "number" && { version: parsed.version }),
+              actor,
+            })
+          }
+        } catch {}
+      }
+
       res.writeHead(upstream.status, {
         "content-type": contentType,
         ...(cacheControl && { "cache-control": cacheControl }),
@@ -683,7 +778,9 @@ export function createSupervisor(options: SupervisorOptions) {
       res.end(buf)
     } catch (error) {
       if (!res.headersSent) {
-        res.writeHead(502, { "content-type": "application/json" })
+        const status = error instanceof BodyTooLargeError ? 413 : 502
+
+        res.writeHead(status, { "content-type": "application/json" })
         res.end(JSON.stringify({ error: error instanceof Error ? error.message : String(error) }))
       } else {
         res.end()
@@ -698,7 +795,20 @@ export function createSupervisor(options: SupervisorOptions) {
     if (managed.has(spec.name)) {
       const existing = managed.get(spec.name)!
 
-      existing.spec = spec
+      if (existing.spec.dir !== spec.dir) {
+        existing.stopping = true
+        existing.sseAbort?.abort()
+        existing.sseAbort = undefined
+        const oldChild = existing.child
+
+        existing.child = undefined
+        existing.spec = spec
+        existing.stderr = ""
+        setStatus(existing, spec.broken ? { state: "broken", error: spec.broken, stderr: "" } : { state: "stopped" })
+        void killChild(oldChild)
+      } else {
+        existing.spec = spec
+      }
 
       return
     }

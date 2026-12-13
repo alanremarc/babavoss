@@ -8,7 +8,6 @@ import { setTimeout as sleep } from "node:timers/promises"
 import { afterEach, describe, expect, it } from "bun:test"
 import { defineRoot } from "../../framework/core/root.ts"
 import { agentNameOf } from "../../framework/core/session.ts"
-import { reach } from "../../framework/core/runtime/reach.ts"
 import { devMode, startRuntime, rootVersion, type RuntimeOptions } from "../../framework/core/runtime/runtime.ts"
 import { admitted, foreign } from "../../framework/core/runtime/door.ts"
 import { BOOT_ID, island } from "../../framework/core/runtime/boot.ts"
@@ -127,14 +126,6 @@ describe("the door", () => {
 
     expect([refused.status, await refused.json()]).toEqual([409, { outcome: "refused", reason: "bump: by must be a number" }])
     expect((await post("/", { args: {} })).status).toBe(400)
-  })
-
-  it("says on the page, quietly, that a later release is out", async () => {
-    const { browse } = await started(scratch(), { latest: async () => "99.0.0" })
-
-    await poll(async () => (await browse("/")).text()).toContain(
-      '<meta name="babavoss:update" content="99.0.0">'
-    )
   })
 
   it("serves the root's page to a browser of this machine at its bare address, as the person, and gives it no token", async () => {
@@ -323,30 +314,6 @@ describe("the door", () => {
     await reader.cancel()
     expect(await findService(join(dir, "sessions", "S", "p"))).toMatchObject({ token: endpoint.token, port: Number(new URL(base).port) })
   })
-})
-
-describe("reach", () => {
-  it("goes through the session's runtime: views, calls, refusals, the page", async () => {
-    const dir = scratch()
-    const p = root(dir)
-    const { base } = await started(dir)
-    const through = await reach(p, { id: "S" }, { env: { BABAVOSS_HOME: dir } })
-
-    expect(through.page).toBe(base)
-    expect(await through.call("/", "bump", { by: 1 }, "agent:s")).toMatchObject({ outcome: "written", view: { n: 1 } })
-    expect(await through.read("/n", "person")).toEqual({ n: 1 })
-    expect(await through.call("/", "nope", {}, "agent:s")).toMatchObject({ outcome: "refused" })
-    expect(await through.read("/nowhere", "person")).toBeUndefined()
-  })
-
-  it("never runs the surface in its own process: with no runtime up and none that starts, a door fails and the model stays unwritten", async () => {
-    const dir = scratch()
-    const p = root(dir)
-
-    expect(reach(p, { id: "S" }, { env: { BABAVOSS_HOME: dir }, entry: join(dir, "scripts/open.ts") })).rejects.toThrow("the runtime failed to start")
-    expect(existsSync(join(dir, "sessions", "S", "p", "model.json"))).toBe(false)
-  })
-
   it("lets one process own a directory at a time", async () => {
     const dir = scratch()
 
@@ -612,14 +579,6 @@ it("tells the version it started with, the code it runs, whatever the package sa
   writeFileSync(join(dir, "package.json"), JSON.stringify({ version: "1.1" }))
   expect(await opened()).toStartWith("p 1.0\n")
   expect(await (await browse("/")).text()).toContain('<meta name="babavoss:version" content="1.0">')
-})
-
-it("says a later release is out against the version it runs", async () => {
-  const dir = scratch()
-  const { browse } = await started(dir, { latest: async () => "1.1" })
-  const page = async () => (await browse("/")).text()
-
-  await poll(page).toContain('<meta name="babavoss:update" content="1.1">')
 })
 
 it("reads the version from the package beside the root entry", () => {

@@ -25,8 +25,9 @@ afterEach(() => {
   for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true })
 })
 
-test("parseServeCommand rewrites leading bun to process.execPath and preserves arguments", () => {
+test("parseServeCommand rewrites leading bun to process.execPath and preserves arguments including quoted flag values", () => {
   expect(parseServeCommand("bun src/serve.ts --flag")).toEqual([process.execPath, "src/serve.ts", "--flag"])
+  expect(parseServeCommand('bun src/serve.ts --flag="a b" \'my path\'')).toEqual([process.execPath, "src/serve.ts", "--flag=a b", "my path"])
   expect(parseServeCommand(["bun", "run", "serve"])).toEqual([process.execPath, "run", "serve"])
   expect(parseServeCommand("node dist/serve.js")).toEqual(["node", "dist/serve.js"])
 })

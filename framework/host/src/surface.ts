@@ -1,0 +1,647 @@
+// The shell: the root surface of a Baba Voss session. Holds discovered skill surfaces and open tabs (/NAME for the
+// tab holding a surface's name, /tabs/N for any tab), prefixes tab view paths and notices under the tab's address,
+// isolates surface errors per tab, and offers open, open_path, close, and show at /.
+import { action, isPerson, revealed, surface, view, type AnySurface, type Call, type Json, type Notice, type Surface, type Update, type View } from "../../core/index.ts"
+import { offers, type Offer, type Offered } from "../../core/present/present.ts"
+
+export type Tab = { n: number; surface: string; model: unknown; broken?: string; named?: true; opened?: number; acked?: true }
+export type Closed = { n: number; surface: string; by: "person" | "agent"; named?: true; title?: string; opened?: number; closed?: number }
+export type Pointed = { at: string; n: number }
+export type ShellModel = { tabs: Tab[]; next: number; pointed?: Pointed; closed?: Closed[] }
+export type ShellEvent = { kind: "tab"; n: number; event: { kind: string } }
+export type ShellCommand = { n: number; surface: string; command: unknown }
+
+/** Hook allowing the shell to discover newly added skills or mount ad-hoc surfaces by path into the running supervisor. */
+export type SurfaceLifecycle = {
+  mount?: (targetPath: string) => { name: string; surface: AnySurface }
+  resolve?: (name: string) => AnySurface | undefined
+}
+
+export type ShellOptions = {
+  title?: string
+  /** Northern agent name for this session, surfaced at `/` so the agent knows its own identity. */
+  agent?: string
+  broken?: Record<string, string>
+  lifecycle?: SurfaceLifecycle
+  /** Surface names that allow at most one open tab (re-opening focuses the existing tab instead of aliasing). */
+  singleton?: Iterable<string>
+}
+
+export const EMPTY = "no skill surfaces discovered yet; scaffold one with `baba new NAME` or open any surface path with `baba open PATH`"
+export const PATHS = ["tabs"]
+const REMEMBERED = 20
+
+const TAB = /^\/tabs\/(\d+)(\/.*)?$/
+const NAMED = /^\/([a-z][a-z0-9-]*)(\/.*)?$/
+const rest = (tail: string | undefined) => (tail && tail !== "/" ? tail.replace(/\/$/, "") : "/")
+
+/** The tab a path stands in by its number, /tabs/N, and the path within it. */
+export const within = (path: string): { n: number; path: string } | undefined => {
+  const m = TAB.exec(path)
+
+  return m ? { n: Number(m[1]), path: rest(m[2]) } : undefined
+}
+
+/** The tab a path names, by number or by its surface's name, and the path within it; undefined for shell paths. */
+export const addressed = (path: string): (({ n: number } | { name: string }) & { path: string }) | undefined => {
+  const tab = within(path)
+
+  if (tab) return tab
+
+  const m = NAMED.exec(path)
+
+  return m && !PATHS.includes(m[1]!) ? { name: m[1]!, path: rest(m[2]) } : undefined
+}
+
+/** Where a tab stands: /NAME when it holds its surface's name, else /tabs/N. */
+export const addressOf = (tab: { n: number; surface: string; named?: true }) => (tab.named ? `/${tab.surface}` : `/tabs/${tab.n}`)
+
+const isClosed = (c: unknown): c is Closed => {
+  const x = c as Partial<Closed> | null
+
+  return !!x && typeof x.n === "number" && typeof x.surface === "string" && (x.by === "person" || x.by === "agent")
+}
+const message = (error: unknown) => (error instanceof Error ? error.message : String(error))
+const isHandle = (value: Json | undefined) => !!value && typeof value === "object" && !Array.isArray(value) && value.kind === "handle"
+
+/** Prefixes every `at` path inside a view below `address`. */
+export function whole<V extends Json | undefined>(value: V, address: string): V {
+  if (Array.isArray(value)) return value.map((v) => whole(v, address)) as V
+  if (!value || typeof value !== "object" || isHandle(value)) return value
+
+  return Object.fromEntries(
+    Object.entries(value).map(([k, v]) => [k, k === "at" && typeof v === "string" && v.startsWith("/") ? address + (v === "/" ? "" : v) : whole(v, address)])
+  ) as V
+}
+
+type Row = { [key: string]: Json | undefined }
+const isRow = (v: Json | undefined): v is Row => !!v && typeof v === "object" && !Array.isArray(v) && !isHandle(v)
+const isScalar = (v: Json | undefined) => v === null || (v !== undefined && typeof v !== "object")
+
+function placed(value: Json | undefined, out: Row[][] = []): Row[][] {
+  if (Array.isArray(value)) {
+    if (value.length && value.every((v) => isRow(v) && typeof v.at === "string" && v.at.startsWith("/"))) out.push(value as Row[])
+    for (const v of value) placed(v, out)
+  } else if (isRow(value)) for (const v of Object.values(value)) placed(v, out)
+
+  return out
+}
+
+const template = (row: Row, column: string) => {
+  const segments = String(row.at).split("/")
+  const i = segments.lastIndexOf(String(row[column]))
+
+  return i > 0 && isScalar(row[column]) ? segments.map((s, j) => (j === i ? column.toUpperCase() : s)).join("/") : undefined
+}
+
+/** Summarizes identical row-level actions into one parameterized pattern (e.g. `/items/N ACTION n=N`). */
+export function patterned(rows: Row[], offersAt: (path: string) => Offer[]): { at: string; offers: Offer[] } | undefined {
+  if (rows.length < 2) return undefined
+
+  const column = Object.keys(rows[0]!).find((c) => c !== "at" && template(rows[0]!, c) !== undefined && rows.every((r) => template(r, c) === template(rows[0]!, c)))
+
+  if (!column) return undefined
+
+  const at = template(rows[0]!, column)!
+  const found = new Map<string, Offer | false>()
+
+  for (const row of rows) {
+    for (const o of offersAt(String(row.at))) {
+      const fixed = Object.entries(o.fixed).map(([k, v]) => {
+        const named = [column, ...Object.keys(row).filter((c) => c !== column && c !== "at")].find((c) => isScalar(row[c]) && JSON.stringify(row[c]) === v)
+
+        return named && ([k, named.toUpperCase()] as const)
+      })
+      const said = String(row[column])
+      const general: Offer | false = fixed.every(Boolean) && {
+        ...o,
+        fixed: Object.fromEntries(fixed as (readonly [string, string])[]),
+        description: said.length > 1 ? o.description.split(said).join(column.toUpperCase()) : o.description,
+      }
+      const known = found.get(o.name)
+
+      if (known === undefined) found.set(o.name, general)
+      else if (known && (!general || JSON.stringify(known) !== JSON.stringify(general))) found.set(o.name, false)
+    }
+  }
+
+  const kept = [...found.values()].filter((o): o is Offer => !!o)
+
+  return kept.length ? { at, offers: kept } : undefined
+}
+
+function facts(value: Json | undefined): Json | undefined {
+  if (Array.isArray(value)) return value.map((v) => facts(v) ?? null)
+  if (!value || typeof value !== "object") return value
+
+  return Object.fromEntries(Object.entries(value).flatMap(([k, v]) => (isHandle(v) ? [] : [[k, facts(v)]])))
+}
+
+const timed = (before: ShellModel, after: ShellModel, when: number): ShellModel => {
+  const fresh = after.tabs.some((t) => t.opened === undefined && !before.tabs.some((b) => b.n === t.n))
+  const was = before.closed ?? []
+  const shut = (after.closed ?? []).some((c) => !was.includes(c))
+
+  if (!fresh && !shut) return after
+
+  return {
+    ...after,
+    tabs: after.tabs.map((t) => (t.opened !== undefined || before.tabs.some((b) => b.n === t.n) ? t : { ...t, opened: when })),
+    ...(after.closed && {
+      closed: after.closed.map((c) => {
+        if (was.includes(c)) return c
+
+        const opened = before.tabs.find((t) => t.n === c.n)?.opened
+
+        return { ...c, closed: when, ...(opened !== undefined && { opened }) }
+      }),
+    }),
+  }
+}
+
+/** The session shell surface over discovered `surfaces`. */
+export function shell(surfaces: Record<string, AnySurface>, options: ShellOptions = {}): Surface<ShellModel, ShellEvent, ShellCommand> {
+  const title = options.title ?? "baba"
+  const agentName = options.agent
+  const lifecycle = options.lifecycle
+  const singletons = new Set(options.singleton ?? [])
+  const held = new Map(Object.entries(surfaces).filter(([name]) => !PATHS.includes(name)))
+  const unloaded = new Map(Object.entries(options.broken ?? {}).filter(([name]) => !held.has(name)))
+  const unloadable = (name: string) => `the ${name} surface does not load (${unloaded.get(name)}); fix its code, and it is loaded again`
+
+  for (const name of [...held.keys(), ...unloaded.keys()]) {
+    if (!/^[a-z][a-z0-9-]*$/.test(name)) throw new Error(`A surface's name is lowercase kebab-case: ${name}`)
+  }
+
+  const tabAt = (model: ShellModel, place: { n: number } | { name: string }) =>
+    "n" in place ? model.tabs.find((t) => t.n === place.n) : model.tabs.find((t) => t.surface === place.name && t.named)
+
+  const stable = (model: ShellModel, path: string) => {
+    const place = addressed(path)
+    const tab = place && tabAt(model, place)
+
+    return tab ? addressOf(tab) + (place.path === "/" ? "" : place.path) : path
+  }
+
+  const attempt = <T>(tab: Tab, fn: (s: AnySurface) => T): { ok: T } | undefined => {
+    if (tab.broken !== undefined) return undefined
+    try {
+      return { ok: fn(held.get(tab.surface)!) }
+    } catch {
+      return undefined
+    }
+  }
+
+  const unrestored = (tab: Tab, error: unknown) =>
+    `tab ${tab.n} is broken: its ${tab.surface} surface cannot restore the state the tab keeps (${message(error)}); ` +
+    "close the tab to drop it, or fix the surface's restore to read it"
+
+  const unshown = (tab: Tab, error: unknown): string => {
+    const s = held.get(tab.surface)!
+
+    try {
+      s.view(s.init(), "/")
+    } catch {
+      return `tab ${tab.n} is broken: its ${tab.surface} surface fails in its own code (${message(error)}); fix the surface's code`
+    }
+
+    return `tab ${tab.n} is broken: its ${tab.surface} surface fails on the state the tab keeps (${message(error)}); close the tab to drop it, or fix the surface's code`
+  }
+
+  const shown = (tab: Tab, path: string, actor?: string): { ok: View | undefined } | { broken: string } => {
+    if (tab.broken !== undefined) return { broken: tab.broken }
+
+    const s = held.get(tab.surface)!
+    let home: View | undefined
+
+    try {
+      home = s.view(tab.model, "/", actor)
+    } catch (error) {
+      return { broken: unshown(tab, error) }
+    }
+    if (path === "/") return { ok: home }
+    try {
+      return { ok: s.view(tab.model, path, actor) }
+    } catch (error) {
+      return { broken: `${addressOf(tab)}${path} cannot be shown: its ${tab.surface} surface fails there (${message(error)})` }
+    }
+  }
+
+  const gone = (model: ShellModel, path: string): string | undefined => {
+    const place = addressed(path)
+
+    if (!place || tabAt(model, place)) return undefined
+
+    const closed = [...(model.closed ?? [])].reverse()
+    const was = "n" in place ? closed.find((c) => c.n === place.n) : closed.find((c) => c.surface === place.name && c.named)
+    const name = "n" in place ? was?.surface : place.name
+
+    if (name === undefined || (!held.has(name) && !unloaded.has(name))) return undefined
+
+    const head = "n" in place ? `/tabs/${place.n}` : `/${name}`
+    const what = !was ? `no ${name} tab is open` : `${head}, the ${name} tab ${was.n}, was closed by the ${was.by}`
+    const holder = model.tabs.find((t) => t.surface === name && t.named)
+    const other = model.tabs.find((t) => t.surface === name)
+
+    if (unloaded.has(name)) return `${what}; ${unloadable(name)}`
+    if (holder) return `${what}; ${name} is now at /${name} (tab ${holder.n})`
+    if (other) return `${what}; the ${name} tab open is /tabs/${other.n}, and open surface=${name} at / opens one at /${name}`
+
+    return `${what}: open one with open surface=${name} at /, and it is at /${name}`
+  }
+
+  const open = action({
+    name: "open",
+    description: "open a surface tab (or focus and acknowledge it if already open)",
+    subject: { surface: "string" },
+    inputs: {},
+    update(model: ShellModel, { surface: name }, call): Update<ShellModel, ShellCommand> {
+      let s = held.get(name)
+      const byAgent = !isPerson(call.actor)
+
+      if (!s && !unloaded.has(name) && lifecycle?.resolve) {
+        const discovered = lifecycle.resolve(name)
+
+        if (discovered) {
+          held.set(name, discovered)
+          singletons.add(name)
+          s = discovered
+        }
+      }
+      if (unloaded.has(name)) return { refused: `no ${name} tab is opened: ${unloadable(name)}` }
+      if (!s) return { refused: `no surface ${name}` }
+
+      if (singletons.has(name)) {
+        const existing = model.tabs.find((t) => t.surface === name && t.named) ?? model.tabs.find((t) => t.surface === name)
+
+        if (existing) {
+          const tabs = byAgent && !existing.acked ? model.tabs.map((t) => (t.n === existing.n ? { ...t, acked: true as const } : t)) : model.tabs
+
+          return {
+            model: {
+              ...model,
+              tabs,
+              ...(byAgent && { pointed: { at: `/tabs/${existing.n}`, n: (model.pointed?.n ?? 0) + 1 } }),
+            },
+          }
+        }
+      }
+
+      try {
+        const named = !model.tabs.some((t) => t.surface === name && t.named)
+        const tab: Tab = {
+          n: model.next,
+          surface: name,
+          model: s.init(),
+          ...(named && { named: true as const }),
+          ...(byAgent && { acked: true as const }),
+        }
+
+        s.view(tab.model, "/")
+
+        const commands = (s.start?.(tab.model) ?? []).map((command: unknown) => ({ n: tab.n, surface: name, command }))
+
+        return {
+          model: {
+            ...model,
+            tabs: [...model.tabs, tab],
+            next: model.next + 1,
+            ...(byAgent && singletons.has(name) && { pointed: { at: `/tabs/${tab.n}`, n: (model.pointed?.n ?? 0) + 1 } }),
+          },
+          commands,
+        }
+      } catch (error) {
+        return { refused: `no ${name} tab is opened: its surface fails as it opens (${message(error)}); fix the surface's code` }
+      }
+    },
+  })
+
+  const close = action({
+    name: "close",
+    description: "close this tab",
+    subject: { n: "number" },
+    inputs: {},
+    update(model: ShellModel, { n }, call): Update<ShellModel, ShellCommand> {
+      const tab = model.tabs.find((t) => t.n === n)
+      const by = isPerson(call.actor) ? ("person" as const) : ("agent" as const)
+      const title = tab && attempt(tab, (s) => s.view(tab.model, "/")?.title)?.ok
+      const was: Closed | undefined = tab && { n, surface: tab.surface, by, ...(tab.named && { named: true as const }), ...(typeof title === "string" && { title }) }
+      const closed = was ? [...(model.closed ?? []), was] : model.closed
+
+      return { model: { ...model, tabs: model.tabs.filter((t) => t.n !== n), ...(closed && { closed: closed.slice(-REMEMBERED) }) } }
+    },
+  })
+
+  const show = action({
+    name: "show",
+    description: "brings a tab or path inside it to the front of the person's page",
+    subject: {},
+    inputs: { at: { type: "string", kind: "path" } },
+    update(model: ShellModel, { at }): Update<ShellModel, ShellCommand> {
+      const place = addressed(at)
+
+      if (!place) return { refused: `${at} is not in a tab: show a tab's address, /NAME or /tabs/N, or a path below it` }
+
+      const tab = tabAt(model, place)
+
+      if (!tab) return { refused: gone(model, at) ?? `nothing at ${at}` }
+
+      const seen = shown(tab, place.path)
+
+      if ("broken" in seen) return { refused: seen.broken }
+      if (!seen.ok) return { refused: `nothing at ${at}: the ${tab.surface} surface has no such path` }
+
+      const path = `/tabs/${tab.n}${place.path === "/" ? "" : place.path}`
+
+      return { model: { ...model, pointed: { at: path, n: (model.pointed?.n ?? 0) + 1 } } }
+    },
+  })
+
+  const openPathAction = action({
+    name: "open_path",
+    description: "mount a surface package or skill directory by path and open it in a tab",
+    subject: {},
+    inputs: { path: { type: "string", kind: "path" } },
+    update(model: ShellModel, { path }, call): Update<ShellModel, ShellCommand> {
+      const target = path.trim()
+      const byAgent = !isPerson(call.actor)
+
+      if (!target) return { refused: "path is required" }
+      if (!lifecycle?.mount) return { refused: "mounting a surface by path is not configured for this shell" }
+
+      let mounted: { name: string; surface: AnySurface }
+
+      try {
+        mounted = lifecycle.mount(target)
+      } catch (error) {
+        return { refused: `cannot open ${target}: ${message(error)}` }
+      }
+
+      const { name, surface: s } = mounted
+
+      held.set(name, s)
+      singletons.add(name)
+      unloaded.delete(name)
+
+      const existing = model.tabs.find((t) => t.surface === name && t.named) ?? model.tabs.find((t) => t.surface === name)
+
+      if (existing) {
+        const tabs = byAgent && !existing.acked ? model.tabs.map((t) => (t.n === existing.n ? { ...t, acked: true as const } : t)) : model.tabs
+
+        return {
+          model: {
+            ...model,
+            tabs,
+            ...(byAgent && { pointed: { at: `/tabs/${existing.n}`, n: (model.pointed?.n ?? 0) + 1 } }),
+          },
+        }
+      }
+
+      try {
+        const named = !model.tabs.some((t) => t.surface === name && t.named)
+        const tab: Tab = {
+          n: model.next,
+          surface: name,
+          model: s.init(),
+          ...(named && { named: true as const }),
+          ...(byAgent && { acked: true as const }),
+        }
+
+        s.view(tab.model, "/")
+
+        const commands = (s.start?.(tab.model) ?? []).map((command: unknown) => ({ n: tab.n, surface: name, command }))
+
+        return {
+          model: {
+            ...model,
+            tabs: [...model.tabs, tab],
+            next: model.next + 1,
+            ...(byAgent && { pointed: { at: `/tabs/${tab.n}`, n: (model.pointed?.n ?? 0) + 1 } }),
+          },
+          commands,
+        }
+      } catch (error) {
+        return { refused: `no ${name} tab is opened: its surface fails as it opens (${message(error)}); fix the surface's code` }
+      }
+    },
+  })
+
+  const desktop = view([open, close, show, openPathAction], {
+    "/": (model) => ({
+      title,
+      ...(agentName && { agent: agentName }),
+      ...(!held.size && !unloaded.size && { empty: EMPTY }),
+      surfaces: [
+        ...[...held].map(([name, s]) => ({ name, description: s.description, open: open.bind({ surface: name }) })),
+        ...[...unloaded.keys()].map((name) => ({ name, broken: unloadable(name) })),
+      ],
+      tabs: model.tabs.map((tab) => ({
+        at: addressOf(tab),
+        n: tab.n,
+        surface: tab.surface,
+        ...(!tab.acked && { unacknowledged: true as const }),
+        close: close.bind({ n: tab.n }),
+      })),
+      ...(model.tabs.length > 0 && { show: show.bind({}) }),
+      ...(lifecycle?.mount && { open_path: openPathAction.bind({}) }),
+      ...(model.pointed && { pointed: { ...model.pointed, at: stable(model, model.pointed.at) } }),
+    }),
+  })
+
+  const said = (tab: Tab, actor?: string): { title?: string; actions?: Offered[]; facts?: Json; broken?: string } => {
+    const seen = shown(tab, "/", actor)
+
+    if ("broken" in seen) return { broken: seen.broken }
+
+    const { title, ...rest } = seen.ok ?? {}
+    const address = addressOf(tab)
+    const at = (path: string) => {
+      const there = path === "/" ? seen : attempt(tab, (s) => s.view(tab.model, path, actor))
+
+      return there ? offers(there.ok) : []
+    }
+    const own = offers(rest)
+    const rows = placed(revealed(rest)).flatMap((list) => {
+      const p = patterned(list, at)
+
+      return p ? [{ at: address + p.at, offers: p.offers }] : []
+    })
+    const actions: Offered[] = [...(own.length ? [{ at: address, offers: own }] : []), ...rows]
+
+    return { ...(typeof title === "string" && { title }), ...(actions.length && { actions }), facts: facts(whole(rest, address)) }
+  }
+
+  const noticed = (tab: Tab, notice: Notice): Notice => {
+    const { text, at, highlight } = typeof notice === "string" ? { text: notice, at: undefined, highlight: undefined } : notice
+    const address = addressOf(tab)
+
+    return {
+      text,
+      at: typeof at === "string" && at.startsWith("/") && at !== "/" ? address + at : address,
+      from: tab.surface,
+      ...(highlight === true && { highlight: true as const }),
+    }
+  }
+
+  const wrapped = (tab: Tab, result: Update<unknown, unknown>, model: ShellModel): Update<ShellModel, ShellCommand> =>
+    "refused" in result
+      ? result
+      : {
+          model: { ...model, tabs: model.tabs.map((t) => (t.n === tab.n ? { ...t, model: result.model } : t)) },
+          commands: (result.commands ?? []).map((command) => ({ n: tab.n, surface: tab.surface, command })),
+          ...(result.notices?.length && { notices: result.notices.map((notice) => noticed(tab, notice)) }),
+          ...(result.quiet && { quiet: true as const }),
+        }
+
+  const called = (tab: Tab, call: Call, model: ShellModel): Update<ShellModel, ShellCommand> => {
+    const seen = shown(tab, call.path)
+
+    if ("broken" in seen) return { refused: seen.broken }
+    try {
+      return wrapped(tab, held.get(tab.surface)!.update(tab.model, call), model)
+    } catch (error) {
+      return { refused: `tab ${tab.n} is unchanged: its ${tab.surface} surface fails on ${call.handle} (${message(error)}); fix the surface's code` }
+    }
+  }
+
+  return surface<ShellModel, ShellEvent, ShellCommand>({
+    description: "The session's skill surfaces, each opened as a tab",
+    init: () => ({ tabs: [], next: 1 }),
+    restore(saved): ShellModel {
+      const kept = saved as
+        | { tabs?: { n: number; surface?: string; model: unknown; named?: unknown; opened?: unknown; acked?: unknown }[]; next?: number; closed?: unknown }
+        | undefined
+      const opened = (t: { opened?: unknown }) => (typeof t.opened === "number" ? { opened: t.opened } : {})
+      const acked = (t: { acked?: unknown }) => (t.acked === true ? { acked: true as const } : {})
+
+      if (!kept || !Array.isArray(kept.tabs) || typeof kept.next !== "number") throw new Error("saved shell state has no tabs and next number")
+
+      const tabs = kept.tabs.flatMap((t): Tab[] => {
+        const name = t.surface
+        const s = name === undefined ? undefined : held.get(name)
+
+        if (name !== undefined && unloaded.has(name) && t.model !== undefined) {
+          return [{ n: t.n, surface: name, model: t.model, broken: `tab ${t.n} is broken: ${unloadable(name)}`, ...opened(t), ...acked(t) }]
+        }
+        if (name === undefined || !s || t.model === undefined) return []
+        try {
+          return [
+            {
+              n: t.n,
+              surface: name,
+              model: s.restore ? s.restore(t.model) : t.model,
+              ...(t.named === true && { named: true as const }),
+              ...opened(t),
+              ...acked(t),
+            },
+          ]
+        } catch (error) {
+          const broken = unrestored({ n: t.n, surface: name, model: t.model }, error)
+
+          return [{ n: t.n, surface: name, model: t.model, broken, ...(t.named === true && { named: true as const }), ...opened(t), ...acked(t) }]
+        }
+      })
+      const named = new Set(tabs.filter((t) => t.named).map((t) => t.surface))
+
+      return {
+        next: kept.next,
+        ...(Array.isArray(kept.closed) && {
+          closed: kept.closed
+            .filter(isClosed)
+            .slice(-REMEMBERED)
+            .map(({ title, ...c }) => ({ ...c, ...(typeof title === "string" && { title }) })),
+        }),
+        tabs: tabs.map((t) => (t.named || named.has(t.surface) || !named.add(t.surface) ? t : { ...t, named: true as const })),
+      }
+    },
+    start(model) {
+      return model.tabs.flatMap((t) => (attempt(t, (s) => s.start?.(t.model) ?? [])?.ok ?? []).map((command: unknown) => ({ n: t.n, surface: t.surface, command })))
+    },
+    update(model, message) {
+      const result = (() => {
+        if (message.kind === "call") {
+          const at = addressed(message.path)
+
+          if (!at) return desktop.update(model, message)
+
+          const tab = tabAt(model, at)
+
+          if (!tab) return { refused: gone(model, message.path) ?? `nothing at ${message.path}` }
+
+          return called(tab, { ...message, path: at.path }, model)
+        }
+
+        const tab = model.tabs.find((t) => t.n === message.n)
+
+        if (!tab) return { model }
+
+        const res = attempt(tab, (s) => s.update(tab.model, message.event))
+
+        return !res ? { model } : wrapped(tab, res.ok, model)
+      })()
+
+      if ("refused" in result) return result
+
+      return { ...result, model: timed(model, result.model, Date.now()) }
+    },
+    view(model, path, actor) {
+      const at = addressed(path)
+
+      if (!at) {
+        const home = desktop.view(model, path)
+
+        if (!home || path !== "/") return home
+
+        const person = actor !== undefined && isPerson(actor)
+        const { title: rootTitle, ...all } = home
+        const { show: _, ...rest } = all
+        const rows = home.tabs as ({ at: string; n: number; surface: string } & Record<string, Json>)[]
+        const tabs = rows.map((row) => ({ ...row, ...said(model.tabs.find((t) => t.n === row.n)!, actor) }))
+        const surfacesList = person
+          ? (home.surfaces as View[]).map((row) => {
+              const icon = typeof row.name === "string" ? held.get(row.name)?.icon : undefined
+
+              return icon ? { ...row, icon } : row
+            })
+          : home.surfaces
+        const root = { title: rootTitle, ...(person ? rest : all), surfaces: surfacesList, tabs }
+
+        return person ? revealed(root) : root
+      }
+
+      const tab = tabAt(model, at)
+
+      if (!tab) return undefined
+
+      const seen = shown(tab, at.path, actor)
+
+      if ("broken" in seen) return { at: `${addressOf(tab)}${at.path === "/" ? "" : at.path}`, broken: seen.broken }
+
+      return seen.ok === undefined ? undefined : revealed(whole(seen.ok, addressOf(tab)))
+    },
+    absent(model, path) {
+      return gone(model, path) ?? `nothing at ${path}`
+    },
+    working(model) {
+      return model.tabs.some((t) => attempt(t, (s) => s.working?.(t.model) ?? false)?.ok ?? false)
+    },
+    session(c) {
+      try {
+        return held.get(c.surface)?.session?.(c.command) ?? false
+      } catch {
+        return false
+      }
+    },
+    async run(c, send, signal) {
+      const s = held.get(c.surface)
+
+      if (!s) return
+      await s.run(c.command, (event) => send({ kind: "tab", n: c.n, event }), signal)
+    },
+    failed(c, error) {
+      const s = held.get(c.surface)
+
+      return { kind: "tab", n: c.n, event: s ? s.failed(c.command, error) : { kind: "failed" } }
+    },
+  })
+}

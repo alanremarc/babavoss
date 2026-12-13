@@ -17,6 +17,6 @@
     "noUncheckedIndexedAccess": true,
     "jsx": "react-jsx"
   },
-  "include": ["bin", "framework", "spec", ".agents/skills/*/surface"],
+  "include": ["bin", "framework", "spec", "skills/*/surface"],
   "exclude": ["**/node_modules/**"]
 }

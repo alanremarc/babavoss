@@ -55,7 +55,15 @@ export function SidebarTree({ label, className, children }: { label?: string; cl
 
   return (
     <SidebarModeContext.Provider value="tree">
-      <div ref={ref} role="tree" aria-label={label} onKeyDown={onKeyDown} className={cn("flex flex-col py-1 select-none", className)}>
+      <div
+        ref={ref}
+        role="tree"
+        aria-label={label}
+        data-baba-layout="Sidebar.Tree"
+        data-baba-layout-level="L2"
+        onKeyDown={onKeyDown}
+        className={cn("flex flex-col py-1 select-none", className)}
+      >
         {children}
       </div>
     </SidebarModeContext.Provider>
@@ -88,13 +96,8 @@ export function SidebarGroup({
   onSelect?: () => void
   children?: ReactNode
 }) {
-  const [persistedOpen, setPersistedOpen] = usePref<boolean>(storageKey ? `babavoss.tree.${storageKey}` : "__ephemeral.tree.open", defaultOpen)
-  const [localOpen, setLocalOpen] = useState(defaultOpen)
-  const open = controlledOpen ?? (storageKey ? persistedOpen : localOpen)
-  const setOpen = (next: boolean) => {
-    if (storageKey) setPersistedOpen(next)
-    else setLocalOpen(next)
-  }
+  const [uncontrolledOpen, setOpen] = usePref<boolean>(storageKey ? `babavoss.tree.${storageKey}` : undefined, defaultOpen)
+  const open = controlledOpen ?? uncontrolledOpen
   const toggle = () => {
     if (onToggle) onToggle()
     else setOpen(!open)
@@ -267,7 +270,7 @@ export function SidebarList({
 }) {
   return (
     <SidebarModeContext.Provider value="list">
-      <div className={cn("flex min-h-0 flex-1 flex-col", className)}>
+      <div data-baba-layout="Sidebar.List" data-baba-layout-level="L2" className={cn("flex min-h-0 flex-1 flex-col", className)}>
         {onQuery && (
           <div className="shrink-0 p-2 pb-1">
             <div className="flex h-6 items-center gap-1.5 rounded-full bg-foreground/[0.04] px-2.5 focus-within:bg-foreground/[0.06]">
@@ -310,16 +313,11 @@ export function SidebarSection({
   action?: ReactNode
   children: ReactNode
 }) {
-  const [persistedOpen, setPersistedOpen] = usePref<boolean>(storageKey ? `babavoss.inspector.${storageKey}` : "__ephemeral.inspector.open", defaultOpen)
-  const [localOpen, setLocalOpen] = useState(defaultOpen)
-  const open = storageKey ? persistedOpen : localOpen
-  const toggle = () => {
-    if (storageKey) setPersistedOpen((was) => !was)
-    else setLocalOpen((was) => !was)
-  }
+  const [open, setOpen] = usePref<boolean>(storageKey ? `babavoss.inspector.${storageKey}` : undefined, defaultOpen)
+  const toggle = () => setOpen((was) => !was)
 
   return (
-    <section className="border-t border-border/70">
+    <section data-baba-layout="Sidebar.Section" data-baba-layout-level="L2" className="border-t border-border/70">
       <div className="flex h-7 items-center justify-between gap-1 px-2.5">
         <button
           type="button"
@@ -586,7 +584,7 @@ export function SidebarTabs<T extends string>({
   children: ReactNode
 }) {
   return (
-    <div className={cn("flex min-h-0 flex-1 flex-col", className)}>
+    <div data-baba-layout="Sidebar.Tabs" data-baba-layout-level="L2" className={cn("flex min-h-0 flex-1 flex-col", className)}>
       <div role="tablist" aria-label={label} className="flex h-7 shrink-0 items-stretch border-b border-border/70 px-1">
         {tabs.map((tab) => {
           const active = tab.id === value

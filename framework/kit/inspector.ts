@@ -132,6 +132,37 @@ export function invokeInspectorControl(widgetId: string, controlId: string, valu
   return true
 }
 
+/** Computes a stable change-detection signature for a widget inspector port. */
+export function inspectorSignature(port: InspectorPort | undefined): string {
+  if (!port) return ""
+
+  return JSON.stringify({
+    id: port.id,
+    name: port.name,
+    slot: port.slot,
+    status: port.status,
+    summary: port.summary,
+    facts: port.facts,
+    handles: port.handles,
+    controls: port.controls,
+  })
+}
+
+/** Normalizes a widget inspector port before storing it in the registry. */
+export function normalizeInspectorPort(port: InspectorPort, element: HTMLElement | null = port.element ?? null): InspectorPort {
+  return {
+    id: port.id,
+    name: port.name,
+    ...(port.slot !== undefined && { slot: port.slot }),
+    ...(port.status !== undefined && { status: port.status }),
+    ...(port.summary !== undefined && { summary: port.summary }),
+    ...(port.facts !== undefined && { facts: port.facts }),
+    ...(port.handles !== undefined && { handles: port.handles }),
+    ...(port.controls !== undefined && { controls: port.controls }),
+    element,
+  }
+}
+
 /**
  * Declares an inspector port for a custom component while it is mounted. Updates automatically when its summary,
  * facts, handles, or controls change, and cleans up on unmount so Edit Mode always reflects what is shown now.
@@ -142,31 +173,13 @@ export function useInspector(port: InspectorPort | undefined, onControl?: Inspec
   handlerRef.current = onControl
 
   const id = port?.id
-  const signature = port
-    ? JSON.stringify({
-        id: port.id,
-        name: port.name,
-        slot: port.slot,
-        summary: port.summary,
-        facts: port.facts,
-        handles: port.handles,
-        controls: port.controls,
-      })
-    : ""
+  const signature = inspectorSignature(port)
   const element = port?.element ?? null
 
   useEffect(() => {
     if (!port || !id) return
-    const next: InspectorPort = {
-      id: port.id,
-      name: port.name,
-      ...(port.slot !== undefined && { slot: port.slot }),
-      summary: port.summary,
-      ...(port.facts !== undefined && { facts: port.facts }),
-      ...(port.handles !== undefined && { handles: port.handles }),
-      ...(port.controls !== undefined && { controls: port.controls }),
-      element,
-    }
+
+    const next = normalizeInspectorPort(port, element)
 
     registerInspector(next, (controlId, value) => handlerRef.current?.(controlId, value))
   }, [id, signature, element])

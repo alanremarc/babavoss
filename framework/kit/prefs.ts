@@ -1,7 +1,7 @@
-// Client-side bridge to the project's canonical UI preferences cache (<main-worktree>/.baba/.state/prefs.json),
+// Client-side bridge to the project's canonical UI preferences cache (~/.baba/projects/<hash>/prefs.json),
 // seeded in #babavoss-settings on initial HTML load and synced back via PATCH /_/prefs.json so sidebar widths, collapse
 // states, and tree folds carry across sessions, ports, and git worktrees. Falls back to sessionStorage when unhosted.
-import { useCallback, useSyncExternalStore } from "react"
+import { useCallback, useState, useSyncExternalStore } from "react"
 
 const cache = new Map<string, string>()
 const listeners = new Map<string, Set<() => void>>()
@@ -111,23 +111,33 @@ function encodePref(value: string | number | boolean): string {
   return String(value)
 }
 
+const noopSubscribe = () => () => {}
+
 /**
  * Typed reactive hook over the canonical project UI preferences cache (`prefs.json`).
  * Persists boolean, number, or string layout habits cleanly across sessions, ports, and git worktrees.
+ * When `key` is `undefined`, falls back to local component state without touching shared preferences.
  */
-export function usePref<T extends string | number | boolean>(key: string, initial: T): [T, (next: T | ((prev: T) => T)) => void] {
-  const subscribe = useCallback((fn: () => void) => subscribePref(key, fn), [key])
-  const get = useCallback(() => decodePref(readPref(key), initial), [key, initial])
-  const value = useSyncExternalStore(subscribe, get, () => initial)
+export function usePref<T extends string | number | boolean>(key: string | undefined, initial: T): [T, (next: T | ((prev: T) => T)) => void] {
+  const [local, setLocal] = useState<T>(initial)
+  const subscribe = useCallback((fn: () => void) => (key ? subscribePref(key, fn) : noopSubscribe()), [key])
+  const get = useCallback(() => (key ? decodePref(readPref(key), initial) : initial), [key, initial])
+  const persisted = useSyncExternalStore(subscribe, get, () => initial)
   const set = useCallback(
     (next: T | ((prev: T) => T)) => {
+      if (!key) {
+        setLocal(next)
+
+        return
+      }
+
       const current = decodePref(readPref(key), initial)
       const resolved = typeof next === "function" ? (next as (prev: T) => T)(current) : next
 
       writePref(key, encodePref(resolved))
     },
-    [key, initial]
+    [key, initial],
   )
 
-  return [value, set]
+  return [key ? persisted : local, set]
 }
