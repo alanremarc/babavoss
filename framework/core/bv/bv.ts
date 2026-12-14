@@ -6,6 +6,7 @@ import { join, resolve } from "node:path"
 import { spawnSync } from "node:child_process"
 import { randomUUID } from "node:crypto"
 import { setTimeout as sleep } from "node:timers/promises"
+import { ensureFront, pageAt } from "../runtime/front.ts"
 import {
   ACTOR_HEADER,
   CALL_ID_HEADER,
@@ -215,6 +216,7 @@ Surfaces & skills:
   baba add <name-or-repo> [--global] [--no-install] [--from DIR]
                                                  install a skill surface (e.g. canvas, files, owner/repo, owner/repo/path)
   baba start [--session ID]                      start the session shell (uses harness session or --session by-hand)
+  baba service [remove]                          keep the page's address up from login on, as a user service (systemd, launchd)
 
 Session board:
   baba /                                         read the session board (open tabs, surfaces, generations, recent person diffs)
@@ -367,7 +369,11 @@ export async function bv(argv: string[], selected?: string, command = "baba"): P
       onReplaced: () => console.log(`${name}: the runtime had stopped answering and was started again; its state is kept`),
     })
     let endpoint = await client.ready()
-    let page = `http://127.0.0.1:${endpoint.port}`
+    // The person's address: the session's name at the front door, which this command starts where none runs; at the
+    // runtime's own port where the home has no front door, or the runtime no name.
+    const front = path === "sleep" || path === "close" ? undefined : await ensureFront(process.env.BABAVOSS_FRONT_ENTRY)
+    const pageOf = (e: Endpoint) => (e.mount ? pageAt(e.mount.slice(1), e.port, front) : `http://127.0.0.1:${e.port}`)
+    let page = pageOf(endpoint)
     // A program names its calls, each by the same name, so the log keeps them as one move.
     const named = path === "-e" ? `${PROGRAM}${randomUUID().slice(0, 8)}` : undefined
     const request = async (url: string, reqMethod = "GET", reqBody?: string, accept = "text/plain") => {
@@ -382,7 +388,7 @@ export async function bv(argv: string[], selected?: string, command = "baba"): P
 
       if (current) {
         endpoint = current
-        page = `http://127.0.0.1:${endpoint.port}`
+        page = pageOf(endpoint)
       }
 
       return response
@@ -557,7 +563,7 @@ export async function bv(argv: string[], selected?: string, command = "baba"): P
         if (Date.now() >= until) return undefined
       }
       endpoint = await client.ready()
-      page = `http://127.0.0.1:${endpoint.port}`
+      page = pageOf(endpoint)
 
       return endpoint
     }

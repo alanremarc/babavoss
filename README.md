@@ -45,7 +45,8 @@ Optional skills you can ask your agent to add on demand:
 
 - **Local and git-clean:** Runs on `127.0.0.1`. No cloud, no repo config files, no hooks; temporary state lives under `~/.baba/`.
 - **Reusable:** Every UI lives inside a standard Agent Skill folder, so a tool your agent builds once works across future sessions and repos.
-- **Sleeps automatically:** Pauses when you close the tab and wakes with your state intact the next time you ask.
+- **One address:** Every session lives at `127.0.0.1:8677/<its-name>/`, and `127.0.0.1:8677` lists them all. Run `baba service` once to keep that address up from login on.
+- **Sleeps automatically:** Pauses when you close the tab and wakes with your state intact the next time you ask, or open its address.
 
 ---
 

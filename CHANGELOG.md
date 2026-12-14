@@ -2,6 +2,36 @@
 
 Release notes for `babavoss`, newest first. Pre-v1 releases are tagged `vX.Y.Z` on GitHub (`github:alanremarc/babavoss#vX.Y.Z`), and each skill's `surface/package.json` pins its SDK version. When upgrading across multiple versions, read every section from your current version up—later rules supersede earlier ones—then run `bun test` in each skill's `surface/` package and `baba restart` if a session is running.
 
+## 0.90.0
+
+**One address for every session: a front door on port 8677, session names as addresses, and the person can wake a sleeping session.** Breaking: a session's page moves from `127.0.0.1:<port>` to `127.0.0.1:8677/<session-name>/`.
+
+### Front door & session addresses
+
+- **Front door:** One resident process per machine listens on one fixed loopback port (8677; `"port"` in `~/.baba/settings.json` or `BABAVOSS_PORT` sets another). `/` lists every session, `/<session-name>/…` reaches that session's runtime, and a path under `/_front/` is its own. It holds no surface state, and `baba` never goes through it.
+- **Predictable page address:** `baba` now prints `page: http://127.0.0.1:8677/<session-name>/`. Where port 8677 is taken, the front door takes a free port and `page:` names it.
+- **Session names are unique:** A session keeps its two-word Northern name (`agent: <Name>`), which is now also its address (`jorunn-icebound`). Two sessions that would share a name get the next free one; names are kept in `~/.baba/names/`.
+- **The person wakes a session:** Opening a sleeping session's address wakes it (weakly, 5 min, then for as long as the tab is connected). An open tab of a sleeping session shows a **Wake** button and never wakes it by itself.
+- **Sessions in the shell:** The rail's new sessions menu switches between sessions, and the front door's `/` is a searchable list of them (project, awake or asleep, last active).
+
+### `baba service`
+
+- **`baba service`:** Installs the front door as a user service (a systemd user unit on Linux, a launchd agent on macOS) so the address answers from login on. `baba service remove` takes it out. The launchd agent is written to the same contract as the systemd unit but has not been run on macOS yet.
+- **Without it:** The first `baba` command starts the front door, and it stays up for the rest of the login session.
+- **Updates:** A `baba` command newer than the running front door asks it to leave; the service manager, or the command itself, starts the new one.
+
+### Runtime & SDK
+
+- **Mounted runtime:** A session's runtime answers below `/<session-name>` as well as at its own root, and hands each surface the base path `/<session-name>/_s/<surface>` (was `/_s/<surface>`) in `BABAVOSS_BASE_PATH`.
+- **SDK pages ask below their mount:** `babavoss/ui` and `babavoss/kit` now fetch `settings.json` and `prefs.json` below the session's address. A surface pinned to an older SDK keeps working: the front door sends its root-absolute `/_/…` requests to the session its Referer names.
+- **`BABAVOSS_PORT`:** A port number, `0` for any free port, or `none` for no front door (the page is then at the runtime's own port, as before). A `BABAVOSS_HOME` other than `~/.baba` has no front door unless `BABAVOSS_PORT` names one.
+
+### Upgrading from 0.89.x
+
+1. Update your global CLI: `bun add -g github:alanremarc/babavoss` and refresh the `baba` skill with `baba skill`.
+2. Bookmarks of `127.0.0.1:<port>` are stale: open `http://127.0.0.1:8677/` and pick the session. Optionally run `baba service` once.
+3. In each skill's `surface/package.json`, bump `"babavoss"` to `"github:alanremarc/babavoss#v0.90.0"` and run `bun install`. A surface whose own code assumes its base path starts with `/_s/` reads it from `BABAVOSS_BASE_PATH` or the `babavoss:base` meta instead.
+
 ## 0.89.0
 
 **Breaking SDK export split, on-demand skills (`baba skill`, `baba add`), unified `~/.baba/` host spine, per-route pull diffs, synchronous proxy `gen` bumps, and a lean two-tab Edit Mode workbench.**

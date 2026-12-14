@@ -8,7 +8,8 @@ import { main } from "../../core/bv/door.ts"
 import { discoverSkillSurfaces, loadProject, resolveAdhocSurface } from "../../core/manifest.ts"
 import { defineRoot } from "../../core/root.ts"
 import { devMode, sessionArg, sourceDirs } from "../../core/runtime/runtime.ts"
-import { agentNameOf } from "../../core/session.ts"
+import { saidName } from "../../core/session.ts"
+import { sessionName } from "../../core/state/names.ts"
 import { sanitizeSession } from "../../core/state/state.ts"
 import { bootPaths } from "../src/boot.ts"
 import { createExternalBridge } from "../src/external.ts"
@@ -34,13 +35,17 @@ await main("baba", async () => {
 
   const rawArgs = process.argv.slice(2)
   const sessionId = sessionArg(rawArgs) ?? (rawArgs[0] === "--serve" ? rawArgs[1] : undefined) ?? "session"
-  const agentName = agentNameOf(sessionId)
+  // The session's name, taken at its first open: what it is called, and where its page stands at the front door.
+  const name = sessionName(sessionId)
+  const agentName = saidName(name)
+  const mount = `/${name}`
   const stateHome = process.env.BABAVOSS_HOME ?? join(homedir(), ".baba")
   const supervisorStateDir = join(stateHome, "sessions", sanitizeSession(sessionId))
   const external = createExternalBridge({
     surfaces: supervisedSpecs,
     stateDir: supervisorStateDir,
     projectRoot,
+    mount,
     dev,
     ...(prefsFile && { prefsFile }),
   })
@@ -67,6 +72,7 @@ await main("baba", async () => {
       ui: shellUi(new URL("../ui/", import.meta.url), {
         follow: dev,
         prefsFile,
+        mount,
       }),
       surface: shell(external.surfaces, {
         title,
@@ -80,6 +86,8 @@ await main("baba", async () => {
     }),
     serve: {
       dev,
+      agent: agentName,
+      mount,
       proxy: external.proxy,
       watch: sourceDirs(),
       codeChanged: () => external.changedCode(),

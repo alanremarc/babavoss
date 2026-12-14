@@ -1,6 +1,10 @@
 // The browser side of the door: the surface's paths are the URLs, GET reads, POST calls, and the event stream tells of
 // changes, agent/person calls, health notices, and sleep.
 import type { Args, Noticed, View } from "../core/surface/index.ts"
+import { doorMount } from "../kit/mount.ts"
+
+/** A path of the door as the page asks for it: below the page's own mount, where it has one. */
+const at = (path: string) => `${doorMount()}${path}`
 
 export type Answer<V = View> = { outcome: "written"; view: V } | { outcome: "refused"; reason: string }
 export type Change = { version: number; jobs: string[]; surface?: string }
@@ -9,7 +13,7 @@ export type Health = { text: string }
 
 /** The view at `path`; throws with the door's reason when there is none. */
 export async function read<V = View>(path: string): Promise<V> {
-  const response = await fetch(path, { headers: { accept: "application/json" } })
+  const response = await fetch(at(path), { headers: { accept: "application/json" } })
   const result = (await response.json()) as V & { error?: string }
 
   if (!response.ok) throw new Error(result.error ?? `could not read ${path}`)
@@ -19,7 +23,7 @@ export async function read<V = View>(path: string): Promise<V> {
 
 /** A call at `path`: written with the view after it, or refused with the reason. */
 export async function call<V = View>(path: string, handle: string, args: Args): Promise<Answer<V>> {
-  const response = await fetch(path, {
+  const response = await fetch(at(path), {
     method: "POST",
     headers: { "content-type": "application/json", accept: "application/json" },
     body: JSON.stringify({ handle, args }),
@@ -50,7 +54,7 @@ export function changes<S = Record<string, unknown>>(
   onConnected?: (up: boolean, asleep?: boolean) => void,
   listen?: StreamListeners<S>
 ): () => void {
-  const source = new EventSource("/")
+  const source = new EventSource(at("/"))
 
   let asleep = false
 

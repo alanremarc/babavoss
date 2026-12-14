@@ -38,6 +38,7 @@ export function Rail({
   select,
   settingsOpen,
   onOpenSettings,
+  beside,
 }: {
   tabs: RailItem[]
   homeId?: string
@@ -45,6 +46,8 @@ export function Rail({
   select: (id: string) => void
   settingsOpen?: boolean
   onOpenSettings?: () => void
+  /** What stands at the rail's right edge before Settings: the way to the other sessions. */
+  beside?: ReactNode
 }) {
   const list = useRef<HTMLDivElement>(null)
   const [more, setMore] = useState(false)
@@ -132,21 +135,24 @@ export function Rail({
           </button>
         )}
       </div>
-      {onOpenSettings && (
-        <div className="flex shrink-0 items-center pr-2 pl-1">
-          <button
-            type="button"
-            data-slot="rail-settings"
-            aria-label="Settings"
-            aria-haspopup="dialog"
-            aria-expanded={settingsOpen || undefined}
-            title="Settings"
-            data-active={settingsOpen || undefined}
-            onClick={onOpenSettings}
-            className="grid size-7 shrink-0 cursor-pointer place-items-center rounded-full text-muted-foreground outline-none hover:bg-foreground/6 hover:text-foreground focus-visible:bg-foreground/6 focus-visible:text-foreground focus-visible:ring-2 focus-visible:ring-ring/60 data-[active]:bg-foreground/11 data-[active]:text-foreground [&_svg]:size-3.5"
-          >
-            <SettingsIcon aria-hidden />
-          </button>
+      {(onOpenSettings || beside) && (
+        <div className="flex shrink-0 items-center gap-1 pr-2 pl-1">
+          {beside}
+          {onOpenSettings && (
+            <button
+              type="button"
+              data-slot="rail-settings"
+              aria-label="Settings"
+              aria-haspopup="dialog"
+              aria-expanded={settingsOpen || undefined}
+              title="Settings"
+              data-active={settingsOpen || undefined}
+              onClick={onOpenSettings}
+              className="grid size-7 shrink-0 cursor-pointer place-items-center rounded-full text-muted-foreground outline-none hover:bg-foreground/6 hover:text-foreground focus-visible:bg-foreground/6 focus-visible:text-foreground focus-visible:ring-2 focus-visible:ring-ring/60 data-[active]:bg-foreground/11 data-[active]:text-foreground [&_svg]:size-3.5"
+            >
+              <SettingsIcon aria-hidden />
+            </button>
+          )}
         </div>
       )}
     </nav>

@@ -23,6 +23,7 @@ import { Button } from "../../../kit/components/button.tsx"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "../../../kit/components/dialog.tsx"
 import { Slider } from "../../../kit/components/slider.tsx"
 import { ToggleGroup, ToggleGroupItem } from "../../../kit/components/toggle-group.tsx"
+import { sessionMount } from "../../../kit/mount.ts"
 import { announce, paintTheme } from "../../../ui/appearance.ts"
 import { nameOf, numbersOf, PREFERENCES, resolveMode, settingsOf, type Appearance, type Choice, type Settings } from "../src/settings.ts"
 
@@ -320,7 +321,7 @@ export function SettingsModal({
 
       return
     }
-    void fetch("/_/settings.json", { headers: { accept: "application/json" } })
+    void fetch(`${sessionMount()}/_/settings.json`, { headers: { accept: "application/json" } })
       .then((r) => (r.ok ? r.json() : undefined))
       .then((data: Record<string, unknown> | undefined) => {
         if (!data) return
@@ -334,7 +335,7 @@ export function SettingsModal({
     setUnsaved(undefined)
     announce(patch)
     try {
-      const res = await fetch("/_/settings.json", {
+      const res = await fetch(`${sessionMount()}/_/settings.json`, {
         method: "PATCH",
         headers: { accept: "application/json", "content-type": "application/json" },
         body: JSON.stringify(patch),

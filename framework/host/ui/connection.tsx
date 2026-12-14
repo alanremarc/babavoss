@@ -1,6 +1,7 @@
 // What the page says when it lost the runtime, and what stands over a tab's content without moving it, the shell's alerts. The page is served whole, so a normal load says nothing of connecting; only a stream that was up and is lost
 // for more than a moment says so, or one that never came up after a while. A runtime that went to sleep says so as it goes,
-// and the page says it at once: the agent wakes it, never the page, which finds it again once it is back.
+// and the page says it at once: the agent wakes it, or the person, at the front door, by loading the page again; the page
+// by itself never does, and finds it again once it is back.
 import { useEffect, useState, type ReactNode } from "react"
 import { CircleAlertIcon, LocateFixedIcon, XIcon } from "lucide-react"
 import { Alert, AlertAction, AlertDescription, AlertTitle } from "../../kit/components/alert"
@@ -14,8 +15,12 @@ export const LOST_MS = 700
 /** How long a page waits for its first stream before it says it is connecting. */
 export const CONNECTING_MS = 4000
 
-/** What the page says of its stream after `ms` in a state: nothing while it is up, or too soon to tell. */
-export function said(state: Connected, ms: number): string | undefined {
+/**
+ * What the page says of its stream after `ms` in a state: nothing while it is up, or too soon to tell. `front`: the page is
+ * at the front door, where the person wakes a sleeping session by loading its page again.
+ */
+export function said(state: Connected, ms: number, front = false): string | undefined {
+  if (state === "asleep" && front) return "Asleep; wake it here, or the agent does when it next works with it"
   if (state === "asleep") return "Asleep; it wakes when the agent next works with it"
   if (state === "lost" && ms >= LOST_MS) return "Reconnecting"
   if (state === "connecting" && ms >= CONNECTING_MS) return "Connecting"
@@ -24,17 +29,17 @@ export function said(state: Connected, ms: number): string | undefined {
 }
 
 /** What the page says of its stream now, once it has been in a state long enough to say it; nothing otherwise. */
-export function useSaid(state: Connected): string | undefined {
+export function useSaid(state: Connected, front = false): string | undefined {
   const [shown, setShown] = useState<string>()
 
   useEffect(() => {
     setShown(undefined)
     if (state === "up") return
 
-    const timer = setTimeout(() => setShown(said(state, Infinity)), state === "asleep" ? 0 : state === "lost" ? LOST_MS : CONNECTING_MS)
+    const timer = setTimeout(() => setShown(said(state, Infinity, front)), state === "asleep" ? 0 : state === "lost" ? LOST_MS : CONNECTING_MS)
 
     return () => clearTimeout(timer)
-  }, [state])
+  }, [state, front])
 
   return shown
 }
@@ -46,12 +51,19 @@ export function Overlay({ children }: { children: ReactNode }) {
   )
 }
 
-/** A runtime connection or health status banner shown over content when relevant. */
-export function StatusAlert({ text, dismiss }: { text: string; dismiss?: () => void }) {
+/** A runtime connection or health status banner shown over content when relevant; `act`: the one thing to do about it. */
+export function StatusAlert({ text, dismiss, act }: { text: string; dismiss?: () => void; act?: { label: string; run: () => void } }) {
   return (
-    <Alert className="w-auto shadow-md">
+    <Alert className={act ? "flex w-auto items-center gap-1.5 shadow-md has-data-[slot=alert-action]:pr-1.5" : "w-auto shadow-md"}>
       <CircleAlertIcon />
-      <AlertTitle>{text}</AlertTitle>
+      <AlertTitle className={act ? "min-w-0 flex-1 py-0.5" : undefined}>{text}</AlertTitle>
+      {act && (
+        <AlertAction className="static flex shrink-0">
+          <Button size="sm" onClick={act.run}>
+            {act.label}
+          </Button>
+        </AlertAction>
+      )}
       {dismiss && (
         <AlertAction>
           <Button variant="ghost" size="icon" aria-label="Dismiss" onClick={dismiss}>

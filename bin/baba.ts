@@ -9,9 +9,11 @@ import { fileURLToPath } from "node:url"
 import { BABA_GUIDE, bv, resolveSessionId, validateSessionId } from "../framework/core/bv/bv.ts"
 import { discoverSkillSurfaces, findProject } from "../framework/core/manifest.ts"
 import { NAME, RESERVED } from "../framework/core/provision.ts"
-import { agentNameOf } from "../framework/core/session.ts"
+import { saidName } from "../framework/core/session.ts"
+import { sessionName } from "../framework/core/state/names.ts"
 import { REPOSITORY, VERSION } from "../framework/core/update.ts"
 import { createCleanSurface } from "../framework/host/src/scaffold.ts"
+import { installService, removeService } from "../framework/host/src/unit.ts"
 
 const BOARD_VERBS = new Set(["wait", "sleep", "close", "restart", "follow"])
 const isBoard = (arg: string | undefined) => arg !== undefined && (arg.startsWith("/") || arg === "-e" || arg === "--gen" || BOARD_VERBS.has(arg))
@@ -23,6 +25,7 @@ const refuse = (message: string): never => {
 }
 
 const ROOT = fileURLToPath(new URL("../framework/host/scripts/open.ts", import.meta.url))
+const FRONT = fileURLToPath(new URL("../framework/host/scripts/front.ts", import.meta.url))
 const BUNDLED_SKILL = fileURLToPath(new URL("../skill", import.meta.url))
 const BY_HAND = "by-hand"
 
@@ -264,8 +267,35 @@ async function addSkill(args: string[]) {
   }
 }
 
+/** `baba service`: the front door kept up by the person's service manager, or, with `remove`, by the first command again. */
+async function service(args: string[]) {
+  const [word, ...more] = args
+
+  if (more.length || (word !== undefined && word !== "remove")) refuse("usage: baba service [remove]")
+  boardEnv()
+
+  const options = { bun: process.execPath, entry: FRONT }
+
+  try {
+    if (word === "remove") {
+      console.log(`removed ${removeService(options).file}\nthe front door now starts with the first baba command`)
+
+      return
+    }
+
+    const { file, front } = await installService(options)
+
+    console.log(`installed ${file}`)
+    if (front) console.log(`front door: http://127.0.0.1:${front.port}/  kept up from login on`)
+    else console.log("the service is installed, and its front door has not answered yet: see ~/.baba/front.log")
+  } catch (error) {
+    throw new Refusal(error instanceof Error ? error.message : String(error))
+  }
+}
+
 function boardEnv(): { command: string } {
   process.env.BABAVOSS_OPEN_ENTRY ??= ROOT
+  process.env.BABAVOSS_FRONT_ENTRY ??= FRONT
   process.env.BABAVOSS_HOME ??= join(homedir(), ".baba")
   process.env.BABAVOSS_COMMAND ??= "baba"
 
@@ -292,6 +322,8 @@ try {
     installBundledSkill(args)
   } else if (command === "add") {
     await addSkill(args)
+  } else if (command === "service") {
+    await service(args)
   } else if (command === "open") {
     const [target] = args
 
@@ -309,7 +341,7 @@ try {
       ? [...sessionFlags, "/", "open_path", `path=${resolve(process.cwd(), expanded)}`]
       : [...sessionFlags, "/", "open", `surface=${target}`]
 
-    console.log(`agent: ${agentNameOf(activeSession)}`)
+    console.log(`agent: ${saidName(sessionName(activeSession))}`)
     process.exitCode = await bv(boardArgs, "baba", cmd)
   } else if (command === "start") {
     const activeSession = resolveStartSession(explicitSession)

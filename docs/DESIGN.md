@@ -27,11 +27,18 @@ Pre-v1 releases install from GitHub (`bun add -g github:alanremarc/babavoss`), w
 
 ```text
 person     Asks and decides.
-agent      Does the work; discovers capabilities through harness skills (`SKILL.md`). Each session gets a
-           deterministic two-word Northern name (e.g. `Jorunn Icebound`) printed by `baba open` and shown in
-           the browser tab title and footer so the person can match concurrent chats to their windows.
+agent      Does the work; discovers capabilities through harness skills (`SKILL.md`). Each session's name (see
+           session) is printed by `baba open` and shown in the browser tab title and footer so the person can
+           match concurrent chats to their windows.
 harness    Hosts the agent: Claude Code, Codex, Antigravity.
-session    One conversation of the harness (keyed by harness session ID under `~/.baba/sessions/<id>/`).
+session    One conversation of the harness (keyed by harness session ID under `~/.baba/sessions/<id>/`), given
+           a unique readable name at its first open: a two-word Northern name such as `jorunn-icebound`, the
+           next free one where taken, kept for its life. The name is the session's address.
+front door One resident process per machine on one fixed loopback port (default 8677, set in
+           `~/.baba/settings.json`). Lists every session at `/`, routes `/<session-name>/…` to that session's
+           runtime, and wakes it when the person asks for a sleeping session. Holds no surface state. Kept up
+           by the person's service manager once `baba service` installs it; otherwise started by the first
+           `baba` command. The agent never goes through it.
 host       The evergreen `baba` CLI (`bin/baba.ts`) and Direct Session Tab Server (`framework/host/`) over
            `Supervisor`: discovers skill surfaces, supervises each surface process, reverse-proxies HTTP/SSE/UI
            on one loopback port, tracks per-tab generations, and computes per-route pull-based diffs.
@@ -39,8 +46,8 @@ sdk        The pure surface libraries exported by `babavoss` (`babavoss/core`, `
            `babavoss/styles.css`), pinned in each skill's own `surface/package.json` so skills built against
            different SDK versions coexist safely under one host. `babavoss/core` excludes host runtime internals;
            `babavoss/ui` excludes host chrome so surface bundles stay small.
-page       Shows the session's open surfaces to the person at one loopback address (`127.0.0.1:<port>`) per
-           session; cross-origin mutations are refused.
+page       Shows a session's open surfaces to the person at `127.0.0.1:<port>/<session-name>/`, one address
+           pattern for every session; cross-origin mutations are refused.
 ```
 
 ### A surface
@@ -136,7 +143,7 @@ border         A surface imports the SDK only through `babavoss`'s exported entr
 ### A turn
 
 ```text
-   harness loads SKILL.md ──► agent runs `baba open <name-or-path>` ──► wakes session host, prints `agent: <Name>`, opens/acknowledges tab
+   harness loads SKILL.md ──► agent runs `baba open <name-or-path>` ──► wakes session host, prints `agent:` + `page: …/<session-name>/`, opens/acknowledges tab
 
    agent ── baba PATH HANDLE           ──► unlocked: applies immediately ──► pending person/surface diff + own diff + gen: N+1
    agent ── baba --gen N PATH HANDLE   ──► gen matches ──► surface changes ──► diff + gen: N+1
@@ -149,12 +156,13 @@ Pull-based per-route diffs, opt-in per-tab generation locks, zero hooks.
 
 ```text
 baba       The evergreen host CLI (`bun add -g github:alanremarc/babavoss`): `skill`, `add <name-or-repo>`,
-           `new <name> [--global]`, `open <name-or-path>`, `start`, `/`, `[--gen N] PATH HANDLE`, `wait`,
-           `restart`, `sleep`, `follow`, `-e`, `--help`, `--version`.
+           `new <name> [--global]`, `open <name-or-path>`, `start`, `service [remove]`, `/`,
+           `[--gen N] PATH HANDLE`, `wait`, `restart`, `sleep`, `follow`, `-e`, `--help`, `--version`.
 wake       Every request wakes the session runtime with a strength: agent commands and person actions (including
            proxied surface and settings mutations) strongly (30 min); any connected browser SSE stream keeps it
-           awake indefinitely, with a short grace on disconnect so reloads never drop it. It sleeps, state kept,
-           once no stream is connected, the furthest lease expires, and nothing runs, or immediately on `sleep`.
+           awake indefinitely, with a short grace on disconnect so reloads never drop it. The person opening a
+           sleeping session's address wakes it weakly (5 min). It sleeps, state kept, once no stream is
+           connected, the furthest lease expires, and nothing runs, or immediately on `sleep`.
 ```
 
 ### A skill with a surface
@@ -171,8 +179,10 @@ wake       Every request wakes the session runtime with a strength: agent comman
        └─ spec/                       its behavioral `story()` specs (also drives Edit Mode → Checks)
 
    ~/.baba/                           machine-local runtime state (keeps every project repo git-clean):
-   ├─ settings.json                   person's shell settings
-   ├─ sessions/<session-id>/          per-chat-session models, generations, endpoints, and service logs
+   ├─ settings.json                   person's shell settings, and the front door's `port`
+   ├─ front.json · front.log          the running front door's endpoint, and its log
+   ├─ names/<session-name>            the session each name is taken by
+   ├─ sessions/<session-id>/          per-chat-session name, models, generations, endpoints, and service logs
    └─ projects/<hash>/prefs.json      canonical UI preferences shared across git worktrees
 ```
 

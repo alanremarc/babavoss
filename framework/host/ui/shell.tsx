@@ -8,6 +8,7 @@ import type { SupervisedStatus } from "../../core/runtime/supervisor.ts"
 import { isPerson } from "../../core/session.ts"
 import { TooltipProvider } from "../../kit/components/tooltip.tsx"
 import type { InspectorSnapshot } from "../../kit/inspector.ts"
+import { doorMount } from "../../kit/mount.ts"
 import { useSettings } from "../../ui/appearance.ts"
 import { booted, servedAs } from "../../ui/boot.ts"
 import { call, changes, read, type Change } from "../../ui/client.ts"
@@ -28,6 +29,7 @@ import { IframeTab, type ForwardedShortcut } from "./iframe-tab.tsx"
 import { arrival, HOME, placeOf, pointedSince, typingIn, type Pointed } from "./pointing.ts"
 import { cycled, markOf, openOrder, standing, successor, type Mark } from "./rail.ts"
 import { Rail, type RailItem } from "./rail.tsx"
+import { SessionsMenu, useSessions } from "./sessions.tsx"
 import { LoadingLine, TabBroken, TabContent } from "./tabs.tsx"
 
 type Row = { at: string; n: number; surface: string; title?: string; close?: Handle; broken?: string; unacknowledged?: boolean }
@@ -41,8 +43,15 @@ type RootView = {
 }
 type Tab = { row: Row; label: string; icon: ReactNode; mark?: Mark; why: string[]; fresh: boolean }
 
-const parse = () => placeOf(location.pathname)
-const urlOf = (key: string, route = "/") => (key === HOME ? "/" : key + (route === "/" ? "" : route))
+// The page's address is its place below the session's mount, `/NAME` behind the front door.
+const MOUNT = doorMount()
+const here = () => {
+  const path = location.pathname
+
+  return MOUNT && (path === MOUNT || path.startsWith(`${MOUNT}/`)) ? path.slice(MOUNT.length) || "/" : path
+}
+const parse = () => placeOf(here())
+const urlOf = (key: string, route = "/") => MOUNT + (key === HOME ? "/" : key + (route === "/" ? "" : route))
 
 const editingStorageKey = () => {
   const session = typeof document !== "undefined" ? document.querySelector<HTMLMetaElement>('meta[name="babavoss:session"]')?.content : undefined
@@ -76,7 +85,10 @@ export function Shell() {
   const [root, setRoot] = useState<RootView | undefined>(() => booted<RootView>("/"))
   const [error, setError] = useState("")
   const [connected, setConnected] = useState<Connected>("connecting")
-  const lost = useSaid(connected)
+  // The other sessions, where the page is at the front door: there the person wakes a sleeping session from its page.
+  const others = useSessions()
+  const front = others.rows !== undefined
+  const lost = useSaid(connected, front)
   const [health, setHealth] = useState<string>()
   const [at, setAt] = useState(parse)
   const [routes, setRoutes] = useState<Record<string, string>>(() => (at.key.startsWith("/") ? { [at.key]: at.route } : {}))
@@ -175,7 +187,7 @@ export function Shell() {
   }, [])
 
   const refreshSupervised = useCallback(() => {
-    void fetch("/_/supervisor", { headers: { accept: "application/json" } })
+    void fetch(`${MOUNT}/_/supervisor`, { headers: { accept: "application/json" } })
       .then((res) => (res.ok ? res.json() : undefined))
       .then((data: Record<string, SupervisedStatus> | undefined) => {
         if (data) applySupervised(data)
@@ -186,7 +198,7 @@ export function Shell() {
   const restartSurface = useCallback(
     async (name: string) => {
       try {
-        const res = await fetch(`/_/supervisor/${name}/restart`, { method: "POST" })
+        const res = await fetch(`${MOUNT}/_/supervisor/${name}/restart`, { method: "POST" })
 
         if (!res.ok) throw new Error(`HTTP ${res.status}`)
         setRestartKeys((cur) => ({ ...cur, [name]: (cur[name] ?? 0) + 1 }))
@@ -544,11 +556,12 @@ export function Shell() {
                 select={(key) => go(key)}
                 settingsOpen={settingsOpen}
                 onOpenSettings={() => setSettingsOpen(true)}
+                beside={<SessionsMenu rows={others.rows} now={others.now} current={MOUNT.slice(1)} />}
               />
               <main className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
                 <LoadingLine active={showLoadingLine} />
                 <Overlay>
-                  {lost && <StatusAlert text={lost} />}
+                  {lost && <StatusAlert text={lost} {...(front && connected === "asleep" && { act: { label: "Wake", run: () => location.reload() } })} />}
                   {health && <StatusAlert text={health} dismiss={() => setHealth(undefined)} />}
                   {error && <RefusedAlert reason={error} dismiss={() => setError("")} />}
                   {offer && offered && (

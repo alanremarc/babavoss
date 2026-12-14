@@ -1,6 +1,9 @@
-// The harness conversation: one identity for state, runtime, page, directory and present, plus deterministic
-// Northern-style agent naming so each owning session is human-identifiable in both the browser and agent chat.
+// The harness conversation: one identity for state, runtime, page, directory and present, plus the Northern names a
+// session is offered, so each is told apart by a person in the browser, in its address and in the agent's chat.
 export type Session = { harness: string; id: string; cwd: string }
+
+/** The front door's own paths below its address: what begins so is never a session's name (runtime/front.ts). */
+export const FRONT_ROUTE = "/_front"
 
 /** The session's agent actor; agents sharing a session act in its name. */
 export const agentActor = (session: Pick<Session, "id">): string => `agent:${session.id}`
@@ -35,11 +38,29 @@ function hash32(input: string, seed: number): number {
   return h >>> 0
 }
 
-/** Deterministic two-word Northern name for a session id (e.g. `"Katla Frostveil"`), shared between CLI and browser. */
-export function agentNameOf(sessionId: string): string {
-  const key = sessionId.trim() || "session"
-  const first = GIVEN[hash32(key, 2166136261) % GIVEN.length]!
-  const second = EPITHET[hash32(`${key}:north`, 374761393) % EPITHET.length]!
+const northern = (key: string): [string, string] => [
+  GIVEN[hash32(key, 2166136261) % GIVEN.length]!,
+  EPITHET[hash32(`${key}:north`, 374761393) % EPITHET.length]!,
+]
 
-  return `${first} ${second}`
+/** Deterministic two-word Northern name for a session id (e.g. `"Katla Frostveil"`): the first a session is offered. */
+export function agentNameOf(sessionId: string): string {
+  return northern(sessionId.trim() || "session").join(" ")
 }
+
+/**
+ * The `attempt`-th name a session is offered, as it stands in an address (e.g. `katla-frostveil`): the first is
+ * `agentNameOf`'s, each later one another Northern name, for where an earlier one is another session's (state/names.ts).
+ */
+export function offeredName(sessionId: string, attempt = 0): string {
+  const key = sessionId.trim() || "session"
+
+  return northern(attempt ? `${key}#${attempt}` : key).join("-").toLowerCase()
+}
+
+/** A session's name as it is said: `katla-frostveil` is `Katla Frostveil`. */
+export const saidName = (name: string): string =>
+  name
+    .split("-")
+    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+    .join(" ")

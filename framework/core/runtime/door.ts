@@ -67,8 +67,10 @@ export type DoorOptions = {
   restart?: () => { status: number; text: string; after?: () => void }
   /** Why calls are refused now, as while the runtime drains to restart; undefined while they are taken. */
   refusing?: () => string | undefined
-  /** What the page is the page of, put in its head as `<meta name="babavoss:KEY">`: root, version, session, agent. */
+  /** What the page is the page of, put in its head as `<meta name="babavoss:KEY">`: root, version, session, agent, mount. */
   about?: Record<string, string | undefined>
+  /** Where the door stands below its address, as `/NAME`, the session's name: a path that begins so is taken as below it. */
+  mount?: string
   /** The paths whose views the page at a path needs first, given with its html in the boot island. */
   boot?: (path: string) => string[]
 }
@@ -95,7 +97,7 @@ const TYPES: Record<string, string> = {
   ".woff2": "font/woff2",
 }
 
-export const admitted = (req: IncomingMessage, port: number): boolean => {
+export const admitted = (req: Pick<IncomingMessage, "headers">, port: number): boolean => {
   const own = (url: URL) => url.protocol === "http:" && LOOPBACK.has(url.hostname) && url.port === String(port)
   const host = req.headers.host
 
@@ -109,7 +111,18 @@ export const admitted = (req: IncomingMessage, port: number): boolean => {
 
   return true
 }
-const wants = (req: IncomingMessage, type: string) => (req.headers.accept ?? "").split(",").some((part) => part.trim().startsWith(type))
+/**
+ * A request's url below `mount`: the door answers at its own root and under `/NAME`, the session's name, which is where
+ * the front door sends the person's page, so one runtime serves both without knowing which was asked.
+ */
+export const unmounted = (url: string, mount: string | undefined): string => {
+  if (!mount || !url.startsWith(mount)) return url
+
+  const rest = url.slice(mount.length)
+
+  return rest === "" ? "/" : rest[0] === "/" ? rest : rest[0] === "?" ? `/${rest}` : url
+}
+const wants = (req: Pick<IncomingMessage, "headers">, type: string) => (req.headers.accept ?? "").split(",").some((part) => part.trim().startsWith(type))
 const json = (res: ServerResponse, status: number, value: unknown) => {
   res.writeHead(status, { "content-type": "application/json" })
   res.end(JSON.stringify(value))
@@ -156,7 +169,7 @@ const same = (given: unknown, secret: string) => {
  * Whether the browser says another site started the request: Sec-Fetch-Site, which a page cannot set, as `cross-site`, or
  * `same-site`, another port of this host. Only direct navigation to the page html is let in.
  */
-export const foreign = (req: IncomingMessage): boolean => {
+export const foreign = (req: Pick<IncomingMessage, "method" | "headers" | "url">): boolean => {
   const site = req.headers["sec-fetch-site"]
 
   if (site !== "cross-site" && site !== "same-site") return false
@@ -386,6 +399,8 @@ export function door<M>(running: Running<M>, options: DoorOptions): Door {
   })
 
   const handleRequest = async (req: IncomingMessage, res: ServerResponse) => {
+    req.url = unmounted(req.url ?? "/", options.mount)
+
     const port = (server.address() as { port: number } | null)?.port ?? 0
     const program = same(req.headers[SERVICE_HEADER], options.identity.token)
 

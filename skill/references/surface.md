@@ -161,7 +161,7 @@ test("a book added is to-read, and the person sets its status on the page", asyn
     "private": true,
     "type": "module",
     "dependencies": {
-      "babavoss": "github:alanremarc/babavoss#v0.89.0"
+      "babavoss": "github:alanremarc/babavoss#v0.90.0"
     },
     "baba": {
       "description": "Project notes. Use when taking notes.",

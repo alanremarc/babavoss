@@ -9,7 +9,7 @@
     "serve": "bun src/serve.ts"
   },
   "dependencies": {
-    "babavoss": "github:alanremarc/babavoss#v0.89.0",
+    "babavoss": "github:alanremarc/babavoss#v0.90.0",
     "highlight.js": "^11.11.1",
     "react-markdown": "^10.1.0",
     "remark-gfm": "^4.0.1"
