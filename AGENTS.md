@@ -8,6 +8,8 @@ A TypeScript framework that gives Agent Skills live, stateful UI surfaces. A sur
 - A change to docs/DESIGN.md needs proposed wording and a reason, then the person's approval, before it is written.
 - Before each commit run `bun check && bun run spec`: the types, and the fast specs, a second or two. Before a pull request, and whenever a change touches what starts a process, the command or an install, run `bun run spec:whole`, every spec; CI runs it, and a pull request is merged only once its check is green. There is no other tool: no linter, no formatter. `bun install` is for dependencies only.
 - Commit messages follow Conventional Commits: `type(scope): summary`, the summary in the imperative, lower case, with no full stop. Types are feat, fix, docs, refactor, test and chore; a breaking change takes `!` before the colon. The scope is optional and names the part changed: core, host, kit, ui, bin, skill. A commit or pull request carries no line crediting an agent or a tool: no Co-Authored-By, no "generated with".
+- A commit is one proved step: one intent, its checks green, and tried by another where the tribe rule asks. Root commits it then, unasked. A commit never mixes two steps.
+- A commit's summary says what changed for whoever uses it. Its body says why, and what was tried and seen: it is the step's account.
 - Every file and concept earns its keep.
 
 ## Tribe
@@ -15,7 +17,7 @@ A TypeScript framework that gives Agent Skills live, stateful UI surfaces. A sur
 Root, the agent the person talks to, leads: it acts for the person by its own judgement and starts work with no sign-off. Where work gains from more than one view, root runs it with the `tribe` skill: members each hold one framing and work on the session's surfaces.
 
 - Use a tribe for a design, a change to docs/DESIGN.md, and a change that touches what starts a process, a gate or an install. Root builds a change itself where briefing a member would cost more than the change.
-- Framings to pick from, and add to as runs show: the person served (five chats open, sees only the page), the agent served (sees only what `baba` answers), the attacker (another site or process on this machine), the failure (a crash, a full disk, two starts at once), the maintainer (two years on, with only DESIGN.md), the grounded cutter (what exists already, and what can go).
+- Seat each move by the four questions of the `tribe` skill: who looks at the frame, which opposed pull is live, which kinds of knowing set the members apart, what binds the members to one aim. Seats that have worked here: the person served (five chats open, sees only the page), the agent served (sees only what `baba` answers), the attacker (another site or process on this machine), the failure (a crash, a full disk, two starts at once), the maintainer (two years on, with only DESIGN.md), the grounded cutter (what exists already, and what can go).
 - A change is reviewed and tried live by another than who built it.
 - A member never touches `~/.baba`, port 8677 or the running front door, never runs `baba service`, and commits nothing. Its live trials run in a throwaway home: `BABAVOSS_HOME=$(mktemp -d)/.baba BABAVOSS_PORT=0`.
 - A member fixes nothing outside its task: what it finds becomes an issue.
