@@ -37,7 +37,10 @@ session    One conversation of the harness (keyed by harness session ID under `~
 member     A conversation that joined another's session with `baba join <session-name> <member-name>`: its
            commands act on that session's surfaces under its own name, and what it has seen is kept apart
            from the others'. The session's own conversation is its root. Joining is always explicit: the
-           agent takes its place in shared work by its own command.
+           agent takes its place in shared work by its own command. Where a harness gives subagents their
+           root's conversation, a member joins that conversation's own session, and the conversation is then
+           shared: each of its commands names who runs it with `--as <member-name>`, root's `--as root`, and
+           one that names nobody is refused. Root ends sharing by joining its own session as root.
 front door One resident process per machine on one fixed loopback port (default 8677, set in
            `~/.baba/settings.json`). Lists every session at `/`, routes `/<session-name>/…` to that session's
            runtime, and wakes it when the person asks for a sleeping session. Holds no surface state. Kept up
@@ -162,7 +165,7 @@ Pull-based per-route diffs, opt-in per-tab generation locks, zero hooks.
 baba       The evergreen host CLI (`bun add -g github:alanremarc/babavoss`): `skill`, `add <name-or-repo>`,
            `new <name> [--global]`, `open <name-or-path>`, `join <session-name> <member-name>`, `start`,
            `service [remove]`, `/`,
-           `[--gen N] PATH HANDLE`, `wait`, `restart`, `sleep`, `follow`, `-e`, `--help`, `--version`.
+           `[--gen N] [--as NAME] PATH HANDLE`, `wait`, `restart`, `sleep`, `follow`, `-e`, `--help`, `--version`.
 wake       Every request wakes the session runtime with a strength: agent commands and person actions (including
            proxied surface and settings mutations) strongly (30 min); any connected browser SSE stream keeps it
            awake indefinitely, with a short grace on disconnect so reloads never drop it. The person opening a
@@ -188,7 +191,7 @@ wake       Every request wakes the session runtime with a strength: agent comman
    ├─ front.json · front.log          the running front door's endpoint, and its log
    ├─ names/<session-name>            the session each name is taken by
    ├─ sessions/<session-id>/          per-chat-session name, models, generations, endpoints, and service logs
-   ├─ sessions/<session-id>/joined    the session this conversation joined, and its name there
+   ├─ sessions/<session-id>/joined    the session this conversation joined, and its name there; its own session where shared
    └─ projects/<hash>/prefs.json      canonical UI preferences shared across git worktrees
 ```
 
