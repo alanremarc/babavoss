@@ -1,7 +1,7 @@
-// The top horizontal tab strip: open skill surface tabs in open order (with instant 1-click hover-to-× close,
-// middle-click close, status/unread dots, fade-scroll marquee titles, and Edit mode/Reload/Close context menu) plus
+// The top horizontal tab strip: open skill surface tabs in open order (with middle-click close, status/unread dots,
+// fade-scroll marquee titles, and Edit mode/Reload/Close context menu; a tab carries no close button, so none is hit by accident) plus
 // the trailing `+` launcher and right-pinned Settings gear icon.
-import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from "react"
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react"
 import { PencilRulerIcon, PlusIcon, RefreshCwIcon, SettingsIcon, XIcon } from "lucide-react"
 import { cn } from "../../kit/cn.ts"
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuSeparator, ContextMenuTrigger } from "../../kit/components/context-menu.tsx"
@@ -28,8 +28,6 @@ export type RailItem = {
   reload?: () => void
   close?: () => void
 }
-
-const swap = "transition-[scale,opacity] duration-[180ms,100ms] ease-[cubic-bezier(.3,1.6,.4,1),ease] motion-reduce:transition-none"
 
 export function Rail({
   tabs,
@@ -223,7 +221,7 @@ function Entry({ item, active, select }: { item: RailItem; active: boolean; sele
         onMouseEnter={() => setHover(true)}
         onMouseLeave={() => setHover(false)}
       >
-        <Icon {...(item.close && { close: item.close })}>{item.icon}</Icon>
+        <Icon>{item.icon}</Icon>
         <Title label={item.label} engaged={hover} />
       </button>
       {/* Dot sits outside the button's overflow box at the icon's upper-right corner. */}
@@ -318,34 +316,11 @@ function Entry({ item, active, select }: { item: RailItem; active: boolean; sele
   )
 }
 
-/** Tab icon cell: hovering reveals × when closable; clicking × closes the tab immediately. */
-function Icon({ close, children }: { close?: () => void; children: ReactNode }) {
+/** Tab icon cell. */
+function Icon({ children }: { children: ReactNode }) {
   return (
-    <span
-      data-slot="rail-icon"
-      className={cn("relative grid size-[22px] shrink-0 place-items-center rounded-full", close && "group/icon hover:bg-foreground/11")}
-      {...(close && {
-        onClick: (e: MouseEvent) => {
-          e.stopPropagation()
-          close()
-        },
-        title: "Close tab",
-      })}
-    >
-      <span className={cn("col-start-1 row-start-1 grid place-items-center", swap, close && "group-hover/icon:scale-50 group-hover/icon:opacity-0")}>
-        {children}
-      </span>
-      {close && (
-        <span
-          aria-hidden
-          className={cn(
-            "col-start-1 row-start-1 grid scale-50 place-items-center text-foreground opacity-0 group-hover/icon:scale-100 group-hover/icon:opacity-100 [&_svg]:size-3",
-            swap
-          )}
-        >
-          <XIcon />
-        </span>
-      )}
+    <span data-slot="rail-icon" className="grid size-[22px] shrink-0 place-items-center rounded-full">
+      {children}
     </span>
   )
 }

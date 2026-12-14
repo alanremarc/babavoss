@@ -30,6 +30,10 @@ Release notes for `babavoss`, newest first. Pre-v1 releases are tagged `vX.Y.Z` 
 - **SDK pages ask below their mount:** `babavoss/ui` and `babavoss/kit` now fetch `settings.json` and `prefs.json` below the session's address. A surface pinned to an older SDK keeps working: the front door sends its root-absolute `/_/…` requests to the session its Referer names.
 - **`BABAVOSS_PORT`:** A port number, `0` for any free port, or `none` for no front door (the page is then at the runtime's own port, as before). A `BABAVOSS_HOME` other than `~/.baba` has no front door unless `BABAVOSS_PORT` names one.
 
+### Shell
+
+- **No close button on a tab:** A tab is closed by middle-click or right-click → **Close tab**. The hover-to-× on a tab's icon is gone, since it was hit by accident.
+
 ### Upgrading from 0.89.x
 
 1. Update your global CLI: `bun add -g github:alanremarc/babavoss` and refresh the `baba` skill with `baba skill`.

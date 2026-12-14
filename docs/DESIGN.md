@@ -118,9 +118,9 @@ supervisor     Launches each surface package lazily as a singleton in its own PO
 proxy & iframe Reverse-proxies each surface's HTTP, SSE and UI under `/_s/NAME/` on one loopback port; each
                tab mounts its UI in a same-origin iframe with zero-flash theme injection and `babaBridge: 1`,
                receiving shell SSE updates multiplexed over postMessage.
-rail           Top horizontal tab strip: open singleton tabs with instant 1-click hover-to-× and middle-click
-               close, right-click context menu (`Edit mode`, `Reload`, `Close`), status/unread dots, trailing
-               `+` launcher, and right-edge Settings gear. Tabs opened by the person stay visually marked with
+rail           Top horizontal tab strip: open singleton tabs closed by middle-click or the right-click
+               context menu (`Edit mode`, `Reload`, `Close`), never by a button on the tab; status/unread
+               dots, trailing `+` launcher, and right-edge Settings gear. Tabs opened by the person stay visually marked with
                a subtle dashed outline (`unacknowledged: true` in `/`) until the agent runs `baba open <name>`.
 edit mode      Per-tab shell workbench (persisted per tab in `sessionStorage`, zero iframe remount): shrinks
                the live surface into a left preview island (X-Ray, picker, viewport presets, sidebar side,
