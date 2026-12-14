@@ -1,13 +1,16 @@
 // How the shell's model is persisted in its session state directory: shell.json for open tab metadata, next counter,
-// and recently closed tabs; tabs/N/state.json only for in-process tabs with a non-null model (supervised external tabs
+// and recently closed tabs; members.json for the session's members and their mail, apart so a tab write does not
+// rewrite the mail; tabs/N/state.json only for in-process tabs with a non-null model (supervised external tabs
 // persist their own model under surfaces/<name>/model.json and write only shell.json here).
 import { existsSync, readdirSync, readFileSync, rmSync } from "node:fs"
 import { join } from "node:path"
 import { readJsonFile, writeTextFile } from "../../core/state/json-file.ts"
 import type { Ports } from "../../core/surface/run.ts"
+import { alone } from "./members.ts"
 import type { ShellModel, Tab } from "./surface.ts"
 
 export const SHELL_FILE = "shell.json"
+export const MEMBERS_FILE = "members.json"
 export const STATE = "state.json"
 
 export const tabsDir = (dir: string) => join(dir, "tabs")
@@ -23,16 +26,19 @@ const listed = (dir: string): string[] => {
   }
 }
 
-const ownPart = (model: ShellModel) => ({
+const ownPart = ({ members: _, messages: __, ...model }: ShellModel) => ({
   ...model,
   tabs: model.tabs.map(({ model: _, ...tab }) => tab),
 })
+const rosterPart = (model: Pick<ShellModel, "members" | "messages">) => JSON.stringify({ members: model.members, messages: model.messages })
 
 /** Ports that persist the shell's model in `dir` as `shell.json` plus per-tab `tabs/N/state.json` for in-process tabs. */
 export function shellKeep(dir: string): Pick<Ports<ShellModel>, "load" | "save"> {
   const states = new Map<number, unknown>()
   const hashes = new Map<number, bigint | number>()
   let shellText: string | undefined
+  // A session with root alone writes no members.json: there is nothing of its own to keep.
+  let rosterText = rosterPart(alone())
 
   return {
     load() {
@@ -66,7 +72,11 @@ export function shellKeep(dir: string): Pick<Ports<ShellModel>, "load" | "save">
 
       shellText = JSON.stringify(shell)
 
-      return { model: { ...shell, tabs } }
+      const roster = existsSync(join(dir, MEMBERS_FILE)) ? readJsonFile<Pick<ShellModel, "members" | "messages">>(join(dir, MEMBERS_FILE)) : undefined
+
+      if (roster) rosterText = JSON.stringify(roster)
+
+      return { model: { ...shell, ...roster, tabs } }
     },
     save({ model }) {
       for (const tab of model.tabs) {
@@ -92,6 +102,13 @@ export function shellKeep(dir: string): Pick<Ports<ShellModel>, "load" | "save">
           states.delete(n)
           hashes.delete(n)
         }
+      }
+
+      const roster = rosterPart(model)
+
+      if (roster !== rosterText) {
+        writeTextFile(join(dir, MEMBERS_FILE), roster, own)
+        rosterText = roster
       }
 
       const text = JSON.stringify(ownPart(model))

@@ -4,6 +4,7 @@ import { setTimeout as sleep } from "node:timers/promises"
 import { describe, expect, it } from "bun:test"
 import { action, run, story, surface, view, type Ports, type Saved, type Update } from "../../framework/core/index.ts"
 import { RESERVED } from "../../framework/core/provision.ts"
+import { alone } from "../../framework/tribe/src/members.ts"
 import { addressed, EMPTY, PATHS, patterned, shell, whole, within } from "../../framework/tribe/src/surface.ts"
 import { own } from "../../framework/ui/tab.tsx"
 
@@ -64,7 +65,7 @@ const fragile: typeof counter = {
     return pages.view(m, path)
   },
 }
-const negative = { tabs: [{ n: 1, surface: "counter", model: { title: "Counter", n: -1 } }], next: 2 }
+const negative = { tabs: [{ n: 1, surface: "counter", model: { title: "Counter", n: -1 } }], next: 2, ...alone() }
 const memory = <M>(): Pick<Ports<M>, "load" | "save"> => {
   let kept: Saved | undefined
 
@@ -87,6 +88,7 @@ describe("the shell surface", () => {
     try {
       expect(r.read("/")).toEqual({
         title: "baba",
+        members: "none yet: root enlists them at /members",
         surfaces: [{ name: "counter", description: "counts things", open: expect.objectContaining({ name: "open", args: { surface: "counter" } }) }],
         tabs: [],
       })
@@ -116,7 +118,7 @@ describe("the shell surface", () => {
   })
 
   it("is an empty desktop with no surfaces and carries the project title", () => {
-    expect(story(shell({})).agent.sees("/")).toEqual({ title: "baba", empty: EMPTY, surfaces: [], tabs: [] })
+    expect(story(shell({})).agent.sees("/")).toEqual({ title: "baba", members: "none yet: root enlists them at /members", empty: EMPTY, surfaces: [], tabs: [] })
     expect(EMPTY).toContain("baba new NAME")
 
     const titled = story(shell({}, { title: "Billing desk" }))
@@ -241,7 +243,7 @@ describe("the shell surface", () => {
 
   it("refuses a call into a broken tab with why, and lets its events land nowhere", () => {
     const program = shell({ counter: fragile })
-    const model = { tabs: [{ n: 1, surface: "counter", model: { title: "Counter", n: -1 } }], next: 2 }
+    const model = { tabs: [{ n: 1, surface: "counter", model: { title: "Counter", n: -1 } }], next: 2, ...alone() }
 
     expect(program.update(model, { kind: "call", path: "/tabs/1", handle: "bump", args: { by: 1 }, actor: "agent" })).toEqual({
       refused: expect.stringContaining("tab 1 is broken: its counter surface fails on the state the tab keeps (negative)"),
@@ -267,7 +269,7 @@ describe("the shell surface", () => {
         throw new Error("view is not written yet")
       },
     }
-    const kept = { model: { tabs: [{ n: 1, surface: "counter", model: { title: "Counter", n: 3 } }], next: 2 } }
+    const kept = { model: { tabs: [{ n: 1, surface: "counter", model: { title: "Counter", n: 3 } }], next: 2, ...alone() } }
     const { agent } = story(shell({ counter: unwritten }), kept)
 
     expect(agent.sees("/")!.tabs).toMatchObject([

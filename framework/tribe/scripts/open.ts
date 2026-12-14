@@ -74,6 +74,7 @@ await main("baba", async () => {
       surface: shell(external.surfaces, {
         title,
         agent: agentName,
+        session: name,
         broken,
         lifecycle,
         singleton: Object.keys(external.surfaces),

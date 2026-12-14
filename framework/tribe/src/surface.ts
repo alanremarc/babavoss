@@ -1,13 +1,15 @@
 // The shell: the root surface of a Baba Voss session. Holds discovered skill surfaces and open tabs (/NAME for the
 // tab holding a surface's name, /tabs/N for any tab), prefixes tab view paths and notices under the tab's address,
-// isolates surface errors per tab, and offers open, open_path, close, and show at /.
+// isolates surface errors per tab, and offers open, open_path, close, and show at /. Keeps the session's members and
+// their mail: root enlists, wakes and retires them at /members, and a member reads its desk and rests at /members/NAME.
 import { action, isPerson, revealed, surface, view, type AnySurface, type Call, type Json, type Notice, type Surface, type Update, type View } from "../../core/index.ts"
 import { offers, type Offer, type Offered } from "../../core/present/present.ts"
+import * as roster from "./members.ts"
 
 export type Tab = { n: number; surface: string; model: unknown; broken?: string; named?: true; opened?: number; acked?: true }
 export type Closed = { n: number; surface: string; by: "person" | "agent"; named?: true; title?: string; opened?: number; closed?: number }
 export type Pointed = { at: string; n: number }
-export type ShellModel = { tabs: Tab[]; next: number; pointed?: Pointed; closed?: Closed[] }
+export type ShellModel = { tabs: Tab[]; next: number; pointed?: Pointed; closed?: Closed[]; members: roster.Member[]; messages: roster.Message[] }
 export type ShellEvent = { kind: "tab"; n: number; event: { kind: string } }
 export type ShellCommand = { n: number; surface: string; command: unknown }
 
@@ -21,6 +23,8 @@ export type ShellOptions = {
   title?: string
   /** Northern agent name for this session, surfaced at `/` so the agent knows its own identity. */
   agent?: string
+  /** The session's name as `baba join` takes it, said at /members so root can start its members. */
+  session?: string
   broken?: Record<string, string>
   lifecycle?: SurfaceLifecycle
   /** Surface names that allow at most one open tab (re-opening focuses the existing tab instead of aliasing). */
@@ -28,7 +32,7 @@ export type ShellOptions = {
 }
 
 export const EMPTY = "no skill surfaces discovered yet; scaffold one with `baba new NAME` or open any surface path with `baba open PATH`"
-export const PATHS = ["tabs"]
+export const PATHS = ["tabs", "members"]
 const REMEMBERED = 20
 
 const TAB = /^\/tabs\/(\d+)(\/.*)?$/
@@ -426,10 +430,88 @@ export function shell(surfaces: Record<string, AnySurface>, options: ShellOption
     },
   })
 
-  const desktop = view([open, close, show, openPathAction], {
+  const ruled = (model: ShellModel, result: roster.Roster | { refused: string }): Update<ShellModel, ShellCommand> =>
+    "refused" in result ? result : { model: { ...model, members: result.members, messages: result.messages } }
+  const deskName = (path: string) => /^\/members\/([^/]+)$/.exec(path)?.[1] ?? ""
+
+  const enlist = action({
+    name: "enlist",
+    description:
+      "put a member on as working, or set one who is here to work again: its name, which says who it is in a word or two; its framing, the identity it holds: who it is, why it is there and what its bias is; its task (what to produce, where it goes, when it is done); and the model that runs it; then start it, to run `baba join SESSION NAME` and read its desk",
+    subject: {},
+    inputs: { name: "string", framing: "string", task: "string", model: "string" },
+    update: (model: ShellModel, input, call) => ruled(model, roster.enlist(model, input, call.actor, call.t ?? 0)),
+  })
+
+  const retire = action({
+    name: "retire",
+    description: "take a member off; what it said stays",
+    subject: {},
+    inputs: { name: "string" },
+    update: (model: ShellModel, { name }, call) => ruled(model, roster.retire(model, name, call.actor)),
+  })
+
+  const say = action({
+    name: "say",
+    description: "say something to one member by name, to root, or to all; it is at their desk, and ends their wait",
+    subject: {},
+    inputs: { to: "string", text: "string" },
+    update: (model: ShellModel, { to, text }, call) => ruled(model, roster.say(model, to, text, call.actor, call.t ?? 0)),
+  })
+
+  const wake = action({
+    name: "wake",
+    description: "root resumes a member, and says why: the why is mailed to it, and it stands as working again; then resume it through the harness",
+    subject: {},
+    inputs: { name: "string", why: "string" },
+    update: (model: ShellModel, { name, why }, call) => ruled(model, roster.wake(model, name, why, call.actor, call.t ?? 0)),
+  })
+
+  const rest = action({
+    name: "rest",
+    description:
+      "say how this member stands before it stops: done, or waiting with on=NAME (else on= empty); note is its result or what it needs, in a few lines; heard is the number of the last message it read (this desk's latest). A member rests itself; root rests one that stopped without resting, as stopped or done",
+    subject: {},
+    inputs: { state: { type: "string", choices: roster.RESTS }, on: "string", note: "string", heard: "number" },
+    update: (model: ShellModel, input, call) => ruled(model, roster.rest(model, deskName(call.path), input, call.actor, call.t ?? 0)),
+  })
+
+  const counted = (model: ShellModel) => {
+    const n = model.members.filter((member) => member.name !== roster.ROOT).length
+
+    return n ? `${n} besides root: read /members` : "none yet: root enlists them at /members"
+  }
+
+  const desktop = view([open, close, show, openPathAction, enlist, retire, say, wake, rest], {
+    "/members": (model) => ({
+      ...(options.session && { session: options.session }),
+      how: "Root enlists each member with an identity, written as its framing (who it is, why it is there, what its bias is), and a task, then starts it to run `baba join SESSION NAME` and read its desk at /members/NAME. If you are root and do not remember these members: `needs` lists who needs you and why. Wake each with the why and resume it through your harness, or rest it as done at its desk. A member shown working that your harness does not show running has stopped: rest it as stopped at its desk.",
+      members: model.members.map((member) => roster.row(model, member)),
+      needs: roster.waiting(model),
+      mail: roster.toRoot(model),
+      enlist: enlist.bind({}),
+      retire: retire.bind({}),
+      wake: wake.bind({}),
+      say: say.bind({}),
+    }),
+    "/members/:name": (model, { name }) => {
+      const member = roster.find(model, name ?? "")
+
+      if (member?.name === roster.ROOT) return { ...roster.row(model, member), how: "Root's row. Mail to root, and who needs root, are at /members." }
+
+      return (
+        member && {
+          ...roster.desk(model, member),
+          how: "Hold to your framing: it is who you are here. The others' names and framings say who they are and what their bias is: weigh what they say by that. Read this desk before each step that writes: mail shows here. Before you stop, rest here with heard=latest.",
+          say: say.bind({}),
+          rest: rest.bind({}),
+        }
+      )
+    },
     "/": (model) => ({
       title,
       ...(agentName && { agent: agentName }),
+      members: counted(model),
       ...(!held.size && !unloaded.size && { empty: EMPTY }),
       surfaces: [
         ...[...held].map(([name, s]) => ({ name, description: s.description, open: open.bind({ surface: name }) })),
@@ -506,7 +588,7 @@ export function shell(surfaces: Record<string, AnySurface>, options: ShellOption
 
   return surface<ShellModel, ShellEvent, ShellCommand>({
     description: "The session's skill surfaces, each opened as a tab",
-    init: () => ({ tabs: [], next: 1 }),
+    init: () => ({ tabs: [], next: 1, ...roster.alone() }),
     restore(saved): ShellModel {
       const kept = saved as
         | { tabs?: { n: number; surface?: string; model: unknown; named?: unknown; opened?: unknown; acked?: unknown }[]; next?: number; closed?: unknown }
@@ -545,6 +627,7 @@ export function shell(surfaces: Record<string, AnySurface>, options: ShellOption
 
       return {
         next: kept.next,
+        ...roster.restored(saved),
         ...(Array.isArray(kept.closed) && {
           closed: kept.closed
             .filter(isClosed)

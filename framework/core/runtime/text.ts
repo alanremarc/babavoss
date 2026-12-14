@@ -71,7 +71,8 @@ export const textView = (
     ...(options?.gens && { gens: options.gens }),
   })
 
-type RouteMemory = { view: Json; dirtyBy: Set<string> }
+/** What an agent read at a route and who changed it since; `marked` is how it read when a change outside any tab last marked it, kept in memory only. */
+type RouteMemory = { view: Json; dirtyBy: Set<string>; marked?: string }
 type StoredRoute = { view: Json; dirtyBy?: string[] }
 
 const readTabs = (v: Json | undefined) =>
@@ -184,6 +185,39 @@ export function textSession<M>(running: Running<M>, dir: string, actor: string, 
     if (touched) keepRoutes()
   }
 
+  /**
+   * A call on a path of the shell's own, outside any tab (such as /members): of the routes this agent read under its first
+   * segment, those that now read otherwise are marked, so a member's desk is told of mail to it and not of mail to another.
+   */
+  const markOwnChanged = (path: string, who: string) => {
+    const slot = `/${path.split("/")[1]}`
+    let touched = false
+
+    for (const [routePath, entry] of seenRoutes) {
+      if (!routeInSlot(routePath, slot)) continue
+
+      let now: Json | undefined
+
+      try {
+        now = revealed(running.read(routePath, actor)) as Json
+      } catch {
+        now = undefined
+      }
+
+      // Against what it read when last marked, so a second change by the same one is named again, and a change elsewhere is not.
+      const reads = JSON.stringify(now)
+
+      if (reads === (entry.marked ?? JSON.stringify(entry.view))) continue
+      entry.marked = reads
+      named.delete(routePath)
+      if (!entry.dirtyBy.has(who)) {
+        entry.dirtyBy.add(who)
+        touched = true
+      }
+    }
+    if (touched) keepRoutes()
+  }
+
   running.subscribe(() => {
     if (running.version() === version) return
     version = running.version()
@@ -214,6 +248,7 @@ export function textSession<M>(running: Running<M>, dir: string, actor: string, 
           const s = tabAt(view, cause.path) ?? tabAt(last, cause.path)
 
           if (s) affectedSlots.add(s)
+          else if (cause.path !== "/") markOwnChanged(cause.path, who)
         }
         for (const key of changed) {
           const m = /^tabs\["([^"]+)"\]/.exec(key)
@@ -348,12 +383,19 @@ export function textSession<M>(running: Running<M>, dir: string, actor: string, 
 
         return `${path} changed by ${names(entry.dirtyBy)}: read it`
       }),
-    /** Removes per-route baselines for closed tabs no longer in `openSlots`. */
+    /** Removes per-route baselines for closed tabs no longer in `openSlots`; a path of the shell's own, which stands in no tab, stays while it reads. */
     pruneRoutes(openSlots: readonly string[]) {
       let changed = false
+      const stands = (routePath: string) => {
+        try {
+          return running.read(routePath, actor) !== undefined
+        } catch {
+          return false
+        }
+      }
 
       for (const routePath of [...seenRoutes.keys()]) {
-        if (!openSlots.some((slot) => routeInSlot(routePath, slot))) {
+        if (!openSlots.some((slot) => routeInSlot(routePath, slot)) && !stands(routePath)) {
           seenRoutes.delete(routePath)
           changed = true
         }
