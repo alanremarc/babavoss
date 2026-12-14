@@ -4,6 +4,12 @@ export type Session = { harness: string; id: string; cwd: string }
 
 /** The front door's own paths below its address: what begins so is never a session's name (runtime/front.ts). */
 export const FRONT_ROUTE = "/_front"
+/**
+ * Where the front door gives a page it sends the key of its port, and asks for a proof over a nonce: HMAC-SHA256 of the
+ * nonce with that key, in hex. A page reloads only into an address that proves it is the door's (ui/client.ts).
+ */
+export const PROOF_META = "babavoss:proof"
+export const PROOF_PATH = `${FRONT_ROUTE}/proof`
 
 /** The session's agent actor; agents sharing a session act in its name. */
 export const agentActor = (session: Pick<Session, "id">): string => `agent:${session.id}`

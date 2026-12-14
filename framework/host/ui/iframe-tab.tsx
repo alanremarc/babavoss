@@ -11,7 +11,6 @@ import type { Conventions } from "../../ui/conventions.ts"
 import type { ConfirmOptions } from "../../ui/modals.ts"
 import type { NotificationInput } from "../../ui/notifications.ts"
 import { ChangesContext } from "../../ui/tab.tsx"
-import { doorMount } from "../../kit/mount.ts"
 import { TabBroken } from "./tabs.tsx"
 
 export type ForwardedShortcut = {
@@ -253,7 +252,7 @@ export function IframeTab({
   if (broken) return <TabBroken why={status.error} stderr={status.stderr} restart={onRestart} />
   if (frameError) return <TabBroken title={frameError.title} why={frameError.why} stderr={frameError.stderr} restart={onRestart} />
 
-  const src = `${doorMount()}/_s/${surface}${mountRoute === "/" ? "/" : mountRoute}`
+  const src = `/_s/${surface}${mountRoute === "/" ? "/" : mountRoute}`
 
   return (
     <iframe

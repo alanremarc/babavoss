@@ -189,6 +189,14 @@ describe("the door", () => {
     expect(admitted(request({ host: "evil.example:80" }), port)).toBe(false)
     expect(admitted(request({ host: `localhost:${port}`, origin: "http://evil.example" }), port)).toBe(false)
     expect(admitted(request({ host: `localhost:${port}`, origin: "null" }), port)).toBe(false)
+    // The front door's hosts, one name: a port has one address, and an origin of another port is another's.
+    const ONE = new Set(["127.0.0.1"])
+
+    expect(admitted(request({ host: `127.0.0.1:${port}`, origin: `http://127.0.0.1:${port}` }), port, ONE)).toBe(true)
+    expect(admitted(request({ host: `localhost:${port}` }), port, ONE)).toBe(false)
+    expect(admitted(request({ host: `[::1]:${port}` }), port, ONE)).toBe(false)
+    expect(admitted(request({ host: `evil.example:${port}` }), port, ONE)).toBe(false)
+    expect(admitted(request({ host: `127.0.0.1:${port}`, origin: `http://127.0.0.1:${port + 1}` }), port, ONE)).toBe(false)
     expect((await get("/_/missing.js")).status).toBe(404)
   })
 

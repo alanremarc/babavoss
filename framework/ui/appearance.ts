@@ -1,6 +1,5 @@
 // Applies the person's appearance and page conventions live from embedded settings and `/_/settings.json`.
 import { useEffect, useLayoutEffect, useMemo, useState } from "react"
-import { sessionMount } from "../kit/mount.ts"
 import { varsOf, type Theme } from "../kit/theme.ts"
 import {
   attributesOf,
@@ -84,7 +83,7 @@ export function useSettings(): { settings: Settings; mode: Mode; conventions: Co
     const told = (event: Event) => setSettings((cur) => ({ ...cur, ...(event as CustomEvent<SettingsChange>).detail }))
     const refresh = () => {
       if (document.hidden) return
-      void fetch(`${sessionMount()}/_/settings.json`, { headers: { accept: "application/json" } })
+      void fetch("/_/settings.json", { headers: { accept: "application/json" } })
         .then((r) => (r.ok ? r.json() : undefined))
         .then((value: unknown) => {
           if (value !== undefined) setSettings(settingsOf(value))

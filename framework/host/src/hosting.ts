@@ -186,21 +186,8 @@ const prefsAsset = (req: IncomingMessage, res: ServerResponse, prefsFile: string
   return true
 }
 
-/**
- * The page as it is served below `mount`: its own files, built under `/_/`, are named under `MOUNT/_/`, so one build serves
- * every session, each at its own address.
- */
-export const mounted = (html: string, mount: string | undefined): string =>
-  mount ? html.replaceAll(/((?:src|href)=["'])\/_\//g, `$1${mount}/_/`) : html
-
-/**
- * Serves the shell UI (built release or on-demand source bundle) with settings and project prefs endpoints. `mount`: where
- * the page stands below its address, `/NAME`.
- */
-export function shellUi(
-  dir: string | URL,
-  { follow = true, prefsFile, mount }: { follow?: boolean; prefsFile?: string; mount?: string } = {}
-): UiHosting {
+/** Serves the shell UI (built release or on-demand source bundle) with settings and project prefs endpoints. */
+export function shellUi(dir: string | URL, { follow = true, prefsFile }: { follow?: boolean; prefsFile?: string } = {}): UiHosting {
   const hosting = pageUi(dir, follow)
 
   return async (server) => {
@@ -210,7 +197,7 @@ export function shellUi(
       page: async (path) => {
         const html = await hosted.page(path)
 
-        return html === undefined ? html : withSettings(mounted(html, mount), undefined, prefsFile)
+        return html === undefined ? html : withSettings(html, undefined, prefsFile)
       },
       assets: (req, res, next) => void (settingsAsset(req, res) || prefsAsset(req, res, prefsFile) || hosted.assets(req, res, next)),
       close: () => hosted.close(),

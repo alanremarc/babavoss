@@ -151,6 +151,9 @@ describe("the page's stream", () => {
   it("says at once that its runtime is asleep, and that the agent wakes it", () => {
     expect(said("asleep", 0)).toBe("Asleep; it wakes when the agent next works with it")
   })
+  it("says at once that its address is held by another program, and waits for its session", () => {
+    expect(said("held", 0)).toBe("This page's address is held by another program; the page waits for its session")
+  })
 })
 
 describe("a runtime out of reach", () => {

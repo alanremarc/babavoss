@@ -1,10 +1,10 @@
 // What a client needs of the front door (host/src/front.ts): the one resident process a machine through which the person
-// reaches every session, on one fixed loopback port. Here: the port it asks for, the file it names itself in, how a
-// command finds it or starts it where none runs, and the address a session's page has.
+// reaches every session, at a port of each session's own. Here: the port it lists the sessions at, the file it names
+// itself in, how a command finds it or starts it where none runs, how it asks for a session's port, and a page's address.
 import { closeSync, mkdirSync, openSync, readFileSync } from "node:fs"
-import { homedir } from "node:os"
+import { homedir, userInfo } from "node:os"
 import { join, resolve } from "node:path"
-import { spawn } from "node:child_process"
+import { spawn, spawnSync } from "node:child_process"
 import { setTimeout as sleep } from "node:timers/promises"
 import { settingsAt } from "../provision.ts"
 import { FRONT_ROUTE } from "../session.ts"
@@ -26,8 +26,34 @@ export type Front = { port: number; pid: number; version: string; token: string;
 
 type Env = Readonly<Record<string, string | undefined>>
 
-const own = () => join(homedir(), ".baba")
-const home = (env: Env) => env.BABAVOSS_HOME ?? own()
+const own = (env: Env) => join(env.HOME ?? homedir(), ".baba")
+const home = (env: Env) => env.BABAVOSS_HOME ?? own(env)
+
+let account: string | undefined
+
+/**
+ * The home the system's account record gives the user who runs this, which a trial cannot move by setting $HOME: Bun's
+ * `os.userInfo().homedir` reads $HOME, so the shell is asked for `~USER`, which reads the record. Asked once.
+ */
+export function accountHome(): string {
+  if (account !== undefined) return account
+  try {
+    const said = spawnSync("sh", ["-c", 'eval "printf %s ~$(id -un)"'], { encoding: "utf8", env: { PATH: process.env.PATH ?? "/usr/bin:/bin" }, timeout: 2000 }).stdout
+
+    account = said?.startsWith("/") ? resolve(said) : userInfo().homedir
+  } catch {
+    account = userInfo().homedir
+  }
+
+  return account
+}
+
+/**
+ * Whether this home is the person's own, `~/.baba`, which alone has a front door where nothing names its port and gives
+ * its sessions ports from the range: `~` as $HOME says it and as the account record says it, so a trial that sets $HOME
+ * and BABAVOSS_HOME to a home of its own is never the person's.
+ */
+export const personsHome = (env: Env = process.env) => resolve(home(env)) === resolve(own(env)) && resolve(own(env)) === join(accountHome(), ".baba")
 
 export const frontFile = (env: Env = process.env) => join(home(env), "front.json")
 export const frontLog = (env: Env = process.env) => join(home(env), "front.log")
@@ -47,7 +73,7 @@ export function frontPort(env: Env = process.env): number | undefined {
   const named = portOf(env.BABAVOSS_PORT)
 
   if (named !== undefined) return named
-  if (env.BABAVOSS_PORT === "none" || resolve(home(env)) !== own()) return undefined
+  if (env.BABAVOSS_PORT === "none" || !personsHome(env)) return undefined
   try {
     return portOf((JSON.parse(readFileSync(env.BABAVOSS_SETTINGS || settingsAt(), "utf8")) as { port?: unknown }).port) || FRONT_PORT
   } catch {
@@ -125,5 +151,28 @@ export async function ensureFront(entry: string | undefined, env: NodeJS.Process
   return findFront(env)
 }
 
-/** The address of a session's page: at the front door where one runs, else at its runtime's own port. */
-export const pageAt = (name: string, port: number, front?: Pick<Front, "port">): string => `http://127.0.0.1:${front?.port ?? port}/${name}/`
+/** What the front door answers when it holds a session's port: the port, and `moved`, the one it was at, where another process held that. */
+export type Held = { port: number; moved?: number }
+
+/**
+ * Asks the front door to hold the port of the session named `name`, given now where it has none; undefined where the door
+ * answers nothing that says one, as an older door does: the session's page is then at its runtime's own port.
+ */
+export async function holdAt(front: Pick<Front, "port" | "token">, name: string): Promise<Held | undefined> {
+  try {
+    const answer = await fetch(`http://127.0.0.1:${front.port}${FRONT_ROUTE}/hold`, {
+      method: "POST",
+      headers: { [FRONT_HEADER]: front.token, "content-type": "application/json" },
+      body: JSON.stringify({ name }),
+      signal: AbortSignal.timeout(5000),
+    })
+    const held = answer.ok ? ((await answer.json()) as Partial<Held>) : undefined
+
+    return held && Number.isInteger(held.port) ? { port: held.port!, ...(Number.isInteger(held.moved) && { moved: held.moved }) } : undefined
+  } catch {
+    return undefined
+  }
+}
+
+/** The address of a page at `port`: a session's own port at the front door, or its runtime's where the door holds none. */
+export const pageAt = (port: number): string => `http://127.0.0.1:${port}/`

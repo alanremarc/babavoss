@@ -4,13 +4,15 @@ Release notes for `babavoss`, newest first. Pre-v1 releases are tagged `vX.Y.Z` 
 
 ## 0.90.0
 
-**One address for every session: a front door on port 8677, session names as addresses, and the person can wake a sleeping session.** Breaking: a session's page moves from `127.0.0.1:<port>` to `127.0.0.1:8677/<session-name>/`.
+**A front door on port 8677 that lists every session and gives each its own address for life, unique session names, and the person can wake a sleeping session.** Breaking: a session's page moves from its runtime's port, which changed at each wake, to `http://127.0.0.1:<session-port>/`, a port the session keeps for its life.
 
 ### Front door & session addresses
 
-- **Front door:** One resident process per machine listens on one fixed loopback port (8677; `"port"` in `~/.baba/settings.json` or `BABAVOSS_PORT` sets another). `/` lists every session, `/<session-name>/…` reaches that session's runtime, and a path under `/_front/` is its own. It holds no surface state, and `baba` never goes through it.
-- **Predictable page address:** `baba` now prints `page: http://127.0.0.1:8677/<session-name>/`. Where port 8677 is taken, the front door takes a free port and `page:` names it.
-- **Session names are unique:** A session keeps its two-word Northern name (`agent: <Name>`), which is now also its address (`jorunn-icebound`). Two sessions that would share a name get the next free one; names are kept in `~/.baba/names/`.
+- **Front door:** One resident process per machine, on loopback only. It lists every session at `http://127.0.0.1:8677/` (`"port"` in `~/.baba/settings.json` or `BABAVOSS_PORT` sets another), and a path under `/_front/` is its own. It holds no surface state, and `baba` never goes through it.
+- **A port per session:** The front door gives each session a port of its own (drawn at random from 8678 to 32767, so the next one cannot be guessed), kept for the session's life and never given to another, and holds it awake or asleep: `baba` prints `page: http://127.0.0.1:<session-port>/`. Each session is an origin of its own, so one session's page can neither call nor frame another's, and a sixth open tab no longer starves the others' connections. A session's port is answered only at `127.0.0.1`: a tab opened at `localhost:<port>` is sent there. Ports given are kept in `~/.baba/ports/`. Where another process holds a session's port, the session is given a new one and `baba` says so. A home other than `~/.baba` (a trial's) takes the ports the system gives, never one of that range.
+- **What another process leaves at a session's port is cleared:** At each port it binds, on every start, the front door's answers carry `Clear-Site-Data: "cache", "storage"` until the first page loads there, so a service worker or cached file left by a process that held the port while the door was down does not run in the session's page. A page that lost its session reloads only into an address that proves it is the front door's; otherwise it says its address is held by another program, and after a while offers **Find it**, the session's old address, which leads to where it is now.
+- **Old addresses still open:** `127.0.0.1:8677/<session-name>/…` is sent on to the session's own port, and a page left open there loads itself again at the new address.
+- **Session names are unique:** A session keeps its two-word Northern name (`agent: <Name>`), what the person and other agents call it by (`jorunn-icebound`); the tab's title says it. Two sessions that would share a name get the next free one; names are kept in `~/.baba/names/`.
 - **The person wakes a session:** Opening a sleeping session's address wakes it (weakly, 5 min, then for as long as the tab is connected). An open tab of a sleeping session shows a **Wake** button and never wakes it by itself.
 - **Sessions in the shell:** The rail's new sessions menu switches between sessions, and the front door's `/` is a searchable list of them (project, awake or asleep, last active).
 
@@ -27,8 +29,6 @@ Release notes for `babavoss`, newest first. Pre-v1 releases are tagged `vX.Y.Z` 
 
 ### Runtime & SDK
 
-- **Mounted runtime:** A session's runtime answers below `/<session-name>` as well as at its own root, and hands each surface the base path `/<session-name>/_s/<surface>` (was `/_s/<surface>`) in `BABAVOSS_BASE_PATH`.
-- **SDK pages ask below their mount:** `babavoss/ui` and `babavoss/kit` now fetch `settings.json` and `prefs.json` below the session's address. A surface pinned to an older SDK keeps working: the front door sends its root-absolute `/_/…` requests to the session its Referer names.
 - **`BABAVOSS_PORT`:** A port number, `0` for any free port, or `none` for no front door (the page is then at the runtime's own port, as before). A `BABAVOSS_HOME` other than `~/.baba` has no front door unless `BABAVOSS_PORT` names one.
 
 ### Shell
@@ -40,7 +40,7 @@ Release notes for `babavoss`, newest first. Pre-v1 releases are tagged `vX.Y.Z` 
 
 1. Update your global CLI: `bun add -g github:alanremarc/babavoss` and refresh the `baba` skill with `baba skill`.
 2. Bookmarks of `127.0.0.1:<port>` are stale: open `http://127.0.0.1:8677/` and pick the session. Optionally run `baba service` once.
-3. In each skill's `surface/package.json`, bump `"babavoss"` to `"github:alanremarc/babavoss#v0.90.0"` and run `bun install`. A surface whose own code assumes its base path starts with `/_s/` reads it from `BABAVOSS_BASE_PATH` or the `babavoss:base` meta instead.
+3. In each skill's `surface/package.json`, bump `"babavoss"` to `"github:alanremarc/babavoss#v0.90.0"` and run `bun install`. A surface's page is still at the root of its session's address, with the base path `/_s/<surface>`, so a surface on an older SDK keeps working unchanged.
 
 ## 0.89.0
 

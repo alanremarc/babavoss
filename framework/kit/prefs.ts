@@ -2,7 +2,6 @@
 // seeded in #babavoss-settings on initial HTML load and synced back via PATCH /_/prefs.json so sidebar widths, collapse
 // states, and tree folds carry across sessions, ports, and git worktrees. Falls back to sessionStorage when unhosted.
 import { useCallback, useState, useSyncExternalStore } from "react"
-import { sessionMount } from "./mount.ts"
 
 const cache = new Map<string, string>()
 const listeners = new Map<string, Set<() => void>>()
@@ -45,7 +44,7 @@ function flushPrefs() {
   const body = JSON.stringify(pending)
 
   for (const k of keys) delete pending[k]
-  void fetch(`${sessionMount()}/_/prefs.json`, {
+  void fetch("/_/prefs.json", {
     method: "PATCH",
     headers: { "content-type": "application/json" },
     body,

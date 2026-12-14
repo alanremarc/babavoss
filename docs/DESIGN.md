@@ -33,7 +33,7 @@ agent      Does the work; discovers capabilities through harness skills (`SKILL.
 harness    Hosts the agent: Claude Code, Codex, Antigravity.
 session    One conversation of the harness (keyed by harness session ID under `~/.baba/sessions/<id>/`), given
            a unique readable name at its first open: a two-word Northern name such as `jorunn-icebound`, the
-           next free one where taken, kept for its life. The name is the session's address.
+           next free one where taken, kept for its life. The name is what the person and other agents call it by; its address is its port (see `front door`).
 member     A conversation that joined another's session with `baba join <session-name> <member-name>`: its
            commands act on that session's surfaces under its own name, and what it has seen is kept apart
            from the others'. The session's own conversation is its root. Joining is always explicit: the
@@ -41,11 +41,15 @@ member     A conversation that joined another's session with `baba join <session
            root's conversation, a member joins that conversation's own session, and the conversation is then
            shared: each of its commands names who runs it with `--as <member-name>`, root's `--as root`, and
            one that names nobody is refused. Root ends sharing by joining its own session as root.
-front door One resident process per machine on one fixed loopback port (default 8677, set in
-           `~/.baba/settings.json`). Lists every session at `/`, routes `/<session-name>/…` to that session's
-           runtime, and wakes it when the person asks for a sleeping session. Holds no surface state. Kept up
-           by the person's service manager once `baba service` installs it; otherwise started by the first
-           `baba` command. The agent never goes through it.
+front door One resident process per machine, on loopback only. Lists every session at
+           `http://127.0.0.1:<port>/` (default 8677, set in `~/.baba/settings.json`), and gives each session a
+           port of its own, kept for the session's life and never given to another. It holds every session's
+           port, awake or asleep, sends what arrives there to that session's runtime, and wakes the runtime
+           when the person opens the page. An old address, `127.0.0.1:<port>/<session-name>/`, is sent on to
+           the session's own. Where another process holds a session's port, the session is given a new one
+           and `baba` says so; old links then reach that process. Holds no surface state. Kept up by the
+           person's service manager once `baba service` installs it; otherwise started by the first `baba`
+           command. The agent never goes through it.
 host       The evergreen `baba` CLI (`bin/baba.ts`) and Direct Session Tab Server (`framework/host/`) over
            `Supervisor`: discovers skill surfaces, supervises each surface process, reverse-proxies HTTP/SSE/UI
            on one loopback port, tracks per-tab generations, and computes per-route pull-based diffs.
@@ -53,8 +57,11 @@ sdk        The pure surface libraries exported by `babavoss` (`babavoss/core`, `
            `babavoss/styles.css`), pinned in each skill's own `surface/package.json` so skills built against
            different SDK versions coexist safely under one host. `babavoss/core` excludes host runtime internals;
            `babavoss/ui` excludes host chrome so surface bundles stay small.
-page       Shows a session's open surfaces to the person at `127.0.0.1:<port>/<session-name>/`, one address
-           pattern for every session; cross-origin mutations are refused.
+page       Shows a session's open surfaces to the person at `http://127.0.0.1:<session-port>/`, an origin of its
+           own: a page of one session can list the others' names, but can neither call nor frame them; it is
+           answered only at that one address, and cross-origin mutations are refused. Cookies are not kept
+           apart by port, so nothing that must stay one session's is a cookie. Where the home has no front
+           door, the page is at its runtime's own port, which changes when it wakes.
 ```
 
 ### A surface
@@ -150,7 +157,7 @@ border         A surface imports the SDK only through `babavoss`'s exported entr
 ### A turn
 
 ```text
-   harness loads SKILL.md ──► agent runs `baba open <name-or-path>` ──► wakes session host, prints `agent:` + `page: …/<session-name>/`, opens/acknowledges tab
+   harness loads SKILL.md ──► agent runs `baba open <name-or-path>` ──► wakes session host, prints `agent:` + `page: http://127.0.0.1:<session-port>/`, opens/acknowledges tab
 
    agent ── baba PATH HANDLE           ──► unlocked: applies immediately ──► pending person/surface diff + own diff + gen: N+1
    agent ── baba --gen N PATH HANDLE   ──► gen matches ──► surface changes ──► diff + gen: N+1
@@ -190,6 +197,7 @@ wake       Every request wakes the session runtime with a strength: agent comman
    ├─ settings.json                   person's shell settings, and the front door's `port`
    ├─ front.json · front.log          the running front door's endpoint, and its log
    ├─ names/<session-name>            the session each name is taken by
+   ├─ ports/<port>                    the session each port was given to; never removed
    ├─ sessions/<session-id>/          per-chat-session name, models, generations, endpoints, and service logs
    ├─ sessions/<session-id>/joined    the session this conversation joined, and its name there; its own session where shared
    └─ projects/<hash>/prefs.json      canonical UI preferences shared across git worktrees

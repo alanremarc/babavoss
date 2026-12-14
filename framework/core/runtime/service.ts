@@ -35,11 +35,8 @@ export function apart(command: string, args: string[], env: NodeJS.ProcessEnv = 
   return scoped ? ["systemd-run", [...scope, command, ...args]] : [command, args]
 }
 
-/**
- * `instance` names this runtime's process to the agent, as the token, a secret, cannot: a restart is followed by it.
- * `mount`: where its door stands below its address, `/NAME`, where it has a session's name.
- */
-export type Identity = { dir: string; token: string; pid: number; instance: string; mount?: string }
+/** `instance` names this runtime's process to the agent, as the token, a secret, cannot: a restart is followed by it. */
+export type Identity = { dir: string; token: string; pid: number; instance: string }
 /** `closing`: since when the service has been closing its door, as it does before it lets go of the session. */
 export type Endpoint = Identity & { port: number; closing?: number }
 /** The response header every answer of a service carries: its token. */

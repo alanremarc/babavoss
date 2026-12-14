@@ -10,7 +10,7 @@ import { adoptHome } from "../provision.ts"
 import { recordSessionCwd, sessionCwd, stateDir } from "../state/state.ts"
 import { bv, load, save, sessionArgs, registryFile, type OpenRoot } from "./bv.ts"
 
-export type ServeConfig = Pick<RuntimeOptions, "dev" | "watch" | "code" | "codeChanged" | "proxy" | "agent" | "mount">
+export type ServeConfig = Pick<RuntimeOptions, "dev" | "watch" | "code" | "codeChanged" | "proxy" | "agent">
 export type LazyRoot = () => Promise<{ root: RootDefinition; serve?: ServeConfig }> | { root: RootDefinition; serve?: ServeConfig }
 
 export async function main(root: RootDefinition, serve?: ServeConfig): Promise<void>

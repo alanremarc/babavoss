@@ -1,11 +1,10 @@
 // What a client needs of the front door: the port a home's asks for, which is none for a home that is not the person's,
-// the address a session's page has, which version takes another's place, and a door's paths below its mount.
+// the address a session's page has, and which version takes another's place.
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { homedir, tmpdir } from "node:os"
 import { join } from "node:path"
 import { afterEach, expect, it } from "bun:test"
-import { unmounted } from "../../framework/core/runtime/door.ts"
-import { FRONT_PORT, ensureFront, findFront, frontFile, frontPort, older, pageAt } from "../../framework/core/runtime/front.ts"
+import { FRONT_PORT, accountHome, ensureFront, findFront, frontFile, frontPort, older, pageAt, personsHome } from "../../framework/core/runtime/front.ts"
 
 const made: string[] = []
 const temporary = () => {
@@ -43,6 +42,16 @@ it("gives a home that is not the person's no front door, unless its port is name
   expect(frontPort({ BABAVOSS_HOME: join(homedir(), ".baba"), BABAVOSS_PORT: "none" })).toBeUndefined()
 })
 
+it("reads the person's own home from the account record, so a trial that sets HOME and BABAVOSS_HOME to its own is not it", () => {
+  const trial = temporary()
+
+  expect(personsHome({ HOME: accountHome(), BABAVOSS_HOME: join(accountHome(), ".baba") })).toBe(true)
+  expect(personsHome({ HOME: trial, BABAVOSS_HOME: join(trial, ".baba") })).toBe(false)
+  expect(personsHome({ HOME: trial })).toBe(false)
+  expect(frontPort({ HOME: trial, BABAVOSS_HOME: join(trial, ".baba") })).toBeUndefined()
+  expect(frontPort({ HOME: trial, BABAVOSS_HOME: join(trial, ".baba"), BABAVOSS_PORT: "9555" })).toBe(9555)
+})
+
 it("starts no front door where the home has none or no entry is given, and finds none that is not running", async () => {
   const home = temporary()
 
@@ -56,9 +65,8 @@ it("starts no front door where the home has none or no entry is given, and finds
   expect(findFront({ BABAVOSS_HOME: home })).toMatchObject({ port: 9, pid: process.pid })
 })
 
-it("puts a session's page at its name, at the front door where one runs and at its runtime's port where none does", () => {
-  expect(pageAt("katla-frostveil", 40123, { port: 8677 })).toBe("http://127.0.0.1:8677/katla-frostveil/")
-  expect(pageAt("katla-frostveil", 40123)).toBe("http://127.0.0.1:40123/katla-frostveil/")
+it("puts a page at the root of its port, the session's own at the front door or its runtime's", () => {
+  expect(pageAt(8678)).toBe("http://127.0.0.1:8678/")
 })
 
 it("takes a front door's place only where it is older", () => {
@@ -66,15 +74,4 @@ it("takes a front door's place only where it is older", () => {
   expect(older("0.9.0", "0.10.0")).toBe(true)
   expect(older("0.90.0", "0.90.0")).toBe(false)
   expect(older("1.0.0", "0.90.0")).toBe(false)
-})
-
-it("reads a door's paths below its mount, and leaves every other path as it is", () => {
-  expect(unmounted("/katla-frostveil", "/katla-frostveil")).toBe("/")
-  expect(unmounted("/katla-frostveil/", "/katla-frostveil")).toBe("/")
-  expect(unmounted("/katla-frostveil/canvas/items/3", "/katla-frostveil")).toBe("/canvas/items/3")
-  expect(unmounted("/katla-frostveil?open", "/katla-frostveil")).toBe("/?open")
-  expect(unmounted("/katla-frostveil/_s/canvas/_/app.js", "/katla-frostveil")).toBe("/_s/canvas/_/app.js")
-  expect(unmounted("/katla-frostveilled/x", "/katla-frostveil")).toBe("/katla-frostveilled/x")
-  expect(unmounted("/canvas", "/katla-frostveil")).toBe("/canvas")
-  expect(unmounted("/canvas", undefined)).toBe("/canvas")
 })

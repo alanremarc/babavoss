@@ -35,17 +35,15 @@ await main("baba", async () => {
 
   const rawArgs = process.argv.slice(2)
   const sessionId = sessionArg(rawArgs) ?? (rawArgs[0] === "--serve" ? rawArgs[1] : undefined) ?? "session"
-  // The session's name, taken at its first open: what it is called, and where its page stands at the front door.
+  // The session's name, taken at its first open: what it is called.
   const name = sessionName(sessionId)
   const agentName = saidName(name)
-  const mount = `/${name}`
   const stateHome = process.env.BABAVOSS_HOME ?? join(homedir(), ".baba")
   const supervisorStateDir = join(stateHome, "sessions", sanitizeSession(sessionId))
   const external = createExternalBridge({
     surfaces: supervisedSpecs,
     stateDir: supervisorStateDir,
     projectRoot,
-    mount,
     dev,
     ...(prefsFile && { prefsFile }),
   })
@@ -72,7 +70,6 @@ await main("baba", async () => {
       ui: shellUi(new URL("../ui/", import.meta.url), {
         follow: dev,
         prefsFile,
-        mount,
       }),
       surface: shell(external.surfaces, {
         title,
@@ -87,7 +84,6 @@ await main("baba", async () => {
     serve: {
       dev,
       agent: agentName,
-      mount,
       proxy: external.proxy,
       watch: sourceDirs(),
       codeChanged: () => external.changedCode(),

@@ -1,5 +1,5 @@
-// `baba start` names the session's page the way every other command does: at the front door that runs, so the address
-// it hands the person is the one the next command stands on, and that command does not call it new.
+// `baba start` names the session's page the way every other command does: at its own port at the front door that runs, so
+// the address it hands the person is the one the next command stands on, and that command does not call it new.
 import { spawn, spawnSync } from "node:child_process"
 import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"
@@ -34,11 +34,13 @@ test("with a front door up, baba start prints the front door's address, and the 
     await poll(() => existsSync(frontFile(env))).toBe(true)
 
     const { port, pid } = JSON.parse(readFileSync(frontFile(env), "utf8")) as Front
-    const page = `http://127.0.0.1:${port}/${offeredName(session)}/`
     const started = baba(["start"])
+    const rows = (await (await fetch(`http://127.0.0.1:${port}/_front/sessions`)).json()) as { sessions: { name: string; port?: number }[] }
+    const own = rows.sessions.find((row) => row.name === offeredName(session))?.port
 
     expect(started.status, started.stderr).toBe(0)
-    expect(started.stdout).toContain(`page: ${page}`)
+    expect(own).toBeGreaterThan(0)
+    expect(started.stdout).toContain(`page: http://127.0.0.1:${own}/  a new address`)
 
     const next = baba(["/"])
 

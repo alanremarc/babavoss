@@ -6,8 +6,8 @@ import { join, resolve } from "node:path"
 import { spawnSync } from "node:child_process"
 import { randomUUID } from "node:crypto"
 import { setTimeout as sleep } from "node:timers/promises"
-import { ensureFront, pageAt } from "../runtime/front.ts"
-import { joinedOf, SESSION_NAME } from "../state/names.ts"
+import { ensureFront, holdAt, pageAt } from "../runtime/front.ts"
+import { joinedOf, namedAs, SESSION_NAME } from "../state/names.ts"
 import {
   ACTOR_HEADER,
   CALL_ID_HEADER,
@@ -450,11 +450,17 @@ export async function bv(argv: string[], selected?: string, command = "baba"): P
       onReplaced: () => console.log(`${name}: the runtime had stopped answering and was started again; its state is kept`),
     })
     let endpoint = await client.ready()
-    // The person's address: the session's name at the front door, which this command starts where none runs; at the
-    // runtime's own port where the home has no front door, or the runtime no name.
-    const front = path === "sleep" || path === "close" ? undefined : await ensureFront(process.env.BABAVOSS_FRONT_ENTRY)
-    const pageOf = (e: Endpoint) => (e.mount ? pageAt(e.mount.slice(1), e.port, front) : `http://127.0.0.1:${e.port}`)
+    // The person's address: the session's own port at the front door, which this command starts where none runs and asks
+    // to hold the port; at the runtime's own port where the home has no front door, the door holds none, or the root is not
+    // the session's shell, the one the door sends the person to.
+    const said = name === "baba" ? namedAs(session) : undefined
+    const front = !said || path === "sleep" || path === "close" ? undefined : await ensureFront(process.env.BABAVOSS_FRONT_ENTRY)
+    const held = front && said ? await holdAt(front, said) : undefined
+    const pageOf = (e: Endpoint) => (held ? pageAt(held.port) : said ? pageAt(e.port) : `http://127.0.0.1:${e.port}`)
     let page = pageOf(endpoint)
+
+    if (held?.moved) console.log(`the old address http://127.0.0.1:${held.moved}/ is held by another process; old links reach it`)
+
     // A program names its calls, each by the same name, so the log keeps them as one move.
     const named = path === "-e" ? `${PROGRAM}${randomUUID().slice(0, 8)}` : undefined
     const request = async (url: string, reqMethod = "GET", reqBody?: string, accept = "text/plain") => {

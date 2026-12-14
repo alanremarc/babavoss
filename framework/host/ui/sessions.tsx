@@ -1,6 +1,6 @@
 // The sessions of this machine, as the front door lists them: the page at the front door's own address, where the person
-// finds any session and opens it, and the menu on a session's rail that leads to the others. Opening a session's address
-// is what wakes it, so each entry is a plain link.
+// finds any session and opens it, and the menu on a session's rail that leads to the others. Each session is at a port of
+// its own; opening its address is what wakes it, so each entry is a plain link.
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react"
 import { ChevronRightIcon, CornerDownLeftIcon, LayersIcon, SearchIcon, XIcon } from "lucide-react"
 import { FRONT_ROUTE } from "../../core/session.ts"
@@ -23,20 +23,20 @@ import { addressOf, ago, matching, ordered, type SessionRow } from "./sessions.t
 const ASK_MS = 5000
 
 /**
- * The sessions as the front door lists them, asked again while the page is seen; undefined until they are known, and
- * for good where no front door answers, as on a page at a runtime's own port.
+ * The sessions as the front door lists them, and the port it lists them at, asked again while the page is seen; undefined
+ * until they are known, and for good where no front door answers, as on a page at a runtime's own port.
  */
-export function useSessions(): { rows: SessionRow[] | undefined; now: number } {
-  const [state, setState] = useState<{ rows: SessionRow[] | undefined; now: number }>({ rows: undefined, now: Date.now() })
+export function useSessions(): { rows: SessionRow[] | undefined; front: number; now: number } {
+  const [state, setState] = useState<{ rows: SessionRow[] | undefined; front: number; now: number }>({ rows: undefined, front: 0, now: Date.now() })
 
   useEffect(() => {
     let stopped = false
     const ask = () => {
       if (document.hidden) return
       void fetch(`${FRONT_ROUTE}/sessions`, { headers: { accept: "application/json" } })
-        .then((res) => (res.ok ? (res.json() as Promise<{ sessions?: SessionRow[] }>) : undefined))
+        .then((res) => (res.ok ? (res.json() as Promise<{ sessions?: SessionRow[]; front?: number }>) : undefined))
         .then((data) => {
-          if (!stopped && Array.isArray(data?.sessions)) setState({ rows: data.sessions, now: Date.now() })
+          if (!stopped && Array.isArray(data?.sessions)) setState({ rows: data.sessions, front: data.front ?? Number(location.port), now: Date.now() })
         })
         .catch(() => {})
     }
@@ -66,7 +66,7 @@ const Dot = ({ awake }: { awake: boolean }) => (
 /** The page at the front door's address: every session, searched and opened from the keyboard or by a click. */
 export function SessionsPage() {
   const { conventions } = useSettings()
-  const { rows, now } = useSessions()
+  const { rows, front, now } = useSessions()
   const [query, setQuery] = useState("")
   const [selected, setSelected] = useState(0)
   const [showOlder, setShowOlder] = useState(false)
@@ -92,7 +92,7 @@ export function SessionsPage() {
       if (shown.length) setSelected((active + (event.key === "ArrowDown" ? 1 : -1) + shown.length) % shown.length)
     } else if (event.key === "Enter" && shown[active]) {
       event.preventDefault()
-      location.assign(addressOf(shown[active].name))
+      location.assign(addressOf(shown[active], front))
     } else if (event.key === "Escape" && query) {
       event.preventDefault()
       setQuery("")
@@ -161,7 +161,7 @@ export function SessionsPage() {
                         id={`session-${row.name}`}
                         role="option"
                         aria-selected={index === active}
-                        href={addressOf(row.name)}
+                        href={addressOf(row, front)}
                         title={row.directory}
                         data-session={row.name}
                         onMouseEnter={() => setSelected(index)}
@@ -199,8 +199,8 @@ export function SessionsPage() {
   )
 }
 
-/** The rail's way to the other sessions; nothing where no front door answers. `current`: this session's name. */
-export function SessionsMenu({ rows, now, current }: { rows: SessionRow[] | undefined; now: number; current: string }) {
+/** The rail's way to the other sessions; nothing where no front door answers. `current`: this session's name, the one listed at this page's port. */
+export function SessionsMenu({ rows, front, now, current }: { rows: SessionRow[] | undefined; front: number; now: number; current: string }) {
   if (!rows) return null
 
   const { recent, older } = ordered(rows, now)
@@ -223,7 +223,7 @@ export function SessionsMenu({ rows, now, current }: { rows: SessionRow[] | unde
         <DropdownMenuLabel>{others.length ? "Other sessions" : "No other recent sessions"}</DropdownMenuLabel>
         {others.map((row) => (
           <DropdownMenuItem key={row.name} asChild>
-            <a href={addressOf(row.name)} data-session={row.name} title={row.directory}>
+            <a href={addressOf(row, front)} data-session={row.name} title={row.directory}>
               <Dot awake={row.awake} />
               <span className="shrink-0 truncate">{row.said}</span>
               {row.project && <span className="min-w-0 flex-1 truncate text-muted-foreground">{row.project}</span>}
@@ -233,7 +233,7 @@ export function SessionsMenu({ rows, now, current }: { rows: SessionRow[] | unde
         ))}
         <DropdownMenuSeparator />
         <DropdownMenuItem asChild>
-          <a href="/">
+          <a href={`http://127.0.0.1:${front}/`}>
             <LayersIcon aria-hidden />
             All sessions{older.length ? ` (${older.length} older)` : ""}
           </a>

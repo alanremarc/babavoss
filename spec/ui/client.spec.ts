@@ -1,6 +1,8 @@
 // The page's connection state as the door's client tells it: a stream that is lost and refused asks the page's address
 // again, and the front door's word that the session is asleep tells the page it is asleep, as the stream's event does.
+import { createHmac } from "node:crypto"
 import { afterEach, beforeEach, describe, expect, it } from "bun:test"
+import { PROOF_PATH } from "../../framework/core/session.ts"
 import { changes } from "../../framework/ui/client.ts"
 import { poll } from "../support/poll.ts"
 
@@ -27,7 +29,7 @@ class Stream {
 
 const saved = { EventSource: globalThis.EventSource, fetch: globalThis.fetch, sessionStorage: globalThis.sessionStorage, location: globalThis.location }
 
-let answer: () => Response
+let answer: (url: string) => Response
 let reloads: number
 let asked: number
 
@@ -38,10 +40,10 @@ beforeEach(() => {
   asked = 0
   Object.assign(globalThis, {
     EventSource: Stream,
-    fetch: async () => {
+    fetch: async (url: string) => {
       asked++
 
-      return answer()
+      return answer(String(url))
     },
     sessionStorage: { getItem: (key: string) => kept.get(key) ?? null, setItem: (key: string, value: string) => void kept.set(key, value) },
     location: { href: "http://127.0.0.1:8677/chat/", reload: () => void reloads++ },
@@ -98,6 +100,53 @@ describe("a page whose runtime went without saying so", () => {
     Stream.last?.fail(true)
     await poll(() => reloads).toBe(1)
     expect(told).toEqual(["lost"])
+    stop()
+  })
+})
+
+describe("a page the front door gave its port's key", () => {
+  const key = "a".repeat(64)
+  const sign = (url: string) => createHmac("sha256", key).update(new URL(url, "http://127.0.0.1").searchParams.get("nonce")!).digest("hex")
+  let removed = 0
+
+  beforeEach(() => {
+    removed = 0
+    Object.assign(globalThis, { document: { querySelector: () => ({ getAttribute: () => key, remove: () => void removed++ }) } })
+  })
+  afterEach(() => {
+    Object.assign(globalThis, { document: undefined })
+  })
+
+  it("never loads what its address answers when it cannot prove it is the door's, and is told it is held", async () => {
+    answer = (url) => (url.startsWith(PROOF_PATH) ? Response.json({ proof: "a squatter's guess" }) : new Response("<!DOCTYPE html>"))
+
+    let held = 0
+    const stop = changes(
+      () => {},
+      () => {},
+      { onHeld: () => void held++ }
+    )
+
+    expect(removed).toBe(1)
+    Stream.last?.fail(true)
+    await poll(() => held).toBe(1)
+    expect(reloads).toBe(0)
+    stop()
+  })
+
+  it("loads again once its address proves itself over the page's nonce", async () => {
+    answer = (url) => (url.startsWith(PROOF_PATH) ? Response.json({ proof: sign(url) }) : new Response("<!DOCTYPE html>"))
+
+    let held = 0
+    const stop = changes(
+      () => {},
+      () => {},
+      { onHeld: () => void held++ }
+    )
+
+    Stream.last?.fail(true)
+    await poll(() => reloads).toBe(1)
+    expect(held).toBe(0)
     stop()
   })
 })

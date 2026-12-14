@@ -1,9 +1,8 @@
 // The sessions as the page lists them: newest first, the long asleep apart as older, found by name or project, each at
-// its address; and where the front door sends a request by its path.
+// its address; and where the front door sends a request by its port and path.
 import { expect, it } from "bun:test"
 import { FRONT_ROUTE } from "../../framework/core/session.ts"
-import { opens, referred, routed } from "../../framework/host/src/front.ts"
-import { mounted } from "../../framework/host/src/hosting.ts"
+import { opens, routed } from "../../framework/host/src/front.ts"
 import { OLD_MS, addressOf, ago, matching, ordered, type SessionRow } from "../../framework/host/ui/sessions.ts"
 
 const NOW = 1_800_000_000_000
@@ -39,27 +38,28 @@ it("says shortly how long ago a session was active, and gives its address", () =
     "2 d ago",
     "",
   ])
-  expect(addressOf("katla-frostveil")).toBe("/katla-frostveil/")
+  expect(addressOf({ name: "katla-frostveil", port: 8679 }, 8677)).toBe("http://127.0.0.1:8679/")
+  // One not given a port yet: its old address at the list's port, which gives it one.
+  expect(addressOf({ name: "katla-frostveil" }, 8677)).toBe("http://127.0.0.1:8677/katla-frostveil/")
 })
 
-it("sends a request by its path: its own page and paths, a session by its name, or a path at the root that names none", () => {
+it("sends a request at the list's port by its path: its own page, files and paths, an old address, or a path that names none", () => {
   expect(routed("/")).toEqual({ to: "index" })
   expect(routed("/?x=1")).toEqual({ to: "index" })
   expect(routed(`${FRONT_ROUTE}/sessions`)).toEqual({ to: "front", path: "/sessions" })
-  expect(routed(`${FRONT_ROUTE}/_/app.js`)).toEqual({ to: "front", path: "/_/app.js" })
-  expect(routed("/katla-frostveil")).toEqual({ to: "session", name: "katla-frostveil" })
-  expect(routed("/katla-frostveil/_s/canvas/?q=1")).toEqual({ to: "session", name: "katla-frostveil" })
-  expect(routed("/_/settings.json")).toEqual({ to: "stray", path: "/_/settings.json" })
-  expect(routed("/_s/canvas/_/events")).toEqual({ to: "stray", path: "/_s/canvas/_/events" })
+  expect(routed("/katla-frostveil")).toEqual({ to: "moved", name: "katla-frostveil", rest: "/" })
+  expect(routed("/katla-frostveil/files/src?x=1#line-40")).toEqual({ to: "moved", name: "katla-frostveil", rest: "/files/src?x=1" })
+  expect(routed("/katla-frostveil?open")).toEqual({ to: "moved", name: "katla-frostveil", rest: "/?open" })
+  expect(routed("/_/app.js")).toEqual({ to: "ui", path: "/_/app.js" })
+  expect(routed("/_s/canvas/_/events")).toEqual({ to: "nothing" })
   expect(routed("/Not_A_Name")).toEqual({ to: "nothing" })
 })
 
-it("takes a stray request for the session its Referer's address is under", () => {
-  expect(referred("http://127.0.0.1:8677/katla-frostveil/_s/canvas/")).toBe("katla-frostveil")
-  expect(referred("http://127.0.0.1:8677/")).toBeUndefined()
-  expect(referred(`http://127.0.0.1:8677${FRONT_ROUTE}/sessions`)).toBeUndefined()
-  expect(referred("not a url")).toBeUndefined()
-  expect(referred(undefined)).toBeUndefined()
+it("sends everything at a session's port to that session, but the front door's own paths", () => {
+  expect(routed("/", "katla-frostveil")).toEqual({ to: "session", name: "katla-frostveil" })
+  expect(routed("/torin-skald/_/x.js", "katla-frostveil")).toEqual({ to: "session", name: "katla-frostveil" })
+  expect(routed("/_/settings.json", "katla-frostveil")).toEqual({ to: "session", name: "katla-frostveil" })
+  expect(routed(`${FRONT_ROUTE}/sessions`, "katla-frostveil")).toEqual({ to: "front", path: "/sessions" })
 })
 
 it("wakes a sleeping session for a navigation of the tab only, never for what a page asks by itself", () => {
@@ -70,13 +70,4 @@ it("wakes a sleeping session for a navigation of the tab only, never for what a 
   expect(opens({ method: "GET", headers: { "sec-fetch-mode": "navigate", "sec-fetch-dest": "iframe" } })).toBe(false)
   expect(opens({ method: "GET", headers: { "sec-fetch-mode": "cors", "sec-fetch-dest": "empty", accept: "text/html" } })).toBe(false)
   expect(opens({ method: "GET", headers: { accept: "text/event-stream" } })).toBe(false)
-})
-
-it("names a page's own files below its mount, and leaves the page as built where it has none", () => {
-  const html = `<link rel="stylesheet" href="/_/a.css"><script type="module" src="/_/chunk.js"></script><a href="/elsewhere">x</a>`
-
-  expect(mounted(html, "/katla-frostveil")).toBe(
-    `<link rel="stylesheet" href="/katla-frostveil/_/a.css"><script type="module" src="/katla-frostveil/_/chunk.js"></script><a href="/elsewhere">x</a>`
-  )
-  expect(mounted(html, undefined)).toBe(html)
 })

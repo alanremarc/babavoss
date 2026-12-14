@@ -8,7 +8,6 @@ import type { SupervisedStatus } from "../../core/runtime/supervisor.ts"
 import { isPerson } from "../../core/session.ts"
 import { TooltipProvider } from "../../kit/components/tooltip.tsx"
 import type { InspectorSnapshot } from "../../kit/inspector.ts"
-import { doorMount } from "../../kit/mount.ts"
 import { usePref } from "../../kit/prefs.ts"
 import { useSettings } from "../../ui/appearance.ts"
 import { booted, servedAs } from "../../ui/boot.ts"
@@ -21,7 +20,7 @@ import { Notifications } from "../../ui/notifications.tsx"
 import { commandOf, mac, useShortcuts } from "../../ui/shortcuts.ts"
 import { ChangesContext, ConventionsContext, ServicesContext, type ShellServices } from "../../ui/tab.tsx"
 import { SettingsModal } from "../settings/ui/modal.tsx"
-import { Overlay, PointedAlert, RefusedAlert, StatusAlert, useSaid, type Connected } from "./connection.tsx"
+import { Overlay, PointedAlert, RefusedAlert, StatusAlert, useAway, useSaid, type Connected } from "./connection.tsx"
 import { EditModeShell, type PreviewOverrides } from "./edit-mode.tsx"
 import { named, type SurfaceEntry } from "./home.ts"
 import { Desktop, factsOf, Foot } from "./home.tsx"
@@ -30,6 +29,7 @@ import { IframeTab, type ForwardedShortcut } from "./iframe-tab.tsx"
 import { arrival, HOME, placeOf, pointedSince, typingIn, type Pointed } from "./pointing.ts"
 import { arranged, cycled, markOf, openOrder, savedOrder, standing, successor, type Mark } from "./rail.ts"
 import { Rail, type RailItem } from "./rail.tsx"
+import { addressOf } from "./sessions.ts"
 import { SessionsMenu, useSessions } from "./sessions.tsx"
 import { LoadingLine, TabBroken, TabContent } from "./tabs.tsx"
 
@@ -44,15 +44,8 @@ type RootView = {
 }
 type Tab = { row: Row; label: string; icon: ReactNode; mark?: Mark; why: string[]; fresh: boolean }
 
-// The page's address is its place below the session's mount, `/NAME` behind the front door.
-const MOUNT = doorMount()
-const here = () => {
-  const path = location.pathname
-
-  return MOUNT && (path === MOUNT || path.startsWith(`${MOUNT}/`)) ? path.slice(MOUNT.length) || "/" : path
-}
-const parse = () => placeOf(here())
-const urlOf = (key: string, route = "/") => MOUNT + (key === HOME ? "/" : key + (route === "/" ? "" : route))
+const parse = () => placeOf(location.pathname)
+const urlOf = (key: string, route = "/") => (key === HOME ? "/" : key + (route === "/" ? "" : route))
 
 const editingStorageKey = () => {
   const session = typeof document !== "undefined" ? document.querySelector<HTMLMetaElement>('meta[name="babavoss:session"]')?.content : undefined
@@ -90,6 +83,8 @@ export function Shell() {
   const others = useSessions()
   const front = others.rows !== undefined
   const lost = useSaid(connected, front)
+  const away = useAway(connected)
+  const sessionName = others.rows?.find((row) => row.port === Number(location.port))?.name ?? ""
   const [health, setHealth] = useState<string>()
   const [at, setAt] = useState(parse)
   const [routes, setRoutes] = useState<Record<string, string>>(() => (at.key.startsWith("/") ? { [at.key]: at.route } : {}))
@@ -188,7 +183,7 @@ export function Shell() {
   }, [])
 
   const refreshSupervised = useCallback(() => {
-    void fetch(`${MOUNT}/_/supervisor`, { headers: { accept: "application/json" } })
+    void fetch("/_/supervisor", { headers: { accept: "application/json" } })
       .then((res) => (res.ok ? res.json() : undefined))
       .then((data: Record<string, SupervisedStatus> | undefined) => {
         if (data) applySupervised(data)
@@ -199,7 +194,7 @@ export function Shell() {
   const restartSurface = useCallback(
     async (name: string) => {
       try {
-        const res = await fetch(`${MOUNT}/_/supervisor/${name}/restart`, { method: "POST" })
+        const res = await fetch(`/_/supervisor/${name}/restart`, { method: "POST" })
 
         if (!res.ok) throw new Error(`HTTP ${res.status}`)
         setRestartKeys((cur) => ({ ...cur, [name]: (cur[name] ?? 0) + 1 }))
@@ -320,6 +315,10 @@ export function Shell() {
         setConnected(online ? "up" : asleep ? "asleep" : "lost")
       },
       {
+        onHeld: () => {
+          up.current = false
+          setConnected("held")
+        },
         onCall: (event) => {
           if (!isPerson(event.actor) && event.path.startsWith("/") && event.path !== "/") {
             const tabKey = placeOf(event.path).key
@@ -562,12 +561,18 @@ export function Shell() {
                 select={(key) => go(key)}
                 settingsOpen={settingsOpen}
                 onOpenSettings={() => setSettingsOpen(true)}
-                beside={<SessionsMenu rows={others.rows} now={others.now} current={MOUNT.slice(1)} />}
+                beside={<SessionsMenu rows={others.rows} front={others.front} now={others.now} current={sessionName} />}
               />
               <main className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
                 <LoadingLine active={showLoadingLine} />
                 <Overlay>
-                  {lost && <StatusAlert text={lost} {...(front && connected === "asleep" && { act: { label: "Wake", run: () => location.reload() } })} />}
+                  {lost && (
+                    <StatusAlert
+                      text={lost}
+                      {...(front && connected === "asleep" && { act: { label: "Wake", run: () => location.reload() } })}
+                      {...(front && away && sessionName && { act: { label: "Find it", run: () => location.assign(addressOf({ name: sessionName }, others.front)) } })}
+                    />
+                  )}
                   {health && <StatusAlert text={health} dismiss={() => setHealth(undefined)} />}
                   {error && <RefusedAlert reason={error} dismiss={() => setError("")} />}
                   {offer && offered && (

@@ -54,8 +54,6 @@ export type RuntimeOptions = {
   proxy?: DoorProxy
   /** The session's name as it is said, where it has one (state/names.ts); else the first it is offered. */
   agent?: string
-  /** Where the door stands below its address: `/NAME`, the session's name, as the front door sends the person's page. */
-  mount?: string
 }
 export const CLOSE_MS = 8000
 /** How often the runtime looks whether its code changed on disk in dev mode (normal mode uses LOOK_NORMAL_MS). */
@@ -180,8 +178,6 @@ export async function startRuntime(
 
   if (owner instanceof Denied) return refused(owner)
   if (!owner) return undefined
-
-  if (options.mount) owner.identity.mount = options.mount
 
   const dev = options.dev ?? devMode()
   const entry = options.entry ?? process.argv[1]!
@@ -329,14 +325,12 @@ export async function startRuntime(
     version,
     session,
     agent: options.agent ?? agentNameOf(session),
-    mount: options.mount,
   }
 
   const entrance = door(running, {
     identity: owner.identity,
     ui: root.ui,
     ...(options.proxy && { proxy: options.proxy }),
-    ...(options.mount && { mount: options.mount }),
     ...(root.boot && { boot: root.boot }),
     woken: (signal) => wake.signal(signal, now()),
     end,

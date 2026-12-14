@@ -7,13 +7,18 @@ import { CircleAlertIcon, LocateFixedIcon, XIcon } from "lucide-react"
 import { Alert, AlertAction, AlertDescription, AlertTitle } from "../../kit/components/alert"
 import { Button } from "../../kit/components/button"
 
-/** The page's stream: not yet up since the page loaded, up, lost after it was, or ended by its runtime going to sleep. */
-export type Connected = "connecting" | "up" | "lost" | "asleep"
+/**
+ * The page's stream: not yet up since the page loaded, up, lost after it was, ended by its runtime going to sleep, or lost
+ * while its address answers as something other than the front door.
+ */
+export type Connected = "connecting" | "up" | "lost" | "asleep" | "held"
 
 /** How long a lost stream goes unsaid, as a runtime that starts again comes back within it. */
 export const LOST_MS = 700
 /** How long a page waits for its first stream before it says it is connecting. */
 export const CONNECTING_MS = 4000
+/** How long a page goes without its session before it offers the way to where the session is now. */
+export const AWAY_MS = 15_000
 
 /**
  * What the page says of its stream after `ms` in a state: nothing while it is up, or too soon to tell. `front`: the page is
@@ -22,6 +27,7 @@ export const CONNECTING_MS = 4000
 export function said(state: Connected, ms: number, front = false): string | undefined {
   if (state === "asleep" && front) return "Asleep; wake it here, or the agent does when it next works with it"
   if (state === "asleep") return "Asleep; it wakes when the agent next works with it"
+  if (state === "held") return "This page's address is held by another program; the page waits for its session"
   if (state === "lost" && ms >= LOST_MS) return "Reconnecting"
   if (state === "connecting" && ms >= CONNECTING_MS) return "Connecting"
 
@@ -36,12 +42,31 @@ export function useSaid(state: Connected, front = false): string | undefined {
     setShown(undefined)
     if (state === "up") return
 
-    const timer = setTimeout(() => setShown(said(state, Infinity, front)), state === "asleep" ? 0 : state === "lost" ? LOST_MS : CONNECTING_MS)
+    const timer = setTimeout(() => setShown(said(state, Infinity, front)), state === "asleep" || state === "held" ? 0 : state === "lost" ? LOST_MS : CONNECTING_MS)
 
     return () => clearTimeout(timer)
   }, [state, front])
 
   return shown
+}
+
+/**
+ * Whether the page has gone without its session for AWAY_MS: its stream lost, or its address held by another. A session
+ * whose port another held is at a new one, which its old address at the list's port finds.
+ */
+export function useAway(state: Connected): boolean {
+  const [away, setAway] = useState(false)
+
+  useEffect(() => {
+    setAway(false)
+    if (state !== "lost" && state !== "held") return
+
+    const timer = setTimeout(() => setAway(true), AWAY_MS)
+
+    return () => clearTimeout(timer)
+  }, [state])
+
+  return away
 }
 
 /** Over the top of the content, centred: what comes and goes here never shifts what is under it. */

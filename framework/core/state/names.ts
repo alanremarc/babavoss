@@ -1,5 +1,5 @@
 // The names sessions go by. A session is given one readable name at its first open, unique on this machine and kept for
-// its life: it is the session's address at the front door and what the agent and the page say. `names/NAME` holds the
+// its life: what the person and other agents call it by, and what the agent and the page say. `names/NAME` holds the
 // session's id, made with `wx` so two sessions never take one name; `sessions/ID/name` holds the name.
 import { randomUUID } from "node:crypto"
 import { mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs"

@@ -54,8 +54,6 @@ export type ExternalBridgeOptions = {
   surfaces: ResolvedSurface[]
   stateDir: string
   projectRoot?: string
-  /** Where the session's door stands below its address, `/NAME`; given to the supervisor. */
-  mount?: string
   dev?: boolean
   prefsFile?: string
   log?: (line: string) => void
@@ -165,7 +163,6 @@ export function createExternalBridge(options: ExternalBridgeOptions): {
     surfaces: options.surfaces,
     stateDir: options.stateDir,
     ...(options.projectRoot && { projectRoot: options.projectRoot }),
-    ...(options.mount && { mount: options.mount }),
     ...(options.dev !== undefined && { dev: options.dev }),
     ...(options.log && { log: options.log }),
     onEvent: handleEvent,

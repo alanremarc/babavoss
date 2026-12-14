@@ -67,10 +67,8 @@ export type DoorOptions = {
   restart?: () => { status: number; text: string; after?: () => void }
   /** Why calls are refused now, as while the runtime drains to restart; undefined while they are taken. */
   refusing?: () => string | undefined
-  /** What the page is the page of, put in its head as `<meta name="babavoss:KEY">`: root, version, session, agent, mount. */
+  /** What the page is the page of, put in its head as `<meta name="babavoss:KEY">`: root, version, session, agent. */
   about?: Record<string, string | undefined>
-  /** Where the door stands below its address, as `/NAME`, the session's name: a path that begins so is taken as below it. */
-  mount?: string
   /** The paths whose views the page at a path needs first, given with its html in the boot island. */
   boot?: (path: string) => string[]
 }
@@ -85,7 +83,8 @@ class BodyTooLargeError extends Error {
   }
 }
 
-const LOOPBACK = new Set(["127.0.0.1", "localhost", "[::1]"])
+/** The hostnames a runtime answers to at its own port. */
+const LOOPBACK: ReadonlySet<string> = new Set(["127.0.0.1", "localhost", "[::1]"])
 const TYPES: Record<string, string> = {
   ".html": "text/html",
   ".js": "text/javascript",
@@ -97,8 +96,12 @@ const TYPES: Record<string, string> = {
   ".woff2": "font/woff2",
 }
 
-export const admitted = (req: Pick<IncomingMessage, "headers">, port: number): boolean => {
-  const own = (url: URL) => url.protocol === "http:" && LOOPBACK.has(url.hostname) && url.port === String(port)
+/**
+ * Whether a request is this machine's browser's or program's, at `port`: its Host, and its Origin where it has one, are one
+ * of `hosts` at that port. The front door passes one hostname, so a session's port has one address and one origin.
+ */
+export const admitted = (req: Pick<IncomingMessage, "headers">, port: number, hosts: ReadonlySet<string> = LOOPBACK): boolean => {
+  const own = (url: URL) => url.protocol === "http:" && hosts.has(url.hostname) && url.port === String(port)
   const host = req.headers.host
 
   if (!host) return false
@@ -110,17 +113,6 @@ export const admitted = (req: Pick<IncomingMessage, "headers">, port: number): b
   }
 
   return true
-}
-/**
- * A request's url below `mount`: the door answers at its own root and under `/NAME`, the session's name, which is where
- * the front door sends the person's page, so one runtime serves both without knowing which was asked.
- */
-export const unmounted = (url: string, mount: string | undefined): string => {
-  if (!mount || !url.startsWith(mount)) return url
-
-  const rest = url.slice(mount.length)
-
-  return rest === "" ? "/" : rest[0] === "/" ? rest : rest[0] === "?" ? `/${rest}` : url
 }
 const wants = (req: Pick<IncomingMessage, "headers">, type: string) => (req.headers.accept ?? "").split(",").some((part) => part.trim().startsWith(type))
 const json = (res: ServerResponse, status: number, value: unknown) => {
@@ -417,8 +409,6 @@ export function door<M>(running: Running<M>, options: DoorOptions): Door {
   })
 
   const handleRequest = async (req: IncomingMessage, res: ServerResponse) => {
-    req.url = unmounted(req.url ?? "/", options.mount)
-
     const port = (server.address() as { port: number } | null)?.port ?? 0
     const program = same(req.headers[SERVICE_HEADER], options.identity.token)
 

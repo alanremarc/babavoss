@@ -25,7 +25,6 @@ import {
 } from "lucide-react"
 import type { SupervisedStatus } from "../../core/runtime/supervisor.ts"
 import { Badge, Button, cn, Header, Sidebar, usePref, type InspectorRect, type InspectorSnapshot } from "../../kit/index.ts"
-import { doorMount } from "../../kit/mount.ts"
 import { BRIDGE_VERSION, type ParentMessage } from "../../ui/bridge.ts"
 import { ChangesContext, useConventions } from "../../ui/tab.tsx"
 import type { SurfaceChecks } from "../src/checks.ts"
@@ -210,11 +209,11 @@ export function EditModeShell({
         .then((data) => data !== undefined && apply(data))
         .catch(() => {})
 
-    fetchJson(`${doorMount()}/_s/${surface}${route === "/" ? "/" : route}`, (data) => {
+    fetchJson(`/_s/${surface}${route === "/" ? "/" : route}`, (data) => {
       setSnapshot(data)
       if (route === "/") setRootSnapshot(data)
     })
-    if (route !== "/") fetchJson(`${doorMount()}/_s/${surface}/`, setRootSnapshot)
+    if (route !== "/") fetchJson(`/_s/${surface}/`, setRootSnapshot)
   }, [route, surface])
 
   const scanLayouts = useCallback(() => {
@@ -234,7 +233,7 @@ export function EditModeShell({
     async (force: boolean) => {
       setChecksLoading(true)
       try {
-        const res = await fetch(`${doorMount()}/_/checks/${encodeURIComponent(surface)}`, {
+        const res = await fetch(`/_/checks/${encodeURIComponent(surface)}`, {
           method: force ? "POST" : "GET",
           headers: { accept: "application/json" },
           signal: AbortSignal.timeout(20_000),

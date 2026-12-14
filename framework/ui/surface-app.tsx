@@ -20,9 +20,6 @@ import { ChangesContext, ConventionsContext, Ready, ServicesContext, TabProvider
 
 const metaBase = (): string => document.querySelector<HTMLMetaElement>('meta[name="babavoss:base"]')?.content?.replace(/\/$/, "") ?? ""
 
-/** The surface a base path names: `canvas` of `/_s/canvas`, and of `/NAME/_s/canvas` below a session's mount. */
-const named = (base: string): string | undefined => /(?:^|\/)_s\/([^/]+)$/.exec(base)?.[1]
-
 const routeFromLocation = (base: string): string => {
   const path = location.pathname
   const stripped = base && path.startsWith(base) ? path.slice(base.length) || "/" : path
@@ -47,8 +44,8 @@ function SurfaceHost({ Page }: { Page: ComponentType }) {
   const initialReduced =
     typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches
 
-  const [address, setAddress] = useState<string>(() => (named(base) ? `/${named(base)}` : "/"))
-  const [surface, setSurface] = useState<string>(() => named(base) ?? "surface")
+  const [address, setAddress] = useState<string>(() => (base.startsWith("/_s/") ? `/${base.slice(4)}` : "/"))
+  const [surface, setSurface] = useState<string>(() => (base.startsWith("/_s/") ? base.slice(4) : "surface"))
   const [route, setRoute] = useState<string>(() => routeFromLocation(base))
   const [active, setActive] = useState(true)
   const [inspectActive, setInspectActive] = useState(false)
