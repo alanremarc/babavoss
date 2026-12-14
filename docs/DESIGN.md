@@ -1,6 +1,6 @@
 # Baba Voss
 
-Give Agent Skills a live, stateful UI surface. A surface is a tool an agent works with for a person: the agent reads and acts on it through `baba`, and the person watches and steers it in a browser tab. Both see the same state, and both change it. Each UI-capable skill bundles a standalone `surface/` Bun package beside its `SKILL.md`. `babavoss` is one package with two halves: **Tribe**, the evergreen shell a person and their agents work in (`bin/baba.ts` + per-session tab server & supervisor), and the **SDK**, the framework a surface is built with (`babavoss/core`, `babavoss/kit`, `babavoss/ui`, `babavoss/styles.css`, pinned inside each skill's `surface/package.json`).
+Give Agent Skills a live, stateful UI surface. A surface is a tool an agent works with for a person: the agent reads and acts on it through `baba`, and the person watches and steers it in a browser tab. Both see the same state, and both change it. Each UI-capable skill bundles a standalone `surface/` Bun package beside its `SKILL.md`. `babavoss` is one package with two halves: **Tribe**, the evergreen shell a person and their agents work in, which keeps a session's members and the decisions put to the person (`bin/baba.ts` + per-session tab server & supervisor), and the **SDK**, the framework a surface is built with (`babavoss/core`, `babavoss/kit`, `babavoss/ui`, `babavoss/styles.css`, pinned inside each skill's `surface/package.json`).
 
 Pre-v1 releases install from GitHub (`bun add -g github:alanremarc/babavoss`), with the bundled `baba` skill installed via `baba skill` and optional skills (`canvas`, `files`, or any GitHub repo) installed on demand via `baba add <name-or-repo>`.
 
@@ -41,6 +41,8 @@ member     A conversation that joined another's session with `baba join <session
            root's conversation, a member joins that conversation's own session, and the conversation is then
            shared: each of its commands names who runs it with `--as <member-name>`, root's `--as root`, and
            one that names nobody is refused. Root ends sharing by joining its own session as root.
+           Root enlists a member in Tribe with its identity: a name, a framing and the model that runs it.
+           Joining answers with the member's desk. It checks no record: names are taken on trust.
 front door One resident process per machine, on loopback only. Lists every session at
            `http://127.0.0.1:<port>/` (default 8677, set in `~/.baba/settings.json`), and gives each session a
            port of its own, kept for the session's life and never given to another. It holds every session's
@@ -56,7 +58,10 @@ tribe      The shell: the evergreen `baba` CLI (`bin/baba.ts`) and Direct Sessio
 sdk        The pure surface libraries exported by `babavoss` (`babavoss/core`, `babavoss/kit`, `babavoss/ui`,
            `babavoss/styles.css`), pinned in each skill's own `surface/package.json` so skills built against
            different SDK versions coexist safely under one Tribe. `babavoss/core` excludes Tribe's runtime internals;
-           `babavoss/ui` excludes Tribe's chrome so surface bundles stay small.
+           `babavoss/ui` excludes Tribe's chrome so surface bundles stay small. The SDK knows no members: a
+           call's actor is all a surface is told. A page ties a control to the action it offers with `act`
+           from `babavoss/ui`, which sets its handler and a mark (`data-baba-act`); Tribe reads the mark, as
+           it reads a layout's.
 page       Shows a session's open surfaces to the person at `http://127.0.0.1:<session-port>/`, an origin of its
            own: a page of one session can list the others' names, but can neither call nor frame them; it is
            answered only at that one address, and cross-origin mutations are refused. Cookies are not kept
@@ -100,8 +105,8 @@ ui         A surface's own page, built with the kit's 2-layer layouts, mounted i
    │  tab ── iframe ──► proxy ──► skill/surface process     │
    │  tab ── iframe ──► proxy ──► skill/surface process     │
    │                                                        │
-   │  launcher · edit mode · checks · settings · toasts     │
-   │  modals · gen · addresses · theme · prefs              │
+   │  members · launcher · edit mode · checks · settings    │
+   │  toasts · modals · gen · addresses · theme · prefs     │
    └───────▲──────────┬──────────────────────┬──────────────┘
            │          │ present,             │ top rail,
    a surface speaks   │ for the agent        │ for the person
@@ -113,8 +118,22 @@ ui         A surface's own page, built with the kit's 2-layer layouts, mounted i
 ```
 
 ```text
-tribe          The Direct Session Tab Server over `Supervisor`, with zero built-in surfaces: settings, launcher,
-               and per-tab Edit Mode live as Tribe's own features.
+tribe          The Direct Session Tab Server over `Supervisor`, with zero built-in surfaces: members, settings,
+               launcher, and per-tab Edit Mode live as Tribe's own features.
+members        Who works with root in the session, kept by Tribe for the session's life: each member's name,
+               framing, model and task, how it stands (working, waiting on whom, done, stopped) and since when,
+               its last note, and the mail between members. Root enlists, wakes and retires members at
+               `/members`, which also lists who needs root; a member reads its desk and rests at
+               `/members/NAME`. `/` says only how many there are.
+decisions      What waits on the person, kept by Tribe: a question root raises with two to four options, each
+               shown by an exhibit, each member's stance in a line, the person's pick, and root's close. The
+               person picks on the members page; a pick by an agent is refused. An exhibit's page is drawn in
+               a frame that cannot reach the session.
+presence       Who is acting, shown on the page and never kept: the face of whoever made an agent call shows on
+               the tab it landed in, holds while they keep acting there, and fades once they stop. Where that
+               tab is the one shown and its page ties a control to the action, the face rises from the control
+               and fades instead. A face is drawn from a name alone, and no two in a session share a colour.
+               Root has a face as members do. The person's own actions and refused calls show none.
 discovery      Scans project skills (`.agents/skills/*/surface`, `.claude/skills/*/surface`) and machine-global
                skills (`~/.agents/skills/*/surface`, `~/.claude/skills/*/surface`), project overriding global.
                `baba open <path>` also mounts any surface directory directly into the live session.
@@ -125,7 +144,9 @@ supervisor     Launches each surface package lazily as a singleton in its own PO
 proxy & iframe Reverse-proxies each surface's HTTP, SSE and UI under `/_s/NAME/` on one loopback port; each
                tab mounts its UI in a same-origin iframe with zero-flash theme injection and `babaBridge: 1`,
                receiving shell SSE updates multiplexed over postMessage.
-rail           Top horizontal tab strip: open singleton tabs in the order the person drags them into, kept per
+rail           Top horizontal tab strip, led by the logo button, which opens the members popover (each member's
+               face, name and how it stands) and counts the decisions that wait on the person. Then open
+               singleton tabs in the order the person drags them into, kept per
                project, closed by middle-click or the right-click context menu (`Edit mode`, `Reload`, `Close`),
                never by a button on the tab; status/unread dots, trailing `+` launcher, and right-edge Settings gear. Tabs opened by the person stay visually marked with
                a subtle dashed outline (`unacknowledged: true` in `/`) until the agent runs `baba open <name>`.
@@ -198,7 +219,7 @@ wake       Every request wakes the session runtime with a strength: agent comman
    ├─ front.json · front.log          the running front door's endpoint, and its log
    ├─ names/<session-name>            the session each name is taken by
    ├─ ports/<port>                    the session each port was given to; never removed
-   ├─ sessions/<session-id>/          per-chat-session name, models, generations, endpoints, and service logs
+   ├─ sessions/<session-id>/          per-chat-session name, models, tabs, members with their mail and decisions, generations, endpoints, and service logs
    ├─ sessions/<session-id>/joined    the session this conversation joined, and its name there; its own session where shared
    └─ projects/<hash>/prefs.json      canonical UI preferences shared across git worktrees
 ```
