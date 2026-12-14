@@ -47,7 +47,7 @@ export type StreamListeners<S = Record<string, unknown>> = {
 /**
  * Told on every change of the surface, agent/person calls, health lines, and whether the stream is up or asleep.
  * The open EventSource itself keeps the session runtime awake while connected. The browser reconnects by itself;
- * returns stop.
+ * returns stop, which also ends asking whether a gone runtime is back.
  */
 export function changes<S = Record<string, unknown>>(
   onChange: (change: Change) => void,
@@ -57,6 +57,7 @@ export function changes<S = Record<string, unknown>>(
   const source = new EventSource(at("/"))
 
   let asleep = false
+  let stopped = false
 
   source.addEventListener("change", (event) => {
     asleep = false
@@ -77,10 +78,11 @@ export function changes<S = Record<string, unknown>>(
     onConnected?.(false, asleep)
     // The browser retries a stream that dropped, and gives up on one that is refused: the runtime at this address is a new
     // instance, with a token this page does not hold. A fresh page is given it.
-    if (source.readyState === EventSource.CLOSED) renew()
+    if (source.readyState === EventSource.CLOSED) renew(() => onConnected?.(false, true), () => stopped)
   }
 
   return () => {
+    stopped = true
     source.close()
   }
 }
@@ -93,19 +95,38 @@ const RETRY_MS = 2000
 /**
  * Loads the page again, at most once in RENEW_MS, so a runtime that keeps refusing does not spin the tab; and only once
  * the page is there to load: while nothing answers at its address the page stays as it is, saying it is reconnecting,
- * and asks again, so a runtime that is gone never turns the tab into the browser's own error page.
+ * and asks again, so a runtime that is gone never turns the tab into the browser's own error page. Where the front door
+ * answers that the session is asleep, as it does for a runtime that went without saying so, the page is told `asleep`
+ * as the stream's own `asleep` event tells it, and still asks again, so it comes back once the agent wakes the session.
+ * Asks no more once the page stopped listening.
  */
-function renew() {
+function renew(asleep: () => void, stopped: () => boolean) {
+  if (stopped()) return
+
   const last = Number(sessionStorage.getItem(RENEWED) ?? 0)
   const wait = last + RENEW_MS - Date.now()
 
-  if (wait > 0) return void setTimeout(renew, wait)
+  if (wait > 0) return void setTimeout(() => renew(asleep, stopped), wait)
   fetch(location.href, { cache: "no-store", headers: { accept: "text/html" } }).then(
-    (response) => {
-      if (!response.ok) return void setTimeout(renew, RETRY_MS)
+    async (response) => {
+      if (stopped()) return
+      if (!response.ok) {
+        if (response.status === 503 && (await sleeping(response))) asleep()
+
+        return void setTimeout(() => renew(asleep, stopped), RETRY_MS)
+      }
       sessionStorage.setItem(RENEWED, String(Date.now()))
       location.reload()
     },
-    () => void setTimeout(renew, RETRY_MS)
+    () => void setTimeout(() => renew(asleep, stopped), RETRY_MS)
   )
+}
+
+/** Whether a refusal is the front door's word that the session is asleep: `{ asleep: true }`. */
+async function sleeping(response: Response): Promise<boolean> {
+  try {
+    return ((await response.json()) as { asleep?: unknown }).asleep === true
+  } catch {
+    return false
+  }
 }
