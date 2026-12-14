@@ -3,7 +3,7 @@
 // an old address on, keeps the door's rules of host and origin with one address per port, and leaves when asked, when
 // another holds its home, or when its home is gone.
 import { spawn, spawnSync } from "node:child_process"
-import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs"
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs"
 import { createServer } from "node:net"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
@@ -13,7 +13,7 @@ import { FRONT_HEADER, REPLACED_EXIT, findFront, frontFile, type Front } from ".
 import { alive } from "../../framework/core/runtime/service.ts"
 import { FRONT_ROUTE, PROOF_META, PROOF_PATH, offeredName } from "../../framework/core/session.ts"
 import { FIRST_PORT, LAST_PORT, drawPort, portOf } from "../../framework/core/state/ports.ts"
-import { CLEAR, portKey, proof, startFront } from "../../framework/host/src/front.ts"
+import { CLEAR, pageKey, proof, startFront } from "../../framework/host/src/front.ts"
 import { VERSION } from "../../framework/core/update.ts"
 import { poll } from "../support/poll.ts"
 
@@ -259,7 +259,7 @@ test("each session has a port of its own, kept across a new front door, never an
   }
 }, 60_000)
 
-test("in the person's range a port is drawn, kept once bound, cleared at its first page, proven to the page, and routed by id", async () => {
+test("in the person's range a port is drawn, kept once bound, clears a worker left there, proves itself to each page, and is routed by id", async () => {
   const { root, env } = homeOf("range")
   // The door runs in this process, so a command is awaited, never run synchronously, which would stop the door it asks.
   const baba = (session: string, args: string[]) =>
@@ -299,25 +299,35 @@ test("in the person's range a port is drawn, kept once bound, cleared at its fir
     expect(a).not.toBe(busy)
     expect(existsSync(join(env.BABAVOSS_HOME!, "ports", String(busy)))).toBe(false)
 
-    // k28: until the first page loads at a port the door bound, what it answers there clears the origin; then no more.
-    const asked = await fetch(`${at}/`, { headers: { accept: "application/json" } })
-
-    expect(asked.headers.get("clear-site-data")).toBe(CLEAR)
-
+    // k37, k35: a worker's script is refused at every port, always, and clears the origin; no other answer clears it,
+    // however many pages were loaded there first, by whom.
     const page = await fetch(`${at}/`, { headers: NAVIGATION })
     const html = await page.text()
 
-    expect([page.status, page.headers.get("clear-site-data"), page.headers.get("cache-control")]).toEqual([200, CLEAR, "no-store"])
-    expect((await fetch(`${at}/`, { headers: NAVIGATION })).headers.get("clear-site-data")).toBeNull()
+    expect([page.status, page.headers.get("clear-site-data"), page.headers.get("cache-control")]).toEqual([200, null, "no-store"])
     expect((await fetch(`${at}/`, { headers: { accept: "application/json" } })).headers.get("clear-site-data")).toBeNull()
+    for (const worker of [{ "service-worker": "script" }, { "sec-fetch-dest": "serviceworker", "sec-fetch-site": "same-origin" }] as Record<string, string>[]) {
+      for (const where of [`${at}/sw.js`, `http://127.0.0.1:${door!.port}/sw.js`]) {
+        const refused = await fetch(where, { headers: worker })
 
-    // k28: the page is given its port's key, and the door proves itself over a nonce with it.
-    const key = portKey(Buffer.from(readFileSync(join(env.BABAVOSS_HOME!, "front.key"), "utf8"), "hex"), a)
+        expect([refused.status, refused.headers.get("clear-site-data")]).toEqual([404, CLEAR])
+      }
+    }
+
+    // k38: each page is given an id of its own and a key derived from it; the door proves itself over a nonce with it.
+    const homeKey = () => Buffer.from(readFileSync(join(env.BABAVOSS_HOME!, "front.key"), "utf8"), "hex")
+    const given = (text: string) => new RegExp(`<meta name="${PROOF_META}" content="(\\w+) (\\w+)">`).exec(text)!.slice(1) as [string, string]
+    const [id, key] = given(html)
     const nonce = "a-nonce-of-the-pages-own"
 
-    expect(html).toContain(`<meta name="${PROOF_META}" content="${key}">`)
-    expect(await (await fetch(`${at}${PROOF_PATH}?nonce=${nonce}`)).json()).toEqual({ proof: proof(key, nonce) })
-    expect((await fetch(`${at}${PROOF_PATH}?nonce=short`)).status).toBe(400)
+    expect(key).toBe(pageKey(homeKey(), a, id))
+    expect(await (await fetch(`${at}${PROOF_PATH}?id=${id}&nonce=${nonce}`)).json()).toEqual({ proof: proof(key, nonce) })
+    expect((await fetch(`${at}${PROOF_PATH}?id=${id}&nonce=short`)).status).toBe(400)
+    expect((await fetch(`${at}${PROOF_PATH}?nonce=${nonce}`)).status).toBe(400)
+    // A process that loads the page gets an id and key of its own, never the open tab's.
+    expect(given(await (await fetch(`${at}/`, { headers: NAVIGATION })).text())[0]).not.toBe(id)
+    // The door at another port, asked for the tab's id, proves nothing a squatter at the tab's port could pass on.
+    expect(await (await fetch(`http://127.0.0.1:${door!.port}${PROOF_PATH}?id=${id}&nonce=${nonce}`)).json()).not.toEqual({ proof: proof(key, nonce) })
 
     // k31: a port is the session's it was given to, by id: a name that comes to name another session does not move it.
     expect((await baba("range-b", ["/"])).status).toBe(0)
@@ -343,10 +353,10 @@ test("in the person's range a port is drawn, kept once bound, cleared at its fir
     expect(moved, lines.join("\n")).not.toBe(a)
     expect(lines.some((line) => line.includes(`${a} of ${offeredName("range-a")} is held by another process`))).toBe(true)
     expect(warned.filter((line) => line.includes("listeners"))).toEqual([])
-    // The key is the home's: the new door proves the same to a page the old one gave a key.
-    expect(await (await fetch(`http://127.0.0.1:${portOf("range-b", env)}${PROOF_PATH}?nonce=${nonce}`)).json()).toEqual({
-      proof: proof(portKey(Buffer.from(readFileSync(join(env.BABAVOSS_HOME!, "front.key"), "utf8"), "hex"), portOf("range-b", env)!), nonce),
-    })
+    // The key is the home's and nothing is kept in memory: the new door proves itself to a page the old one gave a key.
+    const b = portOf("range-b", env)!
+
+    expect(await (await fetch(`http://127.0.0.1:${b}${PROOF_PATH}?id=${id}&nonce=${nonce}`)).json()).toEqual({ proof: proof(pageKey(homeKey(), b, id), nonce) })
   } finally {
     process.off("warning", warn)
     for (const session of ["range-a", "range-b"]) await baba(session, ["sleep"])
@@ -355,3 +365,45 @@ test("in the person's range a port is drawn, kept once bound, cleared at its fir
     rmSync(root, { recursive: true, force: true })
   }
 }, 60_000)
+
+test("makes the home's key anew where its file holds no whole key, written whole, and keeps a whole one (k33)", async () => {
+  const { root, env } = homeOf("key")
+  const file = join(env.BABAVOSS_HOME!, "front.key")
+  const lines: string[] = []
+  const start = () => startFront({ env, log: (line) => void lines.push(line), exit: () => {} })
+
+  try {
+    mkdirSync(env.BABAVOSS_HOME!, { recursive: true })
+    for (const left of ["", "not hex at all", "ab".repeat(16)]) {
+      writeFileSync(file, left)
+
+      const door = await start()
+      const made = readFileSync(file, "utf8")
+
+      await door!.close()
+      expect(made).toMatch(/^[0-9a-f]{64}$/)
+      expect(statSync(file).mode & 0o777).toBe(0o600)
+      expect(lines.some((line) => line.includes("front.key held no whole key"))).toBe(true)
+      lines.length = 0
+    }
+
+    const kept = readFileSync(file, "utf8")
+    const door = await start()
+
+    await door!.close()
+    expect(readFileSync(file, "utf8")).toBe(kept)
+    expect(readdirSync(env.BABAVOSS_HOME!).filter((name) => name.endsWith(".tmp"))).toEqual([])
+
+    // A key file that cannot be read never keeps the door from starting (k42): it says which file, and goes on.
+    rmSync(file)
+    mkdirSync(file)
+    lines.length = 0
+
+    const keyless = await start()
+
+    await keyless!.close()
+    expect(lines.some((line) => line.includes("front.key cannot be read (EISDIR)"))).toBe(true)
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+}, 30_000)

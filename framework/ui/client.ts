@@ -73,8 +73,14 @@ export function changes<S = Record<string, unknown>>(
   source.addEventListener("health", (event) => listen?.onHealth?.(JSON.parse((event as MessageEvent<string>).data) as Health))
   source.addEventListener("notice", (event) => listen?.onNotice?.(JSON.parse((event as MessageEvent<string>).data) as Noticed))
   source.addEventListener("supervisor", (event) => listen?.onSupervisor?.(JSON.parse((event as MessageEvent<string>).data) as S))
-  // The page's own code changed: only a fresh page has it.
-  source.addEventListener("page", () => location.reload())
+  // The page's own code changed: only a fresh page has it, and only an address that proves it is the door's gives it.
+  source.addEventListener("page", () => {
+    void proven().then((door) => {
+      if (stopped) return
+      if (door) return location.reload()
+      listen?.onHeld?.()
+    })
+  })
   source.onerror = () => {
     onConnected?.(false, asleep)
     // The browser retries a stream that dropped, and gives up on one that is refused: the runtime at this address is a new
@@ -93,31 +99,31 @@ const RENEW_MS = 10_000
 /** How often a page whose runtime is gone asks whether it is back. */
 const RETRY_MS = 2000
 
-/** The key of its port the front door gave this page as it loaded, kept in memory alone; null where the door gave none. */
-let key: string | null | undefined
+/** The id and key the front door gave this page as it loaded, of this page alone, kept in memory alone; null where the door gave none. */
+let key: { id: string; secret: string } | null | undefined
 
-/** Takes the key out of the page, so it is in no document a later script reads. */
-function taken(): string | null {
+/** Takes the id and key out of the page, so they are in no document a later script reads. */
+function taken(): { id: string; secret: string } | null {
   const meta = typeof document === "undefined" ? null : document.querySelector(`meta[name="${PROOF_META}"]`)
-  const given = meta?.getAttribute("content") || null
+  const [id, secret] = (meta?.getAttribute("content") ?? "").split(" ")
 
   meta?.remove()
 
-  return given
+  return id && secret ? { id, secret } : null
 }
 
 /**
- * Whether the page's address is still the front door's: it proves so over a fresh nonce with the key this page was given.
- * A page the door gave no key, at a runtime's own port, has nothing to ask.
+ * Whether the page's address is still the front door's: it proves so over a fresh nonce with the key this page was given,
+ * which the door derives again from the page's id. A page the door gave no key, at a runtime's own port, has nothing to ask.
  */
 async function proven(): Promise<boolean> {
   if (!key) return true
   try {
     const nonce = crypto.randomUUID()
-    const answer = await fetch(`${PROOF_PATH}?nonce=${nonce}`, { cache: "no-store", headers: { accept: "application/json" } })
+    const answer = await fetch(`${PROOF_PATH}?id=${key.id}&nonce=${nonce}`, { cache: "no-store", headers: { accept: "application/json" } })
     const given = ((await answer.json()) as { proof?: unknown }).proof
     const encode = (text: string) => new TextEncoder().encode(text)
-    const signer = await crypto.subtle.importKey("raw", encode(key), { name: "HMAC", hash: "SHA-256" }, false, ["sign"])
+    const signer = await crypto.subtle.importKey("raw", encode(key.secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"])
     const want = Array.from(new Uint8Array(await crypto.subtle.sign("HMAC", signer, encode(nonce))), (byte) => byte.toString(16).padStart(2, "0")).join("")
 
     return answer.ok && given === want

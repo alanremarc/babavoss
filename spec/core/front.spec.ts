@@ -1,6 +1,6 @@
 // What a client needs of the front door: the port a home's asks for, which is none for a home that is not the person's,
 // the address a session's page has, and which version takes another's place.
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
+import { mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
 import { homedir, tmpdir } from "node:os"
 import { join } from "node:path"
 import { afterEach, expect, it } from "bun:test"
@@ -50,6 +50,14 @@ it("reads the person's own home from the account record, so a trial that sets HO
   expect(personsHome({ HOME: trial })).toBe(false)
   expect(frontPort({ HOME: trial, BABAVOSS_HOME: join(trial, ".baba") })).toBeUndefined()
   expect(frontPort({ HOME: trial, BABAVOSS_HOME: join(trial, ".baba"), BABAVOSS_PORT: "9555" })).toBe(9555)
+})
+
+it("finds the person's own home where $HOME spells it through a link (k36)", () => {
+  const linked = join(temporary(), "home")
+
+  symlinkSync(accountHome(), linked)
+  expect(personsHome({ HOME: linked })).toBe(true)
+  expect(personsHome({ HOME: accountHome(), BABAVOSS_HOME: join(linked, ".baba") })).toBe(true)
 })
 
 it("starts no front door where the home has none or no entry is given, and finds none that is not running", async () => {

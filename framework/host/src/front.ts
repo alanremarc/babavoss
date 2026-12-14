@@ -11,9 +11,11 @@
 //   GET  /_front/sessions     application/json  the sessions: name, project, port, awake, last active; and the list's port
 //   POST /_front/hold         with its token: holds the port of the session `name`, given now where it has none
 //   POST /_front/stop         with its token: it ends, for a newer one to take its place
-//   GET  /_front/proof?nonce  application/json  the proof over the nonce with the port's key, which a page it sent was given
+//   GET  /_front/proof?id&nonce  application/json  the proof over the nonce with the key of the page `id` at this port, as
+//                                               the page was given it
 // At a session's port, anything else: the session's runtime, the path as it is.
-// A port it binds, at each start or claim, clears its origin's caches and storage until the first page loads there.
+// At every port, a service worker's script is refused, and the origin's caches and storage cleared: baba registers none,
+// so one there was left by another process that held the port.
 // Only this machine's browser: the door's own rules of host, origin and site (runtime/door.ts) are kept here, where the
 // browser's request arrives, with one address per port, and what is sent on carries no token, so it is always the person's.
 import { closeSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs"
@@ -66,8 +68,10 @@ export const HELD_MS = 2000
 const ONE: ReadonlySet<string> = new Set(["127.0.0.1"])
 /** What the door adds to every page it sends: no page of another origin, another session's port among them, frames it. */
 const FRAMED = { "content-security-policy": "frame-ancestors 'self'" }
-/** What the first answers at a port the door just bound carry: what was left at its origin while another held it goes. */
+/** What the answer to a service worker's script carries: what another process left at the port's origin goes. */
 export const CLEAR = '"cache", "storage"'
+/** The length of the home's key, in bytes; a key file that holds less, or not hex, is made anew. */
+const KEY_BYTES = 32
 const MAX_BODY_BYTES = 4 * 1024 * 1024
 /** What is the front door's or the browser's own to say, never sent on to a runtime or back from one. */
 const NOT_SENT = new Set([
@@ -157,22 +161,46 @@ export function listed(env: NodeJS.ProcessEnv = process.env): SessionRow[] {
   })
 }
 
-/** The home's key, made once and kept beside its front door's file, so a door that takes another's place proves the same. */
-function homeKey(env: NodeJS.ProcessEnv): Buffer {
+/**
+ * The home's key, kept beside its front door's file, so a door that takes another's place proves the same. Written whole,
+ * to a file of its own first, so it is never read half written; one not of the full length is made anew, never used.
+ * Where the file cannot be read or written, the door still starts: it proves itself with a key it holds in memory alone.
+ */
+function homeKey(env: NodeJS.ProcessEnv, log: (line: string) => void): Buffer {
   const file = join(home(env), "front.key")
+  const key = randomBytes(KEY_BYTES)
+  const temporary = `${file}.${randomUUID()}.tmp`
+  const unkept = (did: string, error: unknown) =>
+    log(`front.key cannot be ${did} (${(error as NodeJS.ErrnoException).code ?? error}): this door proves itself with a key of its own, so a page open across its start shows its address as held until it loads again`)
+  let kept: string | undefined
 
   try {
-    writeFileSync(file, randomBytes(32).toString("hex"), { flag: "wx", mode: 0o600 })
+    kept = readFileSync(file, "utf8").trim()
+    if (new RegExp(`^[0-9a-f]{${KEY_BYTES * 2}}$`).test(kept)) return Buffer.from(kept, "hex")
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error
+    if ((error as NodeJS.ErrnoException).code !== "ENOENT") return unkept("read", error), key
   }
 
-  return Buffer.from(readFileSync(file, "utf8").trim(), "hex")
+  try {
+    writeFileSync(temporary, key.toString("hex"), { mode: 0o600 })
+    renameSync(temporary, file)
+    log(kept !== undefined ? "front.key held no whole key: a new one is made, so a page that was open shows its address as held until it loads again" : "front.key is made")
+  } catch (error) {
+    rmSync(temporary, { force: true })
+    unkept("written", error)
+  }
+
+  return key
 }
 
-/** The key a page at `port` is given, of that port alone: a page of one port that leaks it proves nothing at another. */
-export const portKey = (key: Buffer, port: number): string => createHmac("sha256", key).update(String(port)).digest("hex")
-/** The proof over `nonce` with a port's key, as the page checks it. */
+/** What a page's id and a nonce are: letters a URL carries as they are. */
+const TOKEN = /^[\w-]{16,128}$/
+/**
+ * The key of the page `id` at `port`, which the page is given as it loads and the door derives again to prove itself: a
+ * process that loads a page gets its own, never an open tab's, and the proof of one port is never that of another.
+ */
+export const pageKey = (key: Buffer, port: number, id: string): string => createHmac("sha256", key).update(`${port}/${id}`).digest("hex")
+/** The proof over `nonce` with a page's key, as the page checks it. */
 export const proof = (key: string, nonce: string): string => createHmac("sha256", key).update(nonce).digest("hex")
 
 const same = (given: unknown, secret: string) => {
@@ -229,7 +257,7 @@ export async function startFront(options: FrontOptions = {}): Promise<{ port: nu
   if (lock === undefined) return undefined
 
   const token = randomUUID()
-  const key = homeKey(env)
+  const key = homeKey(env, log)
   const endpoints = new Map<string, Endpoint>()
   let port = 0
   /** Whether sessions are given ports from the range: only in the person's own home, its door at the port it asked for. */
@@ -240,11 +268,6 @@ export async function startFront(options: FrontOptions = {}): Promise<{ port: nu
   const holding = new Map<string, Promise<Held>>()
   /** The port each moved session was at, until a command is told so. */
   const moves = new Map<string, number>()
-  /**
-   * The ports bound since a navigation was last answered at them. What answered there while the door did not hold them is
-   * unknown, so until the first navigation every answer there carries CLEAR, and with it the origin's caches and storage go.
-   */
-  const fresh = new Set<number>()
 
   const answer = (req: IncomingMessage, res: ServerResponse) => {
     void handle(req, res).catch((error: unknown) => {
@@ -293,12 +316,13 @@ export async function startFront(options: FrontOptions = {}): Promise<{ port: nu
       answer.headers.forEach((value, name) => {
         if (!NOT_RETURNED.has(name)) back[name] = value
       })
-      // A document the page loads is given its port's key, and kept out of every cache, so no later holder of the port reads it.
+      // A document the page loads is given an id and its key, and kept out of every cache, so no later holder of the port reads it.
       const dest = req.headers["sec-fetch-dest"]
 
       if ((dest === "document" || dest === "iframe") && (back["content-type"] ?? "").startsWith("text/html")) {
-        const local = req.socket.localPort ?? 0
-        const html = (await answer.text()).replace("</head>", `<meta name="${PROOF_META}" content="${portKey(key, local)}"></head>`)
+        const id = randomBytes(16).toString("hex")
+        const given = `${id} ${pageKey(key, req.socket.localPort ?? 0, id)}`
+        const html = (await answer.text()).replace("</head>", `<meta name="${PROOF_META}" content="${given}"></head>`)
 
         res.writeHead(answer.status, { ...back, "cache-control": "no-store", ...FRAMED })
 
@@ -383,7 +407,6 @@ export async function startFront(options: FrontOptions = {}): Promise<{ port: nu
 
       if (!failed) {
         servers.set(on, listener)
-        fresh.add(on)
 
         return true
       }
@@ -396,7 +419,6 @@ export async function startFront(options: FrontOptions = {}): Promise<{ port: nu
     const listener = servers.get(on)
 
     servers.delete(on)
-    fresh.delete(on)
     if (listener) await new Promise((done) => listener.close(done))
   }
   /** Holds the session's port: the one it has, else a new one, where another process holds it or it has none. */
@@ -449,7 +471,6 @@ export async function startFront(options: FrontOptions = {}): Promise<{ port: nu
 
     if (!keepPort(id, on, env)) return void (await new Promise((done) => listener.close(done)))
     servers.set(on, listener)
-    fresh.add(on)
 
     return on
   }
@@ -505,11 +526,6 @@ export async function startFront(options: FrontOptions = {}): Promise<{ port: nu
     const own = local === port ? undefined : held.get(local)
 
     if (local !== port && !own) return json(res, 404, { error: "nothing here" })
-    if (fresh.has(local)) {
-      res.setHeader("clear-site-data", CLEAR)
-      // The first page the person loads here clears the origin; from then on what is there is the door's own.
-      if (opens(req)) res.once("finish", () => res.statusCode < 300 && fresh.delete(local))
-    }
 
     const at = routed(req.url ?? "/", own?.name)
 
@@ -545,6 +561,13 @@ export async function startFront(options: FrontOptions = {}): Promise<{ port: nu
     }
     if (!admitted(req, local, ONE)) return json(res, 403, { error: "not this machine's client" })
     if (foreign(req)) return json(res, 403, { error: "not this page's request: another site started it" })
+    // A browser asks for a worker's script itself, as it registers one and as it looks for its update, which the worker
+    // cannot answer: baba registers none, so the one asked for is foreign, and goes with all else left at the origin.
+    if (req.headers["service-worker"] === "script" || req.headers["sec-fetch-dest"] === "serviceworker") {
+      res.writeHead(404, { "content-type": "application/json", "cache-control": "no-store", "clear-site-data": CLEAR })
+
+      return void res.end(JSON.stringify({ error: "baba registers no service worker" }))
+    }
     if (at.to === "session") return session(own!.id, own!.name, req, res)
     if (at.to === "moved") return moved(at.name, at.rest, req, res)
     if (at.to === "ui") return (await hostUi()).assets(req, res, () => json(res, 404, { error: `nothing at ${at.path}` }))
@@ -564,11 +587,12 @@ export async function startFront(options: FrontOptions = {}): Promise<{ port: nu
       if (at.path === "/sessions" && req.method === "GET") return json(res, 200, { sessions: listed(env), front: port })
       if (at.path === "/health" && req.method === "GET") return json(res, 200, { version: VERSION })
       if (`${FRONT_ROUTE}${at.path}` === PROOF_PATH && req.method === "GET") {
-        const nonce = new URL(req.url ?? "/", "http://127.0.0.1").searchParams.get("nonce") ?? ""
+        const asked = new URL(req.url ?? "/", "http://127.0.0.1").searchParams
+        const [id, nonce] = [asked.get("id") ?? "", asked.get("nonce") ?? ""]
 
-        if (!/^[\w-]{16,128}$/.test(nonce)) return json(res, 400, { error: "a proof needs a nonce of 16 to 128 letters" })
+        if (!TOKEN.test(id) || !TOKEN.test(nonce)) return json(res, 400, { error: "a proof needs a page's id and a nonce, each of 16 to 128 letters" })
 
-        return json(res, 200, { proof: proof(portKey(key, local), nonce) })
+        return json(res, 200, { proof: proof(pageKey(key, local, id), nonce) })
       }
     }
 
@@ -600,7 +624,6 @@ export async function startFront(options: FrontOptions = {}): Promise<{ port: nu
     return undefined
   }
   port = (server.address() as { port: number }).port
-  fresh.add(port)
   ranged = options.ranged ?? (personsHome(env) && asked !== 0 && port === asked)
   if (taken) log(`port ${asked} is taken (${taken.code ?? taken.message}); the front door answers at ${port} instead`)
   // Every session that was opened is at its port before the door names itself, so a command finds them held.

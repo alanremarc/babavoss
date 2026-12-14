@@ -1,9 +1,9 @@
 // What a client needs of the front door (host/src/front.ts): the one resident process a machine through which the person
 // reaches every session, at a port of each session's own. Here: the port it lists the sessions at, the file it names
 // itself in, how a command finds it or starts it where none runs, how it asks for a session's port, and a page's address.
-import { closeSync, mkdirSync, openSync, readFileSync } from "node:fs"
+import { closeSync, mkdirSync, openSync, readFileSync, realpathSync } from "node:fs"
 import { homedir, userInfo } from "node:os"
-import { join, resolve } from "node:path"
+import { basename, dirname, join, resolve } from "node:path"
 import { spawn, spawnSync } from "node:child_process"
 import { setTimeout as sleep } from "node:timers/promises"
 import { settingsAt } from "../provision.ts"
@@ -48,12 +48,27 @@ export function accountHome(): string {
   return account
 }
 
+/** The path with its links followed, so two spellings of one folder are one; what does not exist yet is kept as named under its real parent. */
+function real(path: string): string {
+  try {
+    return realpathSync(path)
+  } catch {
+    const parent = dirname(path)
+
+    return parent === path ? path : join(real(parent), basename(path))
+  }
+}
+
 /**
  * Whether this home is the person's own, `~/.baba`, which alone has a front door where nothing names its port and gives
- * its sessions ports from the range: `~` as $HOME says it and as the account record says it, so a trial that sets $HOME
- * and BABAVOSS_HOME to a home of its own is never the person's.
+ * its sessions ports from the range: `~` as $HOME says it and as the account record says it, both with links followed,
+ * so a trial that sets $HOME and BABAVOSS_HOME to a home of its own is never the person's, and a linked home still is.
  */
-export const personsHome = (env: Env = process.env) => resolve(home(env)) === resolve(own(env)) && resolve(own(env)) === join(accountHome(), ".baba")
+export const personsHome = (env: Env = process.env) => {
+  const at = real(own(env))
+
+  return real(home(env)) === at && at === real(join(accountHome(), ".baba"))
+}
 
 export const frontFile = (env: Env = process.env) => join(home(env), "front.json")
 export const frontLog = (env: Env = process.env) => join(home(env), "front.log")

@@ -17,7 +17,14 @@ class Stream {
   constructor() {
     Stream.last = this
   }
-  addEventListener() {}
+  heard = new Map<string, () => void>()
+  addEventListener(name: string, listener: () => void) {
+    this.heard.set(name, listener)
+  }
+  /** The stream says `name`, as the door or a process at the page's address may. */
+  say(name: string) {
+    this.heard.get(name)?.()
+  }
   close() {
     this.readyState = Stream.CLOSED
   }
@@ -104,14 +111,19 @@ describe("a page whose runtime went without saying so", () => {
   })
 })
 
-describe("a page the front door gave its port's key", () => {
+describe("a page the front door gave an id and its key", () => {
+  const id = "b".repeat(32)
   const key = "a".repeat(64)
-  const sign = (url: string) => createHmac("sha256", key).update(new URL(url, "http://127.0.0.1").searchParams.get("nonce")!).digest("hex")
+  const sign = (url: string) => {
+    const asked = new URL(url, "http://127.0.0.1").searchParams
+
+    return asked.get("id") === id ? createHmac("sha256", key).update(asked.get("nonce")!).digest("hex") : "not this page's"
+  }
   let removed = 0
 
   beforeEach(() => {
     removed = 0
-    Object.assign(globalThis, { document: { querySelector: () => ({ getAttribute: () => key, remove: () => void removed++ }) } })
+    Object.assign(globalThis, { document: { querySelector: () => ({ getAttribute: () => `${id} ${key}`, remove: () => void removed++ }) } })
   })
   afterEach(() => {
     Object.assign(globalThis, { document: undefined })
@@ -147,6 +159,43 @@ describe("a page the front door gave its port's key", () => {
     Stream.last?.fail(true)
     await poll(() => reloads).toBe(1)
     expect(held).toBe(0)
+    stop()
+  })
+
+  // k39: a stream's word to load again is a squatter's as easily as the door's.
+  it("never loads again at its stream's word when its address cannot prove it is the door's, and is told it is held", async () => {
+    answer = (url) => (url.startsWith(PROOF_PATH) ? Response.json({ proof: "a squatter's guess" }) : new Response("<!DOCTYPE html>"))
+
+    let held = 0
+    const stop = changes(
+      () => {},
+      () => {},
+      { onHeld: () => void held++ }
+    )
+
+    Stream.last?.say("page")
+    await poll(() => held).toBe(1)
+    expect(reloads).toBe(0)
+    stop()
+  })
+
+  it("loads again at its stream's word once its address proves itself over the page's id and nonce", async () => {
+    let proofs = 0
+
+    answer = (url) => {
+      if (url.startsWith(PROOF_PATH)) proofs++
+
+      return url.startsWith(PROOF_PATH) ? Response.json({ proof: sign(url) }) : new Response("<!DOCTYPE html>")
+    }
+
+    const stop = changes(
+      () => {},
+      () => {}
+    )
+
+    Stream.last?.say("page")
+    await poll(() => reloads).toBe(1)
+    expect(proofs).toBe(1)
     stop()
   })
 })
