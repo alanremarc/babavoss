@@ -7,6 +7,7 @@ import { spawnSync } from "node:child_process"
 import { randomUUID } from "node:crypto"
 import { setTimeout as sleep } from "node:timers/promises"
 import { ensureFront, pageAt } from "../runtime/front.ts"
+import { joinedOf } from "../state/names.ts"
 import {
   ACTOR_HEADER,
   CALL_ID_HEADER,
@@ -53,10 +54,35 @@ export function validateSessionId(session: string): string {
   return session
 }
 
-/** Resolves the active session from harness env vars (throwing on conflicting multi-harness env vars) or an explicit ID. */
+/**
+ * Resolves the active session: an explicit ID, else the harness's own conversation (throwing on conflicting multi-harness
+ * env vars), or the session that conversation joined with `baba join`.
+ */
 export function resolveSessionId(explicit?: string, env: NodeJS.ProcessEnv = process.env): string | undefined {
   if (explicit !== undefined) return validateSessionId(explicit)
 
+  const own = harnessSession(env)
+
+  return own && (joinedOf(own, env)?.session ?? own)
+}
+
+/** The member this conversation is in `session`, where it joined it; undefined for the session's own conversation. */
+export function memberIn(session: string, env: NodeJS.ProcessEnv = process.env): string | undefined {
+  // Where two harnesses name the conversation, --session chose the session and no join can be told apart.
+  const own = (() => {
+    try {
+      return harnessSession(env)
+    } catch {
+      return undefined
+    }
+  })()
+  const joined = own ? joinedOf(own, env) : undefined
+
+  return joined?.session === session ? joined.member : undefined
+}
+
+/** The harness's own conversation, from its env vars; throwing where two harnesses name one. */
+export function harnessSession(env: NodeJS.ProcessEnv = process.env): string | undefined {
   const { CLAUDE_CODE_SESSION_ID: claude, CODEX_THREAD_ID: codex, ANTIGRAVITY_CONVERSATION_ID: antigravity } = env
   const present = [
     ...(claude ? [["CLAUDE_CODE_SESSION_ID", claude] as const] : []),
@@ -211,6 +237,7 @@ export const BABA_GUIDE = `baba — live, stateful UI surfaces for Agent Skills
 
 Surfaces & skills:
   baba open <name-or-path> [--session ID]        open a discovered skill surface by name, or any surface/skill directory by path
+  baba join <session-name> <member-name>         take your place in another agent's session: from then on every baba command here acts on its surfaces
   baba new NAME [--global] [--from SPEC]         scaffold a skill with a live surface in .agents/skills/NAME (or ~/.agents/skills/NAME)
   baba skill [--project] [--claude]              install the bundled baba skill into ~/.agents/skills/baba (or project .agents/skills/baba)
   baba add <name-or-repo> [--global] [--no-install] [--from DIR]
@@ -249,6 +276,7 @@ export async function bv(argv: string[], selected?: string, command = "baba"): P
     }
 
     const session = sessionArgs(args)
+    const member = memberIn(session)
     const file = registryFile(session)
     const roots = load<Record<string, OpenRoot>>(file) ?? {}
     const names = Object.keys(roots)
@@ -381,7 +409,7 @@ export async function bv(argv: string[], selected?: string, command = "baba"): P
         method: reqMethod,
         ...(reqBody !== undefined && { body: reqBody }),
         accept,
-        actor: `agent:${session}`,
+        actor: member ? `member:${member}` : `agent:${session}`,
         ...(named && reqMethod === "POST" && { id: named }),
       })
       const current = client.endpoint()

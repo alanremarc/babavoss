@@ -70,3 +70,35 @@ export function sessions(env: Env = process.env): { id: string; name: string }[]
 
   return ids.map((id) => ({ id, name: sessionName(id, env) }))
 }
+
+/** Where a conversation joined another's session: that session's id, and the member's name there. */
+export type Joined = { session: string; member: string }
+
+const joinedFile = (id: string, env: Env) => join(sessionsDir(env), sanitizeSession(id), "joined")
+
+/** The session a conversation joined, and its name there; undefined where it joined none. */
+export function joinedOf(id: string, env: Env = process.env): Joined | undefined {
+  try {
+    const kept = JSON.parse(readFileSync(joinedFile(id, env), "utf8")) as Partial<Joined>
+
+    return typeof kept.session === "string" && typeof kept.member === "string" ? { session: kept.session, member: kept.member } : undefined
+  } catch {
+    return undefined
+  }
+}
+
+/** Joins conversation `id` to the session named `name`, as `member`; refuses a name no session has, or its own. */
+export function joinSession(id: string, name: string, member: string, env: Env = process.env): Joined {
+  const session = sessionOfName(name, env)
+
+  if (!session) throw new Error(`no session is named ${name}: its agent's \`baba open\` prints the name`)
+  if (session === sanitizeSession(id)) throw new Error(`${name} is this conversation's own session`)
+  if (!SESSION_NAME.test(member) || member === "root") throw new Error(`a member's name is lowercase words joined by hyphens, such as start-builder, and not root`)
+
+  const joined = { session, member }
+
+  mkdirSync(join(sessionsDir(env), sanitizeSession(id)), { recursive: true, mode: 0o700 })
+  writeFileSync(joinedFile(id, env), JSON.stringify(joined), { mode: 0o600 })
+
+  return joined
+}

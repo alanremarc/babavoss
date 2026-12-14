@@ -42,7 +42,19 @@ const BY: Record<string, string> = { person: "the person", you: "you", surface: 
 
 /** Who a commit's cause is, for `actor`: the surface where a command's event made it, else the caller, `you` where it is the agent. */
 export const whoOf = (cause: Cause | undefined, actor: string): string | undefined =>
-  !cause ? undefined : !cause.call ? "surface" : cause.actor === actor ? "you" : isPerson(cause.actor) ? "person" : cause.actor
+  !cause
+    ? undefined
+    : !cause.call
+      ? "surface"
+      : cause.actor === actor
+        ? "you"
+        : isPerson(cause.actor)
+          ? "person"
+          : cause.actor.startsWith("member:")
+            ? cause.actor.slice("member:".length)
+            : cause.actor.startsWith("agent:")
+              ? "root"
+              : cause.actor
 
 /** A view as the agent reads it at `path`: the present whole at `/`, any other path whole relative to it; handles as commands. */
 export const textView = (

@@ -6,11 +6,11 @@ import { cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, rmS
 import { homedir, tmpdir } from "node:os"
 import { basename, dirname, join, relative, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
-import { BABA_GUIDE, bv, resolveSessionId, validateSessionId } from "../framework/core/bv/bv.ts"
+import { BABA_GUIDE, bv, harnessSession, memberIn, resolveSessionId, validateSessionId } from "../framework/core/bv/bv.ts"
 import { discoverSkillSurfaces, findProject } from "../framework/core/manifest.ts"
 import { NAME, RESERVED } from "../framework/core/provision.ts"
 import { saidName } from "../framework/core/session.ts"
-import { sessionName } from "../framework/core/state/names.ts"
+import { joinSession, sessionName } from "../framework/core/state/names.ts"
 import { REPOSITORY, VERSION } from "../framework/core/update.ts"
 import { createCleanSurface } from "../framework/host/src/scaffold.ts"
 import { installService, removeService } from "../framework/host/src/unit.ts"
@@ -341,8 +341,34 @@ try {
       ? [...sessionFlags, "/", "open_path", `path=${resolve(process.cwd(), expanded)}`]
       : [...sessionFlags, "/", "open", `surface=${target}`]
 
+    const member = explicitSession === undefined ? memberIn(activeSession) : undefined
+
     console.log(`agent: ${saidName(sessionName(activeSession))}`)
+    if (member) console.log(`member: ${member}`)
     process.exitCode = await bv(boardArgs, "baba", cmd)
+  } else if (command === "join") {
+    const [name, member] = args
+
+    if (!name || !member || args.length > 2 || explicitSession !== undefined) throw new Refusal("usage: baba join <session-name> <member-name>")
+
+    let own: string | undefined
+
+    try {
+      own = harnessSession()
+    } catch (error) {
+      throw new Refusal(error instanceof Error ? error.message : String(error))
+    }
+    if (!own) throw new Refusal("baba join is run from an agent's shell: it joins that conversation to another's session")
+    try {
+      joinSession(own, name, member)
+    } catch (error) {
+      throw new Refusal(error instanceof Error ? error.message : String(error))
+    }
+    console.log(`member: ${member} of ${saidName(name)}: every baba command here now acts on that session's surfaces`)
+
+    const { command: cmd } = boardEnv()
+
+    process.exitCode = await bv(["/"], "baba", cmd)
   } else if (command === "start") {
     const activeSession = resolveStartSession(explicitSession)
 

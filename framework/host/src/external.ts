@@ -144,7 +144,7 @@ export function createExternalBridge(options: ExternalBridgeOptions): {
       emitAll("gen-bump", { name: event.name, actor: event.actor, syncPending: true })
     } else if (event.kind === "change") {
       const alreadyBumped = event.version > 0 && event.version <= (lastBumpedVersion.get(event.name) ?? 0)
-      const isAgentActor = event.cause?.actor === "agent" || Boolean(event.cause?.actor?.startsWith("agent:"))
+      const isAgentActor = event.cause?.actor === "agent" || Boolean(event.cause?.actor?.startsWith("agent:") || event.cause?.actor?.startsWith("member:"))
       const shouldBump = !event.cause?.quiet && !isAgentActor
       const prevRoot = views.get(event.name)?.get(cacheKey("person", "/"))
 

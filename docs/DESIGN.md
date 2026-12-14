@@ -34,6 +34,10 @@ harness    Hosts the agent: Claude Code, Codex, Antigravity.
 session    One conversation of the harness (keyed by harness session ID under `~/.baba/sessions/<id>/`), given
            a unique readable name at its first open: a two-word Northern name such as `jorunn-icebound`, the
            next free one where taken, kept for its life. The name is the session's address.
+member     A conversation that joined another's session with `baba join <session-name> <member-name>`: its
+           commands act on that session's surfaces under its own name, and what it has seen is kept apart
+           from the others'. The session's own conversation is its root. Joining is always explicit: the
+           agent takes its place in shared work by its own command.
 front door One resident process per machine on one fixed loopback port (default 8677, set in
            `~/.baba/settings.json`). Lists every session at `/`, routes `/<session-name>/…` to that session's
            runtime, and wakes it when the person asks for a sleeping session. Holds no surface state. Kept up
@@ -156,7 +160,8 @@ Pull-based per-route diffs, opt-in per-tab generation locks, zero hooks.
 
 ```text
 baba       The evergreen host CLI (`bun add -g github:alanremarc/babavoss`): `skill`, `add <name-or-repo>`,
-           `new <name> [--global]`, `open <name-or-path>`, `start`, `service [remove]`, `/`,
+           `new <name> [--global]`, `open <name-or-path>`, `join <session-name> <member-name>`, `start`,
+           `service [remove]`, `/`,
            `[--gen N] PATH HANDLE`, `wait`, `restart`, `sleep`, `follow`, `-e`, `--help`, `--version`.
 wake       Every request wakes the session runtime with a strength: agent commands and person actions (including
            proxied surface and settings mutations) strongly (30 min); any connected browser SSE stream keeps it
@@ -183,6 +188,7 @@ wake       Every request wakes the session runtime with a strength: agent comman
    ├─ front.json · front.log          the running front door's endpoint, and its log
    ├─ names/<session-name>            the session each name is taken by
    ├─ sessions/<session-id>/          per-chat-session name, models, generations, endpoints, and service logs
+   ├─ sessions/<session-id>/joined    the session this conversation joined, and its name there
    └─ projects/<hash>/prefs.json      canonical UI preferences shared across git worktrees
 ```
 
@@ -193,6 +199,7 @@ shared    both act on the same live surface without locks or forks; unlocked cal
           opt-in `--gen N` prevents blind overwrites, and a change by the person is a move to take up, never undo
 held      the agent pulls state on demand: read whole once per route, then net diffs of non-agent changes on
           subsequent reads or calls, with its own edits rebased out
+          each member holds its own reads; another member's change shows as `changed by <member>:`
 learned   a skill's `SKILL.md` teaches domain intent and requires `baba open <name>`; the surface's views teach
           its mechanics; never hard-code policy into the surface
 isolated  each skill's surface runs in its own OS process with its own pinned SDK version and UI iframe;

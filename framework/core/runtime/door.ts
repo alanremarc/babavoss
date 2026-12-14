@@ -265,6 +265,17 @@ export function door<M>(running: Running<M>, options: DoorOptions): Door {
   const command = options.command ?? "bv root"
   const actorText = `agent:${options.about?.session ?? "session"}`
   const text = textSession(running, options.identity.dir, actorText, command)
+  // A member that joined the session holds its own reads: its text session keeps its own baselines, apart from root's.
+  const texts = new Map<string, typeof text>([[actorText, text]])
+  const isMember = (actor: unknown): actor is string => typeof actor === "string" && /^member:[a-z0-9]+(?:-[a-z0-9]+)*$/.test(actor)
+  const textOf = (actor: string) => {
+    let kept = texts.get(actor)
+
+    if (!kept) texts.set(actor, (kept = textSession(running, join(options.identity.dir, "members", actor.slice("member:".length)), actor, command)))
+
+    return kept
+  }
+  const agentOf = (req: IncomingMessage) => (isMember(req.headers[ACTOR_HEADER]) ? (req.headers[ACTOR_HEADER] as string) : actorText)
   const streams = new Set<ServerResponse>()
   const gens = generations(options.identity.dir)
   const prebumped = new Map<string, number>()
@@ -328,7 +339,7 @@ export function door<M>(running: Running<M>, options: DoorOptions): Door {
         for (const tab of view.tabs as { at?: unknown; surface?: unknown }[]) {
           if (tab && typeof tab.at === "string" && tab.surface === surfaceName) {
             gens.bump(tab.at)
-            text.markExternalChange(tab.at, bumpActor)
+            for (const each of texts.values()) each.markExternalChange(tab.at, bumpActor)
           }
         }
       }
@@ -382,7 +393,7 @@ export function door<M>(running: Running<M>, options: DoorOptions): Door {
         const openSlots = [...nextTabs.keys()]
 
         gens.prune(openSlots)
-        text.pruneRoutes(openSlots)
+        for (const each of texts.values()) each.pruneRoutes(openSlots)
         lastTabs = nextTabs
       } else if (!cause?.quiet) {
         gens.bump("/")
@@ -419,7 +430,7 @@ export function door<M>(running: Running<M>, options: DoorOptions): Door {
       stream: wants(req, "text/event-stream"),
       html,
       probe: req.headers[PROBE_HEADER] !== undefined,
-      agent: program && req.headers[ACTOR_HEADER] === actorText,
+      agent: program && (req.headers[ACTOR_HEADER] === actorText || isMember(req.headers[ACTOR_HEADER])),
     }
     const wake = (r: Request) => {
       if (program || !r.plain) options.woken?.(signalOf(r))
@@ -444,6 +455,9 @@ export function door<M>(running: Running<M>, options: DoorOptions): Door {
 
     // ── Text door (agent CLI) ──
     if (wants(req, "text/plain")) {
+      const me = agentOf(req)
+      const text = textOf(me)
+
       const reply = (status: number, value: string) => {
         res.writeHead(status, { "content-type": "text/plain" })
         res.end(value)
@@ -495,11 +509,11 @@ export function door<M>(running: Running<M>, options: DoorOptions): Door {
           return reply(200, told(text.pull([], snap).join("\n") || (said === undefined ? "nothing changed" : "")))
         }
         if (req.method === "GET") {
-          await options.proxy?.beforeRead(path, rootView(), actorText)
+          await options.proxy?.beforeRead(path, rootView(), me)
           const currentRoot = rootView()
           const shell = isShellView(currentRoot)
           const slot = gens.slotOf(currentRoot, path)
-          const direct = running.read(path, actorText)
+          const direct = running.read(path, me)
           const view = direct ?? factAt(path)
           const open = path === "/" && url.searchParams.has("open")
           const unchanged = path === "/" && !open ? text.unchangedTabs() : undefined
@@ -557,11 +571,11 @@ export function door<M>(running: Running<M>, options: DoorOptions): Door {
             const current = gens.current(slot)
 
             if (expected !== current) {
-              await options.proxy?.beforeRead(path, currentRoot, actorText)
+              await options.proxy?.beforeRead(path, currentRoot, me)
               res.setHeader(GEN_HEADER, String(current))
 
-              const direct = running.read(path, actorText)
-              const view = direct ?? running.read(slot, actorText)
+              const direct = running.read(path, me)
+              const view = direct ?? running.read(slot, me)
               const viewPath = direct !== undefined ? path : slot
               const viewLines = view === undefined ? [] : textView(view, viewPath, command, { gen: current })
               const feedback = viewPath === "/" ? text.pull(viewLines) : text.pullRoute(viewPath, view, viewLines)
@@ -570,8 +584,8 @@ export function door<M>(running: Running<M>, options: DoorOptions): Door {
             }
           }
 
-          await options.proxy?.beforeRead(path, rootView(), actorText)
-          const before = running.read(path, actorText)
+          await options.proxy?.beforeRead(path, rootView(), me)
+          const before = running.read(path, me)
           let args: Args
 
           try {
@@ -589,13 +603,13 @@ export function door<M>(running: Running<M>, options: DoorOptions): Door {
                 : text.pullRoute(path, before, [])
               : []
 
-          if (path === "/" && call.handle === "show" && typeof args.at === "string") await options.proxy?.beforeRead(args.at, rootView(), actorText)
+          if (path === "/" && call.handle === "show" && typeof args.at === "string") await options.proxy?.beforeRead(args.at, rootView(), me)
           const id = req.headers[CALL_ID_HEADER]
           const external = options.proxy?.isExternal(path, currentRoot) ?? false
           const answer = external
-            ? await options.proxy!.callExternal(path, call.handle, args, actorText, currentRoot)
-            : await running.call(path, call.handle, args, actorText, typeof id === "string" && id ? id : undefined)
-          const heard = { path, handle: call.handle, args, actor: actorText, ...(answer.outcome === "refused" && { refused: answer.reason }) }
+            ? await options.proxy!.callExternal(path, call.handle, args, me, currentRoot)
+            : await running.call(path, call.handle, args, me, typeof id === "string" && id ? id : undefined)
+          const heard = { path, handle: call.handle, args, actor: me, ...(answer.outcome === "refused" && { refused: answer.reason }) }
 
           for (const stream of streams) stream.write(`event: call\ndata: ${JSON.stringify(heard)}\n\n`)
           if (answer.outcome === "refused") return reply(409, told([...pending, `refused: ${answer.reason}`].join("\n")))
@@ -626,7 +640,8 @@ export function door<M>(running: Running<M>, options: DoorOptions): Door {
 
     // ── JSON door (browser & programs) ──
     const actor = program && typeof req.headers[ACTOR_HEADER] === "string" ? req.headers[ACTOR_HEADER] : "person"
-    const isAgent = actor === actorText
+    const isAgent = actor === actorText || isMember(actor)
+    const text = isAgent ? textOf(actor) : undefined
 
     if (path.startsWith("/_/")) {
       if (hosting()) return (await host()).assets(req, res, () => json(res, 404, { error: `nothing at ${path}` }))
@@ -713,8 +728,8 @@ export function door<M>(running: Running<M>, options: DoorOptions): Door {
             if (slot !== undefined) res.setHeader(GEN_HEADER, String(gens.current(slot)))
           }
         }
-        if (path === "/" && isAgent && view !== undefined) text.seen()
-        else if (path !== "/" && isAgent && direct !== undefined) text.seenRoute(path, direct)
+        if (path === "/" && text && view !== undefined) text.seen()
+        else if (path !== "/" && text && direct !== undefined) text.seenRoute(path, direct)
 
         return view === undefined ? json(res, 404, { error: running.absent(path) }) : json(res, 200, revealed(view))
       } catch (error) {
@@ -777,7 +792,7 @@ export function door<M>(running: Running<M>, options: DoorOptions): Door {
         await options.proxy?.afterShellCall(call.handle, (call.args ?? {}) as Args, rootView())
       }
       if (answer.outcome === "written" && external && !answer.quiet && slot !== undefined) gens.bump(slot)
-      if (answer.outcome === "written" && isAgent && path !== "/") text.seenRoute(path, answer.view)
+      if (answer.outcome === "written" && text && path !== "/") text.seenRoute(path, answer.view)
       if (answer.outcome === "written" && slot !== undefined) {
         const nextGen = gens.current(slot)
 

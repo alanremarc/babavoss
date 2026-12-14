@@ -14,9 +14,9 @@ A TypeScript framework that gives Agent Skills live, stateful UI surfaces. A sur
 
 Work here may run as a crew: root, the agent the person talks to, plans issues into scopes; members each take one role under one lens. Both lists grow from what runs show.
 
-- Before the person signs a scope, start no member and change no code for it. A scope names its issues, its crew and how far it may go.
+- Root leads: it acts for the person by its own judgement and starts work with no sign-off. A scope is root's plan: its issues and its approach.
 - Root sizes each crew by judgement, and builds a change itself where briefing a member would cost more than the change.
-- Roles: builder (owns the change and its record), reviewer (reads the diff cold, never the builder's reasoning), verifier (runs the acceptance check and a live trial in a throwaway home), integrator (brings a signed change in and runs the checks).
+- Roles: builder (owns the change and its record), reviewer (reads the diff cold, never the builder's reasoning), verifier (runs the acceptance check and a live trial in a throwaway home), integrator (brings a finished change in and runs the checks).
 - Lenses: the person served (five chats open, sees only the page), the agent served (sees only what `baba` answers), the attacker (another site or process on this machine), the failure (a crash, a full disk, two starts at once), the maintainer (two years on, with only DESIGN.md).
 - By default a scope seats one builder and one verifier. Add a reviewer where a change touches what starts a process, a gate, or an install.
 - A member fixes nothing outside its scope: what it finds becomes an issue.
@@ -29,7 +29,7 @@ Use the `canvas` skill to show diagrams and explanations as spatial boards (`*.c
 
 ```text
 package.json                      the package babavoss, exporting SDK entries (./core, ./kit, ./ui, ./styles.css) and `baba`/`babavoss` bin
-bin/baba.ts                       the evergreen CLI: skill, add <name-or-repo>, new NAME [--global], open <name-or-path>, start, service [remove], --help, --version, and board commands (/, --gen, wait, sleep, restart, follow, -e)
+bin/baba.ts                       the evergreen CLI: skill, add <name-or-repo>, new NAME [--global], open <name-or-path>, join <session-name> <member-name>, start, service [remove], --help, --version, and board commands (/, --gen, wait, sleep, restart, follow, -e)
 framework/core/                   pure Surface SDK (index.ts, surface/, session.ts) + internal Host runtime primitives (runtime/, state/, manifest.ts, bv/, present/, provision.ts, root.ts, update.ts)
 framework/kit/                    2-layer layout namespaces (Frame, Sidebar, Content, Header, Toolbar), shadcn primitives, usePref, useInspector, and theme tokens (styles.css); imports no host or ui
 framework/ui/                     pure Surface Page SDK (mountSurface, TabProvider, useTab, useLive, useShell, useConventions, matchRoute, door client, bridge); decoupled from host chrome

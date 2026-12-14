@@ -14,6 +14,10 @@ Release notes for `babavoss`, newest first. Pre-v1 releases are tagged `vX.Y.Z` 
 - **The person wakes a session:** Opening a sleeping session's address wakes it (weakly, 5 min, then for as long as the tab is connected). An open tab of a sleeping session shows a **Wake** button and never wakes it by itself.
 - **Sessions in the shell:** The rail's new sessions menu switches between sessions, and the front door's `/` is a searchable list of them (project, awake or asleep, last active).
 
+### Members of a session
+
+- **`baba join <session-name> <member-name>`:** Another agent's conversation takes its place in a session, by its own command. From then on every `baba` command in that conversation acts on the session's surfaces under the member's name. Each member keeps its own reads, and another member's change shows as `changed by <member>:`; the session's own agent is `root`.
+
 ### `baba service`
 
 - **`baba service`:** Installs the front door as a user service (a systemd user unit on Linux, a launchd agent on macOS) so the address answers from login on. `baba service remove` takes it out. The launchd agent is written to the same contract as the systemd unit but has not been run on macOS yet.
