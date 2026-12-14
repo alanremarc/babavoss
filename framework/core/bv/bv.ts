@@ -375,6 +375,13 @@ export async function bv(argv: string[], selected?: string, command = "baba"): P
     const root = roots[name]
 
     if (!root) throw new SyntaxError(`root ${name} is not open in this session`)
+    // A session keeps the entry it was opened with. Where an update moved that file, the session wakes with the entry this command came with.
+    const current = process.env.BABAVOSS_OPEN_ENTRY
+
+    if (name === "baba" && current && !existsSync(root.entry) && existsSync(current)) {
+      root.entry = current
+      save(file, roots)
+    }
     command = root.command ?? name
     // Optional `--gen N` carries the tab's generation for optimistic concurrency on writes (or seeds `-e` programs).
     const evalIdx = args.indexOf("-e")

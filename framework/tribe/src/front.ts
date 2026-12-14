@@ -23,6 +23,7 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import { createHmac, randomBytes, randomUUID, timingSafeEqual } from "node:crypto"
 import { homedir } from "node:os"
 import { basename, join } from "node:path"
+import { fileURLToPath } from "node:url"
 import { setTimeout as sleep } from "node:timers/promises"
 import type { OpenRoot } from "../../core/bv/bv.ts"
 import { admitted, foreign } from "../../core/runtime/door.ts"
@@ -125,9 +126,13 @@ export const opens = (req: Pick<IncomingMessage, "method" | "headers">): boolean
   req.method === "GET" && req.headers["sec-fetch-mode"] === "navigate" && req.headers["sec-fetch-dest"] === "document"
 
 const home = (env: NodeJS.ProcessEnv) => env.BABAVOSS_HOME ?? join(homedir(), ".baba")
+/** The session's entry as this front door has it, for a session whose own was moved by an update. */
+const ENTRY = fileURLToPath(new URL("../scripts/open.ts", import.meta.url))
 const registry = (id: string, env: NodeJS.ProcessEnv): OpenRoot | undefined => {
   try {
-    return (JSON.parse(readFileSync(join(home(env), "sessions", id, "open.json"), "utf8")) as Record<string, OpenRoot>).baba
+    const root = (JSON.parse(readFileSync(join(home(env), "sessions", id, "open.json"), "utf8")) as Record<string, OpenRoot>).baba
+
+    return root && !existsSync(root.entry) ? { ...root, entry: ENTRY } : root
   } catch {
     return undefined
   }

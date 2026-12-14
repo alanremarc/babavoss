@@ -1,7 +1,7 @@
 // `baba start` names the session's page the way every other command does: at its own port at the front door that runs, so
 // the address it hands the person is the one the next command stands on, and that command does not call it new.
 import { spawn, spawnSync } from "node:child_process"
-import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync } from "node:fs"
+import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { fileURLToPath } from "node:url"
@@ -48,6 +48,18 @@ test("with a front door up, baba start prints the front door's address, and the 
     expect(next.stdout).not.toContain("a new address")
     expect(next.stdout).not.toContain("page:")
     expect(findFront(env)?.pid).toBe(pid)
+
+    // An update moved the session's entry: the next command wakes it with its own, and the session keeps that one.
+    const registry = join(env.BABAVOSS_HOME!, "sessions", session, "open.json")
+    const kept = JSON.parse(readFileSync(registry, "utf8")) as { baba: { entry: string } }
+
+    expect(baba(["sleep"]).status).toBe(0)
+    writeFileSync(registry, JSON.stringify({ ...kept, baba: { ...kept.baba, entry: join(root, "moved/open.ts") } }))
+
+    const woken = baba(["/"])
+
+    expect(woken.status, woken.stderr).toBe(0)
+    expect((JSON.parse(readFileSync(registry, "utf8")) as { baba: { entry: string } }).baba.entry).toBe(kept.baba.entry)
   } finally {
     baba(["sleep"])
     door.kill("SIGTERM")
