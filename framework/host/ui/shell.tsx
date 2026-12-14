@@ -9,6 +9,7 @@ import { isPerson } from "../../core/session.ts"
 import { TooltipProvider } from "../../kit/components/tooltip.tsx"
 import type { InspectorSnapshot } from "../../kit/inspector.ts"
 import { doorMount } from "../../kit/mount.ts"
+import { usePref } from "../../kit/prefs.ts"
 import { useSettings } from "../../ui/appearance.ts"
 import { booted, servedAs } from "../../ui/boot.ts"
 import { call, changes, read, type Change } from "../../ui/client.ts"
@@ -27,7 +28,7 @@ import { Desktop, factsOf, Foot } from "./home.tsx"
 import { iconFor } from "./icons.tsx"
 import { IframeTab, type ForwardedShortcut } from "./iframe-tab.tsx"
 import { arrival, HOME, placeOf, pointedSince, typingIn, type Pointed } from "./pointing.ts"
-import { cycled, markOf, openOrder, standing, successor, type Mark } from "./rail.ts"
+import { arranged, cycled, markOf, openOrder, savedOrder, standing, successor, type Mark } from "./rail.ts"
 import { Rail, type RailItem } from "./rail.tsx"
 import { SessionsMenu, useSessions } from "./sessions.tsx"
 import { LoadingLine, TabBroken, TabContent } from "./tabs.tsx"
@@ -244,7 +245,11 @@ export function Shell() {
   }, [])
 
   const rows = root?.tabs ?? []
-  const ordered = useMemo(() => openOrder(rows), [rows])
+  // The tabs' order is the person's, kept for the project: tabs in the saved list first, the rest after in open order.
+  const [savedRaw, saveOrder] = usePref<string>("rail.order", "[]")
+  const saved = useMemo(() => savedOrder(savedRaw), [savedRaw])
+  const ordered = useMemo(() => arranged(openOrder(rows), saved), [rows, saved])
+  const reorder = useCallback((ids: string[]) => saveOrder(JSON.stringify([...ids, ...saved.filter((at) => !ids.includes(at))])), [saved, saveOrder])
   const openSet = useMemo(() => new Set(rows.map((r) => r.at)), [rows])
   const active = at.key === HOME ? HOME : openSet.has(at.key) ? at.key : (ordered[0]?.at ?? HOME)
   const activeRef = useRef(active)
@@ -551,6 +556,7 @@ export function Shell() {
             <div className="flex h-dvh min-h-64 flex-col overflow-hidden text-body">
               <Rail
                 tabs={railTabs}
+                reorder={reorder}
                 homeId={HOME}
                 active={active}
                 select={(key) => go(key)}

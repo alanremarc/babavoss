@@ -1,13 +1,14 @@
-// The top horizontal tab strip: open skill surface tabs in open order (with middle-click close, status/unread dots,
+// The top horizontal tab strip: open skill surface tabs in the order they are given (reordered by dragging a tab along x: the drag starts after 4px,
+// the tab follows the pointer inside the strip, the others make room, and a drop calls `reorder`; with middle-click close, status/unread dots,
 // fade-scroll marquee titles, and Edit mode/Reload/Close context menu; a tab carries no close button, so none is hit by accident) plus
-// the trailing `+` launcher and right-pinned Settings gear icon.
-import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react"
+// the trailing `+` launcher and right-pinned Settings gear icon, neither of which is dragged.
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react"
 import { PencilRulerIcon, PlusIcon, RefreshCwIcon, SettingsIcon, XIcon } from "lucide-react"
 import { cn } from "../../kit/cn.ts"
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuSeparator, ContextMenuTrigger } from "../../kit/components/context-menu.tsx"
 import { Tooltip, TooltipContent, TooltipTrigger } from "../../kit/components/tooltip.tsx"
 import { useConventions } from "../../ui/tab.tsx"
-import { MARK, stepOf, type Mark } from "./rail.ts"
+import { dragged, MARK, moved, stepOf, type Mark } from "./rail.ts"
 import { tabScrollOffset } from "./tab-scroll.ts"
 
 export const tabId = (key: string) => `tab-${key.replaceAll("/", "-")}`
@@ -31,6 +32,7 @@ export type RailItem = {
 
 export function Rail({
   tabs,
+  reorder,
   homeId,
   active,
   select,
@@ -39,6 +41,8 @@ export function Rail({
   beside,
 }: {
   tabs: RailItem[]
+  /** Called with every tab's id in the order a drop leaves them; without it tabs are not dragged. */
+  reorder?: (ids: string[]) => void
   homeId?: string
   active: string
   select: (id: string) => void
@@ -50,6 +54,77 @@ export function Rail({
   const list = useRef<HTMLDivElement>(null)
   const [more, setMore] = useState(false)
   const order = homeId ? [...tabs.map((t) => t.id), homeId] : tabs.map((t) => t.id)
+  const [drag, setDrag] = useState<{ id: string; shifts: Record<string, number> }>()
+  const gesture = useRef<{ abort: () => void; swallow: boolean }>({ abort: () => {}, swallow: false })
+  const tabIds = tabs.map((t) => t.id).join("\n")
+
+  // A tab that opens or closes mid-drag leaves the measured strip stale: put the tab back.
+  useEffect(() => () => gesture.current.abort(), [tabIds])
+
+  const press = (event: ReactPointerEvent) => {
+    const element = list.current
+    const id = (event.target as HTMLElement).closest<HTMLElement>("[data-rail-pill]")?.dataset.railPill
+
+    if (!reorder || !element || !id || event.button !== 0 || !event.isPrimary || event.pointerType === "touch") return
+
+    const pills = [...element.querySelectorAll<HTMLElement>("[data-rail-pill]")]
+    const ids = pills.map((pill) => pill.dataset.railPill!)
+    const rects = pills.map((pill) => pill.getBoundingClientRect())
+    const view = element.getBoundingClientRect()
+    const span = { left: rects[0]!.left, right: rects[rects.length - 1]!.right }
+    const from = ids.indexOf(id)
+    const scroll = element.scrollLeft
+    let live = false
+    let put = false
+    let to = from
+    const move = (e: PointerEvent) => {
+      if (e.pointerId !== event.pointerId || put) return
+      if (!live) {
+        if (Math.abs(e.clientX - event.clientX) < 4) return
+        live = true
+        try {
+          element.setPointerCapture(e.pointerId)
+        } catch {}
+      }
+
+      const scrolled = element.scrollLeft - scroll
+      const shown = dragged(rects, from, e.clientX - event.clientX + scrolled, {
+        left: Math.max(span.left, view.left + scrolled),
+        right: Math.min(span.right, view.right + scrolled),
+      })
+
+      to = shown.to
+      setDrag({ id, shifts: Object.fromEntries(ids.map((key, i) => [key, shown.shifts[i]!])) })
+    }
+    const finish = (drop: boolean) => {
+      window.removeEventListener("pointermove", move)
+      window.removeEventListener("pointerup", up)
+      window.removeEventListener("pointercancel", lose)
+      window.removeEventListener("keydown", key)
+      element.removeEventListener("lostpointercapture", lose)
+      gesture.current.abort = () => {}
+      if (live) {
+        gesture.current.swallow = true
+        setTimeout(() => (gesture.current.swallow = false), 0)
+      }
+      setDrag(undefined)
+      if (drop && live && !put && to !== from) reorder(moved(ids, id, to))
+    }
+    const up = (e: PointerEvent) => e.pointerId === event.pointerId && finish(true)
+    const lose = () => finish(false)
+    const key = (e: globalThis.KeyboardEvent) => {
+      if (e.key !== "Escape" || !live) return
+      put = true
+      setDrag(undefined)
+    }
+
+    gesture.current.abort = lose
+    window.addEventListener("pointermove", move)
+    window.addEventListener("pointerup", up)
+    window.addEventListener("pointercancel", lose)
+    window.addEventListener("keydown", key)
+    element.addEventListener("lostpointercapture", lose)
+  }
 
   useEffect(() => {
     const element = list.current
@@ -106,13 +181,26 @@ export function Rail({
         aria-label="Open tabs"
         aria-orientation="horizontal"
         onKeyDown={keys}
+        onPointerDown={press}
+        onClickCapture={(event) => {
+          if (!gesture.current.swallow) return
+          event.stopPropagation()
+          event.preventDefault()
+        }}
         className={cn(
+          drag && "cursor-grabbing select-none",
           "no-scrollbar flex h-full min-w-0 flex-1 items-center gap-1 overflow-x-auto overscroll-x-contain px-2",
           more && "mask-r-from-[calc(100%-32px)]"
         )}
       >
         {tabs.map((item) => (
-          <Entry key={item.id} item={item} active={active === item.id} select={() => select(item.id)} />
+          <Entry
+            key={item.id}
+            item={item}
+            active={active === item.id}
+            select={() => select(item.id)}
+            {...(drag && { drag: { lifted: drag.id === item.id, shift: drag.shifts[item.id] ?? 0 } })}
+          />
         ))}
         {homeId && (
           <button
@@ -157,7 +245,7 @@ export function Rail({
   )
 }
 
-function Entry({ item, active, select }: { item: RailItem; active: boolean; select: () => void }) {
+function Entry({ item, active, select, drag }: { item: RailItem; active: boolean; select: () => void; drag?: { lifted: boolean; shift: number } }) {
   const [hover, setHover] = useState(false)
   const [transient, setTransient] = useState(0)
   const lastPulse = useRef(item.pulse ?? 0)
@@ -184,7 +272,11 @@ function Entry({ item, active, select }: { item: RailItem; active: boolean; sele
   const showTip = tipText.length > 0
 
   const pill = (
-    <div className="relative flex shrink-0 items-center">
+    <div
+      data-rail-pill={item.id}
+      className={cn("relative flex shrink-0 items-center", drag?.lifted && "z-30 rounded-full bg-sidebar shadow-md ring-1 ring-foreground/10")}
+      {...(drag && { style: { transform: `translateX(${drag.shift}px)`, ...(!drag.lifted && !still && { transition: "transform 150ms ease" }) } })}
+    >
       <button
         type="button"
         role="tab"

@@ -1,6 +1,6 @@
 // The top tab rail: open order, close successor, arrow/Home/End navigation, tab marks, and fixed shortcuts.
 import { describe, expect, it } from "bun:test"
-import { cycled, markOf, openOrder, standing, stepOf, successor } from "../../framework/host/ui/rail.ts"
+import { arranged, cycled, dragged, markOf, moved, openOrder, savedOrder, standing, stepOf, successor } from "../../framework/host/ui/rail.ts"
 import { ALLOW_SHORTCUTS_MARK, commandOf, yields, type Focused } from "../../framework/ui/shortcuts.ts"
 
 const tab = (n: number) => ({ at: `/tabs/${n}`, n })
@@ -18,6 +18,48 @@ describe("the rail's order", () => {
     expect(successor(tabs, "/tabs/2")).toBe("/tabs/3")
     expect(successor(tabs, "/tabs/3")).toBe("/tabs/2")
     expect(successor([tab(5)], "/tabs/5")).toBeUndefined()
+  })
+})
+
+describe("the rail's saved order", () => {
+  const tabs = openOrder([tab(1), tab(2), tab(3)])
+
+  it("puts saved tabs first in the saved order and the rest after in open order, ignoring saved tabs that are not open", () => {
+    expect(arranged(tabs, ["/tabs/3", "/tabs/gone", "/tabs/1"]).map((t) => t.at)).toEqual(["/tabs/3", "/tabs/1", "/tabs/2"])
+    expect(arranged(tabs, []).map((t) => t.at)).toEqual(["/tabs/1", "/tabs/2", "/tabs/3"])
+  })
+
+  it("reads a broken preference as empty", () => {
+    expect(savedOrder('["/a","/b"]')).toEqual(["/a", "/b"])
+    expect([savedOrder("not json"), savedOrder('{"a":1}'), savedOrder("")]).toEqual([[], [], []])
+    expect(savedOrder('["/a",3,null]')).toEqual(["/a"])
+  })
+
+  it("moves one tab to an index and leaves the rest in order", () => {
+    const order = ["a", "b", "c"]
+
+    expect(moved(order, "c", 0)).toEqual(["c", "a", "b"])
+    expect(moved(order, "a", 2)).toEqual(["b", "c", "a"])
+    expect(moved(order, "b", 9)).toEqual(["a", "c", "b"])
+    expect(moved(order, "x", 0)).toEqual(order)
+  })
+})
+
+describe("dragging a tab", () => {
+  // Three tabs 100 wide with a gap of 4, from x=10; the strip may be travelled across all three.
+  const rects = [0, 1, 2].map((i) => ({ left: 10 + i * 104, right: 110 + i * 104 }))
+  const span = { left: 10, right: 318 }
+
+  it("holds a tab in place until its leading edge is past a neighbour's middle, then makes room", () => {
+    expect(dragged(rects, 2, -40, span)).toMatchObject({ to: 2, shifts: [0, 0, -40] })
+    expect(dragged(rects, 2, -60, span)).toMatchObject({ to: 1, shifts: [0, 104, -60] })
+    expect(dragged(rects, 2, -180, span)).toMatchObject({ to: 0, shifts: [104, 104, -180] })
+    expect(dragged(rects, 0, 100, span)).toMatchObject({ to: 1, shifts: [100, -104, 0] })
+  })
+
+  it("holds the dragged tab inside the strip", () => {
+    expect(dragged(rects, 2, -999, span).shifts[2]).toBe(-208)
+    expect(dragged(rects, 0, 999, span).shifts[0]).toBe(208)
   })
 })
 

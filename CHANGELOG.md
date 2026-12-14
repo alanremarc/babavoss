@@ -33,6 +33,7 @@ Release notes for `babavoss`, newest first. Pre-v1 releases are tagged `vX.Y.Z` 
 ### Shell
 
 - **No close button on a tab:** A tab is closed by middle-click or right-click → **Close tab**. The hover-to-× on a tab's icon is gone, since it was hit by accident.
+- **Tabs are reordered by dragging:** Drag a tab along the rail to put it elsewhere; the others make room, and a click without travel still selects. The order is the person's, kept for the project (`rail.order` preference), so every session of the project shows the same order; a tab not in it stands after those that are, in open order.
 
 ### Upgrading from 0.89.x
 
