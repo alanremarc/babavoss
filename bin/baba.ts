@@ -346,9 +346,12 @@ try {
   } else if (command === "start") {
     const activeSession = resolveStartSession(explicitSession)
 
+    // The runtime's entry names the page as the board commands do: Bun.spawnSync passes only what `env` gives it.
+    boardEnv()
     process.exitCode =
       Bun.spawnSync([process.execPath, ROOT, "--session", activeSession, ...args], {
         stdio: ["inherit", "inherit", "inherit"],
+        env: process.env,
       }).exitCode ?? 1
   } else if (isBoard(command)) {
     const { command: cmd } = boardEnv()
