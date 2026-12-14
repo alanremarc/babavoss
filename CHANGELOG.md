@@ -32,6 +32,7 @@ Release notes for `babavoss`, newest first. Pre-v1 releases are tagged `vX.Y.Z` 
 
 ### Runtime & SDK
 
+- **`act` ties a control to the action it offers:** `useTab().act(path, handle, args)` from `babavoss/ui` gives a control its click handler and a mark (`data-baba-act`) that names the route, the handle and the arguments, so two rows that call one route are told apart. Spread it on a `Button` or on the kit part that draws the control: `Sidebar.Item`, `Sidebar.Group` (which gains `onClick`), `Content.Row`, and `Content.Table` through its new `act={(row) => …}`. Tribe reads the mark to show who called the action. `call` stays for inputs, drags and shortcuts. The `files` and `canvas` surfaces use it.
 - **`BABAVOSS_PORT`:** A port number, `0` for any free port, or `none` for no front door (the page is then at the runtime's own port, as before). A `BABAVOSS_HOME` other than `~/.baba` has no front door unless `BABAVOSS_PORT` names one.
 
 ### Shell

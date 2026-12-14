@@ -4,6 +4,7 @@
 // (Content.Grid), calm empty state (Content.Empty), and inline error panel (Content.Error).
 import { useEffect, useMemo, useState, type ReactNode } from "react"
 import { ArrowDownIcon, ArrowUpIcon, ChevronRightIcon } from "lucide-react"
+import { type ActMark } from "../act.ts"
 import { cn } from "../cn.ts"
 import { Alert, AlertAction, AlertDescription, AlertTitle } from "../components/alert.tsx"
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "../components/resizable.tsx"
@@ -74,7 +75,10 @@ export function ContentList({ className, children }: { className?: string; child
   )
 }
 
-/** A single hairline row inside Content.List with optional leading icon, title, subtitle, trailing meta, and drill chevron. */
+/**
+ * A single hairline row inside Content.List with optional leading icon, title, subtitle, trailing meta, and drill chevron.
+ * Takes `act` from babavoss/ui whole: its handler is `onClick`, and its mark reaches the row.
+ */
 export function ContentRow({
   leading,
   title,
@@ -85,7 +89,8 @@ export function ContentRow({
   active,
   onClick,
   className,
-}: {
+  "data-baba-act": mark,
+}: ActMark & {
   leading?: ReactNode
   title: ReactNode
   subtitle?: ReactNode
@@ -121,7 +126,7 @@ export function ContentRow({
 
   if (onClick) {
     return (
-      <button type="button" onClick={onClick} className={base}>
+      <button type="button" data-baba-act={mark} onClick={onClick} className={base}>
         {inner}
       </button>
     )
@@ -231,14 +236,17 @@ export type TableColumn<T> = {
 /**
  * Multi-column hairline table (`content/table`) with sticky header, sortable columns, tabular numbers, and a strict
  * narrow-pane contract: columns marked `priority="secondary"` hide automatically below `below` (default 640px) so the
- * table stays readable on 420px sidekicks without horizontal-scroll soup.
+ * table stays readable on 420px sidekicks without horizontal-scroll soup. `act` gives each row its own action, as `act`
+ * from babavoss/ui gives it with its mark: a click or Enter on the row calls it in place of `onSelect`, and the mark
+ * reaches the row.
  */
 export function ContentTable<T>({
   rows,
   columns,
   rowKey,
   activeKey,
-  onSelect,
+  onSelect: select,
+  act,
   defaultSort,
   below = 640,
   empty,
@@ -249,6 +257,7 @@ export function ContentTable<T>({
   rowKey: (row: T) => string
   activeKey?: string
   onSelect?: (row: T) => void
+  act?: (row: T) => ActMark & { onClick: () => unknown }
   defaultSort?: { id: string; dir: "asc" | "desc" }
   below?: number
   empty?: ReactNode
@@ -328,19 +337,22 @@ export function ContentTable<T>({
           {sorted.map((row) => {
             const key = rowKey(row)
             const active = activeKey !== undefined && key === activeKey
+            const own = act?.(row)
+            const onSelect = own ? () => void own.onClick() : select && (() => select(row))
 
             return (
               <tr
                 key={key}
                 tabIndex={onSelect ? 0 : undefined}
                 aria-selected={active || undefined}
-                onClick={onSelect ? () => onSelect(row) : undefined}
+                data-baba-act={own?.["data-baba-act"]}
+                onClick={onSelect}
                 onKeyDown={
                   onSelect
                     ? (event) => {
                         if (event.key === "Enter" || event.key === " ") {
                           event.preventDefault()
-                          onSelect(row)
+                          onSelect()
                         }
                       }
                     : undefined

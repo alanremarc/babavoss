@@ -2,7 +2,7 @@
 
 Every Baba Voss surface UI is composed in **two strict levels**:
 1. Pick **one Level 1 `Frame.*`** — defines outer chrome, named slots, automatic `:root[data-side]` alignment, worktree-persisted preferences, and `<640px` narrow adaptation.
-2. Fill each slot of that frame with **one Level 2 layout** from that slot's namespace (`Content.*`, `Sidebar.*`, `Header.*`, `Toolbar.*`). All Kit L1 and L2 layouts stamp `data-baba-layout` automatically for Edit Mode's X-Ray.
+2. Fill each slot of that frame with **one Level 2 layout** from that slot's namespace (`Content.*`, `Sidebar.*`, `Header.*`, `Toolbar.*`). All Kit L1 and L2 layouts stamp `data-baba-layout` automatically for Edit Mode's X-Ray. A control or row that offers an action takes `act` from `useTab()` spread whole, and its mark reaches the element that takes the click (see `surface.md` §7).
 
 ```tsx
 import { Content, Frame, Header, Sidebar, Toolbar } from "babavoss/kit"

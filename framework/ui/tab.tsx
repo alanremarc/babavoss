@@ -3,6 +3,7 @@
 // cache (live.ts): a page is shown once its first reads are known, and keeps what it shows while a new path is read.
 import { createContext, Suspense, useCallback, useContext, useMemo, useRef, useSyncExternalStore, type ReactNode } from "react"
 import type { Args, View } from "../core/surface/index.ts"
+import { actMark, type Act } from "./act.ts"
 import { call as callDoor, read as readDoor, type Answer } from "./client.ts"
 import { conventionsOf, DEFAULTS, type BridgeAppearance, type Conventions } from "./conventions.ts"
 import { cachesBy, liveCache, shownOf, type Entry, type LiveCache } from "./live.ts"
@@ -25,6 +26,11 @@ export type TabContext = {
   call: <V = View>(path: string, handle: string, args: Args, options?: CallOptions) => Promise<Answer<V>>
   /** The view at `path` now and after every change; `onError` when there is none; `onConnected` as the page's stream goes up or down. Returns stop. */
   live: <V = View>(path: string, onView: (view: V) => void, onError?: (error: string) => void, onConnected?: (up: boolean) => void) => () => void
+  /**
+   * Ties a control to the action it offers: its handler, which calls the action, and its mark, which names the route, the
+   * handle and the arguments. Spread it whole: `<Button {...act("/", "refresh")} />`, `<Sidebar.Item {...act("/", "open", { path })} />`.
+   */
+  act: (path: string, handle: string, args?: Args, options?: CallOptions) => Act
 }
 
 /**
@@ -141,7 +147,7 @@ export const ChangesContext = createContext<Changes>({
 })
 
 /** A tab's way to its views and actions, below its address. */
-export type Door = Pick<TabContext, "read" | "call" | "live"> & { cache: LiveCache }
+export type Door = Pick<TabContext, "read" | "call" | "live" | "act"> & { cache: LiveCache }
 
 export function doorOf(
   prefix: string,
@@ -149,27 +155,29 @@ export function doorOf(
   onRefused?: (reason: string) => void
 ): Door {
   const cache = cacheOf(prefix)
+  const call: Door["call"] = async (path, handle, args, options) => {
+    const raw = await callDoor(fullPath(prefix, path), handle, args)
+    const answer = (prefix ? own(raw, prefix) : raw) as Answer<never>
+
+    if (answer.outcome === "written") {
+      if (answer.view !== undefined) {
+        cache.set(path, answer.view)
+        if (!connected()) cache.changed(path)
+      } else {
+        cache.changed()
+      }
+    } else if (answer.outcome === "refused" && !options?.quiet) {
+      onRefused?.(answer.reason)
+    }
+
+    return answer
+  }
 
   return {
     cache,
+    call,
+    act: (path, handle, args = {}, options) => ({ onClick: () => call(path, handle, args, options), "data-baba-act": actMark(path, handle, args) }),
     read: async (path = "/") => (prefix ? own(await readDoor(fullPath(prefix, path)), prefix) : await readDoor(fullPath("", path))) as never,
-    call: async (path, handle, args, options) => {
-      const raw = await callDoor(fullPath(prefix, path), handle, args)
-      const answer = (prefix ? own(raw, prefix) : raw) as Answer<never>
-
-      if (answer.outcome === "written") {
-        if (answer.view !== undefined) {
-          cache.set(path, answer.view)
-          if (!connected()) cache.changed(path)
-        } else {
-          cache.changed()
-        }
-      } else if (answer.outcome === "refused" && !options?.quiet) {
-        onRefused?.(answer.reason)
-      }
-
-      return answer
-    },
     live: (path, onView, onError, onConnected) => {
       let last: Entry | undefined
       const tell = () => {
@@ -203,7 +211,7 @@ export function TabProvider({
   navigate,
   doorPrefix,
   children,
-}: Omit<TabContext, "read" | "call" | "live"> & { doorPrefix?: string; children?: ReactNode }) {
+}: Omit<TabContext, "read" | "call" | "live" | "act"> & { doorPrefix?: string; children?: ReactNode }) {
   const changes = useContext(ChangesContext)
   const services = useContext(ServicesContext)
   const notifyRef = useRef(services.notify)

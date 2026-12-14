@@ -25,7 +25,7 @@ const decodeBase64Url = (raw: string): string | null => {
 }
 
 export default function FilesPage() {
-  const { address, route, call } = useTab()
+  const { address, route, call, act } = useTab()
   const { side } = useConventions()
   const { view, error } = useLive<FilesRootView>("/")
   const searchInputRef = useRef<HTMLInputElement>(null)
@@ -100,14 +100,7 @@ export default function FilesPage() {
   if (error) return <Content.Error title="Files could not load" message={error} />
   if (!view) return null
 
-  const runOpen = (path: string, pin = false) => void call("/", pin ? "pin" : "open", { path })
-  const runPin = (path: string) => void call("/", "pin", { path })
-  const runCloseTab = (path: string) => void call("/", "closeTab", { path })
-  const runToggleDir = (path: string) => void call("/", "toggleDir", { path })
-  const runCollapseAll = () => void call("/", "collapseAll", {})
-  const runToggleHidden = () => void call("/", "toggleHidden", {})
-  const runRefresh = () => void call("/", "refresh", {})
-  const runSearch = (query: string) => void call("/", "search", { query })
+  const refresh = act("/", "refresh")
 
   const copyContent = () => {
     if (!openFile || openFile.kind !== "text") return
@@ -145,12 +138,6 @@ export default function FilesPage() {
           searchQuery={view.searchQuery}
           search={view.searchResult}
           searchInputRef={searchInputRef}
-          onToggleDir={runToggleDir}
-          onOpenFile={runOpen}
-          onToggleHidden={runToggleHidden}
-          onCollapseAll={runCollapseAll}
-          onRefresh={runRefresh}
-          onSearch={runSearch}
         />
       }
       headerNav={
@@ -187,20 +174,14 @@ export default function FilesPage() {
             </>
           )}
           <Header.Copy uri={uri} />
-          <Button variant="ghost" size="icon-sm" tip="Refresh" onClick={runRefresh}>
+          <Button variant="ghost" size="icon-sm" tip="Refresh" {...refresh}>
             <RefreshCwIcon />
           </Button>
         </>
       }
     >
       <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
-        <FileTabBar
-          tabs={view.tabs}
-          activePath={view.activePath}
-          onSelect={(path) => runOpen(path, false)}
-          onPin={runPin}
-          onClose={runCloseTab}
-        />
+        <FileTabBar tabs={view.tabs} activePath={view.activePath} />
 
         {openFile ? (
           <CodeViewer
@@ -212,7 +193,7 @@ export default function FilesPage() {
             onToggleWrap={() => setWrap((was) => !was)}
             findOpen={findOpen}
             onFindOpen={setFindOpen}
-            onRefresh={runRefresh}
+            onRefresh={() => void refresh.onClick()}
           />
         ) : (
           <Content.Empty>
@@ -230,7 +211,7 @@ export default function FilesPage() {
                     <button
                       key={entry.path}
                       type="button"
-                      onClick={() => runOpen(entry.path, false)}
+                      {...act("/", "open", { path: entry.path })}
                       className="inline-flex h-6 items-center gap-1.5 rounded-full bg-foreground/[0.05] px-2.5 text-meta text-foreground/85 transition-colors hover:bg-foreground/[0.1] hover:text-foreground"
                     >
                       {fileIconFor(entry.name)}

@@ -3,6 +3,7 @@
 // (Sidebar.Section / Field / Scrub) for Frame.Split and Frame.Canvas panels.
 import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode } from "react"
 import { ChevronRightIcon, FileIcon, FolderIcon, FolderOpenIcon, RotateCcwIcon, SearchIcon, XIcon } from "lucide-react"
+import { type ActMark } from "../act.ts"
 import { cn } from "../cn.ts"
 import { Tooltip, TooltipContent, TooltipTrigger } from "../components/tooltip.tsx"
 import { usePref } from "../prefs.ts"
@@ -70,7 +71,11 @@ export function SidebarTree({ label, className, children }: { label?: string; cl
   )
 }
 
-/** A collapsible folder/section node in a Sidebar.Tree, persisted in canonical project prefs when `storageKey` is set. */
+/**
+ * A collapsible folder/section node in a Sidebar.Tree, persisted in canonical project prefs when `storageKey` is set.
+ * `onClick` is the row's own action, as `act` from babavoss/ui gives it with its mark: a click on the row, its chevron or
+ * an arrow key calls it in place of `onToggle`, and the mark reaches the row.
+ */
 export function SidebarGroup({
   label,
   depth = 0,
@@ -82,8 +87,10 @@ export function SidebarGroup({
   icon,
   active,
   onSelect,
+  onClick,
+  "data-baba-act": mark,
   children,
-}: {
+}: ActMark & {
   label: ReactNode
   depth?: number
   defaultOpen?: boolean
@@ -94,12 +101,14 @@ export function SidebarGroup({
   icon?: ReactNode
   active?: boolean
   onSelect?: () => void
+  onClick?: () => void
   children?: ReactNode
 }) {
   const [uncontrolledOpen, setOpen] = usePref<boolean>(storageKey ? `babavoss.tree.${storageKey}` : undefined, defaultOpen)
   const open = controlledOpen ?? uncontrolledOpen
   const toggle = () => {
-    if (onToggle) onToggle()
+    if (onClick) onClick()
+    else if (onToggle) onToggle()
     else setOpen(!open)
   }
   const indent = `${0.5 + depth * 0.75}rem`
@@ -130,6 +139,7 @@ export function SidebarGroup({
         <button
           type="button"
           data-sidebar-focus="1"
+          data-baba-act={mark}
           aria-current={active ? "page" : undefined}
           onKeyDown={(event) => {
             if (event.key === "ArrowRight" && !open) {
@@ -167,7 +177,8 @@ export function SidebarGroup({
 
 /**
  * A selectable row inside `Sidebar.Tree` (indented with default file icon) or `Sidebar.List` (flat edge-to-edge row
- * with optional status dot). Automatically closes narrow Frame drawers on click.
+ * with optional status dot). Automatically closes narrow Frame drawers on click. Takes `act` from babavoss/ui whole:
+ * its handler is `onClick`, and its mark reaches the row.
  */
 export function SidebarItem({
   label,
@@ -179,7 +190,8 @@ export function SidebarItem({
   title,
   meta,
   onClick,
-}: {
+  "data-baba-act": mark,
+}: ActMark & {
   label: ReactNode
   depth?: number
   icon?: ReactNode
@@ -222,6 +234,7 @@ export function SidebarItem({
       <a
         role={role}
         data-sidebar-focus="1"
+        data-baba-act={mark}
         href={href}
         title={title}
         aria-current={active ? "page" : undefined}
@@ -239,6 +252,7 @@ export function SidebarItem({
     <button
       role={role}
       data-sidebar-focus="1"
+      data-baba-act={mark}
       type="button"
       title={title}
       aria-current={active ? "page" : undefined}

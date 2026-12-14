@@ -188,7 +188,7 @@ function ScrollingTitle({
 
 export default function Canvas() {
   const { view, error } = useLive<{ boards?: BoardRow[]; broken?: string }>("/")
-  const { address, route, navigate, call } = useTab()
+  const { address, route, navigate, act } = useTab()
   const [tool, setTool] = useState<"select" | "pan">("select")
   const [snap, setSnap] = usePref<boolean>("canvas.snap", true)
   const [showGrid, setShowGrid] = usePref<boolean>("canvas.grid", false)
@@ -286,25 +286,24 @@ export default function Canvas() {
     [breadcrumbs, navigate],
   )
 
-  const handleCreateBoard = useCallback(async () => {
-    const slug = `board-${Math.random().toString(36).slice(2, 6)}`
-    const title = `Board ${boards.length + 1}`
-    const answer = await call("/", "create_board", { source: "local", name: slug, title, state: "" })
+  // The next board's name is drawn once per board count, so the control's mark holds still between renders.
+  const slug = useMemo(() => `board-${Math.random().toString(36).slice(2, 6)}`, [boards.length])
+  const createBoard = act("/", "create_board", { source: "local", name: slug, title: `Board ${boards.length + 1}`, state: "" })
+  const handleCreateBoard = async () => {
+    const answer = await createBoard.onClick()
 
     if (answer.outcome === "written") {
       setTrail([])
       navigate(`/boards/local/${slug}`)
     }
-  }, [boards.length, call, navigate])
+  }
 
   const handleAddNote = useCallback(() => {
     stageHandleRef.current?.addStickyNote()
   }, [])
 
-  const handleResolveOverlaps = useCallback(() => {
-    if (!activeBoard) return
-    void call(activeBoard.at, "resolve_overlaps", { source: activeBoard.source, name: activeBoard.name })
-  }, [activeBoard, call])
+  const resolveOverlaps = activeBoard ? act(activeBoard.at, "resolve_overlaps", { source: activeBoard.source, name: activeBoard.name }) : undefined
+  const handleResolveOverlaps = () => void resolveOverlaps?.onClick()
 
   const activeLabel = activeBoard ? activeBoard.title : "Boards"
 
@@ -382,7 +381,7 @@ export default function Canvas() {
           {localOptions.length > 0 && trackedOptions.length > 0 && <DropdownMenuSeparator />}
           {trackedOptions.length > 0 && renderGroup("Project boards · canvases", trackedOptions)}
           {options.length > 0 && <DropdownMenuSeparator />}
-          <DropdownMenuItem onSelect={() => void handleCreateBoard()} className="flex items-center gap-2 font-medium">
+          <DropdownMenuItem {...createBoard} onClick={() => void handleCreateBoard()} className="flex items-center gap-2 font-medium">
             <PlusIcon aria-hidden className="size-3.5 shrink-0" />
             <span>New board</span>
           </DropdownMenuItem>
@@ -419,7 +418,7 @@ export default function Canvas() {
           variant="ghost"
           size="icon-sm"
           tip={`${stats.overlaps} overlap${stats.overlaps === 1 ? "" : "s"} — click to resolve`}
-          onClick={handleResolveOverlaps}
+          {...resolveOverlaps}
         >
           <AlertTriangleIcon className="text-warning" />
         </Button>
@@ -457,7 +456,7 @@ export default function Canvas() {
         size="icon-sm"
         tip={stats.overlaps > 0 ? `Auto-resolve ${stats.overlaps} overlap${stats.overlaps === 1 ? "" : "s"}` : "Wall clear — no overlaps"}
         disabled={stats.overlaps === 0}
-        onClick={handleResolveOverlaps}
+        {...resolveOverlaps}
       >
         <SparklesIcon className={stats.overlaps > 0 ? "text-warning" : undefined} />
       </Button>
@@ -556,7 +555,7 @@ export default function Canvas() {
             Create a spatial board (<code className="font-mono">*.canvas.json</code>) in{" "}
             <code className="font-mono">.local/canvases/</code> or <code className="font-mono">canvases/</code>.
           </p>
-          <Button variant="secondary" size="sm" className="mt-3" onClick={() => void handleCreateBoard()}>
+          <Button variant="secondary" size="sm" className="mt-3" {...createBoard} onClick={() => void handleCreateBoard()}>
             New board
           </Button>
         </Content.Empty>
