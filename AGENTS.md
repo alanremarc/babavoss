@@ -10,16 +10,15 @@ A TypeScript framework that gives Agent Skills live, stateful UI surfaces. A sur
 - Commit messages follow Conventional Commits: `type(scope): summary`, the summary in the imperative, lower case, with no full stop. Types are feat, fix, docs, refactor, test and chore; a breaking change takes `!` before the colon. The scope is optional and names the part changed: core, host, kit, ui, bin, skill. A commit or pull request carries no line crediting an agent or a tool: no Co-Authored-By, no "generated with".
 - Every file and concept earns its keep.
 
-## Crew
+## Tribe
 
-Work here may run as a crew: root, the agent the person talks to, plans issues into scopes; members each take one role under one lens. Both lists grow from what runs show.
+Root, the agent the person talks to, leads: it acts for the person by its own judgement and starts work with no sign-off. Where work gains from more than one view, root runs it with the `tribe` skill: members each hold one framing and work on the session's surfaces.
 
-- Root leads: it acts for the person by its own judgement and starts work with no sign-off. A scope is root's plan: its issues and its approach.
-- Root sizes each crew by judgement, and builds a change itself where briefing a member would cost more than the change.
-- Roles: builder (owns the change and its record), reviewer (reads the diff cold, never the builder's reasoning), verifier (runs the acceptance check and a live trial in a throwaway home), integrator (brings a finished change in and runs the checks).
-- Lenses: the person served (five chats open, sees only the page), the agent served (sees only what `baba` answers), the attacker (another site or process on this machine), the failure (a crash, a full disk, two starts at once), the maintainer (two years on, with only DESIGN.md).
-- By default a scope seats one builder and one verifier. Add a reviewer where a change touches what starts a process, a gate, or an install.
-- A member fixes nothing outside its scope: what it finds becomes an issue.
+- Use a tribe for a design, a change to docs/DESIGN.md, and a change that touches what starts a process, a gate or an install. Root builds a change itself where briefing a member would cost more than the change.
+- Framings to pick from, and add to as runs show: the person served (five chats open, sees only the page), the agent served (sees only what `baba` answers), the attacker (another site or process on this machine), the failure (a crash, a full disk, two starts at once), the maintainer (two years on, with only DESIGN.md), the grounded cutter (what exists already, and what can go).
+- A change is reviewed and tried live by another than who built it.
+- A member never touches `~/.baba`, port 8677 or the running front door, never runs `baba service`, and commits nothing. Its live trials run in a throwaway home: `BABAVOSS_HOME=$(mktemp -d)/.baba BABAVOSS_PORT=0`.
+- A member fixes nothing outside its task: what it finds becomes an issue.
 
 ## Canvas
 

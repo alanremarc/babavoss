@@ -302,6 +302,13 @@ export function door<M>(running: Running<M>, options: DoorOptions): Door {
   }
   let said: string | undefined
   const noted = new Set<() => void>()
+  // Each open wait's own check, run where a change reaches an agent without a commit of the runtime to wake it.
+  const waits = new Set<() => void>()
+  /** A change on a tab's surface, told to every agent of the session but the one who made it: its paths there are marked, and its wait ends. */
+  const others = (slot: string, by: string) => {
+    for (const [actor, each] of texts) if (actor !== by) each.markExternalChange(slot, by)
+    for (const check of Array.from(waits)) check()
+  }
   const told = (answer: string) => {
     const line = said
 
@@ -339,7 +346,7 @@ export function door<M>(running: Running<M>, options: DoorOptions): Door {
         for (const tab of view.tabs as { at?: unknown; surface?: unknown }[]) {
           if (tab && typeof tab.at === "string" && tab.surface === surfaceName) {
             gens.bump(tab.at)
-            for (const each of texts.values()) each.markExternalChange(tab.at, bumpActor)
+            others(tab.at, bumpActor)
           }
         }
       }
@@ -483,30 +490,33 @@ export function door<M>(running: Running<M>, options: DoorOptions): Door {
 
           if (!Number.isFinite(seconds) || seconds < 0) return reply(400, "seconds must be a nonnegative number")
 
-          const due = () => text.changed().length > 0
+          const due = () => text.changed().length > 0 || text.routesChanged()
 
           if (!due() && said === undefined)
             await new Promise<void>((done) => {
+              const check = () => {
+                if (due()) finish()
+              }
               const finish = () => {
                 clearTimeout(timer)
                 unsubscribe()
                 noted.delete(finish)
+                waits.delete(check)
                 res.off("close", finish)
                 done()
               }
-              const unsubscribe = running.subscribe(() => {
-                if (due()) finish()
-              })
+              const unsubscribe = running.subscribe(check)
               const timer = setTimeout(finish, seconds * 1000)
 
               noted.add(finish)
+              waits.add(check)
               res.once("close", finish)
             })
           if (res.destroyed) return
 
           const snap = gens.snapshot(rootView())
 
-          return reply(200, told(text.pull([], snap).join("\n") || (said === undefined ? "nothing changed" : "")))
+          return reply(200, told([...text.pull([], snap), ...text.nameRoutes()].join("\n") || (said === undefined ? "nothing changed" : "")))
         }
         if (req.method === "GET") {
           await options.proxy?.beforeRead(path, rootView(), me)
@@ -614,7 +624,10 @@ export function door<M>(running: Running<M>, options: DoorOptions): Door {
           for (const stream of streams) stream.write(`event: call\ndata: ${JSON.stringify(heard)}\n\n`)
           if (answer.outcome === "refused") return reply(409, told([...pending, `refused: ${answer.reason}`].join("\n")))
           if (!external && path === "/") await options.proxy?.afterShellCall(call.handle, args, rootView())
-          if (external && !answer.quiet && slot !== undefined) gens.bump(slot)
+          if (external && !answer.quiet && slot !== undefined) {
+            gens.bump(slot)
+            others(slot, me)
+          }
           if (path !== "/") text.seenRoute(path, answer.view)
 
           const afterRoot = rootView()
@@ -791,7 +804,10 @@ export function door<M>(running: Running<M>, options: DoorOptions): Door {
       if (answer.outcome === "written" && !external && path === "/") {
         await options.proxy?.afterShellCall(call.handle, (call.args ?? {}) as Args, rootView())
       }
-      if (answer.outcome === "written" && external && !answer.quiet && slot !== undefined) gens.bump(slot)
+      if (answer.outcome === "written" && external && !answer.quiet && slot !== undefined) {
+        gens.bump(slot)
+        others(slot, actor)
+      }
       if (answer.outcome === "written" && text && path !== "/") text.seenRoute(path, answer.view)
       if (answer.outcome === "written" && slot !== undefined) {
         const nextGen = gens.current(slot)

@@ -165,11 +165,16 @@ export function textSession<M>(running: Running<M>, dir: string, actor: string, 
   }
   let acts = 0
 
+  // The changed paths a wait has named already: each is named once, until it changes again.
+  const named = new Set<string>()
+  const unnamed = () => [...seenRoutes].filter(([path, entry]) => entry.dirtyBy.size > 0 && !named.has(path))
+
   const markSlotDirty = (slot: string, who: string) => {
     let touched = false
 
     for (const [routePath, entry] of seenRoutes) {
       if (routeInSlot(routePath, slot)) {
+        named.delete(routePath)
         if (!entry.dirtyBy.has(who)) {
           entry.dirtyBy.add(who)
           touched = true
@@ -327,13 +332,22 @@ export function textSession<M>(running: Running<M>, dir: string, actor: string, 
     seen: () => seen(root()),
     /** Marks a visited non-root route's revealed view as the agent's baseline. */
     seenRoute,
-    /** Marks all cached routes under `slot` as dirtied by an external (non-agent) actor, e.g. a proxied browser write. */
+    /** Marks all cached routes under `slot` as changed by another than this agent: the person in the browser, or another agent of the session. */
     markExternalChange(slot: string, externalActor: string) {
-      const who = externalActor === actor ? "you" : isPerson(externalActor) ? "person" : externalActor
+      const who = whoOf({ call: true, actor: externalActor } as Cause, actor)
 
-      if (who === "you") return
+      if (!who || who === "you") return
       markSlotDirty(slot, who)
     },
+    /** Whether a path below `/` that the agent has read was changed by another since, and no wait has named it yet: what a wait ends on. */
+    routesChanged: (): boolean => unnamed().length > 0,
+    /** Those paths, each with who changed it, named once: a wait says them, and the agent reads the ones it needs. */
+    nameRoutes: (): string[] =>
+      unnamed().map(([path, entry]) => {
+        named.add(path)
+
+        return `${path} changed by ${names(entry.dirtyBy)}: read it`
+      }),
     /** Removes per-route baselines for closed tabs no longer in `openSlots`. */
     pruneRoutes(openSlots: readonly string[]) {
       let changed = false
