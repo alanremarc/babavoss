@@ -1,4 +1,4 @@
-// The top horizontal tab strip: open skill surface tabs in the order they are given (reordered by dragging a tab along x: the drag starts after 4px,
+// The top horizontal tab strip, led by what stands before the tabs (the logo button), then open skill surface tabs in the order they are given (reordered by dragging a tab along x: the drag starts after 4px,
 // the tab follows the pointer inside the strip, the others make room, and a drop calls `reorder`; with middle-click close, status/unread dots,
 // fade-scroll marquee titles, and Edit mode/Reload/Close context menu; a tab carries no close button, so none is hit by accident) plus
 // the trailing `+` launcher and right-pinned Settings gear icon, neither of which is dragged.
@@ -38,6 +38,7 @@ export function Rail({
   select,
   settingsOpen,
   onOpenSettings,
+  lead,
   beside,
 }: {
   tabs: RailItem[]
@@ -48,6 +49,8 @@ export function Rail({
   select: (id: string) => void
   settingsOpen?: boolean
   onOpenSettings?: () => void
+  /** What leads the strip, before the tabs: the logo button. */
+  lead?: ReactNode
   /** What stands at the rail's right edge before Settings: the way to the other sessions. */
   beside?: ReactNode
 }) {
@@ -175,6 +178,7 @@ export function Rail({
 
   return (
     <nav aria-label="Tabs" data-rail="top" className="relative z-20 flex h-11 shrink-0 items-center border-b border-border bg-sidebar">
+      {lead}
       <div
         ref={list}
         role="tablist"

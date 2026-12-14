@@ -1,7 +1,7 @@
 // Stories for a session's members, as Tribe keeps them: root enlists members with a framing and a task at /members; a
 // member reads its desk and rests at /members/NAME before it stops, and a rest that nothing could end is refused; who
 // needs root is read from how things stand. The members and their mail are kept beside shell.json, and a member's wait
-// ends on mail to it, not on mail to another.
+// ends on mail to it, not on mail to another. A member's sheet reads the mail to it and by it.
 import { mkdtempSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
@@ -107,12 +107,38 @@ it("root reads mail to it at /members and at its own desk; a heard above the des
   await enlisted(root, "a")
   expect(await a.call("/members/a", "say", { to: "root", text: "Found it." })).toMatchObject({ outcome: "written" })
   expect(root.sees("/members")).toMatchObject({ mail: [{ n: 1, from: "a", text: "Found it." }] })
-  expect(root.sees("/members/root")).toEqual({ ...(root.sees("/members")!.members as { name: string }[])[0], how: expect.stringContaining("are at /members") })
+  expect(root.sees("/members/root")).toEqual({
+    ...(root.sees("/members")!.members as { name: string }[])[0],
+    framing: "the whole, and the person's intent",
+    task: expect.stringContaining("Decides the framings"),
+    how: expect.stringContaining("are at /members"),
+  })
   expect(a.sees("/members/a")).toMatchObject({ said: 1, latest: 0 })
 
   expect(await a.call("/members/a", "rest", { ...resting, heard: 99 })).toMatchObject({ outcome: "refused", reason: expect.stringContaining("says latest 0") })
   expect(await root.call("/members", "retire", { name: "root" })).toMatchObject({ outcome: "refused", reason: expect.stringContaining("root is not retired") })
   expect(await root.call("/members", "enlist", { ...SEAT, name: "a".repeat(41) })).toMatchObject({ outcome: "refused", reason: expect.stringContaining("at most 40") })
+})
+
+it("a member's sheet reads the mail to it and by it at /members/NAME/mail, mail between others left out, and offers nothing", async () => {
+  const { root, person, member } = session()
+
+  await enlisted(root, "a", "b", "c")
+  await root.call("/members", "say", { to: "a", text: "Read line 20." })
+  await member("b").call("/members/b", "say", { to: "c", text: "Not for a." })
+  await member("a").call("/members/a", "say", { to: "root", text: "Found it." })
+  await member("c").call("/members/c", "say", { to: "all", text: "Done here." })
+
+  expect(person.sees("/members/a/mail")).toEqual({
+    messages: [
+      { n: 1, from: "root", to: "a", text: "Read line 20.", t: expect.any(Number) },
+      { n: 3, from: "a", to: "root", text: "Found it.", t: expect.any(Number) },
+      { n: 4, from: "c", to: "all", text: "Done here.", t: expect.any(Number) },
+    ],
+  })
+  expect((person.sees("/members/root/mail")!.messages as { n: number }[]).map((message) => message.n)).toEqual([1, 3, 4])
+  expect(person.sees("/members/nobody/mail")).toBeUndefined()
+  expect(person.offered("/members/a/mail")).toEqual([])
 })
 
 it("a rest that nothing could end is refused: no waiting on one who does not work, on the person, or in a cycle", async () => {

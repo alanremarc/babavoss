@@ -36,7 +36,7 @@ framework/kit/                    2-layer layout namespaces (Frame, Sidebar, Con
 framework/ui/                     pure Surface Page SDK (mountSurface, TabProvider, useTab, useLive, useShell, useConventions, matchRoute, door client, bridge); decoupled from Tribe's chrome
 framework/tribe/                   Tribe: the session tab server & shell (zero built-in surfaces), and the machine's front door:
                                   src/ (surface.ts tab host, members.ts a session's members and their mail, decisions.ts the decisions put to the person, external.ts supervisor bridge, hosting.ts shared Bun+Tailwind bundler, front.ts front door, unit.ts its user service, checks.ts, keep.ts, prefs.ts, scaffold.ts, boot.ts)
-                                  ui/ (shell.tsx, rail.tsx top tab strip, sessions.tsx sessions page & switcher, home.tsx waiting desktop, iframe-tab.tsx, edit-mode.tsx, edit-panels.tsx, layout-xray.ts, icons.tsx)
+                                  ui/ (shell.tsx, rail.tsx top tab strip, members.tsx logo popover & members page, face.tsx, sessions.tsx sessions page & switcher, home.tsx waiting desktop, iframe-tab.tsx, edit-mode.tsx, edit-panels.tsx, layout-xray.ts, icons.tsx)
                                   settings/ (compact Appearance & Preferences modal backed by ~/.baba/settings.json)
                                   scripts/ (open.ts session entrypoint, front.ts front door entrypoint, build.ts UI bundler CLI)
 skill/                            the bundled `baba` skill installed via `baba skill` (SKILL.md + references/{author,layouts,primitives,surface}.md)

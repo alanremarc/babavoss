@@ -36,6 +36,7 @@ const MAX_TEXT = 4000
 const MAX_NOTE = 1200
 const MAX_NAME = 40
 const ROOT_MAIL = 10
+const SHEET_MAIL = 40
 const TO_ROOT = "the person talks only with root: say it to root, and root puts to the person what needs their judgement"
 
 export const ROOT_MEMBER: Member = {
@@ -211,6 +212,10 @@ export const row = (roster: Roster, member: Member) => ({
 
 /** Who needs root, and why. */
 export const waiting = (roster: Roster) => roster.members.flatMap((member) => (member.name === ROOT ? [] : [{ name: member.name, why: needs(roster, member) ?? "" }])).filter((it) => it.why)
+
+/** The mail to a member or to all, by another, and the mail by it: the last of it, as its sheet on the members page shows it. */
+export const mailOf = (roster: Roster, name: string) =>
+  roster.messages.filter((message) => message.from === name || (message.from !== name && (message.to === name || message.to === ALL))).slice(-SHEET_MAIL)
 
 /** The last message a member is to read, to it or to all: what it rests with as heard. Mail between others moves it not, so its desk reads the same. */
 export const latest = (roster: Roster, member: Member) =>

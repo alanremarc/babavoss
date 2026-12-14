@@ -1,7 +1,8 @@
-// The shell page: renders the top tab strip, hosts each open skill surface inside a warm same-origin iframe,
-// multiplexes the single Shell SSE stream (targeted by surface when known) to iframes over postMessage, handles
-// shell-level toasts, confirmations, Settings, Edit Mode, and agent `show` pointing, and shows a calm waiting desktop
-// when no tabs are open yet.
+// The shell page: renders the top tab strip, led by the logo button (the members, and the decisions that wait on the
+// person), hosts each open skill surface inside a warm same-origin iframe, multiplexes the single Shell SSE stream
+// (targeted by surface when known) to iframes over postMessage, handles shell-level toasts, confirmations, Settings,
+// Edit Mode, and agent `show` pointing, shows a calm waiting desktop when no tabs are open yet, and the members page at
+// /members.
 import { startTransition, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react"
 import type { Handle, View } from "../../core/index.ts"
 import type { SupervisedStatus } from "../../core/runtime/supervisor.ts"
@@ -26,7 +27,10 @@ import { named, type SurfaceEntry } from "./home.ts"
 import { Desktop, factsOf, Foot } from "./home.tsx"
 import { iconFor } from "./icons.tsx"
 import { IframeTab, type ForwardedShortcut } from "./iframe-tab.tsx"
-import { arrival, HOME, placeOf, pointedSince, typingIn, type Pointed } from "./pointing.ts"
+import { Faces } from "./face.tsx"
+import { hues, waitingOn, type MembersView } from "./members.ts"
+import { MembersButton, MembersPage } from "./members.tsx"
+import { arrival, HOME, MEMBERS, placeOf, pointedSince, typingIn, type Pointed } from "./pointing.ts"
 import { arranged, cycled, markOf, openOrder, savedOrder, standing, successor, type Mark } from "./rail.ts"
 import { Rail, type RailItem } from "./rail.tsx"
 import { addressOf } from "./sessions.ts"
@@ -45,7 +49,7 @@ type RootView = {
 type Tab = { row: Row; label: string; icon: ReactNode; mark?: Mark; why: string[]; fresh: boolean }
 
 const parse = () => placeOf(location.pathname)
-const urlOf = (key: string, route = "/") => (key === HOME ? "/" : key + (route === "/" ? "" : route))
+const urlOf = (key: string, route = "/") => (key === HOME ? "/" : (key === MEMBERS ? "/members" : key) + (route === "/" ? "" : route))
 
 const editingStorageKey = () => {
   const session = typeof document !== "undefined" ? document.querySelector<HTMLMetaElement>('meta[name="babavoss:session"]')?.content : undefined
@@ -77,6 +81,7 @@ export function Shell() {
   const defaultChanges = useContext(ChangesContext)
   const { settings, mode, conventions } = useSettings()
   const [root, setRoot] = useState<RootView | undefined>(() => booted<RootView>("/"))
+  const [roster, setRoster] = useState<MembersView>()
   const [error, setError] = useState("")
   const [connected, setConnected] = useState<Connected>("connecting")
   // The other sessions, where the page is at the front door: there the person wakes a sleeping session from its page.
@@ -87,7 +92,7 @@ export function Shell() {
   const sessionName = others.rows?.find((row) => row.port === Number(location.port))?.name ?? ""
   const [health, setHealth] = useState<string>()
   const [at, setAt] = useState(parse)
-  const [routes, setRoutes] = useState<Record<string, string>>(() => (at.key.startsWith("/") ? { [at.key]: at.route } : {}))
+  const [routes, setRoutes] = useState<Record<string, string>>(() => (at.key.startsWith("/") || at.key === MEMBERS ? { [at.key]: at.route } : {}))
   const [listeners] = useState(() => new Set<() => void>())
   const [tabChangeListeners] = useState(() => new Set<(surface?: string) => void>())
   const [pulses, setPulses] = useState<Record<string, number>>({})
@@ -169,6 +174,13 @@ export function Shell() {
     }
   }, [])
 
+  // The members and the decisions that wait, for the logo button and the members page; a door before members were Tribe's has none.
+  const readMembers = useCallback(() => {
+    void read<MembersView>("/members")
+      .then((next) => setRoster({ members: next.members ?? [], decisions: next.decisions ?? [] }))
+      .catch(() => {})
+  }, [])
+
   const sync = useCallback(() => {
     void read("/")
       .then((next) => {
@@ -180,7 +192,8 @@ export function Shell() {
         if (!had.current.size && view.tabs.length) setKnown(new Set(view.tabs.map((t) => t.n)))
       })
       .catch((err: unknown) => setError(err instanceof Error ? err.message : String(err)))
-  }, [])
+    readMembers()
+  }, [readMembers])
 
   const refreshSupervised = useCallback(() => {
     void fetch("/_/supervisor", { headers: { accept: "application/json" } })
@@ -212,12 +225,14 @@ export function Shell() {
     refreshSupervised()
   }, [root, refreshSupervised, sync])
 
+  useEffect(readMembers, [readMembers])
+
   useEffect(() => {
     const onPop = () => {
       const next = parse()
 
       setAt(next)
-      if (next.key.startsWith("/")) setRoutes((r) => ({ ...r, [next.key]: next.route }))
+      if (next.key.startsWith("/") || next.key === MEMBERS) setRoutes((r) => ({ ...r, [next.key]: next.route }))
     }
 
     window.addEventListener("popstate", onPop)
@@ -246,13 +261,13 @@ export function Shell() {
   const ordered = useMemo(() => arranged(openOrder(rows), saved), [rows, saved])
   const reorder = useCallback((ids: string[]) => saveOrder(JSON.stringify([...ids, ...saved.filter((at) => !ids.includes(at))])), [saved, saveOrder])
   const openSet = useMemo(() => new Set(rows.map((r) => r.at)), [rows])
-  const active = at.key === HOME ? HOME : openSet.has(at.key) ? at.key : (ordered[0]?.at ?? HOME)
+  const active = at.key === HOME || at.key === MEMBERS ? at.key : openSet.has(at.key) ? at.key : (ordered[0]?.at ?? HOME)
   const activeRef = useRef(active)
 
   activeRef.current = active
 
   useEffect(() => {
-    if (active === HOME) return
+    if (active === HOME || active === MEMBERS) return
     setDrawn((prev) => (prev.has(active) ? prev : new Set(prev).add(active)))
     setUnread((prev) => {
       if (!prev.has(active)) return prev
@@ -272,7 +287,7 @@ export function Shell() {
       if (location.pathname !== url) history.pushState(null, "", url)
       startTransition(() => {
         setAt({ key, route: nextRoute })
-        if (key.startsWith("/")) setRoutes((r) => ({ ...r, [key]: nextRoute }))
+        if (key.startsWith("/") || key === MEMBERS) setRoutes((r) => ({ ...r, [key]: nextRoute }))
         setOffer(undefined)
       })
     },
@@ -332,7 +347,10 @@ export function Shell() {
         onHealth: (h) => setHealth(h.text),
         onSupervisor: applySupervised,
         onNotice: (notice) => {
-          if (shouldToastNotice(notice)) {
+          // On the members page a notice about the members says what the page already draws, and a toast there lies over a pick.
+          const drawn = activeRef.current === MEMBERS && !document.hidden && notice.at?.startsWith(`/${MEMBERS}`)
+
+          if (shouldToastNotice(notice) && !drawn) {
             notify({
               text: notice.text,
               from: notice.from,
@@ -538,155 +556,167 @@ export function Shell() {
     ...(t.row.close && { close: () => void closeTab(t.row) }),
   }))
 
+  const palette = useMemo(() => hues((roster?.members ?? []).map((member) => member.name)), [roster?.members])
   const offered = offer ? placeOf(offer) : undefined
   const showLoadingLine = loadingTabs.has(active)
   const title = root?.title ?? "babavoss"
   const agent = root?.agent ?? factsOf().agent
 
+  // What waits on the person leads the title, so the browser's own tab strip carries it while another chat is in front.
+  const waits = roster ? waitingOn(roster.decisions) : 0
+
   useEffect(() => {
-    document.title = agent ? `${agent} · ${title}` : title
-  }, [agent, title])
+    const named = agent ? `${agent} · ${title}` : title
+
+    document.title = waits ? `(${waits}) ${named}` : named
+  }, [agent, title, waits])
 
   return (
     <ChangesContext.Provider value={stream}>
       <ServicesContext.Provider value={services}>
         <ConventionsContext.Provider value={conventions}>
           <TooltipProvider>
-            <div className="flex h-dvh min-h-64 flex-col overflow-hidden text-body">
-              <Rail
-                tabs={railTabs}
-                reorder={reorder}
-                homeId={HOME}
-                active={active}
-                select={(key) => go(key)}
-                settingsOpen={settingsOpen}
-                onOpenSettings={() => setSettingsOpen(true)}
-                beside={<SessionsMenu rows={others.rows} front={others.front} now={others.now} current={sessionName} />}
-              />
-              <main className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
-                <LoadingLine active={showLoadingLine} />
-                <Overlay>
-                  {lost && (
-                    <StatusAlert
-                      text={lost}
-                      {...(front && connected === "asleep" && { act: { label: "Wake", run: () => location.reload() } })}
-                      {...(front && away && sessionName && { act: { label: "Find it", run: () => location.assign(addressOf({ name: sessionName }, others.front)) } })}
+            <Faces.Provider value={palette}>
+              <div className="flex h-dvh min-h-64 flex-col overflow-hidden text-body">
+                <Rail
+                  lead={<MembersButton view={roster} active={active === MEMBERS} go={(route) => go(MEMBERS, route)} />}
+                  tabs={railTabs}
+                  reorder={reorder}
+                  homeId={HOME}
+                  active={active}
+                  select={(key) => go(key)}
+                  settingsOpen={settingsOpen}
+                  onOpenSettings={() => setSettingsOpen(true)}
+                  beside={<SessionsMenu rows={others.rows} front={others.front} now={others.now} current={sessionName} />}
+                />
+                <main className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+                  <LoadingLine active={showLoadingLine} />
+                  <Overlay>
+                    {lost && (
+                      <StatusAlert
+                        text={lost}
+                        {...(front && connected === "asleep" && { act: { label: "Wake", run: () => location.reload() } })}
+                        {...(front && away && sessionName && { act: { label: "Find it", run: () => location.assign(addressOf({ name: sessionName }, others.front)) } })}
+                      />
+                    )}
+                    {health && <StatusAlert text={health} dismiss={() => setHealth(undefined)} />}
+                    {error && <RefusedAlert reason={error} dismiss={() => setError("")} />}
+                    {offer && offered && (
+                      <PointedAlert
+                        label={tabs.find((t) => t.row.at === offered.key)?.label ?? offered.key}
+                        route={offered.route}
+                        go={() => go(offered.key, offered.route)}
+                        dismiss={() => setOffer(undefined)}
+                      />
+                    )}
+                  </Overlay>
+                  <TabContent address={MEMBERS} hidden={active !== MEMBERS}>
+                    <MembersPage view={roster} route={routes[MEMBERS] ?? "/"} live={active === MEMBERS} refuse={setError} />
+                  </TabContent>
+                  <TabContent address={HOME} hidden={active !== HOME}>
+                    <Desktop
+                      title={title}
+                      {...(root?.empty && { notice: root.empty })}
+                      surfaces={(root?.surfaces ?? []).map((s) => ({
+                        name: s.name,
+                        label: named(s.name),
+                        description: s.description ?? "",
+                        icon: iconOf(s.name),
+                        ...(s.broken !== undefined && { broken: s.broken }),
+                        ...(s.open && { open: () => void openSurface(s.name) }),
+                      }))}
+                      tabs={[...tabs].reverse().map((t) => ({
+                        at: t.row.at,
+                        surface: t.row.surface,
+                        label: t.label,
+                        icon: t.icon,
+                        ...(t.mark && { mark: t.mark }),
+                        ...(t.row.unacknowledged && { unacknowledged: true }),
+                        go: () => go(t.row.at),
+                      }))}
+                      autoFocus={active === HOME}
+                      foot={<Foot />}
                     />
-                  )}
-                  {health && <StatusAlert text={health} dismiss={() => setHealth(undefined)} />}
-                  {error && <RefusedAlert reason={error} dismiss={() => setError("")} />}
-                  {offer && offered && (
-                    <PointedAlert
-                      label={tabs.find((t) => t.row.at === offered.key)?.label ?? offered.key}
-                      route={offered.route}
-                      go={() => go(offered.key, offered.route)}
-                      dismiss={() => setOffer(undefined)}
-                    />
-                  )}
-                </Overlay>
-                <TabContent address={HOME} hidden={active !== HOME}>
-                  <Desktop
-                    title={title}
-                    {...(root?.empty && { notice: root.empty })}
-                    surfaces={(root?.surfaces ?? []).map((s) => ({
-                      name: s.name,
-                      label: named(s.name),
-                      description: s.description ?? "",
-                      icon: iconOf(s.name),
-                      ...(s.broken !== undefined && { broken: s.broken }),
-                      ...(s.open && { open: () => void openSurface(s.name) }),
-                    }))}
-                    tabs={[...tabs].reverse().map((t) => ({
-                      at: t.row.at,
-                      surface: t.row.surface,
-                      label: t.label,
-                      icon: t.icon,
-                      ...(t.mark && { mark: t.mark }),
-                      ...(t.row.unacknowledged && { unacknowledged: true }),
-                      go: () => go(t.row.at),
-                    }))}
-                    autoFocus={active === HOME}
-                    foot={<Foot />}
-                  />
-                </TabContent>
-                {rows.map((row) => {
-                  const sup = supervised[row.surface]
-                  const visible = active === row.at
-                  const editing = editingTabs.has(row.n)
-                  const overrides = editOverrides[row.n]
-                  const tabAppearance = overrides?.mode ? { ...bridgeAppearance, mode: overrides.mode } : bridgeAppearance
-                  const tabConventions =
-                    overrides?.mode || overrides?.side
-                      ? { ...conventions, ...(overrides.mode && { mode: overrides.mode }), ...(overrides.side && { side: overrides.side }) }
-                      : conventions
-                  const tabLabel = row.title ?? named(row.surface)
+                  </TabContent>
+                  {rows.map((row) => {
+                    const sup = supervised[row.surface]
+                    const visible = active === row.at
+                    const editing = editingTabs.has(row.n)
+                    const overrides = editOverrides[row.n]
+                    const tabAppearance = overrides?.mode ? { ...bridgeAppearance, mode: overrides.mode } : bridgeAppearance
+                    const tabConventions =
+                      overrides?.mode || overrides?.side
+                        ? { ...conventions, ...(overrides.mode && { mode: overrides.mode }), ...(overrides.side && { side: overrides.side }) }
+                        : conventions
+                    const tabLabel = row.title ?? named(row.surface)
 
-                  return (
-                    <TabContent key={`${row.at} ${row.n}`} address={row.at} hidden={!visible}>
-                      {!visible && !drawn.has(row.at) ? null : (
-                        <EditModeShell
-                          editing={editing}
-                          surface={row.surface}
-                          label={tabLabel}
-                          address={row.at}
-                          route={routes[row.at] ?? "/"}
-                          status={sup}
-                          iframeEl={frameEls[row.n] ?? null}
-                          inspectors={tabInspectors[row.n]}
-                          onNavigate={(nextRoute) => go(row.at, nextRoute)}
-                          onExitEdit={() => toggleEdit(row.n, row.at)}
-                          onReload={() => void restartSurface(row.surface)}
-                          onOverridesChange={(next) =>
-                            setEditOverrides((prev) => {
-                              const cur = prev[row.n]
+                    return (
+                      <TabContent key={`${row.at} ${row.n}`} address={row.at} hidden={!visible}>
+                        {!visible && !drawn.has(row.at) ? null : (
+                          <EditModeShell
+                            editing={editing}
+                            surface={row.surface}
+                            label={tabLabel}
+                            address={row.at}
+                            route={routes[row.at] ?? "/"}
+                            status={sup}
+                            iframeEl={frameEls[row.n] ?? null}
+                            inspectors={tabInspectors[row.n]}
+                            onNavigate={(nextRoute) => go(row.at, nextRoute)}
+                            onExitEdit={() => toggleEdit(row.n, row.at)}
+                            onReload={() => void restartSurface(row.surface)}
+                            onOverridesChange={(next) =>
+                              setEditOverrides((prev) => {
+                                const cur = prev[row.n]
 
-                              if (cur?.mode === next.mode && cur?.side === next.side) return prev
+                                if (cur?.mode === next.mode && cur?.side === next.side) return prev
 
-                              return { ...prev, [row.n]: next }
-                            })
-                          }
-                        >
-                          {row.broken !== undefined ? (
-                            <TabBroken why={row.broken} restart={() => void restartSurface(row.surface)} />
-                          ) : (
-                            <IframeTab
-                              address={row.at}
-                              surface={row.surface}
-                              route={routes[row.at] ?? "/"}
-                              active={visible}
-                              editing={editing}
-                              connected={connected === "up"}
-                              appearance={tabAppearance}
-                              conventions={tabConventions}
-                              status={sup}
-                              restartKey={restartKeys[row.surface] ?? 0}
-                              subscribeChange={subscribeTabChange}
-                              onNavigate={(route) => go(row.at, route)}
-                              onNotify={notify}
-                              onConfirm={confirm}
-                              onOpen={openSurface}
-                              onGo={(target) => go(placeOf(target).key, placeOf(target).route)}
-                              onShortcut={handleForwardedShortcut}
-                              onRestart={() => void restartSurface(row.surface)}
-                              onLoadingChange={(loading) => setTabLoading(row.at, loading)}
-                              onFrameRef={(el) => setFrameEls((prev) => (prev[row.n] === el ? prev : { ...prev, [row.n]: el }))}
-                              onInspectors={(widgets) => setTabInspectors((prev) => ({ ...prev, [row.n]: widgets }))}
-                            />
-                          )}
-                        </EditModeShell>
-                      )}
-                    </TabContent>
-                  )
-                })}
-              </main>
-              <Notifications
-                items={toasts}
-                onDismiss={(id) => setToasts((cur) => dismissNotification(cur, id))}
-                onGo={(target) => go(placeOf(target).key, placeOf(target).route)}
-              />
-              <ShellModals active={modals[0]} onResolve={(confirmed) => setModals((cur) => settleFrontModal(cur, confirmed))} />
-              <SettingsModal open={settingsOpen} onOpenChange={setSettingsOpen} settings={settings} />
-            </div>
+                                return { ...prev, [row.n]: next }
+                              })
+                            }
+                          >
+                            {row.broken !== undefined ? (
+                              <TabBroken why={row.broken} restart={() => void restartSurface(row.surface)} />
+                            ) : (
+                              <IframeTab
+                                address={row.at}
+                                surface={row.surface}
+                                route={routes[row.at] ?? "/"}
+                                active={visible}
+                                editing={editing}
+                                connected={connected === "up"}
+                                appearance={tabAppearance}
+                                conventions={tabConventions}
+                                status={sup}
+                                restartKey={restartKeys[row.surface] ?? 0}
+                                subscribeChange={subscribeTabChange}
+                                onNavigate={(route) => go(row.at, route)}
+                                onNotify={notify}
+                                onConfirm={confirm}
+                                onOpen={openSurface}
+                                onGo={(target) => go(placeOf(target).key, placeOf(target).route)}
+                                onShortcut={handleForwardedShortcut}
+                                onRestart={() => void restartSurface(row.surface)}
+                                onLoadingChange={(loading) => setTabLoading(row.at, loading)}
+                                onFrameRef={(el) => setFrameEls((prev) => (prev[row.n] === el ? prev : { ...prev, [row.n]: el }))}
+                                onInspectors={(widgets) => setTabInspectors((prev) => ({ ...prev, [row.n]: widgets }))}
+                              />
+                            )}
+                          </EditModeShell>
+                        )}
+                      </TabContent>
+                    )
+                  })}
+                </main>
+                <Notifications
+                  items={toasts}
+                  onDismiss={(id) => setToasts((cur) => dismissNotification(cur, id))}
+                  onGo={(target) => go(placeOf(target).key, placeOf(target).route)}
+                />
+                <ShellModals active={modals[0]} onResolve={(confirmed) => setModals((cur) => settleFrontModal(cur, confirmed))} />
+                <SettingsModal open={settingsOpen} onOpenChange={setSettingsOpen} settings={settings} />
+              </div>
+            </Faces.Provider>
           </TooltipProvider>
         </ConventionsContext.Provider>
       </ServicesContext.Provider>
