@@ -63,7 +63,7 @@ it("root enlists a member at /members; the roster says how each stands, its desk
     inbox: [],
     latest: 0,
   })
-  expect(root.offered("/members").map((h) => h.name)).toEqual(["enlist", "retire", "wake", "say"])
+  expect(root.offered("/members").map((h) => h.name)).toEqual(["enlist", "retire", "wake", "say", "raise"])
   expect(root.offered("/")).not.toContainEqual(expect.objectContaining({ name: "enlist" }))
 })
 

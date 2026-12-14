@@ -65,7 +65,7 @@ const fragile: typeof counter = {
     return pages.view(m, path)
   },
 }
-const negative = { tabs: [{ n: 1, surface: "counter", model: { title: "Counter", n: -1 } }], next: 2, ...alone() }
+const negative = { tabs: [{ n: 1, surface: "counter", model: { title: "Counter", n: -1 } }], next: 2, ...alone(), decisions: [] }
 const memory = <M>(): Pick<Ports<M>, "load" | "save"> => {
   let kept: Saved | undefined
 
@@ -243,7 +243,7 @@ describe("the shell surface", () => {
 
   it("refuses a call into a broken tab with why, and lets its events land nowhere", () => {
     const program = shell({ counter: fragile })
-    const model = { tabs: [{ n: 1, surface: "counter", model: { title: "Counter", n: -1 } }], next: 2, ...alone() }
+    const model = { tabs: [{ n: 1, surface: "counter", model: { title: "Counter", n: -1 } }], next: 2, ...alone(), decisions: [] }
 
     expect(program.update(model, { kind: "call", path: "/tabs/1", handle: "bump", args: { by: 1 }, actor: "agent" })).toEqual({
       refused: expect.stringContaining("tab 1 is broken: its counter surface fails on the state the tab keeps (negative)"),
@@ -269,7 +269,7 @@ describe("the shell surface", () => {
         throw new Error("view is not written yet")
       },
     }
-    const kept = { model: { tabs: [{ n: 1, surface: "counter", model: { title: "Counter", n: 3 } }], next: 2, ...alone() } }
+    const kept = { model: { tabs: [{ n: 1, surface: "counter", model: { title: "Counter", n: 3 } }], next: 2, ...alone(), decisions: [] } }
     const { agent } = story(shell({ counter: unwritten }), kept)
 
     expect(agent.sees("/")!.tabs).toMatchObject([

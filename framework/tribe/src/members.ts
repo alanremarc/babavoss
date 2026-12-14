@@ -28,6 +28,8 @@ type Ruled = Roster | { refused: string }
 export const ROOT = "root"
 export const PERSON = "person"
 export const ALL = "all"
+/** The path beside the desks where the decisions stand: no member takes its name. */
+export const DECISIONS = "decisions"
 export const RESTS = ["done", "waiting", "stopped"] as const
 const NAME = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
 const MAX_TEXT = 4000
@@ -59,9 +61,9 @@ export const who = (actor: string) => (isPerson(actor) ? PERSON : actor.startsWi
 
 /** Why a name cannot be a member's; undefined where it can. */
 export const misnamed = (name: string): string | undefined =>
-  NAME.test(name) && name.length <= MAX_NAME && ![ROOT, PERSON, ALL].includes(name)
+  NAME.test(name) && name.length <= MAX_NAME && ![ROOT, PERSON, ALL, DECISIONS].includes(name)
     ? undefined
-    : `a member's name is lowercase words joined by hyphens, such as stall-hunter, at most ${MAX_NAME} characters, and not root, person or all`
+    : `a member's name is lowercase words joined by hyphens, such as stall-hunter, at most ${MAX_NAME} characters, and not root, person, all or decisions`
 
 export const find = (roster: Roster, name: string) => roster.members.find((member) => member.name === name)
 export const last = (roster: Roster) => roster.messages.at(-1)?.n ?? 0
