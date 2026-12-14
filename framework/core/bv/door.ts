@@ -43,7 +43,7 @@ export async function main(nameOrRoot: string | RootDefinition, serveOrInit: Ser
   })
 
   try {
-    const session = sessionArgs([...args])
+    const { session } = sessionArgs([...args])
     const state = stateDir({ name }, { id: session })
     const file = registryFile(session)
     const command = process.env.BABAVOSS_COMMAND ?? (name === "baba" ? "baba" : name)

@@ -6,7 +6,7 @@ import { cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, rmS
 import { homedir, tmpdir } from "node:os"
 import { basename, dirname, join, relative, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
-import { BABA_GUIDE, bv, harnessSession, memberIn, resolveSessionId, validateSessionId } from "../framework/core/bv/bv.ts"
+import { BABA_GUIDE, bv, harnessSession, liftAs, memberIn, resolveSessionId, validateSessionId } from "../framework/core/bv/bv.ts"
 import { discoverSkillSurfaces, findProject } from "../framework/core/manifest.ts"
 import { NAME, RESERVED } from "../framework/core/provision.ts"
 import { saidName } from "../framework/core/session.ts"
@@ -32,19 +32,21 @@ const BY_HAND = "by-hand"
 const isExplicitPath = (raw: string): boolean =>
   raw === "." || raw === ".." || raw.startsWith("/") || raw.startsWith("./") || raw.startsWith("../") || raw.startsWith("~/") || raw.includes("/")
 
-/** Extracts `--session ID` from anywhere in `argv` before `-e`, returning the explicit ID and remaining args. */
-function extractSession(argv: string[]): { explicitSession?: string; rest: string[] } {
+/** Extracts `--session ID` from anywhere in `argv` before `-e`, and `--as NAME`, returning them and the remaining args. */
+function extractSession(argv: string[]): { explicitSession?: string; as?: string; rest: string[] } {
   const rest = [...argv]
   const evalIdx = rest.indexOf("-e")
   const sIdx = rest.indexOf("--session")
+  const has = sIdx >= 0 && (evalIdx < 0 || sIdx < evalIdx)
 
-  if (sIdx < 0 || (evalIdx >= 0 && sIdx > evalIdx)) return { rest }
-  if (sIdx + 1 >= rest.length || !rest[sIdx + 1]) refuse("--session requires ID")
+  if (has && (sIdx + 1 >= rest.length || !rest[sIdx + 1])) refuse("--session requires ID")
 
-  const [, id] = rest.splice(sIdx, 2)
+  const id = has ? rest.splice(sIdx, 2)[1] : undefined
 
   try {
-    return { explicitSession: validateSessionId(id!), rest }
+    const as = liftAs(rest)
+
+    return { explicitSession: id === undefined ? undefined : validateSessionId(id), as, rest }
   } catch (error) {
     throw new Refusal(error instanceof Error ? error.message : String(error))
   }
@@ -309,8 +311,9 @@ process.stdout.on("error", (error: NodeJS.ErrnoException) => {
 
 try {
   const argv = process.argv.slice(2)
-  const { explicitSession, rest } = extractSession(argv)
+  const { explicitSession, as, rest } = extractSession(argv)
   const [command, ...args] = rest
+  const asFlags = as === undefined ? [] : ["--as", as]
 
   if (!command || command === "help" || command === "--help" || command === "-h") {
     console.log(BABA_GUIDE)
@@ -330,7 +333,7 @@ try {
     if (!target || args.length > 1) throw new Refusal("usage: baba open <name-or-path> [--session ID]")
 
     const activeSession = resolveStartSession(explicitSession)
-    const sessionFlags = ["--session", activeSession]
+    const sessionFlags = ["--session", activeSession, ...asFlags]
     const { command: cmd } = boardEnv()
     const expanded = target.startsWith("~/") ? join(homedir(), target.slice(2)) : target
     const projectRoot = findProject(process.cwd()).root
@@ -341,7 +344,13 @@ try {
       ? [...sessionFlags, "/", "open_path", `path=${resolve(process.cwd(), expanded)}`]
       : [...sessionFlags, "/", "open", `surface=${target}`]
 
-    const member = explicitSession === undefined ? memberIn(activeSession) : undefined
+    let member: string | undefined
+
+    try {
+      member = explicitSession === undefined ? memberIn(activeSession, process.env, as) : undefined
+    } catch (error) {
+      throw new Refusal(error instanceof Error ? error.message : String(error))
+    }
 
     console.log(`agent: ${saidName(sessionName(activeSession))}`)
     if (member) console.log(`member: ${member}`)
@@ -350,8 +359,12 @@ try {
     const [name, member] = args
 
     if (!name || !member || args.length > 2 || explicitSession !== undefined) throw new Refusal("usage: baba join <session-name> <member-name>")
+    if (as !== undefined && as !== member) {
+      throw new Refusal(`baba join takes the member's name once: --as ${as} is not ${member}; run baba join ${name} ${member}`)
+    }
 
     let own: string | undefined
+    let joined: ReturnType<typeof joinSession>
 
     try {
       own = harnessSession()
@@ -360,28 +373,39 @@ try {
     }
     if (!own) throw new Refusal("baba join is run from an agent's shell: it joins that conversation to another's session")
     try {
-      joinSession(own, name, member)
+      joined = joinSession(own, name, member)
     } catch (error) {
       throw new Refusal(error instanceof Error ? error.message : String(error))
     }
-    console.log(`member: ${member} of ${saidName(name)}: every baba command here now acts on that session's surfaces`)
 
     const { command: cmd } = boardEnv()
 
-    process.exitCode = await bv(["/"], "baba", cmd)
+    if (joined === "ended" || joined === "unshared") {
+      const said = joined === "ended" ? "this conversation is no longer shared" : "nothing in this conversation is shared, and nothing changed"
+
+      console.log(`root of ${saidName(name)}: ${said}; its baba commands act as root`)
+      process.exitCode = await bv(["/"], "baba", cmd)
+    } else {
+      const shared = joined.session === own
+
+      console.log(`member: ${member} of ${saidName(name)}: every baba command here now acts on that session's surfaces`)
+      if (shared) console.log(`this conversation is shared: pass --as ${member} on every baba command`)
+      process.exitCode = await bv(shared ? ["/", "--as", member] : ["/"], "baba", cmd)
+    }
   } else if (command === "start") {
     const activeSession = resolveStartSession(explicitSession)
 
-    // The runtime's entry names the page as the board commands do: Bun.spawnSync passes only what `env` gives it.
+    // The runtime's entry names the page as the board commands do: Bun.spawnSync passes only what `env` gives it, and `--as`
+    // with it, so that its board read in a shared conversation names who runs it.
     boardEnv()
     process.exitCode =
-      Bun.spawnSync([process.execPath, ROOT, "--session", activeSession, ...args], {
+      Bun.spawnSync([process.execPath, ROOT, "--session", activeSession, ...asFlags, ...args], {
         stdio: ["inherit", "inherit", "inherit"],
         env: process.env,
       }).exitCode ?? 1
   } else if (isBoard(command)) {
     const { command: cmd } = boardEnv()
-    const boardArgs = explicitSession !== undefined ? ["--session", explicitSession, ...rest] : rest
+    const boardArgs = [...(explicitSession !== undefined ? ["--session", explicitSession] : []), ...asFlags, ...rest]
 
     process.exitCode = await bv(boardArgs, "baba", cmd)
   } else {

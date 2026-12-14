@@ -87,3 +87,79 @@ test("a member's change below a skill surface's tab reaches root's next read by 
     rmSync(home, { recursive: true, force: true })
   }
 }, 90_000)
+
+test("root and two members share one conversation: each names itself with --as, one that names nobody is refused and writes nothing", () => {
+  const repo = realpathSync(mkdtempSync(join(tmpdir(), "baba-shared-repo-")))
+  const home = realpathSync(mkdtempSync(join(tmpdir(), "baba-shared-home-")))
+  const env = { ...process.env, HOME: home, BABAVOSS_HOME: join(home, ".baba"), BABAVOSS_PORT: "0", CLAUDE_CODE_SESSION_ID: "shared-conversation", CODEX_THREAD_ID: "", ANTIGRAVITY_CONVERSATION_ID: "" }
+  const baba = (args: string[]) => spawnSync(process.execPath, [join(checkout, "bin/baba.ts"), ...args], { cwd: repo, encoding: "utf8", env })
+
+  try {
+    expect(baba(["new", "brief-board", "--from", `file:${checkout}`]).status).toBe(0)
+    writeFileSync(join(repo, ".agents/skills/brief-board/surface/src/surface.ts"), SURFACE)
+
+    const opened = baba(["open", "brief-board"])
+
+    expect(opened.status, opened.stderr).toBe(0)
+
+    const name = /^agent: (.+)$/m.exec(opened.stdout)![1]!.toLowerCase().replace(/ /g, "-")
+
+    // Root passes --as root from its first command, before any member has joined; nothing is shared yet to end.
+    expect(baba(["/brief-board/detail", "--as", "root"]).status).toBe(0)
+    expect(baba(["join", name, "root"]).stdout).toContain("nothing in this conversation is shared, and nothing changed")
+
+    // join takes --as where it is the member's own name, and refuses another, saying why.
+    const alpha = baba(["join", name, "alpha", "--as", "alpha"])
+
+    expect(alpha.status, alpha.stderr).toBe(0)
+    expect(alpha.stdout).toContain("pass --as alpha on every baba command")
+    expect(baba(["join", name, "beta", "--as", "alpha"]).stderr).toContain("--as alpha is not beta")
+    expect(baba(["join", name, "beta"]).status).toBe(0)
+
+    // --as=NAME, and --as after a program, name who runs it; --as twice is refused for that.
+    expect(baba(["--as=beta", "/brief-board/detail"]).status).toBe(0)
+    expect(baba(["-e", "print(1)", "--as", "alpha"]).status).toBe(0)
+    expect(baba(["/brief-board/detail", "--as", "alpha", "--as", "beta"]).stderr).toContain("--as is given twice")
+
+    // Each holds the detail as seen, under its own name.
+    for (const who of ["root", "alpha", "beta"]) expect(baba(["/brief-board/detail", "--as", who]).stdout).toContain('text: "initial"')
+
+    const edited = baba(["--as", "alpha", "/brief-board/detail", "edit", "text=from alpha"])
+
+    expect(edited.status, edited.stderr).toBe(0)
+    expect(baba(["/brief-board/detail", "--as", "beta"]).stdout).toContain("changed by alpha:")
+    expect(baba(["/brief-board/detail", "--as", "root"]).stdout).toContain("changed by alpha:")
+
+    // A command that names nobody is refused, and writes nothing.
+    const unnamed = baba(["/brief-board/detail", "edit", "text=from nobody"])
+
+    expect(unnamed.status).not.toBe(0)
+    expect(unnamed.stderr).toContain("this conversation is shared")
+    expect(baba(["/brief-board/detail", "--as", "beta"]).stdout).not.toContain("from nobody")
+
+    // baba start passes --as on to the runtime it starts, whose own board read then names who runs it.
+    const started = baba(["start", "--as", "root"])
+
+    expect(started.status, started.stderr).toBe(0)
+    expect(started.stderr).not.toContain("this conversation is shared")
+
+    // --as root is root: a member is told root changed it.
+    expect(baba(["/brief-board/detail", "edit", "text=from root", "--as", "root"]).status).toBe(0)
+    expect(baba(["/brief-board/detail", "--as", "beta"]).stdout).toContain("changed by root:")
+
+    // Root ends sharing by joining its own session as root; a late member is then told to stop, never that it is root.
+    expect(baba(["join", name, "root", "--as", "root"]).stdout).toContain("this conversation is no longer shared")
+    expect(baba(["/brief-board/detail"]).status).toBe(0)
+    expect(baba(["/brief-board/detail", "--as", "root"]).status).toBe(0)
+
+    const late = baba(["/brief-board/detail", "--as", "alpha"])
+
+    expect(late.status).not.toBe(0)
+    expect(late.stderr).toContain("root has ended sharing and your work here is over: stop and report")
+    expect(late.stderr).not.toContain("you are this session's root")
+  } finally {
+    baba(["sleep"])
+    rmSync(repo, { recursive: true, force: true })
+    rmSync(home, { recursive: true, force: true })
+  }
+}, 90_000)

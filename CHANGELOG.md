@@ -17,6 +17,7 @@ Release notes for `babavoss`, newest first. Pre-v1 releases are tagged `vX.Y.Z` 
 ### Members of a session
 
 - **`baba join <session-name> <member-name>`:** Another agent's conversation takes its place in a session, by its own command. From then on every `baba` command in that conversation acts on the session's surfaces under the member's name. Each member keeps its own reads, and another member's change shows as `changed by <member>:`; the session's own agent is `root`.
+- **`--as NAME`: members that share root's conversation.** Where a harness gives subagents their root's conversation (Claude Code's `Agent`), a member joins that conversation's own session, and the conversation is then shared: each `baba` command names who runs it with `--as NAME`, root's `--as root`, and one that names nobody is refused and writes nothing. A shared conversation joins no other session; root ends sharing with `baba join <own-session-name> root`.
 
 ### `baba service`
 

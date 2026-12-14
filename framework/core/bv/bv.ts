@@ -7,7 +7,7 @@ import { spawnSync } from "node:child_process"
 import { randomUUID } from "node:crypto"
 import { setTimeout as sleep } from "node:timers/promises"
 import { ensureFront, pageAt } from "../runtime/front.ts"
-import { joinedOf } from "../state/names.ts"
+import { joinedOf, SESSION_NAME } from "../state/names.ts"
 import {
   ACTOR_HEADER,
   CALL_ID_HEADER,
@@ -66,8 +66,12 @@ export function resolveSessionId(explicit?: string, env: NodeJS.ProcessEnv = pro
   return own && (joinedOf(own, env)?.session ?? own)
 }
 
-/** The member this conversation is in `session`, where it joined it; undefined for the session's own conversation. */
-export function memberIn(session: string, env: NodeJS.ProcessEnv = process.env): string | undefined {
+/**
+ * The member this conversation is in `session`, where it joined it; undefined for the session's own conversation. Where the
+ * conversation is shared (it joined its own session), `as` names who runs the command: required, `root` for root. Elsewhere
+ * `--as root` is taken where the caller is root, and every other `--as` is refused: no refusal tells a member it is root.
+ */
+export function memberIn(session: string, env: NodeJS.ProcessEnv = process.env, as?: string): string | undefined {
   // Where two harnesses name the conversation, --session chose the session and no join can be told apart.
   const own = (() => {
     try {
@@ -77,8 +81,31 @@ export function memberIn(session: string, env: NodeJS.ProcessEnv = process.env):
     }
   })()
   const joined = own ? joinedOf(own, env) : undefined
+  const member = joined?.session === session ? joined.member : undefined
 
-  return joined?.session === session ? joined.member : undefined
+  if (!own || joined?.session !== own || session !== own) {
+    if (as === undefined) return member
+    if (member) throw new SyntaxError(`this conversation joined its session as ${member} and is not shared: its commands run as ${member} without --as`)
+    if (as === "root") return undefined
+    if (own && joined?.session === own) {
+      throw new SyntaxError(`--as ${as} names a member where this conversation is shared, its own session: --session ${session} is another, where it is no member`)
+    }
+
+    throw new SyntaxError(
+      `--as ${as} names a member of a shared conversation, and this one is not shared: if root started you as ${as}, join first (baba join SESSION ${as}); ` +
+        "if you had joined, root has ended sharing and your work here is over: stop and report. Never run the command without --as: it would write as root",
+    )
+  }
+  if (as === undefined) {
+    throw new SyntaxError(
+      "this conversation is shared: a member passes --as and the name it joined with (baba join SESSION NAME); " +
+        "only the agent the person talks to, the one that started you, is root, and it passes --as root",
+    )
+  }
+  if (as === "root") return undefined
+  if (!SESSION_NAME.test(as)) throw new SyntaxError("--as takes a member's name: lowercase words joined by hyphens, or root")
+
+  return as
 }
 
 /** The harness's own conversation, from its env vars; throwing where two harnesses name one. */
@@ -95,18 +122,43 @@ export function harnessSession(env: NodeJS.ProcessEnv = process.env): string | u
   return present[0] ? validateSessionId(present[0][1]) : undefined
 }
 
-export function sessionArgs(args: string[]) {
+/**
+ * Lifts `--as NAME` or `--as=NAME` from `args`: anywhere but the program after `-e`, and after the program only as the last
+ * word, where nothing can be the program's own. Refuses it given twice.
+ */
+export function liftAs(args: string[]): string | undefined {
+  const isAs = (arg: string) => arg === "--as" || arg.startsWith("--as=")
+  const program = () => (args.includes("-e") ? args.indexOf("-e") + 1 : -1)
+  const at = args.findIndex((arg, i) => i !== program() && isAs(arg))
+
+  if (at < 0) return undefined
+
+  const inline = args[at] !== "--as"
+  const width = inline ? 1 : 2
+  const value = inline ? args[at]!.slice("--as=".length) : args[at + 1]
+
+  if (program() >= 0 && at > program() && at + width !== args.length) throw new SyntaxError("--as goes before -e: baba --as NAME -e - <<'EOF'")
+  if (!value) throw new SyntaxError("--as requires NAME")
+  args.splice(at, width)
+  if (args.some((arg, i) => i !== program() && isAs(arg))) throw new SyntaxError("--as is given twice: pass it once, with the name that runs the command")
+
+  return value
+}
+
+/** Lifts `--session ID` from anywhere before `-e`, and `--as NAME`: the session the command acts on, and who runs it there. */
+export function sessionArgs(args: string[]): { session: string; as?: string } {
   const evalAt = args.indexOf("-e")
   const at = args.indexOf("--session")
   const explicit = at < 0 || (evalAt >= 0 && at > evalAt) ? undefined : args.splice(at, 2)[1]
 
   if (at >= 0 && (evalAt < 0 || at < evalAt) && !explicit) throw new SyntaxError("--session requires ID")
 
+  const as = liftAs(args)
   const session = resolveSessionId(explicit)
 
   if (!session) throw new SyntaxError("run this from an agent's shell or pass --session ID")
 
-  return session
+  return { session, as }
 }
 
 /** A call's value that names a file: @ and a path, absolute, relative or from home. Text that begins so is given with @-. */
@@ -256,6 +308,7 @@ Session board:
   baba follow INSTANCE [SECONDS]                 wait until a draining instance finishes restarting
   baba [PATH] -e - <<'EOF'                       run a JS/TS program from stdin (or -e CODE for a one-liner)
   baba --session ID ...                          target an explicit session ID (works in any flag position)
+  baba --as NAME ...                             in a conversation shared by members, say who runs the command (root: --as root)
   baba --version | -v                            print the babavoss version
   baba --help | -h | help                        print this guide
 
@@ -275,8 +328,8 @@ export async function bv(argv: string[], selected?: string, command = "baba"): P
       return 0
     }
 
-    const session = sessionArgs(args)
-    const member = memberIn(session)
+    const { session, as } = sessionArgs(args)
+    const member = memberIn(session, process.env, as)
     const file = registryFile(session)
     const roots = load<Record<string, OpenRoot>>(file) ?? {}
     const names = Object.keys(roots)

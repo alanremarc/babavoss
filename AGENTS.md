@@ -28,7 +28,7 @@ Use the `canvas` skill to show diagrams and explanations as spatial boards (`*.c
 
 ```text
 package.json                      the package babavoss, exporting SDK entries (./core, ./kit, ./ui, ./styles.css) and `baba`/`babavoss` bin
-bin/baba.ts                       the evergreen CLI: skill, add <name-or-repo>, new NAME [--global], open <name-or-path>, join <session-name> <member-name>, start, service [remove], --help, --version, and board commands (/, --gen, wait, sleep, restart, follow, -e)
+bin/baba.ts                       the evergreen CLI: skill, add <name-or-repo>, new NAME [--global], open <name-or-path>, join <session-name> <member-name>, start, service [remove], --help, --version, and board commands (/, --gen, --as, wait, sleep, restart, follow, -e)
 framework/core/                   pure Surface SDK (index.ts, surface/, session.ts) + internal Host runtime primitives (runtime/, state/, manifest.ts, bv/, present/, provision.ts, root.ts, update.ts)
 framework/kit/                    2-layer layout namespaces (Frame, Sidebar, Content, Header, Toolbar), shadcn primitives, usePref, useInspector, and theme tokens (styles.css); imports no host or ui
 framework/ui/                     pure Surface Page SDK (mountSurface, TabProvider, useTab, useLive, useShell, useConventions, matchRoute, door client, bridge); decoupled from host chrome

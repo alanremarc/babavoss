@@ -1,5 +1,6 @@
 // A conversation that joins another's session: its commands act on that session's board under its own name, and what it
 // has seen is kept apart from root's, so each is told the other's changes by name.
+import { join } from "node:path"
 import { afterEach, expect, it } from "bun:test"
 import { joinSession, joinedOf, sessionName } from "../../framework/core/state/names.ts"
 import { cleanup, setup } from "../support/word.ts"
@@ -46,7 +47,7 @@ it("a member joins root's session by its name, and each is told the other's chan
   expect(memberRead.out).not.toContain("changed by start-builder")
 })
 
-it("refuses a name no session has, its own session, and a member called root", () => {
+it("refuses a name no session has, and a member called root", () => {
   const s = setup()
 
   s.open()
@@ -54,6 +55,30 @@ it("refuses a name no session has, its own session, and a member called root", (
   const name = sessionName("S", s.env)
 
   expect(() => joinSession("M", "no-such-name", "builder", s.env)).toThrow("no session is named no-such-name")
-  expect(() => joinSession("S", name, "builder", s.env)).toThrow("this conversation's own session")
   expect(() => joinSession("M", name, "root", s.env)).toThrow("not root")
+})
+
+it("four processes that join at once all succeed, and a reader never finds the join missing or half written", async () => {
+  const s = setup()
+
+  s.open()
+
+  const name = sessionName("S", s.env)
+  const names = join(import.meta.dir, "../../framework/core/state/names.ts")
+  const program = `import { joinSession } from ${JSON.stringify(names)}; for (let i = 0; i < 40; i++) joinSession("S", ${JSON.stringify(name)}, "m" + process.argv[1])`
+
+  joinSession("S", name, "first", s.env)
+
+  const joins = [1, 2, 3, 4].map((n) => Bun.spawn([process.execPath, "-e", program, String(n)], { env: s.env, stdout: "pipe", stderr: "pipe" }))
+  let reads = 0
+  let missing = 0
+
+  while (joins.some((child) => child.exitCode === null)) {
+    reads++
+    if (joinedOf("S", s.env)?.session !== "S") missing++
+    await Bun.sleep(0)
+  }
+  for (const child of joins) expect(await child.exited, await new Response(child.stderr).text()).toBe(0)
+  expect(reads).toBeGreaterThan(0)
+  expect(missing).toBe(0)
 })

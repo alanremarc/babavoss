@@ -46,6 +46,7 @@ baba /NAME                                      # read a tab (prepends that tab'
 baba /NAME/items/3                              # read a sub-route or row detail
 baba /NAME ACTION arg=value                     # call an action directly (succeeds and prepends recent person/surface diffs)
 baba --gen N /NAME ACTION arg=value             # guarded call: refuses (409 + diff + fresh view) if tab changed since gen N
+baba --as NAME /NAME ...                        # in a conversation shared by members: say who runs it (root: --as root)
 baba / show at=/NAME/items/3                    # bring a tab/route to front for a result or decision
 baba wait 60                                    # wait for person/surface changes, then print net diff
 baba restart                                    # restart runtime when `/` says code changed on disk
