@@ -4,7 +4,7 @@ import { setTimeout as sleep } from "node:timers/promises"
 import { describe, expect, it } from "bun:test"
 import { action, run, story, surface, view, type Ports, type Saved, type Update } from "../../framework/core/index.ts"
 import { RESERVED } from "../../framework/core/provision.ts"
-import { addressed, EMPTY, PATHS, patterned, shell, whole, within } from "../../framework/host/src/surface.ts"
+import { addressed, EMPTY, PATHS, patterned, shell, whole, within } from "../../framework/tribe/src/surface.ts"
 import { own } from "../../framework/ui/tab.tsx"
 
 type Model = { title: string; n: number; busy?: boolean }

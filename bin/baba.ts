@@ -12,8 +12,8 @@ import { NAME, RESERVED } from "../framework/core/provision.ts"
 import { saidName } from "../framework/core/session.ts"
 import { joinSession, sessionName } from "../framework/core/state/names.ts"
 import { REPOSITORY, VERSION } from "../framework/core/update.ts"
-import { createCleanSurface } from "../framework/host/src/scaffold.ts"
-import { installService, removeService } from "../framework/host/src/unit.ts"
+import { createCleanSurface } from "../framework/tribe/src/scaffold.ts"
+import { installService, removeService } from "../framework/tribe/src/unit.ts"
 
 const BOARD_VERBS = new Set(["wait", "sleep", "close", "restart", "follow"])
 const isBoard = (arg: string | undefined) => arg !== undefined && (arg.startsWith("/") || arg === "-e" || arg === "--gen" || BOARD_VERBS.has(arg))
@@ -24,8 +24,8 @@ const refuse = (message: string): never => {
   throw new Refusal(message)
 }
 
-const ROOT = fileURLToPath(new URL("../framework/host/scripts/open.ts", import.meta.url))
-const FRONT = fileURLToPath(new URL("../framework/host/scripts/front.ts", import.meta.url))
+const ROOT = fileURLToPath(new URL("../framework/tribe/scripts/open.ts", import.meta.url))
+const FRONT = fileURLToPath(new URL("../framework/tribe/scripts/front.ts", import.meta.url))
 const BUNDLED_SKILL = fileURLToPath(new URL("../skill", import.meta.url))
 const BY_HAND = "by-hand"
 

@@ -28,7 +28,7 @@ test("with a front door up, baba start prints the front door's address, and the 
   const baba = (args: string[]) => {
     return spawnSync(process.execPath, [join(checkout, "bin/baba.ts"), "--session", session, ...args], { cwd: root, encoding: "utf8", env })
   }
-  const door = spawn(process.execPath, [join(checkout, "framework/host/scripts/front.ts")], { env, stdio: "ignore" })
+  const door = spawn(process.execPath, [join(checkout, "framework/tribe/scripts/front.ts")], { env, stdio: "ignore" })
 
   try {
     await poll(() => existsSync(frontFile(env))).toBe(true)
@@ -71,7 +71,7 @@ test("baba start whose reader stops after the first line, as `| head -1` does, e
   const baba = (args: string[]) => {
     return spawnSync(process.execPath, [join(checkout, "bin/baba.ts"), "--session", session, ...args], { cwd: root, encoding: "utf8", env })
   }
-  const door = spawn(process.execPath, [join(checkout, "framework/host/scripts/front.ts")], { env, stdio: "ignore" })
+  const door = spawn(process.execPath, [join(checkout, "framework/tribe/scripts/front.ts")], { env, stdio: "ignore" })
 
   try {
     await poll(() => existsSync(frontFile(env))).toBe(true)

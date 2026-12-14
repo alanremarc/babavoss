@@ -2,8 +2,8 @@
 // once however many read it, a seed taken as known, a change read again in place where it is watched and stale elsewhere,
 // a failed read keeping its view; what a page is shown while its path moves; and when the stream's state is said.
 import { describe, expect, it } from "bun:test"
-import { bootPaths } from "../../framework/host/src/boot.ts"
-import { said } from "../../framework/host/ui/connection.tsx"
+import { bootPaths } from "../../framework/tribe/src/boot.ts"
+import { said } from "../../framework/tribe/ui/connection.tsx"
 import { parseBoot } from "../../framework/ui/boot.ts"
 import { cachesBy, liveCache, shownOf } from "../../framework/ui/live.ts"
 

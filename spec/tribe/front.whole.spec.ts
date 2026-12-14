@@ -13,12 +13,12 @@ import { FRONT_HEADER, REPLACED_EXIT, findFront, frontFile, type Front } from ".
 import { alive } from "../../framework/core/runtime/service.ts"
 import { FRONT_ROUTE, PROOF_META, PROOF_PATH, offeredName } from "../../framework/core/session.ts"
 import { FIRST_PORT, LAST_PORT, drawPort, portOf } from "../../framework/core/state/ports.ts"
-import { CLEAR, pageKey, proof, startFront } from "../../framework/host/src/front.ts"
+import { CLEAR, pageKey, proof, startFront } from "../../framework/tribe/src/front.ts"
 import { VERSION } from "../../framework/core/update.ts"
 import { poll } from "../support/poll.ts"
 
 const checkout = fileURLToPath(new URL("../..", import.meta.url))
-const entry = join(checkout, "framework/host/scripts/front.ts")
+const entry = join(checkout, "framework/tribe/scripts/front.ts")
 const NAVIGATION = { accept: "text/html", "sec-fetch-mode": "navigate", "sec-fetch-dest": "document", "sec-fetch-site": "none" }
 
 /** A home of the spec's own, whose front door takes any free port. */

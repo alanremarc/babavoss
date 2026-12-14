@@ -4,8 +4,8 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, 
 import { homedir, tmpdir } from "node:os"
 import { join } from "node:path"
 import { adoptHome } from "../../../framework/core/provision.ts"
-import { DEFAULTS } from "../../../framework/host/settings/src/settings.ts"
-import { readSettings, settingsFile, writeSettings } from "../../../framework/host/settings/src/store.ts"
+import { DEFAULTS } from "../../../framework/tribe/settings/src/settings.ts"
+import { readSettings, settingsFile, writeSettings } from "../../../framework/tribe/settings/src/store.ts"
 
 const dirs: string[] = []
 const fresh = () => {

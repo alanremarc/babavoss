@@ -5,8 +5,8 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { describe, expect, it } from "bun:test"
 import { action, run, surface, view, type Update } from "../../framework/core/index.ts"
-import { shellKeep } from "../../framework/host/src/keep.ts"
-import { shell } from "../../framework/host/src/surface.ts"
+import { shellKeep } from "../../framework/tribe/src/keep.ts"
+import { shell } from "../../framework/tribe/src/surface.ts"
 
 type Model = { n: number; note?: string }
 

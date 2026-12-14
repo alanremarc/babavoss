@@ -5,8 +5,8 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { createServer } from "node:http"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { mainWorktree, patchPrefs, projectPrefsFile, readPrefs } from "../../framework/host/src/prefs.ts"
-import { shellUi, withSettings } from "../../framework/host/src/hosting.ts"
+import { mainWorktree, patchPrefs, projectPrefsFile, readPrefs } from "../../framework/tribe/src/prefs.ts"
+import { shellUi, withSettings } from "../../framework/tribe/src/hosting.ts"
 
 const dirs: string[] = []
 const temp = (prefix: string) => {

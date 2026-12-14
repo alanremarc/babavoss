@@ -3,7 +3,7 @@
 import { setTimeout as sleep } from "node:timers/promises"
 import { action, surface, view, type Update } from "babavoss/core"
 import { defineRoot } from "../../../../framework/core/root.ts"
-import { shellUi } from "../../../../framework/host/src/hosting.ts"
+import { shellUi } from "../../../../framework/tribe/src/hosting.ts"
 
 type Note = { text: string; due?: "pending" | "due" }
 type Model = { items: Note[] }

@@ -4,8 +4,8 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync,
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { run, surface, view, type AnySurface, type Ports, type Saved } from "../../framework/core/index.ts"
-import { createCleanSurface, validateSurfaceName } from "../../framework/host/src/scaffold.ts"
-import { shell } from "../../framework/host/src/surface.ts"
+import { createCleanSurface, validateSurfaceName } from "../../framework/tribe/src/scaffold.ts"
+import { shell } from "../../framework/tribe/src/surface.ts"
 
 const dirs: string[] = []
 const makeDir = (prefix: string) => {

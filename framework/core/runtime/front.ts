@@ -1,4 +1,4 @@
-// What a client needs of the front door (host/src/front.ts): the one resident process a machine through which the person
+// What a client needs of the front door (tribe/src/front.ts): the one resident process a machine through which the person
 // reaches every session, at a port of each session's own. Here: the port it lists the sessions at, the file it names
 // itself in, how a command finds it or starts it where none runs, how it asks for a session's port, and a page's address.
 import { closeSync, mkdirSync, openSync, readFileSync, realpathSync } from "node:fs"

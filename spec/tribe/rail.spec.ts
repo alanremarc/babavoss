@@ -1,6 +1,6 @@
 // The top tab rail: open order, close successor, arrow/Home/End navigation, tab marks, and fixed shortcuts.
 import { describe, expect, it } from "bun:test"
-import { arranged, cycled, dragged, markOf, moved, openOrder, savedOrder, standing, stepOf, successor } from "../../framework/host/ui/rail.ts"
+import { arranged, cycled, dragged, markOf, moved, openOrder, savedOrder, standing, stepOf, successor } from "../../framework/tribe/ui/rail.ts"
 import { ALLOW_SHORTCUTS_MARK, commandOf, yields, type Focused } from "../../framework/ui/shortcuts.ts"
 
 const tab = (n: number) => ({ at: `/tabs/${n}`, n })

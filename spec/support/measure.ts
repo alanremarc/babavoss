@@ -25,7 +25,7 @@ import { diff, offers, tell, whole } from "../../framework/core/present/present.
 import { startRuntime } from "../../framework/core/runtime/runtime.ts"
 import { ACTOR_HEADER, endpointFile, SERVICE_HEADER, type Endpoint } from "../../framework/core/runtime/service.ts"
 import { readJsonFile } from "../../framework/core/state/json-file.ts"
-import { shell } from "../../framework/host/src/surface.ts"
+import { shell } from "../../framework/tribe/src/surface.ts"
 
 const COMMAND = ".baba/node_modules/.bin/baba"
 const HOW =

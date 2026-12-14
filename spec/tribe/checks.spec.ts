@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it } from "bun:test"
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { buildChecksNarrative, findSurfaceSpecs, parseJunitXml, runSurfaceChecks } from "../../framework/host/src/checks.ts"
+import { buildChecksNarrative, findSurfaceSpecs, parseJunitXml, runSurfaceChecks } from "../../framework/tribe/src/checks.ts"
 
 const dirs: string[] = []
 const makeDir = (prefix: string) => {

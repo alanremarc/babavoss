@@ -1,6 +1,6 @@
 // Where the page stands, and what it does when the agent points: it goes there, unless the person is in the middle of something.
 import { describe, expect, it } from "bun:test"
-import { arrival, placeOf, pointedSince, QUIET_MS, typingIn } from "../../framework/host/ui/pointing.ts"
+import { arrival, placeOf, pointedSince, QUIET_MS, typingIn } from "../../framework/tribe/ui/pointing.ts"
 
 describe("pointing", () => {
   it("reads a place from a path: a tab by its number or its surface's name and the route within it, else home", () => {

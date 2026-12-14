@@ -50,7 +50,7 @@ front door One resident process per machine, on loopback only. Lists every sessi
            and `baba` says so; old links then reach that process. Holds no surface state. Kept up by the
            person's service manager once `baba service` installs it; otherwise started by the first `baba`
            command. The agent never goes through it.
-tribe      The shell: the evergreen `baba` CLI (`bin/baba.ts`) and Direct Session Tab Server (`framework/host/`) over
+tribe      The shell: the evergreen `baba` CLI (`bin/baba.ts`) and Direct Session Tab Server (`framework/tribe/`) over
            `Supervisor`: discovers skill surfaces, supervises each surface process, reverse-proxies HTTP/SSE/UI
            on one loopback port, tracks per-tab generations, and computes per-route pull-based diffs.
 sdk        The pure surface libraries exported by `babavoss` (`babavoss/core`, `babavoss/kit`, `babavoss/ui`,

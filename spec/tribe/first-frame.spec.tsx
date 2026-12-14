@@ -18,7 +18,7 @@ Object.assign(globalThis, {
   document: { getElementById: (id: string) => (id === BOOT_ID ? { textContent: JSON.stringify(served) } : null), querySelector: () => null },
 })
 
-const { Shell } = await import("../../framework/host/ui/shell.tsx")
+const { Shell } = await import("../../framework/tribe/ui/shell.tsx")
 
 describe("a refresh's first frame", () => {
   it("renders the top rail with open tabs and mounts the active tab's iframe", () => {

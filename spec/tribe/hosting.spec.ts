@@ -6,9 +6,9 @@ import type { IncomingMessage, Server, ServerResponse } from "node:http"
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
 import { afterEach, beforeEach, describe, expect, it } from "bun:test"
-import { BUILT, shellUi, buildUi, withSettings } from "../../framework/host/src/hosting.ts"
-import { readSettings, writeSettings } from "../../framework/host/settings/src/store.ts"
-import { DEFAULTS } from "../../framework/host/settings/src/settings.ts"
+import { BUILT, shellUi, buildUi, withSettings } from "../../framework/tribe/src/hosting.ts"
+import { readSettings, writeSettings } from "../../framework/tribe/settings/src/store.ts"
+import { DEFAULTS } from "../../framework/tribe/settings/src/settings.ts"
 import { copyNotes } from "../support/notes.ts"
 
 const dirs: string[] = []

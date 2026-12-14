@@ -3,7 +3,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { afterEach, expect, it } from "bun:test"
-import { LABEL, UNIT, installService, removeService, unitOf } from "../../framework/host/src/unit.ts"
+import { LABEL, UNIT, installService, removeService, unitOf } from "../../framework/tribe/src/unit.ts"
 
 const made: string[] = []
 const temporary = () => {

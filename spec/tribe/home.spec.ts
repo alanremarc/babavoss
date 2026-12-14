@@ -1,8 +1,8 @@
 // Home launcher helpers: path routing to HOME, kebab-case display names, tab grouping, filtering, and keyboard stepping.
 import { describe, expect, it } from "bun:test"
 import { agentNameOf } from "../../framework/core/session.ts"
-import { filterIcons, iconsOf, named, openOf, stepEnabled } from "../../framework/host/ui/home.ts"
-import { HOME, placeOf } from "../../framework/host/ui/pointing.ts"
+import { filterIcons, iconsOf, named, openOf, stepEnabled } from "../../framework/tribe/ui/home.ts"
+import { HOME, placeOf } from "../../framework/tribe/ui/pointing.ts"
 
 describe("home", () => {
   it("is the page at /, and where no tab is", () => {

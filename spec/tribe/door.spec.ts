@@ -10,7 +10,7 @@ import { defineRoot } from "../../framework/core/root.ts"
 import { startRuntime } from "../../framework/core/runtime/runtime.ts"
 import { ACTOR_HEADER, endpointFile, PROBE_HEADER, SERVICE_HEADER, STALE_HEADER, type Endpoint } from "../../framework/core/runtime/service.ts"
 import { readJsonFile } from "../../framework/core/state/json-file.ts"
-import { shell } from "../../framework/host/src/surface.ts"
+import { shell } from "../../framework/tribe/src/surface.ts"
 
 type Model = { n: number; note: string }
 

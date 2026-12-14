@@ -2,8 +2,8 @@
 // its address; and where the front door sends a request by its port and path.
 import { expect, it } from "bun:test"
 import { FRONT_ROUTE } from "../../framework/core/session.ts"
-import { opens, routed } from "../../framework/host/src/front.ts"
-import { OLD_MS, addressOf, ago, matching, ordered, type SessionRow } from "../../framework/host/ui/sessions.ts"
+import { opens, routed } from "../../framework/tribe/src/front.ts"
+import { OLD_MS, addressOf, ago, matching, ordered, type SessionRow } from "../../framework/tribe/ui/sessions.ts"
 
 const NOW = 1_800_000_000_000
 const row = (name: string, over: Partial<SessionRow> = {}): SessionRow => ({ name, said: name, awake: false, active: NOW, ...over })

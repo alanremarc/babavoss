@@ -1,6 +1,6 @@
 // The person's settings as values, read tolerantly from `~/.baba/settings.json`.
 import { describe, expect, it } from "bun:test"
-import { appearanceOf, DEFAULTS, nameOf, numbersOf, preferencesOf, resolveMode, settingsOf } from "../../../framework/host/settings/src/settings.ts"
+import { appearanceOf, DEFAULTS, nameOf, numbersOf, preferencesOf, resolveMode, settingsOf } from "../../../framework/tribe/settings/src/settings.ts"
 
 describe("the settings a file keeps", () => {
   it("are the defaults where it keeps nothing, or nothing that can be read", () => {
