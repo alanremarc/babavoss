@@ -52,3 +52,47 @@ test("with a front door up, baba start prints the front door's address, and the 
     rmSync(root, { recursive: true, force: true })
   }
 }, 60_000)
+
+test("baba start whose reader stops after the first line, as `| head -1` does, exits 0 and prints no stack trace", async () => {
+  const root = realpathSync(mkdtempSync(join(tmpdir(), "baba-start-pipe-")))
+  const env: NodeJS.ProcessEnv = {
+    ...process.env,
+    HOME: root,
+    BABAVOSS_HOME: join(root, ".baba"),
+    BABAVOSS_PORT: "0",
+    BABAVOSS_DEV: "0",
+    CLAUDE_CODE_SESSION_ID: "",
+    CODEX_THREAD_ID: "",
+    ANTIGRAVITY_CONVERSATION_ID: "",
+  }
+  const session = "start-pipe"
+  const baba = (args: string[]) => {
+    return spawnSync(process.execPath, [join(checkout, "bin/baba.ts"), "--session", session, ...args], { cwd: root, encoding: "utf8", env })
+  }
+  const door = spawn(process.execPath, [join(checkout, "framework/host/scripts/front.ts")], { env, stdio: "ignore" })
+
+  try {
+    await poll(() => existsSync(frontFile(env))).toBe(true)
+
+    const started = spawn(process.execPath, [join(checkout, "bin/baba.ts"), "--session", session, "start"], { cwd: root, env, stdio: ["ignore", "pipe", "pipe"] })
+    let first = ""
+    let stderr = ""
+
+    started.stderr.on("data", (chunk: Buffer) => (stderr += chunk.toString()))
+    started.stdout.on("data", (chunk: Buffer) => {
+      first += chunk.toString()
+      if (first.includes("\n")) started.stdout.destroy()
+    })
+
+    const code = await new Promise<number | null>((done) => started.on("exit", done))
+
+    expect(first.split("\n")[0]).toStartWith("page: ")
+    expect(stderr).not.toContain("EPIPE")
+    expect(stderr).not.toContain("    at ")
+    expect(code, stderr).toBe(0)
+  } finally {
+    baba(["sleep"])
+    door.kill("SIGTERM")
+    rmSync(root, { recursive: true, force: true })
+  }
+}, 60_000)

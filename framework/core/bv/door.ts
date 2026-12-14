@@ -36,6 +36,12 @@ export async function main(nameOrRoot: string | RootDefinition, serveOrInit: Ser
     return
   }
 
+  // A reader that stops early, as `| head -1` does, has had all it asked for: end quietly, as bin/baba.ts does.
+  process.stdout.on("error", (error: NodeJS.ErrnoException) => {
+    if (error.code === "EPIPE") process.exit(0)
+    throw error
+  })
+
   try {
     const session = sessionArgs([...args])
     const state = stateDir({ name }, { id: session })
