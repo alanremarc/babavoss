@@ -1,6 +1,6 @@
 # Baba Voss
 
-A TypeScript framework that gives Agent Skills live, stateful UI surfaces. A surface is a tool an agent works with for a person: what is true now and what can be done now, read and acted on through `baba`, and a live browser tab where the person watches and steers over the same state. Each UI-capable skill bundles a standalone `surface/` Bun package beside its `SKILL.md`. `babavoss` is one package with two halves: the evergreen **Host** (`bin/baba.ts` + `framework/host/`) and the **SDK** (`babavoss/core`, `babavoss/kit`, `babavoss/ui`, `babavoss/styles.css`). The person can open any discovered skill surface via the `+` launcher (shown as unacknowledged until the agent runs `baba open <name>`), and skills require the agent to run `baba open <name>` to open and acknowledge the shared surface; all runtime state lives under `~/.baba/` so repositories stay git-clean.
+A TypeScript framework that gives Agent Skills live, stateful UI surfaces. A surface is a tool an agent works with for a person: what is true now and what can be done now, read and acted on through `baba`, and a live browser tab where the person watches and steers over the same state. Each UI-capable skill bundles a standalone `surface/` Bun package beside its `SKILL.md`. `babavoss` is one package with two halves: **Tribe**, the evergreen shell (`bin/baba.ts` + `framework/host/`), and the **SDK** (`babavoss/core`, `babavoss/kit`, `babavoss/ui`, `babavoss/styles.css`). The person can open any discovered skill surface via the `+` launcher (shown as unacknowledged until the agent runs `baba open <name>`), and skills require the agent to run `baba open <name>` to open and acknowledge the shared surface; all runtime state lives under `~/.baba/` so repositories stay git-clean.
 
 ## Rules
 
@@ -31,10 +31,10 @@ Use the `canvas` skill to show diagrams and explanations as spatial boards (`*.c
 ```text
 package.json                      the package babavoss, exporting SDK entries (./core, ./kit, ./ui, ./styles.css) and `baba`/`babavoss` bin
 bin/baba.ts                       the evergreen CLI: skill, add <name-or-repo>, new NAME [--global], open <name-or-path>, join <session-name> <member-name>, start, service [remove], --help, --version, and board commands (/, --gen, --as, wait, sleep, restart, follow, -e)
-framework/core/                   pure Surface SDK (index.ts, surface/, session.ts) + internal Host runtime primitives (runtime/, state/, manifest.ts, bv/, present/, provision.ts, root.ts, update.ts)
+framework/core/                   pure Surface SDK (index.ts, surface/, session.ts) + internal Tribe runtime primitives (runtime/, state/, manifest.ts, bv/, present/, provision.ts, root.ts, update.ts)
 framework/kit/                    2-layer layout namespaces (Frame, Sidebar, Content, Header, Toolbar), shadcn primitives, usePref, useInspector, and theme tokens (styles.css); imports no host or ui
-framework/ui/                     pure Surface Page SDK (mountSurface, TabProvider, useTab, useLive, useShell, useConventions, matchRoute, door client, bridge); decoupled from host chrome
-framework/host/                   the session tab server & shell host (zero built-in surfaces), and the machine's front door:
+framework/ui/                     pure Surface Page SDK (mountSurface, TabProvider, useTab, useLive, useShell, useConventions, matchRoute, door client, bridge); decoupled from Tribe's chrome
+framework/host/                   Tribe: the session tab server & shell (zero built-in surfaces), and the machine's front door:
                                   src/ (surface.ts tab host, external.ts supervisor bridge, hosting.ts shared Bun+Tailwind bundler, front.ts front door, unit.ts its user service, checks.ts, keep.ts, prefs.ts, scaffold.ts, boot.ts)
                                   ui/ (shell.tsx, rail.tsx top tab strip, sessions.tsx sessions page & switcher, home.tsx waiting desktop, iframe-tab.tsx, edit-mode.tsx, edit-panels.tsx, layout-xray.ts, icons.tsx)
                                   settings/ (compact Appearance & Preferences modal backed by ~/.baba/settings.json)

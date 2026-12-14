@@ -1,6 +1,6 @@
 # Baba Voss
 
-Give Agent Skills a live, stateful UI surface. A surface is a tool an agent works with for a person: the agent reads and acts on it through `baba`, and the person watches and steers it in a browser tab. Both see the same state, and both change it. Each UI-capable skill bundles a standalone `surface/` Bun package beside its `SKILL.md`. `babavoss` is one package with two halves: the evergreen **Host** (`bin/baba.ts` + per-session tab server & supervisor) and the **SDK** (`babavoss/core`, `babavoss/kit`, `babavoss/ui`, `babavoss/styles.css`, pinned inside each skill's `surface/package.json`).
+Give Agent Skills a live, stateful UI surface. A surface is a tool an agent works with for a person: the agent reads and acts on it through `baba`, and the person watches and steers it in a browser tab. Both see the same state, and both change it. Each UI-capable skill bundles a standalone `surface/` Bun package beside its `SKILL.md`. `babavoss` is one package with two halves: **Tribe**, the evergreen shell a person and their agents work in (`bin/baba.ts` + per-session tab server & supervisor), and the **SDK**, the framework a surface is built with (`babavoss/core`, `babavoss/kit`, `babavoss/ui`, `babavoss/styles.css`, pinned inside each skill's `surface/package.json`).
 
 Pre-v1 releases install from GitHub (`bun add -g github:alanremarc/babavoss`), with the bundled `baba` skill installed via `baba skill` and optional skills (`canvas`, `files`, or any GitHub repo) installed on demand via `baba add <name-or-repo>`.
 
@@ -50,13 +50,13 @@ front door One resident process per machine, on loopback only. Lists every sessi
            and `baba` says so; old links then reach that process. Holds no surface state. Kept up by the
            person's service manager once `baba service` installs it; otherwise started by the first `baba`
            command. The agent never goes through it.
-host       The evergreen `baba` CLI (`bin/baba.ts`) and Direct Session Tab Server (`framework/host/`) over
+tribe      The shell: the evergreen `baba` CLI (`bin/baba.ts`) and Direct Session Tab Server (`framework/host/`) over
            `Supervisor`: discovers skill surfaces, supervises each surface process, reverse-proxies HTTP/SSE/UI
            on one loopback port, tracks per-tab generations, and computes per-route pull-based diffs.
 sdk        The pure surface libraries exported by `babavoss` (`babavoss/core`, `babavoss/kit`, `babavoss/ui`,
            `babavoss/styles.css`), pinned in each skill's own `surface/package.json` so skills built against
-           different SDK versions coexist safely under one host. `babavoss/core` excludes host runtime internals;
-           `babavoss/ui` excludes host chrome so surface bundles stay small.
+           different SDK versions coexist safely under one Tribe. `babavoss/core` excludes Tribe's runtime internals;
+           `babavoss/ui` excludes Tribe's chrome so surface bundles stay small.
 page       Shows a session's open surfaces to the person at `http://127.0.0.1:<session-port>/`, an origin of its
            own: a page of one session can list the others' names, but can neither call nor frame them; it is
            answered only at that one address, and cross-origin mutations are refused. Cookies are not kept
@@ -93,7 +93,7 @@ ui         A surface's own page, built with the kit's 2-layer layouts, mounted i
            exposing focal widget summaries/controls to Edit Mode via `useInspector()` ports.
 ```
 
-### The host & shell
+### Tribe
 
 ```text
    ┌─ session tab server (zero built-in surfaces) ──────────┐
@@ -105,7 +105,7 @@ ui         A surface's own page, built with the kit's 2-layer layouts, mounted i
    └───────▲──────────┬──────────────────────┬──────────────┘
            │          │ present,             │ top rail,
    a surface speaks   │ for the agent        │ for the person
-   to the host:
+   to Tribe:
      handshake    baba: 1, echoed token, loopback URL, /_/health
      bridge       babaBridge: 1 (theme, conventions, shortcuts, confirm, notices, inspector ports)
      facts at /   title, broken
@@ -113,8 +113,8 @@ ui         A surface's own page, built with the kit's 2-layer layouts, mounted i
 ```
 
 ```text
-host           The Direct Session Tab Server over `Supervisor`, with zero built-in surfaces: settings, launcher,
-               and per-tab Edit Mode live as host shell features.
+tribe          The Direct Session Tab Server over `Supervisor`, with zero built-in surfaces: settings, launcher,
+               and per-tab Edit Mode live as Tribe's own features.
 discovery      Scans project skills (`.agents/skills/*/surface`, `.claude/skills/*/surface`) and machine-global
                skills (`~/.agents/skills/*/surface`, `~/.claude/skills/*/surface`), project overriding global.
                `baba open <path>` also mounts any surface directory directly into the live session.
@@ -157,7 +157,7 @@ border         A surface imports the SDK only through `babavoss`'s exported entr
 ### A turn
 
 ```text
-   harness loads SKILL.md ──► agent runs `baba open <name-or-path>` ──► wakes session host, prints `agent:` + `page: http://127.0.0.1:<session-port>/`, opens/acknowledges tab
+   harness loads SKILL.md ──► agent runs `baba open <name-or-path>` ──► wakes Tribe for the session, prints `agent:` + `page: http://127.0.0.1:<session-port>/`, opens/acknowledges tab
 
    agent ── baba PATH HANDLE           ──► unlocked: applies immediately ──► pending person/surface diff + own diff + gen: N+1
    agent ── baba --gen N PATH HANDLE   ──► gen matches ──► surface changes ──► diff + gen: N+1
@@ -169,7 +169,7 @@ border         A surface imports the SDK only through `babavoss`'s exported entr
 Pull-based per-route diffs, opt-in per-tab generation locks, zero hooks.
 
 ```text
-baba       The evergreen host CLI (`bun add -g github:alanremarc/babavoss`): `skill`, `add <name-or-repo>`,
+baba       Tribe's evergreen CLI (`bun add -g github:alanremarc/babavoss`): `skill`, `add <name-or-repo>`,
            `new <name> [--global]`, `open <name-or-path>`, `join <session-name> <member-name>`, `start`,
            `service [remove]`, `/`,
            `[--gen N] [--as NAME] PATH HANDLE`, `wait`, `restart`, `sleep`, `follow`, `-e`, `--help`, `--version`.
@@ -214,7 +214,7 @@ held      the agent pulls state on demand: read whole once per route, then net d
 learned   a skill's `SKILL.md` teaches domain intent and requires `baba open <name>`; the surface's views teach
           its mechanics; never hard-code policy into the surface
 isolated  each skill's surface runs in its own OS process with its own pinned SDK version and UI iframe;
-          an evergreen host runs surfaces built across SDK versions without conflict
+          an evergreen Tribe runs surfaces built across SDK versions without conflict
 soft      zero hooks, zero project init, no mandatory locks: guarded stale writes refuse with the diff and fresh
           generation; hard limits stay the person's, in the harness
 ```
