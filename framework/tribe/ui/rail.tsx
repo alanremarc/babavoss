@@ -1,8 +1,8 @@
 // The top horizontal tab strip, led by what stands before the tabs (the logo button), then open skill surface tabs in the order they are given (reordered by dragging a tab along x: the drag starts after 4px,
-// the tab follows the pointer inside the strip, the others make room, and a drop calls `reorder`; with middle-click close, status/unread dots,
+// the tab follows the pointer inside the strip, the others make room, and a drop calls `reorder`; with middle-click close, status/unread dots, the faces of who acts on a tab,
 // fade-scroll marquee titles, and Edit mode/Reload/Close context menu; a tab carries no close button, so none is hit by accident) plus
 // the trailing `+` launcher and right-pinned Settings gear icon, neither of which is dragged.
-import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react"
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react"
 import { PencilRulerIcon, PlusIcon, RefreshCwIcon, SettingsIcon, XIcon } from "lucide-react"
 import { cn } from "../../kit/cn.ts"
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuSeparator, ContextMenuTrigger } from "../../kit/components/context-menu.tsx"
@@ -10,6 +10,8 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "../../kit/components/to
 import { useConventions } from "../../ui/tab.tsx"
 import { dragged, MARK, moved, stepOf, type Mark } from "./rail.ts"
 import { tabScrollOffset } from "./tab-scroll.ts"
+import { Face } from "./face.tsx"
+import { FADE_IN, FADE_OUT, PEAK, type Shown } from "./presence.ts"
 
 export const tabId = (key: string) => `tab-${key.replaceAll("/", "-")}`
 export const contentId = (key: string) => `content-${key.replaceAll("/", "-")}`
@@ -24,7 +26,8 @@ export type RailItem = {
   unread?: boolean
   unacknowledged?: boolean
   editing?: boolean
-  pulse?: number
+  /** Who is acting on the tab now, from presence.ts. */
+  faces?: Shown[]
   toggleEdit?: () => void
   reload?: () => void
   close?: () => void
@@ -251,29 +254,20 @@ export function Rail({
 
 function Entry({ item, active, select, drag }: { item: RailItem; active: boolean; select: () => void; drag?: { lifted: boolean; shift: number } }) {
   const [hover, setHover] = useState(false)
-  const [transient, setTransient] = useState(0)
-  const lastPulse = useRef(item.pulse ?? 0)
   const still = useConventions().motion === "reduced"
-
-  useEffect(() => {
-    const next = item.pulse ?? 0
-
-    if (next <= lastPulse.current) return
-    lastPulse.current = next
-    setTransient(next)
-    const timer = window.setTimeout(() => setTransient((cur) => (cur === next ? 0 : cur)), 1100)
-
-    return () => clearTimeout(timer)
-  }, [item.pulse])
-
+  const shown = item.faces ?? []
   const said = item.why ?? []
   const persistentDot = item.mark === undefined && !!item.unread
-  const showTransient = item.mark === undefined && !persistentDot && transient > 0
   const hasMenu = Boolean(item.toggleEdit || item.reload || item.close)
   const unacked = Boolean(item.unacknowledged)
   const unackedNote = unacked ? ["Not yet opened by agent"] : []
-  const tipText = [...unackedNote, ...(item.editing ? ["Edit mode"] : []), ...said].join(" · ")
-  const showTip = tipText.length > 0
+  // Who a face is, in words: its colour alone tells only someone who knows the members page. The words join the tooltip the tab
+  // has, or its title: they never decide whether it has a tooltip, which would mount the pill anew as a face comes and goes.
+  const names = shown.filter((face) => !face.fading).map((face) => face.name)
+  const acting = names.length ? [`${names.join(", ")} acting`] : []
+  const notes = [...unackedNote, ...(item.editing ? ["Edit mode"] : []), ...said]
+  const showTip = notes.length > 0
+  const tipText = [...notes, ...acting].join(" · ")
 
   const pill = (
     <div
@@ -290,9 +284,9 @@ function Entry({ item, active, select, drag }: { item: RailItem; active: boolean
         data-editing={item.editing || undefined}
         aria-selected={active}
         aria-controls={contentId(item.id)}
-        aria-label={[item.fresh ? `${item.label}, new` : item.label, ...unackedNote, ...(item.editing ? ["editing"] : []), ...said].join(". ")}
+        aria-label={[item.fresh ? `${item.label}, new` : item.label, ...unackedNote, ...(item.editing ? ["editing"] : []), ...said, ...acting].join(". ")}
         tabIndex={active ? 0 : -1}
-        title={showTip ? undefined : item.label}
+        title={showTip ? undefined : [item.label, ...acting].join(" · ")}
         data-active={active || undefined}
         className={cn(
           "group/tab relative flex h-7 max-w-52 min-w-0 shrink-0 cursor-pointer items-center rounded-full pr-2.5 pl-[3px] outline-none [&_svg:not([class*='size-'])]:size-3.5",
@@ -317,9 +311,25 @@ function Entry({ item, active, select, drag }: { item: RailItem; active: boolean
         onMouseEnter={() => setHover(true)}
         onMouseLeave={() => setHover(false)}
       >
-        <Icon>{item.icon}</Icon>
+        <Icon present={shown.some((face) => !face.fading)}>{item.icon}</Icon>
         <Title label={item.label} engaged={hover} />
       </button>
+      {/* Who is acting on this tab: faces over the icon, in places that never move, so the strip never shifts. */}
+      {shown.length > 0 && (
+        <span aria-hidden data-slot="rail-presence" className="pointer-events-none absolute top-[3px] left-[3px] z-10 size-[22px]">
+          {shown.map((face) => (
+            <span
+              key={face.name}
+              data-presence={face.name}
+              data-fading={face.fading || undefined}
+              className={cn("absolute rounded-[30%]", face.place === 0 ? "top-1 left-1" : "top-2 left-2 ring-1 ring-sidebar")}
+              style={{ opacity: face.fading ? 0 : PEAK, ...fade(face.fading ? FADE_OUT : FADE_IN) }}
+            >
+              <Face name={face.name} size={14} />
+            </span>
+          ))}
+        </span>
+      )}
       {/* Dot sits outside the button's overflow box at the icon's upper-right corner. */}
       {item.mark && (
         <span aria-hidden className="pointer-events-none absolute top-[3px] left-[3px] z-20 size-[22px]">
@@ -328,35 +338,7 @@ function Entry({ item, active, select, drag }: { item: RailItem; active: boolean
       )}
       {persistentDot && (
         <span aria-hidden className="pointer-events-none absolute top-[3px] left-[3px] z-20 size-[22px]">
-          {!still && transient > 0 && (
-            <span
-              key={`halo-${transient}`}
-              className="absolute top-0 right-0 size-1.5 rounded-full bg-primary"
-              style={{ animation: "tab-dot-halo 800ms ease-out forwards" }}
-            />
-          )}
-          <span
-            key={transient > 0 ? `bump-${transient}` : "steady"}
-            data-mark="unread"
-            className="absolute top-0 right-0 size-1.5 rounded-full bg-primary ring-2 ring-sidebar"
-            style={!still && transient > 0 ? { animation: "tab-dot-bump 500ms ease-out" } : undefined}
-          />
-        </span>
-      )}
-      {showTransient && (
-        <span aria-hidden className="pointer-events-none absolute top-[3px] left-[3px] z-20 size-[22px]">
-          {!still && (
-            <span
-              key={`halo-${transient}`}
-              className="absolute top-0 right-0 size-1.5 rounded-full bg-primary"
-              style={{ animation: "tab-dot-halo 800ms ease-out forwards" }}
-            />
-          )}
-          <span
-            key={`dot-${transient}`}
-            className="absolute top-0 right-0 size-1.5 rounded-full bg-primary ring-2 ring-sidebar"
-            style={!still ? { animation: "tab-dot-transient 1050ms ease-out forwards" } : undefined}
-          />
+          <span data-mark="unread" className="absolute top-0 right-0 size-1.5 rounded-full bg-primary ring-2 ring-sidebar" />
         </span>
       )}
     </div>
@@ -413,9 +395,17 @@ function Entry({ item, active, select, drag }: { item: RailItem; active: boolean
 }
 
 /** Tab icon cell. */
-function Icon({ children }: { children: ReactNode }) {
+/** An opacity fade over `ms`, which still runs where motion is reduced (styles.css): it moves nothing. */
+const fade = (ms: number) => ({ transition: "opacity var(--presence-fade) ease-out", "--presence-fade": `${ms}ms` }) as CSSProperties
+
+/** A pill's leading slot: the surface's icon, which gives way while a face is drawn over it. */
+function Icon({ children, present }: { children: ReactNode; present?: boolean }) {
   return (
-    <span data-slot="rail-icon" className="grid size-[22px] shrink-0 place-items-center rounded-full">
+    <span
+      data-slot="rail-icon"
+      className="grid size-[22px] shrink-0 place-items-center rounded-full"
+      style={{ opacity: present ? 0 : 1, ...fade(present ? FADE_IN : FADE_OUT) }}
+    >
       {children}
     </span>
   )

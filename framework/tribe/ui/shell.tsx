@@ -30,6 +30,7 @@ import { IframeTab, type ForwardedShortcut } from "./iframe-tab.tsx"
 import { Faces } from "./face.tsx"
 import { hues, waitingOn, type MembersView } from "./members.ts"
 import { MembersButton, MembersPage } from "./members.tsx"
+import { faces, heard, nextChange, prune, type Presence } from "./presence.ts"
 import { arrival, HOME, MEMBERS, placeOf, pointedSince, typingIn, type Pointed } from "./pointing.ts"
 import { arranged, cycled, markOf, openOrder, savedOrder, standing, successor, type Mark } from "./rail.ts"
 import { Rail, type RailItem } from "./rail.tsx"
@@ -95,7 +96,9 @@ export function Shell() {
   const [routes, setRoutes] = useState<Record<string, string>>(() => (at.key.startsWith("/") || at.key === MEMBERS ? { [at.key]: at.route } : {}))
   const [listeners] = useState(() => new Set<() => void>())
   const [tabChangeListeners] = useState(() => new Set<(surface?: string) => void>())
-  const [pulses, setPulses] = useState<Record<string, number>>({})
+  // Who acts on each tab, and the time the page last drew it: a call or a face's fade moves both.
+  const [presence, setPresence] = useState<Presence>({})
+  const [drawnAt, setDrawnAt] = useState(() => Date.now())
   const [unread, setUnread] = useState<ReadonlySet<string>>(() => new Set())
   const [supervised, setSupervised] = useState<Record<string, SupervisedStatus>>({})
   const [restartKeys, setRestartKeys] = useState<Record<string, number>>({})
@@ -339,7 +342,10 @@ export function Shell() {
             const tabKey = placeOf(event.path).key
 
             if (tabKey.startsWith("/")) {
-              setPulses((cur) => ({ ...cur, [tabKey]: (cur[tabKey] ?? 0) + 1 }))
+              const now = Date.now()
+
+              setPresence((cur) => heard(cur, { tab: tabKey, actor: event.actor, ...(event.refused !== undefined && { refused: event.refused }) }, now))
+              setDrawnAt(now)
               if (tabKey !== activeRef.current) setUnread((cur) => new Set(cur).add(tabKey))
             }
           }
@@ -540,6 +546,21 @@ export function Shell() {
     [go]
   )
 
+  // A face fades, then is gone, with no call to say so: the page draws again when the next one does.
+  useEffect(() => {
+    const at = nextChange(presence, drawnAt)
+
+    if (at === undefined) return
+    const timer = window.setTimeout(() => {
+      const now = Date.now()
+
+      setDrawnAt(now)
+      setPresence((cur) => prune(cur, now))
+    }, at - drawnAt)
+
+    return () => clearTimeout(timer)
+  }, [presence, drawnAt])
+
   const railTabs: RailItem[] = tabs.map((t) => ({
     id: t.row.at,
     label: t.label,
@@ -552,7 +573,7 @@ export function Shell() {
     editing: editingTabs.has(t.row.n),
     toggleEdit: () => toggleEdit(t.row.n, t.row.at),
     reload: () => void restartSurface(t.row.surface),
-    ...(pulses[t.row.at] !== undefined && { pulse: pulses[t.row.at] }),
+    faces: faces(presence, t.row.at, drawnAt),
     ...(t.row.close && { close: () => void closeTab(t.row) }),
   }))
 
