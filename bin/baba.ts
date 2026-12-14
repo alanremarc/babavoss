@@ -388,9 +388,17 @@ try {
     } else {
       const shared = joined.session === own
 
+      const named = shared ? ["--as", member] : []
+
       console.log(`member: ${member} of ${saidName(name)}: every baba command here now acts on that session's surfaces`)
       if (shared) console.log(`this conversation is shared: pass --as ${member} on every baba command`)
-      process.exitCode = await bv(shared ? ["/", "--as", member] : ["/"], "baba", cmd)
+      // A member's first answer is its desk, the one read it acts on. Where that read fails it reads the whole, and is told why it may have.
+      if ((await bv([`/members/${member}`, ...named], "baba", cmd)) === 0) {
+        process.exitCode = 0
+      } else {
+        console.log(`${member} has no desk in this session: root has not enlisted it at /members, or the session's runtime is older and keeps no members`)
+        process.exitCode = await bv(["/", ...named], "baba", cmd)
+      }
     }
   } else if (command === "start") {
     const activeSession = resolveStartSession(explicitSession)

@@ -50,6 +50,20 @@ test("a member's change below a skill surface's tab reaches root's next read by 
     const joined = member(["join", name, "builder"])
 
     expect(joined.status, joined.stderr).toBe(0)
+    // Not enlisted: it has no desk, is told so, and reads the whole.
+    expect(joined.stdout).toContain("builder has no desk in this session")
+    expect(joined.stdout).toContain("brief-board")
+
+    // Enlisted: a join answers with the member's desk, and nothing of the tabs.
+    expect(root(["/members", "enlist", "name=reader", "framing=the one who reads", "task=Read the brief.", "model=m"]).status).toBe(0)
+
+    const seated = member(["join", name, "reader"])
+
+    expect(seated.status, seated.stderr).toBe(0)
+    expect(seated.stdout).toContain('task: "Read the brief."')
+    expect(seated.stdout).not.toContain("brief-board")
+    expect(seated.stderr).toBe("")
+    expect(member(["join", name, "builder"]).status).toBe(0)
 
     // Both hold the detail as seen.
     expect(root(["/brief-board/detail"]).stdout).toContain('text: "initial"')
