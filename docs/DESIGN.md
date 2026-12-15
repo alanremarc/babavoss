@@ -2,7 +2,7 @@
 
 Give Agent Skills a live, stateful UI surface. A surface is a tool an agent works with for a person: the agent reads and acts on it through `baba`, and the person watches and steers it in a browser tab. Both see the same state, and both change it. Each UI-capable skill bundles a standalone `surface/` Bun package beside its `SKILL.md`. `babavoss` is one package with two halves: **Tribe**, the evergreen shell a person and their agents work in, which keeps a session's members and the decisions put to the person (`bin/baba.ts` + per-session tab server & supervisor), and the **SDK**, the framework a surface is built with (`babavoss/core`, `babavoss/kit`, `babavoss/ui`, `babavoss/styles.css`, pinned inside each skill's `surface/package.json`).
 
-Pre-v1 releases install from GitHub (`bun add -g github:alanremarc/babavoss`), with the bundled `baba` skill installed via `baba skill` and optional skills (`canvas`, `files`, or any GitHub repo) installed on demand via `baba add <name-or-repo>`.
+Pre-v1 releases install from GitHub (`bun add -g github:alanremarc/babavoss`), with the bundled `tribe` skill installed via `baba skill` (how agents use surfaces, and how root and its members work on them together) and optional skills (`canvas`, `files`, or any GitHub repo) installed on demand via `baba add <name-or-repo>`.
 
 ## Architecture
 

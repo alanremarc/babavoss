@@ -291,7 +291,7 @@ Surfaces & skills:
   baba open <name-or-path> [--session ID]        open a discovered skill surface by name, or any surface/skill directory by path
   baba join <session-name> <member-name>         take your place in another agent's session: from then on every baba command here acts on its surfaces
   baba new NAME [--global] [--from SPEC]         scaffold a skill with a live surface in .agents/skills/NAME (or ~/.agents/skills/NAME)
-  baba skill [--project] [--claude]              install the bundled baba skill into ~/.agents/skills/baba (or project .agents/skills/baba)
+  baba skill [--project] [--claude]              install the bundled tribe skill into ~/.agents/skills/tribe (or project .agents/skills/tribe)
   baba add <name-or-repo> [--global] [--no-install] [--from DIR]
                                                  install a skill surface (e.g. canvas, files, owner/repo, owner/repo/path)
   baba start [--session ID]                      start the session shell (uses harness session or --session by-hand)

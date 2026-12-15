@@ -115,7 +115,7 @@ export const stand = (decisions: Decision[], roster: Roster, n: number, input: {
 export const pick = (decisions: Decision[], n: number, option: number, actor: string): Ruled => {
   const it = openOne(decisions, n)
 
-  if (who(actor) !== PERSON) return { refused: "a decision is the person's to pick: put it to the person in the chat, never pick for them" }
+  if (who(actor) !== PERSON) return { refused: "a decision is the person's to pick: tell them in the chat that it waits, and never pick for them" }
   if (!it) return { refused: `no open decision is ${n}` }
   if (!it.options[option - 1]) return { refused: `decision ${n} has options 1 to ${it.options.length}` }
 

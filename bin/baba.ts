@@ -1,8 +1,8 @@
 #!/usr/bin/env bun
 // baba, the evergreen CLI & shell host: opens discovered skill surfaces or any surface path in the active chat session,
-// scaffolds new UI-capable skills (`baba new`), installs the bundled baba skill (`baba skill`) and remote/local skills
+// scaffolds new UI-capable skills (`baba new`), installs the bundled tribe skill (`baba skill`) and remote/local skills
 // (`baba add`), starts the session shell, and operates the session board.
-import { cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs"
+import { cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs"
 import { homedir, tmpdir } from "node:os"
 import { basename, dirname, join, relative, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
@@ -27,6 +27,7 @@ const refuse = (message: string): never => {
 const ROOT = fileURLToPath(new URL("../framework/tribe/scripts/open.ts", import.meta.url))
 const FRONT = fileURLToPath(new URL("../framework/tribe/scripts/front.ts", import.meta.url))
 const BUNDLED_SKILL = fileURLToPath(new URL("../skill", import.meta.url))
+const SKILL_NAME = "tribe"
 const BY_HAND = "by-hand"
 
 const isExplicitPath = (raw: string): boolean =>
@@ -86,6 +87,25 @@ function create(args: string[]) {
   console.log(`made ${created.skillDir}\nopen with: baba open ${name}`)
 }
 
+/** The name this skill was installed under before it was named tribe: `baba skill` removes that copy where it is ours. */
+const FORMER_SKILL = "baba"
+
+/** Removes a skill installed under the former name, only where its SKILL.md names it so: another skill there is kept. */
+function removeFormer(skills: string): string | undefined {
+  const dest = join(skills, FORMER_SKILL)
+  const entry = lstatSync(dest, { throwIfNoEntry: false })
+  let ours = false
+
+  try {
+    ours = new RegExp(`^name: ${FORMER_SKILL}$`, "m").test(readFileSync(join(dest, "SKILL.md"), "utf8"))
+  } catch {}
+  // A link left dangling where its copy is gone was ours too: the former install linked .claude to .agents.
+  if (!entry || (!ours && !(entry.isSymbolicLink() && !existsSync(dest)))) return undefined
+  rmSync(dest, { recursive: true, force: true })
+
+  return dest
+}
+
 function installBundledSkill(args: string[]) {
   let isProject = false
   let wantClaude = false
@@ -96,23 +116,24 @@ function installBundledSkill(args: string[]) {
     else refuse(`unknown option for baba skill: ${arg}\nusage: baba skill [--project] [--claude]`)
   }
   if (!existsSync(join(BUNDLED_SKILL, "SKILL.md"))) {
-    throw new Error(`bundled baba skill not found at ${BUNDLED_SKILL}`)
+    throw new Error(`bundled tribe skill not found at ${BUNDLED_SKILL}`)
   }
 
   const baseRoot = isProject ? findProject(process.cwd()).root : homedir()
   const agentsSkills = join(baseRoot, ".agents", "skills")
-  const dest = join(agentsSkills, "baba")
+  const claudeRoot = join(baseRoot, ".claude")
+  const claudeSkills = join(claudeRoot, "skills")
+  const dest = join(agentsSkills, SKILL_NAME)
+  const removed = [removeFormer(claudeSkills), removeFormer(agentsSkills)].filter((it) => it !== undefined)
 
   mkdirSync(agentsSkills, { recursive: true })
   rmSync(dest, { recursive: true, force: true })
   cpSync(BUNDLED_SKILL, dest, { recursive: true })
 
   const installed = [dest]
-  const claudeRoot = join(baseRoot, ".claude")
 
   if (wantClaude || existsSync(claudeRoot)) {
-    const claudeSkills = join(claudeRoot, "skills")
-    const claudeDest = join(claudeSkills, "baba")
+    const claudeDest = join(claudeSkills, SKILL_NAME)
 
     mkdirSync(claudeSkills, { recursive: true })
     try {
@@ -126,7 +147,8 @@ function installBundledSkill(args: string[]) {
     installed.push(claudeDest)
   }
 
-  console.log(`installed baba skill:\n${installed.map((p) => `  ${p}`).join("\n")}`)
+  console.log(`installed tribe skill:\n${installed.map((p) => `  ${p}`).join("\n")}`)
+  if (removed.length) console.log(`removed the former baba skill:\n${removed.map((p) => `  ${p}`).join("\n")}`)
 }
 
 const copySkillDir = (src: string, dest: string) => {

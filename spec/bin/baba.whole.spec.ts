@@ -2,7 +2,7 @@
 // isolated process supervision (`baba open <name>` & `baba open <path>`), singleton tabs, sub-route `--gen` CAS
 // across proxied browser edits, and a surface's code outside its package, changed, in both modes.
 import { spawnSync } from "node:child_process"
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
+import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { fileURLToPath } from "node:url"
@@ -301,25 +301,36 @@ export default function Page() {
   }, 60_000)
 }
 
-test("baba skill installs the bundled baba skill globally or per-project and links ~/.claude when present", () => {
+test("baba skill installs the bundled tribe skill globally or per-project, links ~/.claude when present, and removes the former baba skill", () => {
   const repo = realpathSync(mkdtempSync(join(tmpdir(), "baba-skill-cmd-repo-")))
   const home = realpathSync(mkdtempSync(join(tmpdir(), "baba-skill-cmd-home-")))
   const env = { ...process.env, HOME: home }
   const run = (args: string[]) => spawnSync(process.execPath, [join(checkout, "bin/baba.ts"), ...args], { cwd: repo, encoding: "utf8", env })
 
   try {
-    mkdirSync(join(home, ".claude"), { recursive: true })
+    // The former install: a copy named baba in .agents, linked from .claude. A project's own skill in that place is kept.
+    mkdirSync(join(home, ".agents/skills/baba"), { recursive: true })
+    writeFileSync(join(home, ".agents/skills/baba/SKILL.md"), "---\nname: baba\ndescription: old\n---\n")
+    mkdirSync(join(home, ".claude/skills"), { recursive: true })
+    symlinkSync("../../.agents/skills/baba", join(home, ".claude/skills/baba"))
+    mkdirSync(join(repo, ".agents/skills/baba"), { recursive: true })
+    writeFileSync(join(repo, ".agents/skills/baba/SKILL.md"), "---\nname: someone-elses\n---\n")
     const globalInstall = run(["skill"])
 
     expect(globalInstall.status, globalInstall.stderr).toBe(0)
-    expect(existsSync(join(home, ".agents/skills/baba/SKILL.md"))).toBe(true)
-    expect(existsSync(join(home, ".claude/skills/baba/SKILL.md"))).toBe(true)
+    expect(readFileSync(join(home, ".agents/skills/tribe/SKILL.md"), "utf8")).toContain("name: tribe")
+    expect(existsSync(join(home, ".claude/skills/tribe/SKILL.md"))).toBe(true)
+    expect(existsSync(join(home, ".agents/skills/baba"))).toBe(false)
+    expect(lstatSync(join(home, ".claude/skills/baba"), { throwIfNoEntry: false })).toBeUndefined()
+    expect(globalInstall.stdout).toContain("removed the former baba skill")
 
     const projInstall = run(["skill", "--project", "--claude"])
 
     expect(projInstall.status, projInstall.stderr).toBe(0)
-    expect(existsSync(join(repo, ".agents/skills/baba/SKILL.md"))).toBe(true)
-    expect(existsSync(join(repo, ".claude/skills/baba/SKILL.md"))).toBe(true)
+    expect(existsSync(join(repo, ".agents/skills/tribe/SKILL.md"))).toBe(true)
+    expect(existsSync(join(repo, ".claude/skills/tribe/SKILL.md"))).toBe(true)
+    expect(readFileSync(join(repo, ".agents/skills/baba/SKILL.md"), "utf8")).toContain("someone-elses")
+    expect(projInstall.stdout).not.toContain("removed")
   } finally {
     rmSync(repo, { recursive: true, force: true })
     rmSync(home, { recursive: true, force: true })

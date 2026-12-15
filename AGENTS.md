@@ -39,7 +39,7 @@ framework/tribe/                   Tribe: the session tab server & shell (zero b
                                   ui/ (shell.tsx, rail.tsx top tab strip, members.tsx logo popover & members page, face.tsx, presence.ts who acts on each tab, rise.ts & rising.tsx the face that rises from a control, sessions.tsx sessions page & switcher, home.tsx waiting desktop, iframe-tab.tsx, edit-mode.tsx, edit-panels.tsx, layout-xray.ts, icons.tsx)
                                   settings/ (compact Appearance & Preferences modal backed by ~/.baba/settings.json)
                                   scripts/ (open.ts session entrypoint, front.ts front door entrypoint, build.ts UI bundler CLI)
-skill/                            the bundled `baba` skill installed via `baba skill` (SKILL.md + references/{author,layouts,primitives,surface}.md)
+skill/                            the bundled `tribe` skill installed via `baba skill`: surfaces, and root and members (SKILL.md + references/{author,layouts,primitives,surface}.md)
 skills/                           optional on-demand skills installed via `baba add <name>`: canvas/, files/
 CHANGELOG.md                      what each release changed
 spec/{core,kit,ui,tribe,bin}/      fast (*.spec.ts) and process-spawning (*.whole.spec.ts) specs mirroring the code
@@ -47,7 +47,7 @@ spec/surfaces.spec.ts             runs skills/*/surface fast specs alongside the
 spec/border.spec.ts               enforces that skill surfaces import only babavoss's exported SDK entries
 docs/DESIGN.md                    the design
 site/                             babavoss.org static site (index.html, llms.txt)
-.agents/skills/                   dev symlinks in this repo: baba -> ../../skill, canvas -> ../../skills/canvas, files -> ../../skills/files
+.agents/skills/                   dev symlinks in this repo: tribe -> ../../skill, canvas -> ../../skills/canvas, files -> ../../skills/files
 .claude/skills/                   Claude Code symlinks mirroring .agents/skills/
 .codex/config.toml                shell sandbox with loopback open so CLI commands reach the local runtime
 ```

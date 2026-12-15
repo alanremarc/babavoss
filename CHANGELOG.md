@@ -27,6 +27,7 @@ Release notes for `babavoss`, newest first. Pre-v1 releases are tagged `vX.Y.Z` 
 - **A tab shows who acts on it:** The face of whoever made an agent call shows where a tab's icon is, root's as a member's, in place of the dot that pulsed on every call. A call that stands alone shows its face for under a second. A second call there within 10 s says its actor is at work: from then on the face holds, and fades 5 s after their last call, so a member at work shows one still face. A tab shows two at most, and a third actor's shows once one of the two has stopped; the tab's tooltip names them. The person's own actions and refused calls show none, and no tab moves when a face comes or goes.
 - **A face rises from the control an agent used:** Where the tab an agent's call landed in is the one shown and its page ties a control to that action with `act`, the caller's face stands on the control for a moment, then rises and fades, 0.7 s in all, in place of the face on the tab. The control is looked for once the page has drawn what the call changed, and it must name exactly what was called: the route, the handle and the arguments. A control's second action, a value the caller chose and a control out of view show on the tab instead. A face takes no pointer and moves nothing; where motion is reduced it fades in place.
 - **Edit Mode flags a mark its route would refuse:** A control marked with `act` whose route does not offer that action (a misspelt handle, a stale route, a subject left out, an argument of the wrong type) is drawn dashed, and listed under "Marks in view not offered" with the refusal the click would get. The types pass all of these.
+- **The bundled skill is named `tribe`:** One skill teaches both halves: how an agent uses surfaces, and how root and its members work on them, each role in its own section. `baba skill` installs it at `.agents/skills/tribe` (and links `.claude/skills/tribe`), and removes the `baba` skill it installed before, only where that copy's `SKILL.md` names it `baba`, or where its `.claude` link is left pointing at nothing. A surface or skill can no longer be named `tribe`.
 - **An exhibit is sealed:** It is drawn in a frame that is never the session's origin, sends no referrer, and loads nothing from anywhere: an exhibit carries all it shows, and a link exhibit is the way to show something running.
 
 ### `baba service`
@@ -47,7 +48,7 @@ Release notes for `babavoss`, newest first. Pre-v1 releases are tagged `vX.Y.Z` 
 
 ### Upgrading from 0.89.x
 
-1. Update your global CLI: `bun add -g github:alanremarc/babavoss` and refresh the `baba` skill with `baba skill`.
+1. Update your global CLI: `bun add -g github:alanremarc/babavoss` and run `baba skill`: it installs the `tribe` skill in place of the `baba` skill.
 2. Bookmarks of `127.0.0.1:<port>` are stale: open `http://127.0.0.1:8677/` and pick the session. Optionally run `baba service` once.
 3. In each skill's `surface/package.json`, bump `"babavoss"` to `"github:alanremarc/babavoss#v0.90.0"` and run `bun install`. A surface's page is still at the root of its session's address, with the base path `/_s/<surface>`, so a surface on an older SDK keeps working unchanged.
 
