@@ -39,6 +39,9 @@ afterAll(() => rmSync(root, { recursive: true, force: true }))
 
 test("a map from the trunk tells the branch's commits, what is not committed, and a file not yet tracked, and writes nothing into .git", () => {
   git("init", "-q", "-b", "main")
+  // Git's own background upkeep would write into .git between the two snapshots the stories compare.
+  git("config", "maintenance.auto", "false")
+  git("config", "gc.auto", "0")
   commit("package.json", JSON.stringify({ name: "pkg", bin: { cli: "./cli.ts" } }), "chore: a package")
   commit("cli.ts", 'import "./clock.ts"\n', "feat: a cli")
   commit("clock.ts", "export const now = 0\n", "feat: a clock")

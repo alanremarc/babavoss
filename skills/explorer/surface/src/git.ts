@@ -1,5 +1,5 @@
 // A change as git prints it, read: the files a patch touches with their hunks, a log's commits, one file's diff as
-// numbered lines, and what a change adds to a changelog. Pure: repo.ts runs git and hands the text here.
+// numbered lines. Pure: repo.ts runs git and hands the text here.
 /** A hunk: where it starts, its context, its text (cut past a bound), its changed lines and all its lines, counted whole. */
 export type Hunk = { line: number; context: string; text: string; lines: number; body: number }
 /** A file a change touches; `from` is its path before, where it was renamed. */
@@ -8,62 +8,6 @@ export type Change = { path: string; from?: string; status: "added" | "modified"
 export type Commit = { hash: string; parent: string; t: number; summary: string; body: string; files: number; plus: number; minus: number }
 /** A line of one file's diff: a hunk's head (`@`, its context in `t`), or a line kept, added or removed, with its number on each side (0 where it has none). */
 export type Line = { k: "@" | " " | "+" | "-"; a: number; b: number; t: string }
-
-/** A version's section of a changelog, without its heading: what stands under `## VERSION`, up to the next version's. */
-export const section = (changelog: string, version: string) => {
-  const lines = changelog.split("\n")
-  const from = version ? lines.findIndex((line) => line.trim() === `## ${version}`) : -1
-  const to = lines.findIndex((line, i) => i > from && line.startsWith("## "))
-
-  return from < 0 ? "" : lines.slice(from + 1, to < 0 ? undefined : to).join("\n").trim()
-}
-
-/** A release's notes as its changelog section holds them: the lead, then each `###` part with its points. */
-export type Notes = { lead: string; breaking: string; parts: { title: string; breaking: boolean; points: { label: string; text: string }[] }[] }
-
-/**
- * A changelog section read into its lead and parts. A point's label is its bold opener, and a line that opens nothing
- * carries on what stands above it. What the lead says after `Breaking:` is told apart, and a part that names a break is marked.
- */
-export const noted = (text: string): Notes => {
-  const notes: Notes = { lead: "", breaking: "", parts: [] }
-
-  for (const line of text.split("\n").map((it) => it.trim())) {
-    const headed = /^###\s+(.+)$/.exec(line)
-    const point = /^(?:[-*]|\d+\.)\s+(.+)$/.exec(line)?.[1]
-    const opener = /^\*\*(.+?):?\*\*:?\s*(.*)$/.exec(point ?? "")
-    const points = notes.parts.at(-1)?.points
-    const last = points?.at(-1)
-
-    if (headed) notes.parts.push({ title: headed[1]!, breaking: false, points: [] })
-    else if (point && points) points.push({ label: opener?.[1] ?? "", text: opener?.[2] ?? point })
-    else if (line && last) last.text += ` ${line}`
-    else if (line && !points) notes.lead += `${notes.lead && " "}${line.replaceAll("**", "")}`
-  }
-
-  const [lead = "", breaking = ""] = notes.lead.split(/\s*\bBreaking:\s*/)
-
-  return { lead, breaking, parts: notes.parts.map((part) => ({ ...part, breaking: /\bbreaking\b/i.test(`${part.title} ${part.points.map((point) => point.label).join(" ")}`) })) }
-}
-
-/** What a change adds to a changelog: the newest version it gives a section of its own, read as its headline, a break, and the titles of its parts. */
-export type Noted = { version: string; headline: string; breaking: boolean; parts: string[] }
-
-/** The newest `## VERSION` section that `after` holds and `before` does not, read; undefined where the change adds none. */
-export const added = (before: string, after: string): Noted | undefined => {
-  const versions = (text: string) => [...text.matchAll(/^## (\S+)\s*$/gm)].map((it) => it[1]!)
-  const had = new Set(versions(before))
-  const version = versions(after).find((one) => !had.has(one))
-
-  if (!version) return undefined
-
-  const text = section(after, version)
-  const notes = noted(text)
-  // The headline is the section's bold opening sentence where it has one, else its lead.
-  const bold = /^\*\*(.+?)\*\*/.exec(text)?.[1]
-
-  return { version, headline: (bold ?? notes.lead).trim(), breaking: !!notes.breaking || notes.parts.some((part) => part.breaking), parts: notes.parts.map((part) => part.title) }
-}
 
 /** A hunk's text is kept to this many characters: the map shows where a change is, the diff itself is git's to show. */
 const MAX_HUNK = 6000

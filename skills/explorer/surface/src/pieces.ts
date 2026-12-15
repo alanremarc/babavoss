@@ -9,7 +9,7 @@ export type Lines = { from: number; to: number }
 /** What is stamped at keep time: the hash of the text pointed at, and how many lines it was. */
 export type Stamp = { sha: string; count: number; first: string }
 /** How a piece stands now: its status, and its lines now where it moved. */
-export type Standing = { status: Status; now?: Lines }
+export type PieceStatus = { status: Status; now?: Lines }
 
 const linesOf = (text: string) => text.replace(/\r\n/g, "\n").split("\n")
 const hash = (lines: string[]) => createHash("sha1").update(lines.join("\n")).digest("hex").slice(0, 16)
@@ -53,7 +53,7 @@ export const stamp = (text: string, lines: Lines): Stamp | undefined => {
  * How a piece stands against a file's text now: undefined text is a file gone, `dir` a directory that stands. A range
  * whose text is found elsewhere has moved, to the place nearest where it was.
  */
-export const standing = (text: string | undefined | "dir", lines: Lines, was: Stamp | undefined): Standing => {
+export const statusOf = (text: string | undefined | "dir", lines: Lines, was: Stamp | undefined): PieceStatus => {
   if (text === undefined) return { status: "gone" }
   if (text === "dir" || !was) return { status: "holds" }
 

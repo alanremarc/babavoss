@@ -1,7 +1,9 @@
 // The project's memory of its filesystem, as it outlives a session: each exploration and each stroke a file of its own
 // under the project's state directory (`BABAVOSS_PROJECT_STATE_DIR`), shared by every session and worktree of the
-// project. A record carries its version; a write names the version it was made from and is refused where the file has
-// moved on since, so a stale copy never overwrites another session's write. Written whole (temp file, rename), watched.
+// project. A write names the record it was made from, whole, and is refused where the file no longer holds exactly that
+// record: a copy built on a refused write, or on anything but what is stored, never lands, so a stale copy never
+// overwrites another session's write. A version counter alone could not say so: two sessions count to the same number.
+// Written whole (temp file, rename), watched.
 import { mkdirSync, readdirSync, readFileSync, renameSync, watch, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import type { Lines, Stamp } from "./pieces.ts"
@@ -18,13 +20,14 @@ export type StrokeState = (typeof STATES)[number]
 export type Stroke = { n: number; v: number; title: string; why: string; paths: string[]; state: StrokeState; t: number }
 export type Kind = "explorations" | "strokes"
 export type Memory = { explorations: Exploration[]; strokes: Stroke[] }
-export type Record = Exploration | Stroke
+/** A record of the memory: an exploration or a stroke, each a file of its own. */
+export type Kept = Exploration | Stroke
 
 export type Store = {
   /** Every record, as the files hold them now. */
   read(): Memory
-  /** Writes a record whole where the file still holds version `was` (0: no file yet); false, and nothing written, where it moved on. */
-  write(kind: Kind, record: Record, was: number): boolean
+  /** Writes a record whole where the file still holds exactly `was`, the record it was made from (none: no file yet); false, and nothing written, where it differs. */
+  write(kind: Kind, record: Kept, was: Kept | undefined): boolean
   /** Calls `changed` after each burst of writes by anyone, until `signal` aborts. */
   watch(changed: () => void, signal: AbortSignal): Promise<void>
   /** Where the memory lives, as the view says it. */
@@ -41,6 +44,8 @@ const json = <T>(file: string): T | undefined => {
     return undefined
   }
 }
+/** Whether what is stored is the very record a write was made from: equal whole, or both absent. */
+const holds = (stored: Kept | undefined, was: Kept | undefined) => JSON.stringify(stored) === JSON.stringify(was)
 const listed = <T extends { n: number }>(dir: string): T[] => {
   try {
     return readdirSync(dir)
@@ -59,7 +64,7 @@ export const folder = (dir: string): Store => ({
   write: (kind, record, was) => {
     const file = join(dir, kind, `${record.n}.json`)
 
-    if ((json<Record>(file)?.v ?? 0) !== was) return false
+    if (!holds(json<Kept>(file), was)) return false
     mkdirSync(join(dir, kind), { recursive: true })
     // A name of this write alone: two writers of one file never share a temporary file, so neither tears the other's.
     const temporary = `${file}.${process.pid}.${Math.random().toString(36).slice(2)}.tmp`
@@ -96,16 +101,16 @@ export const memory = (start: Partial<Memory> = {}) => {
   const tell = () => {
     for (const listener of listeners) listener()
   }
-  const put = (kind: Kind, record: Record) => {
-    const list = held[kind] as Record[]
+  const put = (kind: Kind, record: Kept) => {
+    const list = held[kind] as Kept[]
 
-    ;(held[kind] as Record[]) = [...list.filter((one) => one.n !== record.n), structuredClone(record)].sort((a, b) => a.n - b.n)
+    ;(held[kind] as Kept[]) = [...list.filter((one) => one.n !== record.n), structuredClone(record)].sort((a, b) => a.n - b.n)
   }
-  const store: Store & { outside(kind: Kind, record: Record, heard?: boolean): void } = {
+  const store: Store & { outside(kind: Kind, record: Kept, heard?: boolean): void } = {
     where: "memory",
     read: () => structuredClone(held),
     write: (kind, record, was) => {
-      if (((held[kind] as Record[]).find((one) => one.n === record.n)?.v ?? 0) !== was) return false
+      if (!holds((held[kind] as Kept[]).find((one) => one.n === record.n), was)) return false
       put(kind, record)
       tell()
 

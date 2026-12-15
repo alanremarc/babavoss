@@ -4,7 +4,7 @@ import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, wr
 import { tmpdir } from "node:os"
 import { dirname, join, relative } from "node:path"
 import { story } from "babavoss/core"
-import { memory, type Memory } from "../src/journal.ts"
+import { memory, type Memory, type Store } from "../src/journal.ts"
 import type { Git } from "../src/repo.ts"
 import { createExplorer } from "../src/surface.ts"
 
@@ -86,10 +86,10 @@ export const standIn = (dir: string) => {
 }
 
 /** An explorer over a scratch project, its memory in a store the story holds, read once at the start. */
-export const opened = async (options: { files?: Record<string, string>; start?: Partial<Memory>; store?: ReturnType<typeof memory> } = {}) => {
-  const project = scratch(options.files)
+export const opened = async <S extends Store = ReturnType<typeof memory>>(options: { files?: Record<string, string>; start?: Partial<Memory>; store?: S; project?: ReturnType<typeof scratch> } = {}) => {
+  const project = options.project ?? scratch(options.files)
   const repo = standIn(project.dir)
-  const store = options.store ?? memory(options.start)
+  const store = (options.store ?? memory(options.start)) as S
   const told = story(createExplorer({ project: project.dir, store, git: repo.git }), { effects: "real" })
 
   await told.world.idle()

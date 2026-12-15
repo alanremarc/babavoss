@@ -1,6 +1,9 @@
 // Stories of the tree and the change: the standing map reads in one line and marks the rows it touches; a stroke is
 // told how many of its paths the standing map touches, and follows it as the working tree changes; a kept piece and a
 // planned stroke mark their rows; reach needs no change; a map is read in steps; the tree unfolds and opens files.
+import { mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
 import { afterEach, expect, test } from "bun:test"
 import { opened } from "./fixtures.ts"
 
@@ -112,7 +115,7 @@ test("a map is read from another base by name, then in steps: the whole, a direc
   await agent.call("/", "map", { base: "v1.0" })
   await world.idle()
 
-  expect(agent.sees("/maps")).toMatchObject({ maps: [{ name: "branch", standing: "read" }, { name: "v1.0", standing: "read", said: "2 files +2 −2 from v1.0, reaching 2 more" }] })
+  expect(agent.sees("/maps")).toMatchObject({ maps: [{ name: "branch", state: "read" }, { name: "v1.0", state: "read", said: "2 files +2 −2 from v1.0, reaching 2 more" }] })
   expect(agent.sees("/maps/v1.0")).toMatchObject({ files: 2, first: [{ path: "src/core/clock.ts" }, { path: "src/ui/page.ts" }], entries: { reached: [{ name: "bin cli", at: 2 }] } })
   expect(agent.sees("/maps/v1.0/src/core")).toMatchObject({ kind: "dir", touched: 1, children: [{ name: "clock.ts", touched: 1 }, { name: "run.ts", outside: 1 }] })
   expect(agent.sees("/maps/v1.0/src/core/clock.ts/~diff")).toMatchObject({ hunks: [{ line: 1, text: "  -was\n1 +now\n" }] })
@@ -144,4 +147,64 @@ test("the tree unfolds lazily, hides dotfiles until asked, finds files by name, 
 
   await person.call("/", "fold", { path: "" })
   expect((person.sees("/~tree") as unknown as Tree).expanded).toEqual([""])
+})
+
+test("a file whose name needs escaping reads at the raw `at` handed out and at that `at` escaped as `baba` sends it; so does one 30 directories down", async () => {
+  const { agent, project, repo, world } = await explorer()
+  const deep = `${Array.from({ length: 30 }, (_, i) => `d${i}`).join("/")}/leaf.md`
+  const escaped = (at: string) => at.split("/").map(encodeURIComponent).join("/")
+
+  for (const path of ["docs/a b.md", "notes/café.md", "50%.md", deep]) project.write(path, "# Here\n")
+  await agent.call("/", "explore", { question: "Do odd names read?" })
+
+  for (const path of ["docs/a b.md", "notes/café.md", "50%.md", deep]) {
+    await agent.call("/", "open", { path })
+
+    const tab = (agent.sees("/") as { tabs: { at: string; path: string }[] }).tabs.find((it) => it.path === path)!
+
+    expect(tab.at).toBe(`/open/${path}`)
+    expect(agent.sees(tab.at)).toMatchObject({ path })
+    expect(agent.sees(escaped(tab.at))).toMatchObject({ path })
+  }
+
+  await agent.call("/", "keep", { path: "docs/a b.md", why: "a space" })
+  expect(agent.sees("/journal/1")).toMatchObject({ pieces: [{ piece: "docs/a b.md", at: "/open/docs/a b.md" }] })
+
+  repo.change(["docs/a b.md", deep])
+  repo.stir()
+  await world.idle()
+  expect(agent.sees(escaped("/maps/branch/docs/a b.md/~diff"))).toMatchObject({ path: "docs/a b.md" })
+  expect(agent.sees(`/maps/branch/${deep}/~diff`)).toMatchObject({ path: deep })
+})
+
+test("a stroke over the project's root, said `.` or `./`, is touched by any change, and is said `.`", async () => {
+  const { agent, repo, world } = await explorer()
+
+  await agent.call("/", "stroke", { n: 0, title: "Touch everything", why: "", paths: "." })
+  await agent.call("/", "stroke", { n: 0, title: "Touch everything again", why: "", paths: "./" })
+  repo.change(["src/core/clock.ts"])
+  repo.stir()
+  await world.idle()
+
+  for (const n of [1, 2]) expect(agent.sees(`/strokes/${n}`)).toMatchObject({ touched: "1 of 1 paths touched", paths: [{ path: ".", at: "/maps/branch", touched: "1 file" }] })
+})
+
+test("a symlink that leaves the project is outside it: nothing through it opens, is kept, unfolds or reads; one that stays in reads", async () => {
+  const { agent, project } = await explorer()
+  const away = mkdtempSync(join(tmpdir(), "explorer-away-"))
+
+  cleanups.push(() => rmSync(away, { recursive: true, force: true }))
+  writeFileSync(join(away, "id_rsa"), "secret\n")
+  symlinkSync(away, join(project.dir, "docs/out"))
+  symlinkSync(join(project.dir, "src/core"), join(project.dir, "docs/core"))
+  await agent.call("/", "explore", { question: "What does docs reach?" })
+
+  expect(await agent.call("/", "open", { path: "docs/out/id_rsa" })).toMatchObject({ outcome: "refused", reason: "docs/out/id_rsa is outside the project" })
+  expect(await agent.call("/", "keep", { path: "docs/out/id_rsa", why: "no" })).toMatchObject({ outcome: "refused" })
+  expect(await agent.call("/", "fold", { path: "docs/out" })).toMatchObject({ outcome: "refused" })
+  expect(await agent.call("/", "stroke", { n: 0, title: "Out", why: "", paths: "docs/out/new" })).toMatchObject({ outcome: "refused" })
+  expect(agent.sees("/open/docs/out/id_rsa")).toBeUndefined()
+
+  await agent.call("/", "open", { path: "docs/core/clock.ts" })
+  expect(agent.sees("/open/docs/core/clock.ts")).toMatchObject({ path: "docs/core/clock.ts" })
 })

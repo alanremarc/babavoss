@@ -4,12 +4,12 @@
 // and answer, whose pieces say by themselves whether they still hold. What is planned: strokes at directory altitude,
 // each told how many of its paths the change already touches. The journal and strokes outlive the session as files
 // under the project's state directory, shared by every session and worktree; nothing is written into the repository.
-import { isAbsolute, join, relative, resolve } from "node:path"
-import { action, detail, isPerson, surface, view, type Call, type Params, type Routes, type Update, type View } from "babavoss/core"
+import { dirname, isAbsolute, join, relative, resolve } from "node:path"
+import { action, detail, isPerson, surface, view, type Call, type Routes, type Update } from "babavoss/core"
 import { nodeDiskIO, type DirEntry, type DiskIO, type FileView } from "./disk.ts"
-import { folder, memory, STATES, type Exploration, type Kind, type Memory, type Piece, type Record as Kept, type Store, type Stroke, type Traced } from "./journal.ts"
+import { folder, memory, STATES, type Exploration, type Kind, type Memory, type Piece, type Kept, type Store, type Stroke, type Traced } from "./journal.ts"
 import { blasted, deep, oneLine, pages, pathOf, reachOf, readMap, slugged, whole, type Blast, type Read } from "./maps.ts"
-import { parseLines, saidLines, stamp, standing } from "./pieces.ts"
+import { countOf, parseLines, saidLines, stamp, statusOf } from "./pieces.ts"
 import { repo, type Git } from "./repo.ts"
 
 type Tab = { path: string; pinned: boolean }
@@ -37,7 +37,7 @@ type Command =
   | { kind: "read"; name: string; asked: string }
   | { kind: "remember" }
   | { kind: "listen" }
-  | { kind: "write"; record: Kind; value: Kept; was: number }
+  | { kind: "write"; record: Kind; value: Kept; was: Kept | undefined }
 type Event =
   | { kind: "read"; read: Read; t: number }
   | { kind: "failed"; name: string; text: string }
@@ -55,8 +55,6 @@ const MOST = 4
 const TRACE = 120
 /** How many search hits the overview names. */
 const HITS = 12
-/** The deepest path a route takes, in segments. */
-const DEEPEST = 24
 const MAX_RECENT_TABS = 12
 
 const HOW =
@@ -68,7 +66,8 @@ const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`
 const parentsOf = (path: string) => path.split("/").map((_, i, all) => all.slice(0, i).join("/"))
 const under = (path: string, dir: string) => dir === "" || path === dir || path.startsWith(`${dir}/`)
 const pathOfPiece = (piece: Piece) => `${piece.path}${piece.lines.from ? `:${saidLines(piece.lines)}` : ""}`
-const routeOf = (path: string) => `/open/${path.split("/").map(encodeURIComponent).join("/")}`
+/** Where a file reads: its path as it stands, never escaped here; `baba` and the page escape it on the way in. */
+const routeOf = (path: string) => `/open/${path}`
 
 /** The surface over a project: `store` keeps the memory, `disk` reads the tree, `git` reads the change. Each is a stand-in in specs. */
 export function createExplorer(options: { project?: string; store?: Store; disk?: DiskIO; git?: Git } = {}) {
@@ -82,13 +81,23 @@ export function createExplorer(options: { project?: string; store?: Store; disk?
   const blasts = new Map<string, Blast>()
 
   const abs = (rel: string) => (rel ? join(project, rel) : project)
-  /** A path as the project names it, relative to its root ("" the root); undefined where it is outside the project. */
+  const escapes = (rel: string) => rel.startsWith("..") || isAbsolute(rel)
+  /** Whether a path, its symlinks followed, stays in the project: a path not there yet is judged by its nearest parent that is. */
+  const stays = (target: string) => {
+    const root = io.realPath(project) ?? project
+    let at = target
+
+    while (io.realPath(at) === undefined && dirname(at) !== at) at = dirname(at)
+
+    return !escapes(relative(root, io.realPath(at) ?? at))
+  }
+  /** A path as the project names it, relative to its root ("" the root); undefined where it is outside the project, by name or by a symlink. */
   const relOf = (raw: string): string | undefined => {
     const trimmed = raw.trim().replace(/^\.\/+/, "").replace(/\/+$/, "")
     const target = isAbsolute(trimmed) ? resolve(trimmed) : resolve(project, trimmed || ".")
     const rel = relative(project, target)
 
-    return rel.startsWith("..") || isAbsolute(rel) ? undefined : rel
+    return escapes(rel) || !stays(target) ? undefined : rel
   }
   const blastOf = (m: Model, name: string) => {
     const slot = m.maps.find((one) => one.name === name)
@@ -101,7 +110,7 @@ export function createExplorer(options: { project?: string; store?: Store; disk?
   const standOf = (piece: Piece) => {
     const kind = io.statKind(abs(piece.path))
 
-    return standing(kind === "dir" ? "dir" : kind === "file" ? (io.readText(abs(piece.path)) ?? undefined) : undefined, piece.lines, piece.stamp)
+    return statusOf(kind === "dir" ? "dir" : kind === "file" ? (io.readText(abs(piece.path)) ?? undefined) : undefined, piece.lines, piece.stamp)
   }
   const pieceView = (n: number, piece: Piece) => {
     const now = standOf(piece)
@@ -130,8 +139,8 @@ export function createExplorer(options: { project?: string; store?: Store; disk?
   }
   const explorationRow = (e: Exploration) => ({ at: `/journal/${e.n}`, n: e.n, question: e.question, open: e.open, pieces: e.pieces.length })
 
-  // The memory: a record changed in the model is written with the version it was made from.
-  const kept = <K extends Kind>(m: Model, record: K, value: Memory[K][number], was: number) => {
+  // The memory: a record changed in the model is written with the record it was made from, which the store must still hold.
+  const kept = <K extends Kind>(m: Model, record: K, value: Memory[K][number], was: Memory[K][number] | undefined) => {
     const list = m[record] as Kept[]
     const next = [...list.filter((it) => it.n !== value.n), value].sort((a, b) => a.n - b.n)
 
@@ -147,7 +156,7 @@ export function createExplorer(options: { project?: string; store?: Store; disk?
     const line: Traced = { tool, args: clip(one(args), 160), result: clip(one(result)), t: call.t ?? 0 }
     const trace = [...e.trace, line]
     const over = Math.max(0, trace.length - TRACE)
-    const written = kept(m, "explorations", { ...e, v: e.v + 1, trace: trace.slice(over), dropped: e.dropped + over }, e.v)
+    const written = kept(m, "explorations", { ...e, v: e.v + 1, trace: trace.slice(over), dropped: e.dropped + over }, e)
 
     return { model: written.model, commands: [...commands, written.command] }
   }
@@ -199,7 +208,7 @@ export function createExplorer(options: { project?: string; store?: Store; disk?
       if (!asked) return { refused: "ask a question: what you want to learn of the tree, in one line" }
 
       const n = Math.max(0, ...m.explorations.map((it) => it.n)) + 1
-      const written = kept(m, "explorations", { n, v: 1, question: asked, answer: "", open: true, pieces: [], trace: [], dropped: 0, t: call.t ?? 0 }, 0)
+      const written = kept(m, "explorations", { n, v: 1, question: asked, answer: "", open: true, pieces: [], trace: [], dropped: 0, t: call.t ?? 0 }, undefined)
 
       return { model: { ...written.model, current: n }, commands: [written.command] }
     },
@@ -221,7 +230,7 @@ export function createExplorer(options: { project?: string; store?: Store; disk?
 
       if (!e && args.n === undefined) return { refused: "no exploration is open: ask first with `explore question=…`, then keep the places that answer it" }
       if (!e) return { refused: `no exploration ${n}` }
-      if (!e.open) return { refused: `exploration ${n} is answered: \`reopen n=${n}\` to keep more in it` }
+      if (!e.open) return { refused: `exploration ${n} is answered: \`reopen n=${n}\` to keep more in it, or \`explore question=…\` to ask a new one` }
 
       const rel = relOf(args.path)
 
@@ -242,7 +251,7 @@ export function createExplorer(options: { project?: string; store?: Store; disk?
 
       const stamped = text === undefined ? undefined : stamp(text, lines)
 
-      if (text !== undefined && !stamped) return { refused: `lines ${saidLines(lines)} are outside ${rel}, which has ${text.split("\n").length - (text.endsWith("\n") ? 1 : 0)} lines` }
+      if (text !== undefined && !stamped) return { refused: `lines ${saidLines(lines)} are outside ${rel}, which has ${countOf(text)} lines` }
 
       // The same place kept again is kept once, with the newer why.
       const same = e.pieces.find((piece) => piece.path === rel && piece.lines.from === lines.from && piece.lines.to === lines.to)
@@ -251,7 +260,7 @@ export function createExplorer(options: { project?: string; store?: Store; disk?
       // Keeping is itself a trace line: what was kept, and why.
       const trace = [...e.trace, { tool: "keep", args: clip(pathOfPiece(piece), 160), result: clip(why), t: call.t ?? 0 }]
       const over = Math.max(0, trace.length - TRACE)
-      const written = kept(m, "explorations", { ...e, v: e.v + 1, pieces, trace: trace.slice(over), dropped: e.dropped + over }, e.v)
+      const written = kept(m, "explorations", { ...e, v: e.v + 1, pieces, trace: trace.slice(over), dropped: e.dropped + over }, e)
 
       return { model: written.model, commands: [written.command] }
     },
@@ -268,7 +277,7 @@ export function createExplorer(options: { project?: string; store?: Store; disk?
       if (!e) return { refused: `no exploration ${n}` }
       if (!text.trim()) return { refused: "an answer says what was learned: give its text" }
 
-      const written = kept(m, "explorations", { ...e, v: e.v + 1, answer: text.trim(), open: false }, e.v)
+      const written = kept(m, "explorations", { ...e, v: e.v + 1, answer: text.trim(), open: false }, e)
 
       return { model: written.model, commands: [written.command] }
     },
@@ -285,7 +294,7 @@ export function createExplorer(options: { project?: string; store?: Store; disk?
       if (!e) return { refused: `no exploration ${n}` }
       if (e.open) return { model: { ...m, current: n } }
 
-      const written = kept(m, "explorations", { ...e, v: e.v + 1, open: true }, e.v)
+      const written = kept(m, "explorations", { ...e, v: e.v + 1, open: true }, e)
 
       return { model: { ...written.model, current: n }, commands: [written.command] }
     },
@@ -302,7 +311,7 @@ export function createExplorer(options: { project?: string; store?: Store; disk?
       if (!e) return { refused: `no exploration ${n}` }
       if (!e.pieces.some((piece) => piece.k === k)) return { refused: `exploration ${n} keeps no piece ${k}` }
 
-      const written = kept(m, "explorations", { ...e, v: e.v + 1, pieces: e.pieces.filter((piece) => piece.k !== k) }, e.v)
+      const written = kept(m, "explorations", { ...e, v: e.v + 1, pieces: e.pieces.filter((piece) => piece.k !== k) }, e)
 
       return { model: written.model, commands: [written.command] }
     },
@@ -326,8 +335,8 @@ export function createExplorer(options: { project?: string; store?: Store; disk?
       if (outside.length) return { refused: `outside the project: ${outside.join(", ")}` }
 
       const n = there?.n ?? Math.max(0, ...m.strokes.map((it) => it.n)) + 1
-      const value: Stroke = { n, v: (there?.v ?? 0) + 1, title, why: args.why.trim(), paths: [...new Set(paths as string[])].map((path) => path || "."), state: there?.state ?? "planned", t: there?.t ?? call.t ?? 0 }
-      const written = kept(m, "strokes", value, there?.v ?? 0)
+      const value: Stroke = { n, v: (there?.v ?? 0) + 1, title, why: args.why.trim(), paths: [...new Set(paths as string[])], state: there?.state ?? "planned", t: there?.t ?? call.t ?? 0 }
+      const written = kept(m, "strokes", value, there)
 
       return { model: written.model, commands: [written.command] }
     },
@@ -344,7 +353,7 @@ export function createExplorer(options: { project?: string; store?: Store; disk?
       if (!there) return { refused: `no stroke ${n}` }
       if (there.state === state) return { model: m }
 
-      const written = kept(m, "strokes", { ...there, v: there.v + 1, state }, there.v)
+      const written = kept(m, "strokes", { ...there, v: there.v + 1, state }, there)
 
       return { model: written.model, commands: [written.command] }
     },
@@ -511,9 +520,6 @@ export function createExplorer(options: { project?: string; store?: Store; disk?
   const fileView = (file: FileView) =>
     file.kind === "text" ? { ...file, content: detail(file.content) } : file.kind === "image" ? { ...file, dataUrl: detail(file.dataUrl) } : file.kind === "binary" ? { ...file, hexPreview: detail(file.hexPreview) } : file
 
-  const deepRoutes = (prefix: string, make: (m: Model, params: Params) => View | undefined) =>
-    Object.fromEntries(Array.from({ length: DEEPEST }, (_, k) => [`${prefix}${Array.from({ length: k + 1 }, (_, i) => `/:p${i}`).join("")}`, make]))
-
   const routes: Routes<Model> = {
     "/": (m) => {
       const e = explorationOf(m, m.current)
@@ -614,7 +620,8 @@ export function createExplorer(options: { project?: string; store?: Store; disk?
         state: s.state,
         why: s.why,
         touched: touch.read ? `${touch.touched} of ${s.paths.length} paths touched` : "map being read",
-        paths: touch.paths.map((one) => ({ path: one.path, touched: one.touched ? plural(one.touched, "file") : "not yet" })),
+        // The project's root is "" wherever a path is kept or compared, and `.` only where it is said.
+        paths: touch.paths.map((one) => ({ path: one.path || ".", at: one.path ? `/maps/${STANDING}/${one.path}` : `/maps/${STANDING}`, touched: one.touched ? plural(one.touched, "file") : "not yet" })),
         laid: new Date(s.t).toISOString(),
         stroke: stroke.bind({}),
         move: move.bind({}),
@@ -625,7 +632,7 @@ export function createExplorer(options: { project?: string; store?: Store; disk?
       maps: m.maps.map((slot) => {
         const it = blastOf(m, slot.name)
 
-        return { at: `/maps/${slot.name}`, name: slot.name, standing: m.reading.includes(slot.name) ? "reading" : it ? "read" : "unread", ...(it && { said: oneLine(it) }) }
+        return { at: `/maps/${slot.name}`, name: slot.name, state: m.reading.includes(slot.name) ? "reading" : it ? "read" : "unread", ...(it && { said: oneLine(it) }) }
       }),
       map: map.bind({}),
     }),
@@ -635,15 +642,15 @@ export function createExplorer(options: { project?: string; store?: Store; disk?
 
       if (!slot) return undefined
 
-      return it ? { ...whole(it, m.reading.includes(name!), reader.whyOf(it)), map: map.bind({}) } : { title: `Map: ${name}`, standing: m.reading.includes(name!) ? "reading" : "unread", map: map.bind({}) }
+      return it ? { ...whole(it, m.reading.includes(name!)), map: map.bind({}) } : { title: `Map: ${name}`, state: m.reading.includes(name!) ? "reading" : "unread", map: map.bind({}) }
     },
-    ...deepRoutes("/maps/:m", (m, params) => {
+    "/maps/:m/*path": (m, params) => {
       const it = blastOf(m, params.m!)
 
-      return it && deep(it, pathOf(params))
-    }),
-    ...deepRoutes("/open", (m, params) => {
-      const rel = relOf(pathOf(params))
+      return it && deep(it, pathOf(params.path!))
+    },
+    "/open/*path": (m, params) => {
+      const rel = relOf(pathOf(params.path!))
 
       if (rel === undefined || !rel) return undefined
 
@@ -668,7 +675,7 @@ export function createExplorer(options: { project?: string; store?: Store; disk?
         close: close.bind({}),
         keep: keep.bind({}),
       }
-    }),
+    },
     // The page's own reading of a map, at paths no name takes (a name is a slug, which has no `~`).
     "/~story/:m": (m, { m: name }) => {
       const it = blastOf(m, name!)
@@ -680,16 +687,16 @@ export function createExplorer(options: { project?: string; store?: Store; disk?
 
       return it && reader.files(it, s!)
     },
-    ...deepRoutes("/~diff/:m/:s", (m, params) => {
+    "/~diff/:m/:s/*path": (m, params) => {
       const it = blastOf(m, params.m!)
 
-      return it && reader.diff(it, params.s!, pathOf(params))
-    }),
-    ...deepRoutes("/~follow/:m", (m, params) => {
+      return it && reader.diff(it, params.s!, pathOf(params.path!))
+    },
+    "/~follow/:m/*path": (m, params) => {
       const it = blastOf(m, params.m!)
 
-      return it && reader.follow(it, pathOf(params))
-    }),
+      return it && reader.follow(it, pathOf(params.path!))
+    },
   }
 
   const viewed = view<Model, Command>([explore, keep, answer, reopen, forget, stroke, move, map, reachAction, search, open, pin, close, fold, hidden, refresh], routes)

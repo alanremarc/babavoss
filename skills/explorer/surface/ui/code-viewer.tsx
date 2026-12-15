@@ -6,6 +6,7 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react"
 import { ArrowDownIcon, ArrowUpIcon, CaseSensitiveIcon, LockIcon, XIcon } from "lucide-react"
 import { Button, cn, Content, useInspector } from "babavoss/kit"
 import type { FileView } from "../src/disk.ts"
+import type { Status } from "../src/pieces.ts"
 import { formatBytes } from "./helpers.tsx"
 import { decorateLineMatches, findMatches, highlightLines, type FindMatch } from "./highlight.ts"
 import { MarkdownPreview } from "./markdown-preview.tsx"
@@ -13,7 +14,7 @@ import { MarkdownPreview } from "./markdown-preview.tsx"
 export type ViewMode = "preview" | "code"
 
 /** A range kept in the journal, where its text stands now, and why it was kept. */
-export type KeptRange = { from: number; to: number; why: string; status: "holds" | "moved" | "changed" | "gone" }
+export type KeptRange = { from: number; to: number; why: string; status: Status }
 
 type SelectionRange = {
   anchor: number

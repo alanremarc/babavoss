@@ -1,6 +1,6 @@
 // Strictly read-only filesystem helpers for the explorer's tree and reader: lazy single-directory reads, bounded file inspection
 // (UTF-8 text up to 512 KB, inline image preview up to 5 MB, binary hex dump), and fast BFS filename search.
-import { closeSync, lstatSync, openSync, readdirSync, readFileSync, readSync, statSync } from "node:fs"
+import { closeSync, lstatSync, openSync, readdirSync, readFileSync, readSync, realpathSync, statSync } from "node:fs"
 import { basename, extname, join, relative } from "node:path"
 import { detectLanguage } from "./languages.ts"
 
@@ -125,6 +125,8 @@ export type DiskIO = {
   searchFiles: (root: string, query: string, includeHidden: boolean, limit?: number) => SearchResult
   /** A file's whole text, for stamping a piece and telling how it stands; undefined where there is no such file or it is too large. */
   readText: (filePath: string) => string | undefined
+  /** Where a path really is, every symlink on the way followed; undefined where it does not exist. */
+  realPath: (target: string) => string | undefined
 }
 
 /** Past this size a file's pieces are not stamped: a piece is a place in code or prose, not in a dump. */
@@ -450,4 +452,11 @@ export const nodeDiskIO: DiskIO = {
   statKind,
   searchFiles,
   readText,
+  realPath: (target) => {
+    try {
+      return realpathSync(target)
+    } catch {
+      return undefined
+    }
+  },
 }

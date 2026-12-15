@@ -89,6 +89,9 @@ export const repo = (root: string): Git => {
 
       return origin || ["main", "master"].find((name) => git(["rev-parse", "--verify", "--quiet", `refs/heads/${name}`])) || "main"
     },
+    // A base resolves as review's does, in skills/review/surface/src/port.ts: a branch from where HEAD left it, else a tag,
+    // commit or tree as it is, said alike. The surfaces share no code, so both must change together, or the map and the
+    // review of one `base=` read two different changes.
     based: (base) => {
       const branch = ["refs/heads/", "refs/remotes/"].some((prefix) => git(["rev-parse", "--verify", "--quiet", `${prefix}${base}`]))
       const from = branch ? git(["merge-base", "HEAD", base]) : base
@@ -131,6 +134,7 @@ export const repo = (root: string): Git => {
     texts: (at, paths) => {
       if (at === WORKTREE) return Object.fromEntries(paths.flatMap((path) => (read(path) === undefined ? [] : [[path, read(path)!]])))
 
+      // Its twin, which must parse `git cat-file --batch` alike, is in skills/review/surface/src/port.ts.
       const out = spawnSync("git", ["cat-file", "--batch"], { cwd: root, input: paths.map((path) => `${at}:${path}\n`).join(""), maxBuffer: 256 * 1024 * 1024 }).stdout
       const texts: Record<string, string> = {}
       let i = 0

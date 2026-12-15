@@ -12,7 +12,17 @@ import { atLine } from "./rows.ts"
 import { TreeSidebar } from "./tree.tsx"
 import type { Overview, Tree } from "./types.ts"
 
-const decoded = (parts: string[]) => parts.map((part) => decodeURIComponent(part)).join("/")
+// A route is escaped when read back from the address bar and raw when the page navigates itself: unescape what escapes.
+const decoded = (parts: string[]) =>
+  parts
+    .map((part) => {
+      try {
+        return decodeURIComponent(part)
+      } catch {
+        return part
+      }
+    })
+    .join("/")
 
 export default function ExplorerPage() {
   const { address, route, navigate, call } = useTab()

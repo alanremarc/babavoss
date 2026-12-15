@@ -7,7 +7,7 @@ import { ChevronRight, CircleIcon, TelescopeIcon } from "lucide-react"
 import { Content, cn } from "babavoss/kit"
 import { useLive, useTab } from "babavoss/ui"
 import { StateGlyph, Stands } from "./marks.tsx"
-import type { ExplorationView, JournalView, Overview, PieceRow, StrokesView, StrokeView } from "./types.ts"
+import type { ExplorationView, JournalView, Overview, PieceRow, StrokesView, StrokeState, StrokeView } from "./types.ts"
 
 /** A group's name: small and quiet, never a banner; what it counts beside it, fainter. */
 const Head = ({ count, children }: { count?: ReactNode; children: ReactNode }) => (
@@ -162,13 +162,16 @@ export function ExplorationPage({ n }: { n: string }) {
   )
 }
 
+/** Where each state stands on the page, work under way first: a state the surface adds fails the types until it is placed here. */
+const SHOWN: Record<StrokeState, number> = { doing: 0, planned: 1, done: 2, dropped: 3 }
+
 export function StrokesPage() {
   const { navigate } = useTab()
   const { view } = useLive<StrokesView>("/strokes")
 
   if (!view) return null
 
-  const all = (["doing", "planned", "done", "dropped"] as const).filter((state) => view[state].length)
+  const all = (Object.keys(SHOWN) as StrokeState[]).sort((a, b) => SHOWN[a] - SHOWN[b]).filter((state) => view[state]?.length)
 
   if (!all.length) return <Content.Empty icon={<TelescopeIcon />} title="No strokes laid">A stroke is a change planned over a few directories.</Content.Empty>
 
@@ -205,7 +208,7 @@ export function StrokePage({ n }: { n: string }) {
             quiet
             title={<span className="font-mono">{one.path}</span>}
             meta={<span className={one.touched === "not yet" ? "text-muted-foreground/60" : "text-warning"}>{one.touched}</span>}
-            onClick={one.touched === "not yet" ? undefined : () => navigate(`/maps/branch/${one.path}`)}
+            onClick={one.touched === "not yet" ? undefined : () => navigate(one.at)}
           />
         ))}
       </section>

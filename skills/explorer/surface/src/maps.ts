@@ -4,10 +4,10 @@
 // signal rides along where the repository has specs to tell by: touched code that ships and no spec reaches. A map is
 // also a story: its commits, newest first, what is not committed yet, and the whole range as one step. The views read
 // it in three steps (the whole, a directory, a file), and the page reads one step's files and one file's diff whole.
-import { added, lined, mapped, type Change, type Commit, type Noted } from "./git.ts"
+import { lined, mapped, type Change, type Commit } from "./git.ts"
 import { entries, graph, isCode, isSpec, reach, reachersOf, ships, specsOf, type Entry, type Graph } from "./reach.ts"
 import { WORKTREE, type Git } from "./repo.ts"
-import type { Params, View } from "babavoss/core"
+import type { View } from "babavoss/core"
 
 /** What one reading of the repository hands the model: the base, the patch to the working tree, the files and texts of the working tree. */
 export type Read = {
@@ -231,21 +231,21 @@ export const reachOf = (it: Blast, path: string) => {
 }
 
 /** The whole map: totals, the rings, where to read first, the signal, and the top of the tree by heat. */
-export const whole = (it: Blast, reading: boolean, why: (one: Commit) => string): View => {
+export const whole = (it: Blast, reading: boolean): View => {
   const l = lens(it)
   const outside = [...l.far.values()].reduce<Record<number, number>>((count, d) => ({ ...count, [d]: (count[d] ?? 0) + 1 }), {})
   const rows = l.children("")
 
   return {
     title: `Map from ${named(it)}`,
-    standing: reading ? "reading" : "read",
+    state: reading ? "reading" : "read",
     base: named(it),
     said: it.said,
     read: new Date(it.t).toISOString(),
     ...totals(it, l),
     rings: { touched: it.changes.length, outside: Object.entries(outside).map(([distance, files]) => ({ distance: Number(distance), files })) },
     entries: { reached: it.entries.filter((e) => l.ring(e.file) >= 0).map((e) => ({ name: e.name, file: e.file, at: l.ring(e.file) })), of: it.entries.length },
-    commits: it.commits.map((one) => ({ hash: one.hash.slice(0, 7), summary: one.summary, why: why(one), when: new Date(one.t).toISOString(), files: one.files, plus: one.plus, minus: one.minus })),
+    commits: it.commits.map((one) => ({ hash: one.hash.slice(0, 7), summary: one.summary, why: gist(one.body) || "no why written", when: new Date(one.t).toISOString(), files: one.files, plus: one.plus, minus: one.minus })),
     ...(it.wip && { uncommitted: summed(it.wip) }),
     first: l.first.slice(0, TOP).map((change) => ({ at: `/maps/${it.name}/${change.path}`, path: change.path, why: l.why(change) })),
     ...(l.unspecced.length > 0 && { unspecced: l.unspecced }),
@@ -318,13 +318,20 @@ const hunked = (change: Change): View => ({
   }),
 })
 
-/** The path a deep route names, its segments joined. */
-export const pathOf = (params: Params, from = 0) =>
-  Object.keys(params)
-    .filter((key) => /^p\d+$/.test(key))
-    .sort((a, b) => Number(a.slice(1)) - Number(b.slice(1)))
-    .slice(from)
-    .map((key) => decodeURIComponent(params[key]!))
+/**
+ * The path a route's `*path` tail captured, each segment unescaped once. Over HTTP a path arrives as `baba` and the page
+ * send it, each segment escaped; in a story it arrives raw, where a `%` that escapes nothing is kept as it stands.
+ */
+export const pathOf = (tail: string) =>
+  tail
+    .split("/")
+    .map((part) => {
+      try {
+        return decodeURIComponent(part)
+      } catch {
+        return part
+      }
+    })
     .join("/")
 
 /** A map's reading below its whole: a directory, a file, or a file's hunks (`PATH/~diff`). */
@@ -353,11 +360,6 @@ export const pages = (io: Git) => {
   // The working tree moves: what is read of it is kept by the reading of the map it belongs to.
   const keyOf = (it: Blast, step: Step) => `${step.from} ${step.to || `worktree@${it.t}`}`
   const changesOf = (it: Blast, step: Step) => step.changes ?? once(`files ${keyOf(it, step)}`, () => mapped(io.diff(step.from, step.to)).files)
-  /** What a step adds to the changelog: the newest version it gives a section, read. */
-  const notedOf = (it: Blast, from: string, to: string): Noted | undefined =>
-    once(`noted ${from} ${to || `worktree@${it.t}`}`, () => added(io.texts(from, ["CHANGELOG.md"])["CHANGELOG.md"] ?? "", io.texts(to, ["CHANGELOG.md"])["CHANGELOG.md"] ?? "") ?? null) ??
-    undefined
-  const whyOf = (it: Blast) => (one: Commit) => gist(one.body) || notedOf(it, one.parent || EMPTY, one.hash)?.headline || "no why written"
   /** One file through a map's story, in its order: each step that touches it, under the name it has there. */
   const followed = (it: Blast, path: string) => {
     let name = path
@@ -387,7 +389,6 @@ export const pages = (io: Git) => {
   }
 
   return {
-    whyOf,
     story: (it: Blast) => {
       const l = lens(it)
 
@@ -397,12 +398,7 @@ export const pages = (io: Git) => {
         said: it.said,
         // Where the whole change and what is not committed open: the first of the files to read first.
         first: l.first.slice(0, NEAREST).map((change) => change.path),
-        steps: steps(it).map(({ from, to, changes: _, ...step }) => {
-          // The whole change of a map with commits is told by its steps: one section would say only the newest of them.
-          const noted = step.body || (step.kind === "all" && it.commits.length) ? undefined : notedOf(it, from, to)
-
-          return { ...step, ...(noted && { noted }) }
-        }),
+        steps: steps(it).map(({ from: _from, to: _to, changes: _, ...step }) => step),
       }
     },
     files: (it: Blast, id: string) => {

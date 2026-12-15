@@ -1,6 +1,6 @@
 // A map, read as blast read it: a change as a story, one file at a time. The sidebar is the story from far: the whole
-// change, what is not committed, then each commit, newest first; the picked step shows its why (its body, else what it
-// adds to the changelog) and its files as a dense tree with heat. The main area is one file's diff, whole: unified, both
+// change, what is not committed, then each commit, newest first; the picked step shows its why (its body, where it has
+// one) and its files as a dense tree with heat. The main area is one file's diff, whole: unified, both
 // sides' line numbers, highlighted, long lines wrapped under themselves, the tokens a twin line changed marked, a hunk's
 // skipped lines opened by a click, drawn only where it is on screen. Keys: j k file, n p hunk, [ ] step (from an open
 // file, the next step that touches it). A file is opened at a line too (`path:N`), marked. Agents read the map, its
@@ -9,7 +9,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode }
 import { ChevronRight } from "lucide-react"
 import { Content, Frame, Header, cn } from "babavoss/kit"
 import { useLive, useTab } from "babavoss/ui"
-import type { Line, Noted } from "../src/git.ts"
+import type { Line } from "../src/git.ts"
 import { escapeHtml as escaped, highlightLines, languageOf } from "./highlight.ts"
 import { atLine, marked, rowsOf, wrapped, type Row } from "./rows.ts"
 
@@ -36,8 +36,8 @@ const Chevron = ({ open, className }: { open: boolean; className?: string }) => 
   <ChevronRight aria-hidden className={cn("size-3.5 shrink-0 text-muted-foreground transition-transform motion-reduce:transition-none", open && "rotate-90", className)} />
 )
 
-type Brief = { at: string; name: string; standing: "reading" | "read" | "unread"; base?: string; files?: number }
-type Step = { id: string; kind: "all" | "wip" | "commit"; summary: string; body: string; noted?: Noted; t: number; files: number; plus: number; minus: number }
+type Brief = { at: string; name: string; state: "reading" | "read" | "unread"; base?: string; files?: number }
+type Step = { id: string; kind: "all" | "wip" | "commit"; summary: string; body: string; t: number; files: number; plus: number; minus: number }
 type Story = { name: string; base: string; said: string; first: string[]; steps: Step[] }
 type File = { path: string; from?: string; moved?: string; status: "added" | "modified" | "deleted" | "renamed"; plus: number; minus: number }
 type Diff = { path: string; step: string; status: File["status"]; plus: number; minus: number; lines: Line[]; before: string; after: string }
@@ -115,29 +115,11 @@ const Counts = ({ plus, minus, className }: { plus: number; minus: number; class
   </span>
 )
 
-/** A step's why: its body as written, else the headline and parts of the changelog section it adds, else that it has none. */
+/** A step's why: its body as written, else that it has none. */
 function Why({ step }: { step: Step }) {
   if (step.body) return <p className="mt-1 max-h-40 overflow-y-auto text-meta leading-4 whitespace-pre-wrap text-muted-foreground">{unwrapped(step.body)}</p>
-  if (!step.noted) return <p className="mt-1 text-meta text-muted-foreground/60 italic">no why written</p>
 
-  return (
-    <div className="mt-1 text-meta leading-4 text-muted-foreground">
-      <p className="max-h-24 overflow-y-auto">
-        {step.noted.breaking && <span className="mr-1 rounded-[3px] bg-destructive/15 px-1 font-semibold text-destructive">Breaking</span>}
-        <span className="text-foreground/80">{step.noted.headline}</span>
-      </p>
-      {step.noted.parts.length > 0 && (
-        <ul className="mt-0.5">
-          {step.noted.parts.map((part) => (
-            <li key={part} className="truncate">
-              · {part}
-            </li>
-          ))}
-        </ul>
-      )}
-      <p className="font-mono text-badge text-muted-foreground/60">from CHANGELOG.md, {step.noted.version}</p>
-    </div>
-  )
+  return <p className="mt-1 text-meta text-muted-foreground/60 italic">no why written</p>
 }
 
 /** The story, from far: each step its title, up to two lines, its age and lines; the picked one shows its why. */
@@ -170,7 +152,7 @@ function StoryList({ story, step, onStep }: { story: Story; step: string; onStep
                     {one.id} · {new Date(one.t).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })} · {one.files} files
                   </div>
                 )}
-                {(one.kind !== "all" || one.noted) && <Why step={one} />}
+                {one.kind !== "all" && <Why step={one} />}
               </div>
             )}
           </div>
@@ -533,7 +515,7 @@ function StoryPage({ maps, map, path }: { maps: Brief[]; map: string; path: stri
 export function MapPage({ parts }: { parts: string[] }) {
   const { call } = useTab()
   const { view } = useLive<{ maps: Brief[] }>("/maps")
-  const maps = (view?.maps ?? []).filter((it) => it.standing === "read")
+  const maps = (view?.maps ?? []).filter((it) => it.state === "read")
   const map = parts[0] ?? maps[0]?.name ?? ""
   const asked = useRef("")
   const missing = !!map && !!view && !view.maps.some((it) => it.name === map)
@@ -545,7 +527,7 @@ export function MapPage({ parts }: { parts: string[] }) {
   }, [missing, map, call])
 
   if (!map || !maps.some((it) => it.name === map)) {
-    const reading = (missing && asked.current !== map) || view?.maps.some((it) => it.standing === "reading")
+    const reading = (missing && asked.current !== map) || view?.maps.some((it) => it.state === "reading")
 
     return <Content.Empty>{reading ? "Reading the change." : missing ? `Git knows no base ${map}.` : "No map stands yet."}</Content.Empty>
   }

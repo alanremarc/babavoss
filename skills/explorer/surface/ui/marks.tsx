@@ -2,7 +2,7 @@
 // status), a dot for a directory with changes below; kept: a filled dot; planned: a ring. Each says the rest on hover,
 // and none competes with the name it stands beside.
 import { cn } from "babavoss/kit"
-import type { Changed, Status } from "./types.ts"
+import type { Changed, Status, StrokeState } from "./types.ts"
 
 const LETTER: Record<NonNullable<Changed["status"]>, { letter: string; tone: string }> = {
   added: { letter: "A", tone: "text-success" },
@@ -45,7 +45,7 @@ export const Stands = ({ status, now }: { status: Status; now?: string }) => (
 )
 
 /** A stroke's state as a small glyph: a ring while planned, half filled while doing, a tick once done, a dash once dropped. */
-export function StateGlyph({ state }: { state: "planned" | "doing" | "done" | "dropped" }) {
+export function StateGlyph({ state }: { state: StrokeState }) {
   const tone = state === "done" ? "text-success" : state === "doing" ? "text-warning" : "text-muted-foreground/70"
 
   return (
