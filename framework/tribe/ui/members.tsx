@@ -12,6 +12,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "../../kit/components/to
 import { cn } from "../../kit/cn.ts"
 import { HeaderBar, HeaderTitle } from "../../kit/layouts/bars.tsx"
 import { ContentEmpty } from "../../kit/layouts/content.tsx"
+import { ContentMarkdown } from "../../kit/layouts/markdown.tsx"
 import type { StatusTone } from "../../kit/layouts/sidebar.tsx"
 import { call, read } from "../../ui/client.ts"
 import { ChangesContext } from "../../ui/tab.tsx"
@@ -256,11 +257,10 @@ function Clamped({ text, lines, className }: { text: string; lines: string; clas
 }
 
 /**
- * A message in a feed, a card of its own: the other side by face and name, when, and its text, cut until clicked. A retired
+ * A message in a feed, a card of its own: the other side by face and name, when, and its text drawn whole as Markdown. A retired
  * member is drawn without colour and opens no page, as it has none; a tooltip says why.
  */
 export function Letter({ message, other, retired, fresh, go }: { message: Said; other: string; retired: boolean; fresh: boolean; go: (name: string) => void }) {
-  const [whole, setWhole] = useState(false)
   const everyone = other === "all"
 
   return (
@@ -291,9 +291,7 @@ export function Letter({ message, other, retired, fresh, go }: { message: Said; 
         )}
         <span className="ml-auto text-muted-foreground/60 tabular-nums">{clock(message.t)}</span>
       </div>
-      <button type="button" className={cn("mt-1 block w-full text-start text-body leading-relaxed text-foreground/90", whole ? "whitespace-pre-line" : "line-clamp-4")} onClick={() => setWhole(!whole)}>
-        {message.text}
-      </button>
+      <ContentMarkdown text={message.text} className="mt-1 text-foreground/90" />
     </li>
   )
 }
@@ -358,7 +356,6 @@ function Feed({
     <section data-feed={label.toLowerCase()} className="flex h-[28rem] min-h-0 flex-col rounded-xl border border-border/70 md:h-auto">
       <h2 className="flex shrink-0 items-baseline gap-1.5 px-4 pt-3 pb-2 text-meta font-medium text-muted-foreground">
         {label}
-        {messages.length > 0 && <span className="tabular-nums">{messages.length}</span>}
       </h2>
       <div
         ref={ref}
@@ -424,8 +421,8 @@ export function MembersPage({
   const seated = new Set(view.members.map((member) => member.name))
   const fresh = new Set(inbox.slice(inbox.length - row.unread).map((message) => message.n))
   const about = [
-    ...(desk?.task ? [{ label: "Task", text: desk.task }] : []),
-    ...(row.note ? [{ label: row.state === "waiting" ? `Waits on ${titled(row.on)}` : "Left", text: row.note }] : []),
+    ...(desk?.task ? [{ key: "task", text: desk.task }] : []),
+    ...(row.note ? [{ key: "note", label: row.state === "waiting" ? `Waits on ${titled(row.on)}` : "Left", text: row.note }] : []),
   ]
 
   const quiet = inbox.length === 0 && outbox.length === 0
@@ -448,8 +445,8 @@ export function MembersPage({
               </p>
               {desk?.framing && <Clamped text={desk.framing} lines="line-clamp-2" className="mt-1 max-w-prose text-body leading-snug text-foreground/85" />}
               {about.map((it) => (
-                <div key={it.label} className="mt-1 flex max-w-prose gap-2 text-body">
-                  <span className="shrink-0 text-muted-foreground">{it.label}</span>
+                <div key={it.key} className="mt-1 flex max-w-prose gap-2 text-body">
+                  {"label" in it && <span className="shrink-0 text-muted-foreground">{it.label}</span>}
                   <Clamped text={it.text} lines="line-clamp-1" className="min-w-0 leading-snug text-foreground/85" />
                 </div>
               ))}

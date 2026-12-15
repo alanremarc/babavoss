@@ -161,7 +161,7 @@ rail           A vertical strip on the side the person sets, beside each surface
                up from root at the bottom; root's face carries the count of decisions that wait on the person,
                and a face opens that member's own page (`/members/NAME`): its name and how it stands in the
                `Header.Bar` every tab has, a lean profile under it (its face, its framing as who it is, its task
-               and what it left) over two feeds, Inbox on the left and Outbox on the right, newest on top, which
+               and what it left) over two feeds, Inbox on the left and Outbox on the right, newest on top, each message whole as Markdown, which
                stack when the page is narrow, or one quiet line where neither holds mail, and where a
                retired member is drawn in grey, opening nothing, a tooltip saying why; root's page, at
                `/members`, holds the open decisions between its profile and its feeds. Below root, the Settings gear, the rail's last item, which shows the settings page. A tab is
