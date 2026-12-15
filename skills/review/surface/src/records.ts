@@ -12,8 +12,17 @@ export type Touched = { path: string; from?: string; status: "added" | "modified
 /** A reviewer saying it has read this tree through its perspective's framing. */
 export type Signature = { head: string; note: string; by: string; t: number }
 
-/** One framing the change is read through, by its own reviewer. */
-export type Perspective = { name: string; framing: string; signature?: Signature }
+/** A perspective's seat as held: the SHA-256 of the key its reviewer made up, never the key, and when it was claimed. */
+export type Seat = { hash: string; t: number }
+
+/** One act on a seat: claimed by a reviewer, or reseated by anyone, with why and the head of the signature it voided. */
+export type SeatStep = { act: "claimed" | "reseated"; why?: string; voided?: string; by: string; t: number }
+
+/**
+ * One framing the change is read through, by its own reviewer: only the holder of its seat finds, closes and signs from it.
+ * A record written before seats has none; its first claim takes it.
+ */
+export type Perspective = { name: string; framing: string; signature?: Signature; seat?: Seat; seats?: SeatStep[] }
 
 /** One move of a finding's state, with why. */
 export type Step = { state: State; note: string; by: string; t: number }

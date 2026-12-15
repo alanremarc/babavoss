@@ -7,10 +7,13 @@ import type { Finding, Perspective, Review, Severity } from "./records.ts"
 export const WEIGHTS: Record<Severity, number> = { blocker: 40, should: 10, note: 2 }
 export const FULL = 100
 
-export const RULE =
-  "A signed perspective scores 100 minus the weight of each of its findings not closed (blocker 40, should 10, note 2), floor 0; fixed and disputed still count. " +
+/** The rule in words, made from the weights it states, so the page never says one number while the sums use another. */
+export const ruleOf = (weights: Record<Severity, number>) =>
+  `A signed perspective scores ${FULL} minus the weight of each of its findings not closed (${(Object.keys(weights) as Severity[]).map((s) => `${s} ${weights[s]}`).join(", ")}), floor 0; fixed and disputed still count. ` +
   "An unsigned perspective scores nothing. A signature binds the head tree it was given on: once the tree moves, the perspective is stale. " +
   "The review scores its lowest perspective, and only once every perspective is signed and none is stale; until then it is incomplete."
+
+export const RULE = ruleOf(WEIGHTS)
 
 export type Counts = Record<Severity, number>
 

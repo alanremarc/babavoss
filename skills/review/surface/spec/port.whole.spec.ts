@@ -54,6 +54,32 @@ test("the working tree is read as a tree, moves with an edit, and the index is l
   expect(await io.quote(head, "a.ts", 2)).toEqual({ from: 1, lines: ["one", "TWO", "three", "four"] })
 })
 
+test("looking at the working tree writes nothing into .git/objects; reading a review keeps the tree a reviewer's git diff needs", async () => {
+  const io = port(repo, join(root, "kept"), 10)
+  const secret = `TOKEN=${Math.random().toString(36).slice(2)}\n`
+
+  writeFileSync(join(repo, ".env"), secret)
+
+  const blob = spawnSync("git", ["hash-object", "--stdin"], { cwd: repo, input: secret, encoding: "utf8" }).stdout.trim()
+  const stored = () => spawnSync("git", ["cat-file", "-e", blob], { cwd: repo }).status === 0
+  const ctrl = new AbortController()
+  const seen: (string | undefined)[] = []
+  const looking = io.look((tree) => void seen.push(tree), ctrl.signal)
+
+  for (let i = 0; i < 200 && !seen.length; i++) await Bun.sleep(10)
+  ctrl.abort()
+  await looking
+  expect(seen[0]).toMatch(/^[0-9a-f]{40}$/)
+  expect(stored()).toBe(false)
+
+  const head = await io.tree()
+
+  expect(head).toBe(seen[0])
+  expect(stored()).toBe(true)
+  expect(git("diff", "--name-only", git("rev-parse", "main^{tree}"), head!)).toContain(".env")
+  rmSync(join(repo, ".env"))
+})
+
 test("outside a repository there is no tree", async () => {
   expect(await port(root, undefined).tree()).toBeUndefined()
 })

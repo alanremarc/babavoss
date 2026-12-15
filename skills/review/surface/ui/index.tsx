@@ -27,6 +27,9 @@ type Where = { n?: string; name?: string; k?: string }
 const whereOf = (route: string): Where =>
   matchRoute(route, "/:n/perspectives/:name") ?? matchRoute(route, "/:n/findings/:k") ?? matchRoute(route, "/:n") ?? {}
 
+/** How often a seat was freed for a new reviewer, said wherever a score it touches shows; nothing where never. */
+const reseatedSaid = (times = 0) => (times ? `reseated ${times === 1 ? "once" : `${times}×`}` : "")
+
 /** A review in a few words: from its base to the tree it last read. */
 const span = (r: Pick<ReviewRow, "base" | "head">) => `${r.base} → ${r.head || "…"}`
 
@@ -57,7 +60,7 @@ function Reviews() {
                 <span className="font-mono text-muted-foreground">R{r.n}</span> <span className="font-mono">{span(r)}</span>
               </span>
             }
-            subtitle={[r.standing === "complete" ? "complete" : r.signed, r.open ? `${r.open} open` : "", r.worktree ? `in ${r.worktree}` : ""].filter(Boolean).join(" · ")}
+            subtitle={[r.standing === "complete" ? "complete" : r.signed, r.open ? `${r.open} open` : "", reseatedSaid(r.reseated), r.worktree ? `in ${r.worktree}` : ""].filter(Boolean).join(" · ")}
             meta={ago(r.t, now)}
           />
         ))}
@@ -89,7 +92,7 @@ function Arithmetic({ it }: { it: ReviewView }) {
               <tr key={p.name} className={cn(!p.signed && "text-muted-foreground/60")}>
                 <td className="py-0.5 pr-3 font-sans text-muted-foreground">{p.name}</td>
                 <td className="py-0.5">{p.signed ? p.sum : "unsigned: no score"}</td>
-                <td className="py-0.5 text-right text-warning">{p.stale ? "stale" : ""}</td>
+                <td className="py-0.5 text-right text-warning">{[p.stale ? "stale" : "", reseatedSaid(p.reseated)].filter(Boolean).join(", ")}</td>
               </tr>
             ))}
           </tbody>
@@ -112,7 +115,9 @@ function Cell({ cell, findings }: { cell: PerspectiveCell; findings: FindingRow[
     <button type="button" onClick={() => navigate(cell.at)} className="flex min-w-0 flex-col gap-1.5 bg-background px-3 py-2.5 text-left transition-colors hover:bg-foreground/[0.03]">
       <span className="flex items-baseline justify-between gap-2">
         <span className="truncate text-meta text-muted-foreground">{cell.name}</span>
-        <span className={cn("text-badge uppercase tracking-wider", cell.stale ? "text-warning" : "text-muted-foreground/60")}>{cell.stale ? "stale" : cell.signed ? "" : "unsigned"}</span>
+        <span className={cn("text-badge uppercase tracking-wider", cell.stale || cell.reseated ? "text-warning" : "text-muted-foreground/60")}>
+          {[cell.stale ? "stale" : cell.signed ? "" : "unsigned", reseatedSaid(cell.reseated)].filter(Boolean).join(" · ")}
+        </span>
       </span>
       <Score cell={cell} className="text-title font-semibold leading-none" />
       <span className="flex min-h-2 flex-wrap gap-1">
@@ -259,6 +264,7 @@ function Review({ n }: { n: string }) {
 }
 
 function Perspective({ n, name }: { n: string; name: string }) {
+  const now = useNow(30_000)
   const { view: it } = useLive<PerspectiveView>(`/${n}/perspectives/${name}`)
 
   if (!it) return <Content.Empty title={`Review ${n} has no perspective ${name}`} />
@@ -275,6 +281,7 @@ function Perspective({ n, name }: { n: string; name: string }) {
           </span>
         </div>
         {it.signed && <span className="font-mono text-meta text-muted-foreground tabular-nums">{it.sum}</span>}
+        {it.reseated ? <span className="text-meta text-warning">{reseatedSaid(it.reseated)}</span> : null}
       </div>
       <Content.Markdown text={it.framing} density="note" className="text-foreground/85" />
       {it.signed?.note && (
@@ -290,6 +297,23 @@ function Perspective({ n, name }: { n: string; name: string }) {
           <Line key={f.k} f={f} />
         ))}
       </section>
+      {it.seats && (
+        <section>
+          <Head title="Seat" count={it.seats.length} />
+          {it.seats.map((s, i) => (
+            <div key={i} className="flex gap-2 px-2 py-1 text-meta">
+              <span className={cn("w-16 shrink-0", s.act === "reseated" ? "text-warning" : "text-foreground")}>{s.act}</span>
+              <span className="min-w-0 flex-1 text-muted-foreground">
+                {s.why ? <Content.Markdown inline text={s.why} /> : null}
+                {s.voided ? <span className="font-mono"> · voided the signature on {s.voided.slice(0, 7)}</span> : null}
+              </span>
+              <span className="shrink-0 text-muted-foreground/70">
+                {s.by} {ago(s.t, now)}
+              </span>
+            </div>
+          ))}
+        </section>
+      )}
     </Content.Prose>
   )
 }
@@ -324,7 +348,7 @@ function Finding({ n, k }: { n: string; k: string }) {
         <span className="text-foreground">{f.severity}</span>
         <span>{f.state}</span>
         <span>·</span>
-        <button type="button" onClick={() => navigate(f.perspective_at)} className="underline decoration-border underline-offset-2 hover:decoration-foreground">
+        <button type="button" onClick={() => navigate(f.perspective_page.at)} className="underline decoration-border underline-offset-2 hover:decoration-foreground">
           {f.perspective}
         </button>
         <span>·</span>

@@ -1,6 +1,6 @@
 // The review surface's world, through one port: the review records under the project's state directory, and git's view of
 // the repository's working tree. A spec hands a stand-in (spec/memory.ts); this is the real one.
-import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, watch, writeFileSync } from "node:fs"
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, watch, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { isAbsolute, join } from "node:path"
 import { reviewOf, type Quote, type Review, type Touched } from "./records.ts"
@@ -18,9 +18,12 @@ export type Port = {
   save(review: Review): void
   /** Calls `changed` after each burst of writes to the records, by this session or another, until `signal` aborts. */
   hear(changed: () => void, signal: AbortSignal): Promise<void>
-  /** The working tree as a git tree, ignored files left out, the index untouched; undefined outside a repository. */
+  /**
+   * The working tree as a git tree, ignored files left out, the index untouched; undefined outside a repository. Its objects
+   * are written into the repository, where a reviewer's own `git diff` and a finding's quote read them.
+   */
   tree(): Promise<string | undefined>
-  /** Calls `seen` with the working tree now, and again each time it moves, until `signal` aborts. */
+  /** Calls `seen` with the working tree now, and again each time it moves, until `signal` aborts; writes no object into the repository. */
   look(seen: (tree: string | undefined) => void, signal: AbortSignal): Promise<void>
   /** A base resolved to a tree: a branch means where HEAD left it (their merge base); a tag, commit or tree is itself. */
   based(base: string): Promise<Based | undefined>
@@ -92,7 +95,7 @@ export function parseTouched(numstat: string, status: string): Omit<Touched, "li
   return out.sort((a, b) => a.path.localeCompare(b.path))
 }
 
-/** The blobs of several paths in a tree, read in one pass of `git cat-file --batch`. */
+/** The blobs of several paths in a tree, read in one pass of `git cat-file --batch`. Its twin, which must parse alike, is in skills/explorer/surface/src/repo.ts. */
 const texts = async (dir: string, tree: string, paths: string[]): Promise<Record<string, string>> => {
   if (!paths.length) return {}
 
@@ -188,28 +191,35 @@ const held = () => {
 /** The port over the repository at `dir`, keeping reviews under `kept`; the working tree is looked at every `every` ms. */
 export function port(dir: string, kept: string | undefined, every = 1000): Port {
   const store = kept ? records(kept) : held()
-  const tree = async () => {
+  /**
+   * The working tree hashed as a tree. Unless `keep`, it writes its new objects (an untracked file's blob, a fresh `.env` among
+   * them) into a directory of their own, the repository's store read through as an alternate, removed after: looking every
+   * second leaves nothing in `.git/objects`. Reading a review keeps them, since the reviewer's `git diff` needs the tree.
+   */
+  const hashed = async (keep: boolean) => {
     const top = await git(dir, ["rev-parse", "--show-toplevel"])
 
     if (!top.ok) return undefined
 
     // A copy of the real index, so git hashes only what changed since it was last staged, and the real one stays as it is.
-    const real = (await git(dir, ["rev-parse", "--git-path", "index"])).out.trim()
-    const index = join(tmpdir(), `babavoss-review-index-${process.pid}-${Math.random().toString(36).slice(2)}`)
+    const [real, objects] = (await git(dir, ["rev-parse", "--git-path", "index", "--git-path", "objects"])).out.trim().split("\n").map((p) => (isAbsolute(p) ? p : join(dir, p)))
+    const scratch = mkdtempSync(join(tmpdir(), "babavoss-review-"))
+    const index = join(scratch, "index")
+    const env: Record<string, string> = { GIT_INDEX_FILE: index, ...(!keep && { GIT_OBJECT_DIRECTORY: join(scratch, "objects"), GIT_ALTERNATE_OBJECT_DIRECTORIES: objects! }) }
 
     try {
-      const source = isAbsolute(real) ? real : join(dir, real)
+      mkdirSync(join(scratch, "objects"))
+      if (existsSync(real!)) copyFileSync(real!, index)
+      if (!(await git(dir, ["add", "-A"], env)).ok) return undefined
 
-      if (existsSync(source)) copyFileSync(source, index)
-      if (!(await git(dir, ["add", "-A"], { GIT_INDEX_FILE: index })).ok) return undefined
-
-      const written = await git(dir, ["write-tree"], { GIT_INDEX_FILE: index })
+      const written = await git(dir, ["write-tree"], env)
 
       return written.ok ? written.out.trim() : undefined
     } finally {
-      rmSync(index, { force: true })
+      rmSync(scratch, { recursive: true, force: true })
     }
   }
+  const tree = () => hashed(true)
 
   return {
     dir,
@@ -220,7 +230,7 @@ export function port(dir: string, kept: string | undefined, every = 1000): Port 
       let last: string | undefined | null = null
 
       while (!signal.aborted) {
-        const now = await tree()
+        const now = await hashed(false)
 
         if (now !== last && !signal.aborted) seen(now)
         last = now
@@ -231,6 +241,8 @@ export function port(dir: string, kept: string | undefined, every = 1000): Port 
         })
       }
     },
+    // Its twin, which must resolve a base alike or the explorer's map and this review diff from different trees, is `based`
+    // in skills/explorer/surface/src/repo.ts: a change to one is a change to both.
     based: async (base) => {
       const said = base.trim()
 

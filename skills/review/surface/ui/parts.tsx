@@ -3,10 +3,11 @@
 // and how long ago.
 import { useEffect, useState } from "react"
 import { cn } from "babavoss/kit"
+import type { SeatStep, Severity, State, Step } from "../src/records.ts"
+import type { Counts } from "../src/score.ts"
 
-export type Severity = "blocker" | "should" | "note"
-export type State = "open" | "fixed" | "disputed" | "closed"
-export type Counts = Record<Severity, number>
+export { SEVERITIES } from "../src/records.ts"
+export type { Severity, State }
 
 export type ReviewRow = {
   at: string
@@ -17,11 +18,12 @@ export type ReviewRow = {
   standing: "reading" | "complete" | "incomplete"
   signed: string
   open: number
+  reseated?: number
   worktree?: string
   t: number
 }
 export type FindingRow = { at: string; k: number; perspective: string; severity: Severity; where: string; text: string; state: State }
-export type PerspectiveCell = { at: string; name: string; score: number | null; signed: boolean; stale: boolean; sum: string } & Counts
+export type PerspectiveCell = { at: string; name: string; score: number | null; signed: boolean; stale: boolean; seat: string; reseated?: number; sum: string } & Counts
 export type ReviewView = ReviewRow & {
   said: string
   base_tree: string
@@ -38,6 +40,9 @@ export type ReviewView = ReviewRow & {
 }
 export type PerspectiveView = {
   framing: string
+  seat: string
+  reseated?: number
+  seats?: SeatStep[]
   base: string
   said: string
   head_tree: string
@@ -48,7 +53,6 @@ export type PerspectiveView = {
   score: number | null
   sum: string
 }
-export type Step = { state: State; note: string; by: string; t: number }
 export type FindingView = FindingRow & {
   n: number
   file: string
@@ -59,10 +63,9 @@ export type FindingView = FindingRow & {
   weight: number
   quote: { from: number; lines: string[] } | null
   trail: Step[]
-  perspective_at: string
+  perspective_page: { at: string }
 }
 
-export const SEVERITIES: Severity[] = ["blocker", "should", "note"]
 const FILL: Record<Severity, { fill: string; ring: string }> = {
   blocker: { fill: "bg-destructive", ring: "border-destructive" },
   should: { fill: "bg-warning", ring: "border-warning" },

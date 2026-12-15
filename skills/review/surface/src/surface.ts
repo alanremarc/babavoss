@@ -2,9 +2,12 @@
 // each recording its findings straight onto the surface. The score is arithmetic over those findings and signatures
 // (score.ts), written by nobody. A signature binds the tree it was given on, and an edit after it turns it stale with no
 // call from anyone: the surface looks at the working tree itself. Reviews outlive the session, kept through the port.
+// A perspective is written from only by the holder of its seat: a key the reviewer made up, kept here as its SHA-256 alone,
+// so neither the builder, nor root, nor another reviewer can find, close or sign as it; a seat freed is freed out loud.
+import { createHash, timingSafeEqual } from "node:crypto"
 import { action, detail, surface, view, type Update } from "babavoss/core"
 import { port, type Port } from "./port.ts"
-import { FRAMINGS, SEVERITIES, type Finding, type Perspective, type Quote, type Review, type Touched } from "./records.ts"
+import { FRAMINGS, SEVERITIES, type Finding, type Perspective, type Quote, type Review, type SeatStep, type Touched } from "./records.ts"
 import { RULE, scored, standing, WEIGHTS } from "./score.ts"
 
 export type Model = {
@@ -39,7 +42,26 @@ const NAME = /^[a-z][a-z0-9-]{0,31}$/
 const short = (tree: string) => tree.slice(0, 7)
 const by = (actor: string) => (actor === "person" ? "person" : "agent")
 const latest = (r: Review) =>
-  Math.max(r.t, r.read, r.account?.t ?? 0, ...r.findings.flatMap((f) => [f.t, ...f.trail.map((s) => s.t)]), ...r.perspectives.map((p) => p.signature?.t ?? 0))
+  Math.max(
+    r.t,
+    r.read,
+    r.account?.t ?? 0,
+    ...r.findings.flatMap((f) => [f.t, ...f.trail.map((s) => s.t)]),
+    ...r.perspectives.flatMap((p) => [p.signature?.t ?? 0, ...(p.seats ?? []).map((s) => s.t)]),
+  )
+
+/** A key a reviewer makes up: long enough that nobody guesses it, one word so a shell passes it whole. */
+const KEY = /^\S{16,256}$/
+const hashOf = (key: string) => createHash("sha256").update(key).digest()
+/** Why `key` does not open `p`'s seat, in words that never repeat it; undefined where it does. */
+const unseated = (p: Perspective, key: string): string | undefined => {
+  if (!p.seat) return `${p.name}'s seat is not claimed: claim it first with a key of your own (claim key=), then pass that key on every call`
+  if (!key) return `${p.name}'s seat is claimed: only its holder finds, closes and signs from it, passing its key`
+  if (!timingSafeEqual(hashOf(key), Buffer.from(p.seat.hash, "hex"))) return `that is not the key of ${p.name}'s seat: only the reviewer who claimed it writes from it`
+
+  return undefined
+}
+const reseats = (p: Perspective) => (p.seats ?? []).filter((s) => s.act === "reseated").length
 
 /** The surface over a repository and its records, both reached through `io`, the real port or a spec's stand-in. */
 export function createReview(io: Port) {
@@ -133,8 +155,9 @@ export function createReview(io: Port) {
       if (!framing.trim()) return { refused: "a framing says what the change is taken as, what is attended and muted, and what a finding names" }
       if (there && (there.signature || it.findings.some((f) => f.perspective === name)))
         return { refused: `${name} has spoken: its framing stands as it was read; add a perspective under another name instead` }
+      if (there?.seat) return { refused: `${name}'s seat is claimed: its reviewer reads the framing as it is; add a perspective under another name instead` }
 
-      const next: Perspective = { name, framing: framing.trim() }
+      const next: Perspective = { ...there, name, framing: framing.trim() }
 
       return saved(m, { ...it, perspectives: there ? it.perspectives.map((p) => (p.name === name ? next : p)) : [...it.perspectives, next] })
     },
@@ -154,8 +177,55 @@ export function createReview(io: Port) {
       if (!there) return { refused: `review ${n} has no perspective ${name}` }
       if (findings || there.signature)
         return { refused: `${name} has spoken (${findings} finding${findings === 1 ? "" : "s"}${there.signature ? ", a signature" : ""}): a perspective that has spoken stays, or its findings would leave the score` }
+      if (there.seat) return { refused: `${name}'s seat is claimed: a reviewer is reading through it; reseat it first, saying why, if its reviewer is gone` }
 
       return saved(m, { ...it, perspectives: it.perspectives.filter((p) => p.name !== name) })
+    },
+  })
+
+  const claim = action({
+    name: "claim",
+    description: ({ n, perspective: p }) =>
+      `claim ${p}'s seat in review ${n} before anything else, with a key you made up (openssl rand -hex 16) and tell nobody: find, close and sign take it, and refuse anyone without it`,
+    subject: { n: "number", perspective: "string" },
+    inputs: { key: { type: "string", kind: "secret" } },
+    update: (m: Model, { n, perspective: name, key }, call): Result => {
+      const it = m.reviews.find((r) => r.n === n)
+      const p = it?.perspectives.find((x) => x.name === name)
+
+      if (!it) return { refused: `no review is ${n}` }
+      if (!p) return { refused: `review ${n} has no perspective ${name}` }
+      if (p.seat) return { refused: `${name}'s seat is claimed already: one reviewer holds it; if that reviewer is gone, whoever convened the review reseats it, saying why` }
+      if (!KEY.test(key)) return { refused: "a key is one word of at least 16 characters nobody could guess: make one with openssl rand -hex 16, and keep it to yourself" }
+
+      const t = call.t ?? 0
+      const step: SeatStep = { act: "claimed", by: by(call.actor), t }
+      const next: Perspective = { ...p, seat: { hash: hashOf(key).toString("hex"), t }, seats: [...(p.seats ?? []), step] }
+
+      return saved(m, { ...it, perspectives: it.perspectives.map((x) => (x.name === name ? next : x)) })
+    },
+  })
+
+  const reseat = action({
+    name: "reseat",
+    description: ({ n, perspective: p }) =>
+      `free ${p}'s seat in review ${n} for a new reviewer, the first being gone, saying why: its signature is voided and the review reads incomplete until the new holder signs; the reseat stays on the page`,
+    subject: { n: "number", perspective: "string" },
+    inputs: { why: { type: "string", kind: "markdown" } },
+    update: (m: Model, { n, perspective: name, why }, call): Result => {
+      const it = m.reviews.find((r) => r.n === n)
+      const p = it?.perspectives.find((x) => x.name === name)
+
+      if (!it) return { refused: `no review is ${n}` }
+      if (!p) return { refused: `review ${n} has no perspective ${name}` }
+      if (!p.seat) return { refused: `${name}'s seat is free already: a reviewer claims it` }
+      if (!why.trim()) return { refused: "a reseat says in why what became of the reviewer who held the seat" }
+
+      const step: SeatStep = { act: "reseated", why: why.trim(), ...(p.signature && { voided: p.signature.head }), by: by(call.actor), t: call.t ?? 0 }
+      const { seat: _, signature: __, ...rest } = p
+      const next: Perspective = { ...rest, seats: [...(p.seats ?? []), step] }
+
+      return saved(m, { ...it, perspectives: it.perspectives.map((x) => (x.name === name ? next : x)) })
     },
   })
 
@@ -165,18 +235,24 @@ export function createReview(io: Port) {
       `record a finding of ${p} in review ${n}, as it is found: file a path of the change and line its line in the head tree (file empty and line 0 for the change as a whole); a blocker or should names in breaks the input, state or contract that fails`,
     subject: { n: "number", perspective: "string" },
     inputs: {
+      key: { type: "string", kind: "secret" },
       file: { type: "string", kind: "path" },
       line: "number",
       severity: { type: "string", choices: SEVERITIES },
       text: { type: "string", kind: "markdown" },
       breaks: { type: "string", kind: "markdown", optional: true },
     },
-    update: (m: Model, { n, perspective: p, file, line, severity, text, breaks = "" }, call): Result => {
+    update: (m: Model, { n, perspective: p, key, file, line, severity, text, breaks = "" }, call): Result => {
       const it = m.reviews.find((r) => r.n === n)
       const why = unready(m, it, n)
+      const seat = it?.perspectives.find((x) => x.name === p)
 
       if (why || !it) return { refused: why ?? `no review is ${n}` }
-      if (!it.perspectives.some((x) => x.name === p)) return { refused: `review ${n} has no perspective ${p}: it has ${it.perspectives.map((x) => x.name).join(", ") || "none"}` }
+      if (!seat) return { refused: `review ${n} has no perspective ${p}: it has ${it.perspectives.map((x) => x.name).join(", ") || "none"}` }
+
+      const locked = unseated(seat, key)
+
+      if (locked) return { refused: locked }
       if (moved(m, it)) return { refused: `the working tree moved since review ${n} was read: read n=${n} again, then pin the finding to a line of the tree as it is` }
 
       const touched = it.files.find((f) => f.path === file)
@@ -222,14 +298,19 @@ export function createReview(io: Port) {
     name: "close",
     description: ({ n, perspective: p }) => `close a finding of ${p} in review ${n} once it is verified on the tree as it is now, saying in note what was checked; a finding of another perspective is refused`,
     subject: { n: "number", perspective: "string" },
-    inputs: { k: "number", note: { type: "string", kind: "markdown" } },
-    update: (m: Model, { n, perspective: p, k, note }, call): Result => {
+    inputs: { key: { type: "string", kind: "secret" }, k: "number", note: { type: "string", kind: "markdown" } },
+    update: (m: Model, { n, perspective: p, key, k, note }, call): Result => {
       const it = m.reviews.find((r) => r.n === n)
+      const seat = it?.perspectives.find((x) => x.name === p)
       const finding = it?.findings.find((f) => f.k === k)
 
-      if (!it || !finding) return { refused: `review ${n} has no finding ${k}` }
-      if (finding.perspective !== p)
-        return { refused: `finding ${k} is ${finding.perspective}'s, not ${p}'s: closing another's finding is a stated act: name its perspective, from perspectives/${finding.perspective}` }
+      if (!it || !seat) return { refused: `review ${n} has no perspective ${p}` }
+
+      const locked = unseated(seat, key)
+
+      if (locked) return { refused: locked }
+      if (!finding) return { refused: `review ${n} has no finding ${k}` }
+      if (finding.perspective !== p) return { refused: `finding ${k} is ${finding.perspective}'s, not ${p}'s: only the holder of ${finding.perspective}'s seat closes it` }
       if (finding.state === "closed") return { refused: `finding ${k} is closed already` }
       if (moved(m, it)) return { refused: `the working tree moved since review ${n} was read: read n=${n} again, check the finding on the tree as it is, then close it` }
       if (!note.trim()) return { refused: "say in note what was checked, on which tree" }
@@ -244,13 +325,18 @@ export function createReview(io: Port) {
     name: "sign",
     description: ({ n, perspective: p }) => `sign ${p} for review ${n}: you have read this head tree through its framing; note says what was read and what was not. Sign last: an edit after it makes the signature stale`,
     subject: { n: "number", perspective: "string" },
-    inputs: { note: { type: "string", kind: "markdown" } },
-    update: (m: Model, { n, perspective: p, note }, call): Result => {
+    inputs: { key: { type: "string", kind: "secret" }, note: { type: "string", kind: "markdown" } },
+    update: (m: Model, { n, perspective: p, key, note }, call): Result => {
       const it = m.reviews.find((r) => r.n === n)
       const why = unready(m, it, n)
+      const seat = it?.perspectives.find((x) => x.name === p)
 
       if (why || !it) return { refused: why ?? `no review is ${n}` }
-      if (!it.perspectives.some((x) => x.name === p)) return { refused: `review ${n} has no perspective ${p}` }
+      if (!seat) return { refused: `review ${n} has no perspective ${p}` }
+
+      const locked = unseated(seat, key)
+
+      if (locked) return { refused: locked }
       if (moved(m, it)) return { refused: `the working tree is no longer the head review ${n} last read: read n=${n} again, then sign the tree as it is` }
       if (!note.trim()) return { refused: "a signature says in note what was read, and what was not" }
 
@@ -263,6 +349,8 @@ export function createReview(io: Port) {
   const row = (m: Model, r: Review) => {
     const s = standing(r, nowOf(m, r))
     const being = m.reading.includes(r.n) || !r.head
+    // A seat freed is never quiet: wherever a score shows, so does how often a perspective under it was reseated.
+    const reseated = r.perspectives.reduce((sum, p) => sum + reseats(p), 0)
 
     return {
       at: `/${r.n}`,
@@ -273,6 +361,7 @@ export function createReview(io: Port) {
       standing: being ? "reading" : s.complete ? "complete" : "incomplete",
       signed: s.said,
       open: r.findings.filter((f) => f.state !== "closed").length,
+      ...(reseated && { reseated }),
       ...(own(r) ? {} : { worktree: r.dir }),
       t: latest(r),
     }
@@ -280,7 +369,7 @@ export function createReview(io: Port) {
 
   const findingRow = (n: number, f: Finding) => ({ at: `/${n}/findings/${f.k}`, k: f.k, perspective: f.perspective, severity: f.severity, where: f.file ? `${f.file}:${f.line}` : "(the change)", text: f.text, state: f.state })
 
-  const pages = view<Model, Command>([review, read, account, perspective, drop, find, mark, close, sign], {
+  const pages = view<Model, Command>([review, read, account, perspective, drop, claim, find, mark, close, sign, reseat], {
     "/": (m) => ({
       title: "Review",
       how:
@@ -313,7 +402,17 @@ export function createReview(io: Port) {
         perspectives: it.perspectives.map((p) => {
           const sc = scored(it, p, now)
 
-          return { at: `/${it.n}/perspectives/${p.name}`, name: p.name, score: sc.score, signed: sc.signed, stale: sc.stale, ...sc.counts, sum: sc.sum }
+          return {
+            at: `/${it.n}/perspectives/${p.name}`,
+            name: p.name,
+            score: sc.score,
+            signed: sc.signed,
+            stale: sc.stale,
+            seat: p.seat ? "claimed" : "free",
+            ...(reseats(p) && { reseated: reseats(p) }),
+            ...sc.counts,
+            sum: sc.sum,
+          }
         }),
         arithmetic: { weights: WEIGHTS, rule: RULE },
         findings: detail(it.findings.map((f) => findingRow(it.n, f))),
@@ -339,12 +438,17 @@ export function createReview(io: Port) {
       return {
         title: `Review ${it.n}: ${p.name}`,
         you:
-          `You are review ${it.n}'s ${p.name} reviewer, and this page is your whole brief. Read the change through the framing below and nothing of the other perspectives. ` +
+          `You are review ${it.n}'s ${p.name} reviewer, and this page is your whole brief. ` +
+          "First claim the seat: make up a key (`openssl rand -hex 16`), claim with it, keep it to yourself, and pass it as key= on every find, close and sign; without it they are refused, from anyone. " +
+          "Read the change through the framing below and nothing of the other perspectives. " +
           `Read it natively: \`${diff || "(being read)"}\`, or \`git diff ${it.baseTree}\` against the working tree while moved is false. ` +
           "Record each finding with find as you find it, not in a batch at the end: file a path from files and line its line in the head tree (file empty and line 0 for the change as a whole). " +
           "A blocker or should names in breaks the input, state or contract that fails. Close only a finding of yours that you verified on the tree as it is now. " +
           "Sign last, once the whole change is read through this framing; an edit after it makes the signature stale, and you read again.",
         framing: p.framing,
+        seat: p.seat ? "claimed" : "free: claim it before anything else",
+        ...(reseats(p) && { reseated: reseats(p) }),
+        ...((p.seats ?? []).length && { seats: p.seats }),
         base: it.base,
         base_tree: it.baseTree,
         said: it.said,
@@ -360,9 +464,11 @@ export function createReview(io: Port) {
         score: sc.score,
         sum: sc.sum,
         weights: WEIGHTS,
+        claim: claim.bind(subject),
         find: find.bind(subject),
         close: close.bind(subject),
         sign: sign.bind(subject),
+        reseat: reseat.bind(subject),
       }
     },
     "/:n/findings/:k": (m, { n, k }) => {
@@ -382,7 +488,8 @@ export function createReview(io: Port) {
         weight: f.state === "closed" ? 0 : WEIGHTS[f.severity],
         quote: f.quote ?? null,
         trail: f.trail,
-        perspective_at: `/${it.n}/perspectives/${f.perspective}`,
+        // Under `at`, so the address reaches the reader with the surface's own prefix, as every other path it hands out does.
+        perspective_page: { at: `/${it.n}/perspectives/${f.perspective}` },
         // Closing is final: a closed finding offers no answer.
         ...(f.state !== "closed" && { mark: mark.bind({ n: it.n }) }),
       }

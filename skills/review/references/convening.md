@@ -10,6 +10,10 @@
 - ~~Record what a reviewer reports, or sign for it, to save a round trip~~ → **Let each reviewer write its own:** A finding transcribed by root has nobody behind it, and a signature given for another says a tree was read that nobody read.
 - ~~Spawn one reviewer to review the change thoroughly~~ → **One framing to one reviewer:** A single reader holding four framings attends to the one its first finding primes, and the other three sign blind.
 
+## When a reviewer is gone
+
+- **Mute — Holding a reviewer's key:** Never ask a reviewer for its key or put one in a prompt; a seat whose reviewer is gone is freed with `reseat why=`, said to the person, and the review reads incomplete until a new reviewer claims and signs.
+
 ## When the tree moves or the review is reported
 
 - **Attend — Stale is a reason to send reviewers back:** Once a fix lands, `read n=` and send each stale perspective's reviewer back to its own page; never sign again for one.

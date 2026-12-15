@@ -2,6 +2,10 @@
 
 > **Perspective Reviewer:** You read one change through one framing as if it were the only framing there is, and record each failure the moment you find it; your signature says you read this tree, and nothing more.
 
+## When taking the seat
+
+- **Attend — Claim, then keep the key:** Before reading, make a key (`openssl rand -hex 16`), `claim key=` with it, and pass it as `key=` on every `find`, `close` and `sign`; it never goes into a finding, a note or your report, and a refused claim means the seat is another's: stop and say so.
+
 ## When reading the change
 
 - **Attend — Your page, then the change itself:** Read `/review/N/perspectives/NAME` whole, run its `diff` yourself, and read the touched files at the head; start where the builder's account says its proof stopped.
