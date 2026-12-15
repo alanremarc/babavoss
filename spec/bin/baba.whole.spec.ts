@@ -173,6 +173,13 @@ export default surface<Model, { kind: "none" }, never>({
 
     expect(Number(gen2)).toBe(Number(gen1) + 1)
 
+    // An agent points the person at a path inside the skill's tab; a path the surface has not is refused.
+    const shown = babaCmd(["/", "show", "at=/brief-board/detail"])
+
+    expect(shown.status, shown.stdout + shown.stderr).toBe(0)
+    expect(shown.stdout).toContain("pointed:")
+    expect(babaCmd(["/", "show", "at=/brief-board/nope"]).status).not.toBe(0)
+
     // 4. Quiet action (proxied OR CLI) must NOT bump gen!
     const quietProxy = await fetch(new URL("/_s/brief-board/detail", page), {
       method: "POST",

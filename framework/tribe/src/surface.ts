@@ -327,7 +327,7 @@ export function shell(surfaces: Record<string, AnySurface>, options: ShellOption
     description: "brings a tab or path inside it to the front of the person's page",
     subject: {},
     inputs: { at: { type: "string", kind: "path" } },
-    update(model: ShellModel, { at }): Update<ShellModel, ShellCommand> {
+    update(model: ShellModel, { at }, call): Update<ShellModel, ShellCommand> {
       const place = addressed(at)
 
       if (!place) return { refused: `${at} is not in a tab: show a tab's address, /NAME, or a path below it` }
@@ -336,7 +336,8 @@ export function shell(surfaces: Record<string, AnySurface>, options: ShellOption
 
       if (!tab) return { refused: gone(model, at) ?? `nothing at ${at}` }
 
-      const seen = shown(tab, place.path)
+      // Read as its caller reads it: a skill surface's path is fetched for the caller just before (door.ts), and kept under its name.
+      const seen = shown(tab, place.path, call.actor)
 
       if ("broken" in seen) return { refused: seen.broken }
       if (!seen.ok) return { refused: `nothing at ${at}: the ${tab.surface} surface has no such path` }
