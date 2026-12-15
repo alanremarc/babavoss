@@ -1,8 +1,6 @@
 # Authoring Baba Voss Surfaces
 
-Baba Voss runs as a **narrow sidekick pane** beside the harness chat (`420px–760px` typical, wider when docked). Every surface is **two dual interfaces over one shared artifact**:
-- **For the person (the UI):** a calm, high-signal lens to inspect, steer, and directly manipulate what is awkward in chat.
-- **For the operating agent (the surface API):** a steering & execution instrument whose views, `detail()` boundaries, and offered handles shape the agent's next plausible action with minimal round-trips.
+A surface has two readers: the person, on a 420–760px pane beside the chat, and the agent, through `baba`. Design the page first; derive the surface's routes and actions from it.
 
 Always author surfaces in three phases: **Brief → Composition & Action Table → Implement & Verify**.
 
@@ -26,7 +24,6 @@ Resolve these six inputs from the request and repository (ask 1–2 concise ques
 
 ### Standing UI & Interaction Preferences
 - **75–85% focal artifact:** No marketing pages, no bloated CRUD dashboards, and **no chat/handoff ceremony** (never add *"Submit for review"* or *"Send to agent"* buttons — discussion lives in chat, anchored by 2-click `<Header.Copy />` URIs).
-- **Sidekick responsiveness:** Sidebars collapse to overlay drawers below `640px`; dual panes switch to icon segments (`Content.Split`); secondary table columns hide below `640px` (`priority="secondary"`). Never stack cramped columns vertically.
 - **Minimal hairline craft:** 3 planes (`bg-background`, recessed `bg-sidebar`/`bg-foreground/[0.04]`, floating `bg-popover`), 1px hairlines, zero nested card boxes, compact `<Button variant="ghost" size="icon-sm" tip="…">`, `useShell().confirm(...)` for confirmations.
 - **Commit-on-release:** Continuous controls (`Slider`, `Sidebar.Scrub`, inline text) preview at 60fps via `onChange`/`onValueChange` and commit **once** via `onCommit`/`onValueCommit` so drags never churn `--gen`.
 - **Minimal viable UI, full power for the agent:** Only put the controls the person directly manipulates on screen; expose bulk creation, updates, and structured inspection as surface-only handles on the same routes. A minimal surface can be just two files (`src/surface.ts` + `ui/index.tsx`), while richer surfaces can install any npm package in their own `surface/package.json`.
@@ -42,8 +39,6 @@ Resolve these six inputs from the request and repository (ask 1–2 concise ques
 | Synchronized dual view (code + preview, diff) | *(inside Split or Sheet)* | — | **`Content.Split`** |
 | Multi-column structured records (metrics, rows) | *(inside Split or Sheet)* | — | **`Content.Table`** (`priority="secondary"` for 420px collapse) |
 | Visual variant / thumbnail comparison | *(inside Split or Sheet)* | — | **`Content.Grid`** |
-
-Read [layouts.md](layouts.md) for every layout's **Good at**, **Bad at**, and **Contract**.
 
 ### Storages & State Placement
 Every piece of state belongs in exactly one storage tier — never duplicate across tiers and keep repositories git-clean:
@@ -77,7 +72,7 @@ Every action on `src/surface.ts` must make sense on that UI, then split cleanly 
 | Handle class | Audience | Design goal |
 |---|---|---|
 | **Creation / bulk replacement** (`upsert`, `seed`, `revise`) | **Agent-only** (no human form) | Coarse-grained, atomic inputs with stable slugs so an agent writes in 1 call, not 6. |
-| **Direct manipulation** (`tune`, `toggle`, `rename`, `remove`) | **Human + Agent** | Minimal UI controls wired to commit-on-release (`onCommit` / `onValueCommit`) and `useShell().confirm(...)`. |
+| **Direct manipulation** (`tune`, `toggle`, `rename`, `remove`) | **Human + Agent** | Minimal UI controls, committed on release, with `useShell().confirm(...)`. |
 | **Browser telemetry** (`report_*`) | **UI → Agent (`quiet: true`)** | Feeds browser-only truth (compile errors, viewport size, runtime failure) back as view facts without bumping `--gen`. |
 
 ---
@@ -98,13 +93,13 @@ cd .agents/skills/NAME/surface && bun test
 baba open NAME
 ```
 
-The shell ships with **zero built-in surfaces**: the Settings page (the gear at the rail's foot), the rail of surfaces, and per-tab Edit Mode (right-click tab → Edit mode) belong to the shell. Each skill surface is a self-contained Bun package inside `<skill>/surface/` (`package.json` pinning its own `babavoss` SDK version + `"baba": { description, icon, serve }`, `src/surface.ts`, `src/serve.ts` calling `serveSurface()`, `ui/index.tsx`, `spec/`). The evergreen Host discovers skills automatically (project overrides global), lazily installs missing deps on first launch, passes `BABAVOSS_PROJECT_DIR` so global skills operate on the active repo, and spawns each surface in its own isolated OS process after verifying its handshake (`IFF` valid).
+The shell ships no surfaces: each skill's `surface/` is its own Bun package, laid out as [surface.md](surface.md) shows.
 
 ## Reference map
 
 | Step / Need | Read |
 |---|---|
-| **Level 1 & Level 2 layouts** (`frame/*`, `content/*`, `sidebar/*`, `header/*`, `toolbar/*` — Good at, Bad at, Contract) | [layouts.md](layouts.md) |
+| **Level 1 & Level 2 layouts** (`frame/*`, `content/*`, `sidebar/*`, `header/*`, `toolbar/*` — Good at, Contract) | [layouts.md](layouts.md) |
 | **Primitive sets library** (kit/shadcn controls, visual craft tokens, domain renderer libraries) | [primitives.md](primitives.md) |
 | **Surface mechanics & agent efficiency** (skill `surface/` packages, `BABAVOSS_PROJECT_DIR`, `serveSurface()`, `src/surface.ts`, surface-only handles, `detail()`, world commands, `story()` specs) | [surface.md](surface.md) |
 | **Operating surfaces at runtime** (`baba open`, `--gen`, `show`, `-e` scripts) | [../SKILL.md](../SKILL.md) |

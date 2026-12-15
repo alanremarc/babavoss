@@ -16,8 +16,6 @@ Derive `src/surface.ts` **from your UI design** — never the other way around. 
 
 ## 1. Agent-efficient control plane (visible vs. surface-only handles)
 
-Every action on a surface must **make sense on that UI** — operating on the same visible objects, invariants, and state transitions as if it were a control on that screen. Split cleanly between **Human + Agent** actions (wired to minimal UI controls) and **Agent-only (surface-only)** actions (intentionally omitted from human UI so screens stay uncluttered).
-
 Design the surface API so an operating agent can work in **1–2 calls with zero wasted tokens**:
 
 - **Coarse-grained, atomic mutations:** Prefer intent-sized payloads (`upsert(slug, title, source, params?)`, `tune(speed, scale, intensity)` all at once, `seed` / `replace_all`) over micro-step setters that force 6 `--gen` round-trips.
@@ -26,7 +24,6 @@ Design the surface API so an operating agent can work in **1–2 calls with zero
 - **Strict `detail()` token budgeting:** Keep decision-making facts visible at `/` (slugs, titles, statuses, active errors, counts, current params) and wrap bulky payloads (source code, HTML, full logs, long prose) in `detail(...)` so `/` stays short while direct reads and the browser receive them whole.
 - **Quiet browser-to-agent telemetry (`quiet: true`):** Expose narrow `quiet: true` actions (`report_compile`, `viewport`, etc.) for facts only the browser can observe (compile line errors, viewport size, runtime errors) and render the result as a first-class fact on the view — feeding ground truth back to the agent without bumping `--gen` or polluting pull diffs.
 - **Steer via offered handles + self-correcting refusals:** Omit actions that cannot legally run right now; omitting a handle removes invalid moves from the agent's action space. When a call fails validation, return a crisp refusal naming the exact invariant (`"source must define mainImage"`, `"speed must be 0..300"`).
-- **No chat/handoff ceremony:** Never create *"submit for review"* or *"send to agent"* actions — discussion belongs in the harness chat, using copied resource URIs from `<Header.Copy />`.
 
 ## 2. Surface structure
 
@@ -173,7 +170,7 @@ test("a book added is to-read, and the person sets its status on the page", asyn
   Tab icons come solely from `surface/package.json` `"baba".icon` (kebab-case Lucide icon name, inline SVG, or emoji) — do not export `icon` from `ui/index.tsx`.
 - **Allowed imports (border enforced):**
   - `babavoss/core` — `surface`, `view`, `action`, `detail`, `story`, `serveSurface`, types.
-  - `babavoss/kit` — layout namespaces (`Frame`, `Sidebar`, `Content`, `Header`, `Toolbar`), primitives (`Button`, `Switch`, `Checkbox`, `Slider`, `Select*`, `Input`, `Textarea`, `Dialog*`, `Popover*`, `DropdownMenu*`, etc.), `cn`, `usePref`, `readPref`, `writePref`, `useInspector`.
+  - `babavoss/kit` — layouts, primitives and state helpers, listed in [primitives.md](primitives.md).
   - `babavoss/ui` — tab/live/conventions/shell hooks (`useLive`, `useTab`, `matchRoute`, `useConventions`, `useShell`, `mountSurface`).
   - `babavoss/styles.css` — base kit & Tailwind theme tokens (merged automatically by the host bundler).
-- **Live loop & discovery:** Skills with a `surface/` directory under `.agents/skills/`, `.claude/skills/`, `~/.agents/skills/`, or `~/.claude/skills/` are discovered automatically without spawning child processes until opened (`NAME` lowercase kebab-case; cannot be `baba` or `tabs`). Any external surface path can also be opened on the fly with `baba open <path>`. Normal mode requires `baba restart` after code edits; `BABAVOSS_DEV=1` hot-reloads UI and restarts surfaces on edit.
+- **Live loop & discovery:** Skills with a `surface/` directory under `.agents/skills/`, `.claude/skills/`, `~/.agents/skills/`, or `~/.claude/skills/` are discovered automatically without spawning child processes until opened (`NAME` lowercase kebab-case, and not one of the shell's own names: `baba`, `tribe`, `members`, `settings`). Any external surface path can also be opened on the fly with `baba open <path>`. Normal mode requires `baba restart` after code edits; `BABAVOSS_DEV=1` hot-reloads UI and restarts surfaces on edit.

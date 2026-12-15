@@ -5,25 +5,6 @@ description: Read-only project filesystem explorer with syntax-highlighted code,
 
 # Files
 
-Read-only filesystem explorer for showing project files to the person on a shared surface. Folders load lazily on demand; single-click opens a preview tab, double-click pins a tab, and every open file has an addressable `/files/open/:file` URI.
+> Use Files when the person should see a file beside the chat: walking through code, a Markdown spec, an image or a binary. Read, search and edit with your own file tools.
 
-> **When to use:** Use Files when the person should see or browse a file side-by-side (walking through code, reviewing a Markdown spec, inspecting an image or binary). Continue using your normal agent filesystem tools for reading, searching, and editing files in your own workflow.
-
-## Open & use
-
-Always run `baba open files` first (even if the person already opened the Files tab in the browser — it brings the tab to the front and prints `agent: <Name>`, the session's name, shown in the browser tab title and footer):
-
-```bash
-baba open files
-baba /files open path=README.md
-baba /files pin path=package.json
-baba /files search query=surface
-baba /files toggleHidden
-baba /files collapseAll
-baba /files refresh
-```
-
-## Capabilities
-
-- **Strictly read-only**: zero writes, renames, or deletes.
-- **Rich inspection**: syntax-highlighted code with sticky line numbers and line-range selection, inline find (`⌘F`), word wrap (`Alt+Z`), rendered Markdown & SVG previews with Preview/Code toggle, inline image preview, and 256-byte binary hex dumps.
+Run `baba open files`, then `open path=` or `pin path=` the file the person should see. Each open file's address, to `show`, is `/files` and its row's `route` in `tabs`.

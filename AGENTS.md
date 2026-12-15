@@ -38,7 +38,7 @@ framework/tribe/                   Tribe: the session tab server & shell (zero b
                                   ui/ (shell.tsx, rail.tsx side rail of surfaces & members' faces, members.tsx a page for each member, face.tsx, presence.ts who acts on each tab, sessions.tsx front door's sessions page, home.tsx waiting page, iframe-tab.tsx, edit-mode.tsx, edit-panels.tsx, promptware.tsx, layout-xray.ts, icons.tsx)
                                   settings/ (the settings page at /settings, Appearance & Preferences backed by ~/.baba/settings.json)
                                   scripts/ (open.ts session entrypoint, front.ts front door entrypoint, build.ts UI bundler CLI)
-skill/                            the bundled `tribe` skill installed via `baba skill`: surfaces, and root and members (SKILL.md + references/{author,layouts,primitives,surface}.md)
+skill/                            the bundled `tribe` skill installed via `baba skill`: surfaces, and root and members (SKILL.md + references/{root,author,layouts,primitives,surface}.md)
 skills/                           optional on-demand skills installed via `baba add <name>`: canvas/, files/
 CHANGELOG.md                      what each release changed
 spec/{core,kit,ui,tribe,bin}/      fast (*.spec.ts) and process-spawning (*.whole.spec.ts) specs mirroring the code
