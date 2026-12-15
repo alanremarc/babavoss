@@ -1,7 +1,5 @@
-// Rendered Markdown preview inside the kit's Content.Prose column: YAML frontmatter metadata header when present,
-// GitHub Flavored Markdown tables in scrollable regions, and syntax-highlighted fenced code blocks.
-import Markdown, { type Components } from "react-markdown"
-import remarkGfm from "remark-gfm"
+// Rendered Markdown preview inside the kit's Content.Prose column: YAML frontmatter metadata header when present, then
+// the body through the kit's Content.Markdown, its fenced code highlighted as the code view highlights it.
 import { cn, Content } from "babavoss/kit"
 import { highlightSnippet } from "./highlight.ts"
 
@@ -36,33 +34,6 @@ export function splitFrontmatter(text: string): { entries: FrontmatterEntry[]; b
   return { entries, body: text.slice(match[0].length) }
 }
 
-const markdownComponents: Components = {
-  table: ({ node: _node, ...props }) => (
-    <div className="files-table" role="region" aria-label="Table" tabIndex={0}>
-      <table {...props} />
-    </div>
-  ),
-  pre: ({ node: _node, ...props }) => <pre {...props} tabIndex={0} aria-label="Code block" />,
-  code: ({ node: _node, className, children, ...props }) => {
-    const langMatch = /language-([\w+-]+)/.exec(className ?? "")
-    const raw = String(children).replace(/\n$/, "")
-
-    if (langMatch) {
-      const highlighted = highlightSnippet(raw, langMatch[1]!)
-
-      if (highlighted !== null) {
-        return <code {...props} className={cn("hljs", className)} dangerouslySetInnerHTML={{ __html: highlighted }} />
-      }
-    }
-
-    return (
-      <code {...props} className={className}>
-        {children}
-      </code>
-    )
-  },
-}
-
 export function MarkdownPreview({
   name,
   relPath,
@@ -95,7 +66,7 @@ export function MarkdownPreview({
         </>
       }
     >
-      {descriptionFromFrontmatter && <p className="files-markdown text-muted-foreground">{descriptionFromFrontmatter}</p>}
+      {descriptionFromFrontmatter && <p className="text-body leading-relaxed text-muted-foreground">{descriptionFromFrontmatter}</p>}
       {extraEntries.length > 0 && (
         <dl className="flex flex-wrap gap-x-4 gap-y-1 text-meta text-muted-foreground">
           {extraEntries.map((entry) => (
@@ -106,11 +77,7 @@ export function MarkdownPreview({
           ))}
         </dl>
       )}
-      <div className={cn("files-markdown", entries.length > 0 && "border-t pt-5")}>
-        <Markdown remarkPlugins={[remarkGfm]} components={markdownComponents}>
-          {body}
-        </Markdown>
-      </div>
+      <Content.Markdown text={body} highlight={highlightSnippet} className={cn(entries.length > 0 && "border-t pt-5")} />
     </Content.Prose>
   )
 }

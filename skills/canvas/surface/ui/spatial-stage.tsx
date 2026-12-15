@@ -76,7 +76,6 @@ export type SpatialStageHandle = {
   fit: () => void
   zoomBy: (factor: number) => void
   resetZoom: () => void
-  viewportCenter: () => { x: number; y: number }
   addStickyNote: (at?: { x: number; y: number }) => void
   clearSelection: () => void
   removeSelected: () => void
@@ -172,7 +171,7 @@ export function SpatialStage({
   onOpenLink,
   onToggleSnap,
   onCameraChange,
-  onStatsChange,
+  onOverlapsChange,
   onSelectionChange,
   onLoadingChange,
   stageHandleRef,
@@ -187,7 +186,7 @@ export function SpatialStage({
   onOpenLink: (targetAt: string) => void
   onToggleSnap: () => void
   onCameraChange: (camera: CanvasCamera) => void
-  onStatsChange: (stats: { count: number; overlaps: number; grid: number; feedback?: string }) => void
+  onOverlapsChange: (overlaps: number) => void
   onSelectionChange: (summary: SelectionSummary) => void
   onLoadingChange: (loading: boolean) => void
   stageHandleRef: { current: SpatialStageHandle | null }
@@ -334,14 +333,8 @@ export function SpatialStage({
   }, [liveReport])
 
   useEffect(() => {
-    if (!view || !liveReport) return
-    onStatsChange({
-      count: liveReport.count,
-      overlaps: liveReport.overlapCount,
-      grid: view.grid,
-      ...(view.lastFeedback ? { feedback: view.lastFeedback } : {}),
-    })
-  }, [view, liveReport, onStatsChange])
+    if (liveReport) onOverlapsChange(liveReport.overlapCount)
+  }, [liveReport, onOverlapsChange])
 
   const fit = useCallback(() => {
     const host = stageRef.current
@@ -428,8 +421,6 @@ export function SpatialStage({
       setEditingNote({ id, body: "" })
 
       void call(boardAt, "place", {
-        source: view.source,
-        name: view.name,
         id,
         chrome: "note",
         title: "Sticky note",
@@ -471,8 +462,6 @@ export function SpatialStage({
     if (prevBody === draft.body) return
     setPendingAdds((cur) => cur.map((w) => (w.id === draft.id ? { ...w, view: noteView(draft.body) } : w)))
     void call(boardAt, "set_view", {
-      source: view.source,
-      name: view.name,
       id: existing.id,
       view: "",
       markdown: draft.body,
@@ -506,7 +495,7 @@ export function SpatialStage({
 
   const runResolve = useCallback(() => {
     if (!view) return
-    void call(boardAt, "resolve_overlaps", { source: view.source, name: view.name })
+    void call(boardAt, "resolve_overlaps", {})
   }, [boardAt, call, view])
 
   const runRemoveMany = useCallback(
@@ -521,7 +510,7 @@ export function SpatialStage({
       setPendingRemoves((cur) => new Set([...cur, ...ids]))
 
       for (const id of ids) {
-        void call(boardAt, "remove", { source: view.source, name: view.name, id }).then((answer) => {
+        void call(boardAt, "remove", { id }).then((answer) => {
           if (answer.outcome === "refused") {
             setPendingRemoves((cur) => {
               const next = new Set(cur)
@@ -559,8 +548,6 @@ export function SpatialStage({
     const id = `frame-${Math.random().toString(36).slice(2, 6)}`
 
     void call(boardAt, "fit_frame", {
-      source: view.source,
-      name: view.name,
       id,
       title: "Group",
       members: selectedIds.join(","),
@@ -576,7 +563,6 @@ export function SpatialStage({
       fit,
       zoomBy,
       resetZoom,
-      viewportCenter,
       addStickyNote,
       clearSelection,
       removeSelected,
@@ -592,7 +578,6 @@ export function SpatialStage({
     fit,
     zoomBy,
     resetZoom,
-    viewportCenter,
     addStickyNote,
     clearSelection,
     removeSelected,
@@ -1058,8 +1043,6 @@ export function SpatialStage({
       const req =
         movedEntries.length === 1
           ? call(boardAt, "move", {
-              source: view.source,
-              name: view.name,
               id: movedEntries[0]!.id,
               x: movedEntries[0]!.x,
               y: movedEntries[0]!.y,
@@ -1068,8 +1051,6 @@ export function SpatialStage({
               snap: false,
             })
           : call(boardAt, "move_many", {
-              source: view.source,
-              name: view.name,
               moves: JSON.stringify(movedEntries.map(({ id, x, y }) => ({ id, x, y }))),
             })
 
@@ -1104,8 +1085,6 @@ export function SpatialStage({
       }
 
       void call(boardAt, "move", {
-        source: view.source,
-        name: view.name,
         id: active.id,
         x: finalDraft.x,
         y: finalDraft.y,

@@ -1,8 +1,7 @@
 // Canvas surface UI (`frame/canvas`): full-bleed tactile studio-wall pinboard with a top-left Board Picker
 // (plus nested breadcrumbs and a contextual selection pill) and a bottom-center spatial toolbar.
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import {
-  AlertTriangleIcon,
   CheckIcon,
   Grid3x3Icon,
   GroupIcon,
@@ -40,7 +39,7 @@ import {
   useInspector,
   usePref,
 } from "babavoss/kit"
-import { useConventions, useLive, useTab } from "babavoss/ui"
+import { useLive, useTab } from "babavoss/ui"
 import type { Source } from "../src/files.ts"
 import { pushTrail, resolveAncestorTrail } from "../src/spatial.ts"
 import { installCanvasDepsBridge } from "./custom-loader.ts"
@@ -93,99 +92,6 @@ type BoardOption = {
   hasWarning?: boolean
 }
 
-// Accelerate once, then cruise through repeated copies at 25px/s without slowing at the seam (matches shell tabs).
-const scrollOffset = (elapsed: number, width: number): number => {
-  const time = Math.max(0, elapsed)
-  const travel = time < 200 ? time ** 2 / 400 : time - 100
-
-  return ((travel * 25) / 1000) % width
-}
-
-/** An island title that fades at the right edge when truncated and smoothly scrolls on hover; still under reduced motion. */
-function ScrollingTitle({
-  label,
-  engaged: externalEngaged,
-  className,
-}: {
-  label: string
-  engaged?: boolean
-  className?: string
-}) {
-  const viewport = useRef<HTMLSpanElement>(null)
-  const moving = useRef<HTMLSpanElement>(null)
-  const text = useRef<HTMLSpanElement>(null)
-  const duplicate = useRef<HTMLSpanElement>(null)
-  const [hovered, setHovered] = useState(false)
-  const [overflowing, setOverflowing] = useState(false)
-  const still = useConventions().motion === "reduced"
-  const engaged = externalEngaged ?? hovered
-
-  useLayoutEffect(() => {
-    const vp = viewport.current
-    const tx = text.current
-
-    if (!vp || !tx) return
-    const measure = () => setOverflowing(tx.offsetWidth - vp.clientWidth > 1)
-
-    measure()
-    if (typeof ResizeObserver === "undefined") return
-    const observer = new ResizeObserver(measure)
-
-    observer.observe(vp)
-    observer.observe(tx)
-
-    return () => observer.disconnect()
-  }, [label])
-
-  useLayoutEffect(() => {
-    const el = moving.current
-
-    if (!el) return
-    let frame: number | undefined
-    const stop = () => {
-      if (frame !== undefined) cancelAnimationFrame(frame)
-      frame = undefined
-      el.style.transform = "translateX(0)"
-    }
-
-    stop()
-    if (engaged && overflowing && !still) {
-      const began = performance.now()
-      const tick = (now: number) => {
-        const stride = duplicate.current?.offsetLeft ?? 0
-
-        if (stride > 0) el.style.transform = `translateX(-${scrollOffset(now - began - 100, stride)}px)`
-        frame = requestAnimationFrame(tick)
-      }
-
-      frame = requestAnimationFrame(tick)
-    }
-
-    return stop
-  }, [engaged, label, overflowing, still])
-
-  return (
-    <span
-      ref={viewport}
-      title={overflowing && still ? label : undefined}
-      onPointerEnter={externalEngaged === undefined ? () => setHovered(true) : undefined}
-      onPointerLeave={externalEngaged === undefined ? () => setHovered(false) : undefined}
-      className={cn("block min-w-0 overflow-clip whitespace-nowrap", overflowing && "mask-r-from-[calc(100%-24px)]", className)}
-    >
-      <span ref={moving} className="relative flex w-max">
-        <span ref={text} className="block">
-          {label}
-        </span>
-        {overflowing && (
-          <span ref={duplicate} aria-hidden="true" className="pointer-events-none absolute top-0 left-[calc(100%+1.5rem)] block">
-            {label}
-          </span>
-        )}
-      </span>
-    </span>
-  )
-}
-
 export default function Canvas() {
   const { view, error } = useLive<{ boards?: BoardRow[]; broken?: string }>("/")
   const { address, route, navigate, call } = useTab()
@@ -193,10 +99,9 @@ export default function Canvas() {
   const [snap, setSnap] = usePref<boolean>("canvas.snap", true)
   const [showGrid, setShowGrid] = usePref<boolean>("canvas.grid", false)
   const [camera, setCamera] = useState<CanvasCamera>({ tx: 0, ty: 0, zoom: 1 })
-  const [stats, setStats] = useState<{ count: number; overlaps: number; grid: number; feedback?: string }>({ count: 0, overlaps: 0, grid: 20 })
+  const [overlaps, setOverlaps] = useState(0)
   const [selection, setSelection] = useState<SelectionSummary>({ ids: [], canInspectSingle: false, canEditNoteSingle: false })
   const [loadingBoard, setLoadingBoard] = useState(false)
-  const [hoverActiveTitle, setHoverActiveTitle] = useState(false)
   const [trail, setTrail] = useState<string[]>(() => readTrail(address))
   const stageHandleRef = useRef<SpatialStageHandle | null>(null)
 
@@ -303,7 +208,7 @@ export default function Canvas() {
 
   const handleResolveOverlaps = useCallback(() => {
     if (!activeBoard) return
-    void call(activeBoard.at, "resolve_overlaps", { source: activeBoard.source, name: activeBoard.name })
+    void call(activeBoard.at, "resolve_overlaps", {})
   }, [activeBoard, call])
 
   const activeLabel = activeBoard ? activeBoard.title : "Boards"
@@ -398,32 +303,20 @@ export default function Canvas() {
           return (
             <Header.Crumb
               key={crumbAt}
-              label={<ScrollingTitle label={crumb.label} className="max-w-52" />}
+              label={<span title={crumb.label} className="block max-w-52 truncate">{crumb.label}</span>}
               onClick={() => handleNavigateCrumb(i)}
             />
           )
         })}
         <span
           aria-current="page"
-          onPointerEnter={() => setHoverActiveTitle(true)}
-          onPointerLeave={() => setHoverActiveTitle(false)}
           className="inline-flex max-w-[28rem] min-w-0 items-center gap-1.5 px-1 text-body font-semibold text-foreground"
         >
-          <ScrollingTitle label={activeLabel} engaged={hoverActiveTitle} />
+          <span title={activeLabel} className="min-w-0 truncate">{activeLabel}</span>
           {loadingBoard && <Loader2Icon aria-label="Loading board" className="size-3 shrink-0 animate-spin text-muted-foreground/75" />}
         </span>
       </nav>
 
-      {activeBoard && stats.overlaps > 0 && (
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          tip={`${stats.overlaps} overlap${stats.overlaps === 1 ? "" : "s"} — click to resolve`}
-          onClick={handleResolveOverlaps}
-        >
-          <AlertTriangleIcon className="text-warning" />
-        </Button>
-      )}
       <Header.Copy uri={uri} className="-mr-[7px] rounded-full" />
     </>
   )
@@ -453,13 +346,13 @@ export default function Canvas() {
         <Grid3x3Icon />
       </Button>
       <Button
-        variant={stats.overlaps > 0 ? "secondary" : "ghost"}
+        variant={overlaps > 0 ? "secondary" : "ghost"}
         size="icon-sm"
-        tip={stats.overlaps > 0 ? `Auto-resolve ${stats.overlaps} overlap${stats.overlaps === 1 ? "" : "s"}` : "Wall clear — no overlaps"}
-        disabled={stats.overlaps === 0}
+        tip={overlaps > 0 ? `Auto-resolve ${overlaps} overlap${overlaps === 1 ? "" : "s"}` : "Wall clear — no overlaps"}
+        disabled={overlaps === 0}
         onClick={handleResolveOverlaps}
       >
-        <SparklesIcon className={stats.overlaps > 0 ? "text-warning" : undefined} />
+        <SparklesIcon className={overlaps > 0 ? "text-warning" : undefined} />
       </Button>
       <Toolbar.Divider />
       <Button variant="ghost" size="icon-sm" tip="Zoom out" onClick={() => stageHandleRef.current?.zoomBy(0.85)}>
@@ -489,7 +382,7 @@ export default function Canvas() {
     activeBoard && selection.ids.length > 0 ? (
       <>
         <span className="inline-flex max-w-36 min-w-0 items-center px-1 text-meta font-medium text-foreground tabular-nums">
-          <ScrollingTitle label={selectionLabel} />
+          <span title={selectionLabel} className="min-w-0 truncate">{selectionLabel}</span>
         </span>
         {selection.canEditNoteSingle && (
           <Button variant="ghost" size="icon-sm" tip="Edit sticky note" onClick={() => stageHandleRef.current?.editSelectedNote()}>
@@ -544,7 +437,7 @@ export default function Canvas() {
           onOpenLink={handleOpenLink}
           onToggleSnap={() => setSnap((was) => !was)}
           onCameraChange={setCamera}
-          onStatsChange={setStats}
+          onOverlapsChange={setOverlaps}
           onSelectionChange={setSelection}
           onLoadingChange={setLoadingBoard}
           stageHandleRef={stageHandleRef}

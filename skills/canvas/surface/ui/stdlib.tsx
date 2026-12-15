@@ -4,7 +4,7 @@
 // (Segmented, Toggle, Select, Button), and media/escape hatch (Image, Html).
 import { useMemo, useState, type ComponentType, type ReactNode } from "react"
 import { ArrowUpRightIcon } from "lucide-react"
-import { Button as KitButton, cn, Switch, type PresetId } from "babavoss/kit"
+import { Button as KitButton, cn, Content, Switch, type PresetId } from "babavoss/kit"
 import { documentOf } from "../document.ts"
 import { lookupState } from "../src/tree.ts"
 import {
@@ -12,7 +12,6 @@ import {
   DiffExhibit,
   HtmlExhibit,
   ImageExhibit,
-  NoteMarkdown,
   SequenceExhibit,
   TableExhibit,
 } from "./exhibits.tsx"
@@ -267,8 +266,15 @@ function MarkdownView({ content, padding, ctx }: StdlibProps) {
   }
 
   return (
-    <div style={pad ? { padding: pad } : undefined} className="min-w-0">
-      <NoteMarkdown body={body} />
+    // A link in a note opens, and the press that follows it does not pick the note up.
+    <div
+      style={pad ? { padding: pad } : undefined}
+      className="min-w-0"
+      onPointerDown={(e) => {
+        if (e.button === 0 && (e.target as Element).closest("a")) e.stopPropagation()
+      }}
+    >
+      <Content.Markdown text={body} density="note" />
     </div>
   )
 }

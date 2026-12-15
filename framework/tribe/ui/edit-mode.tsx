@@ -42,6 +42,7 @@ import { Badge } from "../../kit/components/badge.tsx"
 import { Button } from "../../kit/components/button.tsx"
 import type { InspectorRect, InspectorSnapshot } from "../../kit/inspector.ts"
 import { Header } from "../../kit/layouts/bars.tsx"
+import { ContentMarkdown } from "../../kit/layouts/markdown.tsx"
 import { Sidebar } from "../../kit/layouts/sidebar.tsx"
 import { usePref } from "../../kit/prefs.ts"
 import { BRIDGE_VERSION, type ParentMessage } from "../../ui/bridge.ts"
@@ -60,7 +61,7 @@ import {
   type LayoutNode,
 } from "./layout-xray.ts"
 
-// The skill's text is drawn with a Markdown renderer, loaded once Edit Mode first opens, so Promptware shows at once.
+// Promptware's page and the kit's Markdown renderer it draws with load once Edit Mode first opens, so Promptware shows at once.
 const promptware = later(() => import("./promptware.tsx"))
 
 function Promptware({ surface }: { surface: string }) {
@@ -172,7 +173,9 @@ export function EditModeShell({
 
   useEffect(() => setChecks(undefined), [surface])
   useEffect(() => {
-    if (editing) promptware.load()
+    if (!editing) return
+    promptware.load()
+    ContentMarkdown.load()
   }, [editing])
 
   const effectiveSide = sideOverride ?? conventions.side

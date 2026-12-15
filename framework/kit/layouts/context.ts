@@ -1,6 +1,17 @@
 // Internal layout contexts shared between Frame.* and Sidebar.* so Sidebar.Item auto-closes narrow drawers on
-// selection, adapts cleanly between tree and flat list modes, and frames auto-follow `:root[data-side]` without prop drilling.
+// selection, adapts cleanly between tree and flat list modes, and frames auto-follow `:root[data-side]` without prop drilling;
+// and the one dot a status tone is drawn with, in a sidebar item and a header title alike.
 import { createContext, useContext, useEffect, useState } from "react"
+
+export type StatusTone = "neutral" | "ok" | "warn" | "error" | "active"
+
+export const STATUS_DOT: Record<StatusTone, string> = {
+  neutral: "bg-muted-foreground/45",
+  ok: "bg-success",
+  warn: "bg-warning",
+  error: "bg-destructive",
+  active: "bg-primary",
+}
 
 export type FrameChrome = {
   closeDrawer: () => void

@@ -37,7 +37,6 @@ import {
   type ViewNode,
 } from "../src/tree.ts"
 import { compileCustomView } from "../src/views-compiler.ts"
-import { NoteMarkdown, parseNoteBlocks } from "../ui/exhibits.tsx"
 import { BoardStateProvider, ViewTree, WidgetStateProvider } from "../ui/view-tree.tsx"
 
 const widget = (partial: Partial<SpatialWidget> & Pick<SpatialWidget, "id" | "x" | "y" | "w" | "h">): SpatialWidget => ({
@@ -238,8 +237,6 @@ describe("canvas v2 surface stories", () => {
     }
 
     const placedA = await s.agent.call("/boards/local/demo-wall", "place", {
-      source: "local",
-      name: "demo-wall",
       id: "summary",
       chrome: "sheet",
       title: "Summary",
@@ -260,8 +257,6 @@ describe("canvas v2 surface stories", () => {
     expect(placedA.outcome).toBe("written")
 
     const placedB = await s.agent.call("/boards/local/demo-wall", "place_near", {
-      source: "local",
-      name: "demo-wall",
       id: "note-1",
       chrome: "note",
       title: "Note",
@@ -283,8 +278,6 @@ describe("canvas v2 surface stories", () => {
     expect(placedB.outcome).toBe("written")
 
     const updated = await s.agent.call("/boards/local/demo-wall", "set_view", {
-      source: "local",
-      name: "demo-wall",
       id: "note-1",
       view: "",
       markdown: "Revised **observation**",
@@ -300,8 +293,6 @@ describe("canvas v2 surface stories", () => {
     expect(updated.outcome).toBe("written")
 
     const patched = await s.agent.call("/boards/local/demo-wall", "set_state", {
-      source: "local",
-      name: "demo-wall",
       id: "",
       patch: JSON.stringify({ selected: "b" }),
       replace: false,
@@ -310,8 +301,6 @@ describe("canvas v2 surface stories", () => {
     expect(patched.outcome).toBe("written")
 
     const framed = await s.agent.call("/boards/local/demo-wall", "fit_frame", {
-      source: "local",
-      name: "demo-wall",
       id: "grp",
       title: "Cluster",
       members: "summary,note-1",
@@ -441,20 +430,5 @@ describe("v2 board persistence, custom TSX views & UI rendering", () => {
     expect(rendered).toContain("1 / 6")
     expect(rendered).toContain("Visible")
     expect(rendered).not.toContain("Hidden")
-
-    const blocks = parseNoteBlocks("# Title\n- [x] Done\n> Quote")
-
-    expect(blocks.map((b) => b.kind)).toEqual(["heading", "ul", "quote"])
-
-    const md = renderToStaticMarkup(
-      createElement(NoteMarkdown, {
-        body: "- Keep each wall at **one abstraction level** with *italic* and ~~old~~.\n- Nested **bold `code` and *emphasis*** plus [docs](https://example.com).",
-      }),
-    )
-
-    expect(md).toContain("<strong")
-    expect(md).toContain("<em")
-    expect(md).toContain("<del")
-    expect(md).toContain("<code")
   })
 })

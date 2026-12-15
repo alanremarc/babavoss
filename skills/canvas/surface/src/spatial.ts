@@ -6,8 +6,6 @@ import { estimateViewSize, type ViewNode, type WidgetChrome } from "./tree.ts"
 export const DEFAULT_GRID = 20
 export const MIN_GRID = 8
 export const MAX_GRID = 80
-export const MIN_WIDTH = 100
-export const MIN_HEIGHT = 40
 
 export const SALIENCE_LEVELS = ["background", "normal", "foreground"] as const
 export type SalienceLevel = (typeof SALIENCE_LEVELS)[number]
@@ -411,23 +409,7 @@ export function analyzeLayout(widgets: SpatialWidget[], grid: number, edges: Spa
     hints.push(`${unlabeledArrows.length} arrow${unlabeledArrows.length === 1 ? "" : "s"} lack verb labels — label relationships (e.g. "reads state", "HTTP/JSON") or use style="branch" for mind-map twigs.`)
   }
 
-  let bounds: LayoutBounds | null = null
-
-  if (widgets.length > 0) {
-    let minX = Infinity
-    let minY = Infinity
-    let maxX = -Infinity
-    let maxY = -Infinity
-
-    for (const el of widgets) {
-      if (el.x < minX) minX = el.x
-      if (el.y < minY) minY = el.y
-      if (el.x + el.w > maxX) maxX = el.x + el.w
-      if (el.y + el.h > maxY) maxY = el.y + el.h
-    }
-
-    bounds = { minX, minY, maxX, maxY, width: maxX - minX, height: maxY - minY }
-  }
+  const bounds = computeBounds(widgets)
 
   return {
     grid: step,

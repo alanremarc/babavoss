@@ -6,17 +6,9 @@ import { ChevronRightIcon, FileIcon, FolderIcon, FolderOpenIcon, RotateCcwIcon, 
 import { cn } from "../cn.ts"
 import { Tooltip, TooltipContent, TooltipTrigger } from "../components/tooltip.tsx"
 import { usePref } from "../prefs.ts"
-import { SidebarModeContext, useFrameChrome, useSidebarMode } from "./context.ts"
+import { SidebarModeContext, STATUS_DOT, useFrameChrome, useSidebarMode, type StatusTone } from "./context.ts"
 
-export type StatusTone = "neutral" | "ok" | "warn" | "error" | "active"
-
-const STATUS_DOT: Record<StatusTone, string> = {
-  neutral: "bg-muted-foreground/45",
-  ok: "bg-success",
-  warn: "bg-warning",
-  error: "bg-destructive",
-  active: "bg-primary",
-}
+export type { StatusTone } from "./context.ts"
 
 const treeRow = [
   "flex h-row w-full items-center gap-1.5 pr-2 text-start text-meta text-muted-foreground outline-none hover:bg-foreground/6 hover:text-foreground",

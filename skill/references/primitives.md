@@ -36,7 +36,6 @@ Install only what the primary artifact genuinely requires:
 |---|---|---|
 | **Large data tables (500+ rows / complex filtering)** | `@tanstack/react-table` | Use kit `Content.Table` first for ordinary tables; reach for TanStack Table when you need complex faceting or virtualized columns. |
 | **Large lists / logs (500+ rows)** | `@tanstack/react-virtual` | Smooth scrolling without DOM bloat. |
-| **Markdown & prose** | `react-markdown` + `remark-gfm` | Render docs, specs, and writeups cleanly inside `Content.Prose`. |
 | **Syntax highlighting** | `shiki` | Use `shiki/core` + `shiki/engine/javascript` + specific lang/theme imports for small, synchronous bundles. |
 | **Text / code diffs** | `diff` (or `@pierre/diffs`) | Unified diff on narrow panes; `Content.Split` side-by-side when wide. |
 | **Charts** | `recharts` (standard) · `echarts` (dense/scientific) · `d3` (custom SVG) | Size via container (`ResizeObserver`), never fixed widths. |

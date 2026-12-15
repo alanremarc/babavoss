@@ -1,9 +1,8 @@
-// The shared canvas library and the document used by both the viewer and the agent's render.
+// The shared canvas library, and the document a widget's sandboxed HTML is framed in.
 import { derive, type PresetId, type Theme } from "babavoss/kit"
 
 export type Mode = "light" | "dark"
 export type Appearance = { mode: Mode; scale: number; reduced: boolean; theme: Theme | PresetId }
-export const neutral: Appearance = { mode: "light", scale: 100, reduced: false, theme: { hue: 0, tint: 0, vivid: 0 } }
 // The host can scroll to a section. Canvas scripts remain disabled by both the sandbox and the content policy.
 export const frameSandbox = "allow-same-origin"
 

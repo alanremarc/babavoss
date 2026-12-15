@@ -1,76 +1,15 @@
 // Read-only file reader: syntax-highlighted code with sticky line-number gutter, Shift+click line range selection,
 // floating inline find-in-file (Ctrl/Cmd+F), Markdown & SVG rich previews, inline images, binary hex dump,
 // read-only status footer, and an Edit Mode inspector port.
-import { Component, Suspense, use, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react"
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react"
 import { ArrowDownIcon, ArrowUpIcon, CaseSensitiveIcon, LockIcon, XIcon } from "lucide-react"
 import { Button, cn, Content, useInspector } from "babavoss/kit"
 import type { FileView } from "../src/disk.ts"
 import { formatBytes } from "./helpers.tsx"
 import { decorateLineMatches, findMatches, highlightLines, type FindMatch } from "./highlight.ts"
-import type { MarkdownPreview as MarkdownPreviewOf } from "./markdown-preview.tsx"
+import { MarkdownPreview } from "./markdown-preview.tsx"
 
 export type ViewMode = "preview" | "code"
-
-// The Markdown renderer is a third of the page's code and draws only a Markdown preview: it loads apart, when a preview
-// first shows. React reads a promise marked settled at once, with no blank frame. Where its code
-// is gone, the page was built before the surface's last build: a fresh page has it, so the page reloads, once a while.
-type Markdown = typeof import("./markdown-preview.tsx")
-
-const tracked = (promise: Promise<Markdown>): Promise<Markdown> => {
-  Object.assign(promise, { status: "pending" })
-  promise.then(
-    (value) => Object.assign(promise, { status: "fulfilled", value }),
-    (reason: unknown) => Object.assign(promise, { status: "rejected", reason })
-  )
-
-  return promise
-}
-
-let markdown: Promise<Markdown> | undefined
-
-const drawnMarkdown = (): Promise<Markdown> => {
-  if (markdown && (markdown as { status?: string }).status !== "rejected") return markdown
-  markdown = tracked(
-    import("./markdown-preview.tsx").catch((error: unknown) => {
-      try {
-        if (Date.now() - Number(sessionStorage.getItem("files.reloadedForCode") ?? 0) < 10_000) throw error
-        sessionStorage.setItem("files.reloadedForCode", String(Date.now()))
-      } catch {
-        throw error
-      }
-      location.reload()
-
-      return new Promise<never>(() => {})
-    })
-  )
-
-  return markdown
-}
-
-function MarkdownPreview(props: Parameters<typeof MarkdownPreviewOf>[0]) {
-  const { MarkdownPreview: Preview } = use(drawnMarkdown())
-
-  return <Preview {...props} />
-}
-
-/** Where the renderer cannot load, the preview says why in its place, and the rest of the surface stands. */
-class PreviewFailed extends Component<{ children: ReactNode }, { reason?: string }> {
-  state: { reason?: string } = {}
-
-  static getDerivedStateFromError(error: unknown) {
-    return { reason: error instanceof Error ? error.message : String(error) }
-  }
-
-  render() {
-    if (this.state.reason === undefined) return this.props.children
-
-    return (
-      <p role="alert" className="min-h-0 flex-1 p-6 text-sm text-muted-foreground">
-        The Markdown preview could not load ({this.state.reason}). Switch to Code, or reload the page.
-      </p>
-    )
-  }
-}
 
 type SelectionRange = {
   anchor: number
@@ -299,20 +238,7 @@ export function CodeViewer({
   if (file.previewable === "markdown" && viewMode === "preview") {
     return (
       <div ref={rootRef} className="flex min-h-0 flex-1 flex-col overflow-hidden">
-        {/* Until the renderer is in, the file's own text shows, so the preview is never blank. */}
-        <PreviewFailed key={relPath}>
-          <Suspense
-            fallback={<pre className="min-h-0 flex-1 overflow-auto p-6 font-mono text-sm whitespace-pre-wrap text-muted-foreground">{file.content}</pre>}
-          >
-            <MarkdownPreview
-              name={file.name}
-              relPath={relPath}
-              lines={file.lines}
-              sizeLabel={formatBytes(file.size)}
-              content={file.content}
-            />
-          </Suspense>
-        </PreviewFailed>
+        <MarkdownPreview name={file.name} relPath={relPath} lines={file.lines} sizeLabel={formatBytes(file.size)} content={file.content} />
         <StatusFooter
           left={
             <>

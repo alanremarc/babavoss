@@ -6,18 +6,11 @@ import { CheckIcon, ChevronDownIcon, CopyIcon } from "lucide-react"
 import { cn } from "../cn.ts"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from "../components/dropdown-menu.tsx"
 import { Tooltip, TooltipContent, TooltipTrigger } from "../components/tooltip.tsx"
-import type { StatusTone } from "./sidebar.tsx"
+import { STATUS_DOT, type StatusTone } from "./context.ts"
 
 const muted = "text-muted-foreground"
 const ring = "outline-none focus-visible:ring-2 focus-visible:ring-ring"
 const bar = "flex h-bar shrink-0 items-center"
-const STATUS_DOT: Record<StatusTone, string> = {
-  neutral: "bg-muted-foreground/45",
-  ok: "bg-success",
-  warn: "bg-warning",
-  error: "bg-destructive",
-  active: "bg-primary",
-}
 
 /** A thin content header bar: navigation on the left, spacer, current page's toolbar on the right. */
 export function HeaderBar({ label, className, children }: { label: string; className?: string; children: ReactNode }) {
@@ -97,7 +90,7 @@ export function HeaderSegments<T extends string>({
             aria-checked={value === o.id}
             aria-label={o.icon ? o.label : undefined}
             className={cn(
-              `inline-flex items-center justify-center rounded-[5px] text-meta ${ring}`,
+              `inline-flex items-center justify-center rounded-sm text-meta ${ring}`,
               o.icon ? "w-6 px-0 [&_svg]:size-glyph" : "flex-1 px-2 whitespace-nowrap",
               value === o.id ? "bg-background text-foreground shadow-xs" : `${muted} hover:text-foreground`,
             )}
@@ -231,7 +224,7 @@ export function HeaderMenu({
         <button
           type="button"
           className={cn(
-            `inline-flex h-6 shrink-0 items-center gap-1 rounded-md px-1.5 text-meta font-medium ${muted} transition-colors hover:bg-foreground/6 hover:text-foreground data-[state=open]:bg-foreground/8 data-[state=open]:text-foreground ${ring}`,
+            `inline-flex h-row shrink-0 items-center gap-1 rounded-md px-1.5 text-meta font-medium ${muted} transition-colors hover:bg-foreground/6 hover:text-foreground data-[state=open]:bg-foreground/8 data-[state=open]:text-foreground ${ring}`,
             className,
           )}
         >

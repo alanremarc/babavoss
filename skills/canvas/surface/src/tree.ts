@@ -354,7 +354,7 @@ export const STDLIB_VIEWS: readonly StdlibViewMeta[] = [
   },
 ] as const
 
-export const STDLIB_MAP = new Map<string, StdlibViewMeta>(STDLIB_VIEWS.map((meta) => [meta.type, meta]))
+const STDLIB_MAP = new Map<string, StdlibViewMeta>(STDLIB_VIEWS.map((meta) => [meta.type, meta]))
 
 const FORBIDDEN_KEYS = new Set(["__proto__", "constructor", "prototype"])
 
@@ -509,7 +509,7 @@ export function sanitizeViewNode(raw: unknown, depth = 0): ViewNode | null {
 }
 
 /** Collects every unique view `type` string referenced anywhere in a ViewNode tree. */
-export function collectViewTypes(node: ViewNode | undefined, out = new Set<string>()): Set<string> {
+function collectViewTypes(node: ViewNode | undefined, out = new Set<string>()): Set<string> {
   if (!node) return out
   out.add(node.type)
   for (const child of node.children ?? []) collectViewTypes(child, out)
@@ -546,23 +546,6 @@ export function extractNoteMarkdown(view: ViewNode | undefined): string {
 /** Produces a clean Markdown ViewNode for a sticky note. */
 export function noteView(content: string): ViewNode {
   return { type: "Markdown", props: { content } }
-}
-
-/** Checks whether a widget's view is a gallery-style primary exhibit (rendered with a quiet floating caption above it). */
-export function usesGalleryCaption(view: ViewNode | undefined, chrome: WidgetChrome): boolean {
-  if (chrome !== "sheet" || !view) return false
-
-  return (
-    view.type === "Diff" ||
-    view.type === "Table" ||
-    view.type === "Contrast" ||
-    view.type === "Sequence" ||
-    view.type === "Image" ||
-    view.type === "Html" ||
-    view.type === "Code" ||
-    view.type === "BarList" ||
-    view.type.startsWith("custom/")
-  )
 }
 
 /** Checks whether a widget has an inspectable multi-part or dense exhibit worth opening in the Loupe modal. */

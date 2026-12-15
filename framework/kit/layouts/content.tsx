@@ -1,13 +1,15 @@
 // Content-area layout primitives (Layer 2: content/*): measured prose/document (Content.Prose), dense hairline list
 // (Content.List + Content.Row), sortable narrow-safe table (Content.Table), dual-pane split that switches to segments
 // when narrow (Content.Split), full-bleed interactive stage (Content.Stage), @container responsive thumbnail grid
-// (Content.Grid), calm empty state (Content.Empty), and inline error panel (Content.Error).
+// (Content.Grid), calm empty state (Content.Empty), inline error panel (Content.Error), and Markdown drawn one way
+// (Content.Markdown, its renderer loaded apart).
 import { useEffect, useMemo, useState, type ReactNode } from "react"
 import { ArrowDownIcon, ArrowUpIcon, ChevronRightIcon } from "lucide-react"
 import { cn } from "../cn.ts"
 import { Alert, AlertAction, AlertDescription, AlertTitle } from "../components/alert.tsx"
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "../components/resizable.tsx"
 import { HeaderSegments } from "./bars.tsx"
+import { ContentMarkdown } from "./markdown.tsx"
 
 const muted = "text-muted-foreground"
 
@@ -324,7 +326,7 @@ export function ContentTable<T>({
                     >
                       <span>{col.header}</span>
                       {isSorted &&
-                        (sort.dir === "asc" ? <ArrowUpIcon aria-hidden className="size-3" /> : <ArrowDownIcon aria-hidden className="size-3" />)}
+                        (sort.dir === "asc" ? <ArrowUpIcon aria-hidden className="size-glyph" /> : <ArrowDownIcon aria-hidden className="size-glyph" />)}
                     </button>
                   ) : (
                     col.header
@@ -418,6 +420,7 @@ export function ContentError({
 
 export const Content = {
   Prose: ContentProse,
+  Markdown: ContentMarkdown,
   List: ContentList,
   Row: ContentRow,
   Table: ContentTable,

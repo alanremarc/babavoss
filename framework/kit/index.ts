@@ -12,6 +12,7 @@ export {
   type InspectorStatus,
 } from "./inspector.ts"
 export { Content, Frame, Header, Sidebar, Toolbar, useNarrow, useSidebar, type SidebarTabItem, type StatusTone, type TableColumn } from "./layouts/parts.tsx"
+export type { MarkdownDensity, MarkdownProps } from "./layouts/parts.tsx"
 export { Button, buttonVariants } from "./components/button.tsx"
 export { Input } from "./components/input.tsx"
 export { Textarea } from "./components/textarea.tsx"

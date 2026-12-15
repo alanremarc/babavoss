@@ -10,7 +10,7 @@ A board (`*.canvas.json`) is a wall of widgets; each widget renders a `view` tre
 ## Operating
 
 1. Run `baba open canvas`, then `baba /canvas`. Read `baba /canvas/views` before you write a `view`: it lists every type and its props.
-2. `create_board`, then add widgets with `place_near`: give an `anchor` and a `relation` (the first widget on an empty board takes `anchor=` empty), and `w=0 h=0` sizes the widget from its view, so you need no geometry. `markdown` is the shorthand for a quick note.
+2. `create_board`, then add widgets with `place_near` at the board's path (`baba /canvas/boards/local/<slug> place_near …`), which names the board, so a board's actions take no `source=` or `name=`: give an `anchor` and a `relation` (the first widget on an empty board takes `anchor=` empty), and `w=0 h=0` sizes the widget from its view, so you need no geometry. `markdown` is the shorthand for a quick note.
 3. Show a view only in some states with `when: { state: "mode", eq: "before" }` (`eq`, `neq`, `in`, `truthy`, `falsy`); a control writes state through its `bind` prop.
 4. For a large board, write `<name>.canvas.json` on disk: the surface watches it and checks it.
 5. When the board is done, `baba / show at=/canvas/boards/local/<slug>`.

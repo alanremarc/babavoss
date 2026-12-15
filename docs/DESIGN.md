@@ -194,7 +194,9 @@ kit            2-layer layout namespaces (`Frame`, `Sidebar`, `Content`, `Header
                title in `Header.Title`, a count or path beside it as `meta` (mono), a phrase as `note` (sans); a
                page's own column `Content.Prose` (`wide` for a list or a map) under its title in `text-title`; a
                row `Content.Row` (hairline in `Content.List`, `quiet` for a short list read in a page); an empty
-               region `Content.Empty` (an icon and a title where the page is empty as a whole). Type is by token:
+               region `Content.Empty` (an icon and a title where the page is empty as a whole); Markdown
+               `Content.Markdown` (`density="note"` for a note, `inline` for a title), its renderer loaded apart the
+               first time Markdown shows, the text shown as written until it is in. Type is by token:
                badge 9px, meta 11px, body 12px, large 13px, title 17px, figure 26px (a counted number), in rem,
                so the person's text size moves them all; a surface writes no `px` size.
 face           A member drawn from a name alone, by `Face` in `babavoss/ui`: the shell keeps the session's hues so

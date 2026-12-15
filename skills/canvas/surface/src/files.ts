@@ -103,7 +103,7 @@ const sanitizeStateRecord = (raw: unknown): Record<string, unknown> | undefined 
 }
 
 /** Parses and sanitizes a v2 `.canvas.json` declarative board payload, filling safe defaults for missing optional fields. */
-export function parseBoard(raw: string, fallbackTitle: string): SpatialBoard | null {
+function parseBoard(raw: string, fallbackTitle: string): SpatialBoard | null {
   let parsed: unknown
 
   try {

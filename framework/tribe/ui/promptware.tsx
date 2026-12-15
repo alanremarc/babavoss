@@ -1,8 +1,6 @@
 // Edit Mode's Promptware view: what the surface's agent reads, its skill's SKILL.md and references/*.md, rendered
 // read-only beside a list of the files, each with its length in lines, since every line is paid for on each read.
 import { useEffect, useState } from "react"
-import Markdown from "react-markdown"
-import remarkGfm from "remark-gfm"
 import { cn } from "../../kit/cn.ts"
 import { Content } from "../../kit/layouts/content.tsx"
 import type { PromptFile } from "../src/promptware.ts"
@@ -82,9 +80,7 @@ export function Promptware({ surface }: { surface: string }) {
             ))}
           </dl>
         )}
-        <div className="promptware-markdown">
-          <Markdown remarkPlugins={[remarkGfm]}>{body}</Markdown>
-        </div>
+        <Content.Markdown text={body} />
       </Content.Prose>
     </div>
   )

@@ -73,11 +73,21 @@ const edgeRouteChoices = { type: "string", choices: EDGE_ROUTES } as const
 const salienceChoices = { type: "string", choices: SALIENCE_LEVELS } as const
 const relationChoices = { type: "string", choices: PLACE_RELATIONS } as const
 const alignChoices = { type: "string", choices: PLACE_ALIGNS } as const
-const boardSubject = { source: "string", name: "string" } as const
 const asSource = (raw: string): Source | undefined => (raw === "tracked" || raw === "local" ? raw : undefined)
 
 const boardAt = (source: Source, name: string) => `/boards/${source}/${name}`
 const boardKey = (source: Source, name: string) => `${source}/${name}`
+
+/** The board a call is made on, named by its path (`/boards/:source/:name`), or why there is none. */
+const boardOn = (model: Model, path: string) => {
+  const [, raw = "", name = ""] = /^\/boards\/([^/]+)\/([^/]+)$/.exec(path) ?? []
+  const source = asSource(raw)
+
+  if (!source) return `No board at ${path}`
+  const found = findBoard(model, source, name)
+
+  return found ? { source, name, found } : `No board at ${source}/${name}`
+}
 
 const parseJsonObject = (raw: string, label: string): { ok: true; value?: Record<string, unknown> } | { ok: false; error: string } => {
   if (!raw.trim()) return { ok: true }
@@ -202,7 +212,7 @@ const place = action({
   name: "place",
   description:
     'places a declarative widget at (x, y) with a ViewNode JSON tree in `view` (or `markdown` shorthand for notes/cards). Set w=0/h=0 to auto-size from the view tree. Read `/views` for all stdlib & custom/*.tsx views.',
-  subject: boardSubject,
+  subject: {},
   inputs: {
     id: "string",
     chrome: chromeChoices,
@@ -220,13 +230,11 @@ const place = action({
     tone: toneChoices,
     snap: "boolean",
   },
-  update(model: Model, args): Update<Model, Command> {
-    const source = asSource(args.source)
+  update(model: Model, args, call): Update<Model, Command> {
+    const at = boardOn(model, call.path)
 
-    if (!source) return { refused: `Invalid source "${args.source}"` }
-    const found = findBoard(model, source, args.name)
-
-    if (!found) return { refused: `No board at ${source}/${args.name}` }
+    if (typeof at === "string") return { refused: at }
+    const { source, name, found } = at
     const id = args.id.trim()
 
     if (!id) return { refused: "Widget id cannot be empty" }
@@ -273,8 +281,8 @@ const place = action({
     const feedback = unknown.length > 0 ? `${baseFeedback} Warning: unknown view types [${unknown.join(", ")}] — see /views.` : baseFeedback
 
     return {
-      model: replaceBoard(model, source, args.name, nextBoard, feedback),
-      commands: [{ kind: "save_board", source, name: args.name, board: nextBoard }],
+      model: replaceBoard(model, source, name, nextBoard, feedback),
+      commands: [{ kind: "save_board", source, name, board: nextBoard }],
     }
   },
 })
@@ -283,7 +291,7 @@ const placeNear = action({
   name: "place_near",
   description:
     "places a declarative widget relative to an existing anchor (right|left|below|above|inside) with automatic alignment, collision avoidance, and auto-sizing (w=0, h=0).",
-  subject: boardSubject,
+  subject: {},
   inputs: {
     id: "string",
     chrome: chromeChoices,
@@ -302,13 +310,11 @@ const placeNear = action({
     w: "number",
     h: "number",
   },
-  update(model: Model, args): Update<Model, Command> {
-    const source = asSource(args.source)
+  update(model: Model, args, call): Update<Model, Command> {
+    const at = boardOn(model, call.path)
 
-    if (!source) return { refused: `Invalid source "${args.source}"` }
-    const found = findBoard(model, source, args.name)
-
-    if (!found) return { refused: `No board at ${source}/${args.name}` }
+    if (typeof at === "string") return { refused: at }
+    const { source, name, found } = at
     const id = args.id.trim()
 
     if (!id) return { refused: "Widget id cannot be empty" }
@@ -363,8 +369,8 @@ const placeNear = action({
     const feedback = `${formatPlacementFeedback("Placed", widget, rect, false, hits, suggested, straddled)} —${relNote}.`
 
     return {
-      model: replaceBoard(model, source, args.name, nextBoard, feedback),
-      commands: [{ kind: "save_board", source, name: args.name, board: nextBoard }],
+      model: replaceBoard(model, source, name, nextBoard, feedback),
+      commands: [{ kind: "save_board", source, name, board: nextBoard }],
     }
   },
 })
@@ -372,7 +378,7 @@ const placeNear = action({
 const setView = action({
   name: "set_view",
   description: "updates a widget's declarative `view` tree (JSON) or `markdown` shorthand, `state`, `title`, `tag`, `chrome`, `salience`, `tone`, or `link` in place (pass empty string to leave unchanged)",
-  subject: boardSubject,
+  subject: {},
   inputs: {
     id: "string",
     view: "string",
@@ -385,13 +391,11 @@ const setView = action({
     tone: "string",
     link: "string",
   },
-  update(model: Model, args): Update<Model, Command> {
-    const source = asSource(args.source)
+  update(model: Model, args, call): Update<Model, Command> {
+    const at = boardOn(model, call.path)
 
-    if (!source) return { refused: `Invalid source "${args.source}"` }
-    const found = findBoard(model, source, args.name)
-
-    if (!found) return { refused: `No board at ${source}/${args.name}` }
+    if (typeof at === "string") return { refused: at }
+    const { source, name, found } = at
     const target = found.board.widgets.find((el) => el.id === args.id)
 
     if (!target) return { refused: `Widget "${args.id}" not found` }
@@ -461,8 +465,8 @@ const setView = action({
     }
 
     return {
-      model: replaceBoard(model, source, args.name, nextBoard, `Updated widget "${args.id}"`),
-      commands: [{ kind: "save_board", source, name: args.name, board: nextBoard }],
+      model: replaceBoard(model, source, name, nextBoard, `Updated widget "${args.id}"`),
+      commands: [{ kind: "save_board", source, name, board: nextBoard }],
     }
   },
 })
@@ -470,19 +474,17 @@ const setView = action({
 const setStateAction = action({
   name: "set_state",
   description: "patches board-level state (pass id='') or a single widget's state (pass widget id) with a JSON object",
-  subject: boardSubject,
+  subject: {},
   inputs: {
     id: "string",
     patch: "string",
     replace: "boolean",
   },
-  update(model: Model, { source: rawSource, name, id, patch, replace }): Update<Model, Command> {
-    const source = asSource(rawSource)
+  update(model: Model, { id, patch, replace }, call): Update<Model, Command> {
+    const at = boardOn(model, call.path)
 
-    if (!source) return { refused: `Invalid source "${rawSource}"` }
-    const found = findBoard(model, source, name)
-
-    if (!found) return { refused: `No board at ${source}/${name}` }
+    if (typeof at === "string") return { refused: at }
+    const { source, name, found } = at
     const parsed = parseJsonObject(patch, "patch")
 
     if (!parsed.ok || !parsed.value) return { refused: parsed.ok ? "patch must be a JSON object" : parsed.error }
@@ -530,7 +532,7 @@ const setStateAction = action({
 const fitFrame = action({
   name: "fit_frame",
   description: "creates or resizes a grouping frame cleanly around comma-separated member widget IDs with padding and header clearance",
-  subject: boardSubject,
+  subject: {},
   inputs: {
     id: "string",
     title: "string",
@@ -540,13 +542,11 @@ const fitFrame = action({
     tone: toneChoices,
     link: "string",
   },
-  update(model: Model, args): Update<Model, Command> {
-    const source = asSource(args.source)
+  update(model: Model, args, call): Update<Model, Command> {
+    const at = boardOn(model, call.path)
 
-    if (!source) return { refused: `Invalid source "${args.source}"` }
-    const found = findBoard(model, source, args.name)
-
-    if (!found) return { refused: `No board at ${source}/${args.name}` }
+    if (typeof at === "string") return { refused: at }
+    const { source, name, found } = at
     const id = args.id.trim()
 
     if (!id) return { refused: "Frame id cannot be empty" }
@@ -594,8 +594,8 @@ const fitFrame = action({
     const feedback = `${existing ? "Refit" : "Created"} frame "${id}" around ${memberIds.length} member${memberIds.length === 1 ? "" : "s"} at (${rect.x}, ${rect.y}, ${rect.w}×${rect.h}).`
 
     return {
-      model: replaceBoard(model, source, args.name, nextBoard, feedback),
-      commands: [{ kind: "save_board", source, name: args.name, board: nextBoard }],
+      model: replaceBoard(model, source, name, nextBoard, feedback),
+      commands: [{ kind: "save_board", source, name, board: nextBoard }],
     }
   },
 })
@@ -603,7 +603,7 @@ const fitFrame = action({
 const move = action({
   name: "move",
   description: "moves and/or resizes a widget, snaps to grid when enabled, and reports overlap or straddle feedback",
-  subject: boardSubject,
+  subject: {},
   inputs: {
     id: "string",
     x: "number",
@@ -612,13 +612,11 @@ const move = action({
     h: "number",
     snap: "boolean",
   },
-  update(model: Model, { source: rawSource, name, id, x, y, w, h, snap }): Update<Model, Command> {
-    const source = asSource(rawSource)
+  update(model: Model, { id, x, y, w, h, snap }, call): Update<Model, Command> {
+    const at = boardOn(model, call.path)
 
-    if (!source) return { refused: `Invalid source "${rawSource}"` }
-    const found = findBoard(model, source, name)
-
-    if (!found) return { refused: `No board at ${source}/${name}` }
+    if (typeof at === "string") return { refused: at }
+    const { source, name, found } = at
     const existing = found.board.widgets.find((el) => el.id === id)
 
     if (!existing) return { refused: `Widget "${id}" not found` }
@@ -647,17 +645,15 @@ const move = action({
 const moveMany = action({
   name: "move_many",
   description: "moves multiple widgets together in one atomic update (JSON array of { id, x, y })",
-  subject: boardSubject,
+  subject: {},
   inputs: {
     moves: "string",
   },
-  update(model: Model, { source: rawSource, name, moves }): Update<Model, Command> {
-    const source = asSource(rawSource)
+  update(model: Model, { moves }, call): Update<Model, Command> {
+    const at = boardOn(model, call.path)
 
-    if (!source) return { refused: `Invalid source "${rawSource}"` }
-    const found = findBoard(model, source, name)
-
-    if (!found) return { refused: `No board at ${source}/${name}` }
+    if (typeof at === "string") return { refused: at }
+    const { source, name, found } = at
 
     let parsed: unknown
 
@@ -698,15 +694,13 @@ const moveMany = action({
 const removeWidget = action({
   name: "remove",
   description: "removes a widget and any edges connected to it",
-  subject: boardSubject,
+  subject: {},
   inputs: { id: "string" },
-  update(model: Model, { source: rawSource, name, id }): Update<Model, Command> {
-    const source = asSource(rawSource)
+  update(model: Model, { id }, call): Update<Model, Command> {
+    const at = boardOn(model, call.path)
 
-    if (!source) return { refused: `Invalid source "${rawSource}"` }
-    const found = findBoard(model, source, name)
-
-    if (!found) return { refused: `No board at ${source}/${name}` }
+    if (typeof at === "string") return { refused: at }
+    const { source, name, found } = at
     if (!found.board.widgets.some((el) => el.id === id)) return { refused: `Widget "${id}" not found` }
 
     const nextBoard: SpatialBoard = {
@@ -725,7 +719,7 @@ const removeWidget = action({
 const connect = action({
   name: "connect",
   description: "connects two widgets with a curved or orthogonal edge (solid, dashed, or branch)",
-  subject: boardSubject,
+  subject: {},
   inputs: {
     from: "string",
     to: "string",
@@ -734,13 +728,11 @@ const connect = action({
     route: edgeRouteChoices,
     tone: toneChoices,
   },
-  update(model: Model, { source: rawSource, name, from, to, label, style, route, tone }): Update<Model, Command> {
-    const source = asSource(rawSource)
+  update(model: Model, { from, to, label, style, route, tone }, call): Update<Model, Command> {
+    const at = boardOn(model, call.path)
 
-    if (!source) return { refused: `Invalid source "${rawSource}"` }
-    const found = findBoard(model, source, name)
-
-    if (!found) return { refused: `No board at ${source}/${name}` }
+    if (typeof at === "string") return { refused: at }
+    const { source, name, found } = at
     if (from === to) return { refused: "Cannot connect a widget to itself" }
     if (!found.board.widgets.some((el) => el.id === from)) return { refused: `Source widget "${from}" not found` }
     if (!found.board.widgets.some((el) => el.id === to)) return { refused: `Target widget "${to}" not found` }
@@ -775,15 +767,13 @@ const connect = action({
 const disconnect = action({
   name: "disconnect",
   description: "removes a connector between two widgets",
-  subject: boardSubject,
+  subject: {},
   inputs: { from: "string", to: "string" },
-  update(model: Model, { source: rawSource, name, from, to }): Update<Model, Command> {
-    const source = asSource(rawSource)
+  update(model: Model, { from, to }, call): Update<Model, Command> {
+    const at = boardOn(model, call.path)
 
-    if (!source) return { refused: `Invalid source "${rawSource}"` }
-    const found = findBoard(model, source, name)
-
-    if (!found) return { refused: `No board at ${source}/${name}` }
+    if (typeof at === "string") return { refused: at }
+    const { source, name, found } = at
     const nextEdges = found.board.edges.filter((e) => !(e.from === from && e.to === to))
 
     if (nextEdges.length === found.board.edges.length) return { refused: `No connection from "${from}" to "${to}"` }
@@ -800,15 +790,13 @@ const disconnect = action({
 const linkWidget = action({
   name: "link",
   description: "links a widget to another board for nested drill-down with header breadcrumbs (pass empty target to unlink)",
-  subject: boardSubject,
+  subject: {},
   inputs: { id: "string", target: "string" },
-  update(model: Model, { source: rawSource, name, id, target }): Update<Model, Command> {
-    const source = asSource(rawSource)
+  update(model: Model, { id, target }, call): Update<Model, Command> {
+    const at = boardOn(model, call.path)
 
-    if (!source) return { refused: `Invalid source "${rawSource}"` }
-    const found = findBoard(model, source, name)
-
-    if (!found) return { refused: `No board at ${source}/${name}` }
+    if (typeof at === "string") return { refused: at }
+    const { source, name, found } = at
     const existing = found.board.widgets.find((el) => el.id === id)
 
     if (!existing) return { refused: `Widget "${id}" not found` }
@@ -848,15 +836,13 @@ const linkWidget = action({
 const resolveOverlapsAction = action({
   name: "resolve_overlaps",
   description: "automatically nudges overlapping widgets onto nearest snapped free slots",
-  subject: boardSubject,
+  subject: {},
   inputs: {},
-  update(model: Model, { source: rawSource, name }): Update<Model, Command> {
-    const source = asSource(rawSource)
+  update(model: Model, _args, call): Update<Model, Command> {
+    const at = boardOn(model, call.path)
 
-    if (!source) return { refused: `Invalid source "${rawSource}"` }
-    const found = findBoard(model, source, name)
-
-    if (!found) return { refused: `No board at ${source}/${name}` }
+    if (typeof at === "string") return { refused: at }
+    const { source, name, found } = at
     const { widgets, moved } = resolveAllOverlaps(found.board.widgets, found.board.grid)
 
     if (moved.length === 0) return { refused: "Board already has zero overlaps" }
@@ -874,15 +860,13 @@ const resolveOverlapsAction = action({
 const setGrid = action({
   name: "set_grid",
   description: "sets the board snap grid step in pixels (8..80)",
-  subject: boardSubject,
+  subject: {},
   inputs: { grid: "number" },
-  update(model: Model, { source: rawSource, name, grid }): Update<Model, Command> {
-    const source = asSource(rawSource)
+  update(model: Model, { grid }, call): Update<Model, Command> {
+    const at = boardOn(model, call.path)
 
-    if (!source) return { refused: `Invalid source "${rawSource}"` }
-    const found = findBoard(model, source, name)
-
-    if (!found) return { refused: `No board at ${source}/${name}` }
+    if (typeof at === "string") return { refused: at }
+    const { source, name, found } = at
     const clamped = clampGrid(grid)
 
     if (clamped < MIN_GRID || clamped > MAX_GRID) return { refused: `Grid must be between ${MIN_GRID} and ${MAX_GRID}` }
@@ -915,7 +899,7 @@ const allActions = [
 const pages = view<Model, Command>(allActions, {
   "/": (model) => ({
     title: "Canvas",
-    how: "Declarative spatial boards (*.canvas.json v2) in canvases/ (tracked) and .local/canvases/ (local). Every widget mounts a React ViewNode tree (stdlib + canvases/views/*.tsx). Read /views for the full component library and props.",
+    how: "Declarative spatial boards (*.canvas.json v2) in canvases/ (tracked) and .local/canvases/ (local). Every widget mounts a React ViewNode tree (stdlib + canvases/views/*.tsx). Read /views for the full component library and props. A board's actions are called at its path, /boards/<source>/<name>, which names the board: they take no source or name.",
     boards: model.boards.map(boardRow),
     customViews: model.customViews.map((v) => ({
       typeName: v.typeName,
@@ -973,7 +957,6 @@ const pages = view<Model, Command>(allActions, {
     const unknownViews = [
       ...new Set(item.board.widgets.flatMap((w) => unknownViewTypes(w.view, customTypes))),
     ]
-    const subject = { source: item.source, name: item.name }
 
     return {
       title: item.board.title,
@@ -988,19 +971,19 @@ const pages = view<Model, Command>(allActions, {
       viewVersions,
       ...(unknownViews.length > 0 ? { unknownViews } : {}),
       ...(lastFeedback ? { lastFeedback } : {}),
-      place: place.bind(subject),
-      place_near: placeNear.bind(subject),
-      set_view: setView.bind(subject),
-      set_state: setStateAction.bind(subject),
-      fit_frame: fitFrame.bind(subject),
-      move: move.bind(subject),
-      move_many: moveMany.bind(subject),
-      remove: removeWidget.bind(subject),
-      connect: connect.bind(subject),
-      disconnect: disconnect.bind(subject),
-      link: linkWidget.bind(subject),
-      resolve_overlaps: resolveOverlapsAction.bind(subject),
-      set_grid: setGrid.bind(subject),
+      place: place.bind({}),
+      place_near: placeNear.bind({}),
+      set_view: setView.bind({}),
+      set_state: setStateAction.bind({}),
+      fit_frame: fitFrame.bind({}),
+      move: move.bind({}),
+      move_many: moveMany.bind({}),
+      remove: removeWidget.bind({}),
+      connect: connect.bind({}),
+      disconnect: disconnect.bind({}),
+      link: linkWidget.bind({}),
+      resolve_overlaps: resolveOverlapsAction.bind({}),
+      set_grid: setGrid.bind({}),
     }
   },
 })
