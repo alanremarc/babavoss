@@ -16,6 +16,7 @@ import {
   TypeIcon,
 } from "lucide-react"
 import { cn } from "../../../kit/cn.ts"
+import { HeaderBar, HeaderTitle } from "../../../kit/layouts/bars.tsx"
 import { bounded, PRESETS, varsOf, VIVID_CHROMA, type PresetId, type Theme } from "../../../kit/theme.ts"
 import { Alert, AlertDescription } from "../../../kit/components/alert.tsx"
 import { Badge } from "../../../kit/components/badge.tsx"
@@ -374,169 +375,167 @@ export function SettingsPage({ live, settings }: { live: boolean; settings: Sett
   ]
 
   return (
-    <div data-page="settings" className="h-full overflow-y-auto">
-      <div className="mx-auto flex max-w-[460px] flex-col gap-3 p-5">
-        <div className="flex items-baseline justify-between gap-2">
-          <h1 className="text-[17px] font-semibold text-foreground">Settings</h1>
-          {version && (
-            <Badge variant="outline" className="font-mono text-muted-foreground">
-              v{version}
-            </Badge>
-          )}
-        </div>
+    <div data-page="settings" className="flex h-full min-h-0 flex-col">
+      <HeaderBar label="Settings">
+        <HeaderTitle meta={version && `v${version}`} note="shared by every session and project">
+          Settings
+        </HeaderTitle>
+      </HeaderBar>
+      <div className="min-h-0 flex-1 overflow-y-auto">
+        <div className="mx-auto flex max-w-xl flex-col gap-3 p-5">
+          <div className="flex flex-col gap-5 rounded-xl border border-border/60 px-5 py-4 text-body">
+            {unsaved && (
+              <Alert variant="destructive">
+                <AlertDescription>{unsaved}</AlertDescription>
+              </Alert>
+            )}
 
-        <div className="flex flex-col gap-5 rounded-xl border border-border/60 px-5 py-4 text-body">
-          {unsaved && (
-            <Alert variant="destructive">
-              <AlertDescription>{unsaved}</AlertDescription>
-            </Alert>
-          )}
-
-          <Section icon={<PaletteIcon aria-hidden />} title="Appearance">
-            <SettingRow label="Mode">
-              <Segmented
-                label="Mode"
-                value={settings.appearance.mode}
-                options={MODE_OPTIONS}
-                onChange={(mode) => void save({ appearance: { ...settings.appearance, mode } })}
-              />
-            </SettingRow>
-
-            <div className="flex flex-col gap-2">
-              <span className="text-body font-medium text-foreground">Theme</span>
-              <div role="radiogroup" aria-label="Theme" className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
-                {themeOptions.map((option) => {
-                  const selected = activeName === option.id
-
-                  return (
-                    <button
-                      key={option.id}
-                      type="button"
-                      role="radio"
-                      aria-checked={selected}
-                      data-theme={option.id}
-                      style={varsOf(option.theme)}
-                      onClick={option.onClick}
-                      className={cn(
-                        dark ? "dark" : "light",
-                        "flex cursor-pointer items-center gap-2 rounded-md border bg-background px-2.5 py-2 text-left text-foreground transition-[border-color,box-shadow] outline-none hover:border-foreground/30 focus-visible:ring-2 focus-visible:ring-ring",
-                        selected && "border-primary ring-1 ring-primary"
-                      )}
-                    >
-                      <span className="flex shrink-0 -space-x-1" aria-hidden>
-                        <span className="size-3 rounded-full border border-background bg-muted" />
-                        <span
-                          className={cn(
-                            "size-3 rounded-full border border-background",
-                            option.id === "absolutely" ? "bg-ring" : "bg-primary"
-                          )}
-                          style={
-                            option.id === "dynamic" && !selected
-                              ? { backgroundImage: `conic-gradient(${HUE_STOPS})` }
-                              : undefined
-                          }
-                        />
-                      </span>
-                      <span className="truncate text-meta font-medium">{option.label}</span>
-                    </button>
-                  )
-                })}
-              </div>
-
-              {activeName === "dynamic" && (
-                <DynamicPad
-                  value={activeNumbers}
-                  dark={dark}
-                  onPreview={(theme) => {
-                    pendingTheme.current = theme
-                    paintTheme(theme)
-                    if (previewRaf.current !== undefined) return
-                    previewRaf.current = requestAnimationFrame(() => {
-                      previewRaf.current = undefined
-                      const next = pendingTheme.current
-
-                      pendingTheme.current = undefined
-                      if (!next) return
-                      setThemeDraft(next)
-                      announce({ appearance: { ...appearanceRef.current, theme: next } })
-                    })
-                  }}
-                  onCommit={(theme) => {
-                    if (previewRaf.current !== undefined) {
-                      cancelAnimationFrame(previewRaf.current)
-                      previewRaf.current = undefined
-                    }
-                    pendingTheme.current = undefined
-                    setThemeDraft(undefined)
-                    void save({ appearance: { ...settings.appearance, theme } })
-                  }}
+            <Section icon={<PaletteIcon aria-hidden />} title="Appearance">
+              <SettingRow label="Mode">
+                <Segmented
+                  label="Mode"
+                  value={settings.appearance.mode}
+                  options={MODE_OPTIONS}
+                  onChange={(mode) => void save({ appearance: { ...settings.appearance, mode } })}
                 />
-              )}
-            </div>
-          </Section>
+              </SettingRow>
 
-          <div className="h-px bg-border/60" role="separator" />
+              <div className="@container flex flex-col gap-2">
+                <span className="text-body font-medium text-foreground">Theme</span>
+                <div role="radiogroup" aria-label="Theme" className="grid grid-cols-2 gap-1.5 @md:grid-cols-4">
+                  {themeOptions.map((option) => {
+                    const selected = activeName === option.id
 
-          <Section icon={<SlidersHorizontalIcon aria-hidden />} title="Interface">
-            <div className="flex flex-col gap-2">
-              <div className="flex items-center justify-between gap-3">
-                <div className="flex items-center gap-2">
-                  <span className="grid size-6 shrink-0 place-items-center rounded-md bg-muted/60 text-muted-foreground">
-                    <TypeIcon className="size-3.5" aria-hidden />
-                  </span>
-                  <span className="text-body font-medium text-foreground">{PREFERENCES.scale.label}</span>
+                    return (
+                      <button
+                        key={option.id}
+                        type="button"
+                        role="radio"
+                        aria-checked={selected}
+                        data-theme={option.id}
+                        style={varsOf(option.theme)}
+                        onClick={option.onClick}
+                        className={cn(
+                          dark ? "dark" : "light",
+                          "flex cursor-pointer items-center gap-2 rounded-md border bg-background px-2.5 py-2 text-left text-foreground transition-[border-color,box-shadow] outline-none hover:border-foreground/30 focus-visible:ring-2 focus-visible:ring-ring",
+                          selected && "border-primary ring-1 ring-primary"
+                        )}
+                      >
+                        <span className="flex shrink-0 -space-x-1" aria-hidden>
+                          <span className="size-3 rounded-full border border-background bg-muted" />
+                          <span
+                            className={cn(
+                              "size-3 rounded-full border border-background",
+                              option.id === "absolutely" ? "bg-ring" : "bg-primary"
+                            )}
+                            style={
+                              option.id === "dynamic" && !selected
+                                ? { backgroundImage: `conic-gradient(${HUE_STOPS})` }
+                                : undefined
+                            }
+                          />
+                        </span>
+                        <span className="min-w-0 text-meta leading-tight font-medium break-words">{option.label}</span>
+                      </button>
+                    )
+                  })}
                 </div>
-                <Badge variant="secondary" className="font-mono tabular-nums">
-                  {Math.round(activeScale * 100)}%
-                </Badge>
+
+                {activeName === "dynamic" && (
+                  <DynamicPad
+                    value={activeNumbers}
+                    dark={dark}
+                    onPreview={(theme) => {
+                      pendingTheme.current = theme
+                      paintTheme(theme)
+                      if (previewRaf.current !== undefined) return
+                      previewRaf.current = requestAnimationFrame(() => {
+                        previewRaf.current = undefined
+                        const next = pendingTheme.current
+
+                        pendingTheme.current = undefined
+                        if (!next) return
+                        setThemeDraft(next)
+                        announce({ appearance: { ...appearanceRef.current, theme: next } })
+                      })
+                    }}
+                    onCommit={(theme) => {
+                      if (previewRaf.current !== undefined) {
+                        cancelAnimationFrame(previewRaf.current)
+                        previewRaf.current = undefined
+                      }
+                      pendingTheme.current = undefined
+                      setThemeDraft(undefined)
+                      void save({ appearance: { ...settings.appearance, theme } })
+                    }}
+                  />
+                )}
               </div>
-              <div className="flex items-center gap-3 pl-8">
-                <span className="text-meta text-muted-foreground select-none" aria-hidden>
-                  A
-                </span>
-                <Slider
-                  aria-label={PREFERENCES.scale.label}
-                  min={0}
-                  max={SCALES.length - 1}
-                  step={1}
-                  value={[scaleIndex]}
-                  onValueChange={([idx]) => {
-                    const next = SCALES[idx ?? 1] ?? 1
+            </Section>
 
-                    setScaleDraft(next)
-                    announce({ preferences: { ...settings.preferences, scale: next } })
-                  }}
-                  onValueCommit={([idx]) => {
-                    const next = SCALES[idx ?? 1] ?? 1
+            <div className="h-px bg-border/60" role="separator" />
 
-                    setScaleDraft(undefined)
-                    void save({ preferences: { ...settings.preferences, scale: next } })
-                  }}
+            <Section icon={<SlidersHorizontalIcon aria-hidden />} title="Interface">
+              <div className="flex flex-col gap-2">
+                <div className="flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-2">
+                    <span className="grid size-6 shrink-0 place-items-center rounded-md bg-muted/60 text-muted-foreground">
+                      <TypeIcon className="size-3.5" aria-hidden />
+                    </span>
+                    <span className="text-body font-medium text-foreground">{PREFERENCES.scale.label}</span>
+                  </div>
+                  <Badge variant="secondary" className="font-mono tabular-nums">
+                    {Math.round(activeScale * 100)}%
+                  </Badge>
+                </div>
+                <div className="flex items-center gap-3 pl-8">
+                  <span className="text-meta text-muted-foreground select-none" aria-hidden>
+                    A
+                  </span>
+                  <Slider
+                    aria-label={PREFERENCES.scale.label}
+                    min={0}
+                    max={SCALES.length - 1}
+                    step={1}
+                    value={[scaleIndex]}
+                    onValueChange={([idx]) => {
+                      const next = SCALES[idx ?? 1] ?? 1
+
+                      setScaleDraft(next)
+                      announce({ preferences: { ...settings.preferences, scale: next } })
+                    }}
+                    onValueCommit={([idx]) => {
+                      const next = SCALES[idx ?? 1] ?? 1
+
+                      setScaleDraft(undefined)
+                      void save({ preferences: { ...settings.preferences, scale: next } })
+                    }}
+                  />
+                  <span className="text-title leading-none text-muted-foreground select-none" aria-hidden>
+                    A
+                  </span>
+                </div>
+              </div>
+
+              <SettingRow icon={<PanelRightIcon aria-hidden />} label={PREFERENCES.side.label}>
+                <Segmented
+                  label={PREFERENCES.side.label}
+                  value={settings.preferences.side}
+                  options={SIDE_OPTIONS}
+                  onChange={(side) => void save({ preferences: { ...settings.preferences, side } })}
                 />
-                <span className="text-title leading-none text-muted-foreground select-none" aria-hidden>
-                  A
-                </span>
-              </div>
-            </div>
+              </SettingRow>
 
-            <SettingRow icon={<PanelRightIcon aria-hidden />} label={PREFERENCES.side.label}>
-              <Segmented
-                label={PREFERENCES.side.label}
-                value={settings.preferences.side}
-                options={SIDE_OPTIONS}
-                onChange={(side) => void save({ preferences: { ...settings.preferences, side } })}
-              />
-            </SettingRow>
-
-            <SettingRow icon={<SparklesIcon aria-hidden />} label={PREFERENCES.motion.label}>
-              <Segmented
-                label={PREFERENCES.motion.label}
-                value={settings.preferences.motion}
-                options={MOTION_OPTIONS}
-                onChange={(motion) => void save({ preferences: { ...settings.preferences, motion } })}
-              />
-            </SettingRow>
-          </Section>
+              <SettingRow icon={<SparklesIcon aria-hidden />} label={PREFERENCES.motion.label}>
+                <Segmented
+                  label={PREFERENCES.motion.label}
+                  value={settings.preferences.motion}
+                  options={MOTION_OPTIONS}
+                  onChange={(motion) => void save({ preferences: { ...settings.preferences, motion } })}
+                />
+              </SettingRow>
+            </Section>
+          </div>
         </div>
       </div>
     </div>

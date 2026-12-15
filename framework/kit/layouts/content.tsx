@@ -29,7 +29,10 @@ export function useNarrow(below: number) {
   return [setNode, narrow] as const
 }
 
-/** Single measured column (`content/prose`) for documents, settings, specs, and detail pages. */
+/**
+ * Single measured column (`content/prose`) for documents, settings, specs, and detail pages, under the page's own title
+ * (`text-title`). `wide` gives a list or a map a wider measure.
+ */
 export function ContentProse({
   title,
   aside,
@@ -41,19 +44,20 @@ export function ContentProse({
   title?: ReactNode
   aside?: ReactNode
   meta?: ReactNode
-  wide?: boolean
+  /** A wider measure for a list or a map; "full" for the whole width. */
+  wide?: boolean | "full"
   className?: string
   children: ReactNode
 }) {
   return (
     <div data-baba-layout="Content.Prose" data-baba-layout-level="L2" className={cn("@container min-h-0 flex-1 overflow-y-auto", className)}>
-      <article className={`flex flex-col gap-4 px-4 pt-3 pb-8 ${wide ? "" : "mx-auto max-w-4xl"}`}>
+      <article className={cn("mx-auto flex flex-col gap-4 px-4 pt-5 pb-12", wide === "full" ? "w-full" : wide ? "max-w-5xl" : "max-w-4xl")}>
         {(title !== undefined || meta !== undefined) && (
-          <header className="flex flex-col gap-1">
+          <header className="flex flex-col gap-1.5">
             {title !== undefined && (
-              <h2 className="flex flex-wrap items-baseline gap-x-2 text-large font-semibold">
+              <h2 className="flex min-w-0 flex-wrap items-baseline gap-x-2 text-title font-semibold tracking-tight text-foreground">
                 {title}
-                {aside !== undefined && <span className={`font-normal ${muted}`}>{aside}</span>}
+                {aside !== undefined && <span className={`text-body font-normal tracking-normal ${muted}`}>{aside}</span>}
               </h2>
             )}
             {meta !== undefined && <div className={`flex flex-wrap items-center gap-x-3 gap-y-1 text-meta ${muted}`}>{meta}</div>}
@@ -74,7 +78,10 @@ export function ContentList({ className, children }: { className?: string; child
   )
 }
 
-/** A single hairline row inside Content.List with optional leading icon, title, subtitle, trailing meta, and drill chevron. */
+/**
+ * A single row: hairline inside Content.List, with optional leading icon, title, subtitle, trailing meta, and drill chevron.
+ * `quiet` drops the rules for a soft rounded ground on hover, for a short list read within a page rather than scanned.
+ */
 export function ContentRow({
   leading,
   title,
@@ -83,6 +90,7 @@ export function ContentRow({
   actions,
   drill,
   active,
+  quiet,
   onClick,
   className,
 }: {
@@ -93,14 +101,15 @@ export function ContentRow({
   actions?: ReactNode
   drill?: boolean
   active?: boolean
+  quiet?: boolean
   onClick?: () => void
   className?: string
 }) {
   const inner = (
     <>
-      {leading && <span className="flex shrink-0 items-center">{leading}</span>}
+      {leading && <span className="flex shrink-0 items-center gap-2.5">{leading}</span>}
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <span className="truncate text-body font-medium text-foreground">{title}</span>
+        <span className={cn("truncate text-body text-foreground", !quiet && "font-medium")}>{title}</span>
         {subtitle && <span className="truncate text-meta text-muted-foreground">{subtitle}</span>}
       </span>
       {actions && (
@@ -113,8 +122,9 @@ export function ContentRow({
     </>
   )
   const base = cn(
-    "group flex w-full items-center gap-2.5 px-4 py-2 text-start transition-colors outline-none",
-    onClick && "hover:bg-foreground/[0.03] focus-visible:bg-foreground/[0.05]",
+    "group flex w-full items-center gap-2.5 text-start transition-colors outline-none",
+    quiet ? "min-h-8 rounded-md px-2 py-1" : "px-4 py-2",
+    onClick && (quiet ? "hover:bg-foreground/[0.04] focus-visible:bg-foreground/[0.06]" : "hover:bg-foreground/[0.03] focus-visible:bg-foreground/[0.05]"),
     active && "bg-foreground/[0.05]",
     className,
   )
@@ -372,10 +382,14 @@ export function ContentTable<T>({
   )
 }
 
-/** A region's quiet line when it has nothing to show, centred in it. */
-export const ContentEmpty = ({ children }: { children: ReactNode }) => (
-  <div data-baba-layout="Content.Empty" data-baba-layout-level="L2" className={`grid min-h-0 flex-1 place-items-center p-6 text-center ${muted}`}>
-    <div className="max-w-72">{children}</div>
+/** A region's quiet line when it has nothing to show, centred in it; an icon and a title over it where the region is a whole page. */
+export const ContentEmpty = ({ icon, title, children }: { icon?: ReactNode; title?: ReactNode; children?: ReactNode }) => (
+  <div data-baba-layout="Content.Empty" data-baba-layout-level="L2" className={`grid min-h-0 flex-1 place-items-center p-6 text-center text-body ${muted}`}>
+    <div className="flex max-w-72 flex-col items-center gap-1.5">
+      {icon && <span className="mb-1 text-muted-foreground/70 [&_svg]:size-5">{icon}</span>}
+      {title && <span className="font-medium text-foreground">{title}</span>}
+      {children}
+    </div>
   </div>
 )
 

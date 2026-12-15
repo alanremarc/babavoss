@@ -112,7 +112,7 @@ ui         A surface's own page, built with the kit's 2-layer layouts, mounted i
    a surface speaks   │ for the agent        │ for the person
    to Tribe:
      handshake    baba: 1, echoed token, loopback URL, /_/health
-     bridge       babaBridge: 1 (theme, conventions, shortcuts, confirm, notices, inspector ports)
+     bridge       babaBridge: 1 (theme, conventions, face hues, shortcuts, confirm, notices, inspector ports)
      facts at /   title, broken
      notices      what happened, toasted live in the shell
 ```
@@ -159,9 +159,10 @@ rail           A vertical strip on the side the person sets, beside each surface
                menu (`Edit mode`, `Reload`, `Close`), never by a button on it, and its icon dims again; it carries
                status/unread dots and the faces of who acts on it. At its foot, a face for each member, stacked
                up from root at the bottom; root's face carries the count of decisions that wait on the person,
-               and a face opens that member's own page (`/members/NAME`): a lean profile on top (its face, how it
-               stands, its framing as who it is, its task and what it left) over two feeds, Inbox on the left and
-               Outbox on the right, newest on top, which stack when the page is narrow, and where a
+               and a face opens that member's own page (`/members/NAME`): its name and how it stands in the
+               `Header.Bar` every tab has, a lean profile under it (its face, its framing as who it is, its task
+               and what it left) over two feeds, Inbox on the left and Outbox on the right, newest on top, which
+               stack when the page is narrow, or one quiet line where neither holds mail, and where a
                retired member is drawn in grey, opening nothing, a tooltip saying why; root's page, at
                `/members`, holds the open decisions between its profile and its feeds. Below root, the Settings gear, the rail's last item, which shows the settings page. A tab is
                drawn the same whoever opened it. `mod+k` and `mod+j` step through the open tabs. Where no
@@ -188,7 +189,17 @@ gen & diffs    Per-tab monotonic generation counter (persisted, bumped synchrono
                new `gen`. Passing `--gen N` guards destructive or overwrite writes, refusing with `409`, the
                net diff, refreshed view, and current generation on mismatch. The person is never blocked.
 kit            2-layer layout namespaces (`Frame`, `Sidebar`, `Content`, `Header`, `Toolbar`), shadcn
-               primitives, `useInspector()` widget ports, `usePref()`, and OKLCH theme tokens.
+               primitives, `useInspector()` widget ports, `usePref()`, and OKLCH theme tokens. One way to draw
+               each thing every surface and the shell's own pages share, so a tab never relearns a face: a page's
+               title in `Header.Title`, a count or path beside it as `meta` (mono), a phrase as `note` (sans); a
+               page's own column `Content.Prose` (`wide` for a list or a map) under its title in `text-title`; a
+               row `Content.Row` (hairline in `Content.List`, `quiet` for a short list read in a page); an empty
+               region `Content.Empty` (an icon and a title where the page is empty as a whole). Type is by token:
+               badge 9px, meta 11px, body 12px, large 13px, title 17px, figure 26px (a counted number), in rem,
+               so the person's text size moves them all; a surface writes no `px` size.
+face           A member drawn from a name alone, by `Face` in `babavoss/ui`: the shell keeps the session's hues so
+               no two share a colour, and sends them to each surface's page over the bridge (`faces` on sync), so
+               a name is one face on the rail and in every surface.
 border         A surface imports the SDK only through `babavoss`'s exported entries (`babavoss/core`,
                `babavoss/kit`, `babavoss/ui`, `babavoss/styles.css`); nothing else resolves.
 ```

@@ -222,10 +222,10 @@ function TabsView({ bind, defaultValue, tabs, padding, children, ctx }: StdlibPr
 function HeadingView({ title, subtitle, size, align }: StdlibProps) {
   const titleCls =
     size === "lg"
-      ? "text-[17px] font-semibold tracking-tight"
+      ? "text-title font-semibold tracking-tight"
       : size === "sm"
         ? "text-body font-semibold"
-        : "text-[15px] font-semibold tracking-tight"
+        : "text-large font-semibold tracking-tight"
 
   return (
     <div className={cn("flex min-w-0 flex-col justify-center", align === "center" && "items-center text-center")}>
@@ -429,7 +429,7 @@ function StructuredTable({
                     className={cn("inline-flex items-center gap-1 transition-colors outline-none hover:text-foreground", active && "text-foreground")}
                   >
                     <span>{col.label}</span>
-                    {active && <span className="font-mono text-[9px]">{sort.dir === "asc" ? "↑" : "↓"}</span>}
+                    {active && <span className="font-mono text-badge">{sort.dir === "asc" ? "↑" : "↓"}</span>}
                   </button>
                 </th>
               )

@@ -1,7 +1,7 @@
 // Standalone surface page host (`mountSurface`) used inside a surface package's bundled UI (whether mounted inside
 // the Host's same-origin iframe or opened standalone). Connects to `/_/events` when standalone, or receives Host SSE
-// changes, connection state, theme, conventions, route, edit-mode inspection, shortcuts, notifications, and confirmations
-// over same-origin postMessage.
+// changes, connection state, theme, conventions, the session's face hues, route, edit-mode inspection, shortcuts,
+// notifications, and confirmations over same-origin postMessage.
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentType } from "react"
 import { createRoot } from "react-dom/client"
 import { TooltipProvider } from "../kit/components/tooltip.tsx"
@@ -9,6 +9,7 @@ import { invokeInspectorControl, snapshotInspectors, subscribeInspectors } from 
 import { applyConventions, given, paintTheme } from "./appearance.ts"
 import { boot } from "./boot.ts"
 import { BRIDGE_VERSION, isParentMessage, type BridgeAppearance, type ChildMessage } from "./bridge.ts"
+import { Faces } from "./face.tsx"
 import { conventionsOf, nameOf, numbersOf, type Conventions } from "./conventions.ts"
 import { cachesBy } from "./live.ts"
 import { enqueueModal, settleFrontModal, type ConfirmOptions, type ModalEntry } from "./modals.ts"
@@ -25,6 +26,13 @@ const routeFromLocation = (base: string): string => {
   const stripped = base && path.startsWith(base) ? path.slice(base.length) || "/" : path
 
   return stripped.startsWith("/") ? stripped : `/${stripped}`
+}
+
+/** The session's face hues as the shell sent them, kept as they were where nothing changed, so no face draws again. */
+const facesOf = (cur: ReadonlyMap<string, number>, sent: Record<string, number> | undefined): ReadonlyMap<string, number> => {
+  const next = Object.entries(sent ?? {})
+
+  return next.length === cur.size && next.every(([name, hue]) => cur.get(name) === hue) ? cur : new Map(next)
 }
 
 const applyBridgeAppearance = (appearance: BridgeAppearance) => {
@@ -65,6 +73,7 @@ function SurfaceHost({ Page }: { Page: ComponentType }) {
     theme: nameOf(initialSettings.appearance.theme),
     numbers: numbersOf(initialSettings.appearance.theme),
   }))
+  const [faces, setFaces] = useState<ReadonlyMap<string, number>>(() => new Map())
   const [conventions, setConventions] = useState<Conventions>(() => conventionsOf(initialSettings, { dark: initialMode === "dark", reduced: initialReduced }))
 
   const [listeners] = useState(() => new Set<() => void>())
@@ -125,6 +134,7 @@ function SurfaceHost({ Page }: { Page: ComponentType }) {
         setActive(msg.active)
         setAppearance(msg.appearance)
         setConventions(msg.conventions)
+        setFaces((cur) => facesOf(cur, msg.faces))
       } else if (msg.kind === "change") {
         up.current = true
         caches.changed()
@@ -296,16 +306,18 @@ function SurfaceHost({ Page }: { Page: ComponentType }) {
       <ServicesContext.Provider value={services}>
         <ConventionsContext.Provider value={conventions}>
           <TooltipProvider>
-            <div className="flex h-dvh min-h-64 flex-col overflow-hidden bg-background text-body text-foreground">
-              <TabProvider address={address} doorPrefix={base} surface={surface} route={route} active={active} navigate={navigate}>
-                <Ready>
-                  <Page />
-                  {embedded && <Shown then={shown} />}
-                </Ready>
-              </TabProvider>
-              {!embedded && <Notifications items={toasts} onDismiss={(id) => setToasts((cur) => dismissNotification(cur, id))} onGo={navigate} />}
-              {!embedded && <ShellModals active={modals[0]} onResolve={(confirmed) => setModals((cur) => settleFrontModal(cur, confirmed))} />}
-            </div>
+            <Faces.Provider value={faces}>
+              <div className="flex h-dvh min-h-64 flex-col overflow-hidden bg-background text-body text-foreground">
+                <TabProvider address={address} doorPrefix={base} surface={surface} route={route} active={active} navigate={navigate}>
+                  <Ready>
+                    <Page />
+                    {embedded && <Shown then={shown} />}
+                  </Ready>
+                </TabProvider>
+                {!embedded && <Notifications items={toasts} onDismiss={(id) => setToasts((cur) => dismissNotification(cur, id))} onGo={navigate} />}
+                {!embedded && <ShellModals active={modals[0]} onResolve={(confirmed) => setModals((cur) => settleFrontModal(cur, confirmed))} />}
+              </div>
+            </Faces.Provider>
           </TooltipProvider>
         </ConventionsContext.Provider>
       </ServicesContext.Provider>

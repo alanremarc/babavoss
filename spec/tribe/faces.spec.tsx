@@ -3,9 +3,9 @@
 // exhibit's frame never reaches the session.
 import { describe, expect, it } from "bun:test"
 import { renderToString } from "react-dom/server"
-import { Face, Faces } from "../../framework/tribe/ui/face.tsx"
+import { Face, Faces, hues, hueOf } from "../../framework/ui/face.tsx"
 import { TooltipProvider } from "../../framework/kit/components/tooltip.tsx"
-import { EXHIBIT_CSP, EXHIBIT_SANDBOX, exhibitPage, hues, keptDecisions, hueOf, titled, waitingOn, waitsLine, type MemberRow, type MembersView } from "../../framework/tribe/ui/members.ts"
+import { EXHIBIT_CSP, EXHIBIT_SANDBOX, exhibitPage, keptDecisions, titled, waitingOn, waitsLine, type MemberRow, type MembersView } from "../../framework/tribe/ui/members.ts"
 import { Letter, MembersPage } from "../../framework/tribe/ui/members.tsx"
 import { Rail, type RailMember } from "../../framework/tribe/ui/rail.tsx"
 
@@ -71,13 +71,15 @@ describe("a member's page", () => {
     }
   })
 
-  it("shows a member's own page by its name: how it stands, then its inbox and its outbox as two feeds, and no decisions", () => {
+  it("shows a member's own page by its name in the bar every tab has: how it stands, one quiet line while it has no mail, and no decisions", () => {
     const html = page("/reviewer")
 
     expect(html).toContain('data-member="reviewer"')
+    expect(html).toContain('data-baba-layout="Header.Bar"')
     expect(html).toContain(">Reviewer</h1>")
     expect(html).toContain("waiting on Root")
-    expect([...html.matchAll(/data-feed="(\w+)"/g)].map((m) => m[1])).toEqual(["inbox", "outbox"])
+    expect(html).toContain('data-feeds="none"')
+    expect(html).not.toContain("data-feed=")
     expect(html).not.toContain('role="radio"')
     expect(html).not.toContain("decision waits")
   })

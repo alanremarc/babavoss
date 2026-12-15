@@ -29,8 +29,8 @@ import { Desktop, factsOf, Foot } from "./home.tsx"
 import { iconFor } from "./icons.tsx"
 import { later } from "./later.ts"
 import { IframeTab, type ForwardedShortcut } from "./iframe-tab.tsx"
-import { Faces } from "./face.tsx"
-import { hues, others as besides, ROOT, stands, titled, waitingOn, waitsLine, type MembersView } from "./members.ts"
+import { Faces, hues } from "../../ui/face.tsx"
+import { others as besides, ROOT, stands, titled, waitingOn, waitsLine, type MembersView } from "./members.ts"
 import type { MembersPage as MembersPageOf } from "./members.tsx"
 import { faces, heard, nextChange, prune, type Presence } from "./presence.ts"
 import { arrival, HOME, MEMBERS, placeOf, SETTINGS, pointedSince, typingIn, type Pointed } from "./pointing.ts"
@@ -709,7 +709,9 @@ export function Shell() {
       })
     : []
 
-  const palette = useMemo(() => hues((roster?.members ?? []).map((member) => member.name)), [roster?.members])
+  // Keyed by the names alone, so a member's state changing hands no new palette to every surface's page.
+  const names = (roster?.members ?? []).map((member) => member.name).join(" ")
+  const palette = useMemo(() => hues(names ? names.split(" ") : []), [names])
   const offered = offer ? placeOf(offer) : undefined
   const showLoadingLine = loadingTabs.has(active)
   const title = root?.title ?? "babavoss"

@@ -1,6 +1,7 @@
 // Who works in the session, as the person reads it: a page for each member, the shell's own at /members/NAME, opened from its
-// face at the rail's foot: a lean profile on top (its face and how it stands, its framing as who it is, its task and what it
-// left), then its inbox and its outbox as two feeds, newest on top. Root's page, at /members, also holds each open decision
+// face at the rail's foot: its name and how it stands in the bar every tab has, a lean profile under it (its face, since when, its framing
+// as who it is, its task and what it left), then its inbox and its outbox as two feeds, newest on top, or one quiet line where
+// neither holds mail. Root's page, at /members, also holds each open decision
 // with its options, exhibits and stances, picked in one click and changeable until root closes it. The person reads there and
 // picks, and writes nothing else.
 import { useContext, useEffect, useMemo, useRef, useState } from "react"
@@ -9,9 +10,12 @@ import { Button } from "../../kit/components/button.tsx"
 import { Dialog, DialogContent, DialogTitle } from "../../kit/components/dialog.tsx"
 import { Tooltip, TooltipContent, TooltipTrigger } from "../../kit/components/tooltip.tsx"
 import { cn } from "../../kit/cn.ts"
+import { HeaderBar, HeaderTitle } from "../../kit/layouts/bars.tsx"
+import { ContentEmpty } from "../../kit/layouts/content.tsx"
+import type { StatusTone } from "../../kit/layouts/sidebar.tsx"
 import { call, read } from "../../ui/client.ts"
 import { ChangesContext } from "../../ui/tab.tsx"
-import { Face } from "./face.tsx"
+import { Face } from "../../ui/face.tsx"
 import {
   ago,
   EXHIBIT_SANDBOX,
@@ -30,6 +34,9 @@ import {
   type Said,
   type Stance,
 } from "./members.ts"
+
+/** How a member stands, as the dot beside its name in the page's bar. */
+const TONE: Record<MemberDesk["state"], StatusTone> = { working: "ok", waiting: "warn", done: "neutral", stopped: "error" }
 
 /** Now, again each half minute while shown: what "since" is counted from. */
 function useNow(live = true) {
@@ -145,7 +152,7 @@ function OptionCard({ decision, option, pick, live }: { decision: Decision; opti
     <div data-option={option.k} className={cn("flex min-w-0 flex-col gap-2 rounded-lg border bg-background p-2.5", mine ? "border-success" : roots ? "border-primary/70" : "border-border/70")}>
       <div className="flex items-center gap-1.5">
         <span className="min-w-0 truncate text-body font-medium text-foreground">{option.label}</span>
-        {roots && <span className="shrink-0 rounded-full bg-primary px-1.5 py-px text-[10px] font-medium text-primary-foreground">root's pick</span>}
+        {roots && <span className="shrink-0 rounded-full bg-primary px-1.5 py-px text-badge font-medium text-primary-foreground">root's pick</span>}
       </div>
       {option.exhibit && <Exhibit at={decision.at} k={option.k} live={live} />}
       <ul className="space-y-0.5 text-meta">
@@ -203,7 +210,7 @@ function DecisionCard({ at, live, focused, refuse }: { at: string; live: boolean
       data-closed={decision.closed || undefined}
       className={cn("rounded-xl border bg-foreground/2 p-4", decision.closed ? "border-border/40 opacity-60" : picked ? "border-border/50" : focused ? "border-warning/70" : "border-border/70")}
     >
-      <h2 className="text-[15px] leading-snug font-semibold text-foreground">{decision.question}</h2>
+      <h2 className="text-large font-semibold text-foreground">{decision.question}</h2>
       {decision.closed ? (
         <p className="mt-0.5 flex items-center gap-1.5 text-meta text-muted-foreground">
           <Check className="size-3.5 shrink-0" />
@@ -361,7 +368,7 @@ function Feed({
         )}
       >
         {messages.length === 0 ? (
-          <p className="px-1 py-6 text-center text-body text-muted-foreground">{empty}</p>
+          <ContentEmpty>{empty}</ContentEmpty>
         ) : (
           <ol className="flex flex-col gap-2">
             {[...messages].reverse().map((message) => (
@@ -421,43 +428,51 @@ export function MembersPage({
     ...(row.note ? [{ label: row.state === "waiting" ? `Waits on ${titled(row.on)}` : "Left", text: row.note }] : []),
   ]
 
+  const quiet = inbox.length === 0 && outbox.length === 0
+
   return (
-    <div data-page="member" data-member={name} className="h-full overflow-y-auto md:overflow-hidden">
-      <div className="mx-auto flex min-h-full max-w-5xl flex-col gap-4 px-6 py-6 md:h-full">
-        <header className="flex shrink-0 items-start gap-3.5">
-          <Face name={name} size={44} state={root ? undefined : row.state} />
-          <div className="min-w-0 flex-1">
-            <div className="flex flex-wrap items-baseline gap-x-2">
-              <h1 className="text-[17px] leading-tight font-semibold text-foreground">{titled(name)}</h1>
+    <div data-page="member" data-member={name} className="flex h-full min-h-0 flex-col">
+      <HeaderBar label="Member">
+        <HeaderTitle status={root ? (waits ? "warn" : undefined) : TONE[row.state]} note={root ? (waits ? waitsLine(waits) : "nothing waits on you") : stands(row)}>
+          {titled(name)}
+        </HeaderTitle>
+      </HeaderBar>
+      <div className={cn("min-h-0 flex-1 overflow-y-auto", !quiet && "md:overflow-hidden")}>
+        <div className={cn("mx-auto flex min-h-full max-w-5xl flex-col gap-4 px-6 py-5", !quiet && "md:h-full")}>
+          <header className="flex shrink-0 items-start gap-3.5">
+            <Face name={name} size={44} state={root ? undefined : row.state} />
+            <div className="min-w-0 flex-1">
               <p className="flex flex-wrap gap-x-2 text-meta text-muted-foreground">
-                {root ? (
-                  <span className={cn(waits ? "text-warning" : "")}>{waits ? waitsLine(waits) : "nothing waits on you"}</span>
-                ) : (
-                  <span className={cn(row.state === "stopped" && "text-destructive", row.state === "waiting" && "text-foreground", row.state === "working" && "text-success")}>{stands(row)}</span>
-                )}
                 {!root && row.since > 0 && <span>{ago(row.since, now)}</span>}
                 {row.model && <span className="font-mono">{row.model}</span>}
               </p>
+              {desk?.framing && <Clamped text={desk.framing} lines="line-clamp-2" className="mt-1 max-w-prose text-body leading-snug text-foreground/85" />}
+              {about.map((it) => (
+                <div key={it.label} className="mt-1 flex max-w-prose gap-2 text-body">
+                  <span className="shrink-0 text-muted-foreground">{it.label}</span>
+                  <Clamped text={it.text} lines="line-clamp-1" className="min-w-0 leading-snug text-foreground/85" />
+                </div>
+              ))}
             </div>
-            {desk?.framing && <Clamped text={desk.framing} lines="line-clamp-2" className="mt-1 max-w-prose text-body leading-snug text-foreground/85" />}
-            {about.map((it) => (
-              <div key={it.label} className="mt-1 flex max-w-prose gap-2 text-body">
-                <span className="shrink-0 text-muted-foreground">{it.label}</span>
-                <Clamped text={it.text} lines="line-clamp-1" className="min-w-0 leading-snug text-foreground/85" />
-              </div>
-            ))}
-          </div>
-        </header>
-        {decisions.length > 0 && (
-          <div className="flex shrink-0 flex-col gap-3">
-            {decisions.map((at) => (
-              <DecisionCard key={at} at={at} live={live} focused={decided === at.split("/").at(-1)} refuse={refuse} />
-            ))}
-          </div>
-        )}
-        <div className="grid gap-4 md:min-h-0 md:flex-1 md:grid-cols-2">
-          <Feed label="Inbox" messages={inbox} other={(m) => m.from} seated={seated} fresh={fresh} empty="Nothing said to it yet." go={go} />
-          <Feed label="Outbox" messages={outbox} other={(m) => m.to} seated={seated} empty="It has said nothing yet." go={go} />
+          </header>
+          {decisions.length > 0 && (
+            <div className="flex shrink-0 flex-col gap-3">
+              {decisions.map((at) => (
+                <DecisionCard key={at} at={at} live={live} focused={decided === at.split("/").at(-1)} refuse={refuse} />
+              ))}
+            </div>
+          )}
+          {quiet ? (
+            // No mail either way: one quiet line where two empty feeds would stand.
+            <div data-feeds="none" className="flex min-h-40 flex-1">
+              <ContentEmpty>No mail yet: nothing said to {root ? "root" : titled(name)}, and nothing said by it.</ContentEmpty>
+            </div>
+          ) : (
+            <div className="grid gap-4 md:min-h-0 md:flex-1 md:grid-cols-2">
+              <Feed label="Inbox" messages={inbox} other={(m) => m.from} seated={seated} fresh={fresh} empty="Nothing said to it yet." go={go} />
+              <Feed label="Outbox" messages={outbox} other={(m) => m.to} seated={seated} empty="It has said nothing yet." go={go} />
+            </div>
+          )}
         </div>
       </div>
     </div>

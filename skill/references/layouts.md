@@ -45,11 +45,11 @@ Fills `frame/split.content`, `frame/sheet.content`, or `frame/canvas.stage`.
 
 ### `content/prose` → `Content.Prose`
 - **Good at:** Settings, documentation, specs, release notes, summaries, and detail sub-pages after drilling down from a list.
-- **Contract:** Single edge-to-edge scrolling `@container` column (`max-w-4xl` default measure). Optional `title`, `aside`, `meta`. Separate logical sections with flat 1px hairline dividers (`border-t`, `divide-y divide-border/60`) on open `bg-background` — zero nested card boxes.
+- **Contract:** Single scrolling `@container` column (`max-w-4xl` measure; `wide` gives a list or a map `max-w-5xl`, `wide="full"` the whole width). Optional `title` (the page's own title, in `text-title`), `aside`, `meta`. Separate logical sections with flat 1px hairline dividers (`border-t`, `divide-y divide-border/60`) on open `bg-background` — zero nested card boxes.
 
 ### `content/list` → `Content.List` + `Content.Row`
 - **Good at:** Single-subject feeds (checks, runs, issues, queues, inventories) scanned quickly and drilled into.
-- **Contract:** Full-bleed hairline stack (`divide-y`). Each `Content.Row` takes `leading`, `title`, `subtitle`, `meta` (`font-mono tabular-nums`), hover/focus-revealed `actions`, and `drill` chevron. Clicking a drillable row navigates to a sub-page and surfaces clickable `Header.Crumb` in the header.
+- **Contract:** Full-bleed hairline stack (`divide-y`). Each `Content.Row` takes `leading`, `title`, `subtitle`, `meta` (`font-mono tabular-nums`), hover/focus-revealed `actions`, and `drill` chevron; `quiet` drops the rules for a rounded hover ground, for a short list read inside a `Content.Prose` page: put quiet rows straight in the page, not in a `Content.List`, whose stack draws the rules again. Clicking a drillable row navigates to a sub-page and surfaces clickable `Header.Crumb` in the header.
 
 ### `content/table` → `Content.Table`
 - **Good at:** Multi-column structured data — DB rows, benchmarks, HTTP traces, audit matrices, dependency tables — where users compare and sort across columns.
@@ -68,7 +68,7 @@ Fills `frame/split.content`, `frame/sheet.content`, or `frame/canvas.stage`.
 - **Contract:** `@container` auto-fit grid (`repeat(auto-fill, minmax(min(minItemWidth, 100%), 1fr))`) so columns adapt smoothly down to 1 column on narrow sidekicks.
 
 ### `content/empty` & `content/error` → `Content.Empty`, `Content.Error`
-- **Good at:** Calm centered empty states (`Content.Empty`) and standard destructive inline errors (`Content.Error` with `title`, `message`, optional `action`).
+- **Good at:** Calm centered empty states (`Content.Empty`, with an optional `icon` and `title` where a whole page is empty) and standard destructive inline errors (`Content.Error` with `title`, `message`, optional `action`).
 
 ---
 
@@ -104,7 +104,7 @@ Fills `frame/split.sidebar` or `frame/canvas.panel`.
 - **Good at:** Single `32px` (`h-bar`) header on every `frame/split` and `frame/sheet`.
 - **Never:** Full-bleed spatial editors (`frame/canvas` uses floating pills instead).
 - **Contract:**
-  - **Left = Navigation & Menus:** `<Header.Title>` at root (with optional `status` dot and `meta`); clickable `Header.Crumb` **strictly** for page-to-page sub-page drill-down (never for non-navigable sidebar folders); optional compact `<Header.Menu label="File">` dropdown menus for grouped commands.
+  - **Left = Navigation & Menus:** `<Header.Title>` at root (with optional `status` dot, `meta` for a count or a path in mono, and `note` for a phrase in words: "3 passing"); clickable `Header.Crumb` **strictly** for page-to-page sub-page drill-down (never for non-navigable sidebar folders); optional compact `<Header.Menu label="File">` dropdown menus for grouped commands.
   - **Right = Current page toolbar:** Compact `<Button variant="ghost" size="icon-sm" tip="…">`, icon-mode `Header.Segments` (`{ id, label, icon }`), and 2-click `<Header.Copy uri={...} />`.
 
 ### `toolbar/floating` → `Toolbar.Floating` + `Toolbar.Divider`

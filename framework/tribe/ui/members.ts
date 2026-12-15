@@ -1,7 +1,8 @@
 // What the rail's faces and the members' pages say, as pure functions: how a member stands in a word and since when, what
-// waits on the person, and the colour each face takes so that no two in a session share one.
+// waits on the person, and what an exhibit's frame may do. The colour each face takes is babavoss/ui's (face.tsx).
+import type { Standing } from "../../ui/face.tsx"
 
-export type State = "working" | "waiting" | "done" | "stopped"
+export type State = Standing
 /** A member as /members lists it. */
 export type MemberRow = { at: string; name: string; model: string; state: State; on: string; note: string; since: number; unread: number }
 /** A member as its desk at /members/NAME shows it: its row, its framing and its task. */
@@ -19,9 +20,6 @@ export const ROOT = "root"
 
 /** A name as the person reads it, in Title Case: `rail-dragger` is Rail Dragger. Agents keep the name itself, the address they type. */
 export const titled = (name: string): string => name.split("-").map((word) => word.charAt(0).toUpperCase() + word.slice(1)).join(" ")
-/** How many hues a session's faces are spread over: twelve, 30° apart, more where more members sit. */
-const SLOTS = 12
-
 /** How long ago, in a word: "just now", "4m", "1h 12m", "2d"; empty where the time is not known. */
 export function ago(since: number, now: number): string {
   const s = Math.max(0, Math.round((now - since) / 1000))
@@ -45,43 +43,6 @@ export const waitingOn = (decisions: readonly Pick<Brief, "picked">[]) => decisi
 
 /** How many decisions wait on the person, in words. */
 export const waitsLine = (n: number) => `${n} decision${n === 1 ? "" : "s"} wait${n === 1 ? "s" : ""} on you`
-
-/** A number from a name, the same wherever it is drawn. */
-export function seed(name: string): number {
-  let h = 2166136261
-
-  for (const ch of name) h = Math.imul(h ^ ch.charCodeAt(0), 16777619)
-
-  return h >>> 0
-}
-
-/** The hue a name takes alone, where nothing else is drawn beside it. */
-export const hueOf = (name: string) => seed(`${name}/hue`) % 360
-
-/**
- * The hue of each face in a session, so that no two share a colour. Hues stand on slots evenly spread round the wheel; each
- * name, in the order given (root first, then as enlisted), takes the slot nearest its own hue, or the next free one. Those
- * enlisted earlier keep their colour when another joins.
- */
-export function hues(names: readonly string[]): Map<string, number> {
-  const slots = SLOTS * Math.max(1, Math.ceil(names.length / SLOTS))
-  const step = 360 / slots
-  const taken = new Set<number>()
-  const out = new Map<string, number>()
-
-  for (const name of names) {
-    if (out.has(name)) continue
-
-    const wanted = Math.round(hueOf(name) / step) % slots
-    let slot = wanted
-
-    while (taken.has(slot)) slot = (slot + 1) % slots
-    taken.add(slot)
-    out.set(name, slot * step)
-  }
-
-  return out
-}
 
 export type ExhibitKind = "svg" | "html"
 

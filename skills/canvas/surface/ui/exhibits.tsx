@@ -427,7 +427,7 @@ export function TableExhibit({ body }: { body: string }) {
                       )}
                     >
                       <span>{h}</span>
-                      {active && <span className="font-mono text-[9px]">{sort.dir === "asc" ? "↑" : "↓"}</span>}
+                      {active && <span className="font-mono text-badge">{sort.dir === "asc" ? "↑" : "↓"}</span>}
                     </button>
                   </th>
                 )
@@ -976,7 +976,7 @@ export function NoteMarkdown({ body }: { body: string }) {
                     <span
                       aria-hidden
                       className={cn(
-                        "mt-[3px] inline-flex size-3 shrink-0 items-center justify-center rounded-[2px] border font-mono text-[9px] leading-none",
+                        "mt-[3px] inline-flex size-3 shrink-0 items-center justify-center rounded-[2px] border font-mono text-badge leading-none",
                         item.checked ? "border-foreground/45 bg-foreground/12 text-foreground" : "border-foreground/30",
                       )}
                     >

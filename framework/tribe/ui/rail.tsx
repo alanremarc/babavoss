@@ -23,8 +23,8 @@ import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuSeparator,
 import { Tooltip, TooltipContent, TooltipTrigger } from "../../kit/components/tooltip.tsx"
 import { useConventions } from "../../ui/tab.tsx"
 import { dragged, MARK, moved, stepOf, type Mark } from "./rail.ts"
-import { Face, Faces } from "./face.tsx"
-import { hueOf, titled, type State } from "./members.ts"
+import { Face, Faces, hueOf } from "../../ui/face.tsx"
+import { titled, type State } from "./members.ts"
 import { FADE_IN, FADE_OUT, type Shown } from "./presence.ts"
 
 export const tabId = (key: string) => `tab-${key.replaceAll("/", "-")}`

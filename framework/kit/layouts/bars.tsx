@@ -28,15 +28,20 @@ export function HeaderBar({ label, className, children }: { label: string; class
   )
 }
 
-/** Standard single-line page heading inside `Header.Bar` (`headerNav`), with optional status dot and muted meta. */
+/**
+ * Standard single-line page heading inside `Header.Bar` (`headerNav`), with an optional status dot; `meta` is mono, for a
+ * count or a path, and `note` is a phrase in words beside it ("nothing waits on you"), cut first where room runs out.
+ */
 export function HeaderTitle({
   status,
   meta,
+  note,
   className,
   children,
 }: {
   status?: StatusTone
   meta?: ReactNode
+  note?: ReactNode
   className?: string
   children: ReactNode
 }) {
@@ -45,6 +50,7 @@ export function HeaderTitle({
       {status && <span aria-hidden className={cn("size-1.5 shrink-0 rounded-full", STATUS_DOT[status])} />}
       <h1 className="min-w-0 truncate text-body font-semibold text-foreground">{children}</h1>
       {meta && <span className="shrink-0 font-mono text-meta text-muted-foreground tabular-nums">{meta}</span>}
+      {note && <span className="ml-0.5 min-w-0 shrink-[100] truncate text-meta text-muted-foreground">{note}</span>}
     </span>
   )
 }

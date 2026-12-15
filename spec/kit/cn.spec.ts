@@ -6,12 +6,12 @@ import { compileToSource } from "cn/compiler"
 import { defaultConfig, mergeConfigs } from "cn/config"
 import { cn } from "../../framework/kit/cn.ts"
 
-const SCALE = { extend: { classGroups: { "font-size": [{ text: ["badge", "meta", "body", "large"] }] } } }
+const SCALE = { extend: { classGroups: { "font-size": [{ text: ["badge", "meta", "body", "large", "title", "figure"] }] } } }
 const TABLES = new URL("../../framework/kit/cn-tables.ts", import.meta.url)
 
 describe("the kit's cn", () => {
   it("keeps a type-scale size beside a text colour", () => {
-    for (const size of ["text-badge", "text-meta", "text-body", "text-large"]) expect(cn(`${size} text-muted-foreground`)).toBe(`${size} text-muted-foreground`)
+    for (const size of ["text-badge", "text-meta", "text-body", "text-large", "text-title", "text-figure"]) expect(cn(`${size} text-muted-foreground`)).toBe(`${size} text-muted-foreground`)
   })
 
   it("lets a later size win over an earlier one, a token or Tailwind's", () => {

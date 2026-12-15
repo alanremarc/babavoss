@@ -11,6 +11,7 @@ import { BRIDGE_VERSION, isChildMessage, type BridgeAppearance, type ParentMessa
 import type { Conventions } from "../../ui/conventions.ts"
 import type { ConfirmOptions } from "../../ui/modals.ts"
 import type { NotificationInput } from "../../ui/notifications.ts"
+import { Faces } from "../../ui/face.tsx"
 import { ChangesContext } from "../../ui/tab.tsx"
 import { TabBroken } from "./tabs.tsx"
 
@@ -109,6 +110,7 @@ export function IframeTab({
   onInspectors?: (widgets: InspectorSnapshot[]) => void
 }) {
   const changes = useContext(ChangesContext)
+  const faces = useContext(Faces)
   const frameRef = useRef<HTMLIFrameElement>(null)
   const fallbackTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const [ready, setReady] = useState(false)
@@ -124,6 +126,7 @@ export function IframeTab({
     connected,
     appearance,
     conventions,
+    faces,
     onNavigate,
     onNotify,
     onConfirm,
@@ -144,6 +147,7 @@ export function IframeTab({
     connected,
     appearance,
     conventions,
+    faces,
     onNavigate,
     onNotify,
     onConfirm,
@@ -193,6 +197,7 @@ export function IframeTab({
       active: cur.active,
       appearance: cur.appearance,
       conventions: cur.conventions,
+      faces: Object.fromEntries(cur.faces),
     })
     post({ babaBridge: BRIDGE_VERSION, kind: "inspect-mode", active: cur.editing })
     post({ babaBridge: BRIDGE_VERSION, kind: "connection", connected: cur.connected })
@@ -200,7 +205,7 @@ export function IframeTab({
 
   useEffect(() => {
     pushSync()
-  }, [address, surface, route, active, appearance, conventions])
+  }, [address, surface, route, active, appearance, conventions, faces])
 
   useEffect(() => {
     post({ babaBridge: BRIDGE_VERSION, kind: "inspect-mode", active: editing })
