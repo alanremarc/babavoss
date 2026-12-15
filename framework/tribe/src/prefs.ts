@@ -60,6 +60,10 @@ export function mainWorktree(projectRoot: string): string {
   }
 }
 
+/** A project's own directory of the home, `<home>/projects/<hash(mainWorktree)>/`: one for the main checkout and every linked worktree. */
+const projectHome = (projectRoot: string, env: Env): string =>
+  join(env.BABAVOSS_HOME ?? join(homedir(), ".baba"), "projects", `${Bun.hash(mainWorktree(resolve(projectRoot))).toString(16)}`)
+
 /**
  * The canonical project preferences file: `~/.baba/projects/<hash(mainWorktree)>/prefs.json` (or under
  * `BABAVOSS_HOME/projects/` when overridden), shared across all linked git worktrees with zero files in the repo.
@@ -67,12 +71,8 @@ export function mainWorktree(projectRoot: string): string {
  */
 export function projectPrefsFile(projectRoot: string | undefined, env: Env = process.env): string | undefined {
   if (env.BABAVOSS_PROJECT_PREFS) return env.BABAVOSS_PROJECT_PREFS
-  if (!projectRoot) return undefined
 
-  const mainRoot = mainWorktree(resolve(projectRoot))
-  const homeBase = env.BABAVOSS_HOME ?? join(homedir(), ".baba")
-
-  return join(homeBase, "projects", `${Bun.hash(mainRoot).toString(16)}`, "prefs.json")
+  return projectRoot ? join(projectHome(projectRoot, env), "prefs.json") : undefined
 }
 
 /**
@@ -81,12 +81,7 @@ export function projectPrefsFile(projectRoot: string | undefined, env: Env = pro
  * repo. Each surface is handed its own directory under it as `BABAVOSS_PROJECT_STATE_DIR`.
  */
 export function projectStateDir(projectRoot: string | undefined, env: Env = process.env): string | undefined {
-  if (!projectRoot) return undefined
-
-  const mainRoot = mainWorktree(resolve(projectRoot))
-  const homeBase = env.BABAVOSS_HOME ?? join(homedir(), ".baba")
-
-  return join(homeBase, "projects", `${Bun.hash(mainRoot).toString(16)}`, "surfaces")
+  return projectRoot ? join(projectHome(projectRoot, env), "surfaces") : undefined
 }
 
 /** Reads the preference map tolerantly: missing or malformed JSON yields an empty object. */

@@ -265,7 +265,7 @@ await serveSurface(
     description: "Says a word of another package.",
     init: () => ({}),
     update: (model) => ({ model }),
-    view: (_model, path) => (path === "/" ? { title: "Worded", word } : undefined),
+    view: (_model, path) => (path === "/" ? { title: "Worded", word, kept: process.env.BABAVOSS_PROJECT_STATE_DIR ?? "" } : undefined),
     run: async () => {},
     failed: () => ({ kind: "none" }),
   }),
@@ -284,6 +284,11 @@ export default function Page() {
       )
 
       const page = new URL(/page: (http:\/\/\S+)/.exec(baba(["open", "worded"]))![1]!)
+      // A session hands its surface a directory of the project's own, under the home and never in the repository.
+      const kept = /kept: "([^"]+)"/.exec(baba(["/worded"]))?.[1] ?? ""
+
+      expect(kept.startsWith(join(home, ".baba", "projects") + "/")).toBe(true)
+      expect(kept.endsWith(join("surfaces", "worded"))).toBe(true)
       /** The script of the surface's page, as a browser is given it. */
       const script = async () => {
         const html = await (await fetch(new URL("/_s/worded/", page), { headers: { accept: "text/html" } })).text()
