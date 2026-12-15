@@ -465,6 +465,8 @@ export async function bv(argv: string[], selected?: string, command = "baba"): P
     const held = front && said ? await holdAt(front, said) : undefined
     const pageOf = (e: Endpoint) => (held ? pageAt(held.port) : said ? pageAt(e.port) : `http://127.0.0.1:${e.port}`)
     let page = pageOf(endpoint)
+    // Which session a restart or a follow answers for, by its name, so one run in another session's settings is seen at once.
+    const whose = said ? `session ${said}, ` : ""
 
     if (held?.moved) console.log(`the old address http://127.0.0.1:${held.moved}/ is held by another process; old links reach it`)
 
@@ -658,7 +660,7 @@ export async function bv(argv: string[], selected?: string, command = "baba"): P
         return 1
       }
       announce()
-      console.log(`${name}: instance ${handle} ${isRunning ? "restarted" : "is gone"}; instance ${next.instance} answers`)
+      console.log(`${name}: ${whose}instance ${handle} ${isRunning ? "restarted" : "is gone"}; instance ${next.instance} answers at ${page}`)
 
       return 0
     }
@@ -674,7 +676,7 @@ export async function bv(argv: string[], selected?: string, command = "baba"): P
       const next = await after(was, 30_000)
 
       announce()
-      console.log(next ? `${name}: instance ${next.instance} answers` : `${name}: instance ${was} still runs; follow it: ${command} follow ${was}`)
+      console.log(next ? `${name}: ${whose}instance ${next.instance} answers at ${page}` : `${name}: ${whose}instance ${was} still runs; follow it: ${command} follow ${was}`)
 
       return next ? 0 : 1
     }

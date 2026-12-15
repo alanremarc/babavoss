@@ -50,7 +50,7 @@ describe("changed code", () => {
 
     const restarted = s.run(["restart"])
 
-    expect(restarted.out).toBe(`demo: instance ${before.instance} restarts\ndemo: instance ${s.endpoint().instance} answers\n`)
+    expect(restarted.out).toBe(`demo: instance ${before.instance} restarts\ndemo: instance ${s.endpoint().instance} answers at http://127.0.0.1:${s.endpoint().port}\n`)
     expect(s.endpoint().port).toBe(before.port)
     expect(s.run(["/"]).out).toContain("add text=line   as edited")
     expect(s.run(["/"]).out).not.toContain("code: changed")
@@ -76,11 +76,11 @@ describe("changed code", () => {
     const followed = s.run(["follow", instance])
 
     expect(followed.status).toBe(0)
-    expect(followed.out).toMatch(new RegExp(`^demo: instance ${instance} restarted; instance (?!${instance})[0-9a-f]+ answers\n$`))
+    expect(followed.out).toMatch(new RegExp(`^demo: instance ${instance} restarted; instance (?!${instance})[0-9a-f]+ answers at http://127\\.0\\.0\\.1:\\d+\n$`))
     expect(Date.now() - asked).toBeGreaterThan(1500)
     expect(s.run(["/"]).out).toContain("due: 1")
     // Gone already: follow says so at once.
-    expect(s.run(["follow", instance]).out).toMatch(new RegExp(`^demo: instance ${instance} is gone; instance [0-9a-f]+ answers\n$`))
+    expect(s.run(["follow", instance]).out).toMatch(new RegExp(`^demo: instance ${instance} is gone; instance [0-9a-f]+ answers at http://127\\.0\\.0\\.1:\\d+\n$`))
   }, 20_000)
 })
 it("an open names the page each time, and calls it new only once", () => {
