@@ -213,7 +213,7 @@ export const row = (roster: Roster, member: Member) => ({
 /** Who needs root, and why. */
 export const waiting = (roster: Roster) => roster.members.flatMap((member) => (member.name === ROOT ? [] : [{ name: member.name, why: needs(roster, member) ?? "" }])).filter((it) => it.why)
 
-/** The mail to a member or to all, by another, and the mail by it: the last of it, as its sheet on the members page shows it. */
+/** The mail to a member or to all, by another, and the mail by it: the last of it, as its page shows it: its inbox and its outbox. */
 export const mailOf = (roster: Roster, name: string) =>
   roster.messages.filter((message) => message.from === name || (message.from !== name && (message.to === name || message.to === ALL))).slice(-SHEET_MAIL)
 

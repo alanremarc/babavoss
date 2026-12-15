@@ -5,7 +5,8 @@ import { describe, expect, it } from "bun:test"
 import { renderToString } from "react-dom/server"
 import { Face, Faces } from "../../framework/tribe/ui/face.tsx"
 import { TooltipProvider } from "../../framework/kit/components/tooltip.tsx"
-import { EXHIBIT_CSP, EXHIBIT_SANDBOX, exhibitPage, hues, keptDecisions, hueOf, NO_MEMBERS, waitingOn, waitsLine, type MemberRow, type MembersView } from "../../framework/tribe/ui/members.ts"
+import { EXHIBIT_CSP, EXHIBIT_SANDBOX, exhibitPage, hues, keptDecisions, hueOf, titled, waitingOn, waitsLine, type MemberRow, type MembersView } from "../../framework/tribe/ui/members.ts"
+import { Letter, MembersPage } from "../../framework/tribe/ui/members.tsx"
 import { Rail, type RailMember } from "../../framework/tribe/ui/rail.tsx"
 
 const NOW = 1_800_000_000_000
@@ -58,10 +59,47 @@ describe("the rail's foot", () => {
   })
 })
 
-describe("the members page's line", () => {
-  it("says how many decisions wait, and what it says while root works alone", () => {
+describe("a member's page", () => {
+  const view: MembersView = { members: [ROOT, { ...row("reviewer", "waiting", "root", 5), model: "opus" }], decisions: [brief(1)] }
+  const page = (route: string) => renderToString(<MembersPage view={view} route={route} live={false} refuse={() => {}} go={() => {}} />)
+
+  it("shows root's page at /members, and at a decision, saying how many decisions wait", () => {
     expect([waitsLine(1), waitsLine(2)]).toEqual(["1 decision waits on you", "2 decisions wait on you"])
-    expect(NO_MEMBERS).toBe("No members yet.")
+    for (const route of ["/", "/decisions/1", "/nobody"]) {
+      expect(page(route)).toContain('data-member="root"')
+      expect(page(route)).toContain("1 decision waits on you")
+    }
+  })
+
+  it("shows a member's own page by its name: how it stands, then its inbox and its outbox as two feeds, and no decisions", () => {
+    const html = page("/reviewer")
+
+    expect(html).toContain('data-member="reviewer"')
+    expect(html).toContain(">Reviewer</h1>")
+    expect(html).toContain("waiting on Root")
+    expect([...html.matchAll(/data-feed="(\w+)"/g)].map((m) => m[1])).toEqual(["inbox", "outbox"])
+    expect(html).not.toContain('role="radio"')
+    expect(html).not.toContain("decision waits")
+  })
+
+  it("names each member to the person in Title Case, and keeps the name itself for the address agents type", () => {
+    expect(["rail-dragger", "close-reader", "attacker", "root"].map(titled)).toEqual(["Rail Dragger", "Close Reader", "Attacker", "Root"])
+    expect(page("/reviewer")).toContain('data-member="reviewer"')
+  })
+
+  it("draws a retired member in its feeds without colour, opening no page, and a member still seated as one to open", () => {
+    const letter = (retired: boolean) =>
+      renderToString(
+        <TooltipProvider>
+          <Letter message={{ n: 1, from: "close-reader", to: "root", text: "a finding", t: 0 }} other="close-reader" retired={retired} fresh={false} go={() => {}} />
+        </TooltipProvider>
+      )
+
+    expect(letter(true)).toContain('data-retired="close-reader"')
+    expect(letter(true)).toContain("grayscale")
+    expect(letter(true)).not.toContain("<button type=\"button\" class=\"font-medium")
+    expect(letter(false)).not.toContain("data-retired")
+    expect(letter(false)).toContain("hover:underline")
   })
 })
 

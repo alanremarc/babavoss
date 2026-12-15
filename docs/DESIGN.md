@@ -42,6 +42,8 @@ member     A conversation that joined another's session with `baba join <session
            shared: each of its commands names who runs it with `--as <member-name>`, root's `--as root`, and
            one that names nobody is refused. Root ends sharing by joining its own session as root.
            Root enlists a member in Tribe with its identity: a name, a framing and the model that runs it.
+           A name is lower case, its words joined by hyphens (`close-reader`): it is the address agents
+           type. Wherever the person reads it, the page shows it in Title Case, Close Reader.
            Joining answers with the member's desk. It checks no record: names are taken on trust.
 front door One resident process per machine, on loopback only. Lists every session at
            `http://127.0.0.1:<port>/` (default 8677, set in `~/.baba/settings.json`), and gives each session a
@@ -127,7 +129,7 @@ members        Who works with root in the session, kept by Tribe for the session
                `/members/NAME`. `/` says only how many there are.
 decisions      What waits on the person, kept by Tribe: a question root raises with two to four options, each
                shown by an exhibit, each member's stance in a line, the person's pick, and root's close. The
-               person picks on the members page; a pick by an agent is refused. An exhibit's page is drawn in
+               person picks on root's page; a pick by an agent is refused. An exhibit's page is drawn in
                a frame that cannot reach the session.
 presence       Who is acting, shown on the page and never kept: the face of whoever made an agent call shows on
                the tab it landed in, holds while they keep acting there, and fades once they stop. Where that
@@ -156,7 +158,11 @@ rail           A vertical strip on the side the person sets, beside each surface
                menu (`Edit mode`, `Reload`, `Close`), never by a button on it, and its icon dims again; it carries
                status/unread dots and the faces of who acts on it. At its foot, a face for each member, stacked
                up from root at the bottom; root's face carries the count of decisions that wait on the person,
-               and a face opens that member's sheet on the members page. Below root, the Settings gear, the rail's last item, which shows the settings page. A tab is
+               and a face opens that member's own page (`/members/NAME`): a lean profile on top (its face, how it
+               stands, its framing as who it is, its task and what it left) over two feeds, Inbox on the left and
+               Outbox on the right, newest on top, which stack when the page is narrow, and where a
+               retired member is drawn in grey, opening nothing, a tooltip saying why; root's page, at
+               `/members`, holds the open decisions between its profile and its feeds. Below root, the Settings gear, the rail's last item, which shows the settings page. A tab is
                drawn the same whoever opened it. `mod+k` and `mod+j` step through the open tabs. Where no
                tab is shown, home, the page at `/`, says to pick a surface on the rail.
 edit mode      Per-tab shell workbench (persisted per tab in `sessionStorage`, zero iframe remount): shrinks
@@ -168,7 +174,7 @@ edit mode      Per-tab shell workbench (persisted per tab in `sessionStorage`, z
                - Overview: DOM `data-baba-layout` X-Ray tree, mounted `useInspector()` controls/metrics,
                  live Route Map, and live handles & facts.
                - Checks: live behavioral `story()` narrative and scenario tree from `bun test`.
-settings       The shell's own page at `/settings`, shown in the content area as the members page is (no surface:
+settings       The shell's own page at `/settings`, shown in the content area as a member's page is (no surface:
                no process, no discovery), reached from the gear, the rail's last item (`~/.baba/settings.json`),
                shared across sessions, projects and worktrees: Mode, Neutral/Absolutely/Ocean presets + 2D
                OKLCH Dynamic theme pad (Wash moods & Surprise dice), Text size slider, Side (where the rail and

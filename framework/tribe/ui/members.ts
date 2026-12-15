@@ -1,4 +1,4 @@
-// What the rail's faces and the members page say, as pure functions: how a member stands in a word and since when, what
+// What the rail's faces and the members' pages say, as pure functions: how a member stands in a word and since when, what
 // waits on the person, and the colour each face takes so that no two in a session share one.
 
 export type State = "working" | "waiting" | "done" | "stopped"
@@ -16,8 +16,9 @@ export type Option = { k: number; label: string; gains: string[]; costs: string[
 export type Decision = { at: string; n: number; question: string; blocks: string; recommend: number; picked: number; closed: boolean; t: number; options: Option[]; against: Stance[] }
 
 export const ROOT = "root"
-/** What the members page says while root works alone. */
-export const NO_MEMBERS = "No members yet."
+
+/** A name as the person reads it, in Title Case: `rail-dragger` is Rail Dragger. Agents keep the name itself, the address they type. */
+export const titled = (name: string): string => name.split("-").map((word) => word.charAt(0).toUpperCase() + word.slice(1)).join(" ")
 /** How many hues a session's faces are spread over: twelve, 30° apart, more where more members sit. */
 const SLOTS = 12
 
@@ -34,7 +35,7 @@ export function ago(since: number, now: number): string {
 }
 
 /** How a member stands, in a word: working, waiting on whom, done or stopped. */
-export const stands = (member: Pick<MemberRow, "state" | "on">) => (member.state === "waiting" ? `waiting on ${member.on}` : member.state)
+export const stands = (member: Pick<MemberRow, "state" | "on">) => (member.state === "waiting" ? `waiting on ${titled(member.on)}` : member.state)
 
 /** The members besides root. */
 export const others = (members: readonly MemberRow[]) => members.filter((member) => member.name !== ROOT)
@@ -105,7 +106,7 @@ export const exhibitPage = (kind: ExhibitKind, body: string, small: boolean, pal
     : `<!doctype html><html style="${palette};scrollbar-color:var(--line) transparent"><head>${SEALED}</head><body style="margin:0;background:var(--bg);color:var(--fg);font:13px system-ui,sans-serif;${small ? "overflow:hidden;" : ""}${kind === "svg" ? "height:100vh;display:grid;place-items:center" : ""}">${kind === "svg" ? "<style>svg{width:100%;height:100vh;display:block}</style>" : ""}${body}</body></html>`
 
 /**
- * The decisions the members page draws, by where each is read: those it drew since the person came to it, in their places, then
+ * The decisions root's page draws, by where each is read: those it drew since the person came to it, in their places, then
  * the ones raised since. One root closed meanwhile keeps its place, shut, so nothing below it moves under the pointer.
  */
 export const keptDecisions = (drawn: readonly string[], open: readonly string[]): string[] => [...drawn, ...open.filter((at) => !drawn.includes(at))]

@@ -528,7 +528,7 @@ export function shell(surfaces: Record<string, AnySurface>, options: ShellOption
       say: say.bind({}),
       raise: raise.bind({}),
     }),
-    // The page's read, never offered to an agent: the mail to a member and by it, for its sheet on the members page.
+    // The page's read, never offered to an agent: the mail to a member and by it, for its inbox and outbox on its page.
     "/members/:name/mail": (model, { name }) => (roster.find(model, name ?? "") ? { messages: roster.mailOf(model, name ?? "") } : undefined),
     "/members/:name": (model, { name }) => {
       const member = roster.find(model, name ?? "")

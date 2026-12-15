@@ -12,7 +12,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "../../kit/components/to
 import { useConventions } from "../../ui/tab.tsx"
 import { dragged, MARK, moved, stepOf, type Mark } from "./rail.ts"
 import { Face } from "./face.tsx"
-import type { State } from "./members.ts"
+import { titled, type State } from "./members.ts"
 import { FADE_IN, FADE_OUT, PEAK, type Shown } from "./presence.ts"
 
 export const tabId = (key: string) => `tab-${key.replaceAll("/", "-")}`
@@ -256,7 +256,7 @@ export function Rail({
   )
 }
 
-/** A member's face at the rail's foot: a click opens its sheet on the members page, root's the decisions. */
+/** A member's face at the rail's foot: a click opens its page, root's with the decisions. */
 function Member({ member, tip }: { member: RailMember; tip: "left" | "right" }) {
   const label = member.says
 
@@ -307,8 +307,8 @@ function Entry({
   const persistentDot = item.mark === undefined && !!item.unread
   const hasMenu = Boolean(item.toggleEdit || item.reload || item.close)
   const unopenedNote = item.unopened ? ["Not open"] : []
-  // Who a face is, in words: its colour alone tells only someone who knows the members page.
-  const names = shown.filter((face) => !face.fading).map((face) => face.name)
+  // Who a face is, in words: its colour alone tells only someone who knows the members' pages.
+  const names = shown.filter((face) => !face.fading).map((face) => titled(face.name))
   const acting = names.length ? [`${names.join(", ")} acting`] : []
   const notes = [...unopenedNote, ...(item.editing ? ["Edit mode"] : []), ...said, ...acting]
 

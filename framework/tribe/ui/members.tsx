@@ -1,11 +1,13 @@
-// Who works in the session, as the person reads it. The members page, the shell's own place at /members, opened from a face at
-// the rail's foot, holds each open decision with its options, exhibits and stances, picked in one click and changeable until
-// root closes it; then each member's sheet: its framing whole, its task, its last note, and the mail to it and by it. The
-// person reads there and picks, and writes nothing else.
-import { useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react"
+// Who works in the session, as the person reads it: a page for each member, the shell's own at /members/NAME, opened from its
+// face at the rail's foot: a lean profile on top (its face and how it stands, its framing as who it is, its task and what it
+// left), then its inbox and its outbox as two feeds, newest on top. Root's page, at /members, also holds each open decision
+// with its options, exhibits and stances, picked in one click and changeable until root closes it. The person reads there and
+// picks, and writes nothing else.
+import { useContext, useEffect, useMemo, useRef, useState } from "react"
 import { Check, ExternalLink, Flag, Maximize2 } from "lucide-react"
 import { Button } from "../../kit/components/button.tsx"
 import { Dialog, DialogContent, DialogTitle } from "../../kit/components/dialog.tsx"
+import { Tooltip, TooltipContent, TooltipTrigger } from "../../kit/components/tooltip.tsx"
 import { cn } from "../../kit/cn.ts"
 import { call, read } from "../../ui/client.ts"
 import { ChangesContext } from "../../ui/tab.tsx"
@@ -15,16 +17,14 @@ import {
   EXHIBIT_SANDBOX,
   exhibitPage,
   keptDecisions,
-  NO_MEMBERS,
-  others,
   ROOT,
   stands,
+  titled,
   waitingOn,
   waitsLine,
   type Decision,
   type ExhibitKind,
   type MemberDesk,
-  type MemberRow,
   type MembersView,
   type Option,
   type Said,
@@ -129,7 +129,7 @@ function StanceLine({ stance }: { stance: Stance }) {
     <div className="flex gap-2 text-meta leading-snug">
       <Face name={stance.by} size={16} className="mt-px" />
       <p className="min-w-0 text-muted-foreground">
-        <span className="mr-1 font-medium text-foreground/85">{stance.by}</span>
+        <span className="mr-1 font-medium text-foreground/85">{titled(stance.by)}</span>
         {stance.text}
       </p>
     </div>
@@ -227,7 +227,7 @@ function DecisionCard({ at, live, focused, refuse }: { at: string; live: boolean
           <Flag className="size-3 shrink-0" />
           <Face name={stance.by} size={16} />
           <span className="min-w-0">
-            <span className="font-medium">{stance.by}</span> backs none: {stance.text}
+            <span className="font-medium">{titled(stance.by)}</span> backs none: {stance.text}
           </span>
         </div>
       ))}
@@ -236,27 +236,6 @@ function DecisionCard({ at, live, focused, refuse }: { at: string; live: boolean
 }
 
 const clock = (t: number) => (t ? new Date(t).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false }) : "")
-
-/** A message on a sheet: who said it to whom, when, and its text, cut until clicked. */
-function Mail({ message }: { message: Said }) {
-  const [whole, setWhole] = useState(false)
-
-  return (
-    <li className="flex gap-2.5 py-1.5">
-      <Face name={message.from} size={18} className="mt-0.5" />
-      <div className="min-w-0 flex-1">
-        <div className="flex items-baseline gap-1.5 text-meta">
-          <span className="font-medium text-foreground">{message.from}</span>
-          <span className="text-muted-foreground">to {message.to === "all" ? "everyone" : message.to}</span>
-          <span className="text-muted-foreground/60 tabular-nums">{clock(message.t)}</span>
-        </div>
-        <button type="button" className={cn("block w-full text-start text-body leading-relaxed text-foreground/90", whole ? "whitespace-pre-line" : "line-clamp-3")} onClick={() => setWhole(!whole)}>
-          {message.text}
-        </button>
-      </div>
-    </li>
-  )
-}
 
 /** A text cut to a few lines until clicked. */
 function Clamped({ text, lines, className }: { text: string; lines: string; className?: string }) {
@@ -269,83 +248,158 @@ function Clamped({ text, lines, className }: { text: string; lines: string; clas
   )
 }
 
-const MAIL_SHOWN = 6
-
-/** A member's sheet: who it is, its framing whole, its task, its last note, and the mail to it and by it. */
-function Sheet({ row, now, live, focused }: { row: MemberRow; now: number; live: boolean; focused: boolean }) {
-  const desk = useRead<MemberDesk>(row.at, live)
-  const mail = useRead<{ messages: Said[] }>(`${row.at}/mail`, live)?.messages ?? []
-  const [all, setAll] = useState(false)
-  const ref = useRef<HTMLElement>(null)
-  const shown = all ? mail : mail.slice(-MAIL_SHOWN)
-
-  useEffect(() => {
-    if (focused) ref.current?.scrollIntoView({ block: "start" })
-  }, [focused])
+/**
+ * A message in a feed, a card of its own: the other side by face and name, when, and its text, cut until clicked. A retired
+ * member is drawn without colour and opens no page, as it has none; a tooltip says why.
+ */
+export function Letter({ message, other, retired, fresh, go }: { message: Said; other: string; retired: boolean; fresh: boolean; go: (name: string) => void }) {
+  const [whole, setWhole] = useState(false)
+  const everyone = other === "all"
 
   return (
-    <section
-      ref={ref}
-      data-sheet={row.name}
-      className={cn("flex min-w-0 scroll-mt-4 flex-col gap-3 rounded-xl border bg-foreground/2 p-4", focused ? "border-primary/60 ring-2 ring-primary/20" : "border-border/70")}
-    >
-      <header className="flex items-center gap-3">
-        <Face name={row.name} size={40} state={row.state} />
-        <div className="min-w-0">
-          <h3 className="truncate text-[15px] font-semibold text-foreground">{row.name}</h3>
-          <p className="flex flex-wrap gap-x-2 text-meta text-muted-foreground">
-            <span className={cn(row.state === "stopped" && "text-destructive", row.state === "waiting" && "text-foreground", row.state === "working" && "text-success")}>{stands(row)}</span>
-            {row.since > 0 && <span>{ago(row.since, now)}</span>}
-            {row.model && <span className="font-mono">{row.model}</span>}
-            {row.unread > 0 && <span className="text-muted-foreground">{row.unread} unread</span>}
-          </p>
-        </div>
-      </header>
-      {desk?.framing && <p className="text-body leading-snug whitespace-pre-line text-foreground/90">{desk.framing}</p>}
-      {desk?.task && (
-        <Field label="Task">
-          <Clamped text={desk.task} lines="line-clamp-4" className="text-body leading-snug text-foreground/85" />
-        </Field>
-      )}
-      {row.note && (
-        <Field label={row.state === "waiting" ? `What it waits on ${row.on} for` : "What it left"}>
-          <Clamped text={row.note} lines="line-clamp-5" className="text-body leading-snug text-foreground/85" />
-        </Field>
-      )}
-      <Field label={`Mail${mail.length ? ` · ${mail.length}` : ""}`}>
-        {mail.length === 0 ? (
-          <p className="text-body text-muted-foreground">Nothing said to it or by it yet.</p>
+    <li data-letter={message.n} className={cn("rounded-lg px-3 py-2.5", fresh ? "bg-warning/8 ring-1 ring-warning/25" : "bg-foreground/[0.035]")}>
+      <div className="flex items-center gap-1.5 text-meta">
+        {everyone ? (
+          <>
+            <span className="size-4 shrink-0 rounded-full border border-dashed border-border" />
+            <span className="font-medium text-foreground">everyone</span>
+          </>
+        ) : retired ? (
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <span data-retired={other} tabIndex={0} className="flex cursor-default items-center gap-1.5 grayscale">
+                <Face name={other} size={16} className="opacity-70" />
+                <span className="font-medium text-muted-foreground">{titled(other)}</span>
+              </span>
+            </TooltipTrigger>
+            <TooltipContent side="top">Retired by root; what it said stays</TooltipContent>
+          </Tooltip>
         ) : (
           <>
-            {mail.length > shown.length && (
-              <button type="button" className="text-meta text-muted-foreground underline hover:text-foreground" onClick={() => setAll(true)}>
-                {mail.length - shown.length} earlier
-              </button>
-            )}
-            <ol className="divide-y divide-border/40">
-              {shown.map((message) => (
-                <Mail key={message.n} message={message} />
-              ))}
-            </ol>
+            <Face name={other} size={16} />
+            <button type="button" className="font-medium text-foreground hover:underline" onClick={() => go(other)}>
+              {titled(other)}
+            </button>
           </>
         )}
-      </Field>
+        <span className="ml-auto text-muted-foreground/60 tabular-nums">{clock(message.t)}</span>
+      </div>
+      <button type="button" className={cn("mt-1 block w-full text-start text-body leading-relaxed text-foreground/90", whole ? "whitespace-pre-line" : "line-clamp-4")} onClick={() => setWhole(!whole)}>
+        {message.text}
+      </button>
+    </li>
+  )
+}
+
+/**
+ * Which ends of a scrolled list have more beyond them, read again as it scrolls, changes size or its rows change (`rows`):
+ * where the fade goes. It sets state only when an end changes: a fresh object on each read would draw the feed again and
+ * again, and that endless drawing holds back every page switch the shell makes in a transition.
+ */
+function useEnds(rows: number) {
+  const ref = useRef<HTMLDivElement>(null)
+  const [ends, setEnds] = useState({ above: false, below: false })
+
+  useEffect(() => {
+    const element = ref.current
+
+    if (!element) return
+    const measure = () => {
+      const above = element.scrollTop > 1
+      const below = element.scrollTop + element.clientHeight < element.scrollHeight - 1
+
+      setEnds((was) => (was.above === above && was.below === below ? was : { above, below }))
+    }
+    const observer = new ResizeObserver(measure)
+
+    measure()
+    observer.observe(element)
+    for (const child of element.children) observer.observe(child)
+    element.addEventListener("scroll", measure, { passive: true })
+
+    return () => {
+      observer.disconnect()
+      element.removeEventListener("scroll", measure)
+    }
+  }, [rows])
+
+  return [ref, ends] as const
+}
+
+/** A feed of a member's mail, newest on top, in a card that scrolls on its own and fades where more lies beyond. */
+function Feed({
+  label,
+  messages,
+  other,
+  seated,
+  fresh,
+  empty,
+  go,
+}: {
+  label: string
+  messages: Said[]
+  other: (m: Said) => string
+  /** Who still sits in the session: any other name in the mail was retired. */
+  seated: Set<string>
+  fresh?: Set<number>
+  empty: string
+  go: (name: string) => void
+}) {
+  const [ref, ends] = useEnds(messages.length)
+
+  return (
+    <section data-feed={label.toLowerCase()} className="flex h-[28rem] min-h-0 flex-col rounded-xl border border-border/70 md:h-auto">
+      <h2 className="flex shrink-0 items-baseline gap-1.5 px-4 pt-3 pb-2 text-meta font-medium text-muted-foreground">
+        {label}
+        {messages.length > 0 && <span className="tabular-nums">{messages.length}</span>}
+      </h2>
+      <div
+        ref={ref}
+        className={cn(
+          "no-scrollbar min-h-0 flex-1 overflow-y-auto overscroll-y-contain px-3 pb-3",
+          ends.above && ends.below ? "mask-y-from-[calc(100%-28px)]" : ends.above ? "mask-t-from-[calc(100%-28px)]" : ends.below && "mask-b-from-[calc(100%-28px)]"
+        )}
+      >
+        {messages.length === 0 ? (
+          <p className="px-1 py-6 text-center text-body text-muted-foreground">{empty}</p>
+        ) : (
+          <ol className="flex flex-col gap-2">
+            {[...messages].reverse().map((message) => (
+              <Letter key={message.n} message={message} other={other(message)} retired={other(message) !== "all" && !seated.has(other(message))} fresh={fresh?.has(message.n) ?? false} go={go} />
+            ))}
+          </ol>
+        )}
+      </div>
     </section>
   )
 }
 
-function Field({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div>
-      <p className="mb-1 text-[10px] font-medium tracking-wide text-muted-foreground uppercase">{label}</p>
-      {children}
-    </div>
-  )
-}
-
-/** The members page: each open decision in the order raised, then each member's sheet, root first. */
-export function MembersPage({ view, route, live, refuse }: { view: MembersView | undefined; route: string; live: boolean; refuse: (reason: string) => void }) {
+/**
+ * A member's page, the whole height of the content: a lean profile on top (its face, name and how it stands, its framing as
+ * who it is, its task and what it left; on root's, the decisions that wait on the person), then its inbox on the left and its
+ * outbox on the right, each a feed with the newest on top; stacked where the page is narrow.
+ */
+export function MembersPage({
+  view,
+  route,
+  live,
+  refuse,
+  go,
+}: {
+  view: MembersView | undefined
+  route: string
+  live: boolean
+  refuse: (reason: string) => void
+  /** Shows a member's page. */
+  go: (name: string) => void
+}) {
   const now = useNow(live)
+  const focus = route.replace(/^\//, "")
+  const decided = /^decisions\/(\d+)$/.exec(focus)?.[1]
+  const name = view?.members.some((member) => member.name === focus) ? focus : ROOT
+  const row = view?.members.find((member) => member.name === name)
+  const desk = useRead<MemberDesk>(row?.at, live)
+  const mail = useRead<{ messages: Said[] }>(row && `${row.at}/mail`, live)?.messages ?? []
   const open = (view?.decisions ?? []).map((it) => it.at)
   const [drawn, setDrawn] = useState<string[]>([])
   const key = open.join(" ")
@@ -353,30 +407,57 @@ export function MembersPage({ view, route, live, refuse }: { view: MembersView |
   // What was drawn stays drawn while the person is here; on leaving, the page forgets what root closed.
   useEffect(() => setDrawn((before) => (live ? keptDecisions(before, open) : open)), [live, key])
 
-  if (!view) return null
+  if (!view || !row) return null
 
-  const focus = route.replace(/^\//, "")
-  const decided = /^decisions\/(\d+)$/.exec(focus)?.[1]
+  const root = name === ROOT
   const waits = waitingOn(view.decisions)
-  const decisions = live ? keptDecisions(drawn, open) : open
-  const root = view.members.find((member) => member.name === ROOT)
-  const members = [...(root ? [root] : []), ...others(view.members)]
+  const decisions = root ? (live ? keptDecisions(drawn, open) : open) : []
+  const inbox = mail.filter((message) => message.from !== name)
+  const outbox = mail.filter((message) => message.from === name)
+  const seated = new Set(view.members.map((member) => member.name))
+  const fresh = new Set(inbox.slice(inbox.length - row.unread).map((message) => message.n))
+  const about = [
+    ...(desk?.task ? [{ label: "Task", text: desk.task }] : []),
+    ...(row.note ? [{ label: row.state === "waiting" ? `Waits on ${titled(row.on)}` : "Left", text: row.note }] : []),
+  ]
 
   return (
-    <div data-page="members" className="h-full overflow-y-auto">
-      <div className="mx-auto flex max-w-5xl flex-col gap-3 p-5">
-        <div className="flex items-baseline gap-2">
-          <h1 className="text-[17px] font-semibold text-foreground">Members</h1>
-          <span className={cn("text-body", waits ? "text-warning" : "text-muted-foreground")}>{waits ? waitsLine(waits) : "nothing waits on you"}</span>
-        </div>
-        {decisions.map((at) => (
-          <DecisionCard key={at} at={at} live={live} focused={decided === at.split("/").at(-1)} refuse={refuse} />
-        ))}
-        {others(view.members).length === 0 && <p className="rounded-xl border border-dashed border-border/60 px-4 py-6 text-center text-body text-muted-foreground">{NO_MEMBERS}</p>}
-        <div className="grid gap-3" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(min(26rem, 100%), 1fr))" }}>
-          {members.map((member) => (
-            <Sheet key={member.name} row={member} now={now} live={live} focused={focus === member.name} />
-          ))}
+    <div data-page="member" data-member={name} className="h-full overflow-y-auto md:overflow-hidden">
+      <div className="mx-auto flex min-h-full max-w-5xl flex-col gap-4 px-6 py-6 md:h-full">
+        <header className="flex shrink-0 items-start gap-3.5">
+          <Face name={name} size={44} state={root ? undefined : row.state} />
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-baseline gap-x-2">
+              <h1 className="text-[17px] leading-tight font-semibold text-foreground">{titled(name)}</h1>
+              <p className="flex flex-wrap gap-x-2 text-meta text-muted-foreground">
+                {root ? (
+                  <span className={cn(waits ? "text-warning" : "")}>{waits ? waitsLine(waits) : "nothing waits on you"}</span>
+                ) : (
+                  <span className={cn(row.state === "stopped" && "text-destructive", row.state === "waiting" && "text-foreground", row.state === "working" && "text-success")}>{stands(row)}</span>
+                )}
+                {!root && row.since > 0 && <span>{ago(row.since, now)}</span>}
+                {row.model && <span className="font-mono">{row.model}</span>}
+              </p>
+            </div>
+            {desk?.framing && <Clamped text={desk.framing} lines="line-clamp-2" className="mt-1 max-w-prose text-body leading-snug text-foreground/85" />}
+            {about.map((it) => (
+              <div key={it.label} className="mt-1 flex max-w-prose gap-2 text-body">
+                <span className="shrink-0 text-muted-foreground">{it.label}</span>
+                <Clamped text={it.text} lines="line-clamp-1" className="min-w-0 leading-snug text-foreground/85" />
+              </div>
+            ))}
+          </div>
+        </header>
+        {decisions.length > 0 && (
+          <div className="flex shrink-0 flex-col gap-3">
+            {decisions.map((at) => (
+              <DecisionCard key={at} at={at} live={live} focused={decided === at.split("/").at(-1)} refuse={refuse} />
+            ))}
+          </div>
+        )}
+        <div className="grid gap-4 md:min-h-0 md:flex-1 md:grid-cols-2">
+          <Feed label="Inbox" messages={inbox} other={(m) => m.from} seated={seated} fresh={fresh} empty="Nothing said to it yet." go={go} />
+          <Feed label="Outbox" messages={outbox} other={(m) => m.to} seated={seated} empty="It has said nothing yet." go={go} />
         </div>
       </div>
     </div>

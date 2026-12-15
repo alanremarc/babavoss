@@ -1,8 +1,8 @@
 // The shell page: renders the rail on the side the person sets (every surface, open or not, then the members' faces and
 // what waits on the person), hosts each open skill surface inside a warm same-origin iframe, multiplexes the single Shell SSE stream
 // (targeted by surface when known) to iframes over postMessage, handles shell-level toasts, confirmations, Settings,
-// Edit Mode, and agent `show` pointing, shows a calm waiting page when no tab is open, and the members page at
-// /members.
+// Edit Mode, and agent `show` pointing, shows a calm waiting page when no tab is open, and each member's page at
+// /members/NAME, root's at /members.
 import { startTransition, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react"
 import type { Handle, View } from "../../core/index.ts"
 import type { SupervisedStatus } from "../../core/runtime/supervisor.ts"
@@ -28,7 +28,7 @@ import { Desktop, factsOf, Foot } from "./home.tsx"
 import { iconFor } from "./icons.tsx"
 import { IframeTab, type ForwardedShortcut } from "./iframe-tab.tsx"
 import { Faces } from "./face.tsx"
-import { hues, others as besides, ROOT, stands, waitingOn, waitsLine, type MembersView } from "./members.ts"
+import { hues, others as besides, ROOT, stands, titled, waitingOn, waitsLine, type MembersView } from "./members.ts"
 import { MembersPage } from "./members.tsx"
 import { faces, heard, nextChange, prune, type Presence } from "./presence.ts"
 import { landed, LIFE, namesCall, type Risen } from "./rise.ts"
@@ -55,7 +55,7 @@ type Tab = { row: Row; label: string; icon: ReactNode; mark?: Mark; why: string[
 const parse = () => placeOf(location.pathname)
 const urlOf = (key: string, route = "/") =>
   key === HOME ? "/" : key === SETTINGS ? "/settings" : (key === MEMBERS ? "/members" : key) + (route === "/" ? "" : route)
-/** The shell's own pages: home, the members page and the settings page, which are no surface's tab. */
+/** The shell's own pages: home, the members' pages and the settings page, which are no surface's tab. */
 const own = (key: string) => key === HOME || key === MEMBERS || key === SETTINGS
 
 const editingStorageKey = () => {
@@ -185,7 +185,7 @@ export function Shell() {
     }
   }, [])
 
-  // The members and the decisions that wait, for the rail's faces and the members page; a door before members were Tribe's has none.
+  // The members and the decisions that wait, for the rail's faces and the members' pages; a door before members were Tribe's has none.
   const readMembers = useCallback(() => {
     void read<MembersView>("/members")
       .then((next) => setRoster({ members: next.members ?? [], decisions: next.decisions ?? [] }))
@@ -385,7 +385,7 @@ export function Shell() {
         onHealth: (h) => setHealth(h.text),
         onSupervisor: applySupervised,
         onNotice: (notice) => {
-          // On the members page a notice about the members says what the page already draws, and a toast there lies over a pick.
+          // On a member's page a notice about the members says what the page already draws, and a toast there lies over a pick.
           const drawn = activeRef.current === MEMBERS && !document.hidden && notice.at?.startsWith(`/${MEMBERS}`)
 
           if (shouldToastNotice(notice) && !drawn) {
@@ -656,7 +656,7 @@ export function Shell() {
 
         return {
           name: member.name,
-          says: root ? (waits ? `root · ${waitsLine(waits)}` : "root · nothing waits on you") : `${member.name} · ${stands(member)}`,
+          says: root ? (waits ? `Root · ${waitsLine(waits)}` : "Root · nothing waits on you") : `${titled(member.name)} · ${stands(member)}`,
           ...(root ? { id: tabId(MEMBERS), count: waits } : { state: member.state }),
           active: shown,
           open: () => go(MEMBERS, route),
@@ -715,7 +715,13 @@ export function Shell() {
                     )}
                   </Overlay>
                   <TabContent address={MEMBERS} hidden={active !== MEMBERS}>
-                    <MembersPage view={roster} route={routes[MEMBERS] ?? "/"} live={active === MEMBERS} refuse={setError} />
+                    <MembersPage
+                      view={roster}
+                      route={routes[MEMBERS] ?? "/"}
+                      live={active === MEMBERS}
+                      refuse={setError}
+                      go={(name) => go(MEMBERS, name === ROOT ? "/" : `/${name}`)}
+                    />
                   </TabContent>
                   <TabContent address={SETTINGS} hidden={active !== SETTINGS}>
                     <SettingsPage live={active === SETTINGS} settings={settings} />
