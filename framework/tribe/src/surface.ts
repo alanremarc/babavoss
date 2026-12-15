@@ -1,7 +1,7 @@
-// The shell: the root surface of a Baba Voss session. Holds discovered skill surfaces, listed in a fixed order (project
-// first, then global, alphabetical within each), and their open tabs, one a surface, each at /NAME; prefixes tab view
-// paths and notices under the tab's address,
-// isolates surface errors per tab, and offers open, open_path, close, and show at /. Keeps the session's members and
+// The shell: the root surface of a Baba Voss session. Holds discovered skill surfaces, listed in the person's order (saved
+// for the project, as arrange leaves it) and after those in the fixed order (project first, then global, alphabetical
+// within each), and their open tabs, one a surface, each at /NAME; prefixes tab view paths and notices under the tab's
+// address, isolates surface errors per tab, and offers open, open_path, close, show and arrange at /. Keeps the session's members and
 // their mail: root enlists, wakes and retires them at /members, and a member reads its desk and rests at /members/NAME.
 // Keeps the decisions put to the person: root raises one at /members, and each stands at /members/decisions/N.
 import { action, isPerson, revealed, surface, view, type AnySurface, type Call, type Json, type Notice, type Surface, type Update, type View } from "../../core/index.ts"
@@ -32,6 +32,8 @@ export type ShellOptions = {
   lifecycle?: SurfaceLifecycle
   /** Surfaces found in the person's own skill directories, listed after the project's. */
   global?: Iterable<string>
+  /** The project's saved order of surfaces by name, read as it now stands (another session may have saved it), and where arrange saves a new one. */
+  order?: { saved: () => string[]; save: (names: string[]) => void }
 }
 
 export const EMPTY = "no skill surfaces discovered yet; scaffold one with `baba new NAME` or open any surface path with `baba open PATH`"
@@ -154,6 +156,14 @@ const timed = (before: ShellModel, after: ShellModel, when: number): ShellModel 
   }
 }
 
+/** Surface names with those in `saved` first, in its order, and the rest after: the project's, then the `globals`, alphabetical within each. */
+export function arranged(names: readonly string[], saved: readonly string[], globals: ReadonlySet<string>): string[] {
+  const first = saved.filter((name, i) => names.includes(name) && saved.indexOf(name) === i)
+  const rest = names.filter((name) => !first.includes(name)).sort((a, b) => Number(globals.has(a)) - Number(globals.has(b)) || a.localeCompare(b))
+
+  return [...first, ...rest]
+}
+
 /** The session shell surface over discovered `surfaces`. */
 export function shell(surfaces: Record<string, AnySurface>, options: ShellOptions = {}): Surface<ShellModel, ShellEvent, ShellCommand> {
   const title = options.title ?? "baba"
@@ -169,8 +179,9 @@ export function shell(surfaces: Record<string, AnySurface>, options: ShellOption
   }
 
   const tabAt = (model: ShellModel, place: { name: string }) => model.tabs.find((t) => t.surface === place.name)
-  // The fixed order of the surfaces: the project's first, then the person's own, alphabetical within each.
-  const listed = (names: Iterable<string>) => [...names].sort((a, b) => Number(globals.has(a)) - Number(globals.has(b)) || a.localeCompare(b))
+  const saved = () => options.order?.saved() ?? []
+  // The saved order first, then the rest in the fixed order: the project's first, then the person's own, alphabetical within each.
+  const listed = (names: Iterable<string>) => arranged([...names], saved(), globals)
   const pointing = (model: ShellModel, at: string): Pointed => ({ at, n: (model.pointed?.n ?? 0) + 1 })
 
   const attempt = <T>(tab: Tab, fn: (s: AnySurface) => T): { ok: T } | undefined => {
@@ -351,6 +362,25 @@ export function shell(surfaces: Record<string, AnySurface>, options: ShellOption
     },
   })
 
+  const arrange = action({
+    name: "arrange",
+    description: "set the order of the surfaces, saved for the project: names, first to last, separated by spaces; those not named keep their order after them",
+    subject: {},
+    inputs: { order: "string" },
+    update(model: ShellModel, { order }): Update<ShellModel, ShellCommand> {
+      const known = [...held.keys(), ...unloaded.keys()]
+      const names = [...new Set(order.split(/[\s,]+/).filter(Boolean))]
+      const unknown = names.filter((name) => !known.includes(name))
+
+      if (!names.length) return { refused: "name the surfaces in the order they go, first to last, as listed at /" }
+      if (unknown.length) return { refused: `no surface ${unknown.join(", ")}: arrange names surfaces listed at /` }
+      // Those not named keep their order after the named; a saved name not here now, as one uninstalled for a while, keeps its place last.
+      options.order?.save([...names, ...listed(known).filter((name) => !names.includes(name)), ...saved().filter((name) => !known.includes(name))])
+
+      return { model: { ...model } }
+    },
+  })
+
   const ruled = (model: ShellModel, result: roster.Roster | { refused: string }): Update<ShellModel, ShellCommand> =>
     "refused" in result ? result : { model: { ...model, members: result.members, messages: result.messages } }
   const deskName = (path: string) => /^\/members\/([^/]+)$/.exec(path)?.[1] ?? ""
@@ -480,7 +510,7 @@ export function shell(surfaces: Record<string, AnySurface>, options: ShellOption
     "/members/decisions/:n/exhibits/:k": (model, { n, k }) => decided.decisionOf(model.decisions, Number(n))?.options[Number(k) - 1]?.exhibit,
   })
 
-  const desktop = view([open, close, show, openPathAction, enlist, retire, say, wake, rest, raise], {
+  const desktop = view([open, close, show, arrange, openPathAction, enlist, retire, say, wake, rest, raise], {
     "/members": (model) => ({
       ...(options.session && { session: options.session }),
       how: "Root enlists each member with an identity, written as its framing (who it is, why it is there, what its bias is), and a task, then starts it to run `baba join SESSION NAME` and read its desk at /members/NAME. If you are root and do not remember these members: `needs` lists who needs you and why. Wake each with the why and resume it through your harness, or rest it as done at its desk. A member shown working that your harness does not show running has stopped: rest it as stopped at its desk. What is the person's to judge root raises as a decision; once the person picks, it shows under `needs` as person: act on the pick, then close the decision.",
@@ -532,6 +562,7 @@ export function shell(surfaces: Record<string, AnySurface>, options: ShellOption
         close: close.bind({ n: tab.n }),
       })),
       ...(model.tabs.length > 0 && { show: show.bind({}) }),
+      ...(held.size + unloaded.size > 1 && { arrange: arrange.bind({}) }),
       ...(lifecycle?.mount && { open_path: openPathAction.bind({}) }),
       ...(model.pointed && { pointed: model.pointed }),
     }),

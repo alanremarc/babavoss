@@ -2,6 +2,7 @@
 // user skill directories (`.agents/skills/*/surface`, `.claude/skills/*/surface`, `~/.agents/skills/*/surface`,
 // `~/.claude/skills/*/surface`) and supporting ad-hoc `open_path` mounting. Every skill surface runs in its own
 // isolated OS process supervised lazily on first open and reverse-proxied under `/_s/<name>/*`.
+import { statSync } from "node:fs"
 import { homedir } from "node:os"
 import { join } from "node:path"
 import { main } from "../../core/bv/door.ts"
@@ -15,8 +16,34 @@ import { bootPaths } from "../src/boot.ts"
 import { createExternalBridge } from "../src/external.ts"
 import { shellUi } from "../src/hosting.ts"
 import { shellState } from "../src/keep.ts"
-import { projectPrefsFile } from "../src/prefs.ts"
+import { patchPrefs, projectPrefsFile, readPrefs } from "../src/prefs.ts"
 import { shell, type SurfaceLifecycle } from "../src/surface.ts"
+
+// The project's order of surfaces, kept with its preferences, which every worktree of the repository shares.
+const ORDER = "surfaces.order"
+
+const savedOrder = (raw: string | undefined): string[] => {
+  try {
+    const list: unknown = JSON.parse(raw ?? "[]")
+
+    return Array.isArray(list) ? list.filter((name): name is string => typeof name === "string") : []
+  } catch {
+    return []
+  }
+}
+
+/** The saved order, read again only when its file changes: another session of the project, in any worktree, may save one. */
+const orderIn = (file: string) => {
+  let read = { at: Number.NaN, names: [] as string[] }
+
+  return () => {
+    const at = statSync(file, { throwIfNoEntry: false })?.mtimeMs ?? 0
+
+    if (at !== read.at) read = { at, names: savedOrder(readPrefs(file)[ORDER]) }
+
+    return read.names
+  }
+}
 
 await main("baba", async () => {
   const project = await loadProject(process.cwd())
@@ -78,6 +105,7 @@ await main("baba", async () => {
         broken,
         lifecycle,
         global: supervisedSpecs.filter((s) => s.scope === "global").map((s) => s.name),
+        ...(prefsFile && { order: { saved: orderIn(prefsFile), save: (names: string[]) => void patchPrefs(prefsFile, { [ORDER]: JSON.stringify(names) }) } }),
       }),
       boot: bootPaths,
       keep: state.keep,

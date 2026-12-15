@@ -48,6 +48,7 @@ type RootView = {
   surfaces: SurfaceEntry[]
   tabs: Row[]
   pointed?: Pointed
+  arrange?: Handle
 }
 type Tab = { row: Row; label: string; icon: ReactNode; mark?: Mark; why: string[]; fresh: boolean }
 
@@ -445,6 +446,26 @@ export function Shell() {
     [go, notify, refreshSupervised, root?.surfaces, rows, sync]
   )
 
+  // A drop on the rail sets the surfaces' order at /, which keeps it for the project; / answers with the new order.
+  const arrange = useCallback(
+    async (ids: string[]) => {
+      if (!root?.arrange) return
+      // Drawn in the new order at once, in the frame the drop ends, so the dropped icon never steps back to its old place.
+      setRoot((was) => was && { ...was, surfaces: [...was.surfaces].sort((a, b) => ids.indexOf(`/${a.name}`) - ids.indexOf(`/${b.name}`)) })
+
+      const res = await call("/", root.arrange.name, { order: ids.map((id) => id.slice(1)).join(" ") })
+
+      if (res.outcome === "refused") {
+        notify({ tone: "error", text: res.reason })
+        sync()
+
+        return
+      }
+      if (res.view) setRoot(res.view as RootView)
+    },
+    [notify, root?.arrange, sync]
+  )
+
   const closeTab = useCallback(
     async (row: Row) => {
       if (!row.close) return
@@ -591,7 +612,7 @@ export function Shell() {
     return () => clearTimeout(timer)
   }, [presence, drawnAt])
 
-  // Every surface on the rail, in the fixed order of /: an open one by its tab, one not open dimmed, opened by a click.
+  // Every surface on the rail, in the order of /: an open one by its tab, one not open dimmed, opened by a click.
   const railTabs: RailItem[] = (root?.surfaces ?? []).map((s) => {
     const t = tabs.find((tab) => tab.row.surface === s.name)
 
@@ -667,6 +688,7 @@ export function Shell() {
                   side={conventions.side}
                   members={railMembers}
                   tabs={railTabs}
+                  {...(root?.arrange && { reorder: (ids: string[]) => void arrange(ids) })}
                   active={active}
                   select={(key) => (openSet.has(key) ? go(key) : void openSurface(key.slice(1)))}
                   settingsActive={active === SETTINGS}

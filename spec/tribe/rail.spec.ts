@@ -1,9 +1,36 @@
-// The side rail: close successor, arrow/Home/End navigation, tab marks, and fixed shortcuts.
+// The side rail: dragging, close successor, arrow/Home/End navigation, tab marks, and fixed shortcuts.
 import { describe, expect, it } from "bun:test"
-import { cycled, markOf, standing, stepOf, successor } from "../../framework/tribe/ui/rail.ts"
+import { cycled, dragged, markOf, moved, standing, stepOf, successor } from "../../framework/tribe/ui/rail.ts"
 import { ALLOW_SHORTCUTS_MARK, commandOf, yields, type Focused } from "../../framework/ui/shortcuts.ts"
 
 const tab = (name: string) => ({ at: `/${name}` })
+
+describe("dragging a surface", () => {
+  // Three entries 100 tall with a gap of 4, from y=10; the strip may be travelled down all three.
+  const rects = [0, 1, 2].map((i) => ({ top: 10 + i * 104, bottom: 110 + i * 104 }))
+  const span = { top: 10, bottom: 318 }
+
+  it("holds an entry in place until its leading edge is past a neighbour's middle, then makes room", () => {
+    expect(dragged(rects, 2, -40, span)).toMatchObject({ to: 2, shifts: [0, 0, -40] })
+    expect(dragged(rects, 2, -60, span)).toMatchObject({ to: 1, shifts: [0, 104, -60] })
+    expect(dragged(rects, 2, -180, span)).toMatchObject({ to: 0, shifts: [104, 104, -180] })
+    expect(dragged(rects, 0, 100, span)).toMatchObject({ to: 1, shifts: [100, -104, 0] })
+  })
+
+  it("holds the dragged entry inside the strip", () => {
+    expect(dragged(rects, 2, -999, span).shifts[2]).toBe(-208)
+    expect(dragged(rects, 0, 999, span).shifts[0]).toBe(208)
+  })
+
+  it("moves one entry to an index and leaves the rest in order", () => {
+    const order = ["a", "b", "c"]
+
+    expect(moved(order, "c", 0)).toEqual(["c", "a", "b"])
+    expect(moved(order, "a", 2)).toEqual(["b", "c", "a"])
+    expect(moved(order, "b", 9)).toEqual(["a", "c", "b"])
+    expect(moved(order, "x", 0)).toEqual(order)
+  })
+})
 
 describe("closing a tab", () => {
   const tabs = [tab("canvas"), tab("files"), tab("notes")]

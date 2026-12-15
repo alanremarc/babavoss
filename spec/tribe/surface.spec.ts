@@ -5,7 +5,7 @@ import { describe, expect, it } from "bun:test"
 import { action, run, story, surface, view, type Ports, type Saved, type Update } from "../../framework/core/index.ts"
 import { RESERVED } from "../../framework/core/provision.ts"
 import { alone } from "../../framework/tribe/src/members.ts"
-import { addressed, EMPTY, PATHS, patterned, shell, whole } from "../../framework/tribe/src/surface.ts"
+import { addressed, arranged, EMPTY, PATHS, patterned, shell, whole } from "../../framework/tribe/src/surface.ts"
 import { own } from "../../framework/ui/tab.tsx"
 
 type Model = { title: string; n: number; busy?: boolean }
@@ -467,6 +467,48 @@ describe("a tab's address", () => {
     const listed = story(s).agent.sees("/")!.surfaces as { name: string }[]
 
     expect(listed.map((it) => it.name)).toEqual(["files", "queue", "zeta", "alpha", "canvas"])
+  })
+
+  it("lists first the surfaces the person arranged, in their order, and saves it for the project", async () => {
+    let stored = ["zeta", "gone"]
+    const s = shell({ zeta: counter, files: counter, canvas: counter }, { global: ["canvas"], order: { saved: () => stored, save: (names) => (stored = names) } })
+    const { agent, person } = story(s)
+    const names = () => (agent.sees("/")!.surfaces as { name: string }[]).map((it) => it.name)
+
+    expect(names()).toEqual(["zeta", "files", "canvas"])
+    expect(await person.call("/", "arrange", { order: "canvas files" })).toMatchObject({ outcome: "written" })
+    expect(names()).toEqual(["canvas", "files", "zeta"])
+    expect(stored).toEqual(["canvas", "files", "zeta", "gone"])
+    expect(await agent.call("/", "arrange", { order: "files nope" })).toMatchObject({ outcome: "refused", reason: expect.stringContaining("no surface nope") })
+    expect(await agent.call("/", "arrange", { order: " " })).toMatchObject({ outcome: "refused", reason: expect.stringContaining("name the surfaces") })
+    expect(names()).toEqual(["canvas", "files", "zeta"])
+  })
+
+  it("keeps the order of the surfaces an arrange leaves unnamed", async () => {
+    let stored = ["zeta", "files", "canvas"]
+    const { agent } = story(shell({ zeta: counter, files: counter, canvas: counter }, { order: { saved: () => stored, save: (names) => (stored = names) } }))
+
+    await agent.call("/", "arrange", { order: "canvas" })
+    expect(stored).toEqual(["canvas", "zeta", "files"])
+  })
+
+  it("lists the order another session saved, as it now stands", () => {
+    let stored = ["files"]
+    const { agent } = story(shell({ zeta: counter, files: counter }, { order: { saved: () => stored, save: () => {} } }))
+    const names = () => (agent.sees("/")!.surfaces as { name: string }[]).map((it) => it.name)
+
+    expect(names()).toEqual(["files", "zeta"])
+    stored = ["zeta"]
+    expect(names()).toEqual(["zeta", "files"])
+  })
+
+  it("offers arrange only where there are surfaces to arrange", () => {
+    expect(story(shell({ counter })).agent.sees("/")!.arrange).toBeUndefined()
+    expect(story(shell({ counter, files: counter })).agent.sees("/")!.arrange).toMatchObject({ name: "arrange" })
+  })
+
+  it("keeps an order's first mention and drops names that are not surfaces", () => {
+    expect(arranged(["a", "b", "c", "g"], ["c", "x", "c", "a"], new Set(["b"]))).toEqual(["c", "a", "g", "b"])
   })
 
   it("gives a surface one tab: opening it again, by anyone, focuses that tab", async () => {

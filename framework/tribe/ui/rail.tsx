@@ -1,14 +1,16 @@
 // The rail: a vertical strip on the side the person sets. At its top, every surface as an icon, titled on hover, in the
-// order given: an open one with middle-click close, status/unread dots, the faces of who acts on it, and an Edit
+// order given (reordered by dragging one along y: the drag starts after 4px, the icon follows the pointer inside the strip,
+// the others make room, Escape puts it back, and a drop calls `reorder`): an open one with middle-click close, status/unread dots, the faces of who acts on it, and an Edit
 // mode/Reload/Close context menu (no close button, so none is hit by accident); one not open dimmed, opened by a click.
 // At its foot, a face for each member, stacked up from root at the bottom, root's carrying the count of decisions that
 // wait on the person; below root, the Settings gear, the rail's last item, which shows the settings page.
-import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react"
+import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react"
 import { PencilRulerIcon, RefreshCwIcon, SettingsIcon, XIcon } from "lucide-react"
 import { cn } from "../../kit/cn.ts"
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuSeparator, ContextMenuTrigger } from "../../kit/components/context-menu.tsx"
 import { Tooltip, TooltipContent, TooltipTrigger } from "../../kit/components/tooltip.tsx"
-import { MARK, stepOf, type Mark } from "./rail.ts"
+import { useConventions } from "../../ui/tab.tsx"
+import { dragged, MARK, moved, stepOf, type Mark } from "./rail.ts"
 import { Face } from "./face.tsx"
 import type { State } from "./members.ts"
 import { FADE_IN, FADE_OUT, PEAK, type Shown } from "./presence.ts"
@@ -53,6 +55,7 @@ export function Rail({
   tabs,
   active,
   select,
+  reorder,
   side,
   members = [],
   settingsActive,
@@ -61,6 +64,8 @@ export function Rail({
   tabs: RailItem[]
   active: string
   select: (id: string) => void
+  /** Called with every surface's id in the order a drop leaves them; without it nothing is dragged. */
+  reorder?: (ids: string[]) => void
   /** The side of the page the rail stands on; what it shows on hover opens away from that edge. */
   side: "left" | "right"
   /** Root first, then each member as enlisted: drawn up from root at the bottom. */
@@ -72,7 +77,78 @@ export function Rail({
   const list = useRef<HTMLDivElement>(null)
   const [more, setMore] = useState(false)
   const order = tabs.map((t) => t.id)
+  const [drag, setDrag] = useState<{ id: string; shifts: Record<string, number> }>()
+  const gesture = useRef<{ abort: () => void; swallow: boolean }>({ abort: () => {}, swallow: false })
+  const tabIds = tabs.map((t) => t.id).join("\n")
   const tip = side === "right" ? "left" : "right"
+
+  // A surface that comes or goes mid-drag leaves the measured strip stale: put the dragged one back.
+  useEffect(() => () => gesture.current.abort(), [tabIds])
+
+  const press = (event: ReactPointerEvent) => {
+    const element = list.current
+    const id = (event.target as HTMLElement).closest<HTMLElement>("[data-rail-pill]")?.dataset.railPill
+
+    if (!reorder || !element || !id || event.button !== 0 || !event.isPrimary || event.pointerType === "touch") return
+
+    const pills = [...element.querySelectorAll<HTMLElement>("[data-rail-pill]")]
+    const ids = pills.map((pill) => pill.dataset.railPill!)
+    const rects = pills.map((pill) => pill.getBoundingClientRect())
+    const view = element.getBoundingClientRect()
+    const span = { top: rects[0]!.top, bottom: rects[rects.length - 1]!.bottom }
+    const from = ids.indexOf(id)
+    const scroll = element.scrollTop
+    let live = false
+    let put = false
+    let to = from
+    const move = (e: PointerEvent) => {
+      if (e.pointerId !== event.pointerId || put) return
+      if (!live) {
+        if (Math.abs(e.clientY - event.clientY) < 4) return
+        live = true
+        try {
+          element.setPointerCapture(e.pointerId)
+        } catch {}
+      }
+
+      const scrolled = element.scrollTop - scroll
+      const shown = dragged(rects, from, e.clientY - event.clientY + scrolled, {
+        top: Math.max(span.top, view.top + scrolled),
+        bottom: Math.min(span.bottom, view.bottom + scrolled),
+      })
+
+      to = shown.to
+      setDrag({ id, shifts: Object.fromEntries(ids.map((key, i) => [key, shown.shifts[i]!])) })
+    }
+    const finish = (drop: boolean) => {
+      window.removeEventListener("pointermove", move)
+      window.removeEventListener("pointerup", up)
+      window.removeEventListener("pointercancel", lose)
+      window.removeEventListener("keydown", key)
+      element.removeEventListener("lostpointercapture", lose)
+      gesture.current.abort = () => {}
+      if (live) {
+        gesture.current.swallow = true
+        setTimeout(() => (gesture.current.swallow = false), 0)
+      }
+      setDrag(undefined)
+      if (drop && live && !put && to !== from) reorder(moved(ids, id, to))
+    }
+    const up = (e: PointerEvent) => e.pointerId === event.pointerId && finish(true)
+    const lose = () => finish(false)
+    const key = (e: globalThis.KeyboardEvent) => {
+      if (e.key !== "Escape" || !live) return
+      put = true
+      setDrag(undefined)
+    }
+
+    gesture.current.abort = lose
+    window.addEventListener("pointermove", move)
+    window.addEventListener("pointerup", up)
+    window.addEventListener("pointercancel", lose)
+    window.addEventListener("keydown", key)
+    element.addEventListener("lostpointercapture", lose)
+  }
 
   useEffect(() => {
     const element = list.current
@@ -126,7 +202,14 @@ export function Rail({
         aria-label="Surfaces"
         aria-orientation="vertical"
         onKeyDown={keys}
+        onPointerDown={press}
+        onClickCapture={(event) => {
+          if (!gesture.current.swallow) return
+          event.stopPropagation()
+          event.preventDefault()
+        }}
         className={cn(
+          drag && "cursor-grabbing select-none",
           "no-scrollbar flex min-h-0 w-full flex-1 flex-col items-center gap-1 overflow-y-auto overscroll-y-contain py-2",
           more && "mask-b-from-[calc(100%-32px)]"
         )}
@@ -138,6 +221,7 @@ export function Rail({
             tip={tip}
             active={active === item.id}
             select={() => select(item.id)}
+            {...(drag && { drag: { lifted: drag.id === item.id, shift: drag.shifts[item.id] ?? 0 } })}
           />
         ))}
       </div>
@@ -210,12 +294,15 @@ function Entry({
   tip,
   active,
   select,
+  drag,
 }: {
   item: RailItem
   tip: "left" | "right"
   active: boolean
   select: () => void
+  drag?: { lifted: boolean; shift: number }
 }) {
+  const still = useConventions().motion === "reduced"
   const shown = item.faces ?? []
   const said = item.why ?? []
   const persistentDot = item.mark === undefined && !!item.unread
@@ -228,7 +315,11 @@ function Entry({
   const notes = [...unackedNote, ...(item.editing ? ["Edit mode"] : []), ...said, ...acting]
 
   const pill = (
-    <div data-rail-pill={item.id} className="relative grid shrink-0 place-items-center">
+    <div
+      data-rail-pill={item.id}
+      className={cn("relative grid shrink-0 place-items-center", drag?.lifted && "z-30 rounded-full bg-sidebar shadow-md ring-1 ring-foreground/10")}
+      {...(drag && { style: { transform: `translateY(${drag.shift}px)`, ...(!drag.lifted && !still && { transition: "transform 150ms ease" }) } })}
+    >
       <button
         type="button"
         role="tab"

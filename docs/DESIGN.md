@@ -137,8 +137,10 @@ presence       Who is acting, shown on the page and never kept: the face of whoe
 discovery      Scans project skills (`.agents/skills/*/surface`, `.claude/skills/*/surface`) and machine-global
                skills (`~/.agents/skills/*/surface`, `~/.claude/skills/*/surface`), project overriding global.
                `baba open <path>` also mounts any surface directory directly into the live session, listed with
-               the project's. `/` lists the surfaces in a fixed order: the project's first, then the global ones,
-               alphabetical within each. New skill surfaces are scaffolded via `baba new NAME [--global]`.
+               the project's. `/` lists the surfaces in the project's order, set with `arrange` at `/` (by the
+               person dragging on the rail, or by an agent) and kept in the project's prefs, which every worktree
+               of the repository shares; the rest follow in a fixed order: the project's first, then the global
+               ones, alphabetical within each. New skill surfaces are scaffolded via `baba new NAME [--global]`.
 tab            A surface open in the session: one a surface, never two, at `/NAME`. Opening it again, by anyone,
                focuses that tab; closing it stops it, and opening it again starts it afresh.
 supervisor     Launches each surface package lazily, once, in its own POSIX process group (running
@@ -149,8 +151,8 @@ proxy & iframe Reverse-proxies each surface's HTTP, SSE and UI under `/_s/NAME/`
                tab mounts its UI in a same-origin iframe with zero-flash theme injection and `babaBridge: 1`,
                receiving shell SSE updates multiplexed over postMessage.
 rail           A vertical strip on the side the person sets, beside each surface's own sidebar. At its top,
-               every surface as an icon, titled on hover, in the fixed order of `/`, open or not: one not open is
-               dimmed, and a click opens it; an open one is closed by middle-click or the right-click context
+               every surface as an icon, titled on hover, in the order of `/`, open or not, reordered by dragging
+               one along the rail (Escape puts it back): one not open is dimmed, and a click opens it; an open one is closed by middle-click or the right-click context
                menu (`Edit mode`, `Reload`, `Close`), never by a button on it, and its icon dims again; it carries
                status/unread dots and the faces of who acts on it. At its foot, a face for each member, stacked
                up from root at the bottom; root's face carries the count of decisions that wait on the person,
