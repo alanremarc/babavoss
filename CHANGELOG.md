@@ -41,6 +41,9 @@ Release notes for `babavoss`, newest first. Pre-v1 releases are tagged `vX.Y.Z` 
 
 ### Runtime & SDK
 
+- **A `baba` call answers in about half the time:** With 8 tabs open and three members seated, a read of `/` or a tab now takes 12 to 15 ms where it took about 25, a call 14 to 17 ms where it took 36 to 45, a batch of ten calls in `-e` about 100 ms where it took 400, and a wake with no tabs about 65 ms where it took 95. What every answer says is unchanged. The call's surface view is answered at once and the session's other views are brought up to date behind it, so a surface's own change event no longer has every view fetched twice; `/` and each tab's view are made again only when what they show changed; and the CLI loads no more than the command needs, and asks the session's known endpoint first, probing it beside a read and ahead of a call.
+- **A surface's built page is kept for every session:** It is kept in `~/.baba/cache/surface-ui/`, beside the shell's, where it was kept in each session's state, and was built again by each session and, on a home on another file system than `/tmp`, by each start. A surface starts building its page a moment after it starts, so the first questions the shell asks it come first.
+- **What an agent was last shown is written without waiting on the disk:** Each agent's record of the views it was shown is still written whole and renamed into place, so a crash leaves the last record or the one before; a power cut can now take back its latest writes, and the agent is then shown the whole of a view, or a diff from an older one, at its next read. A surface's model, generations and the shell's state are written as before.
 - **`BABAVOSS_PORT`:** A port number, `0` for any free port, or `none` for no front door (the page is then at the runtime's own port, as before). A `BABAVOSS_HOME` other than `~/.baba` has no front door unless `BABAVOSS_PORT` names one.
 
 ### Shell

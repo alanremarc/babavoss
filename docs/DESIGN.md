@@ -236,6 +236,7 @@ wake       Every request wakes the session runtime with a strength: agent comman
    ├─ ports/<port>                    the session each port was given to; never removed
    ├─ sessions/<session-id>/          per-chat-session name, models, tabs, members with their mail and decisions, generations, endpoints, and service logs
    ├─ sessions/<session-id>/joined    the session this conversation joined, and its name there; its own session where shared
+   ├─ cache/shell-ui · surface-ui/    built pages of the shell and of each surface, by source stamp, shared by every session
    └─ projects/<hash>/prefs.json      canonical UI preferences shared across git worktrees
 ```
 

@@ -8,14 +8,13 @@
 // token header; a browser is admitted as the person with nothing to prove.
 import { existsSync, readFileSync, statSync } from "node:fs"
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http"
-import { timingSafeEqual } from "node:crypto"
 import { extname, join, normalize, resolve, sep } from "node:path"
 import { fileURLToPath } from "node:url"
 import type { Answer, Running } from "../surface/run.ts"
 import { revealed, type Args, type Json, type View } from "../surface/view.ts"
 import { island } from "./boot.ts"
 import { generations, isShellView } from "./gen.ts"
-import { ACTOR_HEADER, CALL_ID_HEADER, GEN_HEADER, GENS_HEADER, PROBE_HEADER, SERVICE_HEADER, STALE_HEADER, type Identity } from "./service.ts"
+import { ACTOR_HEADER, CALL_ID_HEADER, GEN_HEADER, GENS_HEADER, PROBE_HEADER, SERVICE_HEADER, STALE_HEADER, sameSecret, type Identity } from "./service.ts"
 import { textArgs, textSession, textView } from "./text.ts"
 import { signalOf, type Request, type Signal } from "./wake.ts"
 
@@ -40,6 +39,8 @@ export type DoorProxy = {
   isExternal(path: string, root: View | undefined): boolean
   /** Forwards an action call to the supervised surface process and updates cached state. */
   callExternal(path: string, handle: string, args: Args, actor: string, root: View | undefined): Promise<Answer>
+  /** The page at `path` is served: the tab it shows, where it is a supervised one, is started now, while the page loads. */
+  warm?(path: string, root: View | undefined): void
   /** Called after a shell-level `/` call succeeds (e.g. `open` or `close`) so surfaces start/stop lazily. */
   afterShellCall(handle: string, args: Args, afterRoot: View | undefined): Promise<void>
   /** Subscribes to live SSE events emitted by the supervisor (`supervisor`, `notice`, `gen-bump`). */
@@ -148,15 +149,6 @@ const readBody = (req: IncomingMessage) =>
       fail(error)
     })
   })
-/** Whether `given` is `secret`, in a time that does not tell how much of it was right. */
-const same = (given: unknown, secret: string) => {
-  if (typeof given !== "string") return false
-
-  const a = Buffer.from(given)
-  const b = Buffer.from(secret)
-
-  return a.length === b.length && timingSafeEqual(a, b)
-}
 /**
  * Whether the browser says another site started the request: Sec-Fetch-Site, which a page cannot set, as `cross-site`, or
  * `same-site`, another port of this host. Only direct navigation to the page html is let in.
@@ -410,7 +402,7 @@ export function door<M>(running: Running<M>, options: DoorOptions): Door {
 
   const handleRequest = async (req: IncomingMessage, res: ServerResponse) => {
     const port = (server.address() as { port: number } | null)?.port ?? 0
-    const program = same(req.headers[SERVICE_HEADER], options.identity.token)
+    const program = sameSecret(req.headers[SERVICE_HEADER], options.identity.token)
 
     if (program) res.setHeader(SERVICE_HEADER, options.identity.token)
     if (!admitted(req, port)) return json(res, 403, { error: "not this machine's client" })
@@ -678,6 +670,8 @@ export function door<M>(running: Running<M>, options: DoorOptions): Door {
     }
 
     if (html) {
+      options.proxy?.warm?.(path, rootView())
+
       const served = await page(path)
 
       if ("error" in served) {

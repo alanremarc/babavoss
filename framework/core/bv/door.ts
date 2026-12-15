@@ -1,14 +1,12 @@
 // A root's one entry: serve a session, or register it in ~/.baba/sessions/<id>/open.json and forward to the client.
 // Supports a lazy factory so cold-start registration never eagerly initializes the shell or supervisor before `--serve`.
-import { mkdirSync } from "node:fs"
 import { homedir } from "node:os"
-import { join, resolve } from "node:path"
+import { join } from "node:path"
 import { spawn } from "node:child_process"
 import type { RootDefinition } from "../root.ts"
 import { startRuntime, type RuntimeOptions } from "../runtime/runtime.ts"
 import { adoptHome } from "../provision.ts"
-import { recordSessionCwd, sessionCwd, stateDir } from "../state/state.ts"
-import { bv, load, save, sessionArgs, registryFile, type OpenRoot } from "./bv.ts"
+import { bv, register, sessionArgs } from "./bv.ts"
 
 export type ServeConfig = Pick<RuntimeOptions, "dev" | "watch" | "code" | "codeChanged" | "proxy" | "agent">
 export type LazyRoot = () => Promise<{ root: RootDefinition; serve?: ServeConfig }> | { root: RootDefinition; serve?: ServeConfig }
@@ -44,22 +42,9 @@ export async function main(nameOrRoot: string | RootDefinition, serveOrInit: Ser
 
   try {
     const { session } = sessionArgs([...args])
-    const state = stateDir({ name }, { id: session })
-    const file = registryFile(session)
     const command = process.env.BABAVOSS_COMMAND ?? (name === "baba" ? "baba" : name)
 
-    try {
-      mkdirSync(process.env.BABAVOSS_HOME, { recursive: true })
-      recordSessionCwd(state, process.cwd())
-
-      const roots = load<Record<string, OpenRoot>>(file) ?? {}
-
-      roots[name] = { ...roots[name], directory: sessionCwd(state)!, entry: resolve(process.argv[1]!), state, command }
-      save(file, roots)
-    } catch {
-      throw new Error("cannot register the root in its state folder; allow writing the registry (under a sandbox, in the harness settings)")
-    }
-
+    register(name, session, process.argv[1]!, command)
     process.exitCode = await bv(args, name, command)
   } catch (error) {
     console.error(error instanceof Error ? error.message : String(error))

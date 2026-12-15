@@ -1,6 +1,5 @@
 // JSON files, and text, written whole or not at all.
 import { closeSync, fsyncSync, mkdirSync, openSync, readFileSync, renameSync, rmSync, writeSync } from "node:fs"
-import { randomUUID } from "node:crypto"
 import { basename, dirname, join } from "node:path"
 
 /** A JSON file's value; undefined when there is no file (or on read/parse error when `tolerant` is true). */
@@ -21,18 +20,22 @@ export function readJsonFile<T>(path: string, { tolerant = false } = {}): T | un
   }
 }
 
+/** How a file is written: `own`, readable by its owner alone; `durable: false`, not flushed to disk before it is renamed in. */
+export type Writing = { own?: boolean; durable?: boolean }
+
 /**
  * A temporary file in the same directory, flushed, then renamed over the target. `own`: the file, and the directories made
- * for it, readable by their owner alone, as a session's state is.
+ * for it, readable by their owner alone, as a session's state is. `durable: false`: renamed in without waiting for the
+ * disk, for what may be lost to a power cut, never half-written: a crash of the process leaves the file whole.
  */
-export function writeJsonFile(path: string, value: unknown, { own = false } = {}): void {
-  writeTextFile(path, JSON.stringify(value, null, 2), { own })
+export function writeJsonFile(path: string, value: unknown, { own = false, durable = true }: Writing = {}): void {
+  writeTextFile(path, JSON.stringify(value, null, 2), { own, durable })
 }
 
 /** Text written whole or not at all, as writeJsonFile writes. */
-export function writeTextFile(path: string, text: string, { own = false } = {}): void {
+export function writeTextFile(path: string, text: string, { own = false, durable = true }: Writing = {}): void {
   const dir = dirname(path)
-  const temporary = join(dir, `.${basename(path)}.${randomUUID()}.tmp`)
+  const temporary = join(dir, `.${basename(path)}.${crypto.randomUUID()}.tmp`)
 
   mkdirSync(dir, { recursive: true, ...(own && { mode: 0o700 }) })
   try {
@@ -40,7 +43,7 @@ export function writeTextFile(path: string, text: string, { own = false } = {}):
 
     try {
       writeSync(fd, text)
-      fsyncSync(fd)
+      if (durable) fsyncSync(fd)
     } finally {
       closeSync(fd)
     }

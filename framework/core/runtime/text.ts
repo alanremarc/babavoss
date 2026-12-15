@@ -3,7 +3,7 @@
 // call (unlocked or guarded `--gen N` refusal) prepends only the net diff of what the person or surface changed — zero
 // hooks, zero notification spam.
 import { join } from "node:path"
-import { readJsonFile, writeJsonFile } from "../state/json-file.ts"
+import { readJsonFile, writeTextFile } from "../state/json-file.ts"
 import { diff, entries, rebase, tabAt, tabsIn, tell, whole, type Change } from "../present/present.ts"
 import { handles, revealed, typeOf, type Args, type Json } from "../surface/view.ts"
 import type { Cause, Running } from "../surface/run.ts"
@@ -108,6 +108,22 @@ const canonicalRoute = (rootView: Json | undefined, path: string): string => {
   return `${tab.at}${m[2] && m[2] !== "/" ? m[2] : ""}`
 }
 
+/** The facts of a view by key, each view's made once: a view of / that stands is one object, read by every actor's session. */
+const marked = new WeakMap<object, Map<string, string>>()
+const marksOf = (view: Json | undefined): Map<string, string> => {
+  if (!view || typeof view !== "object") return entries(view)
+
+  const kept = marked.get(view)
+
+  if (kept) return kept
+
+  const made = entries(view)
+
+  marked.set(view, made)
+
+  return made
+}
+
 const routeInSlot = (routePath: string, slot: string): boolean =>
   slot === "/" || routePath === slot || routePath.startsWith(`${slot}/`)
 
@@ -117,6 +133,20 @@ const routeInSlot = (routePath: string, slot: string): boolean =>
  * advance route baselines so they are never echoed back.
  */
 export function textSession<M>(running: Running<M>, dir: string, actor: string, command: string) {
+  // What the agent was shown is memory of a session, kept so a runtime that starts again goes on from it: written whole and
+  // only where it changed, and not waited on to reach the disk, so a power cut may take back the latest of it, and the
+  // agent is then shown again what it was shown last.
+  const written = new Map<string, { value: unknown; text: string }>()
+  const remember = (path: string, value: unknown) => {
+    const last = written.get(path)
+
+    if (last?.value === value) return
+
+    const text = JSON.stringify(value)
+
+    if (last?.text !== text) writeTextFile(path, text, { own: true, durable: false })
+    written.set(path, { value, text })
+  }
   const file = join(dir, "presented", "text.json")
   const byFile = join(dir, "presented", "by.json")
   const routesFile = join(dir, "presented", "routes.json")
@@ -130,11 +160,11 @@ export function textSession<M>(running: Running<M>, dir: string, actor: string, 
     }
   }
   let last = read()
-  let marks = entries(last)
+  let marks = marksOf(last)
   let version = running.version()
   const kept = readJsonFile<{ by?: Record<string, string[]> }>(byFile, { tolerant: true })
   const by = new Map<string, Set<string>>(Object.entries(kept?.by ?? {}).map(([k, w]) => [k, new Set(w)]))
-  const keep = () => writeJsonFile(byFile, { by: Object.fromEntries([...by].map(([k, w]) => [k, [...w]])) }, { own: true })
+  const keep = () => remember(byFile, { by: Object.fromEntries([...by].map(([k, w]) => [k, [...w]])) })
 
   const keptRoutes = readJsonFile<Record<string, StoredRoute>>(routesFile, { tolerant: true })
   const seenRoutes = new Map<string, RouteMemory>()
@@ -151,10 +181,9 @@ export function textSession<M>(running: Running<M>, dir: string, actor: string, 
   }
 
   const keepRoutes = () =>
-    writeJsonFile(
+    remember(
       routesFile,
-      Object.fromEntries([...seenRoutes].map(([k, v]) => [k, { view: v.view, ...(v.dirtyBy.size && { dirtyBy: [...v.dirtyBy] }) }])),
-      { own: true }
+      Object.fromEntries([...seenRoutes].map(([k, v]) => [k, { view: v.view, ...(v.dirtyBy.size && { dirtyBy: [...v.dirtyBy] }) }]))
     )
 
   const printedTabs = new Map<string, string>()
@@ -243,7 +272,7 @@ export function textSession<M>(running: Running<M>, dir: string, actor: string, 
 
     const cause = running.cause()
     const view = read()
-    const now = entries(view)
+    const now = marksOf(view)
     const who = cause?.quiet ? undefined : whoOf(cause, actor)
     const changed = [...new Set([...now.keys(), ...marks.keys()])].filter((key) => now.get(key) !== marks.get(key))
 
@@ -255,7 +284,7 @@ export function textSession<M>(running: Running<M>, dir: string, actor: string, 
     if (who === "person" && changed.length) acts += 1
     if (who === "you" && before !== undefined) {
       before = rebase(before, last, view)
-      if (before !== undefined) writeJsonFile(file, before, { own: true })
+      if (before !== undefined) remember(file, before)
     }
     if (who && who !== "you") {
       if (!isShellView(view)) {
@@ -305,7 +334,7 @@ export function textSession<M>(running: Running<M>, dir: string, actor: string, 
     before === undefined ? [] : diff(before, now, { command, ...extra }).filter(external)
 
   const seen = (now: Json | undefined) => {
-    if (now !== undefined) writeJsonFile(file, now, { own: true })
+    if (now !== undefined) remember(file, now)
     before = now
     by.clear()
     keep()
@@ -318,7 +347,7 @@ export function textSession<M>(running: Running<M>, dir: string, actor: string, 
     } else {
       for (const c of relevant) for (const k of under(c)) by.delete(k)
       before = advanceTabInRoot(before, now, targetTab)
-      if (before !== undefined) writeJsonFile(file, before, { own: true })
+      if (before !== undefined) remember(file, before)
       keep()
     }
   }
@@ -448,7 +477,7 @@ export function textSession<M>(running: Running<M>, dir: string, actor: string, 
 
       if (!now || (was && was.length === now.length && was.every((t, i) => same(t, now[i]!)))) return []
       heardOpen = now
-      writeJsonFile(openFile, now, { own: true })
+      remember(openFile, now)
       if (path === "/") return []
 
       const skill = (t: Open) => (t.skill ? ` (skill: ${t.skill})` : "")

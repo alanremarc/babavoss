@@ -1,7 +1,6 @@
 // The names sessions go by. A session is given one readable name at its first open, unique on this machine and kept for
 // its life: what the person and other agents call it by, and what the agent and the page say. `names/NAME` holds the
 // session's id, made with `wx` so two sessions never take one name; `sessions/ID/name` holds the name.
-import { randomUUID } from "node:crypto"
 import { mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { offeredName } from "../session.ts"
@@ -128,7 +127,7 @@ export function joinSession(id: string, name: string, member: string, env: Env =
 
   const joined = { session, member }
   // A name of this write's own, so that two joins at once never write one file: a read never sees it half written.
-  const tmp = `${file}.${process.pid}.${randomUUID()}.tmp`
+  const tmp = `${file}.${process.pid}.${crypto.randomUUID()}.tmp`
 
   mkdirSync(join(sessionsDir(env), own), { recursive: true, mode: 0o700 })
   writeFileSync(tmp, JSON.stringify(joined), { mode: 0o600 })

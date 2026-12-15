@@ -3,11 +3,11 @@
 import { existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs"
 import { homedir } from "node:os"
 import { join, resolve } from "node:path"
-import { spawnSync } from "node:child_process"
-import { randomUUID } from "node:crypto"
-import { setTimeout as sleep } from "node:timers/promises"
-import { ensureFront, holdAt, pageAt } from "../runtime/front.ts"
+import { ensureFront, findFront, frontPort, holdAt, older, pageAt, type Held } from "../runtime/front.ts"
+import { VERSION } from "../update.ts"
+import { adoptHome } from "../provision.ts"
 import { joinedOf, namedAs, SESSION_NAME } from "../state/names.ts"
+import { recordSessionCwd, sessionCwd, stateDir } from "../state/state.ts"
 import {
   ACTOR_HEADER,
   CALL_ID_HEADER,
@@ -19,13 +19,18 @@ import {
   SERVICE_HEADER,
   STALE_HEADER,
   alive,
+  processes,
   serviceClient,
   type Endpoint,
 } from "../runtime/service.ts"
 
 export { ACTOR_HEADER, CALL_ID_HEADER, DEAF_MS, ENDPOINT_FILE, GEN_HEADER, GENS_HEADER, PROBE_HEADER, SERVICE_HEADER, STALE_HEADER }
 
-export type OpenRoot = { directory: string; entry: string; state: string; command?: string; page?: string }
+/**
+ * `front`: the front door that last held the session's port, by its process and its port, and the port it held: while that
+ * door runs it holds the same port, which a command then takes without asking it again.
+ */
+export type OpenRoot = { directory: string; entry: string; state: string; command?: string; page?: string; front?: { pid: number; port: number; held: number } }
 
 export const registryFile = (session: string) => join(process.env.BABAVOSS_HOME ?? join(homedir(), ".baba"), "sessions", session, "open.json")
 
@@ -45,6 +50,30 @@ export function save(file: string, value: unknown) {
 
   writeFileSync(temporary, JSON.stringify(value), { mode: 0o600 })
   renameSync(temporary, file)
+}
+
+/**
+ * Registers the root `name`, run by `entry`, in the session's open.json: the directory the session runs in, its first
+ * recorded, the entry, its state directory and the command that names it.
+ */
+export function register(name: string, session: string, entry: string, command: string): void {
+  process.env.BABAVOSS_HOME ??= join(homedir(), ".baba")
+  if (process.env.BABAVOSS_SETTINGS === undefined) adoptHome()
+
+  const state = stateDir({ name }, { id: session })
+  const file = registryFile(session)
+
+  try {
+    mkdirSync(process.env.BABAVOSS_HOME, { recursive: true })
+    recordSessionCwd(state, process.cwd())
+
+    const roots = load<Record<string, OpenRoot>>(file) ?? {}
+
+    roots[name] = { ...roots[name], directory: sessionCwd(state)!, entry: resolve(entry), state, command }
+    save(file, roots)
+  } catch {
+    throw new Error("cannot register the root in its state folder; allow writing the registry (under a sandbox, in the harness settings)")
+  }
 }
 
 /** Validates a session ID string. */
@@ -331,16 +360,21 @@ export async function bv(argv: string[], selected?: string, command = "baba"): P
     const { session, as } = sessionArgs(args)
     const member = memberIn(session, process.env, as)
     const file = registryFile(session)
-    const roots = load<Record<string, OpenRoot>>(file) ?? {}
-    const names = Object.keys(roots)
+    let roots = load<Record<string, OpenRoot>>(file) ?? {}
+    let names = Object.keys(roots)
 
-    // Cold-start auto-open: when invoked in an unregistered session, wake the shell root directly.
+    // Cold-start auto-open: when invoked in an unregistered session, wake the shell root directly. The root this command
+    // names is registered here, as its entry would register it; another is registered by its entry, run for it.
     if ((!names.length || (selected && !roots[selected])) && process.env.BABAVOSS_AUTO_OPEN !== "1" && args[0] !== "sleep" && args[0] !== "close") {
       const explicitEntry = process.env.BABAVOSS_OPEN_ENTRY
       const entry = explicitEntry && existsSync(explicitEntry) ? explicitEntry : undefined
 
-      if (entry) {
-        const started = spawnSync(process.execPath, [entry, ...argv], {
+      if (entry && selected) {
+        register(selected, session, entry, process.env.BABAVOSS_COMMAND ?? command)
+        roots = load<Record<string, OpenRoot>>(file) ?? {}
+        names = Object.keys(roots)
+      } else if (entry) {
+        const started = processes().spawnSync(process.execPath, [entry, ...argv], {
           stdio: "inherit",
           env: { ...process.env, BABAVOSS_AUTO_OPEN: "1" },
         })
@@ -456,13 +490,39 @@ export async function bv(argv: string[], selected?: string, command = "baba"): P
       name,
       onReplaced: () => console.log(`${name}: the runtime had stopped answering and was started again; its state is kept`),
     })
-    let endpoint = await client.ready()
     // The person's address: the session's own port at the front door, which this command starts where none runs and asks
     // to hold the port; at the runtime's own port where the home has no front door, the door holds none, or the root is not
-    // the session's shell, the one the door sends the person to.
-    const said = name === "baba" ? namedAs(session) : undefined
-    const front = !said || path === "sleep" || path === "close" ? undefined : await ensureFront(process.env.BABAVOSS_FRONT_ENTRY)
-    const held = front && said ? await holdAt(front, said) : undefined
+    // the session's shell, the one the door sends the person to. A door holds a session's port for its life: while the one
+    // that last held it runs, at its port, and is no older than this code, the port it held is taken as held.
+    let said = name === "baba" ? namedAs(session) : undefined
+    const address = async (): Promise<Held | undefined> => {
+      if (!said || path === "sleep" || path === "close") return undefined
+
+      const entry = process.env.BABAVOSS_FRONT_ENTRY
+      const running = entry && frontPort() !== undefined ? findFront() : undefined
+      const kept = root.front
+
+      if (running && kept && kept.pid === running.pid && kept.port === running.port && !older(running.version, VERSION)) return { port: kept.held }
+
+      const front = await ensureFront(entry)
+      const held = front ? await holdAt(front, said) : undefined
+
+      const was = JSON.stringify(root.front)
+
+      if (front && held) root.front = { pid: front.pid, port: front.port, held: held.port }
+      else delete root.front
+      if (JSON.stringify(root.front) !== was) save(file, roots)
+
+      return held
+    }
+    // The runtime the endpoint file names is asked at once, and proves itself by its answer, while the front door is found;
+    // one that is not found is woken first, as it takes the session's name where it has none yet.
+    const known = client.known()
+    let endpoint = known ?? (await client.ready())
+
+    if (!known && name === "baba") said = namedAs(session)
+
+    const held = await address()
     const pageOf = (e: Endpoint) => (held ? pageAt(held.port) : said ? pageAt(e.port) : `http://127.0.0.1:${e.port}`)
     let page = pageOf(endpoint)
     // Which session a restart or a follow answers for, by its name, so one run in another session's settings is seen at once.
@@ -471,7 +531,7 @@ export async function bv(argv: string[], selected?: string, command = "baba"): P
     if (held?.moved) console.log(`the old address http://127.0.0.1:${held.moved}/ is held by another process; old links reach it`)
 
     // A program names its calls, each by the same name, so the log keeps them as one move.
-    const named = path === "-e" ? `${PROGRAM}${randomUUID().slice(0, 8)}` : undefined
+    const named = path === "-e" ? `${PROGRAM}${crypto.randomUUID().slice(0, 8)}` : undefined
     const request = async (url: string, reqMethod = "GET", reqBody?: string, accept = "text/plain") => {
       const response = await client.request(url, {
         method: reqMethod,
@@ -636,7 +696,7 @@ export async function bv(argv: string[], selected?: string, command = "baba"): P
      * undefined where `instance` still runs after `ms`.
      */
     const after = async (instance: string, ms: number): Promise<Endpoint | undefined> => {
-      for (const until = Date.now() + ms; ; await sleep(100)) {
+      for (const until = Date.now() + ms; ; await Bun.sleep(100)) {
         const namedEndpoint = load<Endpoint>(join(root.state, ENDPOINT_FILE))
 
         if (namedEndpoint?.instance !== instance || !alive(namedEndpoint.pid)) break
@@ -687,17 +747,17 @@ export async function bv(argv: string[], selected?: string, command = "baba"): P
 
       console.log(`command: ${command}${where}; ${command} wait [SECONDS] waits for the person, then tells what changed`)
     }
-    if (response.body) {
-      const reader = response.body.getReader()
+    // Written straight to the descriptor, not through Node's stdout stream, which costs a command milliseconds to make. A
+    // reader that stops early, as `| head -1` does, has had all it asked for: the command ends quietly.
+    try {
+      const reader = response.body?.getReader()
 
-      for (;;) {
-        const { done, value } = await reader.read()
-
-        if (done) break
-        process.stdout.write(value)
-      }
+      for (let read = await reader?.read(); read && !read.done; read = await reader!.read()) await Bun.write(Bun.stdout, read.value)
+      await Bun.write(Bun.stdout, "\n")
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === "EPIPE") process.exit(0)
+      throw error
     }
-    process.stdout.write("\n")
 
     return response.ok ? 0 : response.status === 400 ? 2 : 1
   } catch (error) {

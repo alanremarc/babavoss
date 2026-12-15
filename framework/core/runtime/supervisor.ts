@@ -5,7 +5,6 @@
 import { chmodSync, existsSync, mkdirSync, readFileSync } from "node:fs"
 import type { IncomingMessage, ServerResponse } from "node:http"
 import { dirname, join, resolve } from "node:path"
-import { randomUUID } from "node:crypto"
 import { spawn, type ChildProcess } from "node:child_process"
 import { setTimeout as sleep } from "node:timers/promises"
 import type { ResolvedSurface } from "../manifest.ts"
@@ -34,7 +33,8 @@ export type SupervisedStatus =
 
 export type SupervisorEvent =
   | { kind: "status"; name: string; status: SupervisedStatus }
-  | { kind: "change"; name: string; version: number; working: boolean; cause?: Cause }
+  /** `first`: the frame a stream opens with, which may stand for changes no frame told while the stream was down. */
+  | { kind: "change"; name: string; version: number; working: boolean; cause?: Cause; first?: true }
   | { kind: "proxied-write"; name: string; version?: number; actor: string }
   | { kind: "notice"; name: string; notice: Noticed }
   /** A file the surface's process loaded is no longer what was loaded. */
@@ -319,6 +319,7 @@ export function createSupervisor(options: SupervisorOptions) {
           const reader = res.body.getReader()
           const decoder = new TextDecoder()
           let buffer = ""
+          let first = true
 
           while (!ctrl.signal.aborted) {
             const { done, value } = await reader.read()
@@ -356,7 +357,10 @@ export function createSupervisor(options: SupervisorOptions) {
                     version: typeof payload.version === "number" ? payload.version : 0,
                     working,
                     ...(payload.cause && typeof payload.cause === "object" ? { cause: payload.cause as Cause } : {}),
+                    ...(first && { first: true as const }),
                   })
+                  // Open from its first frame on, which the bridge takes as news of whatever it missed.
+                  first = false
                 } else if (eventName === "notice") {
                   emit({ kind: "notice", name: entry.spec.name, notice: payload as Noticed })
                 } else if (eventName === "code" && typeof payload.file === "string") {
@@ -396,7 +400,7 @@ export function createSupervisor(options: SupervisorOptions) {
       return broken
     }
 
-    const token = randomUUID()
+    const token = crypto.randomUUID()
     const surfaceState = join(options.stateDir, "surfaces", entry.spec.name)
 
     mkdirSync(surfaceState, { recursive: true, mode: 0o700 })
@@ -625,7 +629,8 @@ export function createSupervisor(options: SupervisorOptions) {
     path: string,
     handle: string,
     args: Args,
-    actor = "person"
+    actor = "person",
+    raw = false
   ): Promise<{ outcome: "written"; view: View; version?: number; quiet?: true; notices?: Noticed[] } | { outcome: "refused"; reason: string }> => {
     const st = await ensure(name)
 
@@ -641,6 +646,7 @@ export function createSupervisor(options: SupervisorOptions) {
           "content-type": "application/json",
           [SERVICE_HEADER]: st.token,
           [ACTOR_HEADER]: actor,
+          ...(raw && { [RAW_HEADER]: "1" }),
         },
         body: JSON.stringify({ handle, args }),
         signal: AbortSignal.timeout(30_000),

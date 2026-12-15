@@ -117,6 +117,7 @@ await main("baba", async () => {
           return !inProject.startsWith("..") ? inProject : file.startsWith(home + sep) ? `~${file.slice(home.length)}` : file
         },
         ...(prefsFile && { order: { saved: orderIn(prefsFile), save: (names: string[]) => void patchPrefs(prefsFile, { [ORDER]: JSON.stringify(names) }) } }),
+        stamp: external.stamp,
       }),
       boot: bootPaths,
       keep: state.keep,

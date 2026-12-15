@@ -69,8 +69,17 @@ export function createExternalBridge(options: ExternalBridgeOptions): {
   changedCode: () => string | undefined
   /** The directory of the skill a registered surface belongs to, or undefined. */
   skillDir: (name: string) => string | undefined
+  /** A value that changes whenever a supervised surface's kept views, or its state, may read otherwise; undefined for any other. */
+  stamp: (name: string) => number | undefined
 } {
   const views = new Map<string, Map<string, View>>()
+  // The refresh a told change started, which a read waits for before it takes what is kept.
+  const refreshing = new Map<string, Promise<void>>()
+  // A call under way on a surface: the changes its stream tells meanwhile wait, and those the call's own refresh covers are dropped.
+  const calling = new Map<string, number>()
+  const held = new Map<string, SupervisorEvent[]>()
+  // The latest version of a surface the bridge has refreshed after a call of its own: a later frame telling it again is no news.
+  const handled = new Map<string, number>()
   const knownActors = new Set<string>(["person"])
   const lastBumpedVersion = new Map<string, number>()
   const pushers = new Map<string, Set<(event: { kind: "sync"; quiet?: true }) => void>>()
@@ -83,6 +92,10 @@ export function createExternalBridge(options: ExternalBridgeOptions): {
     for (const fn of emitters) fn(event, data)
   }
 
+  // Each change to what a surface's views read from, counted: what its tab says at / is made again once this moves.
+  const touched = new Map<string, number>()
+  const touch = (name: string) => touched.set(name, (touched.get(name) ?? 0) + 1)
+
   const setView = (name: string, actor: string, subPath: string, view: View | undefined) => {
     let byKey = views.get(name)
 
@@ -92,7 +105,10 @@ export function createExternalBridge(options: ExternalBridgeOptions): {
     }
 
     const key = cacheKey(actor, subPath)
+    const was = byKey.get(key)
 
+    // Only a view that reads otherwise is a change: one asked again and the same leaves what is made of it at / standing.
+    if (view === undefined ? was !== undefined : was === undefined || JSON.stringify(was) !== JSON.stringify(view)) touch(name)
     if (view === undefined) byKey.delete(key)
     else byKey.set(key, view)
   }
@@ -102,7 +118,10 @@ export function createExternalBridge(options: ExternalBridgeOptions): {
 
     if (!byKey) return
     for (const key of [...byKey.keys()]) {
-      if (!key.endsWith("\0/")) byKey.delete(key)
+      if (!key.endsWith("\0/")) {
+        touch(name)
+        byKey.delete(key)
+      }
     }
   }
 
@@ -121,14 +140,27 @@ export function createExternalBridge(options: ExternalBridgeOptions): {
     return res
   }
 
-  const refreshRootAllActors = async (name: string) => {
-    const actors = [...knownActors]
+  const refreshRootAllActors = async (name: string, except?: string) => {
+    const actors = [...knownActors].filter((actor) => actor !== except)
 
     await Promise.all(actors.map((actor) => refreshPath(name, "/", actor)))
   }
 
+  /**
+   * The view at `subPath` for `actor` as the surface answers now, after any refresh under way. Always asked for: a surface's
+   * view may read what no change of its tells, as files reads the disk, so a kept one is never taken as standing.
+   */
+  const fresh = async (name: string, subPath: string, actor: string) => {
+    knownActors.add(actor)
+    await refreshing.get(name)
+    await refreshPath(name, subPath, actor)
+  }
+
   const handleEvent = (event: SupervisorEvent) => {
     if (event.kind === "status") {
+      touch(event.name)
+      // A process that stops or starts again counts its versions afresh.
+      if (event.status.state !== "ready") handled.delete(event.name)
       emitAll("supervisor", supervisor.allStatus())
       if (event.status.state === "broken") bumpTabs(event.name, true)
     } else if (event.kind === "notice") {
@@ -144,13 +176,27 @@ export function createExternalBridge(options: ExternalBridgeOptions): {
       evictSubPaths(event.name)
       emitAll("gen-bump", { name: event.name, actor: event.actor, syncPending: true })
     } else if (event.kind === "change") {
-      const alreadyBumped = event.version > 0 && event.version <= (lastBumpedVersion.get(event.name) ?? 0)
-      const isAgentActor = event.cause?.actor === "agent" || Boolean(event.cause?.actor?.startsWith("agent:") || event.cause?.actor?.startsWith("member:"))
-      const shouldBump = !event.cause?.quiet && !isAgentActor
-      const prevRoot = views.get(event.name)?.get(cacheKey("person", "/"))
+      // While a call of the bridge's own runs on the surface, what its stream tells waits for the call's answer (see callExternal).
+      if (calling.has(event.name)) {
+        held.set(event.name, [...(held.get(event.name) ?? []), event])
 
-      evictSubPaths(event.name)
-      void refreshRootAllActors(event.name).then(() => {
+        return
+      }
+      // A frame of a version the bridge refreshed after its own call tells nothing new: the call's answer did, once.
+      if (!event.first && event.version > 0 && event.version <= (handled.get(event.name) ?? 0)) return
+      changed(event)
+    }
+  }
+
+  /** A change the surface's stream told: every actor's view of it fetched again, and the shell's tabs told once that is done. */
+  const changed = (event: Extract<SupervisorEvent, { kind: "change" }>) => {
+    const alreadyBumped = event.version > 0 && event.version <= (lastBumpedVersion.get(event.name) ?? 0)
+    const isAgentActor = event.cause?.actor === "agent" || Boolean(event.cause?.actor?.startsWith("agent:") || event.cause?.actor?.startsWith("member:"))
+    const shouldBump = !event.cause?.quiet && !isAgentActor
+    const prevRoot = views.get(event.name)?.get(cacheKey("person", "/"))
+    // A refresh that fails is let go all the same: a read waits for it, and must not fail with it ever after.
+    const done = refreshRootAllActors(event.name)
+      .then(() => {
         const nextRoot = views.get(event.name)?.get(cacheKey("person", "/"))
         const rootChanged = nextRoot !== undefined && JSON.stringify(prevRoot) !== JSON.stringify(nextRoot)
 
@@ -159,7 +205,13 @@ export function createExternalBridge(options: ExternalBridgeOptions): {
         }
         bumpTabs(event.name, !shouldBump)
       })
-    }
+      .catch(() => {})
+      .finally(() => {
+        if (refreshing.get(event.name) === done) refreshing.delete(event.name)
+      })
+
+    evictSubPaths(event.name)
+    refreshing.set(event.name, done)
   }
 
   const supervisor = createSupervisor({
@@ -245,6 +297,8 @@ export function createExternalBridge(options: ExternalBridgeOptions): {
     await supervisor.unregister(name)
     delete adapted[name]
     views.delete(name)
+    touch(name)
+    handled.delete(name)
     lastBumpedVersion.delete(name)
     emitAll("supervisor", supervisor.allStatus())
   }
@@ -358,7 +412,7 @@ export function createExternalBridge(options: ExternalBridgeOptions): {
       if (path === "/") {
         const openSurfaces = new Set(tabsOf(root).map((t) => t.surface).filter((name) => supervisor.has(name)))
 
-        await Promise.all([...openSurfaces].map((name) => refreshPath(name, "/", actor)))
+        await Promise.all([...openSurfaces].map((name) => fresh(name, "/", actor)))
 
         return
       }
@@ -366,8 +420,13 @@ export function createExternalBridge(options: ExternalBridgeOptions): {
       const target = findTab(root, path)
 
       if (!target || !supervisor.has(target.tab.surface)) return
-      await refreshPath(target.tab.surface, "/", actor)
-      if (target.subPath !== "/") await refreshPath(target.tab.surface, target.subPath, actor)
+      await Promise.all([fresh(target.tab.surface, "/", actor), ...(target.subPath !== "/" ? [fresh(target.tab.surface, target.subPath, actor)] : [])])
+    },
+
+    warm(path: string, root: View | undefined): void {
+      const target = findTab(root, path)
+
+      if (target && supervisor.has(target.tab.surface)) void supervisor.ensure(target.tab.surface)
     },
 
     isExternal(path: string, root: View | undefined): boolean {
@@ -384,18 +443,60 @@ export function createExternalBridge(options: ExternalBridgeOptions): {
       knownActors.add(actor)
 
       const { tab, subPath } = target
-      const result = await supervisor.call(tab.surface, subPath, handle, args, actor)
+      const name = tab.surface
 
-      if (result.outcome === "refused") return result
-      if (!result.quiet && typeof result.version === "number") {
-        lastBumpedVersion.set(tab.surface, Math.max(lastBumpedVersion.get(tab.surface) ?? 0, result.version))
+      calling.set(name, (calling.get(name) ?? 0) + 1)
+
+      // Once the call and what follows it are done: what the stream told meanwhile is taken, but the frames the call's refresh covers.
+      const settle = () => {
+        const left = (calling.get(name) ?? 1) - 1
+
+        if (left > 0) return void calling.set(name, left)
+        calling.delete(name)
+
+        const waiting = held.get(name) ?? []
+
+        held.delete(name)
+        for (const event of waiting) if (event.kind === "change") handleEvent(event)
       }
-      evictSubPaths(tab.surface)
-      await refreshRootAllActors(tab.surface)
-      if (subPath !== "/") await refreshPath(tab.surface, subPath, actor)
-      bumpTabs(tab.surface, true)
+      let result: Awaited<ReturnType<typeof supervisor.call>>
 
-      return { outcome: "written", view: revealed(whole(result.view, tab.at)), ...(result.quiet && { quiet: true as const }) }
+      try {
+        result = await supervisor.call(name, subPath, handle, args, actor, true)
+      } catch (error) {
+        settle()
+        throw error
+      }
+      if (result.outcome === "refused") {
+        settle()
+
+        return result
+      }
+      if (!result.quiet && typeof result.version === "number") {
+        lastBumpedVersion.set(name, Math.max(lastBumpedVersion.get(name) ?? 0, result.version))
+      }
+
+      const { version, view } = result
+
+      // The caller's view at the path it called is the answer's. Every other view of the surface is fetched again after the
+      // answer, and the shell's tabs told once that is done: a read meanwhile waits for it.
+      evictSubPaths(name)
+      setView(name, actor, subPath, view)
+
+      const done: Promise<void> = refreshRootAllActors(name, subPath === "/" ? actor : undefined)
+        .then(() => {
+          if (typeof version === "number") handled.set(name, Math.max(handled.get(name) ?? 0, version))
+          bumpTabs(name, true)
+        })
+        .catch(() => {})
+        .finally(() => {
+          if (refreshing.get(name) === done) refreshing.delete(name)
+          settle()
+        })
+
+      refreshing.set(name, done)
+
+      return { outcome: "written", view: revealed(whole(view, tab.at)), ...(result.quiet && { quiet: true as const }) }
     },
 
     async afterShellCall(handle: string, args: Args, afterRoot: View | undefined): Promise<void> {
@@ -453,5 +554,13 @@ export function createExternalBridge(options: ExternalBridgeOptions): {
     },
   }
 
-  return { surfaces: adapted, proxy, registerSurface, unregisterSurface, changedCode: () => changedCode, skillDir: (name) => supervisor.spec(name)?.skillDir }
+  return {
+    surfaces: adapted,
+    proxy,
+    registerSurface,
+    unregisterSurface,
+    changedCode: () => changedCode,
+    skillDir: (name) => supervisor.spec(name)?.skillDir,
+    stamp: (name) => (supervisor.has(name) ? (touched.get(name) ?? 0) : undefined),
+  }
 }

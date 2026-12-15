@@ -2,18 +2,15 @@
 // baba, the evergreen CLI & shell host: opens discovered skill surfaces or any surface path in the active chat session,
 // scaffolds new UI-capable skills (`baba new`), installs the bundled tribe skill (`baba skill`) and remote/local skills
 // (`baba add`), starts the session shell, and operates the session board.
+// A board command, the one an agent runs most, loads only the board's client: the rest is imported by the command that runs it.
 import { cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs"
 import { homedir, tmpdir } from "node:os"
 import { basename, dirname, join, relative, resolve } from "node:path"
-import { fileURLToPath } from "node:url"
 import { BABA_GUIDE, bv, harnessSession, liftAs, memberIn, resolveSessionId, validateSessionId } from "../framework/core/bv/bv.ts"
-import { discoverSkillSurfaces, findProject } from "../framework/core/manifest.ts"
 import { NAME, RESERVED } from "../framework/core/provision.ts"
 import { saidName } from "../framework/core/session.ts"
 import { joinSession, sessionName } from "../framework/core/state/names.ts"
 import { REPOSITORY, VERSION } from "../framework/core/update.ts"
-import { createCleanSurface } from "../framework/tribe/src/scaffold.ts"
-import { installService, removeService } from "../framework/tribe/src/unit.ts"
 
 const BOARD_VERBS = new Set(["wait", "sleep", "close", "restart", "follow"])
 const isBoard = (arg: string | undefined) => arg !== undefined && (arg.startsWith("/") || arg === "-e" || arg === "--gen" || BOARD_VERBS.has(arg))
@@ -24,9 +21,10 @@ const refuse = (message: string): never => {
   throw new Refusal(message)
 }
 
-const ROOT = fileURLToPath(new URL("../framework/tribe/scripts/open.ts", import.meta.url))
-const FRONT = fileURLToPath(new URL("../framework/tribe/scripts/front.ts", import.meta.url))
-const BUNDLED_SKILL = fileURLToPath(new URL("../skill", import.meta.url))
+const ROOT = join(import.meta.dir, "../framework/tribe/scripts/open.ts")
+const FRONT = join(import.meta.dir, "../framework/tribe/scripts/front.ts")
+const BUNDLED_SKILL = join(import.meta.dir, "../skill")
+const manifest = () => import("../framework/core/manifest.ts")
 const SKILL_NAME = "tribe"
 const BY_HAND = "by-hand"
 
@@ -62,7 +60,7 @@ function resolveStartSession(explicitSession?: string): string {
   }
 }
 
-function create(args: string[]) {
+async function create(args: string[]) {
   const remaining = [...args]
   const globalIdx = remaining.indexOf("--global")
   const isGlobal = globalIdx >= 0
@@ -77,6 +75,7 @@ function create(args: string[]) {
     throw new Refusal(`a surface's name is lowercase kebab-case, such as month-close, and not ${RESERVED.join(" or ")}`)
   }
 
+  const [{ findProject }, { createCleanSurface }] = await Promise.all([manifest(), import("../framework/tribe/src/scaffold.ts")])
   const projectRoot = findProject(process.cwd()).root
   const babavossSpec = from ?? `github:${REPOSITORY}#v${VERSION}`
   const created = createCleanSurface(projectRoot, name, {
@@ -106,7 +105,7 @@ function removeFormer(skills: string): string | undefined {
   return dest
 }
 
-function installBundledSkill(args: string[]) {
+async function installBundledSkill(args: string[]) {
   let isProject = false
   let wantClaude = false
 
@@ -119,7 +118,7 @@ function installBundledSkill(args: string[]) {
     throw new Error(`bundled tribe skill not found at ${BUNDLED_SKILL}`)
   }
 
-  const baseRoot = isProject ? findProject(process.cwd()).root : homedir()
+  const baseRoot = isProject ? (await manifest()).findProject(process.cwd()).root : homedir()
   const agentsSkills = join(baseRoot, ".agents", "skills")
   const claudeRoot = join(baseRoot, ".claude")
   const claudeSkills = join(claudeRoot, "skills")
@@ -272,7 +271,7 @@ async function addSkill(args: string[]) {
       throw new Error(`directory at ${sourceDir} has neither SKILL.md nor surface/`)
     }
 
-    const baseRoot = isGlobal ? homedir() : findProject(process.cwd()).root
+    const baseRoot = isGlobal ? homedir() : (await manifest()).findProject(process.cwd()).root
     const dest = join(baseRoot, ".agents", "skills", skillName)
 
     copySkillDir(sourceDir, dest)
@@ -298,6 +297,7 @@ async function service(args: string[]) {
   if (more.length || (word !== undefined && word !== "remove")) refuse("usage: baba service [remove]")
   boardEnv()
 
+  const { installService, removeService } = await import("../framework/tribe/src/unit.ts")
   const options = { bun: process.execPath, entry: FRONT }
 
   try {
@@ -326,11 +326,6 @@ function boardEnv(): { command: string } {
   return { command: "baba" }
 }
 
-process.stdout.on("error", (error: NodeJS.ErrnoException) => {
-  if (error.code === "EPIPE") process.exit(0)
-  throw error
-})
-
 try {
   const argv = process.argv.slice(2)
   const { explicitSession, as, rest } = extractSession(argv)
@@ -342,9 +337,9 @@ try {
   } else if (command === "--version" || command === "-v") {
     console.log(VERSION)
   } else if (command === "new") {
-    create(args)
+    await create(args)
   } else if (command === "skill") {
-    installBundledSkill(args)
+    await installBundledSkill(args)
   } else if (command === "add") {
     await addSkill(args)
   } else if (command === "service") {
@@ -358,10 +353,15 @@ try {
     const sessionFlags = ["--session", activeSession, ...asFlags]
     const { command: cmd } = boardEnv()
     const expanded = target.startsWith("~/") ? join(homedir(), target.slice(2)) : target
-    const projectRoot = findProject(process.cwd()).root
-    const treatAsPath =
-      isExplicitPath(target) ||
-      (!discoverSkillSurfaces(projectRoot).some((s) => s.name === target) && existsSync(resolve(process.cwd(), target)))
+    // A bare name is a path only where no skill of that name is found and a file or folder of that name is here: the skills
+    // are looked for only where there is such a file or folder.
+    const local = !isExplicitPath(target) && existsSync(resolve(process.cwd(), target))
+    const named = async () => {
+      const { discoverSkillSurfaces, findProject } = await manifest()
+
+      return discoverSkillSurfaces(findProject(process.cwd()).root).some((s) => s.name === target)
+    }
+    const treatAsPath = isExplicitPath(target) || (local && !(await named()))
     const boardArgs = treatAsPath
       ? [...sessionFlags, "/", "open_path", `path=${resolve(process.cwd(), expanded)}`]
       : [...sessionFlags, "/", "open", `surface=${target}`]

@@ -3,7 +3,6 @@
 // two sessions never take one port, and is never removed; `sessions/ID/port` holds the port the session is at now. A port
 // is kept only once the door holds it. The person's own home draws ports from its range at random; another home keeps what
 // the system gives, so it never takes one of theirs.
-import { randomUUID } from "node:crypto"
 import { mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { baseDir, sanitizeSession, type Env } from "./state.ts"
@@ -43,7 +42,7 @@ function give(session: string, port: number, env: Env): boolean {
   }
 
   const file = portFile(session, env)
-  const tmp = `${file}.${process.pid}.${randomUUID()}.tmp`
+  const tmp = `${file}.${process.pid}.${crypto.randomUUID()}.tmp`
 
   writeFileSync(tmp, String(port), { mode: 0o600 })
   renameSync(tmp, file)

@@ -36,11 +36,19 @@ export type ShellOptions = {
   skillOf?: (name: string) => string | undefined
   /** The project's saved order of surfaces by name, read as it now stands (another session may have saved it), and where arrange saves a new one. */
   order?: { saved: () => string[]; save: (names: string[]) => void }
+  /**
+   * What a surface's views are made of beyond its tab's model, as a value that changes whenever they may read otherwise, as
+   * a process-isolated surface's kept views do; undefined for a surface whose views are its model's alone. Where a surface
+   * has one, what a tab of it says at / is made once for each stamp and kept.
+   */
+  stamp?: (surface: string) => unknown
 }
 
 export const EMPTY = "no skill surfaces discovered yet; scaffold one with `baba new NAME` or open any surface path with `baba open PATH`"
 export const PATHS = ["members", "settings"]
 const REMEMBERED = 20
+/** How many paths of one tab have their views kept, for each version of the tab. */
+const KEPT_PATHS = 32
 
 const NAMED = /^\/([a-z][a-z0-9-]*)(\/.*)?$/
 const rest = (tail: string | undefined) => (tail && tail !== "/" ? tail.replace(/\/$/, "") : "/")
@@ -286,6 +294,7 @@ export function shell(surfaces: Record<string, AnySurface>, options: ShellOption
 
         if (discovered) {
           held.set(name, discovered.surface)
+          heldNow += 1
           if (discovered.global) globals.add(name)
           s = discovered.surface
         }
@@ -358,6 +367,7 @@ export function shell(surfaces: Record<string, AnySurface>, options: ShellOption
       const { name, surface: s } = mounted
 
       held.set(name, s)
+      heldNow += 1
       globals.delete(name)
       unloaded.delete(name)
 
@@ -574,7 +584,86 @@ export function shell(surfaces: Record<string, AnySurface>, options: ShellOption
 
   const pagesAt = (path: string) => (path.startsWith("/members/decisions/") ? decisionPages : desktop)
 
-  const said = (tab: Tab, actor?: string): { title?: string; actions?: Offered[]; facts?: Json; broken?: string } => {
+  // Each change to which surfaces are held or cannot load, counted: the view of / is made again once this moves.
+  let heldNow = 0
+  // The view of / for each actor, with what it was made of: the model, the saved order, each tab's skill and its surface's stamp.
+  const roots = new Map<string | undefined, { model: ShellModel; order: string[]; held: number; made: string; view: View }>()
+
+  /**
+   * The view of /, made again only where what it is made of moved: the model, the saved order, the surfaces held, and each
+   * tab's skill and stamp; where a tab's surface has no stamp, its views are its model's alone and only the model counts.
+   */
+  const rooted = (model: ShellModel, actor?: string): View | undefined => {
+    const order = saved()
+    const made = JSON.stringify(model.tabs.map((t) => [skillAt(t.surface) ?? null, options.stamp?.(t.surface) ?? null]))
+    const kept = roots.get(actor)
+    const stamped = model.tabs.every((t) => options.stamp?.(t.surface) !== undefined)
+
+    if (stamped && kept && kept.model === model && kept.order === order && kept.held === heldNow && kept.made === made) return kept.view
+
+    const view = rootOf(model, actor)
+
+    if (view !== undefined) roots.set(actor, { model, order, held: heldNow, made, view })
+
+    return view
+  }
+
+  const rootOf = (model: ShellModel, actor?: string): View | undefined => {
+    const home = desktop.view(model, "/")
+
+    if (!home) return home
+
+    const person = actor !== undefined && isPerson(actor)
+    const { title: rootTitle, ...all } = home
+    const { show: _, ...rest } = all
+    const rows = home.tabs as ({ at: string; n: number; surface: string } & Record<string, Json>)[]
+    const tabs = rows.map((row) => ({ ...row, ...said(model.tabs.find((t) => t.n === row.n)!, actor) }))
+    const surfacesList = person
+      ? (home.surfaces as View[]).map((row) => {
+          const icon = typeof row.name === "string" ? held.get(row.name)?.icon : undefined
+
+          return icon ? { ...row, icon } : row
+        })
+      : home.surfaces
+    const root = { title: rootTitle, ...(person ? rest : all), surfaces: surfacesList, tabs }
+
+    return person ? revealed(root) : root
+  }
+
+  // The views of each tab at the paths read, for each actor, with what each was made of.
+  const shownAt = new WeakMap<Tab, Map<string, { s: AnySurface | undefined; stamp: unknown; view: View | undefined }>>()
+
+  const tabView = (tab: Tab, path: string, actor?: string): View | undefined => {
+    const seen = shown(tab, path, actor)
+
+    if ("broken" in seen) return { at: `${addressOf(tab)}${path === "/" ? "" : path}`, broken: seen.broken }
+
+    return seen.ok === undefined ? undefined : revealed(whole(seen.ok, addressOf(tab)))
+  }
+
+  type Said = { title?: string; actions?: Offered[]; facts?: Json; broken?: string }
+  // What each tab said at / for each actor, with what it was made of: the tab, its surface and the surface's stamp.
+  const sayings = new WeakMap<Tab, Map<string | undefined, { s: AnySurface | undefined; stamp: unknown; said: Said }>>()
+  const said = (tab: Tab, actor?: string): Said => {
+    const stamp = options.stamp?.(tab.surface)
+
+    if (stamp === undefined) return saying(tab, actor)
+
+    const s = held.get(tab.surface)
+    const byActor = sayings.get(tab) ?? new Map()
+    const kept = byActor.get(actor)
+
+    if (kept && kept.s === s && kept.stamp === stamp) return kept.said
+
+    const fresh = saying(tab, actor)
+
+    byActor.set(actor, { s, stamp, said: fresh })
+    sayings.set(tab, byActor)
+
+    return fresh
+  }
+
+  const saying = (tab: Tab, actor?: string): Said => {
     const seen = shown(tab, "/", actor)
 
     if ("broken" in seen) return { broken: seen.broken }
@@ -715,37 +804,32 @@ export function shell(surfaces: Record<string, AnySurface>, options: ShellOption
     view(model, path, actor) {
       const at = addressed(path)
 
-      if (!at) {
-        const home = pagesAt(path).view(model, path)
-
-        if (!home || path !== "/") return home
-
-        const person = actor !== undefined && isPerson(actor)
-        const { title: rootTitle, ...all } = home
-        const { show: _, ...rest } = all
-        const rows = home.tabs as ({ at: string; n: number; surface: string } & Record<string, Json>)[]
-        const tabs = rows.map((row) => ({ ...row, ...said(model.tabs.find((t) => t.n === row.n)!, actor) }))
-        const surfacesList = person
-          ? (home.surfaces as View[]).map((row) => {
-              const icon = typeof row.name === "string" ? held.get(row.name)?.icon : undefined
-
-              return icon ? { ...row, icon } : row
-            })
-          : home.surfaces
-        const root = { title: rootTitle, ...(person ? rest : all), surfaces: surfacesList, tabs }
-
-        return person ? revealed(root) : root
-      }
+      if (!at && path === "/") return rooted(model, actor)
+      if (!at) return pagesAt(path).view(model, path)
 
       const tab = tabAt(model, at)
 
       if (!tab) return undefined
 
-      const seen = shown(tab, at.path, actor)
+      const stamp = options.stamp?.(tab.surface)
 
-      if ("broken" in seen) return { at: `${addressOf(tab)}${at.path === "/" ? "" : at.path}`, broken: seen.broken }
+      if (stamp === undefined) return tabView(tab, at.path, actor)
 
-      return seen.ok === undefined ? undefined : revealed(whole(seen.ok, addressOf(tab)))
+      // A view of a tab whose surface has a stamp is made once for each stamp, as what it says at / is.
+      const s = held.get(tab.surface)
+      const key = `${actor ?? ""}\0${at.path}`
+      const byPath = shownAt.get(tab) ?? new Map<string, { s: AnySurface | undefined; stamp: unknown; view: View | undefined }>()
+      const kept = byPath.get(key)
+
+      if (kept && kept.s === s && kept.stamp === stamp) return kept.view
+
+      const fresh = tabView(tab, at.path, actor)
+
+      if (byPath.size >= KEPT_PATHS) byPath.delete(byPath.keys().next().value!)
+      byPath.set(key, { s, stamp, view: fresh })
+      shownAt.set(tab, byPath)
+
+      return fresh
     },
     absent(model, path) {
       return gone(model, path) ?? `nothing at ${path}`

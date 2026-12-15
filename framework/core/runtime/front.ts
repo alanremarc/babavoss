@@ -4,12 +4,10 @@
 import { closeSync, mkdirSync, openSync, readFileSync, realpathSync } from "node:fs"
 import { homedir, userInfo } from "node:os"
 import { basename, dirname, join, resolve } from "node:path"
-import { spawn, spawnSync } from "node:child_process"
-import { setTimeout as sleep } from "node:timers/promises"
 import { settingsAt } from "../provision.ts"
 import { FRONT_ROUTE } from "../session.ts"
 import { VERSION } from "../update.ts"
-import { alive, apart } from "./service.ts"
+import { alive, apart, processes, SOON_MS } from "./service.ts"
 
 export { FRONT_ROUTE }
 
@@ -31,14 +29,32 @@ const home = (env: Env) => env.BABAVOSS_HOME ?? own(env)
 
 let account: string | undefined
 
+/** The home /etc/passwd gives the user `uid`, where it lists them; undefined where it does not, as a directory service's user. */
+export const passwdHome = (uid: number | undefined, passwd: string): string | undefined => {
+  if (uid === undefined) return undefined
+
+  const dir = passwd
+    .split("\n")
+    .map((line) => line.split(":"))
+    .find((fields) => fields.length >= 7 && fields[2] === String(uid))?.[5]
+
+  return dir?.startsWith("/") ? resolve(dir) : undefined
+}
+
 /**
  * The home the system's account record gives the user who runs this, which a trial cannot move by setting $HOME: Bun's
- * `os.userInfo().homedir` reads $HOME, so the shell is asked for `~USER`, which reads the record. Asked once.
+ * `os.userInfo().homedir` reads $HOME, so the record is read: /etc/passwd where it lists the user, else the shell is asked
+ * for `~USER`, which reads the record wherever it is kept. Asked once.
  */
 export function accountHome(): string {
   if (account !== undefined) return account
   try {
-    const said = spawnSync("sh", ["-c", 'eval "printf %s ~$(id -un)"'], { encoding: "utf8", env: { PATH: process.env.PATH ?? "/usr/bin:/bin" }, timeout: 2000 }).stdout
+    const listed = passwdHome(process.getuid?.(), readFileSync("/etc/passwd", "utf8"))
+
+    if (listed) return (account = listed)
+  } catch {}
+  try {
+    const said = processes().spawnSync("sh", ["-c", 'eval "printf %s ~$(id -un)"'], { encoding: "utf8", env: { PATH: process.env.PATH ?? "/usr/bin:/bin" }, timeout: 2000 }).stdout
 
     account = said?.startsWith("/") ? resolve(said) : userInfo().homedir
   } catch {
@@ -123,7 +139,7 @@ export function wakeFront(entry: string, env: NodeJS.ProcessEnv = process.env): 
   const log = openSync(frontLog(env), "a", 0o600)
 
   try {
-    spawn(...apart(process.execPath, [entry], env), { detached: true, stdio: ["ignore", "ignore", log], env, cwd: home(env) }).unref()
+    processes().spawn(...apart(process.execPath, [entry], env), { detached: true, stdio: ["ignore", "ignore", log], env, cwd: home(env) }).unref()
   } finally {
     closeSync(log)
   }
@@ -152,7 +168,8 @@ export async function ensureFront(entry: string | undefined, env: NodeJS.Process
   } catch {
     return found
   }
-  for (const until = Date.now() + waitMs; Date.now() < until; await sleep(50)) {
+  // Looked at often while a door is due, and less often after, as a runtime is waited for (service.ts).
+  for (const since = Date.now(), until = since + waitMs; Date.now() < until; await Bun.sleep(Date.now() - since < SOON_MS ? 5 : 50)) {
     const next = findFront(env)
 
     if (next && next.pid !== found?.pid) return next

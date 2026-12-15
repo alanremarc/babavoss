@@ -7,14 +7,13 @@
 // streams are told `code { file }`, once, and the host says so or starts again, as its mode has it (runtime.ts).
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs"
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http"
-import { randomUUID, timingSafeEqual } from "node:crypto"
 import { tmpdir } from "node:os"
 import { dirname, extname, join, normalize, resolve, sep } from "node:path"
 import { fileURLToPath } from "node:url"
 import { island } from "../runtime/boot.ts"
 import { admitted, foreign } from "../runtime/door.ts"
 import { changedFile, loaded } from "../runtime/runtime.ts"
-import { ACTOR_HEADER, SERVICE_HEADER } from "../runtime/service.ts"
+import { ACTOR_HEADER, SERVICE_HEADER, sameSecret } from "../runtime/service.ts"
 import { modelPorts } from "../state/state.ts"
 import { buildSurfaceUi, MIME_TYPES } from "./bundle.ts"
 import { run, type Noticed, type Ports } from "./run.ts"
@@ -71,20 +70,13 @@ const MAX_BODY_BYTES = 4 * 1024 * 1024
 const CODE_CHECK_DEV_MS = 750
 const CODE_CHECK_NORMAL_MS = 2_000
 const MAX_NOTICE_BUCKETS = 32
+/** How long after its handshake a surface starts to build its page, so the host's first asks are answered first. */
+const WARM_AFTER_MS = 250
 
 class BodyTooLargeError extends Error {
   constructor() {
     super("request body too large")
   }
-}
-
-const sameToken = (given: unknown, secret: string): boolean => {
-  if (typeof given !== "string") return false
-
-  const a = Buffer.from(given)
-  const b = Buffer.from(secret)
-
-  return a.length === b.length && timingSafeEqual(a, b)
 }
 
 const wants = (req: IncomingMessage, type: string) => (req.headers.accept ?? "").split(",").some((part) => part.trim().startsWith(type))
@@ -153,13 +145,20 @@ const frameworkRoot = resolve(here, "../..")
 
 /**
  * On-demand + eagerly-warmed standalone UI bundler for a single surface package (`ui/index.tsx` → `dist/`).
- * Caches built bundles in `<stateDir>/ui-cache` keyed by source stamp so re-opening an unchanged surface is instant.
+ * Caches built bundles keyed by source stamp so re-opening an unchanged surface is instant: under Tribe, in the home's
+ * `cache/surface-ui/<ui, base path and mode>`, which every session shares, as the shell's page is (hosting.ts); else in
+ * `<stateDir>/ui-cache`.
  * The stamp is of every file of `ui/` and of the framework, and of each file the build says it was made of, wherever it
  * is: the surface's own `src/`, another package of the repository, an installed one.
  */
 function createUiHost(uiDir: string, basePath: string, dev: boolean, stateDir: string | undefined, log: (line: string) => void) {
   const prebuilt = join(uiDir, "dist")
-  const persistentDir = stateDir ? join(stateDir, "ui-cache") : undefined
+  const home = process.env.BABAVOSS_HOME
+  const persistentDir = home
+    ? join(home, "cache", "surface-ui", Bun.hash(`${uiDir}|${basePath}|${dev}`).toString(16))
+    : stateDir
+      ? join(stateDir, "ui-cache")
+      : undefined
   const persistentStamp = persistentDir ? join(persistentDir, ".stamp") : undefined
   let built: { dir: string; stamp: string; inputs: string[]; persistent: boolean } | undefined
   let failed: { stamp: string; why: string } | undefined
@@ -216,7 +215,16 @@ function createUiHost(uiDir: string, basePath: string, dev: boolean, stateDir: s
     if (!again && failed?.stamp === stamp) throw new Error(failed.why)
 
     pending = (async () => {
-      const tmpOut = mkdtempSync(join(tmpdir(), "babavoss-surface-ui-"))
+      // Built beside the cache it is renamed to, on the same disk, as a rename across disks fails.
+      let tmpOut: string
+
+      try {
+        if (!persistentDir) throw new Error("no cache")
+        mkdirSync(dirname(persistentDir), { recursive: true })
+        tmpOut = mkdtempSync(join(dirname(persistentDir), ".build-"))
+      } catch {
+        tmpOut = mkdtempSync(join(tmpdir(), "babavoss-surface-ui-"))
+      }
       let inputs: string[]
 
       try {
@@ -306,7 +314,7 @@ export async function serveSurface<M, E extends { kind: string }, C>(
   const envPort = process.env.BABAVOSS_SURFACE_PORT ? Number(process.env.BABAVOSS_SURFACE_PORT) : undefined
   const port = options.port ?? (envPort !== undefined && Number.isInteger(envPort) && envPort >= 0 ? envPort : 0)
   const envToken = process.env.BABAVOSS_TOKEN
-  const token = options.token ?? (envToken && envToken.length > 0 ? envToken : randomUUID())
+  const token = options.token ?? (envToken && envToken.length > 0 ? envToken : crypto.randomUUID())
   const enforceToken = Boolean(options.token || envToken)
   const stateDir = options.stateDir ?? process.env.BABAVOSS_STATE_DIR
   const basePath = (options.basePath ?? process.env.BABAVOSS_BASE_PATH ?? "").replace(/\/$/, "")
@@ -386,7 +394,7 @@ export async function serveSurface<M, E extends { kind: string }, C>(
 
     const url = new URL(req.url ?? "/", "http://127.0.0.1")
     const path = url.pathname
-    const authed = sameToken(req.headers[SERVICE_HEADER], token)
+    const authed = sameSecret(req.headers[SERVICE_HEADER], token)
 
     if (authed) res.setHeader(SERVICE_HEADER, token)
     if (enforceToken && !authed) return sendJson(res, 401, { error: "service token required" })
@@ -579,8 +587,9 @@ export async function serveSurface<M, E extends { kind: string }, C>(
     process.once("SIGINT", () => void shutdown())
   }
   if (announce) process.stdout.write(`${JSON.stringify(handshake)}\n`)
-  // Pre-warm UI bundle in the background immediately after announcing readiness (non-blocking).
-  uiHost?.warm()
+  // The UI bundle is warmed once the host has had its first answers: a build holds this process's loop while it compiles,
+  // and the host asks for its health and its views at once. A page asked for before then is built as it is asked.
+  if (uiHost) setTimeout(() => uiHost.warm(), WARM_AFTER_MS).unref()
 
   return { url, port: boundPort, token, server, handshake, close }
 }
