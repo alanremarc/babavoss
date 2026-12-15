@@ -39,6 +39,8 @@ export type SupervisorOptions = {
   stateDir: string
   /** Working project directory passed as `BABAVOSS_PROJECT_DIR` so global skills operate on the active repo. */
   projectRoot?: string
+  /** Where the project's surfaces keep what outlives a session; each is handed `<dir>/<name>` as `BABAVOSS_PROJECT_STATE_DIR`. */
+  projectStateDir?: string
   dev?: boolean
   handshakeTimeoutMs?: number
   stopGraceMs?: number
@@ -401,6 +403,7 @@ export function createSupervisor(options: SupervisorOptions) {
           BABAVOSS_BASE_PATH: `/_s/${entry.spec.name}`,
           BABAVOSS_DEV: options.dev ? "1" : "0",
           ...(options.projectRoot && { BABAVOSS_PROJECT_DIR: options.projectRoot }),
+          ...(options.projectStateDir && { BABAVOSS_PROJECT_STATE_DIR: join(options.projectStateDir, entry.spec.name) }),
         },
       })
     } catch (error) {

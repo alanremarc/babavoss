@@ -13,7 +13,8 @@
 // - `story(surface, { model?, effects? })`: black-box test harness exposing `agent` & `person` (`sees`, `offered`, `call`, `told`, `noticed`),
 //   `world` (`commands`, `settle`, `fail`, `send`, `end`, `idle`), and `restart()`. Never inspect `model` directly.
 // - `serveSurface(page, { ui })`: standalone `src/serve.ts` entry binding `127.0.0.1:<BABAVOSS_SURFACE_PORT || 0>`, echoing `BABAVOSS_TOKEN`
-//   on stdout + `/_/health`, serving HTTP/SSE/UI, and exiting on `stdin` EOF. Read repo paths from `process.env.BABAVOSS_PROJECT_DIR ?? process.cwd()`.
+//   on stdout + `/_/health`, serving HTTP/SSE/UI, and exiting on `stdin` EOF. Read repo paths from `process.env.BABAVOSS_PROJECT_DIR ?? process.cwd()`;
+//   keep what outlives a session (records, a journal) as files under `process.env.BABAVOSS_PROJECT_STATE_DIR`, shared by the project's worktrees.
 //   Surface manifest in `surface/package.json`: `"baba": { "description", "icon", "serve": "bun src/serve.ts" }` (icon: kebab-case Lucide, SVG, or emoji).
 export { surface, type AnySurface, type Call, type Notice, type Surface, type Update } from "./surface.ts"
 export { admit, detail, handle, handles, isDetail, isOptional, meant, revealed, text, typeOf, type Args, type Detail, type Handle, type Input, type Json, type Schema, type Type, type View } from "./view.ts"

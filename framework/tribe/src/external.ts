@@ -55,6 +55,7 @@ export type ExternalBridgeOptions = {
   surfaces: ResolvedSurface[]
   stateDir: string
   projectRoot?: string
+  projectStateDir?: string
   dev?: boolean
   prefsFile?: string
   log?: (line: string) => void
@@ -219,6 +220,7 @@ export function createExternalBridge(options: ExternalBridgeOptions): {
     surfaces: options.surfaces,
     stateDir: options.stateDir,
     ...(options.projectRoot && { projectRoot: options.projectRoot }),
+    ...(options.projectStateDir && { projectStateDir: options.projectStateDir }),
     ...(options.dev !== undefined && { dev: options.dev }),
     ...(options.log && { log: options.log }),
     onEvent: handleEvent,

@@ -48,6 +48,7 @@ const pages = view([bump], {
     title: "Counter",
     count: m.count,
     secret: detail(m.note),
+    kept: process.env.BABAVOSS_PROJECT_STATE_DIR ?? "",
     bump: bump.bind({}),
   }),
 })
@@ -100,7 +101,7 @@ test("supervisor spawns lazily, verifies handshake + health, reads/calls/persist
   const stateDir = join(root, ".state")
   const spec = makeCounterPackage(root)
   const events: SupervisorEvent[] = []
-  const sup = createSupervisor({ surfaces: [spec], stateDir, onEvent: (e) => events.push(e) })
+  const sup = createSupervisor({ surfaces: [spec], stateDir, projectStateDir: join(root, ".project"), onEvent: (e) => events.push(e) })
 
   supervisors.push(sup)
   // Lazy: stopped before first use.
@@ -110,6 +111,8 @@ test("supervisor spawns lazily, verifies handshake + health, reads/calls/persist
   const first = await sup.read("counter", "/", "agent:test", true)
 
   expect(first).toMatchObject({ ok: true, view: { title: "Counter", count: 0, secret: { kind: "detail", value: "hidden-detail" } } })
+  // The surface is handed its own directory of the project's, for what outlives the session.
+  expect(first).toMatchObject({ view: { kept: join(root, ".project", "counter") } })
   const ready = sup.status("counter")
 
   expect(ready.state).toBe("ready")

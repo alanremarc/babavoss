@@ -75,6 +75,20 @@ export function projectPrefsFile(projectRoot: string | undefined, env: Env = pro
   return join(homeBase, "projects", `${Bun.hash(mainRoot).toString(16)}`, "prefs.json")
 }
 
+/**
+ * Where the project's surfaces keep what outlives a session: `~/.baba/projects/<hash(mainWorktree)>/surfaces/`
+ * (or under `BABAVOSS_HOME/projects/` when overridden), shared across all linked git worktrees with zero files in the
+ * repo. Each surface is handed its own directory under it as `BABAVOSS_PROJECT_STATE_DIR`.
+ */
+export function projectStateDir(projectRoot: string | undefined, env: Env = process.env): string | undefined {
+  if (!projectRoot) return undefined
+
+  const mainRoot = mainWorktree(resolve(projectRoot))
+  const homeBase = env.BABAVOSS_HOME ?? join(homedir(), ".baba")
+
+  return join(homeBase, "projects", `${Bun.hash(mainRoot).toString(16)}`, "surfaces")
+}
+
 /** Reads the preference map tolerantly: missing or malformed JSON yields an empty object. */
 export function readPrefs(file: string | undefined): Prefs {
   if (!file) return {}

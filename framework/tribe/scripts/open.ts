@@ -16,7 +16,7 @@ import { bootPaths } from "../src/boot.ts"
 import { createExternalBridge } from "../src/external.ts"
 import { shellUi } from "../src/hosting.ts"
 import { shellState } from "../src/keep.ts"
-import { patchPrefs, projectPrefsFile, readPrefs } from "../src/prefs.ts"
+import { patchPrefs, projectPrefsFile, projectStateDir, readPrefs } from "../src/prefs.ts"
 import { shell, type SurfaceLifecycle } from "../src/surface.ts"
 
 // The project's order of surfaces, kept with its preferences, which every worktree of the repository shares.
@@ -52,6 +52,7 @@ await main("baba", async () => {
   const title = project.title
   const state = shellState()
   const prefsFile = projectPrefsFile(projectRoot)
+  const projectState = projectStateDir(projectRoot)
   const resolved = project.surfaces
   const supervisedSpecs = resolved.filter((s) => !s.broken && s.serve?.length)
   const broken: Record<string, string> = Object.fromEntries(
@@ -71,6 +72,7 @@ await main("baba", async () => {
     surfaces: supervisedSpecs,
     stateDir: supervisorStateDir,
     projectRoot,
+    ...(projectState && { projectStateDir: projectState }),
     dev,
     ...(prefsFile && { prefsFile }),
   })

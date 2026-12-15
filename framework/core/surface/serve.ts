@@ -275,6 +275,8 @@ function createUiHost(uiDir: string, basePath: string, dev: boolean, stateDir: s
  * Binds `127.0.0.1:<BABAVOSS_SURFACE_PORT || 0>`, announces readiness with one JSON handshake line echoing `BABAVOSS_TOKEN`
  * on stdout + `/_/health`, builds/serves `options.ui` (`ui/index.tsx` + optional `ui/styles.css`), and exits cleanly if `stdin` closes.
  * For repo-backed surfaces, read the active workspace root from `process.env.BABAVOSS_PROJECT_DIR ?? process.cwd()`.
+ * What must outlive the session is the surface's own to write, as files under `process.env.BABAVOSS_PROJECT_STATE_DIR`
+ * (`~/.baba/projects/<hash>/surfaces/<name>/`, shared by the project's worktrees; unset outside a session).
  */
 export async function serveSurface<M, E extends { kind: string }, C>(
   surface: Surface<M, E, C>,

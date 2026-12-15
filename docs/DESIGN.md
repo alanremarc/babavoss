@@ -223,7 +223,9 @@ wake       Every request wakes the session runtime with a strength: agent comman
    ├─ ports/<port>                    the session each port was given to; never removed
    ├─ sessions/<session-id>/          per-chat-session name, models, tabs, generations, endpoints, and service logs
    ├─ cache/shell-ui · surface-ui/    built pages of the shell and of each surface, by source stamp, shared by every session
-   └─ projects/<hash>/prefs.json      canonical UI preferences shared across git worktrees
+   └─ projects/<hash>/                canonical project state shared across git worktrees:
+       ├─ prefs.json                  UI preferences
+       └─ surfaces/<name>/            what a surface keeps beyond a session (`BABAVOSS_PROJECT_STATE_DIR`)
 ```
 
 ## Agent, surface, person

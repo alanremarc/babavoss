@@ -5,7 +5,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { createServer } from "node:http"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { mainWorktree, patchPrefs, projectPrefsFile, readPrefs } from "../../framework/tribe/src/prefs.ts"
+import { mainWorktree, patchPrefs, projectPrefsFile, projectStateDir, readPrefs } from "../../framework/tribe/src/prefs.ts"
 import { shellUi, withSettings } from "../../framework/tribe/src/hosting.ts"
 
 const dirs: string[] = []
@@ -74,6 +74,11 @@ describe("canonical worktree preferences", () => {
     expect(wtFile).toBe(mainFile)
     expect(mainFile!.startsWith(join(skillHome, "projects"))).toBe(true)
     expect(mainFile!.endsWith("prefs.json")).toBe(true)
+
+    // What surfaces keep beyond a session sits beside it, shared the same way.
+    expect(projectStateDir(wt, { BABAVOSS_HOME: skillHome })).toBe(join(mainFile!, "..", "surfaces"))
+    expect(projectStateDir(main, { BABAVOSS_HOME: skillHome })).toBe(projectStateDir(wt, { BABAVOSS_HOME: skillHome }))
+    expect(projectStateDir(undefined)).toBeUndefined()
   })
 
   it("reads tolerantly, merges patches atomically, and deletes keys patched with null", () => {
