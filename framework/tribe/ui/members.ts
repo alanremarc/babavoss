@@ -1,4 +1,4 @@
-// What the logo button and the members page say, as pure functions: how a member stands in a word and since when, what
+// What the rail's faces and the members page say, as pure functions: how a member stands in a word and since when, what
 // waits on the person, and the colour each face takes so that no two in a session share one.
 
 export type State = "working" | "waiting" | "done" | "stopped"
@@ -16,7 +16,7 @@ export type Option = { k: number; label: string; gains: string[]; costs: string[
 export type Decision = { at: string; n: number; question: string; blocks: string; recommend: number; picked: number; closed: boolean; t: number; options: Option[]; against: Stance[] }
 
 export const ROOT = "root"
-/** What the popover says while root works alone. */
+/** What the members page says while root works alone. */
 export const NO_MEMBERS = "No members yet."
 /** How many hues a session's faces are spread over: twelve, 30° apart, more where more members sit. */
 const SLOTS = 12
@@ -36,20 +36,13 @@ export function ago(since: number, now: number): string {
 /** How a member stands, in a word: working, waiting on whom, done or stopped. */
 export const stands = (member: Pick<MemberRow, "state" | "on">) => (member.state === "waiting" ? `waiting on ${member.on}` : member.state)
 
-/** A popover row's line under the name: how it stands and since when, "waiting on root · 4m". */
-export function standing(member: Pick<MemberRow, "state" | "on" | "since">, now: number): string {
-  const when = ago(member.since, now)
-
-  return when ? `${stands(member)} · ${when}` : stands(member)
-}
-
-/** The members besides root: who the popover lists, root first, where there are any. */
+/** The members besides root. */
 export const others = (members: readonly MemberRow[]) => members.filter((member) => member.name !== ROOT)
 
-/** What waits on the person: the open decisions not yet picked. The logo counts them until each is picked. */
+/** What waits on the person: the open decisions not yet picked. Root's face counts them until each is picked. */
 export const waitingOn = (decisions: readonly Pick<Brief, "picked">[]) => decisions.filter((it) => !it.picked).length
 
-/** What the decisions row of the popover says. */
+/** How many decisions wait on the person, in words. */
 export const waitsLine = (n: number) => `${n} decision${n === 1 ? "" : "s"} wait${n === 1 ? "s" : ""} on you`
 
 /** A number from a name, the same wherever it is drawn. */

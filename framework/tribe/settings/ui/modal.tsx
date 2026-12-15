@@ -1,6 +1,6 @@
-// Shell-owned Settings modal: compact Appearance & Interface dialog opened from the right-edge gear icon on the tab
-// strip. Supports curated presets plus a playful 2D OKLCH dynamic theme pad with surface-wash moods and one-click
-// randomize, backed by `~/.baba/settings.json`.
+// Shell-owned Settings modal: compact Appearance & Interface dialog opened from the gear at the foot of the rail. Supports
+// curated presets plus a playful 2D OKLCH dynamic theme pad with surface-wash moods and one-click randomize, backed by
+// `~/.baba/settings.json`.
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from "react"
 import {
   CircleSlashIcon,

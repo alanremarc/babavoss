@@ -1,4 +1,4 @@
-// The top tab rail: open order, close successor, arrow/Home/End navigation, tab marks, and fixed shortcuts.
+// The side rail: open order, close successor, arrow/Home/End navigation, tab marks, and fixed shortcuts.
 import { describe, expect, it } from "bun:test"
 import { arranged, cycled, dragged, markOf, moved, openOrder, savedOrder, standing, stepOf, successor } from "../../framework/tribe/ui/rail.ts"
 import { ALLOW_SHORTCUTS_MARK, commandOf, yields, type Focused } from "../../framework/ui/shortcuts.ts"
@@ -8,11 +8,11 @@ const tab = (n: number) => ({ at: `/tabs/${n}`, n })
 describe("the rail's order", () => {
   const ordered = openOrder([tab(1), tab(3), tab(2)]).map((t) => t.at)
 
-  it("orders tabs in open order left to right", () => {
+  it("orders tabs in open order top to bottom", () => {
     expect(ordered).toEqual(["/tabs/1", "/tabs/2", "/tabs/3"])
   })
 
-  it("lands on the next tab to the right when one closes, else to the left, else nowhere", () => {
+  it("lands on the next tab below when one closes, else the one above, else nowhere", () => {
     const tabs = openOrder([tab(1), tab(2), tab(3)])
 
     expect(successor(tabs, "/tabs/2")).toBe("/tabs/3")
@@ -46,9 +46,9 @@ describe("the rail's saved order", () => {
 })
 
 describe("dragging a tab", () => {
-  // Three tabs 100 wide with a gap of 4, from x=10; the strip may be travelled across all three.
-  const rects = [0, 1, 2].map((i) => ({ left: 10 + i * 104, right: 110 + i * 104 }))
-  const span = { left: 10, right: 318 }
+  // Three tabs 100 tall with a gap of 4, from y=10; the strip may be travelled down all three.
+  const rects = [0, 1, 2].map((i) => ({ top: 10 + i * 104, bottom: 110 + i * 104 }))
+  const span = { top: 10, bottom: 318 }
 
   it("holds a tab in place until its leading edge is past a neighbour's middle, then makes room", () => {
     expect(dragged(rects, 2, -40, span)).toMatchObject({ to: 2, shifts: [0, 0, -40] })
@@ -64,12 +64,12 @@ describe("dragging a tab", () => {
 })
 
 describe("moving along the rail", () => {
-  it("steps horizontally with Left/Right, jumps with Home/End, and ignores vertical arrows", () => {
-    expect([stepOf("ArrowRight"), stepOf("ArrowLeft"), stepOf("ArrowDown"), stepOf("ArrowUp")]).toEqual([1, -1, undefined, undefined])
+  it("steps vertically with Down/Up, jumps with Home/End, and ignores horizontal arrows", () => {
+    expect([stepOf("ArrowDown"), stepOf("ArrowUp"), stepOf("ArrowRight"), stepOf("ArrowLeft")]).toEqual([1, -1, undefined, undefined])
     expect([stepOf("Home"), stepOf("End")]).toEqual(["first", "last"])
   })
 
-  it("cycles around the horizontal order from either end", () => {
+  it("cycles around the order from either end", () => {
     const order = ["/tabs/1", "/tabs/2", "/tabs/3"]
 
     expect(cycled(order, "/tabs/3", 1)).toBe("/tabs/1")

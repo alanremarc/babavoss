@@ -1,4 +1,4 @@
-// A refresh's first frame, drawn from the boot island before any client fetch: top rail with every open tab in open
+// A refresh's first frame, drawn from the boot island before any client fetch: the rail with every open tab in open
 // order, the active tab selected, and its iframe mounted pointing at `/_s/<surface><route>`.
 import { describe, expect, it } from "bun:test"
 import { renderToString } from "react-dom/server"
@@ -21,10 +21,10 @@ Object.assign(globalThis, {
 const { Shell } = await import("../../framework/tribe/ui/shell.tsx")
 
 describe("a refresh's first frame", () => {
-  it("renders the top rail with open tabs and mounts the active tab's iframe", () => {
+  it("renders the rail on the default side with open tabs and mounts the active tab's iframe", () => {
     const html = renderToString(<Shell />)
 
-    expect(html).toContain('data-rail="top"')
+    expect(html).toContain('data-rail="right"')
     expect(html).toContain('data-rail-id="/tabs/1"')
     expect(html).toContain('data-rail-id="/tabs/2"')
     expect(html).toContain('src="/_s/queue/issues/40"')

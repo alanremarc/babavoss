@@ -48,7 +48,7 @@ The person owns the project and offers judgement. Root acts for them; members ho
 - **A member stands on a decision** in one line of its own, which the person reads as written. Root reframes the question; it cannot soften a member's dissent or leave it out.
 - **The person picks** with one click, and may change the pick until root closes the decision. A pick root has not acted on is on root's `needs` list, read from how things stand, like every other wait.
 - **The map** is the work from far above, at most twelve paths, each done, moving, waiting on the person, or later. Root redraws it whole.
-- **The page.** The logo button, first in the tab strip, opens the members: each one's face, name and how it stands, and how many decisions wait on the person. The members page shows each decision with its options and exhibits, and for each member its framing, task, last note and mail. The person reads there and picks, and writes nothing else.
+- **The page.** At the rail's foot, a face for each member, named with how it stands on hover; root's counts the decisions that wait on the person. The members page shows each decision with its options and exhibits, and for each member its framing, task, last note and mail. The person reads there and picks, and writes nothing else.
 
 ## Where the work goes
 

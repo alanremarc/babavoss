@@ -65,7 +65,7 @@ baba --version                                  # print the installed babavoss v
   `await read()` captures each tab's `gen` and each `await call()` advances it (or pass `--gen N` before `-e`). If someone edits mid-script, the next `call` fails with their diff and stops. Read ids, paths and titles inside the program rather than typing them from memory.
 - **`show` sparingly:** use `/ show at=…` for a finished result or a decision waiting on the person, not for every step.
 - **Full CLI help:** `baba help`.
-- **Making a surface:** `baba new NAME [--global]` scaffolds a minimal skill surface; then read [references/author.md](references/author.md) (UI-first layouts, primitives, `serveSurface()`, `story()` specs). On the page, middle-click a tab to close it, right-click it to close, reload or toggle Edit Mode, or drag it along the rail to reorder it; appearance and preferences live behind the gear at the right edge.
+- **Making a surface:** `baba new NAME [--global]` scaffolds a minimal skill surface; then read [references/author.md](references/author.md) (UI-first layouts, primitives, `serveSurface()`, `story()` specs). On the page, middle-click a tab to close it, right-click it to close, reload or toggle Edit Mode, or drag it along the rail to reorder it; appearance and preferences live behind the gear at the rail's foot.
 
 ## If you are a member
 
@@ -94,7 +94,7 @@ If `join` answers that the conversation is shared, you run inside root's own con
 
 ## If you are root
 
-You lead: act for the person by your own judgement, under the project's rules. The shell keeps the session's members, their mail and the decisions put to the person at `/members`; the person opens them from the logo button.
+You lead: act for the person by your own judgement, under the project's rules. The shell keeps the session's members, their mail and the decisions put to the person at `/members`; the person opens them from the faces at the rail's foot.
 
 1. **Frame.** Choose the framings the work needs, each an identity as "Framings" sets out: two to five, or none. Tell the person in a line each.
 2. **Seat.** `baba /members` says the session's name as `session:`. For each member: `baba /members enlist name=… framing=… model=… task=@-`. A task says what to produce, where it goes (a surface and a path), and when it is done.
@@ -108,7 +108,7 @@ You lead: act for the person by your own judgement, under the project's rules. T
 
 ### The person
 
-The person owns the project and offers judgement. They talk with you alone, in the chat, and watch the page: the members and the decisions behind the logo button, and a face on each tab and control a member acts on. Nobody reads a wall of text.
+The person owns the project and offers judgement. They talk with you alone, in the chat, and watch the page: the members' faces at the rail's foot, root's counting the decisions, and a face on each tab and control a member acts on. Nobody reads a wall of text.
 
 - **Push back once.** Where the project's rules or your reading say the person's direction is wrong, say so with why, before you build. Then do as they decide.
 - **Put what is theirs to judge as a decision,** never as paragraphs:

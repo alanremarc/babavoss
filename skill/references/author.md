@@ -98,7 +98,7 @@ cd .agents/skills/NAME/surface && bun test
 baba open NAME
 ```
 
-The shell ships with **zero built-in surfaces**: Settings (right-edge gear icon), the `+` launcher, and per-tab Edit Mode (right-click tab → Edit mode) belong to the shell. Each skill surface is a self-contained Bun package inside `<skill>/surface/` (`package.json` pinning its own `babavoss` SDK version + `"baba": { description, icon, serve }`, `src/surface.ts`, `src/serve.ts` calling `serveSurface()`, `ui/index.tsx`, `spec/`). The evergreen Host discovers skills automatically (project overrides global), lazily installs missing deps on first launch, passes `BABAVOSS_PROJECT_DIR` so global skills operate on the active repo, and spawns each surface in its own isolated OS process after verifying its handshake (`IFF` valid).
+The shell ships with **zero built-in surfaces**: Settings (the gear at the rail's foot), the `+` launcher, and per-tab Edit Mode (right-click tab → Edit mode) belong to the shell. Each skill surface is a self-contained Bun package inside `<skill>/surface/` (`package.json` pinning its own `babavoss` SDK version + `"baba": { description, icon, serve }`, `src/surface.ts`, `src/serve.ts` calling `serveSurface()`, `ui/index.tsx`, `spec/`). The evergreen Host discovers skills automatically (project overrides global), lazily installs missing deps on first launch, passes `BABAVOSS_PROJECT_DIR` so global skills operate on the active repo, and spawns each surface in its own isolated OS process after verifying its handshake (`IFF` valid).
 
 ## Reference map
 

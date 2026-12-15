@@ -1,4 +1,4 @@
-// The shell page: renders the top tab strip, led by the logo button (the members, and the decisions that wait on the
+// The shell page: renders the rail on the side the person sets (open tabs, then the members' faces and what waits on the
 // person), hosts each open skill surface inside a warm same-origin iframe, multiplexes the single Shell SSE stream
 // (targeted by surface when known) to iframes over postMessage, handles shell-level toasts, confirmations, Settings,
 // Edit Mode, and agent `show` pointing, shows a calm waiting desktop when no tabs are open yet, and the members page at
@@ -7,6 +7,7 @@ import { startTransition, useCallback, useContext, useEffect, useMemo, useRef, u
 import type { Handle, View } from "../../core/index.ts"
 import type { SupervisedStatus } from "../../core/runtime/supervisor.ts"
 import { isPerson } from "../../core/session.ts"
+import { cn } from "../../kit/cn.ts"
 import { TooltipProvider } from "../../kit/components/tooltip.tsx"
 import type { InspectorSnapshot } from "../../kit/inspector.ts"
 import { usePref } from "../../kit/prefs.ts"
@@ -28,16 +29,16 @@ import { Desktop, factsOf, Foot } from "./home.tsx"
 import { iconFor } from "./icons.tsx"
 import { IframeTab, type ForwardedShortcut } from "./iframe-tab.tsx"
 import { Faces } from "./face.tsx"
-import { hues, waitingOn, type MembersView } from "./members.ts"
-import { MembersButton, MembersPage } from "./members.tsx"
+import { hues, others as besides, ROOT, stands, waitingOn, waitsLine, type MembersView } from "./members.ts"
+import { MembersPage } from "./members.tsx"
 import { faces, heard, nextChange, prune, type Presence } from "./presence.ts"
 import { landed, LIFE, namesCall, type Risen } from "./rise.ts"
 import { controlsIn, frameOf, onceDrawn, risingAt, Risings, type Rising } from "./rising.tsx"
 import { arrival, HOME, MEMBERS, placeOf, pointedSince, typingIn, type Pointed } from "./pointing.ts"
 import { arranged, cycled, markOf, openOrder, savedOrder, standing, successor, type Mark } from "./rail.ts"
-import { Rail, type RailItem } from "./rail.tsx"
+import { Rail, tabId, type RailItem, type RailMember } from "./rail.tsx"
 import { addressOf } from "./sessions.ts"
-import { SessionsMenu, useSessions } from "./sessions.tsx"
+import { useSessions } from "./sessions.tsx"
 import { LoadingLine, TabBroken, TabContent } from "./tabs.tsx"
 
 type Row = { at: string; n: number; surface: string; title?: string; close?: Handle; broken?: string; unacknowledged?: boolean }
@@ -182,7 +183,7 @@ export function Shell() {
     }
   }, [])
 
-  // The members and the decisions that wait, for the logo button and the members page; a door before members were Tribe's has none.
+  // The members and the decisions that wait, for the rail's faces and the members page; a door before members were Tribe's has none.
   const readMembers = useCallback(() => {
     void read<MembersView>("/members")
       .then((next) => setRoster({ members: next.members ?? [], decisions: next.decisions ?? [] }))
@@ -604,14 +605,31 @@ export function Shell() {
     ...(t.row.close && { close: () => void closeTab(t.row) }),
   }))
 
+  // What waits on the person leads the title, so the browser's own tab strip carries it while another chat is in front.
+  const waits = roster ? waitingOn(roster.decisions) : 0
+  // The faces at the rail's foot, root first: root's opens the decisions and counts those that wait, each other's its sheet.
+  const membersRoute = routes[MEMBERS] ?? "/"
+  const railMembers: RailMember[] = roster
+    ? [...roster.members.filter((member) => member.name === ROOT), ...besides(roster.members)].map((member) => {
+        const root = member.name === ROOT
+        const route = root ? "/" : `/${member.name}`
+        const shown = active === MEMBERS && (root ? !besides(roster.members).some((it) => membersRoute === `/${it.name}`) : membersRoute === route)
+
+        return {
+          name: member.name,
+          says: root ? (waits ? `root · ${waitsLine(waits)}` : "root · nothing waits on you") : `${member.name} · ${stands(member)}`,
+          ...(root ? { id: tabId(MEMBERS), count: waits } : { state: member.state }),
+          active: shown,
+          open: () => go(MEMBERS, route),
+        }
+      })
+    : []
+
   const palette = useMemo(() => hues((roster?.members ?? []).map((member) => member.name)), [roster?.members])
   const offered = offer ? placeOf(offer) : undefined
   const showLoadingLine = loadingTabs.has(active)
   const title = root?.title ?? "babavoss"
   const agent = root?.agent ?? factsOf().agent
-
-  // What waits on the person leads the title, so the browser's own tab strip carries it while another chat is in front.
-  const waits = roster ? waitingOn(roster.decisions) : 0
 
   useEffect(() => {
     const named = agent ? `${agent} · ${title}` : title
@@ -625,9 +643,10 @@ export function Shell() {
         <ConventionsContext.Provider value={conventions}>
           <TooltipProvider>
             <Faces.Provider value={palette}>
-              <div className="flex h-dvh min-h-64 flex-col overflow-hidden text-body">
+              <div className={cn("flex h-dvh min-h-64 overflow-hidden text-body", conventions.side === "right" && "flex-row-reverse")}>
                 <Rail
-                  lead={<MembersButton view={roster} active={active === MEMBERS} go={(route) => go(MEMBERS, route)} />}
+                  side={conventions.side}
+                  members={railMembers}
                   tabs={railTabs}
                   reorder={reorder}
                   homeId={HOME}
@@ -635,7 +654,6 @@ export function Shell() {
                   select={(key) => go(key)}
                   settingsOpen={settingsOpen}
                   onOpenSettings={() => setSettingsOpen(true)}
-                  beside={<SessionsMenu rows={others.rows} front={others.front} now={others.now} current={sessionName} />}
                 />
                 <main className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
                   <LoadingLine active={showLoadingLine} />

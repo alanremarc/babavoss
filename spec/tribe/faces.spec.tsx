@@ -1,11 +1,12 @@
-// The logo button and its popover, as the person glances at them: each row says a member's name, how it stands and since
-// when; with root alone the popover says so in a line; the logo counts the decisions that wait until each is picked; and
-// no two faces in a session share a colour, root included.
+// The members' faces as the person glances at them: one for each member at the rail's foot, stacked up from root, whose face
+// counts the decisions that wait until each is picked; no two faces in a session share a colour, root included; and an
+// exhibit's frame never reaches the session.
 import { describe, expect, it } from "bun:test"
 import { renderToString } from "react-dom/server"
 import { Face, Faces } from "../../framework/tribe/ui/face.tsx"
-import { EXHIBIT_CSP, EXHIBIT_SANDBOX, exhibitPage, hues, keptDecisions, hueOf, NO_MEMBERS, standing, waitingOn, type MemberRow, type MembersView } from "../../framework/tribe/ui/members.ts"
-import { MembersButton, Roster } from "../../framework/tribe/ui/members.tsx"
+import { TooltipProvider } from "../../framework/kit/components/tooltip.tsx"
+import { EXHIBIT_CSP, EXHIBIT_SANDBOX, exhibitPage, hues, keptDecisions, hueOf, NO_MEMBERS, waitingOn, waitsLine, type MemberRow, type MembersView } from "../../framework/tribe/ui/members.ts"
+import { Rail, type RailMember } from "../../framework/tribe/ui/rail.tsx"
 
 const NOW = 1_800_000_000_000
 const row = (name: string, state: MemberRow["state"], on = "", minutes = 0): MemberRow => ({
@@ -20,42 +21,47 @@ const row = (name: string, state: MemberRow["state"], on = "", minutes = 0): Mem
 })
 const ROOT = row("root", "working")
 const brief = (n: number, picked = "") => ({ at: `/members/decisions/${n}`, n, question: `Question ${n}?`, picked })
-const text = (html: string) => html.replace(/<!-- -->/g, "").replace(/<[^>]+>/g, "|").split("|").map((part) => part.trim()).filter(Boolean)
 
-describe("the popover", () => {
-  it("says each member's name, how it stands and since when, root first", () => {
-    const view: MembersView = { members: [ROOT, row("close-reader", "waiting", "root", 4), row("attacker", "working", "", 72), row("maintainer", "done", "", 0)], decisions: [] }
-    const html = renderToString(<Roster view={view} now={NOW} go={() => {}} />)
+describe("the rail's foot", () => {
+  const members = (view: MembersView): RailMember[] =>
+    view.members.map((member) => ({
+      name: member.name,
+      says: member.name === "root" ? `root · ${waitsLine(waitingOn(view.decisions))}` : member.name,
+      ...(member.name === "root" ? { count: waitingOn(view.decisions) } : { state: member.state }),
+      open: () => {},
+    }))
+  const foot = (view: MembersView) =>
+    renderToString(
+      <TooltipProvider>
+        <Rail tabs={[]} active="" select={() => {}} side="right" members={members(view)} onOpenSettings={() => {}} />
+      </TooltipProvider>
+    )
 
-    expect(text(html)).toEqual(["root", "working", "close-reader", "waiting on root · 4m", "attacker", "working · 1h 12m", "maintainer", "done"])
-    expect(standing(row("x", "stopped", "", 0.5), NOW)).toBe("stopped · just now")
-    expect(html).not.toContain('data-row="decisions"')
+  it("draws a face for each member, root first in the stack that grows up from the bottom, and the Settings gear below root", () => {
+    const html = foot({ members: [ROOT, row("close-reader", "waiting", "root", 4), row("attacker", "working")], decisions: [] })
+    const at = (needle: string) => html.indexOf(needle)
+
+    expect(html).toContain("flex-col-reverse")
+    expect(at('data-member="root"')).toBeLessThan(at('data-member="close-reader"'))
+    expect(at('data-member="close-reader"')).toBeLessThan(at('data-member="attacker"'))
+    expect(at('data-member="attacker"')).toBeLessThan(at('data-slot="rail-settings"'))
   })
 
-  it("says only that there are no members while root works alone", () => {
-    const html = renderToString(<Roster view={{ members: [ROOT], decisions: [] }} now={NOW} go={() => {}} />)
-
-    expect(text(html)).toEqual([NO_MEMBERS])
-    expect(NO_MEMBERS).toBe("No members yet.")
-  })
-
-  it("leads with a row for the decisions that wait, which opens the members page", () => {
-    const html = renderToString(<Roster view={{ members: [ROOT], decisions: [brief(1), brief(2), brief(3, "Option A")] }} now={NOW} go={() => {}} />)
-
-    expect(text(html)).toEqual(["2", "2 decisions wait on you", NO_MEMBERS])
-  })
-})
-
-describe("the logo", () => {
-  it("counts the decisions that wait on the person until each is picked, and nothing while none waits", () => {
-    const waiting = renderToString(<MembersButton view={{ members: [ROOT], decisions: [brief(1), brief(2, "B")] }} active={false} go={() => {}} />)
-    const none = renderToString(<MembersButton view={{ members: [ROOT], decisions: [brief(2, "B")] }} active={false} go={() => {}} />)
+  it("counts on root's face the decisions that wait on the person until each is picked, and nothing while none waits", () => {
+    const waiting = foot({ members: [ROOT], decisions: [brief(1), brief(2, "B")] })
+    const none = foot({ members: [ROOT], decisions: [brief(2, "B")] })
 
     expect(waitingOn([brief(1), brief(2), brief(3, "A")])).toBe(2)
     expect(waiting).toContain('data-count="1"')
-    expect(waiting).toContain('aria-label="Members. 1 decision waits on you"')
+    expect(waiting).toContain('aria-label="root · 1 decision waits on you"')
     expect(none).not.toContain("data-count")
-    expect(none).toContain('aria-label="Members"')
+  })
+})
+
+describe("the members page's line", () => {
+  it("says how many decisions wait, and what it says while root works alone", () => {
+    expect([waitsLine(1), waitsLine(2)]).toEqual(["1 decision waits on you", "2 decisions wait on you"])
+    expect(NO_MEMBERS).toBe("No members yet.")
   })
 })
 

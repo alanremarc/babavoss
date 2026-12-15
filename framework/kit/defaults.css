@@ -7,15 +7,12 @@
 
 @custom-variant dark (&:is(.dark *));
 /* The shell's conventions, which it sets on the page's root as the person prefers: data-motion (full, reduced), data-scale
-   with --scale, data-side (left, right: where a page's own sidebar stands), data-rail (top, bottom: where the shell's
-   tabs stand) and data-mode. The kit follows them unasked: everything it sizes is in rem, which the scale sizes, and
+   with --scale, data-side (left, right: where the shell's rail and a page's own sidebar stand) and data-mode. The kit follows them unasked: everything it sizes is in rem, which the scale sizes, and
    nothing moves where motion is reduced. A page reads them by these variants, or by the attributes on :root. */
 @custom-variant motion-safe (&:where(:root[data-motion="full"], :root[data-motion="full"] *));
 @custom-variant motion-reduce (&:where(:root[data-motion="reduced"], :root[data-motion="reduced"] *));
 @custom-variant side-left (&:where(:root[data-side="left"] *));
 @custom-variant side-right (&:where(:root[data-side="right"] *));
-@custom-variant rail-top (&:where(:root[data-rail="top"] *));
-@custom-variant rail-bottom (&:where(:root[data-rail="bottom"] *));
 /* Radix / shadcn state variants and utilities, inlined so the package needs no shadcn CLI dependency. */
 @custom-variant data-open {
   &:where([data-state="open"]),

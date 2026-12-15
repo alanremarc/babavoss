@@ -108,7 +108,7 @@ ui         A surface's own page, built with the kit's 2-layer layouts, mounted i
    │  members · launcher · edit mode · checks · settings    │
    │  toasts · modals · gen · addresses · theme · prefs     │
    └───────▲──────────┬──────────────────────┬──────────────┘
-           │          │ present,             │ top rail,
+           │          │ present,             │ side rail,
    a surface speaks   │ for the agent        │ for the person
    to Tribe:
      handshake    baba: 1, echoed token, loopback URL, /_/health
@@ -144,12 +144,15 @@ supervisor     Launches each surface package lazily as a singleton in its own PO
 proxy & iframe Reverse-proxies each surface's HTTP, SSE and UI under `/_s/NAME/` on one loopback port; each
                tab mounts its UI in a same-origin iframe with zero-flash theme injection and `babaBridge: 1`,
                receiving shell SSE updates multiplexed over postMessage.
-rail           Top horizontal tab strip, led by the logo button, which opens the members popover (each member's
-               face, name and how it stands) and counts the decisions that wait on the person. Then open
-               singleton tabs in the order the person drags them into, kept per
-               project, closed by middle-click or the right-click context menu (`Edit mode`, `Reload`, `Close`),
-               never by a button on the tab; status/unread dots, trailing `+` launcher, and right-edge Settings gear. Tabs opened by the person stay visually marked with
-               a subtle dashed outline (`unacknowledged: true` in `/`) until the agent runs `baba open <name>`.
+rail           A vertical strip on the side the person sets, beside each surface's own sidebar. At its top,
+               the open singleton tabs as icons, titled on hover, in the order the person drags them into, kept
+               per project, closed by middle-click or the right-click context menu (`Edit mode`, `Reload`,
+               `Close`), never by a button on the tab; status/unread dots, the faces of who acts on a tab, and
+               the trailing `+` launcher. At its foot, a face for each member, stacked up from root at the
+               bottom; root's face carries the count of decisions that wait on the person, and a face opens that
+               member's sheet on the members page. Below root, the Settings gear. Tabs opened by the person stay
+               visually marked with a subtle dashed outline (`unacknowledged: true` in `/`) until the agent runs
+               `baba open <name>`.
 edit mode      Per-tab shell workbench (persisted per tab in `sessionStorage`, zero iframe remount): shrinks
                the live surface into a left preview island (X-Ray, picker, viewport presets, sidebar side,
                color mode, zoom) beside a resizable right two-tab inspector:
@@ -158,7 +161,7 @@ edit mode      Per-tab shell workbench (persisted per tab in `sessionStorage`, z
                - Checks: live behavioral `story()` narrative and scenario tree from `bun test`.
 settings       Compact shell-owned modal opened from the right-edge gear icon (`~/.baba/settings.json`),
                shared across sessions, projects and worktrees: Mode, Neutral/Absolutely/Ocean presets + 2D
-               OKLCH Dynamic theme pad (Wash moods & Surprise dice), Text size slider, Sidebar side, Motion.
+               OKLCH Dynamic theme pad (Wash moods & Surprise dice), Text size slider, Side (where the rail and each surface's sidebar dock), Motion.
 launcher       The trailing `+` on the rail (`mod+p`): searchable command palette listing discovered project
                and global skill surfaces with their open/unacknowledged state. New skill surfaces are
                scaffolded via `baba new NAME [--global]`.

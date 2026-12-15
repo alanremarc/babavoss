@@ -1,5 +1,5 @@
 // Pure page conventions, appearance, and settings primitives shared by surface pages and the Host.
-// Derives resolved color mode, motion preference, text scale, and sidebar side from settings and browser media queries.
+// Derives resolved color mode, motion preference, text scale, and the side the rail and sidebars dock on from settings and browser media queries.
 import { bounded, isPreset, presetOf, PRESETS, type Mode, type PresetId, type Theme } from "../kit/theme.ts"
 
 export type { Mode, PresetId, Theme }
@@ -18,7 +18,7 @@ export type BridgeAppearance = {
 export const PREFERENCES = {
   motion: { label: "Motion", does: "whether pages animate; system follows the OS preference", choices: ["system", "full", "reduced"], default: "system" },
   scale: { label: "Text size", does: "text size on every page", choices: [0.9, 1, 1.1, 1.25, 1.5], default: 1 },
-  side: { label: "Sidebar", does: "which side a surface's sidebar docks on", choices: ["left", "right"], default: "right" },
+  side: { label: "Side", does: "where the rail and each surface's sidebar dock", choices: ["left", "right"], default: "right" },
 } as const satisfies Record<string, { label: string; does: string; choices: readonly (string | number)[]; default: string | number }>
 
 export type Preference = keyof typeof PREFERENCES
@@ -101,7 +101,7 @@ export type Conventions = {
   motion: "full" | "reduced"
   /** The size of text, as a multiplier of the base rem scale. */
   scale: number
-  /** The side a surface's own sidebar docks on. */
+  /** The side the shell's rail and a surface's own sidebar dock on. */
   side: "left" | "right"
   /** The resolved color mode. */
   mode: Mode

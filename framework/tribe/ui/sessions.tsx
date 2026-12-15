@@ -1,18 +1,10 @@
 // The sessions of this machine, as the front door lists them: the page at the front door's own address, where the person
-// finds any session and opens it, and the menu on a session's rail that leads to the others. Each session is at a port of
-// its own; opening its address is what wakes it, so each entry is a plain link.
+// finds any session and opens it. Each session is at a port of its own; opening its address is what wakes it, so each entry
+// is a plain link.
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react"
 import { ChevronRightIcon, CornerDownLeftIcon, LayersIcon, SearchIcon, XIcon } from "lucide-react"
 import { FRONT_ROUTE } from "../../core/session.ts"
 import { cn } from "../../kit/cn.ts"
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "../../kit/components/dropdown-menu.tsx"
 import { TooltipProvider } from "../../kit/components/tooltip.tsx"
 import { useSettings } from "../../ui/appearance.ts"
 import { ALLOW_SHORTCUTS_MARK } from "../../ui/shortcuts.ts"
@@ -196,49 +188,5 @@ export function SessionsPage() {
         </div>
       </TooltipProvider>
     </ConventionsContext.Provider>
-  )
-}
-
-/** The rail's way to the other sessions; nothing where no front door answers. `current`: this session's name, the one listed at this page's port. */
-export function SessionsMenu({ rows, front, now, current }: { rows: SessionRow[] | undefined; front: number; now: number; current: string }) {
-  if (!rows) return null
-
-  const { recent, older } = ordered(rows, now)
-  const others = recent.filter((row) => row.name !== current)
-
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <button
-          type="button"
-          data-slot="rail-sessions"
-          aria-label="Sessions"
-          title="Sessions"
-          className="grid size-7 shrink-0 cursor-pointer place-items-center rounded-full text-muted-foreground outline-none hover:bg-foreground/6 hover:text-foreground focus-visible:bg-foreground/6 focus-visible:text-foreground focus-visible:ring-2 focus-visible:ring-ring/60 data-[state=open]:bg-foreground/11 data-[state=open]:text-foreground [&_svg]:size-3.5"
-        >
-          <LayersIcon aria-hidden />
-        </button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-64">
-        <DropdownMenuLabel>{others.length ? "Other sessions" : "No other recent sessions"}</DropdownMenuLabel>
-        {others.map((row) => (
-          <DropdownMenuItem key={row.name} asChild>
-            <a href={addressOf(row, front)} data-session={row.name} title={row.directory}>
-              <Dot awake={row.awake} />
-              <span className="shrink-0 truncate">{row.said}</span>
-              {row.project && <span className="min-w-0 flex-1 truncate text-muted-foreground">{row.project}</span>}
-              <span className="ml-auto shrink-0 text-meta text-muted-foreground">{row.awake ? "awake" : ago(row.active, now)}</span>
-            </a>
-          </DropdownMenuItem>
-        ))}
-        <DropdownMenuSeparator />
-        <DropdownMenuItem asChild>
-          <a href={`http://127.0.0.1:${front}/`}>
-            <LayersIcon aria-hidden />
-            All sessions{older.length ? ` (${older.length} older)` : ""}
-          </a>
-        </DropdownMenuItem>
-      </DropdownMenuContent>
-    </DropdownMenu>
   )
 }

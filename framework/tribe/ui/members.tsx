@@ -1,13 +1,11 @@
-// Who works in the session, as the person glances at it. The logo button leads the tab strip: it counts the decisions
-// that wait on the person until each is picked, and opens a popover of each member's face, name and how it stands. The
-// members page, the shell's own place at /members, holds each open decision with its options, exhibits and stances,
-// picked in one click and changeable until root closes it; then each member's sheet: its framing whole, its task, its
-// last note, and the mail to it and by it. The person reads there and picks, and writes nothing else.
+// Who works in the session, as the person reads it. The members page, the shell's own place at /members, opened from a face at
+// the rail's foot, holds each open decision with its options, exhibits and stances, picked in one click and changeable until
+// root closes it; then each member's sheet: its framing whole, its task, its last note, and the mail to it and by it. The
+// person reads there and picks, and writes nothing else.
 import { useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react"
 import { Check, ExternalLink, Flag, Maximize2 } from "lucide-react"
 import { Button } from "../../kit/components/button.tsx"
 import { Dialog, DialogContent, DialogTitle } from "../../kit/components/dialog.tsx"
-import { Popover, PopoverContent, PopoverTrigger } from "../../kit/components/popover.tsx"
 import { cn } from "../../kit/cn.ts"
 import { call, read } from "../../ui/client.ts"
 import { ChangesContext } from "../../ui/tab.tsx"
@@ -21,7 +19,6 @@ import {
   others,
   ROOT,
   stands,
-  standing,
   waitingOn,
   waitsLine,
   type Decision,
@@ -33,7 +30,6 @@ import {
   type Said,
   type Stance,
 } from "./members.ts"
-import { tabId } from "./rail.tsx"
 
 /** Now, again each half minute while shown: what "since" is counted from. */
 function useNow(live = true) {
@@ -73,125 +69,6 @@ function useRead<V>(path: string | undefined, live: boolean): V | undefined {
   }, [path, live, stream])
 
   return view
-}
-
-/** The logo: the Baba Voss mark, two eyes cut from a disc. */
-function Mark() {
-  return (
-    <svg viewBox="0 0 100 100" className="size-4" aria-hidden>
-      <mask id="baba-eyes">
-        <rect width="100" height="100" fill="#fff" />
-        <circle cx="33" cy="50" r="13" fill="#000" />
-        <circle cx="67" cy="50" r="13" fill="#000" />
-      </mask>
-      <circle cx="50" cy="50" r="50" fill="currentColor" mask="url(#baba-eyes)" />
-    </svg>
-  )
-}
-
-/** The popover's body: the decisions that wait, then root and each member by face, name and how it stands; or that root works alone. */
-export function Roster({ view, now, go }: { view: MembersView; now: number; go: (route: string) => void }) {
-  const waits = waitingOn(view.decisions)
-  const members = others(view.members)
-  const root = view.members.find((member) => member.name === ROOT)
-
-  return (
-    <div data-slot="members-roster" className="flex flex-col">
-      {waits > 0 && (
-        <button
-          type="button"
-          data-row="decisions"
-          onClick={() => go("/")}
-          className="mb-1 flex items-center gap-2 rounded-md bg-warning/12 px-2 py-1.5 text-start text-body font-medium text-foreground hover:bg-warning/20 focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none"
-        >
-          <span className="grid size-5 shrink-0 place-items-center rounded-full bg-warning text-meta font-semibold text-background tabular-nums">{waits}</span>
-          {waitsLine(waits)}
-        </button>
-      )}
-      {members.length === 0 ? (
-        <p data-row="empty" className="px-2 py-3 text-center text-body text-muted-foreground">
-          {NO_MEMBERS}
-        </p>
-      ) : (
-        [...(root ? [root] : []), ...members].map((member) => (
-          <button
-            key={member.name}
-            type="button"
-            data-row="member"
-            data-member={member.name}
-            onClick={() => go(`/${member.name}`)}
-            className="flex items-center gap-2.5 rounded-md px-2 py-1.5 text-start hover:bg-foreground/6 focus-visible:bg-foreground/6 focus-visible:outline-none"
-          >
-            <Face name={member.name} size={22} />
-            <span className="min-w-0 flex-1 truncate text-body font-medium text-foreground">{member.name}</span>
-            <span className={cn("shrink-0 text-meta tabular-nums", member.state === "stopped" ? "text-destructive" : member.state === "waiting" ? "text-foreground" : "text-muted-foreground")}>
-              {standing(member, now)}
-            </span>
-          </button>
-        ))
-      )}
-    </div>
-  )
-}
-
-/** The logo button, first in the tab strip: the count of what waits on the person, and the members in a popover. */
-export function MembersButton({ view, active, go }: { view: MembersView | undefined; active: boolean; go: (route: string) => void }) {
-  const [open, setOpen] = useState(false)
-  const now = useNow(open)
-  const waits = view ? waitingOn(view.decisions) : 0
-  const label = waits ? `Members. ${waitsLine(waits)}` : "Members"
-
-  return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>
-        <button
-          type="button"
-          id={tabId("members")}
-          data-slot="rail-members"
-          aria-label={label}
-          title={label}
-          data-active={active || undefined}
-          className="relative ml-2 grid size-7 shrink-0 cursor-pointer place-items-center rounded-full text-foreground/80 outline-none hover:bg-foreground/6 hover:text-foreground focus-visible:bg-foreground/6 focus-visible:ring-2 focus-visible:ring-ring/60 data-[active]:bg-foreground/11 data-[active]:text-foreground data-[state=open]:bg-foreground/11"
-        >
-          <Mark />
-          {waits > 0 && (
-            <span
-              data-count={waits}
-              className="absolute -top-0.5 -right-1 grid h-3.5 min-w-3.5 place-items-center rounded-full bg-warning px-[3px] text-[9px] leading-none font-semibold text-background tabular-nums ring-2 ring-sidebar"
-            >
-              {waits}
-            </span>
-          )}
-        </button>
-      </PopoverTrigger>
-      <PopoverContent align="start" sideOffset={6} className="w-80 gap-0 p-1.5">
-        {view ? (
-          <Roster
-            view={view}
-            now={now}
-            go={(route) => {
-              setOpen(false)
-              go(route)
-            }}
-          />
-        ) : (
-          <p className="px-2 py-3 text-center text-body text-muted-foreground">Reading…</p>
-        )}
-        <div className="mt-1 border-t border-border/60 pt-1">
-          <button
-            type="button"
-            onClick={() => {
-              setOpen(false)
-              go("/")
-            }}
-            className="w-full rounded-md px-2 py-1.5 text-start text-meta text-muted-foreground hover:bg-foreground/6 hover:text-foreground focus-visible:bg-foreground/6 focus-visible:outline-none"
-          >
-            Open the members page
-          </button>
-        </div>
-      </PopoverContent>
-    </Popover>
-  )
 }
 
 /** The theme's own colours, handed to an exhibit's frame: a drawing that uses them follows the person's theme. */
