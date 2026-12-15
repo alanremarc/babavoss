@@ -6,9 +6,10 @@ export type Type = "string" | "number" | "boolean"
 /**
  * An input as a handle declares it: its base type, alone or with what it means, which is said in place of the type. `kind`
  * is a word for what it is: `line`, `markdown` and `path` are text of one line, of several and a place, which a form knows,
- * and any other is the surface's own, as `id`; `choices` are the values it may take; `range`, the whole numbers from the first to the last.
+ * and any other is the surface's own, as `id`; `choices` are the values it may take; `range`, the whole numbers from the first to the last;
+ * `optional: true` allows the caller to omit the argument (when given, it is still validated).
  */
-export type Input = Type | { type: Type; kind?: string; choices?: (string | number)[]; range?: [number, number] }
+export type Input = Type | { type: Type; kind?: string; choices?: (string | number)[]; range?: [number, number]; optional?: true }
 export type Schema = Record<string, Input>
 export type View = { [key: string]: Json | undefined }
 
@@ -52,21 +53,27 @@ export function handles(value: Json | undefined): Handle[] {
 /** An input's base type. */
 export const typeOf = (input: Input): Type => (typeof input === "string" ? input : input.type)
 
+/** Whether an input may be omitted by the caller. */
+export const isOptional = (input: Input): boolean => typeof input !== "string" && input.optional === true
+
 /** The kinds of text the framework knows, said alone: their base type goes without saying. */
 const TEXT = ["line", "markdown", "path"]
 
 /**
  * An input as the agent reads it after `name=`: its choices, a|b; its range, 1..5; a kind of text the framework knows, alone;
  * any other kind with its base type, as id(string), so a word that could be a list or a number is never taken for one; else
- * its base type.
+ * its base type. An optional input carries a trailing `?`.
  */
 export function meant(input: Input): string {
   if (typeof input === "string") return input
-  if (input.choices?.length) return input.choices.join("|")
-  if (input.range) return `${input.range[0]}..${input.range[1]}`
-  if (input.kind === undefined) return input.type
 
-  return input.type === "string" && TEXT.includes(input.kind) ? input.kind : `${input.kind}(${input.type})`
+  const suffix = input.optional ? "?" : ""
+
+  if (input.choices?.length) return `${input.choices.join("|")}${suffix}`
+  if (input.range) return `${input.range[0]}..${input.range[1]}${suffix}`
+  if (input.kind === undefined) return `${input.type}${suffix}`
+
+  return `${input.type === "string" && TEXT.includes(input.kind) ? input.kind : `${input.kind}(${input.type})`}${suffix}`
 }
 
 /** Why a value of the input's base type is not one it may take, in words that say what it may; undefined where it may. */
@@ -96,6 +103,8 @@ export function admit(view: View, path: string, name: string, args: Args): Handl
   }
   // The base type, then the values it may take where they are declared; a refusal says what is allowed.
   for (const [k, input] of Object.entries(h.open)) {
+    if (isOptional(input) && (!(k in args) || args[k] === undefined)) continue
+
     const typed = typeof args[k] === typeOf(input)
     const allowed = outside(input, typed ? args[k] : undefined)
 

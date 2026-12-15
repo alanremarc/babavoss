@@ -6,6 +6,8 @@ import {
   admit,
   handle,
   handles,
+  isOptional,
+  meant,
   object,
   route,
   run,
@@ -98,6 +100,37 @@ describe("the view", () => {
     expect(admit(v, "/", "add", { text: 5 })).toBe("add: text must be a string")
     expect(admit(v, "/", "add", { text: "x", more: 1 })).toBe("add takes no more")
     expect(admit(v, "/", "add", [] as never)).toBe("args must be a JSON object")
+  })
+
+  it("allows optional inputs to be omitted, validates them when supplied, and marks them with ? in meant()", () => {
+    const patch = action({
+      name: "patch",
+      description: "update fields",
+      subject: {},
+      inputs: {
+        id: "string",
+        title: { type: "string", kind: "line", optional: true },
+        side: { type: "string", choices: ["left", "right"] as const, optional: true },
+        zoom: { type: "number", range: [1, 5] as const, optional: true },
+      },
+      update: (_m: { last?: string }, args) => ({ model: { last: `${args.id}:${args.title ?? ""}:${args.side ?? ""}:${args.zoom ?? ""}` } }),
+    })
+    const v = { patch: patch.bind({}) }
+
+    expect(isOptional("string")).toBe(false)
+    expect(isOptional({ type: "string", optional: true })).toBe(true)
+    expect(meant({ type: "string", optional: true })).toBe("string?")
+    expect(meant({ type: "string", kind: "line", optional: true })).toBe("line?")
+    expect(meant({ type: "string", kind: "id", optional: true })).toBe("id(string)?")
+    expect(meant({ type: "string", choices: ["left", "right"], optional: true })).toBe("left|right?")
+    expect(meant({ type: "number", range: [1, 5], optional: true })).toBe("1..5?")
+
+    expect(admit(v, "/", "patch", { id: "a" })).toMatchObject({ name: "patch" })
+    expect(admit(v, "/", "patch", { id: "a", title: "hi", side: "left", zoom: 3 })).toMatchObject({ name: "patch" })
+    expect(admit(v, "/", "patch", {})).toBe("patch: id must be a string")
+    expect(admit(v, "/", "patch", { id: "a", title: 42 })).toBe("patch: title must be a string")
+    expect(admit(v, "/", "patch", { id: "a", side: "top" })).toBe('patch: side must be one of left, right, not "top"')
+    expect(admit(v, "/", "patch", { id: "a", zoom: 9 })).toBe("patch: zoom must be a whole number from 1 to 5, not 9")
   })
 
   it("matches routes segment by segment", () => {

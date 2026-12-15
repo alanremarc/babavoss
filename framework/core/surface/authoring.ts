@@ -9,10 +9,15 @@ export function object<S, Id extends Args>(identity: (subject: S) => Id, project
 }
 
 /** An input as an action declares it, as a handle's `open` has it, its lists read-only so a declaration may be a constant. */
-export type Declared = Type | { readonly type: Type; readonly kind?: string; readonly choices?: readonly (string | number)[]; readonly range?: readonly [number, number] }
+export type Declared =
+  | Type
+  | { readonly type: Type; readonly kind?: string; readonly choices?: readonly (string | number)[]; readonly range?: readonly [number, number]; readonly optional?: true }
+
+type RequiredKeys<S extends Record<string, Declared>> = { [K in keyof S]: S[K] extends { readonly optional: true } ? never : K }[keyof S]
+type OptionalKeys<S extends Record<string, Declared>> = { [K in keyof S]: S[K] extends { readonly optional: true } ? K : never }[keyof S]
 
 /** Caller and subject arguments use the same scalar vocabulary as handles: an input's base type, or its choices where it has them. */
-export type Inputs<S extends Record<string, Declared>> = { [K in keyof S]: Value<S[K]> }
+export type Inputs<S extends Record<string, Declared>> = { [K in RequiredKeys<S>]: Value<S[K]> } & { [K in OptionalKeys<S>]?: Value<S[K]> }
 type Value<I extends Declared> = I extends { readonly choices: readonly (infer C)[] }
   ? C
   : { string: string; number: number; boolean: boolean }[I extends Type ? I : I extends { readonly type: infer T extends Type } ? T : never]
