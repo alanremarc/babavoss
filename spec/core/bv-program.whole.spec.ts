@@ -1,8 +1,8 @@
 // The session board client and root door, exercised with isolated machine and state directories: the program door.
 import { afterEach, describe, expect, it } from "bun:test"
 import { join } from "node:path"
-import { ACTOR_HEADER, CALL_ID_HEADER, DEAF_MS, ENDPOINT_FILE, SERVICE_HEADER, shaped, summed, under } from "../../framework/core/bv/bv.ts"
-import { ACTOR_HEADER as actorHeader, CALL_ID_HEADER as callIdHeader, DEAF_MS as deafMs, SERVICE_HEADER as serviceHeader, endpointFile } from "../../framework/core/runtime/service.ts"
+import { ACTOR_HEADER, CALL_ID_HEADER, DEAF_MS, ENDPOINT_FILE, SERVICE_HEADER, shaped, summed, under } from "../../framework/runtime/bv/bv.ts"
+import { ACTOR_HEADER as actorHeader, CALL_ID_HEADER as callIdHeader, DEAF_MS as deafMs, SERVICE_HEADER as serviceHeader, endpointFile } from "../../framework/runtime/service.ts"
 import { client, setup, cleanup } from "../support/word.ts"
 
 afterEach(cleanup)

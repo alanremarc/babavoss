@@ -1,6 +1,6 @@
 // What the page was served with, read once before it first draws: the door's boot island (core/runtime/boot.ts), the
 // change the stream counts from, and the views the host named for the page's path.
-import { BOOT_ID } from "../core/runtime/boot.ts"
+import { BOOT_ID } from "../runtime/boot.ts"
 
 export type Boot = { version?: number; views: Record<string, unknown> }
 

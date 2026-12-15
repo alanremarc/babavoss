@@ -10,7 +10,7 @@ import {
   parseServeCommand,
   resolveAdhocSurface,
   resolveSurfacePackage,
-} from "../../framework/core/manifest.ts"
+} from "../../framework/runtime/manifest.ts"
 
 const dirs: string[] = []
 const makeDir = (prefix: string) => {

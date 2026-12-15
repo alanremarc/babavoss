@@ -8,8 +8,8 @@ import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSyn
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { fileURLToPath } from "node:url"
-import type { ResolvedSurface } from "../../framework/core/manifest.ts"
-import { createSupervisor, verifyHandshake, type Supervisor, type SupervisorEvent } from "../../framework/core/runtime/supervisor.ts"
+import type { ResolvedSurface } from "../../framework/runtime/manifest.ts"
+import { createSupervisor, verifyHandshake, type Supervisor, type SupervisorEvent } from "../../framework/runtime/supervisor.ts"
 import { poll } from "../support/poll.ts"
 
 const coreIndex = fileURLToPath(new URL("../../framework/core/index.ts", import.meta.url))

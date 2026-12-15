@@ -3,7 +3,7 @@
 // session's id, made with `wx` so two sessions never take one name; `sessions/ID/name` holds the name.
 import { mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
-import { offeredName } from "../session.ts"
+import { offeredName } from "../../core/session.ts"
 import { baseDir, sanitizeSession, type Env } from "./state.ts"
 
 /** What a session's name is made of: lowercase words joined by hyphens, as it stands in an address. */

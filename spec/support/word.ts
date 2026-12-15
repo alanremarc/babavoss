@@ -1,6 +1,6 @@
 // What the specs of the standalone client and the root's door share: a root set up with a machine, bin and state of its
 // own, the client's path, an answer's printed command, and the cleanup after each test.
-import { notesRoot } from "../support/notes.ts"
+import { notesRoot } from "./notes.ts"
 import { spawnSync } from "node:child_process"
 import { mkdtempSync, readFileSync, rmSync, mkdirSync } from "node:fs"
 import { tmpdir } from "node:os"

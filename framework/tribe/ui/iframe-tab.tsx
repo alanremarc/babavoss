@@ -4,7 +4,7 @@
 // changes, connection state, and Edit Mode inspection over postMessage, and renders clean feedback if the surface UI
 // fails to build or start.
 import { useCallback, useContext, useEffect, useMemo, useRef, useState } from "react"
-import type { SupervisedStatus } from "../../core/runtime/supervisor.ts"
+import type { SupervisedStatus } from "../../runtime/supervisor.ts"
 import { cn } from "../../kit/cn.ts"
 import type { InspectorSnapshot } from "../../kit/inspector.ts"
 import { BRIDGE_VERSION, isChildMessage, type BridgeAppearance, type ParentMessage } from "../../ui/bridge.ts"

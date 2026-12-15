@@ -3,9 +3,9 @@
 // Unlocked agent calls succeed and prepend recent person/surface diffs; passing `--gen N` guards against stale state
 // and refuses with 409 + net diff + fresh view if the tab changed since generation N.
 import { join } from "node:path"
-import { tabAt, tabsIn } from "../present/present.ts"
-import { readJsonFile, writeJsonFile } from "../state/json-file.ts"
-import type { Json } from "../surface/view.ts"
+import { tabAt, tabsIn } from "./present/present.ts"
+import { readJsonFile, writeJsonFile } from "./state/json-file.ts"
+import type { Json } from "../core/surface/view.ts"
 
 /** Whether a root view is shaped as the shell (holding an open `tabs` list). */
 export const isShellView = (view: Json | undefined): boolean =>

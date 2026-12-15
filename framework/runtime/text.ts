@@ -3,11 +3,11 @@
 // call (unlocked or guarded `--gen N` refusal) prepends only the net diff of what the person or surface changed — zero
 // hooks, zero notification spam.
 import { join } from "node:path"
-import { readJsonFile, writeTextFile } from "../state/json-file.ts"
-import { diff, entries, rebase, tabAt, tabsIn, tell, whole, type Change } from "../present/present.ts"
-import { handles, revealed, typeOf, type Args, type Json } from "../surface/view.ts"
-import type { Cause, Running } from "../surface/run.ts"
-import { isPerson } from "../session.ts"
+import { readJsonFile, writeTextFile } from "./state/json-file.ts"
+import { diff, entries, rebase, tabAt, tabsIn, tell, whole, type Change } from "./present/present.ts"
+import { handles, revealed, typeOf, type Args, type Json } from "../core/surface/view.ts"
+import type { Cause, Running } from "../core/surface/run.ts"
+import { isPerson } from "../core/session.ts"
 import { isShellView } from "./gen.ts"
 
 /** Convert text arguments at the CLI boundary, leaving admission and fixed-argument matching to the surface. */

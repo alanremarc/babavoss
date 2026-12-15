@@ -4,7 +4,7 @@ import { mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
 import { homedir, tmpdir } from "node:os"
 import { join } from "node:path"
 import { afterEach, expect, it } from "bun:test"
-import { FRONT_PORT, accountHome, ensureFront, findFront, frontFile, frontPort, older, pageAt, personsHome } from "../../framework/core/runtime/front.ts"
+import { FRONT_PORT, accountHome, ensureFront, findFront, frontFile, frontPort, older, pageAt, personsHome } from "../../framework/runtime/front.ts"
 
 const made: string[] = []
 const temporary = () => {

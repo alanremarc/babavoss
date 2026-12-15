@@ -5,7 +5,7 @@
 import { existsSync, readFileSync, statSync } from "node:fs"
 import { homedir } from "node:os"
 import { basename, dirname, join, resolve } from "node:path"
-import { writeJsonFile } from "../../core/state/json-file.ts"
+import { writeJsonFile } from "../../runtime/state/json-file.ts"
 
 export type Env = Readonly<Record<string, string | undefined>>
 export type Prefs = Record<string, string>

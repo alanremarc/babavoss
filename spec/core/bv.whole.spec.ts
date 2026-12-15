@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { join, resolve } from "node:path"
 import { afterEach, describe, expect, it } from "bun:test"
 import type { Subprocess } from "bun"
-import { SERVICE_HEADER } from "../../framework/core/bv/bv.ts"
+import { SERVICE_HEADER } from "../../framework/runtime/bv/bv.ts"
 import { poll } from "../support/poll.ts"
 import { client, setup, cleanup } from "../support/word.ts"
 
@@ -229,7 +229,7 @@ describe("a runtime alive with nothing listening at its port", () => {
   const fakes: Subprocess[] = []
   const fake = async (s: ReturnType<typeof setup>, mode: "deaf" | "holding", as = [s.entry, "--serve", "S"]) => {
     const script = join(s.root, "fake.ts")
-    const service = resolve("framework/core/runtime/service.ts")
+    const service = resolve("framework/runtime/service.ts")
 
     writeFileSync(
       script,

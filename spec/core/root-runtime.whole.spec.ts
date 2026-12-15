@@ -7,8 +7,8 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { setTimeout as sleep } from "node:timers/promises"
 import { afterEach, expect, it } from "bun:test"
-import { endpointFile, type Endpoint } from "../../framework/core/runtime/service.ts"
-import { readJsonFile } from "../../framework/core/state/json-file.ts"
+import { endpointFile, type Endpoint } from "../../framework/runtime/service.ts"
+import { readJsonFile } from "../../framework/runtime/state/json-file.ts"
 
 const dirs: string[] = []
 const run = (file: string, args: string[], input: string, state: string, dev = false) => {

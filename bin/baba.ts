@@ -6,11 +6,11 @@
 import { cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs"
 import { homedir, tmpdir } from "node:os"
 import { basename, dirname, join, relative, resolve } from "node:path"
-import { BABA_GUIDE, bv, harnessSession, liftAs, memberIn, resolveSessionId, validateSessionId } from "../framework/core/bv/bv.ts"
-import { NAME, RESERVED } from "../framework/core/provision.ts"
+import { BABA_GUIDE, bv, harnessSession, liftAs, memberIn, resolveSessionId, validateSessionId } from "../framework/runtime/bv/bv.ts"
+import { NAME, RESERVED } from "../framework/runtime/provision.ts"
 import { saidName } from "../framework/core/session.ts"
-import { joinSession, sessionName } from "../framework/core/state/names.ts"
-import { REPOSITORY, VERSION } from "../framework/core/update.ts"
+import { joinSession, sessionName } from "../framework/runtime/state/names.ts"
+import { REPOSITORY, VERSION } from "../framework/runtime/update.ts"
 
 const BOARD_VERBS = new Set(["wait", "sleep", "close", "restart", "follow"])
 const isBoard = (arg: string | undefined) => arg !== undefined && (arg.startsWith("/") || arg === "-e" || arg === "--gen" || BOARD_VERBS.has(arg))
@@ -24,7 +24,7 @@ const refuse = (message: string): never => {
 const ROOT = join(import.meta.dir, "../framework/tribe/scripts/open.ts")
 const FRONT = join(import.meta.dir, "../framework/tribe/scripts/front.ts")
 const BUNDLED_SKILL = join(import.meta.dir, "../skill")
-const manifest = () => import("../framework/core/manifest.ts")
+const manifest = () => import("../framework/runtime/manifest.ts")
 const SKILL_NAME = "tribe"
 const BY_HAND = "by-hand"
 

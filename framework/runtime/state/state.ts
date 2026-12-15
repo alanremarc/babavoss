@@ -4,7 +4,7 @@
 import { chmodSync, existsSync, lstatSync, mkdirSync, readdirSync, writeFileSync } from "node:fs"
 import { homedir } from "node:os"
 import { dirname, join } from "node:path"
-import type { Ports } from "../surface/run.ts"
+import type { Ports } from "../../core/surface/run.ts"
 import { readJsonFile, writeJsonFile } from "./json-file.ts"
 
 export type Env = Readonly<Record<string, string | undefined>>

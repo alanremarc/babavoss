@@ -1,6 +1,6 @@
 // How long a runtime stays up for what woke it: each request's signal, its strength, and the deadline they keep.
 import { expect, it } from "bun:test"
-import { CLIENT_GRACE_MS, signalOf, strengthsOf, wakeful, STRENGTHS, type Request } from "../../framework/core/runtime/wake.ts"
+import { CLIENT_GRACE_MS, signalOf, strengthsOf, wakeful, STRENGTHS, type Request } from "../../framework/runtime/wake.ts"
 
 const asked = (r: Partial<Request>): Request => ({ method: "GET", path: "/", open: false, plain: false, stream: false, html: false, probe: false, agent: false, ...r })
 

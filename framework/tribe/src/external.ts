@@ -3,9 +3,9 @@
 // while HTTP `/_s/<name>/*`, `/_/supervisor*`, actor-aware reads, and calls forward over authenticated loopback.
 import type { IncomingMessage, ServerResponse } from "node:http"
 import { revealed, surface, type Answer, type AnySurface, type Args, type View } from "../../core/index.ts"
-import { loadProject, type ResolvedSurface } from "../../core/manifest.ts"
-import type { DoorProxy } from "../../core/runtime/door.ts"
-import { createSupervisor, type SupervisorEvent } from "../../core/runtime/supervisor.ts"
+import { loadProject, type ResolvedSurface } from "../../runtime/manifest.ts"
+import type { DoorProxy } from "../../runtime/door.ts"
+import { createSupervisor, type SupervisorEvent } from "../../runtime/supervisor.ts"
 import { runSurfaceChecks, type SurfaceChecks } from "./checks.ts"
 import { promptware } from "./promptware.ts"
 import { withSettings } from "./hosting.ts"

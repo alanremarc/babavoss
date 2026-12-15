@@ -4,8 +4,8 @@ import { mkdtempSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { afterEach, expect, it } from "bun:test"
-import { liftAs, memberIn } from "../../framework/core/bv/bv.ts"
-import { joinSession, sessionName } from "../../framework/core/state/names.ts"
+import { liftAs, memberIn } from "../../framework/runtime/bv/bv.ts"
+import { joinSession, sessionName } from "../../framework/runtime/state/names.ts"
 
 const homes: string[] = []
 const home = (id = "sess-root") => {

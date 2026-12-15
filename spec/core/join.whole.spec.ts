@@ -2,7 +2,7 @@
 // has seen is kept apart from root's, so each is told the other's changes by name.
 import { join } from "node:path"
 import { afterEach, expect, it } from "bun:test"
-import { joinSession, joinedOf, sessionName } from "../../framework/core/state/names.ts"
+import { joinSession, joinedOf, sessionName } from "../../framework/runtime/state/names.ts"
 import { cleanup, setup } from "../support/word.ts"
 
 afterEach(cleanup)
@@ -64,7 +64,7 @@ it("four processes that join at once all succeed, and a reader never finds the j
   s.open()
 
   const name = sessionName("S", s.env)
-  const names = join(import.meta.dir, "../../framework/core/state/names.ts")
+  const names = join(import.meta.dir, "../../framework/runtime/state/names.ts")
   const program = `import { joinSession } from ${JSON.stringify(names)}; for (let i = 0; i < 40; i++) joinSession("S", ${JSON.stringify(name)}, "m" + process.argv[1])`
 
   joinSession("S", name, "first", s.env)

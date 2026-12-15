@@ -1,6 +1,6 @@
 // The present as the agent reads it: a view whole, and what changed between two views, told as events on things.
 import { describe, expect, it } from "bun:test"
-import { CAP, diff, entries, lines, rebase, tell, whole, type Change } from "../../framework/core/present/present.ts"
+import { CAP, diff, entries, lines, rebase, tell, whole, type Change } from "../../framework/runtime/present/present.ts"
 import { detail, handle, type Json } from "../../framework/core/surface/index.ts"
 
 const say = { command: "baba" }

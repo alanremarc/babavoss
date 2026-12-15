@@ -4,9 +4,9 @@
 import { closeSync, mkdirSync, openSync, readFileSync, realpathSync } from "node:fs"
 import { homedir, userInfo } from "node:os"
 import { basename, dirname, join, resolve } from "node:path"
-import { settingsAt } from "../provision.ts"
-import { FRONT_ROUTE } from "../session.ts"
-import { VERSION } from "../update.ts"
+import { settingsAt } from "./provision.ts"
+import { FRONT_ROUTE } from "../core/session.ts"
+import { VERSION } from "./update.ts"
 import { alive, apart, processes, SOON_MS } from "./service.ts"
 
 export { FRONT_ROUTE }

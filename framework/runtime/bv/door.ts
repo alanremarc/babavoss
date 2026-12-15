@@ -4,7 +4,7 @@ import { homedir } from "node:os"
 import { join } from "node:path"
 import { spawn } from "node:child_process"
 import type { RootDefinition } from "../root.ts"
-import { startRuntime, type RuntimeOptions } from "../runtime/runtime.ts"
+import { startRuntime, type RuntimeOptions } from "../runtime.ts"
 import { adoptHome } from "../provision.ts"
 import { bv, register, sessionArgs } from "./bv.ts"
 

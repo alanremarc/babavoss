@@ -25,10 +25,10 @@ import { homedir } from "node:os"
 import { basename, join } from "node:path"
 import { fileURLToPath } from "node:url"
 import { setTimeout as sleep } from "node:timers/promises"
-import type { OpenRoot } from "../../core/bv/bv.ts"
-import { admitted, foreign } from "../../core/runtime/door.ts"
-import { FRONT_HEADER, FRONT_ROUTE, REPLACED_EXIT, frontFile, frontPort, personsHome, type Front, type Held } from "../../core/runtime/front.ts"
-import { devMode } from "../../core/runtime/runtime.ts"
+import type { OpenRoot } from "../../runtime/bv/bv.ts"
+import { admitted, foreign } from "../../runtime/door.ts"
+import { FRONT_HEADER, FRONT_ROUTE, REPLACED_EXIT, frontFile, frontPort, personsHome, type Front, type Held } from "../../runtime/front.ts"
+import { devMode } from "../../runtime/runtime.ts"
 import {
   ACTOR_HEADER,
   Denied,
@@ -40,13 +40,13 @@ import {
   holdLock,
   serviceClient,
   type Endpoint,
-} from "../../core/runtime/service.ts"
+} from "../../runtime/service.ts"
 import { PROOF_META, PROOF_PATH, saidName } from "../../core/session.ts"
-import { SESSION_NAME, sessionOfName, sessions } from "../../core/state/names.ts"
-import { FIRST_PORT, LAST_PORT, drawPort, keepPort, portOf } from "../../core/state/ports.ts"
-import { sessionCwd } from "../../core/state/state.ts"
+import { SESSION_NAME, sessionOfName, sessions } from "../../runtime/state/names.ts"
+import { FIRST_PORT, LAST_PORT, drawPort, keepPort, portOf } from "../../runtime/state/ports.ts"
+import { sessionCwd } from "../../runtime/state/state.ts"
 import { BodyTooLargeError, readBody } from "../../core/surface/http.ts"
-import { VERSION } from "../../core/update.ts"
+import { VERSION } from "../../runtime/update.ts"
 import type { SessionRow } from "../ui/sessions.ts"
 import { shellUi } from "./hosting.ts"
 

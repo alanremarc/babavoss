@@ -3,7 +3,7 @@
 import { existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs"
 import { homedir } from "node:os"
 import { join, resolve } from "node:path"
-import { ensureFront, findFront, frontPort, holdAt, older, pageAt, type Held } from "../runtime/front.ts"
+import { ensureFront, findFront, frontPort, holdAt, older, pageAt, type Held } from "../front.ts"
 import { VERSION } from "../update.ts"
 import { adoptHome } from "../provision.ts"
 import { joinedOf, namedAs, SESSION_NAME } from "../state/names.ts"
@@ -22,7 +22,7 @@ import {
   processes,
   serviceClient,
   type Endpoint,
-} from "../runtime/service.ts"
+} from "../service.ts"
 
 export { ACTOR_HEADER, CALL_ID_HEADER, DEAF_MS, ENDPOINT_FILE, GEN_HEADER, GENS_HEADER, PROBE_HEADER, SERVICE_HEADER, STALE_HEADER }
 

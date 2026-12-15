@@ -4,8 +4,8 @@
 // tolerantly: none, or one that is not JSON, is the defaults, and what it holds that the settings do not know is kept as it
 // was when they are written, whole or not at all.
 import { readFileSync } from "node:fs"
-import { settingsAt } from "../../../core/provision.ts"
-import { writeJsonFile } from "../../../core/state/json-file.ts"
+import { settingsAt } from "../../../runtime/provision.ts"
+import { writeJsonFile } from "../../../runtime/state/json-file.ts"
 import { settingsOf, type Settings } from "./settings.ts"
 
 export type Env = Readonly<Record<string, string | undefined>>

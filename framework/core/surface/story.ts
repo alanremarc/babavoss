@@ -3,7 +3,7 @@
 // the world outside is held by the test, which settles each command the surface starts, or holds it open, sends its events
 // one at a time and ends it. The model is never read.
 import { randomUUID } from "node:crypto"
-import { diff, tell, whole } from "../present/present.ts"
+import { diff, tell, whole } from "../../runtime/present/present.ts"
 import { agentActor } from "../session.ts"
 import { run, type Noticed, type Saved } from "./run.ts"
 import type { Surface } from "./surface.ts"

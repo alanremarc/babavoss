@@ -3,7 +3,7 @@ import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { expect, test } from "bun:test"
-import { REPOSITORY, running, VERSION } from "../../framework/core/update.ts"
+import { REPOSITORY, running, VERSION } from "../../framework/runtime/update.ts"
 
 test("exposes the package version and repository slug", () => {
   expect(VERSION).toMatch(/^\d+\.\d+\.\d+/)
@@ -13,14 +13,14 @@ test("exposes the package version and repository slug", () => {
 
 test("running() reads the live package.json while VERSION keeps what was loaded", async () => {
   const pack = mkdtempSync(join(tmpdir(), "update-"))
-  const core = new URL("../../framework/core/", import.meta.url).pathname
+  const runtime = new URL("../../framework/runtime/", import.meta.url).pathname
 
   try {
-    mkdirSync(join(pack, "framework/core"), { recursive: true })
-    cpSync(join(core, "update.ts"), join(pack, "framework/core/update.ts"))
+    mkdirSync(join(pack, "framework/runtime"), { recursive: true })
+    cpSync(join(runtime, "update.ts"), join(pack, "framework/runtime/update.ts"))
     writeFileSync(join(pack, "package.json"), JSON.stringify({ version: "1.0.0" }))
 
-    const loaded = (await import(join(pack, "framework/core/update.ts"))) as typeof import("../../framework/core/update.ts")
+    const loaded = (await import(join(pack, "framework/runtime/update.ts"))) as typeof import("../../framework/runtime/update.ts")
 
     expect(loaded.VERSION).toBe("1.0.0")
     expect(loaded.running()).toBe("1.0.0")

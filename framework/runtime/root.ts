@@ -1,8 +1,8 @@
 // A root is a definition: its identity, where its state lives, its surface, and the ui that shows it.
 // Every root has all of them; whatever works with a root assumes both a surface and a ui, so a definition without them fails here.
-import type { Ui } from "./runtime/door.ts"
-import type { Ports } from "./surface/run.ts"
-import type { AnySurface } from "./surface/surface.ts"
+import type { Ui } from "./door.ts"
+import type { Ports } from "../core/surface/run.ts"
+import type { AnySurface } from "../core/surface/surface.ts"
 
 export type RootDefinition = {
   name: string

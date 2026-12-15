@@ -7,7 +7,7 @@ import { appendFileSync, closeSync, existsSync, fstatSync, openSync, readFileSyn
 import { join } from "node:path"
 import type { ChildProcess } from "node:child_process"
 import { setTimeout as sleep } from "node:timers/promises"
-import { ownState, sessionCwd } from "../state/state.ts"
+import { ownState, sessionCwd } from "./state/state.ts"
 
 /**
  * node:child_process, loaded where a process is started: a command that only reads and calls a running session starts none,

@@ -4,7 +4,7 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { afterEach, expect, it } from "bun:test"
 import { agentNameOf, offeredName, saidName } from "../../framework/core/session.ts"
-import { SESSION_NAME, joinSession, joinedOf, namedAs, sessionName, sessionOfName, sessions } from "../../framework/core/state/names.ts"
+import { SESSION_NAME, joinSession, joinedOf, namedAs, sessionName, sessionOfName, sessions } from "../../framework/runtime/state/names.ts"
 
 const homes: string[] = []
 const home = () => {

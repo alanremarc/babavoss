@@ -2,7 +2,7 @@
 // the active tab selected, and its iframe mounted pointing at `/_s/<surface><route>`.
 import { describe, expect, it } from "bun:test"
 import { renderToString } from "react-dom/server"
-import { BOOT_ID } from "../../framework/core/runtime/boot.ts"
+import { BOOT_ID } from "../../framework/runtime/boot.ts"
 
 const tab = (n: number, surface: string, title: string) => ({ at: `/${surface}`, n, surface, title, close: { kind: "handle", name: "close", args: { n }, open: {} } })
 const listed = (name: string) => ({ name, open: { kind: "handle", name: "open", args: { surface: name }, open: {} } })

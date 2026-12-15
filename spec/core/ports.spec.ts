@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { afterEach, expect, it } from "bun:test"
-import { FIRST_PORT, LAST_PORT, drawPort, keepPort, portOf } from "../../framework/core/state/ports.ts"
+import { FIRST_PORT, LAST_PORT, drawPort, keepPort, portOf } from "../../framework/runtime/state/ports.ts"
 
 const homes: string[] = []
 const home = () => {

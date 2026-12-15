@@ -5,7 +5,7 @@
 // /members/NAME, root's at /members.
 import { startTransition, Suspense, useCallback, useContext, useEffect, useMemo, useRef, useState, type ComponentProps, type ReactNode } from "react"
 import type { Handle, View } from "../../core/index.ts"
-import type { SupervisedStatus } from "../../core/runtime/supervisor.ts"
+import type { SupervisedStatus } from "../../runtime/supervisor.ts"
 import { isPerson } from "../../core/session.ts"
 import { who } from "../src/members.ts"
 import { cn } from "../../kit/cn.ts"

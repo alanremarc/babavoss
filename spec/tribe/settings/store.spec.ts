@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it } from "bun:test"
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { homedir, tmpdir } from "node:os"
 import { join } from "node:path"
-import { adoptHome } from "../../../framework/core/provision.ts"
+import { adoptHome } from "../../../framework/runtime/provision.ts"
 import { DEFAULTS } from "../../../framework/tribe/settings/src/settings.ts"
 import { readSettings, settingsFile, writeSettings } from "../../../framework/tribe/settings/src/store.ts"
 

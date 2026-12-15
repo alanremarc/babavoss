@@ -3,8 +3,8 @@
 import { existsSync, mkdirSync, writeFileSync } from "node:fs"
 import { homedir } from "node:os"
 import { join } from "node:path"
-import { SKILL_SURFACE_SUBDIR } from "../../core/manifest.ts"
-import { NAME, RESERVED } from "../../core/provision.ts"
+import { SKILL_SURFACE_SUBDIR } from "../../runtime/manifest.ts"
+import { NAME, RESERVED } from "../../runtime/provision.ts"
 
 const json = (value: unknown) => `${JSON.stringify(value, null, 2)}\n`
 

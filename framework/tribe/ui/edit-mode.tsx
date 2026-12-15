@@ -35,7 +35,7 @@ import {
   XIcon,
   ZoomInIcon,
 } from "lucide-react"
-import type { SupervisedStatus } from "../../core/runtime/supervisor.ts"
+import type { SupervisedStatus } from "../../runtime/supervisor.ts"
 // The kit by its files, not its index: a page split into parts keeps in its first part every file its index names.
 import { cn } from "../../kit/cn.ts"
 import { Badge } from "../../kit/components/badge.tsx"

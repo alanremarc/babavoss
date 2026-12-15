@@ -5,7 +5,7 @@
 // their mail: root enlists, wakes and retires them at /members, and a member reads its desk and rests at /members/NAME.
 // Keeps the decisions put to the person: root raises one at /members, and each stands at /members/decisions/N.
 import { action, isPerson, revealed, surface, view, type AnySurface, type Call, type Json, type Notice, type Surface, type Update, type View } from "../../core/index.ts"
-import { offers, type Offer, type Offered } from "../../core/present/present.ts"
+import { offers, type Offer, type Offered } from "../../runtime/present/present.ts"
 import * as decided from "./decisions.ts"
 import * as roster from "./members.ts"
 

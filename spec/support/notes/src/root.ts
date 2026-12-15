@@ -2,7 +2,7 @@
 // with a page the person sees it through.
 import { setTimeout as sleep } from "node:timers/promises"
 import { action, surface, view, type Update } from "babavoss/core"
-import { defineRoot } from "../../../../framework/core/root.ts"
+import { defineRoot } from "../../../../framework/runtime/root.ts"
 import { shellUi } from "../../../../framework/tribe/src/hosting.ts"
 
 type Note = { text: string; due?: "pending" | "due" }

@@ -4,7 +4,7 @@
 // identity, not its index; a tab once, as its heading; standing prose and long texts by where to read
 // them; a reorder by what moved; detail by how much of it there is, and where to read it. Who made a change is the
 // caller's to say.
-import { isDetail, meant, revealed, type Handle, type Json } from "../surface/view.ts"
+import { isDetail, meant, revealed, type Handle, type Json } from "../../core/surface/view.ts"
 
 /** The fields that name a row of a list, in order: the first every row has, unique in its list, is its identity; else its index. */
 export const IDENTITY = ["at", "n", "id", "name", "key"]

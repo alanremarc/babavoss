@@ -6,14 +6,14 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { setTimeout as sleep } from "node:timers/promises"
 import { afterEach, describe, expect, it } from "bun:test"
-import { defineRoot } from "../../framework/core/root.ts"
+import { defineRoot } from "../../framework/runtime/root.ts"
 import { agentNameOf } from "../../framework/core/session.ts"
-import { devMode, startRuntime, rootVersion, type RuntimeOptions } from "../../framework/core/runtime/runtime.ts"
-import { admitted, foreign } from "../../framework/core/runtime/door.ts"
-import { BOOT_ID, island } from "../../framework/core/runtime/boot.ts"
-import { ACTOR_HEADER, GEN_HEADER, SERVICE_HEADER, STALE_HEADER, endpointFile, findService, type Endpoint } from "../../framework/core/runtime/service.ts"
+import { devMode, startRuntime, rootVersion, type RuntimeOptions } from "../../framework/runtime/runtime.ts"
+import { admitted, foreign } from "../../framework/runtime/door.ts"
+import { BOOT_ID, island } from "../../framework/runtime/boot.ts"
+import { ACTOR_HEADER, GEN_HEADER, SERVICE_HEADER, STALE_HEADER, endpointFile, findService, type Endpoint } from "../../framework/runtime/service.ts"
 import { request as httpRequest, type IncomingMessage } from "node:http"
-import { readJsonFile } from "../../framework/core/state/json-file.ts"
+import { readJsonFile } from "../../framework/runtime/state/json-file.ts"
 import { action, surface, view, type Update } from "../../framework/core/surface/index.ts"
 
 type Model = { n: number; busy?: boolean }
@@ -328,7 +328,7 @@ describe("the door", () => {
     await started(dir)
 
     // Another process asks for the same directory, and is told it is taken. This one, asking again, is its own code loaded again.
-    const service = join(process.cwd(), "framework/core/runtime/service.ts")
+    const service = join(process.cwd(), "framework/runtime/service.ts")
     const state = join(dir, "sessions", "S", "p")
     const asks = `import { ownService } from ${JSON.stringify(service)}; console.log(String(ownService(${JSON.stringify(state)})))`
     const other = Bun.spawnSync([process.execPath, "-e", asks])

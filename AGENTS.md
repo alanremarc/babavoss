@@ -30,7 +30,8 @@ Use the `canvas` skill to show diagrams and explanations as spatial boards (`*.c
 ```text
 package.json                      the package babavoss, exporting SDK entries (./core, ./kit, ./ui, ./styles.css) and `baba`/`babavoss` bin
 bin/baba.ts                       the evergreen CLI: skill, add <name-or-repo>, new NAME [--global], open <name-or-path>, join <session-name> <member-name>, start, service [remove], --help, --version, and board commands (/, --gen, --as, wait, sleep, restart, follow, -e)
-framework/core/                   pure Surface SDK (index.ts, surface/, session.ts) + internal Tribe runtime primitives (runtime/, state/, manifest.ts, bv/, present/, provision.ts, root.ts, update.ts)
+framework/core/                   pure Surface SDK (index.ts, session.ts, surface/: authoring, bundle, http, routes, run, serve, story, surface, view)
+framework/runtime/                internal Tribe runtime & CLI engine (bv/, present/, state/, boot.ts, door.ts, front.ts, gen.ts, runtime.ts, service.ts, supervisor.ts, text.ts, wake.ts, manifest.ts, provision.ts, root.ts, update.ts)
 framework/kit/                    2-layer layout namespaces (Frame, Sidebar, Content, Header, Toolbar), shadcn primitives, usePref, useInspector, and theme tokens (styles.css); imports no host or ui
 framework/ui/                     pure Surface Page SDK (mountSurface, TabProvider, useTab, useLive, useShell, useConventions, matchRoute, Face, door client, bridge); decoupled from Tribe's chrome
 framework/tribe/                   Tribe: the session tab server & shell (zero built-in surfaces), and the machine's front door:

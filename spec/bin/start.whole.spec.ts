@@ -6,7 +6,7 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { fileURLToPath } from "node:url"
 import { expect, test } from "bun:test"
-import { findFront, frontFile, type Front } from "../../framework/core/runtime/front.ts"
+import { findFront, frontFile, type Front } from "../../framework/runtime/front.ts"
 import { offeredName } from "../../framework/core/session.ts"
 import { poll } from "../support/poll.ts"
 

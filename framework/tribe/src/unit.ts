@@ -6,7 +6,7 @@ import { homedir, userInfo } from "node:os"
 import { dirname, join, resolve } from "node:path"
 import { spawnSync } from "node:child_process"
 import { setTimeout as sleep } from "node:timers/promises"
-import { FRONT_HEADER, FRONT_ROUTE, findFront, frontLog, frontPort, type Front } from "../../core/runtime/front.ts"
+import { FRONT_HEADER, FRONT_ROUTE, findFront, frontLog, frontPort, type Front } from "../../runtime/front.ts"
 
 export const UNIT = "baba.service"
 export const LABEL = "org.babavoss.front"

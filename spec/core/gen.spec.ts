@@ -4,7 +4,7 @@ import { describe, expect, it } from "bun:test"
 import { mkdtempSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { generations, isShellView, slotOf } from "../../framework/core/runtime/gen.ts"
+import { generations, isShellView, slotOf } from "../../framework/runtime/gen.ts"
 import type { View } from "../../framework/core/surface/index.ts"
 
 const shellView: View = {

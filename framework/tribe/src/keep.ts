@@ -5,7 +5,7 @@
 // persist their own model under surfaces/<name>/model.json and write only shell.json here).
 import { existsSync, readdirSync, readFileSync, rmSync } from "node:fs"
 import { join } from "node:path"
-import { readJsonFile, writeTextFile } from "../../core/state/json-file.ts"
+import { readJsonFile, writeTextFile } from "../../runtime/state/json-file.ts"
 import type { Ports } from "../../core/surface/run.ts"
 import { alone } from "./members.ts"
 import type { ShellModel, Tab } from "./surface.ts"
