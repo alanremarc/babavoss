@@ -1,0 +1,14 @@
+{
+  "name": "salience",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "baba": {
+    "description": "What a skill makes salient: its situational framings and gates, foreground signals vs wince detectors, leaps in judgement, and taste sacrifice pairs grounded against SKILL.md. Use when designing, auditing, or distilling skill promptware.",
+    "icon": "scan-eye",
+    "serve": "bun src/serve.ts"
+  },
+  "dependencies": {
+    "babavoss": "github:alanremarc/babavoss#v0.90.0"
+  }
+}
