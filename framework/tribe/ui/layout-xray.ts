@@ -1,9 +1,6 @@
-// Pure DOM layout-X-Ray, route map, handle, fact and action-mark introspection helpers for Edit Mode.
-// Queries mounted Kit `data-baba-layout` / `data-baba-layout-level` elements and `act` marks directly (zero React Fiber internals).
-import { admit, type View } from "../../core/surface/view.ts"
-import { ACT_MARK } from "../../kit/act.ts"
+// Pure DOM layout-X-Ray, route map, handle, and fact introspection helpers for Edit Mode.
+// Queries mounted Kit `data-baba-layout` / `data-baba-layout-level` elements directly (zero React Fiber internals).
 import type { InspectorRect } from "../../kit/inspector.ts"
-import { readMark, type Acted } from "../../ui/act.ts"
 
 export type LayoutLevel = "L1" | "L2"
 
@@ -195,75 +192,4 @@ export function stripHandles(value: unknown): unknown {
       return next === undefined ? [] : [[k, next]]
     })
   )
-}
-
-/**
- * A control a page tied to an action with `act`: the action its mark names (null where the mark names none), the part of
- * its box the person can see, and whether any of it shows now. A box shows where the page's window and every scrolling
- * box around it let it: a row scrolled out of its list is out of view, though it lies inside the window. Only a control
- * in view is checked: a page may carry a thousand rows.
- */
-export type MarkedControl = { id: string; mark: string; acted: Acted | null; rect?: InspectorRect; inView: boolean }
-
-type Box = { left: number; top: number; right: number; bottom: number }
-
-const boxOf = (r: { x: number; y: number; width: number; height: number }): Box => ({ left: r.x, top: r.y, right: r.x + r.width, bottom: r.y + r.height })
-const within = (a: Box, b: Box): Box => ({ left: Math.max(a.left, b.left), top: Math.max(a.top, b.top), right: Math.min(a.right, b.right), bottom: Math.min(a.bottom, b.bottom) })
-
-/** Queries every mounted `act` mark (`[data-baba-act]`) and the part of its box in view, in document order. */
-export function scanActMarks(doc: Document | null | undefined): MarkedControl[] {
-  if (!doc || typeof doc.querySelectorAll !== "function") return []
-
-  const page = doc.defaultView
-  const screen: Box = { left: 0, top: 0, right: page?.innerWidth ?? Infinity, bottom: page?.innerHeight ?? Infinity }
-  const clips = new Map<Element, Box | null>()
-  const clipOf = (el: Element) => {
-    if (!clips.has(el)) {
-      const style = typeof page?.getComputedStyle === "function" ? page.getComputedStyle(el) : undefined
-      const clipping = !!style && (style.overflowX !== "visible" || style.overflowY !== "visible")
-
-      clips.set(el, clipping ? boxOf(el.getBoundingClientRect()) : null)
-    }
-
-    return clips.get(el) ?? null
-  }
-
-  return [...doc.querySelectorAll<HTMLElement>(`[${ACT_MARK}]`)].map((el, idx) => {
-    const mark = el.getAttribute(ACT_MARK) ?? ""
-    const r = typeof el.getBoundingClientRect === "function" ? el.getBoundingClientRect() : undefined
-    const whole = r && r.width > 0 && r.height > 0 ? boxOf(r) : undefined
-    let seen = whole && within(whole, screen)
-
-    for (let up = el.parentElement; seen && up && up !== doc.documentElement; up = up.parentElement) {
-      const clip = clipOf(up)
-
-      if (clip) seen = within(seen, clip)
-    }
-
-    const inView = !!seen && seen.right > seen.left && seen.bottom > seen.top
-    const shown = inView ? seen : whole
-    const rect = shown && {
-      x: Math.round(shown.left),
-      y: Math.round(shown.top),
-      width: Math.round(shown.right - shown.left),
-      height: Math.round(shown.bottom - shown.top),
-    }
-
-    return { id: `${mark}:${idx}`, mark, acted: readMark(mark), ...(rect && { rect }), inView }
-  })
-}
-
-/**
- * Why a mark's action would be refused at its route, as the surface would refuse the click (its own `admit`): a misspelt
- * handle, a stale route, a bound subject left out, an argument of the wrong type; undefined where the route offers it.
- * `view` is the view at the mark's route, null where the route answers none, undefined while it is still being read.
- */
-export function markFlag(control: Pick<MarkedControl, "mark" | "acted">, view: View | null | undefined): string | undefined {
-  if (!control.acted) return `${control.mark} is not a mark act writes`
-  if (view === undefined) return undefined
-  if (view === null) return `no view at ${control.acted.route}`
-
-  const admitted = admit(view, control.acted.route, control.acted.handle, control.acted.args)
-
-  return typeof admitted === "string" ? admitted : undefined
 }

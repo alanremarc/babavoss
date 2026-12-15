@@ -7,6 +7,7 @@ import { startTransition, useCallback, useContext, useEffect, useMemo, useRef, u
 import type { Handle, View } from "../../core/index.ts"
 import type { SupervisedStatus } from "../../core/runtime/supervisor.ts"
 import { isPerson } from "../../core/session.ts"
+import { who } from "../src/members.ts"
 import { cn } from "../../kit/cn.ts"
 import { TooltipProvider } from "../../kit/components/tooltip.tsx"
 import type { InspectorSnapshot } from "../../kit/inspector.ts"
@@ -31,8 +32,6 @@ import { Faces } from "./face.tsx"
 import { hues, others as besides, ROOT, stands, titled, waitingOn, waitsLine, type MembersView } from "./members.ts"
 import { MembersPage } from "./members.tsx"
 import { faces, heard, nextChange, prune, type Presence } from "./presence.ts"
-import { landed, LIFE, namesCall, type Risen } from "./rise.ts"
-import { controlsIn, frameOf, onceDrawn, risingAt, Risings, type Rising } from "./rising.tsx"
 import { arrival, HOME, MEMBERS, placeOf, SETTINGS, pointedSince, typingIn, type Pointed } from "./pointing.ts"
 import { cycled, markOf, standing, successor, type Mark } from "./rail.ts"
 import { Rail, tabId, type RailItem, type RailMember } from "./rail.tsx"
@@ -105,9 +104,8 @@ export function Shell() {
   // Who acts on each tab, and the time the page last drew it: a call or a face's fade moves both.
   const [presence, setPresence] = useState<Presence>({})
   const [drawnAt, setDrawnAt] = useState(() => Date.now())
-  // The faces rising from a control now, and those that rose lately, which hold back another from the same control.
-  const [risings, setRisings] = useState<readonly Rising[]>([])
-  const risenRef = useRef<readonly Risen[]>([])
+  // How many calls each member has made while the page is open: its face on the rail pulses once with each.
+  const [pulses, setPulses] = useState<Readonly<Record<string, number>>>({})
   const [unread, setUnread] = useState<ReadonlySet<string>>(() => new Set())
   const [supervised, setSupervised] = useState<Record<string, SupervisedStatus>>({})
   const [restartKeys, setRestartKeys] = useState<Record<string, number>>({})
@@ -348,39 +346,23 @@ export function Shell() {
           setConnected("held")
         },
         onCall: (event) => {
-          if (!isPerson(event.actor) && event.path.startsWith("/") && event.path !== "/") {
-            const tabKey = placeOf(event.path).key
+          if (isPerson(event.actor)) return
 
-            if (tabKey.startsWith("/")) {
-              const refused = event.refused !== undefined && { refused: event.refused }
-              const call = { tab: tabKey, route: placeOf(event.path).route, handle: event.handle, args: event.args, actor: event.actor, ...refused }
-              const frame = activeRef.current === tabKey && document.visibilityState === "visible" && !refused ? frameOf(tabKey) : null
-              // A face rises from the control the call names, instead of the face on the tab; where none surely does, the tab's shows.
-              const land = () => {
-                const now = Date.now()
-                const shown = activeRef.current
-                const page = shown === tabKey && frame?.isConnected ? frame : null
-                const { controls, elements } = controlsIn(page, (mark) => namesCall(mark, call))
-                const outcome = landed(risenRef.current, call, { shown, visible: document.visibilityState === "visible", controls }, now)
+          const refused = event.refused !== undefined && { refused: event.refused }
 
-                if (outcome.kind === "rise" && page) {
-                  const face = risingAt(page, elements[outcome.index]!, seq.current++, outcome.risen.at(-1)!.name)
+          // Each call a member makes, wherever it lands, pulses its face once; a refused call did nothing, and pulses none.
+          if (!refused) setPulses((cur) => ({ ...cur, [who(event.actor)]: (cur[who(event.actor)] ?? 0) + 1 }))
+          if (!event.path.startsWith("/") || event.path === "/") return
 
-                  risenRef.current = outcome.risen
-                  setRisings((cur) => [...cur, face])
-                  window.setTimeout(() => setRisings((cur) => cur.filter((it) => it.id !== face.id)), LIFE)
-                } else if (outcome.kind === "tab") {
-                  setPresence((cur) => heard(cur, { tab: tabKey, actor: event.actor, ...refused }, now))
-                }
-                setDrawnAt(now)
-              }
+          const tabKey = placeOf(event.path).key
 
-              // On the tab shown, the page first draws what the call changed: the face rises from a control that is still there.
-              if (frame) onceDrawn(frame, land)
-              else land()
-              if (tabKey !== activeRef.current) setUnread((cur) => new Set(cur).add(tabKey))
-            }
-          }
+          if (!tabKey.startsWith("/")) return
+          const now = Date.now()
+
+          // The tab it landed in shows a dot that pulses while its actor acts there.
+          setPresence((cur) => heard(cur, { tab: tabKey, actor: event.actor, ...refused }, now))
+          setDrawnAt(now)
+          if (tabKey !== activeRef.current) setUnread((cur) => new Set(cur).add(tabKey))
         },
         onHealth: (h) => setHealth(h.text),
         onSupervisor: applySupervised,
@@ -659,6 +641,7 @@ export function Shell() {
           says: root ? (waits ? `Root · ${waitsLine(waits)}` : "Root · nothing waits on you") : `${titled(member.name)} · ${stands(member)}`,
           ...(root ? { id: tabId(MEMBERS), count: waits } : { state: member.state }),
           active: shown,
+          pulse: pulses[member.name] ?? 0,
           open: () => go(MEMBERS, route),
         }
       })
@@ -805,7 +788,6 @@ export function Shell() {
                   onGo={(target) => go(placeOf(target).key, placeOf(target).route)}
                 />
                 <ShellModals active={modals[0]} onResolve={(confirmed) => setModals((cur) => settleFrontModal(cur, confirmed))} />
-                <Risings faces={risings} still={conventions.motion === "reduced"} />
               </div>
             </Faces.Provider>
           </TooltipProvider>

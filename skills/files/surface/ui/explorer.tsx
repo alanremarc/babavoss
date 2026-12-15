@@ -1,10 +1,8 @@
 // Project filesystem sidebar: recessed filename filter (Ctrl/Cmd+P), compact utility toggles, lazy-loaded
-// Sidebar.Tree with double-click-to-pin, and an Edit Mode inspector port exposing live tree state & controls. Each row
-// and button is tied to the action it offers with `act`, so its mark names the file it opens.
+// Sidebar.Tree with double-click-to-pin, and an Edit Mode inspector port exposing live tree state & controls.
 import { useEffect, useRef, useState, type RefObject } from "react"
 import { ChevronsDownUpIcon, EyeIcon, EyeOffIcon, FolderIcon, RefreshCwIcon, SearchIcon, XIcon } from "lucide-react"
 import { Button, Sidebar, useInspector } from "babavoss/kit"
-import { useTab } from "babavoss/ui"
 import type { DirEntry, DirListing, SearchResult } from "../src/disk.ts"
 import { fileIconFor, parentDir } from "./helpers.tsx"
 
@@ -14,14 +12,17 @@ function TreeBranch({
   dirs,
   expandedSet,
   activePath,
+  onToggleDir,
+  onOpenFile,
 }: {
   dirPath: string
   depth: number
   dirs: Record<string, DirListing>
   expandedSet: Set<string>
   activePath: string | null
+  onToggleDir: (path: string) => void
+  onOpenFile: (path: string, pin: boolean) => void
 }) {
-  const { act } = useTab()
   const listing = dirs[dirPath]
 
   if (!listing) return null
@@ -53,7 +54,7 @@ function TreeBranch({
               label={entry.name}
               depth={depth}
               open={isOpen}
-              {...act("/", "toggleDir", { path: entry.path })}
+              onToggle={() => onToggleDir(entry.path)}
               count={isOpen && childListing ? childListing.entries.length : undefined}
             >
               {isOpen && (
@@ -63,14 +64,13 @@ function TreeBranch({
                   dirs={dirs}
                   expandedSet={expandedSet}
                   activePath={activePath}
+                  onToggleDir={onToggleDir}
+                  onOpenFile={onOpenFile}
                 />
               )}
             </Sidebar.Group>
           )
         }
-
-        const open = act("/", "open", { path: entry.path })
-        const pin = act("/", "pin", { path: entry.path })
 
         return (
           <Sidebar.Item
@@ -80,8 +80,7 @@ function TreeBranch({
             icon={fileIconFor(entry.name)}
             active={entry.path === activePath}
             title={entry.isSymlink ? `${entry.name} (symlink)` : entry.name}
-            {...open}
-            onClick={(event) => void (event.detail >= 2 ? pin : open).onClick()}
+            onClick={(event) => onOpenFile(entry.path, event.detail >= 2)}
           />
         )
       })}
@@ -99,6 +98,12 @@ export function ExplorerSidebar({
   searchQuery,
   search,
   searchInputRef,
+  onToggleDir,
+  onOpenFile,
+  onToggleHidden,
+  onCollapseAll,
+  onRefresh,
+  onSearch,
 }: {
   project: string
   rootName: string
@@ -109,12 +114,13 @@ export function ExplorerSidebar({
   searchQuery: string
   search: SearchResult
   searchInputRef: RefObject<HTMLInputElement | null>
+  onToggleDir: (path: string) => void
+  onOpenFile: (path: string, pin: boolean) => void
+  onToggleHidden: () => void
+  onCollapseAll: () => void
+  onRefresh: () => void
+  onSearch: (query: string) => void
 }) {
-  const { act, call } = useTab()
-  const toggleHidden = act("/", "toggleHidden")
-  const collapseAll = act("/", "collapseAll")
-  const refresh = act("/", "refresh")
-  const onSearch = (query: string) => void call("/", "search", { query })
   const containerRef = useRef<HTMLDivElement>(null)
   const [draft, setDraft] = useState(searchQuery)
   const timerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
@@ -158,9 +164,9 @@ export function ExplorerSidebar({
       element: containerRef.current,
     },
     (controlId) => {
-      if (controlId === "hidden") void toggleHidden.onClick()
-      else if (controlId === "collapse") void collapseAll.onClick()
-      else if (controlId === "refresh") void refresh.onClick()
+      if (controlId === "hidden") onToggleHidden()
+      else if (controlId === "collapse") onCollapseAll()
+      else if (controlId === "refresh") onRefresh()
     }
   )
 
@@ -205,14 +211,14 @@ export function ExplorerSidebar({
               size="icon-sm"
               tip={showHidden ? "Hide dotfiles" : "Show dotfiles"}
               aria-pressed={showHidden}
-              {...toggleHidden}
+              onClick={onToggleHidden}
             >
               {showHidden ? <EyeIcon /> : <EyeOffIcon />}
             </Button>
-            <Button variant="ghost" size="icon-sm" tip="Collapse all folders" {...collapseAll}>
+            <Button variant="ghost" size="icon-sm" tip="Collapse all folders" onClick={onCollapseAll}>
               <ChevronsDownUpIcon />
             </Button>
-            <Button variant="ghost" size="icon-sm" tip="Refresh tree" {...refresh}>
+            <Button variant="ghost" size="icon-sm" tip="Refresh tree" onClick={onRefresh}>
               <RefreshCwIcon />
             </Button>
           </div>
@@ -230,8 +236,6 @@ export function ExplorerSidebar({
           {search.hits.length > 0
             ? search.hits.map((hit) => {
                 const dir = parentDir(hit.relPath)
-                const open = act("/", hit.kind === "dir" ? "toggleDir" : "open", { path: hit.path })
-                const pin = act("/", "pin", { path: hit.path })
 
                 return (
                   <Sidebar.Item
@@ -241,13 +245,12 @@ export function ExplorerSidebar({
                     meta={dir || undefined}
                     active={hit.path === activePath}
                     title={hit.relPath}
-                    {...open}
                     onClick={(event) => {
                       if (hit.kind === "dir") {
-                        void open.onClick()
+                        onToggleDir(hit.path)
                         clearSearch()
                       } else {
-                        void (event.detail >= 2 ? pin : open).onClick()
+                        onOpenFile(hit.path, event.detail >= 2)
                       }
                     }}
                   />
@@ -264,6 +267,8 @@ export function ExplorerSidebar({
               dirs={dirs}
               expandedSet={expandedSet}
               activePath={activePath}
+              onToggleDir={onToggleDir}
+              onOpenFile={onOpenFile}
             />
           </Sidebar.Tree>
         </div>

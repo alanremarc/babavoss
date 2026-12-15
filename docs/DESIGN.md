@@ -61,9 +61,7 @@ sdk        The pure surface libraries exported by `babavoss` (`babavoss/core`, `
            `babavoss/styles.css`), pinned in each skill's own `surface/package.json` so skills built against
            different SDK versions coexist safely under one Tribe. `babavoss/core` excludes Tribe's runtime internals;
            `babavoss/ui` excludes Tribe's chrome so surface bundles stay small. The SDK knows no members: a
-           call's actor is all a surface is told. A page ties a control to the action it offers with `act`
-           from `babavoss/ui`, which sets its handler and a mark (`data-baba-act`); Tribe reads the mark, as
-           it reads a layout's.
+           call's actor is all a surface is told.
 page       Shows a session's open surfaces to the person at `http://127.0.0.1:<session-port>/`, an origin of its
            own: a page of one session can list the others' names, but can neither call nor frame them; it is
            answered only at that one address, and cross-origin mutations are refused. Cookies are not kept
@@ -131,11 +129,11 @@ decisions      What waits on the person, kept by Tribe: a question root raises w
                shown by an exhibit, each member's stance in a line, the person's pick, and root's close. The
                person picks on root's page; a pick by an agent is refused. An exhibit's page is drawn in
                a frame that cannot reach the session.
-presence       Who is acting, shown on the page and never kept: the face of whoever made an agent call shows on
-               the tab it landed in, holds while they keep acting there, and fades once they stop. Where that
-               tab is the one shown and its page ties a control to the action, the face rises from the control
-               and fades instead. A face is drawn from a name alone, and no two in a session share a colour.
-               Root has a face as members do. The person's own actions and refused calls show none.
+presence       Who is acting, shown on the page and never kept: the tab an agent call landed in shows a dot that
+               pulses in the caller's colour, holds while they keep acting there, and fades once they stop; its
+               tooltip names who acts. Each call a member makes pulses its face on the rail once. A face is
+               drawn from a name alone, and no two in a session share a colour. Root has a face as members do.
+               The person's own actions and refused calls show nothing.
 discovery      Scans project skills (`.agents/skills/*/surface`, `.claude/skills/*/surface`) and machine-global
                skills (`~/.agents/skills/*/surface`, `~/.claude/skills/*/surface`), project overriding global.
                `baba open <path>` also mounts any surface directory directly into the live session, listed with

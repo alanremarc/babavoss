@@ -193,7 +193,7 @@ export function SpatialStage({
   onLoadingChange: (loading: boolean) => void
   stageHandleRef: { current: SpatialStageHandle | null }
 }) {
-  const { call, live, act } = useTab()
+  const { call, live } = useTab()
   const [view, setView] = useState<BoardView | undefined>(undefined)
   const [error, setError] = useState<string | undefined>(undefined)
   const [revealed, setRevealed] = useState(false)
@@ -505,7 +505,10 @@ export function SpatialStage({
     return () => cancelAnimationFrame(raf)
   }, [boardAt, hasView])
 
-  const resolve = view ? act(boardAt, "resolve_overlaps", { source: view.source, name: view.name }) : undefined
+  const runResolve = useCallback(() => {
+    if (!view) return
+    void call(boardAt, "resolve_overlaps", { source: view.source, name: view.name })
+  }, [boardAt, call, view])
 
   const runRemoveMany = useCallback(
     (ids: readonly string[]) => {
@@ -519,22 +522,20 @@ export function SpatialStage({
       setPendingRemoves((cur) => new Set([...cur, ...ids]))
 
       for (const id of ids) {
-        void act(boardAt, "remove", { source: view.source, name: view.name, id })
-          .onClick()
-          .then((answer) => {
-            if (answer.outcome === "refused") {
-              setPendingRemoves((cur) => {
-                const next = new Set(cur)
+        void call(boardAt, "remove", { source: view.source, name: view.name, id }).then((answer) => {
+          if (answer.outcome === "refused") {
+            setPendingRemoves((cur) => {
+              const next = new Set(cur)
 
-                next.delete(id)
+              next.delete(id)
 
-                return next
-              })
-            }
-          })
+              return next
+            })
+          }
+        })
       }
     },
-    [act, boardAt, view],
+    [boardAt, call, view],
   )
 
   const clearSelection = useCallback(() => setSelectedIds([]), [])
@@ -1578,7 +1579,6 @@ export function SpatialStage({
                         <button
                           type="button"
                           aria-label={`Remove ${el.id}`}
-                          {...(view && act(boardAt, "remove", { source: view.source, name: view.name, id: el.id }))}
                           onPointerDown={(e) => {
                             if (e.button === 0) e.stopPropagation()
                           }}
@@ -1936,7 +1936,7 @@ export function SpatialStage({
           {liveReport && liveReport.overlapCount > 0 && (
             <>
               <ContextMenuSeparator />
-              <ContextMenuItem {...resolve}>
+              <ContextMenuItem onSelect={runResolve}>
                 <SparklesIcon className="text-warning" />
                 <span>Resolve {liveReport.overlapCount} overlap{liveReport.overlapCount === 1 ? "" : "s"}</span>
               </ContextMenuItem>

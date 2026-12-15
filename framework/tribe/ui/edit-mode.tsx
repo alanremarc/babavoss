@@ -25,8 +25,6 @@ import {
   ZoomInIcon,
 } from "lucide-react"
 import type { SupervisedStatus } from "../../core/runtime/supervisor.ts"
-import type { View } from "../../core/surface/view.ts"
-import { ACT_MARK } from "../../kit/act.ts"
 import { Badge, Button, cn, Header, Sidebar, usePref, type InspectorRect, type InspectorSnapshot } from "../../kit/index.ts"
 import { BRIDGE_VERSION, type ParentMessage } from "../../ui/bridge.ts"
 import { ChangesContext, useConventions } from "../../ui/tab.tsx"
@@ -37,14 +35,11 @@ import {
   deriveLayoutFormula,
   extractHandles,
   extractRouteMap,
-  markFlag,
   pickTargetAtPoint,
-  scanActMarks,
   scanLayoutNodes,
   stripHandles,
   type LayoutLevel,
   type LayoutNode,
-  type MarkedControl,
 } from "./layout-xray.ts"
 
 export type PreviewOverrides = { mode?: "light" | "dark"; side?: "left" | "right" }
@@ -137,11 +132,6 @@ export function EditModeShell({
   const [pickMode, setPickMode] = useState(false)
   const [highlight, setHighlight] = useState<{ name: string; rect: InspectorRect }>()
   const [layoutNodes, setLayoutNodes] = useState<LayoutNode[]>([])
-  // The controls the page tied to an action, and the view at each of their routes, read again on each change: a mark whose
-  // route does not offer its action is flagged on the control.
-  const [marks, setMarks] = useState<MarkedControl[]>([])
-  const [markViews, setMarkViews] = useState<Record<string, View | null>>({})
-  const [viewTick, setViewTick] = useState(0)
   const [snapshot, setSnapshot] = useState<unknown>()
   const [rootSnapshot, setRootSnapshot] = useState<unknown>()
   const [checks, setChecks] = useState<SurfaceChecks>()
@@ -234,34 +224,10 @@ export function EditModeShell({
   const scanLayouts = useCallback(() => {
     try {
       setLayoutNodes(scanLayoutNodes(iframeEl?.contentDocument))
-      setMarks(scanActMarks(iframeEl?.contentDocument))
     } catch {
       setLayoutNodes([])
-      setMarks([])
     }
   }, [iframeEl])
-
-  // One read of each route the marks in view name, per change: what it offers is what the surface would admit at a click.
-  // A route read since the last change is not read again, so a scroll reads only the rows it brings into view.
-  const markRoutes = useMemo(() => [...new Set(marks.flatMap((m) => (m.acted && m.inView ? [m.acted.route] : [])))].sort().join("\n"), [marks])
-  const readRoutes = useRef<{ tick: number; routes: Set<string> }>({ tick: -1, routes: new Set() })
-
-  useEffect(() => {
-    if (!editing || !markRoutes) return
-    if (readRoutes.current.tick !== viewTick) readRoutes.current = { tick: viewTick, routes: new Set() }
-
-    const { routes } = readRoutes.current
-
-    for (const at of markRoutes.split("\n")) {
-      if (routes.has(at)) continue
-      routes.add(at)
-      void fetch(`/_s/${surface}${at === "/" ? "/" : at}`, { headers: { accept: "application/json" } })
-        .then(async (res) => (res.ok ? ((await res.json()) as View) : null))
-        // An answer from before a later change says what was offered then: the read made since holds.
-        .then((view) => readRoutes.current.tick === viewTick && setMarkViews((prev) => ({ ...prev, [at]: view })))
-        .catch(() => routes.delete(at))
-    }
-  }, [editing, markRoutes, surface, viewTick])
 
   const postIframe = useCallback(
     (msg: ParentMessage) => iframeEl?.contentWindow?.postMessage(msg, window.location.origin),
@@ -301,44 +267,15 @@ export function EditModeShell({
       return
     }
     refreshView()
-    setViewTick((n) => n + 1)
     postIframe({ babaBridge: BRIDGE_VERSION, kind: "inspect-request" })
 
     const raf = requestAnimationFrame(scanLayouts)
-    // A scroll inside the page moves its controls, and the page draws a change some time after the shell hears it: both are
-    // scanned again once they have happened, so a flag never stays where its control was.
-    let moved: number | undefined
-    const rescan = () => {
-      if (moved !== undefined) return
-      moved = requestAnimationFrame(() => {
-        moved = undefined
-        scanLayouts()
-      })
-    }
-    const drawn = new MutationObserver(rescan)
-    let page = iframeEl?.contentWindow
-    const watch = () => {
-      const body = iframeEl?.contentDocument?.body
+    const onLoad = () => requestAnimationFrame(scanLayouts)
 
-      page = iframeEl?.contentWindow
-      page?.addEventListener("scroll", rescan, true)
-      drawn.disconnect()
-      if (body) drawn.observe(body, { subtree: true, childList: true, attributes: true, attributeFilter: [ACT_MARK] })
-    }
-    const onLoad = () => {
-      page?.removeEventListener("scroll", rescan, true)
-      watch()
-      requestAnimationFrame(scanLayouts)
-    }
-
-    watch()
     iframeEl?.addEventListener("load", onLoad)
 
     return () => {
       cancelAnimationFrame(raf)
-      if (moved !== undefined) cancelAnimationFrame(moved)
-      drawn.disconnect()
-      page?.removeEventListener("scroll", rescan, true)
       iframeEl?.removeEventListener("load", onLoad)
     }
   }, [editing, iframeEl, postIframe, refreshView, route, scanLayouts, viewport, zoom])
@@ -348,20 +285,20 @@ export function EditModeShell({
     let raf: number | undefined
     const unsub = changes.subscribe(() => {
       refreshView()
-      // Every change: a flagged mark shows whichever inspector tab is open.
-      if (raf !== undefined) cancelAnimationFrame(raf)
-      raf = requestAnimationFrame(() => {
-        raf = undefined
-        scanLayouts()
-        setViewTick((n) => n + 1)
-      })
+      if (panelTab === "overview" || xray || pickMode) {
+        if (raf !== undefined) cancelAnimationFrame(raf)
+        raf = requestAnimationFrame(() => {
+          raf = undefined
+          scanLayouts()
+        })
+      }
     })
 
     return () => {
       unsub()
       if (raf !== undefined) cancelAnimationFrame(raf)
     }
-  }, [changes, editing, refreshView, scanLayouts])
+  }, [changes, editing, panelTab, pickMode, refreshView, scanLayouts, xray])
 
   useEffect(() => {
     if (!editing || (!xray && !pickMode)) return
@@ -387,17 +324,6 @@ export function EditModeShell({
   const routeMap = useMemo(() => extractRouteMap(rootSnapshot ?? snapshot, declaredRoutes), [declaredRoutes, rootSnapshot, snapshot])
   const targetHandles = useMemo(() => extractHandles(snapshot), [snapshot])
   const targetFacts = useMemo(() => stripHandles(snapshot), [snapshot])
-  const flagged = useMemo(
-    () =>
-      marks.flatMap((m) => {
-        if (!m.inView) return []
-
-        const why = markFlag(m, m.acted ? markViews[m.acted.route] : null)
-
-        return why === undefined ? [] : [{ ...m, why }]
-      }),
-    [markViews, marks]
-  )
   const presetPx = VIEWPORT_WIDTH_PX[viewport]
   const scaledOuterWidth = presetPx !== undefined ? Math.round(presetPx * zoom) : undefined
   const scaleInvPct = `${100 / zoom}%`
@@ -598,7 +524,6 @@ export function EditModeShell({
                         scanLayouts()
                         postIframe({ babaBridge: BRIDGE_VERSION, kind: "inspect-request" })
                         refreshView()
-                        setViewTick((n) => n + 1)
                       }}
                     >
                       <RefreshCwIcon />
@@ -706,24 +631,6 @@ export function EditModeShell({
                 )}
               </Sidebar.Section>
 
-              {flagged.length > 0 && (
-                <Sidebar.Section title={`Marks in view not offered (${flagged.length})`} defaultOpen>
-                  <div className="flex flex-col divide-y divide-border/60 text-meta">
-                    {flagged.map((m) => (
-                      <div
-                        key={m.id}
-                        className="flex flex-col gap-0.5 py-1.5"
-                        onMouseEnter={() => m.rect && setHighlight({ name: m.acted?.handle ?? "mark", rect: m.rect })}
-                        onMouseLeave={() => setHighlight(undefined)}
-                      >
-                        <span className="font-mono text-badge break-all text-foreground">{m.mark}</span>
-                        <span className="text-badge text-destructive">{m.why}</span>
-                      </div>
-                    ))}
-                  </div>
-                </Sidebar.Section>
-              )}
-
               <Sidebar.Section title="Live Facts" defaultOpen={false}>
                 <pre className="max-h-64 overflow-auto rounded-md border bg-background/70 p-2 font-mono text-badge text-foreground">
                   {targetFacts !== undefined ? JSON.stringify(targetFacts, null, 2) : "Loading…"}
@@ -781,22 +688,6 @@ export function EditModeShell({
                     >
                       <span className={cn("inline-block rounded-br px-1 py-0 font-mono text-badge leading-4", LEVEL_STYLE[node.level].badge)}>
                         {node.name}
-                      </span>
-                    </div>
-                  ) : null
-                )}
-              {editing &&
-                flagged.map((m) =>
-                  m.rect ? (
-                    <div
-                      key={`flag-${m.id}`}
-                      aria-hidden
-                      data-mark-flag={m.mark}
-                      className="pointer-events-none absolute z-10 rounded-xs border border-dashed border-destructive bg-destructive/8"
-                      style={{ left: m.rect.x, top: m.rect.y, width: m.rect.width, height: m.rect.height }}
-                    >
-                      <span className="absolute top-0 right-0 rounded-bl-xs bg-background/90 px-1 font-mono text-badge leading-4 whitespace-nowrap text-destructive">
-                        {m.acted ? `${m.acted.handle} not offered` : "bad mark"}
                       </span>
                     </div>
                   ) : null

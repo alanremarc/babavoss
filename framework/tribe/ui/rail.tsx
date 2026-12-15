@@ -4,16 +4,16 @@
 // mode/Reload/Close context menu (no close button, so none is hit by accident); one not open dimmed, opened by a click.
 // At its foot, a face for each member, stacked up from root at the bottom, root's carrying the count of decisions that
 // wait on the person; below root, the Settings gear, the rail's last item, which shows the settings page.
-import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react"
+import { useContext, useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react"
 import { PencilRulerIcon, RefreshCwIcon, SettingsIcon, XIcon } from "lucide-react"
 import { cn } from "../../kit/cn.ts"
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuSeparator, ContextMenuTrigger } from "../../kit/components/context-menu.tsx"
 import { Tooltip, TooltipContent, TooltipTrigger } from "../../kit/components/tooltip.tsx"
 import { useConventions } from "../../ui/tab.tsx"
 import { dragged, MARK, moved, stepOf, type Mark } from "./rail.ts"
-import { Face } from "./face.tsx"
-import { titled, type State } from "./members.ts"
-import { FADE_IN, FADE_OUT, PEAK, type Shown } from "./presence.ts"
+import { Face, Faces } from "./face.tsx"
+import { hueOf, titled, type State } from "./members.ts"
+import { FADE_IN, FADE_OUT, type Shown } from "./presence.ts"
 
 export const tabId = (key: string) => `tab-${key.replaceAll("/", "-")}`
 export const contentId = (key: string) => `content-${key.replaceAll("/", "-")}`
@@ -44,6 +44,8 @@ export type RailMember = {
   count?: number
   id?: string
   active?: boolean
+  /** How many calls it has made while the page is open: its face pulses once as this grows. */
+  pulse?: number
   open: () => void
 }
 
@@ -272,7 +274,10 @@ function Member({ member, tip }: { member: RailMember; tip: "left" | "right" }) 
           onClick={member.open}
           className="relative grid size-7 shrink-0 cursor-pointer place-items-center rounded-full outline-none hover:bg-foreground/6 focus-visible:bg-foreground/6 focus-visible:ring-2 focus-visible:ring-ring/60 data-[active]:bg-foreground/11"
         >
-          <Face name={member.name} size={20} {...(member.state && { state: member.state })} />
+          {/* Keyed by its calls, the face is drawn anew with each, and pulses once; the first draw does not pulse. */}
+          <span key={member.pulse ?? 0} data-pulse={member.pulse || undefined} className={cn("grid place-items-center rounded-[30%]", member.pulse && "baba-face-pulse")}>
+            <Face name={member.name} size={20} {...(member.state && { state: member.state })} />
+          </span>
           {member.count ? (
             <span
               data-count={member.count}
@@ -309,6 +314,9 @@ function Entry({
   const unopenedNote = item.unopened ? ["Not open"] : []
   // Who a face is, in words: its colour alone tells only someone who knows the members' pages.
   const names = shown.filter((face) => !face.fading).map((face) => titled(face.name))
+  // The one the dot is drawn for: whoever is still acting and acted last, else the last to fade.
+  const dot = [...shown].sort((a, b) => Number(!a.fading) - Number(!b.fading) || a.gone - b.gone).at(-1)
+  const palette = useContext(Faces)
   const acting = names.length ? [`${names.join(", ")} acting`] : []
   const notes = [...unopenedNote, ...(item.editing ? ["Edit mode"] : []), ...said, ...acting]
 
@@ -346,22 +354,17 @@ function Entry({
           item.close()
         }}
       >
-        <Icon present={shown.some((face) => !face.fading)}>{item.icon}</Icon>
+        <Icon>{item.icon}</Icon>
       </button>
-      {/* Who is acting on this tab: faces over the icon, in places that never move, so the strip never shifts. */}
-      {shown.length > 0 && (
-        <span aria-hidden data-slot="rail-presence" className="pointer-events-none absolute top-[3px] left-[3px] z-10 size-[22px]">
-          {shown.map((face) => (
-            <span
-              key={face.name}
-              data-presence={face.name}
-              data-fading={face.fading || undefined}
-              className={cn("absolute rounded-[30%]", face.place === 0 ? "top-1 left-1" : "top-2 left-2 ring-1 ring-sidebar")}
-              style={{ opacity: face.fading ? 0 : PEAK, ...fade(face.fading ? FADE_OUT : FADE_IN) }}
-            >
-              <Face name={face.name} size={14} />
-            </span>
-          ))}
+      {/* An agent acts on this tab: a dot at the icon's lower corner pulses in the colour of whoever acted last, and fades once all stop. */}
+      {dot && (
+        <span aria-hidden data-slot="rail-presence" className="pointer-events-none absolute top-[3px] left-[3px] z-20 size-[22px]">
+          <span
+            data-presence={dot.name}
+            data-fading={dot.fading || undefined}
+            className={cn("absolute right-0 bottom-0 size-1.5 rounded-full ring-2 ring-sidebar", !dot.fading && "baba-acting")}
+            style={{ color: `oklch(0.72 0.15 ${palette.get(dot.name) ?? hueOf(dot.name)})`, background: "currentColor", opacity: dot.fading ? 0 : 1, ...fade(dot.fading ? FADE_OUT : FADE_IN) }}
+          />
         </span>
       )}
       {/* Dot sits outside the button's overflow box at the icon's upper-right corner. */}
@@ -430,14 +433,10 @@ function Entry({
 /** An opacity fade over `ms`, which still runs where motion is reduced (styles.css): it moves nothing. */
 const fade = (ms: number) => ({ transition: "opacity var(--presence-fade) ease-out", "--presence-fade": `${ms}ms` }) as CSSProperties
 
-/** A tab's icon, which gives way while a face is drawn over it. */
-function Icon({ children, present }: { children: ReactNode; present?: boolean }) {
+/** A tab's icon. */
+function Icon({ children }: { children: ReactNode }) {
   return (
-    <span
-      data-slot="rail-icon"
-      className="grid size-[22px] shrink-0 place-items-center rounded-full"
-      style={{ opacity: present ? 0 : 1, ...fade(present ? FADE_IN : FADE_OUT) }}
-    >
+    <span data-slot="rail-icon" className="grid size-[22px] shrink-0 place-items-center rounded-full">
       {children}
     </span>
   )

@@ -1,9 +1,10 @@
-// Who is acting on each tab, as a pure function of the calls heard: a face shows on the tab a call landed in, holds while its
-// actor keeps acting there, and fades once they stop. One call alone says little, so its face is gone within a second. A
-// second call there soon after says its actor is at work: from then on the face holds longer than an agent takes between two
-// calls, each call only extends it, and a member at work shows one still face, never a blink. At most two faces on a tab, and
-// a face that holds is never put out by another: a third actor shows once one of the two has stopped. The person's own
-// actions and refused calls show none. Nothing here is kept: presence lives in the page.
+// Who is acting on each tab, as a pure function of the calls heard: the tab a call landed in shows its actor (the rail draws a
+// pulsing dot in their colour and names them in its tooltip), holds while they keep acting there, and fades once they stop.
+// One call alone says little, so it is gone within a second. A second call there soon after says its actor is at work: from
+// then on it holds longer than an agent takes between two calls, each call only extends it, and a member at work shows one
+// steady dot, never a blink. At most two actors on a tab, and one that holds is never put out by another: a third shows once
+// one of the two has stopped. The person's own actions and refused calls show none. Nothing here is kept: presence lives in
+// the page.
 import { isPerson } from "../../core/session.ts"
 import { who } from "../src/members.ts"
 
@@ -17,8 +18,6 @@ export const HOLD_AT_WORK = 5000
 export const AT_WORK_WITHIN = 10000
 /** How long a face fades out. */
 export const FADE_OUT = 380
-/** How opaque a face is at its peak. */
-export const PEAK = 0.75
 /** How many faces a tab shows at once. */
 export const AT_ONCE = 2
 
