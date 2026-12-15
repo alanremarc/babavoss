@@ -8,6 +8,7 @@ import { dirname, join, resolve } from "node:path"
 import { spawn, type ChildProcess } from "node:child_process"
 import { setTimeout as sleep } from "node:timers/promises"
 import type { ResolvedSurface } from "../manifest.ts"
+import { BodyTooLargeError, readBody } from "../surface/http.ts"
 import type { Cause, Noticed } from "../surface/run.ts"
 import { EVENTS_PATH, HANDSHAKE_VERSION, HEALTH_PATH, RAW_HEADER, type SurfaceHandshake } from "../surface/serve.ts"
 import type { Args, View } from "../surface/view.ts"
@@ -16,14 +17,7 @@ import { ACTOR_HEADER, SERVICE_HEADER } from "./service.ts"
 export const HANDSHAKE_TIMEOUT_MS = 10_000
 export const STOP_GRACE_MS = 1_500
 const MAX_STDERR_BYTES = 8 * 1024
-const MAX_BODY_BYTES = 4 * 1024 * 1024
 const SSE_MAX_RECONNECTS = 5
-
-class BodyTooLargeError extends Error {
-  constructor() {
-    super("request body too large")
-  }
-}
 
 export type SupervisedStatus =
   | { state: "stopped" }
@@ -101,36 +95,6 @@ const signalGroup = (pid: number, signal: NodeJS.Signals) => {
     }
   }
 }
-
-const readRequestBody = (req: IncomingMessage) =>
-  new Promise<Buffer>((done, fail) => {
-    const chunks: Buffer[] = []
-    let bytes = 0
-    let settled = false
-
-    req.on("data", (chunk: Buffer) => {
-      if (settled) return
-      bytes += chunk.length
-      if (bytes > MAX_BODY_BYTES) {
-        settled = true
-        req.resume()
-        fail(new BodyTooLargeError())
-
-        return
-      }
-      chunks.push(chunk)
-    })
-    req.on("end", () => {
-      if (settled) return
-      settled = true
-      done(Buffer.concat(chunks))
-    })
-    req.on("error", (error) => {
-      if (settled) return
-      settled = true
-      fail(error)
-    })
-  })
 
 /** Parses a verified handshake line; returns either the valid handshake or an explanation of why it failed. */
 export function verifyHandshake(line: string, expectedToken: string): { ok: SurfaceHandshake } | { error: string } {
@@ -716,7 +680,7 @@ export function createSupervisor(options: SupervisorOptions) {
     res.once("close", onClose)
     try {
       const hasBody = req.method !== "GET" && req.method !== "HEAD"
-      const bodyBuf = hasBody ? await readRequestBody(req) : undefined
+      const bodyBuf = hasBody ? await readBody(req) : undefined
       const upstream = await fetch(target, {
         method: req.method ?? "GET",
         headers,

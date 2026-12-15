@@ -10,6 +10,7 @@ import { existsSync, readFileSync, statSync } from "node:fs"
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http"
 import { extname, join, normalize, resolve, sep } from "node:path"
 import { fileURLToPath } from "node:url"
+import { BodyTooLargeError, readText } from "../surface/http.ts"
 import type { Answer, Running } from "../surface/run.ts"
 import { revealed, type Args, type Json, type View } from "../surface/view.ts"
 import { island } from "./boot.ts"
@@ -76,13 +77,6 @@ export type DoorOptions = {
 
 /** How long a line about the root's own code is still given to a page that connects. */
 export const NOTE_MS = 60_000
-const MAX_BODY_BYTES = 4 * 1024 * 1024
-
-class BodyTooLargeError extends Error {
-  constructor() {
-    super("request body too large")
-  }
-}
 
 /** The hostnames a runtime answers to at its own port. */
 const LOOPBACK: ReadonlySet<string> = new Set(["127.0.0.1", "localhost", "[::1]"])
@@ -120,35 +114,6 @@ const json = (res: ServerResponse, status: number, value: unknown) => {
   res.writeHead(status, { "content-type": "application/json" })
   res.end(JSON.stringify(value))
 }
-const readBody = (req: IncomingMessage) =>
-  new Promise<string>((done, fail) => {
-    const chunks: Buffer[] = []
-    let bytes = 0
-    let settled = false
-
-    req.on("data", (chunk: Buffer) => {
-      if (settled) return
-      bytes += chunk.length
-      if (bytes > MAX_BODY_BYTES) {
-        settled = true
-        req.resume()
-        fail(new BodyTooLargeError())
-
-        return
-      }
-      chunks.push(chunk)
-    })
-    req.on("end", () => {
-      if (settled) return
-      settled = true
-      done(Buffer.concat(chunks).toString("utf8"))
-    })
-    req.on("error", (error) => {
-      if (settled) return
-      settled = true
-      fail(error)
-    })
-  })
 /**
  * Whether the browser says another site started the request: Sec-Fetch-Site, which a page cannot set, as `cross-site`, or
  * `same-site`, another port of this host. Only direct navigation to the page html is let in.
@@ -537,7 +502,7 @@ export function door<M>(running: Running<M>, options: DoorOptions): Door {
           let rawBody: string
 
           try {
-            rawBody = await readBody(req)
+            rawBody = await readText(req)
           } catch (error) {
             if (error instanceof BodyTooLargeError) return reply(413, error.message)
             throw error
@@ -742,7 +707,7 @@ export function door<M>(running: Running<M>, options: DoorOptions): Door {
       let call: { handle?: unknown; args?: unknown; gen?: unknown }
 
       try {
-        call = JSON.parse((await readBody(req)) || "{}") as typeof call
+        call = JSON.parse((await readText(req)) || "{}") as typeof call
       } catch (error) {
         if (error instanceof BodyTooLargeError) return json(res, 413, { error: error.message })
 

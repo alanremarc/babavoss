@@ -4,7 +4,9 @@
 // another holds its home, or when its home is gone.
 import { spawn, spawnSync } from "node:child_process"
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs"
+import { get as httpGet } from "node:http"
 import { createServer } from "node:net"
+import { gunzipSync } from "node:zlib"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { fileURLToPath } from "node:url"
@@ -73,6 +75,23 @@ test("the first baba command starts the front door, which gives the session its 
     expect(page.headers.get("content-security-policy")).toBe("frame-ancestors 'self'")
     expect(html).toContain(`src="/_/`)
     expect(html).not.toContain("babavoss:mount")
+    // Pre-gzipped session scripts pass through the front door compressed when the browser accepts gzip.
+    const script = /src="(\/_\/[^"]+\.js)"/.exec(html)?.[1]
+
+    expect(script).toBeDefined()
+    const compressed = await new Promise<{ status: number; encoding: string | undefined; body: Buffer }>((done, fail) => {
+      httpGet(`${at}${script}`, { headers: { "accept-encoding": "gzip" } }, (res) => {
+        const chunks: Buffer[] = []
+
+        res.on("data", (chunk: Buffer) => chunks.push(chunk))
+        res.on("end", () => done({ status: res.statusCode ?? 0, encoding: res.headers["content-encoding"], body: Buffer.concat(chunks) }))
+        res.on("error", fail)
+      }).on("error", fail)
+    })
+
+    expect(compressed.status).toBe(200)
+    expect(compressed.encoding).toBe("gzip")
+    expect(gunzipSync(compressed.body).length).toBeGreaterThan(compressed.body.length)
     expect(await (await fetch(`${at}/`, { headers: { accept: "application/json" } })).json()).toMatchObject({ tabs: [] })
     expect((await fetch(`${at}/_/settings.json`)).status).toBe(200)
     // At the list's port, `/_/` is the sessions' page's own, and a surface's path is no session's.

@@ -16,6 +16,7 @@ import { changedFile, loaded } from "../runtime/runtime.ts"
 import { ACTOR_HEADER, SERVICE_HEADER, sameSecret } from "../runtime/service.ts"
 import { modelPorts } from "../state/state.ts"
 import { buildSurfaceUi, MIME_TYPES } from "./bundle.ts"
+import { BodyTooLargeError, readText } from "./http.ts"
 import { run, type Noticed, type Ports } from "./run.ts"
 import type { Surface } from "./surface.ts"
 import { revealed, type Args } from "./view.ts"
@@ -66,18 +67,11 @@ export type ServedSurface = {
   close(): Promise<void>
 }
 
-const MAX_BODY_BYTES = 4 * 1024 * 1024
 const CODE_CHECK_DEV_MS = 750
 const CODE_CHECK_NORMAL_MS = 2_000
 const MAX_NOTICE_BUCKETS = 32
 /** How long after its handshake a surface starts to build its page, so the host's first asks are answered first. */
 const WARM_AFTER_MS = 250
-
-class BodyTooLargeError extends Error {
-  constructor() {
-    super("request body too large")
-  }
-}
 
 const wants = (req: IncomingMessage, type: string) => (req.headers.accept ?? "").split(",").some((part) => part.trim().startsWith(type))
 
@@ -85,36 +79,6 @@ const sendJson = (res: ServerResponse, status: number, value: unknown) => {
   res.writeHead(status, { "content-type": "application/json", "cache-control": "no-store" })
   res.end(JSON.stringify(value))
 }
-
-const readBody = (req: IncomingMessage) =>
-  new Promise<string>((done, fail) => {
-    const chunks: Buffer[] = []
-    let bytes = 0
-    let settled = false
-
-    req.on("data", (chunk: Buffer) => {
-      if (settled) return
-      bytes += chunk.length
-      if (bytes > MAX_BODY_BYTES) {
-        settled = true
-        req.resume()
-        fail(new BodyTooLargeError())
-
-        return
-      }
-      chunks.push(chunk)
-    })
-    req.on("end", () => {
-      if (settled) return
-      settled = true
-      done(Buffer.concat(chunks).toString("utf8"))
-    })
-    req.on("error", (error) => {
-      if (settled) return
-      settled = true
-      fail(error)
-    })
-  })
 
 const escapeAttr = (text: string) => text.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`)
 
@@ -494,7 +458,7 @@ export async function serveSurface<M, E extends { kind: string }, C>(
       let body: { handle?: unknown; args?: unknown }
 
       try {
-        body = JSON.parse((await readBody(req)) || "{}") as typeof body
+        body = JSON.parse((await readText(req)) || "{}") as typeof body
       } catch (error) {
         if (error instanceof BodyTooLargeError) return sendJson(res, 413, { error: error.message })
 

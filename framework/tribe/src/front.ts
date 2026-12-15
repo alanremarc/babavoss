@@ -19,7 +19,7 @@
 // Only this machine's browser: the door's own rules of host, origin and site (runtime/door.ts) are kept here, where the
 // browser's request arrives, with one address per port, and what is sent on carries no token, so it is always the person's.
 import { closeSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs"
-import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http"
+import { createServer, request as httpRequest, type IncomingMessage, type OutgoingHttpHeaders, type Server, type ServerResponse } from "node:http"
 import { createHmac, randomBytes, randomUUID, timingSafeEqual } from "node:crypto"
 import { homedir } from "node:os"
 import { basename, join } from "node:path"
@@ -45,6 +45,7 @@ import { PROOF_META, PROOF_PATH, saidName } from "../../core/session.ts"
 import { SESSION_NAME, sessionOfName, sessions } from "../../core/state/names.ts"
 import { FIRST_PORT, LAST_PORT, drawPort, keepPort, portOf } from "../../core/state/ports.ts"
 import { sessionCwd } from "../../core/state/state.ts"
+import { BodyTooLargeError, readBody } from "../../core/surface/http.ts"
 import { VERSION } from "../../core/update.ts"
 import type { SessionRow } from "../ui/sessions.ts"
 import { shellUi } from "./hosting.ts"
@@ -73,7 +74,6 @@ const FRAMED = { "content-security-policy": "frame-ancestors 'self'" }
 export const CLEAR = '"cache", "storage"'
 /** The length of the home's key, in bytes; a key file that holds less, or not hex, is made anew. */
 const KEY_BYTES = 32
-const MAX_BODY_BYTES = 4 * 1024 * 1024
 /** What is the front door's or the browser's own to say, never sent on to a runtime or back from one. */
 const NOT_SENT = new Set([
   "host",
@@ -83,13 +83,12 @@ const NOT_SENT = new Set([
   "keep-alive",
   "content-length",
   "transfer-encoding",
-  "accept-encoding",
   SERVICE_HEADER,
   ACTOR_HEADER,
   PROBE_HEADER,
   FRONT_HEADER,
 ])
-const NOT_RETURNED = new Set(["connection", "keep-alive", "content-length", "transfer-encoding", "content-encoding", SERVICE_HEADER])
+const NOT_RETURNED = new Set(["connection", "keep-alive", "content-length", "transfer-encoding", SERVICE_HEADER])
 
 /**
  * Where a request is for: the front door's own page or paths, the session of the port it came in on, an old address that
@@ -221,19 +220,6 @@ const json = (res: ServerResponse, status: number, value: unknown) => {
   res.end(JSON.stringify(value))
 }
 const wantsHtml = (req: IncomingMessage) => req.method === "GET" && (req.headers.accept ?? "").includes("text/html")
-const body = (req: IncomingMessage) =>
-  new Promise<Buffer>((done, fail) => {
-    const chunks: Buffer[] = []
-    let bytes = 0
-
-    req.on("data", (chunk: Buffer) => {
-      bytes += chunk.length
-      if (bytes > MAX_BODY_BYTES) return fail(new Error("request body too large"))
-      chunks.push(chunk)
-    })
-    req.on("end", () => done(Buffer.concat(chunks)))
-    req.on("error", fail)
-  })
 
 /**
  * Starts this home's front door, or returns undefined where another process is it already, or the home has none. It asks
@@ -276,8 +262,11 @@ export async function startFront(options: FrontOptions = {}): Promise<{ port: nu
 
   const answer = (req: IncomingMessage, res: ServerResponse) => {
     void handle(req, res).catch((error: unknown) => {
-      if (!res.headersSent) json(res, 502, { error: error instanceof Error ? error.message : String(error) })
-      else if (!res.writableEnded) res.end()
+      if (!res.headersSent) {
+        const status = error instanceof BodyTooLargeError ? 413 : 502
+
+        json(res, status, { error: error instanceof Error ? error.message : String(error) })
+      } else if (!res.writableEnded) res.end()
     })
   }
   const server = createServer(answer)
@@ -296,63 +285,81 @@ export async function startFront(options: FrontOptions = {}): Promise<{ port: nu
     )
   }
 
-  /** Sends the request on to the session's runtime as it came, and its answer back as it is given, a stream as a stream. */
-  const send = async (endpoint: Endpoint, req: IncomingMessage, res: ServerResponse, given: Buffer | undefined): Promise<void> => {
-    const headers: Record<string, string> = {}
-
-    for (const [name, value] of Object.entries(req.headers)) if (typeof value === "string" && !NOT_SENT.has(name)) headers[name] = value
-
-    const ended = new AbortController()
-    const closed = () => {
-      if (!res.writableEnded) ended.abort()
-    }
-
-    res.once("close", closed)
-    try {
-      const answer = await fetch(`http://127.0.0.1:${endpoint.port}${req.url ?? "/"}`, {
-        method: req.method ?? "GET",
-        headers,
-        redirect: "manual",
-        signal: ended.signal,
-        ...(given && { body: new Uint8Array(given) }),
-      })
-      const back: Record<string, string> = {}
-
-      answer.headers.forEach((value, name) => {
-        if (!NOT_RETURNED.has(name)) back[name] = value
-      })
-      // A document the page loads is given an id and its key, and kept out of every cache, so no later holder of the port reads it.
+  /** Sends the request on to the session's runtime as it came, and its answer back as it is given, compressed or streamed. */
+  const send = (endpoint: Endpoint, req: IncomingMessage, res: ServerResponse, given: Buffer | undefined): Promise<void> =>
+    new Promise<void>((done, fail) => {
       const dest = req.headers["sec-fetch-dest"]
+      const injecting = dest === "document" || dest === "iframe"
+      const headers: OutgoingHttpHeaders = {}
 
-      if ((dest === "document" || dest === "iframe") && (back["content-type"] ?? "").startsWith("text/html")) {
-        const id = randomBytes(16).toString("hex")
-        const given = `${id} ${pageKey(key, req.socket.localPort ?? 0, id)}`
-        const html = (await answer.text()).replace("</head>", `<meta name="${PROOF_META}" content="${given}"></head>`)
-
-        res.writeHead(answer.status, { ...back, "cache-control": "no-store", ...FRAMED })
-
-        return void res.end(html)
+      for (const [name, value] of Object.entries(req.headers)) {
+        if (typeof value !== "string" || NOT_SENT.has(name)) continue
+        if (injecting && name === "accept-encoding") continue
+        headers[name] = value
       }
-      res.writeHead(answer.status, { ...back, ...FRAMED })
-      if (!answer.body) return void res.end()
-      res.flushHeaders()
+      if (given) headers["content-length"] = String(given.length)
 
-      const reader = answer.body.getReader()
+      let aborted = false
+      const upstream = httpRequest(
+        { host: "127.0.0.1", port: endpoint.port, path: req.url ?? "/", method: req.method ?? "GET", headers },
+        (upstreamRes) => {
+          const back: OutgoingHttpHeaders = {}
 
-      for (;;) {
-        const { done, value } = await reader.read()
+          for (const [name, value] of Object.entries(upstreamRes.headers)) {
+            if (value !== undefined && !NOT_RETURNED.has(name)) back[name] = value
+          }
+          // A document the page loads is given an id and its key, and kept out of every cache, so no later holder of the port reads it.
+          const contentType = typeof back["content-type"] === "string" ? back["content-type"] : ""
 
-        if (done) break
-        res.write(Buffer.from(value))
+          if (injecting && contentType.startsWith("text/html")) {
+            const chunks: Buffer[] = []
+
+            upstreamRes.on("data", (chunk: Buffer) => chunks.push(chunk))
+            upstreamRes.on("end", () => {
+              if (aborted) return done()
+
+              const id = randomBytes(16).toString("hex")
+              const givenKey = `${id} ${pageKey(key, req.socket.localPort ?? 0, id)}`
+              const html = Buffer.concat(chunks).toString("utf8").replace("</head>", `<meta name="${PROOF_META}" content="${givenKey}"></head>`)
+
+              res.writeHead(upstreamRes.statusCode ?? 200, { ...back, "cache-control": "no-store", ...FRAMED })
+              res.end(html)
+              done()
+            })
+            upstreamRes.on("error", (error) => (aborted ? done() : fail(error)))
+
+            return
+          }
+          res.writeHead(upstreamRes.statusCode ?? 200, { ...back, ...FRAMED })
+          res.flushHeaders()
+          upstreamRes.on("data", (chunk: Buffer) => {
+            if (!aborted && !res.writableEnded) res.write(chunk)
+          })
+          upstreamRes.on("end", () => {
+            if (!res.writableEnded) res.end()
+            done()
+          })
+          upstreamRes.on("error", (error) => (aborted ? done() : fail(error)))
+        }
+      )
+      const closed = () => {
+        if (!res.writableEnded) {
+          aborted = true
+          upstream.destroy()
+          done()
+        }
       }
-      res.end()
-    } catch (error) {
-      if (ended.signal.aborted) return
-      throw error
-    } finally {
-      res.off("close", closed)
-    }
-  }
+
+      res.once("close", closed)
+      upstream.on("error", (error) => {
+        res.off("close", closed)
+        if (aborted) done()
+        else fail(error)
+      })
+      upstream.on("close", () => res.off("close", closed))
+      if (given) upstream.end(given)
+      else upstream.end()
+    })
 
   /** The request, sent to the session `id`, named `name`: its runtime where it is up, woken where the person opens its address. */
   const session = async (id: string, name: string, req: IncomingMessage, res: ServerResponse): Promise<void> => {
@@ -374,7 +381,7 @@ export async function startFront(options: FrontOptions = {}): Promise<{ port: nu
       return serviceClient(root.state, id, root.entry, env, { ...(root.command && { command: root.command }), cwd: root.directory, name: "baba" }).ready()
     }
     const known = endpoints.get(id)
-    const given = req.method === "GET" || req.method === "HEAD" ? undefined : await body(req)
+    const given = req.method === "GET" || req.method === "HEAD" ? undefined : await readBody(req)
 
     // The runtime it last reached is tried as it was: one that is gone refuses at once, and is looked for again.
     if (known) {
@@ -542,7 +549,7 @@ export async function startFront(options: FrontOptions = {}): Promise<{ port: nu
         return json(res, 200, { stopped: true })
       }
       if (at.path === "/hold") {
-        const name = (JSON.parse((await body(req)).toString("utf8") || "{}") as { name?: unknown }).name
+        const name = (JSON.parse((await readBody(req)).toString("utf8") || "{}") as { name?: unknown }).name
         const id = typeof name === "string" ? sessionOfName(name, env) : undefined
 
         if (!id || typeof name !== "string") return json(res, 404, { error: `no session named ${String(name)}` })
