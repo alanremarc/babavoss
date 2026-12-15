@@ -447,7 +447,7 @@ export function MembersPage({
               {about.map((it) => (
                 <div key={it.key} className="mt-1 flex max-w-prose gap-2 text-body">
                   {"label" in it && <span className="shrink-0 text-muted-foreground">{it.label}</span>}
-                  <Clamped text={it.text} lines="line-clamp-1" className="min-w-0 leading-snug text-foreground/85" />
+                  <Clamped text={it.text} lines="line-clamp-2" className="min-w-0 leading-snug text-foreground/85" />
                 </div>
               ))}
             </div>

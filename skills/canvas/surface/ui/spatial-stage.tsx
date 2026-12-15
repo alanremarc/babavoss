@@ -1254,8 +1254,7 @@ export function SpatialStage({
                           <text
                             textAnchor="middle"
                             dominantBaseline="central"
-                            className="fill-muted-foreground/85"
-                            style={{ fontSize: "10px" }}
+                            className="fill-muted-foreground/85 text-badge"
                           >
                             {edge.label}
                           </text>

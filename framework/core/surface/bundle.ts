@@ -32,6 +32,7 @@ const SURFACE_HTML = `<!doctype html>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='4' fill='%2318181b'/%3E%3Ccircle cx='5.5' cy='6.5' r='1.5' fill='%23fafafa'/%3E%3Ccircle cx='10.5' cy='6.5' r='1.5' fill='%23fafafa'/%3E%3Crect x='4.5' y='10' width='7' height='1.6' rx='.8' fill='%23fafafa'/%3E%3C/svg%3E" />
     <title>baba</title>
     <script>
       // Apply saved appearance and conventions synchronously before first paint so there is zero theme flash.

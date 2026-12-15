@@ -177,7 +177,7 @@ export function IframeTab({
   }, [surface, restartKey])
 
   const broken = status?.state === "broken"
-  const loading = !broken && !frameError && (!ready || status?.state === "starting")
+  const loading = !broken && !frameError && !ready
 
   useEffect(() => {
     latest.current.onLoadingChange?.(loading)

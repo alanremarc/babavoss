@@ -89,3 +89,14 @@
     transform: translateX(120%) scaleX(0.35);
   }
 }
+.baba-load-slide {
+  animation: baba-load-slide 1.1s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+:root[data-motion="reduced"] .baba-load-slide {
+  animation: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  :root:not([data-motion]) .baba-load-slide {
+    animation: none;
+  }
+}

@@ -6,6 +6,9 @@ import { Button, Sidebar, useInspector } from "babavoss/kit"
 import type { DirEntry, DirListing, SearchResult } from "../src/disk.ts"
 import { fileIconFor, parentDir } from "./helpers.tsx"
 
+/** Platform modifier label for keyboard shortcut hints. */
+export const MOD = typeof navigator !== "undefined" && /Mac|iPhone|iPad|iPod/.test(navigator.platform || navigator.userAgent) ? "⌘" : "Ctrl+"
+
 function TreeBranch({
   dirPath,
   depth,
@@ -190,7 +193,7 @@ export function ExplorerSidebar({
                 }
               }
             }}
-            placeholder="Find file… (⌘P)"
+            placeholder={`Find file… (${MOD}P)`}
             aria-label="Find file in project"
             className="w-full min-w-0 bg-transparent text-meta text-foreground outline-none placeholder:text-muted-foreground/70"
           />

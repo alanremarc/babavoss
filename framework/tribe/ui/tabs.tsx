@@ -25,16 +25,15 @@ export function TabContent({ address, hidden, children }: { address: string; hid
 
 /** Razor-thin 2px indeterminate hairline along the top edge while a surface starts or hydrates. */
 export function LoadingLine({ active }: { active: boolean }) {
+  if (!active) return null
+
   return (
     <div
-      aria-hidden={!active}
+      aria-hidden={false}
       data-slot="shell-loading-line"
-      className={cn("pointer-events-none absolute inset-x-0 top-0 z-40 h-0.5 overflow-hidden transition-opacity duration-150", active ? "opacity-100" : "opacity-0")}
+      className="pointer-events-none absolute inset-x-0 top-0 z-40 h-0.5 overflow-hidden"
     >
-      <span
-        className="block h-full w-1/2 rounded-full bg-primary/70 motion-reduce:w-full motion-reduce:animate-none"
-        style={active ? { animation: "baba-load-slide 1.1s cubic-bezier(.4,0,.2,1) infinite" } : undefined}
-      />
+      <span className="baba-load-slide block h-full w-1/2 rounded-full bg-primary/70 motion-reduce:w-full" />
     </div>
   )
 }

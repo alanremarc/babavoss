@@ -639,7 +639,7 @@ export function EditModeShell({
                     ) : (
                       <div key={entry.path} className="flex h-6 items-center justify-between gap-1.5 px-1.5 font-mono text-badge text-muted-foreground/75">
                         <span className="truncate">{entry.path}</span>
-                        <span className="shrink-0 rounded bg-foreground/6 px-1 text-[10px]">pattern</span>
+                        <span className="shrink-0 rounded bg-foreground/6 px-1 text-badge">pattern</span>
                       </div>
                     )
                   )}

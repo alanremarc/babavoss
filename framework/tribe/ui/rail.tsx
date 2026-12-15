@@ -337,7 +337,7 @@ const Member = memo(function Member({ member, tip, acts }: { member: RailMember;
           {member.count ? (
             <span
               data-count={member.count}
-              className="absolute -top-0.5 -right-1 grid h-3.5 min-w-3.5 place-items-center rounded-full bg-warning px-[3px] text-[9px] leading-none font-semibold text-background tabular-nums ring-2 ring-sidebar"
+              className="absolute -top-0.5 -right-1 grid h-3.5 min-w-3.5 place-items-center rounded-full bg-warning px-[3px] text-badge leading-none font-semibold text-background tabular-nums ring-2 ring-sidebar"
             >
               {member.count}
             </span>
