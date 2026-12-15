@@ -5,9 +5,7 @@
 // /members/NAME, root's at /members.
 import { startTransition, Suspense, useCallback, useContext, useEffect, useMemo, useRef, useState, type ComponentProps, type ReactNode } from "react"
 import type { Handle, View } from "../../core/index.ts"
-import type { SupervisedStatus } from "../../runtime/supervisor.ts"
 import { isPerson } from "../../core/session.ts"
-import { who } from "../src/members.ts"
 import { cn } from "../../kit/cn.ts"
 import { TooltipProvider } from "../../kit/components/tooltip.tsx"
 import type { InspectorSnapshot } from "../../kit/inspector.ts"
@@ -32,13 +30,16 @@ import { IframeTab, type ForwardedShortcut } from "./shell/iframe-tab.tsx"
 import { Faces, hues } from "../../ui/face.tsx"
 import { others as besides, ROOT, stands, titled, waitingOn, waitsLine, type MembersView } from "./pages/members.ts"
 import type { MembersPage as MembersPageOf } from "./pages/members.tsx"
-import { faces, heard, nextChange, prune, type Presence } from "./shell/presence.ts"
-import { arrival, HOME, MEMBERS, placeOf, SETTINGS, pointedSince, typingIn, type Pointed } from "./shell/pointing.ts"
+import { faces } from "./shell/presence.ts"
+import { HOME, MEMBERS, placeOf, SETTINGS, type Pointed } from "./shell/pointing.ts"
 import { cycled, markOf, standing, successor, type Mark } from "./rail/rail.ts"
 import { Rail, tabId, type RailItem, type RailMember } from "./rail/rail.tsx"
 import { addressOf } from "./pages/sessions.ts"
 import { useSessions } from "./pages/sessions.tsx"
 import { LoadingLine, TabBroken, TabContent } from "./shell/tabs.tsx"
+import { usePointing } from "./shell/use-pointing.ts"
+import { usePresence } from "./shell/use-presence.ts"
+import { useSupervisor } from "./shell/use-supervisor.ts"
 
 type Row = { at: string; n: number; surface: string; title?: string; close?: Handle; broken?: string; skill?: string }
 type RootView = {
@@ -122,15 +123,8 @@ export function Shell() {
   const [routes, setRoutes] = useState<Record<string, string>>(() => (at.key.startsWith("/") || at.key === MEMBERS ? { [at.key]: at.route } : {}))
   const [listeners] = useState(() => new Set<() => void>())
   const [tabChangeListeners] = useState(() => new Set<(surface?: string) => void>())
-  // Who acts on each tab, and the time the page last drew it: a call or a face's fade moves both.
-  const [presence, setPresence] = useState<Presence>({})
-  const [drawnAt, setDrawnAt] = useState(() => Date.now())
-  // How many calls each member has made while the page is open: its face on the rail pulses once with each.
-  const [pulses, setPulses] = useState<Readonly<Record<string, number>>>({})
+  const { presence, drawnAt, pulses, pulseMember, markTabPresence } = usePresence()
   const [unread, setUnread] = useState<ReadonlySet<string>>(() => new Set())
-  const [supervised, setSupervised] = useState<Record<string, SupervisedStatus>>({})
-  const [restartKeys, setRestartKeys] = useState<Record<string, number>>({})
-  const lastReadyPid = useRef<Record<string, number>>({})
   const [loadingTabs, setLoadingTabs] = useState<ReadonlySet<string>>(() => new Set())
   const [editingTabs, setEditingTabs] = useState<ReadonlySet<number>>(readEditingTabs)
   const [editOverrides, setEditOverrides] = useState<Record<number, PreviewOverrides>>({})
@@ -174,9 +168,7 @@ export function Shell() {
   }, [known])
 
   const [drawn, setDrawn] = useState<ReadonlySet<string>>(() => new Set())
-  const seenPointed = useRef(root?.pointed?.n)
-  const [offer, setOffer] = useState<string>()
-  const actedAt = useRef(0)
+  const seedPointedRef = useRef<(n: number | undefined) => void>(() => {})
 
   const setTabLoading = useCallback((address: string, loading: boolean) => {
     setLoadingTabs((prev) => {
@@ -188,20 +180,6 @@ export function Shell() {
 
       return next
     })
-  }, [])
-
-  const applySupervised = useCallback((map: Record<string, SupervisedStatus>) => {
-    setSupervised(map)
-    for (const [name, status] of Object.entries(map)) {
-      if (status.state === "ready") {
-        const prev = lastReadyPid.current[name]
-
-        if (prev !== undefined && prev !== status.pid) {
-          setRestartKeys((cur) => ({ ...cur, [name]: (cur[name] ?? 0) + 1 }))
-        }
-        lastReadyPid.current[name] = status.pid
-      }
-    }
   }, [])
 
   // The members and the decisions that wait, for the rail's faces and the members' pages; a door before members were Tribe's has none.
@@ -218,42 +196,18 @@ export function Shell() {
 
         setRoot(view)
         setError("")
-        if (seenPointed.current === undefined) seenPointed.current = view.pointed?.n ?? 0
+        seedPointedRef.current(view.pointed?.n)
         if (!had.current.size && view.tabs.length) setKnown(new Set(view.tabs.map((t) => t.n)))
       })
       .catch((err: unknown) => setError(err instanceof Error ? err.message : String(err)))
     if (members) readMembers()
   }, [readMembers])
 
-  const refreshSupervised = useCallback(() => {
-    void fetch("/_/supervisor", { headers: { accept: "application/json" } })
-      .then((res) => (res.ok ? res.json() : undefined))
-      .then((data: Record<string, SupervisedStatus> | undefined) => {
-        if (data) applySupervised(data)
-      })
-      .catch(() => {})
-  }, [applySupervised])
-
-  const restartSurface = useCallback(
-    async (name: string) => {
-      try {
-        const res = await fetch(`/_/supervisor/${name}/restart`, { method: "POST" })
-
-        if (!res.ok) throw new Error(`HTTP ${res.status}`)
-        setRestartKeys((cur) => ({ ...cur, [name]: (cur[name] ?? 0) + 1 }))
-        refreshSupervised()
-        sync()
-      } catch (err) {
-        notify({ tone: "error", from: name, text: err instanceof Error ? err.message : String(err) })
-      }
-    },
-    [notify, refreshSupervised, sync]
-  )
+  const { supervised, restartKeys, applySupervised, refreshSupervised, restartSurface } = useSupervisor({ notify, onSync: sync })
 
   // How each surface's process stands is read once; the stream tells each change of it after.
   useEffect(() => {
     if (!root) sync()
-    refreshSupervised()
   }, [])
 
   useEffect(readMembers, [readMembers])
@@ -269,20 +223,6 @@ export function Shell() {
     window.addEventListener("popstate", onPop)
 
     return () => window.removeEventListener("popstate", onPop)
-  }, [])
-
-  useEffect(() => {
-    const markActed = () => {
-      actedAt.current = Date.now()
-    }
-
-    window.addEventListener("pointerdown", markActed, { capture: true })
-    window.addEventListener("keydown", markActed, { capture: true })
-
-    return () => {
-      window.removeEventListener("pointerdown", markActed, { capture: true })
-      window.removeEventListener("keydown", markActed, { capture: true })
-    }
   }, [])
 
   const rows = root?.tabs ?? []
@@ -313,6 +253,7 @@ export function Shell() {
     })
   }, [active])
 
+  const clearOfferRef = useRef<() => void>(() => {})
   const go = useCallback(
     (key: string, route?: string) => {
       const nextRoute = route ?? routes[key] ?? "/"
@@ -322,26 +263,16 @@ export function Shell() {
       startTransition(() => {
         setAt({ key, route: nextRoute })
         if (key.startsWith("/") || key === MEMBERS) setRoutes((r) => ({ ...r, [key]: nextRoute }))
-        setOffer(undefined)
+        clearOfferRef.current()
       })
     },
     [routes]
   )
 
-  useEffect(() => {
-    const { seen, fresh } = pointedSince(seenPointed.current, root?.pointed)
+  const { offer, clearOffer, seedPointed } = usePointing({ pointed: root?.pointed, go })
 
-    seenPointed.current = seen
-    if (!fresh) return
-
-    const place = placeOf(fresh.at)
-
-    if (arrival({ typing: typingIn(document.activeElement), acted: actedAt.current }, Date.now()) === "go") {
-      go(place.key, place.route)
-    } else {
-      setOffer(fresh.at)
-    }
-  }, [root?.pointed, go])
+  clearOfferRef.current = clearOffer
+  seedPointedRef.current = seedPointed
 
   // Single SSE connection for the Shell window, forwarded to matching iframes (or all when unscoped) over postMessage.
   // Changes that land within a frame of each other are told once: one call can be heard as more than one change.
@@ -391,17 +322,14 @@ export function Shell() {
           // A refused call did nothing, and shows nothing: no pulse, no dot, nothing unread.
           if (event.refused !== undefined) return
           // Each call a member makes, wherever it lands, pulses its face once.
-          setPulses((cur) => ({ ...cur, [who(event.actor)]: (cur[who(event.actor)] ?? 0) + 1 }))
+          pulseMember(event.actor)
           if (!event.path.startsWith("/") || event.path === "/") return
 
           const tabKey = placeOf(event.path).key
 
           if (!tabKey.startsWith("/")) return
-          const now = Date.now()
-
           // The tab it landed in shows a dot that pulses while its actor acts there.
-          setPresence((cur) => heard(cur, { tab: tabKey, actor: event.actor }, now))
-          setDrawnAt(now)
+          markTabPresence(tabKey, event.actor)
           if (tabKey !== activeRef.current) setUnread((cur) => new Set(cur).add(tabKey))
         },
         onHealth: (h) => setHealth(h.text),
@@ -427,7 +355,7 @@ export function Shell() {
       clearTimeout(timer)
       up.current = false
     }
-  }, [applySupervised, listeners, notify, refreshSupervised, sync, tabChangeListeners])
+  }, [applySupervised, listeners, markTabPresence, notify, pulseMember, refreshSupervised, sync, tabChangeListeners])
 
   const subscribeTabChange = useCallback(
     (fn: (target?: string) => void) => {
@@ -641,21 +569,6 @@ export function Shell() {
     [go]
   )
 
-  // A face fades, then is gone, with no call to say so: the page draws again when the next one does.
-  useEffect(() => {
-    const at = nextChange(presence, drawnAt)
-
-    if (at === undefined) return
-    const timer = window.setTimeout(() => {
-      const now = Date.now()
-
-      setDrawnAt(now)
-      setPresence((cur) => prune(cur, now))
-    }, at - drawnAt)
-
-    return () => clearTimeout(timer)
-  }, [presence, drawnAt])
-
   // Every surface on the rail, in the order of /: an open one by its tab, one not open dimmed, opened by a click.
   const railTabs: RailItem[] = (root?.surfaces ?? []).map((s) => {
     const t = tabs.find((tab) => tab.row.surface === s.name)
@@ -758,7 +671,7 @@ export function Shell() {
                         label={tabs.find((t) => t.row.at === offered.key)?.label ?? offered.key}
                         route={offered.route}
                         go={() => go(offered.key, offered.route)}
-                        dismiss={() => setOffer(undefined)}
+                        dismiss={clearOffer}
                       />
                     )}
                   </Overlay>

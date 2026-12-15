@@ -26,7 +26,6 @@ import {
   PanelRightIcon,
   PanelRightOpenIcon,
   RefreshCwIcon,
-  RouteIcon,
   ScanIcon,
   SmartphoneIcon,
   SparklesIcon,
@@ -48,16 +47,17 @@ import { usePref } from "../../../kit/prefs.ts"
 import { BRIDGE_VERSION, type ParentMessage } from "../../../ui/bridge.ts"
 import { ChangesContext, useConventions } from "../../../ui/tab.tsx"
 import type { SurfaceChecks } from "../../src/checks.ts"
-import { ChecksPanel, InspectorCard } from "./edit-panels.tsx"
+import { ChecksPanel } from "./edit-panels.tsx"
+import { OverviewInspector } from "./inspector-panel.tsx"
 import { later } from "../shell/later.ts"
 import {
+  LEVEL_STYLE,
   deriveLayoutFormula,
   extractHandles,
   extractRouteMap,
   pickTargetAtPoint,
   scanLayoutNodes,
   stripHandles,
-  type LayoutLevel,
   type LayoutNode,
 } from "./layout-xray.ts"
 
@@ -79,10 +79,6 @@ type ViewportSize = "narrow" | "medium" | "wide"
 type PreviewMode = "inherit" | "light" | "dark"
 type ZoomLevel = 0.75 | 0.85 | 1
 
-const LEVEL_STYLE: Record<LayoutLevel, { badge: string; border: string }> = {
-  L1: { badge: "bg-primary/15 text-primary", border: "border-primary/70" },
-  L2: { badge: "bg-chart-2/15 text-foreground", border: "border-chart-2/70" },
-}
 const VIEWPORT_WIDTH_PX: Record<ViewportSize, number | undefined> = { narrow: 420, medium: 720, wide: undefined }
 const ZOOM_LEVELS: readonly ZoomLevel[] = [0.75, 0.85, 1]
 const TOOLKIT_MIN_W = 272
@@ -527,149 +523,37 @@ export function EditModeShell({
           ]}
         >
           {panelTab === "overview" && (
-            <div className="flex flex-col">
-              <div className="flex flex-col gap-1.5 border-b border-border/70 px-3 py-2">
-                <div className="flex items-center justify-between gap-2">
-                  <div className="flex min-w-0 flex-col gap-0.5">
-                    <span className="truncate font-mono text-badge text-foreground/90" title={formula}>
-                      {formula}
-                    </span>
-                    <span className="truncate font-mono text-badge text-muted-foreground/70">
-                      {address}
-                      {route === "/" ? "" : route}
-                    </span>
-                  </div>
-                  <div className="flex shrink-0 items-center gap-0.5">
-                    <Button
-                      variant={xray ? "secondary" : "ghost"}
-                      size="icon-xs"
-                      tip={xray ? "Hide X-Ray outlines" : "Toggle X-Ray outlines"}
-                      aria-pressed={xray}
-                      onClick={() => setXray((was) => !was)}
-                    >
-                      <ScanIcon />
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      size="icon-xs"
-                      tip="Refresh inspector"
-                      onClick={() => {
-                        scanLayouts()
-                        postIframe({ babaBridge: BRIDGE_VERSION, kind: "inspect-request" })
-                        refreshView()
-                      }}
-                    >
-                      <RefreshCwIcon />
-                    </Button>
-                  </div>
-                </div>
-                {layoutNodes.length > 0 && (
-                  <div className="flex flex-wrap gap-1 pt-0.5">
-                    {layoutNodes.map((node) => (
-                      <button
-                        key={node.id}
-                        type="button"
-                        onMouseEnter={() => node.rect && setHighlight({ name: node.name, rect: node.rect })}
-                        onMouseLeave={() => setHighlight(undefined)}
-                        onClick={() =>
-                          node.rect &&
-                          setHighlight((cur) =>
-                            cur?.name === node.name && cur.rect.x === node.rect!.x ? undefined : { name: node.name, rect: node.rect! }
-                          )
-                        }
-                        className={cn(
-                          "inline-flex cursor-pointer items-center gap-1 rounded px-1.5 py-0.5 font-mono text-badge",
-                          LEVEL_STYLE[node.level].badge
-                        )}
-                      >
-                        <span className="opacity-65">{node.level}</span>
-                        <span>{node.name}</span>
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </div>
-
-              {portWidgets.length > 0 ? (
-                <div className="flex flex-col divide-y divide-border/70 border-b border-border/70">
-                  {portWidgets.map((widget) => (
-                    <InspectorCard
-                      key={widget.id}
-                      widget={widget}
-                      onHover={setHighlight}
-                      onInvoke={(controlId, value) =>
-                        postIframe({
-                          babaBridge: BRIDGE_VERSION,
-                          kind: "inspector-control",
-                          widgetId: widget.id,
-                          controlId,
-                          ...(value !== undefined && { value }),
-                        })
-                      }
-                    />
-                  ))}
-                </div>
-              ) : (
-                <div className="border-b border-border/70 px-3 py-3">
-                  <p className="text-meta text-muted-foreground">
-                    No inspectors mounted — call <code className="font-mono">useInspector()</code> in focal widgets to surface live state and controls here.
-                  </p>
-                </div>
-              )}
-
-              <Sidebar.Section title={`Routes (${routeMap.length})`} defaultOpen={routeMap.length > 1}>
-                <div className="flex flex-col gap-0.5">
-                  {routeMap.map((entry) =>
-                    entry.kind === "live" ? (
-                      <button
-                        key={entry.path}
-                        type="button"
-                        aria-current={route === entry.path ? "page" : undefined}
-                        onClick={() => onNavigate(entry.path)}
-                        className={cn(
-                          "flex h-6 w-full cursor-pointer items-center gap-1.5 rounded px-1.5 text-left font-mono text-badge transition-colors",
-                          route === entry.path
-                            ? "bg-foreground/10 font-medium text-foreground"
-                            : "text-muted-foreground hover:bg-foreground/5 hover:text-foreground"
-                        )}
-                      >
-                        <RouteIcon aria-hidden className="size-3 shrink-0 opacity-60" />
-                        <span className="min-w-0 flex-1 truncate">{entry.path}</span>
-                      </button>
-                    ) : (
-                      <div key={entry.path} className="flex h-6 items-center justify-between gap-1.5 px-1.5 font-mono text-badge text-muted-foreground/75">
-                        <span className="truncate">{entry.path}</span>
-                        <span className="shrink-0 rounded bg-foreground/6 px-1 text-badge">pattern</span>
-                      </div>
-                    )
-                  )}
-                </div>
-              </Sidebar.Section>
-
-              <Sidebar.Section title={`Handles (${targetHandles.length})`} defaultOpen={portWidgets.length === 0 && targetHandles.length > 0}>
-                {targetHandles.length ? (
-                  <div className="flex flex-col divide-y divide-border/60 text-meta">
-                    {targetHandles.map((h, i) => (
-                      <div key={`${h.name}-${i}`} className="flex flex-col gap-0.5 py-1.5">
-                        <span className="font-mono font-medium text-foreground">
-                          {h.name}
-                          {h.open.length > 0 && <span className="text-muted-foreground">({h.open.join(", ")})</span>}
-                        </span>
-                        {h.description && <span className="text-badge text-muted-foreground">{h.description}</span>}
-                      </div>
-                    ))}
-                  </div>
-                ) : (
-                  <p className="text-meta text-muted-foreground">No handles offered at {route}.</p>
-                )}
-              </Sidebar.Section>
-
-              <Sidebar.Section title="Live Facts" defaultOpen={false}>
-                <pre className="max-h-64 overflow-auto rounded-md border bg-background/70 p-2 font-mono text-badge text-foreground">
-                  {targetFacts !== undefined ? JSON.stringify(targetFacts, null, 2) : "Loading…"}
-                </pre>
-              </Sidebar.Section>
-            </div>
+            <OverviewInspector
+              formula={formula}
+              address={address}
+              route={route}
+              xray={xray}
+              onToggleXray={() => setXray((was) => !was)}
+              onRefresh={() => {
+                scanLayouts()
+                postIframe({ babaBridge: BRIDGE_VERSION, kind: "inspect-request" })
+                refreshView()
+              }}
+              layoutNodes={layoutNodes}
+              portWidgets={portWidgets}
+              routeMap={routeMap}
+              targetHandles={targetHandles}
+              targetFacts={targetFacts}
+              onHover={setHighlight}
+              onToggleHighlight={(target) =>
+                setHighlight((cur) => (cur?.name === target.name && cur.rect.x === target.rect.x ? undefined : target))
+              }
+              onInvokeControl={(widgetId, controlId, value) =>
+                postIframe({
+                  babaBridge: BRIDGE_VERSION,
+                  kind: "inspector-control",
+                  widgetId,
+                  controlId,
+                  ...(value !== undefined && { value }),
+                })
+              }
+              onNavigate={onNavigate}
+            />
           )}
 
           {panelTab === "checks" && <ChecksPanel surface={surface} checks={checks} loading={checksLoading} onRun={() => void loadChecks(true)} />}

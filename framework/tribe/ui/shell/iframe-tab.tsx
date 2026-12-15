@@ -14,6 +14,7 @@ import type { NotificationInput } from "../../../ui/notifications.ts"
 import { Faces } from "../../../ui/face.tsx"
 import { ChangesContext } from "../../../ui/tab.tsx"
 import { TabBroken } from "./tabs.tsx"
+import { useLatest } from "./use-latest.ts"
 
 export type ForwardedShortcut = {
   key: string
@@ -117,7 +118,7 @@ export function IframeTab({
   const [frameError, setFrameError] = useState<FrameError>()
   // Re-evaluated only when the iframe remounts (surface or restartKey changes), keeping the live route on reload.
   const mountRoute = useMemo(() => route, [surface, restartKey])
-  const latest = useRef({
+  const latest = useLatest({
     address,
     surface,
     route,
@@ -137,27 +138,6 @@ export function IframeTab({
     onFrameRef,
     onInspectors,
   })
-
-  latest.current = {
-    address,
-    surface,
-    route,
-    active,
-    editing,
-    connected,
-    appearance,
-    conventions,
-    faces,
-    onNavigate,
-    onNotify,
-    onConfirm,
-    onOpen,
-    onGo,
-    onShortcut,
-    onLoadingChange,
-    onFrameRef,
-    onInspectors,
-  }
 
   const post = (msg: ParentMessage) => {
     frameRef.current?.contentWindow?.postMessage(msg, window.location.origin)

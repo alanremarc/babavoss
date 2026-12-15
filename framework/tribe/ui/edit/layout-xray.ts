@@ -4,6 +4,11 @@ import type { InspectorRect } from "../../../kit/inspector.ts"
 
 export type LayoutLevel = "L1" | "L2"
 
+export const LEVEL_STYLE: Record<LayoutLevel, { badge: string; border: string }> = {
+  L1: { badge: "bg-primary/15 text-primary", border: "border-primary/70" },
+  L2: { badge: "bg-chart-2/15 text-foreground", border: "border-chart-2/70" },
+}
+
 export type LayoutNode = {
   id: string
   name: string
