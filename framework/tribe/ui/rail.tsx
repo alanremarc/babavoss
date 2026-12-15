@@ -3,8 +3,20 @@
 // the others make room, Escape puts it back, and a drop calls `reorder`): an open one with middle-click close, status/unread dots, the faces of who acts on it, and an Edit
 // mode/Reload/Close context menu (no close button, so none is hit by accident); one not open dimmed, opened by a click.
 // At its foot, a face for each member, stacked up from root at the bottom, root's carrying the count of decisions that
-// wait on the person; below root, the Settings gear, the rail's last item, which shows the settings page.
-import { useContext, useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react"
+// wait on the person; below root, the Settings gear, the rail's last item, which shows the settings page. An entry or a face
+// is drawn again only where what it shows changed: what it does is read at the moment it is done, from the rail's last draw.
+import {
+  memo,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type KeyboardEvent,
+  type PointerEvent as ReactPointerEvent,
+  type ReactNode,
+  type RefObject,
+} from "react"
 import { PencilRulerIcon, RefreshCwIcon, SettingsIcon, XIcon } from "lucide-react"
 import { cn } from "../../kit/cn.ts"
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuSeparator, ContextMenuTrigger } from "../../kit/components/context-menu.tsx"
@@ -61,6 +73,7 @@ export function Rail({
   members = [],
   settingsActive,
   onOpenSettings,
+  onNear,
 }: {
   tabs: RailItem[]
   active: string
@@ -74,6 +87,8 @@ export function Rail({
   /** The settings page is the one shown. */
   settingsActive?: boolean
   onOpenSettings?: () => void
+  /** The pointer or focus reached the gear or a face: what a click there shows can be fetched ahead. */
+  onNear?: (what: "settings" | "members") => void
 }) {
   const list = useRef<HTMLDivElement>(null)
   const [more, setMore] = useState(false)
@@ -82,6 +97,16 @@ export function Rail({
   const gesture = useRef<{ abort: () => void; swallow: boolean }>({ abort: () => {}, swallow: false })
   const tabIds = tabs.map((t) => t.id).join("\n")
   const tip = side === "right" ? "left" : "right"
+  // What each entry and face does, as last drawn: a click reads it then, so one not drawn again still does what is current.
+  const acts = useRef<Acts>({ items: new Map(), members: new Map(), select })
+
+  acts.current = {
+    items: new Map(tabs.map((item) => [item.id, item])),
+    members: new Map(members.map((member) => [member.name, member])),
+    select,
+    ...(onOpenSettings && { settings: onOpenSettings }),
+    ...(onNear && { near: onNear }),
+  }
 
   // A surface that comes or goes mid-drag leaves the measured strip stale: put the dragged one back.
   useEffect(() => () => gesture.current.abort(), [tabIds])
@@ -221,7 +246,7 @@ export function Rail({
             item={item}
             tip={tip}
             active={active === item.id}
-            select={() => select(item.id)}
+            acts={acts}
             {...(drag && { drag: { lifted: drag.id === item.id, shift: drag.shifts[item.id] ?? 0 } })}
           />
         ))}
@@ -230,36 +255,65 @@ export function Rail({
         <div data-slot="rail-foot" className="flex shrink-0 flex-col items-center gap-1 pt-1 pb-2">
           <div data-slot="rail-members" className="flex flex-col-reverse items-center gap-1">
             {members.map((member) => (
-              <Member key={member.name} member={member} tip={tip} />
+              <Member key={member.name} member={member} tip={tip} acts={acts} />
             ))}
           </div>
-          {onOpenSettings && (
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <button
-                  type="button"
-                  id={tabId("settings")}
-                  data-slot="rail-settings"
-                  aria-label="Settings"
-                  aria-current={settingsActive ? "page" : undefined}
-                  data-active={settingsActive || undefined}
-                  onClick={onOpenSettings}
-                  className={BUTTON}
-                >
-                  <SettingsIcon aria-hidden />
-                </button>
-              </TooltipTrigger>
-              <TooltipContent side={tip}>Settings</TooltipContent>
-            </Tooltip>
-          )}
+          {onOpenSettings && <Gear active={!!settingsActive} tip={tip} acts={acts} />}
         </div>
       )}
     </nav>
   )
 }
 
+type Acts = {
+  items: Map<string, RailItem>
+  members: Map<string, RailMember>
+  select: (id: string) => void
+  settings?: () => void
+  near?: (what: "settings" | "members") => void
+}
+
+/** The Settings gear, the rail's last item. */
+const Gear = memo(function Gear({ active, tip, acts }: { active: boolean; tip: "left" | "right"; acts: RefObject<Acts> }) {
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <button
+          type="button"
+          id={tabId("settings")}
+          data-slot="rail-settings"
+          aria-label="Settings"
+          aria-current={active ? "page" : undefined}
+          data-active={active || undefined}
+          onClick={() => acts.current.settings?.()}
+          onPointerEnter={() => acts.current.near?.("settings")}
+          onFocus={() => acts.current.near?.("settings")}
+          className={BUTTON}
+        >
+          <SettingsIcon aria-hidden />
+        </button>
+      </TooltipTrigger>
+      <TooltipContent side={tip}>Settings</TooltipContent>
+    </Tooltip>
+  )
+})
+
+/** Whether two values draw the same: functions are read when acted on, so any two are alike; the rest by what they hold. */
+const alike = (a: unknown, b: unknown): boolean => {
+  if (a === b || (typeof a === "function" && typeof b === "function")) return true
+  if (Array.isArray(a) && Array.isArray(b)) return a.length === b.length && a.every((it, i) => alike(it, b[i]))
+  if (!a || !b || typeof a !== "object" || typeof b !== "object" || "$$typeof" in a) return false
+
+  const keys = Object.keys(a)
+
+  return (
+    keys.length === Object.keys(b).length &&
+    keys.every((key) => Object.hasOwn(b, key) && alike((a as Record<string, unknown>)[key], (b as Record<string, unknown>)[key]))
+  )
+}
+
 /** A member's face at the rail's foot: a click opens its page, root's with the decisions. */
-function Member({ member, tip }: { member: RailMember; tip: "left" | "right" }) {
+const Member = memo(function Member({ member, tip, acts }: { member: RailMember; tip: "left" | "right"; acts: RefObject<Acts> }) {
   const label = member.says
 
   return (
@@ -271,7 +325,9 @@ function Member({ member, tip }: { member: RailMember; tip: "left" | "right" }) 
           data-member={member.name}
           aria-label={label}
           data-active={member.active || undefined}
-          onClick={member.open}
+          onClick={() => acts.current.members.get(member.name)?.open()}
+          onPointerEnter={() => acts.current.near?.("members")}
+          onFocus={() => acts.current.near?.("members")}
           className="relative grid size-7 shrink-0 cursor-pointer place-items-center rounded-full outline-none hover:bg-foreground/6 focus-visible:bg-foreground/6 focus-visible:ring-2 focus-visible:ring-ring/60 data-[active]:bg-foreground/11"
         >
           {/* Keyed by its calls, the face is drawn anew with each, and pulses once; the first draw does not pulse. */}
@@ -291,21 +347,23 @@ function Member({ member, tip }: { member: RailMember; tip: "left" | "right" }) 
       <TooltipContent side={tip}>{label}</TooltipContent>
     </Tooltip>
   )
-}
+}, alike)
 
-function Entry({
+const Entry = memo(function Entry({
   item,
   tip,
   active,
-  select,
+  acts,
   drag,
 }: {
   item: RailItem
   tip: "left" | "right"
   active: boolean
-  select: () => void
+  acts: RefObject<Acts>
   drag?: { lifted: boolean; shift: number }
 }) {
+  const now = () => acts.current.items.get(item.id)
+
   const still = useConventions().motion === "reduced"
   const shown = item.faces ?? []
   const said = item.why ?? []
@@ -346,12 +404,12 @@ function Entry({
           item.editing && "ring-1 ring-primary/45",
           item.fresh && "animate-in duration-300 fade-in-0 zoom-in-90 motion-reduce:animate-none"
         )}
-        onClick={select}
+        onClick={() => acts.current.select(item.id)}
         onMouseDown={(e) => item.close && e.button === 1 && e.preventDefault()}
         onAuxClick={(e) => {
           if (!item.close || e.button !== 1) return
           e.preventDefault()
-          item.close()
+          now()?.close?.()
         }}
       >
         <Icon>{item.icon}</Icon>
@@ -407,20 +465,20 @@ function Entry({
       </Tooltip>
       <ContextMenuContent>
         {item.toggleEdit && (
-          <ContextMenuItem onSelect={() => item.toggleEdit?.()}>
+          <ContextMenuItem onSelect={() => now()?.toggleEdit?.()}>
             <PencilRulerIcon aria-hidden />
             {item.editing ? "Exit edit mode" : "Edit mode"}
           </ContextMenuItem>
         )}
         {item.reload && (
-          <ContextMenuItem onSelect={() => item.reload?.()}>
+          <ContextMenuItem onSelect={() => now()?.reload?.()}>
             <RefreshCwIcon aria-hidden />
             Reload surface
           </ContextMenuItem>
         )}
         {(item.toggleEdit || item.reload) && item.close && <ContextMenuSeparator />}
         {item.close && (
-          <ContextMenuItem variant="destructive" onSelect={() => item.close?.()}>
+          <ContextMenuItem variant="destructive" onSelect={() => now()?.close?.()}>
             <XIcon aria-hidden />
             Close tab
           </ContextMenuItem>
@@ -428,7 +486,7 @@ function Entry({
       </ContextMenuContent>
     </ContextMenu>
   )
-}
+}, alike)
 
 /** An opacity fade over `ms`, which still runs where motion is reduced (styles.css): it moves nothing. */
 const fade = (ms: number) => ({ transition: "opacity var(--presence-fade) ease-out", "--presence-fade": `${ms}ms` }) as CSSProperties

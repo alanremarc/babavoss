@@ -28,24 +28,29 @@ afterEach(() => {
 })
 
 describe("a built page", () => {
-  it("is served as files from ui/dist: index.html for any path, its assets under /_/, nothing from outside", async () => {
+  it("is served as files from ui/dist: index.html for any path, its assets under /_/, gzipped to a browser that takes it, nothing from outside", async () => {
     const ui = realpathSync(mkdtempSync(join(tmpdir(), "hosting-")))
 
     dirs.push(ui)
     mkdirSync(join(ui, BUILT, "assets"), { recursive: true })
     writeFileSync(join(ui, BUILT, "index.html"), '<script type="module" src="/_/assets/root.js"></script>')
     writeFileSync(join(ui, BUILT, "assets", "root.js"), "export {}")
+    writeFileSync(join(ui, BUILT, "assets", "root.js.gz"), Bun.gzipSync("export {}"))
     writeFileSync(join(ui, "secret.txt"), "source, not shipped to a browser")
 
     const hosted = await shellUi(ui)({} as Server)
-    const get = (url: string) => {
-      const sent: { status?: number; type?: string; body?: string; passed?: true } = {}
+    const get = (url: string, encodings?: string) => {
+      const sent: { status?: number; type?: string; encoding?: string; body?: string; passed?: true } = {}
 
       hosted.assets(
-        { url } as IncomingMessage,
+        { url, headers: encodings ? { "accept-encoding": encodings } : {} } as IncomingMessage,
         {
-          writeHead: (status: number, headers: Record<string, string>) => ((sent.status = status), (sent.type = headers["content-type"])),
-          end: (body: Buffer) => (sent.body = String(body)),
+          writeHead: (status: number, headers: Record<string, string>) => {
+            sent.status = status
+            sent.type = headers["content-type"]
+            if (headers["content-encoding"]) sent.encoding = headers["content-encoding"]
+          },
+          end: (body: Buffer) => (sent.body = sent.encoding ? new TextDecoder().decode(Bun.gunzipSync(new Uint8Array(body))) : String(body)),
         } as unknown as ServerResponse,
         () => (sent.passed = true)
       )
@@ -55,6 +60,7 @@ describe("a built page", () => {
 
     expect(await hosted.page("/notes")).toContain("/_/assets/root.js")
     expect(get("/_/assets/root.js")).toEqual({ status: 200, type: "text/javascript", body: "export {}" })
+    expect(get("/_/assets/root.js", "gzip, deflate, br")).toEqual({ status: 200, type: "text/javascript", encoding: "gzip", body: "export {}" })
     expect(get("/_/assets/missing.js")).toEqual({ passed: true })
     expect(get("/_/../secret.txt")).toEqual({ passed: true })
     await hosted.close()

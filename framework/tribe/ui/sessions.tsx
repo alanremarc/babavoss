@@ -15,10 +15,11 @@ import { addressOf, ago, matching, ordered, type SessionRow } from "./sessions.t
 const ASK_MS = 5000
 
 /**
- * The sessions as the front door lists them, and the port it lists them at, asked again while the page is seen; undefined
- * until they are known, and for good where no front door answers, as on a page at a runtime's own port.
+ * The sessions as the front door lists them, and the port it lists them at, asked again while the page is seen and `poll`
+ * holds, else asked once and when the page is seen again; undefined until they are known, and for good where no front
+ * door answers, as on a page at a runtime's own port.
  */
-export function useSessions(): { rows: SessionRow[] | undefined; front: number; now: number } {
+export function useSessions(poll = true): { rows: SessionRow[] | undefined; front: number; now: number } {
   const [state, setState] = useState<{ rows: SessionRow[] | undefined; front: number; now: number }>({ rows: undefined, front: 0, now: Date.now() })
 
   useEffect(() => {
@@ -32,7 +33,7 @@ export function useSessions(): { rows: SessionRow[] | undefined; front: number; 
         })
         .catch(() => {})
     }
-    const timer = setInterval(ask, ASK_MS)
+    const timer = poll ? setInterval(ask, ASK_MS) : undefined
 
     ask()
     document.addEventListener("visibilitychange", ask)
@@ -42,7 +43,7 @@ export function useSessions(): { rows: SessionRow[] | undefined; front: number; 
       clearInterval(timer)
       document.removeEventListener("visibilitychange", ask)
     }
-  }, [])
+  }, [poll])
 
   return state
 }

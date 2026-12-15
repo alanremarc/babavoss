@@ -1,7 +1,8 @@
 // Same-origin iframe host for a process-isolated surface tab inside the Shell.
-// Keeps the iframe invisible until its first hydrated, themed frame signals `ready`, then reveals the entire surface
-// at once. Preserves the current route across reloads, forwards targeted SSE changes, connection state, and Edit Mode
-// inspection over postMessage, and renders clean feedback if the surface UI fails to build or start.
+// Keeps the iframe invisible until its first hydrated, themed frame, drawn from its first views, signals `ready`, then
+// reveals the entire surface at once, with no fade. Preserves the current route across reloads, forwards targeted SSE
+// changes, connection state, and Edit Mode inspection over postMessage, and renders clean feedback if the surface UI
+// fails to build or start.
 import { useCallback, useContext, useEffect, useMemo, useRef, useState } from "react"
 import type { SupervisedStatus } from "../../core/runtime/supervisor.ts"
 import { cn } from "../../kit/cn.ts"
@@ -292,7 +293,7 @@ export function IframeTab({
         }, 2500)
       }}
       className={cn(
-        "size-full min-h-0 flex-1 border-0 bg-background transition-opacity duration-100 motion-reduce:transition-none",
+        "size-full min-h-0 flex-1 border-0 bg-background",
         ready ? "opacity-100" : "pointer-events-none opacity-0"
       )}
     />

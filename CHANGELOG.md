@@ -57,6 +57,18 @@ Release notes for `babavoss`, newest first. Pre-v1 releases are tagged `vX.Y.Z` 
 - **A surface has one tab, at `/NAME`:** Opening a surface again, by the person or an agent, focuses its tab, and an agent's open brings it to the front. Breaking: `/tabs/N` addresses are gone, with the second, unnamed tab of a surface they reached; a path into a closed tab answers `/NAME was closed by the person: open it with open surface=NAME at /`. `tabs` is no longer a reserved name. A session kept with two tabs of one surface keeps the first.
 - **`show` points at a path inside a skill surface's tab:** `baba / show at=/NAME/PATH` brought a skill surface's sub-route to the front only when the person had read it; it refused every other, saying the surface had no such path. It now reads the path as its caller does.
 
+### A lighter page
+
+The shell's page and each surface's load less and draw less; what the person sees is the same, save that a surface's tab now shows at once, with no fade.
+
+- **The shell's first load is a third lighter:** Its script was 797 KB and is 535 KB; with a surface open, the page loads 1,774 KB where it loaded 2,160 KB. The settings page, the members' pages and Edit Mode's Promptware (its Markdown renderer) are each a part of their own, fetched when first shown or once the person heads for it (the pointer or focus on the gear or a face, Edit Mode opened), and drawn without a blank frame once fetched. A page is split into parts where its code imports one late, its stylesheet is minified, and the kit's `cn` is compiled ahead, so no page carries cn's compiler (`framework/kit/cn-tables.ts`, written again by `spec/kit/cn.spec.ts` with `BABAVOSS_WRITE=1`). The shell's scripts and stylesheet are gzipped where the browser takes them and reads the shell's runtime directly; a session's page, reached through the front door, still gets them whole.
+- **A surface's tab shows when its page is whole:** A surface's page is drawn from the views it was served with, where it read them once more before; the shell shows its tab once the page shows its first views, at once, where it faded in over 100 ms. A tab of `files` shows in about 200 ms where it took 320.
+- **One font for every tab:** A surface's page asks for the kit's fonts at the shell's own address first, which the shell's page has fetched already, and at its own where the shell serves none by that name.
+- **An agent's call is drawn once:** Changes that land within a frame are told to the page once; a change on a surface leaves the members unread again; how each surface's process stands is read once and then told by the stream; opening a surface from the rail reads nothing the stream tells. One call on an open file now costs the page 2 requests and 6 commits, where it cost 9 and 11, and 100 KB of views where it cost 195. The rail draws an icon or a face again only where what it shows changed.
+- **A page at rest does nothing:** The shell asked the front door for the sessions every 5 s, and drew itself again each time; it asks once, and again only while its stream is down.
+- **A refused call marks no tab unread,** as it shows no dot and pulses no face.
+- **`files` and `canvas`:** `files` loads its Markdown renderer apart, when a preview first shows: until it is in, the preview shows the file's text, and where it cannot load, the preview says why while the rest of the surface stands. It highlights a file again only when its text or language changed; `canvas` loads its stylesheet once, where it loaded it twice.
+
 ### Upgrading from 0.89.x
 
 1. Update your global CLI: `bun add -g github:alanremarc/babavoss` and run `baba skill`: it installs the `tribe` skill in place of the `baba` skill.

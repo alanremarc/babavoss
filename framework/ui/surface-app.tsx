@@ -16,7 +16,7 @@ import { ShellModals } from "./modals.tsx"
 import { dismissNotification, pushNotification, type NotificationInput, type NotificationItem } from "./notifications.ts"
 import { Notifications } from "./notifications.tsx"
 import { commandOf, yields } from "./shortcuts.ts"
-import { ChangesContext, ConventionsContext, Ready, ServicesContext, TabProvider, tabCache, type ShellServices } from "./tab.tsx"
+import { ChangesContext, ConventionsContext, Ready, ServicesContext, servedBelow, TabProvider, tabCache, type ShellServices } from "./tab.tsx"
 
 const metaBase = (): string => document.querySelector<HTMLMetaElement>('meta[name="babavoss:base"]')?.content?.replace(/\/$/, "") ?? ""
 
@@ -34,6 +34,17 @@ const applyBridgeAppearance = (appearance: BridgeAppearance) => {
   root.dataset.theme = appearance.theme
   root.style.colorScheme = appearance.mode
   paintTheme(appearance.numbers, root)
+}
+
+/** Says the page is drawn, a frame after its first views are in and it shows them whole: the shell shows the tab from then. */
+function Shown({ then }: { then: () => void }) {
+  useEffect(() => {
+    const raf = window.requestAnimationFrame(then)
+
+    return () => window.cancelAnimationFrame(raf)
+  }, [then])
+
+  return null
 }
 
 function SurfaceHost({ Page }: { Page: ComponentType }) {
@@ -57,7 +68,7 @@ function SurfaceHost({ Page }: { Page: ComponentType }) {
   const [conventions, setConventions] = useState<Conventions>(() => conventionsOf(initialSettings, { dark: initialMode === "dark", reduced: initialReduced }))
 
   const [listeners] = useState(() => new Set<() => void>())
-  const [caches] = useState(() => cachesBy((prefix) => tabCache(prefix, boot().views)))
+  const [caches] = useState(() => cachesBy((prefix) => tabCache(prefix, servedBelow(prefix, boot().views))))
   const up = useRef(false)
   const inspectActiveRef = useRef(false)
   const [toasts, setToasts] = useState<NotificationItem[]>([])
@@ -145,15 +156,10 @@ function SurfaceHost({ Page }: { Page: ComponentType }) {
 
     window.addEventListener("message", onMessage)
 
-    const raf = window.requestAnimationFrame(() => {
-      postToParent({ babaBridge: BRIDGE_VERSION, kind: "ready" })
-    })
-
-    return () => {
-      window.cancelAnimationFrame(raf)
-      window.removeEventListener("message", onMessage)
-    }
+    return () => window.removeEventListener("message", onMessage)
   }, [caches, embedded, listeners, postToParent])
+
+  const shown = useCallback(() => postToParent({ babaBridge: BRIDGE_VERSION, kind: "ready" }), [postToParent])
 
   useEffect(() => {
     if (!embedded || !inspectActive) return
@@ -294,10 +300,11 @@ function SurfaceHost({ Page }: { Page: ComponentType }) {
               <TabProvider address={address} doorPrefix={base} surface={surface} route={route} active={active} navigate={navigate}>
                 <Ready>
                   <Page />
+                  {embedded && <Shown then={shown} />}
                 </Ready>
               </TabProvider>
               {!embedded && <Notifications items={toasts} onDismiss={(id) => setToasts((cur) => dismissNotification(cur, id))} onGo={navigate} />}
-              <ShellModals active={modals[0]} onResolve={(confirmed) => setModals((cur) => settleFrontModal(cur, confirmed))} />
+              {!embedded && <ShellModals active={modals[0]} onResolve={(confirmed) => setModals((cur) => settleFrontModal(cur, confirmed))} />}
             </div>
           </TooltipProvider>
         </ConventionsContext.Provider>

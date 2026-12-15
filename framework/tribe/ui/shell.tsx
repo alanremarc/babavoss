@@ -3,7 +3,7 @@
 // (targeted by surface when known) to iframes over postMessage, handles shell-level toasts, confirmations, Settings,
 // Edit Mode, and agent `show` pointing, shows a calm waiting page when no tab is open, and each member's page at
 // /members/NAME, root's at /members.
-import { startTransition, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react"
+import { startTransition, Suspense, useCallback, useContext, useEffect, useMemo, useRef, useState, type ComponentProps, type ReactNode } from "react"
 import type { Handle, View } from "../../core/index.ts"
 import type { SupervisedStatus } from "../../core/runtime/supervisor.ts"
 import { isPerson } from "../../core/session.ts"
@@ -21,16 +21,17 @@ import { dismissNotification, pushNotification, shouldToastNotice, type Notifica
 import { Notifications } from "../../ui/notifications.tsx"
 import { commandOf, mac, useShortcuts } from "../../ui/shortcuts.ts"
 import { ChangesContext, ConventionsContext, ServicesContext, type ShellServices } from "../../ui/tab.tsx"
-import { SettingsPage } from "../settings/ui/page.tsx"
+import type { SettingsPage as SettingsPageOf } from "../settings/ui/page.tsx"
 import { Overlay, PointedAlert, RefusedAlert, StatusAlert, useAway, useSaid, type Connected } from "./connection.tsx"
 import { EditModeShell, type PreviewOverrides } from "./edit-mode.tsx"
 import { named, type SurfaceEntry } from "./home.ts"
 import { Desktop, factsOf, Foot } from "./home.tsx"
 import { iconFor } from "./icons.tsx"
+import { later } from "./later.ts"
 import { IframeTab, type ForwardedShortcut } from "./iframe-tab.tsx"
 import { Faces } from "./face.tsx"
 import { hues, others as besides, ROOT, stands, titled, waitingOn, waitsLine, type MembersView } from "./members.ts"
-import { MembersPage } from "./members.tsx"
+import type { MembersPage as MembersPageOf } from "./members.tsx"
 import { faces, heard, nextChange, prune, type Presence } from "./presence.ts"
 import { arrival, HOME, MEMBERS, placeOf, SETTINGS, pointedSince, typingIn, type Pointed } from "./pointing.ts"
 import { cycled, markOf, standing, successor, type Mark } from "./rail.ts"
@@ -50,6 +51,25 @@ type RootView = {
   arrange?: Handle
 }
 type Tab = { row: Row; label: string; icon: ReactNode; mark?: Mark; why: string[]; fresh: boolean }
+
+// The shell's own pages, seldom the first one seen, load apart from its first frame.
+const settingsPage = later(() => import("../settings/ui/page.tsx"))
+const membersPage = later(() => import("./members.tsx"))
+
+function SettingsPage(props: ComponentProps<typeof SettingsPageOf>) {
+  const { SettingsPage: Page } = settingsPage.use()
+
+  return <Page {...props} />
+}
+
+function MembersPage(props: ComponentProps<typeof MembersPageOf>) {
+  const { MembersPage: Page } = membersPage.use()
+
+  return <Page {...props} />
+}
+
+/** How long the page gathers changes before it tells them: about a frame. */
+const FRAME_MS = 16
 
 const parse = () => placeOf(location.pathname)
 const urlOf = (key: string, route = "/") =>
@@ -90,8 +110,9 @@ export function Shell() {
   const [roster, setRoster] = useState<MembersView>()
   const [error, setError] = useState("")
   const [connected, setConnected] = useState<Connected>("connecting")
-  // The other sessions, where the page is at the front door: there the person wakes a sleeping session from its page.
-  const others = useSessions()
+  // The other sessions, where the page is at the front door: there the person wakes a sleeping session from its page. Asked
+  // once while the stream is up, and again while it is not, which is when the page says so.
+  const others = useSessions(connected !== "up" && connected !== "connecting")
   const front = others.rows !== undefined
   const lost = useSaid(connected, front)
   const away = useAway(connected)
@@ -190,7 +211,7 @@ export function Shell() {
       .catch(() => {})
   }, [])
 
-  const sync = useCallback(() => {
+  const sync = useCallback((members = true) => {
     void read("/")
       .then((next) => {
         const view = next as RootView
@@ -201,7 +222,7 @@ export function Shell() {
         if (!had.current.size && view.tabs.length) setKnown(new Set(view.tabs.map((t) => t.n)))
       })
       .catch((err: unknown) => setError(err instanceof Error ? err.message : String(err)))
-    readMembers()
+    if (members) readMembers()
   }, [readMembers])
 
   const refreshSupervised = useCallback(() => {
@@ -229,10 +250,11 @@ export function Shell() {
     [notify, refreshSupervised, sync]
   )
 
+  // How each surface's process stands is read once; the stream tells each change of it after.
   useEffect(() => {
     if (!root) sync()
     refreshSupervised()
-  }, [root, refreshSupervised, sync])
+  }, [])
 
   useEffect(readMembers, [readMembers])
 
@@ -277,9 +299,10 @@ export function Shell() {
 
   activeRef.current = active
 
+  // A page once drawn stays drawn, kept warm behind the one shown.
   useEffect(() => {
-    if (own(active)) return
     setDrawn((prev) => (prev.has(active) ? prev : new Set(prev).add(active)))
+    if (own(active)) return
     setUnread((prev) => {
       if (!prev.has(active)) return prev
       const next = new Set(prev)
@@ -321,8 +344,23 @@ export function Shell() {
   }, [root?.pointed, go])
 
   // Single SSE connection for the Shell window, forwarded to matching iframes (or all when unscoped) over postMessage.
+  // Changes that land within a frame of each other are told once: one call can be heard as more than one change.
   useEffect(() => {
     let first = true
+    let down = false
+    let held: Set<string | undefined> | undefined
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const tell = () => {
+      const targets = held ?? new Set()
+
+      held = undefined
+      timer = undefined
+      // A change for every tab is told once to each, and says all one for a tab would.
+      for (const target of targets.has(undefined) ? [undefined] : targets) for (const fn of tabChangeListeners) fn(target)
+      for (const fn of listeners) fn()
+      // A change on a surface leaves the members as they were.
+      sync(targets.has(undefined))
+    }
     const stop = changes(
       (event) => {
         const opening = first
@@ -332,11 +370,13 @@ export function Shell() {
         up.current = true
         setConnected("up")
         if (servedAs(opening, event.version)) return
-        for (const fn of tabChangeListeners) fn(target)
-        for (const fn of listeners) fn()
-        sync()
+        ;(held ??= new Set()).add(target)
+        timer ??= setTimeout(tell, FRAME_MS)
       },
       (online, asleep) => {
+        // Back after a break, the processes may stand otherwise than the stream last said.
+        if (online && down) refreshSupervised()
+        down = !online
         up.current = online
         setConnected(online ? "up" : asleep ? "asleep" : "lost")
       },
@@ -348,10 +388,10 @@ export function Shell() {
         onCall: (event) => {
           if (isPerson(event.actor)) return
 
-          const refused = event.refused !== undefined && { refused: event.refused }
-
-          // Each call a member makes, wherever it lands, pulses its face once; a refused call did nothing, and pulses none.
-          if (!refused) setPulses((cur) => ({ ...cur, [who(event.actor)]: (cur[who(event.actor)] ?? 0) + 1 }))
+          // A refused call did nothing, and shows nothing: no pulse, no dot, nothing unread.
+          if (event.refused !== undefined) return
+          // Each call a member makes, wherever it lands, pulses its face once.
+          setPulses((cur) => ({ ...cur, [who(event.actor)]: (cur[who(event.actor)] ?? 0) + 1 }))
           if (!event.path.startsWith("/") || event.path === "/") return
 
           const tabKey = placeOf(event.path).key
@@ -360,7 +400,7 @@ export function Shell() {
           const now = Date.now()
 
           // The tab it landed in shows a dot that pulses while its actor acts there.
-          setPresence((cur) => heard(cur, { tab: tabKey, actor: event.actor, ...refused }, now))
+          setPresence((cur) => heard(cur, { tab: tabKey, actor: event.actor }, now))
           setDrawnAt(now)
           if (tabKey !== activeRef.current) setUnread((cur) => new Set(cur).add(tabKey))
         },
@@ -384,9 +424,10 @@ export function Shell() {
 
     return () => {
       stop()
+      clearTimeout(timer)
       up.current = false
     }
-  }, [applySupervised, listeners, notify, sync, tabChangeListeners])
+  }, [applySupervised, listeners, notify, refreshSupervised, sync, tabChangeListeners])
 
   const subscribeTabChange = useCallback(
     (fn: (target?: string) => void) => {
@@ -422,8 +463,11 @@ export function Shell() {
 
       if (nextRoot) setRoot(nextRoot)
       if (opened) go(opened.at)
-      refreshSupervised()
-      sync()
+      // The stream tells the rest, the change and how the new process stands; without it, the page asks.
+      if (!up.current || !nextRoot) {
+        refreshSupervised()
+        sync()
+      }
     },
     [go, notify, refreshSupervised, root?.surfaces, rows, sync]
   )
@@ -460,8 +504,10 @@ export function Shell() {
         return
       }
       if (active === row.at) go(next)
-      sync()
-      refreshSupervised()
+      if (!up.current) {
+        sync()
+        refreshSupervised()
+      }
     },
     [active, go, ordered, refreshSupervised, sync]
   )
@@ -504,7 +550,23 @@ export function Shell() {
   )
 
   const surfaceMeta = useMemo(() => new Map((root?.surfaces ?? []).map((s) => [s.name, s])), [root?.surfaces])
-  const iconOf = useCallback((name: string) => iconFor(surfaceMeta.get(name)?.icon), [surfaceMeta])
+  // Each icon is drawn once while it stays the same, so the rail's entries draw again only where what they show changed.
+  const icons = useRef(new Map<string, { icon?: string; drawn: ReactNode }>())
+  const iconOf = useCallback(
+    (name: string) => {
+      const icon = surfaceMeta.get(name)?.icon
+      const kept = icons.current.get(name)
+
+      if (kept && kept.icon === icon) return kept.drawn
+
+      const drawn = iconFor(icon)
+
+      icons.current.set(name, { icon, drawn })
+
+      return drawn
+    },
+    [surfaceMeta]
+  )
 
   const tabs: Tab[] = ordered.map((row) => {
     const sup = supervised[row.surface]
@@ -675,6 +737,7 @@ export function Shell() {
                   select={(key) => (openSet.has(key) ? go(key) : void openSurface(key.slice(1)))}
                   settingsActive={active === SETTINGS}
                   onOpenSettings={() => go(SETTINGS)}
+                  onNear={(what) => (what === "settings" ? settingsPage : membersPage).load()}
                 />
                 <main className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
                   <LoadingLine active={showLoadingLine} />
@@ -698,16 +761,24 @@ export function Shell() {
                     )}
                   </Overlay>
                   <TabContent address={MEMBERS} hidden={active !== MEMBERS}>
-                    <MembersPage
-                      view={roster}
-                      route={routes[MEMBERS] ?? "/"}
-                      live={active === MEMBERS}
-                      refuse={setError}
-                      go={(name) => go(MEMBERS, name === ROOT ? "/" : `/${name}`)}
-                    />
+                    {(active === MEMBERS || drawn.has(MEMBERS)) && (
+                      <Suspense>
+                        <MembersPage
+                          view={roster}
+                          route={routes[MEMBERS] ?? "/"}
+                          live={active === MEMBERS}
+                          refuse={setError}
+                          go={(name) => go(MEMBERS, name === ROOT ? "/" : `/${name}`)}
+                        />
+                      </Suspense>
+                    )}
                   </TabContent>
                   <TabContent address={SETTINGS} hidden={active !== SETTINGS}>
-                    <SettingsPage live={active === SETTINGS} settings={settings} />
+                    {(active === SETTINGS || drawn.has(SETTINGS)) && (
+                      <Suspense>
+                        <SettingsPage live={active === SETTINGS} settings={settings} />
+                      </Suspense>
+                    )}
                   </TabContent>
                   <TabContent address={HOME} hidden={active !== HOME}>
                     <Desktop title={title} {...(root?.empty && { notice: root.empty })} foot={<Foot />} />

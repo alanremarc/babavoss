@@ -149,7 +149,10 @@ supervisor     Launches each surface package lazily, once, in its own POSIX proc
                or sleep via stdin EOF + PGID signalling on both macOS and Linux.
 proxy & iframe Reverse-proxies each surface's HTTP, SSE and UI under `/_s/NAME/` on one loopback port; each
                tab mounts its UI in a same-origin iframe with zero-flash theme injection and `babaBridge: 1`,
-               receiving shell SSE updates multiplexed over postMessage.
+               receiving shell SSE updates multiplexed over postMessage, those within a frame told once. The page
+               is drawn from the views it was served with and shown once it shows them, at once. A page is split
+               into parts where its code imports one late: the shell's settings, members' pages and Promptware
+               load when first shown, or ahead once the person heads for them (gear, face, Edit Mode).
 rail           A vertical strip on the side the person sets, beside each surface's own sidebar. At its top,
                every surface as an icon, titled on hover, in the order of `/`, open or not, reordered by dragging
                one along the rail (Escape puts it back): one not open is dimmed, and a click opens it; an open one is closed by middle-click or the right-click context

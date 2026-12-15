@@ -3,7 +3,8 @@
 import { useEffect, useState } from "react"
 import Markdown from "react-markdown"
 import remarkGfm from "remark-gfm"
-import { cn, Content } from "../../kit/index.ts"
+import { cn } from "../../kit/cn.ts"
+import { Content } from "../../kit/layouts/content.tsx"
 import type { PromptFile } from "../src/promptware.ts"
 
 type Loaded = { files: PromptFile[] } | { error: string }

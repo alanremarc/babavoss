@@ -1,7 +1,9 @@
 // Shared Bun + Tailwind v4 page bundler and MIME type registry used by both standalone skill surfaces and the Host UI.
 // Compiles TypeScript/TSX and Tailwind CSS on demand, resolves babavoss SDK entries and React to a single instance,
 // rewrites relative CSS url(...) assets cleanly (preserving query/hash suffixes), and returns all contributing files.
-import { existsSync, readFileSync, rmSync } from "node:fs"
+// A page is split into parts where its code imports one late; its stylesheet is minified; a page served by the shell
+// asks for each font at the shell's own address first, which the shell's page has fetched already where it is the same.
+import { existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { dirname, extname, join, resolve, sep } from "node:path"
 import { fileURLToPath } from "node:url"
 
@@ -91,7 +93,14 @@ export type BundlePageOptions = {
   virtual?: Record<string, string>
   checkStyles?: boolean
   dev?: boolean
+  /** Where another page of the same origin serves its fonts by the same names: a font is asked for there first. */
+  fontsAt?: string
+  /** Writes a gzip copy beside each script and stylesheet, for a host that serves it to a browser that takes it. */
+  compress?: boolean
 }
+
+/** A file written beside each script and stylesheet: the same, gzipped. */
+export const GZIPPED = ".gz"
 
 /**
  * Shared Bun + Tailwind v4 page bundler used by both standalone skill surface UIs and the Host UI. Returns the files the
@@ -107,13 +116,15 @@ export async function bundlePage({
   virtual,
   checkStyles = false,
   dev = false,
+  fontsAt,
+  compress = false,
 }: BundlePageOptions): Promise<string[]> {
   rmSync(out, { recursive: true, force: true })
 
   const made = new Set<string>()
   const styles = new Map<string, string>()
   let usesShell = false
-  const { compile } = await import("@tailwindcss/node")
+  const { compile, optimize } = await import("@tailwindcss/node")
   const { Scanner } = await import("@tailwindcss/oxide")
   const sheets: { base: string; compiler: Awaited<ReturnType<typeof compile>>; scanner: InstanceType<typeof Scanner>; found: string[] }[] = []
   const result = await Bun.build({
@@ -122,6 +133,7 @@ export async function bundlePage({
     outdir: resolve(out),
     target: "browser",
     publicPath,
+    splitting: true,
     minify: !dev,
     define: { "process.env.NODE_ENV": dev ? '"development"' : '"production"' },
     metafile: true,
@@ -179,6 +191,7 @@ export async function bundlePage({
   for (const file of bundled) made.add(file)
 
   const urlPattern = /url\((["']?)([^"')]+)\1\)/g
+  const fontPattern = /url\((["']?)([^"')]+\.(?:woff2?|ttf))\1\)(\s*format\([^)]*\))?/g
 
   for (const { base, compiler, scanner, found } of sheets) {
     let css = compiler.build([...found, ...scanner.scanFiles(scripts)])
@@ -210,6 +223,13 @@ export async function bundlePage({
         return next ? `url(${quote}${next}${quote})` : full
       })
     }
+    // A font is a file of its content's name: asked for first where the shell serves its own, it is the one already fetched.
+    if (fontsAt) {
+      css = css.replace(fontPattern, (full, quote: string, url: string, format = "") =>
+        url.startsWith(publicPath) ? `url(${quote}${fontsAt}${url.slice(publicPath.length)}${quote})${format}, ${full}` : full
+      )
+    }
+    if (!dev) css = optimize(css, { minify: true }).code
 
     const name = `${Bun.hash(css).toString(16)}.css`
 
@@ -226,6 +246,11 @@ export async function bundlePage({
 
   await Bun.write(finalHtml, readFileSync(outHtml, "utf8").replace("</head>", `${links}</head>`))
   if (outHtml !== finalHtml) rmSync(outHtml, { force: true })
+  if (compress) {
+    for (const file of readdirSync(out)) {
+      if (/\.(?:js|css)$/.test(file)) writeFileSync(join(out, file + GZIPPED), Bun.gzipSync(readFileSync(join(out, file))))
+    }
+  }
 
   return [...made]
 }
@@ -247,6 +272,8 @@ export async function buildSurfaceUi(
     publicPath,
     virtual: surfaceEntry(root),
     dev: options.dev,
+    // Under the shell (`/_s/NAME`), the shell's own page serves the kit's fonts at `/_/`.
+    ...(basePath.replace(/\/$/, "") && { fontsAt: "/_/" }),
   })
 }
 
@@ -261,5 +288,6 @@ export async function buildUi(dir: string | URL, out: string, options: { dev?: b
     publicPath: "/_/",
     checkStyles: true,
     dev: options.dev,
+    compress: !options.dev,
   })
 }

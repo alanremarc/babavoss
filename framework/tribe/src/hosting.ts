@@ -1,13 +1,13 @@
 // Host UI bundler & serving: serves a prebuilt `dist/` release or compiles TypeScript + Tailwind CSS on demand into
-// a persistent `~/.baba/cache/shell-ui` disk cache keyed by source stamp, injects the person's settings for zero-flash
-// first paint, and serves `/_/settings.json` and `/_/prefs.json`.
+// a persistent `~/.baba/cache/shell-ui` disk cache keyed by source stamp, gzipped where the browser takes it, injects
+// the person's settings for zero-flash first paint, and serves `/_/settings.json` and `/_/prefs.json`.
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs"
 import type { IncomingMessage, ServerResponse } from "node:http"
 import { homedir, tmpdir } from "node:os"
 import { dirname, extname, join, normalize, resolve, sep } from "node:path"
 import { fileURLToPath } from "node:url"
 import type { UiHosting } from "../../core/runtime/door.ts"
-import { buildSurfaceUi, buildUi, MIME_TYPES } from "../../core/surface/bundle.ts"
+import { buildSurfaceUi, buildUi, GZIPPED, MIME_TYPES } from "../../core/surface/bundle.ts"
 import { REPOSITORY, VERSION } from "../../core/update.ts"
 import { conventionsOf, nameOf, numbersOf, settingsOf, type Settings } from "../../ui/conventions.ts"
 import { readSettings, settingsFile, writeSettings } from "../settings/src/store.ts"
@@ -30,8 +30,16 @@ const built = (dir: string): Awaited<ReturnType<UiHosting>> => ({
     const file = normalize(join(dir, path))
 
     if (!file.startsWith(dir + sep) || !existsSync(file)) return next()
-    res.writeHead(200, { "content-type": MIME_TYPES[extname(file)] ?? "application/octet-stream", "cache-control": "public, max-age=31536000, immutable" })
-    res.end(readFileSync(file))
+
+    const gzipped = /\bgzip\b/.test(String(req.headers?.["accept-encoding"] ?? "")) && existsSync(file + GZIPPED)
+
+    res.writeHead(200, {
+      "content-type": MIME_TYPES[extname(file)] ?? "application/octet-stream",
+      "cache-control": "public, max-age=31536000, immutable",
+      vary: "accept-encoding",
+      ...(gzipped && { "content-encoding": "gzip" }),
+    })
+    res.end(readFileSync(gzipped ? file + GZIPPED : file))
   },
   close: async () => {},
 })

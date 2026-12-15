@@ -61,7 +61,6 @@ import {
 } from "../src/tree.ts"
 import { BoardStateProvider, ViewTree, WidgetErrorBoundary, WidgetStateProvider } from "./view-tree.tsx"
 import { WidgetScrollSurface } from "./widget-scroll.tsx"
-import "./styles.css"
 
 export type CanvasCamera = { tx: number; ty: number; zoom: number }
 export type LinkTargetInfo = { label: string }

@@ -3,7 +3,18 @@
 // sidebar side, color mode, zoom) over the live iframe.
 // Right island: two-tab inspector — Overview (DOM `data-baba-layout` X-Ray, mounted `useInspector()` ports, live route
 // map, live handles & facts) and Checks (live `story()` narrative and scenario tree).
-import { useCallback, useContext, useEffect, useMemo, useRef, useState, type MouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react"
+import {
+  Suspense,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type MouseEvent,
+  type PointerEvent as ReactPointerEvent,
+  type ReactNode,
+} from "react"
 import {
   CheckCircle2Icon,
   CrosshairIcon,
@@ -25,12 +36,19 @@ import {
   ZoomInIcon,
 } from "lucide-react"
 import type { SupervisedStatus } from "../../core/runtime/supervisor.ts"
-import { Badge, Button, cn, Header, Sidebar, usePref, type InspectorRect, type InspectorSnapshot } from "../../kit/index.ts"
+// The kit by its files, not its index: a page split into parts keeps in its first part every file its index names.
+import { cn } from "../../kit/cn.ts"
+import { Badge } from "../../kit/components/badge.tsx"
+import { Button } from "../../kit/components/button.tsx"
+import type { InspectorRect, InspectorSnapshot } from "../../kit/inspector.ts"
+import { Header } from "../../kit/layouts/bars.tsx"
+import { Sidebar } from "../../kit/layouts/sidebar.tsx"
+import { usePref } from "../../kit/prefs.ts"
 import { BRIDGE_VERSION, type ParentMessage } from "../../ui/bridge.ts"
 import { ChangesContext, useConventions } from "../../ui/tab.tsx"
 import type { SurfaceChecks } from "../src/checks.ts"
 import { ChecksPanel, InspectorCard } from "./edit-panels.tsx"
-import { Promptware } from "./promptware.tsx"
+import { later } from "./later.ts"
 import {
   deriveLayoutFormula,
   extractHandles,
@@ -41,6 +59,15 @@ import {
   type LayoutLevel,
   type LayoutNode,
 } from "./layout-xray.ts"
+
+// The skill's text is drawn with a Markdown renderer, loaded once Edit Mode first opens, so Promptware shows at once.
+const promptware = later(() => import("./promptware.tsx"))
+
+function Promptware({ surface }: { surface: string }) {
+  const { Promptware: Page } = promptware.use()
+
+  return <Page surface={surface} />
+}
 
 export type PreviewOverrides = { mode?: "light" | "dark"; side?: "left" | "right" }
 
@@ -144,6 +171,9 @@ export function EditModeShell({
   }, [address, panelTab])
 
   useEffect(() => setChecks(undefined), [surface])
+  useEffect(() => {
+    if (editing) promptware.load()
+  }, [editing])
 
   const effectiveSide = sideOverride ?? conventions.side
   const toolkitOpen = narrowPane ? narrowDrawerOpen : toolkitOpenPref !== "0"
@@ -658,7 +688,9 @@ export function EditModeShell({
           {/* The skill's text over the stage: the page stays mounted beneath it, so turning back to UI loses nothing. */}
           {editing && stage === "promptware" && (
             <div className="absolute inset-0 z-40 flex min-h-0 overflow-hidden rounded-md border border-border/80 bg-background shadow-xs">
-              <Promptware surface={surface} />
+              <Suspense>
+                <Promptware surface={surface} />
+              </Suspense>
             </div>
           )}
           <div

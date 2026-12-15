@@ -117,6 +117,14 @@ const fullPath = (prefix: string, path: string) => {
   return prefix === "" ? path : prefix + (path === "/" ? "" : path)
 }
 
+/**
+ * What a surface's own process served its page with, at the surface's own paths, as the door names them below `prefix`:
+ * the page reads its views through the door, and its cache is seeded where it will look.
+ */
+export function servedBelow(prefix: string, served: Record<string, unknown>): Record<string, unknown> {
+  return Object.fromEntries(Object.entries(served).map(([at, view]) => [fullPath(prefix, at), view]))
+}
+
 /** A tab's cache of its views, read below `prefix`, seeded with what the page was served at its paths. */
 export function tabCache(prefix: string, served: Record<string, unknown> = {}): LiveCache {
   const cache = liveCache(async (path) => (prefix ? own(await readDoor(fullPath(prefix, path)), prefix) : await readDoor(fullPath("", path))))
