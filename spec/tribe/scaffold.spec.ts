@@ -41,7 +41,7 @@ const stubSurface = (title: string, description: string): AnySurface => {
 
 describe("skill surface scaffolding & open_path", () => {
   it("validates kebab-case names and scaffolds a minimal skill + surface package", () => {
-    expect(validateSurfaceName("tabs")).toBeDefined()
+    expect(validateSurfaceName("members")).toBeDefined()
     expect(validateSurfaceName("Bad Name")).toBeDefined()
     expect(validateSurfaceName("month-close")).toBeUndefined()
 
@@ -66,7 +66,7 @@ describe("skill surface scaffolding & open_path", () => {
     expect(pkg.baba.icon).toBe("box")
   })
 
-  it("mounts ad-hoc surface directories via open_path and enforces singleton tabs", async () => {
+  it("mounts ad-hoc surface directories via open_path and gives each surface one tab", async () => {
     const adhoc = join(makeDir("baba-adhoc-"), "triage-tool")
 
     mkdirSync(join(adhoc, "surface/src"), { recursive: true })
@@ -78,7 +78,6 @@ describe("skill surface scaffolding & open_path", () => {
         { ext: stubSurface("Ext", "External tool") },
         {
           title: "Studio",
-          singleton: ["ext"],
           lifecycle: {
             mount(targetPath) {
               if (!existsSync(targetPath)) throw new Error(`not found: ${targetPath}`)
@@ -92,7 +91,7 @@ describe("skill surface scaffolding & open_path", () => {
     )
 
     try {
-      // Opening a singleton surface twice focuses the existing tab rather than creating a duplicate.
+      // Opening a surface twice focuses the existing tab rather than creating a duplicate.
       expect(await r.call("/", "open", { surface: "ext" }, "agent")).toMatchObject({
         outcome: "written",
         view: { tabs: [{ at: "/ext", surface: "ext" }] },

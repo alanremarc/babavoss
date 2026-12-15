@@ -6,19 +6,19 @@ const asked = (r: Partial<Request>): Request => ({ method: "GET", path: "/", ope
 
 it("classifies each request where it enters: the agent's word by what it reads or calls, the page by what it does", () => {
   expect(signalOf(asked({ plain: true, open: true }))).toBe("opened")
-  expect(signalOf(asked({ plain: true, path: "/tabs/1" }))).toBe("agent")
+  expect(signalOf(asked({ plain: true, path: "/notes" }))).toBe("agent")
   expect(signalOf(asked({ plain: true, path: "/_/wait" }))).toBe("agent")
-  expect(signalOf(asked({ method: "POST", path: "/tabs/1" }))).toBe("person")
+  expect(signalOf(asked({ method: "POST", path: "/notes" }))).toBe("person")
   expect(signalOf(asked({ method: "POST", path: "/_s/canvas/" }))).toBe("person")
   expect(signalOf(asked({ method: "PATCH", path: "/_/settings.json" }))).toBe("person")
   expect(signalOf(asked({ method: "POST", path: "/_/checks/canvas" }))).toBe("person")
-  expect(signalOf(asked({ agent: true, path: "/tabs/1" }))).toBe("agent")
+  expect(signalOf(asked({ agent: true, path: "/notes" }))).toBe("agent")
   for (const watching of [
     asked({ stream: true }),
     asked({ html: true }),
     asked({ path: "/_/settings.json" }),
     asked({ path: "/_s/canvas/" }),
-    asked({ path: "/tabs/1" }),
+    asked({ path: "/notes" }),
     asked({ probe: true, agent: true }),
   ])
     expect(signalOf(watching)).toBe("watching")

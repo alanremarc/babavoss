@@ -16,7 +16,7 @@ export type CallOptions = {
 }
 
 export type TabContext = {
-  /** /NAME or /tabs/N */
+  /** /NAME */
   address: string
   surface: string
   route: string

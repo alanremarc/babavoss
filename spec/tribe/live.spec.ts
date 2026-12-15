@@ -19,12 +19,10 @@ const settled = () => new Promise((done) => setTimeout(done, 0))
 describe("the page's boot", () => {
   it("names the shell and a tab's views at its / and its route, for the page's path", () => {
     expect(bootPaths("/")).toEqual(["/"])
-    expect(bootPaths("/tabs")).toEqual(["/"])
+    expect(bootPaths("/tabs")).toEqual(["/", "/tabs"])
     expect(bootPaths("/author")).toEqual(["/", "/author"])
     expect(bootPaths("/author/tree")).toEqual(["/", "/author", "/author/tree"])
     expect(bootPaths("/queue/issues/40")).toEqual(["/", "/queue", "/queue/issues/40"])
-    expect(bootPaths("/tabs/3")).toEqual(["/", "/tabs/3"])
-    expect(bootPaths("/tabs/3/issues/40")).toEqual(["/", "/tabs/3", "/tabs/3/issues/40"])
   })
 
   it("reads the island back, and nothing where there is none or it does not read", () => {
@@ -124,11 +122,11 @@ describe("a tab's cache of views", () => {
   it("is one per tab, made as first asked for and dropped as the tab closes", () => {
     let made = 0
     const caches = cachesBy(() => (made++, liveCache(async () => ({}))))
-    const first = caches.of("/tabs/1")
+    const first = caches.of("/notes")
 
-    expect([caches.of("/tabs/1") === first, made]).toEqual([true, 1])
-    caches.keep(["/tabs/2"])
-    expect(caches.of("/tabs/1") === first).toBe(false)
+    expect([caches.of("/notes") === first, made]).toEqual([true, 1])
+    caches.keep(["/queue"])
+    expect(caches.of("/notes") === first).toBe(false)
   })
 })
 

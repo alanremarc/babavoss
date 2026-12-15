@@ -1,55 +1,6 @@
-// Pure helpers for the side rail: tab ordering (open order, then the person's saved order), dragging, close successor, cycling, arrow navigation, and status marks.
+// Pure helpers for the side rail: close successor, cycling, arrow navigation, and status marks.
 
-/** Tabs in open order, oldest to newest, top to bottom. */
-export function openOrder<T extends { n: number }>(tabs: readonly T[]): T[] {
-  return [...tabs].sort((a, b) => a.n - b.n)
-}
-
-/** The saved tab order read from its preference: a JSON list of tab addresses; anything else reads as empty. */
-export function savedOrder(raw: string): string[] {
-  try {
-    const list: unknown = JSON.parse(raw)
-
-    return Array.isArray(list) ? list.filter((item): item is string => typeof item === "string") : []
-  } catch {
-    return []
-  }
-}
-
-/** Tabs (given in open order) with those whose address is saved first, in the saved order, and the rest after in open order. */
-export function arranged<T extends { at: string }>(tabs: readonly T[], saved: readonly string[]): T[] {
-  const first = saved.flatMap((at) => tabs.filter((tab) => tab.at === at).slice(0, 1))
-
-  return [...first, ...tabs.filter((tab) => !first.includes(tab))]
-}
-
-/** The order with `id` put at index `to` (clamped to the ends); unchanged where `id` is not in it. */
-export function moved(order: readonly string[], id: string, to: number): string[] {
-  if (!order.includes(id)) return [...order]
-
-  const rest = order.filter((item) => item !== id)
-
-  rest.splice(Math.max(0, Math.min(to, rest.length)), 0, id)
-
-  return rest
-}
-
-/** What a drag shows: the dragged tab follows the pointer held to the span it may travel, the others shift to make room, and `to` is where it would land. */
-export function dragged(rects: readonly { top: number; bottom: number }[], from: number, travel: number, span: { top: number; bottom: number }) {
-  const own = rects[from]!
-  const height = own.bottom - own.top
-  const gap = rects[from + 1] ? rects[from + 1]!.top - own.bottom : rects[from - 1] ? own.top - rects[from - 1]!.bottom : 0
-  const dy = Math.max(span.top - own.top, Math.min(span.bottom - own.bottom, travel))
-  const [top, bottom] = [own.top + dy, own.bottom + dy]
-  const shifts = rects.map((rect, i) =>
-    i === from ? dy : i > from && bottom > (rect.top + rect.bottom) / 2 ? -(height + gap) : i < from && top < (rect.top + rect.bottom) / 2 ? height + gap : 0
-  )
-  const to = shifts.reduce((at, shift, i) => (i === from ? at : shift < 0 ? at + 1 : shift > 0 ? at - 1 : at), from)
-
-  return { shifts, to }
-}
-
-/** Where focus lands when the tab at `at` closes: the next tab below, else the one above, else undefined. */
+/** Where focus lands when the open tab at `at` closes: the next open tab below, else the one above, else undefined. */
 export function successor<T extends { at: string }>(ordered: readonly T[], at: string): string | undefined {
   const i = ordered.findIndex((tab) => tab.at === at)
 

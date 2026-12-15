@@ -37,7 +37,7 @@ const counter = surface<Model, never, never>({
 })
 
 const temp = () => mkdtempSync(join(tmpdir(), "keep-"))
-const start = (dir: string) => run(shell({ counter }), shellKeep(dir))
+const start = (dir: string) => run(shell({ counter, tally: counter }), shellKeep(dir))
 const mode = (path: string) => statSync(path).mode & 0o777
 const read = (path: string) => readFileSync(path, "utf8")
 
@@ -47,9 +47,9 @@ describe("the shell's state on disk", () => {
     const r = start(dir)
 
     await r.call("/", "open", { surface: "counter" }, "agent")
-    await r.call("/", "open", { surface: "counter" }, "person")
-    await r.call("/tabs/1", "bump", { by: 2 }, "agent")
-    await r.call("/tabs/2", "write", { note: "hello" }, "person")
+    await r.call("/", "open", { surface: "tally" }, "person")
+    await r.call("/counter", "bump", { by: 2 }, "agent")
+    await r.call("/tally", "write", { note: "hello" }, "person")
 
     expect(readdirSync(dir).sort()).toEqual(["shell.json", "tabs"])
     expect(readdirSync(join(dir, "tabs")).sort()).toEqual(["1", "2"])
@@ -59,8 +59,8 @@ describe("the shell's state on disk", () => {
     const own = JSON.parse(read(join(dir, "shell.json")))
 
     expect(own.tabs).toEqual([
-      { n: 1, surface: "counter", named: true, acked: true, opened: expect.any(Number) },
-      { n: 2, surface: "counter", opened: expect.any(Number) },
+      { n: 1, surface: "counter", acked: true, opened: expect.any(Number) },
+      { n: 2, surface: "tally", opened: expect.any(Number) },
     ])
     for (const path of ["tabs", "tabs/1"]) expect([path, mode(join(dir, path))]).toEqual([path, 0o700])
     for (const path of ["shell.json", "tabs/1/state.json"]) expect([path, mode(join(dir, path))]).toEqual([path, 0o600])
@@ -71,13 +71,13 @@ describe("the shell's state on disk", () => {
     const r = start(dir)
 
     await r.call("/", "open", { surface: "counter" }, "agent")
-    await r.call("/", "open", { surface: "counter" }, "agent")
+    await r.call("/", "open", { surface: "tally" }, "agent")
 
     const before = (path: string) => statSync(join(dir, path)).mtimeMs
     const times = { shell: before("shell.json"), other: before("tabs/2/state.json") }
 
     await Bun.sleep(20)
-    await r.call("/tabs/1", "bump", { by: 1 }, "agent")
+    await r.call("/counter", "bump", { by: 1 }, "agent")
 
     expect(before("shell.json")).toBe(times.shell)
     expect(before("tabs/2/state.json")).toBe(times.other)
@@ -88,9 +88,9 @@ describe("the shell's state on disk", () => {
     const r = start(dir)
 
     await r.call("/", "open", { surface: "counter" }, "agent")
-    await r.call("/", "open", { surface: "counter" }, "agent")
-    await r.call("/tabs/1", "bump", { by: 3 }, "agent")
-    await r.call("/tabs/2", "write", { note: "kept" }, "person")
+    await r.call("/", "open", { surface: "tally" }, "agent")
+    await r.call("/counter", "bump", { by: 3 }, "agent")
+    await r.call("/tally", "write", { note: "kept" }, "person")
     await r.call("/", "close", { n: 1 }, "person")
     expect(existsSync(join(dir, "tabs/1"))).toBe(false)
     await r.stop()

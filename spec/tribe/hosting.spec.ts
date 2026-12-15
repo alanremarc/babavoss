@@ -53,7 +53,7 @@ describe("a built page", () => {
       return sent
     }
 
-    expect(await hosted.page("/tabs/1")).toContain("/_/assets/root.js")
+    expect(await hosted.page("/notes")).toContain("/_/assets/root.js")
     expect(get("/_/assets/root.js")).toEqual({ status: 200, type: "text/javascript", body: "export {}" })
     expect(get("/_/assets/missing.js")).toEqual({ passed: true })
     expect(get("/_/../secret.txt")).toEqual({ passed: true })

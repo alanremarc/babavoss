@@ -166,7 +166,8 @@ it("tracks per-tab generations: unlocked calls prepend recent person diffs, opti
   const { request } = await started()
 
   expect(await request("/?open")).toContain("actions: bv tabs / ACTION name=value…\n  open surface=NAME   open a surface tab (or focus and acknowledge it if already open)")
-  expect((await request("/", { handle: "open", args: { surface: "counter" } })).split("\n").slice(0, 7)).toEqual([
+  expect((await request("/", { handle: "open", args: { surface: "counter" } })).split("\n").slice(0, 8)).toEqual([
+    '+ pointed: "/counter"',
     '+ /counter "Counter" (tab 1, gen 1)',
     "n: 0",
     'note: ""',
@@ -176,13 +177,13 @@ it("tracks per-tab generations: unlocked calls prepend recent person diffs, opti
     "  grow   add six, by a command",
   ])
   // Unlocked agent write (no --gen) succeeds immediately and advances generation.
-  expect(await request("/tabs/1", { handle: "bump", args: { by: "2" } })).toBe("n: 0 → 2\ngen: 2")
+  expect(await request("/counter", { handle: "bump", args: { by: "2" } })).toBe("n: 0 → 2\ngen: 2")
 
   // Person writes freely without headers, bumping gen to 3.
-  expect(JSON.parse(await request("/tabs/1", { handle: "note", args: { text: "mine" } }, true))).toMatchObject({ outcome: "written", view: { note: "mine" } })
+  expect(JSON.parse(await request("/counter", { handle: "note", args: { text: "mine" } }, true))).toMatchObject({ outcome: "written", view: { note: "mine" } })
 
   // Unlocked agent write succeeds and prepends the person's net diff in one turn (advancing to gen 4).
-  const piggybacked = await request("/tabs/1", { handle: "bump", args: { by: "1" } })
+  const piggybacked = await request("/counter", { handle: "bump", args: { by: "1" } })
 
   expect(piggybacked).toContain("changed by the person:")
   expect(piggybacked).toContain('note: "" → "mine"')
@@ -193,8 +194,8 @@ it("tracks per-tab generations: unlocked calls prepend recent person diffs, opti
   expect(await request("/")).not.toContain("changed by")
 
   // Person edits again (gen 5); agent write WITH stale --gen 4 is refused with diff, refreshed view, and current gen 5.
-  expect(JSON.parse(await request("/tabs/1", { handle: "note", args: { text: "v2" } }, true))).toMatchObject({ outcome: "written", view: { note: "v2" } })
-  const stale = await request("/tabs/1", { handle: "bump", args: { by: "1" }, gen: 4 })
+  expect(JSON.parse(await request("/counter", { handle: "note", args: { text: "v2" } }, true))).toMatchObject({ outcome: "written", view: { note: "v2" } })
+  const stale = await request("/counter", { handle: "bump", args: { by: "1" }, gen: 4 })
 
   expect(stale).toContain("changed by the person:")
   expect(stale).toContain('note: "mine" → "v2"')
@@ -202,7 +203,7 @@ it("tracks per-tab generations: unlocked calls prepend recent person diffs, opti
   expect(stale).toContain("refused: stale generation for /counter (passed 4, current is 5)")
 
   // Retrying with matching gen: 5 succeeds and advances to gen: 6.
-  expect(await request("/tabs/1", { handle: "bump", args: { by: "1" }, gen: 5 })).toBe("n: 3 → 4\ngen: 6")
+  expect(await request("/counter", { handle: "bump", args: { by: "1" }, gen: 5 })).toBe("n: 3 → 4\ngen: 6")
 })
 
 it("isolates generations per tab so edits on one tab do not invalidate another tab's gen", async () => {
@@ -222,21 +223,18 @@ it("isolates generations per tab so edits on one tab do not invalidate another t
   expect(await request("/board", { handle: "add", args: { title: "second" }, gen: 2 })).toContain("gen: 3")
 })
 
-it("reaches a tab by its surface's name, and answers a path into a closed tab with where its surface is now", async () => {
+it("reaches a tab by its surface's name, and answers a path into a closed tab with how to open it again", async () => {
   const { request } = await started()
 
   await request("/?open")
   await request("/", { handle: "open", args: { surface: "counter" } })
   await request("/counter", { handle: "bump", args: { by: "2" }, gen: 1 })
   await request("/", { handle: "close", args: { n: 1 } }, true)
-  expect(await request("/tabs/1", { handle: "bump", args: { by: "1" }, gen: 2 })).toStartWith(
-    "refused: /tabs/1, the counter tab 1, was closed by the person: open one with open surface=counter at /, and it is at /counter"
+  expect(await request("/counter", { handle: "bump", args: { by: "1" }, gen: 2 })).toStartWith(
+    "refused: /counter was closed by the person: open it with open surface=counter at /"
   )
-  expect(await request("/counter")).toBe("/counter, the counter tab 1, was closed by the person: open one with open surface=counter at /, and it is at /counter")
+  expect(await request("/counter")).toBe("/counter was closed by the person: open it with open surface=counter at /")
   await request("/", { handle: "open", args: { surface: "counter" } }, true)
-  expect(await request("/tabs/1", { handle: "bump", args: { by: "1" }, gen: 1 })).toStartWith(
-    "refused: /tabs/1, the counter tab 1, was closed by the person; counter is now at /counter (tab 2)"
-  )
   expect(await request("/counter", { handle: "bump", args: { by: "1" }, gen: 1 })).toStartWith("n: 0 → 1")
 })
 
@@ -248,7 +246,7 @@ it("ends a wait on a surface command's state change", async () => {
 
   const from = Date.now()
 
-  await request("/tabs/1", { handle: "grow", args: {}, gen: 1 })
+  await request("/counter", { handle: "grow", args: {}, gen: 1 })
   expect(await request("/_/wait?seconds=5")).toContain("n: 0 → 6")
   expect(Date.now() - from).toBeLessThan(4000)
 })
@@ -258,13 +256,13 @@ it("tells nothing of quiet actions on the page and does not bump generation for 
 
   await request("/?open")
   await request("/", { handle: "open", args: { surface: "board" } })
-  await request("/tabs/1", { handle: "add", args: { title: "one" } }, true)
+  await request("/board", { handle: "add", args: { title: "one" } }, true)
   await request("/_/wait?seconds=0")
   // Quiet action must not emit a diff or bump gen (still 2).
-  await request("/tabs/1", { handle: "mark", args: { n: 1 } }, true)
+  await request("/board", { handle: "mark", args: { n: 1 } }, true)
   expect(await request("/_/wait?seconds=0")).toBe("nothing changed")
-  expect(JSON.parse(await request("/tabs/1", undefined, true))).toMatchObject({ marked: [1] })
-  expect(await request("/tabs/1", { handle: "add", args: { title: "two" }, gen: 2 })).toContain("gen: 3")
+  expect(JSON.parse(await request("/board", undefined, true))).toMatchObject({ marked: [1] })
+  expect(await request("/board", { handle: "add", args: { title: "two" }, gen: 2 })).toContain("gen: 3")
 })
 
 it("keeps detail out of the present at /, counted in one line with where to read it, and tells it whole at the tab's path and to the page", async () => {
@@ -272,22 +270,22 @@ it("keeps detail out of the present at /, counted in one line with where to read
 
   await request("/?open")
   await request("/", { handle: "open", args: { surface: "board" } })
-  await request("/tabs/1", { handle: "add", args: { title: "one" }, gen: 1 })
-  await request("/tabs/1", { handle: "add", args: { title: "two" }, gen: 2 })
-  await request("/tabs/1/items/1", { handle: "finish", args: {}, gen: 3 })
-  await request("/tabs/1/items/1", { handle: "review", args: {}, gen: 4 })
+  await request("/board", { handle: "add", args: { title: "one" }, gen: 1 })
+  await request("/board", { handle: "add", args: { title: "two" }, gen: 2 })
+  await request("/board/items/1", { handle: "finish", args: {}, gen: 3 })
+  await request("/board/items/1", { handle: "review", args: {}, gen: 4 })
 
   const present = await request("/")
 
   expect(present).toContain('items: at\tn\ttitle\tdone\n"/board/items/2"\t2\t"two"\tfalse\n')
   expect(present).toContain("+1 more in items, tokens in detail; read /board")
   expect(present).not.toContain('"one"')
-  expect(await request("/tabs/1")).toContain('"/board/items/1"\t1\t"one"\ttrue')
-  expect(await request("/tabs/1")).toContain("tokens: 10")
-  expect(JSON.parse(await request("/tabs/1", undefined, true))).toMatchObject({ tokens: 10, items: [{ n: 1, title: "one" }, { n: 2 }] })
+  expect(await request("/board")).toContain('"/board/items/1"\t1\t"one"\ttrue')
+  expect(await request("/board")).toContain("tokens: 10")
+  expect(JSON.parse(await request("/board", undefined, true))).toMatchObject({ tokens: 10, items: [{ n: 1, title: "one" }, { n: 2 }] })
   expect(JSON.parse(await request("/", undefined, true)).tabs[0].facts).toMatchObject({ tokens: 10, items: [{ n: 1, title: "one" }, { n: 2 }] })
-  await request("/tabs/1", { handle: "reset", args: {} }, true)
-  await request("/tabs/1", { handle: "add", args: { title: "three" } }, true)
+  await request("/board", { handle: "reset", args: {} }, true)
+  await request("/board", { handle: "add", args: { title: "three" } }, true)
   const pulled = await request("/_/wait?seconds=0")
 
   expect(pulled).toContain('+ /board/items/3: n 3, title "three", done false')
@@ -325,20 +323,19 @@ it("answers a call by its outcome alone and reads one fact of a view by its path
   const { request } = await started()
 
   await request("/?open")
-  expect(await request("/", { handle: "open", args: { surface: "board" } })).toStartWith('+ /board "Board" (tab 1, gen 1)\nitems: []')
-  await request("/tabs/1", { handle: "add", args: { title: "one" }, gen: 1 })
+  expect(await request("/", { handle: "open", args: { surface: "board" } })).toStartWith('+ pointed: "/board"\n+ /board "Board" (tab 1, gen 1)\nitems: []')
+  await request("/board", { handle: "add", args: { title: "one" }, gen: 1 })
   expect(await request("/board/items/1", { handle: "finish", args: {}, gen: 2 })).toStartWith("done: false → true\n+ action review\n- action finish")
-  expect(await request("/tabs/1/marked")).toBe("gen: 3\nmarked: []")
+  expect(await request("/board/marked")).toBe("gen: 3\nmarked: []")
   expect(await request("/board/items/1/title")).toBe('gen: 3\ntitle: "one"')
-  expect(await request("/tabs/1/nothing")).toStartWith("nothing at /tabs/1/nothing")
+  expect(await request("/board/nothing")).toStartWith("nothing at /board/nothing")
 })
 
 it("tells nothing of what no one did: pointed cleared on restart is no change", async () => {
   const first = await started()
 
   await first.request("/?open")
-  await first.request("/", { handle: "open", args: { surface: "counter" } })
-  expect(await first.request("/", { handle: "show", args: { at: "/tabs/1" } })).toBe('+ pointed: "/counter"')
+  expect(await first.request("/", { handle: "open", args: { surface: "counter" } })).toStartWith('+ pointed: "/counter"')
   await first.request("/_/wait?seconds=0")
   await first.runtime.close()
 

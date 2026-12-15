@@ -1,7 +1,7 @@
-// The shell page: renders the rail on the side the person sets (open tabs, then the members' faces and what waits on the
-// person), hosts each open skill surface inside a warm same-origin iframe, multiplexes the single Shell SSE stream
+// The shell page: renders the rail on the side the person sets (every surface, open or not, then the members' faces and
+// what waits on the person), hosts each open skill surface inside a warm same-origin iframe, multiplexes the single Shell SSE stream
 // (targeted by surface when known) to iframes over postMessage, handles shell-level toasts, confirmations, Settings,
-// Edit Mode, and agent `show` pointing, shows a calm waiting desktop when no tabs are open yet, and the members page at
+// Edit Mode, and agent `show` pointing, shows a calm waiting page when no tab is open, and the members page at
 // /members.
 import { startTransition, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react"
 import type { Handle, View } from "../../core/index.ts"
@@ -10,7 +10,6 @@ import { isPerson } from "../../core/session.ts"
 import { cn } from "../../kit/cn.ts"
 import { TooltipProvider } from "../../kit/components/tooltip.tsx"
 import type { InspectorSnapshot } from "../../kit/inspector.ts"
-import { usePref } from "../../kit/prefs.ts"
 import { useSettings } from "../../ui/appearance.ts"
 import { booted, servedAs } from "../../ui/boot.ts"
 import { call, changes, read, type Change } from "../../ui/client.ts"
@@ -21,7 +20,7 @@ import { dismissNotification, pushNotification, shouldToastNotice, type Notifica
 import { Notifications } from "../../ui/notifications.tsx"
 import { commandOf, mac, useShortcuts } from "../../ui/shortcuts.ts"
 import { ChangesContext, ConventionsContext, ServicesContext, type ShellServices } from "../../ui/tab.tsx"
-import { SettingsModal } from "../settings/ui/modal.tsx"
+import { SettingsPage } from "../settings/ui/page.tsx"
 import { Overlay, PointedAlert, RefusedAlert, StatusAlert, useAway, useSaid, type Connected } from "./connection.tsx"
 import { EditModeShell, type PreviewOverrides } from "./edit-mode.tsx"
 import { named, type SurfaceEntry } from "./home.ts"
@@ -34,8 +33,8 @@ import { MembersPage } from "./members.tsx"
 import { faces, heard, nextChange, prune, type Presence } from "./presence.ts"
 import { landed, LIFE, namesCall, type Risen } from "./rise.ts"
 import { controlsIn, frameOf, onceDrawn, risingAt, Risings, type Rising } from "./rising.tsx"
-import { arrival, HOME, MEMBERS, placeOf, pointedSince, typingIn, type Pointed } from "./pointing.ts"
-import { arranged, cycled, markOf, openOrder, savedOrder, standing, successor, type Mark } from "./rail.ts"
+import { arrival, HOME, MEMBERS, placeOf, SETTINGS, pointedSince, typingIn, type Pointed } from "./pointing.ts"
+import { cycled, markOf, standing, successor, type Mark } from "./rail.ts"
 import { Rail, tabId, type RailItem, type RailMember } from "./rail.tsx"
 import { addressOf } from "./sessions.ts"
 import { useSessions } from "./sessions.tsx"
@@ -53,7 +52,10 @@ type RootView = {
 type Tab = { row: Row; label: string; icon: ReactNode; mark?: Mark; why: string[]; fresh: boolean }
 
 const parse = () => placeOf(location.pathname)
-const urlOf = (key: string, route = "/") => (key === HOME ? "/" : (key === MEMBERS ? "/members" : key) + (route === "/" ? "" : route))
+const urlOf = (key: string, route = "/") =>
+  key === HOME ? "/" : key === SETTINGS ? "/settings" : (key === MEMBERS ? "/members" : key) + (route === "/" ? "" : route)
+/** The shell's own pages: home, the members page and the settings page, which are no surface's tab. */
+const own = (key: string) => key === HOME || key === MEMBERS || key === SETTINGS
 
 const editingStorageKey = () => {
   const session = typeof document !== "undefined" ? document.querySelector<HTMLMetaElement>('meta[name="babavoss:session"]')?.content : undefined
@@ -116,7 +118,6 @@ export function Shell() {
   const [tabInspectors, setTabInspectors] = useState<Record<number, InspectorSnapshot[]>>({})
   const [toasts, setToasts] = useState<NotificationItem[]>([])
   const [modals, setModals] = useState<ModalEntry[]>([])
-  const [settingsOpen, setSettingsOpen] = useState(false)
   const seq = useRef(1)
   const up = useRef(false)
 
@@ -264,19 +265,21 @@ export function Shell() {
   }, [])
 
   const rows = root?.tabs ?? []
-  // The tabs' order is the person's, kept for the project: tabs in the saved list first, the rest after in open order.
-  const [savedRaw, saveOrder] = usePref<string>("rail.order", "[]")
-  const saved = useMemo(() => savedOrder(savedRaw), [savedRaw])
-  const ordered = useMemo(() => arranged(openOrder(rows), saved), [rows, saved])
-  const reorder = useCallback((ids: string[]) => saveOrder(JSON.stringify([...ids, ...saved.filter((at) => !ids.includes(at))])), [saved, saveOrder])
+  // The rail's order is fixed, the surfaces' at /: the open tabs stand in it by their surface.
+  const ordered = useMemo(() => {
+    const names = (root?.surfaces ?? []).map((s) => s.name)
+    const rank = (row: Row) => (names.includes(row.surface) ? names.indexOf(row.surface) : names.length)
+
+    return [...rows].sort((a, b) => rank(a) - rank(b))
+  }, [root?.surfaces, rows])
   const openSet = useMemo(() => new Set(rows.map((r) => r.at)), [rows])
-  const active = at.key === HOME || at.key === MEMBERS ? at.key : openSet.has(at.key) ? at.key : (ordered[0]?.at ?? HOME)
+  const active = own(at.key) ? at.key : openSet.has(at.key) ? at.key : (ordered[0]?.at ?? HOME)
   const activeRef = useRef(active)
 
   activeRef.current = active
 
   useEffect(() => {
-    if (active === HOME || active === MEMBERS) return
+    if (own(active)) return
     setDrawn((prev) => (prev.has(active) ? prev : new Set(prev).add(active)))
     setUnread((prev) => {
       if (!prev.has(active)) return prev
@@ -525,7 +528,7 @@ export function Shell() {
     }
   }, [known, rows])
 
-  const order = useMemo(() => [...ordered.map((r) => r.at), HOME], [ordered])
+  const order = useMemo(() => ordered.map((r) => r.at), [ordered])
   const shortcutHandlers = useMemo(
     () => ({
       next: () => {
@@ -538,12 +541,11 @@ export function Shell() {
 
         if (prev) go(prev)
       },
-      home: () => go(HOME),
     }),
     [active, go, order]
   )
 
-  const modalBlocking = modals.length > 0 || settingsOpen
+  const modalBlocking = modals.length > 0
 
   useShortcuts(shortcutHandlers, modalBlocking)
 
@@ -589,21 +591,38 @@ export function Shell() {
     return () => clearTimeout(timer)
   }, [presence, drawnAt])
 
-  const railTabs: RailItem[] = tabs.map((t) => ({
-    id: t.row.at,
-    label: t.label,
-    icon: t.icon,
-    ...(t.mark && { mark: t.mark }),
-    why: t.why,
-    fresh: t.fresh,
-    unread: unread.has(t.row.at),
-    ...(t.row.unacknowledged && { unacknowledged: true }),
-    editing: editingTabs.has(t.row.n),
-    toggleEdit: () => toggleEdit(t.row.n, t.row.at),
-    reload: () => void restartSurface(t.row.surface),
-    faces: faces(presence, t.row.at, drawnAt),
-    ...(t.row.close && { close: () => void closeTab(t.row) }),
-  }))
+  // Every surface on the rail, in the fixed order of /: an open one by its tab, one not open dimmed, opened by a click.
+  const railTabs: RailItem[] = (root?.surfaces ?? []).map((s) => {
+    const t = tabs.find((tab) => tab.row.surface === s.name)
+
+    if (!t) {
+      const broken = s.broken !== undefined
+
+      return {
+        id: `/${s.name}`,
+        label: named(s.name),
+        icon: iconOf(s.name),
+        unopened: true,
+        ...(broken && { mark: "broken" as const, why: [s.broken!] }),
+      }
+    }
+
+    return {
+      id: t.row.at,
+      label: t.label,
+      icon: t.icon,
+      ...(t.mark && { mark: t.mark }),
+      why: t.why,
+      fresh: t.fresh,
+      unread: unread.has(t.row.at),
+      ...(t.row.unacknowledged && { unacknowledged: true }),
+      editing: editingTabs.has(t.row.n),
+      toggleEdit: () => toggleEdit(t.row.n, t.row.at),
+      reload: () => void restartSurface(t.row.surface),
+      faces: faces(presence, t.row.at, drawnAt),
+      ...(t.row.close && { close: () => void closeTab(t.row) }),
+    }
+  })
 
   // What waits on the person leads the title, so the browser's own tab strip carries it while another chat is in front.
   const waits = roster ? waitingOn(roster.decisions) : 0
@@ -648,12 +667,10 @@ export function Shell() {
                   side={conventions.side}
                   members={railMembers}
                   tabs={railTabs}
-                  reorder={reorder}
-                  homeId={HOME}
                   active={active}
-                  select={(key) => go(key)}
-                  settingsOpen={settingsOpen}
-                  onOpenSettings={() => setSettingsOpen(true)}
+                  select={(key) => (openSet.has(key) ? go(key) : void openSurface(key.slice(1)))}
+                  settingsActive={active === SETTINGS}
+                  onOpenSettings={() => go(SETTINGS)}
                 />
                 <main className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
                   <LoadingLine active={showLoadingLine} />
@@ -679,30 +696,11 @@ export function Shell() {
                   <TabContent address={MEMBERS} hidden={active !== MEMBERS}>
                     <MembersPage view={roster} route={routes[MEMBERS] ?? "/"} live={active === MEMBERS} refuse={setError} />
                   </TabContent>
+                  <TabContent address={SETTINGS} hidden={active !== SETTINGS}>
+                    <SettingsPage live={active === SETTINGS} settings={settings} />
+                  </TabContent>
                   <TabContent address={HOME} hidden={active !== HOME}>
-                    <Desktop
-                      title={title}
-                      {...(root?.empty && { notice: root.empty })}
-                      surfaces={(root?.surfaces ?? []).map((s) => ({
-                        name: s.name,
-                        label: named(s.name),
-                        description: s.description ?? "",
-                        icon: iconOf(s.name),
-                        ...(s.broken !== undefined && { broken: s.broken }),
-                        ...(s.open && { open: () => void openSurface(s.name) }),
-                      }))}
-                      tabs={[...tabs].reverse().map((t) => ({
-                        at: t.row.at,
-                        surface: t.row.surface,
-                        label: t.label,
-                        icon: t.icon,
-                        ...(t.mark && { mark: t.mark }),
-                        ...(t.row.unacknowledged && { unacknowledged: true }),
-                        go: () => go(t.row.at),
-                      }))}
-                      autoFocus={active === HOME}
-                      foot={<Foot />}
-                    />
+                    <Desktop title={title} {...(root?.empty && { notice: root.empty })} foot={<Foot />} />
                   </TabContent>
                   {rows.map((row) => {
                     const sup = supervised[row.surface]
@@ -781,7 +779,6 @@ export function Shell() {
                 />
                 <ShellModals active={modals[0]} onResolve={(confirmed) => setModals((cur) => settleFrontModal(cur, confirmed))} />
                 <Risings faces={risings} still={conventions.motion === "reduced"} />
-                <SettingsModal open={settingsOpen} onOpenChange={setSettingsOpen} settings={settings} />
               </div>
             </Faces.Provider>
           </TooltipProvider>

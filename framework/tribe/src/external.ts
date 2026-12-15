@@ -31,7 +31,7 @@ const findTab = (root: View | undefined, path: string): { tab: TabRow; subPath: 
 
   if (!place) return undefined
   const tabs = tabsOf(root)
-  const tab = "n" in place ? tabs.find((t) => t.n === place.n) : tabs.find((t) => t.at === `/${place.name}`)
+  const tab = tabs.find((t) => t.at === `/${place.name}`)
 
   return tab ? { tab, subPath: place.path } : undefined
 }

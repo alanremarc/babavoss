@@ -324,7 +324,7 @@ export async function midTurn() {
     })
   const rows: { name: string; text: string }[] = []
   const agent = async (name: string, path: string, handle: string, args: Record<string, string> = {}) => {
-    const slot = path.split("/").slice(0, 3).join("/")
+    const slot = path.split("/").slice(0, 2).join("/")
     const current = Number((await send(slot)).headers.get("babavoss-gen") ?? "1")
 
     rows.push({ name: `call: ${name}`, text: await (await send(path, { handle, args, gen: current })).text() })
@@ -337,17 +337,17 @@ export async function midTurn() {
 
   await (await send("/", { handle: "open", args: { surface: "tasks" } }, false, true)).text()
   await (await send("/", { handle: "open", args: { surface: "notes" } }, false, true)).text()
-  await (await send("/tabs/1", { handle: "add", args: { title: "Write the parser" }, gen: 1 }, false, true)).text()
-  await (await send("/tabs/1", { handle: "add", args: { title: "Wire the parser in" }, gen: 2 }, false, true)).text()
+  await (await send("/tasks", { handle: "add", args: { title: "Write the parser" }, gen: 1 }, false, true)).text()
+  await (await send("/tasks", { handle: "add", args: { title: "Wire the parser in" }, gen: 2 }, false, true)).text()
   rows.push({ name: "open /", text: await (await send("/?open")).text() })
 
-  await agent("begin task 1", "/tabs/1/tasks/1", "begin")
+  await agent("begin task 1", "/tasks/tasks/1", "begin")
   await report()
-  await agent("add task 3", "/tabs/1", "add", { title: "Document the grammar" })
+  await agent("add task 3", "/tasks", "add", { title: "Document the grammar" })
   await report()
-  await agent("finish task 1", "/tabs/1/tasks/1", "finish")
-  await person("/tabs/2", "write", { text: "the grammar is in docs/grammar.md" })
-  await person("/tabs/2", "pin", { text: "stop after the parser" })
+  await agent("finish task 1", "/tasks/tasks/1", "finish")
+  await person("/notes", "write", { text: "the grammar is in docs/grammar.md" })
+  await person("/notes", "pin", { text: "stop after the parser" })
   rows.push({ name: "pull /", text: await (await send("/")).text() })
 
   for (const go of gates.splice(0)) go()

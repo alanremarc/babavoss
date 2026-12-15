@@ -27,8 +27,6 @@ describe("slotOf and isShellView", () => {
 
     expect(slotOf(shellView, "/")).toBeUndefined()
     expect(slotOf(shellView, "/activity")).toBeUndefined()
-    expect(slotOf(shellView, "/tabs/1")).toBe("/notes")
-    expect(slotOf(shellView, "/tabs/1/items/3")).toBe("/notes")
     expect(slotOf(shellView, "/notes")).toBe("/notes")
     expect(slotOf(shellView, "/notes/items/3")).toBe("/notes")
     expect(slotOf(shellView, "/tasks")).toBe("/tasks")
@@ -59,7 +57,7 @@ describe("generations", () => {
 
       expect(reloaded.current("/notes")).toBe(3)
       expect(reloaded.current("/tasks")).toBe(2)
-      expect(reloaded.current("/tabs/3")).toBe(1)
+      expect(reloaded.current("/files")).toBe(1)
 
       reloaded.prune(["/notes"])
       expect(reloaded.snapshot({ tabs: [{ n: 1, at: "/notes", surface: "notes", title: "Notes" }] })).toEqual({ "/notes": 3 })

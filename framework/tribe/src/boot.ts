@@ -5,7 +5,7 @@ import { addressed } from "./surface.ts"
 /** The paths whose views the page at `path` needs in its first frame: a tab's by the address the path names it by. */
 export function bootPaths(path: string): string[] {
   const tab = addressed(path)
-  const address = tab && ("n" in tab ? `/tabs/${tab.n}` : `/${tab.name}`)
+  const address = tab && `/${tab.name}`
 
   return ["/", ...(address ? [address, ...(tab.path !== "/" ? [address + tab.path] : [])] : [])]
 }

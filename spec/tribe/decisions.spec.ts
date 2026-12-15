@@ -196,7 +196,7 @@ it("keeps the decisions in decisions.json, which neither mail nor a tab write re
   expect(await Bun.file(join(dir, MEMBERS_FILE)).text()).not.toContain(RAISE.question)
   await Bun.sleep(20)
   await first.call("/members", "say", { to: "a", text: "Go." }, "agent:s")
-  await first.call("/tabs/1", "bump", {}, "agent:s")
+  await first.call("/counter", "bump", {}, "agent:s")
   await first.call("/members/a", "rest", { state: "done", on: "", note: "", heard: 1 }, "member:a")
   expect(statSync(join(dir, DECISIONS_FILE)).mtimeMs).toBe(was)
   await first.call(AT, "stand", { n: 1, option: 1, text: "keep it" }, "member:a")
@@ -207,7 +207,7 @@ it("keeps the decisions in decisions.json, which neither mail nor a tab write re
   const restored = statSync(join(dir, DECISIONS_FILE)).mtimeMs
 
   expect(again.read(AT, "person")).toMatchObject({ question: RAISE.question, options: [{ k: 1, exhibit: `html at ${AT}/exhibits/1`, stances: [{ by: "a", text: "keep it" }] }, { k: 2 }] })
-  await again.call("/tabs/1", "bump", {}, "agent:s")
+  await again.call("/counter", "bump", {}, "agent:s")
   expect(statSync(join(dir, DECISIONS_FILE)).mtimeMs).toBe(restored)
   await again.stop()
 

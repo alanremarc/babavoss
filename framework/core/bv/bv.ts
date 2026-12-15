@@ -505,21 +505,13 @@ export async function bv(argv: string[], selected?: string, command = "baba"): P
     if (program) {
       const given = handle === "-" ? readFileSync(0, "utf8") : handle!
       const gens = new Map<string, number>()
-      const aliases = new Map<string, string>()
-      const slotKey = (at: string) => {
+      // A tab's generation is kept by its address, /NAME, the first segment of any path in it.
+      const canonical = (at: string) => {
         const seg = at.split("/").filter(Boolean)
 
-        if (!seg.length) return "/"
-        if (seg[0] === "tabs" && seg[1]) return `/tabs/${seg[1]}`
-
-        return `/${seg[0]}`
+        return seg.length ? `/${seg[0]}` : "/"
       }
-      const canonical = (at: string) => {
-        const key = slotKey(at)
-
-        return aliases.get(key) ?? key
-      }
-      const rememberGen = (at: string, response: Response, payload?: unknown) => {
+      const rememberGen = (at: string, response: Response) => {
         const all = response.headers.get(GENS_HEADER)
 
         if (all) {
@@ -529,14 +521,6 @@ export async function bv(argv: string[], selected?: string, command = "baba"): P
             }
           } catch {}
         }
-        if (payload && typeof payload === "object" && !Array.isArray(payload) && Array.isArray((payload as { tabs?: unknown }).tabs)) {
-          for (const tab of (payload as { tabs: { at?: unknown; n?: unknown }[] }).tabs) {
-            if (tab && typeof tab === "object" && typeof tab.at === "string" && typeof tab.n === "number") {
-              aliases.set(`/tabs/${tab.n}`, tab.at)
-            }
-          }
-        }
-
         const one = response.headers.get(GEN_HEADER)
 
         if (one && /^\d+$/.test(one)) gens.set(canonical(at), Number(one))
@@ -552,7 +536,7 @@ export async function bv(argv: string[], selected?: string, command = "baba"): P
         const result = response.status === 404 ? undefined : await response.json()
 
         if (response.status === 404) await response.body?.cancel()
-        rememberGen(at, response, result)
+        rememberGen(at, response)
         announce()
 
         return result

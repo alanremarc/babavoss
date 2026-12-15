@@ -14,14 +14,14 @@ Pre-v1 releases install from GitHub (`bun add -g github:alanremarc/babavoss`), w
     ┌─ harness ────┴──────┐   ┌─ page ┴──────────────────────┐
     │        agent        │   │ shell ui (theme · toasts ·   │
     │  loads SKILL.md     │   │  modals · settings · rail ·  │
-    │                     │   │  launcher · edit mode)       │
+    │                     │   │  edit mode)                  │
     └──┬───────────▲──────┘   │  ├─ iframe: skill surface    │
        │ command   │ present  │  └─ iframe: skill surface    │
        │ actions   │ net diff └──┬───────────▲───────────────┘
     ┌──▼───────────┴─────────────▼───────────┴───────────────┐
     │ session tab server over Supervisor (one per session)   │
     │   ├─ supervisor ──► skill/surface process (baba: 1)    │
-    │   └─ supervisor ──► skill/surface process (singleton)  │
+    │   └─ supervisor ──► skill/surface process (one tab)    │
     └────────────────────────────────────────────────────────┘
 ```
 
@@ -105,7 +105,7 @@ ui         A surface's own page, built with the kit's 2-layer layouts, mounted i
    │  tab ── iframe ──► proxy ──► skill/surface process     │
    │  tab ── iframe ──► proxy ──► skill/surface process     │
    │                                                        │
-   │  members · launcher · edit mode · checks · settings    │
+   │  members · rail · edit mode · checks · settings        │
    │  toasts · modals · gen · addresses · theme · prefs     │
    └───────▲──────────┬──────────────────────┬──────────────┘
            │          │ present,             │ side rail,
@@ -119,7 +119,7 @@ ui         A surface's own page, built with the kit's 2-layer layouts, mounted i
 
 ```text
 tribe          The Direct Session Tab Server over `Supervisor`, with zero built-in surfaces: members, settings,
-               launcher, and per-tab Edit Mode live as Tribe's own features.
+               the rail, and per-tab Edit Mode live as Tribe's own features.
 members        Who works with root in the session, kept by Tribe for the session's life: each member's name,
                framing, model and task, how it stands (working, waiting on whom, done, stopped) and since when,
                its last note, and the mail between members. Root enlists, wakes and retires members at
@@ -136,8 +136,12 @@ presence       Who is acting, shown on the page and never kept: the face of whoe
                Root has a face as members do. The person's own actions and refused calls show none.
 discovery      Scans project skills (`.agents/skills/*/surface`, `.claude/skills/*/surface`) and machine-global
                skills (`~/.agents/skills/*/surface`, `~/.claude/skills/*/surface`), project overriding global.
-               `baba open <path>` also mounts any surface directory directly into the live session.
-supervisor     Launches each surface package lazily as a singleton in its own POSIX process group (running
+               `baba open <path>` also mounts any surface directory directly into the live session, listed with
+               the project's. `/` lists the surfaces in a fixed order: the project's first, then the global ones,
+               alphabetical within each. New skill surfaces are scaffolded via `baba new NAME [--global]`.
+tab            A surface open in the session: one a surface, never two, at `/NAME`. Opening it again, by anyone,
+               focuses that tab; closing it stops it, and opening it again starts it afresh.
+supervisor     Launches each surface package lazily, once, in its own POSIX process group (running
                `bun install` once if `node_modules` is missing), verifies its 1-line stdout JSON handshake
                (`baba: 1`) and `/_/health` token, streams SSE changes/notices, and tears down cleanly on close
                or sleep via stdin EOF + PGID signalling on both macOS and Linux.
@@ -145,26 +149,26 @@ proxy & iframe Reverse-proxies each surface's HTTP, SSE and UI under `/_s/NAME/`
                tab mounts its UI in a same-origin iframe with zero-flash theme injection and `babaBridge: 1`,
                receiving shell SSE updates multiplexed over postMessage.
 rail           A vertical strip on the side the person sets, beside each surface's own sidebar. At its top,
-               the open singleton tabs as icons, titled on hover, in the order the person drags them into, kept
-               per project, closed by middle-click or the right-click context menu (`Edit mode`, `Reload`,
-               `Close`), never by a button on the tab; status/unread dots, the faces of who acts on a tab, and
-               the trailing `+` launcher. At its foot, a face for each member, stacked up from root at the
-               bottom; root's face carries the count of decisions that wait on the person, and a face opens that
-               member's sheet on the members page. Below root, the Settings gear. Tabs opened by the person stay
-               visually marked with a subtle dashed outline (`unacknowledged: true` in `/`) until the agent runs
-               `baba open <name>`.
+               every surface as an icon, titled on hover, in the fixed order of `/`, open or not: one not open is
+               dimmed, and a click opens it; an open one is closed by middle-click or the right-click context
+               menu (`Edit mode`, `Reload`, `Close`), never by a button on it, and its icon dims again; it carries
+               status/unread dots and the faces of who acts on it. At its foot, a face for each member, stacked
+               up from root at the bottom; root's face carries the count of decisions that wait on the person,
+               and a face opens that member's sheet on the members page. Below root, the Settings gear, the rail's last item, which shows the settings page. A tab the
+               person opened stays visually marked with a subtle dashed outline (`unacknowledged: true` in `/`)
+               until the agent runs `baba open <name>`. `mod+k` and `mod+j` step through the open tabs. Where no
+               tab is shown, home, the page at `/`, says to pick a surface on the rail.
 edit mode      Per-tab shell workbench (persisted per tab in `sessionStorage`, zero iframe remount): shrinks
                the live surface into a left preview island (X-Ray, picker, viewport presets, sidebar side,
                color mode, zoom) beside a resizable right two-tab inspector:
                - Overview: DOM `data-baba-layout` X-Ray tree, mounted `useInspector()` controls/metrics,
                  live Route Map, and live handles & facts.
                - Checks: live behavioral `story()` narrative and scenario tree from `bun test`.
-settings       Compact shell-owned modal opened from the right-edge gear icon (`~/.baba/settings.json`),
+settings       The shell's own page at `/settings`, shown in the content area as the members page is (no surface:
+               no process, no discovery), reached from the gear, the rail's last item (`~/.baba/settings.json`),
                shared across sessions, projects and worktrees: Mode, Neutral/Absolutely/Ocean presets + 2D
-               OKLCH Dynamic theme pad (Wash moods & Surprise dice), Text size slider, Side (where the rail and each surface's sidebar dock), Motion.
-launcher       The trailing `+` on the rail (`mod+p`): searchable command palette listing discovered project
-               and global skill surfaces with their open/unacknowledged state. New skill surfaces are
-               scaffolded via `baba new NAME [--global]`.
+               OKLCH Dynamic theme pad (Wash moods & Surprise dice), Text size slider, Side (where the rail and
+               each surface's sidebar dock), Motion. `settings`, like `members`, is no surface's name.
 gen & diffs    Per-tab monotonic generation counter (persisted, bumped synchronously on every non-quiet write
                across any route, including proxied `POST /_s/<name>/*` browser edits; `quiet: true` writes are
                preserved and do not bump `gen`). Diff baselines are tracked per route—covering root views,

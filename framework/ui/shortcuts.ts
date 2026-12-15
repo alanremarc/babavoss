@@ -1,7 +1,7 @@
-// Shell keyboard shortcuts: fixed `mod+k` (next tab), `mod+j` (previous tab), and `mod+p` (launcher), yielding to text inputs.
+// Shell keyboard shortcuts: fixed `mod+k` (next open tab) and `mod+j` (previous open tab), yielding to text inputs.
 import { useEffect, useRef } from "react"
 
-export type CommandId = "next" | "previous" | "home"
+export type CommandId = "next" | "previous"
 
 export type KeyEventLike = {
   key: string
@@ -34,14 +34,13 @@ export function yields(focused: Focused | undefined): boolean {
   )
 }
 
-/** Matches a keyboard event to `next` (`mod+k`), `previous` (`mod+j`), or `home` (`mod+p`). */
+/** Matches a keyboard event to `next` (`mod+k`) or `previous` (`mod+j`). */
 export function commandOf(event: KeyEventLike, isMac = mac): CommandId | undefined {
   const mod = isMac ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey
 
   if (!mod || event.altKey || event.shiftKey) return undefined
   if (event.code === "KeyK" || event.key.toLowerCase() === "k") return "next"
   if (event.code === "KeyJ" || event.key.toLowerCase() === "j") return "previous"
-  if (event.code === "KeyP" || event.key.toLowerCase() === "p") return "home"
 
   return undefined
 }

@@ -1,5 +1,5 @@
 // End-to-end tests for the evergreen `baba` CLI: skill scaffolding (`baba new`), zero-config skill discovery,
-// isolated process supervision (`baba open <name>` & `baba open <path>`), singleton tabs, sub-route `--gen` CAS
+// isolated process supervision (`baba open <name>` & `baba open <path>`), one tab a surface, sub-route `--gen` CAS
 // across proxied browser edits, and a surface's code outside its package, changed, in both modes.
 import { spawnSync } from "node:child_process"
 import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
@@ -29,7 +29,7 @@ test("baba CLI validates arguments and scaffolds a skill with a passing spec", (
     expect(run(["-v"])).toMatchObject({ status: 0, out: `${VERSION}\n` })
     expect(run(["new", "Month Close"])).toMatchObject({ status: 2, err: expect.stringContaining("kebab-case") })
     expect(run(["new", "baba"])).toMatchObject({ status: 2, err: expect.stringContaining("not baba") })
-    expect(run(["new", "tabs"])).toMatchObject({ status: 2, err: expect.stringContaining("tabs") })
+    expect(run(["new", "members"])).toMatchObject({ status: 2, err: expect.stringContaining("members") })
 
     // Always writes `babavoss` dependency even when an ancestor has `node_modules/babavoss`.
     mkdirSync(join(repo, "node_modules/babavoss"), { recursive: true })
@@ -63,7 +63,7 @@ test("baba CLI validates arguments and scaffolds a skill with a passing spec", (
   }
 }, 60_000)
 
-test("skill-native workflow: baba open <name>, baba open <path>, singleton tabs, and sub-route --gen CAS on proxied UI edits", async () => {
+test("skill-native workflow: baba open <name>, baba open <path>, one tab a surface, and sub-route --gen CAS on proxied UI edits", async () => {
   const cleanRepo = realpathSync(mkdtempSync(join(tmpdir(), "baba-skill-repo-")))
   const isolatedHome = realpathSync(mkdtempSync(join(tmpdir(), "baba-skill-home-")))
   const adhocDir = realpathSync(mkdtempSync(join(tmpdir(), "baba-adhoc-skill-")))
@@ -152,7 +152,7 @@ export default surface<Model, { kind: "none" }, never>({
     expect(sup["brief-board"]?.state).toBe("ready")
     expect(sup["brief-board"]?.routes).toEqual(["/", "/detail"])
 
-    // Re-opening a skill surface focuses its existing singleton tab rather than creating a duplicate.
+    // Re-opening a skill surface focuses its one tab rather than creating a duplicate.
     const reopened = babaCmd(["open", "brief-board"])
 
     expect(reopened.status, reopened.stderr).toBe(0)

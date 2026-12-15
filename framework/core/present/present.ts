@@ -289,12 +289,8 @@ export function rebase(known: Json | undefined, was: Json | undefined, now: Json
 /** The root's open tabs, each by its path, its number and its heading; none where the view is not shaped as the shell's. */
 export const tabsIn = (view: Json | undefined): { at: string; n?: number; heading: string }[] =>
   (tabsOf(view) ?? []).map((t) => ({ at: t.at, ...(typeof t.n === "number" && { n: t.n }), heading: heading(t) }))
-/** The path of the open tab a path is in, by its address or its number; undefined where it is in none. */
-export const tabAt = (view: Json | undefined, path: string): string | undefined => {
-  const under = (at: string) => path === at || path.startsWith(`${at}/`)
-
-  return tabsOf(view)?.find((t) => under(t.at) || (typeof t.n === "number" && under(`/tabs/${t.n}`)))?.at
-}
+/** The path of the open tab a path is in; undefined where it is in none. */
+export const tabAt = (view: Json | undefined, path: string): string | undefined => tabsOf(view)?.find((t) => path === t.at || path.startsWith(`${t.at}/`))?.at
 
 /** Whether a tab stands at its surface's name, /NAME, which then says its surface. */
 const named = (tab: Tab) => typeof tab.surface === "string" && tab.at === `/${tab.surface}`

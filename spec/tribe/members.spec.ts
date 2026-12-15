@@ -219,7 +219,7 @@ it("keeps the members and their mail in members.json beside shell.json, which a 
   expect(kept).toMatchObject({ members: [{ name: "root" }, { name: "a", framing: SEAT.framing }], messages: [{ n: 1, to: "a", text: "Go." }] })
   expect(JSON.parse(await Bun.file(join(dir, SHELL_FILE)).text())).not.toHaveProperty("members")
   await Bun.sleep(20)
-  await first.call("/tabs/1", "bump", {}, "agent:s")
+  await first.call("/counter", "bump", {}, "agent:s")
   expect(statSync(join(dir, MEMBERS_FILE)).mtimeMs).toBe(was)
   await first.stop()
 

@@ -1,65 +1,17 @@
-// The side rail: open order, close successor, arrow/Home/End navigation, tab marks, and fixed shortcuts.
+// The side rail: close successor, arrow/Home/End navigation, tab marks, and fixed shortcuts.
 import { describe, expect, it } from "bun:test"
-import { arranged, cycled, dragged, markOf, moved, openOrder, savedOrder, standing, stepOf, successor } from "../../framework/tribe/ui/rail.ts"
+import { cycled, markOf, standing, stepOf, successor } from "../../framework/tribe/ui/rail.ts"
 import { ALLOW_SHORTCUTS_MARK, commandOf, yields, type Focused } from "../../framework/ui/shortcuts.ts"
 
-const tab = (n: number) => ({ at: `/tabs/${n}`, n })
+const tab = (name: string) => ({ at: `/${name}` })
 
-describe("the rail's order", () => {
-  const ordered = openOrder([tab(1), tab(3), tab(2)]).map((t) => t.at)
+describe("closing a tab", () => {
+  const tabs = [tab("canvas"), tab("files"), tab("notes")]
 
-  it("orders tabs in open order top to bottom", () => {
-    expect(ordered).toEqual(["/tabs/1", "/tabs/2", "/tabs/3"])
-  })
-
-  it("lands on the next tab below when one closes, else the one above, else nowhere", () => {
-    const tabs = openOrder([tab(1), tab(2), tab(3)])
-
-    expect(successor(tabs, "/tabs/2")).toBe("/tabs/3")
-    expect(successor(tabs, "/tabs/3")).toBe("/tabs/2")
-    expect(successor([tab(5)], "/tabs/5")).toBeUndefined()
-  })
-})
-
-describe("the rail's saved order", () => {
-  const tabs = openOrder([tab(1), tab(2), tab(3)])
-
-  it("puts saved tabs first in the saved order and the rest after in open order, ignoring saved tabs that are not open", () => {
-    expect(arranged(tabs, ["/tabs/3", "/tabs/gone", "/tabs/1"]).map((t) => t.at)).toEqual(["/tabs/3", "/tabs/1", "/tabs/2"])
-    expect(arranged(tabs, []).map((t) => t.at)).toEqual(["/tabs/1", "/tabs/2", "/tabs/3"])
-  })
-
-  it("reads a broken preference as empty", () => {
-    expect(savedOrder('["/a","/b"]')).toEqual(["/a", "/b"])
-    expect([savedOrder("not json"), savedOrder('{"a":1}'), savedOrder("")]).toEqual([[], [], []])
-    expect(savedOrder('["/a",3,null]')).toEqual(["/a"])
-  })
-
-  it("moves one tab to an index and leaves the rest in order", () => {
-    const order = ["a", "b", "c"]
-
-    expect(moved(order, "c", 0)).toEqual(["c", "a", "b"])
-    expect(moved(order, "a", 2)).toEqual(["b", "c", "a"])
-    expect(moved(order, "b", 9)).toEqual(["a", "c", "b"])
-    expect(moved(order, "x", 0)).toEqual(order)
-  })
-})
-
-describe("dragging a tab", () => {
-  // Three tabs 100 tall with a gap of 4, from y=10; the strip may be travelled down all three.
-  const rects = [0, 1, 2].map((i) => ({ top: 10 + i * 104, bottom: 110 + i * 104 }))
-  const span = { top: 10, bottom: 318 }
-
-  it("holds a tab in place until its leading edge is past a neighbour's middle, then makes room", () => {
-    expect(dragged(rects, 2, -40, span)).toMatchObject({ to: 2, shifts: [0, 0, -40] })
-    expect(dragged(rects, 2, -60, span)).toMatchObject({ to: 1, shifts: [0, 104, -60] })
-    expect(dragged(rects, 2, -180, span)).toMatchObject({ to: 0, shifts: [104, 104, -180] })
-    expect(dragged(rects, 0, 100, span)).toMatchObject({ to: 1, shifts: [100, -104, 0] })
-  })
-
-  it("holds the dragged tab inside the strip", () => {
-    expect(dragged(rects, 2, -999, span).shifts[2]).toBe(-208)
-    expect(dragged(rects, 0, 999, span).shifts[0]).toBe(208)
+  it("lands on the next open tab below, else the one above, else nowhere", () => {
+    expect(successor(tabs, "/files")).toBe("/notes")
+    expect(successor(tabs, "/notes")).toBe("/files")
+    expect(successor([tab("files")], "/files")).toBeUndefined()
   })
 })
 
@@ -70,11 +22,11 @@ describe("moving along the rail", () => {
   })
 
   it("cycles around the order from either end", () => {
-    const order = ["/tabs/1", "/tabs/2", "/tabs/3"]
+    const order = ["/canvas", "/files", "/notes"]
 
-    expect(cycled(order, "/tabs/3", 1)).toBe("/tabs/1")
-    expect(cycled(order, "/tabs/1", -1)).toBe("/tabs/3")
-    expect(cycled([], "/tabs/1", 1)).toBeUndefined()
+    expect(cycled(order, "/notes", 1)).toBe("/canvas")
+    expect(cycled(order, "/canvas", -1)).toBe("/notes")
+    expect(cycled([], "/canvas", 1)).toBeUndefined()
   })
 })
 
@@ -90,10 +42,10 @@ describe("a tab's mark", () => {
 describe("the shortcuts", () => {
   const focused = (tagName: string, more: Partial<Focused> = {}, marks: string[] = []): Focused => ({ tagName, marked: (m) => marks.includes(m), ...more })
 
-  it("matches mod+k (next), mod+j (previous), and mod+p (home) on macOS and Linux/Windows", () => {
+  it("matches mod+k (next) and mod+j (previous) on macOS and Linux/Windows, and nothing else", () => {
     expect(commandOf({ key: "k", code: "KeyK", metaKey: true, ctrlKey: false, altKey: false, shiftKey: false }, true)).toBe("next")
     expect(commandOf({ key: "j", code: "KeyJ", metaKey: false, ctrlKey: true, altKey: false, shiftKey: false }, false)).toBe("previous")
-    expect(commandOf({ key: "p", code: "KeyP", metaKey: true, ctrlKey: false, altKey: false, shiftKey: false }, true)).toBe("home")
+    expect(commandOf({ key: "p", code: "KeyP", metaKey: true, ctrlKey: false, altKey: false, shiftKey: false }, true)).toBeUndefined()
     expect(commandOf({ key: "k", code: "KeyK", metaKey: false, ctrlKey: true, altKey: false, shiftKey: false }, true)).toBeUndefined()
   })
 

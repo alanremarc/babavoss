@@ -1,6 +1,6 @@
-// Shell-owned Settings modal: compact Appearance & Interface dialog opened from the gear at the foot of the rail. Supports
-// curated presets plus a playful 2D OKLCH dynamic theme pad with surface-wash moods and one-click randomize, backed by
-// `~/.baba/settings.json`.
+// The shell's Settings page at /settings, shown in the content area as the members page is, reached from the gear, the
+// last item on the rail: Appearance & Interface, with curated presets plus a playful 2D OKLCH dynamic theme pad with
+// surface-wash moods and one-click randomize, backed by `~/.baba/settings.json`.
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from "react"
 import {
   CircleSlashIcon,
@@ -20,7 +20,6 @@ import { bounded, PRESETS, varsOf, VIVID_CHROMA, type PresetId, type Theme } fro
 import { Alert, AlertDescription } from "../../../kit/components/alert.tsx"
 import { Badge } from "../../../kit/components/badge.tsx"
 import { Button } from "../../../kit/components/button.tsx"
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "../../../kit/components/dialog.tsx"
 import { Slider } from "../../../kit/components/slider.tsx"
 import { ToggleGroup, ToggleGroupItem } from "../../../kit/components/toggle-group.tsx"
 import { announce, paintTheme } from "../../../ui/appearance.ts"
@@ -274,15 +273,8 @@ function DynamicPad({
   )
 }
 
-export function SettingsModal({
-  open,
-  onOpenChange,
-  settings,
-}: {
-  open: boolean
-  onOpenChange: (open: boolean) => void
-  settings: Settings
-}) {
+/** The Settings page; `live` while it is shown, when it reads the saved settings and the version again. */
+export function SettingsPage({ live, settings }: { live: boolean; settings: Settings }) {
   const [unsaved, setUnsaved] = useState<string>()
   const [version, setVersion] = useState<string>()
   const [scaleDraft, setScaleDraft] = useState<number>()
@@ -314,7 +306,7 @@ export function SettingsModal({
   }, [])
 
   useEffect(() => {
-    if (!open) {
+    if (!live) {
       setScaleDraft(undefined)
       setThemeDraft(undefined)
 
@@ -328,7 +320,7 @@ export function SettingsModal({
         if (typeof data.version === "string") setVersion(data.version)
       })
       .catch(() => {})
-  }, [open])
+  }, [live])
 
   const save = async (patch: Partial<Settings>) => {
     setUnsaved(undefined)
@@ -382,21 +374,18 @@ export function SettingsModal({
   ]
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent data-slot="settings-modal" className="w-[min(92vw,460px)] max-w-none gap-0 overflow-hidden p-0 sm:max-w-[460px]">
-        <DialogHeader className="flex-row items-center justify-between border-b px-5 py-3.5 pr-11">
-          <DialogTitle className="flex items-center gap-2 text-body font-semibold">
-            <SlidersHorizontalIcon className="size-4 text-muted-foreground" aria-hidden />
-            <span>Settings</span>
-          </DialogTitle>
+    <div data-page="settings" className="h-full overflow-y-auto">
+      <div className="mx-auto flex max-w-[460px] flex-col gap-3 p-5">
+        <div className="flex items-baseline justify-between gap-2">
+          <h1 className="text-[17px] font-semibold text-foreground">Settings</h1>
           {version && (
             <Badge variant="outline" className="font-mono text-muted-foreground">
               v{version}
             </Badge>
           )}
-        </DialogHeader>
+        </div>
 
-        <div className="flex flex-col gap-5 px-5 py-4 text-body">
+        <div className="flex flex-col gap-5 rounded-xl border border-border/60 px-5 py-4 text-body">
           {unsaved && (
             <Alert variant="destructive">
               <AlertDescription>{unsaved}</AlertDescription>
@@ -549,7 +538,7 @@ export function SettingsModal({
             </SettingRow>
           </Section>
         </div>
-      </DialogContent>
-    </Dialog>
+      </div>
+    </div>
   )
 }

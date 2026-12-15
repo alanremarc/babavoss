@@ -1,16 +1,14 @@
-// The rail: a vertical strip on the side the person sets. At its top, the open skill surface tabs as icons, titled on hover, in
-// the order they are given (reordered by dragging a tab along y: the drag starts after 4px, the tab follows the pointer inside
-// the strip, the others make room, and a drop calls `reorder`), with middle-click close, status/unread dots, the faces of who
-// acts on a tab, and an Edit mode/Reload/Close context menu; a tab carries no close button, so none is hit by accident. Then
-// the trailing `+` launcher. At its foot, a face for each member, stacked up from root at the bottom, root's carrying the
-// count of decisions that wait on the person; below root, the Settings gear.
-import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react"
-import { PencilRulerIcon, PlusIcon, RefreshCwIcon, SettingsIcon, XIcon } from "lucide-react"
+// The rail: a vertical strip on the side the person sets. At its top, every surface as an icon, titled on hover, in the
+// order given: an open one with middle-click close, status/unread dots, the faces of who acts on it, and an Edit
+// mode/Reload/Close context menu (no close button, so none is hit by accident); one not open dimmed, opened by a click.
+// At its foot, a face for each member, stacked up from root at the bottom, root's carrying the count of decisions that
+// wait on the person; below root, the Settings gear, the rail's last item, which shows the settings page.
+import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react"
+import { PencilRulerIcon, RefreshCwIcon, SettingsIcon, XIcon } from "lucide-react"
 import { cn } from "../../kit/cn.ts"
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuSeparator, ContextMenuTrigger } from "../../kit/components/context-menu.tsx"
 import { Tooltip, TooltipContent, TooltipTrigger } from "../../kit/components/tooltip.tsx"
-import { useConventions } from "../../ui/tab.tsx"
-import { dragged, MARK, moved, stepOf, type Mark } from "./rail.ts"
+import { MARK, stepOf, type Mark } from "./rail.ts"
 import { Face } from "./face.tsx"
 import type { State } from "./members.ts"
 import { FADE_IN, FADE_OUT, PEAK, type Shown } from "./presence.ts"
@@ -27,6 +25,8 @@ export type RailItem = {
   fresh?: boolean
   unread?: boolean
   unacknowledged?: boolean
+  /** The surface is not open: its icon is dimmed, and selecting it opens it. */
+  unopened?: boolean
   editing?: boolean
   /** Who is acting on the tab now, from presence.ts. */
   faces?: Shown[]
@@ -51,103 +51,28 @@ const BUTTON =
 
 export function Rail({
   tabs,
-  reorder,
-  homeId,
   active,
   select,
   side,
   members = [],
-  settingsOpen,
+  settingsActive,
   onOpenSettings,
 }: {
   tabs: RailItem[]
-  /** Called with every tab's id in the order a drop leaves them; without it tabs are not dragged. */
-  reorder?: (ids: string[]) => void
-  homeId?: string
   active: string
   select: (id: string) => void
   /** The side of the page the rail stands on; what it shows on hover opens away from that edge. */
   side: "left" | "right"
   /** Root first, then each member as enlisted: drawn up from root at the bottom. */
   members?: RailMember[]
-  settingsOpen?: boolean
+  /** The settings page is the one shown. */
+  settingsActive?: boolean
   onOpenSettings?: () => void
 }) {
   const list = useRef<HTMLDivElement>(null)
   const [more, setMore] = useState(false)
-  const order = homeId ? [...tabs.map((t) => t.id), homeId] : tabs.map((t) => t.id)
-  const [drag, setDrag] = useState<{ id: string; shifts: Record<string, number> }>()
-  const gesture = useRef<{ abort: () => void; swallow: boolean }>({ abort: () => {}, swallow: false })
-  const tabIds = tabs.map((t) => t.id).join("\n")
+  const order = tabs.map((t) => t.id)
   const tip = side === "right" ? "left" : "right"
-
-  // A tab that opens or closes mid-drag leaves the measured strip stale: put the tab back.
-  useEffect(() => () => gesture.current.abort(), [tabIds])
-
-  const press = (event: ReactPointerEvent) => {
-    const element = list.current
-    const id = (event.target as HTMLElement).closest<HTMLElement>("[data-rail-pill]")?.dataset.railPill
-
-    if (!reorder || !element || !id || event.button !== 0 || !event.isPrimary || event.pointerType === "touch") return
-
-    const pills = [...element.querySelectorAll<HTMLElement>("[data-rail-pill]")]
-    const ids = pills.map((pill) => pill.dataset.railPill!)
-    const rects = pills.map((pill) => pill.getBoundingClientRect())
-    const view = element.getBoundingClientRect()
-    const span = { top: rects[0]!.top, bottom: rects[rects.length - 1]!.bottom }
-    const from = ids.indexOf(id)
-    const scroll = element.scrollTop
-    let live = false
-    let put = false
-    let to = from
-    const move = (e: PointerEvent) => {
-      if (e.pointerId !== event.pointerId || put) return
-      if (!live) {
-        if (Math.abs(e.clientY - event.clientY) < 4) return
-        live = true
-        try {
-          element.setPointerCapture(e.pointerId)
-        } catch {}
-      }
-
-      const scrolled = element.scrollTop - scroll
-      const shown = dragged(rects, from, e.clientY - event.clientY + scrolled, {
-        top: Math.max(span.top, view.top + scrolled),
-        bottom: Math.min(span.bottom, view.bottom + scrolled),
-      })
-
-      to = shown.to
-      setDrag({ id, shifts: Object.fromEntries(ids.map((key, i) => [key, shown.shifts[i]!])) })
-    }
-    const finish = (drop: boolean) => {
-      window.removeEventListener("pointermove", move)
-      window.removeEventListener("pointerup", up)
-      window.removeEventListener("pointercancel", lose)
-      window.removeEventListener("keydown", key)
-      element.removeEventListener("lostpointercapture", lose)
-      gesture.current.abort = () => {}
-      if (live) {
-        gesture.current.swallow = true
-        setTimeout(() => (gesture.current.swallow = false), 0)
-      }
-      setDrag(undefined)
-      if (drop && live && !put && to !== from) reorder(moved(ids, id, to))
-    }
-    const up = (e: PointerEvent) => e.pointerId === event.pointerId && finish(true)
-    const lose = () => finish(false)
-    const key = (e: globalThis.KeyboardEvent) => {
-      if (e.key !== "Escape" || !live) return
-      put = true
-      setDrag(undefined)
-    }
-
-    gesture.current.abort = lose
-    window.addEventListener("pointermove", move)
-    window.addEventListener("pointerup", up)
-    window.addEventListener("pointercancel", lose)
-    window.addEventListener("keydown", key)
-    element.addEventListener("lostpointercapture", lose)
-  }
 
   useEffect(() => {
     const element = list.current
@@ -184,7 +109,8 @@ export function Rail({
 
     if (!target) return
     event.preventDefault()
-    if (target !== active) select(target)
+    // Arrows move between open surfaces' tabs; one not open only takes focus, and opens on Enter or a click.
+    if (target !== active && !tabs[nextIndex]?.unopened) select(target)
     buttons[nextIndex]?.focus()
   }
 
@@ -197,17 +123,10 @@ export function Rail({
       <div
         ref={list}
         role="tablist"
-        aria-label="Open tabs"
+        aria-label="Surfaces"
         aria-orientation="vertical"
         onKeyDown={keys}
-        onPointerDown={press}
-        onClickCapture={(event) => {
-          if (!gesture.current.swallow) return
-          event.stopPropagation()
-          event.preventDefault()
-        }}
         className={cn(
-          drag && "cursor-grabbing select-none",
           "no-scrollbar flex min-h-0 w-full flex-1 flex-col items-center gap-1 overflow-y-auto overscroll-y-contain py-2",
           more && "mask-b-from-[calc(100%-32px)]"
         )}
@@ -219,31 +138,8 @@ export function Rail({
             tip={tip}
             active={active === item.id}
             select={() => select(item.id)}
-            {...(drag && { drag: { lifted: drag.id === item.id, shift: drag.shifts[item.id] ?? 0 } })}
           />
         ))}
-        {homeId && (
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <button
-                type="button"
-                role="tab"
-                id={tabId(homeId)}
-                data-rail-id={homeId}
-                aria-selected={active === homeId}
-                aria-controls={contentId(homeId)}
-                aria-label="Open surface"
-                tabIndex={active === homeId ? 0 : -1}
-                data-active={active === homeId || undefined}
-                onClick={() => select(homeId)}
-                className={BUTTON}
-              >
-                <PlusIcon aria-hidden />
-              </button>
-            </TooltipTrigger>
-            <TooltipContent side={tip}>Open surface</TooltipContent>
-          </Tooltip>
-        )}
       </div>
       {(members.length > 0 || onOpenSettings) && (
         <div data-slot="rail-foot" className="flex shrink-0 flex-col items-center gap-1 pt-1 pb-2">
@@ -257,11 +153,11 @@ export function Rail({
               <TooltipTrigger asChild>
                 <button
                   type="button"
+                  id={tabId("settings")}
                   data-slot="rail-settings"
                   aria-label="Settings"
-                  aria-haspopup="dialog"
-                  aria-expanded={settingsOpen || undefined}
-                  data-active={settingsOpen || undefined}
+                  aria-current={settingsActive ? "page" : undefined}
+                  data-active={settingsActive || undefined}
                   onClick={onOpenSettings}
                   className={BUTTON}
                 >
@@ -314,38 +210,32 @@ function Entry({
   tip,
   active,
   select,
-  drag,
 }: {
   item: RailItem
   tip: "left" | "right"
   active: boolean
   select: () => void
-  drag?: { lifted: boolean; shift: number }
 }) {
-  const still = useConventions().motion === "reduced"
   const shown = item.faces ?? []
   const said = item.why ?? []
   const persistentDot = item.mark === undefined && !!item.unread
   const hasMenu = Boolean(item.toggleEdit || item.reload || item.close)
   const unacked = Boolean(item.unacknowledged)
-  const unackedNote = unacked ? ["Not yet opened by agent"] : []
+  const unackedNote = item.unopened ? ["Not open"] : unacked ? ["Not yet opened by agent"] : []
   // Who a face is, in words: its colour alone tells only someone who knows the members page.
   const names = shown.filter((face) => !face.fading).map((face) => face.name)
   const acting = names.length ? [`${names.join(", ")} acting`] : []
   const notes = [...unackedNote, ...(item.editing ? ["Edit mode"] : []), ...said, ...acting]
 
   const pill = (
-    <div
-      data-rail-pill={item.id}
-      className={cn("relative grid shrink-0 place-items-center", drag?.lifted && "z-30 rounded-full bg-sidebar shadow-md ring-1 ring-foreground/10")}
-      {...(drag && { style: { transform: `translateY(${drag.shift}px)`, ...(!drag.lifted && !still && { transition: "transform 150ms ease" }) } })}
-    >
+    <div data-rail-pill={item.id} className="relative grid shrink-0 place-items-center">
       <button
         type="button"
         role="tab"
         id={tabId(item.id)}
         data-rail-id={item.id}
         data-unacknowledged={unacked || undefined}
+        data-unopened={item.unopened || undefined}
         data-editing={item.editing || undefined}
         aria-selected={active}
         aria-controls={contentId(item.id)}
@@ -354,7 +244,9 @@ function Entry({
         data-active={active || undefined}
         className={cn(
           "group/tab relative grid size-7 shrink-0 cursor-pointer place-items-center rounded-full outline-none [&_svg:not([class*='size-'])]:size-3.5",
-          unacked
+          item.unopened
+            ? "text-muted-foreground/45 hover:bg-foreground/4 hover:text-muted-foreground focus-visible:bg-foreground/4 focus-visible:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring/60"
+            : unacked
             ? "border border-dashed border-foreground/12 text-muted-foreground/85 hover:border-foreground/20 hover:bg-foreground/4 hover:text-foreground focus-visible:border-foreground/20 focus-visible:bg-foreground/4 focus-visible:text-foreground focus-visible:ring-2 focus-visible:ring-ring/60 data-[active]:border-foreground/20 data-[active]:bg-foreground/[0.06] data-[active]:text-foreground/90"
             : "text-muted-foreground hover:bg-foreground/6 hover:text-foreground focus-visible:bg-foreground/6 focus-visible:text-foreground focus-visible:ring-2 focus-visible:ring-ring/60 data-[active]:bg-foreground/11 data-[active]:text-foreground",
           item.editing && "ring-1 ring-primary/45",

@@ -3,22 +3,21 @@ import { describe, expect, it } from "bun:test"
 import { arrival, placeOf, pointedSince, QUIET_MS, typingIn } from "../../framework/tribe/ui/pointing.ts"
 
 describe("pointing", () => {
-  it("reads a place from a path: a tab by its number or its surface's name and the route within it, else home", () => {
-    expect(placeOf("/tabs/3/issues/14")).toEqual({ key: "/tabs/3", route: "/issues/14" })
-    expect(placeOf("/tabs/3/")).toEqual({ key: "/tabs/3", route: "/" })
+  it("reads a place from a path: the members and settings pages, a tab by its surface's name and the route within it, else home", () => {
+    expect(placeOf("/queue/")).toEqual({ key: "/queue", route: "/" })
     expect(placeOf("/queue/issues/14")).toEqual({ key: "/queue", route: "/issues/14" })
     expect(placeOf("/activity/highlights")).toEqual({ key: "/activity", route: "/highlights" })
-    expect(placeOf("/settings")).toEqual({ key: "/settings", route: "/" })
+    expect(placeOf("/settings")).toEqual({ key: "settings", route: "/" })
+    expect(placeOf("/settings/")).toEqual({ key: "settings", route: "/" })
     expect(placeOf("/members")).toEqual({ key: "members", route: "/" })
     expect(placeOf("/members/stall-hunter")).toEqual({ key: "members", route: "/stall-hunter" })
     expect(placeOf("/members/decisions/2/")).toEqual({ key: "members", route: "/decisions/2" })
     expect(placeOf("/")).toEqual({ key: "home", route: "/" })
-    expect(placeOf("/tabs")).toEqual({ key: "home", route: "/" })
     expect(placeOf("/Elsewhere")).toEqual({ key: "home", route: "/" })
   })
 
   it("acts on a pointing once, when its count moves, and not on the page's first look", () => {
-    const at = "/tabs/1/issues/2"
+    const at = "/queue/issues/2"
 
     expect(pointedSince(undefined, { at, n: 4 })).toEqual({ seen: 4 })
     expect(pointedSince(undefined, undefined)).toEqual({ seen: 0 })

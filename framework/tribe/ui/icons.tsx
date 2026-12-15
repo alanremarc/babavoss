@@ -1,5 +1,5 @@
 // Resolves a surface's declared icon (`package.json` `"baba".icon`: kebab-case Lucide name like `"folder-tree"`,
-// inline `<svg>…</svg>`, or emoji) to a React element for the shell rail and launcher, falling back to `BoxIcon`.
+// inline `<svg>…</svg>`, or emoji) to a React element for the shell rail, falling back to `BoxIcon`.
 import type { ReactNode } from "react"
 import {
   ActivityIcon,

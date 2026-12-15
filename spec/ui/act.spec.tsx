@@ -12,12 +12,12 @@ afterEach(() => {
   globalThis.fetch = saved
 })
 
-/** The tab /tabs/3 of a surface, drawn once, with what `draw` makes of its context. */
+/** The tab /files of a surface, drawn once, with what `draw` makes of its context. */
 const drawn = (draw: (tab: ReturnType<typeof useTab>) => ReactNode) => {
   const Page = () => <>{draw(useTab())}</>
 
   return renderToStaticMarkup(
-    <TabProvider address="/tabs/3" surface="files" route="/" active navigate={() => {}}>
+    <TabProvider address="/files" surface="files" route="/" active navigate={() => {}}>
       <Page />
     </TabProvider>,
   )
@@ -88,7 +88,7 @@ describe("act", () => {
     })
 
     expect(await click!()).toEqual({ outcome: "written", view: { ok: true } })
-    expect(posted).toEqual([{ url: "/tabs/3", body: { handle: "open", args: { path: "a.ts" } } }])
+    expect(posted).toEqual([{ url: "/files", body: { handle: "open", args: { path: "a.ts" } } }])
   })
 
   it("reads no action from a mark that names none", () => {

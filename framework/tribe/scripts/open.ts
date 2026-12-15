@@ -60,7 +60,7 @@ await main("baba", async () => {
     resolve(name) {
       const spec = discoverSkillSurfaces(projectRoot).find((s) => s.name === name && !s.broken && s.serve?.length)
 
-      return spec ? external.registerSurface(spec) : undefined
+      return spec ? { surface: external.registerSurface(spec), global: spec.scope === "global" } : undefined
     },
   }
 
@@ -77,7 +77,7 @@ await main("baba", async () => {
         session: name,
         broken,
         lifecycle,
-        singleton: Object.keys(external.surfaces),
+        global: supervisedSpecs.filter((s) => s.scope === "global").map((s) => s.name),
       }),
       boot: bootPaths,
       keep: state.keep,

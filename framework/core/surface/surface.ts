@@ -33,7 +33,7 @@ export type Update<M, C> = { model: M; commands?: C[]; notices?: Notice[]; quiet
 
 export interface Surface<M, E extends { kind: string }, C> {
   description: string
-  /** Optional Lucide icon name (kebab-case, e.g. `"layout-template"`) shown in the shell rail and launcher. */
+  /** Optional Lucide icon name (kebab-case, e.g. `"layout-template"`) shown in the shell rail. */
   icon?: string
   /** The first model, when nothing was kept. */
   init(): M
