@@ -1,7 +1,7 @@
 // The surface's world, through two ports a spec hands stand-ins for: the repository (its case files and its working tree)
 // and the store (the runs, files under the surface's project state directory, shared by every worktree and session of the
 // project). Each is read whole and watched; a write is whole and atomic, so a reader never sees half a run.
-import { copyFileSync, existsSync, linkSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, watch, writeFileSync } from "node:fs"
+import { copyFileSync, existsSync, linkSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, watch, writeFileSync } from "node:fs"
 import { spawnSync } from "node:child_process"
 import { tmpdir } from "node:os"
 import { join, resolve, sep } from "node:path"
@@ -11,7 +11,7 @@ import type { Run } from "./runs.ts"
 export type Repo = {
   /** The case files under verification/ and .local/verification/, read now. */
   read(): { cases: Case[]; broken: Broken[] }
-  /** The working tree as a git tree: tracked and untracked files, ignored ones left out, the index untouched; empty outside git. */
+  /** The working tree as a git tree's name: tracked and untracked files, ignored ones left out, the index and the object store untouched; empty outside git. */
   tree(): string
   /** Calls `changed` after each burst of changes under the repository, until `signal` aborts. */
   watch(changed: () => void, signal: AbortSignal): Promise<void>
@@ -89,23 +89,30 @@ export const repo = (root: string): Repo => {
         ),
       ),
     tree: () => {
-      const index = git(["rev-parse", "--git-path", "index"])
+      const paths = git(["rev-parse", "--git-path", "index", "--git-path", "objects"])
+      const [index, objects] = paths.stdout.trim().split("\n")
 
-      if (index.status !== 0) return ""
+      if (paths.status !== 0 || !index || !objects) return ""
 
-      // A copy of the index, so what git already knows of each file's stat is used and the index itself is never touched.
-      const copy = join(tmpdir(), `verification-index-${process.pid}-${Math.random().toString(36).slice(2)}`)
-      const real = resolve(root, index.stdout.trim())
+      // A copy of the index, so what git already knows of each file's stat is used and the index itself is never touched;
+      // and an object directory of its own, the repository's as an alternate, so the blobs of files not yet committed (a
+      // fresh .env among them) and the tree are written there and thrown away: the repository's objects are only read.
+      // Only the tree's name is kept, to be compared; the tree object itself is never needed again.
+      const scratch = mkdtempSync(join(tmpdir(), "verification-tree-"))
+      const copy = join(scratch, "index")
+      const real = resolve(root, index)
+      const env = { GIT_INDEX_FILE: copy, GIT_OBJECT_DIRECTORY: join(scratch, "objects"), GIT_ALTERNATE_OBJECT_DIRECTORIES: resolve(root, objects) }
 
       try {
+        mkdirSync(env.GIT_OBJECT_DIRECTORY)
         if (existsSync(real)) copyFileSync(real, copy)
-        if (git(["add", "-A"], { GIT_INDEX_FILE: copy }).status !== 0) return ""
+        if (git(["add", "-A"], env).status !== 0) return ""
 
-        const tree = git(["write-tree"], { GIT_INDEX_FILE: copy })
+        const tree = git(["write-tree"], env)
 
         return tree.status === 0 ? tree.stdout.trim() : ""
       } finally {
-        rmSync(copy, { force: true })
+        rmSync(scratch, { recursive: true, force: true })
       }
     },
     // Git's own directory and installed packages move on their own; the tree is the files beside them.

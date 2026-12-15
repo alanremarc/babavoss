@@ -1,6 +1,6 @@
 // Stories for the verification surface: a run started on the tree as it stands, its steps recorded with what was seen and
-// refused without it, how it stands, how it goes stale once the tree moves, the suite read live with its broken files told,
-// and runs that outlive the surface.
+// refused without it or with a verdict alone, a step recorded again that keeps what it replaced, how a run stands, how it
+// goes stale once the tree moves, the suite read live with its broken files told, and runs that outlive the surface.
 import { mkdtempSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
@@ -39,7 +39,7 @@ const started = async (cases = "all", tree = "t1") => {
   const it = await held(two(), tree)
 
   expect(await it.agent.call("/", "run", { cases, label: "before the release" })).toMatchObject({ outcome: "written" })
-  await it.world.settle(snapping, { kind: "snapped", n: 1, tree })
+  if (!tree) await it.world.settle(snapping, { kind: "snapped", n: 1, tree })
 
   return it
 }
@@ -51,6 +51,26 @@ describe("a run", () => {
     expect(agent.sees("/")).toMatchObject({ runs: [{ at: "/runs/1", label: "before the release", walked: "open", holds: true, done: 0, steps: 3 }] })
     expect(agent.sees("/runs/1")).toMatchObject({ tree: "t1", cases: [{ id: "start", steps: [{ result: "" }, { result: "" }] }, { id: "stop" }] })
     expect(person.noticed()).toEqual(["Run 1 started: 2 cases, 3 steps"])
+  })
+
+  test("knows its tree from the start: the reply to run already says it holds", async () => {
+    const { agent, world } = await held()
+
+    expect(await agent.call("/", "run", { cases: "start" })).toMatchObject({ outcome: "written" })
+    expect(agent.sees("/runs/1")).toMatchObject({ tree: "t1", holds: true })
+    expect(world.commands().some(snapping)).toBe(false)
+  })
+
+  test("started before any tree is read reads it after, and holds from then", async () => {
+    const it = story(createVerification({ repo: still(two()), store: memory() }))
+
+    await it.world.send(runsWatch, { kind: "runs", runs: [] })
+    await it.world.send(repoWatch, { kind: "repo", ...two(), tree: "" })
+    await it.agent.call("/", "run", { cases: "start" })
+    expect(it.agent.sees("/runs/1")).toMatchObject({ tree: "", holds: null })
+    await it.world.send(repoWatch, { kind: "repo", ...two(), tree: "t1" })
+    await it.world.settle(snapping, { kind: "snapped", n: 1, tree: "t1" })
+    expect(it.agent.sees("/runs/1")).toMatchObject({ tree: "t1", holds: true })
   })
 
   test("is refused for a case that is not in the suite, and for no case at all", async () => {
@@ -82,9 +102,42 @@ describe("a step", () => {
     expect(agent.sees("/runs/1/start/1")).toMatchObject({ k: 1, of: 2, act: "Do 1.", expect: "saw 1.", result: "pass", note: "ran it: exit 0, printed page:", by: "person" })
   })
 
+  test("is refused with a note that gives a verdict and sees nothing", async () => {
+    const { agent } = await started()
+    const record = (note: string) => agent.call("/runs/1", "step", { n: 1, case: "start", step: 1, result: "pass", note })
+
+    for (const note of ["ok", "OK.", "passed", "worked as expected", "It works!", "looks good", "done"])
+      expect(await record(note)).toMatchObject({ outcome: "refused", reason: expect.stringContaining("a note holds what was done and seen") })
+    expect(await record("exit 0")).toMatchObject({ outcome: "written" })
+    expect(agent.sees("/runs/1/start/1")).toMatchObject({ result: "pass", note: "exit 0" })
+  })
+
+  test("recorded again keeps what it replaced, with who and when, shows that it was rewritten and tells the person", async () => {
+    const { agent, person } = await started()
+    const record = (actor: typeof agent, result: string, note: string) => actor.call("/runs/1", "step", { n: 1, case: "start", step: 1, result, note })
+
+    expect(await record(agent, "fail", "bun run it: exit 1, no such file")).toMatchObject({ outcome: "written" })
+    expect(agent.sees("/runs/1/start/1")).toMatchObject({ rewritten: 0, was: [] })
+    person.noticed()
+    expect(await record(person, "pass", "ran it again after setup: exit 0")).toMatchObject({ outcome: "written" })
+    expect(await record(person, "pass", "ran it again after setup: exit 0")).toMatchObject({
+      outcome: "refused",
+      reason: expect.stringContaining("already recorded"),
+    })
+    expect(agent.sees("/runs/1/start/1")).toMatchObject({
+      result: "pass",
+      note: "ran it again after setup: exit 0",
+      by: "person",
+      rewritten: 1,
+      was: [{ result: "fail", note: "bun run it: exit 1, no such file", by: "agent" }],
+    })
+    expect(agent.sees("/runs/1")).toMatchObject({ cases: [{ steps: [{ rewritten: 1 }, { rewritten: 0 }] }, {}] })
+    expect(person.noticed()).toEqual(["Run 1: start step 1 rewritten: was fail, now pass"])
+  })
+
   test("is refused for a case the run does not hold and a number it does not have", async () => {
     const { agent } = await started("start")
-    const at = (id: string, step: number) => agent.call("/runs/1", "step", { n: 1, case: id, step, result: "pass", note: "seen" })
+    const at = (id: string, step: number) => agent.call("/runs/1", "step", { n: 1, case: id, step, result: "pass", note: "seen it: exit 0" })
 
     expect(await at("stop", 1)).toMatchObject({ outcome: "refused", reason: expect.stringContaining("does not walk stop") })
     expect(await at("start", 0)).toMatchObject({ outcome: "refused" })
@@ -111,7 +164,7 @@ describe("how a run stands", () => {
       ["stop", 1],
     ] as const
 
-    for (const [i, result] of results.entries()) await it.agent.call("/runs/1", "step", { n: 1, case: at[i]![0], step: at[i]![1], result, note: "seen" })
+    for (const [i, result] of results.entries()) await it.agent.call("/runs/1", "step", { n: 1, case: at[i]![0], step: at[i]![1], result, note: "seen it: exit 0" })
 
     return it.agent.sees("/runs/1")
   }
@@ -194,6 +247,15 @@ describe("a case file", () => {
     expect(why("---\nid: x\n---\n# T\n\nprose only")).toBe("no `## Steps` heading")
     expect(why("---\nid: x\n---\n# T\n\n## Steps\n\nnone numbered\n")).toBe("no numbered step under `## Steps`")
     expect(why(file("x", 2).replace("**Expect:** saw 2.", ""))).toBe("step 2 has no **Expect:**")
+    expect(why(file("x", 1).replace("saw 1.", ""))).toBe("step 1 expects nothing after **Expect:**")
+  })
+
+  test("takes **Expect:** as what opens what is expected, once per step: a second one is broken with why, a quoted one is a mention", () => {
+    const twice = file("x", 2).replace("Do 2.", "Write a case, each step with **Expect:**; read it.")
+    const quoted = file("x", 2).replace("Do 2.", "Write a case, each step with `**Expect:**`; read it.")
+
+    expect(why(twice)).toBe("step 2 has **Expect:** 2 times: it opens what is expected, once per step; to mention it in a sentence, quote it as code")
+    expect(read({ path: "x.md", text: quoted }).cases[0]!.steps[1]).toEqual({ act: "Write a case, each step with `**Expect:**`; read it.", expect: "saw 2." })
   })
 
   test("joins a step's continuation lines and ends its steps at the next heading", () => {
@@ -224,13 +286,13 @@ describe("runs kept in the project's state directory", () => {
 
     await poll(() => (first.agent.sees("/") as { cases: unknown[] }).cases.length === 2)
     await first.agent.call("/", "run", { cases: "start", label: "kept" })
-    await first.agent.call("/runs/1", "step", { n: 1, case: "start", step: 1, result: "pass", note: "seen once" })
+    await first.agent.call("/runs/1", "step", { n: 1, case: "start", step: 1, result: "pass", note: "seen once: exit 0" })
     await poll(() => (first.agent.sees("/runs/1") as { tree: string }).tree === "t1")
 
     const fresh = story(createVerification({ repo: still(two(), "t2"), store: store(dir) }), { effects: "real" })
 
     await poll(() => (fresh.agent.sees("/") as { runs: unknown[] }).runs.length === 1)
-    expect(fresh.agent.sees("/runs/1")).toMatchObject({ label: "kept", tree: "t1", holds: false, cases: [{ steps: [{ result: "pass", note: "seen once" }, { result: "" }] }] })
+    expect(fresh.agent.sees("/runs/1")).toMatchObject({ label: "kept", tree: "t1", holds: false, cases: [{ steps: [{ result: "pass", note: "seen once: exit 0" }, { result: "" }] }] })
     expect(store(dir).write({ ...(store(dir).read()[0]!), rev: 9 }, true)).toBe(false)
   })
 })

@@ -4,7 +4,10 @@ import type { Case } from "./cases.ts"
 
 export const RESULTS = ["pass", "fail", "skip"] as const
 export type Result = (typeof RESULTS)[number]
-export type Walk = { act: string; expect: string; result: "" | Result; note: string; by: string; t: number }
+/** One recording of a step: its result, what was seen, by whom and when. */
+export type Recorded = { result: Result; note: string; by: string; t: number }
+/** A step as walked: its latest recording, and every one it replaced, oldest first, so a rewrite always shows. */
+export type Walk = { act: string; expect: string; result: "" | Result; note: string; by: string; t: number; was?: Recorded[] }
 export type Walked = { id: string; title: string; path: string; steps: Walk[] }
 export type Run = {
   n: number

@@ -12,9 +12,10 @@ type Brief = { at: string; n: number; label: string; walked: Walked; holds: bool
 type Listed = { at: string; id: string; title: string; where: "shared" | "local"; area: string; steps: number }
 type Broken = { path: string; why: string }
 type Root = { runs: Brief[]; cases: Listed[]; broken: Broken[] }
-type Step = { at: string; k: number; act: string; expect: string; result: Result; note: string; by: string; t: number }
+type Recorded = { result: Exclude<Result, "">; note: string; by: string; t: number }
+type Step = { at: string; k: number; act: string; expect: string; result: Result; note: string; by: string; t: number; rewritten: number }
 type Run = Brief & { tree: string; report: { text: string; by: string; t: number } | null; cases: { at: string; id: string; title: string; path: string; steps: Step[] }[] }
-type StepView = Omit<Step, "at"> & { run: number; label: string; holds: boolean | null; case: string; title: string; of: number }
+type StepView = Omit<Step, "at"> & { run: number; label: string; holds: boolean | null; case: string; title: string; of: number; was: Recorded[] }
 type CaseView = Listed & { path: string; covers: string; body: string; runs: Brief[] }
 
 const STANDING: Record<Walked, string> = { open: "Open", failed: "Failed", passed: "Passed" }
@@ -109,12 +110,13 @@ function RunPage({ n }: { n: string }) {
                   <button
                     key={s.k}
                     type="button"
-                    title={`Step ${s.k}: ${WORD[s.result]}`}
-                    aria-label={`${walk.id} step ${s.k}: ${WORD[s.result]}`}
+                    title={`Step ${s.k}: ${WORD[s.result]}${s.rewritten ? `, rewritten ${s.rewritten}×` : ""}`}
+                    aria-label={`${walk.id} step ${s.k}: ${WORD[s.result]}${s.rewritten ? `, rewritten ${s.rewritten} times` : ""}`}
                     onClick={() => navigate(s.at)}
-                    className="rounded-full outline-none transition-transform hover:scale-110 focus-visible:ring-2 focus-visible:ring-ring"
+                    className="relative rounded-full outline-none transition-transform hover:scale-110 focus-visible:ring-2 focus-visible:ring-ring"
                   >
                     <Lamp result={s.result} />
+                    {s.rewritten > 0 && <span aria-hidden className="absolute -top-0.5 -right-0.5 size-1.5 rounded-full bg-warning ring-1 ring-background" />}
                   </button>
                 ))}
               </span>
@@ -160,6 +162,11 @@ function StepPage({ at, step }: { at: string; step: StepView | undefined }) {
             by {step.by} · {ago(step.t, now)}
           </span>
         )}
+        {step.rewritten > 0 && (
+          <span className="text-warning" title="Recorded again: what it replaced is kept below">
+            rewritten {step.rewritten === 1 ? "once" : `${step.rewritten}×`}
+          </span>
+        )}
         <Stale holds={step.holds} long />
       </div>
       <div className="px-2">
@@ -177,6 +184,25 @@ function StepPage({ at, step }: { at: string; step: StepView | undefined }) {
           )}
         </Column>
       </div>
+      {step.was.length > 0 && (
+        <section className="mt-5 border-t border-border/60 px-2 pt-4">
+          <h2 className="mb-2 text-meta font-medium text-muted-foreground">Recorded before, and replaced</h2>
+          <div className="flex flex-col gap-3">
+            {[...step.was].reverse().map((it, i) => (
+              <div key={i} className="min-w-0">
+                <div className="mb-1 flex items-center gap-2 text-meta text-muted-foreground">
+                  <Lamp result={it.result} size="size-3.5" />
+                  <span className="capitalize">{WORD[it.result]}</span>
+                  <span>
+                    by {it.by} · {ago(it.t, now)}
+                  </span>
+                </div>
+                <pre className="max-h-48 overflow-auto rounded-md bg-foreground/[0.03] px-3 py-2 font-mono text-meta leading-5 whitespace-pre-wrap text-muted-foreground">{it.note}</pre>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
     </Content.Prose>
   )
 }

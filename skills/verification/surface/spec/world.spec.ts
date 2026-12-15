@@ -1,6 +1,7 @@
 // The repository port over a real scratch git repository: case files read from both places, the working tree read as a
-// git tree that moves with an edit and not with an ignored file, and a watch that hears a case file added.
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
+// git tree that moves with an edit and not with an ignored file and leaves the repository's objects as they were, and a
+// watch that hears a case file added.
+import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs"
 import { spawnSync } from "node:child_process"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
@@ -59,6 +60,28 @@ test("reads the working tree as a git tree that an edit moves, an ignored file d
   expect(r.tree()).not.toBe(before)
   expect(git("status", "--porcelain").stdout).toBe("?? app.ts\n")
   expect(repo(tmpdir()).tree()).toBe("")
+})
+
+test("reads the working tree without writing a single object into the repository: an uncommitted secret is never hashed into it", () => {
+  const { root, git } = scratch()
+  const objects = () =>
+    readdirSync(join(root, ".git", "objects"), { recursive: true, encoding: "utf8" })
+      .filter((name) => /^([0-9a-f]{2}\/[0-9a-f]+|pack\/.+)$/.test(name))
+      .sort()
+  const before = objects()
+
+  writeFileSync(join(root, ".env"), "TOKEN=not-yet-ignored\n")
+
+  const tree = repo(root).tree()
+  const blob = git("hash-object", ".env").stdout.trim()
+
+  expect(tree).toMatch(/^[0-9a-f]{40,64}$/)
+  expect(objects()).toEqual(before)
+  expect(git("cat-file", "-e", blob).status).not.toBe(0)
+  expect(git("cat-file", "-e", tree).status).not.toBe(0)
+  writeFileSync(join(root, ".env"), "TOKEN=changed\n")
+  expect(repo(root).tree()).not.toBe(tree)
+  expect(objects()).toEqual(before)
 })
 
 test("hears a case file added while it watches", async () => {

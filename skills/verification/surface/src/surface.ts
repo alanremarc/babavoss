@@ -21,6 +21,22 @@ type Result = Update<Model, Command>
 const HOW =
   "A case is a Markdown file under verification/ (shared: the regression suite) or .local/verification/ (this worktree's): a header between `---` lines (id, area, covers), a `# ` title, `## Setup` with exact commands, and `## Steps`, a numbered list, each step with **Expect:**. A run walks cases on the tree as it stands; each step is recorded with what was done and seen. A run whose tree has since moved no longer holds."
 
+/** Words that give a verdict and see nothing: a note made of these alone ("ok", "worked as expected") is a claim. */
+const VERDICT = new Set(
+  "ok okay k yes y done fine good great all it this that works worked working work as expected expectedly passed passes pass passing success successful succeeded correct correctly looks look lgtm verified confirmed checked same matches matched".split(
+    " ",
+  ),
+)
+/** Why a note records nothing seen, or undefined where it holds something. */
+const empty = (note: string) => {
+  const words = note.toLowerCase().match(/[\p{L}\p{N}_$./\\-]+/gu)?.filter((word) => /[\p{L}\p{N}]/u.test(word)) ?? []
+
+  if (words.length === 0) return "a result with nothing seen is a claim, not a record: say in note what was done and seen, or why it was skipped"
+  if (words.length === 1 || words.every((word) => VERDICT.has(word.replace(/[./\\-]+$/, ""))))
+    return `"${note.trim()}" is a verdict, not what was seen: a note holds what was done and seen (the command, the output or status it gave), or why the step was skipped`
+
+  return undefined
+}
 const by = (actor: string) => (isPerson(actor) ? "person" : "agent")
 const runOf = (m: Model, n: number) => m.runs.find((run) => run.n === n)
 /** A run changed: put in the model at once, its copy written after. */
@@ -50,7 +66,8 @@ const start = action({
     const run: Run = {
       n: Math.max(0, ...m.runs.map((it) => it.n)) + 1,
       label: label?.trim() ?? "",
-      tree: "",
+      // The tree as the surface last read it: the run knows it from the start; only where none is read yet is it read after.
+      tree: m.tree,
       cases: fresh(ids.map((id) => m.cases.find((c) => c.id === id)!)),
       by: by(call.actor),
       t: call.t ?? 0,
@@ -59,10 +76,7 @@ const start = action({
 
     return {
       model: { ...m, runs: [...m.runs, run] },
-      commands: [
-        { kind: "write", run, fresh: true },
-        { kind: "snap", n: run.n },
-      ],
+      commands: [{ kind: "write", run, fresh: true }, ...(run.tree ? [] : [{ kind: "snap" as const, n: run.n }])],
       notices: [{ text: `Run ${run.n} started: ${run.cases.length} cases, ${steps(run).length} steps`, at: `/runs/${run.n}` }, ...broken],
     }
   },
@@ -70,7 +84,7 @@ const start = action({
 
 const step = action({
   name: "step",
-  description: ({ n }) => `record one step of run ${n}: its case, its number from 1, pass, fail or skip, and in note what was done and seen (or why it was skipped)`,
+  description: ({ n }) => `record one step of run ${n}: its case, its number from 1, pass, fail or skip, and in note what was done and seen (or why it was skipped); a step recorded again keeps, and shows, what it replaced`,
   subject: { n: "number" },
   inputs: { case: "string", step: "number", result: { type: "string", choices: RESULTS }, note: "string" },
   update: (m: Model, { n, case: id, step: k, result, note }, call): Result => {
@@ -80,10 +94,20 @@ const step = action({
     if (!run) return { refused: `no run is ${n}` }
     if (!walk) return { refused: `run ${n} does not walk ${id}: it walks ${run.cases.map((c) => c.id).join(", ")}` }
     if (!Number.isInteger(k) || !walk.steps[k - 1]) return { refused: `${id} has steps 1 to ${walk.steps.length}, no step ${k}` }
-    if (!note.trim()) return { refused: "a result with nothing seen is a claim, not a record: say in note what was done and seen, or why it was skipped" }
+    const nothing = empty(note)
+    const before = walk.steps[k - 1]!
 
-    const next = walk.steps.map((s, i) => (i === k - 1 ? { ...s, result, note: note.trim(), by: by(call.actor), t: call.t ?? 0 } : s))
-    const told: Notice[] = result === "fail" ? [{ text: `Run ${n}: ${id} step ${k} failed`, at: `/runs/${n}/${id}/${k}`, highlight: true }] : []
+    if (nothing) return { refused: nothing }
+    if (before.result === result && before.note === note.trim()) return { refused: `${id} step ${k} is already recorded ${result} with this note` }
+
+    // A step recorded again keeps what it replaced, with who and when: a record that can be quietly rewritten is not one.
+    const was = before.result ? [...(before.was ?? []), { result: before.result, note: before.note, by: before.by, t: before.t }] : before.was
+    const next = walk.steps.map((s, i) => (i === k - 1 ? { ...s, result, note: note.trim(), by: by(call.actor), t: call.t ?? 0, ...(was ? { was } : {}) } : s))
+    const at = `/runs/${n}/${id}/${k}`
+    const told: Notice[] = [
+      ...(before.result ? [{ text: `Run ${n}: ${id} step ${k} rewritten: was ${before.result}, now ${result}`, at }] : []),
+      ...(result === "fail" ? [{ text: `Run ${n}: ${id} step ${k} failed`, at, highlight: true as const }] : []),
+    ]
 
     return saved(m, { ...run, cases: run.cases.map((c) => (c.id === id ? { ...c, steps: next } : c)) }, told)
   },
@@ -160,7 +184,7 @@ const pages = view<Model, Command>([start, step, account], {
           id: walk.id,
           title: walk.title,
           path: walk.path,
-          steps: walk.steps.map((s, i) => ({ at: `/runs/${run.n}/${walk.id}/${i + 1}`, k: i + 1, ...s })),
+          steps: walk.steps.map((s, i) => ({ at: `/runs/${run.n}/${walk.id}/${i + 1}`, k: i + 1, ...s, rewritten: s.was?.length ?? 0 })),
         })),
         step: step.bind({ n: run.n }),
         account: account.bind({ n: run.n }),
@@ -184,6 +208,8 @@ const pages = view<Model, Command>([start, step, account], {
         k: Number(k),
         of: walk.steps.length,
         ...it,
+        rewritten: it.was?.length ?? 0,
+        was: it.was ?? [],
         step: step.bind({ n: run.n }),
       }
     )
