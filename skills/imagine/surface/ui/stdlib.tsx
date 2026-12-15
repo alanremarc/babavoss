@@ -1,4 +1,4 @@
-// Standard library of ~26 composable React views for Canvas v2 declarative widget trees:
+// Standard library of ~26 composable React views for Imagine's declarative widget trees:
 // layout (Stack, Grid, Split, Scroll, Tabs), text/diagram (Heading, Text, Markdown, Badge, Callout, Divider, Topic, Pill),
 // data/evidence (Metric, KeyValue, Table, BarList, Diff, Code, Sequence, Contrast), interactive controls
 // (Segmented, Toggle, Select, Button), and media/escape hatch (Image, Html).
@@ -156,7 +156,7 @@ function SplitView({ direction, ratio, gap, padding, divider, children }: Stdlib
 function ScrollView({ padding, children }: StdlibProps) {
   const pad = asNum(padding, 14)
 
-  // Scrolling is owned at the Canvas widget level (WidgetScrollSurface); ScrollView acts as a clean padded wrapper.
+  // Scrolling is owned at the board's widget level (WidgetScrollSurface); ScrollView acts as a clean padded wrapper.
   return (
     <div style={{ padding: pad }} className="flex min-w-0 flex-col">
       {children}
@@ -281,7 +281,12 @@ function MarkdownView({ content, padding, ctx }: StdlibProps) {
 
 function BadgeView({ label, tone }: StdlibProps) {
   return (
-    <span className={cn("inline-flex w-fit items-center rounded-sm px-2 py-0.5 font-mono text-badge font-medium", TONE_BADGE[asStr(tone, "neutral")] ?? TONE_BADGE.neutral)}>
+    <span
+      className={cn(
+        "inline-flex w-fit items-center rounded-sm px-2 py-0.5 font-mono text-badge font-medium",
+        TONE_BADGE[asStr(tone, "neutral")] ?? TONE_BADGE.neutral,
+      )}
+    >
       {asStr(label)}
     </span>
   )
@@ -360,7 +365,9 @@ function KeyValueView({ items }: StdlibProps) {
       {list.map((item, i) => (
         <div key={i} className="flex items-baseline justify-between gap-3 py-1.5 first:pt-0 last:pb-0">
           <dt className="shrink-0 text-muted-foreground">{asStr(item.key)}</dt>
-          <dd className={cn("min-w-0 truncate text-right", item.mono && "font-mono tabular-nums", TONE_TEXT[asStr(item.tone, "default")] ?? "text-foreground/90")}>
+          <dd
+            className={cn("min-w-0 truncate text-right", item.mono && "font-mono tabular-nums", TONE_TEXT[asStr(item.tone, "default")] ?? "text-foreground/90")}
+          >
             {asStr(item.value)}
           </dd>
         </div>
@@ -510,7 +517,9 @@ function TableView({ columns, rows, markdown, bindRow, rowKey, ctx }: StdlibProp
 
 function BarListView({ items, padding }: StdlibProps) {
   const list = Array.isArray(items)
-    ? items.filter((it): it is { label: string; value: number; max?: number; meta?: string; tone?: string; muted?: boolean } => typeof it === "object" && it !== null)
+    ? items.filter(
+        (it): it is { label: string; value: number; max?: number; meta?: string; tone?: string; muted?: boolean } => typeof it === "object" && it !== null,
+      )
     : []
   const maxVal = Math.max(1, ...list.map((it) => Math.max(asNum(it.max, 0), asNum(it.value, 0))))
 

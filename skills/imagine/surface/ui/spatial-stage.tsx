@@ -1,4 +1,4 @@
-// Spatial Canvas v2 stage: positions declarative widgets (sheet, note, bare, frame) on an infinite wall with
+// Spatial board stage (Imagine): positions declarative widgets (sheet, note, bare, frame) on an infinite wall with
 // Move-by-default selection, marquee multi-select, SketchUp drafting inference, zoom-compensated resize corners,
 // inline Markdown sticky-note editing, right-click context menu, nested board links, and live React ViewTree rendering.
 import {
@@ -1315,7 +1315,9 @@ export function SpatialStage({
 
                   const moveEls = moveIds.map((id) => byId.get(id)).filter((item): item is SpatialWidget => Boolean(item))
                   const bounds = computeBounds(moveEls)
-                  const groupOrigin: Rect = bounds ? { x: bounds.minX, y: bounds.minY, w: bounds.width, h: bounds.height } : { x: el.x, y: el.y, w: el.w, h: el.h }
+                  const groupOrigin: Rect = bounds
+                    ? { x: bounds.minX, y: bounds.minY, w: bounds.width, h: bounds.height }
+                    : { x: el.x, y: el.y, w: el.w, h: el.h }
 
                   seedAcquiredRefs(moveIds)
                   dragRef.current = {
@@ -1448,7 +1450,8 @@ export function SpatialStage({
                                     e.stopPropagation()
                                     openLinked()
                                   }}
-                                  className="inline-flex items-center gap-0.5 rounded-xs px-1 text-badge text-muted-foreground transition-colors hover:bg-foreground/[0.06] hover:text-foreground"
+                                  className="inline-flex items-center gap-0.5 rounded-xs px-1 text-badge text-muted-foreground transition-colors
+                                    hover:bg-foreground/[0.06] hover:text-foreground"
                                 >
                                   <span className="max-w-32 truncate">{linkedTarget.label}</span>
                                   <ArrowUpRightIcon aria-hidden className="size-2.5 shrink-0" />
@@ -1485,7 +1488,8 @@ export function SpatialStage({
                               }
                             }}
                             placeholder="Write a note (Markdown supported)…"
-                            className="min-h-0 w-full flex-1 resize-none overflow-x-hidden overflow-y-auto bg-transparent text-meta leading-relaxed whitespace-pre-wrap break-words text-foreground/85 outline-none placeholder:text-muted-foreground/50"
+                            className="min-h-0 w-full flex-1 resize-none overflow-x-hidden overflow-y-auto bg-transparent text-meta leading-relaxed
+                              whitespace-pre-wrap break-words text-foreground/85 outline-none placeholder:text-muted-foreground/50"
                           />
                         </div>
                       ) : (
@@ -1535,7 +1539,10 @@ export function SpatialStage({
 
                       {/* Live coordinate & drafting-inference whisper while dragging/resizing */}
                       {isDragging && el.id === (dragRef.current?.kind === "move" ? dragRef.current.items[0]?.id : el.id) && (
-                        <div className="pointer-events-none absolute -bottom-5 left-0 flex items-center gap-1.5 font-mono text-badge whitespace-nowrap text-muted-foreground tabular-nums">
+                        <div
+                          className="pointer-events-none absolute -bottom-5 left-0 flex items-center gap-1.5 font-mono text-badge whitespace-nowrap
+                            text-muted-foreground tabular-nums"
+                        >
                           <span>
                             {el.x}, {el.y} · {el.w}×{el.h}
                           </span>
@@ -1545,7 +1552,10 @@ export function SpatialStage({
 
                       {/* Quiet overlap indicator */}
                       {hasOverlap && (
-                        <div className="pointer-events-none absolute right-2 -bottom-2.5 inline-flex items-center gap-1 rounded-full bg-warning/90 px-1.5 py-0.5 font-mono text-badge font-medium text-background">
+                        <div
+                          className="pointer-events-none absolute right-2 -bottom-2.5 inline-flex items-center gap-1 rounded-full bg-warning/90 px-1.5 py-0.5
+                            font-mono text-badge font-medium text-background"
+                        >
                           <AlertTriangleIcon aria-hidden className="size-2.5" />
                           <span>{overlaps.join(", ")}</span>
                         </div>
@@ -1563,7 +1573,8 @@ export function SpatialStage({
                             e.stopPropagation()
                             runRemoveMany([el.id])
                           }}
-                          className="absolute -top-2.5 -right-2.5 z-10 inline-flex size-5 items-center justify-center rounded-full border bg-popover text-muted-foreground shadow-xs hover:text-destructive"
+                          className="absolute -top-2.5 -right-2.5 z-10 inline-flex size-5 items-center justify-center rounded-full border bg-popover
+                            text-muted-foreground shadow-xs hover:text-destructive"
                         >
                           <Trash2Icon aria-hidden className="size-2.5" />
                         </button>
@@ -1643,8 +1654,24 @@ export function SpatialStage({
                           <line x1={g.start} y1={g.cross} x2={g.end} y2={g.cross} stroke={color} strokeWidth={1.25 * inv} />
                           <line x1={g.start} y1={g.cross - 4 * inv} x2={g.start} y2={g.cross + 4 * inv} stroke={color} strokeWidth={1.25 * inv} />
                           <line x1={g.end} y1={g.cross - 4 * inv} x2={g.end} y2={g.cross + 4 * inv} stroke={color} strokeWidth={1.25 * inv} />
-                          <rect x={mid - 14 * inv} y={g.cross - 8 * inv} width={28 * inv} height={16 * inv} rx={3 * inv} fill="var(--wall-bg)" stroke={color} strokeWidth={0.75 * inv} />
-                          <text x={mid} y={g.cross} textAnchor="middle" dominantBaseline="central" fill={color} style={{ fontSize: `${9.5 * inv}px`, fontFamily: "ui-monospace, monospace", fontWeight: 600 }}>
+                          <rect
+                            x={mid - 14 * inv}
+                            y={g.cross - 8 * inv}
+                            width={28 * inv}
+                            height={16 * inv}
+                            rx={3 * inv}
+                            fill="var(--wall-bg)"
+                            stroke={color}
+                            strokeWidth={0.75 * inv}
+                          />
+                          <text
+                            x={mid}
+                            y={g.cross}
+                            textAnchor="middle"
+                            dominantBaseline="central"
+                            fill={color}
+                            style={{ fontSize: `${9.5 * inv}px`, fontFamily: "ui-monospace, monospace", fontWeight: 600 }}
+                          >
                             {labelText}
                           </text>
                         </g>
@@ -1653,8 +1680,24 @@ export function SpatialStage({
                           <line x1={g.cross} y1={g.start} x2={g.cross} y2={g.end} stroke={color} strokeWidth={1.25 * inv} />
                           <line x1={g.cross - 4 * inv} y1={g.start} x2={g.cross + 4 * inv} y2={g.start} stroke={color} strokeWidth={1.25 * inv} />
                           <line x1={g.cross - 4 * inv} y1={g.end} x2={g.cross + 4 * inv} y2={g.end} stroke={color} strokeWidth={1.25 * inv} />
-                          <rect x={g.cross - 14 * inv} y={mid - 8 * inv} width={28 * inv} height={16 * inv} rx={3 * inv} fill="var(--wall-bg)" stroke={color} strokeWidth={0.75 * inv} />
-                          <text x={g.cross} y={mid} textAnchor="middle" dominantBaseline="central" fill={color} style={{ fontSize: `${9.5 * inv}px`, fontFamily: "ui-monospace, monospace", fontWeight: 600 }}>
+                          <rect
+                            x={g.cross - 14 * inv}
+                            y={mid - 8 * inv}
+                            width={28 * inv}
+                            height={16 * inv}
+                            rx={3 * inv}
+                            fill="var(--wall-bg)"
+                            stroke={color}
+                            strokeWidth={0.75 * inv}
+                          />
+                          <text
+                            x={g.cross}
+                            y={mid}
+                            textAnchor="middle"
+                            dominantBaseline="central"
+                            fill={color}
+                            style={{ fontSize: `${9.5 * inv}px`, fontFamily: "ui-monospace, monospace", fontWeight: 600 }}
+                          >
                             {labelText}
                           </text>
                         </g>
@@ -1668,19 +1711,48 @@ export function SpatialStage({
 
                       return g.dimension === "w" ? (
                         <g key={idx}>
-                          <line x1={r.x} y1={r.y - 8 * inv} x2={r.x + r.w} y2={r.y - 8 * inv} stroke={color} strokeWidth={1.25 * inv} strokeDasharray={`${3 * inv} ${2 * inv}`} />
+                          <line
+                            x1={r.x}
+                            y1={r.y - 8 * inv}
+                            x2={r.x + r.w}
+                            y2={r.y - 8 * inv}
+                            stroke={color}
+                            strokeWidth={1.25 * inv}
+                            strokeDasharray={`${3 * inv} ${2 * inv}`}
+                          />
                           <line x1={r.x} y1={r.y - 12 * inv} x2={r.x} y2={r.y - 4 * inv} stroke={color} strokeWidth={1.25 * inv} />
                           <line x1={r.x + r.w} y1={r.y - 12 * inv} x2={r.x + r.w} y2={r.y - 4 * inv} stroke={color} strokeWidth={1.25 * inv} />
-                          <text x={r.x + r.w / 2} y={r.y - 15 * inv} textAnchor="middle" fill={color} style={{ fontSize: `${9.5 * inv}px`, fontFamily: "ui-monospace, monospace", fontWeight: 600 }}>
+                          <text
+                            x={r.x + r.w / 2}
+                            y={r.y - 15 * inv}
+                            textAnchor="middle"
+                            fill={color}
+                            style={{ fontSize: `${9.5 * inv}px`, fontFamily: "ui-monospace, monospace", fontWeight: 600 }}
+                          >
                             {labelText}
                           </text>
                         </g>
                       ) : (
                         <g key={idx}>
-                          <line x1={r.x - 8 * inv} y1={r.y} x2={r.x - 8 * inv} y2={r.y + r.h} stroke={color} strokeWidth={1.25 * inv} strokeDasharray={`${3 * inv} ${2 * inv}`} />
+                          <line
+                            x1={r.x - 8 * inv}
+                            y1={r.y}
+                            x2={r.x - 8 * inv}
+                            y2={r.y + r.h}
+                            stroke={color}
+                            strokeWidth={1.25 * inv}
+                            strokeDasharray={`${3 * inv} ${2 * inv}`}
+                          />
                           <line x1={r.x - 12 * inv} y1={r.y} x2={r.x - 4 * inv} y2={r.y} stroke={color} strokeWidth={1.25 * inv} />
                           <line x1={r.x - 12 * inv} y1={r.y + r.h} x2={r.x - 4 * inv} y2={r.y + r.h} stroke={color} strokeWidth={1.25 * inv} />
-                          <text x={r.x - 14 * inv} y={r.y + r.h / 2} textAnchor="end" dominantBaseline="central" fill={color} style={{ fontSize: `${9.5 * inv}px`, fontFamily: "ui-monospace, monospace", fontWeight: 600 }}>
+                          <text
+                            x={r.x - 14 * inv}
+                            y={r.y + r.h / 2}
+                            textAnchor="end"
+                            dominantBaseline="central"
+                            fill={color}
+                            style={{ fontSize: `${9.5 * inv}px`, fontFamily: "ui-monospace, monospace", fontWeight: 600 }}
+                          >
                             {labelText}
                           </text>
                         </g>
@@ -1700,11 +1772,31 @@ export function SpatialStage({
 
                     return g.orientation === "v" ? (
                       <g key={idx}>
-                        <line x1={g.pos} y1={g.from - pad} x2={g.pos} y2={g.to + pad} stroke={color} strokeWidth={strokeWidth} strokeDasharray={dash} opacity={g.locked ? 0.92 : 0.8} />
+                        <line
+                          x1={g.pos}
+                          y1={g.from - pad}
+                          x2={g.pos}
+                          y2={g.to + pad}
+                          stroke={color}
+                          strokeWidth={strokeWidth}
+                          strokeDasharray={dash}
+                          opacity={g.locked ? 0.92 : 0.8}
+                        />
                         {g.kind === "center" ? (
                           <>
-                            <polygon points={`${g.pos},${g.from - 3.5 * inv} ${g.pos + 3.5 * inv},${g.from} ${g.pos},${g.from + 3.5 * inv} ${g.pos - 3.5 * inv},${g.from}`} fill={color} />
-                            <polygon points={`${g.pos},${g.to - 3.5 * inv} ${g.pos + 3.5 * inv},${g.to} ${g.pos},${g.to + 3.5 * inv} ${g.pos - 3.5 * inv},${g.to}`} fill={color} />
+                            <polygon
+                              points={[
+                                `${g.pos},${g.from - 3.5 * inv}`,
+                                `${g.pos + 3.5 * inv},${g.from}`,
+                                `${g.pos},${g.from + 3.5 * inv}`,
+                                `${g.pos - 3.5 * inv},${g.from}`,
+                              ].join(" ")}
+                              fill={color}
+                            />
+                            <polygon
+                              points={`${g.pos},${g.to - 3.5 * inv} ${g.pos + 3.5 * inv},${g.to} ${g.pos},${g.to + 3.5 * inv} ${g.pos - 3.5 * inv},${g.to}`}
+                              fill={color}
+                            />
                           </>
                         ) : !g.locked ? (
                           <>
@@ -1715,11 +1807,31 @@ export function SpatialStage({
                       </g>
                     ) : (
                       <g key={idx}>
-                        <line x1={g.from - pad} y1={g.pos} x2={g.to + pad} y2={g.pos} stroke={color} strokeWidth={strokeWidth} strokeDasharray={dash} opacity={g.locked ? 0.92 : 0.8} />
+                        <line
+                          x1={g.from - pad}
+                          y1={g.pos}
+                          x2={g.to + pad}
+                          y2={g.pos}
+                          stroke={color}
+                          strokeWidth={strokeWidth}
+                          strokeDasharray={dash}
+                          opacity={g.locked ? 0.92 : 0.8}
+                        />
                         {g.kind === "center" ? (
                           <>
-                            <polygon points={`${g.from},${g.pos - 3.5 * inv} ${g.from + 3.5 * inv},${g.pos} ${g.from},${g.pos + 3.5 * inv} ${g.from - 3.5 * inv},${g.pos}`} fill={color} />
-                            <polygon points={`${g.to},${g.pos - 3.5 * inv} ${g.to + 3.5 * inv},${g.pos} ${g.to},${g.pos + 3.5 * inv} ${g.to - 3.5 * inv},${g.pos}`} fill={color} />
+                            <polygon
+                              points={[
+                                `${g.from},${g.pos - 3.5 * inv}`,
+                                `${g.from + 3.5 * inv},${g.pos}`,
+                                `${g.from},${g.pos + 3.5 * inv}`,
+                                `${g.from - 3.5 * inv},${g.pos}`,
+                              ].join(" ")}
+                              fill={color}
+                            />
+                            <polygon
+                              points={`${g.to},${g.pos - 3.5 * inv} ${g.to + 3.5 * inv},${g.pos} ${g.to},${g.pos + 3.5 * inv} ${g.to - 3.5 * inv},${g.pos}`}
+                              fill={color}
+                            />
                           </>
                         ) : !g.locked ? (
                           <>
@@ -1769,7 +1881,8 @@ export function SpatialStage({
                               setInspectId(null)
                               onOpenLink(target)
                             }}
-                            className="inline-flex items-center gap-1 rounded-xs px-2 py-0.5 text-foreground/85 hover:bg-foreground/[0.06] hover:text-foreground"
+                            className="inline-flex items-center gap-1 rounded-xs px-2 py-0.5 text-foreground/85
+                              hover:bg-foreground/[0.06] hover:text-foreground"
                           >
                             <span>{inspectedLink.label}</span>
                             <ArrowUpRightIcon aria-hidden className="size-3" />

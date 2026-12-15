@@ -3,7 +3,7 @@ import { derive, type PresetId, type Theme } from "babavoss/kit"
 
 export type Mode = "light" | "dark"
 export type Appearance = { mode: Mode; scale: number; reduced: boolean; theme: Theme | PresetId }
-// The host can scroll to a section. Canvas scripts remain disabled by both the sandbox and the content policy.
+// The host can scroll to a section. Board scripts remain disabled by both the sandbox and the content policy.
 export const frameSandbox = "allow-same-origin"
 
 const library = `

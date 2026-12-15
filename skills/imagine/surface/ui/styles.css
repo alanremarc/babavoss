@@ -1,4 +1,4 @@
-/* Clean studio-table aesthetic for Canvas: calm warm matte backdrop, clean paper sheets with tight contact
+/* Clean studio-table aesthetic for Imagine boards: calm warm matte backdrop, clean paper sheets with tight contact
    shadows, background/foreground salience, and architectural drafting guides — harmonized for light and dark modes. */
 
 :scope {
@@ -167,7 +167,7 @@
   background-color: color-mix(in oklch, var(--diff-mark) 11%, transparent);
 }
 
-/* Canvas-owned widget scroll viewport: hide native scrollbars so scroll never shifts internal layout */
+/* Board-owned widget scroll viewport: hide native scrollbars so scroll never shifts internal layout */
 .canvas-scroll-viewport {
   scrollbar-width: none;
   -ms-overflow-style: none;

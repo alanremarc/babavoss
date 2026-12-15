@@ -1,4 +1,4 @@
-// Studio-paper interactive exhibit renderers for Canvas: pure cotton-paper sheets with zero window-chrome headers
+// Studio-paper interactive exhibit renderers for Imagine boards: pure cotton-paper sheets with zero window-chrome headers
 // and subtle comprehension-aiding interactions (unified/split diff with pencil line-bookmarking, click-to-sort tables,
 // side-by-side/flip contrasts, step-by-step causal sequence walkthroughs, and mounted image/SVG proofs). A note's
 // Markdown is the kit's Content.Markdown.

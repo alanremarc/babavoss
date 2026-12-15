@@ -325,6 +325,41 @@ describe("board stories", () => {
   })
 })
 
+describe("board links and rail steps name boards that stand", () => {
+  test("a link with the retired /canvas/ prefix still reaches its board, and a rail step cannot name a board not yet made", async () => {
+    const s = story(imagine)
+
+    await s.world.send({ kind: "files", boards: [], customViews: [], compiled: {} })
+    expect(await s.agent.call("/", "create_board", { source: "local", name: "target", title: "Target", state: "" })).toMatchObject({ outcome: "written" })
+    expect(await s.agent.call("/", "create_board", { source: "local", name: "from", title: "From", state: "" })).toMatchObject({ outcome: "written" })
+
+    const placed = await s.agent.call("/boards/local/from", "place_near", {
+      id: "door",
+      chrome: "sheet",
+      title: "Door",
+      view: "",
+      markdown: "to the target",
+      state: "",
+      tag: "",
+      salience: "normal",
+      link: "/canvas/boards/local/target",
+      tone: "neutral",
+      anchor: "",
+      relation: "right",
+      align: "start",
+      gap: 40,
+      w: 0,
+      h: 0,
+    })
+
+    expect(placed).toMatchObject({ outcome: "written" })
+
+    const refused = await s.agent.call("/", "rail", { steps: "now | build | a step | local/not-yet" })
+
+    expect(JSON.stringify(refused)).toContain("create it first")
+  })
+})
+
 describe("v2 board persistence, custom TSX views & UI rendering", () => {
   test("persists v2 boards and rejects symlinks and oversized files", () => {
     const dir = mkdtempSync(join(tmpdir(), "canvas-v2-files-"))

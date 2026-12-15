@@ -155,6 +155,7 @@ const resolveBoardTarget = (model: Model, raw: string): string | undefined => {
   const trimmed = raw.trim()
 
   if (!trimmed) return undefined
+  // "/canvas/" is the prefix of the retired Canvas surface: it keeps links in boards made there working.
   const prefix = ["/imagine/", "/canvas/"].find((p) => trimmed.startsWith(p))
   const normalized = prefix ? trimmed.slice(prefix.length - 1) : trimmed
 
@@ -182,7 +183,8 @@ const replaceBoard = (model: Model, source: Source, name: string, nextBoard: Spa
 
 const createBoard = action({
   name: "create_board",
-  description: "creates a new v2 declarative spatial board (*.canvas.json) in local (.local/canvases) or tracked (canvases) storage; pass state='' for empty board state",
+  description:
+    "creates a new v2 declarative spatial board (*.canvas.json) in local (.local/canvases) or tracked (canvases) storage; pass state='' for empty board state",
   subject: {},
   inputs: {
     source: sourceChoices,
@@ -219,7 +221,8 @@ const createBoard = action({
 const place = action({
   name: "place",
   description:
-    'places a declarative widget at (x, y) with a ViewNode JSON tree in `view` (or `markdown` shorthand for notes/cards). Set w=0/h=0 to auto-size from the view tree. Read `/views` for all stdlib & custom/*.tsx views.',
+    "places a declarative widget at (x, y) with a ViewNode JSON tree in `view` (or `markdown` shorthand for notes/cards). " +
+    "Set w=0/h=0 to auto-size from the view tree. Read `/views` for all stdlib & custom/*.tsx views.",
   subject: {},
   inputs: {
     id: "string",
@@ -298,7 +301,8 @@ const place = action({
 const placeNear = action({
   name: "place_near",
   description:
-    "places a declarative widget relative to an existing anchor (right|left|below|above|inside) with automatic alignment, collision avoidance, and auto-sizing (w=0, h=0).",
+    "places a declarative widget relative to an existing anchor (right|left|below|above|inside) with automatic alignment, " +
+    "collision avoidance, and auto-sizing (w=0, h=0). Every argument is required: pass an empty string, 0, or the first choice for what you do not need.",
   subject: {},
   inputs: {
     id: "string",
@@ -385,7 +389,9 @@ const placeNear = action({
 
 const setView = action({
   name: "set_view",
-  description: "updates a widget's declarative `view` tree (JSON) or `markdown` shorthand, `state`, `title`, `tag`, `chrome`, `salience`, `tone`, or `link` in place (pass empty string to leave unchanged)",
+  description:
+    "updates a widget's declarative `view` tree (JSON) or `markdown` shorthand, `state`, `title`, `tag`, `chrome`, `salience`, `tone`, " +
+    "or `link` in place (pass empty string to leave unchanged)",
   subject: {},
   inputs: {
     id: "string",
@@ -599,7 +605,8 @@ const fitFrame = action({
       ? found.board.widgets.map((el) => (el.id === id ? frame : el))
       : [frame, ...found.board.widgets]
     const nextBoard: SpatialBoard = { ...found.board, widgets }
-    const feedback = `${existing ? "Refit" : "Created"} frame "${id}" around ${memberIds.length} member${memberIds.length === 1 ? "" : "s"} at (${rect.x}, ${rect.y}, ${rect.w}×${rect.h}).`
+    const memberText = `${memberIds.length} member${memberIds.length === 1 ? "" : "s"}`
+    const feedback = `${existing ? "Refit" : "Created"} frame "${id}" around ${memberText} at (${rect.x}, ${rect.y}, ${rect.w}×${rect.h}).`
 
     return {
       model: replaceBoard(model, source, name, nextBoard, feedback),
@@ -910,7 +917,13 @@ const allActions = [
 const pages = view<Model, Command>(allActions, {
   "/": (model) => ({
     title: "Imagine",
-    how: "Where the session heads, and the boards that picture it. The direction is the session's one: root names it, records each turn the person steers in their own words, rewrites what it understands and lays the rail, all before it answers; a rail step may name the board that pictures it. A line the person marked off is theirs to change: take it up in the chat. Only the person finalizes and reopens. Boards are declarative spatial boards (*.canvas.json v2) in canvases/ (tracked) and .local/canvases/ (local). Every widget mounts a React ViewNode tree (stdlib + canvases/views/*.tsx). Read /views for the full component library and props. A board's actions are called at its path, /boards/<source>/<name>, which names the board: they take no source or name.",
+    how:
+      "Where the session heads, and the boards that picture it. The direction is the session's one: root names it, records each turn the person steers in " +
+      "their own words, rewrites what it understands and lays the rail, all before it answers; a rail step may name a board that already stands " +
+      "(create_board first). A line the person marked off is theirs to change: take it up in the chat. Only the person finalizes and reopens. " +
+      "Boards are declarative spatial boards (*.canvas.json v2) in canvases/ (tracked) and .local/canvases/ (local). " +
+      "Every widget mounts a React ViewNode tree (stdlib + canvases/views/*.tsx). Read /views for the full component library and props. " +
+      "A board's actions are called at its path, /boards/<source>/<name>, which names the board: they take no source or name.",
     ...directionView(model, steer),
     boards: model.boards.map(boardRow),
     customViews: model.customViews.map((v) => ({
@@ -926,7 +939,10 @@ const pages = view<Model, Command>(allActions, {
 
   "/views": (model) => ({
     title: "Imagine View Library",
-    how: 'Pass any `type` below in a widget\'s `view` JSON tree (`{ type, props, children, when }`). Bind reactive state into props with `{ "$": "key" }` or `{ "$board": "key" }`. Drop custom React components into `canvases/views/<Name>.tsx` or `.local/canvases/views/<Name>.tsx` and mount as `"custom/<Name>"`.',
+    how:
+      "Pass any `type` below in a widget's `view` JSON tree (`{ type, props, children, when }`). " +
+      'Bind reactive state into props with `{ "$": "key" }` or `{ "$board": "key" }`. ' +
+      'Drop custom React components into `canvases/views/<Name>.tsx` or `.local/canvases/views/<Name>.tsx` and mount as `"custom/<Name>"`.',
     stdlib: STDLIB_VIEWS.map((v) => ({ ...v, props: { ...v.props }, defaultSize: { ...v.defaultSize } })),
     custom: model.customViews.map((v) => ({
       name: v.name,
@@ -1004,7 +1020,9 @@ const empty = (direction: Direction = NO_DIRECTION): Model => ({ direction, boar
 
 export default surface<Model, Event, Command>({
   description:
-    "Where the session heads, and the boards that picture it: the session's direction (the change it heads for, how it turned, what root understands, its rail and whose move it is) and declarative spatial boards (*.canvas.json) of positioned widgets with views, edges, drill-down links and layout checks. Use to steer a session's work and to lay out in space what prose hides.",
+    "Where the session heads, and the boards that picture it: the session's direction (the change it heads for, how it turned, what root understands, " +
+    "its rail and whose move it is) and declarative spatial boards (*.canvas.json) of positioned widgets with views, edges, drill-down links and " +
+    "layout checks. Use to steer a session's work and to lay out in space what prose hides.",
   init: () => empty(),
   // The direction comes back as it was kept; the boards are read again from disk, never from what the session kept.
   restore: (saved) => empty(restoreDirection((saved as { direction?: unknown } | null)?.direction)),

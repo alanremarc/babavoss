@@ -46,7 +46,12 @@ function Move({ next }: { next: Home["next"] }) {
   const yours = next.who === "person"
 
   return (
-    <div className={cn("flex items-baseline gap-3 rounded-lg border px-3 py-2", yours ? "border-warning/50 bg-warning/10" : "border-border/60 bg-foreground/3")}>
+    <div
+      className={cn(
+        "flex items-baseline gap-3 rounded-lg border px-3 py-2",
+        yours ? "border-warning/50 bg-warning/10" : "border-border/60 bg-foreground/3",
+      )}
+    >
       <span className={cn("shrink-0 text-body font-medium", yours ? "text-warning" : "text-muted-foreground")}>{yours ? "Your move" : "Root is on it"}</span>
       <span className="min-w-0 text-body text-foreground/90">{next.text}</span>
     </div>
@@ -146,7 +151,9 @@ function Understood({ lines, final }: { lines: Home["understood"]; final: boolea
         {lines.map((line) => (
           <li key={line.k} className="group -mx-2 flex items-start gap-2 rounded-md px-2 py-1 hover:bg-foreground/3">
             <span className="w-4 shrink-0 text-end font-mono text-meta leading-5 text-muted-foreground tabular-nums">{line.k}</span>
-            <span className={cn("min-w-0 flex-1 text-body", line.off ? "text-muted-foreground line-through decoration-destructive/60" : "text-foreground/90")}>{line.text}</span>
+            <span className={cn("min-w-0 flex-1 text-body", line.off ? "text-muted-foreground line-through decoration-destructive/60" : "text-foreground/90")}>
+              {line.text}
+            </span>
             {!final && (
               <button
                 type="button"

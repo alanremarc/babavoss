@@ -1,4 +1,4 @@
-// Canvas-level widget scroll container: owns focus-gated scrolling for every widget on the wall, hides native
+// Board-level widget scroll container: owns focus-gated scrolling for every widget on the wall, hides native
 // browser scrollbars completely (zero layout shift), shows a bottom fadeout indicator when unfocused, and draws
 // a stylized interactive scrollbar thumb directly on the widget's right border edge when focused and scrollable.
 import {
@@ -228,7 +228,7 @@ export function WidgetScrollSurface({
         )}
       </div>
 
-      {/* Stylized Canvas-level overlay scrollbar drawn directly on the widget's right border edge (zero layout impact) */}
+      {/* Stylized board-level overlay scrollbar drawn directly on the widget's right border edge (zero layout impact) */}
       {showScrollbar && (
         <div
           role="scrollbar"

@@ -1,5 +1,5 @@
 // Browser runtime bridge & dynamic Blob ESM loader for project custom React views (`canvases/views/*.tsx` & `.local/canvases/views/*.tsx`).
-// Exposes Canvas's single React + babavoss/kit instances to compiled custom modules and hot-reloads whenever mtime changes.
+// Exposes Imagine's single React + babavoss/kit instances to compiled custom modules and hot-reloads whenever mtime changes.
 import * as React from "react"
 import * as jsxRuntime from "react/jsx-runtime"
 import { useEffect, useState, type ComponentType } from "react"

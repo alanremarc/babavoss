@@ -1,5 +1,5 @@
 // On-demand Bun.build compiler for project custom React views (`canvases/views/*.tsx` & `.local/canvases/views/*.tsx`).
-// Rewrites imports of React and babavoss/kit to read from Canvas's already-loaded single runtime bridge so custom views
+// Rewrites imports of React and babavoss/kit to read from Imagine's already-loaded single runtime bridge so custom views
 // never duplicate React instances and can be hot-loaded in the browser via Blob ESM dynamic import.
 import type { BunPlugin } from "bun"
 import type { CustomViewFile } from "./files.ts"
@@ -105,7 +105,8 @@ const reactBridgeCode = () =>
   `const m = globalThis.__BABA_CANVAS_DEPS__.react;\nexport default m;\nexport const { ${REACT_EXPORTS.join(", ")} } = m;\n`
 
 const jsxBridgeCode = () =>
-  `const m = globalThis.__BABA_CANVAS_DEPS__.jsxRuntime;\nexport const jsx = m.jsx;\nexport const jsxs = m.jsxs;\nexport const jsxDEV = m.jsx;\nexport const Fragment = m.Fragment;\n`
+  "const m = globalThis.__BABA_CANVAS_DEPS__.jsxRuntime;\nexport const jsx = m.jsx;\nexport const jsxs = m.jsxs;\n" +
+  "export const jsxDEV = m.jsx;\nexport const Fragment = m.Fragment;\n"
 
 const kitBridgeCode = () =>
   `const m = globalThis.__BABA_CANVAS_DEPS__.kit;\nexport const { ${KIT_EXPORTS.join(", ")} } = m;\n`

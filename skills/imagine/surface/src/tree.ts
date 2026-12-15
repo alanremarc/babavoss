@@ -1,5 +1,5 @@
 // Pure declarative ViewNode schema, state-to-props resolver, conditional evaluator, standard-library view catalog,
-// and automatic widget size estimator for Canvas v2. Browser-safe (zero Node/React dependencies).
+// and automatic widget size estimator for Imagine boards. Browser-safe (zero Node/React dependencies).
 
 export const WIDGET_CHROMES = ["sheet", "note", "bare", "frame"] as const
 export type WidgetChrome = (typeof WIDGET_CHROMES)[number]
@@ -36,7 +36,7 @@ export type StdlibViewMeta = {
   defaultSize: { w: number; h: number }
 }
 
-/** Single source of truth for Canvas's built-in React view library (used for agent `/views` introspection & validation). */
+/** Single source of truth for Imagine's built-in React view library (used for agent `/views` introspection & validation). */
 export const STDLIB_VIEWS: readonly StdlibViewMeta[] = [
   // Layout
   {
@@ -134,7 +134,8 @@ export const STDLIB_VIEWS: readonly StdlibViewMeta[] = [
   {
     type: "Markdown",
     category: "text",
-    description: "Safe word-wrapping Markdown renderer (headings, lists, tasks, quotes, code fences, inline formatting). Double-click editable inside chrome='note'.",
+    description:
+      "Safe word-wrapping Markdown renderer (headings, lists, tasks, quotes, code fences, inline formatting). Double-click editable inside chrome='note'.",
     props: {
       content: "string (Markdown)",
       padding: "number px (default 0)",

@@ -1,4 +1,4 @@
-// Pure spatial geometry & diagram-quality engine for Canvas v2 boards: grid snapping, frame-aware AABB overlap
+// Pure spatial geometry & diagram-quality engine for Imagine boards: grid snapping, frame-aware AABB overlap
 // validation, nearest free-slot suggestion, crowding / frame-straddle / edge-crossing diagnostics, cognitive-load
 // hints, auto-resolve, SketchUp drafting inference, and curved/orthogonal connector geometry. Browser-safe.
 import { estimateViewSize, type ViewNode, type WidgetChrome } from "./tree.ts"
@@ -389,24 +389,35 @@ export function analyzeLayout(widgets: SpatialWidget[], grid: number, edges: Spa
     hints.push(`Board has ${contentNodes.length} widgets — consider splitting into focused linked boards (aim for ≤ 12 per question).`)
   }
   if (crossings.length > 0) {
-    hints.push(`${crossings.length} connector crossing${crossings.length === 1 ? "" : "s"} (${crossings.map((c) => `${c.edgeA} × ${c.edgeB}`).slice(0, 3).join(", ")}) — reorder targets to untangle flow.`)
+    const pairs = crossings.map((c) => `${c.edgeA} × ${c.edgeB}`).slice(0, 3).join(", ")
+
+    hints.push(`${crossings.length} connector crossing${crossings.length === 1 ? "" : "s"} (${pairs}) — reorder targets to untangle flow.`)
   }
   if (straddling.length > 0) {
-    hints.push(`${straddling.length} widget${straddling.length === 1 ? "" : "s"} straddle a frame border (${straddling.map((s) => `${s.element} on ${s.frame}`).slice(0, 3).join(", ")}) — resize the frame or move cleanly inside/outside.`)
+    const which = straddling.map((s) => `${s.element} on ${s.frame}`).slice(0, 3).join(", ")
+
+    hints.push(
+      `${straddling.length} widget${straddling.length === 1 ? "" : "s"} straddle a frame border (${which}) — ` +
+        "resize the frame or move cleanly inside/outside.",
+    )
   }
 
   const foregroundCount = contentNodes.filter((el) => el.salience === "foreground").length
 
   if (contentNodes.length >= 4 && foregroundCount > Math.ceil(contentNodes.length * 0.5)) {
     hints.push(
-      `${foregroundCount} of ${contentNodes.length} widgets are marked foreground — when everything stands out, nothing is salient (reserve foreground for the 1–3 pivotal shifts).`,
+      `${foregroundCount} of ${contentNodes.length} widgets are marked foreground — when everything stands out, nothing is salient ` +
+        "(reserve foreground for the 1–3 pivotal shifts).",
     )
   }
 
   const unlabeledArrows = edges.filter((e) => e.style !== "branch" && !e.label?.trim())
 
   if (unlabeledArrows.length > 0) {
-    hints.push(`${unlabeledArrows.length} arrow${unlabeledArrows.length === 1 ? "" : "s"} lack verb labels — label relationships (e.g. "reads state", "HTTP/JSON") or use style="branch" for mind-map twigs.`)
+    hints.push(
+      `${unlabeledArrows.length} arrow${unlabeledArrows.length === 1 ? "" : "s"} lack verb labels — label relationships (e.g. "reads state", "HTTP/JSON") ` +
+        'or use style="branch" for mind-map twigs.',
+    )
   }
 
   const bounds = computeBounds(widgets)
@@ -538,7 +549,8 @@ export function formatPlacementFeedback(
   straddledFrames: string[] = [],
 ): string {
   const pos = `(${element.x}, ${element.y}, ${element.w}×${element.h})`
-  const snapNote = snapped ? ` [snapped from (${Math.round(requested.x)}, ${Math.round(requested.y)}, ${Math.round(requested.w)}×${Math.round(requested.h)})]` : ""
+  const from = `(${Math.round(requested.x)}, ${Math.round(requested.y)}, ${Math.round(requested.w)}×${Math.round(requested.h)})`
+  const snapNote = snapped ? ` [snapped from ${from}]` : ""
   const notes: string[] = []
 
   if (hits.length > 0) {

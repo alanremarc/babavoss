@@ -274,7 +274,9 @@ export default function Stage() {
               <button
                 type="button"
                 aria-label="Switch board"
-                className="-ml-[7px] inline-flex size-row shrink-0 items-center justify-center rounded-full text-muted-foreground outline-none transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring aria-expanded:bg-foreground/[0.08] aria-expanded:text-foreground"
+                className="-ml-[7px] inline-flex size-row shrink-0 items-center justify-center rounded-full text-muted-foreground outline-none transition-colors
+                  hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring aria-expanded:bg-foreground/[0.08]
+                  aria-expanded:text-foreground"
               >
                 <LayoutGridIcon aria-hidden className="size-glyph shrink-0" />
               </button>
@@ -324,10 +326,22 @@ export default function Stage() {
 
   const toolbar = activeBoard ? (
     <>
-      <Button variant={tool === "select" ? "secondary" : "ghost"} size="icon-sm" tip="Move & interact (middle-click drag to pan)" aria-pressed={tool === "select"} onClick={() => setTool("select")}>
+      <Button
+        variant={tool === "select" ? "secondary" : "ghost"}
+        size="icon-sm"
+        tip="Move & interact (middle-click drag to pan)"
+        aria-pressed={tool === "select"}
+        onClick={() => setTool("select")}
+      >
         <MousePointer2Icon />
       </Button>
-      <Button variant={tool === "pan" ? "secondary" : "ghost"} size="icon-sm" tip="Hand / Pan (double-click a widget to select & move)" aria-pressed={tool === "pan"} onClick={() => setTool("pan")}>
+      <Button
+        variant={tool === "pan" ? "secondary" : "ghost"}
+        size="icon-sm"
+        tip="Hand / Pan (double-click a widget to select & move)"
+        aria-pressed={tool === "pan"}
+        onClick={() => setTool("pan")}
+      >
         <HandIcon />
       </Button>
       <Toolbar.Divider />
@@ -343,7 +357,13 @@ export default function Stage() {
       >
         <MagnetIcon />
       </Button>
-      <Button variant={showGrid ? "secondary" : "ghost"} size="icon-sm" tip={showGrid ? "Hide pinboard grid" : "Show pinboard grid"} aria-pressed={showGrid} onClick={() => setShowGrid((was) => !was)}>
+      <Button
+        variant={showGrid ? "secondary" : "ghost"}
+        size="icon-sm"
+        tip={showGrid ? "Hide pinboard grid" : "Show pinboard grid"}
+        aria-pressed={showGrid}
+        onClick={() => setShowGrid((was) => !was)}
+      >
         <Grid3x3Icon />
       </Button>
       <Button
