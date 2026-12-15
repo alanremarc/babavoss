@@ -3,11 +3,9 @@
 import { useEffect, useRef, useState, type RefObject } from "react"
 import { ChevronsDownUpIcon, EyeIcon, EyeOffIcon, FolderIcon, RefreshCwIcon, SearchIcon, XIcon } from "lucide-react"
 import { Button, Sidebar, useInspector } from "babavoss/kit"
+import { modKey } from "babavoss/ui"
 import type { DirEntry, DirListing, SearchResult } from "../src/disk.ts"
 import { fileIconFor, parentDir } from "./helpers.tsx"
-
-/** Platform modifier label for keyboard shortcut hints. */
-export const MOD = typeof navigator !== "undefined" && /Mac|iPhone|iPad|iPod/.test(navigator.platform || navigator.userAgent) ? "⌘" : "Ctrl+"
 
 function TreeBranch({
   dirPath,
@@ -193,7 +191,7 @@ export function ExplorerSidebar({
                 }
               }
             }}
-            placeholder={`Find file… (${MOD}P)`}
+            placeholder={`Find file… (${modKey}P)`}
             aria-label="Find file in project"
             className="w-full min-w-0 bg-transparent text-meta text-foreground outline-none placeholder:text-muted-foreground/70"
           />

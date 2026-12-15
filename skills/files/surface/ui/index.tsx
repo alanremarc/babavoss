@@ -4,10 +4,10 @@
 import { useCallback, useEffect, useRef, useState } from "react"
 import { CheckIcon, Code2Icon, CopyIcon, EyeIcon, FolderOpenIcon, RefreshCwIcon, SearchIcon, WrapTextIcon } from "lucide-react"
 import { Button, Content, Frame, Header, usePref } from "babavoss/kit"
-import { matchRoute, useConventions, useLive, useTab } from "babavoss/ui"
+import { matchRoute, modKey, useConventions, useLive, useTab } from "babavoss/ui"
 import type { FilesRootView } from "../src/surface.ts"
 import { CodeViewer, type ViewMode } from "./code-viewer.tsx"
-import { ExplorerSidebar, MOD } from "./explorer.tsx"
+import { ExplorerSidebar } from "./explorer.tsx"
 import { fileIconFor, parentDir } from "./helpers.tsx"
 import { FileTabBar } from "./tab-bar.tsx"
 
@@ -175,7 +175,7 @@ export default function FilesPage() {
           )}
           {isTextCode && (
             <>
-              <Button variant={findOpen ? "secondary" : "ghost"} size="icon-sm" tip={`Find in file (${MOD}F)`} aria-pressed={findOpen} onClick={() => setFindOpen((was) => !was)}>
+              <Button variant={findOpen ? "secondary" : "ghost"} size="icon-sm" tip={`Find in file (${modKey}F)`} aria-pressed={findOpen} onClick={() => setFindOpen((was) => !was)}>
                 <SearchIcon />
               </Button>
               <Button variant={wrap ? "secondary" : "ghost"} size="icon-sm" tip="Toggle word wrap (Alt+Z)" aria-pressed={wrap} onClick={() => setWrap((was) => !was)}>
@@ -221,7 +221,7 @@ export default function FilesPage() {
               <div className="flex flex-col gap-1">
                 <p className="text-body font-medium text-foreground">Pick a file from {view.rootName}</p>
                 <p className="text-meta text-muted-foreground">
-                  Single-click previews · double-click pins · <span className="font-mono">{MOD}P</span> filters files
+                  Single-click previews · double-click pins · <span className="font-mono">{modKey}P</span> filters files
                 </p>
               </div>
               {quickFiles.length > 0 && (

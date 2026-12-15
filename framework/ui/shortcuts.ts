@@ -13,6 +13,8 @@ export type KeyEventLike = {
 }
 
 export const mac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform)
+/** Platform modifier label for keyboard shortcut hints (`⌘` on macOS, `Ctrl+` elsewhere). */
+export const modKey = mac ? "⌘" : "Ctrl+"
 export const ALLOW_SHORTCUTS_MARK = "data-allow-shortcuts"
 
 export type Focused = { tagName: string; type?: string; isContentEditable?: boolean; marked: (name: string) => boolean }
