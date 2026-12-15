@@ -6,17 +6,17 @@
 // picks, and writes nothing else.
 import { useContext, useEffect, useMemo, useRef, useState } from "react"
 import { Check, ExternalLink, Flag, Maximize2 } from "lucide-react"
-import { Button } from "../../kit/components/button.tsx"
-import { Dialog, DialogContent, DialogTitle } from "../../kit/components/dialog.tsx"
-import { Tooltip, TooltipContent, TooltipTrigger } from "../../kit/components/tooltip.tsx"
-import { cn } from "../../kit/cn.ts"
-import { HeaderBar, HeaderTitle } from "../../kit/layouts/bars.tsx"
-import { ContentEmpty } from "../../kit/layouts/content.tsx"
-import { ContentMarkdown } from "../../kit/layouts/markdown.tsx"
-import type { StatusTone } from "../../kit/layouts/sidebar.tsx"
-import { call, read } from "../../ui/client.ts"
-import { ChangesContext } from "../../ui/tab.tsx"
-import { Face } from "../../ui/face.tsx"
+import { Button } from "../../../kit/components/button.tsx"
+import { Dialog, DialogContent, DialogTitle } from "../../../kit/components/dialog.tsx"
+import { Tooltip, TooltipContent, TooltipTrigger } from "../../../kit/components/tooltip.tsx"
+import { cn } from "../../../kit/cn.ts"
+import { HeaderBar, HeaderTitle } from "../../../kit/layouts/bars.tsx"
+import { ContentEmpty } from "../../../kit/layouts/content.tsx"
+import { ContentMarkdown } from "../../../kit/layouts/markdown.tsx"
+import type { StatusTone } from "../../../kit/layouts/sidebar.tsx"
+import { call, read } from "../../../ui/client.ts"
+import { ChangesContext } from "../../../ui/tab.tsx"
+import { Face } from "../../../ui/face.tsx"
 import {
   ago,
   EXHIBIT_SANDBOX,

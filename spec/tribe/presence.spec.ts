@@ -3,7 +3,7 @@
 // there, at an agent's pace of a call every few seconds, and fades once they stop; two faces at most, each in its place, and
 // a third actor waits for one to stop; the person's own actions and refused calls show none.
 import { expect, it } from "bun:test"
-import { AT_ONCE, AT_WORK_WITHIN, FADE_OUT, faces, heard, HOLD, HOLD_AT_WORK, nextChange, type Presence } from "../../framework/tribe/ui/presence.ts"
+import { AT_ONCE, AT_WORK_WITHIN, FADE_OUT, faces, heard, HOLD, HOLD_AT_WORK, nextChange, type Presence } from "../../framework/tribe/ui/shell/presence.ts"
 
 const TAB = "/files"
 const ROOT = "agent:s"

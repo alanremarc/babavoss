@@ -2,10 +2,10 @@
 // plus a subtle 2px top edge loading hairline and crash recovery alert.
 import { type ReactNode } from "react"
 import { RotateCwIcon } from "lucide-react"
-import { cn } from "../../kit/cn.ts"
-import { Alert, AlertDescription, AlertTitle } from "../../kit/components/alert"
-import { Button } from "../../kit/components/button"
-import { contentId, tabId } from "./rail.tsx"
+import { cn } from "../../../kit/cn.ts"
+import { Alert, AlertDescription, AlertTitle } from "../../../kit/components/alert"
+import { Button } from "../../../kit/components/button"
+import { contentId, tabId } from "../rail/rail.tsx"
 
 /** Stacked absolute-fill tab panel keeping inactive iframes warm in memory for instant tab swaps. */
 export function TabContent({ address, hidden, children }: { address: string; hidden: boolean; children: ReactNode }) {

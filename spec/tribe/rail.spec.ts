@@ -1,6 +1,6 @@
 // The side rail: dragging, close successor, arrow/Home/End navigation, tab marks, and fixed shortcuts.
 import { describe, expect, it } from "bun:test"
-import { cycled, dragged, markOf, moved, standing, stepOf, successor } from "../../framework/tribe/ui/rail.ts"
+import { cycled, dragged, markOf, moved, standing, stepOf, successor } from "../../framework/tribe/ui/rail/rail.ts"
 import { ALLOW_SHORTCUTS_MARK, commandOf, yields, type Focused } from "../../framework/ui/shortcuts.ts"
 
 const tab = (name: string) => ({ at: `/${name}` })

@@ -1,6 +1,6 @@
 // Shell notifications queue, shell-owned modal queue, expanded rail surface states, and iframe bridge guards.
 import { expect, test } from "bun:test"
-import { markOf, standing } from "../../framework/tribe/ui/rail.ts"
+import { markOf, standing } from "../../framework/tribe/ui/rail/rail.ts"
 import { BRIDGE_VERSION, isChildMessage, isParentMessage } from "../../framework/ui/bridge.ts"
 import { enqueueModal, settleFrontModal, type ModalEntry } from "../../framework/ui/modals.ts"
 import {

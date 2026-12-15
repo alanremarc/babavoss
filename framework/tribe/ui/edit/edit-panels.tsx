@@ -1,13 +1,13 @@
 // Inspector sub-panels for Edit Mode: 4-tier `useInspector()` widget diagnostic cards (`InspectorCard`) and live
 // behavioral `story()` checks panel (`ChecksPanel`).
 import { CheckCircle2Icon, CircleMinusIcon, PlayIcon, RefreshCwIcon, XCircleIcon } from "lucide-react"
-import { cn } from "../../kit/cn.ts"
-import { Badge } from "../../kit/components/badge.tsx"
-import { Button } from "../../kit/components/button.tsx"
-import { Switch } from "../../kit/components/switch.tsx"
-import type { InspectorControl, InspectorRect, InspectorSnapshot, InspectorStatus } from "../../kit/inspector.ts"
-import { Header } from "../../kit/layouts/bars.tsx"
-import type { CheckSuite, SurfaceChecks } from "../src/checks.ts"
+import { cn } from "../../../kit/cn.ts"
+import { Badge } from "../../../kit/components/badge.tsx"
+import { Button } from "../../../kit/components/button.tsx"
+import { Switch } from "../../../kit/components/switch.tsx"
+import type { InspectorControl, InspectorRect, InspectorSnapshot, InspectorStatus } from "../../../kit/inspector.ts"
+import { Header } from "../../../kit/layouts/bars.tsx"
+import type { CheckSuite, SurfaceChecks } from "../../src/checks.ts"
 
 const STATUS_META: Record<InspectorStatus, { dot: string; label?: string; cls?: string }> = {
   ok: { dot: "bg-success" },

@@ -1,6 +1,6 @@
 // What the rail's faces and the members' pages say, as pure functions: how a member stands in a word and since when, what
 // waits on the person, and what an exhibit's frame may do. The colour each face takes is babavoss/ui's (face.tsx).
-import type { Standing } from "../../ui/face.tsx"
+import type { Standing } from "../../../ui/face.tsx"
 
 export type State = Standing
 /** A member as /members lists it. */

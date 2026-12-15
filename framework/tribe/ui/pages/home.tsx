@@ -1,9 +1,9 @@
 // Home: the page where no tab is shown. A calm waiting page: the surfaces stand on the rail, so it says only where to
 // look, what is wrong where no surface is found, and the session's footer.
 import { useEffect, useState, type ReactNode } from "react"
-import { agentNameOf } from "../../core/session.ts"
-import { cn } from "../../kit/cn.ts"
-import { Tooltip, TooltipContent, TooltipTrigger } from "../../kit/components/tooltip.tsx"
+import { agentNameOf } from "../../../core/session.ts"
+import { cn } from "../../../kit/cn.ts"
+import { Tooltip, TooltipContent, TooltipTrigger } from "../../../kit/components/tooltip.tsx"
 import type { HomeProps } from "./home.ts"
 
 export function Desktop({ title, notice, foot }: HomeProps) {

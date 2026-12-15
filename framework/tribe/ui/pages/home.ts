@@ -1,6 +1,6 @@
 // What home needs, worked out without a page: a surface's row at /, its display label, and home's props.
 import type { ReactNode } from "react"
-import type { Handle } from "../../core/index.ts"
+import type { Handle } from "../../../core/index.ts"
 
 export type SurfaceEntry = { name: string; description?: string; icon?: string; open?: Handle; broken?: string }
 

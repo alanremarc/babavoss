@@ -47,7 +47,7 @@ import { FIRST_PORT, LAST_PORT, drawPort, keepPort, portOf } from "../../runtime
 import { sessionCwd } from "../../runtime/state/state.ts"
 import { BodyTooLargeError, readBody } from "../../core/surface/http.ts"
 import { VERSION } from "../../runtime/update.ts"
-import type { SessionRow } from "../ui/sessions.ts"
+import type { SessionRow } from "../ui/pages/sessions.ts"
 import { shellUi } from "./hosting.ts"
 
 export type FrontOptions = {

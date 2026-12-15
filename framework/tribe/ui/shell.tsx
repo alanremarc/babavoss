@@ -22,23 +22,23 @@ import { Notifications } from "../../ui/notifications.tsx"
 import { commandOf, mac, useShortcuts } from "../../ui/shortcuts.ts"
 import { ChangesContext, ConventionsContext, ServicesContext, type ShellServices } from "../../ui/tab.tsx"
 import type { SettingsPage as SettingsPageOf } from "../settings/ui/page.tsx"
-import { Overlay, PointedAlert, RefusedAlert, StatusAlert, useAway, useSaid, type Connected } from "./connection.tsx"
-import { EditModeShell, type PreviewOverrides } from "./edit-mode.tsx"
-import { named, type SurfaceEntry } from "./home.ts"
-import { Desktop, factsOf, Foot } from "./home.tsx"
-import { iconFor } from "./icons.tsx"
-import { later } from "./later.ts"
-import { IframeTab, type ForwardedShortcut } from "./iframe-tab.tsx"
+import { Overlay, PointedAlert, RefusedAlert, StatusAlert, useAway, useSaid, type Connected } from "./shell/connection.tsx"
+import { EditModeShell, type PreviewOverrides } from "./edit/edit-mode.tsx"
+import { named, type SurfaceEntry } from "./pages/home.ts"
+import { Desktop, factsOf, Foot } from "./pages/home.tsx"
+import { iconFor } from "./rail/icons.tsx"
+import { later } from "./shell/later.ts"
+import { IframeTab, type ForwardedShortcut } from "./shell/iframe-tab.tsx"
 import { Faces, hues } from "../../ui/face.tsx"
-import { others as besides, ROOT, stands, titled, waitingOn, waitsLine, type MembersView } from "./members.ts"
-import type { MembersPage as MembersPageOf } from "./members.tsx"
-import { faces, heard, nextChange, prune, type Presence } from "./presence.ts"
-import { arrival, HOME, MEMBERS, placeOf, SETTINGS, pointedSince, typingIn, type Pointed } from "./pointing.ts"
-import { cycled, markOf, standing, successor, type Mark } from "./rail.ts"
-import { Rail, tabId, type RailItem, type RailMember } from "./rail.tsx"
-import { addressOf } from "./sessions.ts"
-import { useSessions } from "./sessions.tsx"
-import { LoadingLine, TabBroken, TabContent } from "./tabs.tsx"
+import { others as besides, ROOT, stands, titled, waitingOn, waitsLine, type MembersView } from "./pages/members.ts"
+import type { MembersPage as MembersPageOf } from "./pages/members.tsx"
+import { faces, heard, nextChange, prune, type Presence } from "./shell/presence.ts"
+import { arrival, HOME, MEMBERS, placeOf, SETTINGS, pointedSince, typingIn, type Pointed } from "./shell/pointing.ts"
+import { cycled, markOf, standing, successor, type Mark } from "./rail/rail.ts"
+import { Rail, tabId, type RailItem, type RailMember } from "./rail/rail.tsx"
+import { addressOf } from "./pages/sessions.ts"
+import { useSessions } from "./pages/sessions.tsx"
+import { LoadingLine, TabBroken, TabContent } from "./shell/tabs.tsx"
 
 type Row = { at: string; n: number; surface: string; title?: string; close?: Handle; broken?: string; skill?: string }
 type RootView = {
@@ -54,7 +54,7 @@ type Tab = { row: Row; label: string; icon: ReactNode; mark?: Mark; why: string[
 
 // The shell's own pages, seldom the first one seen, load apart from its first frame.
 const settingsPage = later(() => import("../settings/ui/page.tsx"))
-const membersPage = later(() => import("./members.tsx"))
+const membersPage = later(() => import("./pages/members.tsx"))
 
 function SettingsPage(props: ComponentProps<typeof SettingsPageOf>) {
   const { SettingsPage: Page } = settingsPage.use()

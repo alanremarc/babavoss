@@ -35,21 +35,21 @@ import {
   XIcon,
   ZoomInIcon,
 } from "lucide-react"
-import type { SupervisedStatus } from "../../runtime/supervisor.ts"
+import type { SupervisedStatus } from "../../../runtime/supervisor.ts"
 // The kit by its files, not its index: a page split into parts keeps in its first part every file its index names.
-import { cn } from "../../kit/cn.ts"
-import { Badge } from "../../kit/components/badge.tsx"
-import { Button } from "../../kit/components/button.tsx"
-import type { InspectorRect, InspectorSnapshot } from "../../kit/inspector.ts"
-import { Header } from "../../kit/layouts/bars.tsx"
-import { ContentMarkdown } from "../../kit/layouts/markdown.tsx"
-import { Sidebar } from "../../kit/layouts/sidebar.tsx"
-import { usePref } from "../../kit/prefs.ts"
-import { BRIDGE_VERSION, type ParentMessage } from "../../ui/bridge.ts"
-import { ChangesContext, useConventions } from "../../ui/tab.tsx"
-import type { SurfaceChecks } from "../src/checks.ts"
+import { cn } from "../../../kit/cn.ts"
+import { Badge } from "../../../kit/components/badge.tsx"
+import { Button } from "../../../kit/components/button.tsx"
+import type { InspectorRect, InspectorSnapshot } from "../../../kit/inspector.ts"
+import { Header } from "../../../kit/layouts/bars.tsx"
+import { ContentMarkdown } from "../../../kit/layouts/markdown.tsx"
+import { Sidebar } from "../../../kit/layouts/sidebar.tsx"
+import { usePref } from "../../../kit/prefs.ts"
+import { BRIDGE_VERSION, type ParentMessage } from "../../../ui/bridge.ts"
+import { ChangesContext, useConventions } from "../../../ui/tab.tsx"
+import type { SurfaceChecks } from "../../src/checks.ts"
 import { ChecksPanel, InspectorCard } from "./edit-panels.tsx"
-import { later } from "./later.ts"
+import { later } from "../shell/later.ts"
 import {
   deriveLayoutFormula,
   extractHandles,

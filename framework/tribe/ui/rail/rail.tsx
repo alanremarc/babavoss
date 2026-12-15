@@ -18,14 +18,14 @@ import {
   type RefObject,
 } from "react"
 import { PencilRulerIcon, RefreshCwIcon, SettingsIcon, XIcon } from "lucide-react"
-import { cn } from "../../kit/cn.ts"
-import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuSeparator, ContextMenuTrigger } from "../../kit/components/context-menu.tsx"
-import { Tooltip, TooltipContent, TooltipTrigger } from "../../kit/components/tooltip.tsx"
-import { useConventions } from "../../ui/tab.tsx"
+import { cn } from "../../../kit/cn.ts"
+import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuSeparator, ContextMenuTrigger } from "../../../kit/components/context-menu.tsx"
+import { Tooltip, TooltipContent, TooltipTrigger } from "../../../kit/components/tooltip.tsx"
+import { useConventions } from "../../../ui/tab.tsx"
 import { dragged, MARK, moved, stepOf, type Mark } from "./rail.ts"
-import { Face, Faces, hueOf } from "../../ui/face.tsx"
-import { titled, type State } from "./members.ts"
-import { FADE_IN, FADE_OUT, type Shown } from "./presence.ts"
+import { Face, Faces, hueOf } from "../../../ui/face.tsx"
+import { titled, type State } from "../pages/members.ts"
+import { FADE_IN, FADE_OUT, type Shown } from "../shell/presence.ts"
 
 export const tabId = (key: string) => `tab-${key.replaceAll("/", "-")}`
 export const contentId = (key: string) => `content-${key.replaceAll("/", "-")}`

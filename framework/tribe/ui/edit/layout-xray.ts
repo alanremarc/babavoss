@@ -1,6 +1,6 @@
 // Pure DOM layout-X-Ray, route map, handle, and fact introspection helpers for Edit Mode.
 // Queries mounted Kit `data-baba-layout` / `data-baba-layout-level` elements directly (zero React Fiber internals).
-import type { InspectorRect } from "../../kit/inspector.ts"
+import type { InspectorRect } from "../../../kit/inspector.ts"
 
 export type LayoutLevel = "L1" | "L2"
 

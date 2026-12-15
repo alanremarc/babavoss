@@ -5,9 +5,9 @@ import { describe, expect, it } from "bun:test"
 import { renderToString } from "react-dom/server"
 import { Face, Faces, hues, hueOf } from "../../framework/ui/face.tsx"
 import { TooltipProvider } from "../../framework/kit/components/tooltip.tsx"
-import { EXHIBIT_CSP, EXHIBIT_SANDBOX, exhibitPage, keptDecisions, titled, waitingOn, waitsLine, type MemberRow, type MembersView } from "../../framework/tribe/ui/members.ts"
-import { Letter, MembersPage } from "../../framework/tribe/ui/members.tsx"
-import { Rail, type RailMember } from "../../framework/tribe/ui/rail.tsx"
+import { EXHIBIT_CSP, EXHIBIT_SANDBOX, exhibitPage, keptDecisions, titled, waitingOn, waitsLine, type MemberRow, type MembersView } from "../../framework/tribe/ui/pages/members.ts"
+import { Letter, MembersPage } from "../../framework/tribe/ui/pages/members.tsx"
+import { Rail, type RailMember } from "../../framework/tribe/ui/rail/rail.tsx"
 
 const NOW = 1_800_000_000_000
 const row = (name: string, state: MemberRow["state"], on = "", minutes = 0): MemberRow => ({

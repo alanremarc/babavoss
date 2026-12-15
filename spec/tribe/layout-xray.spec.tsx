@@ -1,8 +1,8 @@
 // Edit Mode layout X-Ray, route map, handle/fact extraction, iframe build error detection, and icon resolution specs.
 import { describe, expect, it } from "bun:test"
 import { renderToString } from "react-dom/server"
-import { iconFor } from "../../framework/tribe/ui/icons.tsx"
-import { inspectFrameError } from "../../framework/tribe/ui/iframe-tab.tsx"
+import { iconFor } from "../../framework/tribe/ui/rail/icons.tsx"
+import { inspectFrameError } from "../../framework/tribe/ui/shell/iframe-tab.tsx"
 import {
   deriveLayoutFormula,
   extractHandles,
@@ -10,7 +10,7 @@ import {
   pickTargetAtPoint,
   scanLayoutNodes,
   stripHandles,
-} from "../../framework/tribe/ui/layout-xray.ts"
+} from "../../framework/tribe/ui/edit/layout-xray.ts"
 
 describe("edit mode layout X-Ray", () => {
   it("scans mounted data-baba-layout elements and derives a concise L1 -> L2 layout formula", () => {

@@ -5,8 +5,8 @@
 // steady dot, never a blink. At most two actors on a tab, and one that holds is never put out by another: a third shows once
 // one of the two has stopped. The person's own actions and refused calls show none. Nothing here is kept: presence lives in
 // the page.
-import { isPerson } from "../../core/session.ts"
-import { who } from "../src/members.ts"
+import { isPerson } from "../../../core/session.ts"
+import { who } from "../../src/members.ts"
 
 /** How long a face fades in, to its peak. */
 export const FADE_IN = 120

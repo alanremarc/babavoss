@@ -3,7 +3,7 @@
 // a failed read keeping its view; what a page is shown while its path moves; and when the stream's state is said.
 import { describe, expect, it } from "bun:test"
 import { bootPaths } from "../../framework/tribe/src/boot.ts"
-import { said } from "../../framework/tribe/ui/connection.tsx"
+import { said } from "../../framework/tribe/ui/shell/connection.tsx"
 import { parseBoot } from "../../framework/ui/boot.ts"
 import { cachesBy, liveCache, shownOf } from "../../framework/ui/live.ts"
 

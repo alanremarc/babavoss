@@ -4,8 +4,8 @@
 // by itself never does, and finds it again once it is back.
 import { useEffect, useState, type ReactNode } from "react"
 import { CircleAlertIcon, LocateFixedIcon, XIcon } from "lucide-react"
-import { Alert, AlertAction, AlertDescription, AlertTitle } from "../../kit/components/alert"
-import { Button } from "../../kit/components/button"
+import { Alert, AlertAction, AlertDescription, AlertTitle } from "../../../kit/components/alert"
+import { Button } from "../../../kit/components/button"
 
 /**
  * The page's stream: not yet up since the page loaded, up, lost after it was, ended by its runtime going to sleep, or lost

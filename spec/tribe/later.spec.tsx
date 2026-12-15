@@ -2,7 +2,7 @@
 import { expect, it } from "bun:test"
 import { Suspense } from "react"
 import { renderToString } from "react-dom/server"
-import { later } from "../../framework/tribe/ui/later.ts"
+import { later } from "../../framework/tribe/ui/shell/later.ts"
 
 const part = (text: string) => later(async () => ({ default: () => <p>{text}</p> }))
 

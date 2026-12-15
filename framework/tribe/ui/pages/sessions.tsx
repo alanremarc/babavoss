@@ -3,12 +3,12 @@
 // is a plain link.
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react"
 import { ChevronRightIcon, CornerDownLeftIcon, LayersIcon, SearchIcon, XIcon } from "lucide-react"
-import { FRONT_ROUTE } from "../../core/session.ts"
-import { cn } from "../../kit/cn.ts"
-import { TooltipProvider } from "../../kit/components/tooltip.tsx"
-import { useSettings } from "../../ui/appearance.ts"
-import { ALLOW_SHORTCUTS_MARK } from "../../ui/shortcuts.ts"
-import { ConventionsContext } from "../../ui/tab.tsx"
+import { FRONT_ROUTE } from "../../../core/session.ts"
+import { cn } from "../../../kit/cn.ts"
+import { TooltipProvider } from "../../../kit/components/tooltip.tsx"
+import { useSettings } from "../../../ui/appearance.ts"
+import { ALLOW_SHORTCUTS_MARK } from "../../../ui/shortcuts.ts"
+import { ConventionsContext } from "../../../ui/tab.tsx"
 import { addressOf, ago, matching, ordered, type SessionRow } from "./sessions.ts"
 
 /** How often an open page asks for the sessions again. */

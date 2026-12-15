@@ -4,7 +4,7 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { describe, expect, it } from "bun:test"
 import { promptware } from "../../framework/tribe/src/promptware.ts"
-import { fronted } from "../../framework/tribe/ui/promptware.tsx"
+import { fronted } from "../../framework/tribe/ui/edit/promptware.tsx"
 
 describe("a skill's promptware", () => {
   const outside = mkdtempSync(join(tmpdir(), "promptware-out-"))

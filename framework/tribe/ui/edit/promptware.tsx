@@ -1,9 +1,9 @@
 // Edit Mode's Promptware view: what the surface's agent reads, its skill's SKILL.md and references/*.md, rendered
 // read-only beside a list of the files, each with its length in lines, since every line is paid for on each read.
 import { useEffect, useState } from "react"
-import { cn } from "../../kit/cn.ts"
-import { Content } from "../../kit/layouts/content.tsx"
-import type { PromptFile } from "../src/promptware.ts"
+import { cn } from "../../../kit/cn.ts"
+import { Content } from "../../../kit/layouts/content.tsx"
+import type { PromptFile } from "../../src/promptware.ts"
 
 type Loaded = { files: PromptFile[] } | { error: string }
 

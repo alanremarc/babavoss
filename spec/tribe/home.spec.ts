@@ -1,8 +1,8 @@
 // Home: path routing to HOME, kebab-case display names, and the session's Northern name.
 import { describe, expect, it } from "bun:test"
 import { agentNameOf } from "../../framework/core/session.ts"
-import { named } from "../../framework/tribe/ui/home.ts"
-import { HOME, placeOf } from "../../framework/tribe/ui/pointing.ts"
+import { named } from "../../framework/tribe/ui/pages/home.ts"
+import { HOME, placeOf } from "../../framework/tribe/ui/shell/pointing.ts"
 
 describe("home", () => {
   it("is the page at /, and where no tab is", () => {
