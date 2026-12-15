@@ -1,5 +1,4 @@
-// The shell's Settings page at /settings, shown in the content area as the members page is, reached from the gear, the
-// last item on the rail: Appearance & Interface, with curated presets plus a playful 2D OKLCH dynamic theme pad with
+// The shell's Settings page at /settings, shown in the content area and reached from the gear, the last item on the rail: Appearance & Interface, with curated presets plus a playful 2D OKLCH dynamic theme pad with
 // surface-wash moods and one-click randomize, backed by `~/.baba/settings.json`.
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from "react"
 import {

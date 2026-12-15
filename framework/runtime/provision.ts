@@ -6,7 +6,7 @@ import { dirname, join } from "node:path"
 export const NAME = /^[a-z][a-z0-9-]*$/
 
 /** Names a surface cannot take because they collide with shell paths, the command word or the bundled skill. */
-export const RESERVED = ["baba", "tribe", "members", "settings"]
+export const RESERVED = ["baba", "tribe", "settings"]
 
 /** Where the person's settings live, shared across every session and project. */
 export const settingsAt = (home: string = homedir()) => join(home, ".baba", "settings.json")

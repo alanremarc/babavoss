@@ -5,8 +5,6 @@
 
 /** Home's key: the page at /, where no tab is shown. */
 export const HOME = "home"
-/** The members' pages' key: root's page at /members, the shell's own as home is; each other member's at /members/NAME. */
-export const MEMBERS = "members"
 /** The settings page's key: the page at /settings, the shell's own, the last on the rail. */
 export const SETTINGS = "settings"
 
@@ -18,12 +16,10 @@ export type Pointed = { at: string; n: number }
 /** How long after the person's last click, key or scroll the page holds a pointing back as an offer. */
 export const QUIET_MS = 3000
 
-/** The place a path names: /members and below is a member's page, /settings the settings page; a tab's address is /NAME, its surface's name; a path that is no open tab's is home's. */
+/** The place a path names: /settings is the settings page; a tab's address is /NAME, its surface's name; a path that is no open tab's is home's. */
 export function placeOf(path: string): Place {
   const clean = path.replace(/\/$/, "") || "/"
-  const members = /^\/members(\/.*)?$/.exec(clean)
 
-  if (members) return { key: MEMBERS, route: members[1] || "/" }
   if (/^\/settings(\/.*)?$/.test(clean)) return { key: SETTINGS, route: "/" }
 
   const tab = /^(\/[a-z][a-z0-9-]*)(\/.*)?$/.exec(clean)

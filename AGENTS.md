@@ -1,25 +1,25 @@
 # Baba Voss
 
-A TypeScript framework that gives Agent Skills live, stateful UI surfaces. A surface is a tool an agent works with for a person: what is true now and what can be done now, read and acted on through `baba`, and a live browser tab where the person watches and steers over the same state. Each UI-capable skill bundles a standalone `surface/` Bun package beside its `SKILL.md`. `babavoss` is one package with two halves: **Tribe**, the evergreen shell (`bin/baba.ts` + `framework/tribe/`), and the **SDK** (`babavoss/core`, `babavoss/kit`, `babavoss/ui`, `babavoss/styles.css`). The person can open any discovered skill surface from the rail, which lists every one in the project's order, and skills require the agent to run `baba open <name>` to open the shared surface; each agent is told which tabs opened or closed at its next `baba` answer, and `/` names each open tab's skill; all runtime state lives under `~/.baba/` so repositories stay git-clean.
+A TypeScript framework that gives Agent Skills live, stateful UI surfaces and an interactive skill workbench. A surface is a tool an agent works with for a person: what is true now and what can be done now, read and acted on through `baba`, and a live browser tab where the person watches and steers over the same state. Each UI-capable skill bundles a standalone `surface/` Bun package beside its `SKILL.md`. `babavoss` is one package with two halves: **Tribe**, the evergreen session tab server, front door, and skill workbench (`bin/baba.ts` + `framework/tribe/`, zero built-in surfaces), and the **SDK** (`babavoss/core`, `babavoss/kit`, `babavoss/ui`, `babavoss/styles.css`). Agent orchestration belongs entirely to the user's harness. The person can open any discovered skill surface from the rail, which lists every one in the project's order, and skills require the agent to run `baba open <name>` to open the shared surface; the agent is told which tabs opened or closed at its next `baba` answer, and `/` names each open tab's skill; all runtime state lives under `~/.baba/` so repositories stay git-clean.
 
 ## Rules
 
 - Read docs/DESIGN.md before a change. Design leads code: use its vocabulary and name any divergence.
 - Before each commit run `bun check && bun run spec`: the types, and the fast specs, a second or two. Before a pull request, and whenever a change touches what starts a process, the command or an install, run `bun run spec:whole`, every spec; CI runs it, and a pull request is merged only once its check is green. There is no other tool: no linter, no formatter. `bun install` is for dependencies only.
 - Commit messages follow Conventional Commits: `type(scope): summary`, the summary in the imperative, lower case, with no full stop. Types are feat, fix, docs, refactor, test and chore; a breaking change takes `!` before the colon. The scope is optional and names the part changed: core, tribe, kit, ui, bin, skill. A commit or pull request carries no line crediting an agent or a tool: no Co-Authored-By, no "generated with".
-- A commit is one proved step: one intent, its checks green, and tried by another where the members rule asks. Root commits it then, unasked. A commit never mixes two steps.
+- A commit is one proved step: one intent, its checks green, and tried by another where the standpoints rule asks. Root commits it then, unasked. A commit never mixes two steps.
 - A commit's summary says what changed for whoever uses it. Its body says why, and what was tried and seen: it is the step's account.
 - Every file and concept earns its keep.
 
-## Members
+## Standpoint Coroutines
 
-Root, the agent the person talks to, leads: it acts for the person by its own judgement and starts work with no sign-off. Where work gains from more than one view, root seats members with the `tribe` skill: each holds one identity and works on the session's surfaces.
+Root, the agent the person talks to, leads: it acts for the person by its own judgement and starts work with no sign-off. Where work gains from more than one view, root delegates harness-scheduled subagent coroutines: each holds one standpoint identity and reports back to root.
 
-- Seat members for a design and a change that touches what starts a process, a gate or an install. Root builds a change itself where briefing a member would cost more than the change.
-- A member is an identity and a model, nothing more. Root writes the identity as its framing, in perspectival language: who the member is, why it is there and what its bias is. Its name says the same in a word or two, so the person and every other member read it at once. Identities that have worked here: the person served (five chats open, sees only the page), the agent served (sees only what `baba` answers), the attacker (another site or process on this machine), the failure (a crash, a full disk, two starts at once), the maintainer (two years on, with only DESIGN.md), the grounded cutter (what exists already, and what can go).
+- Run standpoint coroutines for a design and a change that touches what starts a process, a gate or an install. Root builds a change itself where briefing a coroutine would cost more than the change.
+- A standpoint is an identity and a model, nothing more. Root writes the identity as its framing, in perspectival language: who it is, why it is there and what its bias is (`close-reader`, `attacker`, `maintainer`, `failure`, `grounded-cutter`).
 - A change is reviewed and tried live by another than who built it.
-- A member never touches `~/.baba`, port 8677 or the running front door, never runs `baba service`, and commits nothing. Its live trials run in a throwaway home: `BABAVOSS_HOME=$(mktemp -d)/.baba BABAVOSS_PORT=0`.
-- A member fixes nothing outside its task: what it finds becomes an issue.
+- A coroutine never touches `~/.baba`, port 8677 or the running front door, never runs `baba service`, and commits nothing. Its live trials run in a throwaway home: `BABAVOSS_HOME=$(mktemp -d)/.baba BABAVOSS_PORT=0`.
+- A coroutine fixes nothing outside its task: what it finds becomes an issue.
 
 ## Canvas
 
@@ -29,25 +29,25 @@ Use the `canvas` skill to show diagrams and explanations as spatial boards (`*.c
 
 ```text
 package.json                      the package babavoss, exporting SDK entries (./core, ./kit, ./ui, ./styles.css) and `baba`/`babavoss` bin
-bin/baba.ts                       the evergreen CLI: skill, add <name-or-repo>, new NAME [--global], open <name-or-path>, join <session-name> <member-name>, start, service [remove], --help, --version, and board commands (/, --gen, --as, wait, sleep, restart, follow, -e)
+bin/baba.ts                       the evergreen CLI: skill, add <name-or-repo>, new NAME [--global], open <name-or-path>, start, service [remove], --help, --version, and board commands (/, --session, --gen, wait, sleep, restart, follow, -e)
 framework/core/                   pure Surface SDK (index.ts, session.ts, surface/: authoring, bundle, http, routes, run, serve, story, surface, view)
 framework/runtime/                internal Tribe runtime & CLI engine (bv/, present/, state/, boot.ts, door.ts, front.ts, gen.ts, runtime.ts, service.ts, supervisor.ts, text.ts, wake.ts, manifest.ts, provision.ts, root.ts, update.ts)
 framework/kit/                    2-layer layout namespaces (Frame, Sidebar, Content, Header, Toolbar), shadcn primitives, usePref, useInspector, and theme tokens (styles.css); imports no host or ui
 framework/ui/                     pure Surface Page SDK (mountSurface, TabProvider, useTab, useLive, useShell, useConventions, matchRoute, Face, door client, bridge); decoupled from Tribe's chrome
-framework/tribe/                   Tribe: the session tab server & shell (zero built-in surfaces), and the machine's front door:
-                                  src/ (surface.ts tab host, members.ts a session's members and their mail, promptware.ts a skill's text for Edit Mode, decisions.ts the decisions put to the person, external.ts supervisor bridge, hosting.ts shared Bun+Tailwind bundler, front.ts front door, unit.ts its user service, checks.ts, keep.ts, prefs.ts, scaffold.ts, boot.ts)
-                                  ui/ (shell.tsx, shell/ iframe-tab, tabs, connection, pointing, presence, later, use-latest, use-pointing, use-presence, use-supervisor; rail/ rail, icons; pages/ home, members, sessions; edit/ edit-mode, inspector-panel, edit-panels, promptware, layout-xray)
+framework/tribe/                   Tribe: the session tab server, front door, and skill workbench (zero built-in surfaces):
+                                  src/ (surface.ts tab host, promptware.ts a skill's text for Edit Mode, external.ts supervisor bridge, hosting.ts shared Bun+Tailwind bundler, front.ts front door, unit.ts its user service, checks.ts, keep.ts, prefs.ts, scaffold.ts, boot.ts)
+                                  ui/ (shell.tsx, shell/ iframe-tab, tabs, connection, pointing, later, use-latest, use-pointing, use-supervisor; rail/ rail, icons; pages/ home, sessions; edit/ edit-mode, inspector-panel, edit-panels, promptware, salience-view, layout-xray)
                                   settings/ (the settings page at /settings, Appearance & Preferences backed by ~/.baba/settings.json)
                                   scripts/ (open.ts session entrypoint, front.ts front door entrypoint, build.ts UI bundler CLI)
-skill/                            the bundled `tribe` skill installed via `baba skill`: surfaces, and root and members (SKILL.md + references/{root,author,layouts,primitives,surface}.md)
-skills/                           optional on-demand skills installed via `baba add <name>`: canvas/, files/
+skill/                            the bundled `baba` skill installed via `baba skill`: operating shared surfaces, Salience GFM promptware, and UI authoring (SKILL.md + references/)
+skills/                           bundled & optional skill surfaces: salience/ (installed alongside `baba` by `baba skill`), canvas/, files/ (optional, installed via `baba add <name>`)
 CHANGELOG.md                      what each release changed
 spec/{core,kit,ui,tribe,bin}/      fast (*.spec.ts) and process-spawning (*.whole.spec.ts) specs mirroring the code
 spec/surfaces.spec.ts             runs skills/*/surface fast specs alongside the framework's
 spec/border.spec.ts               enforces that skill surfaces import only babavoss's exported SDK entries
 docs/DESIGN.md                    the design
 site/                             babavoss.org static site (index.html, llms.txt)
-.agents/skills/                   dev symlinks in this repo: tribe -> ../../skill, canvas -> ../../skills/canvas, files -> ../../skills/files
+.agents/skills/                   dev symlinks in this repo: baba -> ../../skill, salience -> ../../skills/salience, canvas -> ../../skills/canvas, files -> ../../skills/files
 .claude/skills/                   Claude Code symlinks mirroring .agents/skills/
 .codex/config.toml                shell sandbox with loopback open so CLI commands reach the local runtime
 ```
@@ -77,5 +77,6 @@ Style, which no tool enforces:
 
 ## Skills
 
-- `skill/SKILL.md` covers operating existing skill surfaces; `skill/references/author.md` covers UI-first authoring (minimal viable UI for humans, full surface handles for agents).
+- `skill/SKILL.md` is the bundled `baba` skill: operating shared surfaces, Salience GFM promptware, and UI-first authoring (with gated references in `skill/references/`).
+- `skills/salience/` is the bundled `salience` microscope surface, installed alongside `baba` by `baba skill`; optional surfaces (`canvas`, `files`) install via `baba add <name>`.
 - A skill's `SKILL.md` teaches domain intent and points to `baba open <name>`; the surface's views teach its mechanics.

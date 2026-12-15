@@ -1,10 +1,10 @@
-// The names sessions go by: each given one at its first open, unique on the machine and kept, and found again by it.
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+// The names sessions go by: each given one at its first open, unique on the machine and kept, and found again by name.
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { afterEach, expect, it } from "bun:test"
 import { agentNameOf, offeredName, saidName } from "../../framework/core/session.ts"
-import { SESSION_NAME, joinSession, joinedOf, namedAs, sessionName, sessionOfName, sessions } from "../../framework/runtime/state/names.ts"
+import { SESSION_NAME, namedAs, sessionName, sessionOfName, sessions } from "../../framework/runtime/state/names.ts"
 
 const homes: string[] = []
 const home = () => {
@@ -28,7 +28,7 @@ it("offers a session Northern names, the first the one it was always called, and
   expect(saidName("katla-frostveil")).toBe("Katla Frostveil")
 })
 
-it("gives a session its first offered name once, keeps it, and finds the session by it", () => {
+it("gives a session its first offered name once, keeps it, and finds the session by name", () => {
   const env = home()
   const name = sessionName("sess-1", env)
 
@@ -72,42 +72,4 @@ it("lists every session the home keeps, naming one that has no name yet", () => 
     { id: "sess-a", name: offeredName("sess-a") },
     { id: "sess-b", name: offeredName("sess-b") },
   ])
-})
-
-it("shares a conversation that joins its own session, keeps it from joining another, and ends sharing when it joins as root", () => {
-  const env = home()
-  const own = sessionName("sess-root", env)
-  const other = sessionName("sess-other", env)
-
-  expect(joinSession("sess-root", own, "alpha", env)).toEqual({ session: "sess-root", member: "alpha" })
-  expect(joinedOf("sess-root", env)).toEqual({ session: "sess-root", member: "alpha" })
-  expect(joinSession("sess-root", own, "beta", env)).toEqual({ session: "sess-root", member: "beta" })
-  expect(() => joinSession("sess-root", other, "alpha", env)).toThrow("this conversation is shared by its members")
-  expect(joinedOf("sess-root", env)?.session).toBe("sess-root")
-  expect(joinSession("sess-root", own, "root", env)).toBe("ended")
-  expect(joinedOf("sess-root", env)).toBeUndefined()
-  expect(existsSync(join(env.BABAVOSS_HOME, "sessions", "sess-root", "joined"))).toBe(false)
-  expect(joinSession("sess-root", other, "alpha", env)).toEqual({ session: "sess-other", member: "alpha" })
-})
-
-it("joining its own session as root changes nothing where nothing is shared, and keeps a join to another session", () => {
-  const env = home()
-  const own = sessionName("sess-root", env)
-  const other = sessionName("sess-other", env)
-
-  expect(joinSession("sess-root", own, "root", env)).toBe("unshared")
-  expect(joinedOf("sess-root", env)).toBeUndefined()
-  joinSession("sess-root", other, "alpha", env)
-  expect(() => joinSession("sess-root", own, "root", env)).toThrow(`this conversation joined ${other} as alpha and shares nothing`)
-  expect(joinedOf("sess-root", env)).toEqual({ session: "sess-other", member: "alpha" })
-})
-
-it("refuses to share a conversation joined to another session, and keeps its join", () => {
-  const env = home()
-  const own = sessionName("sess-root", env)
-  const other = sessionName("sess-other", env)
-
-  joinSession("sess-root", other, "alpha", env)
-  expect(() => joinSession("sess-root", own, "beta", env)).toThrow(`this conversation joined ${other} as alpha: it shares its own session with no members`)
-  expect(joinedOf("sess-root", env)).toEqual({ session: "sess-other", member: "alpha" })
 })

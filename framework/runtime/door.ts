@@ -214,17 +214,6 @@ export function door<M>(running: Running<M>, options: DoorOptions): Door {
   const command = options.command ?? "bv root"
   const actorText = `agent:${options.about?.session ?? "session"}`
   const text = textSession(running, options.identity.dir, actorText, command)
-  // A member that joined the session holds its own reads: its text session keeps its own baselines, apart from root's.
-  const texts = new Map<string, typeof text>([[actorText, text]])
-  const isMember = (actor: unknown): actor is string => typeof actor === "string" && /^member:[a-z0-9]+(?:-[a-z0-9]+)*$/.test(actor)
-  const textOf = (actor: string) => {
-    let kept = texts.get(actor)
-
-    if (!kept) texts.set(actor, (kept = textSession(running, join(options.identity.dir, "members", actor.slice("member:".length)), actor, command)))
-
-    return kept
-  }
-  const agentOf = (req: IncomingMessage) => (isMember(req.headers[ACTOR_HEADER]) ? (req.headers[ACTOR_HEADER] as string) : actorText)
   const streams = new Set<ServerResponse>()
   const gens = generations(options.identity.dir)
   const prebumped = new Map<string, number>()
@@ -251,11 +240,11 @@ export function door<M>(running: Running<M>, options: DoorOptions): Door {
   }
   let said: string | undefined
   const noted = new Set<() => void>()
-  // Each open wait's own check, run where a change reaches an agent without a commit of the runtime to wake it.
+  // Each open wait's own check, run where a change reaches the agent without a commit of the runtime to wake it.
   const waits = new Set<() => void>()
-  /** A change on a tab's surface, told to every agent of the session but the one who made it: its paths there are marked, and its wait ends. */
-  const others = (slot: string, by: string) => {
-    for (const [actor, each] of texts) if (actor !== by) each.markExternalChange(slot, by)
+  /** A change on a tab's surface from outside the agent: its routes are marked dirty and any open wait wakes. */
+  const markExternal = (slot: string, by: string) => {
+    if (by !== actorText) text.markExternalChange(slot, by)
     for (const check of Array.from(waits)) check()
   }
   const told = (answer: string) => {
@@ -295,7 +284,7 @@ export function door<M>(running: Running<M>, options: DoorOptions): Door {
         for (const tab of view.tabs as { at?: unknown; surface?: unknown }[]) {
           if (tab && typeof tab.at === "string" && tab.surface === surfaceName) {
             gens.bump(tab.at)
-            others(tab.at, bumpActor)
+            markExternal(tab.at, bumpActor)
           }
         }
       }
@@ -349,7 +338,7 @@ export function door<M>(running: Running<M>, options: DoorOptions): Door {
         const openSlots = [...nextTabs.keys()]
 
         gens.prune(openSlots)
-        for (const each of texts.values()) each.pruneRoutes(openSlots)
+        text.pruneRoutes(openSlots)
         lastTabs = nextTabs
       } else if (!cause?.quiet) {
         gens.bump("/")
@@ -384,7 +373,7 @@ export function door<M>(running: Running<M>, options: DoorOptions): Door {
       stream: wants(req, "text/event-stream"),
       html,
       probe: req.headers[PROBE_HEADER] !== undefined,
-      agent: program && (req.headers[ACTOR_HEADER] === actorText || isMember(req.headers[ACTOR_HEADER])),
+      agent: program && req.headers[ACTOR_HEADER] === actorText,
     }
     const wake = (r: Request) => {
       if (program || !r.plain) options.woken?.(signalOf(r))
@@ -409,8 +398,7 @@ export function door<M>(running: Running<M>, options: DoorOptions): Door {
 
     // ── Text door (agent CLI) ──
     if (wants(req, "text/plain")) {
-      const me = agentOf(req)
-      const text = textOf(me)
+      const me = actorText
 
       const reply = (status: number, value: string) => {
         res.writeHead(status, { "content-type": "text/plain" })
@@ -578,7 +566,6 @@ export function door<M>(running: Running<M>, options: DoorOptions): Door {
           if (path === "/") text.aware("/")
           if (external && !answer.quiet && slot !== undefined) {
             gens.bump(slot)
-            others(slot, me)
           }
           if (path !== "/") text.seenRoute(path, answer.view)
 
@@ -605,8 +592,8 @@ export function door<M>(running: Running<M>, options: DoorOptions): Door {
 
     // ── JSON door (browser & programs) ──
     const actor = program && typeof req.headers[ACTOR_HEADER] === "string" ? req.headers[ACTOR_HEADER] : "person"
-    const isAgent = actor === actorText || isMember(actor)
-    const text = isAgent ? textOf(actor) : undefined
+    const isAgent = actor === actorText
+    const agentText = isAgent ? text : undefined
 
     if (path.startsWith("/_/")) {
       if (hosting()) return (await host()).assets(req, res, () => json(res, 404, { error: `nothing at ${path}` }))
@@ -695,8 +682,8 @@ export function door<M>(running: Running<M>, options: DoorOptions): Door {
             if (slot !== undefined) res.setHeader(GEN_HEADER, String(gens.current(slot)))
           }
         }
-        if (path === "/" && text && view !== undefined) text.seen()
-        else if (path !== "/" && text && direct !== undefined) text.seenRoute(path, direct)
+        if (path === "/" && agentText && view !== undefined) agentText.seen()
+        else if (path !== "/" && agentText && direct !== undefined) agentText.seenRoute(path, direct)
 
         return view === undefined ? json(res, 404, { error: running.absent(path) }) : json(res, 200, revealed(view))
       } catch (error) {
@@ -760,9 +747,9 @@ export function door<M>(running: Running<M>, options: DoorOptions): Door {
       }
       if (answer.outcome === "written" && external && !answer.quiet && slot !== undefined) {
         gens.bump(slot)
-        others(slot, actor)
+        markExternal(slot, actor)
       }
-      if (answer.outcome === "written" && text && path !== "/") text.seenRoute(path, answer.view)
+      if (answer.outcome === "written" && agentText && path !== "/") agentText.seenRoute(path, answer.view)
       if (answer.outcome === "written" && slot !== undefined) {
         const nextGen = gens.current(slot)
 

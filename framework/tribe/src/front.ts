@@ -153,7 +153,7 @@ export function listed(env: NodeJS.ProcessEnv = process.env): SessionRow[] {
 
       awake = !endpoint.closing && alive(endpoint.pid)
     } catch {}
-    for (const file of ["service.log", "shell.json", "members.json", "decisions.json", "gens.json", "session.json"]) {
+    for (const file of ["service.log", "shell.json", "gens.json", "session.json"]) {
       active = Math.max(active, statSync(join(root.state, file), { throwIfNoEntry: false })?.mtimeMs ?? 0)
     }
 

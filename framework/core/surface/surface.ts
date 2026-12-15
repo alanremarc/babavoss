@@ -64,6 +64,10 @@ export interface Surface<M, E extends { kind: string }, C> {
   failed(command: C, error: string): E
 }
 
+/**
+ * Declares a Baba Voss surface: persisted JSON model (`init`/`restore?`), pure synchronous `update(model, call | event)`,
+ * route projections (`view`), background commands (`start?`/`session?`/`run`/`failed`), and `/`-visible `description`.
+ */
 export const surface = <M, E extends { kind: string }, C>(s: Surface<M, E, C>): Surface<M, E, C> => s
 
 // Deliberately any: this erases the type parameters, for code that holds one without knowing them.

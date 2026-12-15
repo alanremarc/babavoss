@@ -41,7 +41,9 @@ const stubSurface = (title: string, description: string): AnySurface => {
 
 describe("skill surface scaffolding & open_path", () => {
   it("validates kebab-case names and scaffolds a minimal skill + surface package", () => {
-    expect(validateSurfaceName("members")).toBeDefined()
+    expect(validateSurfaceName("baba")).toBeDefined()
+    expect(validateSurfaceName("tribe")).toBeDefined()
+    expect(validateSurfaceName("settings")).toBeDefined()
     expect(validateSurfaceName("Bad Name")).toBeDefined()
     expect(validateSurfaceName("month-close")).toBeUndefined()
 

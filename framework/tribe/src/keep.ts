@@ -1,18 +1,13 @@
 // How the shell's model is persisted in its session state directory: shell.json for open tab metadata, next counter,
-// and recently closed tabs; members.json for the session's members and their mail, apart so a tab write does not
-// rewrite the mail; decisions.json for the decisions put to the person, apart so neither mail nor a tab write rewrites
-// their exhibits; tabs/N/state.json only for in-process tabs with a non-null model (supervised external tabs
+// and recently closed tabs; tabs/N/state.json only for in-process tabs with a non-null model (supervised external tabs
 // persist their own model under surfaces/<name>/model.json and write only shell.json here).
 import { existsSync, readdirSync, readFileSync, rmSync } from "node:fs"
 import { join } from "node:path"
 import { readJsonFile, writeTextFile } from "../../runtime/state/json-file.ts"
 import type { Ports } from "../../core/surface/run.ts"
-import { alone } from "./members.ts"
 import type { ShellModel, Tab } from "./surface.ts"
 
 export const SHELL_FILE = "shell.json"
-export const MEMBERS_FILE = "members.json"
-export const DECISIONS_FILE = "decisions.json"
 export const STATE = "state.json"
 
 export const tabsDir = (dir: string) => join(dir, "tabs")
@@ -28,24 +23,16 @@ const listed = (dir: string): string[] => {
   }
 }
 
-const ownPart = ({ members: _, messages: __, decisions: ___, ...model }: ShellModel) => ({
+const ownPart = (model: ShellModel) => ({
   ...model,
   tabs: model.tabs.map(({ model: _, ...tab }) => tab),
 })
-const decisionsPart = (decisions: ShellModel["decisions"]) => JSON.stringify({ decisions })
-const rosterPart = (model: Pick<ShellModel, "members" | "messages">) => JSON.stringify({ members: model.members, messages: model.messages })
 
 /** Ports that persist the shell's model in `dir` as `shell.json` plus per-tab `tabs/N/state.json` for in-process tabs. */
 export function shellKeep(dir: string): Pick<Ports<ShellModel>, "load" | "save"> {
   const states = new Map<number, unknown>()
   const hashes = new Map<number, bigint | number>()
   let shellText: string | undefined
-  // A session with root alone writes no members.json: there is nothing of its own to keep.
-  let rosterText = rosterPart(alone())
-  // Decisions are read again only when they are another list, so a write elsewhere never reads the exhibits; and written
-  // only when they read otherwise, so a session that raised none writes no decisions.json, and a restored one rewrites none.
-  let decisions: ShellModel["decisions"] | undefined
-  let decisionsText = decisionsPart([])
 
   return {
     load() {
@@ -79,15 +66,7 @@ export function shellKeep(dir: string): Pick<Ports<ShellModel>, "load" | "save">
 
       shellText = JSON.stringify(shell)
 
-      const roster = existsSync(join(dir, MEMBERS_FILE)) ? readJsonFile<Pick<ShellModel, "members" | "messages">>(join(dir, MEMBERS_FILE)) : undefined
-
-      if (roster) rosterText = JSON.stringify(roster)
-
-      const decided = existsSync(join(dir, DECISIONS_FILE)) ? readJsonFile<Pick<ShellModel, "decisions">>(join(dir, DECISIONS_FILE)) : undefined
-
-      if (decided) decisionsText = JSON.stringify(decided)
-
-      return { model: { ...shell, ...roster, ...decided, tabs } }
+      return { model: { ...shell, tabs } }
     },
     save({ model }) {
       for (const tab of model.tabs) {
@@ -113,21 +92,6 @@ export function shellKeep(dir: string): Pick<Ports<ShellModel>, "load" | "save">
           states.delete(n)
           hashes.delete(n)
         }
-      }
-
-      const roster = rosterPart(model)
-
-      if (roster !== rosterText) {
-        writeTextFile(join(dir, MEMBERS_FILE), roster, own)
-        rosterText = roster
-      }
-
-      if (model.decisions !== decisions) {
-        const text = decisionsPart(model.decisions)
-
-        if (text !== decisionsText) writeTextFile(join(dir, DECISIONS_FILE), text, own)
-        decisions = model.decisions
-        decisionsText = text
       }
 
       const text = JSON.stringify(ownPart(model))

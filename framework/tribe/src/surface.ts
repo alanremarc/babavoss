@@ -1,18 +1,14 @@
 // The shell: the root surface of a Baba Voss session. Holds discovered skill surfaces, listed in the person's order (saved
 // for the project, as arrange leaves it) and after those in the fixed order (project first, then global, alphabetical
 // within each), and their open tabs, one a surface, each at /NAME; prefixes tab view paths and notices under the tab's
-// address, isolates surface errors per tab, and offers open, open_path, close, show and arrange at /. Keeps the session's members and
-// their mail: root enlists, wakes and retires them at /members, and a member reads its desk and rests at /members/NAME.
-// Keeps the decisions put to the person: root raises one at /members, and each stands at /members/decisions/N.
-import { action, isPerson, revealed, surface, view, type AnySurface, type Call, type Json, type Notice, type Surface, type Update, type View } from "../../core/index.ts"
+// address, isolates surface errors per tab, and offers open, open_path, close, show and arrange at /.
+import { action, isPerson, revealed, surface, view, who, type AnySurface, type Call, type Json, type Notice, type Surface, type Update, type View } from "../../core/index.ts"
 import { offers, type Offer, type Offered } from "../../runtime/present/present.ts"
-import * as decided from "./decisions.ts"
-import * as roster from "./members.ts"
 
 export type Tab = { n: number; surface: string; model: unknown; broken?: string; opened?: number; by?: string }
 export type Closed = { n: number; surface: string; by: "person" | "agent"; title?: string; opened?: number; closed?: number }
 export type Pointed = { at: string; n: number }
-export type ShellModel = { tabs: Tab[]; next: number; pointed?: Pointed; closed?: Closed[]; members: roster.Member[]; messages: roster.Message[]; decisions: decided.Decision[] }
+export type ShellModel = { tabs: Tab[]; next: number; pointed?: Pointed; closed?: Closed[] }
 export type ShellEvent = { kind: "tab"; n: number; event: { kind: string } }
 export type ShellCommand = { n: number; surface: string; command: unknown }
 
@@ -26,8 +22,6 @@ export type ShellOptions = {
   title?: string
   /** Northern agent name for this session, surfaced at `/` so the agent knows its own identity. */
   agent?: string
-  /** The session's name as `baba join` takes it, said at /members so root can start its members. */
-  session?: string
   broken?: Record<string, string>
   lifecycle?: SurfaceLifecycle
   /** Surfaces found in the person's own skill directories, listed after the project's. */
@@ -45,7 +39,7 @@ export type ShellOptions = {
 }
 
 export const EMPTY = "no skill surfaces discovered yet; scaffold one with `baba new NAME` or open any surface path with `baba open PATH`"
-export const PATHS = ["members", "settings"]
+export const PATHS = ["settings"]
 const REMEMBERED = 20
 /** How many paths of one tab have their views kept, for each version of the tab. */
 const KEPT_PATHS = 32
@@ -193,8 +187,8 @@ export function shell(surfaces: Record<string, AnySurface>, options: ShellOption
   // The saved order first, then the rest in the fixed order: the project's first, then the person's own, alphabetical within each.
   const listed = (names: Iterable<string>) => arranged([...names], saved(), globals)
   const skillAt = (name: string) => options.skillOf?.(name)
-  // Who opened a tab, as an agent reads it: the person, root, or a member by name.
-  const whoOf = (actor: string) => (isPerson(actor) ? "the person" : actor.startsWith("member:") ? actor.slice("member:".length) : "root")
+  // Who opened a tab, as an agent reads it: the person, root, or a named actor.
+  const whoOf = (actor: string) => (isPerson(actor) ? "the person" : who(actor))
   const pointing = (model: ShellModel, at: string): Pointed => ({ at, n: (model.pointed?.n ?? 0) + 1 })
 
   const attempt = <T>(tab: Tab, fn: (s: AnySurface) => T): { ok: T } | undefined => {
@@ -395,173 +389,10 @@ export function shell(surfaces: Record<string, AnySurface>, options: ShellOption
     },
   })
 
-  const ruled = (model: ShellModel, result: roster.Roster | { refused: string }): Update<ShellModel, ShellCommand> =>
-    "refused" in result ? result : { model: { ...model, members: result.members, messages: result.messages } }
-  const deskName = (path: string) => /^\/members\/([^/]+)$/.exec(path)?.[1] ?? ""
-  const settled = (model: ShellModel, result: decided.Decision[] | { refused: string }): Update<ShellModel, ShellCommand> =>
-    "refused" in result ? result : { model: { ...model, decisions: result } }
-
-  const enlist = action({
-    name: "enlist",
-    description:
-      "put a member on as working, or set one who is here to work again: its name, which says who it is in a word or two; its framing, the identity it holds: who it is, why it is there and what its bias is; its task (what to produce, where it goes, when it is done); and the model that runs it; then start it, to run `baba join SESSION NAME` and read its desk",
-    subject: {},
-    inputs: { name: "string", framing: "string", task: "string", model: "string" },
-    update: (model: ShellModel, input, call) => ruled(model, roster.enlist(model, input, call.actor, call.t ?? 0)),
-  })
-
-  const retire = action({
-    name: "retire",
-    description: "take a member off; what it said stays",
-    subject: {},
-    inputs: { name: "string" },
-    update: (model: ShellModel, { name }, call) => ruled(model, roster.retire(model, name, call.actor)),
-  })
-
-  const say = action({
-    name: "say",
-    description: "say something to one member by name, to root, or to all; it is at their desk, and ends their wait",
-    subject: {},
-    inputs: { to: "string", text: "string" },
-    update: (model: ShellModel, { to, text }, call) => ruled(model, roster.say(model, to, text, call.actor, call.t ?? 0)),
-  })
-
-  const wake = action({
-    name: "wake",
-    description: "root resumes a member, and says why: the why is mailed to it, and it stands as working again; then resume it through the harness",
-    subject: {},
-    inputs: { name: "string", why: "string" },
-    update: (model: ShellModel, { name, why }, call) => ruled(model, roster.wake(model, name, why, call.actor, call.t ?? 0)),
-  })
-
-  const rest = action({
-    name: "rest",
-    description:
-      "say how this member stands before it stops: done, or waiting with on=NAME (else on= empty); note is its result or what it needs, in a few lines; heard is the number of the last message it read (this desk's latest). A member rests itself; root rests one that stopped without resting, as stopped or done",
-    subject: {},
-    inputs: { state: { type: "string", choices: roster.RESTS }, on: "string", note: "string", heard: "number" },
-    update: (model: ShellModel, input, call) => ruled(model, roster.rest(model, deskName(call.path), input, call.actor, call.t ?? 0)),
-  })
-
-  const raise = action({
-    name: "raise",
-    description: `put a decision to the person: a question of at most ${decided.MAX_QUESTION} characters, what it blocks in a few words, and two to four options (a label, then lines of \`+ gain\` and \`- cost\`, a blank line between options); recommend is the number of the option root would pick, 0 for none. Then give each option an exhibit, at the decision`,
-    subject: {},
-    inputs: { question: "string", blocks: "string", options: "string", recommend: "number" },
-    update: (model: ShellModel, input, call): Update<ShellModel, ShellCommand> => {
-      const result = decided.raise(model.decisions, input, call.actor, call.t ?? 0)
-
-      if ("refused" in result) return result
-
-      return {
-        model: { ...model, decisions: result.decisions },
-        notices: [{ text: `A decision for you: ${result.raised.question}`, at: decided.decisionAt(result.raised.n), highlight: true as const }],
-      }
-    },
-  })
-
-  const exhibit = action({
-    name: "exhibit",
-    description: ({ n }) =>
-      `show an option of decision ${n} to the person: kind svg (a drawing), html (a mockup or demo, a page of its own), or link (the address of something running); body is its text, as body=@./FILE; a drawing or a piece of a page may colour itself with var(--fg), --muted, --line, --ok, --warn, --bad and --accent, which follow the person's theme. It replaces the option's exhibit`,
-    subject: { n: "number" },
-    inputs: { option: "number", kind: { type: "string", choices: decided.KINDS }, body: "string" },
-    update: (model: ShellModel, { n, ...input }, call) => settled(model, decided.exhibit(model.decisions, n, input, call.actor)),
-  })
-
-  const stand = action({
-    name: "stand",
-    description: ({ n }) =>
-      `a member's own word on decision ${n}, in a line the person reads as written: the option it backs, or option=0 where it backs none, and why in at most ${decided.MAX_STANCE} characters. It replaces the member's earlier word`,
-    subject: { n: "number" },
-    inputs: { option: "number", text: "string" },
-    update: (model: ShellModel, { n, ...input }, call) => settled(model, decided.stand(model.decisions, model, n, input, call.actor)),
-  })
-
-  const pick = action({
-    name: "pick",
-    description: ({ n }) => `the person's judgement on decision ${n}: the option picked; picking again changes it until root closes the decision`,
-    subject: { n: "number" },
-    inputs: { option: "number" },
-    update: (model: ShellModel, { n, option }, call) => settled(model, decided.pick(model.decisions, n, option, call.actor)),
-  })
-
-  const closeDecision = action({
-    name: "close",
-    description: ({ n }) => `close decision ${n}: root has acted on the person's pick, or the decision is no longer needed`,
-    subject: { n: "number" },
-    inputs: {},
-    update: (model: ShellModel, { n }, call) => settled(model, decided.close(model.decisions, n, call.actor)),
-  })
-
-  const counted = (model: ShellModel) => {
-    const n = model.members.filter((member) => member.name !== roster.ROOT).length
-    const waits = decided.unpicked(model.decisions).length
-    const members = n ? `${n} besides root: read /members` : "none yet: root enlists them at /members"
-
-    return waits ? `${members}; ${waits} decision${waits === 1 ? "" : "s"} wait${waits === 1 ? "s" : ""} on the person` : members
-  }
-
-  // A decision's own actions stand in a view of their own: its close is not a tab's.
-  const decisionPages = view([exhibit, stand, pick, closeDecision], {
-    // Never read: pagesAt gives / to the desktop, and a view names its /.
-    "/": () => ({}),
-    "/members/decisions/:n": (model, { n }) => {
-      const it = decided.decisionOf(model.decisions, Number(n))
-
-      return (
-        it && {
-          ...decided.shown(it),
-          ...(!it.closed && {
-            exhibit: exhibit.bind({ n: it.n }),
-            stand: stand.bind({ n: it.n }),
-            pick: pick.bind({ n: it.n }),
-            close: closeDecision.bind({ n: it.n }),
-          }),
-        }
-      )
-    },
-    "/members/decisions/:n/exhibits/:k": (model, { n, k }) => decided.decisionOf(model.decisions, Number(n))?.options[Number(k) - 1]?.exhibit,
-  })
-
-  const desktop = view([open, close, show, arrange, openPathAction, enlist, retire, say, wake, rest, raise], {
-    "/members": (model) => ({
-      ...(options.session && { session: options.session }),
-      how: "Root enlists each member with an identity, written as its framing (who it is, why it is there, what its bias is), and a task, then starts it to run `baba join SESSION NAME` and read its desk at /members/NAME. If you are root and do not remember these members: `needs` lists who needs you and why. Wake each with the why and resume it through your harness, or rest it as done at its desk. A member shown working that your harness does not show running has stopped: rest it as stopped at its desk. What is the person's to judge root raises as a decision; once the person picks, it shows under `needs` as person: act on the pick, then close the decision.",
-      members: model.members.map((member) => roster.row(model, member)),
-      needs: [...roster.waiting(model), ...decided.picks(model.decisions)],
-      mail: roster.toRoot(model),
-      decisions: decided.open(model.decisions).map(decided.brief),
-      earlier: decided.earlier(model.decisions),
-      enlist: enlist.bind({}),
-      retire: retire.bind({}),
-      wake: wake.bind({}),
-      say: say.bind({}),
-      raise: raise.bind({}),
-    }),
-    // The page's read, never offered to an agent: the mail to a member and by it, for its inbox and outbox on its page.
-    "/members/:name/mail": (model, { name }) => (roster.find(model, name ?? "") ? { messages: roster.mailOf(model, name ?? "") } : undefined),
-    "/members/:name": (model, { name }) => {
-      const member = roster.find(model, name ?? "")
-
-      if (member?.name === roster.ROOT) {
-        return { ...roster.row(model, member), framing: member.framing, task: member.task, how: "Root's row. Mail to root, and who needs root, are at /members." }
-      }
-
-      return (
-        member && {
-          ...roster.desk(model, member),
-          decisions: decided.open(model.decisions).map(decided.brief),
-          how: "Hold to your framing: it is who you are here. The others' names and framings say who they are and what their bias is: weigh what they say by that. Read this desk before each step that writes: mail shows here. Where an open decision touches your framing, stand on it at its path: the person reads your line as written. Before you stop, rest here with heard=latest.",
-          say: say.bind({}),
-          rest: rest.bind({}),
-        }
-      )
-    },
+  const desktop = view([open, close, show, arrange, openPathAction], {
     "/": (model) => ({
       title,
       ...(agentName && { agent: agentName }),
-      members: counted(model),
       ...(!held.size && !unloaded.size && { empty: EMPTY }),
       surfaces: listed([...held.keys(), ...unloaded.keys()]).map((name) => {
         const s = held.get(name)
@@ -582,8 +413,6 @@ export function shell(surfaces: Record<string, AnySurface>, options: ShellOption
       ...(model.pointed && { pointed: model.pointed }),
     }),
   })
-
-  const pagesAt = (path: string) => (path.startsWith("/members/decisions/") ? decisionPages : desktop)
 
   // Each change to which surfaces are held or cannot load, counted: the view of / is made again once this moves.
   let heldNow = 0
@@ -722,7 +551,7 @@ export function shell(surfaces: Record<string, AnySurface>, options: ShellOption
 
   return surface<ShellModel, ShellEvent, ShellCommand>({
     description: "The session's skill surfaces, each opened as a tab",
-    init: () => ({ tabs: [], next: 1, ...roster.alone(), decisions: [] }),
+    init: () => ({ tabs: [], next: 1 }),
     restore(saved): ShellModel {
       const kept = saved as
         | { tabs?: { n: number; surface?: string; model: unknown; opened?: unknown; by?: unknown }[]; next?: number; closed?: unknown }
@@ -761,8 +590,6 @@ export function shell(surfaces: Record<string, AnySurface>, options: ShellOption
       })
       return {
         next: kept.next,
-        ...roster.restored(saved),
-        decisions: decided.restoredDecisions(saved),
         ...(Array.isArray(kept.closed) && {
           closed: kept.closed
             .filter(isClosed)
@@ -780,7 +607,7 @@ export function shell(surfaces: Record<string, AnySurface>, options: ShellOption
         if (message.kind === "call") {
           const at = addressed(message.path)
 
-          if (!at) return pagesAt(message.path).update(model, message)
+          if (!at) return desktop.update(model, message)
 
           const tab = tabAt(model, at)
 
@@ -806,7 +633,7 @@ export function shell(surfaces: Record<string, AnySurface>, options: ShellOption
       const at = addressed(path)
 
       if (!at && path === "/") return rooted(model, actor)
-      if (!at) return pagesAt(path).view(model, path)
+      if (!at) return desktop.view(model, path)
 
       const tab = tabAt(model, at)
 

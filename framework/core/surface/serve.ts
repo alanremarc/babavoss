@@ -127,6 +127,7 @@ function createUiHost(uiDir: string, basePath: string, dev: boolean, stateDir: s
   let built: { dir: string; stamp: string; inputs: string[]; persistent: boolean } | undefined
   let failed: { stamp: string; why: string } | undefined
   let pending: Promise<void> | undefined
+  let closed = false
 
   const stampOf = (dir: string): string => {
     if (!existsSync(dir)) return ""
@@ -167,6 +168,7 @@ function createUiHost(uiDir: string, basePath: string, dev: boolean, stateDir: s
    * stamp does not know, as one imported for the first time.
    */
   const ensure = async (again = false): Promise<string> => {
+    if (closed) throw new Error("surface UI host is closed")
     if (existsSync(join(prebuilt, "index.html"))) return prebuilt
     if (pending) await pending
     if (!dev && built) return built.dir
@@ -237,6 +239,7 @@ function createUiHost(uiDir: string, basePath: string, dev: boolean, stateDir: s
   return {
     /** Starts bundling in the background right after process boot so the first HTML request hits a warm cache. */
     warm() {
+      if (closed) return
       void ensure().catch(() => {})
     },
     async page(): Promise<string> {
@@ -258,6 +261,7 @@ function createUiHost(uiDir: string, basePath: string, dev: boolean, stateDir: s
       return true
     },
     close() {
+      closed = true
       if (built && !built.persistent) {
         rmSync(built.dir, { recursive: true, force: true })
       }
@@ -267,8 +271,10 @@ function createUiHost(uiDir: string, basePath: string, dev: boolean, stateDir: s
 }
 
 /**
- * Serves a Baba Voss surface in its own loopback HTTP + SSE process.
- * Announces readiness with a single JSON handshake line on stdout and exits cleanly if `stdin` closes (when supervised).
+ * Serves a Baba Voss surface in its own loopback HTTP + SSE process (`src/serve.ts` entry for `surface/package.json` `"baba".serve`).
+ * Binds `127.0.0.1:<BABAVOSS_SURFACE_PORT || 0>`, announces readiness with one JSON handshake line echoing `BABAVOSS_TOKEN`
+ * on stdout + `/_/health`, builds/serves `options.ui` (`ui/index.tsx` + optional `ui/styles.css`), and exits cleanly if `stdin` closes.
+ * For repo-backed surfaces, read the active workspace root from `process.env.BABAVOSS_PROJECT_DIR ?? process.cwd()`.
  */
 export async function serveSurface<M, E extends { kind: string }, C>(
   surface: Surface<M, E, C>,
@@ -516,10 +522,12 @@ export async function serveSurface<M, E extends { kind: string }, C>(
     capabilities: ["http", "sse", ...(uiDir ? ["ui"] : [])],
   }
 
+  let warmTimer: ReturnType<typeof setTimeout> | undefined
   let closing: Promise<void> | undefined
   const close = () =>
     (closing ??= (async () => {
       clearInterval(looking)
+      if (warmTimer) clearTimeout(warmTimer)
       for (const stream of streams) stream.end()
       streams.clear()
       uiHost?.close()
@@ -553,7 +561,10 @@ export async function serveSurface<M, E extends { kind: string }, C>(
   if (announce) process.stdout.write(`${JSON.stringify(handshake)}\n`)
   // The UI bundle is warmed once the host has had its first answers: a build holds this process's loop while it compiles,
   // and the host asks for its health and its views at once. A page asked for before then is built as it is asked.
-  if (uiHost) setTimeout(() => uiHost.warm(), WARM_AFTER_MS).unref()
+  if (uiHost) {
+    warmTimer = setTimeout(() => uiHost.warm(), WARM_AFTER_MS)
+    warmTimer.unref()
+  }
 
   return { url, port: boundPort, token, server, handshake, close }
 }

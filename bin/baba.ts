@@ -1,15 +1,15 @@
 #!/usr/bin/env bun
 // baba, the evergreen CLI & shell host: opens discovered skill surfaces or any surface path in the active chat session,
-// scaffolds new UI-capable skills (`baba new`), installs the bundled tribe skill (`baba skill`) and remote/local skills
-// (`baba add`), starts the session shell, and operates the session board.
+// scaffolds new UI-capable skills (`baba new`), installs the bundled baba skill and salience surface (`baba skill`) and
+// remote/local skills (`baba add`), starts the session shell, and operates the session board.
 // A board command, the one an agent runs most, loads only the board's client: the rest is imported by the command that runs it.
 import { cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs"
 import { homedir, tmpdir } from "node:os"
 import { basename, dirname, join, relative, resolve } from "node:path"
-import { BABA_GUIDE, bv, harnessSession, liftAs, memberIn, resolveSessionId, validateSessionId } from "../framework/runtime/bv/bv.ts"
+import { BABA_GUIDE, bv, resolveSessionId } from "../framework/runtime/bv/bv.ts"
 import { NAME, RESERVED } from "../framework/runtime/provision.ts"
 import { saidName } from "../framework/core/session.ts"
-import { joinSession, sessionName } from "../framework/runtime/state/names.ts"
+import { sessionName } from "../framework/runtime/state/names.ts"
 import { REPOSITORY, VERSION } from "../framework/runtime/update.ts"
 
 const BOARD_VERBS = new Set(["wait", "sleep", "close", "restart", "follow"])
@@ -21,18 +21,21 @@ const refuse = (message: string): never => {
   throw new Refusal(message)
 }
 
-const ROOT = join(import.meta.dir, "../framework/tribe/scripts/open.ts")
-const FRONT = join(import.meta.dir, "../framework/tribe/scripts/front.ts")
-const BUNDLED_SKILL = join(import.meta.dir, "../skill")
+const PACKAGE_ROOT = join(import.meta.dir, "..")
+const ROOT = join(PACKAGE_ROOT, "framework/tribe/scripts/open.ts")
+const FRONT = join(PACKAGE_ROOT, "framework/tribe/scripts/front.ts")
+const BUNDLED_SKILL = join(PACKAGE_ROOT, "skill")
+const BUNDLED_SALIENCE = join(PACKAGE_ROOT, "skills", "salience")
 const manifest = () => import("../framework/runtime/manifest.ts")
-const SKILL_NAME = "tribe"
+const SKILL_NAME = "baba"
+const SALIENCE_SKILL_NAME = "salience"
 const BY_HAND = "by-hand"
 
 const isExplicitPath = (raw: string): boolean =>
   raw === "." || raw === ".." || raw.startsWith("/") || raw.startsWith("./") || raw.startsWith("../") || raw.startsWith("~/") || raw.includes("/")
 
-/** Extracts `--session ID` from anywhere in `argv` before `-e`, and `--as NAME`, returning them and the remaining args. */
-function extractSession(argv: string[]): { explicitSession?: string; as?: string; rest: string[] } {
+/** Extracts `--session ID` from anywhere in `argv` before `-e`, returning it and the remaining args. */
+function extractSession(argv: string[]): { explicitSession?: string; rest: string[] } {
   const rest = [...argv]
   const evalIdx = rest.indexOf("-e")
   const sIdx = rest.indexOf("--session")
@@ -43,9 +46,7 @@ function extractSession(argv: string[]): { explicitSession?: string; as?: string
   const id = has ? rest.splice(sIdx, 2)[1] : undefined
 
   try {
-    const as = liftAs(rest)
-
-    return { explicitSession: id === undefined ? undefined : validateSessionId(id), as, rest }
+    return { explicitSession: id === undefined ? undefined : resolveSessionId(id), rest }
   } catch (error) {
     throw new Refusal(error instanceof Error ? error.message : String(error))
   }
@@ -86,8 +87,8 @@ async function create(args: string[]) {
   console.log(`made ${created.skillDir}\nopen with: baba open ${name}`)
 }
 
-/** The name this skill was installed under before it was named tribe: `baba skill` removes that copy where it is ours. */
-const FORMER_SKILL = "baba"
+/** The name this skill was installed under before it was renamed back to baba: `baba skill` removes that copy where it is ours. */
+const FORMER_SKILL = "tribe"
 
 /** Removes a skill installed under the former name, only where its SKILL.md names it so: another skill there is kept. */
 function removeFormer(skills: string): string | undefined {
@@ -105,6 +106,47 @@ function removeFormer(skills: string): string | undefined {
   return dest
 }
 
+const linkOrCopy = (src: string, claudeSkills: string, name: string): string => {
+  const claudeDest = join(claudeSkills, name)
+
+  mkdirSync(claudeSkills, { recursive: true })
+  try {
+    if (lstatSync(claudeDest, { throwIfNoEntry: false })) rmSync(claudeDest, { recursive: true, force: true })
+  } catch {}
+  try {
+    symlinkSync(relative(claudeSkills, src), claudeDest)
+  } catch {
+    cpSync(src, claudeDest, { recursive: true })
+  }
+
+  return claudeDest
+}
+
+/** Links `babavoss` and runtime peers into a bundled surface's `node_modules` so it runs immediately offline. */
+const linkBundledSurfaceDeps = (surfaceDir: string) => {
+  const nodeModules = join(surfaceDir, "node_modules")
+
+  mkdirSync(nodeModules, { recursive: true })
+  try {
+    const babavossLink = join(nodeModules, "babavoss")
+
+    rmSync(babavossLink, { recursive: true, force: true })
+    symlinkSync(PACKAGE_ROOT, babavossLink)
+  } catch {}
+
+  for (const pkg of ["lucide-react", "react", "react-dom"]) {
+    const target = [join(PACKAGE_ROOT, "node_modules", pkg), join(PACKAGE_ROOT, "..", pkg)].find((p) => existsSync(p))
+
+    if (!target) continue
+    try {
+      const link = join(nodeModules, pkg)
+
+      rmSync(link, { recursive: true, force: true })
+      symlinkSync(target, link)
+    } catch {}
+  }
+}
+
 async function installBundledSkill(args: string[]) {
   let isProject = false
   let wantClaude = false
@@ -115,39 +157,36 @@ async function installBundledSkill(args: string[]) {
     else refuse(`unknown option for baba skill: ${arg}\nusage: baba skill [--project] [--claude]`)
   }
   if (!existsSync(join(BUNDLED_SKILL, "SKILL.md"))) {
-    throw new Error(`bundled tribe skill not found at ${BUNDLED_SKILL}`)
+    throw new Error(`bundled baba skill not found at ${BUNDLED_SKILL}`)
+  }
+  if (!existsSync(join(BUNDLED_SALIENCE, "SKILL.md"))) {
+    throw new Error(`bundled salience skill not found at ${BUNDLED_SALIENCE}`)
   }
 
   const baseRoot = isProject ? (await manifest()).findProject(process.cwd()).root : homedir()
   const agentsSkills = join(baseRoot, ".agents", "skills")
   const claudeRoot = join(baseRoot, ".claude")
   const claudeSkills = join(claudeRoot, "skills")
-  const dest = join(agentsSkills, SKILL_NAME)
+  const babaDest = join(agentsSkills, SKILL_NAME)
+  const salienceDest = join(agentsSkills, SALIENCE_SKILL_NAME)
   const removed = [removeFormer(claudeSkills), removeFormer(agentsSkills)].filter((it) => it !== undefined)
 
   mkdirSync(agentsSkills, { recursive: true })
-  rmSync(dest, { recursive: true, force: true })
-  cpSync(BUNDLED_SKILL, dest, { recursive: true })
+  rmSync(babaDest, { recursive: true, force: true })
+  cpSync(BUNDLED_SKILL, babaDest, { recursive: true })
 
-  const installed = [dest]
+  copySkillDir(BUNDLED_SALIENCE, salienceDest)
+  linkBundledSurfaceDeps(join(salienceDest, "surface"))
+
+  const installed = [babaDest, salienceDest]
 
   if (wantClaude || existsSync(claudeRoot)) {
-    const claudeDest = join(claudeSkills, SKILL_NAME)
-
-    mkdirSync(claudeSkills, { recursive: true })
-    try {
-      if (lstatSync(claudeDest, { throwIfNoEntry: false })) rmSync(claudeDest, { recursive: true, force: true })
-    } catch {}
-    try {
-      symlinkSync(relative(claudeSkills, dest), claudeDest)
-    } catch {
-      cpSync(dest, claudeDest, { recursive: true })
-    }
-    installed.push(claudeDest)
+    installed.push(linkOrCopy(babaDest, claudeSkills, SKILL_NAME))
+    installed.push(linkOrCopy(salienceDest, claudeSkills, SALIENCE_SKILL_NAME))
   }
 
-  console.log(`installed tribe skill:\n${installed.map((p) => `  ${p}`).join("\n")}`)
-  if (removed.length) console.log(`removed the former baba skill:\n${removed.map((p) => `  ${p}`).join("\n")}`)
+  console.log(`installed baba skill (+ salience surface):\n${installed.map((p) => `  ${p}`).join("\n")}`)
+  if (removed.length) console.log(`removed the former tribe skill:\n${removed.map((p) => `  ${p}`).join("\n")}`)
 }
 
 const copySkillDir = (src: string, dest: string) => {
@@ -328,9 +367,8 @@ function boardEnv(): { command: string } {
 
 try {
   const argv = process.argv.slice(2)
-  const { explicitSession, as, rest } = extractSession(argv)
+  const { explicitSession, rest } = extractSession(argv)
   const [command, ...args] = rest
-  const asFlags = as === undefined ? [] : ["--as", as]
 
   if (!command || command === "help" || command === "--help" || command === "-h") {
     console.log(BABA_GUIDE)
@@ -350,7 +388,7 @@ try {
     if (!target || args.length > 1) throw new Refusal("usage: baba open <name-or-path> [--session ID]")
 
     const activeSession = resolveStartSession(explicitSession)
-    const sessionFlags = ["--session", activeSession, ...asFlags]
+    const sessionFlags = ["--session", activeSession]
     const { command: cmd } = boardEnv()
     const expanded = target.startsWith("~/") ? join(homedir(), target.slice(2)) : target
     // A bare name is a path only where no skill of that name is found and a file or folder of that name is here: the skills
@@ -366,76 +404,21 @@ try {
       ? [...sessionFlags, "/", "open_path", `path=${resolve(process.cwd(), expanded)}`]
       : [...sessionFlags, "/", "open", `surface=${target}`]
 
-    let member: string | undefined
-
-    try {
-      member = explicitSession === undefined ? memberIn(activeSession, process.env, as) : undefined
-    } catch (error) {
-      throw new Refusal(error instanceof Error ? error.message : String(error))
-    }
-
     console.log(`agent: ${saidName(sessionName(activeSession))}`)
-    if (member) console.log(`member: ${member}`)
     process.exitCode = await bv(boardArgs, "baba", cmd)
-  } else if (command === "join") {
-    const [name, member] = args
-
-    if (!name || !member || args.length > 2 || explicitSession !== undefined) throw new Refusal("usage: baba join <session-name> <member-name>")
-    if (as !== undefined && as !== member) {
-      throw new Refusal(`baba join takes the member's name once: --as ${as} is not ${member}; run baba join ${name} ${member}`)
-    }
-
-    let own: string | undefined
-    let joined: ReturnType<typeof joinSession>
-
-    try {
-      own = harnessSession()
-    } catch (error) {
-      throw new Refusal(error instanceof Error ? error.message : String(error))
-    }
-    if (!own) throw new Refusal("baba join is run from an agent's shell: it joins that conversation to another's session")
-    try {
-      joined = joinSession(own, name, member)
-    } catch (error) {
-      throw new Refusal(error instanceof Error ? error.message : String(error))
-    }
-
-    const { command: cmd } = boardEnv()
-
-    if (joined === "ended" || joined === "unshared") {
-      const said = joined === "ended" ? "this conversation is no longer shared" : "nothing in this conversation is shared, and nothing changed"
-
-      console.log(`root of ${saidName(name)}: ${said}; its baba commands act as root`)
-      process.exitCode = await bv(["/"], "baba", cmd)
-    } else {
-      const shared = joined.session === own
-
-      const named = shared ? ["--as", member] : []
-
-      console.log(`member: ${member} of ${saidName(name)}: every baba command here now acts on that session's surfaces`)
-      if (shared) console.log(`this conversation is shared: pass --as ${member} on every baba command`)
-      // A member's first answer is its desk, the one read it acts on. Where that read fails it reads the whole, and is told why it may have.
-      if ((await bv([`/members/${member}`, ...named], "baba", cmd)) === 0) {
-        process.exitCode = 0
-      } else {
-        console.log(`${member} has no desk in this session: root has not enlisted it at /members, or the session's runtime is older and keeps no members`)
-        process.exitCode = await bv(["/", ...named], "baba", cmd)
-      }
-    }
   } else if (command === "start") {
     const activeSession = resolveStartSession(explicitSession)
 
-    // The runtime's entry names the page as the board commands do: Bun.spawnSync passes only what `env` gives it, and `--as`
-    // with it, so that its board read in a shared conversation names who runs it.
+    // The runtime's entry names the page as the board commands do: Bun.spawnSync passes only what `env` gives it.
     boardEnv()
     process.exitCode =
-      Bun.spawnSync([process.execPath, ROOT, "--session", activeSession, ...asFlags, ...args], {
+      Bun.spawnSync([process.execPath, ROOT, "--session", activeSession, ...args], {
         stdio: ["inherit", "inherit", "inherit"],
         env: process.env,
       }).exitCode ?? 1
   } else if (isBoard(command)) {
     const { command: cmd } = boardEnv()
-    const boardArgs = [...(explicitSession !== undefined ? ["--session", explicitSession] : []), ...asFlags, ...rest]
+    const boardArgs = [...(explicitSession !== undefined ? ["--session", explicitSession] : []), ...rest]
 
     process.exitCode = await bv(boardArgs, "baba", cmd)
   } else {

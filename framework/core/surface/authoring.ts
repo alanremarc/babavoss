@@ -25,9 +25,10 @@ type Value<I extends Declared> = I extends { readonly choices: readonly (infer C
 type Action<M, C> = { name: string; quiet?: boolean; update(model: M, call: Call): Update<M, C> }
 
 /**
- * Define the contract and pure transition once, then bind the subject wherever the action is offered: the agent and the
- * person are offered it alike. A decision that is the person's is said in the view, and raised by the agent in the conversation.
- * A quiet action is the page's own bookkeeping, of no event in the work: what it changes is told to the agent in no way.
+ * Define the contract and pure transition once, then bind `subject` wherever the action is offered: the agent and the
+ * person are offered it alike. `inputs` accept `"string" | "number" | "boolean"` or `{ type, kind?, choices?, range?, optional?: true }`,
+ * all validated before `update` runs (`{ model, notices?, commands? }` or `{ refused }`).
+ * A `quiet: true` action is page bookkeeping or browser telemetry: it updates views without bumping `--gen` or emitting agent diffs.
  */
 export function action<M, const S extends Schema, const I extends Record<string, Declared>, C = never>(definition: {
   name: string

@@ -12,6 +12,11 @@ import { handles, revealed, type Args, type Json } from "./view.ts"
 type Pending<C, E> = { command: C; send(event: E): void; end(error?: string): void }
 type Target<C> = C | ((command: C) => boolean)
 
+/**
+ * Black-box behavioral test harness for a surface: returns `agent` and `person` actors (`sees`, `offered`, `call`,
+ * `told`, `noticed`), `world` command controls (`commands`, `settle`, `fail`, `send`, `end`, `idle`), and `restart()`.
+ * Always assert through views and offered handles; never inspect `model` directly.
+ */
 export function story<M, E extends { kind: string }, C>(surface: Surface<M, E, C>, options: { model?: M; effects?: "real" } = {}) {
   let saved: Saved | undefined = Object.hasOwn(options, "model") ? structuredClone({ model: options.model }) : undefined
   const pending: Pending<C, E>[] = []

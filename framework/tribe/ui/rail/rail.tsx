@@ -1,17 +1,14 @@
 // The rail: a vertical strip on the side the person sets. At its top, every surface as an icon, titled on hover, in the
 // order given (reordered by dragging one along y: the drag starts after 4px, the icon follows the pointer inside the strip,
-// the others make room, Escape puts it back, and a drop calls `reorder`): an open one with middle-click close, status/unread dots, the faces of who acts on it, and an Edit
+// the others make room, Escape puts it back, and a drop calls `reorder`): an open one with middle-click close, status/unread dots, and an Edit
 // mode/Reload/Close context menu (no close button, so none is hit by accident); one not open dimmed, opened by a click.
-// At its foot, a face for each member, stacked up from root at the bottom, root's carrying the count of decisions that
-// wait on the person; below root, the Settings gear, the rail's last item, which shows the settings page. An entry or a face
-// is drawn again only where what it shows changed: what it does is read at the moment it is done, from the rail's last draw.
+// At its foot, the Settings gear, the rail's last item. An entry is drawn again only where what it shows changed: what it
+// does is read at the moment it is done, from the rail's last draw.
 import {
   memo,
-  useContext,
   useEffect,
   useRef,
   useState,
-  type CSSProperties,
   type KeyboardEvent,
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
@@ -23,9 +20,6 @@ import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuSeparator,
 import { Tooltip, TooltipContent, TooltipTrigger } from "../../../kit/components/tooltip.tsx"
 import { useConventions } from "../../../ui/tab.tsx"
 import { dragged, MARK, moved, stepOf, type Mark } from "./rail.ts"
-import { Face, Faces, hueOf } from "../../../ui/face.tsx"
-import { titled, type State } from "../pages/members.ts"
-import { FADE_IN, FADE_OUT, type Shown } from "../shell/presence.ts"
 
 export const tabId = (key: string) => `tab-${key.replaceAll("/", "-")}`
 export const contentId = (key: string) => `content-${key.replaceAll("/", "-")}`
@@ -41,24 +35,9 @@ export type RailItem = {
   /** The surface is not open: its icon is dimmed, and selecting it opens it. */
   unopened?: boolean
   editing?: boolean
-  /** Who is acting on the tab now, from presence.ts. */
-  faces?: Shown[]
   toggleEdit?: () => void
   reload?: () => void
   close?: () => void
-}
-
-/** A member's face at the rail's foot: who it is and how it stands, in words (`says`); on root's, how many decisions wait on the person. */
-export type RailMember = {
-  name: string
-  says: string
-  state?: State
-  count?: number
-  id?: string
-  active?: boolean
-  /** How many calls it has made while the page is open: its face pulses once as this grows. */
-  pulse?: number
-  open: () => void
 }
 
 const BUTTON =
@@ -70,7 +49,6 @@ export function Rail({
   select,
   reorder,
   side,
-  members = [],
   settingsActive,
   onOpenSettings,
   onNear,
@@ -82,13 +60,11 @@ export function Rail({
   reorder?: (ids: string[]) => void
   /** The side of the page the rail stands on; what it shows on hover opens away from that edge. */
   side: "left" | "right"
-  /** Root first, then each member as enlisted: drawn up from root at the bottom. */
-  members?: RailMember[]
   /** The settings page is the one shown. */
   settingsActive?: boolean
   onOpenSettings?: () => void
-  /** The pointer or focus reached the gear or a face: what a click there shows can be fetched ahead. */
-  onNear?: (what: "settings" | "members") => void
+  /** The pointer or focus reached Settings: what a click there shows can be fetched ahead. */
+  onNear?: (what: "settings") => void
 }) {
   const list = useRef<HTMLDivElement>(null)
   const [more, setMore] = useState(false)
@@ -97,12 +73,11 @@ export function Rail({
   const gesture = useRef<{ abort: () => void; swallow: boolean }>({ abort: () => {}, swallow: false })
   const tabIds = tabs.map((t) => t.id).join("\n")
   const tip = side === "right" ? "left" : "right"
-  // What each entry and face does, as last drawn: a click reads it then, so one not drawn again still does what is current.
-  const acts = useRef<Acts>({ items: new Map(), members: new Map(), select })
+  // What each entry does, as last drawn: a click reads it then, so one not drawn again still does what is current.
+  const acts = useRef<Acts>({ items: new Map(), select })
 
   acts.current = {
     items: new Map(tabs.map((item) => [item.id, item])),
-    members: new Map(members.map((member) => [member.name, member])),
     select,
     ...(onOpenSettings && { settings: onOpenSettings }),
     ...(onNear && { near: onNear }),
@@ -251,14 +226,9 @@ export function Rail({
           />
         ))}
       </div>
-      {(members.length > 0 || onOpenSettings) && (
+      {onOpenSettings && (
         <div data-slot="rail-foot" className="flex shrink-0 flex-col items-center gap-1 pt-1 pb-2">
-          <div data-slot="rail-members" className="flex flex-col-reverse items-center gap-1">
-            {members.map((member) => (
-              <Member key={member.name} member={member} tip={tip} acts={acts} />
-            ))}
-          </div>
-          {onOpenSettings && <Gear active={!!settingsActive} tip={tip} acts={acts} />}
+          <Gear active={!!settingsActive} tip={tip} acts={acts} />
         </div>
       )}
     </nav>
@@ -267,10 +237,9 @@ export function Rail({
 
 type Acts = {
   items: Map<string, RailItem>
-  members: Map<string, RailMember>
   select: (id: string) => void
   settings?: () => void
-  near?: (what: "settings" | "members") => void
+  near?: (what: "settings") => void
 }
 
 /** The Settings gear, the rail's last item. */
@@ -312,43 +281,6 @@ const alike = (a: unknown, b: unknown): boolean => {
   )
 }
 
-/** A member's face at the rail's foot: a click opens its page, root's with the decisions. */
-const Member = memo(function Member({ member, tip, acts }: { member: RailMember; tip: "left" | "right"; acts: RefObject<Acts> }) {
-  const label = member.says
-
-  return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <button
-          type="button"
-          {...(member.id && { id: member.id })}
-          data-member={member.name}
-          aria-label={label}
-          data-active={member.active || undefined}
-          onClick={() => acts.current.members.get(member.name)?.open()}
-          onPointerEnter={() => acts.current.near?.("members")}
-          onFocus={() => acts.current.near?.("members")}
-          className="relative grid size-7 shrink-0 cursor-pointer place-items-center rounded-full outline-none hover:bg-foreground/6 focus-visible:bg-foreground/6 focus-visible:ring-2 focus-visible:ring-ring/60 data-[active]:bg-foreground/11"
-        >
-          {/* Keyed by its calls, the face is drawn anew with each, and pulses once; the first draw does not pulse. */}
-          <span key={member.pulse ?? 0} data-pulse={member.pulse || undefined} className={cn("grid place-items-center rounded-[30%]", member.pulse && "baba-face-pulse")}>
-            <Face name={member.name} size={20} {...(member.state && { state: member.state })} />
-          </span>
-          {member.count ? (
-            <span
-              data-count={member.count}
-              className="absolute -top-0.5 -right-1 grid h-3.5 min-w-3.5 place-items-center rounded-full bg-warning px-[3px] text-badge leading-none font-semibold text-background tabular-nums ring-2 ring-sidebar"
-            >
-              {member.count}
-            </span>
-          ) : null}
-        </button>
-      </TooltipTrigger>
-      <TooltipContent side={tip}>{label}</TooltipContent>
-    </Tooltip>
-  )
-}, alike)
-
 const Entry = memo(function Entry({
   item,
   tip,
@@ -365,18 +297,11 @@ const Entry = memo(function Entry({
   const now = () => acts.current.items.get(item.id)
 
   const still = useConventions().motion === "reduced"
-  const shown = item.faces ?? []
   const said = item.why ?? []
   const persistentDot = item.mark === undefined && !!item.unread
   const hasMenu = Boolean(item.toggleEdit || item.reload || item.close)
   const unopenedNote = item.unopened ? ["Not open"] : []
-  // Who a face is, in words: its colour alone tells only someone who knows the members' pages.
-  const names = shown.filter((face) => !face.fading).map((face) => titled(face.name))
-  // The one the dot is drawn for: whoever is still acting and acted last, else the last to fade.
-  const dot = [...shown].sort((a, b) => Number(!a.fading) - Number(!b.fading) || a.gone - b.gone).at(-1)
-  const palette = useContext(Faces)
-  const acting = names.length ? [`${names.join(", ")} acting`] : []
-  const notes = [...unopenedNote, ...(item.editing ? ["Edit mode"] : []), ...said, ...acting]
+  const notes = [...unopenedNote, ...(item.editing ? ["Edit mode"] : []), ...said]
 
   const pill = (
     <div
@@ -393,7 +318,7 @@ const Entry = memo(function Entry({
         data-editing={item.editing || undefined}
         aria-selected={active}
         aria-controls={contentId(item.id)}
-        aria-label={[item.fresh ? `${item.label}, new` : item.label, ...unopenedNote, ...(item.editing ? ["editing"] : []), ...said, ...acting].join(". ")}
+        aria-label={[item.fresh ? `${item.label}, new` : item.label, ...unopenedNote, ...(item.editing ? ["editing"] : []), ...said].join(". ")}
         tabIndex={active ? 0 : -1}
         data-active={active || undefined}
         className={cn(
@@ -414,17 +339,6 @@ const Entry = memo(function Entry({
       >
         <Icon>{item.icon}</Icon>
       </button>
-      {/* An agent acts on this tab: a dot at the icon's lower corner pulses in the colour of whoever acted last, and fades once all stop. */}
-      {dot && (
-        <span aria-hidden data-slot="rail-presence" className="pointer-events-none absolute top-[3px] left-[3px] z-20 size-[22px]">
-          <span
-            data-presence={dot.name}
-            data-fading={dot.fading || undefined}
-            className={cn("absolute right-0 bottom-0 size-1.5 rounded-full ring-2 ring-sidebar", !dot.fading && "baba-acting")}
-            style={{ color: `oklch(0.72 0.15 ${palette.get(dot.name) ?? hueOf(dot.name)})`, background: "currentColor", opacity: dot.fading ? 0 : 1, ...fade(dot.fading ? FADE_OUT : FADE_IN) }}
-          />
-        </span>
-      )}
       {/* Dot sits outside the button's overflow box at the icon's upper-right corner. */}
       {item.mark && (
         <span aria-hidden className="pointer-events-none absolute top-[3px] left-[3px] z-20 size-[22px]">
@@ -487,9 +401,6 @@ const Entry = memo(function Entry({
     </ContextMenu>
   )
 }, alike)
-
-/** An opacity fade over `ms`, which still runs where motion is reduced (styles.css): it moves nothing. */
-const fade = (ms: number) => ({ transition: "opacity var(--presence-fade) ease-out", "--presence-fade": `${ms}ms` }) as CSSProperties
 
 /** A tab's icon. */
 function Icon({ children }: { children: ReactNode }) {

@@ -1,8 +1,8 @@
 # Baba Voss
 
-Give Agent Skills a live, stateful UI surface. A surface is a tool an agent works with for a person: the agent reads and acts on it through `baba`, and the person watches and steers it in a browser tab. Both see the same state, and both change it. Each UI-capable skill bundles a standalone `surface/` Bun package beside its `SKILL.md`. `babavoss` is one package with two halves: **Tribe**, the evergreen shell a person and their agents work in, which keeps a session's members and the decisions put to the person (`bin/baba.ts` + per-session tab server & supervisor), and the **SDK**, the framework a surface is built with (`babavoss/core`, `babavoss/kit`, `babavoss/ui`, `babavoss/styles.css`, pinned inside each skill's `surface/package.json`).
+Give Agent Skills a live, stateful UI surface and an interactive workbench. A surface is a tool an agent works with for a person: the agent reads and acts on it through `baba`, and the person watches and steers it in a browser tab. Both see the same state, and both change it. Each UI-capable skill bundles a standalone `surface/` Bun package beside its `SKILL.md`. `babavoss` is one package with two halves: **Tribe**, the evergreen session tab server, front door, and skill workbench (`bin/baba.ts` + `framework/tribe/`, zero built-in surfaces), and the **SDK**, the framework a surface is built with (`babavoss/core`, `babavoss/kit`, `babavoss/ui`, `babavoss/styles.css`, pinned inside each skill's `surface/package.json`). Agent orchestration belongs entirely to the user's harness.
 
-Pre-v1 releases install from GitHub (`bun add -g github:alanremarc/babavoss`), with the bundled `tribe` skill installed via `baba skill` (how agents use surfaces, and how root and its members work on them together) and optional skills (`canvas`, `files`, or any GitHub repo) installed on demand via `baba add <name-or-repo>`.
+Pre-v1 releases install from GitHub (`bun add -g github:alanremarc/babavoss`), with the bundled `baba` skill and `salience` surface installed via `baba skill` (operating shared surfaces, inspecting and authoring Salience GFM promptware, and building UI surfaces) and optional skills (`canvas`, `files`, or any GitHub repo) installed on demand via `baba add <name-or-repo>`.
 
 ## Architecture
 
@@ -33,18 +33,9 @@ agent      Does the work; discovers capabilities through harness skills (`SKILL.
 harness    Hosts the agent: Claude Code, Codex, Antigravity.
 session    One conversation of the harness (keyed by harness session ID under `~/.baba/sessions/<id>/`), given
            a unique readable name at its first open: a two-word Northern name such as `jorunn-icebound`, the
-           next free one where taken, kept for its life. The name is what the person and other agents call it by; its address is its port (see `front door`).
-member     A conversation that joined another's session with `baba join <session-name> <member-name>`: its
-           commands act on that session's surfaces under its own name, and what it has seen is kept apart
-           from the others'. The session's own conversation is its root. Joining is always explicit: the
-           agent takes its place in shared work by its own command. Where a harness gives subagents their
-           root's conversation, a member joins that conversation's own session, and the conversation is then
-           shared: each of its commands names who runs it with `--as <member-name>`, root's `--as root`, and
-           one that names nobody is refused. Root ends sharing by joining its own session as root.
-           Root enlists a member in Tribe with its identity: a name, a framing and the model that runs it.
-           A name is lower case, its words joined by hyphens (`close-reader`): it is the address agents
-           type. Wherever the person reads it, the page shows it in Title Case, Close Reader.
-           Joining answers with the member's desk. It checks no record: names are taken on trust.
+           next free one where taken, kept for its life. The name is shown in the browser tab title and footer
+           so the person can match concurrent chats to their windows; commands target an explicit session ID
+           with `--session <id>` or `BABAVOSS_SESSION`. Its browser address is its port (see `front door`).
 front door One resident process per machine, on loopback only. Lists every session at
            `http://127.0.0.1:<port>/` (default 8677, set in `~/.baba/settings.json`), and gives each session a
            port of its own, kept for the session's life and never given to another. It holds every session's
@@ -60,8 +51,8 @@ tribe      The shell: the evergreen `baba` CLI (`bin/baba.ts`) and Direct Sessio
 sdk        The pure surface libraries exported by `babavoss` (`babavoss/core`, `babavoss/kit`, `babavoss/ui`,
            `babavoss/styles.css`), pinned in each skill's own `surface/package.json` so skills built against
            different SDK versions coexist safely under one Tribe. `babavoss/core` excludes Tribe's runtime internals;
-           `babavoss/ui` excludes Tribe's chrome so surface bundles stay small. The SDK knows no members: a
-           call's actor is all a surface is told.
+           `babavoss/ui` excludes Tribe's chrome so surface bundles stay small. A surface receives the caller's
+           actor string (`person` or `agent:<id>`).
 page       Shows a session's open surfaces to the person at `http://127.0.0.1:<session-port>/`, an origin of its
            own: a page of one session can list the others' names, but can neither call nor frame them; it is
            answered only at that one address, and cross-origin mutations are refused. Cookies are not kept
@@ -105,8 +96,8 @@ ui         A surface's own page, built with the kit's 2-layer layouts, mounted i
    │  tab ── iframe ──► proxy ──► skill/surface process     │
    │  tab ── iframe ──► proxy ──► skill/surface process     │
    │                                                        │
-   │  members · rail · edit mode · checks · settings        │
-   │  toasts · modals · gen · addresses · theme · prefs     │
+   │  rail · edit mode (xray · promptware · checks) ·       │
+   │  settings · toasts · modals · gen · addresses · theme  │
    └───────▲──────────┬──────────────────────┬──────────────┘
            │          │ present,             │ side rail,
    a surface speaks   │ for the agent        │ for the person
@@ -118,22 +109,9 @@ ui         A surface's own page, built with the kit's 2-layer layouts, mounted i
 ```
 
 ```text
-tribe          The Direct Session Tab Server over `Supervisor`, with zero built-in surfaces: members, settings,
-               the rail, and per-tab Edit Mode live as Tribe's own features.
-members        Who works with root in the session, kept by Tribe for the session's life: each member's name,
-               framing, model and task, how it stands (working, waiting on whom, done, stopped) and since when,
-               its last note, and the mail between members. Root enlists, wakes and retires members at
-               `/members`, which also lists who needs root; a member reads its desk and rests at
-               `/members/NAME`. `/` says only how many there are.
-decisions      What waits on the person, kept by Tribe: a question root raises with two to four options, each
-               shown by an exhibit, each member's stance in a line, the person's pick, and root's close. The
-               person picks on root's page; a pick by an agent is refused. An exhibit's page is drawn in
-               a frame that cannot reach the session.
-presence       Who is acting, shown on the page and never kept: the tab an agent call landed in shows a dot that
-               pulses in the caller's colour, holds while they keep acting there, and fades once they stop; its
-               tooltip names who acts. Each call a member makes pulses its face on the rail once. A face is
-               drawn from a name alone, and no two in a session share a colour. Root has a face as members do.
-               The person's own actions and refused calls show nothing.
+tribe          The Direct Session Tab Server, front door, and skill workbench over `Supervisor`, with zero built-in
+               surfaces: the rail, per-tab Edit Mode (Layout X-Ray, Salience Promptware lens, `story()` Checks),
+               and `/settings` live as Tribe's own features.
 discovery      Scans project skills (`.agents/skills/*/surface`, `.claude/skills/*/surface`) and machine-global
                skills (`~/.agents/skills/*/surface`, `~/.claude/skills/*/surface`), project overriding global.
                `baba open <path>` also mounts any surface directory directly into the live session, listed with
@@ -151,36 +129,30 @@ proxy & iframe Reverse-proxies each surface's HTTP, SSE and UI under `/_s/NAME/`
                tab mounts its UI in a same-origin iframe with zero-flash theme injection and `babaBridge: 1`,
                receiving shell SSE updates multiplexed over postMessage, those within a frame told once. The page
                is drawn from the views it was served with and shown once it shows them, at once. A page is split
-               into parts where its code imports one late: the shell's settings, members' pages and Promptware
-               load when first shown, or ahead once the person heads for them (gear, face, Edit Mode).
+               into parts where its code imports one late: the shell's settings page and Promptware load when first
+               shown, or ahead once the person heads for them (gear, Edit Mode).
 rail           A vertical strip on the side the person sets, beside each surface's own sidebar. At its top,
                every surface as an icon, titled on hover, in the order of `/`, open or not, reordered by dragging
                one along the rail (Escape puts it back): one not open is dimmed, and a click opens it; an open one is closed by middle-click or the right-click context
                menu (`Edit mode`, `Reload`, `Close`), never by a button on it, and its icon dims again; it carries
-               status/unread dots and the faces of who acts on it. At its foot, a face for each member, stacked
-               up from root at the bottom; root's face carries the count of decisions that wait on the person,
-               and a face opens that member's own page (`/members/NAME`): its name and how it stands in the
-               `Header.Bar` every tab has, a lean profile under it (its face, its framing as who it is, its task
-               and what it left) over two feeds, Inbox on the left and Outbox on the right, newest on top, each message whole as Markdown, which
-               stack when the page is narrow, or one quiet line where neither holds mail, and where a
-               retired member is drawn in grey, opening nothing, a tooltip saying why; root's page, at
-               `/members`, holds the open decisions between its profile and its feeds. Below root, the Settings gear, the rail's last item, which shows the settings page. A tab is
-               drawn the same whoever opened it. `mod+k` and `mod+j` step through the open tabs. Where no
-               tab is shown, home, the page at `/`, says to pick a surface on the rail.
+               status and unread dots. At its foot stands the Settings gear, the rail's last item. A tab is drawn
+               the same whoever opened it. `mod+k` and `mod+j` step through the open tabs. Where no tab is shown,
+               home, the page at `/`, says to pick a surface on the rail.
 edit mode      Per-tab shell workbench (persisted per tab in `sessionStorage`, zero iframe remount): shrinks
                the live surface into a left preview island (UI or Promptware; X-Ray, picker, viewport presets,
-               sidebar side, color mode, zoom) beside a resizable right two-tab inspector. Promptware shows,
-               over the still-mounted page, what the surface's agent reads: its skill's `SKILL.md`, then each
-               `references/*.md`, rendered read-only with each file's length in lines (`GET /_/skill/NAME`,
-               which reads only files inside the skill's directory).
+               sidebar side, color mode, zoom) beside a resizable right two-tab inspector. Promptware parses what
+               the surface's agent reads (`SKILL.md` and `references/*.md` via `GET /_/skill/NAME`, which reads
+               only files inside the skill's directory) through a browser-safe Salience GFM lens (framings, gates,
+               situational moments, attend/mute cues, leaps, taste sacrifice pairs, diagnostics, and grounded
+               source jumping), falling back to a clean Markdown reader for unmapped skills.
                - Overview: DOM `data-baba-layout` X-Ray tree, mounted `useInspector()` controls/metrics,
                  live Route Map, and live handles & facts.
                - Checks: live behavioral `story()` narrative and scenario tree from `bun test`.
-settings       The shell's own page at `/settings`, shown in the content area as a member's page is (no surface:
-               no process, no discovery), reached from the gear, the rail's last item (`~/.baba/settings.json`),
-               shared across sessions, projects and worktrees: Mode, Neutral/Absolutely/Ocean presets + 2D
-               OKLCH Dynamic theme pad (Wash moods & Surprise dice), Text size slider, Side (where the rail and
-               each surface's sidebar dock), Motion. `settings`, like `members`, is no surface's name.
+settings       The shell's own page at `/settings`, shown in the content area (no surface: no process, no
+               discovery), reached from the gear, the rail's last item (`~/.baba/settings.json`), shared across
+               sessions, projects and worktrees: Mode, Neutral/Absolutely/Ocean presets + 2D OKLCH Dynamic theme
+               pad (Wash moods & Surprise dice), Text size slider, Side (where the rail and each surface's sidebar
+               dock), Motion. `settings` is no surface's name.
 gen & diffs    Per-tab monotonic generation counter (persisted, bumped synchronously on every non-quiet write
                across any route, including proxied `POST /_s/<name>/*` browser edits; `quiet: true` writes are
                preserved and do not bump `gen`). Diff baselines are tracked per route—covering root views,
@@ -199,9 +171,8 @@ kit            2-layer layout namespaces (`Frame`, `Sidebar`, `Content`, `Header
                first time Markdown shows, the text shown as written until it is in. Type is by token:
                badge 9px, meta 11px, body 12px, large 13px, title 17px, figure 26px (a counted number), in rem,
                so the person's text size moves them all; a surface writes no `px` size.
-face           A member drawn from a name alone, by `Face` in `babavoss/ui`: the shell keeps the session's hues so
-               no two share a colour, and sends them to each surface's page over the bridge (`faces` on sync), so
-               a name is one face on the rail and in every surface.
+face           A deterministic actor/author identicon drawn from a name alone by `Face` in `babavoss/ui`, with
+               optional collision-free hue palettes via `Faces` and `hues`.
 border         A surface imports the SDK only through `babavoss`'s exported entries (`babavoss/core`,
                `babavoss/kit`, `babavoss/ui`, `babavoss/styles.css`); nothing else resolves.
 ```
@@ -222,9 +193,9 @@ Pull-based per-route diffs, opt-in per-tab generation locks, zero hooks.
 
 ```text
 baba       Tribe's evergreen CLI (`bun add -g github:alanremarc/babavoss`): `skill`, `add <name-or-repo>`,
-           `new <name> [--global]`, `open <name-or-path>`, `join <session-name> <member-name>`, `start`,
-           `service [remove]`, `/`,
-           `[--gen N] [--as NAME] PATH HANDLE`, `wait`, `restart`, `sleep`, `follow`, `-e`, `--help`, `--version`.
+           `new <name> [--global]`, `open <name-or-path>`, `start`, `service [remove]`, `/`,
+           `[--session ID] [--gen N] PATH HANDLE`, `wait`, `restart`, `sleep`, `follow`,
+           `-e`, `--help`, `--version`.
 wake       Every request wakes the session runtime with a strength: agent commands and person actions (including
            proxied surface and settings mutations) strongly (30 min); any connected browser SSE stream keeps it
            awake indefinitely, with a short grace on disconnect so reloads never drop it. The person opening a
@@ -250,8 +221,7 @@ wake       Every request wakes the session runtime with a strength: agent comman
    ├─ front.json · front.log          the running front door's endpoint, and its log
    ├─ names/<session-name>            the session each name is taken by
    ├─ ports/<port>                    the session each port was given to; never removed
-   ├─ sessions/<session-id>/          per-chat-session name, models, tabs, members with their mail and decisions, generations, endpoints, and service logs
-   ├─ sessions/<session-id>/joined    the session this conversation joined, and its name there; its own session where shared
+   ├─ sessions/<session-id>/          per-chat-session name, models, tabs, generations, endpoints, and service logs
    ├─ cache/shell-ui · surface-ui/    built pages of the shell and of each surface, by source stamp, shared by every session
    └─ projects/<hash>/prefs.json      canonical UI preferences shared across git worktrees
 ```
@@ -263,7 +233,6 @@ shared    both act on the same live surface without locks or forks; unlocked cal
           opt-in `--gen N` prevents blind overwrites, and a change by the person is a move to take up, never undo
 held      the agent pulls state on demand: read whole once per route, then net diffs of non-agent changes on
           subsequent reads or calls, with its own edits rebased out
-          each member holds its own reads; another member's change shows as `changed by <member>:`
 learned   a skill's `SKILL.md` teaches domain intent and requires `baba open <name>`; the surface's views teach
           its mechanics; never hard-code policy into the surface
 isolated  each skill's surface runs in its own OS process with its own pinned SDK version and UI iframe;

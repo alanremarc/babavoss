@@ -4,7 +4,6 @@ import { setTimeout as sleep } from "node:timers/promises"
 import { describe, expect, it } from "bun:test"
 import { action, run, story, surface, view, type Ports, type Saved, type Update } from "../../framework/core/index.ts"
 import { RESERVED } from "../../framework/runtime/provision.ts"
-import { alone } from "../../framework/tribe/src/members.ts"
 import { addressed, arranged, EMPTY, PATHS, patterned, shell, whole } from "../../framework/tribe/src/surface.ts"
 import { own } from "../../framework/ui/tab.tsx"
 
@@ -65,7 +64,7 @@ const fragile: typeof counter = {
     return pages.view(m, path)
   },
 }
-const negative = { tabs: [{ n: 1, surface: "counter", model: { title: "Counter", n: -1 } }], next: 2, ...alone(), decisions: [] }
+const negative = { tabs: [{ n: 1, surface: "counter", model: { title: "Counter", n: -1 } }], next: 2 }
 const memory = <M>(): Pick<Ports<M>, "load" | "save"> => {
   let kept: Saved | undefined
 
@@ -88,7 +87,6 @@ describe("the shell surface", () => {
     try {
       expect(r.read("/")).toEqual({
         title: "baba",
-        members: "none yet: root enlists them at /members",
         surfaces: [{ name: "counter", description: "counts things", open: expect.objectContaining({ name: "open", args: { surface: "counter" } }) }],
         tabs: [],
       })
@@ -118,7 +116,7 @@ describe("the shell surface", () => {
   })
 
   it("is an empty desktop with no surfaces and carries the project title", () => {
-    expect(story(shell({})).agent.sees("/")).toEqual({ title: "baba", members: "none yet: root enlists them at /members", empty: EMPTY, surfaces: [], tabs: [] })
+    expect(story(shell({})).agent.sees("/")).toEqual({ title: "baba", empty: EMPTY, surfaces: [], tabs: [] })
     expect(EMPTY).toContain("baba new NAME")
 
     const titled = story(shell({}, { title: "Billing desk" }))
@@ -238,7 +236,7 @@ describe("the shell surface", () => {
 
   it("refuses a call into a broken tab with why, and lets its events land nowhere", () => {
     const program = shell({ counter: fragile })
-    const model = { tabs: [{ n: 1, surface: "counter", model: { title: "Counter", n: -1 } }], next: 2, ...alone(), decisions: [] }
+    const model = { tabs: [{ n: 1, surface: "counter", model: { title: "Counter", n: -1 } }], next: 2 }
 
     expect(program.update(model, { kind: "call", path: "/counter", handle: "bump", args: { by: 1 }, actor: "agent" })).toEqual({
       refused: expect.stringContaining("tab 1 is broken: its counter surface fails on the state the tab keeps (negative)"),
@@ -264,7 +262,7 @@ describe("the shell surface", () => {
         throw new Error("view is not written yet")
       },
     }
-    const kept = { model: { tabs: [{ n: 1, surface: "counter", model: { title: "Counter", n: 3 } }], next: 2, ...alone(), decisions: [] } }
+    const kept = { model: { tabs: [{ n: 1, surface: "counter", model: { title: "Counter", n: 3 } }], next: 2 } }
     const { agent } = story(shell({ counter: unwritten }), kept)
 
     expect(agent.sees("/")!.tabs).toMatchObject([
@@ -375,7 +373,7 @@ describe("the shell surface", () => {
       reason: "nothing at /counter/nope: the counter surface has no such path",
     })
     expect(await agent.call("/", "show", { at: "/queue" })).toEqual({ outcome: "refused", reason: "nothing at /queue" })
-    expect(await agent.call("/", "show", { at: "/members" })).toMatchObject({ outcome: "refused", reason: expect.stringContaining("not in a tab") })
+    expect(await agent.call("/", "show", { at: "/settings" })).toMatchObject({ outcome: "refused", reason: expect.stringContaining("not in a tab") })
   })
 
   it("drops where it last pointed when it restores", () => {
@@ -454,10 +452,10 @@ describe("a tab's address", () => {
 
   it("never stands on the shell's own paths", () => {
     expect(PATHS.every((name) => RESERVED.includes(name))).toBe(true)
-    expect(addressed("/members/root")).toBeUndefined()
+    expect(addressed("/settings/1")).toBeUndefined()
     expect(addressed("/queue/issues/42/")).toEqual({ name: "queue", path: "/issues/42" })
 
-    const listed = story(shell({ members: counter, counter })).agent.sees("/")!.surfaces as { name: string }[]
+    const listed = story(shell({ settings: counter, counter })).agent.sees("/")!.surfaces as { name: string }[]
 
     expect(listed.map((s) => s.name)).toEqual(["counter"])
   })

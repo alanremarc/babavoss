@@ -32,16 +32,16 @@ it("draws a part fetched ahead in the same render, with no wait", async () => {
 
 it("waits for a part not fetched ahead, and fetches it once", async () => {
   let fetched = 0
-  const members = later(async () => {
+  const panel = later(async () => {
     fetched++
 
-    return { default: () => <p>members</p> }
+    return { default: () => <p>panel</p> }
   })
 
-  expect(page(members)).toContain("<i>waiting</i>")
+  expect(page(panel)).toContain("<i>waiting</i>")
   await Promise.resolve()
   await Promise.resolve()
-  expect(page(members)).toContain("<p>members</p>")
-  members.load()
+  expect(page(panel)).toContain("<p>panel</p>")
+  panel.load()
   expect(fetched).toBe(1)
 })

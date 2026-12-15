@@ -1,14 +1,13 @@
-// A member's face, drawn from a name alone: five rows of three cells, mirrored, on a ground of its own hue. The session's
-// faces take their hues from one palette, so no two share a colour, root included: the shell keeps it, and hands it to each
-// surface's page over the bridge, so a name draws the same face on the rail and inside any surface. A face drawn outside a
-// session takes its own hue.
+// A deterministic actor/author identicon drawn from a name alone: five rows of three cells, mirrored, on a ground of its
+// own hue. When a palette is provided via `Faces`, names take distinct hues from one wheel; outside a palette, each name
+// takes its own deterministic hue.
 import { createContext, useContext } from "react"
 import { cn } from "../kit/cn.ts"
 
-/** How a member stands, as its face's corner dot shows it. */
+/** How an actor stands, as its face's corner dot shows it. */
 export type Standing = "working" | "waiting" | "done" | "stopped"
 
-/** How many hues a session's faces are spread over: twelve, 30° apart, more where more members sit. */
+/** How many hues a session's faces are spread over: twelve, 30° apart, more where more actors appear. */
 const SLOTS = 12
 
 /** A number from a name, the same wherever it is drawn. */
@@ -25,8 +24,8 @@ export const hueOf = (name: string) => seed(`${name}/hue`) % 360
 
 /**
  * The hue of each face in a session, so that no two share a colour. Hues stand on slots evenly spread round the wheel; each
- * name, in the order given (root first, then as enlisted), takes the slot nearest its own hue, or the next free one. Those
- * enlisted earlier keep their colour when another joins.
+ * name, in the order given (root first, then as seen), takes the slot nearest its own hue, or the next free one. Earlier
+ * names keep their colour when another appears.
  */
 export function hues(names: readonly string[]): Map<string, number> {
   const slots = SLOTS * Math.max(1, Math.ceil(names.length / SLOTS))
@@ -56,7 +55,7 @@ export const useHue = (name: string) => useContext(Faces).get(name) ?? hueOf(nam
 
 const DOT: Record<Standing, string> = { working: "bg-success", waiting: "bg-warning", done: "bg-muted-foreground/50", stopped: "bg-destructive" }
 
-/** A face, sized in px; how the member stands shows as a dot on its corner where `state` is given. */
+/** A face, sized in px; an optional standing dot shows on its corner where `state` is given. */
 export function Face({ name, size, state, className }: { name: string; size: number; state?: Standing; className?: string }) {
   const bits = seed(name)
   const hue = useHue(name)

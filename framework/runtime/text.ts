@@ -7,7 +7,7 @@ import { readJsonFile, writeTextFile } from "./state/json-file.ts"
 import { diff, entries, rebase, tabAt, tabsIn, tell, whole, type Change } from "./present/present.ts"
 import { handles, revealed, typeOf, type Args, type Json } from "../core/surface/view.ts"
 import type { Cause, Running } from "../core/surface/run.ts"
-import { isPerson } from "../core/session.ts"
+import { isPerson, who } from "../core/session.ts"
 import { isShellView } from "./gen.ts"
 
 /** Convert text arguments at the CLI boundary, leaving admission and fixed-argument matching to the surface. */
@@ -42,19 +42,7 @@ const BY: Record<string, string> = { person: "the person", you: "you", surface: 
 
 /** Who a commit's cause is, for `actor`: the surface where a command's event made it, else the caller, `you` where it is the agent. */
 export const whoOf = (cause: Cause | undefined, actor: string): string | undefined =>
-  !cause
-    ? undefined
-    : !cause.call
-      ? "surface"
-      : cause.actor === actor
-        ? "you"
-        : isPerson(cause.actor)
-          ? "person"
-          : cause.actor.startsWith("member:")
-            ? cause.actor.slice("member:".length)
-            : cause.actor.startsWith("agent:")
-              ? "root"
-              : cause.actor
+  !cause ? undefined : !cause.call ? "surface" : cause.actor === actor ? "you" : isPerson(cause.actor) ? "person" : who(cause.actor)
 
 /** A view as the agent reads it at `path`: the present whole at `/`, any other path whole relative to it; handles as commands. */
 export const textView = (
@@ -234,8 +222,8 @@ export function textSession<M>(running: Running<M>, dir: string, actor: string, 
   }
 
   /**
-   * A call on a path of the shell's own, outside any tab (such as /members): of the routes this agent read under its first
-   * segment, those that now read otherwise are marked, so a member's desk is told of mail to it and not of mail to another.
+   * A call on a path of the shell's own, outside any tab: of the routes this agent read under its first segment, those
+   * that now read otherwise are marked, so a reader is told only of changes to routes it actually saw.
    */
   const markOwnChanged = (path: string, who: string) => {
     const slot = `/${path.split("/")[1]}`

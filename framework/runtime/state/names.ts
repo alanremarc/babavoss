@@ -1,7 +1,7 @@
 // The names sessions go by. A session is given one readable name at its first open, unique on this machine and kept for
 // its life: what the person and other agents call it by, and what the agent and the page say. `names/NAME` holds the
 // session's id, made with `wx` so two sessions never take one name; `sessions/ID/name` holds the name.
-import { mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs"
+import { mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { offeredName } from "../../core/session.ts"
 import { baseDir, sanitizeSession, type Env } from "./state.ts"
@@ -69,69 +69,4 @@ export function sessions(env: Env = process.env): { id: string; name: string }[]
   }
 
   return ids.map((id) => ({ id, name: sessionName(id, env) }))
-}
-
-/** Where a conversation joined another's session: that session's id, and the member's name there. */
-export type Joined = { session: string; member: string }
-
-const joinedFile = (id: string, env: Env) => join(sessionsDir(env), sanitizeSession(id), "joined")
-
-/** The session a conversation joined, and its name there; undefined where it joined none. */
-export function joinedOf(id: string, env: Env = process.env): Joined | undefined {
-  try {
-    const kept = JSON.parse(readFileSync(joinedFile(id, env), "utf8")) as Partial<Joined>
-
-    return typeof kept.session === "string" && typeof kept.member === "string" ? { session: kept.session, member: kept.member } : undefined
-  } catch {
-    return undefined
-  }
-}
-
-/**
- * Joins conversation `id` to the session named `name`, as `member`; refuses a name no session has. Joining its own session
- * shares the conversation among members that each pass `--as`: `joined` then names the conversation's own session, which
- * no other path writes, and its `member` is only who joined last. A shared conversation joins no other session. Joining
- * its own as root ends sharing and removes `joined` ("ended"); where nothing was shared it changes nothing ("unshared"),
- * and a conversation joined to another session is refused and keeps its join, as root or as a member.
- */
-export function joinSession(id: string, name: string, member: string, env: Env = process.env): Joined | "ended" | "unshared" {
-  const session = sessionOfName(name, env)
-  const own = sanitizeSession(id)
-  const file = joinedFile(id, env)
-
-  if (!session) throw new Error(`no session is named ${name}: its agent's \`baba open\` prints the name`)
-
-  const was = joinedOf(id, env)
-  const shared = was?.session === own
-
-  if (shared && session !== own) throw new Error("this conversation is shared by its members: it joins no other session while they work")
-  if (was && !shared && session === own && member !== "root") {
-    const there = namedAs(was.session, env) ?? was.session
-
-    throw new Error(`this conversation joined ${there} as ${was.member}: it shares its own session with no members while it works there; its join is kept`)
-  }
-  if (session === own && member === "root") {
-    if (was && !shared) {
-      const there = namedAs(was.session, env) ?? was.session
-
-      throw new Error(`this conversation joined ${there} as ${was.member} and shares nothing: joining its own as root changes nothing; its join is kept`)
-    }
-    if (!shared) return "unshared"
-    rmSync(file, { force: true })
-
-    return "ended"
-  }
-  if (!SESSION_NAME.test(member) || member === "root") {
-    throw new Error("a member's name is lowercase words joined by hyphens, such as start-builder, and not root")
-  }
-
-  const joined = { session, member }
-  // A name of this write's own, so that two joins at once never write one file: a read never sees it half written.
-  const tmp = `${file}.${process.pid}.${crypto.randomUUID()}.tmp`
-
-  mkdirSync(join(sessionsDir(env), own), { recursive: true, mode: 0o700 })
-  writeFileSync(tmp, JSON.stringify(joined), { mode: 0o600 })
-  renameSync(tmp, file)
-
-  return joined
 }

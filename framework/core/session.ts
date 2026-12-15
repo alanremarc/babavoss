@@ -11,9 +11,15 @@ export const FRONT_ROUTE = "/_front"
 export const PROOF_META = "babavoss:proof"
 export const PROOF_PATH = `${FRONT_ROUTE}/proof`
 
-/** The session's agent actor; agents sharing a session act in its name. */
+/** Shared actor identity constants and helpers. */
+export const PERSON = "person"
+export const ROOT = "root"
+
+/** The session's agent actor; CLI commands act in its name. */
 export const agentActor = (session: Pick<Session, "id">): string => `agent:${session.id}`
-export const isPerson = (actor: string): boolean => actor === "person"
+export const isPerson = (actor: string): boolean => actor === PERSON
+/** The caller's short name: `"person"` or `"root"`. */
+export const who = (actor: string): string => (actor === PERSON ? PERSON : ROOT)
 
 const GIVEN = [
   "Katla", "Torin", "Freya", "Soren", "Astrid", "Bram", "Viggo", "Signe",

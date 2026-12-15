@@ -6,7 +6,7 @@ import { join, resolve } from "node:path"
 import { ensureFront, findFront, frontPort, holdAt, older, pageAt, type Held } from "../front.ts"
 import { VERSION } from "../update.ts"
 import { adoptHome } from "../provision.ts"
-import { joinedOf, namedAs, SESSION_NAME } from "../state/names.ts"
+import { namedAs } from "../state/names.ts"
 import { recordSessionCwd, sessionCwd, stateDir } from "../state/state.ts"
 import {
   ACTOR_HEADER,
@@ -84,57 +84,15 @@ export function validateSessionId(session: string): string {
 }
 
 /**
- * Resolves the active session: an explicit ID, else the harness's own conversation (throwing on conflicting multi-harness
- * env vars), or the session that conversation joined with `baba join`.
+ * Resolves the active session: an explicit ID (from `--session` or `BABAVOSS_SESSION`), else the harness's own
+ * conversation (throwing on conflicting multi-harness env vars).
  */
 export function resolveSessionId(explicit?: string, env: NodeJS.ProcessEnv = process.env): string | undefined {
-  if (explicit !== undefined) return validateSessionId(explicit)
+  const given = explicit ?? (env.BABAVOSS_SESSION?.trim() || undefined)
 
-  const own = harnessSession(env)
+  if (given !== undefined) return validateSessionId(given)
 
-  return own && (joinedOf(own, env)?.session ?? own)
-}
-
-/**
- * The member this conversation is in `session`, where it joined it; undefined for the session's own conversation. Where the
- * conversation is shared (it joined its own session), `as` names who runs the command: required, `root` for root. Elsewhere
- * `--as root` is taken where the caller is root, and every other `--as` is refused: no refusal tells a member it is root.
- */
-export function memberIn(session: string, env: NodeJS.ProcessEnv = process.env, as?: string): string | undefined {
-  // Where two harnesses name the conversation, --session chose the session and no join can be told apart.
-  const own = (() => {
-    try {
-      return harnessSession(env)
-    } catch {
-      return undefined
-    }
-  })()
-  const joined = own ? joinedOf(own, env) : undefined
-  const member = joined?.session === session ? joined.member : undefined
-
-  if (!own || joined?.session !== own || session !== own) {
-    if (as === undefined) return member
-    if (member) throw new SyntaxError(`this conversation joined its session as ${member} and is not shared: its commands run as ${member} without --as`)
-    if (as === "root") return undefined
-    if (own && joined?.session === own) {
-      throw new SyntaxError(`--as ${as} names a member where this conversation is shared, its own session: --session ${session} is another, where it is no member`)
-    }
-
-    throw new SyntaxError(
-      `--as ${as} names a member of a shared conversation, and this one is not shared: if root started you as ${as}, join first (baba join SESSION ${as}); ` +
-        "if you had joined, root has ended sharing and your work here is over: stop and report. Never run the command without --as: it would write as root",
-    )
-  }
-  if (as === undefined) {
-    throw new SyntaxError(
-      "this conversation is shared: a member passes --as and the name it joined with (baba join SESSION NAME); " +
-        "only the agent the person talks to, the one that started you, is root, and it passes --as root",
-    )
-  }
-  if (as === "root") return undefined
-  if (!SESSION_NAME.test(as)) throw new SyntaxError("--as takes a member's name: lowercase words joined by hyphens, or root")
-
-  return as
+  return harnessSession(env)
 }
 
 /** The harness's own conversation, from its env vars; throwing where two harnesses name one. */
@@ -151,43 +109,19 @@ export function harnessSession(env: NodeJS.ProcessEnv = process.env): string | u
   return present[0] ? validateSessionId(present[0][1]) : undefined
 }
 
-/**
- * Lifts `--as NAME` or `--as=NAME` from `args`: anywhere but the program after `-e`, and after the program only as the last
- * word, where nothing can be the program's own. Refuses it given twice.
- */
-export function liftAs(args: string[]): string | undefined {
-  const isAs = (arg: string) => arg === "--as" || arg.startsWith("--as=")
-  const program = () => (args.includes("-e") ? args.indexOf("-e") + 1 : -1)
-  const at = args.findIndex((arg, i) => i !== program() && isAs(arg))
-
-  if (at < 0) return undefined
-
-  const inline = args[at] !== "--as"
-  const width = inline ? 1 : 2
-  const value = inline ? args[at]!.slice("--as=".length) : args[at + 1]
-
-  if (program() >= 0 && at > program() && at + width !== args.length) throw new SyntaxError("--as goes before -e: baba --as NAME -e - <<'EOF'")
-  if (!value) throw new SyntaxError("--as requires NAME")
-  args.splice(at, width)
-  if (args.some((arg, i) => i !== program() && isAs(arg))) throw new SyntaxError("--as is given twice: pass it once, with the name that runs the command")
-
-  return value
-}
-
-/** Lifts `--session ID` from anywhere before `-e`, and `--as NAME`: the session the command acts on, and who runs it there. */
-export function sessionArgs(args: string[]): { session: string; as?: string } {
+/** Lifts `--session ID` from anywhere before `-e`: the session the command acts on. */
+export function sessionArgs(args: string[]): { session: string } {
   const evalAt = args.indexOf("-e")
   const at = args.indexOf("--session")
   const explicit = at < 0 || (evalAt >= 0 && at > evalAt) ? undefined : args.splice(at, 2)[1]
 
   if (at >= 0 && (evalAt < 0 || at < evalAt) && !explicit) throw new SyntaxError("--session requires ID")
 
-  const as = liftAs(args)
   const session = resolveSessionId(explicit)
 
   if (!session) throw new SyntaxError("run this from an agent's shell or pass --session ID")
 
-  return { session, as }
+  return { session }
 }
 
 /** A call's value that names a file: @ and a path, absolute, relative or from home. Text that begins so is given with @-. */
@@ -318,17 +252,16 @@ export const BABA_GUIDE = `baba — live, stateful UI surfaces for Agent Skills
 
 Surfaces & skills:
   baba open <name-or-path> [--session ID]        open a discovered skill surface by name, or any surface/skill directory by path
-  baba join <session-name> <member-name>         take your place in another agent's session: from then on every baba command here acts on its surfaces
   baba new NAME [--global] [--from SPEC]         scaffold a skill with a live surface in .agents/skills/NAME (or ~/.agents/skills/NAME)
-  baba skill [--project] [--claude]              install the bundled tribe skill into ~/.agents/skills/tribe (or project .agents/skills/tribe)
+  baba skill [--project] [--claude]              install the bundled baba skill and salience surface into ~/.agents/skills (or project .agents/skills)
   baba add <name-or-repo> [--global] [--no-install] [--from DIR]
                                                  install a skill surface (e.g. canvas, files, owner/repo, owner/repo/path)
-  baba start [--session ID]                      start the session shell (uses harness session or --session by-hand)
+  baba start [--session ID]                      start the session shell (uses harness session, BABAVOSS_SESSION, or --session by-hand)
   baba service [remove]                          keep the page's address up from login on, as a user service (systemd, launchd)
 
 Session board:
   baba /                                         read the session board (open tabs, surfaces, generations, recent person diffs)
-  baba PATH                                      read a tab or sub-route view (e.g. baba /canvas, baba /canvas/boards/arch)
+  baba PATH                                      read a tab or sub-route view (e.g. baba /canvas, baba /salience)
   baba [--gen N] PATH HANDLE name=value…         call an action (optional --gen N refuses if stale; unlocked calls prepend recent diffs;
                                                  text=@- reads stdin, text=@./file.md reads a file)
   baba wait [SECONDS]                            wait for the person or a background surface event, then print what changed
@@ -336,8 +269,7 @@ Session board:
   baba sleep                                     put the session runtime to sleep (state kept; next call wakes it)
   baba follow INSTANCE [SECONDS]                 wait until a draining instance finishes restarting
   baba [PATH] -e - <<'EOF'                       run a JS/TS program from stdin (or -e CODE for a one-liner)
-  baba --session ID ...                          target an explicit session ID (works in any flag position)
-  baba --as NAME ...                             in a conversation shared by members, say who runs the command (root: --as root)
+  baba --session ID ...                          target an explicit session ID (or set BABAVOSS_SESSION)
   baba --version | -v                            print the babavoss version
   baba --help | -h | help                        print this guide
 
@@ -357,8 +289,7 @@ export async function bv(argv: string[], selected?: string, command = "baba"): P
       return 0
     }
 
-    const { session, as } = sessionArgs(args)
-    const member = memberIn(session, process.env, as)
+    const { session } = sessionArgs(args)
     const file = registryFile(session)
     let roots = load<Record<string, OpenRoot>>(file) ?? {}
     let names = Object.keys(roots)
@@ -537,7 +468,7 @@ export async function bv(argv: string[], selected?: string, command = "baba"): P
         method: reqMethod,
         ...(reqBody !== undefined && { body: reqBody }),
         accept,
-        actor: member ? `member:${member}` : `agent:${session}`,
+        actor: `agent:${session}`,
         ...(named && reqMethod === "POST" && { id: named }),
       })
       const current = client.endpoint()

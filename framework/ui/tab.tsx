@@ -231,6 +231,10 @@ export function TabProvider({
   return <Context.Provider value={value}>{children}</Context.Provider>
 }
 
+/**
+ * Returns the active tab's context (`address`, `surface`, `route`, `active`, `navigate`, `read`, `call`, `live`).
+ * `call(path, handle, args, { quiet? })` auto-toasts refusals in the shell unless `quiet: true` is passed.
+ */
 export function useTab(): TabContext {
   const tab = useContext(Context)
 
