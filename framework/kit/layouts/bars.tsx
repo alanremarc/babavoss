@@ -92,7 +92,7 @@ export function HeaderSegments<T extends string>({
             aria-label={o.icon ? o.label : undefined}
             className={cn(
               `inline-flex items-center justify-center rounded-[5px] text-meta ${ring}`,
-              o.icon ? "w-6 px-0 [&_svg]:size-glyph" : "flex-1 px-2",
+              o.icon ? "w-6 px-0 [&_svg]:size-glyph" : "flex-1 px-2 whitespace-nowrap",
               value === o.id ? "bg-background text-foreground shadow-xs" : `${muted} hover:text-foreground`,
             )}
             onClick={() => set(o.id)}
