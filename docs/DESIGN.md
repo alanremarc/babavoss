@@ -161,8 +161,11 @@ rail           A vertical strip on the side the person sets, beside each surface
                until the agent runs `baba open <name>`. `mod+k` and `mod+j` step through the open tabs. Where no
                tab is shown, home, the page at `/`, says to pick a surface on the rail.
 edit mode      Per-tab shell workbench (persisted per tab in `sessionStorage`, zero iframe remount): shrinks
-               the live surface into a left preview island (X-Ray, picker, viewport presets, sidebar side,
-               color mode, zoom) beside a resizable right two-tab inspector:
+               the live surface into a left preview island (UI or Promptware; X-Ray, picker, viewport presets,
+               sidebar side, color mode, zoom) beside a resizable right two-tab inspector. Promptware shows,
+               over the still-mounted page, what the surface's agent reads: its skill's `SKILL.md`, then each
+               `references/*.md`, rendered read-only with each file's length in lines (`GET /_/skill/NAME`,
+               which reads only files inside the skill's directory).
                - Overview: DOM `data-baba-layout` X-Ray tree, mounted `useInspector()` controls/metrics,
                  live Route Map, and live handles & facts.
                - Checks: live behavioral `story()` narrative and scenario tree from `bun test`.

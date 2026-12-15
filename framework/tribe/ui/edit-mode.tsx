@@ -1,5 +1,6 @@
 // Shell-owned per-tab Edit Mode workbench: wraps any live surface iframe in place (zero remount, zero state loss).
-// Left island: preview toolbar (X-Ray, picker, viewport presets, sidebar side, color mode, zoom) over the live iframe.
+// Left island: preview toolbar (UI or Promptware, the skill's text its agent reads; X-Ray, picker, viewport presets,
+// sidebar side, color mode, zoom) over the live iframe.
 // Right island: two-tab inspector — Overview (DOM `data-baba-layout` X-Ray, mounted `useInspector()` ports, live route
 // map, live handles & facts) and Checks (live `story()` narrative and scenario tree).
 import { useCallback, useContext, useEffect, useMemo, useRef, useState, type MouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react"
@@ -31,6 +32,7 @@ import { BRIDGE_VERSION, type ParentMessage } from "../../ui/bridge.ts"
 import { ChangesContext, useConventions } from "../../ui/tab.tsx"
 import type { SurfaceChecks } from "../src/checks.ts"
 import { ChecksPanel, InspectorCard } from "./edit-panels.tsx"
+import { Promptware } from "./promptware.tsx"
 import {
   deriveLayoutFormula,
   extractHandles,
@@ -48,6 +50,8 @@ import {
 export type PreviewOverrides = { mode?: "light" | "dark"; side?: "left" | "right" }
 
 type InspectorTab = "overview" | "checks"
+/** What the stage shows: the live page, or the skill's text its agent reads. */
+type Stage = "ui" | "promptware"
 type ViewportSize = "narrow" | "medium" | "wide"
 type PreviewMode = "inherit" | "light" | "dark"
 type ZoomLevel = 0.75 | 0.85 | 1
@@ -124,6 +128,7 @@ export function EditModeShell({
       return "overview"
     }
   })
+  const [stage, setStage] = useState<Stage>("ui")
   const [viewport, setViewport] = useState<ViewportSize>("wide")
   const [sideOverride, setSideOverride] = useState<"left" | "right">()
   const [previewMode, setPreviewMode] = useState<PreviewMode>("inherit")
@@ -411,79 +416,96 @@ export function EditModeShell({
       aria-label="Edit mode preview controls"
       className={cn("flex shrink-0 flex-wrap items-center justify-between gap-1.5 px-2 py-1.5", islandCls)}
     >
-      <div className="flex items-center gap-0.5">
-        <Button
-          variant={xray ? "secondary" : "ghost"}
-          size="icon-sm"
-          tip={xray ? "Hide X-Ray layout outlines" : "Show X-Ray layout outlines"}
-          aria-pressed={xray}
-          onClick={() => setXray((was) => !was)}
-        >
-          <ScanIcon />
-        </Button>
-        <Button
-          variant={pickMode ? "secondary" : "ghost"}
-          size="icon-sm"
-          tip={pickMode ? "Cancel picker (Esc)" : "Pick layout or widget on live surface"}
-          aria-pressed={pickMode}
-          onClick={() => setPickMode((was) => !was)}
-        >
-          <CrosshairIcon />
-        </Button>
-        {onReload && (
-          <Button variant="ghost" size="icon-sm" tip="Reload live surface" onClick={onReload}>
-            <RefreshCwIcon />
-          </Button>
+      <div className="flex items-center gap-1.5">
+        <Header.Segments
+          label="Stage"
+          options={[
+            { id: "ui", label: "UI" },
+            { id: "promptware", label: "Promptware" },
+          ]}
+          value={stage}
+          set={setStage}
+        />
+        {stage === "ui" && (
+          <div className="flex items-center gap-0.5">
+            <Button
+              variant={xray ? "secondary" : "ghost"}
+              size="icon-sm"
+              tip={xray ? "Hide X-Ray layout outlines" : "Show X-Ray layout outlines"}
+              aria-pressed={xray}
+              onClick={() => setXray((was) => !was)}
+            >
+              <ScanIcon />
+            </Button>
+            <Button
+              variant={pickMode ? "secondary" : "ghost"}
+              size="icon-sm"
+              tip={pickMode ? "Cancel picker (Esc)" : "Pick layout or widget on live surface"}
+              aria-pressed={pickMode}
+              onClick={() => setPickMode((was) => !was)}
+            >
+              <CrosshairIcon />
+            </Button>
+            {onReload && (
+              <Button variant="ghost" size="icon-sm" tip="Reload live surface" onClick={onReload}>
+                <RefreshCwIcon />
+              </Button>
+            )}
+          </div>
         )}
       </div>
 
       <div className="flex flex-wrap items-center gap-1.5">
-        <Header.Segments
-          label="Preview width"
-          options={[
-            { id: "narrow", label: "Sidekick (420px)", icon: <SmartphoneIcon aria-hidden /> },
-            { id: "medium", label: "Docked (720px)", icon: <TabletIcon aria-hidden /> },
-            { id: "wide", label: "Full width", icon: <MonitorIcon aria-hidden /> },
-          ]}
-          value={viewport}
-          set={(v) => setViewport(v as ViewportSize)}
-        />
-        <Header.Segments
-          label="Preview sidebar side"
-          options={[
-            { id: "left", label: "Sidebar left", icon: <PanelLeftIcon aria-hidden /> },
-            { id: "right", label: "Sidebar right", icon: <PanelRightIcon aria-hidden /> },
-          ]}
-          value={effectiveSide}
-          set={(s) => setSideOverride(s as "left" | "right")}
-        />
-        <Header.Segments
-          label="Preview color mode"
-          options={[
-            { id: "inherit", label: "Inherit shell mode", icon: <SparklesIcon aria-hidden /> },
-            { id: "light", label: "Light mode", icon: <SunIcon aria-hidden /> },
-            { id: "dark", label: "Dark mode", icon: <MoonIcon aria-hidden /> },
-          ]}
-          value={previewMode}
-          set={(m) => setPreviewMode(m as PreviewMode)}
-        />
-        <div className="flex items-center gap-0.5 rounded-md border border-border/70 bg-background/70 p-0.5">
-          <ZoomInIcon aria-hidden className="mx-1 size-3 text-muted-foreground" />
-          {ZOOM_LEVELS.map((z) => (
-            <button
-              key={z}
-              type="button"
-              onClick={() => setZoom(z)}
-              aria-pressed={zoom === z}
-              className={cn(
-                "h-5 cursor-pointer rounded px-1.5 font-mono text-badge tabular-nums transition-colors outline-none",
-                zoom === z ? "bg-foreground/10 font-medium text-foreground" : "text-muted-foreground hover:text-foreground"
-              )}
-            >
-              {Math.round(z * 100)}%
-            </button>
-          ))}
-        </div>
+        {stage === "ui" && (
+          <>
+            <Header.Segments
+              label="Preview width"
+              options={[
+                { id: "narrow", label: "Sidekick (420px)", icon: <SmartphoneIcon aria-hidden /> },
+                { id: "medium", label: "Docked (720px)", icon: <TabletIcon aria-hidden /> },
+                { id: "wide", label: "Full width", icon: <MonitorIcon aria-hidden /> },
+              ]}
+              value={viewport}
+              set={(v) => setViewport(v as ViewportSize)}
+            />
+            <Header.Segments
+              label="Preview sidebar side"
+              options={[
+                { id: "left", label: "Sidebar left", icon: <PanelLeftIcon aria-hidden /> },
+                { id: "right", label: "Sidebar right", icon: <PanelRightIcon aria-hidden /> },
+              ]}
+              value={effectiveSide}
+              set={(s) => setSideOverride(s as "left" | "right")}
+            />
+            <Header.Segments
+              label="Preview color mode"
+              options={[
+                { id: "inherit", label: "Inherit shell mode", icon: <SparklesIcon aria-hidden /> },
+                { id: "light", label: "Light mode", icon: <SunIcon aria-hidden /> },
+                { id: "dark", label: "Dark mode", icon: <MoonIcon aria-hidden /> },
+              ]}
+              value={previewMode}
+              set={(m) => setPreviewMode(m as PreviewMode)}
+            />
+            <div className="flex items-center gap-0.5 rounded-md border border-border/70 bg-background/70 p-0.5">
+              <ZoomInIcon aria-hidden className="mx-1 size-3 text-muted-foreground" />
+              {ZOOM_LEVELS.map((z) => (
+                <button
+                  key={z}
+                  type="button"
+                  onClick={() => setZoom(z)}
+                  aria-pressed={zoom === z}
+                  className={cn(
+                    "h-5 cursor-pointer rounded px-1.5 font-mono text-badge tabular-nums transition-colors outline-none",
+                    zoom === z ? "bg-foreground/10 font-medium text-foreground" : "text-muted-foreground hover:text-foreground"
+                  )}
+                >
+                  {Math.round(z * 100)}%
+                </button>
+              ))}
+            </div>
+          </>
+        )}
         {!toolkitOpen && (
           <div className="flex items-center gap-0.5 border-l border-border/70 pl-1">
             <Button variant="ghost" size="icon-sm" tip="Show inspector" onClick={() => setToolkitOpen(true)}>
@@ -726,6 +748,12 @@ export function EditModeShell({
       <div className={cn("relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden", editing && "gap-1.5")}>
         {toolbarIsland}
         <div className={cn("relative flex min-h-0 min-w-0 flex-1 overflow-hidden", editing ? "items-center justify-center" : "flex-col")}>
+          {/* The skill's text over the stage: the page stays mounted beneath it, so turning back to UI loses nothing. */}
+          {editing && stage === "promptware" && (
+            <div className="absolute inset-0 z-40 flex min-h-0 overflow-hidden rounded-md border border-border/80 bg-background shadow-xs">
+              <Promptware surface={surface} />
+            </div>
+          )}
           <div
             style={editing && scaledOuterWidth !== undefined ? { width: `${scaledOuterWidth}px` } : undefined}
             className={cn(
