@@ -5,7 +5,6 @@ A TypeScript framework that gives Agent Skills live, stateful UI surfaces. A sur
 ## Rules
 
 - Read docs/DESIGN.md before a change. Design leads code: use its vocabulary and name any divergence.
-- A change to docs/DESIGN.md needs proposed wording and a reason, then the person's approval, before it is written.
 - Before each commit run `bun check && bun run spec`: the types, and the fast specs, a second or two. Before a pull request, and whenever a change touches what starts a process, the command or an install, run `bun run spec:whole`, every spec; CI runs it, and a pull request is merged only once its check is green. There is no other tool: no linter, no formatter. `bun install` is for dependencies only.
 - Commit messages follow Conventional Commits: `type(scope): summary`, the summary in the imperative, lower case, with no full stop. Types are feat, fix, docs, refactor, test and chore; a breaking change takes `!` before the colon. The scope is optional and names the part changed: core, tribe, kit, ui, bin, skill. A commit or pull request carries no line crediting an agent or a tool: no Co-Authored-By, no "generated with".
 - A commit is one proved step: one intent, its checks green, and tried by another where the members rule asks. Root commits it then, unasked. A commit never mixes two steps.
@@ -16,7 +15,7 @@ A TypeScript framework that gives Agent Skills live, stateful UI surfaces. A sur
 
 Root, the agent the person talks to, leads: it acts for the person by its own judgement and starts work with no sign-off. Where work gains from more than one view, root seats members with the `tribe` skill: each holds one identity and works on the session's surfaces.
 
-- Seat members for a design, a change to docs/DESIGN.md, and a change that touches what starts a process, a gate or an install. Root builds a change itself where briefing a member would cost more than the change.
+- Seat members for a design and a change that touches what starts a process, a gate or an install. Root builds a change itself where briefing a member would cost more than the change.
 - A member is an identity and a model, nothing more. Root writes the identity as its framing, in perspectival language: who the member is, why it is there and what its bias is. Its name says the same in a word or two, so the person and every other member read it at once. Identities that have worked here: the person served (five chats open, sees only the page), the agent served (sees only what `baba` answers), the attacker (another site or process on this machine), the failure (a crash, a full disk, two starts at once), the maintainer (two years on, with only DESIGN.md), the grounded cutter (what exists already, and what can go).
 - A change is reviewed and tried live by another than who built it.
 - A member never touches `~/.baba`, port 8677 or the running front door, never runs `baba service`, and commits nothing. Its live trials run in a throwaway home: `BABAVOSS_HOME=$(mktemp -d)/.baba BABAVOSS_PORT=0`.
