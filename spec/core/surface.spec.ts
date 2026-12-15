@@ -138,6 +138,14 @@ describe("the view", () => {
 
     expect(route(routes, "/notes/7/")?.params).toEqual({ id: "7" })
     expect(route(routes, "/notes")).toBeUndefined()
+
+    // A last `*name` takes all that is left, one segment or more, and an earlier pattern still wins where it matches.
+    const deep = { "/": () => ({}), "/open/pinned": () => ({}), "/open/*path": (_m: unknown, p: Record<string, string>) => ({ path: p.path }) }
+
+    expect(route(deep, "/open/src/a b/c.ts")?.params).toEqual({ path: "src/a b/c.ts" })
+    expect(route(deep, "/open/README.md")?.params).toEqual({ path: "README.md" })
+    expect(route(deep, "/open/pinned")?.params).toEqual({})
+    expect(route(deep, "/open")).toBeUndefined()
     expect(() => view([revise, revise], { "/": () => ({}) })).toThrow("unique")
     expect(() => view([], { "/": () => ({}), notes: () => ({}) })).toThrow("A route is a path")
   })

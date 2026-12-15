@@ -5,7 +5,7 @@
 //   JSON model persisted per tab, pure synchronous `update(model, call | event)` returning `{ model, notices?, commands?, quiet? }` or `{ refused }`,
 //   views declaring current facts + offered handles, and async side effects via `run(command, send, signal)` + `failed(command, error)`.
 //   `description` is shown at `/`: one phrase of what the surface does + `"Use when …"`.
-// - `view(actions, routes)`: maps URL patterns (`/` and `/items/:slug`) to projections (`undefined` when missing).
+// - `view(actions, routes)`: maps URL patterns (`/`, `/items/:slug`, and a last `*path` for all that is left, as in `/open/*path`) to projections (`undefined` when missing).
 //   Include `at` on list rows and bind row actions with that key column in `subject` so `/` folds rows into one pattern line.
 // - `action({ name, description, subject, inputs, quiet?, update })`: `subject` is fixed at `.bind(...)`; `inputs` are caller-supplied
 //   (`"string" | "number" | "boolean"` or `{ type, kind?, choices?, range?, optional?: true }`). `quiet: true` suppresses diffs, logs, and `--gen` bumps.

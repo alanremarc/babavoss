@@ -26,6 +26,13 @@ describe("matchRoute", () => {
     expect(matchRoute("/other/repo/a", "/files/:source/:name")).toBeNull()
   })
 
+  it("captures all that is left of the route with a last *name, each segment decoded", () => {
+    expect(matchRoute("/open/src/a%20b/c.ts", "/open/*path")).toEqual({ path: "src/a b/c.ts" })
+    expect(matchRoute("/maps/main/files/README.md", "/maps/:m/files/*path")).toEqual({ m: "main", path: "README.md" })
+    expect(matchRoute("/open", "/open/*path")).toBeNull()
+    expect(matchRoute("/shut/a", "/open/*path")).toBeNull()
+  })
+
   it("falls back to raw value on malformed URI encoding", () => {
     expect(matchRoute("/files/%E0%A4%A", "/files/:name")).toEqual({ name: "%E0%A4%A" })
   })

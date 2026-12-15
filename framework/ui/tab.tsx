@@ -40,21 +40,27 @@ export function matchRoute(route: string, pattern: string): Record<string, strin
 
   const actualParts = actual ? actual.split("/") : []
   const expectedParts = expected.split("/")
+  const rest = expectedParts.at(-1)?.startsWith("*") ? expectedParts.length - 1 : -1
 
-  if (actualParts.length !== expectedParts.length) return null
+  if (rest < 0 ? actualParts.length !== expectedParts.length : actualParts.length < expectedParts.length) return null
 
   const params: Record<string, string> = {}
+  const decoded = (part: string) => {
+    try {
+      return decodeURIComponent(part)
+    } catch {
+      return part
+    }
+  }
 
   for (let i = 0; i < expectedParts.length; i++) {
     const want = expectedParts[i]!
     const got = actualParts[i]!
 
-    if (want.startsWith(":")) {
-      try {
-        params[want.slice(1)] = decodeURIComponent(got)
-      } catch {
-        params[want.slice(1)] = got
-      }
+    if (i === rest) {
+      params[want.slice(1)] = actualParts.slice(i).map(decoded).join("/")
+    } else if (want.startsWith(":")) {
+      params[want.slice(1)] = decoded(got)
     } else if (want !== got) {
       return null
     }

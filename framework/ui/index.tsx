@@ -5,7 +5,7 @@
 // - `useLive<T>(path)`: Suspense-backed live view `{ view?, error? }` below this tab; holds the previous view across route changes (no initial spinner).
 // - `useTab()`: `{ address, surface, route, active, navigate, read, call(path, handle, args, { quiet? }), live }`;
 //   `call()` auto-toasts refusals unless `quiet: true`.
-// - `matchRoute(route, pattern)`: matches a parameterized route (e.g. `"/items/:slug"`) and returns decoded params or `null`.
+// - `matchRoute(route, pattern)`: matches a parameterized route (e.g. `"/items/:slug"`, or `"/open/*path"` for all that is left) and returns decoded params or `null`.
 // - `useConventions()`: live shell conventions `{ motion, scale, side, mode }` (freeze canvas/shader motion when `motion === "reduced"`).
 // - `useShell()`: host services `{ open, go, notify, confirm, appearance }`; prefer `confirm(...)` over `window.confirm` so dialogs escape iframe clipping.
 // - `Face`: deterministic actor/author identicon (`{ name, size, state?, className? }`).

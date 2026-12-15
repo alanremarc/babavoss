@@ -1,5 +1,6 @@
-// Paths within a surface. A route pattern names one path shape: `/` the whole, `:name` capturing one segment. A
-// path is part of the address, never state; reading it moves nobody.
+// Paths within a surface. A route pattern names one path shape: `/` the whole, `:name` capturing one segment, and a
+// last `*name` capturing all that is left of the path, one segment or more, slashes kept (a file's path). A path is
+// part of the address, never state; reading it moves nobody.
 import type { View } from "./view.ts"
 
 /** The segments a route pattern captured, by name. */
@@ -13,13 +14,15 @@ export const segments = (path: string): string[] => path.split("/").filter(Boole
 export function match(pattern: string, path: string): Params | undefined {
   const shape = segments(pattern)
   const parts = segments(path)
+  const rest = shape.at(-1)?.startsWith("*") ? shape.length - 1 : -1
 
-  if (shape.length !== parts.length) return undefined
+  if (rest < 0 ? shape.length !== parts.length : parts.length < shape.length) return undefined
 
   const params: Params = {}
 
   for (const [i, segment] of shape.entries()) {
-    if (segment.startsWith(":")) params[segment.slice(1)] = parts[i]!
+    if (i === rest) params[segment.slice(1)] = parts.slice(i).join("/")
+    else if (segment.startsWith(":")) params[segment.slice(1)] = parts[i]!
     else if (segment !== parts[i]) return undefined
   }
 
