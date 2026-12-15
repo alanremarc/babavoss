@@ -165,10 +165,11 @@ const started = async (dir = mkdtempSync(join(tmpdir(), "shell-door-"))) => {
 it("tracks per-tab generations: unlocked calls prepend recent person diffs, optional --gen locks against stale state, and never blocks the person", async () => {
   const { request } = await started()
 
-  expect(await request("/?open")).toContain("actions: bv tabs / ACTION name=value…\n  open surface=NAME   open a surface tab (or focus and acknowledge it if already open)")
-  expect((await request("/", { handle: "open", args: { surface: "counter" } })).split("\n").slice(0, 8)).toEqual([
+  expect(await request("/?open")).toContain("actions: bv tabs / ACTION name=value…\n  open surface=NAME   open a surface tab (or bring it to the front if already open)")
+  expect((await request("/", { handle: "open", args: { surface: "counter" } })).split("\n").slice(0, 9)).toEqual([
     '+ pointed: "/counter"',
     '+ /counter "Counter" (tab 1, gen 1)',
+    'by: "root"',
     "n: 0",
     'note: ""',
     "actions: bv tabs /counter ACTION name=value…",
@@ -228,14 +229,20 @@ it("reaches a tab by its surface's name, and answers a path into a closed tab wi
 
   await request("/?open")
   await request("/", { handle: "open", args: { surface: "counter" } })
-  await request("/counter", { handle: "bump", args: { by: "2" }, gen: 1 })
+  // A tab the agent opened itself it is not told of again.
+  expect(await request("/counter", { handle: "bump", args: { by: "2" }, gen: 1 })).not.toContain("open tabs:")
   await request("/", { handle: "close", args: { n: 1 } }, true)
-  expect(await request("/counter", { handle: "bump", args: { by: "1" }, gen: 2 })).toStartWith(
-    "refused: /counter was closed by the person: open it with open surface=counter at /"
+  // The agent is told first that the person closed the tab, then why its call is refused.
+  expect(await request("/counter", { handle: "bump", args: { by: "1" }, gen: 2 })).toBe(
+    "open tabs: none; closed /counter\nrefused: /counter was closed by the person: open it with open surface=counter at /"
   )
   expect(await request("/counter")).toBe("/counter was closed by the person: open it with open surface=counter at /")
   await request("/", { handle: "open", args: { surface: "counter" } }, true)
-  expect(await request("/counter", { handle: "bump", args: { by: "1" }, gen: 1 })).toStartWith("n: 0 → 1")
+  expect(await request("/counter", { handle: "bump", args: { by: "1" }, gen: 1 })).toStartWith("open tabs: /counter; the person opened /counter\nn: 0 → 1")
+  // Closed and opened again between two answers: the same tabs are open, but the surface started afresh.
+  await request("/", { handle: "close", args: { n: 2 } }, true)
+  await request("/", { handle: "open", args: { surface: "counter" } }, true)
+  expect(await request("/counter")).toStartWith("open tabs: /counter; the person reopened /counter, started afresh")
 })
 
 it("ends a wait on a surface command's state change", async () => {
@@ -323,7 +330,7 @@ it("answers a call by its outcome alone and reads one fact of a view by its path
   const { request } = await started()
 
   await request("/?open")
-  expect(await request("/", { handle: "open", args: { surface: "board" } })).toStartWith('+ pointed: "/board"\n+ /board "Board" (tab 1, gen 1)\nitems: []')
+  expect(await request("/", { handle: "open", args: { surface: "board" } })).toStartWith('+ pointed: "/board"\n+ /board "Board" (tab 1, gen 1)\nby: "root"\nitems: []')
   await request("/board", { handle: "add", args: { title: "one" }, gen: 1 })
   expect(await request("/board/items/1", { handle: "finish", args: {}, gen: 2 })).toStartWith("done: false → true\n+ action review\n- action finish")
   expect(await request("/board/marked")).toBe("gen: 3\nmarked: []")

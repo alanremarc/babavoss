@@ -2,9 +2,9 @@
 // user skill directories (`.agents/skills/*/surface`, `.claude/skills/*/surface`, `~/.agents/skills/*/surface`,
 // `~/.claude/skills/*/surface`) and supporting ad-hoc `open_path` mounting. Every skill surface runs in its own
 // isolated OS process supervised lazily on first open and reverse-proxied under `/_s/<name>/*`.
-import { statSync } from "node:fs"
+import { existsSync, statSync } from "node:fs"
 import { homedir } from "node:os"
-import { join } from "node:path"
+import { join, relative, sep } from "node:path"
 import { main } from "../../core/bv/door.ts"
 import { discoverSkillSurfaces, loadProject, resolveAdhocSurface } from "../../core/manifest.ts"
 import { defineRoot } from "../../core/root.ts"
@@ -105,6 +105,17 @@ await main("baba", async () => {
         broken,
         lifecycle,
         global: supervisedSpecs.filter((s) => s.scope === "global").map((s) => s.name),
+        skillOf: (surface: string) => {
+          const dir = external.skillDir(surface)
+          const file = dir && join(dir, "SKILL.md")
+
+          if (!file || !existsSync(file)) return undefined
+
+          const home = homedir()
+          const inProject = relative(projectRoot, file)
+
+          return !inProject.startsWith("..") ? inProject : file.startsWith(home + sep) ? `~${file.slice(home.length)}` : file
+        },
         ...(prefsFile && { order: { saved: orderIn(prefsFile), save: (names: string[]) => void patchPrefs(prefsFile, { [ORDER]: JSON.stringify(names) }) } }),
       }),
       boot: bootPaths,

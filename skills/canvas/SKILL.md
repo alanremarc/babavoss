@@ -34,8 +34,8 @@ Run `baba /canvas/views` to see the exact prop schema for every built-in view an
 
 ## Operating Canvas via `baba`
 
-1. **Always open/acknowledge first:**
-   - `baba open canvas` — required before reading or editing Canvas; opens the tab (or acknowledges it if the person already opened it) and prints `agent: <Name>` (the session's name, shown in the browser tab title and footer so the person can match this chat to their Baba Voss window)
+1. **Always open first:**
+   - `baba open canvas` — required before reading or editing Canvas; opens the tab (or brings it to the front if the person already opened it) and prints `agent: <Name>` (the session's name, shown in the browser tab title and footer so the person can match this chat to their Baba Voss window)
    - `baba /canvas` — list boards & custom views
    - `baba /canvas/views` — list all stdlib & `custom/*` views with prop schemas
 2. Create or compose a board:

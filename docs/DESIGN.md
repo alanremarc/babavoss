@@ -156,9 +156,8 @@ rail           A vertical strip on the side the person sets, beside each surface
                menu (`Edit mode`, `Reload`, `Close`), never by a button on it, and its icon dims again; it carries
                status/unread dots and the faces of who acts on it. At its foot, a face for each member, stacked
                up from root at the bottom; root's face carries the count of decisions that wait on the person,
-               and a face opens that member's sheet on the members page. Below root, the Settings gear, the rail's last item, which shows the settings page. A tab the
-               person opened stays visually marked with a subtle dashed outline (`unacknowledged: true` in `/`)
-               until the agent runs `baba open <name>`. `mod+k` and `mod+j` step through the open tabs. Where no
+               and a face opens that member's sheet on the members page. Below root, the Settings gear, the rail's last item, which shows the settings page. A tab is
+               drawn the same whoever opened it. `mod+k` and `mod+j` step through the open tabs. Where no
                tab is shown, home, the page at `/`, says to pick a surface on the rail.
 edit mode      Per-tab shell workbench (persisted per tab in `sessionStorage`, zero iframe remount): shrinks
                the live surface into a left preview island (UI or Promptware; X-Ray, picker, viewport presets,
@@ -190,7 +189,7 @@ border         A surface imports the SDK only through `babavoss`'s exported entr
 ### A turn
 
 ```text
-   harness loads SKILL.md ──► agent runs `baba open <name-or-path>` ──► wakes Tribe for the session, prints `agent:` + `page: http://127.0.0.1:<session-port>/`, opens/acknowledges tab
+   harness loads SKILL.md ──► agent runs `baba open <name-or-path>` ──► wakes Tribe for the session, prints `agent:` + `page: http://127.0.0.1:<session-port>/`, opens or fronts the tab
 
    agent ── baba PATH HANDLE           ──► unlocked: applies immediately ──► pending person/surface diff + own diff + gen: N+1
    agent ── baba --gen N PATH HANDLE   ──► gen matches ──► surface changes ──► diff + gen: N+1

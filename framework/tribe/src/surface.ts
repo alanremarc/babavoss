@@ -9,7 +9,7 @@ import { offers, type Offer, type Offered } from "../../core/present/present.ts"
 import * as decided from "./decisions.ts"
 import * as roster from "./members.ts"
 
-export type Tab = { n: number; surface: string; model: unknown; broken?: string; opened?: number; acked?: true }
+export type Tab = { n: number; surface: string; model: unknown; broken?: string; opened?: number; by?: string }
 export type Closed = { n: number; surface: string; by: "person" | "agent"; title?: string; opened?: number; closed?: number }
 export type Pointed = { at: string; n: number }
 export type ShellModel = { tabs: Tab[]; next: number; pointed?: Pointed; closed?: Closed[]; members: roster.Member[]; messages: roster.Message[]; decisions: decided.Decision[] }
@@ -32,6 +32,8 @@ export type ShellOptions = {
   lifecycle?: SurfaceLifecycle
   /** Surfaces found in the person's own skill directories, listed after the project's. */
   global?: Iterable<string>
+  /** The SKILL.md that teaches a surface, as its agent would open it; each open tab's row names it. */
+  skillOf?: (name: string) => string | undefined
   /** The project's saved order of surfaces by name, read as it now stands (another session may have saved it), and where arrange saves a new one. */
   order?: { saved: () => string[]; save: (names: string[]) => void }
 }
@@ -182,6 +184,9 @@ export function shell(surfaces: Record<string, AnySurface>, options: ShellOption
   const saved = () => options.order?.saved() ?? []
   // The saved order first, then the rest in the fixed order: the project's first, then the person's own, alphabetical within each.
   const listed = (names: Iterable<string>) => arranged([...names], saved(), globals)
+  const skillAt = (name: string) => options.skillOf?.(name)
+  // Who opened a tab, as an agent reads it: the person, root, or a member by name.
+  const whoOf = (actor: string) => (isPerson(actor) ? "the person" : actor.startsWith("member:") ? actor.slice("member:".length) : "root")
   const pointing = (model: ShellModel, at: string): Pointed => ({ at, n: (model.pointed?.n ?? 0) + 1 })
 
   const attempt = <T>(tab: Tab, fn: (s: AnySurface) => T): { ok: T } | undefined => {
@@ -245,17 +250,15 @@ export function shell(surfaces: Record<string, AnySurface>, options: ShellOption
     return `${what}: open it with open surface=${name} at /`
   }
 
-  // A surface has one tab: opening it again focuses that tab, and an agent's open acknowledges a tab the person opened.
-  const opening = (model: ShellModel, name: string, s: AnySurface, byAgent: boolean): Update<ShellModel, ShellCommand> => {
+  // A surface has one tab: opening it again focuses that tab, and an agent's open brings it to the front.
+  const opening = (model: ShellModel, name: string, s: AnySurface, actor: string): Update<ShellModel, ShellCommand> => {
+    const byAgent = !isPerson(actor)
+
     const existing = model.tabs.find((t) => t.surface === name)
 
-    if (existing) {
-      const tabs = byAgent && !existing.acked ? model.tabs.map((t) => (t === existing ? { ...t, acked: true as const } : t)) : model.tabs
-
-      return { model: { ...model, tabs, ...(byAgent && { pointed: pointing(model, `/${name}`) }) } }
-    }
+    if (existing) return { model: { ...model, ...(byAgent && { pointed: pointing(model, `/${name}`) }) } }
     try {
-      const tab: Tab = { n: model.next, surface: name, model: s.init(), ...(byAgent && { acked: true as const }) }
+      const tab: Tab = { n: model.next, surface: name, model: s.init(), by: actor }
 
       s.view(tab.model, "/")
 
@@ -272,7 +275,7 @@ export function shell(surfaces: Record<string, AnySurface>, options: ShellOption
 
   const open = action({
     name: "open",
-    description: "open a surface tab (or focus and acknowledge it if already open)",
+    description: "open a surface tab (or bring it to the front if already open)",
     subject: { surface: "string" },
     inputs: {},
     update(model: ShellModel, { surface: name }, call): Update<ShellModel, ShellCommand> {
@@ -290,7 +293,7 @@ export function shell(surfaces: Record<string, AnySurface>, options: ShellOption
       if (unloaded.has(name)) return { refused: `no ${name} tab is opened: ${unloadable(name)}` }
       if (!s) return { refused: `no surface ${name}` }
 
-      return opening(model, name, s, !isPerson(call.actor))
+      return opening(model, name, s, call.actor)
     },
   })
 
@@ -358,7 +361,7 @@ export function shell(surfaces: Record<string, AnySurface>, options: ShellOption
       globals.delete(name)
       unloaded.delete(name)
 
-      return opening(model, name, s, !isPerson(call.actor))
+      return opening(model, name, s, call.actor)
     },
   })
 
@@ -558,7 +561,8 @@ export function shell(surfaces: Record<string, AnySurface>, options: ShellOption
         at: addressOf(tab),
         n: tab.n,
         surface: tab.surface,
-        ...(!tab.acked && { unacknowledged: true as const }),
+        ...(tab.by && { by: whoOf(tab.by) }),
+        ...(skillAt(tab.surface) && { skill: skillAt(tab.surface) }),
         close: close.bind({ n: tab.n }),
       })),
       ...(model.tabs.length > 0 && { show: show.bind({}) }),
@@ -631,10 +635,9 @@ export function shell(surfaces: Record<string, AnySurface>, options: ShellOption
     init: () => ({ tabs: [], next: 1, ...roster.alone(), decisions: [] }),
     restore(saved): ShellModel {
       const kept = saved as
-        | { tabs?: { n: number; surface?: string; model: unknown; opened?: unknown; acked?: unknown }[]; next?: number; closed?: unknown }
+        | { tabs?: { n: number; surface?: string; model: unknown; opened?: unknown; by?: unknown }[]; next?: number; closed?: unknown }
         | undefined
-      const opened = (t: { opened?: unknown }) => (typeof t.opened === "number" ? { opened: t.opened } : {})
-      const acked = (t: { acked?: unknown }) => (t.acked === true ? { acked: true as const } : {})
+      const opened = (t: { opened?: unknown; by?: unknown }) => ({ ...(typeof t.opened === "number" && { opened: t.opened }), ...(typeof t.by === "string" && { by: t.by }) })
 
       if (!kept || !Array.isArray(kept.tabs) || typeof kept.next !== "number") throw new Error("saved shell state has no tabs and next number")
 
@@ -648,7 +651,7 @@ export function shell(surfaces: Record<string, AnySurface>, options: ShellOption
         const s = name === undefined ? undefined : held.get(name)
 
         if (name !== undefined && unloaded.has(name) && t.model !== undefined) {
-          return [{ n: t.n, surface: name, model: t.model, broken: `tab ${t.n} is broken: ${unloadable(name)}`, ...opened(t), ...acked(t) }]
+          return [{ n: t.n, surface: name, model: t.model, broken: `tab ${t.n} is broken: ${unloadable(name)}`, ...opened(t) }]
         }
         if (name === undefined || !s || t.model === undefined) return []
         try {
@@ -658,13 +661,12 @@ export function shell(surfaces: Record<string, AnySurface>, options: ShellOption
               surface: name,
               model: s.restore ? s.restore(t.model) : t.model,
               ...opened(t),
-              ...acked(t),
             },
           ]
         } catch (error) {
           const broken = unrestored({ n: t.n, surface: name, model: t.model }, error)
 
-          return [{ n: t.n, surface: name, model: t.model, broken, ...opened(t), ...acked(t) }]
+          return [{ n: t.n, surface: name, model: t.model, broken, ...opened(t) }]
         }
       })
       return {

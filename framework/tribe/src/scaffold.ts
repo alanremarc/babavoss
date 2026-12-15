@@ -67,7 +67,7 @@ export function createCleanSurface(
         `description: ${title} live surface.\n` +
         `---\n\n` +
         `# ${title}\n\n` +
-        `Always run \`baba open ${clean}\` first to open this skill's live Baba Voss surface (or acknowledge it if the person already opened its tab):\n\n` +
+        `Always run \`baba open ${clean}\` first to open this skill's live Baba Voss surface (or bring its tab to the front if the person already opened it):\n\n` +
         `\`\`\`bash\n` +
         `baba open ${clean}\n` +
         `\`\`\`\n\n` +

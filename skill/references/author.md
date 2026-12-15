@@ -94,7 +94,7 @@ baba new NAME
 # 3. Verify types and stories inside the skill's surface/ package:
 cd .agents/skills/NAME/surface && bun test
 
-# 4. Open live (via `baba open` so the agent acknowledges the tab; the person can also open discovered skills via `+`):
+# 4. Open live (via `baba open`; the person can also open any discovered skill from the rail):
 baba open NAME
 ```
 

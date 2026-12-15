@@ -59,8 +59,8 @@ describe("the shell's state on disk", () => {
     const own = JSON.parse(read(join(dir, "shell.json")))
 
     expect(own.tabs).toEqual([
-      { n: 1, surface: "counter", acked: true, opened: expect.any(Number) },
-      { n: 2, surface: "tally", opened: expect.any(Number) },
+      { n: 1, surface: "counter", opened: expect.any(Number), by: expect.any(String) },
+      { n: 2, surface: "tally", opened: expect.any(Number), by: expect.any(String) },
     ])
     for (const path of ["tabs", "tabs/1"]) expect([path, mode(join(dir, path))]).toEqual([path, 0o700])
     for (const path of ["shell.json", "tabs/1/state.json"]) expect([path, mode(join(dir, path))]).toEqual([path, 0o600])

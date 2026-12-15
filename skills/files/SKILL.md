@@ -11,7 +11,7 @@ Read-only filesystem explorer for showing project files to the person on a share
 
 ## Open & use
 
-Always run `baba open files` first (even if the person already opened the Files tab in the browser — this registers agent acknowledgement and prints `agent: <Name>`, the session's name, shown in the browser tab title and footer):
+Always run `baba open files` first (even if the person already opened the Files tab in the browser — it brings the tab to the front and prints `agent: <Name>`, the session's name, shown in the browser tab title and footer):
 
 ```bash
 baba open files

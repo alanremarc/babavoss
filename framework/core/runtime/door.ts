@@ -506,7 +506,7 @@ export function door<M>(running: Running<M>, options: DoorOptions): Door {
 
           const snap = gens.snapshot(rootView())
 
-          return reply(200, told([...text.pull([], snap), ...text.nameRoutes()].join("\n") || (said === undefined ? "nothing changed" : "")))
+          return reply(200, told([...text.aware("wait"), ...text.pull([], snap), ...text.nameRoutes()].join("\n") || (said === undefined ? "nothing changed" : "")))
         }
         if (req.method === "GET") {
           await options.proxy?.beforeRead(path, rootView(), me)
@@ -531,12 +531,13 @@ export function door<M>(running: Running<M>, options: DoorOptions): Door {
                   ...(snap ? { gens: snap } : tabGen !== undefined ? { gen: tabGen } : {}),
                 })
           const use = path !== "/" ? [] : open ? (options.opened?.() ?? [`${options.about?.root} ${options.about?.version}`]) : (options.opened?.().slice(1) ?? [])
+          const aware = text.aware(path)
           const bodyLines =
             view === undefined
-              ? lines
+              ? [...aware, ...lines]
               : path === "/"
                 ? [...use, ...text.pull(lines, snap)]
-                : text.pullRoute(path, direct, lines)
+                : [...aware, ...text.pullRoute(path, direct, lines)]
 
           return reply(view === undefined ? 404 : 200, told(bodyLines.join("\n")))
         }
@@ -594,14 +595,16 @@ export function door<M>(running: Running<M>, options: DoorOptions): Door {
             return reply(400, `refused: ${error instanceof Error ? error.message : String(error)}`)
           }
 
-          const pending =
-            slot !== undefined
+          const pending = [
+            ...text.aware(path),
+            ...(slot !== undefined
               ? path === "/"
                 ? isShellView(currentRoot)
                   ? []
                   : text.pull([])
                 : text.pullRoute(path, before, [])
-              : []
+              : []),
+          ]
 
           if (path === "/" && call.handle === "show" && typeof args.at === "string") await options.proxy?.beforeRead(args.at, rootView(), me)
           const id = req.headers[CALL_ID_HEADER]
@@ -614,6 +617,8 @@ export function door<M>(running: Running<M>, options: DoorOptions): Door {
           for (const stream of streams) stream.write(`event: call\ndata: ${JSON.stringify(heard)}\n\n`)
           if (answer.outcome === "refused") return reply(409, told([...pending, `refused: ${answer.reason}`].join("\n")))
           if (!external && path === "/") await options.proxy?.afterShellCall(call.handle, args, rootView())
+          // What the agent opened or closed itself it knows: told, so its next answer does not tell it back.
+          if (path === "/") text.aware("/")
           if (external && !answer.quiet && slot !== undefined) {
             gens.bump(slot)
             others(slot, me)

@@ -166,6 +166,25 @@ export function textSession<M>(running: Running<M>, dir: string, actor: string, 
   }
   let acts = 0
 
+  // The open tabs this agent was last told of: a call on one tab still tells it when another opened or closed.
+  const openFile = join(dir, "presented", "open.json")
+  const keptOpen = readJsonFile<unknown>(openFile, { tolerant: true })
+  type Open = { at: string; n?: number; by?: string; skill?: string }
+  const isOpen = (t: unknown): t is Open => !!t && typeof t === "object" && typeof (t as Open).at === "string"
+  let heardOpen = Array.isArray(keptOpen) && keptOpen.every(isOpen) ? keptOpen : undefined
+  const openNow = (): Open[] | undefined => {
+    const now = read()
+
+    if (!isShellView(now)) return undefined
+
+    return readTabs(now).flatMap((t) =>
+      typeof t.at === "string"
+        ? [{ at: t.at, ...(typeof t.n === "number" && { n: t.n }), ...(typeof t.by === "string" && { by: t.by }), ...(typeof t.skill === "string" && { skill: t.skill }) }]
+        : []
+    )
+  }
+  const same = (a: Open, b: Open) => a.at === b.at && a.n === b.n
+
   // The changed paths a wait has named already: each is named once, until it changes again.
   const named = new Set<string>()
   const unnamed = () => [...seenRoutes].filter(([path, entry]) => entry.dirtyBy.size > 0 && !named.has(path))
@@ -418,6 +437,35 @@ export function textSession<M>(running: Running<M>, dir: string, actor: string, 
       return [...diffLines, ...lines]
     },
     pullTab,
+    /**
+     * One line where the open tabs changed since this agent was last told: which are open; who opened each new one, and
+     * the SKILL.md that teaches it; a tab closed and opened again, which started afresh; and which closed. A read of `/`
+     * lists them, so there it only marks them told.
+     */
+    aware(path: string): string[] {
+      const now = openNow()
+      const was = heardOpen
+
+      if (!now || (was && was.length === now.length && was.every((t, i) => same(t, now[i]!)))) return []
+      heardOpen = now
+      writeJsonFile(openFile, now, { own: true })
+      if (path === "/") return []
+
+      const skill = (t: Open) => (t.skill ? ` (skill: ${t.skill})` : "")
+
+      if (!was) return [`open tabs: ${now.map((t) => `${t.at}${skill(t)}`).join(", ") || "none"}`]
+
+      const fresh = now.filter((t) => !was.some((w) => same(w, t)))
+      const opened = fresh.map((t) => {
+        const again = was.some((w) => w.at === t.at)
+
+        return `${t.by ?? "someone"} ${again ? "reopened" : "opened"} ${t.at}${again ? ", started afresh" : ""}${skill(t)}`
+      })
+      const closed = was.filter((w) => !now.some((t) => t.at === w.at)).map((w) => w.at)
+      const moves = [...opened, ...(closed.length ? [`closed ${closed.join(", ")}`] : [])]
+
+      return [`open tabs: ${now.map((t) => t.at).join(", ") || "none"}${moves.length ? `; ${moves.join("; ")}` : ""}`]
+    },
     /**
      * Pulls per-route net diffs (including `detail()` edits) when the agent revisits a tab or sub-route after
      * non-agent changes, falling back to `pullTab` when the route was not previously visited.

@@ -533,39 +533,42 @@ describe("a tab's address", () => {
     expect(await agent.call("/", "open", { surface: "counter" })).toMatchObject({ outcome: "written" })
   })
 
-  it("marks person-opened tabs unacknowledged until the agent opens the surface, and persists acknowledgement", async () => {
+  it("lets anyone open a surface's tab, and brings it to the front only for an agent; an older shell's two tabs of one surface keep the first", async () => {
     const s = shell({ counter })
     const { agent, person } = story(s)
 
     await person.call("/", "open", { surface: "counter" })
-    expect(agent.sees("/")!.tabs).toMatchObject([{ at: "/counter", n: 1, surface: "counter", unacknowledged: true }])
+    expect(agent.sees("/")!.tabs).toEqual([expect.objectContaining({ at: "/counter", n: 1, surface: "counter" })])
+    expect((agent.sees("/")!.tabs as Record<string, unknown>[])[0]!.unacknowledged).toBeUndefined()
     expect(agent.sees("/")!.pointed).toBeUndefined()
 
-    // Agent calling open acknowledges and focuses the existing tab without opening a duplicate.
     await agent.call("/", "open", { surface: "counter" })
-    const after = agent.sees("/")!
+    expect(agent.sees("/")!.tabs).toHaveLength(1)
+    expect(agent.sees("/")!.pointed).toMatchObject({ at: "/counter" })
 
-    expect(after.tabs).toHaveLength(1)
-    expect((after.tabs as Record<string, unknown>[])[0]!.unacknowledged).toBeUndefined()
-    expect(after.pointed).toMatchObject({ at: "/counter" })
+    const restored = s.view(
+      s.restore!({
+        next: 3,
+        tabs: [
+          { n: 1, surface: "counter", model: { n: 0, note: "" }, acked: true },
+          { n: 2, surface: "counter", model: { n: 0, note: "" } },
+        ],
+      }),
+      "/",
+      "agent"
+    )!.tabs as Record<string, unknown>[]
 
-    // Restoring persisted tabs preserves acked state accurately; where an older shell kept two of one surface, the first stays.
-    const restore = (acked: boolean) =>
-      s.view(
-        s.restore!({
-          next: 3,
-          tabs: [
-            { n: 1, surface: "counter", model: { n: 0, note: "" }, ...(acked && { acked: true }) },
-            { n: 2, surface: "counter", model: { n: 0, note: "" }, acked: true },
-          ],
-        }),
-        "/",
-        "agent"
-      )!.tabs as Record<string, unknown>[]
+    expect(restored).toMatchObject([{ at: "/counter", n: 1 }])
+    expect(restored).toHaveLength(1)
+  })
 
-    expect(restore(true)).toMatchObject([{ at: "/counter", n: 1 }])
-    expect(restore(true)[0]!.unacknowledged).toBeUndefined()
-    expect(restore(false)[0]!.unacknowledged).toBe(true)
+  it("names the skill that teaches each open tab", async () => {
+    const { agent } = story(shell({ counter, files: counter }, { skillOf: (name) => (name === "files" ? ".agents/skills/files/SKILL.md" : undefined) }))
+
+    await agent.call("/", "open", { surface: "files" })
+    await agent.call("/", "open", { surface: "counter" })
+    expect(agent.sees("/")!.tabs).toMatchObject([{ at: "/files", skill: ".agents/skills/files/SKILL.md" }, { at: "/counter" }])
+    expect((agent.sees("/")!.tabs as Record<string, unknown>[])[1]!.skill).toBeUndefined()
   })
 })
 

@@ -26,7 +26,6 @@ export type RailItem = {
   why?: string[]
   fresh?: boolean
   unread?: boolean
-  unacknowledged?: boolean
   /** The surface is not open: its icon is dimmed, and selecting it opens it. */
   unopened?: boolean
   editing?: boolean
@@ -307,12 +306,11 @@ function Entry({
   const said = item.why ?? []
   const persistentDot = item.mark === undefined && !!item.unread
   const hasMenu = Boolean(item.toggleEdit || item.reload || item.close)
-  const unacked = Boolean(item.unacknowledged)
-  const unackedNote = item.unopened ? ["Not open"] : unacked ? ["Not yet opened by agent"] : []
+  const unopenedNote = item.unopened ? ["Not open"] : []
   // Who a face is, in words: its colour alone tells only someone who knows the members page.
   const names = shown.filter((face) => !face.fading).map((face) => face.name)
   const acting = names.length ? [`${names.join(", ")} acting`] : []
-  const notes = [...unackedNote, ...(item.editing ? ["Edit mode"] : []), ...said, ...acting]
+  const notes = [...unopenedNote, ...(item.editing ? ["Edit mode"] : []), ...said, ...acting]
 
   const pill = (
     <div
@@ -325,20 +323,17 @@ function Entry({
         role="tab"
         id={tabId(item.id)}
         data-rail-id={item.id}
-        data-unacknowledged={unacked || undefined}
         data-unopened={item.unopened || undefined}
         data-editing={item.editing || undefined}
         aria-selected={active}
         aria-controls={contentId(item.id)}
-        aria-label={[item.fresh ? `${item.label}, new` : item.label, ...unackedNote, ...(item.editing ? ["editing"] : []), ...said, ...acting].join(". ")}
+        aria-label={[item.fresh ? `${item.label}, new` : item.label, ...unopenedNote, ...(item.editing ? ["editing"] : []), ...said, ...acting].join(". ")}
         tabIndex={active ? 0 : -1}
         data-active={active || undefined}
         className={cn(
           "group/tab relative grid size-7 shrink-0 cursor-pointer place-items-center rounded-full outline-none [&_svg:not([class*='size-'])]:size-3.5",
           item.unopened
             ? "text-muted-foreground/45 hover:bg-foreground/4 hover:text-muted-foreground focus-visible:bg-foreground/4 focus-visible:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring/60"
-            : unacked
-            ? "border border-dashed border-foreground/12 text-muted-foreground/85 hover:border-foreground/20 hover:bg-foreground/4 hover:text-foreground focus-visible:border-foreground/20 focus-visible:bg-foreground/4 focus-visible:text-foreground focus-visible:ring-2 focus-visible:ring-ring/60 data-[active]:border-foreground/20 data-[active]:bg-foreground/[0.06] data-[active]:text-foreground/90"
             : "text-muted-foreground hover:bg-foreground/6 hover:text-foreground focus-visible:bg-foreground/6 focus-visible:text-foreground focus-visible:ring-2 focus-visible:ring-ring/60 data-[active]:bg-foreground/11 data-[active]:text-foreground",
           item.editing && "ring-1 ring-primary/45",
           item.fresh && "animate-in duration-300 fade-in-0 zoom-in-90 motion-reduce:animate-none"

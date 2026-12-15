@@ -67,6 +67,8 @@ export function createExternalBridge(options: ExternalBridgeOptions): {
   unregisterSurface: (name: string) => Promise<void>
   /** The first file a surface's process said it loaded and is no longer what was loaded, or undefined. */
   changedCode: () => string | undefined
+  /** The directory of the skill a registered surface belongs to, or undefined. */
+  skillDir: (name: string) => string | undefined
 } {
   const views = new Map<string, Map<string, View>>()
   const knownActors = new Set<string>(["person"])
@@ -451,5 +453,5 @@ export function createExternalBridge(options: ExternalBridgeOptions): {
     },
   }
 
-  return { surfaces: adapted, proxy, registerSurface, unregisterSurface, changedCode: () => changedCode }
+  return { surfaces: adapted, proxy, registerSurface, unregisterSurface, changedCode: () => changedCode, skillDir: (name) => supervisor.spec(name)?.skillDir }
 }

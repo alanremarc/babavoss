@@ -40,7 +40,7 @@ import { addressOf } from "./sessions.ts"
 import { useSessions } from "./sessions.tsx"
 import { LoadingLine, TabBroken, TabContent } from "./tabs.tsx"
 
-type Row = { at: string; n: number; surface: string; title?: string; close?: Handle; broken?: string; unacknowledged?: boolean }
+type Row = { at: string; n: number; surface: string; title?: string; close?: Handle; broken?: string; skill?: string }
 type RootView = {
   title: string
   agent?: string
@@ -636,7 +636,6 @@ export function Shell() {
       why: t.why,
       fresh: t.fresh,
       unread: unread.has(t.row.at),
-      ...(t.row.unacknowledged && { unacknowledged: true }),
       editing: editingTabs.has(t.row.n),
       toggleEdit: () => toggleEdit(t.row.n, t.row.at),
       reload: () => void restartSurface(t.row.surface),
