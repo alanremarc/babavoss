@@ -290,7 +290,7 @@ async function addSkill(args: string[]) {
       } else {
         const parts = raw.split("/").filter(Boolean)
 
-        if (parts.length < 2) refuse(`invalid skill specifier "${target}": use a skill name (e.g. canvas) or owner/repo[/subpath]`)
+        if (parts.length < 2) refuse(`invalid skill specifier "${target}": use a skill name (e.g. explorer) or owner/repo[/subpath]`)
 
         const [owner, repo, ...sub] = parts
         const subpath = sub.length ? sub.join("/") : undefined

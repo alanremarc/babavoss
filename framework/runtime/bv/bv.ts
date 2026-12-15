@@ -255,13 +255,13 @@ Surfaces & skills:
   baba new NAME [--global] [--from SPEC]         scaffold a skill with a live surface in .agents/skills/NAME (or ~/.agents/skills/NAME)
   baba skill [--project] [--claude]              install the bundled baba skill and salience surface into ~/.agents/skills (or project .agents/skills)
   baba add <name-or-repo> [--global] [--no-install] [--from DIR]
-                                                 install a skill surface (e.g. canvas, files, owner/repo, owner/repo/path)
+                                                 install a skill surface (e.g. explorer, review, owner/repo, owner/repo/path)
   baba start [--session ID]                      start the session shell (uses harness session, BABAVOSS_SESSION, or --session by-hand)
   baba service [remove]                          keep the page's address up from login on, as a user service (systemd, launchd)
 
 Session board:
   baba /                                         read the session board (open tabs, surfaces, generations, recent person diffs)
-  baba PATH                                      read a tab or sub-route view (e.g. baba /canvas, baba /salience)
+  baba PATH                                      read a tab or sub-route view (e.g. baba /explorer, baba /salience)
   baba [--gen N] PATH HANDLE name=value…         call an action (optional --gen N refuses if stale; unlocked calls prepend recent diffs;
                                                  text=@- reads stdin, text=@./file.md reads a file)
   baba wait [SECONDS]                            wait for the person or a background surface event, then print what changed

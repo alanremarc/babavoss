@@ -2,7 +2,7 @@
 
 Give Agent Skills a live, stateful UI surface and an interactive workbench. A surface is a tool an agent works with for a person: the agent reads and acts on it through `baba`, and the person watches and steers it in a browser tab. Both see the same state, and both change it. Each UI-capable skill bundles a standalone `surface/` Bun package beside its `SKILL.md`. `babavoss` is one package with two halves: **Tribe**, the evergreen session tab server, front door, and skill workbench (`bin/baba.ts` + `framework/tribe/`, zero built-in surfaces), and the **SDK**, the framework a surface is built with (`babavoss/core`, `babavoss/kit`, `babavoss/ui`, `babavoss/styles.css`, pinned inside each skill's `surface/package.json`). Agent orchestration belongs entirely to the user's harness.
 
-Pre-v1 releases install from GitHub (`bun add -g github:alanremarc/babavoss`), with the bundled `baba` skill and `salience` surface installed via `baba skill` (operating shared surfaces, inspecting and authoring Salience GFM promptware, and building UI surfaces) and optional skills (`canvas`, `files`, or any GitHub repo) installed on demand via `baba add <name-or-repo>`.
+Pre-v1 releases install from GitHub (`bun add -g github:alanremarc/babavoss`), with the bundled `baba` skill and `salience` surface installed via `baba skill` (operating shared surfaces, inspecting and authoring Salience GFM promptware, and building UI surfaces) and optional skills (`explorer`, `imagine`, `review`, `verification`, or any GitHub repo) installed on demand via `baba add <name-or-repo>`.
 
 ## Architecture
 

@@ -15,8 +15,10 @@
 
 4. Optionally install official on-demand skills when useful:
 
-       baba add canvas    # declarative spatial boards (*.canvas.json)
-       baba add files     # read-only project file explorer
+       baba add explorer      # the project's tree, a change's map, and a journal of what was learned
+       baba add imagine       # the session's direction and spatial boards (*.canvas.json)
+       baba add review        # perspectives, findings and a computed score
+       baba add verification  # use cases walked live, step by step
 
    Add `--global` to install a skill under `~/.agents/skills/` instead of the current repository. Third-party skills install via `baba add owner/repo[/subpath] [--global]`.
 

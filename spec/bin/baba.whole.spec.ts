@@ -359,18 +359,18 @@ test("baba add installs a skill from a local --from directory into project or --
   const run = (args: string[]) => spawnSync(process.execPath, [join(checkout, "bin/baba.ts"), ...args], { cwd: repo, encoding: "utf8", env })
 
   try {
-    const projectAdd = run(["add", "files", "--from", checkout, "--no-install"])
+    const projectAdd = run(["add", "explorer", "--from", checkout, "--no-install"])
 
     expect(projectAdd.status, projectAdd.stderr).toBe(0)
-    expect(projectAdd.stdout).toContain("open with: baba open files")
-    expect(existsSync(join(repo, ".agents/skills/files/SKILL.md"))).toBe(true)
-    expect(existsSync(join(repo, ".agents/skills/files/surface/package.json"))).toBe(true)
+    expect(projectAdd.stdout).toContain("open with: baba open explorer")
+    expect(existsSync(join(repo, ".agents/skills/explorer/SKILL.md"))).toBe(true)
+    expect(existsSync(join(repo, ".agents/skills/explorer/surface/package.json"))).toBe(true)
 
-    const globalAdd = run(["add", "canvas", "--from", checkout, "--global", "--no-install"])
+    const globalAdd = run(["add", "imagine", "--from", checkout, "--global", "--no-install"])
 
     expect(globalAdd.status, globalAdd.stderr).toBe(0)
-    expect(existsSync(join(home, ".agents/skills/canvas/SKILL.md"))).toBe(true)
-    expect(existsSync(join(home, ".agents/skills/canvas/surface/package.json"))).toBe(true)
+    expect(existsSync(join(home, ".agents/skills/imagine/SKILL.md"))).toBe(true)
+    expect(existsSync(join(home, ".agents/skills/imagine/surface/package.json"))).toBe(true)
   } finally {
     rmSync(repo, { recursive: true, force: true })
     rmSync(home, { recursive: true, force: true })

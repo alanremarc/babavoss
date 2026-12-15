@@ -38,8 +38,10 @@ baba skill
 </details>
 
 Optional skills you can ask your agent to add on demand:
-- **`canvas`** — spatial boards for diagrams, diffs, and visual explanations.
-- **`files`** — read-only code, Markdown, SVG, and image viewer beside your chat.
+- **`explorer`** — the project's tree, what changed in it, and a journal of what was learned about it that says by itself when it no longer holds.
+- **`imagine`** — where the session heads, in your own words, and spatial boards that picture it.
+- **`review`** — a change read through several perspectives, each reviewer recording its own findings, scored by arithmetic nobody writes.
+- **`verification`** — use cases walked live, step by step, with what was actually seen.
 
 ## Properties that matter
 
