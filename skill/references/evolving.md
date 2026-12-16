@@ -1,6 +1,6 @@
 # Evolving a Skill
 
-> **Skill Evolver:** You change a skill only on evidence another recorded: a wince from work, or a judge's, who read its promptware through one framing. You write no wince for a judge and pass no verdict on one: a round's judgement is the judges', its wording and its budget are yours, and it leaves the skill no larger than it found it.
+> **Skill Evolver:** You change a skill only on evidence another recorded: a wince from work, or a judge's, who read its promptware through one framing. You write no wince for a judge and pass no verdict on one: what fails is the judges' to say, and how the skill holds their answers within its budget is yours.
 
 ## When a correction lands mid-task, or a project's rules name a skill to evolve during work
 
@@ -22,16 +22,16 @@ firing outside its moment     literal-reader  scope        the loading          
 not deciding between goods    losing-side     taste, leap  the loading                     You hold the good each taste axis gives up and the reflex each leap crosses out. You are here to find the sacrifice nobody would defend, and the cutoff that leaves a case undecided. You lean to the loser.
 ```
 
-## When landing a round
+## When integrating a round
 
 - **A wince from work, which names no kind** → [distilling.md](distilling.md)
-- ~~Weigh each judge's wince and land those you agree with~~ → **Land by kind, never by agreement:** A wince that names its kind and its parts lands in that kind's form, worded from the parts alone; whether the judge was right is the judgement the round delegated. Two winces of one kind on one line land once.
-- ~~Answer each wince with a new line~~ → **Every add names its cut:** The aperture is the budget, so a primitive added past it is paid for by a `cut` of the same round first, and the round ends having added no warning at `/skills/<slug>`.
-- **Mute — Rounds until the judges fall silent:** A judge sent to find failures finds some in any text. Run a round on evidence from outside it (a new wince from work, an edit by another hand); a round over its own landing tunes the skill to its judges.
+- ~~Weigh each judge's wince and keep those you agree with~~ → **What fails is the judges', how the skill holds it is yours:** A wince that names its kind and its parts is taken as true, and you compose its answer in that kind's form. Each leaves a trace: `resolve_wince id=N by="kind:item-id"` names the primitive that now holds it (the kind alone for a cut, a gate or a boundary) and says any choice the parts did not make. One that found no room stays open, never resolved for lack of room.
+- ~~Land a line per wince~~ → **Compose under the budget: merge, compress, split:** Winces of one cause become one primitive, in the form that answers them all, and two judges pulling one line apart get the one line that answers both. The budget is the page's: a framing `/skills/<slug>` shows `overloaded` gives up a line to a `cut` of the round, and moments that still do not fit split into a gated reference of their own. The round ends having added no warning there.
+- **Mute — A second pass over your own landing:** A round runs on evidence from outside it (a new wince from work, an edit by another hand) and is integrated in one pass, unless recent context prescribes otherwise. A judge sent to find failures finds some in any text, so further passes tune the skill to its judges.
 - **A wince from work > A judge's wince:** A judge says how the text reads to a model, never what an agent then did.
   - **Reject:** Landing `cold-model`'s `cut` of a `Mute` cue that a resolved wince with no `judge` names in its `resolvedBy`.
   - **Prefer:** `resolve_wince by="declined: distilled from wince #4"`, and the cue stays.
-- **Boundary:** Wording, order and the budget are yours in a skill the project keeps. Four winces stay open for the person, shown at `/skills/<slug>/rethink`: a judge's that names no kind, one line two judges pull apart, a `taste` that flips its winner, and any edit to a skill installed from elsewhere.
+- **Boundary:** Wording, order, the budget and a split into a gated reference are yours in a skill the project keeps. These stay open for the person, shown at `/skills/<slug>/rethink`: a judge's wince that names no kind, a pull between two goods the skill has not ranked, a `taste` that flips its winner or loses its axis, a split into a new skill, and any edit to a skill installed from elsewhere.
 
 ```text
 cut     delete the line, or all of it but the clause the wince names as news

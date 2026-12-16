@@ -291,10 +291,13 @@ evolved   a skill changes on recorded winces, never on its editor's own reading:
           never loading (`loader`), saying what a model does anyway (`cold-model`), leaving the habit standing
           (`habit`), firing outside its moment (`literal-reader`), not deciding between two goods (`losing-side`).
           The judgement is the judges': a wince names in `kind=` the form its answer takes (cut, mute, leap, taste,
-          scope, gate) and gives that form's parts, and whoever runs the round words the line from the parts and
-          lands it by kind, not by agreement. A wince from work outweighs a judge's. A failure the skill's own
-          lines give no answer to names no kind and stays the person's, as does a line two judges pull apart.
-          The microscope's diagnostics hold the shape, so a round leaves a skill no larger. A judge says how the
+          scope, gate) and gives that form's parts. What fails is the judges' to say; how the skill holds their
+          answers is the integrator's, who takes each wince as true and composes under the budget the
+          microscope shows: winces of one cause merge into one primitive, an overloaded framing gives up a line
+          or splits into a gated reference, and each wince names the primitive that now holds it, so what was
+          integrated can be read. A round is integrated in one pass, unless recent context prescribes otherwise.
+          A wince from work outweighs a judge's. A failure the skill's own lines give no answer to names no
+          kind and stays the person's, as does a taste that would flip or lose its axis. A judge says how the
           text reads to a model, not what an agent then does. A project's rules may name skills to evolve
           during work
 isolated  each skill's baba runs in its own OS process with its own pinned SDK version and UI iframe;

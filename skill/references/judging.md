@@ -11,7 +11,7 @@
 ## When recording a wince
 
 - ~~Sum up the skill's weaknesses once you have read it all~~ → **One wince a failure, at its line:** `baba ADDRESS wince judge=<your name> kind=<kind> context=<file>:<line> text=…` as you go, so each stands on the line that caused it, or on the `## When` a missing line belongs under.
-- **Attend — The kind, and its parts in order:** Whoever lands the round writes the line from your parts without weighing them, so a part left out is a judgement nobody makes.
+- **Attend — The kind, and its parts in order:** Whoever integrates the round takes your parts as true and composes the line from them, so a part left out is a judgement nobody makes.
 - ~~Give every failure a kind~~ → **No kind where the skill's own lines give no answer:** A habit that defeats no line of the skill, or a case no stated winner decides, is a question for the person; given a kind, it lands as a rule nobody chose.
 - **The parts of the line > The line itself:** A line written by you pulls the skill toward the text you would have written.
   - **Reject:** `kind=mute text="add: Mute — Never rerun a failing test before reading its trace"`.
