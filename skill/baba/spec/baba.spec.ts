@@ -207,7 +207,7 @@ describe("Salience GFM parser", () => {
       source: { file: "SKILL.md", line: 28 },
     })
 
-    // Exact line classification & salience density budget.
+    // Exact line classification.
     expect(parsed.lineKinds["SKILL.md"]?.[1]).toBe("meta")
     expect(parsed.lineKinds["SKILL.md"]?.[5]).toBe("heading")
     expect(parsed.lineKinds["SKILL.md"]?.[7]).toBe("framing")
@@ -226,10 +226,6 @@ describe("Salience GFM parser", () => {
     expect(parsed.lineKinds["SKILL.md"]?.[32]).toBe("mechanics")
     expect(parsed.lineKinds["SKILL.md"]?.[33]).toBe("mechanics")
     expect(parsed.lineKinds["SKILL.md"]?.[40]).toBe("mechanics")
-
-    expect(parsed.salienceLines).toBe(18)
-    expect(parsed.mechanicsLines).toBe(8)
-    expect(parsed.salienceShare).toBe(Math.round((18 / 26) * 100))
   })
 
   test("parses top-level bullet Boundary and falls back to references when SKILL.md omits Boundary", () => {
@@ -301,9 +297,9 @@ describe("the microscope", () => {
     const root = agent.sees("/skills") as unknown as SkillsView
 
     expect(root.project).toBe("babavoss")
-    expect(root.skills.map((s) => [s.slug, s.mapped, s.draft, s.status, s.budget.salienceShare])).toEqual([
-      ["blast", true, false, "ok", 100],
-      ["plain-prose", false, false, "draft", 0],
+    expect(root.skills.map((s) => [s.slug, s.mapped, s.draft, s.status])).toEqual([
+      ["blast", true, false, "ok"],
+      ["plain-prose", false, false, "draft"],
     ])
 
     const initial = agent.sees("/skills/blast") as unknown as SkillDetailView
@@ -360,8 +356,6 @@ describe("the microscope", () => {
     expect(updated.cues.find((c) => c.id === "formatting-churn")?.flagged).toBe(false)
     expect(updated.winces).toHaveLength(1)
     expect(updated.winces[0]?.text).toBe("Skipped indirect re-exports")
-    expect(updated.budget.mechanicsLines).toBe(1)
-    expect(updated.budget.salienceShare).toBeLessThan(100)
   })
 
   test("refuses upsert on disk-backed skills while allowing upsert on unbound drafts", async () => {
@@ -996,7 +990,7 @@ describe("zoom ladder", () => {
     expect(snapLevel(3, 5, sparse)).toBe(2)
   })
 
-  test("scores active-window framing contrast independently of sibling references and flags aperture-overload", async () => {
+  test("counts each framing's lens apart from sibling references and flags aperture-overload", async () => {
     const { agent, world } = story(microscope)
     const rootText = [
       "---",
@@ -1057,16 +1051,13 @@ describe("zoom ladder", () => {
     const lean = detail.framings.find((f) => f.id === "sharp-lens")!
     const flooded = detail.framings.find((f) => f.id === "wide-floodlight")!
 
-    // Unrelated 120-line plain catalog lowers pooled salienceShare (<25%), yet Sharp Lens keeps 100% active-window contrast!
-    expect(detail.budget.salienceShare).toBeLessThan(25)
+    // An unrelated 120-line plain catalog sits beside them, yet Sharp Lens's window holds only SKILL.md and its own reference.
     expect(lean.metrics?.overloaded).toBe(false)
-    expect(lean.metrics?.contrast).toBe(100)
+    expect(lean.metrics?.windowLines).toBeLessThan(120)
 
-    // Wide Floodlight has 100% Salience GFM syntax density, yet 7 Attend signals trip aperture-overload and penalize contrast.
-    expect(flooded.metrics?.density).toBe(100)
+    // Wide Floodlight's 7 Attend signals trip aperture-overload.
+    expect(flooded.metrics?.attend).toBe(7)
     expect(flooded.metrics?.overloaded).toBe(true)
-    expect(flooded.metrics?.contrast).toBeLessThan(95)
-    expect(detail.budget.contrast).toBe(flooded.metrics!.contrast)
     expect(detail.diagnostics.some((d) => d.code === "aperture-overload" && d.file === "references/flooded.md")).toBe(true)
   })
 

@@ -1,5 +1,5 @@
 // Deterministic Salience GFM parser: extracts situational framings, gates, salience cues (attend/mute),
-// leaps in judgement, taste sacrifice pairs, boundaries, and per-line salience density directly from markdown.
+// leaps in judgement, taste sacrifice pairs, boundaries, and each line's kind directly from markdown.
 import { displayTitle, toSlug } from "./disk.ts"
 import type { Cue, CueKind, Framing, GateKind, Leap, PromptDoc, Situation, SourceAnchor, TasteAxis } from "./baba.ts"
 
@@ -24,9 +24,6 @@ export type ParsedSkill = {
   cues: Cue[]
   leaps: Leap[]
   taste: TasteAxis[]
-  salienceLines: number
-  mechanicsLines: number
-  salienceShare: number
   lineKinds: Record<string, Record<number, LineKind>>
   fileKinds: Record<string, LineKind[]>
 }
@@ -209,7 +206,7 @@ const inspectRefDoc = (lines: string[]): { hasFramingBlockquote: boolean; firstH
   return { hasFramingBlockquote, firstH1, ...(firstH1Line !== undefined ? { firstH1Line } : {}) }
 }
 
-/** Deterministically parses Salience GFM primitives and line-level salience density from a skill's markdown docs. */
+/** Deterministically parses Salience GFM primitives and each line's kind from a skill's markdown docs. */
 export function parseSkillDocs(slug: string, fallbackTitle: string, files: PromptDoc[]): ParsedSkill {
   const ordered = [...files].sort((a, b) => {
     if (a.file === "SKILL.md" && b.file !== "SKILL.md") return -1
@@ -236,8 +233,6 @@ export function parseSkillDocs(slug: string, fallbackTitle: string, files: Promp
   const lineKinds: Record<string, Record<number, LineKind>> = {}
   const fileKinds: Record<string, LineKind[]> = {}
 
-  let salienceLines = 0
-  let mechanicsLines = 0
 
   for (const doc of ordered) {
     const lines = splitLines(doc.text)
@@ -617,16 +612,11 @@ export function parseSkillDocs(slug: string, fallbackTitle: string, files: Promp
       const kind = kinds[i]!
 
       byLine[i + 1] = kind
-      if (SALIENT_LINE_KINDS.has(kind)) salienceLines += 1
-      else if (kind === "mechanics") mechanicsLines += 1
     }
 
     lineKinds[doc.file] = byLine
     fileKinds[doc.file] = kinds
   }
-
-  const totalClassified = salienceLines + mechanicsLines
-  const salienceShare = totalClassified > 0 ? Math.round((salienceLines / totalClassified) * 100) : 0
 
   return {
     thesis,
@@ -636,9 +626,6 @@ export function parseSkillDocs(slug: string, fallbackTitle: string, files: Promp
     cues,
     leaps,
     taste,
-    salienceLines,
-    mechanicsLines,
-    salienceShare,
     lineKinds,
     fileKinds,
   }

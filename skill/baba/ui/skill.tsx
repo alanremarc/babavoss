@@ -36,11 +36,9 @@ function Standing({ skill, framing, colliding }: { skill: SkillDetailView; frami
       >
         <span className="flex items-baseline gap-2">
           <Kicker tone={colliding || framing.metrics?.overloaded ? "text-warning" : undefined}>Standing framing</Kicker>
-          {(count > 0 || framing.metrics) && (
+          {count > 0 && (
             <span className={cn("ml-auto font-mono text-meta tabular-nums", framing.metrics?.overloaded ? "text-warning" : "text-muted-foreground")}>
-              {count > 0 ? plural(count, "primitive") : ""}
-              {count > 0 && framing.metrics ? " · " : ""}
-              {framing.metrics ? `${framing.metrics.contrast}%` : ""}
+              {plural(count, "primitive")}
             </span>
           )}
         </span>
@@ -87,7 +85,7 @@ export function SkillLevel({ skill }: { skill: SkillDetailView }) {
     .join(" · ")
 
   const references = skill.files.length - 1
-  const { rootLines, gatedLines, contrast } = skill.budget
+  const { rootLines, gatedLines } = skill.budget
 
   return (
     <Content.Prose>
@@ -119,24 +117,9 @@ export function SkillLevel({ skill }: { skill: SkillDetailView }) {
                     leading={<Gate gate={framing.gate} colliding={colliding} />}
                     title={<Run text={framing.name} />}
                     subtitle={framing.when ? <Run text={framing.when} /> : undefined}
-                    meta={
-                      framing.metrics ? (
-                        <span className={cn(overloaded && "text-warning")}>
-                          {count > 0 ? `${count} · ` : ""}
-                          {framing.metrics.contrast}%
-                        </span>
-                      ) : count > 0 ? (
-                        count
-                      ) : undefined
-                    }
+                    meta={count > 0 ? <span className={cn(overloaded && "text-warning")}>{count}</span> : undefined}
                     struck={framing.flagged}
-                    hint={
-                      framing.metrics
-                        ? `${plural(count, "primitive")} · ${framing.metrics.contrast}% contrast${overloaded ? " (aperture overloaded)" : ""}`
-                        : count > 0
-                          ? plural(count, "primitive")
-                          : undefined
-                    }
+                    hint={count > 0 ? `${plural(count, "primitive")}${overloaded ? " (aperture overloaded)" : ""}` : undefined}
                   />
                 )
               })}
@@ -167,7 +150,6 @@ export function SkillLevel({ skill }: { skill: SkillDetailView }) {
                   subtitle={
                     <span className="tabular-nums">
                       {rootLines}L always{gatedLines > 0 ? ` · ${gatedLines}L gated` : ""}
-                      {skill.mapped ? ` · ${contrast}% contrast` : ""}
                     </span>
                   }
                 />
