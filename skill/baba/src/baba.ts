@@ -78,8 +78,11 @@ export type TasteAxis = {
   source?: SourceAnchor
   flagged: boolean
 }
-/** `judge` is the name of the framing that winced, where a judge did: the baba is told `agent`, never which. */
-export type Wince = { id: number; text: string; context: string; actor: string; judge?: string; resolvedBy: string }
+/** The form a judge's wince lands as: a line cut, a Mute cue, a leap, a taste threshold, a narrower situation or boundary, a gate or description. */
+export const WINCE_KINDS = ["cut", "mute", "leap", "taste", "scope", "gate"] as const
+export type WinceKind = (typeof WINCE_KINDS)[number]
+/** `judge` is the name of the framing that winced, where a judge did: the baba is told `agent`, never which. `kind` is the form it lands as. */
+export type Wince = { id: number; text: string; context: string; actor: string; judge?: string; kind?: WinceKind; resolvedBy: string }
 export type PromptDoc = { file: string; lines: number; text: string; kinds?: LineKind[] }
 export type DiagnosticCode =
   | "kv-leakage"
@@ -219,7 +222,7 @@ const HOW =
   "Use upsert only for unbound pre-file drafts without disk files. " +
   "The grammar, a line per primitive with its limit and diagnostic, is in the root skill's references/authoring.md. " +
   "Zoom one level per route: /skills/:slug (posture and gates), /skills/:slug/framings/:id (one framing's primitives), " +
-  "/skills/:slug/cues/:id, /skills/:slug/leaps/:id and /skills/:slug/taste/:id (one primitive), /skills/:slug/rethink (diagnostics, winces, flags; a judge's wince names its framing), " +
+  "/skills/:slug/cues/:id, /skills/:slug/leaps/:id and /skills/:slug/taste/:id (one primitive), /skills/:slug/rethink (diagnostics, winces, flags; a judge's wince names its framing and the form it lands as), " +
   "and /skills/:slug/source/:doc[/:line] (the grounded lines; :doc is SKILL or a reference's stem). " +
   "The person's settings, shared by every session and project, are at /settings."
 
@@ -983,26 +986,27 @@ const scan = action({
   }),
 })
 
-const appendWince = (skill: SkillEntry, text: string, context: string, actor: string, judge: string): SkillEntry => {
+const appendWince = (skill: SkillEntry, text: string, context: string, actor: string, judge: string, kind: WinceKind | undefined): SkillEntry => {
   const nextWinceId = skill.winces.reduce((max, item) => Math.max(max, item.id), 0) + 1
 
   return {
     ...skill,
-    winces: [...skill.winces, { id: nextWinceId, text, context, actor, ...(judge && { judge }), resolvedBy: "" }],
+    winces: [...skill.winces, { id: nextWinceId, text, context, actor, ...(judge && { judge }), ...(kind && { kind }), resolvedBy: "" }],
   }
 }
 
 const logWince = action({
   name: "log_wince",
-  description: "Log a raw taste violation (wince) against a skill slug for later distillation; a judge names its framing in judge=.",
+  description: "Log a raw taste violation (wince) against a skill slug for later distillation; a judge names its framing in judge= and the form it lands as in kind=.",
   subject: {},
   inputs: {
     slug: "string",
     text: { type: "string", kind: "line" },
     context: { type: "string", kind: "line", optional: true },
     judge: { type: "string", kind: "line", optional: true },
+    kind: { type: "string", choices: WINCE_KINDS, optional: true },
   },
-  update: (m: Model, { slug, text, context, judge }, call): Result => {
+  update: (m: Model, { slug, text, context, judge, kind }, call): Result => {
     const cleanSlug = slug.trim()
     const cleanText = text.trim()
 
@@ -1010,7 +1014,7 @@ const logWince = action({
     if (!cleanText) return { refused: "wince text must not be empty" }
 
     const base = m.skills[cleanSlug] ?? emptySkill(cleanSlug)
-    const next = appendWince(base, cleanText, (context ?? "").trim(), call.actor, (judge ?? "").trim())
+    const next = appendWince(base, cleanText, (context ?? "").trim(), call.actor, (judge ?? "").trim(), kind)
 
     return { model: { ...m, skills: { ...m.skills, [cleanSlug]: next } } }
   },
@@ -1109,14 +1113,15 @@ const flag = action({
 
 const wince = action({
   name: "wince",
-  description: "Log a new taste violation (wince) on this skill; a judge names its framing in judge=.",
+  description: "Log a new taste violation (wince) on this skill; a judge names its framing in judge= and the form it lands as in kind=.",
   subject: { slug: "string" },
   inputs: {
     text: { type: "string", kind: "line" },
     context: { type: "string", kind: "line", optional: true },
     judge: { type: "string", kind: "line", optional: true },
+    kind: { type: "string", choices: WINCE_KINDS, optional: true },
   },
-  update: (m: Model, { slug, text, context, judge }, call): Result => {
+  update: (m: Model, { slug, text, context, judge, kind }, call): Result => {
     const skill = m.skills[slug]
 
     if (!skill) return { refused: `skill "${slug}" was not found` }
@@ -1128,7 +1133,7 @@ const wince = action({
     return {
       model: {
         ...m,
-        skills: { ...m.skills, [slug]: appendWince(skill, cleanText, (context ?? "").trim(), call.actor, (judge ?? "").trim()) },
+        skills: { ...m.skills, [slug]: appendWince(skill, cleanText, (context ?? "").trim(), call.actor, (judge ?? "").trim(), kind) },
       },
     }
   },

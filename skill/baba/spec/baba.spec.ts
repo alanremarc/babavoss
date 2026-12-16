@@ -603,19 +603,20 @@ describe("the microscope", () => {
     expect((agent.sees("/skills/promptware") as unknown as SkillDetailView).status).toBe("warn")
   })
 
-  test("a judge's wince carries the name of its framing, which the baba is not told otherwise", async () => {
+  test("a judge's wince carries the name of its framing, which the baba is not told otherwise, and the form it lands as", async () => {
     const { agent } = story(microscope)
 
     expect(await agent.call("/skills", "upsert", { spec: cleanDraftSpec() })).toMatchObject({ outcome: "written" })
     expect(
-      await agent.call("/skills/promptware", "wince", { slug: "promptware", text: "A cold model already reads before it edits", context: "SKILL.md:12", judge: " cold-model " }),
+      await agent.call("/skills/promptware", "wince", { slug: "promptware", text: "A cold model already reads before it edits", context: "SKILL.md:12", judge: " cold-model ", kind: "cut" }),
     ).toMatchObject({ outcome: "written" })
     expect(await agent.call("/skills", "log_wince", { slug: "promptware", text: "No judge behind this one" })).toMatchObject({ outcome: "written" })
 
     expect((agent.sees("/skills/promptware") as unknown as SkillDetailView).winces).toEqual([
-      { id: 1, text: "A cold model already reads before it edits", context: "SKILL.md:12", actor: "agent", judge: "cold-model", resolvedBy: "" },
+      { id: 1, text: "A cold model already reads before it edits", context: "SKILL.md:12", actor: "agent", judge: "cold-model", kind: "cut", resolvedBy: "" },
       { id: 2, text: "No judge behind this one", context: "", actor: "agent", resolvedBy: "" },
     ])
+    expect(await agent.call("/skills/promptware", "wince", { slug: "promptware", text: "A form the grammar has not", kind: "rewrite" })).toMatchObject({ outcome: "refused" })
   })
 
   test("scan triggers workspace scan command and remove deletes a skill cleanly", async () => {

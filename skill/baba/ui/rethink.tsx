@@ -44,7 +44,7 @@ function DiagnosticLine({ skill, diagnostic }: { skill: SkillDetailView; diagnos
 
 function WinceLine({ wince, onResolve }: { wince: Wince; onResolve: (by?: string) => void }) {
   const resolved = Boolean(wince.resolvedBy)
-  const aside = [wince.context, resolved ? `resolved by ${wince.resolvedBy}` : "", wince.judge || wince.actor].filter(Boolean).join(" · ")
+  const aside = [wince.kind, wince.context, resolved ? `resolved by ${wince.resolvedBy}` : "", wince.judge || wince.actor].filter(Boolean).join(" · ")
 
   return (
     <div className={cn(LINE, "group transition-colors hover:bg-foreground/[0.04]")}>

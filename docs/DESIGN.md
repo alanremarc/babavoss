@@ -287,10 +287,16 @@ learned   a skill's `SKILL.md` teaches domain intent and requires `baba open <na
           its mechanics; never hard-code policy into the baba
 evolved   a skill changes on recorded winces, never on its editor's own reading: one logged from work at the moment
           of a correction, or one a judge records, a subagent the harness schedules, who reads the promptware
-          through a single framing and names it in `judge=`. Whoever runs the round distils each wince into a
-          primitive or declines it, and the microscope's diagnostics hold the shape, so a round leaves a skill no
-          larger. A judge says how the text reads to a model, not what an agent then does. A project's rules may
-          name skills to evolve during work
+          through a single framing and names it in `judge=`. There is a judge to each way promptware fails:
+          never loading (`loader`), saying what a model does anyway (`cold-model`), leaving the habit standing
+          (`habit`), firing outside its moment (`literal-reader`), not deciding between two goods (`losing-side`).
+          The judgement is the judges': a wince names in `kind=` the form its answer takes (cut, mute, leap, taste,
+          scope, gate) and gives that form's parts, and whoever runs the round words the line from the parts and
+          lands it by kind, not by agreement. A wince from work outweighs a judge's. A failure the skill's own
+          lines give no answer to names no kind and stays the person's, as does a line two judges pull apart.
+          The microscope's diagnostics hold the shape, so a round leaves a skill no larger. A judge says how the
+          text reads to a model, not what an agent then does. A project's rules may name skills to evolve
+          during work
 isolated  each skill's baba runs in its own OS process with its own pinned SDK version and UI iframe;
           an evergreen host runs babas built across SDK versions without conflict
 soft      zero hooks, zero project init, no mandatory locks: guarded stale writes refuse with the diff and fresh
