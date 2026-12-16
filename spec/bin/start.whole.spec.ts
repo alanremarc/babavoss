@@ -7,7 +7,7 @@ import { join } from "node:path"
 import { fileURLToPath } from "node:url"
 import { expect, test } from "bun:test"
 import { findFront, frontFile, type Front } from "../../host/runtime/front.ts"
-import { offeredName } from "../../core/session.ts"
+import { offeredName, saidName } from "../../core/session.ts"
 import { poll } from "../support/poll.ts"
 
 const checkout = fileURLToPath(new URL("../..", import.meta.url))
@@ -40,7 +40,7 @@ test("with a front door up, baba start prints the front door's address, and the 
 
     expect(started.status, started.stderr).toBe(0)
     expect(own).toBeGreaterThan(0)
-    expect(started.stdout).toContain(`page: http://127.0.0.1:${own}/  a new address`)
+    expect(started.stdout).toContain(`page: http://127.0.0.1:${own}/  ${saidName(offeredName(session))}, a new address`)
 
     const next = baba(["/"])
 

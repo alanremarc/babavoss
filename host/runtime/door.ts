@@ -73,7 +73,7 @@ export type DoorOptions = {
   restart?: () => { status: number; text: string; after?: () => void }
   /** Why calls are refused now, as while the runtime drains to restart; undefined while they are taken. */
   refusing?: () => string | undefined
-  /** What the page is the page of, put in its head as `<meta name="babavoss:KEY">`: root, version, session, agent. */
+  /** What the page is the page of, put in its head as `<meta name="babavoss:KEY">`: root, version, session, name. */
   about?: Record<string, string | undefined>
   /** The paths whose views the page at a path needs first, given with its html in the boot island. */
   boot?: (path: string) => string[]

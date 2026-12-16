@@ -41,7 +41,6 @@ type Row = { at: string; n: number; surface: string; title?: string; close?: Han
 type RootPlace = { at: string; surface: string; title: string; icon?: string }
 type RootView = {
   title: string
-  agent?: string
   empty?: string
   places?: RootPlace[]
   babas: BabaEntry[]
@@ -617,11 +616,11 @@ export function Shell() {
   const offered = offer ? placeOf(offer) : undefined
   const showLoadingLine = loadingTabs.has(active)
   const title = root?.title ?? "babavoss"
-  const agent = root?.agent ?? factsOf().agent
+  const { name } = factsOf()
 
   useEffect(() => {
-    document.title = agent ? `${agent} · ${title}` : title
-  }, [agent, title])
+    document.title = name ? `${name} · ${title}` : title
+  }, [name, title])
 
   return (
     <ChangesContext.Provider value={stream}>
