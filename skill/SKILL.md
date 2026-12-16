@@ -1,6 +1,6 @@
 ---
 name: babavoss
-description: Use when operating Baba Voss babas (opening tabs by skill name or path, reading views, acting with --gen, batching with -e, pointing with show), or when designing, auditing, distilling, or building Agent Skills—both Salience GFM promptware (SKILL.md + references/*.md, inspected on /skills) and live React/Bun babas (baba new).
+description: Use when operating Baba Voss babas (opening tabs by skill name or path, reading views, acting with --gen, batching with -e, pointing with show), when a person corrects work a skill guided (the correction is logged as a wince), or when designing, auditing, distilling, evolving, judging, or building Agent Skills—both Salience GFM promptware (SKILL.md + references/*.md, inspected on /skills) and live React/Bun babas (baba new).
 compatibility: Requires Bun 1.4 or later
 ---
 
@@ -12,11 +12,13 @@ compatibility: Requires Bun 1.4 or later
 
 - **Authoring a new skill, redesigning promptware in Salience GFM, or deciding whether a skill needs a `baba/`** → [references/authoring.md](references/authoring.md)
 - **Auditing or diagnosing an existing skill's attention contrast on `/skills`** → [references/auditing.md](references/auditing.md)
-- **Distilling a person's wince, override, or correction into encoded taste** → [references/distilling.md](references/distilling.md)
+- **Improving an existing skill: a person's correction or override landing mid-task, convening judges over its promptware, or landing a round of winces** → [references/evolving.md](references/evolving.md)
+- **Distilling one logged wince into encoded taste, once its task is settled** → [references/distilling.md](references/distilling.md)
+- **Judging a skill's promptware as a judge, through the one framing you were handed** → [references/judging.md](references/judging.md)
 - **Shaping a skill's `baba/` focal stage, state tiers, and human/agent split (`baba new NAME [--global]`)** → [references/author.md](references/author.md)
 - **Implementing a baba's Node model, routes, actions, world watchers, or `story()` specs (`src/` and `spec/`)** → [references/baba.md](references/baba.md)
 - **Composing a baba's React page, 2-layer kit layouts, `<640px` adaptation, or theme tokens (`ui/`)** → [references/ui.md](references/ui.md)
-- **Mute — Preloading inactive references:** Load only the single reference matching the current task so unchosen authoring, auditing, control-plane, and UI lenses stay out of KV cache.
+- **Mute — Preloading inactive references:** Load only the single reference matching the current task, and a further one only at the moment a loaded reference gates to it, so unchosen authoring, auditing, judging, control-plane, and UI lenses stay out of KV cache.
 
 ## When opening, reading, and mutating baba tabs
 

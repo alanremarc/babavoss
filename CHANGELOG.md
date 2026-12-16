@@ -4,9 +4,10 @@ Release notes for `babavoss`, newest first. Pre-v1 releases are tagged `vX.Y.Z` 
 
 ## 0.90.2
 
-**The microscope sets home skills apart.**
+**The microscope sets home skills apart, and a skill evolves on what its judges record.**
 
 - **Skills from home stand apart at `/skills`:** since 0.90.1 the microscope reads the person's home skill folders, so every skill installed there (an OS's or a tool's own) was listed among the project's. They now sit in a group of their own, **From home**, folded below the project's skills; each skill's view says `home`.
+- **A skill evolves on recorded winces:** the root skill teaches a round in two roles. `references/evolving.md` is whoever runs it: log a wince from work at the moment of a correction, convene judges once the task is settled, each a subagent reading one loading of the promptware through one framing (`cold-model`, `literal-reader`, `losing-side`, `loader`, or one written for the skill), then distil or decline each wince so the skill ends no larger. `references/judging.md` is a judge. A wince takes `judge=`, the name of the framing that recorded it, shown where the actor was. A project that wants a skill evolved during work says so in its `AGENTS.md`.
 - **Salience GFM has a written grammar:** `references/authoring.md` holds a skeleton, a line per primitive with its limit and the diagnostic that catches its misuse, and the microscope's `how` points to it.
 
 ## 0.90.1

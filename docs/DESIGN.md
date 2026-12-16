@@ -2,7 +2,7 @@
 
 Give Agent Skills babas and an interactive workbench. A baba is a live, stateful UI that lives in a skill: a tool an agent works with for a person. It is conceived UI first, each action as a control on the page, and its view is the source the page follows. The agent reads and acts on it through `baba`, and the person watches and steers it in a browser tab. Both see the same state, and both change it. Each UI-capable skill bundles a standalone `baba/` Bun package beside its `SKILL.md`. `babavoss` is one package with two halves: **the host**, the evergreen `baba` command, session tab server, front door, and what runs the shell the person sees around a baba's page (`bin/baba.ts` + `host/`), and the **SDK**, the framework a baba is built with (`babavoss/core`, `babavoss/ui`, `babavoss/styles.css`, pinned inside each skill's `baba/package.json`). Agent orchestration belongs entirely to the user's harness.
 
-The root skill is `babavoss` (the package's `skill/`): it teaches operating babas, authoring Salience GFM promptware and building babas, and its baba is the shell, which every other skill's baba opens in. The shell has two places of its own, `/skills` (the microscope over the skills' promptware) and `/settings`, and every other skill's baba is a tab inside it. The host is what runs it. The shell's code still lives in `host/shell/`, beside the host's: its place lags these words until the next release moves it into the skill.
+The root skill is `babavoss` (the package's `skill/`): it teaches operating babas, authoring and evolving Salience GFM promptware and building babas, and its baba is the shell, which every other skill's baba opens in. The shell has two places of its own, `/skills` (the microscope over the skills' promptware) and `/settings`, and every other skill's baba is a tab inside it. The host is what runs it. The shell's code still lives in `host/shell/`, beside the host's: its place lags these words until the next release moves it into the skill.
 
 Pre-v1 releases install from GitHub (`bun add -g github:alanremarc/babavoss`), with the root skill `babavoss` installed via `baba skill` (operating babas, inspecting and authoring Salience GFM promptware at `/skills`, and building babas) and optional skills (`explorer`, `imagine`, `review`, `verification`, or any GitHub repo) installed on demand via `baba add <name-or-repo>`.
 
@@ -285,6 +285,12 @@ held      the agent pulls state on demand: read whole once per route, then net d
           subsequent reads or calls, with its own edits rebased out
 learned   a skill's `SKILL.md` teaches domain intent and requires `baba open <name>`; the baba's views teach
           its mechanics; never hard-code policy into the baba
+evolved   a skill changes on recorded winces, never on its editor's own reading: one logged from work at the moment
+          of a correction, or one a judge records, a subagent the harness schedules, who reads the promptware
+          through a single framing and names it in `judge=`. Whoever runs the round distils each wince into a
+          primitive or declines it, and the microscope's diagnostics hold the shape, so a round leaves a skill no
+          larger. A judge says how the text reads to a model, not what an agent then does. A project's rules may
+          name skills to evolve during work
 isolated  each skill's baba runs in its own OS process with its own pinned SDK version and UI iframe;
           an evergreen host runs babas built across SDK versions without conflict
 soft      zero hooks, zero project init, no mandatory locks: guarded stale writes refuse with the diff and fresh

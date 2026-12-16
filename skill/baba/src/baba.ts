@@ -78,7 +78,8 @@ export type TasteAxis = {
   source?: SourceAnchor
   flagged: boolean
 }
-export type Wince = { id: number; text: string; context: string; actor: string; resolvedBy: string }
+/** `judge` is the name of the framing that winced, where a judge did: the baba is told `agent`, never which. */
+export type Wince = { id: number; text: string; context: string; actor: string; judge?: string; resolvedBy: string }
 export type PromptDoc = { file: string; lines: number; text: string; kinds?: LineKind[] }
 export type DiagnosticCode =
   | "kv-leakage"
@@ -218,7 +219,7 @@ const HOW =
   "Use upsert only for unbound pre-file drafts without disk files. " +
   "The grammar, a line per primitive with its limit and diagnostic, is in the root skill's references/authoring.md. " +
   "Zoom one level per route: /skills/:slug (posture and gates), /skills/:slug/framings/:id (one framing's primitives), " +
-  "/skills/:slug/cues/:id, /skills/:slug/leaps/:id and /skills/:slug/taste/:id (one primitive), /skills/:slug/rethink (diagnostics, winces, flags), " +
+  "/skills/:slug/cues/:id, /skills/:slug/leaps/:id and /skills/:slug/taste/:id (one primitive), /skills/:slug/rethink (diagnostics, winces, flags; a judge's wince names its framing), " +
   "and /skills/:slug/source/:doc[/:line] (the grounded lines; :doc is SKILL or a reference's stem). " +
   "The person's settings, shared by every session and project, are at /settings."
 
@@ -982,25 +983,26 @@ const scan = action({
   }),
 })
 
-const appendWince = (skill: SkillEntry, text: string, context: string, actor: string): SkillEntry => {
+const appendWince = (skill: SkillEntry, text: string, context: string, actor: string, judge: string): SkillEntry => {
   const nextWinceId = skill.winces.reduce((max, item) => Math.max(max, item.id), 0) + 1
 
   return {
     ...skill,
-    winces: [...skill.winces, { id: nextWinceId, text, context, actor, resolvedBy: "" }],
+    winces: [...skill.winces, { id: nextWinceId, text, context, actor, ...(judge && { judge }), resolvedBy: "" }],
   }
 }
 
 const logWince = action({
   name: "log_wince",
-  description: "Log a raw taste violation (wince) against a skill slug for later distillation.",
+  description: "Log a raw taste violation (wince) against a skill slug for later distillation; a judge names its framing in judge=.",
   subject: {},
   inputs: {
     slug: "string",
     text: { type: "string", kind: "line" },
     context: { type: "string", kind: "line", optional: true },
+    judge: { type: "string", kind: "line", optional: true },
   },
-  update: (m: Model, { slug, text, context }, call): Result => {
+  update: (m: Model, { slug, text, context, judge }, call): Result => {
     const cleanSlug = slug.trim()
     const cleanText = text.trim()
 
@@ -1008,7 +1010,7 @@ const logWince = action({
     if (!cleanText) return { refused: "wince text must not be empty" }
 
     const base = m.skills[cleanSlug] ?? emptySkill(cleanSlug)
-    const next = appendWince(base, cleanText, (context ?? "").trim(), call.actor)
+    const next = appendWince(base, cleanText, (context ?? "").trim(), call.actor, (judge ?? "").trim())
 
     return { model: { ...m, skills: { ...m.skills, [cleanSlug]: next } } }
   },
@@ -1107,13 +1109,14 @@ const flag = action({
 
 const wince = action({
   name: "wince",
-  description: "Log a new taste violation (wince) on this skill.",
+  description: "Log a new taste violation (wince) on this skill; a judge names its framing in judge=.",
   subject: { slug: "string" },
   inputs: {
     text: { type: "string", kind: "line" },
     context: { type: "string", kind: "line", optional: true },
+    judge: { type: "string", kind: "line", optional: true },
   },
-  update: (m: Model, { slug, text, context }, call): Result => {
+  update: (m: Model, { slug, text, context, judge }, call): Result => {
     const skill = m.skills[slug]
 
     if (!skill) return { refused: `skill "${slug}" was not found` }
@@ -1125,7 +1128,7 @@ const wince = action({
     return {
       model: {
         ...m,
-        skills: { ...m.skills, [slug]: appendWince(skill, cleanText, (context ?? "").trim(), call.actor) },
+        skills: { ...m.skills, [slug]: appendWince(skill, cleanText, (context ?? "").trim(), call.actor, (judge ?? "").trim()) },
       },
     }
   },
@@ -1519,7 +1522,7 @@ export default baba<Model, Event, Command>({
   description:
     "The shell's own places: the person's settings at /settings, and at /skills a microscope over skill promptware: its situational framings and gates, " +
     "foreground signals vs wince detectors, leaps in judgement, and taste sacrifice pairs grounded against SKILL.md. " +
-    "Use when changing settings, or designing, auditing, or distilling skill promptware.",
+    "Use when changing settings, or designing, auditing, distilling, or evolving skill promptware.",
   init: () => ({ project: "", skills: {}, settings: DEFAULTS }),
   restore: (saved) => {
     if (!isRecord(saved)) return { project: "", skills: {}, settings: DEFAULTS }
