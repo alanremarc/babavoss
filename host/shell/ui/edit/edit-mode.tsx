@@ -521,7 +521,11 @@ export function EditModeShell({
               xray={xray}
               onToggleXray={() => setXray((was) => !was)}
               pickMode={pickMode}
-              onTogglePick={() => setPickMode((was) => !was)}
+              onTogglePick={() => {
+                // Where the panel is a drawer over the preview, it gets out of the way of what is to be picked.
+                if (!pickMode && narrowPane) setNarrowDrawerOpen(false)
+                setPickMode(!pickMode)
+              }}
               onReload={onReload}
               onRefresh={() => {
                 scanLayouts()
