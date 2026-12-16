@@ -284,14 +284,30 @@ export function EditModeShell({
     refreshView()
     postIframe({ babaBridge: BRIDGE_VERSION, kind: "inspect-request" })
 
-    const raf = requestAnimationFrame(scanLayouts)
-    const onLoad = () => requestAnimationFrame(scanLayouts)
+    let raf = requestAnimationFrame(scanLayouts)
+    let watcher: MutationObserver | undefined
+    // A page draws after its document loads, so its layout is scanned again whenever its tree changes, once a frame.
+    const rescan = () => {
+      cancelAnimationFrame(raf)
+      raf = requestAnimationFrame(scanLayouts)
+    }
+    const watch = () => {
+      const body = iframeEl?.contentDocument?.body
 
-    iframeEl?.addEventListener("load", onLoad)
+      watcher?.disconnect()
+      if (!body) return
+      watcher = new MutationObserver(rescan)
+      watcher.observe(body, { childList: true, subtree: true, attributes: true, attributeFilter: ["data-baba-layout"] })
+      rescan()
+    }
+
+    watch()
+    iframeEl?.addEventListener("load", watch)
 
     return () => {
       cancelAnimationFrame(raf)
-      iframeEl?.removeEventListener("load", onLoad)
+      watcher?.disconnect()
+      iframeEl?.removeEventListener("load", watch)
     }
   }, [editing, iframeEl, postIframe, refreshView, route, scanLayouts, viewport, zoom])
 
