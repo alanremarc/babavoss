@@ -14,7 +14,7 @@ Run `baba open review`, then `baba /review`.
 - **Starting a review, handing perspectives to reviewers, or reporting its score** → [references/convening.md](references/convening.md)
 - **Reading a change through one perspective's framing as its reviewer** → [references/reviewing.md](references/reviewing.md)
 - **Having made the change: writing its account and answering findings** → [references/answering.md](references/answering.md)
-- **Mute — Loading a second seat:** Load only the reference for the seat you hold now; a reviewer who has read the builder's posture starts arguing the builder's case.
+- **Mute — Loading a second role:** Load only the reference for the role you hold now; a reviewer who has read the builder's posture starts arguing the builder's case.
 
 ## When a finding, a signature or the score is in play
 

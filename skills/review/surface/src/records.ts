@@ -12,17 +12,8 @@ export type Touched = { path: string; from?: string; status: "added" | "modified
 /** A reviewer saying it has read this tree through its perspective's framing. */
 export type Signature = { head: string; note: string; by: string; t: number }
 
-/** A perspective's seat as held: the SHA-256 of the key its reviewer made up, never the key, and when it was claimed. */
-export type Seat = { hash: string; t: number }
-
-/** One act on a seat: claimed by a reviewer, or reseated by anyone, with why and the head of the signature it voided. */
-export type SeatStep = { act: "claimed" | "reseated"; why?: string; voided?: string; by: string; t: number }
-
-/**
- * One framing the change is read through, by its own reviewer: only the holder of its seat finds, closes and signs from it.
- * A record written before seats has none; its first claim takes it.
- */
-export type Perspective = { name: string; framing: string; signature?: Signature; seat?: Seat; seats?: SeatStep[] }
+/** One framing the change is read through, by its own reviewer, who names it as who is speaking. */
+export type Perspective = { name: string; framing: string; signature?: Signature }
 
 /** One move of a finding's state, with why. */
 export type Step = { state: State; note: string; by: string; t: number }
@@ -97,7 +88,10 @@ export const FRAMINGS: Perspective[] = [
 
 const isObject = (value: unknown): value is Record<string, unknown> => !!value && typeof value === "object" && !Array.isArray(value)
 
-/** A review as read from a file: the record when its shape holds, else undefined, so a torn or foreign file is passed over. */
+/**
+ * A review as read from a file: the record when its shape holds, else undefined, so a torn or foreign file is passed over.
+ * A perspective keeps only its name, framing and signature: what an older record kept beside them (a seat) is dropped.
+ */
 export const reviewOf = (value: unknown): Review | undefined => {
   if (!isObject(value)) return undefined
 
@@ -112,5 +106,9 @@ export const reviewOf = (value: unknown): Review | undefined => {
     Array.isArray(value.perspectives) &&
     Array.isArray(value.findings)
 
-  return ok ? (value as Review) : undefined
+  if (!ok) return undefined
+
+  const perspectives = (value.perspectives as Perspective[]).map(({ name, framing, signature }) => ({ name, framing, ...(signature && { signature }) }))
+
+  return { ...(value as Review), perspectives }
 }

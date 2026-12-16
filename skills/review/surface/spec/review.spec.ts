@@ -1,9 +1,8 @@
 // Stories of the review surface: a change read from a base, findings recorded by perspective, signatures bound to a tree,
 // and a score that is arithmetic over the records alone. Each of the brief's invariants is a story here.
 import { describe, expect, test } from "bun:test"
-import { createHash } from "node:crypto"
 import { story } from "babavoss/core"
-import { FRAMINGS, type Review } from "../src/records.ts"
+import { FRAMINGS, reviewOf } from "../src/records.ts"
 import { ruleOf } from "../src/score.ts"
 import { createReview } from "../src/surface.ts"
 import { FILES, memory } from "./memory.ts"
@@ -19,20 +18,17 @@ const opened = async (world = memory()) => {
 }
 
 const FOUR = ["security", "cleanliness", "testing", "lean"]
-/** The key each perspective's reviewer made up, as `openssl rand -hex 16` would: known to that reviewer alone. */
-const KEYS: Record<string, string> = Object.fromEntries([...FOUR, "api"].map((p) => [p, `${p}-0f3a9c27d1e84b56`]))
 
 const at = (p: string) => `/1/perspectives/${p}`
-/** What a perspective's reviewer passes on every find, close and sign: its seat, and its key. */
-const as = (p: string) => ({ n: 1, perspective: p, key: KEYS[p]! })
+/** What a perspective's reviewer passes on every find, close and sign: the perspective it speaks as. */
+const as = (p: string) => ({ n: 1, perspective: p })
 
-/** A review of the change from main, read, each of `seated` claimed by its own reviewer. */
-const started = async (world = memory(), seated = FOUR) => {
+/** A review of the change from main, read. */
+const started = async (world = memory()) => {
   const it = await opened(world)
 
   expect(await it.agent.call("/", "review", { base: "main" })).toMatchObject({ outcome: "written" })
   await it.world.idle()
-  for (const p of seated) expect(await it.agent.call(at(p), "claim", { n: 1, perspective: p, key: KEYS[p]! })).toMatchObject({ outcome: "written" })
 
   return it
 }
@@ -55,7 +51,7 @@ describe("a review", () => {
       perspectives: [{ name: "security", score: null, signed: false }, { name: "cleanliness" }, { name: "testing" }, { name: "lean" }],
     })
     expect(it.agent.sees(at("testing"))).toMatchObject({ framing: expect.stringContaining("A finding names"), diff: "git diff b0 t1", files: [{ path: "src/login.ts", lines: 40 }, {}, {}] })
-    expect(it.agent.offered(at("testing"))).toEqual(["claim", "find", "close", "sign", "reseat"])
+    expect(it.agent.offered(at("testing"))).toEqual(["find", "close", "sign"])
   })
 
   test("a base git does not know starts nothing, and says why", async () => {
@@ -255,7 +251,7 @@ describe("signatures and the score", () => {
 
 describe("perspectives", () => {
   test("another may be added; one that has spoken can be neither rewritten nor dropped", async () => {
-    const it = await started(memory(), ["security"])
+    const it = await started()
     const framing = "Takes the change as a public API. A finding names the caller it breaks."
 
     expect(await it.agent.call("/1", "perspective", { n: 1, name: "api", framing })).toMatchObject({ outcome: "written" })
@@ -269,103 +265,18 @@ describe("perspectives", () => {
   })
 
   test("with every perspective dropped, the review is no number", async () => {
-    const it = await started(memory(), [])
+    const it = await started()
 
     for (const name of ["security", "cleanliness", "testing", "lean"]) await it.agent.call("/1", "drop_perspective", { n: 1, name })
     expect(it.agent.sees("/")).toMatchObject({ reviews: [{ score: null, standing: "incomplete", signed: "no perspectives" }] })
   })
 })
 
-describe("seats", () => {
-  test("a seat is claimed once, with a key nobody could guess; a second claim is refused", async () => {
-    const it = await started(memory(), [])
-
-    expect(it.agent.sees(at("security"))).toMatchObject({ seat: expect.stringContaining("free") })
-    expect(await it.agent.call(at("security"), "claim", { ...as("security"), key: "short" })).toMatchObject({ outcome: "refused", reason: expect.stringContaining("at least 16") })
-    expect(await it.agent.call(at("security"), "claim", as("security"))).toMatchObject({ outcome: "written" })
-    expect(await it.agent.call(at("security"), "claim", { ...as("security"), key: KEYS.lean! })).toMatchObject({ outcome: "refused", reason: expect.stringContaining("claimed already") })
-    expect(it.agent.sees("/1")).toMatchObject({ perspectives: [{ name: "security", seat: "claimed" }, { seat: "free" }, { seat: "free" }, { seat: "free" }] })
-  })
-
-  test("find, close and sign are refused with no key, with a wrong key, and with another seat's key", async () => {
-    const it = await started()
-    const security = { n: 1, perspective: "security" }
-
-    expect(await it.agent.call(at("security"), "find", { ...as("security"), ...blocker })).toMatchObject({ outcome: "written" })
-
-    for (const key of ["", "not-the-security-key-at-all", KEYS.testing!]) {
-      expect(await it.agent.call(at("security"), "find", { ...security, key, ...blocker, line: 2 })).toMatchObject({ outcome: "refused" })
-      expect(await it.agent.call(at("security"), "close", { ...security, key, k: 1, note: "fixed, says the builder" })).toMatchObject({ outcome: "refused" })
-      expect(await it.agent.call(at("security"), "sign", { ...security, key, note: "read whole" })).toMatchObject({ outcome: "refused" })
-    }
-    expect(await it.agent.call(at("security"), "close", { ...security, k: 1, note: "x" })).toMatchObject({ outcome: "refused" })
-    // Nobody but security's reviewer moved anything: one finding, open, and security unsigned.
-    expect(it.person.sees("/1")).toMatchObject({ findings: [{ k: 1, state: "open" }], perspectives: [{ name: "security", signed: false }, {}, {}, {}] })
-  })
-
-  test("an unclaimed seat is written from by nobody, not even with a key: it is claimed first", async () => {
-    const it = await started(memory(), [])
-
-    expect(await it.agent.call(at("testing"), "find", { ...as("testing"), ...blocker })).toMatchObject({ outcome: "refused", reason: expect.stringContaining("claim it first") })
-    expect(await it.agent.call(at("testing"), "sign", { ...as("testing"), note: "read" })).toMatchObject({ outcome: "refused", reason: expect.stringContaining("claim it first") })
-  })
-
-  test("no view, notice, telling or record carries a key that was passed: only its hash is kept", async () => {
-    const world = memory()
-    const it = await started(world)
-    const wrong = "a-wrong-key-somebody-tried-0451"
-
-    await it.agent.call(at("security"), "find", { ...as("security"), ...blocker })
-    await it.agent.call(at("security"), "close", { ...as("security"), key: wrong, k: 1, note: "x" })
-    await it.agent.call(at("security"), "sign", { ...as("security"), note: "read whole" })
-    await it.agent.call(at("lean"), "reseat", { n: 1, perspective: "lean", why: "the lean reviewer stopped" })
-    await it.world.idle()
-
-    const routes = ["/", "/1", "/1/findings/1", ...FOUR.map(at)]
-    const shown = [
-      ...routes.flatMap((r) => [it.agent.sees(r), it.person.sees(r)]),
-      it.agent.told(),
-      it.person.told(),
-      it.agent.noticed(),
-      it.person.noticed(),
-      world.kept(1),
-      await it.agent.call(at("security"), "close", { ...as("security"), key: wrong, k: 1, note: "x" }),
-      await it.agent.call(at("security"), "claim", as("security")),
-    ]
-    const text = JSON.stringify(shown)
-
-    for (const key of [...Object.values(KEYS), wrong]) expect(text).not.toContain(key)
-    expect(JSON.stringify(world.kept(1))).toContain(createHash("sha256").update(KEYS.security!).digest("hex"))
-  })
-
-  test("a reseat voids the signature, is written in the seat's trail, shows wherever the score does, and the new holder's score is the old", async () => {
-    const it = await started()
-
-    await it.agent.call(at("testing"), "find", { ...as("testing"), ...blocker, severity: "should" })
-    await signAll(it)
-    expect(it.agent.sees("/1")).toMatchObject({ score: 90, complete: true })
-    expect(await it.agent.call(at("testing"), "reseat", { n: 1, perspective: "testing", why: "" })).toMatchObject({ outcome: "refused" })
-    expect(await it.agent.call(at("testing"), "reseat", { n: 1, perspective: "testing", why: "its reviewer ran out of context" })).toMatchObject({ outcome: "written" })
-
-    expect(it.person.sees("/")).toMatchObject({ reviews: [{ score: null, standing: "incomplete", reseated: 1 }] })
-    expect(it.person.sees("/1")).toMatchObject({ complete: false, unsigned: ["testing"], perspectives: [{}, {}, { name: "testing", seat: "free", reseated: 1, signed: false, score: null }, {}] })
-    expect(it.person.sees(at("testing"))).toMatchObject({
-      reseated: 1,
-      signed: null,
-      seats: [{ act: "claimed" }, { act: "reseated", why: "its reviewer ran out of context", voided: "t1" }],
-      findings: [{ k: 1, state: "open" }],
-    })
-    // The old key opens nothing now; a new reviewer claims, reads, and signs the same findings to the same number.
-    expect(await it.agent.call(at("testing"), "sign", { ...as("testing"), note: "read" })).toMatchObject({ outcome: "refused" })
-    expect(await it.agent.call(at("testing"), "claim", { ...as("testing"), key: "the-new-testing-reviewer-key" })).toMatchObject({ outcome: "written" })
-    expect(await it.agent.call(at("testing"), "sign", { ...as("testing"), key: "the-new-testing-reviewer-key", note: "read whole" })).toMatchObject({ outcome: "written" })
-    expect(it.person.sees("/1")).toMatchObject({ score: 90, complete: true, perspectives: [{}, {}, { name: "testing", reseated: 1, score: 90 }, {}] })
-  })
-
-  test("a perspective of a record written before seats takes the first claim; its findings, signature and score stand", async () => {
-    const world = memory()
+describe("records", () => {
+  test("a record written with seats loads, its seat fields dropped and all else as it was", () => {
     const sig = { head: "t1", note: "read", by: "agent", t: 1 }
-    const old: Review = {
+    const seated = { seat: { hash: "ab".repeat(32), t: 1 }, seats: [{ act: "claimed", by: "agent", t: 1 }] }
+    const record = {
       n: 1,
       v: 3,
       dir: "/repo",
@@ -376,19 +287,11 @@ describe("seats", () => {
       read: 1,
       files: FILES,
       t: 1,
-      perspectives: FRAMINGS.map((p) => ({ ...p, signature: sig })),
-      findings: [{ k: 1, perspective: "testing", file: "src/login.ts", line: 3, severity: "should", text: "untested", breaks: "a bad token ships", state: "open", trail: [], tree: "t1", by: "agent", t: 1 }],
+      perspectives: FRAMINGS.map((p, i) => ({ ...p, ...seated, ...(i === 0 && { signature: sig }) })),
+      findings: [],
     }
 
-    world.io.save(old)
-
-    const it = await opened(world)
-    const before = it.person.sees("/1")
-
-    expect(before).toMatchObject({ score: 90, complete: true, perspectives: [{ seat: "free" }, {}, {}, {}] })
-    expect(await it.agent.call(at("testing"), "close", { ...as("testing"), k: 1, note: "x" })).toMatchObject({ outcome: "refused", reason: expect.stringContaining("claim it first") })
-    expect(await it.agent.call(at("testing"), "claim", as("testing"))).toMatchObject({ outcome: "written" })
-    expect(it.person.sees("/1")).toMatchObject({ score: 90, complete: true, findings: [{ k: 1, state: "open" }], perspectives: [{}, {}, { name: "testing", seat: "claimed", signed: true }, {}] })
+    expect(reviewOf(JSON.parse(JSON.stringify(record)))).toEqual({ ...record, perspectives: FRAMINGS.map((p, i) => ({ ...p, ...(i === 0 && { signature: sig }) })) })
   })
 })
 
