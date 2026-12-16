@@ -36,7 +36,7 @@ This repository's own work runs on four of its skills. Each skill's `SKILL.md` t
 package.json                      the package babavoss, exporting SDK entries (./core, ./ui, ./styles.css) and `baba`/`babavoss` bin
 bin/baba.ts                       the evergreen CLI: skill, add <name-or-repo>, new NAME [--global], open <name-or-path>, start, service [remove], --help, --version, and board commands (/, --session, --gen, wait, sleep, restart, follow, -e)
 core/                             pure baba SDK (index.ts, session.ts, baba/: authoring, baba, bundle, http, routes, run, serve, story, view)
-ui/                               pure baba page SDK, the kit included (mountBaba, TabProvider, useTab, useLive, useShell, useConventions, matchRoute, Face, door client, bridge); decoupled from the shell's chrome
+ui/                               pure baba page SDK, the kit included (mountBaba, TabProvider, useTab, useLive, useShell, useConventions, matchRoute, useHandle, Face, door client, bridge); decoupled from the shell's chrome
 ui/kit/                           2-layer layout namespaces (Frame, Sidebar, Content, Header, Toolbar), shadcn primitives, usePref, useInspector, and theme tokens (styles.css); imports no host or ui
 host/runtime/                     the host's internal runtime & CLI engine (bv/, present/, state/, boot.ts, door.ts, front.ts, gen.ts, runtime.ts, service.ts, supervisor.ts, text.ts, wake.ts, manifest.ts, provision.ts, root.ts, update.ts)
 host/shell/                       the session tab server and front door (src/), and the shell the person sees around a baba's page (ui/, settings/); zero built-in babas:

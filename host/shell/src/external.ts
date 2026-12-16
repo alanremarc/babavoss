@@ -2,7 +2,7 @@
 // Exposes lightweight proxy Baba adapters so ShellModel owns tabs, addresses, generations, and `/` present natively,
 // while HTTP `/_s/<name>/*`, `/_/supervisor*`, actor-aware reads, and calls forward over authenticated loopback.
 import type { IncomingMessage, ServerResponse } from "node:http"
-import { revealed, baba, type Answer, type AnyBaba, type Args, type View } from "../../../core/index.ts"
+import { BABA_ACTOR, revealed, baba, type Answer, type AnyBaba, type Args, type View } from "../../../core/index.ts"
 import { loadProject, type ResolvedBaba } from "../../runtime/manifest.ts"
 import type { DoorProxy } from "../../runtime/door.ts"
 import { createSupervisor, type SupervisorEvent } from "../../runtime/supervisor.ts"
@@ -203,7 +203,7 @@ export function createExternalBridge(options: ExternalBridgeOptions): {
         const rootChanged = nextRoot !== undefined && JSON.stringify(prevRoot) !== JSON.stringify(nextRoot)
 
         if (shouldBump && !alreadyBumped && !rootChanged) {
-          emitAll("gen-bump", { name: event.name, actor: event.cause?.actor ?? "surface", syncPending: false })
+          emitAll("gen-bump", { name: event.name, actor: event.cause?.actor ?? BABA_ACTOR, syncPending: false })
         }
         bumpTabs(event.name, !shouldBump)
       })

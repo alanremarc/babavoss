@@ -58,7 +58,10 @@ export interface Running<M> {
 }
 
 export const STOP_MS = 5_000
-/** The actor of commands a baba starts on its own, and of their events. */
+/**
+ * The actor of commands a baba starts on its own, and of their events. Its value is the baba's old name, kept: it is written
+ * in what a sleeping session keeps and spoken by babas pinned to an older SDK.
+ */
 export const BABA_ACTOR = "surface"
 
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e))
