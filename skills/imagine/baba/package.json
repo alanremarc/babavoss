@@ -5,7 +5,7 @@
   "type": "module",
   "baba": {
     "description": "Where the session heads, and the boards that picture it: the session's one direction (the change, how it turned in the person's words, what root understands, its rail and whose move it is) beside spatial boards (*.canvas.json) of positioned widgets, edges, drill-down links and layout checks. Use when a session's work is first said or steered, and to lay out in space what prose hides.",
-    "icon": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M17.5 16H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z\"/><circle cx=\"5.5\" cy=\"19.5\" r=\"1.6\"/><circle cx=\"2.5\" cy=\"22.5\" r=\".6\"/></svg>",
+    "icon": "lightbulb",
     "serve": "bun src/serve.ts"
   },
   "dependencies": {
