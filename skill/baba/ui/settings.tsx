@@ -8,18 +8,14 @@ import {
   DicesIcon,
   MonitorIcon,
   MoonIcon,
-  PaletteIcon,
   PanelLeftIcon,
   PanelRightIcon,
-  SlidersHorizontalIcon,
   SparklesIcon,
   SunIcon,
-  TypeIcon,
 } from "lucide-react"
 import {
   Alert,
   AlertDescription,
-  Badge,
   bounded,
   Button,
   cn,
@@ -89,39 +85,28 @@ const surpriseTheme = (currentHue: number): Theme => {
   return bounded({ hue, tint: wash.tint, vivid })
 }
 
-function Section({ icon, title, children }: { icon: ReactNode; title: string; children: ReactNode }) {
+/** A group of settings: a quiet heading over rows divided by hairlines, no card around it. */
+function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <section className="flex flex-col gap-2.5" aria-label={title}>
-      <div className="flex items-center gap-1.5 text-meta font-medium text-muted-foreground [&_svg]:size-3.5">
-        {icon}
-        <span>{title}</span>
-      </div>
-      <div className="flex flex-col gap-3">{children}</div>
+    <section className="flex flex-col" aria-label={title}>
+      <h2 className="pb-1 text-badge font-medium tracking-wide text-muted-foreground uppercase">{title}</h2>
+      <div className="flex flex-col divide-y divide-border/60">{children}</div>
     </section>
   )
 }
 
-function SettingRow({
-  icon,
-  label,
-  note,
-  children,
-}: {
-  icon?: ReactNode
-  label: string
-  note?: string
-  children: ReactNode
-}) {
+/** One setting: its name and what it does on the left, its control on the right; stacked where the page is narrow. */
+function SettingRow({ label, note, below, children }: { label: string; note?: ReactNode; below?: ReactNode; children: ReactNode }) {
   return (
-    <div className="flex items-center justify-between gap-4">
-      <div className="flex min-w-0 items-center gap-2">
-        {icon && <span className="grid size-6 shrink-0 place-items-center rounded-md bg-muted/60 text-muted-foreground [&_svg]:size-3.5">{icon}</span>}
-        <span className="flex min-w-0 flex-col">
+    <div className="flex flex-col gap-3 py-3.5">
+      <div className="flex flex-col gap-2 @lg:flex-row @lg:items-center @lg:justify-between @lg:gap-6">
+        <div className="flex min-w-0 flex-col">
           <span className="text-body font-medium text-foreground">{label}</span>
           {note && <span className="text-meta text-muted-foreground">{note}</span>}
-        </span>
+        </div>
+        <div className="min-w-0 shrink-0">{children}</div>
       </div>
-      <div className="shrink-0">{children}</div>
+      {below}
     </div>
   )
 }
@@ -385,54 +370,23 @@ export function SettingsPage() {
   return (
     <Frame.Sheet headerLabel="Settings" headerNav={header}>
       <div data-page="settings" className="min-h-0 flex-1 overflow-y-auto">
-        <div className="mx-auto flex max-w-xl flex-col gap-3 p-5">
-          <div className="flex flex-col gap-5 rounded-xl border border-border/60 px-5 py-4 text-body">
-            {setter?.refused && (
-              <Alert variant="destructive">
-                <AlertDescription>{setter.refused}</AlertDescription>
-              </Alert>
-            )}
+        <div className="@container mx-auto flex max-w-2xl flex-col gap-8 px-5 py-6 text-body">
+          {setter?.refused && (
+            <Alert variant="destructive">
+              <AlertDescription>{setter.refused}</AlertDescription>
+            </Alert>
+          )}
 
-            <Section icon={<PaletteIcon aria-hidden />} title="Appearance">
-              <SettingRow label="Mode">
-                <Segmented label="Mode" value={view.mode} options={MODE_OPTIONS} onChange={(next) => save({ mode: next })} />
-              </SettingRow>
+          <Section title="Appearance">
+            <SettingRow label="Mode" note="Light, dark, or as the system is">
+              <Segmented label="Mode" value={view.mode} options={MODE_OPTIONS} onChange={(next) => save({ mode: next })} />
+            </SettingRow>
 
-              <div className="@container flex flex-col gap-2">
-                <span className="text-body font-medium text-foreground">Theme</span>
-                <div role="radiogroup" aria-label="Theme" className="grid grid-cols-2 gap-1.5 @md:grid-cols-4">
-                  {themeOptions.map((option) => {
-                    const selected = activeName === option.id
-
-                    return (
-                      <button
-                        key={option.id}
-                        type="button"
-                        role="radio"
-                        aria-checked={selected}
-                        data-theme={option.id}
-                        style={varsOf(option.theme)}
-                        onClick={option.onClick}
-                        className={cn(
-                          dark ? "dark" : "light",
-                          "flex cursor-pointer items-center gap-2 rounded-md border bg-background px-2.5 py-2 text-left text-foreground transition-[border-color,box-shadow] outline-none hover:border-foreground/30 focus-visible:ring-2 focus-visible:ring-ring",
-                          selected && "border-primary ring-1 ring-primary"
-                        )}
-                      >
-                        <span className="flex shrink-0 -space-x-1" aria-hidden>
-                          <span className="size-3 rounded-full border border-background bg-muted" />
-                          <span
-                            className={cn("size-3 rounded-full border border-background", option.id === "absolutely" ? "bg-ring" : "bg-primary")}
-                            style={option.id === "dynamic" && !selected ? { backgroundImage: `conic-gradient(${HUE_STOPS})` } : undefined}
-                          />
-                        </span>
-                        <span className="min-w-0 text-meta leading-tight font-medium break-words">{option.label}</span>
-                      </button>
-                    )
-                  })}
-                </div>
-
-                {activeName === "dynamic" && (
+            <SettingRow
+              label="Theme"
+              note="The colours of the shell and every baba"
+              below={
+                activeName === "dynamic" && (
                   <DynamicPad
                     value={activeNumbers}
                     dark={dark}
@@ -460,63 +414,83 @@ export function SettingsPage() {
                       save({ hue: theme.hue, tint: theme.tint, vivid: theme.vivid })
                     }}
                   />
-                )}
-              </div>
-            </Section>
+                )
+              }
+            >
+              <div role="radiogroup" aria-label="Theme" className="grid grid-cols-2 gap-1.5 @lg:flex @lg:flex-wrap @lg:justify-end">
+                {themeOptions.map((option) => {
+                  const selected = activeName === option.id
 
-            <div className="h-px bg-border/60" role="separator" />
-
-            <Section icon={<SlidersHorizontalIcon aria-hidden />} title="Interface">
-              <div className="flex flex-col gap-2">
-                <div className="flex items-center justify-between gap-3">
-                  <div className="flex items-center gap-2">
-                    <span className="grid size-6 shrink-0 place-items-center rounded-md bg-muted/60 text-muted-foreground">
-                      <TypeIcon className="size-3.5" aria-hidden />
-                    </span>
-                    <span className="text-body font-medium text-foreground">Text size</span>
-                  </div>
-                  <Badge variant="secondary" className="font-mono tabular-nums">
-                    {Math.round(activeScale * 100)}%
-                  </Badge>
-                </div>
-                <div className="flex items-center gap-3 pl-8">
-                  <span className="text-meta text-muted-foreground select-none" aria-hidden>
-                    A
-                  </span>
-                  <Slider
-                    aria-label="Text size"
-                    min={0}
-                    max={Math.max(0, scales.length - 1)}
-                    step={1}
-                    value={[scaleIndex]}
-                    onValueChange={([index]) => {
-                      const next = scales[index ?? 0] ?? view.scale
-
-                      setScaleDraft(next)
-                      preview({ scale: next })
-                    }}
-                    onValueCommit={([index]) => {
-                      const next = scales[index ?? 0] ?? view.scale
-
-                      setScaleDraft(undefined)
-                      save({ scale: next })
-                    }}
-                  />
-                  <span className="text-title leading-none text-muted-foreground select-none" aria-hidden>
-                    A
-                  </span>
-                </div>
+                  return (
+                    <button
+                      key={option.id}
+                      type="button"
+                      role="radio"
+                      aria-checked={selected}
+                      data-theme={option.id}
+                      style={varsOf(option.theme)}
+                      onClick={option.onClick}
+                      className={cn(
+                        dark ? "dark" : "light",
+                        "flex cursor-pointer items-center gap-2 rounded-md border bg-background px-2.5 py-2 text-left text-foreground transition-[border-color,box-shadow] outline-none hover:border-foreground/30 focus-visible:ring-2 focus-visible:ring-ring",
+                        selected && "border-primary ring-1 ring-primary"
+                      )}
+                    >
+                      <span className="flex shrink-0 -space-x-1" aria-hidden>
+                        <span className="size-3 rounded-full border border-background bg-muted" />
+                        <span
+                          className={cn("size-3 rounded-full border border-background", option.id === "absolutely" ? "bg-ring" : "bg-primary")}
+                          style={option.id === "dynamic" && !selected ? { backgroundImage: `conic-gradient(${HUE_STOPS})` } : undefined}
+                        />
+                      </span>
+                      <span className="min-w-0 text-meta leading-tight font-medium break-words">{option.label}</span>
+                    </button>
+                  )
+                })}
               </div>
 
-              <SettingRow icon={<PanelRightIcon aria-hidden />} label="Side">
-                <Segmented label="Side" value={view.side} options={SIDE_OPTIONS} onChange={(next) => save({ side: next })} />
-              </SettingRow>
+            </SettingRow>
+          </Section>
 
-              <SettingRow icon={<SparklesIcon aria-hidden />} label="Motion">
-                <Segmented label="Motion" value={view.motion} options={MOTION_OPTIONS} onChange={(next) => save({ motion: next })} />
-              </SettingRow>
-            </Section>
-          </div>
+          <Section title="Interface">
+            <SettingRow label="Text size" note={<span className="tabular-nums">{Math.round(activeScale * 100)}%</span>}>
+              <div className="flex w-full items-center gap-3 @lg:w-56">
+                <span className="text-meta text-muted-foreground select-none" aria-hidden>
+                  A
+                </span>
+                <Slider
+                  aria-label="Text size"
+                  min={0}
+                  max={Math.max(0, scales.length - 1)}
+                  step={1}
+                  value={[scaleIndex]}
+                  onValueChange={([index]) => {
+                    const next = scales[index ?? 0] ?? view.scale
+
+                    setScaleDraft(next)
+                    preview({ scale: next })
+                  }}
+                  onValueCommit={([index]) => {
+                    const next = scales[index ?? 0] ?? view.scale
+
+                    setScaleDraft(undefined)
+                    save({ scale: next })
+                  }}
+                />
+                <span className="text-title leading-none text-muted-foreground select-none" aria-hidden>
+                  A
+                </span>
+              </div>
+            </SettingRow>
+
+            <SettingRow label="Side" note="Where the rail and the sidebars dock">
+              <Segmented label="Side" value={view.side} options={SIDE_OPTIONS} onChange={(next) => save({ side: next })} />
+            </SettingRow>
+
+            <SettingRow label="Motion" note="Animations and transitions">
+              <Segmented label="Motion" value={view.motion} options={MOTION_OPTIONS} onChange={(next) => save({ motion: next })} />
+            </SettingRow>
+          </Section>
         </div>
       </div>
     </Frame.Sheet>
