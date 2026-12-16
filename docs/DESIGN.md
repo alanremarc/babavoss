@@ -135,7 +135,7 @@ root skill     `babavoss`, the package's `skill/`: its baba is the shell. Its ba
 host           What runs the root skill's baba: the session tab server and front door over `Supervisor`.
 shell          The root skill's baba as the person sees it: the eyes first on the rail, leading to the root's places
                (to the one last stood at, `/skills` at first), then every other skill's baba as a tab inside it,
-               per-tab Edit Mode (Layout X-Ray, Promptware, `story()` Checks) and toasts. It paints from the settings
+               per-tab Edit Mode (Layout X-Ray, Promptware, the baba's `story()` Tests and health Checks) and toasts. It paints from the settings
                file: first paint reads it, and every open shell repaints when it changes. Its code is in `host/shell/`
                until the next release moves it into the root skill's folder.
 discovery      Scans project skills (`.agents/skills/*/baba`, `.claude/skills/*/baba`) and machine-global
@@ -168,16 +168,23 @@ rail           A vertical strip on the side the person sets, beside each baba's 
                the same whoever opened it. `mod+k` and `mod+j` step through the open tabs. Where no tab and no place of the
                root's is shown, home, the page at `/`, says to pick a baba on the rail.
 edit mode      Per-tab shell workbench (persisted per tab in `sessionStorage`, zero iframe remount): shrinks
-               the live baba into a left preview island (UI or Promptware; X-Ray, picker, viewport presets,
-               sidebar side, color mode, zoom) beside a resizable right two-tab inspector. Promptware shows what
+               the live baba into a left preview island (UI or Promptware; viewport presets, sidebar side,
+               color mode, zoom) beside a resizable right two-tab inspector. Promptware shows what
                the baba's agent reads: it frames the root's `/skills/NAME` over the stage (on the root's own places,
                `/skills/babavoss`), on the same bridge as a tab, at a route of its own kept while Edit Mode stays on
                the tab, so zooming in it never moves the root's own route. The microscope scans the project's skills
                only, and the package's root skill where the project has no copy of it: another global skill's text
                is not found there.
-               - Overview: DOM `data-baba-layout` X-Ray tree, mounted `useInspector()` controls/metrics,
-                 live Route Map, and live handles & facts.
-               - Checks: live behavioral `story()` narrative and scenario tree from `bun test`.
+               - Overview, the baba whatever route is shown: its Routes (the open one marked, a click goes
+                 there), its Handles (every action `view()` declares, with its inputs and `agentOnly`, else
+                 those offered at `/`, titled so), its Tests (the `story()` narrative and scenario tree from
+                 `bun test`) and its Checks, its health, one line each, passed or failed with the first reason:
+                 its page builds as the shell builds it, its types check against babavoss's entries, it imports
+                 only those entries (the border), and the root's microscope finds no warning in its skill.
+                 Tests and Checks run once when Overview is first shown, and again on Run.
+               - Screen, what is open now: DOM `data-baba-layout` X-Ray tree, with the tools that act on the
+                 page beside it (X-Ray outlines, the picker, refresh, reload), mounted `useInspector()`
+                 controls/metrics, the handles offered at this route, and its live facts.
 settings       The root's second place, `/settings`, one switch away from Skills in its header. The file `~/.baba/settings.json` is the truth, shared across sessions, projects and
                worktrees: the baba mirrors it with a watcher and writes through it, keeping keys it does not know,
                and the shell reads it for first paint. Mode, Neutral/Absolutely/Ocean presets + 2D OKLCH Dynamic
@@ -251,7 +258,7 @@ wake       Every request wakes the session runtime with a strength: agent comman
        ├─ src/baba.ts                 the baba (model, actions, views)
        ├─ src/serve.ts                process entrypoint calling `serveBaba()`
        ├─ ui/index.tsx                its UI (2-layer layouts + focal `useInspector()` ports)
-       └─ spec/                       its behavioral `story()` specs (also drives Edit Mode → Checks)
+       └─ spec/                       its behavioral `story()` specs (also drives Edit Mode → Overview → Tests)
 
    ~/.baba/                           machine-local runtime state (keeps every project repo git-clean):
    ├─ settings.json                   person's settings (the root's `/settings`), and the front door's `port`

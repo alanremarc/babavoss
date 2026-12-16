@@ -1,8 +1,9 @@
 // Shell-owned per-tab Edit Mode workbench: wraps any live baba iframe in place (zero remount, zero state loss).
 // Left island: preview toolbar (UI or Promptware, the skill's text its agent reads: the root's /skills at this
-// skill; X-Ray, picker, viewport presets, sidebar side, color mode, zoom) over the live iframe.
-// Right island: two-tab inspector — Overview (DOM `data-baba-layout` X-Ray, mounted `useInspector()` ports, live route
-// map, live handles & facts) and Checks (live `story()` narrative and scenario tree).
+// skill; viewport presets, sidebar side, color mode, zoom) over the live iframe.
+// Right island: two-tab inspector — Overview, the baba whatever route is shown (its routes, declared handles, `story()`
+// tests, and health checks, from `/_/checks/NAME`), and Screen, what is open now (DOM `data-baba-layout` X-Ray, mounted
+// `useInspector()` ports, the handles offered at this route, its live facts).
 import {
   useCallback,
   useContext,
@@ -15,8 +16,7 @@ import {
   type ReactNode,
 } from "react"
 import {
-  CheckCircle2Icon,
-  CrosshairIcon,
+  AppWindowIcon,
   LayersIcon,
   MonitorIcon,
   MoonIcon,
@@ -24,8 +24,6 @@ import {
   PanelRightCloseIcon,
   PanelRightIcon,
   PanelRightOpenIcon,
-  RefreshCwIcon,
-  ScanIcon,
   SmartphoneIcon,
   SparklesIcon,
   SunIcon,
@@ -44,9 +42,8 @@ import { Sidebar } from "../../../../ui/kit/layouts/sidebar.tsx"
 import { usePref } from "../../../../ui/kit/prefs.ts"
 import { BRIDGE_VERSION, type ParentMessage } from "../../../../ui/bridge.ts"
 import { ChangesContext, useConventions } from "../../../../ui/tab.tsx"
-import type { BabaChecks } from "../../src/checks.ts"
-import { ChecksPanel } from "./edit-panels.tsx"
-import { OverviewInspector } from "./inspector-panel.tsx"
+import type { BabaReport } from "../../src/checks.ts"
+import { OverviewInspector, ScreenInspector } from "./inspector-panel.tsx"
 import {
   LEVEL_STYLE,
   deriveLayoutFormula,
@@ -60,7 +57,7 @@ import {
 
 export type PreviewOverrides = { mode?: "light" | "dark"; side?: "left" | "right" }
 
-type InspectorTab = "overview" | "checks"
+type InspectorTab = "overview" | "screen"
 /** What the stage shows: the live page, or the skill's text its agent reads. */
 type Stage = "ui" | "promptware"
 type ViewportSize = "narrow" | "medium" | "wide"
@@ -74,20 +71,23 @@ const TOOLKIT_MAX_W = 460
 const TOOLKIT_DEFAULT_W = 328
 const NARROW_BREAKPOINT = 760
 
-const checksError = (baba: string, error: string): BabaChecks => ({
-  baba,
-  status: "error",
-  ranAt: Date.now(),
-  durationMs: 0,
-  total: 0,
-  passed: 0,
-  failed: 0,
-  skipped: 0,
-  assertions: 0,
-  specFiles: [],
-  narrative: `Could not run checks for ${baba}.`,
-  suites: [],
-  error,
+const reportError = (baba: string, error: string): BabaReport => ({
+  tests: {
+    baba,
+    status: "error",
+    ranAt: Date.now(),
+    durationMs: 0,
+    total: 0,
+    passed: 0,
+    failed: 0,
+    skipped: 0,
+    assertions: 0,
+    specFiles: [],
+    narrative: `Could not run checks for ${baba}.`,
+    suites: [],
+    error,
+  },
+  health: [],
 })
 
 export function EditModeShell({
@@ -133,7 +133,7 @@ export function EditModeShell({
   const [dragWidth, setDragWidth] = useState<number>()
   const [panelTab, setPanelTab] = useState<InspectorTab>(() => {
     try {
-      return window.sessionStorage.getItem(`babavoss.editTab.${address}`) === "checks" ? "checks" : "overview"
+      return window.sessionStorage.getItem(`babavoss.editTab.${address}`) === "screen" ? "screen" : "overview"
     } catch {
       return "overview"
     }
@@ -149,8 +149,8 @@ export function EditModeShell({
   const [layoutNodes, setLayoutNodes] = useState<LayoutNode[]>([])
   const [snapshot, setSnapshot] = useState<unknown>()
   const [rootSnapshot, setRootSnapshot] = useState<unknown>()
-  const [checks, setChecks] = useState<BabaChecks>()
-  const [checksLoading, setChecksLoading] = useState(false)
+  const [report, setReport] = useState<BabaReport>()
+  const [reportLoading, setReportLoading] = useState(false)
 
   useEffect(() => {
     try {
@@ -158,7 +158,7 @@ export function EditModeShell({
     } catch {}
   }, [address, panelTab])
 
-  useEffect(() => setChecks(undefined), [baba])
+  useEffect(() => setReport(undefined), [baba])
 
   const effectiveSide = sideOverride ?? conventions.side
   const toolkitOpen = narrowPane ? narrowDrawerOpen : toolkitOpenPref !== "0"
@@ -249,30 +249,30 @@ export function EditModeShell({
     [iframeEl]
   )
 
-  const loadChecks = useCallback(
+  const loadReport = useCallback(
     async (force: boolean) => {
-      setChecksLoading(true)
+      setReportLoading(true)
       try {
         const res = await fetch(`/_/checks/${encodeURIComponent(baba)}`, {
           method: force ? "POST" : "GET",
           headers: { accept: "application/json" },
-          signal: AbortSignal.timeout(20_000),
+          signal: AbortSignal.timeout(45_000),
         })
-        const data = (await res.json()) as BabaChecks & { error?: string }
+        const data = (await res.json()) as BabaReport & { error?: string }
 
-        setChecks(res.ok ? data : checksError(baba, data.error ?? `HTTP ${res.status}`))
+        setReport(res.ok ? data : reportError(baba, data.error ?? `HTTP ${res.status}`))
       } catch (e) {
-        setChecks(checksError(baba, e instanceof Error ? e.message : String(e)))
+        setReport(reportError(baba, e instanceof Error ? e.message : String(e)))
       } finally {
-        setChecksLoading(false)
+        setReportLoading(false)
       }
     },
     [baba]
   )
 
   useEffect(() => {
-    if (editing && panelTab === "checks" && !checks && !checksLoading) void loadChecks(false)
-  }, [editing, panelTab, checks, checksLoading, loadChecks])
+    if (editing && panelTab === "overview" && !report && !reportLoading) void loadReport(false)
+  }, [editing, panelTab, report, reportLoading, loadReport])
 
   useEffect(() => {
     if (!editing) {
@@ -300,7 +300,7 @@ export function EditModeShell({
     let raf: number | undefined
     const unsub = changes.subscribe(() => {
       refreshView()
-      if (panelTab === "overview" || xray || pickMode) {
+      if (panelTab === "screen" || xray || pickMode) {
         if (raf !== undefined) cancelAnimationFrame(raf)
         raf = requestAnimationFrame(() => {
           raf = undefined
@@ -335,9 +335,11 @@ export function EditModeShell({
     () => [...layoutNodes.map((n) => ({ name: n.name, rect: n.rect })), ...portWidgets.map((w) => ({ name: w.name, rect: w.rect }))],
     [layoutNodes, portWidgets]
   )
-  const declaredRoutes = status?.state === "ready" ? (status as SupervisedStatus & { routes?: string[] }).routes : undefined
+  const declaredRoutes = status?.state === "ready" ? status.routes : undefined
+  const declaredActions = status?.state === "ready" ? status.actions : undefined
   const routeMap = useMemo(() => extractRouteMap(rootSnapshot ?? snapshot, declaredRoutes), [declaredRoutes, rootSnapshot, snapshot])
   const targetHandles = useMemo(() => extractHandles(snapshot), [snapshot])
+  const rootHandles = useMemo(() => extractHandles(rootSnapshot), [rootSnapshot])
   const targetFacts = useMemo(() => stripHandles(snapshot), [snapshot])
   const presetPx = VIEWPORT_WIDTH_PX[viewport]
   const scaledOuterWidth = presetPx !== undefined ? Math.round(presetPx * zoom) : undefined
@@ -367,33 +369,6 @@ export function EditModeShell({
           value={stage}
           set={setStage}
         />
-        {stage === "ui" && (
-          <div className="flex items-center gap-0.5">
-            <Button
-              variant={xray ? "secondary" : "ghost"}
-              size="icon-sm"
-              tip={xray ? "Hide X-Ray layout outlines" : "Show X-Ray layout outlines"}
-              aria-pressed={xray}
-              onClick={() => setXray((was) => !was)}
-            >
-              <ScanIcon />
-            </Button>
-            <Button
-              variant={pickMode ? "secondary" : "ghost"}
-              size="icon-sm"
-              tip={pickMode ? "Cancel picker (Esc)" : "Pick layout or widget on live baba"}
-              aria-pressed={pickMode}
-              onClick={() => setPickMode((was) => !was)}
-            >
-              <CrosshairIcon />
-            </Button>
-            {onReload && (
-              <Button variant="ghost" size="icon-sm" tip="Reload live baba" onClick={onReload}>
-                <RefreshCwIcon />
-              </Button>
-            )}
-          </div>
-        )}
       </div>
 
       <div className="flex flex-wrap items-center gap-1.5">
@@ -499,22 +474,39 @@ export function EditModeShell({
           value={panelTab}
           onChange={(next) => setPanelTab(next as InspectorTab)}
           tabs={[
-            { id: "overview", label: "Overview", icon: <LayersIcon aria-hidden />, badge: portWidgets.length || undefined },
             {
-              id: "checks",
-              label: "Checks",
-              icon: <CheckCircle2Icon aria-hidden />,
-              badge: checks && checks.total > 0 ? `${checks.passed}/${checks.total}` : undefined,
+              id: "overview",
+              label: "Overview",
+              icon: <LayersIcon aria-hidden />,
+              badge: report && report.tests.total > 0 ? `${report.tests.passed}/${report.tests.total}` : undefined,
             },
+            { id: "screen", label: "Screen", icon: <AppWindowIcon aria-hidden />, badge: portWidgets.length || undefined },
           ]}
         >
           {panelTab === "overview" && (
             <OverviewInspector
+              baba={baba}
+              route={route}
+              routeMap={routeMap}
+              declared={declaredActions}
+              rootHandles={rootHandles}
+              report={report}
+              loading={reportLoading}
+              onRun={() => void loadReport(true)}
+              onNavigate={onNavigate}
+            />
+          )}
+
+          {panelTab === "screen" && (
+            <ScreenInspector
               formula={formula}
               address={address}
               route={route}
               xray={xray}
               onToggleXray={() => setXray((was) => !was)}
+              pickMode={pickMode}
+              onTogglePick={() => setPickMode((was) => !was)}
+              onReload={onReload}
               onRefresh={() => {
                 scanLayouts()
                 postIframe({ babaBridge: BRIDGE_VERSION, kind: "inspect-request" })
@@ -522,7 +514,6 @@ export function EditModeShell({
               }}
               layoutNodes={layoutNodes}
               portWidgets={portWidgets}
-              routeMap={routeMap}
               targetHandles={targetHandles}
               targetFacts={targetFacts}
               onHover={setHighlight}
@@ -538,11 +529,8 @@ export function EditModeShell({
                   ...(value !== undefined && { value }),
                 })
               }
-              onNavigate={onNavigate}
             />
           )}
-
-          {panelTab === "checks" && <ChecksPanel baba={baba} checks={checks} loading={checksLoading} onRun={() => void loadChecks(true)} />}
         </Sidebar.Tabs>
       </div>
     </aside>

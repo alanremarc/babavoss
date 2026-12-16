@@ -1,10 +1,12 @@
 // Baba Checks runner & JUnit XML scenario tree parser: runs a baba's fast specs (`*.spec.ts`, excluding
 // `*.whole.spec.ts`) via `bun test --reporter=junit`, parses nested `<testsuite>` / `<testcase>` trees into a clean
-// behavioral scenario tree, and builds a high-level narrative of the baba's intended behavior.
+// behavioral scenario tree, and builds a high-level narrative of the baba's intended behavior. Edit Mode shows it as
+// Tests, beside the baba's health (health.ts).
 import { spawn } from "node:child_process"
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { basename, join, relative } from "node:path"
+import type { HealthCheck } from "./health.ts"
 
 export type CheckStatus = "passed" | "failed" | "skipped"
 
@@ -40,6 +42,9 @@ export type BabaChecks = {
   suites: CheckSuite[]
   error?: string
 }
+
+/** What `/_/checks/NAME` answers: the baba's fast specs, its tests, and its health beside them. */
+export type BabaReport = { tests: BabaChecks; health: HealthCheck[] }
 
 const decodeXml = (raw: string): string =>
   raw

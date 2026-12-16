@@ -9,6 +9,7 @@ import { spawn, type ChildProcess } from "node:child_process"
 import { setTimeout as sleep } from "node:timers/promises"
 import type { ResolvedBaba } from "./manifest.ts"
 import { BodyTooLargeError, readBody } from "../../core/baba/http.ts"
+import type { DeclaredAction } from "../../core/baba/authoring.ts"
 import type { Cause, Noticed } from "../../core/baba/run.ts"
 import { EVENTS_PATH, HANDSHAKE_VERSION, HEALTH_PATH, RAW_HEADER, type BabaHandshake } from "../../core/baba/serve.ts"
 import type { Args, View } from "../../core/baba/view.ts"
@@ -26,7 +27,17 @@ const SSE_MAX_RECONNECTS = 5
 export type SupervisedStatus =
   | { state: "stopped" }
   | { state: "starting" }
-  | { state: "ready"; url: string; token: string; pid: number; description: string; capabilities: string[]; working: boolean; routes?: string[] }
+  | {
+      state: "ready"
+      url: string
+      token: string
+      pid: number
+      description: string
+      capabilities: string[]
+      working: boolean
+      routes?: string[]
+      actions?: DeclaredAction[]
+    }
   | { state: "broken"; error: string; stderr: string; exitCode?: number | null }
 
 export type SupervisorEvent =
@@ -488,13 +499,16 @@ export function createSupervisor(options: SupervisorOptions) {
 
       if (!health.ok) return failHandshake(`health check returned HTTP ${health.status}`)
 
-      const body = (await health.json()) as { ok?: unknown; baba?: unknown; token?: unknown; working?: unknown; routes?: unknown }
+      const body = (await health.json()) as { ok?: unknown; baba?: unknown; token?: unknown; working?: unknown; routes?: unknown; actions?: unknown }
 
       if (body.ok !== true || body.baba !== HANDSHAKE_VERSION || body.token !== token) {
         return failHandshake("health check payload failed handshake verification")
       }
 
       const routes = Array.isArray(body.routes) ? body.routes.filter((x): x is string => typeof x === "string") : undefined
+      const actions = Array.isArray(body.actions)
+        ? body.actions.filter((x): x is DeclaredAction => !!x && typeof x === "object" && typeof (x as { name?: unknown }).name === "string")
+        : undefined
       const ready: SupervisedStatus = {
         state: "ready",
         url: handshake.url,
@@ -504,6 +518,7 @@ export function createSupervisor(options: SupervisorOptions) {
         capabilities: handshake.capabilities,
         working: Boolean(body.working),
         ...(routes && { routes }),
+        ...(actions && { actions }),
       }
 
       setStatus(entry, ready)

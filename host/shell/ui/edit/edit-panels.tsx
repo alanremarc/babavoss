@@ -1,5 +1,5 @@
-// Inspector sub-panels for Edit Mode: 4-tier `useInspector()` widget diagnostic cards (`InspectorCard`) and live
-// behavioral `story()` checks panel (`ChecksPanel`).
+// Inspector sub-panels for Edit Mode: 4-tier `useInspector()` widget diagnostic cards (`InspectorCard`), the baba's
+// behavioral `story()` tests (`TestsPanel`), and its health, one line a check (`HealthPanel`).
 import { CheckCircle2Icon, CircleMinusIcon, PlayIcon, RefreshCwIcon, XCircleIcon } from "lucide-react"
 import { cn } from "../../../../ui/kit/cn.ts"
 import { Badge } from "../../../../ui/kit/components/badge.tsx"
@@ -8,6 +8,7 @@ import { Switch } from "../../../../ui/kit/components/switch.tsx"
 import type { InspectorControl, InspectorRect, InspectorSnapshot, InspectorStatus } from "../../../../ui/kit/inspector.ts"
 import { Header } from "../../../../ui/kit/layouts/bars.tsx"
 import type { CheckSuite, BabaChecks } from "../../src/checks.ts"
+import type { HealthCheck } from "../../src/health.ts"
 
 const STATUS_META: Record<InspectorStatus, { dot: string; label?: string; cls?: string }> = {
   ok: { dot: "bg-success" },
@@ -210,8 +211,8 @@ function ScenarioBranch({ suites, depth = 0 }: { suites: readonly CheckSuite[]; 
   )
 }
 
-/** Live `story()` narrative summary, Run trigger, and scenario tree panel for Edit Mode's Checks tab. */
-export function ChecksPanel({
+/** Live `story()` narrative summary, Run trigger (which runs the health checks too), and scenario tree for Overview's Tests. */
+export function TestsPanel({
   baba,
   checks,
   loading,
@@ -223,7 +224,7 @@ export function ChecksPanel({
   onRun: () => void
 }) {
   return (
-    <div className="flex flex-col gap-3 p-3">
+    <div className="flex flex-col gap-3">
       <div className="flex flex-col gap-2 rounded-lg border border-border/70 bg-background/70 p-2.5">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-1.5">
@@ -262,5 +263,31 @@ export function ChecksPanel({
       </div>
       {checks && checks.suites.length > 0 && <ScenarioBranch suites={checks.suites} />}
     </div>
+  )
+}
+
+const HEALTH_LAMP: Record<HealthCheck["status"], string> = { passed: "bg-success", failed: "bg-destructive", skipped: "bg-muted-foreground/50" }
+
+/** The baba's health: one line a check, a lamp, its name and its time, and where it did not pass, why. */
+export function HealthPanel({ health, loading }: { health: readonly HealthCheck[]; loading: boolean }) {
+  if (!health.length) return <p className="text-meta text-muted-foreground">{loading ? "Checking…" : "Run to check the baba's health."}</p>
+
+  return (
+    <ul className="flex flex-col gap-1">
+      {health.map((check) => (
+        <li key={check.name} data-health={check.name} data-status={check.status} className="flex flex-col gap-0.5 py-0.5">
+          <div className="flex items-center gap-1.5 text-meta">
+            <span aria-label={check.status} className={cn("size-1.5 shrink-0 rounded-full", HEALTH_LAMP[check.status])} />
+            <span className="min-w-0 flex-1 truncate text-foreground">{check.label}</span>
+            <span className="shrink-0 font-mono text-badge text-muted-foreground/75 tabular-nums">{check.durationMs}ms</span>
+          </div>
+          {check.reason && (
+            <p className={cn("pl-3 font-mono text-badge break-words", check.status === "failed" ? "text-destructive" : "text-muted-foreground")}>
+              {check.reason}
+            </p>
+          )}
+        </li>
+      ))}
+    </ul>
   )
 }

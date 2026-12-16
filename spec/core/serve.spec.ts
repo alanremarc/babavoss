@@ -164,7 +164,7 @@ it("in dev mode tries a page that did not build again as it is asked for, though
   expect((await page()).script).toContain("fresh-one")
 }, 30_000)
 
-it("exposes declared route patterns from view() on /_/health and returns version and quiet flag on POST", async () => {
+it("exposes declared route patterns and actions from view() on /_/health and returns version and quiet flag on POST", async () => {
   const ping = action({
     name: "ping",
     description: "quiet ping",
@@ -180,7 +180,15 @@ it("exposes declared route patterns from view() on /_/health and returns version
     inputs: {},
     update: (m: { n: number }) => ({ model: { n: m.n + 1 } }),
   })
-  const pages = view([ping, bump], {
+  const note = action({
+    name: "note",
+    description: (subject: { id: string }) => `note ${subject.id}`,
+    subject: { id: "string" },
+    inputs: { by: { type: "number", optional: true } },
+    agentOnly: true,
+    update: (m: { n: number }) => ({ model: m }),
+  })
+  const pages = view([ping, bump, note], {
     "/": (m: { n: number }) => ({ title: "Demo", n: m.n, ping: ping.bind({}), bump: bump.bind({}) }),
     "/items/:id": (m: { n: number }, { id }) => ({ title: id, n: m.n }),
   })
@@ -201,9 +209,14 @@ it("exposes declared route patterns from view() on /_/health and returns version
 
   served.push(one)
 
-  const health = (await (await fetch(`${one.url}/_/health`, { headers: { accept: "application/json" } })).json()) as { routes?: string[] }
+  const health = (await (await fetch(`${one.url}/_/health`, { headers: { accept: "application/json" } })).json()) as { routes?: string[]; actions?: unknown }
 
   expect(health.routes).toEqual(["/", "/items/:id"])
+  expect(health.actions).toEqual([
+    { name: "ping", description: "quiet ping", inputs: {} },
+    { name: "bump", description: "bump", inputs: {} },
+    { name: "note", inputs: { by: { type: "number", optional: true } }, agentOnly: true },
+  ])
 
   const quietRes = (await (
     await fetch(`${one.url}/`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ handle: "ping", args: {} }) })

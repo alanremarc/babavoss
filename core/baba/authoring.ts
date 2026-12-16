@@ -22,7 +22,9 @@ type Value<I extends Declared> = I extends { readonly choices: readonly (infer C
   ? C
   : { string: string; number: number; boolean: boolean }[I extends Type ? I : I extends { readonly type: infer T extends Type } ? T : never]
 
-type Action<M, C> = { name: string; quiet?: boolean; update(model: M, call: Call): Update<M, C> }
+/** An action as its baba declares it, bound or not: what Edit Mode lists as the baba's handles. */
+export type DeclaredAction = { name: string; description?: string; inputs: Schema; agentOnly?: true }
+type Action<M, C> = DeclaredAction & { quiet?: boolean; update(model: M, call: Call): Update<M, C> }
 
 /**
  * Define the contract and pure transition once, then bind `subject` wherever the action is offered: the agent and the
@@ -52,6 +54,9 @@ export function action<M, const S extends Schema, const I extends Record<string,
 
   return {
     name: definition.name,
+    ...(typeof definition.description === "string" && { description: definition.description }),
+    inputs: definition.inputs as Schema,
+    ...(definition.agentOnly && { agentOnly: true as const }),
     quiet: definition.quiet ?? false,
     bind: (subject: Inputs<S>): Handle => ({
       ...handle(
@@ -83,11 +88,17 @@ export function view<M, C>(actions: readonly Action<M, C>[], routes: Routes<M>) 
 
       return at && at.project(model, at.params)
     },
-    { routes: Object.keys(routes) }
+    {
+      routes: Object.keys(routes),
+      actions: actions.map(({ name, description, inputs, agentOnly }): DeclaredAction => ({ name, ...(description && { description }), inputs, ...(agentOnly && { agentOnly }) })),
+    }
   )
 
   return {
-    /** The view at a path, the same for every reader. Carries `routes` (the declared route patterns) for Edit Mode Route Map. */
+    /**
+     * The view at a path, the same for every reader. Carries `routes` (the declared route patterns) and `actions` (each
+     * declared, with its inputs) for Edit Mode.
+     */
     view: viewFn,
     update: (model: M, call: Call): Update<M, C> => {
       const a = named.get(call.handle)

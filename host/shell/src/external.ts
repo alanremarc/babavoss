@@ -9,7 +9,8 @@ import { settingsFile, watchSettings } from "../../../core/settings.ts"
 import { loadProject, OWN_SKILL, type ResolvedBaba } from "../../runtime/manifest.ts"
 import type { DoorProxy } from "../../runtime/door.ts"
 import { createSupervisor, type SupervisorEvent } from "../../runtime/supervisor.ts"
-import { runBabaChecks, type BabaChecks } from "./checks.ts"
+import { runBabaChecks, type BabaReport } from "./checks.ts"
+import { runHealth } from "./health.ts"
 import { withSettings } from "./hosting.ts"
 import { addressed, addressOf, whole } from "./shell.ts"
 
@@ -91,7 +92,7 @@ export function createExternalBridge(options: ExternalBridgeOptions): {
   const lastBumpedVersion = new Map<string, number>()
   const pushers = new Map<string, Set<(event: { kind: "sync"; quiet?: true }) => void>>()
   const emitters = new Set<(event: string, data: unknown) => void>()
-  const checksCache = new Map<string, BabaChecks>()
+  const checksCache = new Map<string, BabaReport>()
   let lastSyncedBaba: string | undefined
   let changedCode: string | undefined
 
@@ -370,7 +371,15 @@ export function createExternalBridge(options: ExternalBridgeOptions): {
           return true
         }
 
-        const result = await runBabaChecks(dir, name)
+        const readSkill = async () => {
+          if (!supervisor.has(OWN_SKILL)) return undefined
+
+          const at = await supervisor.read(OWN_SKILL, `/skills/${name}`, "person", true)
+
+          return at.ok ? at.view : undefined
+        }
+        const [tests, health] = await Promise.all([runBabaChecks(dir, name), runHealth(dir, readSkill)])
+        const result = { tests, health }
 
         checksCache.set(name, result)
         sendJson(res, 200, result)

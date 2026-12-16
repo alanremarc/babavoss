@@ -377,6 +377,7 @@ export async function serveBaba<M, E extends { kind: string }, C>(
 
       const rawRoutes = "routes" in baba.view ? (baba.view as unknown as { routes?: unknown }).routes : undefined
       const declaredRoutes = Array.isArray(rawRoutes) ? rawRoutes.filter((r): r is string => typeof r === "string") : undefined
+      const declaredActions = "actions" in baba.view ? (baba.view as unknown as { actions?: unknown }).actions : undefined
 
       return sendJson(res, 200, {
         ok: true,
@@ -386,6 +387,7 @@ export async function serveBaba<M, E extends { kind: string }, C>(
         version: running.version(),
         working: isWorking(),
         ...(declaredRoutes && { routes: declaredRoutes }),
+        ...(Array.isArray(declaredActions) && { actions: declaredActions }),
       })
     }
 
