@@ -19,7 +19,6 @@ import { dirname, join, resolve, sep } from "node:path"
 import { modelPorts, stateDir } from "./state/state.ts"
 import { run } from "../../core/baba/run.ts"
 import type { RootDefinition } from "./root.ts"
-import { agentNameOf } from "../../core/session.ts"
 import { door, type DoorProxy } from "./door.ts"
 import { DENIED_EXIT, Denied, lastPort, ownService } from "./service.ts"
 import { strengthsOf, wakeful, type Strength } from "./wake.ts"
@@ -52,8 +51,8 @@ export type RuntimeOptions = {
   successor?: () => void
   /** Optional supervisor proxy for process-isolated babas. */
   proxy?: DoorProxy
-  /** The session's name as it is said, where it has one (state/names.ts); else the first it is offered. */
-  agent?: string
+  /** The session's name as it is said, where it has one (state/names.ts): what its page is called. */
+  name?: string
 }
 export const CLOSE_MS = 8000
 /** How often the runtime looks whether its code changed on disk in dev mode (normal mode uses LOOK_NORMAL_MS). */
@@ -342,7 +341,7 @@ export async function startRuntime(
     root: root.name,
     version,
     session,
-    agent: options.agent ?? agentNameOf(session),
+    name: options.name,
   }
 
   const entrance = door(running, {

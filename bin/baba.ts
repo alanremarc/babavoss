@@ -9,8 +9,6 @@ import { basename, dirname, join, relative, resolve } from "node:path"
 import { BABA_GUIDE, address, bv, isAddress, resolveSessionId } from "../host/runtime/bv/bv.ts"
 import { OWN_SKILL } from "../host/runtime/places.ts"
 import { NAME, RESERVED } from "../host/runtime/provision.ts"
-import { saidName } from "../core/session.ts"
-import { sessionName } from "../host/runtime/state/names.ts"
 import { REPOSITORY, VERSION } from "../host/runtime/update.ts"
 
 const BOARD_VERBS = new Set(["wait", "sleep", "close", "restart", "follow"])
@@ -384,7 +382,6 @@ try {
       ? [...sessionFlags, "/", "open_path", `path=${resolve(process.cwd(), expanded)}`]
       : [...sessionFlags, "/", "open", `name=${target}`]
 
-    console.log(`agent: ${saidName(sessionName(activeSession))}`)
     process.exitCode = await bv(boardArgs, "baba", cmd)
   } else if (command === "start") {
     const activeSession = resolveStartSession(explicitSession)

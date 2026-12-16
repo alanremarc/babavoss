@@ -7,7 +7,6 @@ import { join } from "node:path"
 import { setTimeout as sleep } from "node:timers/promises"
 import { afterEach, describe, expect, it } from "bun:test"
 import { defineRoot } from "../../../host/runtime/root.ts"
-import { agentNameOf } from "../../../core/session.ts"
 import { changedFile, devMode, loaded, startRuntime, rootVersion, type RuntimeOptions } from "../../../host/runtime/runtime.ts"
 import { admitted, foreign } from "../../../host/runtime/door.ts"
 import { BOOT_ID, island } from "../../../host/runtime/boot.ts"
@@ -144,7 +143,7 @@ describe("the door", () => {
 
     expect([page.status, page.headers.get("content-type"), page.headers.get("set-cookie"), page.headers.get(SERVICE_HEADER)]).toEqual([200, "text/html", null, null])
     expect(text).toContain(
-      `<meta name="babavoss:root" content="p"><meta name="babavoss:version" content="1.0"><meta name="babavoss:session" content="S"><meta name="babavoss:agent" content="${agentNameOf("S")}"></head>`
+      `<meta name="babavoss:root" content="p"><meta name="babavoss:version" content="1.0"><meta name="babavoss:session" content="S"></head>`
     )
     expect([text.includes(endpoint.token), text.includes("%TOKEN%"), text.includes(BOOT_ID)]).toEqual([false, true, true])
     expect(text).not.toContain("babavoss:update")

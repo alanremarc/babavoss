@@ -1,5 +1,5 @@
 // The harness conversation: one identity for state, runtime, page, directory and present, plus the Northern names a
-// session is offered, so each is told apart by a person in the browser, in its address and in the agent's chat.
+// session is offered: the name of its page, so the person tells it apart in the browser and in the agent's chat.
 export type Session = { harness: string; id: string; cwd: string }
 
 /** The front door's own paths below its address: what begins so is never a session's name (host/runtime/front.ts). */
@@ -55,14 +55,9 @@ const northern = (key: string): [string, string] => [
   EPITHET[hash32(`${key}:north`, 374761393) % EPITHET.length]!,
 ]
 
-/** Deterministic two-word Northern name for a session id (e.g. `"Katla Frostveil"`): the first a session is offered. */
-export function agentNameOf(sessionId: string): string {
-  return northern(sessionId.trim() || "session").join(" ")
-}
-
 /**
  * The `attempt`-th name a session is offered, as it stands in an address (e.g. `katla-frostveil`): the first is
- * `agentNameOf`'s, each later one another Northern name, for where an earlier one is another session's (state/names.ts).
+ * a deterministic two-word Northern name, each later one another, for where an earlier one is another session's (state/names.ts).
  */
 export function offeredName(sessionId: string, attempt = 0): string {
   const key = sessionId.trim() || "session"

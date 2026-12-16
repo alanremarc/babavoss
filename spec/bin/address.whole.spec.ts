@@ -140,7 +140,7 @@ test("an agent with a baba's address reads and acts on it from anywhere, and the
     }
 
     // A session's name given as its id is refused with the id, and starts no session.
-    const name = /^agent: (.+)$/m.exec(opened.out)![1]!.toLowerCase().replace(" ", "-")
+    const name = /^page: \S+  (.+), a new address$/m.exec(opened.out)![1]!.toLowerCase().replace(" ", "-")
     const named = baba(["--session", name, "/"])
 
     expect(named.status).toBe(2)

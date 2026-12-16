@@ -29,7 +29,7 @@
 
       baba open <name-or-path>
 
-  The first call starts the per-session host runtime (all state lives under `~/.baba/{settings.json, sessions/<id>/, projects/<hash>/prefs.json}`, keeping repos git-clean) and prints `agent: <Name>` and `page: http://127.0.0.1:<session-port>/`. Share the printed address with the person: every session has a port of its own for its life, `http://127.0.0.1:8677/` lists them (8677 unless taken or set otherwise), and opening a sleeping session's address wakes it. If the person wants that address up from login on, `baba service` installs it as a user service.
+  The first call starts the per-session host runtime (all state lives under `~/.baba/{settings.json, sessions/<id>/, projects/<hash>/prefs.json}`, keeping repos git-clean) and prints `page: http://127.0.0.1:<session-port>/  <Name>`: the page's address and its name, which its browser tab shows. Share both with the person: every session has a port of its own for its life, `http://127.0.0.1:8677/` lists them (8677 unless taken or set otherwise), and opening a sleeping session's address wakes it. If the person wants that address up from login on, `baba service` installs it as a user service.
 - Read `/` or `/NAME` (including sub-routes) to pull views and per-route net diffs. Unlocked calls (`baba /NAME ACTION k=v`) succeed immediately and prepend recent person/baba diffs; optional `--gen N` guards destructive or overwrite writes against stale state.
 - Scaffold a new UI-capable skill with `baba new <name>` (or `--global`). A skill's baba imports the SDK through clean package entries: `babavoss/core`, `babavoss/ui`, and `babavoss/styles.css`.
 

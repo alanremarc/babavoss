@@ -4,7 +4,9 @@ Release notes for `babavoss`, newest first. Pre-v1 releases are tagged `vX.Y.Z` 
 
 ## 0.90.2
 
-**The microscope sets home skills apart.**
+**The microscope sets home skills apart, and a session's name is the name of its page.** Breaking: `baba` prints no `agent:` line, and `babavoss/core` no longer exports `agentNameOf`.
+
+- **A session's name goes with its page:** `baba open` no longer prints `agent: <Name>`, which read as the agent's own name; the name is the session's, what its browser tab is called, and is now said beside the address, by every `baba open`: `page: http://127.0.0.1:8680/  Katla Frostveil, a new address`. `/` no longer carries `agent:`, and the page's head says `babavoss:name`. The footer and tab title show the name the session took, never the first one it was offered where another session had that one.
 
 - **Skills from home stand apart at `/skills`:** since 0.90.1 the microscope reads the person's home skill folders, so every skill installed there (an OS's or a tool's own) was listed among the project's. They now sit in a group of their own, **From home**, folded below the project's skills; each skill's view says `home`.
 

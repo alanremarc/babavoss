@@ -132,13 +132,15 @@ export default baba<Model, { kind: "none" }, never>({
     })
 
     expect(conflict.status).toBe(2)
-    expect(conflict.stdout).not.toContain("agent:")
+    expect(conflict.stdout).not.toContain("page:")
     expect(conflict.stderr).toContain("CLAUDE_CODE_SESSION_ID and CODEX_THREAD_ID")
 
     const opened = babaCmd(["--session", "skill-native-sess", "open", "brief-board"])
 
     expect(opened.status, opened.stderr).toBe(0)
-    expect(opened.stdout).toMatch(/^agent: [A-Z][a-z]+ [A-Z][a-z]+$/m)
+    // The session's name goes on the page line, what the page is called in its browser tab; no line names an agent.
+    expect(opened.stdout).toMatch(/^page: http:\/\/\S+  [A-Z][a-z]+ [A-Z][a-z]+, a new address$/m)
+    expect(opened.stdout).not.toContain("agent:")
     const pageMatch = /page: (http:\/\/\S+)/.exec(opened.stdout)
 
     expect(pageMatch).not.toBeNull()
@@ -157,6 +159,8 @@ export default baba<Model, { kind: "none" }, never>({
     const reopened = babaCmd(["open", "brief-board"])
 
     expect(reopened.status, reopened.stderr).toBe(0)
+    // An open always names the page and its session's name, so the agent can say it again however long ago it first did.
+    expect(reopened.stdout).toMatch(/^page: http:\/\/\S+  [A-Z][a-z]+ [A-Z][a-z]+/m)
     const rootJson = (await (await fetch(new URL("/", page), { headers: { accept: "application/json" } })).json()) as { tabs: { surface: string }[] }
 
     expect(rootJson.tabs.filter((t) => t.surface === "brief-board")).toHaveLength(1)
