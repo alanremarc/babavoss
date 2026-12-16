@@ -87,7 +87,7 @@ async function create(args: string[]) {
 
 /**
  * Skills `baba skill` installed before that it installs no more, each told by its SKILL.md's name and its own words:
- * baba and tribe, this skill's former names. Another skill in that place, somebody's own, is kept.
+ * baba, this skill's name up to 0.88, and tribe, a name it had on the way. Another skill in that place, somebody's own, is kept.
  */
 const FORMER_SKILLS = [
   { name: "baba", ours: /Baba Voss/ },

@@ -52,7 +52,7 @@ spec/babas.spec.ts                runs .agents/skills/*/baba fast specs that liv
 spec/border.spec.ts               enforces that a skill's baba imports only babavoss's exported SDK entries
 docs/DESIGN.md                    the design
 site/                             babavoss.org static site (index.html, llms.txt)
-.agents/skills/                   dev symlinks in this repo: baba -> ../../skill, and explorer, imagine, review, verification -> ../../skills/NAME
+.agents/skills/                   dev symlinks in this repo: babavoss -> ../../skill, and explorer, imagine, review, verification -> ../../skills/NAME
 .claude/skills/                   Claude Code symlinks mirroring .agents/skills/
 .codex/config.toml                shell sandbox with loopback open so CLI commands reach the local runtime
 ```
