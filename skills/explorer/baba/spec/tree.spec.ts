@@ -89,7 +89,7 @@ test("a file opened on the person's pane says its change and the pieces kept on 
   await agent.call("/", "keep", { path: "src/core/clock.ts", lines: "5-7", why: "clock returns the start" })
   await agent.call("/", "open", { path: "src/core/clock.ts" })
 
-  expect(person.sees("/")).toMatchObject({ tabs: [{ at: "/open/src/core/clock.ts", path: "src/core/clock.ts", pinned: false, active: true }] })
+  expect(person.sees("/")).toMatchObject({ tabs: [{ at: "/open/src/core/clock.ts", path: "src/core/clock.ts", pinned: false }], pointed: { path: "src/core/clock.ts", n: 1 } })
   expect(person.sees("/open/src/core/clock.ts")).toMatchObject({
     path: "src/core/clock.ts",
     change: { status: "modified", plus: 1, minus: 1, at: "/maps/branch/src/core/clock.ts" },
@@ -140,10 +140,10 @@ test("the tree unfolds lazily, hides dotfiles until asked, finds files by name, 
   await agent.call("/", "open", { path: "src/core/run.ts" })
   await agent.call("/", "open", { path: "src/core/clock.ts" })
   await person.call("/", "pin", { path: "docs/notes.md" })
-  expect(person.sees("/")).toMatchObject({ tabs: [{ path: "src/core/clock.ts", pinned: false }, { path: "docs/notes.md", pinned: true, active: true }] })
+  expect(person.sees("/")).toMatchObject({ tabs: [{ path: "src/core/clock.ts", pinned: false }, { path: "docs/notes.md", pinned: true }] })
 
   await person.call("/", "close", { path: "docs/notes.md" })
-  expect(person.sees("/")).toMatchObject({ tabs: [{ path: "src/core/clock.ts", active: true }] })
+  expect(person.sees("/")).toMatchObject({ tabs: [{ path: "src/core/clock.ts" }] })
 
   await person.call("/", "fold", { path: "" })
   expect((person.sees("/~tree") as unknown as Tree).expanded).toEqual([""])
@@ -207,4 +207,22 @@ test("a symlink that leaves the project is outside it: nothing through it opens,
 
   await agent.call("/", "open", { path: "docs/core/clock.ts" })
   expect(agent.sees("/open/docs/core/clock.ts")).toMatchObject({ path: "docs/core/clock.ts" })
+})
+
+test("only the agent points the person's pages at a file: what the person opens in one browser tab moves no other", async () => {
+  const { agent, person } = await explorer()
+
+  await person.call("/", "open", { path: "src/core/run.ts" })
+  expect(person.sees("/")).toMatchObject({ tabs: [{ path: "src/core/run.ts" }] })
+  expect(person.sees("/")).not.toHaveProperty("pointed")
+
+  await agent.call("/", "open", { path: "src/core/clock.ts" })
+  expect(person.sees("/")).toMatchObject({ pointed: { at: "/open/src/core/clock.ts", path: "src/core/clock.ts", n: 1 } })
+
+  await person.call("/", "pin", { path: "docs/notes.md" })
+  await person.call("/", "close", { path: "src/core/clock.ts" })
+  expect(person.sees("/")).toMatchObject({ pointed: { path: "src/core/clock.ts", n: 1 } })
+
+  await agent.call("/", "open", { path: "src/core/clock.ts" })
+  expect(person.sees("/")).toMatchObject({ pointed: { path: "src/core/clock.ts", n: 2 } })
 })

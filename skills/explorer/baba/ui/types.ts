@@ -24,6 +24,7 @@ export type Overview = {
   found?: { query: string; hits: string[]; more: number; capped: boolean }
   reached?: Reached
   tabs: TabView[]
+  pointed?: { at: string; path: string; n: number }
   project: string
 }
 

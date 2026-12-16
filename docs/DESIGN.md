@@ -102,7 +102,10 @@ ui         A baba's own page, built with the kit's 2-layer layouts, mounted in a
            it reads only views (`useLive`), and keeps no state of its own that the agent should also know; it calls
            only a handle the view offers at that path, drawn through `useHandle`, a headless control present only
            while the view offers it; and it takes its types from the view (`Pages<typeof routes>`, exported by the
-           baba's `src/`), never declared again. What the page leaves undrawn is the agent's superset.
+           baba's `src/`), never declared again. What the page leaves undrawn is the agent's superset. It writes
+           only from the person's own input: a page that loads, idles or hears a change never calls. What one
+           browser tab shows, its route, is its own; it moves when the person moves it or the agent points there,
+           so two tabs on one baba never pull each other.
 ```
 
 ### The host

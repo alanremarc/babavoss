@@ -1,7 +1,8 @@
 // Explorer's page. The route is the magnification: `/` the tree and what stands over it, `/open/PATH` one file,
 // `/journal` and `/journal/N` the questions asked and one of them, `/strokes` and `/strokes/N` the plans, `/maps/...` a
 // change as a story. The tree is always beside the page (the map brings its own story instead), its rows carrying the
-// three quiet marks; crumbs back out. When the agent opens a file on the person's pane, the page follows it there.
+// three quiet marks; crumbs back out. When the agent opens a file on the person's pane, the page follows it there;
+// the file a browser tab shows is its route, its own.
 import { useEffect, useRef, type ReactNode } from "react"
 import { Content, Frame, Header } from "babavoss/ui"
 import { useConventions, useLive, useTab } from "babavoss/ui"
@@ -31,26 +32,19 @@ export default function ExplorerPage() {
   const { view: tree } = useLive<Tree>("/~tree")
   const input = useRef<HTMLInputElement>(null)
   const parts = route.split("/").filter(Boolean)
-  const active = view?.tabs.find((tab) => tab.active)?.path ?? null
-  const followed = useRef<string | null | undefined>(undefined)
+  const pointed = view?.pointed
+  const seen = useRef<number | undefined>(undefined)
 
   const opened = parts[0] === "open" ? atLine(decoded(parts.slice(1))) : undefined
   const shown = opened?.path
 
-  // The page follows a file the agent opens on the person's pane; the file already open when the page loads stays where the route says.
+  // The page follows the agent alone: each time it points at a file, the count grows. What the person opens in another
+  // browser tab moves only that tab, and a page that loads or hears a change writes nothing.
   useEffect(() => {
     if (!view) return
-    if (followed.current !== undefined && active && active !== followed.current && active !== shown) navigate(`/open/${active}`)
-    followed.current = active
-  }, [view, active, shown, navigate])
-  // A file reached by its address (a piece, a link, a pointer) takes a tab, as one opened from the tree does.
-  const tabbed = useRef("")
-
-  useEffect(() => {
-    if (!view || !shown || tabbed.current === shown || view.tabs.some((tab) => tab.path === shown)) return
-    tabbed.current = shown
-    void call("/", "open", { path: shown }, { quiet: true })
-  }, [view, shown, call])
+    if (seen.current !== undefined && pointed && pointed.n !== seen.current && pointed.path !== shown) navigate(`/open/${pointed.path}`)
+    seen.current = pointed?.n ?? 0
+  }, [view, pointed, shown, navigate])
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "p") {
@@ -74,10 +68,12 @@ export default function ExplorerPage() {
     navigate(`/open/${path}`)
   }
   const fold = (path: string) => void call("/", "fold", { path })
+  // A file reached by its address (a piece, a link, a pointer) shows as this tab's own until the person opens it.
+  const tabs = shown && !view.tabs.some((tab) => tab.path === shown) ? [...view.tabs, { at: `/open/${shown}`, path: shown, pinned: false }] : view.tabs
   const close = (path: string) => {
-    const rest = view.tabs.filter((tab) => tab.path !== path)
+    const rest = tabs.filter((tab) => tab.path !== path)
 
-    void call("/", "close", { path })
+    if (view.tabs.some((tab) => tab.path === path)) void call("/", "close", { path })
     if (parts[0] === "open" && decoded(parts.slice(1)) === path) navigate(rest.length ? `/open/${rest.at(-1)!.path}` : "/")
   }
   const crumbs: { label: string; to: string }[] = [{ label: "Explorer", to: "/" }]
@@ -86,7 +82,7 @@ export default function ExplorerPage() {
 
   if (opened) {
     title = <Header.Title meta={opened.path.split("/").slice(0, -1).join("/") || undefined}>{opened.path.split("/").pop()}</Header.Title>
-    body = <Reader path={opened.path} line={opened.line} tabs={view.tabs} onOpen={(path) => open(path)} onPin={(path) => open(path, true)} onClose={close} />
+    body = <Reader path={opened.path} line={opened.line} tabs={tabs} onOpen={(path) => open(path)} onPin={(path) => open(path, true)} onClose={close} />
   } else if (parts[0] === "journal") {
     if (parts[1]) {
       crumbs.push({ label: "Journal", to: "/journal" })
@@ -125,7 +121,7 @@ export default function ExplorerPage() {
         <TreeSidebar
           tree={tree}
           search={view.found}
-          active={opened?.path ?? active}
+          active={shown ?? null}
           inputRef={input}
           onFold={fold}
           onOpen={open}

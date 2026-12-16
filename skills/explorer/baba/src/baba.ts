@@ -18,7 +18,8 @@ type Slot = { name: string; asked: string; t: number }
 export type Model = {
   expanded: string[]
   tabs: Tab[]
-  active: string | null
+  /** The file the agent last opened on the person's pane, and how many times it has pointed: a page follows the count, never the person's other tab. */
+  pointed: { path: string; n: number }
   hidden: boolean
   query: string
   /** The memory as last read from the store, with this session's own writes on top until the store has them. */
@@ -194,7 +195,9 @@ export function createExplorer(options: { project?: string; store?: Store; disk?
     const file = io.readFile(abs(rel))
     const said = file.kind === "text" ? `${file.languageLabel}, ${plural(file.lines, "line")}` : file.kind
 
-    return traced({ ...m, expanded, tabs, active: rel }, call, "open", rel, `opened on the person's pane: ${said}`)
+    const pointed = isPerson(call.actor) ? m.pointed : { path: rel, n: m.pointed.n + 1 }
+
+    return traced({ ...m, expanded, tabs, pointed }, call, "open", rel, `opened on the person's pane: ${said}`)
   }
 
   const explore = action({
@@ -453,7 +456,7 @@ export function createExplorer(options: { project?: string; store?: Store; disk?
 
       const tabs = m.tabs.filter((_, at) => at !== i)
 
-      return { model: { ...m, tabs, active: m.active === rel ? (tabs[i]?.path ?? tabs[i - 1]?.path ?? null) : m.active } }
+      return { model: { ...m, tabs } }
     },
   })
 
@@ -543,7 +546,8 @@ export function createExplorer(options: { project?: string; store?: Store; disk?
         change: it ? { at: `/maps/${STANDING}`, said: oneLine(it) } : "the standing map is being read",
         ...(found && { found: { query: found.query, hits: found.hits.slice(0, HITS).map((hit) => (hit.kind === "dir" ? `${hit.relPath}/` : hit.relPath)), more: Math.max(0, found.hits.length - HITS), capped: found.capped } }),
         ...(m.reached && it && { reached: reachOf(it, m.reached) }),
-        tabs: m.tabs.map((tab) => ({ at: routeOf(tab.path), path: tab.path, pinned: tab.pinned, active: tab.path === m.active })),
+        tabs: m.tabs.map((tab) => ({ at: routeOf(tab.path), path: tab.path, pinned: tab.pinned })),
+        ...(m.pointed.path && { pointed: { at: routeOf(m.pointed.path), path: m.pointed.path, n: m.pointed.n } }),
         project: project.split("/").pop() ?? project,
         explore: explore.bind({}),
         keep: keep.bind({}),
@@ -708,7 +712,7 @@ export function createExplorer(options: { project?: string; store?: Store; disk?
   const init = (): Model => ({
     expanded: [""],
     tabs: [],
-    active: null,
+    pointed: { path: "", n: 0 },
     hidden: false,
     query: "",
     explorations: [],
@@ -732,7 +736,7 @@ export function createExplorer(options: { project?: string; store?: Store; disk?
         ...init(),
         ...(Array.isArray(was.expanded) && { expanded: was.expanded.filter((it) => typeof it === "string") }),
         ...(Array.isArray(was.tabs) && { tabs: was.tabs.filter((tab) => tab && typeof tab.path === "string") }),
-        ...(typeof was.active === "string" && { active: was.active }),
+        ...(typeof was.pointed?.path === "string" && typeof was.pointed.n === "number" && { pointed: { path: was.pointed.path, n: was.pointed.n } }),
         ...(typeof was.hidden === "boolean" && { hidden: was.hidden }),
         ...(typeof was.current === "number" && { current: was.current }),
       }

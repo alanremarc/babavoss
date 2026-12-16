@@ -7,7 +7,7 @@
 // rings and its reach through `baba`.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react"
 import { ChevronRight } from "lucide-react"
-import { Content, Frame, Header, cn } from "babavoss/ui"
+import { Button, Content, Frame, Header, cn } from "babavoss/ui"
 import { useLive, useTab } from "babavoss/ui"
 import type { Line } from "../src/git.ts"
 import { escapeHtml as escaped, highlightLines, languageOf } from "./highlight.ts"
@@ -511,23 +511,32 @@ function StoryPage({ maps, map, path }: { maps: Brief[]; map: string; path: stri
   )
 }
 
-/** A map's page, at `/maps/NAME/PATH`: a map not standing (one a link names) is read from that base, once. */
+/** A map's page, at `/maps/NAME/PATH`: a map not standing (one a link names) is read from that base when the person asks. */
 export function MapPage({ parts }: { parts: string[] }) {
   const { call } = useTab()
   const { view } = useLive<{ maps: Brief[] }>("/maps")
+  const [asked, setAsked] = useState("")
+
   const maps = (view?.maps ?? []).filter((it) => it.state === "read")
   const map = parts[0] ?? maps[0]?.name ?? ""
-  const asked = useRef("")
   const missing = !!map && !!view && !view.maps.some((it) => it.name === map)
 
-  useEffect(() => {
-    if (!missing || asked.current === map) return
-    asked.current = map
-    void call("/", "map", { base: map }, { quiet: true })
-  }, [missing, map, call])
-
   if (!map || !maps.some((it) => it.name === map)) {
-    const reading = (missing && asked.current !== map) || view?.maps.some((it) => it.state === "reading")
+    const reading = view?.maps.some((it) => it.state === "reading")
+    const read = () => {
+      setAsked(map)
+      void call("/", "map", { base: map })
+    }
+
+    if (missing && asked !== map) {
+      return (
+        <Content.Empty title={`No map from ${map} yet`}>
+          <Button variant="outline" size="sm" className="mt-2" onClick={read}>
+            Read the change from {map}
+          </Button>
+        </Content.Empty>
+      )
+    }
 
     return <Content.Empty>{reading ? "Reading the change." : missing ? `Git knows no base ${map}.` : "No map stands yet."}</Content.Empty>
   }

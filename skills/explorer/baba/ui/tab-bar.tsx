@@ -1,7 +1,7 @@
 // Compact file tab strip with VS Code preview (italic) vs pinned semantics.
 
 /** An open file's tab, as the overview lists it. */
-export type TabView = { at: string; path: string; pinned: boolean; active: boolean }
+export type TabView = { at: string; path: string; pinned: boolean }
 import { useRef } from "react"
 import { XIcon } from "lucide-react"
 import { cn } from "babavoss/ui"
