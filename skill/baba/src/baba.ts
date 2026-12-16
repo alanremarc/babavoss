@@ -216,6 +216,7 @@ const HOW =
   "Disk skills at /skills/:slug are parsed deterministically from Salience GFM in SKILL.md + references/*.md (live-watched via fs.watch). " +
   "Edit markdown directly on disk to update framings, cues, leaps, taste, and boundary; human flags and winces survive rescans. " +
   "Use upsert only for unbound pre-file drafts without disk files. " +
+  "The grammar, a line per primitive with its limit and diagnostic, is in the root skill's references/authoring.md. " +
   "Zoom one level per route: /skills/:slug (posture and gates), /skills/:slug/framings/:id (one framing's primitives), " +
   "/skills/:slug/cues/:id, /skills/:slug/leaps/:id and /skills/:slug/taste/:id (one primitive), /skills/:slug/rethink (diagnostics, winces, flags), " +
   "and /skills/:slug/source/:doc[/:line] (the grounded lines; :doc is SKILL or a reference's stem). " +

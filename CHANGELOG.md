@@ -7,6 +7,7 @@ Release notes for `babavoss`, newest first. Pre-v1 releases are tagged `vX.Y.Z` 
 **The microscope sets home skills apart.**
 
 - **Skills from home stand apart at `/skills`:** since 0.90.1 the microscope reads the person's home skill folders, so every skill installed there (an OS's or a tool's own) was listed among the project's. They now sit in a group of their own, **From home**, folded below the project's skills; each skill's view says `home`.
+- **Salience GFM has a written grammar:** `references/authoring.md` holds a skeleton, a line per primitive with its limit and the diagnostic that catches its misuse, and the microscope's `how` points to it.
 
 ## 0.90.1
 
