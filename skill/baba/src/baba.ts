@@ -2,6 +2,7 @@
 // X-ray of what an Agent Skill makes salient — situational framings and gates, foreground cues vs wince detectors, leaps
 // in judgement, taste sacrifice pairs, diagnostics, and wince capture.
 // Read at five magnifications, each its own route: the workspace, a skill, a framing, one primitive, its source line.
+import { homedir } from "node:os"
 import { basename } from "node:path"
 import {
   action,
@@ -128,7 +129,7 @@ export type SkillSummary = {
   counts: SkillCounts
   budget: { rootLines: number; gatedLines: number; salienceShare: number; contrast: number }
 }
-export type SalienceRootView = {
+export type SkillsView = {
   title: string
   how: string
   project: string
@@ -1160,7 +1161,7 @@ const resolveWince = action({
 
 const remove = action({
   name: "remove",
-  description: "Remove this skill from the salience model.",
+  description: "Remove this skill from the microscope.",
   subject: { slug: "string" },
   inputs: {},
   update: (m: Model, { slug }): Result => {
@@ -1379,7 +1380,14 @@ const heard = (m: Model, event: Event): Result => {
   if (event.kind === "settings-read") return heardSettings(m, event)
 
   if (event.kind === "workspace-synced") {
-    const nextSkills: Record<string, SkillEntry> = { ...m.skills }
+    const nextSkills: Record<string, SkillEntry> = {}
+    const found = new Set(event.skills.map((skill) => skill.slug))
+
+    // A skill read from a folder that is gone leaves: its winces stay, on a draft of its name; a draft or a custom path stays as it is.
+    for (const [slug, skill] of Object.entries(m.skills)) {
+      if (found.has(slug) || skill.customPath || skill.files.length === 0) nextSkills[slug] = skill
+      else if (skill.winces.length > 0) nextSkills[slug] = { ...emptySkill(slug, skill.customTitle ? skill.title : undefined), winces: skill.winces }
+    }
 
     for (const discovered of event.skills) {
       const existing = nextSkills[discovered.slug]
@@ -1497,7 +1505,9 @@ const restoreSkill = (slug: string, raw: unknown): SkillEntry | null => {
 
 export default baba<Model, Event, Command>({
   description:
-    "What a skill makes salient: its situational framings and gates, foreground signals vs wince detectors, leaps in judgement, and taste sacrifice pairs grounded against SKILL.md. Use when designing, auditing, or distilling skill promptware.",
+    "The shell's own places: the person's settings at /settings, and at /skills a microscope over skill promptware: its situational framings and gates, " +
+    "foreground signals vs wince detectors, leaps in judgement, and taste sacrifice pairs grounded against SKILL.md. " +
+    "Use when changing settings, or designing, auditing, or distilling skill promptware.",
   init: () => ({ project: "", skills: {}, settings: DEFAULTS }),
   restore: (saved) => {
     if (!isRecord(saved)) return { project: "", skills: {}, settings: DEFAULTS }
@@ -1540,6 +1550,7 @@ export default baba<Model, Event, Command>({
     if (command.kind === "watch-workspace") {
       await watchWorkspace(
         root,
+        homedir(),
         (project, skills) => send({ kind: "workspace-synced", project, skills }),
         signal,
       )

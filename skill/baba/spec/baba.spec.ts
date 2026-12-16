@@ -1,4 +1,4 @@
-// Stories and unit specs for the salience baba: deterministic Salience GFM parser, live workspace-synced auto-mapping,
+// Stories and unit specs for the microscope, the root skill's baba at /skills: deterministic Salience GFM parser, live workspace-synced auto-mapping,
 // flag/wince survival across rescans, draft-only upsert refusal on disk skills, all 7 diagnostics, disk discovery,
 // and the zoom ladder: each magnification read at its own route, with the way out and the way beside.
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
@@ -8,7 +8,7 @@ import { describe, expect, test } from "bun:test"
 import { story } from "babavoss/core"
 import { countLines, parseFrontmatter, scanWorkspaceSkills } from "../src/disk.ts"
 import { parseSkillDocs } from "../src/parser.ts"
-import salience, { type SalienceRootView, type SkillDetailView } from "../src/baba.ts"
+import microscope, { type SkillsView, type SkillDetailView } from "../src/baba.ts"
 import { docKey, parseZoom, pathOf, paths, snapLevel, trailOf, type Zoom } from "../src/zoom.ts"
 
 const isWatch = (c: { kind: string }) => c.kind === "watch-workspace"
@@ -243,9 +243,9 @@ describe("Salience GFM parser", () => {
   })
 })
 
-describe("salience baba", () => {
+describe("the microscope", () => {
   test("workspace-synced auto-populates skills from Salience GFM with zero upsert and preserves human flags and winces across edits", async () => {
-    const { agent, person, world } = story(salience)
+    const { agent, person, world } = story(microscope)
     const v1Text = [
       "# Blast",
       "",
@@ -280,7 +280,7 @@ describe("salience baba", () => {
     })
 
     // Mapped disk skill sorts before unmapped prose skill, with zero upsert calls.
-    const root = agent.sees("/skills") as unknown as SalienceRootView
+    const root = agent.sees("/skills") as unknown as SkillsView
 
     expect(root.project).toBe("babavoss")
     expect(root.skills.map((s) => [s.slug, s.mapped, s.draft, s.status, s.budget.salienceShare])).toEqual([
@@ -347,7 +347,7 @@ describe("salience baba", () => {
   })
 
   test("refuses upsert on disk-backed skills while allowing upsert on unbound drafts", async () => {
-    const { agent, person, world } = story(salience)
+    const { agent, person, world } = story(microscope)
 
     await world.send(isWatch, {
       kind: "workspace-synced",
@@ -437,7 +437,7 @@ describe("salience baba", () => {
   })
 
   test("computes all 7 deterministic diagnostics directly from parsed Salience GFM", async () => {
-    const { agent, world } = story(salience)
+    const { agent, world } = story(microscope)
     const bloatedLines = [
       "---",
       "name: bloated-skill",
@@ -540,7 +540,7 @@ describe("salience baba", () => {
   })
 
   test("human flag toggle and wince -> resolve_wince -> reopen distillation loop update status", async () => {
-    const { agent, person } = story(salience)
+    const { agent, person } = story(microscope)
 
     expect(await agent.call("/skills", "upsert", { spec: cleanDraftSpec() })).toMatchObject({ outcome: "written" })
     expect((agent.sees("/skills/promptware") as unknown as SkillDetailView).status).toBe("ok")
@@ -586,7 +586,7 @@ describe("salience baba", () => {
   })
 
   test("scan triggers workspace scan command and remove deletes a skill cleanly", async () => {
-    const { agent, world } = story(salience)
+    const { agent, world } = story(microscope)
 
     expect(await agent.call("/skills", "scan", {})).toMatchObject({ outcome: "written" })
     expect(world.commands().some(isScan)).toBe(true)
@@ -603,7 +603,7 @@ describe("salience baba", () => {
   })
 
   test("refuses malformed JSON, invalid slugs, bad enum values, and unknown ids crisply", async () => {
-    const { agent, person } = story(salience)
+    const { agent, person } = story(microscope)
 
     expect(await agent.call("/skills", "upsert", { spec: "{not-json" })).toMatchObject({ outcome: "refused" })
     expect(await agent.call("/skills", "upsert", { spec: JSON.stringify({ slug: "Bad_Slug!" }) })).toMatchObject({ outcome: "refused" })
@@ -633,6 +633,23 @@ describe("salience baba", () => {
     expect(await person.call("/skills/promptware", "wince", { slug: "promptware", text: "   " })).toMatchObject({ outcome: "refused" })
     expect(await person.call("/skills", "log_wince", { slug: "Invalid Slug", text: "x" })).toMatchObject({ outcome: "refused" })
   })
+
+  test("a skill whose folder is gone leaves the microscope, its winces kept on a draft, and a draft of the agent's stays", async () => {
+    const { agent, person, world } = story(microscope)
+    const disk = (slug: string) => ({ slug, title: slug, path: `.agents/skills/${slug}`, files: [doc("SKILL.md", `# ${slug}\n`)] })
+
+    await world.send(isWatch, { kind: "workspace-synced", project: "p", skills: [disk("salience"), disk("winced"), disk("kept")] })
+    expect(await person.call("/skills/winced", "wince", { slug: "winced", text: "too loud" })).toMatchObject({ outcome: "written" })
+    expect(await agent.call("/skills", "upsert", { spec: cleanDraftSpec() })).toMatchObject({ outcome: "written" })
+
+    await world.send(isWatch, { kind: "workspace-synced", project: "p", skills: [disk("kept")] })
+
+    const root = agent.sees("/skills") as unknown as SkillsView
+
+    expect(root.skills.map((s) => [s.slug, s.draft]).sort()).toEqual([["kept", false], ["promptware", true], ["winced", true]])
+    expect(agent.sees("/skills/salience")).toBeUndefined()
+    expect((agent.sees("/skills/winced") as unknown as SkillDetailView).winces.map((w) => w.text)).toEqual(["too loud"])
+  })
 })
 
 describe("disk discovery", () => {
@@ -658,7 +675,7 @@ describe("disk discovery", () => {
         description: "Spatial boards.",
       })
 
-      const found = scanWorkspaceSkills(dir)
+      const found = scanWorkspaceSkills(dir, join(dir, "no-home"))
 
       expect(found.map((s) => [s.slug, s.title, s.path])).toEqual([
         ["canvas", "Canvas Board", ".agents/skills/canvas"],
@@ -674,11 +691,39 @@ describe("disk discovery", () => {
     }
   })
 
+  test("reads skills where the host discovers babas: the project's .claude/skills and home's, a project's name winning", () => {
+    const dir = mkdtempSync(join(tmpdir(), "microscope-home-"))
+    const project = join(dir, "project")
+    const home = join(dir, "home")
+    const skill = (at: string, name: string) => {
+      mkdirSync(at, { recursive: true })
+      writeFileSync(join(at, "SKILL.md"), `---\nname: ${name}\n---\n# ${at.split("/").slice(-3).join("/")}\n`)
+    }
+
+    try {
+      skill(join(project, ".claude", "skills", "local"), "local")
+      skill(join(project, ".agents", "skills", "shared"), "shared")
+      skill(join(home, ".agents", "skills", "shared"), "shared")
+      skill(join(home, ".agents", "skills", "agents-home"), "agents-home")
+      skill(join(home, ".claude", "skills", "claude-home"), "claude-home")
+
+      expect(scanWorkspaceSkills(project, home).map((s) => [s.slug, s.path])).toEqual([
+        ["shared", ".agents/skills/shared"],
+        ["local", ".claude/skills/local"],
+        ["agents-home", "~/.agents/skills/agents-home"],
+        ["claude-home", "~/.claude/skills/claude-home"],
+        ["babavoss", expect.stringMatching(/skill$/)],
+      ])
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
   test("a project with no root skill of its own is shown the package's, so the root's own text is never missing", () => {
     const dir = mkdtempSync(join(tmpdir(), "salience-bare-"))
 
     try {
-      const found = scanWorkspaceSkills(dir)
+      const found = scanWorkspaceSkills(dir, join(dir, "no-home"))
 
       expect(found.map((s) => s.slug)).toEqual(["babavoss"])
       expect(found[0]!.path).toMatch(/skill$/)
@@ -708,7 +753,7 @@ describe("zoom ladder", () => {
   const reviewText = ["# Review Walkthrough", "", "> Walk one boundary at a time.", "", "- **Attend — Breaking exports:** Any signature change."].join("\n")
 
   const synced = async () => {
-    const actors = story(salience)
+    const actors = story(microscope)
 
     await actors.world.send(isWatch, {
       kind: "workspace-synced",
@@ -723,7 +768,7 @@ describe("zoom ladder", () => {
 
   test("the workspace line names a skill's standing posture and its gates, and nothing deeper", async () => {
     const { agent } = await synced()
-    const root = agent.sees("/skills") as unknown as SalienceRootView
+    const root = agent.sees("/skills") as unknown as SkillsView
 
     expect(root.skills.map((s) => [s.slug, s.posture, s.gates])).toEqual([["blast", "Change Mapper", ["always", "reference"]]])
   })
@@ -918,7 +963,7 @@ describe("zoom ladder", () => {
   })
 
   test("scores active-window framing contrast independently of sibling references and flags aperture-overload", async () => {
-    const { agent, world } = story(salience)
+    const { agent, world } = story(microscope)
     const rootText = [
       "---",
       "name: contrast-demo",
@@ -992,7 +1037,7 @@ describe("zoom ladder", () => {
   })
 
   test("groups Level 3 framing primitives by situational H2 moments, steps Level 4 in moment order, and flags dead syntax headings", async () => {
-    const { agent, world } = story(salience)
+    const { agent, world } = story(microscope)
     const dirSkill = [
       "---",
       "name: direction-demo",

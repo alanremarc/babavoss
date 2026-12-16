@@ -1,5 +1,5 @@
-// Read-only filesystem discovery and live watcher for workspace Agent Skills (SKILL.md and references/*.md), and the
-// package's own `baba` skill where the project has no copy.
+// Read-only filesystem discovery and live watcher for Agent Skills (SKILL.md and references/*.md) wherever the host
+// discovers skills, the project's and the home's, and the package's own root skill, babavoss, where neither has a copy.
 import { existsSync, readdirSync, readFileSync, realpathSync, statSync, watch, type FSWatcher } from "node:fs"
 import { homedir } from "node:os"
 import { basename, isAbsolute, join, relative, resolve, sep } from "node:path"
@@ -164,63 +164,64 @@ export function readCustomSkillDir(projectRoot: string, rawPath: string): Prompt
 
 type Candidate = { absDir: string; displayPath: string }
 
-/** The `baba` skill this baba belongs to, in the package that serves it: shown where the project has no copy of its own. */
+/** The root skill, babavoss, in the package that serves this baba: shown where neither the project nor home has a copy. */
 const OWN_SKILL_DIR = resolve(import.meta.dir, "../..")
 
 /** A folder as a reader finds it: from the project where it is inside, else from home, else whole. */
-const shownPath = (projectRoot: string, dir: string): string => {
+const shownPath = (projectRoot: string, home: string, dir: string): string => {
   const inProject = relative(projectRoot, dir)
 
   if (inProject && !inProject.startsWith("..") && !isAbsolute(inProject)) return inProject
 
-  const inHome = relative(homedir(), dir)
+  const inHome = relative(home, dir)
 
   return inHome && !inHome.startsWith("..") && !isAbsolute(inHome) ? `~/${inHome}` : dir
 }
 
-const collectCandidates = (projectRoot: string): Candidate[] => {
-  const out: Candidate[] = []
-  const scanParent = (relParent: string) => {
-    const absParent = join(projectRoot, relParent)
+/** The folders whose children are skills, as the host discovers them: the project's, then home's unless home is the project. */
+const skillParents = (projectRoot: string, home: string): { project: string[]; global: string[] } => ({
+  project: [".agents/skills", ".claude/skills", "skills"].map((sub) => join(projectRoot, sub)),
+  global: resolve(projectRoot) === resolve(home) ? [] : [".agents/skills", ".claude/skills"].map((sub) => join(home, sub)),
+})
 
-    if (!existsSync(absParent)) return
+/** Every skill folder a reader may mean, first found first kept: the project's, its own `skill`, home's, then the package's root skill. */
+const collectCandidates = (projectRoot: string, home: string): Candidate[] => {
+  const parents = skillParents(projectRoot, home)
+  const childrenOf = (absParent: string): Candidate[] => {
+    if (!existsSync(absParent)) return []
 
     try {
-      const names = readdirSync(absParent).sort((a, b) => a.localeCompare(b))
-
-      for (const name of names) {
-        if (name.startsWith(".")) continue
-        out.push({ absDir: join(absParent, name), displayPath: `${relParent}/${name}` })
-      }
+      return readdirSync(absParent)
+        .filter((name) => !name.startsWith("."))
+        .sort((a, b) => a.localeCompare(b))
+        .map((name) => join(absParent, name))
+        .map((absDir) => ({ absDir, displayPath: shownPath(projectRoot, home, absDir) }))
     } catch {
-      // Ignore unreadable parent directory.
+      return []
     }
   }
-
-  scanParent(".agents/skills")
-  scanParent("skills")
-
   const bundledSkill = join(projectRoot, "skill")
 
-  if (existsSync(join(bundledSkill, "SKILL.md"))) {
-    out.push({ absDir: bundledSkill, displayPath: "skill" })
-  }
-  // Last, so a project's own copy of the root skill, babavoss, wins by its name.
-  out.push({ absDir: OWN_SKILL_DIR, displayPath: shownPath(projectRoot, OWN_SKILL_DIR) })
-
-  return out
+  return [
+    ...parents.project.flatMap(childrenOf),
+    ...(existsSync(join(bundledSkill, "SKILL.md")) ? [{ absDir: bundledSkill, displayPath: "skill" }] : []),
+    ...parents.global.flatMap(childrenOf),
+    // Last, so a copy of the root skill, babavoss, in the project or home wins by its name.
+    { absDir: OWN_SKILL_DIR, displayPath: shownPath(projectRoot, home, OWN_SKILL_DIR) },
+  ]
 }
 
 /**
- * Scans `.agents/skills/*`, `skills/*`, and `skill` for SKILL.md directories, deduplicating symlinks by realpath, and then
- * the package's own `baba` skill where none of them is it.
+ * Scans the project's `.agents/skills/*`, `.claude/skills/*`, `skills/*` and `skill`, then home's `.agents/skills/*` and
+ * `.claude/skills/*`, for SKILL.md directories, deduplicating symlinks by realpath and names first found first kept, and
+ * then the package's own root skill, babavoss, where none of them is it.
  */
-export function scanWorkspaceSkills(projectRoot: string): DiscoveredSkill[] {
+export function scanWorkspaceSkills(projectRoot: string, home = homedir()): DiscoveredSkill[] {
   const seenReal = new Set<string>()
   const seenSlugs = new Set<string>()
   const skills: DiscoveredSkill[] = []
 
-  for (const candidate of collectCandidates(projectRoot)) {
+  for (const candidate of collectCandidates(projectRoot, home)) {
     const skillMd = join(candidate.absDir, "SKILL.md")
 
     if (!existsSync(skillMd)) continue
@@ -270,6 +271,7 @@ export const projectDir = (): string => process.env.BABAVOSS_PROJECT_DIR ?? proc
 /** Watches workspace skill roots and emits debounced snapshots until aborted. */
 export async function watchWorkspace(
   root: string,
+  home: string,
   onSync: (project: string, skills: DiscoveredSkill[]) => void,
   signal: AbortSignal,
 ): Promise<void> {
@@ -286,12 +288,13 @@ export async function watchWorkspace(
       }
     }
 
-    maybeAdd(join(root, ".agents", "skills"))
-    maybeAdd(join(root, "skills"))
+    const parents = skillParents(root, home)
+
+    for (const parent of [...parents.project, ...parents.global]) maybeAdd(parent)
     maybeAdd(join(root, "skill"))
     maybeAdd(join(root, "skill", "references"))
 
-    for (const candidate of collectCandidates(root)) {
+    for (const candidate of collectCandidates(root, home)) {
       maybeAdd(candidate.absDir)
       maybeAdd(join(candidate.absDir, "references"))
     }
@@ -322,7 +325,7 @@ export async function watchWorkspace(
   const emit = () => {
     if (signal.aborted) return
     syncWatchers()
-    onSync(basename(root) || root, scanWorkspaceSkills(root))
+    onSync(basename(root) || root, scanWorkspaceSkills(root, home))
   }
 
   const schedule = () => {

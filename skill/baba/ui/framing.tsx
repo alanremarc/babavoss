@@ -5,6 +5,7 @@ import { Content, cn, usePref } from "babavoss/ui"
 import type { GateKind, SkillDetailView } from "../src/baba.ts"
 import { headlineOf, kindOf, paths, sequenceOf, situationsOf, type Primitive, type Scope } from "../src/zoom.ts"
 import { Anchor, Column, FlagToggle, Head, Kicker, Label, RING, Rows, Run, STRUCK, ZoomRow, useFlag } from "./parts.tsx"
+import { skillsPref } from "./prefs.ts"
 
 const GATE_KICKER: Record<GateKind, string> = {
   always: "Standing framing · always loaded",
@@ -69,7 +70,7 @@ export function Headline({ primitive }: { primitive: Primitive }): ReactNode {
 
 export function FramingLevel({ skill, scope }: { skill: SkillDetailView; scope: Scope }) {
   const flag = useFlag(skill.slug)
-  const [axis, setAxis] = usePref<FramingAxis>("salience.framingAxis", "moments")
+  const [axis, setAxis] = usePref<FramingAxis>(skillsPref("framingAxis"), "moments")
   const { framing } = scope
   const primitives = sequenceOf(scope)
   const moments = situationsOf(scope)
