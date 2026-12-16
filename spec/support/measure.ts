@@ -1,6 +1,6 @@
 // What the present costs an agent, measured: a fixed scenario on a queue of twelve issues, replayed through the formatter,
 // and the lines and characters each step injects; and a turn through a real runtime's door, as the hooks and the word
-// see it, while the person and a surface's command act beside the agent. Run with `bun spec/support/measure.ts`; add
+// see it, while the person and a baba's command act beside the agent. Run with `bun spec/support/measure.ts`; add
 // `--print` for the texts.
 // Index-keyed and flattened, as before identity-keyed rows and a heading per tab, the same scenario took 34 lines and
 // 2044 characters whole, 59 lines and 4201 characters over its steps, and 38 lines and 3124 characters told at once.
@@ -18,14 +18,14 @@
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { action, surface, view as routes, type Update } from "../../core/index.ts"
+import { action, baba, view as routes, type Update } from "../../core/index.ts"
 import { defineRoot } from "../../host/runtime/root.ts"
-import { handle, type Json } from "../../core/surface/view.ts"
+import { handle, type Json } from "../../core/baba/view.ts"
 import { diff, offers, tell, whole } from "../../host/runtime/present/present.ts"
 import { startRuntime } from "../../host/runtime/runtime.ts"
 import { ACTOR_HEADER, endpointFile, SERVICE_HEADER, type Endpoint } from "../../host/runtime/service.ts"
 import { readJsonFile } from "../../host/runtime/state/json-file.ts"
-import { shell } from "../../host/shell/src/surface.ts"
+import { shell } from "../../host/shell/src/shell.ts"
 
 const COMMAND = ".baba/node_modules/.bin/baba"
 const HOW =
@@ -37,8 +37,8 @@ type Issue = { n: number; title: string; status: "draft" | "backlog" | "lane" | 
 type Model = { issues: Issue[]; how: string }
 
 const TITLES = [
-  "Keep the root alive through a surface's changes",
-  "Shape how the surface appears to the agent",
+  "Keep the root alive through a baba's changes",
+  "Shape how the baba appears to the agent",
   "Finish containing a failing tab",
   "Name each tab's actions at /",
   "Measure what a hook injects",
@@ -71,16 +71,16 @@ function view(m: Model): Json {
 
   return {
     title: "baba",
-    surfaces: [
+    babas: [
       {
         name: "queue",
         description: "Track the work on babavoss as issues. Use when work is asked for, starts, moves or lands.",
-        open: handle("open", "in a new tab", { surface: "queue" }),
+        open: handle("open", "in a new tab", { name: "queue" }),
       },
       {
         name: "lab",
-        description: "See how a surface appears to an agent. Use when a surface's words are tested.",
-        open: handle("open", "in a new tab", { surface: "lab" }),
+        description: "See how a baba appears to an agent. Use when a baba's words are tested.",
+        open: handle("open", "in a new tab", { name: "lab" }),
       },
     ],
     tabs: [
@@ -149,7 +149,7 @@ export const STEPS: Step[] = [
     who: "person",
     change: (m) => ({ ...m, issues: [...m.issues, ...[13, 14].map((n) => ({ n, title: `Follow-up ${n}`, status: "backlog" as const, stamp: 100 + n }))] }),
   },
-  { name: "the surface's how changes by a word", who: undefined, change: (m) => ({ ...m, how: m.how.replace("5 lanes", "five lanes") }) },
+  { name: "the baba's how changes by a word", who: undefined, change: (m) => ({ ...m, how: m.how.replace("5 lanes", "five lanes") }) },
 ]
 
 export const start = (): Model => ({
@@ -180,7 +180,7 @@ export function measure(format: Formatter) {
   return rows.map(({ name, text }) => ({ name, lines: text ? text.split("\n").length : 0, chars: text.length, text }))
 }
 
-const BY: Record<string, string> = { person: "the person", surface: "the surface" }
+const BY: Record<string, string> = { person: "the person", surface: "the baba" }
 
 /** The formatter: what the agent is told now. */
 export const now: Formatter = {
@@ -189,7 +189,7 @@ export const now: Formatter = {
     tell(diff(before, now, { command: COMMAND, path }), () => (path === "/" ? (who ? `changed by ${BY[who]}:` : "changed:") : undefined)).join("\n"),
 }
 
-/** The turn's surfaces: a list of tasks whose `check` a command runs, reporting twice; and notes the person keeps. */
+/** The turn's babas: a list of tasks whose `check` a command runs, reporting twice; and notes the person keeps. */
 type Task = { n: number; title: string; status: "todo" | "doing" | "done"; checks?: string }
 type Tasks = { tasks: Task[]; next: number }
 type Checked = { kind: "checked"; n: number; result: "running" | "passed" }
@@ -244,7 +244,7 @@ const taskViews = routes<Tasks, { n: number }>([add, begin, finish, rename], {
     )
   },
 })
-const tasks = surface<Tasks, Checked | { kind: "none" }, { n: number }>({
+const tasks = baba<Tasks, Checked | { kind: "none" }, { n: number }>({
   description: "Track tasks. Use when work is asked for.",
   init: () => ({ tasks: [], next: 1 }),
   update: (m, msg) =>
@@ -284,7 +284,7 @@ const pin = action({
   update: (m: Notes, { text }): Update<Notes, never> => ({ model: { notes: [...m.notes, { n: m.notes.length + 1, text }] }, notices: [`Pinned: ${text}`] }),
 })
 const noteViews = routes<Notes, never>([write, pin], { "/": (m) => ({ title: "Notes", notes: m.notes, write: write.bind({}), pin: pin.bind({}) }) })
-const notes = surface<Notes, { kind: "none" }, never>({
+const notes = baba<Notes, { kind: "none" }, never>({
   description: "Keep notes. Use when something is to be remembered.",
   init: () => ({ notes: [] }),
   update: (m, msg) => (msg.kind === "call" ? noteViews.update(m, msg) : { model: m }),
@@ -293,13 +293,13 @@ const notes = surface<Notes, { kind: "none" }, never>({
   failed: () => ({ kind: "none" }),
 })
 
-/** A pull-based turn through a real runtime's door while the person and a surface's command act beside the agent. */
+/** A pull-based turn through a real runtime's door while the person and a baba's command act beside the agent. */
 export async function midTurn() {
   const dir = mkdtempSync(join(tmpdir(), "measure-"))
 
   writeFileSync(join(dir, "package.json"), JSON.stringify({ version: "1" }))
 
-  const root = defineRoot({ name: "baba", ui: dir, surface: shell({ tasks, notes }) })
+  const root = defineRoot({ name: "baba", ui: dir, baba: shell({ tasks, notes }) })
   const runtime = await startRuntime(root, ["--session", "S"], {
     entry: join(dir, "scripts/open.ts"),
     env: { BABAVOSS_HOME: dir },
@@ -335,8 +335,8 @@ export async function midTurn() {
     await Bun.sleep(30)
   }
 
-  await (await send("/", { handle: "open", args: { surface: "tasks" } }, false, true)).text()
-  await (await send("/", { handle: "open", args: { surface: "notes" } }, false, true)).text()
+  await (await send("/", { handle: "open", args: { name: "tasks" } }, false, true)).text()
+  await (await send("/", { handle: "open", args: { name: "notes" } }, false, true)).text()
   await (await send("/tasks", { handle: "add", args: { title: "Write the parser" }, gen: 1 }, false, true)).text()
   await (await send("/tasks", { handle: "add", args: { title: "Wire the parser in" }, gen: 2 }, false, true)).text()
   rows.push({ name: "open /", text: await (await send("/?open")).text() })

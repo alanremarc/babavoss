@@ -1,5 +1,5 @@
 // Pure notification queue logic: tone classification, capped stack, rapid duplicate coalescing, and dismissal.
-import type { Noticed } from "../core/surface/index.ts"
+import type { Noticed } from "../core/baba/index.ts"
 import { isPerson } from "../core/session.ts"
 
 export type NotificationTone = "info" | "success" | "warning" | "error"
@@ -63,7 +63,7 @@ export function dismissNotification(list: readonly NotificationItem[], id: numbe
   return list.filter((item) => item.id !== id)
 }
 
-/** Whether an SSE surface notice should toast: skips non-highlighted notices caused directly by the person's own call. */
+/** Whether an SSE baba notice should toast: skips non-highlighted notices caused directly by the person's own call. */
 export function shouldToastNotice(notice: Pick<Noticed, "cause" | "highlight">): boolean {
   if (notice.highlight) return true
 

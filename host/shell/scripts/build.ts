@@ -1,20 +1,20 @@
-// Builds a root's page or a single standalone surface's page:
+// Builds a root's page or a single standalone baba's page:
 //   bun build.ts UI_DIR OUT_DIR [--dev]
-//   bun build.ts --surface UI_DIR OUT_DIR [BASE_PATH]   prints the files the page was made of, as JSON
-import { buildSurfaceUi, buildUi } from "../../../core/surface/bundle.ts"
+//   bun build.ts --baba UI_DIR OUT_DIR [BASE_PATH]   prints the files the page was made of, as JSON
+import { buildBabaUi, buildUi } from "../../../core/baba/bundle.ts"
 
 const raw = process.argv.slice(2)
 const dev = raw.includes("--dev")
 const args = raw.filter((arg) => arg !== "--dev")
 
-if (args[0] === "--surface") {
+if (args[0] === "--baba") {
   const [, ui, out, basePath] = args
 
   if (!ui || !out) {
-    console.error("build --surface UI_DIR OUT_DIR [BASE_PATH]")
+    console.error("build --baba UI_DIR OUT_DIR [BASE_PATH]")
     process.exit(2)
   }
-  console.log(JSON.stringify(await buildSurfaceUi(ui, out, basePath ?? "", { dev })))
+  console.log(JSON.stringify(await buildBabaUi(ui, out, basePath ?? "", { dev })))
 } else {
   const [ui, out] = args
 

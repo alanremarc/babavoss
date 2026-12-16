@@ -32,5 +32,5 @@ empty string or `0` for those you do not need.
   - **Reject:** Hand-guessing `x`/`y`/`w`/`h` rectangles or dumping raw HTML blobs inside widgets.
   - **Prefer:** `place_near` with `w=0 h=0` view-driven sizing (or whole-board `<slug>.canvas.json`) and stdlib primitives with `bind`/`when` (or
     custom `views/*.tsx`).
-- **Boundary:** The `/imagine` surface computes layout checks and view schemas, while deciding whether a question warrants spatial layout—and which
+- **Boundary:** The `/imagine` baba computes layout checks and view schemas, while deciding whether a question warrants spatial layout—and which
   1–3 nodes carry its thesis—stays with judgement.

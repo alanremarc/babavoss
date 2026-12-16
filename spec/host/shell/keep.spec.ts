@@ -4,9 +4,9 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, statSync
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { describe, expect, it } from "bun:test"
-import { action, run, surface, view, type Update } from "../../../core/index.ts"
+import { action, run, baba, view, type Update } from "../../../core/index.ts"
 import { shellKeep } from "../../../host/shell/src/keep.ts"
-import { shell } from "../../../host/shell/src/surface.ts"
+import { shell } from "../../../host/shell/src/shell.ts"
 
 type Model = { n: number; note?: string }
 
@@ -25,7 +25,7 @@ const write = action({
   update: (m: Model, { note }): Update<Model, never> => ({ model: { ...m, note } }),
 })
 const pages = view([bump, write], { "/": (m) => ({ title: `Counter at ${m.n}`, n: m.n, bump: bump.bind({}), write: write.bind({}) }) })
-const counter = surface<Model, never, never>({
+const counter = baba<Model, never, never>({
   description: "counts",
   init: () => ({ n: 0 }),
   update: (m, msg) => (msg.kind === "call" ? pages.update(m, msg) : { model: m }),
@@ -46,8 +46,8 @@ describe("the shell's state on disk", () => {
     const dir = temp()
     const r = start(dir)
 
-    await r.call("/", "open", { surface: "counter" }, "agent")
-    await r.call("/", "open", { surface: "tally" }, "person")
+    await r.call("/", "open", { name: "counter" }, "agent")
+    await r.call("/", "open", { name: "tally" }, "person")
     await r.call("/counter", "bump", { by: 2 }, "agent")
     await r.call("/tally", "write", { note: "hello" }, "person")
 
@@ -70,8 +70,8 @@ describe("the shell's state on disk", () => {
     const dir = temp()
     const r = start(dir)
 
-    await r.call("/", "open", { surface: "counter" }, "agent")
-    await r.call("/", "open", { surface: "tally" }, "agent")
+    await r.call("/", "open", { name: "counter" }, "agent")
+    await r.call("/", "open", { name: "tally" }, "agent")
 
     const before = (path: string) => statSync(join(dir, path)).mtimeMs
     const times = { shell: before("shell.json"), other: before("tabs/2/state.json") }
@@ -87,8 +87,8 @@ describe("the shell's state on disk", () => {
     const dir = temp()
     const r = start(dir)
 
-    await r.call("/", "open", { surface: "counter" }, "agent")
-    await r.call("/", "open", { surface: "tally" }, "agent")
+    await r.call("/", "open", { name: "counter" }, "agent")
+    await r.call("/", "open", { name: "tally" }, "agent")
     await r.call("/counter", "bump", { by: 3 }, "agent")
     await r.call("/tally", "write", { note: "kept" }, "person")
     await r.call("/", "close", { n: 1 }, "person")
@@ -115,7 +115,7 @@ describe("the shell's state on disk", () => {
 
   it("writes only shell.json and no tabs/N/state.json for supervised external tabs with null models", async () => {
     const dir = temp()
-    const ext = surface<null, { kind: "sync" }, never>({
+    const ext = baba<null, { kind: "sync" }, never>({
       description: "external proxy",
       init: () => null,
       restore: () => null,
@@ -126,7 +126,7 @@ describe("the shell's state on disk", () => {
     })
     const r = run(shell({ ext }), shellKeep(dir))
 
-    await r.call("/", "open", { surface: "ext" }, "agent")
+    await r.call("/", "open", { name: "ext" }, "agent")
     expect(readdirSync(dir)).toEqual(["shell.json"])
     expect(existsSync(join(dir, "tabs"))).toBe(false)
     await r.stop()

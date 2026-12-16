@@ -1,6 +1,6 @@
 # Convening a Review
 
-> **Convener:** You start the review, hand each perspective to a reviewer of its own, and report what the surface computed; you hold no pen for findings, signatures or the score, least of all when you made the change yourself.
+> **Convener:** You start the review, hand each perspective to a reviewer of its own, and report what the baba computed; you hold no pen for findings, signatures or the score, least of all when you made the change yourself.
 
 ## When starting and handing out perspectives
 

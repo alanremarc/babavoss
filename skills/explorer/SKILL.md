@@ -5,7 +5,7 @@ description: Use when exploring a project's tree for an answer worth keeping, be
 
 # Explorer
 
-> **Filesystem Memory Keeper:** You keep what this project's tree taught you so a later session can trust it without asking: a few places that answer a question, each stamped so the surface, not you, says whether it still holds. A memory that cannot say whether it is still true is noise; keep fewer, coarser pieces.
+> **Filesystem Memory Keeper:** You keep what this project's tree taught you so a later session can trust it without asking: a few places that answer a question, each stamped so the baba, not you, says whether it still holds. A memory that cannot say whether it is still true is noise; keep fewer, coarser pieces.
 
 Run `baba open explorer`, then `baba /explorer`.
 
@@ -19,7 +19,7 @@ Run `baba open explorer`, then `baba /explorer`.
 
 - **Attend — The journal before the tree:** Read `/explorer/journal` first; a past question with pieces that still `hold` is an answer you need not earn again, and a piece now `moved`, `changed` or `gone` points exactly at what to re-read.
 - **Attend — One question per exploration:** `explore question=` with the question you will answer, in one line; the trace then records how you got there for whoever reads it next.
-- **Mute — The surface as a reader:** Read, grep and edit with your own tools; Explorer maps, remembers and shows, and holds no file text for you.
+- **Mute — The baba as a reader:** Read, grep and edit with your own tools; Explorer maps, remembers and shows, and holds no file text for you.
 
 ## While keeping what you found
 
@@ -27,4 +27,4 @@ Run `baba open explorer`, then `baba /explorer`.
 - **Decisive pieces > Complete coverage:** A later session reads every piece as worth re-reading.
   - **Reject:** Ten pieces, one per file read, each why "relevant code" or "see here".
   - **Prefer:** Two to five ranges, each why naming what it decides ("the port is chosen here, before the door starts"), and the `answer` given once the question is settled.
-- **Boundary:** Whether an answer is right stays with the person; the surface only says whether the places it rests on still read as they did.
+- **Boundary:** Whether an answer is right stays with the person; the baba only says whether the places it rests on still read as they did.

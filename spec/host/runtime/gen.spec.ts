@@ -5,7 +5,7 @@ import { mkdtempSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { generations, isShellView, slotOf } from "../../../host/runtime/gen.ts"
-import type { View } from "../../../core/surface/index.ts"
+import type { View } from "../../../core/baba/index.ts"
 
 const shellView: View = {
   title: "Shell",
@@ -33,7 +33,7 @@ describe("slotOf and isShellView", () => {
     expect(slotOf(shellView, "/unknown")).toBeUndefined()
   })
 
-  it("maps every path on a single-surface root to '/'", () => {
+  it("maps every path on a single-baba root to '/'", () => {
     expect(slotOf(singleView, "/")).toBe("/")
     expect(slotOf(singleView, "/items/1")).toBe("/")
   })

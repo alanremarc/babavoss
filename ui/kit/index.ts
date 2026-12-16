@@ -1,5 +1,5 @@
 // The kit (`babavoss/ui`): shadcn primitives, the 2-layer composable layout system, worktree-shared prefs,
-// Edit Mode inspector ports, and the design language every surface page is built with; it imports no shell.
+// Edit Mode inspector ports, and the design language every baba page is built with; it imports no shell.
 //
 // 2-layer layout contract (pick one Level 1 `Frame.*`, fill slots with Level 2 `Content.*`, `Sidebar.*`, `Header.*`, `Toolbar.*`):
 // - `Frame.Split`: sidebar + single `h-bar` header + content; pass `id` (omit `side` to follow `:root[data-side]`);
@@ -14,7 +14,7 @@
 //   below `below`, default `720px`), `Stage` (zero padding, `flex-1 overflow-hidden`), `Grid` (`@container` auto-fit), `Empty`, `Error`.
 // - `Sidebar.*`: `Tabs` (2–4 concise tabs), `Tree` + `Group` (`storageKey`) + `Item` (roving arrow focus, closes narrow drawer on click),
 //   `List` (optional pill filter `query`/`onQuery` + flat `Item` with `status`/`meta`), `Section` + `Field` (`tip`, `modified`,
-//   `onReset`, `stacked`) + `Scrub` (`onChange` 60fps preview, `onCommit` single surface `call()`).
+//   `onReset`, `stacked`) + `Scrub` (`onChange` 60fps preview, `onCommit` single baba `call()`).
 // - `Header.*` & `Toolbar.*`: `Bar`, `Title` (`status`, `meta`, `note`), `Menu`, `Crumb` (sub-route drill-down only), `Segments`,
 //   `Copy` (2-click URI), `Spacer`; `Toolbar.Floating` + `Toolbar.Divider` (compact `<Button variant="ghost" size="icon-sm" tip="…">`).
 //
@@ -26,7 +26,7 @@
 //   `destructive`, `success`, `warning`, `info`, `border`, `input`, `ring`, `chart-1`..`chart-5`.
 // - Type scale (always `rem`): `text-badge` (9px), `text-meta` (11px), `text-body` (12px), `text-large` (13px), `text-title` (17px),
 //   `text-figure` (26px). Use `font-mono tabular-nums` for counts, timings, coordinates, and values.
-// - Conventions variants: `motion-safe:`, `motion-reduce:`, `side-left:`, `side-right:`, `dark:`. Place surface CSS in `ui/styles.css`.
+// - Conventions variants: `motion-safe:`, `motion-reduce:`, `side-left:`, `side-right:`, `dark:`. Place baba CSS in `ui/styles.css`.
 export { cn } from "./cn.ts"
 export { readPref, usePref, writePref } from "./prefs.ts"
 export {

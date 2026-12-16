@@ -24,9 +24,9 @@ description: Demo skill for Salience GFM parsing.
 > **Careful Editor:** Hold the codebase's own boundary before touching any code.
 > **Boundary:** Stop before inventing public APIs not asked for.
 
-## When editing a surface
+## When editing a baba
 
-- **Attend — The surface's own state:** Read live views before guessing shape.
+- **Attend — The baba's own state:** Read live views before guessing shape.
 - **Mute — Speculative refactors:** Touching nearby code widens the blast radius.
 - ~~Assume local cache is fresh~~ → **Read live state first:** Stale assumptions corrupt writes.
 - **Clarity > Cleverness:**
@@ -78,7 +78,7 @@ describe("salience-view parser & analyzer", () => {
       ["Salience Auditor", "reference"],
     ])
     expect(parsed.framings[1]?.when).toBe("When auditing prompts")
-    expect(parsed.situations.map((s) => s.when)).toEqual(["When editing a surface", "When checking contrast"])
+    expect(parsed.situations.map((s) => s.when)).toEqual(["When editing a baba", "When checking contrast"])
     expect(parsed.cues).toHaveLength(4)
     expect(parsed.leaps).toHaveLength(1)
     expect(parsed.taste).toHaveLength(1)
@@ -87,7 +87,7 @@ describe("salience-view parser & analyzer", () => {
       loser: "Cleverness",
       reject: "Dense one-liners hiding three side effects.",
       prefer: "Explicit steps with clear names.",
-      situation: "When editing a surface",
+      situation: "When editing a baba",
     })
 
     const analyzed = analyzePromptware("demo", MAPPED_SKILL)
@@ -102,7 +102,7 @@ describe("salience-view parser & analyzer", () => {
     const groups = situationsOf(scope)
 
     expect(groups).toHaveLength(1)
-    expect(groups[0]?.when).toBe("When editing a surface")
+    expect(groups[0]?.when).toBe("When editing a baba")
     expect(groups[0]?.primitives).toHaveLength(4)
   })
 
@@ -156,13 +156,13 @@ description: Overloaded skill.
 
 describe("PromptwareView rendering", () => {
   it("renders the Salience lens rail, situational moments, primitives, and grounded source links for mapped skills", () => {
-    const html = renderToString(<PromptwareView surface="demo" files={MAPPED_SKILL} />)
+    const html = renderToString(<PromptwareView baba="demo" files={MAPPED_SKILL} />)
 
     expect(html).toContain('data-mapped="true"')
     expect(html).toContain('data-slot="promptware-lens"')
     expect(html).toContain("Careful Editor")
     expect(html).toContain("Salience Auditor")
-    expect(html).toContain("When editing a surface")
+    expect(html).toContain("When editing a baba")
     expect(html).toContain('data-primitive="attend"')
     expect(html).toContain('data-primitive="mute"')
     expect(html).toContain('data-primitive="leap"')
@@ -179,7 +179,7 @@ describe("PromptwareView rendering", () => {
       ["description", "A plain markdown skill with no salience syntax."],
     ])
 
-    const html = renderToString(<PromptwareView surface="plain" files={PLAIN_SKILL} />)
+    const html = renderToString(<PromptwareView baba="plain" files={PLAIN_SKILL} />)
 
     expect(html).toContain('data-slot="promptware"')
     expect(html).not.toContain('data-mapped="true"')

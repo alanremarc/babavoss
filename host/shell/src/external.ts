@@ -1,15 +1,15 @@
-// Bridge connecting process-isolated surfaces (managed by Supervisor) into the Shell surface and HTTP door.
-// Exposes lightweight proxy Surface adapters so ShellModel owns tabs, addresses, generations, and `/` present natively,
+// Bridge connecting process-isolated babas (managed by Supervisor) into the Shell baba and HTTP door.
+// Exposes lightweight proxy Baba adapters so ShellModel owns tabs, addresses, generations, and `/` present natively,
 // while HTTP `/_s/<name>/*`, `/_/supervisor*`, actor-aware reads, and calls forward over authenticated loopback.
 import type { IncomingMessage, ServerResponse } from "node:http"
-import { revealed, surface, type Answer, type AnySurface, type Args, type View } from "../../../core/index.ts"
-import { loadProject, type ResolvedSurface } from "../../runtime/manifest.ts"
+import { revealed, baba, type Answer, type AnyBaba, type Args, type View } from "../../../core/index.ts"
+import { loadProject, type ResolvedBaba } from "../../runtime/manifest.ts"
 import type { DoorProxy } from "../../runtime/door.ts"
 import { createSupervisor, type SupervisorEvent } from "../../runtime/supervisor.ts"
-import { runSurfaceChecks, type SurfaceChecks } from "./checks.ts"
+import { runBabaChecks, type BabaChecks } from "./checks.ts"
 import { promptware } from "./promptware.ts"
 import { withSettings } from "./hosting.ts"
-import { addressed, whole } from "./surface.ts"
+import { addressed, whole } from "./shell.ts"
 
 type TabRow = { at: string; n: number; surface: string }
 
@@ -44,15 +44,15 @@ const sendJson = (res: ServerResponse, status: number, value: unknown) => {
 
 const cacheKey = (actor: string, subPath: string) => `${actor}\0${subPath}`
 
-const prefixNoticeAt = (surfaceName: string, at: string | undefined): string | undefined => {
+const prefixNoticeAt = (babaName: string, at: string | undefined): string | undefined => {
   if (typeof at !== "string" || !at.startsWith("/")) return at
-  if (at === `/${surfaceName}` || at.startsWith(`/${surfaceName}/`)) return at
+  if (at === `/${babaName}` || at.startsWith(`/${babaName}/`)) return at
 
-  return `/${surfaceName}${at === "/" ? "" : at}`
+  return `/${babaName}${at === "/" ? "" : at}`
 }
 
 export type ExternalBridgeOptions = {
-  surfaces: ResolvedSurface[]
+  babas: ResolvedBaba[]
   stateDir: string
   projectRoot?: string
   projectStateDir?: string
@@ -62,38 +62,38 @@ export type ExternalBridgeOptions = {
 }
 
 export function createExternalBridge(options: ExternalBridgeOptions): {
-  surfaces: Record<string, AnySurface>
+  babas: Record<string, AnyBaba>
   proxy: DoorProxy
-  registerSurface: (spec: ResolvedSurface) => AnySurface
-  unregisterSurface: (name: string) => Promise<void>
-  /** The first file a surface's process said it loaded and is no longer what was loaded, or undefined. */
+  registerBaba: (spec: ResolvedBaba) => AnyBaba
+  unregisterBaba: (name: string) => Promise<void>
+  /** The first file a baba's process said it loaded and is no longer what was loaded, or undefined. */
   changedCode: () => string | undefined
-  /** The directory of the skill a registered surface belongs to, or undefined. */
+  /** The directory of the skill a registered baba belongs to, or undefined. */
   skillDir: (name: string) => string | undefined
-  /** A value that changes whenever a supervised surface's kept views, or its state, may read otherwise; undefined for any other. */
+  /** A value that changes whenever a supervised baba's kept views, or its state, may read otherwise; undefined for any other. */
   stamp: (name: string) => number | undefined
 } {
   const views = new Map<string, Map<string, View>>()
   // The refresh a told change started, which a read waits for before it takes what is kept.
   const refreshing = new Map<string, Promise<void>>()
-  // A call under way on a surface: the changes its stream tells meanwhile wait, and those the call's own refresh covers are dropped.
+  // A call under way on a baba: the changes its stream tells meanwhile wait, and those the call's own refresh covers are dropped.
   const calling = new Map<string, number>()
   const held = new Map<string, SupervisorEvent[]>()
-  // The latest version of a surface the bridge has refreshed after a call of its own: a later frame telling it again is no news.
+  // The latest version of a baba the bridge has refreshed after a call of its own: a later frame telling it again is no news.
   const handled = new Map<string, number>()
   const knownActors = new Set<string>(["person"])
   const lastBumpedVersion = new Map<string, number>()
   const pushers = new Map<string, Set<(event: { kind: "sync"; quiet?: true }) => void>>()
   const emitters = new Set<(event: string, data: unknown) => void>()
-  const checksCache = new Map<string, SurfaceChecks>()
-  let lastSyncedSurface: string | undefined
+  const checksCache = new Map<string, BabaChecks>()
+  let lastSyncedBaba: string | undefined
   let changedCode: string | undefined
 
   const emitAll = (event: string, data: unknown) => {
     for (const fn of emitters) fn(event, data)
   }
 
-  // Each change to what a surface's views read from, counted: what its tab says at / is made again once this moves.
+  // Each change to what a baba's views read from, counted: what its tab says at / is made again once this moves.
   const touched = new Map<string, number>()
   const touch = (name: string) => touched.set(name, (touched.get(name) ?? 0) + 1)
 
@@ -148,7 +148,7 @@ export function createExternalBridge(options: ExternalBridgeOptions): {
   }
 
   /**
-   * The view at `subPath` for `actor` as the surface answers now, after any refresh under way. Always asked for: a surface's
+   * The view at `subPath` for `actor` as the baba answers now, after any refresh under way. Always asked for: a baba's
    * view may read what no change of its tells, as files reads the disk, so a kept one is never taken as standing.
    */
   const fresh = async (name: string, subPath: string, actor: string) => {
@@ -177,7 +177,7 @@ export function createExternalBridge(options: ExternalBridgeOptions): {
       evictSubPaths(event.name)
       emitAll("gen-bump", { name: event.name, actor: event.actor, syncPending: true })
     } else if (event.kind === "change") {
-      // While a call of the bridge's own runs on the surface, what its stream tells waits for the call's answer (see callExternal).
+      // While a call of the bridge's own runs on the baba, what its stream tells waits for the call's answer (see callExternal).
       if (calling.has(event.name)) {
         held.set(event.name, [...(held.get(event.name) ?? []), event])
 
@@ -189,10 +189,10 @@ export function createExternalBridge(options: ExternalBridgeOptions): {
     }
   }
 
-  /** A change the surface's stream told: every actor's view of it fetched again, and the shell's tabs told once that is done. */
+  /** A change the baba's stream told: every actor's view of it fetched again, and the shell's tabs told once that is done. */
   const changed = (event: Extract<SupervisorEvent, { kind: "change" }>) => {
     const alreadyBumped = event.version > 0 && event.version <= (lastBumpedVersion.get(event.name) ?? 0)
-    // The supervisor tells a surface of any agent as `agent`, so that is all a surface's cause can name.
+    // The supervisor tells a baba of any agent as `agent`, so that is all a baba's cause can name.
     const isAgentActor = event.cause?.actor === "agent"
     const shouldBump = !event.cause?.quiet && !isAgentActor
     const prevRoot = views.get(event.name)?.get(cacheKey("person", "/"))
@@ -217,7 +217,7 @@ export function createExternalBridge(options: ExternalBridgeOptions): {
   }
 
   const supervisor = createSupervisor({
-    surfaces: options.surfaces,
+    babas: options.babas,
     stateDir: options.stateDir,
     ...(options.projectRoot && { projectRoot: options.projectRoot }),
     ...(options.projectStateDir && { projectStateDir: options.projectStateDir }),
@@ -226,12 +226,12 @@ export function createExternalBridge(options: ExternalBridgeOptions): {
     onEvent: handleEvent,
   })
 
-  const adapted: Record<string, AnySurface> = {}
+  const adapted: Record<string, AnyBaba> = {}
 
-  const makeAdapter = (spec: ResolvedSurface): AnySurface => {
+  const makeAdapter = (spec: ResolvedBaba): AnyBaba => {
     const name = spec.name
 
-    return surface<null, { kind: "sync"; quiet?: true }, { kind: "watch" }>({
+    return baba<null, { kind: "sync"; quiet?: true }, { kind: "watch" }>({
       description: spec.description,
       ...(spec.icon && { icon: spec.icon }),
       init: () => null,
@@ -245,7 +245,7 @@ export function createExternalBridge(options: ExternalBridgeOptions): {
       },
       update: (_model, msg) => {
         if (msg.kind !== "sync") return { refused: `calls to ${name} must go through its process` }
-        lastSyncedSurface = name
+        lastSyncedBaba = name
 
         return { model: null, ...(msg.quiet && { quiet: true as const }) }
       },
@@ -277,15 +277,15 @@ export function createExternalBridge(options: ExternalBridgeOptions): {
         set.delete(send)
       },
       failed: () => ({ kind: "sync" }),
-    }) as AnySurface
+    }) as AnyBaba
   }
 
-  for (const spec of options.surfaces) {
+  for (const spec of options.babas) {
     if (!spec.serve?.length || spec.broken) continue
     adapted[spec.name] = makeAdapter(spec)
   }
 
-  const registerSurface = (spec: ResolvedSurface): AnySurface => {
+  const registerBaba = (spec: ResolvedBaba): AnyBaba => {
     supervisor.register(spec)
 
     const adapter = makeAdapter(spec)
@@ -296,7 +296,7 @@ export function createExternalBridge(options: ExternalBridgeOptions): {
     return adapter
   }
 
-  const unregisterSurface = async (name: string): Promise<void> => {
+  const unregisterBaba = async (name: string): Promise<void> => {
     await supervisor.unregister(name)
     delete adapted[name]
     views.delete(name)
@@ -323,7 +323,7 @@ export function createExternalBridge(options: ExternalBridgeOptions): {
         const name = restartMatch[1]!
 
         if (!supervisor.has(name)) {
-          sendJson(res, 404, { error: `unknown supervised surface ${name}` })
+          sendJson(res, 404, { error: `unknown supervised baba ${name}` })
 
           return true
         }
@@ -348,9 +348,9 @@ export function createExternalBridge(options: ExternalBridgeOptions): {
         if (!skillDir && options.projectRoot) {
           const fresh = await loadProject(options.projectRoot).catch(() => undefined)
 
-          skillDir = fresh?.surfaces.find((s) => s.name === name)?.skillDir
+          skillDir = fresh?.babas.find((s) => s.name === name)?.skillDir
         }
-        sendJson(res, skillDir ? 200 : 404, skillDir ? { files: promptware(skillDir) } : { error: `no skill holds the ${name} surface` })
+        sendJson(res, skillDir ? 200 : 404, skillDir ? { files: promptware(skillDir) } : { error: `no skill holds the ${name} baba` })
 
         return true
       }
@@ -363,12 +363,12 @@ export function createExternalBridge(options: ExternalBridgeOptions): {
 
         if (!dir && options.projectRoot) {
           const fresh = await loadProject(options.projectRoot).catch(() => undefined)
-          const spec = fresh?.surfaces.find((s) => s.name === name && !s.broken)
+          const spec = fresh?.babas.find((s) => s.name === name && !s.broken)
 
           dir = spec?.dir
         }
         if (!dir) {
-          sendJson(res, 404, { error: `unknown surface ${name}` })
+          sendJson(res, 404, { error: `unknown baba ${name}` })
 
           return true
         }
@@ -378,7 +378,7 @@ export function createExternalBridge(options: ExternalBridgeOptions): {
           return true
         }
 
-        const result = await runSurfaceChecks(dir, name)
+        const result = await runBabaChecks(dir, name)
 
         checksCache.set(name, result)
         sendJson(res, 200, result)
@@ -393,12 +393,12 @@ export function createExternalBridge(options: ExternalBridgeOptions): {
 
         if (!supervisor.has(name) && options.projectRoot) {
           const fresh = await loadProject(options.projectRoot).catch(() => undefined)
-          const spec = fresh?.surfaces.find((s) => s.name === name && !s.broken && s.serve?.length)
+          const spec = fresh?.babas.find((s) => s.name === name && !s.broken && s.serve?.length)
 
           if (spec) supervisor.register(spec)
         }
         if (!supervisor.has(name)) {
-          sendJson(res, 404, { error: `unknown supervised surface ${name}` })
+          sendJson(res, 404, { error: `unknown supervised baba ${name}` })
 
           return true
         }
@@ -413,9 +413,9 @@ export function createExternalBridge(options: ExternalBridgeOptions): {
     async beforeRead(path: string, root: View | undefined, actor = "person"): Promise<void> {
       knownActors.add(actor)
       if (path === "/") {
-        const openSurfaces = new Set(tabsOf(root).map((t) => t.surface).filter((name) => supervisor.has(name)))
+        const openBabas = new Set(tabsOf(root).map((t) => t.surface).filter((name) => supervisor.has(name)))
 
-        await Promise.all([...openSurfaces].map((name) => fresh(name, "/", actor)))
+        await Promise.all([...openBabas].map((name) => fresh(name, "/", actor)))
 
         return
       }
@@ -481,7 +481,7 @@ export function createExternalBridge(options: ExternalBridgeOptions): {
 
       const { version, view } = result
 
-      // The caller's view at the path it called is the answer's. Every other view of the surface is fetched again after the
+      // The caller's view at the path it called is the answer's. Every other view of the baba is fetched again after the
       // answer, and the shell's tabs told once that is done: a read meanwhile waits for it.
       evictSubPaths(name)
       setView(name, actor, subPath, view)
@@ -503,16 +503,16 @@ export function createExternalBridge(options: ExternalBridgeOptions): {
     },
 
     async afterShellCall(handle: string, args: Args, afterRoot: View | undefined): Promise<void> {
-      if (handle === "open" && typeof args.surface === "string" && supervisor.has(args.surface)) {
-        const st = await supervisor.ensure(args.surface)
+      if (handle === "open" && typeof args.name === "string" && supervisor.has(args.name)) {
+        const st = await supervisor.ensure(args.name)
 
-        if (st.state === "ready") await refreshRootAllActors(args.surface)
-        bumpTabs(args.surface, true)
+        if (st.state === "ready") await refreshRootAllActors(args.name)
+        bumpTabs(args.name, true)
       } else if (handle === "open_path") {
-        const openSurfaces = [...new Set(tabsOf(afterRoot).map((t) => t.surface).filter((name) => supervisor.has(name)))]
+        const openBabas = [...new Set(tabsOf(afterRoot).map((t) => t.surface).filter((name) => supervisor.has(name)))]
 
         await Promise.all(
-          openSurfaces.map(async (name) => {
+          openBabas.map(async (name) => {
             if (supervisor.status(name).state === "stopped") {
               const st = await supervisor.ensure(name)
 
@@ -544,12 +544,12 @@ export function createExternalBridge(options: ExternalBridgeOptions): {
       }
     },
 
-    consumeChangedSurface(): string | undefined {
-      const surfaceName = lastSyncedSurface
+    consumeChangedBaba(): string | undefined {
+      const babaName = lastSyncedBaba
 
-      lastSyncedSurface = undefined
+      lastSyncedBaba = undefined
 
-      return surfaceName
+      return babaName
     },
 
     async close(): Promise<void> {
@@ -558,10 +558,10 @@ export function createExternalBridge(options: ExternalBridgeOptions): {
   }
 
   return {
-    surfaces: adapted,
+    babas: adapted,
     proxy,
-    registerSurface,
-    unregisterSurface,
+    registerBaba,
+    unregisterBaba,
     changedCode: () => changedCode,
     skillDir: (name) => supervisor.spec(name)?.skillDir,
     stamp: (name) => (supervisor.has(name) ? (touched.get(name) ?? 0) : undefined),

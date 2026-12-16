@@ -4,8 +4,8 @@
 import { existsSync, readdirSync, readFileSync, rmSync } from "node:fs"
 import { join } from "node:path"
 import { readJsonFile, writeTextFile } from "../../runtime/state/json-file.ts"
-import type { Ports } from "../../../core/surface/run.ts"
-import type { ShellModel, Tab } from "./surface.ts"
+import type { Ports } from "../../../core/baba/run.ts"
+import type { ShellModel, Tab } from "./shell.ts"
 
 export const SHELL_FILE = "shell.json"
 export const STATE = "state.json"

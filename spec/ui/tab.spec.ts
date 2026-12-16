@@ -1,4 +1,4 @@
-// Route parameter matching for tab routes in the surface page UI SDK.
+// Route parameter matching for tab routes in the baba page UI SDK.
 import { describe, expect, it } from "bun:test"
 import { matchRoute, servedBelow, tabCache } from "../../ui/tab.tsx"
 
@@ -38,7 +38,7 @@ describe("matchRoute", () => {
   })
 })
 
-describe("a surface's page under the shell", () => {
+describe("a baba's page under the shell", () => {
   it("is drawn from the views it was served, at its own paths, with no read", () => {
     const served = { "/": { title: "Notes" }, "/items/1": { at: "/items/1", text: "one" } }
     const cache = tabCache("/_s/notes", servedBelow("/_s/notes", served))

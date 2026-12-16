@@ -389,7 +389,7 @@ export function SidebarField({
 
 /**
  * Scrubbable compact numeric inspector field: drag horizontally on the prefix label (Shift = 10x) for 60fps preview
- * (`onChange`) and single commit on release (`onCommit`) so dragging never spams surface calls or churns `--gen`.
+ * (`onChange`) and single commit on release (`onCommit`) so dragging never spams baba calls or churns `--gen`.
  * Click to type (Enter/blur commits, Escape reverts, ArrowUp/ArrowDown steps), supports `mixed` multi-select and reset.
  */
 export function SidebarScrub({

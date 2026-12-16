@@ -1,4 +1,4 @@
-// Pure confirmation dialog queue state for surface pages and the Host.
+// Pure confirmation dialog queue state for baba pages and the Host.
 export type ConfirmOptions = {
   title: string
   description?: string

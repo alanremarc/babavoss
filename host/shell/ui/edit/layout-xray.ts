@@ -135,8 +135,8 @@ function collectAtPaths(value: unknown, out: Set<string>): void {
 }
 
 /**
- * Builds the surface's live route map from declared route patterns (from `SupervisedStatus.routes`) and every concrete
- * `at` path present in the surface's root `/` view.
+ * Builds the baba's live route map from declared route patterns (from `SupervisedStatus.routes`) and every concrete
+ * `at` path present in the baba's root `/` view.
  */
 export function extractRouteMap(rootView: unknown, declaredRoutes?: readonly string[]): RouteEntry[] {
   const live = new Set<string>(["/"])
@@ -158,7 +158,7 @@ export function extractRouteMap(rootView: unknown, declaredRoutes?: readonly str
   ]
 }
 
-/** Recursively extracts all offered action handles from a surface JSON view. */
+/** Recursively extracts all offered action handles from a baba JSON view. */
 export function extractHandles(value: unknown, out: OfferedHandle[] = []): OfferedHandle[] {
   if (!value || typeof value !== "object") return out
   if (Array.isArray(value)) {
@@ -181,7 +181,7 @@ export function extractHandles(value: unknown, out: OfferedHandle[] = []): Offer
   return out
 }
 
-/** Returns a surface JSON view stripped of handle descriptors so only live facts remain. */
+/** Returns a baba JSON view stripped of handle descriptors so only live facts remain. */
 export function stripHandles(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(stripHandles)
   if (!value || typeof value !== "object") return value

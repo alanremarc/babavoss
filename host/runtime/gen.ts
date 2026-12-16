@@ -1,11 +1,11 @@
-// Per-tab generation tracking for opt-in optimistic concurrency (CAS): every open tab (or single-surface root) has a
-// monotonic positive integer generation that increments on every non-quiet state mutation by person, surface, or agent.
-// Unlocked agent calls succeed and prepend recent person/surface diffs; passing `--gen N` guards against stale state
+// Per-tab generation tracking for opt-in optimistic concurrency (CAS): every open tab (or single-baba root) has a
+// monotonic positive integer generation that increments on every non-quiet state mutation by person, baba, or agent.
+// Unlocked agent calls succeed and prepend recent person/baba diffs; passing `--gen N` guards against stale state
 // and refuses with 409 + net diff + fresh view if the tab changed since generation N.
 import { join } from "node:path"
 import { tabAt, tabsIn } from "./present/present.ts"
 import { readJsonFile, writeJsonFile } from "./state/json-file.ts"
-import type { Json } from "../../core/surface/view.ts"
+import type { Json } from "../../core/baba/view.ts"
 
 /** Whether a root view is shaped as the shell (holding an open `tabs` list). */
 export const isShellView = (view: Json | undefined): boolean =>
@@ -14,7 +14,7 @@ export const isShellView = (view: Json | undefined): boolean =>
 /**
  * Resolves a request `path` to its generation slot:
  * - On the shell: the canonical open tab path (`tabAt`), or `undefined` for root-level shell paths (`/`).
- * - On a single-surface root without tabs: `"/"`.
+ * - On a single-baba root without tabs: `"/"`.
  */
 export function slotOf(rootView: Json | undefined, path: string): string | undefined {
   if (!isShellView(rootView)) return "/"
@@ -31,7 +31,7 @@ export type Generations = {
   bump(slot: string): number
   /** Drops tracked generations for closed tabs no longer present in `openSlots`. */
   prune(openSlots: readonly string[]): void
-  /** Current generation map for every open tab in `rootView` (or `{ "/": gen }` on a single-surface root). */
+  /** Current generation map for every open tab in `rootView` (or `{ "/": gen }` on a single-baba root). */
   snapshot(rootView: Json | undefined): Record<string, number>
 }
 

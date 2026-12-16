@@ -5,12 +5,12 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { afterEach, expect, it } from "bun:test"
-import { action, detail, surface, view, type Update } from "../../../core/index.ts"
+import { action, detail, baba, view, type Update } from "../../../core/index.ts"
 import { defineRoot } from "../../../host/runtime/root.ts"
 import { startRuntime } from "../../../host/runtime/runtime.ts"
 import { ACTOR_HEADER, endpointFile, PROBE_HEADER, SERVICE_HEADER, STALE_HEADER, type Endpoint } from "../../../host/runtime/service.ts"
 import { readJsonFile } from "../../../host/runtime/state/json-file.ts"
-import { shell } from "../../../host/shell/src/surface.ts"
+import { shell } from "../../../host/shell/src/shell.ts"
 
 type Model = { n: number; note: string }
 
@@ -45,7 +45,7 @@ const pages = view([bump, note, grow], {
     grow: grow.bind({}),
   }),
 })
-const counter = surface<Model, { kind: "grown" | "none" }, { kind: "grow" }>({
+const counter = baba<Model, { kind: "grown" | "none" }, { kind: "grow" }>({
   description: "counts",
   init: () => ({ n: 0, note: "" }),
   update: (m, msg) => (msg.kind === "call" ? pages.update(m, msg) : msg.kind === "grown" ? { model: { ...m, n: m.n + 6 } } : { model: m }),
@@ -112,7 +112,7 @@ const boardPages = view([add, finish, review, reset, mark], {
   },
 })
 let boardReads = 0
-const board = surface<Board, { kind: "none" }, never>({
+const board = baba<Board, { kind: "none" }, never>({
   description: "a board",
   init: () => ({ items: [], tokens: 0, marked: [] }),
   update: (m, msg) => (msg.kind === "call" ? boardPages.update(m, msg) : { model: m }),
@@ -136,7 +136,7 @@ const started = async (dir = mkdtempSync(join(tmpdir(), "shell-door-"))) => {
   if (!dirs.includes(dir)) dirs.push(dir)
   writeFileSync(join(dir, "package.json"), JSON.stringify({ version: "1" }))
 
-  const root = defineRoot({ name: "tabs", ui: dir, surface: shell({ counter, board }) })
+  const root = defineRoot({ name: "tabs", ui: dir, baba: shell({ counter, board }) })
   const runtime = await startRuntime(root, ["--session", "S"], {
     entry: join(dir, "scripts/open.ts"),
     env: { BABAVOSS_HOME: dir },
@@ -165,8 +165,8 @@ const started = async (dir = mkdtempSync(join(tmpdir(), "shell-door-"))) => {
 it("tracks per-tab generations: unlocked calls prepend recent person diffs, optional --gen locks against stale state, and never blocks the person", async () => {
   const { request } = await started()
 
-  expect(await request("/?open")).toContain("actions: bv tabs / ACTION name=value…\n  open surface=NAME   open a surface tab (or bring it to the front if already open)")
-  expect((await request("/", { handle: "open", args: { surface: "counter" } })).split("\n").slice(0, 9)).toEqual([
+  expect(await request("/?open")).toContain("actions: bv tabs / ACTION name=value…\n  open name=NAME   open a baba tab (or bring it to the front if already open)")
+  expect((await request("/", { handle: "open", args: { name: "counter" } })).split("\n").slice(0, 9)).toEqual([
     '+ pointed: "/counter"',
     '+ /counter "Counter" (tab 1, gen 1)',
     'by: "root"',
@@ -211,8 +211,8 @@ it("isolates generations per tab so edits on one tab do not invalidate another t
   const { request } = await started()
 
   await request("/?open")
-  await request("/", { handle: "open", args: { surface: "counter" } })
-  await request("/", { handle: "open", args: { surface: "board" } })
+  await request("/", { handle: "open", args: { name: "counter" } })
+  await request("/", { handle: "open", args: { name: "board" } })
   expect(await request("/counter", { handle: "bump", args: { by: "2" }, gen: 1 })).toBe("n: 0 → 2\ngen: 2")
 
   // Person edits /board freely; /counter stays at gen 2.
@@ -224,32 +224,32 @@ it("isolates generations per tab so edits on one tab do not invalidate another t
   expect(await request("/board", { handle: "add", args: { title: "second" }, gen: 2 })).toContain("gen: 3")
 })
 
-it("reaches a tab by its surface's name, and answers a path into a closed tab with how to open it again", async () => {
+it("reaches a tab by its baba's name, and answers a path into a closed tab with how to open it again", async () => {
   const { request } = await started()
 
   await request("/?open")
-  await request("/", { handle: "open", args: { surface: "counter" } })
+  await request("/", { handle: "open", args: { name: "counter" } })
   // A tab the agent opened itself it is not told of again.
   expect(await request("/counter", { handle: "bump", args: { by: "2" }, gen: 1 })).not.toContain("open tabs:")
   await request("/", { handle: "close", args: { n: 1 } }, true)
   // The agent is told first that the person closed the tab, then why its call is refused.
   expect(await request("/counter", { handle: "bump", args: { by: "1" }, gen: 2 })).toBe(
-    "open tabs: none; closed /counter\nrefused: /counter was closed by the person: open it with open surface=counter at /"
+    "open tabs: none; closed /counter\nrefused: /counter was closed by the person: open it with open name=counter at /"
   )
-  expect(await request("/counter")).toBe("/counter was closed by the person: open it with open surface=counter at /")
-  await request("/", { handle: "open", args: { surface: "counter" } }, true)
+  expect(await request("/counter")).toBe("/counter was closed by the person: open it with open name=counter at /")
+  await request("/", { handle: "open", args: { name: "counter" } }, true)
   expect(await request("/counter", { handle: "bump", args: { by: "1" }, gen: 1 })).toStartWith("open tabs: /counter; the person opened /counter\nn: 0 → 1")
-  // Closed and opened again between two answers: the same tabs are open, but the surface started afresh.
+  // Closed and opened again between two answers: the same tabs are open, but the baba started afresh.
   await request("/", { handle: "close", args: { n: 2 } }, true)
-  await request("/", { handle: "open", args: { surface: "counter" } }, true)
+  await request("/", { handle: "open", args: { name: "counter" } }, true)
   expect(await request("/counter")).toStartWith("open tabs: /counter; the person reopened /counter, started afresh")
 })
 
-it("ends a wait on a surface command's state change", async () => {
+it("ends a wait on a baba command's state change", async () => {
   const { request } = await started()
 
   await request("/?open")
-  await request("/", { handle: "open", args: { surface: "counter" } })
+  await request("/", { handle: "open", args: { name: "counter" } })
 
   const from = Date.now()
 
@@ -262,7 +262,7 @@ it("tells nothing of quiet actions on the page and does not bump generation for 
   const { request } = await started()
 
   await request("/?open")
-  await request("/", { handle: "open", args: { surface: "board" } })
+  await request("/", { handle: "open", args: { name: "board" } })
   await request("/board", { handle: "add", args: { title: "one" } }, true)
   await request("/_/wait?seconds=0")
   // Quiet action must not emit a diff or bump gen (still 2).
@@ -276,7 +276,7 @@ it("keeps detail out of the present at /, counted in one line with where to read
   const { request } = await started()
 
   await request("/?open")
-  await request("/", { handle: "open", args: { surface: "board" } })
+  await request("/", { handle: "open", args: { name: "board" } })
   await request("/board", { handle: "add", args: { title: "one" }, gen: 1 })
   await request("/board", { handle: "add", args: { title: "two" }, gen: 2 })
   await request("/board/items/1", { handle: "finish", args: {}, gen: 3 })
@@ -302,8 +302,8 @@ it("keeps detail out of the present at /, counted in one line with where to read
 it("collapses unchanged tabs on repeat / reads, folds close actions, and omits duplicate actions in pulled diffs", async () => {
   const { request } = await started()
 
-  await request("/", { handle: "open", args: { surface: "counter" } })
-  await request("/", { handle: "open", args: { surface: "board" } })
+  await request("/", { handle: "open", args: { name: "counter" } })
+  await request("/", { handle: "open", args: { name: "board" } })
   const bumped = await request("/counter", { handle: "bump", args: { by: "2" }, gen: 1 })
 
   expect(bumped).toBe("n: 0 → 2\ngen: 2")
@@ -330,7 +330,7 @@ it("answers a call by its outcome alone and reads one fact of a view by its path
   const { request } = await started()
 
   await request("/?open")
-  expect(await request("/", { handle: "open", args: { surface: "board" } })).toStartWith('+ pointed: "/board"\n+ /board "Board" (tab 1, gen 1)\nby: "root"\nitems: []')
+  expect(await request("/", { handle: "open", args: { name: "board" } })).toStartWith('+ pointed: "/board"\n+ /board "Board" (tab 1, gen 1)\nby: "root"\nitems: []')
   await request("/board", { handle: "add", args: { title: "one" }, gen: 1 })
   expect(await request("/board/items/1", { handle: "finish", args: {}, gen: 2 })).toStartWith("done: false → true\n+ action review\n- action finish")
   expect(await request("/board/marked")).toBe("gen: 3\nmarked: []")
@@ -342,7 +342,7 @@ it("tells nothing of what no one did: pointed cleared on restart is no change", 
   const first = await started()
 
   await first.request("/?open")
-  expect(await first.request("/", { handle: "open", args: { surface: "counter" } })).toStartWith('+ pointed: "/counter"')
+  expect(await first.request("/", { handle: "open", args: { name: "counter" } })).toStartWith('+ pointed: "/counter"')
   await first.request("/_/wait?seconds=0")
   await first.runtime.close()
 
@@ -357,7 +357,7 @@ it("answers a client's probe with the service's token and nothing else, building
   const probe = (headers: Record<string, string>) => fetch(`http://127.0.0.1:${runtime.port}/`, { headers: { accept: "application/json", [PROBE_HEADER]: "1", ...headers } })
 
   await request("/?open")
-  await request("/", { handle: "open", args: { surface: "board" } })
+  await request("/", { handle: "open", args: { name: "board" } })
   boardReads = 0
 
   const up = await probe({ [SERVICE_HEADER]: endpoint.token })
@@ -378,7 +378,7 @@ it("diffs per-route sub-route and detail() edits on revisit, unlocked calls, and
   const { request } = await started()
 
   await request("/?open")
-  await request("/", { handle: "open", args: { surface: "board" } })
+  await request("/", { handle: "open", args: { name: "board" } })
   await request("/board", { handle: "add", args: { title: "one" } })
   // Agent visits `/board` (sees tokens: 0) and `/board/items/1` (sees done: false).
   expect(await request("/board")).toContain("tokens: 0")
@@ -407,8 +407,8 @@ it("advances only the pulled tab baseline in pullTab without corrupting subseque
   const { request } = await started()
 
   await request("/?open")
-  await request("/", { handle: "open", args: { surface: "counter" } })
-  await request("/", { handle: "open", args: { surface: "board" } })
+  await request("/", { handle: "open", args: { name: "counter" } })
+  await request("/", { handle: "open", args: { name: "board" } })
   await request("/")
 
   // Person edits both /counter and /board.

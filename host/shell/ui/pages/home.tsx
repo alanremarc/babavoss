@@ -1,5 +1,5 @@
-// Home: the page where no tab is shown. A calm waiting page: the surfaces stand on the rail, so it says only where to
-// look, what is wrong where no surface is found, and the session's footer.
+// Home: the page where no tab is shown. A calm waiting page: the babas stand on the rail, so it says only where to
+// look, what is wrong where no baba is found, and the session's footer.
 import { useEffect, useState, type ReactNode } from "react"
 import { agentNameOf } from "../../../../core/session.ts"
 import { cn } from "../../../../ui/kit/cn.ts"
@@ -10,7 +10,7 @@ export function Desktop({ title, notice, foot }: HomeProps) {
   return (
     <section aria-label="Home" className="flex min-h-0 flex-1 flex-col items-center overflow-auto px-4 py-4 text-body">
       <h1 className="sr-only">{title}</h1>
-      <p className="my-auto max-w-sm text-center text-meta text-muted-foreground">{notice ?? "Pick a surface on the rail, or ask the agent to open one."}</p>
+      <p className="my-auto max-w-sm text-center text-meta text-muted-foreground">{notice ?? "Pick a baba on the rail, or ask the agent to open one."}</p>
       <div className="pt-2">{foot}</div>
     </section>
   )

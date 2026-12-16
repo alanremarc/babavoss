@@ -1,5 +1,5 @@
-// A surface reached by its address alone: from another directory, with no harness, no session and no home of the caller's,
-// `baba ADDRESS` reads and acts as an agent; the surface is told `agent` and nothing more; the session's own agent is told of
+// A baba reached by its address alone: from another directory, with no harness, no session and no home of the caller's,
+// `baba ADDRESS` reads and acts as an agent; the baba is told `agent` and nothing more; the session's own agent is told of
 // the change at its next answer; a browser's request of another origin, or the page's own, is refused; an address wakes a
 // sleeping session; and `--session` given a session's name refuses with its id instead of starting a session.
 import { spawnSync } from "node:child_process"
@@ -12,7 +12,7 @@ import { frontFile, type Front } from "../../host/runtime/front.ts"
 import { poll } from "../support/poll.ts"
 
 const checkout = fileURLToPath(new URL("../..", import.meta.url))
-const SURFACE = `import { action, serveSurface, surface, view } from "babavoss/core"
+const BABA = `import { action, serveBaba, baba, view } from "babavoss/core"
 
 type Model = { text: string; by: string }
 const write = action({
@@ -24,7 +24,7 @@ const write = action({
 })
 const pages = view([write], { "/": (m: Model) => ({ title: "Note", text: m.text, by: m.by, write: write.bind({}) }) })
 
-await serveSurface(surface<Model, { kind: "none" }, never>({
+await serveBaba(baba<Model, { kind: "none" }, never>({
   description: "A note.",
   init: () => ({ text: "", by: "" }),
   update: (m, msg) => (msg.kind === "call" ? pages.update(m, msg) : { model: m }),
@@ -34,7 +34,7 @@ await serveSurface(surface<Model, { kind: "none" }, never>({
 }))
 `
 
-test("an agent with a surface's address reads and acts on it from anywhere, and the session's own agent is told", async () => {
+test("an agent with a baba's address reads and acts on it from anywhere, and the session's own agent is told", async () => {
   const root = realpathSync(mkdtempSync(join(tmpdir(), "baba-address-")))
   const home = join(root, "home")
   const elsewhere = join(root, "elsewhere")
@@ -52,13 +52,13 @@ test("an agent with a surface's address reads and acts on it from anywhere, and 
   }
   const by = (args: string[]) => baba(args, bare, elsewhere)
 
-  mkdirSync(join(skill, "surface/src"), { recursive: true })
-  mkdirSync(join(skill, "surface/node_modules"), { recursive: true })
+  mkdirSync(join(skill, "baba/src"), { recursive: true })
+  mkdirSync(join(skill, "baba/node_modules"), { recursive: true })
   mkdirSync(elsewhere, { recursive: true })
-  symlinkSync(checkout, join(skill, "surface/node_modules/babavoss"))
+  symlinkSync(checkout, join(skill, "baba/node_modules/babavoss"))
   writeFileSync(join(skill, "SKILL.md"), "---\nname: note\ndescription: A note.\n---\n\n# Note\n\nRun `baba open note`.\n")
-  writeFileSync(join(skill, "surface/package.json"), JSON.stringify({ name: "note", private: true, type: "module", baba: { icon: "file", serve: "bun src/serve.ts" } }))
-  writeFileSync(join(skill, "surface/src/serve.ts"), SURFACE)
+  writeFileSync(join(skill, "baba/package.json"), JSON.stringify({ name: "note", private: true, type: "module", baba: { icon: "file", serve: "bun src/serve.ts" } }))
+  writeFileSync(join(skill, "baba/src/serve.ts"), BABA)
 
   try {
     const opened = baba(["open", "note"])
@@ -79,7 +79,7 @@ test("an agent with a surface's address reads and acts on it from anywhere, and 
     expect(read.out).toContain(`actions: baba ${origin} /note ACTION`)
     expect(read.out).toMatch(/^gen: 1$/m)
 
-    // A call: its diff and new generation; the surface was told `agent`, and nothing of who.
+    // A call: its diff and new generation; the baba was told `agent`, and nothing of who.
     const wrote = by([address, "write", "text=hello"])
 
     expect(wrote.status, wrote.err).toBe(0)

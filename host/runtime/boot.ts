@@ -6,7 +6,7 @@ export const BOOT_ID = "babavoss-boot"
 export type Boot = { version: number; views: Record<string, unknown> }
 
 /**
- * The boot island: JSON in a script element that is never run. What a surface says may hold anything, so every character
+ * The boot island: JSON in a script element that is never run. What a baba says may hold anything, so every character
  * that could end the element or open markup is escaped, as JSON lets a string say it: `<`, `>`, `&` and the line separators.
  */
 export const island = (boot: Boot): string =>

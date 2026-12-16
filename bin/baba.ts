@@ -1,7 +1,7 @@
 #!/usr/bin/env bun
-// baba, the evergreen CLI & shell host: opens discovered skill surfaces or any surface path in the active chat session,
-// scaffolds new UI-capable skills (`baba new`), installs the bundled baba skill and salience surface (`baba skill`) and
-// remote/local skills (`baba add`), starts the session shell, and operates the session board, its own or any surface by address.
+// baba, the evergreen CLI & shell host: opens a skill's baba by name, or any baba by path, in the active chat session,
+// scaffolds new UI-capable skills (`baba new`), installs the bundled baba and salience skills (`baba skill`) and
+// remote/local skills (`baba add`), starts the session shell, and operates the session board, its own or any baba by address.
 // A board command, the one an agent runs most, loads only the board's client: the rest is imported by the command that runs it.
 import { cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs"
 import { homedir, tmpdir } from "node:os"
@@ -73,13 +73,13 @@ async function create(args: string[]) {
   const [name] = remaining
 
   if (!name || remaining.length > 1 || !NAME.test(name) || RESERVED.includes(name)) {
-    throw new Refusal(`a surface's name is lowercase kebab-case, such as month-close, and not ${RESERVED.join(" or ")}`)
+    throw new Refusal(`a baba's name is lowercase kebab-case, such as month-close, and not ${RESERVED.join(" or ")}`)
   }
 
-  const [{ findProject }, { createCleanSurface }] = await Promise.all([manifest(), import("../host/shell/src/scaffold.ts")])
+  const [{ findProject }, { createCleanBaba }] = await Promise.all([manifest(), import("../host/shell/src/scaffold.ts")])
   const projectRoot = findProject(process.cwd()).root
   const babavossSpec = from ?? `github:${REPOSITORY}#v${VERSION}`
-  const created = createCleanSurface(projectRoot, name, {
+  const created = createCleanBaba(projectRoot, name, {
     global: isGlobal,
     babavossSpec,
   })
@@ -122,9 +122,9 @@ const linkOrCopy = (src: string, claudeSkills: string, name: string): string => 
   return claudeDest
 }
 
-/** Links `babavoss` and runtime peers into a bundled surface's `node_modules` so it runs immediately offline. */
-const linkBundledSurfaceDeps = (surfaceDir: string) => {
-  const nodeModules = join(surfaceDir, "node_modules")
+/** Links `babavoss` and runtime peers into a bundled baba's `node_modules` so it runs immediately offline. */
+const linkBundledBabaDeps = (babaDir: string) => {
+  const nodeModules = join(babaDir, "node_modules")
 
   mkdirSync(nodeModules, { recursive: true })
   try {
@@ -176,7 +176,7 @@ async function installBundledSkill(args: string[]) {
   cpSync(BUNDLED_SKILL, babaDest, { recursive: true })
 
   copySkillDir(BUNDLED_SALIENCE, salienceDest)
-  linkBundledSurfaceDeps(join(salienceDest, "surface"))
+  linkBundledBabaDeps(join(salienceDest, "baba"))
 
   const installed = [babaDest, salienceDest]
 
@@ -185,7 +185,7 @@ async function installBundledSkill(args: string[]) {
     installed.push(linkOrCopy(salienceDest, claudeSkills, SALIENCE_SKILL_NAME))
   }
 
-  console.log(`installed baba skill (+ salience surface):\n${installed.map((p) => `  ${p}`).join("\n")}`)
+  console.log(`installed the baba and salience skills:\n${installed.map((p) => `  ${p}`).join("\n")}`)
   if (removed.length) console.log(`removed the former tribe skill:\n${removed.map((p) => `  ${p}`).join("\n")}`)
 }
 
@@ -306,8 +306,8 @@ async function addSkill(args: string[]) {
     if (!existsSync(sourceDir) || !statSync(sourceDir).isDirectory()) {
       throw new Error(`skill "${skillName}" was not found at ${sourceDir}`)
     }
-    if (!existsSync(join(sourceDir, "SKILL.md")) && !existsSync(join(sourceDir, "surface"))) {
-      throw new Error(`directory at ${sourceDir} has neither SKILL.md nor surface/`)
+    if (!existsSync(join(sourceDir, "SKILL.md")) && !existsSync(join(sourceDir, "baba"))) {
+      throw new Error(`directory at ${sourceDir} has neither SKILL.md nor baba/`)
     }
 
     const baseRoot = isGlobal ? homedir() : (await manifest()).findProject(process.cwd()).root
@@ -315,12 +315,12 @@ async function addSkill(args: string[]) {
 
     copySkillDir(sourceDir, dest)
 
-    const surfaceDir = join(dest, "surface")
+    const babaDir = join(dest, "baba")
 
-    if (!noInstall && existsSync(join(surfaceDir, "package.json"))) {
-      const installed = Bun.spawnSync([process.execPath, "install"], { cwd: surfaceDir, stdio: ["inherit", "inherit", "inherit"] })
+    if (!noInstall && existsSync(join(babaDir, "package.json"))) {
+      const installed = Bun.spawnSync([process.execPath, "install"], { cwd: babaDir, stdio: ["inherit", "inherit", "inherit"] })
 
-      if (installed.exitCode !== 0) throw new Error(`bun install failed in ${surfaceDir}`)
+      if (installed.exitCode !== 0) throw new Error(`bun install failed in ${babaDir}`)
     }
 
     console.log(`installed ${skillName} to ${dest}\nopen with: baba open ${skillName}`)
@@ -367,7 +367,7 @@ function boardEnv(): { command: string } {
 
 try {
   const argv = process.argv.slice(2)
-  // A surface's address names everything the command needs: no session, and nothing of the home.
+  // A baba's address names everything the command needs: no session, and nothing of the home.
   const addressed = isAddress(argv[0]) || (argv[0] === "--gen" && isAddress(argv[2]))
   const { explicitSession, rest } = addressed ? { rest: argv } : extractSession(argv)
   const [command, ...args] = rest
@@ -399,14 +399,14 @@ try {
     // are looked for only where there is such a file or folder.
     const local = !isExplicitPath(target) && existsSync(resolve(process.cwd(), target))
     const named = async () => {
-      const { discoverSkillSurfaces, findProject } = await manifest()
+      const { discoverSkillBabas, findProject } = await manifest()
 
-      return discoverSkillSurfaces(findProject(process.cwd()).root).some((s) => s.name === target)
+      return discoverSkillBabas(findProject(process.cwd()).root).some((s) => s.name === target)
     }
     const treatAsPath = isExplicitPath(target) || (local && !(await named()))
     const boardArgs = treatAsPath
       ? [...sessionFlags, "/", "open_path", `path=${resolve(process.cwd(), expanded)}`]
-      : [...sessionFlags, "/", "open", `surface=${target}`]
+      : [...sessionFlags, "/", "open", `name=${target}`]
 
     console.log(`agent: ${saidName(sessionName(activeSession))}`)
     process.exitCode = await bv(boardArgs, "baba", cmd)

@@ -7,7 +7,7 @@ import { defineRoot } from "../../../host/runtime/root.ts"
 import { startRuntime } from "../../../host/runtime/runtime.ts"
 import { ACTOR_HEADER, endpointFile, SERVICE_HEADER, type Endpoint } from "../../../host/runtime/service.ts"
 import { readJsonFile } from "../../../host/runtime/state/json-file.ts"
-import { handle } from "../../../core/surface/view.ts"
+import { handle } from "../../../core/baba/view.ts"
 import { poll } from "../../support/poll.ts"
 
 const dirs: string[] = []
@@ -20,7 +20,7 @@ const setup = async () => {
   const root = defineRoot({
     name: "text",
     ui: dir,
-    surface: {
+    baba: {
       description: "text fixture",
       init: () => ({ n: 0, yes: false }),
       update: (m: { n: number; yes: boolean }, msg) =>
@@ -202,7 +202,7 @@ it("7: ignores agent-only writes in pull diffs, and diffs person changes from th
   expect(pulled).not.toContain("yes:")
 })
 
-it("8: attributes changes by person and surface commands", async () => {
+it("8: attributes changes by person and baba commands", async () => {
   const { request } = await setup()
 
   await request("/?open")
@@ -212,6 +212,6 @@ it("8: attributes changes by person and surface commands", async () => {
 
   const pulled = await (await request("/_/wait?seconds=0")).text()
 
-  expect(pulled).toContain("changed by the person and the surface:")
+  expect(pulled).toContain("changed by the person and the baba:")
   expect(pulled).toContain("n: 0 → 4")
 })

@@ -23,7 +23,7 @@ export function TabContent({ address, hidden, children }: { address: string; hid
   )
 }
 
-/** Razor-thin 2px indeterminate hairline along the top edge while a surface starts or hydrates. */
+/** Razor-thin 2px indeterminate hairline along the top edge while a baba starts or hydrates. */
 export function LoadingLine({ active }: { active: boolean }) {
   if (!active) return null
 
@@ -38,7 +38,7 @@ export function LoadingLine({ active }: { active: boolean }) {
   )
 }
 
-/** Crash or build failure panel for a broken surface tab, with optional stderr and 1-click restart. */
+/** Crash or build failure panel for a broken baba tab, with optional stderr and 1-click restart. */
 export const TabBroken = ({ title = "This tab is broken", why, stderr, restart }: { title?: string; why: string; stderr?: string; restart?: () => void }) => (
   <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-auto p-4">
     <Alert variant="destructive" className="w-auto">
@@ -54,7 +54,7 @@ export const TabBroken = ({ title = "This tab is broken", why, stderr, restart }
           <div className="pt-1">
             <Button size="sm" variant="outline" onClick={restart}>
               <RotateCwIcon className="size-3.5" aria-hidden />
-              Restart surface
+              Restart baba
             </Button>
           </div>
         )}

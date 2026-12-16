@@ -1,5 +1,5 @@
 // Kit slider primitive built on Radix Slider: supports 60fps local preview (`onValueChange`) and single commit on
-// release (`onValueCommit`) so dragging never spams surface actions or churns tab generations.
+// release (`onValueCommit`) so dragging never spams baba actions or churns tab generations.
 import * as React from "react"
 import { Slider as SliderPrimitive } from "radix-ui"
 import { cn } from "../cn.ts"

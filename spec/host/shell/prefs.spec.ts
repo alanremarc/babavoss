@@ -75,8 +75,8 @@ describe("canonical worktree preferences", () => {
     expect(mainFile!.startsWith(join(skillHome, "projects"))).toBe(true)
     expect(mainFile!.endsWith("prefs.json")).toBe(true)
 
-    // What surfaces keep beyond a session sits beside it, shared the same way.
-    expect(projectStateDir(wt, { BABAVOSS_HOME: skillHome })).toBe(join(mainFile!, "..", "surfaces"))
+    // What babas keep beyond a session sits beside it, shared the same way.
+    expect(projectStateDir(wt, { BABAVOSS_HOME: skillHome })).toBe(join(mainFile!, "..", "babas"))
     expect(projectStateDir(main, { BABAVOSS_HOME: skillHome })).toBe(projectStateDir(wt, { BABAVOSS_HOME: skillHome }))
     expect(projectStateDir(undefined)).toBeUndefined()
   })

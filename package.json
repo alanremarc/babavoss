@@ -1,7 +1,7 @@
 {
   "name": "babavoss",
   "version": "0.90.0",
-  "description": "A TypeScript framework that gives Agent Skills live, stateful UI surfaces: read and acted on through `baba`, and a live browser tab where the person watches and steers over the same state.",
+  "description": "A TypeScript framework that gives Agent Skills live, stateful UI babas: read and acted on through `baba`, and a live browser tab where the person watches and steers over the same state.",
   "license": "Apache-2.0",
   "repository": {
     "type": "git",
@@ -17,7 +17,7 @@
   "scripts": {
     "check": "tsc --noEmit",
     "spec": "bun test --parallel --timeout=30000",
-    "spec:whole": "bun test --parallel --timeout=30000 --path-ignore-patterns='spec/surfaces.spec.ts' ."
+    "spec:whole": "bun test --parallel --timeout=30000 --path-ignore-patterns='spec/babas.spec.ts' ."
   },
   "bin": {
     "baba": "./bin/baba.ts",

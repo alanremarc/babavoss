@@ -395,7 +395,7 @@ export const ContentEmpty = ({ icon, title, children }: { icon?: ReactNode; titl
   </div>
 )
 
-/** Standard inline destructive error panel (`content/error`) for surface views or failed reads. */
+/** Standard inline destructive error panel (`content/error`) for baba views or failed reads. */
 export function ContentError({
   title = "Something went wrong",
   message,

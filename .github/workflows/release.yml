@@ -1,6 +1,6 @@
 name: Release
 
-# A release is a tag vX.Y.Z of this repository: a skill surface's package.json pins it as github:alanremarc/babavoss#vX.Y.Z
+# A release is a tag vX.Y.Z of this repository: a skill's baba's package.json pins it as github:alanremarc/babavoss#vX.Y.Z
 # to install the SDK from it. When main holds a version that has no tag yet, the checks run and the tag is made, with a
 # GitHub release whose notes are the version's section of the changelog. When main changes the package under a version
 # that is tagged already, it fails.

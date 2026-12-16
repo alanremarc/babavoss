@@ -1,12 +1,12 @@
 // The shell's door: opens the session shell for any project directory, discovering UI-capable skills in project and
-// user skill directories (`.agents/skills/*/surface`, `.claude/skills/*/surface`, `~/.agents/skills/*/surface`,
-// `~/.claude/skills/*/surface`) and supporting ad-hoc `open_path` mounting. Every skill surface runs in its own
+// user skill directories (`.agents/skills/*/baba`, `.claude/skills/*/baba`, `~/.agents/skills/*/baba`,
+// `~/.claude/skills/*/baba`) and supporting ad-hoc `open_path` mounting. Every skill's baba runs in its own
 // isolated OS process supervised lazily on first open and reverse-proxied under `/_s/<name>/*`.
 import { existsSync, statSync } from "node:fs"
 import { homedir } from "node:os"
 import { join, relative, sep } from "node:path"
 import { main } from "../../runtime/bv/door.ts"
-import { discoverSkillSurfaces, loadProject, resolveAdhocSurface } from "../../runtime/manifest.ts"
+import { discoverSkillBabas, loadProject, resolveAdhocBaba } from "../../runtime/manifest.ts"
 import { defineRoot } from "../../runtime/root.ts"
 import { devMode, sessionArg, sourceDirs } from "../../runtime/runtime.ts"
 import { saidName } from "../../../core/session.ts"
@@ -17,9 +17,9 @@ import { createExternalBridge } from "../src/external.ts"
 import { shellUi } from "../src/hosting.ts"
 import { shellState } from "../src/keep.ts"
 import { patchPrefs, projectPrefsFile, projectStateDir, readPrefs } from "../src/prefs.ts"
-import { shell, type SurfaceLifecycle } from "../src/surface.ts"
+import { shell, type BabaLifecycle } from "../src/shell.ts"
 
-// The project's order of surfaces, kept with its preferences, which every worktree of the repository shares.
+// The project's order of babas, kept with its preferences, which every worktree of the repository shares.
 const ORDER = "surfaces.order"
 
 const savedOrder = (raw: string | undefined): string[] => {
@@ -53,12 +53,12 @@ await main("baba", async () => {
   const state = shellState()
   const prefsFile = projectPrefsFile(projectRoot)
   const projectState = projectStateDir(projectRoot)
-  const resolved = project.surfaces
+  const resolved = project.babas
   const supervisedSpecs = resolved.filter((s) => !s.broken && s.serve?.length)
   const broken: Record<string, string> = Object.fromEntries(
     resolved
       .filter((s) => s.broken || !s.serve?.length)
-      .map((s) => [s.name, s.broken ?? `surface ${s.name} has no serve entry (src/serve.ts or package.json "baba".serve)`])
+      .map((s) => [s.name, s.broken ?? `baba ${s.name} has no serve entry (src/serve.ts or package.json "baba".serve)`])
   )
 
   const rawArgs = process.argv.slice(2)
@@ -69,7 +69,7 @@ await main("baba", async () => {
   const stateHome = process.env.BABAVOSS_HOME ?? join(homedir(), ".baba")
   const supervisorStateDir = join(stateHome, "sessions", sanitizeSession(sessionId))
   const external = createExternalBridge({
-    surfaces: supervisedSpecs,
+    babas: supervisedSpecs,
     stateDir: supervisorStateDir,
     projectRoot,
     ...(projectState && { projectStateDir: projectState }),
@@ -77,19 +77,19 @@ await main("baba", async () => {
     ...(prefsFile && { prefsFile }),
   })
 
-  const lifecycle: SurfaceLifecycle = {
+  const lifecycle: BabaLifecycle = {
     mount(targetPath) {
-      const spec = resolveAdhocSurface(targetPath, projectRoot)
+      const spec = resolveAdhocBaba(targetPath, projectRoot)
 
       if (spec.broken) throw new Error(spec.broken)
-      if (!spec.serve?.length) throw new Error(`surface at ${targetPath} has no serve entry (src/serve.ts or package.json "baba".serve)`)
+      if (!spec.serve?.length) throw new Error(`baba at ${targetPath} has no serve entry (src/serve.ts or package.json "baba".serve)`)
 
-      return { name: spec.name, surface: external.registerSurface(spec) }
+      return { name: spec.name, baba: external.registerBaba(spec) }
     },
     resolve(name) {
-      const spec = discoverSkillSurfaces(projectRoot).find((s) => s.name === name && !s.broken && s.serve?.length)
+      const spec = discoverSkillBabas(projectRoot).find((s) => s.name === name && !s.broken && s.serve?.length)
 
-      return spec ? { surface: external.registerSurface(spec), global: spec.scope === "global" } : undefined
+      return spec ? { baba: external.registerBaba(spec), global: spec.scope === "global" } : undefined
     },
   }
 
@@ -100,14 +100,14 @@ await main("baba", async () => {
         follow: dev,
         prefsFile,
       }),
-      surface: shell(external.surfaces, {
+      baba: shell(external.babas, {
         title,
         agent: agentName,
         broken,
         lifecycle,
         global: supervisedSpecs.filter((s) => s.scope === "global").map((s) => s.name),
-        skillOf: (surface: string) => {
-          const dir = external.skillDir(surface)
+        skillOf: (baba: string) => {
+          const dir = external.skillDir(baba)
           const file = dir && join(dir, "SKILL.md")
 
           if (!file || !existsSync(file)) return undefined

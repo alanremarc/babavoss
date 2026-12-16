@@ -1,4 +1,4 @@
-// Shell notifications queue, shell-owned modal queue, expanded rail surface states, and iframe bridge guards.
+// Shell notifications queue, shell-owned modal queue, expanded rail baba states, and iframe bridge guards.
 import { expect, test } from "bun:test"
 import { markOf, standing } from "../../../host/shell/ui/rail/rail.ts"
 import { BRIDGE_VERSION, isChildMessage, isParentMessage } from "../../../ui/bridge.ts"

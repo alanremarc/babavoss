@@ -368,9 +368,9 @@ function PlainPromptware({ files }: { files: PromptFile[] }) {
 }
 
 /** Pure presentational Promptware view over loaded `PromptFile[]`, switching between Salience Lens and Markdown fallback. */
-export function PromptwareView({ surface, files }: { surface: string; files: PromptFile[] }) {
-  const analyzed = useMemo(() => analyzePromptware(surface, files), [surface, files])
-  const [axis, setAxis] = usePref<Axis>("tribe.promptwareAxis", "moments")
+export function PromptwareView({ baba, files }: { baba: string; files: PromptFile[] }) {
+  const analyzed = useMemo(() => analyzePromptware(baba, files), [baba, files])
+  const [axis, setAxis] = usePref<Axis>("shell.promptwareAxis", "moments")
   const defaultPane = (): Pane => {
     if (analyzed.framings[0]) return { kind: "framing", id: analyzed.framings[0].id }
     if (analyzed.unscoped) return { kind: "framing", id: UNSCOPED }
@@ -381,9 +381,9 @@ export function PromptwareView({ surface, files }: { surface: string; files: Pro
 
   useEffect(() => {
     setPane(defaultPane())
-  }, [surface])
+  }, [baba])
 
-  if (!files.length) return <Content.Empty>This surface's skill has no SKILL.md or references.</Content.Empty>
+  if (!files.length) return <Content.Empty>This baba's skill has no SKILL.md or references.</Content.Empty>
   if (!analyzed.mapped) return <PlainPromptware files={files} />
 
   const total = files.reduce((sum, f) => sum + f.lines, 0)
@@ -498,14 +498,14 @@ export function PromptwareView({ surface, files }: { surface: string; files: Pro
   )
 }
 
-export function Promptware({ surface }: { surface: string }) {
+export function Promptware({ baba }: { baba: string }) {
   const [loaded, setLoaded] = useState<Loaded>()
 
   useEffect(() => {
     let live = true
 
     setLoaded(undefined)
-    void fetch(`/_/skill/${encodeURIComponent(surface)}`, { headers: { accept: "application/json" } })
+    void fetch(`/_/skill/${encodeURIComponent(baba)}`, { headers: { accept: "application/json" } })
       .then(async (res) => (await res.json()) as Loaded)
       .catch((error: unknown) => ({ error: error instanceof Error ? error.message : String(error) }))
       .then((next) => live && setLoaded(next))
@@ -513,10 +513,10 @@ export function Promptware({ surface }: { surface: string }) {
     return () => {
       live = false
     }
-  }, [surface])
+  }, [baba])
 
   if (!loaded) return <Content.Empty>Reading the skill…</Content.Empty>
   if ("error" in loaded) return <Content.Error title="The skill could not be read" message={loaded.error} />
 
-  return <PromptwareView surface={surface} files={loaded.files} />
+  return <PromptwareView baba={baba} files={loaded.files} />
 }

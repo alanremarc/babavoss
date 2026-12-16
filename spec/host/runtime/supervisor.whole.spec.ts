@@ -1,4 +1,4 @@
-// Process supervisor & serveSurface() end-to-end specs: lazy spawn, strict IFF handshake + /_/health verification,
+// Process supervisor & serveBaba() end-to-end specs: lazy spawn, strict IFF handshake + /_/health verification,
 // bad-handshake rejection, crash detection & restart, cross-platform macOS/Linux stdin-EOF parent-death guard,
 // SSE change/notice forwarding, changed code said by the process that loaded it, and reverse-proxying `/_s/<name>/*`.
 import { afterEach, expect, test } from "bun:test"
@@ -8,7 +8,7 @@ import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSyn
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { fileURLToPath } from "node:url"
-import type { ResolvedSurface } from "../../../host/runtime/manifest.ts"
+import type { ResolvedBaba } from "../../../host/runtime/manifest.ts"
 import { createSupervisor, verifyHandshake, type Supervisor, type SupervisorEvent } from "../../../host/runtime/supervisor.ts"
 import { poll } from "../../support/poll.ts"
 
@@ -24,13 +24,13 @@ const makeDir = (prefix: string) => {
   return dir
 }
 
-const makeCounterPackage = (root: string, name = "counter"): ResolvedSurface => {
+const makeCounterPackage = (root: string, name = "counter"): ResolvedBaba => {
   const dir = join(root, name)
 
   mkdirSync(join(dir, "src"), { recursive: true })
   writeFileSync(
     join(dir, "src/serve.ts"),
-    `import { action, detail, serveSurface, surface, view } from ${JSON.stringify(coreIndex)}
+    `import { action, detail, serveBaba, baba, view } from ${JSON.stringify(coreIndex)}
 
 type Model = { count: number; note: string }
 const bump = action({
@@ -52,15 +52,15 @@ const pages = view([bump], {
     bump: bump.bind({}),
   }),
 })
-const s = surface<Model, { kind: "none" }, never>({
-  description: "A counter surface. Use when counting.",
+const s = baba<Model, { kind: "none" }, never>({
+  description: "A counter baba. Use when counting.",
   init: () => ({ count: 0, note: "hidden-detail" }),
   update: (m, msg) => (msg.kind === "call" ? pages.update(m, msg) : { model: m }),
   view: pages.view,
   run: async () => {},
   failed: () => ({ kind: "none" }),
 })
-await serveSurface(s)
+await serveBaba(s)
 `
   )
 
@@ -68,7 +68,7 @@ await serveSurface(s)
     name,
     source: `./${name}`,
     dir,
-    description: "A counter surface. Use when counting.",
+    description: "A counter baba. Use when counting.",
     serve: [process.execPath, "src/serve.ts"],
   }
 }
@@ -101,7 +101,7 @@ test("supervisor spawns lazily, verifies handshake + health, reads/calls/persist
   const stateDir = join(root, ".state")
   const spec = makeCounterPackage(root)
   const events: SupervisorEvent[] = []
-  const sup = createSupervisor({ surfaces: [spec], stateDir, projectStateDir: join(root, ".project"), onEvent: (e) => events.push(e) })
+  const sup = createSupervisor({ babas: [spec], stateDir, projectStateDir: join(root, ".project"), onEvent: (e) => events.push(e) })
 
   supervisors.push(sup)
   // Lazy: stopped before first use.
@@ -111,7 +111,7 @@ test("supervisor spawns lazily, verifies handshake + health, reads/calls/persist
   const first = await sup.read("counter", "/", "agent:test", true)
 
   expect(first).toMatchObject({ ok: true, view: { title: "Counter", count: 0, secret: { kind: "detail", value: "hidden-detail" } } })
-  // The surface is handed its own directory of the project's, for what outlives the session.
+  // The baba is handed its own directory of the project's, for what outlives the session.
   expect(first).toMatchObject({ view: { kept: join(root, ".project", "counter") } })
   const ready = sup.status("counter")
 
@@ -137,23 +137,23 @@ test("supervisor spawns lazily, verifies handshake + health, reads/calls/persist
   expect(after).toMatchObject({ ok: true, view: { count: 3, secret: "hidden-detail" } })
 }, 30_000)
 
-test("a surface's process says once that a file it loaded from outside its package changed, by the path its link leads to", async () => {
+test("a baba's process says once that a file it loaded from outside its package changed, by the path its link leads to", async () => {
   const root = makeDir("baba-code-")
-  const dir = join(root, "skill/surface")
+  const dir = join(root, "skill/baba")
   const word = join(root, "packages/linked/word.ts")
   const events: SupervisorEvent[] = []
 
-  // The surface imports a workspace package, which is a link in node_modules to a directory elsewhere in the repository.
+  // The baba imports a workspace package, which is a link in node_modules to a directory elsewhere in the repository.
   for (const made of [join(dir, "src"), join(root, "packages/linked"), join(root, "node_modules")]) mkdirSync(made, { recursive: true })
   symlinkSync(join(root, "packages/linked"), join(root, "node_modules/linked"))
   writeFileSync(word, 'export const word = "one"\n')
   writeFileSync(
     join(dir, "src/serve.ts"),
-    `import { serveSurface, surface } from ${JSON.stringify(coreIndex)}
+    `import { serveBaba, baba } from ${JSON.stringify(coreIndex)}
 import { word } from "linked/word.ts"
 
-await serveSurface(
-  surface<Record<string, never>, { kind: "none" }, never>({
+await serveBaba(
+  baba<Record<string, never>, { kind: "none" }, never>({
     description: "Says a word of another package.",
     init: () => ({}),
     update: (model) => ({ model }),
@@ -166,7 +166,7 @@ await serveSurface(
   )
 
   const sup = createSupervisor({
-    surfaces: [{ name: "worded", source: "./skill/surface", dir, description: "Says a word of another package.", serve: [process.execPath, "src/serve.ts"] }],
+    babas: [{ name: "worded", source: "./skill/baba", dir, description: "Says a word of another package.", serve: [process.execPath, "src/serve.ts"] }],
     stateDir: join(root, ".state"),
     onEvent: (e) => events.push(e),
   })
@@ -187,7 +187,7 @@ await serveSurface(
 test("supervisor rejects processes that fail the IFF handshake (bad token, invalid JSON, timeout) and kills them", async () => {
   const root = makeDir("baba-bad-")
   const stateDir = join(root, ".state")
-  const mkScript = (name: string, code: string): ResolvedSurface => {
+  const mkScript = (name: string, code: string): ResolvedBaba => {
     const dir = join(root, name)
 
     mkdirSync(dir, { recursive: true })
@@ -203,7 +203,7 @@ test("supervisor rejects processes that fail the IFF handshake (bad token, inval
   )
   const hangs = mkScript("hangs", `setInterval(() => {}, 10_000)`)
 
-  const sup = createSupervisor({ surfaces: [badJson, badToken, hangs], stateDir, handshakeTimeoutMs: 400 })
+  const sup = createSupervisor({ babas: [badJson, badToken, hangs], stateDir, handshakeTimeoutMs: 400 })
 
   supervisors.push(sup)
 
@@ -220,7 +220,7 @@ test("supervisor rejects processes that fail the IFF handshake (bad token, inval
   expect(r3).toMatchObject({ state: "broken", error: expect.stringContaining("timed out") })
 }, 30_000)
 
-test("supervised serveSurface process exits cleanly on stdin EOF (macOS & Linux parent-death guard)", async () => {
+test("supervised serveBaba process exits cleanly on stdin EOF (macOS & Linux parent-death guard)", async () => {
   const root = makeDir("baba-eof-")
   const spec = makeCounterPackage(root)
   const child = spawn(spec.serve![0]!, spec.serve!.slice(1), {
@@ -261,7 +261,7 @@ test("supervisor reverse-proxies /_s/<name>/* over a single shell port", async (
   const root = makeDir("baba-proxy-")
   const stateDir = join(root, ".state")
   const spec = makeCounterPackage(root)
-  const sup = createSupervisor({ surfaces: [spec], stateDir })
+  const sup = createSupervisor({ babas: [spec], stateDir })
 
   supervisors.push(sup)
 
@@ -299,7 +299,7 @@ test("supervisor proxy blocks untrusted babavoss-actor spoofing and emits proxie
   mkdirSync(join(dir, "src"), { recursive: true })
   writeFileSync(
     join(dir, "src/serve.ts"),
-    `import { action, serveSurface, surface, view } from ${JSON.stringify(coreIndex)}
+    `import { action, serveBaba, baba, view } from ${JSON.stringify(coreIndex)}
 type Model = { lastActor: string; n: number }
 const act = action({
   name: "act",
@@ -319,7 +319,7 @@ const hush = action({
 const pages = view([act, hush], {
   "/": (m: Model) => ({ title: "Echo", lastActor: m.lastActor, n: m.n, act: act.bind({}), hush: hush.bind({}) }),
 })
-await serveSurface(surface<Model, { kind: "none" }, never>({
+await serveBaba(baba<Model, { kind: "none" }, never>({
   description: "Echo actor",
   init: () => ({ lastActor: "", n: 0 }),
   update: (m, msg) => (msg.kind === "call" ? pages.update(m, msg) : { model: m }),
@@ -331,7 +331,7 @@ await serveSurface(surface<Model, { kind: "none" }, never>({
   )
 
   const sup = createSupervisor({
-    surfaces: [{ name: "echo", source: "./echo", dir, description: "Echo actor", serve: [process.execPath, "src/serve.ts"] }],
+    babas: [{ name: "echo", source: "./echo", dir, description: "Echo actor", serve: [process.execPath, "src/serve.ts"] }],
     stateDir,
     onEvent: (e) => events.push(e),
   })
@@ -369,7 +369,7 @@ await serveSurface(surface<Model, { kind: "none" }, never>({
     expect(quiet.status).toBe(200)
     expect(events.filter((e) => e.kind === "proxied-write")).toHaveLength(1)
 
-    // A trusted caller forwards its verified actor, which the surface is told of as an agent, never as which one.
+    // A trusted caller forwards its verified actor, which the baba is told of as an agent, never as which one.
     const trustedRes = await fetch(`http://127.0.0.1:${port}/_s/echo/`, {
       method: "POST",
       headers: { accept: "application/json", "content-type": "application/json", "babavoss-actor": "agent:S", "x-test-trusted": "1" },

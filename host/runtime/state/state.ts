@@ -1,10 +1,10 @@
-// Where a root's state lives: one directory per agentic session, and the ports that keep a surface's model there.
+// Where a root's state lives: one directory per agentic session, and the ports that keep a baba's model there.
 // The session's directory, where the session runs, is recorded there once by the session's own entry and kept. A session's
 // state is its owner's alone: its directories 0700, its files 0600, since it holds the token that opens the agent's door.
 import { chmodSync, existsSync, lstatSync, mkdirSync, readdirSync, writeFileSync } from "node:fs"
 import { homedir } from "node:os"
 import { dirname, join } from "node:path"
-import type { Ports } from "../../../core/surface/run.ts"
+import type { Ports } from "../../../core/baba/run.ts"
 import { readJsonFile, writeJsonFile } from "./json-file.ts"
 
 export type Env = Readonly<Record<string, string | undefined>>

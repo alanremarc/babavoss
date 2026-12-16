@@ -1,4 +1,4 @@
-// The resident process of one session: owns the session's state directory, runs the surface with its start commands, serves the
+// The resident process of one session: owns the session's state directory, runs the baba with its start commands, serves the
 // door, publishes the endpoint, sleeps when what woke it is spent or when its state directory is gone. It is woken in the directory the session
 // runs in, which is its cwd. The root's runtime entry hands startRuntime its arguments and nothing else.
 // A runtime runs the code it started with, and takes changed code only by starting again: a fresh process in its place, at its
@@ -17,7 +17,7 @@
 import { existsSync, readFileSync, realpathSync, rmSync, statSync, watch, writeFileSync, type FSWatcher } from "node:fs"
 import { dirname, join, resolve, sep } from "node:path"
 import { modelPorts, stateDir } from "./state/state.ts"
-import { run } from "../../core/surface/run.ts"
+import { run } from "../../core/baba/run.ts"
 import type { RootDefinition } from "./root.ts"
 import { agentNameOf } from "../../core/session.ts"
 import { door, type DoorProxy } from "./door.ts"
@@ -34,9 +34,9 @@ export type RuntimeOptions = {
   log?: (line: string) => void
   /** Directories whose change may change the page; default: the root's src and its ui. */
   watch?: string[]
-  /** Directories of code the runtime runs although it did not load it, as a surface whose code did not load: a change there is changed code. */
+  /** Directories of code the runtime runs although it did not load it, as a baba whose code did not load: a change there is changed code. */
   code?: string[]
-  /** Dynamic check for changed code outside `require.cache`, e.g. surfaces added or removed under `.baba/surfaces/`. */
+  /** Dynamic check for changed code outside `require.cache`, e.g. babas added or removed under `.baba/babas/`. */
   codeChanged?: () => string | undefined
   /** Dev mode: changed code restarts the runtime at once, cutting what runs. Default: normal mode, unless BABAVOSS_DEV says. */
   dev?: boolean
@@ -50,7 +50,7 @@ export type RuntimeOptions = {
   exit?: (code?: number) => void
   /** Wakes a fresh process in this one's place, as it was woken; called once this one let go of the session, as it restarts. */
   successor?: () => void
-  /** Optional supervisor proxy for process-isolated surfaces. */
+  /** Optional supervisor proxy for process-isolated babas. */
   proxy?: DoorProxy
   /** The session's name as it is said, where it has one (state/names.ts); else the first it is offered. */
   agent?: string
@@ -183,7 +183,7 @@ export async function startRuntime(
   const entry = options.entry ?? process.argv[1]!
   const { instance } = owner.identity
   const command = options.command ?? `bv ${root.name}`
-  const running = run(root.surface, { ...(root.keep ?? modelPorts)(dir), log })
+  const running = run(root.baba, { ...(root.keep ?? modelPorts)(dir), log })
   const code = loaded(entry)
   const watchers: FSWatcher[] = []
   const now = options.now ?? Date.now
@@ -255,7 +255,7 @@ export async function startRuntime(
   // Normal mode: changed code is said once, and stands as a fact of / until the runtime restarts.
   let stale: string | undefined
   const devHint = (file: string) => file.split(sep).includes(".baba")
-    ? ". For live reload while editing surfaces, enable dev mode and restart Baba once. See the Baba skill."
+    ? ". For live reload while editing babas, enable dev mode and restart Baba once. See the Baba skill."
     : ""
   const staleLine = (file: string) => `code: changed on disk since instance ${instance} started; it runs once restarted: ${command} restart${devHint(file)}`
   const changed = (file: string) => {

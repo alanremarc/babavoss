@@ -5,7 +5,7 @@ import { dirname, join } from "node:path"
 
 export const NAME = /^[a-z][a-z0-9-]*$/
 
-/** Names a surface cannot take because they collide with shell paths, the command word or the bundled skill. */
+/** Names a baba cannot take because they collide with shell paths, the command word or the bundled skill. */
 export const RESERVED = ["baba", "tribe", "settings"]
 
 /** Where the person's settings live, shared across every session and project. */

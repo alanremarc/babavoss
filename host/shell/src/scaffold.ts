@@ -1,9 +1,9 @@
-// Clean-slate skill + surface scaffolding for `baba new NAME [--global]`. Creates `.agents/skills/<name>/` (or
-// `~/.agents/skills/<name>/`) containing `SKILL.md` and a minimal standalone Bun surface package under `surface/`.
+// Clean-slate skill + baba scaffolding for `baba new NAME [--global]`. Creates `.agents/skills/<name>/` (or
+// `~/.agents/skills/<name>/`) containing `SKILL.md` and a minimal standalone Bun baba package under `baba/`.
 import { existsSync, mkdirSync, writeFileSync } from "node:fs"
 import { homedir } from "node:os"
 import { join } from "node:path"
-import { SKILL_SURFACE_SUBDIR } from "../../runtime/manifest.ts"
+import { SKILL_BABA_SUBDIR } from "../../runtime/manifest.ts"
 import { NAME, RESERVED } from "../../runtime/provision.ts"
 
 const json = (value: unknown) => `${JSON.stringify(value, null, 2)}\n`
@@ -15,10 +15,10 @@ const displayTitle = (name: string) =>
     .map((w) => w[0]!.toUpperCase() + w.slice(1))
     .join(" ")
 
-/** Validates a surface name against kebab-case and reserved shell path rules; returns a refusal reason or undefined. */
-export function validateSurfaceName(name: string): string | undefined {
+/** Validates a baba name against kebab-case and reserved shell path rules; returns a refusal reason or undefined. */
+export function validateBabaName(name: string): string | undefined {
   if (!name || !NAME.test(name) || RESERVED.includes(name)) {
-    return `a surface's name must be lowercase kebab-case (e.g. month-close), and not ${RESERVED.join(", ")}`
+    return `a baba's name must be lowercase kebab-case (e.g. month-close), and not ${RESERVED.join(", ")}`
   }
 
   return undefined
@@ -29,29 +29,29 @@ export type ScaffoldOptions = {
   global?: boolean
   /** Override home directory when `global: true` (used by specs). */
   home?: string
-  /** Explicit `babavoss` dependency specifier to write into `surface/package.json`. */
+  /** Explicit `babavoss` dependency specifier to write into `baba/package.json`. */
   babavossSpec?: string
 }
 
-/** Scaffolds a minimal skill directory containing `SKILL.md` and a standalone `surface/` package. */
-export function createCleanSurface(
+/** Scaffolds a minimal skill directory containing `SKILL.md` and a standalone `baba/` package. */
+export function createCleanBaba(
   projectRoot: string,
   name: string,
   options: ScaffoldOptions = {}
 ): { dir: string; skillDir: string; name: string } {
   const clean = name.trim()
-  const invalid = validateSurfaceName(clean)
+  const invalid = validateBabaName(clean)
 
   if (invalid) throw new Error(invalid)
 
   const baseRoot = options.global ? join(options.home ?? homedir(), ".agents", "skills") : join(projectRoot, ".agents", "skills")
   const skillDir = join(baseRoot, clean)
-  const dir = join(skillDir, SKILL_SURFACE_SUBDIR)
+  const dir = join(skillDir, SKILL_BABA_SUBDIR)
 
-  if (existsSync(dir)) throw new Error(`surface "${clean}" already exists at ${dir}`)
+  if (existsSync(dir)) throw new Error(`baba "${clean}" already exists at ${dir}`)
 
   const title = displayTitle(clean)
-  const openHint = options.global ? `~/.agents/skills/${clean}/${SKILL_SURFACE_SUBDIR}` : `.agents/skills/${clean}/${SKILL_SURFACE_SUBDIR}`
+  const openHint = options.global ? `~/.agents/skills/${clean}/${SKILL_BABA_SUBDIR}` : `.agents/skills/${clean}/${SKILL_BABA_SUBDIR}`
 
   mkdirSync(join(dir, "src"), { recursive: true })
   mkdirSync(join(dir, "ui"), { recursive: true })
@@ -64,10 +64,10 @@ export function createCleanSurface(
       skillMd,
       `---\n` +
         `name: ${clean}\n` +
-        `description: ${title} live surface.\n` +
+        `description: ${title} live baba.\n` +
         `---\n\n` +
         `# ${title}\n\n` +
-        `Always run \`baba open ${clean}\` first to open this skill's live Baba Voss surface (or bring its tab to the front if the person already opened it):\n\n` +
+        `Always run \`baba open ${clean}\` first to open this skill's live baba (or bring its tab to the front if the person already opened it):\n\n` +
         `\`\`\`bash\n` +
         `baba open ${clean}\n` +
         `\`\`\`\n\n` +
@@ -114,9 +114,9 @@ export function createCleanSurface(
   )
 
   writeFileSync(
-    join(dir, "src/surface.ts"),
-    `// ${title}: minimal Baba Voss surface.\n` +
-      `import { surface, view } from "babavoss/core"\n\n` +
+    join(dir, "src/baba.ts"),
+    `// ${title}: minimal baba.\n` +
+      `import { baba, view } from "babavoss/core"\n\n` +
       `export type Model = Record<string, never>\n` +
       `type Event = { kind: "none" }\n\n` +
       `const pages = view<Model, never>([], {\n` +
@@ -124,7 +124,7 @@ export function createCleanSurface(
       `    title: ${JSON.stringify(title)},\n` +
       `  }),\n` +
       `})\n\n` +
-      `export default surface<Model, Event, never>({\n` +
+      `export default baba<Model, Event, never>({\n` +
       `  description: ${JSON.stringify(title)},\n` +
       `  init: () => ({}),\n` +
       `  update: (m, message) => (message.kind === "call" ? pages.update(m, message) : { model: m }),\n` +
@@ -136,15 +136,15 @@ export function createCleanSurface(
 
   writeFileSync(
     join(dir, "src/serve.ts"),
-    `// Standalone process entry point for this surface package.\n` +
-      `import { serveSurface } from "babavoss/core"\n` +
-      `import page from "./surface.ts"\n\n` +
-      `await serveSurface(page, { ui: new URL("../ui", import.meta.url) })\n`
+    `// Standalone process entry point for this baba package.\n` +
+      `import { serveBaba } from "babavoss/core"\n` +
+      `import page from "./baba.ts"\n\n` +
+      `await serveBaba(page, { ui: new URL("../ui", import.meta.url) })\n`
   )
 
   writeFileSync(
     join(dir, "ui/index.tsx"),
-    `// ${title} UI: minimal surface composed with Baba Voss 2-layer layouts.\n` +
+    `// ${title} UI: minimal baba composed with Baba Voss 2-layer layouts.\n` +
       `import { Content, Frame, Header } from "babavoss/ui"\n` +
       `import { useTab } from "babavoss/ui"\n\n` +
       `export default function Page() {\n` +
@@ -158,11 +158,11 @@ export function createCleanSurface(
   )
 
   writeFileSync(
-    join(dir, "spec/surface.spec.ts"),
+    join(dir, "spec/baba.spec.ts"),
     `// Stories for ${title}.\n` +
       `import { expect, test } from "bun:test"\n` +
       `import { story } from "babavoss/core"\n` +
-      `import page from "../src/surface.ts"\n\n` +
+      `import page from "../src/baba.ts"\n\n` +
       `test("opens with its title", () => {\n` +
       `  const { agent } = story(page)\n\n` +
       `  expect(agent.sees("/")).toEqual({ title: ${JSON.stringify(title)} })\n` +

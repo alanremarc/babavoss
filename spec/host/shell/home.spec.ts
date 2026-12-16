@@ -10,7 +10,7 @@ describe("home", () => {
     expect(placeOf("/Files")).toEqual({ key: HOME, route: "/" })
   })
 
-  it("formats kebab-case surface names into display labels", () => {
+  it("formats kebab-case baba names into display labels", () => {
     expect([named("design-guide"), named("notes"), named("canvas")]).toEqual(["Design Guide", "Notes", "Canvas"])
   })
 

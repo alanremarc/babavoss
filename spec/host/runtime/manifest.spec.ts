@@ -1,15 +1,15 @@
-// Skill-native project discovery, standalone surface package resolution, ad-hoc path mounting, and remote refusal.
+// Skill-native project discovery, standalone baba package resolution, ad-hoc path mounting, and remote refusal.
 import { afterEach, expect, test } from "bun:test"
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import {
-  discoverSkillSurfaces,
+  discoverSkillBabas,
   findProject,
   loadProject,
   parseServeCommand,
-  resolveAdhocSurface,
-  resolveSurfacePackage,
+  resolveAdhocBaba,
+  resolveBabaPackage,
 } from "../../../host/runtime/manifest.ts"
 
 const dirs: string[] = []
@@ -32,9 +32,9 @@ test("parseServeCommand rewrites leading bun to process.execPath and preserves a
   expect(parseServeCommand("node dist/serve.js")).toEqual(["node", "dist/serve.js"])
 })
 
-test("resolveSurfacePackage reads package.json baba metadata and rejects missing or remote paths", () => {
+test("resolveBabaPackage reads package.json baba metadata and rejects missing or remote paths", () => {
   const project = makeDir("baba-pkg-")
-  const localPkg = join(project, "my-surface")
+  const localPkg = join(project, "my-baba")
 
   mkdirSync(join(localPkg, "src"), { recursive: true })
   mkdirSync(join(localPkg, "ui"), { recursive: true })
@@ -48,7 +48,7 @@ test("resolveSurfacePackage reads package.json baba metadata and rejects missing
   writeFileSync(join(localPkg, "src/serve.ts"), "// serve")
   writeFileSync(join(localPkg, "ui/index.tsx"), "// ui")
 
-  const ok = resolveSurfacePackage("notes", "./my-surface", project)
+  const ok = resolveBabaPackage("notes", "./my-baba", project)
 
   expect(ok).toMatchObject({
     name: "notes",
@@ -59,8 +59,8 @@ test("resolveSurfacePackage reads package.json baba metadata and rejects missing
     uiDir: join(localPkg, "ui"),
   })
   expect(ok.broken).toBeUndefined()
-  expect(resolveSurfacePackage("missing", "./does-not-exist", project).broken).toContain("surface directory not found")
-  expect(resolveSurfacePackage("remote", "github:org/surface#v1", project).broken).toContain("not supported")
+  expect(resolveBabaPackage("missing", "./does-not-exist", project).broken).toContain("baba directory not found")
+  expect(resolveBabaPackage("remote", "github:org/baba#v1", project).broken).toContain("not supported")
 })
 
 test("findProject and loadProject work with skill directories, .git roots, or zero config", async () => {
@@ -75,45 +75,45 @@ test("findProject and loadProject work with skill directories, .git roots, or ze
 
   const proj1 = await loadProject(nested, emptyHome)
 
-  expect(proj1).toMatchObject({ root: repo, surfaces: [] })
+  expect(proj1).toMatchObject({ root: repo, babas: [] })
 
   const bare = makeDir("baba-bare-")
   const proj2 = await loadProject(bare, emptyHome)
 
   expect(proj2.root).toBe(bare)
-  expect(proj2.surfaces).toEqual([])
+  expect(proj2.babas).toEqual([])
 })
 
-test("discoverSkillSurfaces scans project and global skill roots with project overriding global and SKILL.md fallback", async () => {
+test("discoverSkillBabas scans project and global skill roots with project overriding global and SKILL.md fallback", async () => {
   const project = makeDir("baba-skill-proj-")
   const home = makeDir("baba-skill-home-")
 
   const projCanvas = join(project, ".agents/skills/canvas")
 
-  mkdirSync(join(projCanvas, "surface/src"), { recursive: true })
+  mkdirSync(join(projCanvas, "baba/src"), { recursive: true })
   writeFileSync(join(projCanvas, "SKILL.md"), "---\nname: canvas\ndescription: Project canvas description.\n---\n")
-  writeFileSync(join(projCanvas, "surface/src/serve.ts"), "// serve")
+  writeFileSync(join(projCanvas, "baba/src/serve.ts"), "// serve")
 
   const projReview = join(project, ".claude/skills/review")
 
-  mkdirSync(join(projReview, "surface/src"), { recursive: true })
-  writeFileSync(join(projReview, "surface/package.json"), JSON.stringify({ name: "review", baba: { description: "Claude skill review." } }))
-  writeFileSync(join(projReview, "surface/src/serve.ts"), "// serve")
+  mkdirSync(join(projReview, "baba/src"), { recursive: true })
+  writeFileSync(join(projReview, "baba/package.json"), JSON.stringify({ name: "review", baba: { description: "Claude skill review." } }))
+  writeFileSync(join(projReview, "baba/src/serve.ts"), "// serve")
 
   const globalCanvas = join(home, ".agents/skills/canvas")
   const globalShader = join(home, ".agents/skills/shader-lab")
 
-  mkdirSync(join(globalCanvas, "surface/src"), { recursive: true })
+  mkdirSync(join(globalCanvas, "baba/src"), { recursive: true })
   writeFileSync(join(globalCanvas, "SKILL.md"), "---\nname: canvas\ndescription: Global canvas.\n---\n")
-  writeFileSync(join(globalCanvas, "surface/src/serve.ts"), "// serve")
-  mkdirSync(join(globalShader, "surface/src"), { recursive: true })
+  writeFileSync(join(globalCanvas, "baba/src/serve.ts"), "// serve")
+  mkdirSync(join(globalShader, "baba/src"), { recursive: true })
   writeFileSync(join(globalShader, "SKILL.md"), "---\nname: shader-lab\ndescription: Global GLSL workbench.\n---\n")
-  writeFileSync(join(globalShader, "surface/src/serve.ts"), "// serve")
+  writeFileSync(join(globalShader, "baba/src/serve.ts"), "// serve")
 
   mkdirSync(join(project, ".agents/skills/plain-skill"), { recursive: true })
   writeFileSync(join(project, ".agents/skills/plain-skill/SKILL.md"), "---\nname: plain-skill\n---\n")
 
-  const found = discoverSkillSurfaces(project, home)
+  const found = discoverSkillBabas(project, home)
 
   expect(found.map((s) => ({ name: s.name, scope: s.scope, description: s.description }))).toEqual([
     { name: "canvas", scope: "project", description: "Project canvas description." },
@@ -123,35 +123,35 @@ test("discoverSkillSurfaces scans project and global skill roots with project ov
 
   const loaded = await loadProject(project, home)
 
-  expect(loaded.surfaces.map((s) => s.name)).toEqual(["canvas", "review", "shader-lab"])
+  expect(loaded.babas.map((s) => s.name)).toEqual(["canvas", "review", "shader-lab"])
 })
 
-test("resolveAdhocSurface resolves either a skill directory or its surface/ folder directly", () => {
+test("resolveAdhocBaba resolves either a skill directory or its baba/ folder directly", () => {
   const base = makeDir("baba-adhoc-res-")
   const skillDir = join(base, "My Cool Skill")
 
-  mkdirSync(join(skillDir, "surface/src"), { recursive: true })
-  writeFileSync(join(skillDir, "SKILL.md"), "---\nname: cool\ndescription: Ad-hoc cool surface.\n---\n")
-  writeFileSync(join(skillDir, "surface/src/serve.ts"), "// serve")
+  mkdirSync(join(skillDir, "baba/src"), { recursive: true })
+  writeFileSync(join(skillDir, "SKILL.md"), "---\nname: cool\ndescription: Ad-hoc cool baba.\n---\n")
+  writeFileSync(join(skillDir, "baba/src/serve.ts"), "// serve")
 
-  const fromSkill = resolveAdhocSurface(skillDir, base)
+  const fromSkill = resolveAdhocBaba(skillDir, base)
 
   expect(fromSkill).toMatchObject({
     name: "my-cool-skill",
     scope: "adhoc",
-    dir: join(skillDir, "surface"),
+    dir: join(skillDir, "baba"),
     skillDir,
-    description: "Ad-hoc cool surface.",
+    description: "Ad-hoc cool baba.",
   })
   expect(fromSkill.broken).toBeUndefined()
 
-  const fromSurface = resolveAdhocSurface(join(skillDir, "surface"), base)
+  const fromBaba = resolveAdhocBaba(join(skillDir, "baba"), base)
 
-  expect(fromSurface).toMatchObject({
+  expect(fromBaba).toMatchObject({
     name: "my-cool-skill",
     scope: "adhoc",
-    dir: join(skillDir, "surface"),
+    dir: join(skillDir, "baba"),
     skillDir,
-    description: "Ad-hoc cool surface.",
+    description: "Ad-hoc cool baba.",
   })
 })

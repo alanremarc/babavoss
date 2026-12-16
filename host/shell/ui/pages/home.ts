@@ -1,10 +1,10 @@
-// What home needs, worked out without a page: a surface's row at /, its display label, and home's props.
+// What home needs, worked out without a page: a baba's row at /, its display label, and home's props.
 import type { ReactNode } from "react"
 import type { Handle } from "../../../../core/index.ts"
 
-export type SurfaceEntry = { name: string; description?: string; icon?: string; open?: Handle; broken?: string }
+export type BabaEntry = { name: string; description?: string; icon?: string; open?: Handle; broken?: string }
 
-/** Formats a kebab-case surface name into a human display label. */
+/** Formats a kebab-case baba name into a human display label. */
 export const named = (name: string): string =>
   name
     .split(/[-_]+/)

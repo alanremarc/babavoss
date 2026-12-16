@@ -10,4 +10,4 @@
   - **Prefer:** Two to five strokes, each a title in one line, a why that names the reason it moves, and one to three directories.
 - **Attend — Moving strokes as the work moves:** `move` a stroke to `doing` when you start it and `done` when the map's touched count and your checks agree; drop one the work showed wrong, with nothing deleted.
 - **Mute — Strokes as a task log:** A stroke per commit or per edit turns a plan into a diary; the commits already tell that story on the map.
-- **Boundary:** The person decides which strokes stand and in what order; the surface only counts which of their paths the change touches.
+- **Boundary:** The person decides which strokes stand and in what order; the baba only counts which of their paths the change touches.

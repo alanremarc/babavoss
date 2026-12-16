@@ -1,5 +1,5 @@
 // Project-level UI preferences shared across a repository's main checkout and all of its git worktrees: sidebar widths,
-// collapse states, tree fold states, and any surface UI preference keyed by string. Stored in
+// collapse states, tree fold states, and any baba UI preference keyed by string. Stored in
 // `~/.baba/projects/<hash>/prefs.json` keyed by the main worktree root so every worktree and session shares the same
 // canonical cache while keeping repos git-clean. Global user shell settings stay in ~/.baba/settings.json.
 import { existsSync, readFileSync, statSync } from "node:fs"
@@ -76,12 +76,12 @@ export function projectPrefsFile(projectRoot: string | undefined, env: Env = pro
 }
 
 /**
- * Where the project's surfaces keep what outlives a session: `~/.baba/projects/<hash(mainWorktree)>/surfaces/`
+ * Where the project's babas keep what outlives a session: `~/.baba/projects/<hash(mainWorktree)>/babas/`
  * (or under `BABAVOSS_HOME/projects/` when overridden), shared across all linked git worktrees with zero files in the
- * repo. Each surface is handed its own directory under it as `BABAVOSS_PROJECT_STATE_DIR`.
+ * repo. Each baba is handed its own directory under it as `BABAVOSS_PROJECT_STATE_DIR`.
  */
 export function projectStateDir(projectRoot: string | undefined, env: Env = process.env): string | undefined {
-  return projectRoot ? join(projectHome(projectRoot, env), "surfaces") : undefined
+  return projectRoot ? join(projectHome(projectRoot, env), "babas") : undefined
 }
 
 /** Reads the preference map tolerantly: missing or malformed JSON yields an empty object. */

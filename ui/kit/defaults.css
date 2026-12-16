@@ -72,12 +72,12 @@
     display: none;
   }
 }
-/* The theming tokens: the contract a surface's page uses, through Tailwind classes, to follow the person's theme and
+/* The theming tokens: the contract a baba's page uses, through Tailwind classes, to follow the person's theme and
    mode without knowing them. Each name below is the class suffix: bg-primary, text-muted-foreground, border-border,
    rounded-lg, text-meta, h-bar, font-mono. The colours are derived per mode from the theme's numbers, in theme.css;
    an element with data-theme takes a theme of its own by them, --theme-hue, --theme-tint and --theme-vivid, in its own
    mode by the class dark or light.
-   A surface never writes a literal colour, font or size where one of these fits.
+   A baba never writes a literal colour, font or size where one of these fits.
 
    colour     background, foreground       the page and its text
               muted, muted-foreground      quiet fills, and secondary text

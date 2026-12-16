@@ -1,16 +1,16 @@
-// A surface's page as its own process serves it: built on demand, kept between processes, and built again once a file
-// it was made of changed, wherever the file is: the surface's src, a package reached through a link, a path into the repository.
+// A baba's page as its own process serves it: built on demand, kept between processes, and built again once a file
+// it was made of changed, wherever the file is: the baba's src, a package reached through a link, a path into the repository.
 import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { fileURLToPath } from "node:url"
 import { afterEach, expect, it } from "bun:test"
-import { action, serveSurface, surface, view, type ServedSurface } from "../../core/surface/index.ts"
+import { action, serveBaba, baba, view, type ServedBaba } from "../../core/baba/index.ts"
 
 const checkout = fileURLToPath(new URL("../..", import.meta.url))
 const dirs: string[] = []
-const served: ServedSurface[] = []
-const plain = surface<Record<string, never>, { kind: "none" }, never>({
+const served: ServedBaba[] = []
+const plain = baba<Record<string, never>, { kind: "none" }, never>({
   description: "A page made of files outside its package.",
   init: () => ({}),
   update: (model) => ({ model }),
@@ -25,14 +25,14 @@ afterEach(async () => {
 })
 
 /**
- * A repository with a surface whose page imports its own src, a workspace package through its link in node_modules, and
+ * A repository with a baba whose page imports its own src, a workspace package through its link in node_modules, and
  * a file of another package by a relative path. Each gives the page a word and a utility class.
  */
 const repository = () => {
   const repo = realpathSync(mkdtempSync(join(tmpdir(), "serve-page-")))
-  const ui = join(repo, "skill/surface/ui")
+  const ui = join(repo, "skill/baba/ui")
   const files = {
-    own: join(repo, "skill/surface/src/words.ts"),
+    own: join(repo, "skill/baba/src/words.ts"),
     linked: join(repo, "packages/linked/words.tsx"),
     engine: join(repo, "packages/engine/src/words.ts"),
   }
@@ -40,7 +40,7 @@ const repository = () => {
     writeFileSync(files[from], `export const ${from}Word = "${text}"\nexport const ${from}Look = "${look}"\n`)
 
   dirs.push(repo)
-  for (const dir of [ui, join(repo, "skill/surface/src"), join(repo, "packages/linked"), join(repo, "packages/engine/src"), join(repo, "node_modules")])
+  for (const dir of [ui, join(repo, "skill/baba/src"), join(repo, "packages/linked"), join(repo, "packages/engine/src"), join(repo, "node_modules")])
     mkdirSync(dir, { recursive: true })
   symlinkSync(checkout, join(repo, "node_modules/babavoss"))
   symlinkSync(join(repo, "packages/linked"), join(repo, "node_modules/linked"))
@@ -63,9 +63,9 @@ export default function Page() {
   return { state: join(repo, "state"), ui, word }
 }
 
-/** The surface served by a process of its own, as a session's supervisor starts one; a spec ends it before it starts the next. */
+/** The baba served by a process of its own, as a session's supervisor starts one; a spec ends it before it starts the next. */
 const process = async (at: { state: string; ui: string }, dev = false) => {
-  const one = await serveSurface(plain, { ui: at.ui, stateDir: at.state, dev, announce: false, handleSignals: false, log: () => {} })
+  const one = await serveBaba(plain, { ui: at.ui, stateDir: at.state, dev, announce: false, handleSignals: false, log: () => {} })
   const asked = () => fetch(one.url, { headers: { accept: "text/html" } })
 
   served.push(one)
@@ -187,8 +187,8 @@ it("exposes declared route patterns from view() on /_/health and returns version
 
   expect(pages.view.routes).toEqual(["/", "/items/:id"])
 
-  const one = await serveSurface(
-    surface<{ n: number }, { kind: "none" }, never>({
+  const one = await serveBaba(
+    baba<{ n: number }, { kind: "none" }, never>({
       description: "Routes test",
       init: () => ({ n: 0 }),
       update: (m, msg) => (msg.kind === "call" ? pages.update(m, msg) : { model: m }),

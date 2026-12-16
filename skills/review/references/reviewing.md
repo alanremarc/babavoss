@@ -10,7 +10,7 @@
 
 ## When recording a finding
 
-- ~~Raise a doubt as a blocker or a should~~ → **Name what breaks:** A blocker or should carries in `breaks=` the concrete input, state or contract that fails; one you cannot name is a note, and the surface refuses it otherwise.
+- ~~Raise a doubt as a blocker or a should~~ → **Name what breaks:** A blocker or should carries in `breaks=` the concrete input, state or contract that fails; one you cannot name is a note, and the baba refuses it otherwise.
 - **Attend — One finding a failure, pinned to the head:** `find` as you go, at the line of the head tree where the failure lives (file empty and line 0 only for the change as a whole); a blocker ships a break (a hole, lost data, a broken invariant), a should leaves a real cost, a note costs nothing to leave.
 - **Falsifiable failure path > Stylistic commentary:** Severity is where a vibe would enter the score.
   - **Reject:** `severity=blocker text="this helper could be structured better"`.

@@ -1,6 +1,6 @@
-// The shell page: renders the rail on the side the person sets (every surface, open or not, then Settings at the foot),
-// hosts each open skill surface inside a warm same-origin iframe, multiplexes the single Shell SSE stream (targeted by
-// surface when known) to iframes over postMessage, handles shell-level toasts, confirmations, Settings, Edit Mode, and
+// The shell page: renders the rail on the side the person sets (every baba, open or not, then Settings at the foot),
+// hosts each open skill's baba inside a warm same-origin iframe, multiplexes the single Shell SSE stream (targeted by
+// baba when known) to iframes over postMessage, handles shell-level toasts, confirmations, Settings, Edit Mode, and
 // agent `show` pointing, and shows a calm waiting page when no tab is open.
 import { startTransition, Suspense, useCallback, useContext, useEffect, useMemo, useRef, useState, type ComponentProps, type ReactNode } from "react"
 import type { Handle, View } from "../../../core/index.ts"
@@ -21,7 +21,7 @@ import { ChangesContext, ConventionsContext, ServicesContext, type ShellServices
 import type { SettingsPage as SettingsPageOf } from "../settings/ui/page.tsx"
 import { Overlay, PointedAlert, RefusedAlert, StatusAlert, useAway, useSaid, type Connected } from "./shell/connection.tsx"
 import { EditModeShell, type PreviewOverrides } from "./edit/edit-mode.tsx"
-import { named, type SurfaceEntry } from "./pages/home.ts"
+import { named, type BabaEntry } from "./pages/home.ts"
 import { Desktop, factsOf, Foot } from "./pages/home.tsx"
 import { iconFor } from "./rail/icons.tsx"
 import { later } from "./shell/later.ts"
@@ -40,7 +40,7 @@ type RootView = {
   title: string
   agent?: string
   empty?: string
-  surfaces: SurfaceEntry[]
+  babas: BabaEntry[]
   tabs: Row[]
   pointed?: Pointed
   arrange?: Handle
@@ -62,7 +62,7 @@ const FRAME_MS = 16
 const parse = () => placeOf(location.pathname)
 const urlOf = (key: string, route = "/") =>
   key === HOME ? "/" : key === SETTINGS ? "/settings" : key + (route === "/" ? "" : route)
-/** The shell's own pages: home and settings, which are no surface's tab. */
+/** The shell's own pages: home and settings, which are no baba's tab. */
 const own = (key: string) => key === HOME || key === SETTINGS
 
 const editingStorageKey = () => {
@@ -108,7 +108,7 @@ export function Shell() {
   const [at, setAt] = useState(parse)
   const [routes, setRoutes] = useState<Record<string, string>>(() => (at.key.startsWith("/") ? { [at.key]: at.route } : {}))
   const [listeners] = useState(() => new Set<() => void>())
-  const [tabChangeListeners] = useState(() => new Set<(surface?: string) => void>())
+  const [tabChangeListeners] = useState(() => new Set<(baba?: string) => void>())
   const [unread, setUnread] = useState<ReadonlySet<string>>(() => new Set())
   const [loadingTabs, setLoadingTabs] = useState<ReadonlySet<string>>(() => new Set())
   const [editingTabs, setEditingTabs] = useState<ReadonlySet<number>>(readEditingTabs)
@@ -180,9 +180,9 @@ export function Shell() {
       .catch((err: unknown) => setError(err instanceof Error ? err.message : String(err)))
   }, [])
 
-  const { supervised, restartKeys, applySupervised, refreshSupervised, restartSurface } = useSupervisor({ notify, onSync: sync })
+  const { supervised, restartKeys, applySupervised, refreshSupervised, restartBaba } = useSupervisor({ notify, onSync: sync })
 
-  // How each surface's process stands is read once; the stream tells each change of it after.
+  // How each baba's process stands is read once; the stream tells each change of it after.
   useEffect(() => {
     if (!root) sync()
   }, [])
@@ -201,13 +201,13 @@ export function Shell() {
   }, [])
 
   const rows = root?.tabs ?? []
-  // The rail's order is fixed, the surfaces' at /: the open tabs stand in it by their surface.
+  // The rail's order is fixed, the babas' at /: the open tabs stand in it by their baba.
   const ordered = useMemo(() => {
-    const names = (root?.surfaces ?? []).map((s) => s.name)
+    const names = (root?.babas ?? []).map((s) => s.name)
     const rank = (row: Row) => (names.includes(row.surface) ? names.indexOf(row.surface) : names.length)
 
     return [...rows].sort((a, b) => rank(a) - rank(b))
-  }, [root?.surfaces, rows])
+  }, [root?.babas, rows])
   const openSet = useMemo(() => new Set(rows.map((r) => r.at)), [rows])
   const active = own(at.key) ? at.key : openSet.has(at.key) ? at.key : (ordered[0]?.at ?? HOME)
   const activeRef = useRef(active)
@@ -333,7 +333,7 @@ export function Shell() {
     [tabChangeListeners]
   )
 
-  const openSurface = useCallback(
+  const openBaba = useCallback(
     async (name: string) => {
       const existing = rows.find((r) => r.surface === name)
 
@@ -343,10 +343,10 @@ export function Shell() {
         return
       }
 
-      const entry = root?.surfaces.find((s) => s.name === name)
+      const entry = root?.babas.find((s) => s.name === name)
 
       if (!entry?.open) return
-      const res = await call("/", entry.open.name, { surface: name })
+      const res = await call("/", entry.open.name, { name })
 
       if (res.outcome === "refused") {
         notify({ tone: "error", from: name, text: res.reason })
@@ -364,15 +364,15 @@ export function Shell() {
         sync()
       }
     },
-    [go, notify, refreshSupervised, root?.surfaces, rows, sync]
+    [go, notify, refreshSupervised, root?.babas, rows, sync]
   )
 
-  // A drop on the rail sets the surfaces' order at /, which keeps it for the project; / answers with the new order.
+  // A drop on the rail sets the babas' order at /, which keeps it for the project; / answers with the new order.
   const arrange = useCallback(
     async (ids: string[]) => {
       if (!root?.arrange) return
       // Drawn in the new order at once, in the frame the drop ends, so the dropped icon never steps back to its old place.
-      setRoot((was) => was && { ...was, surfaces: [...was.surfaces].sort((a, b) => ids.indexOf(`/${a.name}`) - ids.indexOf(`/${b.name}`)) })
+      setRoot((was) => was && { ...was, babas: [...was.babas].sort((a, b) => ids.indexOf(`/${a.name}`) - ids.indexOf(`/${b.name}`)) })
 
       const res = await call("/", root.arrange.name, { order: ids.map((id) => id.slice(1)).join(" ") })
 
@@ -431,7 +431,7 @@ export function Shell() {
 
   const services = useMemo<ShellServices>(
     () => ({
-      open: openSurface,
+      open: openBaba,
       go: (target) => {
         const place = placeOf(target)
 
@@ -441,15 +441,15 @@ export function Shell() {
       confirm,
       appearance: bridgeAppearance,
     }),
-    [bridgeAppearance, confirm, go, notify, openSurface]
+    [bridgeAppearance, confirm, go, notify, openBaba]
   )
 
-  const surfaceMeta = useMemo(() => new Map((root?.surfaces ?? []).map((s) => [s.name, s])), [root?.surfaces])
+  const babaMeta = useMemo(() => new Map((root?.babas ?? []).map((s) => [s.name, s])), [root?.babas])
   // Each icon is drawn once while it stays the same, so the rail's entries draw again only where what they show changed.
   const icons = useRef(new Map<string, { icon?: string; drawn: ReactNode }>())
   const iconOf = useCallback(
     (name: string) => {
-      const icon = surfaceMeta.get(name)?.icon
+      const icon = babaMeta.get(name)?.icon
       const kept = icons.current.get(name)
 
       if (kept && kept.icon === icon) return kept.drawn
@@ -460,7 +460,7 @@ export function Shell() {
 
       return drawn
     },
-    [surfaceMeta]
+    [babaMeta]
   )
 
   const tabs: Tab[] = ordered.map((row) => {
@@ -536,8 +536,8 @@ export function Shell() {
     [go]
   )
 
-  // Every surface on the rail, in the order of /: an open one by its tab, one not open dimmed, opened by a click.
-  const railTabs: RailItem[] = (root?.surfaces ?? []).map((s) => {
+  // Every baba on the rail, in the order of /: an open one by its tab, one not open dimmed, opened by a click.
+  const railTabs: RailItem[] = (root?.babas ?? []).map((s) => {
     const t = tabs.find((tab) => tab.row.surface === s.name)
 
     if (!t) {
@@ -562,7 +562,7 @@ export function Shell() {
       unread: unread.has(t.row.at),
       editing: editingTabs.has(t.row.n),
       toggleEdit: () => toggleEdit(t.row.n, t.row.at),
-      reload: () => void restartSurface(t.row.surface),
+      reload: () => void restartBaba(t.row.surface),
       ...(t.row.close && { close: () => void closeTab(t.row) }),
     }
   })
@@ -587,7 +587,7 @@ export function Shell() {
                 tabs={railTabs}
                 {...(root?.arrange && { reorder: (ids: string[]) => void arrange(ids) })}
                 active={active}
-                select={(key) => (openSet.has(key) ? go(key) : void openSurface(key.slice(1)))}
+                select={(key) => (openSet.has(key) ? go(key) : void openBaba(key.slice(1)))}
                 settingsActive={active === SETTINGS}
                 onOpenSettings={() => go(SETTINGS)}
                 onNear={() => settingsPage.load()}
@@ -640,7 +640,7 @@ export function Shell() {
                       {!visible && !drawn.has(row.at) ? null : (
                         <EditModeShell
                           editing={editing}
-                          surface={row.surface}
+                          baba={row.surface}
                           label={tabLabel}
                           address={row.at}
                           route={routes[row.at] ?? "/"}
@@ -649,7 +649,7 @@ export function Shell() {
                           inspectors={tabInspectors[row.n]}
                           onNavigate={(nextRoute) => go(row.at, nextRoute)}
                           onExitEdit={() => toggleEdit(row.n, row.at)}
-                          onReload={() => void restartSurface(row.surface)}
+                          onReload={() => void restartBaba(row.surface)}
                           onOverridesChange={(next) =>
                             setEditOverrides((prev) => {
                               const cur = prev[row.n]
@@ -661,11 +661,11 @@ export function Shell() {
                           }
                         >
                           {row.broken !== undefined ? (
-                            <TabBroken why={row.broken} restart={() => void restartSurface(row.surface)} />
+                            <TabBroken why={row.broken} restart={() => void restartBaba(row.surface)} />
                           ) : (
                             <IframeTab
                               address={row.at}
-                              surface={row.surface}
+                              baba={row.surface}
                               route={routes[row.at] ?? "/"}
                               active={visible}
                               editing={editing}
@@ -678,10 +678,10 @@ export function Shell() {
                               onNavigate={(route) => go(row.at, route)}
                               onNotify={notify}
                               onConfirm={confirm}
-                              onOpen={openSurface}
+                              onOpen={openBaba}
                               onGo={(target) => go(placeOf(target).key, placeOf(target).route)}
                               onShortcut={handleForwardedShortcut}
-                              onRestart={() => void restartSurface(row.surface)}
+                              onRestart={() => void restartBaba(row.surface)}
                               onLoadingChange={(loading) => setTabLoading(row.at, loading)}
                               onFrameRef={(el) => setFrameEls((prev) => (prev[row.n] === el ? prev : { ...prev, [row.n]: el }))}
                               onInspectors={(widgets) => setTabInspectors((prev) => ({ ...prev, [row.n]: widgets }))}

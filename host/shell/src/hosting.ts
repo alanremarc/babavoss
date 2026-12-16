@@ -7,13 +7,13 @@ import { homedir, tmpdir } from "node:os"
 import { dirname, extname, join, normalize, resolve, sep } from "node:path"
 import { fileURLToPath } from "node:url"
 import type { UiHosting } from "../../runtime/door.ts"
-import { buildSurfaceUi, buildUi, GZIPPED, MIME_TYPES } from "../../../core/surface/bundle.ts"
+import { buildBabaUi, buildUi, GZIPPED, MIME_TYPES } from "../../../core/baba/bundle.ts"
 import { REPOSITORY, VERSION } from "../../runtime/update.ts"
 import { conventionsOf, nameOf, numbersOf, settingsOf, type Settings } from "../../../ui/conventions.ts"
 import { readSettings, settingsFile, writeSettings } from "../settings/src/store.ts"
 import { patchPrefs, readPrefs } from "./prefs.ts"
 
-export { buildSurfaceUi, buildUi }
+export { buildBabaUi, buildUi }
 
 const here = dirname(fileURLToPath(import.meta.url))
 const frameworkDirs = ["core", "ui", "host"].map((dir) => resolve(here, "../../..", dir))

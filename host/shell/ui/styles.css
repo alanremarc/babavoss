@@ -1,11 +1,11 @@
-/* The shell's page: the kit's design language, with the shell's own classes scanned, and its own surfaces'. */
+/* The shell's page: the kit's design language, with the shell's own classes scanned, and its own babas'. */
 @import "../../../ui/kit/styles.css";
 
 @source ".";
 @source "../settings";
 @source "../../../ui";
 
-/* Subtle 2px edge hairline indicator while a surface starts or hydrates. */
+/* Subtle 2px edge hairline indicator while a baba starts or hydrates. */
 @keyframes baba-load-slide {
   0% {
     transform: translateX(-100%) scaleX(0.35);

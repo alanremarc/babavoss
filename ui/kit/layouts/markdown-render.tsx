@@ -24,7 +24,7 @@ const INLINE = ["p", "a", "code", "strong", "em", "del", "br"]
 const link: Components["a"] = ({ node: _node, href, ...props }) =>
   href && external.test(href) ? <a {...props} href={href} target="_blank" rel="noreferrer noopener" /> : <a {...props} href={href} />
 
-/** In a note, only a link with its own address is a link: one relative to the page would take the surface's page elsewhere. */
+/** In a note, only a link with its own address is a link: one relative to the page would take the baba's page elsewhere. */
 const noteLink: Components["a"] = (props) => (props.href && external.test(props.href) ? link(props) : <span>{props.children}</span>)
 
 const blocks = (highlight: MarkdownProps["highlight"], density: MarkdownDensity): Components => ({

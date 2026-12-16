@@ -1,4 +1,4 @@
-// The rail: a vertical strip on the side the person sets. At its top, every surface as an icon, titled on hover, in the
+// The rail: a vertical strip on the side the person sets. At its top, every baba as an icon, titled on hover, in the
 // order given (reordered by dragging one along y: the drag starts after 4px, the icon follows the pointer inside the strip,
 // the others make room, Escape puts it back, and a drop calls `reorder`): an open one with middle-click close, status/unread dots, and an Edit
 // mode/Reload/Close context menu (no close button, so none is hit by accident); one not open dimmed, opened by a click.
@@ -32,7 +32,7 @@ export type RailItem = {
   why?: string[]
   fresh?: boolean
   unread?: boolean
-  /** The surface is not open: its icon is dimmed, and selecting it opens it. */
+  /** The baba is not open: its icon is dimmed, and selecting it opens it. */
   unopened?: boolean
   editing?: boolean
   toggleEdit?: () => void
@@ -56,7 +56,7 @@ export function Rail({
   tabs: RailItem[]
   active: string
   select: (id: string) => void
-  /** Called with every surface's id in the order a drop leaves them; without it nothing is dragged. */
+  /** Called with every baba's id in the order a drop leaves them; without it nothing is dragged. */
   reorder?: (ids: string[]) => void
   /** The side of the page the rail stands on; what it shows on hover opens away from that edge. */
   side: "left" | "right"
@@ -83,7 +83,7 @@ export function Rail({
     ...(onNear && { near: onNear }),
   }
 
-  // A surface that comes or goes mid-drag leaves the measured strip stale: put the dragged one back.
+  // A baba that comes or goes mid-drag leaves the measured strip stale: put the dragged one back.
   useEffect(() => () => gesture.current.abort(), [tabIds])
 
   const press = (event: ReactPointerEvent) => {
@@ -186,7 +186,7 @@ export function Rail({
 
     if (!target) return
     event.preventDefault()
-    // Arrows move between open surfaces' tabs; one not open only takes focus, and opens on Enter or a click.
+    // Arrows move between open babas' tabs; one not open only takes focus, and opens on Enter or a click.
     if (target !== active && !tabs[nextIndex]?.unopened) select(target)
     buttons[nextIndex]?.focus()
   }
@@ -200,7 +200,7 @@ export function Rail({
       <div
         ref={list}
         role="tablist"
-        aria-label="Surfaces"
+        aria-label="Babas"
         aria-orientation="vertical"
         onKeyDown={keys}
         onPointerDown={press}
@@ -387,7 +387,7 @@ const Entry = memo(function Entry({
         {item.reload && (
           <ContextMenuItem onSelect={() => now()?.reload?.()}>
             <RefreshCwIcon aria-hidden />
-            Reload surface
+            Reload baba
           </ContextMenuItem>
         )}
         {(item.toggleEdit || item.reload) && item.close && <ContextMenuSeparator />}

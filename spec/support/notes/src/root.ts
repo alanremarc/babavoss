@@ -1,7 +1,7 @@
-// The notes fixture: notes the agent keeps for the person, with reminders. The core: harness-free, a surface over one model,
+// The notes fixture: notes the agent keeps for the person, with reminders. The core: harness-free, a baba over one model,
 // with a page the person sees it through.
 import { setTimeout as sleep } from "node:timers/promises"
-import { action, surface, view, type Update } from "babavoss/core"
+import { action, baba, view, type Update } from "babavoss/core"
 import { defineRoot } from "../../../../host/runtime/root.ts"
 import { shellUi } from "../../../../host/shell/src/hosting.ts"
 
@@ -69,9 +69,9 @@ const pages = view([add, remove, clear, remind], {
 
 export default defineRoot({
   name: "demo",
-  // The page: the notes as the person sees them, served from ui/ by the shell's hosting; the surface is the same.
+  // The page: the notes as the person sees them, served from ui/ by the shell's hosting; the baba is the same.
   ui: shellUi(new URL("../ui/", import.meta.url)),
-  surface: surface<Model, Event, Command>({
+  baba: baba<Model, Event, Command>({
     description: "Notes the agent keeps for the person",
     init: () => ({ items: [] }),
     update: (m, message) =>

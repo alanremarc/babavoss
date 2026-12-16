@@ -1,4 +1,4 @@
-// Same-origin postMessage bridge protocol between the Host (parent) and embedded surface iframes (children).
+// Same-origin postMessage bridge protocol between the Host (parent) and embedded baba iframes (children).
 // Keeps theme, conventions, the session's face hues, active route, connection state, SSE changes, edit-mode inspection, shortcuts, notifications, and confirmations synchronized.
 import type { InspectorSnapshot } from "./kit/inspector.ts"
 import type { BridgeAppearance, Conventions } from "./conventions.ts"
@@ -19,7 +19,7 @@ export type ParentMessage =
       active: boolean
       appearance: BridgeAppearance
       conventions: Conventions
-      /** The hue of each member's face in the session, so a surface draws a name as the rail does. */
+      /** The hue of each member's face in the session, so a baba draws a name as the rail does. */
       faces?: Record<string, number>
     }
   | {

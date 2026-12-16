@@ -1,6 +1,6 @@
 ---
 name: review
-description: Use when a change is reviewed. Several perspectives (security, cleanliness, testing, lean, or others given) each read it through their own reviewer and record findings straight onto the review surface, which scores them by fixed arithmetic nobody writes; whoever made the change gives its account and answers findings.
+description: Use when a change is reviewed. Several perspectives (security, cleanliness, testing, lean, or others given) each read it through their own reviewer and record findings straight onto the review baba, which scores them by fixed arithmetic nobody writes; whoever made the change gives its account and answers findings.
 ---
 
 # Review
@@ -18,6 +18,6 @@ Run `baba open review`, then `baba /review`.
 
 ## When a finding, a signature or the score is in play
 
-- **Attend — Who holds the pen:** A finding is written by the reviewer who found it, a signature by the reviewer who read the tree, an answer by whoever made the change; a refusal from the surface names which line was crossed, and the move is changed, never retried as is.
-- **Mute — Relaying in other words:** Never restate a finding, a signature note or the score in words of your own where the surface already says them; point to the path (`/review/N`, `/review/N/findings/K`) instead.
-- **Boundary:** The surface computes every score and refuses the moves that would let a wish enter it, while which perspectives a change needs, and whether its score is good enough to ship, stay with the person.
+- **Attend — Who holds the pen:** A finding is written by the reviewer who found it, a signature by the reviewer who read the tree, an answer by whoever made the change; a refusal from the baba names which line was crossed, and the move is changed, never retried as is.
+- **Mute — Relaying in other words:** Never restate a finding, a signature note or the score in words of your own where the baba already says them; point to the path (`/review/N`, `/review/N/findings/K`) instead.
+- **Boundary:** The baba computes every score and refuses the moves that would let a wish enter it, while which perspectives a change needs, and whether its score is good enough to ship, stay with the person.

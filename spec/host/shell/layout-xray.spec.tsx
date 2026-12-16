@@ -97,7 +97,7 @@ describe("iframe build error detection and icons", () => {
     } as unknown as Document
     const jsonErrDoc = {
       contentType: "application/json",
-      body: { textContent: JSON.stringify({ error: "surface crashed", stderr: "ReferenceError: x" }) },
+      body: { textContent: JSON.stringify({ error: "baba crashed", stderr: "ReferenceError: x" }) },
     } as unknown as Document
     const okHtmlDoc = {
       contentType: "text/html",
@@ -105,13 +105,13 @@ describe("iframe build error detection and icons", () => {
     } as unknown as Document
 
     expect(inspectFrameError(buildErrDoc)).toEqual({
-      title: "Surface UI failed to build",
+      title: "Baba UI failed to build",
       why: "BundlerError: failed to resolve ./missing.ts",
       stderr: "BundlerError: failed to resolve ./missing.ts\n  at ui/index.tsx:4",
     })
     expect(inspectFrameError(jsonErrDoc)).toEqual({
-      title: "Surface failed to load",
-      why: "surface crashed",
+      title: "Baba failed to load",
+      why: "baba crashed",
       stderr: "ReferenceError: x",
     })
     expect(inspectFrameError(okHtmlDoc)).toBeUndefined()

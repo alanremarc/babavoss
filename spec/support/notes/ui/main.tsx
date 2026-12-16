@@ -1,5 +1,5 @@
-// The demo's page: the notes as the person sees them. It reads the surface's views, calls its handles and follows its
-// changes through the door; nothing here is state the agent should know, that is the surface's.
+// The demo's page: the notes as the person sees them. It reads the baba's views, calls its handles and follows its
+// changes through the door; nothing here is state the agent should know, that is the baba's.
 import { useCallback, useEffect, useState } from "react"
 import { createRoot } from "react-dom/client"
 import { BellIcon, BellRingIcon, CheckIcon, PlusIcon, StickyNoteIcon, Trash2Icon } from "lucide-react"
@@ -14,7 +14,7 @@ type Notes = { notes: Note[] }
 
 const muted = "text-muted-foreground"
 
-/** The view at a path now and after every change the surface announces. */
+/** The view at a path now and after every change the baba announces. */
 function useView<V>(path: string): { view?: V; error?: string } {
   const [state, setState] = useState<{ view?: V; error?: string }>({})
   const load = useCallback(

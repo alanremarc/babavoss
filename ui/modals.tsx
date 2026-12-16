@@ -1,4 +1,4 @@
-// Confirmation dialog host rendered at the page root (standalone surface or Host) so confirmations escape clipping.
+// Confirmation dialog host rendered at the page root (standalone baba or Host) so confirmations escape clipping.
 import { Button } from "./kit/components/button.tsx"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "./kit/components/dialog.tsx"
 import type { ModalEntry } from "./modals.ts"

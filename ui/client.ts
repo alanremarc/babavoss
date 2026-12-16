@@ -1,7 +1,7 @@
-// The browser side of the door: the surface's paths are the URLs, GET reads, POST calls, and the event stream tells of
+// The browser side of the door: the baba's paths are the URLs, GET reads, POST calls, and the event stream tells of
 // changes, agent/person calls, health notices, and sleep.
 import { PROOF_META, PROOF_PATH } from "../core/session.ts"
-import type { Args, Noticed, View } from "../core/surface/index.ts"
+import type { Args, Noticed, View } from "../core/baba/index.ts"
 
 export type Answer<V = View> = { outcome: "written"; view: V } | { outcome: "refused"; reason: string }
 export type Change = { version: number; jobs: string[]; surface?: string }
@@ -44,7 +44,7 @@ export type StreamListeners<S = Record<string, unknown>> = {
 }
 
 /**
- * Told on every change of the surface, agent/person calls, health lines, and whether the stream is up or asleep.
+ * Told on every change of the baba, agent/person calls, health lines, and whether the stream is up or asleep.
  * The open EventSource itself keeps the session runtime awake while connected. The browser reconnects by itself;
  * returns stop, which also ends asking whether a gone runtime is back.
  */

@@ -4,11 +4,11 @@
 // identity, not its index; a tab once, as its heading; standing prose and long texts by where to read
 // them; a reorder by what moved; detail by how much of it there is, and where to read it. Who made a change is the
 // caller's to say.
-import { isDetail, meant, revealed, type Handle, type Json } from "../../../core/surface/view.ts"
+import { isDetail, meant, revealed, type Handle, type Json } from "../../../core/baba/view.ts"
 
 /** The fields that name a row of a list, in order: the first every row has, unique in its list, is its identity; else its index. */
 export const IDENTITY = ["at", "n", "id", "name", "key"]
-/** The name of standing prose: how a surface is worked, told whole only in the whole present, since it holds whatever changes. */
+/** The name of standing prose: how a baba is worked, told whole only in the whole present, since it holds whatever changes. */
 export const STANDING = "how"
 /** A text longer than this is told in a change cut, with where to read it whole. */
 export const LONG = 200
@@ -29,7 +29,7 @@ export type Say = {
   actions?: false
   /** Tab paths unchanged since the agent's last `/` read, collapsed to a 1-line pointer on subsequent `/` reads. */
   unchanged?: ReadonlySet<string>
-  /** Current optimistic-concurrency generation for a single tab or single-surface view, printed in `actions:`. */
+  /** Current optimistic-concurrency generation for a single tab or single-baba view, printed in `actions:`. */
   gen?: number
   /** Current generation map per open tab path (`tab.at -> gen`), printed in shell `/` headings and tab `actions:`. */
   gens?: Record<string, number>
@@ -292,11 +292,11 @@ export const tabsIn = (view: Json | undefined): { at: string; n?: number; headin
 /** The path of the open tab a path is in; undefined where it is in none. */
 export const tabAt = (view: Json | undefined, path: string): string | undefined => tabsOf(view)?.find((t) => path === t.at || path.startsWith(`${t.at}/`))?.at
 
-/** Whether a tab stands at its surface's name, /NAME, which then says its surface. */
+/** Whether a tab stands at its baba's name, /NAME, which then says its baba. */
 const named = (tab: Tab) => typeof tab.surface === "string" && tab.at === `/${tab.surface}`
 
 /**
- * A tab's one line: its path, its surface where the path does not say it, its title; and where it stands at its surface's
+ * A tab's one line: its path, its baba where the path does not say it, its title; and where it stands at its baba's
  * name, its number, so a tab opened again at the name reads as another.
  */
 export const heading = (tab: Tab, gen?: number) => {

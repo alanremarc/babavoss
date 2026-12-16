@@ -1,10 +1,10 @@
-// Tests for Surface Checks: JUnit XML parsing of nested describe/test trees, failure extraction, behavioral narrative
-// generation, fast spec discovery (excluding *.whole.spec.ts), and running real surface specs.
+// Tests for Baba Checks: JUnit XML parsing of nested describe/test trees, failure extraction, behavioral narrative
+// generation, fast spec discovery (excluding *.whole.spec.ts), and running real baba specs.
 import { afterEach, describe, expect, it } from "bun:test"
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { buildChecksNarrative, findSurfaceSpecs, parseJunitXml, runSurfaceChecks } from "../../../host/shell/src/checks.ts"
+import { buildChecksNarrative, findBabaSpecs, parseJunitXml, runBabaChecks } from "../../../host/shell/src/checks.ts"
 
 const dirs: string[] = []
 const makeDir = (prefix: string) => {
@@ -19,12 +19,12 @@ afterEach(() => {
   for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true })
 })
 
-describe("surface checks", () => {
+describe("baba checks", () => {
   it("parses nested JUnit XML suites, failures, and skipped cases into a behavioral scenario tree", () => {
     const xml = `<?xml version="1.0" encoding="UTF-8"?>
 <testsuites name="bun test" tests="3" assertions="9" failures="1" skipped="1" time="0.042">
-  <testsuite name="spec/surface.spec.ts" file="spec/surface.spec.ts" tests="3" assertions="9" failures="1" skipped="1" time="0.040">
-    <testsuite name="review queue" file="spec/surface.spec.ts" line="4" tests="3" assertions="9" failures="1" skipped="1" time="0">
+  <testsuite name="spec/baba.spec.ts" file="spec/baba.spec.ts" tests="3" assertions="9" failures="1" skipped="1" time="0.040">
+    <testsuite name="review queue" file="spec/baba.spec.ts" line="4" tests="3" assertions="9" failures="1" skipped="1" time="0">
       <testcase name="accepts a valid proposal &amp; notifies" classname="review queue" time="0.002" assertions="5" />
       <testcase name="rejects empty notes" classname="review queue" time="0.004" assertions="4">
         <failure message="Expected refusal">got written instead</failure>
@@ -58,7 +58,7 @@ describe("surface checks", () => {
   it("handles > inside quoted attributes and preserves whitespace in failure output", () => {
     const xml = `<?xml version="1.0" encoding="UTF-8"?>
 <testsuites name="bun test" tests="2" assertions="3" failures="1" skipped="0" time="0.010">
-  <testsuite name="edge cases" file="spec/surface.spec.ts" tests="2" assertions="3" failures="1" skipped="0" time="0.010">
+  <testsuite name="edge cases" file="spec/baba.spec.ts" tests="2" assertions="3" failures="1" skipped="0" time="0.010">
     <testcase name="a -> b &amp; c" classname='edge > cases' time="0.001" assertions="2" />
     <testcase name="formats diff > nicely" classname="edge cases" time="0.002" assertions="1">
       <failure message="Expected equality">
@@ -82,20 +82,20 @@ describe("surface checks", () => {
     const dir = makeDir("baba-check-specs-")
 
     mkdirSync(join(dir, "spec"), { recursive: true })
-    writeFileSync(join(dir, "spec/surface.spec.ts"), "")
+    writeFileSync(join(dir, "spec/baba.spec.ts"), "")
     writeFileSync(join(dir, "spec/preview.whole.spec.ts"), "")
     writeFileSync(join(dir, "spec/helper.ts"), "")
 
-    expect(findSurfaceSpecs(dir)).toEqual(["spec/surface.spec.ts"])
+    expect(findBabaSpecs(dir)).toEqual(["spec/baba.spec.ts"])
     expect(buildChecksNarrative("demo", { total: 0, passed: 0, failed: 0, skipped: 0, assertions: 0 }, [])).toContain("No fast behavioral specs")
   })
 
-  it("runs a real surface's fast specs and returns live passing scenario data", async () => {
+  it("runs a real baba's fast specs and returns live passing scenario data", async () => {
     const dir = makeDir("baba-check-run-")
 
     mkdirSync(join(dir, "spec"), { recursive: true })
     writeFileSync(
-      join(dir, "spec/surface.spec.ts"),
+      join(dir, "spec/baba.spec.ts"),
       `import { describe, expect, it } from "bun:test"\n` +
         `describe("canvas stories", () => {\n` +
         `  it("shows the active document", () => { expect(1 + 1).toBe(2) })\n` +
@@ -103,7 +103,7 @@ describe("surface checks", () => {
         `})\n`
     )
 
-    const result = await runSurfaceChecks(dir, "demo")
+    const result = await runBabaChecks(dir, "demo")
 
     expect(result.status).toBe("passed")
     expect(result.total).toBe(2)
@@ -114,19 +114,19 @@ describe("surface checks", () => {
     expect(result.narrative).toBe("All 2 scenarios verified (2 assertions) covering canvas stories.")
   })
 
-  it("coalesces concurrent runs for the same surface into a single in-flight check", async () => {
+  it("coalesces concurrent runs for the same baba into a single in-flight check", async () => {
     const dir = makeDir("baba-check-dedup-")
 
     mkdirSync(join(dir, "spec"), { recursive: true })
     writeFileSync(
-      join(dir, "spec/surface.spec.ts"),
+      join(dir, "spec/baba.spec.ts"),
       `import { describe, expect, it } from "bun:test"\n` +
         `describe("dedup", () => {\n` +
         `  it("passes", () => { expect(true).toBe(true) })\n` +
         `})\n`
     )
 
-    const [a, b] = await Promise.all([runSurfaceChecks(dir, "dedup"), runSurfaceChecks(dir, "dedup")])
+    const [a, b] = await Promise.all([runBabaChecks(dir, "dedup"), runBabaChecks(dir, "dedup")])
 
     expect(a).toBe(b)
     expect(a.status).toBe("passed")

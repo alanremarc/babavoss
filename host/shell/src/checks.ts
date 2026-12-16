@@ -1,6 +1,6 @@
-// Surface Checks runner & JUnit XML scenario tree parser: runs a surface's fast specs (`*.spec.ts`, excluding
+// Baba Checks runner & JUnit XML scenario tree parser: runs a baba's fast specs (`*.spec.ts`, excluding
 // `*.whole.spec.ts`) via `bun test --reporter=junit`, parses nested `<testsuite>` / `<testcase>` trees into a clean
-// behavioral scenario tree, and builds a high-level narrative of the surface's intended behavior.
+// behavioral scenario tree, and builds a high-level narrative of the baba's intended behavior.
 import { spawn } from "node:child_process"
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"
@@ -25,8 +25,8 @@ export type CheckSuite = {
   cases: CheckCase[]
 }
 
-export type SurfaceChecks = {
-  surface: string
+export type BabaChecks = {
+  baba: string
   status: "passed" | "failed" | "empty" | "error"
   ranAt: number
   durationMs: number
@@ -190,7 +190,7 @@ const prettySuiteName = (raw: string): string => {
   if (!raw.endsWith(".ts") && !raw.endsWith(".tsx")) return raw
   const base = basename(raw).replace(/\.spec\.tsx?$/, "")
 
-  if (base === "surface") return "Core behavior"
+  if (base === "baba") return "Core behavior"
 
   return base
     .split(/[-_]+/)
@@ -273,13 +273,13 @@ function countTree(suites: readonly CheckSuite[]): { total: number; passed: numb
   return { total, passed, failed, skipped, assertions }
 }
 
-/** Synthesizes a high-level human narrative sentence summarizing the surface's verified behavior. */
+/** Synthesizes a high-level human narrative sentence summarizing the baba's verified behavior. */
 export function buildChecksNarrative(
-  surface: string,
+  baba: string,
   counts: { total: number; passed: number; failed: number; skipped: number; assertions: number },
   suites: readonly CheckSuite[]
 ): string {
-  if (counts.total === 0) return `No fast behavioral specs found for ${surface} yet.`
+  if (counts.total === 0) return `No fast behavioral specs found for ${baba} yet.`
 
   const groups = suites.map((s) => s.name).filter(Boolean)
   const coverage =
@@ -304,7 +304,7 @@ export function buildChecksNarrative(
 /** Parses Bun's JUnit XML output into a normalized scenario tree and counts. */
 export function parseJunitXml(
   xml: string,
-  surface: string
+  baba: string
 ): {
   suites: CheckSuite[]
   total: number
@@ -327,13 +327,13 @@ export function parseJunitXml(
     suites,
     ...counts,
     durationMs,
-    narrative: buildChecksNarrative(surface, counts, suites),
+    narrative: buildChecksNarrative(baba, counts, suites),
   }
 }
 
-/** Finds all fast spec files (`*.spec.ts`/`*.spec.tsx`, excluding `*.whole.spec.*`) under a surface package. */
-export function findSurfaceSpecs(surfaceDir: string): string[] {
-  const specRoot = existsSync(join(surfaceDir, "spec")) ? join(surfaceDir, "spec") : surfaceDir
+/** Finds all fast spec files (`*.spec.ts`/`*.spec.tsx`, excluding `*.whole.spec.*`) under a baba package. */
+export function findBabaSpecs(babaDir: string): string[] {
+  const specRoot = existsSync(join(babaDir, "spec")) ? join(babaDir, "spec") : babaDir
   const found: string[] = []
   const walk = (dir: string) => {
     if (!existsSync(dir)) return
@@ -343,7 +343,7 @@ export function findSurfaceSpecs(surfaceDir: string): string[] {
 
       if (entry.isDirectory()) walk(full)
       else if (entry.isFile() && /\.spec\.tsx?$/.test(entry.name) && !/\.whole\.spec\.tsx?$/.test(entry.name)) {
-        found.push(relative(surfaceDir, full))
+        found.push(relative(babaDir, full))
       }
     }
   }
@@ -355,7 +355,7 @@ export function findSurfaceSpecs(surfaceDir: string): string[] {
 
 const CHECK_TIMEOUT_MS = 15_000
 const KILL_GRACE_MS = 500
-const inFlight = new Map<string, Promise<SurfaceChecks>>()
+const inFlight = new Map<string, Promise<BabaChecks>>()
 
 /** Signals the child's entire POSIX process group (`-pid`), falling back to `pid` where PGID signalling is unavailable. */
 const signalGroup = (pid: number, signal: NodeJS.Signals) => {
@@ -370,13 +370,13 @@ const signalGroup = (pid: number, signal: NodeJS.Signals) => {
   }
 }
 
-async function executeSurfaceChecks(surfaceDir: string, surfaceName: string, timeoutMs: number): Promise<SurfaceChecks> {
+async function executeBabaChecks(babaDir: string, babaName: string, timeoutMs: number): Promise<BabaChecks> {
   const ranAt = Date.now()
-  const specFiles = findSurfaceSpecs(surfaceDir)
+  const specFiles = findBabaSpecs(babaDir)
 
   if (!specFiles.length) {
     return {
-      surface: surfaceName,
+      baba: babaName,
       status: "empty",
       ranAt,
       durationMs: 0,
@@ -386,7 +386,7 @@ async function executeSurfaceChecks(surfaceDir: string, surfaceName: string, tim
       skipped: 0,
       assertions: 0,
       specFiles: [],
-      narrative: buildChecksNarrative(surfaceName, { total: 0, passed: 0, failed: 0, skipped: 0, assertions: 0 }, []),
+      narrative: buildChecksNarrative(babaName, { total: 0, passed: 0, failed: 0, skipped: 0, assertions: 0 }, []),
       suites: [],
     }
   }
@@ -397,7 +397,7 @@ async function executeSurfaceChecks(surfaceDir: string, surfaceName: string, tim
 
   try {
     const child = spawn(process.execPath, ["test", "--reporter=junit", "--reporter-outfile", reportFile, ...specFiles], {
-      cwd: surfaceDir,
+      cwd: babaDir,
       detached: true,
       stdio: ["ignore", "pipe", "pipe"],
     })
@@ -438,7 +438,7 @@ async function executeSurfaceChecks(surfaceDir: string, surfaceName: string, tim
 
     if (timedOut) {
       return {
-        surface: surfaceName,
+        baba: babaName,
         status: "error",
         ranAt,
         durationMs: elapsed,
@@ -448,7 +448,7 @@ async function executeSurfaceChecks(surfaceDir: string, surfaceName: string, tim
         skipped: 0,
         assertions: 0,
         specFiles,
-        narrative: `Checks timed out for ${surfaceName}.`,
+        narrative: `Checks timed out for ${babaName}.`,
         suites: [],
         error: `bun test timed out after ${timeoutMs}ms`,
       }
@@ -456,10 +456,10 @@ async function executeSurfaceChecks(surfaceDir: string, surfaceName: string, tim
 
     if (existsSync(reportFile)) {
       const xml = readFileSync(reportFile, "utf8")
-      const parsed = parseJunitXml(xml, surfaceName)
+      const parsed = parseJunitXml(xml, babaName)
 
       return {
-        surface: surfaceName,
+        baba: babaName,
         status: parsed.failed > 0 || exitCode !== 0 ? "failed" : parsed.total === 0 ? "empty" : "passed",
         ranAt,
         durationMs: parsed.durationMs || elapsed,
@@ -477,7 +477,7 @@ async function executeSurfaceChecks(surfaceDir: string, surfaceName: string, tim
     const detail = [stderr.trim(), stdout.trim()].filter(Boolean).join("\n").slice(0, 1200)
 
     return {
-      surface: surfaceName,
+      baba: babaName,
       status: "error",
       ranAt,
       durationMs: elapsed,
@@ -487,13 +487,13 @@ async function executeSurfaceChecks(surfaceDir: string, surfaceName: string, tim
       skipped: 0,
       assertions: 0,
       specFiles,
-      narrative: `Checks failed to run for ${surfaceName}.`,
+      narrative: `Checks failed to run for ${babaName}.`,
       suites: [],
       error: detail || `bun test exited with code ${exitCode ?? "null"}`,
     }
   } catch (error) {
     return {
-      surface: surfaceName,
+      baba: babaName,
       status: "error",
       ranAt,
       durationMs: Date.now() - started,
@@ -503,7 +503,7 @@ async function executeSurfaceChecks(surfaceDir: string, surfaceName: string, tim
       skipped: 0,
       assertions: 0,
       specFiles,
-      narrative: `Checks failed to run for ${surfaceName}.`,
+      narrative: `Checks failed to run for ${babaName}.`,
       suites: [],
       error: error instanceof Error ? error.message : String(error),
     }
@@ -513,16 +513,16 @@ async function executeSurfaceChecks(surfaceDir: string, surfaceName: string, tim
 }
 
 /**
- * Runs a surface package's fast specs via `bun test --reporter=junit` and returns its live scenario tree & narrative.
- * Coalesces concurrent runs for the same surface so rapid requests never spawn duplicate `bun test` processes.
+ * Runs a baba package's fast specs via `bun test --reporter=junit` and returns its live scenario tree & narrative.
+ * Coalesces concurrent runs for the same baba so rapid requests never spawn duplicate `bun test` processes.
  */
-export function runSurfaceChecks(surfaceDir: string, surfaceName: string, options?: { timeoutMs?: number }): Promise<SurfaceChecks> {
-  const key = `${surfaceDir}\0${surfaceName}`
+export function runBabaChecks(babaDir: string, babaName: string, options?: { timeoutMs?: number }): Promise<BabaChecks> {
+  const key = `${babaDir}\0${babaName}`
   const existing = inFlight.get(key)
 
   if (existing) return existing
 
-  const run = executeSurfaceChecks(surfaceDir, surfaceName, options?.timeoutMs ?? CHECK_TIMEOUT_MS).finally(() => {
+  const run = executeBabaChecks(babaDir, babaName, options?.timeoutMs ?? CHECK_TIMEOUT_MS).finally(() => {
     if (inFlight.get(key) === run) inFlight.delete(key)
   })
 

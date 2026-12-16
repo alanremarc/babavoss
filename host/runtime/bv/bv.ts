@@ -273,28 +273,28 @@ export function under(base: string, path = ""): string {
 
 const encodePath = (at: string) => at.split("/").map(encodeURIComponent).join("/")
 
-export const BABA_GUIDE = `baba — live, stateful UI surfaces for Agent Skills
+export const BABA_GUIDE = `baba — babas for Agent Skills: live, stateful UIs an agent and a person share
 
-Surfaces & skills:
-  baba open <name-or-path> [--session ID]        open a discovered skill surface by name, or any surface/skill directory by path
-  baba new NAME [--global] [--from SPEC]         scaffold a skill with a live surface in .agents/skills/NAME (or ~/.agents/skills/NAME)
-  baba skill [--project] [--claude]              install the bundled baba skill and salience surface into ~/.agents/skills (or project .agents/skills)
+Babas & skills:
+  baba open <name-or-path> [--session ID]        open a discovered skill's baba by name, or any baba/skill directory by path
+  baba new NAME [--global] [--from SPEC]         scaffold a skill with a live baba in .agents/skills/NAME (or ~/.agents/skills/NAME)
+  baba skill [--project] [--claude]              install the bundled baba and salience skills into ~/.agents/skills (or project .agents/skills)
   baba add <name-or-repo> [--global] [--no-install] [--from DIR]
-                                                 install a skill surface (e.g. explorer, review, owner/repo, owner/repo/path)
+                                                 install a skill with its baba (e.g. explorer, review, owner/repo, owner/repo/path)
   baba start [--session ID]                      start the session shell (uses harness session, BABAVOSS_SESSION, or --session by-hand)
   baba service [remove]                          keep the page's address up from login on, as a user service (systemd, launchd)
 
 Session board:
-  baba /                                         read the session board (open tabs, surfaces, generations, recent person diffs)
+  baba /                                         read the session board (open tabs, babas, generations, recent person diffs)
   baba PATH                                      read a tab or sub-route view (e.g. baba /explorer, baba /salience)
   baba [--gen N] PATH HANDLE name=value…         call an action (optional --gen N refuses if stale; unlocked calls prepend recent diffs;
                                                  text=@- reads stdin, text=@./file.md reads a file)
-  baba wait [SECONDS]                            wait for the person or a background surface event, then print what changed
+  baba wait [SECONDS]                            wait for the person or a background baba event, then print what changed
   baba restart                                   restart the session runtime to run changed code
   baba sleep                                     put the session runtime to sleep (state kept; next call wakes it)
   baba follow INSTANCE [SECONDS]                 wait until a draining instance finishes restarting
   baba [PATH] -e - <<'EOF'                       run a JS/TS program from stdin (or -e CODE for a one-liner)
-  baba ADDRESS [--gen N] [HANDLE name=value…]    read or act on a surface by its address, page: and a path, from anywhere
+  baba ADDRESS [--gen N] [HANDLE name=value…]    read or act on a baba by its address, page: and a path, from anywhere
   baba --session ID ...                          target an explicit session ID (or set BABAVOSS_SESSION)
   baba --version | -v                            print the babavoss version
   baba --help | -h | help                        print this guide
@@ -305,11 +305,11 @@ Programs (-e):
   A refusal ends the program unless it catches it; the calls before it stay done.
   root.read(path), root.call(path, handle, args), root.wait(seconds), and root.page remain available.`
 
-/** Whether a word is a surface's address, as `page:` and a path name it. */
+/** Whether a word is a baba's address, as `page:` and a path name it. */
 export const isAddress = (word: string | undefined) => word !== undefined && /^https?:\/\//.test(word)
 
 /**
- * `baba ADDRESS [--gen N] [HANDLE name=value…]`: a surface read or acted on by its address alone, from anywhere, with no
+ * `baba ADDRESS [--gen N] [HANDLE name=value…]`: a baba read or acted on by its address alone, from anywhere, with no
  * session of the caller's and nothing read of the home. The address is the session's page and a path, as one word or as
  * the page and the path (`baba http://127.0.0.1:PORT /NAME ACTION`, as an answer's actions name it). The session answers
  * as it answers its own agent, but keeps no cursor for this caller and tells its own agent what this call changed.

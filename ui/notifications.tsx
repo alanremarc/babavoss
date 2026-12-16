@@ -1,4 +1,4 @@
-// Floating toast stack: displays surface notices, refused actions, process events, and useShell().notify() calls.
+// Floating toast stack: displays baba notices, refused actions, process events, and useShell().notify() calls.
 import { AlertTriangleIcon, CheckCircle2Icon, CircleAlertIcon, InfoIcon, XIcon } from "lucide-react"
 import { cn } from "./kit/cn.ts"
 import type { NotificationItem, NotificationTone } from "./notifications.ts"

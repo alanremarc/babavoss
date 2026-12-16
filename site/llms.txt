@@ -1,6 +1,6 @@
 # Baba Voss
 
-> Give Agent Skills live, stateful UI surfaces shared between the agent (via CLI) and the person (in browser tabs). Zero project boilerplate, zero hooks. This file is for an agent asked to install or use Baba Voss.
+> Give Agent Skills babas: live, stateful UIs shared between the agent (via CLI) and the person (in browser tabs). Zero project boilerplate, zero hooks. This file is for an agent asked to install or use Baba Voss.
 
 ## Setup
 
@@ -9,7 +9,7 @@
 
        bun add -g github:alanremarc/babavoss
 
-3. Install the bundled `tribe` skill so agents know how to operate and author surfaces, and how root and its members work on them (writes to `~/.agents/skills/tribe` and links `~/.claude/skills/tribe` when `~/.claude` exists, removing an older `baba` skill it installed; add `--project` for repo-local):
+3. Install the bundled `baba` skill, with `salience` beside it, so agents know how to operate and build babas (writes to `~/.agents/skills/baba` and links `~/.claude/skills/baba` when `~/.claude` exists; add `--project` for repo-local):
 
        baba skill
 
@@ -22,16 +22,16 @@
 
    Add `--global` to install a skill under `~/.agents/skills/` instead of the current repository. Third-party skills install via `baba add owner/repo[/subpath] [--global]`.
 
-## Using skill surfaces
+## Using babas
 
-- Discoverable skill surfaces live in `.agents/skills/<name>/surface`, `.claude/skills/<name>/surface`, `~/.agents/skills/<name>/surface`, or `~/.claude/skills/<name>/surface` (project overrides global).
-- Open a surface when the person's request calls for that skill:
+- A skill's baba is discovered in `.agents/skills/<name>/baba`, `.claude/skills/<name>/baba`, `~/.agents/skills/<name>/baba`, or `~/.claude/skills/<name>/baba` (project overrides global).
+- Open a baba when the person's request calls for that skill:
 
       baba open <name-or-path>
 
   The first call starts the per-session host runtime (all state lives under `~/.baba/{settings.json, sessions/<id>/, projects/<hash>/prefs.json}`, keeping repos git-clean) and prints `agent: <Name>` and `page: http://127.0.0.1:<session-port>/`. Share the printed address with the person: every session has a port of its own for its life, `http://127.0.0.1:8677/` lists them (8677 unless taken or set otherwise), and opening a sleeping session's address wakes it. If the person wants that address up from login on, `baba service` installs it as a user service.
-- Read `/` or `/NAME` (including sub-routes) to pull views and per-route net diffs. Unlocked calls (`baba /NAME ACTION k=v`) succeed immediately and prepend recent person/surface diffs; optional `--gen N` guards destructive or overwrite writes against stale state.
-- Scaffold a new UI-capable skill with `baba new <name>` (or `--global`). Skill surfaces import the SDK through clean package entries: `babavoss/core`, `babavoss/ui`, and `babavoss/styles.css`.
+- Read `/` or `/NAME` (including sub-routes) to pull views and per-route net diffs. Unlocked calls (`baba /NAME ACTION k=v`) succeed immediately and prepend recent person/baba diffs; optional `--gen N` guards destructive or overwrite writes against stale state.
+- Scaffold a new UI-capable skill with `baba new <name>` (or `--global`). A skill's baba imports the SDK through clean package entries: `babavoss/core`, `babavoss/ui`, and `babavoss/styles.css`.
 
 ## Links
 

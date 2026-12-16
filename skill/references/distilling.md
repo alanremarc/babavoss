@@ -9,7 +9,7 @@
 - **Mute — Context-free global bans:** Lifting a rule from one failure without scoping its situation gate and moment strangles other modes where the rejected move is right.
 - **Structural taste axis > Literal symptom prohibition:** Encode the competing value hierarchy and threshold so the model generalizes reliably to novel edge cases.
   - **Reject:** Appending "never draw a Submit button on `/salience`" as a literal one-off ban.
-  - **Prefer:** Encoding `Zero-ceremony shared state beside chat > Explicit workflow affordance` with `Reject: handoff/submit buttons on surfaces` and `Prefer: live state + 2-click <Header.Copy /> URI for chat discussion`.
+  - **Prefer:** Encoding `Zero-ceremony shared state beside chat > Explicit workflow affordance` with `Reject: handoff/submit buttons on babas` and `Prefer: live state + 2-click <Header.Copy /> URI for chat discussion`.
 
 ## When landing the distilled rule on disk
 

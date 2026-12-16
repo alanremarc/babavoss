@@ -1,8 +1,8 @@
-// A surface's component runs inside a tab, the home of one instance of the surface with its own state: it knows its
+// A baba's component runs inside a tab, the home of one instance of the baba with its own state: it knows its
 // address, its route within, and reads, calls and watches below its address. What it reads live comes from its tab's
 // cache (live.ts): a page is shown once its first reads are known, and keeps what it shows while a new path is read.
 import { createContext, Suspense, useCallback, useContext, useMemo, useRef, useSyncExternalStore, type ReactNode } from "react"
-import type { Args, View } from "../core/surface/index.ts"
+import type { Args, View } from "../core/baba/index.ts"
 import { call as callDoor, read as readDoor, type Answer } from "./client.ts"
 import { conventionsOf, DEFAULTS, type BridgeAppearance, type Conventions } from "./conventions.ts"
 import { cachesBy, liveCache, shownOf, type Entry, type LiveCache } from "./live.ts"
@@ -17,7 +17,7 @@ export type CallOptions = {
 export type TabContext = {
   /** /NAME */
   address: string
-  surface: string
+  baba: string
   route: string
   active: boolean
   navigate: (route: string) => void
@@ -70,12 +70,12 @@ export function matchRoute(route: string, pattern: string): Record<string, strin
 }
 
 /**
- * What a page may ask of the shell beyond its tab: `open` focuses or opens a surface; `go` jumps to a whole path;
+ * What a page may ask of the shell beyond its tab: `open` focuses or opens a baba; `go` jumps to a whole path;
  * `notify` posts a shell-level toast; `confirm` opens a shell-owned confirmation dialog; `appearance` holds the
  * person's resolved mode and theme.
  */
 export type ShellServices = {
-  open: (surface: string) => Promise<void>
+  open: (name: string) => Promise<void>
   go: (at: string) => void
   notify: (input: NotificationInput) => void
   confirm: (options: ConfirmOptions) => Promise<boolean>
@@ -103,7 +103,7 @@ export const useConventions = (): Conventions => useContext(ConventionsContext)
 /** The tab's context as the host holds it: with its cache, which useLive reads. */
 const Context = createContext<(TabContext & { cache: LiveCache }) | null>(null)
 
-/** The shell gives the paths a view names under `at` whole; a surface's component works with its own, below its tab. */
+/** The shell gives the paths a view names under `at` whole; a baba's component works with its own, below its tab. */
 export function own<V>(value: V, address: string): V {
   if (Array.isArray(value)) return value.map((v) => own(v, address)) as V
   if (!value || typeof value !== "object") return value
@@ -124,7 +124,7 @@ const fullPath = (prefix: string, path: string) => {
 }
 
 /**
- * What a surface's own process served its page with, at the surface's own paths, as the door names them below `prefix`:
+ * What a baba's own process served its page with, at the baba's own paths, as the door names them below `prefix`:
  * the page reads its views through the door, and its cache is seeded where it will look.
  */
 export function servedBelow(prefix: string, served: Record<string, unknown>): Record<string, unknown> {
@@ -143,7 +143,7 @@ export function tabCache(prefix: string, served: Record<string, unknown> = {}): 
   return cache
 }
 
-/** The page's one subscription to the surface's changes and its connection, and each tab's cache of views, by its address. */
+/** The page's one subscription to the baba's changes and its connection, and each tab's cache of views, by its address. */
 export type Changes = { subscribe: (fn: () => void) => () => void; connected: () => boolean; cacheOf: (address: string) => LiveCache }
 
 const unshelled = cachesBy((address) => tabCache(address))
@@ -211,7 +211,7 @@ export function doorOf(
 /** Provides a tab's address, route, navigation, and live door cache; `doorPrefix` overrides the HTTP prefix. */
 export function TabProvider({
   address,
-  surface,
+  baba,
   route,
   active,
   navigate,
@@ -226,25 +226,25 @@ export function TabProvider({
 
   const prefix = doorPrefix ?? address
   const door = useMemo(
-    () => doorOf(prefix, changes, (reason) => notifyRef.current({ text: reason, from: surface, tone: "error" })),
-    [prefix, changes, surface]
+    () => doorOf(prefix, changes, (reason) => notifyRef.current({ text: reason, from: baba, tone: "error" })),
+    [prefix, changes, baba]
   )
   const value = useMemo<TabContext & { cache: LiveCache }>(
-    () => ({ address, surface, route, active, navigate, ...door }),
-    [address, surface, route, active, navigate, door]
+    () => ({ address, baba, route, active, navigate, ...door }),
+    [address, baba, route, active, navigate, door]
   )
 
   return <Context.Provider value={value}>{children}</Context.Provider>
 }
 
 /**
- * Returns the active tab's context (`address`, `surface`, `route`, `active`, `navigate`, `read`, `call`, `live`).
+ * Returns the active tab's context (`address`, `baba`, `route`, `active`, `navigate`, `read`, `call`, `live`).
  * `call(path, handle, args, { quiet? })` auto-toasts refusals in the shell unless `quiet: true` is passed.
  */
 export function useTab(): TabContext {
   const tab = useContext(Context)
 
-  if (!tab) throw new Error("useTab is for a surface's component inside the shell")
+  if (!tab) throw new Error("useTab is for a baba's component inside the shell")
 
   return tab
 }
@@ -272,7 +272,7 @@ export function useCached<V = View>(cache: LiveCache, path: string | undefined):
 export function useLive<V = View>(path: string): { view?: V; error?: string } {
   const tab = useContext(Context)
 
-  if (!tab) throw new Error("useLive is for a surface's component inside the shell")
+  if (!tab) throw new Error("useLive is for a baba's component inside the shell")
 
   const { cache } = tab
   const entry = useCached<V>(cache, path)

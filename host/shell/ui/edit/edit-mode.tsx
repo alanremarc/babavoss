@@ -1,4 +1,4 @@
-// Shell-owned per-tab Edit Mode workbench: wraps any live surface iframe in place (zero remount, zero state loss).
+// Shell-owned per-tab Edit Mode workbench: wraps any live baba iframe in place (zero remount, zero state loss).
 // Left island: preview toolbar (UI or Promptware, the skill's text its agent reads; X-Ray, picker, viewport presets,
 // sidebar side, color mode, zoom) over the live iframe.
 // Right island: two-tab inspector — Overview (DOM `data-baba-layout` X-Ray, mounted `useInspector()` ports, live route
@@ -46,7 +46,7 @@ import { Sidebar } from "../../../../ui/kit/layouts/sidebar.tsx"
 import { usePref } from "../../../../ui/kit/prefs.ts"
 import { BRIDGE_VERSION, type ParentMessage } from "../../../../ui/bridge.ts"
 import { ChangesContext, useConventions } from "../../../../ui/tab.tsx"
-import type { SurfaceChecks } from "../../src/checks.ts"
+import type { BabaChecks } from "../../src/checks.ts"
 import { ChecksPanel } from "./edit-panels.tsx"
 import { OverviewInspector } from "./inspector-panel.tsx"
 import { later } from "../shell/later.ts"
@@ -64,10 +64,10 @@ import {
 // Promptware's page and the kit's Markdown renderer it draws with load once Edit Mode first opens, so Promptware shows at once.
 const promptware = later(() => import("./promptware.tsx"))
 
-function Promptware({ surface }: { surface: string }) {
+function Promptware({ baba }: { baba: string }) {
   const { Promptware: Page } = promptware.use()
 
-  return <Page surface={surface} />
+  return <Page baba={baba} />
 }
 
 export type PreviewOverrides = { mode?: "light" | "dark"; side?: "left" | "right" }
@@ -86,8 +86,8 @@ const TOOLKIT_MAX_W = 460
 const TOOLKIT_DEFAULT_W = 328
 const NARROW_BREAKPOINT = 760
 
-const checksError = (surface: string, error: string): SurfaceChecks => ({
-  surface,
+const checksError = (baba: string, error: string): BabaChecks => ({
+  baba,
   status: "error",
   ranAt: Date.now(),
   durationMs: 0,
@@ -97,14 +97,14 @@ const checksError = (surface: string, error: string): SurfaceChecks => ({
   skipped: 0,
   assertions: 0,
   specFiles: [],
-  narrative: `Could not run checks for ${surface}.`,
+  narrative: `Could not run checks for ${baba}.`,
   suites: [],
   error,
 })
 
 export function EditModeShell({
   editing,
-  surface,
+  baba,
   label,
   address,
   route,
@@ -118,7 +118,7 @@ export function EditModeShell({
   children,
 }: {
   editing: boolean
-  surface: string
+  baba: string
   label: string
   address: string
   route: string
@@ -158,7 +158,7 @@ export function EditModeShell({
   const [layoutNodes, setLayoutNodes] = useState<LayoutNode[]>([])
   const [snapshot, setSnapshot] = useState<unknown>()
   const [rootSnapshot, setRootSnapshot] = useState<unknown>()
-  const [checks, setChecks] = useState<SurfaceChecks>()
+  const [checks, setChecks] = useState<BabaChecks>()
   const [checksLoading, setChecksLoading] = useState(false)
 
   useEffect(() => {
@@ -167,7 +167,7 @@ export function EditModeShell({
     } catch {}
   }, [address, panelTab])
 
-  useEffect(() => setChecks(undefined), [surface])
+  useEffect(() => setChecks(undefined), [baba])
   useEffect(() => {
     if (!editing) return
     promptware.load()
@@ -243,12 +243,12 @@ export function EditModeShell({
         .then((data) => data !== undefined && apply(data))
         .catch(() => {})
 
-    fetchJson(`/_s/${surface}${route === "/" ? "/" : route}`, (data) => {
+    fetchJson(`/_s/${baba}${route === "/" ? "/" : route}`, (data) => {
       setSnapshot(data)
       if (route === "/") setRootSnapshot(data)
     })
-    if (route !== "/") fetchJson(`/_s/${surface}/`, setRootSnapshot)
-  }, [route, surface])
+    if (route !== "/") fetchJson(`/_s/${baba}/`, setRootSnapshot)
+  }, [route, baba])
 
   const scanLayouts = useCallback(() => {
     try {
@@ -267,21 +267,21 @@ export function EditModeShell({
     async (force: boolean) => {
       setChecksLoading(true)
       try {
-        const res = await fetch(`/_/checks/${encodeURIComponent(surface)}`, {
+        const res = await fetch(`/_/checks/${encodeURIComponent(baba)}`, {
           method: force ? "POST" : "GET",
           headers: { accept: "application/json" },
           signal: AbortSignal.timeout(20_000),
         })
-        const data = (await res.json()) as SurfaceChecks & { error?: string }
+        const data = (await res.json()) as BabaChecks & { error?: string }
 
-        setChecks(res.ok ? data : checksError(surface, data.error ?? `HTTP ${res.status}`))
+        setChecks(res.ok ? data : checksError(baba, data.error ?? `HTTP ${res.status}`))
       } catch (e) {
-        setChecks(checksError(surface, e instanceof Error ? e.message : String(e)))
+        setChecks(checksError(baba, e instanceof Error ? e.message : String(e)))
       } finally {
         setChecksLoading(false)
       }
     },
-    [surface]
+    [baba]
   )
 
   useEffect(() => {
@@ -395,14 +395,14 @@ export function EditModeShell({
             <Button
               variant={pickMode ? "secondary" : "ghost"}
               size="icon-sm"
-              tip={pickMode ? "Cancel picker (Esc)" : "Pick layout or widget on live surface"}
+              tip={pickMode ? "Cancel picker (Esc)" : "Pick layout or widget on live baba"}
               aria-pressed={pickMode}
               onClick={() => setPickMode((was) => !was)}
             >
               <CrosshairIcon />
             </Button>
             {onReload && (
-              <Button variant="ghost" size="icon-sm" tip="Reload live surface" onClick={onReload}>
+              <Button variant="ghost" size="icon-sm" tip="Reload live baba" onClick={onReload}>
                 <RefreshCwIcon />
               </Button>
             )}
@@ -556,7 +556,7 @@ export function EditModeShell({
             />
           )}
 
-          {panelTab === "checks" && <ChecksPanel surface={surface} checks={checks} loading={checksLoading} onRun={() => void loadChecks(true)} />}
+          {panelTab === "checks" && <ChecksPanel baba={baba} checks={checks} loading={checksLoading} onRun={() => void loadChecks(true)} />}
         </Sidebar.Tabs>
       </div>
     </aside>
@@ -576,7 +576,7 @@ export function EditModeShell({
           {editing && stage === "promptware" && (
             <div className="absolute inset-0 z-40 flex min-h-0 overflow-hidden rounded-md border border-border/80 bg-background shadow-xs">
               <Suspense>
-                <Promptware surface={surface} />
+                <Promptware baba={baba} />
               </Suspense>
             </div>
           )}

@@ -963,7 +963,7 @@ export function analyzePromptware(slug: string, files: readonly PromptFile[]): A
       code: "kv-leakage",
       severity: "warn",
       summary: `${alwaysFramings.length} framings load unconditionally`,
-      detail: `Colliding always-loaded framings (${alwaysFramings.map((f) => f.id).join(", ")}) contaminate KV attention when only one situation applies; gate situational framings behind a reference, lens, or surface.`,
+      detail: `Colliding always-loaded framings (${alwaysFramings.map((f) => f.id).join(", ")}) contaminate KV attention when only one situation applies; gate situational framings behind a reference, lens, or baba.`,
       ...(first?.file ? { file: first.file } : {}),
       ...(first?.line !== undefined ? { line: first.line } : {}),
     })

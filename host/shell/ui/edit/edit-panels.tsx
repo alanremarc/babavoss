@@ -7,7 +7,7 @@ import { Button } from "../../../../ui/kit/components/button.tsx"
 import { Switch } from "../../../../ui/kit/components/switch.tsx"
 import type { InspectorControl, InspectorRect, InspectorSnapshot, InspectorStatus } from "../../../../ui/kit/inspector.ts"
 import { Header } from "../../../../ui/kit/layouts/bars.tsx"
-import type { CheckSuite, SurfaceChecks } from "../../src/checks.ts"
+import type { CheckSuite, BabaChecks } from "../../src/checks.ts"
 
 const STATUS_META: Record<InspectorStatus, { dot: string; label?: string; cls?: string }> = {
   ok: { dot: "bg-success" },
@@ -212,13 +212,13 @@ function ScenarioBranch({ suites, depth = 0 }: { suites: readonly CheckSuite[]; 
 
 /** Live `story()` narrative summary, Run trigger, and scenario tree panel for Edit Mode's Checks tab. */
 export function ChecksPanel({
-  surface,
+  baba,
   checks,
   loading,
   onRun,
 }: {
-  surface: string
-  checks?: SurfaceChecks
+  baba: string
+  checks?: BabaChecks
   loading: boolean
   onRun: () => void
 }) {
@@ -252,7 +252,7 @@ export function ChecksPanel({
           </Button>
         </div>
         <p className="text-body leading-snug text-foreground">
-          {loading && !checks ? `Running ${surface} stories…` : (checks?.narrative ?? `Run checks to inspect ${surface}'s behavioral stories.`)}
+          {loading && !checks ? `Running ${baba} stories…` : (checks?.narrative ?? `Run checks to inspect ${baba}'s behavioral stories.`)}
         </p>
         {checks?.error && (
           <pre className="max-h-36 overflow-auto rounded bg-destructive/10 p-2 font-mono text-badge whitespace-pre-wrap text-destructive">

@@ -25,5 +25,5 @@ Run `baba open imagine`, then `baba /imagine` (after lost context, read it befor
   - **Prefer:** One or two pictured steps where the shape of the change is the point, the rest carried by their notes.
 - **A step's board must stand first:** `rail` refuses a step that names a board not yet made. Run `create_board` (see boards.md), then lay the rail
   with its name; if a board's file later goes away, the rail flags that picture as missing.
-- **Boundary:** The surface keeps the direction, the boards, their layout checks and which picture went missing; finalizing, reopening and marking a
+- **Boundary:** The baba keeps the direction, the boards, their layout checks and which picture went missing; finalizing, reopening and marking a
   line off belong to the person alone, and whether a question belongs in space stays with judgement.

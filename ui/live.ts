@@ -1,5 +1,5 @@
 // A tab's views as its page reads them: one cache per tab, kept while it is open. A path is read once however
-// many read it; what the page was served with seeds it; a change of the surface reads again what is watched, in place,
+// many read it; what the page was served with seeds it; a change of the baba reads again what is watched, in place,
 // and marks the rest stale, read again when next watched. A read that fails keeps the view it had, with why. A first read
 // is a promise that never rejects, so a page waits on it (useLive in tab.tsx) and is shown once, whole.
 
@@ -17,7 +17,7 @@ export type LiveCache = {
   set(path: string, view: unknown): void
   /** Told each time `path` changes; watching a path not yet read, or stale, reads it. */
   subscribe(path: string, fn: () => void): () => void
-  /** The surface changed: what is watched is read again, the rest is stale; `except` skips a path just written. */
+  /** The baba changed: what is watched is read again, the rest is stale; `except` skips a path just written. */
   changed(except?: string): void
 }
 

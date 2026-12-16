@@ -1,4 +1,4 @@
-// The resident process as its clients see it: http in, views and answers out; the door's rules; the doors reach a surface
+// The resident process as its clients see it: http in, views and answers out; the door's rules; the doors reach a baba
 // only through it, and say so in one line where the environment refuses it.
 import { poll } from "../../support/poll.ts"
 import { existsSync, mkdirSync, mkdtempSync, rmSync, statSync, writeFileSync } from "node:fs"
@@ -14,7 +14,7 @@ import { BOOT_ID, island } from "../../../host/runtime/boot.ts"
 import { ACTOR_HEADER, GEN_HEADER, SERVICE_HEADER, STALE_HEADER, endpointFile, findService, type Endpoint } from "../../../host/runtime/service.ts"
 import { request as httpRequest, type IncomingMessage } from "node:http"
 import { readJsonFile } from "../../../host/runtime/state/json-file.ts"
-import { action, surface, view, type Update } from "../../../core/surface/index.ts"
+import { action, baba, view, type Update } from "../../../core/baba/index.ts"
 
 type Model = { n: number; busy?: boolean }
 type Event = { kind: "bumped" } | { kind: "failed"; error: string }
@@ -35,7 +35,7 @@ const later = action({
   update: (m: Model): Update<Model, Command> => ({ model: { ...m, busy: true }, commands: [{ kind: "later" }] }),
 })
 const pages = view([bump, later], { "/": (m) => ({ n: m.n, bump: bump.bind({}), ...(!m.busy && { later: later.bind({}) }) }), "/n": (m) => ({ n: m.n }) })
-const counter = surface<Model, Event, Command>({
+const counter = baba<Model, Event, Command>({
   description: "counts",
   init: () => ({ n: 0 }),
   update: (m, msg) => (msg.kind === "call" ? pages.update(m, msg) : msg.kind === "bumped" ? { model: { n: m.n + 1 } } : { model: m }),
@@ -65,7 +65,7 @@ const root = (dir: string, boot?: (path: string) => string[]) => {
 
   writeFileSync(join(dir, "package.json"), JSON.stringify({ version: "1.0" }))
 
-  return defineRoot({ name: "p", ui, surface: counter, ...(boot && { boot }) })
+  return defineRoot({ name: "p", ui, baba: counter, ...(boot && { boot }) })
 }
 const started = async (dir: string, more: Partial<RuntimeOptions> = {}, boot?: (path: string) => string[]) => {
   const runtime = await startRuntime(root(dir, boot), ["--session", "S"], {
@@ -186,7 +186,7 @@ describe("the door", () => {
     expect((await fetch(base + "/", { headers: { host: "evil.example" } })).headers.get(SERVICE_HEADER)).toBeNull()
     expect((await get("/")).headers.get(SERVICE_HEADER)).toBe(endpoint.token)
 
-    // fetch normalizes a traversal away; a raw request does not. The door's URL parsing does, so it is a surface path, never a file.
+    // fetch normalizes a traversal away; a raw request does not. The door's URL parsing does, so it is a baba path, never a file.
     const raw = await new Promise<number>((done) =>
       httpRequest({ host: "127.0.0.1", port, path: "/_/../index.html" }, (res) => done(res.statusCode ?? 0)).end()
     )
@@ -354,11 +354,11 @@ describe("the door", () => {
   })
 })
 
-it("refuses a definition without its surface or ui", () => {
-  const whole = { name: "p", ui: scratch(), surface: counter }
+it("refuses a definition without its baba or ui", () => {
+  const whole = { name: "p", ui: scratch(), baba: counter }
   const without = (...parts: string[]) => Object.fromEntries(Object.entries(whole).filter(([key]) => !parts.includes(key))) as typeof whole
 
-  expect(() => defineRoot(without("surface"))).toThrow("root p has no surface:")
+  expect(() => defineRoot(without("baba"))).toThrow("root p has no baba:")
   expect(() => defineRoot(without("ui"))).toThrow("root p has no ui:")
   expect(defineRoot(whole)).toBe(whole)
 })
@@ -399,7 +399,7 @@ describe("the two modes", () => {
     update: (m: Held): Update<Held, { kind: "hold" }> => ({ model: m, commands: [{ kind: "hold" }] }),
   })
   const holding = view([hold], { "/": (m) => ({ n: m.n, hold: hold.bind({}) }) })
-  const holder = surface<Held, { kind: "released" } | { kind: "failed"; error: string }, { kind: "hold" }>({
+  const holder = baba<Held, { kind: "released" } | { kind: "failed"; error: string }, { kind: "hold" }>({
     description: "holds",
     init: () => ({ n: 0 }),
     update: (m, msg) => (msg.kind === "call" ? holding.update(m, msg) : msg.kind === "released" ? { model: { n: m.n + 1 } } : { model: m }),
@@ -414,7 +414,7 @@ describe("the two modes", () => {
     failed: (_c, error) => ({ kind: "failed", error }),
   })
   /**
-   * A runtime of the holding surface whose process does not end, as in a spec: what ending it and waking its successor would
+   * A runtime of the holding baba whose process does not end, as in a spec: what ending it and waking its successor would
    * do is recorded, as are its log's lines. Its entry is a file of its own, the code it loaded that a spec changes.
    */
   const begun = async (more: Partial<RuntimeOptions> = {}) => {
@@ -436,7 +436,7 @@ describe("the two modes", () => {
       successor: () => void successors.push(Date.now()),
       ...more,
     }
-    const runtime = (await startRuntime(defineRoot({ name: "h", ui: join(dir, "ui"), surface: holder }), ["--session", "S"], opts))!
+    const runtime = (await startRuntime(defineRoot({ name: "h", ui: join(dir, "ui"), baba: holder }), ["--session", "S"], opts))!
 
     closers.push(() => runtime.close())
 
@@ -459,7 +459,7 @@ describe("the two modes", () => {
 
     return { dir, state, runtime, endpoint, ended, successors, lines, opts, read, call, restart, edit, base }
   }
-  const again = (dir: string, opts: RuntimeOptions) => startRuntime(defineRoot({ name: "h", ui: join(dir, "ui"), surface: holder }), ["--session", "S"], opts)
+  const again = (dir: string, opts: RuntimeOptions) => startRuntime(defineRoot({ name: "h", ui: join(dir, "ui"), baba: holder }), ["--session", "S"], opts)
 
   afterEach(() => void releases.splice(0))
 

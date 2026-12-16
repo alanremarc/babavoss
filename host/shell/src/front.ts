@@ -1,7 +1,7 @@
 // The front door: the one resident process a machine through which the person reaches every session. It lists the
 // sessions at its own port, and holds a port of each session's own, `http://127.0.0.1:PORT/`, awake or asleep: what arrives
 // there goes to that session's runtime, woken when the person opens the page or an agent calls at it by that address. It
-// holds no surface state, and the session's own agent never goes through it.
+// holds no baba state, and the session's own agent never goes through it.
 // At the list's port:
 //   GET  /                    text/html         the sessions, as a page
 //   *    /NAME/…                                an old address: a navigation is sent on to the session's own port, a
@@ -46,7 +46,7 @@ import { PROOF_META, PROOF_PATH, saidName } from "../../../core/session.ts"
 import { SESSION_NAME, sessionOfName, sessions } from "../../runtime/state/names.ts"
 import { FIRST_PORT, LAST_PORT, drawPort, keepPort, portOf } from "../../runtime/state/ports.ts"
 import { sessionCwd } from "../../runtime/state/state.ts"
-import { BodyTooLargeError, readBody } from "../../../core/surface/http.ts"
+import { BodyTooLargeError, readBody } from "../../../core/baba/http.ts"
 import { VERSION } from "../../runtime/update.ts"
 import type { SessionRow } from "../ui/pages/sessions.ts"
 import { shellUi } from "./hosting.ts"

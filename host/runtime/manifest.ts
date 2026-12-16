@@ -1,16 +1,16 @@
-// Skill-native project discovery and standalone surface package resolution. Surfaces live inside agent skill folders
-// (`<project>/.agents/skills/<name>/surface`, `<project>/.claude/skills/<name>/surface`, `~/.agents/skills/<name>/surface`,
-// `~/.claude/skills/<name>/surface`) or can be opened ad-hoc by any local directory path. Metadata is read from
+// Skill-native project discovery and standalone baba package resolution. Babas live inside agent skill folders
+// (`<project>/.agents/skills/<name>/baba`, `<project>/.claude/skills/<name>/baba`, `~/.agents/skills/<name>/baba`,
+// `~/.claude/skills/<name>/baba`) or can be opened ad-hoc by any local directory path. Metadata is read from
 // `package.json` `"baba"` and sibling `SKILL.md` frontmatter without spawning any child process until a tab opens.
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs"
 import { homedir } from "node:os"
 import { basename, dirname, join, relative, resolve } from "node:path"
 import { NAME, RESERVED } from "./provision.ts"
 
-export const SKILL_SURFACE_SUBDIR = "surface"
+export const SKILL_BABA_SUBDIR = "baba"
 export const SKILL_ROOTS = [".agents/skills", ".claude/skills"] as const
 
-export type SurfaceScope = "project" | "global" | "adhoc"
+export type BabaScope = "project" | "global" | "adhoc"
 
 export type PackageBabaMeta = {
   description?: string
@@ -18,13 +18,13 @@ export type PackageBabaMeta = {
   serve?: string | string[]
 }
 
-export type ResolvedSurface = {
+export type ResolvedBaba = {
   name: string
   source: string
   dir: string
   description: string
   icon?: string
-  scope?: SurfaceScope
+  scope?: BabaScope
   skillDir?: string
   serve?: string[]
   uiDir?: string
@@ -37,7 +37,7 @@ export type ProjectLocation = {
 
 export type LoadedProject = ProjectLocation & {
   title: string
-  surfaces: ResolvedSurface[]
+  babas: ResolvedBaba[]
 }
 
 const REMOTE_PREFIX = /^(?:github:|npm:|jsr:|https?:\/\/)/i
@@ -110,13 +110,13 @@ export function findProject(from: string, home = homedir()): ProjectLocation {
 export function resolveSourcePath(source: string, projectRoot: string, home = homedir()): { dir: string } | { error: string } {
   const trimmed = source.trim()
 
-  if (!trimmed) return { error: "surface source path is empty" }
-  if (REMOTE_PREFIX.test(trimmed)) return { error: `remote surface source "${trimmed}" is not supported; use a local path` }
+  if (!trimmed) return { error: "baba source path is empty" }
+  if (REMOTE_PREFIX.test(trimmed)) return { error: `remote baba source "${trimmed}" is not supported; use a local path` }
 
   const expanded = trimmed === "~" ? home : trimmed.startsWith("~/") ? join(home, trimmed.slice(2)) : trimmed
   const dir = resolve(projectRoot, expanded)
 
-  if (!existsSync(dir)) return { error: `surface directory not found: ${trimmed}` }
+  if (!existsSync(dir)) return { error: `baba directory not found: ${trimmed}` }
 
   return { dir }
 }
@@ -152,14 +152,14 @@ function readPackageMeta(dir: string): { meta?: PackageBabaMeta; error?: string 
   }
 }
 
-/** Resolves one surface package directory against `projectRoot` without spawning anything. */
-export function resolveSurfacePackage(
+/** Resolves one baba package directory against `projectRoot` without spawning anything. */
+export function resolveBabaPackage(
   name: string,
   source: string,
   projectRoot: string,
   home = homedir(),
-  extra: { scope?: SurfaceScope; skillDir?: string; fallbackDescription?: string } = {}
-): ResolvedSurface {
+  extra: { scope?: BabaScope; skillDir?: string; fallbackDescription?: string } = {}
+): ResolvedBaba {
   const located = resolveSourcePath(source, projectRoot, home)
 
   if ("error" in located) {
@@ -194,8 +194,8 @@ export function resolveSurfacePackage(
   const uiIndex = join(dir, "ui/index.tsx")
   const serve = meta.serve !== undefined ? parseServeCommand(meta.serve) : existsSync(serveEntry) ? [process.execPath, "src/serve.ts"] : undefined
   const uiDir = existsSync(uiIndex) ? join(dir, "ui") : undefined
-  const description = meta.description ?? extra.fallbackDescription ?? `${name} surface`
-  const broken = !serve?.length ? `surface package at ${source} has no src/serve.ts (or package.json "baba".serve)` : undefined
+  const description = meta.description ?? extra.fallbackDescription ?? `${name} baba`
+  const broken = !serve?.length ? `baba package at ${source} has no src/serve.ts (or package.json "baba".serve)` : undefined
 
   return {
     name,
@@ -213,12 +213,12 @@ export function resolveSurfacePackage(
 
 /**
  * Discovers UI-capable skills in project and user skill directories (project overriding global):
- * 1. `<projectRoot>/.agents/skills/<name>/surface`
- * 2. `<projectRoot>/.claude/skills/<name>/surface`
- * 3. `<home>/.agents/skills/<name>/surface`
- * 4. `<home>/.claude/skills/<name>/surface`
+ * 1. `<projectRoot>/.agents/skills/<name>/baba`
+ * 2. `<projectRoot>/.claude/skills/<name>/baba`
+ * 3. `<home>/.agents/skills/<name>/baba`
+ * 4. `<home>/.claude/skills/<name>/baba`
  */
-export function discoverSkillSurfaces(projectRoot: string, home = homedir()): ResolvedSurface[] {
+export function discoverSkillBabas(projectRoot: string, home = homedir()): ResolvedBaba[] {
   const resolvedProject = resolve(projectRoot)
   const resolvedHome = resolve(home)
   const roots: { base: string; scope: "project" | "global"; prefix: string }[] = [
@@ -228,7 +228,7 @@ export function discoverSkillSurfaces(projectRoot: string, home = homedir()): Re
       : SKILL_ROOTS.map((sub) => ({ base: join(resolvedHome, sub), scope: "global" as const, prefix: `~/${sub}` }))),
   ]
   const seen = new Set<string>()
-  const out: ResolvedSurface[] = []
+  const out: ResolvedBaba[] = []
 
   for (const { base, scope, prefix } of roots) {
     if (!existsSync(base)) continue
@@ -243,44 +243,44 @@ export function discoverSkillSurfaces(projectRoot: string, home = homedir()): Re
       if (seen.has(entry) || !NAME.test(entry) || RESERVED.includes(entry)) continue
 
       const skillDir = join(base, entry)
-      const surfaceDir = join(skillDir, SKILL_SURFACE_SUBDIR)
+      const babaDir = join(skillDir, SKILL_BABA_SUBDIR)
 
       try {
-        if (!statSync(surfaceDir).isDirectory()) continue
+        if (!statSync(babaDir).isDirectory()) continue
       } catch {
         continue
       }
       seen.add(entry)
 
       const fallbackDescription = readSkillDescription(skillDir)
-      const source = `${prefix}/${entry}/${SKILL_SURFACE_SUBDIR}`
+      const source = `${prefix}/${entry}/${SKILL_BABA_SUBDIR}`
 
-      out.push(resolveSurfacePackage(entry, source, resolvedProject, resolvedHome, { scope, skillDir, fallbackDescription }))
+      out.push(resolveBabaPackage(entry, source, resolvedProject, resolvedHome, { scope, skillDir, fallbackDescription }))
     }
   }
 
   return out
 }
 
-const slugifySurfaceName = (raw: string): string => {
+const slugifyBabaName = (raw: string): string => {
   const slug = raw
     .trim()
     .toLowerCase()
     .replace(/[^a-z0-9-]+/g, "-")
     .replace(/^-+|-+$/g, "")
 
-  if (!slug || !/^[a-z]/.test(slug) || RESERVED.includes(slug)) return `s-${slug || "surface"}`
+  if (!slug || !/^[a-z]/.test(slug) || RESERVED.includes(slug)) return `s-${slug || "baba"}`
 
   return slug
 }
 
-/** Resolves any ad-hoc surface or skill directory path into a `ResolvedSurface`. */
-export function resolveAdhocSurface(targetPath: string, cwd = process.cwd(), home = homedir()): ResolvedSurface {
+/** Resolves any ad-hoc baba or skill directory path into a `ResolvedBaba`. */
+export function resolveAdhocBaba(targetPath: string, cwd = process.cwd(), home = homedir()): ResolvedBaba {
   const located = resolveSourcePath(targetPath, cwd, home)
 
   if ("error" in located) {
     return {
-      name: slugifySurfaceName(basename(targetPath)),
+      name: slugifyBabaName(basename(targetPath)),
       source: targetPath,
       dir: resolve(cwd, targetPath),
       description: "",
@@ -291,34 +291,34 @@ export function resolveAdhocSurface(targetPath: string, cwd = process.cwd(), hom
 
   let dir = located.dir
   let skillDir: string | undefined
-  const childSurface = join(dir, SKILL_SURFACE_SUBDIR)
+  const childBaba = join(dir, SKILL_BABA_SUBDIR)
 
-  if (!existsSync(join(dir, "src/serve.ts")) && existsSync(childSurface)) {
+  if (!existsSync(join(dir, "src/serve.ts")) && existsSync(childBaba)) {
     try {
-      if (statSync(childSurface).isDirectory()) {
+      if (statSync(childBaba).isDirectory()) {
         skillDir = dir
-        dir = childSurface
+        dir = childBaba
       }
     } catch {}
-  } else if (basename(dir) === SKILL_SURFACE_SUBDIR && existsSync(join(dirname(dir), "SKILL.md"))) {
+  } else if (basename(dir) === SKILL_BABA_SUBDIR && existsSync(join(dirname(dir), "SKILL.md"))) {
     skillDir = dirname(dir)
   }
 
-  const name = slugifySurfaceName(basename(skillDir ?? dir))
+  const name = slugifyBabaName(basename(skillDir ?? dir))
   const fallbackDescription = skillDir ? readSkillDescription(skillDir) : undefined
   const rel = relative(cwd, dir)
   const source = rel && !rel.startsWith("..") ? `./${rel}` : dir
 
-  return resolveSurfacePackage(name, source, cwd, home, { scope: "adhoc", skillDir, fallbackDescription })
+  return resolveBabaPackage(name, source, cwd, home, { scope: "adhoc", skillDir, fallbackDescription })
 }
 
-/** Loads a project's discovered skill surfaces (works in any directory with zero Baba config). */
+/** Loads the babas discovered in a project's skills (works in any directory with zero Baba config). */
 export async function loadProject(from: string, home = homedir()): Promise<LoadedProject> {
   const located = findProject(from, home)
 
   return {
     ...located,
     title: basename(located.root),
-    surfaces: discoverSkillSurfaces(located.root, home),
+    babas: discoverSkillBabas(located.root, home),
   }
 }

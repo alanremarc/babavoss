@@ -1,4 +1,4 @@
-// Inspector port registry for custom surface widgets: any custom component that clicks into a layout slot calls
+// Inspector port registry for custom baba widgets: any custom component that clicks into a layout slot calls
 // `useInspector(...)` to expose a concise, live bird's-eye summary, key facts, related handles, and optional
 // interactive controls to the Shell's Edit Mode sidebar. Unmounting automatically removes the widget's port so the
 // sidebar always mirrors exactly what is shown on screen. Imports no shell.
@@ -39,7 +39,7 @@ export type InspectorPort = {
   summary?: string
   /** Compact, high-signal scalar metrics (prefer 2–4 short key/value pairs; never duplicate summary). */
   facts?: Record<string, string | number | boolean>
-  /** Optional surface handle names specifically tied to this widget (omit when the Overview Handles section suffices). */
+  /** Optional baba handle names specifically tied to this widget (omit when the Overview Handles section suffices). */
   handles?: string[]
   /** High-leverage authoring, lens, diagnostic, or recovery controls (Settings first, Actions grouped below). */
   controls?: InspectorControl[]

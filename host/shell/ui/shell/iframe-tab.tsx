@@ -1,7 +1,7 @@
-// Same-origin iframe host for a process-isolated surface tab inside the Shell.
+// Same-origin iframe host for a process-isolated baba tab inside the Shell.
 // Keeps the iframe invisible until its first hydrated, themed frame, drawn from its first views, signals `ready`, then
-// reveals the entire surface at once, with no fade. Preserves the current route across reloads, forwards targeted SSE
-// changes, connection state, and Edit Mode inspection over postMessage, and renders clean feedback if the surface UI
+// reveals the entire baba at once, with no fade. Preserves the current route across reloads, forwards targeted SSE
+// changes, connection state, and Edit Mode inspection over postMessage, and renders clean feedback if the baba UI
 // fails to build or start.
 import { useCallback, useContext, useEffect, useMemo, useRef, useState } from "react"
 import type { SupervisedStatus } from "../../../runtime/supervisor.ts"
@@ -43,7 +43,7 @@ export function inspectFrameError(doc: Document | null | undefined): FrameError 
 
       if (typeof parsed.error === "string" && parsed.error) {
         return {
-          title: "Surface failed to load",
+          title: "Baba failed to load",
           why: parsed.error,
           ...(typeof parsed.stderr === "string" && parsed.stderr.trim() ? { stderr: parsed.stderr.trim() } : {}),
         }
@@ -53,10 +53,10 @@ export function inspectFrameError(doc: Document | null | undefined): FrameError 
 
   if (type.startsWith("text/plain") && text) {
     const lines = text.split("\n")
-    const first = lines[0]?.trim() || "Surface UI build failed"
+    const first = lines[0]?.trim() || "Baba UI build failed"
 
     return {
-      title: "Surface UI failed to build",
+      title: "Baba UI failed to build",
       why: first,
       ...(lines.length > 1 && { stderr: text }),
     }
@@ -67,7 +67,7 @@ export function inspectFrameError(doc: Document | null | undefined): FrameError 
 
 export function IframeTab({
   address,
-  surface,
+  baba,
   route,
   active,
   editing,
@@ -89,7 +89,7 @@ export function IframeTab({
   onInspectors,
 }: {
   address: string
-  surface: string
+  baba: string
   route: string
   active: boolean
   editing: boolean
@@ -102,7 +102,7 @@ export function IframeTab({
   onNavigate: (route: string) => void
   onNotify: (input: NotificationInput) => void
   onConfirm: (options: ConfirmOptions) => Promise<boolean>
-  onOpen: (surface: string) => Promise<void>
+  onOpen: (baba: string) => Promise<void>
   onGo: (at: string) => void
   onShortcut: (shortcut: ForwardedShortcut) => void
   onRestart: () => void
@@ -116,11 +116,11 @@ export function IframeTab({
   const fallbackTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const [ready, setReady] = useState(false)
   const [frameError, setFrameError] = useState<FrameError>()
-  // Re-evaluated only when the iframe remounts (surface or restartKey changes), keeping the live route on reload.
-  const mountRoute = useMemo(() => route, [surface, restartKey])
+  // Re-evaluated only when the iframe remounts (baba or restartKey changes), keeping the live route on reload.
+  const mountRoute = useMemo(() => route, [baba, restartKey])
   const latest = useLatest({
     address,
-    surface,
+    baba,
     route,
     active,
     editing,
@@ -154,7 +154,7 @@ export function IframeTab({
     clearTimeout(fallbackTimer.current)
 
     return () => clearTimeout(fallbackTimer.current)
-  }, [surface, restartKey])
+  }, [baba, restartKey])
 
   const broken = status?.state === "broken"
   const loading = !broken && !frameError && !ready
@@ -172,7 +172,7 @@ export function IframeTab({
       babaBridge: BRIDGE_VERSION,
       kind: "sync",
       address: cur.address,
-      surface: cur.surface,
+      surface: cur.baba,
       route: cur.route,
       active: cur.active,
       appearance: cur.appearance,
@@ -185,7 +185,7 @@ export function IframeTab({
 
   useEffect(() => {
     pushSync()
-  }, [address, surface, route, active, appearance, conventions, faces])
+  }, [address, baba, route, active, appearance, conventions, faces])
 
   useEffect(() => {
     post({ babaBridge: BRIDGE_VERSION, kind: "inspect-mode", active: editing })
@@ -197,7 +197,7 @@ export function IframeTab({
 
   useEffect(() => {
     const forward = (target?: string) => {
-      if (target && target !== latest.current.surface) return
+      if (target && target !== latest.current.baba) return
       post({ babaBridge: BRIDGE_VERSION, kind: "change" })
     }
 
@@ -238,14 +238,14 @@ export function IframeTab({
   if (broken) return <TabBroken why={status.error} stderr={status.stderr} restart={onRestart} />
   if (frameError) return <TabBroken title={frameError.title} why={frameError.why} stderr={frameError.stderr} restart={onRestart} />
 
-  const src = `/_s/${surface}${mountRoute === "/" ? "/" : mountRoute}`
+  const src = `/_s/${baba}${mountRoute === "/" ? "/" : mountRoute}`
 
   return (
     <iframe
-      key={`${surface}:${restartKey}`}
+      key={`${baba}:${restartKey}`}
       ref={bindFrameRef}
       src={src}
-      title={surface}
+      title={baba}
       onLoad={() => {
         try {
           const detected = inspectFrameError(frameRef.current?.contentDocument)
@@ -267,8 +267,8 @@ export function IframeTab({
 
             if (doc && rootEl && rootEl.childElementCount === 0 && !rootEl.textContent?.trim()) {
               setFrameError({
-                title: "Surface UI failed to start",
-                why: `The ${latest.current.surface} UI loaded an empty page and did not signal ready.`,
+                title: "Baba UI failed to start",
+                why: `The ${latest.current.baba} UI loaded an empty page and did not signal ready.`,
               })
 
               return

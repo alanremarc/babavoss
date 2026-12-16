@@ -5,7 +5,7 @@ import { ALLOW_SHORTCUTS_MARK, commandOf, yields, type Focused } from "../../../
 
 const tab = (name: string) => ({ at: `/${name}` })
 
-describe("dragging a surface", () => {
+describe("dragging a baba", () => {
   // Three entries 100 tall with a gap of 4, from y=10; the strip may be travelled down all three.
   const rects = [0, 1, 2].map((i) => ({ top: 10 + i * 104, bottom: 110 + i * 104 }))
   const span = { top: 10, bottom: 318 }

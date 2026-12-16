@@ -22,7 +22,7 @@ const tracked = (promise: Promise<Renderer>): Promise<Renderer> => {
 
 let renderer: Promise<Renderer> | undefined
 
-/** Where the renderer's code is gone, the page was built before its surface's last build: a fresh page has it, so the page reloads, once a while. */
+/** Where the renderer's code is gone, the page was built before its baba's last build: a fresh page has it, so the page reloads, once a while. */
 const loaded = (): Promise<Renderer> => {
   if (renderer && (renderer as { status?: string }).status !== "rejected") return renderer
   renderer = tracked(

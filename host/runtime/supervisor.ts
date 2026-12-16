@@ -1,4 +1,4 @@
-// Process supervisor for standalone surface packages: spawns each surface lazily in its own POSIX process group
+// Process supervisor for standalone baba packages: spawns each baba lazily in its own POSIX process group
 // (macOS & Linux), verifies its 1-line stdout JSON handshake and `/_/health` token (`IFF` valid), streams its SSE
 // changes/notices, reverse-proxies `/_s/<name>/*` on the shell's single port, detects crashes with captured stderr,
 // supports 1-click restarts, and tears down cleanly via stdin EOF + PGID SIGTERM -> grace -> SIGKILL.
@@ -7,15 +7,15 @@ import type { IncomingMessage, ServerResponse } from "node:http"
 import { dirname, join, resolve } from "node:path"
 import { spawn, type ChildProcess } from "node:child_process"
 import { setTimeout as sleep } from "node:timers/promises"
-import type { ResolvedSurface } from "./manifest.ts"
-import { BodyTooLargeError, readBody } from "../../core/surface/http.ts"
-import type { Cause, Noticed } from "../../core/surface/run.ts"
-import { EVENTS_PATH, HANDSHAKE_VERSION, HEALTH_PATH, RAW_HEADER, type SurfaceHandshake } from "../../core/surface/serve.ts"
-import type { Args, View } from "../../core/surface/view.ts"
+import type { ResolvedBaba } from "./manifest.ts"
+import { BodyTooLargeError, readBody } from "../../core/baba/http.ts"
+import type { Cause, Noticed } from "../../core/baba/run.ts"
+import { EVENTS_PATH, HANDSHAKE_VERSION, HEALTH_PATH, RAW_HEADER, type BabaHandshake } from "../../core/baba/serve.ts"
+import type { Args, View } from "../../core/baba/view.ts"
 import { ACTOR_HEADER, SERVICE_HEADER } from "./service.ts"
 import { AGENT, PERSON } from "../../core/session.ts"
 
-/** The actor as a surface is told of it: the person, or an agent, never which one. */
+/** The actor as a baba is told of it: the person, or an agent, never which one. */
 const told = (actor: string) => (actor === PERSON ? PERSON : AGENT)
 
 export const HANDSHAKE_TIMEOUT_MS = 10_000
@@ -35,15 +35,15 @@ export type SupervisorEvent =
   | { kind: "change"; name: string; version: number; working: boolean; cause?: Cause; first?: true }
   | { kind: "proxied-write"; name: string; version?: number; actor: string }
   | { kind: "notice"; name: string; notice: Noticed }
-  /** A file the surface's process loaded is no longer what was loaded. */
+  /** A file the baba's process loaded is no longer what was loaded. */
   | { kind: "code"; name: string; file: string }
 
 export type SupervisorOptions = {
-  surfaces: ResolvedSurface[]
+  babas: ResolvedBaba[]
   stateDir: string
   /** Working project directory passed as `BABAVOSS_PROJECT_DIR` so global skills operate on the active repo. */
   projectRoot?: string
-  /** Where the project's surfaces keep what outlives a session; each is handed `<dir>/<name>` as `BABAVOSS_PROJECT_STATE_DIR`. */
+  /** Where the project's babas keep what outlives a session; each is handed `<dir>/<name>` as `BABAVOSS_PROJECT_STATE_DIR`. */
   projectStateDir?: string
   dev?: boolean
   handshakeTimeoutMs?: number
@@ -53,7 +53,7 @@ export type SupervisorOptions = {
 }
 
 type Managed = {
-  spec: ResolvedSurface
+  spec: ResolvedBaba
   status: SupervisedStatus
   child?: ChildProcess
   stopping?: boolean
@@ -103,7 +103,7 @@ const signalGroup = (pid: number, signal: NodeJS.Signals) => {
 }
 
 /** Parses a verified handshake line; returns either the valid handshake or an explanation of why it failed. */
-export function verifyHandshake(line: string, expectedToken: string): { ok: SurfaceHandshake } | { error: string } {
+export function verifyHandshake(line: string, expectedToken: string): { ok: BabaHandshake } | { error: string } {
   let parsed: unknown
 
   try {
@@ -157,8 +157,8 @@ const hasInstalledPackage = (fromDir: string, pkgName: string): boolean => {
 }
 
 /**
- * Lazily installs dependencies declared in a surface package's `package.json` when any dependency cannot yet be
- * resolved from `dir` or its ancestors (e.g. a freshly cloned skill under `~/.agents/skills/<name>/surface`).
+ * Lazily installs dependencies declared in a baba package's `package.json` when any dependency cannot yet be
+ * resolved from `dir` or its ancestors (e.g. a freshly cloned skill under `~/.agents/skills/<name>/baba`).
  */
 const ensureDependencies = async (dir: string, log: (line: string) => void): Promise<{ ok: true } | { ok: false; error: string; stderr: string }> => {
   const pkgFile = join(dir, "package.json")
@@ -181,7 +181,7 @@ const ensureDependencies = async (dir: string, log: (line: string) => void): Pro
 
   if (!missing.length) return { ok: true }
 
-  log(`installing dependencies for surface at ${dir} (${missing.join(", ")})`)
+  log(`installing dependencies for baba at ${dir} (${missing.join(", ")})`)
   try {
     const proc = Bun.spawn([process.execPath, "install"], {
       cwd: dir,
@@ -214,14 +214,14 @@ const ensureDependencies = async (dir: string, log: (line: string) => void): Pro
   }
 }
 
-/** Creates a supervisor managing all process-isolated surfaces for a shell session. */
+/** Creates a supervisor managing all process-isolated babas for a shell session. */
 export function createSupervisor(options: SupervisorOptions) {
   const timeoutMs = options.handshakeTimeoutMs ?? HANDSHAKE_TIMEOUT_MS
   const graceMs = options.stopGraceMs ?? STOP_GRACE_MS
   const log = options.log ?? (() => {})
   const managed = new Map<string, Managed>()
 
-  for (const spec of options.surfaces) {
+  for (const spec of options.babas) {
     if (spec.serve?.length) {
       managed.set(spec.name, {
         spec,
@@ -363,7 +363,7 @@ export function createSupervisor(options: SupervisorOptions) {
     const cmd = entry.spec.serve
 
     if (!cmd?.length) {
-      const broken: SupervisedStatus = { state: "broken", error: `surface ${entry.spec.name} has no serve command`, stderr: "" }
+      const broken: SupervisedStatus = { state: "broken", error: `baba ${entry.spec.name} has no serve command`, stderr: "" }
 
       setStatus(entry, broken)
 
@@ -371,11 +371,11 @@ export function createSupervisor(options: SupervisorOptions) {
     }
 
     const token = crypto.randomUUID()
-    const surfaceState = join(options.stateDir, "surfaces", entry.spec.name)
+    const babaState = join(options.stateDir, "surfaces", entry.spec.name)
 
-    mkdirSync(surfaceState, { recursive: true, mode: 0o700 })
+    mkdirSync(babaState, { recursive: true, mode: 0o700 })
     try {
-      chmodSync(surfaceState, 0o700)
+      chmodSync(babaState, 0o700)
     } catch {}
     entry.stderr = ""
     entry.stopping = false
@@ -401,7 +401,7 @@ export function createSupervisor(options: SupervisorOptions) {
         env: {
           ...process.env,
           BABAVOSS_SURFACE_PORT: "0",
-          BABAVOSS_STATE_DIR: surfaceState,
+          BABAVOSS_STATE_DIR: babaState,
           BABAVOSS_TOKEN: token,
           BABAVOSS_SUPERVISED: "1",
           BABAVOSS_BASE_PATH: `/_s/${entry.spec.name}`,
@@ -449,8 +449,8 @@ export function createSupervisor(options: SupervisorOptions) {
         if (nl !== -1) finish({ line: buf.slice(0, nl).trim() })
       }
       const onExit = (code: number | null, sig: NodeJS.Signals | null) =>
-        finish({ error: `surface process exited before handshake (code ${code ?? "null"}${sig ? `, signal ${sig}` : ""})` })
-      const onError = (err: Error) => finish({ error: `surface process error: ${err.message}` })
+        finish({ error: `baba process exited before handshake (code ${code ?? "null"}${sig ? `, signal ${sig}` : ""})` })
+      const onError = (err: Error) => finish({ error: `baba process error: ${err.message}` })
       const timer = setTimeout(() => finish({ error: `handshake timed out after ${timeoutMs}ms` }), timeoutMs)
 
       timer.unref()
@@ -513,7 +513,7 @@ export function createSupervisor(options: SupervisorOptions) {
         if (entry.child === child) entry.child = undefined
         entry.sseAbort?.abort()
         if (entry.stopping) return
-        const reason = `surface "${entry.spec.name}" exited unexpectedly (code ${code ?? "null"}${sig ? `, signal ${sig}` : ""})`
+        const reason = `baba "${entry.spec.name}" exited unexpectedly (code ${code ?? "null"}${sig ? `, signal ${sig}` : ""})`
 
         log(`${reason}${entry.stderr.trim() ? `\n${entry.stderr.trim()}` : ""}`)
         setStatus(entry, { state: "broken", error: reason, stderr: entry.stderr.trim(), exitCode: code })
@@ -528,7 +528,7 @@ export function createSupervisor(options: SupervisorOptions) {
   const ensure = async (name: string): Promise<SupervisedStatus> => {
     const entry = managed.get(name)
 
-    if (!entry) return { state: "broken", error: `unknown supervised surface: ${name}`, stderr: "" }
+    if (!entry) return { state: "broken", error: `unknown supervised baba: ${name}`, stderr: "" }
     if (entry.status.state === "ready") return entry.status
     if (entry.starting) return entry.starting
 
@@ -572,7 +572,7 @@ export function createSupervisor(options: SupervisorOptions) {
     const st = await ensure(name)
 
     if (st.state !== "ready") {
-      return { ok: false, status: 503, error: st.state === "broken" ? st.error : `surface ${name} is not ready` }
+      return { ok: false, status: 503, error: st.state === "broken" ? st.error : `baba ${name} is not ready` }
     }
     try {
       const target = `${st.url}${path.startsWith("/") ? path : `/${path}`}`
@@ -606,7 +606,7 @@ export function createSupervisor(options: SupervisorOptions) {
     const st = await ensure(name)
 
     if (st.state !== "ready") {
-      return { outcome: "refused", reason: st.state === "broken" ? st.error : `surface ${name} is not ready` }
+      return { outcome: "refused", reason: st.state === "broken" ? st.error : `baba ${name} is not ready` }
     }
     try {
       const target = `${st.url}${path.startsWith("/") ? path : `/${path}`}`
@@ -648,7 +648,7 @@ export function createSupervisor(options: SupervisorOptions) {
     }
   }
 
-  /** Reverse-proxies a request under `/_s/<name>/*` to the child surface's loopback port, streaming SSE and transforming HTML. */
+  /** Reverse-proxies a request under `/_s/<name>/*` to the child baba's loopback port, streaming SSE and transforming HTML. */
   const proxy = async (
     name: string,
     req: IncomingMessage,
@@ -660,7 +660,7 @@ export function createSupervisor(options: SupervisorOptions) {
 
     if (st.state !== "ready") {
       res.writeHead(503, { "content-type": "application/json", "cache-control": "no-store" })
-      res.end(JSON.stringify({ error: st.state === "broken" ? st.error : `surface ${name} is starting`, stderr: st.state === "broken" ? st.stderr : "" }))
+      res.end(JSON.stringify({ error: st.state === "broken" ? st.error : `baba ${name} is starting`, stderr: st.state === "broken" ? st.stderr : "" }))
 
       return
     }
@@ -767,7 +767,7 @@ export function createSupervisor(options: SupervisorOptions) {
     }
   }
 
-  const register = (spec: ResolvedSurface) => {
+  const register = (spec: ResolvedBaba) => {
     if (!spec.serve?.length) return
     if (managed.has(spec.name)) {
       const existing = managed.get(spec.name)!

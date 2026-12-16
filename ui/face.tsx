@@ -47,7 +47,7 @@ export function hues(names: readonly string[]): Map<string, number> {
   return out
 }
 
-/** The hue of each face in the session, from `hues`: the shell provides it, and a surface's page is given it over the bridge. */
+/** The hue of each face in the session, from `hues`: the shell provides it, and a baba's page is given it over the bridge. */
 export const Faces = createContext<ReadonlyMap<string, number>>(new Map())
 
 /** The hue a face is drawn in here: the session's, or its own outside one. */

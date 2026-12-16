@@ -1,16 +1,16 @@
 // Pull-based text answers and net-diff session memory for the agent: tracks what the agent last saw at `/` and at
 // every visited route (`routes.json`) alongside who changed each fact since (`by.json`), so every on-demand read or
-// call (unlocked or guarded `--gen N` refusal) prepends only the net diff of what the person or surface changed — zero
+// call (unlocked or guarded `--gen N` refusal) prepends only the net diff of what the person or baba changed — zero
 // hooks, zero notification spam.
 import { join } from "node:path"
 import { readJsonFile, writeTextFile } from "./state/json-file.ts"
 import { diff, entries, rebase, tabAt, tabsIn, tell, whole, type Change } from "./present/present.ts"
-import { handles, revealed, typeOf, type Args, type Json } from "../../core/surface/view.ts"
-import type { Cause, Running } from "../../core/surface/run.ts"
+import { handles, revealed, typeOf, type Args, type Json } from "../../core/baba/view.ts"
+import type { Cause, Running } from "../../core/baba/run.ts"
 import { isPerson } from "../../core/session.ts"
 import { isShellView } from "./gen.ts"
 
-/** Convert text arguments at the CLI boundary, leaving admission and fixed-argument matching to the surface. */
+/** Convert text arguments at the CLI boundary, leaving admission and fixed-argument matching to the baba. */
 export function textArgs(view: Json | undefined, name: string, input: unknown): Args {
   if (!input || typeof input !== "object" || Array.isArray(input)) throw new Error("args must be a JSON object")
 
@@ -37,10 +37,10 @@ export function textArgs(view: Json | undefined, name: string, input: unknown): 
   return args
 }
 
-/** Who made a change, in the words the agent is told: the person, this session's agent, the surface by itself, another agent. */
-const BY: Record<string, string> = { person: "the person", you: "you", surface: "the surface", agent: "another agent" }
+/** Who made a change, in the words the agent is told: the person, this session's agent, the baba by itself, another agent. */
+const BY: Record<string, string> = { person: "the person", you: "you", surface: "the baba", agent: "another agent" }
 
-/** Who a commit's cause is, for `actor`: the surface where a command's event made it, else the caller, `you` where it is the agent. */
+/** Who a commit's cause is, for `actor`: the baba where a command's event made it, else the caller, `you` where it is the agent. */
 export const whoOf = (cause: Cause | undefined, actor: string): string | undefined =>
   !cause ? undefined : !cause.call ? "surface" : cause.actor === actor ? "you" : isPerson(cause.actor) ? "person" : "agent"
 

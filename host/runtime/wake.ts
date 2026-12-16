@@ -1,5 +1,5 @@
 // How long a runtime stays up for what woke it. Each request is classified once where it enters the door, and each
-// signal has a strength: weak (opened), strong (agent command or person action, including proxied surface calls),
+// signal has a strength: weak (opened), strong (agent command or person action, including proxied baba calls),
 // none (passive reads/assets), or client (short grace when a UI SSE stream disconnects so page reloads never sleep it).
 // While any UI SSE stream is connected, the runtime stays awake regardless of tab visibility; once all streams close,
 // the furthest deadline passes, and nothing runs, it sleeps (runtime.ts).
@@ -12,7 +12,7 @@ export const SIGNALS = {
   opened: "weak",
   /** The agent's command: a read, a call, wait, restart, or program call. */
   agent: "strong",
-  /** An action the person takes on the page, including proxied surface and settings mutations. */
+  /** An action the person takes on the page, including proxied baba and settings mutations. */
   person: "strong",
   /** Passive reads, assets, HTML loads, stream opens, and probes. */
   watching: "none",

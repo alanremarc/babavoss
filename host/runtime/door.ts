@@ -1,7 +1,7 @@
-// The http door of one surface. The surface's paths are the URLs; the method is the meaning; Accept says who asks.
+// The http door of one baba. The baba's paths are the URLs; the method is the meaning; Accept says who asks.
 //   GET  /p   application/json   the view at /p for the actor in the header     GET /p  text/html  the root's page
-//   GET  /    text/event-stream  change { version, jobs, surface? }, call { ... }, health { text }, asleep {}; keeps runtime awake while connected
-//   POST /p   { handle, args, gen? } a call; optional `gen` locks against stale state (409 + diff + fresh view), unlocked calls succeed and prepend recent person/surface diffs
+//   GET  /    text/event-stream  change { version, jobs, baba? }, call { ... }, health { text }, asleep {}; keeps runtime awake while connected
+//   POST /p   { handle, args, gen? } a call; optional `gen` locks against stale state (409 + diff + fresh view), unlocked calls succeed and prepend recent person/baba diffs
 //   POST /_/restart text/plain   the runtime restarts, at once or once its work ended (runtime.ts): 200 at once, 202 draining
 //   POST /_/close text/plain     the runtime goes to sleep, its state kept: the agent's word `sleep`, or `close`
 // Only this machine's clients: loopback host and origin, no cross-site requests. A program proves itself by the service
@@ -12,9 +12,9 @@ import { existsSync, readFileSync, statSync } from "node:fs"
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http"
 import { extname, join, normalize, resolve, sep } from "node:path"
 import { fileURLToPath } from "node:url"
-import { BodyTooLargeError, readText } from "../../core/surface/http.ts"
-import type { Answer, Running } from "../../core/surface/run.ts"
-import { revealed, type Args, type Json, type View } from "../../core/surface/view.ts"
+import { BodyTooLargeError, readText } from "../../core/baba/http.ts"
+import type { Answer, Running } from "../../core/baba/run.ts"
+import { revealed, type Args, type Json, type View } from "../../core/baba/view.ts"
 import { AGENT } from "../../core/session.ts"
 import { island } from "./boot.ts"
 import { generations, isShellView } from "./gen.ts"
@@ -33,7 +33,7 @@ export type UiHosting = (
 /** A root's ui: a directory with index.html and assets served under /_/, or a hosting. */
 export type Ui = string | URL | UiHosting
 
-/** Optional bridge for process-isolated surfaces supervised by the shell runtime. */
+/** Optional bridge for process-isolated babas supervised by the shell runtime. */
 export type DoorProxy = {
   /** Handles `/_s/<name>/*` and `/_/supervisor*` directly; returns true if the request was handled. */
   handleHttp(req: IncomingMessage, res: ServerResponse, trusted?: boolean): Promise<boolean>
@@ -41,16 +41,16 @@ export type DoorProxy = {
   beforeRead(path: string, root: View | undefined, actor?: string): Promise<void>
   /** Whether `path` targets an open supervised tab whose calls should be forwarded over HTTP. */
   isExternal(path: string, root: View | undefined): boolean
-  /** Forwards an action call to the supervised surface process and updates cached state. */
+  /** Forwards an action call to the supervised baba process and updates cached state. */
   callExternal(path: string, handle: string, args: Args, actor: string, root: View | undefined): Promise<Answer>
   /** The page at `path` is served: the tab it shows, where it is a supervised one, is started now, while the page loads. */
   warm?(path: string, root: View | undefined): void
-  /** Called after a shell-level `/` call succeeds (e.g. `open` or `close`) so surfaces start/stop lazily. */
+  /** Called after a shell-level `/` call succeeds (e.g. `open` or `close`) so babas start/stop lazily. */
   afterShellCall(handle: string, args: Args, afterRoot: View | undefined): Promise<void>
   /** Subscribes to live SSE events emitted by the supervisor (`supervisor`, `notice`, `gen-bump`). */
   subscribe(emit: (event: string, data: unknown) => void): () => void
-  /** Returns and clears the name of the supervised surface whose sync commit just ran, for targeted SSE `change` frames. */
-  consumeChangedSurface?(): string | undefined
+  /** Returns and clears the name of the supervised baba whose sync commit just ran, for targeted SSE `change` frames. */
+  consumeChangedBaba?(): string | undefined
   /** Stops all supervised child processes when the door closes. */
   close(): Promise<void>
 }
@@ -59,12 +59,12 @@ export type DoorOptions = {
   command?: string
   identity: Identity
   ui: Ui
-  /** Optional supervisor proxy for process-isolated surfaces. */
+  /** Optional supervisor proxy for process-isolated babas. */
   proxy?: DoorProxy
   /** Each request the service token admits, as the signal it is, so the runtime knows how long to stay up for it. */
   woken?: (signal: Signal) => void
   end?: (reason: "explicit sleep" | "stale code") => void
-  /** Whether the surface's code is the code on disk, before anything is answered: undefined if so, else why the runtime ends instead. */
+  /** Whether the baba's code is the code on disk, before anything is answered: undefined if so, else why the runtime ends instead. */
   current?: () => Promise<string | undefined>
   /** The lines that open the agent's read of / when it opens the root: its name and version, and what stands of its code. */
   opened?: () => string[]
@@ -155,7 +155,7 @@ const tabMap = (view: Json | undefined): Map<string, string> => {
   return out
 }
 
-const surfaceOfSlot = (view: Json | undefined, slot: string | undefined): string | undefined => {
+const babaOfSlot = (view: Json | undefined, slot: string | undefined): string | undefined => {
   if (!slot || !view || typeof view !== "object" || Array.isArray(view) || !Array.isArray((view as { tabs?: unknown }).tabs)) return undefined
 
   const tab = (view as { tabs: { at?: unknown; surface?: unknown }[] }).tabs.find((t) => t && typeof t === "object" && t.at === slot)
@@ -251,7 +251,7 @@ export function door<M>(running: Running<M>, options: DoorOptions): Door {
   const noted = new Set<() => void>()
   // Each open wait's own check, run where a change reaches the agent without a commit of the runtime to wake it.
   const waits = new Set<() => void>()
-  /** A change on a tab's surface from outside the agent: its routes are marked dirty and any open wait wakes. */
+  /** A change on a tab's baba from outside the agent: its routes are marked dirty and any open wait wakes. */
   const markExternal = (slot: string, by: string) => {
     if (by !== actorText) text.markExternalChange(slot, by)
     for (const check of Array.from(waits)) check()
@@ -263,8 +263,8 @@ export function door<M>(running: Running<M>, options: DoorOptions): Door {
 
     return line === undefined ? answer : answer ? `${line}\n${answer}` : line
   }
-  const change = (surface?: string) =>
-    `event: change\ndata: ${JSON.stringify({ version: running.version(), jobs: running.jobs(), ...(surface && { surface }) })}\n\n`
+  const change = (baba?: string) =>
+    `event: change\ndata: ${JSON.stringify({ version: running.version(), jobs: running.jobs(), ...(baba && { surface: baba }) })}\n\n`
   const healthEvent = (line: string) => `event: health\ndata: ${JSON.stringify({ text: line })}\n\n`
   let health: { line: string; at: number } | undefined
 
@@ -281,9 +281,9 @@ export function door<M>(running: Running<M>, options: DoorOptions): Door {
         typeof data === "string"
           ? { name: data, actor: "person", syncPending: false }
           : (data as { name?: unknown; actor?: unknown; syncPending?: unknown } | null)
-      const surfaceName = typeof payload?.name === "string" ? payload.name : undefined
+      const babaName = typeof payload?.name === "string" ? payload.name : undefined
 
-      if (!surfaceName) return
+      if (!babaName) return
 
       const bumpActor = typeof payload?.actor === "string" ? payload.actor : "person"
       const syncPending = payload?.syncPending === true
@@ -291,13 +291,13 @@ export function door<M>(running: Running<M>, options: DoorOptions): Door {
 
       if (view && isShellView(view) && Array.isArray(view.tabs)) {
         for (const tab of view.tabs as { at?: unknown; surface?: unknown }[]) {
-          if (tab && typeof tab.at === "string" && tab.surface === surfaceName) {
+          if (tab && typeof tab.at === "string" && tab.surface === babaName) {
             gens.bump(tab.at)
             markExternal(tab.at, bumpActor)
           }
         }
       }
-      if (syncPending) prebumped.set(surfaceName, (prebumped.get(surfaceName) ?? 0) + 1)
+      if (syncPending) prebumped.set(babaName, (prebumped.get(babaName) ?? 0) + 1)
 
       return
     }
@@ -308,25 +308,25 @@ export function door<M>(running: Running<M>, options: DoorOptions): Door {
 
   running.subscribe(() => {
     const version = running.version()
-    let changedSurface: string | undefined
+    let changedBaba: string | undefined
 
     if (version !== lastVersion) {
       lastVersion = version
 
       const cause = running.cause()
       const view = rootView()
-      const syncedSurface = options.proxy?.consumeChangedSurface?.()
+      const syncedBaba = options.proxy?.consumeChangedBaba?.()
 
-      if (syncedSurface) changedSurface = syncedSurface
-      else if (cause?.call && cause.path) changedSurface = surfaceOfSlot(view, gens.slotOf(view, cause.path))
+      if (syncedBaba) changedBaba = syncedBaba
+      else if (cause?.call && cause.path) changedBaba = babaOfSlot(view, gens.slotOf(view, cause.path))
 
       if (isShellView(view)) {
         const nextTabs = tabMap(view)
-        const pendingPrebump = syncedSurface ? (prebumped.get(syncedSurface) ?? 0) : 0
+        const pendingPrebump = syncedBaba ? (prebumped.get(syncedBaba) ?? 0) : 0
 
-        if (syncedSurface && pendingPrebump > 0) {
-          if (pendingPrebump <= 1) prebumped.delete(syncedSurface)
-          else prebumped.set(syncedSurface, pendingPrebump - 1)
+        if (syncedBaba && pendingPrebump > 0) {
+          if (pendingPrebump <= 1) prebumped.delete(syncedBaba)
+          else prebumped.set(syncedBaba, pendingPrebump - 1)
         } else if (!cause?.quiet) {
           const bumped = new Set<string>()
 
@@ -353,7 +353,7 @@ export function door<M>(running: Running<M>, options: DoorOptions): Door {
         gens.bump("/")
       }
     }
-    for (const res of streams) res.write(change(changedSurface))
+    for (const res of streams) res.write(change(changedBaba))
   })
 
   const server = createServer((req, res) => {

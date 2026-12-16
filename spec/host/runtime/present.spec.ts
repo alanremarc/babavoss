@@ -1,7 +1,7 @@
 // The present as the agent reads it: a view whole, and what changed between two views, told as events on things.
 import { describe, expect, it } from "bun:test"
 import { CAP, diff, entries, lines, rebase, tell, whole, type Change } from "../../../host/runtime/present/present.ts"
-import { detail, handle, type Json } from "../../../core/surface/index.ts"
+import { detail, handle, type Json } from "../../../core/baba/index.ts"
 
 const say = { command: "baba" }
 const HOW = "Keep this true as the work moves."
@@ -16,7 +16,7 @@ const issue = (n: number, status = "backlog", more: Record<string, Json> = {}) =
 /** The shell's / with one queue tab holding `issues`. */
 const root = (issues: Json[], facts: Record<string, Json> = {}, tab: Record<string, Json> = {}): Json => ({
   title: "baba",
-  surfaces: [{ name: "queue", description: "Track the work", open: handle("open", "in a new tab", { surface: "queue" }) }],
+  babas: [{ name: "queue", description: "Track the work", open: handle("open", "in a new tab", { name: "queue" }) }],
   tabs: [
     {
       at: "/tabs/3",
@@ -102,9 +102,9 @@ describe("whole", () => {
 
     expect(text).toEqual([
       'title: "baba"',
-      'surfaces: name\tdescription\n"queue"\t"Track the work"',
+      'babas: name\tdescription\n"queue"\t"Track the work"',
       "actions: baba / ACTION name=value…",
-      '  open surface="queue"   in a new tab',
+      '  open name="queue"   in a new tab',
       "  close n=3   its state is dropped",
       "",
       '/tabs/3 queue "Queue"',
@@ -139,20 +139,20 @@ describe("whole", () => {
     ])
     expect(whole({ count: detail(3), name: "x" }, { ...say, path: "/tabs/1" })).toEqual(['name: "x"', "+count in detail; read /tabs/1"])
   })
-  it("says the root's own: one open for every surface, by the name column; where the person was brought, by its place", () => {
+  it("says the root's own: one open for every baba, by the name column; where the person was brought, by its place", () => {
     const view = {
       title: "baba",
-      surfaces: ["queue", "lab"].map((name) => ({ name, description: `the ${name}`, open: handle("open", "in a new tab", { surface: name }) })),
+      babas: ["queue", "lab"].map((name) => ({ name, description: `the ${name}`, open: handle("open", "in a new tab", { name: name }) })),
       pointed: { at: "/tabs/3", n: 2 },
       tabs: [],
     }
 
     expect(whole(view, say)).toEqual([
       'title: "baba"',
-      'surfaces: name\tdescription\n"queue"\t"the queue"\n"lab"\t"the lab"',
+      'babas: name\tdescription\n"queue"\t"the queue"\n"lab"\t"the lab"',
       'pointed: "/tabs/3"',
       "actions: baba / ACTION name=value…",
-      "  open surface=NAME   in a new tab",
+      "  open name=NAME   in a new tab",
     ])
     // Where the person was brought changes by its place alone.
     expect(told(view, { ...view, pointed: { at: "/tabs/3", n: 3 } })).toEqual([])
@@ -208,14 +208,14 @@ describe("diff", () => {
     expect(told({ about: long }, { about: `${long}!` })).toEqual([`about → ${JSON.stringify(long.slice(0, 100))}… (${long.length + 1} chars; read /)`])
   })
   it("tells a tab opened in one line, its heading, its own actions by name and where to read it, and a tab closed in one line", () => {
-    const empty = { title: "baba", surfaces: [], tabs: [] }
+    const empty = { title: "baba", babas: [], tabs: [] }
     const opened = { ...empty, tabs: [{ at: "/tabs/4", n: 4, surface: "queue", title: "Queue", actions: [{ at: "/tabs/4", offers: [offer("add")] }], facts: { how: HOW, lanes: 5 } }] }
 
     expect(told(empty, opened)).toEqual(['+ /tabs/4 queue "Queue", actions: add; read /tabs/4'])
     expect(told(opened, empty)).toEqual(['- /tabs/4 queue "Queue" closed'])
   })
   it("tells a tab the agent's own call opened whole, as it has not seen it, and never cuts it", () => {
-    const empty = { title: "baba", surfaces: [], tabs: [] }
+    const empty = { title: "baba", babas: [], tabs: [] }
     const opened = { ...empty, tabs: [{ at: "/tabs/4", n: 4, surface: "queue", title: "Queue", actions: [{ at: "/tabs/4", offers: [offer("add")] }], facts: { how: HOW, lanes: 5 } }] }
 
     expect(tell(diff(empty, opened, { ...say, opened: "whole" }), () => undefined, 2)).toEqual([
@@ -251,10 +251,10 @@ describe("diff", () => {
 describe("tell", () => {
   it("groups changes by who made them, each tab's heading once in each group", () => {
     const changes = diff(root([issue(1), issue(2)]), root([issue(1, "done"), issue(2, "lane")], { free: [2] }), say)
-    const text = tell(changes, (c: Change) => (c.line.includes("issues/1") ? "changed by the person:" : "changed by the surface:"))
+    const text = tell(changes, (c: Change) => (c.line.includes("issues/1") ? "changed by the person:" : "changed by the baba:"))
 
     expect(text).toEqual([
-      "changed by the surface:",
+      "changed by the baba:",
       '/tabs/3 queue "Queue"',
       "free: [1, 2] → [2]",
       '/tabs/3/issues/2: status "backlog" → "lane"',

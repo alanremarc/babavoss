@@ -164,7 +164,7 @@ it("builds a page with one React, the framework's, where the page's own packages
 
   dirs.push(dir)
   copyNotes(dir, ["ui", "src"])
-  // As a library installed beside the surfaces may leave it: a copy of React of their own, and the framework's own.
+  // As a library installed beside the babas may leave it: a copy of React of their own, and the framework's own.
   mkdirSync(join(dir, "node_modules"))
   for (const name of readdirSync("node_modules"))
     if (name === "react" || name === "react-dom") cpSync(resolve("node_modules", name), join(dir, "node_modules", name), { recursive: true })

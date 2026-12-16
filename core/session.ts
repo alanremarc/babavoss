@@ -13,12 +13,10 @@ export const PROOF_PATH = `${FRONT_ROUTE}/proof`
 
 /** Shared actor identity constants and helpers. */
 export const PERSON = "person"
-/** Any agent, as a surface is told of it: a surface is handed `person` or `agent`, never who the agent is. */
+/** Any agent, as a baba is told of it: a baba is handed `person` or `agent`, never who the agent is. */
 export const AGENT = "agent"
 export const ROOT = "root"
 
-/** The session's agent actor; CLI commands act in its name. */
-export const agentActor = (session: Pick<Session, "id">): string => `agent:${session.id}`
 export const isPerson = (actor: string): boolean => actor === PERSON
 /** The caller's short name: `"person"` or `"root"`. */
 export const who = (actor: string): string => (actor === PERSON ? PERSON : ROOT)

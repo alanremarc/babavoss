@@ -94,7 +94,7 @@ test("the first baba command starts the front door, which gives the session its 
     expect(gunzipSync(compressed.body).length).toBeGreaterThan(compressed.body.length)
     expect(await (await fetch(`${at}/`, { headers: { accept: "application/json" } })).json()).toMatchObject({ tabs: [] })
     expect((await fetch(`${at}/_/settings.json`)).status).toBe(200)
-    // At the list's port, `/_/` is the sessions' page's own, and a surface's path is no session's.
+    // At the list's port, `/_/` is the sessions' page's own, and a baba's path is no session's.
     expect((await fetch(`${origin}/_/settings.json`)).status).toBe(200)
     expect((await fetch(`${origin}/_s/canvas/`, { headers: { accept: "application/json" } })).status).toBe(404)
     expect((await fetch(`${origin}/no-such-session/`, { headers: { accept: "application/json" } })).status).toBe(404)

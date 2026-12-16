@@ -1,4 +1,4 @@
-// Shell supervisor state: tracks process status per surface, bumps iframe restart keys on PID swaps, and handles 1-click restarts.
+// Shell supervisor state: tracks process status per baba, bumps iframe restart keys on PID swaps, and handles 1-click restarts.
 import { useCallback, useEffect, useRef, useState } from "react"
 import type { SupervisedStatus } from "../../../runtime/supervisor.ts"
 import type { NotificationInput } from "../../../../ui/notifications.ts"
@@ -31,7 +31,7 @@ export function useSupervisor({ notify, onSync }: { notify: (input: Notification
       .catch(() => {})
   }, [applySupervised])
 
-  const restartSurface = useCallback(
+  const restartBaba = useCallback(
     async (name: string) => {
       try {
         const res = await fetch(`/_/supervisor/${name}/restart`, { method: "POST" })
@@ -51,5 +51,5 @@ export function useSupervisor({ notify, onSync }: { notify: (input: Notification
     refreshSupervised()
   }, [refreshSupervised])
 
-  return { supervised, restartKeys, applySupervised, refreshSupervised, restartSurface }
+  return { supervised, restartKeys, applySupervised, refreshSupervised, restartBaba }
 }

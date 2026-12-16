@@ -1,4 +1,4 @@
-// Where the page stands, and what it does when the agent points the person to a place. The URL is the surface path:
+// Where the page stands, and what it does when the agent points the person to a place. The URL is the baba path:
 // / home, a tab's address, /NAME, then the place within it. Pointing goes there at once,
 // unless the person is in the middle of something: they are writing in a field, or acted on the page within QUIET_MS.
 // Then the page offers the place instead, to click to go, until they go, dismiss it, or the agent points again.
@@ -16,7 +16,7 @@ export type Pointed = { at: string; n: number }
 /** How long after the person's last click, key or scroll the page holds a pointing back as an offer. */
 export const QUIET_MS = 3000
 
-/** The place a path names: /settings is the settings page; a tab's address is /NAME, its surface's name; a path that is no open tab's is home's. */
+/** The place a path names: /settings is the settings page; a tab's address is /NAME, its baba's name; a path that is no open tab's is home's. */
 export function placeOf(path: string): Place {
   const clean = path.replace(/\/$/, "") || "/"
 
@@ -48,7 +48,7 @@ export function arrival(person: { typing: boolean; acted: number }, now: number)
 
 /**
  * Whether the person is writing in an element: a field or editable region holding text. For a same-origin iframe,
- * inspects its inner activeElement instead of treating iframe focus itself as typing, so clicking inside a surface tab
+ * inspects its inner activeElement instead of treating iframe focus itself as typing, so clicking inside a baba tab
  * never blocks `baba / show`. An empty field that only has focus holds nothing to lose.
  */
 export function typingIn(element: Element | null, depth = 0): boolean {

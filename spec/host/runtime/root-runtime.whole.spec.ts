@@ -67,7 +67,7 @@ it("opens notes, carries changes after calls, and reports a person's change in t
   // Pulled on the next read or wait.
   expect(cli("wait", "0").out).toContain('latest: "hello" → "from person"')
   expect(cli("--gen", "3", "/notes/1", "remind", "n=1", "seconds=0.2").status).toBe(0)
-  // A reminder due is a fact the surface changed by itself: wait reports it once it lands.
+  // A reminder due is a fact the baba changed by itself: wait reports it once it lands.
   expect(cli("wait", "1").out).toContain("due: 0 → 1")
 })
 
