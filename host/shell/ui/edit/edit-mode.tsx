@@ -42,7 +42,7 @@ import { Sidebar } from "../../../../ui/kit/layouts/sidebar.tsx"
 import { usePref } from "../../../../ui/kit/prefs.ts"
 import { BRIDGE_VERSION, type ParentMessage } from "../../../../ui/bridge.ts"
 import { ChangesContext, useConventions } from "../../../../ui/tab.tsx"
-import type { BabaReport } from "../../src/checks.ts"
+import type { BabaReport } from "../../src/tests.ts"
 import { OverviewInspector, ScreenInspector } from "./inspector-panel.tsx"
 import {
   LEVEL_STYLE,
@@ -83,7 +83,7 @@ const reportError = (baba: string, error: string): BabaReport => ({
     skipped: 0,
     assertions: 0,
     specFiles: [],
-    narrative: `Could not run checks for ${baba}.`,
+    narrative: `Could not run tests or checks for ${baba}.`,
     suites: [],
     error,
   },

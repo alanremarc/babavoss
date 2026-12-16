@@ -7,7 +7,7 @@ import { Button } from "../../../../ui/kit/components/button.tsx"
 import { Switch } from "../../../../ui/kit/components/switch.tsx"
 import type { InspectorControl, InspectorRect, InspectorSnapshot, InspectorStatus } from "../../../../ui/kit/inspector.ts"
 import { Header } from "../../../../ui/kit/layouts/bars.tsx"
-import type { CheckSuite, BabaChecks } from "../../src/checks.ts"
+import type { TestSuite, BabaTests } from "../../src/tests.ts"
 import type { HealthCheck } from "../../src/health.ts"
 
 const STATUS_META: Record<InspectorStatus, { dot: string; label?: string; cls?: string }> = {
@@ -135,7 +135,7 @@ export function InspectorCard({
   )
 }
 
-function suiteCounts(suite: CheckSuite): { passed: number; total: number } {
+function suiteCounts(suite: TestSuite): { passed: number; total: number } {
   let passed = suite.cases.filter((c) => c.status === "passed").length
   let total = suite.cases.length
 
@@ -149,7 +149,7 @@ function suiteCounts(suite: CheckSuite): { passed: number; total: number } {
   return { passed, total }
 }
 
-function ScenarioBranch({ suites, depth = 0 }: { suites: readonly CheckSuite[]; depth?: number }) {
+function ScenarioBranch({ suites, depth = 0 }: { suites: readonly TestSuite[]; depth?: number }) {
   return (
     <div className={cn("flex flex-col", depth === 0 ? "gap-3" : "mt-1.5 gap-2 border-l border-border/60 pl-2.5")}>
       {suites.map((suite, i) => {
@@ -214,12 +214,12 @@ function ScenarioBranch({ suites, depth = 0 }: { suites: readonly CheckSuite[]; 
 /** Live `story()` narrative summary, Run trigger (which runs the health checks too), and scenario tree for Overview's Tests. */
 export function TestsPanel({
   baba,
-  checks,
+  tests,
   loading,
   onRun,
 }: {
   baba: string
-  checks?: BabaChecks
+  tests?: BabaTests
   loading: boolean
   onRun: () => void
 }) {
@@ -228,22 +228,22 @@ export function TestsPanel({
       <div className="flex flex-col gap-2 rounded-lg border border-border/70 bg-background/70 p-2.5">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-1.5">
-            {checks?.status === "passed" ? (
+            {tests?.status === "passed" ? (
               <Badge variant="secondary" className="bg-success/15 text-badge text-success">
                 Passing
               </Badge>
-            ) : checks?.status === "failed" || checks?.status === "error" ? (
+            ) : tests?.status === "failed" || tests?.status === "error" ? (
               <Badge variant="destructive" className="text-badge">
-                {checks.status === "failed" ? "Failing" : "Error"}
+                {tests.status === "failed" ? "Failing" : "Error"}
               </Badge>
             ) : (
               <Badge variant="secondary" className="text-badge">
                 {loading ? "Running…" : "No specs"}
               </Badge>
             )}
-            {checks && checks.total > 0 && (
+            {tests && tests.total > 0 && (
               <span className="font-mono text-badge text-muted-foreground tabular-nums">
-                {checks.passed}/{checks.total} · {checks.assertions} expect · {checks.durationMs}ms
+                {tests.passed}/{tests.total} · {tests.assertions} expect · {tests.durationMs}ms
               </span>
             )}
           </div>
@@ -253,15 +253,15 @@ export function TestsPanel({
           </Button>
         </div>
         <p className="text-body leading-snug text-foreground">
-          {loading && !checks ? `Running ${baba} stories…` : (checks?.narrative ?? `Run checks to inspect ${baba}'s behavioral stories.`)}
+          {loading && !tests ? `Running ${baba} stories…` : (tests?.narrative ?? `Run tests to inspect ${baba}'s behavioral stories.`)}
         </p>
-        {checks?.error && (
+        {tests?.error && (
           <pre className="max-h-36 overflow-auto rounded bg-destructive/10 p-2 font-mono text-badge whitespace-pre-wrap text-destructive">
-            {checks.error}
+            {tests.error}
           </pre>
         )}
       </div>
-      {checks && checks.suites.length > 0 && <ScenarioBranch suites={checks.suites} />}
+      {tests && tests.suites.length > 0 && <ScenarioBranch suites={tests.suites} />}
     </div>
   )
 }

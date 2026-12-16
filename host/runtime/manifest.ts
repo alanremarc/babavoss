@@ -6,13 +6,13 @@
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs"
 import { homedir } from "node:os"
 import { basename, dirname, join, relative, resolve } from "node:path"
+import { OWN_SKILL } from "./places.ts"
 import { NAME, RESERVED } from "./provision.ts"
 
 export const SKILL_BABA_SUBDIR = "baba"
 export const SKILL_ROOTS = [".agents/skills", ".claude/skills"] as const
 
-/** The root skill, `babavoss`, whose baba is the shell's own, in every project: this package's, never an installed copy. */
-export const OWN_SKILL = "babavoss"
+/** The root skill's folder in this package: its baba is the shell's own, in every project, never an installed copy. */
 const PACKAGE_SKILL = join(import.meta.dir, "../../skill")
 
 export type BabaScope = "project" | "global" | "adhoc"

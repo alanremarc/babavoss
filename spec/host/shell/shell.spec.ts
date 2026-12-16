@@ -3,8 +3,11 @@
 import { setTimeout as sleep } from "node:timers/promises"
 import { describe, expect, it } from "bun:test"
 import { action, run, story, baba, view, type Ports, type Saved, type Update } from "../../../core/index.ts"
-import { addressed, arranged, EMPTY, patterned, PLACES, shell, whole } from "../../../host/shell/src/shell.ts"
-import { ROOT_PLACES } from "../../../host/shell/ui/shell/pointing.ts"
+import { addressed, arranged, EMPTY, patterned, shell, whole } from "../../../host/shell/src/shell.ts"
+import { placeOf, ROOT } from "../../../host/shell/ui/shell/pointing.ts"
+import { PLACES } from "../../../host/runtime/places.ts"
+import { RESERVED } from "../../../host/runtime/provision.ts"
+import rootSkill from "../../../skill/baba/src/baba.ts"
 import { own } from "../../../ui/tab.tsx"
 
 type Model = { title: string; n: number; busy?: boolean }
@@ -629,8 +632,16 @@ describe("the root's own places", () => {
     expect(person.sees("/")!.pointed).toMatchObject({ at: "/settings" })
   })
 
-  it("are the same places on the page as on the server", () => {
-    expect(PLACES.map((p) => p.at)).toEqual([...ROOT_PLACES])
+  it("are the same places on the page as on the server, and names no baba can take", () => {
+    for (const { at } of PLACES) {
+      expect(addressed(`${at}/x`)).toEqual({ name: "babavoss", path: `${at}/x` })
+      expect(placeOf(`${at}/x`)).toEqual({ key: ROOT, route: `${at}/x` })
+      expect(RESERVED).toContain(at.slice(1))
+    }
+  })
+
+  it("are the places the root skill's baba offers its page's switch", () => {
+    expect(story(rootSkill).person.sees("/")!.places).toEqual(PLACES.map(({ at, title }) => ({ at, title })))
   })
 
   it("are left out of an arrange, which orders the other babas alone", async () => {

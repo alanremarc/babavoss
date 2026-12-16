@@ -6,10 +6,11 @@
 import type { IncomingMessage, ServerResponse } from "node:http"
 import { BABA_ACTOR, revealed, baba, type Answer, type AnyBaba, type Args, type View } from "../../../core/index.ts"
 import { settingsFile, watchSettings } from "../../../core/settings.ts"
-import { loadProject, OWN_SKILL, type ResolvedBaba } from "../../runtime/manifest.ts"
+import { loadProject, type ResolvedBaba } from "../../runtime/manifest.ts"
+import { OWN_SKILL } from "../../runtime/places.ts"
 import type { DoorProxy } from "../../runtime/door.ts"
 import { createSupervisor, type SupervisorEvent } from "../../runtime/supervisor.ts"
-import { runBabaChecks, type BabaReport } from "./checks.ts"
+import { runBabaTests, type BabaReport } from "./tests.ts"
 import { runHealth } from "./health.ts"
 import { withSettings } from "./hosting.ts"
 import { addressed, addressOf, whole } from "./shell.ts"
@@ -92,7 +93,7 @@ export function createExternalBridge(options: ExternalBridgeOptions): {
   const lastBumpedVersion = new Map<string, number>()
   const pushers = new Map<string, Set<(event: { kind: "sync"; quiet?: true }) => void>>()
   const emitters = new Set<(event: string, data: unknown) => void>()
-  const checksCache = new Map<string, BabaReport>()
+  const reports = new Map<string, BabaReport>()
   let lastSyncedBaba: string | undefined
   let changedCode: string | undefined
 
@@ -349,10 +350,10 @@ export function createExternalBridge(options: ExternalBridgeOptions): {
         return true
       }
 
-      const checksMatch = /^\/_\/checks\/([a-z][a-z0-9-]*)$/.exec(path)
+      const reportAt = /^\/_\/checks\/([a-z][a-z0-9-]*)$/.exec(path)
 
-      if (checksMatch && (req.method === "GET" || req.method === "POST")) {
-        const name = checksMatch[1]!
+      if (reportAt && (req.method === "GET" || req.method === "POST")) {
+        const name = reportAt[1]!
         let dir = supervisor.spec(name)?.dir
 
         if (!dir && options.projectRoot) {
@@ -366,8 +367,8 @@ export function createExternalBridge(options: ExternalBridgeOptions): {
 
           return true
         }
-        if (req.method === "GET" && checksCache.has(name)) {
-          sendJson(res, 200, checksCache.get(name))
+        if (req.method === "GET" && reports.has(name)) {
+          sendJson(res, 200, reports.get(name))
 
           return true
         }
@@ -379,10 +380,10 @@ export function createExternalBridge(options: ExternalBridgeOptions): {
 
           return at.ok ? at.view : undefined
         }
-        const [tests, health] = await Promise.all([runBabaChecks(dir, name), runHealth(dir, readSkill)])
+        const [tests, health] = await Promise.all([runBabaTests(dir, name), runHealth(dir, readSkill)])
         const result = { tests, health }
 
-        checksCache.set(name, result)
+        reports.set(name, result)
         sendJson(res, 200, result)
 
         return true

@@ -1210,8 +1210,16 @@ const primitiveView = (m: Model, slug: string | undefined, section: Section, id:
 
 const pages = view<Model, Command>([upsert, scan, logWince, flag, wince, resolveWince, remove, set, preview], {
   "/settings": settingsView,
-  // The root of the baba's own paths: what it is, and where its two places stand. The shell shows those places at its root.
-  "/": () => ({ title: "Babavoss", how: "The root skill's baba: skills' promptware at /skills, the person's settings at /settings." }),
+  // The root of the baba's own paths: what it is, and where its places stand, which its page's switch offers. The shell
+  // shows those places at its root, from its own list of them (host/runtime/places.ts), which a spec holds equal to this.
+  "/": () => ({
+    title: "Babavoss",
+    how: "The root skill's baba: skills' promptware at /skills, the person's settings at /settings.",
+    places: [
+      { at: "/skills", title: "Skills" },
+      { at: "/settings", title: "Settings" },
+    ],
+  }),
   "/skills": (m) => {
     const summaries: SkillSummary[] = Object.values(m.skills)
       .map((skill) => {

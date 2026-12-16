@@ -225,7 +225,11 @@ test.skipIf(!existsSync("/proc"))("the root's own places answer by path and by a
     expect(desk.out).toContain("/skills")
     expect(desk.out).toContain("/settings")
     expect(desk.out).toMatch(/^\/note /m)
-    expect(baba(["open", "babavoss"]).status).not.toBe(0)
+    // Opening the root skill is refused with why, not only as an open the door does not offer.
+    const refused = baba(["open", "babavoss"])
+
+    expect(refused.status).not.toBe(0)
+    expect(refused.err + refused.out).toContain("babavoss is the shell itself, opened by no one")
 
     const skills = baba(["/skills"])
 
