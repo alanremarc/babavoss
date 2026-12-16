@@ -28,12 +28,12 @@ const SPECIFIER = /(?:\bfrom|\bimport)\s*\(?\s*["']([^"'\n]+)["']/g
 /** Every module a file imports, by its specifier: an import, an export from, a dynamic import, a stylesheet's @import. */
 const imports = (file: string) => [...readFileSync(file, "utf8").matchAll(SPECIFIER)].map((m) => m[1]!)
 
-/** What a project keeps, from the checkout: the babas of its skills under skills/, .agents/skills and .claude/skills. */
+/** What a project keeps, from the checkout: the babas of its skills under skill/, skills/, .agents/skills and .claude/skills. */
 const kept = () => {
   const seen = new Set<string>()
   const files: string[] = []
 
-  for (const pattern of ["skills/*/baba/**/*.{ts,tsx,css}", ".agents/skills/*/baba/**/*.{ts,tsx,css}", ".claude/skills/*/baba/**/*.{ts,tsx,css}"]) {
+  for (const pattern of ["skill/baba/**/*.{ts,tsx,css}", "skills/*/baba/**/*.{ts,tsx,css}", ".agents/skills/*/baba/**/*.{ts,tsx,css}", ".claude/skills/*/baba/**/*.{ts,tsx,css}"]) {
     for (const file of new Glob(pattern).scanSync({ cwd: checkout, dot: true })) {
       if (file.includes("/node_modules/")) continue
 

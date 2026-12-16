@@ -1,6 +1,6 @@
 #!/usr/bin/env bun
 // baba, the evergreen CLI & shell host: opens a skill's baba by name, or any baba by path, in the active chat session,
-// scaffolds new UI-capable skills (`baba new`), installs the bundled baba and salience skills (`baba skill`) and
+// scaffolds new UI-capable skills (`baba new`), installs the bundled baba skill with its baba (`baba skill`) and
 // remote/local skills (`baba add`), starts the session shell, and operates the session board, its own or any baba by address.
 // A board command, the one an agent runs most, loads only the board's client: the rest is imported by the command that runs it.
 import { cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs"
@@ -25,10 +25,8 @@ const PACKAGE_ROOT = join(import.meta.dir, "..")
 const ROOT = join(PACKAGE_ROOT, "host/shell/scripts/open.ts")
 const FRONT = join(PACKAGE_ROOT, "host/shell/scripts/front.ts")
 const BUNDLED_SKILL = join(PACKAGE_ROOT, "skill")
-const BUNDLED_SALIENCE = join(PACKAGE_ROOT, "skills", "salience")
 const manifest = () => import("../host/runtime/manifest.ts")
 const SKILL_NAME = "baba"
-const SALIENCE_SKILL_NAME = "salience"
 const BY_HAND = "by-hand"
 
 const isExplicitPath = (raw: string): boolean =>
@@ -87,23 +85,32 @@ async function create(args: string[]) {
   console.log(`made ${created.skillDir}\nopen with: baba open ${name}`)
 }
 
-/** The name this skill was installed under before it was renamed back to baba: `baba skill` removes that copy where it is ours. */
-const FORMER_SKILL = "tribe"
+/**
+ * Skills `baba skill` installed before that it installs no more, each told by its SKILL.md's name: tribe, this skill's
+ * former name. Another skill in that place, somebody's own, is kept.
+ */
+const FORMER_SKILLS = [
+  { name: "tribe", ours: /^name: tribe$/m },
+]
 
-/** Removes a skill installed under the former name, only where its SKILL.md names it so: another skill there is kept. */
-function removeFormer(skills: string): string | undefined {
-  const dest = join(skills, FORMER_SKILL)
-  const entry = lstatSync(dest, { throwIfNoEntry: false })
-  let ours = false
+/** Removes the former skills installed in `skills`, only where their SKILL.md says they were ours. */
+function removeFormer(skills: string): string[] {
+  return FORMER_SKILLS.flatMap(({ name, ours }) => {
+    const dest = join(skills, name)
+    const entry = lstatSync(dest, { throwIfNoEntry: false })
+    let mine = false
 
-  try {
-    ours = new RegExp(`^name: ${FORMER_SKILL}$`, "m").test(readFileSync(join(dest, "SKILL.md"), "utf8"))
-  } catch {}
-  // A link left dangling where its copy is gone was ours too: the former install linked .claude to .agents.
-  if (!entry || (!ours && !(entry.isSymbolicLink() && !existsSync(dest)))) return undefined
-  rmSync(dest, { recursive: true, force: true })
+    try {
+      const text = readFileSync(join(dest, "SKILL.md"), "utf8")
 
-  return dest
+      mine = new RegExp(`^name: ${name}$`, "m").test(text) && ours.test(text)
+    } catch {}
+    // A link left dangling where its copy is gone was ours too: the former install linked .claude to .agents.
+    if (!entry || (!mine && !(entry.isSymbolicLink() && !existsSync(dest)))) return []
+    rmSync(dest, { recursive: true, force: true })
+
+    return [dest]
+  })
 }
 
 const linkOrCopy = (src: string, claudeSkills: string, name: string): string => {
@@ -122,31 +129,6 @@ const linkOrCopy = (src: string, claudeSkills: string, name: string): string => 
   return claudeDest
 }
 
-/** Links `babavoss` and runtime peers into a bundled baba's `node_modules` so it runs immediately offline. */
-const linkBundledBabaDeps = (babaDir: string) => {
-  const nodeModules = join(babaDir, "node_modules")
-
-  mkdirSync(nodeModules, { recursive: true })
-  try {
-    const babavossLink = join(nodeModules, "babavoss")
-
-    rmSync(babavossLink, { recursive: true, force: true })
-    symlinkSync(PACKAGE_ROOT, babavossLink)
-  } catch {}
-
-  for (const pkg of ["lucide-react", "react", "react-dom"]) {
-    const target = [join(PACKAGE_ROOT, "node_modules", pkg), join(PACKAGE_ROOT, "..", pkg)].find((p) => existsSync(p))
-
-    if (!target) continue
-    try {
-      const link = join(nodeModules, pkg)
-
-      rmSync(link, { recursive: true, force: true })
-      symlinkSync(target, link)
-    } catch {}
-  }
-}
-
 async function installBundledSkill(args: string[]) {
   let isProject = false
   let wantClaude = false
@@ -159,34 +141,24 @@ async function installBundledSkill(args: string[]) {
   if (!existsSync(join(BUNDLED_SKILL, "SKILL.md"))) {
     throw new Error(`bundled baba skill not found at ${BUNDLED_SKILL}`)
   }
-  if (!existsSync(join(BUNDLED_SALIENCE, "SKILL.md"))) {
-    throw new Error(`bundled salience skill not found at ${BUNDLED_SALIENCE}`)
-  }
 
-  const baseRoot = isProject ? (await manifest()).findProject(process.cwd()).root : homedir()
+  const { findProject, linkSdk } = await manifest()
+  const baseRoot = isProject ? findProject(process.cwd()).root : homedir()
   const agentsSkills = join(baseRoot, ".agents", "skills")
   const claudeRoot = join(baseRoot, ".claude")
   const claudeSkills = join(claudeRoot, "skills")
   const babaDest = join(agentsSkills, SKILL_NAME)
-  const salienceDest = join(agentsSkills, SALIENCE_SKILL_NAME)
-  const removed = [removeFormer(claudeSkills), removeFormer(agentsSkills)].filter((it) => it !== undefined)
+  const removed = [...removeFormer(claudeSkills), ...removeFormer(agentsSkills)]
 
-  mkdirSync(agentsSkills, { recursive: true })
-  rmSync(babaDest, { recursive: true, force: true })
-  cpSync(BUNDLED_SKILL, babaDest, { recursive: true })
+  copySkillDir(BUNDLED_SKILL, babaDest)
+  linkSdk(join(babaDest, "baba"))
 
-  copySkillDir(BUNDLED_SALIENCE, salienceDest)
-  linkBundledBabaDeps(join(salienceDest, "baba"))
+  const installed = [babaDest]
 
-  const installed = [babaDest, salienceDest]
+  if (wantClaude || existsSync(claudeRoot)) installed.push(linkOrCopy(babaDest, claudeSkills, SKILL_NAME))
 
-  if (wantClaude || existsSync(claudeRoot)) {
-    installed.push(linkOrCopy(babaDest, claudeSkills, SKILL_NAME))
-    installed.push(linkOrCopy(salienceDest, claudeSkills, SALIENCE_SKILL_NAME))
-  }
-
-  console.log(`installed the baba and salience skills:\n${installed.map((p) => `  ${p}`).join("\n")}`)
-  if (removed.length) console.log(`removed the former tribe skill:\n${removed.map((p) => `  ${p}`).join("\n")}`)
+  console.log(`installed the baba skill:\n${installed.map((p) => `  ${p}`).join("\n")}`)
+  if (removed.length) console.log(`removed former skills:\n${removed.map((p) => `  ${p}`).join("\n")}`)
 }
 
 const copySkillDir = (src: string, dest: string) => {

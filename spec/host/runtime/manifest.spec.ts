@@ -75,13 +75,14 @@ test("findProject and loadProject work with skill directories, .git roots, or ze
 
   const proj1 = await loadProject(nested, emptyHome)
 
-  expect(proj1).toMatchObject({ root: repo, babas: [] })
+  expect(proj1).toMatchObject({ root: repo })
+  expect(proj1.babas.map((s) => s.name)).toEqual(["baba"])
 
   const bare = makeDir("baba-bare-")
   const proj2 = await loadProject(bare, emptyHome)
 
   expect(proj2.root).toBe(bare)
-  expect(proj2.babas).toEqual([])
+  expect(proj2.babas.map((s) => s.name)).toEqual(["baba"])
 })
 
 test("discoverSkillBabas scans project and global skill roots with project overriding global and SKILL.md fallback", async () => {
@@ -119,11 +120,33 @@ test("discoverSkillBabas scans project and global skill roots with project overr
     { name: "canvas", scope: "project", description: "Project canvas description." },
     { name: "review", scope: "project", description: "Claude skill review." },
     { name: "shader-lab", scope: "global", description: "Global GLSL workbench." },
+    { name: "baba", scope: "global", description: expect.any(String) },
   ])
 
   const loaded = await loadProject(project, home)
 
-  expect(loaded.babas.map((s) => s.name)).toEqual(["canvas", "review", "shader-lab"])
+  expect(loaded.babas.map((s) => s.name)).toEqual(["canvas", "review", "shader-lab", "baba"])
+})
+
+test("the baba skill's baba is in every project: the project's copy, else the home's, else the package's own", () => {
+  const project = makeDir("baba-own-proj-")
+  const home = makeDir("baba-own-home-")
+  const own = (at: string) => {
+    mkdirSync(join(at, ".agents/skills/baba/baba/src"), { recursive: true })
+    writeFileSync(join(at, ".agents/skills/baba/baba/src/serve.ts"), "// serve")
+  }
+  const found = () => discoverSkillBabas(project, home).filter((s) => s.name === "baba")
+
+  expect(found().map((s) => s.dir)).toEqual([join(import.meta.dir, "../../../skill/baba")])
+  // A baba skill installed before it had a baba holds none: the package's stands in.
+  mkdirSync(join(home, ".agents/skills/baba"), { recursive: true })
+  writeFileSync(join(home, ".agents/skills/baba/SKILL.md"), "---\nname: baba\n---\n")
+  expect(found().map((s) => s.scope)).toEqual(["global"])
+  expect(found()[0]!.dir).toBe(join(import.meta.dir, "../../../skill/baba"))
+  own(home)
+  expect(found().map((s) => s.dir)).toEqual([join(home, ".agents/skills/baba/baba")])
+  own(project)
+  expect(found().map((s) => ({ dir: s.dir, scope: s.scope }))).toEqual([{ dir: join(project, ".agents/skills/baba/baba"), scope: "project" }])
 })
 
 test("resolveAdhocBaba resolves either a skill directory or its baba/ folder directly", () => {

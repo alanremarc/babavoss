@@ -1,4 +1,4 @@
-// Standalone process entry point for the salience baba package.
+// Standalone process entry point for the baba skill's baba, the microscope over skill promptware.
 import { serveBaba } from "babavoss/core"
 import page from "./baba.ts"
 

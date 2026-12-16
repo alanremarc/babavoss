@@ -4,11 +4,11 @@
 
 ## Before drafting skill prose or scaffolding a baba
 
-Inspect and test drafts on `/salience` (`baba open salience`, reserving `baba /salience upsert spec=@-` strictly for unbound pre-file drafts and editing Salience GFM on disk once `SKILL.md` exists):
+Inspect and test drafts on `/baba` (`baba open baba`, reserving `baba /baba upsert spec=@-` strictly for unbound pre-file drafts and editing Salience GFM on disk once `SKILL.md` exists):
 
 - ~~Document every step a beginner might follow~~ → **Apply the prior-delta cut:** Mentally run the request against a cold model; delete whatever the median prior already gets right and state the framing as the shift from default reflex to target posture.
 - ~~Put every situational rule in `SKILL.md` for visibility~~ → **Apply the KV-gate and aperture cut:** Keep one standing framing in `SKILL.md` (`gate: "always"`, `<= 90` lines) and isolate mutually exclusive postures (exploring vs. shipping, building vs. reviewing, promptware vs. UI) in `references/<mode>.md` (`gate: "reference"`). Hold every framing to a narrow cognitive aperture (`<= 10` total primitives, target `5–9`; `<= 5` `Attend` cues, target `1–4`; `>= 1` `Mute` cue)—whenever a file conflates distinct games and exceeds that bound, split them into separate gated references.
-- **Attend — Shared-state baba vs. pure promptware cut:** Add a `baba/` package (routing to [author.md](author.md)) only when human and agent benefit from inspecting or manipulating live shared state beside chat (spatial layouts, a remembered tree like `explorer`, multi-level lenses like `salience`, or stateful domain boards); push CLI flags, schemas, and legal moves into `--help`, baba views, and self-correcting refusals.
+- **Attend — Shared-state baba vs. pure promptware cut:** Add a `baba/` package (routing to [author.md](author.md)) only when human and agent benefit from inspecting or manipulating live shared state beside chat (spatial layouts, a remembered tree like `explorer`, multi-level lenses like the `baba` skill's microscope, or stateful domain boards); push CLI flags, schemas, and legal moves into `--help`, baba views, and self-correcting refusals.
 
 ## When structuring situational moments and taste axes
 

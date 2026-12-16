@@ -1,6 +1,6 @@
 # Baba Voss
 
-A TypeScript framework that gives Agent Skills babas and an interactive skill workbench. A baba is a live, stateful UI that lives in a skill and is written UI first: a tool an agent works with for a person, what is true now and what can be done now, read and acted on through `baba`, and a live browser tab where the person watches and steers over the same state. Each UI-capable skill bundles a standalone `baba/` Bun package beside its `SKILL.md`. `babavoss` is one package with two halves: **the host**, the evergreen `baba` command, session tab server, front door, and the shell the person sees around a baba's page (`bin/baba.ts` + `host/`, zero built-in babas), and the **SDK** (`babavoss/core`, `babavoss/ui`, `babavoss/styles.css`). Agent orchestration belongs entirely to the user's harness. The person can open any discovered skill's baba from the rail, which lists every one in the project's order, and skills require the agent to run `baba open <name>` to open the shared baba; the agent is told which tabs opened or closed at its next `baba` answer, and `/` names each open tab's skill; all runtime state lives under `~/.baba/` so repositories stay git-clean.
+A TypeScript framework that gives Agent Skills babas and an interactive skill workbench. A baba is a live, stateful UI that lives in a skill and is written UI first: a tool an agent works with for a person, what is true now and what can be done now, read and acted on through `baba`, and a live browser tab where the person watches and steers over the same state. Each UI-capable skill bundles a standalone `baba/` Bun package beside its `SKILL.md`. `babavoss` is one package with two halves: **the host**, the evergreen `baba` command, session tab server, front door, and the shell the person sees around a baba's page (`bin/baba.ts` + `host/`, with one baba of its own, its skill's), and the **SDK** (`babavoss/core`, `babavoss/ui`, `babavoss/styles.css`). Agent orchestration belongs entirely to the user's harness. The person can open any discovered skill's baba from the rail, which lists every one in the project's order, and skills require the agent to run `baba open <name>` to open the shared baba; the agent is told which tabs opened or closed at its next `baba` answer, and `/` names each open tab's skill; all runtime state lives under `~/.baba/` so repositories stay git-clean.
 
 ## Rules
 
@@ -39,20 +39,21 @@ core/                             pure baba SDK (index.ts, session.ts, baba/: au
 ui/                               pure baba page SDK, the kit included (mountBaba, TabProvider, useTab, useLive, useShell, useConventions, matchRoute, useHandle, Face, door client, bridge); decoupled from the shell's chrome
 ui/kit/                           2-layer layout namespaces (Frame, Sidebar, Content, Header, Toolbar), shadcn primitives, usePref, useInspector, and theme tokens (styles.css); imports no host or ui
 host/runtime/                     the host's internal runtime & CLI engine (bv/, present/, state/, boot.ts, door.ts, front.ts, gen.ts, runtime.ts, service.ts, supervisor.ts, text.ts, wake.ts, manifest.ts, provision.ts, root.ts, update.ts)
-host/shell/                       the session tab server and front door (src/), and the shell the person sees around a baba's page (ui/, settings/); zero built-in babas:
-                                  src/ (shell.ts tab host, promptware.ts a skill's text for Edit Mode, external.ts supervisor bridge, hosting.ts shared Bun+Tailwind bundler, front.ts front door, unit.ts its user service, checks.ts, keep.ts, prefs.ts, scaffold.ts, boot.ts)
-                                  ui/ (shell.tsx, shell/ iframe-tab, tabs, connection, pointing, later, use-latest, use-pointing, use-supervisor; rail/ rail, icons; pages/ home, sessions; edit/ edit-mode, inspector-panel, edit-panels, promptware (the reader where salience is not discovered), layout-xray)
+host/shell/                       the session tab server and front door (src/), and the shell the person sees around a baba's page (ui/, settings/):
+                                  src/ (shell.ts tab host, external.ts supervisor bridge, hosting.ts shared Bun+Tailwind bundler, front.ts front door, unit.ts its user service, checks.ts, keep.ts, prefs.ts, scaffold.ts, boot.ts)
+                                  ui/ (shell.tsx, shell/ iframe-tab, tabs, connection, pointing, later, use-latest, use-pointing, use-supervisor; rail/ rail, icons; pages/ home, sessions; edit/ edit-mode, inspector-panel, edit-panels, layout-xray)
                                   settings/ (the settings page at /settings, Appearance & Preferences backed by ~/.baba/settings.json)
                                   scripts/ (open.ts session entrypoint, front.ts front door entrypoint, build.ts UI bundler CLI)
-skill/                            the bundled `baba` skill installed via `baba skill`: operating shared babas, Salience GFM promptware, and UI authoring (SKILL.md + references/)
-skills/                           bundled & optional skills with babas: salience/ (installed alongside `baba` by `baba skill`), explorer/, imagine/, review/, verification/ (optional, installed via `baba add <name>`)
+skill/                            the bundled `baba` skill installed via `baba skill`: operating shared babas, Salience GFM promptware, and UI authoring (SKILL.md + references/),
+                                  and baba/, the host's own baba: the microscope over skill promptware, found in the package where no skill folder holds it
+skills/                           optional skills with babas: explorer/, imagine/, review/, verification/ (installed via `baba add <name>`)
 CHANGELOG.md                      what each release changed
 spec/{core,ui,host,bin}/          fast (*.spec.ts) and process-spawning (*.whole.spec.ts) specs mirroring the code
-spec/babas.spec.ts                runs skills/*/baba fast specs alongside the framework's
+spec/babas.spec.ts                runs .agents/skills/*/baba fast specs that live outside skill/ and skills/ (which bun test scans itself)
 spec/border.spec.ts               enforces that a skill's baba imports only babavoss's exported SDK entries
 docs/DESIGN.md                    the design
 site/                             babavoss.org static site (index.html, llms.txt)
-.agents/skills/                   dev symlinks in this repo: baba -> ../../skill, and salience, explorer, imagine, review, verification -> ../../skills/NAME
+.agents/skills/                   dev symlinks in this repo: baba -> ../../skill, and explorer, imagine, review, verification -> ../../skills/NAME
 .claude/skills/                   Claude Code symlinks mirroring .agents/skills/
 .codex/config.toml                shell sandbox with loopback open so CLI commands reach the local runtime
 ```
@@ -83,6 +84,6 @@ Style, which no tool enforces:
 
 ## Skills
 
-- `skill/SKILL.md` is the bundled `baba` skill: operating shared babas, Salience GFM promptware, and UI-first authoring (with gated references in `skill/references/`).
-- `skills/salience/` is the bundled `salience` skill and its microscope baba, installed alongside `baba` by `baba skill`; optional skills (`explorer`, `imagine`, `review`, `verification`) install via `baba add <name>`.
+- `skill/SKILL.md` is the bundled `baba` skill: operating shared babas, Salience GFM promptware, and UI-first authoring (with gated references in `skill/references/`). Its baba, `skill/baba/`, is the host's own, the microscope at `/baba`, in every project: an installed copy, else the package's.
+- Optional skills (`explorer`, `imagine`, `review`, `verification`) install via `baba add <name>`.
 - A skill's `SKILL.md` teaches domain intent and points to `baba open <name>`; the baba's views teach its mechanics.

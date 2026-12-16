@@ -1,8 +1,8 @@
 # Baba Voss
 
-Give Agent Skills babas and an interactive workbench. A baba is a live, stateful UI that lives in a skill: a tool an agent works with for a person. It is conceived UI first, each action as a control on the page, and its view is the source the page follows. The agent reads and acts on it through `baba`, and the person watches and steers it in a browser tab. Both see the same state, and both change it. Each UI-capable skill bundles a standalone `baba/` Bun package beside its `SKILL.md`. `babavoss` is one package with two halves: **the host**, the evergreen `baba` command, session tab server, front door, and the shell the person sees around a baba's page (`bin/baba.ts` + `host/`, zero built-in babas), and the **SDK**, the framework a baba is built with (`babavoss/core`, `babavoss/ui`, `babavoss/styles.css`, pinned inside each skill's `baba/package.json`). Agent orchestration belongs entirely to the user's harness.
+Give Agent Skills babas and an interactive workbench. A baba is a live, stateful UI that lives in a skill: a tool an agent works with for a person. It is conceived UI first, each action as a control on the page, and its view is the source the page follows. The agent reads and acts on it through `baba`, and the person watches and steers it in a browser tab. Both see the same state, and both change it. Each UI-capable skill bundles a standalone `baba/` Bun package beside its `SKILL.md`. `babavoss` is one package with two halves: **the host**, the evergreen `baba` command, session tab server, front door, and the shell the person sees around a baba's page (`bin/baba.ts` + `host/`, with one baba of its own, its skill's), and the **SDK**, the framework a baba is built with (`babavoss/core`, `babavoss/ui`, `babavoss/styles.css`, pinned inside each skill's `baba/package.json`). Agent orchestration belongs entirely to the user's harness.
 
-Pre-v1 releases install from GitHub (`bun add -g github:alanremarc/babavoss`), with the bundled `baba` skill and the `salience` skill installed via `baba skill` (operating babas, inspecting and authoring Salience GFM promptware, and building babas) and optional skills (`explorer`, `imagine`, `review`, `verification`, or any GitHub repo) installed on demand via `baba add <name-or-repo>`.
+Pre-v1 releases install from GitHub (`bun add -g github:alanremarc/babavoss`), with the bundled `baba` skill installed via `baba skill` (operating babas, inspecting and authoring Salience GFM promptware on its baba, and building babas) and optional skills (`explorer`, `imagine`, `review`, `verification`, or any GitHub repo) installed on demand via `baba add <name-or-repo>`.
 
 ## Architecture
 
@@ -106,7 +106,7 @@ ui         A baba's own page, built with the kit's 2-layer layouts, mounted in a
 ### The host
 
 ```text
-   ┌─ session tab server (zero built-in babas) ─────────────┐
+   ┌─ session tab server (one baba of its own) ─────────────┐
    │  tab ── iframe ──► proxy ──► skill/baba process        │
    │  tab ── iframe ──► proxy ──► skill/baba process        │
    │                                                        │
@@ -123,12 +123,18 @@ ui         A baba's own page, built with the kit's 2-layer layouts, mounted in a
 ```
 
 ```text
-host           The session tab server and front door over `Supervisor`, with zero built-in babas. The shell names
-               one skill, `salience`: where it is discovered, Edit Mode's Promptware frames its baba's page.
+host           The session tab server and front door over `Supervisor`, with one baba of its own: the bundled `baba`
+               skill's, the microscope over skill promptware (`/` the project's skills, `/skills/NAME/…` one of them),
+               which every project has (see discovery). The shell names that one skill: Edit Mode's Promptware frames
+               its baba's page.
 shell          What the person sees around a baba's page, the host's own: the rail, tabs, per-tab Edit Mode
                (Layout X-Ray, Promptware, `story()` Checks), toasts and `/settings`.
 discovery      Scans project skills (`.agents/skills/*/baba`, `.claude/skills/*/baba`) and machine-global
-               skills (`~/.agents/skills/*/baba`, `~/.claude/skills/*/baba`), project overriding global.
+               skills (`~/.agents/skills/*/baba`, `~/.claude/skills/*/baba`), project overriding global. The `baba`
+               skill's baba is found as any skill's, and where no skill folder holds one, as one installed before
+               the skill had a baba, the package's own `skill/baba` stands in as a global one: an installed copy
+               wins, since it is what the person chose to install and its text and baba came together, and the
+               package's makes the host's one baba there in every project. `baba new baba` is refused.
                `baba open <path>` also mounts any baba directory directly into the live session, listed with
                the project's. `/` lists the babas in the project's order, set with `arrange` at `/` (by the
                person dragging on the rail, or by an agent) and kept in the project's prefs, which every worktree
@@ -144,8 +150,8 @@ proxy & iframe Reverse-proxies each baba's HTTP, SSE and UI under `/_s/NAME/` on
                tab mounts its UI in a same-origin iframe with zero-flash theme injection and `babaBridge: 1`,
                receiving shell SSE updates multiplexed over postMessage, those within a frame told once. The page
                is drawn from the views it was served with and shown once it shows them, at once. A page is split
-               into parts where its code imports one late: the shell's settings page and Promptware's reader load
-               when first shown, or ahead once the person heads for them (gear, Edit Mode).
+               into parts where its code imports one late: the shell's settings page loads when first shown, or
+               ahead once the person heads for it (the gear).
 rail           A vertical strip on the side the person sets, beside each baba's own sidebar. At its top,
                every baba as an icon, titled on hover, in the order of `/`, open or not, reordered by dragging
                one along the rail (Escape puts it back): one not open is dimmed, and a click opens it; an open one is closed by middle-click or the right-click context
@@ -156,13 +162,11 @@ rail           A vertical strip on the side the person sets, beside each baba's 
 edit mode      Per-tab shell workbench (persisted per tab in `sessionStorage`, zero iframe remount): shrinks
                the live baba into a left preview island (UI or Promptware; X-Ray, picker, viewport presets,
                sidebar side, color mode, zoom) beside a resizable right two-tab inspector. Promptware shows what
-               the baba's agent reads. Where the `salience` skill is discovered, it frames the salience baba's
-               page at `/skills/NAME` over the stage, on the same bridge as a tab, at a route of its own kept
-               while Edit Mode stays on the tab, so zooming in it never moves the salience tab's own route; if the
-               salience tab is not open, Promptware opens it, unshown, so the rail shows it and the agent is
-               told. Where salience is not discovered, a Markdown reader with no sidebar (`SKILL.md` and
-               `references/*.md` via `GET /_/skill/NAME`, which reads only files inside the skill's directory),
-               the files a menu away in its header, frontmatter shown as facts.
+               the baba's agent reads: it frames the `baba` skill's page at `/skills/NAME` over the stage (on the
+               baba tab itself, `/skills/baba`), on the same bridge as a tab, at a route of its own kept while
+               Edit Mode stays on the tab, so zooming in it never moves the baba tab's own route; if the baba tab
+               is not open, Promptware opens it, unshown, so the rail shows it and the agent is told. The
+               microscope scans the project's skills only: a global skill's text is not found there.
                - Overview: DOM `data-baba-layout` X-Ray tree, mounted `useInspector()` controls/metrics,
                  live Route Map, and live handles & facts.
                - Checks: live behavioral `story()` narrative and scenario tree from `bun test`.

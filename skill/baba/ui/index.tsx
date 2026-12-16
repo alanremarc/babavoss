@@ -1,4 +1,4 @@
-// Salience page: a microscope over skill promptware. One Frame.Sheet whose route is the magnification — workspace,
+// The baba skill's page: a microscope over skill promptware. One Frame.Sheet whose route is the magnification — workspace,
 // skill, framing, primitive, source — and each level draws one grain and nothing finer, so the least possible shows
 // until it is asked for. The header says where the lens stands (the crumbs back out, the ladder's five bars); a row
 // or → zooms in, Escape or ← zooms out, ↑ ↓ move among siblings; Header.Copy copies the address of the exact lens.
@@ -187,7 +187,7 @@ function Stage({
 
   return (
     <Frame.Sheet
-      headerLabel="Salience"
+      headerLabel="Skills"
       headerNav={
         <>
           {crumbs.map((step, index) => (
@@ -254,7 +254,7 @@ function WorkspaceZoom({ previous, remembered }: { previous?: string; remembered
       level={1}
       steps={[ROOT_STEP]}
       targets={targets}
-      title={<Header.Title meta={root?.project || undefined}>Salience</Header.Title>}
+      title={<Header.Title meta={root?.project || undefined}>Skills</Header.Title>}
       tools={
         scan && (
           <Button variant="ghost" size="icon-sm" tip="Rescan workspace skills" disabled={scan.pending} onClick={() => void scan.call()}>
@@ -267,7 +267,7 @@ function WorkspaceZoom({ previous, remembered }: { previous?: string; remembered
       status={hurting > 0 ? "warn" : "ok"}
       facts={{ Skills: root?.skills.length ?? 0, Mapped: root?.skills.filter((skill) => skill.mapped).length ?? 0, Hurting: hurting }}
     >
-      {root ? <WorkspaceLevel root={root} /> : error ? <Content.Error title="Salience could not load" message={error} /> : null}
+      {root ? <WorkspaceLevel root={root} /> : error ? <Content.Error title="Skills could not load" message={error} /> : null}
     </Stage>
   )
 }

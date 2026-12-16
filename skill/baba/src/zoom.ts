@@ -1,4 +1,4 @@
-// Zoom grammar of the salience baba: its five magnification levels, the route of each, and what a route's lens holds.
+// Zoom grammar of the microscope: its five magnification levels, the route of each, and what a route's lens holds.
 // The baba's views (baba.ts) and its page (ui/) both read it, so one address means the same to the agent and the person.
 import type { Cue, Framing, Leap, PromptDoc, Situation, SourceAnchor, TasteAxis } from "./baba.ts"
 

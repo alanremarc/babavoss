@@ -1,14 +1,21 @@
 // Skill-native project discovery and standalone baba package resolution. Babas live inside agent skill folders
 // (`<project>/.agents/skills/<name>/baba`, `<project>/.claude/skills/<name>/baba`, `~/.agents/skills/<name>/baba`,
-// `~/.claude/skills/<name>/baba`) or can be opened ad-hoc by any local directory path. Metadata is read from
-// `package.json` `"baba"` and sibling `SKILL.md` frontmatter without spawning any child process until a tab opens.
-import { existsSync, readdirSync, readFileSync, statSync } from "node:fs"
+// `~/.claude/skills/<name>/baba`) or can be opened ad-hoc by any local directory path; the `baba` skill's own baba is
+// found in this package where no skill folder holds one. Metadata is read from `package.json` `"baba"` and sibling
+// `SKILL.md` frontmatter without spawning any child process until a tab opens.
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync } from "node:fs"
 import { homedir } from "node:os"
 import { basename, dirname, join, relative, resolve } from "node:path"
 import { NAME, RESERVED } from "./provision.ts"
 
 export const SKILL_BABA_SUBDIR = "baba"
 export const SKILL_ROOTS = [".agents/skills", ".claude/skills"] as const
+
+/** This package, whose SDK a bundled baba is linked to. */
+const PACKAGE_ROOT = join(import.meta.dir, "../..")
+/** The host's own skill, `baba`, whose baba every project has: an installed copy, or this package's. */
+export const OWN_SKILL = "baba"
+export const PACKAGE_SKILL = join(PACKAGE_ROOT, "skill")
 
 export type BabaScope = "project" | "global" | "adhoc"
 
@@ -217,6 +224,7 @@ export function resolveBabaPackage(
  * 2. `<projectRoot>/.claude/skills/<name>/baba`
  * 3. `<home>/.agents/skills/<name>/baba`
  * 4. `<home>/.claude/skills/<name>/baba`
+ * then, where none of them holds `baba/baba`, this package's `skill/baba`.
  */
 export function discoverSkillBabas(projectRoot: string, home = homedir()): ResolvedBaba[] {
   const resolvedProject = resolve(projectRoot)
@@ -240,7 +248,7 @@ export function discoverSkillBabas(projectRoot: string, home = homedir()): Resol
       continue
     }
     for (const entry of entries) {
-      if (seen.has(entry) || !NAME.test(entry) || RESERVED.includes(entry)) continue
+      if (seen.has(entry) || !NAME.test(entry) || (entry !== OWN_SKILL && RESERVED.includes(entry))) continue
 
       const skillDir = join(base, entry)
       const babaDir = join(skillDir, SKILL_BABA_SUBDIR)
@@ -258,8 +266,42 @@ export function discoverSkillBabas(projectRoot: string, home = homedir()): Resol
       out.push(resolveBabaPackage(entry, source, resolvedProject, resolvedHome, { scope, skillDir, fallbackDescription }))
     }
   }
+  // Where no skill folder holds the host's own skill with its baba, this package's copy stands in, as a global one.
+  if (!seen.has(OWN_SKILL)) {
+    const babaDir = join(PACKAGE_SKILL, SKILL_BABA_SUBDIR)
+
+    // An installed package has no node_modules/babavoss of its own to resolve its SDK from; a checkout links itself there.
+    if (![babaDir, PACKAGE_ROOT].some((dir) => existsSync(join(dir, "node_modules", "babavoss")))) linkSdk(babaDir)
+    out.push(
+      resolveBabaPackage(OWN_SKILL, babaDir, resolvedProject, resolvedHome, {
+        scope: "global",
+        skillDir: PACKAGE_SKILL,
+        fallbackDescription: readSkillDescription(PACKAGE_SKILL),
+      }),
+    )
+  }
 
   return out
+}
+
+/** Links this package's SDK and its runtime peers into a bundled baba's `node_modules`, so it runs at once, offline. */
+export function linkSdk(babaDir: string) {
+  const nodeModules = join(babaDir, "node_modules")
+
+  try {
+    mkdirSync(nodeModules, { recursive: true })
+    rmSync(join(nodeModules, "babavoss"), { recursive: true, force: true })
+    symlinkSync(PACKAGE_ROOT, join(nodeModules, "babavoss"))
+  } catch {}
+  for (const pkg of ["lucide-react", "react", "react-dom"]) {
+    const target = [join(PACKAGE_ROOT, "node_modules", pkg), join(PACKAGE_ROOT, "..", pkg)].find((p) => existsSync(p))
+
+    if (!target) continue
+    try {
+      rmSync(join(nodeModules, pkg), { recursive: true, force: true })
+      symlinkSync(target, join(nodeModules, pkg))
+    } catch {}
+  }
 }
 
 const slugifyBabaName = (raw: string): string => {

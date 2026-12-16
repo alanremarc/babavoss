@@ -7,7 +7,6 @@ import { loadProject, type ResolvedBaba } from "../../runtime/manifest.ts"
 import type { DoorProxy } from "../../runtime/door.ts"
 import { createSupervisor, type SupervisorEvent } from "../../runtime/supervisor.ts"
 import { runBabaChecks, type BabaChecks } from "./checks.ts"
-import { promptware } from "./promptware.ts"
 import { withSettings } from "./hosting.ts"
 import { addressed, whole } from "./shell.ts"
 
@@ -335,22 +334,6 @@ export function createExternalBridge(options: ExternalBridgeOptions): {
         bumpTabs(name, true)
         emitAll("supervisor", supervisor.allStatus())
         sendJson(res, 200, next)
-
-        return true
-      }
-
-      const promptMatch = /^\/_\/skill\/([a-z][a-z0-9-]*)$/.exec(path)
-
-      if (promptMatch && req.method === "GET") {
-        const name = promptMatch[1]!
-        let skillDir = supervisor.spec(name)?.skillDir
-
-        if (!skillDir && options.projectRoot) {
-          const fresh = await loadProject(options.projectRoot).catch(() => undefined)
-
-          skillDir = fresh?.babas.find((s) => s.name === name)?.skillDir
-        }
-        sendJson(res, skillDir ? 200 : 404, skillDir ? { files: promptware(skillDir) } : { error: `no skill holds the ${name} baba` })
 
         return true
       }

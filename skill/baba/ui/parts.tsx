@@ -1,4 +1,4 @@
-// Atoms every magnification level of the salience page is drawn with: the quiet kicker that names a level's grain, the
+// Atoms every magnification level of the microscope's page is drawn with: the quiet kicker that names a level's grain, the
 // one row that zooms in, an inline Markdown run, the flag toggle, a clamped paragraph, and the reading column they share.
 import { createContext, useContext, useState, type ReactNode } from "react"
 import { RotateCcwIcon, XIcon } from "lucide-react"

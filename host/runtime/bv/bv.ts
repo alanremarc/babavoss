@@ -278,7 +278,7 @@ export const BABA_GUIDE = `baba — babas for Agent Skills: live, stateful UIs a
 Babas & skills:
   baba open <name-or-path> [--session ID]        open a discovered skill's baba by name, or any baba/skill directory by path
   baba new NAME [--global] [--from SPEC]         scaffold a skill with a live baba in .agents/skills/NAME (or ~/.agents/skills/NAME)
-  baba skill [--project] [--claude]              install the bundled baba and salience skills into ~/.agents/skills (or project .agents/skills)
+  baba skill [--project] [--claude]              install the bundled baba skill into ~/.agents/skills (or project .agents/skills)
   baba add <name-or-repo> [--global] [--no-install] [--from DIR]
                                                  install a skill with its baba (e.g. explorer, review, owner/repo, owner/repo/path)
   baba start [--session ID]                      start the session shell (uses harness session, BABAVOSS_SESSION, or --session by-hand)
@@ -286,7 +286,7 @@ Babas & skills:
 
 Session board:
   baba /                                         read the session board (open tabs, babas, generations, recent person diffs)
-  baba PATH                                      read a tab or sub-route view (e.g. baba /explorer, baba /salience)
+  baba PATH                                      read a tab or sub-route view (e.g. baba /explorer, baba /baba)
   baba [--gen N] PATH HANDLE name=value…         call an action (optional --gen N refuses if stale; unlocked calls prepend recent diffs;
                                                  text=@- reads stdin, text=@./file.md reads a file)
   baba wait [SECONDS]                            wait for the person or a background baba event, then print what changed

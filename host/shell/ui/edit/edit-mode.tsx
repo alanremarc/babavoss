@@ -1,11 +1,9 @@
 // Shell-owned per-tab Edit Mode workbench: wraps any live baba iframe in place (zero remount, zero state loss).
-// Left island: preview toolbar (UI or Promptware, the skill's text its agent reads: the salience baba's own page at this
-// skill, or a Markdown reader where salience is not discovered; X-Ray, picker, viewport presets, sidebar side, color
-// mode, zoom) over the live iframe.
+// Left island: preview toolbar (UI or Promptware, the skill's text its agent reads: the baba skill's own page at this
+// skill; X-Ray, picker, viewport presets, sidebar side, color mode, zoom) over the live iframe.
 // Right island: two-tab inspector — Overview (DOM `data-baba-layout` X-Ray, mounted `useInspector()` ports, live route
 // map, live handles & facts) and Checks (live `story()` narrative and scenario tree).
 import {
-  Suspense,
   useCallback,
   useContext,
   useEffect,
@@ -42,7 +40,6 @@ import { Badge } from "../../../../ui/kit/components/badge.tsx"
 import { Button } from "../../../../ui/kit/components/button.tsx"
 import type { InspectorRect, InspectorSnapshot } from "../../../../ui/kit/inspector.ts"
 import { Header } from "../../../../ui/kit/layouts/bars.tsx"
-import { ContentMarkdown } from "../../../../ui/kit/layouts/markdown.tsx"
 import { Sidebar } from "../../../../ui/kit/layouts/sidebar.tsx"
 import { usePref } from "../../../../ui/kit/prefs.ts"
 import { BRIDGE_VERSION, type ParentMessage } from "../../../../ui/bridge.ts"
@@ -50,7 +47,6 @@ import { ChangesContext, useConventions } from "../../../../ui/tab.tsx"
 import type { BabaChecks } from "../../src/checks.ts"
 import { ChecksPanel } from "./edit-panels.tsx"
 import { OverviewInspector } from "./inspector-panel.tsx"
-import { later } from "../shell/later.ts"
 import {
   LEVEL_STYLE,
   deriveLayoutFormula,
@@ -61,15 +57,6 @@ import {
   stripHandles,
   type LayoutNode,
 } from "./layout-xray.ts"
-
-// The Markdown reader and the kit's renderer it draws with load once Edit Mode first opens, so Promptware shows at once.
-const promptware = later(() => import("./promptware.tsx"))
-
-function Promptware({ baba }: { baba: string }) {
-  const { Promptware: Page } = promptware.use()
-
-  return <Page baba={baba} />
-}
 
 export type PreviewOverrides = { mode?: "light" | "dark"; side?: "left" | "right" }
 
@@ -131,8 +118,8 @@ export function EditModeShell({
   onExitEdit: () => void
   onReload?: () => void
   onOverridesChange?: (overrides: PreviewOverrides) => void
-  /** What the Promptware stage shows in place of the Markdown reader: the salience baba's page, where it is discovered. */
-  framed?: ReactNode
+  /** What the Promptware stage shows: the baba skill's page at this tab's skill. */
+  framed: ReactNode
   children: ReactNode
 }) {
   const conventions = useConventions()
@@ -172,11 +159,6 @@ export function EditModeShell({
   }, [address, panelTab])
 
   useEffect(() => setChecks(undefined), [baba])
-  useEffect(() => {
-    if (!editing) return
-    promptware.load()
-    ContentMarkdown.load()
-  }, [editing])
 
   const effectiveSide = sideOverride ?? conventions.side
   const toolkitOpen = narrowPane ? narrowDrawerOpen : toolkitOpenPref !== "0"
@@ -579,11 +561,7 @@ export function EditModeShell({
           {/* The skill's text over the stage: the page stays mounted beneath it, so turning back to UI loses nothing. */}
           {editing && stage === "promptware" && (
             <div className="absolute inset-0 z-40 flex min-h-0 overflow-hidden rounded-md border border-border/80 bg-background shadow-xs">
-              {framed ?? (
-                <Suspense>
-                  <Promptware baba={baba} />
-                </Suspense>
-              )}
+              {framed}
             </div>
           )}
           <div
