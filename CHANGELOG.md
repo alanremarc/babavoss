@@ -4,7 +4,16 @@ Release notes for `babavoss`, newest first. Pre-v1 releases are tagged `vX.Y.Z` 
 
 ## 0.90.1
 
-**Small fixes after 0.90.0.**
+**Small fixes after 0.90.0: discovery only reads, a linked skill starts, Explorer opens odd names, the microscope reads every skill folder, and a settings file edited by hand is the baba's change.** Breaking: `babavoss/core` no longer exports settings names no baba imports.
+
+- **Discovery only reads:** finding the skills with babas no longer writes into the installed package; the root skill's baba is linked to the package's SDK as it starts.
+- **A skill linked into a project starts:** a skill symlinked into `.agents/skills` (to a checkout, say) no longer fails with "bun install failed".
+- **Dev mode runs the code on disk:** a runtime that starts while its code is being written restarts on the new code instead of running the old.
+- **Explorer opens a file whose name holds an escape as itself:** `pct%20x/100%.ts` opens, from the tree, a tab, a piece's link or where the agent pointed, not `pct x/100%.ts`.
+- **The microscope at `/skills` reads every skill folder:** the project's and home's `.agents/skills` and `.claude/skills`, so Edit Mode's Promptware finds a baba's skill wherever the baba was found. A skill whose folder is gone leaves the list, its winces kept on a draft. Its layout prefs move from `salience.*` to `skills.*`, a kept value carried over once.
+- **A settings file edited by hand is the baba's change:** the agent is told `changed by the baba:`, not `changed by another agent:`; and a hand edit landing just after the baba's own write is no longer missed.
+- **Edit Mode says tests where it means tests:** the idle line reads "Run tests to inspect", a failed run "Could not run tests or checks"; Checks is the baba's health.
+- **Breaking:** `babavoss/core` no longer exports `isChoice`, `isMode`, `PREFERENCE_NAMES`, `Appearance`, `Choice`, `Preference`, `Preferences` or `PresetId`; no skill's baba imported them. `PresetId` is still exported from `babavoss/ui`. `VERSION` is exported as before.
 
 ## 0.90.0
 
