@@ -1,0 +1,118 @@
+// Project-level UI preferences shared across a repository's main checkout and all of its git worktrees: sidebar widths,
+// collapse states, tree fold states, and any baba UI preference keyed by string. Stored in
+// `~/.baba/projects/<hash>/prefs.json` keyed by the main worktree root so every worktree and session shares the same
+// canonical cache while keeping repos git-clean. Global user shell settings stay in ~/.baba/settings.json.
+import { existsSync, readFileSync, statSync } from "node:fs"
+import { homedir } from "node:os"
+import { basename, dirname, join, resolve } from "node:path"
+import { writeJsonFile } from "../../runtime/state/json-file.ts"
+
+export type Env = Readonly<Record<string, string | undefined>>
+export type Prefs = Record<string, string>
+
+/**
+ * Resolves the main git worktree root for `projectRoot` using pure filesystem inspection (no git subprocess).
+ * - In a linked worktree, `.git` is a file (`gitdir: <path>`) whose target contains `commondir` pointing to the
+ *   shared `.git` directory; its parent is the main worktree root.
+ * - In a submodule (`.git` file without `commondir`), bare repo (`basename(common) !== ".git"`), main checkout, or
+ *   non-git directory, returns `projectRoot` unchanged.
+ */
+export function mainWorktree(projectRoot: string): string {
+  let dir = resolve(projectRoot)
+
+  for (;;) {
+    const dotGit = join(dir, ".git")
+
+    if (existsSync(dotGit)) {
+      try {
+        const stat = statSync(dotGit)
+
+        if (stat.isDirectory()) return dir
+        if (stat.isFile()) {
+          const match = /^gitdir:\s*(.+)$/m.exec(readFileSync(dotGit, "utf8"))
+
+          if (!match) return resolve(projectRoot)
+
+          const gitdir = resolve(dir, match[1]!.trim())
+          const commondirFile = join(gitdir, "commondir")
+
+          if (!existsSync(commondirFile)) return resolve(projectRoot)
+
+          const common = resolve(gitdir, readFileSync(commondirFile, "utf8").trim())
+
+          if (basename(common) === ".git") {
+            const main = dirname(common)
+
+            if (existsSync(main)) return main
+          }
+
+          return resolve(projectRoot)
+        }
+      } catch {
+        return resolve(projectRoot)
+      }
+    }
+
+    const parent = dirname(dir)
+
+    if (parent === dir) return resolve(projectRoot)
+    dir = parent
+  }
+}
+
+/** A project's own directory of the home, `<home>/projects/<hash(mainWorktree)>/`: one for the main checkout and every linked worktree. */
+const projectHome = (projectRoot: string, env: Env): string =>
+  join(env.BABAVOSS_HOME ?? join(homedir(), ".baba"), "projects", `${Bun.hash(mainWorktree(resolve(projectRoot))).toString(16)}`)
+
+/**
+ * The canonical project preferences file: `~/.baba/projects/<hash(mainWorktree)>/prefs.json` (or under
+ * `BABAVOSS_HOME/projects/` when overridden), shared across all linked git worktrees with zero files in the repo.
+ * `BABAVOSS_PROJECT_PREFS` overrides the path (used by specs).
+ */
+export function projectPrefsFile(projectRoot: string | undefined, env: Env = process.env): string | undefined {
+  if (env.BABAVOSS_PROJECT_PREFS) return env.BABAVOSS_PROJECT_PREFS
+
+  return projectRoot ? join(projectHome(projectRoot, env), "prefs.json") : undefined
+}
+
+/**
+ * Where the project's babas keep what outlives a session: `~/.baba/projects/<hash(mainWorktree)>/babas/`
+ * (or under `BABAVOSS_HOME/projects/` when overridden), shared across all linked git worktrees with zero files in the
+ * repo. Each baba is handed its own directory under it as `BABAVOSS_PROJECT_STATE_DIR`.
+ */
+export function projectStateDir(projectRoot: string | undefined, env: Env = process.env): string | undefined {
+  return projectRoot ? join(projectHome(projectRoot, env), "babas") : undefined
+}
+
+/** Reads the preference map tolerantly: missing or malformed JSON yields an empty object. */
+export function readPrefs(file: string | undefined): Prefs {
+  if (!file) return {}
+  try {
+    const raw: unknown = JSON.parse(readFileSync(file, "utf8"))
+
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {}
+
+    const out: Prefs = {}
+
+    for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
+      if (typeof v === "string") out[k] = v
+    }
+
+    return out
+  } catch {
+    return {}
+  }
+}
+
+/** Atomically merges `patch` into the canonical preferences file (`null` deletes a key). */
+export function patchPrefs(file: string, patch: Record<string, string | null>): Prefs {
+  const next: Prefs = { ...readPrefs(file) }
+
+  for (const [k, v] of Object.entries(patch)) {
+    if (v === null) delete next[k]
+    else if (typeof v === "string") next[k] = v
+  }
+  writeJsonFile(file, next)
+
+  return next
+}

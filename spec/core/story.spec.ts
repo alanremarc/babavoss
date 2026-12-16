@@ -1,15 +1,15 @@
 // Specify a root's behavior entirely through its actors and outside world: what they see, call, are told and notice.
 import { expect, test } from "bun:test"
-import { action, view } from "../../framework/core/surface/authoring.ts"
-import { story } from "../../framework/core/surface/story.ts"
-import { surface, type Update } from "../../framework/core/surface/surface.ts"
-import { handle } from "../../framework/core/surface/view.ts"
+import { action, view } from "../../core/baba/authoring.ts"
+import { story } from "../../core/baba/story.ts"
+import { baba, type Update } from "../../core/baba/baba.ts"
+import { handle } from "../../core/baba/view.ts"
 
 type Model = { items: string[]; error?: string }
 type Event = { kind: "added"; text: string } | { kind: "failed"; error: string }
 type Command = { text: string }
 
-const list = surface<Model, Event, Command>({
+const list = baba<Model, Event, Command>({
   description: "A list",
   init: () => ({ items: [] }),
   restore: (saved) => saved as Model,
@@ -150,7 +150,7 @@ test("real effects can be awaited with idle", async () => {
 })
 
 test("idle waits for finite work alone, not for a session command that runs on, as one following a store", async () => {
-  const following = surface<Model, Event, Command | { follow: true }>({
+  const following = baba<Model, Event, Command | { follow: true }>({
     ...list,
     start: () => [{ follow: true }],
     session: (c) => "follow" in c,
@@ -209,7 +209,7 @@ test("an action is offered to the agent and the person alike, wherever it is bou
     }),
   })
   const { agent, person } = story(
-    surface<Rows, { kind: "none" }, never>({
+    baba<Rows, { kind: "none" }, never>({
       description: "Rows to approve",
       init: () => ({ approved: [] }),
       view: pages.view,
@@ -237,7 +237,7 @@ test("an update gives notices beside its model: each side notices them once, the
   })
   const pages = view([bump], { "/": (m) => ({ n: m.n, bump: bump.bind({}) }) })
   const { agent, person, world } = story(
-    surface<Model, { kind: "done" }, { kind: "later" }>({
+    baba<Model, { kind: "done" }, { kind: "later" }>({
       description: "A counter",
       init: () => ({ n: 0 }),
       view: pages.view,
@@ -251,7 +251,7 @@ test("an update gives notices beside its model: each side notices them once, the
   expect(person.noticed()).toEqual(["counted to 1"])
   expect(agent.noticed()).toEqual([])
   await world.settle({ kind: "done" })
-  // A command's event is the surface's, though the agent's call started it: it is told to both.
+  // A command's event is the baba's, though the agent's call started it: it is told to both.
   expect(agent.noticed()).toEqual(["later is done"])
   await person.call("/", "bump")
   expect(agent.noticed()).toEqual(["counted to 2"])
