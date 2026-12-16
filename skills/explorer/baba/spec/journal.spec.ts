@@ -98,7 +98,7 @@ test("a piece holds, then moved after lines are inserted above it, then changed 
   // Nobody said so: the person's page is read again once the working tree is heard to change.
   repo.stir()
   await world.idle()
-  expect(person.sees("/~tree")).toMatchObject({ stirred: 1 })
+  expect(person.sees("/~dir")).toMatchObject({ stirred: 1 })
 })
 
 test("a traced call adds exactly one trace line to the open exploration, none without one, and none for the person's own clicks", async () => {
@@ -121,7 +121,7 @@ test("a traced call adds exactly one trace line to the open exploration, none wi
   expect(traced().map((line) => line.split(" ")[1])).toEqual(["reach", "search", "open", "map", "keep"])
 
   await person.call("/", "open", { path: "docs/notes.md" })
-  await person.call("/", "search", { query: "notes" })
+  await person.call("/", "pin", { path: "docs/notes.md" })
   expect(traced()).toHaveLength(5)
 
   await agent.call("/", "answer", { n: 1, text: "The CLI, through run." })
@@ -218,7 +218,7 @@ test("once a write is refused as stale, no later write of this session lands on 
 })
 
 test("nothing is written into the repository: exploring, keeping, planning and reading leave the project's files as they were", async () => {
-  const { agent, person, project, world } = await explorer()
+  const { agent, project, world } = await explorer()
   const before = snapshot(project.dir)
 
   await agent.call("/", "explore", { question: "Where does time start?" })
@@ -227,7 +227,6 @@ test("nothing is written into the repository: exploring, keeping, planning and r
   await agent.call("/", "move", { n: 1, state: "doing" })
   await agent.call("/", "open", { path: "src/core/clock.ts" })
   await agent.call("/", "reach", { path: "src/core" })
-  await person.call("/", "fold", { path: "src" })
   await agent.call("/", "answer", { n: 1, text: "At one." })
   await world.idle()
 

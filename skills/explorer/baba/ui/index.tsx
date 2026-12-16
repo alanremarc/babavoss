@@ -11,7 +11,12 @@ import { ExplorationPage, JournalPage, OverviewPage, StrokePage, StrokesPage } f
 import { Reader } from "./reader.tsx"
 import { atLine } from "./rows.ts"
 import { TreeSidebar } from "./tree.tsx"
-import type { Overview, Tree } from "./types.ts"
+import { useOwn } from "./session.ts"
+import type { Overview } from "./types.ts"
+
+/** A path's folders from the top, the path itself left out: what must be unfolded to show it. */
+const above = (path: string) => path.split("/").slice(0, -1).map((_, i, all) => all.slice(0, i + 1).join("/"))
+const unfolded = (folds: string[], paths: string[]) => [...new Set([...folds, ...paths])]
 
 // A route is escaped when read back from the address bar and raw when the page navigates itself: unescape what escapes.
 const decoded = (parts: string[]) =>
@@ -29,22 +34,32 @@ export default function ExplorerPage() {
   const { address, route, navigate, call } = useTab()
   const { side } = useConventions()
   const { view, error } = useLive<Overview>("/")
-  const { view: tree } = useLive<Tree>("/~tree")
   const input = useRef<HTMLInputElement>(null)
   const parts = route.split("/").filter(Boolean)
   const pointed = view?.pointed
   const seen = useRef<number | undefined>(undefined)
+  const [folds, setFolds] = useOwn<string[]>(`explorer:${address}:folds`, [])
+  const [hidden, setHidden] = useOwn(`explorer:${address}:hidden`, false)
+  const [query, setQuery] = useOwn(`explorer:${address}:query`, "")
 
   const opened = parts[0] === "open" ? atLine(decoded(parts.slice(1))) : undefined
   const shown = opened?.path
 
-  // The page follows the agent alone: each time it points at a file, the count grows. What the person opens in another
-  // browser tab moves only that tab, and a page that loads or hears a change writes nothing.
+  // The page follows the agent alone: each time it points (a file, a directory, a name), the count grows. What the person
+  // opens, unfolds or filters in another browser tab moves only that tab, and a page that loads or hears a change writes nothing.
   useEffect(() => {
     if (!view) return
-    if (seen.current !== undefined && pointed && pointed.n !== seen.current && pointed.path !== shown) navigate(`/open/${pointed.path}`)
+    if (seen.current !== undefined && pointed && pointed.n !== seen.current) {
+      if (pointed.query !== undefined) setQuery(pointed.query)
+      if (pointed.path !== undefined) setFolds((was) => unfolded(was, [...above(pointed.path!), ...(pointed.dir && pointed.path ? [pointed.path] : [])]))
+      if (pointed.at && pointed.path !== shown) navigate(pointed.at)
+    }
     seen.current = pointed?.n ?? 0
-  }, [view, pointed, shown, navigate])
+  }, [view, pointed, shown, navigate, setFolds, setQuery])
+  // The file this tab shows is unfolded to in its own tree.
+  useEffect(() => {
+    if (shown) setFolds((was) => unfolded(was, above(shown)))
+  }, [shown, setFolds])
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "p") {
@@ -60,14 +75,14 @@ export default function ExplorerPage() {
   }, [])
 
   if (error) return <Content.Error title="Explorer could not load" message={error} />
-  if (!view || !tree) return null
+  if (!view) return null
   if (parts[0] === "maps") return <MapPage parts={parts.slice(1)} />
 
   const open = (path: string, pin = false) => {
     void call("/", pin ? "pin" : "open", { path })
     navigate(`/open/${path}`)
   }
-  const fold = (path: string) => void call("/", "fold", { path })
+  const fold = (path: string) => setFolds((was) => (was.includes(path) ? was.filter((it) => it !== path && !it.startsWith(`${path}/`)) : [...was, path]))
   // A file reached by its address (a piece, a link, a pointer) shows as this tab's own until the person opens it.
   const tabs = shown && !view.tabs.some((tab) => tab.path === shown) ? [...view.tabs, { at: `/open/${shown}`, path: shown, pinned: false }] : view.tabs
   const close = (path: string) => {
@@ -119,16 +134,22 @@ export default function ExplorerPage() {
       headerLabel="Explorer"
       sidebar={
         <TreeSidebar
-          tree={tree}
-          search={view.found}
+          project={view.project}
+          folds={folds}
+          hidden={hidden}
+          query={query}
           active={shown ?? null}
           inputRef={input}
           onFold={fold}
+          onFoldAll={() => setFolds([])}
+          onHidden={() => setHidden((was) => !was)}
+          onQuery={setQuery}
           onOpen={open}
-          onReveal={(path) => void call("/", "open", { path })}
-          onHidden={() => void call("/", "hidden", {})}
+          onReveal={(path) => {
+            setFolds((was) => unfolded(was, [...above(path), path]))
+            setQuery("")
+          }}
           onRefresh={() => void call("/", "refresh", {})}
-          onSearch={(query) => void call("/", "search", { query })}
         />
       }
       headerNav={

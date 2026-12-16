@@ -1,6 +1,6 @@
 // Stories of the tree and the change: the standing map reads in one line and marks the rows it touches; a stroke is
 // told how many of its paths the standing map touches, and follows it as the working tree changes; a kept piece and a
-// planned stroke mark their rows; reach needs no change; a map is read in steps; the tree unfolds and opens files.
+// planned stroke mark their rows; reach needs no change; a map is read in steps; the tree reads a directory at a time and opens files.
 import { mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
@@ -8,7 +8,7 @@ import { afterEach, expect, test } from "bun:test"
 import { opened } from "./fixtures.ts"
 
 type Entry = { name: string; path: string; changed?: { status?: string; files?: number }; kept?: number; planned?: true }
-type Tree = { dirs: Record<string, { entries: Entry[] }>; expanded: string[] }
+type Dir = { entries: Entry[] }
 
 const cleanups: (() => void)[] = []
 
@@ -23,7 +23,7 @@ const explorer = async () => {
 
   return it
 }
-const rows = (view: unknown, dir = "") => ((view as Tree).dirs[dir]?.entries ?? []).map((entry) => ({ ...entry }))
+const rows = (view: unknown) => ((view as Dir | undefined)?.entries ?? []).map((entry) => ({ ...entry }))
 
 test("a stroke's touched count follows the standing map as the working tree changes", async () => {
   const { agent, person, repo, world } = await explorer()
@@ -52,10 +52,9 @@ test("the standing map reads in one line, and its change marks the rows it touch
   await world.idle()
   expect(agent.sees("/")).toMatchObject({ change: { said: "1 file +1 −1 from main, reaching 2 more" } })
 
-  await person.call("/", "fold", { path: "src/core" })
-  expect(rows(person.sees("/~tree")).find((row) => row.name === "src")).toMatchObject({ changed: { files: 1 } })
-  expect(rows(person.sees("/~tree"), "src/core").find((row) => row.name === "clock.ts")).toMatchObject({ changed: { status: "modified" } })
-  expect(rows(person.sees("/~tree"), "src/core").find((row) => row.name === "run.ts")?.changed).toBeUndefined()
+  expect(rows(person.sees("/~dir")).find((row) => row.name === "src")).toMatchObject({ changed: { files: 1 } })
+  expect(rows(person.sees("/~dir/src/core")).find((row) => row.name === "clock.ts")).toMatchObject({ changed: { status: "modified" } })
+  expect(rows(person.sees("/~dir/src/core")).find((row) => row.name === "run.ts")?.changed).toBeUndefined()
 })
 
 test("a kept piece and a planned stroke mark their rows and the directories above them; a done stroke marks none", async () => {
@@ -64,18 +63,17 @@ test("a kept piece and a planned stroke mark their rows and the directories abov
   await agent.call("/", "explore", { question: "Where does time start?" })
   await agent.call("/", "keep", { path: "src/core/clock.ts", lines: "3", why: "the start" })
   await agent.call("/", "stroke", { n: 0, title: "Docs for the clock", why: "", paths: "docs" })
-  await person.call("/", "fold", { path: "src/core" })
 
-  expect(rows(person.sees("/~tree")).map((row) => [row.name, row.kept ?? 0, !!row.planned])).toEqual([
+  expect(rows(person.sees("/~dir")).map((row) => [row.name, row.kept ?? 0, !!row.planned])).toEqual([
     ["bin", 0, false],
     ["docs", 0, true],
     ["src", 1, false],
     ["package.json", 0, false],
   ])
-  expect(rows(person.sees("/~tree"), "src/core").find((row) => row.name === "clock.ts")).toMatchObject({ kept: 1 })
+  expect(rows(person.sees("/~dir/src/core")).find((row) => row.name === "clock.ts")).toMatchObject({ kept: 1 })
 
   await agent.call("/", "move", { n: 1, state: "done" })
-  expect(rows(person.sees("/~tree")).find((row) => row.name === "docs")?.planned).toBeUndefined()
+  expect(rows(person.sees("/~dir")).find((row) => row.name === "docs")?.planned).toBeUndefined()
   expect(agent.sees("/")).toMatchObject({ strokes: [], settled: "1 done or dropped, at /strokes" })
 })
 
@@ -125,14 +123,16 @@ test("a map is read from another base by name, then in steps: the whole, a direc
   expect(agent.noticed()).toEqual(["no base nowhere: git knows no branch, tag, commit or tree by that name"])
 })
 
-test("the tree unfolds lazily, hides dotfiles until asked, finds files by name, and keeps one preview tab beside pinned ones", async () => {
+test("the tree is read a directory at a time, dotfiles at their own path, names found by the page's own filter, and keeps one preview tab beside pinned ones", async () => {
   const { agent, person, project } = await explorer()
 
   project.write(".env", "SECRET=1\n")
-  expect(rows(person.sees("/~tree")).map((row) => row.name)).toEqual(["bin", "docs", "src", "package.json"])
+  expect(rows(person.sees("/~dir")).map((row) => row.name)).toEqual(["bin", "docs", "src", "package.json"])
 
-  await person.call("/", "hidden", {})
-  expect(rows(person.sees("/~tree")).map((row) => row.name)).toContain(".env")
+  expect(rows(person.sees("/~all")).map((row) => row.name)).toContain(".env")
+  expect(rows(person.sees("/~dir/src/core")).map((row) => row.name)).toEqual(["clock.ts", "run.ts"])
+  expect(person.sees("/~dir/package.json")).toBeUndefined()
+  expect(person.sees("/~find/clock")).toMatchObject({ query: "clock", hits: ["src/core/clock.ts"] })
 
   await agent.call("/", "search", { query: "clock" })
   expect(agent.sees("/")).toMatchObject({ found: { query: "clock", hits: ["src/core/clock.ts"] } })
@@ -145,8 +145,6 @@ test("the tree unfolds lazily, hides dotfiles until asked, finds files by name, 
   await person.call("/", "close", { path: "docs/notes.md" })
   expect(person.sees("/")).toMatchObject({ tabs: [{ path: "src/core/clock.ts" }] })
 
-  await person.call("/", "fold", { path: "" })
-  expect((person.sees("/~tree") as unknown as Tree).expanded).toEqual([""])
 })
 
 test("a file whose name needs escaping reads at the raw `at` handed out and at that `at` escaped as `baba` sends it; so does one 30 directories down", async () => {
@@ -201,7 +199,7 @@ test("a symlink that leaves the project is outside it: nothing through it opens,
 
   expect(await agent.call("/", "open", { path: "docs/out/id_rsa" })).toMatchObject({ outcome: "refused", reason: "docs/out/id_rsa is outside the project" })
   expect(await agent.call("/", "keep", { path: "docs/out/id_rsa", why: "no" })).toMatchObject({ outcome: "refused" })
-  expect(await agent.call("/", "fold", { path: "docs/out" })).toMatchObject({ outcome: "refused" })
+  expect(agent.sees("/~dir/docs/out")).toBeUndefined()
   expect(await agent.call("/", "stroke", { n: 0, title: "Out", why: "", paths: "docs/out/new" })).toMatchObject({ outcome: "refused" })
   expect(agent.sees("/open/docs/out/id_rsa")).toBeUndefined()
 
@@ -209,7 +207,7 @@ test("a symlink that leaves the project is outside it: nothing through it opens,
   expect(agent.sees("/open/docs/core/clock.ts")).toMatchObject({ path: "docs/core/clock.ts" })
 })
 
-test("only the agent points the person's pages at a file: what the person opens in one browser tab moves no other", async () => {
+test("only the agent points the person's pages: a file, a directory, a name; what the person does in one browser tab moves no other", async () => {
   const { agent, person } = await explorer()
 
   await person.call("/", "open", { path: "src/core/run.ts" })
@@ -219,10 +217,18 @@ test("only the agent points the person's pages at a file: what the person opens 
   await agent.call("/", "open", { path: "src/core/clock.ts" })
   expect(person.sees("/")).toMatchObject({ pointed: { at: "/open/src/core/clock.ts", path: "src/core/clock.ts", n: 1 } })
 
+  await agent.call("/", "open", { path: "src/core" })
+  expect(person.sees("/")).toMatchObject({ pointed: { path: "src/core", dir: true, n: 2 } })
+  expect((person.sees("/") as { pointed: object }).pointed).not.toHaveProperty("at")
+
+  await agent.call("/", "search", { query: "notes" })
+  expect(person.sees("/")).toMatchObject({ pointed: { query: "notes", n: 3 } })
+  expect(await person.call("/", "search", { query: "page" })).toMatchObject({ outcome: "refused" })
+
   await person.call("/", "pin", { path: "docs/notes.md" })
   await person.call("/", "close", { path: "src/core/clock.ts" })
-  expect(person.sees("/")).toMatchObject({ pointed: { path: "src/core/clock.ts", n: 1 } })
+  expect(person.sees("/")).toMatchObject({ pointed: { query: "notes", n: 3 } })
 
   await agent.call("/", "open", { path: "src/core/clock.ts" })
-  expect(person.sees("/")).toMatchObject({ pointed: { path: "src/core/clock.ts", n: 2 } })
+  expect(person.sees("/")).toMatchObject({ pointed: { path: "src/core/clock.ts", n: 4 } })
 })

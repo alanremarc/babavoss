@@ -13,14 +13,16 @@ import { countOf, parseLines, saidLines, stamp, statusOf } from "./pieces.ts"
 import { repo, type Git } from "./repo.ts"
 
 type Tab = { path: string; pinned: boolean }
+type Pointed = { n: number; path?: string; dir?: true; query?: string }
 /** A map as the model knows it: its name, the base asked for, and when it was last read; the map itself is kept beside the model. */
 type Slot = { name: string; asked: string; t: number }
 export type Model = {
-  expanded: string[]
   tabs: Tab[]
-  /** The file the agent last opened on the person's pane, and how many times it has pointed: a page follows the count, never the person's other tab. */
-  pointed: { path: string; n: number }
-  hidden: boolean
+  /**
+   * Where the agent last pointed the person's pages, and how many times it has: a file opened, a directory unfolded, a
+   * name searched. Each page follows the count, never the person's other tab, and keeps its own folds and filter.
+   */
+  pointed: Pointed
   query: string
   /** The memory as last read from the store, with this session's own writes on top until the store has them. */
   explorations: Exploration[]
@@ -57,6 +59,8 @@ const TRACE = 120
 /** How many search hits the overview names. */
 const HITS = 12
 const MAX_RECENT_TABS = 12
+/** How many names a page's filter lists. */
+const FOUND = 200
 
 const HOW =
   "Explorer is the project's memory of its own tree. `explore question=` opens an exploration and makes it current; while it is open, `map`, `reach`, `search` and `open` each leave one trace line in it, and `keep path= lines=A-B why=` keeps a place that answers it. A piece says by itself whether it still holds, moved (and where), changed or is gone, by reading the tree: no one vouches for it. `answer` closes an exploration. A stroke is a change planned at the altitude of directories; it is told how many of its paths the standing map already touches. Read files and search their text with your own tools: Explorer maps, remembers and shows."
@@ -64,7 +68,6 @@ const HOW =
 const one = (text: string) => text.replace(/\s+/g, " ").trim()
 const clip = (text: string, most = 140) => (text.length > most ? `${text.slice(0, most - 1)}…` : text)
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`
-const parentsOf = (path: string) => path.split("/").map((_, i, all) => all.slice(0, i).join("/"))
 const under = (path: string, dir: string) => dir === "" || path === dir || path.startsWith(`${dir}/`)
 const pathOfPiece = (piece: Piece) => `${piece.path}${piece.lines.from ? `:${saidLines(piece.lines)}` : ""}`
 /** Where a file reads: its path as it stands, never escaped here; `baba` and the page escape it on the way in. */
@@ -181,9 +184,9 @@ export function createExplorer(options: { project?: string; store?: Store; disk?
 
     if (!kind) return { refused: `no such path: ${rel}` }
 
-    const expanded = [...new Set([...m.expanded, ...parentsOf(rel), ...(kind === "dir" ? [rel] : [])])]
+    const point = (it: Omit<Pointed, "n">) => (isPerson(call.actor) ? m.pointed : { ...it, n: m.pointed.n + 1 })
 
-    if (kind === "dir") return traced({ ...m, expanded }, call, "open", rel || ".", "unfolded the directory")
+    if (kind === "dir") return traced({ ...m, pointed: point({ path: rel, dir: true }) }, call, "open", rel || ".", "unfolded the directory")
 
     const there = m.tabs.find((tab) => tab.path === rel)
     const preview = m.tabs.findIndex((tab) => !tab.pinned)
@@ -195,9 +198,7 @@ export function createExplorer(options: { project?: string; store?: Store; disk?
     const file = io.readFile(abs(rel))
     const said = file.kind === "text" ? `${file.languageLabel}, ${plural(file.lines, "line")}` : file.kind
 
-    const pointed = isPerson(call.actor) ? m.pointed : { path: rel, n: m.pointed.n + 1 }
-
-    return traced({ ...m, expanded, tabs, pointed }, call, "open", rel, `opened on the person's pane: ${said}`)
+    return traced({ ...m, tabs, pointed: point({ path: rel }) }, call, "open", rel, `opened on the person's pane: ${said}`)
   }
 
   const explore = action({
@@ -411,17 +412,19 @@ export function createExplorer(options: { project?: string; store?: Store; disk?
 
   const search = action({
     name: "search",
-    description: "find files and directories by name or path fragment (empty clears); file contents are your own tools' to search",
+    description: "find files and directories by name or path fragment, and show it in the person's filter (empty clears); file contents are your own tools' to search",
     subject: {},
     inputs: { query: "string" },
+    agentOnly: true,
     update: (m: Model, { query }, call): Result => {
       const q = query.trim()
+      const pointed = { n: m.pointed.n + 1, query: q }
 
-      if (!q) return { model: { ...m, query: "" } }
+      if (!q) return { model: { ...m, query: "", pointed } }
 
-      const found = io.searchFiles(project, q, m.hidden)
+      const found = io.searchFiles(project, q, false)
 
-      return traced({ ...m, query: q }, call, "search", q, found.hits.length ? `${found.hits.length}${found.capped ? "+" : ""} hits: ${found.hits.slice(0, 5).map((hit) => hit.relPath).join(", ")}` : "no hits")
+      return traced({ ...m, query: q, pointed }, call, "search", q, found.hits.length ? `${found.hits.length}${found.capped ? "+" : ""} hits: ${found.hits.slice(0, 5).map((hit) => hit.relPath).join(", ")}` : "no hits")
     },
   })
 
@@ -458,33 +461,6 @@ export function createExplorer(options: { project?: string; store?: Store; disk?
 
       return { model: { ...m, tabs } }
     },
-  })
-
-  const fold = action({
-    name: "fold",
-    description: "unfold or fold a directory in the tree; the root folds everything",
-    subject: {},
-    inputs: { path: { type: "string", kind: "path" } },
-    quiet: true,
-    update: (m: Model, { path }): Result => {
-      const rel = relOf(path)
-
-      if (rel === undefined) return { refused: `${path} is outside the project` }
-      if (rel === "") return { model: { ...m, expanded: [""] } }
-      if (m.expanded.includes(rel)) return { model: { ...m, expanded: m.expanded.filter((it) => it !== rel && !it.startsWith(`${rel}/`)) } }
-      if (io.statKind(abs(rel)) !== "dir") return { refused: `not a directory: ${rel}` }
-
-      return { model: { ...m, expanded: [...new Set([...m.expanded, ...parentsOf(rel), rel])] } }
-    },
-  })
-
-  const hidden = action({
-    name: "hidden",
-    description: "show or hide dotfiles in the tree",
-    subject: {},
-    inputs: {},
-    quiet: true,
-    update: (m: Model): Result => ({ model: { ...m, hidden: !m.hidden } }),
   })
 
   const refresh = action({
@@ -527,11 +503,26 @@ export function createExplorer(options: { project?: string; store?: Store; disk?
   const fileView = (file: FileView) =>
     file.kind === "text" ? { ...file, content: detail(file.content) } : file.kind === "image" ? { ...file, dataUrl: detail(file.dataUrl) } : file.kind === "binary" ? { ...file, hexPreview: detail(file.hexPreview) } : file
 
+  const listing = (m: Model, raw: string, hidden: boolean) => {
+    const dir = relOf(raw)
+
+    if (dir === undefined || (dir && io.statKind(abs(dir)) !== "dir")) return undefined
+
+    const read = io.listDir(abs(dir), hidden)
+
+    return { path: dir, ...(read.error && { error: read.error }), entries: marked(m, dir, read.entries), stirred: m.stirred }
+  }
+  const finding = (m: Model, query: string, hidden: boolean) => {
+    const found = io.searchFiles(project, query.trim(), hidden)
+
+    return { query: query.trim(), hits: found.hits.slice(0, FOUND).map((hit) => (hit.kind === "dir" ? `${hit.relPath}/` : hit.relPath)), capped: found.capped || found.hits.length > FOUND, stirred: m.stirred }
+  }
+
   const routes: Routes<Model> = {
     "/": (m) => {
       const e = explorationOf(m, m.current)
       const it = standingMap(m)
-      const found = m.query ? io.searchFiles(project, m.query, m.hidden) : undefined
+      const found = m.query ? io.searchFiles(project, m.query, false) : undefined
       const active = m.strokes.filter((s) => s.state === "planned" || s.state === "doing")
 
       return {
@@ -547,7 +538,7 @@ export function createExplorer(options: { project?: string; store?: Store; disk?
         ...(found && { found: { query: found.query, hits: found.hits.slice(0, HITS).map((hit) => (hit.kind === "dir" ? `${hit.relPath}/` : hit.relPath)), more: Math.max(0, found.hits.length - HITS), capped: found.capped } }),
         ...(m.reached && it && { reached: reachOf(it, m.reached) }),
         tabs: m.tabs.map((tab) => ({ at: routeOf(tab.path), path: tab.path, pinned: tab.pinned })),
-        ...(m.pointed.path && { pointed: { at: routeOf(m.pointed.path), path: m.pointed.path, n: m.pointed.n } }),
+        ...(m.pointed.n && { pointed: { ...m.pointed, ...(m.pointed.path !== undefined && !m.pointed.dir && { at: routeOf(m.pointed.path) }) } }),
         project: project.split("/").pop() ?? project,
         explore: explore.bind({}),
         keep: keep.bind({}),
@@ -562,23 +553,17 @@ export function createExplorer(options: { project?: string; store?: Store; disk?
         open: open.bind({}),
         pin: pin.bind({}),
         close: close.bind({}),
-        fold: fold.bind({}),
-        hidden: hidden.bind({}),
         refresh: refresh.bind({}),
       }
     },
-    // The page's tree, at a path no agent reads by default: every unfolded directory, its rows with their marks.
-    "/~tree": (m) => {
-      const dirs = Object.fromEntries(
-        m.expanded.map((dir) => {
-          const listing = io.listDir(abs(dir), m.hidden)
-
-          return [dir, { ...(listing.error && { error: listing.error }), entries: marked(m, dir, listing.entries) }]
-        })
-      )
-
-      return { project: project.split("/").pop() ?? project, hidden: m.hidden, expanded: m.expanded, dirs, stirred: m.stirred }
-    },
+    // A page's own reading of the tree, one directory at a time (`/~all` shows dotfiles), and of names found: what a
+    // browser tab unfolds and filters is its own, so the folds and the filter live in its page, never in the model.
+    "/~dir": (m) => listing(m, "", false),
+    "/~dir/*dir": (m, { dir }) => listing(m, pathOf(dir!), false),
+    "/~all": (m) => listing(m, "", true),
+    "/~all/*dir": (m, { dir }) => listing(m, pathOf(dir!), true),
+    "/~find/*query": (m, { query }) => finding(m, pathOf(query!), false),
+    "/~find-all/*query": (m, { query }) => finding(m, pathOf(query!), true),
     "/journal": (m) => ({
       title: "Journal",
       explorations: [...m.explorations].reverse().map((e) => {
@@ -707,13 +692,11 @@ export function createExplorer(options: { project?: string; store?: Store; disk?
     },
   }
 
-  const viewed = view<Model, Command>([explore, keep, answer, reopen, forget, stroke, move, map, reachAction, search, open, pin, close, fold, hidden, refresh], routes)
+  const viewed = view<Model, Command>([explore, keep, answer, reopen, forget, stroke, move, map, reachAction, search, open, pin, close, refresh], routes)
 
   const init = (): Model => ({
-    expanded: [""],
     tabs: [],
-    pointed: { path: "", n: 0 },
-    hidden: false,
+    pointed: { n: 0 },
     query: "",
     explorations: [],
     strokes: [],
@@ -734,10 +717,8 @@ export function createExplorer(options: { project?: string; store?: Store; disk?
 
       return {
         ...init(),
-        ...(Array.isArray(was.expanded) && { expanded: was.expanded.filter((it) => typeof it === "string") }),
         ...(Array.isArray(was.tabs) && { tabs: was.tabs.filter((tab) => tab && typeof tab.path === "string") }),
-        ...(typeof was.pointed?.path === "string" && typeof was.pointed.n === "number" && { pointed: { path: was.pointed.path, n: was.pointed.n } }),
-        ...(typeof was.hidden === "boolean" && { hidden: was.hidden }),
+        ...(typeof was.pointed?.n === "number" && { pointed: was.pointed }),
         ...(typeof was.current === "number" && { current: was.current }),
       }
     },
