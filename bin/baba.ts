@@ -1,6 +1,6 @@
 #!/usr/bin/env bun
 // baba, the evergreen CLI & shell host: opens a skill's baba by name, or any baba by path, in the active chat session,
-// scaffolds new UI-capable skills (`baba new`), installs the bundled baba skill with its baba (`baba skill`) and
+// scaffolds new UI-capable skills (`baba new`), installs the bundled baba skill's text (`baba skill`) and
 // remote/local skills (`baba add`), starts the session shell, and operates the session board, its own or any baba by address.
 // A board command, the one an agent runs most, loads only the board's client: the rest is imported by the command that runs it.
 import { cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs"
@@ -142,7 +142,7 @@ async function installBundledSkill(args: string[]) {
     throw new Error(`bundled baba skill not found at ${BUNDLED_SKILL}`)
   }
 
-  const { findProject, linkSdk } = await manifest()
+  const { findProject } = await manifest()
   const baseRoot = isProject ? findProject(process.cwd()).root : homedir()
   const agentsSkills = join(baseRoot, ".agents", "skills")
   const claudeRoot = join(baseRoot, ".claude")
@@ -150,8 +150,8 @@ async function installBundledSkill(args: string[]) {
   const babaDest = join(agentsSkills, SKILL_NAME)
   const removed = [...removeFormer(claudeSkills), ...removeFormer(agentsSkills)]
 
-  copySkillDir(BUNDLED_SKILL, babaDest)
-  linkSdk(join(babaDest, "baba"))
+  // The skill's text only: its baba is the host's own, served from this package, so a copy would only grow stale.
+  copySkillDir(BUNDLED_SKILL, babaDest, ["baba"])
 
   const installed = [babaDest]
 
@@ -161,7 +161,7 @@ async function installBundledSkill(args: string[]) {
   if (removed.length) console.log(`removed former skills:\n${removed.map((p) => `  ${p}`).join("\n")}`)
 }
 
-const copySkillDir = (src: string, dest: string) => {
+const copySkillDir = (src: string, dest: string, skip: readonly string[] = []) => {
   mkdirSync(dirname(dest), { recursive: true })
   rmSync(dest, { recursive: true, force: true })
   cpSync(src, dest, {
@@ -169,7 +169,7 @@ const copySkillDir = (src: string, dest: string) => {
     filter: (entry) => {
       const base = basename(entry)
 
-      return base !== "node_modules" && base !== ".git"
+      return base !== "node_modules" && base !== ".git" && !(dirname(entry) === src && skip.includes(base))
     },
   })
 }

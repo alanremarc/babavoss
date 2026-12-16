@@ -1,9 +1,10 @@
-// The rail: a vertical strip on the side the person sets. At its top, every baba as an icon, titled on hover, in the
-// order given (reordered by dragging one along y: the drag starts after 4px, the icon follows the pointer inside the strip,
-// the others make room, Escape puts it back, and a drop calls `reorder`): an open one with middle-click close, status/unread dots, and an Edit
+// The rail: a vertical strip on the side the person sets: every baba as an icon, titled on hover, in the order given,
+// a pinned one first and never dragged (the others are reordered by dragging one along y, below the pinned: the drag
+// starts after 4px, the icon follows the pointer inside their strip, the others make room, Escape puts it back, and a
+// drop calls `reorder` with their order): an open one with middle-click close, status/unread dots, and an Edit
 // mode/Reload/Close context menu (no close button, so none is hit by accident); one not open dimmed, opened by a click.
-// At its foot, the Settings gear, the rail's last item. An entry is drawn again only where what it shows changed: what it
-// does is read at the moment it is done, from the rail's last draw.
+// An entry is drawn again only where what it shows changed: what it does is read at the moment it is done, from the
+// rail's last draw.
 import {
   memo,
   useEffect,
@@ -14,12 +15,12 @@ import {
   type ReactNode,
   type RefObject,
 } from "react"
-import { PencilRulerIcon, RefreshCwIcon, SettingsIcon, XIcon } from "lucide-react"
+import { PencilRulerIcon, RefreshCwIcon, XIcon } from "lucide-react"
 import { cn } from "../../../../ui/kit/cn.ts"
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuSeparator, ContextMenuTrigger } from "../../../../ui/kit/components/context-menu.tsx"
 import { Tooltip, TooltipContent, TooltipTrigger } from "../../../../ui/kit/components/tooltip.tsx"
 import { useConventions } from "../../../../ui/tab.tsx"
-import { dragged, MARK, moved, stepOf, type Mark } from "./rail.ts"
+import { dragged, grip, MARK, moved, stepOf, type Mark } from "./rail.ts"
 
 export const tabId = (key: string) => `tab-${key.replaceAll("/", "-")}`
 export const contentId = (key: string) => `content-${key.replaceAll("/", "-")}`
@@ -34,14 +35,13 @@ export type RailItem = {
   unread?: boolean
   /** The baba is not open: its icon is dimmed, and selecting it opens it. */
   unopened?: boolean
+  /** It stands first and is never dragged, nor dropped above. */
+  pinned?: boolean
   editing?: boolean
   toggleEdit?: () => void
   reload?: () => void
   close?: () => void
 }
-
-const BUTTON =
-  "grid size-7 shrink-0 cursor-pointer place-items-center rounded-full text-muted-foreground outline-none hover:bg-foreground/6 hover:text-foreground focus-visible:bg-foreground/6 focus-visible:text-foreground focus-visible:ring-2 focus-visible:ring-ring/60 data-[active]:bg-foreground/11 data-[active]:text-foreground [&_svg]:size-3.5"
 
 export function Rail({
   tabs,
@@ -49,19 +49,14 @@ export function Rail({
   select,
   reorder,
   side,
-  settingsActive,
-  onOpenSettings,
 }: {
   tabs: RailItem[]
   active: string
   select: (id: string) => void
-  /** Called with every baba's id in the order a drop leaves them; without it nothing is dragged. */
+  /** Called with every unpinned baba's id in the order a drop leaves them; without it nothing is dragged. */
   reorder?: (ids: string[]) => void
   /** The side of the page the rail stands on; what it shows on hover opens away from that edge. */
   side: "left" | "right"
-  /** The baba skill's tab stands at its settings. */
-  settingsActive?: boolean
-  onOpenSettings?: () => void
 }) {
   const list = useRef<HTMLDivElement>(null)
   const [more, setMore] = useState(false)
@@ -73,11 +68,7 @@ export function Rail({
   // What each entry does, as last drawn: a click reads it then, so one not drawn again still does what is current.
   const acts = useRef<Acts>({ items: new Map(), select })
 
-  acts.current = {
-    items: new Map(tabs.map((item) => [item.id, item])),
-    select,
-    ...(onOpenSettings && { settings: onOpenSettings }),
-  }
+  acts.current = { items: new Map(tabs.map((item) => [item.id, item])), select }
 
   // A baba that comes or goes mid-drag leaves the measured strip stale: put the dragged one back.
   useEffect(() => () => gesture.current.abort(), [tabIds])
@@ -88,12 +79,19 @@ export function Rail({
 
     if (!reorder || !element || !id || event.button !== 0 || !event.isPrimary || event.pointerType === "touch") return
 
-    const pills = [...element.querySelectorAll<HTMLElement>("[data-rail-pill]")]
-    const ids = pills.map((pill) => pill.dataset.railPill!)
+    const all = [...element.querySelectorAll<HTMLElement>("[data-rail-pill]")]
+    const held = grip(
+      all.map((pill) => ({ id: pill.dataset.railPill!, pinned: pill.dataset.railPinned !== undefined })),
+      id
+    )
+
+    if (!held) return
+
+    const { ids, from } = held
+    const pills = all.filter((pill) => ids.includes(pill.dataset.railPill!))
     const rects = pills.map((pill) => pill.getBoundingClientRect())
     const view = element.getBoundingClientRect()
     const span = { top: rects[0]!.top, bottom: rects[rects.length - 1]!.bottom }
-    const from = ids.indexOf(id)
     const scroll = element.scrollTop
     let live = false
     let put = false
@@ -222,11 +220,6 @@ export function Rail({
           />
         ))}
       </div>
-      {onOpenSettings && (
-        <div data-slot="rail-foot" className="flex shrink-0 flex-col items-center gap-1 pt-1 pb-2">
-          <Gear active={!!settingsActive} tip={tip} acts={acts} />
-        </div>
-      )}
     </nav>
   )
 }
@@ -234,31 +227,7 @@ export function Rail({
 type Acts = {
   items: Map<string, RailItem>
   select: (id: string) => void
-  settings?: () => void
 }
-
-/** The Settings gear, the rail's last item: the baba skill's tab at its settings. */
-const Gear = memo(function Gear({ active, tip, acts }: { active: boolean; tip: "left" | "right"; acts: RefObject<Acts> }) {
-  return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <button
-          type="button"
-          id={tabId("settings")}
-          data-slot="rail-settings"
-          aria-label="Settings"
-          aria-current={active ? "page" : undefined}
-          data-active={active || undefined}
-          onClick={() => acts.current.settings?.()}
-          className={BUTTON}
-        >
-          <SettingsIcon aria-hidden />
-        </button>
-      </TooltipTrigger>
-      <TooltipContent side={tip}>Settings</TooltipContent>
-    </Tooltip>
-  )
-})
 
 /** Whether two values draw the same: functions are read when acted on, so any two are alike; the rest by what they hold. */
 const alike = (a: unknown, b: unknown): boolean => {
@@ -299,6 +268,7 @@ const Entry = memo(function Entry({
   const pill = (
     <div
       data-rail-pill={item.id}
+      data-rail-pinned={item.pinned || undefined}
       className={cn("relative grid shrink-0 place-items-center", drag?.lifted && "z-30 rounded-full bg-sidebar shadow-md ring-1 ring-foreground/10")}
       {...(drag && { style: { transform: `translateY(${drag.shift}px)`, ...(!drag.lifted && !still && { transition: "transform 150ms ease" }) } })}
     >

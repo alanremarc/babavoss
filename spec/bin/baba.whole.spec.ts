@@ -313,7 +313,7 @@ export default function Page() {
   }, 60_000)
 }
 
-test("baba skill installs the bundled baba skill with its baba globally or per-project, links ~/.claude when present, and removes the former tribe skill", () => {
+test("baba skill installs the baba skill's text, never its baba, globally or per-project, links ~/.claude when present, and removes the former tribe skill", () => {
   const repo = realpathSync(mkdtempSync(join(tmpdir(), "baba-skill-cmd-repo-")))
   const home = realpathSync(mkdtempSync(join(tmpdir(), "baba-skill-cmd-home-")))
   const env = { ...process.env, HOME: home }
@@ -327,12 +327,15 @@ test("baba skill installs the bundled baba skill with its baba globally or per-p
     symlinkSync("../../.agents/skills/tribe", join(home, ".claude/skills/tribe"))
     mkdirSync(join(repo, ".agents/skills/tribe"), { recursive: true })
     writeFileSync(join(repo, ".agents/skills/tribe/SKILL.md"), "---\nname: someone-elses\n---\n")
+    // An install from before the baba was the host's own carried a copy of it: it goes.
+    mkdirSync(join(home, ".agents/skills/baba/baba"), { recursive: true })
+    writeFileSync(join(home, ".agents/skills/baba/baba/package.json"), "{}")
     const globalInstall = run(["skill"])
 
     expect(globalInstall.status, globalInstall.stderr).toBe(0)
     expect(readFileSync(join(home, ".agents/skills/baba/SKILL.md"), "utf8")).toContain("name: baba")
-    expect(existsSync(join(home, ".agents/skills/baba/baba/package.json"))).toBe(true)
-    expect(existsSync(join(home, ".agents/skills/baba/baba/node_modules/babavoss/package.json"))).toBe(true)
+    expect(existsSync(join(home, ".agents/skills/baba/references"))).toBe(true)
+    expect(existsSync(join(home, ".agents/skills/baba/baba"))).toBe(false)
     expect(existsSync(join(home, ".claude/skills/baba/SKILL.md"))).toBe(true)
     for (const gone of ["tribe"]) {
       expect(existsSync(join(home, ".agents/skills", gone))).toBe(false)
@@ -345,8 +348,7 @@ test("baba skill installs the bundled baba skill with its baba globally or per-p
 
     expect(projInstall.status, projInstall.stderr).toBe(0)
     expect(existsSync(join(repo, ".agents/skills/baba/SKILL.md"))).toBe(true)
-    expect(existsSync(join(repo, ".agents/skills/baba/baba/package.json"))).toBe(true)
-    expect(existsSync(join(repo, ".agents/skills/baba/baba/node_modules/babavoss/package.json"))).toBe(true)
+    expect(existsSync(join(repo, ".agents/skills/baba/baba"))).toBe(false)
     expect(existsSync(join(repo, ".claude/skills/baba/SKILL.md"))).toBe(true)
     expect(readFileSync(join(repo, ".agents/skills/tribe/SKILL.md"), "utf8")).toContain("someone-elses")
     expect(projInstall.stdout).not.toContain("removed")

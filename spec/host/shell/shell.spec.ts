@@ -498,6 +498,22 @@ describe("a tab's address", () => {
     expect(story(shell({ counter, files: counter })).agent.sees("/")!.arrange).toMatchObject({ name: "arrange" })
   })
 
+  it("lists the host's own baba first whatever order is saved, and an arrange neither moves it nor saves it", async () => {
+    let stored = ["zeta", "baba", "files"]
+    const s = shell({ zeta: counter, files: counter, baba: counter }, { global: ["baba"], order: { saved: () => stored, save: (names) => (stored = names) } })
+    const { agent, person } = story(s)
+    const names = () => (agent.sees("/")!.babas as { name: string }[]).map((it) => it.name)
+
+    expect(names()).toEqual(["baba", "zeta", "files"])
+    expect(await person.call("/", "arrange", { order: "files baba zeta" })).toMatchObject({ outcome: "written" })
+    expect(names()).toEqual(["baba", "files", "zeta"])
+    expect(stored).toEqual(["files", "zeta"])
+    expect(await agent.call("/", "arrange", { order: "baba" })).toMatchObject({ outcome: "refused", reason: expect.stringContaining("name the babas") })
+    expect(arranged(["a", "baba", "b"], ["b", "baba"], new Set(["baba"]))).toEqual(["baba", "b", "a"])
+    // Beside it alone there is nothing to arrange.
+    expect(story(shell({ baba: counter, files: counter })).agent.sees("/")!.arrange).toBeUndefined()
+  })
+
   it("keeps an order's first mention and drops names that are not babas", () => {
     expect(arranged(["a", "b", "c", "g"], ["c", "x", "c", "a"], new Set(["b"]))).toEqual(["c", "a", "g", "b"])
   })

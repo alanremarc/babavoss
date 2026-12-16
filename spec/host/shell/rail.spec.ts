@@ -1,6 +1,6 @@
 // The side rail: dragging, close successor, arrow/Home/End navigation, tab marks, and fixed shortcuts.
 import { describe, expect, it } from "bun:test"
-import { cycled, dragged, markOf, moved, standing, stepOf, successor } from "../../../host/shell/ui/rail/rail.ts"
+import { cycled, dragged, grip, markOf, moved, standing, stepOf, successor } from "../../../host/shell/ui/rail/rail.ts"
 import { ALLOW_SHORTCUTS_MARK, commandOf, yields, type Focused } from "../../../ui/shortcuts.ts"
 
 const tab = (name: string) => ({ at: `/${name}` })
@@ -29,6 +29,24 @@ describe("dragging a baba", () => {
     expect(moved(order, "a", 2)).toEqual(["b", "c", "a"])
     expect(moved(order, "b", 9)).toEqual(["a", "c", "b"])
     expect(moved(order, "x", 0)).toEqual(order)
+  })
+})
+
+describe("a pinned baba", () => {
+  const entries = [{ id: "/baba", pinned: true }, { id: "/a" }, { id: "/b" }]
+
+  it("is never lifted, and a drag travels only the others", () => {
+    expect(grip(entries, "/baba")).toBeUndefined()
+    expect(grip(entries, "/b")).toEqual({ ids: ["/a", "/b"], from: 1 })
+  })
+
+  it("stays above a drop at the top: the others' order is what a drop leaves", () => {
+    const { ids, from } = grip(entries, "/b")!
+    // Their strip starts below the pinned one: a drag far up stops at its top and lands first among them.
+    const rects = [0, 1].map((i) => ({ top: 42 + i * 32, bottom: 70 + i * 32 }))
+    const { to } = dragged(rects, from, -999, { top: rects[0]!.top, bottom: rects[1]!.bottom })
+
+    expect(moved(ids, "/b", to)).toEqual(["/b", "/a"])
   })
 })
 

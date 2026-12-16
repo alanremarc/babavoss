@@ -1,5 +1,5 @@
-// The shell page: renders the rail on the side the person sets (every baba, open or not, then the gear at the foot,
-// which opens the baba skill's tab at its settings), hosts each open skill's baba inside a warm same-origin iframe,
+// The shell page: renders the rail on the side the person sets (every baba, open or not, the host's own, Baba, pinned
+// first: its settings are a page of it), hosts each open skill's baba inside a warm same-origin iframe,
 // multiplexes the single Shell SSE stream (targeted by baba when known) to iframes over postMessage, repaints when the
 // settings file changes, handles shell-level toasts, confirmations, Edit Mode (whose Promptware stage frames the baba
 // skill's own page at the edited tab's skill), and agent `show` pointing, and shows a calm waiting page when no tab is open.
@@ -48,10 +48,8 @@ type Tab = { row: Row; label: string; icon: ReactNode; mark?: Mark; why: string[
 
 /** How long the page gathers changes before it tells them: about a frame. */
 const FRAME_MS = 16
-/** The one skill the shell names, the host's own, which every project has: Edit Mode's Promptware frames its baba's page, and the gear opens its settings. */
+/** The one skill the shell names, the host's own, which every project has: first on the rail, and Edit Mode's Promptware frames its page. */
 const OWN = "baba"
-const OWN_AT = `/${OWN}`
-const SETTINGS_ROUTE = "/settings"
 
 /**
  * Edit Mode's Promptware stage over the baba skill's baba: opens its tab once, unshown, if it is not open, and says while
@@ -240,8 +238,6 @@ export function Shell() {
   const openSet = useMemo(() => new Set(rows.map((r) => r.at)), [rows])
   const active = own(at.key) ? at.key : openSet.has(at.key) ? at.key : (ordered[0]?.at ?? HOME)
   const activeRef = useRef(active)
-  // The baba skill's tab stands at its settings: the gear, not its entry, is the active one on the rail.
-  const atSettings = active === OWN_AT && (routes[OWN_AT] ?? "/") === SETTINGS_ROUTE
 
   activeRef.current = active
 
@@ -585,6 +581,7 @@ export function Shell() {
         label: named(s.name),
         icon: iconOf(s.name),
         unopened: true,
+        ...(s.name === OWN && { pinned: true }),
         ...(broken && { mark: "broken" as const, why: [s.broken!] }),
       }
     }
@@ -593,6 +590,7 @@ export function Shell() {
       id: t.row.at,
       label: t.label,
       icon: t.icon,
+      ...(t.row.surface === OWN && { pinned: true }),
       ...(t.mark && { mark: t.mark }),
       why: t.why,
       fresh: t.fresh,
@@ -623,14 +621,8 @@ export function Shell() {
                 side={conventions.side}
                 tabs={railTabs}
                 {...(root?.arrange && { reorder: (ids: string[]) => void arrange(ids) })}
-                active={atSettings ? "" : active}
-                select={(key) => {
-                  // The baba skill's entry leads to its own page: its settings are the gear's.
-                  if (!openSet.has(key)) return void openBaba(key.slice(1))
-                  go(key, key === OWN_AT && (routes[key] ?? "/") === SETTINGS_ROUTE ? "/" : undefined)
-                }}
-                settingsActive={atSettings}
-                onOpenSettings={() => void openBaba(OWN, true).then(() => go(OWN_AT, SETTINGS_ROUTE))}
+                active={active}
+                select={(key) => (openSet.has(key) ? go(key) : void openBaba(key.slice(1)))}
               />
               <main className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
                 <LoadingLine active={showLoadingLine} />

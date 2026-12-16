@@ -1,6 +1,8 @@
-// Read-only filesystem discovery and live watcher for workspace Agent Skills (SKILL.md and references/*.md).
+// Read-only filesystem discovery and live watcher for workspace Agent Skills (SKILL.md and references/*.md), and the
+// package's own `baba` skill where the project has no copy.
 import { existsSync, readdirSync, readFileSync, realpathSync, statSync, watch, type FSWatcher } from "node:fs"
-import { basename, isAbsolute, join, resolve, sep } from "node:path"
+import { homedir } from "node:os"
+import { basename, isAbsolute, join, relative, resolve, sep } from "node:path"
 import type { DiscoveredSkill, PromptDoc } from "./baba.ts"
 
 export const MAX_DOC_BYTES = 256 * 1024
@@ -162,6 +164,20 @@ export function readCustomSkillDir(projectRoot: string, rawPath: string): Prompt
 
 type Candidate = { absDir: string; displayPath: string }
 
+/** The `baba` skill this baba belongs to, in the package that serves it: shown where the project has no copy of its own. */
+const OWN_SKILL_DIR = resolve(import.meta.dir, "../..")
+
+/** A folder as a reader finds it: from the project where it is inside, else from home, else whole. */
+const shownPath = (projectRoot: string, dir: string): string => {
+  const inProject = relative(projectRoot, dir)
+
+  if (inProject && !inProject.startsWith("..") && !isAbsolute(inProject)) return inProject
+
+  const inHome = relative(homedir(), dir)
+
+  return inHome && !inHome.startsWith("..") && !isAbsolute(inHome) ? `~/${inHome}` : dir
+}
+
 const collectCandidates = (projectRoot: string): Candidate[] => {
   const out: Candidate[] = []
   const scanParent = (relParent: string) => {
@@ -189,11 +205,16 @@ const collectCandidates = (projectRoot: string): Candidate[] => {
   if (existsSync(join(bundledSkill, "SKILL.md"))) {
     out.push({ absDir: bundledSkill, displayPath: "skill" })
   }
+  // Last, so a project's own copy of the baba skill wins by its name.
+  out.push({ absDir: OWN_SKILL_DIR, displayPath: shownPath(projectRoot, OWN_SKILL_DIR) })
 
   return out
 }
 
-/** Scans `.agents/skills/*`, `skills/*`, and `skill` for SKILL.md directories, deduplicating symlinks by realpath. */
+/**
+ * Scans `.agents/skills/*`, `skills/*`, and `skill` for SKILL.md directories, deduplicating symlinks by realpath, and then
+ * the package's own `baba` skill where none of them is it.
+ */
 export function scanWorkspaceSkills(projectRoot: string): DiscoveredSkill[] {
   const seenReal = new Set<string>()
   const seenSlugs = new Set<string>()

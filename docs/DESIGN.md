@@ -13,7 +13,7 @@ Pre-v1 releases install from GitHub (`bun add -g github:alanremarc/babavoss`), w
              talks │                  │ watches, acts
     ┌─ harness ────┴──────┐   ┌─ page ┴──────────────────────┐
     │        agent        │   │ shell ui (theme · toasts ·   │
-    │  loads SKILL.md     │   │  modals · gear · rail ·      │
+    │  loads SKILL.md     │   │  modals · rail ·             │
     │                     │   │  edit mode)                  │
     └──┬───────────▲──────┘   │  ├─ iframe: a skill's baba   │
        │ command   │ present  │  └─ iframe: a skill's baba   │
@@ -111,7 +111,7 @@ ui         A baba's own page, built with the kit's 2-layer layouts, mounted in a
    │  tab ── iframe ──► proxy ──► skill/baba process        │
    │                                                        │
    │  rail · edit mode (xray · promptware · checks) ·       │
-   │  gear · toasts · modals · gen · addresses · theme      │
+   │  baba · toasts · modals · gen · addresses · theme      │
    └───────▲──────────┬──────────────────────┬──────────────┘
            │          │ present,             │ side rail,
    a baba speaks      │ for the agent        │ for the person
@@ -123,24 +123,25 @@ ui         A baba's own page, built with the kit's 2-layer layouts, mounted in a
 ```
 
 ```text
-host           The session tab server and front door over `Supervisor`, with one baba of its own: the bundled `baba`
-               skill's, the microscope over skill promptware (`/` the project's skills, `/skills/NAME/…` one of them)
-               and the person's settings (`/settings`), which every project has (see discovery). The shell names that
-               one skill: Edit Mode's Promptware frames its baba's page, and the gear opens it at `/settings`.
+host           The session tab server and front door over `Supervisor`, with one baba of its own, the shell's default:
+               Baba, the bundled `baba` skill's, always served from this package (see discovery), so it is never older
+               than the host that frames it and reads its settings. It wears the eyes logo, stands first on the rail,
+               and has two top places, one switch apart in its header: Skills (`/`, the microscope over skill
+               promptware, `/skills/NAME/…` one of them) and Settings (`/settings`). The shell names that one skill:
+               it pins it first, and Edit Mode's Promptware frames its page.
 shell          What the person sees around a baba's page, the host's own: the rail, tabs, per-tab Edit Mode
-               (Layout X-Ray, Promptware, `story()` Checks), toasts and the gear. It paints from the settings file:
+               (Layout X-Ray, Promptware, `story()` Checks) and toasts. It paints from the settings file:
                first paint reads it, and every open shell repaints when it changes.
 discovery      Scans project skills (`.agents/skills/*/baba`, `.claude/skills/*/baba`) and machine-global
                skills (`~/.agents/skills/*/baba`, `~/.claude/skills/*/baba`), project overriding global. The `baba`
-               skill's baba is found as any skill's, and where no skill folder holds one, as one installed before
-               the skill had a baba, the package's own `skill/baba` stands in as a global one: an installed copy
-               wins, since it is what the person chose to install and its text and baba came together, and the
-               package's makes the host's one baba there in every project. `baba new baba` is refused.
+               skill's baba is always the package's own `skill/baba`, listed first, as a global one: a skill folder's
+               `baba/baba` is skipped, as `baba` is a name no other baba takes, and `baba skill` installs the
+               skill's text alone. `baba new baba` is refused.
                `baba open <path>` also mounts any baba directory directly into the live session, listed with
-               the project's. `/` lists the babas in the project's order, set with `arrange` at `/` (by the
-               person dragging on the rail, or by an agent) and kept in the project's prefs, which every worktree
-               of the repository shares; the rest follow in a fixed order: the project's first, then the global
-               ones, alphabetical within each. A new skill with a baba is scaffolded via `baba new NAME [--global]`.
+               the project's. `/` lists Baba first always, then the babas in the project's order, set with
+               `arrange` at `/` (by the person dragging on the rail, or by an agent; Baba is in no order) and kept in
+               the project's prefs, which every worktree of the repository shares; the rest follow in a fixed order:
+               the project's first, then the global ones, alphabetical within each. A new skill with a baba is scaffolded via `baba new NAME [--global]`.
 tab            A baba open in the session: one a baba, never two, at `/NAME`. Opening it again, by anyone,
                focuses that tab; closing it stops it, and opening it again starts it afresh.
 supervisor     Launches each baba package lazily, once, in its own POSIX process group (running
@@ -151,13 +152,12 @@ proxy & iframe Reverse-proxies each baba's HTTP, SSE and UI under `/_s/NAME/` on
                tab mounts its UI in a same-origin iframe with zero-flash theme injection and `babaBridge: 1`,
                receiving shell SSE updates multiplexed over postMessage, those within a frame told once. The page
                is drawn from the views it was served with and shown once it shows them, at once.
-rail           A vertical strip on the side the person sets, beside each baba's own sidebar. At its top,
-               every baba as an icon, titled on hover, in the order of `/`, open or not, reordered by dragging
-               one along the rail (Escape puts it back): one not open is dimmed, and a click opens it; an open one is closed by middle-click or the right-click context
-               menu (`Edit mode`, `Reload`, `Close`), never by a button on it, and its icon dims again; it carries
-               status and unread dots. At its foot stands the gear, the rail's last item: it opens the `baba` tab at
-               `/settings`, opening the tab first if needed, and is the active item while that tab stands there,
-               where the baba's own entry leads back to `/`. A tab is drawn
+rail           A vertical strip on the side the person sets, beside each baba's own sidebar: every baba as an
+               icon, titled on hover, in the order of `/`, open or not, Baba first and never dragged nor dropped
+               above, the others reordered by dragging one along the rail (Escape puts it back). One not open is
+               dimmed, and a click opens it; an open one is closed by middle-click or the right-click context menu
+               (`Edit mode`, `Reload`, `Close`), never by a button on it, and its icon dims again; it carries
+               status and unread dots. An entry is the active one wherever its tab stands. A tab is drawn
                the same whoever opened it. `mod+k` and `mod+j` step through the open tabs. Where no tab is shown,
                home, the page at `/`, says to pick a baba on the rail.
 edit mode      Per-tab shell workbench (persisted per tab in `sessionStorage`, zero iframe remount): shrinks
@@ -167,12 +167,13 @@ edit mode      Per-tab shell workbench (persisted per tab in `sessionStorage`, z
                baba tab itself, `/skills/baba`), on the same bridge as a tab, at a route of its own kept while
                Edit Mode stays on the tab, so zooming in it never moves the baba tab's own route; if the baba tab
                is not open, Promptware opens it, unshown, so the rail shows it and the agent is told. The
-               microscope scans the project's skills only: a global skill's text is not found there.
+               microscope scans the project's skills only, and the package's `baba` skill where the project has no
+               copy of it: another global skill's text is not found there.
                - Overview: DOM `data-baba-layout` X-Ray tree, mounted `useInspector()` controls/metrics,
                  live Route Map, and live handles & facts.
                - Checks: live behavioral `story()` narrative and scenario tree from `bun test`.
-settings       A route of the `baba` skill's baba, `/settings` (the person's address `/baba/settings`), reached from
-               the gear. The file `~/.baba/settings.json` is the truth, shared across sessions, projects and
+settings       Baba's second place, `/settings` (the person's address `/baba/settings`), one switch away from
+               Skills in its header. The file `~/.baba/settings.json` is the truth, shared across sessions, projects and
                worktrees: the baba mirrors it with a watcher and writes through it, keeping keys it does not know,
                and the shell reads it for first paint. Mode, Neutral/Absolutely/Ocean presets + 2D OKLCH Dynamic
                theme pad (Wash moods & Surprise dice), Text size slider, Side (where the rail and each baba's

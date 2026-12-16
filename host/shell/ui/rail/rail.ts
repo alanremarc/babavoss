@@ -1,4 +1,4 @@
-// Pure helpers for the side rail: dragging, close successor, cycling, arrow navigation, and status marks.
+// Pure helpers for the side rail: dragging (a pinned entry never), close successor, cycling, arrow navigation, and status marks.
 
 /** The order with `id` put at index `to` (clamped to the ends); unchanged where `id` is not in it. */
 export function moved(order: readonly string[], id: string, to: number): string[] {
@@ -9,6 +9,14 @@ export function moved(order: readonly string[], id: string, to: number): string[
   rest.splice(Math.max(0, Math.min(to, rest.length)), 0, id)
 
   return rest
+}
+
+/** What a press on `id` may drag: the entries not pinned, in order, and its place among them; nothing where it is pinned. */
+export function grip(entries: readonly { id: string; pinned?: boolean }[], id: string): { ids: string[]; from: number } | undefined {
+  const ids = entries.filter((entry) => !entry.pinned).map((entry) => entry.id)
+  const from = ids.indexOf(id)
+
+  return from < 0 ? undefined : { ids, from }
 }
 
 /** What a drag shows: the dragged entry follows the pointer held to the span it may travel, the others shift to make room, and `to` is where it would land. */

@@ -1,11 +1,35 @@
-// Atoms every magnification level of the microscope's page is drawn with: the quiet kicker that names a level's grain, the
-// one row that zooms in, an inline Markdown run, the flag toggle, a clamped paragraph, and the reading column they share.
+// Atoms the baba's pages are drawn with: the switch between its two top places, Skills and Settings, and for every
+// magnification level of the microscope the quiet kicker that names a level's grain, the one row that zooms in, an inline
+// Markdown run, the flag toggle, a clamped paragraph, and the reading column they share.
 import { createContext, useContext, useState, type ReactNode } from "react"
 import { RotateCcwIcon, XIcon } from "lucide-react"
-import { Content, cn } from "babavoss/ui"
+import { Content, cn, Header } from "babavoss/ui"
 import { useTab } from "babavoss/ui"
 import type { GateKind, SourceAnchor } from "../src/baba.ts"
 import { paths, type Section } from "../src/zoom.ts"
+
+/** The baba's two top places, Skills at `/` and Settings at `/settings`: one switch, in the same spot on both headers. */
+export function Places({ meta, note }: { meta?: ReactNode; note?: ReactNode }) {
+  const { route, navigate } = useTab()
+  const at = route === "/settings" ? "/settings" : "/"
+
+  return (
+    <>
+      <Header.Segments
+        label="Baba"
+        options={[
+          { id: "/", label: "Skills" },
+          { id: "/settings", label: "Settings" },
+        ]}
+        value={at}
+        set={(to) => to !== at && navigate(to)}
+      />
+      <Header.Title meta={meta} note={note}>
+        <span className="sr-only">{at === "/" ? "Skills" : "Settings"}</span>
+      </Header.Title>
+    </>
+  )
+}
 
 /** The routes a zoom-out came from: the row that leads back there is marked, so the eye lands where it left. */
 export const CameFromContext = createContext<ReadonlySet<string>>(new Set())

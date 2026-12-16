@@ -673,6 +673,20 @@ describe("disk discovery", () => {
       rmSync(dir, { recursive: true, force: true })
     }
   })
+
+  test("a project with no baba skill of its own is shown the package's, so the baba's own text is never missing", () => {
+    const dir = mkdtempSync(join(tmpdir(), "salience-bare-"))
+
+    try {
+      const found = scanWorkspaceSkills(dir)
+
+      expect(found.map((s) => s.slug)).toEqual(["baba"])
+      expect(found[0]!.path).toMatch(/skill$/)
+      expect(found[0]!.files.map((f) => f.file)).toContain("SKILL.md")
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
 })
 
 describe("zoom ladder", () => {

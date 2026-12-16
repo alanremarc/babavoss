@@ -1,7 +1,7 @@
 // Skill-native project discovery and standalone baba package resolution. Babas live inside agent skill folders
 // (`<project>/.agents/skills/<name>/baba`, `<project>/.claude/skills/<name>/baba`, `~/.agents/skills/<name>/baba`,
 // `~/.claude/skills/<name>/baba`) or can be opened ad-hoc by any local directory path; the `baba` skill's own baba is
-// found in this package where no skill folder holds one. Metadata is read from `package.json` `"baba"` and sibling
+// always this package's, part of the shell: an installed `baba` skill's baba is skipped. Metadata is read from `package.json` `"baba"` and sibling
 // `SKILL.md` frontmatter without spawning any child process until a tab opens.
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync } from "node:fs"
 import { homedir } from "node:os"
@@ -13,7 +13,7 @@ export const SKILL_ROOTS = [".agents/skills", ".claude/skills"] as const
 
 /** This package, whose SDK a bundled baba is linked to. */
 const PACKAGE_ROOT = join(import.meta.dir, "../..")
-/** The host's own skill, `baba`, whose baba every project has: an installed copy, or this package's. */
+/** The host's own skill, `baba`, whose baba every project has: this package's, never an installed copy. */
 export const OWN_SKILL = "baba"
 export const PACKAGE_SKILL = join(PACKAGE_ROOT, "skill")
 
@@ -224,7 +224,7 @@ export function resolveBabaPackage(
  * 2. `<projectRoot>/.claude/skills/<name>/baba`
  * 3. `<home>/.agents/skills/<name>/baba`
  * 4. `<home>/.claude/skills/<name>/baba`
- * then, where none of them holds `baba/baba`, this package's `skill/baba`.
+ * and, first of all, this package's `skill/baba`: the host's own, which no skill folder's `baba` replaces.
  */
 export function discoverSkillBabas(projectRoot: string, home = homedir()): ResolvedBaba[] {
   const resolvedProject = resolve(projectRoot)
@@ -248,7 +248,7 @@ export function discoverSkillBabas(projectRoot: string, home = homedir()): Resol
       continue
     }
     for (const entry of entries) {
-      if (seen.has(entry) || !NAME.test(entry) || (entry !== OWN_SKILL && RESERVED.includes(entry))) continue
+      if (seen.has(entry) || !NAME.test(entry) || RESERVED.includes(entry)) continue
 
       const skillDir = join(base, entry)
       const babaDir = join(skillDir, SKILL_BABA_SUBDIR)
@@ -266,22 +266,19 @@ export function discoverSkillBabas(projectRoot: string, home = homedir()): Resol
       out.push(resolveBabaPackage(entry, source, resolvedProject, resolvedHome, { scope, skillDir, fallbackDescription }))
     }
   }
-  // Where no skill folder holds the host's own skill with its baba, this package's copy stands in, as a global one.
-  if (!seen.has(OWN_SKILL)) {
-    const babaDir = join(PACKAGE_SKILL, SKILL_BABA_SUBDIR)
+  // The host's own baba is this package's, so it is never older than the host that frames it and reads its settings.
+  const babaDir = join(PACKAGE_SKILL, SKILL_BABA_SUBDIR)
 
-    // An installed package has no node_modules/babavoss of its own to resolve its SDK from; a checkout links itself there.
-    if (![babaDir, PACKAGE_ROOT].some((dir) => existsSync(join(dir, "node_modules", "babavoss")))) linkSdk(babaDir)
-    out.push(
-      resolveBabaPackage(OWN_SKILL, babaDir, resolvedProject, resolvedHome, {
-        scope: "global",
-        skillDir: PACKAGE_SKILL,
-        fallbackDescription: readSkillDescription(PACKAGE_SKILL),
-      }),
-    )
-  }
+  // An installed package has no node_modules/babavoss of its own to resolve its SDK from; a checkout links itself there.
+  if (![babaDir, PACKAGE_ROOT].some((dir) => existsSync(join(dir, "node_modules", "babavoss")))) linkSdk(babaDir)
 
-  return out
+  const own = resolveBabaPackage(OWN_SKILL, babaDir, resolvedProject, resolvedHome, {
+    scope: "global",
+    skillDir: PACKAGE_SKILL,
+    fallbackDescription: readSkillDescription(PACKAGE_SKILL),
+  })
+
+  return [own, ...out]
 }
 
 /** Links this package's SDK and its runtime peers into a bundled baba's `node_modules`, so it runs at once, offline. */

@@ -1,5 +1,6 @@
-// The baba skill's page: the person's settings at /settings (settings.tsx), and elsewhere a microscope over skill
-// promptware. One Frame.Sheet whose route is the magnification — workspace, skill, framing, primitive, source — and each
+// Baba's page, the shell's default baba: its two top places, Skills at / and Settings at /settings (settings.tsx), one
+// switch apart in the header, and below Skills a microscope over skill promptware.
+// One Frame.Sheet whose route is the magnification — workspace, skill, framing, primitive, source — and each
 // level draws one grain and nothing finer, so the least possible shows until it is asked for. The header says where the
 // lens stands (the crumbs back out, the ladder's five bars); a row or → zooms in, Escape or ← zooms out, ↑ ↓ move among
 // siblings; Header.Copy copies the address of the exact lens.
@@ -39,7 +40,7 @@ import {
 } from "../src/zoom.ts"
 import { FramingLevel } from "./framing.tsx"
 import { Ladder, type Step } from "./ladder.tsx"
-import { CameFromContext, Run } from "./parts.tsx"
+import { CameFromContext, Places, Run } from "./parts.tsx"
 import { PrimitiveLevel } from "./primitive.tsx"
 import { RethinkLevel } from "./rethink.tsx"
 import { SettingsPage } from "./settings.tsx"
@@ -256,7 +257,7 @@ function WorkspaceZoom({ previous, remembered }: { previous?: string; remembered
       level={1}
       steps={[ROOT_STEP]}
       targets={targets}
-      title={<Header.Title meta={root?.project || undefined}>Skills</Header.Title>}
+      title={<Places meta={root?.project || undefined} />}
       tools={
         scan && (
           <Button variant="ghost" size="icon-sm" tip="Rescan workspace skills" disabled={scan.pending} onClick={() => void scan.call()}>

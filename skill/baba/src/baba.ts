@@ -1,5 +1,6 @@
-// The baba skill's baba, its microscope: cognitive X-ray of what an Agent Skill makes salient — situational framings and gates,
-// foreground cues vs wince detectors, leaps in judgement, taste sacrifice pairs, diagnostics, and wince capture.
+// Baba, the shell's default baba and the baba skill's, with Settings at /settings, and at Skills its microscope: cognitive
+// X-ray of what an Agent Skill makes salient — situational framings and gates, foreground cues vs wince detectors, leaps
+// in judgement, taste sacrifice pairs, diagnostics, and wince capture.
 // Read at five magnifications, each its own route: the workspace, a skill, a framing, one primitive, its source line.
 import { basename } from "node:path"
 import {
@@ -1235,7 +1236,7 @@ const pages = view<Model, Command>([upsert, scan, logWince, flag, wince, resolve
       })
 
     return {
-      title: "Skills",
+      title: "Baba",
       how: HOW,
       project: m.project,
       skills: summaries,

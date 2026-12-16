@@ -1,21 +1,28 @@
-// Actor faces and the rail's foot: Settings stands at the rail's foot; no two faces in one palette share a colour, and a
-// face drawn outside a palette takes its own deterministic hue.
+// Actor faces and the rail: a pinned baba stands first and marked so, and no gear at the rail's foot; no two faces in one
+// palette share a colour, and a face drawn outside a palette takes its own deterministic hue.
 import { describe, expect, it } from "bun:test"
 import { renderToString } from "react-dom/server"
 import { Face, Faces, hues, hueOf } from "../../../ui/face.tsx"
 import { TooltipProvider } from "../../../ui/kit/components/tooltip.tsx"
 import { Rail } from "../../../host/shell/ui/rail/rail.tsx"
 
-describe("the rail's foot", () => {
-  it("places the Settings gear at the rail's foot", () => {
+describe("the rail", () => {
+  it("draws a pinned baba as one never dragged, and nothing at its foot", () => {
+    const tabs = [
+      { id: "/baba", label: "Baba", icon: null, pinned: true },
+      { id: "/notes", label: "Notes", icon: null, unopened: true },
+    ]
     const html = renderToString(
       <TooltipProvider>
-        <Rail tabs={[]} active="" select={() => {}} side="right" onOpenSettings={() => {}} />
+        <Rail tabs={tabs} active="/baba" select={() => {}} reorder={() => {}} side="right" />
       </TooltipProvider>
     )
 
-    expect(html).toContain('data-slot="rail-foot"')
-    expect(html).toContain('data-slot="rail-settings"')
+    expect(html).toContain('data-rail-pill="/baba" data-rail-pinned="true"')
+    expect(html).not.toContain('data-rail-pill="/notes" data-rail-pinned')
+    expect(html.indexOf('data-rail-pill="/baba"')).toBeLessThan(html.indexOf('data-rail-pill="/notes"'))
+    expect(html).not.toContain("rail-foot")
+    expect(html).not.toContain('aria-label="Settings"')
   })
 })
 

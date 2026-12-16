@@ -5,7 +5,7 @@
   "type": "module",
   "baba": {
     "description": "What a skill makes salient: its situational framings and gates, foreground signals vs wince detectors, leaps in judgement, and taste sacrifice pairs grounded against SKILL.md. Use when designing, auditing, or distilling skill promptware.",
-    "icon": "scan-eye",
+    "icon": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><path fill=\"currentColor\" fill-rule=\"evenodd\" d=\"M50 0a50 50 0 1 0 0 100a50 50 0 1 0 0-100ZM33 37a13 13 0 1 0 0 26a13 13 0 1 0 0-26ZM67 37a13 13 0 1 0 0 26a13 13 0 1 0 0-26Z\"/></svg>",
     "serve": "bun src/serve.ts"
   },
   "dependencies": {

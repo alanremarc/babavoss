@@ -1,6 +1,6 @@
 // Skill-native project discovery, standalone baba package resolution, ad-hoc path mounting, and remote refusal.
 import { afterEach, expect, test } from "bun:test"
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs"
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import {
@@ -117,36 +117,37 @@ test("discoverSkillBabas scans project and global skill roots with project overr
   const found = discoverSkillBabas(project, home)
 
   expect(found.map((s) => ({ name: s.name, scope: s.scope, description: s.description }))).toEqual([
+    { name: "baba", scope: "global", description: expect.any(String) },
     { name: "canvas", scope: "project", description: "Project canvas description." },
     { name: "review", scope: "project", description: "Claude skill review." },
     { name: "shader-lab", scope: "global", description: "Global GLSL workbench." },
-    { name: "baba", scope: "global", description: expect.any(String) },
   ])
 
   const loaded = await loadProject(project, home)
 
-  expect(loaded.babas.map((s) => s.name)).toEqual(["canvas", "review", "shader-lab", "baba"])
+  expect(loaded.babas.map((s) => s.name)).toEqual(["baba", "canvas", "review", "shader-lab"])
 })
 
-test("the baba skill's baba is in every project: the project's copy, else the home's, else the package's own", () => {
+test("the baba skill's baba is in every project, always the package's own: an installed copy's is skipped, and one folder is listed once", () => {
   const project = makeDir("baba-own-proj-")
   const home = makeDir("baba-own-home-")
   const own = (at: string) => {
     mkdirSync(join(at, ".agents/skills/baba/baba/src"), { recursive: true })
+    writeFileSync(join(at, ".agents/skills/baba/SKILL.md"), "---\nname: baba\n---\n")
     writeFileSync(join(at, ".agents/skills/baba/baba/src/serve.ts"), "// serve")
   }
-  const found = () => discoverSkillBabas(project, home).filter((s) => s.name === "baba")
+  const packaged = [{ dir: join(import.meta.dir, "../../../skill/baba"), scope: "global" as const }]
+  const found = () => discoverSkillBabas(project, home).filter((s) => s.name === "baba").map((s) => ({ dir: s.dir, scope: s.scope }))
 
-  expect(found().map((s) => s.dir)).toEqual([join(import.meta.dir, "../../../skill/baba")])
-  // A baba skill installed before it had a baba holds none: the package's stands in.
-  mkdirSync(join(home, ".agents/skills/baba"), { recursive: true })
-  writeFileSync(join(home, ".agents/skills/baba/SKILL.md"), "---\nname: baba\n---\n")
-  expect(found().map((s) => s.scope)).toEqual(["global"])
-  expect(found()[0]!.dir).toBe(join(import.meta.dir, "../../../skill/baba"))
+  expect(found()).toEqual(packaged)
   own(home)
-  expect(found().map((s) => s.dir)).toEqual([join(home, ".agents/skills/baba/baba")])
+  expect(found()).toEqual(packaged)
   own(project)
-  expect(found().map((s) => ({ dir: s.dir, scope: s.scope }))).toEqual([{ dir: join(project, ".agents/skills/baba/baba"), scope: "project" }])
+  expect(found()).toEqual(packaged)
+  // A project that links its baba skill to the package's folder, as this repository does, lists it once.
+  rmSync(join(project, ".agents/skills/baba"), { recursive: true, force: true })
+  symlinkSync(join(import.meta.dir, "../../../skill"), join(project, ".agents/skills/baba"))
+  expect(found()).toEqual(packaged)
 })
 
 test("resolveAdhocBaba resolves either a skill directory or its baba/ folder directly", () => {

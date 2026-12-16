@@ -1,4 +1,4 @@
-// The person's settings at /settings, the baba skill's page reached from the gear at the rail's foot: Appearance and
+// The person's settings at /settings, the baba's second place beside Skills, one switch away in its header: Appearance and
 // Interface, with curated presets plus a playful 2D OKLCH dynamic theme pad with surface-wash moods and one-click randomize.
 // It draws the view at /settings and acts through its handles; the file the view mirrors is the truth, so a change shows
 // in every shell when the file says it. A drag paints this page at once and previews quietly; its end is set.
@@ -25,7 +25,6 @@ import {
   cn,
   Content,
   Frame,
-  Header,
   paintTheme,
   PRESETS,
   Slider,
@@ -40,6 +39,7 @@ import {
   type Theme,
 } from "babavoss/ui"
 import type { Views } from "../src/settings.ts"
+import { Places } from "./parts.tsx"
 
 type Shown = Views["/settings"]
 type Args = {
@@ -350,11 +350,7 @@ export function SettingsPage() {
   )
 
   const save = (args: Args) => void setter?.call(args, { quiet: true })
-  const header = (
-    <Header.Title meta={view && `v${view.version}`} note={view?.note}>
-      Settings
-    </Header.Title>
-  )
+  const header = <Places meta={view && `v${view.version}`} note={view?.note} />
 
   if (!view) {
     return (

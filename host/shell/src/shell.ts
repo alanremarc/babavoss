@@ -1,9 +1,10 @@
-// The shell: the root baba of a session. Holds the babas discovered in skills, listed in the person's order (saved
-// for the project, as arrange leaves it) and after those in the fixed order (project first, then global, alphabetical
-// within each), and their open tabs, one a baba, each at /NAME; prefixes tab view paths and notices under the tab's
+// The shell: the root baba of a session. Holds the babas discovered in skills, listed with the host's own, `baba`, first
+// always, then in the person's order (saved for the project, as arrange leaves it) and after those in the fixed order
+// (project first, then global, alphabetical within each), and their open tabs, one a baba, each at /NAME; prefixes tab view paths and notices under the tab's
 // address, isolates baba errors per tab, and offers open, open_path, close, show and arrange at /.
 import { action, isPerson, revealed, baba, view, who, type AnyBaba, type Call, type Json, type Notice, type Baba, type Update, type View } from "../../../core/index.ts"
 import { offers, type Offer, type Offered } from "../../runtime/present/present.ts"
+import { OWN_SKILL } from "../../runtime/manifest.ts"
 
 export type Tab = { n: number; surface: string; model: unknown; broken?: string; opened?: number; by?: string }
 export type Closed = { n: number; surface: string; by: "person" | "agent"; title?: string; opened?: number; closed?: number }
@@ -159,12 +160,18 @@ const timed = (before: ShellModel, after: ShellModel, when: number): ShellModel 
   }
 }
 
-/** Baba names with those in `saved` first, in its order, and the rest after: the project's, then the `globals`, alphabetical within each. */
+/**
+ * Baba names with the host's own first, whatever is saved, then those in `saved`, in its order, and the rest after: the
+ * project's, then the `globals`, alphabetical within each.
+ */
 export function arranged(names: readonly string[], saved: readonly string[], globals: ReadonlySet<string>): string[] {
-  const first = saved.filter((name, i) => names.includes(name) && saved.indexOf(name) === i)
-  const rest = names.filter((name) => !first.includes(name)).sort((a, b) => Number(globals.has(a)) - Number(globals.has(b)) || a.localeCompare(b))
+  const own = names.includes(OWN_SKILL) ? [OWN_SKILL] : []
+  const first = saved.filter((name, i) => name !== OWN_SKILL && names.includes(name) && saved.indexOf(name) === i)
+  const rest = names
+    .filter((name) => name !== OWN_SKILL && !first.includes(name))
+    .sort((a, b) => Number(globals.has(a)) - Number(globals.has(b)) || a.localeCompare(b))
 
-  return [...first, ...rest]
+  return [...own, ...first, ...rest]
 }
 
 /** The session shell baba over discovered `babas`. */
@@ -371,18 +378,21 @@ export function shell(babas: Record<string, AnyBaba>, options: ShellOptions = {}
 
   const arrange = action({
     name: "arrange",
-    description: "set the order of the babas, saved for the project: names, first to last, separated by spaces; those not named keep their order after them",
+    description:
+      "set the order of the babas below baba, which stands first always, saved for the project: names, first to last, separated by spaces; those not named keep their order after them",
     subject: {},
     inputs: { order: "string" },
     update(model: ShellModel, { order }): Update<ShellModel, ShellCommand> {
-      const known = [...held.keys(), ...unloaded.keys()]
-      const names = [...new Set(order.split(/[\s,]+/).filter(Boolean))]
+      const known = [...held.keys(), ...unloaded.keys()].filter((name) => name !== OWN_SKILL)
+      const names = [...new Set(order.split(/[\s,]+/).filter((name) => name && name !== OWN_SKILL))]
       const unknown = names.filter((name) => !known.includes(name))
 
       if (!names.length) return { refused: "name the babas in the order they go, first to last, as listed at /" }
       if (unknown.length) return { refused: `no baba ${unknown.join(", ")}: arrange names babas listed at /` }
       // Those not named keep their order after the named; a saved name not here now, as one uninstalled for a while, keeps its place last.
-      options.order?.save([...names, ...listed(known).filter((name) => !names.includes(name)), ...saved().filter((name) => !known.includes(name))])
+      const gone = saved().filter((name) => name !== OWN_SKILL && !known.includes(name))
+
+      options.order?.save([...names, ...listed(known).filter((name) => !names.includes(name)), ...gone])
 
       return { model: { ...model } }
     },
@@ -407,7 +417,7 @@ export function shell(babas: Record<string, AnyBaba>, options: ShellOptions = {}
         close: close.bind({ n: tab.n }),
       })),
       ...(model.tabs.length > 0 && { show: show.bind({}) }),
-      ...(held.size + unloaded.size > 1 && { arrange: arrange.bind({}) }),
+      ...([...held.keys(), ...unloaded.keys()].filter((name) => name !== OWN_SKILL).length > 1 && { arrange: arrange.bind({}) }),
       ...(lifecycle?.mount && { open_path: openPathAction.bind({}) }),
       ...(model.pointed && { pointed: model.pointed }),
     }),
