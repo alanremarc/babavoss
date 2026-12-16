@@ -123,9 +123,10 @@ ui         A baba's own page, built with the kit's 2-layer layouts, mounted in a
 ```
 
 ```text
-host           The session tab server and front door over `Supervisor`, with zero built-in babas.
+host           The session tab server and front door over `Supervisor`, with zero built-in babas. The shell names
+               one skill, `salience`: where it is discovered, Edit Mode's Promptware frames its baba's page.
 shell          What the person sees around a baba's page, the host's own: the rail, tabs, per-tab Edit Mode
-               (Layout X-Ray, Salience Promptware lens, `story()` Checks), toasts and `/settings`.
+               (Layout X-Ray, Promptware, `story()` Checks), toasts and `/settings`.
 discovery      Scans project skills (`.agents/skills/*/baba`, `.claude/skills/*/baba`) and machine-global
                skills (`~/.agents/skills/*/baba`, `~/.claude/skills/*/baba`), project overriding global.
                `baba open <path>` also mounts any baba directory directly into the live session, listed with
@@ -143,8 +144,8 @@ proxy & iframe Reverse-proxies each baba's HTTP, SSE and UI under `/_s/NAME/` on
                tab mounts its UI in a same-origin iframe with zero-flash theme injection and `babaBridge: 1`,
                receiving shell SSE updates multiplexed over postMessage, those within a frame told once. The page
                is drawn from the views it was served with and shown once it shows them, at once. A page is split
-               into parts where its code imports one late: the shell's settings page and Promptware load when first
-               shown, or ahead once the person heads for them (gear, Edit Mode).
+               into parts where its code imports one late: the shell's settings page and Promptware's reader load
+               when first shown, or ahead once the person heads for them (gear, Edit Mode).
 rail           A vertical strip on the side the person sets, beside each baba's own sidebar. At its top,
                every baba as an icon, titled on hover, in the order of `/`, open or not, reordered by dragging
                one along the rail (Escape puts it back): one not open is dimmed, and a click opens it; an open one is closed by middle-click or the right-click context
@@ -154,11 +155,14 @@ rail           A vertical strip on the side the person sets, beside each baba's 
                home, the page at `/`, says to pick a baba on the rail.
 edit mode      Per-tab shell workbench (persisted per tab in `sessionStorage`, zero iframe remount): shrinks
                the live baba into a left preview island (UI or Promptware; X-Ray, picker, viewport presets,
-               sidebar side, color mode, zoom) beside a resizable right two-tab inspector. Promptware parses what
-               the baba's agent reads (`SKILL.md` and `references/*.md` via `GET /_/skill/NAME`, which reads
-               only files inside the skill's directory) through a browser-safe Salience GFM lens (framings, gates,
-               situational moments, attend/mute cues, leaps, taste sacrifice pairs, diagnostics, and grounded
-               source jumping), falling back to a clean Markdown reader for unmapped skills.
+               sidebar side, color mode, zoom) beside a resizable right two-tab inspector. Promptware shows what
+               the baba's agent reads. Where the `salience` skill is discovered, it frames the salience baba's
+               page at `/skills/NAME` over the stage, on the same bridge as a tab, at a route of its own kept
+               while Edit Mode stays on the tab, so zooming in it never moves the salience tab's own route; if the
+               salience tab is not open, Promptware opens it, unshown, so the rail shows it and the agent is
+               told. Where salience is not discovered, a Markdown reader with no sidebar (`SKILL.md` and
+               `references/*.md` via `GET /_/skill/NAME`, which reads only files inside the skill's directory),
+               the files a menu away in its header, frontmatter shown as facts.
                - Overview: DOM `data-baba-layout` X-Ray tree, mounted `useInspector()` controls/metrics,
                  live Route Map, and live handles & facts.
                - Checks: live behavioral `story()` narrative and scenario tree from `bun test`.

@@ -1,6 +1,7 @@
 // Shell-owned per-tab Edit Mode workbench: wraps any live baba iframe in place (zero remount, zero state loss).
-// Left island: preview toolbar (UI or Promptware, the skill's text its agent reads; X-Ray, picker, viewport presets,
-// sidebar side, color mode, zoom) over the live iframe.
+// Left island: preview toolbar (UI or Promptware, the skill's text its agent reads: the salience baba's own page at this
+// skill, or a Markdown reader where salience is not discovered; X-Ray, picker, viewport presets, sidebar side, color
+// mode, zoom) over the live iframe.
 // Right island: two-tab inspector — Overview (DOM `data-baba-layout` X-Ray, mounted `useInspector()` ports, live route
 // map, live handles & facts) and Checks (live `story()` narrative and scenario tree).
 import {
@@ -61,7 +62,7 @@ import {
   type LayoutNode,
 } from "./layout-xray.ts"
 
-// Promptware's page and the kit's Markdown renderer it draws with load once Edit Mode first opens, so Promptware shows at once.
+// The Markdown reader and the kit's renderer it draws with load once Edit Mode first opens, so Promptware shows at once.
 const promptware = later(() => import("./promptware.tsx"))
 
 function Promptware({ baba }: { baba: string }) {
@@ -115,6 +116,7 @@ export function EditModeShell({
   onExitEdit,
   onReload,
   onOverridesChange,
+  framed,
   children,
 }: {
   editing: boolean
@@ -129,6 +131,8 @@ export function EditModeShell({
   onExitEdit: () => void
   onReload?: () => void
   onOverridesChange?: (overrides: PreviewOverrides) => void
+  /** What the Promptware stage shows in place of the Markdown reader: the salience baba's page, where it is discovered. */
+  framed?: ReactNode
   children: ReactNode
 }) {
   const conventions = useConventions()
@@ -575,9 +579,11 @@ export function EditModeShell({
           {/* The skill's text over the stage: the page stays mounted beneath it, so turning back to UI loses nothing. */}
           {editing && stage === "promptware" && (
             <div className="absolute inset-0 z-40 flex min-h-0 overflow-hidden rounded-md border border-border/80 bg-background shadow-xs">
-              <Suspense>
-                <Promptware baba={baba} />
-              </Suspense>
+              {framed ?? (
+                <Suspense>
+                  <Promptware baba={baba} />
+                </Suspense>
+              )}
             </div>
           )}
           <div

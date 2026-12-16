@@ -1,7 +1,8 @@
 // The shell page: renders the rail on the side the person sets (every baba, open or not, then Settings at the foot),
 // hosts each open skill's baba inside a warm same-origin iframe, multiplexes the single Shell SSE stream (targeted by
-// baba when known) to iframes over postMessage, handles shell-level toasts, confirmations, Settings, Edit Mode, and
-// agent `show` pointing, and shows a calm waiting page when no tab is open.
+// baba when known) to iframes over postMessage, handles shell-level toasts, confirmations, Settings, Edit Mode (whose
+// Promptware stage frames the salience baba's page at the edited tab's skill), and agent `show` pointing, and shows a
+// calm waiting page when no tab is open.
 import { startTransition, Suspense, useCallback, useContext, useEffect, useMemo, useRef, useState, type ComponentProps, type ReactNode } from "react"
 import type { Handle, View } from "../../../core/index.ts"
 import { isPerson } from "../../../core/session.ts"
@@ -58,6 +59,41 @@ function SettingsPage(props: ComponentProps<typeof SettingsPageOf>) {
 
 /** How long the page gathers changes before it tells them: about a frame. */
 const FRAME_MS = 16
+/** The one skill the shell names: Edit Mode's Promptware frames its baba's page where it is discovered. */
+const SALIENCE = "salience"
+
+/**
+ * Edit Mode's Promptware stage over the salience baba: opens its tab once, unshown, if it is not open, and says while
+ * the frame loads as a tab does. Where the tab did not open (the refusal is toasted) or is closed later, the stage says
+ * so and asks again on a click.
+ */
+function FramedSalience({
+  opened,
+  open,
+  frame,
+}: {
+  opened: boolean
+  open: () => Promise<void>
+  frame: (onLoadingChange: (loading: boolean) => void) => ReactNode
+}) {
+  const [loading, setLoading] = useState(true)
+  const [asked, setAsked] = useState(opened)
+  const ask = () => void open().then(() => setAsked(true))
+
+  useEffect(() => {
+    if (!opened) ask()
+  }, [])
+
+  if (!opened && asked) return <TabBroken title="The salience tab is not open" why="Promptware shows the salience baba's page." restart={ask} />
+  if (!opened) return <LoadingLine active />
+
+  return (
+    <>
+      <LoadingLine active={loading} />
+      {frame(setLoading)}
+    </>
+  )
+}
 
 const parse = () => placeOf(location.pathname)
 const urlOf = (key: string, route = "/") =>
@@ -115,6 +151,8 @@ export function Shell() {
   const [editOverrides, setEditOverrides] = useState<Record<number, PreviewOverrides>>({})
   const [frameEls, setFrameEls] = useState<Record<number, HTMLIFrameElement | null>>({})
   const [tabInspectors, setTabInspectors] = useState<Record<number, InspectorSnapshot[]>>({})
+  // Where each edited tab's framed salience page stands, its own route, kept while Edit Mode stays on that tab.
+  const [framedRoutes, setFramedRoutes] = useState<Record<number, string>>({})
   const [toasts, setToasts] = useState<NotificationItem[]>([])
   const [modals, setModals] = useState<ModalEntry[]>([])
   const seq = useRef(1)
@@ -333,12 +371,13 @@ export function Shell() {
     [tabChangeListeners]
   )
 
+  // Opens a baba's tab and goes to it; with `stay`, the person stays where they are.
   const openBaba = useCallback(
-    async (name: string) => {
+    async (name: string, stay = false) => {
       const existing = rows.find((r) => r.surface === name)
 
       if (existing) {
-        go(existing.at)
+        if (!stay) go(existing.at)
 
         return
       }
@@ -357,7 +396,7 @@ export function Shell() {
       const opened = nextRoot?.tabs?.find((t) => t.surface === name)
 
       if (nextRoot) setRoot(nextRoot)
-      if (opened) go(opened.at)
+      if (opened && !stay) go(opened.at)
       // The stream tells the rest, the change and how the new process stands; without it, the page asks.
       if (!up.current || !nextRoot) {
         refreshSupervised()
@@ -445,6 +484,8 @@ export function Shell() {
   )
 
   const babaMeta = useMemo(() => new Map((root?.babas ?? []).map((s) => [s.name, s])), [root?.babas])
+  const salience = babaMeta.has(SALIENCE)
+  const salienceRow = rows.find((r) => r.surface === SALIENCE)
   // Each icon is drawn once while it stays the same, so the rail's entries draw again only where what they show changed.
   const icons = useRef(new Map<string, { icon?: string; drawn: ReactNode }>())
   const iconOf = useCallback(
@@ -524,8 +565,10 @@ export function Shell() {
       setEditingTabs((prev) => {
         const next = new Set(prev)
 
-        if (next.has(n)) next.delete(n)
-        else {
+        if (next.has(n)) {
+          next.delete(n)
+          setFramedRoutes(({ [n]: _, ...rest }) => rest)
+        } else {
           next.add(n)
           if (activeRef.current !== tabAt) go(tabAt)
         }
@@ -634,6 +677,38 @@ export function Shell() {
                       ? { ...conventions, ...(overrides.mode && { mode: overrides.mode }), ...(overrides.side && { side: overrides.side }) }
                       : conventions
                   const tabLabel = row.title ?? named(row.surface)
+                  // The salience baba's page at this tab's skill, on the same bridge as any tab's, at a route of its own.
+                  const framed = salience ? (
+                    <FramedSalience
+                      opened={salienceRow !== undefined}
+                      open={() => openBaba(SALIENCE, true)}
+                      frame={(onLoadingChange) =>
+                        salienceRow && (
+                          <IframeTab
+                            address={salienceRow.at}
+                            baba={SALIENCE}
+                            route={framedRoutes[row.n] ?? `/skills/${row.surface}`}
+                            active={visible}
+                            editing={false}
+                            connected={connected === "up"}
+                            appearance={bridgeAppearance}
+                            conventions={conventions}
+                            status={supervised[SALIENCE]}
+                            restartKey={restartKeys[SALIENCE] ?? 0}
+                            subscribeChange={subscribeTabChange}
+                            onNavigate={(route) => setFramedRoutes((prev) => ({ ...prev, [row.n]: route }))}
+                            onNotify={notify}
+                            onConfirm={confirm}
+                            onOpen={openBaba}
+                            onGo={(target) => go(placeOf(target).key, placeOf(target).route)}
+                            onShortcut={handleForwardedShortcut}
+                            onRestart={() => void restartBaba(SALIENCE)}
+                            onLoadingChange={onLoadingChange}
+                          />
+                        )
+                      }
+                    />
+                  ) : undefined
 
                   return (
                     <TabContent key={`${row.at} ${row.n}`} address={row.at} hidden={!visible}>
@@ -649,6 +724,7 @@ export function Shell() {
                           inspectors={tabInspectors[row.n]}
                           onNavigate={(nextRoute) => go(row.at, nextRoute)}
                           onExitEdit={() => toggleEdit(row.n, row.at)}
+                          framed={framed}
                           onReload={() => void restartBaba(row.surface)}
                           onOverridesChange={(next) =>
                             setEditOverrides((prev) => {

@@ -1,10 +1,13 @@
-// Edit Mode's Promptware view: a skill's SKILL.md then references/*.md, read only from inside the skill, and frontmatter shown as facts.
+// Edit Mode's Promptware reader, where salience is not discovered: a skill's SKILL.md then references/*.md, read only from
+// inside the skill, one file at a time with no sidebar, and frontmatter shown as facts.
 import { mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { describe, expect, it } from "bun:test"
+import { createElement } from "react"
+import { renderToString } from "react-dom/server"
 import { promptware } from "../../../host/shell/src/promptware.ts"
-import { fronted } from "../../../host/shell/ui/edit/promptware.tsx"
+import { fronted, PromptwareView } from "../../../host/shell/ui/edit/promptware.tsx"
 
 describe("a skill's promptware", () => {
   const outside = mkdtempSync(join(tmpdir(), "promptware-out-"))
@@ -40,5 +43,15 @@ describe("a skill's promptware", () => {
       body: "# Notes\n",
     })
     expect(fronted("# Plain\n")).toEqual({ facts: [], body: "# Plain\n" })
+  })
+
+  it("reads one file with no sidebar, the others a menu away in its header", () => {
+    const html = renderToString(createElement(PromptwareView, { files: promptware(skill) }))
+
+    expect(html).not.toContain("<nav")
+    expect(html).toContain('aria-haspopup="menu"')
+    expect(html).toContain("SKILL.md")
+    expect(html).toContain("notes")
+    expect(html).toContain("# Notes")
   })
 })
