@@ -8,7 +8,7 @@ import { setTimeout as sleep } from "node:timers/promises"
 import { afterEach, describe, expect, it } from "bun:test"
 import { defineRoot } from "../../../host/runtime/root.ts"
 import { agentNameOf } from "../../../core/session.ts"
-import { devMode, startRuntime, rootVersion, type RuntimeOptions } from "../../../host/runtime/runtime.ts"
+import { changedFile, devMode, loaded, startRuntime, rootVersion, type RuntimeOptions } from "../../../host/runtime/runtime.ts"
 import { admitted, foreign } from "../../../host/runtime/door.ts"
 import { BOOT_ID, island } from "../../../host/runtime/boot.ts"
 import { ACTOR_HEADER, GEN_HEADER, SERVICE_HEADER, STALE_HEADER, endpointFile, findService, type Endpoint } from "../../../host/runtime/service.ts"
@@ -604,6 +604,26 @@ it("tells the version it started with, the code it runs, whatever the package sa
   writeFileSync(join(dir, "package.json"), JSON.stringify({ version: "1.1" }))
   expect(await opened()).toStartWith("p 1.0\n")
   expect(await (await browse("/")).text()).toContain('<meta name="babavoss:version" content="1.0">')
+})
+
+it("takes a module written after the process started, while it was loading, as changed: it may have read it before", async () => {
+  const dir = scratch()
+  const file = join(dir, "module.ts")
+
+  writeFileSync(file, "export const edition = 1\n")
+  await import(file)
+
+  const since = statSync(file).mtimeMs
+
+  // Written again once the process had read it, before it took stock of what it loaded.
+  await poll(() => {
+    writeFileSync(file, "export const edition = 2\n")
+
+    return statSync(file).mtimeMs > since
+  }).toBe(true)
+  expect(changedFile(loaded(join(dir, "scripts/open.ts"), new Map(), since))).toBe(file)
+  // Taken stock of with no start to weigh it against, it is what it is now.
+  expect(changedFile(loaded(join(dir, "scripts/open.ts")))).toBeUndefined()
 })
 
 it("reads the version from the package beside the root entry", () => {

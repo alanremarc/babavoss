@@ -95,10 +95,27 @@ const hashOf = (file: string) => {
     return ""
   }
 }
-/** Adds to `code` what the process loaded since: its entry and every module it imported, as they are now. */
-export const loaded = (entry: string, code: Code = new Map()): Code => {
-  for (const file of [resolve(entry), ...Object.keys(require.cache)])
-    if (file.startsWith("/") && !code.has(file)) code.set(file, { stamp: stampOf(file), hash: hashOf(file) })
+/** Whether a file was written after `since` and before now: while a process that started then was still loading it. */
+const writtenSince = (file: string, since: number) => {
+  try {
+    const { mtimeMs } = statSync(file)
+
+    return mtimeMs > since && Math.floor(mtimeMs) <= Date.now()
+  } catch {
+    return false
+  }
+}
+/**
+ * Adds to `code` what the process loaded since: its entry and every module it imported, as they are now. A module written
+ * after `since`, when the process started, may not be what it read before then: it is taken as changed.
+ */
+export const loaded = (entry: string, code: Code = new Map(), since = Infinity): Code => {
+  const modules = Object.keys(require.cache)
+
+  for (const file of [resolve(entry), ...modules]) {
+    if (!file.startsWith("/") || code.has(file)) continue
+    code.set(file, modules.includes(file) && writtenSince(file, since) ? { stamp: "", hash: "" } : { stamp: stampOf(file), hash: hashOf(file) })
+  }
 
   return code
 }
@@ -184,7 +201,8 @@ export async function startRuntime(
   const { instance } = owner.identity
   const command = options.command ?? `bv ${root.name}`
   const running = run(root.baba, { ...(root.keep ?? modelPorts)(dir), log })
-  const code = loaded(entry)
+  // What it loaded since it started: a runtime that owns its session only once loaded may have read its code before a write.
+  const code = loaded(entry, new Map(), performance.timeOrigin)
   const watchers: FSWatcher[] = []
   const now = options.now ?? Date.now
   const lookMs = options.lookMs ?? (dev ? LOOK_MS : LOOK_NORMAL_MS)

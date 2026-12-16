@@ -155,7 +155,8 @@ discovery      Scans project skills (`.agents/skills/*/baba`, `.claude/skills/*/
 tab            A baba open in the session: one a baba, never two, at `/NAME`. Opening it again, by anyone,
                focuses that tab; closing it stops it, and opening it again starts it afresh.
 supervisor     Launches each baba package lazily, once, in its own POSIX process group (running
-               `bun install` once if `node_modules` is missing), verifies its 1-line stdout JSON handshake
+               `bun install` once if a dependency resolves from neither its real folder nor its workspace; the
+               root skill's, in an installed package, linked to the package's SDK instead), verifies its 1-line stdout JSON handshake
                (`baba: 1`) and `/_/health` token, streams SSE changes/notices, and tears down cleanly on close
                or sleep via stdin EOF + PGID signalling on both macOS and Linux.
 proxy & iframe Reverse-proxies each baba's HTTP, SSE and UI under `/_s/NAME/` on one loopback port; each

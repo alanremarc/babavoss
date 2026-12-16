@@ -3,7 +3,7 @@
 // `~/.claude/skills/<name>/baba`) or can be opened ad-hoc by any local directory path; the root skill's, `babavoss`, whose
 // baba is the shell's own, is always this package's: an installed copy's baba is skipped. Metadata is read from
 // `package.json` `"baba"` and sibling `SKILL.md` frontmatter without spawning any child process until a tab opens.
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync } from "node:fs"
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs"
 import { homedir } from "node:os"
 import { basename, dirname, join, relative, resolve } from "node:path"
 import { NAME, RESERVED } from "./provision.ts"
@@ -11,11 +11,9 @@ import { NAME, RESERVED } from "./provision.ts"
 export const SKILL_BABA_SUBDIR = "baba"
 export const SKILL_ROOTS = [".agents/skills", ".claude/skills"] as const
 
-/** This package, whose SDK a bundled baba is linked to. */
-const PACKAGE_ROOT = join(import.meta.dir, "../..")
 /** The root skill, `babavoss`, whose baba is the shell's own, in every project: this package's, never an installed copy. */
 export const OWN_SKILL = "babavoss"
-export const PACKAGE_SKILL = join(PACKAGE_ROOT, "skill")
+const PACKAGE_SKILL = join(import.meta.dir, "../../skill")
 
 export type BabaScope = "project" | "global" | "adhoc"
 
@@ -267,38 +265,13 @@ export function discoverSkillBabas(projectRoot: string, home = homedir()): Resol
     }
   }
   // The host's own baba is this package's, so it is never older than the host that frames it and reads its settings.
-  const babaDir = join(PACKAGE_SKILL, SKILL_BABA_SUBDIR)
-
-  // An installed package has no node_modules/babavoss of its own to resolve its SDK from; a checkout links itself there.
-  if (![babaDir, PACKAGE_ROOT].some((dir) => existsSync(join(dir, "node_modules", "babavoss")))) linkSdk(babaDir)
-
-  const own = resolveBabaPackage(OWN_SKILL, babaDir, resolvedProject, resolvedHome, {
+  const own = resolveBabaPackage(OWN_SKILL, join(PACKAGE_SKILL, SKILL_BABA_SUBDIR), resolvedProject, resolvedHome, {
     scope: "global",
     skillDir: PACKAGE_SKILL,
     fallbackDescription: readSkillDescription(PACKAGE_SKILL),
   })
 
   return [own, ...out]
-}
-
-/** Links this package's SDK and its runtime peers into a bundled baba's `node_modules`, so it runs at once, offline. */
-export function linkSdk(babaDir: string) {
-  const nodeModules = join(babaDir, "node_modules")
-
-  try {
-    mkdirSync(nodeModules, { recursive: true })
-    rmSync(join(nodeModules, "babavoss"), { recursive: true, force: true })
-    symlinkSync(PACKAGE_ROOT, join(nodeModules, "babavoss"))
-  } catch {}
-  for (const pkg of ["lucide-react", "react", "react-dom"]) {
-    const target = [join(PACKAGE_ROOT, "node_modules", pkg), join(PACKAGE_ROOT, "..", pkg)].find((p) => existsSync(p))
-
-    if (!target) continue
-    try {
-      rmSync(join(nodeModules, pkg), { recursive: true, force: true })
-      symlinkSync(target, join(nodeModules, pkg))
-    } catch {}
-  }
 }
 
 const slugifyBabaName = (raw: string): string => {

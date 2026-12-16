@@ -1,12 +1,13 @@
 // Process supervisor & serveBaba() end-to-end specs: lazy spawn, strict IFF handshake + /_/health verification,
 // bad-handshake rejection, crash detection & restart, cross-platform macOS/Linux stdin-EOF parent-death guard,
-// SSE change/notice forwarding, changed code said by the process that loaded it, and reverse-proxying `/_s/<name>/*`.
+// SSE change/notice forwarding, changed code said by the process that loaded it, and reverse-proxying `/_s/<name>/*`;
+// a skill linked into a project, and the root skill's baba of an installed package, start with nothing to install.
 import { afterEach, expect, test } from "bun:test"
 import { spawn } from "node:child_process"
 import { createServer } from "node:http"
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
-import { join } from "node:path"
+import { dirname, join } from "node:path"
 import { fileURLToPath } from "node:url"
 import type { ResolvedBaba } from "../../../host/runtime/manifest.ts"
 import { createSupervisor, verifyHandshake, type Supervisor, type SupervisorEvent } from "../../../host/runtime/supervisor.ts"
@@ -117,6 +118,8 @@ test("supervisor spawns lazily, verifies handshake + health, reads/calls/persist
 
   expect(ready.state).toBe("ready")
   if (ready.state === "ready") expect(ready.routes).toEqual(["/"])
+  // Its declared actions cross the supervisor whole, as Edit Mode renders them.
+  if (ready.state === "ready") expect(ready.actions).toEqual([{ name: "bump", description: "increment counter", inputs: { by: "number" } }])
 
   // Call mutates state and emits SSE change + notice.
   const called = await sup.call("counter", "/", "bump", { by: 3 }, "agent:test")
@@ -135,6 +138,59 @@ test("supervisor spawns lazily, verifies handshake + health, reads/calls/persist
   const after = await sup.read("counter", "/", "person")
 
   expect(after).toMatchObject({ ok: true, view: { count: 3, secret: "hidden-detail" } })
+}, 30_000)
+
+test("a skill linked into a project resolves its dependencies from where its files are, and installs nothing", async () => {
+  const root = makeDir("baba-linked-")
+  const checkout = join(root, "checkout")
+  const spec = makeCounterPackage(join(checkout, "skills/linked"), "baba")
+  const linked = join(root, "project/.agents/skills/linked")
+
+  // The checkout is a workspace that installed the dependency; the project only links the skill. Installed anew, it fails.
+  mkdirSync(join(checkout, "node_modules/dep"), { recursive: true })
+  writeFileSync(join(checkout, "package.json"), JSON.stringify({ name: "checkout", private: true, workspaces: ["skills/*/baba"] }))
+  writeFileSync(join(checkout, "node_modules/dep/package.json"), JSON.stringify({ name: "dep", version: "1.0.0" }))
+  writeFileSync(join(spec.dir, "package.json"), JSON.stringify({ name: "linked", private: true, dependencies: { dep: "file:./nowhere" } }))
+  mkdirSync(join(root, "project/.agents/skills"), { recursive: true })
+  symlinkSync(join(checkout, "skills/linked"), linked)
+
+  const sup = createSupervisor({ babas: [{ ...spec, name: "linked", dir: join(linked, "baba") }], stateDir: join(root, ".state") })
+
+  supervisors.push(sup)
+  expect(await sup.read("linked", "/")).toMatchObject({ ok: true, view: { title: "Counter" } })
+}, 30_000)
+
+test("the root skill's baba of an installed package is linked to the package's SDK as it starts, never as it is discovered", async () => {
+  const checkout = fileURLToPath(new URL("../../../", import.meta.url))
+  const root = makeDir("baba-installed-")
+  const modules = join(root, "lib/node_modules")
+  const pkg = join(modules, "babavoss")
+  const { dependencies } = JSON.parse(readFileSync(join(checkout, "package.json"), "utf8")) as { dependencies: Record<string, string> }
+
+  // As `bun add -g` lays it out: the package with no node_modules of its own, its dependencies beside it.
+  for (const part of ["package.json", "core", "ui", "host", "skill"]) {
+    cpSync(join(checkout, part), join(pkg, part), { recursive: true, filter: (from) => !from.split("/").includes("node_modules") })
+  }
+  for (const dep of Object.keys(dependencies)) {
+    mkdirSync(dirname(join(modules, dep)), { recursive: true })
+    symlinkSync(join(checkout, "node_modules", dep), join(modules, dep))
+  }
+
+  const own = join(pkg, "skill/baba")
+  const manifest = (await import(join(pkg, "host/runtime/manifest.ts"))) as typeof import("../../../host/runtime/manifest.ts")
+  const supervisor = (await import(join(pkg, "host/runtime/supervisor.ts"))) as typeof import("../../../host/runtime/supervisor.ts")
+  const spec = manifest.discoverSkillBabas(makeDir("baba-installed-project-"), makeDir("baba-installed-home-")).find((s) => s.name === "babavoss")
+
+  // Discovery reads: it writes nothing into the package.
+  expect(spec?.dir).toBe(own)
+  expect(existsSync(join(own, "node_modules"))).toBe(false)
+
+  const sup = supervisor.createSupervisor({ babas: [spec!], stateDir: join(root, ".state"), projectRoot: makeDir("baba-installed-project-") })
+
+  supervisors.push(sup)
+  expect(await sup.read("babavoss", "/", "agent:test", true)).toMatchObject({ ok: true })
+  expect(realpathSync(join(own, "node_modules/babavoss"))).toBe(realpathSync(pkg))
+  expect(realpathSync(join(own, "node_modules/react"))).toBe(realpathSync(join(checkout, "node_modules/react")))
 }, 30_000)
 
 test("a baba's process says once that a file it loaded from outside its package changed, by the path its link leads to", async () => {
