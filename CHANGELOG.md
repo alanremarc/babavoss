@@ -12,6 +12,7 @@ Release notes for `babavoss`, newest first. Pre-v1 releases are tagged `vX.Y.Z` 
 - **Explorer opens a file whose name holds an escape as itself:** `pct%20x/100%.ts` opens, from the tree, a tab, a piece's link or where the agent pointed, not `pct x/100%.ts`.
 - **The microscope at `/skills` reads every skill folder:** the project's and home's `.agents/skills` and `.claude/skills`, so Edit Mode's Promptware finds a baba's skill wherever the baba was found. A skill whose folder is gone leaves the list, its winces kept on a draft. Its layout prefs move from `salience.*` to `skills.*`, a kept value carried over once.
 - **A settings file edited by hand is the baba's change:** the agent is told `changed by the baba:`, not `changed by another agent:`; and a hand edit landing just after the baba's own write is no longer missed.
+- **Edit Mode checks a linked skill's types:** a skill symlinked into a project from a checkout outside it no longer fails Types with `Cannot find module`.
 - **Edit Mode says tests where it means tests:** the idle line reads "Run tests to inspect", a failed run "Could not run tests or checks"; Checks is the baba's health.
 - **Breaking:** `babavoss/core` no longer exports `isChoice`, `isMode`, `PREFERENCE_NAMES`, `Appearance`, `Choice`, `Preference`, `Preferences` or `PresetId`; no skill's baba imported them. `PresetId` is still exported from `babavoss/ui`. `VERSION` is exported as before.
 

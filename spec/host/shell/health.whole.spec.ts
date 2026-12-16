@@ -1,5 +1,6 @@
 // Edit Mode's health checks on fixture babas: each passes on a sound baba, and fails, with its reason and file:line,
-// on a page that does not build, a type error, a deep import, and a promptware warning the microscope reports.
+// on a page that does not build, a type error, a deep import, and a promptware warning the microscope reports. A skill
+// linked into a project checks against the packages of the checkout it is linked from.
 import { afterAll, describe, expect, it } from "bun:test"
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
@@ -72,6 +73,25 @@ describe("a baba's health", () => {
     expect(health.border!.status).toBe("failed")
     expect(health.border!.reason).toBe("src/deep.ts:1: imports babavoss/core/baba/view.ts, which babavoss does not export (and 1 more)")
     expect(health.promptware!).toMatchObject({ status: "failed", reason: "2 warnings; SKILL.md:3: Root bloat" })
+  })
+
+  it("type-checks a skill linked into a project from a checkout outside it against the checkout's packages", async () => {
+    const root = realpathSync(mkdtempSync(join(tmpdir(), "baba-health-linked-")))
+    const baba = join(root, "checkout/skill/baba")
+    const linked = join(root, "project/.agents/skills/probe")
+
+    dirs.push(root)
+    // The checkout's packages are beside its skill, not in the baba: the project, reached by the link, has none.
+    mkdirSync(join(baba, "ui"), { recursive: true })
+    mkdirSync(dirname(linked), { recursive: true })
+    symlinkSync(join(checkout, "node_modules"), join(root, "checkout/node_modules"))
+    symlinkSync(join(root, "checkout/skill"), linked)
+    writeFileSync(join(baba, "package.json"), JSON.stringify({ name: "probe", private: true, type: "module" }))
+    writeFileSync(join(baba, "ui/index.tsx"), `import { Circle } from "lucide-react"\n\nexport default function Page() {\n  return <Circle />\n}\n`)
+
+    const health = byName(await runHealth(join(linked, "baba"), quiet))
+
+    expect(health.types).toMatchObject({ status: "passed" })
   })
 
   it("skips what it cannot check, and says why", async () => {
