@@ -118,6 +118,8 @@ export type SkillSummary = {
   slug: string
   title: string
   path: string
+  /** Found in the person's home skill folders, not the project's: set apart on the page, folded. */
+  home: boolean
   thesis: string
   /** The standing framing's name: who the skill makes of its reader, in two or three words. */
   posture: string
@@ -1230,6 +1232,7 @@ const pages = view<Model, Command>([upsert, scan, logWince, flag, wince, resolve
           slug: skill.slug,
           title: skill.title,
           path: skill.path,
+          home: skill.path.startsWith("~/") && skill.slug !== "babavoss",
           thesis: skill.thesis,
           posture: (skill.framings.find((f) => f.gate === "always") ?? skill.framings[0])?.name ?? "",
           gates: skill.framings.map((f) => f.gate),
