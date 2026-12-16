@@ -2,6 +2,12 @@
 
 Release notes for `babavoss`, newest first. Pre-v1 releases are tagged `vX.Y.Z` on GitHub (`github:alanremarc/babavoss#vX.Y.Z`), and each skill's `baba/package.json` pins its SDK version. When upgrading across multiple versions, read every section from your current version up—later rules supersede earlier ones—then run `bun test` in each skill's `baba/` package and `baba restart` if a session is running.
 
+## 0.90.2
+
+**The microscope sets home skills apart.**
+
+- **Skills from home stand apart at `/skills`:** since 0.90.1 the microscope reads the person's home skill folders, so every skill installed there (an OS's or a tool's own) was listed among the project's. They now sit in a group of their own, **From home**, folded below the project's skills; each skill's view says `home`.
+
 ## 0.90.1
 
 **Small fixes after 0.90.0: discovery only reads, a linked skill starts, Explorer opens odd names, the microscope reads every skill folder, and a settings file edited by hand is the baba's change.** Breaking: `babavoss/core` no longer exports settings names no baba imports.
