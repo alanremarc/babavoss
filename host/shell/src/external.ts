@@ -9,7 +9,7 @@ import { settingsFile, watchSettings } from "../../../core/settings.ts"
 import { loadProject, type ResolvedBaba } from "../../runtime/manifest.ts"
 import { OWN_SKILL } from "../../runtime/places.ts"
 import type { DoorProxy } from "../../runtime/door.ts"
-import { createSupervisor, type SupervisorEvent } from "../../runtime/supervisor.ts"
+import { createSupervisor, type Supervisor, type SupervisorEvent, type SupervisorOptions } from "../../runtime/supervisor.ts"
 import { runBabaTests, type BabaReport } from "./tests.ts"
 import { runHealth } from "./health.ts"
 import { withSettings } from "./hosting.ts"
@@ -67,6 +67,8 @@ export type ExternalBridgeOptions = {
   dev?: boolean
   prefsFile?: string
   log?: (line: string) => void
+  /** What runs the babas' processes: the supervisor, or a spec's stand-in for one. */
+  supervise?: (options: SupervisorOptions) => Supervisor
 }
 
 export function createExternalBridge(options: ExternalBridgeOptions): {
@@ -227,7 +229,7 @@ export function createExternalBridge(options: ExternalBridgeOptions): {
     refreshing.set(event.name, done)
   }
 
-  const supervisor = createSupervisor({
+  const supervisor = (options.supervise ?? createSupervisor)({
     babas: options.babas,
     stateDir: options.stateDir,
     ...(options.projectRoot && { projectRoot: options.projectRoot }),

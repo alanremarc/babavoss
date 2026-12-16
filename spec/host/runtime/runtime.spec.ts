@@ -551,6 +551,24 @@ describe("the two modes", () => {
       await poll(() => successors.length).toBe(1)
     })
 
+    it("answers nothing from a module it loaded that was written since its process started: it may have read it before", async () => {
+      const file = join(scratch(), "module.ts")
+
+      // Written and loaded after this process started, before the runtime took stock of what it loaded.
+      writeFileSync(file, "export const edition = 1\n")
+      await import(file)
+      try {
+        const { base, endpoint, successors } = await begun({ dev: true })
+        const response = await fetch(`${base}/`, { headers: { accept: "text/plain", [SERVICE_HEADER]: endpoint.token } })
+
+        expect(response.status).toBe(503)
+        await poll(() => successors.length).toBe(1)
+      } finally {
+        // The process forgets it, so no later runtime here takes it as its own.
+        delete require.cache[file]
+      }
+    })
+
     it("restarts when asked, at once, cutting what runs", async () => {
       const { runtime, call, restart, ended } = await begun({ dev: true })
 

@@ -2,7 +2,7 @@
 // that loads follows nothing, and once the agent points again the tab takes its filter, unfolds and goes to its file.
 import { afterEach, beforeEach, expect, test } from "bun:test"
 import { renderToStaticMarkup } from "react-dom/server"
-import { decoded } from "../ui/rows.ts"
+import { decoded } from "../ui/routes.ts"
 import { followed, kept, read, useOwn } from "../ui/session.ts"
 
 const store = new Map<string, string>()

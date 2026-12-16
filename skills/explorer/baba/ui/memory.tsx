@@ -7,7 +7,7 @@ import { ChevronRight, CircleIcon, TelescopeIcon } from "lucide-react"
 import { Content, cn } from "babavoss/ui"
 import { useLive, useTab } from "babavoss/ui"
 import { StateGlyph, Stands } from "./marks.tsx"
-import { escaped } from "./rows.ts"
+import { opening } from "./routes.ts"
 import type { ExplorationView, JournalView, Overview, PieceRow, StrokesView, StrokeState, StrokeView } from "./types.ts"
 
 /** A group's name: small and quiet, never a banner; what it counts beside it, fainter. */
@@ -115,7 +115,7 @@ function Piece({ piece }: { piece: PieceRow }) {
   const near = path.split("/").slice(-2).join("/")
 
   return (
-    <button type="button" title={piece.piece} onClick={() => navigate(escaped(`${piece.at}${line ? `:${line}` : ""}`))} className="group flex w-full items-baseline gap-2 rounded-md px-2 py-1 text-left hover:bg-foreground/[0.04]">
+    <button type="button" title={piece.piece} onClick={() => navigate(opening(path, line))} className="group flex w-full items-baseline gap-2 rounded-md px-2 py-1 text-left hover:bg-foreground/[0.04]">
       <span className="shrink-0 font-mono text-meta text-foreground">
         {near}
         {lines && <span className="text-muted-foreground">:{lines}</span>}

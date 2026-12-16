@@ -1,7 +1,7 @@
 // A browser tab's own state: kept in sessionStorage, so a reload keeps it and another browser tab never sees it. And
 // how a tab follows the agent: where it last pointed, once its count has moved since the tab last saw it.
 import { useCallback, useState } from "react"
-import { escaped } from "./rows.ts"
+import { escaped } from "./routes.ts"
 import type { Pointed } from "./types.ts"
 
 /** What the tab keeps under a key, or `init` where it keeps nothing readable. */

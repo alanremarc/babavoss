@@ -25,7 +25,6 @@ const refuse = (message: string): never => {
 const PACKAGE_ROOT = join(import.meta.dir, "..")
 const ROOT = join(PACKAGE_ROOT, "host/shell/scripts/open.ts")
 const FRONT = join(PACKAGE_ROOT, "host/shell/scripts/front.ts")
-const BUNDLED_SKILL = join(PACKAGE_ROOT, "skill")
 const manifest = () => import("../host/runtime/manifest.ts")
 const BY_HAND = "by-hand"
 
@@ -139,11 +138,13 @@ async function installBundledSkill(args: string[]) {
     else if (arg === "--claude") wantClaude = true
     else refuse(`unknown option for baba skill: ${arg}\nusage: baba skill [--project] [--claude]`)
   }
-  if (!existsSync(join(BUNDLED_SKILL, "SKILL.md"))) {
-    throw new Error(`the root skill, babavoss, not found at ${BUNDLED_SKILL}`)
+
+  const { findProject, PACKAGE_SKILL } = await manifest()
+
+  if (!existsSync(join(PACKAGE_SKILL, "SKILL.md"))) {
+    throw new Error(`the root skill, babavoss, not found at ${PACKAGE_SKILL}`)
   }
 
-  const { findProject } = await manifest()
   const baseRoot = isProject ? findProject(process.cwd()).root : homedir()
   const agentsSkills = join(baseRoot, ".agents", "skills")
   const claudeRoot = join(baseRoot, ".claude")
@@ -152,7 +153,7 @@ async function installBundledSkill(args: string[]) {
   const removed = [...removeFormer(claudeSkills), ...removeFormer(agentsSkills)]
 
   // The skill's text only: its baba is the host's own, served from this package, so a copy would only grow stale.
-  copySkillDir(BUNDLED_SKILL, babaDest, ["baba"])
+  copySkillDir(PACKAGE_SKILL, babaDest, ["baba"])
 
   const installed = [babaDest]
 

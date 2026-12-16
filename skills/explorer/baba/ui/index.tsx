@@ -9,7 +9,7 @@ import { useConventions, useLive, useTab } from "babavoss/ui"
 import { MapPage } from "./map.tsx"
 import { ExplorationPage, JournalPage, OverviewPage, StrokePage, StrokesPage } from "./memory.tsx"
 import { Reader } from "./reader.tsx"
-import { atLine, decoded, escaped } from "./rows.ts"
+import { atLine, decoded, opening } from "./routes.ts"
 import { TreeSidebar } from "./tree.tsx"
 import { above, followed, useOwn } from "./session.ts"
 import type { Overview } from "./types.ts"
@@ -28,7 +28,7 @@ export default function ExplorerPage() {
   const [hidden, setHidden] = useOwn(`explorer:${address}:hidden`, false)
   const [query, setQuery] = useOwn(`explorer:${address}:query`, "")
 
-  // A route is always escaped, as the address bar holds it and as the page navigates: its path is read back raw.
+  // An `/open/` route is always escaped, as the address bar holds it and as the page opens a file: its path is read back raw.
   const opened = parts[0] === "open" ? atLine(decoded(parts.slice(1))) : undefined
   const shown = opened?.path
 
@@ -68,7 +68,7 @@ export default function ExplorerPage() {
 
   const open = (path: string, pin = false) => {
     void call("/", pin ? "pin" : "open", { path })
-    navigate(escaped(`/open/${path}`))
+    navigate(opening(path))
   }
   const fold = (path: string) => setFolds((was) => (was.includes(path) ? was.filter((it) => it !== path && !it.startsWith(`${path}/`)) : [...was, path]))
   // A file reached by its address (a piece, a link, a pointer) shows as this tab's own until the person opens it.
@@ -77,7 +77,7 @@ export default function ExplorerPage() {
     const rest = tabs.filter((tab) => tab.path !== path)
 
     if (view.tabs.some((tab) => tab.path === path)) void call("/", "close", { path })
-    if (parts[0] === "open" && decoded(parts.slice(1)) === path) navigate(rest.length ? escaped(`/open/${rest.at(-1)!.path}`) : "/")
+    if (parts[0] === "open" && decoded(parts.slice(1)) === path) navigate(rest.length ? opening(rest.at(-1)!.path) : "/")
   }
   const crumbs: { label: string; to: string }[] = [{ label: "Explorer", to: "/" }]
   let title: ReactNode = null

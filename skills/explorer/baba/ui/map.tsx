@@ -11,7 +11,8 @@ import { Button, Content, Frame, Header, cn } from "babavoss/ui"
 import { useLive, useTab } from "babavoss/ui"
 import type { Line } from "../src/git.ts"
 import { escapeHtml as escaped, highlightLines, languageOf } from "./highlight.ts"
-import { atLine, marked, rowsOf, wrapped, type Row } from "./rows.ts"
+import { marked, rowsOf, wrapped, type Row } from "./rows.ts"
+import { atLine } from "./routes.ts"
 
 const ago = (t: number, now: number) => {
   const s = Math.max(0, Math.round((now - t) / 1000))

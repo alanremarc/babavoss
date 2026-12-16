@@ -12,8 +12,11 @@ import { NAME, RESERVED } from "./provision.ts"
 export const SKILL_BABA_SUBDIR = "baba"
 export const SKILL_ROOTS = [".agents/skills", ".claude/skills"] as const
 
-/** The root skill's folder in this package: its baba is the shell's own, in every project, never an installed copy. */
-const PACKAGE_SKILL = join(import.meta.dir, "../../skill")
+/**
+ * The root skill's folder in this package, written once: its baba is the shell's own, in every project, never an installed
+ * copy; `baba skill` installs its text, and the supervisor links the SDK into its baba.
+ */
+export const PACKAGE_SKILL = join(import.meta.dir, "../../skill")
 
 export type BabaScope = "project" | "global" | "adhoc"
 

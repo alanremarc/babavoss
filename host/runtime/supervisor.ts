@@ -7,7 +7,7 @@ import type { IncomingMessage, ServerResponse } from "node:http"
 import { dirname, join, resolve } from "node:path"
 import { spawn, type ChildProcess } from "node:child_process"
 import { setTimeout as sleep } from "node:timers/promises"
-import type { ResolvedBaba } from "./manifest.ts"
+import { PACKAGE_SKILL, SKILL_BABA_SUBDIR, type ResolvedBaba } from "./manifest.ts"
 import { BodyTooLargeError, readBody } from "../../core/baba/http.ts"
 import type { DeclaredAction } from "../../core/baba/authoring.ts"
 import type { Cause, Noticed } from "../../core/baba/run.ts"
@@ -178,7 +178,7 @@ const hasInstalledPackage = (fromDir: string, pkgName: string): boolean => {
 
 /** This package, whose SDK its own bundled baba, the root skill's, runs on. */
 const PACKAGE_ROOT = join(import.meta.dir, "../..")
-const OWN_BABA = join(PACKAGE_ROOT, "skill", "baba")
+const OWN_BABA = join(PACKAGE_SKILL, SKILL_BABA_SUBDIR)
 
 /**
  * Links this package's SDK and its runtime peers into its own bundled baba's `node_modules`, so it runs at once, offline.
