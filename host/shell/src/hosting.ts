@@ -119,7 +119,7 @@ const readJsonBody = (req: IncomingMessage, res: ServerResponse, onJson: (raw: R
   })
 }
 
-/** The person's settings as the file says them now, read by a shell told the file changed; the baba skill's baba writes them. */
+/** The person's settings as the file says them now, read by a shell told the file changed; the root skill's baba writes them. */
 const settingsAsset = (req: IncomingMessage, res: ServerResponse): boolean => {
   if (new URL(req.url ?? "/", "http://127.0.0.1").pathname !== "/_/settings.json") return false
   if (req.method !== "GET") {

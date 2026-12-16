@@ -2,7 +2,7 @@
 // the person's home, ~/.baba/settings.json. BABAVOSS_HOME is not it, since a project's root keeps its sessions in the
 // project; BABAVOSS_SETTINGS names another file, as the specs do so the person's is never touched. The file is read
 // tolerantly: none, or one that is not JSON, is the defaults, and what it holds that the settings do not know is kept as it
-// was when they are written, whole or not at all. The file is the truth: the baba skill's baba mirrors and writes it, and
+// was when they are written, whole or not at all. The file is the truth: the root skill's baba mirrors and writes it, and
 // the host repaints every shell when it changes, both through `watchSettings`.
 import { mkdirSync, readFileSync, watch, type FSWatcher } from "node:fs"
 import { basename, dirname } from "node:path"

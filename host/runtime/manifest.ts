@@ -1,8 +1,8 @@
 // Skill-native project discovery and standalone baba package resolution. Babas live inside agent skill folders
 // (`<project>/.agents/skills/<name>/baba`, `<project>/.claude/skills/<name>/baba`, `~/.agents/skills/<name>/baba`,
-// `~/.claude/skills/<name>/baba`) or can be opened ad-hoc by any local directory path; the `baba` skill's own baba is
-// always this package's, part of the shell: an installed `baba` skill's baba is skipped. Metadata is read from `package.json` `"baba"` and sibling
-// `SKILL.md` frontmatter without spawning any child process until a tab opens.
+// `~/.claude/skills/<name>/baba`) or can be opened ad-hoc by any local directory path; the root skill's, `babavoss`, whose
+// baba is the shell's own, is always this package's: an installed copy's baba is skipped. Metadata is read from
+// `package.json` `"baba"` and sibling `SKILL.md` frontmatter without spawning any child process until a tab opens.
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync } from "node:fs"
 import { homedir } from "node:os"
 import { basename, dirname, join, relative, resolve } from "node:path"
@@ -13,8 +13,8 @@ export const SKILL_ROOTS = [".agents/skills", ".claude/skills"] as const
 
 /** This package, whose SDK a bundled baba is linked to. */
 const PACKAGE_ROOT = join(import.meta.dir, "../..")
-/** The host's own skill, `baba`, whose baba every project has: this package's, never an installed copy. */
-export const OWN_SKILL = "baba"
+/** The root skill, `babavoss`, whose baba is the shell's own, in every project: this package's, never an installed copy. */
+export const OWN_SKILL = "babavoss"
 export const PACKAGE_SKILL = join(PACKAGE_ROOT, "skill")
 
 export type BabaScope = "project" | "global" | "adhoc"
@@ -224,7 +224,7 @@ export function resolveBabaPackage(
  * 2. `<projectRoot>/.claude/skills/<name>/baba`
  * 3. `<home>/.agents/skills/<name>/baba`
  * 4. `<home>/.claude/skills/<name>/baba`
- * and, first of all, this package's `skill/baba`: the host's own, which no skill folder's `baba` replaces.
+ * and, first of all, this package's `skill/baba`: the root skill's, which no skill folder's `babavoss` replaces.
  */
 export function discoverSkillBabas(projectRoot: string, home = homedir()): ResolvedBaba[] {
   const resolvedProject = resolve(projectRoot)

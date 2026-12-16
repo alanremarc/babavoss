@@ -18,6 +18,7 @@ import { revealed, type Args, type Json, type View } from "../../core/baba/view.
 import { AGENT } from "../../core/session.ts"
 import { island } from "./boot.ts"
 import { generations, isShellView } from "./gen.ts"
+import { standingIn } from "./present/present.ts"
 import { ACTOR_HEADER, ADDRESS_HEADER, CALL_ID_HEADER, GEN_HEADER, GENS_HEADER, PROBE_HEADER, SERVICE_HEADER, STALE_HEADER, sameSecret, type Identity } from "./service.ts"
 import { textArgs, textSession, textView } from "./text.ts"
 import { signalOf, type Request, type Signal } from "./wake.ts"
@@ -144,21 +145,11 @@ export const foreign = (req: Pick<IncomingMessage, "method" | "headers" | "url">
   return !page
 }
 
-const tabMap = (view: Json | undefined): Map<string, string> => {
-  const out = new Map<string, string>()
-
-  if (!view || typeof view !== "object" || Array.isArray(view) || !Array.isArray((view as { tabs?: unknown }).tabs)) return out
-  for (const tab of (view as { tabs: { at?: unknown }[] }).tabs) {
-    if (tab && typeof tab === "object" && typeof tab.at === "string") out.set(tab.at, JSON.stringify(tab))
-  }
-
-  return out
-}
+/** The root's places and open tabs by their path, each as it now reads. */
+const tabMap = (view: Json | undefined): Map<string, string> => new Map(standingIn(view).map((tab) => [tab.at, JSON.stringify(tab)]))
 
 const babaOfSlot = (view: Json | undefined, slot: string | undefined): string | undefined => {
-  if (!slot || !view || typeof view !== "object" || Array.isArray(view) || !Array.isArray((view as { tabs?: unknown }).tabs)) return undefined
-
-  const tab = (view as { tabs: { at?: unknown; surface?: unknown }[] }).tabs.find((t) => t && typeof t === "object" && t.at === slot)
+  const tab = slot === undefined ? undefined : standingIn(view).find((t) => t.at === slot)
 
   return typeof tab?.surface === "string" ? tab.surface : undefined
 }
@@ -289,9 +280,9 @@ export function door<M>(running: Running<M>, options: DoorOptions): Door {
       const syncPending = payload?.syncPending === true
       const view = rootView()
 
-      if (view && isShellView(view) && Array.isArray(view.tabs)) {
-        for (const tab of view.tabs as { at?: unknown; surface?: unknown }[]) {
-          if (tab && typeof tab.at === "string" && tab.surface === babaName) {
+      if (view && isShellView(view)) {
+        for (const tab of standingIn(view)) {
+          if (tab.surface === babaName) {
             gens.bump(tab.at)
             markExternal(tab.at, bumpActor)
           }

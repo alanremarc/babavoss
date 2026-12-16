@@ -1,6 +1,6 @@
 // Present: a view as the agent reads it, whole or as what changed, as pure functions of views. Whole, a view is relative
 // facts, lists of objects as tables, and its handles in one block, the command said once and a line per handle; the root's
-// tabs are each one heading with its facts under it. A change is told as an event on a thing: a row of a list by its
+// places and tabs are each one heading with its facts under it. A change is told as an event on a thing: a row of a list by its
 // identity, not its index; a tab once, as its heading; standing prose and long texts by where to read
 // them; a reorder by what moved; detail by how much of it there is, and where to read it. Who made a change is the
 // caller's to say.
@@ -233,16 +233,22 @@ function said(value: Json | undefined, say: Say, label: string, out: string[], a
   return out
 }
 
-/** The root at / looks like the shell's: tabs, each a row with its path under `at`, its facts under `facts`. */
+/**
+ * The root at / looks like the shell's: tabs, each a row with its path under `at`, its facts under `facts`; before them
+ * the root's own places, which stand as tabs do but are none: no baba of theirs is opened or closed.
+ */
 type Tab = Row & { at: string; facts?: Json }
 const tabsOf = (view: Json | undefined): Tab[] | undefined => {
   const tabs = isRow(view) ? rowsOf(view.tabs) : undefined
+  const all = tabs && [...((isRow(view) && rowsOf(view.places)) || []), ...tabs]
 
-  return tabs?.every((t) => typeof t.at === "string") ? (tabs as Tab[]) : undefined
+  return all?.every((t) => typeof t.at === "string") ? (all as Tab[]) : undefined
 }
+/** The root's places and open tabs, each a row with its path under `at`; none where the view is not shaped as the shell's. */
+export const standingIn = (view: Json | undefined): Tab[] => tabsOf(view) ?? []
 /** The root's own facts as the agent reads them: where the person was last pointed, by its place alone; the count is the page's. */
 const own = (root: Row): Row => {
-  const { tabs: _, pointed, ...rest } = root
+  const { tabs: _, places: __, pointed, ...rest } = root
 
   return { ...rest, ...(isRow(pointed) && typeof pointed.at === "string" ? { pointed: pointed.at } : pointed !== undefined && { pointed }) }
 }

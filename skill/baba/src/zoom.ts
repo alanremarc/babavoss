@@ -47,7 +47,7 @@ export function docKey(file: string): string {
 export const docOf = <D extends Pick<PromptDoc, "file">>(files: readonly D[], key: string): D | undefined => files.find((doc) => docKey(doc.file) === key)
 
 export const paths = {
-  workspace: (): string => "/",
+  workspace: (): string => "/skills",
   skill: (slug: string): string => `/skills/${slug}`,
   framing: (slug: string, id: string): string => `/skills/${slug}/framings/${id}`,
   rethink: (slug: string): string => `/skills/${slug}/rethink`,
@@ -67,8 +67,8 @@ const decoded = (segment: string): string => {
 export function parseZoom(route: string): Zoom | undefined {
   const parts = route.split("/").filter(Boolean).map(decoded)
 
-  if (parts.length === 0) return { kind: "workspace", level: 1 }
-  if (parts[0] !== "skills" || parts.length < 2 || parts.length > 5) return undefined
+  if (parts.length === 0 || (parts.length === 1 && parts[0] === "skills")) return { kind: "workspace", level: 1 }
+  if (parts[0] !== "skills" || parts.length > 5) return undefined
 
   const slug = parts[1]!
   const [, , area, id, tail] = parts

@@ -205,7 +205,7 @@ const collectCandidates = (projectRoot: string): Candidate[] => {
   if (existsSync(join(bundledSkill, "SKILL.md"))) {
     out.push({ absDir: bundledSkill, displayPath: "skill" })
   }
-  // Last, so a project's own copy of the baba skill wins by its name.
+  // Last, so a project's own copy of the root skill, babavoss, wins by its name.
   out.push({ absDir: OWN_SKILL_DIR, displayPath: shownPath(projectRoot, OWN_SKILL_DIR) })
 
   return out

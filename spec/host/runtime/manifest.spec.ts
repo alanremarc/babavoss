@@ -76,13 +76,13 @@ test("findProject and loadProject work with skill directories, .git roots, or ze
   const proj1 = await loadProject(nested, emptyHome)
 
   expect(proj1).toMatchObject({ root: repo })
-  expect(proj1.babas.map((s) => s.name)).toEqual(["baba"])
+  expect(proj1.babas.map((s) => s.name)).toEqual(["babavoss"])
 
   const bare = makeDir("baba-bare-")
   const proj2 = await loadProject(bare, emptyHome)
 
   expect(proj2.root).toBe(bare)
-  expect(proj2.babas.map((s) => s.name)).toEqual(["baba"])
+  expect(proj2.babas.map((s) => s.name)).toEqual(["babavoss"])
 })
 
 test("discoverSkillBabas scans project and global skill roots with project overriding global and SKILL.md fallback", async () => {
@@ -117,7 +117,7 @@ test("discoverSkillBabas scans project and global skill roots with project overr
   const found = discoverSkillBabas(project, home)
 
   expect(found.map((s) => ({ name: s.name, scope: s.scope, description: s.description }))).toEqual([
-    { name: "baba", scope: "global", description: expect.any(String) },
+    { name: "babavoss", scope: "global", description: expect.any(String) },
     { name: "canvas", scope: "project", description: "Project canvas description." },
     { name: "review", scope: "project", description: "Claude skill review." },
     { name: "shader-lab", scope: "global", description: "Global GLSL workbench." },
@@ -125,28 +125,28 @@ test("discoverSkillBabas scans project and global skill roots with project overr
 
   const loaded = await loadProject(project, home)
 
-  expect(loaded.babas.map((s) => s.name)).toEqual(["baba", "canvas", "review", "shader-lab"])
+  expect(loaded.babas.map((s) => s.name)).toEqual(["babavoss", "canvas", "review", "shader-lab"])
 })
 
-test("the baba skill's baba is in every project, always the package's own: an installed copy's is skipped, and one folder is listed once", () => {
+test("the root skill's baba is in every project, always the package's own: an installed copy's is skipped, and one folder is listed once", () => {
   const project = makeDir("baba-own-proj-")
   const home = makeDir("baba-own-home-")
   const own = (at: string) => {
-    mkdirSync(join(at, ".agents/skills/baba/baba/src"), { recursive: true })
-    writeFileSync(join(at, ".agents/skills/baba/SKILL.md"), "---\nname: baba\n---\n")
-    writeFileSync(join(at, ".agents/skills/baba/baba/src/serve.ts"), "// serve")
+    mkdirSync(join(at, ".agents/skills/babavoss/baba/src"), { recursive: true })
+    writeFileSync(join(at, ".agents/skills/babavoss/SKILL.md"), "---\nname: babavoss\n---\n")
+    writeFileSync(join(at, ".agents/skills/babavoss/baba/src/serve.ts"), "// serve")
   }
   const packaged = [{ dir: join(import.meta.dir, "../../../skill/baba"), scope: "global" as const }]
-  const found = () => discoverSkillBabas(project, home).filter((s) => s.name === "baba").map((s) => ({ dir: s.dir, scope: s.scope }))
+  const found = () => discoverSkillBabas(project, home).filter((s) => s.name === "babavoss").map((s) => ({ dir: s.dir, scope: s.scope }))
 
   expect(found()).toEqual(packaged)
   own(home)
   expect(found()).toEqual(packaged)
   own(project)
   expect(found()).toEqual(packaged)
-  // A project that links its baba skill to the package's folder, as this repository does, lists it once.
-  rmSync(join(project, ".agents/skills/baba"), { recursive: true, force: true })
-  symlinkSync(join(import.meta.dir, "../../../skill"), join(project, ".agents/skills/baba"))
+  // A project that links its root skill to the package's folder, as this repository does, lists it once.
+  rmSync(join(project, ".agents/skills/babavoss"), { recursive: true, force: true })
+  symlinkSync(join(import.meta.dir, "../../../skill"), join(project, ".agents/skills/babavoss"))
   expect(found()).toEqual(packaged)
 })
 

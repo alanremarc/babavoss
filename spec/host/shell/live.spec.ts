@@ -20,6 +20,7 @@ describe("the page's boot", () => {
   it("names the shell and a tab's views at its / and its route, for the page's path", () => {
     expect(bootPaths("/")).toEqual(["/"])
     expect(bootPaths("/tabs")).toEqual(["/", "/tabs"])
+    expect(bootPaths("/skills/review")).toEqual(["/", "/skills/review"])
     expect(bootPaths("/author")).toEqual(["/", "/author"])
     expect(bootPaths("/author/tree")).toEqual(["/", "/author", "/author/tree"])
     expect(bootPaths("/queue/issues/40")).toEqual(["/", "/queue", "/queue/issues/40"])

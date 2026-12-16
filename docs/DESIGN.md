@@ -1,8 +1,10 @@
 # Baba Voss
 
-Give Agent Skills babas and an interactive workbench. A baba is a live, stateful UI that lives in a skill: a tool an agent works with for a person. It is conceived UI first, each action as a control on the page, and its view is the source the page follows. The agent reads and acts on it through `baba`, and the person watches and steers it in a browser tab. Both see the same state, and both change it. Each UI-capable skill bundles a standalone `baba/` Bun package beside its `SKILL.md`. `babavoss` is one package with two halves: **the host**, the evergreen `baba` command, session tab server, front door, and the shell the person sees around a baba's page (`bin/baba.ts` + `host/`, with one baba of its own, its skill's), and the **SDK**, the framework a baba is built with (`babavoss/core`, `babavoss/ui`, `babavoss/styles.css`, pinned inside each skill's `baba/package.json`). Agent orchestration belongs entirely to the user's harness.
+Give Agent Skills babas and an interactive workbench. A baba is a live, stateful UI that lives in a skill: a tool an agent works with for a person. It is conceived UI first, each action as a control on the page, and its view is the source the page follows. The agent reads and acts on it through `baba`, and the person watches and steers it in a browser tab. Both see the same state, and both change it. Each UI-capable skill bundles a standalone `baba/` Bun package beside its `SKILL.md`. `babavoss` is one package with two halves: **the host**, the evergreen `baba` command, session tab server, front door, and what runs the shell the person sees around a baba's page (`bin/baba.ts` + `host/`), and the **SDK**, the framework a baba is built with (`babavoss/core`, `babavoss/ui`, `babavoss/styles.css`, pinned inside each skill's `baba/package.json`). Agent orchestration belongs entirely to the user's harness.
 
-Pre-v1 releases install from GitHub (`bun add -g github:alanremarc/babavoss`), with the bundled `baba` skill installed via `baba skill` (operating babas, inspecting and authoring Salience GFM promptware on its baba, and building babas) and optional skills (`explorer`, `imagine`, `review`, `verification`, or any GitHub repo) installed on demand via `baba add <name-or-repo>`.
+The root skill is `babavoss` (the package's `skill/`): it teaches operating babas, authoring Salience GFM promptware and building babas, and its baba is the shell, which every other skill's baba opens in. The shell has two places of its own, `/skills` (the microscope over the skills' promptware) and `/settings`, and every other skill's baba is a tab inside it. The host is what runs it. The shell's code still lives in `host/shell/`, beside the host's: its place lags these words until the next release moves it into the skill.
+
+Pre-v1 releases install from GitHub (`bun add -g github:alanremarc/babavoss`), with the root skill `babavoss` installed via `baba skill` (operating babas, inspecting and authoring Salience GFM promptware at `/skills`, and building babas) and optional skills (`explorer`, `imagine`, `review`, `verification`, or any GitHub repo) installed on demand via `baba add <name-or-repo>`.
 
 ## Architecture
 
@@ -20,7 +22,7 @@ Pre-v1 releases install from GitHub (`bun add -g github:alanremarc/babavoss`), w
        │ actions   │ net diff └──┬───────────▲───────────────┘
     ┌──▼───────────┴─────────────▼───────────┴───────────────┐
     │ session tab server over Supervisor (one per session)   │
-    │   ├─ supervisor ──► skill/baba process (baba: 1)       │
+    │   ├─ supervisor ──► skill/baba process (the root's)    │
     │   └─ supervisor ──► skill/baba process (one tab)       │
     └────────────────────────────────────────────────────────┘
 ```
@@ -123,23 +125,28 @@ ui         A baba's own page, built with the kit's 2-layer layouts, mounted in a
 ```
 
 ```text
-host           The session tab server and front door over `Supervisor`, with one baba of its own, the shell's default:
-               Baba, the bundled `baba` skill's, always served from this package (see discovery), so it is never older
-               than the host that frames it and reads its settings. It wears the eyes logo, stands first on the rail,
-               and has two top places, one switch apart in its header: Skills (`/`, the microscope over skill
-               promptware, `/skills/NAME/…` one of them) and Settings (`/settings`). The shell names that one skill:
-               it pins it first, and Edit Mode's Promptware frames its page.
-shell          What the person sees around a baba's page, the host's own: the rail, tabs, per-tab Edit Mode
-               (Layout X-Ray, Promptware, `story()` Checks) and toasts. It paints from the settings file:
-               first paint reads it, and every open shell repaints when it changes.
+root skill     `babavoss`, the package's `skill/`: its baba is the shell. Its baba's process (`skill/baba/`) serves the
+               shell's own places, two, one switch apart in their header: Skills (`/skills`, the microscope over skill
+               promptware, `/skills/NAME/…` one of them) and Settings (`/settings`). They are the root's own paths, for
+               the agent (`baba /skills/review`, `baba /settings set mode=dark`) as for the person
+               (`http://…/settings`); `/` names them as `places`. No one opens or closes them: the process starts when a
+               place is first read, stands in no tab, and outlives every closed one. Always served from this package (see
+               discovery), so it is never older than the host that runs it and reads its settings.
+host           What runs the root skill's baba: the session tab server and front door over `Supervisor`.
+shell          The root skill's baba as the person sees it: the eyes first on the rail, leading to the root's places
+               (to the one last stood at, `/skills` at first), then every other skill's baba as a tab inside it,
+               per-tab Edit Mode (Layout X-Ray, Promptware, `story()` Checks) and toasts. It paints from the settings
+               file: first paint reads it, and every open shell repaints when it changes. Its code is in `host/shell/`
+               until the next release moves it into the root skill's folder.
 discovery      Scans project skills (`.agents/skills/*/baba`, `.claude/skills/*/baba`) and machine-global
-               skills (`~/.agents/skills/*/baba`, `~/.claude/skills/*/baba`), project overriding global. The `baba`
-               skill's baba is always the package's own `skill/baba`, listed first, as a global one: a skill folder's
-               `baba/baba` is skipped, as `baba` is a name no other baba takes, and `baba skill` installs the
-               skill's text alone. `baba new baba` is refused.
+               skills (`~/.agents/skills/*/baba`, `~/.claude/skills/*/baba`), project overriding global. The root
+               skill's baba is always the package's own `skill/baba`, as a global one: a skill folder named
+               `babavoss`, `skills`, `settings`, `baba` or `tribe` is skipped, as those are names no other baba takes
+               (the root skill's, its places', the command's and the root skill's former two), and `baba skill`
+               installs the root skill's text alone. `baba new` refuses them.
                `baba open <path>` also mounts any baba directory directly into the live session, listed with
-               the project's. `/` lists Baba first always, then the babas in the project's order, set with
-               `arrange` at `/` (by the person dragging on the rail, or by an agent; Baba is in no order) and kept in
+               the project's. `/` names the root's places, then lists the babas in the project's order, set with
+               `arrange` at `/` (by the person dragging on the rail, or by an agent; the root is in no order) and kept in
                the project's prefs, which every worktree of the repository shares; the rest follow in a fixed order:
                the project's first, then the global ones, alphabetical within each. A new skill with a baba is scaffolded via `baba new NAME [--global]`.
 tab            A baba open in the session: one a baba, never two, at `/NAME`. Opening it again, by anyone,
@@ -153,27 +160,25 @@ proxy & iframe Reverse-proxies each baba's HTTP, SSE and UI under `/_s/NAME/` on
                receiving shell SSE updates multiplexed over postMessage, those within a frame told once. The page
                is drawn from the views it was served with and shown once it shows them, at once.
 rail           A vertical strip on the side the person sets, beside each baba's own sidebar: every baba as an
-               icon, titled on hover, in the order of `/`, open or not, Baba first and never dragged nor dropped
-               above, the others reordered by dragging one along the rail (Escape puts it back). One not open is
+               icon, titled on hover, in the order of `/`, open or not, under the root's eyes, which are never dragged
+               nor dropped above, the others reordered by dragging one along the rail (Escape puts it back). One not open is
                dimmed, and a click opens it; an open one is closed by middle-click or the right-click context menu
                (`Edit mode`, `Reload`, `Close`), never by a button on it, and its icon dims again; it carries
                status and unread dots. An entry is the active one wherever its tab stands. A tab is drawn
-               the same whoever opened it. `mod+k` and `mod+j` step through the open tabs. Where no tab is shown,
-               home, the page at `/`, says to pick a baba on the rail.
+               the same whoever opened it. `mod+k` and `mod+j` step through the open tabs. Where no tab and no place of the
+               root's is shown, home, the page at `/`, says to pick a baba on the rail.
 edit mode      Per-tab shell workbench (persisted per tab in `sessionStorage`, zero iframe remount): shrinks
                the live baba into a left preview island (UI or Promptware; X-Ray, picker, viewport presets,
                sidebar side, color mode, zoom) beside a resizable right two-tab inspector. Promptware shows what
-               the baba's agent reads: it frames the `baba` skill's page at `/skills/NAME` over the stage (on the
-               baba tab itself, `/skills/baba`), on the same bridge as a tab, at a route of its own kept while
-               Edit Mode stays on the tab, so zooming in it never moves the baba tab's own route; if the baba tab
-               is not open, Promptware opens it, unshown, so the rail shows it and the agent is told. The
-               microscope scans the project's skills only, and the package's `baba` skill where the project has no
-               copy of it: another global skill's text is not found there.
+               the baba's agent reads: it frames the root's `/skills/NAME` over the stage (on the root's own places,
+               `/skills/babavoss`), on the same bridge as a tab, at a route of its own kept while Edit Mode stays on
+               the tab, so zooming in it never moves the root's own route. The microscope scans the project's skills
+               only, and the package's root skill where the project has no copy of it: another global skill's text
+               is not found there.
                - Overview: DOM `data-baba-layout` X-Ray tree, mounted `useInspector()` controls/metrics,
                  live Route Map, and live handles & facts.
                - Checks: live behavioral `story()` narrative and scenario tree from `bun test`.
-settings       Baba's second place, `/settings` (the person's address `/baba/settings`), one switch away from
-               Skills in its header. The file `~/.baba/settings.json` is the truth, shared across sessions, projects and
+settings       The root's second place, `/settings`, one switch away from Skills in its header. The file `~/.baba/settings.json` is the truth, shared across sessions, projects and
                worktrees: the baba mirrors it with a watcher and writes through it, keeping keys it does not know,
                and the shell reads it for first paint. Mode, Neutral/Absolutely/Ocean presets + 2D OKLCH Dynamic
                theme pad (Wash moods & Surprise dice), Text size slider, Side (where the rail and each baba's
@@ -249,7 +254,7 @@ wake       Every request wakes the session runtime with a strength: agent comman
        └─ spec/                       its behavioral `story()` specs (also drives Edit Mode → Checks)
 
    ~/.baba/                           machine-local runtime state (keeps every project repo git-clean):
-   ├─ settings.json                   person's settings (the baba skill's `/settings`), and the front door's `port`
+   ├─ settings.json                   person's settings (the root's `/settings`), and the front door's `port`
    ├─ front.json · front.log          the running front door's endpoint, and its log
    ├─ names/<session-name>            the session each name is taken by
    ├─ ports/<port>                    the session each port was given to; never removed

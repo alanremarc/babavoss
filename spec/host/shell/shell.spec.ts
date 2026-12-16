@@ -1,9 +1,10 @@
 // The shell's baba: discovered babas listed at / and opened as tabs, tab facts/actions carried to /,
-// path prefixing, per-tab error isolation, `show` pointing, and row action patterns.
+// path prefixing, per-tab error isolation, `show` pointing, row action patterns, and the root's own places.
 import { setTimeout as sleep } from "node:timers/promises"
 import { describe, expect, it } from "bun:test"
 import { action, run, story, baba, view, type Ports, type Saved, type Update } from "../../../core/index.ts"
-import { addressed, arranged, EMPTY, patterned, shell, whole } from "../../../host/shell/src/shell.ts"
+import { addressed, arranged, EMPTY, patterned, PLACES, shell, whole } from "../../../host/shell/src/shell.ts"
+import { ROOT_PLACES } from "../../../host/shell/ui/shell/pointing.ts"
 import { own } from "../../../ui/tab.tsx"
 
 type Model = { title: string; n: number; busy?: boolean }
@@ -498,22 +499,6 @@ describe("a tab's address", () => {
     expect(story(shell({ counter, files: counter })).agent.sees("/")!.arrange).toMatchObject({ name: "arrange" })
   })
 
-  it("lists the host's own baba first whatever order is saved, and an arrange neither moves it nor saves it", async () => {
-    let stored = ["zeta", "baba", "files"]
-    const s = shell({ zeta: counter, files: counter, baba: counter }, { global: ["baba"], order: { saved: () => stored, save: (names) => (stored = names) } })
-    const { agent, person } = story(s)
-    const names = () => (agent.sees("/")!.babas as { name: string }[]).map((it) => it.name)
-
-    expect(names()).toEqual(["baba", "zeta", "files"])
-    expect(await person.call("/", "arrange", { order: "files baba zeta" })).toMatchObject({ outcome: "written" })
-    expect(names()).toEqual(["baba", "files", "zeta"])
-    expect(stored).toEqual(["files", "zeta"])
-    expect(await agent.call("/", "arrange", { order: "baba" })).toMatchObject({ outcome: "refused", reason: expect.stringContaining("name the babas") })
-    expect(arranged(["a", "baba", "b"], ["b", "baba"], new Set(["baba"]))).toEqual(["baba", "b", "a"])
-    // Beside it alone there is nothing to arrange.
-    expect(story(shell({ baba: counter, files: counter })).agent.sees("/")!.arrange).toBeUndefined()
-  })
-
   it("keeps an order's first mention and drops names that are not babas", () => {
     expect(arranged(["a", "b", "c", "g"], ["c", "x", "c", "a"], new Set(["b"]))).toEqual(["c", "a", "g", "b"])
   })
@@ -576,6 +561,88 @@ describe("a tab's address", () => {
     await agent.call("/", "open", { name: "counter" })
     expect(agent.sees("/")!.tabs).toMatchObject([{ at: "/files", skill: ".agents/skills/files/SKILL.md" }, { at: "/counter" }])
     expect((agent.sees("/")!.tabs as Record<string, unknown>[])[1]!.skill).toBeUndefined()
+  })
+})
+
+type Root = { mode: string }
+
+const set = action({
+  name: "set",
+  description: "set the mode",
+  subject: {},
+  inputs: { mode: "string" },
+  update: (m: Root, { mode }): Update<Root, never> => ({ model: { ...m, mode } }),
+})
+const rootPages = view([set], {
+  "/": () => ({ title: "Babavoss" }),
+  "/skills": () => ({ title: "Skills", skills: [{ at: "/skills/review" }] }),
+  "/skills/review": () => ({ at: "/skills/review", title: "Review" }),
+  "/settings": (m) => ({ title: "Settings", mode: m.mode, set: set.bind({}) }),
+})
+// The root skill's baba as the shell holds it: its routes are the root's own places.
+const babavoss = baba<Root, never, never>({
+  description: "the root skill",
+  init: () => ({ mode: "system" }),
+  update: (m, msg) => (msg.kind === "call" ? rootPages.update(m, msg) : { model: m }),
+  view: rootPages.view,
+  run: async () => {},
+  failed: () => undefined as never,
+})
+
+describe("the root's own places", () => {
+  it("are /skills and /settings, read and acted at by their paths, with no tab of their own", async () => {
+    const { agent, person } = story(shell({ babavoss, counter }))
+    const root = agent.sees("/")!
+
+    expect(root.places).toEqual([
+      { at: "/skills", title: "Skills", surface: "babavoss" },
+      { at: "/settings", title: "Settings", surface: "babavoss" },
+    ])
+    expect(root.tabs).toEqual([])
+    expect((root.babas as { name: string }[]).map((b) => b.name)).toEqual(["counter"])
+    expect(root.empty).toBeUndefined()
+    expect(addressed("/skills/review")).toEqual({ name: "babavoss", path: "/skills/review" })
+    expect(agent.sees("/skills")).toMatchObject({ title: "Skills", skills: [{ at: "/skills/review" }] })
+    expect(agent.sees("/skills/review")).toEqual({ at: "/skills/review", title: "Review" })
+    expect(await agent.call("/settings", "set", { mode: "dark" })).toMatchObject({ outcome: "written", view: { mode: "dark" } })
+    await person.call("/settings", "set", { mode: "light" })
+    expect(agent.sees("/settings")).toMatchObject({ mode: "light" })
+  })
+
+  it("are opened and closed by no one, and stay when every tab is closed", async () => {
+    const { agent, person } = story(shell({ babavoss, counter }))
+
+    expect(await agent.call("/", "open", { name: "babavoss" })).toMatchObject({ outcome: "refused" })
+    expect(await person.call("/", "close", { n: 0 })).toMatchObject({ outcome: "refused" })
+    await agent.call("/", "open", { name: "counter" })
+    await person.call("/", "close", { n: 1 })
+    expect(agent.sees("/")!.tabs).toEqual([])
+    expect(agent.sees("/settings")).toMatchObject({ mode: "system" })
+  })
+
+  it("are shown at their paths, as a tab's are", async () => {
+    const { agent, person } = story(shell({ babavoss }))
+
+    expect(await agent.call("/", "show", { at: "/skills/review" })).toMatchObject({ outcome: "written" })
+    expect(person.sees("/")!.pointed).toMatchObject({ at: "/skills/review" })
+    expect(await agent.call("/", "show", { at: "/settings" })).toMatchObject({ outcome: "written" })
+    expect(person.sees("/")!.pointed).toMatchObject({ at: "/settings" })
+  })
+
+  it("are the same places on the page as on the server", () => {
+    expect(PLACES.map((p) => p.at)).toEqual([...ROOT_PLACES])
+  })
+
+  it("are left out of an arrange, which orders the other babas alone", async () => {
+    let stored: string[] = []
+    const s = shell({ zeta: counter, files: counter, babavoss }, { order: { saved: () => stored, save: (names) => (stored = names) } })
+    const { agent, person } = story(s)
+
+    expect(await person.call("/", "arrange", { order: "files zeta" })).toMatchObject({ outcome: "written" })
+    expect(stored).toEqual(["files", "zeta"])
+    expect(await agent.call("/", "arrange", { order: "babavoss" })).toMatchObject({ outcome: "refused" })
+    // Beside the root alone there is nothing to arrange.
+    expect(story(shell({ babavoss, files: counter })).agent.sees("/")!.arrange).toBeUndefined()
   })
 })
 

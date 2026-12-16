@@ -1,8 +1,9 @@
-// The shell page: renders the rail on the side the person sets (every baba, open or not, the host's own, Baba, pinned
-// first: its settings are a page of it), hosts each open skill's baba inside a warm same-origin iframe,
-// multiplexes the single Shell SSE stream (targeted by baba when known) to iframes over postMessage, repaints when the
-// settings file changes, handles shell-level toasts, confirmations, Edit Mode (whose Promptware stage frames the baba
-// skill's own page at the edited tab's skill), and agent `show` pointing, and shows a calm waiting page when no tab is open.
+// The shell page, the root skill's baba as the person sees it: renders the rail on the side the person sets (the root
+// first, pinned, under the eyes, leading to its own places, /skills and /settings; then every baba, open or not), hosts
+// the root's places and each open skill's baba inside a warm same-origin iframe, multiplexes the single Shell SSE stream
+// (targeted by baba when known) to iframes over postMessage, repaints when the settings file changes, handles
+// shell-level toasts, confirmations, Edit Mode (whose Promptware stage frames the root's /skills at the edited tab's
+// skill), and agent `show` pointing, and shows a calm waiting page where no tab is shown.
 import { startTransition, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react"
 import type { Handle, View } from "../../../core/index.ts"
 import { isPerson } from "../../../core/session.ts"
@@ -25,7 +26,7 @@ import { named, type BabaEntry } from "./pages/home.ts"
 import { Desktop, factsOf, Foot } from "./pages/home.tsx"
 import { iconFor } from "./rail/icons.tsx"
 import { IframeTab, type ForwardedShortcut } from "./shell/iframe-tab.tsx"
-import { HOME, placeOf, type Pointed } from "./shell/pointing.ts"
+import { HOME, placeOf, ROOT, ROOT_PLACES, type Pointed } from "./shell/pointing.ts"
 import { cycled, markOf, standing, successor, type Mark } from "./rail/rail.ts"
 import { Rail, type RailItem } from "./rail/rail.tsx"
 import { addressOf } from "./pages/sessions.ts"
@@ -35,10 +36,13 @@ import { usePointing } from "./shell/use-pointing.ts"
 import { useSupervisor } from "./shell/use-supervisor.ts"
 
 type Row = { at: string; n: number; surface: string; title?: string; close?: Handle; broken?: string; skill?: string }
+/** One of the root's own places, as / names it: its path, the root skill's baba that serves it, and its icon. */
+type RootPlace = { at: string; surface: string; title: string; icon?: string }
 type RootView = {
   title: string
   agent?: string
   empty?: string
+  places?: RootPlace[]
   babas: BabaEntry[]
   tabs: Row[]
   pointed?: Pointed
@@ -48,45 +52,25 @@ type Tab = { row: Row; label: string; icon: ReactNode; mark?: Mark; why: string[
 
 /** How long the page gathers changes before it tells them: about a frame. */
 const FRAME_MS = 16
-/** The one skill the shell names, the host's own, which every project has: first on the rail, and Edit Mode's Promptware frames its page. */
-const OWN = "baba"
+/** The root skill, whose baba serves the root's own places: first on the rail, and Edit Mode's Promptware frames its /skills. */
+const OWN = "babavoss"
 
-/**
- * Edit Mode's Promptware stage over the baba skill's baba: opens its tab once, unshown, if it is not open, and says while
- * the frame loads as a tab does. Where the tab did not open (the refusal is toasted) or is closed later, the stage says
- * so and asks again on a click.
- */
-function FramedOwn({
-  opened,
-  open,
-  frame,
-}: {
-  opened: boolean
-  open: () => Promise<void>
-  frame: (onLoadingChange: (loading: boolean) => void) => ReactNode
-}) {
+/** Edit Mode's Promptware stage: the root's page in a frame, said loading while it loads, as a tab's is. */
+function Framed({ children }: { children: (onLoadingChange: (loading: boolean) => void) => ReactNode }) {
   const [loading, setLoading] = useState(true)
-  const [asked, setAsked] = useState(opened)
-  const ask = () => void open().then(() => setAsked(true))
-
-  useEffect(() => {
-    if (!opened) ask()
-  }, [])
-
-  if (!opened && asked) return <TabBroken title="The baba tab is not open" why="Promptware shows the baba skill's page." restart={ask} />
-  if (!opened) return <LoadingLine active />
 
   return (
     <>
       <LoadingLine active={loading} />
-      {frame(setLoading)}
+      {children(setLoading)}
     </>
   )
 }
 
 const parse = () => placeOf(location.pathname)
-const urlOf = (key: string, route = "/") =>
-  key === HOME ? "/" : key + (route === "/" ? "" : route)
+const urlOf = (key: string, route = "/") => (key === HOME ? "/" : key === ROOT ? route : key + (route === "/" ? "" : route))
+/** Where a place goes where it was never stood at: a tab at its own /, the root at its first place. */
+const startOf = (key: string) => (key === ROOT ? ROOT_PLACES[0] : "/")
 /** The shell's own page: home, which is no baba's tab. */
 const own = (key: string) => key === HOME
 
@@ -131,7 +115,7 @@ export function Shell() {
   const sessionName = others.rows?.find((row) => row.port === Number(location.port))?.name ?? ""
   const [health, setHealth] = useState<string>()
   const [at, setAt] = useState(parse)
-  const [routes, setRoutes] = useState<Record<string, string>>(() => (at.key.startsWith("/") ? { [at.key]: at.route } : {}))
+  const [routes, setRoutes] = useState<Record<string, string>>(() => (at.key !== HOME ? { [at.key]: at.route } : {}))
   const [listeners] = useState(() => new Set<() => void>())
   const [tabChangeListeners] = useState(() => new Set<(baba?: string) => void>())
   const [unread, setUnread] = useState<ReadonlySet<string>>(() => new Set())
@@ -219,7 +203,7 @@ export function Shell() {
       const next = parse()
 
       setAt(next)
-      if (next.key.startsWith("/")) setRoutes((r) => ({ ...r, [next.key]: next.route }))
+      if (next.key !== HOME) setRoutes((r) => ({ ...r, [next.key]: next.route }))
     }
 
     window.addEventListener("popstate", onPop)
@@ -236,7 +220,10 @@ export function Shell() {
     return [...rows].sort((a, b) => rank(a) - rank(b))
   }, [root?.babas, rows])
   const openSet = useMemo(() => new Set(rows.map((r) => r.at)), [rows])
-  const active = own(at.key) ? at.key : openSet.has(at.key) ? at.key : (ordered[0]?.at ?? HOME)
+  // The root's own places, served by the root skill's baba as a tab is by its baba, but opened and closed by no one.
+  const places = root?.places
+  const rootRow = useMemo<Row | undefined>(() => (places?.length ? { at: ROOT, n: 0, surface: OWN, title: named(OWN) } : undefined), [places?.length])
+  const active = own(at.key) ? at.key : at.key === ROOT && rootRow ? ROOT : openSet.has(at.key) ? at.key : (ordered[0]?.at ?? HOME)
   const activeRef = useRef(active)
 
   activeRef.current = active
@@ -258,13 +245,13 @@ export function Shell() {
   const clearOfferRef = useRef<() => void>(() => {})
   const go = useCallback(
     (key: string, route?: string) => {
-      const nextRoute = route ?? routes[key] ?? "/"
+      const nextRoute = route ?? routes[key] ?? startOf(key)
       const url = urlOf(key, nextRoute)
 
       if (location.pathname !== url) history.pushState(null, "", url)
       startTransition(() => {
         setAt({ key, route: nextRoute })
-        if (key.startsWith("/")) setRoutes((r) => ({ ...r, [key]: nextRoute }))
+        if (key !== HOME) setRoutes((r) => ({ ...r, [key]: nextRoute }))
         clearOfferRef.current()
       })
     },
@@ -326,7 +313,7 @@ export function Shell() {
 
           const tabKey = placeOf(event.path).key
 
-          if (!tabKey.startsWith("/")) return
+          if (tabKey === HOME) return
           if (tabKey !== activeRef.current) setUnread((cur) => new Set(cur).add(tabKey))
         },
         onHealth: (h) => setHealth(h.text),
@@ -474,8 +461,10 @@ export function Shell() {
     [bridgeAppearance, confirm, go, notify, openBaba]
   )
 
-  const babaMeta = useMemo(() => new Map((root?.babas ?? []).map((s) => [s.name, s])), [root?.babas])
-  const ownRow = rows.find((r) => r.surface === OWN)
+  const babaMeta = useMemo(
+    () => new Map<string, { icon?: string }>([...(places?.[0] ? [[OWN, places[0]] as const] : []), ...(root?.babas ?? []).map((s) => [s.name, s] as const)]),
+    [places, root?.babas]
+  )
   // Each icon is drawn once while it stays the same, so the rail's entries draw again only where what they show changed.
   const icons = useRef(new Map<string, { icon?: string; drawn: ReactNode }>())
   const iconOf = useCallback(
@@ -519,7 +508,7 @@ export function Shell() {
     }
   }, [known, rows])
 
-  const order = useMemo(() => ordered.map((r) => r.at), [ordered])
+  const order = useMemo(() => [...(rootRow ? [ROOT] : []), ...ordered.map((r) => r.at)], [ordered, rootRow])
   const shortcutHandlers = useMemo(
     () => ({
       next: () => {
@@ -569,8 +558,26 @@ export function Shell() {
     [go]
   )
 
+  const rootMarks = { broken: supervised[OWN]?.state === "broken" ? supervised[OWN].error : undefined, starting: supervised[OWN]?.state === "starting" }
+  // The root first, pinned, leading to its own places; it is opened and closed by no one.
+  const rootItem: RailItem[] = rootRow
+    ? [
+        {
+          id: ROOT,
+          label: rootRow.title!,
+          icon: iconOf(OWN),
+          pinned: true,
+          ...(markOf(rootMarks) && { mark: markOf(rootMarks) }),
+          why: standing(rootMarks),
+          unread: unread.has(ROOT),
+          editing: editingTabs.has(rootRow.n),
+          toggleEdit: () => toggleEdit(rootRow.n, ROOT),
+          reload: () => void restartBaba(OWN),
+        },
+      ]
+    : []
   // Every baba on the rail, in the order of /: an open one by its tab, one not open dimmed, opened by a click.
-  const railTabs: RailItem[] = (root?.babas ?? []).map((s) => {
+  const railTabs: RailItem[] = [...rootItem, ...(root?.babas ?? []).map((s): RailItem => {
     const t = tabs.find((tab) => tab.row.surface === s.name)
 
     if (!t) {
@@ -581,7 +588,6 @@ export function Shell() {
         label: named(s.name),
         icon: iconOf(s.name),
         unopened: true,
-        ...(s.name === OWN && { pinned: true }),
         ...(broken && { mark: "broken" as const, why: [s.broken!] }),
       }
     }
@@ -590,7 +596,6 @@ export function Shell() {
       id: t.row.at,
       label: t.label,
       icon: t.icon,
-      ...(t.row.surface === OWN && { pinned: true }),
       ...(t.mark && { mark: t.mark }),
       why: t.why,
       fresh: t.fresh,
@@ -600,7 +605,7 @@ export function Shell() {
       reload: () => void restartBaba(t.row.surface),
       ...(t.row.close && { close: () => void closeTab(t.row) }),
     }
-  })
+  })]
 
   const offered = offer ? placeOf(offer) : undefined
   const showLoadingLine = loadingTabs.has(active)
@@ -622,7 +627,7 @@ export function Shell() {
                 tabs={railTabs}
                 {...(root?.arrange && { reorder: (ids: string[]) => void arrange(ids) })}
                 active={active}
-                select={(key) => (openSet.has(key) ? go(key) : void openBaba(key.slice(1)))}
+                select={(key) => (key === ROOT || openSet.has(key) ? go(key) : void openBaba(key.slice(1)))}
               />
               <main className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
                 <LoadingLine active={showLoadingLine} />
@@ -638,7 +643,7 @@ export function Shell() {
                   {error && <RefusedAlert reason={error} dismiss={() => setError("")} />}
                   {offer && offered && (
                     <PointedAlert
-                      label={tabs.find((t) => t.row.at === offered.key)?.label ?? offered.key}
+                      label={offered.key === ROOT ? named(OWN) : (tabs.find((t) => t.row.at === offered.key)?.label ?? offered.key)}
                       route={offered.route}
                       go={() => go(offered.key, offered.route)}
                       dismiss={clearOffer}
@@ -648,9 +653,11 @@ export function Shell() {
                 <TabContent address={HOME} hidden={active !== HOME}>
                   <Desktop title={title} {...(root?.empty && { notice: root.empty })} foot={<Foot />} />
                 </TabContent>
-                {rows.map((row) => {
+                {[...(rootRow ? [rootRow] : []), ...rows].map((row) => {
                   const sup = supervised[row.surface]
                   const visible = active === row.at
+                  // The root's places are its baba's own paths: its address is the root's, which adds nothing to them.
+                  const address = row.at === ROOT ? "" : row.at
                   const editing = editingTabs.has(row.n)
                   const overrides = editOverrides[row.n]
                   const tabAppearance = overrides?.mode ? { ...bridgeAppearance, mode: overrides.mode } : bridgeAppearance
@@ -659,38 +666,32 @@ export function Shell() {
                       ? { ...conventions, ...(overrides.mode && { mode: overrides.mode }), ...(overrides.side && { side: overrides.side }) }
                       : conventions
                   const tabLabel = row.title ?? named(row.surface)
-                  // The baba skill's page at this tab's skill, on the same bridge as any tab's, at a route of its own.
-                  const framed = (
-                    <FramedOwn
-                      opened={ownRow !== undefined}
-                      open={() => openBaba(OWN, true)}
-                      frame={(onLoadingChange) =>
-                        ownRow && (
-                          <IframeTab
-                            address={ownRow.at}
-                            baba={OWN}
-                            route={framedRoutes[row.n] ?? `/skills/${row.surface}`}
-                            active={visible}
-                            editing={false}
-                            connected={connected === "up"}
-                            appearance={bridgeAppearance}
-                            conventions={conventions}
-                            status={supervised[OWN]}
-                            restartKey={restartKeys[OWN] ?? 0}
-                            subscribeChange={subscribeTabChange}
-                            onNavigate={(route) => setFramedRoutes((prev) => ({ ...prev, [row.n]: route }))}
-                            onNotify={notify}
-                            onConfirm={confirm}
-                            onOpen={openBaba}
-                            onGo={(target) => go(placeOf(target).key, placeOf(target).route)}
-                            onShortcut={handleForwardedShortcut}
-                            onRestart={() => void restartBaba(OWN)}
-                            onLoadingChange={onLoadingChange}
-                          />
-                        )
-                      }
-                    />
-                  )
+                  // The root's /skills at this tab's skill, on the same bridge as any tab's, at a route of its own.
+                  const framed = <Framed>
+                    {(onLoadingChange) => (
+                      <IframeTab
+                        address=""
+                        baba={OWN}
+                        route={framedRoutes[row.n] ?? `/skills/${row.surface}`}
+                        active={visible}
+                        editing={false}
+                        connected={connected === "up"}
+                        appearance={bridgeAppearance}
+                        conventions={conventions}
+                        status={supervised[OWN]}
+                        restartKey={restartKeys[OWN] ?? 0}
+                        subscribeChange={subscribeTabChange}
+                        onNavigate={(route) => setFramedRoutes((prev) => ({ ...prev, [row.n]: route }))}
+                        onNotify={notify}
+                        onConfirm={confirm}
+                        onOpen={openBaba}
+                        onGo={(target) => go(placeOf(target).key, placeOf(target).route)}
+                        onShortcut={handleForwardedShortcut}
+                        onRestart={() => void restartBaba(OWN)}
+                        onLoadingChange={onLoadingChange}
+                      />
+                    )}
+                  </Framed>
 
                   return (
                     <TabContent key={`${row.at} ${row.n}`} address={row.at} hidden={!visible}>
@@ -699,8 +700,8 @@ export function Shell() {
                           editing={editing}
                           baba={row.surface}
                           label={tabLabel}
-                          address={row.at}
-                          route={routes[row.at] ?? "/"}
+                          address={address}
+                          route={routes[row.at] ?? startOf(row.at)}
                           status={sup}
                           iframeEl={frameEls[row.n] ?? null}
                           inspectors={tabInspectors[row.n]}
@@ -722,9 +723,9 @@ export function Shell() {
                             <TabBroken why={row.broken} restart={() => void restartBaba(row.surface)} />
                           ) : (
                             <IframeTab
-                              address={row.at}
+                              address={address}
                               baba={row.surface}
-                              route={routes[row.at] ?? "/"}
+                              route={routes[row.at] ?? startOf(row.at)}
                               active={visible}
                               editing={editing}
                               connected={connected === "up"}

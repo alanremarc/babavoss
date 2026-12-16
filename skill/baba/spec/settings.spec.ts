@@ -42,7 +42,7 @@ describe("the person's settings", () => {
   test("the agent reads every one and sets one as the person can, written through the file", async () => {
     const { agent, world } = story(baba)
 
-    expect(agent.sees("/")!.how).toContain("/settings")
+    expect(agent.sees("/skills")!.how).toContain("/settings")
     expect(agent.sees("/settings")).toMatchObject({ mode: "system", theme: "neutral", motion: "system", scale: 1, side: "right" })
     expect(agent.offered("/settings")).toEqual(["set", "preview"])
 

@@ -1,7 +1,9 @@
-// The shell: the root baba of a session. Holds the babas discovered in skills, listed with the host's own, `baba`, first
-// always, then in the person's order (saved for the project, as arrange leaves it) and after those in the fixed order
-// (project first, then global, alphabetical within each), and their open tabs, one a baba, each at /NAME; prefixes tab view paths and notices under the tab's
-// address, isolates baba errors per tab, and offers open, open_path, close, show and arrange at /.
+// The shell: the root baba of a session, the root skill's (`babavoss`). Its own places, /skills and /settings, are its
+// skill's baba's routes, held as no tab: that baba is always there, opened and closed by no one. Holds the babas
+// discovered in skills, listed in the person's order (saved for the project, as arrange leaves it) and after those in
+// the fixed order (project first, then global, alphabetical within each), and their open tabs, one a baba, each at
+// /NAME; prefixes tab view paths and notices under the tab's address, isolates baba errors per tab, and offers open,
+// open_path, close, show and arrange at /.
 import { action, isPerson, revealed, baba, view, who, type AnyBaba, type Call, type Json, type Notice, type Baba, type Update, type View } from "../../../core/index.ts"
 import { offers, type Offer, type Offered } from "../../runtime/present/present.ts"
 import { OWN_SKILL } from "../../runtime/manifest.ts"
@@ -47,15 +49,29 @@ const KEPT_PATHS = 32
 const NAMED = /^\/([a-z][a-z0-9-]*)(\/.*)?$/
 const rest = (tail: string | undefined) => (tail && tail !== "/" ? tail.replace(/\/$/, "") : "/")
 
-/** The tab a path names by its baba's name, and the path within it; undefined for a path that names none. */
+/** The root's own places: routes of the root skill's baba, which stand at the same paths of the root. */
+export const PLACES = [
+  { at: "/skills", title: "Skills" },
+  { at: "/settings", title: "Settings" },
+] as const
+
+/** Whether a path is in one of the root's own places. */
+export const inPlace = (path: string) => PLACES.some((place) => path === place.at || path.startsWith(`${place.at}/`))
+
+/**
+ * The tab a path names by its baba's name, and the path within it; a path in the root's own places names the root
+ * skill's baba, at the same path; undefined for a path that names none.
+ */
 export const addressed = (path: string): { name: string; path: string } | undefined => {
+  if (inPlace(path)) return { name: OWN_SKILL, path: rest(path) }
+
   const m = NAMED.exec(path)
 
   return m ? { name: m[1]!, path: rest(m[2]) } : undefined
 }
 
-/** Where a tab stands: /NAME, its baba's name. */
-export const addressOf = (tab: { surface: string }) => `/${tab.surface}`
+/** Where a tab stands: /NAME, its baba's name; the root skill's baba stands at the root, its paths its own. */
+export const addressOf = (tab: { surface: string }) => (tab.surface === OWN_SKILL ? "" : `/${tab.surface}`)
 
 const isClosed = (c: unknown): c is Closed => {
   const x = c as Partial<Closed> | null
@@ -160,18 +176,12 @@ const timed = (before: ShellModel, after: ShellModel, when: number): ShellModel 
   }
 }
 
-/**
- * Baba names with the host's own first, whatever is saved, then those in `saved`, in its order, and the rest after: the
- * project's, then the `globals`, alphabetical within each.
- */
+/** Baba names with those in `saved` first, in its order, and the rest after: the project's, then the `globals`, alphabetical within each. */
 export function arranged(names: readonly string[], saved: readonly string[], globals: ReadonlySet<string>): string[] {
-  const own = names.includes(OWN_SKILL) ? [OWN_SKILL] : []
-  const first = saved.filter((name, i) => name !== OWN_SKILL && names.includes(name) && saved.indexOf(name) === i)
-  const rest = names
-    .filter((name) => name !== OWN_SKILL && !first.includes(name))
-    .sort((a, b) => Number(globals.has(a)) - Number(globals.has(b)) || a.localeCompare(b))
+  const first = saved.filter((name, i) => names.includes(name) && saved.indexOf(name) === i)
+  const rest = names.filter((name) => !first.includes(name)).sort((a, b) => Number(globals.has(a)) - Number(globals.has(b)) || a.localeCompare(b))
 
-  return [...own, ...first, ...rest]
+  return [...first, ...rest]
 }
 
 /** The session shell baba over discovered `babas`. */
@@ -189,6 +199,15 @@ export function shell(babas: Record<string, AnyBaba>, options: ShellOptions = {}
   }
 
   const tabAt = (model: ShellModel, place: { name: string }) => model.tabs.find((t) => t.surface === place.name)
+  // The babas a person or an agent opens: every one held but the root skill's, which is the shell's own.
+  const openable = () => [...held.keys(), ...unloaded.keys()].filter((name) => name !== OWN_SKILL)
+  const own = (tab: Tab) => tab.surface === OWN_SKILL
+  // The root skill's baba stands in the model as a tab no one opened, numbered 0, so its places are there from the first.
+  const withRoot = (model: ShellModel): ShellModel => {
+    const s = held.get(OWN_SKILL)
+
+    return !s || model.tabs.some(own) ? model : { ...model, tabs: [{ n: 0, surface: OWN_SKILL, model: s.init() }, ...model.tabs] }
+  }
   const saved = () => options.order?.saved() ?? []
   // The saved order first, then the rest in the fixed order: the project's first, then the person's own, alphabetical within each.
   const listed = (names: Iterable<string>) => arranged([...names], saved(), globals)
@@ -287,6 +306,8 @@ export function shell(babas: Record<string, AnyBaba>, options: ShellOptions = {}
     subject: { name: "string" },
     inputs: {},
     update(model: ShellModel, { name }, call): Update<ShellModel, ShellCommand> {
+      if (name === OWN_SKILL) return { refused: `${OWN_SKILL} is the shell itself, opened by no one: its places are /skills and /settings` }
+
       let s = held.get(name)
 
       if (!s && !unloaded.has(name) && lifecycle?.resolve) {
@@ -313,6 +334,9 @@ export function shell(babas: Record<string, AnyBaba>, options: ShellOptions = {}
     inputs: {},
     update(model: ShellModel, { n }, call): Update<ShellModel, ShellCommand> {
       const tab = model.tabs.find((t) => t.n === n)
+
+      if (tab && own(tab)) return { refused: `${OWN_SKILL} is the shell itself: its places are not closed` }
+
       const by = isPerson(call.actor) ? ("person" as const) : ("agent" as const)
       const title = tab && attempt(tab, (s) => s.view(tab.model, "/")?.title)?.ok
       const was: Closed | undefined = tab && { n, surface: tab.surface, by, ...(typeof title === "string" && { title }) }
@@ -330,7 +354,7 @@ export function shell(babas: Record<string, AnyBaba>, options: ShellOptions = {}
     update(model: ShellModel, { at }, call): Update<ShellModel, ShellCommand> {
       const place = addressed(at)
 
-      if (!place) return { refused: `${at} is not in a tab: show a tab's address, /NAME, or a path below it` }
+      if (!place) return { refused: `${at} is not in a tab: show a tab's address, /NAME, the root's /skills or /settings, or a path below one` }
 
       const tab = tabAt(model, place)
 
@@ -378,19 +402,18 @@ export function shell(babas: Record<string, AnyBaba>, options: ShellOptions = {}
 
   const arrange = action({
     name: "arrange",
-    description:
-      "set the order of the babas below baba, which stands first always, saved for the project: names, first to last, separated by spaces; those not named keep their order after them",
+    description: "set the order of the babas, saved for the project: names, first to last, separated by spaces; those not named keep their order after them",
     subject: {},
     inputs: { order: "string" },
     update(model: ShellModel, { order }): Update<ShellModel, ShellCommand> {
-      const known = [...held.keys(), ...unloaded.keys()].filter((name) => name !== OWN_SKILL)
-      const names = [...new Set(order.split(/[\s,]+/).filter((name) => name && name !== OWN_SKILL))]
+      const known = openable()
+      const names = [...new Set(order.split(/[\s,]+/).filter(Boolean))]
       const unknown = names.filter((name) => !known.includes(name))
 
       if (!names.length) return { refused: "name the babas in the order they go, first to last, as listed at /" }
       if (unknown.length) return { refused: `no baba ${unknown.join(", ")}: arrange names babas listed at /` }
       // Those not named keep their order after the named; a saved name not here now, as one uninstalled for a while, keeps its place last.
-      const gone = saved().filter((name) => name !== OWN_SKILL && !known.includes(name))
+      const gone = saved().filter((name) => !known.includes(name))
 
       options.order?.save([...names, ...listed(known).filter((name) => !names.includes(name)), ...gone])
 
@@ -402,13 +425,14 @@ export function shell(babas: Record<string, AnyBaba>, options: ShellOptions = {}
     "/": (model) => ({
       title,
       ...(agentName && { agent: agentName }),
-      ...(!held.size && !unloaded.size && { empty: EMPTY }),
-      babas: listed([...held.keys(), ...unloaded.keys()]).map((name) => {
+      ...(!openable().length && { empty: EMPTY }),
+      ...(held.has(OWN_SKILL) && { places: PLACES.map((place) => ({ ...place, surface: OWN_SKILL })) }),
+      babas: listed(openable()).map((name) => {
         const s = held.get(name)
 
         return s ? { name, description: s.description, open: open.bind({ name }) } : { name, broken: unloadable(name) }
       }),
-      tabs: model.tabs.map((tab) => ({
+      tabs: model.tabs.filter((tab) => !own(tab)).map((tab) => ({
         at: addressOf(tab),
         n: tab.n,
         surface: tab.surface,
@@ -417,7 +441,7 @@ export function shell(babas: Record<string, AnyBaba>, options: ShellOptions = {}
         close: close.bind({ n: tab.n }),
       })),
       ...(model.tabs.length > 0 && { show: show.bind({}) }),
-      ...([...held.keys(), ...unloaded.keys()].filter((name) => name !== OWN_SKILL).length > 1 && { arrange: arrange.bind({}) }),
+      ...(openable().length > 1 && { arrange: arrange.bind({}) }),
       ...(lifecycle?.mount && { open_path: openPathAction.bind({}) }),
       ...(model.pointed && { pointed: model.pointed }),
     }),
@@ -457,14 +481,17 @@ export function shell(babas: Record<string, AnyBaba>, options: ShellOptions = {}
     const { show: _, ...rest } = all
     const rows = home.tabs as ({ at: string; n: number; surface: string } & Record<string, Json>)[]
     const tabs = rows.map((row) => ({ ...row, ...said(model.tabs.find((t) => t.n === row.n)!, actor) }))
-    const babasList = person
-      ? (home.babas as View[]).map((row) => {
-          const icon = typeof row.name === "string" ? held.get(row.name)?.icon : undefined
+    const iconed = (rows: View[], name: (row: View) => unknown) =>
+      rows.map((row) => {
+        const named = name(row)
+        const icon = typeof named === "string" ? held.get(named)?.icon : undefined
 
-          return icon ? { ...row, icon } : row
-        })
-      : home.babas
-    const root = { title: rootTitle, ...(person ? rest : all), babas: babasList, tabs }
+        return icon ? { ...row, icon } : row
+      })
+    const babasList = person ? iconed(home.babas as View[], (row) => row.name) : home.babas
+    // The person's page draws the root's own places under the root skill's icon.
+    const places = person && Array.isArray(home.places) ? { places: iconed(home.places as View[], (row) => row.surface) } : {}
+    const root = { title: rootTitle, ...(person ? rest : all), babas: babasList, tabs, ...places }
 
     return person ? revealed(root) : root
   }
@@ -531,7 +558,7 @@ export function shell(babas: Record<string, AnyBaba>, options: ShellOptions = {}
 
     return {
       text,
-      at: typeof at === "string" && at.startsWith("/") && at !== "/" ? address + at : address,
+      at: typeof at === "string" && at.startsWith("/") && at !== "/" ? address + at : address || PLACES[0].at,
       from: tab.surface,
       ...(highlight === true && { highlight: true as const }),
     }
@@ -560,7 +587,7 @@ export function shell(babas: Record<string, AnyBaba>, options: ShellOptions = {}
 
   return baba<ShellModel, ShellEvent, ShellCommand>({
     description: "The session's babas, each opened as a tab",
-    init: () => ({ tabs: [], next: 1 }),
+    init: () => withRoot({ tabs: [], next: 1 }),
     restore(saved): ShellModel {
       const kept = saved as
         | { tabs?: { n: number; surface?: string; model: unknown; opened?: unknown; by?: unknown }[]; next?: number; closed?: unknown }
@@ -597,7 +624,7 @@ export function shell(babas: Record<string, AnyBaba>, options: ShellOptions = {}
           return [{ n: t.n, surface: name, model: t.model, broken, ...opened(t) }]
         }
       })
-      return {
+      return withRoot({
         next: kept.next,
         ...(Array.isArray(kept.closed) && {
           closed: kept.closed
@@ -606,7 +633,7 @@ export function shell(babas: Record<string, AnyBaba>, options: ShellOptions = {}
             .map(({ title, ...c }) => ({ ...c, ...(typeof title === "string" && { title }) })),
         }),
         tabs,
-      }
+      })
     },
     start(model) {
       return model.tabs.flatMap((t) => (attempt(t, (s) => s.start?.(t.model) ?? [])?.ok ?? []).map((command: unknown) => ({ n: t.n, surface: t.surface, command })))

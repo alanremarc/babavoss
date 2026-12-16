@@ -1,5 +1,5 @@
 // Shell-owned per-tab Edit Mode workbench: wraps any live baba iframe in place (zero remount, zero state loss).
-// Left island: preview toolbar (UI or Promptware, the skill's text its agent reads: the baba skill's own page at this
+// Left island: preview toolbar (UI or Promptware, the skill's text its agent reads: the root's /skills at this
 // skill; X-Ray, picker, viewport presets, sidebar side, color mode, zoom) over the live iframe.
 // Right island: two-tab inspector — Overview (DOM `data-baba-layout` X-Ray, mounted `useInspector()` ports, live route
 // map, live handles & facts) and Checks (live `story()` narrative and scenario tree).
@@ -118,7 +118,7 @@ export function EditModeShell({
   onExitEdit: () => void
   onReload?: () => void
   onOverridesChange?: (overrides: PreviewOverrides) => void
-  /** What the Promptware stage shows: the baba skill's page at this tab's skill. */
+  /** What the Promptware stage shows: the root's /skills at this tab's skill. */
   framed: ReactNode
   children: ReactNode
 }) {

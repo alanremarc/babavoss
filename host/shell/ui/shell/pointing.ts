@@ -1,10 +1,14 @@
 // Where the page stands, and what it does when the agent points the person to a place. The URL is the baba path:
-// / home, a tab's address, /NAME, then the place within it. Pointing goes there at once,
+// / home, the root's own places, /skills and /settings, as they are, and a tab's address, /NAME, then the place within it. Pointing goes there at once,
 // unless the person is in the middle of something: they are writing in a field, or acted on the page within QUIET_MS.
 // Then the page offers the place instead, to click to go, until they go, dismiss it, or the agent points again.
 
 /** Home's key: the page at /, where no tab is shown. */
 export const HOME = "home"
+/** The root's key: its own places, the root skill's baba's routes, whose paths are the page's. */
+export const ROOT = "root"
+/** The root's own places, as the shell names them at /. */
+export const ROOT_PLACES = ["/skills", "/settings"] as const
 
 /** A place on the page: the tab's key, its address, or HOME, and the route within it. */
 export type Place = { key: string; route: string }
@@ -14,9 +18,12 @@ export type Pointed = { at: string; n: number }
 /** How long after the person's last click, key or scroll the page holds a pointing back as an offer. */
 export const QUIET_MS = 3000
 
-/** The place a path names: a tab's address is /NAME, its baba's name; a path that is no open tab's is home's. */
+/** The place a path names: one of the root's own places, or a tab's, /NAME, its baba's name; any other is home's. */
 export function placeOf(path: string): Place {
   const clean = path.replace(/\/$/, "") || "/"
+
+  if (ROOT_PLACES.some((at) => clean === at || clean.startsWith(`${at}/`))) return { key: ROOT, route: clean }
+
   const tab = /^(\/[a-z][a-z0-9-]*)(\/.*)?$/.exec(clean)
 
   if (tab) return { key: tab[1]!, route: tab[2] || "/" }

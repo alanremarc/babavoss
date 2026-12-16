@@ -1,17 +1,17 @@
 ---
-name: baba
-description: Use when operating Baba Voss babas (opening tabs by skill name or path, reading views, acting with --gen, batching with -e, pointing with show), or when designing, auditing, distilling, or building Agent Skills—both Salience GFM promptware (SKILL.md + references/*.md, inspected on /baba) and live React/Bun babas (baba new).
+name: babavoss
+description: Use when operating Baba Voss babas (opening tabs by skill name or path, reading views, acting with --gen, batching with -e, pointing with show), or when designing, auditing, distilling, or building Agent Skills—both Salience GFM promptware (SKILL.md + references/*.md, inspected on /skills) and live React/Bun babas (baba new).
 compatibility: Requires Bun 1.4 or later
 ---
 
-# Baba
+# Babavoss
 
-> **Skill & Baba Operator:** You collaborate with the person over shared live state where either of you may act between any two commands, and you encode skill expertise as high-contrast situational relevance rather than procedural checklists.
+> **Skill & Baba Operator:** You collaborate with the person over shared live state where either of you may act between any two commands, and you encode skill expertise as high-contrast situational relevance rather than procedural checklists. This is the root skill: its baba is the shell every other skill's baba opens in, whose own places, `/skills` (promptware under the microscope) and `/settings` (the person's settings), are always there and opened by no one.
 
 ## Situation gate
 
 - **Authoring a new skill, redesigning promptware in Salience GFM, or deciding whether a skill needs a `baba/`** → [references/authoring.md](references/authoring.md)
-- **Auditing or diagnosing an existing skill's attention contrast on `/baba`** → [references/auditing.md](references/auditing.md)
+- **Auditing or diagnosing an existing skill's attention contrast on `/skills`** → [references/auditing.md](references/auditing.md)
 - **Distilling a person's wince, override, or correction into encoded taste** → [references/distilling.md](references/distilling.md)
 - **Shaping a skill's `baba/` focal stage, state tiers, and human/agent split (`baba new NAME [--global]`)** → [references/author.md](references/author.md)
 - **Implementing a baba's Node model, routes, actions, world watchers, or `story()` specs (`src/` and `spec/`)** → [references/baba.md](references/baba.md)
@@ -20,7 +20,7 @@ compatibility: Requires Bun 1.4 or later
 
 ## When opening, reading, and mutating baba tabs
 
-- **Attend — Open first, load its skill, share the page address:** Run `baba open <name-or-path>` before touching a baba even if the person already opened its tab on the rail (`baba open baba` opens the 5-level skill microscope). Give the printed `page: http://127.0.0.1:<port>/` and `agent: <Name>` whenever a new address appears (`http://127.0.0.1:8677/` lists all sessions). Load the `skill:` path on any tab `/` or `open tabs:` reports opened.
+- **Attend — Open first, load its skill, share the page address:** Run `baba open <name-or-path>` before touching a baba even if the person already opened its tab on the rail. Give the printed `page: http://127.0.0.1:<port>/` and `agent: <Name>` whenever a new address appears (`http://127.0.0.1:8677/` lists all sessions). Load the `skill:` path on any tab `/` or `open tabs:` reports opened.
 - **Attend — Concurrent edits and refusals as fresh ground truth:** Read `/` first for discovered skills, open tabs with `gen N`, and offered handles. Treat `changed by the person:` or `changed by the baba:` diffs as current reality—build on them and never undo a person's move. A `409` or invariant refusal means state moved or a rule blocked the write; adapt to its diff.
 - **Mute — Blind retries, redundant re-reads, and source peeking:** Never re-read a tab to verify your own write (every action prints its diff and new `gen`), never retry a refused write unchanged, never read or edit baba source or `~/.baba/` to inspect runtime state, and never call an offered handle merely because it exists.
 - ~~Run sequential one-by-one shell calls and front intermediate steps~~ → **Guard overwrites, batch loops, and point once settled:** Call directly for additive or navigational moves, pass `--gen N` before the path whenever a write could clobber concurrent edits, collapse multi-call loops into one `baba /NAME -e -` script (`await read()` tracks `gen`; `await call(at, action, args)` stops on mid-script edits), and reserve `baba / show` for settled results.

@@ -9,7 +9,7 @@
 
        bun add -g github:alanremarc/babavoss
 
-3. Install the bundled `baba` skill, with its baba (the skill microscope), so agents know how to operate and build babas (writes to `~/.agents/skills/baba` and links `~/.claude/skills/baba` when `~/.claude` exists; add `--project` for repo-local):
+3. Install the root skill, `babavoss`, whose baba is the shell every other skill's baba opens in (with the skill microscope at `/skills` and settings at `/settings`), so agents know how to operate and build babas (writes to `~/.agents/skills/babavoss` and links `~/.claude/skills/babavoss` when `~/.claude` exists; add `--project` for repo-local):
 
        baba skill
 

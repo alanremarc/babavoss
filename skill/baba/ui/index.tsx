@@ -1,4 +1,4 @@
-// Baba's page, the shell's default baba: its two top places, Skills at / and Settings at /settings (settings.tsx), one
+// The root skill's page, the shell's own places: Skills at /skills and Settings at /settings (settings.tsx), one
 // switch apart in the header, and below Skills a microscope over skill promptware.
 // One Frame.Sheet whose route is the magnification — workspace, skill, framing, primitive, source — and each
 // level draws one grain and nothing finer, so the least possible shows until it is asked for. The header says where the
@@ -53,7 +53,7 @@ type SkillZoomed = Exclude<Zoom, { kind: "workspace" }>
 type Facts = Record<string, string | number>
 
 const DIM_PREF = "salience.dimMechanics"
-const ROOT_STEP: Step = { level: 1, route: "/", label: "Skills" }
+const ROOT_STEP: Step = { level: 1, route: "/skills", label: "Skills" }
 const NOWHERE: ReadonlySet<string> = new Set()
 const KIND_TITLE = { attend: "Attend cue", mute: "Mute cue", leap: "Leap", taste: "Taste axis" } as const
 
@@ -184,7 +184,7 @@ function Stage({
     (control, value) => {
       if (control === "dim-mechanics") setDim(Boolean(value))
       else if (control === "zoom-out" && up) navigate(up)
-      else if (control === "rescan") void call("/", "scan", {})
+      else if (control === "rescan") void call("/skills", "scan", {})
     },
   )
 
@@ -236,8 +236,8 @@ const Gone = ({ what }: { what: string }) => (
 )
 
 function WorkspaceZoom({ previous, remembered }: { previous?: string; remembered: readonly Zoom[] }) {
-  const { view: root, error } = useLive<SalienceRootView>("/")
-  const scan = useHandle("scan")
+  const { view: root, error } = useLive<SalienceRootView>("/skills")
+  const scan = useHandle("scan", { path: "/skills" })
   const cameFrom = useMemo(() => {
     const before = previous === undefined ? undefined : parseZoom(previous)
 

@@ -8,24 +8,24 @@ import { useTab } from "babavoss/ui"
 import type { GateKind, SourceAnchor } from "../src/baba.ts"
 import { paths, type Section } from "../src/zoom.ts"
 
-/** The baba's two top places, Skills at `/` and Settings at `/settings`: one switch, in the same spot on both headers. */
+/** The root's two places, Skills at `/skills` and Settings at `/settings`: one switch, in the same spot on both headers. */
 export function Places({ meta, note }: { meta?: ReactNode; note?: ReactNode }) {
   const { route, navigate } = useTab()
-  const at = route === "/settings" ? "/settings" : "/"
+  const at = route === "/settings" ? "/settings" : "/skills"
 
   return (
     <>
       <Header.Segments
-        label="Baba"
+        label="Babavoss"
         options={[
-          { id: "/", label: "Skills" },
+          { id: "/skills", label: "Skills" },
           { id: "/settings", label: "Settings" },
         ]}
         value={at}
         set={(to) => to !== at && navigate(to)}
       />
       <Header.Title meta={meta} note={note}>
-        <span className="sr-only">{at === "/" ? "Skills" : "Settings"}</span>
+        <span className="sr-only">{at === "/skills" ? "Skills" : "Settings"}</span>
       </Header.Title>
     </>
   )

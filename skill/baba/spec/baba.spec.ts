@@ -280,7 +280,7 @@ describe("salience baba", () => {
     })
 
     // Mapped disk skill sorts before unmapped prose skill, with zero upsert calls.
-    const root = agent.sees("/") as unknown as SalienceRootView
+    const root = agent.sees("/skills") as unknown as SalienceRootView
 
     expect(root.project).toBe("babavoss")
     expect(root.skills.map((s) => [s.slug, s.mapped, s.draft, s.status, s.budget.salienceShare])).toEqual([
@@ -362,7 +362,7 @@ describe("salience baba", () => {
       ],
     })
 
-    const refused = await agent.call("/", "upsert", { spec: cleanDraftSpec({ slug: "files" }) })
+    const refused = await agent.call("/skills", "upsert", { spec: cleanDraftSpec({ slug: "files" }) })
 
     expect(refused).toMatchObject({ outcome: "refused" })
     if (refused.outcome === "refused") {
@@ -372,7 +372,7 @@ describe("salience baba", () => {
 
     // Unbound draft (no disk files) is allowed via upsert and marked draft: true.
     expect(
-      await agent.call("/", "upsert", {
+      await agent.call("/skills", "upsert", {
         spec: JSON.stringify({
           slug: "canvas-draft",
           thesis: "Lay out systems spatially.",
@@ -402,7 +402,7 @@ describe("salience baba", () => {
     expect(await person.call("/skills/canvas-draft", "wince", { slug: "canvas-draft", text: "Overlapping badges" })).toMatchObject({ outcome: "written" })
 
     expect(
-      await agent.call("/", "upsert", {
+      await agent.call("/skills", "upsert", {
         spec: JSON.stringify({
           slug: "canvas-draft",
           path: ".local/skills/canvas-draft",
@@ -433,7 +433,7 @@ describe("salience baba", () => {
     expect(afterDisk.thesis).toBe("Parsed from disk.")
     expect(afterDisk.framings[0]?.flagged).toBe(true)
     expect(afterDisk.winces).toHaveLength(1)
-    expect(await agent.call("/", "upsert", { spec: cleanDraftSpec({ slug: "canvas-draft" }) })).toMatchObject({ outcome: "refused" })
+    expect(await agent.call("/skills", "upsert", { spec: cleanDraftSpec({ slug: "canvas-draft" }) })).toMatchObject({ outcome: "refused" })
   })
 
   test("computes all 7 deterministic diagnostics directly from parsed Salience GFM", async () => {
@@ -542,7 +542,7 @@ describe("salience baba", () => {
   test("human flag toggle and wince -> resolve_wince -> reopen distillation loop update status", async () => {
     const { agent, person } = story(salience)
 
-    expect(await agent.call("/", "upsert", { spec: cleanDraftSpec() })).toMatchObject({ outcome: "written" })
+    expect(await agent.call("/skills", "upsert", { spec: cleanDraftSpec() })).toMatchObject({ outcome: "written" })
     expect((agent.sees("/skills/promptware") as unknown as SkillDetailView).status).toBe("ok")
 
     // Flagging a leap flips status to warn; unflagging returns ok.
@@ -558,10 +558,10 @@ describe("salience baba", () => {
     expect((agent.sees("/skills/promptware") as unknown as SkillDetailView).status).toBe("ok")
 
     // Log a wince via root log_wince (and on a brand-new placeholder slug), then resolve & reopen.
-    expect(await person.call("/", "log_wince", { slug: "promptware", text: "Agent rewrote whole file instead of editing", context: "small fix" })).toMatchObject(
+    expect(await person.call("/skills", "log_wince", { slug: "promptware", text: "Agent rewrote whole file instead of editing", context: "small fix" })).toMatchObject(
       { outcome: "written" },
     )
-    expect(await person.call("/", "log_wince", { slug: "new-draft", text: "Placeholder wince" })).toMatchObject({ outcome: "written" })
+    expect(await person.call("/skills", "log_wince", { slug: "new-draft", text: "Placeholder wince" })).toMatchObject({ outcome: "written" })
 
     const withWince = agent.sees("/skills/promptware") as unknown as SkillDetailView
 
@@ -588,7 +588,7 @@ describe("salience baba", () => {
   test("scan triggers workspace scan command and remove deletes a skill cleanly", async () => {
     const { agent, world } = story(salience)
 
-    expect(await agent.call("/", "scan", {})).toMatchObject({ outcome: "written" })
+    expect(await agent.call("/skills", "scan", {})).toMatchObject({ outcome: "written" })
     expect(world.commands().some(isScan)).toBe(true)
 
     await world.settle(isScan, {
@@ -605,10 +605,10 @@ describe("salience baba", () => {
   test("refuses malformed JSON, invalid slugs, bad enum values, and unknown ids crisply", async () => {
     const { agent, person } = story(salience)
 
-    expect(await agent.call("/", "upsert", { spec: "{not-json" })).toMatchObject({ outcome: "refused" })
-    expect(await agent.call("/", "upsert", { spec: JSON.stringify({ slug: "Bad_Slug!" }) })).toMatchObject({ outcome: "refused" })
+    expect(await agent.call("/skills", "upsert", { spec: "{not-json" })).toMatchObject({ outcome: "refused" })
+    expect(await agent.call("/skills", "upsert", { spec: JSON.stringify({ slug: "Bad_Slug!" }) })).toMatchObject({ outcome: "refused" })
     expect(
-      await agent.call("/", "upsert", {
+      await agent.call("/skills", "upsert", {
         spec: JSON.stringify({
           slug: "valid",
           framings: [{ name: "F", gate: "bogus" }],
@@ -616,7 +616,7 @@ describe("salience baba", () => {
       }),
     ).toMatchObject({ outcome: "refused" })
     expect(
-      await agent.call("/", "upsert", {
+      await agent.call("/skills", "upsert", {
         spec: JSON.stringify({
           slug: "valid",
           cues: [{ kind: "ignore", signal: "x" }],
@@ -624,14 +624,14 @@ describe("salience baba", () => {
       }),
     ).toMatchObject({ outcome: "refused" })
 
-    expect(await agent.call("/", "upsert", { spec: cleanDraftSpec() })).toMatchObject({ outcome: "written" })
+    expect(await agent.call("/skills", "upsert", { spec: cleanDraftSpec() })).toMatchObject({ outcome: "written" })
 
     expect(await person.call("/skills/promptware", "flag", { slug: "promptware", section: "framing", id: "missing-id" })).toMatchObject({
       outcome: "refused",
     })
     expect(await person.call("/skills/promptware", "resolve_wince", { slug: "promptware", id: 99 })).toMatchObject({ outcome: "refused" })
     expect(await person.call("/skills/promptware", "wince", { slug: "promptware", text: "   " })).toMatchObject({ outcome: "refused" })
-    expect(await person.call("/", "log_wince", { slug: "Invalid Slug", text: "x" })).toMatchObject({ outcome: "refused" })
+    expect(await person.call("/skills", "log_wince", { slug: "Invalid Slug", text: "x" })).toMatchObject({ outcome: "refused" })
   })
 })
 
@@ -651,7 +651,7 @@ describe("disk discovery", () => {
       writeFileSync(join(dir, "skills", "canvas", "references", "b.md"), "# B\nline 2\n")
       writeFileSync(join(dir, "skills", "canvas", "references", "a.md"), "# A\n")
       symlinkSync(join(dir, "skills", "canvas"), join(dir, ".agents", "skills", "canvas"))
-      writeFileSync(join(dir, "skill", "SKILL.md"), "---\nname: baba\n---\n# Baba\n")
+      writeFileSync(join(dir, "skill", "SKILL.md"), "---\nname: babavoss\n---\n# Babavoss\n")
 
       expect(parseFrontmatter("---\nname: canvas\ndescription: 'Spatial boards.'\n---\nbody")).toEqual({
         name: "canvas",
@@ -662,7 +662,7 @@ describe("disk discovery", () => {
 
       expect(found.map((s) => [s.slug, s.title, s.path])).toEqual([
         ["canvas", "Canvas Board", ".agents/skills/canvas"],
-        ["baba", "Baba", "skill"],
+        ["babavoss", "Babavoss", "skill"],
       ])
       expect(found[0]!.files.map((f) => [f.file, f.lines])).toEqual([
         ["SKILL.md", 9],
@@ -674,13 +674,13 @@ describe("disk discovery", () => {
     }
   })
 
-  test("a project with no baba skill of its own is shown the package's, so the baba's own text is never missing", () => {
+  test("a project with no root skill of its own is shown the package's, so the root's own text is never missing", () => {
     const dir = mkdtempSync(join(tmpdir(), "salience-bare-"))
 
     try {
       const found = scanWorkspaceSkills(dir)
 
-      expect(found.map((s) => s.slug)).toEqual(["baba"])
+      expect(found.map((s) => s.slug)).toEqual(["babavoss"])
       expect(found[0]!.path).toMatch(/skill$/)
       expect(found[0]!.files.map((f) => f.file)).toContain("SKILL.md")
     } finally {
@@ -723,7 +723,7 @@ describe("zoom ladder", () => {
 
   test("the workspace line names a skill's standing posture and its gates, and nothing deeper", async () => {
     const { agent } = await synced()
-    const root = agent.sees("/") as unknown as SalienceRootView
+    const root = agent.sees("/skills") as unknown as SalienceRootView
 
     expect(root.skills.map((s) => [s.slug, s.posture, s.gates])).toEqual([["blast", "Change Mapper", ["always", "reference"]]])
   })
@@ -857,7 +857,7 @@ describe("zoom ladder", () => {
 
   test("a route parses to one lens and back, and a file has one segment for a key", () => {
     const lenses: [string, Zoom][] = [
-      ["/", { kind: "workspace", level: 1 }],
+      ["/skills", { kind: "workspace", level: 1 }],
       ["/skills/blast", { kind: "skill", level: 2, slug: "blast" }],
       ["/skills/blast/framings/change-mapper", { kind: "framing", level: 3, slug: "blast", framing: "change-mapper" }],
       ["/skills/blast/rethink", { kind: "rethink", level: 3, slug: "blast" }],
@@ -873,7 +873,7 @@ describe("zoom ladder", () => {
       expect(pathOf(zoom)).toBe(route)
     }
 
-    const shapeless = ["/nope", "/skills", "/skills/blast/framings", "/skills/blast/rethink/x", "/skills/blast/source/SKILL/0", "/skills/blast/source/a/1/2"]
+    const shapeless = ["/nope", "/skills/blast/framings", "/skills/blast/rethink/x", "/skills/blast/source/SKILL/0", "/skills/blast/source/a/1/2"]
 
     for (const route of shapeless) {
       expect(parseZoom(route)).toBeUndefined()
@@ -891,20 +891,20 @@ describe("zoom ladder", () => {
     const kinds = (route: string) => trailOf(parseZoom(route)!, skill).map(pathOf)
 
     expect(kinds("/skills/blast/source/SKILL/8")).toEqual([
-      "/",
+      "/skills",
       "/skills/blast",
       "/skills/blast/framings/change-mapper",
       "/skills/blast/leaps/read-down-the-reach-map",
       "/skills/blast/source/SKILL/8",
     ])
-    expect(kinds("/skills/blast/source/SKILL/13")).toEqual(["/", "/skills/blast", "/skills/blast/source/SKILL/13"])
+    expect(kinds("/skills/blast/source/SKILL/13")).toEqual(["/skills", "/skills/blast", "/skills/blast/source/SKILL/13"])
     expect(kinds("/skills/blast/cues/breaking-exports")).toEqual([
-      "/",
+      "/skills",
       "/skills/blast",
       "/skills/blast/framings/review-walkthrough",
       "/skills/blast/cues/breaking-exports",
     ])
-    expect(kinds("/skills/blast/rethink")).toEqual(["/", "/skills/blast", "/skills/blast/rethink"])
+    expect(kinds("/skills/blast/rethink")).toEqual(["/skills", "/skills/blast", "/skills/blast/rethink"])
   })
 
   test("snapLevel picks exact reachable levels and snaps across missing middle slots in drag direction", () => {

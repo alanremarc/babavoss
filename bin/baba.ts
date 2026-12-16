@@ -1,6 +1,6 @@
 #!/usr/bin/env bun
 // baba, the evergreen CLI & shell host: opens a skill's baba by name, or any baba by path, in the active chat session,
-// scaffolds new UI-capable skills (`baba new`), installs the bundled baba skill's text (`baba skill`) and
+// scaffolds new UI-capable skills (`baba new`), installs the root skill's text, babavoss (`baba skill`) and
 // remote/local skills (`baba add`), starts the session shell, and operates the session board, its own or any baba by address.
 // A board command, the one an agent runs most, loads only the board's client: the rest is imported by the command that runs it.
 import { cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs"
@@ -26,7 +26,7 @@ const ROOT = join(PACKAGE_ROOT, "host/shell/scripts/open.ts")
 const FRONT = join(PACKAGE_ROOT, "host/shell/scripts/front.ts")
 const BUNDLED_SKILL = join(PACKAGE_ROOT, "skill")
 const manifest = () => import("../host/runtime/manifest.ts")
-const SKILL_NAME = "baba"
+const SKILL_NAME = "babavoss"
 const BY_HAND = "by-hand"
 
 const isExplicitPath = (raw: string): boolean =>
@@ -86,10 +86,11 @@ async function create(args: string[]) {
 }
 
 /**
- * Skills `baba skill` installed before that it installs no more, each told by its SKILL.md's name: tribe, this skill's
- * former name. Another skill in that place, somebody's own, is kept.
+ * Skills `baba skill` installed before that it installs no more, each told by its SKILL.md's name and its own words:
+ * baba and tribe, this skill's former names. Another skill in that place, somebody's own, is kept.
  */
 const FORMER_SKILLS = [
+  { name: "baba", ours: /Baba Voss/ },
   { name: "tribe", ours: /^name: tribe$/m },
 ]
 
@@ -139,7 +140,7 @@ async function installBundledSkill(args: string[]) {
     else refuse(`unknown option for baba skill: ${arg}\nusage: baba skill [--project] [--claude]`)
   }
   if (!existsSync(join(BUNDLED_SKILL, "SKILL.md"))) {
-    throw new Error(`bundled baba skill not found at ${BUNDLED_SKILL}`)
+    throw new Error(`the root skill, babavoss, not found at ${BUNDLED_SKILL}`)
   }
 
   const { findProject } = await manifest()
@@ -157,7 +158,7 @@ async function installBundledSkill(args: string[]) {
 
   if (wantClaude || existsSync(claudeRoot)) installed.push(linkOrCopy(babaDest, claudeSkills, SKILL_NAME))
 
-  console.log(`installed the baba skill:\n${installed.map((p) => `  ${p}`).join("\n")}`)
+  console.log(`installed the root skill, babavoss:\n${installed.map((p) => `  ${p}`).join("\n")}`)
   if (removed.length) console.log(`removed former skills:\n${removed.map((p) => `  ${p}`).join("\n")}`)
 }
 
@@ -362,6 +363,7 @@ try {
     const [target] = args
 
     if (!target || args.length > 1) throw new Refusal("usage: baba open <name-or-path> [--session ID]")
+    if (target === SKILL_NAME) throw new Refusal(`${SKILL_NAME} is the shell itself, opened by no one: its places are baba /skills and baba /settings`)
 
     const activeSession = resolveStartSession(explicitSession)
     const sessionFlags = ["--session", activeSession]

@@ -1,4 +1,4 @@
-// Baba, the shell's default baba and the baba skill's, with Settings at /settings, and at Skills its microscope: cognitive
+// The root skill's baba (babavoss), serving the shell's own places: Settings at /settings, and at /skills its microscope: cognitive
 // X-ray of what an Agent Skill makes salient — situational framings and gates, foreground cues vs wince detectors, leaps
 // in judgement, taste sacrifice pairs, diagnostics, and wince capture.
 // Read at five magnifications, each its own route: the workspace, a skill, a framing, one primitive, its source line.
@@ -1209,7 +1209,9 @@ const primitiveView = (m: Model, slug: string | undefined, section: Section, id:
 
 const pages = view<Model, Command>([upsert, scan, logWince, flag, wince, resolveWince, remove, set, preview], {
   "/settings": settingsView,
-  "/": (m) => {
+  // The root of the baba's own paths: what it is, and where its two places stand. The shell shows those places at its root.
+  "/": () => ({ title: "Babavoss", how: "The root skill's baba: skills' promptware at /skills, the person's settings at /settings." }),
+  "/skills": (m) => {
     const summaries: SkillSummary[] = Object.values(m.skills)
       .map((skill) => {
         const { mapped, status, counts, budget } = projectSkill(skill)
@@ -1236,7 +1238,7 @@ const pages = view<Model, Command>([upsert, scan, logWince, flag, wince, resolve
       })
 
     return {
-      title: "Baba",
+      title: "Skills",
       how: HOW,
       project: m.project,
       skills: summaries,

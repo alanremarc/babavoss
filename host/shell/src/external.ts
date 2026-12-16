@@ -1,16 +1,17 @@
 // Bridge connecting process-isolated babas (managed by Supervisor) into the Shell baba and HTTP door.
 // Exposes lightweight proxy Baba adapters so ShellModel owns tabs, addresses, generations, and `/` present natively,
 // while HTTP `/_s/<name>/*`, `/_/supervisor*`, actor-aware reads, and calls forward over authenticated loopback.
+// The root skill's baba is mapped onto the root's own places (/skills, /settings) and outlives every tab's closing.
 // It also watches the settings file and tells every open shell when it changes.
 import type { IncomingMessage, ServerResponse } from "node:http"
 import { BABA_ACTOR, revealed, baba, type Answer, type AnyBaba, type Args, type View } from "../../../core/index.ts"
 import { settingsFile, watchSettings } from "../../../core/settings.ts"
-import { loadProject, type ResolvedBaba } from "../../runtime/manifest.ts"
+import { loadProject, OWN_SKILL, type ResolvedBaba } from "../../runtime/manifest.ts"
 import type { DoorProxy } from "../../runtime/door.ts"
 import { createSupervisor, type SupervisorEvent } from "../../runtime/supervisor.ts"
 import { runBabaChecks, type BabaChecks } from "./checks.ts"
 import { withSettings } from "./hosting.ts"
-import { addressed, whole } from "./shell.ts"
+import { addressed, addressOf, whole } from "./shell.ts"
 
 type TabRow = { at: string; n: number; surface: string }
 
@@ -28,12 +29,14 @@ const tabsOf = (root: View | undefined): TabRow[] => {
   )
 }
 
+/** The tab a path is in, or the root skill's baba where it is in the root's own places, and the path within it. */
 const findTab = (root: View | undefined, path: string): { tab: TabRow; subPath: string } | undefined => {
   const place = addressed(path)
 
   if (!place) return undefined
-  const tabs = tabsOf(root)
-  const tab = tabs.find((t) => t.at === `/${place.name}`)
+  if (place.name === OWN_SKILL) return { tab: { at: addressOf({ surface: OWN_SKILL }), n: 0, surface: OWN_SKILL }, subPath: place.path }
+
+  const tab = tabsOf(root).find((t) => t.at === `/${place.name}`)
 
   return tab ? { tab, subPath: place.path } : undefined
 }
@@ -47,6 +50,8 @@ const cacheKey = (actor: string, subPath: string) => `${actor}\0${subPath}`
 
 const prefixNoticeAt = (babaName: string, at: string | undefined): string | undefined => {
   if (typeof at !== "string" || !at.startsWith("/")) return at
+  // The root skill's baba's paths are the root's own.
+  if (babaName === OWN_SKILL) return at
   if (at === `/${babaName}` || at.startsWith(`/${babaName}/`)) return at
 
   return `/${babaName}${at === "/" ? "" : at}`
@@ -509,7 +514,8 @@ export function createExternalBridge(options: ExternalBridgeOptions): {
           })
         )
       } else if (handle === "close") {
-        const stillOpen = new Set(tabsOf(afterRoot).map((t) => t.surface))
+        // The root skill's baba stands in no tab, and stays up whatever closes.
+        const stillOpen = new Set([OWN_SKILL, ...tabsOf(afterRoot).map((t) => t.surface)])
 
         await Promise.all(
           supervisor

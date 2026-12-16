@@ -3,11 +3,12 @@ import { describe, expect, it } from "bun:test"
 import { arrival, placeOf, pointedSince, QUIET_MS, typingIn } from "../../../host/shell/ui/shell/pointing.ts"
 
 describe("pointing", () => {
-  it("reads a place from a path: a tab by its baba's name and the route within it, else home", () => {
+  it("reads a place from a path: a tab by its baba's name and the route within it, the root's own places by their path, else home", () => {
     expect(placeOf("/queue/")).toEqual({ key: "/queue", route: "/" })
     expect(placeOf("/queue/issues/14")).toEqual({ key: "/queue", route: "/issues/14" })
     expect(placeOf("/activity/highlights")).toEqual({ key: "/activity", route: "/highlights" })
-    expect(placeOf("/baba/settings")).toEqual({ key: "/baba", route: "/settings" })
+    expect(placeOf("/skills/review")).toEqual({ key: "root", route: "/skills/review" })
+    expect(placeOf("/settings/")).toEqual({ key: "root", route: "/settings" })
     expect(placeOf("/")).toEqual({ key: "home", route: "/" })
     expect(placeOf("/Elsewhere")).toEqual({ key: "home", route: "/" })
   })
