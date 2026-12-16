@@ -228,6 +228,39 @@ describe("Salience GFM parser", () => {
     expect(parsed.lineKinds["SKILL.md"]?.[40]).toBe("mechanics")
   })
 
+  test("a reference gates a sibling by its bare file name, also one that sorts before it, and a fenced example gates nothing", () => {
+    const parsed = parseSkillDocs("ladder", "Ladder", [
+      doc("SKILL.md", "# Ladder\n\n> **Operator:** Hold the top.\n\n- **Building a thing** → [references/work.md](references/work.md)\n"),
+      doc(
+        "references/work.md",
+        [
+          "# Work",
+          "",
+          "> **Architect:** Settle the top first.",
+          "",
+          "- **The page moves** → [page.md](page.md)",
+          "- **Itself again** → [work.md](work.md)",
+          "",
+          "```md",
+          "- **An example** → [ghost.md](ghost.md)",
+          "```",
+        ].join("\n"),
+      ),
+      doc("references/page.md", "# Page\n\n> **Crafter:** Draw what the view offers.\n\n- **Mute — Chrome:** Draw no banner.\n"),
+      doc("references/ghost.md", "# Ghost\n\n> **Ghost:** Never gated.\n"),
+    ])
+
+    expect(parsed.framings.map((f) => [f.id, f.gate, f.when])).toEqual([
+      ["operator", "always", "Always active when skill loads"],
+      ["ghost", "reference", ""],
+      ["crafter", "reference", "The page moves"],
+      ["architect", "reference", "Building a thing"],
+    ])
+    expect(parsed.lineKinds["references/work.md"]?.[5]).toBe("gate")
+    expect(parsed.lineKinds["references/work.md"]?.[6]).not.toBe("gate")
+    expect(parsed.lineKinds["references/work.md"]?.[9]).toBe("mechanics")
+  })
+
   test("parses top-level bullet Boundary and falls back to references when SKILL.md omits Boundary", () => {
     const parsed = parseSkillDocs("scope", "Scope", [
       doc("SKILL.md", "# Scope\n\n> Keep it tight.\n"),

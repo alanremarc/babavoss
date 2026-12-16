@@ -40,7 +40,7 @@ export const SALIENT_LINE_KINDS: ReadonlySet<LineKind> = new Set<LineKind>([
 
 const BOUNDARY_BULLET_RE = /^\s*[-*]\s+\*\*Boundary:?\*\*\s*:?\s*(.+)$/i
 const BOUNDARY_QUOTE_RE = /^\s*>\s*\*\*Boundary:?\*\*\s*:?\s*(.+)$/i
-const REF_GATE_RE = /^\s*[-*]\s+\*\*(.+?):?\*\*\s*(?:→|->)\s*(?:[^[\n]*)\[([^\]]+)\]\(((?:\.\/)?references\/[a-zA-Z0-9._-]+\.md)\)(.*)$/
+const REF_GATE_RE = /^\s*[-*]\s+\*\*(.+?):?\*\*\s*(?:→|->)\s*(?:[^[\n]*)\[([^\]]+)\]\(((?:\.\/)?(?:references\/)?[a-zA-Z0-9._-]+\.md)\)(.*)$/
 const INLINE_GATE_RE = /^\s*[-*]\s+\*\*(.+?):?\*\*\s*(?:→|->)\s*\((lens|coroutine|member|surface)\)\s*(?:\*\*(.+?):?\*\*\s*:?\s*)?(.+)$/
 const BLOCKQUOTE_RE = /^\s*>\s?(.*)$/
 const BOLD_PREFIX_RE = /^\*\*(.+?):?\*\*\s*:?\s*([\s\S]+)$/
@@ -206,6 +206,56 @@ const inspectRefDoc = (lines: string[]): { hasFramingBlockquote: boolean; firstH
   return { hasFramingBlockquote, firstH1, ...(firstH1Line !== undefined ? { firstH1Line } : {}) }
 }
 
+/** The reference a gate bullet loads and what triggers it: `references/NAME.md` from SKILL.md, or a sibling `NAME.md` from inside a reference. */
+function refGate(raw: string, file: string): { trigger: string; refPath: string } | undefined {
+  const match = REF_GATE_RE.exec(raw)
+
+  if (!match) return undefined
+
+  const link = match[3]!.replace(/^\.\//, "")
+  const refPath = link.startsWith("references/") ? link : file.startsWith("references/") ? `references/${link}` : ""
+
+  return refPath && refPath !== file ? { trigger: stripColon(match[1]!), refPath } : undefined
+}
+
+/** Every reference's trigger and the gate line that names it, read before any document is scanned: a reference may be gated by one that sorts after it. */
+function collectGates(ordered: PromptDoc[]): { refTriggers: Map<string, string>; refGateSource: Map<string, SourceAnchor> } {
+  const refTriggers = new Map<string, string>()
+  const refGateSource = new Map<string, SourceAnchor>()
+
+  for (const doc of ordered) {
+    const lines = splitLines(doc.text)
+    const fmEnd = frontmatterEndIndex(lines)
+    let fenceChar = ""
+    let fenceLen = 0
+
+    for (let i = fmEnd + 1; i < lines.length; i += 1) {
+      const raw = lines[i]!
+
+      if (fenceChar) {
+        if (isFenceClose(raw, fenceChar, fenceLen)) fenceChar = ""
+        continue
+      }
+
+      const fenceOpen = FENCE_OPEN_RE.exec(raw)
+
+      if (fenceOpen) {
+        fenceChar = fenceOpen[1]![0]!
+        fenceLen = fenceOpen[1]!.length
+        continue
+      }
+
+      const gate = refGate(raw, doc.file)
+
+      if (!gate || refTriggers.has(gate.refPath)) continue
+      refTriggers.set(gate.refPath, gate.trigger)
+      refGateSource.set(gate.refPath, { file: doc.file, line: i + 1, quote: raw.trim() })
+    }
+  }
+
+  return { refTriggers, refGateSource }
+}
+
 /** Deterministically parses Salience GFM primitives and each line's kind from a skill's markdown docs. */
 export function parseSkillDocs(slug: string, fallbackTitle: string, files: PromptDoc[]): ParsedSkill {
   const ordered = [...files].sort((a, b) => {
@@ -228,8 +278,7 @@ export function parseSkillDocs(slug: string, fallbackTitle: string, files: Promp
   const usedLeapIds = new Set<string>()
   const usedTasteIds = new Set<string>()
   const situationBySection = new Map<string, Situation>()
-  const refTriggers = new Map<string, string>()
-  const refGateSource = new Map<string, SourceAnchor>()
+  const { refTriggers, refGateSource } = collectGates(ordered)
   const lineKinds: Record<string, Record<number, LineKind>> = {}
   const fileKinds: Record<string, LineKind[]> = {}
 
@@ -447,16 +496,7 @@ export function parseSkillDocs(slug: string, fallbackTitle: string, files: Promp
       }
 
       // 2a. Reference Gate dispatch bullet.
-      const refGate = REF_GATE_RE.exec(raw)
-
-      if (refGate) {
-        const trigger = stripColon(refGate[1]!)
-        const refPath = refGate[3]!.replace(/^\.\//, "")
-
-        if (!refTriggers.has(refPath)) {
-          refTriggers.set(refPath, trigger)
-          refGateSource.set(refPath, { file: doc.file, line: lineNo, quote: trimmed })
-        }
+      if (refGate(raw, doc.file)) {
         kinds[i] = "gate"
         continue
       }
@@ -559,7 +599,7 @@ export function parseSkillDocs(slug: string, fallbackTitle: string, files: Promp
       // 6. Encoded Taste bullet (**Winner > Loser:** + nested Reject / Prefer).
       const tasteMatch = TASTE_RE.exec(raw)
 
-      if (tasteMatch && !TASTE_GUARD_RE.test(clean(tasteMatch[1]!)) && !REF_GATE_RE.test(raw)) {
+      if (tasteMatch && !TASTE_GUARD_RE.test(clean(tasteMatch[1]!)) && !refGate(raw, doc.file)) {
         const winner = clean(tasteMatch[1]!)
         const loser = stripColon(tasteMatch[2]!)
         let reject = ""
