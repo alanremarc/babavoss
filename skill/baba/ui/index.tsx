@@ -442,8 +442,6 @@ function SkillZoom({
   const facts: Facts = {
     Always: `${skill.budget.rootLines}L`,
     Gated: `${skill.budget.gatedLines}L`,
-    Contrast: `${skill.budget.contrast}%`,
-    Density: `${skill.budget.salienceShare}%`,
     "To rethink": hurting,
   }
 

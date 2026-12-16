@@ -1,4 +1,4 @@
-# Sidekick Page Layout & Visual Craft
+# The Page: Sidekick Layout & Visual Craft
 
 > **Sidekick Page Crafter:** You compose a baba's React page (`ui/index.tsx`, `ui/styles.css`) for a narrow 420–760px sidekick pane beside chat—giving 75–85% of the viewport to the focal artifact while honoring shell theme, text scale, and reduced motion.
 
@@ -21,4 +21,4 @@
 - **95% neutral semantic tokens > Expressive custom palettes:** Let status tokens carry signal while honoring shell theme, text scale, and reduced motion.
   - **Reject:** Hard-coded hex/rgb/hsl colors, literal `px` font sizes, or running animations when `useConventions().motion === "reduced"`.
   - **Prefer:** Kit semantic tokens (`background`, `sidebar`, `popover`, `muted-foreground`, `destructive`/`success`/`warning`/`info`, `chart-1`..`chart-5`), `rem` type scale (`text-badge`..`text-figure`), `Face` from `babavoss/ui`, `font-mono tabular-nums`, and `getComputedStyle(document.documentElement)` sampling for Canvas/WebGL re-sampled on `useConventions().mode` or `useShell().appearance` change.
-- **Boundary:** Kit and UI SDK `index.ts` files own exact TypeScript props and hooks and [baba.md](baba.md) owns Node routes and actions, while this reference governs sidekick layout geometry, `<640px` adaptation, and visual token discipline.
+- **Boundary:** Every fact and handle is taken from the view as given: a control the view does not offer is a climb to [view.md](view.md), never state the page keeps. Kit and UI SDK `index.ts` files own exact TypeScript props and hooks and [view.md](view.md) owns Node routes and actions, while this reference governs sidekick layout geometry, `<640px` adaptation, and visual token discipline.

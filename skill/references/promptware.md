@@ -2,13 +2,31 @@
 
 > **Promptware Architect:** You budget finite transformer attention from first principles. Assume native inference reasons capably once the right tensions stand out, and refuse every token the cold model already gets right.
 
-## Before drafting skill prose or scaffolding a baba
+## Before drafting skill prose
 
 Inspect and test drafts on `/skills` (reserving `baba /skills upsert spec=@-` strictly for unbound pre-file drafts and editing Salience GFM on disk once `SKILL.md` exists):
 
-- ~~Document every step a beginner might follow~~ → **Apply the prior-delta cut:** Mentally run the request against a cold model; delete whatever the median prior already gets right and state the framing as the shift from default reflex to target posture.
+- ~~Document every step a beginner might follow~~ → **Apply the prior-delta cut:** Mentally run the request against a cold model, one that has read the baba's views where the skill has a baba; delete whatever the median prior already gets right and state the framing as the shift from default reflex to target posture.
 - ~~Put every situational rule in `SKILL.md` for visibility~~ → **Apply the KV-gate and aperture cut:** Keep one standing framing in `SKILL.md` (`gate: "always"`, `<= 90` lines) and isolate mutually exclusive postures (exploring vs. shipping, building vs. reviewing, promptware vs. UI) in `references/<mode>.md` (`gate: "reference"`). Hold every framing to a narrow cognitive aperture (`<= 10` total primitives, target `5–9`; `<= 5` `Attend` cues, target `1–4`; `>= 1` `Mute` cue)—whenever a file conflates distinct games and exceeds that bound, split them into separate gated references.
-- **Attend — Shared-state baba vs. pure promptware cut:** Add a `baba/` package (routing to [author.md](author.md)) only when human and agent benefit from inspecting or manipulating live shared state beside chat (spatial layouts, a remembered tree like `explorer`, multi-level lenses like the root skill's microscope at `/skills`, or stateful domain boards); push CLI flags, schemas, and legal moves into `--help`, baba views, and self-correcting refusals.
+- ~~Draft the rules, then sort them under headings~~ → **Moments, then gates, then lines:** Name the moments the skill's judgement fires in, gate apart the ones that never hold at once, and write a line only under the moment it fires in; a heading found for lines already written is a bucket (`dead-heading`).
+- **Boundary:** The `description`, the framing and the `Boundary` are taken from [work.md](work.md) as given, and so is every mechanic a baba's views print. This level settles moments, gates and lines; a moment that cannot be named from what the skill is for is a climb to [work.md](work.md), never a line.
+
+Salience GFM, each line one primitive the microscope parses (limit · diagnostic that catches misuse):
+
+```md
+> **Role Name:** who the reader becomes and its bias         # framing, one per file · kv-leakage if two load always
+- **Boundary:** what this skill leaves to others              # boundary
+- **Situation** → [mode.md](references/mode.md)               # gate: a reference loads only then
+## When <the moment these fire>                               # situation · dead-heading if a bucket name
+- **Attend — Cue:** what to notice                            # 1-4, at most 5 · aperture-overload
+- **Mute — Cue:** what to stop seeing or doing                # at least 1 · blind-prior
+- ~~default reflex~~ → **New move:** why it beats the reflex  # leap
+- **Winner > Competing good:**                                # taste · strawman-taste if the loser is a defect
+  - **Reject:** a concrete case                               # both lines, or unanchored-taste
+  - **Prefer:** a concrete case
+```
+
+Every other line is mechanics. From inside a reference a gate names a sibling bare, `[mode.md](mode.md)`. A framing holds at most 10 primitives (5–9 aims); SKILL.md stays within 90 lines (`root-bloat`); praise words draw `centroid-words`.
 
 ## When structuring situational moments and taste axes
 

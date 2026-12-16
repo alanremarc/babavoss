@@ -50,8 +50,6 @@ export type FramingMetrics = {
   mute: number
   suppress: number
   windowLines: number
-  density: number
-  contrast: number
   overloaded: boolean
 }
 export type Framing = {
@@ -78,7 +76,11 @@ export type TasteAxis = {
   source?: SourceAnchor
   flagged: boolean
 }
-export type Wince = { id: number; text: string; context: string; actor: string; resolvedBy: string }
+/** The form a judge's wince lands as: a line cut, a Mute cue, a leap, a taste threshold, a narrower situation or boundary, a gate or description. */
+export const WINCE_KINDS = ["cut", "mute", "leap", "taste", "scope", "gate"] as const
+export type WinceKind = (typeof WINCE_KINDS)[number]
+/** `judge` is the name of the framing that winced, where a judge did: the baba is told `agent`, never which. `kind` is the form it lands as. */
+export type Wince = { id: number; text: string; context: string; actor: string; judge?: string; kind?: WinceKind; resolvedBy: string }
 export type PromptDoc = { file: string; lines: number; text: string; kinds?: LineKind[] }
 export type DiagnosticCode =
   | "kv-leakage"
@@ -97,10 +99,6 @@ export type SkillBudget = {
   gatedLines: number
   mappedAnchors: number
   unmappedHeadings: UnmappedHeading[]
-  salienceLines: number
-  mechanicsLines: number
-  salienceShare: number
-  contrast: number
 }
 export type SkillStatus = "ok" | "warn" | "draft"
 export type SkillCounts = {
@@ -129,7 +127,7 @@ export type SkillSummary = {
   draft: boolean
   status: SkillStatus
   counts: SkillCounts
-  budget: { rootLines: number; gatedLines: number; salienceShare: number; contrast: number }
+  budget: { rootLines: number; gatedLines: number }
 }
 export type SkillsView = {
   title: string
@@ -175,9 +173,6 @@ export type SkillEntry = {
   flaggedKeys: string[]
   winces: Wince[]
   files: PromptDoc[]
-  salienceLines: number
-  mechanicsLines: number
-  salienceShare: number
 }
 
 export type Model = {
@@ -216,8 +211,9 @@ const HOW =
   "Disk skills at /skills/:slug are parsed deterministically from Salience GFM in SKILL.md + references/*.md (live-watched via fs.watch). " +
   "Edit markdown directly on disk to update framings, cues, leaps, taste, and boundary; human flags and winces survive rescans. " +
   "Use upsert only for unbound pre-file drafts without disk files. " +
+  "The grammar, a line per primitive with its limit and diagnostic, is in the root skill's references/promptware.md. " +
   "Zoom one level per route: /skills/:slug (posture and gates), /skills/:slug/framings/:id (one framing's primitives), " +
-  "/skills/:slug/cues/:id, /skills/:slug/leaps/:id and /skills/:slug/taste/:id (one primitive), /skills/:slug/rethink (diagnostics, winces, flags), " +
+  "/skills/:slug/cues/:id, /skills/:slug/leaps/:id and /skills/:slug/taste/:id (one primitive), /skills/:slug/rethink (diagnostics, winces, flags; a judge's wince names its framing and the form it lands as), " +
   "and /skills/:slug/source/:doc[/:line] (the grounded lines; :doc is SKILL or a reference's stem). " +
   "The person's settings, shared by every session and project, are at /settings."
 
@@ -245,9 +241,6 @@ const emptySkill = (slug: string, title?: string, path?: string): SkillEntry => 
   flaggedKeys: [],
   winces: [],
   files: [],
-  salienceLines: 0,
-  mechanicsLines: 0,
-  salienceShare: 0,
 })
 
 const applyParsedFiles = (skill: SkillEntry, files: PromptDoc[]): SkillEntry => {
@@ -270,9 +263,6 @@ const applyParsedFiles = (skill: SkillEntry, files: PromptDoc[]): SkillEntry => 
     leaps: parsed.leaps.map((l) => ({ ...l, flagged: flaggedSet.has(flagKey("leap", l.id)) })),
     taste: parsed.taste.map((t) => ({ ...t, flagged: flaggedSet.has(flagKey("taste", t.id)) })),
     files: annotatedFiles,
-    salienceLines: parsed.salienceLines,
-    mechanicsLines: parsed.mechanicsLines,
-    salienceShare: parsed.salienceShare,
   }
 }
 
@@ -383,87 +373,22 @@ const scanCentroidWords = (text: string): { words: string[]; firstLine: number }
   return { words: found, firstLine }
 }
 
-const computeWindowDensity = (skill: SkillEntry, windowDocs: readonly PromptDoc[]): number => {
-  if (windowDocs.some((doc) => doc.kinds)) {
-    let salient = 0
-    let mechanics = 0
-
-    for (const doc of windowDocs) {
-      if (!doc.kinds) continue
-      for (const kind of doc.kinds) {
-        if (SALIENT_LINE_KINDS.has(kind)) salient += 1
-        else if (kind === "mechanics") mechanics += 1
-      }
-    }
-
-    const total = salient + mechanics
-
-    return total > 0 ? salient / total : 1
-  }
-
-  if (skill.files.length === 0) return 1
-
-  return skill.salienceShare / 100
-}
-
-const scoreLens = (
-  skill: SkillEntry,
-  scopeId: string,
-  gate: GateKind,
-  sourceFile: string | undefined,
-  alwaysCount: number,
-  rootBloated: boolean,
-  deadHeadingFiles: ReadonlySet<string>,
-): FramingMetrics => {
+/** What one framing's lens holds: its primitives by operator and the lines loaded while it is active. */
+const countLens = (skill: SkillEntry, scopeId: string, gate: GateKind, sourceFile: string | undefined): FramingMetrics => {
   const rootDoc = skill.files.find((doc) => doc.file === "SKILL.md")
   const refDoc = gate === "reference" && sourceFile && sourceFile !== "SKILL.md" ? skill.files.find((doc) => doc.file === sourceFile) : undefined
-  const windowDocs = [rootDoc, refDoc].filter((doc): doc is PromptDoc => Boolean(doc))
-  const windowLines = windowDocs.reduce((sum, doc) => sum + doc.lines, 0)
-  const densityRatio = computeWindowDensity(skill, windowDocs)
+  const windowLines = [rootDoc, refDoc].reduce((sum, doc) => sum + (doc?.lines ?? 0), 0)
 
   const scope = scopeOf(skill, scopeId)
   const attend = scope ? scope.cues.filter((c) => c.kind === "attend").length : 0
   const mute = scope ? scope.cues.filter((c) => c.kind === "mute").length : 0
-  const leaps = scope ? scope.leaps.length : 0
-  const taste = scope ? scope.taste.length : 0
-  const primitives = attend + mute + leaps + taste
-  const suppress = mute + leaps + taste
-  const overloaded = primitives > MAX_APERTURE_PRIMITIVES || attend > MAX_APERTURE_ATTEND
+  const primitives = attend + mute + (scope ? scope.leaps.length + scope.taste.length : 0)
+  const suppress = primitives - attend
 
-  const excessPrimitives = Math.max(0, primitives - MAX_APERTURE_PRIMITIVES)
-  const excessAttend = Math.max(0, attend - MAX_APERTURE_ATTEND)
-  const apertureFactor = Math.max(0.35, 1 - excessPrimitives * 0.05 - excessAttend * 0.05)
-
-  let hygieneFactor = 1
-
-  if (primitives >= 2 && mute === 0) hygieneFactor -= 0.18
-  if (primitives >= 2 && suppress === 0) hygieneFactor -= 0.22
-  if (gate === "always" && alwaysCount >= 2) hygieneFactor -= 0.25
-  if (rootBloated) hygieneFactor -= 0.15
-  if (windowDocs.some((doc) => deadHeadingFiles.has(doc.file))) hygieneFactor -= 0.12
-
-  if (scope) {
-    for (const axis of scope.taste) {
-      if (!axis.reject.trim() || !axis.prefer.trim() || STRAWMAN_RE.test(axis.loser)) {
-        hygieneFactor -= 0.15
-      }
-    }
-  }
-  hygieneFactor = Math.max(0.35, hygieneFactor)
-
-  return {
-    primitives,
-    attend,
-    mute,
-    suppress,
-    windowLines,
-    density: Math.round(densityRatio * 100),
-    contrast: Math.round(100 * densityRatio * apertureFactor * hygieneFactor),
-    overloaded,
-  }
+  return { primitives, attend, mute, suppress, windowLines, overloaded: primitives > MAX_APERTURE_PRIMITIVES || attend > MAX_APERTURE_ATTEND }
 }
 
-/** Computes all deterministic diagnostics, per-framing contrast metrics, and attention budget for a skill entry. */
+/** Computes all deterministic diagnostics, each framing's counts, and the lines a skill loads always and behind gates. */
 export function analyzeSkill(skill: SkillEntry): { diagnostics: Diagnostic[]; budget: SkillBudget; mapped: boolean; framings: Framing[] } {
   const mapped = isMapped(skill)
   const diagnostics: Diagnostic[] = []
@@ -644,12 +569,8 @@ export function analyzeSkill(skill: SkillEntry): { diagnostics: Diagnostic[]; bu
     }
   }
 
-  // 9. Per-framing active-window contrast & aperture-overload diagnostic.
-  const rootBloated = Boolean(skillMd && skillMd.lines > ROOT_LINE_BUDGET)
-  const scoredFramings: Framing[] = skill.framings.map((f) => ({
-    ...f,
-    metrics: scoreLens(skill, f.id, f.gate, f.source?.file, alwaysFramings.length, rootBloated, deadHeadingFiles),
-  }))
+  // 9. Each framing's counts, and the aperture-overload diagnostic.
+  const scoredFramings: Framing[] = skill.framings.map((f) => ({ ...f, metrics: countLens(skill, f.id, f.gate, f.source?.file) }))
 
   for (const f of scoredFramings) {
     const m = f.metrics!
@@ -667,13 +588,13 @@ export function analyzeSkill(skill: SkillEntry): { diagnostics: Diagnostic[]; bu
       code: "aperture-overload",
       severity: "warn",
       summary: `Framing "${f.name}" exceeds aperture (${reasons})`,
-      detail: `Foregrounding too many cues inside one lens flattens attention contrast (${m.contrast}% contrast). Split distinct situations into separate gated references or collapse routine Attend bullets into forcing leaps.`,
+      detail: `Foregrounding too many cues inside one lens flattens attention. Split distinct situations into separate gated references or collapse routine Attend bullets into forcing leaps.`,
       ...(f.source?.file ? { file: f.source.file } : {}),
       ...(f.source?.line !== undefined ? { line: f.source.line } : {}),
     })
   }
 
-  const unscopedMetrics = scopeOf(skill, UNSCOPED) ? scoreLens(skill, UNSCOPED, "always", "SKILL.md", alwaysFramings.length, rootBloated, deadHeadingFiles) : undefined
+  const unscopedMetrics = scopeOf(skill, UNSCOPED) ? countLens(skill, UNSCOPED, "always", "SKILL.md") : undefined
 
   if (unscopedMetrics?.overloaded) {
     const reasons = [
@@ -687,18 +608,9 @@ export function analyzeSkill(skill: SkillEntry): { diagnostics: Diagnostic[]; bu
       code: "aperture-overload",
       severity: "warn",
       summary: `Unscoped primitives exceed aperture (${reasons})`,
-      detail: `Foregrounding too many cues outside any framing flattens attention contrast (${unscopedMetrics.contrast}% contrast). Group them into gated situational framings.`,
+      detail: `Foregrounding too many cues outside any framing flattens attention. Group them into gated situational framings.`,
       ...(skillMd ? { file: "SKILL.md", line: 1 } : {}),
     })
-  }
-
-  let contrast = 0
-
-  if (mapped) {
-    const withPrimitives = scoredFramings.filter((f) => (f.metrics?.primitives ?? 0) > 0).map((f) => f.metrics!.contrast)
-    const candidates = [...(withPrimitives.length > 0 ? withPrimitives : scoredFramings.map((f) => f.metrics!.contrast)), ...(unscopedMetrics ? [unscopedMetrics.contrast] : [])]
-
-    contrast = candidates.length > 0 ? Math.min(...candidates) : skill.salienceShare
   }
 
   return {
@@ -710,10 +622,6 @@ export function analyzeSkill(skill: SkillEntry): { diagnostics: Diagnostic[]; bu
       gatedLines,
       mappedAnchors: allAnchors.length,
       unmappedHeadings,
-      salienceLines: skill.salienceLines,
-      mechanicsLines: skill.mechanicsLines,
-      salienceShare: skill.salienceShare,
-      contrast,
     },
   }
 }
@@ -958,9 +866,6 @@ const upsert = action({
       flaggedKeys: [...flaggedSet],
       winces: existing?.winces ?? [],
       files: [],
-      salienceLines: 0,
-      mechanicsLines: 0,
-      salienceShare: 0,
     }
 
     return {
@@ -981,25 +886,27 @@ const scan = action({
   }),
 })
 
-const appendWince = (skill: SkillEntry, text: string, context: string, actor: string): SkillEntry => {
+const appendWince = (skill: SkillEntry, text: string, context: string, actor: string, judge: string, kind: WinceKind | undefined): SkillEntry => {
   const nextWinceId = skill.winces.reduce((max, item) => Math.max(max, item.id), 0) + 1
 
   return {
     ...skill,
-    winces: [...skill.winces, { id: nextWinceId, text, context, actor, resolvedBy: "" }],
+    winces: [...skill.winces, { id: nextWinceId, text, context, actor, ...(judge && { judge }), ...(kind && { kind }), resolvedBy: "" }],
   }
 }
 
 const logWince = action({
   name: "log_wince",
-  description: "Log a raw taste violation (wince) against a skill slug for later distillation.",
+  description: "Log a raw taste violation (wince) against a skill slug for later distillation; a judge names its framing in judge= and the form it lands as in kind=.",
   subject: {},
   inputs: {
     slug: "string",
     text: { type: "string", kind: "line" },
     context: { type: "string", kind: "line", optional: true },
+    judge: { type: "string", kind: "line", optional: true },
+    kind: { type: "string", choices: WINCE_KINDS, optional: true },
   },
-  update: (m: Model, { slug, text, context }, call): Result => {
+  update: (m: Model, { slug, text, context, judge, kind }, call): Result => {
     const cleanSlug = slug.trim()
     const cleanText = text.trim()
 
@@ -1007,7 +914,7 @@ const logWince = action({
     if (!cleanText) return { refused: "wince text must not be empty" }
 
     const base = m.skills[cleanSlug] ?? emptySkill(cleanSlug)
-    const next = appendWince(base, cleanText, (context ?? "").trim(), call.actor)
+    const next = appendWince(base, cleanText, (context ?? "").trim(), call.actor, (judge ?? "").trim(), kind)
 
     return { model: { ...m, skills: { ...m.skills, [cleanSlug]: next } } }
   },
@@ -1106,13 +1013,15 @@ const flag = action({
 
 const wince = action({
   name: "wince",
-  description: "Log a new taste violation (wince) on this skill.",
+  description: "Log a new taste violation (wince) on this skill; a judge names its framing in judge= and the form it lands as in kind=.",
   subject: { slug: "string" },
   inputs: {
     text: { type: "string", kind: "line" },
     context: { type: "string", kind: "line", optional: true },
+    judge: { type: "string", kind: "line", optional: true },
+    kind: { type: "string", choices: WINCE_KINDS, optional: true },
   },
-  update: (m: Model, { slug, text, context }, call): Result => {
+  update: (m: Model, { slug, text, context, judge, kind }, call): Result => {
     const skill = m.skills[slug]
 
     if (!skill) return { refused: `skill "${slug}" was not found` }
@@ -1124,7 +1033,7 @@ const wince = action({
     return {
       model: {
         ...m,
-        skills: { ...m.skills, [slug]: appendWince(skill, cleanText, (context ?? "").trim(), call.actor) },
+        skills: { ...m.skills, [slug]: appendWince(skill, cleanText, (context ?? "").trim(), call.actor, (judge ?? "").trim(), kind) },
       },
     }
   },
@@ -1240,7 +1149,7 @@ const pages = view<Model, Command>([upsert, scan, logWince, flag, wince, resolve
           draft: skill.files.length === 0,
           status,
           counts,
-          budget: { rootLines: budget.rootLines, gatedLines: budget.gatedLines, salienceShare: budget.salienceShare, contrast: budget.contrast },
+          budget: { rootLines: budget.rootLines, gatedLines: budget.gatedLines },
         }
       })
       .sort((a, b) => {
@@ -1420,9 +1329,6 @@ const heard = (m: Model, event: Event): Result => {
           flaggedKeys: [],
           winces: [],
           files: [],
-          salienceLines: 0,
-          mechanicsLines: 0,
-          salienceShare: 0,
         }
 
         nextSkills[discovered.slug] = discovered.files.length > 0 ? applyParsedFiles(base, discovered.files) : base
@@ -1506,9 +1412,6 @@ const restoreSkill = (slug: string, raw: unknown): SkillEntry | null => {
     flaggedKeys: [...flaggedSet],
     winces: Array.isArray(raw.winces) ? (raw.winces as Wince[]) : [],
     files,
-    salienceLines: typeof raw.salienceLines === "number" ? raw.salienceLines : 0,
-    mechanicsLines: typeof raw.mechanicsLines === "number" ? raw.mechanicsLines : 0,
-    salienceShare: typeof raw.salienceShare === "number" ? raw.salienceShare : 0,
   }
 
   return files.length > 0 ? applyParsedFiles(entry, files) : entry
@@ -1518,7 +1421,7 @@ export default baba<Model, Event, Command>({
   description:
     "The shell's own places: the person's settings at /settings, and at /skills a microscope over skill promptware: its situational framings and gates, " +
     "foreground signals vs wince detectors, leaps in judgement, and taste sacrifice pairs grounded against SKILL.md. " +
-    "Use when changing settings, or designing, auditing, or distilling skill promptware.",
+    "Use when changing settings, or designing, auditing, distilling, or evolving skill promptware.",
   init: () => ({ project: "", skills: {}, settings: DEFAULTS }),
   restore: (saved) => {
     if (!isRecord(saved)) return { project: "", skills: {}, settings: DEFAULTS }

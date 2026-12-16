@@ -87,10 +87,9 @@ export function FramingLevel({ skill, scope }: { skill: SkillDetailView; scope: 
             <Kicker tone={colliding || framing?.metrics?.overloaded ? "text-warning" : undefined}>{framing ? GATE_KICKER[framing.gate] : "Unscoped"}</Kicker>
             {framing && (
               <span className="ml-auto flex items-center gap-1.5">
-                {framing.metrics && (
+                {framing.metrics && framing.metrics.windowLines > 0 && (
                   <span className={cn("font-mono text-badge tabular-nums", framing.metrics.overloaded ? "text-warning" : "text-muted-foreground")}>
-                    {framing.metrics.contrast}% contrast
-                    {framing.metrics.windowLines > 0 ? ` · ${framing.metrics.windowLines}L window` : ""}
+                    {framing.metrics.windowLines}L window
                   </span>
                 )}
                 {grounded && <Anchor slug={skill.slug} source={grounded} />}
