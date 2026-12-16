@@ -29,14 +29,14 @@ Pre-v1 releases install from GitHub (`bun add -g github:alanremarc/babavoss`), w
 
 ```text
 person     Asks and decides.
-agent      Does the work; discovers capabilities through harness skills (`SKILL.md`). Each session's name (see
-           session) is printed by `baba open` and shown in the browser tab title and footer so the person can
-           match concurrent chats to their windows.
+agent      Does the work; discovers capabilities through harness skills (`SKILL.md`). It has no name of its own:
+           the name it reports is its session's, the name of the page (see session).
 harness    Hosts the agent: Claude Code, Codex, Antigravity.
 session    One conversation of the harness (keyed by harness session ID under `~/.baba/sessions/<id>/`), given
            a unique readable name at its first open: a two-word Northern name such as `jorunn-icebound`, the
-           next free one where taken, kept for its life. The name is shown in the browser tab title and footer
-           so the person can match concurrent chats to their windows; commands target an explicit session ID
+           next free one where taken, kept for its life. It names the session's page: `baba` prints it on the
+           `page:` line beside the address, and the browser tab's title and footer show it, so the person
+           matches each chat to its window by one word, never a port; commands target an explicit session ID
            with `--session <id>` or `BABAVOSS_SESSION`, and a session's name given there is refused with its id,
            never taken for a new session's. Its browser address is its port (see `front door`).
 front door One resident process per machine, on loopback only. Lists every session at
@@ -222,7 +222,7 @@ border         A baba imports the SDK only through `babavoss`'s exported entries
 ### A turn
 
 ```text
-   harness loads SKILL.md ──► agent runs `baba open <name-or-path>` ──► wakes the host for the session, prints `agent:` + `page: http://127.0.0.1:<session-port>/`, opens or fronts the tab
+   harness loads SKILL.md ──► agent runs `baba open <name-or-path>` ──► wakes the host for the session, prints `page: http://127.0.0.1:<session-port>/  <Name>`, opens or fronts the tab
 
    agent ── baba PATH HANDLE           ──► unlocked: applies immediately ──► pending person/baba diff + own diff + gen: N+1
    agent ── baba --gen N PATH HANDLE   ──► gen matches ──► baba changes ──► diff + gen: N+1

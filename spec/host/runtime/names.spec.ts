@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { afterEach, expect, it } from "bun:test"
-import { agentNameOf, offeredName, saidName } from "../../../core/session.ts"
+import { offeredName, saidName } from "../../../core/session.ts"
 import { SESSION_NAME, namedAs, sessionName, sessionOfName, sessions } from "../../../host/runtime/state/names.ts"
 
 const homes: string[] = []
@@ -19,8 +19,10 @@ afterEach(() => {
   for (const dir of homes.splice(0)) rmSync(dir, { recursive: true, force: true })
 })
 
-it("offers a session Northern names, the first the one it was always called, and says a name as it is called", () => {
-  expect(saidName(offeredName("sess-1"))).toBe(agentNameOf("sess-1"))
+it("offers a session Northern names, the first always the same, and says a name as it is called", () => {
+  expect(offeredName("sess-1")).toBe(offeredName("sess-1"))
+  expect(offeredName("sess-1")).not.toBe(offeredName("9f8e7d6c-0000-4000-8000-111111111111"))
+  expect(saidName(offeredName("sess-1"))).toMatch(/^[A-Z][a-z]+ [A-Z][a-z]+$/)
   expect(offeredName("sess-1")).toMatch(SESSION_NAME)
   expect(offeredName("sess-1", 1)).toMatch(SESSION_NAME)
   expect(offeredName("sess-1", 1)).not.toBe(offeredName("sess-1"))

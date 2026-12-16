@@ -8,7 +8,7 @@ import { startRuntime, type RuntimeOptions } from "../runtime.ts"
 import { adoptHome } from "../provision.ts"
 import { bv, register, sessionArgs } from "./bv.ts"
 
-export type ServeConfig = Pick<RuntimeOptions, "dev" | "watch" | "code" | "codeChanged" | "proxy" | "agent">
+export type ServeConfig = Pick<RuntimeOptions, "dev" | "watch" | "code" | "codeChanged" | "proxy" | "name">
 export type LazyRoot = () => Promise<{ root: RootDefinition; serve?: ServeConfig }> | { root: RootDefinition; serve?: ServeConfig }
 
 export async function main(root: RootDefinition, serve?: ServeConfig): Promise<void>

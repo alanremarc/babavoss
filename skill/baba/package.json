@@ -9,6 +9,6 @@
     "serve": "bun src/serve.ts"
   },
   "dependencies": {
-    "babavoss": "github:alanremarc/babavoss#v0.90.1"
+    "babavoss": "github:alanremarc/babavoss#v0.90.2"
   }
 }

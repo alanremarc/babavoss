@@ -65,7 +65,6 @@ await main("baba", async () => {
   const sessionId = sessionArg(rawArgs) ?? (rawArgs[0] === "--serve" ? rawArgs[1] : undefined) ?? "session"
   // The session's name, taken at its first open: what it is called.
   const name = sessionName(sessionId)
-  const agentName = saidName(name)
   const stateHome = process.env.BABAVOSS_HOME ?? join(homedir(), ".baba")
   const supervisorStateDir = join(stateHome, "sessions", sanitizeSession(sessionId))
   const external = createExternalBridge({
@@ -102,7 +101,6 @@ await main("baba", async () => {
       }),
       baba: shell(external.babas, {
         title,
-        agent: agentName,
         broken,
         lifecycle,
         global: supervisedSpecs.filter((s) => s.scope === "global").map((s) => s.name),
@@ -125,7 +123,7 @@ await main("baba", async () => {
     }),
     serve: {
       dev,
-      agent: agentName,
+      name: saidName(name),
       proxy: external.proxy,
       watch: sourceDirs(),
       codeChanged: () => external.changedCode(),

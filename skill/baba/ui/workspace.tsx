@@ -1,5 +1,6 @@
 // Level 1 · Workspace: one line a skill. Who it makes of its reader, its gate topology as a row of dots, and a single
-// amber mark where something hurts; nothing of what a skill says shows until it is zoomed into.
+// amber mark where something hurts; nothing of what a skill says shows until it is zoomed into. Skills found in the
+// person's home folders stand apart below the project's, folded.
 import { ChevronRightIcon, ScanEyeIcon } from "lucide-react"
 import { Content, cn, usePref } from "babavoss/ui"
 import type { GateKind, SkillsView, SkillSummary } from "../src/baba.ts"
@@ -58,10 +59,39 @@ function SkillRow({ skill, marked }: { skill: SkillSummary; marked: boolean }) {
   )
 }
 
+/** A section folded until the person opens it, its state kept as a pref. */
+function Folded({ label, pref, skills }: { label: string; pref: string; skills: SkillSummary[] }) {
+  const [unfolded, setUnfolded] = usePref<boolean>(skillsPref(pref), false)
+
+  if (skills.length === 0) return null
+
+  return (
+    <section className="flex flex-col">
+      <button
+        type="button"
+        aria-expanded={unfolded}
+        onClick={() => setUnfolded(!unfolded)}
+        className={cn("flex cursor-pointer items-center gap-1 self-start rounded-sm pb-1 text-muted-foreground hover:text-foreground", RING)}
+      >
+        <span className="text-badge font-semibold tracking-wider uppercase">{label}</span>
+        <span className="font-mono text-badge tabular-nums opacity-70">{skills.length}</span>
+        <ChevronRightIcon aria-hidden className={cn("size-glyph transition-transform motion-reduce:transition-none", unfolded && "rotate-90")} />
+      </button>
+      {unfolded && (
+        <Rows>
+          {skills.map((skill) => (
+            <SkillRow key={skill.slug} skill={skill} marked={false} />
+          ))}
+        </Rows>
+      )}
+    </section>
+  )
+}
+
 export function WorkspaceLevel({ root }: { root: SkillsView }) {
-  const [unfolded, setUnfolded] = usePref<boolean>(skillsPref("showUnmapped"), false)
-  const shown = root.skills.filter((skill) => skill.mapped || skill.status === "warn")
-  const folded = root.skills.filter((skill) => !skill.mapped && skill.status !== "warn")
+  const project = root.skills.filter((skill) => !skill.home)
+  const shown = project.filter((skill) => skill.mapped || skill.status === "warn")
+  const folded = project.filter((skill) => !skill.mapped && skill.status !== "warn")
   const marked = shown.some((skill) => skill.status === "warn")
 
   if (root.skills.length === 0) {
@@ -87,28 +117,8 @@ export function WorkspaceLevel({ root }: { root: SkillsView }) {
             <p className="text-body text-muted-foreground">No skill here is written in Salience GFM yet.</p>
           )}
         </section>
-
-        {folded.length > 0 && (
-          <section className="flex flex-col">
-            <button
-              type="button"
-              aria-expanded={unfolded}
-              onClick={() => setUnfolded(!unfolded)}
-              className={cn("flex cursor-pointer items-center gap-1 self-start rounded-sm pb-1 text-muted-foreground hover:text-foreground", RING)}
-            >
-              <span className="text-badge font-semibold tracking-wider uppercase">Unmapped</span>
-              <span className="font-mono text-badge tabular-nums opacity-70">{folded.length}</span>
-              <ChevronRightIcon aria-hidden className={cn("size-glyph transition-transform motion-reduce:transition-none", unfolded && "rotate-90")} />
-            </button>
-            {unfolded && (
-              <Rows>
-                {folded.map((skill) => (
-                  <SkillRow key={skill.slug} skill={skill} marked={false} />
-                ))}
-              </Rows>
-            )}
-          </section>
-        )}
+        <Folded label="Unmapped" pref="showUnmapped" skills={folded} />
+        <Folded label="From home" pref="showHome" skills={root.skills.filter((skill) => skill.home)} />
       </Column>
     </Content.Prose>
   )

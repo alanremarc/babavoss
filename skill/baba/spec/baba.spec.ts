@@ -244,6 +244,24 @@ describe("Salience GFM parser", () => {
 })
 
 describe("the microscope", () => {
+  test("a skill found in the person's home folders is marked home, the package's own root skill never", async () => {
+    const { agent, world } = story(microscope)
+
+    await world.send(isWatch, {
+      kind: "workspace-synced",
+      project: "babavoss",
+      skills: [
+        { slug: "mine", title: "Mine", path: ".agents/skills/mine", files: [doc("SKILL.md", "# Mine\n")] },
+        { slug: "omarchy", title: "Omarchy", path: "~/.claude/skills/omarchy", files: [doc("SKILL.md", "# Omarchy\n")] },
+        { slug: "babavoss", title: "Babavoss", path: "~/.bun/install/global/node_modules/babavoss/skill", files: [doc("SKILL.md", "# Babavoss\n")] },
+      ],
+    })
+
+    const root = agent.sees("/skills") as unknown as SkillsView
+
+    expect(Object.fromEntries(root.skills.map((s) => [s.slug, s.home]))).toEqual({ mine: false, omarchy: true, babavoss: false })
+  })
+
   test("workspace-synced auto-populates skills from Salience GFM with zero upsert and preserves human flags and winces across edits", async () => {
     const { agent, person, world } = story(microscope)
     const v1Text = [

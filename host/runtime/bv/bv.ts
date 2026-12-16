@@ -6,6 +6,7 @@ import { join, resolve } from "node:path"
 import { ensureFront, findFront, frontPort, holdAt, older, pageAt, type Held } from "../front.ts"
 import { VERSION } from "../update.ts"
 import { adoptHome } from "../provision.ts"
+import { saidName } from "../../../core/session.ts"
 import { namedAs, sessionOfName } from "../state/names.ts"
 import { baseDir, recordSessionCwd, sessionCwd, stateDir } from "../state/state.ts"
 import {
@@ -557,14 +558,18 @@ export async function bv(argv: string[], selected?: string, command = "baba"): P
 
       return response
     }
-    // An open always names the page; any other answer names it only when the address is not the one last named.
+    // An open and a bare call always name the page; any other answer only when the address is not the one last named. The
+    // session's name goes with it: what the page is called in its browser tab, so the person matches this chat to its window.
     const announce = () => {
       if (path === "sleep" || path === "close") return
+
+      const called = said ? `  ${saidName(said)}` : ""
+
       if (root.page !== page) {
-        console.log(`page: ${page}  a new address`)
+        console.log(`page: ${page}${called ? `${called},` : " "} a new address`)
         root.page = page
         save(file, roots)
-      } else if (!path) console.log(`page: ${page}`)
+      } else if (!path || (path === "/" && (handle === "open" || handle === "open_path"))) console.log(`page: ${page}${called}`)
     }
 
     /**

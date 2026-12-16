@@ -23,8 +23,6 @@ export type BabaLifecycle = {
 
 export type ShellOptions = {
   title?: string
-  /** Northern agent name for this session, surfaced at `/` so the agent knows its own identity. */
-  agent?: string
   broken?: Record<string, string>
   lifecycle?: BabaLifecycle
   /** Babas found in the person's own skill directories, listed after the project's. */
@@ -178,7 +176,6 @@ export function arranged(names: readonly string[], saved: readonly string[], glo
 /** The session shell baba over discovered `babas`. */
 export function shell(babas: Record<string, AnyBaba>, options: ShellOptions = {}): Baba<ShellModel, ShellEvent, ShellCommand> {
   const title = options.title ?? "baba"
-  const agentName = options.agent
   const lifecycle = options.lifecycle
   const globals = new Set(options.global ?? [])
   const held = new Map(Object.entries(babas))
@@ -415,7 +412,6 @@ export function shell(babas: Record<string, AnyBaba>, options: ShellOptions = {}
   const desktop = view([open, close, show, arrange, openPathAction], {
     "/": (model) => ({
       title,
-      ...(agentName && { agent: agentName }),
       ...(!openable().length && { empty: EMPTY }),
       ...(held.has(OWN_SKILL) && { places: PLACES.map((place) => ({ ...place, surface: OWN_SKILL })) }),
       babas: listed(openable()).map((name) => {

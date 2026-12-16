@@ -13,7 +13,7 @@ import { fileURLToPath } from "node:url"
 import { expect, test } from "bun:test"
 import { FRONT_HEADER, REPLACED_EXIT, findFront, frontFile, type Front } from "../../../host/runtime/front.ts"
 import { alive } from "../../../host/runtime/service.ts"
-import { FRONT_ROUTE, PROOF_META, PROOF_PATH, offeredName } from "../../../core/session.ts"
+import { FRONT_ROUTE, PROOF_META, PROOF_PATH, offeredName, saidName } from "../../../core/session.ts"
 import { FIRST_PORT, LAST_PORT, drawPort, portOf } from "../../../host/runtime/state/ports.ts"
 import { CLEAR, pageKey, proof, startFront } from "../../../host/shell/src/front.ts"
 import { VERSION } from "../../../host/runtime/update.ts"
@@ -65,7 +65,7 @@ test("the first baba command starts the front door, which gives the session its 
     const at = `http://127.0.0.1:${own}`
 
     expect(own).toBeGreaterThan(0)
-    expect(opened.stdout).toContain(`page: ${at}/  a new address`)
+    expect(opened.stdout).toContain(`page: ${at}/  ${saidName(name)}, a new address`)
     expect(await rowsAt(port)).toMatchObject({ sessions: [{ name, awake: true }], front: port })
 
     // The session's page and its views at the root of its own port, framed by no other origin, its files named as built.
@@ -209,7 +209,7 @@ test("a home with no front door starts none, and its session's page is at its ru
 
     const port = readFileSync(join(env.BABAVOSS_HOME!, "sessions/no-front/baba/port"), "utf8")
 
-    expect(opened.stdout).toContain(`page: http://127.0.0.1:${port}/  a new address`)
+    expect(opened.stdout).toContain(`page: http://127.0.0.1:${port}/  ${saidName(offeredName("no-front"))}, a new address`)
   } finally {
     baba(["sleep"])
     rmSync(root, { recursive: true, force: true })
