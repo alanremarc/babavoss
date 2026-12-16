@@ -2,6 +2,10 @@
 
 Release notes for `babavoss`, newest first. Pre-v1 releases are tagged `vX.Y.Z` on GitHub (`github:alanremarc/babavoss#vX.Y.Z`), and each skill's `baba/package.json` pins its SDK version. When upgrading across multiple versions, read every section from your current version up—later rules supersede earlier ones—then run `bun test` in each skill's `baba/` package and `baba restart` if a session is running.
 
+## 0.90.1
+
+**Small fixes after 0.90.0.**
+
 ## 0.90.0
 
 **A front door on port 8677 that lists every session and gives each its own address for life, unique session names, the person can wake a sleeping session, and four work skills: `explorer`, `imagine`, `review` and `verification`.** A surface is now called a baba. The host keeps no members: how many agents work and how they are scheduled is the harness's. Breaking: a skill's `surface/` folder is now `baba/`; a session's page moves from its runtime's port, which changed at each wake, to `http://127.0.0.1:<session-port>/`, a port the session keeps for its life; the `canvas` and `files` skills are now `imagine` and `explorer`; the bundled skill is `baba`.
