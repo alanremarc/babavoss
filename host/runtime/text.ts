@@ -6,7 +6,7 @@ import { join } from "node:path"
 import { readJsonFile, writeTextFile } from "./state/json-file.ts"
 import { diff, entries, rebase, tabAt, tabsIn, tell, whole, type Change } from "./present/present.ts"
 import { handles, revealed, typeOf, type Args, type Json } from "../../core/baba/view.ts"
-import type { Cause, Running } from "../../core/baba/run.ts"
+import { BABA_ACTOR, type Cause, type Running } from "../../core/baba/run.ts"
 import { isPerson } from "../../core/session.ts"
 import { isShellView } from "./gen.ts"
 
@@ -403,9 +403,12 @@ export function textSession<M>(running: Running<M>, dir: string, actor: string, 
     seen: () => seen(root()),
     /** Marks a visited non-root route's revealed view as the agent's baseline. */
     seenRoute,
-    /** Marks all cached routes under `slot` as changed by another than this agent: the person in the browser, or another agent of the session. */
+    /**
+     * Marks all cached routes under `slot` as changed by another than this agent: the person in the browser, another agent
+     * of the session, or the baba by itself (`BABA_ACTOR`), as where its settings file was edited by hand.
+     */
     markExternalChange(slot: string, externalActor: string) {
-      const who = whoOf({ call: true, actor: externalActor } as Cause, actor)
+      const who = whoOf({ call: externalActor !== BABA_ACTOR, actor: externalActor }, actor)
 
       if (!who || who === "you") return
       markSlotDirty(slot, who)

@@ -7,7 +7,8 @@ import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
 import { afterEach, beforeEach, describe, expect, it } from "bun:test"
 import { BUILT, shellUi, buildUi, withSettings } from "../../../host/shell/src/hosting.ts"
-import { DEFAULTS, writeSettings } from "../../../core/settings.ts"
+import { writeSettings } from "../../../core/settings.ts"
+import { DEFAULTS } from "../../../ui/conventions.ts"
 import { copyNotes } from "../../support/notes.ts"
 
 const dirs: string[] = []

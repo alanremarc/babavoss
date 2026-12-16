@@ -199,3 +199,18 @@ describe("a page the front door gave an id and its key", () => {
     stop()
   })
 })
+
+describe("a page told the person's settings changed", () => {
+  it("reads them again, whoever wrote the file", () => {
+    let reread = 0
+    const stop = changes(
+      () => {},
+      () => {},
+      { onSettings: () => void reread++ }
+    )
+
+    Stream.last?.say("settings")
+    expect(reread).toBe(1)
+    stop()
+  })
+})

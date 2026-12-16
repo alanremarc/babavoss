@@ -212,7 +212,8 @@ export function createExternalBridge(options: ExternalBridgeOptions): {
         const rootChanged = nextRoot !== undefined && JSON.stringify(prevRoot) !== JSON.stringify(nextRoot)
 
         if (shouldBump && !alreadyBumped && !rootChanged) {
-          emitAll("gen-bump", { name: event.name, actor: event.cause?.actor ?? BABA_ACTOR, syncPending: false })
+          // A change no call made is the baba's own, whoever started the command that made it.
+          emitAll("gen-bump", { name: event.name, actor: event.cause?.call ? event.cause.actor : BABA_ACTOR, syncPending: false })
         }
         bumpTabs(event.name, !shouldBump)
       })
