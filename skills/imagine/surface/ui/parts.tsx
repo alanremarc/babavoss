@@ -1,7 +1,7 @@
 // The two small parts the home draws that the kit does not hold: one quiet head for a named group, one disclosure chevron.
 import type { ReactNode } from "react"
 import { ChevronRight } from "lucide-react"
-import { cn } from "babavoss/kit"
+import { cn } from "babavoss/ui"
 
 /** A group's name: small and quiet, never a banner; what it counts beside it, fainter. */
 export const Head = ({ count, className, children }: { count?: ReactNode; className?: string; children: ReactNode }) => (

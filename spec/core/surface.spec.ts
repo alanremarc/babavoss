@@ -17,7 +17,7 @@ import {
   type Running,
   type Saved,
   type Update,
-} from "../../framework/core/surface/index.ts"
+} from "../../core/surface/index.ts"
 
 type Note = { id: number; title: string; published: boolean; draft: string }
 type Model = { notes: Note[]; actor?: string; error?: string; busy?: boolean }

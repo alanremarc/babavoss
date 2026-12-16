@@ -1,6 +1,6 @@
 // Rendered Markdown preview inside the kit's Content.Prose column: YAML frontmatter metadata header when present, then
 // the body through the kit's Content.Markdown, its fenced code highlighted as the code view highlights it.
-import { cn, Content } from "babavoss/kit"
+import { cn, Content } from "babavoss/ui"
 import { highlightSnippet } from "./highlight.ts"
 
 export type FrontmatterEntry = { key: string; value: string }

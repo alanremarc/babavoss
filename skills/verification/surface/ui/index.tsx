@@ -4,7 +4,7 @@
 // and record steps through `baba`; the page draws, and the person reads and drills.
 import { useDeferredValue, useEffect, type ReactNode } from "react"
 import { ChevronLeft, ChevronRight, ListChecks } from "lucide-react"
-import { Button, Content, Frame, Header, cn, useInspector } from "babavoss/kit"
+import { Button, Content, Frame, Header, cn, useInspector } from "babavoss/ui"
 import { matchRoute, useLive, useTab } from "babavoss/ui"
 import { Inline, Lamp, LIT, WORD, ago, useNow, type Result, type Walked } from "./parts.tsx"
 

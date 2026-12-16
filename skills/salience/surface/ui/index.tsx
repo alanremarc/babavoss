@@ -15,7 +15,7 @@ import {
   useInspector,
   usePref,
   type InspectorStatus,
-} from "babavoss/kit"
+} from "babavoss/ui"
 import { useConventions, useLive, useTab } from "babavoss/ui"
 import type { SalienceRootView, SkillDetailView } from "../src/surface.ts"
 import {

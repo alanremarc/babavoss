@@ -406,7 +406,7 @@ describe("v2 board persistence, custom TSX views & UI rendering", () => {
       mkdirSync(join(dir, ".local/canvases/views"), { recursive: true })
       writeFileSync(
         join(dir, ".local/canvases/views/PulseCard.tsx"),
-        `import { useState } from "react"\nimport { cn } from "babavoss/kit"\nexport default function PulseCard({ label }: { label: string }) {\n  const [n] = useState(1)\n  return <div className={cn("p-2")}>{label}: {n}</div>\n}\n`,
+        `import { useState } from "react"\nimport { cn } from "babavoss/ui"\nexport default function PulseCard({ label }: { label: string }) {\n  const [n] = useState(1)\n  return <div className={cn("p-2")}>{label}: {n}</div>\n}\n`,
       )
 
       const views = scanCustomViews(dir)

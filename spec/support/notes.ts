@@ -4,12 +4,12 @@ import { join } from "node:path"
 import { fileURLToPath } from "node:url"
 
 /** The framework's internals, which the fixture reaches as only a root of the framework does: by a path into this checkout. */
-const FRAMEWORK = "../../../../framework/"
+const FRAMEWORK = "../../../../"
 const OWN = ["scripts/open.ts", "src/root.ts", "ui/styles.css"]
 
 /** Copies the fixture's directories into `dir`: its paths are written for where it sits here, and made absolute in the copy. */
 export function copyNotes(dir: string, names = ["scripts", "src", "ui"]) {
-  const framework = fileURLToPath(new URL("../../framework/", import.meta.url))
+  const framework = fileURLToPath(new URL("../../", import.meta.url))
 
   mkdirSync(dir, { recursive: true })
   for (const name of names) cpSync(new URL(`./notes/${name}`, import.meta.url), join(dir, name), { recursive: true })

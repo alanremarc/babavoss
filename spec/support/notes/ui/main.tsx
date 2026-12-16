@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react"
 import { createRoot } from "react-dom/client"
 import { BellIcon, BellRingIcon, CheckIcon, PlusIcon, StickyNoteIcon, Trash2Icon } from "lucide-react"
 import type { Handle } from "babavoss/core"
-import { Button, Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "babavoss/kit"
+import { Button, Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "babavoss/ui"
 import { call, changes, read } from "babavoss/ui"
 import "./styles.css"
 

@@ -8,7 +8,7 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { fileURLToPath } from "node:url"
 import { expect, test } from "bun:test"
-import { frontFile, type Front } from "../../framework/runtime/front.ts"
+import { frontFile, type Front } from "../../host/runtime/front.ts"
 import { poll } from "../support/poll.ts"
 
 const checkout = fileURLToPath(new URL("../..", import.meta.url))

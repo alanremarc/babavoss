@@ -1,4 +1,4 @@
 /* The notes fixture uses the kit's design language. */
-@import "../../../../framework/kit/styles.css";
+@import "../../../../ui/kit/styles.css";
 
 @source ".";

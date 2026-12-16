@@ -3,7 +3,7 @@
 // unfolds. An Edit Mode port tells how many folders are open and how many rows carry a mark.
 import { useEffect, useRef, useState, type RefObject } from "react"
 import { ChevronsDownUpIcon, EyeIcon, EyeOffIcon, FolderIcon, RefreshCwIcon, SearchIcon, XIcon } from "lucide-react"
-import { Button, Sidebar, useInspector } from "babavoss/kit"
+import { Button, Sidebar, useInspector } from "babavoss/ui"
 import { modKey } from "babavoss/ui"
 import { fileIconFor, parentDir } from "./helpers.tsx"
 import { Marks } from "./marks.tsx"

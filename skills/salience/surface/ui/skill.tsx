@@ -1,7 +1,7 @@
 // Level 2 · Skill: the posture the skill always holds, as one sentence, then its gate topology, a line a framing, each
 // with the situation that loads it. What hurts, the promptware files and the boundary are one labelled line each.
 import { useContext } from "react"
-import { Content, cn } from "babavoss/kit"
+import { Content, cn } from "babavoss/ui"
 import { useTab } from "babavoss/ui"
 import type { Framing, SkillDetailView } from "../src/surface.ts"
 import { flaggedOf, paths, scopeOf, sequenceOf, UNSCOPED } from "../src/zoom.ts"

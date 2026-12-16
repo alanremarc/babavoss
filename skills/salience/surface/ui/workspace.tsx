@@ -1,7 +1,7 @@
 // Level 1 · Workspace: one line a skill. Who it makes of its reader, its gate topology as a row of dots, and a single
 // amber mark where something hurts; nothing of what a skill says shows until it is zoomed into.
 import { ChevronRightIcon, ScanEyeIcon } from "lucide-react"
-import { Content, cn, usePref } from "babavoss/kit"
+import { Content, cn, usePref } from "babavoss/ui"
 import type { GateKind, SalienceRootView, SkillSummary } from "../src/surface.ts"
 import { Column, Head, RING, Rows, ZoomRow, plural } from "./parts.tsx"
 

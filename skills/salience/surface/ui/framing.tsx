@@ -1,7 +1,7 @@
 // Level 3 · Framing: one situational framing whole — its gate, the situation that loads it, its stance — and under it
 // the primitives scoped to it as headlines only, grouped by situational moment (`## <When>`) or pivoted by operator.
 import type { ReactNode } from "react"
-import { Content, cn, usePref } from "babavoss/kit"
+import { Content, cn, usePref } from "babavoss/ui"
 import type { GateKind, SkillDetailView } from "../src/surface.ts"
 import { headlineOf, kindOf, paths, sequenceOf, situationsOf, type Primitive, type Scope } from "../src/zoom.ts"
 import { Anchor, Column, FlagToggle, Head, Kicker, Label, RING, Rows, Run, STRUCK, ZoomRow, useFlag } from "./parts.tsx"

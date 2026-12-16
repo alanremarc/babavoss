@@ -4,7 +4,7 @@
 // hover), the one asked for brought into view.
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react"
 import { ArrowDownIcon, ArrowUpIcon, CaseSensitiveIcon, LockIcon, XIcon } from "lucide-react"
-import { Button, cn, Content, useInspector } from "babavoss/kit"
+import { Button, cn, Content, useInspector } from "babavoss/ui"
 import type { FileView } from "../src/disk.ts"
 import type { Status } from "../src/pieces.ts"
 import { formatBytes } from "./helpers.tsx"

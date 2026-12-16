@@ -5,7 +5,7 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { fileURLToPath } from "node:url"
 import { afterEach, expect, it } from "bun:test"
-import { action, serveSurface, surface, view, type ServedSurface } from "../../framework/core/surface/index.ts"
+import { action, serveSurface, surface, view, type ServedSurface } from "../../core/surface/index.ts"
 
 const checkout = fileURLToPath(new URL("../..", import.meta.url))
 const dirs: string[] = []

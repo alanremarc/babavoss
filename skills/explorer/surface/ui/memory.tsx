@@ -4,7 +4,7 @@
 // whether the change touches it yet.
 import { useState, type ReactNode } from "react"
 import { ChevronRight, CircleIcon, TelescopeIcon } from "lucide-react"
-import { Content, cn } from "babavoss/kit"
+import { Content, cn } from "babavoss/ui"
 import { useLive, useTab } from "babavoss/ui"
 import { StateGlyph, Stands } from "./marks.tsx"
 import type { ExplorationView, JournalView, Overview, PieceRow, StrokesView, StrokeState, StrokeView } from "./types.ts"

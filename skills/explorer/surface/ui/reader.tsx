@@ -3,7 +3,7 @@
 // marked in the gutter. Keys: Ctrl/Cmd+F find in file, Alt+Z wrap.
 import { useEffect, useState } from "react"
 import { CheckIcon, Code2Icon, CopyIcon, EyeIcon, SearchIcon, WrapTextIcon } from "lucide-react"
-import { Button, Content, Header, cn, usePref } from "babavoss/kit"
+import { Button, Content, Header, cn, usePref } from "babavoss/ui"
 import { modKey, useLive, useTab } from "babavoss/ui"
 import { CodeViewer, type ViewMode } from "./code-viewer.tsx"
 import { Stands } from "./marks.tsx"

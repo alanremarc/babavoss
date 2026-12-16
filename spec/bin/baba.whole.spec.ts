@@ -7,7 +7,7 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { fileURLToPath } from "node:url"
 import { expect, test } from "bun:test"
-import { REPOSITORY, VERSION } from "../../framework/runtime/update.ts"
+import { REPOSITORY, VERSION } from "../../host/runtime/update.ts"
 import { poll } from "../support/poll.ts"
 
 const checkout = fileURLToPath(new URL("../..", import.meta.url))

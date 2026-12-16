@@ -2,7 +2,7 @@
 // age, and Markdown run inline for a title. Rows, pages, empties and Markdown blocks are the kit's.
 import { useEffect, useState } from "react"
 import { Check, Minus, X } from "lucide-react"
-import { Content, cn } from "babavoss/kit"
+import { Content, cn } from "babavoss/ui"
 
 export type Result = "" | "pass" | "fail" | "skip"
 export type Walked = "open" | "failed" | "passed"

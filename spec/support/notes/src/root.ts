@@ -2,8 +2,8 @@
 // with a page the person sees it through.
 import { setTimeout as sleep } from "node:timers/promises"
 import { action, surface, view, type Update } from "babavoss/core"
-import { defineRoot } from "../../../../framework/runtime/root.ts"
-import { shellUi } from "../../../../framework/tribe/src/hosting.ts"
+import { defineRoot } from "../../../../host/runtime/root.ts"
+import { shellUi } from "../../../../host/shell/src/hosting.ts"
 
 type Note = { text: string; due?: "pending" | "due" }
 type Model = { items: Note[] }

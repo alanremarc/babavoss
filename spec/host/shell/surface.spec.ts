@@ -1,0 +1,598 @@
+// The shell's surface: discovered surfaces listed at / and opened as tabs, tab facts/actions carried to /,
+// path prefixing, per-tab error isolation, `show` pointing, and row action patterns.
+import { setTimeout as sleep } from "node:timers/promises"
+import { describe, expect, it } from "bun:test"
+import { action, run, story, surface, view, type Ports, type Saved, type Update } from "../../../core/index.ts"
+import { RESERVED } from "../../../host/runtime/provision.ts"
+import { addressed, arranged, EMPTY, PATHS, patterned, shell, whole } from "../../../host/shell/src/surface.ts"
+import { own } from "../../../ui/tab.tsx"
+
+type Model = { title: string; n: number; busy?: boolean }
+type Event = { kind: "bumped" } | { kind: "failed"; error: string }
+type Command = { kind: "later" }
+
+const bump = action({
+  name: "bump",
+  description: "add",
+  subject: {},
+  inputs: { by: "number" },
+  update: (m: Model, { by }): Update<Model, Command> => ({ model: { ...m, n: m.n + by } }),
+})
+const later = action({
+  name: "later",
+  description: "bump soon",
+  subject: {},
+  inputs: {},
+  update: (m: Model): Update<Model, Command> => ({ model: { ...m, busy: true }, commands: [{ kind: "later" }] }),
+})
+const pages = view([bump, later], {
+  "/": (m) => ({ title: m.title, n: m.n, detail: { at: "/n" }, bump: bump.bind({}), ...(!m.busy && { later: later.bind({}) }) }),
+  "/n": (m) => ({ at: "/n", n: m.n }),
+})
+const counter = surface<Model, Event, Command>({
+  description: "counts things",
+  init: () => ({ title: "Counter", n: 0 }),
+  start: () => [{ kind: "later" }],
+  update: (m, msg) => (msg.kind === "call" ? pages.update(m, msg) : msg.kind === "bumped" ? { model: { ...m, n: m.n + 1, busy: false } } : { model: m }),
+  view: pages.view,
+  async run(_c, send) {
+    await sleep(5)
+    send({ kind: "bumped" })
+  },
+  failed: (_c, error) => ({ kind: "failed", error }),
+})
+const fragile: typeof counter = {
+  ...counter,
+  start: (m: Model) => {
+    if (m.n < 0) throw new Error("negative")
+
+    return [{ kind: "later" }]
+  },
+  working: (m: Model) => {
+    if (m.n < 0) throw new Error("negative")
+
+    return true
+  },
+  update: (m: Model, msg) => {
+    if (m.n < 0) throw new Error("negative")
+
+    return counter.update(m, msg)
+  },
+  view: (m: Model, path) => {
+    if (m.n < 0) throw new Error("negative")
+
+    return pages.view(m, path)
+  },
+}
+const negative = { tabs: [{ n: 1, surface: "counter", model: { title: "Counter", n: -1 } }], next: 2 }
+const memory = <M>(): Pick<Ports<M>, "load" | "save"> => {
+  let kept: Saved | undefined
+
+  return { load: () => kept, save: (saved) => void (kept = saved) }
+}
+const settled = (r: { subscribe(fn: () => void): () => void; busy(): number }) =>
+  new Promise<void>((done) => {
+    const off = r.subscribe(() => {
+      if (!r.busy()) {
+        off()
+        done()
+      }
+    })
+  })
+
+describe("the shell surface", () => {
+  it("lists its surfaces with open, opens them as tabs, routes calls and events into the tab, and closes", async () => {
+    const r = run(shell({ counter }), memory())
+
+    try {
+      expect(r.read("/")).toEqual({
+        title: "baba",
+        surfaces: [{ name: "counter", description: "counts things", open: expect.objectContaining({ name: "open", args: { surface: "counter" } }) }],
+        tabs: [],
+      })
+      expect(await r.call("/", "open", { surface: "nope" }, "agent")).toMatchObject({ outcome: "refused" })
+
+      const opened = await r.call("/", "open", { surface: "counter" }, "agent")
+
+      expect(opened).toMatchObject({ outcome: "written", view: { tabs: [{ at: "/counter", n: 1, surface: "counter", title: "Counter" }] } })
+      await settled(r)
+      expect(r.read("/counter")).toMatchObject({ n: 1 })
+      expect(r.read("/counter/n")).toMatchObject({ n: 1 })
+      expect(r.read("/tabs/1")).toBeUndefined()
+      expect(await r.call("/counter", "bump", { by: 2 }, "agent")).toMatchObject({ outcome: "written", view: { n: 3 } })
+      expect(await r.call("/counter", "later", {}, "agent")).toMatchObject({ outcome: "written" })
+      expect(r.jobs()).toEqual(["agent"])
+      await settled(r)
+      expect(r.read("/counter/n")).toMatchObject({ n: 4 })
+      expect(await r.call("/", "close", { n: 1 }, "agent")).toMatchObject({ outcome: "written", view: { tabs: [] } })
+      expect(r.read("/counter")).toBeUndefined()
+      expect(await r.call("/counter", "bump", { by: 1 }, "agent")).toEqual({
+        outcome: "refused",
+        reason: "/counter was closed by the agent: open it with open surface=counter at /",
+      })
+    } finally {
+      await r.stop()
+    }
+  })
+
+  it("is an empty desktop with no surfaces and carries the project title", () => {
+    expect(story(shell({})).agent.sees("/")).toEqual({ title: "baba", empty: EMPTY, surfaces: [], tabs: [] })
+    expect(EMPTY).toContain("baba new NAME")
+
+    const titled = story(shell({}, { title: "Billing desk" }))
+
+    expect([titled.agent.sees("/")!.title, titled.person.sees("/")!.title]).toEqual(["Billing desk", "Billing desk"])
+  })
+
+  it("restores its tabs with their surfaces' models and starts their commands again", async () => {
+    const ports = memory<unknown>()
+    const first = run(shell({ counter }), ports)
+
+    await first.call("/", "open", { surface: "counter" }, "agent")
+    await settled(first)
+    await first.call("/counter", "bump", { by: 5 }, "agent")
+    await first.stop()
+
+    const second = run(shell({ counter }), ports)
+
+    expect(second.busy()).toBe(1)
+    await settled(second)
+    expect(second.read("/counter/n")).toMatchObject({ n: 7 })
+    await second.stop()
+  })
+
+  it("tells the agent at / what changes in a tab: each tab carries its surface's facts and actions", async () => {
+    const { agent, person, world } = story(shell({ counter }))
+
+    await agent.call("/", "open", { surface: "counter" })
+    await world.settle({ kind: "tab", n: 1, event: { kind: "bumped" } })
+    expect(agent.sees("/")!.tabs).toMatchObject([{ at: "/counter", surface: "counter", title: "Counter", facts: { n: 1, detail: { at: "/counter/n" } } }])
+    expect(JSON.stringify((agent.sees("/")!.tabs as { facts: unknown }[])[0]!.facts)).not.toContain("bump")
+    expect(agent.sees("/")!.tabs).toMatchObject([{ actions: [{ at: "/counter", offers: [{ name: "bump" }, { name: "later" }] }] }])
+    agent.told()
+    await person.call("/counter", "bump", { by: 2 })
+    expect(agent.told()).toEqual(['/counter "Counter" (tab 1)', "n: 1 → 3"])
+  })
+
+  it("gives the paths a surface names under at whole, and a tab's page its own back", async () => {
+    const { agent } = story(shell({ counter }))
+
+    await agent.call("/", "open", { surface: "counter" })
+    expect(agent.sees("/counter")).toMatchObject({ detail: { at: "/counter/n" } })
+    expect(agent.sees(String((agent.sees("/counter")!.detail as { at: string }).at))).toMatchObject({ n: 0 })
+    expect(whole({ at: "/", list: [{ at: "/a/b", when: { at: 5 } }], file: "/etc" }, "/queue")).toEqual({
+      at: "/queue",
+      list: [{ at: "/queue/a/b", when: { at: 5 } }],
+      file: "/etc",
+    })
+    expect(own({ at: "/queue", list: [{ at: "/queue/a/b" }, { at: "/queues/c" }] }, "/queue")).toEqual({
+      at: "/",
+      list: [{ at: "/a/b" }, { at: "/queues/c" }],
+    })
+  })
+
+  it("keeps a tab whose surface fails on what it keeps to that tab: / lists it as broken, with why, and it can be closed", async () => {
+    const issues = view([], { "/": (m: { issues: string[] }) => ({ title: "Queue", open: m.issues.filter(Boolean).length }) })
+    const queue = (restore?: (saved: unknown) => { issues: string[] }) =>
+      surface<{ issues: string[] }, { kind: "none" }, never>({
+        description: "keeps issues",
+        init: () => ({ issues: [] }),
+        ...(restore && { restore }),
+        update: (m) => ({ model: m }),
+        view: issues.view,
+        run: async () => {},
+        failed: () => ({ kind: "none" }),
+      })
+    const ports = memory<unknown>()
+    const first = run(shell({ counter }), ports)
+
+    await first.call("/", "open", { surface: "counter" }, "agent")
+    await settled(first)
+    await first.stop()
+
+    const second = run(shell({ counter: queue(), queue: queue() }), ports)
+
+    try {
+      await second.call("/", "open", { surface: "queue" }, "agent")
+
+      const home = second.read("/", "agent")!
+
+      expect(home.tabs).toMatchObject([
+        {
+          at: "/counter",
+          surface: "counter",
+          broken: expect.stringContaining("tab 1 is broken: its counter surface fails on the state the tab keeps"),
+          close: { name: "close", args: { n: 1 } },
+        },
+        { at: "/queue", surface: "queue", title: "Queue", facts: { open: 0 } },
+      ])
+      expect(second.read("/counter")).toMatchObject({ broken: expect.stringContaining("tab 1 is broken") })
+      expect(await second.call("/", "open", { surface: "queue" }, "agent")).toMatchObject({ outcome: "written" })
+      expect(second.failure()).toBeUndefined()
+      expect(await second.call("/", "close", { n: 1 }, "agent")).toMatchObject({ outcome: "written", view: { tabs: [{ surface: "queue" }] } })
+      expect(second.read("/queue")).toMatchObject({ open: 0 })
+    } finally {
+      await second.stop()
+    }
+
+    const unrestorable = queue(() => {
+      throw new Error("saved issues are not a list")
+    })
+    const third = run(shell({ queue: unrestorable }), ports)
+
+    try {
+      expect(third.failure()).toBeUndefined()
+      expect(third.read("/")!.tabs).toMatchObject([
+        {
+          at: "/queue",
+          broken: expect.stringContaining("tab 2 is broken: its queue surface cannot restore the state the tab keeps (saved issues are not a list)"),
+          close: { name: "close" },
+        },
+      ])
+    } finally {
+      await third.stop()
+    }
+  })
+
+  it("refuses a call into a broken tab with why, and lets its events land nowhere", () => {
+    const program = shell({ counter: fragile })
+    const model = { tabs: [{ n: 1, surface: "counter", model: { title: "Counter", n: -1 } }], next: 2 }
+
+    expect(program.update(model, { kind: "call", path: "/counter", handle: "bump", args: { by: 1 }, actor: "agent" })).toEqual({
+      refused: expect.stringContaining("tab 1 is broken: its counter surface fails on the state the tab keeps (negative)"),
+    })
+    expect(program.update(model, { kind: "tab", n: 1, event: { kind: "bumped" } })).toEqual({ model })
+    expect(program.working?.(model)).toBe(false)
+    expect(program.start?.(model)).toEqual([])
+  })
+
+  it("says why a call into a broken tab is refused, in the refusal itself", async () => {
+    const { agent } = story(shell({ counter: fragile }), { model: negative })
+
+    expect(await agent.call("/counter", "bump", { by: 1 })).toMatchObject({
+      outcome: "refused",
+      reason: expect.stringContaining("tab 1 is broken: its counter surface fails on the state the tab keeps (negative)"),
+    })
+  })
+
+  it("puts a tab's fault on the surface's code when it fails on a fresh state too", () => {
+    const unwritten: typeof counter = {
+      ...counter,
+      view: () => {
+        throw new Error("view is not written yet")
+      },
+    }
+    const kept = { model: { tabs: [{ n: 1, surface: "counter", model: { title: "Counter", n: 3 } }], next: 2 } }
+    const { agent } = story(shell({ counter: unwritten }), kept)
+
+    expect(agent.sees("/")!.tabs).toMatchObject([
+      {
+        at: "/counter",
+        broken: expect.stringContaining("tab 1 is broken: its counter surface fails in its own code (view is not written yet)"),
+        close: { name: "close" },
+      },
+    ])
+  })
+
+  it("keeps a path its surface cannot show to that path while the rest of the tab works", async () => {
+    const split: typeof counter = {
+      ...counter,
+      start: undefined,
+      view: (m: Model, path) => {
+        if (path === "/n") throw new Error("n is not shown yet")
+
+        return pages.view(m, path)
+      },
+    }
+    const { agent } = story(shell({ counter: split }))
+
+    await agent.call("/", "open", { surface: "counter" })
+    expect(agent.sees("/")!.tabs).toMatchObject([{ at: "/counter", title: "Counter", facts: { n: 0 } }])
+    expect(agent.sees("/")!.tabs).not.toMatchObject([{ broken: expect.anything() }])
+    expect(agent.sees("/counter/n")).toMatchObject({
+      broken: expect.stringContaining("/counter/n cannot be shown: its counter surface fails there (n is not shown yet)"),
+    })
+    expect(await agent.call("/counter/n", "bump", { by: 1 })).toMatchObject({ outcome: "refused", reason: expect.stringContaining("/counter/n cannot be shown") })
+    expect(await agent.call("/counter", "bump", { by: 2 })).toMatchObject({ outcome: "written", view: { n: 2 } })
+  })
+
+  it("reads a tab's view at / once for the desktop and summarizes row actions as one pattern", async () => {
+    type Rows = { rows: number[]; bad?: number }
+
+    const read: string[] = []
+    const drop = action({ name: "drop", description: "drop row N", subject: { n: "number" }, inputs: {}, update: (m: Rows, { n }): Update<Rows, never> => ({ model: { ...m, rows: m.rows.filter((r) => r !== n) } }) })
+    const fail = action({ name: "fail", description: "fail at a row", subject: {}, inputs: { n: "number" }, update: (m: Rows, { n }): Update<Rows, never> => ({ model: { ...m, bad: n } }) })
+    const listed = view([drop, fail], {
+      "/": (m) => ({ title: "Rows", fail: fail.bind({}), rows: m.rows.map((n) => ({ at: `/rows/${n}`, n })) }),
+      "/rows/:n": (m, { n }) => {
+        if (Number(n) === m.bad) throw new Error("a bad row")
+
+        return { n: Number(n), drop: drop.bind({ n: Number(n) }) }
+      },
+    })
+    const rows = surface<Rows, { kind: "none" }, never>({
+      description: "rows",
+      init: () => ({ rows: Array.from({ length: 40 }, (_, i) => i + 1) }),
+      update: (m, msg) => (msg.kind === "call" ? listed.update(m, msg) : { model: m }),
+      view: (m, path) => {
+        read.push(path)
+
+        return listed.view(m, path)
+      },
+      run: async () => {},
+      failed: () => ({ kind: "none" }),
+    })
+    const { agent } = story(shell({ rows, counter: { ...counter, start: undefined } }))
+
+    await agent.call("/", "open", { surface: "rows" })
+    await agent.call("/", "open", { surface: "counter" })
+    read.length = 0
+
+    const pattern = { at: "/rows/rows/N", offers: [{ name: "drop", fixed: { n: "N" }, open: {}, description: "drop row N" }] }
+
+    expect(agent.sees("/")!.tabs).toMatchObject([{ at: "/rows", title: "Rows", actions: [{ at: "/rows", offers: [{ name: "fail" }] }, pattern] }, { at: "/counter" }])
+    expect(read.filter((path) => path === "/")).toHaveLength(1)
+    expect(read.filter((path) => path !== "/")).toHaveLength(40)
+    await agent.call("/rows", "fail", { n: 7 })
+    expect(agent.sees("/")!.tabs).toMatchObject([{ at: "/rows", title: "Rows", actions: [{ at: "/rows" }, pattern] }, { at: "/counter" }])
+  })
+
+  it("refuses to open a tab whose surface fails as it opens", async () => {
+    const failing = (part: "init" | "start" | "view"): typeof counter => ({
+      ...counter,
+      [part]: () => {
+        throw new Error(`${part} fails`)
+      },
+    })
+    const { agent } = story(shell({ "fails-in-init": failing("init"), "fails-in-start": failing("start"), "fails-in-view": failing("view"), counter }))
+
+    for (const part of ["init", "start", "view"]) {
+      expect(await agent.call("/", "open", { surface: `fails-in-${part}` })).toEqual({
+        outcome: "refused",
+        reason: `no fails-in-${part} tab is opened: its surface fails as it opens (${part} fails); fix the surface's code`,
+      })
+    }
+    expect(agent.sees("/")!.tabs).toEqual([])
+    expect(await agent.call("/", "open", { surface: "counter" })).toMatchObject({ outcome: "written", view: { tabs: [{ at: "/counter" }] } })
+  })
+
+  it("lets the agent show a place in a tab to bring it to the front", async () => {
+    const { agent, person, world } = story(shell({ counter }))
+
+    expect(agent.offered("/")).not.toContain("show")
+    await agent.call("/", "open", { surface: "counter" })
+    await world.settle({ kind: "tab", n: 1, event: { kind: "bumped" } })
+    expect(agent.offered("/")).toContain("show")
+    expect(person.offered("/")).not.toContain("show")
+    await agent.call("/", "show", { at: "/counter/n/" })
+    expect(person.sees("/")!.pointed).toEqual({ at: "/counter/n", n: 2 })
+    await agent.call("/", "show", { at: "/counter/n" })
+    expect(person.sees("/")!.pointed).toEqual({ at: "/counter/n", n: 3 })
+    expect(await agent.call("/", "show", { at: "/counter/nope" })).toEqual({
+      outcome: "refused",
+      reason: "nothing at /counter/nope: the counter surface has no such path",
+    })
+    expect(await agent.call("/", "show", { at: "/queue" })).toEqual({ outcome: "refused", reason: "nothing at /queue" })
+    expect(await agent.call("/", "show", { at: "/settings" })).toMatchObject({ outcome: "refused", reason: expect.stringContaining("not in a tab") })
+  })
+
+  it("drops where it last pointed when it restores", () => {
+    const kept = { tabs: [{ n: 1, surface: "counter", model: { title: "Counter", n: 0 } }], next: 2, pointed: { at: "/counter", n: 3 } }
+
+    expect(shell({ counter }).restore!(kept).pointed).toBeUndefined()
+  })
+
+  it("gives a tab's notices with the tab's path whole and its surface named", async () => {
+    type Said = { n: number }
+    const say = action({
+      name: "say",
+      description: "say",
+      subject: {},
+      inputs: {},
+      update: (m: Said): Update<Said, never> => ({ model: { n: m.n + 1 }, notices: ["said once", { text: "said there", at: "/things/1" }] }),
+    })
+    const speaking = view([say], { "/": (m) => ({ n: m.n, say: say.bind({}) }) })
+    const sayer = surface<Said, { kind: "none" }, never>({
+      description: "says",
+      init: () => ({ n: 0 }),
+      update: (m, msg) => (msg.kind === "call" ? speaking.update(m, msg) : { model: m }),
+      view: speaking.view,
+      run: async () => {},
+      failed: () => ({ kind: "none" }),
+    })
+    const r = run(shell({ sayer }), memory())
+    const heard: unknown[] = []
+
+    r.notices(({ cause: _cause, ...n }) => heard.push(n))
+    await r.call("/", "open", { surface: "sayer" }, "agent")
+    await r.call("/sayer", "say", {}, "person")
+    expect(heard).toEqual([
+      { text: "said once", at: "/sayer", from: "sayer" },
+      { text: "said there", at: "/sayer/things/1", from: "sayer" },
+    ])
+    await r.stop()
+  })
+
+  it("refuses bad surface names", () => {
+    expect(() => shell({ "Bad Name": counter })).toThrow("kebab-case")
+  })
+})
+
+describe("a tab's address", () => {
+  it("is its surface's name: a read, a call and a highlight at /NAME go to the tab", async () => {
+    const { agent, person } = story(shell({ counter }))
+
+    await agent.call("/", "open", { surface: "counter" })
+    agent.told()
+    expect(agent.sees("/")!.tabs).toMatchObject([{ at: "/counter", n: 1, facts: { detail: { at: "/counter/n" } }, actions: [{ at: "/counter", offers: [{ name: "bump" }, { name: "later" }] }] }])
+    expect(agent.sees("/counter")).toMatchObject({ title: "Counter", detail: { at: "/counter/n" } })
+    expect(agent.sees("/counter/n")).toEqual({ at: "/counter/n", n: 0 })
+    expect(await agent.call("/counter", "bump", { by: 2 })).toMatchObject({ outcome: "written", view: { n: 2 } })
+    expect(await agent.call("/", "show", { at: "/counter/n" })).toMatchObject({ outcome: "written" })
+    expect(person.sees("/")!.pointed).toEqual({ at: "/counter/n", n: 2 })
+    agent.told()
+    await person.call("/counter", "bump", { by: 1 })
+    expect(agent.told()).toEqual(['/counter "Counter" (tab 1)', "n: 2 → 3"])
+  })
+
+  it("stays the surface's when closed and re-opened, and says who closed it while it is closed", async () => {
+    const { agent, person } = story(shell({ counter }))
+
+    await agent.call("/", "open", { surface: "counter" })
+    await agent.call("/counter", "bump", { by: 2 })
+    agent.told()
+    await person.call("/", "close", { n: 1 })
+    expect(await agent.call("/counter", "bump", { by: 1 })).toEqual({
+      outcome: "refused",
+      reason: "/counter was closed by the person: open it with open surface=counter at /",
+    })
+    await person.call("/", "open", { surface: "counter" })
+    expect(await agent.call("/counter", "bump", { by: 1 })).toMatchObject({ outcome: "written", view: { n: 1 } })
+  })
+
+  it("never stands on the shell's own paths", () => {
+    expect(PATHS.every((name) => RESERVED.includes(name))).toBe(true)
+    expect(addressed("/settings/1")).toBeUndefined()
+    expect(addressed("/queue/issues/42/")).toEqual({ name: "queue", path: "/issues/42" })
+
+    const listed = story(shell({ settings: counter, counter })).agent.sees("/")!.surfaces as { name: string }[]
+
+    expect(listed.map((s) => s.name)).toEqual(["counter"])
+  })
+
+  it("lists its surfaces in a fixed order: the project's, then the person's own, alphabetical within each", () => {
+    const s = shell({ zeta: counter, files: counter, canvas: counter, alpha: counter }, { global: ["canvas", "alpha"], broken: { queue: "fails" } })
+    const listed = story(s).agent.sees("/")!.surfaces as { name: string }[]
+
+    expect(listed.map((it) => it.name)).toEqual(["files", "queue", "zeta", "alpha", "canvas"])
+  })
+
+  it("lists first the surfaces the person arranged, in their order, and saves it for the project", async () => {
+    let stored = ["zeta", "gone"]
+    const s = shell({ zeta: counter, files: counter, canvas: counter }, { global: ["canvas"], order: { saved: () => stored, save: (names) => (stored = names) } })
+    const { agent, person } = story(s)
+    const names = () => (agent.sees("/")!.surfaces as { name: string }[]).map((it) => it.name)
+
+    expect(names()).toEqual(["zeta", "files", "canvas"])
+    expect(await person.call("/", "arrange", { order: "canvas files" })).toMatchObject({ outcome: "written" })
+    expect(names()).toEqual(["canvas", "files", "zeta"])
+    expect(stored).toEqual(["canvas", "files", "zeta", "gone"])
+    expect(await agent.call("/", "arrange", { order: "files nope" })).toMatchObject({ outcome: "refused", reason: expect.stringContaining("no surface nope") })
+    expect(await agent.call("/", "arrange", { order: " " })).toMatchObject({ outcome: "refused", reason: expect.stringContaining("name the surfaces") })
+    expect(names()).toEqual(["canvas", "files", "zeta"])
+  })
+
+  it("keeps the order of the surfaces an arrange leaves unnamed", async () => {
+    let stored = ["zeta", "files", "canvas"]
+    const { agent } = story(shell({ zeta: counter, files: counter, canvas: counter }, { order: { saved: () => stored, save: (names) => (stored = names) } }))
+
+    await agent.call("/", "arrange", { order: "canvas" })
+    expect(stored).toEqual(["canvas", "zeta", "files"])
+  })
+
+  it("lists the order another session saved, as it now stands", () => {
+    let stored = ["files"]
+    const { agent } = story(shell({ zeta: counter, files: counter }, { order: { saved: () => stored, save: () => {} } }))
+    const names = () => (agent.sees("/")!.surfaces as { name: string }[]).map((it) => it.name)
+
+    expect(names()).toEqual(["files", "zeta"])
+    stored = ["zeta"]
+    expect(names()).toEqual(["zeta", "files"])
+  })
+
+  it("offers arrange only where there are surfaces to arrange", () => {
+    expect(story(shell({ counter })).agent.sees("/")!.arrange).toBeUndefined()
+    expect(story(shell({ counter, files: counter })).agent.sees("/")!.arrange).toMatchObject({ name: "arrange" })
+  })
+
+  it("keeps an order's first mention and drops names that are not surfaces", () => {
+    expect(arranged(["a", "b", "c", "g"], ["c", "x", "c", "a"], new Set(["b"]))).toEqual(["c", "a", "g", "b"])
+  })
+
+  it("gives a surface one tab: opening it again, by anyone, focuses that tab", async () => {
+    const { agent, person } = story(shell({ counter }))
+
+    await person.call("/", "open", { surface: "counter" })
+    await person.call("/", "open", { surface: "counter" })
+    await agent.call("/", "open", { surface: "counter" })
+    expect(agent.sees("/")!.tabs).toMatchObject([{ at: "/counter", n: 1 }])
+  })
+
+  it("lists unloadable surfaces as broken and preserves their open tabs until fixed", async () => {
+    const why = "Unexpected end of file"
+    const { agent } = story(shell({ counter }, { broken: { queue: why } }))
+    const home = agent.sees("/")!
+
+    expect(home.surfaces).toEqual([
+      { name: "counter", description: "counts things", open: expect.objectContaining({ name: "open" }) },
+      { name: "queue", broken: `the queue surface does not load (${why}); fix its code, and it is loaded again` },
+    ])
+    expect(await agent.call("/", "open", { surface: "queue" })).toMatchObject({ outcome: "refused", reason: expect.stringContaining("not offered") })
+    expect(await agent.call("/", "open", { surface: "counter" })).toMatchObject({ outcome: "written" })
+  })
+
+  it("lets anyone open a surface's tab, and brings it to the front only for an agent; an older shell's two tabs of one surface keep the first", async () => {
+    const s = shell({ counter })
+    const { agent, person } = story(s)
+
+    await person.call("/", "open", { surface: "counter" })
+    expect(agent.sees("/")!.tabs).toEqual([expect.objectContaining({ at: "/counter", n: 1, surface: "counter" })])
+    expect((agent.sees("/")!.tabs as Record<string, unknown>[])[0]!.unacknowledged).toBeUndefined()
+    expect(agent.sees("/")!.pointed).toBeUndefined()
+
+    await agent.call("/", "open", { surface: "counter" })
+    expect(agent.sees("/")!.tabs).toHaveLength(1)
+    expect(agent.sees("/")!.pointed).toMatchObject({ at: "/counter" })
+
+    const restored = s.view(
+      s.restore!({
+        next: 3,
+        tabs: [
+          { n: 1, surface: "counter", model: { n: 0, note: "" }, acked: true },
+          { n: 2, surface: "counter", model: { n: 0, note: "" } },
+        ],
+      }),
+      "/",
+      "agent"
+    )!.tabs as Record<string, unknown>[]
+
+    expect(restored).toMatchObject([{ at: "/counter", n: 1 }])
+    expect(restored).toHaveLength(1)
+  })
+
+  it("names the skill that teaches each open tab", async () => {
+    const { agent } = story(shell({ counter, files: counter }, { skillOf: (name) => (name === "files" ? ".agents/skills/files/SKILL.md" : undefined) }))
+
+    await agent.call("/", "open", { surface: "files" })
+    await agent.call("/", "open", { surface: "counter" })
+    expect(agent.sees("/")!.tabs).toMatchObject([{ at: "/files", skill: ".agents/skills/files/SKILL.md" }, { at: "/counter" }])
+    expect((agent.sees("/")!.tabs as Record<string, unknown>[])[1]!.skill).toBeUndefined()
+  })
+})
+
+describe("a pattern of a list's actions", () => {
+  const offer = (name: string, fixed: Record<string, string>, open: Record<string, string> = {}, description = "") => ({ name, fixed, open, description })
+  const rows = [3, 5, 12].map((n) => ({ at: `/issues/${n}`, n, title: `Issue ${n}` }))
+
+  it("folds identical row actions into one pattern", () => {
+    const at = (path: string) => {
+      const n = path.split("/").at(-1)!
+
+      return [offer("note", { n }, { text: "line" }, "replaces its note"), ...(n === "5" ? [offer("approve", { n })] : [])]
+    }
+
+    expect(patterned(rows, at)).toEqual({ at: "/issues/N", offers: [offer("note", { n: "N" }, { text: "line" }, "replaces its note"), offer("approve", { n: "N" })] })
+  })
+
+  it("omits actions whose inputs vary or have fewer than 2 rows", () => {
+    const at = (path: string) => {
+      const n = path.split("/").at(-1)!
+
+      return [offer("start", { n }, { lane: n === "3" ? "1..5" : "1..3" }), offer("tag", { n, tag: '"x"' })]
+    }
+
+    expect(patterned(rows, at)).toBeUndefined()
+    expect(patterned(rows.slice(0, 1), () => [offer("done", { n: "3" })])).toBeUndefined()
+    expect(patterned([{ at: "/a" }, { at: "/b" }], () => [offer("done", {})])).toBeUndefined()
+  })
+})

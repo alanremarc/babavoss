@@ -1,5 +1,5 @@
 // On-demand Bun.build compiler for project custom React views (`canvases/views/*.tsx` & `.local/canvases/views/*.tsx`).
-// Rewrites imports of React and babavoss/kit to read from Imagine's already-loaded single runtime bridge so custom views
+// Rewrites imports of React and babavoss/ui to read from Imagine's already-loaded single runtime bridge so custom views
 // never duplicate React instances and can be hot-loaded in the browser via Blob ESM dynamic import.
 import type { BunPlugin } from "bun"
 import type { CustomViewFile } from "./files.ts"
@@ -114,7 +114,7 @@ const kitBridgeCode = () =>
 const canvasBridgePlugin: BunPlugin = {
   name: "canvas-custom-view-bridge",
   setup(build) {
-    build.onResolve({ filter: /^(?:react|react\/jsx-runtime|react\/jsx-dev-runtime|babavoss\/kit)$/ }, (args) => ({
+    build.onResolve({ filter: /^(?:react|react\/jsx-runtime|react\/jsx-dev-runtime|babavoss\/ui)$/ }, (args) => ({
       path: args.path,
       namespace: "canvas-bridge",
     }))
@@ -122,7 +122,7 @@ const canvasBridgePlugin: BunPlugin = {
     build.onLoad({ filter: /.*/, namespace: "canvas-bridge" }, (args) => {
       if (args.path === "react") return { contents: reactBridgeCode(), loader: "js" }
       if (args.path === "react/jsx-runtime" || args.path === "react/jsx-dev-runtime") return { contents: jsxBridgeCode(), loader: "js" }
-      if (args.path === "babavoss/kit") return { contents: kitBridgeCode(), loader: "js" }
+      if (args.path === "babavoss/ui") return { contents: kitBridgeCode(), loader: "js" }
 
       return { contents: "export default {};", loader: "js" }
     })

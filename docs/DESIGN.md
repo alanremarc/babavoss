@@ -1,6 +1,6 @@
 # Baba Voss
 
-Give Agent Skills a live, stateful UI surface and an interactive workbench. A surface is a tool an agent works with for a person: the agent reads and acts on it through `baba`, and the person watches and steers it in a browser tab. Both see the same state, and both change it. Each UI-capable skill bundles a standalone `surface/` Bun package beside its `SKILL.md`. `babavoss` is one package with two halves: **Tribe**, the evergreen session tab server, front door, and skill workbench (`bin/baba.ts` + `framework/tribe/`, zero built-in surfaces), and the **SDK**, the framework a surface is built with (`babavoss/core`, `babavoss/kit`, `babavoss/ui`, `babavoss/styles.css`, pinned inside each skill's `surface/package.json`). Agent orchestration belongs entirely to the user's harness.
+Give Agent Skills a live, stateful UI surface and an interactive workbench. A surface is a tool an agent works with for a person: the agent reads and acts on it through `baba`, and the person watches and steers it in a browser tab. Both see the same state, and both change it. Each UI-capable skill bundles a standalone `surface/` Bun package beside its `SKILL.md`. `babavoss` is one package with two halves: **Tribe**, the evergreen session tab server, front door, and skill workbench (`bin/baba.ts` + `host/shell/`, zero built-in surfaces), and the **SDK**, the framework a surface is built with (`babavoss/core`, `babavoss/ui`, `babavoss/styles.css`, pinned inside each skill's `surface/package.json`). Agent orchestration belongs entirely to the user's harness.
 
 Pre-v1 releases install from GitHub (`bun add -g github:alanremarc/babavoss`), with the bundled `baba` skill and `salience` surface installed via `baba skill` (operating shared surfaces, inspecting and authoring Salience GFM promptware, and building UI surfaces) and optional skills (`explorer`, `imagine`, `review`, `verification`, or any GitHub repo) installed on demand via `baba add <name-or-repo>`.
 
@@ -47,10 +47,10 @@ front door One resident process per machine, on loopback only. Lists every sessi
            person's service manager once `baba service` installs it; otherwise started by the first `baba`
            command. The session's own agent never goes through it; an agent by address does, and wakes a
            sleeping session by it.
-tribe      The shell: the evergreen `baba` CLI (`bin/baba.ts`) and Direct Session Tab Server (`framework/tribe/`) over
+tribe      The shell: the evergreen `baba` CLI (`bin/baba.ts`) and Direct Session Tab Server (`host/shell/`) over
            `Supervisor`: discovers skill surfaces, supervises each surface process, reverse-proxies HTTP/SSE/UI
            on one loopback port, tracks per-tab generations, and computes per-route pull-based diffs.
-sdk        The pure surface libraries exported by `babavoss` (`babavoss/core`, `babavoss/kit`, `babavoss/ui`,
+sdk        The pure surface libraries exported by `babavoss` (`babavoss/core`, `babavoss/ui`,
            `babavoss/styles.css`), pinned in each skill's own `surface/package.json` so skills built against
            different SDK versions coexist safely under one Tribe. `babavoss/core` excludes Tribe's runtime internals;
            `babavoss/ui` excludes Tribe's chrome so surface bundles stay small. A surface receives the caller's
@@ -180,7 +180,7 @@ kit            2-layer layout namespaces (`Frame`, `Sidebar`, `Content`, `Header
 face           A deterministic actor/author identicon drawn from a name alone by `Face` in `babavoss/ui`, with
                optional collision-free hue palettes via `Faces` and `hues`.
 border         A surface imports the SDK only through `babavoss`'s exported entries (`babavoss/core`,
-               `babavoss/kit`, `babavoss/ui`, `babavoss/styles.css`); nothing else resolves.
+               `babavoss/ui`, `babavoss/styles.css`); nothing else resolves.
 ```
 
 ### A turn

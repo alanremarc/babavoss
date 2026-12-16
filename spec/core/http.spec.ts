@@ -2,7 +2,7 @@
 import { Readable } from "node:stream"
 import type { IncomingMessage } from "node:http"
 import { describe, expect, test } from "bun:test"
-import { BodyTooLargeError, readBody, readText } from "../../framework/core/surface/http.ts"
+import { BodyTooLargeError, readBody, readText } from "../../core/surface/http.ts"
 
 const streamOf = (chunks: (string | Buffer)[]): IncomingMessage => Readable.from(chunks.map((c) => (typeof c === "string" ? Buffer.from(c) : c))) as unknown as IncomingMessage
 

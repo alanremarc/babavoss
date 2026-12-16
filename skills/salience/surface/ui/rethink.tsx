@@ -3,7 +3,7 @@
 // its reason where it stands, a flagged line zooms into what was flagged.
 import { useState } from "react"
 import { CheckIcon, ChevronRightIcon, RotateCcwIcon } from "lucide-react"
-import { Button, Content, cn } from "babavoss/kit"
+import { Button, Content, cn } from "babavoss/ui"
 import { useTab } from "babavoss/ui"
 import type { Diagnostic, SkillDetailView, Wince } from "../src/surface.ts"
 import { flaggedOf, paths } from "../src/zoom.ts"

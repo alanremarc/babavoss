@@ -2,7 +2,7 @@
 // `{ "$": path }` / `{ "$board": path }` props, evaluates `when` visibility conditions, dynamically mounts
 // custom `.tsx` views, and isolates every widget inside a per-widget ErrorBoundary.
 import { Component, createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react"
-import type { PresetId } from "babavoss/kit"
+import type { PresetId } from "babavoss/ui"
 import { evaluateWhen, resolveProps, writePath, type ViewNode, type WidgetChrome } from "../src/tree.ts"
 import { useCustomViewComponent } from "./custom-loader.ts"
 import { STDLIB_COMPONENTS, type ViewContext } from "./stdlib.tsx"

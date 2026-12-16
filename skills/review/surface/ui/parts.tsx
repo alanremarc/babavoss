@@ -2,7 +2,7 @@
 // colour is its severity and whose fill is its state, a perspective's score as it stands (a number, stale, or nothing),
 // and how long ago.
 import { useEffect, useState } from "react"
-import { cn } from "babavoss/kit"
+import { cn } from "babavoss/ui"
 import type { Severity, State, Step } from "../src/records.ts"
 import type { Counts } from "../src/score.ts"
 

@@ -7,7 +7,7 @@
 // rings and its reach through `baba`.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react"
 import { ChevronRight } from "lucide-react"
-import { Content, Frame, Header, cn } from "babavoss/kit"
+import { Content, Frame, Header, cn } from "babavoss/ui"
 import { useLive, useTab } from "babavoss/ui"
 import type { Line } from "../src/git.ts"
 import { escapeHtml as escaped, highlightLines, languageOf } from "./highlight.ts"

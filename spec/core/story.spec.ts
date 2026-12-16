@@ -1,9 +1,9 @@
 // Specify a root's behavior entirely through its actors and outside world: what they see, call, are told and notice.
 import { expect, test } from "bun:test"
-import { action, view } from "../../framework/core/surface/authoring.ts"
-import { story } from "../../framework/core/surface/story.ts"
-import { surface, type Update } from "../../framework/core/surface/surface.ts"
-import { handle } from "../../framework/core/surface/view.ts"
+import { action, view } from "../../core/surface/authoring.ts"
+import { story } from "../../core/surface/story.ts"
+import { surface, type Update } from "../../core/surface/surface.ts"
+import { handle } from "../../core/surface/view.ts"
 
 type Model = { items: string[]; error?: string }
 type Event = { kind: "added"; text: string } | { kind: "failed"; error: string }

@@ -2,8 +2,8 @@
 // again, and the front door's word that the session is asleep tells the page it is asleep, as the stream's event does.
 import { createHmac } from "node:crypto"
 import { afterEach, beforeEach, describe, expect, it } from "bun:test"
-import { PROOF_PATH } from "../../framework/core/session.ts"
-import { changes } from "../../framework/ui/client.ts"
+import { PROOF_PATH } from "../../core/session.ts"
+import { changes } from "../../ui/client.ts"
 import { poll } from "../support/poll.ts"
 
 /** An EventSource the spec drives: it errors when told, closed as the browser closes one that was refused. */

@@ -4,7 +4,7 @@
 // number, as arithmetic the person can check by hand. Reviewers act through `baba`; the page draws, and the person reads.
 import { useDeferredValue, useState, type ReactNode } from "react"
 import { CalculatorIcon, ScaleIcon } from "lucide-react"
-import { Button, Content, Frame, Header, Popover, PopoverContent, PopoverTrigger, cn, useInspector, usePref } from "babavoss/kit"
+import { Button, Content, Frame, Header, Popover, PopoverContent, PopoverTrigger, cn, useInspector, usePref } from "babavoss/ui"
 import { matchRoute, useLive, useTab } from "babavoss/ui"
 import { highlightLines, languageOf } from "./highlight.ts"
 import {

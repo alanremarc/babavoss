@@ -38,7 +38,7 @@ import {
   TooltipTrigger,
   useInspector,
   usePref,
-} from "babavoss/kit"
+} from "babavoss/ui"
 import { useLive, useTab } from "babavoss/ui"
 import type { Source } from "../src/files.ts"
 import { pushTrail, resolveAncestorTrail } from "../src/spatial.ts"

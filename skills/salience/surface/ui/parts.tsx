@@ -2,7 +2,7 @@
 // one row that zooms in, an inline Markdown run, the flag toggle, a clamped paragraph, and the reading column they share.
 import { createContext, useContext, useState, type ReactNode } from "react"
 import { RotateCcwIcon, XIcon } from "lucide-react"
-import { Content, cn } from "babavoss/kit"
+import { Content, cn } from "babavoss/ui"
 import { useTab } from "babavoss/ui"
 import type { GateKind, SourceAnchor } from "../src/surface.ts"
 import { paths, type Section } from "../src/zoom.ts"

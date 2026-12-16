@@ -1,5 +1,5 @@
 // The shared canvas library, and the document a widget's sandboxed HTML is framed in.
-import { derive, type PresetId, type Theme } from "babavoss/kit"
+import { derive, type PresetId, type Theme } from "babavoss/ui"
 
 export type Mode = "light" | "dark"
 export type Appearance = { mode: Mode; scale: number; reduced: boolean; theme: Theme | PresetId }

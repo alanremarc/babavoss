@@ -1,6 +1,6 @@
 // Route parameter matching for tab routes in the surface page UI SDK.
 import { describe, expect, it } from "bun:test"
-import { matchRoute, servedBelow, tabCache } from "../../framework/ui/tab.tsx"
+import { matchRoute, servedBelow, tabCache } from "../../ui/tab.tsx"
 
 describe("matchRoute", () => {
   it("matches root and static routes", () => {

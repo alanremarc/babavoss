@@ -4,7 +4,7 @@
 export type TabView = { at: string; path: string; pinned: boolean; active: boolean }
 import { useRef } from "react"
 import { XIcon } from "lucide-react"
-import { cn } from "babavoss/kit"
+import { cn } from "babavoss/ui"
 import { fileIconFor } from "./helpers.tsx"
 
 export function FileTabBar({

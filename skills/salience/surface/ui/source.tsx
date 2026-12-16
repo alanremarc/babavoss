@@ -2,7 +2,7 @@
 // parser reads as salient stands in full contrast and the mechanics recede, so the file's salience density is seen
 // before a line is read; the grounded block is marked, and a line that grounds something is the way back out to it.
 import { useEffect, useMemo, useRef } from "react"
-import { Content, cn } from "babavoss/kit"
+import { Content, cn } from "babavoss/ui"
 import { useTab } from "babavoss/ui"
 import type { LineKind, PromptDoc, SkillDetailView } from "../src/surface.ts"
 import { framingKey, groundedPath, headlineOf, type Grounded } from "../src/zoom.ts"

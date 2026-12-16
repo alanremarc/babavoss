@@ -5,7 +5,7 @@
 // alone. Under it all, quiet, the project's boards as one-line rows: each opens its stage.
 import { useState, type ReactNode } from "react"
 import { Check, Compass, Flag, LayoutTemplate, RotateCcw, X } from "lucide-react"
-import { Button, Content, Frame, Header, Input, Popover, PopoverContent, PopoverTrigger, Tooltip, TooltipContent, TooltipTrigger, cn } from "babavoss/kit"
+import { Button, Content, Frame, Header, Input, Popover, PopoverContent, PopoverTrigger, Tooltip, TooltipContent, TooltipTrigger, cn } from "babavoss/ui"
 import { useLive, useTab } from "babavoss/ui"
 import { Chevron, Head } from "./parts.tsx"
 

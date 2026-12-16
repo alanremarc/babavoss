@@ -34,7 +34,7 @@ import {
   ContextMenuLabel,
   ContextMenuSeparator,
   ContextMenuTrigger,
-} from "babavoss/kit"
+} from "babavoss/ui"
 import { useConventions, useShell, useTab } from "babavoss/ui"
 import type { Source } from "../src/files.ts"
 import {

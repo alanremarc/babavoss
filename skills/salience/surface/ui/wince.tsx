@@ -2,7 +2,7 @@
 // where the lens stood when it was felt is offered as its context, so it is never typed.
 import { useState, type KeyboardEvent } from "react"
 import { PlusIcon } from "lucide-react"
-import { Button, Input, Popover, PopoverContent, PopoverTrigger } from "babavoss/kit"
+import { Button, Input, Popover, PopoverContent, PopoverTrigger } from "babavoss/ui"
 import { useTab } from "babavoss/ui"
 import { paths } from "../src/zoom.ts"
 

@@ -4,7 +4,7 @@ import { afterAll, describe, expect, it } from "bun:test"
 import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { buildSurfaceUi, buildUi, GZIPPED } from "../../framework/core/surface/bundle.ts"
+import { buildSurfaceUi, buildUi, GZIPPED } from "../../core/surface/bundle.ts"
 
 const dirs: string[] = []
 const made = (files: Record<string, string>) => {

@@ -3,7 +3,7 @@
 // line each under it; ↑ and ↓ step to the framing's next primitive at the same magnification.
 import type { ReactNode } from "react"
 import { ArrowDownIcon, ChevronDownIcon, ChevronUpIcon } from "lucide-react"
-import { Button, Content, cn } from "babavoss/kit"
+import { Button, Content, cn } from "babavoss/ui"
 import { useTab } from "babavoss/ui"
 import type { SkillDetailView } from "../src/surface.ts"
 import { headlineOf, kindOf, paths, type Primitive } from "../src/zoom.ts"

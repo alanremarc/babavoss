@@ -6,8 +6,8 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { fileURLToPath } from "node:url"
 import { expect, test } from "bun:test"
-import { findFront, frontFile, type Front } from "../../framework/runtime/front.ts"
-import { offeredName } from "../../framework/core/session.ts"
+import { findFront, frontFile, type Front } from "../../host/runtime/front.ts"
+import { offeredName } from "../../core/session.ts"
 import { poll } from "../support/poll.ts"
 
 const checkout = fileURLToPath(new URL("../..", import.meta.url))
@@ -28,7 +28,7 @@ test("with a front door up, baba start prints the front door's address, and the 
   const baba = (args: string[]) => {
     return spawnSync(process.execPath, [join(checkout, "bin/baba.ts"), "--session", session, ...args], { cwd: root, encoding: "utf8", env })
   }
-  const door = spawn(process.execPath, [join(checkout, "framework/tribe/scripts/front.ts")], { env, stdio: "ignore" })
+  const door = spawn(process.execPath, [join(checkout, "host/shell/scripts/front.ts")], { env, stdio: "ignore" })
 
   try {
     await poll(() => existsSync(frontFile(env))).toBe(true)
@@ -83,7 +83,7 @@ test("baba start whose reader stops after the first line, as `| head -1` does, e
   const baba = (args: string[]) => {
     return spawnSync(process.execPath, [join(checkout, "bin/baba.ts"), "--session", session, ...args], { cwd: root, encoding: "utf8", env })
   }
-  const door = spawn(process.execPath, [join(checkout, "framework/tribe/scripts/front.ts")], { env, stdio: "ignore" })
+  const door = spawn(process.execPath, [join(checkout, "host/shell/scripts/front.ts")], { env, stdio: "ignore" })
 
   try {
     await poll(() => existsSync(frontFile(env))).toBe(true)

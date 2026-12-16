@@ -1,7 +1,7 @@
 // The three quiet marks a row of the tree can carry, and how a kept piece stands. Changed: a letter for a file (its
 // status), a dot for a directory with changes below; kept: a filled dot; planned: a ring. Each says the rest on hover,
 // and none competes with the name it stands beside.
-import { cn } from "babavoss/kit"
+import { cn } from "babavoss/ui"
 import type { Changed, Status, StrokeState } from "./types.ts"
 
 const LETTER: Record<NonNullable<Changed["status"]>, { letter: string; tone: string }> = {

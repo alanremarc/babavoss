@@ -10,10 +10,9 @@ const checkout = join(import.meta.dir, "..")
 
 /** What a project may import, each for whom: these and the package's package.json are all the package exports. */
 const ENTRIES: Record<string, { target: string; why: string }> = {
-  "./core": { target: "./framework/core/index.ts", why: "a surface's source and specs: surfaces, views, actions, stories, serveSurface" },
-  "./kit": { target: "./framework/kit/index.ts", why: "a page: the kit's primitives, layouts, cn and the theme" },
-  "./ui": { target: "./framework/ui/index.tsx", why: "a page: its tab, its live views, the shell's services, conventions, and mountSurface" },
-  "./styles.css": { target: "./framework/kit/styles.css", why: "a page's stylesheet: the kit's design language" },
+  "./core": { target: "./core/index.ts", why: "a surface's source and specs: surfaces, views, actions, stories, serveSurface" },
+  "./ui": { target: "./ui/index.tsx", why: "a page: the kit's primitives and layouts, its tab, its live views, the shell's services, conventions, and mountSurface" },
+  "./styles.css": { target: "./ui/kit/styles.css", why: "a page's stylesheet: the kit's design language" },
 }
 
 /**
@@ -53,7 +52,7 @@ describe("the border", () => {
   test("the package exports its entries and nothing else", () => {
     expect(
       Object.keys(exported).sort(),
-      "package.json's exports are the package's entries. Put what a surface needs into one of them, babavoss/core for its source, babavoss/kit or babavoss/ui for a page, rather than exporting a file; a new entry is the person's decision, written in AGENTS.md and skill/SKILL.md, and in ENTRIES here",
+      "package.json's exports are the package's entries. Put what a surface needs into one of them, babavoss/core for its source, babavoss/ui for a page, rather than exporting a file; a new entry is the person's decision, written in AGENTS.md and skill/SKILL.md, and in ENTRIES here",
     ).toEqual([...Object.keys(ENTRIES), "./package.json"].sort())
     for (const [entry, target] of Object.entries(exported)) {
       const want = entry === "./package.json" ? "./package.json" : ENTRIES[entry]!.target
@@ -78,7 +77,7 @@ describe("the border", () => {
 
           if (!(entry in exported))
             found.push(
-              `${file} imports ${specifier}, which the package does not export: import from babavoss/core in a surface's source and specs, babavoss/kit and babavoss/ui in a page; what it needs beyond them belongs in the surface's own folder`,
+              `${file} imports ${specifier}, which the package does not export: import from babavoss/core in a surface's source and specs, babavoss/ui in a page; what it needs beyond them belongs in the surface's own folder`,
             )
           continue
         }
@@ -87,19 +86,19 @@ describe("the border", () => {
         const at = relative(checkout, resolve(dirname(join(checkout, file)), specifier))
 
         if (at === home || at.startsWith(`${home}/`)) continue
-        if (surface && INTERNALS[surface]?.files.some((f) => at === `framework/${f}`)) {
+        if (surface && INTERNALS[surface]?.files.some((f) => at === f)) {
           reached.add(`${surface} ${at}`)
           continue
         }
         found.push(
-          `${file} reaches ${at} by a relative path, outside what a project keeps: import the framework by its entries, babavoss/core, babavoss/kit or babavoss/ui; only this repository's own surfaces that show or run an internal reach it, listed with why in INTERNALS in spec/border.spec.ts`,
+          `${file} reaches ${at} by a relative path, outside what a project keeps: import the framework by its entries, babavoss/core or babavoss/ui; only this repository's own surfaces that show or run an internal reach it, listed with why in INTERNALS in spec/border.spec.ts`,
         )
       }
     }
     expect(found).toEqual([])
 
     // The allow-list holds only what is reached: an internal no longer used comes off it.
-    const listed = Object.entries(INTERNALS).flatMap(([surface, { files }]) => files.map((f) => `${surface} framework/${f}`))
+    const listed = Object.entries(INTERNALS).flatMap(([surface, { files }]) => files.map((f) => `${surface} ${f}`))
 
     expect(
       listed.filter((entry) => !reached.has(entry)),
@@ -110,8 +109,8 @@ describe("the border", () => {
   test("knows an import when it sees one", () => {
     const seen = (text: string) => [...text.matchAll(SPECIFIER)].map((m) => m[1])
 
-    expect(seen('import { a } from "babavoss/kit/cn.ts"\nimport type { B } from "x"\nexport { c } from "./c.ts"\nawait import("y")\n@import "z.css";')).toEqual([
-      "babavoss/kit/cn.ts",
+    expect(seen('import { a } from "babavoss/ui/cn.ts"\nimport type { B } from "x"\nexport { c } from "./c.ts"\nawait import("y")\n@import "z.css";')).toEqual([
+      "babavoss/ui/cn.ts",
       "x",
       "./c.ts",
       "y",

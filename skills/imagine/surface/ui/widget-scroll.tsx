@@ -11,7 +11,7 @@ import {
   type WheelEvent as ReactWheelEvent,
 } from "react"
 import { ChevronDownIcon } from "lucide-react"
-import { cn } from "babavoss/kit"
+import { cn } from "babavoss/ui"
 
 type ScrollMetrics = {
   y: boolean

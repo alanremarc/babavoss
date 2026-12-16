@@ -4,7 +4,7 @@
 // (Segmented, Toggle, Select, Button), and media/escape hatch (Image, Html).
 import { useMemo, useState, type ComponentType, type ReactNode } from "react"
 import { ArrowUpRightIcon } from "lucide-react"
-import { Button as KitButton, cn, Content, Switch, type PresetId } from "babavoss/kit"
+import { Button as KitButton, cn, Content, Switch, type PresetId } from "babavoss/ui"
 import { documentOf } from "../document.ts"
 import { lookupState } from "../src/tree.ts"
 import {

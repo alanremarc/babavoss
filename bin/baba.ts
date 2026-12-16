@@ -6,11 +6,11 @@
 import { cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs"
 import { homedir, tmpdir } from "node:os"
 import { basename, dirname, join, relative, resolve } from "node:path"
-import { BABA_GUIDE, address, bv, isAddress, resolveSessionId } from "../framework/runtime/bv/bv.ts"
-import { NAME, RESERVED } from "../framework/runtime/provision.ts"
-import { saidName } from "../framework/core/session.ts"
-import { sessionName } from "../framework/runtime/state/names.ts"
-import { REPOSITORY, VERSION } from "../framework/runtime/update.ts"
+import { BABA_GUIDE, address, bv, isAddress, resolveSessionId } from "../host/runtime/bv/bv.ts"
+import { NAME, RESERVED } from "../host/runtime/provision.ts"
+import { saidName } from "../core/session.ts"
+import { sessionName } from "../host/runtime/state/names.ts"
+import { REPOSITORY, VERSION } from "../host/runtime/update.ts"
 
 const BOARD_VERBS = new Set(["wait", "sleep", "close", "restart", "follow"])
 const isBoard = (arg: string | undefined) => arg !== undefined && (arg.startsWith("/") || arg === "-e" || arg === "--gen" || BOARD_VERBS.has(arg))
@@ -22,11 +22,11 @@ const refuse = (message: string): never => {
 }
 
 const PACKAGE_ROOT = join(import.meta.dir, "..")
-const ROOT = join(PACKAGE_ROOT, "framework/tribe/scripts/open.ts")
-const FRONT = join(PACKAGE_ROOT, "framework/tribe/scripts/front.ts")
+const ROOT = join(PACKAGE_ROOT, "host/shell/scripts/open.ts")
+const FRONT = join(PACKAGE_ROOT, "host/shell/scripts/front.ts")
 const BUNDLED_SKILL = join(PACKAGE_ROOT, "skill")
 const BUNDLED_SALIENCE = join(PACKAGE_ROOT, "skills", "salience")
-const manifest = () => import("../framework/runtime/manifest.ts")
+const manifest = () => import("../host/runtime/manifest.ts")
 const SKILL_NAME = "baba"
 const SALIENCE_SKILL_NAME = "salience"
 const BY_HAND = "by-hand"
@@ -76,7 +76,7 @@ async function create(args: string[]) {
     throw new Refusal(`a surface's name is lowercase kebab-case, such as month-close, and not ${RESERVED.join(" or ")}`)
   }
 
-  const [{ findProject }, { createCleanSurface }] = await Promise.all([manifest(), import("../framework/tribe/src/scaffold.ts")])
+  const [{ findProject }, { createCleanSurface }] = await Promise.all([manifest(), import("../host/shell/src/scaffold.ts")])
   const projectRoot = findProject(process.cwd()).root
   const babavossSpec = from ?? `github:${REPOSITORY}#v${VERSION}`
   const created = createCleanSurface(projectRoot, name, {
@@ -336,7 +336,7 @@ async function service(args: string[]) {
   if (more.length || (word !== undefined && word !== "remove")) refuse("usage: baba service [remove]")
   boardEnv()
 
-  const { installService, removeService } = await import("../framework/tribe/src/unit.ts")
+  const { installService, removeService } = await import("../host/shell/src/unit.ts")
   const options = { bun: process.execPath, entry: FRONT }
 
   try {

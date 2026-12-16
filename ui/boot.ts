@@ -1,0 +1,41 @@
+// What the page was served with, read once before it first draws: the door's boot island (core/runtime/boot.ts), the
+// change the stream counts from, and the views the host named for the page's path.
+import { BOOT_ID } from "../host/runtime/boot.ts"
+
+export type Boot = { version?: number; views: Record<string, unknown> }
+
+/** The island's text as the page's state: nothing where there is none or it does not read. */
+export function parseBoot(text: string | null | undefined): Boot {
+  try {
+    const value = JSON.parse(text ?? "") as Partial<Boot> | null
+
+    if (!value || typeof value !== "object") return { views: {} }
+
+    return {
+      ...(typeof value.version === "number" && { version: value.version }),
+      views: value.views && typeof value.views === "object" ? value.views : {},
+    }
+  } catch {
+    return { views: {} }
+  }
+}
+
+let read: Boot | undefined
+
+/** The page's boot, read from the document once. */
+export const boot = (): Boot => (read ??= parseBoot(typeof document === "undefined" ? undefined : document.getElementById(BOOT_ID)?.textContent))
+
+/** The view the page was served with at `path`, taken once: a later look reads the door. */
+export function booted<V>(path: string): V | undefined {
+  const views = boot().views
+  const view = views[path] as V | undefined
+
+  delete views[path]
+
+  return view
+}
+
+/** Whether the stream's change still says what the page was served: only its first, of the version the island gave. */
+export function servedAs(first: boolean, version: number): boolean {
+  return first && boot().version === version
+}

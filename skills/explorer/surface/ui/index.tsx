@@ -3,7 +3,7 @@
 // change as a story. The tree is always beside the page (the map brings its own story instead), its rows carrying the
 // three quiet marks; crumbs back out. When the agent opens a file on the person's pane, the page follows it there.
 import { useEffect, useRef, type ReactNode } from "react"
-import { Content, Frame, Header } from "babavoss/kit"
+import { Content, Frame, Header } from "babavoss/ui"
 import { useConventions, useLive, useTab } from "babavoss/ui"
 import { MapPage } from "./map.tsx"
 import { ExplorationPage, JournalPage, OverviewPage, StrokePage, StrokesPage } from "./memory.tsx"

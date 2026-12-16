@@ -3,7 +3,7 @@
 // left or right (Escape cancels mid-drag), and commits the navigation once on pointer release; a plain click jumps
 // straight to the clicked bar's level.
 import { useEffect, useRef, useState } from "react"
-import { cn } from "babavoss/kit"
+import { cn } from "babavoss/ui"
 import { useTab } from "babavoss/ui"
 import { LEVEL_NAMES, snapLevel, type Level } from "../src/zoom.ts"
 import { RING } from "./parts.tsx"

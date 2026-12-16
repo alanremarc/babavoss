@@ -10,7 +10,7 @@ import {
   useState,
 } from "react"
 import { ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon } from "lucide-react"
-import { cn } from "babavoss/kit"
+import { cn } from "babavoss/ui"
 import { frameSandbox } from "../document.ts"
 
 /** Focus-gated sandboxed HTML exhibit: passes wheel/pointer through to the wall until focused, hiding scrollbars

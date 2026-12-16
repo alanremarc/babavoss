@@ -13,7 +13,7 @@
   "engines": {
     "bun": ">=1.4.0"
   },
-  "files": ["bin", "framework", "skill", "README.md", "LICENSE", "CHANGELOG.md"],
+  "files": ["bin", "core", "ui", "host", "skill", "README.md", "LICENSE", "CHANGELOG.md"],
   "scripts": {
     "check": "tsc --noEmit",
     "spec": "bun test --parallel --timeout=30000",
@@ -24,10 +24,9 @@
     "babavoss": "./bin/baba.ts"
   },
   "exports": {
-    "./core": "./framework/core/index.ts",
-    "./kit": "./framework/kit/index.ts",
-    "./ui": "./framework/ui/index.tsx",
-    "./styles.css": "./framework/kit/styles.css",
+    "./core": "./core/index.ts",
+    "./ui": "./ui/index.tsx",
+    "./styles.css": "./ui/kit/styles.css",
     "./package.json": "./package.json"
   },
   "dependencies": {
