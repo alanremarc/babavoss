@@ -7,6 +7,7 @@ import { Button, Content, Header, cn, usePref } from "babavoss/ui"
 import { modKey, useLive, useTab } from "babavoss/ui"
 import { CodeViewer, type ViewMode } from "./code-viewer.tsx"
 import { Stands } from "./marks.tsx"
+import { escaped } from "./rows.ts"
 import { FileTabBar, type TabView } from "./tab-bar.tsx"
 import type { OpenView } from "./types.ts"
 
@@ -14,7 +15,7 @@ const TONE: Record<string, string> = { added: "text-success", modified: "text-wa
 
 export function Reader({ path, line, tabs, onOpen, onPin, onClose }: { path: string; line: number; tabs: TabView[]; onOpen: (path: string) => void; onPin: (path: string) => void; onClose: (path: string) => void }) {
   const { navigate } = useTab()
-  const { view } = useLive<OpenView>(`/open/${path.split("/").map(encodeURIComponent).join("/")}`)
+  const { view } = useLive<OpenView>(escaped(`/open/${path}`))
   const [wrap, setWrap] = usePref<boolean>("explorer.wrap", false)
   const [find, setFind] = useState(false)
   const [copied, setCopied] = useState(false)
@@ -78,7 +79,7 @@ export function Reader({ path, line, tabs, onOpen, onPin, onClose }: { path: str
                 key={`${piece.n}/${piece.k}`}
                 type="button"
                 title={`#${piece.n} ${piece.question}\n${piece.why}`}
-                onClick={() => navigate(`/open/${path}:${(piece.now ?? piece.lines).split("-")[0] || 1}`)}
+                onClick={() => navigate(escaped(`/open/${path}:${(piece.now ?? piece.lines).split("-")[0] || 1}`))}
                 className="inline-flex shrink-0 items-center gap-1 rounded-sm px-1 font-mono hover:bg-foreground/[0.06]"
               >
                 {piece.now ?? (piece.lines || "whole")}

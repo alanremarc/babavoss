@@ -13,7 +13,7 @@ import { countOf, parseLines, saidLines, stamp, statusOf } from "./pieces.ts"
 import { repo, type Git } from "./repo.ts"
 
 type Tab = { path: string; pinned: boolean }
-type Pointed = { n: number; path?: string; dir?: true; query?: string }
+type Pointed = { n: number; path?: string; dir?: true; searched?: true }
 /** A map as the model knows it: its name, the base asked for, and when it was last read; the map itself is kept beside the model. */
 type Slot = { name: string; asked: string; t: number }
 export type Model = {
@@ -23,6 +23,7 @@ export type Model = {
    * name searched. Each page follows the count, never the person's other tab, and keeps its own folds and filter.
    */
   pointed: Pointed
+  /** The name the agent last searched, "" for none: the overview's `found`, and what a page takes as its filter when pointed so. */
   query: string
   /** The memory as last read from the store, with this session's own writes on top until the store has them. */
   explorations: Exploration[]
@@ -418,7 +419,7 @@ export function createExplorer(options: { project?: string; store?: Store; disk?
     agentOnly: true,
     update: (m: Model, { query }, call): Result => {
       const q = query.trim()
-      const pointed = { n: m.pointed.n + 1, query: q }
+      const pointed = { n: m.pointed.n + 1, searched: true as const }
 
       if (!q) return { model: { ...m, query: "", pointed } }
 
@@ -518,6 +519,13 @@ export function createExplorer(options: { project?: string; store?: Store; disk?
     return { query: query.trim(), hits: found.hits.slice(0, FOUND).map((hit) => (hit.kind === "dir" ? `${hit.relPath}/` : hit.relPath)), capped: found.capped || found.hits.length > FOUND, stirred: m.stirred }
   }
 
+  /** Where the agent last pointed, as a page follows it: a file at its route, a search with its name. */
+  const pointedView = (m: Model) => {
+    const { searched, ...it } = m.pointed
+
+    return { ...it, ...(searched && { query: m.query }), ...(it.path !== undefined && !it.dir && { at: routeOf(it.path) }) }
+  }
+
   const routes: Routes<Model> = {
     "/": (m) => {
       const e = explorationOf(m, m.current)
@@ -538,7 +546,7 @@ export function createExplorer(options: { project?: string; store?: Store; disk?
         ...(found && { found: { query: found.query, hits: found.hits.slice(0, HITS).map((hit) => (hit.kind === "dir" ? `${hit.relPath}/` : hit.relPath)), more: Math.max(0, found.hits.length - HITS), capped: found.capped } }),
         ...(m.reached && it && { reached: reachOf(it, m.reached) }),
         tabs: m.tabs.map((tab) => ({ at: routeOf(tab.path), path: tab.path, pinned: tab.pinned })),
-        ...(m.pointed.n && { pointed: { ...m.pointed, ...(m.pointed.path !== undefined && !m.pointed.dir && { at: routeOf(m.pointed.path) }) } }),
+        ...(m.pointed.n && { pointed: pointedView(m) }),
         project: project.split("/").pop() ?? project,
         explore: explore.bind({}),
         keep: keep.bind({}),

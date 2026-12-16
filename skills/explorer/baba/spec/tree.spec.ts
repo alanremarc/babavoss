@@ -231,4 +231,25 @@ test("only the agent points the person's pages: a file, a directory, a name; wha
 
   await agent.call("/", "open", { path: "src/core/clock.ts" })
   expect(person.sees("/")).toMatchObject({ pointed: { path: "src/core/clock.ts", n: 4 } })
+  expect((person.sees("/") as { pointed: object }).pointed).not.toHaveProperty("query")
+
+  await agent.call("/", "search", { query: "" })
+  expect(person.sees("/")).toMatchObject({ pointed: { query: "", n: 5 } })
+  expect(person.sees("/")).not.toHaveProperty("found")
+})
+
+test("a file whose name holds an escape, as `pct%20x/100%.ts`, reads at its `at` escaped, never as the name it unescapes to", async () => {
+  const { agent, project } = await explorer()
+  const path = "pct%20x/100%.ts"
+  const escaped = (at: string) => at.split("/").map(encodeURIComponent).join("/")
+
+  project.write(path, "export {}\n")
+  project.write("pct x/100%.ts", "wrong\n")
+  await agent.call("/", "open", { path })
+
+  const seen = agent.sees("/") as { tabs: { at: string }[]; pointed: { at: string } }
+
+  expect(seen.pointed.at).toBe(`/open/${path}`)
+  expect(agent.sees(escaped(seen.tabs[0]!.at))).toMatchObject({ path })
+  expect(agent.sees(escaped(seen.pointed.at))).toMatchObject({ path })
 })

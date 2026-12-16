@@ -8,11 +8,11 @@ import { Button, Sidebar, useInspector, useLive } from "babavoss/ui"
 import { modKey } from "babavoss/ui"
 import { fileIconFor, parentDir } from "./helpers.tsx"
 import { Marks } from "./marks.tsx"
+import { escaped } from "./rows.ts"
 import type { Dir, Entry, Found } from "./types.ts"
 
 type Acts = { folds: string[]; hidden: boolean; active: string | null; onFold: (path: string) => void; onOpen: (path: string, pin: boolean) => void }
 
-const escaped = (path: string) => path.split("/").map(encodeURIComponent).join("/")
 const dirAt = (dir: string, hidden: boolean) => `${hidden ? "/~all" : "/~dir"}${dir ? `/${escaped(dir)}` : ""}`
 
 function Branch({ dir, depth, acts }: { dir: string; depth: number; acts: Acts }) {

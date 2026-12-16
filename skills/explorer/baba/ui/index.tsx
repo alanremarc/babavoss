@@ -9,26 +9,12 @@ import { useConventions, useLive, useTab } from "babavoss/ui"
 import { MapPage } from "./map.tsx"
 import { ExplorationPage, JournalPage, OverviewPage, StrokePage, StrokesPage } from "./memory.tsx"
 import { Reader } from "./reader.tsx"
-import { atLine } from "./rows.ts"
+import { atLine, decoded, escaped } from "./rows.ts"
 import { TreeSidebar } from "./tree.tsx"
-import { useOwn } from "./session.ts"
+import { above, followed, useOwn } from "./session.ts"
 import type { Overview } from "./types.ts"
 
-/** A path's folders from the top, the path itself left out: what must be unfolded to show it. */
-const above = (path: string) => path.split("/").slice(0, -1).map((_, i, all) => all.slice(0, i + 1).join("/"))
 const unfolded = (folds: string[], paths: string[]) => [...new Set([...folds, ...paths])]
-
-// A route is escaped when read back from the address bar and raw when the page navigates itself: unescape what escapes.
-const decoded = (parts: string[]) =>
-  parts
-    .map((part) => {
-      try {
-        return decodeURIComponent(part)
-      } catch {
-        return part
-      }
-    })
-    .join("/")
 
 export default function ExplorerPage() {
   const { address, route, navigate, call } = useTab()
@@ -42,6 +28,7 @@ export default function ExplorerPage() {
   const [hidden, setHidden] = useOwn(`explorer:${address}:hidden`, false)
   const [query, setQuery] = useOwn(`explorer:${address}:query`, "")
 
+  // A route is always escaped, as the address bar holds it and as the page navigates: its path is read back raw.
   const opened = parts[0] === "open" ? atLine(decoded(parts.slice(1))) : undefined
   const shown = opened?.path
 
@@ -49,12 +36,13 @@ export default function ExplorerPage() {
   // opens, unfolds or filters in another browser tab moves only that tab, and a page that loads or hears a change writes nothing.
   useEffect(() => {
     if (!view) return
-    if (seen.current !== undefined && pointed && pointed.n !== seen.current) {
-      if (pointed.query !== undefined) setQuery(pointed.query)
-      if (pointed.path !== undefined) setFolds((was) => unfolded(was, [...above(pointed.path!), ...(pointed.dir && pointed.path ? [pointed.path] : [])]))
-      if (pointed.at && pointed.path !== shown) navigate(pointed.at)
-    }
-    seen.current = pointed?.n ?? 0
+
+    const { seen: n, query: filter, unfold, go } = followed(pointed, seen.current, shown)
+
+    if (filter !== undefined) setQuery(filter)
+    if (unfold) setFolds((was) => unfolded(was, unfold))
+    if (go) navigate(go)
+    seen.current = n
   }, [view, pointed, shown, navigate, setFolds, setQuery])
   // The file this tab shows is unfolded to in its own tree.
   useEffect(() => {
@@ -80,7 +68,7 @@ export default function ExplorerPage() {
 
   const open = (path: string, pin = false) => {
     void call("/", pin ? "pin" : "open", { path })
-    navigate(`/open/${path}`)
+    navigate(escaped(`/open/${path}`))
   }
   const fold = (path: string) => setFolds((was) => (was.includes(path) ? was.filter((it) => it !== path && !it.startsWith(`${path}/`)) : [...was, path]))
   // A file reached by its address (a piece, a link, a pointer) shows as this tab's own until the person opens it.
@@ -89,7 +77,7 @@ export default function ExplorerPage() {
     const rest = tabs.filter((tab) => tab.path !== path)
 
     if (view.tabs.some((tab) => tab.path === path)) void call("/", "close", { path })
-    if (parts[0] === "open" && decoded(parts.slice(1)) === path) navigate(rest.length ? `/open/${rest.at(-1)!.path}` : "/")
+    if (parts[0] === "open" && decoded(parts.slice(1)) === path) navigate(rest.length ? escaped(`/open/${rest.at(-1)!.path}`) : "/")
   }
   const crumbs: { label: string; to: string }[] = [{ label: "Explorer", to: "/" }]
   let title: ReactNode = null
