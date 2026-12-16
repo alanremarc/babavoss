@@ -13,9 +13,11 @@
 // - `Face`: deterministic actor/author identicon (`{ name, size, state?, className? }`).
 // - `modKey`: platform modifier label (`⌘` on macOS, `Ctrl+` elsewhere) for keyboard shortcut hints.
 // - `mountBaba`: mounts a baba page default export inside the shell iframe or standalone preview.
+// - `paintTheme(theme)`: paints a theme's numbers on this page at once, as a drag previews one before the settings say it.
 export { TabProvider, matchRoute, useTab, useLive, useShell, useConventions, type CallOptions, type TabContext, type ShellServices } from "./tab.tsx"
 export { useHandle, type Control } from "./handle.ts"
 export { mountBaba } from "./baba-app.tsx"
+export { paintTheme } from "./appearance.ts"
 export { Face, Faces, hueOf, hues, useHue, type Standing } from "./face.tsx"
 export type { Conventions } from "./conventions.ts"
 export type { NotificationInput, NotificationItem, NotificationTone } from "./notifications.ts"

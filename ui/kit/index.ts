@@ -101,4 +101,4 @@ export {
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "./components/dropdown-menu.tsx"
-export { derive, PRESETS, presetOf, varsOf, type Theme, type PresetId } from "./theme.ts"
+export { bounded, derive, PRESETS, presetOf, varsOf, VIVID_CHROMA, type Theme, type PresetId } from "./theme.ts"

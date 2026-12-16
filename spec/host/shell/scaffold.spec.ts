@@ -43,7 +43,6 @@ describe("skill's baba scaffolding & open_path", () => {
   it("validates kebab-case names and scaffolds a minimal skill + baba package", () => {
     expect(validateBabaName("baba")).toBeDefined()
     expect(validateBabaName("tribe")).toBeDefined()
-    expect(validateBabaName("settings")).toBeDefined()
     expect(validateBabaName("Bad Name")).toBeDefined()
     expect(validateBabaName("month-close")).toBeUndefined()
 

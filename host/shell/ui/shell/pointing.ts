@@ -5,8 +5,6 @@
 
 /** Home's key: the page at /, where no tab is shown. */
 export const HOME = "home"
-/** The settings page's key: the page at /settings, the shell's own, the last on the rail. */
-export const SETTINGS = "settings"
 
 /** A place on the page: the tab's key, its address, or HOME, and the route within it. */
 export type Place = { key: string; route: string }
@@ -16,12 +14,9 @@ export type Pointed = { at: string; n: number }
 /** How long after the person's last click, key or scroll the page holds a pointing back as an offer. */
 export const QUIET_MS = 3000
 
-/** The place a path names: /settings is the settings page; a tab's address is /NAME, its baba's name; a path that is no open tab's is home's. */
+/** The place a path names: a tab's address is /NAME, its baba's name; a path that is no open tab's is home's. */
 export function placeOf(path: string): Place {
   const clean = path.replace(/\/$/, "") || "/"
-
-  if (/^\/settings(\/.*)?$/.test(clean)) return { key: SETTINGS, route: "/" }
-
   const tab = /^(\/[a-z][a-z0-9-]*)(\/.*)?$/.exec(clean)
 
   if (tab) return { key: tab[1]!, route: tab[2] || "/" }

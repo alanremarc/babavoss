@@ -39,6 +39,8 @@ export type StreamListeners<S = Record<string, unknown>> = {
   onHealth?: (health: Health) => void
   onNotice?: (notice: Noticed) => void
   onSupervisor?: (status: S) => void
+  /** The person's settings file changed: whoever wrote it, the page reads it again. */
+  onSettings?: () => void
   /** The page's address answers, but cannot prove it is the front door's: something else holds it, and the page stays as it is. */
   onHeld?: () => void
 }
@@ -73,6 +75,7 @@ export function changes<S = Record<string, unknown>>(
   source.addEventListener("health", (event) => listen?.onHealth?.(JSON.parse((event as MessageEvent<string>).data) as Health))
   source.addEventListener("notice", (event) => listen?.onNotice?.(JSON.parse((event as MessageEvent<string>).data) as Noticed))
   source.addEventListener("supervisor", (event) => listen?.onSupervisor?.(JSON.parse((event as MessageEvent<string>).data) as S))
+  source.addEventListener("settings", () => listen?.onSettings?.())
   // The page's own code changed: only a fresh page has it, and only an address that proves it is the door's gives it.
   source.addEventListener("page", () => {
     void proven().then((door) => {

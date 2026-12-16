@@ -1,7 +1,8 @@
-// The baba skill's page: a microscope over skill promptware. One Frame.Sheet whose route is the magnification — workspace,
-// skill, framing, primitive, source — and each level draws one grain and nothing finer, so the least possible shows
-// until it is asked for. The header says where the lens stands (the crumbs back out, the ladder's five bars); a row
-// or → zooms in, Escape or ← zooms out, ↑ ↓ move among siblings; Header.Copy copies the address of the exact lens.
+// The baba skill's page: the person's settings at /settings (settings.tsx), and elsewhere a microscope over skill
+// promptware. One Frame.Sheet whose route is the magnification — workspace, skill, framing, primitive, source — and each
+// level draws one grain and nothing finer, so the least possible shows until it is asked for. The header says where the
+// lens stands (the crumbs back out, the ladder's five bars); a row or → zooms in, Escape or ← zooms out, ↑ ↓ move among
+// siblings; Header.Copy copies the address of the exact lens.
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react"
 import { RefreshCwIcon, TelescopeIcon } from "lucide-react"
 import {
@@ -41,6 +42,7 @@ import { Ladder, type Step } from "./ladder.tsx"
 import { CameFromContext, Run } from "./parts.tsx"
 import { PrimitiveLevel } from "./primitive.tsx"
 import { RethinkLevel } from "./rethink.tsx"
+import { SettingsPage } from "./settings.tsx"
 import { SkillLevel } from "./skill.tsx"
 import { SourceLevel } from "./source.tsx"
 import { WincePopover } from "./wince.tsx"
@@ -537,6 +539,7 @@ export default function SaliencePage() {
     [],
   )
 
+  if (route === "/settings") return <SettingsPage />
   if (!zoom) {
     return (
       <Stage

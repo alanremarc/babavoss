@@ -13,7 +13,7 @@ Pre-v1 releases install from GitHub (`bun add -g github:alanremarc/babavoss`), w
              talks │                  │ watches, acts
     ┌─ harness ────┴──────┐   ┌─ page ┴──────────────────────┐
     │        agent        │   │ shell ui (theme · toasts ·   │
-    │  loads SKILL.md     │   │  modals · settings · rail ·  │
+    │  loads SKILL.md     │   │  modals · gear · rail ·      │
     │                     │   │  edit mode)                  │
     └──┬───────────▲──────┘   │  ├─ iframe: a skill's baba   │
        │ command   │ present  │  └─ iframe: a skill's baba   │
@@ -111,7 +111,7 @@ ui         A baba's own page, built with the kit's 2-layer layouts, mounted in a
    │  tab ── iframe ──► proxy ──► skill/baba process        │
    │                                                        │
    │  rail · edit mode (xray · promptware · checks) ·       │
-   │  settings · toasts · modals · gen · addresses · theme  │
+   │  gear · toasts · modals · gen · addresses · theme      │
    └───────▲──────────┬──────────────────────┬──────────────┘
            │          │ present,             │ side rail,
    a baba speaks      │ for the agent        │ for the person
@@ -124,11 +124,12 @@ ui         A baba's own page, built with the kit's 2-layer layouts, mounted in a
 
 ```text
 host           The session tab server and front door over `Supervisor`, with one baba of its own: the bundled `baba`
-               skill's, the microscope over skill promptware (`/` the project's skills, `/skills/NAME/…` one of them),
-               which every project has (see discovery). The shell names that one skill: Edit Mode's Promptware frames
-               its baba's page.
+               skill's, the microscope over skill promptware (`/` the project's skills, `/skills/NAME/…` one of them)
+               and the person's settings (`/settings`), which every project has (see discovery). The shell names that
+               one skill: Edit Mode's Promptware frames its baba's page, and the gear opens it at `/settings`.
 shell          What the person sees around a baba's page, the host's own: the rail, tabs, per-tab Edit Mode
-               (Layout X-Ray, Promptware, `story()` Checks), toasts and `/settings`.
+               (Layout X-Ray, Promptware, `story()` Checks), toasts and the gear. It paints from the settings file:
+               first paint reads it, and every open shell repaints when it changes.
 discovery      Scans project skills (`.agents/skills/*/baba`, `.claude/skills/*/baba`) and machine-global
                skills (`~/.agents/skills/*/baba`, `~/.claude/skills/*/baba`), project overriding global. The `baba`
                skill's baba is found as any skill's, and where no skill folder holds one, as one installed before
@@ -149,14 +150,14 @@ supervisor     Launches each baba package lazily, once, in its own POSIX process
 proxy & iframe Reverse-proxies each baba's HTTP, SSE and UI under `/_s/NAME/` on one loopback port; each
                tab mounts its UI in a same-origin iframe with zero-flash theme injection and `babaBridge: 1`,
                receiving shell SSE updates multiplexed over postMessage, those within a frame told once. The page
-               is drawn from the views it was served with and shown once it shows them, at once. A page is split
-               into parts where its code imports one late: the shell's settings page loads when first shown, or
-               ahead once the person heads for it (the gear).
+               is drawn from the views it was served with and shown once it shows them, at once.
 rail           A vertical strip on the side the person sets, beside each baba's own sidebar. At its top,
                every baba as an icon, titled on hover, in the order of `/`, open or not, reordered by dragging
                one along the rail (Escape puts it back): one not open is dimmed, and a click opens it; an open one is closed by middle-click or the right-click context
                menu (`Edit mode`, `Reload`, `Close`), never by a button on it, and its icon dims again; it carries
-               status and unread dots. At its foot stands the Settings gear, the rail's last item. A tab is drawn
+               status and unread dots. At its foot stands the gear, the rail's last item: it opens the `baba` tab at
+               `/settings`, opening the tab first if needed, and is the active item while that tab stands there,
+               where the baba's own entry leads back to `/`. A tab is drawn
                the same whoever opened it. `mod+k` and `mod+j` step through the open tabs. Where no tab is shown,
                home, the page at `/`, says to pick a baba on the rail.
 edit mode      Per-tab shell workbench (persisted per tab in `sessionStorage`, zero iframe remount): shrinks
@@ -170,11 +171,13 @@ edit mode      Per-tab shell workbench (persisted per tab in `sessionStorage`, z
                - Overview: DOM `data-baba-layout` X-Ray tree, mounted `useInspector()` controls/metrics,
                  live Route Map, and live handles & facts.
                - Checks: live behavioral `story()` narrative and scenario tree from `bun test`.
-settings       The shell's own page at `/settings`, shown in the content area (no baba: no process, no
-               discovery), reached from the gear, the rail's last item (`~/.baba/settings.json`), shared across
-               sessions, projects and worktrees: Mode, Neutral/Absolutely/Ocean presets + 2D OKLCH Dynamic theme
-               pad (Wash moods & Surprise dice), Text size slider, Side (where the rail and each baba's sidebar
-               dock), Motion. `settings` is no baba's name.
+settings       A route of the `baba` skill's baba, `/settings` (the person's address `/baba/settings`), reached from
+               the gear. The file `~/.baba/settings.json` is the truth, shared across sessions, projects and
+               worktrees: the baba mirrors it with a watcher and writes through it, keeping keys it does not know,
+               and the shell reads it for first paint. Mode, Neutral/Absolutely/Ocean presets + 2D OKLCH Dynamic
+               theme pad (Wash moods & Surprise dice), Text size slider, Side (where the rail and each baba's
+               sidebar dock), Motion. The agent reads and sets every one (`set`); a drag sends quiet `preview`s and
+               one `set` on release. Its shape and store are `babavoss/core`'s, the host's the same.
 gen & diffs    Per-tab monotonic generation counter (persisted, bumped synchronously on every non-quiet write
                across any route, including proxied `POST /_s/<name>/*` browser edits; `quiet: true` writes are
                preserved and do not bump `gen`). Diff baselines are tracked per route—covering root views,
@@ -225,7 +228,7 @@ address    A baba's address: the session's `page:` and a path, `http://127.0.0.1
            as `changed by another agent:`. `wait`, `restart`, `sleep` and programs (`-e`) stay the session's
            own agent's; `open` and `show`, actions at `/`, work by address.
 wake       Every request wakes the session runtime with a strength: agent commands and person actions (including
-           proxied baba and settings mutations) strongly (30 min); any connected browser SSE stream keeps it
+           proxied baba mutations) strongly (30 min); any connected browser SSE stream keeps it
            awake indefinitely, with a short grace on disconnect so reloads never drop it. The person opening a
            sleeping session's address wakes it weakly (5 min). It sleeps, state kept, once no stream is
            connected, the furthest lease expires, and nothing runs, or immediately on `sleep`.
@@ -245,7 +248,7 @@ wake       Every request wakes the session runtime with a strength: agent comman
        └─ spec/                       its behavioral `story()` specs (also drives Edit Mode → Checks)
 
    ~/.baba/                           machine-local runtime state (keeps every project repo git-clean):
-   ├─ settings.json                   person's shell settings, and the front door's `port`
+   ├─ settings.json                   person's settings (the baba skill's `/settings`), and the front door's `port`
    ├─ front.json · front.log          the running front door's endpoint, and its log
    ├─ names/<session-name>            the session each name is taken by
    ├─ ports/<port>                    the session each port was given to; never removed

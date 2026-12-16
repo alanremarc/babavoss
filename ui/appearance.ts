@@ -1,5 +1,6 @@
-// Applies the person's appearance and page conventions live from embedded settings and `/_/settings.json`.
-import { useEffect, useLayoutEffect, useMemo, useState } from "react"
+// Applies the person's appearance and page conventions live from embedded settings and `/_/settings.json`, read again
+// when the page is shown and when the shell is told the settings file changed.
+import { useCallback, useEffect, useLayoutEffect, useMemo, useState } from "react"
 import { varsOf, type Theme } from "./kit/theme.ts"
 import {
   attributesOf,
@@ -15,7 +16,6 @@ import {
 } from "./conventions.ts"
 
 const SETTINGS_ID = "babavoss-settings"
-const CHANGED = "babavoss:settings"
 
 /** The settings the page was served with. */
 export const given = (): Settings => {
@@ -26,9 +26,6 @@ export const given = (): Settings => {
     return settingsOf(undefined)
   }
 }
-
-type SettingsChange = Partial<Settings>
-export const announce = (change: SettingsChange) => window.dispatchEvent(new CustomEvent<SettingsChange>(CHANGED, { detail: change }))
 
 /** Paints a theme's CSS custom properties onto `root`. */
 export function paintTheme(theme: Theme, root: HTMLElement = document.documentElement): void {
@@ -71,41 +68,41 @@ function useMedia(query: string): boolean {
   return matches
 }
 
-/** Live settings, resolved color mode, and conventions for the Host page. */
-export function useSettings(): { settings: Settings; mode: Mode; conventions: Conventions } {
+/** Live settings, resolved color mode, and conventions for the Host page; `reread` reads the settings file again. */
+export function useSettings(): { settings: Settings; mode: Mode; conventions: Conventions; reread: () => void } {
   const [settings, setSettings] = useState(given)
   const systemDark = useMedia("(prefers-color-scheme: dark)")
   const reduced = useMedia("(prefers-reduced-motion: reduce)")
   const mode = resolveMode(settings.appearance, systemDark)
   const conventions = useMemo(() => conventionsOf(settings, { dark: systemDark, reduced }), [settings, systemDark, reduced])
 
+  const reread = useCallback(() => {
+    void fetch("/_/settings.json", { headers: { accept: "application/json" } })
+      .then((r) => (r.ok ? r.json() : undefined))
+      .then((value: unknown) => {
+        if (value !== undefined) setSettings(settingsOf(value))
+      })
+      .catch(() => {})
+  }, [])
+
   useEffect(() => {
-    const told = (event: Event) => setSettings((cur) => ({ ...cur, ...(event as CustomEvent<SettingsChange>).detail }))
-    const refresh = () => {
-      if (document.hidden) return
-      void fetch("/_/settings.json", { headers: { accept: "application/json" } })
-        .then((r) => (r.ok ? r.json() : undefined))
-        .then((value: unknown) => {
-          if (value !== undefined) setSettings(settingsOf(value))
-        })
-        .catch(() => {})
+    const shown = () => {
+      if (!document.hidden) reread()
     }
 
-    window.addEventListener(CHANGED, told)
-    window.addEventListener("focus", refresh)
-    document.addEventListener("visibilitychange", refresh)
+    window.addEventListener("focus", shown)
+    document.addEventListener("visibilitychange", shown)
 
     return () => {
-      window.removeEventListener(CHANGED, told)
-      window.removeEventListener("focus", refresh)
-      document.removeEventListener("visibilitychange", refresh)
+      window.removeEventListener("focus", shown)
+      document.removeEventListener("visibilitychange", shown)
     }
-  }, [])
+  }, [reread])
 
   useEffect(() => applyAppearance(settings.appearance, mode), [settings.appearance, mode])
   useLayoutEffect(() => applyConventions(conventions), [conventions])
 
-  return { settings, mode, conventions }
+  return { settings, mode, conventions, reread }
 }
 
 export type { Appearance, Conventions, Mode, Settings }

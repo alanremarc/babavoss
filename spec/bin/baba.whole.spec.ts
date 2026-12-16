@@ -30,7 +30,6 @@ test("baba CLI validates arguments and scaffolds a skill with a passing spec", (
     expect(run(["new", "Month Close"])).toMatchObject({ status: 2, err: expect.stringContaining("kebab-case") })
     expect(run(["new", "baba"])).toMatchObject({ status: 2, err: expect.stringContaining("not baba") })
     expect(run(["new", "tribe"])).toMatchObject({ status: 2, err: expect.stringContaining("tribe") })
-    expect(run(["new", "settings"])).toMatchObject({ status: 2, err: expect.stringContaining("settings") })
 
     // Always writes `babavoss` dependency even when an ancestor has `node_modules/babavoss`.
     mkdirSync(join(repo, "node_modules/babavoss"), { recursive: true })

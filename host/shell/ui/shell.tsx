@@ -1,9 +1,9 @@
-// The shell page: renders the rail on the side the person sets (every baba, open or not, then Settings at the foot),
-// hosts each open skill's baba inside a warm same-origin iframe, multiplexes the single Shell SSE stream (targeted by
-// baba when known) to iframes over postMessage, handles shell-level toasts, confirmations, Settings, Edit Mode (whose
-// Promptware stage frames the baba skill's own page at the edited tab's skill), and agent `show` pointing, and shows a
-// calm waiting page when no tab is open.
-import { startTransition, Suspense, useCallback, useContext, useEffect, useMemo, useRef, useState, type ComponentProps, type ReactNode } from "react"
+// The shell page: renders the rail on the side the person sets (every baba, open or not, then the gear at the foot,
+// which opens the baba skill's tab at its settings), hosts each open skill's baba inside a warm same-origin iframe,
+// multiplexes the single Shell SSE stream (targeted by baba when known) to iframes over postMessage, repaints when the
+// settings file changes, handles shell-level toasts, confirmations, Edit Mode (whose Promptware stage frames the baba
+// skill's own page at the edited tab's skill), and agent `show` pointing, and shows a calm waiting page when no tab is open.
+import { startTransition, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react"
 import type { Handle, View } from "../../../core/index.ts"
 import { isPerson } from "../../../core/session.ts"
 import { cn } from "../../../ui/kit/cn.ts"
@@ -19,15 +19,13 @@ import { dismissNotification, pushNotification, shouldToastNotice, type Notifica
 import { Notifications } from "../../../ui/notifications.tsx"
 import { commandOf, mac, useShortcuts } from "../../../ui/shortcuts.ts"
 import { ChangesContext, ConventionsContext, ServicesContext, type ShellServices } from "../../../ui/tab.tsx"
-import type { SettingsPage as SettingsPageOf } from "../settings/ui/page.tsx"
 import { Overlay, PointedAlert, RefusedAlert, StatusAlert, useAway, useSaid, type Connected } from "./shell/connection.tsx"
 import { EditModeShell, type PreviewOverrides } from "./edit/edit-mode.tsx"
 import { named, type BabaEntry } from "./pages/home.ts"
 import { Desktop, factsOf, Foot } from "./pages/home.tsx"
 import { iconFor } from "./rail/icons.tsx"
-import { later } from "./shell/later.ts"
 import { IframeTab, type ForwardedShortcut } from "./shell/iframe-tab.tsx"
-import { HOME, placeOf, SETTINGS, type Pointed } from "./shell/pointing.ts"
+import { HOME, placeOf, type Pointed } from "./shell/pointing.ts"
 import { cycled, markOf, standing, successor, type Mark } from "./rail/rail.ts"
 import { Rail, type RailItem } from "./rail/rail.tsx"
 import { addressOf } from "./pages/sessions.ts"
@@ -48,19 +46,12 @@ type RootView = {
 }
 type Tab = { row: Row; label: string; icon: ReactNode; mark?: Mark; why: string[]; fresh: boolean }
 
-// The shell's own pages, seldom the first one seen, load apart from its first frame.
-const settingsPage = later(() => import("../settings/ui/page.tsx"))
-
-function SettingsPage(props: ComponentProps<typeof SettingsPageOf>) {
-  const { SettingsPage: Page } = settingsPage.use()
-
-  return <Page {...props} />
-}
-
 /** How long the page gathers changes before it tells them: about a frame. */
 const FRAME_MS = 16
-/** The one skill the shell names, the host's own, which every project has: Edit Mode's Promptware frames its baba's page. */
+/** The one skill the shell names, the host's own, which every project has: Edit Mode's Promptware frames its baba's page, and the gear opens its settings. */
 const OWN = "baba"
+const OWN_AT = `/${OWN}`
+const SETTINGS_ROUTE = "/settings"
 
 /**
  * Edit Mode's Promptware stage over the baba skill's baba: opens its tab once, unshown, if it is not open, and says while
@@ -97,9 +88,9 @@ function FramedOwn({
 
 const parse = () => placeOf(location.pathname)
 const urlOf = (key: string, route = "/") =>
-  key === HOME ? "/" : key === SETTINGS ? "/settings" : key + (route === "/" ? "" : route)
-/** The shell's own pages: home and settings, which are no baba's tab. */
-const own = (key: string) => key === HOME || key === SETTINGS
+  key === HOME ? "/" : key + (route === "/" ? "" : route)
+/** The shell's own page: home, which is no baba's tab. */
+const own = (key: string) => key === HOME
 
 const editingStorageKey = () => {
   const session = typeof document !== "undefined" ? document.querySelector<HTMLMetaElement>('meta[name="babavoss:session"]')?.content : undefined
@@ -129,7 +120,7 @@ const writeEditingTabs = (tabs: ReadonlySet<number>) => {
 
 export function Shell() {
   const defaultChanges = useContext(ChangesContext)
-  const { settings, mode, conventions } = useSettings()
+  const { settings, mode, conventions, reread } = useSettings()
   const [root, setRoot] = useState<RootView | undefined>(() => booted<RootView>("/"))
   const [error, setError] = useState("")
   const [connected, setConnected] = useState<Connected>("connecting")
@@ -249,6 +240,8 @@ export function Shell() {
   const openSet = useMemo(() => new Set(rows.map((r) => r.at)), [rows])
   const active = own(at.key) ? at.key : openSet.has(at.key) ? at.key : (ordered[0]?.at ?? HOME)
   const activeRef = useRef(active)
+  // The baba skill's tab stands at its settings: the gear, not its entry, is the active one on the rail.
+  const atSettings = active === OWN_AT && (routes[OWN_AT] ?? "/") === SETTINGS_ROUTE
 
   activeRef.current = active
 
@@ -341,6 +334,8 @@ export function Shell() {
           if (tabKey !== activeRef.current) setUnread((cur) => new Set(cur).add(tabKey))
         },
         onHealth: (h) => setHealth(h.text),
+        // The person's settings file changed, by whoever wrote it: the page repaints as the file now says.
+        onSettings: reread,
         onSupervisor: applySupervised,
         onNotice: (notice) => {
           if (shouldToastNotice(notice)) {
@@ -628,11 +623,14 @@ export function Shell() {
                 side={conventions.side}
                 tabs={railTabs}
                 {...(root?.arrange && { reorder: (ids: string[]) => void arrange(ids) })}
-                active={active}
-                select={(key) => (openSet.has(key) ? go(key) : void openBaba(key.slice(1)))}
-                settingsActive={active === SETTINGS}
-                onOpenSettings={() => go(SETTINGS)}
-                onNear={() => settingsPage.load()}
+                active={atSettings ? "" : active}
+                select={(key) => {
+                  // The baba skill's entry leads to its own page: its settings are the gear's.
+                  if (!openSet.has(key)) return void openBaba(key.slice(1))
+                  go(key, key === OWN_AT && (routes[key] ?? "/") === SETTINGS_ROUTE ? "/" : undefined)
+                }}
+                settingsActive={atSettings}
+                onOpenSettings={() => void openBaba(OWN, true).then(() => go(OWN_AT, SETTINGS_ROUTE))}
               />
               <main className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
                 <LoadingLine active={showLoadingLine} />
@@ -655,13 +653,6 @@ export function Shell() {
                     />
                   )}
                 </Overlay>
-                <TabContent address={SETTINGS} hidden={active !== SETTINGS}>
-                  {(active === SETTINGS || drawn.has(SETTINGS)) && (
-                    <Suspense>
-                      <SettingsPage live={active === SETTINGS} settings={settings} />
-                    </Suspense>
-                  )}
-                </TabContent>
                 <TabContent address={HOME} hidden={active !== HOME}>
                   <Desktop title={title} {...(root?.empty && { notice: root.empty })} foot={<Foot />} />
                 </TabContent>

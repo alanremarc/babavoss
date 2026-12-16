@@ -1,8 +1,10 @@
 // Bridge connecting process-isolated babas (managed by Supervisor) into the Shell baba and HTTP door.
 // Exposes lightweight proxy Baba adapters so ShellModel owns tabs, addresses, generations, and `/` present natively,
 // while HTTP `/_s/<name>/*`, `/_/supervisor*`, actor-aware reads, and calls forward over authenticated loopback.
+// It also watches the settings file and tells every open shell when it changes.
 import type { IncomingMessage, ServerResponse } from "node:http"
 import { BABA_ACTOR, revealed, baba, type Answer, type AnyBaba, type Args, type View } from "../../../core/index.ts"
+import { settingsFile, watchSettings } from "../../../core/settings.ts"
 import { loadProject, type ResolvedBaba } from "../../runtime/manifest.ts"
 import type { DoorProxy } from "../../runtime/door.ts"
 import { createSupervisor, type SupervisorEvent } from "../../runtime/supervisor.ts"
@@ -91,6 +93,8 @@ export function createExternalBridge(options: ExternalBridgeOptions): {
   const emitAll = (event: string, data: unknown) => {
     for (const fn of emitters) fn(event, data)
   }
+  // The person's settings file is the one signal of a settings change: each shell is told, and reads it again.
+  const unwatchSettings = watchSettings(settingsFile(), () => emitAll("settings", {}))
 
   // Each change to what a baba's views read from, counted: what its tab says at / is made again once this moves.
   const touched = new Map<string, number>()
@@ -536,6 +540,7 @@ export function createExternalBridge(options: ExternalBridgeOptions): {
     },
 
     async close(): Promise<void> {
+      unwatchSettings()
       await supervisor.stopAll()
     },
   }

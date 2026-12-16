@@ -1,12 +1,12 @@
-// Core naming rules, reserved shell paths, and machine-local `~/.baba/` paths.
+// Core naming rules, reserved names, and machine-local `~/.baba/` paths.
 import { existsSync, mkdirSync, readdirSync, renameSync, rmdirSync } from "node:fs"
 import { homedir } from "node:os"
 import { dirname, join } from "node:path"
 
 export const NAME = /^[a-z][a-z0-9-]*$/
 
-/** Names a baba cannot take because they collide with shell paths, the command word or the bundled skill. */
-export const RESERVED = ["baba", "tribe", "settings"]
+/** Names a baba cannot take: the command word and its bundled skill, and that skill's former name. */
+export const RESERVED = ["baba", "tribe"]
 
 /** Where the person's settings live, shared across every session and project. */
 export const settingsAt = (home: string = homedir()) => join(home, ".baba", "settings.json")

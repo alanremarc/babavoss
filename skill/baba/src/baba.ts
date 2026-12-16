@@ -2,7 +2,20 @@
 // foreground cues vs wince detectors, leaps in judgement, taste sacrifice pairs, diagnostics, and wince capture.
 // Read at five magnifications, each its own route: the workspace, a skill, a framing, one primitive, its source line.
 import { basename } from "node:path"
-import { action, detail, baba, view, type Update } from "babavoss/core"
+import {
+  action,
+  baba,
+  DEFAULTS,
+  detail,
+  readSettings,
+  settingsFile,
+  settingsOf,
+  view,
+  watchSettings,
+  writeSettings,
+  type Settings,
+  type Update,
+} from "babavoss/core"
 import { displayTitle, projectDir, readCustomSkillDir, scanWorkspaceSkills, watchWorkspace } from "./disk.ts"
 import { isDeadHeading, nextId, parseSkillDocs, SALIENT_LINE_KINDS, type LineKind, type ParsedSkill } from "./parser.ts"
 import {
@@ -21,6 +34,7 @@ import {
   UNSCOPED,
   type Section,
 } from "./zoom.ts"
+import { heardSettings, preview, set, settingsView, type SettingsCommand, type SettingsEvent } from "./settings.ts"
 
 export type { LineKind, ParsedSkill }
 export { isDeadHeading }
@@ -165,16 +179,20 @@ export type SkillEntry = {
 export type Model = {
   project: string
   skills: Record<string, SkillEntry>
+  /** The person's settings as their file last said them: the file is the truth. */
+  settings: Settings
 }
 
 export type Command =
   | { kind: "watch-workspace" }
   | { kind: "scan-workspace" }
   | { kind: "read-skill-files"; slug: string; path: string }
+  | SettingsCommand
 
 export type Event =
   | { kind: "workspace-synced"; project: string; skills: DiscoveredSkill[] }
   | { kind: "skill-files-read"; slug: string; path: string; files: PromptDoc[] }
+  | SettingsEvent
   | { kind: "none" }
 
 type Result = Update<Model, Command>
@@ -196,7 +214,8 @@ const HOW =
   "Use upsert only for unbound pre-file drafts without disk files. " +
   "Zoom one level per route: /skills/:slug (posture and gates), /skills/:slug/framings/:id (one framing's primitives), " +
   "/skills/:slug/cues/:id, /skills/:slug/leaps/:id and /skills/:slug/taste/:id (one primitive), /skills/:slug/rethink (diagnostics, winces, flags), " +
-  "and /skills/:slug/source/:doc[/:line] (the grounded lines; :doc is SKILL or a reference's stem)."
+  "and /skills/:slug/source/:doc[/:line] (the grounded lines; :doc is SKILL or a reference's stem). " +
+  "The person's settings, shared by every session and project, are at /settings."
 
 const isRecord = (value: unknown): value is Record<string, unknown> => !!value && typeof value === "object" && !Array.isArray(value)
 
@@ -1187,7 +1206,8 @@ const primitiveView = (m: Model, slug: string | undefined, section: Section, id:
   }
 }
 
-const pages = view<Model, Command>([upsert, scan, logWince, flag, wince, resolveWince, remove], {
+const pages = view<Model, Command>([upsert, scan, logWince, flag, wince, resolveWince, remove, set, preview], {
+  "/settings": settingsView,
   "/": (m) => {
     const summaries: SkillSummary[] = Object.values(m.skills)
       .map((skill) => {
@@ -1353,6 +1373,7 @@ const pages = view<Model, Command>([upsert, scan, logWince, flag, wince, resolve
 
 const heard = (m: Model, event: Event): Result => {
   if (event.kind === "none") return { model: m }
+  if (event.kind === "settings-read") return heardSettings(m, event)
 
   if (event.kind === "workspace-synced") {
     const nextSkills: Record<string, SkillEntry> = { ...m.skills }
@@ -1403,6 +1424,7 @@ const heard = (m: Model, event: Event): Result => {
       model: {
         project: event.project || m.project,
         skills: nextSkills,
+        settings: m.settings,
       },
     }
   }
@@ -1473,9 +1495,9 @@ const restoreSkill = (slug: string, raw: unknown): SkillEntry | null => {
 export default baba<Model, Event, Command>({
   description:
     "What a skill makes salient: its situational framings and gates, foreground signals vs wince detectors, leaps in judgement, and taste sacrifice pairs grounded against SKILL.md. Use when designing, auditing, or distilling skill promptware.",
-  init: () => ({ project: "", skills: {} }),
+  init: () => ({ project: "", skills: {}, settings: DEFAULTS }),
   restore: (saved) => {
-    if (!isRecord(saved)) return { project: "", skills: {} }
+    if (!isRecord(saved)) return { project: "", skills: {}, settings: DEFAULTS }
 
     const skills: Record<string, SkillEntry> = {}
 
@@ -1487,14 +1509,30 @@ export default baba<Model, Event, Command>({
       }
     }
 
-    return { project: str(saved.project), skills }
+    return { project: str(saved.project), skills, settings: settingsOf(saved.settings) }
   },
-  start: () => [{ kind: "watch-workspace" }],
-  session: (command) => command.kind === "watch-workspace",
+  start: () => [{ kind: "watch-workspace" }, { kind: "watch-settings" }],
+  session: (command) => command.kind === "watch-workspace" || command.kind === "watch-settings",
   update: (m, message) => (message.kind === "call" ? pages.update(m, message) : heard(m, message)),
   view: pages.view,
   run: async (command, send, signal) => {
     const root = projectDir()
+
+    if (command.kind === "watch-settings") {
+      const file = settingsFile()
+      const stop = watchSettings(file, (settings) => send({ kind: "settings-read", settings }))
+
+      send({ kind: "settings-read", settings: readSettings(file) })
+      await new Promise<void>((done) => (signal.aborted ? done() : signal.addEventListener("abort", () => done(), { once: true })))
+      stop()
+
+      return
+    }
+    if (command.kind === "write-settings") {
+      writeSettings(settingsFile(), command.settings, { durable: command.durable })
+
+      return
+    }
 
     if (command.kind === "watch-workspace") {
       await watchWorkspace(

@@ -39,7 +39,6 @@ export type ShellOptions = {
 }
 
 export const EMPTY = "no babas discovered yet; scaffold one with `baba new NAME` or open any baba by path with `baba open PATH`"
-export const PATHS = ["settings"]
 const REMEMBERED = 20
 /** How many paths of one tab have their views kept, for each version of the tab. */
 const KEPT_PATHS = 32
@@ -47,11 +46,11 @@ const KEPT_PATHS = 32
 const NAMED = /^\/([a-z][a-z0-9-]*)(\/.*)?$/
 const rest = (tail: string | undefined) => (tail && tail !== "/" ? tail.replace(/\/$/, "") : "/")
 
-/** The tab a path names by its baba's name, and the path within it; undefined for shell paths. */
+/** The tab a path names by its baba's name, and the path within it; undefined for a path that names none. */
 export const addressed = (path: string): { name: string; path: string } | undefined => {
   const m = NAMED.exec(path)
 
-  return m && !PATHS.includes(m[1]!) ? { name: m[1]!, path: rest(m[2]) } : undefined
+  return m ? { name: m[1]!, path: rest(m[2]) } : undefined
 }
 
 /** Where a tab stands: /NAME, its baba's name. */
@@ -174,7 +173,7 @@ export function shell(babas: Record<string, AnyBaba>, options: ShellOptions = {}
   const agentName = options.agent
   const lifecycle = options.lifecycle
   const globals = new Set(options.global ?? [])
-  const held = new Map(Object.entries(babas).filter(([name]) => !PATHS.includes(name)))
+  const held = new Map(Object.entries(babas))
   const unloaded = new Map(Object.entries(options.broken ?? {}).filter(([name]) => !held.has(name)))
   const unloadable = (name: string) => `the ${name} baba does not load (${unloaded.get(name)}); fix its code, and it is loaded again`
 

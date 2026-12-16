@@ -7,8 +7,7 @@ import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
 import { afterEach, beforeEach, describe, expect, it } from "bun:test"
 import { BUILT, shellUi, buildUi, withSettings } from "../../../host/shell/src/hosting.ts"
-import { readSettings, writeSettings } from "../../../host/shell/settings/src/store.ts"
-import { DEFAULTS } from "../../../host/shell/settings/src/settings.ts"
+import { DEFAULTS, writeSettings } from "../../../core/settings.ts"
 import { copyNotes } from "../../support/notes.ts"
 
 const dirs: string[] = []
@@ -246,7 +245,7 @@ describe("the person's settings in the page", () => {
     expect(given(withSettings("<head></head>", file)).conventions).toEqual({ motion: "reduced", scale: 1.25, side: "left", mode: "dark" })
   })
 
-  it("serves GET and PATCH /_/settings.json to read and persist shell settings directly", async () => {
+  it("serves GET /_/settings.json, the file as it is now, and writes nothing through it", async () => {
     const file = scratch()
     const prev = process.env.BABAVOSS_SETTINGS
 
@@ -269,24 +268,10 @@ describe("the person's settings in the page", () => {
     const base = `http://127.0.0.1:${port}`
 
     try {
-      const initial = (await (await fetch(`${base}/_/settings.json`)).json()) as { appearance: { mode: string }; version: string }
-
-      expect(initial.appearance.mode).toBe("system")
-      expect(typeof initial.version).toBe("string")
-
-      const patched = await fetch(`${base}/_/settings.json`, {
-        method: "PATCH",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ appearance: { ...DEFAULTS.appearance, mode: "dark" }, preferences: { side: "left" } }),
-      })
-
-      expect(patched.status).toBe(200)
-      const saved = (await patched.json()) as { appearance: { mode: string }; preferences: { side: string } }
-
-      expect(saved.appearance.mode).toBe("dark")
-      expect(saved.preferences.side).toBe("left")
-      expect(readSettings(file).appearance.mode).toBe("dark")
-      expect(readSettings(file).preferences.side).toBe("left")
+      expect(((await (await fetch(`${base}/_/settings.json`)).json()) as { appearance: { mode: string } }).appearance.mode).toBe("system")
+      writeSettings(file, { ...DEFAULTS, appearance: { ...DEFAULTS.appearance, mode: "dark" } })
+      expect(((await (await fetch(`${base}/_/settings.json`)).json()) as { appearance: { mode: string } }).appearance.mode).toBe("dark")
+      expect((await fetch(`${base}/_/settings.json`, { method: "PATCH", body: "{}" })).status).toBe(405)
     } finally {
       server.close()
       await hosted.close()

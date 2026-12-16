@@ -3,9 +3,8 @@ import { afterEach, describe, expect, it } from "bun:test"
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { homedir, tmpdir } from "node:os"
 import { join } from "node:path"
-import { adoptHome } from "../../../../host/runtime/provision.ts"
-import { DEFAULTS } from "../../../../host/shell/settings/src/settings.ts"
-import { readSettings, settingsFile, writeSettings } from "../../../../host/shell/settings/src/store.ts"
+import { adoptHome } from "../../host/runtime/provision.ts"
+import { DEFAULTS, readSettings, settingsFile, writeSettings } from "../../core/settings.ts"
 
 const dirs: string[] = []
 const fresh = () => {

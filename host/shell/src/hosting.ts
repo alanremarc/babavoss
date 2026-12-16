@@ -8,9 +8,8 @@ import { dirname, extname, join, normalize, resolve, sep } from "node:path"
 import { fileURLToPath } from "node:url"
 import type { UiHosting } from "../../runtime/door.ts"
 import { buildBabaUi, buildUi, GZIPPED, MIME_TYPES } from "../../../core/baba/bundle.ts"
-import { REPOSITORY, VERSION } from "../../runtime/update.ts"
-import { conventionsOf, nameOf, numbersOf, settingsOf, type Settings } from "../../../ui/conventions.ts"
-import { readSettings, settingsFile, writeSettings } from "../settings/src/store.ts"
+import { conventionsOf, nameOf, numbersOf } from "../../../ui/conventions.ts"
+import { readSettings, settingsFile } from "../../../core/settings.ts"
 import { patchPrefs, readPrefs } from "./prefs.ts"
 
 export { buildBabaUi, buildUi }
@@ -120,46 +119,17 @@ const readJsonBody = (req: IncomingMessage, res: ServerResponse, onJson: (raw: R
   })
 }
 
-const settingsPayload = (settings: Settings) => ({
-  ...settings,
-  version: VERSION,
-  website: "https://babavoss.org",
-  source: `https://github.com/${REPOSITORY}`,
-})
-
+/** The person's settings as the file says them now, read by a shell told the file changed; the baba skill's baba writes them. */
 const settingsAsset = (req: IncomingMessage, res: ServerResponse): boolean => {
   if (new URL(req.url ?? "/", "http://127.0.0.1").pathname !== "/_/settings.json") return false
-
-  const file = settingsFile()
-
-  if (req.method === "GET") {
-    res.writeHead(200, { "content-type": "application/json", "cache-control": "no-store" })
-    res.end(JSON.stringify(settingsPayload(readSettings(file))))
+  if (req.method !== "GET") {
+    res.writeHead(405, { "content-type": "application/json" })
+    res.end(JSON.stringify({ error: "method not allowed" }))
 
     return true
   }
-  if (req.method === "PATCH" || req.method === "POST") {
-    readJsonBody(req, res, (raw) => {
-      try {
-        const current = readSettings(file)
-        const next = settingsOf({
-          appearance: raw.appearance !== undefined ? raw.appearance : current.appearance,
-          preferences: raw.preferences !== undefined ? { ...current.preferences, ...(raw.preferences as Record<string, unknown>) } : current.preferences,
-        })
-
-        writeSettings(file, next)
-        res.writeHead(200, { "content-type": "application/json", "cache-control": "no-store" })
-        res.end(JSON.stringify(settingsPayload(next)))
-      } catch (error) {
-        res.writeHead(500, { "content-type": "application/json" })
-        res.end(JSON.stringify({ error: error instanceof Error ? error.message : String(error) }))
-      }
-    })
-
-    return true
-  }
-  res.writeHead(405, { "content-type": "application/json" })
-  res.end(JSON.stringify({ error: "method not allowed" }))
+  res.writeHead(200, { "content-type": "application/json", "cache-control": "no-store" })
+  res.end(JSON.stringify(readSettings(settingsFile())))
 
   return true
 }

@@ -51,7 +51,6 @@ export function Rail({
   side,
   settingsActive,
   onOpenSettings,
-  onNear,
 }: {
   tabs: RailItem[]
   active: string
@@ -60,11 +59,9 @@ export function Rail({
   reorder?: (ids: string[]) => void
   /** The side of the page the rail stands on; what it shows on hover opens away from that edge. */
   side: "left" | "right"
-  /** The settings page is the one shown. */
+  /** The baba skill's tab stands at its settings. */
   settingsActive?: boolean
   onOpenSettings?: () => void
-  /** The pointer or focus reached Settings: what a click there shows can be fetched ahead. */
-  onNear?: (what: "settings") => void
 }) {
   const list = useRef<HTMLDivElement>(null)
   const [more, setMore] = useState(false)
@@ -80,7 +77,6 @@ export function Rail({
     items: new Map(tabs.map((item) => [item.id, item])),
     select,
     ...(onOpenSettings && { settings: onOpenSettings }),
-    ...(onNear && { near: onNear }),
   }
 
   // A baba that comes or goes mid-drag leaves the measured strip stale: put the dragged one back.
@@ -239,10 +235,9 @@ type Acts = {
   items: Map<string, RailItem>
   select: (id: string) => void
   settings?: () => void
-  near?: (what: "settings") => void
 }
 
-/** The Settings gear, the rail's last item. */
+/** The Settings gear, the rail's last item: the baba skill's tab at its settings. */
 const Gear = memo(function Gear({ active, tip, acts }: { active: boolean; tip: "left" | "right"; acts: RefObject<Acts> }) {
   return (
     <Tooltip>
@@ -255,8 +250,6 @@ const Gear = memo(function Gear({ active, tip, acts }: { active: boolean; tip: "
           aria-current={active ? "page" : undefined}
           data-active={active || undefined}
           onClick={() => acts.current.settings?.()}
-          onPointerEnter={() => acts.current.near?.("settings")}
-          onFocus={() => acts.current.near?.("settings")}
           className={BUTTON}
         >
           <SettingsIcon aria-hidden />

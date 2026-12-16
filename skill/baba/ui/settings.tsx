@@ -1,5 +1,7 @@
-// The shell's Settings page at /settings, shown in the content area and reached from the gear, the last item on the rail: Appearance & Interface, with curated presets plus a playful 2D OKLCH dynamic theme pad with
-// surface-wash moods and one-click randomize, backed by `~/.baba/settings.json`.
+// The person's settings at /settings, the baba skill's page reached from the gear at the rail's foot: Appearance and
+// Interface, with curated presets plus a playful 2D OKLCH dynamic theme pad with surface-wash moods and one-click randomize.
+// It draws the view at /settings and acts through its handles; the file the view mirrors is the truth, so a change shows
+// in every shell when the file says it. A drag paints this page at once and previews quietly; its end is set.
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from "react"
 import {
   CircleSlashIcon,
@@ -14,31 +16,55 @@ import {
   SunIcon,
   TypeIcon,
 } from "lucide-react"
-import { cn } from "../../../../ui/kit/cn.ts"
-import { HeaderBar, HeaderTitle } from "../../../../ui/kit/layouts/bars.tsx"
-import { bounded, PRESETS, varsOf, VIVID_CHROMA, type PresetId, type Theme } from "../../../../ui/kit/theme.ts"
-import { Alert, AlertDescription } from "../../../../ui/kit/components/alert.tsx"
-import { Badge } from "../../../../ui/kit/components/badge.tsx"
-import { Button } from "../../../../ui/kit/components/button.tsx"
-import { Slider } from "../../../../ui/kit/components/slider.tsx"
-import { ToggleGroup, ToggleGroupItem } from "../../../../ui/kit/components/toggle-group.tsx"
-import { announce, paintTheme } from "../../../../ui/appearance.ts"
-import { nameOf, numbersOf, PREFERENCES, resolveMode, settingsOf, type Appearance, type Choice, type Settings } from "../src/settings.ts"
+import {
+  Alert,
+  AlertDescription,
+  Badge,
+  bounded,
+  Button,
+  cn,
+  Content,
+  Frame,
+  Header,
+  paintTheme,
+  PRESETS,
+  Slider,
+  ToggleGroup,
+  ToggleGroupItem,
+  useConventions,
+  useHandle,
+  useLive,
+  varsOf,
+  VIVID_CHROMA,
+  type PresetId,
+  type Theme,
+} from "babavoss/ui"
+import type { Views } from "../src/settings.ts"
 
-const SCALES = PREFERENCES.scale.choices
+type Shown = Views["/settings"]
+type Args = {
+  mode?: Shown["mode"]
+  theme?: string
+  hue?: number
+  tint?: number
+  vivid?: number
+  motion?: Shown["motion"]
+  scale?: number
+  side?: Shown["side"]
+}
 
-const MODE_OPTIONS: readonly { value: Appearance["mode"]; label: string; icon: ReactNode }[] = [
+const MODE_OPTIONS: readonly { value: Shown["mode"]; label: string; icon: ReactNode }[] = [
   { value: "light", label: "Light", icon: <SunIcon aria-hidden /> },
   { value: "dark", label: "Dark", icon: <MoonIcon aria-hidden /> },
   { value: "system", label: "System", icon: <MonitorIcon aria-hidden /> },
 ]
 
-const SIDE_OPTIONS: readonly { value: Settings["preferences"]["side"]; label: string; icon: ReactNode }[] = [
+const SIDE_OPTIONS: readonly { value: Shown["side"]; label: string; icon: ReactNode }[] = [
   { value: "left", label: "Left", icon: <PanelLeftIcon aria-hidden /> },
   { value: "right", label: "Right", icon: <PanelRightIcon aria-hidden /> },
 ]
 
-const MOTION_OPTIONS: readonly { value: Settings["preferences"]["motion"]; label: string; icon: ReactNode }[] = [
+const MOTION_OPTIONS: readonly { value: Shown["motion"]; label: string; icon: ReactNode }[] = [
   { value: "system", label: "Auto", icon: <MonitorIcon aria-hidden /> },
   { value: "full", label: "Full", icon: <SparklesIcon aria-hidden /> },
   { value: "reduced", label: "Reduced", icon: <CircleSlashIcon aria-hidden /> },
@@ -51,7 +77,6 @@ const WASH_OPTIONS = [
 ] as const
 
 const HUE_STOPS = Array.from({ length: 13 }, (_, i) => `oklch(0.66 ${VIVID_CHROMA} ${i * 30})`).join(", ")
-const DEFAULT_DYNAMIC: Theme = { hue: 268, tint: 38, vivid: 74 }
 
 const washOf = (tint: number): (typeof WASH_OPTIONS)[number]["id"] =>
   WASH_OPTIONS.reduce((best, cur) => (Math.abs(cur.tint - tint) < Math.abs(best.tint - tint) ? cur : best)).id
@@ -273,17 +298,49 @@ function DynamicPad({
   )
 }
 
-/** The Settings page; `live` while it is shown, when it reads the saved settings and the version again. */
-export function SettingsPage({ live, settings }: { live: boolean; settings: Settings }) {
-  const [unsaved, setUnsaved] = useState<string>()
-  const [version, setVersion] = useState<string>()
+/** The choices a handle's input takes, as the view offers them. */
+const choicesOf = (input: unknown): readonly number[] =>
+  input && typeof input === "object" && Array.isArray((input as { choices?: unknown }).choices) ? ((input as { choices: number[] }).choices) : []
+
+/**
+ * Sends a drag's previews one at a time, each the latest: a preview asked for while one is out waits for it, and only the
+ * last asked for is sent then.
+ */
+function usePreview(send: ((args: Args) => Promise<unknown>) | undefined) {
+  const out = useRef(false)
+  const waiting = useRef<Args | undefined>(undefined)
+  const sender = useRef(send)
+
+  sender.current = send
+
+  return (args: Args) => {
+    waiting.current = args
+    if (out.current) return
+
+    const next = () => {
+      const latest = waiting.current
+
+      waiting.current = undefined
+      if (!latest || !sender.current) return void (out.current = false)
+      out.current = true
+      void sender.current(latest).finally(next)
+    }
+
+    next()
+  }
+}
+
+/** The Settings page: the view at /settings, drawn as the shell's own page was. */
+export function SettingsPage() {
+  const { view, error } = useLive<Shown>("/settings")
+  const setter = useHandle("set", { path: "/settings" })
+  const previewer = useHandle("preview", { path: "/settings" })
+  const { mode } = useConventions()
   const [scaleDraft, setScaleDraft] = useState<number>()
   const [themeDraft, setThemeDraft] = useState<Theme>()
   const previewRaf = useRef<number | undefined>(undefined)
   const pendingTheme = useRef<Theme | undefined>(undefined)
-  const appearanceRef = useRef(settings.appearance)
-
-  appearanceRef.current = settings.appearance
+  const preview = usePreview(previewer && ((args) => previewer.call(args, { quiet: true })))
 
   useEffect(
     () => () => {
@@ -292,111 +349,57 @@ export function SettingsPage({ live, settings }: { live: boolean; settings: Sett
     []
   )
 
-  const [systemDark, setSystemDark] = useState(() => (typeof window !== "undefined" ? window.matchMedia("(prefers-color-scheme: dark)").matches : false))
+  const save = (args: Args) => void setter?.call(args, { quiet: true })
+  const header = (
+    <Header.Title meta={view && `v${view.version}`} note={view?.note}>
+      Settings
+    </Header.Title>
+  )
 
-  useEffect(() => {
-    if (typeof window === "undefined") return
-    const query = window.matchMedia("(prefers-color-scheme: dark)")
-    const sync = () => setSystemDark(query.matches)
-
-    sync()
-    query.addEventListener("change", sync)
-
-    return () => query.removeEventListener("change", sync)
-  }, [])
-
-  useEffect(() => {
-    if (!live) {
-      setScaleDraft(undefined)
-      setThemeDraft(undefined)
-
-      return
-    }
-    void fetch("/_/settings.json", { headers: { accept: "application/json" } })
-      .then((r) => (r.ok ? r.json() : undefined))
-      .then((data: Record<string, unknown> | undefined) => {
-        if (!data) return
-        announce(settingsOf(data))
-        if (typeof data.version === "string") setVersion(data.version)
-      })
-      .catch(() => {})
-  }, [live])
-
-  const save = async (patch: Partial<Settings>) => {
-    setUnsaved(undefined)
-    announce(patch)
-    try {
-      const res = await fetch("/_/settings.json", {
-        method: "PATCH",
-        headers: { accept: "application/json", "content-type": "application/json" },
-        body: JSON.stringify(patch),
-      })
-      const data = (await res.json()) as Record<string, unknown>
-
-      if (!res.ok) setUnsaved(typeof data.error === "string" ? data.error : `HTTP ${res.status}`)
-      else announce(settingsOf(data))
-    } catch (e) {
-      setUnsaved(e instanceof Error ? e.message : String(e))
-    }
+  if (!view) {
+    return (
+      <Frame.Sheet headerLabel="Settings" headerNav={header}>
+        {error && <Content.Error title="Settings could not load" message={error} />}
+      </Frame.Sheet>
+    )
   }
 
-  const dark = resolveMode(settings.appearance, systemDark) === "dark"
-  const activeScale = scaleDraft ?? settings.preferences.scale
-  const scaleIndex = Math.max(0, SCALES.indexOf(activeScale as (typeof SCALES)[number]))
-  const activeName = nameOf(settings.appearance.theme)
-  const activeNumbers = themeDraft ?? numbersOf(settings.appearance.theme)
-
-  const selectTheme = (choice: Choice) => {
-    setThemeDraft(undefined)
-    void save({ appearance: { ...settings.appearance, theme: choice } })
-  }
-
-  const enterDynamic = () => {
-    if (activeName === "dynamic") return
-    const seed = activeName === "neutral" ? DEFAULT_DYNAMIC : numbersOf(settings.appearance.theme)
-
-    selectTheme(seed)
-  }
+  const scales = choicesOf(setter?.open.scale)
+  const dark = mode === "dark"
+  const activeScale = scaleDraft ?? view.scale
+  const scaleIndex = Math.max(0, scales.indexOf(activeScale))
+  const activeName = view.theme
+  const activeNumbers = themeDraft ?? view.numbers
 
   const themeOptions: { id: PresetId | "dynamic"; label: string; theme: Theme; onClick: () => void }[] = [
     ...PRESETS.map((preset) => ({
       id: preset.id as PresetId,
       label: preset.label,
       theme: preset.theme,
-      onClick: () => activeName !== preset.id && selectTheme(preset.id),
+      onClick: () => activeName !== preset.id && save({ theme: preset.id }),
     })),
     {
       id: "dynamic",
       label: "Dynamic",
-      theme: activeName === "dynamic" ? activeNumbers : DEFAULT_DYNAMIC,
-      onClick: enterDynamic,
+      theme: activeName === "dynamic" ? activeNumbers : view.dynamic,
+      onClick: () => activeName !== "dynamic" && save({ theme: "dynamic" }),
     },
   ]
 
   return (
-    <div data-page="settings" className="flex h-full min-h-0 flex-col">
-      <HeaderBar label="Settings">
-        <HeaderTitle meta={version && `v${version}`} note="shared by every session and project">
-          Settings
-        </HeaderTitle>
-      </HeaderBar>
-      <div className="min-h-0 flex-1 overflow-y-auto">
+    <Frame.Sheet headerLabel="Settings" headerNav={header}>
+      <div data-page="settings" className="min-h-0 flex-1 overflow-y-auto">
         <div className="mx-auto flex max-w-xl flex-col gap-3 p-5">
           <div className="flex flex-col gap-5 rounded-xl border border-border/60 px-5 py-4 text-body">
-            {unsaved && (
+            {setter?.refused && (
               <Alert variant="destructive">
-                <AlertDescription>{unsaved}</AlertDescription>
+                <AlertDescription>{setter.refused}</AlertDescription>
               </Alert>
             )}
 
             <Section icon={<PaletteIcon aria-hidden />} title="Appearance">
               <SettingRow label="Mode">
-                <Segmented
-                  label="Mode"
-                  value={settings.appearance.mode}
-                  options={MODE_OPTIONS}
-                  onChange={(mode) => void save({ appearance: { ...settings.appearance, mode } })}
-                />
+                <Segmented label="Mode" value={view.mode} options={MODE_OPTIONS} onChange={(next) => save({ mode: next })} />
               </SettingRow>
 
               <div className="@container flex flex-col gap-2">
@@ -423,15 +426,8 @@ export function SettingsPage({ live, settings }: { live: boolean; settings: Sett
                         <span className="flex shrink-0 -space-x-1" aria-hidden>
                           <span className="size-3 rounded-full border border-background bg-muted" />
                           <span
-                            className={cn(
-                              "size-3 rounded-full border border-background",
-                              option.id === "absolutely" ? "bg-ring" : "bg-primary"
-                            )}
-                            style={
-                              option.id === "dynamic" && !selected
-                                ? { backgroundImage: `conic-gradient(${HUE_STOPS})` }
-                                : undefined
-                            }
+                            className={cn("size-3 rounded-full border border-background", option.id === "absolutely" ? "bg-ring" : "bg-primary")}
+                            style={option.id === "dynamic" && !selected ? { backgroundImage: `conic-gradient(${HUE_STOPS})` } : undefined}
                           />
                         </span>
                         <span className="min-w-0 text-meta leading-tight font-medium break-words">{option.label}</span>
@@ -455,7 +451,7 @@ export function SettingsPage({ live, settings }: { live: boolean; settings: Sett
                         pendingTheme.current = undefined
                         if (!next) return
                         setThemeDraft(next)
-                        announce({ appearance: { ...appearanceRef.current, theme: next } })
+                        preview({ hue: next.hue, tint: next.tint, vivid: next.vivid })
                       })
                     }}
                     onCommit={(theme) => {
@@ -465,7 +461,7 @@ export function SettingsPage({ live, settings }: { live: boolean; settings: Sett
                       }
                       pendingTheme.current = undefined
                       setThemeDraft(undefined)
-                      void save({ appearance: { ...settings.appearance, theme } })
+                      save({ hue: theme.hue, tint: theme.tint, vivid: theme.vivid })
                     }}
                   />
                 )}
@@ -481,7 +477,7 @@ export function SettingsPage({ live, settings }: { live: boolean; settings: Sett
                     <span className="grid size-6 shrink-0 place-items-center rounded-md bg-muted/60 text-muted-foreground">
                       <TypeIcon className="size-3.5" aria-hidden />
                     </span>
-                    <span className="text-body font-medium text-foreground">{PREFERENCES.scale.label}</span>
+                    <span className="text-body font-medium text-foreground">Text size</span>
                   </div>
                   <Badge variant="secondary" className="font-mono tabular-nums">
                     {Math.round(activeScale * 100)}%
@@ -492,22 +488,22 @@ export function SettingsPage({ live, settings }: { live: boolean; settings: Sett
                     A
                   </span>
                   <Slider
-                    aria-label={PREFERENCES.scale.label}
+                    aria-label="Text size"
                     min={0}
-                    max={SCALES.length - 1}
+                    max={Math.max(0, scales.length - 1)}
                     step={1}
                     value={[scaleIndex]}
-                    onValueChange={([idx]) => {
-                      const next = SCALES[idx ?? 1] ?? 1
+                    onValueChange={([index]) => {
+                      const next = scales[index ?? 0] ?? view.scale
 
                       setScaleDraft(next)
-                      announce({ preferences: { ...settings.preferences, scale: next } })
+                      preview({ scale: next })
                     }}
-                    onValueCommit={([idx]) => {
-                      const next = SCALES[idx ?? 1] ?? 1
+                    onValueCommit={([index]) => {
+                      const next = scales[index ?? 0] ?? view.scale
 
                       setScaleDraft(undefined)
-                      void save({ preferences: { ...settings.preferences, scale: next } })
+                      save({ scale: next })
                     }}
                   />
                   <span className="text-title leading-none text-muted-foreground select-none" aria-hidden>
@@ -516,27 +512,17 @@ export function SettingsPage({ live, settings }: { live: boolean; settings: Sett
                 </div>
               </div>
 
-              <SettingRow icon={<PanelRightIcon aria-hidden />} label={PREFERENCES.side.label}>
-                <Segmented
-                  label={PREFERENCES.side.label}
-                  value={settings.preferences.side}
-                  options={SIDE_OPTIONS}
-                  onChange={(side) => void save({ preferences: { ...settings.preferences, side } })}
-                />
+              <SettingRow icon={<PanelRightIcon aria-hidden />} label="Side">
+                <Segmented label="Side" value={view.side} options={SIDE_OPTIONS} onChange={(next) => save({ side: next })} />
               </SettingRow>
 
-              <SettingRow icon={<SparklesIcon aria-hidden />} label={PREFERENCES.motion.label}>
-                <Segmented
-                  label={PREFERENCES.motion.label}
-                  value={settings.preferences.motion}
-                  options={MOTION_OPTIONS}
-                  onChange={(motion) => void save({ preferences: { ...settings.preferences, motion } })}
-                />
+              <SettingRow icon={<SparklesIcon aria-hidden />} label="Motion">
+                <Segmented label="Motion" value={view.motion} options={MOTION_OPTIONS} onChange={(next) => save({ motion: next })} />
               </SettingRow>
             </Section>
           </div>
         </div>
       </div>
-    </div>
+    </Frame.Sheet>
   )
 }

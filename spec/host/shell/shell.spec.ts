@@ -3,8 +3,7 @@
 import { setTimeout as sleep } from "node:timers/promises"
 import { describe, expect, it } from "bun:test"
 import { action, run, story, baba, view, type Ports, type Saved, type Update } from "../../../core/index.ts"
-import { RESERVED } from "../../../host/runtime/provision.ts"
-import { addressed, arranged, EMPTY, PATHS, patterned, shell, whole } from "../../../host/shell/src/shell.ts"
+import { addressed, arranged, EMPTY, patterned, shell, whole } from "../../../host/shell/src/shell.ts"
 import { own } from "../../../ui/tab.tsx"
 
 type Model = { title: string; n: number; busy?: boolean }
@@ -373,7 +372,6 @@ describe("the shell baba", () => {
       reason: "nothing at /counter/nope: the counter baba has no such path",
     })
     expect(await agent.call("/", "show", { at: "/queue" })).toEqual({ outcome: "refused", reason: "nothing at /queue" })
-    expect(await agent.call("/", "show", { at: "/settings" })).toMatchObject({ outcome: "refused", reason: expect.stringContaining("not in a tab") })
   })
 
   it("drops where it last pointed when it restores", () => {
@@ -450,14 +448,9 @@ describe("a tab's address", () => {
     expect(await agent.call("/counter", "bump", { by: 1 })).toMatchObject({ outcome: "written", view: { n: 1 } })
   })
 
-  it("never stands on the shell's own paths", () => {
-    expect(PATHS.every((name) => RESERVED.includes(name))).toBe(true)
-    expect(addressed("/settings/1")).toBeUndefined()
+  it("reads a tab's name and the path within it from a path", () => {
     expect(addressed("/queue/issues/42/")).toEqual({ name: "queue", path: "/issues/42" })
-
-    const listed = story(shell({ settings: counter, counter })).agent.sees("/")!.babas as { name: string }[]
-
-    expect(listed.map((s) => s.name)).toEqual(["counter"])
+    expect(addressed("/")).toBeUndefined()
   })
 
   it("lists its babas in a fixed order: the project's, then the person's own, alphabetical within each", () => {

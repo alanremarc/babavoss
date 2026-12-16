@@ -35,17 +35,16 @@ This repository's own work runs on four of its skills. Each skill's `SKILL.md` t
 ```text
 package.json                      the package babavoss, exporting SDK entries (./core, ./ui, ./styles.css) and `baba`/`babavoss` bin
 bin/baba.ts                       the evergreen CLI: skill, add <name-or-repo>, new NAME [--global], open <name-or-path>, start, service [remove], --help, --version, and board commands (/, --session, --gen, wait, sleep, restart, follow, -e)
-core/                             pure baba SDK (index.ts, session.ts, baba/: authoring, baba, bundle, http, routes, run, serve, story, view)
+core/                             pure baba SDK (index.ts, session.ts, settings.ts the settings file's shape and store, baba/: authoring, baba, bundle, http, routes, run, serve, story, view)
 ui/                               pure baba page SDK, the kit included (mountBaba, TabProvider, useTab, useLive, useShell, useConventions, matchRoute, useHandle, Face, door client, bridge); decoupled from the shell's chrome
 ui/kit/                           2-layer layout namespaces (Frame, Sidebar, Content, Header, Toolbar), shadcn primitives, usePref, useInspector, and theme tokens (styles.css); imports no host or ui
 host/runtime/                     the host's internal runtime & CLI engine (bv/, present/, state/, boot.ts, door.ts, front.ts, gen.ts, runtime.ts, service.ts, supervisor.ts, text.ts, wake.ts, manifest.ts, provision.ts, root.ts, update.ts)
-host/shell/                       the session tab server and front door (src/), and the shell the person sees around a baba's page (ui/, settings/):
+host/shell/                       the session tab server and front door (src/), and the shell the person sees around a baba's page (ui/):
                                   src/ (shell.ts tab host, external.ts supervisor bridge, hosting.ts shared Bun+Tailwind bundler, front.ts front door, unit.ts its user service, checks.ts, keep.ts, prefs.ts, scaffold.ts, boot.ts)
-                                  ui/ (shell.tsx, shell/ iframe-tab, tabs, connection, pointing, later, use-latest, use-pointing, use-supervisor; rail/ rail, icons; pages/ home, sessions; edit/ edit-mode, inspector-panel, edit-panels, layout-xray)
-                                  settings/ (the settings page at /settings, Appearance & Preferences backed by ~/.baba/settings.json)
+                                  ui/ (shell.tsx, shell/ iframe-tab, tabs, connection, pointing, use-latest, use-pointing, use-supervisor; rail/ rail, icons; pages/ home, sessions; edit/ edit-mode, inspector-panel, edit-panels, layout-xray)
                                   scripts/ (open.ts session entrypoint, front.ts front door entrypoint, build.ts UI bundler CLI)
 skill/                            the bundled `baba` skill installed via `baba skill`: operating shared babas, Salience GFM promptware, and UI authoring (SKILL.md + references/),
-                                  and baba/, the host's own baba: the microscope over skill promptware, found in the package where no skill folder holds it
+                                  and baba/, the host's own baba: the microscope over skill promptware and the person's settings, found in the package where no skill folder holds it
 skills/                           optional skills with babas: explorer/, imagine/, review/, verification/ (installed via `baba add <name>`)
 CHANGELOG.md                      what each release changed
 spec/{core,ui,host,bin}/          fast (*.spec.ts) and process-spawning (*.whole.spec.ts) specs mirroring the code
