@@ -1,4 +1,6 @@
 // A view is structured facts with offered handles embedded where they belong. Presentation belongs to clients.
+import { isPerson } from "../session.ts"
+
 export type Json = null | boolean | number | string | Json[] | { [key: string]: Json | undefined }
 export type Args = Record<string, Json>
 /** An input's base type, as a call's JSON carries it. */
@@ -15,9 +17,10 @@ export type View = { [key: string]: Json | undefined }
 
 /**
  * `kind: "handle"` is reserved in views. Fixed args and open inputs are data, never more offered handles. A handle is offered
- * to whoever reads the view: the agent and the person are offered the same.
+ * to whoever reads the view: the agent and the person are offered the same, but for one marked `agentOnly`, which the page
+ * has no control for by intent and the person is not offered. That is a courtesy between two faces of one state, not a fence.
  */
-export type Handle = { kind: "handle"; name: string; args: Args; open: Schema; description: string }
+export type Handle = { kind: "handle"; name: string; args: Args; open: Schema; description: string; agentOnly?: true }
 
 export const handle = (name: string, description: string, args: Args = {}, open: Schema = {}): Handle => ({ kind: "handle", name, args, open, description })
 
@@ -25,10 +28,25 @@ export const handle = (name: string, description: string, args: Args = {}, open:
  * `kind: "detail"` is reserved in views too: a fact or a row that is detail. It is told where it stands, at its own path
  * and to the person as an ordinary value, but kept out of the present at / and its changes there, which count it instead.
  */
-export type Detail = { kind: "detail"; value: Json }
+export type Detail<V extends Json = Json> = { kind: "detail"; value: V }
 
 /** A fact or a row marked as detail: the agent reads it at its tab's path, and the present at / says only how much there is. */
-export const detail = (value: Json): Detail => ({ kind: "detail", value })
+export const detail = <V extends Json>(value: V): Detail<V> => ({ kind: "detail", value })
+
+/**
+ * A view's facts as its page reads them, typed from the view itself: detail as its value, handles left out, as a page reaches
+ * a handle by its name through `useHandle`. A page never declares a view's shape again.
+ */
+export type Facts<V> =
+  V extends Detail<infer D>
+    ? Facts<D>
+    : V extends readonly (infer I)[]
+      ? Facts<I>[]
+      : V extends object
+        ? { [K in keyof V as NonNullable<V[K]> extends Handle ? never : K]: Facts<V[K]> }
+        : V
+/** The view at each route pattern as its page reads it: `Pages<typeof routes>["/runs/:n"]`. */
+export type Pages<R> = { [P in keyof R]: R[P] extends (...args: never[]) => infer V ? Facts<NonNullable<V>> : never }
 export const isDetail = (value: Json | undefined): value is Detail =>
   !!value && typeof value === "object" && !Array.isArray(value) && value.kind === "detail" && Object.hasOwn(value, "value")
 
@@ -40,6 +58,26 @@ export function revealed<V extends Json | undefined>(value: V): V {
 
   return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, revealed(v)])) as V
 }
+
+/**
+ * The view as `actor` is offered it: the agent reads it whole; the person, as the page, without the handles marked
+ * `agentOnly`, so neither the page nor a call as the person finds them.
+ */
+export function offeredTo<V extends Json | undefined>(value: V, actor: string): V {
+  if (!isPerson(actor) || !value || typeof value !== "object") return value
+
+  const unmarked = (v: Json | undefined): Json | undefined => {
+    if (!v || typeof v !== "object") return v
+    if (Array.isArray(v)) return v.filter((x) => !isAgentOnly(x)).map(unmarked) as Json
+    if (v.kind === "handle") return v
+
+    return Object.fromEntries(Object.entries(v).flatMap(([k, x]) => (isAgentOnly(x) ? [] : [[k, unmarked(x)]])))
+  }
+
+  return unmarked(value) as V
+}
+
+const isAgentOnly = (v: Json | undefined) => !!v && typeof v === "object" && !Array.isArray(v) && v.kind === "handle" && v.agentOnly === true
 
 /** Every offered handle, in traversal order; a handle is a terminal value. */
 export function handles(value: Json | undefined): Handle[] {

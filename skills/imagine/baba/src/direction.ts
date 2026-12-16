@@ -45,20 +45,15 @@ const MOVERS = ["root", "person"] as const
 export const EMPTY: Direction = { name: "", line: "", turns: [], understood: [], rail: [], next: { text: "", who: "root" }, open: [], final: null }
 
 const lines = (text: string) => text.split("\n").map((line) => line.trim()).filter(Boolean)
-/** Why a root's call is refused before it is read: the person's own, or a direction the person finalized. */
-const barred = (d: Direction, actor: string) =>
-  actor === PERSON
-    ? "the person steers in the chat, and root writes the direction"
-    : d.final
-      ? "the person finalized this direction: it changes no more until the person reopens it on the page"
-      : undefined
+/** Why a root's call is refused before it is read: a direction the person finalized. */
+const barred = (d: Direction) => (d.final ? "the person finalized this direction: it changes no more until the person reopens it on the page" : undefined)
 const personOnly = "is the person's alone, by a click on the page: put it to them in the chat, never do it for them"
 const found = (m: Holds, source: string, name: string) => m.boards.find((b) => b.source === source && b.name === name)
 
-/** A call of root's that writes the direction: refused for the person, and for root once the person finalized. */
+/** A call of root's that writes the direction (agentOnly: the person steers in the chat), refused once the person finalized. */
 function rootOnly<M extends Holds, A>(update: (d: Direction, args: A, t: number, m: M) => Update<Direction, never>) {
   return (m: M, args: A, call: { actor: string; t?: number }): Update<M, never> => {
-    const why = barred(m.direction, call.actor)
+    const why = barred(m.direction)
 
     if (why) return { refused: why }
     const r = update(m.direction, args, call.t ?? 0, m)
@@ -83,6 +78,7 @@ export function directionActions<M extends Holds>() {
     description: `name the direction and say its change: name, a short name the person can say, lowercase words joined by hyphens, at most ${MAX_NAME} characters; line, the change in one sentence of at most ${MAX_LINE}`,
     subject: {},
     inputs: { name: "string", line: { type: "string", kind: "line" } },
+    agentOnly: true,
     update: rootOnly<M, { name: string; line: string }>((d, { name, line }) => {
       if (!NAME.test(name) || name.length > MAX_NAME) return { refused: `a name is lowercase words joined by hyphens, at most ${MAX_NAME} characters, such as shared-desk` }
       if (!line.trim() || line.trim().length > MAX_LINE) return { refused: `a line is the change in one sentence of 1 to ${MAX_LINE} characters` }
@@ -96,6 +92,7 @@ export function directionActions<M extends Holds>() {
     description: `record what the person said that steers, in their own words, at most ${MAX_SAID} characters, and so, what follows from it in at most ${MAX_SO}. The first is where the session started, and its so may be empty`,
     subject: {},
     inputs: { said: { type: "string", kind: "line" }, so: { type: "string", kind: "line" } },
+    agentOnly: true,
     update: rootOnly<M, { said: string; so: string }>((d, { said, so }, t) => {
       if (!said.trim() || said.trim().length > MAX_SAID) return { refused: `said is the person's own words, 1 to ${MAX_SAID} characters: cut to what steers` }
       if (so.trim().length > MAX_SO) return { refused: `so is what follows, in at most ${MAX_SO} characters` }
@@ -110,6 +107,7 @@ export function directionActions<M extends Holds>() {
     description: `rewrite what root understands the person wants now, whole: one line each, at most ${MOST_UNDERSTOOD} lines of ${MAX_UNDERSTOOD} characters. A line whose text is unchanged keeps the person's mark`,
     subject: {},
     inputs: { lines: { type: "string", kind: "markdown" } },
+    agentOnly: true,
     update: rootOnly<M, { lines: string }>((d, args) => {
       const texts = lines(args.lines)
 
@@ -128,6 +126,7 @@ export function directionActions<M extends Holds>() {
       "board, where a board pictures the step, is its SOURCE/SLUG, such as tracked/system-map",
     subject: {},
     inputs: { steps: { type: "string", kind: "markdown" } },
+    agentOnly: true,
     update: rootOnly<M, { steps: string }>((d, { steps }, _, m) => {
       const rows = lines(steps).map((line) => line.split("|").map((part) => part.trim()))
       const out: Step[] = []
@@ -163,6 +162,7 @@ export function directionActions<M extends Holds>() {
     description: `say what happens next, in one line of at most ${MAX_NEXT} characters, and who moves: root or the person`,
     subject: {},
     inputs: { text: { type: "string", kind: "line" }, who: { type: "string", choices: MOVERS } },
+    agentOnly: true,
     update: rootOnly<M, { text: string; who: (typeof MOVERS)[number] }>((d, { text, who }) => {
       if (text.trim().length > MAX_NEXT) return { refused: `next is one line of at most ${MAX_NEXT} characters` }
 
@@ -175,6 +175,7 @@ export function directionActions<M extends Holds>() {
     description: `say what is not settled, whole: one point a line, at most ${MOST_OPEN} points of ${MAX_OPEN} characters; empty when all is settled`,
     subject: {},
     inputs: { points: { type: "string", kind: "markdown" } },
+    agentOnly: true,
     update: rootOnly<M, { points: string }>((d, { points }) => {
       const all = lines(points)
 
@@ -194,7 +195,6 @@ export function directionActions<M extends Holds>() {
       if (call.actor !== PERSON) return { refused: `marking a line off ${personOnly}` }
 
       return personal<M, { k: number }>((d, { k }) => {
-        if (d.final) return { refused: "the direction is final: reopen it first" }
         if (!d.understood[k - 1]) return { refused: `no line ${k}: there are ${d.understood.length}` }
 
         return { model: { ...d, understood: d.understood.map((it, i) => (i === k - 1 ? { ...it, off: !it.off } : it)) } }
@@ -258,7 +258,7 @@ export function directionView<M extends Holds>(m: M, handles: ReturnType<typeof 
     open: d.open,
     final: d.final,
     root: { set: set.bind({}), turn: turn.bind({}), understand: understand.bind({}), rail: rail.bind({}), next: next.bind({}), open: open.bind({}) },
-    person: { off: off.bind({}), ...(d.final ? { reopen: reopen.bind({}) } : { finalize: finalize.bind({}) }) },
+    person: d.final ? { reopen: reopen.bind({}) } : { off: off.bind({}), finalize: finalize.bind({}) },
   }
 }
 

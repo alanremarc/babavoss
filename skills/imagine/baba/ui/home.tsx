@@ -6,7 +6,7 @@
 import { useState, type ReactNode } from "react"
 import { Check, Compass, Flag, LayoutTemplate, RotateCcw, X } from "lucide-react"
 import { Button, Content, Frame, Header, Input, Popover, PopoverContent, PopoverTrigger, Tooltip, TooltipContent, TooltipTrigger, cn } from "babavoss/ui"
-import { useLive, useTab } from "babavoss/ui"
+import { useHandle, useLive, useTab } from "babavoss/ui"
 import { Chevron, Head } from "./parts.tsx"
 
 type Turn = { said: string; so: string; t: number }
@@ -142,11 +142,11 @@ function Rail({ rail }: { rail: Step[] }) {
 }
 
 /** What root understands, a line each; the mark for a line that is wrong is always faintly there, so it is found at a glance. */
-function Understood({ lines, final }: { lines: Home["understood"]; final: boolean }) {
-  const { call } = useTab()
+function Understood({ lines }: { lines: Home["understood"] }) {
+  const off = useHandle("off")
 
   return (
-    <Section title={final ? "What root understood you want" : "What root understands you want · ✕ a line that is wrong"}>
+    <Section title={off ? "What root understands you want · ✕ a line that is wrong" : "What root understood you want"}>
       <ol className="flex flex-col">
         {lines.map((line) => (
           <li key={line.k} className="group -mx-2 flex items-start gap-2 rounded-md px-2 py-1 hover:bg-foreground/3">
@@ -154,7 +154,7 @@ function Understood({ lines, final }: { lines: Home["understood"]; final: boolea
             <span className={cn("min-w-0 flex-1 text-body", line.off ? "text-muted-foreground line-through decoration-destructive/60" : "text-foreground/90")}>
               {line.text}
             </span>
-            {!final && (
+            {off && (
               <button
                 type="button"
                 aria-label={line.off ? `Line ${line.k} is off: undo` : `Mark line ${line.k} off: not what I want`}
@@ -163,7 +163,7 @@ function Understood({ lines, final }: { lines: Home["understood"]; final: boolea
                   "shrink-0 rounded-sm p-0.5 hover:bg-foreground/8 hover:text-foreground",
                   line.off ? "text-destructive" : "text-muted-foreground/40 group-hover:text-muted-foreground",
                 )}
-                onClick={() => call("/", "off", { k: line.k })}
+                onClick={() => off.call({ k: line.k })}
               >
                 {line.off ? <RotateCcw className="size-3.5" /> : <X className="size-3.5" />}
               </button>
@@ -234,31 +234,35 @@ function Said({ text, lines = 3 }: { text: string; lines?: 1 | 3 }) {
 
 /** Finalize, the person's alone: a short note if they want one, then one click. */
 function Finalize() {
-  const { call } = useTab()
+  const finalize = useHandle("finalize")
   const [note, setNote] = useState("")
   const [open, setOpen] = useState(false)
 
+  if (!finalize) return null
+
   return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>
-        <Button variant="outline" size="sm">
-          <Flag className="size-3.5" /> Finalize
-        </Button>
-      </PopoverTrigger>
-      <PopoverContent align="start" className="flex w-80 flex-col gap-2">
-        <p className="text-meta text-muted-foreground">Ends this direction. Root writes nothing more to it until you reopen it.</p>
-        <Input value={note} maxLength={280} placeholder="A note, if you want one" onChange={(event) => setNote(event.target.value)} />
-        <Button
-          size="sm"
-          onClick={async () => {
-            await call("/", "finalize", { note })
-            setOpen(false)
-          }}
-        >
-          Finalize
-        </Button>
-      </PopoverContent>
-    </Popover>
+    <div className="border-t border-border/50 pt-4">
+      <Popover open={open} onOpenChange={setOpen}>
+        <PopoverTrigger asChild>
+          <Button variant="outline" size="sm">
+            <Flag className="size-3.5" /> Finalize
+          </Button>
+        </PopoverTrigger>
+        <PopoverContent align="start" className="flex w-80 flex-col gap-2">
+          <p className="text-meta text-muted-foreground">Ends this direction. Root writes nothing more to it until you reopen it.</p>
+          <Input value={note} maxLength={280} placeholder="A note, if you want one" onChange={(event) => setNote(event.target.value)} />
+          <Button
+            size="sm"
+            disabled={finalize.pending}
+            onClick={async () => {
+              if ((await finalize.call({ note })).outcome === "written") setOpen(false)
+            }}
+          >
+            Finalize
+          </Button>
+        </PopoverContent>
+      </Popover>
+    </div>
   )
 }
 
@@ -295,8 +299,9 @@ function Boards({ boards, broken }: { boards: BoardRow[]; broken?: string }) {
 }
 
 export default function HomePage() {
-  const { address, call } = useTab()
+  const { address } = useTab()
   const { view: d } = useLive<Home>("/")
+  const reopen = useHandle("reopen")
 
   if (!d) return null
 
@@ -328,9 +333,11 @@ export default function HomePage() {
                   </p>
                   {d.final.note && <p className="mt-0.5 text-meta text-muted-foreground">{d.final.note}</p>}
                 </div>
-                <Button variant="ghost" size="sm" onClick={() => call("/", "reopen", {})}>
-                  <RotateCcw className="size-3.5" /> Reopen
-                </Button>
+                {reopen && (
+                  <Button variant="ghost" size="sm" disabled={reopen.pending} onClick={() => reopen.call()}>
+                    <RotateCcw className="size-3.5" /> Reopen
+                  </Button>
+                )}
               </div>
             ) : (
               d.next.text && <Move next={d.next} />
@@ -341,7 +348,7 @@ export default function HomePage() {
             <div className="flex flex-col gap-6 md:grid md:grid-cols-[13rem_1fr] md:gap-8">
               {d.rail.length > 0 ? <Rail rail={d.rail} /> : <span />}
               <div className="flex min-w-0 flex-col gap-5">
-                {d.understood.length > 0 && <Understood lines={d.understood} final={!!d.final} />}
+                {d.understood.length > 0 && <Understood lines={d.understood} />}
                 {d.open.length > 0 && (
                   <Section title="Not settled">
                     <ul className="flex flex-col gap-0.5">
@@ -355,11 +362,7 @@ export default function HomePage() {
                   </Section>
                 )}
                 {d.turns.length > 0 && <Turns turns={d.turns} />}
-                {!d.final && (
-                  <div className="border-t border-border/50 pt-4">
-                    <Finalize />
-                  </div>
-                )}
+                <Finalize />
               </div>
             </div>
           </>

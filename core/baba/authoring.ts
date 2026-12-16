@@ -1,7 +1,7 @@
 // Authoring vocabulary: objects with identity, actions bound to subjects, a view composed from routes. The result runs through the ordinary loop.
 import { route, type Routes } from "./routes.ts"
 import type { Call, Update } from "./baba.ts"
-import { handle, type Args, type Schema, type Type, type View } from "./view.ts"
+import { handle, type Args, type Handle, type Schema, type Type, type View } from "./view.ts"
 
 /** Select public facts and relationships deliberately; references carry only the object's identity. */
 export function object<S, Id extends Args>(identity: (subject: S) => Id, project: (subject: S) => View) {
@@ -26,9 +26,10 @@ type Action<M, C> = { name: string; quiet?: boolean; update(model: M, call: Call
 
 /**
  * Define the contract and pure transition once, then bind `subject` wherever the action is offered: the agent and the
- * person are offered it alike. `inputs` accept `"string" | "number" | "boolean"` or `{ type, kind?, choices?, range?, optional?: true }`,
+ * person are offered it alike, unless it is `agentOnly`. `inputs` accept `"string" | "number" | "boolean"` or `{ type, kind?, choices?, range?, optional?: true }`,
  * all validated before `update` runs (`{ model, notices?, commands? }` or `{ refused }`).
  * A `quiet: true` action is page bookkeeping or browser telemetry: it updates views without bumping `--gen` or emitting agent diffs.
+ * An `agentOnly: true` action has no control on the page by intent: the agent is offered it, marked so, and the person is not.
  */
 export function action<M, const S extends Schema, const I extends Record<string, Declared>, C = never>(definition: {
   name: string
@@ -36,6 +37,7 @@ export function action<M, const S extends Schema, const I extends Record<string,
   subject: S
   inputs: I
   quiet?: boolean
+  agentOnly?: boolean
   update(model: M, args: Inputs<S> & Inputs<I>, call: Call): Update<M, C>
 }) {
   for (const key of Object.keys(definition.subject)) {
@@ -51,13 +53,15 @@ export function action<M, const S extends Schema, const I extends Record<string,
   return {
     name: definition.name,
     quiet: definition.quiet ?? false,
-    bind: (subject: Inputs<S>) =>
-      handle(
+    bind: (subject: Inputs<S>): Handle => ({
+      ...handle(
         definition.name,
         typeof definition.description === "string" ? definition.description : definition.description(subject),
         subject,
         definition.inputs as Schema
       ),
+      ...(definition.agentOnly && { agentOnly: true as const }),
+    }),
     // The loop has already checked the fixed subject, inputs and current availability.
     update: (model: M, call: Call) => definition.update(model, call.args as Inputs<S> & Inputs<I>, call),
   }

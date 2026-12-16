@@ -3,7 +3,7 @@
 // reads them and never writes them. A run walks some cases on one tree, and is kept beyond the session as a file in the
 // project's state directory. How a run stands, and whether the tree is still the one it walked, are computed live.
 import { join, resolve } from "node:path"
-import { action, detail, isPerson, baba, view, type Notice, type Update } from "babavoss/core"
+import { action, detail, isPerson, baba, view, type Notice, type Pages, type Routes, type Update } from "babavoss/core"
 import type { Broken, Case } from "./cases.ts"
 import { fresh, holds, merged, RESULTS, walked, type Run } from "./runs.ts"
 import { memory, repo, store, type Repo, type Store } from "./world.ts"
@@ -54,6 +54,7 @@ const start = action({
   description: "start a run on the tree as it stands: cases is ids of cases, or all; label says what it is for; answers with the run's number",
   subject: {},
   inputs: { cases: "string", label: { type: "string", optional: true } },
+  agentOnly: true,
   update: (m: Model, { cases, label }, call): Result => {
     const all = cases.trim() === "all"
     const ids = all ? m.cases.map((c) => c.id) : [...new Set(cases.split(/[,\s]+/).filter(Boolean))]
@@ -87,6 +88,7 @@ const step = action({
   description: ({ n }) => `record one step of run ${n}: its case, its number from 1, pass, fail or skip, and in note what was done and seen (or why it was skipped); a step recorded again keeps, and shows, what it replaced`,
   subject: { n: "number" },
   inputs: { case: "string", step: "number", result: { type: "string", choices: RESULTS }, note: "string" },
+  agentOnly: true,
   update: (m: Model, { n, case: id, step: k, result, note }, call): Result => {
     const run = runOf(m, n)
     const walk = run?.cases.find((c) => c.id === id)
@@ -118,6 +120,7 @@ const account = action({
   description: ({ n }) => `the verifier's account of run ${n}: the result, what was not proved, and what was seen outside the run's cases; rewrite it whole`,
   subject: { n: "number" },
   inputs: { text: "string" },
+  agentOnly: true,
   update: (m: Model, { n, text }, call): Result => {
     const run = runOf(m, n)
 
@@ -147,7 +150,7 @@ const brief = (m: Model, run: Run) => {
 }
 const listed = (c: Case) => ({ at: `/cases/${c.id}`, id: c.id, title: c.title, where: c.where, area: c.area, steps: c.steps.length })
 
-const pages = view<Model, Command>([start, step, account], {
+const routes = {
   "/": (m) => ({
     title: "Verification",
     how: HOW,
@@ -214,7 +217,11 @@ const pages = view<Model, Command>([start, step, account], {
       }
     )
   },
-})
+} satisfies Routes<Model>
+const pages = view<Model, Command>([start, step, account], routes)
+
+/** The views as the page reads them, by route: the projections' own types, never declared again. */
+export type Views = Pages<typeof routes>
 
 /** The verification baba over a repository and a store of runs: real ones in a session, stand-ins in a spec. */
 export const createVerification = (world: { repo: Repo; store: Store }) =>

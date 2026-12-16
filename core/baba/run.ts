@@ -2,7 +2,7 @@
 // the notices heard, the commands started; a command's events join the same queue with the actor whose message started it. A baba that
 // cannot keep memory and disk in agreement fails once: it stops, refuses calls with the error and ignores events.
 // A session's baba runs here inside its runtime; a spec or a tool runs one in its own process the same way, a door never.
-import { admit, type Args, type View } from "./view.ts"
+import { admit, offeredTo, type Args, type View } from "./view.ts"
 import type { Call, Notice, Baba } from "./baba.ts"
 
 export type Answer = { outcome: "written"; view: View; quiet?: true } | { outcome: "refused"; reason: string }
@@ -117,7 +117,7 @@ export function run<M, E extends { kind: string }, C>(baba: Baba<M, E, C>, ports
 
     return p
   }
-  const read = (path: string, actor = "person") => baba.view(model, path, actor)
+  const read = (path: string, actor = "person") => offeredTo(baba.view(model, path, actor), actor)
   const absent = (path: string) => {
     try {
       return baba.absent?.(model, path) ?? `nothing at ${path}`
@@ -307,7 +307,7 @@ export function run<M, E extends { kind: string }, C>(baba: Baba<M, E, C>, ports
         let answer: View
 
         try {
-          answer = baba.view(r.model, path, actor) ?? view
+          answer = offeredTo(baba.view(r.model, path, actor), actor) ?? view
           commit(r.model, by)
         } catch (e) {
           fail(e)

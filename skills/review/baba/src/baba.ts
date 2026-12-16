@@ -3,7 +3,7 @@
 // (score.ts), written by nobody. A signature binds the tree it was given on, and an edit after it turns it stale with no
 // call from anyone: the baba looks at the working tree itself. Reviews outlive the session, kept through the port.
 // A reviewer names its perspective as who is speaking: the baba takes that word as given and checks no caller.
-import { action, detail, baba, view, type Update } from "babavoss/core"
+import { action, detail, baba, view, type Pages, type Routes, type Update } from "babavoss/core"
 import { port, type Port } from "./port.ts"
 import { FRAMINGS, SEVERITIES, type Finding, type Perspective, type Quote, type Review, type Touched } from "./records.ts"
 import { RULE, scored, standing, WEIGHTS } from "./score.ts"
@@ -42,8 +42,8 @@ const by = (actor: string) => (actor === "person" ? "person" : "agent")
 const latest = (r: Review) =>
   Math.max(r.t, r.read, r.account?.t ?? 0, ...r.findings.flatMap((f) => [f.t, ...f.trail.map((s) => s.t)]), ...r.perspectives.map((p) => p.signature?.t ?? 0))
 
-/** The baba over a repository and its records, both reached through `io`, the real port or a spec's stand-in. */
-export function createReview(io: Port) {
+/** The handles and the routes over a repository and its records, both reached through `io`. */
+function pagesOf(io: Port) {
   const own = (r: Review) => r.dir === io.dir
   /** The working tree now, for a review of this worktree; a review of another is judged by its own record alone. */
   const nowOf = (m: Model, r: Review) => (own(r) ? m.now : undefined)
@@ -172,6 +172,7 @@ export function createReview(io: Port) {
       text: { type: "string", kind: "markdown" },
       breaks: { type: "string", kind: "markdown", optional: true },
     },
+    agentOnly: true,
     update: (m: Model, { n, perspective: p, file, line, severity, text, breaks = "" }, call): Result => {
       const it = m.reviews.find((r) => r.n === n)
       const why = unready(m, it, n)
@@ -224,6 +225,7 @@ export function createReview(io: Port) {
     description: ({ n, perspective: p }) => `close a finding of ${p} in review ${n} once it is verified on the tree as it is now, saying in note what was checked; a finding of another perspective is refused`,
     subject: { n: "number", perspective: "string" },
     inputs: { k: "number", note: { type: "string", kind: "markdown" } },
+    agentOnly: true,
     update: (m: Model, { n, perspective: p, k, note }, call): Result => {
       const it = m.reviews.find((r) => r.n === n)
       const finding = it?.findings.find((f) => f.k === k)
@@ -245,6 +247,7 @@ export function createReview(io: Port) {
     description: ({ n, perspective: p }) => `sign ${p} for review ${n}: you have read this head tree through its framing; note says what was read and what was not. Sign last: an edit after it makes the signature stale`,
     subject: { n: "number", perspective: "string" },
     inputs: { note: { type: "string", kind: "markdown" } },
+    agentOnly: true,
     update: (m: Model, { n, perspective: p, note }, call): Result => {
       const it = m.reviews.find((r) => r.n === n)
       const why = unready(m, it, n)
@@ -280,7 +283,7 @@ export function createReview(io: Port) {
 
   const findingRow = (n: number, f: Finding) => ({ at: `/${n}/findings/${f.k}`, k: f.k, perspective: f.perspective, severity: f.severity, where: f.file ? `${f.file}:${f.line}` : "(the change)", text: f.text, state: f.state })
 
-  const pages = view<Model, Command>([review, read, account, perspective, drop, find, mark, close, sign], {
+  const routes = {
     "/": (m) => ({
       title: "Review",
       how:
@@ -389,7 +392,18 @@ export function createReview(io: Port) {
         ...(f.state !== "closed" && { mark: mark.bind({ n: it.n }) }),
       }
     },
-  })
+  } satisfies Routes<Model>
+
+  return { actions: [review, read, account, perspective, drop, find, mark, close, sign], routes, saved, nowOf, moved }
+}
+
+/** The views as the page reads them, by route: the projections' own types, never declared again. */
+export type Views = Pages<ReturnType<typeof pagesOf>["routes"]>
+
+/** The baba over a repository and its records, both reached through `io`, the real port or a spec's stand-in. */
+export function createReview(io: Port) {
+  const { actions, routes, saved, nowOf, moved } = pagesOf(io)
+  const pages = view<Model, Command>(actions, routes)
 
   /** A review read: its base resolved, the working tree as its head, the files that differ, written for the first time where it is new. */
   const landed = (m: Model, e: Extract<Event, { kind: "read" }>): Result => {

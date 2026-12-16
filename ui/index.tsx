@@ -5,6 +5,8 @@
 // - `useLive<T>(path)`: Suspense-backed live view `{ view?, error? }` below this tab; holds the previous view across route changes (no initial spinner).
 // - `useTab()`: `{ address, baba, route, active, navigate, read, call(path, handle, args, { quiet? }), live }`;
 //   `call()` auto-toasts refusals unless `quiet: true`.
+// - `useHandle(name, { path?, args? })`: a headless control, present only while the view at `path` offers the handle:
+//   `{ description, args, open, pending, refused?, call(input?, { quiet? }) }`. The page draws it; it never decides again what the view decided.
 // - `matchRoute(route, pattern)`: matches a parameterized route (e.g. `"/items/:slug"`, or `"/open/*path"` for all that is left) and returns decoded params or `null`.
 // - `useConventions()`: live shell conventions `{ motion, scale, side, mode }` (freeze canvas/shader motion when `motion === "reduced"`).
 // - `useShell()`: host services `{ open, go, notify, confirm, appearance }`; prefer `confirm(...)` over `window.confirm` so dialogs escape iframe clipping.
@@ -12,6 +14,7 @@
 // - `modKey`: platform modifier label (`⌘` on macOS, `Ctrl+` elsewhere) for keyboard shortcut hints.
 // - `mountBaba`: mounts a baba page default export inside the shell iframe or standalone preview.
 export { TabProvider, matchRoute, useTab, useLive, useShell, useConventions, type CallOptions, type TabContext, type ShellServices } from "./tab.tsx"
+export { useHandle, type Control } from "./handle.ts"
 export { mountBaba } from "./baba-app.tsx"
 export { Face, Faces, hueOf, hues, useHue, type Standing } from "./face.tsx"
 export type { Conventions } from "./conventions.ts"

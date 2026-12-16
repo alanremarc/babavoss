@@ -94,12 +94,12 @@ describe("a run", () => {
 
 describe("a step", () => {
   test("with pass or fail is refused without a note: a result with nothing seen is a claim, not a record", async () => {
-    const { agent, person } = await started()
+    const { agent } = await started()
 
     for (const result of ["pass", "fail", "skip"])
       expect(await agent.call("/runs/1", "step", { n: 1, case: "start", step: 1, result, note: "  " })).toMatchObject({ outcome: "refused" })
-    expect(await person.call("/runs/1", "step", { n: 1, case: "start", step: 1, result: "pass", note: "ran it: exit 0, printed page:" })).toMatchObject({ outcome: "written" })
-    expect(agent.sees("/runs/1/start/1")).toMatchObject({ k: 1, of: 2, act: "Do 1.", expect: "saw 1.", result: "pass", note: "ran it: exit 0, printed page:", by: "person" })
+    expect(await agent.call("/runs/1", "step", { n: 1, case: "start", step: 1, result: "pass", note: "ran it: exit 0, printed page:" })).toMatchObject({ outcome: "written" })
+    expect(agent.sees("/runs/1/start/1")).toMatchObject({ k: 1, of: 2, act: "Do 1.", expect: "saw 1.", result: "pass", note: "ran it: exit 0, printed page:", by: "agent" })
   })
 
   test("is refused with a note that gives a verdict and sees nothing", async () => {
@@ -119,15 +119,15 @@ describe("a step", () => {
     expect(await record(agent, "fail", "bun run it: exit 1, no such file")).toMatchObject({ outcome: "written" })
     expect(agent.sees("/runs/1/start/1")).toMatchObject({ rewritten: 0, was: [] })
     person.noticed()
-    expect(await record(person, "pass", "ran it again after setup: exit 0")).toMatchObject({ outcome: "written" })
-    expect(await record(person, "pass", "ran it again after setup: exit 0")).toMatchObject({
+    expect(await record(agent, "pass", "ran it again after setup: exit 0")).toMatchObject({ outcome: "written" })
+    expect(await record(agent, "pass", "ran it again after setup: exit 0")).toMatchObject({
       outcome: "refused",
       reason: expect.stringContaining("already recorded"),
     })
     expect(agent.sees("/runs/1/start/1")).toMatchObject({
       result: "pass",
       note: "ran it again after setup: exit 0",
-      by: "person",
+      by: "agent",
       rewritten: 1,
       was: [{ result: "fail", note: "bun run it: exit 1, no such file", by: "agent" }],
     })
@@ -153,6 +153,15 @@ describe("a step", () => {
     await agent.call("/runs/1", "step", { n: 1, case: "stop", step: 1, result: "fail", note: "exit 1: no such file" })
     expect(person.noticed()).toEqual(["highlight: Run 1: stop step 1 failed"])
   })
+})
+
+test("the verifier's handles are the agent's: the page has no control for them, and the person is offered none", async () => {
+  const { agent, person } = await started()
+
+  expect(agent.offered("/runs/1")).toEqual(expect.arrayContaining(["step", "account"]))
+  expect(person.offered("/")).toEqual([])
+  expect(person.offered("/runs/1")).toEqual([])
+  expect(await person.call("/runs/1", "step", { n: 1, case: "start", step: 1, result: "pass", note: "ran it: exit 0" })).toMatchObject({ outcome: "refused" })
 })
 
 describe("how a run stands", () => {

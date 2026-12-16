@@ -52,6 +52,8 @@ describe("a review", () => {
     })
     expect(it.agent.sees(at("testing"))).toMatchObject({ framing: expect.stringContaining("A finding names"), diff: "git diff b0 t1", files: [{ path: "src/login.ts", lines: 40 }, {}, {}] })
     expect(it.agent.offered(at("testing"))).toEqual(["find", "close", "sign"])
+    // A reviewer's handles are the agent's: the page has no control for them, and the person is not offered them.
+    expect(it.person.offered(at("testing"))).toEqual([])
   })
 
   test("a base git does not know starts nothing, and says why", async () => {

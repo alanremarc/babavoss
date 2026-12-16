@@ -53,15 +53,19 @@ const join = (label: string, key: string) => (label ? `${label}.${key}` : key)
 
 /**
  * A handle as the agent is offered it: its name, never the key a view holds it under; its fixed arguments as values; each
- * input as what it means; and what it does beyond its name, which may be nothing.
+ * input as what it means; and what it does beyond its name, which may be nothing, led by `(agent only)` where the page has
+ * no control for it.
  */
 type Act = { name: string; fixed: [string, string][]; open: [string, string][]; description: string }
+
+/** What leads the description of a handle the person has no control for. */
+export const AGENT_ONLY = "(agent only)"
 
 const act = (h: Handle): Act => ({
   name: h.name,
   fixed: Object.entries(h.args).map(([k, v]) => [k, JSON.stringify(v)]),
   open: Object.entries(h.open).map(([k, input]) => [k, meant(input)]),
-  description: h.description,
+  description: h.agentOnly ? [AGENT_ONLY, h.description].filter(Boolean).join(" ") : h.description,
 })
 const pair = ([k, v]: [string, string]) => `${k}=${v}`
 
@@ -97,6 +101,7 @@ function call(h: Handle, say: Say): string {
   if (say.command === undefined)
     return [
       h.name,
+      h.agentOnly ? ` ${AGENT_ONLY}` : "",
       Object.keys(h.args).length ? ` ${JSON.stringify(h.args)}` : "",
       Object.keys(h.open).length ? ` + ${Object.entries(h.open).map(([k, input]) => `${k}:${meant(input)}`).join(", ")}` : "",
     ].join("")
@@ -177,7 +182,7 @@ function column(rows: Row[], k: string, say: Say): Act | undefined {
     }
   }
 
-  return { ...act(first!), fixed: fixed.map((a, i) => [a, cols[i]!.toUpperCase()]), description }
+  return { ...act({ ...first!, description }), fixed: fixed.map((a, i) => [a, cols[i]!.toUpperCase()]) }
 }
 
 /**

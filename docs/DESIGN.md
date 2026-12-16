@@ -1,6 +1,6 @@
 # Baba Voss
 
-Give Agent Skills babas and an interactive workbench. A baba is a live, stateful UI that lives in a skill and is written UI first: a tool an agent works with for a person. The agent reads and acts on it through `baba`, and the person watches and steers it in a browser tab. Both see the same state, and both change it. Each UI-capable skill bundles a standalone `baba/` Bun package beside its `SKILL.md`. `babavoss` is one package with two halves: **the host**, the evergreen `baba` command, session tab server, front door, and the shell the person sees around a baba's page (`bin/baba.ts` + `host/`, zero built-in babas), and the **SDK**, the framework a baba is built with (`babavoss/core`, `babavoss/ui`, `babavoss/styles.css`, pinned inside each skill's `baba/package.json`). Agent orchestration belongs entirely to the user's harness.
+Give Agent Skills babas and an interactive workbench. A baba is a live, stateful UI that lives in a skill: a tool an agent works with for a person. It is conceived UI first, each action as a control on the page, and its view is the source the page follows. The agent reads and acts on it through `baba`, and the person watches and steers it in a browser tab. Both see the same state, and both change it. Each UI-capable skill bundles a standalone `baba/` Bun package beside its `SKILL.md`. `babavoss` is one package with two halves: **the host**, the evergreen `baba` command, session tab server, front door, and the shell the person sees around a baba's page (`bin/baba.ts` + `host/`, zero built-in babas), and the **SDK**, the framework a baba is built with (`babavoss/core`, `babavoss/ui`, `babavoss/styles.css`, pinned inside each skill's `baba/package.json`). Agent orchestration belongs entirely to the user's harness.
 
 Pre-v1 releases install from GitHub (`bun add -g github:alanremarc/babavoss`), with the bundled `baba` skill and the `salience` skill installed via `baba skill` (operating babas, inspecting and authoring Salience GFM promptware, and building babas) and optional skills (`explorer`, `imagine`, `review`, `verification`, or any GitHub repo) installed on demand via `baba add <name-or-repo>`.
 
@@ -83,16 +83,24 @@ page       Shows a session's open babas to the person at `http://127.0.0.1:<sess
 ```text
 baba       What is true now and what can be done now, as an independent Bun package inside a skill's
            `baba/` folder (or any directory passed to `baba open`). Shared and live.
-view       What a baba says at a path: facts, and the actions offered there.
-action     Something that can be done now, conceived as if it belonged on the UI: visible actions are wired
-           to human controls; hidden (agent-only) actions live on the baba without cluttering the human UI.
-           Actions marked `quiet: true` are UI bookkeeping and never bump `gen` or appear in agent diffs.
+view       What a baba says at a path: facts, and the actions offered there. The source its page follows; the agent
+           reads it whole.
+action     Something that can be done now, conceived as a control on the page. The agent and the person are offered
+           the same, but for an action marked `agentOnly`, which the page has no control for by intent: the person
+           is not offered it, and a call of it as the person is refused as any call not offered; the agent is offered
+           it, and `baba` says it `(agent only)`. A courtesy between two faces of one state, not a fence: any local
+           program can call as either. Actions marked `quiet: true` are UI bookkeeping and never bump `gen` or appear
+           in agent diffs.
 fact       What stands: true until the baba says otherwise.
 world      What changes outside a baba: a file, a process, a service. A baba hears it by a command
            that lives with the session; the agent sees its net changes as `changed by the baba:`.
 notice     What happened: one line an update gives, shown live as a shell toast notification.
 ui         A baba's own page, built with the kit's 2-layer layouts, mounted in a same-origin iframe,
-           exposing focal widget summaries/controls to Edit Mode via `useInspector()` ports.
+           exposing focal widget summaries/controls to Edit Mode via `useInspector()` ports. It follows the view:
+           it reads only views (`useLive`), and keeps no state of its own that the agent should also know; it calls
+           only a handle the view offers at that path, drawn through `useHandle`, a headless control present only
+           while the view offers it; and it takes its types from the view (`Pages<typeof routes>`, exported by the
+           baba's `src/`), never declared again. What the page leaves undrawn is the agent's superset.
 ```
 
 ### The host

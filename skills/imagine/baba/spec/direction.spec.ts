@@ -90,15 +90,16 @@ test("only the person finalizes and reopens; a final direction refuses root's wr
   await agent.call("/", "set", { name: "shared-desk", line: "One direction per session." })
   await agent.call("/", "understand", { lines: "A session has one direction." })
   await agent.call("/", "rail", { steps: RAIL })
-  expect(await person.call("/", "set", { name: "mine", line: "x" })).toMatchObject({ outcome: "refused", reason: expect.stringContaining("root writes") })
-  expect(await person.call("/", "rail", { steps: "now | mine" })).toMatchObject({ outcome: "refused", reason: expect.stringContaining("root writes") })
+  expect(await person.call("/", "set", { name: "mine", line: "x" })).toMatchObject({ outcome: "refused", reason: expect.stringContaining("not offered") })
+  expect(await person.call("/", "rail", { steps: "now | mine" })).toMatchObject({ outcome: "refused", reason: expect.stringContaining("not offered") })
   expect(await agent.call("/", "finalize", { note: "" })).toMatchObject({ outcome: "refused", reason: expect.stringContaining("person's alone") })
   expect(await person.call("/", "finalize", { note: "x".repeat(281) })).toMatchObject({ outcome: "refused", reason: expect.stringContaining("280") })
   expect(await person.call("/", "finalize", { note: "Good enough: built and proven." })).toMatchObject({ outcome: "written" })
   expect(agent.sees("/")).toMatchObject({ standing: "final", final: { note: "Good enough: built and proven." } })
   expect(agent.offered("/")).not.toContain("finalize")
   expect(agent.offered("/")).toContain("reopen")
-  expect(await person.call("/", "off", { k: 1 })).toMatchObject({ outcome: "refused", reason: expect.stringContaining("final") })
+  expect(person.offered("/")).toEqual(["reopen", "create_board"])
+  expect(await person.call("/", "off", { k: 1 })).toMatchObject({ outcome: "refused", reason: expect.stringContaining("not offered") })
 
   for (const [handle, args] of [
     ["set", { name: "other", line: "x" }],

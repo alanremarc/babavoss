@@ -115,15 +115,19 @@ export function createCleanBaba(
 
   writeFileSync(
     join(dir, "src/baba.ts"),
-    `// ${title}: minimal baba.\n` +
-      `import { baba, view } from "babavoss/core"\n\n` +
+    `// ${title}: minimal baba. The view is the source its page follows: an action is conceived as a control on the page,\n` +
+      `// and one the page has no control for by intent is \`agentOnly: true\`.\n` +
+      `import { baba, view, type Pages, type Routes } from "babavoss/core"\n\n` +
       `export type Model = Record<string, never>\n` +
       `type Event = { kind: "none" }\n\n` +
-      `const pages = view<Model, never>([], {\n` +
+      `const routes = {\n` +
       `  "/": () => ({\n` +
       `    title: ${JSON.stringify(title)},\n` +
       `  }),\n` +
-      `})\n\n` +
+      `} satisfies Routes<Model>\n` +
+      `const pages = view<Model, never>([], routes)\n\n` +
+      `/** The views as the page reads them, by route: the page takes its types from here, never declares them again. */\n` +
+      `export type Views = Pages<typeof routes>\n\n` +
       `export default baba<Model, Event, never>({\n` +
       `  description: ${JSON.stringify(title)},\n` +
       `  init: () => ({}),\n` +
@@ -144,13 +148,15 @@ export function createCleanBaba(
 
   writeFileSync(
     join(dir, "ui/index.tsx"),
-    `// ${title} UI: minimal baba composed with Baba Voss 2-layer layouts.\n` +
-      `import { Content, Frame, Header } from "babavoss/ui"\n` +
-      `import { useTab } from "babavoss/ui"\n\n` +
+    `// ${title} UI: minimal baba composed with Baba Voss 2-layer layouts. It follows the view: it reads only views,\n` +
+      `// draws a control only for a handle the view offers (useHandle), and takes its types from src.\n` +
+      `import { Content, Frame, Header, useLive, useTab } from "babavoss/ui"\n` +
+      `import type { Views } from "../src/baba.ts"\n\n` +
       `export default function Page() {\n` +
-      `  const { address } = useTab()\n\n` +
+      `  const { address } = useTab()\n` +
+      `  const { view } = useLive<Views["/"]>("/")\n\n` +
       `  return (\n` +
-      `    <Frame.Sheet headerLabel=${JSON.stringify(title)} headerNav={<Header.Title>${title}</Header.Title>} headerTools={<Header.Copy uri={address} />}>\n` +
+      `    <Frame.Sheet headerLabel=${JSON.stringify(title)} headerNav={<Header.Title>{view?.title}</Header.Title>} headerTools={<Header.Copy uri={address} />}>\n` +
       `      <Content.Empty>Ready to compose.</Content.Empty>\n` +
       `    </Frame.Sheet>\n` +
       `  )\n` +

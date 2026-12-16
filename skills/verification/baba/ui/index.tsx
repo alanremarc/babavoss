@@ -6,17 +6,15 @@ import { useDeferredValue, useEffect, type ReactNode } from "react"
 import { ChevronLeft, ChevronRight, ListChecks } from "lucide-react"
 import { Button, Content, Frame, Header, cn, useInspector } from "babavoss/ui"
 import { matchRoute, useLive, useTab } from "babavoss/ui"
-import { Inline, Lamp, LIT, WORD, ago, useNow, type Result, type Walked } from "./parts.tsx"
+import type { Views } from "../src/baba.ts"
+import { Inline, Lamp, LIT, WORD, ago, useNow, type Walked } from "./parts.tsx"
 
-type Brief = { at: string; n: number; label: string; walked: Walked; holds: boolean | null; done: number; steps: number; passed: number; failed: number; by: string; t: number }
-type Listed = { at: string; id: string; title: string; where: "shared" | "local"; area: string; steps: number }
-type Broken = { path: string; why: string }
-type Root = { runs: Brief[]; cases: Listed[]; broken: Broken[] }
-type Recorded = { result: Exclude<Result, "">; note: string; by: string; t: number }
-type Step = { at: string; k: number; act: string; expect: string; result: Result; note: string; by: string; t: number; rewritten: number }
-type Run = Brief & { tree: string; report: { text: string; by: string; t: number } | null; cases: { at: string; id: string; title: string; path: string; steps: Step[] }[] }
-type StepView = Omit<Step, "at"> & { run: number; label: string; holds: boolean | null; case: string; title: string; of: number; was: Recorded[] }
-type CaseView = Listed & { path: string; covers: string; body: string; runs: Brief[] }
+type Root = Views["/"]
+type Brief = Root["runs"][number]
+type Listed = Root["cases"][number]
+type Run = Views["/runs/:n"]
+type StepView = Views["/runs/:n/:case/:k"]
+type CaseView = Views["/cases/:id"]
 
 const STANDING: Record<Walked, string> = { open: "Open", failed: "Failed", passed: "Passed" }
 const nameOf = (run: { n: number; label: string }) => run.label || `Run ${run.n}`

@@ -16,7 +16,7 @@ import {
   usePref,
   type InspectorStatus,
 } from "babavoss/ui"
-import { useConventions, useLive, useTab } from "babavoss/ui"
+import { useConventions, useHandle, useLive, useTab } from "babavoss/ui"
 import type { SalienceRootView, SkillDetailView } from "../src/baba.ts"
 import {
   docOf,
@@ -233,8 +233,8 @@ const Gone = ({ what }: { what: string }) => (
 )
 
 function WorkspaceZoom({ previous, remembered }: { previous?: string; remembered: readonly Zoom[] }) {
-  const { call } = useTab()
   const { view: root, error } = useLive<SalienceRootView>("/")
+  const scan = useHandle("scan")
   const cameFrom = useMemo(() => {
     const before = previous === undefined ? undefined : parseZoom(previous)
 
@@ -256,9 +256,11 @@ function WorkspaceZoom({ previous, remembered }: { previous?: string; remembered
       targets={targets}
       title={<Header.Title meta={root?.project || undefined}>Salience</Header.Title>}
       tools={
-        <Button variant="ghost" size="icon-sm" tip="Rescan workspace skills" onClick={() => void call("/", "scan", {})}>
-          <RefreshCwIcon />
-        </Button>
+        scan && (
+          <Button variant="ghost" size="icon-sm" tip="Rescan workspace skills" disabled={scan.pending} onClick={() => void scan.call()}>
+            <RefreshCwIcon />
+          </Button>
+        )
       }
       previous={previous}
       cameFrom={cameFrom}

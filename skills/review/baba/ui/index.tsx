@@ -6,6 +6,7 @@ import { useDeferredValue, useState, type ReactNode } from "react"
 import { CalculatorIcon, ScaleIcon } from "lucide-react"
 import { Button, Content, Frame, Header, Popover, PopoverContent, PopoverTrigger, cn, useInspector, usePref } from "babavoss/ui"
 import { matchRoute, useLive, useTab } from "babavoss/ui"
+import type { Views } from "../src/baba.ts"
 import { highlightLines, languageOf } from "./highlight.ts"
 import {
   ago,
@@ -33,7 +34,7 @@ const span = (r: Pick<ReviewRow, "base" | "head">) => `${r.base} → ${r.head ||
 function Reviews() {
   const { navigate } = useTab()
   const now = useNow(30_000)
-  const { view } = useLive<{ reviews: ReviewRow[]; repository: string }>("/")
+  const { view } = useLive<Views["/"]>("/")
   const reviews = view?.reviews ?? []
 
   if (!reviews.length)

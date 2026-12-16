@@ -3,64 +3,18 @@
 // and how long ago.
 import { useEffect, useState } from "react"
 import { cn } from "babavoss/ui"
-import type { Severity, State, Step } from "../src/records.ts"
-import type { Counts } from "../src/score.ts"
+import type { Views } from "../src/baba.ts"
+import type { Severity, State } from "../src/records.ts"
 
 export { SEVERITIES } from "../src/records.ts"
 export type { Severity, State }
 
-export type ReviewRow = {
-  at: string
-  n: number
-  base: string
-  head: string
-  score: number | null
-  standing: "reading" | "complete" | "incomplete"
-  signed: string
-  open: number
-  worktree?: string
-  t: number
-}
-export type FindingRow = { at: string; k: number; perspective: string; severity: Severity; where: string; text: string; state: State }
-export type PerspectiveCell = { at: string; name: string; score: number | null; signed: boolean; stale: boolean; sum: string } & Counts
-export type ReviewView = ReviewRow & {
-  said: string
-  base_tree: string
-  head_tree: string
-  moved: boolean
-  complete: boolean
-  stale?: string[]
-  unsigned?: string[]
-  perspectives: PerspectiveCell[]
-  arithmetic: { weights: Record<Severity, number>; rule: string }
-  findings: FindingRow[]
-  files: { path: string; status: string; plus: number; minus: number; lines: number }[]
-  account_text: string | null
-}
-export type PerspectiveView = {
-  framing: string
-  base: string
-  said: string
-  head_tree: string
-  diff: string
-  moved: boolean
-  findings: (FindingRow & { breaks: string })[]
-  signed: { head: string; note: string; stale: boolean } | null
-  score: number | null
-  sum: string
-}
-export type FindingView = FindingRow & {
-  n: number
-  file: string
-  line: number
-  breaks: string
-  tree: string
-  current: boolean
-  weight: number
-  quote: { from: number; lines: string[] } | null
-  trail: Step[]
-  perspective_page: { at: string }
-}
+export type ReviewRow = Views["/"]["reviews"][number]
+export type ReviewView = Views["/:n"]
+export type FindingRow = ReviewView["findings"][number]
+export type PerspectiveCell = ReviewView["perspectives"][number]
+export type PerspectiveView = Views["/:n/perspectives/:name"]
+export type FindingView = Views["/:n/findings/:k"]
 
 const FILL: Record<Severity, { fill: string; ring: string }> = {
   blocker: { fill: "bg-destructive", ring: "border-destructive" },

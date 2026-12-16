@@ -202,6 +202,7 @@ export function createExplorer(options: { project?: string; store?: Store; disk?
     description: "open an exploration of one question and make it this session's current one; what you then map, reach, search, open and keep is traced in it",
     subject: {},
     inputs: { question: { type: "string", kind: "line" } },
+    agentOnly: true,
     update: (m: Model, { question }, call): Result => {
       const asked = one(question)
 
@@ -224,6 +225,7 @@ export function createExplorer(options: { project?: string; store?: Store; disk?
       why: { type: "string", kind: "line" },
       n: { type: "number", optional: true },
     },
+    agentOnly: true,
     update: (m: Model, args, call): Result => {
       const n = args.n ?? m.current
       const e = explorationOf(m, n)
@@ -271,6 +273,7 @@ export function createExplorer(options: { project?: string; store?: Store; disk?
     description: "give exploration n its answer and close it; called again, it rewrites the answer",
     subject: {},
     inputs: { n: "number", text: { type: "string", kind: "markdown" } },
+    agentOnly: true,
     update: (m: Model, { n, text }): Result => {
       const e = explorationOf(m, n)
 
@@ -288,6 +291,7 @@ export function createExplorer(options: { project?: string; store?: Store; disk?
     description: "open an answered exploration again and make it current; its answer stands until rewritten",
     subject: {},
     inputs: { n: "number" },
+    agentOnly: true,
     update: (m: Model, { n }): Result => {
       const e = explorationOf(m, n)
 

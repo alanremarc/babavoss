@@ -727,6 +727,7 @@ const upsert = action({
     "Refused for disk-backed skills — edit their Salience GFM markdown on disk instead.",
   subject: {},
   inputs: { spec: "string" },
+  agentOnly: true,
   update: (m: Model, { spec }): Result => {
     let parsed: unknown
 

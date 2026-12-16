@@ -3,9 +3,10 @@
 import { useEffect, useState } from "react"
 import { Check, Minus, X } from "lucide-react"
 import { Content, cn } from "babavoss/ui"
+import type { Result as Recorded, walked } from "../src/runs.ts"
 
-export type Result = "" | "pass" | "fail" | "skip"
-export type Walked = "open" | "failed" | "passed"
+export type Result = "" | Recorded
+export type Walked = ReturnType<typeof walked>
 
 /** A result as a word, for a title and a screen reader. */
 export const WORD: Record<Result, string> = { pass: "passed", fail: "failed", skip: "skipped", "": "not walked" }
