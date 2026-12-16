@@ -124,6 +124,12 @@ test("an agent with a baba's address reads and acts on it from anywhere, and the
     // The session's own words stay its own agent's.
     expect(by([`${origin}/_/close`, "x"]).status).toBe(1)
 
+    // An address is this machine's: a call, and a file it would carry, goes nowhere else.
+    const abroad = by(["https://example.com/note", "write", "text=hello"])
+
+    expect(abroad.status).toBe(2)
+    expect(abroad.err).toContain("not a session's address")
+
     // A session's name given as its id is refused with the id, and starts no session.
     const name = /^agent: (.+)$/m.exec(opened.out)![1]!.toLowerCase().replace(" ", "-")
     const named = baba(["--session", name, "/"])

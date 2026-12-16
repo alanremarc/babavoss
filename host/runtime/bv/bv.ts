@@ -337,6 +337,10 @@ export async function address(argv: string[]): Promise<number> {
     } catch {
       throw new SyntaxError(`not an address: ${given}`)
     }
+    // A session answers on this machine only: a call, and a file it carries (name=@PATH), is never sent anywhere else.
+    if (url.protocol !== "http:" || !["127.0.0.1", "localhost", "[::1]"].includes(url.hostname)) {
+      throw new SyntaxError(`not a session's address: ${given} (a session answers at http://127.0.0.1:PORT)`)
+    }
     if (rest[0]?.startsWith("/")) url = new URL(rest.shift()!, url.origin)
 
     const [handle, ...values] = rest
