@@ -560,7 +560,7 @@ export function EditModeShell({
         <div className={cn("relative flex min-h-0 min-w-0 flex-1 overflow-hidden", editing ? "items-center justify-center" : "flex-col")}>
           {/* The skill's text over the stage: the page stays mounted beneath it, so turning back to UI loses nothing. */}
           {editing && stage === "promptware" && (
-            <div className="absolute inset-0 z-40 flex min-h-0 overflow-hidden rounded-md border border-border/80 bg-background shadow-xs">
+            <div className="absolute inset-0 z-40 flex min-h-0 overflow-hidden rounded-md bg-background shadow-xs ring-1 ring-primary/45">
               {framed}
             </div>
           )}
@@ -570,7 +570,7 @@ export function EditModeShell({
               "relative flex min-h-0 min-w-0 flex-col overflow-hidden",
               editing
                 ? cn(
-                    "h-full max-w-full rounded-md border border-border/80 bg-background shadow-xs ring-1 ring-foreground/[0.04]",
+                    "h-full max-w-full rounded-md bg-background shadow-xs ring-1 ring-primary/45",
                     "transition-[width] duration-150 motion-reduce:transition-none",
                     scaledOuterWidth === undefined && "w-full"
                   )
@@ -628,27 +628,6 @@ export function EditModeShell({
                 </div>
               )}
             </div>
-            {editing && (
-              <div
-                className={cn(
-                  "pointer-events-none absolute bottom-2.5 left-2.5 z-20 flex items-center gap-1.5 rounded-full border border-border/70",
-                  "bg-popover/85 px-2.5 py-0.5 font-mono text-badge text-muted-foreground shadow-xs backdrop-blur-sm"
-                )}
-              >
-                <span className="font-medium text-foreground">
-                  {address}
-                  {route === "/" ? "" : route}
-                </span>
-                <span>·</span>
-                <span>{presetPx !== undefined ? `${presetPx}px` : "full"}</span>
-                {zoom !== 1 && (
-                  <>
-                    <span>·</span>
-                    <span>{Math.round(zoom * 100)}%</span>
-                  </>
-                )}
-              </div>
-            )}
           </div>
         </div>
       </div>
