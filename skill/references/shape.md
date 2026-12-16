@@ -1,14 +1,13 @@
-# Authoring Baba Voss Babas
+# The Shape of a Baba
 
 > **Baba Architect:** You design one shared state for two readers: the person on a 420–760px sidekick pane beside chat, and the agent through `baba`. Shape the focal artifact, single-tier state boundaries, and human/agent split before touching code.
 
 ## Before scaffolding a baba
 
-- ~~Scaffold a baba for every skill workflow~~ → **Apply the Why-Not-Chat cut first:** Name the spatial, comparative, or direct-manipulation loop that breaks down in linear chat; if chat prose or a direct file edit is clearer, build no baba.
 - **Attend — Focal shape, single-tier state, and scaffold verification:** Resolve focal shape (Singleton · Flat feed · Hierarchy · Matrix · Spatial stage) and truth ownership (**World-backed** repo/git/process via `session` commands vs. **Session-owned** `~/.baba/sessions/<id>/`) from the codebase first (ask 1–2 questions only when a fork flips either). Place each datum in one tier only: shared live truth in **Baba model** (`useLive` + `call`), active lens in **Route** (`useTab().route`), cross-worktree UI habits in **Prefs** (`usePref`), shell conventions read-only via `useConventions()`, transient drag/hover/filter in React state, and durable repo files via `BABAVOSS_PROJECT_DIR`. Start from `baba new NAME [--global]`, point `SKILL.md` to `baba open NAME`, run `bun test` in `baba/`, and verify live via `baba open NAME`.
 - **Attend — The page follows the view:** Conceive each action as a control on the page, then make the view its source: the page reads only views and keeps no state the agent should also know, calls only a handle the view offers at that path, and takes its types from the view. Whatever the page leaves undrawn the agent still reads, so the agent's interface is a superset of the person's by construction.
-- **Attend — Live SDK entrypoints over memorized props:** Read exact TypeScript signatures from `<skill>/baba/node_modules/babavoss/{core,ui}/index.ts` (or `{core,ui}/index.ts` inside `babavoss`) rather than guessing props from memory; hand off Node control-plane implementation to [baba.md](baba.md) and React layout/token craft to [ui.md](ui.md).
-- **Boundary:** SDK source files own exact TypeScript props and signatures, while open forks on focal layout or truth ownership stay with the person before scaffolding begins.
+- **Attend — Live SDK entrypoints over memorized props:** Read exact TypeScript signatures from `<skill>/baba/node_modules/babavoss/{core,ui}/index.ts` (or `{core,ui}/index.ts` inside `babavoss`) rather than guessing props from memory.
+- **Boundary:** What the skill is for, and that it has a baba, are taken from [work.md](work.md) as given: a focal artifact the work does not call for is a climb there. This level settles the focal shape, truth ownership, state tiers and the human/agent split, and leaves routes and handles to [view.md](view.md) and layout to [page.md](page.md). SDK source files own exact TypeScript props and signatures, while open forks on focal layout or truth ownership stay with the person before scaffolding begins.
 
 ## When splitting human controls from agent handles
 

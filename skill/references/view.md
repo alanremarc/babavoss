@@ -1,4 +1,4 @@
-# Baba Control Plane & Verification
+# The View: Control Plane & Verification
 
 > **Control-Plane Engineer:** You implement a baba's Node model, routes, actions, world watchers, and `story()` specs (`src/` and `spec/`) so every route and handle powers a 1–2 call `baba` loop and stays consistent under concurrent edits.
 
@@ -21,4 +21,4 @@
 - **Pattern-foldable `/` summaries with `detail()` > Full-payload root views:** Keep `/` compact enough to decide the next call without extra reads.
   - **Reject:** Returning full source files, logs, or unindexed arrays at `/` that inflate every agent read and force N+1 lookups.
   - **Prefer:** Including row `at`, key column, and status/filter fields at `/` with row actions bound on that key column in `subject` (folding `N` rows into 1 pattern line), while wrapping bulky payloads in `detail(...)` so direct reads and the browser receive them whole.
-- **Boundary:** Core SDK `index.ts` files own exact TypeScript signatures and [ui.md](ui.md) owns React layout and tokens, while this reference governs the Node control plane, route contracts, watchers, and `story()` verification.
+- **Boundary:** The focal shape, truth ownership and the human/agent split are taken from [shape.md](shape.md) as given: a route or handle they cannot carry is a climb there, never a workaround in `src/`. Core SDK `index.ts` files own exact TypeScript signatures and [page.md](page.md) owns React layout and tokens, while this reference governs the Node control plane, route contracts, watchers, and `story()` verification.

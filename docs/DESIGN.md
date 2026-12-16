@@ -285,6 +285,15 @@ held      the agent pulls state on demand: read whole once per route, then net d
           subsequent reads or calls, with its own edits rebased out
 learned   a skill's `SKILL.md` teaches domain intent and requires `baba open <name>`; the baba's views teach
           its mechanics; never hard-code policy into the baba
+authored  a skill is settled top down, a level before the one below: the work it is for (whose moment, what the
+          person and the agent each do, a baba or not), then its baba's shape, view and page, then the lines of
+          its promptware, cut last against a model that has read the views. Each level takes the one above as
+          given. A change enters at the highest level it moves, and below that a level is loaded only where
+          what it was given moved; a level that cannot hold what it was given is a climb, never a patch below.
+          Entering above the level a request names is said to the person. The ladder ends at the skill's own
+          folder: the kit, the SDK and the shell are given. The root skill's references are these
+          levels behind one gate, `work.md`, which gates to `shape.md`, `view.md`, `page.md` and
+          `promptware.md`; the microscope reads a gate from one reference to another as it reads `SKILL.md`'s
 evolved   a skill changes on recorded winces, never on its editor's own reading: one logged from work at the moment
           of a correction, or one a judge records, a subagent the harness schedules, who reads the promptware
           through a single framing and names it in `judge=`. There is a judge to each way promptware fails:
