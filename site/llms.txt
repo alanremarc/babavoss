@@ -16,7 +16,7 @@
 4. Optionally install official on-demand skills when useful:
 
        baba add explorer      # the project's tree, a change's map, and a journal of what was learned
-       baba add imagine       # the session's direction and spatial boards (*.canvas.json)
+       baba add imagine       # spatial boards (*.canvas.json), nested by links
        baba add review        # perspectives, findings and a computed score
        baba add verification  # use cases walked live, step by step
 

@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "baba": {
-    "description": "Where the session heads, and the boards that picture it: the session's one direction (the change, how it turned in the person's words, what root understands, its rail and whose move it is) beside spatial boards (*.canvas.json) of positioned widgets, edges, drill-down links and layout checks. Use when a session's work is first said or steered, and to lay out in space what prose hides.",
+    "description": "Spatial boards (*.canvas.json) that lay out in space what prose hides: positioned widgets with views, edges and layout checks, one file each, picked from the project's tracked boards (canvases/) and this worktree's own (.local/canvases/), and nested by links from one board to another.",
     "icon": "lightbulb",
     "serve": "bun src/serve.ts"
   },

@@ -1,11 +1,8 @@
-// Imagine: where the session heads, and the boards that picture it. Its two halves stand side by side in one model:
-// the session's direction (direction.ts, session-owned, kept with the session) and declarative spatial boards
-// (*.canvas.json, world-backed, read from disk, never kept) where every widget mounts a composable React view tree
-// (built-in standard library + project custom *.tsx views) with reactive board/widget state, auto-sizing, relative
-// placement, grouping frames, nested board links, directional connectors, and live layout diagnostics. The halves meet
-// only at a rail step's picture: the board that pictures it.
+// Imagine: the project's spatial boards (*.canvas.json, world-backed, read from disk, never kept), each one file, picked
+// at `/` and nested by a widget's link to another board. Every widget mounts a composable React view tree (built-in
+// standard library + project custom *.tsx views) with reactive board/widget state, auto-sizing, relative placement,
+// grouping frames, directional connectors, and live layout diagnostics.
 import { action, baba, view, type Json, type Update } from "babavoss/core"
-import { directionActions, directionView, EMPTY as NO_DIRECTION, restoreDirection, type Direction } from "./direction.ts"
 import {
   isValidBoardName,
   scanBoards,
@@ -53,10 +50,7 @@ import {
 import { compileCustomView, type CompiledCustomView } from "./views-compiler.ts"
 
 type Model = {
-  direction: Direction
   boards: BoardFile[]
-  /** Whether the boards on disk were read since the baba started: until then a picture is neither found nor missing. */
-  seen: boolean
   customViews: CustomViewFile[]
   compiled: Record<string, CompiledCustomView>
   feedback: Record<string, string>
@@ -85,9 +79,9 @@ const asSource = (raw: string): Source | undefined => (raw === "tracked" || raw 
 const boardAt = (source: Source, name: string) => `/boards/${source}/${name}`
 const boardKey = (source: Source, name: string) => `${source}/${name}`
 
-/** The board a call is made on, named by its path (`/boards/:source/:name`), or why there is none. */
+/** The board a call is made on, named by its path (`/boards/:source/*name`, a subfolder's kept), or why there is none. */
 const boardOn = (model: Model, path: string) => {
-  const [, raw = "", name = ""] = /^\/boards\/([^/]+)\/([^/]+)$/.exec(path) ?? []
+  const [, raw = "", name = ""] = /^\/boards\/([^/]+)\/(.+)$/.exec(path) ?? []
   const source = asSource(raw)
 
   if (!source) return `No board at ${path}`
@@ -135,20 +129,34 @@ const parseViewInput = (
   return { ok: true }
 }
 
-const boardRow = (item: BoardFile) => {
-  const report = analyzeLayout(item.board.widgets, item.board.grid, item.board.edges)
-  const links = [...new Set(item.board.widgets.map((el) => el.link).filter((link): link is string => Boolean(link)))]
+/** The boards a board's widgets link to that stand, each once, by path. */
+const linksOf = (model: Model, item: BoardFile) => {
+  const self = boardAt(item.source, item.name)
+  const targets = item.board.widgets.map((el) => (el.link ? resolveBoardTarget(model, el.link) : undefined))
 
-  return {
-    at: boardAt(item.source, item.name),
-    source: item.source,
-    name: item.name,
-    title: item.board.title,
-    file: `${sources[item.source]}/${item.name}.canvas.json`,
-    widgets: report.count,
-    overlaps: report.overlapCount,
-    ...(links.length > 0 ? { links } : {}),
-  }
+  return [...new Set(targets)].filter((at): at is string => Boolean(at) && at !== self)
+}
+
+/** The picker's rows: every board with its file, widgets, the boards it links to and the boards that link to it. */
+const boardRows = (model: Model) => {
+  const links = new Map(model.boards.map((item) => [boardAt(item.source, item.name), linksOf(model, item)]))
+
+  return model.boards.map((item) => {
+    const at = boardAt(item.source, item.name)
+    const report = analyzeLayout(item.board.widgets, item.board.grid, item.board.edges)
+
+    return {
+      at,
+      source: item.source,
+      name: item.name,
+      title: item.board.title,
+      file: `${sources[item.source]}/${item.name}.canvas.json`,
+      widgets: report.count,
+      overlaps: report.overlapCount,
+      links: links.get(at)!,
+      linkedFrom: [...links].filter(([, to]) => to.includes(at)).map(([from]) => from),
+    }
+  })
 }
 
 const resolveBoardTarget = (model: Model, raw: string): string | undefined => {
@@ -894,10 +902,7 @@ const setGrid = action({
   },
 })
 
-const steer = directionActions<Model>()
-
 const allActions = [
-  ...Object.values(steer),
   createBoard,
   place,
   placeNear,
@@ -918,14 +923,11 @@ const pages = view<Model, Command>(allActions, {
   "/": (model) => ({
     title: "Imagine",
     how:
-      "Where the session heads, and the boards that picture it. The direction is the session's one: root names it, records each turn the person steers in " +
-      "their own words, rewrites what it understands and lays the rail, all before it answers; a rail step may name a board that already stands " +
-      "(create_board first). A line the person marked off is theirs to change: take it up in the chat. Only the person finalizes and reopens. " +
-      "Boards are declarative spatial boards (*.canvas.json v2) in canvases/ (tracked) and .local/canvases/ (local). " +
-      "Every widget mounts a React ViewNode tree (stdlib + canvases/views/*.tsx). Read /views for the full component library and props. " +
+      "The project's boards: declarative spatial boards (*.canvas.json v2), one file each, in canvases/ (tracked, shared) and .local/canvases/ " +
+      "(local, this worktree's own). A board nests another by a widget's link to it: links counts the boards a board links to, linkedFrom those " +
+      "that link to it. Every widget mounts a React ViewNode tree (stdlib + canvases/views/*.tsx). Read /views for the full component library and props. " +
       "A board's actions are called at its path, /boards/<source>/<name>, which names the board: they take no source or name.",
-    ...directionView(model, steer),
-    boards: model.boards.map(boardRow),
+    boards: boardRows(model),
     customViews: model.customViews.map((v) => ({
       typeName: v.typeName,
       source: v.source,
@@ -971,7 +973,8 @@ const pages = view<Model, Command>(allActions, {
     }
   },
 
-  "/boards/:source/:name": (model, { source, name }) => {
+  // A board in a subfolder is named with its folder: `*name` keeps the slash.
+  "/boards/:source/*name": (model, { source, name }) => {
     const item = findBoard(model, source, name)
 
     if (!item) return undefined
@@ -1016,16 +1019,15 @@ const pages = view<Model, Command>(allActions, {
   },
 })
 
-const empty = (direction: Direction = NO_DIRECTION): Model => ({ direction, boards: [], seen: false, customViews: [], compiled: {}, feedback: {} })
+const empty = (): Model => ({ boards: [], customViews: [], compiled: {}, feedback: {} })
 
 export default baba<Model, Event, Command>({
   description:
-    "Where the session heads, and the boards that picture it: the session's direction (the change it heads for, how it turned, what root understands, " +
-    "its rail and whose move it is) and declarative spatial boards (*.canvas.json) of positioned widgets with views, edges, drill-down links and " +
-    "layout checks. Use to steer a session's work and to lay out in space what prose hides.",
+    "Spatial boards (*.canvas.json) that lay out in space what prose hides: positioned widgets with views, edges and layout checks, " +
+    "picked from the project's tracked and local boards, and nested by links from one board to another.",
   init: () => empty(),
-  // The direction comes back as it was kept; the boards are read again from disk, never from what the session kept.
-  restore: (saved) => empty(restoreDirection((saved as { direction?: unknown } | null)?.direction)),
+  // Nothing is kept: the boards are read again from disk.
+  restore: () => empty(),
   start: () => [{ kind: "watch" }],
   session: (command) => command.kind === "watch",
   view: pages.view,
@@ -1037,7 +1039,6 @@ export default baba<Model, Event, Command>({
         model: {
           ...model,
           boards: message.boards,
-          seen: true,
           customViews: message.customViews,
           compiled: message.compiled,
           broken: message.broken,

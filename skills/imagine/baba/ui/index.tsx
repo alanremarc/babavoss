@@ -1,4 +1,4 @@
-// Imagine's page: the home at / is the direction with the project's boards beneath it; a board's path opens its stage.
+// Imagine's page: the home at / is the board picker; a board's path opens its stage.
 // Moving between them is zooming in and out of one baba, so the two never share chrome.
 import { useTab } from "babavoss/ui"
 import Home from "./home.tsx"

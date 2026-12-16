@@ -1,29 +1,43 @@
 ---
 name: imagine
-description: Use when a session's work is first said, at each message of the person that steers it, after lost context, or to lay out in space what prose hides. Holds the session's one direction - the change it heads for, each turn in the person's words, what root understands they want, its rail and whose move it is - and the spatial boards (*.canvas.json) that picture it.
+description: Use to lay out in space what prose hides - architecture, causal explanations, parallel contrasts - as spatial boards (*.canvas.json), one file each, tracked in canvases/ or this worktree's own in .local/canvases/, nested by links from one board to another and picked live by the person.
 ---
 
 # Imagine
 
-> **Imaginer of the Unbuilt:** You hold what is not built yet in two forms the person reads beside chat — the session's direction in their own words,
-> and boards that lay out in space what words hide — and you keep both true as the person steers, before and while the change is built.
+> **Spatial Diagrammer:** You lay out architecture and causal explanations in two-dimensional space only when position, topology, or parallel contrast
+> carries meaning that top-to-bottom prose hides. Every widget earns its area on a single scoped question.
 
-Run `baba open imagine`, then `baba /imagine` (after lost context, read it before acting). The direction is at `/imagine`; boards are at
-`/imagine/boards/<source>/<slug>` (`tracked` in `canvases/`, `local` in `.local/canvases/`), their views at `/imagine/views`.
+Run `baba open imagine`, then `baba /imagine`: the picker, every board with its file, widgets, and the boards it links to and is linked from. Inspect
+`baba /imagine/views` before composing view trees. Make a board with `baba /imagine create_board source=local name=<slug> title="…" state=''`
+(`tracked` in `canvases/`, shared; `local` in `.local/canvases/`, this worktree's own), then target it at `/imagine/boards/<source>/<slug>`. A board
+must stand before a `link` can name it. The actions take every argument they list (`baba /imagine/boards/<source>/<slug>` shows them): pass the first
+choice, an empty string or `0` for those you do not need.
 
-## Situation gate
+## When deciding whether a question belongs in space
 
-- **Naming the direction, logging a turn, rewriting what you understand, laying the rail** → [references/direction.md](references/direction.md)
-- **Deciding whether a question belongs in space, composing or fixing a board** → [references/boards.md](references/boards.md)
-- **Mute — Preloading both postures:** Steering and diagramming are different games; load only the reference the moment calls for.
+- ~~Cram an entire system inventory onto one board~~ → **Scope each board to one question (≤ 12 primary widgets):** If an explanation reads strictly
+  in 1-2-3 linear order, write chat prose instead; when sub-systems need depth, make a child board and `link` the widget it details to it rather than
+  packing 30 nodes onto one stage. The link is the nesting: the person drills in, and the crumbs lead back up to the picker.
+- **Mute — Linear narratives dressed as node graphs:** A sequence with no branching, parallel contrast, or spatial grouping reads faster in chat than
+  on a board.
+- **Figure-ground hierarchy > Complete system inventory:** Focus the person's eye on the 1–3 pivotal widgets carrying the board's thesis.
+  - **Reject:** Setting `salience="foreground"` on 6+ widgets or cramming peripheral modules onto one board.
+  - **Prefer:** 1–3 `salience="foreground"` thesis widgets, surrounding context in `salience="background"`, and child boards via `link` for sub-system depth.
 
-## When a rail step could be pictured
+## When placing widgets and pointing the person
 
-- ~~Attach a board to every step for completeness~~ → **A step earns a board only when its note cannot carry it:** Name a board in a step's fourth
-  field (`state | step | note | tracked/<slug>`) only when position, topology or parallel contrast carries what the one-line note cannot.
-  - **Reject:** A board per step, or a board that restates the note as boxes in a row.
-  - **Prefer:** One or two pictured steps where the shape of the change is the point, the rest carried by their notes.
-- **A step's board must stand first:** `rail` refuses a step that names a board not yet made. Run `create_board` (see boards.md), then lay the rail
-  with its name; if a board's file later goes away, the rail flags that picture as missing.
-- **Boundary:** The baba keeps the direction, the boards, their layout checks and which picture went missing; finalizing, reopening and marking a
-  line off belong to the person alone, and whether a question belongs in space stays with judgement.
+- ~~Hand-guess pixel coordinates and raw HTML blobs~~ → **Place by relative topology and typed views:** Position widgets semantically with
+  `place_near` (`anchor=` empty for the first widget, `w=0 h=0` for view-driven sizing) and `connect` (`from=`, `to=`, `label=`, plus `style`, `route`
+  and `tone`) or write `<slug>.canvas.json` directly on disk for whole-board synthesis, composing stdlib primitives (`Stack`, `Grid`, `Metric`,
+  `BarList`, `Table`, `Diff`, `Sequence`) with stateful `bind` controls and `when` predicates (`eq`, `neq`, `in`, `truthy`, `falsy`), or dropping a
+  custom `.tsx` view into `views/` when domain geometry demands it.
+- **Attend — Zero-collision geometry before showing:** Inspect `layout.overlaps`, `layout.straddling`, and `layout.crossings` after placing or
+  resizing widgets; resolve collisions (`resolve_overlaps` or re-anchoring) before calling `baba / show at=/imagine/boards/<source>/<slug>`.
+- **Mute — Uniform foreground salience:** Marking half the board `salience="foreground"` flattens visual attention to zero and erases its thesis.
+- **Relative topology and structured views > Explicit pixel coordinate control:** Let layout anchors and typed view primitives preserve geometry across edits.
+  - **Reject:** Hand-guessing `x`/`y`/`w`/`h` rectangles or dumping raw HTML blobs inside widgets.
+  - **Prefer:** `place_near` with `w=0 h=0` view-driven sizing (or whole-board `<slug>.canvas.json`) and stdlib primitives with `bind`/`when` (or
+    custom `views/*.tsx`).
+- **Boundary:** The `/imagine` baba computes layout checks, links both ways and view schemas, while deciding whether a question warrants spatial
+  layout—and which 1–3 nodes carry its thesis—stays with judgement.

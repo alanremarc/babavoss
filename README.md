@@ -39,7 +39,7 @@ baba skill
 
 Optional skills you can ask your agent to add on demand:
 - **`explorer`** — the project's tree, what changed in it, and a journal of what was learned about it that says by itself when it no longer holds.
-- **`imagine`** — where the session heads, in your own words, and spatial boards that picture it.
+- **`imagine`** — spatial boards that lay out in space what prose hides, nested by links.
 - **`review`** — a change read through several perspectives, each reviewer recording its own findings, scored by arithmetic nobody writes.
 - **`verification`** — use cases walked live, step by step, with what was actually seen.
 

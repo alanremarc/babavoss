@@ -1,5 +1,6 @@
 // Unit and behavioral stories for imagine's boards (canvas v2 documents): declarative ViewNode tree & state-to-props resolution,
-// custom TSX view compilation, spatial geometry/inference/diagnostics, disk persistence, and agent CLI handles.
+// custom TSX view compilation, spatial geometry/inference/diagnostics, disk persistence, the picker at / with links both ways,
+// and agent CLI handles.
 import { describe, expect, test } from "bun:test"
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
@@ -325,8 +326,63 @@ describe("board stories", () => {
   })
 })
 
-describe("board links and rail steps name boards that stand", () => {
-  test("a link with the retired /canvas/ prefix still reaches its board, and a rail step cannot name a board not yet made", async () => {
+describe("the picker and board links", () => {
+  test("/ lists every board, tracked, local and in a subfolder (which opens), with file, widgets and links both ways; no direction", async () => {
+    const s = story(imagine)
+    const board = (title: string, links: string[] = []) => ({
+      version: 2 as const,
+      title,
+      grid: 20,
+      widgets: links.map((link, i) => widget({ id: `door-${i}`, x: i * 300, y: 0, w: 260, h: 140, link })),
+      edges: [],
+    })
+
+    await s.world.send({
+      kind: "files",
+      boards: [
+        { source: "tracked", name: "system", board: board("System", ["/boards/tracked/deep/part", "/boards/local/draft"]) },
+        { source: "tracked", name: "deep/part", board: board("Part") },
+        { source: "local", name: "draft", board: board("Draft", ["/imagine/boards/tracked/deep/part"]) },
+      ],
+      customViews: [],
+      compiled: {},
+    })
+
+    expect(s.agent.sees("/")).toMatchObject({
+      boards: [
+        {
+          at: "/boards/tracked/system",
+          source: "tracked",
+          file: "canvases/system.canvas.json",
+          widgets: 2,
+          links: ["/boards/tracked/deep/part", "/boards/local/draft"],
+          linkedFrom: [],
+        },
+        {
+          at: "/boards/tracked/deep/part",
+          source: "tracked",
+          file: "canvases/deep/part.canvas.json",
+          widgets: 0,
+          links: [],
+          linkedFrom: ["/boards/tracked/system", "/boards/local/draft"],
+        },
+        {
+          at: "/boards/local/draft",
+          source: "local",
+          file: ".local/canvases/draft.canvas.json",
+          widgets: 1,
+          links: ["/boards/tracked/deep/part"],
+          linkedFrom: ["/boards/tracked/system"],
+        },
+      ],
+    })
+    expect(s.agent.sees("/boards/tracked/deep/part")).toMatchObject({ title: "Part", file: "canvases/deep/part.canvas.json" })
+    expect(await s.agent.call("/boards/tracked/deep/part", "set_grid", { grid: 40 })).toMatchObject({ outcome: "written" })
+    expect(s.agent.offered("/")).toEqual(["create_board"])
+    expect(await s.agent.call("/", "turn", { said: "go", so: "so: go" })).toMatchObject({ outcome: "refused" })
+  })
+
+  test("a link with the retired /canvas/ prefix still reaches its board", async () => {
     const s = story(imagine)
 
     await s.world.send({ kind: "files", boards: [], customViews: [], compiled: {} })
@@ -353,10 +409,9 @@ describe("board links and rail steps name boards that stand", () => {
     })
 
     expect(placed).toMatchObject({ outcome: "written" })
-
-    const refused = await s.agent.call("/", "rail", { steps: "now | build | a step | local/not-yet" })
-
-    expect(JSON.stringify(refused)).toContain("create it first")
+    expect(s.agent.sees("/")).toMatchObject({
+      boards: [{ name: "from", links: ["/boards/local/target"] }, { name: "target", linkedFrom: ["/boards/local/from"] }],
+    })
   })
 })
 

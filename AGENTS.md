@@ -25,7 +25,7 @@ Root, the agent the person talks to, leads: it acts for the person by its own ju
 
 This repository's own work runs on four of its skills. Each skill's `SKILL.md` teaches its judgement; what is this repository's own is here.
 
-- **Imagine** holds the session's direction and the boards that picture it (`*.canvas.json`). Put shared boards in `canvases/` and worktree-only boards in `.local/canvases/`.
+- **Imagine** holds the boards (`*.canvas.json`) that lay out in space what prose hides. Put shared boards in `canvases/` and worktree-only boards in `.local/canvases/`.
 - **Explorer** holds what was learned about the tree, and the strokes a change is planned in.
 - **Review** judges a change before a pull request. Root starts it and hands each perspective's path, `/review/N/perspectives/NAME`, to a coroutine of its own, which records its findings and signs there itself. Root writes no finding for another and says the score as the baba computes it.
 - **Verification** walks use cases: shared ones in `verification/`, a worktree's own in `.local/verification/`. Every live step runs in a throwaway home.

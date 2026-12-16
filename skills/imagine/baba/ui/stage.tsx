@@ -1,5 +1,5 @@
 // Imagine's stage (`frame/canvas`): one board, full-bleed, as a tactile studio-wall pinboard with a top-left Board Picker
-// (plus a crumb back to the home, nested breadcrumbs and a contextual selection pill) and a bottom-center spatial toolbar.
+// (plus a crumb back to the picker, nested breadcrumbs and a contextual selection pill) and a bottom-center spatial toolbar.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import {
   CheckIcon,
