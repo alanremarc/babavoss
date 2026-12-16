@@ -131,6 +131,14 @@ test("an agent with a baba's address reads and acts on it from anywhere, and the
     expect(abroad.status).toBe(2)
     expect(abroad.err).toContain("not a session's address")
 
+    // So does a path that names a host of its own after a session's address.
+    for (const path of ["//example.com/note", "/\\example.com/note"]) {
+      const away = by([origin, path, "write", "text=hello"])
+
+      expect(away.status).toBe(2)
+      expect(away.err).toContain("not a path of the session")
+    }
+
     // A session's name given as its id is refused with the id, and starts no session.
     const name = /^agent: (.+)$/m.exec(opened.out)![1]!.toLowerCase().replace(" ", "-")
     const named = baba(["--session", name, "/"])

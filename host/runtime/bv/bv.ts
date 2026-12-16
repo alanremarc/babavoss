@@ -341,7 +341,13 @@ export async function address(argv: string[]): Promise<number> {
     if (url.protocol !== "http:" || !["127.0.0.1", "localhost", "[::1]"].includes(url.hostname)) {
       throw new SyntaxError(`not a session's address: ${given} (a session answers at http://127.0.0.1:PORT)`)
     }
-    if (rest[0]?.startsWith("/")) url = new URL(rest.shift()!, url.origin)
+    if (rest[0]?.startsWith("/")) {
+      const at = new URL(rest.shift()!, url.origin)
+
+      // A path that names a host of its own (`//host/x`, `/\\host/x`) would carry the call there.
+      if (at.origin !== url.origin) throw new SyntaxError(`not a path of the session at ${url.origin}: ${at.href}`)
+      url = at
+    }
 
     const [handle, ...values] = rest
     const response = await fetch(url, {
