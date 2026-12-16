@@ -5,8 +5,10 @@ import { join } from "node:path"
 import { afterEach, expect, it } from "bun:test"
 import { defineRoot } from "../../../host/runtime/root.ts"
 import { startRuntime } from "../../../host/runtime/runtime.ts"
+import { textSession } from "../../../host/runtime/text.ts"
 import { ACTOR_HEADER, endpointFile, SERVICE_HEADER, type Endpoint } from "../../../host/runtime/service.ts"
 import { readJsonFile } from "../../../host/runtime/state/json-file.ts"
+import { BABA_ACTOR, type Running } from "../../../core/baba/run.ts"
 import { handle } from "../../../core/baba/view.ts"
 import { poll } from "../../support/poll.ts"
 
@@ -214,4 +216,21 @@ it("8: attributes changes by person and baba commands", async () => {
 
   expect(pulled).toContain("changed by the person and the baba:")
   expect(pulled).toContain("n: 0 → 4")
+})
+
+it("9: names a change a tab's baba made by itself as the baba's, and another agent's as another agent's", () => {
+  const dir = mkdtempSync(join(tmpdir(), "text-session-"))
+
+  dirs.push(dir)
+
+  // Only what the session reads of a running baba: `/` and the route the agent read, never changing.
+  const running = { read: (path: string) => (path === "/" ? {} : { mode: "dark" }), version: () => 0, cause: () => undefined, subscribe: () => () => {} }
+  const text = textSession(running as unknown as Running<unknown>, dir, "agent:S", "baba")
+
+  text.seenRoute("/baba/settings", { mode: "dark" })
+  text.seenRoute("/review/1", { mode: "dark" })
+  // The settings file edited by hand: the baba heard it, and no call made the change.
+  text.markExternalChange("/baba", BABA_ACTOR)
+  text.markExternalChange("/review", "agent:T")
+  expect(text.nameRoutes()).toEqual(["/baba/settings changed by the baba: read it", "/review/1 changed by another agent: read it"])
 })

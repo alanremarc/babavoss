@@ -19,7 +19,7 @@ import {
   type InspectorStatus,
 } from "babavoss/ui"
 import { useConventions, useHandle, useLive, useTab } from "babavoss/ui"
-import type { SalienceRootView, SkillDetailView } from "../src/baba.ts"
+import type { SkillsView, SkillDetailView } from "../src/baba.ts"
 import {
   docOf,
   flaggedOf,
@@ -41,6 +41,7 @@ import {
 import { FramingLevel } from "./framing.tsx"
 import { Ladder, type Step } from "./ladder.tsx"
 import { CameFromContext, Places, Run } from "./parts.tsx"
+import { skillsPref } from "./prefs.ts"
 import { PrimitiveLevel } from "./primitive.tsx"
 import { RethinkLevel } from "./rethink.tsx"
 import { SettingsPage } from "./settings.tsx"
@@ -52,7 +53,6 @@ import { WorkspaceLevel } from "./workspace.tsx"
 type SkillZoomed = Exclude<Zoom, { kind: "workspace" }>
 type Facts = Record<string, string | number>
 
-const DIM_PREF = "salience.dimMechanics"
 const ROOT_STEP: Step = { level: 1, route: "/skills", label: "Skills" }
 const NOWHERE: ReadonlySet<string> = new Set()
 const KIND_TITLE = { attend: "Attend cue", mute: "Mute cue", leap: "Leap", taste: "Taste axis" } as const
@@ -116,7 +116,7 @@ function Stage({
 }) {
   const { address, route, navigate, call } = useTab()
   const { motion } = useConventions()
-  const [dim, setDim] = usePref<boolean>(DIM_PREF, true)
+  const [dim, setDim] = usePref<boolean>(skillsPref("dimMechanics"), true)
   const [stage, setStage] = useState<HTMLDivElement | null>(null)
   const crumbs = steps.slice(0, -1)
   const up = crumbs[crumbs.length - 1]?.route
@@ -168,8 +168,8 @@ function Stage({
 
   useInspector(
     {
-      id: "salience-lens",
-      name: "Salience Lens",
+      id: "microscope",
+      name: "Microscope",
       slot: "frame/sheet",
       ...(status ? { status } : {}),
       summary: `Level ${level} of ${LEVEL_NAMES.length} · ${LEVEL_NAMES[level - 1]} · ${route}`,
@@ -236,7 +236,7 @@ const Gone = ({ what }: { what: string }) => (
 )
 
 function WorkspaceZoom({ previous, remembered }: { previous?: string; remembered: readonly Zoom[] }) {
-  const { view: root, error } = useLive<SalienceRootView>("/skills")
+  const { view: root, error } = useLive<SkillsView>("/skills")
   const scan = useHandle("scan", { path: "/skills" })
   const cameFrom = useMemo(() => {
     const before = previous === undefined ? undefined : parseZoom(previous)
@@ -405,7 +405,7 @@ function SkillZoom({
   remembered: readonly Zoom[]
   onTrail: (trail: Zoom[]) => void
 }) {
-  const [dim] = usePref<boolean>(DIM_PREF, true)
+  const [dim] = usePref<boolean>(skillsPref("dimMechanics"), true)
   const { view, error } = useLive<SkillDetailView>(paths.skill(zoom.slug))
   const skill = view?.slug === zoom.slug && !error ? view : undefined
   const cameFrom = useMemo(() => {
@@ -517,7 +517,7 @@ function SkillZoom({
   )
 }
 
-export default function SaliencePage() {
+export default function BabavossPage() {
   const { route } = useTab()
   const previous = usePrevious(route)
   const memoryRef = useRef<Zoom[]>([])

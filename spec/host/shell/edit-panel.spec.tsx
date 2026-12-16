@@ -2,7 +2,7 @@
 // Screen is what is open now (the X-Ray, the inspectors, the handles offered here, Live Facts).
 import { describe, expect, it } from "bun:test"
 import { renderToString } from "react-dom/server"
-import type { BabaReport } from "../../../host/shell/src/checks.ts"
+import type { BabaReport } from "../../../host/shell/src/tests.ts"
 import { OverviewInspector, ScreenInspector } from "../../../host/shell/ui/edit/inspector-panel.tsx"
 import { TooltipProvider } from "../../../ui/kit/components/tooltip.tsx"
 

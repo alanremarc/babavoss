@@ -2,12 +2,12 @@
 // (macOS & Linux), verifies its 1-line stdout JSON handshake and `/_/health` token (`IFF` valid), streams its SSE
 // changes/notices, reverse-proxies `/_s/<name>/*` on the shell's single port, detects crashes with captured stderr,
 // supports 1-click restarts, and tears down cleanly via stdin EOF + PGID SIGTERM -> grace -> SIGKILL.
-import { chmodSync, existsSync, mkdirSync, readFileSync } from "node:fs"
+import { chmodSync, existsSync, mkdirSync, readFileSync, realpathSync, rmSync, symlinkSync } from "node:fs"
 import type { IncomingMessage, ServerResponse } from "node:http"
 import { dirname, join, resolve } from "node:path"
 import { spawn, type ChildProcess } from "node:child_process"
 import { setTimeout as sleep } from "node:timers/promises"
-import type { ResolvedBaba } from "./manifest.ts"
+import { PACKAGE_SKILL, SKILL_BABA_SUBDIR, type ResolvedBaba } from "./manifest.ts"
 import { BodyTooLargeError, readBody } from "../../core/baba/http.ts"
 import type { DeclaredAction } from "../../core/baba/authoring.ts"
 import type { Cause, Noticed } from "../../core/baba/run.ts"
@@ -157,13 +157,51 @@ const isWorkspaceRoot = (dir: string): boolean => {
   }
 }
 
+/** A package's own path, past any link to it: a skill linked into a project resolves from where its files are. */
+const realOf = (dir: string): string => {
+  try {
+    return realpathSync(dir)
+  } catch {
+    return resolve(dir)
+  }
+}
+
 const hasInstalledPackage = (fromDir: string, pkgName: string): boolean => {
-  const resolved = resolve(fromDir)
+  const resolved = realOf(fromDir)
 
   if (existsSync(join(resolved, "node_modules", pkgName))) return true
   for (let cursor = dirname(resolved); ; cursor = dirname(cursor)) {
     if (isWorkspaceRoot(cursor) && existsSync(join(cursor, "node_modules", pkgName))) return true
     if (cursor === dirname(cursor)) return false
+  }
+}
+
+/** This package, whose SDK its own bundled baba, the root skill's, runs on. */
+const PACKAGE_ROOT = join(import.meta.dir, "../..")
+const OWN_BABA = join(PACKAGE_SKILL, SKILL_BABA_SUBDIR)
+
+/**
+ * Links this package's SDK and its runtime peers into its own bundled baba's `node_modules`, so it runs at once, offline.
+ * An installed package has no node_modules/babavoss of its own to resolve its SDK from; a checkout links itself there.
+ */
+const linkSdk = (babaDir: string) => {
+  if (realOf(babaDir) !== realOf(OWN_BABA) || [babaDir, PACKAGE_ROOT].some((dir) => existsSync(join(dir, "node_modules", "babavoss")))) return
+
+  const nodeModules = join(babaDir, "node_modules")
+
+  try {
+    mkdirSync(nodeModules, { recursive: true })
+    rmSync(join(nodeModules, "babavoss"), { recursive: true, force: true })
+    symlinkSync(PACKAGE_ROOT, join(nodeModules, "babavoss"))
+  } catch {}
+  for (const pkg of ["lucide-react", "react", "react-dom"]) {
+    const target = [join(PACKAGE_ROOT, "node_modules", pkg), join(PACKAGE_ROOT, "..", pkg)].find((p) => existsSync(p))
+
+    if (!target) continue
+    try {
+      rmSync(join(nodeModules, pkg), { recursive: true, force: true })
+      symlinkSync(target, join(nodeModules, pkg))
+    } catch {}
   }
 }
 
@@ -391,6 +429,7 @@ export function createSupervisor(options: SupervisorOptions) {
     entry.stderr = ""
     entry.stopping = false
     setStatus(entry, { state: "starting" })
+    linkSdk(entry.spec.dir)
 
     const installed = await ensureDependencies(entry.spec.dir, log)
 

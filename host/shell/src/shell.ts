@@ -6,7 +6,7 @@
 // open_path, close, show and arrange at /.
 import { action, isPerson, revealed, baba, view, who, type AnyBaba, type Call, type Json, type Notice, type Baba, type Update, type View } from "../../../core/index.ts"
 import { offers, type Offer, type Offered } from "../../runtime/present/present.ts"
-import { OWN_SKILL } from "../../runtime/manifest.ts"
+import { inPlace, OWN_SKILL, PLACES } from "../../runtime/places.ts"
 
 export type Tab = { n: number; surface: string; model: unknown; broken?: string; opened?: number; by?: string }
 export type Closed = { n: number; surface: string; by: "person" | "agent"; title?: string; opened?: number; closed?: number }
@@ -48,15 +48,6 @@ const KEPT_PATHS = 32
 
 const NAMED = /^\/([a-z][a-z0-9-]*)(\/.*)?$/
 const rest = (tail: string | undefined) => (tail && tail !== "/" ? tail.replace(/\/$/, "") : "/")
-
-/** The root's own places: routes of the root skill's baba, which stand at the same paths of the root. */
-export const PLACES = [
-  { at: "/skills", title: "Skills" },
-  { at: "/settings", title: "Settings" },
-] as const
-
-/** Whether a path is in one of the root's own places. */
-export const inPlace = (path: string) => PLACES.some((place) => path === place.at || path.startsWith(`${place.at}/`))
 
 /**
  * The tab a path names by its baba's name, and the path within it; a path in the root's own places names the root

@@ -1,7 +1,6 @@
 // The rows one file's diff is drawn as, pure: a hunk's head, or the lines it skipped once opened; the tokens that differ
 // between a removed line and its added twin; a highlighted line with those tokens marked; and each row's height once a
-// long line wraps under itself, so the page can draw only what is on screen. And a file's path at a line, as a
-// review's link to a finding names it.
+// long line wraps under itself, so the page can draw only what is on screen.
 import type { Line } from "../src/git.ts"
 
 /** A row of the diff: a line kept, added or removed (a skipped line shown is one kept), or a hunk's head with how many lines it skips. */
@@ -170,13 +169,3 @@ export const marked = (html: string, ranges: [number, number][]) => {
 
 /** How many screen lines a text takes at `cols` characters a line, its tabs as `tab` each. */
 export const wrapped = (text: string, cols: number, tab = 2) => Math.max(1, Math.ceil((text.length + (text.split("\t").length - 1) * (tab - 1)) / Math.max(1, cols)))
-
-/**
- * A file's path with a line after it, as a review's link to a finding names it (`docs/DESIGN.md:22`); line 0 where none
- * is said. `baba` sends the colon encoded (`%3A`), and the route keeps it so.
- */
-export const atLine = (path: string) => {
-  const found = /^(.+)(?::|%3A)(\d+)$/i.exec(path)
-
-  return found ? { path: found[1]!, line: Number(found[2]) } : { path, line: 0 }
-}

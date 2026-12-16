@@ -10,33 +10,13 @@ import { settingsAt } from "../host/runtime/provision.ts"
 import { writeJsonFile } from "../host/runtime/state/json-file.ts"
 import { settingsOf, type Settings } from "../ui/conventions.ts"
 
-export {
-  choiceOf,
-  DEFAULTS,
-  isChoice,
-  isMode,
-  MODES,
-  nameOf,
-  numbersOf,
-  PREFERENCE_NAMES,
-  PREFERENCES,
-  settingsOf,
-  type Appearance,
-  type Choice,
-  type Preference,
-  type Preferences,
-  type Settings,
-} from "../ui/conventions.ts"
-export { PRESETS, type PresetId, type Theme } from "../ui/kit/theme.ts"
-export { VERSION } from "../host/runtime/update.ts"
-
 export type Env = Readonly<Record<string, string | undefined>>
 
 /** The person's settings file. */
 export const settingsFile = (env: Env = process.env): string => env.BABAVOSS_SETTINGS || settingsAt()
 
 /** What the file holds as it is, or nothing where there is no file or it is not a JSON object. */
-export function kept(file: string): Record<string, unknown> | undefined {
+function kept(file: string): Record<string, unknown> | undefined {
   try {
     const value: unknown = JSON.parse(readFileSync(file, "utf8"))
 
@@ -58,22 +38,17 @@ export function writeSettings(file: string, settings: Settings, { durable = true
 const GATHER_MS = 30
 
 /**
- * Tells `changed` the settings each time the file says other ones than it last did, by whoever writes it: a page, an agent,
- * another session, a hand. Watches the file's folder, since a whole write renames a new file in. Returns the stop.
+ * Tells `changed` the settings the file says after each burst of writes to it, by whoever writes it: a page, an agent,
+ * another session, a hand. It tells them whether or not they differ from what it read before, since only the one told
+ * knows what it holds: a hand edit back to what the file said before its own write is a change to it. Watches the file's
+ * folder, since a whole write renames a new file in. Returns the stop.
  */
 export function watchSettings(file: string, changed: (settings: Settings) => void): () => void {
-  let last = JSON.stringify(readSettings(file))
   let timer: ReturnType<typeof setTimeout> | undefined
   let watcher: FSWatcher | undefined
   const tell = () => {
     timer = undefined
-
-    const now = readSettings(file)
-    const text = JSON.stringify(now)
-
-    if (text === last) return
-    last = text
-    changed(now)
+    changed(readSettings(file))
   }
 
   try {

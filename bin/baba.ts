@@ -7,6 +7,7 @@ import { cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, rea
 import { homedir, tmpdir } from "node:os"
 import { basename, dirname, join, relative, resolve } from "node:path"
 import { BABA_GUIDE, address, bv, isAddress, resolveSessionId } from "../host/runtime/bv/bv.ts"
+import { OWN_SKILL } from "../host/runtime/places.ts"
 import { NAME, RESERVED } from "../host/runtime/provision.ts"
 import { saidName } from "../core/session.ts"
 import { sessionName } from "../host/runtime/state/names.ts"
@@ -24,9 +25,7 @@ const refuse = (message: string): never => {
 const PACKAGE_ROOT = join(import.meta.dir, "..")
 const ROOT = join(PACKAGE_ROOT, "host/shell/scripts/open.ts")
 const FRONT = join(PACKAGE_ROOT, "host/shell/scripts/front.ts")
-const BUNDLED_SKILL = join(PACKAGE_ROOT, "skill")
 const manifest = () => import("../host/runtime/manifest.ts")
-const SKILL_NAME = "babavoss"
 const BY_HAND = "by-hand"
 
 const isExplicitPath = (raw: string): boolean =>
@@ -139,24 +138,26 @@ async function installBundledSkill(args: string[]) {
     else if (arg === "--claude") wantClaude = true
     else refuse(`unknown option for baba skill: ${arg}\nusage: baba skill [--project] [--claude]`)
   }
-  if (!existsSync(join(BUNDLED_SKILL, "SKILL.md"))) {
-    throw new Error(`the root skill, babavoss, not found at ${BUNDLED_SKILL}`)
+
+  const { findProject, PACKAGE_SKILL } = await manifest()
+
+  if (!existsSync(join(PACKAGE_SKILL, "SKILL.md"))) {
+    throw new Error(`the root skill, babavoss, not found at ${PACKAGE_SKILL}`)
   }
 
-  const { findProject } = await manifest()
   const baseRoot = isProject ? findProject(process.cwd()).root : homedir()
   const agentsSkills = join(baseRoot, ".agents", "skills")
   const claudeRoot = join(baseRoot, ".claude")
   const claudeSkills = join(claudeRoot, "skills")
-  const babaDest = join(agentsSkills, SKILL_NAME)
+  const babaDest = join(agentsSkills, OWN_SKILL)
   const removed = [...removeFormer(claudeSkills), ...removeFormer(agentsSkills)]
 
   // The skill's text only: its baba is the host's own, served from this package, so a copy would only grow stale.
-  copySkillDir(BUNDLED_SKILL, babaDest, ["baba"])
+  copySkillDir(PACKAGE_SKILL, babaDest, ["baba"])
 
   const installed = [babaDest]
 
-  if (wantClaude || existsSync(claudeRoot)) installed.push(linkOrCopy(babaDest, claudeSkills, SKILL_NAME))
+  if (wantClaude || existsSync(claudeRoot)) installed.push(linkOrCopy(babaDest, claudeSkills, OWN_SKILL))
 
   console.log(`installed the root skill, babavoss:\n${installed.map((p) => `  ${p}`).join("\n")}`)
   if (removed.length) console.log(`removed former skills:\n${removed.map((p) => `  ${p}`).join("\n")}`)
@@ -363,7 +364,8 @@ try {
     const [target] = args
 
     if (!target || args.length > 1) throw new Refusal("usage: baba open <name-or-path> [--session ID]")
-    if (target === SKILL_NAME) throw new Refusal(`${SKILL_NAME} is the shell itself, opened by no one: its places are baba /skills and baba /settings`)
+    // The door would refuse it too, but only as an open not offered: this says why.
+    if (target === OWN_SKILL) throw new Refusal(`${OWN_SKILL} is the shell itself, opened by no one: its places are baba /skills and baba /settings`)
 
     const activeSession = resolveStartSession(explicitSession)
     const sessionFlags = ["--session", activeSession]

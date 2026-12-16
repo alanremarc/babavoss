@@ -6,10 +6,11 @@
 import type { IncomingMessage, ServerResponse } from "node:http"
 import { BABA_ACTOR, revealed, baba, type Answer, type AnyBaba, type Args, type View } from "../../../core/index.ts"
 import { settingsFile, watchSettings } from "../../../core/settings.ts"
-import { loadProject, OWN_SKILL, type ResolvedBaba } from "../../runtime/manifest.ts"
+import { loadProject, type ResolvedBaba } from "../../runtime/manifest.ts"
+import { OWN_SKILL } from "../../runtime/places.ts"
 import type { DoorProxy } from "../../runtime/door.ts"
-import { createSupervisor, type SupervisorEvent } from "../../runtime/supervisor.ts"
-import { runBabaChecks, type BabaReport } from "./checks.ts"
+import { createSupervisor, type Supervisor, type SupervisorEvent, type SupervisorOptions } from "../../runtime/supervisor.ts"
+import { runBabaTests, type BabaReport } from "./tests.ts"
 import { runHealth } from "./health.ts"
 import { withSettings } from "./hosting.ts"
 import { addressed, addressOf, whole } from "./shell.ts"
@@ -66,6 +67,8 @@ export type ExternalBridgeOptions = {
   dev?: boolean
   prefsFile?: string
   log?: (line: string) => void
+  /** What runs the babas' processes: the supervisor, or a spec's stand-in for one. */
+  supervise?: (options: SupervisorOptions) => Supervisor
 }
 
 export function createExternalBridge(options: ExternalBridgeOptions): {
@@ -92,7 +95,7 @@ export function createExternalBridge(options: ExternalBridgeOptions): {
   const lastBumpedVersion = new Map<string, number>()
   const pushers = new Map<string, Set<(event: { kind: "sync"; quiet?: true }) => void>>()
   const emitters = new Set<(event: string, data: unknown) => void>()
-  const checksCache = new Map<string, BabaReport>()
+  const reports = new Map<string, BabaReport>()
   let lastSyncedBaba: string | undefined
   let changedCode: string | undefined
 
@@ -212,7 +215,8 @@ export function createExternalBridge(options: ExternalBridgeOptions): {
         const rootChanged = nextRoot !== undefined && JSON.stringify(prevRoot) !== JSON.stringify(nextRoot)
 
         if (shouldBump && !alreadyBumped && !rootChanged) {
-          emitAll("gen-bump", { name: event.name, actor: event.cause?.actor ?? BABA_ACTOR, syncPending: false })
+          // A change no call made is the baba's own, whoever started the command that made it.
+          emitAll("gen-bump", { name: event.name, actor: event.cause?.call ? event.cause.actor : BABA_ACTOR, syncPending: false })
         }
         bumpTabs(event.name, !shouldBump)
       })
@@ -225,7 +229,7 @@ export function createExternalBridge(options: ExternalBridgeOptions): {
     refreshing.set(event.name, done)
   }
 
-  const supervisor = createSupervisor({
+  const supervisor = (options.supervise ?? createSupervisor)({
     babas: options.babas,
     stateDir: options.stateDir,
     ...(options.projectRoot && { projectRoot: options.projectRoot }),
@@ -348,10 +352,10 @@ export function createExternalBridge(options: ExternalBridgeOptions): {
         return true
       }
 
-      const checksMatch = /^\/_\/checks\/([a-z][a-z0-9-]*)$/.exec(path)
+      const reportAt = /^\/_\/checks\/([a-z][a-z0-9-]*)$/.exec(path)
 
-      if (checksMatch && (req.method === "GET" || req.method === "POST")) {
-        const name = checksMatch[1]!
+      if (reportAt && (req.method === "GET" || req.method === "POST")) {
+        const name = reportAt[1]!
         let dir = supervisor.spec(name)?.dir
 
         if (!dir && options.projectRoot) {
@@ -365,8 +369,8 @@ export function createExternalBridge(options: ExternalBridgeOptions): {
 
           return true
         }
-        if (req.method === "GET" && checksCache.has(name)) {
-          sendJson(res, 200, checksCache.get(name))
+        if (req.method === "GET" && reports.has(name)) {
+          sendJson(res, 200, reports.get(name))
 
           return true
         }
@@ -378,10 +382,10 @@ export function createExternalBridge(options: ExternalBridgeOptions): {
 
           return at.ok ? at.view : undefined
         }
-        const [tests, health] = await Promise.all([runBabaChecks(dir, name), runHealth(dir, readSkill)])
+        const [tests, health] = await Promise.all([runBabaTests(dir, name), runHealth(dir, readSkill)])
         const result = { tests, health }
 
-        checksCache.set(name, result)
+        reports.set(name, result)
         sendJson(res, 200, result)
 
         return true

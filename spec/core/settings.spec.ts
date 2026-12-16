@@ -3,8 +3,10 @@ import { afterEach, describe, expect, it } from "bun:test"
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { homedir, tmpdir } from "node:os"
 import { join } from "node:path"
+import { poll } from "../support/poll.ts"
 import { adoptHome } from "../../host/runtime/provision.ts"
-import { DEFAULTS, readSettings, settingsFile, writeSettings } from "../../core/settings.ts"
+import { readSettings, settingsFile, watchSettings, writeSettings } from "../../core/settings.ts"
+import { DEFAULTS } from "../../ui/conventions.ts"
 
 const dirs: string[] = []
 const fresh = () => {
@@ -67,5 +69,24 @@ describe("the settings file", () => {
     writeSettings(file, { ...DEFAULTS, preferences: { ...DEFAULTS.preferences, motion: "reduced" } })
     expect(JSON.parse(readFileSync(file, "utf8"))).toMatchObject({ later: { kept: true }, preferences: { motion: "reduced" } })
     expect(readSettings(file).preferences.motion).toBe("reduced")
+  })
+
+  it("is told after a burst of writes as it then reads, though that is what it read before the burst: only the one told knows what it holds", async () => {
+    const file = join(fresh(), "settings.json")
+    const dark = { ...DEFAULTS, appearance: { ...DEFAULTS.appearance, mode: "dark" as const } }
+    const told: string[] = []
+
+    writeSettings(file, DEFAULTS)
+
+    const stop = watchSettings(file, (settings) => told.push(settings.appearance.mode))
+
+    try {
+      // The baba writes dark, and a hand puts the file back as it was within the same gathered burst: the baba holds dark.
+      writeSettings(file, dark)
+      writeFileSync(file, JSON.stringify(DEFAULTS))
+      await poll(() => told.at(-1)).toBe(DEFAULTS.appearance.mode)
+    } finally {
+      stop()
+    }
   })
 })

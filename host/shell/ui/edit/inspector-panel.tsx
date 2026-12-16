@@ -8,7 +8,7 @@ import { cn } from "../../../../ui/kit/cn.ts"
 import { Button } from "../../../../ui/kit/components/button.tsx"
 import type { InspectorRect, InspectorSnapshot } from "../../../../ui/kit/inspector.ts"
 import { Sidebar } from "../../../../ui/kit/layouts/sidebar.tsx"
-import type { BabaReport } from "../../src/checks.ts"
+import type { BabaReport } from "../../src/tests.ts"
 import { HealthPanel, InspectorCard, TestsPanel } from "./edit-panels.tsx"
 import { LEVEL_STYLE, type LayoutNode, type OfferedHandle, type RouteEntry } from "./layout-xray.ts"
 
@@ -104,7 +104,7 @@ export function OverviewInspector({
       </Sidebar.Section>
 
       <Sidebar.Section title={tests && tests.total > 0 ? `Tests (${tests.passed}/${tests.total})` : "Tests"}>
-        <TestsPanel baba={baba} checks={tests} loading={loading} onRun={onRun} />
+        <TestsPanel baba={baba} tests={tests} loading={loading} onRun={onRun} />
       </Sidebar.Section>
     </div>
   )

@@ -4,28 +4,35 @@
 import { createContext, useContext, useState, type ReactNode } from "react"
 import { RotateCcwIcon, XIcon } from "lucide-react"
 import { Content, cn, Header } from "babavoss/ui"
-import { useTab } from "babavoss/ui"
+import { useLive, useTab } from "babavoss/ui"
 import type { GateKind, SourceAnchor } from "../src/baba.ts"
 import { paths, type Section } from "../src/zoom.ts"
 
-/** The root's two places, Skills at `/skills` and Settings at `/settings`: one switch, in the same spot on both headers. */
+/** One of the root's own places, as this baba's / names it. */
+export type Place = { at: string; title: string }
+
+/** The root's places, Skills and Settings, as this baba's / names them: one switch, in the same spot on both headers. */
 export function Places({ meta, note }: { meta?: ReactNode; note?: ReactNode }) {
+  const { view } = useLive<{ places?: Place[] }>("/")
+
+  return <PlaceSwitch places={view?.places ?? []} meta={meta} note={note} />
+}
+
+/** The switch between the places given, marking the one the tab stands in. */
+export function PlaceSwitch({ places, meta, note }: { places: readonly Place[]; meta?: ReactNode; note?: ReactNode }) {
   const { route, navigate } = useTab()
-  const at = route === "/settings" ? "/settings" : "/skills"
+  const here = places.find((place) => route === place.at || route.startsWith(`${place.at}/`)) ?? places[0]
 
   return (
     <>
       <Header.Segments
         label="Babavoss"
-        options={[
-          { id: "/skills", label: "Skills" },
-          { id: "/settings", label: "Settings" },
-        ]}
-        value={at}
-        set={(to) => to !== at && navigate(to)}
+        options={places.map((place) => ({ id: place.at, label: place.title }))}
+        value={here?.at ?? ""}
+        set={(to) => to !== here?.at && navigate(to)}
       />
       <Header.Title meta={meta} note={note}>
-        <span className="sr-only">{at === "/skills" ? "Skills" : "Settings"}</span>
+        <span className="sr-only">{here?.title}</span>
       </Header.Title>
     </>
   )

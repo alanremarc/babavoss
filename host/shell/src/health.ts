@@ -4,7 +4,7 @@
 // warning in its skill's text. Each is one line: passed, failed with the first reason (file:line where there is one),
 // or skipped with why, and its time.
 import { spawn } from "node:child_process"
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { existsSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join, relative, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
@@ -86,9 +86,11 @@ const tscOf = (babaDir: string): string | undefined => {
 
 /**
  * Its src/, ui/ and spec/ checked by a tsconfig made for the run in a temp dir: babavoss's entries resolve to this
- * package's, as the page bundler resolves them, and everything else as the baba resolves it.
+ * package's, as the page bundler resolves them, and everything else as the baba resolves it: from where its files are,
+ * past any link to it, as the supervisor runs it, so a skill linked into a project finds its checkout's packages.
  */
-async function types(babaDir: string): Promise<Found> {
+async function types(linked: string): Promise<Found> {
+  const babaDir = existsSync(linked) ? realpathSync(linked) : linked
   const include = ["src", "ui", "spec"].map((dir) => join(babaDir, dir)).filter(existsSync)
 
   if (!include.length) return { skipped: "no src/, ui/ or spec/" }

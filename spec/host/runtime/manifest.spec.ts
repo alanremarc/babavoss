@@ -1,12 +1,14 @@
 // Skill-native project discovery, standalone baba package resolution, ad-hoc path mounting, and remote refusal.
+import { Glob } from "bun"
 import { afterEach, expect, test } from "bun:test"
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import {
   discoverSkillBabas,
   findProject,
   loadProject,
+  PACKAGE_SKILL,
   parseServeCommand,
   resolveAdhocBaba,
   resolveBabaPackage,
@@ -148,6 +150,18 @@ test("the root skill's baba is in every project, always the package's own: an in
   rmSync(join(project, ".agents/skills/babavoss"), { recursive: true, force: true })
   symlinkSync(join(import.meta.dir, "../../../skill"), join(project, ".agents/skills/babavoss"))
   expect(found()).toEqual(packaged)
+})
+
+test("the root skill's folder is written once, in manifest.ts: the supervisor and the command read it from there", () => {
+  const checkout = join(import.meta.dir, "../../..")
+  // A path that names the package's skill folder: `"../../skill"`, `".../skill"`, or `join(..., "skill"`.
+  const named = /\/skill"|join\([^)]*,\s*"skill"/
+  const naming = [...new Glob("{host,bin,core}/**/*.{ts,tsx}").scanSync({ cwd: checkout })].filter((file) =>
+    named.test(readFileSync(join(checkout, file), "utf8")),
+  )
+
+  expect(naming).toEqual(["host/runtime/manifest.ts"])
+  expect(PACKAGE_SKILL).toBe(join(checkout, "skill"))
 })
 
 test("resolveAdhocBaba resolves either a skill directory or its baba/ folder directly", () => {

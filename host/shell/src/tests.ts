@@ -1,4 +1,4 @@
-// Baba Checks runner & JUnit XML scenario tree parser: runs a baba's fast specs (`*.spec.ts`, excluding
+// A baba's tests runner & JUnit XML scenario tree parser: runs a baba's fast specs (`*.spec.ts`, excluding
 // `*.whole.spec.ts`) via `bun test --reporter=junit`, parses nested `<testsuite>` / `<testcase>` trees into a clean
 // behavioral scenario tree, and builds a high-level narrative of the baba's intended behavior. Edit Mode shows it as
 // Tests, beside the baba's health (health.ts).
@@ -8,11 +8,11 @@ import { tmpdir } from "node:os"
 import { basename, join, relative } from "node:path"
 import type { HealthCheck } from "./health.ts"
 
-export type CheckStatus = "passed" | "failed" | "skipped"
+export type TestStatus = "passed" | "failed" | "skipped"
 
-export type CheckCase = {
+export type TestCase = {
   name: string
-  status: CheckStatus
+  status: TestStatus
   durationMs: number
   assertions: number
   file?: string
@@ -20,14 +20,14 @@ export type CheckCase = {
   failure?: string
 }
 
-export type CheckSuite = {
+export type TestSuite = {
   name: string
   file?: string
-  suites: CheckSuite[]
-  cases: CheckCase[]
+  suites: TestSuite[]
+  cases: TestCase[]
 }
 
-export type BabaChecks = {
+export type BabaTests = {
   baba: string
   status: "passed" | "failed" | "empty" | "error"
   ranAt: number
@@ -39,12 +39,12 @@ export type BabaChecks = {
   assertions: number
   specFiles: string[]
   narrative: string
-  suites: CheckSuite[]
+  suites: TestSuite[]
   error?: string
 }
 
 /** What `/_/checks/NAME` answers: the baba's fast specs, its tests, and its health beside them. */
-export type BabaReport = { tests: BabaChecks; health: HealthCheck[] }
+export type BabaReport = { tests: BabaTests; health: HealthCheck[] }
 
 const decodeXml = (raw: string): string =>
   raw
@@ -204,10 +204,10 @@ const prettySuiteName = (raw: string): string => {
     .join(" ")
 }
 
-function toCheckCase(node: XmlNode): CheckCase {
+function toTestCase(node: XmlNode): TestCase {
   const failureNode = node.children.find((c) => c.tag === "failure" || c.tag === "error")
   const skippedNode = node.children.find((c) => c.tag === "skipped")
-  const status: CheckStatus = failureNode ? "failed" : skippedNode ? "skipped" : "passed"
+  const status: TestStatus = failureNode ? "failed" : skippedNode ? "skipped" : "passed"
   const sec = Number(node.attrs.time ?? 0)
   const assertions = Number(node.attrs.assertions ?? 0)
   const line = node.attrs.line ? Number(node.attrs.line) : undefined
@@ -226,9 +226,9 @@ function toCheckCase(node: XmlNode): CheckCase {
   }
 }
 
-function toCheckSuite(node: XmlNode): CheckSuite {
-  const suites = node.children.filter((c) => c.tag === "testsuite").map(toCheckSuite)
-  const cases = node.children.filter((c) => c.tag === "testcase").map(toCheckCase)
+function toTestSuite(node: XmlNode): TestSuite {
+  const suites = node.children.filter((c) => c.tag === "testsuite").map(toTestSuite)
+  const cases = node.children.filter((c) => c.tag === "testcase").map(toTestCase)
 
   return {
     name: prettySuiteName(node.attrs.name || "Scenarios"),
@@ -239,8 +239,8 @@ function toCheckSuite(node: XmlNode): CheckSuite {
 }
 
 /** Unwraps single file-wrapper suites that only contain named `describe` child suites so the tree stays story-first. */
-function normalizeSuites(raw: CheckSuite[]): CheckSuite[] {
-  const out: CheckSuite[] = []
+function normalizeSuites(raw: TestSuite[]): TestSuite[] {
+  const out: TestSuite[] = []
 
   for (const suite of raw) {
     if (suite.cases.length === 0 && suite.suites.length > 0 && suite.file) {
@@ -253,14 +253,14 @@ function normalizeSuites(raw: CheckSuite[]): CheckSuite[] {
   return out
 }
 
-function countTree(suites: readonly CheckSuite[]): { total: number; passed: number; failed: number; skipped: number; assertions: number } {
+function countTree(suites: readonly TestSuite[]): { total: number; passed: number; failed: number; skipped: number; assertions: number } {
   let total = 0
   let passed = 0
   let failed = 0
   let skipped = 0
   let assertions = 0
 
-  const visit = (list: readonly CheckSuite[]) => {
+  const visit = (list: readonly TestSuite[]) => {
     for (const s of list) {
       for (const c of s.cases) {
         total++
@@ -279,10 +279,10 @@ function countTree(suites: readonly CheckSuite[]): { total: number; passed: numb
 }
 
 /** Synthesizes a high-level human narrative sentence summarizing the baba's verified behavior. */
-export function buildChecksNarrative(
+export function buildTestsNarrative(
   baba: string,
   counts: { total: number; passed: number; failed: number; skipped: number; assertions: number },
-  suites: readonly CheckSuite[]
+  suites: readonly TestSuite[]
 ): string {
   if (counts.total === 0) return `No fast behavioral specs found for ${baba} yet.`
 
@@ -293,17 +293,17 @@ export function buildChecksNarrative(
       : groups.length > 1
         ? ` across ${groups.slice(0, 3).join(", ")}${groups.length > 3 ? `, and ${groups.length - 3} more` : ""}`
         : ""
-  const checksWord = counts.assertions === 1 ? "assertion" : "assertions"
+  const assertionWord = counts.assertions === 1 ? "assertion" : "assertions"
   const storyWord = counts.total === 1 ? "scenario" : "scenarios"
 
   if (counts.failed > 0) {
-    return `${counts.failed} of ${counts.total} ${storyWord} failing (${counts.passed} passing, ${counts.assertions} ${checksWord})${coverage}.`
+    return `${counts.failed} of ${counts.total} ${storyWord} failing (${counts.passed} passing, ${counts.assertions} ${assertionWord})${coverage}.`
   }
   if (counts.skipped > 0) {
-    return `${counts.passed} of ${counts.total} ${storyWord} verified (${counts.skipped} skipped, ${counts.assertions} ${checksWord})${coverage}.`
+    return `${counts.passed} of ${counts.total} ${storyWord} verified (${counts.skipped} skipped, ${counts.assertions} ${assertionWord})${coverage}.`
   }
 
-  return `All ${counts.total} ${storyWord} verified (${counts.assertions} ${checksWord})${coverage}.`
+  return `All ${counts.total} ${storyWord} verified (${counts.assertions} ${assertionWord})${coverage}.`
 }
 
 /** Parses Bun's JUnit XML output into a normalized scenario tree and counts. */
@@ -311,7 +311,7 @@ export function parseJunitXml(
   xml: string,
   baba: string
 ): {
-  suites: CheckSuite[]
+  suites: TestSuite[]
   total: number
   passed: number
   failed: number
@@ -323,7 +323,7 @@ export function parseJunitXml(
   const nodes = parseXmlNodes(xml)
   const rootSuites = nodes.find((n) => n.tag === "testsuites")
   const rawSuiteNodes = rootSuites ? rootSuites.children.filter((c) => c.tag === "testsuite") : nodes.filter((n) => n.tag === "testsuite")
-  const suites = normalizeSuites(rawSuiteNodes.map(toCheckSuite))
+  const suites = normalizeSuites(rawSuiteNodes.map(toTestSuite))
   const counts = countTree(suites)
   const sec = Number(rootSuites?.attrs.time ?? 0)
   const durationMs = Number.isFinite(sec) && sec > 0 ? Math.round(sec * 1000) : 0
@@ -332,7 +332,7 @@ export function parseJunitXml(
     suites,
     ...counts,
     durationMs,
-    narrative: buildChecksNarrative(baba, counts, suites),
+    narrative: buildTestsNarrative(baba, counts, suites),
   }
 }
 
@@ -358,9 +358,9 @@ export function findBabaSpecs(babaDir: string): string[] {
   return found
 }
 
-const CHECK_TIMEOUT_MS = 15_000
+const TEST_TIMEOUT_MS = 15_000
 const KILL_GRACE_MS = 500
-const inFlight = new Map<string, Promise<BabaChecks>>()
+const inFlight = new Map<string, Promise<BabaTests>>()
 
 /** Signals the child's entire POSIX process group (`-pid`), falling back to `pid` where PGID signalling is unavailable. */
 const signalGroup = (pid: number, signal: NodeJS.Signals) => {
@@ -375,7 +375,7 @@ const signalGroup = (pid: number, signal: NodeJS.Signals) => {
   }
 }
 
-async function executeBabaChecks(babaDir: string, babaName: string, timeoutMs: number): Promise<BabaChecks> {
+async function executeBabaTests(babaDir: string, babaName: string, timeoutMs: number): Promise<BabaTests> {
   const ranAt = Date.now()
   const specFiles = findBabaSpecs(babaDir)
 
@@ -391,12 +391,12 @@ async function executeBabaChecks(babaDir: string, babaName: string, timeoutMs: n
       skipped: 0,
       assertions: 0,
       specFiles: [],
-      narrative: buildChecksNarrative(babaName, { total: 0, passed: 0, failed: 0, skipped: 0, assertions: 0 }, []),
+      narrative: buildTestsNarrative(babaName, { total: 0, passed: 0, failed: 0, skipped: 0, assertions: 0 }, []),
       suites: [],
     }
   }
 
-  const scratch = mkdtempSync(join(tmpdir(), "baba-checks-"))
+  const scratch = mkdtempSync(join(tmpdir(), "baba-tests-"))
   const reportFile = join(scratch, "junit.xml")
   const started = Date.now()
 
@@ -453,7 +453,7 @@ async function executeBabaChecks(babaDir: string, babaName: string, timeoutMs: n
         skipped: 0,
         assertions: 0,
         specFiles,
-        narrative: `Checks timed out for ${babaName}.`,
+        narrative: `Tests timed out for ${babaName}.`,
         suites: [],
         error: `bun test timed out after ${timeoutMs}ms`,
       }
@@ -492,7 +492,7 @@ async function executeBabaChecks(babaDir: string, babaName: string, timeoutMs: n
       skipped: 0,
       assertions: 0,
       specFiles,
-      narrative: `Checks failed to run for ${babaName}.`,
+      narrative: `Tests failed to run for ${babaName}.`,
       suites: [],
       error: detail || `bun test exited with code ${exitCode ?? "null"}`,
     }
@@ -508,7 +508,7 @@ async function executeBabaChecks(babaDir: string, babaName: string, timeoutMs: n
       skipped: 0,
       assertions: 0,
       specFiles,
-      narrative: `Checks failed to run for ${babaName}.`,
+      narrative: `Tests failed to run for ${babaName}.`,
       suites: [],
       error: error instanceof Error ? error.message : String(error),
     }
@@ -521,13 +521,13 @@ async function executeBabaChecks(babaDir: string, babaName: string, timeoutMs: n
  * Runs a baba package's fast specs via `bun test --reporter=junit` and returns its live scenario tree & narrative.
  * Coalesces concurrent runs for the same baba so rapid requests never spawn duplicate `bun test` processes.
  */
-export function runBabaChecks(babaDir: string, babaName: string, options?: { timeoutMs?: number }): Promise<BabaChecks> {
+export function runBabaTests(babaDir: string, babaName: string, options?: { timeoutMs?: number }): Promise<BabaTests> {
   const key = `${babaDir}\0${babaName}`
   const existing = inFlight.get(key)
 
   if (existing) return existing
 
-  const run = executeBabaChecks(babaDir, babaName, options?.timeoutMs ?? CHECK_TIMEOUT_MS).finally(() => {
+  const run = executeBabaTests(babaDir, babaName, options?.timeoutMs ?? TEST_TIMEOUT_MS).finally(() => {
     if (inFlight.get(key) === run) inFlight.delete(key)
   })
 

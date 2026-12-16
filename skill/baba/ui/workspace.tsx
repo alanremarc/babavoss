@@ -2,8 +2,9 @@
 // amber mark where something hurts; nothing of what a skill says shows until it is zoomed into.
 import { ChevronRightIcon, ScanEyeIcon } from "lucide-react"
 import { Content, cn, usePref } from "babavoss/ui"
-import type { GateKind, SalienceRootView, SkillSummary } from "../src/baba.ts"
+import type { GateKind, SkillsView, SkillSummary } from "../src/baba.ts"
 import { Column, Head, RING, Rows, ZoomRow, plural } from "./parts.tsx"
+import { skillsPref } from "./prefs.ts"
 
 const MAX_DOTS = 8
 
@@ -57,8 +58,8 @@ function SkillRow({ skill, marked }: { skill: SkillSummary; marked: boolean }) {
   )
 }
 
-export function WorkspaceLevel({ root }: { root: SalienceRootView }) {
-  const [unfolded, setUnfolded] = usePref<boolean>("salience.showUnmapped", false)
+export function WorkspaceLevel({ root }: { root: SkillsView }) {
+  const [unfolded, setUnfolded] = usePref<boolean>(skillsPref("showUnmapped"), false)
   const shown = root.skills.filter((skill) => skill.mapped || skill.status === "warn")
   const folded = root.skills.filter((skill) => !skill.mapped && skill.status !== "warn")
   const marked = shown.some((skill) => skill.status === "warn")
