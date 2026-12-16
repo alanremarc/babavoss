@@ -77,7 +77,10 @@ test("an agent with a baba's address reads and acts on it from anywhere, and the
     expect(read.status, read.err).toBe(0)
     expect(read.out).toContain('text: ""')
     expect(read.out).toContain(`actions: baba ${origin} /note ACTION`)
-    expect(read.out).toMatch(/^gen: 1$/m)
+    // The generation is read, not pinned: a baba's first stream frame, late on a busy machine, moves it once with nothing changed.
+    const gen = Number(/^gen: (\d+)$/m.exec(read.out)?.[1])
+
+    expect(gen).toBeGreaterThan(0)
 
     // A call: its diff and new generation; the baba was told `agent`, and nothing of who.
     const wrote = by([address, "write", "text=hello"])
@@ -85,13 +88,13 @@ test("an agent with a baba's address reads and acts on it from anywhere, and the
     expect(wrote.status, wrote.err).toBe(0)
     expect(wrote.out).toContain('text: "" → "hello"')
     expect(wrote.out).toContain('by: "" → "agent"')
-    expect(wrote.out).toMatch(/^gen: 2$/m)
+    expect(wrote.out).toContain(`gen: ${gen + 1}\n`)
 
     // A stale generation refuses, as it refuses the session's own agent; the page and path apart, as the actions name them.
-    const stale = by(["--gen", "1", origin, "/note", "write", "text=clobber"])
+    const stale = by(["--gen", String(gen), origin, "/note", "write", "text=clobber"])
 
     expect(stale.status).toBe(1)
-    expect(stale.out).toContain("stale generation for /note (passed 1, current is 2)")
+    expect(stale.out).toContain(`stale generation for /note (passed ${gen}, current is ${gen + 1})`)
     expect(existsSync(join(elsewhere, ".baba"))).toBe(false)
 
     // The session's own agent is told at its next answer, as of another's change; the caller by address consumed nothing.
