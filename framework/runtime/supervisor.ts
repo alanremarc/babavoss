@@ -13,6 +13,10 @@ import type { Cause, Noticed } from "../core/surface/run.ts"
 import { EVENTS_PATH, HANDSHAKE_VERSION, HEALTH_PATH, RAW_HEADER, type SurfaceHandshake } from "../core/surface/serve.ts"
 import type { Args, View } from "../core/surface/view.ts"
 import { ACTOR_HEADER, SERVICE_HEADER } from "./service.ts"
+import { AGENT, PERSON } from "../core/session.ts"
+
+/** The actor as a surface is told of it: the person, or an agent, never which one. */
+const told = (actor: string) => (actor === PERSON ? PERSON : AGENT)
 
 export const HANDSHAKE_TIMEOUT_MS = 10_000
 export const STOP_GRACE_MS = 1_500
@@ -576,7 +580,7 @@ export function createSupervisor(options: SupervisorOptions) {
         headers: {
           accept: "application/json",
           [SERVICE_HEADER]: st.token,
-          [ACTOR_HEADER]: actor,
+          [ACTOR_HEADER]: told(actor),
           ...(raw && { [RAW_HEADER]: "1" }),
         },
         signal: AbortSignal.timeout(15_000),
@@ -612,7 +616,7 @@ export function createSupervisor(options: SupervisorOptions) {
           accept: "application/json",
           "content-type": "application/json",
           [SERVICE_HEADER]: st.token,
-          [ACTOR_HEADER]: actor,
+          [ACTOR_HEADER]: told(actor),
           ...(raw && { [RAW_HEADER]: "1" }),
         },
         body: JSON.stringify({ handle, args }),
@@ -669,7 +673,7 @@ export function createSupervisor(options: SupervisorOptions) {
     const actor = proxyOptions?.trusted && typeof req.headers[ACTOR_HEADER] === "string" && req.headers[ACTOR_HEADER] ? req.headers[ACTOR_HEADER] : "person"
     const headers: Record<string, string> = {
       [SERVICE_HEADER]: st.token,
-      [ACTOR_HEADER]: actor,
+      [ACTOR_HEADER]: told(actor),
     }
 
     if (typeof req.headers.accept === "string") headers.accept = req.headers.accept

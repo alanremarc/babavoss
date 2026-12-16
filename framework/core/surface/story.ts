@@ -2,9 +2,8 @@
 // and what was noticed;
 // the world outside is held by the test, which settles each command the surface starts, or holds it open, sends its events
 // one at a time and ends it. The model is never read.
-import { randomUUID } from "node:crypto"
 import { diff, tell, whole } from "../../runtime/present/present.ts"
-import { agentActor } from "../session.ts"
+import { AGENT } from "../session.ts"
 import { run, type Noticed, type Saved } from "./run.ts"
 import type { Surface } from "./surface.ts"
 import { handles, revealed, type Args, type Json } from "./view.ts"
@@ -144,7 +143,7 @@ export function story<M, E extends { kind: string }, C>(surface: Surface<M, E, C
   const end = (command?: Target<C>) => finish(command)
 
   return {
-    agent: actor(agentActor({ id: randomUUID() })),
+    agent: actor(AGENT),
     person: actor("person"),
     world: { commands: () => pending.map((p) => p.command), settle, fail, send, end, idle },
     restart: async () => {

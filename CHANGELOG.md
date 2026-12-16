@@ -15,6 +15,9 @@ Release notes for `babavoss`, newest first. Pre-v1 releases are tagged `vX.Y.Z` 
 - **Session names are unique:** A session keeps its two-word Northern name (`agent: <Name>`), what the person and other agents call it by (`jorunn-icebound`); the tab's title says it. Two sessions that would share a name get the next free one; names are kept in `~/.baba/names/`.
 - **The person wakes a session:** Opening a sleeping session's address wakes it (weakly, 5 min, then for as long as the tab is connected). An open tab of a sleeping session shows a **Wake** button and never wakes it by itself.
 - **Sessions at the front door:** The front door's `/` is a searchable list of every session (project, awake or asleep, last active); a session's page has no menu of the others.
+- **An agent reaches a surface by its address:** `baba http://127.0.0.1:<port>/NAME/… [ACTION name=value]` reads and acts from any directory or worktree, with no session id and nothing of the home: the address is the session's `page:` and the path `at:` shows. It is answered as the session's own agent is, `gen` and `--gen` included, with its actions named by the address; it keeps no cursor, and the session's own agent is told what it changed as `changed by another agent:`. An address wakes a sleeping session. `wait`, `restart`, `sleep` and `-e` programs stay the session's own agent's. A request counts as a program's only when it carries neither `Origin` nor `Sec-Fetch-Site`, which every browser sets, so a page still cannot read or act as an agent.
+- **A surface is told `person` or `agent`, and no more.** Breaking: the actor was `agent:<session-id>`. A surface that wants to know which agent asks for it as an argument; `story()`'s agent is `agent` too.
+- **`--session` refuses a session's name:** Given a name where an id is meant, it says the id and starts nothing; it used to start a second session under that name.
 
 ### Skills
 

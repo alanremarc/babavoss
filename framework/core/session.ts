@@ -13,6 +13,8 @@ export const PROOF_PATH = `${FRONT_ROUTE}/proof`
 
 /** Shared actor identity constants and helpers. */
 export const PERSON = "person"
+/** Any agent, as a surface is told of it: a surface is handed `person` or `agent`, never who the agent is. */
+export const AGENT = "agent"
 export const ROOT = "root"
 
 /** The session's agent actor; CLI commands act in its name. */

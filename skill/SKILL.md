@@ -27,6 +27,7 @@ compatibility: Requires Bun 1.4 or later
 - **Calm shared state > Continuous progress narration:** Keep the person's tab focused on settled artifacts and skip surfaces whenever direct work suffices.
   - **Reject:** Opening a surface for shell-only work or calling `baba / show at=/NAME/…` after every intermediate mutation.
   - **Prefer:** Doing non-surface tasks without opening a tab, batching multi-step updates via `-e`, and calling `baba / show` only once an artifact is ready to inspect.
+- **Attend — Hand a surface to a subagent by its address:** If a subagent or another worktree's agent works a surface, give it `page:` plus the path (`http://127.0.0.1:<port>/NAME/…`); it runs `baba ADDRESS`, needs no session, and you are told what it changed.
 - **Boundary:** Surfaces carry shared state mechanics and legal handles, while domain policy, agent orchestration, and open value forks stay with the harness, the agent, and the person.
 
 ```sh
@@ -35,5 +36,6 @@ baba /  ·  baba /NAME  ·  baba /NAME/x/3  # pull session overview, tab, or sub
 baba [--gen N] /NAME ACTION arg=value     # act (pass backticks/quotes via arg=@- stdin or arg=@./file)
 baba /NAME -e - <<'EOF'                   # batch program: const v = await read(); await call(...)
 baba / show at=/NAME/x/3                  # front a settled result on the person's page
+baba [--gen N] ADDRESS [ACTION arg=value] # read or act by address (page: + path), from any directory
 baba wait 60 · baba restart · baba sleep  # wait on change · reload changed code · sleep when done
 ```

@@ -369,7 +369,7 @@ await serveSurface(surface<Model, { kind: "none" }, never>({
     expect(quiet.status).toBe(200)
     expect(events.filter((e) => e.kind === "proxied-write")).toHaveLength(1)
 
-    // Trusted caller may forward its verified actor header.
+    // A trusted caller forwards its verified actor, which the surface is told of as an agent, never as which one.
     const trustedRes = await fetch(`http://127.0.0.1:${port}/_s/echo/`, {
       method: "POST",
       headers: { accept: "application/json", "content-type": "application/json", "babavoss-actor": "agent:S", "x-test-trusted": "1" },
@@ -377,7 +377,7 @@ await serveSurface(surface<Model, { kind: "none" }, never>({
     })
 
     expect(trustedRes.status).toBe(200)
-    expect(await trustedRes.json()).toMatchObject({ outcome: "written", view: { lastActor: "agent:S", n: 3 } })
+    expect(await trustedRes.json()).toMatchObject({ outcome: "written", view: { lastActor: "agent", n: 3 } })
   } finally {
     await new Promise<void>((done) => shellServer.close(() => done()))
   }

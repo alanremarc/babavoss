@@ -57,6 +57,8 @@ export const CALL_ID_HEADER = "babavoss-call-id"
 export const GEN_HEADER = "babavoss-gen"
 /** The response header carrying every open tab's generation map on a shell `/` read. */
 export const GENS_HEADER = "babavoss-gens"
+/** The request header of a caller that reaches a session by its address alone: the address's origin, which its answer's commands then name. */
+export const ADDRESS_HEADER = "babavoss-address"
 export const ENDPOINT_FILE = "service.json"
 export const STARTUP_MS = 10_000
 /** How long a woken runtime is looked for every few milliseconds, before every fifty. */

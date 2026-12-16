@@ -1,7 +1,7 @@
 // The front door: the one resident process a machine through which the person reaches every session. It lists the
 // sessions at its own port, and holds a port of each session's own, `http://127.0.0.1:PORT/`, awake or asleep: what arrives
-// there goes to that session's runtime, woken when the person opens the page. It holds no surface state, and the agent
-// never goes through it.
+// there goes to that session's runtime, woken when the person opens the page or an agent calls at it by that address. It
+// holds no surface state, and the session's own agent never goes through it.
 // At the list's port:
 //   GET  /                    text/html         the sessions, as a page
 //   *    /NAME/…                                an old address: a navigation is sent on to the session's own port, a
@@ -17,7 +17,8 @@
 // At every port, a service worker's script is refused, and the origin's caches and storage cleared: baba registers none,
 // so one there was left by another process that held the port.
 // Only this machine's browser: the door's own rules of host, origin and site (runtime/door.ts) are kept here, where the
-// browser's request arrives, with one address per port, and what is sent on carries no token, so it is always the person's.
+// browser's request arrives, with one address per port, and what is sent on carries no token: the person's, or an agent's
+// by the address alone where no browser made it.
 import { closeSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs"
 import { createServer, request as httpRequest, type IncomingMessage, type OutgoingHttpHeaders, type Server, type ServerResponse } from "node:http"
 import { createHmac, randomBytes, randomUUID, timingSafeEqual } from "node:crypto"
@@ -26,7 +27,7 @@ import { basename, join } from "node:path"
 import { fileURLToPath } from "node:url"
 import { setTimeout as sleep } from "node:timers/promises"
 import type { OpenRoot } from "../../runtime/bv/bv.ts"
-import { admitted, foreign } from "../../runtime/door.ts"
+import { admitted, foreign, unbrowsed } from "../../runtime/door.ts"
 import { FRONT_HEADER, FRONT_ROUTE, REPLACED_EXIT, frontFile, frontPort, personsHome, type Front, type Held } from "../../runtime/front.ts"
 import { devMode } from "../../runtime/runtime.ts"
 import {
@@ -375,8 +376,11 @@ export async function startFront(options: FrontOptions = {}): Promise<{ port: nu
     const reach = async (): Promise<Endpoint | undefined> => {
       const up = await findService(root.state)
 
-      if (up || !opens(req)) return up
-      log(`${name} is woken: the person opened its address`)
+      // An agent that reaches the session by its address wakes it, as the session's own agent's command does.
+      const agent = unbrowsed(req) && (req.headers.accept ?? "").includes("text/plain")
+
+      if (up || !(opens(req) || agent)) return up
+      log(`${name} is woken: ${agent ? "an agent called at" : "the person opened"} its address`)
 
       return serviceClient(root.state, id, root.entry, env, { ...(root.command && { command: root.command }), cwd: root.directory, name: "baba" }).ready()
     }

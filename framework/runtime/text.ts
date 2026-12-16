@@ -7,7 +7,7 @@ import { readJsonFile, writeTextFile } from "./state/json-file.ts"
 import { diff, entries, rebase, tabAt, tabsIn, tell, whole, type Change } from "./present/present.ts"
 import { handles, revealed, typeOf, type Args, type Json } from "../core/surface/view.ts"
 import type { Cause, Running } from "../core/surface/run.ts"
-import { isPerson, who } from "../core/session.ts"
+import { isPerson } from "../core/session.ts"
 import { isShellView } from "./gen.ts"
 
 /** Convert text arguments at the CLI boundary, leaving admission and fixed-argument matching to the surface. */
@@ -37,12 +37,12 @@ export function textArgs(view: Json | undefined, name: string, input: unknown): 
   return args
 }
 
-/** Who made a change, in the words the agent is told: the person, this session's agent, the surface by itself, another actor. */
-const BY: Record<string, string> = { person: "the person", you: "you", surface: "the surface" }
+/** Who made a change, in the words the agent is told: the person, this session's agent, the surface by itself, another agent. */
+const BY: Record<string, string> = { person: "the person", you: "you", surface: "the surface", agent: "another agent" }
 
 /** Who a commit's cause is, for `actor`: the surface where a command's event made it, else the caller, `you` where it is the agent. */
 export const whoOf = (cause: Cause | undefined, actor: string): string | undefined =>
-  !cause ? undefined : !cause.call ? "surface" : cause.actor === actor ? "you" : isPerson(cause.actor) ? "person" : who(cause.actor)
+  !cause ? undefined : !cause.call ? "surface" : cause.actor === actor ? "you" : isPerson(cause.actor) ? "person" : "agent"
 
 /** A view as the agent reads it at `path`: the present whole at `/`, any other path whole relative to it; handles as commands. */
 export const textView = (
@@ -306,7 +306,7 @@ export function textSession<M>(running: Running<M>, dir: string, actor: string, 
     return names.size ? names : undefined
   }
   const names = (who: Set<string>) => {
-    const order = ["person", "surface", ...[...who].filter((w) => !BY[w]).sort(), "you"]
+    const order = ["person", "surface", "agent", ...[...who].filter((w) => !BY[w]).sort(), "you"]
     const said = order.filter((w) => who.has(w)).map((w) => BY[w] ?? w)
 
     return said.length > 1 ? `${said.slice(0, -1).join(", ")} and ${said.at(-1)}` : said[0]!
@@ -381,8 +381,8 @@ export function textSession<M>(running: Running<M>, dir: string, actor: string, 
   return {
     root,
     /** What a call changed at `path`, as its answer says it: a tab it opened whole, as the agent has not seen it. */
-    diff: (old: Json | undefined, now: Json | undefined, path: string, gens?: Record<string, number>) =>
-      tell(diff(old, now, { command, path, opened: "whole", ...(gens && { gens }) })),
+    diff: (old: Json | undefined, now: Json | undefined, path: string, gens?: Record<string, number>, as = command) =>
+      tell(diff(old, now, { command: as, path, opened: "whole", ...(gens && { gens }) })),
     /** How many of the person's calls changed `/` since the agent last read it. */
     waiting: () => acts,
     /** Non-agent changes at `/` since the agent last saw it. */

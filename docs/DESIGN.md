@@ -35,7 +35,8 @@ session    One conversation of the harness (keyed by harness session ID under `~
            a unique readable name at its first open: a two-word Northern name such as `jorunn-icebound`, the
            next free one where taken, kept for its life. The name is shown in the browser tab title and footer
            so the person can match concurrent chats to their windows; commands target an explicit session ID
-           with `--session <id>` or `BABAVOSS_SESSION`. Its browser address is its port (see `front door`).
+           with `--session <id>` or `BABAVOSS_SESSION`, and a session's name given there is refused with its id,
+           never taken for a new session's. Its browser address is its port (see `front door`).
 front door One resident process per machine, on loopback only. Lists every session at
            `http://127.0.0.1:<port>/` (default 8677, set in `~/.baba/settings.json`), and gives each session a
            port of its own, kept for the session's life and never given to another. It holds every session's
@@ -44,7 +45,8 @@ front door One resident process per machine, on loopback only. Lists every sessi
            the session's own. Where another process holds a session's port, the session is given a new one
            and `baba` says so; old links then reach that process. Holds no surface state. Kept up by the
            person's service manager once `baba service` installs it; otherwise started by the first `baba`
-           command. The agent never goes through it.
+           command. The session's own agent never goes through it; an agent by address does, and wakes a
+           sleeping session by it.
 tribe      The shell: the evergreen `baba` CLI (`bin/baba.ts`) and Direct Session Tab Server (`framework/tribe/`) over
            `Supervisor`: discovers skill surfaces, supervises each surface process, reverse-proxies HTTP/SSE/UI
            on one loopback port, tracks per-tab generations, and computes per-route pull-based diffs.
@@ -52,10 +54,14 @@ sdk        The pure surface libraries exported by `babavoss` (`babavoss/core`, `
            `babavoss/styles.css`), pinned in each skill's own `surface/package.json` so skills built against
            different SDK versions coexist safely under one Tribe. `babavoss/core` excludes Tribe's runtime internals;
            `babavoss/ui` excludes Tribe's chrome so surface bundles stay small. A surface receives the caller's
-           actor string (`person` or `agent:<id>`).
+           actor, `person` or `agent`, never which agent: a surface that wants an agent's identity asks for it
+           as an argument.
 page       Shows a session's open surfaces to the person at `http://127.0.0.1:<session-port>/`, an origin of its
            own: a page of one session can list the others' names, but can neither call nor frame them; it is
-           answered only at that one address, and cross-origin mutations are refused. Cookies are not kept
+           answered only at that one address, and cross-origin mutations are refused. Its text, the agent's,
+           is answered without the token only to a program: a request with neither Origin nor Sec-Fetch-Site,
+           one of which every browser sets and no page can take off (see `address`). That is the whole fence, and it
+           leans on browsers sending Fetch Metadata. Cookies are not kept
            apart by port, so nothing that must stay one session's is a cookie. Where the home has no front
            door, the page is at its runtime's own port, which changes when it wakes.
 ```
@@ -194,8 +200,14 @@ Pull-based per-route diffs, opt-in per-tab generation locks, zero hooks.
 ```text
 baba       Tribe's evergreen CLI (`bun add -g github:alanremarc/babavoss`): `skill`, `add <name-or-repo>`,
            `new <name> [--global]`, `open <name-or-path>`, `start`, `service [remove]`, `/`,
-           `[--session ID] [--gen N] PATH HANDLE`, `wait`, `restart`, `sleep`, `follow`,
-           `-e`, `--help`, `--version`.
+           `[--session ID] [--gen N] PATH HANDLE`, `[--gen N] ADDRESS [HANDLE]`, `wait`, `restart`, `sleep`,
+           `follow`, `-e`, `--help`, `--version`.
+address    A surface's address: the session's `page:` and a path, `http://127.0.0.1:<session-port>/NAME/…`.
+           Any agent that knows it, in any directory or worktree, reads and acts with `baba ADDRESS`, needing
+           no session and nothing of the home: it is answered as the session's own agent is, with `gen` and
+           actions named by the address, keeps no cursor, and the session's own agent is told what it changed
+           as `changed by another agent:`. `wait`, `restart`, `sleep` and programs (`-e`) stay the session's
+           own agent's; `open` and `show`, actions at `/`, work by address.
 wake       Every request wakes the session runtime with a strength: agent commands and person actions (including
            proxied surface and settings mutations) strongly (30 min); any connected browser SSE stream keeps it
            awake indefinitely, with a short grace on disconnect so reloads never drop it. The person opening a

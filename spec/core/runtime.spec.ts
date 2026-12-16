@@ -156,10 +156,27 @@ describe("the door", () => {
 
     expect([called.status, (await called.json()).outcome]).toEqual([200, "written"])
 
-    // Without the token no header makes a request the agent's, and the agent's door, which answers in text, stays shut.
+    // Without the token no header makes a request the session's own agent's. A program reads the text door by the address
+    // alone, and is given no token; a browser's request, or one with a wrong token, finds it shut, as do the session's own words.
     expect(await (await json("/", { [ACTOR_HEADER]: "agent:S" })).json()).toMatchObject({ n: 1, person: true })
-    for (const [path, method] of [["/", "GET"], ["/?open", "GET"], ["/_/restart", "POST"], ["/_/close", "POST"], ["/_/turn", "POST"]] as const) {
-      const shut = await fetch(base + path, { method, body: method === "POST" ? "started" : undefined, headers: { accept: "text/plain", [ACTOR_HEADER]: "agent:S" } })
+    for (const path of ["/", "/?open"]) {
+      const read = await fetch(base + path, { headers: { accept: "text/plain", [ACTOR_HEADER]: "agent:S" } })
+
+      expect([path, read.status, read.headers.get(SERVICE_HEADER)]).toEqual([path, 200, null])
+    }
+    for (const [path, method, more] of [
+      ["/", "GET", { "sec-fetch-site": "same-origin" }],
+      ["/", "GET", { origin: base }],
+      ["/", "GET", { [SERVICE_HEADER]: "wrong" }],
+      ["/_/restart", "POST", {}],
+      ["/_/close", "POST", {}],
+      ["/_/turn", "POST", {}],
+    ] as const) {
+      const shut = await fetch(base + path, {
+        method,
+        body: method === "POST" ? "started" : undefined,
+        headers: { accept: "text/plain", [ACTOR_HEADER]: "agent:S", ...more },
+      })
 
       expect([path, shut.status, shut.headers.get(SERVICE_HEADER)]).toEqual([path, 401, null])
     }

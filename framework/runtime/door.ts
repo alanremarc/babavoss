@@ -5,7 +5,9 @@
 //   POST /_/restart text/plain   the runtime restarts, at once or once its work ended (runtime.ts): 200 at once, 202 draining
 //   POST /_/close text/plain     the runtime goes to sleep, its state kept: the agent's word `sleep`, or `close`
 // Only this machine's clients: loopback host and origin, no cross-site requests. A program proves itself by the service
-// token header; a browser is admitted as the person with nothing to prove.
+// token header; a browser is admitted as the person with nothing to prove. A program without the token, one that carries
+// none of the headers a browser sets on every request (Origin, Sec-Fetch-Site), reaches the text door by the address alone:
+// it reads and calls as an agent, keeps no cursor, and leaves the session's own agent to be told what it changed.
 import { existsSync, readFileSync, statSync } from "node:fs"
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http"
 import { extname, join, normalize, resolve, sep } from "node:path"
@@ -13,9 +15,10 @@ import { fileURLToPath } from "node:url"
 import { BodyTooLargeError, readText } from "../core/surface/http.ts"
 import type { Answer, Running } from "../core/surface/run.ts"
 import { revealed, type Args, type Json, type View } from "../core/surface/view.ts"
+import { AGENT } from "../core/session.ts"
 import { island } from "./boot.ts"
 import { generations, isShellView } from "./gen.ts"
-import { ACTOR_HEADER, CALL_ID_HEADER, GEN_HEADER, GENS_HEADER, PROBE_HEADER, SERVICE_HEADER, STALE_HEADER, sameSecret, type Identity } from "./service.ts"
+import { ACTOR_HEADER, ADDRESS_HEADER, CALL_ID_HEADER, GEN_HEADER, GENS_HEADER, PROBE_HEADER, SERVICE_HEADER, STALE_HEADER, sameSecret, type Identity } from "./service.ts"
 import { textArgs, textSession, textView } from "./text.ts"
 import { signalOf, type Request, type Signal } from "./wake.ts"
 
@@ -109,6 +112,12 @@ export const admitted = (req: Pick<IncomingMessage, "headers">, port: number, ho
 
   return true
 }
+/**
+ * Whether a program, not a browser, made the request: it carries neither Origin nor Sec-Fetch-Site, one of which every
+ * browser sets on every request it makes, and which a page cannot take off. Such a caller reaches the text door by the
+ * address alone.
+ */
+export const unbrowsed = (req: Pick<IncomingMessage, "headers">): boolean => req.headers.origin === undefined && req.headers["sec-fetch-site"] === undefined
 const wants = (req: Pick<IncomingMessage, "headers">, type: string) => (req.headers.accept ?? "").split(",").some((part) => part.trim().startsWith(type))
 const json = (res: ServerResponse, status: number, value: unknown) => {
   res.writeHead(status, { "content-type": "application/json" })
@@ -247,7 +256,7 @@ export function door<M>(running: Running<M>, options: DoorOptions): Door {
     if (by !== actorText) text.markExternalChange(slot, by)
     for (const check of Array.from(waits)) check()
   }
-  const told = (answer: string) => {
+  const tell = (answer: string) => {
     const line = said
 
     said = undefined
@@ -357,6 +366,9 @@ export function door<M>(running: Running<M>, options: DoorOptions): Door {
   const handleRequest = async (req: IncomingMessage, res: ServerResponse) => {
     const port = (server.address() as { port: number } | null)?.port ?? 0
     const program = sameSecret(req.headers[SERVICE_HEADER], options.identity.token)
+    // A program that sends no token is a caller by address. One that sends a wrong token is refused: the session's own agent,
+    // holding a token from before a restart, must learn it and not be answered as a stranger. The front door passes no token on.
+    const addressed = !program && req.headers[SERVICE_HEADER] === undefined && unbrowsed(req)
 
     if (program) res.setHeader(SERVICE_HEADER, options.identity.token)
     if (!admitted(req, port)) return json(res, 403, { error: "not this machine's client" })
@@ -376,7 +388,7 @@ export function door<M>(running: Running<M>, options: DoorOptions): Door {
       agent: program && req.headers[ACTOR_HEADER] === actorText,
     }
     const wake = (r: Request) => {
-      if (program || !r.plain) options.woken?.(signalOf(r))
+      if (program || addressed || !r.plain) options.woken?.(signalOf(r))
     }
     const sleep = request.plain && request.method === "POST" && path === "/_/close"
 
@@ -398,14 +410,20 @@ export function door<M>(running: Running<M>, options: DoorOptions): Door {
 
     // ── Text door (agent CLI) ──
     if (wants(req, "text/plain")) {
-      const me = actorText
+      // A caller by address is an agent and nothing more: it is told no one's changes and consumes nothing of the session's own
+      // agent's, which is told of its changes as of another's. Waiting, restarting and sleeping stay the session's own agent's.
+      const own = program
+      const me = own ? actorText : AGENT
+      const given = req.headers[ADDRESS_HEADER]
+      const command = !own && typeof given === "string" && /^http:\/\/[\w.[\]:-]+$/.test(given) ? `baba ${given}` : options.command ?? "bv root"
+      const told = (answer: string) => (own ? tell(answer) : answer)
 
       const reply = (status: number, value: string) => {
         res.writeHead(status, { "content-type": "text/plain" })
         res.end(value)
       }
 
-      if (!program) return reply(401, "service token required")
+      if (!own && (!addressed || path.startsWith("/_/"))) return reply(401, "service token required")
       try {
         if (sleep) {
           res.once("finish", () => options.end?.("explicit sleep"))
@@ -461,7 +479,7 @@ export function door<M>(running: Running<M>, options: DoorOptions): Door {
           const direct = running.read(path, me)
           const view = direct ?? factAt(path)
           const open = path === "/" && url.searchParams.has("open")
-          const unchanged = path === "/" && !open ? text.unchangedTabs() : undefined
+          const unchanged = own && path === "/" && !open ? text.unchangedTabs() : undefined
           const snap = shell && path === "/" ? gens.snapshot(view) : undefined
           const tabGen = slot !== undefined ? gens.current(slot) : undefined
 
@@ -476,9 +494,9 @@ export function door<M>(running: Running<M>, options: DoorOptions): Door {
                   ...(snap ? { gens: snap } : tabGen !== undefined ? { gen: tabGen } : {}),
                 })
           const use = path !== "/" ? [] : open ? (options.opened?.() ?? [`${options.about?.root} ${options.about?.version}`]) : (options.opened?.().slice(1) ?? [])
-          const aware = text.aware(path)
+          const aware = own ? text.aware(path) : []
           const bodyLines =
-            view === undefined
+            view === undefined || !own
               ? [...aware, ...lines]
               : path === "/"
                 ? [...use, ...text.pull(lines, snap)]
@@ -524,7 +542,7 @@ export function door<M>(running: Running<M>, options: DoorOptions): Door {
               const view = direct ?? running.read(slot, me)
               const viewPath = direct !== undefined ? path : slot
               const viewLines = view === undefined ? [] : textView(view, viewPath, command, { gen: current })
-              const feedback = viewPath === "/" ? text.pull(viewLines) : text.pullRoute(viewPath, view, viewLines)
+              const feedback = !own ? viewLines : viewPath === "/" ? text.pull(viewLines) : text.pullRoute(viewPath, view, viewLines)
 
               return reply(409, told([...feedback, `refused: ${staleMessage(slot, expected, current)}`].join("\n")))
             }
@@ -540,7 +558,7 @@ export function door<M>(running: Running<M>, options: DoorOptions): Door {
             return reply(400, `refused: ${error instanceof Error ? error.message : String(error)}`)
           }
 
-          const pending = [
+          const pending = !own ? [] : [
             ...text.aware(path),
             ...(slot !== undefined
               ? path === "/"
@@ -563,14 +581,15 @@ export function door<M>(running: Running<M>, options: DoorOptions): Door {
           if (answer.outcome === "refused") return reply(409, told([...pending, `refused: ${answer.reason}`].join("\n")))
           if (!external && path === "/") await options.proxy?.afterShellCall(call.handle, args, rootView())
           // What the agent opened or closed itself it knows: told, so its next answer does not tell it back.
-          if (path === "/") text.aware("/")
+          if (own && path === "/") text.aware("/")
           if (external && !answer.quiet && slot !== undefined) {
             gens.bump(slot)
+            if (!own) markExternal(slot, me)
           }
-          if (path !== "/") text.seenRoute(path, answer.view)
+          if (own && path !== "/") text.seenRoute(path, answer.view)
 
           const afterRoot = rootView()
-          const diffLines = text.diff(before, answer.view, path, isShellView(afterRoot) ? gens.snapshot(afterRoot) : undefined)
+          const diffLines = text.diff(before, answer.view, path, isShellView(afterRoot) ? gens.snapshot(afterRoot) : undefined, command)
           const bodyLines = [...pending, ...(diffLines.length ? diffLines : ["nothing changed"])]
 
           if (slot !== undefined) {

@@ -1,12 +1,12 @@
 #!/usr/bin/env bun
 // baba, the evergreen CLI & shell host: opens discovered skill surfaces or any surface path in the active chat session,
 // scaffolds new UI-capable skills (`baba new`), installs the bundled baba skill and salience surface (`baba skill`) and
-// remote/local skills (`baba add`), starts the session shell, and operates the session board.
+// remote/local skills (`baba add`), starts the session shell, and operates the session board, its own or any surface by address.
 // A board command, the one an agent runs most, loads only the board's client: the rest is imported by the command that runs it.
 import { cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs"
 import { homedir, tmpdir } from "node:os"
 import { basename, dirname, join, relative, resolve } from "node:path"
-import { BABA_GUIDE, bv, resolveSessionId } from "../framework/runtime/bv/bv.ts"
+import { BABA_GUIDE, address, bv, isAddress, resolveSessionId } from "../framework/runtime/bv/bv.ts"
 import { NAME, RESERVED } from "../framework/runtime/provision.ts"
 import { saidName } from "../framework/core/session.ts"
 import { sessionName } from "../framework/runtime/state/names.ts"
@@ -367,10 +367,14 @@ function boardEnv(): { command: string } {
 
 try {
   const argv = process.argv.slice(2)
-  const { explicitSession, rest } = extractSession(argv)
+  // A surface's address names everything the command needs: no session, and nothing of the home.
+  const addressed = isAddress(argv[0]) || (argv[0] === "--gen" && isAddress(argv[2]))
+  const { explicitSession, rest } = addressed ? { rest: argv } : extractSession(argv)
   const [command, ...args] = rest
 
-  if (!command || command === "help" || command === "--help" || command === "-h") {
+  if (addressed) {
+    process.exitCode = await address(argv)
+  } else if (!command || command === "help" || command === "--help" || command === "-h") {
     console.log(BABA_GUIDE)
   } else if (command === "--version" || command === "-v") {
     console.log(VERSION)

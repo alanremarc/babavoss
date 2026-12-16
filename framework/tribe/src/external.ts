@@ -192,8 +192,8 @@ export function createExternalBridge(options: ExternalBridgeOptions): {
   /** A change the surface's stream told: every actor's view of it fetched again, and the shell's tabs told once that is done. */
   const changed = (event: Extract<SupervisorEvent, { kind: "change" }>) => {
     const alreadyBumped = event.version > 0 && event.version <= (lastBumpedVersion.get(event.name) ?? 0)
-    const isAgentActor =
-      event.cause?.actor === "agent" || Boolean(event.cause?.actor?.startsWith("agent:") || event.cause?.actor?.startsWith("actor:"))
+    // The supervisor tells a surface of any agent as `agent`, so that is all a surface's cause can name.
+    const isAgentActor = event.cause?.actor === "agent"
     const shouldBump = !event.cause?.quiet && !isAgentActor
     const prevRoot = views.get(event.name)?.get(cacheKey("person", "/"))
     // A refresh that fails is let go all the same: a read waits for it, and must not fail with it ever after.

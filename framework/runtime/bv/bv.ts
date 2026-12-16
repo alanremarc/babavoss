@@ -6,10 +6,11 @@ import { join, resolve } from "node:path"
 import { ensureFront, findFront, frontPort, holdAt, older, pageAt, type Held } from "../front.ts"
 import { VERSION } from "../update.ts"
 import { adoptHome } from "../provision.ts"
-import { namedAs } from "../state/names.ts"
-import { recordSessionCwd, sessionCwd, stateDir } from "../state/state.ts"
+import { namedAs, sessionOfName } from "../state/names.ts"
+import { baseDir, recordSessionCwd, sessionCwd, stateDir } from "../state/state.ts"
 import {
   ACTOR_HEADER,
+  ADDRESS_HEADER,
   CALL_ID_HEADER,
   DEAF_MS,
   ENDPOINT_FILE,
@@ -85,14 +86,20 @@ export function validateSessionId(session: string): string {
 
 /**
  * Resolves the active session: an explicit ID (from `--session` or `BABAVOSS_SESSION`), else the harness's own
- * conversation (throwing on conflicting multi-harness env vars).
+ * conversation (throwing on conflicting multi-harness env vars). An explicit one that is no session's id but a session's
+ * name is refused with that session's id: taken as an id, it would start a new session.
  */
 export function resolveSessionId(explicit?: string, env: NodeJS.ProcessEnv = process.env): string | undefined {
   const given = explicit ?? (env.BABAVOSS_SESSION?.trim() || undefined)
 
-  if (given !== undefined) return validateSessionId(given)
+  if (given === undefined) return harnessSession(env)
+  validateSessionId(given)
 
-  return harnessSession(env)
+  const named = existsSync(join(baseDir({ name: "" }, env), "sessions", given)) ? undefined : sessionOfName(given, env)
+
+  if (named !== undefined) throw new SyntaxError(`${given} is a session's name, not its id: --session ${named}`)
+
+  return given
 }
 
 /** The harness's own conversation, from its env vars; throwing where two harnesses name one. */
@@ -133,6 +140,24 @@ const fileArg = (path: string) => {
     if (statSync(file).isFile()) return readFileSync(file, "utf8")
   } catch {}
   throw new SyntaxError(`no file at ${file}: a value @PATH is read from that file; give text that begins with @ by name=@- on standard input`)
+}
+
+/** A call's name=value words as its inputs: a value @- read from standard input, once; @PATH from that file. */
+function inputsOf(values: string[]): Record<string, string> {
+  const inputs: Record<string, string> = {}
+  let stdin: string | undefined
+
+  for (const value of values) {
+    const at = value.indexOf("=")
+
+    if (at < 1) throw new SyntaxError(`call arguments are name=value, each input by its name, as text=Hello: ${JSON.stringify(value)} is not`)
+
+    const text = value.slice(at + 1)
+
+    inputs[value.slice(0, at)] = text === "@-" ? (stdin ??= readFileSync(0, "utf8")) : FILE_ARG.test(text) ? fileArg(text.slice(1)) : text
+  }
+
+  return inputs
 }
 
 /**
@@ -269,6 +294,7 @@ Session board:
   baba sleep                                     put the session runtime to sleep (state kept; next call wakes it)
   baba follow INSTANCE [SECONDS]                 wait until a draining instance finishes restarting
   baba [PATH] -e - <<'EOF'                       run a JS/TS program from stdin (or -e CODE for a one-liner)
+  baba ADDRESS [--gen N] [HANDLE name=value…]    read or act on a surface by its address, page: and a path, from anywhere
   baba --session ID ...                          target an explicit session ID (or set BABAVOSS_SESSION)
   baba --version | -v                            print the babavoss version
   baba --help | -h | help                        print this guide
@@ -278,6 +304,59 @@ Programs (-e):
   await call(path, handle, { name: value }) returns what changed and throws on refusal; print(...) writes output.
   A refusal ends the program unless it catches it; the calls before it stay done.
   root.read(path), root.call(path, handle, args), root.wait(seconds), and root.page remain available.`
+
+/** Whether a word is a surface's address, as `page:` and a path name it. */
+export const isAddress = (word: string | undefined) => word !== undefined && /^https?:\/\//.test(word)
+
+/**
+ * `baba ADDRESS [--gen N] [HANDLE name=value…]`: a surface read or acted on by its address alone, from anywhere, with no
+ * session of the caller's and nothing read of the home. The address is the session's page and a path, as one word or as
+ * the page and the path (`baba http://127.0.0.1:PORT /NAME ACTION`, as an answer's actions name it). The session answers
+ * as it answers its own agent, but keeps no cursor for this caller and tells its own agent what this call changed.
+ */
+export async function address(argv: string[]): Promise<number> {
+  try {
+    const args = [...argv]
+    const genAt = args.indexOf("--gen")
+    let gen: number | undefined
+
+    if (genAt >= 0) {
+      const raw = args[genAt + 1]
+
+      if (!raw || !/^\d+$/.test(raw) || Number(raw) < 1) throw new SyntaxError("baba ADDRESS --gen N HANDLE name=value… (N must be a positive integer)")
+      gen = Number(raw)
+      args.splice(genAt, 2)
+    }
+    if (args.includes("-e")) throw new SyntaxError("a program (-e) runs in the session's own agent's shell; by address, call one action at a time")
+
+    const [given, ...rest] = args
+    let url: URL
+
+    try {
+      url = new URL(given!)
+    } catch {
+      throw new SyntaxError(`not an address: ${given}`)
+    }
+    if (rest[0]?.startsWith("/")) url = new URL(rest.shift()!, url.origin)
+
+    const [handle, ...values] = rest
+    const response = await fetch(url, {
+      method: handle ? "POST" : "GET",
+      headers: { accept: "text/plain", [ADDRESS_HEADER]: url.origin },
+      ...(handle && { body: JSON.stringify({ handle, args: inputsOf(values), ...(gen !== undefined && { gen }) }) }),
+    }).catch((error: unknown) => {
+      throw new Error(`nothing answers at ${url.origin}: ${error instanceof Error ? error.message : String(error)}`)
+    })
+
+    console.log(await response.text())
+
+    return response.ok ? 0 : response.status === 400 ? 2 : 1
+  } catch (error) {
+    console.error(error instanceof Error ? error.message : String(error))
+
+    return error instanceof SyntaxError ? 2 : 1
+  }
+}
 
 export async function bv(argv: string[], selected?: string, command = "baba"): Promise<number> {
   try {
@@ -398,20 +477,8 @@ export async function bv(argv: string[], selected?: string, command = "baba"): P
       // A program comes after a path alone: one after a handle, as `/queue add -e -`, is neither a call nor a program.
       if (handle === "-e" || values.includes("-e")) throw new SyntaxError(`-e follows a path alone: ${command} ${path} -e - <<'EOF' with the program`)
       if (handle) {
-        const inputs: Record<string, string> = {}
-        let stdin: string | undefined
-
-        for (const value of values) {
-          const at = value.indexOf("=")
-
-          if (at < 1) throw new SyntaxError(`call arguments are name=value, each input by its name, as text=Hello: ${JSON.stringify(value)} is not`)
-
-          const text = value.slice(at + 1)
-
-          inputs[value.slice(0, at)] = text === "@-" ? (stdin ??= readFileSync(0, "utf8")) : FILE_ARG.test(text) ? fileArg(text.slice(1)) : text
-        }
         method = "POST"
-        body = JSON.stringify({ handle, args: inputs, ...(gen !== undefined && { gen }) })
+        body = JSON.stringify({ handle, args: inputsOf(values), ...(gen !== undefined && { gen }) })
       }
     }
 

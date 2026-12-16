@@ -101,13 +101,15 @@ test("the first baba command starts the front door, which gives the session its 
     // The rail's menu asks for the sessions at its own origin.
     expect(await (await fetch(`${at}${FRONT_ROUTE}/sessions`)).json()).toMatchObject({ sessions: [{ name, port: own }], front: port })
 
-    // The door's rules hold here: another host or another origin is refused, and a call carries no token of the agent's.
+    // The door's rules hold here: another host or another origin is refused, and a call carries no token of the agent's: a
+    // browser's text read is shut, and a program's, by the address alone, is read.
     expect((await fetch(`${at}/`, { headers: { host: "evil.example" } })).status).toBe(403)
     expect((await fetch(`${at}/`, { headers: { host: `evil.example:${own}` } })).status).toBe(403)
     const elsewhere = { origin: "http://evil.example", "content-type": "application/json" }
 
     expect((await fetch(`${at}/`, { method: "POST", headers: elsewhere, body: "{}" })).status).toBe(403)
-    expect((await fetch(`${at}/`, { headers: { accept: "text/plain" } })).status).toBe(401)
+    expect((await fetch(`${at}/`, { headers: { accept: "text/plain", "sec-fetch-site": "same-origin" } })).status).toBe(401)
+    expect((await fetch(`${at}/`, { headers: { accept: "text/plain" } })).status).toBe(200)
 
     // One address per port: a tab opened at another name of it is sent to the one; anything else asked there is refused.
     const named = await fetch(`${at}/tabs/1?x=1`, { headers: { ...NAVIGATION, host: `localhost:${own}` }, redirect: "manual" })
