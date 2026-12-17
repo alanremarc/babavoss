@@ -1,7 +1,7 @@
 // BabaShell main React shell: 44px icon rail, warm GPU-stacked cross-origin iframes, calm Home, and Salience GFM microscope
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
-import { CircleAlertIcon, EyeIcon, MicroscopeIcon, XIcon } from "lucide-react"
+import { CircleAlertIcon, EyeIcon, XIcon } from "lucide-react"
 import { Alert, AlertAction, AlertTitle, Button, cn } from "babavoss/ui"
 import type {
   ApiOpenPageResponse,
@@ -22,7 +22,7 @@ import type {
 import { AuditPage } from "./audit.tsx"
 import { ShellContext, type ShellBootstrap } from "./context.tsx"
 import { HomePage } from "./home.tsx"
-import { iconFor } from "./icons.tsx"
+import { iconFor, ProjectMonogram } from "./icons.tsx"
 import { PermissionsPage } from "./permissions.tsx"
 import { Rail, type RailEntry } from "./rail.tsx"
 import { SettingsPage } from "./settings.tsx"
@@ -669,9 +669,9 @@ export function Shell({ bootstrap }: { readonly bootstrap: ShellBootstrap }) {
       const skillsRoute = `/w/${encodeURIComponent(activeProject.slug)}/skills`
       dynamicItems.push({
         id: `workspace-skills:${activeProject.slug}`,
-        label: "skills",
-        tooltip: `skills · ${activeProject.name}`,
-        icon: <MicroscopeIcon aria-hidden />,
+        label: activeProject.name,
+        tooltip: `${activeProject.name} · Skills`,
+        icon: <ProjectMonogram name={activeProject.name} />,
         unopened: parsedRoute.kind !== "skills",
         onSelect: () => navigate(skillsRoute),
       })

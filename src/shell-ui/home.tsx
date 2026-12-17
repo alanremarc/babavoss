@@ -19,6 +19,7 @@ import {
 } from "lucide-react"
 import { Badge, Button, cn, Frame, Input } from "babavoss/ui"
 import { useShell } from "./context.tsx"
+import { ProjectMonogram } from "./icons.tsx"
 import { Places } from "./skills/parts.tsx"
 
 function formatBytes(bytes: number): string {
@@ -247,7 +248,10 @@ export function HomePage() {
                             isActive ? "bg-primary/15 text-primary" : "bg-muted text-muted-foreground group-hover:text-foreground",
                           )}
                         >
-                          <FolderGit2Icon className="size-3.5" aria-hidden />
+                          <ProjectMonogram
+                            name={proj.name}
+                            className="inline-flex items-center justify-center text-[11px] font-semibold tracking-tight leading-none uppercase select-none"
+                          />
                         </span>
                         <div className="min-w-0 flex-1">
                           <div className="flex flex-wrap items-center gap-2">
