@@ -55,6 +55,8 @@ export function HomePage() {
     route,
     navigate,
     projects,
+    activeProject,
+    selectProject,
     pages,
     status,
     addProject,
@@ -111,7 +113,7 @@ export function HomePage() {
     try {
       const created = await addProject(trimmed)
       setNewProjectPath("")
-      navigate(`/w/${encodeURIComponent(created.slug)}/skills`)
+      selectProject(created.slug)
     } catch (err) {
       setProjectError(err instanceof Error ? err.message : String(err))
     } finally {
@@ -171,9 +173,20 @@ export function HomePage() {
                   Pick a project to open its babas and Salience GFM skills workbench, or add a local repository path.
                 </p>
               </div>
-              <span className="font-mono text-badge text-muted-foreground tabular-nums">
-                {projects.length} {projects.length === 1 ? "workspace" : "workspaces"}
-              </span>
+              <div className="flex items-center gap-2">
+                {activeProject && (
+                  <button
+                    type="button"
+                    className="cursor-pointer font-mono text-badge text-muted-foreground transition-colors hover:text-foreground"
+                    onClick={() => selectProject(null)}
+                  >
+                    Clear active
+                  </button>
+                )}
+                <span className="font-mono text-badge text-muted-foreground tabular-nums">
+                  {projects.length} {projects.length === 1 ? "workspace" : "workspaces"}
+                </span>
+              </div>
             </div>
 
             <form
@@ -211,65 +224,85 @@ export function HomePage() {
               </div>
             ) : (
               <div className="flex flex-col gap-2">
-                {projects.map((proj) => (
-                  <div
-                    key={proj.slug}
-                    data-project-card={proj.slug}
-                    className="group flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card/80 px-3.5 py-3 shadow-xs transition-colors hover:border-foreground/25"
-                  >
-                    <button
-                      type="button"
-                      className="flex min-w-0 flex-1 cursor-pointer items-start gap-2.5 text-left outline-none"
-                      onClick={() => navigate(`/w/${encodeURIComponent(proj.slug)}/skills`)}
-                    >
-                      <span className="mt-0.5 grid size-7 shrink-0 place-items-center rounded-lg bg-muted text-muted-foreground group-hover:text-foreground">
-                        <FolderGit2Icon className="size-3.5" aria-hidden />
-                      </span>
-                      <div className="min-w-0 flex-1">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="truncate font-medium text-foreground">{proj.name}</span>
-                          {!proj.exists && (
-                            <Badge variant="destructive" className="text-badge">
-                              missing
-                            </Badge>
-                          )}
-                          {proj.openPages > 0 && (
-                            <Badge variant="default" className="font-mono text-badge tabular-nums">
-                              {proj.openPages} open
-                            </Badge>
-                          )}
-                          <Badge variant="outline" className="font-mono text-badge text-muted-foreground tabular-nums">
-                            {proj.skillCount} {proj.skillCount === 1 ? "baba" : "babas"}
-                          </Badge>
-                        </div>
-                        <div className="truncate font-mono text-badge text-muted-foreground" title={proj.path}>
-                          {proj.path}
-                        </div>
-                      </div>
-                    </button>
+                {projects.map((proj) => {
+                  const isActive = activeProject?.slug === proj.slug
 
-                    <div className="flex shrink-0 items-center gap-1.5">
-                      <Button
-                        size="xs"
-                        variant="outline"
-                        onClick={() => navigate(`/w/${encodeURIComponent(proj.slug)}/skills`)}
+                  return (
+                    <div
+                      key={proj.slug}
+                      data-project-card={proj.slug}
+                      className={cn(
+                        "group flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card/80 px-3.5 py-3 shadow-xs transition-colors",
+                        isActive ? "border-primary/70 ring-1 ring-primary/25" : "border-border hover:border-foreground/25",
+                      )}
+                    >
+                      <button
+                        type="button"
+                        className="flex min-w-0 flex-1 cursor-pointer items-start gap-2.5 text-left outline-none"
+                        onClick={() => selectProject(proj.slug)}
                       >
-                        <MicroscopeIcon className="size-3" aria-hidden />
-                        <span>Skills</span>
-                        <ArrowUpRightIcon className="size-3 text-muted-foreground" aria-hidden />
-                      </Button>
-                      <Button
-                        size="icon-xs"
-                        variant="ghost"
-                        aria-label={`Remove ${proj.name}`}
-                        className="text-muted-foreground hover:text-destructive"
-                        onClick={() => void removeProject(proj.slug)}
-                      >
-                        <XIcon className="size-3" />
-                      </Button>
+                        <span
+                          className={cn(
+                            "mt-0.5 grid size-7 shrink-0 place-items-center rounded-lg",
+                            isActive ? "bg-primary/15 text-primary" : "bg-muted text-muted-foreground group-hover:text-foreground",
+                          )}
+                        >
+                          <FolderGit2Icon className="size-3.5" aria-hidden />
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="truncate font-medium text-foreground">{proj.name}</span>
+                            {isActive && (
+                              <Badge variant="secondary" className="text-badge">
+                                Active
+                              </Badge>
+                            )}
+                            {!proj.exists && (
+                              <Badge variant="destructive" className="text-badge">
+                                missing
+                              </Badge>
+                            )}
+                            {proj.openPages > 0 && (
+                              <Badge variant="default" className="font-mono text-badge tabular-nums">
+                                {proj.openPages} open
+                              </Badge>
+                            )}
+                            <Badge variant="outline" className="font-mono text-badge text-muted-foreground tabular-nums">
+                              {proj.skillCount} {proj.skillCount === 1 ? "baba" : "babas"}
+                            </Badge>
+                          </div>
+                          <div className="truncate font-mono text-badge text-muted-foreground" title={proj.path}>
+                            {proj.path}
+                          </div>
+                        </div>
+                      </button>
+
+                      <div className="flex shrink-0 items-center gap-1.5">
+                        <Button
+                          size="xs"
+                          variant="outline"
+                          onClick={() => {
+                            selectProject(proj.slug)
+                            navigate(`/w/${encodeURIComponent(proj.slug)}/skills`)
+                          }}
+                        >
+                          <MicroscopeIcon className="size-3" aria-hidden />
+                          <span>Skills</span>
+                          <ArrowUpRightIcon className="size-3 text-muted-foreground" aria-hidden />
+                        </Button>
+                        <Button
+                          size="icon-xs"
+                          variant="ghost"
+                          aria-label={`Remove ${proj.name}`}
+                          className="text-muted-foreground hover:text-destructive"
+                          onClick={() => void removeProject(proj.slug)}
+                        >
+                          <XIcon className="size-3" />
+                        </Button>
+                      </div>
                     </div>
-                  </div>
-                ))}
+                  )
+                })}
               </div>
             )}
           </section>

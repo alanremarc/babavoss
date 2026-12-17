@@ -29,6 +29,22 @@ import { SettingsPage } from "./settings.tsx"
 import { SkillsMicroscope } from "./skills/microscope.tsx"
 
 const ORDER_KEY = "babashell.railOrder.v1"
+const SELECTED_PROJECT_KEY = "babashell.selectedProject.v1"
+
+function loadSelectedProject(pathname: string): string | null {
+  const initial = routeKind(pathname)
+
+  if ((initial.kind === "skills" || initial.kind === "page") && initial.projectSlug) {
+    return initial.projectSlug
+  }
+  try {
+    const saved = sessionStorage.getItem(SELECTED_PROJECT_KEY)
+
+    return saved && saved.trim() ? saved : null
+  } catch {
+    return null
+  }
+}
 
 function loadRailOrder(): string[] {
   try {
@@ -98,6 +114,7 @@ function routeKind(pathname: string): ParsedShellRoute {
 
 export function Shell({ bootstrap }: { readonly bootstrap: ShellBootstrap }) {
   const [route, setRoute] = useState<string>(() => location.pathname || "/")
+  const [selectedProjectSlug, setSelectedProjectSlug] = useState<string | null>(() => loadSelectedProject(location.pathname || "/"))
   const [projects, setProjects] = useState<readonly ApiProjectSummary[]>([])
   const [skills, setSkills] = useState<readonly ApiSkillSummary[]>([])
   const [pages, setPages] = useState<readonly ApiPageSummary[]>([])
@@ -284,6 +301,19 @@ export function Shell({ bootstrap }: { readonly bootstrap: ShellBootstrap }) {
     void waitForHostAndReload()
   }, [api, notify, waitForHostAndReload])
 
+  const selectProject = useCallback((slug: string | null) => {
+    setSelectedProjectSlug(slug)
+    try {
+      if (slug) {
+        sessionStorage.setItem(SELECTED_PROJECT_KEY, slug)
+      } else {
+        sessionStorage.removeItem(SELECTED_PROJECT_KEY)
+      }
+    } catch {
+      // Ignore storage errors
+    }
+  }, [])
+
   const parsedRoute = useMemo(() => routeKind(route), [route])
 
   const activeProject = useMemo<ApiProjectSummary | null>(() => {
@@ -304,12 +334,34 @@ export function Shell({ bootstrap }: { readonly bootstrap: ShellBootstrap }) {
         return projects.find((p) => p.path === page.projectDir) ?? null
       }
     }
+    if (selectedProjectSlug) {
+      return projects.find((p) => p.slug === selectedProjectSlug) ?? null
+    }
 
     return null
-  }, [parsedRoute, projects, pages])
+  }, [parsedRoute, projects, pages, selectedProjectSlug])
+
+  useEffect(() => {
+    if ((parsedRoute.kind === "skills" || parsedRoute.kind === "page") && parsedRoute.projectSlug) {
+      if (selectedProjectSlug !== parsedRoute.projectSlug) {
+        selectProject(parsedRoute.projectSlug)
+      }
+    } else if (parsedRoute.kind === "page") {
+      const page = pages.find((x) => x.pageId === parsedRoute.pageId)
+      const owner = page ? projects.find((p) => p.path === page.projectDir) : undefined
+
+      if (owner && selectedProjectSlug !== owner.slug) {
+        selectProject(owner.slug)
+      }
+    }
+  }, [parsedRoute, pages, projects, selectedProjectSlug, selectProject])
 
   const activeProjectSlugRef = useRef<string | undefined>(undefined)
-  activeProjectSlugRef.current = activeProject?.slug ?? (parsedRoute.kind === "skills" || parsedRoute.kind === "page" ? parsedRoute.projectSlug : undefined)
+  activeProjectSlugRef.current =
+    activeProject?.slug ??
+    ((parsedRoute.kind === "skills" || parsedRoute.kind === "page") ? parsedRoute.projectSlug : undefined) ??
+    selectedProjectSlug ??
+    undefined
 
   const refreshCore = useCallback(async () => {
     try {
@@ -367,6 +419,9 @@ export function Shell({ bootstrap }: { readonly bootstrap: ShellBootstrap }) {
     async (slug: string) => {
       await api(`/__api/projects/${encodeURIComponent(slug)}`, { method: "DELETE" })
       notify(`Removed project ${slug}`)
+      if (selectedProjectSlug === slug) {
+        selectProject(null)
+      }
       await refreshCore()
       const parsed = routeKind(routeRef.current)
 
@@ -374,7 +429,7 @@ export function Shell({ bootstrap }: { readonly bootstrap: ShellBootstrap }) {
         navigate("/")
       }
     },
-    [api, navigate, notify, refreshCore],
+    [api, navigate, notify, refreshCore, selectedProjectSlug, selectProject],
   )
 
   const previewSettings = useCallback(
@@ -729,6 +784,7 @@ export function Shell({ bootstrap }: { readonly bootstrap: ShellBootstrap }) {
       navigate,
       projects,
       activeProject,
+      selectProject,
       skills,
       pages,
       status,
@@ -758,6 +814,7 @@ export function Shell({ bootstrap }: { readonly bootstrap: ShellBootstrap }) {
       navigate,
       projects,
       activeProject,
+      selectProject,
       skills,
       pages,
       status,

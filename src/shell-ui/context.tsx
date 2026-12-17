@@ -27,6 +27,7 @@ export interface ShellContextValue {
   readonly navigate: (to: string) => void
   readonly projects: readonly ApiProjectSummary[]
   readonly activeProject: ApiProjectSummary | null
+  readonly selectProject: (slug: string | null) => void
   readonly skills: readonly ApiSkillSummary[]
   readonly pages: readonly ApiPageSummary[]
   readonly status: ApiStatusResponse | null
