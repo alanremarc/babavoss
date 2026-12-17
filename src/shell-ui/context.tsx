@@ -41,6 +41,7 @@ export interface ShellContextValue {
   readonly removeProject: (slug: string) => Promise<void>
   readonly openSkillPage: (skill: string, opts?: { pageId?: string; headless?: boolean; projectSlug?: string }) => Promise<void>
   readonly closePage: (pageId: string) => Promise<void>
+  readonly deletePage: (pageId: string) => Promise<void>
   readonly reloadPage: (pageId: string) => Promise<void>
   readonly permitSkill: (skill: string) => Promise<void>
   readonly revokeSkill: (skill: string) => Promise<void>

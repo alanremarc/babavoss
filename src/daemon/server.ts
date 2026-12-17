@@ -1022,6 +1022,38 @@ export class SurfaceDaemon {
     })
   }
 
+  async deletePage(pageId: string): Promise<{ readonly ok: true; readonly pageId: string; readonly removed: boolean }> {
+    const slot = this.slots.get(pageId)
+
+    if (slot) {
+      await this.enqueue(slot, async () => {
+        if (slot.headlessInstance) {
+          const toStop = slot.headlessInstance
+          slot.headlessInstance = null
+          await toStop.stop().catch(() => {})
+        }
+        for (const client of slot.clients.values()) {
+          try {
+            client.ws.close(1000, "page deleted")
+          } catch {
+            // Ignore
+          }
+        }
+        slot.clients.clear()
+        await this.capabilities.closeWatches?.(pageId)
+      })
+      this.slots.delete(pageId)
+    }
+
+    const hadSave = (await this.saves.load(pageId)) !== null
+    await this.saves.remove?.(pageId)
+    const hadPage = this.pages.remove(pageId)
+    this.emitShellEvent("pages_changed", { pageId })
+    this.emitShellEvent("projects_changed", { pageId })
+
+    return { ok: true, pageId, removed: hadSave || hadPage || Boolean(slot) }
+  }
+
   private async rebuildSkillLive(skill: DiscoveredSkill): Promise<{ dir: string; sha: string }> {
     const outDir = join(this.paths.root, ".live-cache", skill.name)
     await buildSkillBundleToDir(skill.dir, outDir)
@@ -2029,6 +2061,12 @@ export class SurfaceDaemon {
         const drain = url.searchParams.get("peek") !== "1"
 
         return jsonResponse(await this.listPages(includeClosed, drain))
+      }
+
+      if (req.method === "DELETE" && url.pathname.startsWith("/__api/pages/")) {
+        const pageId = decodeURIComponent(url.pathname.slice("/__api/pages/".length))
+
+        return jsonResponse(await this.deletePage(pageId))
       }
 
       if (req.method === "POST" && url.pathname === "/__api/open") {

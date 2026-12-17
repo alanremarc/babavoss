@@ -399,6 +399,10 @@ export class PageRegistry {
     return this.toSnapshot(record)
   }
 
+  remove(pageId: string): boolean {
+    return this.pages.delete(pageId)
+  }
+
   peekNotices(): readonly PageNotice[] {
     return [...this.notices]
   }

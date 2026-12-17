@@ -524,6 +524,26 @@ export function Shell({ bootstrap }: { readonly bootstrap: ShellBootstrap }) {
     [api, navigate, refreshCore],
   )
 
+  const deletePage = useCallback(
+    async (pageId: string) => {
+      await api(`/__api/pages/${encodeURIComponent(pageId)}`, { method: "DELETE" })
+      setWarmPageIds((cur) => cur.filter((id) => id !== pageId))
+      setLoadingPages((cur) => {
+        const next = new Set(cur)
+        next.delete(pageId)
+
+        return next
+      })
+      notify(`Deleted saved page ${pageId}`)
+      await refreshCore()
+      const parsed = routeKind(routeRef.current)
+      if (parsed.kind === "page" && parsed.pageId === pageId) {
+        navigate("/")
+      }
+    },
+    [api, navigate, notify, refreshCore],
+  )
+
   const reloadPage = useCallback(
     async (pageId: string) => {
       setLoadingPages((cur) => new Set(cur).add(pageId))
@@ -798,6 +818,7 @@ export function Shell({ bootstrap }: { readonly bootstrap: ShellBootstrap }) {
       removeProject,
       openSkillPage,
       closePage,
+      deletePage,
       reloadPage,
       permitSkill,
       revokeSkill,
@@ -828,6 +849,7 @@ export function Shell({ bootstrap }: { readonly bootstrap: ShellBootstrap }) {
       removeProject,
       openSkillPage,
       closePage,
+      deletePage,
       reloadPage,
       permitSkill,
       revokeSkill,

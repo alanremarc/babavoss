@@ -596,5 +596,19 @@ window.__surface = {
     expect(delRes.status).toBe(200)
     const listAfter = await (await fetch(`http://127.0.0.1:${info.port}/__api/projects`, { headers })).json() as { projects: Array<{ slug: string }> }
     expect(listAfter.projects.some((p) => p.slug === addB.slug)).toBe(false)
+
+    // Open + close + DELETE /__api/pages/<pageId> permanently kills saved checkpoint
+    const openedPage = await daemon.openPage({ skill: "alpha", pageId: "p-kill1", headless: true, projectDir: projA })
+    expect(openedPage.pageId).toBe("p-kill1")
+    await daemon.performAct({ pageId: "p-kill1", handle: "noop", gen: 0 })
+    await daemon.closePage({ pageId: "p-kill1" })
+    expect((await daemon.listPages(true, false)).pages.some((p) => p.pageId === "p-kill1")).toBe(true)
+
+    const delPageRes = await fetch(`http://127.0.0.1:${info.port}/__api/pages/p-kill1`, {
+      method: "DELETE",
+      headers,
+    })
+    expect(delPageRes.status).toBe(200)
+    expect((await daemon.listPages(true, false)).pages.some((p) => p.pageId === "p-kill1")).toBe(false)
   })
 })

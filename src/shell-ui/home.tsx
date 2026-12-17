@@ -63,6 +63,7 @@ export function HomePage() {
     addProject,
     removeProject,
     openSkillPage,
+    deletePage,
     refreshStatus,
     installHostService,
     removeHostService,
@@ -77,7 +78,9 @@ export function HomePage() {
   const [confirmRemove, setConfirmRemove] = useState(false)
   const [actionError, setActionError] = useState<string | null>(null)
 
-  const closedSaved = pages.filter((p) => p.runtime === "closed" && p.hasSave)
+  const closedSaved = activeProject
+    ? pages.filter((p) => p.runtime === "closed" && p.hasSave && p.projectDir === activeProject.path)
+    : []
   const isHomeVisible = route === "/"
   const isConfigured = Boolean(status && (status.mode === "service" || status.service.installed))
 
@@ -311,34 +314,54 @@ export function HomePage() {
             )}
           </section>
 
-          {/* Recent closed checkpoints across projects */}
-          {closedSaved.length > 0 && (
-            <section aria-label="Saved checkpoints" className="flex flex-col gap-2">
-              <span className="text-badge font-medium tracking-wide text-muted-foreground uppercase">
-                Recent checkpoints
-              </span>
+          {/* Recent saved pages for the currently selected project */}
+          {activeProject && closedSaved.length > 0 && (
+            <section aria-label="Recent saved pages" className="flex flex-col gap-2">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-badge font-medium tracking-wide text-muted-foreground uppercase">
+                  Saved pages · {activeProject.name} ({closedSaved.length})
+                </span>
+                {closedSaved.length > 1 && (
+                  <button
+                    type="button"
+                    className="cursor-pointer font-mono text-badge text-muted-foreground transition-colors hover:text-destructive"
+                    onClick={() => void Promise.all(closedSaved.map((p) => deletePage(p.pageId)))}
+                  >
+                    Kill all
+                  </button>
+                )}
+              </div>
               <div className="flex flex-wrap gap-1.5">
-                {closedSaved.slice(0, 8).map((p) => {
-                  const owner = projects.find((proj) => proj.path === p.projectDir)
-
-                  return (
-                    <Button
-                      key={p.pageId}
-                      size="xs"
-                      variant="outline"
+                {closedSaved.map((p) => (
+                  <div
+                    key={p.pageId}
+                    className="inline-flex items-center overflow-hidden rounded-md border border-border bg-card/80 text-meta shadow-xs"
+                  >
+                    <button
+                      type="button"
+                      className="inline-flex cursor-pointer items-center gap-1.5 px-2.5 py-1 text-foreground transition-colors hover:bg-accent"
                       onClick={() =>
                         void openSkillPage(p.skill, {
                           pageId: p.pageId,
-                          ...(owner ? { projectSlug: owner.slug } : {}),
+                          projectSlug: activeProject.slug,
                         })
                       }
                     >
-                      <span>{p.skill}</span>
-                      {owner && <span className="text-badge text-muted-foreground">{owner.name}</span>}
+                      <span className="font-medium">{p.skill}</span>
                       <span className="font-mono text-badge text-muted-foreground">{p.pageId}</span>
-                    </Button>
-                  )
-                })}
+                      <span className="font-mono text-badge text-muted-foreground/75">g{p.gen}</span>
+                    </button>
+                    <button
+                      type="button"
+                      aria-label={`Kill saved page ${p.skill} ${p.pageId}`}
+                      title="Kill saved page"
+                      className="inline-flex cursor-pointer items-center border-l border-border/70 px-1.5 py-1 text-muted-foreground transition-colors hover:bg-destructive/15 hover:text-destructive"
+                      onClick={() => void deletePage(p.pageId)}
+                    >
+                      <XIcon className="size-3" />
+                    </button>
+                  </div>
+                ))}
               </div>
             </section>
           )}
