@@ -1,15 +1,22 @@
 {
   "name": "babavoss",
-  "version": "0.2.0",
-  "description": "Minimalist Page-First Browser Runtime Skill OS (BabaShell) with opt-in Tailwind v4 + shadcn default UI kit.",
-  "private": true,
+  "version": "0.92.0",
+  "description": "Page-first browser runtime and interactive workbench for Agent Skills, with opt-in Tailwind v4 + shadcn UI kit.",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/alanremarc/babavoss.git"
+  },
+  "homepage": "https://babavoss.org",
   "type": "module",
   "os": ["darwin", "linux"],
   "engines": {
     "bun": ">=1.4.0"
   },
+  "files": ["src", "skills", "README.md", "LICENSE", "CHANGELOG.md"],
   "bin": {
     "baba": "./src/cli/surf.ts",
+    "babavoss": "./src/cli/surf.ts",
     "surf": "./src/cli/surf.ts"
   },
   "exports": {
@@ -17,12 +24,14 @@
     "./core": "./src/core/index.ts",
     "./client": "./src/client/index.ts",
     "./ui": "./src/kit/index.ts",
-    "./styles.css": "./src/kit/styles.css"
+    "./styles.css": "./src/kit/styles.css",
+    "./package.json": "./package.json"
   },
   "scripts": {
     "check": "tsc --noEmit",
     "test": "bun test",
-    "spec": "bun test spec/",
+    "spec": "bun test",
+    "spec:whole": "bun test --timeout=30000",
     "baba": "bun src/cli/surf.ts",
     "surf": "bun src/cli/surf.ts"
   },

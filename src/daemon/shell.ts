@@ -138,7 +138,7 @@ export function renderShellHtml(options: ShellRenderOptions): string {
     bootId: options.bootId ?? "",
     projectDir: options.projectDir,
     projectName: basename(options.projectDir) || "workspace",
-    version: options.version ?? "0.2.0",
+    version: options.version ?? "0.92.0",
     settings,
   }).replace(/</g, "\\u003c")
 

@@ -106,7 +106,7 @@ import {
 } from "./stores.ts"
 import { SkillWatcher } from "./watcher.ts"
 
-const DAEMON_VERSION = "0.2.0"
+const DAEMON_VERSION = "0.92.0"
 const DAEMON_ENTRY = join(dirname(fileURLToPath(import.meta.url)), "run.ts")
 const SSE_HEARTBEAT_MS = 15_000
 
