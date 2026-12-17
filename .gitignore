@@ -1,9 +1,8 @@
 node_modules/
-.baba/
-/.cache/
+.local/
+.surface/
+*.log
 .DS_Store
-/.local/
-/notes/
+/.cache/
 /.claude/worktrees/
-/.claude/launch.json
 /.claude/settings.local.json

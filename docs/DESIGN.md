@@ -1,316 +1,330 @@
-# Baba Voss
+# Surface OS — Architecture & Design
 
-Give Agent Skills babas and an interactive workbench. A baba is a live, stateful UI that lives in a skill: a tool an agent works with for a person. It is conceived UI first, each action as a control on the page, and its view is the source the page follows. The agent reads and acts on it through `baba`, and the person watches and steers it in a browser tab. Both see the same state, and both change it. Each UI-capable skill bundles a standalone `baba/` Bun package beside its `SKILL.md`. `babavoss` is one package with two halves: **the host**, the evergreen `baba` command, session tab server, front door, and what runs the shell the person sees around a baba's page (`bin/baba.ts` + `host/`), and the **SDK**, the framework a baba is built with (`babavoss/core`, `babavoss/ui`, `babavoss/styles.css`, pinned inside each skill's `baba/package.json`). Agent orchestration belongs entirely to the user's harness.
+Surface OS is a minimalist **Browser-Runtime Skill OS**. It gives AI agents and humans a shared, stateful execution surface for every skill: a **microkernel host daemon** paired with **sandboxed user-space skill VMs** running as standard web applications.
 
-The root skill is `babavoss` (the package's `skill/`): it teaches operating babas, authoring and evolving Salience GFM promptware and building babas, and its baba is the shell, which every other skill's baba opens in. The shell has two places of its own, `/skills` (the microscope over the skills' promptware) and `/settings`, and every other skill's baba is a tab inside it. The host is what runs it. The shell's code still lives in `host/shell/`, beside the host's: its place lags these words until the next release moves it into the skill.
+Design leads code. Every module, wire message, and file layout must match the invariants and vocabulary in this document.
 
-Pre-v1 releases install from GitHub (`bun add -g github:alanremarc/babavoss`), with the root skill `babavoss` installed via `baba skill` (operating babas, inspecting and authoring Salience GFM promptware at `/skills`, and building babas) and optional skills (`explorer`, `imagine`, `review`, `verification`, or any GitHub repo) installed on demand via `baba add <name-or-repo>`.
+---
 
-## Architecture
+## 1. Core Thesis & Architectural Split
 
-### The whole
+Traditional agent tooling forces a false choice between brittle headless scripts (invisible to humans) and heavyweight framework-coupled UIs (privileged, hard to sandbox, locked to one frontend stack).
+
+Surface OS splits the system across a strict kernel/user-space boundary:
+
+| Plane | Component | Authority | Responsibility |
+| --- | --- | --- | --- |
+| **Kernel** | **Host Daemon** (`127.0.0.1:7777`, single resident Bun process) | Full host OS access (brokered via policy) | `*.localhost` routing, static/dev bundle serving, skill discovery, Single Active Leader Lease, write-through `save.json`, capability policy + hash pinning, Host Capability RPC, append-only audit log, CLI net-diff state, `HeadlessRuntime` lifecycle. |
+| **User Space** | **Skill VM** (Real Browser Tab or Headless Browser/Worker) | **Zero ambient authority** (browser sandbox) | Runs a skill's web bundle (`surface.ts` + optional `ui/`). Holds live domain state, computes `view(route)`, validates & executes `act(handle, payload)`, serializes `dump()` / hydrates `load(snapshot)`, calls `host.*` only through granted RPC. |
+
+### Pluggable `HeadlessRuntime` Port
+
+When no real browser tab is open for `(session, skill)`, the daemon runs the Skill VM behind a `HeadlessRuntime` port (`src/contracts/`):
+
+1. **Lightpanda CDP adapter (default)**: runs the skill in [Lightpanda](https://lightpanda.io/) (Zig + V8 headless browser) over Chrome DevTools Protocol (`Runtime.evaluate`, page navigation, console/error forwarding). Fast startup, tiny memory footprint, real V8 + DOM semantics.
+2. **Isolated Worker/JS fallback adapter**: runs `surface.ts` inside an isolated Bun `Worker` (with browser globals stubbed and `window.__SURFACE_HEADLESS = true`, zero host/Bun globals exposed to skill code). Enables CI, zero-binary environments, and fast unit/story runs when Lightpanda is absent.
+
+Both adapters satisfy the identical `HeadlessRuntime` contract and execute the same Phase 1 boot path.
+
+---
+
+## 2. Origin Isolation & URL Topology (`*.localhost:7777`)
+
+Surface OS uses RFC 6761 `*.localhost` loopback resolution (native in Chromium, Firefox, Safari, and Lightpanda with zero `/etc/hosts` or DNS configuration).
+
+| URL | Served Content | Purpose |
+| --- | --- | --- |
+| `http://localhost:7777/` | **Launcher** (daemon-served minimal UI) | Lists all discovered skills (project + global) and active sessions. Enables **human-first opening**: a person opens any skill directly in a browser tab before the agent ever invokes it. |
+| `http://<skill>.<session>.localhost:7777/` | Skill's packed `dist/` (or dev `Bun.build` output) | Serves the skill web app at **root `/`**. Full browser origin isolation per `(session, skill)`. |
+| `ws://<skill>.<session>.localhost:7777/__surface/rpc?token=<launchToken>` | **Host Capability & Lease RPC** | Per-launch authenticated WebSocket carrying lease handshakes, daemon→VM `view`/`act`/`dump` calls, follower sync, and VM→daemon `host.*` capability syscalls. |
+
+### Why Subdomain Origins Matter
+
+- **Root-relative everything**: vendor libraries, ES modules, CSS, fonts, WASM binaries, Web Workers, and SPA routers all resolve cleanly at `/` with zero path-rewriting hacks.
+- **True origin boundary**: browser `localStorage`, IndexedDB, caches, and cookies are isolated per `(session, skill)` — one skill cannot read another skill's origin storage or forge another skill's RPC token.
+- **Dev vs. packed parity**: in dev mode the daemon runs on-demand `Bun.build` into memory/cache; in packed mode it serves the immutable `dist/` directory. The URL shape and runtime contract are identical.
+
+---
+
+## 3. Uniform Skill Model & Two-Phase Boot
+
+Interactive visual skills and headless automation scripts share **one uniform contract**.
+
+### Skill Directory Shape
 
 ```text
-                          person
-             talks │                  │ watches, acts
-    ┌─ harness ────┴──────┐   ┌─ page ┴──────────────────────┐
-    │        agent        │   │ shell ui (theme · toasts ·   │
-    │  loads SKILL.md     │   │  modals · rail ·             │
-    │                     │   │  edit mode)                  │
-    └──┬───────────▲──────┘   │  ├─ iframe: a skill's baba   │
-       │ command   │ present  │  └─ iframe: a skill's baba   │
-       │ actions   │ net diff └──┬───────────▲───────────────┘
-    ┌──▼───────────┴─────────────▼───────────┴───────────────┐
-    │ session tab server over Supervisor (one per session)   │
-    │   ├─ supervisor ──► skill/baba process (the root's)    │
-    │   └─ supervisor ──► skill/baba process (one tab)       │
-    └────────────────────────────────────────────────────────┘
+<skill-dir>/
+├── SKILL.md           # Agent-facing intent, taste, and when to invoke
+├── surface.json       # Manifest: name, entry, dist, capabilities, description
+├── surface.ts         # Phase 1: domain state + window.__surface (required)
+├── ui/                # Phase 2: optional browser UI (React, Three.js, Canvas, vanilla...)
+└── dist/              # Packed production bundle (hashed for permissions.json)
 ```
 
+A **script-only skill** simply omits `ui/`. It still declares `surface.json`, boots `surface.ts` in V8/headless, calls granted `host.*` capabilities, exposes `view`/`act` handles to `surf`, checkpoints state if needed, and is tested black-box via `story()`.
+
+### Two-Phase Boot Sequence
+
+Every skill entry HTML/JS executes two explicit phases inside the browser engine:
+
+1. **Phase 1 — Logic (unconditional; runs in Lightpanda, Worker fallback, and Real Browser)**:
+   - Evaluates `surface.ts`.
+   - Connects the daemon lease/RPC channel (when launched by the daemon) and awaits initial `load(snapshot)` if a `save.json` checkpoint exists.
+   - Registers the required global contract:
+     ```ts
+     window.__surface = {
+       view(route: string): ViewSnapshot | Promise<ViewSnapshot>
+       act(handle: string, payload?: unknown): ActResult | Promise<ActResult>
+       dump(): unknown | Promise<unknown>
+       load(snapshot: unknown): void | Promise<void>
+     }
+     ```
+   - Signals ready to the Host Daemon.
+
+2. **Phase 2 — Visual UI (browser-only)**:
+   - Guarded strictly by `if (!window.__SURFACE_HEADLESS)`.
+   - Dynamically mounts `ui/` (arbitrary vendor libraries, frameworks, WebGL/Three.js, Canvas, SVG, or vanilla DOM).
+   - Obeys **UI-follows-View**: renders only `facts` from `view()`, enables controls only for offered `handles`, dispatches mutations exclusively through `act()` on explicit user gestures, and holds zero shadow domain state.
+
+### View & Action Contract
+
+- **`view(route)`** returns a deterministic, serializable `ViewSnapshot`:
+  - `route`: canonical route string (e.g. `"/"`, `"/items/42"`).
+  - `title`: short human/agent title for the current route.
+  - `facts`: structured, high-signal current truth (kept concise — view byte size is audited).
+  - `handles`: explicit map/list of currently valid actions (`name`, `description`, optional input schema/hint). If an action is not valid in the current state, it MUST NOT be offered.
+  - `links` (optional): navigable sub-routes from this view.
+- **`act(handle, payload)`** attempts one domain transition:
+  - **Success (`200`)**: mutates state. Returns `{ ok: true, quiet?: boolean, route?: string, summary?: string }`. Non-quiet mutations increment `gen` and trigger write-through checkpointing.
+  - **Refusal (`422`)**: domain invariant or unknown/unoffered handle rejected the action. State is unchanged, `gen` does NOT increment, returns `{ ok: false, status: 422, reason: string }`.
+- **`dump()` / `load(snapshot)`**: pure JSON-serializable state snapshot used for write-through checkpointing, lease handoff, crash recovery, and portable "Load Save" transfers.
+
+---
+
+## 4. Single Active Leader Lease
+
+For any `(session, skill)` pair, the Host Daemon enforces a **Single Active Leader Lease**. Exactly one VM instance owns mutation authority at any moment.
+
 ```text
-person     Asks and decides.
-agent      Does the work; discovers capabilities through harness skills (`SKILL.md`). It has no name of its own:
-           the name it reports is its session's, the name of the page (see session).
-harness    Hosts the agent: Claude Code, Codex, Antigravity.
-session    One conversation of the harness (keyed by harness session ID under `~/.baba/sessions/<id>/`), given
-           a unique readable name at its first open: a two-word Northern name such as `jorunn-icebound`, the
-           next free one where taken, kept for its life. It names the session's page: `baba` prints it on the
-           `page:` line beside the address, and the browser tab's title and footer show it, so the person
-           matches each chat to its window by one word, never a port; commands target an explicit session ID
-           with `--session <id>` or `BABAVOSS_SESSION`, and a session's name given there is refused with its id,
-           never taken for a new session's. Its browser address is its port (see `front door`).
-front door One resident process per machine, on loopback only. Lists every session at
-           `http://127.0.0.1:<port>/` (default 8677, set in `~/.baba/settings.json`), and gives each session a
-           port of its own, kept for the session's life and never given to another. It holds every session's
-           port, awake or asleep, sends what arrives there to that session's runtime, and wakes the runtime
-           when the person opens the page. An old address, `127.0.0.1:<port>/<session-name>/`, is sent on to
-           the session's own. Where another process holds a session's port, the session is given a new one
-           and `baba` says so; old links then reach that process. Holds no baba state. Kept up by the
-           person's service manager once `baba service` installs it; otherwise started by the first `baba`
-           command. The session's own agent never goes through it; an agent by address does, and wakes a
-           sleeping session by it.
-host       The evergreen `baba` command (`bin/baba.ts`) and the session tab server (`host/`) over
-           `Supervisor`: discovers the babas in skills, supervises each baba process, reverse-proxies HTTP/SSE/UI
-           on one loopback port, tracks per-tab generations, and computes per-route pull-based diffs.
-sdk        The pure libraries a baba is built with, exported by `babavoss` (`babavoss/core`, `babavoss/ui`,
-           `babavoss/styles.css`), pinned in each skill's own `baba/package.json` so skills built against
-           different SDK versions coexist safely under one host. `babavoss/core` excludes the host's runtime internals;
-           `babavoss/ui` excludes the shell's chrome so a baba's bundle stays small. A baba receives the caller's
-           actor, `person` or `agent`, never which agent: a baba that wants an agent's identity asks for it
-           as an argument.
-page       Shows a session's open babas to the person at `http://127.0.0.1:<session-port>/`, an origin of its
-           own: a page of one session can list the others' names, but can neither call nor frame them; it is
-           answered only at that one address, and cross-origin mutations are refused. Its text, the agent's,
-           is answered without the token only to a program: a request with neither Origin nor Sec-Fetch-Site,
-           one of which every browser sets and no page can take off (see `address`). That is the whole fence, and it
-           leans on browsers sending Fetch Metadata. Cookies are not kept
-           apart by port, so nothing that must stay one session's is a cookie. Where the home has no front
-           door, the page is at its runtime's own port, which changes when it wakes.
+                ┌─────────────────────┐
+                │        IDLE         │  (state on disk in save.json)
+                └──────────┬──────────┘
+                           │
+         ┌─────────────────┴─────────────────┐
+         │ surf CLI request                  │ person opens browser tab
+         ▼                                   ▼
+┌─────────────────────┐             ┌─────────────────────┐
+│   HEADLESS LEADER   │ ──tab opens─▶│   BROWSER LEADER    │
+│ (Lightpanda/Worker) │  drain+stop │   (Real Browser)    │
+└──────────┬──────────┘             └──────────┬──────────┘
+           │ idle timeout /                    │ ▲
+           │ shutdown                          │ │ 2nd tab: follower
+           ▼                                   │ │ (or steals lease,
+┌─────────────────────┐                        │ │  demoting prior
+│        IDLE         │◀── last tab closes ────┘ │  leader)
+└─────────────────────┘                          ▼
+                                    ┌─────────────────────┐
+                                    │   BROWSER FOLLOWER  │
+                                    │ (renders live view, │
+                                    │  proxies gestures)  │
+                                    └─────────────────────┘
 ```
 
-### A baba
+### Lease Transitions
 
-```text
-              ┌─ skill/baba/ (own process + pinned SDK) ────┐
-              │  view at /               view at /a/1       │
-   agent ─────┤    facts                   facts            ├───── ui (iframe) ── person
-   reads,     │    actions                 actions          │      shows, acts,
-   calls      │                                             │      useInspector()
-   world ─────┤  event: what it heard outside               │
-              │                                             │
-              │  update ──► notices ────────────────────────┼──► shell toasts
-              └─────────────────────────────────────────────┘
+1. **Cold start (CLI first)**: Daemon starts `HeadlessRuntime` for `(session, skill)`, passes `save.json` via `load()`, grants leader lease, serves `view`/`act`.
+2. **Human takes over (tab opens while headless is leader)**:
+   - Daemon pauses incoming mutations for `(session, skill)` (brief single-flight queue).
+   - Drains in-flight `act`, calls `dump()`, writes `save.json`, and terminates the headless runtime instance.
+   - Issues a fresh `launchToken` and leader lease to the real browser tab; hydrates it from the flushed `save.json`.
+   - Resumes queued requests against the real browser tab (the human sees agent actions animate live in real time).
+3. **Second browser tab opens**:
+   - By default connects as a **follower**: receives pushed `view` updates and forwards user gestures (`act`) through the daemon to the current leader.
+   - May explicitly request **lease steal**: daemon demotes the prior tab to follower, flushes `dump()` → `save.json`, and promotes the requesting tab to leader.
+4. **Last browser tab closes**:
+   - Daemon already holds the latest write-through `save.json` from the last non-quiet `gen++` (and accepts a final best-effort flush on `beforeunload`/socket close).
+   - Lease returns to `IDLE`. The next `surf` call boots `HeadlessRuntime` from `save.json` seamlessly.
+5. **Human-first opening (tab opens before agent touches the skill)**:
+   - Person opens a skill from `http://localhost:7777/`.
+   - Browser tab becomes leader immediately; daemon records a pending session notice `opened by person: <skill>` (and similarly `closed by person: <skill>` on tab close).
+   - On the agent's very next `surf` call for that session, the daemon attaches the notice to the response header/envelope so the agent learns immediately what the person opened.
+
+---
+
+## 5. Write-Through Checkpointing (`save.json`)
+
+Every non-quiet mutation executes an atomic write-through sequence before the daemon returns `200`:
+
+1. Leader executes `act(handle, payload)` and returns `{ ok: true, quiet: false }`.
+2. Daemon increments `gen` (`gen = gen + 1`).
+3. Daemon calls `dump()` on the leader.
+4. Daemon writes `{ schemaVersion, skill, session, gen, savedAt, state }` atomically (`write temp → fsync → rename`) to:
+   ```text
+   ~/.surface/sessions/<session>/<skill>.save.json
+   ```
+5. Daemon acknowledges the `act` with the new `gen` and pushes updated views to any followers.
+
+### Properties
+
+- **Crash safety**: killing a browser tab, Lightpanda, or the daemon never loses an acknowledged mutation.
+- **Quiet actions**: explicitly ephemeral interactions (`quiet: true`, e.g., switching an inspection tab or toggling a local fold) do not increment `gen` and do not rewrite `save.json`.
+- **"Load Save" portability**: a `save.json` file is self-contained JSON. Copying it into another session (or importing it via CLI/launcher) restores the exact skill state via `load()` — enabling reproducible bug reports, branching experiments, and handoffs between sessions.
+
+---
+
+## 6. Default-Deny Host Capability RPC
+
+Skill VMs run in a browser sandbox with **zero ambient host access**. All interaction with the local machine flows through explicit, default-deny **Host Capability RPC**.
+
+### Capability Surface
+
+Skills declare required capabilities in `surface.json`:
+
+| Capability | Purpose | Scope Constraints |
+| --- | --- | --- |
+| `host.fs.read` | Read files / list directories | Allowed path roots / globs (workspace-relative or explicit paths) |
+| `host.fs.write` | Write / create / remove files | Allowed path roots / globs |
+| `host.fs.watch` | Subscribe to filesystem change events | Allowed path roots / globs |
+| `host.exec` | Execute external binaries | Explicit executable allowlist + optional arg constraints + working directory scope |
+| `host.net` | Outbound HTTP/fetch proxied by daemon | Explicit host/origin allowlist (prevents uncontrolled exfiltration) |
+
+### Hash Pinning (`~/.surface/permissions.json`)
+
+Grants are **never** stored by skill name alone. Every grant in `~/.surface/permissions.json` is pinned to the **SHA-256 hash of the skill's packed `dist/` bundle** (`bundleSha256`):
+
+```json
+{
+  "schemaVersion": 1,
+  "grants": {
+    "<skill-name>": {
+      "bundleSha256": "<sha256-hex>",
+      "grantedAt": "2026-12-17T20:00:00Z",
+      "capabilities": {
+        "host.fs.read": { "paths": ["$WORKSPACE/**"] }
+      }
+    }
+  }
+}
 ```
 
+- If a skill's `dist/` changes (upgrade, edit, or tampering), its `bundleSha256` changes and all prior grants become invalid until explicitly re-approved.
+- In dev mode (unpacked source), grants are explicitly marked ephemeral/dev-scoped to the current worktree and never silently promoted to packed grants.
+
+### Per-Launch-Token WebSocket RPC
+
+1. When granting a lease, the Host Daemon mints a cryptographically random `launchToken` bound to `(session, skill, leaseId)`.
+2. The Skill VM opens `ws://<skill>.<session>.localhost:7777/__surface/rpc?token=<launchToken>`.
+3. Every `host.*` RPC request includes `{ id, method, params }`.
+4. The Host Daemon validates:
+   - Active lease matches `launchToken`.
+   - Requested `method` is declared in `surface.json` AND granted in `permissions.json` for the current `bundleSha256`.
+   - Concrete `params` satisfy the grant's scope (e.g., canonicalized `realpath` inside allowed roots, no symlink escape, command in allowlist).
+5. The Host Daemon records the decision (`allow` or `deny`, method, duration, sanitized target) in `audit/<session>.jsonl` before returning the result or `E_CAPABILITY_DENIED`.
+
+---
+
+## 7. Agent CLI (`surf`), Net Diffs & Optimistic Concurrency
+
+The agent interacts with Surface OS strictly through the `surf` CLI (backed by `src/cli/surf.ts` talking to the Host Daemon on `127.0.0.1:7777`).
+
+### Pull-Based Per-Route Net Diffs
+
+- The Host Daemon maintains a per-agent cursor keyed by `(session, skill, route)`: `{ lastGen, lastView }`.
+- **First read of a route** (or with `--full`): returns the full `ViewSnapshot` (`gen`, `route`, `facts`, `handles`, `links`).
+- **Subsequent reads of the same route**: returns a compact **net diff** against `lastView` (changed/added/removed `facts`, changed `handles`, current `gen`). If nothing changed, returns `unchanged (gen N)`.
+- This keeps agent context windows lean without relying on brittle push streams.
+
+### `--gen N` Optimistic Concurrency
+
+- Every mutating command carries `--gen N` — the generation the agent last observed.
+- Before dispatching `act` to the leader, the daemon checks `currentGen === N`.
+- If `currentGen !== N` (for instance, the person edited the state in their browser tab), the daemon does **not** execute the action. It returns **`409 Conflict`** along with the current `gen` and the net diff since `N`.
+- The agent reads what the human did and decides whether to re-apply, adapt, or defer.
+
+### `-e` Batching
+
+- `surf -e "..." -e "..."` executes a sequence of read/act operations in a single CLI round-trip.
+- Within a batch, each successful non-quiet `act` advances the batch's expected `gen` automatically from the starting `--gen N`.
+- Execution stops immediately on the first `409` (stale conflict) or `422` (domain refusal), reporting completed steps plus the stopping error.
+
+### Human-First Notices
+
+- Any person-initiated open/close event since the agent's previous `surf` call is prepended to the next `surf` output (`notice: opened by person: <skill>` / `closed by person: <skill>`).
+- `surf ls` / `surf /` lists active skills in the session (including human-opened ones) alongside their current lease owner (`browser` | `headless` | `idle`) and `gen`.
+
+---
+
+## 8. Append-Only Audit Log & Self-Diagnostics
+
+Every session maintains an append-only JSONL ledger at:
+
 ```text
-baba       What is true now and what can be done now, as an independent Bun package inside a skill's
-           `baba/` folder (or any directory passed to `baba open`). Shared and live.
-view       What a baba says at a path: facts, and the actions offered there. The source its page follows; the agent
-           reads it whole.
-action     Something that can be done now, conceived as a control on the page. The agent and the person are offered
-           the same, but for an action marked `agentOnly`, which the page has no control for by intent: the person
-           is not offered it, and a call of it as the person is refused as any call not offered; the agent is offered
-           it, and `baba` says it `(agent only)`. A courtesy between two faces of one state, not a fence: any local
-           program can call as either. Actions marked `quiet: true` are UI bookkeeping and never bump `gen` or appear
-           in agent diffs.
-fact       What stands: true until the baba says otherwise.
-world      What changes outside a baba: a file, a process, a service. A baba hears it by a command
-           that lives with the session; the agent sees its net changes as `changed by the baba:`.
-notice     What happened: one line an update gives, shown live as a shell toast notification.
-ui         A baba's own page, built with the kit's 2-layer layouts, mounted in a same-origin iframe,
-           exposing focal widget summaries/controls to Edit Mode via `useInspector()` ports. It follows the view:
-           it reads only views (`useLive`), and keeps no state of its own that the agent should also know; it calls
-           only a handle the view offers at that path, drawn through `useHandle`, a headless control present only
-           while the view offers it; and it takes its types from the view (`Pages<typeof routes>`, exported by the
-           baba's `src/`), never declared again. What the page leaves undrawn is the agent's superset. It writes
-           only from the person's own input: a page that loads, idles or hears a change never calls. What one
-           browser tab shows, its route, is its own; it moves when the person moves it or the agent points there,
-           so two tabs on one baba never pull each other.
+~/.surface/audit/<session>.jsonl
 ```
 
-### The host
+### Recorded Event Schema
+
+Every line is a self-contained JSON record with `ts`, `session`, `skill`, `actor` (`agent` | `person` | `system`), `kind`, and metrics:
+
+- `view`: `route`, `gen`, `viewBytes`, `diffBytes`, `latencyMs`.
+- `act`: `handle`, `genBefore`, `genAfter`, `status` (`200` | `422` | `409`), `quiet`, `reason` (on `422`), `latencyMs`.
+- `syscall`: `capability` (`host.fs.read`, etc.), `target` (sanitized), `decision` (`allow` | `deny`), `latencyMs`.
+- `lease`: `from`, `to`, `reason` (`cli_wake` | `tab_open` | `tab_steal` | `tab_close` | `idle_evict`).
+
+### Built-In Self-Diagnostics Analyzer
+
+A pure analyzer in `src/core/` reads `audit/<session>.jsonl` and flags concrete health signals:
+
+- **View bloat**: routes whose `viewBytes` exceed budget (causing agent context drag).
+- **Refusal loops (`422`)**: repeated refusals on the same handle (indicates unclear handle schema, missing preconditions in `facts`, or misleading skill promptware).
+- **Conflict churn (`409`)**: frequent agent/human races (indicates missing granularity or over-broad batching).
+- **Slow paths**: `view`, `act`, or `syscall` latencies exceeding thresholds.
+- **Capability friction**: repeated `deny` syscalls (indicates missing `surface.json` declaration or stale `bundleSha256` grant).
+
+---
+
+## 9. Runtime State Layout (`~/.surface/`)
+
+All runtime state lives outside project repositories so git working trees stay clean. The root path defaults to `~/.surface` and is overridable via `SURFACE_HOME` (mandatory in tests: `SURFACE_HOME=$(mktemp -d) SURFACE_PORT=0`).
 
 ```text
-   ┌─ session tab server (one baba of its own) ─────────────┐
-   │  tab ── iframe ──► proxy ──► skill/baba process        │
-   │  tab ── iframe ──► proxy ──► skill/baba process        │
-   │                                                        │
-   │  rail · edit mode (xray · promptware · checks) ·       │
-   │  baba · toasts · modals · gen · addresses · theme      │
-   └───────▲──────────┬──────────────────────┬──────────────┘
-           │          │ present,             │ side rail,
-   a baba speaks      │ for the agent        │ for the person
-   to the host:
-     handshake    baba: 1, echoed token, loopback URL, /_/health
-     bridge       babaBridge: 1 (theme, conventions, face hues, shortcuts, confirm, notices, inspector ports)
-     facts at /   title, broken
-     notices      what happened, toasted live in the shell
+~/.surface/
+├── daemon.json                              # Active daemon pid, port, version, local auth token
+├── permissions.json                         # Capability grants pinned by bundleSha256
+├── sessions/
+│   └── <session>/
+│       └── <skill>.save.json                # Atomic write-through checkpoints
+└── audit/
+    └── <session>.jsonl                      # Append-only audit & telemetry ledger
 ```
 
-```text
-root skill     `babavoss`, the package's `skill/`: its baba is the shell. Its baba's process (`skill/baba/`) serves the
-               shell's own places, two, one switch apart in their header: Skills (`/skills`, the microscope over skill
-               promptware, `/skills/NAME/…` one of them) and Settings (`/settings`). They are the root's own paths, for
-               the agent (`baba /skills/review`, `baba /settings set mode=dark`) as for the person
-               (`http://…/settings`); `/` names them as `places`. No one opens or closes them: the process starts when a
-               place is first read, stands in no tab, and outlives every closed one. Always served from this package (see
-               discovery), so it is never older than the host that runs it and reads its settings.
-host           What runs the root skill's baba: the session tab server and front door over `Supervisor`.
-shell          The root skill's baba as the person sees it: the eyes first on the rail, leading to the root's places
-               (to the one last stood at, `/skills` at first), then every other skill's baba as a tab inside it,
-               per-tab Edit Mode (Layout X-Ray, Promptware, the baba's `story()` Tests and health Checks) and toasts. It paints from the settings
-               file: first paint reads it, and every open shell repaints when it changes. Its code is in `host/shell/`
-               until the next release moves it into the root skill's folder.
-discovery      Scans project skills (`.agents/skills/*/baba`, `.claude/skills/*/baba`) and machine-global
-               skills (`~/.agents/skills/*/baba`, `~/.claude/skills/*/baba`), project overriding global. The root
-               skill's baba is always the package's own `skill/baba`, as a global one: a skill folder named
-               `babavoss`, `skills`, `settings`, `baba` or `tribe` is skipped, as those are names no other baba takes
-               (the root skill's, its places', the command's and the root skill's former two), and `baba skill`
-               installs the root skill's text alone. `baba new` refuses them.
-               `baba open <path>` also mounts any baba directory directly into the live session, listed with
-               the project's. `/` names the root's places, then lists the babas in the project's order, set with
-               `arrange` at `/` (by the person dragging on the rail, or by an agent; the root is in no order) and kept in
-               the project's prefs, which every worktree of the repository shares; the rest follow in a fixed order:
-               the project's first, then the global ones, alphabetical within each. A new skill with a baba is scaffolded via `baba new NAME [--global]`.
-tab            A baba open in the session: one a baba, never two, at `/NAME`. Opening it again, by anyone,
-               focuses that tab; closing it stops it, and opening it again starts it afresh.
-supervisor     Launches each baba package lazily, once, in its own POSIX process group (running
-               `bun install` once if a dependency resolves from neither its real folder nor its workspace; the
-               root skill's, in an installed package, linked to the package's SDK instead), verifies its 1-line stdout JSON handshake
-               (`baba: 1`) and `/_/health` token, streams SSE changes/notices, and tears down cleanly on close
-               or sleep via stdin EOF + PGID signalling on both macOS and Linux.
-proxy & iframe Reverse-proxies each baba's HTTP, SSE and UI under `/_s/NAME/` on one loopback port; each
-               tab mounts its UI in a same-origin iframe with zero-flash theme injection and `babaBridge: 1`,
-               receiving shell SSE updates multiplexed over postMessage, those within a frame told once. The page
-               is drawn from the views it was served with and shown once it shows them, at once.
-rail           A vertical strip on the side the person sets, beside each baba's own sidebar: every baba as an
-               icon, titled on hover, in the order of `/`, open or not, under the root's eyes, which are never dragged
-               nor dropped above, the others reordered by dragging one along the rail (Escape puts it back). One not open is
-               dimmed, and a click opens it; an open one is closed by middle-click or the right-click context menu
-               (`Edit mode`, `Reload`, `Close`), never by a button on it, and its icon dims again; it carries
-               status and unread dots. An entry is the active one wherever its tab stands. A tab is drawn
-               the same whoever opened it. `mod+k` and `mod+j` step through the open tabs. Where no tab and no place of the
-               root's is shown, home, the page at `/`, says to pick a baba on the rail.
-edit mode      Per-tab shell workbench (persisted per tab in `sessionStorage`, zero iframe remount): shrinks
-               the live baba into a left preview island (UI or Promptware; viewport presets, sidebar side,
-               color mode, zoom) beside a resizable right two-tab inspector. Promptware shows what
-               the baba's agent reads: it frames the root's `/skills/NAME` over the stage (on the root's own places,
-               `/skills/babavoss`), on the same bridge as a tab, at a route of its own kept while Edit Mode stays on
-               the tab, so zooming in it never moves the root's own route. The microscope scans the project's skills
-               only, and the package's root skill where the project has no copy of it: another global skill's text
-               is not found there.
-               - Overview, the baba whatever route is shown: its Routes (the open one marked, a click goes
-                 there), its Handles (every action `view()` declares, with its inputs and `agentOnly`, else
-                 those offered at `/`, titled so), its Tests (the `story()` narrative and scenario tree from
-                 `bun test`) and its Checks, its health, one line each, passed or failed with the first reason:
-                 its page builds as the shell builds it, its types check against babavoss's entries, it imports
-                 only those entries (the border), and the root's microscope finds no warning in its skill.
-                 Tests and Checks run once when Overview is first shown, and again on Run.
-               - Screen, what is open now: DOM `data-baba-layout` X-Ray tree, with the tools that act on the
-                 page beside it (X-Ray outlines, the picker, refresh, reload), mounted `useInspector()`
-                 controls/metrics, the handles offered at this route, and its live facts.
-settings       The root's second place, `/settings`, one switch away from Skills in its header. The file `~/.baba/settings.json` is the truth, shared across sessions, projects and
-               worktrees: the baba mirrors it with a watcher and writes through it, keeping keys it does not know,
-               and the shell reads it for first paint. Mode, Neutral/Absolutely/Ocean presets + 2D OKLCH Dynamic
-               theme pad (Wash moods & Surprise dice), Text size slider, Side (where the rail and each baba's
-               sidebar dock), Motion. The agent reads and sets every one (`set`); a drag sends quiet `preview`s and
-               one `set` on release. Its shape and store are `babavoss/core`'s, the host's the same.
-gen & diffs    Per-tab monotonic generation counter (persisted, bumped synchronously on every non-quiet write
-               across any route, including proxied `POST /_s/<name>/*` browser edits; `quiet: true` writes are
-               preserved and do not bump `gen`). Diff baselines are tracked per route—covering root views,
-               sub-routes, and `detail()` projections—so reads pull only net non-agent diffs for that route.
-               Unlocked agent calls succeed immediately and prepend any pending person/baba net diffs +
-               new `gen`. Passing `--gen N` guards destructive or overwrite writes, refusing with `409`, the
-               net diff, refreshed view, and current generation on mismatch. The person is never blocked.
-kit            2-layer layout namespaces (`Frame`, `Sidebar`, `Content`, `Header`, `Toolbar`), shadcn
-               primitives, `useInspector()` widget ports, `usePref()`, and OKLCH theme tokens. One way to draw
-               each thing every baba and the shell's own pages share, so a tab never relearns a face: a page's
-               title in `Header.Title`, a count or path beside it as `meta` (mono), a phrase as `note` (sans); a
-               page's own column `Content.Prose` (`wide` for a list or a map) under its title in `text-title`; a
-               row `Content.Row` (hairline in `Content.List`, `quiet` for a short list read in a page); an empty
-               region `Content.Empty` (an icon and a title where the page is empty as a whole); Markdown
-               `Content.Markdown` (`density="note"` for a note, `inline` for a title), its renderer loaded apart the
-               first time Markdown shows, the text shown as written until it is in. Type is by token:
-               badge 9px, meta 11px, body 12px, large 13px, title 17px, figure 26px (a counted number), in rem,
-               so the person's text size moves them all; a baba writes no `px` size.
-face           A deterministic actor/author identicon drawn from a name alone by `Face` in `babavoss/ui`, with
-               optional collision-free hue palettes via `Faces` and `hues`.
-border         A baba imports the SDK only through `babavoss`'s exported entries (`babavoss/core`,
-               `babavoss/ui`, `babavoss/styles.css`); nothing else resolves.
-```
+---
 
-### A turn
+## 10. Black-Box Skill Testing (`story()`)
+
+Skills are verified exclusively through their public contract using the `story()` harness:
+
+- Boots the skill's `surface.ts` in V8/headless (`window.__SURFACE_HEADLESS = true`) against **mock `host.*` capability handlers**.
+- Actors (`agent`, `person`) only call `view()`, `act()`, `dump()`, and `load()` — **internal skill state is never imported or inspected directly**.
+- Verifies:
+  1. Offered `handles` match valid state transitions (invalid actions return `422` and leave `gen` unchanged).
+  2. Stale `--gen` returns `409`.
+  3. `dump()` → fresh VM → `load()` reproduces identical `view()` output.
+  4. Un-granted `host.*` calls are denied cleanly.
+
+---
+
+## 11. Repository & Hexagonal Layer Map
 
 ```text
-   harness loads SKILL.md ──► agent runs `baba open <name-or-path>` ──► wakes the host for the session, prints `page: http://127.0.0.1:<session-port>/  <Name>`, opens or fronts the tab
-
-   agent ── baba PATH HANDLE           ──► unlocked: applies immediately ──► pending person/baba diff + own diff + gen: N+1
-   agent ── baba --gen N PATH HANDLE   ──► gen matches ──► baba changes ──► diff + gen: N+1
-                                       ──► gen stale   ──► refused (409) with net diff + fresh view + current gen
-
-   person ── page action ──► always applies immediately ──► bumps tab gen synchronously (unless quiet: true); agent sees diff on next read/call
-```
-
-Pull-based per-route diffs, opt-in per-tab generation locks, zero hooks.
-
-```text
-baba       The host's evergreen command (`bun add -g github:alanremarc/babavoss`): `skill`, `add <name-or-repo>`,
-           `new <name> [--global]`, `open <name-or-path>`, `start`, `service [remove]`, `/`,
-           `[--session ID] [--gen N] PATH HANDLE`, `[--gen N] ADDRESS [HANDLE]`, `wait`, `restart`, `sleep`,
-           `follow`, `-e`, `--help`, `--version`.
-address    A baba's address: the session's `page:` and a path, `http://127.0.0.1:<session-port>/NAME/…`.
-           Any agent that knows it, in any directory or worktree, reads and acts with `baba ADDRESS`, needing
-           no session and nothing of the home: it is answered as the session's own agent is, with `gen` and
-           actions named by the address, keeps no cursor, and the session's own agent is told what it changed
-           as `changed by another agent:`. `wait`, `restart`, `sleep` and programs (`-e`) stay the session's
-           own agent's; `open` and `show`, actions at `/`, work by address.
-wake       Every request wakes the session runtime with a strength: agent commands and person actions (including
-           proxied baba mutations) strongly (30 min); any connected browser SSE stream keeps it
-           awake indefinitely, with a short grace on disconnect so reloads never drop it. The person opening a
-           sleeping session's address wakes it weakly (5 min). It sleeps, state kept, once no stream is
-           connected, the furthest lease expires, and nothing runs, or immediately on `sleep`.
-```
-
-### A skill with a baba
-
-```text
-   .agents/skills/NAME/               (project-local, or ~/.agents/skills/NAME/ for global across all repos)
-   ├─ SKILL.md                        description + domain instructions + `baba open NAME`
-   └─ baba/                           standalone Bun package:
-       ├─ package.json                pins `babavoss` + own UI deps, `"baba": { icon, serve }`
-       ├─ tsconfig.json               strict Bun + React JSX TypeScript config
-       ├─ src/baba.ts                 the baba (model, actions, views)
-       ├─ src/serve.ts                process entrypoint calling `serveBaba()`
-       ├─ ui/index.tsx                its UI (2-layer layouts + focal `useInspector()` ports)
-       └─ spec/                       its behavioral `story()` specs (also drives Edit Mode → Overview → Tests)
-
-   ~/.baba/                           machine-local runtime state (keeps every project repo git-clean):
-   ├─ settings.json                   person's settings (the root's `/settings`), and the front door's `port`
-   ├─ front.json · front.log          the running front door's endpoint, and its log
-   ├─ names/<session-name>            the session each name is taken by
-   ├─ ports/<port>                    the session each port was given to; never removed
-   ├─ sessions/<session-id>/          per-chat-session name, models, tabs, generations, endpoints, and service logs
-   ├─ cache/shell-ui · baba-ui/       built pages of the shell and of each baba, by source stamp, shared by every session
-   └─ projects/<hash>/                canonical project state shared across git worktrees:
-       ├─ prefs.json                  UI preferences
-       └─ babas/<name>/               what a baba keeps beyond a session (`BABAVOSS_PROJECT_STATE_DIR`)
-```
-
-## Agent, baba, person
-
-```text
-shared    both act on the same live baba without locks or forks; unlocked calls piggyback recent diffs,
-          opt-in `--gen N` prevents blind overwrites, and a change by the person is a move to take up, never undo
-held      the agent pulls state on demand: read whole once per route, then net diffs of non-agent changes on
-          subsequent reads or calls, with its own edits rebased out
-learned   a skill's `SKILL.md` teaches domain intent and requires `baba open <name>`; the baba's views teach
-          its mechanics; never hard-code policy into the baba
-authored  a skill is settled top down, a level before the one below: the work it is for (whose moment, what the
-          person and the agent each do, a baba or not), then its baba's shape, view and page, then the lines of
-          its promptware, cut last against a model that has read the views. Each level takes the one above as
-          given. A change enters at the highest level it moves, and below that a level is loaded only where
-          what it was given moved; a level that cannot hold what it was given is a climb, never a patch below.
-          Entering above the level a request names is said to the person. The ladder ends at the skill's own
-          folder: the kit, the SDK and the shell are given. The root skill's references are these
-          levels behind one gate, `work.md`, which gates to `shape.md`, `view.md`, `page.md` and
-          `promptware.md`; the microscope reads a gate from one reference to another as it reads `SKILL.md`'s
-evolved   a skill changes on recorded winces, never on its editor's own reading: one logged from work at the moment
-          of a correction, or one a judge records, a subagent the harness schedules, who reads the promptware
-          through a single framing and names it in `judge=`. There is a judge to each way promptware fails:
-          never loading (`loader`), saying what a model does anyway (`cold-model`), leaving the habit standing
-          (`habit`), firing outside its moment (`literal-reader`), not deciding between two goods (`losing-side`).
-          The judgement is the judges': a wince names in `kind=` the form its answer takes (cut, mute, leap, taste,
-          scope, gate) and gives that form's parts. What fails is the judges' to say; how the skill holds their
-          answers is the integrator's, who takes each wince as true and composes under the budget the
-          microscope shows: winces of one cause merge into one primitive, an overloaded framing gives up a line
-          or splits into a gated reference, and each wince names the primitive that now holds it, so what was
-          integrated can be read. A round is integrated in one pass, unless recent context prescribes otherwise.
-          A wince from work outweighs a judge's. A failure the skill's own lines give no answer to names no
-          kind and stays the person's, as does a taste that would flip or lose its axis. A judge says how the
-          text reads to a model, not what an agent then does. A project's rules may name skills to evolve
-          during work
-isolated  each skill's baba runs in its own OS process with its own pinned SDK version and UI iframe;
-          an evergreen host runs babas built across SDK versions without conflict
-soft      zero hooks, zero project init, no mandatory locks: guarded stale writes refuse with the diff and fresh
-          generation; hard limits stay the person's, in the harness
+src/
+├── contracts/   # Layer 0: Pure types, protocol schemas, error codes, port interfaces (zero deps)
+├── core/        # Layer 1: Pure domain logic, zero I/O (lease machine, policy/hash, net-diff, concurrency, diagnostics, story core)
+├── daemon/      # Layer 2: Host Daemon server (127.0.0.1:7777), *.localhost router, launcher, bundler, fs/audit/perm adapters, HeadlessRuntime adapters (Lightpanda CDP + Worker fallback)
+├── cli/         # Layer 3: Thin `surf` CLI adapter (args, -e batching, --gen, formatting)
+└── client/      # Layer 3: Optional skill-side browser helper SDK (boot, host.* RPC client, follower bridge)
+skills/          # Layer 4: Built-in & example skills (visual + script-only)
+spec/            # Layer 4: Fast unit/core specs + black-box story specs + E2E daemon specs
+.agents/skills/  # Repo-local agent skills (including the `surface` meta-skill)
+.claude/skills/  # Symlink mirror of .agents/skills/
 ```
