@@ -264,5 +264,43 @@ describe("BabaShell E2E runtime", () => {
     expect(diagRes.exitCode).toBe(0)
     expect(diagRes.stdout).toContain("audit events:")
     expect(diagRes.stdout).toContain("capability_denied")
+
+    // 7. Unauthenticated /__api/ping exposes bootId (matching shell bootstrap) while /__api/status stays 401;
+    //    restarting the daemon rotates bootId and still serves saved cross-project pages via save.projectDir
+    const ping1 = await fetch(`http://127.0.0.1:${info.port}/__api/ping`)
+    expect(ping1.status).toBe(200)
+    const ping1Body = (await ping1.json()) as { ok: boolean; bootId: string; version: string }
+    expect(ping1Body.ok).toBe(true)
+    expect(ping1Body.bootId).toBe(daemon.bootId)
+
+    const shellHtml = await (await fetch(`http://127.0.0.1:${info.port}/`)).text()
+    expect(shellHtml).toContain(`"bootId":"${daemon.bootId}"`)
+
+    const unauthStatus = await fetch(`http://127.0.0.1:${info.port}/__api/status`)
+    expect(unauthStatus.status).toBe(401)
+
+    await daemon.stop()
+    const restarted = new SurfaceDaemon({
+      home,
+      port: 0,
+      defaultProjectDir: tmpdir(),
+      watchSkills: false,
+      headlessRuntime: new WorkerHeadlessRuntime(),
+    })
+    daemons.push(restarted)
+    const info2 = await restarted.start()
+    const ping2Body = (await (await fetch(`http://127.0.0.1:${info2.port}/__api/ping`)).json()) as {
+      ok: boolean
+      bootId: string
+    }
+    expect(ping2Body.ok).toBe(true)
+    expect(ping2Body.bootId).not.toBe(ping1Body.bootId)
+
+    // Saved page resolves its skill from save.projectDir even when daemon's defaultProjectDir is unrelated
+    const recoveredPage = await fetch(`http://127.0.0.1:${info2.port}/`, {
+      headers: { host: `imagine.${imaginePageId}.localhost:${info2.port}` },
+    })
+    expect(recoveredPage.status).toBe(200)
+    expect(await recoveredPage.text()).toContain(`"pageId":"${imaginePageId}"`)
   })
 })

@@ -15,6 +15,7 @@ import type {
 export interface ShellBootstrap {
   readonly port: number
   readonly token: string
+  readonly bootId?: string
   readonly projectDir: string
   readonly projectName: string
   readonly version: string

@@ -139,6 +139,7 @@ export function Shell({ bootstrap }: { readonly bootstrap: ShellBootstrap }) {
   const localSettingsGuardUntilRef = useRef(0)
   const settingsEditSeqRef = useRef(0)
   const toastSeqRef = useRef(0)
+  const recoveryInFlightRef = useRef(false)
 
   const resolvedDark = useMemo(() => applyRootSettings(settings, prefersDark), [settings, prefersDark])
 
@@ -162,6 +163,52 @@ export function Shell({ bootstrap }: { readonly bootstrap: ShellBootstrap }) {
     }, 2600)
   }, [])
 
+  const recoverFromHostRestart = useCallback(
+    async (opts: { forceReload?: boolean; requireNewBoot?: boolean } = {}) => {
+      if (recoveryInFlightRef.current) {
+        return
+      }
+      recoveryInFlightRef.current = true
+      setLostConnection(true)
+      const deadline = Date.now() + 30_000
+
+      if (opts.requireNewBoot) {
+        await new Promise((r) => setTimeout(r, 350))
+      }
+
+      try {
+        while (Date.now() < deadline) {
+          try {
+            const res = await fetch("/__api/ping", { cache: "no-store" })
+
+            if (res.ok) {
+              const body = (await res.json()) as { ok?: boolean; bootId?: string }
+              const bootChanged = Boolean(bootstrap.bootId && body.bootId && body.bootId !== bootstrap.bootId)
+
+              if (opts.requireNewBoot && !bootChanged && bootstrap.bootId) {
+                // Old daemon has not finished exiting yet; wait for the new bootId
+              } else if (opts.forceReload || bootChanged) {
+                location.reload()
+
+                return
+              } else {
+                setLostConnection(false)
+
+                return
+              }
+            }
+          } catch {
+            // Daemon is still restarting
+          }
+          await new Promise((r) => setTimeout(r, 300))
+        }
+      } finally {
+        recoveryInFlightRef.current = false
+      }
+    },
+    [bootstrap.bootId],
+  )
+
   const api = useCallback(
     async <T,>(path: string, init: RequestInit = {}): Promise<T> => {
       const headers = new Headers(init.headers)
@@ -171,9 +218,24 @@ export function Shell({ bootstrap }: { readonly bootstrap: ShellBootstrap }) {
       }
       const res = await fetch(path, { ...init, headers })
 
-      return (await res.json()) as T
+      if (res.status === 401) {
+        void recoverFromHostRestart({ forceReload: true })
+        throw new Error("Host session rotated; reloading shell")
+      }
+
+      const data = (await res.json()) as T
+
+      if (res.status >= 500) {
+        const msg =
+          data && typeof data === "object" && "error" in data
+            ? String((data as { error?: { message?: string } }).error?.message ?? `HTTP ${res.status}`)
+            : `HTTP ${res.status}`
+        throw new Error(msg)
+      }
+
+      return data
     },
-    [bootstrap.token],
+    [bootstrap.token, recoverFromHostRestart],
   )
 
   const navigate = useCallback((rawTo: string) => {
@@ -219,7 +281,11 @@ export function Shell({ bootstrap }: { readonly bootstrap: ShellBootstrap }) {
 
   const refreshStatus = useCallback(async (): Promise<ApiStatusResponse | null> => {
     try {
-      const next = await api<ApiStatusResponse>("/__api/status")
+      const next = await api<ApiStatusResponse & { error?: unknown }>("/__api/status")
+
+      if (!next || typeof next !== "object" || "error" in next || !next.service || !next.health) {
+        return null
+      }
       setStatus(next)
 
       return next
@@ -229,25 +295,8 @@ export function Shell({ bootstrap }: { readonly bootstrap: ShellBootstrap }) {
   }, [api])
 
   const waitForHostAndReload = useCallback(async () => {
-    const deadline = Date.now() + 12_000
-    await new Promise((r) => setTimeout(r, 450))
-
-    while (Date.now() < deadline) {
-      try {
-        const res = await fetch("/", { cache: "no-store" })
-
-        if (res.ok) {
-          location.reload()
-
-          return
-        }
-      } catch {
-        // Still restarting
-      }
-      await new Promise((r) => setTimeout(r, 250))
-    }
-    setLostConnection(true)
-  }, [])
+    await recoverFromHostRestart({ forceReload: true, requireNewBoot: true })
+  }, [recoverFromHostRestart])
 
   const installHostService = useCallback(async (): Promise<ApiServiceActionResponse> => {
     const res = await api<ApiServiceActionResponse & { error?: { message: string } }>("/__api/service/install", {
@@ -387,11 +436,21 @@ export function Shell({ bootstrap }: { readonly bootstrap: ShellBootstrap }) {
         pageGensRef.current.set(p.pageId, p.gen)
       }
 
-      setProjects(projectsRes.projects ?? [])
-      setSkills(skillsRes.skills ?? [])
-      setPages(nextPages)
-      setPendingPermissions(permsRes.pending ?? [])
-      setStatus(statusRes)
+      if (Array.isArray(projectsRes?.projects)) {
+        setProjects(projectsRes.projects)
+      }
+      if (Array.isArray(skillsRes?.skills)) {
+        setSkills(skillsRes.skills)
+      }
+      if (Array.isArray(pagesRes?.pages)) {
+        setPages(nextPages)
+      }
+      if (Array.isArray(permsRes?.pending)) {
+        setPendingPermissions(permsRes.pending)
+      }
+      if (statusRes && typeof statusRes === "object" && !("error" in statusRes) && statusRes.service && statusRes.health) {
+        setStatus(statusRes)
+      }
     } catch {
       // Ignore transient refresh errors
     }
@@ -600,8 +659,16 @@ export function Shell({ bootstrap }: { readonly bootstrap: ShellBootstrap }) {
       setLostConnection(false)
     }
     es.onerror = () => {
+      if (es.readyState === EventSource.CLOSED) {
+        void recoverFromHostRestart({ forceReload: true })
+
+        return
+      }
       if (wasUp && !lostTimer) {
-        lostTimer = setTimeout(() => setLostConnection(true), 700)
+        lostTimer = setTimeout(() => {
+          setLostConnection(true)
+          void recoverFromHostRestart()
+        }, 700)
       }
     }
     es.onmessage = (ev) => {
@@ -645,7 +712,7 @@ export function Shell({ bootstrap }: { readonly bootstrap: ShellBootstrap }) {
       }
       es.close()
     }
-  }, [bootstrap.token, notify, refreshCore])
+  }, [bootstrap.token, notify, recoverFromHostRestart, refreshCore])
 
   // Ensure initial /pages/<id> route mounts warm frame & refresh skills when switching project
   useEffect(() => {

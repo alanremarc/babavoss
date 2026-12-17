@@ -19,6 +19,7 @@ const REACT_SPECIFIER = /^react(?:-dom)?(?:\/.*)?$/
 export interface ShellRenderOptions {
   readonly port: number
   readonly token: string
+  readonly bootId?: string
   readonly projectDir: string
   readonly version?: string
   readonly settings?: ShellSettings
@@ -134,6 +135,7 @@ export function renderShellHtml(options: ShellRenderOptions): string {
   const bootstrapJson = JSON.stringify({
     port: options.port,
     token: options.token,
+    bootId: options.bootId ?? "",
     projectDir: options.projectDir,
     projectName: basename(options.projectDir) || "workspace",
     version: options.version ?? "0.2.0",

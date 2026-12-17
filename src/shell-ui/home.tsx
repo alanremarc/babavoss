@@ -87,7 +87,7 @@ export function HomePage() {
     ? pages.filter((p) => p.runtime === "closed" && p.hasSave && p.projectDir === activeProject.path)
     : []
   const isHomeVisible = route === "/"
-  const isConfigured = Boolean(status && (status.mode === "service" || status.service.installed))
+  const isConfigured = Boolean(status && (status.mode === "service" || status.service?.installed))
 
   useEffect(() => {
     if (!copiedCmd) {

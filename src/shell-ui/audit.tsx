@@ -27,16 +27,23 @@ export function AuditPage() {
   const [data, setData] = useState<ApiAuditResponse | null>(null)
 
   const load = async (pageIdFilter = filter) => {
-    const q = pageIdFilter.trim() ? `?pageId=${encodeURIComponent(pageIdFilter.trim())}` : ""
-    const res = await api<ApiAuditResponse>(`/__api/audit${q}`)
-    setData(res)
+    try {
+      const q = pageIdFilter.trim() ? `?pageId=${encodeURIComponent(pageIdFilter.trim())}` : ""
+      const res = await api<ApiAuditResponse & { error?: unknown }>(`/__api/audit${q}`)
+
+      if (res && typeof res === "object" && !("error" in res) && res.report) {
+        setData(res)
+      }
+    } catch {
+      // Ignore transient load errors (e.g. during host restart)
+    }
   }
 
   useEffect(() => {
     void load()
   }, [])
 
-  const findings = data?.report.findings ?? []
+  const findings = data?.report?.findings ?? []
   const events = data?.events ?? []
 
   return (

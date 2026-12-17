@@ -84,8 +84,13 @@ export function SkillsMicroscope() {
   const refreshWorkspace = async () => {
     setLoading(true)
     try {
-      const ws = await api<SkillsView>(`/__api/promptware${projectQuery}`)
-      setWorkspace(ws)
+      const ws = await api<SkillsView & { error?: unknown }>(`/__api/promptware${projectQuery}`)
+
+      if (ws && typeof ws === "object" && !("error" in ws) && Array.isArray(ws.skills)) {
+        setWorkspace(ws)
+      }
+    } catch {
+      // Ignore transient load errors (e.g. during host restart)
     } finally {
       setLoading(false)
     }

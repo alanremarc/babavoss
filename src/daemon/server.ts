@@ -193,6 +193,7 @@ function generatePageId(): string {
 export class SurfaceDaemon {
   readonly paths: SurfaceHomePaths
   readonly token: string
+  readonly bootId: string
   private readonly requestedPort: number
   private readonly defaultProjectDir: string
   private readonly watchEnabled: boolean
@@ -234,6 +235,7 @@ export class SurfaceDaemon {
     this.customServiceManager = options.serviceManager ?? null
     this.onRestart = options.onRestart
     this.token = crypto.randomUUID().replace(/-/g, "") + crypto.randomUUID().replace(/-/g, "")
+    this.bootId = crypto.randomUUID().replace(/-/g, "").slice(0, 12)
 
     this.saves = options.saveStore ?? new FileSaveStore(this.paths)
     this.permissions = options.permissionStore ?? new FilePermissionStore(this.paths)
@@ -1845,7 +1847,8 @@ export class SurfaceDaemon {
     url: URL,
   ): Promise<Response> {
     const existingSlot = this.slots.get(pageId)
-    const projectDir = existingSlot?.projectDir ?? this.defaultProjectDir
+    const saved = existingSlot ? null : await this.saves.load(pageId).catch(() => null)
+    const projectDir = existingSlot?.projectDir ?? saved?.projectDir ?? this.defaultProjectDir
     const skill = await this.resolveSkillForRuntime(projectDir, skillName)
 
     if (!skill) {
@@ -1997,6 +2000,19 @@ export class SurfaceDaemon {
   }
 
   private async handleApiRequest(req: Request, url: URL): Promise<Response> {
+    if (req.method === "GET" && url.pathname === "/__api/ping") {
+      return new Response(
+        JSON.stringify({ ok: true, bootId: this.bootId, version: DAEMON_VERSION }),
+        {
+          status: 200,
+          headers: {
+            "content-type": "application/json; charset=utf-8",
+            "cache-control": "no-store",
+          },
+        },
+      )
+    }
+
     if (!this.isAuthorizedApi(req, url)) {
       return jsonResponse({ error: { code: ERROR_CODES.E_UNAUTHORIZED, message: "missing or invalid daemon token" } }, 401)
     }
@@ -2404,6 +2420,7 @@ export class SurfaceDaemon {
           const html = renderShellHtml({
             port: self.port,
             token: self.token,
+            bootId: self.bootId,
             projectDir: self.defaultProjectDir,
             version: DAEMON_VERSION,
             settings,
