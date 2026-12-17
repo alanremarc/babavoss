@@ -107,18 +107,24 @@ function firstHeading(text: string): string | undefined {
   return undefined
 }
 
+export type PromptwareScope = "all" | "project" | "home"
+
 export function scanPromptwareSkills(
   projectDir: string,
   extraHomeDir?: string,
-  includeHome = true,
+  scope: PromptwareScope = "all",
 ): Map<string, AnalyzedSkill> {
   const absProject = resolve(projectDir)
-  const roots: Array<{ dir: string; home: boolean }> = [
-    { dir: join(absProject, ".agents", "skills"), home: false },
-    { dir: join(absProject, "skills"), home: false },
-  ]
+  const roots: Array<{ dir: string; home: boolean }> = []
 
-  if (includeHome) {
+  if (scope === "all" || scope === "project") {
+    roots.push(
+      { dir: join(absProject, ".agents", "skills"), home: false },
+      { dir: join(absProject, "skills"), home: false },
+    )
+  }
+
+  if (scope === "all" || scope === "home") {
     if (extraHomeDir) {
       roots.push({ dir: extraHomeDir, home: true })
     }
@@ -185,16 +191,20 @@ export function scanPromptwareSkills(
   return found
 }
 
-export function listPromptwareWorkspace(projectDir: string, extraHomeDir?: string): SkillsView {
-  const map = scanPromptwareSkills(projectDir, extraHomeDir)
+export function listPromptwareWorkspace(
+  projectDir: string,
+  extraHomeDir?: string,
+  scope: PromptwareScope = "all",
+): SkillsView {
+  const map = scanPromptwareSkills(projectDir, extraHomeDir, scope)
   const skills = [...map.values()]
     .map((a) => a.summary)
     .sort((a, b) => Number(a.home) - Number(b.home) || a.slug.localeCompare(b.slug))
 
   return {
-    title: "Skills",
+    title: scope === "home" ? "User skills" : "Skills",
     how: "Zoom into any skill to inspect its Salience GFM framings, cues, leaps, taste axes, and source.",
-    project: basename(resolve(projectDir)) || "workspace",
+    project: scope === "home" ? "~" : basename(resolve(projectDir)) || "workspace",
     skills,
   }
 }
@@ -203,8 +213,9 @@ export function getPromptwareSkillDetail(
   projectDir: string,
   slug: string,
   extraHomeDir?: string,
+  scope: PromptwareScope = "all",
 ): SkillDetailView | null {
-  const map = scanPromptwareSkills(projectDir, extraHomeDir)
+  const map = scanPromptwareSkills(projectDir, extraHomeDir, scope)
 
   return map.get(slug)?.detail ?? null
 }

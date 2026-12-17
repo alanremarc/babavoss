@@ -576,10 +576,18 @@ window.__surface = {
     expect(skillsA.skills.map((s) => s.name)).toEqual(["alpha"])
     expect(skillsB.skills.map((s) => s.name)).toEqual(["beta"])
 
-    // /__api/promptware?project=<slug> isolates promptware per project
-    const promptB = await (await fetch(`http://127.0.0.1:${info.port}/__api/promptware?project=${encodeURIComponent(addB.slug)}`, { headers })).json() as { skills: Array<{ slug: string }> }
-    expect(promptB.skills.some((s) => s.slug === "beta")).toBe(true)
-    expect(promptB.skills.some((s) => s.slug === "alpha")).toBe(false)
+    // /__api/promptware?project=<slug>&scope=project isolates strictly project-level promptware (excludes user/home skills)
+    const promptB = await (await fetch(`http://127.0.0.1:${info.port}/__api/promptware?project=${encodeURIComponent(addB.slug)}&scope=project`, { headers })).json() as {
+      skills: Array<{ slug: string; home: boolean }>
+    }
+    expect(promptB.skills.map((s) => s.slug)).toEqual(["beta"])
+    expect(promptB.skills.every((s) => !s.home)).toBe(true)
+
+    const promptHome = await (await fetch(`http://127.0.0.1:${info.port}/__api/promptware?scope=home`, { headers })).json() as {
+      skills: Array<{ slug: string; home: boolean }>
+    }
+    expect(promptHome.skills.every((s) => s.home)).toBe(true)
+    expect(promptHome.skills.some((s) => s.slug === "beta")).toBe(false)
 
     // /w/<slug>/skills serves the shell SPA
     const spaRes = await fetch(`http://127.0.0.1:${info.port}/w/${encodeURIComponent(addB.slug)}/skills`, {

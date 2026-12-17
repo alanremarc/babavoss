@@ -105,12 +105,9 @@ function Folded({ label, pref, skills }: { readonly label: string; readonly pref
 }
 
 export function WorkspaceLevel({ root }: { readonly root: SkillsView }) {
-  const { pages, openSkillPage } = useShell()
-  const project = root.skills.filter((skill) => !skill.home)
-  const shown = project.filter((skill) => skill.mapped || skill.status === "warn" || skill.hasBaba)
-  const folded = project.filter((skill) => !skill.mapped && skill.status !== "warn" && !skill.hasBaba)
+  const shown = root.skills.filter((skill) => skill.mapped || skill.status === "warn" || skill.hasBaba)
+  const folded = root.skills.filter((skill) => !skill.mapped && skill.status !== "warn" && !skill.hasBaba)
   const marked = shown.some((skill) => skill.status === "warn")
-  const closedSaved = pages.filter((p) => p.runtime === "closed" && p.hasSave)
 
   if (root.skills.length === 0) {
     return (
@@ -124,7 +121,7 @@ export function WorkspaceLevel({ root }: { readonly root: SkillsView }) {
     <Content.Prose>
       <Column>
         <section className="flex flex-col">
-          <Head title="Skills" count={shown.length} />
+          <Head title={root.title} count={shown.length} />
           {shown.length > 0 ? (
             <Rows>
               {shown.map((skill) => (
@@ -136,31 +133,7 @@ export function WorkspaceLevel({ root }: { readonly root: SkillsView }) {
           )}
         </section>
 
-        {closedSaved.length > 0 && (
-          <section className="flex flex-col">
-            <Head title="Recent saved pages" count={closedSaved.length} />
-            <Rows>
-              {closedSaved.slice(0, 8).map((p) => (
-                <div
-                  key={p.pageId}
-                  className="flex items-center justify-between gap-2 rounded-md px-2 py-1.5 transition-colors hover:bg-foreground/[0.04]"
-                >
-                  <div className="flex items-baseline gap-2.5">
-                    <span className="font-mono text-meta text-muted-foreground">{p.pageId}</span>
-                    <span className="text-body font-medium text-foreground">{p.skill}</span>
-                    <span className="font-mono text-badge text-muted-foreground">gen {p.gen}</span>
-                  </div>
-                  <Button size="xs" variant="ghost" onClick={() => void openSkillPage(p.skill, { pageId: p.pageId })}>
-                    Resume
-                  </Button>
-                </div>
-              ))}
-            </Rows>
-          </section>
-        )}
-
         <Folded label="Unmapped" pref="showUnmapped" skills={folded} />
-        <Folded label="From home" pref="showHome" skills={root.skills.filter((skill) => skill.home)} />
       </Column>
     </Content.Prose>
   )

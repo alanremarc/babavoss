@@ -2040,14 +2040,18 @@ export class SurfaceDaemon {
 
       if (req.method === "GET" && url.pathname === "/__api/promptware") {
         const projectDir = await this.resolveRequestProjectDir(url)
+        const rawScope = url.searchParams.get("scope")
+        const scope = rawScope === "project" || rawScope === "home" ? rawScope : "all"
 
-        return jsonResponse(listPromptwareWorkspace(projectDir, this.paths.globalSkillsDir))
+        return jsonResponse(listPromptwareWorkspace(projectDir, this.paths.globalSkillsDir, scope))
       }
 
       if (req.method === "GET" && url.pathname.startsWith("/__api/promptware/")) {
         const slug = decodeURIComponent(url.pathname.slice("/__api/promptware/".length))
         const projectDir = await this.resolveRequestProjectDir(url)
-        const detail = getPromptwareSkillDetail(projectDir, slug, this.paths.globalSkillsDir)
+        const rawScope = url.searchParams.get("scope")
+        const scope = rawScope === "project" || rawScope === "home" ? rawScope : "all"
+        const detail = getPromptwareSkillDetail(projectDir, slug, this.paths.globalSkillsDir, scope)
 
         if (!detail) {
           return jsonResponse({ error: { code: ERROR_CODES.E_NOT_FOUND, message: `skill "${slug}" not found` } }, 404)

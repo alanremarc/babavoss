@@ -12,12 +12,15 @@ import {
   FolderPlusIcon,
   HardDriveIcon,
   MicroscopeIcon,
+  PlayIcon,
   RefreshCwIcon,
   ServerIcon,
+  TerminalIcon,
   Trash2Icon,
   XIcon,
 } from "lucide-react"
 import { Badge, Button, cn, Frame, Input } from "babavoss/ui"
+import type { SkillsView, SkillSummary } from "../core/index.ts"
 import { useShell } from "./context.tsx"
 import { ProjectMonogram } from "./icons.tsx"
 import { Places } from "./skills/parts.tsx"
@@ -55,6 +58,7 @@ export function HomePage() {
     bootstrap,
     route,
     navigate,
+    api,
     projects,
     activeProject,
     selectProject,
@@ -69,6 +73,7 @@ export function HomePage() {
     removeHostService,
     restartHost,
   } = useShell()
+  const [userSkills, setUserSkills] = useState<readonly SkillSummary[]>([])
   const [newProjectPath, setNewProjectPath] = useState("")
   const [projectError, setProjectError] = useState<string | null>(null)
   const [addingProject, setAddingProject] = useState(false)
@@ -93,18 +98,21 @@ export function HomePage() {
     return () => clearTimeout(timer)
   }, [copiedCmd])
 
-  // Quietly poll host health + resources only while Home is visible
+  // Quietly poll host health + resources and load user-level skills while Home is visible
   useEffect(() => {
     if (!isHomeVisible) {
       return
     }
     void refreshStatus()
+    void api<SkillsView>("/__api/promptware?scope=home")
+      .then((res) => setUserSkills(res.skills ?? []))
+      .catch(() => {})
     const timer = setInterval(() => {
       void refreshStatus()
     }, 3_000)
 
     return () => clearInterval(timer)
-  }, [isHomeVisible, refreshStatus])
+  }, [isHomeVisible, refreshStatus, api])
 
   const handleAddProject = async () => {
     const trimmed = newProjectPath.trim()
@@ -362,6 +370,142 @@ export function HomePage() {
                     </button>
                   </div>
                 ))}
+              </div>
+            </section>
+          )}
+
+          {/* User-level skills (~/.agents/skills, ~/.claude/skills, ~/.surface/skills) */}
+          {userSkills.length > 0 && (
+            <section aria-label="User skills" className="flex flex-col gap-2">
+              <div className="flex items-baseline justify-between gap-2">
+                <div>
+                  <h2 className="text-badge font-semibold tracking-wider text-muted-foreground uppercase">
+                    User skills
+                  </h2>
+                </div>
+                <span className="font-mono text-badge text-muted-foreground tabular-nums">
+                  {userSkills.length} in ~
+                </span>
+              </div>
+              <div className="flex flex-col divide-y divide-border/60 rounded-xl border border-border bg-card/80 shadow-xs">
+                {userSkills.map((sk) => {
+                  const userSkillPages = pages.filter((p) => p.skill === sk.slug && (p.runtime !== "closed" || p.hasSave))
+                  const activeUserPages = userSkillPages.filter((p) => p.runtime !== "closed")
+
+                  return (
+                    <div
+                      key={sk.slug}
+                      className="group flex flex-col gap-2 px-3.5 py-2.5 transition-colors hover:bg-foreground/[0.03]"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <button
+                          type="button"
+                          className="flex min-w-0 flex-1 cursor-pointer items-center gap-2.5 text-left outline-none"
+                          onClick={() => navigate(`/skills/${encodeURIComponent(sk.slug)}`)}
+                        >
+                          <span
+                            aria-hidden
+                            className={cn(
+                              "size-1.5 shrink-0 rounded-full",
+                              sk.status === "warn" ? "bg-warning" : sk.hasBaba ? "bg-primary" : "bg-muted-foreground/40",
+                            )}
+                          />
+                          <div className="min-w-0 flex-1">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <span className="truncate text-body font-medium text-foreground">{sk.title}</span>
+                              {sk.hasBaba && (
+                                <Badge variant="secondary" className="text-badge font-normal">
+                                  baba
+                                </Badge>
+                              )}
+                              {activeUserPages.length > 0 && (
+                                <Badge variant="default" className="font-mono text-badge tabular-nums">
+                                  {activeUserPages.length} open
+                                </Badge>
+                              )}
+                            </div>
+                            {(sk.posture || sk.thesis) && (
+                              <p className="truncate text-meta text-muted-foreground">{sk.posture || sk.thesis}</p>
+                            )}
+                          </div>
+                        </button>
+
+                        <div className="flex shrink-0 items-center gap-1">
+                          <span className="mr-1 font-mono text-badge text-muted-foreground tabular-nums">
+                            {sk.budget.rootLines}L
+                          </span>
+                          <Button
+                            size="xs"
+                            variant="ghost"
+                            onClick={() => navigate(`/skills/${encodeURIComponent(sk.slug)}`)}
+                          >
+                            Inspect
+                          </Button>
+                          {sk.hasBaba && (
+                            <>
+                              <Button
+                                size="xs"
+                                variant="outline"
+                                onClick={() => void openSkillPage(sk.slug)}
+                              >
+                                <PlayIcon className="size-3" aria-hidden />
+                                Open
+                              </Button>
+                              <Button
+                                size="icon-xs"
+                                variant="ghost"
+                                title="Open headless"
+                                onClick={() => void openSkillPage(sk.slug, { headless: true })}
+                              >
+                                <TerminalIcon className="size-3" />
+                              </Button>
+                            </>
+                          )}
+                        </div>
+                      </div>
+
+                      {userSkillPages.length > 0 && (
+                        <div className="flex flex-wrap gap-1.5 pl-4">
+                          {userSkillPages.map((p) => (
+                            <div
+                              key={p.pageId}
+                              className="inline-flex items-center overflow-hidden rounded-md border border-border bg-background/80 text-badge"
+                            >
+                              <button
+                                type="button"
+                                className="inline-flex cursor-pointer items-center gap-1.5 px-2 py-0.5 text-foreground hover:bg-accent"
+                                onClick={() =>
+                                  p.runtime === "closed"
+                                    ? void openSkillPage(p.skill, { pageId: p.pageId })
+                                    : navigate(`/pages/${encodeURIComponent(p.pageId)}`)
+                                }
+                              >
+                                <span
+                                  aria-hidden
+                                  className={cn(
+                                    "size-1.5 rounded-full",
+                                    p.runtime === "browser" ? "bg-success" : p.runtime === "headless" ? "bg-info" : "bg-muted-foreground/50",
+                                  )}
+                                />
+                                <span className="font-mono">{p.pageId}</span>
+                                <span className="font-mono text-muted-foreground">g{p.gen}</span>
+                              </button>
+                              <button
+                                type="button"
+                                aria-label={`Kill page ${p.pageId}`}
+                                title="Kill page"
+                                className="inline-flex cursor-pointer items-center border-l border-border/70 px-1 py-0.5 text-muted-foreground hover:bg-destructive/15 hover:text-destructive"
+                                onClick={() => void deletePage(p.pageId)}
+                              >
+                                <XIcon className="size-2.5" />
+                              </button>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  )
+                })}
               </div>
             </section>
           )}

@@ -66,13 +66,17 @@ export function SkillsMicroscope() {
   const [loading, setLoading] = useState(true)
   const [dim, setDim] = usePref<boolean>("babavoss.skills.dimMechanics", true)
   const [stageEl, setStageEl] = useState<HTMLDivElement | null>(null)
+  const isProjectScoped = /^\/w\/[^/]+/.test(route)
   const subRoute = useMemo(() => stripWorkspacePrefix(route), [route])
   const previous = usePrevious(subRoute)
   const zoom = useMemo<Zoom>(() => parseZoom(subRoute) ?? { kind: "workspace", level: 1 }, [subRoute])
   const slug = zoom.kind === "workspace" ? undefined : zoom.slug
-  const projectSlug = activeProject?.slug
-  const projectQuery = projectSlug ? `?project=${encodeURIComponent(projectSlug)}` : ""
-  const cacheKey = slug ? `${projectSlug ?? "default"}:${slug}` : undefined
+  const projectSlug = isProjectScoped ? activeProject?.slug : undefined
+  const scope = isProjectScoped ? "project" : "home"
+  const projectQuery = projectSlug
+    ? `?project=${encodeURIComponent(projectSlug)}&scope=project`
+    : `?scope=${scope}`
+  const cacheKey = slug ? `${scope}:${projectSlug ?? "home"}:${slug}` : undefined
   const skill = cacheKey ? detailCache[cacheKey] : undefined
   const detailRef = useRef(detailCache)
   detailRef.current = detailCache
@@ -91,7 +95,7 @@ export function SkillsMicroscope() {
     try {
       const det = await api<SkillDetailView>(`/__api/promptware/${encodeURIComponent(targetSlug)}${projectQuery}`)
       if (det && "slug" in det) {
-        const key = `${projectSlug ?? "default"}:${targetSlug}`
+        const key = `${scope}:${projectSlug ?? "home"}:${targetSlug}`
         setDetailCache((prev) => ({ ...prev, [key]: det }))
       }
     } catch {
@@ -262,18 +266,22 @@ export function SkillsMicroscope() {
     return () => window.removeEventListener("keydown", onKeyDown)
   }, [steps, targets, zoom.level, primitiveCtx, stageEl, navigate])
 
-  const projectLabel = activeProject?.name ?? workspace?.project ?? bootstrap.projectName
+  const projectLabel = isProjectScoped ? (activeProject?.name ?? workspace?.project ?? bootstrap.projectName) : "User"
 
   const headerNav: ReactNode = zoom.kind === "workspace" ? (
     <>
       <Header.Crumb label="babavoss" onClick={() => navigate("/")} />
-      <Header.Title meta={projectLabel}>baba</Header.Title>
+      <Header.Title meta={projectLabel}>{isProjectScoped ? "baba" : "User skills"}</Header.Title>
     </>
   ) : (
     <>
-      <Header.Crumb label={projectLabel} onClick={() => navigate("/")} />
+      <Header.Crumb label="babavoss" onClick={() => navigate("/")} />
       {steps.slice(0, -1).map((step) => (
-        <Header.Crumb key={step.route} label={step.label} onClick={() => navigate(step.route)} />
+        <Header.Crumb
+          key={step.route}
+          label={step.level === 1 && !isProjectScoped ? "User skills" : step.label}
+          onClick={() => navigate(step.route)}
+        />
       ))}
       <Header.Title>
         <Run text={steps[steps.length - 1]?.label ?? "baba"} />
