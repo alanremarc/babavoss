@@ -1,7 +1,7 @@
 // Main-parity 44px vertical icon rail with Radix Tooltip, ContextMenu, drag-to-reorder, middle-click close, and status marks
 
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react"
-import { CopyIcon, ExternalLinkIcon, PlusIcon, RefreshCwIcon, TerminalIcon, XIcon } from "lucide-react"
+import { CopyIcon, ExternalLinkIcon, LogOutIcon, PlusIcon, RefreshCwIcon, TerminalIcon, XIcon } from "lucide-react"
 import {
   cn,
   ContextMenu,
@@ -30,6 +30,7 @@ export interface RailEntry {
   readonly onNewSame?: () => void
   readonly onOpenHeadless?: () => void
   readonly onClose?: () => void
+  readonly closeLabel?: string
   readonly rootNav?: (to: string) => void
 }
 
@@ -336,10 +337,12 @@ export function Rail({
                 )}
                 {item.onClose && (
                   <>
-                    <ContextMenuSeparator />
-                    <ContextMenuItem variant="destructive" onSelect={item.onClose}>
-                      <XIcon aria-hidden />
-                      Close tab
+                    {(item.rootNav || item.copyText || item.onReload || item.onNewSame || item.popoutUrl || item.onOpenHeadless) && (
+                      <ContextMenuSeparator />
+                    )}
+                    <ContextMenuItem variant={item.closeLabel ? "default" : "destructive"} onSelect={item.onClose}>
+                      {item.closeLabel ? <LogOutIcon aria-hidden /> : <XIcon aria-hidden />}
+                      {item.closeLabel ?? "Close tab"}
                     </ContextMenuItem>
                   </>
                 )}

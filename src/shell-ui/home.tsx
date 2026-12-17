@@ -7,6 +7,7 @@ import {
   ChevronRightIcon,
   CopyIcon,
   DownloadIcon,
+  LogOutIcon,
   PlayIcon,
   PlusIcon,
   RefreshCwIcon,
@@ -319,18 +320,6 @@ export function HomePage() {
           {/* Projects */}
           <section aria-label="Projects" className="flex flex-col">
             <Head title="Projects" count={projects.length}>
-              {activeProject && (
-                <button
-                  type="button"
-                  onClick={() => selectProject(null)}
-                  className={cn(
-                    "cursor-pointer rounded-sm px-1 font-mono text-badge text-muted-foreground transition-colors hover:text-foreground",
-                    RING,
-                  )}
-                >
-                  Clear
-                </button>
-              )}
               {projects.length > 0 && (
                 <button
                   type="button"
@@ -384,11 +373,7 @@ export function HomePage() {
                     >
                       <button
                         type="button"
-                        onClick={() => selectProject(proj.slug)}
-                        onDoubleClick={() => {
-                          selectProject(proj.slug)
-                          navigate(`/w/${encodeURIComponent(proj.slug)}/skills`)
-                        }}
+                        onClick={() => selectProject(isActive ? null : proj.slug)}
                         className="flex min-w-0 flex-1 cursor-pointer items-center gap-2.5 rounded-md px-2 py-1.5 text-start outline-none"
                       >
                         <span
@@ -416,10 +401,23 @@ export function HomePage() {
                         <span className="shrink-0 font-mono text-meta text-muted-foreground tabular-nums">
                           {metaParts}
                         </span>
-                        <span aria-hidden className="w-16 shrink-0" />
+                        <span aria-hidden className={cn("shrink-0", isActive ? "w-28" : "w-16")} />
                       </button>
 
                       <span className="absolute top-1/2 right-2 flex -translate-y-1/2 items-center gap-0.5">
+                        {isActive && (
+                          <Button
+                            type="button"
+                            size="xs"
+                            variant="ghost"
+                            tip="Exit project (keep in list)"
+                            onClick={() => selectProject(null)}
+                            className="h-6 gap-1 px-1.5 font-mono text-badge text-muted-foreground hover:text-foreground"
+                          >
+                            <LogOutIcon className="size-3" aria-hidden />
+                            <span>Exit</span>
+                          </Button>
+                        )}
                         <Button
                           type="button"
                           size="xs"
@@ -441,12 +439,12 @@ export function HomePage() {
                           type="button"
                           size="icon-xs"
                           variant="ghost"
-                          aria-label={`Remove ${proj.name}`}
-                          tip={`Remove ${proj.name}`}
+                          aria-label={`Remove ${proj.name} from list`}
+                          tip="Remove from list"
                           onClick={() => void removeProject(proj.slug)}
                           className="text-muted-foreground opacity-0 transition-opacity hover:text-destructive group-hover:opacity-100 focus-visible:opacity-100"
                         >
-                          <XIcon className="size-3" />
+                          <Trash2Icon className="size-3" />
                         </Button>
                       </span>
                     </div>

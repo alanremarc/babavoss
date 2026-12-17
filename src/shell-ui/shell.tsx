@@ -761,6 +761,14 @@ export function Shell({ bootstrap }: { readonly bootstrap: ShellBootstrap }) {
         icon: <ProjectMonogram name={activeProject.name} />,
         unopened: parsedRoute.kind !== "skills",
         onSelect: () => navigate(skillsRoute),
+        closeLabel: "Exit project",
+        onClose: () => {
+          selectProject(null)
+          const cur = routeKind(routeRef.current)
+          if (cur.kind === "skills" || cur.kind === "page") {
+            navigate("/")
+          }
+        },
       })
     }
 
@@ -847,6 +855,7 @@ export function Shell({ bootstrap }: { readonly bootstrap: ShellBootstrap }) {
     pendingPermissions.length,
     parsedRoute.kind,
     navigate,
+    selectProject,
     reloadPage,
     openSkillPage,
     closePage,
