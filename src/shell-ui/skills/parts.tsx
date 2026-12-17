@@ -65,7 +65,6 @@ export function ProjectPlaces({
 
   return (
     <>
-      <Header.Crumb label="babavoss" onClick={() => navigate("/")} />
       <Header.Segments
         label={projectName}
         options={places.map((p) => ({

@@ -278,26 +278,23 @@ export function SkillsMicroscope() {
       isProjectScoped && activeProject ? (
         <ProjectPlaces projectSlug={activeProject.slug} projectName={projectLabel} />
       ) : (
-        <>
-          <Header.Crumb label="babavoss" onClick={() => navigate("/")} />
-          <Header.Title meta={projectLabel}>{isProjectScoped ? "baba" : "User skills"}</Header.Title>
-        </>
+        <Header.Title meta={projectLabel}>{isProjectScoped ? "baba" : "User skills"}</Header.Title>
       )
     ) : (
-    <>
-      <Header.Crumb label="babavoss" onClick={() => navigate("/")} />
-      {steps.slice(0, -1).map((step) => (
-        <Header.Crumb
-          key={step.route}
-          label={step.level === 1 && !isProjectScoped ? "User skills" : step.label}
-          onClick={() => navigate(step.route)}
-        />
-      ))}
-      <Header.Title>
-        <Run text={steps[steps.length - 1]?.label ?? "baba"} />
-      </Header.Title>
-    </>
-  )
+      <>
+        {!isProjectScoped && <Header.Crumb label="babavoss" onClick={() => navigate("/")} />}
+        {steps.slice(0, -1).map((step) => (
+          <Header.Crumb
+            key={step.route}
+            label={step.level === 1 && !isProjectScoped ? "User skills" : step.label}
+            onClick={() => navigate(step.route)}
+          />
+        ))}
+        <Header.Title>
+          <Run text={steps[steps.length - 1]?.label ?? "baba"} />
+        </Header.Title>
+      </>
+    )
 
   const doc = zoom.kind === "source" && skill ? docOf(skill.files, zoom.doc) ?? skill.files[0] : undefined
 
