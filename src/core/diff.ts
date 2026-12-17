@@ -1,0 +1,361 @@
+// Pure per-route net-diff engine, --gen concurrency guard, and compact CLI text formatter
+
+import type {
+  FactChange,
+  HandleDescriptor,
+  HandleDiff,
+  LinkDiff,
+  RouteCursor,
+  SessionNotice,
+  ViewDiff,
+  ViewReadResult,
+  ViewSnapshot,
+} from "../contracts/index.ts"
+
+export type GenCheckResult =
+  | { readonly ok: true }
+  | { readonly ok: false; readonly expectedGen: number; readonly currentGen: number }
+
+export function deepEqual(a: unknown, b: unknown): boolean {
+  if (Object.is(a, b)) {
+    return true
+  }
+  if (typeof a !== typeof b || a === null || b === null) {
+    return false
+  }
+  if (Array.isArray(a) || Array.isArray(b)) {
+    if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length) {
+      return false
+    }
+    for (let i = 0; i < a.length; i += 1) {
+      if (!deepEqual(a[i], b[i])) {
+        return false
+      }
+    }
+
+    return true
+  }
+  if (typeof a === "object" && typeof b === "object") {
+    const aObj = a as Record<string, unknown>
+    const bObj = b as Record<string, unknown>
+    const aKeys = Object.keys(aObj)
+    const bKeys = Object.keys(bObj)
+
+    if (aKeys.length !== bKeys.length) {
+      return false
+    }
+    for (const key of aKeys) {
+      if (!(key in bObj) || !deepEqual(aObj[key], bObj[key])) {
+        return false
+      }
+    }
+
+    return true
+  }
+
+  return false
+}
+
+export function computeViewDiff(prev: ViewSnapshot, next: ViewSnapshot): ViewDiff {
+  const titleChanged = prev.title !== next.title
+    ? { before: prev.title, after: next.title }
+    : undefined
+
+  const facts: FactChange[] = []
+  const allFactKeys = new Set([...Object.keys(prev.facts), ...Object.keys(next.facts)])
+
+  for (const key of [...allFactKeys].sort()) {
+    const inPrev = key in prev.facts
+    const inNext = key in next.facts
+
+    if (!inPrev && inNext) {
+      facts.push({ key, kind: "added", after: next.facts[key] })
+    } else if (inPrev && !inNext) {
+      facts.push({ key, kind: "removed", before: prev.facts[key] })
+    } else if (!deepEqual(prev.facts[key], next.facts[key])) {
+      facts.push({ key, kind: "changed", before: prev.facts[key], after: next.facts[key] })
+    }
+  }
+
+  const prevHandles = new Map<string, HandleDescriptor>()
+  const nextHandles = new Map<string, HandleDescriptor>()
+
+  for (const h of prev.handles) {
+    prevHandles.set(h.name, h)
+  }
+  for (const h of next.handles) {
+    nextHandles.set(h.name, h)
+  }
+
+  const addedHandles: HandleDescriptor[] = []
+  const removedHandles: string[] = []
+  const changedHandles: HandleDescriptor[] = []
+
+  for (const [name, desc] of nextHandles) {
+    const prior = prevHandles.get(name)
+
+    if (!prior) {
+      addedHandles.push(desc)
+    } else if (!deepEqual(prior, desc)) {
+      changedHandles.push(desc)
+    }
+  }
+  for (const name of prevHandles.keys()) {
+    if (!nextHandles.has(name)) {
+      removedHandles.push(name)
+    }
+  }
+
+  const handles: HandleDiff = {
+    added: addedHandles,
+    removed: removedHandles,
+    changed: changedHandles,
+  }
+
+  const prevLinks = new Set(prev.links ?? [])
+  const nextLinks = new Set(next.links ?? [])
+  const addedLinks: string[] = []
+  const removedLinks: string[] = []
+
+  for (const link of nextLinks) {
+    if (!prevLinks.has(link)) {
+      addedLinks.push(link)
+    }
+  }
+  for (const link of prevLinks) {
+    if (!nextLinks.has(link)) {
+      removedLinks.push(link)
+    }
+  }
+
+  const links: LinkDiff = {
+    added: addedLinks,
+    removed: removedLinks,
+  }
+
+  const empty =
+    titleChanged === undefined &&
+    facts.length === 0 &&
+    addedHandles.length === 0 &&
+    removedHandles.length === 0 &&
+    changedHandles.length === 0 &&
+    addedLinks.length === 0 &&
+    removedLinks.length === 0
+
+  return {
+    route: next.route,
+    ...(titleChanged ? { titleChanged } : {}),
+    facts,
+    handles,
+    links,
+    empty,
+  }
+}
+
+export function checkGen(expectedGen: number, currentGen: number): GenCheckResult {
+  if (expectedGen === currentGen) {
+    return { ok: true }
+  }
+
+  return { ok: false, expectedGen, currentGen }
+}
+
+export class RouteCursorStore {
+  private readonly cursors = new Map<string, RouteCursor>()
+
+  private key(session: string, skill: string, route: string): string {
+    return `${session}\0${skill}\0${route}`
+  }
+
+  get(session: string, skill: string, route: string): RouteCursor | undefined {
+    return this.cursors.get(this.key(session, skill, route))
+  }
+
+  read(
+    session: string,
+    skill: string,
+    view: ViewSnapshot,
+    gen: number,
+    full = false,
+  ): ViewReadResult {
+    const k = this.key(session, skill, view.route)
+    const prev = this.cursors.get(k)
+
+    this.cursors.set(k, {
+      route: view.route,
+      lastGen: gen,
+      lastView: view,
+    })
+
+    if (full || !prev) {
+      return { kind: "full", gen, view }
+    }
+
+    const diff = computeViewDiff(prev.lastView, view)
+
+    if (diff.empty && prev.lastGen === gen) {
+      return { kind: "unchanged", gen, route: view.route }
+    }
+
+    if (diff.empty) {
+      return { kind: "unchanged", gen, route: view.route }
+    }
+
+    return {
+      kind: "diff",
+      fromGen: prev.lastGen,
+      gen,
+      diff,
+    }
+  }
+
+  diffAgainstCursor(session: string, skill: string, view: ViewSnapshot): ViewDiff | undefined {
+    const prev = this.cursors.get(this.key(session, skill, view.route))
+
+    if (!prev) {
+      return undefined
+    }
+
+    return computeViewDiff(prev.lastView, view)
+  }
+
+  clearSkill(session: string, skill: string): void {
+    const prefix = `${session}\0${skill}\0`
+
+    for (const k of this.cursors.keys()) {
+      if (k.startsWith(prefix)) {
+        this.cursors.delete(k)
+      }
+    }
+  }
+}
+
+function formatCompactValue(value: unknown): string {
+  if (typeof value === "string") {
+    return JSON.stringify(value)
+  }
+
+  return JSON.stringify(value)
+}
+
+function formatHandleLine(handle: HandleDescriptor): string {
+  const params = handle.params
+    ? Object.entries(handle.params)
+      .map(([k, hint]) => `${k}${hint.required ? "" : "?"}:${hint.type}`)
+      .join(", ")
+    : ""
+  const sig = params ? `${handle.name}(${params})` : handle.name
+
+  return `  - ${sig} — ${handle.description}`
+}
+
+export function formatNotices(notices: readonly SessionNotice[]): string {
+  if (notices.length === 0) {
+    return ""
+  }
+
+  return notices
+    .map((n) => `notice: ${n.kind === "opened_by_person" ? "opened by person" : "closed by person"}: ${n.skill}`)
+    .join("\n")
+}
+
+export function formatViewSnapshot(skill: string, gen: number, view: ViewSnapshot): string {
+  const lines: string[] = [
+    `${skill} ${view.route} (gen ${gen}) — ${view.title}`,
+  ]
+
+  const factEntries = Object.entries(view.facts)
+
+  if (factEntries.length > 0) {
+    lines.push("facts:")
+    for (const [k, v] of factEntries) {
+      lines.push(`  ${k}: ${formatCompactValue(v)}`)
+    }
+  } else {
+    lines.push("facts: (none)")
+  }
+
+  if (view.handles.length > 0) {
+    lines.push("handles:")
+    for (const handle of view.handles) {
+      lines.push(formatHandleLine(handle))
+    }
+  } else {
+    lines.push("handles: (none)")
+  }
+
+  if (view.links && view.links.length > 0) {
+    lines.push(`links: ${view.links.join(", ")}`)
+  }
+
+  return lines.join("\n")
+}
+
+export function formatViewDiff(skill: string, fromGen: number, gen: number, diff: ViewDiff): string {
+  const lines: string[] = [
+    `${skill} ${diff.route} (diff gen ${fromGen} -> ${gen})`,
+  ]
+
+  if (diff.titleChanged) {
+    lines.push(`title: ${JSON.stringify(diff.titleChanged.before)} -> ${JSON.stringify(diff.titleChanged.after)}`)
+  }
+
+  if (diff.facts.length > 0) {
+    lines.push("facts:")
+    for (const f of diff.facts) {
+      if (f.kind === "added") {
+        lines.push(`  + ${f.key}: ${formatCompactValue(f.after)}`)
+      } else if (f.kind === "removed") {
+        lines.push(`  - ${f.key}`)
+      } else {
+        lines.push(`  ~ ${f.key}: ${formatCompactValue(f.before)} -> ${formatCompactValue(f.after)}`)
+      }
+    }
+  }
+
+  if (diff.handles.added.length > 0 || diff.handles.removed.length > 0 || diff.handles.changed.length > 0) {
+    lines.push("handles:")
+    for (const h of diff.handles.added) {
+      lines.push(`  + ${h.name} — ${h.description}`)
+    }
+    for (const h of diff.handles.changed) {
+      lines.push(`  ~ ${h.name} — ${h.description}`)
+    }
+    for (const name of diff.handles.removed) {
+      lines.push(`  - ${name}`)
+    }
+  }
+
+  if (diff.links.added.length > 0 || diff.links.removed.length > 0) {
+    const parts: string[] = []
+
+    for (const l of diff.links.added) {
+      parts.push(`+${l}`)
+    }
+    for (const l of diff.links.removed) {
+      parts.push(`-${l}`)
+    }
+    lines.push(`links: ${parts.join(", ")}`)
+  }
+
+  return lines.join("\n")
+}
+
+export function formatViewRead(
+  skill: string,
+  read: ViewReadResult,
+  notices: readonly SessionNotice[] = [],
+): string {
+  const prefix = formatNotices(notices)
+  let body: string
+
+  if (read.kind === "full") {
+    body = formatViewSnapshot(skill, read.gen, read.view)
+  } else if (read.kind === "diff") {
+    body = formatViewDiff(skill, read.fromGen, read.gen, read.diff)
+  } else {
+    body = `${skill} ${read.route} unchanged (gen ${read.gen})`
+  }
+
+  return prefix ? `${prefix}\n${body}` : body
+}
