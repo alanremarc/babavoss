@@ -2,6 +2,7 @@
 
 export * from "./bootstrap.ts"
 export * from "./capabilities.ts"
+export * from "./fs-picker.ts"
 export * from "./headless-lightpanda.ts"
 export * from "./headless-worker.ts"
 export * from "./home.ts"

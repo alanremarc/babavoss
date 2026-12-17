@@ -7,7 +7,6 @@ import {
   ChevronRightIcon,
   CopyIcon,
   DownloadIcon,
-  FolderPlusIcon,
   PlayIcon,
   PlusIcon,
   RefreshCwIcon,
@@ -15,11 +14,12 @@ import {
   Trash2Icon,
   XIcon,
 } from "lucide-react"
-import { Button, cn, Content, Frame, Input, usePref } from "babavoss/ui"
+import { Button, cn, Content, Frame, usePref } from "babavoss/ui"
 import type { ApiPageSummary } from "../contracts/index.ts"
 import type { SkillsView, SkillSummary } from "../core/index.ts"
 import { useShell } from "./context.tsx"
 import { ProjectMonogram } from "./icons.tsx"
+import { ProjectPicker } from "./project-picker.tsx"
 import { Column, Head, Places, plural, RING, Rows, ZoomRow } from "./skills/parts.tsx"
 import { GateDots, hurtNote } from "./skills/workspace.tsx"
 
@@ -204,7 +204,6 @@ export function HomePage() {
     selectProject,
     pages,
     status,
-    addProject,
     removeProject,
     openSkillPage,
     deletePage,
@@ -215,10 +214,7 @@ export function HomePage() {
   } = useShell()
   const [userSkills, setUserSkills] = useState<readonly SkillSummary[]>([])
   const [unfoldedUserUnmapped, setUnfoldedUserUnmapped] = usePref<boolean>("babavoss.home.showUnmappedUserSkills", false)
-  const [showAddForm, setShowAddForm] = useState(false)
-  const [newProjectPath, setNewProjectPath] = useState("")
-  const [projectError, setProjectError] = useState<string | null>(null)
-  const [addingProject, setAddingProject] = useState(false)
+  const [showPicker, setShowPicker] = useState(false)
   const [copiedCmd, setCopiedCmd] = useState(false)
   const [stayTemporary, setStayTemporary] = useState(false)
   const [busyAction, setBusyAction] = useState<"install" | "remove" | "restart" | null>(null)
@@ -263,26 +259,6 @@ export function HomePage() {
 
     return () => clearInterval(timer)
   }, [isHomeVisible, refreshStatus, api])
-
-  const handleAddProject = async () => {
-    const trimmed = newProjectPath.trim()
-
-    if (!trimmed) {
-      return
-    }
-    setAddingProject(true)
-    setProjectError(null)
-    try {
-      const created = await addProject(trimmed)
-      setNewProjectPath("")
-      setShowAddForm(false)
-      selectProject(created.slug)
-    } catch (err) {
-      setProjectError(err instanceof Error ? err.message : String(err))
-    } finally {
-      setAddingProject(false)
-    }
-  }
 
   const handleInstall = async () => {
     setBusyAction("install")
@@ -355,51 +331,40 @@ export function HomePage() {
                   Clear
                 </button>
               )}
-              <button
-                type="button"
-                aria-expanded={showAddForm}
-                onClick={() => {
-                  setShowAddForm((cur) => !cur)
-                  setProjectError(null)
-                }}
-                className={cn(
-                  "inline-flex cursor-pointer items-center gap-0.5 rounded-sm px-1 font-mono text-badge text-muted-foreground transition-colors hover:text-foreground",
-                  RING,
-                )}
-              >
-                <PlusIcon className="size-3" aria-hidden />
-                <span>Add</span>
-              </button>
+              {projects.length > 0 && (
+                <button
+                  type="button"
+                  aria-expanded={showPicker}
+                  onClick={() => setShowPicker((cur) => !cur)}
+                  className={cn(
+                    "inline-flex cursor-pointer items-center gap-0.5 rounded-sm px-1 font-mono text-badge text-muted-foreground transition-colors hover:text-foreground",
+                    RING,
+                  )}
+                >
+                  {showPicker ? <XIcon className="size-3" aria-hidden /> : <PlusIcon className="size-3" aria-hidden />}
+                  <span>{showPicker ? "Close" : "Add"}</span>
+                </button>
+              )}
             </Head>
 
-            {(showAddForm || projects.length === 0) && (
-              <form
-                className="mb-2 flex items-center gap-1.5"
-                onSubmit={(e) => {
-                  e.preventDefault()
-                  void handleAddProject()
+            {(showPicker || projects.length === 0) && (
+              <ProjectPicker
+                existingProjects={projects}
+                autoFocus={showPicker}
+                canClose={projects.length > 0}
+                onSelectExisting={(proj) => {
+                  selectProject(proj.slug)
+                  setShowPicker(false)
                 }}
-              >
-                <Input
-                  value={newProjectPath}
-                  onChange={(e) => setNewProjectPath(e.target.value)}
-                  placeholder="/path/to/project or worktree…"
-                  className="h-7 flex-1 font-mono text-meta"
-                />
-                <Button size="xs" type="submit" disabled={addingProject || !newProjectPath.trim()}>
-                  <FolderPlusIcon className="size-3" aria-hidden />
-                  <span>{addingProject ? "Adding…" : "Add"}</span>
-                </Button>
-              </form>
+                onAdded={(created) => {
+                  selectProject(created.slug)
+                  setShowPicker(false)
+                }}
+                onClose={() => setShowPicker(false)}
+              />
             )}
 
-            {projectError && <p className="mb-2 text-meta text-destructive">{projectError}</p>}
-
-            {projects.length === 0 ? (
-              <p className="text-body text-muted-foreground">
-                No projects yet. Add a repository path above, or run <code className="font-mono">baba open &lt;skill&gt;</code> inside any directory.
-              </p>
-            ) : (
+            {projects.length === 0 ? null : (
               <Rows>
                 {projects.map((proj) => {
                   const isActive = activeProject?.slug === proj.slug

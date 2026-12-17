@@ -1,6 +1,7 @@
 // BabaShell Host Daemon: pageId-first runtime, multi-route viewer shell, live reload, permission gate, and audit
 
 import { readFile, stat } from "node:fs/promises"
+import { homedir } from "node:os"
 import { dirname, extname, join, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 import type { Server, ServerWebSocket } from "bun"
@@ -76,6 +77,7 @@ import {
 } from "../core/index.ts"
 import { injectBootstrapIntoHtml } from "./bootstrap.ts"
 import { CapabilityDeniedError, DaemonHostCapabilities } from "./capabilities.ts"
+import { browseDirectory, discoverLocalProjects, expandUserPath, pickNativeFolder } from "./fs-picker.ts"
 import { CompositeHeadlessRuntime, LightpandaRuntime } from "./headless-lightpanda.ts"
 import { loadHeadlessBundleFromDir, WorkerHeadlessRuntime } from "./headless-worker.ts"
 import { resolveDaemonPort, resolveSurfaceHome } from "./home.ts"
@@ -1736,7 +1738,7 @@ export class SurfaceDaemon {
     if (!rawPath) {
       throw new Error("Project directory path is required")
     }
-    const normalized = resolve(rawPath)
+    const normalized = expandUserPath(rawPath, homedir())
     let isDir = false
 
     try {
@@ -2046,6 +2048,46 @@ export class SurfaceDaemon {
         this.emitShellEvent("projects_changed", { slug })
 
         return jsonResponse({ ok: true, slug })
+      }
+
+      if (req.method === "GET" && url.pathname === "/__api/fs/discover") {
+        const existing = await this.projects.list()
+        const extraRoots = [
+          this.defaultProjectDir,
+          ...existing.map((p) => dirname(p.path)),
+        ]
+
+        return jsonResponse(await discoverLocalProjects({ extraRoots }))
+      }
+
+      if (req.method === "GET" && url.pathname === "/__api/fs/browse") {
+        const rawPath = url.searchParams.get("path")
+
+        return jsonResponse(await browseDirectory(rawPath))
+      }
+
+      if (req.method === "POST" && url.pathname === "/__api/fs/pick") {
+        if (req.headers.get("x-baba-consent") !== "user-confirmed") {
+          return jsonResponse(
+            {
+              error: {
+                code: ERROR_CODES.E_UNAUTHORIZED,
+                message: "Opening a native OS folder picker requires explicit user interaction",
+              },
+            },
+            403,
+          )
+        }
+        let startDir: string | undefined
+
+        try {
+          const body = (await req.json()) as { startDir?: string }
+          startDir = typeof body.startDir === "string" ? body.startDir : undefined
+        } catch {
+          // Empty body is valid
+        }
+
+        return jsonResponse(await pickNativeFolder(startDir))
       }
 
       if (req.method === "GET" && url.pathname === "/__api/skills") {

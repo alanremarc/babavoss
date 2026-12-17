@@ -461,3 +461,46 @@ export interface ShellEvent {
   readonly at: string
   readonly payload?: unknown
 }
+
+export interface FsDirectoryEntry {
+  readonly name: string
+  readonly path: string
+  readonly displayPath: string
+  readonly isGit: boolean
+  readonly isWorktree: boolean
+  readonly branch?: string
+  readonly skillCount: number
+  readonly babaCount: number
+  readonly updatedAt?: string
+}
+
+export interface FsBreadcrumb {
+  readonly label: string
+  readonly path: string
+}
+
+export interface ApiFsDiscoverResponse {
+  readonly homeDir: string
+  readonly nativePickerSupported: boolean
+  readonly projects: readonly FsDirectoryEntry[]
+}
+
+export interface ApiFsBrowseResponse {
+  readonly homeDir: string
+  readonly dir: string
+  readonly displayDir: string
+  readonly parentDir: string | null
+  readonly prefix: string
+  readonly exists: boolean
+  readonly current?: FsDirectoryEntry
+  readonly breadcrumbs: readonly FsBreadcrumb[]
+  readonly entries: readonly FsDirectoryEntry[]
+}
+
+export interface ApiFsPickResponse {
+  readonly ok: boolean
+  readonly supported: boolean
+  readonly cancelled?: boolean
+  readonly path?: string
+  readonly message?: string
+}
