@@ -1,0 +1,121 @@
+// Integration specs for file stores, deterministic dist/ hashing, and skill packing
+
+import { afterEach, describe, expect, it } from "bun:test"
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
+import {
+  FileAuditLog,
+  FilePermissionStore,
+  FileSaveStore,
+  FileSkillRegistry,
+  hashDirectory,
+  packSkill,
+  resolveSurfaceHome,
+} from "../../src/daemon/index.ts"
+
+const tempDirs: string[] = []
+
+async function makeTempDir(prefix: string): Promise<string> {
+  const dir = await mkdtemp(join(tmpdir(), prefix))
+  tempDirs.push(dir)
+
+  return dir
+}
+
+afterEach(async () => {
+  while (tempDirs.length > 0) {
+    const dir = tempDirs.pop()!
+    await rm(dir, { recursive: true, force: true })
+  }
+})
+
+describe("daemon stores and skill registry", () => {
+  it("persists save.json, permissions.json, and audit JSONL atomically under throwaway SURFACE_HOME", async () => {
+    const homeRoot = await makeTempDir("surface-home-")
+    const paths = resolveSurfaceHome(homeRoot)
+    const saves = new FileSaveStore(paths)
+    const perms = new FilePermissionStore(paths)
+    const audit = new FileAuditLog(paths)
+
+    await saves.save({
+      schemaVersion: 1,
+      skill: "notes",
+      session: "alpha",
+      gen: 3,
+      savedAt: "2026-12-17T20:00:00Z",
+      state: { items: ["one"] },
+    })
+
+    const loaded = await saves.load("alpha", "notes")
+    expect(loaded?.gen).toBe(3)
+    expect(loaded?.state).toEqual({ items: ["one"] })
+    expect(await saves.listSessions()).toEqual(["alpha"])
+
+    await perms.setGrant("notes", {
+      bundleSha256: "deadbeef",
+      grantedAt: "2026-12-17T20:00:00Z",
+      mode: "packed",
+      capabilities: { "host.fs.read": { paths: ["$WORKSPACE/**"] } },
+    })
+    expect((await perms.getGrant("notes"))?.bundleSha256).toBe("deadbeef")
+
+    await audit.append({
+      ts: "2026-12-17T20:00:00Z",
+      session: "alpha",
+      skill: "notes",
+      actor: "agent",
+      kind: "view",
+      route: "/",
+      gen: 3,
+      viewBytes: 120,
+      diffBytes: 120,
+      latencyMs: 4,
+    })
+    const events = await audit.read("alpha")
+    expect(events).toHaveLength(1)
+    expect(events[0]?.kind).toBe("view")
+  })
+
+  it("discovers skills, packs dist/, and computes deterministic SHA-256 hashes", async () => {
+    const projectDir = await makeTempDir("surface-proj-")
+    const skillDir = join(projectDir, "skills", "demo")
+    await mkdir(skillDir, { recursive: true })
+    await writeFile(
+      join(skillDir, "surface.json"),
+      JSON.stringify({
+        schemaVersion: 1,
+        name: "demo",
+        version: "0.1.0",
+        description: "Demo skill",
+        entry: "./surface.ts",
+        dist: "./dist",
+      }),
+      "utf8",
+    )
+    await writeFile(
+      join(skillDir, "surface.ts"),
+      `window.__surface = {
+        view: (route) => ({ route, title: "Demo", facts: { ok: true }, handles: [] }),
+        act: () => ({ ok: false, status: 422, reason: "readonly" }),
+        dump: () => ({}),
+        load: () => {}
+      }\n`,
+      "utf8",
+    )
+
+    const registry = new FileSkillRegistry()
+    const beforePack = await registry.find(projectDir, "demo")
+    expect(beforePack?.mode).toBe("dev")
+    expect(beforePack?.bundleSha256.startsWith("dev:")).toBe(true)
+
+    const packed = await packSkill(skillDir)
+    expect(packed.files).toContain("surface.js")
+    expect(packed.files).toContain("index.html")
+    expect(packed.bundleSha256).toBe(await hashDirectory(join(skillDir, "dist")))
+
+    const afterPack = await registry.find(projectDir, "demo")
+    expect(afterPack?.mode).toBe("packed")
+    expect(afterPack?.bundleSha256).toBe(packed.bundleSha256)
+  })
+})

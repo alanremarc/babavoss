@@ -1,0 +1,285 @@
+// Self-contained VM bootstrap shim injected into browser HTML and headless Skill VMs
+
+export interface BootstrapConfig {
+  readonly headless: boolean
+  readonly rpcUrl: string
+  readonly launchToken: string
+  readonly skill: string
+  readonly session: string
+}
+
+export function renderBootstrapScript(config: BootstrapConfig): string {
+  const serialized = JSON.stringify(config)
+
+  return `(() => {
+  const cfg = ${serialized};
+  const g = typeof window !== "undefined" ? window : globalThis;
+  g.__SURFACE_HEADLESS = Boolean(cfg.headless);
+  g.__SURFACE_RPC_URL = cfg.rpcUrl;
+  g.__SURFACE_LAUNCH_TOKEN = cfg.launchToken;
+  g.__SURFACE_SKILL = cfg.skill;
+  g.__SURFACE_SESSION = cfg.session;
+
+  let ws = null;
+  let seq = 0;
+  let role = "follower";
+  let currentGen = 0;
+  let readySent = false;
+  let openPromiseResolve = null;
+  const openPromise = new Promise((resolve) => { openPromiseResolve = resolve; });
+  const pendingSyscalls = new Map();
+  const pendingPerson = new Map();
+  const watchHandlers = new Map();
+  const viewListeners = new Set();
+  const roleListeners = new Set();
+
+  function nextId(prefix) {
+    seq += 1;
+    return prefix + "-" + seq;
+  }
+
+  function send(msg) {
+    if (ws && ws.readyState === 1) {
+      ws.send(JSON.stringify(msg));
+    }
+  }
+
+  function notifyRole(nextRole, gen) {
+    role = nextRole;
+    if (typeof gen === "number") currentGen = gen;
+    for (const fn of roleListeners) {
+      try { fn({ role, gen: currentGen }); } catch {}
+    }
+  }
+
+  function notifyView(gen, view) {
+    currentGen = gen;
+    for (const fn of viewListeners) {
+      try { fn({ gen, view }); } catch {}
+    }
+  }
+
+  function makeHostError(errShape) {
+    const err = new Error(errShape && errShape.message ? errShape.message : "host capability error");
+    err.shape = errShape || { code: "E_INTERNAL", message: err.message };
+    return err;
+  }
+
+  async function syscall(method, params) {
+    await openPromise;
+    return new Promise((resolve, reject) => {
+      const id = nextId("sys");
+      pendingSyscalls.set(id, { resolve, reject });
+      send({ type: "syscall", id, method, params });
+    });
+  }
+
+  g.__surfaceHost = {
+    fs: {
+      read: (params) => syscall("host.fs.read", params),
+      write: (params) => syscall("host.fs.write", params),
+      watch: async (params, onEvent) => {
+        const res = await syscall("host.fs.watch", params);
+        const watchId = res && res.watchId ? res.watchId : "";
+        if (watchId && onEvent) watchHandlers.set(watchId, onEvent);
+        return {
+          watchId,
+          close: async () => { watchHandlers.delete(watchId); }
+        };
+      }
+    },
+    exec: (params) => syscall("host.exec", params),
+    net: (params) => syscall("host.net", params)
+  };
+
+  g.__surfaceBridge = {
+    get role() { return role; },
+    get gen() { return currentGen; },
+    subscribe(fn) {
+      viewListeners.add(fn);
+      return () => viewListeners.delete(fn);
+    },
+    onRoleChange(fn) {
+      roleListeners.add(fn);
+      return () => roleListeners.delete(fn);
+    },
+    async view(route = "/") {
+      await openPromise;
+      return new Promise((resolve, reject) => {
+        const id = nextId("pv");
+        pendingPerson.set(id, { resolve, reject });
+        send({ type: "person_view", id, route });
+      });
+    },
+    async act(handle, payload, route = "/") {
+      await openPromise;
+      return new Promise((resolve, reject) => {
+        const id = nextId("pa");
+        pendingPerson.set(id, { resolve, reject });
+        send({ type: "person_act", id, handle, payload, route });
+      });
+    },
+    stealLease() {
+      send({ type: "hello", role: "browser", steal: true });
+    }
+  };
+
+  function maybeSendReady() {
+    if (readySent) return;
+    if (!g.__surface || !ws || ws.readyState !== 1) return;
+    readySent = true;
+    send({ type: "ready" });
+  }
+
+  async function waitForSurface() {
+    for (let i = 0; i < 400; i += 1) {
+      if (g.__surface) return g.__surface;
+      await new Promise((r) => setTimeout(r, 10));
+    }
+    throw new Error("window.__surface was not registered within timeout");
+  }
+
+  ws = new WebSocket(cfg.rpcUrl);
+  ws.addEventListener("open", () => {
+    send({ type: "hello", role: cfg.headless ? "headless" : "browser" });
+    openPromiseResolve();
+    maybeSendReady();
+    const timer = setInterval(() => {
+      if (readySent) {
+        clearInterval(timer);
+        return;
+      }
+      maybeSendReady();
+    }, 10);
+  });
+
+  ws.addEventListener("message", async (ev) => {
+    let msg;
+    try {
+      msg = JSON.parse(typeof ev.data === "string" ? ev.data : String(ev.data));
+    } catch {
+      return;
+    }
+
+    if (msg.type === "lease_assigned") {
+      notifyRole(msg.role, msg.gen);
+      if (msg.role === "leader" && msg.hasSnapshot) {
+        try {
+          const surface = await waitForSurface();
+          await surface.load(msg.snapshot);
+          const v = await surface.view("/");
+          notifyView(msg.gen, v);
+        } catch {}
+      }
+      return;
+    }
+
+    if (msg.type === "lease_demoted") {
+      notifyRole("follower", currentGen);
+      return;
+    }
+
+    if (msg.type === "lease_promoted") {
+      notifyRole("leader", msg.gen);
+      if (msg.hasSnapshot) {
+        try {
+          const surface = await waitForSurface();
+          await surface.load(msg.snapshot);
+          const v = await surface.view("/");
+          notifyView(msg.gen, v);
+        } catch {}
+      }
+      return;
+    }
+
+    if (msg.type === "syscall_result") {
+      const pending = pendingSyscalls.get(msg.id);
+      if (!pending) return;
+      pendingSyscalls.delete(msg.id);
+      if (msg.ok) pending.resolve(msg.result);
+      else pending.reject(makeHostError(msg.error));
+      return;
+    }
+
+    if (msg.type === "person_act_result") {
+      const pending = pendingPerson.get(msg.id);
+      if (pending) {
+        pendingPerson.delete(msg.id);
+        pending.resolve(msg);
+      }
+      if (msg.view) notifyView(msg.gen, msg.view);
+      return;
+    }
+
+    if (msg.type === "person_view_result") {
+      const pending = pendingPerson.get(msg.id);
+      if (pending) {
+        pendingPerson.delete(msg.id);
+        pending.resolve(msg);
+      }
+      if (msg.view) notifyView(msg.gen, msg.view);
+      return;
+    }
+
+    if (msg.type === "view_push") {
+      notifyView(msg.gen, msg.view);
+      return;
+    }
+
+    if (msg.type === "fs_watch_event") {
+      const handler = watchHandlers.get(msg.event && msg.event.watchId);
+      if (handler) handler(msg.event);
+      return;
+    }
+
+    if (msg.type === "vm_view" || msg.type === "vm_act" || msg.type === "vm_dump" || msg.type === "vm_load") {
+      try {
+        const surface = await waitForSurface();
+        let result;
+        if (msg.type === "vm_view") {
+          result = await surface.view(msg.route);
+        } else if (msg.type === "vm_act") {
+          result = await surface.act(msg.handle, msg.payload);
+        } else if (msg.type === "vm_dump") {
+          result = await surface.dump();
+        } else if (msg.type === "vm_load") {
+          await surface.load(msg.snapshot);
+          result = { ok: true };
+        }
+        send({ type: "reply", id: msg.id, ok: true, result });
+      } catch (err) {
+        const shape = err && err.shape
+          ? err.shape
+          : { code: "E_RUNTIME_FAILED", message: err instanceof Error ? err.message : String(err) };
+        send({ type: "reply", id: msg.id, ok: false, error: shape });
+      }
+    }
+  });
+
+  if (typeof window !== "undefined" && typeof window.addEventListener === "function") {
+    window.addEventListener("beforeunload", () => {
+      if (role === "leader" && g.__surface && ws && ws.readyState === 1) {
+        try {
+          const dumped = g.__surface.dump();
+          if (dumped && typeof dumped.then !== "function") {
+            send({ type: "state_flush", state: dumped });
+          }
+        } catch {}
+      }
+    });
+  }
+})();`
+}
+
+export function injectBootstrapIntoHtml(html: string, config: BootstrapConfig): string {
+  const scriptTag = `<script>${renderBootstrapScript(config)}</script>`
+
+  if (html.includes("</head>")) {
+    return html.replace("</head>", `  ${scriptTag}\n</head>`)
+  }
+  if (html.includes("<body>")) {
+    return html.replace("<body>", `<body>\n  ${scriptTag}`)
+  }
+
+  return `${scriptTag}\n${html}`
+}
