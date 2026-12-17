@@ -6,7 +6,7 @@ import { paths, type GateKind, type SourceAnchor } from "../../core/index.ts"
 import { useShell } from "../context.tsx"
 
 export const ROOT_PLACES = [
-  { at: "/", title: "Projects" },
+  { at: "/", title: "babavoss" },
   { at: "/permissions", title: "Permissions" },
   { at: "/audit", title: "Audit" },
   { at: "/settings", title: "Settings" },

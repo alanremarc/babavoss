@@ -160,7 +160,7 @@ export function HomePage() {
 
   return (
     <Frame.Sheet
-      headerLabel="Projects"
+      headerLabel="babavoss"
       headerNav={<Places meta={`v${bootstrap.version} · :${bootstrap.port}`} />}
     >
       <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-5 py-6 text-body">
@@ -291,7 +291,7 @@ export function HomePage() {
                           }}
                         >
                           <MicroscopeIcon className="size-3" aria-hidden />
-                          <span>Skills</span>
+                          <span>baba</span>
                           <ArrowUpRightIcon className="size-3 text-muted-foreground" aria-hidden />
                         </Button>
                         <Button

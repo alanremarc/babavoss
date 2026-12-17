@@ -292,7 +292,7 @@ export function Rail({
               <ContextMenuContent>
                 {item.rootNav && (
                   <>
-                    <ContextMenuItem onSelect={() => item.rootNav?.("/")}>Projects</ContextMenuItem>
+                    <ContextMenuItem onSelect={() => item.rootNav?.("/")}>babavoss</ContextMenuItem>
                     <ContextMenuItem onSelect={() => item.rootNav?.("/permissions")}>Permissions</ContextMenuItem>
                     <ContextMenuItem onSelect={() => item.rootNav?.("/audit")}>Audit &amp; Diagnostics</ContextMenuItem>
                     <ContextMenuItem onSelect={() => item.rootNav?.("/settings")}>Settings</ContextMenuItem>

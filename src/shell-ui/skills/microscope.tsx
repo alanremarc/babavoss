@@ -31,7 +31,7 @@ import { SkillLevel } from "./skill.tsx"
 import { SourceLevel } from "./source.tsx"
 import { WorkspaceLevel } from "./workspace.tsx"
 
-const ROOT_STEP: Step = { level: 1, route: "/skills", label: "Skills" }
+const ROOT_STEP: Step = { level: 1, route: "/skills", label: "baba" }
 const NOWHERE: ReadonlySet<string> = new Set()
 const KIND_TITLE = { attend: "Attend cue", mute: "Mute cue", leap: "Leap", taste: "Taste axis" } as const
 
@@ -266,8 +266,8 @@ export function SkillsMicroscope() {
 
   const headerNav: ReactNode = zoom.kind === "workspace" ? (
     <>
-      <Header.Crumb label="Projects" onClick={() => navigate("/")} />
-      <Header.Title meta={projectLabel}>Skills</Header.Title>
+      <Header.Crumb label="babavoss" onClick={() => navigate("/")} />
+      <Header.Title meta={projectLabel}>baba</Header.Title>
     </>
   ) : (
     <>
@@ -276,7 +276,7 @@ export function SkillsMicroscope() {
         <Header.Crumb key={step.route} label={step.label} onClick={() => navigate(step.route)} />
       ))}
       <Header.Title>
-        <Run text={steps[steps.length - 1]?.label ?? "Skills"} />
+        <Run text={steps[steps.length - 1]?.label ?? "baba"} />
       </Header.Title>
     </>
   )
@@ -385,7 +385,7 @@ export function SkillsMicroscope() {
 
   return (
     <CameFromContext.Provider value={cameFrom}>
-      <Frame.Sheet headerLabel="Skills" headerNav={headerNav} headerTools={headerTools}>
+      <Frame.Sheet headerLabel="baba" headerNav={headerNav} headerTools={headerTools}>
         <div ref={setStageEl} className={cn("flex min-h-0 flex-1 flex-col overflow-hidden")}>
           {body}
         </div>

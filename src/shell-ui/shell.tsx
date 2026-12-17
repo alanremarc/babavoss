@@ -646,7 +646,7 @@ export function Shell({ bootstrap }: { readonly bootstrap: ShellBootstrap }) {
       const p = pages.find((x) => x.pageId === parsedRoute.pageId)
       document.title = p ? `${p.skill} · ${scopeName}` : `${parsedRoute.pageId} · babavoss`
     } else if (parsedRoute.kind === "skills") {
-      document.title = `skills · ${scopeName}`
+      document.title = `baba · ${scopeName}`
     } else if (parsedRoute.kind === "root") {
       document.title = `${parsedRoute.place} · babavoss`
     } else {
@@ -669,8 +669,8 @@ export function Shell({ bootstrap }: { readonly bootstrap: ShellBootstrap }) {
       const skillsRoute = `/w/${encodeURIComponent(activeProject.slug)}/skills`
       dynamicItems.push({
         id: `workspace-skills:${activeProject.slug}`,
-        label: activeProject.name,
-        tooltip: `${activeProject.name} · Skills`,
+        label: "baba",
+        tooltip: `${activeProject.name} · baba`,
         icon: <ProjectMonogram name={activeProject.name} />,
         unopened: parsedRoute.kind !== "skills",
         onSelect: () => navigate(skillsRoute),
@@ -741,7 +741,7 @@ export function Shell({ bootstrap }: { readonly bootstrap: ShellBootstrap }) {
     const rootItem: RailEntry = {
       id: "root",
       label: "babavoss",
-      tooltip: "babavoss · Projects, Permissions, Audit & Settings",
+      tooltip: "babavoss · Permissions, Audit & Settings",
       icon: <EyeIcon aria-hidden />,
       pinned: true,
       mark: pendingPermissions.length > 0 ? "alert" : undefined,
