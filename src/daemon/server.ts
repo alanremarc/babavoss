@@ -211,6 +211,7 @@ export class SurfaceDaemon {
   private readonly sseCleanups = new Set<() => void>()
   private readonly pendingPermissions: PendingPermissionAlert[] = []
   private server: Server<WsSocketData> | null = null
+  private stopped = false
   private startedAt = 0
   private lastCpuUsage = process.cpuUsage()
   private lastCpuAt = performance.now()
@@ -296,6 +297,9 @@ export class SurfaceDaemon {
   }
 
   private async appendAudit(event: AuditEvent): Promise<void> {
+    if (this.stopped) {
+      return
+    }
     await this.audit.append(event)
     this.emitShellEvent("audit_event", event)
   }
@@ -646,6 +650,9 @@ export class SurfaceDaemon {
   }
 
   private async handleWsDisconnect(client: ConnectedClient, data: WsSocketData): Promise<void> {
+    if (this.stopped) {
+      return
+    }
     const slot = this.slots.get(data.pageId)
 
     if (!slot) {
@@ -2324,6 +2331,7 @@ export class SurfaceDaemon {
   }
 
   async stop(): Promise<void> {
+    this.stopped = true
     this.watcher.close()
     for (const cleanup of [...this.sseCleanups]) {
       cleanup()

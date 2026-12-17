@@ -7,7 +7,7 @@ import { join, resolve } from "node:path"
 import type { AuditEvent, SaveEnvelope } from "../../src/contracts/index.ts"
 import { connectSurface } from "../../src/client/index.ts"
 import { SurfaceDaemon, WorkerHeadlessRuntime } from "../../src/daemon/index.ts"
-import { createNotesSurface } from "../../skills/notes/surface.ts"
+import { createImagineSurface } from "../../skills/imagine/surface.ts"
 
 const REPO_ROOT = resolve(new URL("../..", import.meta.url).pathname)
 const BABA_CLI = join(REPO_ROOT, "src", "cli", "surf.ts")
@@ -69,12 +69,12 @@ afterEach(async () => {
 })
 
 describe("BabaShell E2E runtime", () => {
-  it("runs pageId open -> headless act + auto-checkpoint -> browser promotion + notice -> 409 conflict -> hash-pinned permissions + revoke -> close & resume -> audit diagnose", async () => {
+  it("runs pageId open -> headless act + auto-checkpoint -> browser promotion + notice -> 409 conflict -> hash-pinned permissions + tamper deny -> close & resume -> audit diagnose", async () => {
     const home = await makeTempDir("surface-e2e-home-")
     const project = await makeTempDir("surface-e2e-proj-")
 
-    await cp(join(REPO_ROOT, "skills", "notes"), join(project, "skills", "notes"), { recursive: true })
-    await cp(join(REPO_ROOT, "skills", "board"), join(project, "skills", "board"), { recursive: true })
+    await cp(join(REPO_ROOT, "skills", "imagine"), join(project, "skills", "imagine"), { recursive: true })
+    await cp(join(REPO_ROOT, "skills", "review"), join(project, "skills", "review"), { recursive: true })
 
     const daemon = new SurfaceDaemon({
       home,
@@ -87,74 +87,74 @@ describe("BabaShell E2E runtime", () => {
     const info = await daemon.start()
     expect(info.port).toBeGreaterThan(0)
 
-    // 1. Open headless notes page -> gets concrete pageId -> act -> auto-checkpoint saves/<pageId>.save.json
-    const openNotes = await runBaba(["open", "notes", "--headless", "--json", "--project", project], {
+    // 1. Open headless imagine page -> gets concrete pageId -> act -> auto-checkpoint saves/<pageId>.save.json
+    const openImagine = await runBaba(["open", "imagine", "--headless", "--json", "--project", project], {
       home,
       cwd: project,
     })
-    expect(openNotes.exitCode).toBe(0)
-    const notesPage = JSON.parse(openNotes.stdout) as { pageId: string; runtime: string; skill: string }
-    expect(notesPage.skill).toBe("notes")
-    expect(notesPage.runtime).toBe("headless")
-    const notesPageId = notesPage.pageId
+    expect(openImagine.exitCode).toBe(0)
+    const imaginePage = JSON.parse(openImagine.stdout) as { pageId: string; runtime: string; skill: string }
+    expect(imaginePage.skill).toBe("imagine")
+    expect(imaginePage.runtime).toBe("headless")
+    const imaginePageId = imaginePage.pageId
 
-    const coldView = await runBaba([notesPageId, "/"], { home, cwd: project })
+    const coldView = await runBaba([imaginePageId, "/"], { home, cwd: project })
     expect(coldView.exitCode).toBe(0)
-    expect(coldView.stdout).toContain(`notes (${notesPageId}) / (gen 0)`)
-    expect(coldView.stdout).toContain("add")
+    expect(coldView.stdout).toContain(`imagine (${imaginePageId}) / (gen 0)`)
+    expect(coldView.stdout).toContain("create_board")
 
     const act1 = await runBaba(
-      [notesPageId, "add", "text=First note from CLI", "--gen", "0"],
+      [imaginePageId, "create_board", "source=local", "name=arch", "title=Architecture", "--gen", "0"],
       { home, cwd: project },
     )
     expect(act1.exitCode).toBe(0)
-    expect(act1.stdout).toContain(`200 OK notes (${notesPageId}) (gen 1)`)
+    expect(act1.stdout).toContain(`200 OK imagine (${imaginePageId}) (gen 1)`)
 
-    const savePath = join(home, "saves", `${notesPageId}.save.json`)
+    const savePath = join(home, "saves", `${imaginePageId}.save.json`)
     const saved1 = JSON.parse(await readFile(savePath, "utf8")) as SaveEnvelope
     expect(saved1.schemaVersion).toBe(1)
-    expect(saved1.pageId).toBe(notesPageId)
-    expect(saved1.skill).toBe("notes")
+    expect(saved1.pageId).toBe(imaginePageId)
+    expect(saved1.skill).toBe("imagine")
     expect(saved1.gen).toBe(1)
-    expect((saved1.state as { notes: Array<{ text: string }> }).notes[0]?.text).toBe("First note from CLI")
+    expect((saved1.state as { activeBoardKey: string }).activeBoardKey).toBe("local/arch")
 
-    // Verify independent board page works with -e batching
-    const openBoard = await runBaba(["open", "board", "--headless", "--json", "--project", project], {
+    // Verify independent review page works with -e batching + quiet select_review
+    const openReview = await runBaba(["open", "review", "--headless", "--json", "--project", project], {
       home,
       cwd: project,
     })
-    const boardPageId = (JSON.parse(openBoard.stdout) as { pageId: string }).pageId
-    expect(boardPageId).not.toBe(notesPageId)
+    const reviewPageId = (JSON.parse(openReview.stdout) as { pageId: string }).pageId
+    expect(reviewPageId).not.toBe(imaginePageId)
 
-    const boardBatch = await runBaba(
+    const reviewBatch = await runBaba(
       [
         "--gen",
         "0",
         "-e",
-        `${boardPageId} add_card title="Design pageId model" column=doing`,
+        `${reviewPageId} open_review title="Audit gate" perspectives=security,testing`,
         "-e",
-        `${boardPageId} focus_column column=doing`,
+        `${reviewPageId} select_review id=1`,
         "-e",
-        `${boardPageId} /`,
+        `${reviewPageId} /`,
       ],
       { home, cwd: project },
     )
-    expect(boardBatch.exitCode).toBe(0)
-    expect(boardBatch.stdout).toContain(`200 OK board (${boardPageId}) (gen 1)`)
-    expect(boardBatch.stdout).toContain(`200 OK board (${boardPageId}) (gen 1, quiet)`)
+    expect(reviewBatch.exitCode).toBe(0)
+    expect(reviewBatch.stdout).toContain(`200 OK review (${reviewPageId}) (gen 1)`)
+    expect(reviewBatch.stdout).toContain(`200 OK review (${reviewPageId}) (gen 1, quiet)`)
 
-    // 2. Real browser tab connects to the same notesPageId -> promotes headless to browser preserving state + emits notice
+    // 2. Real browser tab connects to imaginePageId -> promotes headless to browser preserving state + emits notice
     const htmlRes = await fetch(`http://127.0.0.1:${info.port}/`, {
-      headers: { host: `notes.${notesPageId}.localhost:${info.port}` },
+      headers: { host: `imagine.${imaginePageId}.localhost:${info.port}` },
     })
     expect(htmlRes.status).toBe(200)
     const launchToken = htmlRes.headers.get("x-surface-launch-token")!
     expect(launchToken).toBeTruthy()
 
     let browserHostRef: ReturnType<typeof connectSurface>["host"] | undefined
-    const browserSurface = createNotesSurface(() => browserHostRef)
+    const browserSurface = createImagineSurface(() => browserHostRef)
     const browserTab = connectSurface({
-      url: `ws://127.0.0.1:${info.port}/__surface/rpc?token=${encodeURIComponent(launchToken)}&skill=notes&pageId=${notesPageId}`,
+      url: `ws://127.0.0.1:${info.port}/__surface/rpc?token=${encodeURIComponent(launchToken)}&skill=imagine&pageId=${imaginePageId}`,
       role: "browser",
       surface: browserSurface,
     })
@@ -166,97 +166,88 @@ describe("BabaShell E2E runtime", () => {
       }
       const v = await browserSurface.view("/")
 
-      return v.facts.count === 1
+      return v.facts.activeBoardKey === "local/arch"
     })
 
     // Confirm `baba pages` reports browser runtime and person-opened notice
     const pagesAfterOpen = await runBaba(["pages"], { home, cwd: project })
     expect(pagesAfterOpen.exitCode).toBe(0)
-    expect(pagesAfterOpen.stdout).toContain(`notice: opened by person: notes (${notesPageId})`)
-    expect(pagesAfterOpen.stdout).toContain(`${notesPageId}  notes  [browser]  gen=1`)
+    expect(pagesAfterOpen.stdout).toContain(`notice: opened by person: imagine (${imaginePageId})`)
+    expect(pagesAfterOpen.stdout).toContain(`${imaginePageId}  imagine  [browser]  gen=1`)
 
-    // Human edits live in browser tab (advances gen 1 -> 2)
-    const humanEdit = await browserTab.act("add", { text: "Human edit in browser" })
+    // Human places a widget live in browser tab (advances gen 1 -> 2)
+    const humanEdit = await browserTab.act("place_near", { id: "host", title: "Human Host Node", salience: "foreground" })
     expect(humanEdit.result.ok).toBe(true)
     expect(humanEdit.gen).toBe(2)
 
     // 3. Stale --gen 1 returns 409 Conflict with net diff
     const staleAct = await runBaba(
-      [notesPageId, "add", "text=Stale agent write", "--gen", "1"],
+      [imaginePageId, "place_near", "title=Stale agent node", "--gen", "1"],
       { home, cwd: project },
     )
     expect(staleAct.exitCode).toBe(3)
-    expect(staleAct.stdout).toContain(`409 Conflict notes (${notesPageId}): expected gen 1, current gen 2`)
-    expect(staleAct.stdout).toContain("Human edit in browser")
+    expect(staleAct.stdout).toContain(`409 Conflict imagine (${imaginePageId}): expected gen 1, current gen 2`)
+    expect(staleAct.stdout).toContain("Human Host Node")
 
     // Agent adapts with current gen 2 -> executes live on browser tab (gen 2 -> 3)
     const liveAgentAct = await runBaba(
-      [notesPageId, "add", "text=Agent collab note", "--gen", "2"],
+      [imaginePageId, "place_near", "id=vm", "title=Agent VM Node", "anchor=host", "side=right", "--gen", "2"],
       { home, cwd: project },
     )
     expect(liveAgentAct.exitCode).toBe(0)
-    expect(liveAgentAct.stdout).toContain(`200 OK notes (${notesPageId}) (gen 3)`)
+    expect(liveAgentAct.stdout).toContain(`200 OK imagine (${imaginePageId}) (gen 3)`)
 
     const browserViewNow = await browserSurface.view("/")
-    expect(browserViewNow.facts.count).toBe(3)
+    const activeBoardNow = browserViewNow.facts.active as { widgets: unknown[] }
+    expect(activeBoardNow.widgets.length).toBe(2)
 
-    // 4. Default-deny host.* rejects export & surfaces pending permission alert in BabaShell
-    const deniedExport = await runBaba(
-      [notesPageId, "export", "file=plan.md", "--gen", "3"],
-      { home, cwd: project },
-    )
-    expect(deniedExport.exitCode).not.toBe(0)
+    // 4. Default-deny host.* rejects save_board & surfaces pending permission alert in BabaShell
+    const deniedSave = await runBaba([imaginePageId, "save_board", "--gen", "3"], { home, cwd: project })
+    expect(deniedSave.exitCode).not.toBe(0)
 
     const permsBefore = await daemon.listPermissions(project)
-    expect(permsBefore.pending.some((p) => p.skill === "notes" && p.capability === "host.fs.write")).toBe(true)
+    expect(permsBefore.pending.some((p) => p.skill === "imagine" && p.capability === "host.fs.write")).toBe(true)
 
-    // Approve grant at BabaShell level -> clears alert and enables export
-    const permitRes = await runBaba(["permit", "notes", "--project", project], { home, cwd: project })
+    // Approve grant at BabaShell level -> clears alert and enables save_board
+    const permitRes = await runBaba(["permit", "imagine", "--project", project], { home, cwd: project })
     expect(permitRes.exitCode).toBe(0)
-    expect(permitRes.stdout).toContain("permitted notes (packed, bundleSha256=")
+    expect(permitRes.stdout).toContain("permitted imagine (packed, bundleSha256=")
 
     const permsAfter = await daemon.listPermissions(project)
-    expect(permsAfter.pending.some((p) => p.skill === "notes")).toBe(false)
+    expect(permsAfter.pending.some((p) => p.skill === "imagine")).toBe(false)
 
-    const allowedExport = await runBaba(
-      [notesPageId, "export", "file=plan.md", "--gen", "3"],
-      { home, cwd: project },
-    )
-    expect(allowedExport.exitCode).toBe(0)
-    expect(allowedExport.stdout).toContain(`200 OK notes (${notesPageId}) (gen 4)`)
-    const exportedContent = await readFile(join(project, "notes", "plan.md"), "utf8")
-    expect(exportedContent).toContain("First note from CLI")
-    expect(exportedContent).toContain("Human edit in browser")
-    expect(exportedContent).toContain("Agent collab note")
+    const allowedSave = await runBaba([imaginePageId, "save_board", "--gen", "3"], { home, cwd: project })
+    expect(allowedSave.exitCode).toBe(0)
+    expect(allowedSave.stdout).toContain(`200 OK imagine (${imaginePageId}) (gen 4)`)
+    const savedCanvas = await readFile(join(project, ".local", "canvases", "arch.canvas.json"), "utf8")
+    expect(savedCanvas).toContain("Human Host Node")
+    expect(savedCanvas).toContain("Agent VM Node")
 
-    // Tamper with dist/surface.js -> bundleSha256 changes -> export is immediately re-denied
-    const distJsPath = join(project, "skills", "notes", "dist", "surface.js")
+    // Tamper with dist/surface.js -> bundleSha256 changes -> save_board is immediately re-denied
+    const distJsPath = join(project, "skills", "imagine", "dist", "surface.js")
     const originalDistJs = await readFile(distJsPath, "utf8")
     await writeFile(distJsPath, `${originalDistJs}\n// tampered\n`, "utf8")
 
-    const tamperedExport = await runBaba(
-      [notesPageId, "export", "file=tampered.md", "--gen", "4"],
-      { home, cwd: project },
-    )
-    expect(tamperedExport.exitCode).not.toBe(0)
+    const tamperedSave = await runBaba([imaginePageId, "save_board", "--gen", "4"], { home, cwd: project })
+    expect(tamperedSave.exitCode).not.toBe(0)
 
     // 5. Close browser tab -> auto-checkpoint stays in saves/<pageId>.save.json -> visible in `baba pages --all` and resumable!
     browserTab.close?.()
-    await pollUntil(() => daemon.getPageRuntime(notesPageId) === "closed")
+    await pollUntil(() => daemon.getPageRuntime(imaginePageId) === "closed")
 
     const allPages = await runBaba(["pages", "--all"], { home, cwd: project })
     expect(allPages.exitCode).toBe(0)
-    expect(allPages.stdout).toContain(`notice: closed by person: notes (${notesPageId})`)
-    expect(allPages.stdout).toContain(`${notesPageId}  notes  [closed]  gen=4`)
+    expect(allPages.stdout).toContain(`notice: closed by person: imagine (${imaginePageId})`)
+    expect(allPages.stdout).toContain(`${imaginePageId}  imagine  [closed]  gen=4`)
 
     // Reopen/read closed pageId -> automatically restores checkpoint from saves/<pageId>.save.json
-    const resumedView = await runBaba([notesPageId, "/", "--full"], { home, cwd: project })
+    const resumedView = await runBaba([imaginePageId, "/", "--full"], { home, cwd: project })
     expect(resumedView.exitCode).toBe(0)
-    expect(resumedView.stdout).toContain(`notes (${notesPageId}) / (gen 4)`)
-    expect(resumedView.stdout).toContain("Agent collab note")
+    expect(resumedView.stdout).toContain(`imagine (${imaginePageId}) /boards/local/arch (gen 4)`)
+    expect(resumedView.stdout).toContain("Agent VM Node")
 
     // 6. Audit JSONL captures view, act, syscall (allow + deny), and page lifecycle events; diagnose analyzes them
-    const auditPath = join(home, "audit", `${notesPageId}.jsonl`)
+    const auditPath = join(home, "audit", `${imaginePageId}.jsonl`)
     const rawAudit = await readFile(auditPath, "utf8")
     const events = rawAudit
       .trim()
@@ -269,7 +260,7 @@ describe("BabaShell E2E runtime", () => {
     expect(kinds.has("syscall")).toBe(true)
     expect(kinds.has("page")).toBe(true)
 
-    const diagRes = await runBaba(["diagnose", notesPageId], { home, cwd: project })
+    const diagRes = await runBaba(["diagnose", imaginePageId], { home, cwd: project })
     expect(diagRes.exitCode).toBe(0)
     expect(diagRes.stdout).toContain("audit events:")
     expect(diagRes.stdout).toContain("capability_denied")
