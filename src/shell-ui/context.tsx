@@ -3,7 +3,9 @@
 import { createContext, useContext } from "react"
 import type {
   ApiPageSummary,
+  ApiServiceActionResponse,
   ApiSkillSummary,
+  ApiStatusResponse,
   PendingPermissionAlert,
   ShellSettings,
   ShellSettingsPatch,
@@ -24,6 +26,7 @@ export interface ShellContextValue {
   readonly navigate: (to: string) => void
   readonly skills: readonly ApiSkillSummary[]
   readonly pages: readonly ApiPageSummary[]
+  readonly status: ApiStatusResponse | null
   readonly pendingPermissions: readonly PendingPermissionAlert[]
   readonly settings: ShellSettings
   readonly resolvedDark: boolean
@@ -35,6 +38,10 @@ export interface ShellContextValue {
   readonly reloadPage: (pageId: string) => Promise<void>
   readonly permitSkill: (skill: string) => Promise<void>
   readonly revokeSkill: (skill: string) => Promise<void>
+  readonly refreshStatus: () => Promise<ApiStatusResponse | null>
+  readonly installHostService: () => Promise<ApiServiceActionResponse>
+  readonly removeHostService: () => Promise<ApiServiceActionResponse>
+  readonly restartHost: () => Promise<void>
   readonly notify: (text: string) => void
   readonly refreshCore: () => Promise<void>
 }

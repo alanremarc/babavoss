@@ -388,6 +388,134 @@ window.__surface = {
     expect(nextHtml).toContain(`"theme":"ocean"`)
     expect(nextHtml).toContain(`"side":"right"`)
 
+    // POST /__api/settings/preview pushes live appearance_push without writing settings.json
+    const previewRes = await fetch(`http://127.0.0.1:${info.port}/__api/settings/preview`, {
+      method: "POST",
+      headers: {
+        authorization: `Bearer ${info.token}`,
+        "content-type": "application/json",
+      },
+      body: JSON.stringify({ theme: "dynamic", hue: 145, vivid: 80 }),
+    })
+    expect(previewRes.status).toBe(200)
+
+    const previewDeadline = Date.now() + 2_000
+    while (!received.some((m) => m.type === "appearance_push" && m.settings?.hue === 145) && Date.now() < previewDeadline) {
+      await new Promise((r) => setTimeout(r, 15))
+    }
+    expect(received.some((m) => m.type === "appearance_push" && m.settings?.hue === 145)).toBe(true)
+    // Persisted settings.json remains untouched at ocean/235
+    const persisted = await daemon.getSettings()
+    expect(persisted.theme).toBe("ocean")
+    expect(persisted.hue).toBe(235)
+
     ws.close()
+  })
+
+  it("reports host health/service status, gates service install/remove behind consent, and supports restart", async () => {
+    const home = await makeTempDir("surface-health-home-")
+    const project = await makeTempDir("surface-health-proj-")
+    let installed = false
+    let restarted = false
+
+    const daemon = new SurfaceDaemon({
+      home,
+      port: 0,
+      defaultProjectDir: project,
+      watchSkills: false,
+      runMode: "ephemeral",
+      onRestart: async () => {
+        restarted = true
+      },
+      serviceManager: {
+        async inspect() {
+          return {
+            supported: true,
+            platform: "linux",
+            manager: "systemd",
+            installed,
+            active: installed,
+            unitFile: "/tmp/babashell.service",
+            installCommand: "baba service install",
+            removeCommand: "baba service remove",
+          }
+        },
+        async install() {
+          installed = true
+
+          return {
+            unitFile: "/tmp/babashell.service",
+            service: await this.inspect(),
+          }
+        },
+        async remove() {
+          installed = false
+
+          return {
+            unitFile: "/tmp/babashell.service",
+            service: await this.inspect(),
+          }
+        },
+      },
+      headlessRuntime: new WorkerHeadlessRuntime(),
+    })
+    daemons.push(daemon)
+    const info = await daemon.start()
+
+    const statusRes = await fetch(`http://127.0.0.1:${info.port}/__api/status`, {
+      headers: { authorization: `Bearer ${info.token}` },
+    })
+    expect(statusRes.status).toBe(200)
+    const status = (await statusRes.json()) as {
+      mode: string
+      service: { installed: boolean; manager: string }
+      health: { status: string; rssBytes: number; heapUsedBytes: number }
+    }
+    expect(status.mode).toBe("ephemeral")
+    expect(status.service.installed).toBe(false)
+    expect(status.service.manager).toBe("systemd")
+    expect(status.health.status).toBe("healthy")
+    expect(status.health.rssBytes).toBeGreaterThan(0)
+    expect(status.health.heapUsedBytes).toBeGreaterThan(0)
+
+    // Without explicit human consent header -> 403
+    const denied = await fetch(`http://127.0.0.1:${info.port}/__api/service/install`, {
+      method: "POST",
+      headers: { authorization: `Bearer ${info.token}` },
+    })
+    expect(denied.status).toBe(403)
+    expect(installed).toBe(false)
+
+    // With explicit consent header -> installs cleanly
+    const okInstall = await fetch(`http://127.0.0.1:${info.port}/__api/service/install`, {
+      method: "POST",
+      headers: {
+        authorization: `Bearer ${info.token}`,
+        "x-baba-consent": "user-confirmed",
+      },
+    })
+    expect(okInstall.status).toBe(200)
+    expect(installed).toBe(true)
+
+    const okRemove = await fetch(`http://127.0.0.1:${info.port}/__api/service/remove`, {
+      method: "POST",
+      headers: {
+        authorization: `Bearer ${info.token}`,
+        "x-baba-consent": "user-confirmed",
+      },
+    })
+    expect(okRemove.status).toBe(200)
+    expect(installed).toBe(false)
+
+    const restartRes = await fetch(`http://127.0.0.1:${info.port}/__api/restart`, {
+      method: "POST",
+      headers: { authorization: `Bearer ${info.token}` },
+    })
+    expect(restartRes.status).toBe(200)
+    const deadline = Date.now() + 1_000
+    while (!restarted && Date.now() < deadline) {
+      await new Promise((r) => setTimeout(r, 15))
+    }
+    expect(restarted).toBe(true)
   })
 })

@@ -8,8 +8,11 @@ import type {
   ApiPagesResponse,
   ApiPageSummary,
   ApiPermissionsResponse,
+  ApiRestartResponse,
+  ApiServiceActionResponse,
   ApiSkillsResponse,
   ApiSkillSummary,
+  ApiStatusResponse,
   PendingPermissionAlert,
   ShellSettings,
   ShellSettingsPatch,
@@ -83,6 +86,7 @@ export function Shell({ bootstrap }: { readonly bootstrap: ShellBootstrap }) {
   const [lastRootRoute, setLastRootRoute] = useState<string>("/skills")
   const [skills, setSkills] = useState<readonly ApiSkillSummary[]>([])
   const [pages, setPages] = useState<readonly ApiPageSummary[]>([])
+  const [status, setStatus] = useState<ApiStatusResponse | null>(null)
   const [pendingPermissions, setPendingPermissions] = useState<readonly PendingPermissionAlert[]>([])
   const [dismissedAlerts, setDismissedAlerts] = useState<ReadonlySet<string>>(() => new Set())
   const [settings, setSettings] = useState<ShellSettings>(() => bootstrap.settings)
@@ -100,6 +104,8 @@ export function Shell({ bootstrap }: { readonly bootstrap: ShellBootstrap }) {
   const routeRef = useRef(route)
   routeRef.current = route
   const previewTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  const localSettingsGuardUntilRef = useRef(0)
+  const settingsEditSeqRef = useRef(0)
   const toastSeqRef = useRef(0)
 
   const resolvedDark = useMemo(() => applyRootSettings(settings, prefersDark), [settings, prefersDark])
@@ -175,12 +181,97 @@ export function Shell({ bootstrap }: { readonly bootstrap: ShellBootstrap }) {
     return () => window.removeEventListener("popstate", onPop)
   }, [])
 
+  const refreshStatus = useCallback(async (): Promise<ApiStatusResponse | null> => {
+    try {
+      const next = await api<ApiStatusResponse>("/__api/status")
+      setStatus(next)
+
+      return next
+    } catch {
+      return null
+    }
+  }, [api])
+
+  const waitForHostAndReload = useCallback(async () => {
+    const deadline = Date.now() + 12_000
+    await new Promise((r) => setTimeout(r, 450))
+
+    while (Date.now() < deadline) {
+      try {
+        const res = await fetch("/", { cache: "no-store" })
+
+        if (res.ok) {
+          location.reload()
+
+          return
+        }
+      } catch {
+        // Still restarting
+      }
+      await new Promise((r) => setTimeout(r, 250))
+    }
+    setLostConnection(true)
+  }, [])
+
+  const installHostService = useCallback(async (): Promise<ApiServiceActionResponse> => {
+    const res = await api<ApiServiceActionResponse & { error?: { message: string } }>("/__api/service/install", {
+      method: "POST",
+      headers: { "x-baba-consent": "user-confirmed" },
+    })
+
+    if (res.error) {
+      throw new Error(res.error.message)
+    }
+
+    if (res.ok && res.handingOff) {
+      notify("Switching to managed host daemon…")
+      void waitForHostAndReload()
+    } else if (res.ok) {
+      notify("Auto-start host daemon installed")
+      await refreshStatus()
+    }
+
+    return res
+  }, [api, notify, refreshStatus, waitForHostAndReload])
+
+  const removeHostService = useCallback(async (): Promise<ApiServiceActionResponse> => {
+    const res = await api<ApiServiceActionResponse & { error?: { message: string } }>("/__api/service/remove", {
+      method: "POST",
+      headers: { "x-baba-consent": "user-confirmed" },
+    })
+
+    if (res.error) {
+      throw new Error(res.error.message)
+    }
+
+    if (res.ok) {
+      notify("Auto-start host daemon removed")
+      await refreshStatus()
+    }
+
+    return res
+  }, [api, notify, refreshStatus])
+
+  const restartHost = useCallback(async () => {
+    const res = await api<ApiRestartResponse & { error?: { message: string } }>("/__api/restart", {
+      method: "POST",
+    })
+
+    if (res.error) {
+      throw new Error(res.error.message)
+    }
+
+    notify(res.message || "Restarting host…")
+    void waitForHostAndReload()
+  }, [api, notify, waitForHostAndReload])
+
   const refreshCore = useCallback(async () => {
     try {
-      const [skillsRes, pagesRes, permsRes] = await Promise.all([
+      const [skillsRes, pagesRes, permsRes, statusRes] = await Promise.all([
         api<ApiSkillsResponse>("/__api/skills"),
         api<ApiPagesResponse>("/__api/pages?all=1&peek=1"),
         api<ApiPermissionsResponse>("/__api/permissions"),
+        api<ApiStatusResponse>("/__api/status"),
       ])
       const nextPages = pagesRes.pages ?? []
       const parsed = routeKind(routeRef.current)
@@ -198,6 +289,7 @@ export function Shell({ bootstrap }: { readonly bootstrap: ShellBootstrap }) {
       setSkills(skillsRes.skills ?? [])
       setPages(nextPages)
       setPendingPermissions(permsRes.pending ?? [])
+      setStatus(statusRes)
     } catch {
       // Ignore transient refresh errors
     }
@@ -205,13 +297,16 @@ export function Shell({ bootstrap }: { readonly bootstrap: ShellBootstrap }) {
 
   const previewSettings = useCallback(
     (patch: ShellSettingsPatch) => {
+      settingsEditSeqRef.current += 1
+      localSettingsGuardUntilRef.current = Date.now() + 450
       setSettings((cur) => ({ ...cur, ...patch }))
       if (previewTimerRef.current) {
         clearTimeout(previewTimerRef.current)
       }
       previewTimerRef.current = setTimeout(() => {
-        void api<ShellSettings>("/__api/settings", {
-          method: "PATCH",
+        localSettingsGuardUntilRef.current = Date.now() + 450
+        void api<ShellSettings>("/__api/settings/preview", {
+          method: "POST",
           body: JSON.stringify(patch),
         }).catch(() => {})
       }, 40)
@@ -224,12 +319,17 @@ export function Shell({ bootstrap }: { readonly bootstrap: ShellBootstrap }) {
       if (previewTimerRef.current) {
         clearTimeout(previewTimerRef.current)
       }
+      const seq = settingsEditSeqRef.current + 1
+      settingsEditSeqRef.current = seq
+      localSettingsGuardUntilRef.current = Date.now() + 500
       setSettings((cur) => ({ ...cur, ...patch }))
       const saved = await api<ShellSettings>("/__api/settings", {
         method: "PATCH",
         body: JSON.stringify(patch),
       })
-      setSettings(saved)
+      if (settingsEditSeqRef.current === seq) {
+        setSettings(saved)
+      }
     },
     [api],
   )
@@ -347,7 +447,9 @@ export function Shell({ bootstrap }: { readonly bootstrap: ShellBootstrap }) {
         const msg = JSON.parse(ev.data) as { type: string; payload?: unknown }
 
         if (msg.type === "settings_changed" && msg.payload) {
-          setSettings(msg.payload as ShellSettings)
+          if (Date.now() >= localSettingsGuardUntilRef.current) {
+            setSettings(msg.payload as ShellSettings)
+          }
         } else if (msg.type === "permission_denied" && msg.payload) {
           const alert = msg.payload as PendingPermissionAlert
           setDismissedAlerts((cur) => {
@@ -503,6 +605,7 @@ export function Shell({ bootstrap }: { readonly bootstrap: ShellBootstrap }) {
       navigate,
       skills,
       pages,
+      status,
       pendingPermissions,
       settings,
       resolvedDark,
@@ -514,6 +617,10 @@ export function Shell({ bootstrap }: { readonly bootstrap: ShellBootstrap }) {
       reloadPage,
       permitSkill,
       revokeSkill,
+      refreshStatus,
+      installHostService,
+      removeHostService,
+      restartHost,
       notify,
       refreshCore,
     }),
@@ -523,6 +630,7 @@ export function Shell({ bootstrap }: { readonly bootstrap: ShellBootstrap }) {
       navigate,
       skills,
       pages,
+      status,
       pendingPermissions,
       settings,
       resolvedDark,
@@ -534,6 +642,10 @@ export function Shell({ bootstrap }: { readonly bootstrap: ShellBootstrap }) {
       reloadPage,
       permitSkill,
       revokeSkill,
+      refreshStatus,
+      installHostService,
+      removeHostService,
+      restartHost,
       notify,
       refreshCore,
     ],

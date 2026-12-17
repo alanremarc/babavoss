@@ -1,7 +1,8 @@
 // BabaShell Host Daemon: pageId-first runtime, multi-route viewer shell, live reload, permission gate, and audit
 
 import { readFile, stat } from "node:fs/promises"
-import { extname, join, resolve } from "node:path"
+import { dirname, extname, join, resolve } from "node:path"
+import { fileURLToPath } from "node:url"
 import type { Server, ServerWebSocket } from "bun"
 import { ERROR_CODES } from "../contracts/index.ts"
 import type {
@@ -24,8 +25,10 @@ import type {
   ApiPermitResponse,
   ApiReloadPageRequest,
   ApiReloadPageResponse,
+  ApiRestartResponse,
   ApiRevokeRequest,
   ApiRevokeResponse,
+  ApiServiceActionResponse,
   ApiSkillsResponse,
   ApiSkillSummary,
   ApiStatusResponse,
@@ -39,6 +42,9 @@ import type {
   HeadlessInstance,
   HeadlessRuntime,
   HostCapabilities,
+  HostHealth,
+  HostRunMode,
+  HostServiceManager,
   PageNotice,
   PendingPermissionAlert,
   PermissionStore,
@@ -72,6 +78,7 @@ import { resolveDaemonPort, resolveSurfaceHome } from "./home.ts"
 import type { SurfaceHomePaths } from "./home.ts"
 import { buildSkillBundleToDir, FileSkillRegistry, hashDirectory } from "./registry.ts"
 import { getPromptwareSkillDetail, listPromptwareWorkspace } from "./promptware.ts"
+import { detectRunMode, OsHostServiceManager } from "./service.ts"
 import { ensureShellBundle, renderShellHtml } from "./shell.ts"
 import {
   FileAuditLog,
@@ -84,6 +91,8 @@ import {
 import { SkillWatcher } from "./watcher.ts"
 
 const DAEMON_VERSION = "0.2.0"
+const DAEMON_ENTRY = join(dirname(fileURLToPath(import.meta.url)), "run.ts")
+const SSE_HEARTBEAT_MS = 15_000
 
 const MIME_TYPES: Readonly<Record<string, string>> = {
   ".html": "text/html; charset=utf-8",
@@ -148,6 +157,9 @@ export interface SurfaceDaemonOptions {
   readonly port?: number
   readonly defaultProjectDir?: string
   readonly watchSkills?: boolean
+  readonly runMode?: HostRunMode
+  readonly serviceManager?: HostServiceManager
+  readonly onRestart?: () => Promise<void>
   readonly headlessRuntime?: HeadlessRuntime
   readonly saveStore?: SaveStore
   readonly permissionStore?: PermissionStore
@@ -178,6 +190,9 @@ export class SurfaceDaemon {
   private readonly requestedPort: number
   private readonly defaultProjectDir: string
   private readonly watchEnabled: boolean
+  private readonly mode: HostRunMode
+  private readonly customServiceManager: HostServiceManager | null
+  private readonly onRestart?: () => Promise<void>
   private readonly pages = new PageRegistry()
   private readonly cursors = new RouteCursorStore()
   private readonly saves: SaveStore
@@ -193,9 +208,13 @@ export class SurfaceDaemon {
   private readonly devBuildCache = new Map<string, { sha: string; dir: string }>()
   private readonly liveOverrides = new Map<string, { sha: string; dir: string }>()
   private readonly sseListeners = new Set<(event: ShellEvent) => void>()
+  private readonly sseCleanups = new Set<() => void>()
   private readonly pendingPermissions: PendingPermissionAlert[] = []
   private server: Server<WsSocketData> | null = null
   private startedAt = 0
+  private lastCpuUsage = process.cpuUsage()
+  private lastCpuAt = performance.now()
+  private lastCpuPercent = 0
   private rpcSeq = 0
 
   constructor(options: SurfaceDaemonOptions = {}) {
@@ -203,6 +222,9 @@ export class SurfaceDaemon {
     this.requestedPort = resolveDaemonPort(options.port)
     this.defaultProjectDir = resolve(options.defaultProjectDir ?? process.cwd())
     this.watchEnabled = options.watchSkills ?? true
+    this.mode = options.runMode ?? detectRunMode()
+    this.customServiceManager = options.serviceManager ?? null
+    this.onRestart = options.onRestart
     this.token = crypto.randomUUID().replace(/-/g, "") + crypto.randomUUID().replace(/-/g, "")
 
     this.saves = options.saveStore ?? new FileSaveStore(this.paths)
@@ -1496,6 +1518,21 @@ export class SurfaceDaemon {
     return this.settings.load()
   }
 
+  async previewSettings(patch: ShellSettingsPatch): Promise<ShellSettings> {
+    const current = await this.settings.load()
+    const merged: ShellSettings = { ...current, ...patch }
+
+    for (const slot of this.slots.values()) {
+      for (const client of slot.clients.values()) {
+        if (client.role === "browser") {
+          this.sendToClient(client, { type: "appearance_push", settings: merged })
+        }
+      }
+    }
+
+    return merged
+  }
+
   async updateSettings(patch: ShellSettingsPatch): Promise<ShellSettings> {
     const next = await this.settings.patch(patch)
 
@@ -1509,6 +1546,110 @@ export class SurfaceDaemon {
     this.emitShellEvent("settings_changed", next)
 
     return next
+  }
+
+  private createOsServiceManager(beforeStart?: () => Promise<void>): OsHostServiceManager {
+    return new OsHostServiceManager({
+      bun: process.execPath,
+      entry: DAEMON_ENTRY,
+      surfaceHome: this.paths.root,
+      port: this.port,
+      projectDir: this.defaultProjectDir,
+      ...(beforeStart ? { beforeStart } : {}),
+    })
+  }
+
+  private getServiceManager(): HostServiceManager {
+    return this.customServiceManager ?? this.createOsServiceManager()
+  }
+
+  private sampleHealth(): HostHealth {
+    const now = performance.now()
+    const elapsedMs = now - this.lastCpuAt
+
+    if (elapsedMs >= 200) {
+      const diff = process.cpuUsage(this.lastCpuUsage)
+      const cpuMs = (diff.user + diff.system) / 1000
+      this.lastCpuPercent = Math.min(100, Math.max(0, Number(((cpuMs / elapsedMs) * 100).toFixed(1))))
+      this.lastCpuUsage = process.cpuUsage()
+      this.lastCpuAt = now
+    }
+
+    const mem = process.memoryUsage()
+    const snapshots = this.pages.list()
+    let browserPages = 0
+    let headlessPages = 0
+
+    for (const snap of snapshots) {
+      if (snap.runtime === "browser") {
+        browserPages += 1
+      } else if (snap.runtime === "headless") {
+        headlessPages += 1
+      }
+    }
+
+    return {
+      status: this.server ? "healthy" : "degraded",
+      rssBytes: mem.rss,
+      heapUsedBytes: mem.heapUsed,
+      heapTotalBytes: mem.heapTotal,
+      cpuPercent: this.lastCpuPercent,
+      openPages: browserPages + headlessPages,
+      browserPages,
+      headlessPages,
+      sseClients: this.sseListeners.size,
+      pendingPermissions: this.pendingPermissions.length,
+    }
+  }
+
+  async getStatus(): Promise<ApiStatusResponse> {
+    const service = await this.getServiceManager().inspect()
+
+    return {
+      pid: process.pid,
+      port: this.port,
+      version: DAEMON_VERSION,
+      home: this.paths.root,
+      uptimeMs: Math.max(0, Date.now() - this.startedAt),
+      headlessBackend: this.headless.name,
+      mode: this.mode,
+      service,
+      health: this.sampleHealth(),
+    }
+  }
+
+  private async performRestart(): Promise<void> {
+    if (this.onRestart) {
+      await this.onRestart()
+
+      return
+    }
+
+    if (this.mode === "service") {
+      await this.stop()
+      process.exit(1)
+    }
+
+    const port = this.port
+    const home = this.paths.root
+    const project = this.defaultProjectDir
+    await this.stop()
+
+    const child = Bun.spawn(
+      [process.execPath, DAEMON_ENTRY, "--home", home, "--port", String(port), "--project", project],
+      {
+        env: {
+          ...process.env,
+          SURFACE_HOME: home,
+          SURFACE_PORT: String(port),
+        },
+        stdin: "ignore",
+        stdout: "ignore",
+        stderr: "ignore",
+      },
+    )
+    child.unref()
+    process.exit(0)
   }
 
   async diagnose(pageId?: string): Promise<ApiDiagnoseResponse> {
@@ -1639,25 +1780,56 @@ export class SurfaceDaemon {
 
   private handleEventsStream(): Response {
     const encoder = new TextEncoder()
-    let listener: ((event: ShellEvent) => void) | null = null
+    let cleanup = () => {}
 
     const stream = new ReadableStream<Uint8Array>({
       start: (controller) => {
+        let closed = false
         const push = (event: ShellEvent) => {
+          if (closed) {
+            return
+          }
           try {
             controller.enqueue(encoder.encode(`data: ${JSON.stringify(event)}\n\n`))
           } catch {
-            // Stream already closed
+            cleanup()
           }
         }
-        listener = push
+        const ping = () => {
+          if (closed) {
+            return
+          }
+          try {
+            controller.enqueue(encoder.encode(": ping\n\n"))
+          } catch {
+            cleanup()
+          }
+        }
+        const heartbeat = setInterval(ping, SSE_HEARTBEAT_MS)
+        cleanup = () => {
+          if (closed) {
+            return
+          }
+          closed = true
+          clearInterval(heartbeat)
+          this.sseListeners.delete(push)
+          this.sseCleanups.delete(cleanup)
+          try {
+            controller.close()
+          } catch {
+            // Already closed
+          }
+        }
         this.sseListeners.add(push)
-        push({ type: "pages_changed", at: new Date().toISOString() })
+        this.sseCleanups.add(cleanup)
+        try {
+          controller.enqueue(encoder.encode(": connected\n\n"))
+        } catch {
+          cleanup()
+        }
       },
       cancel: () => {
-        if (listener) {
-          this.sseListeners.delete(listener)
-        }
+        cleanup()
       },
     })
 
@@ -1682,16 +1854,7 @@ export class SurfaceDaemon {
 
     try {
       if (req.method === "GET" && url.pathname === "/__api/status") {
-        const body: ApiStatusResponse = {
-          pid: process.pid,
-          port: this.port,
-          version: DAEMON_VERSION,
-          home: this.paths.root,
-          uptimeMs: Date.now() - this.startedAt,
-          headlessBackend: this.headless.name,
-        }
-
-        return jsonResponse(body)
+        return jsonResponse(await this.getStatus())
       }
 
       if (req.method === "GET" && url.pathname === "/__api/skills") {
@@ -1790,6 +1953,125 @@ export class SurfaceDaemon {
         return jsonResponse(await this.updateSettings(body))
       }
 
+      if (req.method === "POST" && url.pathname === "/__api/settings/preview") {
+        const body = (await req.json()) as ShellSettingsPatch
+
+        return jsonResponse(await this.previewSettings(body))
+      }
+
+      if (req.method === "POST" && url.pathname === "/__api/restart") {
+        const res: ApiRestartResponse = {
+          ok: true,
+          mode: this.mode,
+          message: this.mode === "service"
+            ? "Restarting managed host daemon…"
+            : "Restarting temporary host server…",
+        }
+        setTimeout(() => {
+          void this.performRestart()
+        }, 40)
+
+        return jsonResponse(res)
+      }
+
+      if (req.method === "POST" && url.pathname === "/__api/service/install") {
+        if (req.headers.get("x-baba-consent") !== "user-confirmed") {
+          return jsonResponse(
+            {
+              error: {
+                code: ERROR_CODES.E_UNAUTHORIZED,
+                message: "Installing the auto-boot host daemon requires explicit user confirmation",
+              },
+            },
+            403,
+          )
+        }
+
+        if (this.customServiceManager) {
+          const installed = await this.customServiceManager.install()
+          const res: ApiServiceActionResponse = {
+            ok: true,
+            action: "install",
+            unitFile: installed.unitFile,
+            handingOff: false,
+            service: installed.service,
+          }
+
+          return jsonResponse(res)
+        }
+
+        const pre = await this.getServiceManager().inspect()
+
+        if (!pre.supported || !pre.unitFile) {
+          return jsonResponse(
+            {
+              ok: false,
+              action: "install",
+              service: pre,
+              message: "Auto-start user services are only supported on Linux (systemd) and macOS (launchd).",
+            } satisfies ApiServiceActionResponse,
+            400,
+          )
+        }
+
+        if (this.mode === "ephemeral") {
+          const handoffManager = this.createOsServiceManager(async () => {
+            await this.stop()
+          })
+          const res: ApiServiceActionResponse = {
+            ok: true,
+            action: "install",
+            unitFile: pre.unitFile,
+            handingOff: true,
+            service: { ...pre, installed: true, active: true },
+            message: "Installing user service and handing off port…",
+          }
+          setTimeout(() => {
+            void handoffManager
+              .install()
+              .then(() => process.exit(0))
+              .catch(() => process.exit(1))
+          }, 60)
+
+          return jsonResponse(res)
+        }
+
+        const installed = await this.getServiceManager().install()
+        const res: ApiServiceActionResponse = {
+          ok: true,
+          action: "install",
+          unitFile: installed.unitFile,
+          handingOff: false,
+          service: installed.service,
+        }
+
+        return jsonResponse(res)
+      }
+
+      if (req.method === "POST" && url.pathname === "/__api/service/remove") {
+        if (req.headers.get("x-baba-consent") !== "user-confirmed") {
+          return jsonResponse(
+            {
+              error: {
+                code: ERROR_CODES.E_UNAUTHORIZED,
+                message: "Removing the auto-boot host daemon requires explicit user confirmation",
+              },
+            },
+            403,
+          )
+        }
+
+        const removed = await this.getServiceManager().remove()
+        const res: ApiServiceActionResponse = {
+          ok: true,
+          action: "remove",
+          ...(removed.unitFile ? { unitFile: removed.unitFile } : {}),
+          service: removed.service,
+        }
+
+        return jsonResponse(res)
+      }
+
       if (req.method === "GET" && url.pathname === "/__api/audit") {
         const pageId = url.searchParams.get("pageId") ?? undefined
 
@@ -1831,6 +2113,7 @@ export class SurfaceDaemon {
     this.server = Bun.serve<WsSocketData>({
       hostname: "127.0.0.1",
       port: this.requestedPort,
+      idleTimeout: 0,
 
       async fetch(req, server): Promise<Response | undefined> {
         const url = new URL(req.url)
@@ -2042,6 +2325,10 @@ export class SurfaceDaemon {
 
   async stop(): Promise<void> {
     this.watcher.close()
+    for (const cleanup of [...this.sseCleanups]) {
+      cleanup()
+    }
+    this.sseCleanups.clear()
     this.sseListeners.clear()
 
     for (const slot of this.slots.values()) {

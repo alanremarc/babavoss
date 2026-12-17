@@ -25,11 +25,23 @@ describe("baba CLI parser", () => {
     })
   })
 
-  it("parses daemon, skills, pages, open, close, reload, pack, permit, revoke, diagnose, view, and act", () => {
+  it("parses serve, service, daemon, skills, pages, open, close, reload, pack, permit, revoke, diagnose, view, and act", () => {
+    expect(parseCliArgs(["serve", "--port", "7777", "--foreground"])).toMatchObject({
+      kind: "serve",
+      foreground: true,
+      flags: { port: 7777 },
+    })
+    expect(parseCliArgs(["service"])).toMatchObject({ kind: "service", subcommand: "status" })
+    expect(parseCliArgs(["service", "install"])).toMatchObject({ kind: "service", subcommand: "install" })
+    expect(parseCliArgs(["service", "remove"])).toMatchObject({ kind: "service", subcommand: "remove" })
     expect(parseCliArgs(["daemon", "start", "--port", "0"])).toMatchObject({
       kind: "daemon",
       subcommand: "start",
       flags: { port: 0 },
+    })
+    expect(parseCliArgs(["daemon", "restart"])).toMatchObject({
+      kind: "daemon",
+      subcommand: "restart",
     })
 
     expect(parseCliArgs(["skills"])).toMatchObject({ kind: "skills" })

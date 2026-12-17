@@ -366,6 +366,34 @@ export interface ApiDiagnoseResponse {
   readonly report: DiagnosticReport
 }
 
+export type HostRunMode = "ephemeral" | "service"
+
+export type ServiceManagerKind = "systemd" | "launchd" | "none"
+
+export interface ServiceStatus {
+  readonly supported: boolean
+  readonly platform: "linux" | "darwin" | "unsupported"
+  readonly manager: ServiceManagerKind
+  readonly installed: boolean
+  readonly active: boolean
+  readonly unitFile?: string
+  readonly installCommand: string
+  readonly removeCommand: string
+}
+
+export interface HostHealth {
+  readonly status: "healthy" | "degraded"
+  readonly rssBytes: number
+  readonly heapUsedBytes: number
+  readonly heapTotalBytes: number
+  readonly cpuPercent: number
+  readonly openPages: number
+  readonly browserPages: number
+  readonly headlessPages: number
+  readonly sseClients: number
+  readonly pendingPermissions: number
+}
+
 export interface ApiStatusResponse {
   readonly pid: number
   readonly port: number
@@ -373,6 +401,24 @@ export interface ApiStatusResponse {
   readonly home: string
   readonly uptimeMs: number
   readonly headlessBackend: string
+  readonly mode: HostRunMode
+  readonly service: ServiceStatus
+  readonly health: HostHealth
+}
+
+export interface ApiServiceActionResponse {
+  readonly ok: boolean
+  readonly action: "install" | "remove"
+  readonly unitFile?: string
+  readonly handingOff?: boolean
+  readonly service: ServiceStatus
+  readonly message?: string
+}
+
+export interface ApiRestartResponse {
+  readonly ok: true
+  readonly mode: HostRunMode
+  readonly message: string
 }
 
 export type ShellEventKind =

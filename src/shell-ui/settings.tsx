@@ -151,8 +151,10 @@ function DynamicPad({
 }) {
   const padRef = useRef<HTMLDivElement>(null)
   const dragging = useRef(false)
-  const latest = useRef(value)
-  latest.current = value
+  const [draft, setDraft] = useState<Theme | null>(null)
+  const displayed = draft ?? value
+  const latest = useRef(displayed)
+  latest.current = displayed
 
   const pickAt = (clientX: number, clientY: number): Theme => {
     const rect = padRef.current!.getBoundingClientRect()
@@ -168,10 +170,12 @@ function DynamicPad({
 
   const onPointerDown = (event: PointerEvent<HTMLDivElement>) => {
     event.preventDefault()
+    event.currentTarget.focus({ preventScroll: true })
     event.currentTarget.setPointerCapture(event.pointerId)
     dragging.current = true
     const next = pickAt(event.clientX, event.clientY)
     latest.current = next
+    setDraft(next)
     onPreview(next)
   }
 
@@ -181,6 +185,7 @@ function DynamicPad({
     }
     const next = pickAt(event.clientX, event.clientY)
     latest.current = next
+    setDraft(next)
     onPreview(next)
   }
 
@@ -192,7 +197,9 @@ function DynamicPad({
     if (event.currentTarget.hasPointerCapture(event.pointerId)) {
       event.currentTarget.releasePointerCapture(event.pointerId)
     }
-    onCommit(latest.current)
+    const committed = latest.current
+    setDraft(null)
+    onCommit(committed)
   }
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
@@ -200,13 +207,13 @@ function DynamicPad({
     let next: Theme | undefined
 
     if (event.key === "ArrowRight") {
-      next = bounded({ ...value, hue: (value.hue + step) % 360 })
+      next = bounded({ ...displayed, hue: (displayed.hue + step) % 360 })
     } else if (event.key === "ArrowLeft") {
-      next = bounded({ ...value, hue: (value.hue - step + 360) % 360 })
+      next = bounded({ ...displayed, hue: (displayed.hue - step + 360) % 360 })
     } else if (event.key === "ArrowUp") {
-      next = bounded({ ...value, vivid: value.vivid + step })
+      next = bounded({ ...displayed, vivid: displayed.vivid + step })
     } else if (event.key === "ArrowDown") {
-      next = bounded({ ...value, vivid: value.vivid - step })
+      next = bounded({ ...displayed, vivid: displayed.vivid - step })
     }
 
     if (!next) {
@@ -216,9 +223,9 @@ function DynamicPad({
     onCommit(next)
   }
 
-  const puckLeft = `${(value.hue / 360) * 100}%`
-  const puckTop = `${100 - value.vivid}%`
-  const wash = washOf(value.tint)
+  const puckLeft = `${(displayed.hue / 360) * 100}%`
+  const puckTop = `${100 - displayed.vivid}%`
+  const wash = washOf(displayed.tint)
   const neutralFloor = dark ? "oklch(0.24 0 0)" : "oklch(0.92 0 0)"
 
   return (
@@ -230,8 +237,8 @@ function DynamicPad({
         aria-label="Color field: drag horizontally for hue and vertically for vividness"
         aria-valuemin={0}
         aria-valuemax={360}
-        aria-valuenow={Math.round(value.hue)}
-        aria-valuetext={`Hue ${Math.round(value.hue)} degrees, vividness ${Math.round(value.vivid)}%`}
+        aria-valuenow={Math.round(displayed.hue)}
+        aria-valuetext={`Hue ${Math.round(displayed.hue)} degrees, vividness ${Math.round(displayed.vivid)}%`}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={finishDrag}
@@ -247,7 +254,7 @@ function DynamicPad({
           style={{
             left: puckLeft,
             top: puckTop,
-            backgroundColor: `oklch(${dark ? 0.72 : 0.56} ${(value.vivid / 100) * VIVID_CHROMA} ${value.hue})`,
+            backgroundColor: `oklch(${dark ? 0.72 : 0.56} ${(displayed.vivid / 100) * VIVID_CHROMA} ${displayed.hue})`,
           }}
           className="pointer-events-none absolute size-4.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-background shadow-md ring-1 ring-foreground/25 transition-transform duration-75"
         />
@@ -264,12 +271,12 @@ function DynamicPad({
               const target = WASH_OPTIONS.find((o) => o.id === id)
 
               if (target) {
-                onCommit(bounded({ ...value, tint: target.tint }))
+                onCommit(bounded({ ...displayed, tint: target.tint }))
               }
             }}
           />
         </div>
-        <Button type="button" variant="outline" size="sm" className="gap-1.5 text-meta" onClick={() => onCommit(surpriseTheme(value.hue))}>
+        <Button type="button" variant="outline" size="sm" className="gap-1.5 text-meta" onClick={() => onCommit(surpriseTheme(displayed.hue))}>
           <DicesIcon className="size-3.5" aria-hidden />
           <span>Surprise</span>
         </Button>

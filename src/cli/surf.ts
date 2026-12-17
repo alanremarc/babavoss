@@ -26,6 +26,7 @@ import {
   formatViewRead,
   formatViewSnapshot,
 } from "../core/index.ts"
+import { OsHostServiceManager, resolveDaemonPort } from "../daemon/index.ts"
 import { packSkillDir, resolveSkillDir } from "./pack.ts"
 import { parseCliArgs } from "./parse.ts"
 import type { CommonCliFlags } from "./parse.ts"
@@ -124,7 +125,9 @@ function printHelp(): void {
   console.log(`baba — BabaShell Page-First Skill Runtime CLI
 
 Usage:
-  baba daemon start|stop|status [--port N] [--home DIR] [--foreground]
+  baba serve [--port N] [--home DIR] [--foreground]  Start an ephemeral session server (safe agent fallback; no auto-boot)
+  baba service [status|install|remove]               Inspect, install, or remove the OS auto-boot host daemon
+  baba daemon start|stop|status|restart [--port N]   Manage the running host server/daemon
   baba skills                                        List discovered skills
   baba pages [--all]                                 List live pages (add --all for saved closed pages)
   baba open <skill> [--headless] [--id <pageId>]     Open a new page or resume a saved pageId
@@ -207,6 +210,107 @@ export async function runCli(argv: readonly string[]): Promise<number> {
     return 0
   }
 
+  if (cmd.kind === "serve") {
+    if (cmd.foreground) {
+      const proc = Bun.spawn(
+        [
+          process.execPath,
+          DAEMON_ENTRY,
+          "--home",
+          homeDir,
+          "--project",
+          projectDir,
+          ...(cmd.flags.port !== undefined ? ["--port", String(cmd.flags.port)] : []),
+        ],
+        {
+          stdio: ["inherit", "inherit", "inherit"],
+          env: {
+            ...process.env,
+            SURFACE_HOME: homeDir,
+            ...(cmd.flags.port !== undefined ? { SURFACE_PORT: String(cmd.flags.port) } : {}),
+          },
+        },
+      )
+
+      return proc.exited
+    }
+
+    const info = await startDaemonBackground(cmd.flags)
+
+    if (cmd.flags.json) {
+      console.log(JSON.stringify({ mode: "ephemeral", ...info }, null, 2))
+    } else {
+      console.log(`babashell: serving temporarily at http://localhost:${info.port}/ (pid=${info.pid})`)
+      console.log("hint: open the Home page or run `baba service install` when you want auto-start at login")
+    }
+
+    return 0
+  }
+
+  if (cmd.kind === "service") {
+    const port = resolveDaemonPort(cmd.flags.port)
+    const running = await readRunningDaemon(homeDir)
+    const manager = new OsHostServiceManager({
+      bun: process.execPath,
+      entry: DAEMON_ENTRY,
+      surfaceHome: homeDir,
+      port: running?.port ?? port,
+      projectDir,
+      beforeStart: async () => {
+        if (running) {
+          await apiFetch(running, "/__api/shutdown", { method: "POST" }).catch(() => {})
+          for (let i = 0; i < 40; i += 1) {
+            if (!(await readRunningDaemon(homeDir))) {
+              break
+            }
+            await new Promise((r) => setTimeout(r, 50))
+          }
+        }
+      },
+    })
+
+    if (cmd.subcommand === "status") {
+      const status = await manager.inspect()
+
+      if (cmd.flags.json) {
+        console.log(JSON.stringify(status, null, 2))
+      } else if (!status.supported) {
+        console.log("service: unsupported on this platform (use `baba serve`)")
+      } else {
+        console.log(`service: ${status.installed ? (status.active ? "installed (active)" : "installed (inactive)") : "not installed"}`)
+        console.log(`manager: ${status.manager}`)
+        if (status.unitFile) {
+          console.log(`unit:    ${status.unitFile}`)
+        }
+      }
+
+      return 0
+    }
+
+    if (cmd.subcommand === "install") {
+      const installed = await manager.install()
+
+      if (cmd.flags.json) {
+        console.log(JSON.stringify(installed, null, 2))
+      } else {
+        console.log(`service installed: ${installed.unitFile}`)
+        console.log(`babashell auto-starts at login via ${installed.service.manager}`)
+      }
+
+      return 0
+    }
+
+    const removed = await manager.remove()
+
+    if (cmd.flags.json) {
+      console.log(JSON.stringify(removed, null, 2))
+    } else {
+      console.log(`service removed${removed.unitFile ? `: ${removed.unitFile}` : ""}`)
+    }
+
+    return 0
+  }
+
   if (cmd.kind === "daemon") {
     if (cmd.subcommand === "status") {
       const running = await readRunningDaemon(homeDir)
@@ -226,8 +330,44 @@ export async function runCli(argv: readonly string[]): Promise<number> {
       if (cmd.flags.json) {
         console.log(JSON.stringify({ running: true, ...data }, null, 2))
       } else {
-        console.log(`babashell: running http://localhost:${data.port}/ pid=${data.pid} backend=${data.headlessBackend} home=${data.home}`)
+        const rssMb = (data.health.rssBytes / (1024 * 1024)).toFixed(1)
+        console.log(
+          `babashell: running http://localhost:${data.port}/ mode=${data.mode} pid=${data.pid} rss=${rssMb}MB cpu=${data.health.cpuPercent}% backend=${data.headlessBackend}`,
+        )
       }
+
+      return 0
+    }
+
+    if (cmd.subcommand === "restart") {
+      const running = await readRunningDaemon(homeDir)
+
+      if (!running) {
+        const info = await startDaemonBackground(cmd.flags)
+        console.log(`babashell: started http://localhost:${info.port}/ (pid=${info.pid})`)
+
+        return 0
+      }
+
+      await apiFetch(running, "/__api/restart", { method: "POST" })
+      const deadline = Date.now() + 8_000
+
+      while (Date.now() < deadline) {
+        await new Promise((r) => setTimeout(r, 120))
+        const fresh = await readRunningDaemon(homeDir)
+
+        if (fresh && fresh.pid !== running.pid) {
+          if (cmd.flags.json) {
+            console.log(JSON.stringify(fresh, null, 2))
+          } else {
+            console.log(`babashell: restarted http://localhost:${fresh.port}/ (pid=${fresh.pid})`)
+          }
+
+          return 0
+        }
+      }
+
+      console.log("babashell: restart triggered")
 
       return 0
     }

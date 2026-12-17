@@ -16,7 +16,9 @@ export interface CommonCliFlags {
 
 export type ParsedCliCommand =
   | { readonly kind: "help"; readonly flags: CommonCliFlags }
-  | { readonly kind: "daemon"; readonly subcommand: "start" | "stop" | "status"; readonly foreground: boolean; readonly flags: CommonCliFlags }
+  | { readonly kind: "serve"; readonly foreground: boolean; readonly flags: CommonCliFlags }
+  | { readonly kind: "service"; readonly subcommand: "status" | "install" | "remove"; readonly flags: CommonCliFlags }
+  | { readonly kind: "daemon"; readonly subcommand: "start" | "stop" | "status" | "restart"; readonly foreground: boolean; readonly flags: CommonCliFlags }
   | { readonly kind: "skills"; readonly flags: CommonCliFlags }
   | { readonly kind: "pages"; readonly flags: CommonCliFlags }
   | { readonly kind: "open"; readonly skill: string; readonly flags: CommonCliFlags }
@@ -344,13 +346,26 @@ export function parseCliArgs(argv: readonly string[]): ParsedCliCommand {
     return { kind: "skills", flags }
   }
 
+  if (head === "serve") {
+    return { kind: "serve", foreground, flags }
+  }
+
+  if (head === "service") {
+    const sub = positional[1] ?? "status"
+
+    if (sub === "status" || sub === "install" || sub === "remove") {
+      return { kind: "service", subcommand: sub, flags }
+    }
+    throw new Error(`Unknown service subcommand: ${sub}. Expected status | install | remove`)
+  }
+
   if (head === "daemon") {
     const sub = positional[1]
 
-    if (sub === "start" || sub === "stop" || sub === "status") {
+    if (sub === "start" || sub === "stop" || sub === "status" || sub === "restart") {
       return { kind: "daemon", subcommand: sub, foreground, flags }
     }
-    throw new Error(`Unknown daemon subcommand: ${sub ?? "(missing)"}. Expected start | stop | status`)
+    throw new Error(`Unknown daemon subcommand: ${sub ?? "(missing)"}. Expected start | stop | status | restart`)
   }
 
   if (head === "open") {
