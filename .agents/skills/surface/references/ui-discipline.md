@@ -6,10 +6,10 @@ Use this guide whenever building or reviewing a skill's optional `ui/` directory
 
 ## 1. Vendor Freedom, Protocol Discipline
 
-Because every skill runs in its own browser origin at `http://<skill>.<session>.localhost:7777/` root `/`, **`ui/` is completely stack-agnostic**:
+Because every skill runs in its own browser origin at `http://<skill>.<pageId>.localhost:7777/` root `/`, **`ui/` is completely stack-agnostic**:
 
-- Use React, Preact, Svelte, Solid, Vue, Three.js, PixiJS, HTML5 Canvas, SVG, WebGL/WebGPU, WASM, Tailwind, or zero-dependency vanilla DOM — whatever fits the domain best.
-- Bundle vendor libraries cleanly into `dist/`; root-relative assets, workers, shaders, and fonts work natively with zero framework lock-in.
+- **Default choice:** Use the embedded **`babavoss/ui` + `babavoss/styles.css`** kit (Tailwind v4, shadcn/Radix primitives, 2-layer `Frame.*` layouts, live OKLCH theme tokens — see [ui-kit.md](./ui-kit.md)).
+- **Vendor freedom:** Or use Three.js, PixiJS, HTML5 Canvas, SVG, WebGL/WebGPU, Svelte, Solid, WASM, or vanilla DOM — whatever fits the domain best. Custom canvases can also compose inside `Frame.Canvas`.
 
 Freedom of rendering stack comes with **five strict architectural rules**.
 

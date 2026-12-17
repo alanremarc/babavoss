@@ -8,6 +8,7 @@ import {
   FileAuditLog,
   FilePermissionStore,
   FileSaveStore,
+  FileSettingsStore,
   FileSkillRegistry,
   hashDirectory,
   packSkill,
@@ -120,5 +121,36 @@ describe("daemon stores and skill registry", () => {
     const afterPack = await registry.find(projectDir, "demo")
     expect(afterPack?.mode).toBe("packed")
     expect(afterPack?.bundleSha256).toBe(packed.bundleSha256)
+  })
+
+  it("persists and clamps ShellSettings atomically in settings.json", async () => {
+    const homeRoot = await makeTempDir("surface-settings-")
+    const paths = resolveSurfaceHome(homeRoot)
+    const settings = new FileSettingsStore(paths)
+
+    const initial = await settings.load()
+    expect(initial.mode).toBe("system")
+    expect(initial.theme).toBe("neutral")
+    expect(initial.scale).toBe(1)
+
+    const updated = await settings.patch({
+      mode: "dark",
+      theme: "ocean",
+      hue: 595,
+      tint: 140,
+      vivid: -20,
+      side: "right",
+      scale: 2,
+    })
+    expect(updated.mode).toBe("dark")
+    expect(updated.theme).toBe("ocean")
+    expect(updated.hue).toBe(235)
+    expect(updated.tint).toBe(100)
+    expect(updated.vivid).toBe(0)
+    expect(updated.side).toBe("right")
+    expect(updated.scale).toBe(1.25)
+
+    const reloaded = await settings.load()
+    expect(reloaded).toEqual(updated)
   })
 })

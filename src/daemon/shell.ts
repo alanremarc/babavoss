@@ -1,12 +1,15 @@
 // BabaShell multi-route viewer SPA with main-parity OKLCH theming, 44px icon rail, warm GPU-stacked frames, calm Home, and root places
 
 import { basename } from "node:path"
+import { DEFAULT_SHELL_SETTINGS } from "../contracts/index.ts"
+import type { ShellSettings } from "../contracts/index.ts"
 
 export interface ShellRenderOptions {
   readonly port: number
   readonly token: string
   readonly projectDir: string
   readonly version?: string
+  readonly settings?: ShellSettings
 }
 
 export function renderShellHtml(options: ShellRenderOptions): string {
@@ -16,6 +19,7 @@ export function renderShellHtml(options: ShellRenderOptions): string {
     projectDir: options.projectDir,
     projectName: basename(options.projectDir) || "workspace",
     version: options.version ?? "0.2.0",
+    settings: options.settings ?? DEFAULT_SHELL_SETTINGS,
   })
 
   return `<!doctype html>
@@ -689,8 +693,12 @@ export function renderShellHtml(options: ShellRenderOptions): string {
     window.__BABASHELL__ = ${bootstrapJson};
     (() => {
       const cfg = window.__BABASHELL__;
-      const PREF_KEY = "babashell.prefs.v1";
       const ORDER_KEY = "babashell.railOrder.v1";
+      const THEME_PRESETS = {
+        neutral: { hue: 0, tint: 0, vivid: 0 },
+        absolutely: { hue: 42, tint: 12, vivid: 52 },
+        ocean: { hue: 235, tint: 22, vivid: 72 },
+      };
 
       const ICONS = {
         eye: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/></svg>',
@@ -718,20 +726,17 @@ export function renderShellHtml(options: ShellRenderOptions): string {
       }
 
       function loadPrefs() {
-        try {
-          const parsed = JSON.parse(localStorage.getItem(PREF_KEY) || "{}");
-          return {
-            mode: parsed.mode === "light" || parsed.mode === "dark" ? parsed.mode : "system",
-            theme: parsed.theme === "absolutely" ? "absolutely" : "neutral",
-            hue: typeof parsed.hue === "number" ? parsed.hue : 0,
-            tint: typeof parsed.tint === "number" ? parsed.tint : 0,
-            vivid: typeof parsed.vivid === "number" ? parsed.vivid : 0,
-            side: parsed.side === "right" ? "right" : "left",
-            motion: parsed.motion === "reduced" ? "reduced" : "standard",
-          };
-        } catch {
-          return { mode: "system", theme: "neutral", hue: 0, tint: 0, vivid: 0, side: "left", motion: "standard" };
-        }
+        const s = cfg.settings || {};
+        return {
+          mode: s.mode === "light" || s.mode === "dark" ? s.mode : "system",
+          theme: s.theme === "absolutely" || s.theme === "ocean" || s.theme === "custom" ? s.theme : "neutral",
+          hue: typeof s.hue === "number" ? s.hue : 0,
+          tint: typeof s.tint === "number" ? s.tint : 0,
+          vivid: typeof s.vivid === "number" ? s.vivid : 0,
+          side: s.side === "right" ? "right" : "left",
+          motion: s.motion === "reduced" ? "reduced" : "full",
+          scale: typeof s.scale === "number" ? s.scale : 1,
+        };
       }
 
       function loadRailOrder() {
@@ -745,22 +750,48 @@ export function renderShellHtml(options: ShellRenderOptions): string {
 
       const prefs = loadPrefs();
       const mediaDark = window.matchMedia("(prefers-color-scheme: dark)");
+      let settingsTimer = null;
 
       function applyPrefs() {
         const root = document.documentElement;
         const isDark = prefs.mode === "dark" || (prefs.mode === "system" && mediaDark.matches);
         root.classList.toggle("dark", isDark);
         root.classList.toggle("light", !isDark);
+        root.style.colorScheme = isDark ? "dark" : "light";
         if (prefs.theme === "absolutely") {
           root.setAttribute("data-theme", "absolutely");
         } else {
-          root.removeAttribute("data-theme");
+          root.setAttribute("data-theme", prefs.theme || "neutral");
         }
         root.style.setProperty("--theme-hue", String(prefs.hue));
         root.style.setProperty("--theme-tint", String(prefs.tint));
         root.style.setProperty("--theme-vivid", String(prefs.vivid));
+        root.setAttribute("data-side", prefs.side);
         root.setAttribute("data-motion", prefs.motion);
-        try { localStorage.setItem(PREF_KEY, JSON.stringify(prefs)); } catch {}
+        root.style.setProperty("--scale", String(prefs.scale));
+        root.style.fontSize = (prefs.scale * 100) + "%";
+      }
+
+      function persistPrefs(immediate = true) {
+        applyPrefs();
+        const send = () => {
+          void api("/__api/settings", {
+            method: "PATCH",
+            body: JSON.stringify({
+              mode: prefs.mode,
+              theme: prefs.theme,
+              hue: prefs.hue,
+              tint: prefs.tint,
+              vivid: prefs.vivid,
+              side: prefs.side,
+              motion: prefs.motion,
+              scale: prefs.scale,
+            }),
+          }).catch(() => {});
+        };
+        if (settingsTimer) clearTimeout(settingsTimer);
+        if (immediate) send();
+        else settingsTimer = setTimeout(send, 40);
       }
 
       mediaDark.addEventListener("change", applyPrefs);
@@ -1600,29 +1631,33 @@ export function renderShellHtml(options: ShellRenderOptions): string {
         } else {
           // /settings matching main's appearance & rail conventions
           bodyHtml =
-            '<div class="section-head"><h1>Settings</h1><p>Appearance and rail conventions applied live across BabaShell.</p></div>'
+            '<div class="section-head"><h1>Settings</h1><p>Appearance, theme tokens, and layout conventions synced live to BabaShell and every open baba page.</p></div>'
             + '<div class="table-wrap">'
             + '<div class="setting-row"><div><div class="setting-title">Appearance</div><div class="setting-desc">Light, dark, or follow system preference.</div></div>'
             + '<div class="seg-group">'
             + ["system", "light", "dark"].map((m) => '<button class="seg-btn ' + (prefs.mode === m ? "active" : "") + '" data-pref-mode="' + m + '">' + m[0].toUpperCase() + m.slice(1) + '</button>').join("")
             + '</div></div>'
-            + '<div class="setting-row"><div><div class="setting-title">Theme</div><div class="setting-desc">Neutral monochrome or warm Absolutely paper/charcoal.</div></div>'
+            + '<div class="setting-row"><div><div class="setting-title">Theme</div><div class="setting-desc">Neutral monochrome, warm Absolutely, or Ocean blue.</div></div>'
             + '<div class="seg-group">'
-            + ["neutral", "absolutely"].map((t) => '<button class="seg-btn ' + (prefs.theme === t ? "active" : "") + '" data-pref-theme="' + t + '">' + (t === "neutral" ? "Neutral" : "Absolutely") + '</button>').join("")
+            + [["neutral", "Neutral"], ["absolutely", "Absolutely"], ["ocean", "Ocean"]].map(([t, label]) => '<button class="seg-btn ' + (prefs.theme === t ? "active" : "") + '" data-pref-theme="' + t + '">' + label + '</button>').join("")
             + '</div></div>'
-            + '<div class="setting-row"><div><div class="setting-title">Accent &amp; Tint</div><div class="setting-desc">Fine-tune OKLCH hue, surface tint, and accent vividness.</div></div>'
+            + '<div class="setting-row"><div><div class="setting-title">Accent &amp; Tint</div><div class="setting-desc">OKLCH hue, surface tint, and accent vividness derived across all tokens.</div></div>'
             + '<div style="display:flex;gap:14px;flex-wrap:wrap">'
             + '<label class="slider-row">Hue <input type="range" min="0" max="360" value="' + prefs.hue + '" id="pref-hue" /><span>' + prefs.hue + '°</span></label>'
             + '<label class="slider-row">Tint <input type="range" min="0" max="100" value="' + prefs.tint + '" id="pref-tint" /><span>' + prefs.tint + '</span></label>'
             + '<label class="slider-row">Vivid <input type="range" min="0" max="100" value="' + prefs.vivid + '" id="pref-vivid" /><span>' + prefs.vivid + '</span></label>'
             + '</div></div>'
-            + '<div class="setting-row"><div><div class="setting-title">Rail side</div><div class="setting-desc">Place the vertical icon rail on the left or right edge.</div></div>'
+            + '<div class="setting-row"><div><div class="setting-title">Rail &amp; sidebar side</div><div class="setting-desc">Sets the rail edge and propagates <code class="mono">:root[data-side]</code> to every baba.</div></div>'
             + '<div class="seg-group">'
             + ["left", "right"].map((s) => '<button class="seg-btn ' + (prefs.side === s ? "active" : "") + '" data-pref-side="' + s + '">' + s[0].toUpperCase() + s.slice(1) + '</button>').join("")
             + '</div></div>'
-            + '<div class="setting-row"><div><div class="setting-title">Motion</div><div class="setting-desc">Reduce animations and loading shimmer.</div></div>'
+            + '<div class="setting-row"><div><div class="setting-title">Scale</div><div class="setting-desc">Rem root scale applied across BabaShell and kit pages.</div></div>'
             + '<div class="seg-group">'
-            + ["standard", "reduced"].map((m) => '<button class="seg-btn ' + (prefs.motion === m ? "active" : "") + '" data-pref-motion="' + m + '">' + m[0].toUpperCase() + m.slice(1) + '</button>').join("")
+            + [[0.9, "90%"], [1, "100%"], [1.1, "110%"]].map(([sc, label]) => '<button class="seg-btn ' + (Math.abs(prefs.scale - sc) < 0.02 ? "active" : "") + '" data-pref-scale="' + sc + '">' + label + '</button>').join("")
+            + '</div></div>'
+            + '<div class="setting-row"><div><div class="setting-title">Motion</div><div class="setting-desc">Reduce animations and loading shimmer across all pages.</div></div>'
+            + '<div class="seg-group">'
+            + [["full", "Standard"], ["reduced", "Reduced"]].map(([m, label]) => '<button class="seg-btn ' + (prefs.motion === m ? "active" : "") + '" data-pref-motion="' + m + '">' + label + '</button>').join("")
             + '</div></div>'
             + '</div>';
         }
@@ -1670,23 +1705,38 @@ export function renderShellHtml(options: ShellRenderOptions): string {
         if (auditRefresh) auditRefresh.onclick = () => void refreshAudit();
 
         panel.querySelectorAll("[data-pref-mode]").forEach((b) => {
-          b.onclick = () => { prefs.mode = b.getAttribute("data-pref-mode"); applyPrefs(); renderRootPanel(); };
+          b.onclick = () => { prefs.mode = b.getAttribute("data-pref-mode"); persistPrefs(true); renderRootPanel(); };
         });
         panel.querySelectorAll("[data-pref-theme]").forEach((b) => {
-          b.onclick = () => { prefs.theme = b.getAttribute("data-pref-theme"); applyPrefs(); renderRootPanel(); };
+          b.onclick = () => {
+            const nextTheme = b.getAttribute("data-pref-theme");
+            prefs.theme = nextTheme;
+            const preset = THEME_PRESETS[nextTheme];
+            if (preset) {
+              prefs.hue = preset.hue;
+              prefs.tint = preset.tint;
+              prefs.vivid = preset.vivid;
+            }
+            persistPrefs(true);
+            renderRootPanel();
+          };
         });
         panel.querySelectorAll("[data-pref-side]").forEach((b) => {
-          b.onclick = () => { prefs.side = b.getAttribute("data-pref-side"); applyPrefs(); render(); };
+          b.onclick = () => { prefs.side = b.getAttribute("data-pref-side"); persistPrefs(true); render(); };
+        });
+        panel.querySelectorAll("[data-pref-scale]").forEach((b) => {
+          b.onclick = () => { prefs.scale = Number(b.getAttribute("data-pref-scale")); persistPrefs(true); renderRootPanel(); };
         });
         panel.querySelectorAll("[data-pref-motion]").forEach((b) => {
-          b.onclick = () => { prefs.motion = b.getAttribute("data-pref-motion"); applyPrefs(); renderRootPanel(); };
+          b.onclick = () => { prefs.motion = b.getAttribute("data-pref-motion"); persistPrefs(true); renderRootPanel(); };
         });
         for (const [id, key] of [["pref-hue", "hue"], ["pref-tint", "tint"], ["pref-vivid", "vivid"]]) {
           const slider = panel.querySelector("#" + id);
           if (slider) {
             slider.oninput = () => {
               prefs[key] = Number(slider.value);
-              applyPrefs();
+              if (prefs.theme === "absolutely") prefs.theme = "custom";
+              persistPrefs(false);
               const span = slider.parentElement.querySelector("span");
               if (span) span.textContent = key === "hue" ? prefs[key] + "°" : String(prefs[key]);
             };
@@ -1728,7 +1778,11 @@ export function renderShellHtml(options: ShellRenderOptions): string {
       es.onmessage = (ev) => {
         try {
           const msg = JSON.parse(ev.data);
-          if (msg.type === "permission_denied" && msg.payload) {
+          if (msg.type === "settings_changed" && msg.payload) {
+            Object.assign(prefs, msg.payload);
+            applyPrefs();
+            render();
+          } else if (msg.type === "permission_denied" && msg.payload) {
             state.dismissedAlerts.delete(msg.payload.skill + ":" + msg.payload.capability);
             void refreshPermissions();
           } else if (msg.type === "page_reloaded" && msg.payload) {

@@ -246,7 +246,7 @@ if (typeof window !== "undefined") {
   window.__surface = createBoardSurface()
 
   if (!window.__SURFACE_HEADLESS) {
-    void import("./ui/index.ts").then(({ mountBoardUi }) => {
+    void import("./ui/index.tsx").then(({ mountBoardUi }) => {
       mountBoardUi()
     })
   }

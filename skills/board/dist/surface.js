@@ -1,34 +1,8 @@
-var __chunkGraphs;
-var __chunkSeen;
-var __chunkNonce;
-var __preload = (id, seenOnly) => {
-  for (var [base, graph, ids] of __chunkGraphs || [])
-    for (var stack = [id], g = globalThis, d = g.document, head, j, node, k, link;j = stack.pop(); )
-      if (!__chunkSeen[j] && (node = graph[j])) {
-        __chunkSeen[j] = 1;
-        for (k = 1;k < node.length; k++)
-          stack.push(ids[node[k]]);
-        if (!seenOnly && j !== id && (head = d && d.head)) {
-          if (__chunkNonce === undefined)
-            __chunkNonce = (k = d.querySelector("meta[property=csp-nonce]")) && (k.nonce || k.getAttribute("nonce")) || "";
-          link = d.createElement("link");
-          link.rel = "modulepreload";
-          link.crossOrigin = "";
-          if (__chunkNonce)
-            link.nonce = __chunkNonce;
-          link.href = new g.URL(node[0], base);
-          head.appendChild(link);
-        }
-      }
-};
-var __chunks = (base, ids, nodes, entry) => {
-  for (var graph = {}, i = 0;i < ids.length; i++)
-    graph[ids[i]] = nodes[i];
-  (__chunkGraphs ||= []).push([base, graph, ids]);
-  __chunkSeen ||= {};
-  __preload(ids[entry], 1);
-};
-__chunks(import.meta.url,["t6t6nj78","518t4bar"],[["./surface.js"],["./chunk-index-518t4bar.js"]],0);
+import {
+  __preload,
+  __chunks
+} from "./chunk-surface-b6raf9hz.js";
+__chunks(import.meta.url,["bnpv7s6v","v5ayewfx","b6raf9hz","rsazv709","wzbpmg16"],[["./surface.js",2],["./chunk-index-v5ayewfx.js",4,2],["./chunk-surface-b6raf9hz.js"],["./chunk-markdown-render-rsazv709.js",4,2],["./chunk-surface-wzbpmg16.js",2]],0);
 
 // skills/board/surface.ts
 var VALID_COLUMNS = new Set(["todo", "doing", "done"]);
@@ -212,7 +186,7 @@ function createBoardSurface() {
 if (typeof window !== "undefined") {
   window.__surface = createBoardSurface();
   if (!window.__SURFACE_HEADLESS) {
-    (__preload("518t4bar"), import("./chunk-index-518t4bar.js")).then(({ mountBoardUi }) => {
+    (__preload("v5ayewfx"), import("./chunk-index-v5ayewfx.js")).then(({ mountBoardUi }) => {
       mountBoardUi();
     });
   }

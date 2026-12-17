@@ -46,8 +46,11 @@ import type {
   RpcDaemonToClient,
   SaveEnvelope,
   SaveStore,
+  SettingsStore,
   ShellEvent,
   ShellEventKind,
+  ShellSettings,
+  ShellSettingsPatch,
   SkillGrantStatus,
   SkillRegistry,
   SurfaceErrorShape,
@@ -64,7 +67,7 @@ import {
 import { injectBootstrapIntoHtml } from "./bootstrap.ts"
 import { CapabilityDeniedError, DaemonHostCapabilities } from "./capabilities.ts"
 import { CompositeHeadlessRuntime, LightpandaRuntime } from "./headless-lightpanda.ts"
-import { WorkerHeadlessRuntime } from "./headless-worker.ts"
+import { loadHeadlessBundleFromDir, WorkerHeadlessRuntime } from "./headless-worker.ts"
 import { resolveDaemonPort, resolveSurfaceHome } from "./home.ts"
 import type { SurfaceHomePaths } from "./home.ts"
 import { buildSkillBundleToDir, FileSkillRegistry, hashDirectory } from "./registry.ts"
@@ -73,6 +76,7 @@ import {
   FileAuditLog,
   FilePermissionStore,
   FileSaveStore,
+  FileSettingsStore,
   removeDaemonInfo,
   writeDaemonInfo,
 } from "./stores.ts"
@@ -92,7 +96,9 @@ const MIME_TYPES: Readonly<Record<string, string>> = {
   ".jpg": "image/jpeg",
   ".jpeg": "image/jpeg",
   ".webp": "image/webp",
+  ".woff": "font/woff",
   ".woff2": "font/woff2",
+  ".ttf": "font/ttf",
   ".txt": "text/plain; charset=utf-8",
 }
 
@@ -144,6 +150,7 @@ export interface SurfaceDaemonOptions {
   readonly headlessRuntime?: HeadlessRuntime
   readonly saveStore?: SaveStore
   readonly permissionStore?: PermissionStore
+  readonly settingsStore?: SettingsStore
   readonly auditLog?: AuditLog
   readonly skillRegistry?: SkillRegistry
   readonly hostCapabilities?: HostCapabilities
@@ -174,6 +181,7 @@ export class SurfaceDaemon {
   private readonly cursors = new RouteCursorStore()
   private readonly saves: SaveStore
   private readonly permissions: PermissionStore
+  private readonly settings: SettingsStore
   private readonly audit: AuditLog
   private readonly registry: SkillRegistry
   private readonly capabilities: HostCapabilities
@@ -198,6 +206,7 @@ export class SurfaceDaemon {
 
     this.saves = options.saveStore ?? new FileSaveStore(this.paths)
     this.permissions = options.permissionStore ?? new FilePermissionStore(this.paths)
+    this.settings = options.settingsStore ?? new FileSettingsStore(this.paths)
     this.audit = options.auditLog ?? new FileAuditLog(this.paths)
     this.registry = options.skillRegistry ?? new FileSkillRegistry(this.paths.globalSkillsDir)
     this.capabilities = options.hostCapabilities ?? new DaemonHostCapabilities(
@@ -448,7 +457,7 @@ export class SurfaceDaemon {
     })
 
     const serveDir = await this.resolveServeDir(skill)
-    const entryBundleCode = await readFile(join(serveDir, "surface.js"), "utf8").catch(() => undefined)
+    const entryBundleCode = await loadHeadlessBundleFromDir(serveDir).catch(() => undefined)
 
     const instance = await this.headless.launch({
       pageId: slot.pageId,
@@ -1482,6 +1491,25 @@ export class SurfaceDaemon {
     }
   }
 
+  async getSettings(): Promise<ShellSettings> {
+    return this.settings.load()
+  }
+
+  async updateSettings(patch: ShellSettingsPatch): Promise<ShellSettings> {
+    const next = await this.settings.patch(patch)
+
+    for (const slot of this.slots.values()) {
+      for (const client of slot.clients.values()) {
+        if (client.role === "browser") {
+          this.sendToClient(client, { type: "appearance_push", settings: next })
+        }
+      }
+    }
+    this.emitShellEvent("settings_changed", next)
+
+    return next
+  }
+
   async diagnose(pageId?: string): Promise<ApiDiagnoseResponse> {
     const res = await this.readAudit(pageId)
 
@@ -1575,12 +1603,14 @@ export class SurfaceDaemon {
         : this.mintLaunchToken(pageId, skillName, projectDir, isHeadless)
       const hostHeader = req.headers.get("host") ?? `${skillName}.${pageId}.localhost:${this.port}`
       const rpcUrl = `ws://${hostHeader}/__surface/rpc?token=${encodeURIComponent(launchToken)}`
+      const settings = await this.settings.load()
       const injected = injectBootstrapIntoHtml(html, {
         headless: isHeadless,
         rpcUrl,
         launchToken,
         skill: skillName,
         pageId,
+        settings,
       })
       headers["x-surface-launch-token"] = launchToken
 
@@ -1731,6 +1761,16 @@ export class SurfaceDaemon {
         return jsonResponse(await this.revokeSkill(body))
       }
 
+      if (req.method === "GET" && url.pathname === "/__api/settings") {
+        return jsonResponse(await this.getSettings())
+      }
+
+      if (req.method === "PATCH" && url.pathname === "/__api/settings") {
+        const body = (await req.json()) as ShellSettingsPatch
+
+        return jsonResponse(await this.updateSettings(body))
+      }
+
       if (req.method === "GET" && url.pathname === "/__api/audit") {
         const pageId = url.searchParams.get("pageId") ?? undefined
 
@@ -1835,11 +1875,13 @@ export class SurfaceDaemon {
         }
 
         if (parsedHost.kind === "shell") {
+          const settings = await self.getSettings()
           const html = renderShellHtml({
             port: self.port,
             token: self.token,
             projectDir: self.defaultProjectDir,
             version: DAEMON_VERSION,
+            settings,
           })
 
           return new Response(html, {

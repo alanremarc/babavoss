@@ -1,0 +1,263 @@
+/* The kit's defaults: Tailwind's plugins and the font, the theming tokens and the theme they are derived from, and base styles. */
+@import "tw-animate-css";
+@import "@fontsource-variable/inter";
+@import "./theme.css";
+
+@source "./";
+
+@custom-variant dark (&:is(.dark *));
+/* The shell's conventions, which it sets on the page's root as the person prefers: data-motion (full, reduced), data-scale
+   with --scale, data-side (left, right: where the shell's rail and a page's own sidebar stand) and data-mode. The kit follows them unasked: everything it sizes is in rem, which the scale sizes, and
+   nothing moves where motion is reduced. A page reads them by these variants, or by the attributes on :root. */
+@custom-variant motion-safe (&:where(:root[data-motion="full"], :root[data-motion="full"] *));
+@custom-variant motion-reduce (&:where(:root[data-motion="reduced"], :root[data-motion="reduced"] *));
+@custom-variant side-left (&:where(:root[data-side="left"] *));
+@custom-variant side-right (&:where(:root[data-side="right"] *));
+/* Radix / shadcn state variants and utilities, inlined so the package needs no shadcn CLI dependency. */
+@custom-variant data-open {
+  &:where([data-state="open"]),
+  &:where([data-open]:not([data-open="false"])) {
+    @slot;
+  }
+}
+@custom-variant data-closed {
+  &:where([data-state="closed"]),
+  &:where([data-closed]:not([data-closed="false"])) {
+    @slot;
+  }
+}
+@custom-variant data-checked {
+  &:where([data-state="checked"]),
+  &:where([data-checked]:not([data-checked="false"])) {
+    @slot;
+  }
+}
+@custom-variant data-unchecked {
+  &:where([data-state="unchecked"]),
+  &:where([data-unchecked]:not([data-unchecked="false"])) {
+    @slot;
+  }
+}
+@custom-variant data-selected {
+  &:where([data-selected="true"]) {
+    @slot;
+  }
+}
+@custom-variant data-disabled {
+  &:where([data-disabled="true"]),
+  &:where([data-disabled]:not([data-disabled="false"])) {
+    @slot;
+  }
+}
+@custom-variant data-active {
+  &:where([data-state="active"]),
+  &:where([data-active]:not([data-active="false"])) {
+    @slot;
+  }
+}
+@custom-variant data-horizontal {
+  &:where([data-orientation="horizontal"]) {
+    @slot;
+  }
+}
+@custom-variant data-vertical {
+  &:where([data-orientation="vertical"]) {
+    @slot;
+  }
+}
+@utility no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+/* The theming tokens: the contract a baba's page uses, through Tailwind classes, to follow the person's theme and
+   mode without knowing them. Each name below is the class suffix: bg-primary, text-muted-foreground, border-border,
+   rounded-lg, text-meta, h-bar, font-mono. The colours are derived per mode from the theme's numbers, in theme.css;
+   an element with data-theme takes a theme of its own by them, --theme-hue, --theme-tint and --theme-vivid, in its own
+   mode by the class dark or light.
+   A baba never writes a literal colour, font or size where one of these fits.
+
+   colour     background, foreground       the page and its text
+              muted, muted-foreground      quiet fills, and secondary text
+              card, popover (+ -foreground) raised panels and floating ones
+              secondary (+ -foreground)    a second, quieter action
+              primary (+ -foreground)      the one action, the selected, what is live
+              accent (+ -foreground)       a hovered or current row
+              destructive                  errors and what cannot be undone
+              success, warning, info       states: done or passing, needs attention, neutral news
+              border, input, ring          lines, field outlines, the focus ring
+              sidebar                      the shell's chrome: the tab strip, side panels
+              chart-1 … chart-5            series in a chart, in order: a ramp of the accent, light to dark
+   type       badge 9px, meta 11px, body 12px (the frame's default), large 13px: the kit and the shell's chrome use these four;
+              title 17px, a page's own title over its content; figure 26px, a counted number that answers one question
+   font       sans (Inter), heading, mono
+   radius     sm, md, lg (= --radius), xl, 2xl, 3xl, 4xl
+   frame      menubar, bar, row: heights of a compact header, a bar, a row or an icon button;
+              icon, rail-icon, glyph: icon sizes; spacing is Tailwind's, at 0.25rem a step */
+@theme {
+  --spacing-menubar: 1.75rem;
+  --spacing-bar: 2rem;
+  --spacing-row: 1.5rem;
+  --spacing-rail-tab: 2rem;
+  /* The upright rail starts with 6px of padding and a 4px gap after Home. End the header midway through that gap. */
+  --spacing-sidebar-header: calc(var(--spacing-rail-tab) + .5rem);
+  --spacing-icon: 0.875rem;
+  --spacing-rail-icon: 1rem;
+  --spacing-glyph: 0.75rem;
+  --text-badge: 0.5625rem;
+  --text-badge--line-height: 0.75rem;
+  --text-meta: 0.6875rem;
+  --text-meta--line-height: 1rem;
+  --text-body: 0.75rem;
+  --text-body--line-height: 1rem;
+  --text-large: 0.8125rem;
+  --text-large--line-height: 1.25rem;
+  --text-title: 1.0625rem;
+  --text-title--line-height: 1.5rem;
+  --text-figure: 1.625rem;
+  --text-figure--line-height: 1;
+}
+@theme inline {
+  --font-heading: var(--font-sans);
+  --font-sans: "Inter Variable", sans-serif;
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-info: var(--info);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  /* The kit's own, not the contract: a thread's two other voices, what the user side did beside its messages and what
+     was put into the agent's context. */
+  --color-thread-user: var(--thread-user);
+  --color-thread-context: var(--thread-context);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
+}
+
+/* The tokens beside the colours, which theme.css derives from the theme's three numbers. */
+:root {
+  --radius: 0.625rem;
+  /* shadcn's other sidebar tokens, which a component added by its CLI reads: the chrome's, from the theme's own. */
+  --sidebar-foreground: var(--foreground);
+  --sidebar-primary: var(--primary);
+  --sidebar-primary-foreground: var(--primary-foreground);
+  --sidebar-accent: var(--accent);
+  --sidebar-accent-foreground: var(--accent-foreground);
+  --sidebar-border: var(--border);
+  --sidebar-ring: var(--ring);
+  /* Minimal blended scrollbars: transparent track, subtle hairline pill thumb with an easy-to-grab hit target. */
+  --scrollbar-thumb: color-mix(in oklch, var(--foreground) 14%, transparent);
+  --scrollbar-thumb-hover: color-mix(in oklch, var(--foreground) 28%, transparent);
+  --scrollbar-thumb-active: color-mix(in oklch, var(--foreground) 42%, transparent);
+}
+
+.dark {
+  --scrollbar-thumb: color-mix(in oklch, var(--foreground) 16%, transparent);
+  --scrollbar-thumb-hover: color-mix(in oklch, var(--foreground) 32%, transparent);
+  --scrollbar-thumb-active: color-mix(in oklch, var(--foreground) 48%, transparent);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground;
+  }
+  html {
+    @apply font-sans;
+    font-size: calc(var(--scale, 1) * 100%);
+  }
+
+  /* Firefox fallback; Chromium/WebKit ignore ::-webkit-scrollbar if scrollbar-color/width are set alongside it. */
+  @supports not selector(::-webkit-scrollbar) {
+    * {
+      scrollbar-width: thin;
+      scrollbar-color: var(--scrollbar-thumb) transparent;
+    }
+  }
+
+  *::-webkit-scrollbar {
+    width: 0.5rem;
+    height: 0.5rem;
+  }
+  *::-webkit-scrollbar-track,
+  *::-webkit-scrollbar-corner {
+    background: transparent;
+  }
+  *::-webkit-scrollbar-button {
+    display: none;
+    width: 0;
+    height: 0;
+  }
+  *::-webkit-scrollbar-thumb {
+    border: 2px solid transparent;
+    border-radius: 9999px;
+    background-color: var(--scrollbar-thumb);
+    background-clip: content-box;
+  }
+  *::-webkit-scrollbar-thumb:hover {
+    background-color: var(--scrollbar-thumb-hover);
+  }
+  *::-webkit-scrollbar-thumb:active {
+    background-color: var(--scrollbar-thumb-active);
+  }
+}
+
+/* Still where motion is reduced: by the convention where the shell sets it, by the browser's preference where nothing does. */
+:root[data-motion="reduced"] {
+  &,
+  & *,
+  & *::before,
+  & *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  :root:not([data-motion]) *,
+  :root:not([data-motion]) *::before,
+  :root:not([data-motion]) *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

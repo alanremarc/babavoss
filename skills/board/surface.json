@@ -5,6 +5,6 @@
   "description": "Visual interactive HTML5 Canvas board with two-phase boot and live collaboration",
   "icon": "kanban",
   "entry": "./surface.ts",
-  "ui": "./ui/index.ts",
+  "ui": "./ui/index.tsx",
   "dist": "./dist"
 }

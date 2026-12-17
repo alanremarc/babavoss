@@ -6,13 +6,43 @@ import type { HeadlessInstance, HeadlessLaunchSpec, HeadlessRuntime } from "../c
 
 const WORKER_SCRIPT_URL = new URL("./worker-sandbox.ts", import.meta.url).href
 
+const LOCAL_IMPORT_RE = /^\s*import\s*\{[^}]*\}\s*from\s*["'](\.\/[^"']+)["']\s*;?\s*$/gm
+
+export async function loadHeadlessBundleFromDir(dir: string): Promise<string> {
+  const entry = await readFile(join(dir, "surface.js"), "utf8")
+  const seen = new Set<string>()
+  const chunks: string[] = []
+
+  async function inlineImports(code: string): Promise<string> {
+    const matches = [...code.matchAll(LOCAL_IMPORT_RE)]
+
+    for (const match of matches) {
+      const rel = match[1]!
+
+      if (seen.has(rel)) {
+        continue
+      }
+      seen.add(rel)
+      const chunkCode = await readFile(join(dir, rel), "utf8")
+      const resolvedChunk = await inlineImports(chunkCode)
+      chunks.push(resolvedChunk)
+    }
+
+    return code.replace(LOCAL_IMPORT_RE, "")
+  }
+
+  const strippedEntry = await inlineImports(entry)
+
+  return chunks.length > 0 ? `${chunks.join("\n")}\n${strippedEntry}` : entry
+}
+
 async function resolveEntryCode(spec: HeadlessLaunchSpec): Promise<string> {
   if (spec.entryBundleCode !== undefined) {
     return spec.entryBundleCode
   }
 
   if (spec.skill.mode === "packed") {
-    return readFile(join(spec.skill.distDir, "surface.js"), "utf8")
+    return loadHeadlessBundleFromDir(spec.skill.distDir)
   }
 
   const built = await Bun.build({

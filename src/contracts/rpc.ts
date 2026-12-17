@@ -5,6 +5,7 @@ import type { ViewDiff, ViewReadResult } from "./diff.ts"
 import type { SurfaceErrorShape } from "./errors.ts"
 import type { CapabilityDeclarations, CapabilityName, SkillBundleMode } from "./manifest.ts"
 import type { PageNotice, PageRuntimeKind } from "./page.ts"
+import type { ShellSettings } from "./settings.ts"
 import type { ActResult, FsWatchEvent, ViewSnapshot } from "./surface.ts"
 
 export type ClientRole = "browser" | "headless"
@@ -76,6 +77,10 @@ export type RpcDaemonToClient =
       readonly type: "reload"
       readonly bundleSha256: string
       readonly gen: number
+    }
+  | {
+      readonly type: "appearance_push"
+      readonly settings: ShellSettings
     }
   | {
       readonly type: "vm_view"
@@ -374,6 +379,7 @@ export type ShellEventKind =
   | "pages_changed"
   | "skills_changed"
   | "permissions_changed"
+  | "settings_changed"
   | "audit_event"
   | "page_reloaded"
   | "permission_denied"

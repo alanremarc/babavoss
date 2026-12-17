@@ -1,9 +1,17 @@
-// Skill discovery, deterministic dist/ SHA-256 hashing, and Bun.build packing
+// Skill discovery, deterministic dist/ SHA-256 hashing, and Bun.build + Tailwind v4 skill packing
 
+import { readFileSync } from "node:fs"
 import { cp, mkdir, readdir, readFile, rm, stat, writeFile } from "node:fs/promises"
-import { dirname, join, relative, resolve } from "node:path"
+import { dirname, extname, join, relative, resolve, sep } from "node:path"
+import { fileURLToPath } from "node:url"
 import type { DiscoveredSkill, SkillRegistry, SkillSourceKind, SurfaceManifest } from "../contracts/index.ts"
 import { validateManifest } from "../core/index.ts"
+
+const HERE = dirname(fileURLToPath(import.meta.url))
+const PACKAGE_ROOT = resolve(HERE, "../..")
+const KIT_ROOT = join(PACKAGE_ROOT, "src", "kit")
+const KIT_STYLES_CSS = join(KIT_ROOT, "styles.css")
+const REACT_SPECIFIER = /^react(?:-dom)?(?:\/.*)?$/
 
 async function pathExists(target: string): Promise<boolean> {
   try {
@@ -182,13 +190,16 @@ export interface PackSkillResult {
   readonly files: readonly string[]
 }
 
-function defaultSkillHtml(manifest: SurfaceManifest): string {
+function defaultSkillHtml(manifest: SurfaceManifest, cssFiles: readonly string[]): string {
+  const links = cssFiles.map((file) => `  <link rel="stylesheet" href="/${file}" />`).join("\n")
+
   return `<!doctype html>
 <html lang="en">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>${manifest.name} — Surface OS</title>
+  <title>${manifest.name}</title>
+${links}
 </head>
 <body>
   <div id="app"></div>
@@ -196,6 +207,82 @@ function defaultSkillHtml(manifest: SurfaceManifest): string {
 </body>
 </html>
 `
+}
+
+function needsTailwind(source: string): boolean {
+  return (
+    source.includes("babavoss/styles.css") ||
+    /@import\s+["']tailwindcss["']/.test(source) ||
+    source.includes("@theme") ||
+    source.includes("@apply")
+  )
+}
+
+async function compileTailwindSheet(
+  cssPath: string,
+  source: string,
+  outDir: string,
+  extraScripts: ReadonlyArray<{ content: string; extension: string }>,
+): Promise<string> {
+  const { compile, optimize } = await import("@tailwindcss/node")
+  const { Scanner } = await import("@tailwindcss/oxide")
+  const base = dirname(cssPath)
+  const compiler = await compile(source, {
+    base,
+    shouldRewriteUrls: true,
+    onDependency: () => {},
+    customCssResolver: async (id) => (id === "babavoss/styles.css" ? KIT_STYLES_CSS : undefined),
+  })
+  const scanner = new Scanner({
+    sources: [
+      ...compiler.sources,
+      ...(compiler.root === "none" ? [] : [compiler.root ?? { base, pattern: "**/*" }]),
+    ].map((s) => ({
+      ...s,
+      negated: false,
+    })),
+  })
+
+  const found = scanner.scan()
+  let css = compiler.build([...found, ...scanner.scanFiles([...extraScripts])])
+
+  const urlPattern = /url\((["']?)([^"')]+)\1\)/g
+  const rewrites = new Map<string, string>()
+
+  for (const match of css.matchAll(urlPattern)) {
+    const rawUrl = match[2]!
+
+    if (/^(?:data:|https?:|\/|#)/.test(rawUrl) || rewrites.has(rawUrl)) {
+      continue
+    }
+    const suffixAt = rawUrl.search(/[?#]/)
+    const cleanUrl = suffixAt === -1 ? rawUrl : rawUrl.slice(0, suffixAt)
+    const suffix = suffixAt === -1 ? "" : rawUrl.slice(suffixAt)
+
+    if (!cleanUrl) {
+      continue
+    }
+
+    const assetPath = resolve(base, cleanUrl)
+
+    if (!(await pathExists(assetPath))) {
+      continue
+    }
+    const assetBytes = await readFile(assetPath)
+    const hashedName = `asset-${Bun.hash(assetBytes).toString(16)}${extname(assetPath)}`
+    await writeFile(join(outDir, hashedName), assetBytes)
+    rewrites.set(rawUrl, `/${hashedName}${suffix}`)
+  }
+
+  if (rewrites.size > 0) {
+    css = css.replace(urlPattern, (full, quote: string, rawUrl: string) => {
+      const next = rewrites.get(rawUrl)
+
+      return next ? `url(${quote}${next}${quote})` : full
+    })
+  }
+
+  return optimize(css, { minify: true }).code
 }
 
 export async function buildSkillBundleToDir(skillDir: string, outDir: string): Promise<readonly string[]> {
@@ -213,17 +300,51 @@ export async function buildSkillBundleToDir(skillDir: string, outDir: string): P
   await rm(outDir, { recursive: true, force: true })
   await mkdir(outDir, { recursive: true })
 
+  const importedCss: Array<{ path: string; source: string }> = []
+
   const buildResult = await Bun.build({
     entrypoints: [entryPath],
     outdir: outDir,
     target: "browser",
     format: "esm",
     splitting: true,
+    metafile: true,
     naming: {
       entry: "surface.js",
       chunk: "chunk-[name]-[hash].[ext]",
       asset: "asset-[name]-[hash].[ext]",
     },
+    plugins: [
+      {
+        name: "babavoss-sdk-and-tailwind",
+        setup(build) {
+          build.onResolve({ filter: REACT_SPECIFIER }, (args) => ({
+            path: Bun.resolveSync(args.path, PACKAGE_ROOT),
+          }))
+          build.onResolve({ filter: /^babavoss\/ui$/ }, () => ({
+            path: join(PACKAGE_ROOT, "src", "kit", "index.ts"),
+          }))
+          build.onResolve({ filter: /^babavoss\/styles\.css$/ }, () => ({
+            path: KIT_STYLES_CSS,
+          }))
+          build.onResolve({ filter: /^babavoss\/client$/ }, () => ({
+            path: join(PACKAGE_ROOT, "src", "client", "index.ts"),
+          }))
+          build.onResolve({ filter: /^babavoss\/core$/ }, () => ({
+            path: join(PACKAGE_ROOT, "src", "core", "index.ts"),
+          }))
+          build.onResolve({ filter: /^babavoss\/contracts$/ }, () => ({
+            path: join(PACKAGE_ROOT, "src", "contracts", "index.ts"),
+          }))
+          build.onLoad({ filter: /\.css$/ }, (args) => {
+            const source = readFileSync(args.path, "utf8")
+            importedCss.push({ path: args.path, source })
+
+            return { contents: "", loader: "js" }
+          })
+        },
+      },
+    ],
   })
 
   if (!buildResult.success) {
@@ -231,22 +352,58 @@ export async function buildSkillBundleToDir(skillDir: string, outDir: string): P
     throw new Error(`Bun.build failed for ${manifest.name}: ${logs}`)
   }
 
+  const bundledInputs = Object.keys(buildResult.metafile?.inputs ?? {}).map((f) => resolve(f))
+  const extraScripts = bundledInputs
+    .filter((file) => /\.[cm]?[jt]sx?$/.test(file) && (!file.split(sep).includes("node_modules") || file.startsWith(KIT_ROOT + sep)))
+    .map((file) => ({ content: readFileSync(file, "utf8"), extension: extname(file).slice(1) }))
+
+  const emittedCssFiles: string[] = []
+
+  if (importedCss.length > 0) {
+    const combinedParts: string[] = []
+
+    for (const sheet of importedCss) {
+      if (needsTailwind(sheet.source)) {
+        combinedParts.push(await compileTailwindSheet(sheet.path, sheet.source, outDir, extraScripts))
+      } else {
+        combinedParts.push(sheet.source)
+      }
+    }
+    await writeFile(join(outDir, "styles.css"), combinedParts.join("\n"), "utf8")
+    emittedCssFiles.push("styles.css")
+  }
+
   if (manifest.ui) {
     const uiDir = dirname(resolve(skillDir, manifest.ui))
     const customHtml = join(uiDir, "index.html")
     const customCss = join(uiDir, "styles.css")
 
-    if (await pathExists(customHtml)) {
-      await cp(customHtml, join(outDir, "index.html"))
-    } else {
-      await writeFile(join(outDir, "index.html"), defaultSkillHtml(manifest), "utf8")
+    if (emittedCssFiles.length === 0 && (await pathExists(customCss))) {
+      const cssSource = await readFile(customCss, "utf8")
+
+      if (needsTailwind(cssSource)) {
+        const compiled = await compileTailwindSheet(customCss, cssSource, outDir, extraScripts)
+        await writeFile(join(outDir, "styles.css"), compiled, "utf8")
+      } else {
+        await cp(customCss, join(outDir, "styles.css"))
+      }
+      emittedCssFiles.push("styles.css")
     }
 
-    if (await pathExists(customCss)) {
-      await cp(customCss, join(outDir, "styles.css"))
+    if (await pathExists(customHtml)) {
+      let html = await readFile(customHtml, "utf8")
+
+      for (const cssFile of emittedCssFiles) {
+        if (!html.includes(`/${cssFile}`) && !html.includes(`"${cssFile}"`)) {
+          html = html.replace("</head>", `  <link rel="stylesheet" href="/${cssFile}" />\n</head>`)
+        }
+      }
+      await writeFile(join(outDir, "index.html"), html, "utf8")
+    } else {
+      await writeFile(join(outDir, "index.html"), defaultSkillHtml(manifest, emittedCssFiles), "utf8")
     }
   } else {
-    await writeFile(join(outDir, "index.html"), defaultSkillHtml(manifest), "utf8")
+    await writeFile(join(outDir, "index.html"), defaultSkillHtml(manifest, emittedCssFiles), "utf8")
   }
 
   const builtFiles = await listFilesRecursive(outDir)

@@ -1,0 +1,79 @@
+# Default UI Kit — Taste, Layouts, shadcn & Tailwind v4
+
+Use the embedded **`babavoss/ui` + `babavoss/styles.css`** kit as the **default UI foundation** for visual babas. It is opt-in, not a prison: custom vendor stacks (Three.js, Canvas, WebGL, Svelte, vanilla DOM) remain first-class — and even custom Canvas/WebGL stages compose cleanly inside `Frame.Canvas`.
+
+---
+
+## 1. Starter Wiring (3 Files)
+
+- `ui/styles.css`:
+  ```css
+  @import "babavoss/styles.css";
+  @source ".";
+  ```
+- `ui/index.tsx`:
+  ```tsx
+  import "./styles.css"
+  import { Frame, Header, Content, Button, mountBabaUi, useSurface } from "babavoss/ui"
+
+  function Page() {
+    const { view, gen, pageId, offered, act } = useSurface("/")
+    return (
+      <Frame.Sheet headerNav={<Header.Title meta={`${pageId} · gen ${gen}`}>{view?.title ?? "Baba"}</Header.Title>}>
+        <Content.Prose>{/* render view.facts, gate controls on offered.has("...") */}</Content.Prose>
+      </Frame.Sheet>
+    )
+  }
+
+  export const mountUi = () => mountBabaUi(Page)
+  ```
+- `surface.ts` (Phase 2 guard):
+  ```ts
+  if (typeof window !== "undefined" && !window.__SURFACE_HEADLESS) {
+    void import("./ui/index.tsx").then(({ mountUi }) => mountUi())
+  }
+  ```
+
+---
+
+## 2. Two-Layer Composable Layouts
+
+Pick **one** Level 1 `Frame.*`, then fill its slots with Level 2 `Content.*`, `Sidebar.*`, `Header.*`, and `Toolbar.*`:
+
+- **`Frame.Split`**: resizable/hideable sidebar + single `h-bar` header + main content. Pass `id`; omit `side` so it automatically follows BabaShell's `:root[data-side]` convention; collapses to a drawer below `640px`.
+- **`Frame.Canvas`**: edge-to-edge `<Content.Stage>` + top-leading `identity` pill + opaque `bg-popover` collapsible floating `panel` + bottom-center `Toolbar.Floating`. Ideal for spatial boards, graphs, diagrams, and WebGL/Canvas stages.
+- **`Frame.Sheet`**: zero sidebar; single `h-bar` header (`headerNav` left, `headerTools` right) + full-height content.
+
+Level 2 building blocks:
+- **`Content.*`**: `Prose`, `Markdown`, `List` + `Row`, `Table`, `Split`, `Stage`, `Grid`, `Empty`, `Error`.
+- **`Sidebar.*`**: `Tabs`, `Tree` + `Group` + `Item`, `List` + `Item`, `Section` + `Field` + `Scrub`.
+- **`Header.*` & `Toolbar.*`**: `Bar`, `Title` (`status`, `meta`, `note`), `Menu`, `Crumb`, `Segments`, `Copy`, `Spacer`; `Toolbar.Floating` (`label` required) + `Toolbar.Divider`.
+
+---
+
+## 3. shadcn/Radix Primitives (`babavoss/ui`)
+
+Import directly from `babavoss/ui` — never hand-roll raw unstyled `<select>`, modals, or tooltips:
+- **Inputs & actions:** `Button`, `Input`, `Textarea`, `Select`, `Switch`, `Checkbox`, `Slider`, `Toggle`, `ToggleGroup`.
+- **Feedback & structure:** `Badge`, `Alert`, `Empty`, `ResizablePanelGroup` / `ResizablePanel` / `ResizableHandle`.
+- **Overlays:** `Dialog`, `Popover`, `Tooltip`, `ContextMenu`, `DropdownMenu`.
+
+---
+
+## 4. Theme Tokens & Taste Rules (Tailwind v4)
+
+BabaShell injects the person's persisted OKLCH theme (`Neutral`, `Absolutely`, `Ocean`, or custom `hue`/`tint`/`vivid`, plus `dark`/`light`, `data-side`, `data-motion`, `--scale`) into every page before first paint and pushes live changes over WebSocket (`appearance_push` + `window` event `babashell:appearance`).
+
+**Never write literal hex/rgb colors, custom fonts, or arbitrary pixel sizes where a token fits:**
+
+| Category | Prescribed Tailwind v4 Classes |
+| --- | --- |
+| **Surfaces** | `bg-background`, `bg-card`, `bg-sidebar`, `bg-popover`, `bg-muted`, `bg-secondary`, `bg-accent` |
+| **Ink** | `text-foreground`, `text-muted-foreground`, `text-primary`, `text-primary-foreground` |
+| **Semantic states** | `text-destructive` / `bg-destructive`, `text-success`, `text-warning`, `text-info` |
+| **Chrome** | `border-border`, `border-input`, `ring-ring`, `h-bar`, `h-row`, `rounded-lg` |
+| **Type scale** | `text-badge` (9px), `text-meta` (11px), `text-body` (12px), `text-large` (13px), `text-title` (17px), `text-figure` (26px); `font-mono tabular-nums` for counts/IDs/metrics |
+| **Charts** | `chart-1` .. `chart-5` (auto-derived accent ramp) |
+| **Conventions** | `dark:`, `side-left:`, `side-right:`, `motion-safe:`, `motion-reduce:` |
+
+**Custom Canvas / WebGL stages:** Read `getComputedStyle(document.documentElement)` (`--background`, `--sidebar`, `--card`, `--border`, `--foreground`, `--muted-foreground`, `--primary`) and listen to `window.addEventListener("babashell:appearance", repaint)` so custom renders stay in lockstep when the person adjusts themes in BabaShell `/settings`.

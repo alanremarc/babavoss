@@ -14,7 +14,8 @@ A **baba** is a sandboxed web app running inside a concrete browser or headless 
 | Operating an existing page via `baba` | Stay here — **Operating Loop** below |
 | Designing a new skill, choosing script-only vs. visual, or auditing `SKILL.md` quality | [references/authoring.md](./references/authoring.md) |
 | Writing `surface.json`, `surface.ts`, `host.*` calls, `dist/` packing, or `story()` tests | [references/protocol.md](./references/protocol.md) |
-| Building or reviewing `ui/` (React, Three.js, Canvas, vanilla, or any web stack) | [references/ui-discipline.md](./references/ui-discipline.md) |
+| Building a UI with the default Baba Voss kit (Tailwind v4, shadcn, 2-layer layouts, OKLCH tokens) | [references/ui-kit.md](./references/ui-kit.md) |
+| Enforcing UI-follows-View discipline or using a custom vendor UI stack (Three.js, Canvas, Svelte) | [references/ui-discipline.md](./references/ui-discipline.md) |
 
 ---
 

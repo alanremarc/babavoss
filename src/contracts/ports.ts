@@ -4,6 +4,7 @@ import type { AuditEvent } from "./audit.ts"
 import type { CapabilityName, DiscoveredSkill } from "./manifest.ts"
 import type { PermissionGrant, PermissionStoreData } from "./permissions.ts"
 import type { SaveEnvelope } from "./save.ts"
+import type { ShellSettings, ShellSettingsPatch } from "./settings.ts"
 import type { FsWatchEvent } from "./surface.ts"
 
 export interface HeadlessLaunchSpec {
@@ -61,6 +62,12 @@ export interface PermissionStore {
   getGrant(skill: string): Promise<PermissionGrant | null>
   setGrant(skill: string, grant: PermissionGrant): Promise<void>
   revokeGrant(skill: string): Promise<void>
+}
+
+export interface SettingsStore {
+  load(): Promise<ShellSettings>
+  save(settings: ShellSettings): Promise<void>
+  patch(patch: ShellSettingsPatch): Promise<ShellSettings>
 }
 
 export interface SkillRegistry {

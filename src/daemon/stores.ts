@@ -2,6 +2,7 @@
 
 import { appendFile, mkdir, readdir, readFile, unlink } from "node:fs/promises"
 import { join } from "node:path"
+import { DEFAULT_SHELL_SETTINGS } from "../contracts/index.ts"
 import type {
   AuditEvent,
   AuditLog,
@@ -11,6 +12,9 @@ import type {
   PermissionStoreData,
   SaveEnvelope,
   SaveStore,
+  SettingsStore,
+  ShellSettings,
+  ShellSettingsPatch,
 } from "../contracts/index.ts"
 import { writeFileAtomic } from "./home.ts"
 import type { SurfaceHomePaths } from "./home.ts"
@@ -212,6 +216,70 @@ export class FileAuditLog implements AuditLog {
       }
       throw err
     }
+  }
+}
+
+function clamp(value: number, lo: number, hi: number): number {
+  return Math.min(hi, Math.max(lo, value))
+}
+
+function normalizeSettings(raw: Partial<ShellSettings> | null | undefined, base: ShellSettings = DEFAULT_SHELL_SETTINGS): ShellSettings {
+  const mode = raw?.mode === "light" || raw?.mode === "dark" || raw?.mode === "system" ? raw.mode : base.mode
+  const theme = raw?.theme === "neutral" || raw?.theme === "absolutely" || raw?.theme === "ocean" || raw?.theme === "custom"
+    ? raw.theme
+    : base.theme
+  const side = raw?.side === "left" || raw?.side === "right" ? raw.side : base.side
+  const motion = raw?.motion === "full" || raw?.motion === "reduced" ? raw.motion : base.motion
+  const hue = typeof raw?.hue === "number" && Number.isFinite(raw.hue) ? ((raw.hue % 360) + 360) % 360 : base.hue
+  const tint = typeof raw?.tint === "number" && Number.isFinite(raw.tint) ? clamp(raw.tint, 0, 100) : base.tint
+  const vivid = typeof raw?.vivid === "number" && Number.isFinite(raw.vivid) ? clamp(raw.vivid, 0, 100) : base.vivid
+  const scale = typeof raw?.scale === "number" && Number.isFinite(raw.scale) ? clamp(raw.scale, 0.85, 1.25) : base.scale
+
+  return {
+    schemaVersion: 1,
+    mode,
+    theme,
+    hue,
+    tint,
+    vivid,
+    side,
+    motion,
+    scale,
+  }
+}
+
+export class FileSettingsStore implements SettingsStore {
+  private readonly paths: SurfaceHomePaths
+
+  constructor(paths: SurfaceHomePaths) {
+    this.paths = paths
+  }
+
+  async load(): Promise<ShellSettings> {
+    try {
+      const raw = await readFile(this.paths.settingsFile, "utf8")
+      const parsed = JSON.parse(raw) as Partial<ShellSettings>
+
+      return normalizeSettings(parsed)
+    } catch (err) {
+      if (isNotFound(err)) {
+        return DEFAULT_SHELL_SETTINGS
+      }
+      throw err
+    }
+  }
+
+  async save(settings: ShellSettings): Promise<void> {
+    const normalized = normalizeSettings(settings)
+    await writeFileAtomic(this.paths.settingsFile, `${JSON.stringify(normalized, null, 2)}\n`)
+  }
+
+  async patch(patch: ShellSettingsPatch): Promise<ShellSettings> {
+    const current = await this.load()
+    const next = normalizeSettings(patch, current)
+    await this.save(next)
+
+    return next
   }
 }
 

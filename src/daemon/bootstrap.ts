@@ -1,4 +1,6 @@
-// Self-contained VM bootstrap shim injected into browser HTML and headless Skill VMs
+// Self-contained VM bootstrap shim injected into browser HTML and headless Skill VMs (including zero-flash OKLCH theme sync)
+
+import type { ShellSettings } from "../contracts/index.ts"
 
 export interface BootstrapConfig {
   readonly headless: boolean
@@ -6,6 +8,7 @@ export interface BootstrapConfig {
   readonly launchToken: string
   readonly skill: string
   readonly pageId: string
+  readonly settings?: ShellSettings
 }
 
 export function renderBootstrapScript(config: BootstrapConfig): string {
@@ -19,6 +22,48 @@ export function renderBootstrapScript(config: BootstrapConfig): string {
   g.__SURFACE_LAUNCH_TOKEN = cfg.launchToken;
   g.__SURFACE_SKILL = cfg.skill;
   g.__SURFACE_PAGE_ID = cfg.pageId;
+
+  let currentSettings = cfg.settings || null;
+
+  function applyAppearance(s) {
+    if (!s || typeof document === "undefined" || !document.documentElement) return;
+    currentSettings = s;
+    const root = document.documentElement;
+    const prefersDark = typeof matchMedia === "function" && matchMedia("(prefers-color-scheme: dark)").matches;
+    const mode = s.mode === "dark" || (s.mode !== "light" && prefersDark) ? "dark" : "light";
+    root.classList.toggle("dark", mode === "dark");
+    root.classList.toggle("light", mode !== "dark");
+    root.style.colorScheme = mode;
+    if (s.theme === "absolutely") {
+      root.dataset.theme = "absolutely";
+    } else {
+      root.dataset.theme = s.theme || "neutral";
+    }
+    root.style.setProperty("--theme-hue", String(Number(s.hue) || 0));
+    root.style.setProperty("--theme-tint", String(Number(s.tint) || 0));
+    root.style.setProperty("--theme-vivid", String(Number(s.vivid) || 0));
+    root.dataset.mode = mode;
+    root.dataset.side = s.side === "right" ? "right" : "left";
+    root.dataset.motion = s.motion === "reduced" ? "reduced" : "full";
+    const scale = typeof s.scale === "number" && Number.isFinite(s.scale) ? s.scale : 1;
+    root.dataset.scale = String(scale);
+    root.style.setProperty("--scale", String(scale));
+    g.__SURFACE_SETTINGS = s;
+    if (typeof window !== "undefined" && typeof CustomEvent === "function") {
+      window.dispatchEvent(new CustomEvent("babashell:appearance", { detail: s }));
+    }
+  }
+
+  if (currentSettings) {
+    applyAppearance(currentSettings);
+    if (typeof matchMedia === "function") {
+      try {
+        matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => {
+          if (currentSettings && currentSettings.mode === "system") applyAppearance(currentSettings);
+        });
+      } catch {}
+    }
+  }
 
   let ws = null;
   let seq = 0;
@@ -178,6 +223,11 @@ export function renderBootstrapScript(config: BootstrapConfig): string {
       if (typeof location !== "undefined" && typeof location.reload === "function") {
         location.reload();
       }
+      return;
+    }
+
+    if (msg.type === "appearance_push") {
+      applyAppearance(msg.settings);
       return;
     }
 

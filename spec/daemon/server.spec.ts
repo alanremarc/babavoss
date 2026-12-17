@@ -231,4 +231,98 @@ window.__surface = {
     expect(sawRev2).toBe(true)
     expect(preservedN).toBe(1)
   })
+
+  it("persists /__api/settings, injects settings into skill HTML, and pushes live appearance_push over WS", async () => {
+    const home = await makeTempDir("surface-theme-home-")
+    const project = await makeTempDir("surface-theme-proj-")
+    const skillDir = join(project, "skills", "themed")
+    await mkdir(skillDir, { recursive: true })
+    await writeFile(
+      join(skillDir, "surface.json"),
+      JSON.stringify({
+        schemaVersion: 1,
+        name: "themed",
+        version: "0.1.0",
+        description: "Themed skill",
+        entry: "./surface.ts",
+        dist: "./dist",
+      }),
+      "utf8",
+    )
+    await writeFile(
+      join(skillDir, "surface.ts"),
+      `window.__surface = { view: (r) => ({ route: r, title: "Themed", facts: {}, handles: [] }), act: () => ({ ok: true }), dump: () => ({}), load: () => {} }\n`,
+      "utf8",
+    )
+    await packSkill(skillDir)
+
+    const daemon = new SurfaceDaemon({
+      home,
+      port: 0,
+      defaultProjectDir: project,
+      watchSkills: false,
+      headlessRuntime: new WorkerHeadlessRuntime(),
+    })
+    daemons.push(daemon)
+    const info = await daemon.start()
+
+    // Connect a browser WS to a page
+    const pageHtmlRes = await fetch(`http://127.0.0.1:${info.port}/`, {
+      headers: { host: `themed.p-th1.localhost:${info.port}` },
+    })
+    expect(pageHtmlRes.status).toBe(200)
+    const token = pageHtmlRes.headers.get("x-surface-launch-token")!
+    const html = await pageHtmlRes.text()
+    expect(html).toContain("applyAppearance")
+
+    const received: Array<{ type: string; settings?: { theme?: string; mode?: string; hue?: number } }> = []
+    const ws = new WebSocket(`ws://127.0.0.1:${info.port}/__surface/rpc?token=${encodeURIComponent(token)}&skill=themed&pageId=p-th1`)
+
+    await new Promise<void>((resolve, reject) => {
+      ws.addEventListener("open", () => {
+        ws.send(JSON.stringify({ type: "hello", role: "browser" }))
+        resolve()
+      }, { once: true })
+      ws.addEventListener("error", () => reject(new Error("ws error")), { once: true })
+    })
+    ws.addEventListener("message", (ev) => {
+      received.push(JSON.parse(String(ev.data)) as { type: string; settings?: { theme?: string; mode?: string; hue?: number } })
+    })
+
+    // Wait for lease_assigned
+    const waitStart = Date.now()
+    while (!received.some((m) => m.type === "lease_assigned") && Date.now() - waitStart < 3_000) {
+      await new Promise((r) => setTimeout(r, 15))
+    }
+
+    // PATCH /__api/settings -> persists and broadcasts appearance_push to connected browser client
+    const patchRes = await fetch(`http://127.0.0.1:${info.port}/__api/settings`, {
+      method: "PATCH",
+      headers: {
+        authorization: `Bearer ${info.token}`,
+        "content-type": "application/json",
+      },
+      body: JSON.stringify({ mode: "dark", theme: "ocean", hue: 235, tint: 22, vivid: 72, side: "right" }),
+    })
+    expect(patchRes.status).toBe(200)
+
+    const deadline = Date.now() + 3_000
+    while (!received.some((m) => m.type === "appearance_push") && Date.now() < deadline) {
+      await new Promise((r) => setTimeout(r, 15))
+    }
+
+    const push = received.find((m) => m.type === "appearance_push")
+    expect(push?.settings?.theme).toBe("ocean")
+    expect(push?.settings?.mode).toBe("dark")
+    expect(push?.settings?.hue).toBe(235)
+
+    // Subsequent HTML serve injects the updated theme before first paint
+    const nextHtml = await (await fetch(`http://127.0.0.1:${info.port}/`, {
+      headers: { host: `themed.p-th2.localhost:${info.port}` },
+    })).text()
+    expect(nextHtml).toContain(`"theme":"ocean"`)
+    expect(nextHtml).toContain(`"side":"right"`)
+
+    ws.close()
+  })
 })
