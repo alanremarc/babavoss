@@ -22,7 +22,7 @@ import type {
   PermissionStore,
   SurfaceErrorShape,
 } from "../contracts/index.ts"
-import { evaluateCapability } from "../core/index.ts"
+import { evaluateCapability, mergePermissionStoreData } from "../core/index.ts"
 import { writeFileAtomic } from "./home.ts"
 
 export class CapabilityDeniedError extends Error {
@@ -126,8 +126,18 @@ export class DaemonHostCapabilities implements HostCapabilities {
   async execute(method: CapabilityName, params: unknown, ctx: HostSyscallContext): Promise<unknown> {
     const start = performance.now()
     const target = sanitizeTarget(method, params)
-    const store = await this.permissions.load()
     const canonicalWorkspace = await realpath(ctx.workspaceRoot).catch(() => resolve(ctx.workspaceRoot))
+    const store = this.permissions.loadLayer
+      ? mergePermissionStoreData(ctx.skill.source, {
+          user: await this.permissions.loadLayer("user"),
+          ...(ctx.skill.source === "project"
+            ? {
+                project: await this.permissions.loadLayer("project", canonicalWorkspace),
+                local: await this.permissions.loadLayer("local", canonicalWorkspace),
+              }
+            : {}),
+        })
+      : await this.permissions.load()
 
     let targetPath: string | undefined
     let canonicalTargetPath: string | undefined
@@ -188,6 +198,8 @@ export class DaemonHostCapabilities implements HostCapabilities {
         pageId: ctx.pageId,
         skill: ctx.skill.name,
         actor: "system",
+        projectDir: canonicalWorkspace,
+        scope: ctx.skill.source === "global" ? "user" : "project",
         kind: "syscall",
         capability: method,
         target,
@@ -203,6 +215,8 @@ export class DaemonHostCapabilities implements HostCapabilities {
         target,
         reason: decision.reason,
         at: nowIso,
+        projectDir: canonicalWorkspace,
+        source: ctx.skill.source,
       })
 
       throw new CapabilityDeniedError({
@@ -231,6 +245,8 @@ export class DaemonHostCapabilities implements HostCapabilities {
         pageId: ctx.pageId,
         skill: ctx.skill.name,
         actor: "system",
+        projectDir: canonicalWorkspace,
+        scope: ctx.skill.source === "global" ? "user" : "project",
         kind: "syscall",
         capability: method,
         target,

@@ -6,3 +6,4 @@ node_modules/
 /.cache/
 /.claude/worktrees/
 /.claude/settings.local.json
+.baba/*.local.json

@@ -6,6 +6,8 @@ import { DEFAULT_SHELL_SETTINGS } from "../contracts/index.ts"
 import type {
   AuditEvent,
   AuditLog,
+  AuditSettingsPatch,
+  ConfigLayer,
   DaemonInfo,
   PermissionGrant,
   PermissionStore,
@@ -18,8 +20,19 @@ import type {
   ShellSettings,
   ShellSettingsPatch,
 } from "../contracts/index.ts"
+import { sanitizeAuditSettingsPatch, sanitizeSettingsPatch } from "../core/index.ts"
 import { writeFileAtomic } from "./home.ts"
 import type { SurfaceHomePaths } from "./home.ts"
+
+export function projectConfigFile(
+  projectDir: string,
+  kind: "permissions" | "settings" | "audit",
+  layer: "project" | "local",
+): string {
+  const filename = layer === "local" ? `${kind}.local.json` : `${kind}.json`
+
+  return join(resolve(projectDir), ".baba", filename)
+}
 
 function isNotFound(err: unknown): boolean {
   return typeof err === "object" && err !== null && "code" in err && (err as { code?: string }).code === "ENOENT"
@@ -97,9 +110,32 @@ export class FilePermissionStore implements PermissionStore {
     this.paths = paths
   }
 
-  async load(): Promise<PermissionStoreData> {
+  private fileForLayer(layer: ConfigLayer, projectDir?: string): string {
+    if (layer === "user") {
+      return this.paths.permissionsFile
+    }
+    if (!projectDir) {
+      throw new Error(`Project directory is required for "${layer}" permission layer`)
+    }
+
+    return projectConfigFile(projectDir, "permissions", layer)
+  }
+
+  layerFiles(projectDir?: string): { readonly user: string; readonly project?: string; readonly local?: string } {
+    return {
+      user: this.paths.permissionsFile,
+      ...(projectDir
+        ? {
+            project: projectConfigFile(projectDir, "permissions", "project"),
+            local: projectConfigFile(projectDir, "permissions", "local"),
+          }
+        : {}),
+    }
+  }
+
+  private async readPermissionsFile(filePath: string): Promise<PermissionStoreData> {
     try {
-      const raw = await readFile(this.paths.permissionsFile, "utf8")
+      const raw = await readFile(filePath, "utf8")
       const parsed = JSON.parse(raw) as PermissionStoreData
 
       if (parsed && parsed.schemaVersion === 1 && typeof parsed.grants === "object" && parsed.grants !== null) {
@@ -115,6 +151,18 @@ export class FilePermissionStore implements PermissionStore {
     }
   }
 
+  async load(): Promise<PermissionStoreData> {
+    return this.readPermissionsFile(this.paths.permissionsFile)
+  }
+
+  async loadLayer(layer: ConfigLayer, projectDir?: string): Promise<PermissionStoreData> {
+    if (layer !== "user" && !projectDir) {
+      return { schemaVersion: 1, grants: {} }
+    }
+
+    return this.readPermissionsFile(this.fileForLayer(layer, projectDir))
+  }
+
   async save(data: PermissionStoreData): Promise<void> {
     await writeFileAtomic(this.paths.permissionsFile, `${JSON.stringify(data, null, 2)}\n`)
   }
@@ -126,7 +174,17 @@ export class FilePermissionStore implements PermissionStore {
   }
 
   async setGrant(skill: string, grant: PermissionGrant): Promise<void> {
-    const data = await this.load()
+    await this.setLayerGrant("user", skill, grant)
+  }
+
+  async setLayerGrant(
+    layer: ConfigLayer,
+    skill: string,
+    grant: PermissionGrant,
+    projectDir?: string,
+  ): Promise<void> {
+    const filePath = this.fileForLayer(layer, projectDir)
+    const data = await this.readPermissionsFile(filePath)
     const next: PermissionStoreData = {
       schemaVersion: 1,
       grants: {
@@ -134,11 +192,16 @@ export class FilePermissionStore implements PermissionStore {
         [skill]: grant,
       },
     }
-    await this.save(next)
+    await writeFileAtomic(filePath, `${JSON.stringify(next, null, 2)}\n`)
   }
 
   async revokeGrant(skill: string): Promise<void> {
-    const data = await this.load()
+    await this.deleteLayerGrant("user", skill)
+  }
+
+  async deleteLayerGrant(layer: ConfigLayer, skill: string, projectDir?: string): Promise<void> {
+    const filePath = this.fileForLayer(layer, projectDir)
+    const data = await this.readPermissionsFile(filePath)
     const rest: Record<string, PermissionGrant> = {}
 
     for (const [key, value] of Object.entries(data.grants)) {
@@ -147,7 +210,7 @@ export class FilePermissionStore implements PermissionStore {
       }
     }
 
-    await this.save({ schemaVersion: 1, grants: rest })
+    await writeFileAtomic(filePath, `${JSON.stringify({ schemaVersion: 1, grants: rest }, null, 2)}\n`)
   }
 }
 
@@ -257,6 +320,29 @@ export class FileSettingsStore implements SettingsStore {
     this.paths = paths
   }
 
+  private fileForLayer(layer: ConfigLayer, projectDir?: string): string {
+    if (layer === "user") {
+      return this.paths.settingsFile
+    }
+    if (!projectDir) {
+      throw new Error(`Project directory is required for "${layer}" settings layer`)
+    }
+
+    return projectConfigFile(projectDir, "settings", layer)
+  }
+
+  layerFiles(projectDir?: string): { readonly user: string; readonly project?: string; readonly local?: string } {
+    return {
+      user: this.paths.settingsFile,
+      ...(projectDir
+        ? {
+            project: projectConfigFile(projectDir, "settings", "project"),
+            local: projectConfigFile(projectDir, "settings", "local"),
+          }
+        : {}),
+    }
+  }
+
   async load(): Promise<ShellSettings> {
     try {
       const raw = await readFile(this.paths.settingsFile, "utf8")
@@ -266,6 +352,23 @@ export class FileSettingsStore implements SettingsStore {
     } catch (err) {
       if (isNotFound(err)) {
         return DEFAULT_SHELL_SETTINGS
+      }
+      throw err
+    }
+  }
+
+  async loadLayer(layer: ConfigLayer, projectDir?: string): Promise<ShellSettingsPatch> {
+    if (layer !== "user" && !projectDir) {
+      return {}
+    }
+    try {
+      const raw = await readFile(this.fileForLayer(layer, projectDir), "utf8")
+      const parsed = JSON.parse(raw) as Partial<ShellSettingsPatch>
+
+      return sanitizeSettingsPatch(parsed)
+    } catch (err) {
+      if (isNotFound(err)) {
+        return {}
       }
       throw err
     }
@@ -282,6 +385,149 @@ export class FileSettingsStore implements SettingsStore {
     await this.save(next)
 
     return next
+  }
+
+  async patchLayer(
+    layer: ConfigLayer,
+    patch: ShellSettingsPatch,
+    projectDir?: string,
+  ): Promise<ShellSettingsPatch> {
+    if (layer === "user") {
+      const next = await this.patch(patch)
+
+      return sanitizeSettingsPatch(next)
+    }
+    const filePath = this.fileForLayer(layer, projectDir)
+    const current = await this.loadLayer(layer, projectDir)
+    const merged = sanitizeSettingsPatch({ ...current, ...patch })
+    await writeFileAtomic(filePath, `${JSON.stringify({ schemaVersion: 1, ...merged }, null, 2)}\n`)
+
+    return merged
+  }
+
+  async resetLayer(
+    layer: ConfigLayer,
+    keys?: readonly string[],
+    projectDir?: string,
+  ): Promise<ShellSettingsPatch> {
+    if (layer === "user") {
+      if (!keys || keys.length === 0) {
+        await this.save(DEFAULT_SHELL_SETTINGS)
+
+        return {}
+      }
+      const cur = await this.load()
+      const next: Record<string, unknown> = { ...cur }
+
+      for (const k of keys) {
+        if (k in DEFAULT_SHELL_SETTINGS) {
+          next[k] = DEFAULT_SHELL_SETTINGS[k as keyof ShellSettings]
+        }
+      }
+      const saved = normalizeSettings(next as Partial<ShellSettings>)
+      await this.save(saved)
+
+      return sanitizeSettingsPatch(saved)
+    }
+
+    const filePath = this.fileForLayer(layer, projectDir)
+
+    if (!keys || keys.length === 0) {
+      await unlink(filePath).catch(() => {})
+
+      return {}
+    }
+
+    const current = await this.loadLayer(layer, projectDir)
+    const next: Record<string, unknown> = { ...current }
+
+    for (const k of keys) {
+      delete next[k]
+    }
+    const clean = sanitizeSettingsPatch(next as Partial<ShellSettingsPatch>)
+
+    if (Object.keys(clean).length === 0) {
+      await unlink(filePath).catch(() => {})
+
+      return {}
+    }
+    await writeFileAtomic(filePath, `${JSON.stringify({ schemaVersion: 1, ...clean }, null, 2)}\n`)
+
+    return clean
+  }
+}
+
+export class FileAuditSettingsStore {
+  private readonly userFile: string
+
+  constructor(paths: SurfaceHomePaths) {
+    this.userFile = join(paths.root, "audit.json")
+  }
+
+  private fileForLayer(layer: ConfigLayer, projectDir?: string): string {
+    if (layer === "user") {
+      return this.userFile
+    }
+    if (!projectDir) {
+      throw new Error(`Project directory is required for "${layer}" audit settings layer`)
+    }
+
+    return projectConfigFile(projectDir, "audit", layer)
+  }
+
+  layerFiles(projectDir?: string): { readonly user: string; readonly project?: string; readonly local?: string } {
+    return {
+      user: this.userFile,
+      ...(projectDir
+        ? {
+            project: projectConfigFile(projectDir, "audit", "project"),
+            local: projectConfigFile(projectDir, "audit", "local"),
+          }
+        : {}),
+    }
+  }
+
+  async loadLayer(layer: ConfigLayer, projectDir?: string): Promise<AuditSettingsPatch> {
+    if (layer !== "user" && !projectDir) {
+      return {}
+    }
+    try {
+      const raw = await readFile(this.fileForLayer(layer, projectDir), "utf8")
+      const parsed = JSON.parse(raw) as Partial<AuditSettingsPatch>
+
+      return sanitizeAuditSettingsPatch(parsed)
+    } catch (err) {
+      if (isNotFound(err)) {
+        return {}
+      }
+      throw err
+    }
+  }
+
+  async patchLayer(
+    layer: ConfigLayer,
+    patch: AuditSettingsPatch,
+    projectDir?: string,
+  ): Promise<AuditSettingsPatch> {
+    const filePath = this.fileForLayer(layer, projectDir)
+    const current = await this.loadLayer(layer, projectDir)
+    const merged = sanitizeAuditSettingsPatch({
+      ...(current.enabled !== undefined ? { enabled: current.enabled } : {}),
+      ...(patch.enabled !== undefined ? { enabled: patch.enabled } : {}),
+      thresholds: {
+        ...(current.thresholds ?? {}),
+        ...(patch.thresholds ?? {}),
+      },
+    })
+    await writeFileAtomic(filePath, `${JSON.stringify({ schemaVersion: 1, ...merged }, null, 2)}\n`)
+
+    return merged
+  }
+
+  async resetLayer(layer: ConfigLayer, projectDir?: string): Promise<AuditSettingsPatch> {
+    await unlink(this.fileForLayer(layer, projectDir)).catch(() => {})
+
+    return {}
   }
 }
 

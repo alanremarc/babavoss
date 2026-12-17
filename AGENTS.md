@@ -18,12 +18,17 @@ Build strictly bottom-up; never invert a layer boundary.
 
 ## Core Invariants (Never Violate)
 
+- **Consolidated terminology — "page"**: every interactive skill app and every live/checkpointed session of it is a **page** (`pageId`). `baba` is the CLI and project workbench; `babavoss` is the host/shell.
 - **A session is just a Page (`pageId`)**: no magic agent session IDs. Agents attach to an existing browser tab's `pageId`, open a new page, or open headless — and opening a headless `pageId` in a browser promotes it seamlessly with state intact.
 - **Auto-checkpoint per `pageId`**: every non-quiet `gen++` writes through to `~/.surface/saves/<pageId>.save.json`. Closed pages remain resumable by `pageId`.
 - **Host-owned live reload**: editing skill source triggers debounced rebuild + `dump → reload → load` on live pages.
-- **Human-only permission gate at BabaShell level**: skills run cross-origin on `<skill>.<pageId>.localhost:<port>` with `frame-ancestors http://localhost:<port>` and zero ambient Node/Bun authority; all `host.*` calls pass through default-deny SHA-256-pinned grants approved only via BabaShell (`/permissions` / `/__api/permit`).
+- **3-layer scoped configuration (User → Project git-tracked → Local override)**:
+  - **User (`~/.surface/`)**: global defaults, user-level `~/` skill page permissions, and user/global audit.
+  - **Project (`<project>/.baba/{permissions,settings,audit}.json`)**: git-tracked so team grants (SHA-256 pinned, packed-only — never unpinned `dev` grants) and project preferences travel naturally to clones and worktrees.
+  - **Local (`<project>/.baba/{permissions,settings,audit}.local.json`)**: git-ignored per-worktree overrides, `dev`-mode grants, and local revocations (`revoked: true` tombstones).
+- **Human-only permission gate at BabaShell level**: pages run cross-origin on `<skill>.<pageId>.localhost:<port>` with `frame-ancestors http://localhost:<port>` and zero ambient Node/Bun authority; all `host.*` calls pass through default-deny SHA-256-pinned grants approved only by a person via BabaShell.
 - **Two-phase boot**: `surface.ts` boots unconditionally and sets `window.__surface = { view, act, dump, load }`; `ui/` mounts only when `!window.__SURFACE_HEADLESS`.
-- **No repo pollution**: all runtime state lives under `~/.surface/` (or `SURFACE_HOME`).
+- **No repo pollution from runtime state**: runtime saves, daemon state, and audit logs live under `~/.surface/` (or `SURFACE_HOME`); only intentional git-tracked `.baba/*.json` config lives in repositories.
 
 ## Code Conventions
 

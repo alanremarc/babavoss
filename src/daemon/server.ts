@@ -12,6 +12,7 @@ import type {
   ApiActResponse,
   ApiAddProjectRequest,
   ApiAuditResponse,
+  ApiAuditSettingsPatchRequest,
   ApiBatchRequest,
   ApiBatchResponse,
   ApiBatchStepResult,
@@ -41,6 +42,7 @@ import type {
   AuditEvent,
   AuditLog,
   CapabilityDeclarations,
+  ConfigLayer,
   DaemonInfo,
   DiscoveredSkill,
   HeadlessInstance,
@@ -49,6 +51,8 @@ import type {
   HostHealth,
   HostRunMode,
   HostServiceManager,
+  LayeredAuditSettings,
+  LayeredSettingsSnapshot,
   PageNotice,
   PendingPermissionAlert,
   PermissionStore,
@@ -71,8 +75,12 @@ import {
   analyzeAuditEvents,
   checkGen,
   isValidSlug,
+  mergeAuditSettingsLayers,
+  mergePermissionStoreData,
+  mergeSettingsLayers,
   PageRegistry,
   parseHostHeader,
+  resolveSkillPermission,
   RouteCursorStore,
 } from "../core/index.ts"
 import { injectBootstrapIntoHtml } from "./bootstrap.ts"
@@ -88,6 +96,7 @@ import { detectRunMode, OsHostServiceManager } from "./service.ts"
 import { ensureShellBundle, renderShellHtml } from "./shell.ts"
 import {
   FileAuditLog,
+  FileAuditSettingsStore,
   FilePermissionStore,
   FileProjectStore,
   FileSaveStore,
@@ -209,6 +218,7 @@ export class SurfaceDaemon {
   private readonly settings: SettingsStore
   private readonly projects: ProjectStore
   private readonly audit: AuditLog
+  private readonly auditSettings: FileAuditSettingsStore
   private readonly registry: SkillRegistry
   private readonly capabilities: HostCapabilities
   private readonly headless: HeadlessRuntime
@@ -244,6 +254,7 @@ export class SurfaceDaemon {
     this.settings = options.settingsStore ?? new FileSettingsStore(this.paths)
     this.projects = options.projectStore ?? new FileProjectStore(this.paths)
     this.audit = options.auditLog ?? new FileAuditLog(this.paths)
+    this.auditSettings = new FileAuditSettingsStore(this.paths)
     this.registry = options.skillRegistry ?? new FileSkillRegistry(this.paths.globalSkillsDir)
     this.capabilities = options.hostCapabilities ?? new DaemonHostCapabilities(
       this.permissions,
@@ -312,8 +323,26 @@ export class SurfaceDaemon {
     if (this.stopped) {
       return
     }
-    await this.audit.append(event)
-    this.emitShellEvent("audit_event", event)
+    const slot = this.slots.get(event.pageId)
+    const projectDir = event.projectDir ?? slot?.projectDir
+    const auditCfg = await this.getLayeredAuditSettings(projectDir).catch(() => null)
+
+    if (auditCfg && !auditCfg.effective.enabled) {
+      return
+    }
+    let scope = event.scope
+
+    if (!scope && projectDir) {
+      const skill = await this.registry.find(projectDir, event.skill).catch(() => null)
+      scope = skill?.source === "global" ? "user" : "project"
+    }
+    const enriched: AuditEvent = {
+      ...event,
+      ...(projectDir ? { projectDir } : {}),
+      ...(scope ? { scope } : {}),
+    }
+    await this.audit.append(enriched)
+    this.emitShellEvent("audit_event", enriched)
   }
 
   private getOrCreateSlot(pageId: string, skill: string, projectDir: string): PageRuntimeSlot {
@@ -1416,19 +1445,54 @@ export class SurfaceDaemon {
     }
   }
 
-  async listSkills(projectDir: string): Promise<ApiSkillsResponse> {
-    const [discovered, permData] = await Promise.all([
+  private async resolveProjectDirFromParams(projectSlug?: string, projectDir?: string): Promise<string | undefined> {
+    if (projectDir && projectDir.trim()) {
+      return resolve(projectDir.trim())
+    }
+    if (projectSlug && projectSlug.trim()) {
+      const rec = await this.projects.getBySlug(projectSlug.trim())
+
+      if (rec) {
+        return rec.path
+      }
+    }
+
+    return undefined
+  }
+
+  async listSkills(projectDir: string, scope?: "user" | "project"): Promise<ApiSkillsResponse> {
+    const [discovered, userPerms, projectPerms, localPerms] = await Promise.all([
       this.registry.discover(projectDir),
-      this.permissions.load(),
+      this.permissions.loadLayer ? this.permissions.loadLayer("user") : this.permissions.load(),
+      this.permissions.loadLayer ? this.permissions.loadLayer("project", projectDir) : Promise.resolve({ schemaVersion: 1 as const, grants: {} }),
+      this.permissions.loadLayer ? this.permissions.loadLayer("local", projectDir) : Promise.resolve({ schemaVersion: 1 as const, grants: {} }),
     ])
     const skills: ApiSkillSummary[] = []
 
     for (const rawSkill of discovered) {
+      if (scope === "user" && rawSkill.source !== "global") {
+        continue
+      }
+      if (scope === "project" && rawSkill.source !== "project") {
+        continue
+      }
       const override = this.liveOverrides.get(rawSkill.dir)
       const skill = override
         ? { ...rawSkill, mode: "dev" as const, bundleSha256: override.sha }
         : rawSkill
-      const grant = permData.grants[skill.name]
+      const resolved = this.permissions.loadLayer
+        ? resolveSkillPermission(skill.name, skill.source, {
+            user: userPerms,
+            project: projectPerms,
+            local: localPerms,
+          })
+        : {
+            grant: userPerms.grants[skill.name] ?? null,
+            effectiveLayer: userPerms.grants[skill.name] ? ("user" as const) : undefined,
+            revokedLocally: false,
+            byLayer: userPerms.grants[skill.name] ? { user: userPerms.grants[skill.name] } : {},
+          }
+      const grant = resolved.grant
       let grantStatus: SkillGrantStatus = "none"
 
       if (grant) {
@@ -1440,11 +1504,15 @@ export class SurfaceDaemon {
         description: skill.manifest.description,
         version: skill.manifest.version,
         ...(skill.manifest.icon ? { icon: skill.manifest.icon } : {}),
+        source: skill.source,
         mode: skill.mode,
         hasUi: Boolean(skill.uiPath),
         bundleSha256: skill.bundleSha256,
         capabilities: skill.manifest.capabilities ?? {},
         grantStatus,
+        ...(resolved.effectiveLayer ? { grantLayer: resolved.effectiveLayer } : {}),
+        ...(resolved.revokedLocally ? { revokedLocally: true } : {}),
+        ...(Object.keys(resolved.byLayer).length > 0 ? { byLayer: resolved.byLayer } : {}),
         ...(grant ? { grantedAt: grant.grantedAt, grantedSha256: grant.bundleSha256, grantedCapabilities: grant.capabilities } : {}),
       })
     }
@@ -1505,95 +1573,330 @@ export class SurfaceDaemon {
   }
 
   async permitSkill(req: ApiPermitRequest): Promise<ApiPermitResponse> {
-    const projectDir = resolve(req.projectDir ?? this.defaultProjectDir)
-    const skill = await this.resolveSkillForRuntime(projectDir, req.skill)
+    const resolvedDir = (await this.resolveProjectDirFromParams(req.project, req.projectDir)) ?? this.defaultProjectDir
+    const skill = await this.resolveSkillForRuntime(resolvedDir, req.skill)
 
     if (!skill) {
-      throw new Error(`Skill "${req.skill}" not found in ${projectDir}`)
+      throw new Error(`Skill "${req.skill}" not found in ${resolvedDir}`)
+    }
+
+    const targetLayer: ConfigLayer =
+      skill.source === "global"
+        ? "user"
+        : req.layer === "project" || req.layer === "local"
+          ? req.layer
+          : "local"
+
+    if (targetLayer === "project" && skill.mode === "dev") {
+      throw new Error(
+        `Cannot save unpinned dev-mode grant for "${skill.name}" to git-tracked project permissions. Pack the page first or approve in the Local layer.`,
+      )
     }
 
     const capabilities: CapabilityDeclarations = req.capabilities ?? skill.manifest.capabilities ?? {}
     const grantedAt = new Date().toISOString()
-
-    await this.permissions.setGrant(skill.name, {
+    const grant = {
       bundleSha256: skill.bundleSha256,
       grantedAt,
       mode: skill.mode,
-      ...(skill.mode === "dev" ? { workspaceRoot: projectDir } : {}),
+      ...(skill.mode === "dev" ? { workspaceRoot: resolvedDir } : {}),
       capabilities,
-    })
+    }
+
+    if (this.permissions.setLayerGrant) {
+      await this.permissions.setLayerGrant(targetLayer, skill.name, grant, resolvedDir)
+      // If explicitly approving to git-tracked project layer, clear any stale local revoke tombstone for this skill
+      if (targetLayer === "project" && this.permissions.loadLayer && this.permissions.deleteLayerGrant) {
+        const localData = await this.permissions.loadLayer("local", resolvedDir)
+
+        if (localData.grants[skill.name]?.revoked) {
+          await this.permissions.deleteLayerGrant("local", skill.name, resolvedDir)
+        }
+      }
+    } else {
+      await this.permissions.setGrant(skill.name, grant)
+    }
 
     this.clearPermissionAlerts(skill.name)
-    this.emitShellEvent("permissions_changed", { skill: skill.name })
+    this.emitShellEvent("permissions_changed", { skill: skill.name, layer: targetLayer })
 
     return {
       skill: skill.name,
       bundleSha256: skill.bundleSha256,
       mode: skill.mode,
+      layer: targetLayer,
       capabilities,
       grantedAt,
     }
   }
 
   async revokeSkill(req: ApiRevokeRequest): Promise<ApiRevokeResponse> {
-    await this.permissions.revokeGrant(req.skill)
-    this.emitShellEvent("permissions_changed", { skill: req.skill })
+    const resolvedDir = await this.resolveProjectDirFromParams(req.project, req.projectDir)
+    const targetLayer: ConfigLayer = req.layer ?? (resolvedDir ? "local" : "user")
 
-    return { ok: true, skill: req.skill }
+    if (this.permissions.deleteLayerGrant && this.permissions.loadLayer && this.permissions.setLayerGrant) {
+      if (targetLayer === "user") {
+        await this.permissions.deleteLayerGrant("user", req.skill)
+      } else if (!resolvedDir) {
+        await this.permissions.deleteLayerGrant("user", req.skill)
+      } else if (targetLayer === "project") {
+        await this.permissions.deleteLayerGrant("project", req.skill, resolvedDir)
+      } else {
+        // Local override layer: resetLocal deletes the override; otherwise, if a git-tracked grant exists, write a local revoke tombstone
+        if (req.resetLocal) {
+          await this.permissions.deleteLayerGrant("local", req.skill, resolvedDir)
+        } else {
+          const tracked = await this.permissions.loadLayer("project", resolvedDir)
+          const trackedGrant = tracked.grants[req.skill]
+
+          if (trackedGrant && !trackedGrant.revoked) {
+            await this.permissions.setLayerGrant(
+              "local",
+              req.skill,
+              {
+                ...trackedGrant,
+                grantedAt: new Date().toISOString(),
+                revoked: true,
+              },
+              resolvedDir,
+            )
+          } else {
+            await this.permissions.deleteLayerGrant("local", req.skill, resolvedDir)
+          }
+        }
+      }
+    } else {
+      await this.permissions.revokeGrant(req.skill)
+    }
+
+    this.emitShellEvent("permissions_changed", { skill: req.skill, layer: targetLayer })
+
+    return { ok: true, skill: req.skill, layer: targetLayer }
   }
 
-  async listPermissions(projectDir: string): Promise<ApiPermissionsResponse> {
-    const { skills } = await this.listSkills(projectDir)
+  async listPermissions(
+    projectDir: string,
+    opts: { readonly scope?: "user" | "project"; readonly projectSlug?: string } = {},
+  ): Promise<ApiPermissionsResponse> {
+    const scope = opts.scope ?? (opts.projectSlug ? "project" : undefined)
+    const { skills } = await this.listSkills(projectDir, scope)
+    const pending = this.pendingPermissions.filter((alert) => {
+      if (scope === "user") {
+        return alert.source === "global"
+      }
+      if (scope === "project") {
+        return alert.source !== "global" && (!alert.projectDir || resolve(alert.projectDir) === resolve(projectDir))
+      }
+
+      return true
+    })
+    const allFiles = this.permissions.layerFiles?.(scope === "user" ? undefined : projectDir)
+    const files = allFiles
+      ? scope === "user"
+        ? { user: allFiles.user }
+        : scope === "project"
+          ? { ...(allFiles.project ? { project: allFiles.project } : {}), ...(allFiles.local ? { local: allFiles.local } : {}) }
+          : allFiles
+      : undefined
 
     return {
+      ...(scope ? { scope } : {}),
+      ...(opts.projectSlug ? { projectSlug: opts.projectSlug } : {}),
+      ...(files ? { files } : {}),
       skills,
-      pending: [...this.pendingPermissions],
+      pending,
     }
   }
 
-  async readAudit(pageId?: string): Promise<ApiAuditResponse> {
-    const [events, permissions] = await Promise.all([
-      this.audit.read(pageId),
-      this.permissions.load(),
+  async getLayeredAuditSettings(projectDir?: string): Promise<LayeredAuditSettings> {
+    const [user, project, local] = await Promise.all([
+      this.auditSettings.loadLayer("user"),
+      projectDir ? this.auditSettings.loadLayer("project", projectDir) : Promise.resolve(undefined),
+      projectDir ? this.auditSettings.loadLayer("local", projectDir) : Promise.resolve(undefined),
     ])
-    const report = analyzeAuditEvents(events, { permissions })
+
+    return mergeAuditSettingsLayers(
+      {
+        user,
+        ...(project !== undefined ? { project } : {}),
+        ...(local !== undefined ? { local } : {}),
+      },
+      this.auditSettings.layerFiles(projectDir),
+    )
+  }
+
+  async updateAuditSettings(req: ApiAuditSettingsPatchRequest): Promise<LayeredAuditSettings> {
+    const resolvedDir = await this.resolveProjectDirFromParams(req.project, req.projectDir)
+    const layer: ConfigLayer = req.layer ?? (resolvedDir ? "local" : "user")
+
+    if (layer !== "user" && !resolvedDir) {
+      throw new Error(`Project is required to update "${layer}" audit settings`)
+    }
+
+    if (req.reset) {
+      await this.auditSettings.resetLayer(layer, resolvedDir)
+    } else {
+      await this.auditSettings.patchLayer(
+        layer,
+        {
+          ...(req.enabled !== undefined ? { enabled: req.enabled } : {}),
+          ...(req.thresholds ? { thresholds: req.thresholds } : {}),
+        },
+        resolvedDir,
+      )
+    }
+
+    const updated = await this.getLayeredAuditSettings(resolvedDir)
+    this.emitShellEvent("audit_event", {
+      ts: new Date().toISOString(),
+      pageId: "shell",
+      skill: "babavoss",
+      actor: "person",
+      kind: "page",
+      from: "closed",
+      to: "closed",
+      reason: "closed",
+    })
+
+    return updated
+  }
+
+  async readAudit(
+    pageIdOrOpts?:
+      | string
+      | {
+          readonly pageId?: string
+          readonly projectDir?: string
+          readonly projectSlug?: string
+          readonly scope?: "user" | "project" | "all"
+        },
+  ): Promise<ApiAuditResponse> {
+    const opts = typeof pageIdOrOpts === "string" ? { pageId: pageIdOrOpts } : (pageIdOrOpts ?? {})
+    const rawEvents = await this.audit.read(opts.pageId)
+    const scope = opts.scope ?? (opts.projectDir ? "project" : "all")
+    const targetProjectDir = opts.projectDir ? resolve(opts.projectDir) : undefined
+
+    const events = rawEvents.filter((ev) => {
+      if (scope === "user") {
+        return ev.scope === "user"
+      }
+      if (scope === "project" && targetProjectDir) {
+        return ev.projectDir ? resolve(ev.projectDir) === targetProjectDir : false
+      }
+
+      return true
+    })
+
+    const [auditSettings, permissions] = await Promise.all([
+      this.getLayeredAuditSettings(scope === "project" ? targetProjectDir : undefined),
+      this.permissions.loadLayer && scope === "project" && targetProjectDir
+        ? Promise.all([
+            this.permissions.loadLayer("project", targetProjectDir),
+            this.permissions.loadLayer("local", targetProjectDir),
+          ]).then(([project, local]) => mergePermissionStoreData("project", { project, local }))
+        : this.permissions.load(),
+    ])
+    const report = analyzeAuditEvents(events, {
+      permissions,
+      thresholds: auditSettings.effective.thresholds,
+    })
 
     return {
-      ...(pageId ? { pageId } : {}),
+      ...(opts.pageId ? { pageId: opts.pageId } : {}),
+      scope,
+      ...(opts.projectSlug ? { projectSlug: opts.projectSlug } : {}),
       events,
       report,
+      settings: auditSettings,
     }
   }
 
-  async getSettings(): Promise<ShellSettings> {
-    return this.settings.load()
+  async getLayeredSettings(projectDir?: string): Promise<LayeredSettingsSnapshot> {
+    const files = this.settings.layerFiles?.(projectDir) ?? { user: this.paths.settingsFile }
+
+    if (!this.settings.loadLayer) {
+      const user = await this.settings.load()
+
+      return mergeSettingsLayers({ user }, files)
+    }
+
+    const [user, project, local] = await Promise.all([
+      this.settings.loadLayer("user"),
+      projectDir ? this.settings.loadLayer("project", projectDir) : Promise.resolve(undefined),
+      projectDir ? this.settings.loadLayer("local", projectDir) : Promise.resolve(undefined),
+    ])
+
+    return mergeSettingsLayers(
+      {
+        user,
+        ...(project !== undefined ? { project } : {}),
+        ...(local !== undefined ? { local } : {}),
+      },
+      files,
+    )
   }
 
-  async previewSettings(patch: ShellSettingsPatch): Promise<ShellSettings> {
-    const current = await this.settings.load()
-    const merged: ShellSettings = { ...current, ...patch }
+  async getSettings(projectDir?: string): Promise<ShellSettings> {
+    if (!projectDir || !this.settings.loadLayer) {
+      return this.settings.load()
+    }
+    const layered = await this.getLayeredSettings(projectDir)
+
+    return layered.effective
+  }
+
+  private pushAppearanceToSlots(settings: ShellSettings, onlyProjectDir?: string): void {
+    const target = onlyProjectDir ? resolve(onlyProjectDir) : null
 
     for (const slot of this.slots.values()) {
+      if (target && resolve(slot.projectDir) !== target) {
+        continue
+      }
       for (const client of slot.clients.values()) {
         if (client.role === "browser") {
-          this.sendToClient(client, { type: "appearance_push", settings: merged })
+          this.sendToClient(client, { type: "appearance_push", settings })
         }
       }
     }
+  }
+
+  async previewSettings(patch: ShellSettingsPatch, projectDir?: string): Promise<ShellSettings> {
+    const current = await this.getSettings(projectDir)
+    const merged: ShellSettings = { ...current, ...patch }
+    this.pushAppearanceToSlots(merged, projectDir)
 
     return merged
   }
 
-  async updateSettings(patch: ShellSettingsPatch): Promise<ShellSettings> {
-    const next = await this.settings.patch(patch)
+  async updateSettings(
+    patch: ShellSettingsPatch & {
+      readonly layer?: ConfigLayer
+      readonly project?: string
+      readonly projectDir?: string
+      readonly resetKeys?: readonly string[]
+    },
+  ): Promise<ShellSettings> {
+    const resolvedDir = await this.resolveProjectDirFromParams(patch.project, patch.projectDir)
+    const layer: ConfigLayer = patch.layer ?? "user"
+    const { layer: _layer, project: _project, projectDir: _projectDir, resetKeys, ...cleanPatch } = patch
 
-    for (const slot of this.slots.values()) {
-      for (const client of slot.clients.values()) {
-        if (client.role === "browser") {
-          this.sendToClient(client, { type: "appearance_push", settings: next })
-        }
-      }
+    if (layer !== "user" && !resolvedDir) {
+      throw new Error(`Project is required to update "${layer}" settings`)
     }
+
+    if (this.settings.patchLayer && this.settings.resetLayer) {
+      if (resetKeys !== undefined) {
+        await this.settings.resetLayer(layer, resetKeys, resolvedDir)
+      }
+      if (Object.keys(cleanPatch).length > 0) {
+        await this.settings.patchLayer(layer, cleanPatch, resolvedDir)
+      }
+    } else {
+      await this.settings.patch(cleanPatch)
+    }
+
+    const next = await this.getSettings(resolvedDir)
+    this.pushAppearanceToSlots(next, layer === "user" ? undefined : resolvedDir)
     this.emitShellEvent("settings_changed", next)
 
     return next
@@ -1903,7 +2206,7 @@ export class SurfaceDaemon {
         : this.mintLaunchToken(pageId, skillName, projectDir, isHeadless)
       const hostHeader = req.headers.get("host") ?? `${skillName}.${pageId}.localhost:${this.port}`
       const rpcUrl = `ws://${hostHeader}/__surface/rpc?token=${encodeURIComponent(launchToken)}`
-      const settings = await this.settings.load()
+      const settings = await this.getSettings(projectDir)
       const injected = injectBootstrapIntoHtml(html, {
         headless: isHeadless,
         rpcUrl,
@@ -2092,8 +2395,10 @@ export class SurfaceDaemon {
 
       if (req.method === "GET" && url.pathname === "/__api/skills") {
         const projectDir = await this.resolveRequestProjectDir(url)
+        const rawScope = url.searchParams.get("scope")
+        const scope = rawScope === "user" || rawScope === "project" ? rawScope : undefined
 
-        return jsonResponse(await this.listSkills(projectDir))
+        return jsonResponse(await this.listSkills(projectDir, scope))
       }
 
       if (req.method === "GET" && url.pathname === "/__api/promptware") {
@@ -2181,9 +2486,12 @@ export class SurfaceDaemon {
       }
 
       if (req.method === "GET" && url.pathname === "/__api/permissions") {
+        const projectSlug = url.searchParams.get("project") ?? undefined
+        const rawScope = url.searchParams.get("scope")
+        const scope = rawScope === "user" || rawScope === "project" ? rawScope : undefined
         const projectDir = await this.resolveRequestProjectDir(url)
 
-        return jsonResponse(await this.listPermissions(projectDir))
+        return jsonResponse(await this.listPermissions(projectDir, { scope, projectSlug }))
       }
 
       if (req.method === "POST" && url.pathname === "/__api/permit") {
@@ -2199,19 +2507,45 @@ export class SurfaceDaemon {
       }
 
       if (req.method === "GET" && url.pathname === "/__api/settings") {
-        return jsonResponse(await this.getSettings())
+        const projectSlug = url.searchParams.get("project") ?? undefined
+        const projectDirParam = url.searchParams.get("projectDir") ?? undefined
+        const resolvedDir = await this.resolveProjectDirFromParams(projectSlug, projectDirParam)
+
+        if (url.searchParams.get("layered") === "1") {
+          return jsonResponse(await this.getLayeredSettings(resolvedDir))
+        }
+
+        return jsonResponse(await this.getSettings(resolvedDir))
       }
 
       if (req.method === "PATCH" && url.pathname === "/__api/settings") {
-        const body = (await req.json()) as ShellSettingsPatch
+        const body = (await req.json()) as ShellSettingsPatch & {
+          readonly layer?: ConfigLayer
+          readonly project?: string
+          readonly projectDir?: string
+          readonly resetKeys?: readonly string[]
+          readonly layered?: boolean
+        }
+        const effective = await this.updateSettings(body)
 
-        return jsonResponse(await this.updateSettings(body))
+        if (url.searchParams.get("layered") === "1" || body.layered) {
+          const resolvedDir = await this.resolveProjectDirFromParams(body.project, body.projectDir)
+
+          return jsonResponse(await this.getLayeredSettings(resolvedDir))
+        }
+
+        return jsonResponse(effective)
       }
 
       if (req.method === "POST" && url.pathname === "/__api/settings/preview") {
-        const body = (await req.json()) as ShellSettingsPatch
+        const body = (await req.json()) as ShellSettingsPatch & {
+          readonly project?: string
+          readonly projectDir?: string
+        }
+        const { project, projectDir, ...patch } = body
+        const resolvedDir = await this.resolveProjectDirFromParams(project, projectDir)
 
-        return jsonResponse(await this.previewSettings(body))
+        return jsonResponse(await this.previewSettings(patch, resolvedDir))
       }
 
       if (req.method === "POST" && url.pathname === "/__api/restart") {
@@ -2329,8 +2663,26 @@ export class SurfaceDaemon {
 
       if (req.method === "GET" && url.pathname === "/__api/audit") {
         const pageId = url.searchParams.get("pageId") ?? undefined
+        const projectSlug = url.searchParams.get("project") ?? undefined
+        const projectDirParam = url.searchParams.get("projectDir") ?? undefined
+        const rawScope = url.searchParams.get("scope")
+        const scope = rawScope === "user" || rawScope === "project" || rawScope === "all" ? rawScope : undefined
+        const resolvedDir = await this.resolveProjectDirFromParams(projectSlug, projectDirParam)
 
-        return jsonResponse(await this.readAudit(pageId))
+        return jsonResponse(
+          await this.readAudit({
+            ...(pageId ? { pageId } : {}),
+            ...(resolvedDir ? { projectDir: resolvedDir } : {}),
+            ...(projectSlug ? { projectSlug } : {}),
+            ...(scope ? { scope } : {}),
+          }),
+        )
+      }
+
+      if (req.method === "PATCH" && url.pathname === "/__api/audit/settings") {
+        const body = (await req.json()) as ApiAuditSettingsPatchRequest
+
+        return jsonResponse(await this.updateAuditSettings(body))
       }
 
       if (req.method === "GET" && url.pathname === "/__api/diagnose") {

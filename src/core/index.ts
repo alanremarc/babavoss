@@ -2,6 +2,7 @@
 
 export * from "./diagnostics.ts"
 export * from "./diff.ts"
+export * from "./layers.ts"
 export * from "./manifest.ts"
 export * from "./page.ts"
 export * from "./policy.ts"

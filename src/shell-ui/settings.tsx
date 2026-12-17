@@ -4,10 +4,13 @@ import { useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode
 import {
   CircleSlashIcon,
   DicesIcon,
+  GitBranchIcon,
+  LaptopIcon,
   MonitorIcon,
   MoonIcon,
   PanelLeftIcon,
   PanelRightIcon,
+  RotateCcwIcon,
   SparklesIcon,
   SunIcon,
 } from "lucide-react"
@@ -25,9 +28,9 @@ import {
   type PresetId,
   type Theme,
 } from "babavoss/ui"
-import type { AppearanceMode, MotionPref, RailSide } from "../contracts/index.ts"
+import type { AppearanceMode, ConfigLayer, MotionPref, RailSide, SettingsLayerOrigin, ShellSettingsPatch } from "../contracts/index.ts"
 import { useShell } from "./context.tsx"
-import { Places } from "./skills/parts.tsx"
+import { Places, ProjectPlaces } from "./skills/parts.tsx"
 
 const MODE_OPTIONS: readonly { readonly value: AppearanceMode; readonly label: string; readonly icon: ReactNode }[] = [
   { value: "light", label: "Light", icon: <SunIcon aria-hidden /> },
@@ -77,11 +80,13 @@ function Section({ title, children }: { readonly title: string; readonly childre
 function SettingRow({
   label,
   note,
+  origin,
   below,
   children,
 }: {
   readonly label: string
   readonly note?: ReactNode
+  readonly origin?: SettingsLayerOrigin
   readonly below?: ReactNode
   readonly children: ReactNode
 }) {
@@ -89,7 +94,14 @@ function SettingRow({
     <div className="flex flex-col gap-3 py-3.5">
       <div className="flex flex-col gap-2 @lg:flex-row @lg:items-center @lg:justify-between @lg:gap-6">
         <div className="flex min-w-0 flex-col">
-          <span className="text-body font-medium text-foreground">{label}</span>
+          <span className="inline-flex items-baseline gap-2 text-body font-medium text-foreground">
+            <span>{label}</span>
+            {origin && origin !== "default" && (
+              <span className="font-mono text-badge font-normal text-muted-foreground">
+                {origin === "project" ? "project · git" : origin}
+              </span>
+            )}
+          </span>
           {note && <span className="text-meta text-muted-foreground">{note}</span>}
         </div>
         <div className="min-w-0 shrink-0">{children}</div>
@@ -285,9 +297,32 @@ function DynamicPad({
   )
 }
 
-export function SettingsPage() {
-  const { settings, resolvedDark, previewSettings, updateSettings, bootstrap } = useShell()
+export function SettingsPage({ projectSlug }: { readonly projectSlug?: string }) {
+  const { settings, layeredSettings, projects, resolvedDark, previewSettings, updateSettings, bootstrap } = useShell()
+  const [editLayer, setEditLayer] = useState<"project" | "local">("local")
   const [scaleDraft, setScaleDraft] = useState<number>()
+
+  const isProject = Boolean(projectSlug)
+  const project = projectSlug ? projects.find((p) => p.slug === projectSlug) : undefined
+  const projectName = project?.name ?? projectSlug ?? "project"
+  const activeLayer: ConfigLayer = isProject ? editLayer : "user"
+  const origins = layeredSettings?.origins
+  const layerPatch =
+    activeLayer === "user"
+      ? layeredSettings?.layers.user
+      : activeLayer === "project"
+        ? layeredSettings?.layers.project
+        : layeredSettings?.layers.local
+  const hasLayerOverrides = Boolean(layerPatch && Object.keys(layerPatch).length > 0)
+
+  const commit = (patch: ShellSettingsPatch) => {
+    void updateSettings(patch, { layer: activeLayer, ...(projectSlug ? { projectSlug } : {}) })
+  }
+
+  const preview = (patch: ShellSettingsPatch) => {
+    previewSettings(patch, projectSlug)
+  }
+
   const activeScale = scaleDraft ?? settings.scale
   const scaleIndex = Math.max(
     0,
@@ -301,7 +336,7 @@ export function SettingsPage() {
       label: preset.label,
       theme: preset.theme,
       onClick: () =>
-        void updateSettings({
+        commit({
           theme: preset.id,
           hue: preset.theme.hue,
           tint: preset.theme.tint,
@@ -313,7 +348,7 @@ export function SettingsPage() {
       label: "Dynamic",
       theme: settings.theme === "dynamic" ? activeNumbers : { hue: 265, tint: 24, vivid: 68 },
       onClick: () =>
-        void updateSettings(
+        commit(
           settings.theme === "dynamic"
             ? { theme: "dynamic" }
             : { theme: "dynamic", hue: settings.hue || 265, tint: settings.tint || 24, vivid: settings.vivid || 68 },
@@ -322,29 +357,89 @@ export function SettingsPage() {
   ]
 
   return (
-    <Frame.Sheet headerLabel="Settings" headerNav={<Places meta={`v${bootstrap.version}`} />}>
+    <Frame.Sheet
+      headerLabel="Settings"
+      headerNav={
+        isProject && projectSlug ? (
+          <ProjectPlaces projectSlug={projectSlug} projectName={projectName} />
+        ) : (
+          <Places meta={`user · v${bootstrap.version}`} />
+        )
+      }
+    >
       <div data-page="settings" className="min-h-0 flex-1 overflow-y-auto">
         <div className="@container mx-auto flex max-w-2xl flex-col gap-8 px-5 py-6 text-body">
+          {isProject && projectSlug && (
+            <section aria-label="Settings layer" className="flex flex-wrap items-center justify-between gap-2 border-b border-border/60 pb-3">
+              <div className="flex flex-col gap-0.5">
+                <span className="text-badge font-semibold tracking-wider text-muted-foreground uppercase">
+                  Editing layer
+                </span>
+                <span className="font-mono text-badge text-muted-foreground">
+                  {activeLayer === "project"
+                    ? ".baba/settings.json (git-tracked, travels to worktrees)"
+                    : ".baba/settings.local.json (git-ignored local override)"}
+                </span>
+              </div>
+              <div className="flex items-center gap-1.5">
+                <ToggleGroup
+                  type="single"
+                  size="sm"
+                  variant="outline"
+                  spacing={0}
+                  aria-label="Settings layer"
+                  value={editLayer}
+                  onValueChange={(next) => {
+                    if (next === "project" || next === "local") {
+                      setEditLayer(next)
+                    }
+                  }}
+                >
+                  <ToggleGroupItem value="local" className="h-6 gap-1 px-2 font-mono text-badge">
+                    <LaptopIcon className="size-3" aria-hidden />
+                    <span>Local</span>
+                  </ToggleGroupItem>
+                  <ToggleGroupItem value="project" className="h-6 gap-1 px-2 font-mono text-badge">
+                    <GitBranchIcon className="size-3" aria-hidden />
+                    <span>Project (git)</span>
+                  </ToggleGroupItem>
+                </ToggleGroup>
+                {hasLayerOverrides && (
+                  <Button
+                    type="button"
+                    size="xs"
+                    variant="ghost"
+                    onClick={() => void updateSettings({}, { layer: activeLayer, projectSlug, resetKeys: [] })}
+                  >
+                    <RotateCcwIcon className="size-3" aria-hidden />
+                    <span>Reset {activeLayer}</span>
+                  </Button>
+                )}
+              </div>
+            </section>
+          )}
+
           <Section title="Appearance">
-            <SettingRow label="Mode" note="Light, dark, or as the system is">
+            <SettingRow label="Mode" note="Light, dark, or as the system is" origin={isProject ? origins?.mode : undefined}>
               <Segmented
                 label="Mode"
                 value={settings.mode}
                 options={MODE_OPTIONS}
-                onChange={(mode) => void updateSettings({ mode })}
+                onChange={(mode) => commit({ mode })}
               />
             </SettingRow>
 
             <SettingRow
               label="Theme"
-              note="The colours of the shell and every baba"
+              note="The colours of the shell and every page"
+              origin={isProject ? origins?.theme : undefined}
               below={
                 settings.theme === "dynamic" && (
                   <DynamicPad
                     value={activeNumbers}
                     dark={resolvedDark}
-                    onPreview={(theme) => previewSettings({ theme: "dynamic", ...theme })}
-                    onCommit={(theme) => void updateSettings({ theme: "dynamic", ...theme })}
+                    onPreview={(theme) => preview({ theme: "dynamic", ...theme })}
+                    onCommit={(theme) => commit({ theme: "dynamic", ...theme })}
                   />
                 )
               }
@@ -384,7 +479,11 @@ export function SettingsPage() {
           </Section>
 
           <Section title="Interface">
-            <SettingRow label="Text size" note={<span className="tabular-nums">{Math.round(activeScale * 100)}%</span>}>
+            <SettingRow
+              label="Text size"
+              note={<span className="tabular-nums">{Math.round(activeScale * 100)}%</span>}
+              origin={isProject ? origins?.scale : undefined}
+            >
               <div className="flex w-full items-center gap-3 @lg:w-56">
                 <span className="text-meta text-muted-foreground select-none" aria-hidden>
                   A
@@ -398,12 +497,12 @@ export function SettingsPage() {
                   onValueChange={([index]) => {
                     const next = SCALES[index ?? 3] ?? 1
                     setScaleDraft(next)
-                    previewSettings({ scale: next })
+                    preview({ scale: next })
                   }}
                   onValueCommit={([index]) => {
                     const next = SCALES[index ?? 3] ?? 1
                     setScaleDraft(undefined)
-                    void updateSettings({ scale: next })
+                    commit({ scale: next })
                   }}
                 />
                 <span className="text-title leading-none text-muted-foreground select-none" aria-hidden>
@@ -412,21 +511,21 @@ export function SettingsPage() {
               </div>
             </SettingRow>
 
-            <SettingRow label="Side" note="Where the rail and the sidebars dock">
+            <SettingRow label="Side" note="Where the rail and the sidebars dock" origin={isProject ? origins?.side : undefined}>
               <Segmented
                 label="Side"
                 value={settings.side}
                 options={SIDE_OPTIONS}
-                onChange={(side) => void updateSettings({ side })}
+                onChange={(side) => commit({ side })}
               />
             </SettingRow>
 
-            <SettingRow label="Motion" note="Animations and transitions">
+            <SettingRow label="Motion" note="Animations and transitions" origin={isProject ? origins?.motion : undefined}>
               <Segmented
                 label="Motion"
                 value={settings.motion}
                 options={MOTION_OPTIONS}
-                onChange={(motion) => void updateSettings({ motion })}
+                onChange={(motion) => commit({ motion })}
               />
             </SettingRow>
           </Section>

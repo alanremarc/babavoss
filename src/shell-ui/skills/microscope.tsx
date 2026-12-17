@@ -24,7 +24,7 @@ import {
 import { useShell } from "../context.tsx"
 import { FramingLevel } from "./framing.tsx"
 import { Ladder, type Step } from "./ladder.tsx"
-import { CameFromContext, Run } from "./parts.tsx"
+import { CameFromContext, ProjectPlaces, Run } from "./parts.tsx"
 import { PrimitiveLevel } from "./primitive.tsx"
 import { RethinkLevel } from "./rethink.tsx"
 import { SkillLevel } from "./skill.tsx"
@@ -273,12 +273,17 @@ export function SkillsMicroscope() {
 
   const projectLabel = isProjectScoped ? (activeProject?.name ?? workspace?.project ?? bootstrap.projectName) : "User"
 
-  const headerNav: ReactNode = zoom.kind === "workspace" ? (
-    <>
-      <Header.Crumb label="babavoss" onClick={() => navigate("/")} />
-      <Header.Title meta={projectLabel}>{isProjectScoped ? "baba" : "User skills"}</Header.Title>
-    </>
-  ) : (
+  const headerNav: ReactNode =
+    zoom.kind === "workspace" ? (
+      isProjectScoped && activeProject ? (
+        <ProjectPlaces projectSlug={activeProject.slug} projectName={projectLabel} />
+      ) : (
+        <>
+          <Header.Crumb label="babavoss" onClick={() => navigate("/")} />
+          <Header.Title meta={projectLabel}>{isProjectScoped ? "baba" : "User skills"}</Header.Title>
+        </>
+      )
+    ) : (
     <>
       <Header.Crumb label="babavoss" onClick={() => navigate("/")} />
       {steps.slice(0, -1).map((step) => (

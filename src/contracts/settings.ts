@@ -1,4 +1,6 @@
-// Shell appearance, theme numbers, and layout convention settings persisted in ~/.surface/settings.json
+// Shell appearance, theme numbers, and layout convention settings across user, project (git-tracked), and local override layers
+
+import type { ConfigLayer } from "./permissions.ts"
 
 export type AppearanceMode = "system" | "light" | "dark"
 
@@ -20,7 +22,26 @@ export interface ShellSettings {
   readonly scale: number
 }
 
+export type ShellSettingKey = keyof Omit<ShellSettings, "schemaVersion">
+
 export type ShellSettingsPatch = Partial<Omit<ShellSettings, "schemaVersion">>
+
+export type SettingsLayerOrigin = "default" | ConfigLayer
+
+export interface LayeredSettingsSnapshot {
+  readonly effective: ShellSettings
+  readonly origins: Readonly<Record<ShellSettingKey, SettingsLayerOrigin>>
+  readonly layers: {
+    readonly user: ShellSettingsPatch
+    readonly project?: ShellSettingsPatch
+    readonly local?: ShellSettingsPatch
+  }
+  readonly files: {
+    readonly user: string
+    readonly project?: string
+    readonly local?: string
+  }
+}
 
 export const DEFAULT_SHELL_SETTINGS: ShellSettings = {
   schemaVersion: 1,

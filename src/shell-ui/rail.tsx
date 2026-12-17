@@ -308,7 +308,7 @@ export function Rail({
                 {item.onReload && (
                   <ContextMenuItem onSelect={item.onReload}>
                     <RefreshCwIcon aria-hidden />
-                    Reload baba
+                    Reload page
                   </ContextMenuItem>
                 )}
                 {item.onNewSame && (

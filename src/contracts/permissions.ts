@@ -3,17 +3,33 @@
 import type { ErrorCode } from "./errors.ts"
 import type { CapabilityDeclarations, CapabilityName } from "./manifest.ts"
 
+export type ConfigLayer = "user" | "project" | "local"
+
 export interface PermissionGrant {
   readonly bundleSha256: string
   readonly grantedAt: string
   readonly mode?: "packed" | "dev"
   readonly workspaceRoot?: string
   readonly capabilities: CapabilityDeclarations
+  readonly revoked?: boolean
 }
 
 export interface PermissionStoreData {
   readonly schemaVersion: 1
   readonly grants: Readonly<Record<string, PermissionGrant>>
+}
+
+export interface PermissionLayerFiles {
+  readonly user?: string
+  readonly project?: string
+  readonly local?: string
+}
+
+export interface EffectiveSkillPermission {
+  readonly grant: PermissionGrant | null
+  readonly effectiveLayer?: ConfigLayer
+  readonly revokedLocally?: boolean
+  readonly byLayer: Readonly<Partial<Record<ConfigLayer, PermissionGrant>>>
 }
 
 export interface CapabilityEvalRequest {

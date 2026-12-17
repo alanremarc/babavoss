@@ -2,6 +2,7 @@
 
 import type { CapabilityName } from "./manifest.ts"
 import type { PageState, PageTransitionReason } from "./page.ts"
+import type { ConfigLayer } from "./permissions.ts"
 
 export type AuditActor = "agent" | "person" | "system"
 
@@ -10,6 +11,8 @@ export interface AuditEventBase {
   readonly pageId: string
   readonly skill: string
   readonly actor: AuditActor
+  readonly projectDir?: string
+  readonly scope?: "user" | "project"
 }
 
 export interface AuditViewEvent extends AuditEventBase {
@@ -88,4 +91,33 @@ export interface DiagnosticReport {
   readonly totalEvents: number
   readonly byKind: Readonly<Record<AuditEvent["kind"], number>>
   readonly findings: readonly DiagnosticFinding[]
+}
+
+export interface AuditSettings {
+  readonly schemaVersion: 1
+  readonly enabled: boolean
+  readonly thresholds: DiagnosticThresholds
+}
+
+export interface AuditSettingsPatch {
+  readonly enabled?: boolean
+  readonly thresholds?: Partial<DiagnosticThresholds>
+}
+
+export interface LayeredAuditSettings {
+  readonly effective: AuditSettings
+  readonly layers: {
+    readonly user: AuditSettingsPatch
+    readonly project?: AuditSettingsPatch
+    readonly local?: AuditSettingsPatch
+  }
+  readonly files: {
+    readonly user: string
+    readonly project?: string
+    readonly local?: string
+  }
+  readonly origins: {
+    readonly enabled: "default" | ConfigLayer
+    readonly thresholds: Readonly<Record<keyof DiagnosticThresholds, "default" | ConfigLayer>>
+  }
 }

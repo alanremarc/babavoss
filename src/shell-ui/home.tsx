@@ -94,7 +94,7 @@ function UserSkillRow({
             <span className={cn(skill.mapped || skill.hasBaba ? "font-medium" : "text-muted-foreground")}>
               {skill.title}
             </span>
-            {skill.hasBaba && <span className="font-mono text-badge text-muted-foreground/80">baba</span>}
+            {skill.hasBaba && <span className="font-mono text-badge text-muted-foreground/80">page</span>}
             {activeCount > 0 && (
               <span className="font-mono text-badge text-primary tabular-nums">{activeCount} open</span>
             )}
@@ -358,7 +358,7 @@ export function HomePage() {
                 {projects.map((proj) => {
                   const isActive = activeProject?.slug === proj.slug
                   const metaParts = [
-                    plural(proj.skillCount, "baba"),
+                    plural(proj.skillCount, "page"),
                     proj.openPages > 0 ? `${proj.openPages} open` : "",
                     !proj.exists ? "missing" : "",
                   ]

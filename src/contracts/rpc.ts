@@ -1,10 +1,11 @@
 // WebSocket RPC frames between BabaShell Host and Page VMs plus CLI/Shell control API envelopes
 
-import type { AuditEvent, DiagnosticReport } from "./audit.ts"
+import type { AuditEvent, AuditSettingsPatch, DiagnosticReport, LayeredAuditSettings } from "./audit.ts"
 import type { ViewDiff, ViewReadResult } from "./diff.ts"
 import type { SurfaceErrorShape } from "./errors.ts"
-import type { CapabilityDeclarations, CapabilityName, SkillBundleMode } from "./manifest.ts"
+import type { CapabilityDeclarations, CapabilityName, SkillBundleMode, SkillSourceKind } from "./manifest.ts"
 import type { PageNotice, PageRuntimeKind } from "./page.ts"
+import type { ConfigLayer, PermissionGrant, PermissionLayerFiles } from "./permissions.ts"
 import type { ShellSettings } from "./settings.ts"
 import type { ActResult, FsWatchEvent, ViewSnapshot } from "./surface.ts"
 
@@ -148,11 +149,15 @@ export interface ApiSkillSummary {
   readonly description: string
   readonly version: string
   readonly icon?: string
+  readonly source?: SkillSourceKind
   readonly mode: SkillBundleMode
   readonly hasUi: boolean
   readonly bundleSha256: string
   readonly capabilities: CapabilityDeclarations
   readonly grantStatus: SkillGrantStatus
+  readonly grantLayer?: ConfigLayer
+  readonly revokedLocally?: boolean
+  readonly byLayer?: Readonly<Partial<Record<ConfigLayer, PermissionGrant>>>
   readonly grantedAt?: string
   readonly grantedSha256?: string
   readonly grantedCapabilities?: CapabilityDeclarations
@@ -346,6 +351,8 @@ export interface ApiBatchResponse {
 export interface ApiPermitRequest {
   readonly skill: string
   readonly projectDir?: string
+  readonly project?: string
+  readonly layer?: ConfigLayer
   readonly capabilities?: CapabilityDeclarations
 }
 
@@ -353,17 +360,23 @@ export interface ApiPermitResponse {
   readonly skill: string
   readonly bundleSha256: string
   readonly mode: SkillBundleMode
+  readonly layer?: ConfigLayer
   readonly capabilities: CapabilityDeclarations
   readonly grantedAt: string
 }
 
 export interface ApiRevokeRequest {
   readonly skill: string
+  readonly projectDir?: string
+  readonly project?: string
+  readonly layer?: ConfigLayer
+  readonly resetLocal?: boolean
 }
 
 export interface ApiRevokeResponse {
   readonly ok: true
   readonly skill: string
+  readonly layer?: ConfigLayer
 }
 
 export interface PendingPermissionAlert {
@@ -373,17 +386,32 @@ export interface PendingPermissionAlert {
   readonly target: string
   readonly reason: string
   readonly at: string
+  readonly projectDir?: string
+  readonly source?: SkillSourceKind
 }
 
 export interface ApiPermissionsResponse {
+  readonly scope?: "user" | "project"
+  readonly projectSlug?: string
+  readonly files?: PermissionLayerFiles
   readonly skills: readonly ApiSkillSummary[]
   readonly pending: readonly PendingPermissionAlert[]
 }
 
 export interface ApiAuditResponse {
   readonly pageId?: string
+  readonly scope?: "user" | "project" | "all"
+  readonly projectSlug?: string
   readonly events: readonly AuditEvent[]
   readonly report: DiagnosticReport
+  readonly settings?: LayeredAuditSettings
+}
+
+export interface ApiAuditSettingsPatchRequest extends AuditSettingsPatch {
+  readonly layer?: ConfigLayer
+  readonly project?: string
+  readonly projectDir?: string
+  readonly reset?: boolean
 }
 
 export interface ApiDiagnoseResponse {

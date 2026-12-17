@@ -7,6 +7,8 @@ import type {
   ApiServiceActionResponse,
   ApiSkillSummary,
   ApiStatusResponse,
+  ConfigLayer,
+  LayeredSettingsSnapshot,
   PendingPermissionAlert,
   ShellSettings,
   ShellSettingsPatch,
@@ -34,18 +36,25 @@ export interface ShellContextValue {
   readonly status: ApiStatusResponse | null
   readonly pendingPermissions: readonly PendingPermissionAlert[]
   readonly settings: ShellSettings
+  readonly layeredSettings: LayeredSettingsSnapshot | null
   readonly resolvedDark: boolean
   readonly api: <T>(path: string, init?: RequestInit) => Promise<T>
-  readonly previewSettings: (patch: ShellSettingsPatch) => void
-  readonly updateSettings: (patch: ShellSettingsPatch) => Promise<void>
+  readonly previewSettings: (patch: ShellSettingsPatch, projectSlug?: string) => void
+  readonly updateSettings: (
+    patch: ShellSettingsPatch,
+    opts?: { readonly layer?: ConfigLayer; readonly projectSlug?: string; readonly resetKeys?: readonly string[] },
+  ) => Promise<void>
   readonly addProject: (path: string, name?: string) => Promise<ApiProjectSummary>
   readonly removeProject: (slug: string) => Promise<void>
   readonly openSkillPage: (skill: string, opts?: { pageId?: string; headless?: boolean; projectSlug?: string }) => Promise<void>
   readonly closePage: (pageId: string) => Promise<void>
   readonly deletePage: (pageId: string) => Promise<void>
   readonly reloadPage: (pageId: string) => Promise<void>
-  readonly permitSkill: (skill: string) => Promise<void>
-  readonly revokeSkill: (skill: string) => Promise<void>
+  readonly permitSkill: (skill: string, opts?: { readonly layer?: ConfigLayer; readonly projectSlug?: string }) => Promise<void>
+  readonly revokeSkill: (
+    skill: string,
+    opts?: { readonly layer?: ConfigLayer; readonly projectSlug?: string; readonly resetLocal?: boolean },
+  ) => Promise<void>
   readonly refreshStatus: () => Promise<ApiStatusResponse | null>
   readonly installHostService: () => Promise<ApiServiceActionResponse>
   readonly removeHostService: () => Promise<ApiServiceActionResponse>

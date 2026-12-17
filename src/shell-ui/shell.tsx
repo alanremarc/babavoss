@@ -15,6 +15,8 @@ import type {
   ApiSkillsResponse,
   ApiSkillSummary,
   ApiStatusResponse,
+  ConfigLayer,
+  LayeredSettingsSnapshot,
   PendingPermissionAlert,
   ShellSettings,
   ShellSettingsPatch,
@@ -34,7 +36,7 @@ const SELECTED_PROJECT_KEY = "babashell.selectedProject.v1"
 function loadSelectedProject(pathname: string): string | null {
   const initial = routeKind(pathname)
 
-  if ((initial.kind === "skills" || initial.kind === "page") && initial.projectSlug) {
+  if ((initial.kind === "skills" || initial.kind === "page" || initial.kind === "workspace-place") && initial.projectSlug) {
     return initial.projectSlug
   }
   try {
@@ -78,6 +80,7 @@ function applyRootSettings(s: ShellSettings, prefersDark: boolean): boolean {
 type ParsedShellRoute =
   | { readonly kind: "home" }
   | { readonly kind: "root"; readonly place: "permissions" | "audit" | "settings" }
+  | { readonly kind: "workspace-place"; readonly projectSlug: string; readonly place: "permissions" | "audit" | "settings" }
   | { readonly kind: "skills"; readonly projectSlug?: string }
   | { readonly kind: "page"; readonly pageId: string; readonly projectSlug?: string }
 
@@ -89,6 +92,9 @@ function routeKind(pathname: string): ParsedShellRoute {
 
     if (parts[2] === "pages" && parts[3]) {
       return { kind: "page", projectSlug, pageId: decodeURIComponent(parts[3]) }
+    }
+    if (parts[2] === "permissions" || parts[2] === "audit" || parts[2] === "settings") {
+      return { kind: "workspace-place", projectSlug, place: parts[2] }
     }
 
     return { kind: "skills", projectSlug }
@@ -122,6 +128,7 @@ export function Shell({ bootstrap }: { readonly bootstrap: ShellBootstrap }) {
   const [pendingPermissions, setPendingPermissions] = useState<readonly PendingPermissionAlert[]>([])
   const [dismissedAlerts, setDismissedAlerts] = useState<ReadonlySet<string>>(() => new Set())
   const [settings, setSettings] = useState<ShellSettings>(() => bootstrap.settings)
+  const [layeredSettings, setLayeredSettings] = useState<LayeredSettingsSnapshot | null>(null)
   const [prefersDark, setPrefersDark] = useState<boolean>(() =>
     typeof matchMedia === "function" ? matchMedia("(prefers-color-scheme: dark)").matches : true,
   )
@@ -242,7 +249,11 @@ export function Shell({ bootstrap }: { readonly bootstrap: ShellBootstrap }) {
     let to = rawTo
     const currentParsed = routeKind(routeRef.current)
 
-    if ((to === "/skills" || to.startsWith("/skills/")) && (currentParsed.kind === "skills" || currentParsed.kind === "page") && currentParsed.projectSlug) {
+    if (
+      (to === "/skills" || to.startsWith("/skills/")) &&
+      (currentParsed.kind === "skills" || currentParsed.kind === "page" || currentParsed.kind === "workspace-place") &&
+      currentParsed.projectSlug
+    ) {
       to = `/w/${encodeURIComponent(currentParsed.projectSlug)}${to}`
     }
 
@@ -366,7 +377,7 @@ export function Shell({ bootstrap }: { readonly bootstrap: ShellBootstrap }) {
   const parsedRoute = useMemo(() => routeKind(route), [route])
 
   const activeProject = useMemo<ApiProjectSummary | null>(() => {
-    if (parsedRoute.kind === "skills" && parsedRoute.projectSlug) {
+    if ((parsedRoute.kind === "skills" || parsedRoute.kind === "workspace-place") && parsedRoute.projectSlug) {
       return projects.find((p) => p.slug === parsedRoute.projectSlug) ?? null
     }
     if (parsedRoute.kind === "page") {
@@ -391,7 +402,7 @@ export function Shell({ bootstrap }: { readonly bootstrap: ShellBootstrap }) {
   }, [parsedRoute, projects, pages, selectedProjectSlug])
 
   useEffect(() => {
-    if ((parsedRoute.kind === "skills" || parsedRoute.kind === "page") && parsedRoute.projectSlug) {
+    if ((parsedRoute.kind === "skills" || parsedRoute.kind === "page" || parsedRoute.kind === "workspace-place") && parsedRoute.projectSlug) {
       if (selectedProjectSlug !== parsedRoute.projectSlug) {
         selectProject(parsedRoute.projectSlug)
       }
@@ -408,7 +419,9 @@ export function Shell({ bootstrap }: { readonly bootstrap: ShellBootstrap }) {
   const activeProjectSlugRef = useRef<string | undefined>(undefined)
   activeProjectSlugRef.current =
     activeProject?.slug ??
-    ((parsedRoute.kind === "skills" || parsedRoute.kind === "page") ? parsedRoute.projectSlug : undefined) ??
+    ((parsedRoute.kind === "skills" || parsedRoute.kind === "page" || parsedRoute.kind === "workspace-place")
+      ? parsedRoute.projectSlug
+      : undefined) ??
     selectedProjectSlug ??
     undefined
 
@@ -416,12 +429,14 @@ export function Shell({ bootstrap }: { readonly bootstrap: ShellBootstrap }) {
     try {
       const projSlug = activeProjectSlugRef.current
       const projQuery = projSlug ? `?project=${encodeURIComponent(projSlug)}` : ""
-      const [projectsRes, skillsRes, pagesRes, permsRes, statusRes] = await Promise.all([
+      const settingsQuery = projSlug ? `?project=${encodeURIComponent(projSlug)}&layered=1` : "?layered=1"
+      const [projectsRes, skillsRes, pagesRes, permsRes, statusRes, layeredRes] = await Promise.all([
         api<ApiProjectsResponse>("/__api/projects"),
         api<ApiSkillsResponse>(`/__api/skills${projQuery}`),
         api<ApiPagesResponse>("/__api/pages?all=1&peek=1"),
         api<ApiPermissionsResponse>(`/__api/permissions${projQuery}`),
         api<ApiStatusResponse>("/__api/status"),
+        api<LayeredSettingsSnapshot>(`/__api/settings${settingsQuery}`),
       ])
       const nextPages = pagesRes.pages ?? []
       const parsed = routeKind(routeRef.current)
@@ -450,6 +465,12 @@ export function Shell({ bootstrap }: { readonly bootstrap: ShellBootstrap }) {
       }
       if (statusRes && typeof statusRes === "object" && !("error" in statusRes) && statusRes.service && statusRes.health) {
         setStatus(statusRes)
+      }
+      if (layeredRes && typeof layeredRes === "object" && !("error" in layeredRes) && layeredRes.effective) {
+        setLayeredSettings(layeredRes)
+        if (Date.now() >= localSettingsGuardUntilRef.current) {
+          setSettings(layeredRes.effective)
+        }
       }
     } catch {
       // Ignore transient refresh errors
@@ -484,7 +505,7 @@ export function Shell({ bootstrap }: { readonly bootstrap: ShellBootstrap }) {
       await refreshCore()
       const parsed = routeKind(routeRef.current)
 
-      if ((parsed.kind === "skills" || parsed.kind === "page") && parsed.projectSlug === slug) {
+      if ((parsed.kind === "skills" || parsed.kind === "page" || parsed.kind === "workspace-place") && parsed.projectSlug === slug) {
         navigate("/")
       }
     },
@@ -492,18 +513,19 @@ export function Shell({ bootstrap }: { readonly bootstrap: ShellBootstrap }) {
   )
 
   const previewSettings = useCallback(
-    (patch: ShellSettingsPatch) => {
+    (patch: ShellSettingsPatch, projectSlug?: string) => {
       settingsEditSeqRef.current += 1
       localSettingsGuardUntilRef.current = Date.now() + 450
       setSettings((cur) => ({ ...cur, ...patch }))
       if (previewTimerRef.current) {
         clearTimeout(previewTimerRef.current)
       }
+      const targetProject = projectSlug ?? activeProjectSlugRef.current
       previewTimerRef.current = setTimeout(() => {
         localSettingsGuardUntilRef.current = Date.now() + 450
         void api<ShellSettings>("/__api/settings/preview", {
           method: "POST",
-          body: JSON.stringify(patch),
+          body: JSON.stringify({ ...patch, ...(targetProject ? { project: targetProject } : {}) }),
         }).catch(() => {})
       }, 40)
     },
@@ -511,20 +533,34 @@ export function Shell({ bootstrap }: { readonly bootstrap: ShellBootstrap }) {
   )
 
   const updateSettings = useCallback(
-    async (patch: ShellSettingsPatch) => {
+    async (
+      patch: ShellSettingsPatch,
+      opts: { readonly layer?: ConfigLayer; readonly projectSlug?: string; readonly resetKeys?: readonly string[] } = {},
+    ) => {
       if (previewTimerRef.current) {
         clearTimeout(previewTimerRef.current)
       }
       const seq = settingsEditSeqRef.current + 1
       settingsEditSeqRef.current = seq
       localSettingsGuardUntilRef.current = Date.now() + 500
-      setSettings((cur) => ({ ...cur, ...patch }))
-      const saved = await api<ShellSettings>("/__api/settings", {
+      if (Object.keys(patch).length > 0) {
+        setSettings((cur) => ({ ...cur, ...patch }))
+      }
+      const layer = opts.layer ?? "user"
+      const project = opts.projectSlug ?? (layer !== "user" ? activeProjectSlugRef.current : undefined)
+      const saved = await api<LayeredSettingsSnapshot>("/__api/settings?layered=1", {
         method: "PATCH",
-        body: JSON.stringify(patch),
+        body: JSON.stringify({
+          ...patch,
+          layer,
+          ...(project ? { project } : {}),
+          ...(opts.resetKeys !== undefined ? { resetKeys: opts.resetKeys } : {}),
+          layered: true,
+        }),
       })
-      if (settingsEditSeqRef.current === seq) {
-        setSettings(saved)
+      if (settingsEditSeqRef.current === seq && saved?.effective) {
+        setLayeredSettings(saved)
+        setSettings(saved.effective)
       }
     },
     [api],
@@ -626,18 +662,44 @@ export function Shell({ bootstrap }: { readonly bootstrap: ShellBootstrap }) {
   )
 
   const permitSkill = useCallback(
-    async (skill: string) => {
-      await api("/__api/permit", { method: "POST", body: JSON.stringify({ skill }) })
-      notify(`Approved ${skill}`)
+    async (skill: string, opts: { readonly layer?: ConfigLayer; readonly projectSlug?: string } = {}) => {
+      const targetProject = opts.projectSlug ?? (opts.layer !== "user" ? activeProjectSlugRef.current : undefined)
+      const res = await api<{ error?: { message: string }; layer?: ConfigLayer }>("/__api/permit", {
+        method: "POST",
+        body: JSON.stringify({
+          skill,
+          ...(opts.layer ? { layer: opts.layer } : {}),
+          ...(targetProject ? { project: targetProject } : {}),
+        }),
+      })
+      if (res?.error) {
+        notify(res.error.message)
+
+        return
+      }
+      const layerNote = res?.layer ? ` (${res.layer})` : ""
+      notify(`Approved ${skill}${layerNote}`)
       await refreshCore()
     },
     [api, notify, refreshCore],
   )
 
   const revokeSkill = useCallback(
-    async (skill: string) => {
-      await api("/__api/revoke", { method: "POST", body: JSON.stringify({ skill }) })
-      notify(`Revoked ${skill}`)
+    async (
+      skill: string,
+      opts: { readonly layer?: ConfigLayer; readonly projectSlug?: string; readonly resetLocal?: boolean } = {},
+    ) => {
+      const targetProject = opts.projectSlug ?? (opts.layer !== "user" ? activeProjectSlugRef.current : undefined)
+      await api("/__api/revoke", {
+        method: "POST",
+        body: JSON.stringify({
+          skill,
+          ...(opts.layer ? { layer: opts.layer } : {}),
+          ...(targetProject ? { project: targetProject } : {}),
+          ...(opts.resetLocal ? { resetLocal: true } : {}),
+        }),
+      })
+      notify(opts.resetLocal ? `Reset local override for ${skill}` : `Revoked ${skill}`)
       await refreshCore()
     },
     [api, notify, refreshCore],
@@ -734,6 +796,8 @@ export function Shell({ bootstrap }: { readonly bootstrap: ShellBootstrap }) {
       document.title = p ? `${p.skill} · ${scopeName}` : `${parsedRoute.pageId} · babavoss`
     } else if (parsedRoute.kind === "skills") {
       document.title = `baba · ${scopeName}`
+    } else if (parsedRoute.kind === "workspace-place") {
+      document.title = `${parsedRoute.place} · ${scopeName}`
     } else if (parsedRoute.kind === "root") {
       document.title = `${parsedRoute.place} · babavoss`
     } else {
@@ -759,13 +823,13 @@ export function Shell({ bootstrap }: { readonly bootstrap: ShellBootstrap }) {
         label: "baba",
         tooltip: `${activeProject.name} · baba`,
         icon: <ProjectMonogram name={activeProject.name} />,
-        unopened: parsedRoute.kind !== "skills",
+        unopened: parsedRoute.kind !== "skills" && parsedRoute.kind !== "workspace-place",
         onSelect: () => navigate(skillsRoute),
         closeLabel: "Exit project",
         onClose: () => {
           selectProject(null)
           const cur = routeKind(routeRef.current)
-          if (cur.kind === "skills" || cur.kind === "page") {
+          if (cur.kind === "skills" || cur.kind === "page" || cur.kind === "workspace-place") {
             navigate("/")
           }
         },
@@ -864,7 +928,7 @@ export function Shell({ bootstrap }: { readonly bootstrap: ShellBootstrap }) {
   const activeRailId =
     parsedRoute.kind === "home" || parsedRoute.kind === "root"
       ? "root"
-      : parsedRoute.kind === "skills" && activeProject
+      : (parsedRoute.kind === "skills" || parsedRoute.kind === "workspace-place") && activeProject
         ? `workspace-skills:${activeProject.slug}`
         : parsedRoute.kind === "page"
           ? `page:${parsedRoute.pageId}`
@@ -886,6 +950,7 @@ export function Shell({ bootstrap }: { readonly bootstrap: ShellBootstrap }) {
       status,
       pendingPermissions,
       settings,
+      layeredSettings,
       resolvedDark,
       api,
       previewSettings,
@@ -917,6 +982,7 @@ export function Shell({ bootstrap }: { readonly bootstrap: ShellBootstrap }) {
       status,
       pendingPermissions,
       settings,
+      layeredSettings,
       resolvedDark,
       api,
       previewSettings,
@@ -981,7 +1047,16 @@ export function Shell({ bootstrap }: { readonly bootstrap: ShellBootstrap }) {
                       {a.skill} requested <code className="font-mono">{a.capability}</code>
                     </AlertTitle>
                     <AlertAction className="static flex shrink-0 gap-1">
-                      <Button size="sm" onClick={() => void permitSkill(a.skill)}>
+                      <Button
+                        size="sm"
+                        onClick={() => {
+                          const owner = a.projectDir ? projects.find((p) => p.path === a.projectDir) : undefined
+                          void permitSkill(a.skill, {
+                            layer: a.source === "global" ? "user" : "local",
+                            ...(owner ? { projectSlug: owner.slug } : {}),
+                          })
+                        }}
+                      >
                         Approve
                       </Button>
                       <Button
@@ -1011,17 +1086,27 @@ export function Shell({ bootstrap }: { readonly bootstrap: ShellBootstrap }) {
             <HomePage />
           </section>
 
-          {/* User-level shell places (/permissions, /audit, /settings) & project-scoped Skills baba (/w/<slug>/skills) */}
+          {/* User-level shell places (/permissions, /audit, /settings) & project-scoped places (/w/<slug>/{skills,permissions,audit,settings}) */}
           <section
-            aria-hidden={(parsedRoute.kind !== "root" && parsedRoute.kind !== "skills") || undefined}
-            inert={(parsedRoute.kind !== "root" && parsedRoute.kind !== "skills") || undefined}
+            aria-hidden={(parsedRoute.kind !== "root" && parsedRoute.kind !== "skills" && parsedRoute.kind !== "workspace-place") || undefined}
+            inert={(parsedRoute.kind !== "root" && parsedRoute.kind !== "skills" && parsedRoute.kind !== "workspace-place") || undefined}
             className={cn(
               "absolute inset-0 flex min-h-0 flex-col bg-background",
-              parsedRoute.kind === "root" || parsedRoute.kind === "skills" ? "visible z-10" : "pointer-events-none invisible z-0",
+              parsedRoute.kind === "root" || parsedRoute.kind === "skills" || parsedRoute.kind === "workspace-place"
+                ? "visible z-10"
+                : "pointer-events-none invisible z-0",
             )}
           >
             {parsedRoute.kind === "skills" ? (
               <SkillsMicroscope />
+            ) : parsedRoute.kind === "workspace-place" ? (
+              parsedRoute.place === "permissions" ? (
+                <PermissionsPage projectSlug={parsedRoute.projectSlug} />
+              ) : parsedRoute.place === "audit" ? (
+                <AuditPage projectSlug={parsedRoute.projectSlug} />
+              ) : (
+                <SettingsPage projectSlug={parsedRoute.projectSlug} />
+              )
             ) : parsedRoute.kind === "root" ? (
               parsedRoute.place === "permissions" ? (
                 <PermissionsPage />

@@ -75,13 +75,18 @@ describe("DaemonHostCapabilities", () => {
       }),
     ).rejects.toBeInstanceOf(CapabilityDeniedError)
 
-    // 2. Approve pinned grant
-    await perms.setGrant("notes", {
-      bundleSha256: "sha-v1",
-      grantedAt: "2026-12-17T20:00:00Z",
-      mode: "packed",
-      capabilities: skill.manifest.capabilities!,
-    })
+    // 2. Approve pinned grant in git-tracked project layer (.baba/permissions.json)
+    await perms.setLayerGrant(
+      "project",
+      "notes",
+      {
+        bundleSha256: "sha-v1",
+        grantedAt: "2026-12-17T20:00:00Z",
+        mode: "packed",
+        capabilities: skill.manifest.capabilities!,
+      },
+      workspace,
+    )
 
     // 3. Allowed write + read
     await caps.execute("host.fs.write", { path: "notes/hello.md", content: "hello surface" }, {

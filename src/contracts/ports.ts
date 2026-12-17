@@ -63,12 +63,20 @@ export interface PermissionStore {
   getGrant(skill: string): Promise<PermissionGrant | null>
   setGrant(skill: string, grant: PermissionGrant): Promise<void>
   revokeGrant(skill: string): Promise<void>
+  loadLayer?(layer: "user" | "project" | "local", projectDir?: string): Promise<PermissionStoreData>
+  setLayerGrant?(layer: "user" | "project" | "local", skill: string, grant: PermissionGrant, projectDir?: string): Promise<void>
+  deleteLayerGrant?(layer: "user" | "project" | "local", skill: string, projectDir?: string): Promise<void>
+  layerFiles?(projectDir?: string): { readonly user: string; readonly project?: string; readonly local?: string }
 }
 
 export interface SettingsStore {
   load(): Promise<ShellSettings>
   save(settings: ShellSettings): Promise<void>
   patch(patch: ShellSettingsPatch): Promise<ShellSettings>
+  loadLayer?(layer: "user" | "project" | "local", projectDir?: string): Promise<ShellSettingsPatch>
+  patchLayer?(layer: "user" | "project" | "local", patch: ShellSettingsPatch, projectDir?: string): Promise<ShellSettingsPatch>
+  resetLayer?(layer: "user" | "project" | "local", keys?: readonly string[], projectDir?: string): Promise<ShellSettingsPatch>
+  layerFiles?(projectDir?: string): { readonly user: string; readonly project?: string; readonly local?: string }
 }
 
 export interface SkillRegistry {

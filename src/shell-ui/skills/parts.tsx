@@ -14,6 +14,7 @@ export const ROOT_PLACES = [
 
 export function Places({ meta, note }: { readonly meta?: ReactNode; readonly note?: ReactNode }) {
   const { route, navigate, pendingPermissions } = useShell()
+  const userPending = pendingPermissions.filter((p) => p.source === "global").length
   const here =
     ROOT_PLACES.find((p) => (p.at === "/" ? route === "/" : route === p.at || route.startsWith(`${p.at}/`))) ??
     ROOT_PLACES[0]
@@ -24,12 +25,57 @@ export function Places({ meta, note }: { readonly meta?: ReactNode; readonly not
         label="Babavoss"
         options={ROOT_PLACES.map((p) => ({
           id: p.at,
-          label: p.at === "/permissions" && pendingPermissions.length > 0 ? `${p.title} (${pendingPermissions.length})` : p.title,
+          label: p.at === "/permissions" && userPending > 0 ? `${p.title} (${userPending})` : p.title,
         }))}
         value={here.at}
         set={(to) => to !== here.at && navigate(to)}
       />
       <Header.Title meta={meta} note={note}>
+        <span className="sr-only">{here.title}</span>
+      </Header.Title>
+    </>
+  )
+}
+
+export function ProjectPlaces({
+  projectSlug,
+  projectName,
+  meta,
+}: {
+  readonly projectSlug: string
+  readonly projectName: string
+  readonly meta?: ReactNode
+}) {
+  const { route, navigate, pendingPermissions, projects } = useShell()
+  const base = `/w/${encodeURIComponent(projectSlug)}`
+  const projectPath = projects.find((p) => p.slug === projectSlug)?.path
+  const projectPending = pendingPermissions.filter(
+    (p) => p.source !== "global" && (!projectPath || !p.projectDir || p.projectDir === projectPath),
+  ).length
+
+  const places = [
+    { at: `${base}/skills`, title: "baba" },
+    { at: `${base}/permissions`, title: "Permissions" },
+    { at: `${base}/audit`, title: "Audit" },
+    { at: `${base}/settings`, title: "Settings" },
+  ] as const
+
+  const here =
+    places.find((p) => route === p.at || route.startsWith(`${p.at}/`)) ?? places[0]
+
+  return (
+    <>
+      <Header.Crumb label="babavoss" onClick={() => navigate("/")} />
+      <Header.Segments
+        label={projectName}
+        options={places.map((p) => ({
+          id: p.at,
+          label: p.title === "Permissions" && projectPending > 0 ? `${p.title} (${projectPending})` : p.title,
+        }))}
+        value={here.at}
+        set={(to) => to !== here.at && navigate(to)}
+      />
+      <Header.Title meta={meta ?? projectName}>
         <span className="sr-only">{here.title}</span>
       </Header.Title>
     </>
