@@ -78,6 +78,7 @@ describe("src/client helper SDK", () => {
       home,
       port: 0,
       defaultProjectDir: project,
+      watchSkills: false,
       headlessRuntime: new WorkerHeadlessRuntime(),
     })
     daemons.push(daemon)
@@ -104,7 +105,7 @@ describe("src/client helper SDK", () => {
 
     const getToken = async () => {
       const res = await fetch(`http://127.0.0.1:${info.port}/`, {
-        headers: { host: `counter.main.localhost:${info.port}` },
+        headers: { host: `counter.p-cnt1.localhost:${info.port}` },
       })
 
       return res.headers.get("x-surface-launch-token")!
@@ -112,7 +113,7 @@ describe("src/client helper SDK", () => {
 
     const tok1 = await getToken()
     const tab1 = connectSurface({
-      url: `ws://127.0.0.1:${info.port}/__surface/rpc?token=${encodeURIComponent(tok1)}&skill=counter&session=main`,
+      url: `ws://127.0.0.1:${info.port}/__surface/rpc?token=${encodeURIComponent(tok1)}&skill=counter&pageId=p-cnt1`,
       role: "browser",
       surface: makeSurface(),
     })
@@ -121,7 +122,7 @@ describe("src/client helper SDK", () => {
 
     const tok2 = await getToken()
     const tab2 = connectSurface({
-      url: `ws://127.0.0.1:${info.port}/__surface/rpc?token=${encodeURIComponent(tok2)}&skill=counter&session=main`,
+      url: `ws://127.0.0.1:${info.port}/__surface/rpc?token=${encodeURIComponent(tok2)}&skill=counter&pageId=p-cnt1`,
       role: "browser",
       surface: makeSurface(),
     })

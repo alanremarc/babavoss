@@ -1,13 +1,13 @@
 // Append-only audit event schema and self-diagnostics report contracts
 
-import type { LeaseReason, LeaseState } from "./lease.ts"
 import type { CapabilityName } from "./manifest.ts"
+import type { PageState, PageTransitionReason } from "./page.ts"
 
 export type AuditActor = "agent" | "person" | "system"
 
 export interface AuditEventBase {
   readonly ts: string
-  readonly session: string
+  readonly pageId: string
   readonly skill: string
   readonly actor: AuditActor
 }
@@ -41,18 +41,18 @@ export interface AuditSyscallEvent extends AuditEventBase {
   readonly latencyMs: number
 }
 
-export interface AuditLeaseEvent extends AuditEventBase {
-  readonly kind: "lease"
-  readonly from: LeaseState
-  readonly to: LeaseState
-  readonly reason: LeaseReason
+export interface AuditPageEvent extends AuditEventBase {
+  readonly kind: "page"
+  readonly from: PageState
+  readonly to: PageState
+  readonly reason: PageTransitionReason
 }
 
 export type AuditEvent =
   | AuditViewEvent
   | AuditActEvent
   | AuditSyscallEvent
-  | AuditLeaseEvent
+  | AuditPageEvent
 
 export type DiagnosticKind =
   | "view_bloat"

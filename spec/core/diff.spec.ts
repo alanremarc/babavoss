@@ -41,24 +41,24 @@ describe("diff & concurrency guard", () => {
   it("returns full on first read, unchanged when identical, diff on mutation, and full on --full", () => {
     const cursors = new RouteCursorStore()
 
-    const first = cursors.read("s1", "notes", VIEW_A, 0)
+    const first = cursors.read("p-1", VIEW_A, 0)
     expect(first.kind).toBe("full")
 
-    const second = cursors.read("s1", "notes", VIEW_A, 0)
+    const second = cursors.read("p-1", VIEW_A, 0)
     expect(second.kind).toBe("unchanged")
-    expect(formatViewRead("notes", second)).toBe("notes / unchanged (gen 0)")
+    expect(formatViewRead("notes (p-1)", second)).toBe("notes (p-1) / unchanged (gen 0)")
 
-    const third = cursors.read("s1", "notes", VIEW_B, 1)
+    const third = cursors.read("p-1", VIEW_B, 1)
     expect(third.kind).toBe("diff")
-    const formatted = formatViewRead("notes", third, [
-      { kind: "opened_by_person", skill: "board", session: "s1", at: "2026-12-17T20:00:00Z" },
+    const formatted = formatViewRead("notes (p-1)", third, [
+      { kind: "opened_by_person", skill: "board", pageId: "p-2", at: "2026-12-17T20:00:00Z" },
     ])
-    expect(formatted).toContain("notice: opened by person: board")
+    expect(formatted).toContain("notice: opened by person: board (p-2)")
     expect(formatted).toContain("diff gen 0 -> 1")
     expect(formatted).toContain("~ count: 1 -> 2")
     expect(formatted).toContain("+ clear")
 
-    const forced = cursors.read("s1", "notes", VIEW_B, 1, true)
+    const forced = cursors.read("p-1", VIEW_B, 1, true)
     expect(forced.kind).toBe("full")
   })
 

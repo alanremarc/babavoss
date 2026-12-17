@@ -1,4 +1,4 @@
-// Integration specs for SurfaceDaemon HTTP routing, asset serving, and Worker headless execution
+// Integration specs for BabaShell Host Daemon: multi-route shell, *.localhost page origins, CSP, live reload, and headless worker sandbox
 
 import { afterEach, describe, expect, it } from "bun:test"
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises"
@@ -25,8 +25,8 @@ afterEach(async () => {
   }
 })
 
-describe("SurfaceDaemon", () => {
-  it("serves launcher, *.localhost assets with proper MIME/404/COOP-COEP, and executes headless worker sandbox", async () => {
+describe("BabaShell Host Daemon", () => {
+  it("serves multi-route shell, <skill>.<pageId>.localhost with CSP/COOP/COEP/WASM, headless sandbox, and live code reload preserving state", async () => {
     const home = await makeTempDir("surface-d-home-")
     const project = await makeTempDir("surface-d-proj-")
     const skillDir = join(project, "skills", "probe")
@@ -44,9 +44,7 @@ describe("SurfaceDaemon", () => {
       }),
       "utf8",
     )
-    await writeFile(
-      join(skillDir, "surface.ts"),
-      `let state = { count: 0 };
+    const makeSource = (versionLabel: string) => `let state = { count: 0 };
 const sandboxReport = {
   headless: Boolean(window.__SURFACE_HEADLESS),
   bunType: typeof Bun,
@@ -57,8 +55,8 @@ window.__surface = {
   view(route) {
     return {
       route,
-      title: "Probe",
-      facts: { count: state.count, sandbox: sandboxReport },
+      title: "Probe ${versionLabel}",
+      facts: { count: state.count, version: "${versionLabel}", sandbox: sandboxReport },
       handles: [{ name: "bump", description: "Increment count" }],
     };
   },
@@ -70,58 +68,61 @@ window.__surface = {
   dump() { return { count: state.count }; },
   load(snap) { if (snap && typeof snap.count === "number") state.count = snap.count; },
 };
-`,
-      "utf8",
-    )
+`
+    await writeFile(join(skillDir, "surface.ts"), makeSource("v1"), "utf8")
     await packSkill(skillDir)
-    // Add a fake wasm asset to dist to test application/wasm MIME type
     await writeFile(join(skillDir, "dist", "engine.wasm"), new Uint8Array([0x00, 0x61, 0x73, 0x6d]))
 
     const daemon = new SurfaceDaemon({
       home,
       port: 0,
       defaultProjectDir: project,
+      watchSkills: false,
       headlessRuntime: new WorkerHeadlessRuntime(),
     })
     daemons.push(daemon)
     const info = await daemon.start()
     expect(info.port).toBeGreaterThan(0)
 
-    // 1. Launcher HTML
-    const launcherRes = await fetch(`http://127.0.0.1:${info.port}/`, {
-      headers: { host: `localhost:${info.port}` },
-    })
-    expect(launcherRes.status).toBe(200)
-    const launcherHtml = await launcherRes.text()
-    expect(launcherHtml).toContain("probe")
-    expect(launcherHtml).toContain(`http://probe.main.localhost:${info.port}/`)
+    // 1. Multi-route BabaShell SPA served on localhost for /, /permissions, /audit, /pages/<id>
+    for (const route of ["/", "/skills", "/permissions", "/audit", "/pages/p-test"]) {
+      const shellRes = await fetch(`http://127.0.0.1:${info.port}${route}`, {
+        headers: { host: `localhost:${info.port}` },
+      })
+      expect(shellRes.status).toBe(200)
+      const html = await shellRes.text()
+      expect(html).toContain("BabaShell")
+      expect(html).toContain("__BABASHELL__")
+    }
 
-    // 2. Fallback /__open redirect
-    const redirectRes = await fetch(`http://127.0.0.1:${info.port}/__open/main/probe`, {
+    // 2. Fallback /__open/<pageId>/<skill> redirect
+    const redirectRes = await fetch(`http://127.0.0.1:${info.port}/__open/p-test/probe`, {
       redirect: "manual",
     })
     expect(redirectRes.status).toBe(302)
-    expect(redirectRes.headers.get("location")).toBe(`http://probe.main.localhost:${info.port}/`)
+    expect(redirectRes.headers.get("location")).toBe(`http://probe.p-test.localhost:${info.port}/`)
 
-    // 3. Skill subdomain asset serving + bootstrap injection + COOP/COEP + WASM MIME + real 404
+    // 3. Skill subdomain asset serving + bootstrap injection + frame-ancestors CSP + COOP/COEP + WASM MIME + real 404
     const indexRes = await fetch(`http://127.0.0.1:${info.port}/`, {
-      headers: { host: `probe.main.localhost:${info.port}` },
+      headers: { host: `probe.p-test.localhost:${info.port}` },
     })
     expect(indexRes.status).toBe(200)
+    expect(indexRes.headers.get("content-security-policy")).toContain(`frame-ancestors http://localhost:${info.port}`)
     expect(indexRes.headers.get("cross-origin-opener-policy")).toBe("same-origin")
     expect(indexRes.headers.get("cross-origin-embedder-policy")).toBe("require-corp")
     expect(indexRes.headers.get("x-surface-launch-token")).toBeTruthy()
     const indexHtml = await indexRes.text()
-    expect(indexHtml).toContain("__SURFACE_RPC_URL")
+    expect(indexHtml).toContain("__SURFACE_PAGE_ID")
+    expect(indexHtml).not.toContain("__BABASHELL__")
 
     const wasmRes = await fetch(`http://127.0.0.1:${info.port}/engine.wasm`, {
-      headers: { host: `probe.main.localhost:${info.port}` },
+      headers: { host: `probe.p-test.localhost:${info.port}` },
     })
     expect(wasmRes.status).toBe(200)
     expect(wasmRes.headers.get("content-type")).toBe("application/wasm")
 
     const missingRes = await fetch(`http://127.0.0.1:${info.port}/does-not-exist.js`, {
-      headers: { host: `probe.main.localhost:${info.port}` },
+      headers: { host: `probe.p-test.localhost:${info.port}` },
     })
     expect(missingRes.status).toBe(404)
 
@@ -129,15 +130,15 @@ window.__surface = {
     const unauth = await fetch(`http://127.0.0.1:${info.port}/__api/status`)
     expect(unauth.status).toBe(401)
 
-    // 5. Cold CLI view boots isolated Worker sandbox with zero Bun/process globals
-    const viewRes = await daemon.performView({
-      session: "main",
-      skill: "probe",
-      route: "/",
-      projectDir: project,
-    })
+    // 5. Open headless page by explicit pageId -> isolated Worker sandbox with zero Bun/process globals
+    const opened = await daemon.openPage({ skill: "probe", pageId: "p-h1", headless: true, projectDir: project })
+    expect(opened.pageId).toBe("p-h1")
+    expect(opened.runtime).toBe("headless")
+
+    const viewRes = await daemon.performView({ pageId: "p-h1", route: "/" })
     expect(viewRes.result.kind).toBe("full")
     if (viewRes.result.kind === "full") {
+      expect(viewRes.result.view.facts.version).toBe("v1")
       expect(viewRes.result.view.facts.sandbox).toEqual({
         headless: true,
         bunType: "undefined",
@@ -146,17 +147,88 @@ window.__surface = {
       })
     }
 
-    // 6. Act mutates state and checkpoints save.json
-    const actRes = await daemon.performAct({
-      session: "main",
-      skill: "probe",
-      handle: "bump",
-      gen: 0,
-      projectDir: project,
-    })
+    // 6. Mutate state (gen 0 -> 1)
+    const actRes = await daemon.performAct({ pageId: "p-h1", handle: "bump", gen: 0 })
     expect(actRes.ok).toBe(true)
     if (actRes.ok) {
       expect(actRes.gen).toBe(1)
     }
+
+    // 7. Edit skill source -> host live reload rebuilds bundle and preserves count=1 & gen=1!
+    await writeFile(join(skillDir, "surface.ts"), makeSource("v2"), "utf8")
+    const reloaded = await daemon.reloadPage({ pageId: "p-h1" })
+    expect(reloaded.ok).toBe(true)
+    expect(reloaded.gen).toBe(1)
+
+    const afterReload = await daemon.performView({ pageId: "p-h1", route: "/", full: true })
+    expect(afterReload.result.kind).toBe("full")
+    if (afterReload.result.kind === "full") {
+      expect(afterReload.result.view.facts.version).toBe("v2")
+      expect(afterReload.result.view.facts.count).toBe(1)
+      expect(afterReload.result.gen).toBe(1)
+    }
+  })
+
+  it("watches skill source files and auto-reloads live pages on code change preserving state", async () => {
+    const home = await makeTempDir("surface-w-home-")
+    const project = await makeTempDir("surface-w-proj-")
+    const skillDir = join(project, "skills", "live")
+    await mkdir(skillDir, { recursive: true })
+    await writeFile(
+      join(skillDir, "surface.json"),
+      JSON.stringify({
+        schemaVersion: 1,
+        name: "live",
+        version: "0.1.0",
+        description: "Live reload skill",
+        entry: "./surface.ts",
+        dist: "./dist",
+      }),
+      "utf8",
+    )
+    const makeSrc = (tag: string) => `let n = 0;
+window.__surface = {
+  view: (route) => ({ route, title: "Live ${tag}", facts: { tag: "${tag}", n }, handles: [{ name: "inc", description: "Inc" }] }),
+  act: (h) => { if (h !== "inc") return { ok: false, status: 422, reason: "no" }; n += 1; return { ok: true }; },
+  dump: () => ({ n }),
+  load: (s) => { if (s && typeof s.n === "number") n = s.n; },
+};
+`
+    await writeFile(join(skillDir, "surface.ts"), makeSrc("rev1"), "utf8")
+
+    const daemon = new SurfaceDaemon({
+      home,
+      port: 0,
+      defaultProjectDir: project,
+      watchSkills: true,
+      headlessRuntime: new WorkerHeadlessRuntime(),
+    })
+    daemons.push(daemon)
+    await daemon.start()
+
+    const opened = await daemon.openPage({ skill: "live", pageId: "p-watch", headless: true, projectDir: project })
+    expect(opened.runtime).toBe("headless")
+    const acted = await daemon.performAct({ pageId: "p-watch", handle: "inc", gen: 0 })
+    expect(acted.ok).toBe(true)
+
+    // Modify surface.ts on disk; SkillWatcher should rebuild & reload preserving n=1
+    await writeFile(join(skillDir, "surface.ts"), makeSrc("rev2"), "utf8")
+
+    const deadline = Date.now() + 5_000
+    let sawRev2 = false
+    let preservedN = -1
+
+    while (Date.now() < deadline) {
+      const res = await daemon.performView({ pageId: "p-watch", route: "/", full: true })
+      if (res.result.kind === "full" && res.result.view.facts.tag === "rev2") {
+        sawRev2 = true
+        preservedN = Number(res.result.view.facts.n)
+        break
+      }
+      await new Promise((r) => setTimeout(r, 40))
+    }
+
+    expect(sawRev2).toBe(true)
+    expect(preservedN).toBe(1)
   })
 })

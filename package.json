@@ -1,7 +1,7 @@
 {
   "name": "surface-os",
-  "version": "0.1.0",
-  "description": "Minimalist Browser-Runtime Skill OS: microkernel host daemon with sandboxed user-space skill VMs.",
+  "version": "0.2.0",
+  "description": "Minimalist Page-First Browser Runtime Skill OS (BabaShell): host daemon, multi-route viewer, live reload, permission gate, and audit.",
   "private": true,
   "type": "module",
   "os": ["darwin", "linux"],
@@ -9,12 +9,14 @@
     "bun": ">=1.4.0"
   },
   "bin": {
+    "baba": "./src/cli/surf.ts",
     "surf": "./src/cli/surf.ts"
   },
   "scripts": {
     "check": "tsc --noEmit",
     "test": "bun test",
     "spec": "bun test spec/",
+    "baba": "bun src/cli/surf.ts",
     "surf": "bun src/cli/surf.ts"
   },
   "devDependencies": {

@@ -284,7 +284,7 @@ export async function story(options: StoryOptions): Promise<StoryHarness> {
 
       async view(route = "/", opts?: { full?: boolean }) {
         const snapshot = await surface.view(route)
-        const read = cursors.read(name, skillName, snapshot, currentGen, opts?.full ?? false)
+        const read = cursors.read(`${name}:${skillName}`, snapshot, currentGen, opts?.full ?? false)
 
         return { gen: currentGen, snapshot, read }
       },
@@ -295,7 +295,7 @@ export async function story(options: StoryOptions): Promise<StoryHarness> {
 
           if (!check.ok) {
             const latestView = await surface.view(opts.route ?? "/")
-            const diff = cursors.diffAgainstCursor(name, skillName, latestView)
+            const diff = cursors.diffAgainstCursor(`${name}:${skillName}`, latestView)
 
             return {
               ok: false,

@@ -9,7 +9,7 @@ describe("analyzeAuditEvents", () => {
     const events: AuditEvent[] = [
       {
         ts: "2026-12-17T20:00:00Z",
-        session: "s1",
+        pageId: "p-1",
         skill: "board",
         actor: "agent",
         kind: "view",
@@ -21,7 +21,7 @@ describe("analyzeAuditEvents", () => {
       },
       {
         ts: "2026-12-17T20:00:01Z",
-        session: "s1",
+        pageId: "p-1",
         skill: "board",
         actor: "agent",
         kind: "act",
@@ -35,7 +35,7 @@ describe("analyzeAuditEvents", () => {
       },
       {
         ts: "2026-12-17T20:00:02Z",
-        session: "s1",
+        pageId: "p-1",
         skill: "board",
         actor: "agent",
         kind: "act",
@@ -49,7 +49,7 @@ describe("analyzeAuditEvents", () => {
       },
       {
         ts: "2026-12-17T20:00:03Z",
-        session: "s1",
+        pageId: "p-1",
         skill: "board",
         actor: "agent",
         kind: "act",
@@ -63,7 +63,7 @@ describe("analyzeAuditEvents", () => {
       },
       {
         ts: "2026-12-17T20:00:04Z",
-        session: "s1",
+        pageId: "p-1",
         skill: "board",
         actor: "agent",
         kind: "act",
@@ -76,7 +76,7 @@ describe("analyzeAuditEvents", () => {
       },
       {
         ts: "2026-12-17T20:00:05Z",
-        session: "s1",
+        pageId: "p-1",
         skill: "board",
         actor: "agent",
         kind: "act",
@@ -89,7 +89,7 @@ describe("analyzeAuditEvents", () => {
       },
       {
         ts: "2026-12-17T20:00:06Z",
-        session: "s1",
+        pageId: "p-1",
         skill: "board",
         actor: "agent",
         kind: "act",
@@ -102,7 +102,7 @@ describe("analyzeAuditEvents", () => {
       },
       {
         ts: "2026-12-17T20:00:07Z",
-        session: "s1",
+        pageId: "p-1",
         skill: "board",
         actor: "system",
         kind: "syscall",

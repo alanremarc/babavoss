@@ -35,13 +35,13 @@ describe("manifest and host routing", () => {
     }
   })
 
-  it("parses localhost launcher vs <skill>.<session>.localhost", () => {
-    expect(parseHostHeader("localhost:7777")).toEqual({ kind: "launcher" })
-    expect(parseHostHeader("127.0.0.1:7777")).toEqual({ kind: "launcher" })
-    expect(parseHostHeader("board.main.localhost:7777")).toEqual({
-      kind: "skill",
+  it("parses localhost shell vs <skill>.<pageId>.localhost", () => {
+    expect(parseHostHeader("localhost:7777")).toEqual({ kind: "shell" })
+    expect(parseHostHeader("127.0.0.1:7777")).toEqual({ kind: "shell" })
+    expect(parseHostHeader("board.p-a1b2.localhost:7777")).toEqual({
+      kind: "page",
       skill: "board",
-      session: "main",
+      pageId: "p-a1b2",
     })
     expect(parseHostHeader("a.b.c.localhost:7777")).toEqual({
       kind: "invalid",

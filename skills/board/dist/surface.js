@@ -28,7 +28,7 @@ var __chunks = (base, ids, nodes, entry) => {
   __chunkSeen ||= {};
   __preload(ids[entry], 1);
 };
-__chunks(import.meta.url,["vzt0gemh","pchk1vz2"],[["./surface.js"],["./chunk-index-pchk1vz2.js"]],0);
+__chunks(import.meta.url,["t6t6nj78","518t4bar"],[["./surface.js"],["./chunk-index-518t4bar.js"]],0);
 
 // skills/board/surface.ts
 var VALID_COLUMNS = new Set(["todo", "doing", "done"]);
@@ -212,7 +212,7 @@ function createBoardSurface() {
 if (typeof window !== "undefined") {
   window.__surface = createBoardSurface();
   if (!window.__SURFACE_HEADLESS) {
-    (__preload("pchk1vz2"), import("./chunk-index-pchk1vz2.js")).then(({ mountBoardUi }) => {
+    (__preload("518t4bar"), import("./chunk-index-518t4bar.js")).then(({ mountBoardUi }) => {
       mountBoardUi();
     });
   }

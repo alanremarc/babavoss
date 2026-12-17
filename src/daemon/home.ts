@@ -8,7 +8,7 @@ export interface SurfaceHomePaths {
   readonly root: string
   readonly daemonFile: string
   readonly permissionsFile: string
-  readonly sessionsDir: string
+  readonly savesDir: string
   readonly auditDir: string
   readonly globalSkillsDir: string
 }
@@ -21,7 +21,7 @@ export function resolveSurfaceHome(override?: string): SurfaceHomePaths {
     root,
     daemonFile: join(root, "daemon.json"),
     permissionsFile: join(root, "permissions.json"),
-    sessionsDir: join(root, "sessions"),
+    savesDir: join(root, "saves"),
     auditDir: join(root, "audit"),
     globalSkillsDir: join(root, "skills"),
   }

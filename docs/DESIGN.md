@@ -1,8 +1,10 @@
-# Surface OS — Architecture & Design
+# BabaShell (Surface OS) — Architecture & Design
 
-Surface OS is a minimalist **Browser-Runtime Skill OS**. It gives AI agents and humans a shared, stateful execution surface for every skill: a **microkernel host daemon** paired with **sandboxed user-space skill VMs** running as standard web applications.
+BabaShell is a minimalist **Page-First Browser-Runtime Skill OS**. It gives AI agents and humans a shared, stateful execution surface for every skill: a **single Host Daemon** (`127.0.0.1:7777`) serving a multi-route viewer shell, live-reloading skill bundles on source edits, enforcing human-only OS/network permission gating and audit logging, and routing agent CLI calls (`baba`) to concrete browser or headless **Pages** (`pageId`).
 
 Design leads code. Every module, wire message, and file layout must match the invariants and vocabulary in this document.
+
+> **Page-First Revision (v0.2):** Abstract `(session, skill)` slots are replaced by concrete **`pageId`** sessions (`http://<skill>.<pageId>.localhost:<port>/`). An agent obtains a `pageId` by attaching to an existing browser tab (`baba pages`), opening a new tab (`baba open <skill>`), or opening headless (`baba open <skill> --headless`). Opening a headless `pageId` in a browser promotes it seamlessly with state intact. Every non-quiet `gen++` auto-checkpoints to `saves/<pageId>.save.json`, and closed pages remain resumable by `pageId`.
 
 ---
 
@@ -10,16 +12,16 @@ Design leads code. Every module, wire message, and file layout must match the in
 
 Traditional agent tooling forces a false choice between brittle headless scripts (invisible to humans) and heavyweight framework-coupled UIs (privileged, hard to sandbox, locked to one frontend stack).
 
-Surface OS splits the system across a strict kernel/user-space boundary:
+BabaShell splits the system across a strict kernel/user-space boundary:
 
 | Plane | Component | Authority | Responsibility |
 | --- | --- | --- | --- |
-| **Kernel** | **Host Daemon** (`127.0.0.1:7777`, single resident Bun process) | Full host OS access (brokered via policy) | `*.localhost` routing, static/dev bundle serving, skill discovery, Single Active Leader Lease, write-through `save.json`, capability policy + hash pinning, Host Capability RPC, append-only audit log, CLI net-diff state, `HeadlessRuntime` lifecycle. |
-| **User Space** | **Skill VM** (Real Browser Tab or Headless Browser/Worker) | **Zero ambient authority** (browser sandbox) | Runs a skill's web bundle (`surface.ts` + optional `ui/`). Holds live domain state, computes `view(route)`, validates & executes `act(handle, payload)`, serializes `dump()` / hydrates `load(snapshot)`, calls `host.*` only through granted RPC. |
+| **Kernel** | **BabaShell Host** (`127.0.0.1:7777`, single resident Bun process) | Full host OS access (brokered via policy) | Multi-route Shell SPA (`/skills`, `/pages/<pageId>`, `/permissions`, `/audit`), `<skill>.<pageId>.localhost` routing with `frame-ancestors` CSP, `SkillWatcher` live code reload (`dump → rebuild → reload → load`), `PageRegistry` (`pageId`), auto-checkpoint `saves/<pageId>.save.json`, human-only capability gate + hash pinning, Host Capability RPC, append-only `audit/<pageId>.jsonl`, CLI net-diff state, `HeadlessRuntime` lifecycle. |
+| **User Space** | **Page VM** (Real Browser Tab/Frame or Headless Lightpanda/Worker) | **Zero ambient authority** (browser sandbox) | Runs a skill's web bundle (`surface.ts` + optional `ui/`). Holds live domain state, computes `view(route)`, validates & executes `act(handle, payload)`, serializes `dump()` / hydrates `load(snapshot)`, calls `host.*` only through granted RPC. |
 
 ### Pluggable `HeadlessRuntime` Port
 
-When no real browser tab is open for `(session, skill)`, the daemon runs the Skill VM behind a `HeadlessRuntime` port (`src/contracts/`):
+When a `pageId` runs headless (or when an agent reads a closed checkpointed `pageId`), the daemon runs the Page VM behind a `HeadlessRuntime` port (`src/contracts/`):
 
 1. **Lightpanda CDP adapter (default)**: runs the skill in [Lightpanda](https://lightpanda.io/) (Zig + V8 headless browser) over Chrome DevTools Protocol (`Runtime.evaluate`, page navigation, console/error forwarding). Fast startup, tiny memory footprint, real V8 + DOM semantics.
 2. **Isolated Worker/JS fallback adapter**: runs `surface.ts` inside an isolated Bun `Worker` (with browser globals stubbed and `window.__SURFACE_HEADLESS = true`, zero host/Bun globals exposed to skill code). Enables CI, zero-binary environments, and fast unit/story runs when Lightpanda is absent.
@@ -30,13 +32,13 @@ Both adapters satisfy the identical `HeadlessRuntime` contract and execute the s
 
 ## 2. Origin Isolation & URL Topology (`*.localhost:7777`)
 
-Surface OS uses RFC 6761 `*.localhost` loopback resolution (native in Chromium, Firefox, Safari, and Lightpanda with zero `/etc/hosts` or DNS configuration).
+BabaShell uses RFC 6761 `*.localhost` loopback resolution (native in Chromium, Firefox, Safari, and Lightpanda with zero `/etc/hosts` or DNS configuration).
 
 | URL | Served Content | Purpose |
 | --- | --- | --- |
-| `http://localhost:7777/` | **Launcher** (daemon-served minimal UI) | Lists all discovered skills (project + global) and active sessions. Enables **human-first opening**: a person opens any skill directly in a browser tab before the agent ever invokes it. |
-| `http://<skill>.<session>.localhost:7777/` | Skill's packed `dist/` (or dev `Bun.build` output) | Serves the skill web app at **root `/`**. Full browser origin isolation per `(session, skill)`. |
-| `ws://<skill>.<session>.localhost:7777/__surface/rpc?token=<launchToken>` | **Host Capability & Lease RPC** | Per-launch authenticated WebSocket carrying lease handshakes, daemon→VM `view`/`act`/`dump` calls, follower sync, and VM→daemon `host.*` capability syscalls. |
+| `http://localhost:7777/` (`/skills`, `/pages/<pageId>`, `/permissions`, `/audit`) | **BabaShell Viewer** (multi-route SPA) | Rail of open pages, discovered skills, and saved closed checkpoints; cross-origin framed stage for active pages; human-only permissions gate; live audit & diagnostics. |
+| `http://<skill>.<pageId>.localhost:7777/` | Skill's packed `dist/` (or live-rebuilt dev cache) | Serves the skill web app at **root `/`**. Full browser origin isolation per `pageId` with `Content-Security-Policy: frame-ancestors http://localhost:7777`. |
+| `ws://<skill>.<pageId>.localhost:7777/__surface/rpc?token=<launchToken>` | **Host Capability & Page RPC** | Per-launch authenticated WebSocket carrying page handshakes, daemon→VM `view`/`act`/`dump`/`reload` calls, follower sync, and VM→daemon `host.*` capability syscalls. |
 
 ### Why Subdomain Origins Matter
 

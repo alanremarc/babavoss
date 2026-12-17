@@ -1,4 +1,4 @@
-// Surface OS Host Daemon microkernel: HTTP/*.localhost router, WS RPC bridge, lease & checkpoint engine
+// BabaShell Host Daemon: pageId-first runtime, multi-route viewer shell, live reload, permission gate, and audit
 
 import { readFile, stat } from "node:fs/promises"
 import { extname, join, resolve } from "node:path"
@@ -8,17 +8,30 @@ import type {
   ActResult,
   ApiActRequest,
   ApiActResponse,
+  ApiAuditResponse,
   ApiBatchRequest,
   ApiBatchResponse,
   ApiBatchStepResult,
+  ApiClosePageRequest,
+  ApiClosePageResponse,
   ApiDiagnoseResponse,
-  ApiListResponse,
+  ApiOpenPageRequest,
+  ApiOpenPageResponse,
+  ApiPagesResponse,
+  ApiPageSummary,
+  ApiPermissionsResponse,
   ApiPermitRequest,
   ApiPermitResponse,
+  ApiReloadPageRequest,
+  ApiReloadPageResponse,
+  ApiRevokeRequest,
+  ApiRevokeResponse,
+  ApiSkillsResponse,
   ApiSkillSummary,
   ApiStatusResponse,
   ApiViewRequest,
   ApiViewResponse,
+  AuditEvent,
   AuditLog,
   CapabilityDeclarations,
   DaemonInfo,
@@ -26,11 +39,16 @@ import type {
   HeadlessInstance,
   HeadlessRuntime,
   HostCapabilities,
+  PageNotice,
+  PendingPermissionAlert,
   PermissionStore,
   RpcClientToDaemon,
   RpcDaemonToClient,
   SaveEnvelope,
   SaveStore,
+  ShellEvent,
+  ShellEventKind,
+  SkillGrantStatus,
   SkillRegistry,
   SurfaceErrorShape,
   ViewSnapshot,
@@ -39,18 +57,18 @@ import {
   analyzeAuditEvents,
   checkGen,
   isValidSlug,
-  LeaseManager,
+  PageRegistry,
   parseHostHeader,
   RouteCursorStore,
 } from "../core/index.ts"
 import { injectBootstrapIntoHtml } from "./bootstrap.ts"
 import { CapabilityDeniedError, DaemonHostCapabilities } from "./capabilities.ts"
-import { resolveDaemonPort, resolveSurfaceHome } from "./home.ts"
-import type { SurfaceHomePaths } from "./home.ts"
 import { CompositeHeadlessRuntime, LightpandaRuntime } from "./headless-lightpanda.ts"
 import { WorkerHeadlessRuntime } from "./headless-worker.ts"
-import { renderLauncherHtml } from "./launcher.ts"
-import { buildSkillBundleToDir, FileSkillRegistry } from "./registry.ts"
+import { resolveDaemonPort, resolveSurfaceHome } from "./home.ts"
+import type { SurfaceHomePaths } from "./home.ts"
+import { buildSkillBundleToDir, FileSkillRegistry, hashDirectory } from "./registry.ts"
+import { renderShellHtml } from "./shell.ts"
 import {
   FileAuditLog,
   FilePermissionStore,
@@ -58,8 +76,9 @@ import {
   removeDaemonInfo,
   writeDaemonInfo,
 } from "./stores.ts"
+import { SkillWatcher } from "./watcher.ts"
 
-const DAEMON_VERSION = "0.1.0"
+const DAEMON_VERSION = "0.2.0"
 
 const MIME_TYPES: Readonly<Record<string, string>> = {
   ".html": "text/html; charset=utf-8",
@@ -79,7 +98,7 @@ const MIME_TYPES: Readonly<Record<string, string>> = {
 
 interface LaunchTokenRecord {
   readonly token: string
-  readonly session: string
+  readonly pageId: string
   readonly skill: string
   readonly projectDir: string
   readonly headless: boolean
@@ -88,7 +107,7 @@ interface LaunchTokenRecord {
 
 interface WsSocketData {
   readonly clientId: string
-  readonly session: string
+  readonly pageId: string
   readonly skill: string
   readonly projectDir: string
   readonly launchToken: string
@@ -105,8 +124,8 @@ interface ConnectedClient {
   readonly pending: Map<string, { resolve: (v: unknown) => void; reject: (e: Error) => void }>
 }
 
-interface SlotRuntime {
-  readonly session: string
+interface PageRuntimeSlot {
+  readonly pageId: string
   readonly skill: string
   projectDir: string
   readonly clients: Map<string, ConnectedClient>
@@ -114,13 +133,14 @@ interface SlotRuntime {
   queue: Promise<void>
   loadedFromDisk: boolean
   waitingLeaderResolvers: Array<() => void>
+  reloading: boolean
 }
 
 export interface SurfaceDaemonOptions {
   readonly home?: string
   readonly port?: number
   readonly defaultProjectDir?: string
-  readonly defaultSession?: string
+  readonly watchSkills?: boolean
   readonly headlessRuntime?: HeadlessRuntime
   readonly saveStore?: SaveStore
   readonly permissionStore?: PermissionStore
@@ -140,13 +160,17 @@ function byteLength(value: unknown): number {
   return Buffer.byteLength(JSON.stringify(value), "utf8")
 }
 
+function generatePageId(): string {
+  return `p-${crypto.randomUUID().replace(/-/g, "").slice(0, 6)}`
+}
+
 export class SurfaceDaemon {
   readonly paths: SurfaceHomePaths
   readonly token: string
   private readonly requestedPort: number
   private readonly defaultProjectDir: string
-  private readonly defaultSession: string
-  private readonly leases = new LeaseManager()
+  private readonly watchEnabled: boolean
+  private readonly pages = new PageRegistry()
   private readonly cursors = new RouteCursorStore()
   private readonly saves: SaveStore
   private readonly permissions: PermissionStore
@@ -154,9 +178,13 @@ export class SurfaceDaemon {
   private readonly registry: SkillRegistry
   private readonly capabilities: HostCapabilities
   private readonly headless: HeadlessRuntime
+  private readonly watcher: SkillWatcher
   private readonly launchTokens = new Map<string, LaunchTokenRecord>()
-  private readonly slots = new Map<string, SlotRuntime>()
+  private readonly slots = new Map<string, PageRuntimeSlot>()
   private readonly devBuildCache = new Map<string, { sha: string; dir: string }>()
+  private readonly liveOverrides = new Map<string, { sha: string; dir: string }>()
+  private readonly sseListeners = new Set<(event: ShellEvent) => void>()
+  private readonly pendingPermissions: PendingPermissionAlert[] = []
   private server: Server<WsSocketData> | null = null
   private startedAt = 0
   private rpcSeq = 0
@@ -165,18 +193,25 @@ export class SurfaceDaemon {
     this.paths = resolveSurfaceHome(options.home)
     this.requestedPort = resolveDaemonPort(options.port)
     this.defaultProjectDir = resolve(options.defaultProjectDir ?? process.cwd())
-    this.defaultSession = options.defaultSession ?? "main"
+    this.watchEnabled = options.watchSkills ?? true
     this.token = crypto.randomUUID().replace(/-/g, "") + crypto.randomUUID().replace(/-/g, "")
 
     this.saves = options.saveStore ?? new FileSaveStore(this.paths)
     this.permissions = options.permissionStore ?? new FilePermissionStore(this.paths)
     this.audit = options.auditLog ?? new FileAuditLog(this.paths)
     this.registry = options.skillRegistry ?? new FileSkillRegistry(this.paths.globalSkillsDir)
-    this.capabilities = options.hostCapabilities ?? new DaemonHostCapabilities(this.permissions, this.audit)
+    this.capabilities = options.hostCapabilities ?? new DaemonHostCapabilities(
+      this.permissions,
+      this.audit,
+      (alert) => this.recordPermissionAlert(alert),
+    )
     this.headless = options.headlessRuntime ?? new CompositeHeadlessRuntime(
       new LightpandaRuntime(),
       new WorkerHeadlessRuntime(),
     )
+    this.watcher = new SkillWatcher((skillName) => {
+      void this.handleWatchedSkillChange(skillName)
+    })
   }
 
   get port(): number {
@@ -187,28 +222,67 @@ export class SurfaceDaemon {
     return `http://127.0.0.1:${this.port}`
   }
 
-  getLeaseOwner(session: string, skill: string): "idle" | "headless" | "browser" {
-    return this.leases.getSnapshot(session, skill).owner
+  getPageRuntime(pageId: string): "closed" | "headless" | "browser" {
+    return this.pages.get(pageId)?.runtime ?? "closed"
   }
 
-  private slotKey(session: string, skill: string): string {
-    return `${session}\0${skill}`
+  private emitShellEvent(type: ShellEventKind, payload?: unknown): void {
+    const event: ShellEvent = {
+      type,
+      at: new Date().toISOString(),
+      ...(payload !== undefined ? { payload } : {}),
+    }
+
+    for (const listener of this.sseListeners) {
+      try {
+        listener(event)
+      } catch {
+        // Ignore dead stream listeners
+      }
+    }
   }
 
-  private getOrCreateSlot(session: string, skill: string, projectDir: string): SlotRuntime {
-    const k = this.slotKey(session, skill)
-    const existing = this.slots.get(k)
+  private recordPermissionAlert(alert: PendingPermissionAlert): void {
+    const idx = this.pendingPermissions.findIndex(
+      (a) => a.skill === alert.skill && a.capability === alert.capability,
+    )
+
+    if (idx >= 0) {
+      this.pendingPermissions[idx] = alert
+    } else {
+      this.pendingPermissions.push(alert)
+    }
+    this.emitShellEvent("permission_denied", alert)
+  }
+
+  private clearPermissionAlerts(skill: string): void {
+    for (let i = this.pendingPermissions.length - 1; i >= 0; i -= 1) {
+      if (this.pendingPermissions[i]?.skill === skill) {
+        this.pendingPermissions.splice(i, 1)
+      }
+    }
+  }
+
+  private async appendAudit(event: AuditEvent): Promise<void> {
+    await this.audit.append(event)
+    this.emitShellEvent("audit_event", event)
+  }
+
+  private getOrCreateSlot(pageId: string, skill: string, projectDir: string): PageRuntimeSlot {
+    const existing = this.slots.get(pageId)
 
     if (existing) {
       if (projectDir) {
         existing.projectDir = projectDir
       }
+      this.pages.register(pageId, skill, existing.projectDir)
 
       return existing
     }
 
-    const slot: SlotRuntime = {
-      session,
+    this.pages.register(pageId, skill, projectDir)
+    const slot: PageRuntimeSlot = {
+      pageId,
       skill,
       projectDir,
       clients: new Map(),
@@ -216,13 +290,14 @@ export class SurfaceDaemon {
       queue: Promise.resolve(),
       loadedFromDisk: false,
       waitingLeaderResolvers: [],
+      reloading: false,
     }
-    this.slots.set(k, slot)
+    this.slots.set(pageId, slot)
 
     return slot
   }
 
-  private enqueue<T>(slot: SlotRuntime, task: () => Promise<T>): Promise<T> {
+  private enqueue<T>(slot: PageRuntimeSlot, task: () => Promise<T>): Promise<T> {
     const next = slot.queue.then(task, task)
     slot.queue = next.then(() => undefined, () => undefined)
 
@@ -235,11 +310,11 @@ export class SurfaceDaemon {
     return `${prefix}-${this.rpcSeq}`
   }
 
-  private mintLaunchToken(session: string, skill: string, projectDir: string, headless: boolean): string {
+  private mintLaunchToken(pageId: string, skill: string, projectDir: string, headless: boolean): string {
     const token = crypto.randomUUID().replace(/-/g, "")
     this.launchTokens.set(token, {
       token,
-      session,
+      pageId,
       skill,
       projectDir,
       headless,
@@ -285,35 +360,36 @@ export class SurfaceDaemon {
     })
   }
 
-  private getLeaderClient(slot: SlotRuntime): ConnectedClient | null {
-    const snap = this.leases.getSnapshot(slot.session, slot.skill)
+  private getLeaderClient(slot: PageRuntimeSlot): ConnectedClient | null {
+    const snap = this.pages.get(slot.pageId)
 
-    if (!snap.leaderClientId) {
+    if (!snap?.leaderClientId) {
       return null
     }
 
     return slot.clients.get(snap.leaderClientId) ?? null
   }
 
-  private async hydrateGenFromDisk(slot: SlotRuntime): Promise<SaveEnvelope | null> {
-    const saved = await this.saves.load(slot.session, slot.skill)
+  private async hydrateGenFromDisk(slot: PageRuntimeSlot): Promise<SaveEnvelope | null> {
+    const saved = await this.saves.load(slot.pageId)
 
     if (!slot.loadedFromDisk) {
       slot.loadedFromDisk = true
       if (saved) {
-        this.leases.setGen(slot.session, slot.skill, saved.gen)
+        this.pages.setGen(slot.pageId, saved.gen)
       }
     }
 
     return saved
   }
 
-  private async persistCheckpoint(slot: SlotRuntime, leader: ConnectedClient, gen: number): Promise<void> {
+  private async persistCheckpoint(slot: PageRuntimeSlot, leader: ConnectedClient, gen: number): Promise<void> {
     const state = await this.callClient<unknown>(leader, (id) => ({ type: "vm_dump", id }))
     const envelope: SaveEnvelope = {
       schemaVersion: 1,
+      pageId: slot.pageId,
       skill: slot.skill,
-      session: slot.session,
+      projectDir: slot.projectDir,
       gen,
       savedAt: new Date().toISOString(),
       state,
@@ -321,7 +397,32 @@ export class SurfaceDaemon {
     await this.saves.save(envelope)
   }
 
-  private async ensureLeader(slot: SlotRuntime, skill: DiscoveredSkill): Promise<ConnectedClient> {
+  private async resolveSkillForRuntime(projectDir: string, skillName: string): Promise<DiscoveredSkill | null> {
+    const discovered = await this.registry.find(projectDir, skillName)
+
+    if (!discovered) {
+      return null
+    }
+
+    if (this.watchEnabled) {
+      this.watcher.watchSkill(discovered)
+    }
+
+    const override = this.liveOverrides.get(discovered.dir)
+
+    if (override) {
+      return {
+        ...discovered,
+        distDir: override.dir,
+        mode: "dev",
+        bundleSha256: override.sha,
+      }
+    }
+
+    return discovered
+  }
+
+  private async ensureLeader(slot: PageRuntimeSlot, skill: DiscoveredSkill): Promise<ConnectedClient> {
     const existing = this.getLeaderClient(slot)
 
     if (existing) {
@@ -331,13 +432,13 @@ export class SurfaceDaemon {
     }
 
     const saved = await this.hydrateGenFromDisk(slot)
-    const launchToken = this.mintLaunchToken(slot.session, slot.skill, slot.projectDir, true)
-    const pageUrl = `http://${skill.name}.${slot.session}.localhost:${this.port}/`
-    const rpcUrl = `ws://127.0.0.1:${this.port}/__surface/rpc?token=${encodeURIComponent(launchToken)}&skill=${encodeURIComponent(skill.name)}&session=${encodeURIComponent(slot.session)}`
+    const launchToken = this.mintLaunchToken(slot.pageId, slot.skill, slot.projectDir, true)
+    const pageUrl = `http://${skill.name}.${slot.pageId}.localhost:${this.port}/`
+    const rpcUrl = `ws://127.0.0.1:${this.port}/__surface/rpc?token=${encodeURIComponent(launchToken)}&skill=${encodeURIComponent(skill.name)}&pageId=${encodeURIComponent(slot.pageId)}`
 
     const leaderConnected = new Promise<void>((resolve, reject) => {
       const timer = setTimeout(() => {
-        reject(new Error(`Timed out waiting for headless VM for ${skill.name} to connect`))
+        reject(new Error(`Timed out waiting for headless VM for ${skill.name} (${slot.pageId}) to connect`))
       }, 10_000)
 
       slot.waitingLeaderResolvers.push(() => {
@@ -346,12 +447,16 @@ export class SurfaceDaemon {
       })
     })
 
+    const serveDir = await this.resolveServeDir(skill)
+    const entryBundleCode = await readFile(join(serveDir, "surface.js"), "utf8").catch(() => undefined)
+
     const instance = await this.headless.launch({
-      session: slot.session,
+      pageId: slot.pageId,
       skill,
       pageUrl,
       rpcUrl,
       launchToken,
+      ...(entryBundleCode !== undefined ? { entryBundleCode } : {}),
     })
     slot.headlessInstance = instance
 
@@ -359,7 +464,7 @@ export class SurfaceDaemon {
     const leader = this.getLeaderClient(slot)
 
     if (!leader) {
-      throw new Error(`Headless VM for ${skill.name} connected without acquiring lease`)
+      throw new Error(`Headless VM for ${skill.name} (${slot.pageId}) connected without acquiring page`)
     }
 
     await leader.readyPromise
@@ -371,7 +476,7 @@ export class SurfaceDaemon {
     return leader
   }
 
-  private async pushViewToFollowers(slot: SlotRuntime, gen: number, view: ViewSnapshot, excludeClientId?: string): Promise<void> {
+  private async pushViewToFollowers(slot: PageRuntimeSlot, gen: number, view: ViewSnapshot, excludeClientId?: string): Promise<void> {
     for (const client of slot.clients.values()) {
       if (client.role === "browser" && client.clientId !== excludeClientId) {
         this.sendToClient(client, { type: "view_push", gen, view })
@@ -380,27 +485,27 @@ export class SurfaceDaemon {
   }
 
   private async handleWsHello(client: ConnectedClient, data: WsSocketData, steal: boolean): Promise<void> {
-    const slot = this.getOrCreateSlot(data.session, data.skill, data.projectDir)
+    const slot = this.getOrCreateSlot(data.pageId, data.skill, data.projectDir)
 
     if (client.role === "headless") {
-      // Headless connects during ensureLeader which already owns slot.queue
       const saved = await this.hydrateGenFromDisk(slot)
-      const currentSnap = this.leases.getSnapshot(slot.session, slot.skill)
+      const currentSnap = this.pages.get(slot.pageId)
 
-      if (currentSnap.state === "IDLE") {
-        const woke = this.leases.wakeHeadless(slot.session, slot.skill, client.clientId)
+      if (currentSnap && currentSnap.state === "CLOSED") {
+        const woke = this.pages.wakeHeadless(slot.pageId, client.clientId)
 
         if (woke.effect) {
-          await this.audit.append({
+          await this.appendAudit({
             ts: new Date().toISOString(),
-            session: slot.session,
+            pageId: slot.pageId,
             skill: slot.skill,
             actor: "system",
-            kind: "lease",
+            kind: "page",
             from: woke.effect.from,
             to: woke.effect.to,
             reason: woke.effect.reason,
           })
+          this.emitShellEvent("pages_changed", { pageId: slot.pageId })
         }
 
         this.sendToClient(client, {
@@ -417,7 +522,7 @@ export class SurfaceDaemon {
           resolve()
         }
       } else {
-        this.sendToClient(client, { type: "lease_demoted", reason: "browser holds lease" })
+        this.sendToClient(client, { type: "lease_demoted", reason: "browser holds page" })
       }
 
       return
@@ -425,24 +530,22 @@ export class SurfaceDaemon {
 
     await this.enqueue(slot, async () => {
       const saved = await this.hydrateGenFromDisk(slot)
-      const currentSnap = this.leases.getSnapshot(slot.session, slot.skill)
-
-      // Real browser connecting
+      const currentSnap = this.pages.get(slot.pageId)
       let latestSnapshot: SaveEnvelope | null = saved
 
-      if (currentSnap.state === "HEADLESS_LEADER") {
+      if (currentSnap && currentSnap.state === "HEADLESS") {
         const headlessClient = this.getLeaderClient(slot)
 
         if (headlessClient) {
           try {
             await headlessClient.readyPromise
             await this.persistCheckpoint(slot, headlessClient, currentSnap.gen)
-            latestSnapshot = await this.saves.load(slot.session, slot.skill)
+            latestSnapshot = await this.saves.load(slot.pageId)
           } catch {
             // Fall back to last write-through save.json
           }
           try {
-            headlessClient.ws.close(1000, "handoff to browser")
+            headlessClient.ws.close(1000, "promoted to browser")
           } catch {
             // Ignore close errors
           }
@@ -454,33 +557,36 @@ export class SurfaceDaemon {
           slot.headlessInstance = null
           await toStop.stop().catch(() => {})
         }
-      } else if (currentSnap.state === "BROWSER_LEADER" && steal) {
+      } else if (currentSnap && currentSnap.state === "BROWSER" && steal) {
         const priorLeader = this.getLeaderClient(slot)
 
         if (priorLeader && priorLeader.clientId !== client.clientId) {
           try {
             await this.persistCheckpoint(slot, priorLeader, currentSnap.gen)
-            latestSnapshot = await this.saves.load(slot.session, slot.skill)
+            latestSnapshot = await this.saves.load(slot.pageId)
           } catch {
-            // Use last write-through save.json
+            // Use last write-through save
           }
-          this.sendToClient(priorLeader, { type: "lease_demoted", reason: "lease stolen by another tab" })
+          this.sendToClient(priorLeader, { type: "lease_demoted", reason: "taken over by another tab" })
         }
       }
 
-      const connected = this.leases.connectBrowser(slot.session, slot.skill, client.clientId, steal)
+      const isReloadReconnect = slot.reloading
+      slot.reloading = false
+      const connected = this.pages.connectBrowser(slot.pageId, client.clientId, steal, !isReloadReconnect)
 
       if (connected.effect) {
-        await this.audit.append({
+        await this.appendAudit({
           ts: new Date().toISOString(),
-          session: slot.session,
+          pageId: slot.pageId,
           skill: slot.skill,
           actor: "person",
-          kind: "lease",
+          kind: "page",
           from: connected.effect.from,
           to: connected.effect.to,
           reason: connected.effect.reason,
         })
+        this.emitShellEvent("pages_changed", { pageId: slot.pageId })
       }
 
       this.sendToClient(client, {
@@ -508,7 +614,7 @@ export class SurfaceDaemon {
   }
 
   private async handleWsDisconnect(client: ConnectedClient, data: WsSocketData): Promise<void> {
-    const slot = this.slots.get(this.slotKey(data.session, data.skill))
+    const slot = this.slots.get(data.pageId)
 
     if (!slot) {
       return
@@ -521,25 +627,31 @@ export class SurfaceDaemon {
     slot.clients.delete(client.clientId)
 
     await this.enqueue(slot, async () => {
-      const disconnected = this.leases.disconnectClient(slot.session, slot.skill, client.clientId)
+      const disconnected = this.pages.disconnectClient(
+        slot.pageId,
+        client.clientId,
+        slot.reloading ? "reload" : "tab_close",
+        !slot.reloading,
+      )
 
       if (disconnected.effect) {
-        await this.audit.append({
+        await this.appendAudit({
           ts: new Date().toISOString(),
-          session: slot.session,
+          pageId: slot.pageId,
           skill: slot.skill,
           actor: client.role === "browser" ? "person" : "system",
-          kind: "lease",
+          kind: "page",
           from: disconnected.effect.from,
           to: disconnected.effect.to,
           reason: disconnected.effect.reason,
         })
+        this.emitShellEvent("pages_changed", { pageId: slot.pageId })
 
-        if (disconnected.effect.promoteClientId) {
+        if (disconnected.effect.promoteClientId && disconnected.snapshot) {
           const promoted = slot.clients.get(disconnected.effect.promoteClientId)
 
           if (promoted) {
-            const saved = await this.saves.load(slot.session, slot.skill)
+            const saved = await this.saves.load(slot.pageId)
             this.sendToClient(promoted, {
               type: "lease_promoted",
               gen: disconnected.snapshot.gen,
@@ -551,13 +663,17 @@ export class SurfaceDaemon {
       }
 
       if (slot.clients.size === 0) {
-        await this.capabilities.closeWatches?.(slot.session, slot.skill)
+        await this.capabilities.closeWatches?.(slot.pageId)
       }
     })
   }
 
-  private async handleSyscall(client: ConnectedClient, data: WsSocketData, msg: Extract<RpcClientToDaemon, { type: "syscall" }>): Promise<void> {
-    const skill = await this.registry.find(data.projectDir, data.skill)
+  private async handleSyscall(
+    client: ConnectedClient,
+    data: WsSocketData,
+    msg: Extract<RpcClientToDaemon, { type: "syscall" }>,
+  ): Promise<void> {
+    const skill = await this.resolveSkillForRuntime(data.projectDir, data.skill)
 
     if (!skill) {
       this.sendToClient(client, {
@@ -572,7 +688,7 @@ export class SurfaceDaemon {
 
     try {
       const result = await this.capabilities.execute(msg.method, msg.params, {
-        session: data.session,
+        pageId: data.pageId,
         skill,
         workspaceRoot: data.projectDir,
         emitWatchEvent: (event) => {
@@ -593,7 +709,7 @@ export class SurfaceDaemon {
     data: WsSocketData,
     msg: Extract<RpcClientToDaemon, { type: "person_act" }>,
   ): Promise<void> {
-    const slot = this.getOrCreateSlot(data.session, data.skill, data.projectDir)
+    const slot = this.getOrCreateSlot(data.pageId, data.skill, data.projectDir)
 
     await this.enqueue(slot, async () => {
       const start = performance.now()
@@ -602,14 +718,14 @@ export class SurfaceDaemon {
       if (!leader) {
         this.sendToClient(client, {
           type: "error",
-          error: { code: ERROR_CODES.E_LEASE_LOST, message: "no active leader for skill" },
+          error: { code: ERROR_CODES.E_LEASE_LOST, message: "no active leader for page" },
         })
 
         return
       }
 
       await leader.readyPromise
-      const genBefore = this.leases.getSnapshot(slot.session, slot.skill).gen
+      const genBefore = this.pages.get(slot.pageId)?.gen ?? 0
       const result = await this.callClient<ActResult>(leader, (id) => ({
         type: "vm_act",
         id,
@@ -618,9 +734,9 @@ export class SurfaceDaemon {
       }))
 
       if (!result.ok) {
-        await this.audit.append({
+        await this.appendAudit({
           ts: new Date().toISOString(),
-          session: slot.session,
+          pageId: slot.pageId,
           skill: slot.skill,
           actor: "person",
           kind: "act",
@@ -643,18 +759,20 @@ export class SurfaceDaemon {
       }
 
       const quiet = result.quiet ?? false
-      const genAfter = quiet ? genBefore : this.leases.advanceGen(slot.session, slot.skill)
+      const genAfter = quiet ? genBefore : this.pages.advanceGen(slot.pageId)
 
       if (!quiet) {
         await this.persistCheckpoint(slot, leader, genAfter)
+        this.emitShellEvent("pages_changed", { pageId: slot.pageId })
       }
 
       const route = result.route ?? msg.route ?? "/"
+      this.pages.setRoute(slot.pageId, route)
       const view = await this.callClient<ViewSnapshot>(leader, (id) => ({ type: "vm_view", id, route }))
 
-      await this.audit.append({
+      await this.appendAudit({
         ts: new Date().toISOString(),
-        session: slot.session,
+        pageId: slot.pageId,
         skill: slot.skill,
         actor: "person",
         kind: "act",
@@ -683,7 +801,7 @@ export class SurfaceDaemon {
     data: WsSocketData,
     msg: Extract<RpcClientToDaemon, { type: "person_view" }>,
   ): Promise<void> {
-    const slot = this.getOrCreateSlot(data.session, data.skill, data.projectDir)
+    const slot = this.getOrCreateSlot(data.pageId, data.skill, data.projectDir)
 
     await this.enqueue(slot, async () => {
       const leader = this.getLeaderClient(slot)
@@ -692,47 +810,290 @@ export class SurfaceDaemon {
         return
       }
       await leader.readyPromise
-      const gen = this.leases.getSnapshot(slot.session, slot.skill).gen
+      const gen = this.pages.get(slot.pageId)?.gen ?? 0
+      this.pages.setRoute(slot.pageId, msg.route)
       const view = await this.callClient<ViewSnapshot>(leader, (id) => ({ type: "vm_view", id, route: msg.route }))
       this.sendToClient(client, { type: "person_view_result", id: msg.id, gen, view })
     })
   }
 
   private async handleStateFlush(data: WsSocketData, state: unknown): Promise<void> {
-    const snap = this.leases.getSnapshot(data.session, data.skill)
+    const snap = this.pages.get(data.pageId)
     await this.saves.save({
       schemaVersion: 1,
+      pageId: data.pageId,
       skill: data.skill,
-      session: data.session,
-      gen: snap.gen,
+      projectDir: data.projectDir,
+      gen: snap?.gen ?? 0,
       savedAt: new Date().toISOString(),
       state,
     })
   }
 
-  async performView(req: ApiViewRequest): Promise<ApiViewResponse> {
+  private async resolvePageSlot(pageId: string): Promise<{ slot: PageRuntimeSlot; skill: DiscoveredSkill }> {
+    const existing = this.slots.get(pageId)
+
+    if (existing) {
+      const skill = await this.resolveSkillForRuntime(existing.projectDir, existing.skill)
+
+      if (!skill) {
+        throw new Error(`Skill "${existing.skill}" for page "${pageId}" not found`)
+      }
+
+      return { slot: existing, skill }
+    }
+
+    const saved = await this.saves.load(pageId)
+
+    if (!saved) {
+      throw new Error(`Page "${pageId}" not found (run "baba pages" or "baba open <skill>")`)
+    }
+
+    const skill = await this.resolveSkillForRuntime(saved.projectDir || this.defaultProjectDir, saved.skill)
+
+    if (!skill) {
+      throw new Error(`Skill "${saved.skill}" for saved page "${pageId}" not found`)
+    }
+
+    const slot = this.getOrCreateSlot(pageId, saved.skill, saved.projectDir || this.defaultProjectDir)
+    this.pages.setGen(pageId, saved.gen)
+    slot.loadedFromDisk = true
+
+    return { slot, skill }
+  }
+
+  async openPage(req: ApiOpenPageRequest): Promise<ApiOpenPageResponse> {
     const projectDir = resolve(req.projectDir ?? this.defaultProjectDir)
-    const skill = await this.registry.find(projectDir, req.skill)
+    const skill = await this.resolveSkillForRuntime(projectDir, req.skill)
 
     if (!skill) {
       throw new Error(`Skill "${req.skill}" not found in ${projectDir}`)
     }
 
-    const slot = this.getOrCreateSlot(req.session, req.skill, projectDir)
+    const pageId = req.pageId ?? generatePageId()
+
+    if (!isValidSlug(pageId)) {
+      throw new Error(`Invalid pageId "${pageId}"`)
+    }
+
+    const saved = await this.saves.load(pageId)
+    const resumed = saved !== null
+    const slot = this.getOrCreateSlot(pageId, skill.name, projectDir)
+
+    if (saved) {
+      this.pages.setGen(pageId, saved.gen)
+      slot.loadedFromDisk = true
+    }
+
+    if (req.headless) {
+      await this.enqueue(slot, async () => {
+        await this.ensureLeader(slot, skill)
+      })
+    }
+
+    const snap = this.pages.get(pageId)!
+    this.emitShellEvent("pages_changed", { pageId })
+
+    return {
+      pageId,
+      skill: skill.name,
+      runtime: snap.runtime,
+      gen: snap.gen,
+      url: `http://${skill.name}.${pageId}.localhost:${this.port}/`,
+      shellUrl: `http://localhost:${this.port}/pages/${encodeURIComponent(pageId)}`,
+      resumed,
+    }
+  }
+
+  async closePage(req: ApiClosePageRequest): Promise<ApiClosePageResponse> {
+    const slot = this.slots.get(req.pageId)
+    const snap = this.pages.get(req.pageId)
+
+    if (!slot || !snap) {
+      const saved = await this.saves.load(req.pageId)
+
+      if (!saved) {
+        throw new Error(`Page "${req.pageId}" not found`)
+      }
+
+      return { ok: true, pageId: req.pageId, gen: saved.gen, saved: true }
+    }
+
+    return this.enqueue(slot, async () => {
+      const currentGen = this.pages.get(req.pageId)?.gen ?? 0
+      const leader = this.getLeaderClient(slot)
+      let saved = false
+
+      if (leader) {
+        try {
+          await this.persistCheckpoint(slot, leader, currentGen)
+          saved = true
+        } catch {
+          // Best-effort checkpoint; write-through already persisted on last gen++
+        }
+      }
+
+      if (slot.headlessInstance) {
+        const toStop = slot.headlessInstance
+        slot.headlessInstance = null
+        await toStop.stop().catch(() => {})
+      }
+
+      for (const client of slot.clients.values()) {
+        try {
+          client.ws.close(1000, "page closed")
+        } catch {
+          // Ignore
+        }
+      }
+      slot.clients.clear()
+      await this.capabilities.closeWatches?.(req.pageId)
+
+      const closed = this.pages.closePage(req.pageId, "close")
+
+      if (closed.effect) {
+        await this.appendAudit({
+          ts: new Date().toISOString(),
+          pageId: req.pageId,
+          skill: slot.skill,
+          actor: "system",
+          kind: "page",
+          from: closed.effect.from,
+          to: closed.effect.to,
+          reason: "close",
+        })
+      }
+
+      this.emitShellEvent("pages_changed", { pageId: req.pageId })
+
+      return {
+        ok: true,
+        pageId: req.pageId,
+        gen: currentGen,
+        saved: saved || (await this.saves.load(req.pageId)) !== null,
+      }
+    })
+  }
+
+  private async rebuildSkillLive(skill: DiscoveredSkill): Promise<{ dir: string; sha: string }> {
+    const outDir = join(this.paths.root, ".live-cache", skill.name)
+    await buildSkillBundleToDir(skill.dir, outDir)
+    const sha = `dev:${await hashDirectory(outDir)}`
+    this.liveOverrides.set(skill.dir, { dir: outDir, sha })
+    this.devBuildCache.set(skill.dir, { dir: outDir, sha })
+
+    return { dir: outDir, sha }
+  }
+
+  async reloadPage(req: ApiReloadPageRequest): Promise<ApiReloadPageResponse> {
+    const { slot, skill } = await this.resolvePageSlot(req.pageId)
+
+    return this.enqueue(slot, async () => {
+      const rebuilt = await this.rebuildSkillLive(skill)
+      const currentSnap = this.pages.get(slot.pageId)
+      const gen = currentSnap?.gen ?? 0
+      const leader = this.getLeaderClient(slot)
+
+      if (leader) {
+        try {
+          await leader.readyPromise
+          await this.persistCheckpoint(slot, leader, gen)
+        } catch {
+          // Use latest write-through save
+        }
+      }
+
+      if (currentSnap?.state === "HEADLESS") {
+        if (slot.headlessInstance) {
+          const toStop = slot.headlessInstance
+          slot.headlessInstance = null
+          await toStop.stop().catch(() => {})
+        }
+        for (const client of slot.clients.values()) {
+          try {
+            client.ws.close(1000, "live reload")
+          } catch {
+            // Ignore
+          }
+        }
+        slot.clients.clear()
+        this.pages.closePage(slot.pageId, "reload")
+        const updatedSkill = await this.resolveSkillForRuntime(slot.projectDir, slot.skill)
+
+        if (updatedSkill) {
+          await this.ensureLeader(slot, updatedSkill)
+        }
+      } else if (currentSnap?.state === "BROWSER") {
+        slot.reloading = true
+        for (const client of slot.clients.values()) {
+          this.sendToClient(client, { type: "reload", bundleSha256: rebuilt.sha, gen })
+        }
+      }
+
+      this.pages.noteReload(slot.pageId)
+      await this.appendAudit({
+        ts: new Date().toISOString(),
+        pageId: slot.pageId,
+        skill: slot.skill,
+        actor: "system",
+        kind: "page",
+        from: currentSnap?.state ?? "CLOSED",
+        to: currentSnap?.state ?? "CLOSED",
+        reason: "reload",
+      })
+      this.emitShellEvent("page_reloaded", {
+        pageId: slot.pageId,
+        skill: slot.skill,
+        gen,
+        bundleSha256: rebuilt.sha,
+      })
+
+      return {
+        ok: true,
+        pageId: slot.pageId,
+        skill: slot.skill,
+        gen,
+        bundleSha256: rebuilt.sha,
+      }
+    })
+  }
+
+  private async handleWatchedSkillChange(skillName: string): Promise<void> {
+    const active = this.pages.findBySkill(skillName, false)
+
+    if (active.length === 0) {
+      const skill = await this.registry.find(this.defaultProjectDir, skillName)
+
+      if (skill) {
+        await this.rebuildSkillLive(skill).catch(() => {})
+        this.emitShellEvent("skills_changed", { skill: skillName })
+      }
+
+      return
+    }
+
+    for (const page of active) {
+      await this.reloadPage({ pageId: page.pageId }).catch(() => {})
+    }
+  }
+
+  async performView(req: ApiViewRequest): Promise<ApiViewResponse> {
+    const { slot, skill } = await this.resolvePageSlot(req.pageId)
 
     return this.enqueue(slot, async () => {
       const start = performance.now()
       const leader = await this.ensureLeader(slot, skill)
       const route = req.route || "/"
       const snapshot = await this.callClient<ViewSnapshot>(leader, (id) => ({ type: "vm_view", id, route }))
-      const gen = this.leases.getSnapshot(req.session, req.skill).gen
-      const read = this.cursors.read(req.session, req.skill, snapshot, gen, req.full ?? false)
-      const notices = this.leases.drainNotices(req.session)
+      const gen = this.pages.get(slot.pageId)?.gen ?? 0
+      this.pages.setRoute(slot.pageId, snapshot.route)
+      const read = this.cursors.read(slot.pageId, snapshot, gen, req.full ?? false)
+      const notices = this.pages.drainNotices()
 
-      await this.audit.append({
+      await this.appendAudit({
         ts: new Date().toISOString(),
-        session: req.session,
-        skill: req.skill,
+        pageId: slot.pageId,
+        skill: slot.skill,
         actor: "agent",
         kind: "view",
         route: snapshot.route,
@@ -743,8 +1104,8 @@ export class SurfaceDaemon {
       })
 
       return {
-        session: req.session,
-        skill: req.skill,
+        pageId: slot.pageId,
+        skill: slot.skill,
         notices,
         result: read,
       }
@@ -752,31 +1113,24 @@ export class SurfaceDaemon {
   }
 
   async performAct(req: ApiActRequest): Promise<ApiActResponse> {
-    const projectDir = resolve(req.projectDir ?? this.defaultProjectDir)
-    const skill = await this.registry.find(projectDir, req.skill)
-
-    if (!skill) {
-      throw new Error(`Skill "${req.skill}" not found in ${projectDir}`)
-    }
-
-    const slot = this.getOrCreateSlot(req.session, req.skill, projectDir)
+    const { slot, skill } = await this.resolvePageSlot(req.pageId)
 
     return this.enqueue(slot, async () => {
       const start = performance.now()
       const leader = await this.ensureLeader(slot, skill)
-      const currentGen = this.leases.getSnapshot(req.session, req.skill).gen
+      const currentGen = this.pages.get(slot.pageId)?.gen ?? 0
       const genCheck = checkGen(req.gen, currentGen)
-      const notices = this.leases.drainNotices(req.session)
+      const notices = this.pages.drainNotices()
 
       if (!genCheck.ok) {
         const route = req.route ?? "/"
         const latestView = await this.callClient<ViewSnapshot>(leader, (id) => ({ type: "vm_view", id, route }))
-        const diff = this.cursors.diffAgainstCursor(req.session, req.skill, latestView)
+        const diff = this.cursors.diffAgainstCursor(slot.pageId, latestView)
 
-        await this.audit.append({
+        await this.appendAudit({
           ts: new Date().toISOString(),
-          session: req.session,
-          skill: req.skill,
+          pageId: slot.pageId,
+          skill: slot.skill,
           actor: "agent",
           kind: "act",
           handle: req.handle,
@@ -790,8 +1144,8 @@ export class SurfaceDaemon {
         return {
           ok: false,
           status: 409,
-          session: req.session,
-          skill: req.skill,
+          pageId: slot.pageId,
+          skill: slot.skill,
           expectedGen: genCheck.expectedGen,
           currentGen: genCheck.currentGen,
           ...(diff ? { diff } : {}),
@@ -808,10 +1162,10 @@ export class SurfaceDaemon {
       }))
 
       if (!result.ok) {
-        await this.audit.append({
+        await this.appendAudit({
           ts: new Date().toISOString(),
-          session: req.session,
-          skill: req.skill,
+          pageId: slot.pageId,
+          skill: slot.skill,
           actor: "agent",
           kind: "act",
           handle: req.handle,
@@ -826,8 +1180,8 @@ export class SurfaceDaemon {
         return {
           ok: false,
           status: 422,
-          session: req.session,
-          skill: req.skill,
+          pageId: slot.pageId,
+          skill: slot.skill,
           gen: currentGen,
           reason: result.reason,
           notices,
@@ -835,24 +1189,26 @@ export class SurfaceDaemon {
       }
 
       const quiet = result.quiet ?? false
-      const genAfter = quiet ? currentGen : this.leases.advanceGen(req.session, req.skill)
+      const genAfter = quiet ? currentGen : this.pages.advanceGen(slot.pageId)
 
       if (!quiet) {
         await this.persistCheckpoint(slot, leader, genAfter)
+        this.emitShellEvent("pages_changed", { pageId: slot.pageId })
       }
 
       const targetRoute = result.route ?? req.route ?? "/"
+      this.pages.setRoute(slot.pageId, targetRoute)
       const updatedView = await this.callClient<ViewSnapshot>(leader, (id) => ({
         type: "vm_view",
         id,
         route: targetRoute,
       }))
-      const read = this.cursors.read(req.session, req.skill, updatedView, genAfter, false)
+      const read = this.cursors.read(slot.pageId, updatedView, genAfter, false)
 
-      await this.audit.append({
+      await this.appendAudit({
         ts: new Date().toISOString(),
-        session: req.session,
-        skill: req.skill,
+        pageId: slot.pageId,
+        skill: slot.skill,
         actor: "agent",
         kind: "act",
         handle: req.handle,
@@ -868,8 +1224,8 @@ export class SurfaceDaemon {
       return {
         ok: true,
         status: 200,
-        session: req.session,
-        skill: req.skill,
+        pageId: slot.pageId,
+        skill: slot.skill,
         gen: genAfter,
         quiet,
         ...(result.route ? { route: result.route } : {}),
@@ -882,11 +1238,11 @@ export class SurfaceDaemon {
 
   async performBatch(req: ApiBatchRequest): Promise<ApiBatchResponse> {
     const results: ApiBatchStepResult[] = []
-    const allNotices: Array<ApiViewResponse["notices"][number]> = []
-    const expectedGenBySkill = new Map<string, number>()
+    const allNotices: PageNotice[] = []
+    const expectedGenByPage = new Map<string, number>()
 
     if (req.startGen !== undefined && req.steps.length > 0 && req.steps[0]) {
-      expectedGenBySkill.set(req.steps[0].skill, req.startGen)
+      expectedGenByPage.set(req.steps[0].pageId, req.startGen)
     }
 
     let ok = true
@@ -897,14 +1253,12 @@ export class SurfaceDaemon {
       try {
         if (step.kind === "view") {
           const res = await this.performView({
-            session: req.session,
-            skill: step.skill,
+            pageId: step.pageId,
             route: step.route,
             full: step.full,
-            ...(req.projectDir ? { projectDir: req.projectDir } : {}),
           })
           allNotices.push(...res.notices)
-          expectedGenBySkill.set(step.skill, res.result.gen)
+          expectedGenByPage.set(step.pageId, res.result.gen)
           results.push({
             index: i,
             step,
@@ -914,29 +1268,27 @@ export class SurfaceDaemon {
             view: res.result,
           })
         } else {
-          let expectedGen = expectedGenBySkill.get(step.skill)
+          let expectedGen = expectedGenByPage.get(step.pageId)
 
           if (expectedGen === undefined) {
             if (req.startGen !== undefined) {
               expectedGen = req.startGen
             } else {
-              expectedGen = this.leases.getSnapshot(req.session, step.skill).gen
+              expectedGen = this.pages.get(step.pageId)?.gen ?? (await this.saves.load(step.pageId))?.gen ?? 0
             }
           }
 
           const res = await this.performAct({
-            session: req.session,
-            skill: step.skill,
+            pageId: step.pageId,
             handle: step.handle,
             payload: step.payload,
             gen: expectedGen,
             ...(step.route ? { route: step.route } : {}),
-            ...(req.projectDir ? { projectDir: req.projectDir } : {}),
           })
           allNotices.push(...res.notices)
 
           if (res.ok) {
-            expectedGenBySkill.set(step.skill, res.gen)
+            expectedGenByPage.set(step.pageId, res.gen)
             results.push({
               index: i,
               step,
@@ -975,26 +1327,29 @@ export class SurfaceDaemon {
     }
 
     return {
-      session: req.session,
       ok,
       notices: allNotices,
       results,
     }
   }
 
-  async listSkills(session: string, projectDir: string): Promise<ApiListResponse> {
-    const discovered = await this.registry.discover(projectDir)
+  async listSkills(projectDir: string): Promise<ApiSkillsResponse> {
+    const [discovered, permData] = await Promise.all([
+      this.registry.discover(projectDir),
+      this.permissions.load(),
+    ])
     const skills: ApiSkillSummary[] = []
 
-    for (const skill of discovered) {
-      const snap = this.leases.getSnapshot(session, skill.name)
-      let gen = snap.gen
+    for (const rawSkill of discovered) {
+      const override = this.liveOverrides.get(rawSkill.dir)
+      const skill = override
+        ? { ...rawSkill, mode: "dev" as const, bundleSha256: override.sha }
+        : rawSkill
+      const grant = permData.grants[skill.name]
+      let grantStatus: SkillGrantStatus = "none"
 
-      if (snap.state === "IDLE" && gen === 0) {
-        const saved = await this.saves.load(session, skill.name)
-        if (saved) {
-          gen = saved.gen
-        }
+      if (grant) {
+        grantStatus = grant.bundleSha256 === skill.bundleSha256 ? "granted" : "stale"
       }
 
       skills.push({
@@ -1004,21 +1359,70 @@ export class SurfaceDaemon {
         mode: skill.mode,
         hasUi: Boolean(skill.uiPath),
         bundleSha256: skill.bundleSha256,
-        owner: snap.owner,
-        gen,
-        url: `http://${skill.name}.${session}.localhost:${this.port}/`,
         capabilities: skill.manifest.capabilities ?? {},
+        grantStatus,
+        ...(grant ? { grantedAt: grant.grantedAt, grantedSha256: grant.bundleSha256, grantedCapabilities: grant.capabilities } : {}),
       })
     }
 
-    const notices = this.leases.drainNotices(session)
+    return { skills }
+  }
 
-    return { session, notices, skills }
+  async listPages(includeClosed = false, drainNotices = true): Promise<ApiPagesResponse> {
+    const savedList = await this.saves.list()
+    const savedByPage = new Map<string, SaveEnvelope>()
+
+    for (const env of savedList) {
+      savedByPage.set(env.pageId, env)
+    }
+
+    const byId = new Map<string, ApiPageSummary>()
+
+    for (const snap of this.pages.list(includeClosed)) {
+      byId.set(snap.pageId, {
+        pageId: snap.pageId,
+        skill: snap.skill,
+        projectDir: snap.projectDir,
+        runtime: snap.runtime,
+        gen: snap.gen,
+        route: snap.route,
+        url: `http://${snap.skill}.${snap.pageId}.localhost:${this.port}/`,
+        shellUrl: `http://localhost:${this.port}/pages/${encodeURIComponent(snap.pageId)}`,
+        updatedAt: snap.updatedAt,
+        hasSave: savedByPage.has(snap.pageId),
+      })
+    }
+
+    if (includeClosed) {
+      for (const env of savedList) {
+        if (!byId.has(env.pageId)) {
+          byId.set(env.pageId, {
+            pageId: env.pageId,
+            skill: env.skill,
+            projectDir: env.projectDir,
+            runtime: "closed",
+            gen: env.gen,
+            route: "/",
+            url: `http://${env.skill}.${env.pageId}.localhost:${this.port}/`,
+            shellUrl: `http://localhost:${this.port}/pages/${encodeURIComponent(env.pageId)}`,
+            updatedAt: env.savedAt,
+            hasSave: true,
+          })
+        }
+      }
+    }
+
+    const pages = [...byId.values()].sort(
+      (a, b) => b.updatedAt.localeCompare(a.updatedAt) || a.pageId.localeCompare(b.pageId),
+    )
+    const notices = drainNotices ? this.pages.drainNotices() : this.pages.peekNotices()
+
+    return { notices, pages }
   }
 
   async permitSkill(req: ApiPermitRequest): Promise<ApiPermitResponse> {
     const projectDir = resolve(req.projectDir ?? this.defaultProjectDir)
-    const skill = await this.registry.find(projectDir, req.skill)
+    const skill = await this.resolveSkillForRuntime(projectDir, req.skill)
 
     if (!skill) {
       throw new Error(`Skill "${req.skill}" not found in ${projectDir}`)
@@ -1035,6 +1439,9 @@ export class SurfaceDaemon {
       capabilities,
     })
 
+    this.clearPermissionAlerts(skill.name)
+    this.emitShellEvent("permissions_changed", { skill: skill.name })
+
     return {
       skill: skill.name,
       bundleSha256: skill.bundleSha256,
@@ -1044,17 +1451,52 @@ export class SurfaceDaemon {
     }
   }
 
-  async diagnoseSession(session: string): Promise<ApiDiagnoseResponse> {
+  async revokeSkill(req: ApiRevokeRequest): Promise<ApiRevokeResponse> {
+    await this.permissions.revokeGrant(req.skill)
+    this.emitShellEvent("permissions_changed", { skill: req.skill })
+
+    return { ok: true, skill: req.skill }
+  }
+
+  async listPermissions(projectDir: string): Promise<ApiPermissionsResponse> {
+    const { skills } = await this.listSkills(projectDir)
+
+    return {
+      skills,
+      pending: [...this.pendingPermissions],
+    }
+  }
+
+  async readAudit(pageId?: string): Promise<ApiAuditResponse> {
     const [events, permissions] = await Promise.all([
-      this.audit.read(session),
+      this.audit.read(pageId),
       this.permissions.load(),
     ])
     const report = analyzeAuditEvents(events, { permissions })
 
-    return { session, report }
+    return {
+      ...(pageId ? { pageId } : {}),
+      events,
+      report,
+    }
+  }
+
+  async diagnose(pageId?: string): Promise<ApiDiagnoseResponse> {
+    const res = await this.readAudit(pageId)
+
+    return {
+      ...(pageId ? { pageId } : {}),
+      report: res.report,
+    }
   }
 
   private async resolveServeDir(skill: DiscoveredSkill): Promise<string> {
+    const override = this.liveOverrides.get(skill.dir)
+
+    if (override) {
+      return override.dir
+    }
+
     if (skill.mode === "packed") {
       return skill.distDir
     }
@@ -1072,17 +1514,21 @@ export class SurfaceDaemon {
     return outDir
   }
 
-  private async serveSkillAsset(
+  private async servePageAsset(
     req: Request,
     skillName: string,
-    session: string,
+    pageId: string,
     url: URL,
   ): Promise<Response> {
-    const skill = await this.registry.find(this.defaultProjectDir, skillName)
+    const existingSlot = this.slots.get(pageId)
+    const projectDir = existingSlot?.projectDir ?? this.defaultProjectDir
+    const skill = await this.resolveSkillForRuntime(projectDir, skillName)
 
     if (!skill) {
       return new Response(`Skill "${skillName}" not found`, { status: 404 })
     }
+
+    this.getOrCreateSlot(pageId, skillName, projectDir)
 
     const serveDir = await this.resolveServeDir(skill)
     const rawPath = decodeURIComponent(url.pathname)
@@ -1119,20 +1565,21 @@ export class SurfaceDaemon {
     }
 
     if (ext === ".html") {
+      headers["content-security-policy"] = `frame-ancestors http://localhost:${this.port} http://127.0.0.1:${this.port}`
       const html = await readFile(fullPath, "utf8")
       const isHeadless = url.searchParams.get("__headless") === "1"
       const providedToken = url.searchParams.get("__token")
       const launchToken = isHeadless && providedToken && this.launchTokens.has(providedToken)
         ? providedToken
-        : this.mintLaunchToken(session, skillName, this.defaultProjectDir, isHeadless)
-      const hostHeader = req.headers.get("host") ?? `${skillName}.${session}.localhost:${this.port}`
+        : this.mintLaunchToken(pageId, skillName, projectDir, isHeadless)
+      const hostHeader = req.headers.get("host") ?? `${skillName}.${pageId}.localhost:${this.port}`
       const rpcUrl = `ws://${hostHeader}/__surface/rpc?token=${encodeURIComponent(launchToken)}`
       const injected = injectBootstrapIntoHtml(html, {
         headless: isHeadless,
         rpcUrl,
         launchToken,
         skill: skillName,
-        session,
+        pageId,
       })
       headers["x-surface-launch-token"] = launchToken
 
@@ -1144,15 +1591,61 @@ export class SurfaceDaemon {
     return new Response(bytes, { status: 200, headers })
   }
 
-  private isAuthorizedApi(req: Request): boolean {
+  private isAuthorizedApi(req: Request, url?: URL): boolean {
     const auth = req.headers.get("authorization")
 
-    return auth === `Bearer ${this.token}`
+    if (auth === `Bearer ${this.token}`) {
+      return true
+    }
+
+    if (url && url.pathname === "/__api/events" && url.searchParams.get("token") === this.token) {
+      return true
+    }
+
+    return false
+  }
+
+  private handleEventsStream(): Response {
+    const encoder = new TextEncoder()
+    let listener: ((event: ShellEvent) => void) | null = null
+
+    const stream = new ReadableStream<Uint8Array>({
+      start: (controller) => {
+        const push = (event: ShellEvent) => {
+          try {
+            controller.enqueue(encoder.encode(`data: ${JSON.stringify(event)}\n\n`))
+          } catch {
+            // Stream already closed
+          }
+        }
+        listener = push
+        this.sseListeners.add(push)
+        push({ type: "pages_changed", at: new Date().toISOString() })
+      },
+      cancel: () => {
+        if (listener) {
+          this.sseListeners.delete(listener)
+        }
+      },
+    })
+
+    return new Response(stream, {
+      status: 200,
+      headers: {
+        "content-type": "text/event-stream; charset=utf-8",
+        "cache-control": "no-cache",
+        connection: "keep-alive",
+      },
+    })
   }
 
   private async handleApiRequest(req: Request, url: URL): Promise<Response> {
-    if (!this.isAuthorizedApi(req)) {
+    if (!this.isAuthorizedApi(req, url)) {
       return jsonResponse({ error: { code: ERROR_CODES.E_UNAUTHORIZED, message: "missing or invalid daemon token" } }, 401)
+    }
+
+    if (req.method === "GET" && url.pathname === "/__api/events") {
+      return this.handleEventsStream()
     }
 
     try {
@@ -1169,11 +1662,35 @@ export class SurfaceDaemon {
         return jsonResponse(body)
       }
 
-      if (req.method === "GET" && url.pathname === "/__api/ls") {
-        const session = url.searchParams.get("session") ?? this.defaultSession
+      if (req.method === "GET" && url.pathname === "/__api/skills") {
         const projectDir = url.searchParams.get("projectDir") ?? this.defaultProjectDir
 
-        return jsonResponse(await this.listSkills(session, projectDir))
+        return jsonResponse(await this.listSkills(projectDir))
+      }
+
+      if (req.method === "GET" && url.pathname === "/__api/pages") {
+        const includeClosed = url.searchParams.get("all") === "1"
+        const drain = url.searchParams.get("peek") !== "1"
+
+        return jsonResponse(await this.listPages(includeClosed, drain))
+      }
+
+      if (req.method === "POST" && url.pathname === "/__api/open") {
+        const body = (await req.json()) as ApiOpenPageRequest
+
+        return jsonResponse(await this.openPage(body))
+      }
+
+      if (req.method === "POST" && url.pathname === "/__api/close") {
+        const body = (await req.json()) as ApiClosePageRequest
+
+        return jsonResponse(await this.closePage(body))
+      }
+
+      if (req.method === "POST" && url.pathname === "/__api/reload") {
+        const body = (await req.json()) as ApiReloadPageRequest
+
+        return jsonResponse(await this.reloadPage(body))
       }
 
       if (req.method === "POST" && url.pathname === "/__api/view") {
@@ -1195,22 +1712,10 @@ export class SurfaceDaemon {
         return jsonResponse(await this.performBatch(body))
       }
 
-      if (req.method === "POST" && url.pathname === "/__api/open") {
-        const body = (await req.json()) as { session?: string; skill: string; projectDir?: string }
-        const session = body.session ?? this.defaultSession
-        const projectDir = resolve(body.projectDir ?? this.defaultProjectDir)
-        const skill = await this.registry.find(projectDir, body.skill)
+      if (req.method === "GET" && url.pathname === "/__api/permissions") {
+        const projectDir = url.searchParams.get("projectDir") ?? this.defaultProjectDir
 
-        if (!skill) {
-          return jsonResponse({ error: { code: ERROR_CODES.E_NOT_FOUND, message: `skill "${body.skill}" not found` } }, 404)
-        }
-
-        return jsonResponse({
-          session,
-          skill: skill.name,
-          url: `http://${skill.name}.${session}.localhost:${this.port}/`,
-          fallbackUrl: `http://127.0.0.1:${this.port}/__open/${encodeURIComponent(session)}/${encodeURIComponent(skill.name)}`,
-        })
+        return jsonResponse(await this.listPermissions(projectDir))
       }
 
       if (req.method === "POST" && url.pathname === "/__api/permit") {
@@ -1219,10 +1724,22 @@ export class SurfaceDaemon {
         return jsonResponse(await this.permitSkill(body))
       }
 
-      if (req.method === "GET" && url.pathname === "/__api/diagnose") {
-        const session = url.searchParams.get("session") ?? this.defaultSession
+      if (req.method === "POST" && url.pathname === "/__api/revoke") {
+        const body = (await req.json()) as ApiRevokeRequest
 
-        return jsonResponse(await this.diagnoseSession(session))
+        return jsonResponse(await this.revokeSkill(body))
+      }
+
+      if (req.method === "GET" && url.pathname === "/__api/audit") {
+        const pageId = url.searchParams.get("pageId") ?? undefined
+
+        return jsonResponse(await this.readAudit(pageId))
+      }
+
+      if (req.method === "GET" && url.pathname === "/__api/diagnose") {
+        const pageId = url.searchParams.get("pageId") ?? undefined
+
+        return jsonResponse(await this.diagnose(pageId))
       }
 
       if (req.method === "POST" && url.pathname === "/__api/shutdown") {
@@ -1264,14 +1781,14 @@ export class SurfaceDaemon {
 
         if (url.pathname.startsWith("/__open/")) {
           const parts = url.pathname.slice("/__open/".length).split("/").filter(Boolean)
-          const session = decodeURIComponent(parts[0] ?? "")
+          const pageId = decodeURIComponent(parts[0] ?? "")
           const skill = decodeURIComponent(parts[1] ?? "")
 
-          if (!isValidSlug(session) || !isValidSlug(skill)) {
-            return new Response("Invalid session or skill name", { status: 400 })
+          if (!isValidSlug(pageId) || !isValidSlug(skill)) {
+            return new Response("Invalid pageId or skill name", { status: 400 })
           }
 
-          return Response.redirect(`http://${skill}.${session}.localhost:${self.port}/`, 302)
+          return Response.redirect(`http://${skill}.${pageId}.localhost:${self.port}/`, 302)
         }
 
         const parsedHost = parseHostHeader(req.headers.get("host"))
@@ -1284,15 +1801,15 @@ export class SurfaceDaemon {
             return new Response("Invalid or expired launch token", { status: 401 })
           }
 
-          if (parsedHost.kind === "skill") {
-            if (parsedHost.skill !== record.skill || parsedHost.session !== record.session) {
+          if (parsedHost.kind === "page") {
+            if (parsedHost.skill !== record.skill || parsedHost.pageId !== record.pageId) {
               return new Response("Launch token origin mismatch", { status: 403 })
             }
           } else {
             const qSkill = url.searchParams.get("skill")
-            const qSession = url.searchParams.get("session")
+            const qPageId = url.searchParams.get("pageId")
 
-            if (qSkill !== record.skill || qSession !== record.session) {
+            if (qSkill !== record.skill || qPageId !== record.pageId) {
               return new Response("Launch token scope mismatch", { status: 403 })
             }
           }
@@ -1301,7 +1818,7 @@ export class SurfaceDaemon {
           const upgraded = server.upgrade(req, {
             data: {
               clientId,
-              session: record.session,
+              pageId: record.pageId,
               skill: record.skill,
               projectDir: record.projectDir,
               launchToken: token,
@@ -1316,23 +1833,24 @@ export class SurfaceDaemon {
           return new Response("WebSocket upgrade failed", { status: 400 })
         }
 
-        if (parsedHost.kind === "launcher") {
-          if (url.pathname === "/" || url.pathname === "") {
-            const session = url.searchParams.get("session") ?? self.defaultSession
-            const list = await self.listSkills(session, self.defaultProjectDir)
-            const html = renderLauncherHtml(session, self.port, list.skills)
+        if (parsedHost.kind === "shell") {
+          const html = renderShellHtml({
+            port: self.port,
+            token: self.token,
+            projectDir: self.defaultProjectDir,
+          })
 
-            return new Response(html, {
-              status: 200,
-              headers: { "content-type": "text/html; charset=utf-8" },
-            })
-          }
-
-          return new Response("Not Found", { status: 404 })
+          return new Response(html, {
+            status: 200,
+            headers: {
+              "content-type": "text/html; charset=utf-8",
+              "cache-control": "no-store",
+            },
+          })
         }
 
-        if (parsedHost.kind === "skill") {
-          return self.serveSkillAsset(req, parsedHost.skill, parsedHost.session, url)
+        if (parsedHost.kind === "page") {
+          return self.servePageAsset(req, parsedHost.skill, parsedHost.pageId, url)
         }
 
         return new Response(`Invalid Host header: ${parsedHost.host}`, { status: 400 })
@@ -1341,7 +1859,7 @@ export class SurfaceDaemon {
       websocket: {
         open(ws) {
           const data = ws.data
-          const slot = self.getOrCreateSlot(data.session, data.skill, data.projectDir)
+          const slot = self.getOrCreateSlot(data.pageId, data.skill, data.projectDir)
           let resolveReady = () => {}
           const readyPromise = new Promise<void>((resolve) => {
             resolveReady = resolve
@@ -1360,7 +1878,7 @@ export class SurfaceDaemon {
 
         message(ws, raw) {
           const data = ws.data
-          const slot = self.slots.get(self.slotKey(data.session, data.skill))
+          const slot = self.slots.get(data.pageId)
           const client = slot?.clients.get(data.clientId)
 
           if (!slot || !client) {
@@ -1409,7 +1927,7 @@ export class SurfaceDaemon {
 
         close(ws) {
           const data = ws.data
-          const slot = self.slots.get(self.slotKey(data.session, data.skill))
+          const slot = self.slots.get(data.pageId)
           const client = slot?.clients.get(data.clientId)
 
           if (client) {
@@ -1434,6 +1952,9 @@ export class SurfaceDaemon {
   }
 
   async stop(): Promise<void> {
+    this.watcher.close()
+    this.sseListeners.clear()
+
     for (const slot of this.slots.values()) {
       if (slot.headlessInstance) {
         await slot.headlessInstance.stop().catch(() => {})
@@ -1447,7 +1968,7 @@ export class SurfaceDaemon {
         }
       }
       slot.clients.clear()
-      await this.capabilities.closeWatches?.(slot.session, slot.skill)
+      await this.capabilities.closeWatches?.(slot.pageId)
     }
 
     this.slots.clear()
@@ -1460,3 +1981,5 @@ export class SurfaceDaemon {
     await removeDaemonInfo(this.paths)
   }
 }
+
+export { SurfaceDaemon as BabaShellHost }

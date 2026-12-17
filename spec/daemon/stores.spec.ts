@@ -40,17 +40,18 @@ describe("daemon stores and skill registry", () => {
 
     await saves.save({
       schemaVersion: 1,
+      pageId: "p-alpha",
       skill: "notes",
-      session: "alpha",
+      projectDir: "/work",
       gen: 3,
       savedAt: "2026-12-17T20:00:00Z",
       state: { items: ["one"] },
     })
 
-    const loaded = await saves.load("alpha", "notes")
+    const loaded = await saves.load("p-alpha")
     expect(loaded?.gen).toBe(3)
     expect(loaded?.state).toEqual({ items: ["one"] })
-    expect(await saves.listSessions()).toEqual(["alpha"])
+    expect((await saves.list()).map((s) => s.pageId)).toEqual(["p-alpha"])
 
     await perms.setGrant("notes", {
       bundleSha256: "deadbeef",
@@ -62,7 +63,7 @@ describe("daemon stores and skill registry", () => {
 
     await audit.append({
       ts: "2026-12-17T20:00:00Z",
-      session: "alpha",
+      pageId: "p-alpha",
       skill: "notes",
       actor: "agent",
       kind: "view",
@@ -72,9 +73,11 @@ describe("daemon stores and skill registry", () => {
       diffBytes: 120,
       latencyMs: 4,
     })
-    const events = await audit.read("alpha")
+    const events = await audit.read("p-alpha")
     expect(events).toHaveLength(1)
     expect(events[0]?.kind).toBe("view")
+    const allEvents = await audit.read()
+    expect(allEvents).toHaveLength(1)
   })
 
   it("discovers skills, packs dist/, and computes deterministic SHA-256 hashes", async () => {

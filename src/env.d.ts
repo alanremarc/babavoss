@@ -1,4 +1,4 @@
-// Ambient browser global declarations for Surface OS Skill VMs
+// Ambient browser global declarations for BabaShell Page VMs
 
 import type { HostCapabilityClient, SurfaceGlobal } from "./contracts/surface.ts"
 
@@ -8,7 +8,7 @@ declare global {
     __SURFACE_RPC_URL?: string
     __SURFACE_LAUNCH_TOKEN?: string
     __SURFACE_SKILL?: string
-    __SURFACE_SESSION?: string
+    __SURFACE_PAGE_ID?: string
     __surface?: SurfaceGlobal
     __surfaceHost?: HostCapabilityClient
   }
@@ -17,7 +17,7 @@ declare global {
   var __SURFACE_RPC_URL: string | undefined
   var __SURFACE_LAUNCH_TOKEN: string | undefined
   var __SURFACE_SKILL: string | undefined
-  var __SURFACE_SESSION: string | undefined
+  var __SURFACE_PAGE_ID: string | undefined
   var __surface: SurfaceGlobal | undefined
   var __surfaceHost: HostCapabilityClient | undefined
 }

@@ -5,7 +5,7 @@ export interface BootstrapConfig {
   readonly rpcUrl: string
   readonly launchToken: string
   readonly skill: string
-  readonly session: string
+  readonly pageId: string
 }
 
 export function renderBootstrapScript(config: BootstrapConfig): string {
@@ -18,7 +18,7 @@ export function renderBootstrapScript(config: BootstrapConfig): string {
   g.__SURFACE_RPC_URL = cfg.rpcUrl;
   g.__SURFACE_LAUNCH_TOKEN = cfg.launchToken;
   g.__SURFACE_SKILL = cfg.skill;
-  g.__SURFACE_SESSION = cfg.session;
+  g.__SURFACE_PAGE_ID = cfg.pageId;
 
   let ws = null;
   let seq = 0;
@@ -170,6 +170,13 @@ export function renderBootstrapScript(config: BootstrapConfig): string {
           const v = await surface.view("/");
           notifyView(msg.gen, v);
         } catch {}
+      }
+      return;
+    }
+
+    if (msg.type === "reload") {
+      if (typeof location !== "undefined" && typeof location.reload === "function") {
+        location.reload();
       }
       return;
     }

@@ -1,12 +1,12 @@
-// Pure per-route net-diff engine, --gen concurrency guard, and compact CLI text formatter
+// Pure per-page route net-diff engine, --gen concurrency guard, and compact CLI text formatter
 
 import type {
   FactChange,
   HandleDescriptor,
   HandleDiff,
   LinkDiff,
+  PageNotice,
   RouteCursor,
-  SessionNotice,
   ViewDiff,
   ViewReadResult,
   ViewSnapshot,
@@ -163,22 +163,21 @@ export function checkGen(expectedGen: number, currentGen: number): GenCheckResul
 export class RouteCursorStore {
   private readonly cursors = new Map<string, RouteCursor>()
 
-  private key(session: string, skill: string, route: string): string {
-    return `${session}\0${skill}\0${route}`
+  private key(pageId: string, route: string): string {
+    return `${pageId}\0${route}`
   }
 
-  get(session: string, skill: string, route: string): RouteCursor | undefined {
-    return this.cursors.get(this.key(session, skill, route))
+  get(pageId: string, route: string): RouteCursor | undefined {
+    return this.cursors.get(this.key(pageId, route))
   }
 
   read(
-    session: string,
-    skill: string,
+    pageId: string,
     view: ViewSnapshot,
     gen: number,
     full = false,
   ): ViewReadResult {
-    const k = this.key(session, skill, view.route)
+    const k = this.key(pageId, view.route)
     const prev = this.cursors.get(k)
 
     this.cursors.set(k, {
@@ -193,10 +192,6 @@ export class RouteCursorStore {
 
     const diff = computeViewDiff(prev.lastView, view)
 
-    if (diff.empty && prev.lastGen === gen) {
-      return { kind: "unchanged", gen, route: view.route }
-    }
-
     if (diff.empty) {
       return { kind: "unchanged", gen, route: view.route }
     }
@@ -209,8 +204,8 @@ export class RouteCursorStore {
     }
   }
 
-  diffAgainstCursor(session: string, skill: string, view: ViewSnapshot): ViewDiff | undefined {
-    const prev = this.cursors.get(this.key(session, skill, view.route))
+  diffAgainstCursor(pageId: string, view: ViewSnapshot): ViewDiff | undefined {
+    const prev = this.cursors.get(this.key(pageId, view.route))
 
     if (!prev) {
       return undefined
@@ -219,8 +214,8 @@ export class RouteCursorStore {
     return computeViewDiff(prev.lastView, view)
   }
 
-  clearSkill(session: string, skill: string): void {
-    const prefix = `${session}\0${skill}\0`
+  clearPage(pageId: string): void {
+    const prefix = `${pageId}\0`
 
     for (const k of this.cursors.keys()) {
       if (k.startsWith(prefix)) {
@@ -231,10 +226,6 @@ export class RouteCursorStore {
 }
 
 function formatCompactValue(value: unknown): string {
-  if (typeof value === "string") {
-    return JSON.stringify(value)
-  }
-
   return JSON.stringify(value)
 }
 
@@ -249,19 +240,27 @@ function formatHandleLine(handle: HandleDescriptor): string {
   return `  - ${sig} — ${handle.description}`
 }
 
-export function formatNotices(notices: readonly SessionNotice[]): string {
+export function formatNotices(notices: readonly PageNotice[]): string {
   if (notices.length === 0) {
     return ""
   }
 
   return notices
-    .map((n) => `notice: ${n.kind === "opened_by_person" ? "opened by person" : "closed by person"}: ${n.skill}`)
+    .map((n) => {
+      const label = n.kind === "opened_by_person"
+        ? "opened by person"
+        : n.kind === "closed_by_person"
+          ? "closed by person"
+          : "reloaded"
+
+      return `notice: ${label}: ${n.skill} (${n.pageId})`
+    })
     .join("\n")
 }
 
-export function formatViewSnapshot(skill: string, gen: number, view: ViewSnapshot): string {
+export function formatViewSnapshot(label: string, gen: number, view: ViewSnapshot): string {
   const lines: string[] = [
-    `${skill} ${view.route} (gen ${gen}) — ${view.title}`,
+    `${label} ${view.route} (gen ${gen}) — ${view.title}`,
   ]
 
   const factEntries = Object.entries(view.facts)
@@ -291,9 +290,9 @@ export function formatViewSnapshot(skill: string, gen: number, view: ViewSnapsho
   return lines.join("\n")
 }
 
-export function formatViewDiff(skill: string, fromGen: number, gen: number, diff: ViewDiff): string {
+export function formatViewDiff(label: string, fromGen: number, gen: number, diff: ViewDiff): string {
   const lines: string[] = [
-    `${skill} ${diff.route} (diff gen ${fromGen} -> ${gen})`,
+    `${label} ${diff.route} (diff gen ${fromGen} -> ${gen})`,
   ]
 
   if (diff.titleChanged) {
@@ -342,19 +341,19 @@ export function formatViewDiff(skill: string, fromGen: number, gen: number, diff
 }
 
 export function formatViewRead(
-  skill: string,
+  label: string,
   read: ViewReadResult,
-  notices: readonly SessionNotice[] = [],
+  notices: readonly PageNotice[] = [],
 ): string {
   const prefix = formatNotices(notices)
   let body: string
 
   if (read.kind === "full") {
-    body = formatViewSnapshot(skill, read.gen, read.view)
+    body = formatViewSnapshot(label, read.gen, read.view)
   } else if (read.kind === "diff") {
-    body = formatViewDiff(skill, read.fromGen, read.gen, read.diff)
+    body = formatViewDiff(label, read.fromGen, read.gen, read.diff)
   } else {
-    body = `${skill} ${read.route} unchanged (gen ${read.gen})`
+    body = `${label} ${read.route} unchanged (gen ${read.gen})`
   }
 
   return prefix ? `${prefix}\n${body}` : body

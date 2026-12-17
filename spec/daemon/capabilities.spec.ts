@@ -69,7 +69,7 @@ describe("DaemonHostCapabilities", () => {
     // 1. Default deny before grant
     await expect(
       caps.execute("host.fs.write", { path: "notes/hello.md", content: "hi" }, {
-        session: "s1",
+        pageId: "p-cap1",
         skill,
         workspaceRoot: workspace,
       }),
@@ -85,12 +85,12 @@ describe("DaemonHostCapabilities", () => {
 
     // 3. Allowed write + read
     await caps.execute("host.fs.write", { path: "notes/hello.md", content: "hello surface" }, {
-      session: "s1",
+      pageId: "p-cap1",
       skill,
       workspaceRoot: workspace,
     })
     const readRes = (await caps.execute("host.fs.read", { path: "notes/hello.md" }, {
-      session: "s1",
+      pageId: "p-cap1",
       skill,
       workspaceRoot: workspace,
     })) as { content: string }
@@ -99,7 +99,7 @@ describe("DaemonHostCapabilities", () => {
     // 4. Symlink escape outside allowed root is blocked
     await expect(
       caps.execute("host.fs.read", { path: "notes/escape.txt" }, {
-        session: "s1",
+        pageId: "p-cap1",
         skill,
         workspaceRoot: workspace,
       }),
@@ -107,7 +107,7 @@ describe("DaemonHostCapabilities", () => {
 
     // 5. Allowed exec works; unallowlisted exec is blocked
     const execRes = (await caps.execute("host.exec", { command: "echo", args: ["ok"] }, {
-      session: "s1",
+      pageId: "p-cap1",
       skill,
       workspaceRoot: workspace,
     })) as { exitCode: number; stdout: string }
@@ -116,14 +116,14 @@ describe("DaemonHostCapabilities", () => {
 
     await expect(
       caps.execute("host.exec", { command: "ls" }, {
-        session: "s1",
+        pageId: "p-cap1",
         skill,
         workspaceRoot: workspace,
       }),
     ).rejects.toBeInstanceOf(CapabilityDeniedError)
 
     // 6. Audit recorded both allow and deny events
-    const events = await audit.read("s1")
+    const events = await audit.read("p-cap1")
     expect(events.filter((e) => e.kind === "syscall" && e.decision === "allow")).toHaveLength(3)
     expect(events.filter((e) => e.kind === "syscall" && e.decision === "deny")).toHaveLength(3)
   })

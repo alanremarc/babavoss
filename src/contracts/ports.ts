@@ -7,7 +7,7 @@ import type { SaveEnvelope } from "./save.ts"
 import type { FsWatchEvent } from "./surface.ts"
 
 export interface HeadlessLaunchSpec {
-  readonly session: string
+  readonly pageId: string
   readonly skill: DiscoveredSkill
   readonly pageUrl: string
   readonly rpcUrl: string
@@ -28,7 +28,7 @@ export interface HeadlessRuntime {
 }
 
 export interface HostSyscallContext {
-  readonly session: string
+  readonly pageId: string
   readonly skill: DiscoveredSkill
   readonly workspaceRoot: string
   readonly emitWatchEvent?: (event: FsWatchEvent) => void
@@ -40,18 +40,19 @@ export interface HostCapabilities {
     params: unknown,
     ctx: HostSyscallContext,
   ): Promise<unknown>
-  closeWatches?(session: string, skill: string): Promise<void>
+  closeWatches?(pageId: string): Promise<void>
 }
 
 export interface SaveStore {
-  load(session: string, skill: string): Promise<SaveEnvelope | null>
+  load(pageId: string): Promise<SaveEnvelope | null>
   save(envelope: SaveEnvelope): Promise<void>
-  listSessions(): Promise<readonly string[]>
+  list(): Promise<readonly SaveEnvelope[]>
+  remove?(pageId: string): Promise<void>
 }
 
 export interface AuditLog {
   append(event: AuditEvent): Promise<void>
-  read(session: string): Promise<readonly AuditEvent[]>
+  read(pageId?: string): Promise<readonly AuditEvent[]>
 }
 
 export interface PermissionStore {

@@ -78,6 +78,10 @@ export function isHeadless(): boolean {
   return Boolean(getScope().__SURFACE_HEADLESS)
 }
 
+export function getPageId(): string | undefined {
+  return getScope().__SURFACE_PAGE_ID
+}
+
 export function registerSurface<T extends SurfaceGlobal>(surface: T): T {
   const scope = getScope()
   scope.__surface = surface
@@ -269,6 +273,14 @@ export function connectSurface(options: ConnectSurfaceOptions = {}): SurfaceBrid
           await surface.load(msg.snapshot)
         }
         maybeReady()
+      }
+
+      return
+    }
+
+    if (msg.type === "reload") {
+      if (typeof location !== "undefined" && typeof location.reload === "function") {
+        location.reload()
       }
 
       return

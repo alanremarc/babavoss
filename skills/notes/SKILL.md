@@ -14,7 +14,8 @@ Use **notes** when you need a lightweight, checkpointed scratchpad of decisions,
 
 ## Operating Rules
 
-1. Read `surf notes /` before mutating to observe the current `gen` and offered `handles`.
-2. Keep each note concise and single-purpose; tag notes when grouping matters.
-3. Pass `--gen N` on every mutation (`add`, `remove`, `export`).
-4. If `export` fails with `E_CAPABILITY_DENIED`, ask the person to run `surf permit notes` rather than writing the file directly via shell.
+1. Run `baba pages` to attach to an open `notes` `pageId`, or `baba open notes --headless` to start a new headless page.
+2. Read `baba <pageId> /` before mutating to observe the current `gen` and offered `handles`.
+3. Keep each note concise and single-purpose; tag notes when grouping matters.
+4. Pass `--gen N` on every mutation (`add`, `remove`, `export`).
+5. If `export` fails with `E_CAPABILITY_DENIED`, ask the person to approve `notes` in BabaShell (`/permissions`) rather than writing the file directly via shell.

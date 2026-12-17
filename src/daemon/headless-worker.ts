@@ -65,7 +65,7 @@ export class WorkerHeadlessRuntime implements HeadlessRuntime {
       rpcUrl: spec.rpcUrl,
       launchToken: spec.launchToken,
       skill: spec.skill.name,
-      session: spec.session,
+      pageId: spec.pageId,
       entryBundleCode,
     })
 

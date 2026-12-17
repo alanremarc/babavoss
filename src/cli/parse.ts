@@ -1,11 +1,13 @@
-// Pure CLI argument parser, key=value payload parser, and -e batch expression parser for surf
+// Pure CLI argument parser, key=value payload parser, and -e batch expression parser for baba
 
 import type { ApiBatchStep } from "../contracts/index.ts"
 
 export interface CommonCliFlags {
-  readonly session: string
   readonly json: boolean
   readonly full: boolean
+  readonly all: boolean
+  readonly headless: boolean
+  readonly id?: string
   readonly gen?: number
   readonly home?: string
   readonly port?: number
@@ -15,14 +17,18 @@ export interface CommonCliFlags {
 export type ParsedCliCommand =
   | { readonly kind: "help"; readonly flags: CommonCliFlags }
   | { readonly kind: "daemon"; readonly subcommand: "start" | "stop" | "status"; readonly foreground: boolean; readonly flags: CommonCliFlags }
-  | { readonly kind: "ls"; readonly flags: CommonCliFlags }
+  | { readonly kind: "skills"; readonly flags: CommonCliFlags }
+  | { readonly kind: "pages"; readonly flags: CommonCliFlags }
   | { readonly kind: "open"; readonly skill: string; readonly flags: CommonCliFlags }
+  | { readonly kind: "close"; readonly pageId: string; readonly flags: CommonCliFlags }
+  | { readonly kind: "reload"; readonly pageId: string; readonly flags: CommonCliFlags }
   | { readonly kind: "pack"; readonly skill: string; readonly flags: CommonCliFlags }
   | { readonly kind: "permit"; readonly skill: string; readonly flags: CommonCliFlags }
-  | { readonly kind: "diagnose"; readonly targetSession: string; readonly flags: CommonCliFlags }
+  | { readonly kind: "revoke"; readonly skill: string; readonly flags: CommonCliFlags }
+  | { readonly kind: "diagnose"; readonly pageId?: string; readonly flags: CommonCliFlags }
   | { readonly kind: "batch"; readonly steps: readonly ApiBatchStep[]; readonly flags: CommonCliFlags }
-  | { readonly kind: "view"; readonly skill: string; readonly route: string; readonly flags: CommonCliFlags }
-  | { readonly kind: "act"; readonly skill: string; readonly handle: string; readonly route?: string; readonly payload?: unknown; readonly flags: CommonCliFlags }
+  | { readonly kind: "view"; readonly pageId: string; readonly route: string; readonly flags: CommonCliFlags }
+  | { readonly kind: "act"; readonly pageId: string; readonly handle: string; readonly route?: string; readonly payload?: unknown; readonly flags: CommonCliFlags }
 
 export function tokenizeExpression(expr: string): string[] {
   const tokens: string[] = []
@@ -133,15 +139,15 @@ export function parsePayloadTokens(tokens: readonly string[]): unknown {
   return matchedKv ? obj : undefined
 }
 
-export function parseSkillInvocation(tokens: readonly string[], full = false): ApiBatchStep {
-  const skill = tokens[0]
+export function parsePageInvocation(tokens: readonly string[], full = false): ApiBatchStep {
+  const pageId = tokens[0]
 
-  if (!skill) {
-    throw new Error("Missing skill name in expression")
+  if (!pageId) {
+    throw new Error("Missing pageId in expression")
   }
 
   if (tokens.length === 1) {
-    return { kind: "view", skill, route: "/", ...(full ? { full: true } : {}) }
+    return { kind: "view", pageId, route: "/", ...(full ? { full: true } : {}) }
   }
 
   const second = tokens[1]!
@@ -150,13 +156,13 @@ export function parseSkillInvocation(tokens: readonly string[], full = false): A
     const handle = tokens[2]
 
     if (!handle) {
-      throw new Error(`Missing handle after "${skill} act"`)
+      throw new Error(`Missing handle after "${pageId} act"`)
     }
     const payload = parsePayloadTokens(tokens.slice(3))
 
     return {
       kind: "act",
-      skill,
+      pageId,
       handle,
       ...(payload !== undefined ? { payload } : {}),
     }
@@ -164,7 +170,7 @@ export function parseSkillInvocation(tokens: readonly string[], full = false): A
 
   if (second.startsWith("/")) {
     if (tokens.length === 2) {
-      return { kind: "view", skill, route: second, ...(full ? { full: true } : {}) }
+      return { kind: "view", pageId, route: second, ...(full ? { full: true } : {}) }
     }
     const third = tokens[2]!
 
@@ -172,13 +178,13 @@ export function parseSkillInvocation(tokens: readonly string[], full = false): A
       const handle = tokens[3]
 
       if (!handle) {
-        throw new Error(`Missing handle after "${skill} ${second} act"`)
+        throw new Error(`Missing handle after "${pageId} ${second} act"`)
       }
       const payload = parsePayloadTokens(tokens.slice(4))
 
       return {
         kind: "act",
-        skill,
+        pageId,
         handle,
         route: second,
         ...(payload !== undefined ? { payload } : {}),
@@ -189,7 +195,7 @@ export function parseSkillInvocation(tokens: readonly string[], full = false): A
 
     return {
       kind: "act",
-      skill,
+      pageId,
       handle: third,
       route: second,
       ...(payload !== undefined ? { payload } : {}),
@@ -200,17 +206,19 @@ export function parseSkillInvocation(tokens: readonly string[], full = false): A
 
   return {
     kind: "act",
-    skill,
+    pageId,
     handle: second,
     ...(payload !== undefined ? { payload } : {}),
   }
 }
 
 export function parseCliArgs(argv: readonly string[]): ParsedCliCommand {
-  let session = process.env.SURFACE_SESSION ?? "main"
   let json = false
   let full = false
+  let all = false
+  let headless = false
   let foreground = false
+  let id: string | undefined
   let gen: number | undefined
   let home: string | undefined
   let port: number | undefined
@@ -224,7 +232,7 @@ export function parseCliArgs(argv: readonly string[]): ParsedCliCommand {
     if (arg === "--help" || arg === "-h") {
       return {
         kind: "help",
-        flags: { session, json, full },
+        flags: { json, full, all, headless },
       }
     }
     if (arg === "--json") {
@@ -235,12 +243,20 @@ export function parseCliArgs(argv: readonly string[]): ParsedCliCommand {
       full = true
       continue
     }
+    if (arg === "--all") {
+      all = true
+      continue
+    }
+    if (arg === "--headless") {
+      headless = true
+      continue
+    }
     if (arg === "--foreground") {
       foreground = true
       continue
     }
-    if (arg === "--session" && argv[i + 1]) {
-      session = argv[i + 1]!
+    if (arg === "--id" && argv[i + 1]) {
+      id = argv[i + 1]
       i += 1
       continue
     }
@@ -283,9 +299,11 @@ export function parseCliArgs(argv: readonly string[]): ParsedCliCommand {
   }
 
   const flags: CommonCliFlags = {
-    session,
     json,
     full,
+    all,
+    headless,
+    ...(id !== undefined ? { id } : {}),
     ...(gen !== undefined ? { gen } : {}),
     ...(home !== undefined ? { home } : {}),
     ...(port !== undefined ? { port } : {}),
@@ -306,7 +324,7 @@ export function parseCliArgs(argv: readonly string[]): ParsedCliCommand {
         }
       }
 
-      return parseSkillInvocation(filtered, stepFull)
+      return parsePageInvocation(filtered, stepFull)
     })
 
     return { kind: "batch", steps, flags }
@@ -318,8 +336,12 @@ export function parseCliArgs(argv: readonly string[]): ParsedCliCommand {
 
   const head = positional[0]!
 
-  if (head === "ls" || head === "/") {
-    return { kind: "ls", flags }
+  if (head === "pages" || head === "ls" || head === "/") {
+    return { kind: "pages", flags }
+  }
+
+  if (head === "skills") {
+    return { kind: "skills", flags }
   }
 
   if (head === "daemon") {
@@ -335,17 +357,37 @@ export function parseCliArgs(argv: readonly string[]): ParsedCliCommand {
     const skill = positional[1]
 
     if (!skill) {
-      throw new Error("Usage: surf open <skill>")
+      throw new Error("Usage: baba open <skill> [--headless] [--id <pageId>]")
     }
 
     return { kind: "open", skill, flags }
+  }
+
+  if (head === "close") {
+    const pageId = positional[1]
+
+    if (!pageId) {
+      throw new Error("Usage: baba close <pageId>")
+    }
+
+    return { kind: "close", pageId, flags }
+  }
+
+  if (head === "reload") {
+    const pageId = positional[1]
+
+    if (!pageId) {
+      throw new Error("Usage: baba reload <pageId>")
+    }
+
+    return { kind: "reload", pageId, flags }
   }
 
   if (head === "pack") {
     const skill = positional[1]
 
     if (!skill) {
-      throw new Error("Usage: surf pack <skill>")
+      throw new Error("Usage: baba pack <skill>")
     }
 
     return { kind: "pack", skill, flags }
@@ -355,25 +397,37 @@ export function parseCliArgs(argv: readonly string[]): ParsedCliCommand {
     const skill = positional[1]
 
     if (!skill) {
-      throw new Error("Usage: surf permit <skill>")
+      throw new Error("Usage: baba permit <skill>")
     }
 
     return { kind: "permit", skill, flags }
   }
 
-  if (head === "diagnose") {
-    return { kind: "diagnose", targetSession: positional[1] ?? session, flags }
+  if (head === "revoke") {
+    const skill = positional[1]
+
+    if (!skill) {
+      throw new Error("Usage: baba revoke <skill>")
+    }
+
+    return { kind: "revoke", skill, flags }
   }
 
-  const step = parseSkillInvocation(positional, full)
+  if (head === "diagnose") {
+    const pageId = positional[1]
+
+    return { kind: "diagnose", ...(pageId ? { pageId } : {}), flags }
+  }
+
+  const step = parsePageInvocation(positional, full)
 
   if (step.kind === "view") {
-    return { kind: "view", skill: step.skill, route: step.route, flags }
+    return { kind: "view", pageId: step.pageId, route: step.route, flags }
   }
 
   return {
     kind: "act",
-    skill: step.skill,
+    pageId: step.pageId,
     handle: step.handle,
     ...(step.route ? { route: step.route } : {}),
     ...(step.payload !== undefined ? { payload: step.payload } : {}),

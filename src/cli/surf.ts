@@ -1,5 +1,5 @@
 #!/usr/bin/env bun
-// Thin Surface OS CLI (`surf`): daemon lifecycle, skill view/act/--gen/-e batching, pack, permit, and diagnose
+// Thin BabaShell CLI (`baba` / `surf`): daemon lifecycle, pageId sessions, view/act/--gen/-e batch, reload, pack, permit, and diagnose
 
 import { readFile } from "node:fs/promises"
 import { homedir } from "node:os"
@@ -7,9 +7,14 @@ import { join, resolve } from "node:path"
 import type {
   ApiActResponse,
   ApiBatchResponse,
+  ApiClosePageResponse,
   ApiDiagnoseResponse,
-  ApiListResponse,
+  ApiOpenPageResponse,
+  ApiPagesResponse,
   ApiPermitResponse,
+  ApiReloadPageResponse,
+  ApiRevokeResponse,
+  ApiSkillsResponse,
   ApiStatusResponse,
   ApiViewResponse,
   DaemonInfo,
@@ -61,7 +66,7 @@ async function waitForDaemon(homeDir: string, timeoutMs = 8_000): Promise<Daemon
     await new Promise((r) => setTimeout(r, 40))
   }
 
-  throw new Error(`Timed out waiting for surface-daemon in ${homeDir} to start`)
+  throw new Error(`Timed out waiting for babashell daemon in ${homeDir} to start`)
 }
 
 async function startDaemonBackground(flags: CommonCliFlags): Promise<DaemonInfo> {
@@ -116,22 +121,27 @@ async function apiFetch<T>(
 }
 
 function printHelp(): void {
-  console.log(`surf — Surface OS CLI
+  console.log(`baba — BabaShell Page-First Skill Runtime CLI
 
 Usage:
-  surf daemon start|stop|status [--port N] [--home DIR] [--foreground]
-  surf ls | surf / [--session S]
-  surf open <skill> [--session S]
-  surf <skill> [route] [--full] [--session S]
-  surf <skill> [route] <handle> [k=v ... | '<json>'] --gen <N> [--session S]
-  surf <skill> act <handle> [k=v ... | '<json>'] --gen <N> [--session S]
-  surf -e "<expr>" -e "<expr>" [--gen <N>] [--session S]
-  surf pack <skill>
-  surf permit <skill>
-  surf diagnose [session]
+  baba daemon start|stop|status [--port N] [--home DIR] [--foreground]
+  baba skills                                        List discovered skills
+  baba pages [--all]                                 List live pages (add --all for saved closed pages)
+  baba open <skill> [--headless] [--id <pageId>]     Open a new page or resume a saved pageId
+  baba close <pageId>                                Checkpoint and close a page
+  baba reload <pageId>                               Checkpoint, rebuild, and live-reload a page
+  baba <pageId> [route] [--full]                     Read page view (net diff by default)
+  baba <pageId> [route] <handle> [k=v|json] --gen N  Execute a mutating action with CAS
+  baba <pageId> act <handle> [k=v|json] --gen N      Explicit action form
+  baba -e "<expr>" -e "<expr>" [--gen N]             Atomic multi-step batch
+  baba pack <skill>                                  Build and hash skill dist/ bundle
+  baba permit <skill> | revoke <skill>               Approve or revoke hash-pinned capabilities
+  baba diagnose [pageId]                             Run audit self-diagnostics
 
 Flags:
-  --session <name>   Session slug (default: $SURFACE_SESSION or "main")
+  --headless         Boot page in headless VM (Lightpanda / Worker)
+  --id <pageId>      Explicit pageId when opening or resuming a saved checkpoint
+  --all              Include closed auto-checkpointed pages in \`baba pages\`
   --gen <N>          Optimistic concurrency generation for mutations
   --full             Force full ViewSnapshot instead of net diff
   --json             Emit raw JSON response
@@ -142,10 +152,11 @@ Flags:
 function formatActOutcome(res: ApiActResponse): { exitCode: number; text: string } {
   const noticeLine = formatNotices(res.notices)
   const prefix = noticeLine ? `${noticeLine}\n` : ""
+  const label = `${res.skill} (${res.pageId})`
 
   if (res.ok) {
-    const header = `200 OK ${res.skill} (gen ${res.gen}${res.quiet ? ", quiet" : ""})${res.summary ? ` — ${res.summary}` : ""}`
-    const viewText = res.view ? `\n${formatViewRead(res.skill, res.view)}` : ""
+    const header = `200 OK ${label} (gen ${res.gen}${res.quiet ? ", quiet" : ""})${res.summary ? ` — ${res.summary}` : ""}`
+    const viewText = res.view ? `\n${formatViewRead(label, res.view)}` : ""
 
     return { exitCode: 0, text: `${prefix}${header}${viewText}` }
   }
@@ -153,18 +164,18 @@ function formatActOutcome(res: ApiActResponse): { exitCode: number; text: string
   if (res.status === 422) {
     return {
       exitCode: 2,
-      text: `${prefix}422 Refused ${res.skill} (gen ${res.gen}): ${res.reason}`,
+      text: `${prefix}422 Refused ${label} (gen ${res.gen}): ${res.reason}`,
     }
   }
 
   const lines = [
-    `${prefix}409 Conflict ${res.skill}: expected gen ${res.expectedGen}, current gen ${res.currentGen}`,
+    `${prefix}409 Conflict ${label}: expected gen ${res.expectedGen}, current gen ${res.currentGen}`,
   ]
 
   if (res.diff && !res.diff.empty) {
-    lines.push(formatViewDiff(res.skill, res.expectedGen, res.currentGen, res.diff))
+    lines.push(formatViewDiff(label, res.expectedGen, res.currentGen, res.diff))
   } else if (res.view) {
-    lines.push(formatViewSnapshot(res.skill, res.currentGen, res.view))
+    lines.push(formatViewSnapshot(label, res.currentGen, res.view))
   }
 
   return { exitCode: 3, text: lines.join("\n") }
@@ -204,7 +215,7 @@ export async function runCli(argv: readonly string[]): Promise<number> {
         if (cmd.flags.json) {
           console.log(JSON.stringify({ running: false, home: homeDir }))
         } else {
-          console.log(`surface-daemon: stopped (home=${homeDir})`)
+          console.log(`babashell: stopped (home=${homeDir})`)
         }
 
         return 1
@@ -215,7 +226,7 @@ export async function runCli(argv: readonly string[]): Promise<number> {
       if (cmd.flags.json) {
         console.log(JSON.stringify({ running: true, ...data }, null, 2))
       } else {
-        console.log(`surface-daemon: running pid=${data.pid} port=${data.port} backend=${data.headlessBackend} home=${data.home}`)
+        console.log(`babashell: running http://localhost:${data.port}/ pid=${data.pid} backend=${data.headlessBackend} home=${data.home}`)
       }
 
       return 0
@@ -225,13 +236,13 @@ export async function runCli(argv: readonly string[]): Promise<number> {
       const running = await readRunningDaemon(homeDir)
 
       if (!running) {
-        console.log("surface-daemon: already stopped")
+        console.log("babashell: already stopped")
 
         return 0
       }
 
       await apiFetch(running, "/__api/shutdown", { method: "POST" }).catch(() => {})
-      console.log(`surface-daemon: stopped (pid=${running.pid})`)
+      console.log(`babashell: stopped (pid=${running.pid})`)
 
       return 0
     }
@@ -265,7 +276,7 @@ export async function runCli(argv: readonly string[]): Promise<number> {
     if (cmd.flags.json) {
       console.log(JSON.stringify(info, null, 2))
     } else {
-      console.log(`surface-daemon: started http://127.0.0.1:${info.port} (pid=${info.pid})`)
+      console.log(`babashell: started http://localhost:${info.port}/ (pid=${info.pid})`)
     }
 
     return 0
@@ -273,9 +284,34 @@ export async function runCli(argv: readonly string[]): Promise<number> {
 
   const info = await startDaemonBackground(cmd.flags)
 
-  if (cmd.kind === "ls") {
-    const query = new URLSearchParams({ session: cmd.flags.session, projectDir })
-    const { data } = await apiFetch<ApiListResponse>(info, `/__api/ls?${query.toString()}`)
+  if (cmd.kind === "skills") {
+    const query = new URLSearchParams({ projectDir })
+    const { data } = await apiFetch<ApiSkillsResponse>(info, `/__api/skills?${query.toString()}`)
+
+    if (cmd.flags.json) {
+      console.log(JSON.stringify(data, null, 2))
+
+      return 0
+    }
+
+    console.log(`shell: http://localhost:${info.port}/`)
+    if (data.skills.length === 0) {
+      console.log("  (no skills discovered)")
+
+      return 0
+    }
+    for (const s of data.skills) {
+      const caps = Object.keys(s.capabilities)
+      console.log(`  ${s.name}  ${s.hasUi ? "visual" : "script"}  ${s.mode}  grant=${s.grantStatus}  caps=[${caps.join(",")}]`)
+    }
+
+    return 0
+  }
+
+  if (cmd.kind === "pages") {
+    const query = new URLSearchParams(cmd.flags.all ? { all: "1" } : {})
+    const qs = query.toString()
+    const { data } = await apiFetch<ApiPagesResponse>(info, `/__api/pages${qs ? `?${qs}` : ""}`)
 
     if (cmd.flags.json) {
       console.log(JSON.stringify(data, null, 2))
@@ -287,26 +323,31 @@ export async function runCli(argv: readonly string[]): Promise<number> {
     if (notices) {
       console.log(notices)
     }
-    console.log(`session: ${data.session} (launcher: http://localhost:${info.port}/)`)
-    if (data.skills.length === 0) {
-      console.log("  (no skills discovered)")
+    console.log(`shell: http://localhost:${info.port}/`)
+    if (data.pages.length === 0) {
+      console.log("  (no open pages — open one in BabaShell or run `baba open <skill>`)")
 
       return 0
     }
-    for (const s of data.skills) {
-      console.log(`  ${s.name}  [${s.owner}]  gen=${s.gen}  ${s.mode}  ${s.hasUi ? "visual" : "script"}  ${s.url}`)
+    for (const p of data.pages) {
+      console.log(`  ${p.pageId}  ${p.skill}  [${p.runtime}]  gen=${p.gen}  ${p.route}  ${p.shellUrl}`)
     }
 
     return 0
   }
 
   if (cmd.kind === "open") {
-    const { status, data } = await apiFetch<{ url?: string; fallbackUrl?: string; error?: { message: string } }>(
+    const { status, data } = await apiFetch<ApiOpenPageResponse & { error?: { message: string } }>(
       info,
       "/__api/open",
       {
         method: "POST",
-        body: JSON.stringify({ session: cmd.flags.session, skill: cmd.skill, projectDir }),
+        body: JSON.stringify({
+          skill: cmd.skill,
+          ...(cmd.flags.id ? { pageId: cmd.flags.id } : {}),
+          ...(cmd.flags.headless ? { headless: true } : {}),
+          projectDir,
+        }),
       },
     )
 
@@ -319,7 +360,57 @@ export async function runCli(argv: readonly string[]): Promise<number> {
     if (cmd.flags.json) {
       console.log(JSON.stringify(data, null, 2))
     } else {
-      console.log(data.url)
+      console.log(`${data.pageId}  ${data.skill}  [${data.runtime}]  gen=${data.gen}  ${data.shellUrl}`)
+    }
+
+    return 0
+  }
+
+  if (cmd.kind === "close") {
+    const { status, data } = await apiFetch<ApiClosePageResponse & { error?: { message: string } }>(
+      info,
+      "/__api/close",
+      {
+        method: "POST",
+        body: JSON.stringify({ pageId: cmd.pageId }),
+      },
+    )
+
+    if (status !== 200) {
+      console.error(data.error?.message ?? `Failed to close ${cmd.pageId}`)
+
+      return 1
+    }
+
+    if (cmd.flags.json) {
+      console.log(JSON.stringify(data, null, 2))
+    } else {
+      console.log(`closed ${data.pageId} (gen ${data.gen}, saved=${data.saved})`)
+    }
+
+    return 0
+  }
+
+  if (cmd.kind === "reload") {
+    const { status, data } = await apiFetch<ApiReloadPageResponse & { error?: { message: string } }>(
+      info,
+      "/__api/reload",
+      {
+        method: "POST",
+        body: JSON.stringify({ pageId: cmd.pageId }),
+      },
+    )
+
+    if (status !== 200) {
+      console.error(data.error?.message ?? `Failed to reload ${cmd.pageId}`)
+
+      return 1
+    }
+
+    if (cmd.flags.json) {
+      console.log(JSON.stringify(data, null, 2))
+    } else {
+      console.log(`reloaded ${data.pageId} (${data.skill}, gen ${data.gen}, sha=${data.bundleSha256})`)
     }
 
     return 0
@@ -352,14 +443,39 @@ export async function runCli(argv: readonly string[]): Promise<number> {
     return 0
   }
 
-  if (cmd.kind === "diagnose") {
-    const query = new URLSearchParams({ session: cmd.targetSession })
-    const { data } = await apiFetch<ApiDiagnoseResponse>(info, `/__api/diagnose?${query.toString()}`)
+  if (cmd.kind === "revoke") {
+    const { status, data } = await apiFetch<ApiRevokeResponse & { error?: { message: string } }>(
+      info,
+      "/__api/revoke",
+      {
+        method: "POST",
+        body: JSON.stringify({ skill: cmd.skill }),
+      },
+    )
+
+    if (status !== 200) {
+      console.error(data.error?.message ?? `Failed to revoke ${cmd.skill}`)
+
+      return 1
+    }
 
     if (cmd.flags.json) {
       console.log(JSON.stringify(data, null, 2))
     } else {
-      console.log(`session: ${data.session}`)
+      console.log(`revoked ${data.skill}`)
+    }
+
+    return 0
+  }
+
+  if (cmd.kind === "diagnose") {
+    const query = cmd.pageId ? `?${new URLSearchParams({ pageId: cmd.pageId }).toString()}` : ""
+    const { data } = await apiFetch<ApiDiagnoseResponse>(info, `/__api/diagnose${query}`)
+
+    if (cmd.flags.json) {
+      console.log(JSON.stringify(data, null, 2))
+    } else {
+      console.log(`scope: ${data.pageId ?? "all pages"}`)
       console.log(formatDiagnosticReport(data.report))
     }
 
@@ -373,17 +489,15 @@ export async function runCli(argv: readonly string[]): Promise<number> {
       {
         method: "POST",
         body: JSON.stringify({
-          session: cmd.flags.session,
-          skill: cmd.skill,
+          pageId: cmd.pageId,
           route: cmd.route,
           full: cmd.flags.full,
-          projectDir,
         }),
       },
     )
 
     if (status !== 200) {
-      console.error(data.error?.message ?? `Failed to read ${cmd.skill}`)
+      console.error(data.error?.message ?? `Failed to read ${cmd.pageId}`)
 
       return 1
     }
@@ -391,7 +505,7 @@ export async function runCli(argv: readonly string[]): Promise<number> {
     if (cmd.flags.json) {
       console.log(JSON.stringify(data, null, 2))
     } else {
-      console.log(formatViewRead(data.skill, data.result, data.notices))
+      console.log(formatViewRead(`${data.skill} (${data.pageId})`, data.result, data.notices))
     }
 
     return 0
@@ -399,7 +513,7 @@ export async function runCli(argv: readonly string[]): Promise<number> {
 
   if (cmd.kind === "act") {
     if (cmd.flags.gen === undefined) {
-      console.error(`Missing --gen <N> for mutating action "${cmd.skill} ${cmd.handle}"`)
+      console.error(`Missing --gen <N> for mutating action "${cmd.pageId} ${cmd.handle}"`)
 
       return 1
     }
@@ -407,13 +521,11 @@ export async function runCli(argv: readonly string[]): Promise<number> {
     const { data } = await apiFetch<ApiActResponse>(info, "/__api/act", {
       method: "POST",
       body: JSON.stringify({
-        session: cmd.flags.session,
-        skill: cmd.skill,
+        pageId: cmd.pageId,
         handle: cmd.handle,
         payload: cmd.payload,
         gen: cmd.flags.gen,
         ...(cmd.route ? { route: cmd.route } : {}),
-        projectDir,
       }),
     })
 
@@ -433,10 +545,8 @@ export async function runCli(argv: readonly string[]): Promise<number> {
   const { data } = await apiFetch<ApiBatchResponse>(info, "/__api/batch", {
     method: "POST",
     body: JSON.stringify({
-      session: cmd.flags.session,
       ...(cmd.flags.gen !== undefined ? { startGen: cmd.flags.gen } : {}),
       steps: cmd.steps,
-      projectDir,
     }),
   })
 
@@ -453,7 +563,7 @@ export async function runCli(argv: readonly string[]): Promise<number> {
 
   for (const r of data.results) {
     if (r.step.kind === "view" && r.view) {
-      console.log(`[step ${r.index + 1}] ${formatViewRead(r.step.skill, r.view)}`)
+      console.log(`[step ${r.index + 1}] ${formatViewRead(r.step.pageId, r.view)}`)
     } else if (r.act) {
       const formatted = formatActOutcome(r.act)
       console.log(`[step ${r.index + 1}] ${formatted.text}`)

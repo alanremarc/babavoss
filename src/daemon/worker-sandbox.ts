@@ -6,7 +6,7 @@ interface WorkerStartPayload {
   readonly rpcUrl: string
   readonly launchToken: string
   readonly skill: string
-  readonly session: string
+  readonly pageId: string
   readonly entryBundleCode: string
 }
 
@@ -84,7 +84,7 @@ async function bootSandbox(payload: WorkerStartPayload): Promise<void> {
   box.__SURFACE_RPC_URL = payload.rpcUrl
   box.__SURFACE_LAUNCH_TOKEN = payload.launchToken
   box.__SURFACE_SKILL = payload.skill
-  box.__SURFACE_SESSION = payload.session
+  box.__SURFACE_PAGE_ID = payload.pageId
 
   const ws = new NativeWebSocket(payload.rpcUrl)
 

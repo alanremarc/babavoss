@@ -158,6 +158,12 @@ function connectSurface(options = {}) {
       }
       return;
     }
+    if (msg.type === "reload") {
+      if (typeof location !== "undefined" && typeof location.reload === "function") {
+        location.reload();
+      }
+      return;
+    }
     if (msg.type === "lease_demoted") {
       emitRole("follower", currentGen);
       return;

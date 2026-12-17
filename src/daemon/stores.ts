@@ -1,4 +1,4 @@
-// File-backed SaveStore, PermissionStore, AuditLog, and DaemonInfo adapters under SURFACE_HOME
+// File-backed per-page SaveStore, PermissionStore, AuditLog, and DaemonInfo adapters
 
 import { appendFile, mkdir, readdir, readFile, unlink } from "node:fs/promises"
 import { join } from "node:path"
@@ -26,16 +26,16 @@ export class FileSaveStore implements SaveStore {
     this.paths = paths
   }
 
-  savePath(session: string, skill: string): string {
-    return join(this.paths.sessionsDir, session, `${skill}.save.json`)
+  savePath(pageId: string): string {
+    return join(this.paths.savesDir, `${pageId}.save.json`)
   }
 
-  async load(session: string, skill: string): Promise<SaveEnvelope | null> {
+  async load(pageId: string): Promise<SaveEnvelope | null> {
     try {
-      const raw = await readFile(this.savePath(session, skill), "utf8")
+      const raw = await readFile(this.savePath(pageId), "utf8")
       const parsed = JSON.parse(raw) as SaveEnvelope
 
-      if (parsed && parsed.schemaVersion === 1 && typeof parsed.gen === "number") {
+      if (parsed && parsed.schemaVersion === 1 && typeof parsed.gen === "number" && typeof parsed.pageId === "string") {
         return parsed
       }
 
@@ -49,21 +49,38 @@ export class FileSaveStore implements SaveStore {
   }
 
   async save(envelope: SaveEnvelope): Promise<void> {
-    const file = this.savePath(envelope.session, envelope.skill)
+    const file = this.savePath(envelope.pageId)
     await writeFileAtomic(file, `${JSON.stringify(envelope, null, 2)}\n`)
   }
 
-  async listSessions(): Promise<readonly string[]> {
+  async list(): Promise<readonly SaveEnvelope[]> {
     try {
-      const entries = await readdir(this.paths.sessionsDir, { withFileTypes: true })
+      const entries = await readdir(this.paths.savesDir, { withFileTypes: true })
+      const envelopes: SaveEnvelope[] = []
 
-      return entries.filter((e) => e.isDirectory()).map((e) => e.name).sort()
+      for (const entry of entries) {
+        if (!entry.isFile() || !entry.name.endsWith(".save.json")) {
+          continue
+        }
+        const pageId = entry.name.slice(0, -".save.json".length)
+        const env = await this.load(pageId).catch(() => null)
+
+        if (env) {
+          envelopes.push(env)
+        }
+      }
+
+      return envelopes.sort((a, b) => b.savedAt.localeCompare(a.savedAt) || a.pageId.localeCompare(b.pageId))
     } catch (err) {
       if (isNotFound(err)) {
         return []
       }
       throw err
     }
+  }
+
+  async remove(pageId: string): Promise<void> {
+    await unlink(this.savePath(pageId)).catch(() => {})
   }
 }
 
@@ -135,18 +152,18 @@ export class FileAuditLog implements AuditLog {
     this.paths = paths
   }
 
-  auditPath(session: string): string {
-    return join(this.paths.auditDir, `${session}.jsonl`)
+  auditPath(pageId: string): string {
+    return join(this.paths.auditDir, `${pageId}.jsonl`)
   }
 
   async append(event: AuditEvent): Promise<void> {
     await mkdir(this.paths.auditDir, { recursive: true })
-    await appendFile(this.auditPath(event.session), `${JSON.stringify(event)}\n`, "utf8")
+    await appendFile(this.auditPath(event.pageId), `${JSON.stringify(event)}\n`, "utf8")
   }
 
-  async read(session: string): Promise<readonly AuditEvent[]> {
+  private async readFileLines(filePath: string): Promise<AuditEvent[]> {
     try {
-      const raw = await readFile(this.auditPath(session), "utf8")
+      const raw = await readFile(filePath, "utf8")
       const events: AuditEvent[] = []
 
       for (const line of raw.split("\n")) {
@@ -163,6 +180,32 @@ export class FileAuditLog implements AuditLog {
       }
 
       return events
+    } catch (err) {
+      if (isNotFound(err)) {
+        return []
+      }
+      throw err
+    }
+  }
+
+  async read(pageId?: string): Promise<readonly AuditEvent[]> {
+    if (pageId) {
+      return this.readFileLines(this.auditPath(pageId))
+    }
+
+    try {
+      const entries = await readdir(this.paths.auditDir, { withFileTypes: true })
+      const all: AuditEvent[] = []
+
+      for (const entry of entries) {
+        if (!entry.isFile() || !entry.name.endsWith(".jsonl")) {
+          continue
+        }
+        const rows = await this.readFileLines(join(this.paths.auditDir, entry.name))
+        all.push(...rows)
+      }
+
+      return all.sort((a, b) => a.ts.localeCompare(b.ts))
     } catch (err) {
       if (isNotFound(err)) {
         return []

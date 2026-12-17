@@ -1,4 +1,4 @@
-// Pure surface.json manifest validation and *.localhost Host header parser
+// Pure surface.json manifest validation and *.localhost Host header parser (<skill>.<pageId>.localhost)
 
 import { CAPABILITY_NAMES } from "../contracts/index.ts"
 import type {
@@ -15,12 +15,11 @@ export type ManifestValidationResult =
   | { readonly ok: false; readonly errors: readonly string[] }
 
 export type ParsedHostRoute =
-  | { readonly kind: "launcher" }
-  | { readonly kind: "skill"; readonly skill: string; readonly session: string }
+  | { readonly kind: "shell" }
+  | { readonly kind: "page"; readonly skill: string; readonly pageId: string }
   | { readonly kind: "invalid"; readonly host: string }
 
-const SKILL_NAME_RE = /^[a-z0-9][a-z0-9-]{0,62}$/
-const SESSION_NAME_RE = /^[a-z0-9][a-z0-9-]{0,62}$/
+const SLUG_RE = /^[a-z0-9][a-z0-9-]{0,62}$/
 const CAPABILITY_SET: ReadonlySet<string> = new Set(CAPABILITY_NAMES)
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -37,6 +36,7 @@ function validateCapabilities(raw: unknown, errors: string[]): CapabilityDeclara
   }
   if (!isRecord(raw)) {
     errors.push("capabilities must be an object")
+
     return undefined
   }
 
@@ -99,7 +99,7 @@ export function validateManifest(raw: unknown): ManifestValidationResult {
   if (raw.schemaVersion !== 1) {
     errors.push("schemaVersion must be 1")
   }
-  if (typeof raw.name !== "string" || !SKILL_NAME_RE.test(raw.name)) {
+  if (typeof raw.name !== "string" || !SLUG_RE.test(raw.name)) {
     errors.push("name must be a lowercase slug matching /^[a-z0-9][a-z0-9-]{0,62}$/")
   }
   if (typeof raw.version !== "string" || raw.version.trim().length === 0) {
@@ -143,18 +143,18 @@ export function validateManifest(raw: unknown): ManifestValidationResult {
 }
 
 export function isValidSlug(value: string): boolean {
-  return SESSION_NAME_RE.test(value)
+  return SLUG_RE.test(value)
 }
 
 export function parseHostHeader(hostHeader: string | null | undefined): ParsedHostRoute {
   if (!hostHeader) {
-    return { kind: "launcher" }
+    return { kind: "shell" }
   }
 
   const withoutPort = hostHeader.trim().toLowerCase().replace(/:\d+$/, "")
 
   if (withoutPort === "localhost" || withoutPort === "127.0.0.1" || withoutPort === "[::1]") {
-    return { kind: "launcher" }
+    return { kind: "shell" }
   }
 
   if (withoutPort.endsWith(".localhost")) {
@@ -163,10 +163,10 @@ export function parseHostHeader(hostHeader: string | null | undefined): ParsedHo
 
     if (parts.length === 2) {
       const skill = parts[0] ?? ""
-      const session = parts[1] ?? ""
+      const pageId = parts[1] ?? ""
 
-      if (SKILL_NAME_RE.test(skill) && SESSION_NAME_RE.test(session)) {
-        return { kind: "skill", skill, session }
+      if (SLUG_RE.test(skill) && SLUG_RE.test(pageId)) {
+        return { kind: "page", skill, pageId }
       }
     }
   }

@@ -37,7 +37,7 @@ export function analyzeAuditEvents(
     view: 0,
     act: 0,
     syscall: 0,
-    lease: 0,
+    page: 0,
   }
 
   const maxViewByRoute = new Map<string, { skill: string; route: string; bytes: number; count: number }>()
@@ -243,7 +243,7 @@ export function analyzeAuditEvents(
 
 export function formatDiagnosticReport(report: DiagnosticReport): string {
   const lines: string[] = [
-    `audit events: ${report.totalEvents} (view=${report.byKind.view}, act=${report.byKind.act}, syscall=${report.byKind.syscall}, lease=${report.byKind.lease})`,
+    `audit events: ${report.totalEvents} (view=${report.byKind.view}, act=${report.byKind.act}, syscall=${report.byKind.syscall}, page=${report.byKind.page})`,
   ]
 
   if (report.findings.length === 0) {

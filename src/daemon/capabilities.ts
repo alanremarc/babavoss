@@ -18,6 +18,7 @@ import type {
   HostSyscallContext,
   NetParams,
   NetResult,
+  PendingPermissionAlert,
   PermissionStore,
   SurfaceErrorShape,
 } from "../contracts/index.ts"
@@ -96,21 +97,22 @@ function sanitizeTarget(method: CapabilityName, params: unknown): string {
 export class DaemonHostCapabilities implements HostCapabilities {
   private readonly permissions: PermissionStore
   private readonly audit: AuditLog
+  private readonly onDenied?: (alert: PendingPermissionAlert) => void
   private readonly watches = new Map<string, Array<{ watchId: string; close: () => void }>>()
   private watchSeq = 0
 
-  constructor(permissions: PermissionStore, audit: AuditLog) {
+  constructor(
+    permissions: PermissionStore,
+    audit: AuditLog,
+    onDenied?: (alert: PendingPermissionAlert) => void,
+  ) {
     this.permissions = permissions
     this.audit = audit
+    this.onDenied = onDenied
   }
 
-  private watchKey(session: string, skill: string): string {
-    return `${session}\0${skill}`
-  }
-
-  async closeWatches(session: string, skill: string): Promise<void> {
-    const key = this.watchKey(session, skill)
-    const list = this.watches.get(key)
+  async closeWatches(pageId: string): Promise<void> {
+    const list = this.watches.get(pageId)
 
     if (!list) {
       return
@@ -118,7 +120,7 @@ export class DaemonHostCapabilities implements HostCapabilities {
     for (const item of list) {
       item.close()
     }
-    this.watches.delete(key)
+    this.watches.delete(pageId)
   }
 
   async execute(method: CapabilityName, params: unknown, ctx: HostSyscallContext): Promise<unknown> {
@@ -180,9 +182,10 @@ export class DaemonHostCapabilities implements HostCapabilities {
     )
 
     if (!decision.allowed) {
+      const nowIso = new Date().toISOString()
       await this.audit.append({
-        ts: new Date().toISOString(),
-        session: ctx.session,
+        ts: nowIso,
+        pageId: ctx.pageId,
         skill: ctx.skill.name,
         actor: "system",
         kind: "syscall",
@@ -191,6 +194,15 @@ export class DaemonHostCapabilities implements HostCapabilities {
         decision: "deny",
         reason: decision.reason,
         latencyMs: Math.round(performance.now() - start),
+      })
+
+      this.onDenied?.({
+        skill: ctx.skill.name,
+        pageId: ctx.pageId,
+        capability: method,
+        target,
+        reason: decision.reason,
+        at: nowIso,
       })
 
       throw new CapabilityDeniedError({
@@ -216,7 +228,7 @@ export class DaemonHostCapabilities implements HostCapabilities {
 
       await this.audit.append({
         ts: new Date().toISOString(),
-        session: ctx.session,
+        pageId: ctx.pageId,
         skill: ctx.skill.name,
         actor: "system",
         kind: "syscall",
@@ -294,10 +306,9 @@ export class DaemonHostCapabilities implements HostCapabilities {
         eventType: eventType === "rename" ? "rename" : "change",
       })
     })
-    const key = this.watchKey(ctx.session, ctx.skill.name)
-    const list = this.watches.get(key) ?? []
+    const list = this.watches.get(ctx.pageId) ?? []
     list.push({ watchId, close: () => watcher.close() })
-    this.watches.set(key, list)
+    this.watches.set(ctx.pageId, list)
 
     return { watchId }
   }

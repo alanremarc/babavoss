@@ -1,10 +1,10 @@
-// WebSocket RPC frames between Host Daemon and Skill VMs plus CLI control API envelopes
+// WebSocket RPC frames between BabaShell Host and Page VMs plus CLI/Shell control API envelopes
 
-import type { DiagnosticReport } from "./audit.ts"
+import type { AuditEvent, DiagnosticReport } from "./audit.ts"
 import type { ViewDiff, ViewReadResult } from "./diff.ts"
 import type { SurfaceErrorShape } from "./errors.ts"
-import type { LeaseOwnerKind, SessionNotice } from "./lease.ts"
 import type { CapabilityDeclarations, CapabilityName, SkillBundleMode } from "./manifest.ts"
+import type { PageNotice, PageRuntimeKind } from "./page.ts"
 import type { ActResult, FsWatchEvent, ViewSnapshot } from "./surface.ts"
 
 export type ClientRole = "browser" | "headless"
@@ -73,6 +73,11 @@ export type RpcDaemonToClient =
       readonly hasSnapshot: boolean
     }
   | {
+      readonly type: "reload"
+      readonly bundleSha256: string
+      readonly gen: number
+    }
+  | {
       readonly type: "vm_view"
       readonly id: string
       readonly route: string
@@ -131,6 +136,8 @@ export type RpcDaemonToClient =
       readonly error: SurfaceErrorShape
     }
 
+export type SkillGrantStatus = "none" | "granted" | "stale"
+
 export interface ApiSkillSummary {
   readonly name: string
   readonly description: string
@@ -138,76 +145,129 @@ export interface ApiSkillSummary {
   readonly mode: SkillBundleMode
   readonly hasUi: boolean
   readonly bundleSha256: string
-  readonly owner: LeaseOwnerKind
-  readonly gen: number
-  readonly url: string
   readonly capabilities: CapabilityDeclarations
+  readonly grantStatus: SkillGrantStatus
+  readonly grantedAt?: string
+  readonly grantedSha256?: string
+  readonly grantedCapabilities?: CapabilityDeclarations
 }
 
-export interface ApiListResponse {
-  readonly session: string
-  readonly notices: readonly SessionNotice[]
+export interface ApiSkillsResponse {
   readonly skills: readonly ApiSkillSummary[]
 }
 
-export interface ApiViewRequest {
-  readonly session: string
+export interface ApiPageSummary {
+  readonly pageId: string
   readonly skill: string
+  readonly projectDir: string
+  readonly runtime: PageRuntimeKind
+  readonly gen: number
   readonly route: string
-  readonly full?: boolean
+  readonly url: string
+  readonly shellUrl: string
+  readonly updatedAt: string
+  readonly hasSave: boolean
+}
+
+export interface ApiPagesResponse {
+  readonly notices: readonly PageNotice[]
+  readonly pages: readonly ApiPageSummary[]
+}
+
+export interface ApiOpenPageRequest {
+  readonly skill: string
+  readonly pageId?: string
+  readonly headless?: boolean
   readonly projectDir?: string
 }
 
-export interface ApiViewResponse {
-  readonly session: string
+export interface ApiOpenPageResponse {
+  readonly pageId: string
   readonly skill: string
-  readonly notices: readonly SessionNotice[]
+  readonly runtime: PageRuntimeKind
+  readonly gen: number
+  readonly url: string
+  readonly shellUrl: string
+  readonly resumed: boolean
+}
+
+export interface ApiClosePageRequest {
+  readonly pageId: string
+}
+
+export interface ApiClosePageResponse {
+  readonly ok: true
+  readonly pageId: string
+  readonly gen: number
+  readonly saved: boolean
+}
+
+export interface ApiReloadPageRequest {
+  readonly pageId: string
+}
+
+export interface ApiReloadPageResponse {
+  readonly ok: true
+  readonly pageId: string
+  readonly skill: string
+  readonly gen: number
+  readonly bundleSha256: string
+}
+
+export interface ApiViewRequest {
+  readonly pageId: string
+  readonly route: string
+  readonly full?: boolean
+}
+
+export interface ApiViewResponse {
+  readonly pageId: string
+  readonly skill: string
+  readonly notices: readonly PageNotice[]
   readonly result: ViewReadResult
 }
 
 export interface ApiActRequest {
-  readonly session: string
-  readonly skill: string
+  readonly pageId: string
   readonly handle: string
   readonly payload?: unknown
   readonly gen: number
   readonly route?: string
-  readonly projectDir?: string
 }
 
 export interface ApiActOkResponse {
   readonly ok: true
   readonly status: 200
-  readonly session: string
+  readonly pageId: string
   readonly skill: string
   readonly gen: number
   readonly quiet: boolean
   readonly route?: string
   readonly summary?: string
-  readonly notices: readonly SessionNotice[]
+  readonly notices: readonly PageNotice[]
   readonly view?: ViewReadResult
 }
 
 export interface ApiActRefusalResponse {
   readonly ok: false
   readonly status: 422
-  readonly session: string
+  readonly pageId: string
   readonly skill: string
   readonly gen: number
   readonly reason: string
-  readonly notices: readonly SessionNotice[]
+  readonly notices: readonly PageNotice[]
 }
 
 export interface ApiActConflictResponse {
   readonly ok: false
   readonly status: 409
-  readonly session: string
+  readonly pageId: string
   readonly skill: string
   readonly expectedGen: number
   readonly currentGen: number
   readonly diff?: ViewDiff
   readonly view?: ViewSnapshot
-  readonly notices: readonly SessionNotice[]
+  readonly notices: readonly PageNotice[]
 }
 
 export type ApiActResponse =
@@ -218,23 +278,21 @@ export type ApiActResponse =
 export type ApiBatchStep =
   | {
       readonly kind: "view"
-      readonly skill: string
+      readonly pageId: string
       readonly route: string
       readonly full?: boolean
     }
   | {
       readonly kind: "act"
-      readonly skill: string
+      readonly pageId: string
       readonly handle: string
       readonly payload?: unknown
       readonly route?: string
     }
 
 export interface ApiBatchRequest {
-  readonly session: string
   readonly startGen?: number
   readonly steps: readonly ApiBatchStep[]
-  readonly projectDir?: string
 }
 
 export interface ApiBatchStepResult {
@@ -249,9 +307,8 @@ export interface ApiBatchStepResult {
 }
 
 export interface ApiBatchResponse {
-  readonly session: string
   readonly ok: boolean
-  readonly notices: readonly SessionNotice[]
+  readonly notices: readonly PageNotice[]
   readonly results: readonly ApiBatchStepResult[]
 }
 
@@ -269,8 +326,37 @@ export interface ApiPermitResponse {
   readonly grantedAt: string
 }
 
+export interface ApiRevokeRequest {
+  readonly skill: string
+}
+
+export interface ApiRevokeResponse {
+  readonly ok: true
+  readonly skill: string
+}
+
+export interface PendingPermissionAlert {
+  readonly skill: string
+  readonly pageId: string
+  readonly capability: CapabilityName
+  readonly target: string
+  readonly reason: string
+  readonly at: string
+}
+
+export interface ApiPermissionsResponse {
+  readonly skills: readonly ApiSkillSummary[]
+  readonly pending: readonly PendingPermissionAlert[]
+}
+
+export interface ApiAuditResponse {
+  readonly pageId?: string
+  readonly events: readonly AuditEvent[]
+  readonly report: DiagnosticReport
+}
+
 export interface ApiDiagnoseResponse {
-  readonly session: string
+  readonly pageId?: string
   readonly report: DiagnosticReport
 }
 
@@ -281,4 +367,18 @@ export interface ApiStatusResponse {
   readonly home: string
   readonly uptimeMs: number
   readonly headlessBackend: string
+}
+
+export type ShellEventKind =
+  | "pages_changed"
+  | "skills_changed"
+  | "permissions_changed"
+  | "audit_event"
+  | "page_reloaded"
+  | "permission_denied"
+
+export interface ShellEvent {
+  readonly type: ShellEventKind
+  readonly at: string
+  readonly payload?: unknown
 }
