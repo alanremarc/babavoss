@@ -2,7 +2,7 @@
 
 export type AppearanceMode = "system" | "light" | "dark"
 
-export type ThemePresetId = "neutral" | "absolutely" | "ocean" | "custom"
+export type ThemePresetId = "neutral" | "absolutely" | "ocean" | "dynamic"
 
 export type RailSide = "left" | "right"
 

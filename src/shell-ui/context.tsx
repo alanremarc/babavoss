@@ -1,0 +1,52 @@
+// Shared React context for BabaShell navigation, daemon API calls, live SSE state, and settings sync
+
+import { createContext, useContext } from "react"
+import type {
+  ApiPageSummary,
+  ApiSkillSummary,
+  PendingPermissionAlert,
+  ShellSettings,
+  ShellSettingsPatch,
+} from "../contracts/index.ts"
+
+export interface ShellBootstrap {
+  readonly port: number
+  readonly token: string
+  readonly projectDir: string
+  readonly projectName: string
+  readonly version: string
+  readonly settings: ShellSettings
+}
+
+export interface ShellContextValue {
+  readonly bootstrap: ShellBootstrap
+  readonly route: string
+  readonly navigate: (to: string) => void
+  readonly skills: readonly ApiSkillSummary[]
+  readonly pages: readonly ApiPageSummary[]
+  readonly pendingPermissions: readonly PendingPermissionAlert[]
+  readonly settings: ShellSettings
+  readonly resolvedDark: boolean
+  readonly api: <T>(path: string, init?: RequestInit) => Promise<T>
+  readonly previewSettings: (patch: ShellSettingsPatch) => void
+  readonly updateSettings: (patch: ShellSettingsPatch) => Promise<void>
+  readonly openSkillPage: (skill: string, opts?: { pageId?: string; headless?: boolean }) => Promise<void>
+  readonly closePage: (pageId: string) => Promise<void>
+  readonly reloadPage: (pageId: string) => Promise<void>
+  readonly permitSkill: (skill: string) => Promise<void>
+  readonly revokeSkill: (skill: string) => Promise<void>
+  readonly notify: (text: string) => void
+  readonly refreshCore: () => Promise<void>
+}
+
+export const ShellContext = createContext<ShellContextValue | null>(null)
+
+export function useShell(): ShellContextValue {
+  const ctx = useContext(ShellContext)
+
+  if (!ctx) {
+    throw new Error("useShell must be used inside ShellContext.Provider")
+  }
+
+  return ctx
+}

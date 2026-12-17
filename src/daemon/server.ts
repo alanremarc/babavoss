@@ -71,7 +71,8 @@ import { loadHeadlessBundleFromDir, WorkerHeadlessRuntime } from "./headless-wor
 import { resolveDaemonPort, resolveSurfaceHome } from "./home.ts"
 import type { SurfaceHomePaths } from "./home.ts"
 import { buildSkillBundleToDir, FileSkillRegistry, hashDirectory } from "./registry.ts"
-import { renderShellHtml } from "./shell.ts"
+import { getPromptwareSkillDetail, listPromptwareWorkspace } from "./promptware.ts"
+import { ensureShellBundle, renderShellHtml } from "./shell.ts"
 import {
   FileAuditLog,
   FilePermissionStore,
@@ -1699,6 +1700,24 @@ export class SurfaceDaemon {
         return jsonResponse(await this.listSkills(projectDir))
       }
 
+      if (req.method === "GET" && url.pathname === "/__api/promptware") {
+        const projectDir = url.searchParams.get("projectDir") ?? this.defaultProjectDir
+
+        return jsonResponse(listPromptwareWorkspace(projectDir, this.paths.globalSkillsDir))
+      }
+
+      if (req.method === "GET" && url.pathname.startsWith("/__api/promptware/")) {
+        const slug = decodeURIComponent(url.pathname.slice("/__api/promptware/".length))
+        const projectDir = url.searchParams.get("projectDir") ?? this.defaultProjectDir
+        const detail = getPromptwareSkillDetail(projectDir, slug, this.paths.globalSkillsDir)
+
+        if (!detail) {
+          return jsonResponse({ error: { code: ERROR_CODES.E_NOT_FOUND, message: `skill "${slug}" not found` } }, 404)
+        }
+
+        return jsonResponse(detail)
+      }
+
       if (req.method === "GET" && url.pathname === "/__api/pages") {
         const includeClosed = url.searchParams.get("all") === "1"
         const drain = url.searchParams.get("peek") !== "1"
@@ -1875,6 +1894,32 @@ export class SurfaceDaemon {
         }
 
         if (parsedHost.kind === "shell") {
+          if (url.pathname.startsWith("/__shell/")) {
+            const rel = decodeURIComponent(url.pathname.slice("/__shell/".length))
+
+            if (!rel || rel.includes("/") || rel.includes("..")) {
+              return new Response("Not found", { status: 404 })
+            }
+            const bundle = await ensureShellBundle()
+            const bytes = bundle.assets.get(rel)
+
+            if (!bytes) {
+              return new Response(`Shell asset not found: ${rel}`, { status: 404 })
+            }
+            const ext = extname(rel).toLowerCase()
+
+            return new Response(bytes, {
+              status: 200,
+              headers: {
+                "content-type": MIME_TYPES[ext] ?? "application/octet-stream",
+                "cache-control": ext === ".woff2" || ext === ".woff" || ext === ".ttf"
+                  ? "public, max-age=31536000, immutable"
+                  : "no-store",
+              },
+            })
+          }
+
+          await ensureShellBundle()
           const settings = await self.getSettings()
           const html = renderShellHtml({
             port: self.port,

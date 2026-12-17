@@ -218,11 +218,12 @@ function needsTailwind(source: string): boolean {
   )
 }
 
-async function compileTailwindSheet(
+export async function compileTailwindSheet(
   cssPath: string,
   source: string,
   outDir: string,
   extraScripts: ReadonlyArray<{ content: string; extension: string }>,
+  publicPrefix = "/",
 ): Promise<string> {
   const { compile, optimize } = await import("@tailwindcss/node")
   const { Scanner } = await import("@tailwindcss/oxide")
@@ -271,7 +272,7 @@ async function compileTailwindSheet(
     const assetBytes = await readFile(assetPath)
     const hashedName = `asset-${Bun.hash(assetBytes).toString(16)}${extname(assetPath)}`
     await writeFile(join(outDir, hashedName), assetBytes)
-    rewrites.set(rawUrl, `/${hashedName}${suffix}`)
+    rewrites.set(rawUrl, `${publicPrefix}${hashedName}${suffix}`)
   }
 
   if (rewrites.size > 0) {

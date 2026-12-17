@@ -93,7 +93,72 @@ window.__surface = {
       const html = await shellRes.text()
       expect(html).toContain("babavoss")
       expect(html).toContain("__BABASHELL__")
+      expect(html).toContain("/__shell/main.js")
+      expect(html).toContain("/__shell/styles.css")
     }
+
+    // 1b. Compiled React + Tailwind v4 shell bundle assets served under /__shell/
+    const shellJsRes = await fetch(`http://127.0.0.1:${info.port}/__shell/main.js`, {
+      headers: { host: `localhost:${info.port}` },
+    })
+    expect(shellJsRes.status).toBe(200)
+    expect(shellJsRes.headers.get("content-type")).toContain("text/javascript")
+    expect((await shellJsRes.text()).length).toBeGreaterThan(1000)
+
+    const shellCssRes = await fetch(`http://127.0.0.1:${info.port}/__shell/styles.css`, {
+      headers: { host: `localhost:${info.port}` },
+    })
+    expect(shellCssRes.status).toBe(200)
+    expect(shellCssRes.headers.get("content-type")).toContain("text/css")
+    const shellCss = await shellCssRes.text()
+    expect(shellCss).toContain("--theme-hue")
+    expect(shellCss).toContain("--background")
+
+    const shellMissingRes = await fetch(`http://127.0.0.1:${info.port}/__shell/missing.js`, {
+      headers: { host: `localhost:${info.port}` },
+    })
+    expect(shellMissingRes.status).toBe(404)
+
+    // 1c. Promptware Salience GFM microscope API (/__api/promptware & /__api/promptware/:slug)
+    await writeFile(
+      join(skillDir, "SKILL.md"),
+      `---
+name: probe
+description: Sandbox probe promptware.
+---
+
+# Probe
+
+> Check sandbox invariants live.
+
+## Sandbox Rules
+
+> Keep every headless worker completely isolated.
+
+- **Attend — zero Bun globals:** headless V8 exposes no host globals.
+- **Mute — implicit host access:** every capability is gated.
+`,
+      "utf8",
+    )
+    const promptListRes = await fetch(`http://127.0.0.1:${info.port}/__api/promptware`, {
+      headers: { authorization: `Bearer ${info.token}` },
+    })
+    expect(promptListRes.status).toBe(200)
+    const promptList = (await promptListRes.json()) as {
+      skills: Array<{ slug: string; hasBaba: boolean; counts: { attend: number; mute: number } }>
+    }
+    const probeSummary = promptList.skills.find((s) => s.slug === "probe")
+    expect(probeSummary?.hasBaba).toBe(true)
+    expect((probeSummary?.counts.attend ?? 0) + (probeSummary?.counts.mute ?? 0)).toBeGreaterThanOrEqual(2)
+
+    const promptDetailRes = await fetch(`http://127.0.0.1:${info.port}/__api/promptware/probe`, {
+      headers: { authorization: `Bearer ${info.token}` },
+    })
+    expect(promptDetailRes.status).toBe(200)
+    const promptDetail = (await promptDetailRes.json()) as { slug: string; framings: unknown[]; files: Array<{ file: string }> }
+    expect(promptDetail.slug).toBe("probe")
+    expect(promptDetail.framings.length).toBeGreaterThanOrEqual(1)
+    expect(promptDetail.files[0]?.file).toBe("SKILL.md")
 
     // 2. Fallback /__open/<pageId>/<skill> redirect
     const redirectRes = await fetch(`http://127.0.0.1:${info.port}/__open/p-test/probe`, {

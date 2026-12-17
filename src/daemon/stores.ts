@@ -225,7 +225,7 @@ function clamp(value: number, lo: number, hi: number): number {
 
 function normalizeSettings(raw: Partial<ShellSettings> | null | undefined, base: ShellSettings = DEFAULT_SHELL_SETTINGS): ShellSettings {
   const mode = raw?.mode === "light" || raw?.mode === "dark" || raw?.mode === "system" ? raw.mode : base.mode
-  const theme = raw?.theme === "neutral" || raw?.theme === "absolutely" || raw?.theme === "ocean" || raw?.theme === "custom"
+  const theme = raw?.theme === "neutral" || raw?.theme === "absolutely" || raw?.theme === "ocean" || raw?.theme === "dynamic"
     ? raw.theme
     : base.theme
   const side = raw?.side === "left" || raw?.side === "right" ? raw.side : base.side
