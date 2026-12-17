@@ -18,7 +18,7 @@ export function hurtNote(counts: { readonly warnings: number; readonly openWince
     .join(" · ")
 }
 
-function GateDots({ gates }: { readonly gates: readonly GateKind[] }) {
+export function GateDots({ gates }: { readonly gates: readonly GateKind[] }) {
   const always = gates.filter((gate) => gate === "always").length
   const label = `${always} always loaded · ${gates.length - always} gated`
 
