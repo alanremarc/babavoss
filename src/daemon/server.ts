@@ -187,6 +187,10 @@ export class SurfaceDaemon {
     return `http://127.0.0.1:${this.port}`
   }
 
+  getLeaseOwner(session: string, skill: string): "idle" | "headless" | "browser" {
+    return this.leases.getSnapshot(session, skill).owner
+  }
+
   private slotKey(session: string, skill: string): string {
     return `${session}\0${skill}`
   }

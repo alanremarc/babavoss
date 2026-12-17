@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "name": "notes",
+  "version": "0.1.0",
+  "description": "Headless script-only stateful notes with capability-gated markdown export",
+  "entry": "./surface.ts",
+  "dist": "./dist",
+  "capabilities": {
+    "host.fs.write": {
+      "paths": ["$WORKSPACE/notes/**"]
+    }
+  }
+}

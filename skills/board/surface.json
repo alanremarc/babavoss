@@ -1,0 +1,9 @@
+{
+  "schemaVersion": 1,
+  "name": "board",
+  "version": "0.1.0",
+  "description": "Visual interactive HTML5 Canvas board with two-phase boot and live collaboration",
+  "entry": "./surface.ts",
+  "ui": "./ui/index.ts",
+  "dist": "./dist"
+}

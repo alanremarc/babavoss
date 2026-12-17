@@ -17,6 +17,6 @@
     "skipLibCheck": true,
     "types": ["bun"]
   },
-  "include": ["src", "spec"],
+  "include": ["src", "spec", "skills"],
   "exclude": ["**/node_modules/**", "**/dist/**"]
 }

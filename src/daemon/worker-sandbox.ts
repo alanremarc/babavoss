@@ -41,9 +41,11 @@ const BIND_GLOBALS = new Set([
   "structuredClone",
 ])
 
-function stripTrailingExports(code: string): string {
-  // Remove top-level ESM export statements so packed ESM bundles run inside AsyncFunction
+function prepareModuleForSandbox(code: string): string {
+  // Make packed ESM bundles (including code-split Bun.build chunks) executable inside sandboxed AsyncFunction
   return code
+    .replace(/\bimport\.meta\.url\b/g, "\"http://surface.local/surface.js\"")
+    .replace(/\bimport\.meta\b/g, "({ url: \"http://surface.local/surface.js\" })")
     .replace(/^\s*export\s+\{[^}]*\}\s*;?\s*$/gm, "")
     .replace(/^\s*export\s+default\s+/gm, "")
     .replace(/^\s*export\s+(?=(?:async\s+)?(?:function|const|let|var|class)\b)/gm, "")
@@ -271,7 +273,7 @@ async function bootSandbox(payload: WorkerStartPayload): Promise<void> {
     ...args: string[]
   ) => (...values: unknown[]) => Promise<unknown>
 
-  const executable = stripTrailingExports(payload.entryBundleCode)
+  const executable = prepareModuleForSandbox(payload.entryBundleCode)
   const runner = new AsyncFunction(
     "window",
     "self",
