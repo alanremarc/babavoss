@@ -299,7 +299,7 @@ export function ProjectPicker({
   }, [activeIndex])
 
   const commitPath = useCallback(
-    async (targetPath: string) => {
+    async (targetPath: string, friendlyName?: string) => {
       const existing = existingByPath.get(targetPath)
 
       if (existing) {
@@ -310,7 +310,7 @@ export function ProjectPicker({
       setSubmittingPath(targetPath)
       setError(null)
       try {
-        const created = await addProject(targetPath)
+        const created = await addProject(targetPath, friendlyName)
         onAdded(created)
       } catch (err) {
         setError(err instanceof Error ? err.message : String(err))
@@ -456,12 +456,12 @@ export function ProjectPicker({
         const chosen = browseEntries[activeIndex]
 
         if (chosen) {
-          void commitPath(chosen.path)
+          void commitPath(chosen.path, chosen.name)
 
           return
         }
         if (browse?.exists && browse.dir) {
-          void commitPath(browse.dir)
+          void commitPath(browse.dir, browse.current?.name)
 
           return
         }
@@ -475,7 +475,7 @@ export function ProjectPicker({
       const chosen = filteredDiscovered[activeIndex]?.entry
 
       if (chosen) {
-        void commitPath(chosen.path)
+        void commitPath(chosen.path, chosen.name)
       } else if (query.trim()) {
         void commitPath(query.trim())
       }
@@ -612,7 +612,7 @@ export function ProjectPicker({
               size="xs"
               variant="ghost"
               disabled={submittingPath !== null}
-              onClick={() => void commitPath(browse.current!.path)}
+              onClick={() => void commitPath(browse.current!.path, browse.current!.name)}
               className="h-5 shrink-0 gap-1 px-1.5 font-mono text-badge text-primary hover:text-primary"
             >
               <FolderPlusIcon className="size-3" aria-hidden />
@@ -710,7 +710,7 @@ export function ProjectPicker({
                         size="xs"
                         variant="ghost"
                         disabled={submittingPath !== null}
-                        onClick={() => void commitPath(entry.path)}
+                        onClick={() => void commitPath(entry.path, entry.name)}
                         className={cn(
                           "h-5 px-1.5 font-mono text-badge transition-opacity",
                           isActive ? "opacity-100" : "opacity-0 group-hover:opacity-100 focus-visible:opacity-100",
@@ -773,7 +773,7 @@ export function ProjectPicker({
                 <button
                   type="button"
                   disabled={submittingPath !== null}
-                  onClick={() => void commitPath(entry.path)}
+                  onClick={() => void commitPath(entry.path, entry.name)}
                   className="flex min-w-0 flex-1 cursor-pointer items-center gap-2.5 rounded-md px-2 py-1.5 text-start outline-none"
                 >
                   <span

@@ -236,9 +236,15 @@ export async function inspectDirectoryEntry(dir: string, homeDir: string): Promi
     countDirSkills(abs),
     stat(abs).catch(() => null),
   ])
+  const rawName = basename(abs) || abs
+  const parentName = basename(dirname(abs))
+  const name =
+    git.isWorktree && /^t3-[0-9a-f]{6,}/i.test(rawName) && parentName && parentName !== "worktrees"
+      ? `${parentName} (worktree)`
+      : rawName
 
   return {
-    name: basename(abs) || abs,
+    name,
     path: abs,
     displayPath: shortenHomePath(abs, homeDir),
     isGit: git.isGit,
