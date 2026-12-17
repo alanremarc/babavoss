@@ -36,7 +36,7 @@ const SELECTED_PROJECT_KEY = "babashell.selectedProject.v1"
 function loadSelectedProject(pathname: string): string | null {
   const initial = routeKind(pathname)
 
-  if ((initial.kind === "skills" || initial.kind === "page" || initial.kind === "workspace-place") && initial.projectSlug) {
+  if ("projectSlug" in initial && initial.projectSlug) {
     return initial.projectSlug
   }
   try {
@@ -78,9 +78,8 @@ function applyRootSettings(s: ShellSettings, prefersDark: boolean): boolean {
 }
 
 type ParsedShellRoute =
-  | { readonly kind: "home" }
-  | { readonly kind: "root"; readonly place: "permissions" | "audit" | "settings" }
-  | { readonly kind: "workspace-place"; readonly projectSlug: string; readonly place: "permissions" | "audit" | "settings" }
+  | { readonly kind: "home"; readonly projectSlug?: string }
+  | { readonly kind: "root"; readonly place: "permissions" | "audit" | "settings"; readonly projectSlug?: string }
   | { readonly kind: "skills"; readonly projectSlug?: string }
   | { readonly kind: "page"; readonly pageId: string; readonly projectSlug?: string }
 
@@ -94,15 +93,18 @@ function routeKind(pathname: string): ParsedShellRoute {
       return { kind: "page", projectSlug, pageId: decodeURIComponent(parts[3]) }
     }
     if (parts[2] === "permissions" || parts[2] === "audit" || parts[2] === "settings") {
-      return { kind: "workspace-place", projectSlug, place: parts[2] }
+      return { kind: "root", place: parts[2], projectSlug }
+    }
+    if (parts[2] === "skills" && parts[3]) {
+      return { kind: "skills", projectSlug }
     }
 
-    return { kind: "skills", projectSlug }
+    return { kind: "home", projectSlug }
   }
   if (parts[0] === "pages" && parts[1]) {
     return { kind: "page", pageId: decodeURIComponent(parts[1]) }
   }
-  if (parts[0] === "skills") {
+  if (parts[0] === "skills" && parts[1]) {
     return { kind: "skills" }
   }
   if (pathname === "/permissions") {
@@ -246,16 +248,7 @@ export function Shell({ bootstrap }: { readonly bootstrap: ShellBootstrap }) {
   )
 
   const navigate = useCallback((rawTo: string) => {
-    let to = rawTo
-    const currentParsed = routeKind(routeRef.current)
-
-    if (
-      (to === "/skills" || to.startsWith("/skills/")) &&
-      (currentParsed.kind === "skills" || currentParsed.kind === "page" || currentParsed.kind === "workspace-place") &&
-      currentParsed.projectSlug
-    ) {
-      to = `/w/${encodeURIComponent(currentParsed.projectSlug)}${to}`
-    }
+    const to = rawTo === "/skills" ? "/" : rawTo
 
     if (location.pathname !== to) {
       history.pushState(null, "", to)
@@ -361,33 +354,42 @@ export function Shell({ bootstrap }: { readonly bootstrap: ShellBootstrap }) {
     void waitForHostAndReload()
   }, [api, notify, waitForHostAndReload])
 
-  const selectProject = useCallback((slug: string | null) => {
-    setSelectedProjectSlug(slug)
-    try {
-      if (slug) {
-        sessionStorage.setItem(SELECTED_PROJECT_KEY, slug)
-      } else {
-        sessionStorage.removeItem(SELECTED_PROJECT_KEY)
+  const selectProject = useCallback(
+    (slug: string | null) => {
+      setSelectedProjectSlug(slug)
+      try {
+        if (slug) {
+          sessionStorage.setItem(SELECTED_PROJECT_KEY, slug)
+        } else {
+          sessionStorage.removeItem(SELECTED_PROJECT_KEY)
+        }
+      } catch {
+        // Ignore storage errors
       }
-    } catch {
-      // Ignore storage errors
-    }
-  }, [])
+      const cur = routeKind(routeRef.current)
+      // If zoomed into a skill detail or on a /w/<other>/... URL, normalize cleanly to the unified route
+      if (cur.kind === "skills") {
+        navigate("/")
+      } else if (cur.kind === "root" && cur.projectSlug) {
+        navigate(`/${cur.place}`)
+      } else if (cur.kind === "home" && cur.projectSlug) {
+        navigate("/")
+      }
+    },
+    [navigate],
+  )
 
   const parsedRoute = useMemo(() => routeKind(route), [route])
 
   const activeProject = useMemo<ApiProjectSummary | null>(() => {
-    if ((parsedRoute.kind === "skills" || parsedRoute.kind === "workspace-place") && parsedRoute.projectSlug) {
-      return projects.find((p) => p.slug === parsedRoute.projectSlug) ?? null
+    if ("projectSlug" in parsedRoute && parsedRoute.projectSlug) {
+      const bySlug = projects.find((p) => p.slug === parsedRoute.projectSlug)
+
+      if (bySlug) {
+        return bySlug
+      }
     }
     if (parsedRoute.kind === "page") {
-      if (parsedRoute.projectSlug) {
-        const bySlug = projects.find((p) => p.slug === parsedRoute.projectSlug)
-
-        if (bySlug) {
-          return bySlug
-        }
-      }
       const page = pages.find((x) => x.pageId === parsedRoute.pageId)
 
       if (page) {
@@ -402,39 +404,48 @@ export function Shell({ bootstrap }: { readonly bootstrap: ShellBootstrap }) {
   }, [parsedRoute, projects, pages, selectedProjectSlug])
 
   useEffect(() => {
-    if ((parsedRoute.kind === "skills" || parsedRoute.kind === "page" || parsedRoute.kind === "workspace-place") && parsedRoute.projectSlug) {
+    if ("projectSlug" in parsedRoute && parsedRoute.projectSlug) {
       if (selectedProjectSlug !== parsedRoute.projectSlug) {
-        selectProject(parsedRoute.projectSlug)
+        setSelectedProjectSlug(parsedRoute.projectSlug)
+        try {
+          sessionStorage.setItem(SELECTED_PROJECT_KEY, parsedRoute.projectSlug)
+        } catch {
+          // Ignore
+        }
       }
     } else if (parsedRoute.kind === "page") {
       const page = pages.find((x) => x.pageId === parsedRoute.pageId)
       const owner = page ? projects.find((p) => p.path === page.projectDir) : undefined
 
       if (owner && selectedProjectSlug !== owner.slug) {
-        selectProject(owner.slug)
+        setSelectedProjectSlug(owner.slug)
+        try {
+          sessionStorage.setItem(SELECTED_PROJECT_KEY, owner.slug)
+        } catch {
+          // Ignore
+        }
       }
     }
-  }, [parsedRoute, pages, projects, selectedProjectSlug, selectProject])
+  }, [parsedRoute, pages, projects, selectedProjectSlug])
 
   const activeProjectSlugRef = useRef<string | undefined>(undefined)
   activeProjectSlugRef.current =
     activeProject?.slug ??
-    ((parsedRoute.kind === "skills" || parsedRoute.kind === "page" || parsedRoute.kind === "workspace-place")
-      ? parsedRoute.projectSlug
-      : undefined) ??
+    ("projectSlug" in parsedRoute ? parsedRoute.projectSlug : undefined) ??
     selectedProjectSlug ??
     undefined
 
   const refreshCore = useCallback(async () => {
     try {
       const projSlug = activeProjectSlugRef.current
-      const projQuery = projSlug ? `?project=${encodeURIComponent(projSlug)}` : ""
+      const skillsQuery = projSlug ? `?project=${encodeURIComponent(projSlug)}&scope=project` : "?scope=user"
+      const permsQuery = projSlug ? `?project=${encodeURIComponent(projSlug)}` : ""
       const settingsQuery = projSlug ? `?project=${encodeURIComponent(projSlug)}&layered=1` : "?layered=1"
       const [projectsRes, skillsRes, pagesRes, permsRes, statusRes, layeredRes] = await Promise.all([
         api<ApiProjectsResponse>("/__api/projects"),
-        api<ApiSkillsResponse>(`/__api/skills${projQuery}`),
+        api<ApiSkillsResponse>(`/__api/skills${skillsQuery}`),
         api<ApiPagesResponse>("/__api/pages?all=1&peek=1"),
-        api<ApiPermissionsResponse>(`/__api/permissions${projQuery}`),
+        api<ApiPermissionsResponse>(`/__api/permissions${permsQuery}`),
         api<ApiStatusResponse>("/__api/status"),
         api<LayeredSettingsSnapshot>(`/__api/settings${settingsQuery}`),
       ])
@@ -505,7 +516,7 @@ export function Shell({ bootstrap }: { readonly bootstrap: ShellBootstrap }) {
       await refreshCore()
       const parsed = routeKind(routeRef.current)
 
-      if ((parsed.kind === "skills" || parsed.kind === "page" || parsed.kind === "workspace-place") && parsed.projectSlug === slug) {
+      if ("projectSlug" in parsed && parsed.projectSlug === slug) {
         navigate("/")
       }
     },
@@ -588,10 +599,7 @@ export function Shell({ bootstrap }: { readonly bootstrap: ShellBootstrap }) {
         notify(`Opened headless ${res.pageId} (${res.skill})`)
       } else {
         setLoadingPages((cur) => new Set(cur).add(res.pageId))
-        const dest = targetProject
-          ? `/w/${encodeURIComponent(targetProject)}/pages/${encodeURIComponent(res.pageId)}`
-          : `/pages/${encodeURIComponent(res.pageId)}`
-        navigate(dest)
+        navigate(`/pages/${encodeURIComponent(res.pageId)}`)
       }
     },
     [api, navigate, notify, refreshCore],
@@ -795,59 +803,37 @@ export function Shell({ bootstrap }: { readonly bootstrap: ShellBootstrap }) {
       const p = pages.find((x) => x.pageId === parsedRoute.pageId)
       document.title = p ? `${p.skill} · ${scopeName}` : `${parsedRoute.pageId} · babavoss`
     } else if (parsedRoute.kind === "skills") {
-      document.title = `baba · ${scopeName}`
-    } else if (parsedRoute.kind === "workspace-place") {
-      document.title = `${parsedRoute.place} · ${scopeName}`
+      document.title = `Skills · ${scopeName}`
     } else if (parsedRoute.kind === "root") {
-      document.title = `${parsedRoute.place} · babavoss`
+      document.title = `${parsedRoute.place} · ${scopeName}`
     } else {
-      document.title = "babavoss"
+      document.title = activeProject ? `${activeProject.name} · babavoss` : "babavoss"
     }
   }, [parsedRoute, pages, activeProject])
 
-  // Build Rail items: pinned user-level Shell Eye first; inside a workspace, Skills baba + workspace pages/skills; at top-level, live pages across workspaces
+  // Build Rail items: single pinned scope icon (ProjectMonogram when a project is active, Eye when User-level) + active scope's live & unopened pages
   const railItems = useMemo<RailEntry[]>(() => {
     const activePages = pages.filter((p) => p.runtime !== "closed")
     const scopedPages = activeProject
       ? activePages.filter((p) => p.projectDir === activeProject.path)
-      : activePages
+      : activePages.filter(
+          (p) => !projects.some((proj) => proj.path === p.projectDir) || skills.some((s) => s.name === p.skill),
+        )
     const openSkills = new Set(scopedPages.map((p) => p.skill))
     const skillMap = new Map(skills.map((s) => [s.name, s]))
 
     const dynamicItems: RailEntry[] = []
 
-    if (activeProject) {
-      const skillsRoute = `/w/${encodeURIComponent(activeProject.slug)}/skills`
-      dynamicItems.push({
-        id: `workspace-skills:${activeProject.slug}`,
-        label: "baba",
-        tooltip: `${activeProject.name} · baba`,
-        icon: <ProjectMonogram name={activeProject.name} />,
-        unopened: parsedRoute.kind !== "skills" && parsedRoute.kind !== "workspace-place",
-        onSelect: () => navigate(skillsRoute),
-        closeLabel: "Exit project",
-        onClose: () => {
-          selectProject(null)
-          const cur = routeKind(routeRef.current)
-          if (cur.kind === "skills" || cur.kind === "page" || cur.kind === "workspace-place") {
-            navigate("/")
-          }
-        },
-      })
-    }
-
     for (const p of scopedPages) {
       const sk = skillMap.get(p.skill)
       const owner = projects.find((proj) => proj.path === p.projectDir)
       const isHeadless = p.runtime === "headless"
-      const pagePath = owner
-        ? `/w/${encodeURIComponent(owner.slug)}/pages/${encodeURIComponent(p.pageId)}`
-        : `/pages/${encodeURIComponent(p.pageId)}`
+      const pagePath = `/pages/${encodeURIComponent(p.pageId)}`
 
       dynamicItems.push({
         id: `page:${p.pageId}`,
         label: p.skill,
-        tooltip: `${p.skill}${owner && !activeProject ? ` · ${owner.name}` : ""} · ${p.pageId}${isHeadless ? " · headless" : ""} · gen ${p.gen}`,
+        tooltip: `${p.skill} · ${p.pageId}${isHeadless ? " · headless" : ""} · gen ${p.gen}`,
         icon: iconFor(sk?.icon),
         mark: isHeadless ? "headless" : unreadPages.has(p.pageId) ? "unread" : undefined,
         copyText: p.pageId,
@@ -860,30 +846,23 @@ export function Shell({ bootstrap }: { readonly bootstrap: ShellBootstrap }) {
       })
     }
 
-    if (activeProject) {
-      for (const s of skills) {
-        if (!openSkills.has(s.name)) {
-          dynamicItems.push({
-            id: `skill:${s.name}`,
-            label: s.name,
-            tooltip: `${s.name} · Not open`,
-            icon: iconFor(s.icon),
-            unopened: true,
-            onSelect: () => void openSkillPage(s.name, { projectSlug: activeProject.slug }),
-            onOpenHeadless: () => void openSkillPage(s.name, { headless: true, projectSlug: activeProject.slug }),
-          })
-        }
+    for (const s of skills) {
+      if (!openSkills.has(s.name)) {
+        dynamicItems.push({
+          id: `skill:${s.name}`,
+          label: s.name,
+          tooltip: `${s.name} · Not open`,
+          icon: iconFor(s.icon),
+          unopened: true,
+          onSelect: () => void openSkillPage(s.name, activeProject ? { projectSlug: activeProject.slug } : undefined),
+          onOpenHeadless: () =>
+            void openSkillPage(s.name, activeProject ? { headless: true, projectSlug: activeProject.slug } : { headless: true }),
+        })
       }
     }
 
     const orderIdx = new Map(railOrder.map((id, i) => [id, i]))
     dynamicItems.sort((a, b) => {
-      if (a.id.startsWith("workspace-skills:")) {
-        return -1
-      }
-      if (b.id.startsWith("workspace-skills:")) {
-        return 1
-      }
       const ai = orderIdx.has(a.id) ? orderIdx.get(a.id)! : 10_000
       const bi = orderIdx.has(b.id) ? orderIdx.get(b.id)! : 10_000
 
@@ -899,9 +878,9 @@ export function Shell({ bootstrap }: { readonly bootstrap: ShellBootstrap }) {
 
     const rootItem: RailEntry = {
       id: "root",
-      label: "babavoss",
-      tooltip: "babavoss · Permissions, Audit & Settings",
-      icon: <EyeIcon aria-hidden />,
+      label: activeProject ? activeProject.name : "babavoss",
+      tooltip: activeProject ? `${activeProject.name} · babavoss` : "User-level · babavoss",
+      icon: activeProject ? <ProjectMonogram name={activeProject.name} /> : <EyeIcon aria-hidden />,
       pinned: true,
       mark: pendingPermissions.length > 0 ? "alert" : undefined,
       onSelect: () => navigate("/"),
@@ -917,22 +896,14 @@ export function Shell({ bootstrap }: { readonly bootstrap: ShellBootstrap }) {
     unreadPages,
     railOrder,
     pendingPermissions.length,
-    parsedRoute.kind,
     navigate,
-    selectProject,
     reloadPage,
     openSkillPage,
     closePage,
   ])
 
   const activeRailId =
-    parsedRoute.kind === "home" || parsedRoute.kind === "root"
-      ? "root"
-      : (parsedRoute.kind === "skills" || parsedRoute.kind === "workspace-place") && activeProject
-        ? `workspace-skills:${activeProject.slug}`
-        : parsedRoute.kind === "page"
-          ? `page:${parsedRoute.pageId}`
-          : ""
+    parsedRoute.kind === "page" ? `page:${parsedRoute.pageId}` : "root"
 
   const showLoadingLine = parsedRoute.kind === "page" && loadingPages.has(parsedRoute.pageId)
   const visibleAlerts = pendingPermissions.filter((a) => !dismissedAlerts.has(`${a.skill}:${a.capability}`))
@@ -1086,27 +1057,19 @@ export function Shell({ bootstrap }: { readonly bootstrap: ShellBootstrap }) {
             <HomePage />
           </section>
 
-          {/* User-level shell places (/permissions, /audit, /settings) & project-scoped places (/w/<slug>/{skills,permissions,audit,settings}) */}
+          {/* Scoped shell places (/permissions, /audit, /settings) & Salience GFM skill detail (/skills/<slug>/...) */}
           <section
-            aria-hidden={(parsedRoute.kind !== "root" && parsedRoute.kind !== "skills" && parsedRoute.kind !== "workspace-place") || undefined}
-            inert={(parsedRoute.kind !== "root" && parsedRoute.kind !== "skills" && parsedRoute.kind !== "workspace-place") || undefined}
+            aria-hidden={(parsedRoute.kind !== "root" && parsedRoute.kind !== "skills") || undefined}
+            inert={(parsedRoute.kind !== "root" && parsedRoute.kind !== "skills") || undefined}
             className={cn(
               "absolute inset-0 flex min-h-0 flex-col bg-background",
-              parsedRoute.kind === "root" || parsedRoute.kind === "skills" || parsedRoute.kind === "workspace-place"
+              parsedRoute.kind === "root" || parsedRoute.kind === "skills"
                 ? "visible z-10"
                 : "pointer-events-none invisible z-0",
             )}
           >
             {parsedRoute.kind === "skills" ? (
               <SkillsMicroscope />
-            ) : parsedRoute.kind === "workspace-place" ? (
-              parsedRoute.place === "permissions" ? (
-                <PermissionsPage projectSlug={parsedRoute.projectSlug} />
-              ) : parsedRoute.place === "audit" ? (
-                <AuditPage projectSlug={parsedRoute.projectSlug} />
-              ) : (
-                <SettingsPage projectSlug={parsedRoute.projectSlug} />
-              )
             ) : parsedRoute.kind === "root" ? (
               parsedRoute.place === "permissions" ? (
                 <PermissionsPage />

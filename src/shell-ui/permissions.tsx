@@ -5,7 +5,7 @@ import { GitBranchIcon, LaptopIcon, RotateCcwIcon, ShieldAlertIcon, ShieldCheckI
 import { Alert, AlertAction, AlertDescription, AlertTitle, Badge, Button, Content, Frame } from "babavoss/ui"
 import type { ApiPermissionsResponse, ApiSkillSummary } from "../contracts/index.ts"
 import { useShell } from "./context.tsx"
-import { Column, Head, Places, ProjectPlaces } from "./skills/parts.tsx"
+import { Column, Head, Places } from "./skills/parts.tsx"
 
 function LayerPill({ skill }: { readonly skill: ApiSkillSummary }) {
   if (skill.revokedLocally) {
@@ -46,14 +46,13 @@ function LayerPill({ skill }: { readonly skill: ApiSkillSummary }) {
   )
 }
 
-export function PermissionsPage({ projectSlug }: { readonly projectSlug?: string }) {
-  const { api, projects, permitSkill, revokeSkill } = useShell()
+export function PermissionsPage() {
+  const { api, activeProject, permitSkill, revokeSkill } = useShell()
   const [data, setData] = useState<ApiPermissionsResponse | null>(null)
   const [busySkill, setBusySkill] = useState<string | null>(null)
 
+  const projectSlug = activeProject?.slug
   const isProject = Boolean(projectSlug)
-  const project = projectSlug ? projects.find((p) => p.slug === projectSlug) : undefined
-  const projectName = project?.name ?? projectSlug ?? "project"
 
   const load = useCallback(async () => {
     try {
@@ -90,13 +89,7 @@ export function PermissionsPage({ projectSlug }: { readonly projectSlug?: string
   return (
     <Frame.Sheet
       headerLabel="Permissions"
-      headerNav={
-        isProject && projectSlug ? (
-          <ProjectPlaces projectSlug={projectSlug} projectName={projectName} meta="human-only" />
-        ) : (
-          <Places meta="user · human-only" />
-        )
-      }
+      headerNav={<Places meta={isProject ? "project · human-only" : "user · human-only"} />}
     >
       <Content.Prose>
         <Column>

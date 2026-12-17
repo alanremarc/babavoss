@@ -1,13 +1,12 @@
-// User-level babavoss Home page in the quiet Salience GFM design language: projects, saved pages, user skills, and host daemon
+// Unified babavoss Home & Workbench: pick User-level or any Project, inspect its Salience GFM skills/pages, manage saved checkpoints, and monitor Host daemon
 
-import { useEffect, useState } from "react"
+import { useCallback, useEffect, useState } from "react"
 import {
-  ArrowUpRightIcon,
   CheckIcon,
   ChevronRightIcon,
   CopyIcon,
   DownloadIcon,
-  LogOutIcon,
+  EyeIcon,
   PlayIcon,
   PlusIcon,
   RefreshCwIcon,
@@ -55,7 +54,7 @@ function formatUptime(ms: number): string {
 const ROW_GROUND =
   "group relative flex rounded-md transition-colors hover:bg-foreground/[0.04] has-[button:focus-visible]:bg-foreground/[0.06]"
 
-function UserSkillRow({
+function ScopedSkillRow({
   skill,
   marked,
   skillPages,
@@ -213,8 +212,10 @@ export function HomePage() {
     removeHostService,
     restartHost,
   } = useShell()
-  const [userSkills, setUserSkills] = useState<readonly SkillSummary[]>([])
-  const [unfoldedUserUnmapped, setUnfoldedUserUnmapped] = usePref<boolean>("babavoss.home.showUnmappedUserSkills", false)
+  const [scopedSkills, setScopedSkills] = useState<readonly SkillSummary[]>([])
+  const [userSkillCount, setUserSkillCount] = useState<number>(0)
+  const [skillsLoading, setSkillsLoading] = useState(false)
+  const [unfoldedUnmapped, setUnfoldedUnmapped] = usePref<boolean>("babavoss.home.showUnmappedSkills", false)
   const [showPicker, setShowPicker] = useState(false)
   const [copiedCmd, setCopiedCmd] = useState(false)
   const [stayTemporary, setStayTemporary] = useState(false)
@@ -222,15 +223,47 @@ export function HomePage() {
   const [confirmRemove, setConfirmRemove] = useState(false)
   const [actionError, setActionError] = useState<string | null>(null)
 
-  const closedSaved = activeProject
-    ? pages.filter((p) => p.runtime === "closed" && p.hasSave && p.projectDir === activeProject.path)
-    : []
-  const isHomeVisible = route === "/"
+  const normalizedRoute = route.replace(/^\/w\/[^/]+/, "") || "/"
+  const isHomeVisible = normalizedRoute === "/" || normalizedRoute === "/skills"
   const isConfigured = Boolean(status && (status.mode === "service" || status.service?.installed))
 
-  const shownUserSkills = userSkills.filter((sk) => sk.mapped || sk.status === "warn" || sk.hasBaba)
-  const foldedUserSkills = userSkills.filter((sk) => !sk.mapped && sk.status !== "warn" && !sk.hasBaba)
-  const markedUserSkills = shownUserSkills.some((sk) => sk.status === "warn")
+  const scopedPages = activeProject
+    ? pages.filter((p) => p.projectDir === activeProject.path)
+    : pages.filter((p) => !projects.some((proj) => proj.path === p.projectDir) || scopedSkills.some((s) => s.slug === p.skill))
+  const closedSaved = scopedPages.filter((p) => p.runtime === "closed" && p.hasSave)
+
+  const shownSkills = scopedSkills.filter((sk) => sk.mapped || sk.status === "warn" || sk.hasBaba)
+  const foldedSkills = scopedSkills.filter((sk) => !sk.mapped && sk.status !== "warn" && !sk.hasBaba)
+  const markedSkills = shownSkills.some((sk) => sk.status === "warn")
+
+  const loadScopedSkills = useCallback(async () => {
+    setSkillsLoading(true)
+    try {
+      const query = activeProject
+        ? `?project=${encodeURIComponent(activeProject.slug)}&scope=project`
+        : "?scope=home"
+      const [activeRes, homeRes] = await Promise.all([
+        api<SkillsView & { error?: unknown }>(`/__api/promptware${query}`),
+        activeProject
+          ? api<SkillsView & { error?: unknown }>("/__api/promptware?scope=home")
+          : Promise.resolve(null),
+      ])
+
+      if (activeRes && typeof activeRes === "object" && !("error" in activeRes) && Array.isArray(activeRes.skills)) {
+        setScopedSkills(activeRes.skills)
+        if (!activeProject) {
+          setUserSkillCount(activeRes.skills.length)
+        }
+      }
+      if (homeRes && typeof homeRes === "object" && !("error" in homeRes) && Array.isArray(homeRes.skills)) {
+        setUserSkillCount(homeRes.skills.length)
+      }
+    } catch {
+      // Ignore transient load errors
+    } finally {
+      setSkillsLoading(false)
+    }
+  }, [api, activeProject])
 
   useEffect(() => {
     if (!copiedCmd) {
@@ -241,25 +274,18 @@ export function HomePage() {
     return () => clearTimeout(timer)
   }, [copiedCmd])
 
-  // Quietly poll host health + resources and load user-level skills while Home is visible
   useEffect(() => {
     if (!isHomeVisible) {
       return
     }
     void refreshStatus()
-    void api<SkillsView & { error?: unknown }>("/__api/promptware?scope=home")
-      .then((res) => {
-        if (res && typeof res === "object" && !("error" in res) && Array.isArray(res.skills)) {
-          setUserSkills(res.skills)
-        }
-      })
-      .catch(() => {})
+    void loadScopedSkills()
     const timer = setInterval(() => {
       void refreshStatus()
     }, 3_000)
 
     return () => clearInterval(timer)
-  }, [isHomeVisible, refreshStatus, api])
+  }, [isHomeVisible, refreshStatus, loadScopedSkills])
 
   const handleInstall = async () => {
     setBusyAction("install")
@@ -297,18 +323,18 @@ export function HomePage() {
     }
   }
 
-  const openUserSkillPage = (p: ApiPageSummary) => {
+  const openExistingOrSavedPage = (p: ApiPageSummary) => {
     if (p.runtime !== "closed") {
-      const owner = projects.find((proj) => proj.path === p.projectDir)
-      navigate(
-        owner
-          ? `/w/${encodeURIComponent(owner.slug)}/pages/${encodeURIComponent(p.pageId)}`
-          : `/pages/${encodeURIComponent(p.pageId)}`,
-      )
+      navigate(`/pages/${encodeURIComponent(p.pageId)}`)
     } else {
-      void openSkillPage(p.skill, { pageId: p.pageId })
+      void openSkillPage(p.skill, {
+        pageId: p.pageId,
+        ...(activeProject ? { projectSlug: activeProject.slug } : {}),
+      })
     }
   }
+
+  const userActive = !activeProject
 
   return (
     <Frame.Sheet
@@ -317,23 +343,21 @@ export function HomePage() {
     >
       <Content.Prose>
         <Column>
-          {/* Projects */}
+          {/* Scopes: User-level (~) + registered Projects */}
           <section aria-label="Projects" className="flex flex-col">
-            <Head title="Projects" count={projects.length}>
-              {projects.length > 0 && (
-                <button
-                  type="button"
-                  aria-expanded={showPicker}
-                  onClick={() => setShowPicker((cur) => !cur)}
-                  className={cn(
-                    "inline-flex cursor-pointer items-center gap-0.5 rounded-sm px-1 font-mono text-badge text-muted-foreground transition-colors hover:text-foreground",
-                    RING,
-                  )}
-                >
-                  {showPicker ? <XIcon className="size-3" aria-hidden /> : <PlusIcon className="size-3" aria-hidden />}
-                  <span>{showPicker ? "Close" : "Add"}</span>
-                </button>
-              )}
+            <Head title="Workspace" count={projects.length + 1}>
+              <button
+                type="button"
+                aria-expanded={showPicker}
+                onClick={() => setShowPicker((cur) => !cur)}
+                className={cn(
+                  "inline-flex cursor-pointer items-center gap-0.5 rounded-sm px-1 font-mono text-badge text-muted-foreground transition-colors hover:text-foreground",
+                  RING,
+                )}
+              >
+                {showPicker ? <XIcon className="size-3" aria-hidden /> : <PlusIcon className="size-3" aria-hidden />}
+                <span>{showPicker ? "Close" : "Add project"}</span>
+              </button>
             </Head>
 
             {(showPicker || projects.length === 0) && (
@@ -353,111 +377,218 @@ export function HomePage() {
               />
             )}
 
-            {projects.length === 0 ? null : (
-              <Rows>
-                {projects.map((proj) => {
-                  const isActive = activeProject?.slug === proj.slug
-                  const metaParts = [
-                    plural(proj.skillCount, "page"),
-                    proj.openPages > 0 ? `${proj.openPages} open` : "",
-                    !proj.exists ? "missing" : "",
-                  ]
-                    .filter(Boolean)
-                    .join(" · ")
+            <Rows>
+              {/* Selectable User-level scope */}
+              <div
+                data-project-card="user-level"
+                className={cn(ROW_GROUND, userActive && "bg-foreground/[0.05]")}
+              >
+                <button
+                  type="button"
+                  onClick={() => selectProject(null)}
+                  className="flex min-w-0 flex-1 cursor-pointer items-center gap-2.5 rounded-md px-2 py-1.5 text-start outline-none"
+                >
+                  <span
+                    className={cn(
+                      "grid size-6 shrink-0 place-items-center rounded-full transition-colors",
+                      userActive
+                        ? "bg-primary/15 text-primary"
+                        : "bg-foreground/[0.06] text-muted-foreground group-hover:text-foreground",
+                    )}
+                  >
+                    <EyeIcon className="size-3.5" aria-hidden />
+                  </span>
+                  <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                    <span className="inline-flex items-baseline gap-2">
+                      <span className="truncate text-body font-medium text-foreground">User-level</span>
+                      {userActive && <span className="font-mono text-badge text-primary">active</span>}
+                    </span>
+                    <span className="truncate font-mono text-meta text-muted-foreground">
+                      ~/.agents/skills · ~/.surface
+                    </span>
+                  </span>
+                  <span className="shrink-0 font-mono text-meta text-muted-foreground tabular-nums">
+                    {plural(userSkillCount, "skill")}
+                  </span>
+                </button>
+              </div>
 
-                  return (
-                    <div
-                      key={proj.slug}
-                      data-project-card={proj.slug}
-                      className={cn(ROW_GROUND, isActive && "bg-foreground/[0.05]")}
+              {/* Registered project scopes */}
+              {projects.map((proj) => {
+                const isActive = activeProject?.slug === proj.slug
+                const metaParts = [
+                  plural(proj.skillCount, "page"),
+                  proj.openPages > 0 ? `${proj.openPages} open` : "",
+                  !proj.exists ? "missing" : "",
+                ]
+                  .filter(Boolean)
+                  .join(" · ")
+
+                return (
+                  <div
+                    key={proj.slug}
+                    data-project-card={proj.slug}
+                    className={cn(ROW_GROUND, isActive && "bg-foreground/[0.05]")}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => selectProject(proj.slug)}
+                      className="flex min-w-0 flex-1 cursor-pointer items-center gap-2.5 rounded-md px-2 py-1.5 text-start outline-none"
                     >
-                      <button
-                        type="button"
-                        onClick={() => selectProject(isActive ? null : proj.slug)}
-                        className="flex min-w-0 flex-1 cursor-pointer items-center gap-2.5 rounded-md px-2 py-1.5 text-start outline-none"
-                      >
-                        <span
-                          className={cn(
-                            "grid size-6 shrink-0 place-items-center rounded-full transition-colors",
-                            isActive
-                              ? "bg-primary/15 text-primary"
-                              : "bg-foreground/[0.06] text-muted-foreground group-hover:text-foreground",
-                          )}
-                        >
-                          <ProjectMonogram
-                            name={proj.name}
-                            className="inline-flex items-center justify-center text-[10px] font-semibold tracking-tight leading-none uppercase select-none"
-                          />
-                        </span>
-                        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                          <span className="inline-flex items-baseline gap-2">
-                            <span className="truncate text-body font-medium text-foreground">{proj.name}</span>
-                            {isActive && <span className="font-mono text-badge text-primary">active</span>}
-                          </span>
-                          <span className="truncate font-mono text-meta text-muted-foreground" title={proj.path}>
-                            {proj.path}
-                          </span>
-                        </span>
-                        <span className="shrink-0 font-mono text-meta text-muted-foreground tabular-nums">
-                          {metaParts}
-                        </span>
-                        <span aria-hidden className={cn("shrink-0", isActive ? "w-28" : "w-16")} />
-                      </button>
-
-                      <span className="absolute top-1/2 right-2 flex -translate-y-1/2 items-center gap-0.5">
-                        {isActive && (
-                          <Button
-                            type="button"
-                            size="xs"
-                            variant="ghost"
-                            tip="Exit project (keep in list)"
-                            onClick={() => selectProject(null)}
-                            className="h-6 gap-1 px-1.5 font-mono text-badge text-muted-foreground hover:text-foreground"
-                          >
-                            <LogOutIcon className="size-3" aria-hidden />
-                            <span>Exit</span>
-                          </Button>
+                      <span
+                        className={cn(
+                          "grid size-6 shrink-0 place-items-center rounded-full transition-colors",
+                          isActive
+                            ? "bg-primary/15 text-primary"
+                            : "bg-foreground/[0.06] text-muted-foreground group-hover:text-foreground",
                         )}
-                        <Button
-                          type="button"
-                          size="xs"
-                          variant="ghost"
-                          tip={`Open ${proj.name} baba`}
-                          onClick={() => {
-                            selectProject(proj.slug)
-                            navigate(`/w/${encodeURIComponent(proj.slug)}/skills`)
-                          }}
-                          className={cn(
-                            "h-6 gap-0.5 px-1.5 font-mono text-badge transition-opacity",
-                            isActive ? "opacity-90" : "opacity-0 group-hover:opacity-100 focus-visible:opacity-100",
-                          )}
-                        >
-                          <span>baba</span>
-                          <ArrowUpRightIcon className="size-3" aria-hidden />
-                        </Button>
-                        <Button
-                          type="button"
-                          size="icon-xs"
-                          variant="ghost"
-                          aria-label={`Remove ${proj.name} from list`}
-                          tip="Remove from list"
-                          onClick={() => void removeProject(proj.slug)}
-                          className="text-muted-foreground opacity-0 transition-opacity hover:text-destructive group-hover:opacity-100 focus-visible:opacity-100"
-                        >
-                          <Trash2Icon className="size-3" />
-                        </Button>
+                      >
+                        <ProjectMonogram
+                          name={proj.name}
+                          className="inline-flex items-center justify-center text-[10px] font-semibold tracking-tight leading-none uppercase select-none"
+                        />
                       </span>
-                    </div>
-                  )
-                })}
-              </Rows>
+                      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                        <span className="inline-flex items-baseline gap-2">
+                          <span className="truncate text-body font-medium text-foreground">{proj.name}</span>
+                          {isActive && <span className="font-mono text-badge text-primary">active</span>}
+                        </span>
+                        <span className="truncate font-mono text-meta text-muted-foreground" title={proj.path}>
+                          {proj.path}
+                        </span>
+                      </span>
+                      <span className="shrink-0 font-mono text-meta text-muted-foreground tabular-nums">
+                        {metaParts}
+                      </span>
+                      <span aria-hidden className="w-7 shrink-0" />
+                    </button>
+
+                    <span className="absolute top-1/2 right-2 flex -translate-y-1/2 items-center">
+                      <Button
+                        type="button"
+                        size="icon-xs"
+                        variant="ghost"
+                        aria-label={`Remove ${proj.name} from list`}
+                        tip="Remove from list"
+                        onClick={() => void removeProject(proj.slug)}
+                        className="text-muted-foreground opacity-0 transition-opacity hover:text-destructive group-hover:opacity-100 focus-visible:opacity-100"
+                      >
+                        <Trash2Icon className="size-3" />
+                      </Button>
+                    </span>
+                  </div>
+                )
+              })}
+            </Rows>
+          </section>
+
+          {/* Active scope's Salience GFM Skills & Pages */}
+          <section aria-label="Skills" className="flex flex-col gap-4">
+            <div className="flex flex-col">
+              <Head
+                title={activeProject ? `Skills · ${activeProject.name}` : "Skills · User-level"}
+                count={shownSkills.length}
+              >
+                <button
+                  type="button"
+                  disabled={skillsLoading}
+                  onClick={() => void loadScopedSkills()}
+                  className={cn(
+                    "inline-flex cursor-pointer items-center gap-1 rounded-sm px-1 font-mono text-badge text-muted-foreground transition-colors hover:text-foreground",
+                    RING,
+                  )}
+                >
+                  <RefreshCwIcon className={cn("size-3", skillsLoading && "animate-spin")} aria-hidden />
+                  <span>Rescan</span>
+                </button>
+              </Head>
+
+              {shownSkills.length > 0 ? (
+                <Rows>
+                  {shownSkills.map((sk) => (
+                    <ScopedSkillRow
+                      key={sk.slug}
+                      skill={sk}
+                      marked={markedSkills}
+                      skillPages={scopedPages.filter((p) => p.skill === sk.slug && (p.runtime !== "closed" || p.hasSave))}
+                      onOpen={() =>
+                        void openSkillPage(sk.slug, activeProject ? { projectSlug: activeProject.slug } : undefined)
+                      }
+                      onOpenHeadless={() =>
+                        void openSkillPage(
+                          sk.slug,
+                          activeProject ? { headless: true, projectSlug: activeProject.slug } : { headless: true },
+                        )
+                      }
+                      onOpenPage={openExistingOrSavedPage}
+                      onKillPage={(id) => void deletePage(id)}
+                    />
+                  ))}
+                </Rows>
+              ) : (
+                <p className="text-body text-muted-foreground">
+                  {activeProject
+                    ? "No Salience GFM skills or pages found in this project yet."
+                    : "No user-level Salience GFM skills or pages found in ~/ yet."}
+                </p>
+              )}
+            </div>
+
+            {foldedSkills.length > 0 && (
+              <div className="flex flex-col">
+                <button
+                  type="button"
+                  aria-expanded={unfoldedUnmapped}
+                  onClick={() => setUnfoldedUnmapped(!unfoldedUnmapped)}
+                  className={cn(
+                    "flex cursor-pointer items-center gap-1 self-start rounded-sm pb-1 text-muted-foreground hover:text-foreground",
+                    RING,
+                  )}
+                >
+                  <span className="text-badge font-semibold tracking-wider uppercase">Unmapped</span>
+                  <span className="font-mono text-badge tabular-nums opacity-70">{foldedSkills.length}</span>
+                  <ChevronRightIcon
+                    aria-hidden
+                    className={cn(
+                      "size-glyph transition-transform motion-reduce:transition-none",
+                      unfoldedUnmapped && "rotate-90",
+                    )}
+                  />
+                </button>
+                {unfoldedUnmapped && (
+                  <Rows>
+                    {foldedSkills.map((sk) => (
+                      <ScopedSkillRow
+                        key={sk.slug}
+                        skill={sk}
+                        marked={false}
+                        skillPages={scopedPages.filter((p) => p.skill === sk.slug && (p.runtime !== "closed" || p.hasSave))}
+                        onOpen={() =>
+                          void openSkillPage(sk.slug, activeProject ? { projectSlug: activeProject.slug } : undefined)
+                        }
+                        onOpenHeadless={() =>
+                          void openSkillPage(
+                            sk.slug,
+                            activeProject ? { headless: true, projectSlug: activeProject.slug } : { headless: true },
+                          )
+                        }
+                        onOpenPage={openExistingOrSavedPage}
+                        onKillPage={(id) => void deletePage(id)}
+                      />
+                    ))}
+                  </Rows>
+                )}
+              </div>
             )}
           </section>
 
-          {/* Saved pages for the currently selected project */}
-          {activeProject && closedSaved.length > 0 && (
+          {/* Saved pages for the active scope */}
+          {closedSaved.length > 0 && (
             <section aria-label="Recent saved pages" className="flex flex-col">
-              <Head title={`Saved · ${activeProject.name}`} count={closedSaved.length}>
+              <Head
+                title={activeProject ? `Saved pages · ${activeProject.name}` : "Saved pages · User-level"}
+                count={closedSaved.length}
+              >
                 {closedSaved.length > 1 && (
                   <button
                     type="button"
@@ -479,7 +610,7 @@ export function HomePage() {
                       onClick={() =>
                         void openSkillPage(p.skill, {
                           pageId: p.pageId,
-                          projectSlug: activeProject.slug,
+                          ...(activeProject ? { projectSlug: activeProject.slug } : {}),
                         })
                       }
                       className="flex min-w-0 flex-1 cursor-pointer items-baseline gap-2.5 rounded-md px-2 py-1.5 text-start outline-none"
@@ -507,73 +638,6 @@ export function HomePage() {
                   </div>
                 ))}
               </Rows>
-            </section>
-          )}
-
-          {/* User-level skills (~/.agents/skills, ~/.claude/skills, ~/.surface/skills) */}
-          {userSkills.length > 0 && (
-            <section aria-label="User skills" className="flex flex-col gap-4">
-              {shownUserSkills.length > 0 && (
-                <div className="flex flex-col">
-                  <Head title="From home" count={shownUserSkills.length} />
-                  <Rows>
-                    {shownUserSkills.map((sk) => (
-                      <UserSkillRow
-                        key={sk.slug}
-                        skill={sk}
-                        marked={markedUserSkills}
-                        skillPages={pages.filter((p) => p.skill === sk.slug && (p.runtime !== "closed" || p.hasSave))}
-                        onOpen={() => void openSkillPage(sk.slug)}
-                        onOpenHeadless={() => void openSkillPage(sk.slug, { headless: true })}
-                        onOpenPage={openUserSkillPage}
-                        onKillPage={(id) => void deletePage(id)}
-                      />
-                    ))}
-                  </Rows>
-                </div>
-              )}
-
-              {foldedUserSkills.length > 0 && (
-                <div className="flex flex-col">
-                  <button
-                    type="button"
-                    aria-expanded={unfoldedUserUnmapped}
-                    onClick={() => setUnfoldedUserUnmapped(!unfoldedUserUnmapped)}
-                    className={cn(
-                      "flex cursor-pointer items-center gap-1 self-start rounded-sm pb-1 text-muted-foreground hover:text-foreground",
-                      RING,
-                    )}
-                  >
-                    <span className="text-badge font-semibold tracking-wider uppercase">
-                      {shownUserSkills.length > 0 ? "Unmapped in home" : "From home"}
-                    </span>
-                    <span className="font-mono text-badge tabular-nums opacity-70">{foldedUserSkills.length}</span>
-                    <ChevronRightIcon
-                      aria-hidden
-                      className={cn(
-                        "size-glyph transition-transform motion-reduce:transition-none",
-                        unfoldedUserUnmapped && "rotate-90",
-                      )}
-                    />
-                  </button>
-                  {unfoldedUserUnmapped && (
-                    <Rows>
-                      {foldedUserSkills.map((sk) => (
-                        <UserSkillRow
-                          key={sk.slug}
-                          skill={sk}
-                          marked={false}
-                          skillPages={pages.filter((p) => p.skill === sk.slug && (p.runtime !== "closed" || p.hasSave))}
-                          onOpen={() => void openSkillPage(sk.slug)}
-                          onOpenHeadless={() => void openSkillPage(sk.slug, { headless: true })}
-                          onOpenPage={openUserSkillPage}
-                          onKillPage={(id) => void deletePage(id)}
-                        />
-                      ))}
-                    </Rows>
-                  )}
-                </div>
-              )}
             </section>
           )}
 

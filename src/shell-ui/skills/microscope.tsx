@@ -24,14 +24,14 @@ import {
 import { useShell } from "../context.tsx"
 import { FramingLevel } from "./framing.tsx"
 import { Ladder, type Step } from "./ladder.tsx"
-import { CameFromContext, ProjectPlaces, Run } from "./parts.tsx"
+import { CameFromContext, Run, ScopeSwitcher } from "./parts.tsx"
 import { PrimitiveLevel } from "./primitive.tsx"
 import { RethinkLevel } from "./rethink.tsx"
 import { SkillLevel } from "./skill.tsx"
 import { SourceLevel } from "./source.tsx"
 import { WorkspaceLevel } from "./workspace.tsx"
 
-const ROOT_STEP: Step = { level: 1, route: "/skills", label: "baba" }
+const ROOT_STEP: Step = { level: 1, route: "/", label: "babavoss" }
 const NOWHERE: ReadonlySet<string> = new Set()
 const KIND_TITLE = { attend: "Attend cue", mute: "Mute cue", leap: "Leap", taste: "Taste axis" } as const
 
@@ -66,12 +66,12 @@ export function SkillsMicroscope() {
   const [loading, setLoading] = useState(true)
   const [dim, setDim] = usePref<boolean>("babavoss.skills.dimMechanics", true)
   const [stageEl, setStageEl] = useState<HTMLDivElement | null>(null)
-  const isProjectScoped = /^\/w\/[^/]+/.test(route)
+  const projectSlug = activeProject?.slug
+  const isProjectScoped = Boolean(projectSlug)
   const subRoute = useMemo(() => stripWorkspacePrefix(route), [route])
   const previous = usePrevious(subRoute)
   const zoom = useMemo<Zoom>(() => parseZoom(subRoute) ?? { kind: "workspace", level: 1 }, [subRoute])
   const slug = zoom.kind === "workspace" ? undefined : zoom.slug
-  const projectSlug = isProjectScoped ? activeProject?.slug : undefined
   const scope = isProjectScoped ? "project" : "home"
   const projectQuery = projectSlug
     ? `?project=${encodeURIComponent(projectSlug)}&scope=project`
@@ -271,30 +271,23 @@ export function SkillsMicroscope() {
     return () => window.removeEventListener("keydown", onKeyDown)
   }, [steps, targets, zoom.level, primitiveCtx, stageEl, navigate])
 
-  const projectLabel = isProjectScoped ? (activeProject?.name ?? workspace?.project ?? bootstrap.projectName) : "User"
+  const projectLabel = isProjectScoped ? (activeProject?.name ?? workspace?.project ?? bootstrap.projectName) : "User-level"
 
-  const headerNav: ReactNode =
-    zoom.kind === "workspace" ? (
-      isProjectScoped && activeProject ? (
-        <ProjectPlaces projectSlug={activeProject.slug} projectName={projectLabel} />
-      ) : (
-        <Header.Title meta={projectLabel}>{isProjectScoped ? "baba" : "User skills"}</Header.Title>
-      )
-    ) : (
-      <>
-        {!isProjectScoped && <Header.Crumb label="babavoss" onClick={() => navigate("/")} />}
-        {steps.slice(0, -1).map((step) => (
-          <Header.Crumb
-            key={step.route}
-            label={step.level === 1 && !isProjectScoped ? "User skills" : step.label}
-            onClick={() => navigate(step.route)}
-          />
-        ))}
-        <Header.Title>
-          <Run text={steps[steps.length - 1]?.label ?? "baba"} />
-        </Header.Title>
-      </>
-    )
+  const headerNav: ReactNode = (
+    <>
+      <ScopeSwitcher />
+      {steps.slice(0, -1).map((step) => (
+        <Header.Crumb
+          key={step.route}
+          label={step.level === 1 ? "Skills" : step.label}
+          onClick={() => navigate(step.route)}
+        />
+      ))}
+      <Header.Title meta={zoom.kind === "workspace" ? projectLabel : undefined}>
+        <Run text={steps[steps.length - 1]?.label ?? "Skills"} />
+      </Header.Title>
+    </>
+  )
 
   const doc = zoom.kind === "source" && skill ? docOf(skill.files, zoom.doc) ?? skill.files[0] : undefined
 

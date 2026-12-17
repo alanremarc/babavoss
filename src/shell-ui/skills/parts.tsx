@@ -1,9 +1,20 @@
-// Shared Salience GFM microscope atoms and Root place switcher (Skills, Permissions, Audit, Settings)
+// Shared Salience GFM microscope atoms, unified Place switcher, and Scope dropdown (User-level or any Project)
 
 import { createContext, useContext, useState, type ReactNode } from "react"
-import { cn, Content, Header } from "babavoss/ui"
+import { CheckIcon, ChevronDownIcon, EyeIcon } from "lucide-react"
+import {
+  cn,
+  Content,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+  Header,
+} from "babavoss/ui"
 import { paths, type GateKind, type SourceAnchor } from "../../core/index.ts"
 import { useShell } from "../context.tsx"
+import { ProjectMonogram } from "../icons.tsx"
 
 export const ROOT_PLACES = [
   { at: "/", title: "babavoss" },
@@ -12,69 +23,93 @@ export const ROOT_PLACES = [
   { at: "/settings", title: "Settings" },
 ] as const
 
+export function ScopeSwitcher() {
+  const { projects, activeProject, selectProject } = useShell()
+
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <button
+          type="button"
+          aria-label="Switch scope"
+          className={cn(
+            "inline-flex h-6 max-w-48 cursor-pointer items-center gap-1.5 rounded-md px-2 text-meta text-muted-foreground transition-colors hover:bg-foreground/[0.06] hover:text-foreground",
+            RING,
+          )}
+        >
+          {activeProject ? (
+            <span className="grid size-4 shrink-0 place-items-center rounded-full bg-primary/15 text-primary">
+              <ProjectMonogram
+                name={activeProject.name}
+                className="inline-flex items-center justify-center text-[8px] font-semibold tracking-tight leading-none uppercase select-none"
+              />
+            </span>
+          ) : (
+            <EyeIcon className="size-3 shrink-0 text-primary" aria-hidden />
+          )}
+          <span className="truncate font-medium text-foreground">
+            {activeProject ? activeProject.name : "User-level"}
+          </span>
+          <ChevronDownIcon className="size-3 shrink-0 opacity-60" aria-hidden />
+        </button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="start" className="min-w-52">
+        <DropdownMenuItem onSelect={() => selectProject(null)} className="gap-2">
+          <EyeIcon className="size-3.5 text-muted-foreground" aria-hidden />
+          <span className="flex-1">User-level (~)</span>
+          {!activeProject && <CheckIcon className="size-3.5 text-primary" aria-hidden />}
+        </DropdownMenuItem>
+        {projects.length > 0 && <DropdownMenuSeparator />}
+        {projects.map((proj) => {
+          const selected = activeProject?.slug === proj.slug
+
+          return (
+            <DropdownMenuItem key={proj.slug} onSelect={() => selectProject(proj.slug)} className="gap-2">
+              <span className="grid size-4 shrink-0 place-items-center rounded-full bg-foreground/[0.08] text-foreground">
+                <ProjectMonogram
+                  name={proj.name}
+                  className="inline-flex items-center justify-center text-[8px] font-semibold tracking-tight leading-none uppercase select-none"
+                />
+              </span>
+              <span className="min-w-0 flex-1 truncate">{proj.name}</span>
+              {selected && <CheckIcon className="size-3.5 text-primary" aria-hidden />}
+            </DropdownMenuItem>
+          )
+        })}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  )
+}
+
 export function Places({ meta, note }: { readonly meta?: ReactNode; readonly note?: ReactNode }) {
-  const { route, navigate, pendingPermissions } = useShell()
-  const userPending = pendingPermissions.filter((p) => p.source === "global").length
+  const { route, navigate, activeProject, pendingPermissions } = useShell()
+  const scopedPending = pendingPermissions.filter((p) =>
+    activeProject
+      ? p.source !== "global" && (!p.projectDir || p.projectDir === activeProject.path)
+      : p.source === "global",
+  ).length
+
+  const normalizedRoute = route.replace(/^\/w\/[^/]+/, "") || "/"
   const here =
-    ROOT_PLACES.find((p) => (p.at === "/" ? route === "/" : route === p.at || route.startsWith(`${p.at}/`))) ??
-    ROOT_PLACES[0]
+    ROOT_PLACES.find((p) =>
+      p.at === "/"
+        ? normalizedRoute === "/" || normalizedRoute === "/skills"
+        : normalizedRoute === p.at || normalizedRoute.startsWith(`${p.at}/`),
+    ) ?? ROOT_PLACES[0]
 
   return (
     <>
+      <ScopeSwitcher />
       <Header.Segments
         label="Babavoss"
         options={ROOT_PLACES.map((p) => ({
           id: p.at,
-          label: p.at === "/permissions" && userPending > 0 ? `${p.title} (${userPending})` : p.title,
+          label: p.at === "/permissions" && scopedPending > 0 ? `${p.title} (${scopedPending})` : p.title,
         }))}
         value={here.at}
         set={(to) => to !== here.at && navigate(to)}
       />
       <Header.Title meta={meta} note={note}>
-        <span className="sr-only">{here.title}</span>
-      </Header.Title>
-    </>
-  )
-}
-
-export function ProjectPlaces({
-  projectSlug,
-  projectName,
-  meta,
-}: {
-  readonly projectSlug: string
-  readonly projectName: string
-  readonly meta?: ReactNode
-}) {
-  const { route, navigate, pendingPermissions, projects } = useShell()
-  const base = `/w/${encodeURIComponent(projectSlug)}`
-  const projectPath = projects.find((p) => p.slug === projectSlug)?.path
-  const projectPending = pendingPermissions.filter(
-    (p) => p.source !== "global" && (!projectPath || !p.projectDir || p.projectDir === projectPath),
-  ).length
-
-  const places = [
-    { at: `${base}/skills`, title: "baba" },
-    { at: `${base}/permissions`, title: "Permissions" },
-    { at: `${base}/audit`, title: "Audit" },
-    { at: `${base}/settings`, title: "Settings" },
-  ] as const
-
-  const here =
-    places.find((p) => route === p.at || route.startsWith(`${p.at}/`)) ?? places[0]
-
-  return (
-    <>
-      <Header.Segments
-        label={projectName}
-        options={places.map((p) => ({
-          id: p.at,
-          label: p.title === "Permissions" && projectPending > 0 ? `${p.title} (${projectPending})` : p.title,
-        }))}
-        value={here.at}
-        set={(to) => to !== here.at && navigate(to)}
-      />
-      <Header.Title meta={meta ?? projectName}>
         <span className="sr-only">{here.title}</span>
       </Header.Title>
     </>

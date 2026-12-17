@@ -5,7 +5,7 @@ import { GitBranchIcon, LaptopIcon, RefreshCwIcon, RotateCcwIcon } from "lucide-
 import { Alert, AlertDescription, AlertTitle, Badge, Button, Content, Frame, Input, Switch, ToggleGroup, ToggleGroupItem } from "babavoss/ui"
 import type { ApiAuditResponse, AuditEvent, ConfigLayer, DiagnosticThresholds } from "../contracts/index.ts"
 import { useShell } from "./context.tsx"
-import { Column, Head, Places, ProjectPlaces } from "./skills/parts.tsx"
+import { Column, Head, Places } from "./skills/parts.tsx"
 
 function describeEvent(ev: AuditEvent): string {
   if (ev.kind === "view") {
@@ -33,17 +33,16 @@ const THRESHOLD_FIELDS: ReadonlyArray<{
   { key: "conflictChurnCount", label: "Conflict churn", unit: "×" },
 ]
 
-export function AuditPage({ projectSlug }: { readonly projectSlug?: string }) {
-  const { api, projects, notify } = useShell()
+export function AuditPage() {
+  const { api, activeProject, notify } = useShell()
   const [filter, setFilter] = useState("")
   const [userScopeMode, setUserScopeMode] = useState<"user" | "all">("all")
   const [editLayer, setEditLayer] = useState<"project" | "local">("local")
   const [data, setData] = useState<ApiAuditResponse | null>(null)
   const [savingConfig, setSavingConfig] = useState(false)
 
+  const projectSlug = activeProject?.slug
   const isProject = Boolean(projectSlug)
-  const project = projectSlug ? projects.find((p) => p.slug === projectSlug) : undefined
-  const projectName = project?.name ?? projectSlug ?? "project"
   const activeLayer: ConfigLayer = isProject ? editLayer : "user"
 
   const load = useCallback(
@@ -118,17 +117,7 @@ export function AuditPage({ projectSlug }: { readonly projectSlug?: string }) {
   return (
     <Frame.Sheet
       headerLabel="Audit"
-      headerNav={
-        isProject && projectSlug ? (
-          <ProjectPlaces
-            projectSlug={projectSlug}
-            projectName={projectName}
-            meta={data ? `${data.report.totalEvents} events` : projectName}
-          />
-        ) : (
-          <Places meta={data ? `${data.report.totalEvents} events` : undefined} />
-        )
-      }
+      headerNav={<Places meta={data ? `${data.report.totalEvents} events` : undefined} />}
       headerTools={
         <div className="flex items-center gap-1.5">
           {!isProject && (

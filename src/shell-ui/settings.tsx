@@ -30,7 +30,7 @@ import {
 } from "babavoss/ui"
 import type { AppearanceMode, ConfigLayer, MotionPref, RailSide, SettingsLayerOrigin, ShellSettingsPatch } from "../contracts/index.ts"
 import { useShell } from "./context.tsx"
-import { Places, ProjectPlaces } from "./skills/parts.tsx"
+import { Places } from "./skills/parts.tsx"
 
 const MODE_OPTIONS: readonly { readonly value: AppearanceMode; readonly label: string; readonly icon: ReactNode }[] = [
   { value: "light", label: "Light", icon: <SunIcon aria-hidden /> },
@@ -297,14 +297,13 @@ function DynamicPad({
   )
 }
 
-export function SettingsPage({ projectSlug }: { readonly projectSlug?: string }) {
-  const { settings, layeredSettings, projects, resolvedDark, previewSettings, updateSettings, bootstrap } = useShell()
+export function SettingsPage() {
+  const { settings, layeredSettings, activeProject, resolvedDark, previewSettings, updateSettings, bootstrap } = useShell()
   const [editLayer, setEditLayer] = useState<"project" | "local">("local")
   const [scaleDraft, setScaleDraft] = useState<number>()
 
+  const projectSlug = activeProject?.slug
   const isProject = Boolean(projectSlug)
-  const project = projectSlug ? projects.find((p) => p.slug === projectSlug) : undefined
-  const projectName = project?.name ?? projectSlug ?? "project"
   const activeLayer: ConfigLayer = isProject ? editLayer : "user"
   const origins = layeredSettings?.origins
   const layerPatch =
@@ -359,13 +358,7 @@ export function SettingsPage({ projectSlug }: { readonly projectSlug?: string })
   return (
     <Frame.Sheet
       headerLabel="Settings"
-      headerNav={
-        isProject && projectSlug ? (
-          <ProjectPlaces projectSlug={projectSlug} projectName={projectName} />
-        ) : (
-          <Places meta={`user · v${bootstrap.version}`} />
-        )
-      }
+      headerNav={<Places meta={isProject ? "project" : `user · v${bootstrap.version}`} />}
     >
       <div data-page="settings" className="min-h-0 flex-1 overflow-y-auto">
         <div className="@container mx-auto flex max-w-2xl flex-col gap-8 px-5 py-6 text-body">
