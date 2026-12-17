@@ -9,6 +9,7 @@ import type {
   ActResult,
   ApiActRequest,
   ApiActResponse,
+  ApiAddProjectRequest,
   ApiAuditResponse,
   ApiBatchRequest,
   ApiBatchResponse,
@@ -23,6 +24,8 @@ import type {
   ApiPermissionsResponse,
   ApiPermitRequest,
   ApiPermitResponse,
+  ApiProjectsResponse,
+  ApiProjectSummary,
   ApiReloadPageRequest,
   ApiReloadPageResponse,
   ApiRestartResponse,
@@ -48,6 +51,7 @@ import type {
   PageNotice,
   PendingPermissionAlert,
   PermissionStore,
+  ProjectStore,
   RpcClientToDaemon,
   RpcDaemonToClient,
   SaveEnvelope,
@@ -83,6 +87,7 @@ import { ensureShellBundle, renderShellHtml } from "./shell.ts"
 import {
   FileAuditLog,
   FilePermissionStore,
+  FileProjectStore,
   FileSaveStore,
   FileSettingsStore,
   removeDaemonInfo,
@@ -164,6 +169,7 @@ export interface SurfaceDaemonOptions {
   readonly saveStore?: SaveStore
   readonly permissionStore?: PermissionStore
   readonly settingsStore?: SettingsStore
+  readonly projectStore?: ProjectStore
   readonly auditLog?: AuditLog
   readonly skillRegistry?: SkillRegistry
   readonly hostCapabilities?: HostCapabilities
@@ -198,6 +204,7 @@ export class SurfaceDaemon {
   private readonly saves: SaveStore
   private readonly permissions: PermissionStore
   private readonly settings: SettingsStore
+  private readonly projects: ProjectStore
   private readonly audit: AuditLog
   private readonly registry: SkillRegistry
   private readonly capabilities: HostCapabilities
@@ -231,6 +238,7 @@ export class SurfaceDaemon {
     this.saves = options.saveStore ?? new FileSaveStore(this.paths)
     this.permissions = options.permissionStore ?? new FilePermissionStore(this.paths)
     this.settings = options.settingsStore ?? new FileSettingsStore(this.paths)
+    this.projects = options.projectStore ?? new FileProjectStore(this.paths)
     this.audit = options.auditLog ?? new FileAuditLog(this.paths)
     this.registry = options.skillRegistry ?? new FileSkillRegistry(this.paths.globalSkillsDir)
     this.capabilities = options.hostCapabilities ?? new DaemonHostCapabilities(
@@ -1609,6 +1617,112 @@ export class SurfaceDaemon {
     }
   }
 
+  private async touchProjectIfDir(dir: string, name?: string): Promise<void> {
+    try {
+      const normalized = resolve(dir)
+      const info = await stat(normalized)
+
+      if (!info.isDirectory()) {
+        return
+      }
+      const existing = await this.projects.getByPath(normalized)
+      await this.projects.touch(normalized, name)
+
+      if (!existing) {
+        this.emitShellEvent("projects_changed", { path: normalized })
+      }
+    } catch {
+      // Non-existent path is not registered
+    }
+  }
+
+  private async resolveRequestProjectDir(url: URL): Promise<string> {
+    const slug = url.searchParams.get("project")?.trim()
+
+    if (slug) {
+      const found = await this.projects.getBySlug(slug)
+
+      if (found) {
+        return found.path
+      }
+    }
+
+    const explicitDir = url.searchParams.get("projectDir")?.trim()
+
+    if (explicitDir) {
+      const resolvedDir = resolve(explicitDir)
+      await this.touchProjectIfDir(resolvedDir)
+
+      return resolvedDir
+    }
+
+    return this.defaultProjectDir
+  }
+
+  async listProjects(): Promise<ApiProjectsResponse> {
+    const records = await this.projects.list()
+    const saved = await this.saves.list()
+    const live = this.pages.list()
+    const summaries: ApiProjectSummary[] = []
+
+    for (const rec of records) {
+      const normalized = resolve(rec.path)
+      let exists = false
+
+      try {
+        exists = (await stat(normalized)).isDirectory()
+      } catch {
+        exists = false
+      }
+
+      const discovered = exists ? await this.registry.discover(normalized) : []
+      const openPages = live.filter((p) => p.runtime !== "closed" && resolve(p.projectDir) === normalized).length
+      const savedPages = saved.filter((s) => resolve(s.projectDir) === normalized).length
+
+      summaries.push({
+        ...rec,
+        exists,
+        skillCount: discovered.length,
+        openPages,
+        savedPages,
+      })
+    }
+
+    const defaultRec = records.find((r) => resolve(r.path) === resolve(this.defaultProjectDir))
+
+    return {
+      projects: summaries,
+      ...(defaultRec ? { defaultProjectSlug: defaultRec.slug } : {}),
+    }
+  }
+
+  async addProject(req: ApiAddProjectRequest): Promise<ApiProjectSummary> {
+    const rawPath = typeof req.path === "string" ? req.path.trim() : ""
+
+    if (!rawPath) {
+      throw new Error("Project directory path is required")
+    }
+    const normalized = resolve(rawPath)
+    let isDir = false
+
+    try {
+      isDir = (await stat(normalized)).isDirectory()
+    } catch {
+      isDir = false
+    }
+
+    if (!isDir) {
+      throw new Error(`Directory not found: ${normalized}`)
+    }
+
+    const rec = await this.projects.touch(normalized, req.name)
+    this.emitShellEvent("projects_changed", { slug: rec.slug })
+    const all = await this.listProjects()
+    const summary = all.projects.find((p) => p.slug === rec.slug)
+
+    return summary ?? { ...rec, exists: true, skillCount: 0, openPages: 0, savedPages: 0 }
+  }
+
   async getStatus(): Promise<ApiStatusResponse> {
     const service = await this.getServiceManager().inspect()
 
@@ -1864,21 +1978,43 @@ export class SurfaceDaemon {
         return jsonResponse(await this.getStatus())
       }
 
+      if (req.method === "GET" && url.pathname === "/__api/projects") {
+        return jsonResponse(await this.listProjects())
+      }
+
+      if (req.method === "POST" && url.pathname === "/__api/projects") {
+        const body = (await req.json()) as ApiAddProjectRequest
+
+        return jsonResponse(await this.addProject(body))
+      }
+
+      if (req.method === "DELETE" && url.pathname.startsWith("/__api/projects/")) {
+        const slug = decodeURIComponent(url.pathname.slice("/__api/projects/".length))
+        const removed = await this.projects.remove(slug)
+
+        if (!removed) {
+          return jsonResponse({ error: { code: ERROR_CODES.E_NOT_FOUND, message: `project "${slug}" not found` } }, 404)
+        }
+        this.emitShellEvent("projects_changed", { slug })
+
+        return jsonResponse({ ok: true, slug })
+      }
+
       if (req.method === "GET" && url.pathname === "/__api/skills") {
-        const projectDir = url.searchParams.get("projectDir") ?? this.defaultProjectDir
+        const projectDir = await this.resolveRequestProjectDir(url)
 
         return jsonResponse(await this.listSkills(projectDir))
       }
 
       if (req.method === "GET" && url.pathname === "/__api/promptware") {
-        const projectDir = url.searchParams.get("projectDir") ?? this.defaultProjectDir
+        const projectDir = await this.resolveRequestProjectDir(url)
 
         return jsonResponse(listPromptwareWorkspace(projectDir, this.paths.globalSkillsDir))
       }
 
       if (req.method === "GET" && url.pathname.startsWith("/__api/promptware/")) {
         const slug = decodeURIComponent(url.pathname.slice("/__api/promptware/".length))
-        const projectDir = url.searchParams.get("projectDir") ?? this.defaultProjectDir
+        const projectDir = await this.resolveRequestProjectDir(url)
         const detail = getPromptwareSkillDetail(projectDir, slug, this.paths.globalSkillsDir)
 
         if (!detail) {
@@ -1896,9 +2032,21 @@ export class SurfaceDaemon {
       }
 
       if (req.method === "POST" && url.pathname === "/__api/open") {
-        const body = (await req.json()) as ApiOpenPageRequest
+        const body = (await req.json()) as ApiOpenPageRequest & { readonly project?: string }
+        let resolvedDir = body.projectDir
 
-        return jsonResponse(await this.openPage(body))
+        if (!resolvedDir && body.project) {
+          const found = await this.projects.getBySlug(body.project)
+
+          if (found) {
+            resolvedDir = found.path
+          }
+        }
+        if (resolvedDir) {
+          await this.touchProjectIfDir(resolvedDir)
+        }
+
+        return jsonResponse(await this.openPage({ ...body, ...(resolvedDir ? { projectDir: resolvedDir } : {}) }))
       }
 
       if (req.method === "POST" && url.pathname === "/__api/close") {
@@ -1933,7 +2081,7 @@ export class SurfaceDaemon {
       }
 
       if (req.method === "GET" && url.pathname === "/__api/permissions") {
-        const projectDir = url.searchParams.get("projectDir") ?? this.defaultProjectDir
+        const projectDir = await this.resolveRequestProjectDir(url)
 
         return jsonResponse(await this.listPermissions(projectDir))
       }
@@ -2326,6 +2474,17 @@ export class SurfaceDaemon {
     }
 
     await writeDaemonInfo(this.paths, info)
+
+    // Seed project registry from existing saves and (for ephemeral runs) cwd/defaultProjectDir
+    const saved = await this.saves.list().catch(() => [])
+    for (const s of saved) {
+      if (s.projectDir) {
+        await this.touchProjectIfDir(s.projectDir)
+      }
+    }
+    if (this.mode === "ephemeral" && this.defaultProjectDir) {
+      await this.touchProjectIfDir(this.defaultProjectDir)
+    }
 
     return info
   }

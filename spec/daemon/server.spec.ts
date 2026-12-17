@@ -518,4 +518,83 @@ window.__surface = {
     }
     expect(restarted).toBe(true)
   })
+
+  it("serves multi-project registry (/w/<slug>/skills, /__api/projects, ?project=<slug>) independently across repos", async () => {
+    const home = await makeTempDir("surface-mp-home-")
+    const projA = await makeTempDir("surface-mp-a-")
+    const projB = await makeTempDir("surface-mp-b-")
+
+    const skillADir = join(projA, "skills", "alpha")
+    const skillBDir = join(projB, "skills", "beta")
+    await mkdir(skillADir, { recursive: true })
+    await mkdir(skillBDir, { recursive: true })
+    await writeFile(
+      join(skillADir, "surface.json"),
+      JSON.stringify({ schemaVersion: 1, name: "alpha", version: "0.1.0", description: "Alpha skill", entry: "./surface.ts", dist: "./dist" }),
+      "utf8",
+    )
+    await writeFile(join(skillADir, "surface.ts"), `window.__surface = { view: (r) => ({ route: r, title: "A", facts: {}, handles: [] }), act: () => ({ ok: true }), dump: () => ({}), load: () => {} }\n`, "utf8")
+    await writeFile(join(skillADir, "SKILL.md"), "---\nname: alpha\ndescription: Alpha promptware\n---\n# Alpha\n", "utf8")
+
+    await writeFile(
+      join(skillBDir, "surface.json"),
+      JSON.stringify({ schemaVersion: 1, name: "beta", version: "0.1.0", description: "Beta skill", entry: "./surface.ts", dist: "./dist" }),
+      "utf8",
+    )
+    await writeFile(join(skillBDir, "surface.ts"), `window.__surface = { view: (r) => ({ route: r, title: "B", facts: {}, handles: [] }), act: () => ({ ok: true }), dump: () => ({}), load: () => {} }\n`, "utf8")
+    await writeFile(join(skillBDir, "SKILL.md"), "---\nname: beta\ndescription: Beta promptware\n---\n# Beta\n", "utf8")
+
+    const daemon = new SurfaceDaemon({
+      home,
+      port: 0,
+      defaultProjectDir: projA,
+      watchSkills: false,
+      headlessRuntime: new WorkerHeadlessRuntime(),
+    })
+    daemons.push(daemon)
+    const info = await daemon.start()
+    const headers = { authorization: `Bearer ${info.token}`, "content-type": "application/json" }
+
+    // Register both projects
+    const addA = await (await fetch(`http://127.0.0.1:${info.port}/__api/projects`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({ path: projA, name: "repo-alpha" }),
+    })).json() as { slug: string; skillCount: number }
+    const addB = await (await fetch(`http://127.0.0.1:${info.port}/__api/projects`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({ path: projB, name: "repo-beta" }),
+    })).json() as { slug: string; skillCount: number }
+
+    expect(addA.skillCount).toBe(1)
+    expect(addB.skillCount).toBe(1)
+
+    // /__api/skills?project=<slug> isolates each project's skills
+    const skillsA = await (await fetch(`http://127.0.0.1:${info.port}/__api/skills?project=${encodeURIComponent(addA.slug)}`, { headers })).json() as { skills: Array<{ name: string }> }
+    const skillsB = await (await fetch(`http://127.0.0.1:${info.port}/__api/skills?project=${encodeURIComponent(addB.slug)}`, { headers })).json() as { skills: Array<{ name: string }> }
+    expect(skillsA.skills.map((s) => s.name)).toEqual(["alpha"])
+    expect(skillsB.skills.map((s) => s.name)).toEqual(["beta"])
+
+    // /__api/promptware?project=<slug> isolates promptware per project
+    const promptB = await (await fetch(`http://127.0.0.1:${info.port}/__api/promptware?project=${encodeURIComponent(addB.slug)}`, { headers })).json() as { skills: Array<{ slug: string }> }
+    expect(promptB.skills.some((s) => s.slug === "beta")).toBe(true)
+    expect(promptB.skills.some((s) => s.slug === "alpha")).toBe(false)
+
+    // /w/<slug>/skills serves the shell SPA
+    const spaRes = await fetch(`http://127.0.0.1:${info.port}/w/${encodeURIComponent(addB.slug)}/skills`, {
+      headers: { host: `localhost:${info.port}` },
+    })
+    expect(spaRes.status).toBe(200)
+    expect(await spaRes.text()).toContain("__BABASHELL__")
+
+    // DELETE /__api/projects/<slug> removes project cleanly
+    const delRes = await fetch(`http://127.0.0.1:${info.port}/__api/projects/${encodeURIComponent(addB.slug)}`, {
+      method: "DELETE",
+      headers,
+    })
+    expect(delRes.status).toBe(200)
+    const listAfter = await (await fetch(`http://127.0.0.1:${info.port}/__api/projects`, { headers })).json() as { projects: Array<{ slug: string }> }
+    expect(listAfter.projects.some((p) => p.slug === addB.slug)).toBe(false)
+  })
 })

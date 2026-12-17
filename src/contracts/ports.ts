@@ -3,7 +3,7 @@
 import type { AuditEvent } from "./audit.ts"
 import type { CapabilityName, DiscoveredSkill } from "./manifest.ts"
 import type { PermissionGrant, PermissionStoreData } from "./permissions.ts"
-import type { ServiceStatus } from "./rpc.ts"
+import type { ProjectRecord, ServiceStatus } from "./rpc.ts"
 import type { SaveEnvelope } from "./save.ts"
 import type { ShellSettings, ShellSettingsPatch } from "./settings.ts"
 import type { FsWatchEvent } from "./surface.ts"
@@ -74,6 +74,14 @@ export interface SettingsStore {
 export interface SkillRegistry {
   discover(projectDir: string): Promise<readonly DiscoveredSkill[]>
   find(projectDir: string, skillName: string): Promise<DiscoveredSkill | null>
+}
+
+export interface ProjectStore {
+  list(): Promise<readonly ProjectRecord[]>
+  getBySlug(slug: string): Promise<ProjectRecord | null>
+  getByPath(projectDir: string): Promise<ProjectRecord | null>
+  touch(projectDir: string, name?: string): Promise<ProjectRecord>
+  remove(slug: string): Promise<boolean>
 }
 
 export interface HostServiceManager {

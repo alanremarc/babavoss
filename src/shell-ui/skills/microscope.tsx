@@ -24,7 +24,7 @@ import {
 import { useShell } from "../context.tsx"
 import { FramingLevel } from "./framing.tsx"
 import { Ladder, type Step } from "./ladder.tsx"
-import { CameFromContext, Places, Run } from "./parts.tsx"
+import { CameFromContext, Run } from "./parts.tsx"
 import { PrimitiveLevel } from "./primitive.tsx"
 import { RethinkLevel } from "./rethink.tsx"
 import { SkillLevel } from "./skill.tsx"
@@ -49,23 +49,38 @@ function usePrevious(route: string): string | undefined {
   return seen.route === route ? seen.previous : seen.route
 }
 
+function stripWorkspacePrefix(pathname: string): string {
+  const match = /^\/w\/[^/]+(\/.*)?$/.exec(pathname)
+
+  if (!match) {
+    return pathname
+  }
+
+  return match[1] || "/skills"
+}
+
 export function SkillsMicroscope() {
-  const { route, navigate, api, openSkillPage, bootstrap } = useShell()
+  const { route, navigate, api, openSkillPage, activeProject, bootstrap } = useShell()
   const [workspace, setWorkspace] = useState<SkillsView | null>(null)
   const [detailCache, setDetailCache] = useState<Record<string, SkillDetailView>>({})
   const [loading, setLoading] = useState(true)
   const [dim, setDim] = usePref<boolean>("babavoss.skills.dimMechanics", true)
   const [stageEl, setStageEl] = useState<HTMLDivElement | null>(null)
-  const previous = usePrevious(route)
-  const zoom = useMemo<Zoom>(() => parseZoom(route) ?? { kind: "workspace", level: 1 }, [route])
+  const subRoute = useMemo(() => stripWorkspacePrefix(route), [route])
+  const previous = usePrevious(subRoute)
+  const zoom = useMemo<Zoom>(() => parseZoom(subRoute) ?? { kind: "workspace", level: 1 }, [subRoute])
   const slug = zoom.kind === "workspace" ? undefined : zoom.slug
-  const skill = slug ? detailCache[slug] : undefined
+  const projectSlug = activeProject?.slug
+  const projectQuery = projectSlug ? `?project=${encodeURIComponent(projectSlug)}` : ""
+  const cacheKey = slug ? `${projectSlug ?? "default"}:${slug}` : undefined
+  const skill = cacheKey ? detailCache[cacheKey] : undefined
   const detailRef = useRef(detailCache)
   detailRef.current = detailCache
 
   const refreshWorkspace = async () => {
+    setLoading(true)
     try {
-      const ws = await api<SkillsView>("/__api/promptware")
+      const ws = await api<SkillsView>(`/__api/promptware${projectQuery}`)
       setWorkspace(ws)
     } finally {
       setLoading(false)
@@ -74,9 +89,10 @@ export function SkillsMicroscope() {
 
   const refreshSkill = async (targetSlug: string) => {
     try {
-      const det = await api<SkillDetailView>(`/__api/promptware/${encodeURIComponent(targetSlug)}`)
+      const det = await api<SkillDetailView>(`/__api/promptware/${encodeURIComponent(targetSlug)}${projectQuery}`)
       if (det && "slug" in det) {
-        setDetailCache((prev) => ({ ...prev, [targetSlug]: det }))
+        const key = `${projectSlug ?? "default"}:${targetSlug}`
+        setDetailCache((prev) => ({ ...prev, [key]: det }))
       }
     } catch {
       // Ignore missing skill
@@ -85,13 +101,13 @@ export function SkillsMicroscope() {
 
   useEffect(() => {
     void refreshWorkspace()
-  }, [])
+  }, [projectQuery])
 
   useEffect(() => {
-    if (slug && !detailRef.current[slug]) {
+    if (slug && cacheKey && !detailRef.current[cacheKey]) {
       void refreshSkill(slug)
     }
-  }, [slug])
+  }, [slug, cacheKey, projectQuery])
 
   // Build magnification trail and reachable 5-slot targets
   const trail = useMemo(() => trailOf(zoom, skill), [zoom, skill])
@@ -246,10 +262,16 @@ export function SkillsMicroscope() {
     return () => window.removeEventListener("keydown", onKeyDown)
   }, [steps, targets, zoom.level, primitiveCtx, stageEl, navigate])
 
+  const projectLabel = activeProject?.name ?? workspace?.project ?? bootstrap.projectName
+
   const headerNav: ReactNode = zoom.kind === "workspace" ? (
-    <Places meta={bootstrap.projectName} />
+    <>
+      <Header.Crumb label="Projects" onClick={() => navigate("/")} />
+      <Header.Title meta={projectLabel}>Skills</Header.Title>
+    </>
   ) : (
     <>
+      <Header.Crumb label={projectLabel} onClick={() => navigate("/")} />
       {steps.slice(0, -1).map((step) => (
         <Header.Crumb key={step.route} label={step.label} onClick={() => navigate(step.route)} />
       ))}

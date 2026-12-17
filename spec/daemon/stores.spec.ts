@@ -7,6 +7,7 @@ import { join } from "node:path"
 import {
   FileAuditLog,
   FilePermissionStore,
+  FileProjectStore,
   FileSaveStore,
   FileSettingsStore,
   FileSkillRegistry,
@@ -152,5 +153,26 @@ describe("daemon stores and skill registry", () => {
 
     const reloaded = await settings.load()
     expect(reloaded).toEqual(updated)
+  })
+
+  it("persists multi-project registry in projects.json with collision-safe slugs", async () => {
+    const homeRoot = await makeTempDir("surface-projects-")
+    const paths = resolveSurfaceHome(homeRoot)
+    const store = new FileProjectStore(paths)
+
+    const a = await store.touch("/tmp/alpha/app")
+    const b = await store.touch("/tmp/beta/app")
+    expect(a.slug).toBe("app")
+    expect(b.slug).toBe("app-2")
+
+    // Touching existing path updates timestamp without duplicating
+    const aAgain = await store.touch("/tmp/alpha/app")
+    expect(aAgain.slug).toBe("app")
+    expect((await store.list()).length).toBe(2)
+    expect((await store.getBySlug("app-2"))?.path).toBe("/tmp/beta/app")
+
+    expect(await store.remove("app")).toBe(true)
+    expect(await store.getBySlug("app")).toBeNull()
+    expect((await store.list()).map((p) => p.slug)).toEqual(["app-2"])
   })
 })

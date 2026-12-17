@@ -1,19 +1,25 @@
-// Calm Home page: waiting prompt, saved checkpoints, first-run daemon onboarding, and configured host health + resources
+// User-level BabaShell Home page: multi-project explorer, recent checkpoints, daemon onboarding, and configured host health
 
 import { useEffect, useState } from "react"
 import {
   ActivityIcon,
+  ArrowUpRightIcon,
   CheckIcon,
   CopyIcon,
   CpuIcon,
   DownloadIcon,
+  FolderGit2Icon,
+  FolderPlusIcon,
   HardDriveIcon,
+  MicroscopeIcon,
   RefreshCwIcon,
   ServerIcon,
   Trash2Icon,
+  XIcon,
 } from "lucide-react"
-import { Badge, Button, cn, Tooltip, TooltipContent, TooltipTrigger } from "babavoss/ui"
+import { Badge, Button, cn, Frame, Input } from "babavoss/ui"
 import { useShell } from "./context.tsx"
+import { Places } from "./skills/parts.tsx"
 
 function formatBytes(bytes: number): string {
   if (bytes < 1024 * 1024) {
@@ -47,16 +53,21 @@ export function HomePage() {
   const {
     bootstrap,
     route,
-    skills,
+    navigate,
+    projects,
     pages,
     status,
+    addProject,
+    removeProject,
     openSkillPage,
     refreshStatus,
     installHostService,
     removeHostService,
     restartHost,
   } = useShell()
-  const [copiedProject, setCopiedProject] = useState(false)
+  const [newProjectPath, setNewProjectPath] = useState("")
+  const [projectError, setProjectError] = useState<string | null>(null)
+  const [addingProject, setAddingProject] = useState(false)
   const [copiedCmd, setCopiedCmd] = useState(false)
   const [stayTemporary, setStayTemporary] = useState(false)
   const [busyAction, setBusyAction] = useState<"install" | "remove" | "restart" | null>(null)
@@ -66,15 +77,6 @@ export function HomePage() {
   const closedSaved = pages.filter((p) => p.runtime === "closed" && p.hasSave)
   const isHomeVisible = route === "/"
   const isConfigured = Boolean(status && (status.mode === "service" || status.service.installed))
-
-  useEffect(() => {
-    if (!copiedProject) {
-      return
-    }
-    const timer = setTimeout(() => setCopiedProject(false), 1500)
-
-    return () => clearTimeout(timer)
-  }, [copiedProject])
 
   useEffect(() => {
     if (!copiedCmd) {
@@ -97,6 +99,25 @@ export function HomePage() {
 
     return () => clearInterval(timer)
   }, [isHomeVisible, refreshStatus])
+
+  const handleAddProject = async () => {
+    const trimmed = newProjectPath.trim()
+
+    if (!trimmed) {
+      return
+    }
+    setAddingProject(true)
+    setProjectError(null)
+    try {
+      const created = await addProject(trimmed)
+      setNewProjectPath("")
+      navigate(`/w/${encodeURIComponent(created.slug)}/skills`)
+    } catch (err) {
+      setProjectError(err instanceof Error ? err.message : String(err))
+    } finally {
+      setAddingProject(false)
+    }
+  }
 
   const handleInstall = async () => {
     setBusyAction("install")
@@ -135,56 +156,179 @@ export function HomePage() {
   }
 
   return (
-    <section aria-label="Home" className="flex min-h-0 flex-1 flex-col items-center overflow-auto px-4 py-4 text-body">
-      <h1 className="sr-only">babavoss</h1>
+    <Frame.Sheet
+      headerLabel="Projects"
+      headerNav={<Places meta={`v${bootstrap.version} · :${bootstrap.port}`} />}
+    >
+      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-5 py-6 text-body">
+        <div className="mx-auto flex w-full max-w-2xl flex-col gap-6">
+          {/* User-level Project Explorer */}
+          <section aria-label="Projects" className="flex flex-col gap-3">
+            <div className="flex items-baseline justify-between gap-2">
+              <div>
+                <h1 className="text-title font-semibold tracking-tight text-foreground">Projects</h1>
+                <p className="text-meta text-muted-foreground">
+                  Pick a project to open its babas and Salience GFM skills workbench, or add a local repository path.
+                </p>
+              </div>
+              <span className="font-mono text-badge text-muted-foreground tabular-nums">
+                {projects.length} {projects.length === 1 ? "workspace" : "workspaces"}
+              </span>
+            </div>
 
-      <div className="my-auto flex w-full max-w-md flex-col items-center gap-5">
-        <div className="flex max-w-sm flex-col items-center gap-3 text-center">
-          <p className="text-meta text-muted-foreground">
-            {skills.length === 0
-              ? "No babas discovered yet in this workspace."
-              : "Pick a baba on the rail, or ask the agent to open one."}
-          </p>
+            <form
+              className="flex gap-2"
+              onSubmit={(e) => {
+                e.preventDefault()
+                void handleAddProject()
+              }}
+            >
+              <Input
+                value={newProjectPath}
+                onChange={(e) => setNewProjectPath(e.target.value)}
+                placeholder="/path/to/project or worktree…"
+                className="h-8 flex-1 font-mono text-meta"
+              />
+              <Button size="sm" type="submit" disabled={addingProject || !newProjectPath.trim()}>
+                <FolderPlusIcon className="size-3.5" aria-hidden />
+                <span>{addingProject ? "Adding…" : "Add project"}</span>
+              </Button>
+            </form>
+
+            {projectError && (
+              <p className="rounded-md border border-destructive/30 bg-destructive/10 px-2.5 py-1.5 text-meta text-destructive">
+                {projectError}
+              </p>
+            )}
+
+            {projects.length === 0 ? (
+              <div className="flex flex-col items-center gap-1.5 rounded-xl border border-dashed border-border bg-card/50 p-6 text-center">
+                <FolderGit2Icon className="size-5 text-muted-foreground/70" aria-hidden />
+                <p className="text-body font-medium text-foreground">No projects registered yet</p>
+                <p className="text-meta text-muted-foreground">
+                  Add a project directory above, or run <code className="font-mono">baba open &lt;skill&gt;</code> inside any repository to register it automatically.
+                </p>
+              </div>
+            ) : (
+              <div className="flex flex-col gap-2">
+                {projects.map((proj) => (
+                  <div
+                    key={proj.slug}
+                    data-project-card={proj.slug}
+                    className="group flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card/80 px-3.5 py-3 shadow-xs transition-colors hover:border-foreground/25"
+                  >
+                    <button
+                      type="button"
+                      className="flex min-w-0 flex-1 cursor-pointer items-start gap-2.5 text-left outline-none"
+                      onClick={() => navigate(`/w/${encodeURIComponent(proj.slug)}/skills`)}
+                    >
+                      <span className="mt-0.5 grid size-7 shrink-0 place-items-center rounded-lg bg-muted text-muted-foreground group-hover:text-foreground">
+                        <FolderGit2Icon className="size-3.5" aria-hidden />
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="truncate font-medium text-foreground">{proj.name}</span>
+                          {!proj.exists && (
+                            <Badge variant="destructive" className="text-badge">
+                              missing
+                            </Badge>
+                          )}
+                          {proj.openPages > 0 && (
+                            <Badge variant="default" className="font-mono text-badge tabular-nums">
+                              {proj.openPages} open
+                            </Badge>
+                          )}
+                          <Badge variant="outline" className="font-mono text-badge text-muted-foreground tabular-nums">
+                            {proj.skillCount} {proj.skillCount === 1 ? "baba" : "babas"}
+                          </Badge>
+                        </div>
+                        <div className="truncate font-mono text-badge text-muted-foreground" title={proj.path}>
+                          {proj.path}
+                        </div>
+                      </div>
+                    </button>
+
+                    <div className="flex shrink-0 items-center gap-1.5">
+                      <Button
+                        size="xs"
+                        variant="outline"
+                        onClick={() => navigate(`/w/${encodeURIComponent(proj.slug)}/skills`)}
+                      >
+                        <MicroscopeIcon className="size-3" aria-hidden />
+                        <span>Skills</span>
+                        <ArrowUpRightIcon className="size-3 text-muted-foreground" aria-hidden />
+                      </Button>
+                      <Button
+                        size="icon-xs"
+                        variant="ghost"
+                        aria-label={`Remove ${proj.name}`}
+                        className="text-muted-foreground hover:text-destructive"
+                        onClick={() => void removeProject(proj.slug)}
+                      >
+                        <XIcon className="size-3" />
+                      </Button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+
+          {/* Recent closed checkpoints across projects */}
           {closedSaved.length > 0 && (
-            <div className="flex flex-wrap justify-center gap-1.5">
-              {closedSaved.slice(0, 6).map((p) => (
-                <Button
-                  key={p.pageId}
-                  size="xs"
-                  variant="outline"
-                  onClick={() => void openSkillPage(p.skill, { pageId: p.pageId })}
-                >
-                  <span>{p.skill}</span>
-                  <span className="font-mono text-badge text-muted-foreground">{p.pageId}</span>
-                </Button>
-              ))}
+            <section aria-label="Saved checkpoints" className="flex flex-col gap-2">
+              <span className="text-badge font-medium tracking-wide text-muted-foreground uppercase">
+                Recent checkpoints
+              </span>
+              <div className="flex flex-wrap gap-1.5">
+                {closedSaved.slice(0, 8).map((p) => {
+                  const owner = projects.find((proj) => proj.path === p.projectDir)
+
+                  return (
+                    <Button
+                      key={p.pageId}
+                      size="xs"
+                      variant="outline"
+                      onClick={() =>
+                        void openSkillPage(p.skill, {
+                          pageId: p.pageId,
+                          ...(owner ? { projectSlug: owner.slug } : {}),
+                        })
+                      }
+                    >
+                      <span>{p.skill}</span>
+                      {owner && <span className="text-badge text-muted-foreground">{owner.name}</span>}
+                      <span className="font-mono text-badge text-muted-foreground">{p.pageId}</span>
+                    </Button>
+                  )
+                })}
+              </div>
+            </section>
+          )}
+
+          {/* Host onboarding (ephemeral fallback) OR configured daemon health & resources */}
+          {status && !isConfigured && stayTemporary && (
+            <div className="flex items-center justify-between gap-2 rounded-xl border border-border/80 bg-card/60 px-3.5 py-2 text-meta text-muted-foreground">
+              <div className="flex items-center gap-2">
+                <span className="size-1.5 rounded-full bg-warning" aria-hidden />
+                <span>Temporary session server</span>
+              </div>
+              <button
+                type="button"
+                className="cursor-pointer font-medium text-foreground/80 hover:text-foreground"
+                onClick={() => setStayTemporary(false)}
+              >
+                Set up auto-start
+              </button>
             </div>
           )}
-        </div>
 
-        {/* Host onboarding (ephemeral fallback) OR configured daemon health & resources */}
-        {status && !isConfigured && stayTemporary && (
-          <div className="flex items-center gap-2 rounded-full border border-border/80 bg-card/60 px-3 py-1.5 text-meta text-muted-foreground">
-            <span className="size-1.5 rounded-full bg-warning" aria-hidden />
-            <span>Temporary session server</span>
-            <span className="text-border">·</span>
-            <button
-              type="button"
-              className="cursor-pointer font-medium text-foreground/80 hover:text-foreground"
-              onClick={() => setStayTemporary(false)}
+          {status && !isConfigured && !stayTemporary && (
+            <div
+              data-slot="host-onboarding-card"
+              className="flex w-full flex-col gap-3.5 rounded-xl border border-border bg-card/80 p-4 text-left shadow-xs"
             >
-              Set up auto-start
-            </button>
-          </div>
-        )}
-
-        {status && !isConfigured && !stayTemporary && (
-          <div
-            data-slot="host-onboarding-card"
-            className="flex w-full flex-col gap-3.5 rounded-xl border border-border bg-card/80 p-4 text-left shadow-xs"
-          >
-            <div className="flex items-start justify-between gap-3">
-              <div className="flex items-center gap-2">
+              <div className="flex items-start gap-2.5">
                 <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-muted text-muted-foreground">
                   <ServerIcon className="size-3.5" aria-hidden />
                 </span>
@@ -200,233 +344,201 @@ export function HomePage() {
                   </p>
                 </div>
               </div>
-            </div>
 
-            <div className="flex flex-col gap-1.5 rounded-lg border border-border/70 bg-background/70 px-3 py-2 text-meta">
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-muted-foreground">
-                  {status.service.supported
-                    ? `Auto-start at login (${status.service.manager})`
-                    : "Manual server mode"}
-                </span>
-                <span className="font-mono text-badge text-muted-foreground tabular-nums">
-                  127.0.0.1:{status.port}
-                </span>
-              </div>
-              {status.service.unitFile && (
-                <div className="truncate font-mono text-badge text-muted-foreground" title={status.service.unitFile}>
-                  {status.service.unitFile}
+              <div className="flex flex-col gap-1.5 rounded-lg border border-border/70 bg-background/70 px-3 py-2 text-meta">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-muted-foreground">
+                    {status.service.supported
+                      ? `Auto-start at login (${status.service.manager})`
+                      : "Manual server mode"}
+                  </span>
+                  <span className="font-mono text-badge text-muted-foreground tabular-nums">
+                    127.0.0.1:{status.port}
+                  </span>
                 </div>
-              )}
-              <div className="mt-1 flex items-center justify-between gap-2 rounded-md bg-muted/60 px-2 py-1 font-mono text-badge text-foreground/90">
-                <span className="truncate">{status.service.installCommand}</span>
-                <button
-                  type="button"
-                  aria-label="Copy install command"
-                  className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded px-1.5 py-0.5 text-muted-foreground transition-colors hover:bg-background hover:text-foreground"
-                  onClick={() =>
-                    void navigator.clipboard
-                      ?.writeText(status.service.installCommand)
-                      .then(() => setCopiedCmd(true))
-                  }
-                >
-                  {copiedCmd ? <CheckIcon className="size-3 text-success" /> : <CopyIcon className="size-3" />}
-                  <span>{copiedCmd ? "Copied" : "Copy"}</span>
-                </button>
+                {status.service.unitFile && (
+                  <div className="truncate font-mono text-badge text-muted-foreground" title={status.service.unitFile}>
+                    {status.service.unitFile}
+                  </div>
+                )}
+                <div className="mt-1 flex items-center justify-between gap-2 rounded-md bg-muted/60 px-2 py-1 font-mono text-badge text-foreground/90">
+                  <span className="truncate">{status.service.installCommand}</span>
+                  <button
+                    type="button"
+                    aria-label="Copy install command"
+                    className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded px-1.5 py-0.5 text-muted-foreground transition-colors hover:bg-background hover:text-foreground"
+                    onClick={() =>
+                      void navigator.clipboard
+                        ?.writeText(status.service.installCommand)
+                        .then(() => setCopiedCmd(true))
+                    }
+                  >
+                    {copiedCmd ? <CheckIcon className="size-3 text-success" /> : <CopyIcon className="size-3" />}
+                    <span>{copiedCmd ? "Copied" : "Copy"}</span>
+                  </button>
+                </div>
               </div>
-            </div>
 
-            {actionError && (
-              <p className="rounded-md border border-destructive/30 bg-destructive/10 px-2.5 py-1.5 text-meta text-destructive">
-                {actionError}
-              </p>
-            )}
+              {actionError && (
+                <p className="rounded-md border border-destructive/30 bg-destructive/10 px-2.5 py-1.5 text-meta text-destructive">
+                  {actionError}
+                </p>
+              )}
 
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                {status.service.supported && (
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  {status.service.supported && (
+                    <Button size="sm" disabled={busyAction !== null} onClick={() => void handleInstall()}>
+                      <DownloadIcon className="size-3.5" aria-hidden />
+                      <span>{busyAction === "install" ? "Installing…" : "Install auto-start daemon"}</span>
+                    </Button>
+                  )}
                   <Button
                     size="sm"
+                    variant="ghost"
+                    className="text-muted-foreground"
                     disabled={busyAction !== null}
-                    onClick={() => void handleInstall()}
+                    onClick={() => setStayTemporary(true)}
                   >
-                    <DownloadIcon className="size-3.5" aria-hidden />
-                    <span>{busyAction === "install" ? "Installing…" : "Install auto-start daemon"}</span>
+                    Stay temporary
                   </Button>
-                )}
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  className="text-muted-foreground"
-                  disabled={busyAction !== null}
-                  onClick={() => setStayTemporary(true)}
-                >
-                  Stay temporary
+                </div>
+                <Button size="xs" variant="outline" disabled={busyAction !== null} onClick={() => void handleRestart()}>
+                  <RefreshCwIcon className={cn("size-3", busyAction === "restart" && "animate-spin")} aria-hidden />
+                  <span>Restart</span>
                 </Button>
               </div>
-              <Button
-                size="xs"
-                variant="outline"
-                disabled={busyAction !== null}
-                onClick={() => void handleRestart()}
-              >
-                <RefreshCwIcon className={cn("size-3", busyAction === "restart" && "animate-spin")} aria-hidden />
-                <span>Restart</span>
-              </Button>
             </div>
-          </div>
-        )}
+          )}
 
-        {status && isConfigured && (
-          <div
-            data-slot="host-health-card"
-            className="flex w-full flex-col gap-3 rounded-xl border border-border bg-card/80 p-4 text-left shadow-xs"
-          >
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex min-w-0 items-center gap-2">
-                <span
-                  className={cn(
-                    "size-2 shrink-0 rounded-full",
-                    status.health.status === "healthy" ? "bg-success" : "bg-warning",
-                  )}
-                  aria-hidden
-                />
-                <span className="truncate text-body font-medium text-foreground">Host daemon</span>
-                <Badge variant="secondary" className="text-badge font-normal">
-                  {status.mode === "service"
-                    ? `${status.service.manager} · active`
-                    : `${status.service.manager} · configured`}
-                </Badge>
-              </div>
-              <div className="flex shrink-0 items-center gap-1.5">
-                <Button
-                  size="xs"
-                  variant="outline"
-                  disabled={busyAction !== null}
-                  onClick={() => void handleRestart()}
-                >
+          {status && isConfigured && (
+            <div
+              data-slot="host-health-card"
+              className="flex w-full flex-col gap-3 rounded-xl border border-border bg-card/80 p-4 text-left shadow-xs"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex min-w-0 items-center gap-2">
+                  <span
+                    className={cn(
+                      "size-2 shrink-0 rounded-full",
+                      status.health.status === "healthy" ? "bg-success" : "bg-warning",
+                    )}
+                    aria-hidden
+                  />
+                  <span className="truncate text-body font-medium text-foreground">Host daemon</span>
+                  <Badge variant="secondary" className="text-badge font-normal">
+                    {status.mode === "service"
+                      ? `${status.service.manager} · active`
+                      : `${status.service.manager} · configured`}
+                  </Badge>
+                </div>
+                <Button size="xs" variant="outline" disabled={busyAction !== null} onClick={() => void handleRestart()}>
                   <RefreshCwIcon className={cn("size-3", busyAction === "restart" && "animate-spin")} aria-hidden />
                   <span>{busyAction === "restart" ? "Restarting…" : "Restart"}</span>
                 </Button>
               </div>
-            </div>
 
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-              <div className="flex flex-col gap-0.5 rounded-lg border border-border/60 bg-background/70 px-2.5 py-2">
-                <span className="inline-flex items-center gap-1 text-badge text-muted-foreground">
-                  <HardDriveIcon className="size-3" aria-hidden />
-                  Memory
-                </span>
-                <span className="font-mono text-meta font-medium text-foreground tabular-nums">
-                  {formatBytes(status.health.rssBytes)}
-                </span>
-                <span className="font-mono text-badge text-muted-foreground tabular-nums">
-                  heap {formatBytes(status.health.heapUsedBytes)}
-                </span>
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                <div className="flex flex-col gap-0.5 rounded-lg border border-border/60 bg-background/70 px-2.5 py-2">
+                  <span className="inline-flex items-center gap-1 text-badge text-muted-foreground">
+                    <HardDriveIcon className="size-3" aria-hidden />
+                    Memory
+                  </span>
+                  <span className="font-mono text-meta font-medium text-foreground tabular-nums">
+                    {formatBytes(status.health.rssBytes)}
+                  </span>
+                  <span className="font-mono text-badge text-muted-foreground tabular-nums">
+                    heap {formatBytes(status.health.heapUsedBytes)}
+                  </span>
+                </div>
+
+                <div className="flex flex-col gap-0.5 rounded-lg border border-border/60 bg-background/70 px-2.5 py-2">
+                  <span className="inline-flex items-center gap-1 text-badge text-muted-foreground">
+                    <CpuIcon className="size-3" aria-hidden />
+                    CPU
+                  </span>
+                  <span className="font-mono text-meta font-medium text-foreground tabular-nums">
+                    {status.health.cpuPercent.toFixed(1)}%
+                  </span>
+                  <span className="font-mono text-badge text-muted-foreground tabular-nums">
+                    pid {status.pid}
+                  </span>
+                </div>
+
+                <div className="flex flex-col gap-0.5 rounded-lg border border-border/60 bg-background/70 px-2.5 py-2">
+                  <span className="inline-flex items-center gap-1 text-badge text-muted-foreground">
+                    <ActivityIcon className="size-3" aria-hidden />
+                    Uptime
+                  </span>
+                  <span className="font-mono text-meta font-medium text-foreground tabular-nums">
+                    {formatUptime(status.uptimeMs)}
+                  </span>
+                  <span className="font-mono text-badge text-muted-foreground tabular-nums">
+                    {status.health.sseClients} live
+                  </span>
+                </div>
+
+                <div className="flex flex-col gap-0.5 rounded-lg border border-border/60 bg-background/70 px-2.5 py-2">
+                  <span className="inline-flex items-center gap-1 text-badge text-muted-foreground">
+                    <ServerIcon className="size-3" aria-hidden />
+                    Pages
+                  </span>
+                  <span className="font-mono text-meta font-medium text-foreground tabular-nums">
+                    {status.health.openPages} open
+                  </span>
+                  <span className="font-mono text-badge text-muted-foreground tabular-nums">
+                    {status.health.browserPages} tab · {status.health.headlessPages} hl
+                  </span>
+                </div>
               </div>
 
-              <div className="flex flex-col gap-0.5 rounded-lg border border-border/60 bg-background/70 px-2.5 py-2">
-                <span className="inline-flex items-center gap-1 text-badge text-muted-foreground">
-                  <CpuIcon className="size-3" aria-hidden />
-                  CPU
-                </span>
-                <span className="font-mono text-meta font-medium text-foreground tabular-nums">
-                  {status.health.cpuPercent.toFixed(1)}%
-                </span>
-                <span className="font-mono text-badge text-muted-foreground tabular-nums">
-                  pid {status.pid}
-                </span>
-              </div>
-
-              <div className="flex flex-col gap-0.5 rounded-lg border border-border/60 bg-background/70 px-2.5 py-2">
-                <span className="inline-flex items-center gap-1 text-badge text-muted-foreground">
-                  <ActivityIcon className="size-3" aria-hidden />
-                  Uptime
-                </span>
-                <span className="font-mono text-meta font-medium text-foreground tabular-nums">
-                  {formatUptime(status.uptimeMs)}
-                </span>
-                <span className="font-mono text-badge text-muted-foreground tabular-nums">
-                  {status.health.sseClients} live
-                </span>
-              </div>
-
-              <div className="flex flex-col gap-0.5 rounded-lg border border-border/60 bg-background/70 px-2.5 py-2">
-                <span className="inline-flex items-center gap-1 text-badge text-muted-foreground">
-                  <ServerIcon className="size-3" aria-hidden />
-                  Pages
-                </span>
-                <span className="font-mono text-meta font-medium text-foreground tabular-nums">
-                  {status.health.openPages} open
-                </span>
-                <span className="font-mono text-badge text-muted-foreground tabular-nums">
-                  {status.health.browserPages} tab · {status.health.headlessPages} hl
-                </span>
-              </div>
-            </div>
-
-            {actionError && (
-              <p className="rounded-md border border-destructive/30 bg-destructive/10 px-2.5 py-1.5 text-meta text-destructive">
-                {actionError}
-              </p>
-            )}
-
-            <div className="flex items-center justify-between gap-2 pt-0.5 text-badge text-muted-foreground">
-              <span className="truncate font-mono" title={status.service.unitFile ?? status.home}>
-                {status.service.unitFile ?? status.home}
-              </span>
-              {status.service.installed && (
-                confirmRemove ? (
-                  <div className="flex shrink-0 items-center gap-1">
-                    <Button
-                      size="xs"
-                      variant="destructive"
-                      disabled={busyAction !== null}
-                      onClick={() => void handleRemove()}
-                    >
-                      {busyAction === "remove" ? "Removing…" : "Confirm remove"}
-                    </Button>
-                    <Button size="xs" variant="ghost" onClick={() => setConfirmRemove(false)}>
-                      Cancel
-                    </Button>
-                  </div>
-                ) : (
-                  <button
-                    type="button"
-                    className="inline-flex shrink-0 cursor-pointer items-center gap-1 text-muted-foreground transition-colors hover:text-destructive"
-                    onClick={() => setConfirmRemove(true)}
-                  >
-                    <Trash2Icon className="size-3" aria-hidden />
-                    <span>Uninstall service</span>
-                  </button>
-                )
+              {actionError && (
+                <p className="rounded-md border border-destructive/30 bg-destructive/10 px-2.5 py-1.5 text-meta text-destructive">
+                  {actionError}
+                </p>
               )}
-            </div>
-          </div>
-        )}
-      </div>
 
-      <footer className="flex w-full flex-wrap justify-center gap-x-3 px-2 pt-2 text-meta text-muted-foreground">
-        <span className="truncate">babavoss {bootstrap.version}</span>
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <button
-              type="button"
-              className="cursor-pointer rounded-sm font-medium whitespace-nowrap text-foreground/75 transition-colors hover:text-foreground focus-visible:text-foreground focus-visible:outline-none"
-              onClick={() => void navigator.clipboard?.writeText(bootstrap.projectDir).then(() => setCopiedProject(true))}
-            >
-              {copiedProject ? "Copied" : bootstrap.projectName}
-            </button>
-          </TooltipTrigger>
-          <TooltipContent side="top">{bootstrap.projectDir} · click to copy</TooltipContent>
-        </Tooltip>
-        <span className="font-mono tabular-nums">:{bootstrap.port}</span>
-        {status && (
-          <span className="font-mono text-muted-foreground/80">
-            {status.headlessBackend}
-          </span>
-        )}
-      </footer>
-    </section>
+              <div className="flex items-center justify-between gap-2 pt-0.5 text-badge text-muted-foreground">
+                <span className="truncate font-mono" title={status.service.unitFile ?? status.home}>
+                  {status.service.unitFile ?? status.home}
+                </span>
+                {status.service.installed && (
+                  confirmRemove ? (
+                    <div className="flex shrink-0 items-center gap-1">
+                      <Button
+                        size="xs"
+                        variant="destructive"
+                        disabled={busyAction !== null}
+                        onClick={() => void handleRemove()}
+                      >
+                        {busyAction === "remove" ? "Removing…" : "Confirm remove"}
+                      </Button>
+                      <Button size="xs" variant="ghost" onClick={() => setConfirmRemove(false)}>
+                        Cancel
+                      </Button>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      className="inline-flex shrink-0 cursor-pointer items-center gap-1 text-muted-foreground transition-colors hover:text-destructive"
+                      onClick={() => setConfirmRemove(true)}
+                    >
+                      <Trash2Icon className="size-3" aria-hidden />
+                      <span>Uninstall service</span>
+                    </button>
+                  )
+                )}
+              </div>
+            </div>
+          )}
+
+          <footer className="flex flex-wrap justify-center gap-x-3 pt-2 text-badge text-muted-foreground">
+            <span>babavoss {bootstrap.version}</span>
+            <span className="font-mono tabular-nums">:{bootstrap.port}</span>
+            {status && <span className="font-mono">{status.headlessBackend}</span>}
+          </footer>
+        </div>
+      </div>
+    </Frame.Sheet>
   )
 }

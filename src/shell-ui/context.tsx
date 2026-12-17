@@ -1,8 +1,9 @@
-// Shared React context for BabaShell navigation, daemon API calls, live SSE state, and settings sync
+// Shared React context for multi-project BabaShell navigation, daemon API calls, live SSE state, and settings sync
 
 import { createContext, useContext } from "react"
 import type {
   ApiPageSummary,
+  ApiProjectSummary,
   ApiServiceActionResponse,
   ApiSkillSummary,
   ApiStatusResponse,
@@ -24,6 +25,8 @@ export interface ShellContextValue {
   readonly bootstrap: ShellBootstrap
   readonly route: string
   readonly navigate: (to: string) => void
+  readonly projects: readonly ApiProjectSummary[]
+  readonly activeProject: ApiProjectSummary | null
   readonly skills: readonly ApiSkillSummary[]
   readonly pages: readonly ApiPageSummary[]
   readonly status: ApiStatusResponse | null
@@ -33,7 +36,9 @@ export interface ShellContextValue {
   readonly api: <T>(path: string, init?: RequestInit) => Promise<T>
   readonly previewSettings: (patch: ShellSettingsPatch) => void
   readonly updateSettings: (patch: ShellSettingsPatch) => Promise<void>
-  readonly openSkillPage: (skill: string, opts?: { pageId?: string; headless?: boolean }) => Promise<void>
+  readonly addProject: (path: string, name?: string) => Promise<ApiProjectSummary>
+  readonly removeProject: (slug: string) => Promise<void>
+  readonly openSkillPage: (skill: string, opts?: { pageId?: string; headless?: boolean; projectSlug?: string }) => Promise<void>
   readonly closePage: (pageId: string) => Promise<void>
   readonly reloadPage: (pageId: string) => Promise<void>
   readonly permitSkill: (skill: string) => Promise<void>

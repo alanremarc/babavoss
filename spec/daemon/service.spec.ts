@@ -40,6 +40,7 @@ describe("OS user-service adapter", () => {
     expect(linux!.text).toContain("SURFACE_SERVICE=1")
     expect(linux!.text).toContain("Restart=on-failure")
     expect(linux!.text).toContain("/opt/baba/run.ts")
+    expect(linux!.text).not.toContain("--project")
 
     const darwin = buildServiceUnit({
       platform: "darwin",

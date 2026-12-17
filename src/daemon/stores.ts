@@ -1,7 +1,7 @@
 // File-backed per-page SaveStore, PermissionStore, AuditLog, and DaemonInfo adapters
 
 import { appendFile, mkdir, readdir, readFile, unlink } from "node:fs/promises"
-import { join } from "node:path"
+import { basename, join, resolve } from "node:path"
 import { DEFAULT_SHELL_SETTINGS } from "../contracts/index.ts"
 import type {
   AuditEvent,
@@ -10,6 +10,8 @@ import type {
   PermissionGrant,
   PermissionStore,
   PermissionStoreData,
+  ProjectRecord,
+  ProjectStore,
   SaveEnvelope,
   SaveStore,
   SettingsStore,
@@ -280,6 +282,136 @@ export class FileSettingsStore implements SettingsStore {
     await this.save(next)
 
     return next
+  }
+}
+
+interface ProjectStoreFile {
+  readonly schemaVersion: 1
+  readonly projects: ProjectRecord[]
+}
+
+function slugifyProject(raw: string): string {
+  const cleaned = raw
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9-]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+
+  return cleaned || "workspace"
+}
+
+export class FileProjectStore implements ProjectStore {
+  private readonly paths: SurfaceHomePaths
+
+  constructor(paths: SurfaceHomePaths) {
+    this.paths = paths
+  }
+
+  private async readAll(): Promise<ProjectRecord[]> {
+    try {
+      const raw = await readFile(this.paths.projectsFile, "utf8")
+      const parsed = JSON.parse(raw) as Partial<ProjectStoreFile>
+
+      if (parsed && parsed.schemaVersion === 1 && Array.isArray(parsed.projects)) {
+        return parsed.projects.filter(
+          (p): p is ProjectRecord =>
+            Boolean(p) &&
+            typeof p.slug === "string" &&
+            typeof p.name === "string" &&
+            typeof p.path === "string" &&
+            typeof p.addedAt === "string" &&
+            typeof p.lastSeenAt === "string",
+        )
+      }
+
+      return []
+    } catch (err) {
+      if (isNotFound(err)) {
+        return []
+      }
+      throw err
+    }
+  }
+
+  private async writeAll(projects: readonly ProjectRecord[]): Promise<void> {
+    const payload: ProjectStoreFile = {
+      schemaVersion: 1,
+      projects: [...projects],
+    }
+    await writeFileAtomic(this.paths.projectsFile, `${JSON.stringify(payload, null, 2)}\n`)
+  }
+
+  async list(): Promise<readonly ProjectRecord[]> {
+    const all = await this.readAll()
+
+    return [...all].sort((a, b) => b.lastSeenAt.localeCompare(a.lastSeenAt) || a.slug.localeCompare(b.slug))
+  }
+
+  async getBySlug(slug: string): Promise<ProjectRecord | null> {
+    const all = await this.readAll()
+
+    return all.find((p) => p.slug === slug) ?? null
+  }
+
+  async getByPath(projectDir: string): Promise<ProjectRecord | null> {
+    const normalized = resolve(projectDir)
+    const all = await this.readAll()
+
+    return all.find((p) => resolve(p.path) === normalized) ?? null
+  }
+
+  async touch(projectDir: string, name?: string): Promise<ProjectRecord> {
+    const normalized = resolve(projectDir)
+    const now = new Date().toISOString()
+    const all = await this.readAll()
+    const existingIdx = all.findIndex((p) => resolve(p.path) === normalized)
+
+    if (existingIdx >= 0) {
+      const existing = all[existingIdx]!
+      const updated: ProjectRecord = {
+        ...existing,
+        ...(name?.trim() ? { name: name.trim() } : {}),
+        lastSeenAt: now,
+      }
+      all[existingIdx] = updated
+      await this.writeAll(all)
+
+      return updated
+    }
+
+    const displayName = name?.trim() || basename(normalized) || "workspace"
+    const baseSlug = slugifyProject(displayName)
+    let slug = baseSlug
+    let suffix = 2
+
+    while (all.some((p) => p.slug === slug)) {
+      slug = `${baseSlug}-${suffix}`
+      suffix += 1
+    }
+
+    const created: ProjectRecord = {
+      slug,
+      name: displayName,
+      path: normalized,
+      addedAt: now,
+      lastSeenAt: now,
+    }
+    all.push(created)
+    await this.writeAll(all)
+
+    return created
+  }
+
+  async remove(slug: string): Promise<boolean> {
+    const all = await this.readAll()
+    const next = all.filter((p) => p.slug !== slug)
+
+    if (next.length === all.length) {
+      return false
+    }
+    await this.writeAll(next)
+
+    return true
   }
 }
 

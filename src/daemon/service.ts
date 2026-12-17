@@ -85,7 +85,6 @@ export function buildServiceUnit(options: BuildServiceUnitOptions): ServiceUnitS
     resolve(options.surfaceHome),
     "--port",
     String(options.port),
-    ...(options.projectDir ? ["--project", resolve(options.projectDir)] : []),
   ]
 
   if (platform === "linux") {

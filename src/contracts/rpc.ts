@@ -158,6 +158,31 @@ export interface ApiSkillSummary {
   readonly grantedCapabilities?: CapabilityDeclarations
 }
 
+export interface ProjectRecord {
+  readonly slug: string
+  readonly name: string
+  readonly path: string
+  readonly addedAt: string
+  readonly lastSeenAt: string
+}
+
+export interface ApiProjectSummary extends ProjectRecord {
+  readonly exists: boolean
+  readonly skillCount: number
+  readonly openPages: number
+  readonly savedPages: number
+}
+
+export interface ApiProjectsResponse {
+  readonly projects: readonly ApiProjectSummary[]
+  readonly defaultProjectSlug?: string
+}
+
+export interface ApiAddProjectRequest {
+  readonly path: string
+  readonly name?: string
+}
+
 export interface ApiSkillsResponse {
   readonly skills: readonly ApiSkillSummary[]
 }
@@ -423,6 +448,7 @@ export interface ApiRestartResponse {
 
 export type ShellEventKind =
   | "pages_changed"
+  | "projects_changed"
   | "skills_changed"
   | "permissions_changed"
   | "settings_changed"
