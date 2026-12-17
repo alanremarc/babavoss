@@ -36,6 +36,7 @@ export interface SurfaceManifest {
   readonly name: string
   readonly version: string
   readonly description: string
+  readonly icon?: string
   readonly entry: string
   readonly ui?: string
   readonly dist: string

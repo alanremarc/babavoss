@@ -142,6 +142,7 @@ export interface ApiSkillSummary {
   readonly name: string
   readonly description: string
   readonly version: string
+  readonly icon?: string
   readonly mode: SkillBundleMode
   readonly hasUi: boolean
   readonly bundleSha256: string

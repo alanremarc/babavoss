@@ -114,6 +114,9 @@ export function validateManifest(raw: unknown): ManifestValidationResult {
   if (raw.ui !== undefined && (typeof raw.ui !== "string" || raw.ui.trim().length === 0)) {
     errors.push("ui must be a non-empty string when provided")
   }
+  if (raw.icon !== undefined && (typeof raw.icon !== "string" || raw.icon.trim().length === 0)) {
+    errors.push("icon must be a non-empty string when provided")
+  }
   if (typeof raw.dist !== "string" || raw.dist.trim().length === 0) {
     errors.push("dist must be a non-empty string")
   }
@@ -132,6 +135,7 @@ export function validateManifest(raw: unknown): ManifestValidationResult {
     name: raw.name as string,
     version: raw.version as string,
     description: raw.description as string,
+    ...(raw.icon !== undefined ? { icon: (raw.icon as string).trim() } : {}),
     entry: raw.entry as string,
     ...(raw.ui !== undefined ? { ui: raw.ui as string } : {}),
     dist: raw.dist as string,

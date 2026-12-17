@@ -84,14 +84,14 @@ window.__surface = {
     const info = await daemon.start()
     expect(info.port).toBeGreaterThan(0)
 
-    // 1. Multi-route BabaShell SPA served on localhost for /, /permissions, /audit, /pages/<id>
-    for (const route of ["/", "/skills", "/permissions", "/audit", "/pages/p-test"]) {
+    // 1. Multi-route BabaShell SPA served on localhost for /, /skills, /permissions, /audit, /settings, /pages/<id>
+    for (const route of ["/", "/skills", "/permissions", "/audit", "/settings", "/pages/p-test"]) {
       const shellRes = await fetch(`http://127.0.0.1:${info.port}${route}`, {
         headers: { host: `localhost:${info.port}` },
       })
       expect(shellRes.status).toBe(200)
       const html = await shellRes.text()
-      expect(html).toContain("BabaShell")
+      expect(html).toContain("babavoss")
       expect(html).toContain("__BABASHELL__")
     }
 

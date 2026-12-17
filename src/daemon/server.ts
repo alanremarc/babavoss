@@ -1356,6 +1356,7 @@ export class SurfaceDaemon {
         name: skill.name,
         description: skill.manifest.description,
         version: skill.manifest.version,
+        ...(skill.manifest.icon ? { icon: skill.manifest.icon } : {}),
         mode: skill.mode,
         hasUi: Boolean(skill.uiPath),
         bundleSha256: skill.bundleSha256,
@@ -1838,6 +1839,7 @@ export class SurfaceDaemon {
             port: self.port,
             token: self.token,
             projectDir: self.defaultProjectDir,
+            version: DAEMON_VERSION,
           })
 
           return new Response(html, {
