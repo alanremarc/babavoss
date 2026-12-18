@@ -1,14 +1,14 @@
 import {
+  __toESM,
+  __commonJS,
+  __preload,
+  __chunks,
   require_react,
   cn,
   require_jsx_runtime,
   require_jsx_dev_runtime
-} from "./chunk-surface-wzbpmg16.js";
-import {
-  __toESM,
-  __commonJS,
-  __preload
-} from "./chunk-surface-b6raf9hz.js";
+} from "./chunk-index-r3gd7sss.js";
+__chunks(import.meta.url,["crbt38sy","kk6x91j5","r3gd7sss"],[["./ui.js",2],["./chunk-markdown-render-kk6x91j5.js",2],["./chunk-index-r3gd7sss.js"]],0);
 
 // node_modules/scheduler/cjs/scheduler.development.js
 var require_scheduler_development = __commonJS(function(exports) {
@@ -28721,7 +28721,7 @@ var renderer;
 var loaded = () => {
   if (renderer && renderer.status !== "rejected")
     return renderer;
-  renderer = tracked((__preload("rsazv709"), import("./chunk-markdown-render-rsazv709.js")).catch((error) => {
+  renderer = tracked((__preload("kk6x91j5"), import("./chunk-markdown-render-kk6x91j5.js")).catch((error) => {
     try {
       if (Date.now() - Number(sessionStorage.getItem("baba.reloadedForMarkdown") ?? 0) < 1e4)
         throw error;
@@ -30538,6 +30538,9 @@ function ExplorerApp() {
 }
 function mountExplorerUi() {
   mountBabaUi(ExplorerApp);
+}
+if (typeof window !== "undefined" && !window.__SURFACE_HEADLESS) {
+  mountExplorerUi();
 }
 export {
   mountExplorerUi

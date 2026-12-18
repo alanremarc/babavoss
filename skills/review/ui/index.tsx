@@ -496,3 +496,7 @@ function ReviewApp() {
 export function mountReviewUi(): void {
   mountBabaUi(ReviewApp)
 }
+
+if (typeof window !== "undefined" && !window.__SURFACE_HEADLESS) {
+  mountReviewUi()
+}

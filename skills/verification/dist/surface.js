@@ -1,9 +1,3 @@
-import {
-  __preload,
-  __chunks
-} from "./chunk-surface-b6raf9hz.js";
-__chunks(import.meta.url,["dn2vzv36","8fyw72e7","b6raf9hz","rsazv709","wzbpmg16"],[["./surface.js",2],["./chunk-index-8fyw72e7.js",4,2],["./chunk-surface-b6raf9hz.js"],["./chunk-markdown-render-rsazv709.js",4,2],["./chunk-surface-wzbpmg16.js",2]],0);
-
 // skills/verification/cases.ts
 var HEAD = /^---\r?\n([\s\S]*?)\r?\n---\r?\n?/;
 var EXPECT = "**Expect:**";
@@ -460,11 +454,6 @@ function createVerificationSurface(host) {
 }
 if (typeof window !== "undefined") {
   window.__surface = createVerificationSurface();
-  if (!window.__SURFACE_HEADLESS) {
-    (__preload("8fyw72e7"), import("./chunk-index-8fyw72e7.js")).then(({ mountVerificationUi }) => {
-      mountVerificationUi();
-    });
-  }
 }
 export {
   createVerificationSurface

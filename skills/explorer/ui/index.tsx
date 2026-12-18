@@ -439,3 +439,7 @@ function ExplorerApp() {
 export function mountExplorerUi(): void {
   mountBabaUi(ExplorerApp)
 }
+
+if (typeof window !== "undefined" && !window.__SURFACE_HEADLESS) {
+  mountExplorerUi()
+}

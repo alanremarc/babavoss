@@ -1,9 +1,3 @@
-import {
-  __preload,
-  __chunks
-} from "./chunk-surface-b6raf9hz.js";
-__chunks(import.meta.url,["qx5vcmh2","h7tezhgr","b6raf9hz","rsazv709","wzbpmg16"],[["./surface.js",2],["./chunk-index-h7tezhgr.js",4,2],["./chunk-surface-b6raf9hz.js"],["./chunk-markdown-render-rsazv709.js",4,2],["./chunk-surface-wzbpmg16.js",2]],0);
-
 // skills/explorer/pieces.ts
 function extractLines(text, start, end) {
   const lines = text.replace(/\r\n/g, `
@@ -441,11 +435,6 @@ function createExplorerSurface(host) {
 }
 if (typeof window !== "undefined") {
   window.__surface = createExplorerSurface();
-  if (!window.__SURFACE_HEADLESS) {
-    (__preload("h7tezhgr"), import("./chunk-index-h7tezhgr.js")).then(({ mountExplorerUi }) => {
-      mountExplorerUi();
-    });
-  }
 }
 export {
   createExplorerSurface

@@ -521,10 +521,4 @@ export function createReviewSurface(host?: HostCapabilityClient): SurfaceGlobal 
 
 if (typeof window !== "undefined") {
   window.__surface = createReviewSurface()
-
-  if (!window.__SURFACE_HEADLESS) {
-    void import("./ui/index.tsx").then(({ mountReviewUi }) => {
-      mountReviewUi()
-    })
-  }
 }

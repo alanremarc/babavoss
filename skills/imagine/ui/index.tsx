@@ -571,3 +571,7 @@ function ImagineApp() {
 export function mountImagineUi(): void {
   mountBabaUi(ImagineApp)
 }
+
+if (typeof window !== "undefined" && !window.__SURFACE_HEADLESS) {
+  mountImagineUi()
+}

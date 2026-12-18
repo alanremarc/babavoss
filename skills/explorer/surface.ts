@@ -543,10 +543,4 @@ export function createExplorerSurface(host?: HostCapabilityClient): SurfaceGloba
 
 if (typeof window !== "undefined") {
   window.__surface = createExplorerSurface()
-
-  if (!window.__SURFACE_HEADLESS) {
-    void import("./ui/index.tsx").then(({ mountExplorerUi }) => {
-      mountExplorerUi()
-    })
-  }
 }

@@ -1,9 +1,3 @@
-import {
-  __preload,
-  __chunks
-} from "./chunk-surface-b6raf9hz.js";
-__chunks(import.meta.url,["51fw355p","e2397dq5","b6raf9hz","rsazv709","wzbpmg16"],[["./surface.js",2],["./chunk-index-e2397dq5.js",4,2],["./chunk-surface-b6raf9hz.js"],["./chunk-markdown-render-rsazv709.js",4,2],["./chunk-surface-wzbpmg16.js",2]],0);
-
 // skills/imagine/spatial.ts
 function boardKey(source, slug) {
   return `${source}/${slug}`;
@@ -548,11 +542,6 @@ function createImagineSurface(host) {
 }
 if (typeof window !== "undefined") {
   window.__surface = createImagineSurface();
-  if (!window.__SURFACE_HEADLESS) {
-    (__preload("e2397dq5"), import("./chunk-index-e2397dq5.js")).then(({ mountImagineUi }) => {
-      mountImagineUi();
-    });
-  }
 }
 export {
   createImagineSurface

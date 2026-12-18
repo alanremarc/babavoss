@@ -1,0 +1,178 @@
+// Builds bundled skills into split Phase 1 (dist/surface.js) and Phase 2 (dist/ui.js + styles.css) bundles
+
+import { cp, mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises"
+import { dirname, join, resolve } from "node:path"
+import type { SurfaceManifest } from "../src/contracts/index.ts"
+import { validateManifest } from "../src/core/index.ts"
+import {
+  collectTailwindScanFiles,
+  compileTailwindSheet,
+  createBabavossBuildPlugin,
+  needsTailwind,
+  pathExists,
+  REPO_ROOT,
+  type ImportedCssSheet,
+} from "./build-utils.ts"
+
+function buildSplitSkillHtml(manifest: SurfaceManifest, cssFiles: readonly string[], hasUiScript: boolean): string {
+  const links = cssFiles.map((file) => `  <link rel="stylesheet" href="/${file}" />`).join("\n")
+  const scripts = [
+    `  <script type="module" src="/surface.js"></script>`,
+    ...(hasUiScript ? [`  <script type="module" src="/ui.js"></script>`] : []),
+  ].join("\n")
+
+  return `<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>${manifest.name}</title>
+${links}
+</head>
+<body>
+  <div id="app"></div>
+${scripts}
+</body>
+</html>
+`
+}
+
+export async function buildSplitSkill(skillDir: string): Promise<{ name: string; files: string[] }> {
+  const manifestRaw = JSON.parse(await readFile(join(skillDir, "surface.json"), "utf8")) as unknown
+  const validated = validateManifest(manifestRaw)
+
+  if (!validated.ok) {
+    throw new Error(`Invalid surface.json in ${skillDir}: ${validated.errors.join("; ")}`)
+  }
+
+  const manifest = validated.manifest
+  const entryPath = resolve(skillDir, manifest.entry)
+  const distDir = resolve(skillDir, manifest.dist)
+
+  await rm(distDir, { recursive: true, force: true })
+  await mkdir(distDir, { recursive: true })
+
+  // Phase 1: self-contained surface.js with zero UI or chunk dependencies (safe for QuickJS-wazero & browsers)
+  const phase1Result = await Bun.build({
+    entrypoints: [entryPath],
+    outdir: distDir,
+    target: "browser",
+    format: "esm",
+    splitting: false,
+    naming: {
+      entry: "surface.js",
+    },
+    plugins: [createBabavossBuildPlugin("babavoss-phase1", skillDir)],
+  })
+
+  if (!phase1Result.success) {
+    const logs = phase1Result.logs.map((l) => l.message).join("\n")
+    throw new Error(`Bun.build Phase 1 failed for ${manifest.name}: ${logs}`)
+  }
+
+  const emittedCssFiles: string[] = []
+  let hasUiScript = false
+
+  if (manifest.ui) {
+    const uiPath = resolve(skillDir, manifest.ui)
+    const uiDir = dirname(uiPath)
+    const importedCss: ImportedCssSheet[] = []
+
+    const phase2Result = await Bun.build({
+      entrypoints: [uiPath],
+      outdir: distDir,
+      target: "browser",
+      format: "esm",
+      splitting: true,
+      metafile: true,
+      naming: {
+        entry: "ui.js",
+        chunk: "chunk-[name]-[hash].[ext]",
+        asset: "asset-[name]-[hash].[ext]",
+      },
+      plugins: [createBabavossBuildPlugin("babavoss-phase2-ui", skillDir, importedCss)],
+    })
+
+    if (!phase2Result.success) {
+      const logs = phase2Result.logs.map((l) => l.message).join("\n")
+      throw new Error(`Bun.build Phase 2 UI failed for ${manifest.name}: ${logs}`)
+    }
+    hasUiScript = true
+
+    const extraScripts = collectTailwindScanFiles(phase2Result.metafile?.inputs)
+
+    if (importedCss.length > 0) {
+      const combinedParts: string[] = []
+
+      for (const sheet of importedCss) {
+        if (needsTailwind(sheet.source)) {
+          combinedParts.push(await compileTailwindSheet(sheet.path, sheet.source, distDir, extraScripts))
+        } else {
+          combinedParts.push(sheet.source)
+        }
+      }
+      await writeFile(join(distDir, "styles.css"), combinedParts.join("\n"), "utf8")
+      emittedCssFiles.push("styles.css")
+    } else {
+      const customCss = join(uiDir, "styles.css")
+
+      if (await pathExists(customCss)) {
+        const cssSource = await readFile(customCss, "utf8")
+
+        if (needsTailwind(cssSource)) {
+          const compiled = await compileTailwindSheet(customCss, cssSource, distDir, extraScripts)
+          await writeFile(join(distDir, "styles.css"), compiled, "utf8")
+        } else {
+          await cp(customCss, join(distDir, "styles.css"))
+        }
+        emittedCssFiles.push("styles.css")
+      }
+    }
+
+    const customHtml = join(uiDir, "index.html")
+
+    if (await pathExists(customHtml)) {
+      let html = await readFile(customHtml, "utf8")
+
+      for (const cssFile of emittedCssFiles) {
+        if (!html.includes(`/${cssFile}`) && !html.includes(`"${cssFile}"`)) {
+          html = html.replace("</head>", `  <link rel="stylesheet" href="/${cssFile}" />\n</head>`)
+        }
+      }
+      await writeFile(join(distDir, "index.html"), html, "utf8")
+    } else {
+      await writeFile(join(distDir, "index.html"), buildSplitSkillHtml(manifest, emittedCssFiles, hasUiScript), "utf8")
+    }
+  } else {
+    await writeFile(join(distDir, "index.html"), buildSplitSkillHtml(manifest, emittedCssFiles, false), "utf8")
+  }
+
+  const entries = await readdir(distDir, { withFileTypes: true })
+
+  return {
+    name: manifest.name,
+    files: entries.filter((e) => e.isFile()).map((e) => e.name).sort(),
+  }
+}
+
+export async function buildAllBundledSkills(): Promise<void> {
+  const skillsRoot = join(REPO_ROOT, "skills")
+  const entries = await readdir(skillsRoot, { withFileTypes: true })
+
+  for (const entry of entries.sort((a, b) => a.name.localeCompare(b.name))) {
+    if (!entry.isDirectory()) {
+      continue
+    }
+    const skillDir = join(skillsRoot, entry.name)
+
+    if (!(await pathExists(join(skillDir, "surface.json")))) {
+      continue
+    }
+    const result = await buildSplitSkill(skillDir)
+    console.log(`skills/${result.name}/dist: ${result.files.length} files (${result.files.join(", ")})`)
+  }
+}
+
+if (import.meta.main) {
+  await buildAllBundledSkills()
+}

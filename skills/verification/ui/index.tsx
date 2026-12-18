@@ -347,3 +347,7 @@ function VerificationApp() {
 export function mountVerificationUi(): void {
   mountBabaUi(VerificationApp)
 }
+
+if (typeof window !== "undefined" && !window.__SURFACE_HEADLESS) {
+  mountVerificationUi()
+}

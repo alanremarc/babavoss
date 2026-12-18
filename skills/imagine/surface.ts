@@ -540,10 +540,4 @@ export function createImagineSurface(host?: HostCapabilityClient | (() => HostCa
 
 if (typeof window !== "undefined") {
   window.__surface = createImagineSurface()
-
-  if (!window.__SURFACE_HEADLESS) {
-    void import("./ui/index.tsx").then(({ mountImagineUi }) => {
-      mountImagineUi()
-    })
-  }
 }

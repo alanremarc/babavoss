@@ -1,14 +1,14 @@
 import {
+  __toESM,
+  __commonJS,
+  __preload,
+  __chunks,
   require_react,
   cn,
   require_jsx_runtime,
   require_jsx_dev_runtime
-} from "./chunk-surface-wzbpmg16.js";
-import {
-  __toESM,
-  __commonJS,
-  __preload
-} from "./chunk-surface-b6raf9hz.js";
+} from "./chunk-index-r3gd7sss.js";
+__chunks(import.meta.url,["dmk1dbfj","kk6x91j5","r3gd7sss"],[["./ui.js",2],["./chunk-markdown-render-kk6x91j5.js",2],["./chunk-index-r3gd7sss.js"]],0);
 
 // node_modules/scheduler/cjs/scheduler.development.js
 var require_scheduler_development = __commonJS(function(exports) {
@@ -17654,7 +17654,7 @@ var require_client = __commonJS(function(exports, module) {
     module.exports = react_dom_client_development;
   }
 });
-// skills/imagine/ui/index.tsx
+// skills/verification/ui/index.tsx
 var import_react16 = __toESM(require_react(), 1);
 // node_modules/lucide-react/dist/esm/createLucideIcon.mjs
 var import_react3 = __toESM(require_react(), 1);
@@ -17886,39 +17886,46 @@ function createLucideIcon(iconDataOrName, iconNode = [], aliases = []) {
   return Component;
 }
 
-// node_modules/lucide-react/dist/esm/icons/layers.mjs
+// node_modules/lucide-react/dist/esm/icons/circle-check.mjs
 var __iconData = {
-  name: "layers",
+  name: "circle-check",
   size: 24,
   node: [
-    [
-      "path",
-      {
-        d: "M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z",
-        key: "zw3jo"
-      }
-    ],
-    [
-      "path",
-      {
-        d: "M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12",
-        key: "1wduqc"
-      }
-    ],
-    [
-      "path",
-      {
-        d: "M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17",
-        key: "kqbvx6"
-      }
-    ]
+    ["circle", { cx: "12", cy: "12", r: "10", key: "1mglay" }],
+    ["path", { d: "m16 9-5.5 5.5L8 12", key: "xofnsj" }]
   ],
-  aliases: ["layers-3"]
+  aliases: ["check-circle-2"]
 };
 __iconData.node;
-var Layers = createLucideIcon(__iconData);
-// node_modules/lucide-react/dist/esm/icons/panel-left.mjs
+var CircleCheck = createLucideIcon(__iconData);
+// node_modules/lucide-react/dist/esm/icons/circle-exclamation-point.mjs
 var __iconData2 = {
+  name: "circle-exclamation-point",
+  size: 24,
+  node: [
+    ["circle", { cx: "12", cy: "12", r: "10", key: "1mglay" }],
+    ["line", { x1: "12", x2: "12", y1: "8", y2: "12", key: "1pkeuh" }],
+    ["line", { x1: "12", x2: "12.01", y1: "16", y2: "16", key: "4dfq90" }]
+  ],
+  aliases: ["alert-circle", "circle-alert"]
+};
+__iconData2.node;
+var CircleExclamationPoint = createLucideIcon(__iconData2);
+// node_modules/lucide-react/dist/esm/icons/circle-x.mjs
+var __iconData3 = {
+  name: "circle-x",
+  size: 24,
+  node: [
+    ["circle", { cx: "12", cy: "12", r: "10", key: "1mglay" }],
+    ["path", { d: "m15 9-6 6", key: "1uzhvr" }],
+    ["path", { d: "m9 9 6 6", key: "z0biqf" }]
+  ],
+  aliases: ["x-circle"]
+};
+__iconData3.node;
+var CircleX = createLucideIcon(__iconData3);
+// node_modules/lucide-react/dist/esm/icons/panel-left.mjs
+var __iconData4 = {
   name: "panel-left",
   size: 24,
   node: [
@@ -17927,79 +17934,34 @@ var __iconData2 = {
   ],
   aliases: ["sidebar"]
 };
-__iconData2.node;
-var PanelLeft = createLucideIcon(__iconData2);
-// node_modules/lucide-react/dist/esm/icons/trash.mjs
-var __iconData3 = {
-  name: "trash",
-  size: 24,
-  node: [
-    ["path", { d: "M10 11v6", key: "nco0om" }],
-    ["path", { d: "M14 11v6", key: "outv1u" }],
-    ["path", { d: "M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6", key: "miytrc" }],
-    ["path", { d: "M3 6h18", key: "d0wm0j" }],
-    ["path", { d: "M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2", key: "e791ji" }]
-  ],
-  aliases: ["trash-2"]
-};
-__iconData3.node;
-var Trash = createLucideIcon(__iconData3);
-// node_modules/lucide-react/dist/esm/icons/arrow-left.mjs
-var __iconData4 = {
-  name: "arrow-left",
-  size: 24,
-  node: [
-    ["path", { d: "m12 19-7-7 7-7", key: "1l729n" }],
-    ["path", { d: "M19 12H5", key: "x3x0zl" }]
-  ]
-};
 __iconData4.node;
-var ArrowLeft = createLucideIcon(__iconData4);
-// node_modules/lucide-react/dist/esm/icons/arrow-up-right.mjs
-var __iconData5 = {
-  name: "arrow-up-right",
-  size: 24,
-  node: [
-    ["path", { d: "M7 7h10v10", key: "1tivn9" }],
-    ["path", { d: "M7 17 17 7", key: "1vkiza" }]
-  ]
-};
-__iconData5.node;
-var ArrowUpRight = createLucideIcon(__iconData5);
+var PanelLeft = createLucideIcon(__iconData4);
 // node_modules/lucide-react/dist/esm/icons/check.mjs
-var __iconData6 = {
+var __iconData5 = {
   name: "check",
   size: 24,
   node: [["path", { d: "M20 6 9 17l-5-5", key: "1gmf2c" }]]
 };
-__iconData6.node;
-var Check = createLucideIcon(__iconData6);
+__iconData5.node;
+var Check = createLucideIcon(__iconData5);
 // node_modules/lucide-react/dist/esm/icons/chevron-down.mjs
-var __iconData7 = {
+var __iconData6 = {
   name: "chevron-down",
   size: 24,
   node: [["path", { d: "m6 9 6 6 6-6", key: "qrunsl" }]]
 };
-__iconData7.node;
-var ChevronDown = createLucideIcon(__iconData7);
+__iconData6.node;
+var ChevronDown = createLucideIcon(__iconData6);
 // node_modules/lucide-react/dist/esm/icons/chevron-right.mjs
-var __iconData8 = {
+var __iconData7 = {
   name: "chevron-right",
   size: 24,
   node: [["path", { d: "m9 18 6-6-6-6", key: "mthhwq" }]]
 };
-__iconData8.node;
-var ChevronRight = createLucideIcon(__iconData8);
-// node_modules/lucide-react/dist/esm/icons/chevron-up.mjs
-var __iconData9 = {
-  name: "chevron-up",
-  size: 24,
-  node: [["path", { d: "m18 15-6-6-6 6", key: "153udz" }]]
-};
-__iconData9.node;
-var ChevronUp = createLucideIcon(__iconData9);
+__iconData7.node;
+var ChevronRight = createLucideIcon(__iconData7);
 // node_modules/lucide-react/dist/esm/icons/copy.mjs
-var __iconData10 = {
+var __iconData8 = {
   name: "copy",
   size: 24,
   node: [
@@ -18007,10 +17969,10 @@ var __iconData10 = {
     ["path", { d: "M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2", key: "zix9uf" }]
   ]
 };
-__iconData10.node;
-var Copy = createLucideIcon(__iconData10);
+__iconData8.node;
+var Copy = createLucideIcon(__iconData8);
 // node_modules/lucide-react/dist/esm/icons/file.mjs
-var __iconData11 = {
+var __iconData9 = {
   name: "file",
   size: 24,
   node: [
@@ -18024,10 +17986,10 @@ var __iconData11 = {
     ["path", { d: "M14 2v5a1 1 0 0 0 1 1h5", key: "wfsgrz" }]
   ]
 };
-__iconData11.node;
-var File = createLucideIcon(__iconData11);
+__iconData9.node;
+var File = createLucideIcon(__iconData9);
 // node_modules/lucide-react/dist/esm/icons/folder-open.mjs
-var __iconData12 = {
+var __iconData10 = {
   name: "folder-open",
   size: 24,
   node: [
@@ -18040,10 +18002,10 @@ var __iconData12 = {
     ]
   ]
 };
-__iconData12.node;
-var FolderOpen = createLucideIcon(__iconData12);
+__iconData10.node;
+var FolderOpen = createLucideIcon(__iconData10);
 // node_modules/lucide-react/dist/esm/icons/folder.mjs
-var __iconData13 = {
+var __iconData11 = {
   name: "folder",
   size: 24,
   node: [
@@ -18056,43 +18018,24 @@ var __iconData13 = {
     ]
   ]
 };
-__iconData13.node;
-var Folder = createLucideIcon(__iconData13);
-// node_modules/lucide-react/dist/esm/icons/git-merge.mjs
-var __iconData14 = {
-  name: "git-merge",
+__iconData11.node;
+var Folder = createLucideIcon(__iconData11);
+// node_modules/lucide-react/dist/esm/icons/list-checks.mjs
+var __iconData12 = {
+  name: "list-checks",
   size: 24,
   node: [
-    ["circle", { cx: "18", cy: "18", r: "3", key: "1xkwt0" }],
-    ["circle", { cx: "6", cy: "6", r: "3", key: "1lh9wr" }],
-    ["path", { d: "M6 21V9a9 9 0 0 0 9 9", key: "7kw0sc" }]
+    ["path", { d: "M13 5h8", key: "a7qcls" }],
+    ["path", { d: "M13 12h8", key: "h98zly" }],
+    ["path", { d: "M13 19h8", key: "c3s6r1" }],
+    ["path", { d: "m3 17 2 2 4-4", key: "1jhpwq" }],
+    ["path", { d: "m3 7 2 2 4-4", key: "1obspn" }]
   ]
 };
-__iconData14.node;
-var GitMerge = createLucideIcon(__iconData14);
-// node_modules/lucide-react/dist/esm/icons/maximize-2.mjs
-var __iconData15 = {
-  name: "maximize-2",
-  size: 24,
-  node: [
-    ["path", { d: "M15 3h6v6", key: "1q9fwt" }],
-    ["path", { d: "m21 3-7 7", key: "1l2asr" }],
-    ["path", { d: "m3 21 7-7", key: "tjx5ai" }],
-    ["path", { d: "M9 21H3v-6", key: "wtvkvv" }]
-  ]
-};
-__iconData15.node;
-var Maximize2 = createLucideIcon(__iconData15);
-// node_modules/lucide-react/dist/esm/icons/minus.mjs
-var __iconData16 = {
-  name: "minus",
-  size: 24,
-  node: [["path", { d: "M5 12h14", key: "1ays0h" }]]
-};
-__iconData16.node;
-var Minus = createLucideIcon(__iconData16);
+__iconData12.node;
+var ListChecks = createLucideIcon(__iconData12);
 // node_modules/lucide-react/dist/esm/icons/panel-right.mjs
-var __iconData17 = {
+var __iconData13 = {
   name: "panel-right",
   size: 24,
   node: [
@@ -18100,21 +18043,26 @@ var __iconData17 = {
     ["path", { d: "M15 3v18", key: "14nvp0" }]
   ]
 };
-__iconData17.node;
-var PanelRight = createLucideIcon(__iconData17);
-// node_modules/lucide-react/dist/esm/icons/plus.mjs
-var __iconData18 = {
-  name: "plus",
+__iconData13.node;
+var PanelRight = createLucideIcon(__iconData13);
+// node_modules/lucide-react/dist/esm/icons/play.mjs
+var __iconData14 = {
+  name: "play",
   size: 24,
   node: [
-    ["path", { d: "M5 12h14", key: "1ays0h" }],
-    ["path", { d: "M12 5v14", key: "s699le" }]
+    [
+      "path",
+      {
+        d: "M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z",
+        key: "10ikf1"
+      }
+    ]
   ]
 };
-__iconData18.node;
-var Plus = createLucideIcon(__iconData18);
+__iconData14.node;
+var Play = createLucideIcon(__iconData14);
 // node_modules/lucide-react/dist/esm/icons/refresh-cw.mjs
-var __iconData19 = {
+var __iconData15 = {
   name: "refresh-cw",
   size: 24,
   node: [
@@ -18124,10 +18072,10 @@ var __iconData19 = {
     ["path", { d: "M8 16H3v5", key: "1cv678" }]
   ]
 };
-__iconData19.node;
-var RefreshCw = createLucideIcon(__iconData19);
+__iconData15.node;
+var RefreshCw = createLucideIcon(__iconData15);
 // node_modules/lucide-react/dist/esm/icons/rotate-ccw.mjs
-var __iconData20 = {
+var __iconData16 = {
   name: "rotate-ccw",
   size: 24,
   node: [
@@ -18135,28 +18083,10 @@ var __iconData20 = {
     ["path", { d: "M3 3v5h5", key: "1xhq8a" }]
   ]
 };
-__iconData20.node;
-var RotateCcw = createLucideIcon(__iconData20);
-// node_modules/lucide-react/dist/esm/icons/save.mjs
-var __iconData21 = {
-  name: "save",
-  size: 24,
-  node: [
-    [
-      "path",
-      {
-        d: "M15.2 3a2 2 0 0 1 1.4.6l3.8 3.8a2 2 0 0 1 .6 1.4V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z",
-        key: "1c8476"
-      }
-    ],
-    ["path", { d: "M17 21v-7a1 1 0 0 0-1-1H8a1 1 0 0 0-1 1v7", key: "1ydtos" }],
-    ["path", { d: "M7 3v4a1 1 0 0 0 1 1h7", key: "t51u73" }]
-  ]
-};
-__iconData21.node;
-var Save = createLucideIcon(__iconData21);
+__iconData16.node;
+var RotateCcw = createLucideIcon(__iconData16);
 // node_modules/lucide-react/dist/esm/icons/search.mjs
-var __iconData22 = {
+var __iconData17 = {
   name: "search",
   size: 24,
   node: [
@@ -18164,28 +18094,10 @@ var __iconData22 = {
     ["circle", { cx: "11", cy: "11", r: "8", key: "4ej97u" }]
   ]
 };
-__iconData22.node;
-var Search = createLucideIcon(__iconData22);
-// node_modules/lucide-react/dist/esm/icons/shapes.mjs
-var __iconData23 = {
-  name: "shapes",
-  size: 24,
-  node: [
-    [
-      "path",
-      {
-        d: "M8.3 10a.7.7 0 0 1-.626-1.079L11.4 3a.7.7 0 0 1 1.198-.043L16.3 8.9a.7.7 0 0 1-.572 1.1Z",
-        key: "1bo67w"
-      }
-    ],
-    ["rect", { x: "3", y: "14", width: "7", height: "7", rx: "1", key: "1bkyp8" }],
-    ["circle", { cx: "17.5", cy: "17.5", r: "3.5", key: "w3z12y" }]
-  ]
-};
-__iconData23.node;
-var Shapes = createLucideIcon(__iconData23);
+__iconData17.node;
+var Search = createLucideIcon(__iconData17);
 // node_modules/lucide-react/dist/esm/icons/x.mjs
-var __iconData24 = {
+var __iconData18 = {
   name: "x",
   size: 24,
   node: [
@@ -18193,8 +18105,8 @@ var __iconData24 = {
     ["path", { d: "m6 6 12 12", key: "d8bk6v" }]
   ]
 };
-__iconData24.node;
-var X = createLucideIcon(__iconData24);
+__iconData18.node;
+var X = createLucideIcon(__iconData18);
 // src/kit/prefs.ts
 var import_react4 = __toESM(require_react(), 1);
 var cache = new Map;
@@ -24581,10 +24493,6 @@ var DropdownMenuContent = /* @__PURE__ */ React33.forwardRef(/* @__PURE__ */ __n
     }
   });
 }, "DropdownMenuContent"));
-// node_modules/@radix-ui/react-select/dist/index.mjs
-var React35 = __toESM(require_react(), 1);
-var ReactDOM4 = __toESM(require_react_dom(), 1);
-
 // node_modules/@radix-ui/react-visually-hidden/dist/index.mjs
 var React34 = __toESM(require_react(), 1);
 var import_jsx_runtime13 = __toESM(require_jsx_runtime(), 1);
@@ -24610,1092 +24518,21 @@ var VisuallyHidden = /* @__PURE__ */ React34.forwardRef(/* @__PURE__ */ __name26
     style: { ...VISUALLY_HIDDEN_STYLES, ...props.style }
   });
 }, "VisuallyHidden"));
-
-// node_modules/@radix-ui/utils/dist/math.mjs
-var __defProp27 = Object.defineProperty;
-var __name27 = (target, value) => __defProp27(target, "name", { value, configurable: true });
-function rectEquals(rect1, rect2) {
-  return rect1.width === rect2.width && rect1.height === rect2.height && rect1.top === rect2.top && rect1.right === rect2.right && rect1.bottom === rect2.bottom && rect1.left === rect2.left;
-}
-__name27(rectEquals, "rectEquals");
-function clamp2(value, [min, max]) {
-  return Math.min(max, Math.max(min, value));
-}
-__name27(clamp2, "clamp");
-
-// node_modules/@radix-ui/react-select/dist/index.mjs
+// node_modules/@radix-ui/react-tooltip/dist/index.mjs
+var React35 = __toESM(require_react(), 1);
 var import_jsx_runtime14 = __toESM(require_jsx_runtime(), 1);
 "use client";
-var __defProp28 = Object.defineProperty;
-var __name28 = (target, value) => __defProp28(target, "name", { value, configurable: true });
-var Position = {
-  ItemAligned: "item-aligned",
-  Popper: "popper"
-};
-var Direction3 = {
-  LTR: "ltr",
-  RTL: "rtl"
-};
-var OPEN_KEYS = [" ", "Enter", "ArrowUp", "ArrowDown"];
-var SELECTION_KEYS2 = [" ", "Enter"];
-var SELECT_NAME = "Select";
-var [Collection3, useCollection3, createCollectionScope3] = createCollection(SELECT_NAME);
-var [createSelectContext, createSelectScope] = createContextScope(SELECT_NAME, [
-  createCollectionScope3,
-  createPopperScope
-]);
-var usePopperScope2 = createPopperScope();
-var [SelectProviderImpl, useSelectContext] = createSelectContext(SELECT_NAME);
-var [SelectNativeOptionsProvider, useSelectNativeOptionsContext] = createSelectContext(SELECT_NAME);
-function SelectProvider(props) {
-  const {
-    __scopeSelect,
-    children,
-    open: openProp,
-    defaultOpen,
-    onOpenChange,
-    value: valueProp,
-    defaultValue,
-    onValueChange,
-    dir,
-    name,
-    autoComplete,
-    disabled,
-    required,
-    form,
-    internal_do_not_use_render
-  } = props;
-  const popperScope = usePopperScope2(__scopeSelect);
-  const [trigger, setTrigger] = React35.useState(null);
-  const [valueNode, setValueNode] = React35.useState(null);
-  const [valueNodeHasChildren, setValueNodeHasChildren] = React35.useState(false);
-  const direction = useDirection(dir);
-  const [open, setOpen] = useControllableState({
-    prop: openProp,
-    defaultProp: defaultOpen ?? false,
-    onChange: onOpenChange,
-    caller: SELECT_NAME
-  });
-  const [value, setValue] = useControllableState({
-    prop: valueProp,
-    defaultProp: defaultValue,
-    onChange: onValueChange,
-    caller: SELECT_NAME
-  });
-  const triggerPointerDownPosRef = React35.useRef(null);
-  const hasConsumerStoppedPropagationRef = React35.useRef(false);
-  const [userSelection, setUserSelection] = React35.useState(null);
-  const handleUserSelect = /* @__PURE__ */ __name28((nextValue) => {
-    setUserSelection({
-      value: nextValue,
-      hasConsumerStoppedPropagation: hasConsumerStoppedPropagationRef.current
-    });
-    setValue(nextValue);
-  }, "handleUserSelect");
-  const initialValueRef = React35.useRef(value);
-  React35.useEffect(() => {
-    const associatedForm = form ? trigger?.ownerDocument.getElementById(form) : trigger?.form;
-    if (associatedForm instanceof HTMLFormElement) {
-      const reset = /* @__PURE__ */ __name28(() => setValue(initialValueRef.current), "reset");
-      associatedForm.addEventListener("reset", reset);
-      return () => associatedForm.removeEventListener("reset", reset);
-    }
-  }, [form, trigger, setValue]);
-  const isFormControl = trigger ? !!form || !!trigger.closest("form") : true;
-  const [nativeOptionsSet, setNativeOptionsSet] = React35.useState(/* @__PURE__ */ new Set);
-  const contentId = useId();
-  const nativeSelectKey = Array.from(nativeOptionsSet).map((option) => option.props.value).join(";");
-  const handleNativeOptionAdd = React35.useCallback((option) => {
-    setNativeOptionsSet((prev) => new Set(prev).add(option));
-  }, []);
-  const handleNativeOptionRemove = React35.useCallback((option) => {
-    setNativeOptionsSet((prev) => {
-      const optionsSet = new Set(prev);
-      optionsSet.delete(option);
-      return optionsSet;
-    });
-  }, []);
-  const context = {
-    required,
-    trigger,
-    onTriggerChange: setTrigger,
-    valueNode,
-    onValueNodeChange: setValueNode,
-    valueNodeHasChildren,
-    onValueNodeHasChildrenChange: setValueNodeHasChildren,
-    contentId,
-    value,
-    onValueChange: setValue,
-    hasConsumerStoppedPropagationRef,
-    userSelection,
-    onUserSelect: handleUserSelect,
-    open,
-    onOpenChange: setOpen,
-    dir: direction,
-    triggerPointerDownPosRef,
-    disabled,
-    name,
-    autoComplete,
-    form,
-    nativeOptions: nativeOptionsSet,
-    nativeSelectKey,
-    isFormControl
-  };
-  return /* @__PURE__ */ import_jsx_runtime14.jsx(Popper, { ...popperScope, children: /* @__PURE__ */ import_jsx_runtime14.jsx(SelectProviderImpl, { scope: __scopeSelect, ...context, children: /* @__PURE__ */ import_jsx_runtime14.jsx(Collection3.Provider, { scope: __scopeSelect, children: /* @__PURE__ */ import_jsx_runtime14.jsx(SelectNativeOptionsProvider, {
-    scope: __scopeSelect,
-    onNativeOptionAdd: handleNativeOptionAdd,
-    onNativeOptionRemove: handleNativeOptionRemove,
-    children: isFunction3(internal_do_not_use_render) ? internal_do_not_use_render(context) : children
-  }) }) }) });
-}
-__name28(SelectProvider, "SelectProvider");
-var Select = /* @__PURE__ */ __name28((props) => {
-  const { __scopeSelect, children, ...providerProps } = props;
-  return /* @__PURE__ */ import_jsx_runtime14.jsx(SelectProvider, {
-    __scopeSelect,
-    ...providerProps,
-    internal_do_not_use_render: ({ isFormControl }) => /* @__PURE__ */ import_jsx_runtime14.jsxs(import_jsx_runtime14.Fragment, { children: [
-      children,
-      isFormControl ? /* @__PURE__ */ import_jsx_runtime14.jsx(SelectBubbleInput, {
-        __scopeSelect
-      }) : null
-    ] })
-  });
-}, "Select");
-var TRIGGER_NAME2 = "SelectTrigger";
-var SelectTrigger = /* @__PURE__ */ React35.forwardRef(/* @__PURE__ */ __name28(function SelectTrigger2(props, forwardedRef) {
-  const { __scopeSelect, disabled = false, ...triggerProps } = props;
-  const popperScope = usePopperScope2(__scopeSelect);
-  const context = useSelectContext(TRIGGER_NAME2, __scopeSelect);
-  const isDisabled = context.disabled || disabled;
-  const composedRefs = useComposedRefs(forwardedRef, context.onTriggerChange);
-  const getItems = useCollection3(__scopeSelect);
-  const pointerTypeRef = React35.useRef("touch");
-  const [searchRef, handleTypeaheadSearch, resetTypeahead] = useTypeaheadSearch((search) => {
-    const enabledItems = getItems().filter((item) => !item.disabled);
-    const currentItem = enabledItems.find((item) => item.value === context.value);
-    const nextItem = findNextItem(enabledItems, search, currentItem);
-    if (nextItem !== undefined) {
-      context.onUserSelect(nextItem.value);
-    }
-  });
-  const handleOpen = /* @__PURE__ */ __name28((pointerEvent) => {
-    if (!isDisabled) {
-      context.onOpenChange(true);
-      resetTypeahead();
-    }
-    if (pointerEvent) {
-      context.triggerPointerDownPosRef.current = {
-        x: Math.round(pointerEvent.pageX),
-        y: Math.round(pointerEvent.pageY)
-      };
-    }
-  }, "handleOpen");
-  return /* @__PURE__ */ import_jsx_runtime14.jsx(PopperAnchor, { asChild: true, ...popperScope, children: /* @__PURE__ */ import_jsx_runtime14.jsx(Primitive.button, {
-    type: "button",
-    role: "combobox",
-    "aria-controls": context.open ? context.contentId : undefined,
-    "aria-expanded": context.open,
-    "aria-required": context.required,
-    "aria-autocomplete": "none",
-    dir: context.dir,
-    "data-state": context.open ? "open" : "closed",
-    disabled: isDisabled,
-    "data-disabled": isDisabled ? "" : undefined,
-    "data-placeholder": shouldShowPlaceholder(context.value) ? "" : undefined,
-    ...triggerProps,
-    ref: composedRefs,
-    onClick: composeEventHandlers(triggerProps.onClick, (event) => {
-      event.currentTarget.focus();
-      if (pointerTypeRef.current !== "mouse") {
-        handleOpen(event);
-      }
-    }),
-    onPointerDown: composeEventHandlers(triggerProps.onPointerDown, (event) => {
-      pointerTypeRef.current = event.pointerType;
-      const target = event.target;
-      if (target.hasPointerCapture(event.pointerId)) {
-        target.releasePointerCapture(event.pointerId);
-      }
-      if (event.button === 0 && event.ctrlKey === false && event.pointerType === "mouse") {
-        handleOpen(event);
-        event.preventDefault();
-      }
-    }),
-    onKeyDown: composeEventHandlers(triggerProps.onKeyDown, (event) => {
-      const isTypingAhead = searchRef.current !== "";
-      const isModifierKey = event.ctrlKey || event.altKey || event.metaKey;
-      if (!isModifierKey && event.key.length === 1) {
-        context.hasConsumerStoppedPropagationRef.current = event.isPropagationStopped();
-        handleTypeaheadSearch(event.key);
-      }
-      if (isTypingAhead && event.key === " ")
-        return;
-      if (OPEN_KEYS.includes(event.key)) {
-        handleOpen();
-        event.preventDefault();
-      }
-    })
-  }) });
-}, "SelectTrigger"));
-var VALUE_NAME = "SelectValue";
-var SelectValue = /* @__PURE__ */ React35.forwardRef(/* @__PURE__ */ __name28(function SelectValue2(props, forwardedRef) {
-  const { __scopeSelect, className, style, children, placeholder = "", ...valueProps } = props;
-  const context = useSelectContext(VALUE_NAME, __scopeSelect);
-  const { onValueNodeHasChildrenChange } = context;
-  const hasChildren = children !== undefined;
-  const composedRefs = useComposedRefs(forwardedRef, context.onValueNodeChange);
-  useLayoutEffect2(() => {
-    onValueNodeHasChildrenChange(hasChildren);
-  }, [onValueNodeHasChildrenChange, hasChildren]);
-  const showPlaceholder = shouldShowPlaceholder(context.value);
-  return /* @__PURE__ */ import_jsx_runtime14.jsx(Primitive.span, {
-    ...valueProps,
-    asChild: showPlaceholder ? false : valueProps.asChild,
-    ref: composedRefs,
-    style: { pointerEvents: "none" },
-    children: /* @__PURE__ */ import_jsx_runtime14.jsx(React35.Fragment, { children: showPlaceholder ? placeholder : children }, showPlaceholder ? "placeholder" : "value")
-  });
-}, "SelectValue"));
-var SelectIcon = /* @__PURE__ */ React35.forwardRef(/* @__PURE__ */ __name28(function SelectIcon2(props, forwardedRef) {
-  const { __scopeSelect, children, ...iconProps } = props;
-  return /* @__PURE__ */ import_jsx_runtime14.jsx(Primitive.span, { "aria-hidden": true, ...iconProps, ref: forwardedRef, children: children || "▼" });
-}, "SelectIcon"));
-var PORTAL_NAME2 = "SelectPortal";
-var [PortalProvider2, usePortalContext2] = createSelectContext(PORTAL_NAME2, {
-  forceMount: undefined
-});
-var SelectPortal = /* @__PURE__ */ __name28((props) => {
-  const { __scopeSelect, forceMount, ...portalProps } = props;
-  return /* @__PURE__ */ import_jsx_runtime14.jsx(PortalProvider2, { scope: props.__scopeSelect, forceMount, children: /* @__PURE__ */ import_jsx_runtime14.jsx(Portal, { asChild: true, ...portalProps }) });
-}, "SelectPortal");
-var CONTENT_NAME4 = "SelectContent";
-var SelectContent = /* @__PURE__ */ React35.forwardRef(/* @__PURE__ */ __name28(function SelectContent2(props, forwardedRef) {
-  const portalContext = usePortalContext2(CONTENT_NAME4, props.__scopeSelect);
-  const { forceMount = portalContext.forceMount, ...contentProps } = props;
-  const context = useSelectContext(CONTENT_NAME4, props.__scopeSelect);
-  const [fragment, setFragment] = React35.useState();
-  useLayoutEffect2(() => {
-    setFragment(new DocumentFragment);
-  }, []);
-  return /* @__PURE__ */ import_jsx_runtime14.jsx(Presence, { present: forceMount || context.open, children: ({ present }) => present ? /* @__PURE__ */ import_jsx_runtime14.jsx(SelectContentImpl, { ...contentProps, ref: forwardedRef }) : /* @__PURE__ */ import_jsx_runtime14.jsx(SelectContentFragment, { ...contentProps, fragment }) });
-}, "SelectContent"));
-var SelectContentFragment = /* @__PURE__ */ React35.forwardRef(/* @__PURE__ */ __name28(function SelectContentFragment2(props, forwardedRef) {
-  const { __scopeSelect, children, fragment } = props;
-  if (!fragment)
-    return null;
-  return ReactDOM4.createPortal(/* @__PURE__ */ import_jsx_runtime14.jsx(SelectContentProvider, { scope: __scopeSelect, children: /* @__PURE__ */ import_jsx_runtime14.jsx(Collection3.Slot, { scope: __scopeSelect, children: /* @__PURE__ */ import_jsx_runtime14.jsx("div", { ref: forwardedRef, children }) }) }), fragment);
-}, "SelectContentFragment"));
-var CONTENT_MARGIN = 10;
-var [SelectContentProvider, useSelectContentContext] = createSelectContext(CONTENT_NAME4);
-var Slot3 = createSlot("SelectContent.RemoveScroll");
-var SelectContentImpl = /* @__PURE__ */ React35.forwardRef(/* @__PURE__ */ __name28(function SelectContentImpl2(props, forwardedRef) {
-  const { __scopeSelect } = props;
-  const {
-    position = Position.ItemAligned,
-    onCloseAutoFocus,
-    onEscapeKeyDown,
-    onPointerDownOutside,
-    side,
-    sideOffset,
-    align,
-    alignOffset,
-    arrowPadding,
-    collisionBoundary,
-    collisionPadding,
-    collisionStrategy,
-    sticky,
-    hideWhenDetached,
-    avoidCollisions,
-    ...contentProps
-  } = props;
-  const context = useSelectContext(CONTENT_NAME4, __scopeSelect);
-  const [content, setContent] = React35.useState(null);
-  const [viewport, setViewport] = React35.useState(null);
-  const composedRefs = useComposedRefs(forwardedRef, setContent);
-  const [selectedItem, setSelectedItem] = React35.useState(null);
-  const [selectedItemText, setSelectedItemText] = React35.useState(null);
-  const getItems = useCollection3(__scopeSelect);
-  const [isPositioned, setIsPositioned] = React35.useState(false);
-  const firstValidItemFoundRef = React35.useRef(false);
-  const firstItemFoundRef = React35.useRef(false);
-  const firstItemTextFoundRef = React35.useRef(false);
-  React35.useEffect(() => {
-    if (content) {
-      const ownerDocument = content.ownerDocument;
-      return hideOthers(/* @__PURE__ */ new Set([content]), ownerDocument.body);
-    }
-  }, [content]);
-  useFocusGuards();
-  const focusFirst = React35.useCallback((candidates) => {
-    const [firstItem, ...restItems] = getItems().map((item) => item.ref.current);
-    const [lastItem] = restItems.slice(-1);
-    const PREVIOUSLY_FOCUSED_ELEMENT = document.activeElement;
-    for (const candidate of candidates) {
-      if (candidate === PREVIOUSLY_FOCUSED_ELEMENT)
-        return;
-      candidate?.scrollIntoView({ block: "nearest" });
-      if (candidate === firstItem && viewport)
-        viewport.scrollTop = 0;
-      if (candidate === lastItem && viewport)
-        viewport.scrollTop = viewport.scrollHeight;
-      candidate?.focus();
-      if (document.activeElement !== PREVIOUSLY_FOCUSED_ELEMENT)
-        return;
-    }
-  }, [getItems, viewport]);
-  const focusSelectedItem = React35.useCallback(() => focusFirst([selectedItem, content]), [focusFirst, selectedItem, content]);
-  React35.useEffect(() => {
-    if (isPositioned) {
-      focusSelectedItem();
-    }
-  }, [isPositioned, focusSelectedItem]);
-  const { onOpenChange, triggerPointerDownPosRef } = context;
-  React35.useEffect(() => {
-    if (content) {
-      let pointerMoveDelta = { x: 0, y: 0 };
-      const handlePointerMove = /* @__PURE__ */ __name28((event) => {
-        pointerMoveDelta = {
-          x: Math.abs(Math.round(event.pageX) - (triggerPointerDownPosRef.current?.x ?? 0)),
-          y: Math.abs(Math.round(event.pageY) - (triggerPointerDownPosRef.current?.y ?? 0))
-        };
-      }, "handlePointerMove");
-      const handlePointerUp = /* @__PURE__ */ __name28((event) => {
-        if (pointerMoveDelta.x <= 10 && pointerMoveDelta.y <= 10) {
-          event.preventDefault();
-        } else {
-          if (!event.composedPath().includes(content)) {
-            onOpenChange(false);
-          }
-        }
-        document.removeEventListener("pointermove", handlePointerMove);
-        triggerPointerDownPosRef.current = null;
-      }, "handlePointerUp");
-      if (triggerPointerDownPosRef.current !== null) {
-        document.addEventListener("pointermove", handlePointerMove);
-        document.addEventListener("pointerup", handlePointerUp, { capture: true, once: true });
-      }
-      return () => {
-        document.removeEventListener("pointermove", handlePointerMove);
-        document.removeEventListener("pointerup", handlePointerUp, { capture: true });
-      };
-    }
-  }, [content, onOpenChange, triggerPointerDownPosRef]);
-  React35.useEffect(() => {
-    const close = /* @__PURE__ */ __name28(() => onOpenChange(false), "close");
-    window.addEventListener("blur", close);
-    window.addEventListener("resize", close);
-    return () => {
-      window.removeEventListener("blur", close);
-      window.removeEventListener("resize", close);
-    };
-  }, [onOpenChange]);
-  const [searchRef, handleTypeaheadSearch] = useTypeaheadSearch((search) => {
-    const enabledItems = getItems().filter((item) => !item.disabled);
-    const currentItem = enabledItems.find((item) => item.ref.current === document.activeElement);
-    const nextItem = findNextItem(enabledItems, search, currentItem);
-    if (nextItem) {
-      setTimeout(() => nextItem.ref.current?.focus());
-    }
-  });
-  const itemRefCallback = React35.useCallback((node, value, disabled) => {
-    const isFirstItem = !firstItemFoundRef.current;
-    if (isFirstItem)
-      firstItemFoundRef.current = true;
-    const isFirstValidItem = !firstValidItemFoundRef.current && !disabled;
-    const isSelectedItem = context.value !== undefined && context.value === value;
-    if (isSelectedItem || isFirstValidItem) {
-      setSelectedItem(node);
-      if (isFirstValidItem)
-        firstValidItemFoundRef.current = true;
-    } else if (isFirstItem) {
-      setSelectedItem(node);
-    }
-  }, [context.value]);
-  const handleItemLeave = React35.useCallback(() => content?.focus(), [content]);
-  const itemTextRefCallback = React35.useCallback((node, value, disabled) => {
-    if (!node)
-      return;
-    const isFirstItem = !firstItemTextFoundRef.current;
-    if (isFirstItem)
-      firstItemTextFoundRef.current = true;
-    const isFirstValidItem = !firstValidItemFoundRef.current && !disabled;
-    const isSelectedItem = context.value !== undefined && context.value === value;
-    if (isSelectedItem || isFirstValidItem) {
-      setSelectedItemText(node);
-    } else if (isFirstItem) {
-      setSelectedItemText(node);
-    }
-  }, [context.value]);
-  const SelectPosition = position === Position.Popper ? SelectPopperPosition : SelectItemAlignedPosition;
-  const popperContentProps = SelectPosition === SelectPopperPosition ? {
-    side,
-    sideOffset,
-    align,
-    alignOffset,
-    arrowPadding,
-    collisionBoundary,
-    collisionPadding,
-    collisionStrategy,
-    sticky,
-    hideWhenDetached,
-    avoidCollisions
-  } : {};
-  return /* @__PURE__ */ import_jsx_runtime14.jsx(SelectContentProvider, {
-    scope: __scopeSelect,
-    content,
-    viewport,
-    onViewportChange: setViewport,
-    itemRefCallback,
-    selectedItem,
-    onItemLeave: handleItemLeave,
-    itemTextRefCallback,
-    focusSelectedItem,
-    selectedItemText,
-    position,
-    isPositioned,
-    searchRef,
-    children: /* @__PURE__ */ import_jsx_runtime14.jsx(Combination_default, { as: Slot3, allowPinchZoom: true, children: /* @__PURE__ */ import_jsx_runtime14.jsx(FocusScope, {
-      asChild: true,
-      trapped: context.open,
-      onMountAutoFocus: (event) => {
-        event.preventDefault();
-      },
-      onUnmountAutoFocus: composeEventHandlers(onCloseAutoFocus, (event) => {
-        context.trigger?.focus({ preventScroll: true });
-        event.preventDefault();
-      }),
-      children: /* @__PURE__ */ import_jsx_runtime14.jsx(DismissableLayer, {
-        asChild: true,
-        disableOutsidePointerEvents: true,
-        onEscapeKeyDown,
-        onPointerDownOutside,
-        onFocusOutside: (event) => event.preventDefault(),
-        onDismiss: () => context.onOpenChange(false),
-        children: /* @__PURE__ */ import_jsx_runtime14.jsx(SelectPosition, {
-          role: "listbox",
-          id: context.contentId,
-          "data-state": context.open ? "open" : "closed",
-          dir: context.dir,
-          onContextMenu: (event) => event.preventDefault(),
-          ...contentProps,
-          ...popperContentProps,
-          onPlaced: () => setIsPositioned(true),
-          ref: composedRefs,
-          style: {
-            display: "flex",
-            flexDirection: "column",
-            outline: "none",
-            ...contentProps.style
-          },
-          onKeyDown: composeEventHandlers(contentProps.onKeyDown, (event) => {
-            const isModifierKey = event.ctrlKey || event.altKey || event.metaKey;
-            if (event.key === "Tab")
-              event.preventDefault();
-            if (!isModifierKey && event.key.length === 1)
-              handleTypeaheadSearch(event.key);
-            if (["ArrowUp", "ArrowDown", "Home", "End"].includes(event.key)) {
-              const items = getItems().filter((item) => !item.disabled);
-              let candidateNodes = items.map((item) => item.ref.current);
-              if (["ArrowUp", "End"].includes(event.key)) {
-                candidateNodes = candidateNodes.slice().reverse();
-              }
-              if (["ArrowUp", "ArrowDown"].includes(event.key)) {
-                const currentElement = event.target;
-                const currentIndex = candidateNodes.indexOf(currentElement);
-                candidateNodes = candidateNodes.slice(currentIndex + 1);
-              }
-              setTimeout(() => focusFirst(candidateNodes));
-              event.preventDefault();
-            }
-          })
-        })
-      })
-    }) })
-  });
-}, "SelectContentImpl"));
-var SelectItemAlignedPosition = /* @__PURE__ */ React35.forwardRef(/* @__PURE__ */ __name28(function SelectItemAlignedPosition2(props, forwardedRef) {
-  const { __scopeSelect, onPlaced, ...popperProps } = props;
-  const context = useSelectContext(CONTENT_NAME4, __scopeSelect);
-  const contentContext = useSelectContentContext(CONTENT_NAME4, __scopeSelect);
-  const [contentWrapper, setContentWrapper] = React35.useState(null);
-  const [content, setContent] = React35.useState(null);
-  const composedRefs = useComposedRefs(forwardedRef, setContent);
-  const getItems = useCollection3(__scopeSelect);
-  const shouldExpandOnScrollRef = React35.useRef(false);
-  const shouldRepositionRef = React35.useRef(true);
-  const { viewport, selectedItem, selectedItemText, focusSelectedItem } = contentContext;
-  const position = React35.useCallback(() => {
-    if (context.trigger && context.valueNode && contentWrapper && content && viewport && selectedItem && selectedItemText) {
-      const triggerRect = context.trigger.getBoundingClientRect();
-      const contentRect = content.getBoundingClientRect();
-      const valueNodeRect = context.valueNode.getBoundingClientRect();
-      const itemTextRect = selectedItemText.getBoundingClientRect();
-      if (context.dir !== Direction3.RTL) {
-        const itemTextOffset = itemTextRect.left - contentRect.left;
-        const left = valueNodeRect.left - itemTextOffset;
-        const leftDelta = triggerRect.left - left;
-        const minContentWidth = triggerRect.width + leftDelta;
-        const contentWidth = Math.max(minContentWidth, contentRect.width);
-        const rightEdge = window.innerWidth - CONTENT_MARGIN;
-        const clampedLeft = clamp2(left, [
-          CONTENT_MARGIN,
-          Math.max(CONTENT_MARGIN, rightEdge - contentWidth)
-        ]);
-        contentWrapper.style.minWidth = minContentWidth + "px";
-        contentWrapper.style.left = clampedLeft + "px";
-      } else {
-        const itemTextOffset = contentRect.right - itemTextRect.right;
-        const right = window.innerWidth - valueNodeRect.right - itemTextOffset;
-        const rightDelta = window.innerWidth - triggerRect.right - right;
-        const minContentWidth = triggerRect.width + rightDelta;
-        const contentWidth = Math.max(minContentWidth, contentRect.width);
-        const leftEdge = window.innerWidth - CONTENT_MARGIN;
-        const clampedRight = clamp2(right, [
-          CONTENT_MARGIN,
-          Math.max(CONTENT_MARGIN, leftEdge - contentWidth)
-        ]);
-        contentWrapper.style.minWidth = minContentWidth + "px";
-        contentWrapper.style.right = clampedRight + "px";
-      }
-      const items = getItems();
-      const availableHeight = window.innerHeight - CONTENT_MARGIN * 2;
-      const itemsHeight = viewport.scrollHeight;
-      const contentStyles = window.getComputedStyle(content);
-      const contentBorderTopWidth = parseInt(contentStyles.borderTopWidth, 10);
-      const contentPaddingTop = parseInt(contentStyles.paddingTop, 10);
-      const contentBorderBottomWidth = parseInt(contentStyles.borderBottomWidth, 10);
-      const contentPaddingBottom = parseInt(contentStyles.paddingBottom, 10);
-      const fullContentHeight = contentBorderTopWidth + contentPaddingTop + itemsHeight + contentPaddingBottom + contentBorderBottomWidth;
-      const minContentHeight = Math.min(selectedItem.offsetHeight * 5, fullContentHeight);
-      const viewportStyles = window.getComputedStyle(viewport);
-      const viewportPaddingTop = parseInt(viewportStyles.paddingTop, 10);
-      const viewportPaddingBottom = parseInt(viewportStyles.paddingBottom, 10);
-      const topEdgeToTriggerMiddle = triggerRect.top + triggerRect.height / 2 - CONTENT_MARGIN;
-      const triggerMiddleToBottomEdge = availableHeight - topEdgeToTriggerMiddle;
-      const selectedItemHalfHeight = selectedItem.offsetHeight / 2;
-      const itemOffsetMiddle = selectedItem.offsetTop + selectedItemHalfHeight;
-      const contentTopToItemMiddle = contentBorderTopWidth + contentPaddingTop + itemOffsetMiddle;
-      const itemMiddleToContentBottom = fullContentHeight - contentTopToItemMiddle;
-      const willAlignWithoutTopOverflow = contentTopToItemMiddle <= topEdgeToTriggerMiddle;
-      if (willAlignWithoutTopOverflow) {
-        const isLastItem = items.length > 0 && selectedItem === items[items.length - 1].ref.current;
-        contentWrapper.style.bottom = "0px";
-        const viewportOffsetBottom = content.clientHeight - viewport.offsetTop - viewport.offsetHeight;
-        const clampedTriggerMiddleToBottomEdge = Math.max(triggerMiddleToBottomEdge, selectedItemHalfHeight + (isLastItem ? viewportPaddingBottom : 0) + viewportOffsetBottom + contentBorderBottomWidth);
-        const height = contentTopToItemMiddle + clampedTriggerMiddleToBottomEdge;
-        contentWrapper.style.height = height + "px";
-      } else {
-        const isFirstItem = items.length > 0 && selectedItem === items[0].ref.current;
-        contentWrapper.style.top = "0px";
-        const clampedTopEdgeToTriggerMiddle = Math.max(topEdgeToTriggerMiddle, contentBorderTopWidth + viewport.offsetTop + (isFirstItem ? viewportPaddingTop : 0) + selectedItemHalfHeight);
-        const height = clampedTopEdgeToTriggerMiddle + itemMiddleToContentBottom;
-        contentWrapper.style.height = height + "px";
-        viewport.scrollTop = contentTopToItemMiddle - topEdgeToTriggerMiddle + viewport.offsetTop;
-      }
-      contentWrapper.style.margin = `${CONTENT_MARGIN}px 0`;
-      contentWrapper.style.minHeight = minContentHeight + "px";
-      contentWrapper.style.maxHeight = availableHeight + "px";
-      onPlaced?.();
-      requestAnimationFrame(() => shouldExpandOnScrollRef.current = true);
-    }
-  }, [
-    getItems,
-    context.trigger,
-    context.valueNode,
-    contentWrapper,
-    content,
-    viewport,
-    selectedItem,
-    selectedItemText,
-    context.dir,
-    onPlaced
-  ]);
-  useLayoutEffect2(() => position(), [position]);
-  const [contentZIndex, setContentZIndex] = React35.useState();
-  useLayoutEffect2(() => {
-    if (content)
-      setContentZIndex(window.getComputedStyle(content).zIndex);
-  }, [content]);
-  const handleScrollButtonChange = React35.useCallback((node) => {
-    if (node && shouldRepositionRef.current === true) {
-      position();
-      focusSelectedItem?.();
-      shouldRepositionRef.current = false;
-    }
-  }, [position, focusSelectedItem]);
-  return /* @__PURE__ */ import_jsx_runtime14.jsx(SelectViewportProvider, {
-    scope: __scopeSelect,
-    contentWrapper,
-    shouldExpandOnScrollRef,
-    onScrollButtonChange: handleScrollButtonChange,
-    children: /* @__PURE__ */ import_jsx_runtime14.jsx("div", {
-      ref: setContentWrapper,
-      style: {
-        display: "flex",
-        flexDirection: "column",
-        position: "fixed",
-        zIndex: contentZIndex
-      },
-      children: /* @__PURE__ */ import_jsx_runtime14.jsx(Primitive.div, {
-        ...popperProps,
-        ref: composedRefs,
-        style: {
-          boxSizing: "border-box",
-          maxHeight: "100%",
-          ...popperProps.style
-        }
-      })
-    })
-  });
-}, "SelectItemAlignedPosition"));
-var SelectPopperPosition = /* @__PURE__ */ React35.forwardRef(/* @__PURE__ */ __name28(function SelectPopperPosition2(props, forwardedRef) {
-  const {
-    __scopeSelect,
-    align = "start",
-    collisionPadding = CONTENT_MARGIN,
-    ...popperProps
-  } = props;
-  const popperScope = usePopperScope2(__scopeSelect);
-  return /* @__PURE__ */ import_jsx_runtime14.jsx(PopperContent, {
-    ...popperScope,
-    ...popperProps,
-    ref: forwardedRef,
-    align,
-    collisionPadding,
-    style: {
-      boxSizing: "border-box",
-      ...popperProps.style,
-      ...{
-        "--radix-select-content-transform-origin": "var(--radix-popper-transform-origin)",
-        "--radix-select-content-available-width": "var(--radix-popper-available-width)",
-        "--radix-select-content-available-height": "var(--radix-popper-available-height)",
-        "--radix-select-trigger-width": "var(--radix-popper-anchor-width)",
-        "--radix-select-trigger-height": "var(--radix-popper-anchor-height)"
-      }
-    }
-  });
-}, "SelectPopperPosition"));
-var [SelectViewportProvider, useSelectViewportContext] = createSelectContext(CONTENT_NAME4, {});
-var VIEWPORT_NAME = "SelectViewport";
-var SelectViewport = /* @__PURE__ */ React35.forwardRef(/* @__PURE__ */ __name28(function SelectViewport2(props, forwardedRef) {
-  const { __scopeSelect, nonce, ...viewportProps } = props;
-  const contentContext = useSelectContentContext(VIEWPORT_NAME, __scopeSelect);
-  const viewportContext = useSelectViewportContext(VIEWPORT_NAME, __scopeSelect);
-  const composedRefs = useComposedRefs(forwardedRef, contentContext.onViewportChange);
-  const prevScrollTopRef = React35.useRef(0);
-  return /* @__PURE__ */ import_jsx_runtime14.jsxs(import_jsx_runtime14.Fragment, { children: [
-    /* @__PURE__ */ import_jsx_runtime14.jsx("style", {
-      dangerouslySetInnerHTML: {
-        __html: `[data-radix-select-viewport]{scrollbar-width:none;-ms-overflow-style:none;-webkit-overflow-scrolling:touch;}[data-radix-select-viewport]::-webkit-scrollbar{display:none}`
-      },
-      nonce
-    }),
-    /* @__PURE__ */ import_jsx_runtime14.jsx(Collection3.Slot, { scope: __scopeSelect, children: /* @__PURE__ */ import_jsx_runtime14.jsx(Primitive.div, {
-      "data-radix-select-viewport": "",
-      role: "presentation",
-      ...viewportProps,
-      ref: composedRefs,
-      style: {
-        position: "relative",
-        flex: 1,
-        overflowX: "hidden",
-        overflowY: "auto",
-        ...viewportProps.style
-      },
-      onScroll: composeEventHandlers(viewportProps.onScroll, (event) => {
-        const viewport = event.currentTarget;
-        const { contentWrapper, shouldExpandOnScrollRef } = viewportContext;
-        if (shouldExpandOnScrollRef?.current && contentWrapper) {
-          const scrolledBy = Math.abs(prevScrollTopRef.current - viewport.scrollTop);
-          if (scrolledBy > 0) {
-            const availableHeight = window.innerHeight - CONTENT_MARGIN * 2;
-            const cssMinHeight = parseFloat(contentWrapper.style.minHeight);
-            const cssHeight = parseFloat(contentWrapper.style.height);
-            const prevHeight = Math.max(cssMinHeight, cssHeight);
-            if (prevHeight < availableHeight) {
-              const nextHeight = prevHeight + scrolledBy;
-              const clampedNextHeight = Math.min(availableHeight, nextHeight);
-              const heightDiff = nextHeight - clampedNextHeight;
-              contentWrapper.style.height = clampedNextHeight + "px";
-              if (contentWrapper.style.bottom === "0px") {
-                viewport.scrollTop = heightDiff > 0 ? heightDiff : 0;
-                contentWrapper.style.justifyContent = "flex-end";
-              }
-            }
-          }
-        }
-        prevScrollTopRef.current = viewport.scrollTop;
-      })
-    }) })
-  ] });
-}, "SelectViewport"));
-var GROUP_NAME2 = "SelectGroup";
-var [SelectGroupContextProvider, useSelectGroupContext] = createSelectContext(GROUP_NAME2);
-var ITEM_NAME = "SelectItem";
-var [SelectItemContextProvider, useSelectItemContext] = createSelectContext(ITEM_NAME);
-var SelectItem = /* @__PURE__ */ React35.forwardRef(/* @__PURE__ */ __name28(function SelectItem2(props, forwardedRef) {
-  const {
-    __scopeSelect,
-    value,
-    disabled: disabledProp = false,
-    textValue: textValueProp,
-    ...itemProps
-  } = props;
-  const context = useSelectContext(ITEM_NAME, __scopeSelect);
-  const disabled = disabledProp || context.disabled === true;
-  const contentContext = useSelectContentContext(ITEM_NAME, __scopeSelect);
-  const isSelected = context.value === value;
-  const [textValue, setTextValue] = React35.useState(textValueProp ?? "");
-  const [isFocused, setIsFocused] = React35.useState(false);
-  const handleItemRefCallback = useCallbackRef((node) => contentContext.itemRefCallback?.(node, value, disabled));
-  const composedRefs = useComposedRefs(forwardedRef, handleItemRefCallback);
-  const textId = useId();
-  const pointerTypeRef = React35.useRef("touch");
-  function handleSelect(event) {
-    context.hasConsumerStoppedPropagationRef.current = event.isPropagationStopped();
-    context.onUserSelect(value);
-    context.onOpenChange(false);
-  }
-  __name28(handleSelect, "handleSelect");
-  return /* @__PURE__ */ import_jsx_runtime14.jsx(SelectItemContextProvider, {
-    scope: __scopeSelect,
-    value,
-    disabled,
-    textId,
-    isSelected,
-    onItemTextChange: React35.useCallback((node) => {
-      setTextValue((prevTextValue) => prevTextValue || (node?.textContent ?? "").trim());
-    }, []),
-    children: /* @__PURE__ */ import_jsx_runtime14.jsx(Collection3.ItemSlot, {
-      scope: __scopeSelect,
-      value,
-      disabled,
-      textValue,
-      children: /* @__PURE__ */ import_jsx_runtime14.jsx(Primitive.div, {
-        role: "option",
-        "aria-labelledby": textId,
-        "data-highlighted": isFocused ? "" : undefined,
-        "aria-selected": isSelected && isFocused,
-        "data-state": isSelected ? "checked" : "unchecked",
-        "aria-disabled": disabled || undefined,
-        "data-disabled": disabled ? "" : undefined,
-        tabIndex: disabled ? undefined : -1,
-        ...itemProps,
-        ref: composedRefs,
-        onFocus: composeEventHandlers(itemProps.onFocus, () => setIsFocused(true)),
-        onBlur: composeEventHandlers(itemProps.onBlur, () => setIsFocused(false)),
-        onClick: composeEventHandlers(itemProps.onClick, (event) => {
-          if (disabled) {
-            return;
-          }
-          if (pointerTypeRef.current !== "mouse") {
-            handleSelect(event);
-          }
-        }),
-        onPointerUp: composeEventHandlers(itemProps.onPointerUp, (event) => {
-          if (disabled) {
-            return;
-          }
-          if (pointerTypeRef.current === "mouse") {
-            handleSelect(event);
-          }
-        }),
-        onPointerDown: composeEventHandlers(itemProps.onPointerDown, (event) => {
-          pointerTypeRef.current = event.pointerType;
-        }),
-        onPointerMove: composeEventHandlers(itemProps.onPointerMove, (event) => {
-          pointerTypeRef.current = event.pointerType;
-          if (disabled) {
-            contentContext.onItemLeave?.();
-          } else if (pointerTypeRef.current === "mouse") {
-            event.currentTarget.focus({ preventScroll: true });
-          }
-        }),
-        onPointerLeave: composeEventHandlers(itemProps.onPointerLeave, (event) => {
-          if (event.currentTarget === document.activeElement) {
-            contentContext.onItemLeave?.();
-          }
-        }),
-        onKeyDown: composeEventHandlers(itemProps.onKeyDown, (event) => {
-          if (disabled || event.target !== event.currentTarget) {
-            return;
-          }
-          const isTypingAhead = contentContext.searchRef?.current !== "";
-          if (isTypingAhead && event.key === " ") {
-            return;
-          }
-          if (SELECTION_KEYS2.includes(event.key)) {
-            handleSelect(event);
-          }
-          if (event.key === " ") {
-            event.preventDefault();
-          }
-        })
-      })
-    })
-  });
-}, "SelectItem"));
-var ITEM_TEXT_NAME = "SelectItemText";
-var SelectItemText = /* @__PURE__ */ React35.forwardRef(/* @__PURE__ */ __name28(function SelectItemText2(props, forwardedRef) {
-  const { __scopeSelect, className, style, ...itemTextProps } = props;
-  const context = useSelectContext(ITEM_TEXT_NAME, __scopeSelect);
-  const contentContext = useSelectContentContext(ITEM_TEXT_NAME, __scopeSelect);
-  const itemContext = useSelectItemContext(ITEM_TEXT_NAME, __scopeSelect);
-  const nativeOptionsContext = useSelectNativeOptionsContext(ITEM_TEXT_NAME, __scopeSelect);
-  const [itemTextNode, setItemTextNode] = React35.useState(null);
-  const handleItemTextRefCallback = useCallbackRef((node) => contentContext.itemTextRefCallback?.(node, itemContext.value, itemContext.disabled));
-  const composedRefs = useComposedRefs(forwardedRef, setItemTextNode, itemContext.onItemTextChange, handleItemTextRefCallback);
-  const textContent = itemTextNode?.textContent;
-  const nativeOption = React35.useMemo(() => /* @__PURE__ */ import_jsx_runtime14.jsx("option", { value: itemContext.value, disabled: itemContext.disabled, children: textContent }, itemContext.value), [itemContext.disabled, itemContext.value, textContent]);
-  const { onNativeOptionAdd, onNativeOptionRemove } = nativeOptionsContext;
-  useLayoutEffect2(() => {
-    onNativeOptionAdd(nativeOption);
-    return () => onNativeOptionRemove(nativeOption);
-  }, [onNativeOptionAdd, onNativeOptionRemove, nativeOption]);
-  return /* @__PURE__ */ import_jsx_runtime14.jsxs(import_jsx_runtime14.Fragment, { children: [
-    /* @__PURE__ */ import_jsx_runtime14.jsx(Primitive.span, { id: itemContext.textId, ...itemTextProps, ref: composedRefs }),
-    itemContext.isSelected && context.valueNode && !context.valueNodeHasChildren && !shouldShowPlaceholder(context.value) ? ReactDOM4.createPortal(itemTextProps.children, context.valueNode) : null
-  ] });
-}, "SelectItemText"));
-var ITEM_INDICATOR_NAME2 = "SelectItemIndicator";
-var SelectItemIndicator = /* @__PURE__ */ React35.forwardRef(/* @__PURE__ */ __name28(function SelectItemIndicator2(props, forwardedRef) {
-  const { __scopeSelect, ...itemIndicatorProps } = props;
-  const itemContext = useSelectItemContext(ITEM_INDICATOR_NAME2, __scopeSelect);
-  return itemContext.isSelected ? /* @__PURE__ */ import_jsx_runtime14.jsx(Primitive.span, { "aria-hidden": true, ...itemIndicatorProps, ref: forwardedRef }) : null;
-}, "SelectItemIndicator"));
-var SCROLL_UP_BUTTON_NAME = "SelectScrollUpButton";
-var SelectScrollUpButton = /* @__PURE__ */ React35.forwardRef(/* @__PURE__ */ __name28(function SelectScrollUpButton2(props, forwardedRef) {
-  const contentContext = useSelectContentContext(SCROLL_UP_BUTTON_NAME, props.__scopeSelect);
-  const viewportContext = useSelectViewportContext(SCROLL_UP_BUTTON_NAME, props.__scopeSelect);
-  const [canScrollUp, setCanScrollUp] = React35.useState(false);
-  const composedRefs = useComposedRefs(forwardedRef, viewportContext.onScrollButtonChange);
-  useLayoutEffect2(() => {
-    if (contentContext.viewport && contentContext.isPositioned) {
-      let handleScroll2 = function() {
-        const canScrollUp2 = viewport.scrollTop > 0;
-        setCanScrollUp(canScrollUp2);
-      };
-      var handleScroll = handleScroll2;
-      __name28(handleScroll2, "handleScroll");
-      const viewport = contentContext.viewport;
-      handleScroll2();
-      viewport.addEventListener("scroll", handleScroll2);
-      return () => viewport.removeEventListener("scroll", handleScroll2);
-    }
-  }, [contentContext.viewport, contentContext.isPositioned]);
-  return canScrollUp ? /* @__PURE__ */ import_jsx_runtime14.jsx(SelectScrollButtonImpl, {
-    ...props,
-    ref: composedRefs,
-    onAutoScroll: () => {
-      const { viewport, selectedItem } = contentContext;
-      if (viewport && selectedItem) {
-        viewport.scrollTop = viewport.scrollTop - selectedItem.offsetHeight;
-      }
-    }
-  }) : null;
-}, "SelectScrollUpButton"));
-var SCROLL_DOWN_BUTTON_NAME = "SelectScrollDownButton";
-var SelectScrollDownButton = /* @__PURE__ */ React35.forwardRef(/* @__PURE__ */ __name28(function SelectScrollDownButton2(props, forwardedRef) {
-  const contentContext = useSelectContentContext(SCROLL_DOWN_BUTTON_NAME, props.__scopeSelect);
-  const viewportContext = useSelectViewportContext(SCROLL_DOWN_BUTTON_NAME, props.__scopeSelect);
-  const [canScrollDown, setCanScrollDown] = React35.useState(false);
-  const composedRefs = useComposedRefs(forwardedRef, viewportContext.onScrollButtonChange);
-  useLayoutEffect2(() => {
-    if (contentContext.viewport && contentContext.isPositioned) {
-      let handleScroll2 = function() {
-        const maxScroll = viewport.scrollHeight - viewport.clientHeight;
-        const canScrollDown2 = Math.ceil(viewport.scrollTop) < maxScroll;
-        setCanScrollDown(canScrollDown2);
-      };
-      var handleScroll = handleScroll2;
-      __name28(handleScroll2, "handleScroll");
-      const viewport = contentContext.viewport;
-      handleScroll2();
-      viewport.addEventListener("scroll", handleScroll2);
-      return () => viewport.removeEventListener("scroll", handleScroll2);
-    }
-  }, [contentContext.viewport, contentContext.isPositioned]);
-  return canScrollDown ? /* @__PURE__ */ import_jsx_runtime14.jsx(SelectScrollButtonImpl, {
-    ...props,
-    ref: composedRefs,
-    onAutoScroll: () => {
-      const { viewport, selectedItem } = contentContext;
-      if (viewport && selectedItem) {
-        viewport.scrollTop = viewport.scrollTop + selectedItem.offsetHeight;
-      }
-    }
-  }) : null;
-}, "SelectScrollDownButton"));
-var SelectScrollButtonImpl = /* @__PURE__ */ React35.forwardRef(/* @__PURE__ */ __name28(function SelectScrollButtonImpl2(props, forwardedRef) {
-  const { __scopeSelect, onAutoScroll, ...scrollIndicatorProps } = props;
-  const contentContext = useSelectContentContext("SelectScrollButton", __scopeSelect);
-  const autoScrollTimerRef = React35.useRef(null);
-  const getItems = useCollection3(__scopeSelect);
-  const clearAutoScrollTimer = React35.useCallback(() => {
-    if (autoScrollTimerRef.current !== null) {
-      window.clearInterval(autoScrollTimerRef.current);
-      autoScrollTimerRef.current = null;
-    }
-  }, []);
-  React35.useEffect(() => {
-    return () => clearAutoScrollTimer();
-  }, [clearAutoScrollTimer]);
-  useLayoutEffect2(() => {
-    const activeItem = getItems().find((item) => item.ref.current === document.activeElement);
-    activeItem?.ref.current?.scrollIntoView({ block: "nearest" });
-  }, [getItems]);
-  return /* @__PURE__ */ import_jsx_runtime14.jsx(Primitive.div, {
-    "aria-hidden": true,
-    ...scrollIndicatorProps,
-    ref: forwardedRef,
-    style: { flexShrink: 0, ...scrollIndicatorProps.style },
-    onPointerDown: composeEventHandlers(scrollIndicatorProps.onPointerDown, () => {
-      if (autoScrollTimerRef.current === null) {
-        autoScrollTimerRef.current = window.setInterval(onAutoScroll, 50);
-      }
-    }),
-    onPointerMove: composeEventHandlers(scrollIndicatorProps.onPointerMove, () => {
-      contentContext.onItemLeave?.();
-      if (autoScrollTimerRef.current === null) {
-        autoScrollTimerRef.current = window.setInterval(onAutoScroll, 50);
-      }
-    }),
-    onPointerLeave: composeEventHandlers(scrollIndicatorProps.onPointerLeave, () => {
-      clearAutoScrollTimer();
-    })
-  });
-}, "SelectScrollButtonImpl"));
-var BUBBLE_INPUT_NAME = "SelectBubbleInput";
-var SelectBubbleInput = /* @__PURE__ */ React35.forwardRef(/* @__PURE__ */ __name28(function SelectBubbleInput2({ __scopeSelect, ...props }, forwardedRef) {
-  const context = useSelectContext(BUBBLE_INPUT_NAME, __scopeSelect);
-  const { value, onValueChange, required, disabled, name, autoComplete, form, userSelection } = context;
-  const { nativeOptions, nativeSelectKey } = context;
-  const ref = React35.useRef(null);
-  const composedRefs = useComposedRefs(forwardedRef, ref);
-  const selectValue = value ?? "";
-  const prevValueRef = React35.useRef(selectValue);
-  const handledUserSelectionRef = React35.useRef(userSelection);
-  const isDispatchingUserSelectionRef = React35.useRef(false);
-  const hasEmptyValueOption = Array.from(nativeOptions).some((option) => (option.props.value ?? "") === "");
-  React35.useEffect(() => {
-    const select = ref.current;
-    if (!select)
-      return;
-    const selectProto = window.HTMLSelectElement.prototype;
-    const descriptor = Object.getOwnPropertyDescriptor(selectProto, "value");
-    const setValue = descriptor.set;
-    const isNewUserSelection = userSelection !== null && userSelection !== handledUserSelectionRef.current;
-    handledUserSelectionRef.current = userSelection;
-    const valueChanged = prevValueRef.current !== selectValue;
-    prevValueRef.current = selectValue;
-    const isUserInteraction = isNewUserSelection && valueChanged;
-    if (isNewUserSelection && !valueChanged && userSelection.value !== selectValue && !userSelection.hasConsumerStoppedPropagation && setValue) {
-      isDispatchingUserSelectionRef.current = true;
-      try {
-        setValue.call(select, userSelection.value);
-        select.dispatchEvent(new Event("change", { bubbles: true }));
-      } finally {
-        isDispatchingUserSelectionRef.current = false;
-        setValue.call(select, selectValue);
-      }
-      return;
-    }
-    const bubbles = isUserInteraction && !userSelection.hasConsumerStoppedPropagation;
-    if (valueChanged && setValue) {
-      const event = new Event("change", { bubbles });
-      setValue.call(select, selectValue);
-      select.dispatchEvent(event);
-    }
-  }, [selectValue, userSelection]);
-  return /* @__PURE__ */ import_jsx_runtime14.jsxs(Primitive.select, {
-    "aria-hidden": true,
-    required,
-    tabIndex: -1,
-    name,
-    autoComplete,
-    disabled,
-    form,
-    onChange: (event) => {
-      if (!isDispatchingUserSelectionRef.current) {
-        onValueChange(event.target.value);
-      }
-    },
-    ...props,
-    style: { ...VISUALLY_HIDDEN_STYLES, ...props.style },
-    ref: composedRefs,
-    defaultValue: selectValue,
-    children: [
-      shouldShowPlaceholder(value) && !hasEmptyValueOption ? /* @__PURE__ */ import_jsx_runtime14.jsx("option", { value: "" }) : null,
-      Array.from(nativeOptions)
-    ]
-  }, nativeSelectKey);
-}, "SelectBubbleInput"));
-function isFunction3(value) {
-  return typeof value === "function";
-}
-__name28(isFunction3, "isFunction");
-function shouldShowPlaceholder(value) {
-  return value === "" || value === undefined;
-}
-__name28(shouldShowPlaceholder, "shouldShowPlaceholder");
-function useTypeaheadSearch(onSearchChange) {
-  const handleSearchChange = useCallbackRef(onSearchChange);
-  const searchRef = React35.useRef("");
-  const timerRef = React35.useRef(0);
-  const handleTypeaheadSearch = React35.useCallback((key) => {
-    const search = searchRef.current + key;
-    handleSearchChange(search);
-    function updateSearch(value) {
-      searchRef.current = value;
-      window.clearTimeout(timerRef.current);
-      if (value !== "")
-        timerRef.current = window.setTimeout(() => updateSearch(""), 1000);
-    }
-    __name28(updateSearch, "updateSearch");
-    updateSearch(search);
-  }, [handleSearchChange]);
-  const resetTypeahead = React35.useCallback(() => {
-    searchRef.current = "";
-    window.clearTimeout(timerRef.current);
-  }, []);
-  React35.useEffect(() => {
-    return () => window.clearTimeout(timerRef.current);
-  }, []);
-  return [searchRef, handleTypeaheadSearch, resetTypeahead];
-}
-__name28(useTypeaheadSearch, "useTypeaheadSearch");
-function findNextItem(items, search, currentItem) {
-  const isRepeated = search.length > 1 && Array.from(search).every((char) => char === search[0]);
-  const normalizedSearch = isRepeated ? search[0] : search;
-  const currentItemIndex = currentItem ? items.indexOf(currentItem) : -1;
-  let wrappedItems = wrapArray3(items, Math.max(currentItemIndex, 0));
-  const excludeCurrentItem = normalizedSearch.length === 1;
-  if (excludeCurrentItem)
-    wrappedItems = wrappedItems.filter((v) => v !== currentItem);
-  const nextItem = wrappedItems.find((item) => item.textValue.toLowerCase().startsWith(normalizedSearch.toLowerCase()));
-  return nextItem !== currentItem ? nextItem : undefined;
-}
-__name28(findNextItem, "findNextItem");
-function wrapArray3(array, startIndex) {
-  return array.map((_, index) => array[(startIndex + index) % array.length]);
-}
-__name28(wrapArray3, "wrapArray");
-// node_modules/@radix-ui/react-tooltip/dist/index.mjs
-var React36 = __toESM(require_react(), 1);
-var import_jsx_runtime15 = __toESM(require_jsx_runtime(), 1);
-"use client";
-var __defProp29 = Object.defineProperty;
-var __name29 = (target, value) => __defProp29(target, "name", { value, configurable: true });
+var __defProp27 = Object.defineProperty;
+var __name27 = (target, value) => __defProp27(target, "name", { value, configurable: true });
 var [createTooltipContext, createTooltipScope] = createContextScope("Tooltip", [
   createPopperScope
 ]);
-var usePopperScope3 = createPopperScope();
+var usePopperScope2 = createPopperScope();
 var PROVIDER_NAME = "TooltipProvider";
 var DEFAULT_DELAY_DURATION = 700;
 var TOOLTIP_OPEN = "tooltip.open";
 var [TooltipProviderContextProvider, useTooltipProviderContext] = createTooltipContext(PROVIDER_NAME);
-var TooltipProvider = /* @__PURE__ */ __name29((props) => {
+var TooltipProvider = /* @__PURE__ */ __name27((props) => {
   const {
     __scopeTooltip,
     delayDuration = DEFAULT_DELAY_DURATION,
@@ -25703,31 +24540,31 @@ var TooltipProvider = /* @__PURE__ */ __name29((props) => {
     disableHoverableContent = false,
     children
   } = props;
-  const isOpenDelayedRef = React36.useRef(true);
-  const isPointerInTransitRef = React36.useRef(false);
-  const skipDelayTimerRef = React36.useRef(0);
-  React36.useEffect(() => {
+  const isOpenDelayedRef = React35.useRef(true);
+  const isPointerInTransitRef = React35.useRef(false);
+  const skipDelayTimerRef = React35.useRef(0);
+  React35.useEffect(() => {
     const skipDelayTimer = skipDelayTimerRef.current;
     return () => window.clearTimeout(skipDelayTimer);
   }, []);
-  return /* @__PURE__ */ import_jsx_runtime15.jsx(TooltipProviderContextProvider, {
+  return /* @__PURE__ */ import_jsx_runtime14.jsx(TooltipProviderContextProvider, {
     scope: __scopeTooltip,
     isOpenDelayedRef,
     delayDuration,
-    onOpen: React36.useCallback(() => {
+    onOpen: React35.useCallback(() => {
       if (skipDelayDuration <= 0)
         return;
       window.clearTimeout(skipDelayTimerRef.current);
       isOpenDelayedRef.current = false;
     }, [skipDelayDuration]),
-    onClose: React36.useCallback(() => {
+    onClose: React35.useCallback(() => {
       if (skipDelayDuration <= 0)
         return;
       window.clearTimeout(skipDelayTimerRef.current);
       skipDelayTimerRef.current = window.setTimeout(() => isOpenDelayedRef.current = true, skipDelayDuration);
     }, [skipDelayDuration]),
     isPointerInTransitRef,
-    onPointerInTransitChange: React36.useCallback((inTransit) => {
+    onPointerInTransitChange: React35.useCallback((inTransit) => {
       isPointerInTransitRef.current = inTransit;
     }, []),
     disableHoverableContent,
@@ -25736,7 +24573,7 @@ var TooltipProvider = /* @__PURE__ */ __name29((props) => {
 }, "TooltipProvider");
 var TOOLTIP_NAME = "Tooltip";
 var [TooltipContextProvider, useTooltipContext] = createTooltipContext(TOOLTIP_NAME);
-var Tooltip = /* @__PURE__ */ __name29((props) => {
+var Tooltip = /* @__PURE__ */ __name27((props) => {
   const {
     __scopeTooltip,
     children,
@@ -25747,31 +24584,31 @@ var Tooltip = /* @__PURE__ */ __name29((props) => {
     delayDuration: delayDurationProp
   } = props;
   const providerContext = useTooltipProviderContext(TOOLTIP_NAME, props.__scopeTooltip);
-  const popperScope = usePopperScope3(__scopeTooltip);
-  const triggerRef = React36.useRef(null);
-  const [triggerChangeListeners] = React36.useState(() => /* @__PURE__ */ new Set);
-  const onTriggerChange = React36.useCallback((trigger) => {
+  const popperScope = usePopperScope2(__scopeTooltip);
+  const triggerRef = React35.useRef(null);
+  const [triggerChangeListeners] = React35.useState(() => /* @__PURE__ */ new Set);
+  const onTriggerChange = React35.useCallback((trigger) => {
     triggerRef.current = trigger;
     for (const listener of triggerChangeListeners) {
       listener(trigger);
     }
   }, [triggerChangeListeners]);
-  const subscribeToTriggerChange = React36.useCallback((listener) => {
+  const subscribeToTriggerChange = React35.useCallback((listener) => {
     triggerChangeListeners.add(listener);
     return () => {
       triggerChangeListeners.delete(listener);
     };
   }, [triggerChangeListeners]);
-  const [contentIdState, setContentId] = React36.useState(undefined);
+  const [contentIdState, setContentId] = React35.useState(undefined);
   const generatedContentId = useId();
-  const openTimerRef = React36.useRef(0);
+  const openTimerRef = React35.useRef(0);
   const disableHoverableContent = disableHoverableContentProp ?? providerContext.disableHoverableContent;
   const delayDuration = delayDurationProp ?? providerContext.delayDuration;
-  const wasOpenDelayedRef = React36.useRef(false);
+  const wasOpenDelayedRef = React35.useRef(false);
   const [open, setOpen] = useControllableState({
     prop: openProp,
     defaultProp: defaultOpen ?? false,
-    onChange: /* @__PURE__ */ __name29((open2) => {
+    onChange: /* @__PURE__ */ __name27((open2) => {
       if (open2) {
         providerContext.onOpen();
         document.dispatchEvent(new CustomEvent(TOOLTIP_OPEN));
@@ -25782,21 +24619,21 @@ var Tooltip = /* @__PURE__ */ __name29((props) => {
     }, "onChange"),
     caller: TOOLTIP_NAME
   });
-  const stateAttribute = React36.useMemo(() => {
+  const stateAttribute = React35.useMemo(() => {
     return open ? wasOpenDelayedRef.current ? "delayed-open" : "instant-open" : "closed";
   }, [open]);
-  const handleOpen = React36.useCallback(() => {
+  const handleOpen = React35.useCallback(() => {
     window.clearTimeout(openTimerRef.current);
     openTimerRef.current = 0;
     wasOpenDelayedRef.current = false;
     setOpen(true);
   }, [setOpen]);
-  const handleClose = React36.useCallback(() => {
+  const handleClose = React35.useCallback(() => {
     window.clearTimeout(openTimerRef.current);
     openTimerRef.current = 0;
     setOpen(false);
   }, [setOpen]);
-  const handleDelayedOpen = React36.useCallback(() => {
+  const handleDelayedOpen = React35.useCallback(() => {
     window.clearTimeout(openTimerRef.current);
     openTimerRef.current = window.setTimeout(() => {
       wasOpenDelayedRef.current = true;
@@ -25804,7 +24641,7 @@ var Tooltip = /* @__PURE__ */ __name29((props) => {
       openTimerRef.current = 0;
     }, delayDuration);
   }, [delayDuration, setOpen]);
-  React36.useEffect(() => {
+  React35.useEffect(() => {
     return () => {
       if (openTimerRef.current) {
         window.clearTimeout(openTimerRef.current);
@@ -25813,7 +24650,7 @@ var Tooltip = /* @__PURE__ */ __name29((props) => {
     };
   }, []);
   const contentId = contentIdState ?? generatedContentId;
-  return /* @__PURE__ */ import_jsx_runtime15.jsx(Popper, { ...popperScope, children: /* @__PURE__ */ import_jsx_runtime15.jsx(TooltipContextProvider, {
+  return /* @__PURE__ */ import_jsx_runtime14.jsx(Popper, { ...popperScope, children: /* @__PURE__ */ import_jsx_runtime14.jsx(TooltipContextProvider, {
     scope: __scopeTooltip,
     contentId,
     setContentId,
@@ -25822,13 +24659,13 @@ var Tooltip = /* @__PURE__ */ __name29((props) => {
     triggerRef,
     onTriggerChange,
     subscribeToTriggerChange,
-    onTriggerEnter: React36.useCallback(() => {
+    onTriggerEnter: React35.useCallback(() => {
       if (providerContext.isOpenDelayedRef.current)
         handleDelayedOpen();
       else
         handleOpen();
     }, [providerContext.isOpenDelayedRef, handleDelayedOpen, handleOpen]),
-    onTriggerLeave: React36.useCallback(() => {
+    onTriggerLeave: React35.useCallback(() => {
       if (disableHoverableContent) {
         handleClose();
       } else {
@@ -25842,26 +24679,26 @@ var Tooltip = /* @__PURE__ */ __name29((props) => {
     children
   }) });
 }, "Tooltip");
-var TRIGGER_NAME3 = "TooltipTrigger";
-var TooltipTrigger = /* @__PURE__ */ React36.forwardRef(/* @__PURE__ */ __name29(function TooltipTrigger2(props, forwardedRef) {
+var TRIGGER_NAME2 = "TooltipTrigger";
+var TooltipTrigger = /* @__PURE__ */ React35.forwardRef(/* @__PURE__ */ __name27(function TooltipTrigger2(props, forwardedRef) {
   const { __scopeTooltip, "aria-describedby": ariaDescribedby, ...triggerProps } = props;
-  const context = useTooltipContext(TRIGGER_NAME3, __scopeTooltip);
-  const providerContext = useTooltipProviderContext(TRIGGER_NAME3, __scopeTooltip);
-  const popperScope = usePopperScope3(__scopeTooltip);
+  const context = useTooltipContext(TRIGGER_NAME2, __scopeTooltip);
+  const providerContext = useTooltipProviderContext(TRIGGER_NAME2, __scopeTooltip);
+  const popperScope = usePopperScope2(__scopeTooltip);
   const onTriggerChange = context.onTriggerChange;
-  const triggerRef = React36.useCallback((node) => {
+  const triggerRef = React35.useCallback((node) => {
     if (node) {
       onTriggerChange(node);
     }
   }, [onTriggerChange]);
   const composedRefs = useComposedRefs(forwardedRef, triggerRef);
-  const isPointerDownRef = React36.useRef(false);
-  const hasPointerMoveOpenedRef = React36.useRef(false);
-  const handlePointerUp = React36.useCallback(() => isPointerDownRef.current = false, []);
-  React36.useEffect(() => {
+  const isPointerDownRef = React35.useRef(false);
+  const hasPointerMoveOpenedRef = React35.useRef(false);
+  const handlePointerUp = React35.useCallback(() => isPointerDownRef.current = false, []);
+  React35.useEffect(() => {
     return () => document.removeEventListener("pointerup", handlePointerUp);
   }, [handlePointerUp]);
-  return /* @__PURE__ */ import_jsx_runtime15.jsx(PopperAnchor, { asChild: true, ...popperScope, children: /* @__PURE__ */ import_jsx_runtime15.jsx(Primitive.button, {
+  return /* @__PURE__ */ import_jsx_runtime14.jsx(PopperAnchor, { asChild: true, ...popperScope, children: /* @__PURE__ */ import_jsx_runtime14.jsx(Primitive.button, {
     "aria-describedby": context.open ? concatAriaDescribedby2(ariaDescribedby, context.contentId) : ariaDescribedby,
     "data-state": context.stateAttribute,
     ...triggerProps,
@@ -25893,41 +24730,41 @@ var TooltipTrigger = /* @__PURE__ */ React36.forwardRef(/* @__PURE__ */ __name29
     onClick: composeEventHandlers(props.onClick, context.onClose)
   }) });
 }, "TooltipTrigger"));
-var PORTAL_NAME3 = "TooltipPortal";
-var [PortalProvider3, usePortalContext3] = createTooltipContext(PORTAL_NAME3, {
+var PORTAL_NAME2 = "TooltipPortal";
+var [PortalProvider2, usePortalContext2] = createTooltipContext(PORTAL_NAME2, {
   forceMount: undefined
 });
-var TooltipPortal = /* @__PURE__ */ __name29((props) => {
+var TooltipPortal = /* @__PURE__ */ __name27((props) => {
   const { __scopeTooltip, forceMount, children, container } = props;
-  const context = useTooltipContext(PORTAL_NAME3, __scopeTooltip);
-  return /* @__PURE__ */ import_jsx_runtime15.jsx(PortalProvider3, { scope: __scopeTooltip, forceMount, children: /* @__PURE__ */ import_jsx_runtime15.jsx(Presence, { present: forceMount || context.open, children: /* @__PURE__ */ import_jsx_runtime15.jsx(Portal, { asChild: true, container, children }) }) });
+  const context = useTooltipContext(PORTAL_NAME2, __scopeTooltip);
+  return /* @__PURE__ */ import_jsx_runtime14.jsx(PortalProvider2, { scope: __scopeTooltip, forceMount, children: /* @__PURE__ */ import_jsx_runtime14.jsx(Presence, { present: forceMount || context.open, children: /* @__PURE__ */ import_jsx_runtime14.jsx(Portal, { asChild: true, container, children }) }) });
 }, "TooltipPortal");
-var CONTENT_NAME5 = "TooltipContent";
-var TooltipContent = /* @__PURE__ */ React36.forwardRef(/* @__PURE__ */ __name29(function TooltipContent2(props, forwardedRef) {
-  const portalContext = usePortalContext3(CONTENT_NAME5, props.__scopeTooltip);
+var CONTENT_NAME4 = "TooltipContent";
+var TooltipContent = /* @__PURE__ */ React35.forwardRef(/* @__PURE__ */ __name27(function TooltipContent2(props, forwardedRef) {
+  const portalContext = usePortalContext2(CONTENT_NAME4, props.__scopeTooltip);
   const { forceMount = portalContext.forceMount, side = "top", ...contentProps } = props;
-  const context = useTooltipContext(CONTENT_NAME5, props.__scopeTooltip);
-  return /* @__PURE__ */ import_jsx_runtime15.jsx(Presence, { present: forceMount || context.open, children: context.disableHoverableContent ? /* @__PURE__ */ import_jsx_runtime15.jsx(TooltipContentImpl, { side, ...contentProps, ref: forwardedRef }) : /* @__PURE__ */ import_jsx_runtime15.jsx(TooltipContentHoverable, { side, ...contentProps, ref: forwardedRef }) });
+  const context = useTooltipContext(CONTENT_NAME4, props.__scopeTooltip);
+  return /* @__PURE__ */ import_jsx_runtime14.jsx(Presence, { present: forceMount || context.open, children: context.disableHoverableContent ? /* @__PURE__ */ import_jsx_runtime14.jsx(TooltipContentImpl, { side, ...contentProps, ref: forwardedRef }) : /* @__PURE__ */ import_jsx_runtime14.jsx(TooltipContentHoverable, { side, ...contentProps, ref: forwardedRef }) });
 }, "TooltipContent"));
-var TooltipContentHoverable = /* @__PURE__ */ React36.forwardRef(/* @__PURE__ */ __name29(function TooltipContentHoverable2(props, forwardedRef) {
-  const context = useTooltipContext(CONTENT_NAME5, props.__scopeTooltip);
-  const providerContext = useTooltipProviderContext(CONTENT_NAME5, props.__scopeTooltip);
-  const ref = React36.useRef(null);
+var TooltipContentHoverable = /* @__PURE__ */ React35.forwardRef(/* @__PURE__ */ __name27(function TooltipContentHoverable2(props, forwardedRef) {
+  const context = useTooltipContext(CONTENT_NAME4, props.__scopeTooltip);
+  const providerContext = useTooltipProviderContext(CONTENT_NAME4, props.__scopeTooltip);
+  const ref = React35.useRef(null);
   const composedRefs = useComposedRefs(forwardedRef, ref);
-  const [pointerGraceArea, setPointerGraceArea] = React36.useState(null);
+  const [pointerGraceArea, setPointerGraceArea] = React35.useState(null);
   const { triggerRef, subscribeToTriggerChange, onClose } = context;
   const content = ref.current;
-  const [trigger, setTrigger] = React36.useState(null);
+  const [trigger, setTrigger] = React35.useState(null);
   useLayoutEffect2(() => {
     setTrigger(triggerRef.current);
     return subscribeToTriggerChange(setTrigger);
   }, [triggerRef, subscribeToTriggerChange]);
   const { onPointerInTransitChange } = providerContext;
-  const handleRemoveGraceArea = React36.useCallback(() => {
+  const handleRemoveGraceArea = React35.useCallback(() => {
     setPointerGraceArea(null);
     onPointerInTransitChange(false);
   }, [onPointerInTransitChange]);
-  const handleCreateGraceArea = React36.useCallback((event, hoverTarget) => {
+  const handleCreateGraceArea = React35.useCallback((event, hoverTarget) => {
     const currentTarget = event.currentTarget;
     const exitPoint = { x: event.clientX, y: event.clientY };
     const exitSide = getExitSideFromRect(exitPoint, currentTarget.getBoundingClientRect());
@@ -25937,13 +24774,13 @@ var TooltipContentHoverable = /* @__PURE__ */ React36.forwardRef(/* @__PURE__ */
     setPointerGraceArea(graceArea);
     onPointerInTransitChange(true);
   }, [onPointerInTransitChange]);
-  React36.useEffect(() => {
+  React35.useEffect(() => {
     return () => handleRemoveGraceArea();
   }, [handleRemoveGraceArea]);
-  React36.useEffect(() => {
+  React35.useEffect(() => {
     if (trigger && content) {
-      const handleTriggerLeave = /* @__PURE__ */ __name29((event) => handleCreateGraceArea(event, content), "handleTriggerLeave");
-      const handleContentLeave = /* @__PURE__ */ __name29((event) => handleCreateGraceArea(event, trigger), "handleContentLeave");
+      const handleTriggerLeave = /* @__PURE__ */ __name27((event) => handleCreateGraceArea(event, content), "handleTriggerLeave");
+      const handleContentLeave = /* @__PURE__ */ __name27((event) => handleCreateGraceArea(event, trigger), "handleContentLeave");
       trigger.addEventListener("pointerleave", handleTriggerLeave);
       content.addEventListener("pointerleave", handleContentLeave);
       return () => {
@@ -25952,9 +24789,9 @@ var TooltipContentHoverable = /* @__PURE__ */ React36.forwardRef(/* @__PURE__ */
       };
     }
   }, [trigger, content, handleCreateGraceArea, handleRemoveGraceArea]);
-  React36.useEffect(() => {
+  React35.useEffect(() => {
     if (pointerGraceArea) {
-      const handleTrackPointerGrace = /* @__PURE__ */ __name29((event) => {
+      const handleTrackPointerGrace = /* @__PURE__ */ __name27((event) => {
         const target = event.target;
         const pointerPosition = { x: event.clientX, y: event.clientY };
         const hasEnteredTarget = triggerRef.current?.contains(target) || content?.contains(target);
@@ -25970,10 +24807,10 @@ var TooltipContentHoverable = /* @__PURE__ */ React36.forwardRef(/* @__PURE__ */
       return () => document.removeEventListener("pointermove", handleTrackPointerGrace);
     }
   }, [triggerRef, content, pointerGraceArea, onClose, handleRemoveGraceArea]);
-  return /* @__PURE__ */ import_jsx_runtime15.jsx(TooltipContentImpl, { ...props, ref: composedRefs });
+  return /* @__PURE__ */ import_jsx_runtime14.jsx(TooltipContentImpl, { ...props, ref: composedRefs });
 }, "TooltipContentHoverable"));
 var Slottable = createSlottable("TooltipContent");
-var TooltipContentImpl = /* @__PURE__ */ React36.forwardRef(/* @__PURE__ */ __name29(function TooltipContentImpl2(props, forwardedRef) {
+var TooltipContentImpl = /* @__PURE__ */ React35.forwardRef(/* @__PURE__ */ __name27(function TooltipContentImpl2(props, forwardedRef) {
   const {
     __scopeTooltip,
     children,
@@ -25983,19 +24820,19 @@ var TooltipContentImpl = /* @__PURE__ */ React36.forwardRef(/* @__PURE__ */ __na
     onPointerDownOutside,
     ...contentProps
   } = props;
-  const context = useTooltipContext(CONTENT_NAME5, __scopeTooltip);
-  const popperScope = usePopperScope3(__scopeTooltip);
+  const context = useTooltipContext(CONTENT_NAME4, __scopeTooltip);
+  const popperScope = usePopperScope2(__scopeTooltip);
   const { onClose } = context;
-  const [contentNode, setContentNode] = React36.useState(null);
+  const [contentNode, setContentNode] = React35.useState(null);
   const composedRefs = useComposedRefs(forwardedRef, setContentNode);
   useFocusScopeBranch(contentNode);
-  React36.useEffect(() => {
+  React35.useEffect(() => {
     document.addEventListener(TOOLTIP_OPEN, onClose);
     return () => document.removeEventListener(TOOLTIP_OPEN, onClose);
   }, [onClose]);
   const { triggerRef } = context;
-  React36.useEffect(() => {
-    const handleScroll = /* @__PURE__ */ __name29((event) => {
+  React35.useEffect(() => {
+    const handleScroll = /* @__PURE__ */ __name27((event) => {
       const trigger = triggerRef.current;
       if (trigger && event.target instanceof Node && event.target.contains(trigger)) {
         onClose();
@@ -26011,14 +24848,14 @@ var TooltipContentImpl = /* @__PURE__ */ React36.forwardRef(/* @__PURE__ */ __na
       setContentId(undefined);
     };
   }, [idProp, setContentId]);
-  return /* @__PURE__ */ import_jsx_runtime15.jsx(DismissableLayer, {
+  return /* @__PURE__ */ import_jsx_runtime14.jsx(DismissableLayer, {
     asChild: true,
     disableOutsidePointerEvents: false,
     onEscapeKeyDown,
     onPointerDownOutside,
     onFocusOutside: (event) => event.preventDefault(),
     onDismiss: onClose,
-    children: /* @__PURE__ */ import_jsx_runtime15.jsxs(PopperContent, {
+    children: /* @__PURE__ */ import_jsx_runtime14.jsxs(PopperContent, {
       "data-state": context.stateAttribute,
       role: ariaLabel ? undefined : "tooltip",
       id: ariaLabel ? undefined : context.contentId,
@@ -26036,8 +24873,8 @@ var TooltipContentImpl = /* @__PURE__ */ React36.forwardRef(/* @__PURE__ */ __na
         }
       },
       children: [
-        /* @__PURE__ */ import_jsx_runtime15.jsx(Slottable, { children }),
-        ariaLabel ? /* @__PURE__ */ import_jsx_runtime15.jsx(VisuallyHidden, { id: context.contentId, role: "tooltip", children: ariaLabel }) : null
+        /* @__PURE__ */ import_jsx_runtime14.jsx(Slottable, { children }),
+        ariaLabel ? /* @__PURE__ */ import_jsx_runtime14.jsx(VisuallyHidden, { id: context.contentId, role: "tooltip", children: ariaLabel }) : null
       ]
     })
   });
@@ -26060,7 +24897,7 @@ function getExitSideFromRect(point, rect) {
       throw new Error("unreachable");
   }
 }
-__name29(getExitSideFromRect, "getExitSideFromRect");
+__name27(getExitSideFromRect, "getExitSideFromRect");
 function getPaddedExitPoints(exitPoint, exitSide, padding = 5) {
   const paddedExitPoints = [];
   switch (exitSide) {
@@ -26079,7 +24916,7 @@ function getPaddedExitPoints(exitPoint, exitSide, padding = 5) {
   }
   return paddedExitPoints;
 }
-__name29(getPaddedExitPoints, "getPaddedExitPoints");
+__name27(getPaddedExitPoints, "getPaddedExitPoints");
 function getPointsFromRect(rect) {
   const { top, right, bottom, left } = rect;
   return [
@@ -26089,7 +24926,7 @@ function getPointsFromRect(rect) {
     { x: left, y: bottom }
   ];
 }
-__name29(getPointsFromRect, "getPointsFromRect");
+__name27(getPointsFromRect, "getPointsFromRect");
 function isPointInPolygon2(point, polygon) {
   const { x, y } = point;
   let inside = false;
@@ -26106,7 +24943,7 @@ function isPointInPolygon2(point, polygon) {
   }
   return inside;
 }
-__name29(isPointInPolygon2, "isPointInPolygon");
+__name27(isPointInPolygon2, "isPointInPolygon");
 function getHull(points) {
   const newPoints = points.slice();
   newPoints.sort((a, b) => {
@@ -26123,7 +24960,7 @@ function getHull(points) {
   });
   return getHullPresorted(newPoints);
 }
-__name29(getHull, "getHull");
+__name27(getHull, "getHull");
 function getHullPresorted(points) {
   if (points.length <= 1)
     return points.slice();
@@ -26161,7 +24998,7 @@ function getHullPresorted(points) {
     return upperHull.concat(lowerHull);
   }
 }
-__name29(getHullPresorted, "getHullPresorted");
+__name27(getHullPresorted, "getHullPresorted");
 function concatAriaDescribedby2(...values) {
   const ids = /* @__PURE__ */ new Set;
   for (const value of values) {
@@ -26174,7 +25011,7 @@ function concatAriaDescribedby2(...values) {
   }
   return ids.size > 0 ? Array.from(ids).join(" ") : undefined;
 }
-__name29(concatAriaDescribedby2, "concatAriaDescribedby");
+__name27(concatAriaDescribedby2, "concatAriaDescribedby");
 // src/kit/components/tooltip.tsx
 var jsx_dev_runtime = __toESM(require_jsx_dev_runtime(), 1);
 function TooltipProvider2({
@@ -26419,7 +25256,7 @@ function Button({
 }
 
 // node_modules/react-resizable-panels/dist/react-resizable-panels.js
-var import_jsx_runtime16 = __toESM(require_jsx_runtime(), 1);
+var import_jsx_runtime15 = __toESM(require_jsx_runtime(), 1);
 var Ua = __toESM(require_react(), 1);
 var import_react9 = __toESM(require_react(), 1);
 var import_react_dom2 = __toESM(require_react_dom(), 1);
@@ -28872,7 +27709,7 @@ function Hi({
       default:
         D ? B = "focus" : B = E;
     }
-  return /* @__PURE__ */ import_jsx_runtime16.jsx("div", {
+  return /* @__PURE__ */ import_jsx_runtime15.jsx("div", {
     ...e,
     "aria-controls": x.valueControls,
     "aria-disabled": i || undefined,
@@ -28936,7 +27773,7 @@ function nl({
       transform: "none",
       width: "100%"
     }), n.current.appendChild(o), () => o.remove();
-  }, [t]), /* @__PURE__ */ import_jsx_runtime16.jsx("div", {
+  }, [t]), /* @__PURE__ */ import_jsx_runtime15.jsx("div", {
     ref: n,
     style: {
       height: "100%",
@@ -28982,7 +27819,7 @@ function sl({
       break;
     }
   }
-  return /* @__PURE__ */ import_jsx_runtime16.jsx("div", {
+  return /* @__PURE__ */ import_jsx_runtime15.jsx("div", {
     ...o,
     "data-separator-overlay": e ? "active" : "inactive",
     style: {
@@ -28999,11 +27836,11 @@ function il({
 }) {
   const { axis: n, offset: o, rect: r, separator: s } = t, a = n.orientation === "horizontal";
   let i = s?.preview, c = e;
-  return import_react9.isValidElement(i) && i.type === rl && (c = i.props, i = undefined), i == null && (c ? i = /* @__PURE__ */ import_jsx_runtime16.jsx(sl, {
+  return import_react9.isValidElement(i) && i.type === rl && (c = i.props, i = undefined), i == null && (c ? i = /* @__PURE__ */ import_jsx_runtime15.jsx(sl, {
     ...c,
     active: t.active,
     orientation: n.orientation
-  }) : s && (i = /* @__PURE__ */ import_jsx_runtime16.jsx(nl, { separator: s }))), /* @__PURE__ */ import_jsx_runtime16.jsx("div", {
+  }) : s && (i = /* @__PURE__ */ import_jsx_runtime15.jsx(nl, { separator: s }))), /* @__PURE__ */ import_jsx_runtime15.jsx("div", {
     "aria-hidden": "true",
     "data-resize-preview": true,
     inert: true,
@@ -29272,7 +28109,7 @@ function dl({
   }), import_react9.useEffect(() => {
     const V = ee.current;
     V && (V.mutableState.defaultLayout = n, V.mutableState.disableCursor = !!o);
-  }), /* @__PURE__ */ import_jsx_runtime16.jsx(go.Provider, { value: q, children: /* @__PURE__ */ import_jsx_runtime16.jsx(gr.Provider, { value: E, children: /* @__PURE__ */ import_jsx_runtime16.jsx(hr.Provider, { value: fe, children: /* @__PURE__ */ import_jsx_runtime16.jsxs("div", {
+  }), /* @__PURE__ */ import_jsx_runtime15.jsx(go.Provider, { value: q, children: /* @__PURE__ */ import_jsx_runtime15.jsx(gr.Provider, { value: E, children: /* @__PURE__ */ import_jsx_runtime15.jsx(hr.Provider, { value: fe, children: /* @__PURE__ */ import_jsx_runtime15.jsxs("div", {
     ...g,
     className: t,
     "data-group": true,
@@ -29293,7 +28130,7 @@ function dl({
     },
     children: [
       e,
-      S.map((V) => /* @__PURE__ */ import_jsx_runtime16.jsx(il, {
+      S.map((V) => /* @__PURE__ */ import_jsx_runtime15.jsx(il, {
         overlay: z,
         preview: V
       }, V.key))
@@ -29413,7 +28250,7 @@ function ml({
     };
   } else
     fe = { flexGrow: 1 };
-  return /* @__PURE__ */ import_jsx_runtime16.jsx("div", {
+  return /* @__PURE__ */ import_jsx_runtime15.jsx("div", {
     ...m,
     "data-disabled": a || undefined,
     "data-panel": true,
@@ -29428,7 +28265,7 @@ function ml({
       overflow: "visible",
       ...fe
     },
-    children: /* @__PURE__ */ import_jsx_runtime16.jsx("div", {
+    children: /* @__PURE__ */ import_jsx_runtime15.jsx("div", {
       className: t,
       style: {
         maxHeight: "100%",
@@ -29438,7 +28275,7 @@ function ml({
         ...g,
         touchAction: C === "horizontal" ? "pan-y" : "pan-x"
       },
-      children: /* @__PURE__ */ import_jsx_runtime16.jsx(mo.Provider, { value: B, children: e })
+      children: /* @__PURE__ */ import_jsx_runtime15.jsx(mo.Provider, { value: B, children: e })
     })
   });
 }
@@ -29477,7 +28314,7 @@ function Sl({
     registerSeparator: p,
     updateSeparatorProps: h
   } = ho();
-  return /* @__PURE__ */ import_jsx_runtime16.jsx(Hi, {
+  return /* @__PURE__ */ import_jsx_runtime15.jsx(Hi, {
     attributes: c,
     axisId: u,
     axisOrientation: f,
@@ -29783,20 +28620,6 @@ function HeaderCopy({ uri, className }) {
     ]
   }, undefined, true, undefined, this);
 }
-function ToolbarFloating({ label, className, children }) {
-  return /* @__PURE__ */ jsx_dev_runtime6.jsxDEV("div", {
-    role: "toolbar",
-    "aria-label": label,
-    "data-baba-layout": "Toolbar.Floating",
-    "data-baba-layout-level": "L2",
-    className: cn("inline-flex items-center gap-1 rounded-full border bg-popover/95 px-2 py-1 shadow-xs backdrop-blur-xs", className),
-    children
-  }, undefined, false, undefined, this);
-}
-var ToolbarDivider = () => /* @__PURE__ */ jsx_dev_runtime6.jsxDEV("span", {
-  "aria-hidden": true,
-  className: "h-3.5 w-px shrink-0 bg-border"
-}, undefined, false, undefined, this);
 function HeaderMenu({
   label,
   align = "start",
@@ -29836,10 +28659,6 @@ var Header = {
   Crumb: HeaderCrumb,
   Segments: HeaderSegments,
   Copy: HeaderCopy
-};
-var Toolbar2 = {
-  Floating: ToolbarFloating,
-  Divider: ToolbarDivider
 };
 
 // src/kit/layouts/content.tsx
@@ -29884,7 +28703,7 @@ var renderer;
 var loaded = () => {
   if (renderer && renderer.status !== "rejected")
     return renderer;
-  renderer = tracked((__preload("rsazv709"), import("./chunk-markdown-render-rsazv709.js")).catch((error) => {
+  renderer = tracked((__preload("kk6x91j5"), import("./chunk-markdown-render-kk6x91j5.js")).catch((error) => {
     try {
       if (Date.now() - Number(sessionStorage.getItem("baba.reloadedForMarkdown") ?? 0) < 1e4)
         throw error;
@@ -30959,107 +29778,6 @@ function Textarea({ className, ...props }) {
     ...props
   }, undefined, false, undefined, this);
 }
-// src/kit/components/select.tsx
-var jsx_dev_runtime13 = __toESM(require_jsx_dev_runtime(), 1);
-function Select2({ ...props }) {
-  return /* @__PURE__ */ jsx_dev_runtime13.jsxDEV(Select, {
-    "data-slot": "select",
-    ...props
-  }, undefined, false, undefined, this);
-}
-function SelectValue2({ ...props }) {
-  return /* @__PURE__ */ jsx_dev_runtime13.jsxDEV(SelectValue, {
-    "data-slot": "select-value",
-    ...props
-  }, undefined, false, undefined, this);
-}
-function SelectTrigger2({
-  className,
-  size = "default",
-  children,
-  ...props
-}) {
-  return /* @__PURE__ */ jsx_dev_runtime13.jsxDEV(SelectTrigger, {
-    "data-slot": "select-trigger",
-    "data-size": size,
-    className: cn("flex w-fit items-center justify-between gap-1.5 rounded-md border border-input bg-transparent px-2 text-body whitespace-nowrap transition-colors outline-none hover:bg-foreground/[0.03] focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30 disabled:cursor-not-allowed disabled:opacity-50 data-[placeholder]:text-muted-foreground data-[size=default]:h-7 data-[size=sm]:h-6 data-[size=sm]:text-meta *:data-[slot=select-value]:line-clamp-1 *:data-[slot=select-value]:flex *:data-[slot=select-value]:items-center *:data-[slot=select-value]:gap-1.5 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-3.5", className),
-    ...props,
-    children: [
-      children,
-      /* @__PURE__ */ jsx_dev_runtime13.jsxDEV(SelectIcon, {
-        asChild: true,
-        children: /* @__PURE__ */ jsx_dev_runtime13.jsxDEV(ChevronDown, {
-          className: "size-3.5 opacity-60"
-        }, undefined, false, undefined, this)
-      }, undefined, false, undefined, this)
-    ]
-  }, undefined, true, undefined, this);
-}
-function SelectContent2({
-  className,
-  children,
-  position = "popper",
-  align = "start",
-  ...props
-}) {
-  return /* @__PURE__ */ jsx_dev_runtime13.jsxDEV(SelectPortal, {
-    children: /* @__PURE__ */ jsx_dev_runtime13.jsxDEV(SelectContent, {
-      "data-slot": "select-content",
-      position,
-      align,
-      className: cn("relative z-50 max-h-(--radix-select-content-available-height) min-w-32 origin-(--radix-select-content-transform-origin) overflow-x-hidden overflow-y-auto rounded-lg border bg-popover p-1 text-popover-foreground shadow-md data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95", position === "popper" && "data-[side=bottom]:translate-y-1 data-[side=left]:-translate-x-1 data-[side=right]:translate-x-1 data-[side=top]:-translate-y-1", className),
-      ...props,
-      children: [
-        /* @__PURE__ */ jsx_dev_runtime13.jsxDEV(SelectScrollUpButton2, {}, undefined, false, undefined, this),
-        /* @__PURE__ */ jsx_dev_runtime13.jsxDEV(SelectViewport, {
-          className: cn(position === "popper" && "h-(--radix-select-trigger-height) w-full min-w-(--radix-select-trigger-width) scroll-my-1"),
-          children
-        }, undefined, false, undefined, this),
-        /* @__PURE__ */ jsx_dev_runtime13.jsxDEV(SelectScrollDownButton2, {}, undefined, false, undefined, this)
-      ]
-    }, undefined, true, undefined, this)
-  }, undefined, false, undefined, this);
-}
-function SelectItem2({ className, children, ...props }) {
-  return /* @__PURE__ */ jsx_dev_runtime13.jsxDEV(SelectItem, {
-    "data-slot": "select-item",
-    className: cn("relative flex w-full cursor-default items-center gap-2 rounded-sm py-1 pr-7 pl-2 text-meta outline-hidden select-none focus:bg-accent focus:text-accent-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-3.5", className),
-    ...props,
-    children: [
-      /* @__PURE__ */ jsx_dev_runtime13.jsxDEV("span", {
-        className: "pointer-events-none absolute right-2 flex size-3.5 items-center justify-center",
-        children: /* @__PURE__ */ jsx_dev_runtime13.jsxDEV(SelectItemIndicator, {
-          children: /* @__PURE__ */ jsx_dev_runtime13.jsxDEV(Check, {
-            className: "size-3.5"
-          }, undefined, false, undefined, this)
-        }, undefined, false, undefined, this)
-      }, undefined, false, undefined, this),
-      /* @__PURE__ */ jsx_dev_runtime13.jsxDEV(SelectItemText, {
-        children
-      }, undefined, false, undefined, this)
-    ]
-  }, undefined, true, undefined, this);
-}
-function SelectScrollUpButton2({ className, ...props }) {
-  return /* @__PURE__ */ jsx_dev_runtime13.jsxDEV(SelectScrollUpButton, {
-    "data-slot": "select-scroll-up-button",
-    className: cn("flex cursor-default items-center justify-center py-0.5", className),
-    ...props,
-    children: /* @__PURE__ */ jsx_dev_runtime13.jsxDEV(ChevronUp, {
-      className: "size-3.5"
-    }, undefined, false, undefined, this)
-  }, undefined, false, undefined, this);
-}
-function SelectScrollDownButton2({ className, ...props }) {
-  return /* @__PURE__ */ jsx_dev_runtime13.jsxDEV(SelectScrollDownButton, {
-    "data-slot": "select-scroll-down-button",
-    className: cn("flex cursor-default items-center justify-center py-0.5", className),
-    ...props,
-    children: /* @__PURE__ */ jsx_dev_runtime13.jsxDEV(ChevronDown, {
-      className: "size-3.5"
-    }, undefined, false, undefined, this)
-  }, undefined, false, undefined, this);
-}
 // src/kit/components/empty.tsx
 var emptyMediaVariants = cva("mb-2 flex shrink-0 items-center justify-center [&_svg]:pointer-events-none [&_svg]:shrink-0", {
   variants: {
@@ -31085,16 +29803,16 @@ var toggleVariants = cva("group/toggle inline-flex items-center justify-center g
   defaultVariants: { variant: "default", size: "default" }
 });
 // src/kit/components/toggle-group.tsx
-var React37 = __toESM(require_react(), 1);
+var React36 = __toESM(require_react(), 1);
 "use client";
-var ToggleGroupContext = React37.createContext({
+var ToggleGroupContext = React36.createContext({
   size: "default",
   variant: "default",
   spacing: 2,
   orientation: "horizontal"
 });
 // src/kit/components/badge.tsx
-var jsx_dev_runtime14 = __toESM(require_jsx_dev_runtime(), 1);
+var jsx_dev_runtime13 = __toESM(require_jsx_dev_runtime(), 1);
 var badgeVariants = cva("group/badge inline-flex h-4 w-fit shrink-0 items-center justify-center gap-1 overflow-hidden rounded-full border border-transparent px-1.5 text-badge font-medium whitespace-nowrap transition-all focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 has-data-[icon=inline-end]:pr-1 has-data-[icon=inline-start]:pl-1 aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 [&>svg]:pointer-events-none [&>svg]:size-2.5!", {
   variants: {
     variant: {
@@ -31110,7 +29828,7 @@ var badgeVariants = cva("group/badge inline-flex h-4 w-fit shrink-0 items-center
 });
 function Badge({ className, variant = "default", asChild = false, ...props }) {
   const Comp = asChild ? Slot : "span";
-  return /* @__PURE__ */ jsx_dev_runtime14.jsxDEV(Comp, {
+  return /* @__PURE__ */ jsx_dev_runtime13.jsxDEV(Comp, {
     "data-slot": "badge",
     "data-variant": variant,
     className: cn(badgeVariants({ variant }), className),
@@ -31206,723 +29924,472 @@ var ABSOLUTELY = {
 };
 if (false)
   ;
-// skills/imagine/ui/index.tsx
-var jsx_dev_runtime15 = __toESM(require_jsx_dev_runtime(), 1);
-function edgeStroke(tone) {
-  if (tone === "accent") {
-    return "var(--primary)";
+// skills/verification/ui/index.tsx
+var jsx_dev_runtime14 = __toESM(require_jsx_dev_runtime(), 1);
+function outcomeStyle(outcome) {
+  if (outcome === "pass") {
+    return "border-success/40 bg-success/10 text-success";
   }
-  if (tone === "warn") {
-    return "var(--warning)";
+  if (outcome === "fail") {
+    return "border-destructive/40 bg-destructive/10 text-destructive";
   }
-  if (tone === "danger") {
-    return "var(--destructive)";
+  if (outcome === "skip") {
+    return "border-warning/40 bg-warning/10 text-warning";
   }
-  return "var(--muted-foreground)";
+  return "border-border bg-muted text-muted-foreground";
 }
-function ImagineApp() {
+function VerificationApp() {
   const { view, gen, role, offered, error, act, stealLease } = useSurface("/");
-  const [pan, setPan] = import_react16.useState({ x: 40, y: 40 });
-  const [zoom, setZoom] = import_react16.useState(1);
-  const [selectedId, setSelectedId] = import_react16.useState(null);
-  const [boardSlug, setBoardSlug] = import_react16.useState("");
-  const [boardTitle, setBoardTitle] = import_react16.useState("");
-  const [boardSource, setBoardSource] = import_react16.useState("local");
-  const [widgetTitle, setWidgetTitle] = import_react16.useState("");
-  const [widgetKind, setWidgetKind] = import_react16.useState("note");
-  const [widgetSalience, setWidgetSalience] = import_react16.useState("normal");
-  const [widgetSide, setWidgetSide] = import_react16.useState("right");
-  const [widgetBody, setWidgetBody] = import_react16.useState("");
-  const [connectTo, setConnectTo] = import_react16.useState("");
-  const [connectLabel, setConnectLabel] = import_react16.useState("");
-  const panDragRef = import_react16.useRef(null);
-  const nodeDragRef = import_react16.useRef(null);
-  const [dragOverrides, setDragOverrides] = import_react16.useState({});
+  const [runLabel, setRunLabel] = import_react16.useState("");
+  const [stepNotes, setStepNotes] = import_react16.useState({});
+  const [accountDraft, setAccountDraft] = import_react16.useState("");
   const facts = view?.facts ?? {};
-  const boards = Array.isArray(facts.boards) ? facts.boards : [];
+  const cases = Array.isArray(facts.cases) ? facts.cases : [];
+  const broken = Array.isArray(facts.broken) ? facts.broken : [];
+  const runs = Array.isArray(facts.runs) ? facts.runs : [];
   const active = facts.active ?? null;
-  const history = Array.isArray(facts.history) ? facts.history : [];
-  const widgetPos = (w) => dragOverrides[w.id] ?? { x: w.x, y: w.y };
-  const onStagePointerDown = (e) => {
-    if (e.target.closest("[data-widget-card]")) {
-      return;
-    }
-    setSelectedId(null);
-    e.currentTarget.setPointerCapture(e.pointerId);
-    panDragRef.current = { startX: e.clientX, startY: e.clientY, origX: pan.x, origY: pan.y };
-  };
-  const onStagePointerMove = (e) => {
-    if (nodeDragRef.current) {
-      const drag = nodeDragRef.current;
-      const nx = Math.round(drag.origX + (e.clientX - drag.startX) / zoom);
-      const ny = Math.round(drag.origY + (e.clientY - drag.startY) / zoom);
-      setDragOverrides((cur) => ({ ...cur, [drag.id]: { x: nx, y: ny } }));
-      return;
-    }
-    if (panDragRef.current) {
-      const drag = panDragRef.current;
-      setPan({ x: drag.origX + (e.clientX - drag.startX), y: drag.origY + (e.clientY - drag.startY) });
-    }
-  };
-  const onStagePointerUp = () => {
-    if (nodeDragRef.current) {
-      const drag = nodeDragRef.current;
-      const pos = dragOverrides[drag.id];
-      nodeDragRef.current = null;
-      if (pos) {
-        setDragOverrides((cur) => {
-          const next = { ...cur };
-          delete next[drag.id];
-          return next;
-        });
-        act("move_widget", { id: drag.id, x: pos.x, y: pos.y });
-      }
-    }
-    panDragRef.current = null;
-  };
-  const panel = /* @__PURE__ */ jsx_dev_runtime15.jsxDEV("div", {
-    className: "flex flex-col gap-3 p-2.5",
+  const gitHead = typeof facts.gitHead === "string" ? facts.gitHead : null;
+  const sidebar = /* @__PURE__ */ jsx_dev_runtime14.jsxDEV("div", {
+    className: "flex flex-col gap-3 p-2",
     children: [
-      /* @__PURE__ */ jsx_dev_runtime15.jsxDEV("form", {
+      /* @__PURE__ */ jsx_dev_runtime14.jsxDEV("form", {
         className: "flex flex-col gap-1.5 rounded-lg border border-border/70 bg-background/70 p-2",
         onSubmit: (e) => {
           e.preventDefault();
-          if (!boardSlug.trim() || !boardTitle.trim()) {
+          const label = runLabel.trim();
+          if (!label) {
             return;
           }
-          act("create_board", { source: boardSource, name: boardSlug, title: boardTitle }).then((res) => {
+          act("run", { cases: "all", label }).then((res) => {
             if (res.result.ok) {
-              setBoardSlug("");
-              setBoardTitle("");
+              setRunLabel("");
             }
           });
         },
         children: [
-          /* @__PURE__ */ jsx_dev_runtime15.jsxDEV("div", {
-            className: "flex gap-1.5",
-            children: [
-              /* @__PURE__ */ jsx_dev_runtime15.jsxDEV(Input, {
-                value: boardSlug,
-                onChange: (e) => setBoardSlug(e.target.value),
-                placeholder: "slug",
-                className: "h-7 flex-1 font-mono text-badge"
-              }, undefined, false, undefined, this),
-              /* @__PURE__ */ jsx_dev_runtime15.jsxDEV(Select2, {
-                value: boardSource,
-                onValueChange: (v) => setBoardSource(v),
-                children: [
-                  /* @__PURE__ */ jsx_dev_runtime15.jsxDEV(SelectTrigger2, {
-                    className: "h-7 w-24 text-badge",
-                    children: /* @__PURE__ */ jsx_dev_runtime15.jsxDEV(SelectValue2, {}, undefined, false, undefined, this)
-                  }, undefined, false, undefined, this),
-                  /* @__PURE__ */ jsx_dev_runtime15.jsxDEV(SelectContent2, {
-                    children: [
-                      /* @__PURE__ */ jsx_dev_runtime15.jsxDEV(SelectItem2, {
-                        value: "local",
-                        children: "local"
-                      }, undefined, false, undefined, this),
-                      /* @__PURE__ */ jsx_dev_runtime15.jsxDEV(SelectItem2, {
-                        value: "tracked",
-                        children: "tracked"
-                      }, undefined, false, undefined, this)
-                    ]
-                  }, undefined, true, undefined, this)
-                ]
-              }, undefined, true, undefined, this)
-            ]
-          }, undefined, true, undefined, this),
-          /* @__PURE__ */ jsx_dev_runtime15.jsxDEV(Input, {
-            value: boardTitle,
-            onChange: (e) => setBoardTitle(e.target.value),
-            placeholder: "Board question / title…",
+          /* @__PURE__ */ jsx_dev_runtime14.jsxDEV(Input, {
+            value: runLabel,
+            onChange: (e) => setRunLabel(e.target.value),
+            placeholder: "New live run label…",
             className: "h-7 text-meta"
           }, undefined, false, undefined, this),
-          /* @__PURE__ */ jsx_dev_runtime15.jsxDEV(Button, {
+          /* @__PURE__ */ jsx_dev_runtime14.jsxDEV(Button, {
             size: "xs",
             type: "submit",
+            disabled: !offered.has("run"),
             children: [
-              /* @__PURE__ */ jsx_dev_runtime15.jsxDEV(Plus, {
+              /* @__PURE__ */ jsx_dev_runtime14.jsxDEV(Play, {
                 className: "size-3",
                 "aria-hidden": true
               }, undefined, false, undefined, this),
-              "Create board"
+              "Start run (",
+              cases.length,
+              " cases)"
             ]
           }, undefined, true, undefined, this)
         ]
       }, undefined, true, undefined, this),
-      /* @__PURE__ */ jsx_dev_runtime15.jsxDEV(Sidebar.Section, {
-        title: `Boards (${boards.length})`,
-        children: boards.length === 0 ? /* @__PURE__ */ jsx_dev_runtime15.jsxDEV("p", {
-          className: "px-1.5 py-1 text-meta text-muted-foreground",
-          children: "Create a board or sync from canvases/."
-        }, undefined, false, undefined, this) : /* @__PURE__ */ jsx_dev_runtime15.jsxDEV(Sidebar.List, {
-          children: boards.map((b) => /* @__PURE__ */ jsx_dev_runtime15.jsxDEV(Sidebar.Item, {
-            label: b.title,
-            active: active?.key === b.key,
-            meta: String(b.widgets),
-            onClick: () => void act("select_board", { board: b.key })
-          }, b.key, false, undefined, this))
+      /* @__PURE__ */ jsx_dev_runtime14.jsxDEV(Sidebar.Section, {
+        title: `Runs (${runs.length})`,
+        children: runs.length === 0 ? /* @__PURE__ */ jsx_dev_runtime14.jsxDEV("p", {
+          className: "px-2 py-1 text-meta text-muted-foreground",
+          children: "No runs yet."
+        }, undefined, false, undefined, this) : /* @__PURE__ */ jsx_dev_runtime14.jsxDEV(Sidebar.List, {
+          children: runs.map((r) => /* @__PURE__ */ jsx_dev_runtime14.jsxDEV(Sidebar.Item, {
+            label: `#${r.id} ${r.label}`,
+            active: active?.id === r.id,
+            meta: `${r.counts.pass}/${r.counts.total}`,
+            onClick: () => void act("select_run", { id: r.id })
+          }, r.id, false, undefined, this))
         }, undefined, false, undefined, this)
       }, undefined, false, undefined, this),
-      active && /* @__PURE__ */ jsx_dev_runtime15.jsxDEV("form", {
-        className: "flex flex-col gap-1.5 rounded-lg border border-border/70 bg-background/70 p-2",
-        onSubmit: (e) => {
-          e.preventDefault();
-          if (!widgetTitle.trim()) {
-            return;
-          }
-          act("place_near", {
-            title: widgetTitle,
-            kind: widgetKind,
-            body: widgetBody,
-            salience: widgetSalience,
-            anchor: selectedId ?? active.widgets[active.widgets.length - 1]?.id ?? "",
-            side: widgetSide,
-            w: 0,
-            h: 0
-          }).then((res) => {
-            if (res.result.ok) {
-              setWidgetTitle("");
-              setWidgetBody("");
-            }
-          });
-        },
-        children: [
-          /* @__PURE__ */ jsx_dev_runtime15.jsxDEV("span", {
-            className: "text-badge font-medium tracking-wide text-muted-foreground uppercase",
+      /* @__PURE__ */ jsx_dev_runtime14.jsxDEV(Sidebar.Section, {
+        title: `Cases (${cases.length})`,
+        children: cases.length === 0 ? /* @__PURE__ */ jsx_dev_runtime14.jsxDEV("p", {
+          className: "px-2 py-1 text-meta text-muted-foreground",
+          children: "Click Sync cases to read verification/**.md."
+        }, undefined, false, undefined, this) : /* @__PURE__ */ jsx_dev_runtime14.jsxDEV("div", {
+          className: "flex flex-col gap-1",
+          children: cases.map((c) => /* @__PURE__ */ jsx_dev_runtime14.jsxDEV("div", {
+            className: "flex items-center justify-between gap-2 rounded-md px-2 py-1 text-meta",
             children: [
-              "Place widget ",
-              selectedId ? `near ${selectedId}` : ""
-            ]
-          }, undefined, true, undefined, this),
-          /* @__PURE__ */ jsx_dev_runtime15.jsxDEV(Input, {
-            value: widgetTitle,
-            onChange: (e) => setWidgetTitle(e.target.value),
-            placeholder: "Widget title…",
-            className: "h-7 text-meta"
-          }, undefined, false, undefined, this),
-          /* @__PURE__ */ jsx_dev_runtime15.jsxDEV("div", {
-            className: "grid grid-cols-3 gap-1",
-            children: [
-              /* @__PURE__ */ jsx_dev_runtime15.jsxDEV(Select2, {
-                value: widgetKind,
-                onValueChange: (v) => setWidgetKind(v),
+              /* @__PURE__ */ jsx_dev_runtime14.jsxDEV("span", {
+                className: "truncate text-foreground",
+                children: c.id
+              }, undefined, false, undefined, this),
+              /* @__PURE__ */ jsx_dev_runtime14.jsxDEV("span", {
+                className: "font-mono text-badge text-muted-foreground tabular-nums",
                 children: [
-                  /* @__PURE__ */ jsx_dev_runtime15.jsxDEV(SelectTrigger2, {
-                    className: "h-7 text-badge",
-                    children: /* @__PURE__ */ jsx_dev_runtime15.jsxDEV(SelectValue2, {}, undefined, false, undefined, this)
-                  }, undefined, false, undefined, this),
-                  /* @__PURE__ */ jsx_dev_runtime15.jsxDEV(SelectContent2, {
-                    children: [
-                      /* @__PURE__ */ jsx_dev_runtime15.jsxDEV(SelectItem2, {
-                        value: "note",
-                        children: "note"
-                      }, undefined, false, undefined, this),
-                      /* @__PURE__ */ jsx_dev_runtime15.jsxDEV(SelectItem2, {
-                        value: "metric",
-                        children: "metric"
-                      }, undefined, false, undefined, this),
-                      /* @__PURE__ */ jsx_dev_runtime15.jsxDEV(SelectItem2, {
-                        value: "stack",
-                        children: "stack"
-                      }, undefined, false, undefined, this),
-                      /* @__PURE__ */ jsx_dev_runtime15.jsxDEV(SelectItem2, {
-                        value: "table",
-                        children: "table"
-                      }, undefined, false, undefined, this),
-                      /* @__PURE__ */ jsx_dev_runtime15.jsxDEV(SelectItem2, {
-                        value: "barlist",
-                        children: "barlist"
-                      }, undefined, false, undefined, this)
-                    ]
-                  }, undefined, true, undefined, this)
-                ]
-              }, undefined, true, undefined, this),
-              /* @__PURE__ */ jsx_dev_runtime15.jsxDEV(Select2, {
-                value: widgetSalience,
-                onValueChange: (v) => setWidgetSalience(v),
-                children: [
-                  /* @__PURE__ */ jsx_dev_runtime15.jsxDEV(SelectTrigger2, {
-                    className: "h-7 text-badge",
-                    children: /* @__PURE__ */ jsx_dev_runtime15.jsxDEV(SelectValue2, {}, undefined, false, undefined, this)
-                  }, undefined, false, undefined, this),
-                  /* @__PURE__ */ jsx_dev_runtime15.jsxDEV(SelectContent2, {
-                    children: [
-                      /* @__PURE__ */ jsx_dev_runtime15.jsxDEV(SelectItem2, {
-                        value: "foreground",
-                        children: "foreground"
-                      }, undefined, false, undefined, this),
-                      /* @__PURE__ */ jsx_dev_runtime15.jsxDEV(SelectItem2, {
-                        value: "normal",
-                        children: "normal"
-                      }, undefined, false, undefined, this),
-                      /* @__PURE__ */ jsx_dev_runtime15.jsxDEV(SelectItem2, {
-                        value: "background",
-                        children: "background"
-                      }, undefined, false, undefined, this)
-                    ]
-                  }, undefined, true, undefined, this)
-                ]
-              }, undefined, true, undefined, this),
-              /* @__PURE__ */ jsx_dev_runtime15.jsxDEV(Select2, {
-                value: widgetSide,
-                onValueChange: (v) => setWidgetSide(v),
-                children: [
-                  /* @__PURE__ */ jsx_dev_runtime15.jsxDEV(SelectTrigger2, {
-                    className: "h-7 text-badge",
-                    children: /* @__PURE__ */ jsx_dev_runtime15.jsxDEV(SelectValue2, {}, undefined, false, undefined, this)
-                  }, undefined, false, undefined, this),
-                  /* @__PURE__ */ jsx_dev_runtime15.jsxDEV(SelectContent2, {
-                    children: [
-                      /* @__PURE__ */ jsx_dev_runtime15.jsxDEV(SelectItem2, {
-                        value: "right",
-                        children: "right"
-                      }, undefined, false, undefined, this),
-                      /* @__PURE__ */ jsx_dev_runtime15.jsxDEV(SelectItem2, {
-                        value: "below",
-                        children: "below"
-                      }, undefined, false, undefined, this),
-                      /* @__PURE__ */ jsx_dev_runtime15.jsxDEV(SelectItem2, {
-                        value: "left",
-                        children: "left"
-                      }, undefined, false, undefined, this),
-                      /* @__PURE__ */ jsx_dev_runtime15.jsxDEV(SelectItem2, {
-                        value: "above",
-                        children: "above"
-                      }, undefined, false, undefined, this)
-                    ]
-                  }, undefined, true, undefined, this)
+                  c.steps,
+                  "s"
                 ]
               }, undefined, true, undefined, this)
             ]
-          }, undefined, true, undefined, this),
-          /* @__PURE__ */ jsx_dev_runtime15.jsxDEV(Textarea, {
-            rows: 2,
-            value: widgetBody,
-            onChange: (e) => setWidgetBody(e.target.value),
-            placeholder: "Concise lines…",
-            className: "text-badge"
-          }, undefined, false, undefined, this),
-          /* @__PURE__ */ jsx_dev_runtime15.jsxDEV(Button, {
-            size: "xs",
-            type: "submit",
-            children: [
-              /* @__PURE__ */ jsx_dev_runtime15.jsxDEV(Layers, {
-                className: "size-3",
-                "aria-hidden": true
-              }, undefined, false, undefined, this),
-              "Place near"
-            ]
-          }, undefined, true, undefined, this)
-        ]
-      }, undefined, true, undefined, this),
-      active && selectedId && /* @__PURE__ */ jsx_dev_runtime15.jsxDEV("div", {
-        className: "flex flex-col gap-1.5 rounded-lg border border-primary/30 bg-background/80 p-2",
-        children: [
-          /* @__PURE__ */ jsx_dev_runtime15.jsxDEV("div", {
-            className: "flex items-center justify-between",
-            children: [
-              /* @__PURE__ */ jsx_dev_runtime15.jsxDEV("span", {
-                className: "font-mono text-badge font-medium text-foreground",
-                children: selectedId
-              }, undefined, false, undefined, this),
-              /* @__PURE__ */ jsx_dev_runtime15.jsxDEV(Button, {
-                size: "xs",
-                variant: "ghost",
-                className: "text-destructive",
-                onClick: () => {
-                  act("remove_widget", { id: selectedId });
-                  setSelectedId(null);
-                },
-                children: /* @__PURE__ */ jsx_dev_runtime15.jsxDEV(Trash, {
-                  className: "size-3",
-                  "aria-hidden": true
-                }, undefined, false, undefined, this)
-              }, undefined, false, undefined, this)
-            ]
-          }, undefined, true, undefined, this),
-          /* @__PURE__ */ jsx_dev_runtime15.jsxDEV("div", {
-            className: "flex gap-1",
-            children: [
-              /* @__PURE__ */ jsx_dev_runtime15.jsxDEV(Select2, {
-                value: connectTo,
-                onValueChange: setConnectTo,
-                children: [
-                  /* @__PURE__ */ jsx_dev_runtime15.jsxDEV(SelectTrigger2, {
-                    className: "h-7 flex-1 text-badge",
-                    children: /* @__PURE__ */ jsx_dev_runtime15.jsxDEV(SelectValue2, {
-                      placeholder: "Connect to…"
-                    }, undefined, false, undefined, this)
-                  }, undefined, false, undefined, this),
-                  /* @__PURE__ */ jsx_dev_runtime15.jsxDEV(SelectContent2, {
-                    children: active.widgets.filter((w) => w.id !== selectedId).map((w) => /* @__PURE__ */ jsx_dev_runtime15.jsxDEV(SelectItem2, {
-                      value: w.id,
-                      children: w.title
-                    }, w.id, false, undefined, this))
-                  }, undefined, false, undefined, this)
-                ]
-              }, undefined, true, undefined, this),
-              /* @__PURE__ */ jsx_dev_runtime15.jsxDEV(Button, {
-                size: "xs",
-                variant: "outline",
-                disabled: !connectTo,
-                onClick: () => {
-                  if (!connectTo) {
-                    return;
-                  }
-                  act("connect", { from: selectedId, to: connectTo, label: connectLabel, tone: "accent" }).then((r) => {
-                    if (r.result.ok) {
-                      setConnectLabel("");
-                    }
-                  });
-                },
-                children: /* @__PURE__ */ jsx_dev_runtime15.jsxDEV(GitMerge, {
-                  className: "size-3",
-                  "aria-hidden": true
-                }, undefined, false, undefined, this)
-              }, undefined, false, undefined, this)
-            ]
-          }, undefined, true, undefined, this),
-          /* @__PURE__ */ jsx_dev_runtime15.jsxDEV(Input, {
-            value: connectLabel,
-            onChange: (e) => setConnectLabel(e.target.value),
-            placeholder: "Edge label…",
-            className: "h-7 text-badge"
-          }, undefined, false, undefined, this)
-        ]
-      }, undefined, true, undefined, this)
+          }, c.id, true, undefined, this))
+        }, undefined, false, undefined, this)
+      }, undefined, false, undefined, this),
+      broken.length > 0 && /* @__PURE__ */ jsx_dev_runtime14.jsxDEV(Sidebar.Section, {
+        title: `Broken (${broken.length})`,
+        children: broken.map((b) => /* @__PURE__ */ jsx_dev_runtime14.jsxDEV("div", {
+          className: "rounded-md border border-destructive/30 bg-destructive/10 p-2 text-badge text-destructive",
+          children: [
+            /* @__PURE__ */ jsx_dev_runtime14.jsxDEV("div", {
+              className: "font-mono",
+              children: b.path
+            }, undefined, false, undefined, this),
+            /* @__PURE__ */ jsx_dev_runtime14.jsxDEV("div", {
+              children: b.why
+            }, undefined, false, undefined, this)
+          ]
+        }, b.path, true, undefined, this))
+      }, undefined, false, undefined, this)
     ]
   }, undefined, true, undefined, this);
-  return /* @__PURE__ */ jsx_dev_runtime15.jsxDEV(Frame.Canvas, {
-    id: "imagine",
-    panelTitle: "Imagine",
-    panel,
-    identity: /* @__PURE__ */ jsx_dev_runtime15.jsxDEV("div", {
-      className: "flex items-center gap-1.5",
+  return /* @__PURE__ */ jsx_dev_runtime14.jsxDEV(Frame.Split, {
+    id: "verification",
+    sidebarTitle: "Verification",
+    sidebar,
+    headerNav: /* @__PURE__ */ jsx_dev_runtime14.jsxDEV("div", {
+      className: "flex items-center gap-2",
       children: [
-        /* @__PURE__ */ jsx_dev_runtime15.jsxDEV(Shapes, {
+        /* @__PURE__ */ jsx_dev_runtime14.jsxDEV(ListChecks, {
           className: "size-3.5 text-muted-foreground",
           "aria-hidden": true
         }, undefined, false, undefined, this),
-        active ? /* @__PURE__ */ jsx_dev_runtime15.jsxDEV(jsx_dev_runtime15.Fragment, {
-          children: [
-            /* @__PURE__ */ jsx_dev_runtime15.jsxDEV(Header.Crumb, {
-              label: "Boards",
-              onClick: () => void act("select_board", { board: "" })
-            }, undefined, false, undefined, this),
-            history.length > 0 && /* @__PURE__ */ jsx_dev_runtime15.jsxDEV(Button, {
-              size: "icon-xs",
-              variant: "ghost",
-              tip: `Back to ${history[history.length - 1]}`,
-              onClick: () => void act("select_board", { board: history[history.length - 1] }),
-              children: /* @__PURE__ */ jsx_dev_runtime15.jsxDEV(ArrowLeft, {
-                className: "size-3"
-              }, undefined, false, undefined, this)
-            }, undefined, false, undefined, this),
-            /* @__PURE__ */ jsx_dev_runtime15.jsxDEV(Header.Title, {
-              children: active.title
-            }, undefined, false, undefined, this),
-            /* @__PURE__ */ jsx_dev_runtime15.jsxDEV(Badge, {
-              variant: active.layout.overlaps.length > 0 ? "destructive" : "secondary",
-              className: "font-mono text-badge",
-              children: [
-                active.layout.overlaps.length,
-                " overlaps"
-              ]
-            }, undefined, true, undefined, this)
-          ]
-        }, undefined, true, undefined, this) : /* @__PURE__ */ jsx_dev_runtime15.jsxDEV(Header.Title, {
-          children: "Imagine"
+        /* @__PURE__ */ jsx_dev_runtime14.jsxDEV(Header.Title, {
+          children: active ? `Run #${active.id}: ${active.label}` : "Verification Suite"
+        }, undefined, false, undefined, this),
+        active && /* @__PURE__ */ jsx_dev_runtime14.jsxDEV(Badge, {
+          variant: active.holds ? "secondary" : "destructive",
+          className: "text-badge",
+          children: active.holds ? `holds · ${active.head}` : `stale · ${active.head}`
         }, undefined, false, undefined, this)
       ]
     }, undefined, true, undefined, this),
-    headerExtra: /* @__PURE__ */ jsx_dev_runtime15.jsxDEV("div", {
-      className: "flex items-center gap-1",
+    headerTools: /* @__PURE__ */ jsx_dev_runtime14.jsxDEV("div", {
+      className: "flex items-center gap-1.5",
       children: [
-        active && active.layout.overlaps.length > 0 && /* @__PURE__ */ jsx_dev_runtime15.jsxDEV(Button, {
+        gitHead && /* @__PURE__ */ jsx_dev_runtime14.jsxDEV(Badge, {
+          variant: "outline",
+          className: "font-mono text-badge",
+          children: gitHead
+        }, undefined, false, undefined, this),
+        /* @__PURE__ */ jsx_dev_runtime14.jsxDEV(Button, {
           size: "xs",
           variant: "outline",
-          onClick: () => void act("resolve_overlaps"),
-          children: "Resolve"
-        }, undefined, false, undefined, this),
-        /* @__PURE__ */ jsx_dev_runtime15.jsxDEV(Button, {
-          size: "xs",
-          variant: "ghost",
-          onClick: () => void act("sync_boards"),
+          onClick: () => void act("sync_cases"),
           children: [
-            /* @__PURE__ */ jsx_dev_runtime15.jsxDEV(RefreshCw, {
+            /* @__PURE__ */ jsx_dev_runtime14.jsxDEV(RefreshCw, {
               className: "size-3",
               "aria-hidden": true
             }, undefined, false, undefined, this),
-            "Sync"
+            "Sync cases"
           ]
         }, undefined, true, undefined, this),
-        active && offered.has("save_board") && /* @__PURE__ */ jsx_dev_runtime15.jsxDEV(Button, {
-          size: "xs",
-          variant: "ghost",
-          onClick: () => void act("save_board"),
-          children: [
-            /* @__PURE__ */ jsx_dev_runtime15.jsxDEV(Save, {
-              className: "size-3",
-              "aria-hidden": true
-            }, undefined, false, undefined, this),
-            "Save"
-          ]
-        }, undefined, true, undefined, this),
-        role === "follower" && /* @__PURE__ */ jsx_dev_runtime15.jsxDEV(Button, {
+        role === "follower" && /* @__PURE__ */ jsx_dev_runtime14.jsxDEV(Button, {
           size: "xs",
           variant: "outline",
           onClick: stealLease,
           children: "Take control"
-        }, undefined, false, undefined, this)
-      ]
-    }, undefined, true, undefined, this),
-    toolbar: /* @__PURE__ */ jsx_dev_runtime15.jsxDEV(Toolbar2.Floating, {
-      label: "Canvas controls",
-      children: [
-        /* @__PURE__ */ jsx_dev_runtime15.jsxDEV(Button, {
-          size: "icon-xs",
-          variant: "ghost",
-          tip: "Zoom out",
-          onClick: () => setZoom((z) => Math.max(0.4, Number((z - 0.15).toFixed(2)))),
-          children: /* @__PURE__ */ jsx_dev_runtime15.jsxDEV(Minus, {
-            className: "size-3.5"
-          }, undefined, false, undefined, this)
         }, undefined, false, undefined, this),
-        /* @__PURE__ */ jsx_dev_runtime15.jsxDEV("span", {
-          className: "px-1 font-mono text-badge text-muted-foreground tabular-nums",
+        /* @__PURE__ */ jsx_dev_runtime14.jsxDEV("span", {
+          className: "font-mono text-badge text-muted-foreground tabular-nums",
           children: [
-            Math.round(zoom * 100),
-            "%"
+            "gen ",
+            gen
           ]
-        }, undefined, true, undefined, this),
-        /* @__PURE__ */ jsx_dev_runtime15.jsxDEV(Button, {
-          size: "icon-xs",
-          variant: "ghost",
-          tip: "Zoom in",
-          onClick: () => setZoom((z) => Math.min(2, Number((z + 0.15).toFixed(2)))),
-          children: /* @__PURE__ */ jsx_dev_runtime15.jsxDEV(Plus, {
-            className: "size-3.5"
-          }, undefined, false, undefined, this)
-        }, undefined, false, undefined, this),
-        /* @__PURE__ */ jsx_dev_runtime15.jsxDEV(Button, {
-          size: "icon-xs",
-          variant: "ghost",
-          tip: "Reset viewport",
-          onClick: () => {
-            setPan({ x: 40, y: 40 });
-            setZoom(1);
-          },
-          children: /* @__PURE__ */ jsx_dev_runtime15.jsxDEV(Maximize2, {
-            className: "size-3.5"
-          }, undefined, false, undefined, this)
-        }, undefined, false, undefined, this)
+        }, undefined, true, undefined, this)
       ]
     }, undefined, true, undefined, this),
-    hud: /* @__PURE__ */ jsx_dev_runtime15.jsxDEV("span", {
+    children: /* @__PURE__ */ jsx_dev_runtime14.jsxDEV("div", {
+      className: "flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-5",
       children: [
-        "gen ",
-        gen
-      ]
-    }, undefined, true, undefined, this),
-    children: /* @__PURE__ */ jsx_dev_runtime15.jsxDEV("div", {
-      className: "relative h-full w-full cursor-grab overflow-hidden bg-background select-none active:cursor-grabbing",
-      style: {
-        backgroundImage: "radial-gradient(color-mix(in oklch, var(--foreground) 12%, transparent) 1px, transparent 1px)",
-        backgroundSize: `${Math.round(24 * zoom)}px ${Math.round(24 * zoom)}px`,
-        backgroundPosition: `${pan.x}px ${pan.y}px`
-      },
-      onPointerDown: onStagePointerDown,
-      onPointerMove: onStagePointerMove,
-      onPointerUp: onStagePointerUp,
-      onWheel: (e) => {
-        if (e.ctrlKey || e.metaKey) {
-          e.preventDefault();
-          setZoom((z) => Math.min(2, Math.max(0.4, Number((z - e.deltaY * 0.002).toFixed(2)))));
-        } else {
-          setPan((p) => ({ x: p.x - e.deltaX, y: p.y - e.deltaY }));
-        }
-      },
-      children: [
-        error && /* @__PURE__ */ jsx_dev_runtime15.jsxDEV("div", {
-          className: "pointer-events-auto absolute top-14 left-1/2 z-40 w-full max-w-md -translate-x-1/2 px-3",
-          children: /* @__PURE__ */ jsx_dev_runtime15.jsxDEV(Alert, {
-            variant: "destructive",
-            children: /* @__PURE__ */ jsx_dev_runtime15.jsxDEV(AlertDescription, {
-              children: error
-            }, undefined, false, undefined, this)
+        error && /* @__PURE__ */ jsx_dev_runtime14.jsxDEV(Alert, {
+          variant: "destructive",
+          children: /* @__PURE__ */ jsx_dev_runtime14.jsxDEV(AlertDescription, {
+            children: error
           }, undefined, false, undefined, this)
         }, undefined, false, undefined, this),
-        !active ? /* @__PURE__ */ jsx_dev_runtime15.jsxDEV("div", {
-          className: "flex h-full w-full items-center justify-center p-8",
-          children: /* @__PURE__ */ jsx_dev_runtime15.jsxDEV("div", {
-            className: "grid w-full max-w-2xl grid-cols-1 gap-3 sm:grid-cols-2",
-            children: boards.length === 0 ? /* @__PURE__ */ jsx_dev_runtime15.jsxDEV("div", {
-              className: "col-span-full flex flex-col items-center gap-2 rounded-xl border border-dashed border-border bg-card/70 p-8 text-center",
+        !active ? /* @__PURE__ */ jsx_dev_runtime14.jsxDEV("div", {
+          className: "mx-auto my-auto flex max-w-md flex-col items-center gap-3 text-center",
+          children: [
+            /* @__PURE__ */ jsx_dev_runtime14.jsxDEV(ListChecks, {
+              className: "size-6 text-muted-foreground/70",
+              "aria-hidden": true
+            }, undefined, false, undefined, this),
+            /* @__PURE__ */ jsx_dev_runtime14.jsxDEV("p", {
+              className: "text-body font-medium text-foreground",
+              children: "Live verification workbench"
+            }, undefined, false, undefined, this),
+            /* @__PURE__ */ jsx_dev_runtime14.jsxDEV("p", {
+              className: "text-meta text-muted-foreground",
               children: [
-                /* @__PURE__ */ jsx_dev_runtime15.jsxDEV(Shapes, {
-                  className: "size-6 text-muted-foreground/70",
+                "Sync cases from ",
+                /* @__PURE__ */ jsx_dev_runtime14.jsxDEV("code", {
+                  children: "verification/**.md"
+                }, undefined, false, undefined, this),
+                " or ",
+                /* @__PURE__ */ jsx_dev_runtime14.jsxDEV("code", {
+                  children: ".local/verification/**.md"
+                }, undefined, false, undefined, this),
+                ", start a run, and record verbatim observed output against each step's Expect line."
+              ]
+            }, undefined, true, undefined, this),
+            /* @__PURE__ */ jsx_dev_runtime14.jsxDEV(Button, {
+              size: "sm",
+              variant: "outline",
+              onClick: () => void act("sync_cases"),
+              children: [
+                /* @__PURE__ */ jsx_dev_runtime14.jsxDEV(RefreshCw, {
+                  className: "size-3.5",
                   "aria-hidden": true
                 }, undefined, false, undefined, this),
-                /* @__PURE__ */ jsx_dev_runtime15.jsxDEV("p", {
-                  className: "text-body font-medium text-foreground",
-                  children: "No spatial boards yet"
-                }, undefined, false, undefined, this),
-                /* @__PURE__ */ jsx_dev_runtime15.jsxDEV("p", {
-                  className: "text-meta text-muted-foreground",
-                  children: "Create a board in the left panel or click Sync to load canvases/*.canvas.json."
-                }, undefined, false, undefined, this)
+                "Sync cases from workspace"
               ]
-            }, undefined, true, undefined, this) : boards.map((b) => /* @__PURE__ */ jsx_dev_runtime15.jsxDEV("button", {
-              type: "button",
-              className: "flex cursor-pointer flex-col gap-1.5 rounded-xl border border-border bg-card p-4 text-left shadow-xs transition-colors hover:border-primary/50",
-              onClick: () => void act("select_board", { board: b.key }),
+            }, undefined, true, undefined, this)
+          ]
+        }, undefined, true, undefined, this) : /* @__PURE__ */ jsx_dev_runtime14.jsxDEV("div", {
+          className: "mx-auto flex w-full max-w-4xl flex-col gap-5",
+          children: [
+            !active.holds && /* @__PURE__ */ jsx_dev_runtime14.jsxDEV(Alert, {
+              variant: "destructive",
               children: [
-                /* @__PURE__ */ jsx_dev_runtime15.jsxDEV("div", {
-                  className: "flex items-center justify-between gap-2",
-                  children: [
-                    /* @__PURE__ */ jsx_dev_runtime15.jsxDEV("span", {
-                      className: "font-medium text-foreground",
-                      children: b.title
-                    }, undefined, false, undefined, this),
-                    /* @__PURE__ */ jsx_dev_runtime15.jsxDEV(Badge, {
-                      variant: "outline",
-                      className: "text-badge",
-                      children: b.source
-                    }, undefined, false, undefined, this)
-                  ]
-                }, undefined, true, undefined, this),
-                /* @__PURE__ */ jsx_dev_runtime15.jsxDEV("span", {
-                  className: "font-mono text-badge text-muted-foreground",
-                  children: b.file
+                /* @__PURE__ */ jsx_dev_runtime14.jsxDEV(CircleExclamationPoint, {
+                  className: "size-4"
                 }, undefined, false, undefined, this),
-                /* @__PURE__ */ jsx_dev_runtime15.jsxDEV("span", {
-                  className: "text-meta text-muted-foreground",
+                /* @__PURE__ */ jsx_dev_runtime14.jsxDEV(AlertDescription, {
                   children: [
-                    b.widgets,
-                    " widgets · ",
-                    b.edges,
-                    " edges"
+                    "Tree has moved since run #",
+                    active.id,
+                    " started on ",
+                    active.head,
+                    ". Start a new run to prove the current tree."
                   ]
                 }, undefined, true, undefined, this)
               ]
-            }, b.key, true, undefined, this))
-          }, undefined, false, undefined, this)
-        }, undefined, false, undefined, this) : /* @__PURE__ */ jsx_dev_runtime15.jsxDEV("div", {
-          className: "absolute top-0 left-0 origin-top-left",
-          style: { transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})` },
-          children: [
-            /* @__PURE__ */ jsx_dev_runtime15.jsxDEV("svg", {
-              className: "pointer-events-none absolute top-0 left-0 overflow-visible",
-              width: 1,
-              height: 1,
-              children: active.edges.map((edge) => {
-                const from = active.widgets.find((w) => w.id === edge.from);
-                const to = active.widgets.find((w) => w.id === edge.to);
-                if (!from || !to) {
-                  return null;
-                }
-                const fp = widgetPos(from);
-                const tp = widgetPos(to);
-                const x1 = fp.x + from.w / 2;
-                const y1 = fp.y + from.h / 2;
-                const x2 = tp.x + to.w / 2;
-                const y2 = tp.y + to.h / 2;
-                const mx = (x1 + x2) / 2;
-                const my = (y1 + y2) / 2;
-                const stroke = edgeStroke(edge.tone);
-                return /* @__PURE__ */ jsx_dev_runtime15.jsxDEV("g", {
+            }, undefined, true, undefined, this),
+            /* @__PURE__ */ jsx_dev_runtime14.jsxDEV("div", {
+              className: "flex flex-wrap items-center gap-3 rounded-xl border border-border bg-card p-3.5 text-meta",
+              children: [
+                /* @__PURE__ */ jsx_dev_runtime14.jsxDEV(Badge, {
+                  variant: "outline",
+                  className: "border-success/40 bg-success/10 font-mono text-success tabular-nums",
                   children: [
-                    /* @__PURE__ */ jsx_dev_runtime15.jsxDEV("line", {
-                      x1,
-                      y1,
-                      x2,
-                      y2,
-                      stroke,
-                      strokeWidth: 1.75,
-                      strokeOpacity: 0.75
-                    }, undefined, false, undefined, this),
-                    /* @__PURE__ */ jsx_dev_runtime15.jsxDEV("circle", {
-                      cx: x2,
-                      cy: y2,
-                      r: 3.5,
-                      fill: stroke
-                    }, undefined, false, undefined, this),
-                    edge.label && /* @__PURE__ */ jsx_dev_runtime15.jsxDEV("text", {
-                      x: mx,
-                      y: my - 6,
-                      textAnchor: "middle",
-                      fill: "var(--muted-foreground)",
-                      fontSize: 11,
-                      fontFamily: "var(--font-mono)",
-                      children: edge.label
+                    active.counts.pass,
+                    " pass"
+                  ]
+                }, undefined, true, undefined, this),
+                /* @__PURE__ */ jsx_dev_runtime14.jsxDEV(Badge, {
+                  variant: "outline",
+                  className: "border-destructive/40 bg-destructive/10 font-mono text-destructive tabular-nums",
+                  children: [
+                    active.counts.fail,
+                    " fail"
+                  ]
+                }, undefined, true, undefined, this),
+                /* @__PURE__ */ jsx_dev_runtime14.jsxDEV(Badge, {
+                  variant: "outline",
+                  className: "border-warning/40 bg-warning/10 font-mono text-warning tabular-nums",
+                  children: [
+                    active.counts.skip,
+                    " skip"
+                  ]
+                }, undefined, true, undefined, this),
+                /* @__PURE__ */ jsx_dev_runtime14.jsxDEV(Badge, {
+                  variant: "outline",
+                  className: "font-mono text-muted-foreground tabular-nums",
+                  children: [
+                    active.counts.pending,
+                    " pending"
+                  ]
+                }, undefined, true, undefined, this)
+              ]
+            }, undefined, true, undefined, this),
+            active.cases.map((c) => /* @__PURE__ */ jsx_dev_runtime14.jsxDEV("div", {
+              className: "flex flex-col gap-2.5 rounded-xl border border-border bg-card p-4",
+              children: [
+                /* @__PURE__ */ jsx_dev_runtime14.jsxDEV("div", {
+                  className: "flex items-center justify-between gap-2",
+                  children: [
+                    /* @__PURE__ */ jsx_dev_runtime14.jsxDEV("div", {
+                      children: [
+                        /* @__PURE__ */ jsx_dev_runtime14.jsxDEV("h2", {
+                          className: "text-body font-semibold text-foreground",
+                          children: c.title
+                        }, undefined, false, undefined, this),
+                        /* @__PURE__ */ jsx_dev_runtime14.jsxDEV("span", {
+                          className: "font-mono text-badge text-muted-foreground",
+                          children: [
+                            c.caseId,
+                            " · ",
+                            c.path
+                          ]
+                        }, undefined, true, undefined, this)
+                      ]
+                    }, undefined, true, undefined, this),
+                    c.area && /* @__PURE__ */ jsx_dev_runtime14.jsxDEV(Badge, {
+                      variant: "secondary",
+                      className: "text-badge",
+                      children: c.area
                     }, undefined, false, undefined, this)
                   ]
-                }, edge.id, true, undefined, this);
-              })
-            }, undefined, false, undefined, this),
-            active.widgets.map((w) => {
-              const pos = widgetPos(w);
-              const selected = selectedId === w.id;
-              return /* @__PURE__ */ jsx_dev_runtime15.jsxDEV("div", {
-                "data-widget-card": w.id,
-                style: { left: pos.x, top: pos.y, width: w.w, minHeight: w.h },
-                onPointerDown: (e) => {
-                  e.stopPropagation();
-                  setSelectedId(w.id);
-                  nodeDragRef.current = { id: w.id, startX: e.clientX, startY: e.clientY, origX: pos.x, origY: pos.y };
-                },
-                className: cn("absolute flex cursor-move flex-col gap-1.5 rounded-xl border p-3 shadow-xs transition-shadow", w.salience === "foreground" ? "border-primary/70 bg-card shadow-md ring-1 ring-primary/25" : w.salience === "background" ? "border-border/60 bg-muted/50 opacity-80" : "border-border bg-card", selected && "ring-2 ring-ring"),
-                children: [
-                  /* @__PURE__ */ jsx_dev_runtime15.jsxDEV("div", {
-                    className: "flex items-start justify-between gap-2",
-                    children: [
-                      /* @__PURE__ */ jsx_dev_runtime15.jsxDEV("span", {
-                        className: cn("text-body font-semibold text-foreground", w.salience === "background" && "font-medium text-muted-foreground"),
-                        children: w.title
-                      }, undefined, false, undefined, this),
-                      /* @__PURE__ */ jsx_dev_runtime15.jsxDEV(Badge, {
+                }, undefined, true, undefined, this),
+                /* @__PURE__ */ jsx_dev_runtime14.jsxDEV("div", {
+                  className: "flex flex-col gap-2",
+                  children: c.steps.map((s) => {
+                    const key = `${c.caseId}:${s.step}`;
+                    return /* @__PURE__ */ jsx_dev_runtime14.jsxDEV("div", {
+                      className: "flex flex-col gap-2 rounded-lg border border-border/70 bg-background/70 p-3",
+                      children: [
+                        /* @__PURE__ */ jsx_dev_runtime14.jsxDEV("div", {
+                          className: "flex items-start justify-between gap-2",
+                          children: [
+                            /* @__PURE__ */ jsx_dev_runtime14.jsxDEV("div", {
+                              className: "flex min-w-0 flex-1 flex-col gap-1",
+                              children: [
+                                /* @__PURE__ */ jsx_dev_runtime14.jsxDEV("div", {
+                                  className: "text-body text-foreground",
+                                  children: [
+                                    /* @__PURE__ */ jsx_dev_runtime14.jsxDEV("span", {
+                                      className: "mr-1.5 font-mono text-badge text-muted-foreground",
+                                      children: [
+                                        s.step,
+                                        "."
+                                      ]
+                                    }, undefined, true, undefined, this),
+                                    s.act
+                                  ]
+                                }, undefined, true, undefined, this),
+                                /* @__PURE__ */ jsx_dev_runtime14.jsxDEV("div", {
+                                  className: "text-meta text-muted-foreground",
+                                  children: [
+                                    /* @__PURE__ */ jsx_dev_runtime14.jsxDEV("strong", {
+                                      className: "font-medium text-foreground/85",
+                                      children: "Expect:"
+                                    }, undefined, false, undefined, this),
+                                    " ",
+                                    s.expect
+                                  ]
+                                }, undefined, true, undefined, this)
+                              ]
+                            }, undefined, true, undefined, this),
+                            /* @__PURE__ */ jsx_dev_runtime14.jsxDEV(Badge, {
+                              variant: "outline",
+                              className: cn("shrink-0 text-badge", outcomeStyle(s.result)),
+                              children: s.result
+                            }, undefined, false, undefined, this)
+                          ]
+                        }, undefined, true, undefined, this),
+                        s.note && /* @__PURE__ */ jsx_dev_runtime14.jsxDEV("pre", {
+                          className: "overflow-x-auto rounded-md bg-muted/60 px-2.5 py-1.5 font-mono text-badge whitespace-pre-wrap text-foreground/90",
+                          children: s.note
+                        }, undefined, false, undefined, this),
+                        /* @__PURE__ */ jsx_dev_runtime14.jsxDEV("div", {
+                          className: "flex flex-wrap items-center gap-1.5 pt-0.5",
+                          children: [
+                            /* @__PURE__ */ jsx_dev_runtime14.jsxDEV(Input, {
+                              value: stepNotes[key] ?? "",
+                              onChange: (e) => setStepNotes((cur) => ({ ...cur, [key]: e.target.value })),
+                              placeholder: "Verbatim command output, HTTP status, or exit code…",
+                              className: "h-7 min-w-52 flex-1 font-mono text-badge"
+                            }, undefined, false, undefined, this),
+                            ["pass", "fail", "skip"].map((outcome) => /* @__PURE__ */ jsx_dev_runtime14.jsxDEV(Button, {
+                              size: "xs",
+                              variant: outcome === "fail" ? "destructive" : outcome === "pass" ? "default" : "outline",
+                              onClick: () => {
+                                const note = (stepNotes[key] ?? "").trim();
+                                if (!note) {
+                                  return;
+                                }
+                                act("step", {
+                                  runId: active.id,
+                                  caseId: c.caseId,
+                                  step: s.step,
+                                  result: outcome,
+                                  note
+                                }).then((res) => {
+                                  if (res.result.ok) {
+                                    setStepNotes((cur) => ({ ...cur, [key]: "" }));
+                                  }
+                                });
+                              },
+                              children: [
+                                outcome === "pass" && /* @__PURE__ */ jsx_dev_runtime14.jsxDEV(CircleCheck, {
+                                  className: "size-3",
+                                  "aria-hidden": true
+                                }, undefined, false, undefined, this),
+                                outcome === "fail" && /* @__PURE__ */ jsx_dev_runtime14.jsxDEV(CircleX, {
+                                  className: "size-3",
+                                  "aria-hidden": true
+                                }, undefined, false, undefined, this),
+                                outcome
+                              ]
+                            }, outcome, true, undefined, this))
+                          ]
+                        }, undefined, true, undefined, this)
+                      ]
+                    }, key, true, undefined, this);
+                  })
+                }, undefined, false, undefined, this)
+              ]
+            }, c.caseId, true, undefined, this)),
+            /* @__PURE__ */ jsx_dev_runtime14.jsxDEV("div", {
+              className: "flex flex-col gap-2 rounded-xl border border-border bg-card p-4",
+              children: [
+                /* @__PURE__ */ jsx_dev_runtime14.jsxDEV("span", {
+                  className: "text-badge font-medium tracking-wide text-muted-foreground uppercase",
+                  children: "Closing account"
+                }, undefined, false, undefined, this),
+                active.account && /* @__PURE__ */ jsx_dev_runtime14.jsxDEV("p", {
+                  className: "text-body whitespace-pre-wrap text-foreground",
+                  children: active.account
+                }, undefined, false, undefined, this),
+                /* @__PURE__ */ jsx_dev_runtime14.jsxDEV("form", {
+                  className: "flex flex-col gap-2",
+                  onSubmit: (e) => {
+                    e.preventDefault();
+                    if (!accountDraft.trim()) {
+                      return;
+                    }
+                    act("account", { runId: active.id, text: accountDraft }).then((res) => {
+                      if (res.result.ok) {
+                        setAccountDraft("");
+                      }
+                    });
+                  },
+                  children: [
+                    /* @__PURE__ */ jsx_dev_runtime14.jsxDEV(Textarea, {
+                      rows: 2,
+                      value: accountDraft,
+                      onChange: (e) => setAccountDraft(e.target.value),
+                      placeholder: "Summarize what was proved, what was not proved, and which tree it belongs to…",
+                      className: "text-meta"
+                    }, undefined, false, undefined, this),
+                    /* @__PURE__ */ jsx_dev_runtime14.jsxDEV("div", {
+                      className: "flex justify-end",
+                      children: /* @__PURE__ */ jsx_dev_runtime14.jsxDEV(Button, {
+                        size: "xs",
+                        type: "submit",
                         variant: "outline",
-                        className: "shrink-0 font-mono text-badge text-muted-foreground",
-                        children: w.kind
+                        children: "Save account"
                       }, undefined, false, undefined, this)
-                    ]
-                  }, undefined, true, undefined, this),
-                  w.body && /* @__PURE__ */ jsx_dev_runtime15.jsxDEV("p", {
-                    className: cn("whitespace-pre-wrap text-meta text-muted-foreground", w.kind === "metric" && "font-mono text-title font-semibold text-foreground"),
-                    children: w.body
-                  }, undefined, false, undefined, this),
-                  w.link && /* @__PURE__ */ jsx_dev_runtime15.jsxDEV("button", {
-                    type: "button",
-                    className: "mt-auto inline-flex cursor-pointer items-center gap-1 self-start rounded-md bg-primary/10 px-2 py-0.5 font-mono text-badge text-primary hover:bg-primary/20",
-                    onPointerDown: (e) => e.stopPropagation(),
-                    onClick: () => void act("select_board", { board: `${w.link.source}/${w.link.slug}` }),
-                    children: [
-                      /* @__PURE__ */ jsx_dev_runtime15.jsxDEV("span", {
-                        children: [
-                          w.link.source,
-                          "/",
-                          w.link.slug
-                        ]
-                      }, undefined, true, undefined, this),
-                      /* @__PURE__ */ jsx_dev_runtime15.jsxDEV(ArrowUpRight, {
-                        className: "size-3",
-                        "aria-hidden": true
-                      }, undefined, false, undefined, this)
-                    ]
-                  }, undefined, true, undefined, this)
-                ]
-              }, w.id, true, undefined, this);
-            })
+                    }, undefined, false, undefined, this)
+                  ]
+                }, undefined, true, undefined, this)
+              ]
+            }, undefined, true, undefined, this)
           ]
         }, undefined, true, undefined, this)
       ]
     }, undefined, true, undefined, this)
   }, undefined, false, undefined, this);
 }
-function mountImagineUi() {
-  mountBabaUi(ImagineApp);
+function mountVerificationUi() {
+  mountBabaUi(VerificationApp);
+}
+if (typeof window !== "undefined" && !window.__SURFACE_HEADLESS) {
+  mountVerificationUi();
 }
 export {
-  mountImagineUi
+  mountVerificationUi
 };

@@ -471,10 +471,4 @@ export function createVerificationSurface(host?: HostCapabilityClient): SurfaceG
 
 if (typeof window !== "undefined") {
   window.__surface = createVerificationSurface()
-
-  if (!window.__SURFACE_HEADLESS) {
-    void import("./ui/index.tsx").then(({ mountVerificationUi }) => {
-      mountVerificationUi()
-    })
-  }
 }
