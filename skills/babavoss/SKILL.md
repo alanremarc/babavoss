@@ -11,10 +11,7 @@ A **baba** is a sandboxed web app running inside a concrete browser or headless 
 
 When this skill is invoked (before operating pages or answering about the workspace):
 
-1. **Bootstrap the CLI once if missing:** check `command -v baba`. If missing, check `bun --version` (Bun 1.4+ required — if absent, ask the person to install it from `https://bun.sh` and stop), then install the single machine-wide runtime:
-   ```sh
-   bun add -g github:alanremarc/babavoss
-   ```
+1. **Bootstrap the `baba` binary once if missing:** check `command -v baba`. If missing, install the single static Go binary for the host OS/arch (`~/.local/bin/baba` — no Bun or Node required to run Baba Studio or packed skills; if building from source with Go, run `CGO_ENABLED=0 go build -o ~/.local/bin/baba ./cmd/baba`).
 2. **Open Baba Studio on the current project:**
    ```sh
    baba open
@@ -51,8 +48,9 @@ When this skill is invoked (before operating pages or answering about the worksp
      baba <pageId> act <handle> --gen <N> '<json-payload>'
      ```
    - Batch sequential steps with `-e "<pageId> ..."` when they belong to one logical move; the batch advances `gen` per step and stops on the first `409` or `422`.
-4. **Live-reload after editing a baba's code**
-   - Baba Studio watches active skill directories and automatically runs `dump → rebuild → reload → load` on edits (or trigger explicitly with `baba reload <pageId>`).
+4. **Live-reload after editing a skill:**
+   - Skill compilation is owned by the skill/project (build split `dist/surface.js` + optional `dist/ui.js` using the project's configured bundler, or `bun run build:skills` inside the babavoss repo).
+   - Baba Studio watches conventional paths (`<skill>/`, `<skill>/references/`, and `<skill>/dist/`), refreshes the microscope on promptware edits, and automatically runs `dump → reload → load` on `dist/` edits (or trigger explicitly with `baba reload <pageId>`).
 5. **Handle status codes cleanly**
    - **`409 Conflict`**: the human (or another caller) advanced `gen` since your read. Read the returned diff — **never blindly retry** and clobber the person's edit.
    - **`422 Refusal`**: a domain rule rejected the action (`gen` did not change). Read `reason`, inspect `facts` and offered `handles`, and adjust your approach.

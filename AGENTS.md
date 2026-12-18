@@ -10,43 +10,45 @@ Build strictly bottom-up; never invert a layer boundary.
 
 | Layer | Path | Role | Allowed Imports |
 | --- | --- | --- | --- |
-| **0 — Contracts** | `src/contracts/` | Pure TypeScript types, protocol envelopes, page lifecycle types, error codes, port interfaces (`HeadlessRuntime`, `HostCapabilities`, `SaveStore`, `AuditLog`, `PermissionStore`) | **Nothing** (stdlib/types only) |
-| **1 — Core** | `src/core/` | Pure domain logic, **zero I/O**: `PageRegistry` keyed by `pageId` (headless ↔ browser promotion), `<skill>.<pageId>.localhost` host parser, capability policy + `bundleSha256` verifier, per-page net-diff engine, `--gen` concurrency guard, audit self-diagnostics analyzer, `story()` harness | `src/contracts/` only |
-| **2 — Daemon** | `src/daemon/` | Baba Studio Host (`127.0.0.1:7777`), multi-route studio SPA (`studio.ts`), `SkillWatcher` live code reload (`dump → rebuild → reload → load`), `saves/<pageId>.save.json` / `permissions.json` / `audit/<pageId>.jsonl` adapters, `host.*` capability executors, `HeadlessRuntime` adapters (Lightpanda CDP + isolated Worker fallback) | `src/contracts/`, `src/core/` |
-| **3 — CLI & Client** | `src/cli/`, `src/client/` | `src/cli/surf.ts` (`baba` / `surf`) thin CLI adapter (`pages`, `skills`, `open`, `close`, `reload`, `<pageId> view/act --gen`, `-e` batch, `pack`, `permit`, `revoke`, `diagnose`); `src/client/` optional browser helper SDK (`window.__surface`, `host.*` WS RPC, follower bridge) | `src/contracts/`, `src/core/` (never `src/daemon/` internals) |
-| **4 — Skills & Specs** | `skills/`, `spec/` | Visual interactive skills and headless skill scripts (`SKILL.md`, `surface.json`, `surface.ts`, optional `ui/`, `dist/`); unit, black-box `story()`, watcher, and E2E daemon specs | Skills: zero runtime host imports; depend only on the `window.__surface` contract (optional `src/client/` helper) and may vendor arbitrary web libraries |
+| **0 — Contracts** | `internal/contracts/`, `src/contracts/` | Pure Go & TS protocol types, envelopes, page lifecycle types, error codes, port interfaces (`HeadlessRuntime`, `HostCapabilities`, `SaveStore`, `AuditLog`, `PermissionStore`) | **Nothing** (stdlib/types only) |
+| **1 — Core** | `internal/core/`, `internal/salience/`, `src/core/` | Pure domain logic, **zero I/O** (plus Go promptware scanner): `PageRegistry` keyed by `pageId` (headless ↔ browser promotion), `<skill>.<pageId>.localhost` host parser, capability policy + `bundleSha256` verifier, per-page net-diff engine, `--gen` concurrency guard, Salience GFM microscope, audit self-diagnostics analyzer, TS `story()` harness | Layer 0 (`contracts/`) only |
+| **2 — Daemon** | `internal/{stores,capabilities,watcher,headless,service,fspicker,studioembed,daemon}/` | Single static Go Host Daemon (`127.0.0.1:7777`, `CGO_ENABLED=0`) embedding pre-built `src/studio-ui/` (`//go:embed`), conventional `fsnotify` `SkillWatcher` (`SKILL.md`, `references/`, `dist/`), `saves/<pageId>.save.json` / `permissions.json` / `audit/<pageId>.jsonl` adapters, `host.*` capability executors, `HeadlessRuntime` adapters (Lightpanda CDP + pure-Go QuickJS-NG via `wazero`) | Layer 0 & 1 (`internal/contracts`, `internal/core`, `internal/salience`) |
+| **3 — CLI & Client** | `cmd/baba/`, `internal/cli/`, `src/client/`, `src/kit/`, `src/studio-ui/` | `cmd/baba` + `internal/cli/` (`baba` static Go CLI: `open`, `pages`, `skills`, `close`, `reload`, `<pageId> view/act --gen`, `-e` batch, `permit`, `revoke`, `diagnose`, `daemon`, `service`); `src/client/` browser SDK + `src/kit/` + `src/studio-ui/` | Layer 0 & 1 only (`internal/cli/` never imports `internal/daemon/`) |
+| **4 — Skills, Scripts & Specs** | `skills/`, `scripts/`, `spec/` | Visual interactive skills and headless scripts (`SKILL.md`, `surface.json`, `surface.ts`, optional `ui/`, split `dist/surface.js` + `dist/ui.js`); Go tests, `story()` specs, and black-box `./dist/baba` E2E specs | Skills: zero host runtime imports; depend only on `window.__surface` + optional `babavoss/*` SDK; skill/agent owns `dist/` builds |
 
 ## Core Invariants (Never Violate)
 
 - **Consolidated terminology — "page"**: every interactive skill app and every live/checkpointed session of it is a **page** (`pageId`). `baba` is the CLI and project workbench; `babavoss` is the host/studio.
 - **A session is just a Page (`pageId`)**: no magic agent session IDs. Agents attach to an existing browser tab's `pageId`, open a new page, or open headless — and opening a headless `pageId` in a browser promotes it seamlessly with state intact.
 - **Auto-checkpoint per `pageId`**: every non-quiet `gen++` writes through to `~/.surface/saves/<pageId>.save.json`. Closed pages remain resumable by `pageId`.
-- **Host-owned live reload**: editing skill source triggers debounced rebuild + `dump → reload → load` on live pages.
+- **Decoupled skill builds & conventional live reload**: skills build their own `dist/` (split into Phase 1 `dist/surface.js` + optional Phase 2 `dist/ui.js`); the Go host never compiles skills at runtime, and `internal/watcher` watches `<skillDir>`, `<skillDir>/references/`, and `<skillDir>/dist/` (`skills_changed` on promptware edits; `dump → reload → load` on `dist/` edits).
 - **3-layer scoped configuration (User → Project git-tracked → Local override)**:
   - **User (`~/.surface/`)**: global defaults, user-level `~/` skill page permissions, and user/global audit.
   - **Project (`<project>/.baba/{permissions,settings,audit}.json`)**: git-tracked so team grants (SHA-256 pinned, packed-only — never unpinned `dev` grants) and project preferences travel naturally to clones and worktrees.
   - **Local (`<project>/.baba/{permissions,settings,audit}.local.json`)**: git-ignored per-worktree overrides, `dev`-mode grants, and local revocations (`revoked: true` tombstones).
-- **Human-only permission gate at Baba Studio level**: pages run cross-origin on `<skill>.<pageId>.localhost:<port>` with `frame-ancestors http://localhost:<port>` and zero ambient Node/Bun authority; all `host.*` calls pass through default-deny SHA-256-pinned grants approved only by a person via Baba Studio.
-- **Two-phase boot**: `surface.ts` boots unconditionally and sets `window.__surface = { view, act, dump, load }`; `ui/` mounts only when `!window.__SURFACE_HEADLESS`.
+- **Human-only permission gate at Baba Studio level**: pages run cross-origin on `<skill>.<pageId>.localhost:<port>` with `frame-ancestors http://localhost:<port>` and zero ambient Node/Bun/OS authority; all `host.*` calls pass through default-deny SHA-256-pinned grants approved only by a person via Baba Studio.
+- **Two-phase boot**: `surface.ts` → `dist/surface.js` boots unconditionally and sets `window.__surface = { view, act, dump, load }`; `ui/` → `dist/ui.js` mounts only when `!window.__SURFACE_HEADLESS`.
 - **No repo pollution from runtime state**: runtime saves, daemon state, and audit logs live under `~/.surface/` (or `SURFACE_HOME`); only intentional git-tracked `.baba/*.json` config lives in repositories.
 
 ## Code Conventions
 
-- **Runtime**: Bun >= 1.4 executing TypeScript source directly.
+- **Host & CLI**: Go >= 1.25 (`CGO_ENABLED=0` static binary; pure-Go QuickJS-NG via `wazero` for headless Phase 1).
+- **UI, Kit & Skill Authoring**: Bun >= 1.4 executing TypeScript (`scripts/build-studio.ts`, `scripts/build-skills.ts`, `story()` specs).
 - **TypeScript**:
   - Erasable syntax only (`erasableSyntaxOnly: true` — no `enum`, no `namespace`, no parameter properties).
   - Explicit `.ts` extensions on relative imports; `import type` for type-only imports (`verbatimModuleSyntax: true`).
   - Strict mode (`strict: true`, `noUncheckedIndexedAccess: true`); **no `any`**.
 - **Style**:
-  - No semicolons; double quotes; trailing commas on multiline lists.
-  - Every `.ts` file opens with a concise 1-line comment stating its role.
+  - No semicolons; double quotes; trailing commas on multiline lists in TS; `gofmt` in Go.
+  - Every `.ts` and `.go` file opens with a concise 1-line comment stating its role.
 
 ## Testing & Verification
 
 Run before every commit:
 
 ```bash
-bun run check && bun test
+bun run build:studio && bun run build:skills && bun run build:go
+bun run test:go && bun run check && bun test
 ```
 
 - **Process / E2E specs**: MUST isolate runtime state in a throwaway home and ephemeral port — never touch `~/.surface` or port `7777`:

@@ -19,7 +19,7 @@ Instead of describing visual edits in paragraphs or tossing away static HTML pre
 
 ## Install
 
-Requires [Bun](https://bun.sh) 1.4+ on macOS or Linux. Works with Claude Code, Codex, Antigravity, and any [Agent Skills](https://agentskills.io) harness.
+Runs as a single static `baba` binary on macOS or Linux (no Bun or Node required to run Baba Studio or packed skills; Bun 1.4+ is only needed when authoring JS/TS skills with the default kit). Works with Claude Code, Codex, Antigravity, and any [Agent Skills](https://agentskills.io) harness.
 
 Install user-wide via [skills.sh](https://skills.sh) (omit `-g` for a single project):
 
@@ -27,7 +27,7 @@ Install user-wide via [skills.sh](https://skills.sh) (omit `-g` for a single pro
 npx skills add alanremarc/babavoss -g
 ```
 
-Pick **`babavoss`** (and any optional skills below) from the installer prompt. The first time your agent invokes `babavoss` in a project, it bootstraps the `baba` runtime if needed, opens Baba Studio on that project (`http://localhost:7777/w/<project>/`), and—if the auto-start daemon isn't installed yet—offers a link to Home (`http://localhost:7777/`) where you can install it so future runs are faster and babavoss stays on port `7777`.
+Pick **`babavoss`** (and any optional skills below) from the installer prompt. The first time your agent invokes `babavoss` in a project, it fetches or builds the single static `baba` binary if needed, opens Baba Studio on that project (`http://localhost:7777/w/<project>/`), and—if the auto-start daemon isn't installed yet—offers a link to Home (`http://localhost:7777/`) where you can install it so future runs are faster and babavoss stays on port `7777`.
 
 Optional skills included in the same repo:
 - **`explorer`** — the project's tree, what changed in it, and a journal of what was learned about it that says by itself when it no longer holds.

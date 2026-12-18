@@ -47,7 +47,7 @@ Every skill runs inside a browser/V8 sandbox at `http://<skill>.<session>.localh
 
 ### Phase 1 — Logic (`surface.ts`, unconditional)
 
-Runs in both **headless** (`window.__SURFACE_HEADLESS === true`, Lightpanda or Worker fallback) and **real browser** (`!window.__SURFACE_HEADLESS`).
+Runs in both **headless** (`window.__SURFACE_HEADLESS === true`, Lightpanda or embedded QuickJS-NG via `wazero`) and **real browser** (`!window.__SURFACE_HEADLESS`).
 
 `surface.ts` MUST register `window.__surface` before signaling ready:
 
@@ -69,16 +69,15 @@ export interface SurfaceRuntime {
 
 ### Phase 2 — Optional UI (`ui/`, browser-only)
 
-Mount UI strictly behind the headless guard:
+Compile `surface.ts` → `dist/surface.js` (self-contained Phase 1 bundle with zero UI imports) and `ui/` → `dist/ui.js` + `dist/styles.css` so headless QuickJS VMs load only `dist/surface.js` while real browser tabs load both from `dist/index.html`, guarded by `!window.__SURFACE_HEADLESS`:
 
 ```ts
-if (!window.__SURFACE_HEADLESS) {
-  const { mount } = await import("./ui/index.ts")
-  mount(window.__surface)
+if (typeof window !== "undefined" && !window.__SURFACE_HEADLESS) {
+  mountMyUi()
 }
 ```
 
-Headless runtimes never load, parse, or execute `ui/`.
+Headless runtimes never load, parse, or execute `ui/` or `dist/ui.js`.
 
 ---
 
@@ -102,11 +101,12 @@ Skill VMs have **zero ambient host access** (no Node/Bun APIs, no direct filesys
 | `host.exec` | Spawn allowlisted binary with explicit argv array (never a shell string) |
 | `host.net` | Daemon-proxied `fetch` restricted to allowlisted hosts |
 
-### `dist/` Packing & SHA-256 Pinning
+### `dist/` Builds, SHA-256 Pinning & Conventional Watcher
 
-- Packing builds `surface.ts` (and optional `ui/` + static assets) into an immutable `dist/` directory served at root `/`.
-- The Host Daemon computes a deterministic SHA-256 hash over `dist/` (`bundleSha256`) and matches it against `~/.surface/permissions.json`.
+- The skill/agent owns compiling `dist/` (`dist/surface.js` Phase 1 + optional `dist/ui.js`, `dist/styles.css`, `dist/index.html`) per the project's stack (or `babavoss/ui` default kit). The Go host serves, hashes, watches, and executes `dist/`.
+- The Host Daemon computes a deterministic SHA-256 hash over `dist/` (`bundleSha256`) and matches it against `~/.surface/permissions.json` / `.baba/permissions*.json`.
 - Any change to `dist/` invalidates prior capability grants until re-approved — preventing silent supply-chain or post-grant privilege escalation.
+- Conventional watcher paths: `<skill>/SKILL.md`, `<skill>/surface.json`, `<skill>/references/`, and `<skill>/dist/`.
 - Every syscall (allowed or denied) is appended to `~/.surface/audit/<pageId>.jsonl`.
 
 ---

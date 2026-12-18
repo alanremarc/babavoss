@@ -1,4 +1,4 @@
-// Integration specs for browser client helper SDK (two-phase boot guard, connectSurface, follower bridge)
+// Integration specs for browser client helper SDK against the Go host daemon (two-phase boot guard, connectSurface, follower bridge)
 
 import { afterEach, describe, expect, it } from "bun:test"
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises"
@@ -6,10 +6,10 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { connectSurface, createFollowerBridge, isHeadless, mountWhenInteractive } from "../../src/client/index.ts"
 import { defineSurface } from "../../src/core/index.ts"
-import { packSkill, SurfaceDaemon, WorkerHeadlessRuntime } from "../../src/daemon/index.ts"
+import { startGoDaemon, type GoDaemonHandle } from "../support/go-daemon.ts"
 
 const tempDirs: string[] = []
-const daemons: SurfaceDaemon[] = []
+const daemons: GoDaemonHandle[] = []
 
 async function pollUntil(predicate: () => boolean, timeoutMs = 4_000): Promise<void> {
   const deadline = Date.now() + timeoutMs
@@ -48,13 +48,14 @@ describe("src/client helper SDK", () => {
     expect(mounted).toBe(true)
   })
 
-  it("connects browser leader + follower over daemon WS RPC and syncs live view updates", async () => {
+  it("connects browser leader + follower over Go daemon WS RPC and syncs live view updates", async () => {
     const home = await mkdtemp(join(tmpdir(), "surface-cli-home-"))
     const project = await mkdtemp(join(tmpdir(), "surface-cli-proj-"))
     tempDirs.push(home, project)
 
     const skillDir = join(project, "skills", "counter")
-    await mkdir(skillDir, { recursive: true })
+    const distDir = join(skillDir, "dist")
+    await mkdir(distDir, { recursive: true })
     await writeFile(
       join(skillDir, "surface.json"),
       JSON.stringify({
@@ -67,22 +68,18 @@ describe("src/client helper SDK", () => {
       }),
       "utf8",
     )
+    const surfaceJs = `window.__surface = { view: (r) => ({ route: r, title: "C", facts: { n: 0 }, handles: [] }), act: () => ({ ok: true }), dump: () => ({ n: 0 }), load: () => {} }\n`
+    await writeFile(join(skillDir, "surface.ts"), surfaceJs, "utf8")
+    await writeFile(join(distDir, "surface.js"), surfaceJs, "utf8")
     await writeFile(
-      join(skillDir, "surface.ts"),
-      `window.__surface = { view: (r) => ({ route: r, title: "C", facts: { n: 0 }, handles: [] }), act: () => ({ ok: true }), dump: () => ({ n: 0 }), load: () => {} }\n`,
+      join(distDir, "index.html"),
+      `<!doctype html><html><head><title>counter</title></head><body><div id="app"></div><script type="module" src="/surface.js"></script></body></html>\n`,
       "utf8",
     )
-    await packSkill(skillDir)
 
-    const daemon = new SurfaceDaemon({
-      home,
-      port: 0,
-      defaultProjectDir: project,
-      watchSkills: false,
-      headlessRuntime: new WorkerHeadlessRuntime(),
-    })
+    const daemon = await startGoDaemon({ home, project })
     daemons.push(daemon)
-    const info = await daemon.start()
+    const { info } = daemon
 
     const makeSurface = () =>
       defineSurface<{ n: number }>({
@@ -133,7 +130,7 @@ describe("src/client helper SDK", () => {
     await pollUntil(() => pushedGens.length >= 1)
     expect(follower.getRole()).toBe("follower")
 
-    // Follower dispatches a gesture; daemon routes it to tab1 (leader), saves, and replies
+    // Follower dispatches a gesture; Go daemon routes it to tab1 (leader), saves, and replies
     const actRes = await follower.dispatch("inc")
     expect(actRes.result.ok).toBe(true)
     expect(actRes.gen).toBe(1)

@@ -16,15 +16,15 @@ Baba Studio splits the system across a strict kernel/user-space boundary:
 
 | Plane | Component | Authority | Responsibility |
 | --- | --- | --- | --- |
-| **Kernel** | **Baba Studio Host** (`127.0.0.1:7777`, single resident Bun process) | Full host OS access (brokered via policy) | Multi-route Studio SPA (`/skills`, `/pages/<pageId>`, `/permissions`, `/audit`), `<skill>.<pageId>.localhost` routing with `frame-ancestors` CSP, `SkillWatcher` live code reload (`dump → rebuild → reload → load`), `PageRegistry` (`pageId`), auto-checkpoint `saves/<pageId>.save.json`, human-only capability gate + hash pinning, Host Capability RPC, append-only `audit/<pageId>.jsonl`, CLI net-diff state, `HeadlessRuntime` lifecycle. |
-| **User Space** | **Page VM** (Real Browser Tab/Frame or Headless Lightpanda/Worker) | **Zero ambient authority** (browser sandbox) | Runs a skill's web bundle (`surface.ts` + optional `ui/`). Holds live domain state, computes `view(route)`, validates & executes `act(handle, payload)`, serializes `dump()` / hydrates `load(snapshot)`, calls `host.*` only through granted RPC. |
+| **Kernel** | **Baba Studio Host** (`127.0.0.1:7777`, single static Go binary, `CGO_ENABLED=0`) | Full host OS access (brokered via policy) | Embedded Studio SPA (`//go:embed`, `/skills`, `/pages/<pageId>`, `/permissions`, `/audit`), `<skill>.<pageId>.localhost` routing with `frame-ancestors` CSP, conventional `SkillWatcher` (`SKILL.md`, `references/`, `dist/` live reload `dump → reload → load`), `PageRegistry` (`pageId`), auto-checkpoint `saves/<pageId>.save.json`, human-only capability gate + hash pinning, Host Capability RPC, append-only `audit/<pageId>.jsonl`, CLI net-diff state, `HeadlessRuntime` lifecycle. |
+| **User Space** | **Page VM** (Real Browser Tab/Frame or Headless Lightpanda/QuickJS-NG) | **Zero ambient authority** (browser / WASM sandbox) | Runs a skill's split bundle (`dist/surface.js` + optional `dist/ui.js`). Holds live domain state, computes `view(route)`, validates & executes `act(handle, payload)`, serializes `dump()` / hydrates `load(snapshot)`, calls `host.*` only through granted RPC. |
 
 ### Pluggable `HeadlessRuntime` Port
 
-When a `pageId` runs headless (or when an agent reads a closed checkpointed `pageId`), the daemon runs the Page VM behind a `HeadlessRuntime` port (`src/contracts/`):
+When a `pageId` runs headless (or when an agent reads a closed checkpointed `pageId`), the daemon runs the Page VM behind a `HeadlessRuntime` port (`internal/contracts/`):
 
-1. **Lightpanda CDP adapter (default)**: runs the skill in [Lightpanda](https://lightpanda.io/) (Zig + V8 headless browser) over Chrome DevTools Protocol (`Runtime.evaluate`, page navigation, console/error forwarding). Fast startup, tiny memory footprint, real V8 + DOM semantics.
-2. **Isolated Worker/JS fallback adapter**: runs `surface.ts` inside an isolated Bun `Worker` (with browser globals stubbed and `window.__SURFACE_HEADLESS = true`, zero host/Bun globals exposed to skill code). Enables CI, zero-binary environments, and fast unit/story runs when Lightpanda is absent.
+1. **Lightpanda CDP adapter (optional default when installed)**: runs the skill in [Lightpanda](https://lightpanda.io/) (Zig + V8 headless browser) over Chrome DevTools Protocol (`Runtime.evaluate`, page navigation, console/error forwarding). Fast startup, tiny memory footprint, real V8 + DOM semantics.
+2. **Embedded QuickJS-NG adapter (`fastschema/qjs` via `wazero`, pure Go, `CGO_ENABLED=0`)**: runs Phase 1 `dist/surface.js` inside an isolated WebAssembly JS sandbox (with browser globals stubbed and `window.__SURFACE_HEADLESS = true`, zero host/WASI/OS authority exposed to skill code). Requires zero external binaries and zero Node/Bun runtime.
 
 Both adapters satisfy the identical `HeadlessRuntime` contract and execute the same Phase 1 boot path.
 
@@ -44,7 +44,7 @@ Baba Studio uses RFC 6761 `*.localhost` loopback resolution (native in Chromium,
 
 - **Root-relative everything**: vendor libraries, ES modules, CSS, fonts, WASM binaries, Web Workers, and SPA routers all resolve cleanly at `/` with zero path-rewriting hacks.
 - **True origin boundary**: browser `localStorage`, IndexedDB, caches, and cookies are isolated per `(session, skill)` — one skill cannot read another skill's origin storage or forge another skill's RPC token.
-- **Dev vs. packed parity**: in dev mode the daemon runs on-demand `Bun.build` into memory/cache; in packed mode it serves the immutable `dist/` directory. The URL shape and runtime contract are identical.
+- **Decoupled skill builds**: skills own their own build (`scripts/build-skills.ts` for bundled skills, or any toolchain matching project preferences), compiling split `dist/surface.js` (Phase 1) and optional `dist/ui.js` (Phase 2). The Go host only serves, hashes, watches (`SKILL.md`, `references/`, `dist/`), and executes `dist/`.
 
 ---
 
@@ -69,7 +69,7 @@ A **script-only skill** simply omits `ui/`. It still declares `surface.json`, bo
 
 Every skill entry HTML/JS executes two explicit phases inside the browser engine:
 
-1. **Phase 1 — Logic (unconditional; runs in Lightpanda, Worker fallback, and Real Browser)**:
+1. **Phase 1 — Logic (`dist/surface.js`, unconditional; runs in Lightpanda, QuickJS-NG/`wazero`, and Real Browser)**:
    - Evaluates `surface.ts`.
    - Connects the daemon lease/RPC channel (when launched by the daemon) and awaits initial `load(snapshot)` if a `save.json` checkpoint exists.
    - Registers the required global contract:
@@ -83,9 +83,9 @@ Every skill entry HTML/JS executes two explicit phases inside the browser engine
      ```
    - Signals ready to the Host Daemon.
 
-2. **Phase 2 — Visual UI (browser-only)**:
-   - Guarded strictly by `if (!window.__SURFACE_HEADLESS)`.
-   - Dynamically mounts `ui/` (arbitrary vendor libraries, frameworks, WebGL/Three.js, Canvas, SVG, or vanilla DOM).
+2. **Phase 2 — Visual UI (`dist/ui.js`, browser-only)**:
+   - Guarded strictly by `if (!window.__SURFACE_HEADLESS)` and loaded via `<script type="module" src="/ui.js"></script>` in `dist/index.html` (never imported from Phase 1 `surface.js`).
+   - Mounts `ui/` (arbitrary vendor libraries, frameworks, WebGL/Three.js, Canvas, SVG, or vanilla DOM).
    - Obeys **UI-follows-View**: renders only `facts` from `view()`, enables controls only for offered `handles`, dispatches mutations exclusively through `act()` on explicit user gestures, and holds zero shadow domain state.
 
 ### View & Action Contract
@@ -117,7 +117,7 @@ For any page (`pageId`), the Host Daemon enforces a **Single Active Leader Lease
          ▼                                   ▼
 ┌─────────────────────┐             ┌─────────────────────┐
 │   HEADLESS LEADER   │ ──tab opens─▶│   BROWSER LEADER    │
-│ (Lightpanda/Worker) │  drain+stop │   (Real Browser)    │
+│(Lightpanda/QuickJS) │  drain+stop │   (Real Browser)    │
 └──────────┬──────────┘             └──────────┬──────────┘
            │ idle timeout /                    │ ▲
            │ shutdown                          │ │ 2nd tab: follower
@@ -227,7 +227,7 @@ Grants are **never** stored by skill name alone. Every grant in `~/.surface/perm
 
 ## 7. Agent CLI (`baba`), Net Diffs & Optimistic Concurrency
 
-The agent interacts with Baba Studio strictly through the `baba` CLI (backed by `src/cli/surf.ts` talking to the Host Daemon on `127.0.0.1:7777`).
+The agent interacts with Baba Studio strictly through the `baba` CLI (built from `cmd/baba` + `internal/cli`, talking to the Go Host Daemon on `127.0.0.1:7777`).
 
 ### Pull-Based Per-Route Net Diffs
 
@@ -320,13 +320,29 @@ Skills are verified exclusively through their public contract using the `story()
 ## 11. Repository & Hexagonal Layer Map
 
 ```text
+cmd/
+└── baba/        # Static Go binary entrypoint (CGO_ENABLED=0)
+internal/
+├── contracts/   # Layer 0: Go protocol schemas, error codes, port interfaces
+├── core/        # Layer 1: Pure Go domain logic (lease machine, policy/hash, net-diff, concurrency, diagnostics)
+├── salience/    # Layer 1: Salience GFM 5-level microscope parser, analyzer, promptware workspace scanner
+├── stores/      # Layer 2: ~/.surface & 3-layer .baba/ file adapters, skill discovery, dist/ SHA-256 hasher
+├── capabilities/# Layer 2: Default-deny host.* capability executors & symlink-safe policy enforcement
+├── headless/    # Layer 2: HeadlessRuntime adapters (Lightpanda CDP + QuickJS-NG via wazero)
+├── watcher/     # Layer 2: Conventional fsnotify SkillWatcher (SKILL.md, references/, dist/)
+├── service/     # Layer 2: OS user-service adapters (systemd --user / launchd)
+├── fspicker/    # Layer 2: Git repo/worktree discovery, folder browser, OS picker wrapper
+├── studioembed/ # Layer 2: //go:embed pre-built Studio UI assets & HTML bootstrapper
+├── daemon/      # Layer 2: Host Daemon HTTP/WS/SSE server (127.0.0.1:7777, *.localhost router)
+└── cli/         # Layer 3: Thin `baba` CLI parser, commands, and formatting
 src/
-├── contracts/   # Layer 0: Pure types, protocol schemas, error codes, port interfaces (zero deps)
-├── core/        # Layer 1: Pure domain logic, zero I/O (lease machine, policy/hash, net-diff, concurrency, diagnostics, story core)
-├── daemon/      # Layer 2: Host Daemon server (127.0.0.1:7777), *.localhost router, launcher, bundler, fs/audit/perm adapters, HeadlessRuntime adapters (Lightpanda CDP + Worker fallback)
-├── cli/         # Layer 3: Thin `baba` CLI adapter (args, -e batching, --gen, formatting)
-└── client/      # Layer 3: Optional skill-side browser helper SDK (boot, host.* RPC client, follower bridge)
+├── contracts/   # Layer 0 (TS SDK): Protocol & manifest types for skills & browser client
+├── core/        # Layer 1 (TS SDK): `story()` black-box test harness & salience/surface helpers
+├── client/      # Layer 3 (TS SDK): Browser helper SDK (boot, host.* RPC client, follower bridge)
+├── kit/         # Layer 3 (TS SDK): Opt-in Tailwind v4 + shadcn UI kit (`babavoss/ui`)
+└── studio-ui/   # Layer 3 (UI): React + Tailwind v4 Baba Studio frontend (built into internal/studioembed/assets/)
+scripts/         # Studio embed & split skill dist builders (`build-studio.ts`, `build-skills.ts`)
 skills/          # Layer 4: Bundled skills (`babavoss`, `explorer`, `imagine`, `review`, `verification`)
-spec/            # Layer 4: Fast unit/core specs + black-box story specs + E2E daemon specs
+spec/            # Layer 4: TS SDK, story(), client, and black-box ./dist/baba E2E specs
 .agents/skills/  # Repo-local skill symlinks into `skills/`
 ```

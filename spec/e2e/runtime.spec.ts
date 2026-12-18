@@ -1,19 +1,16 @@
-// End-to-end runtime verification across baba CLI, Baba Studio Host, pageId sessions, headless->browser promotion, live reload, permissions, and audit
+// End-to-end black-box runtime verification across the Go `baba` binary, QuickJS headless sandbox, WS browser promotion, live reload, permissions, and audit
 
 import { afterEach, describe, expect, it } from "bun:test"
-import { cp, mkdtemp, readFile, rm, writeFile } from "node:fs/promises"
+import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
-import { join, resolve } from "node:path"
-import type { AuditEvent, SaveEnvelope } from "../../src/contracts/index.ts"
+import { join } from "node:path"
+import type { ApiPagesResponse, ApiPermissionsResponse, AuditEvent, SaveEnvelope } from "../../src/contracts/index.ts"
 import { connectSurface } from "../../src/client/index.ts"
-import { SurfaceDaemon, WorkerHeadlessRuntime } from "../../src/daemon/index.ts"
 import { createImagineSurface } from "../../skills/imagine/surface.ts"
-
-const REPO_ROOT = resolve(new URL("../..", import.meta.url).pathname)
-const BABA_CLI = join(REPO_ROOT, "src", "cli", "surf.ts")
+import { REPO_ROOT, runGoBaba, startGoDaemon, type GoDaemonHandle } from "../support/go-daemon.ts"
 
 const tempDirs: string[] = []
-const daemons: SurfaceDaemon[] = []
+const daemons: GoDaemonHandle[] = []
 
 async function makeTempDir(prefix: string): Promise<string> {
   const dir = await mkdtemp(join(tmpdir(), prefix))
@@ -22,41 +19,17 @@ async function makeTempDir(prefix: string): Promise<string> {
   return dir
 }
 
-async function pollUntil(predicate: () => boolean | Promise<boolean>, timeoutMs = 5_000): Promise<void> {
+async function pollUntil(predicate: () => boolean | Promise<boolean>, timeoutMs = 6_000): Promise<void> {
   const deadline = Date.now() + timeoutMs
 
   while (Date.now() < deadline) {
     if (await predicate()) {
       return
     }
-    await new Promise((r) => setTimeout(r, 15))
+    await new Promise((r) => setTimeout(r, 20))
   }
 
   throw new Error(`pollUntil timed out after ${timeoutMs}ms`)
-}
-
-async function runBaba(
-  args: readonly string[],
-  env: { home: string; cwd: string },
-): Promise<{ exitCode: number; stdout: string; stderr: string }> {
-  const proc = Bun.spawn([process.execPath, BABA_CLI, ...args], {
-    cwd: env.cwd,
-    env: {
-      ...process.env,
-      SURFACE_HOME: env.home,
-      SURFACE_PORT: "0",
-      SURFACE_HEADLESS: "worker",
-    },
-    stdout: "pipe",
-    stderr: "pipe",
-  })
-  const [exitCode, stdout, stderr] = await Promise.all([
-    proc.exited,
-    new Response(proc.stdout).text(),
-    new Response(proc.stderr).text(),
-  ])
-
-  return { exitCode, stdout, stderr }
 }
 
 afterEach(async () => {
@@ -68,27 +41,21 @@ afterEach(async () => {
   }
 })
 
-describe("Baba Studio E2E runtime", () => {
-  it("runs pageId open -> headless act + auto-checkpoint -> browser promotion + notice -> 409 conflict -> hash-pinned permissions + tamper deny -> close & resume -> audit diagnose", async () => {
+describe("Baba Studio Go binary E2E runtime", () => {
+  it("runs pageId open -> headless QJS act + auto-checkpoint -> browser promotion + notice -> 409 conflict -> hash-pinned permissions + tamper deny -> close & resume -> audit diagnose -> live reload & bootId rotation", async () => {
     const home = await makeTempDir("surface-e2e-home-")
     const project = await makeTempDir("surface-e2e-proj-")
 
     await cp(join(REPO_ROOT, "skills", "imagine"), join(project, "skills", "imagine"), { recursive: true })
     await cp(join(REPO_ROOT, "skills", "review"), join(project, "skills", "review"), { recursive: true })
 
-    const daemon = new SurfaceDaemon({
-      home,
-      port: 0,
-      defaultProjectDir: project,
-      watchSkills: false,
-      headlessRuntime: new WorkerHeadlessRuntime(),
-    })
+    const daemon = await startGoDaemon({ home, project })
     daemons.push(daemon)
-    const info = await daemon.start()
+    const { info } = daemon
     expect(info.port).toBeGreaterThan(0)
 
     // 1. Open headless imagine page -> gets concrete pageId -> act -> auto-checkpoint saves/<pageId>.save.json
-    const openImagine = await runBaba(["open", "imagine", "--headless", "--json", "--project", project], {
+    const openImagine = await runGoBaba(["open", "imagine", "--headless", "--json", "--project", project], {
       home,
       cwd: project,
     })
@@ -98,12 +65,12 @@ describe("Baba Studio E2E runtime", () => {
     expect(imaginePage.runtime).toBe("headless")
     const imaginePageId = imaginePage.pageId
 
-    const coldView = await runBaba([imaginePageId, "/"], { home, cwd: project })
+    const coldView = await runGoBaba([imaginePageId, "/"], { home, cwd: project })
     expect(coldView.exitCode).toBe(0)
     expect(coldView.stdout).toContain(`imagine (${imaginePageId}) / (gen 0)`)
     expect(coldView.stdout).toContain("create_board")
 
-    const act1 = await runBaba(
+    const act1 = await runGoBaba(
       [imaginePageId, "create_board", "source=local", "name=arch", "title=Architecture", "--gen", "0"],
       { home, cwd: project },
     )
@@ -119,14 +86,15 @@ describe("Baba Studio E2E runtime", () => {
     expect((saved1.state as { activeBoardKey: string }).activeBoardKey).toBe("local/arch")
 
     // Verify independent review page works with -e batching + quiet select_review
-    const openReview = await runBaba(["open", "review", "--headless", "--json", "--project", project], {
+    const openReview = await runGoBaba(["open", "review", "--headless", "--json", "--project", project], {
       home,
       cwd: project,
     })
+    expect(openReview.exitCode).toBe(0)
     const reviewPageId = (JSON.parse(openReview.stdout) as { pageId: string }).pageId
     expect(reviewPageId).not.toBe(imaginePageId)
 
-    const reviewBatch = await runBaba(
+    const reviewBatch = await runGoBaba(
       [
         "--gen",
         "0",
@@ -170,7 +138,7 @@ describe("Baba Studio E2E runtime", () => {
     })
 
     // Confirm `baba pages` reports browser runtime and person-opened notice
-    const pagesAfterOpen = await runBaba(["pages"], { home, cwd: project })
+    const pagesAfterOpen = await runGoBaba(["pages"], { home, cwd: project })
     expect(pagesAfterOpen.exitCode).toBe(0)
     expect(pagesAfterOpen.stdout).toContain(`notice: opened by person: imagine (${imaginePageId})`)
     expect(pagesAfterOpen.stdout).toContain(`${imaginePageId}  imagine  [browser]  gen=1`)
@@ -180,8 +148,8 @@ describe("Baba Studio E2E runtime", () => {
     expect(humanEdit.result.ok).toBe(true)
     expect(humanEdit.gen).toBe(2)
 
-    // 3. Stale --gen 1 returns 409 Conflict with net diff
-    const staleAct = await runBaba(
+    // 3. Stale --gen 1 returns exit code 3 (409 Conflict with net diff)
+    const staleAct = await runGoBaba(
       [imaginePageId, "place_near", "title=Stale agent node", "--gen", "1"],
       { home, cwd: project },
     )
@@ -190,7 +158,7 @@ describe("Baba Studio E2E runtime", () => {
     expect(staleAct.stdout).toContain("Human Host Node")
 
     // Agent adapts with current gen 2 -> executes live on browser tab (gen 2 -> 3)
-    const liveAgentAct = await runBaba(
+    const liveAgentAct = await runGoBaba(
       [imaginePageId, "place_near", "id=vm", "title=Agent VM Node", "anchor=host", "side=right", "--gen", "2"],
       { home, cwd: project },
     )
@@ -202,21 +170,22 @@ describe("Baba Studio E2E runtime", () => {
     expect(activeBoardNow.widgets.length).toBe(2)
 
     // 4. Default-deny host.* rejects save_board & surfaces pending permission alert in Baba Studio
-    const deniedSave = await runBaba([imaginePageId, "save_board", "--gen", "3"], { home, cwd: project })
+    const deniedSave = await runGoBaba([imaginePageId, "save_board", "--gen", "3"], { home, cwd: project })
     expect(deniedSave.exitCode).not.toBe(0)
 
-    const permsBefore = await daemon.listPermissions(project)
-    expect(permsBefore.pending.some((p) => p.skill === "imagine" && p.capability === "host.fs.write")).toBe(true)
+    const permsBefore = await daemon.api<ApiPermissionsResponse>(`/__api/permissions?project=${encodeURIComponent(project)}`)
+    expect(permsBefore.status).toBe(200)
+    expect(permsBefore.data.pending.some((p) => p.skill === "imagine" && p.capability === "host.fs.write")).toBe(true)
 
     // Approve grant at Baba Studio level -> clears alert and enables save_board
-    const permitRes = await runBaba(["permit", "imagine", "--project", project], { home, cwd: project })
+    const permitRes = await runGoBaba(["permit", "imagine", "--project", project], { home, cwd: project })
     expect(permitRes.exitCode).toBe(0)
     expect(permitRes.stdout).toContain("permitted imagine (packed, bundleSha256=")
 
-    const permsAfter = await daemon.listPermissions(project)
-    expect(permsAfter.pending.some((p) => p.skill === "imagine")).toBe(false)
+    const permsAfter = await daemon.api<ApiPermissionsResponse>(`/__api/permissions?project=${encodeURIComponent(project)}`)
+    expect(permsAfter.data.pending.some((p) => p.skill === "imagine")).toBe(false)
 
-    const allowedSave = await runBaba([imaginePageId, "save_board", "--gen", "3"], { home, cwd: project })
+    const allowedSave = await runGoBaba([imaginePageId, "save_board", "--gen", "3"], { home, cwd: project })
     expect(allowedSave.exitCode).toBe(0)
     expect(allowedSave.stdout).toContain(`200 OK imagine (${imaginePageId}) (gen 4)`)
     const savedCanvas = await readFile(join(project, ".local", "canvases", "arch.canvas.json"), "utf8")
@@ -228,20 +197,25 @@ describe("Baba Studio E2E runtime", () => {
     const originalDistJs = await readFile(distJsPath, "utf8")
     await writeFile(distJsPath, `${originalDistJs}\n// tampered\n`, "utf8")
 
-    const tamperedSave = await runBaba([imaginePageId, "save_board", "--gen", "4"], { home, cwd: project })
+    const tamperedSave = await runGoBaba([imaginePageId, "save_board", "--gen", "4"], { home, cwd: project })
     expect(tamperedSave.exitCode).not.toBe(0)
 
     // 5. Close browser tab -> auto-checkpoint stays in saves/<pageId>.save.json -> visible in `baba pages --all` and resumable!
     browserTab.close?.()
-    await pollUntil(() => daemon.getPageRuntime(imaginePageId) === "closed")
+    await pollUntil(async () => {
+      const { data } = await daemon.api<ApiPagesResponse>("/__api/pages?all=1&peek=1")
+      const found = data.pages.find((p) => p.pageId === imaginePageId)
 
-    const allPages = await runBaba(["pages", "--all"], { home, cwd: project })
+      return found?.runtime === "closed"
+    })
+
+    const allPages = await runGoBaba(["pages", "--all"], { home, cwd: project })
     expect(allPages.exitCode).toBe(0)
     expect(allPages.stdout).toContain(`notice: closed by person: imagine (${imaginePageId})`)
     expect(allPages.stdout).toContain(`${imaginePageId}  imagine  [closed]  gen=4`)
 
     // Reopen/read closed pageId -> automatically restores checkpoint from saves/<pageId>.save.json
-    const resumedView = await runBaba([imaginePageId, "/", "--full"], { home, cwd: project })
+    const resumedView = await runGoBaba([imaginePageId, "/", "--full"], { home, cwd: project })
     expect(resumedView.exitCode).toBe(0)
     expect(resumedView.stdout).toContain(`imagine (${imaginePageId}) /boards/local/arch (gen 4)`)
     expect(resumedView.stdout).toContain("Agent VM Node")
@@ -260,36 +234,94 @@ describe("Baba Studio E2E runtime", () => {
     expect(kinds.has("syscall")).toBe(true)
     expect(kinds.has("page")).toBe(true)
 
-    const diagRes = await runBaba(["diagnose", imaginePageId], { home, cwd: project })
+    const diagRes = await runGoBaba(["diagnose", imaginePageId], { home, cwd: project })
     expect(diagRes.exitCode).toBe(0)
     expect(diagRes.stdout).toContain("audit events:")
     expect(diagRes.stdout).toContain("capability_denied")
 
-    // 7. Unauthenticated /__api/ping exposes bootId (matching studio bootstrap) while /__api/status stays 401;
-    //    restarting the daemon rotates bootId and still serves saved cross-project pages via save.projectDir
+    // 7. Live reload triggered by editing a watched skill's dist/surface.js preserves state & gen
+    const probeDir = join(project, "skills", "probe")
+    await mkdir(join(probeDir, "dist"), { recursive: true })
+    await writeFile(
+      join(probeDir, "surface.json"),
+      JSON.stringify({
+        schemaVersion: 1,
+        name: "probe",
+        version: "0.1.0",
+        description: "Probe live reload",
+        entry: "./surface.ts",
+        dist: "./dist",
+      }),
+      "utf8",
+    )
+    const makeProbeBundle = (ver: string) => `let count = 0;
+window.__surface = {
+  view: (route) => ({ route, title: "Probe ${ver}", facts: { count, ver: "${ver}" }, handles: [{ name: "bump", description: "Bump" }] }),
+  act: (h) => { if (h !== "bump") return { ok: false, status: 422, reason: "bad" }; count += 1; return { ok: true }; },
+  dump: () => ({ count }),
+  load: (s) => { if (s && typeof s.count === "number") count = s.count; },
+};
+`
+    await writeFile(join(probeDir, "dist", "surface.js"), makeProbeBundle("v1"), "utf8")
+    await writeFile(
+      join(probeDir, "dist", "index.html"),
+      `<!doctype html><html><head><title>probe</title></head><body><script type="module" src="/surface.js"></script></body></html>\n`,
+      "utf8",
+    )
+
+    const openProbe = await runGoBaba(["open", "probe", "--headless", "--json", "--project", project], {
+      home,
+      cwd: project,
+    })
+    expect(openProbe.exitCode).toBe(0)
+    const probePageId = (JSON.parse(openProbe.stdout) as { pageId: string }).pageId
+
+    const bumpProbe = await runGoBaba([probePageId, "bump", "--gen", "0"], { home, cwd: project })
+    if (bumpProbe.exitCode !== 0) {
+      throw new Error(`bumpProbe failed (${bumpProbe.exitCode}): stdout=${bumpProbe.stdout} stderr=${bumpProbe.stderr}`)
+    }
+
+    await writeFile(join(probeDir, "dist", "surface.js"), makeProbeBundle("v2"), "utf8")
+    await pollUntil(async () => {
+      const checkView = await runGoBaba([probePageId, "/", "--full", "--json"], { home, cwd: project })
+      if (checkView.exitCode !== 0) {
+        return false
+      }
+      const parsed = JSON.parse(checkView.stdout) as { result?: { view?: { facts?: { ver?: string; count?: number } } } }
+
+      return parsed.result?.view?.facts?.ver === "v2" && parsed.result?.view?.facts?.count === 1
+    }, 8_000)
+
+    // 8. Unauthenticated /__api/ping exposes bootId (matching Studio bootstrap + embedded SPA assets) while /__api/status stays 401;
+    //    restarting the Go daemon rotates bootId and still serves saved cross-project pages via save.projectDir
     const ping1 = await fetch(`http://127.0.0.1:${info.port}/__api/ping`)
     expect(ping1.status).toBe(200)
     const ping1Body = (await ping1.json()) as { ok: boolean; bootId: string; version: string }
     expect(ping1Body.ok).toBe(true)
-    expect(ping1Body.bootId).toBe(daemon.bootId)
+    expect(ping1Body.bootId).toBeTruthy()
 
     const studioHtml = await (await fetch(`http://127.0.0.1:${info.port}/`)).text()
-    expect(studioHtml).toContain(`"bootId":"${daemon.bootId}"`)
+    expect(studioHtml).toContain(`"bootId":"${ping1Body.bootId}"`)
+    expect(studioHtml).toContain("__BABASTUDIO__")
+
+    const [studioJs, studioCss] = await Promise.all([
+      fetch(`http://127.0.0.1:${info.port}/__studio/main.js`),
+      fetch(`http://127.0.0.1:${info.port}/__studio/styles.css`),
+    ])
+    expect(studioJs.status).toBe(200)
+    expect((await studioJs.text()).length).toBeGreaterThan(1000)
+    expect(studioCss.status).toBe(200)
+    expect(await studioCss.text()).toContain("--theme-hue")
 
     const unauthStatus = await fetch(`http://127.0.0.1:${info.port}/__api/status`)
     expect(unauthStatus.status).toBe(401)
 
     await daemon.stop()
-    const restarted = new SurfaceDaemon({
-      home,
-      port: 0,
-      defaultProjectDir: tmpdir(),
-      watchSkills: false,
-      headlessRuntime: new WorkerHeadlessRuntime(),
-    })
+    daemons.pop()
+
+    const restarted = await startGoDaemon({ home, project: tmpdir() })
     daemons.push(restarted)
-    const info2 = await restarted.start()
-    const ping2Body = (await (await fetch(`http://127.0.0.1:${info2.port}/__api/ping`)).json()) as {
+    const ping2Body = (await (await fetch(`http://127.0.0.1:${restarted.info.port}/__api/ping`)).json()) as {
       ok: boolean
       bootId: string
     }
@@ -297,60 +329,22 @@ describe("Baba Studio E2E runtime", () => {
     expect(ping2Body.bootId).not.toBe(ping1Body.bootId)
 
     // Saved page resolves its skill from save.projectDir even when daemon's defaultProjectDir is unrelated
-    const recoveredPage = await fetch(`http://127.0.0.1:${info2.port}/`, {
-      headers: { host: `imagine.${imaginePageId}.localhost:${info2.port}` },
+    const recoveredPage = await fetch(`http://127.0.0.1:${restarted.info.port}/`, {
+      headers: { host: `imagine.${imaginePageId}.localhost:${restarted.info.port}` },
     })
     expect(recoveredPage.status).toBe(200)
     expect(await recoveredPage.text()).toContain(`"pageId":"${imaginePageId}"`)
-  })
+  }, 30_000)
 
   it("opens Baba Studio on the current project via `baba open` and reports Home install link when daemon is temporary", async () => {
     const home = await makeTempDir("surface-e2e-open-home-")
     const project = await makeTempDir("surface-e2e-open-proj-")
-    let installed = false
 
-    const daemon = new SurfaceDaemon({
-      home,
-      port: 0,
-      defaultProjectDir: project,
-      watchSkills: false,
-      runMode: "ephemeral",
-      serviceManager: {
-        async inspect() {
-          return {
-            supported: true,
-            platform: "linux",
-            manager: "systemd",
-            installed,
-            active: installed,
-            unitFile: "/tmp/babastudio.service",
-            installCommand: "baba service install",
-            removeCommand: "baba service remove",
-          }
-        },
-        async install() {
-          installed = true
-
-          return {
-            unitFile: "/tmp/babastudio.service",
-            service: await this.inspect(),
-          }
-        },
-        async remove() {
-          installed = false
-
-          return {
-            unitFile: "/tmp/babastudio.service",
-            service: await this.inspect(),
-          }
-        },
-      },
-      headlessRuntime: new WorkerHeadlessRuntime(),
-    })
+    const daemon = await startGoDaemon({ home, project })
     daemons.push(daemon)
-    const info = await daemon.start()
+    const { info } = daemon
 
-    const jsonRes = await runBaba(["open", "--json", "--project", project], { home, cwd: project })
+    const jsonRes = await runGoBaba(["open", "--json", "--project", project], { home, cwd: project })
     expect(jsonRes.exitCode).toBe(0)
     const payload = JSON.parse(jsonRes.stdout) as {
       project: { slug: string; path: string }
@@ -365,16 +359,25 @@ describe("Baba Studio E2E runtime", () => {
     expect(payload.mode).toBe("ephemeral")
     expect(payload.daemonInstalled).toBe(false)
 
-    const textRes = await runBaba(["open", "--project", project], { home, cwd: project })
+    const textRes = await runGoBaba(["open", "--project", project], { home, cwd: project })
     expect(textRes.exitCode).toBe(0)
     expect(textRes.stdout).toContain(`studio:  ${payload.studioUrl}`)
     expect(textRes.stdout).toContain("daemon:  temporary")
     expect(textRes.stdout).toContain(`home:    ${payload.homeUrl}`)
 
-    installed = true
-    const installedRes = await runBaba(["open", "--project", project], { home, cwd: project })
+    await daemon.stop()
+    daemons.pop()
+
+    const serviceDaemon = await startGoDaemon({
+      home,
+      project,
+      extraEnv: { BABAVOSS_HOST_MODE: "service" },
+    })
+    daemons.push(serviceDaemon)
+
+    const installedRes = await runGoBaba(["open", "--project", project], { home, cwd: project })
     expect(installedRes.exitCode).toBe(0)
-    expect(installedRes.stdout).toContain("daemon:  installed (systemd)")
+    expect(installedRes.stdout).toContain("daemon:  installed")
     expect(installedRes.stdout).not.toContain("home:    ")
-  })
+  }, 20_000)
 })
