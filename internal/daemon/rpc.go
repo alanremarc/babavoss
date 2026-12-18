@@ -18,7 +18,7 @@ import (
 )
 
 const (
-	wsReadLimitBytes = 32 << 20 // 32 MiB
+	wsReadLimitBytes  = 32 << 20 // 32 MiB
 	defaultRPCTimeout = 10 * time.Second
 )
 
@@ -182,6 +182,7 @@ func (d *Daemon) callClientRaw(
 		client.pendingMu.Lock()
 		delete(client.pending, id)
 		client.pendingMu.Unlock()
+		d.logf("RPC timeout calling client %s", client.clientID)
 		return nil, fmt.Errorf("RPC timeout calling client %s", client.clientID)
 	}
 }
@@ -233,6 +234,7 @@ func (d *Daemon) handleWS(w http.ResponseWriter, r *http.Request, parsedHost cor
 		InsecureSkipVerify: true,
 	})
 	if err != nil {
+		d.logf("websocket accept error (%s): %v", r.URL.Path, err)
 		return
 	}
 	conn.SetReadLimit(wsReadLimitBytes)
@@ -720,6 +722,7 @@ func (d *Daemon) handlePersonAct(client *connectedClient, data wsSocketData, msg
 		}
 	})
 	if err != nil {
+		d.logf("person_act error on %s (%s): %v", slot.pageID, msg.Handle, err)
 		client.send(contracts.RpcDaemonToClient{
 			Type: "error",
 			Error: &contracts.SurfaceErrorShape{
@@ -847,6 +850,7 @@ func (d *Daemon) handlePersonView(client *connectedClient, data wsSocketData, ms
 		}
 	})
 	if err != nil {
+		d.logf("person_view error on %s: %v", slot.pageID, err)
 		return
 	}
 	normalizeViewSnapshot(&view)

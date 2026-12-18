@@ -54,23 +54,8 @@ func readSafeDoc(realRoot, absFile, relLabel string) (*PromptDoc, bool) {
 	}, true
 }
 
-// ReadSkillPromptDocs reads SKILL.md and any references/*.md safely inside skillDir.
-func ReadSkillPromptDocs(skillDir string) []PromptDoc {
-	realRoot, err := filepath.EvalSymlinks(skillDir)
-	if err != nil {
-		return []PromptDoc{}
-	}
-	realRoot = filepath.Clean(realRoot)
-	info, err := os.Stat(realRoot)
-	if err != nil || !info.IsDir() {
-		return []PromptDoc{}
-	}
-
+func readReferencePromptDocs(realRoot string) []PromptDoc {
 	docs := []PromptDoc{}
-	if rootDoc, ok := readSafeDoc(realRoot, filepath.Join(realRoot, "SKILL.md"), "SKILL.md"); ok {
-		docs = append(docs, *rootDoc)
-	}
-
 	refsDir := filepath.Join(realRoot, "references")
 	if entries, err := os.ReadDir(refsDir); err == nil {
 		mdEntries := make([]os.DirEntry, 0, len(entries))
@@ -89,7 +74,34 @@ func ReadSkillPromptDocs(skillDir string) []PromptDoc {
 			}
 		}
 	}
+	return docs
+}
 
+func resolveSkillDirRoot(skillDir string) (string, bool) {
+	realRoot, err := filepath.EvalSymlinks(skillDir)
+	if err != nil {
+		return "", false
+	}
+	realRoot = filepath.Clean(realRoot)
+	info, err := os.Stat(realRoot)
+	if err != nil || !info.IsDir() {
+		return "", false
+	}
+	return realRoot, true
+}
+
+// ReadSkillPromptDocs reads SKILL.md and any references/*.md safely inside skillDir.
+func ReadSkillPromptDocs(skillDir string) []PromptDoc {
+	realRoot, ok := resolveSkillDirRoot(skillDir)
+	if !ok {
+		return []PromptDoc{}
+	}
+
+	docs := []PromptDoc{}
+	if rootDoc, ok := readSafeDoc(realRoot, filepath.Join(realRoot, "SKILL.md"), "SKILL.md"); ok {
+		docs = append(docs, *rootDoc)
+	}
+	docs = append(docs, readReferencePromptDocs(realRoot)...)
 	return docs
 }
 
@@ -151,6 +163,7 @@ func ScanPromptwareSkills(projectDir, extraHomeDir string, scope PromptwareScope
 	}
 
 	found := make(map[string]AnalyzedSkill)
+	seenCanonicalDirs := make(map[string]struct{})
 
 	for _, root := range roots {
 		entries, err := os.ReadDir(root.dir)
@@ -166,7 +179,22 @@ func ScanPromptwareSkills(projectDir, extraHomeDir string, scope PromptwareScope
 				continue
 			}
 			candidateDir := filepath.Join(root.dir, entry.Name())
-			docs := ReadSkillPromptDocs(candidateDir)
+			realRoot, ok := resolveSkillDirRoot(candidateDir)
+			if !ok {
+				continue
+			}
+			if _, seen := seenCanonicalDirs[realRoot]; seen {
+				continue
+			}
+			seenCanonicalDirs[realRoot] = struct{}{}
+
+			rootDoc, hasRootDoc := readSafeDoc(realRoot, filepath.Join(realRoot, "SKILL.md"), "SKILL.md")
+			var docs []PromptDoc
+			if hasRootDoc {
+				docs = []PromptDoc{*rootDoc}
+			} else {
+				docs = readReferencePromptDocs(realRoot)
+			}
 			if len(docs) == 0 {
 				continue
 			}
@@ -186,6 +214,9 @@ func ScanPromptwareSkills(projectDir, extraHomeDir string, scope PromptwareScope
 			}
 			if _, exists := found[slug]; exists {
 				continue
+			}
+			if hasRootDoc {
+				docs = append(docs, readReferencePromptDocs(realRoot)...)
 			}
 
 			title := firstHeading(rootText)

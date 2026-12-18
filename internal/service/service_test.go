@@ -304,6 +304,7 @@ func TestOsHostServiceManagerDarwinAndErrors(t *testing.T) {
 		Executable:  "/usr/local/bin/babavoss",
 		SurfaceHome: surfaceHome,
 		Port:        0,
+		Env:         map[string]string{},
 	})
 	if _, err := ephemeralMgr.Install(); err == nil || !strings.Contains(err.Error(), "ephemeral port") {
 		t.Fatalf("expected ephemeral port error, got %v", err)
@@ -316,6 +317,7 @@ func TestOsHostServiceManagerDarwinAndErrors(t *testing.T) {
 		Executable:  "babavoss.exe",
 		SurfaceHome: surfaceHome,
 		Port:        7777,
+		Env:         map[string]string{},
 	})
 	st := winMgr.Inspect()
 	if st.Supported || st.Platform != "unsupported" || st.Manager != ManagerNone {
@@ -338,11 +340,36 @@ func TestOsHostServiceManagerDarwinAndErrors(t *testing.T) {
 		Executable:  "/usr/local/bin/babavoss",
 		SurfaceHome: surfaceHome,
 		Port:        7777,
+		Env:         map[string]string{},
 		Run: func(argv []string) CommandResult {
 			return CommandResult{Status: 1, Stderr: "Failed to connect to bus\n"}
 		},
 	})
 	if _, err := failMgr.Install(); err == nil || !strings.Contains(err.Error(), "Failed to connect to bus") {
 		t.Fatalf("expected command stderr error, got %v", err)
+	}
+}
+
+func TestBuildServiceUnitExplicitHomeIgnoresHostXDGConfigHome(t *testing.T) {
+	badDir := filepath.Join(t.TempDir(), "should-not-use")
+	fakeHome := t.TempDir()
+	t.Setenv("XDG_CONFIG_HOME", badDir)
+
+	spec := BuildServiceUnit(Options{
+		Platform:    "linux",
+		Home:        fakeHome,
+		Executable:  "/usr/local/bin/babavoss",
+		SurfaceHome: filepath.Join(fakeHome, ".surface"),
+		Port:        7777,
+	})
+	if spec == nil {
+		t.Fatal("expected non-nil Linux unit spec")
+	}
+	expected := filepath.Join(fakeHome, ".config", "systemd", "user", ServiceUnitName)
+	if spec.File != expected {
+		t.Fatalf("expected unit file %q, got %q (leaked host XDG_CONFIG_HOME %q)", expected, spec.File, badDir)
+	}
+	if strings.HasPrefix(spec.File, badDir) {
+		t.Fatalf("unit file unexpectedly used host XDG_CONFIG_HOME: %q", spec.File)
 	}
 }

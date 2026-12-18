@@ -44,11 +44,11 @@ type ReadAuditOptions struct {
 // SettingsUpdateRequest extends StudioSettingsPatch with layer, project, and reset controls.
 type SettingsUpdateRequest struct {
 	contracts.StudioSettingsPatch
-	Layer      contracts.ConfigLayer       `json:"layer,omitempty"`
-	Project    string                      `json:"project,omitempty"`
-	ProjectDir string                      `json:"projectDir,omitempty"`
+	Layer      contracts.ConfigLayer         `json:"layer,omitempty"`
+	Project    string                        `json:"project,omitempty"`
+	ProjectDir string                        `json:"projectDir,omitempty"`
 	ResetKeys  *[]contracts.StudioSettingKey `json:"resetKeys,omitempty"`
-	Layered    bool                        `json:"layered,omitempty"`
+	Layered    bool                          `json:"layered,omitempty"`
 }
 
 // --- Permission Alerts & Audit ---
@@ -105,12 +105,22 @@ func (d *Daemon) appendAudit(ctx context.Context, event contracts.AuditEvent) er
 	}
 
 	scope := event.Scope
-	if scope == "" && projectDir != "" {
-		if skill, err := d.registry.Find(ctx, projectDir, event.Skill); err == nil && skill != nil {
-			if skill.Source == contracts.SkillSourceGlobal {
+	if scope == "" {
+		if slot := d.getSlot(event.PageID); slot != nil {
+			switch slot.getSkillSource() {
+			case contracts.SkillSourceGlobal:
 				scope = "user"
-			} else {
+			case contracts.SkillSourceProject:
 				scope = "project"
+			}
+		}
+		if scope == "" && projectDir != "" {
+			if skill, err := d.registry.Find(ctx, projectDir, event.Skill); err == nil && skill != nil {
+				if skill.Source == contracts.SkillSourceGlobal {
+					scope = "user"
+				} else {
+					scope = "project"
+				}
 			}
 		}
 	}
@@ -153,6 +163,7 @@ func (d *Daemon) handleWatchedDistChange(skillName string) {
 	if d.isStopped() {
 		return
 	}
+	d.invalidateSkillRegistryCache()
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
 
@@ -163,7 +174,9 @@ func (d *Daemon) handleWatchedDistChange(skillName string) {
 	}
 
 	for _, page := range active {
-		_, _ = d.ReloadPage(ctx, contracts.ApiReloadPageRequest{PageID: page.PageID})
+		if _, reloadErr := d.ReloadPage(ctx, contracts.ApiReloadPageRequest{PageID: page.PageID}); reloadErr != nil {
+			d.logf("live reload %s (%s) failed: %v", page.PageID, skillName, reloadErr)
+		}
 	}
 }
 
@@ -261,6 +274,7 @@ func (d *Daemon) ensureLeaderLocked(ctx context.Context, slot *pageRuntimeSlot, 
 	})
 	if err != nil {
 		removeWaiter()
+		d.logf("headless launch failed for %s (%s): %v", skill.Name, slot.pageID, err)
 		return nil, err
 	}
 
@@ -278,7 +292,9 @@ func (d *Daemon) ensureLeaderLocked(ctx context.Context, slot *pageRuntimeSlot, 
 		return nil, ctx.Err()
 	case <-timer.C:
 		removeWaiter()
-		return nil, fmt.Errorf("Timed out waiting for headless VM for %s (%s) to connect", skill.Name, slot.pageID)
+		waitErr := fmt.Errorf("Timed out waiting for headless VM for %s (%s) to connect", skill.Name, slot.pageID)
+		d.logf("%v", waitErr)
+		return nil, waitErr
 	}
 
 	leader := d.getLeaderClient(slot)
@@ -305,6 +321,36 @@ func (d *Daemon) ensureLeaderLocked(ctx context.Context, slot *pageRuntimeSlot, 
 	return leader, nil
 }
 
+func (d *Daemon) ensureLeaderForOp(ctx context.Context, slot *pageRuntimeSlot, skill *contracts.DiscoveredSkill) (*connectedClient, error) {
+	if existing := d.getLeaderClient(slot); existing != nil {
+		if err := existing.waitReady(ctx); err != nil {
+			return nil, err
+		}
+		return existing, nil
+	}
+	if skill == nil {
+		resolved, err := d.resolveSkillForRuntime(ctx, slot.getProjectDir(), slot.skill)
+		if err != nil {
+			return nil, err
+		}
+		if resolved == nil {
+			return nil, fmt.Errorf(`Skill "%s" for page "%s" not found`, slot.skill, slot.pageID)
+		}
+		slot.setSkillSource(resolved.Source)
+		skill = resolved
+	}
+	return d.ensureLeaderLocked(ctx, slot, *skill)
+}
+
+func (d *Daemon) resolveSlotForExistingOrSaved(ctx context.Context, pageID string) (*pageRuntimeSlot, *contracts.DiscoveredSkill, error) {
+	if existing := d.getSlot(pageID); existing != nil {
+		if d.getLeaderClient(existing) != nil {
+			return existing, nil, nil
+		}
+	}
+	return d.resolvePageSlot(ctx, pageID)
+}
+
 func (d *Daemon) resolvePageSlot(ctx context.Context, pageID string) (*pageRuntimeSlot, *contracts.DiscoveredSkill, error) {
 	if existing := d.getSlot(pageID); existing != nil {
 		skill, err := d.resolveSkillForRuntime(ctx, existing.getProjectDir(), existing.skill)
@@ -314,6 +360,7 @@ func (d *Daemon) resolvePageSlot(ctx context.Context, pageID string) (*pageRunti
 		if skill == nil {
 			return nil, nil, fmt.Errorf(`Skill "%s" for page "%s" not found`, existing.skill, pageID)
 		}
+		existing.setSkillSource(skill.Source)
 		return existing, skill, nil
 	}
 
@@ -338,12 +385,45 @@ func (d *Daemon) resolvePageSlot(ctx context.Context, pageID string) (*pageRunti
 	}
 
 	slot := d.getOrCreateSlot(pageID, saved.Skill, projDir)
+	slot.setSkillSource(skill.Source)
 	d.pages.SetGen(pageID, saved.Gen)
 	slot.mu.Lock()
 	slot.loadedFromDisk = true
 	slot.mu.Unlock()
 
 	return slot, skill, nil
+}
+
+func (d *Daemon) stopSlotRuntimes(ctx context.Context, slot *pageRuntimeSlot, closeReason string) {
+	slot.mu.Lock()
+	toStop := slot.headlessInstance
+	slot.headlessInstance = nil
+	clients := make([]*connectedClient, 0, len(slot.clients))
+	for _, c := range slot.clients {
+		clients = append(clients, c)
+	}
+	slot.clients = make(map[string]*connectedClient)
+	slot.mu.Unlock()
+
+	if toStop != nil {
+		stopCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
+		_ = toStop.Stop(stopCtx)
+		cancel()
+	}
+	for _, c := range clients {
+		c.close(websocket.StatusNormalClosure, closeReason)
+	}
+	if d.capabilities != nil {
+		_ = d.capabilities.CloseWatches(ctx, slot.pageID)
+	}
+}
+
+func (d *Daemon) acquireSlotForTeardown(ctx context.Context, slot *pageRuntimeSlot, closeReason string) error {
+	if slot.acquireWithTimeout(500 * time.Millisecond) {
+		return nil
+	}
+	d.stopSlotRuntimes(ctx, slot, closeReason)
+	return slot.acquire(ctx)
 }
 
 // --- Public Page & Control Operations ---
@@ -381,6 +461,7 @@ func (d *Daemon) OpenPage(ctx context.Context, req contracts.ApiOpenPageRequest)
 	}
 	resumed := saved != nil
 	slot := d.getOrCreateSlot(pageID, skill.Name, projectDir)
+	slot.setSkillSource(skill.Source)
 
 	if saved != nil {
 		d.pages.SetGen(pageID, saved.Gen)
@@ -439,7 +520,7 @@ func (d *Daemon) ClosePage(ctx context.Context, req contracts.ApiClosePageReques
 		}, nil
 	}
 
-	if err := slot.acquire(ctx); err != nil {
+	if err := d.acquireSlotForTeardown(ctx, slot, "page closed"); err != nil {
 		return contracts.ApiClosePageResponse{}, err
 	}
 	defer slot.release()
@@ -457,27 +538,7 @@ func (d *Daemon) ClosePage(ctx context.Context, req contracts.ApiClosePageReques
 		}
 	}
 
-	slot.mu.Lock()
-	toStop := slot.headlessInstance
-	slot.headlessInstance = nil
-	clients := make([]*connectedClient, 0, len(slot.clients))
-	for _, c := range slot.clients {
-		clients = append(clients, c)
-	}
-	slot.clients = make(map[string]*connectedClient)
-	slot.mu.Unlock()
-
-	if toStop != nil {
-		stopCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
-		_ = toStop.Stop(stopCtx)
-		cancel()
-	}
-	for _, c := range clients {
-		c.close(websocket.StatusNormalClosure, "page closed")
-	}
-	if d.capabilities != nil {
-		_ = d.capabilities.CloseWatches(ctx, req.PageID)
-	}
+	d.stopSlotRuntimes(ctx, slot, "page closed")
 
 	closed := d.pages.ClosePage(req.PageID, contracts.PageTransitionClose)
 	if closed.Effect != nil {
@@ -520,31 +581,11 @@ func (d *Daemon) DeletePage(ctx context.Context, pageID string) (DeletePageRespo
 	hadSlot := slot != nil
 
 	if slot != nil {
-		if err := slot.acquire(ctx); err != nil {
+		if err := d.acquireSlotForTeardown(ctx, slot, "page deleted"); err != nil {
 			return DeletePageResponse{}, err
 		}
 
-		slot.mu.Lock()
-		toStop := slot.headlessInstance
-		slot.headlessInstance = nil
-		clients := make([]*connectedClient, 0, len(slot.clients))
-		for _, c := range slot.clients {
-			clients = append(clients, c)
-		}
-		slot.clients = make(map[string]*connectedClient)
-		slot.mu.Unlock()
-
-		if toStop != nil {
-			stopCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
-			_ = toStop.Stop(stopCtx)
-			cancel()
-		}
-		for _, c := range clients {
-			c.close(websocket.StatusNormalClosure, "page deleted")
-		}
-		if d.capabilities != nil {
-			_ = d.capabilities.CloseWatches(ctx, pageID)
-		}
+		d.stopSlotRuntimes(ctx, slot, "page deleted")
 
 		slot.release()
 
@@ -575,6 +616,7 @@ func (d *Daemon) ReloadPage(ctx context.Context, req contracts.ApiReloadPageRequ
 	if ctx == nil {
 		ctx = context.Background()
 	}
+	d.invalidateSkillRegistryCache()
 
 	slot, _, err := d.resolvePageSlot(ctx, req.PageID)
 	if err != nil {
@@ -684,7 +726,7 @@ func (d *Daemon) PerformView(ctx context.Context, req contracts.ApiViewRequest) 
 		ctx = context.Background()
 	}
 
-	slot, skill, err := d.resolvePageSlot(ctx, req.PageID)
+	slot, skill, err := d.resolveSlotForExistingOrSaved(ctx, req.PageID)
 	if err != nil {
 		return contracts.ApiViewResponse{}, err
 	}
@@ -695,7 +737,7 @@ func (d *Daemon) PerformView(ctx context.Context, req contracts.ApiViewRequest) 
 	defer slot.release()
 
 	start := time.Now()
-	leader, err := d.ensureLeaderLocked(ctx, slot, *skill)
+	leader, err := d.ensureLeaderForOp(ctx, slot, skill)
 	if err != nil {
 		return contracts.ApiViewResponse{}, err
 	}
@@ -756,7 +798,7 @@ func (d *Daemon) PerformAct(ctx context.Context, req contracts.ApiActRequest) (c
 		ctx = context.Background()
 	}
 
-	slot, skill, err := d.resolvePageSlot(ctx, req.PageID)
+	slot, skill, err := d.resolveSlotForExistingOrSaved(ctx, req.PageID)
 	if err != nil {
 		return contracts.ApiActResponse{}, err
 	}
@@ -767,7 +809,7 @@ func (d *Daemon) PerformAct(ctx context.Context, req contracts.ApiActRequest) (c
 	defer slot.release()
 
 	start := time.Now()
-	leader, err := d.ensureLeaderLocked(ctx, slot, *skill)
+	leader, err := d.ensureLeaderForOp(ctx, slot, skill)
 	if err != nil {
 		return contracts.ApiActResponse{}, err
 	}
@@ -1237,6 +1279,7 @@ func (d *Daemon) PermitSkill(ctx context.Context, req contracts.ApiPermitRequest
 	if ctx == nil {
 		ctx = context.Background()
 	}
+	d.invalidateSkillRegistryCache()
 
 	resolvedDir := d.resolveProjectDirFromParams(ctx, req.Project, req.ProjectDir)
 	if resolvedDir == "" {
@@ -1907,9 +1950,30 @@ func (d *Daemon) GetStatus(ctx context.Context) (contracts.ApiStatusResponse, er
 	if ctx == nil {
 		ctx = context.Background()
 	}
-	svcStatus, err := d.getServiceManager().Inspect(ctx)
-	if err != nil {
-		return contracts.ApiStatusResponse{}, err
+	var svcStatus contracts.ServiceStatus
+	if d.customServiceManager == nil {
+		d.serviceCacheMu.Lock()
+		if !d.cachedServiceAt.IsZero() && time.Since(d.cachedServiceAt) < 5*time.Second {
+			svcStatus = d.cachedService
+			d.serviceCacheMu.Unlock()
+		} else {
+			d.serviceCacheMu.Unlock()
+			inspected, err := d.getServiceManager().Inspect(ctx)
+			if err != nil {
+				return contracts.ApiStatusResponse{}, err
+			}
+			svcStatus = inspected
+			d.serviceCacheMu.Lock()
+			d.cachedService = inspected
+			d.cachedServiceAt = time.Now()
+			d.serviceCacheMu.Unlock()
+		}
+	} else {
+		var err error
+		svcStatus, err = d.getServiceManager().Inspect(ctx)
+		if err != nil {
+			return contracts.ApiStatusResponse{}, err
+		}
 	}
 
 	d.stateMu.RLock()

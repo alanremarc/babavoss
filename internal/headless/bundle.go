@@ -100,6 +100,10 @@ func resolveEntryCode(spec contracts.HeadlessLaunchSpec) (string, error) {
 		}
 	}
 	if spec.Skill.EntryPath != "" {
+		ext := strings.ToLower(filepath.Ext(spec.Skill.EntryPath))
+		if ext == ".ts" || ext == ".tsx" {
+			return "", fmt.Errorf(`skill %q has not built dist/surface.js yet (found TypeScript entry %q); build dist/ with your skill toolchain first`, spec.Skill.Name, spec.Skill.EntryPath)
+		}
 		raw, err := os.ReadFile(spec.Skill.EntryPath)
 		if err != nil {
 			return "", fmt.Errorf("read entry bundle %q: %w", spec.Skill.EntryPath, err)

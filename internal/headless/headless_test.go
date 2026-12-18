@@ -971,8 +971,8 @@ type stubRuntime struct {
 	launched  int
 }
 
-func (s *stubRuntime) Name() string                      { return s.name }
-func (s *stubRuntime) IsAvailable(context.Context) bool  { return s.available }
+func (s *stubRuntime) Name() string                     { return s.name }
+func (s *stubRuntime) IsAvailable(context.Context) bool { return s.available }
 func (s *stubRuntime) Launch(_ context.Context, _ contracts.HeadlessLaunchSpec) (contracts.HeadlessInstance, error) {
 	s.launched++
 	if s.launchErr != nil {
@@ -986,9 +986,9 @@ type stubInstance struct {
 	backend string
 }
 
-func (s *stubInstance) ID() string                  { return s.id }
-func (s *stubInstance) Backend() string             { return s.backend }
-func (s *stubInstance) Stop(context.Context) error  { return nil }
+func (s *stubInstance) ID() string                 { return s.id }
+func (s *stubInstance) Backend() string            { return s.backend }
+func (s *stubInstance) Stop(context.Context) error { return nil }
 
 func TestCompositeRuntime_SelectionAndFallback(t *testing.T) {
 	t.Setenv("SURFACE_HEADLESS", "")
@@ -1047,5 +1047,184 @@ func TestCompositeRuntime_SelectionAndFallback(t *testing.T) {
 	inst4, err := comp4.Launch(context.Background(), contracts.HeadlessLaunchSpec{})
 	if err != nil || inst4.Backend() != "qjs" || lpForced.launched != 0 {
 		t.Fatalf("expected forced qjs without launching primary, got err=%v backend=%q lp=%d", err, inst4.Backend(), lpForced.launched)
+	}
+}
+
+func TestQjsInfiniteLoopAbort(t *testing.T) {
+	dir := t.TempDir()
+	distDir := filepath.Join(dir, "dist")
+	if err := os.MkdirAll(distDir, 0o755); err != nil {
+		t.Fatalf("mkdir dist: %v", err)
+	}
+	bundle := `
+window.__surface = {
+  view() { return { title: "Loop", facts: {}, handles: [{ name: "spin", description: "spin" }] }; },
+  act(h) { if (h === "spin") { while (true) {} } return { ok: true }; },
+  dump() { return {}; },
+  load() {}
+};
+`
+	if err := os.WriteFile(filepath.Join(distDir, "surface.js"), []byte(bundle), 0o644); err != nil {
+		t.Fatalf("write surface.js: %v", err)
+	}
+
+	rt := NewQjsRuntime(WithExecTimeout(350 * time.Millisecond))
+	srv := newMockRPCServer(t)
+	inst, err := rt.Launch(context.Background(), contracts.HeadlessLaunchSpec{
+		PageID:      "p-loop",
+		RPCURL:      srv.wsURL(),
+		LaunchToken: "tok-loop",
+		Skill: contracts.DiscoveredSkill{
+			Name:    "infloop",
+			DistDir: distDir,
+			Mode:    contracts.SkillBundlePacked,
+		},
+	})
+	if err != nil {
+		t.Fatalf("launch infloop: %v", err)
+	}
+	srv.waitReady(t)
+
+	// Send vm_act(spin) directly and expect disconnect within 2s once watchdog cancels WASM.
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	if err := srv.sendFrame(ctx, contracts.RpcDaemonToClient{
+		Type:   "vm_act",
+		ID:     "spin-1",
+		Handle: "spin",
+	}); err != nil {
+		t.Fatalf("send vm_act spin: %v", err)
+	}
+
+	select {
+	case <-srv.disconnected:
+	case <-time.After(2 * time.Second):
+		t.Fatal("infinite loop VM was not aborted within 2s")
+	}
+
+	stopCtx, stopCancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer stopCancel()
+	if err := inst.Stop(stopCtx); err != nil {
+		t.Fatalf("Stop after infinite loop abort: %v", err)
+	}
+
+	// Verify a fresh QJS instance still launches cleanly after the previous context cancellation.
+	srv2 := newMockRPCServer(t)
+	inst2, err := rt.Launch(context.Background(), contracts.HeadlessLaunchSpec{
+		PageID:      "p-loop-ok",
+		RPCURL:      srv2.wsURL(),
+		LaunchToken: "tok-loop-ok",
+		Skill: contracts.DiscoveredSkill{
+			Name:    "infloop",
+			DistDir: distDir,
+			Mode:    contracts.SkillBundlePacked,
+		},
+	})
+	if err != nil {
+		t.Fatalf("launch subsequent VM after abort: %v", err)
+	}
+	srv2.waitReady(t)
+	snap := srv2.vmView(t, "/")
+	if snap.Title != "Loop" {
+		t.Fatalf("unexpected view title from fresh VM: %q", snap.Title)
+	}
+	stopCtx2, stopCancel2 := context.WithTimeout(context.Background(), 2*time.Second)
+	defer stopCancel2()
+	if err := inst2.Stop(stopCtx2); err != nil {
+		t.Fatalf("Stop subsequent VM: %v", err)
+	}
+}
+
+func TestQjsMemoryBombAbort(t *testing.T) {
+	dir := t.TempDir()
+	distDir := filepath.Join(dir, "dist")
+	if err := os.MkdirAll(distDir, 0o755); err != nil {
+		t.Fatalf("mkdir dist: %v", err)
+	}
+	// Allocate until stopped (capped at 1M strings of 1KB so test can never OOM the host).
+	bundle := `
+window.__surface = {
+  view() { return { title: "Mem", facts: {}, handles: [{ name: "alloc", description: "alloc" }] }; },
+  act(h) {
+    if (h === "alloc") {
+      const a = [];
+      for (let i = 0; i < 1000000; i++) {
+        a.push(String(i) + "x".repeat(1024));
+      }
+      return { ok: true };
+    }
+    return { ok: true };
+  },
+  dump() { return {}; },
+  load() {}
+};
+`
+	if err := os.WriteFile(filepath.Join(distDir, "surface.js"), []byte(bundle), 0o644); err != nil {
+		t.Fatalf("write surface.js: %v", err)
+	}
+
+	rt := NewQjsRuntime(
+		WithMemoryLimit(16*1024*1024),
+		WithExecTimeout(5*time.Second),
+	)
+	srv := newMockRPCServer(t)
+	inst, err := rt.Launch(context.Background(), contracts.HeadlessLaunchSpec{
+		PageID:      "p-membomb",
+		RPCURL:      srv.wsURL(),
+		LaunchToken: "tok-membomb",
+		Skill: contracts.DiscoveredSkill{
+			Name:    "membomb",
+			DistDir: distDir,
+			Mode:    contracts.SkillBundlePacked,
+		},
+	})
+	if err != nil {
+		t.Fatalf("launch membomb: %v", err)
+	}
+	srv.waitReady(t)
+
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	if err := srv.sendFrame(ctx, contracts.RpcDaemonToClient{
+		Type:   "vm_act",
+		ID:     "alloc-1",
+		Handle: "alloc",
+	}); err != nil {
+		t.Fatalf("send vm_act alloc: %v", err)
+	}
+
+	select {
+	case <-srv.disconnected:
+	case <-time.After(4 * time.Second):
+		t.Fatal("memory bomb VM was not aborted within 4s")
+	}
+
+	stopCtx, stopCancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer stopCancel()
+	if err := inst.Stop(stopCtx); err != nil {
+		t.Fatalf("Stop after memory bomb abort: %v", err)
+	}
+}
+
+func TestResolveEntryCodeRejectsRawTS(t *testing.T) {
+	dir := t.TempDir()
+	tsEntry := filepath.Join(dir, "surface.ts")
+	if err := os.WriteFile(tsEntry, []byte("const x: number = 1;\n"), 0o644); err != nil {
+		t.Fatalf("write surface.ts: %v", err)
+	}
+
+	_, err := resolveEntryCode(contracts.HeadlessLaunchSpec{
+		Skill: contracts.DiscoveredSkill{
+			Name:      "tsonly",
+			DistDir:   filepath.Join(dir, "dist"),
+			EntryPath: tsEntry,
+			Mode:      contracts.SkillBundleDev,
+		},
+	})
+	if err == nil {
+		t.Fatal("expected resolveEntryCode to reject raw .ts entry")
+	}
+	if !strings.Contains(err.Error(), "has not built dist/surface.js yet") {
+		t.Fatalf("unexpected error message: %v", err)
 	}
 }

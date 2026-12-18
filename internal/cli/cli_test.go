@@ -6,13 +6,16 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"os/exec"
 	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/alanremarc/babavoss/internal/contracts"
 	"github.com/alanremarc/babavoss/internal/stores"
@@ -302,7 +305,7 @@ func setupMockDaemon(t *testing.T, handler http.HandlerFunc) *testDaemonEnv {
 
 	paths := stores.ResolveSurfaceHome(homeDir)
 	err := stores.WriteDaemonInfo(paths, contracts.DaemonInfo{
-		PID:       4242,
+		PID:       99999999,
 		Port:      tcpAddr.Port,
 		Version:   DefaultVersion,
 		Token:     token,
@@ -377,6 +380,8 @@ func TestOpenStudioTemporaryAndInstalled(t *testing.T) {
 
 	env = setupMockDaemon(t, func(w http.ResponseWriter, r *http.Request) {
 		switch {
+		case r.Method == http.MethodGet && r.URL.Path == "/__api/ping":
+			writeJSONResp(w, http.StatusOK, map[string]any{"ok": true, "bootId": "test", "version": DefaultVersion})
 		case r.Method == http.MethodGet && r.URL.Path == "/__api/status":
 			writeJSONResp(w, http.StatusOK, sampleStatus(env.port, mode, installed))
 		case r.Method == http.MethodPost && r.URL.Path == "/__api/projects":
@@ -466,6 +471,8 @@ func TestOpenSkillPagesSkillsCloseReload(t *testing.T) {
 
 	env = setupMockDaemon(t, func(w http.ResponseWriter, r *http.Request) {
 		switch {
+		case r.Method == http.MethodGet && r.URL.Path == "/__api/ping":
+			writeJSONResp(w, http.StatusOK, map[string]any{"ok": true, "bootId": "test", "version": DefaultVersion})
 		case r.Method == http.MethodGet && r.URL.Path == "/__api/status":
 			writeJSONResp(w, http.StatusOK, sampleStatus(env.port, contracts.HostRunModeEphemeral, false))
 		case r.Method == http.MethodPost && r.URL.Path == "/__api/open":
@@ -566,6 +573,8 @@ func TestViewAndActExitCodes(t *testing.T) {
 
 	env = setupMockDaemon(t, func(w http.ResponseWriter, r *http.Request) {
 		switch {
+		case r.Method == http.MethodGet && r.URL.Path == "/__api/ping":
+			writeJSONResp(w, http.StatusOK, map[string]any{"ok": true, "bootId": "test", "version": DefaultVersion})
 		case r.Method == http.MethodGet && r.URL.Path == "/__api/status":
 			writeJSONResp(w, http.StatusOK, sampleStatus(env.port, contracts.HostRunModeEphemeral, false))
 		case r.Method == http.MethodPost && r.URL.Path == "/__api/view":
@@ -715,6 +724,8 @@ func TestBatchPermitRevokeDiagnose(t *testing.T) {
 
 	env = setupMockDaemon(t, func(w http.ResponseWriter, r *http.Request) {
 		switch {
+		case r.Method == http.MethodGet && r.URL.Path == "/__api/ping":
+			writeJSONResp(w, http.StatusOK, map[string]any{"ok": true, "bootId": "test", "version": DefaultVersion})
 		case r.Method == http.MethodGet && r.URL.Path == "/__api/status":
 			writeJSONResp(w, http.StatusOK, sampleStatus(env.port, contracts.HostRunModeEphemeral, false))
 		case r.Method == http.MethodPost && r.URL.Path == "/__api/batch":
@@ -903,6 +914,10 @@ func TestDaemonStatusAndForegroundWiring(t *testing.T) {
 	// Running daemon status -> exit 0
 	var env *testDaemonEnv
 	env = setupMockDaemon(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodGet && r.URL.Path == "/__api/ping" {
+			writeJSONResp(w, http.StatusOK, map[string]any{"ok": true, "bootId": "test", "version": DefaultVersion})
+			return
+		}
 		if r.Method == http.MethodGet && r.URL.Path == "/__api/status" {
 			writeJSONResp(w, http.StatusOK, sampleStatus(env.port, contracts.HostRunModeService, true))
 			return
@@ -981,6 +996,8 @@ func TestDaemonStopAndRestart(t *testing.T) {
 	shutdownCalled := false
 	env = setupMockDaemon(t, func(w http.ResponseWriter, r *http.Request) {
 		switch {
+		case r.Method == http.MethodGet && r.URL.Path == "/__api/ping":
+			writeJSONResp(w, http.StatusOK, map[string]any{"ok": true, "bootId": "test", "version": DefaultVersion})
 		case r.Method == http.MethodGet && r.URL.Path == "/__api/status":
 			writeJSONResp(w, http.StatusOK, sampleStatus(env.port, contracts.HostRunModeEphemeral, false))
 		case r.Method == http.MethodPost && r.URL.Path == "/__api/shutdown":
@@ -989,7 +1006,7 @@ func TestDaemonStopAndRestart(t *testing.T) {
 		case r.Method == http.MethodPost && r.URL.Path == "/__api/restart":
 			paths := stores.ResolveSurfaceHome(env.homeDir)
 			_ = stores.WriteDaemonInfo(paths, contracts.DaemonInfo{
-				PID:       9999,
+				PID:       99999998,
 				Port:      env.port,
 				Version:   DefaultVersion,
 				Token:     env.token,
@@ -1003,13 +1020,70 @@ func TestDaemonStopAndRestart(t *testing.T) {
 	})
 
 	code, out, errOut := env.runCLI("daemon", "stop")
-	if code != 0 || errOut != "" || !shutdownCalled || strings.TrimSpace(out) != "babastudio: stopped (pid=4242)" {
+	if code != 0 || errOut != "" || !shutdownCalled || strings.TrimSpace(out) != "babastudio: stopped (pid=99999999)" {
 		t.Fatalf("unexpected daemon stop: code=%d shutdown=%v out=%q stderr=%q", code, shutdownCalled, out, errOut)
 	}
 
 	code, out, errOut = env.runCLI("daemon", "restart")
-	if code != 0 || errOut != "" || !strings.Contains(out, "babastudio: restarted http://localhost:") || !strings.Contains(out, "(pid=9999)") {
+	if code != 0 || errOut != "" || !strings.Contains(out, "babastudio: restarted http://localhost:") || !strings.Contains(out, "(pid=99999998)") {
 		t.Fatalf("unexpected daemon restart: code=%d out=%q stderr=%q", code, out, errOut)
+	}
+}
+
+func TestDaemonStopFallbackKillsWedgedProcess(t *testing.T) {
+	cmd := exec.Command("sleep", "30")
+	if err := cmd.Start(); err != nil {
+		t.Fatalf("start dummy sleep process: %v", err)
+	}
+	waitCh := make(chan error, 1)
+	go func() {
+		waitCh <- cmd.Wait()
+	}()
+	t.Cleanup(func() {
+		if cmd.Process != nil {
+			_ = cmd.Process.Kill()
+		}
+	})
+
+	// Pick an unused closed loopback port so /__api/ping fails immediately.
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatalf("listen ephemeral: %v", err)
+	}
+	deadPort := ln.Addr().(*net.TCPAddr).Port
+	_ = ln.Close()
+
+	homeDir := t.TempDir()
+	paths := stores.ResolveSurfaceHome(homeDir)
+	if err := stores.WriteDaemonInfo(paths, contracts.DaemonInfo{
+		PID:       cmd.Process.Pid,
+		Port:      deadPort,
+		Version:   DefaultVersion,
+		Token:     "tok-dead",
+		StartedAt: "2026-01-01T00:00:00.000Z",
+		Home:      homeDir,
+	}); err != nil {
+		t.Fatalf("write daemon.json: %v", err)
+	}
+
+	var stdout, stderr bytes.Buffer
+	code := Run(context.Background(), []string{"daemon", "stop", "--home", homeDir}, Deps{
+		Stdout: &stdout,
+		Stderr: &stderr,
+	})
+	wantOut := fmt.Sprintf("babastudio: stopped (pid=%d)", cmd.Process.Pid)
+	if code != 0 || strings.TrimSpace(stdout.String()) != wantOut || stderr.String() != "" {
+		t.Fatalf("unexpected fallback daemon stop: code=%d out=%q stderr=%q", code, stdout.String(), stderr.String())
+	}
+
+	select {
+	case <-waitCh:
+	case <-time.After(3 * time.Second):
+		t.Fatal("sleep subprocess did not exit after fallback daemon stop")
+	}
+
+	if remaining, err := stores.ReadDaemonInfo(paths); err != nil || remaining != nil {
+		t.Fatalf("expected daemon.json removed after fallback stop, got (%+v, %v)", remaining, err)
 	}
 }
 

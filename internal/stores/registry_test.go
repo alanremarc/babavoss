@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/alanremarc/babavoss/internal/contracts"
 )
@@ -241,5 +242,107 @@ func TestHashDirectoryFormatAndExclusions(t *testing.T) {
 	}
 	if srcHash != want {
 		t.Fatalf("HashSkillSourceDir = %q, want %q (dist/ should be excluded)", srcHash, want)
+	}
+}
+
+func TestSkillRegistrySymlinkDedupHashCacheAndManifestWarning(t *testing.T) {
+	ctx := context.Background()
+	projectDir := t.TempDir()
+
+	// Canonical skill under skills/alpha plus symlink in .agents/skills/alpha
+	alphaDir := filepath.Join(projectDir, "skills", "alpha")
+	writeStubSkill(t, alphaDir, "alpha", "")
+	alphaDist := filepath.Join(alphaDir, "dist")
+	if err := os.MkdirAll(alphaDist, 0o755); err != nil {
+		t.Fatalf("mkdir dist: %v", err)
+	}
+	surfaceJS := filepath.Join(alphaDist, "surface.js")
+	if err := os.WriteFile(surfaceJS, []byte("export const v = 1;\n"), 0o600); err != nil {
+		t.Fatalf("write dist/surface.js: %v", err)
+	}
+	agentsDir := filepath.Join(projectDir, ".agents", "skills")
+	if err := os.MkdirAll(agentsDir, 0o755); err != nil {
+		t.Fatalf("mkdir .agents/skills: %v", err)
+	}
+	if err := os.Symlink(alphaDir, filepath.Join(agentsDir, "alpha")); err != nil {
+		t.Fatalf("symlink alpha: %v", err)
+	}
+
+	// Second skill beta to ensure targeted Find works alongside Discover
+	writeStubSkill(t, filepath.Join(projectDir, "skills", "beta"), "beta", "")
+
+	// Broken manifest triggers OnManifestWarning
+	brokenDir := filepath.Join(projectDir, "skills", "broken")
+	if err := os.MkdirAll(brokenDir, 0o755); err != nil {
+		t.Fatalf("mkdir broken: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(brokenDir, "surface.json"), []byte(`{"schemaVersion":2}`), 0o600); err != nil {
+		t.Fatalf("write broken manifest: %v", err)
+	}
+
+	registry := NewFileSkillRegistry()
+	var warnings []string
+	registry.OnManifestWarning = func(manifestPath string, errs []string) {
+		warnings = append(warnings, manifestPath+":"+strings.Join(errs, ";"))
+	}
+
+	found, err := registry.Discover(ctx, projectDir)
+	if err != nil {
+		t.Fatalf("Discover failed: %v", err)
+	}
+	if len(found) != 2 {
+		t.Fatalf("expected 2 deduplicated skills, got %d (%+v)", len(found), found)
+	}
+	if len(warnings) != 1 || !strings.Contains(warnings[0], filepath.Join(brokenDir, "surface.json")) {
+		t.Fatalf("expected 1 manifest warning for broken skill, got %v", warnings)
+	}
+
+	first, err := registry.Find(ctx, projectDir, "alpha")
+	if err != nil || first == nil {
+		t.Fatalf("Find(alpha) #1 failed: %+v %v", first, err)
+	}
+
+	// Replace dist/surface.js with SAME length content + bump mtime -> cache invalidates automatically.
+	if err := os.WriteFile(surfaceJS, []byte("export const v = 2;\n"), 0o600); err != nil {
+		t.Fatalf("rewrite surface.js: %v", err)
+	}
+	future := time.Now().Add(2 * time.Second)
+	if err := os.Chtimes(surfaceJS, future, future); err != nil {
+		t.Fatalf("chtimes surface.js: %v", err)
+	}
+
+	second, err := registry.Find(ctx, projectDir, "alpha")
+	if err != nil || second == nil {
+		t.Fatalf("Find(alpha) #2 failed: %+v %v", second, err)
+	}
+	if second.BundleSha256 == first.BundleSha256 {
+		t.Fatalf("expected updated BundleSha256 after mtime-bumped dist edit, still got %q", second.BundleSha256)
+	}
+
+	// Same-mtime overwrite caught by explicit InvalidateDir / InvalidateAll.
+	origTime := time.Date(2025, 1, 2, 3, 4, 5, 0, time.UTC)
+	if err := os.WriteFile(surfaceJS, []byte("export const v = 3;\n"), 0o600); err != nil {
+		t.Fatalf("rewrite surface.js v3: %v", err)
+	}
+	if err := os.Chtimes(surfaceJS, origTime, origTime); err != nil {
+		t.Fatalf("set fixed chtimes v3: %v", err)
+	}
+	third, err := registry.Find(ctx, projectDir, "alpha")
+	if err != nil || third == nil {
+		t.Fatalf("Find(alpha) #3 failed: %+v %v", third, err)
+	}
+	if err := os.WriteFile(surfaceJS, []byte("export const v = 4;\n"), 0o600); err != nil {
+		t.Fatalf("rewrite surface.js v4: %v", err)
+	}
+	if err := os.Chtimes(surfaceJS, origTime, origTime); err != nil {
+		t.Fatalf("set fixed chtimes v4: %v", err)
+	}
+	registry.InvalidateDir(alphaDist)
+	fourth, err := registry.Find(ctx, projectDir, "alpha")
+	if err != nil || fourth == nil {
+		t.Fatalf("Find(alpha) #4 failed: %+v %v", fourth, err)
+	}
+	if fourth.BundleSha256 == third.BundleSha256 {
+		t.Fatalf("expected updated BundleSha256 after InvalidateDir, still got %q", fourth.BundleSha256)
 	}
 }

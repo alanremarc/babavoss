@@ -200,7 +200,7 @@ func readRunningDaemon(ctx context.Context, homeDir string) *contracts.DaemonInf
 	defer cancel()
 
 	client := newHTTPClient(daemonProbeTimeout)
-	status, _, err := apiRequest(probeCtx, client, info, http.MethodGet, "/__api/status", nil)
+	status, _, err := apiRequest(probeCtx, client, info, http.MethodGet, "/__api/ping", nil)
 	if err != nil || status < 200 || status >= 300 {
 		return nil
 	}
@@ -298,7 +298,7 @@ Usage:
   baba skills                                        List discovered skills
   baba pages [--all]                                 List live pages (add --all for saved closed pages)
   baba close <pageId>                                Checkpoint and close a page
-  baba reload <pageId>                               Checkpoint, rebuild, and live-reload a page
+  baba reload <pageId>                               Checkpoint and live-reload a page
   baba <pageId> [route] [--full]                     Read page view (net diff by default)
   baba <pageId> [route] <handle> [k=v|json] --gen N  Execute a mutating action with CAS
   baba <pageId> act <handle> [k=v|json] --gen N      Explicit action form
@@ -307,7 +307,7 @@ Usage:
   baba diagnose [pageId]                             Run audit self-diagnostics
 
 Flags:
-  --headless         Boot page in headless VM (Lightpanda / Worker)
+  --headless         Boot page in headless VM (Lightpanda / QuickJS)
   --id <pageId>      Explicit pageId when opening or resuming a saved checkpoint
   --all              Include closed auto-checkpointed pages in `+"`baba pages`"+`
   --gen <N>          Optimistic concurrency generation for mutations
@@ -806,14 +806,32 @@ func runDaemonCommand(
 		return 0, nil
 
 	case "stop":
+		paths := stores.ResolveSurfaceHome(homeDir)
+		info, _ := stores.ReadDaemonInfo(paths)
 		running := readRunningDaemon(ctx, homeDir)
-		if running == nil {
-			fmt.Fprintln(deps.Stdout, "babastudio: already stopped")
+		if running != nil {
+			_, _, _ = apiRequest(ctx, client, running, http.MethodPost, "/__api/shutdown", nil)
+			if !waitProcessExit(running.PID, 2*time.Second) {
+				_ = terminateProcess(running.PID, 2*time.Second)
+				_ = stores.RemoveDaemonInfo(paths)
+			}
+			fmt.Fprintf(deps.Stdout, "babastudio: stopped (pid=%d)\n", running.PID)
 			return 0, nil
 		}
 
-		_, _, _ = apiRequest(ctx, client, running, http.MethodPost, "/__api/shutdown", nil)
-		fmt.Fprintf(deps.Stdout, "babastudio: stopped (pid=%d)\n", running.PID)
+		if info != nil && info.PID > 0 && isProcessAlive(info.PID) {
+			if err := terminateProcess(info.PID, 2*time.Second); err != nil {
+				return 1, err
+			}
+			_ = stores.RemoveDaemonInfo(paths)
+			fmt.Fprintf(deps.Stdout, "babastudio: stopped (pid=%d)\n", info.PID)
+			return 0, nil
+		}
+
+		if info != nil {
+			_ = stores.RemoveDaemonInfo(paths)
+		}
+		fmt.Fprintln(deps.Stdout, "babastudio: already stopped")
 		return 0, nil
 
 	default: // start
@@ -955,13 +973,13 @@ func runOpenStudioCommand(
 	deps Deps,
 ) (int, error) {
 	var (
-		projStatus   int
-		projRaw      []byte
-		projErr      error
-		statusCode   int
-		statusRaw    []byte
-		statusErr    error
-		wg           sync.WaitGroup
+		projStatus int
+		projRaw    []byte
+		projErr    error
+		statusCode int
+		statusRaw  []byte
+		statusErr  error
+		wg         sync.WaitGroup
 	)
 
 	wg.Add(2)

@@ -1321,3 +1321,151 @@ window.__surface = {
 		t.Fatalf("daemon did not stop after POST /__api/shutdown")
 	}
 }
+
+type syncBuffer struct {
+	mu  sync.Mutex
+	buf bytes.Buffer
+}
+
+func (b *syncBuffer) Write(p []byte) (int, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.buf.Write(p)
+}
+
+func (b *syncBuffer) String() string {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.buf.String()
+}
+
+func TestDaemonHardeningUnbuiltDev503AndCloseWedgedVM(t *testing.T) {
+	home := t.TempDir()
+	project := t.TempDir()
+	var logs syncBuffer
+
+	// Unbuilt .ts skill without dist/
+	tsSkillDir := filepath.Join(project, "skills", "unbuilt")
+	if err := os.MkdirAll(tsSkillDir, 0o755); err != nil {
+		t.Fatalf("mkdir unbuilt: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(tsSkillDir, "surface.json"), []byte(`{
+		"schemaVersion": 1,
+		"name": "unbuilt",
+		"version": "0.1.0",
+		"description": "Unbuilt TS skill",
+		"entry": "./surface.ts",
+		"dist": "./dist"
+	}`), 0o600); err != nil {
+		t.Fatalf("write surface.json: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(tsSkillDir, "surface.ts"), []byte("const x: number = 1\n"), 0o600); err != nil {
+		t.Fatalf("write surface.ts: %v", err)
+	}
+
+	// Infinite loop packed skill
+	loopDist := filepath.Join(project, "skills", "loopy", "dist")
+	if err := os.MkdirAll(loopDist, 0o755); err != nil {
+		t.Fatalf("mkdir loopy dist: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(project, "skills", "loopy", "surface.json"), []byte(`{
+		"schemaVersion": 1,
+		"name": "loopy",
+		"version": "0.1.0",
+		"description": "Loop skill",
+		"entry": "./surface.ts",
+		"dist": "./dist"
+	}`), 0o600); err != nil {
+		t.Fatalf("write loopy surface.json: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(loopDist, "surface.js"), []byte(`
+window.__surface = {
+  view() { return { title: "Loopy", facts: {}, handles: [{ name: "spin", description: "spin" }] }; },
+  act(h) { if (h === "spin") { while (true) {} } return { ok: true }; },
+  dump() { return {}; },
+  load() {}
+};
+`), 0o600); err != nil {
+		t.Fatalf("write loopy surface.js: %v", err)
+	}
+
+	d, info := startTestDaemon(t, Options{
+		Home:              home,
+		Port:              intPtr(0),
+		DefaultProjectDir: project,
+		WatchSkills:       boolPtr(false),
+		HeadlessRuntime:   headless.NewQjsRuntime(headless.WithExecTimeout(8 * time.Second)),
+		LogWriter:         &logs,
+	})
+	auth := map[string]string{"Authorization": "Bearer " + info.Token}
+
+	// 1. Browser GET / on unbuilt dev skill returns 503 explaining dist/ needs building.
+	pageResp := doReq(t, http.MethodGet, d.BaseURL()+"/", fmt.Sprintf("unbuilt.p-u1.localhost:%d", info.Port), nil, nil)
+	pageBody := readBodyString(t, pageResp)
+	if pageResp.StatusCode != http.StatusServiceUnavailable {
+		t.Fatalf("expected 503 on unbuilt dev skill browser GET /, got %d body=%s", pageResp.StatusCode, pageBody)
+	}
+	if !strings.Contains(pageBody, "has not built dist/ yet") {
+		t.Fatalf("expected helpful build message on 503, got %q", pageBody)
+	}
+
+	// 2. Headless open of unbuilt .ts skill returns clear error and logs to LogWriter.
+	openBadResp := doReq(t, http.MethodPost, d.BaseURL()+"/__api/open", "", auth, map[string]any{
+		"skill":    "unbuilt",
+		"headless": true,
+		"pageId":   "p-u2",
+	})
+	openBadBody := readBodyString(t, openBadResp)
+	if openBadResp.StatusCode != http.StatusInternalServerError || !strings.Contains(openBadBody, "has not built dist/surface.js yet") {
+		t.Fatalf("expected 500 with dist/surface.js message, got %d body=%s", openBadResp.StatusCode, openBadBody)
+	}
+	if !strings.Contains(logs.String(), "[babastudio]") || !strings.Contains(logs.String(), "has not built dist/surface.js yet") {
+		t.Fatalf("expected structured daemon error log in LogWriter, got:\n%s", logs.String())
+	}
+
+	// 3. ClosePage unblocks and tears down a wedged infinite-loop VM cleanly without deadlocking.
+	openLoopResp := doReq(t, http.MethodPost, d.BaseURL()+"/__api/open", "", auth, map[string]any{
+		"skill":    "loopy",
+		"headless": true,
+		"pageId":   "p-wedge",
+	})
+	if openLoopResp.StatusCode != http.StatusOK {
+		t.Fatalf("open loopy: status=%d body=%s", openLoopResp.StatusCode, readBodyString(t, openLoopResp))
+	}
+	_ = openLoopResp.Body.Close()
+
+	actDone := make(chan int, 1)
+	go func() {
+		resp := doReq(t, http.MethodPost, d.BaseURL()+"/__api/act", "", auth, map[string]any{
+			"pageId": "p-wedge",
+			"handle": "spin",
+			"gen":    0,
+		})
+		_ = resp.Body.Close()
+		actDone <- resp.StatusCode
+	}()
+
+	// Give /__api/act a moment to acquire slot.opSem and enter the JS infinite loop.
+	time.Sleep(100 * time.Millisecond)
+
+	closeStart := time.Now()
+	closeResp := doReq(t, http.MethodPost, d.BaseURL()+"/__api/close", "", auth, map[string]any{
+		"pageId": "p-wedge",
+	})
+	closeBody := readBodyString(t, closeResp)
+	if closeResp.StatusCode != http.StatusOK {
+		t.Fatalf("close wedged page: status=%d body=%s", closeResp.StatusCode, closeBody)
+	}
+	if elapsed := time.Since(closeStart); elapsed > 4*time.Second {
+		t.Fatalf("ClosePage took too long on wedged VM: %s", elapsed)
+	}
+
+	select {
+	case actStatus := <-actDone:
+		if actStatus != http.StatusInternalServerError {
+			t.Fatalf("expected wedged /__api/act to unblock with 500, got %d", actStatus)
+		}
+	case <-time.After(3 * time.Second):
+		t.Fatal("in-flight /__api/act did not unblock after ClosePage")
+	}
+}

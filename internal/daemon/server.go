@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net"
 	"net/http"
 	"net/url"
@@ -71,6 +72,7 @@ type pageRuntimeSlot struct {
 
 	mu               sync.Mutex
 	projectDir       string
+	skillSource      contracts.SkillSourceKind
 	clients          map[string]*connectedClient
 	headlessInstance contracts.HeadlessInstance
 	loadedFromDisk   bool
@@ -103,6 +105,21 @@ func (s *pageRuntimeSlot) setProjectDir(dir string) {
 	s.mu.Unlock()
 }
 
+func (s *pageRuntimeSlot) getSkillSource() contracts.SkillSourceKind {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.skillSource
+}
+
+func (s *pageRuntimeSlot) setSkillSource(src contracts.SkillSourceKind) {
+	if src == "" {
+		return
+	}
+	s.mu.Lock()
+	s.skillSource = src
+	s.mu.Unlock()
+}
+
 func (s *pageRuntimeSlot) acquire(ctx context.Context) error {
 	if ctx == nil {
 		s.opSem <- struct{}{}
@@ -113,6 +130,25 @@ func (s *pageRuntimeSlot) acquire(ctx context.Context) error {
 		return nil
 	case <-ctx.Done():
 		return ctx.Err()
+	}
+}
+
+func (s *pageRuntimeSlot) acquireWithTimeout(timeout time.Duration) bool {
+	if timeout <= 0 {
+		select {
+		case s.opSem <- struct{}{}:
+			return true
+		default:
+			return false
+		}
+	}
+	timer := time.NewTimer(timeout)
+	defer timer.Stop()
+	select {
+	case s.opSem <- struct{}{}:
+		return true
+	case <-timer.C:
+		return false
 	}
 }
 
@@ -136,6 +172,7 @@ type Options struct {
 	ProjectStore      contracts.ProjectStore
 	AuditLog          contracts.AuditLog
 	HostCapabilities  contracts.HostCapabilities
+	LogWriter         io.Writer
 	OnRestart         func()
 }
 
@@ -202,6 +239,13 @@ type Daemon struct {
 	lastCPUAt      time.Time
 	lastCPUPercent float64
 
+	serviceCacheMu  sync.Mutex
+	cachedService   contracts.ServiceStatus
+	cachedServiceAt time.Time
+
+	logMu     sync.Mutex
+	logWriter io.Writer
+
 	stopOnce  sync.Once
 	closingCh chan struct{}
 	doneCh    chan struct{}
@@ -245,6 +289,7 @@ func New(opts Options) *Daemon {
 		watchEnabled:         watchEnabled,
 		mode:                 mode,
 		customServiceManager: opts.ServiceManager,
+		logWriter:            opts.LogWriter,
 		onRestart:            opts.OnRestart,
 		pages:                core.NewPageRegistry(nowISO),
 		cursors:              core.NewRouteCursorStore(),
@@ -260,6 +305,9 @@ func New(opts Options) *Daemon {
 		serveErr:             make(chan error, 1),
 	}
 
+	if d.logWriter == nil {
+		d.logWriter = os.Stderr
+	}
 	if opts.SaveStore != nil {
 		d.saves = opts.SaveStore
 	} else {
@@ -288,7 +336,11 @@ func New(opts Options) *Daemon {
 	if opts.SkillRegistry != nil {
 		d.registry = opts.SkillRegistry
 	} else {
-		d.registry = stores.NewFileSkillRegistry(paths.GlobalSkillDirs...)
+		reg := stores.NewFileSkillRegistry(paths.GlobalSkillDirs...)
+		reg.OnManifestWarning = func(manifestPath string, errs []string) {
+			d.logf("invalid manifest %s: %s", manifestPath, strings.Join(errs, "; "))
+		}
+		d.registry = reg
 	}
 	if opts.HostCapabilities != nil {
 		d.capabilities = opts.HostCapabilities
@@ -771,6 +823,14 @@ func (d *Daemon) servePageAsset(w http.ResponseWriter, r *http.Request, skillNam
 
 	info, statErr := os.Stat(fullPath)
 	if statErr != nil || !info.Mode().IsRegular() {
+		if (rawPath == "/" || rawPath == "") && skill.Mode == contracts.SkillBundleDev {
+			http.Error(
+				w,
+				fmt.Sprintf(`Skill "%s" has not built dist/ yet — build dist/surface.js and dist/index.html with your skill toolchain first.`, skillName),
+				http.StatusServiceUnavailable,
+			)
+			return
+		}
 		http.Error(w, fmt.Sprintf("Asset not found: %s", r.URL.Path), http.StatusNotFound)
 		return
 	}
@@ -908,6 +968,28 @@ func (d *Daemon) getOrCreateSlot(pageID, skill, projectDir string) *pageRuntimeS
 	d.slots[pageID] = slot
 	d.slotsMu.Unlock()
 	return slot
+}
+
+func (d *Daemon) logf(format string, args ...any) {
+	if d.logWriter == nil {
+		return
+	}
+	msg := fmt.Sprintf(format, args...)
+	d.logMu.Lock()
+	_, _ = fmt.Fprintf(d.logWriter, "[babastudio] %s %s\n", time.Now().UTC().Format(time.RFC3339), msg)
+	d.logMu.Unlock()
+}
+
+func (d *Daemon) invalidateSkillRegistryCache() {
+	if fr, ok := d.registry.(*stores.FileSkillRegistry); ok {
+		fr.InvalidateAll()
+	}
+}
+
+func (d *Daemon) invalidateServiceCache() {
+	d.serviceCacheMu.Lock()
+	d.cachedServiceAt = time.Time{}
+	d.serviceCacheMu.Unlock()
 }
 
 func nowISO() string {

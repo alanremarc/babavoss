@@ -25,7 +25,7 @@
   "scripts": {
     "build:studio": "bun scripts/build-studio.ts",
     "build:skills": "bun scripts/build-skills.ts",
-    "build:go": "CGO_ENABLED=0 go build -o ./dist/baba ./cmd/baba",
+    "build:go": "CGO_ENABLED=0 go build -ldflags=\"-s -w\" -o ./dist/baba ./cmd/baba",
     "build": "bun run build:studio && bun run build:skills && bun run build:go",
     "check": "tsc --noEmit",
     "test:go": "CGO_ENABLED=0 go test -count=1 ./... && go test -race -count=1 ./... && go vet ./...",

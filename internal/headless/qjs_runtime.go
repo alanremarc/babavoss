@@ -10,6 +10,9 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"runtime"
+	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -23,6 +26,7 @@ const (
 	defaultQjsMemoryLimit  = 64 * 1024 * 1024 // 64 MiB per page VM
 	defaultQjsMaxStackSize = 2 * 1024 * 1024  // 2 MiB JS call stack
 	defaultQjsBootTimeout  = 10 * time.Second
+	defaultQjsExecTimeout  = 10 * time.Second
 	defaultQjsWSReadLimit  = 32 * 1024 * 1024 // 32 MiB for snapshots and fs.read payloads
 	defaultQjsChanBuffer   = 64
 )
@@ -62,11 +66,21 @@ func WithBootTimeout(d time.Duration) QjsOption {
 	}
 }
 
+// WithExecTimeout sets the maximum wall-clock duration a single JS RPC or timer callback may execute before the VM is aborted.
+func WithExecTimeout(d time.Duration) QjsOption {
+	return func(r *QjsRuntime) {
+		if d > 0 {
+			r.execTimeout = d
+		}
+	}
+}
+
 // QjsRuntime executes Phase 1 skill bundles inside per-page QuickJS-NG (wazero) VMs.
 type QjsRuntime struct {
 	memoryLimit  int
 	maxStackSize int
 	bootTimeout  time.Duration
+	execTimeout  time.Duration
 }
 
 // NewQjsRuntime constructs a pure-Go QuickJS headless runtime with sensible isolation defaults.
@@ -75,6 +89,7 @@ func NewQjsRuntime(opts ...QjsOption) *QjsRuntime {
 		memoryLimit:  defaultQjsMemoryLimit,
 		maxStackSize: defaultQjsMaxStackSize,
 		bootTimeout:  defaultQjsBootTimeout,
+		execTimeout:  defaultQjsExecTimeout,
 	}
 	for _, opt := range opts {
 		if opt != nil {
@@ -110,6 +125,10 @@ func (r *QjsRuntime) Launch(ctx context.Context, spec contracts.HeadlessLaunchSp
 	if bootTimeout <= 0 {
 		bootTimeout = defaultQjsBootTimeout
 	}
+	execTimeout := r.execTimeout
+	if execTimeout <= 0 {
+		execTimeout = defaultQjsExecTimeout
+	}
 	memoryLimit := r.memoryLimit
 	if memoryLimit <= 0 {
 		memoryLimit = defaultQjsMemoryLimit
@@ -143,6 +162,8 @@ func (r *QjsRuntime) Launch(ctx context.Context, spec contracts.HeadlessLaunchSp
 		sandboxDir:   sandboxDir,
 		memoryLimit:  memoryLimit,
 		maxStackSize: maxStackSize,
+		bootTimeout:  bootTimeout,
+		execTimeout:  execTimeout,
 		conn:         conn,
 		ctx:          instCtx,
 		cancel:       instCancel,
@@ -214,6 +235,8 @@ type qjsInstance struct {
 	sandboxDir   string
 	memoryLimit  int
 	maxStackSize int
+	bootTimeout  time.Duration
+	execTimeout  time.Duration
 
 	conn *websocket.Conn
 
@@ -405,9 +428,103 @@ func (inst *qjsInstance) stopAllTimers() {
 	}
 }
 
+func (inst *qjsInstance) abort(reason string) {
+	inst.stopOnce.Do(func() {
+		fmt.Fprintf(os.Stderr, "[qjs] aborting page=%s skill=%s: %s\n", inst.spec.PageID, inst.spec.Skill.Name, reason)
+		inst.cancel()
+		inst.stopAllTimers()
+		_ = inst.conn.Close(websocket.StatusInternalError, reason)
+	})
+}
+
+func readProcessRSSBytes() int64 {
+	if runtime.GOOS == "linux" {
+		if data, err := os.ReadFile("/proc/self/statm"); err == nil {
+			fields := strings.Fields(string(data))
+			if len(fields) >= 2 {
+				if pages, parseErr := strconv.ParseInt(fields[1], 10, 64); parseErr == nil && pages > 0 {
+					return pages * int64(os.Getpagesize())
+				}
+			}
+		}
+	}
+	var m runtime.MemStats
+	runtime.ReadMemStats(&m)
+	return int64(m.Sys)
+}
+
+func (inst *qjsInstance) startExecWatchdog(label string, timeout time.Duration) func() {
+	if timeout <= 0 {
+		timeout = defaultQjsExecTimeout
+	}
+	baselineRSS := readProcessRSSBytes()
+	rssDeltaLimit := int64(128 * 1024 * 1024)
+	if inst.memoryLimit > 0 {
+		rssDeltaLimit = max(int64(inst.memoryLimit)*2, 32*1024*1024)
+	}
+
+	done := make(chan struct{})
+	var wg sync.WaitGroup
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+		execTimer := time.NewTimer(timeout)
+		defer execTimer.Stop()
+		memTicker := time.NewTicker(50 * time.Millisecond)
+		defer memTicker.Stop()
+
+		for {
+			select {
+			case <-done:
+				return
+			case <-inst.ctx.Done():
+				return
+			case <-execTimer.C:
+				inst.abort(fmt.Sprintf("%s timed out after %s", label, timeout))
+				return
+			case <-memTicker.C:
+				curRSS := readProcessRSSBytes()
+				if delta := curRSS - baselineRSS; delta > rssDeltaLimit {
+					inst.abort(fmt.Sprintf("%s RSS spike +%d MiB exceeded limit %d MiB", label, delta/(1024*1024), rssDeltaLimit/(1024*1024)))
+					return
+				}
+			}
+		}
+	}()
+
+	var once sync.Once
+	return func() {
+		once.Do(func() {
+			close(done)
+			wg.Wait()
+		})
+	}
+}
+
+func (inst *qjsInstance) runProtected(label string, fn func()) (panicked bool) {
+	defer func() {
+		if r := recover(); r != nil {
+			panicked = true
+			inst.abort(fmt.Sprintf("%s panicked: %v", label, r))
+		}
+	}()
+	fn()
+	return false
+}
+
 func (inst *qjsInstance) runActor(bootCh chan<- error) {
 	defer close(inst.actorDone)
+	booted := false
 	defer func() {
+		if r := recover(); r != nil {
+			inst.abort(fmt.Sprintf("actor panicked: %v", r))
+			if !booted {
+				select {
+				case bootCh <- fmt.Errorf("qjs runtime aborted during boot: %v", r):
+				default:
+				}
+			}
+		}
 		inst.stopAllTimers()
 		if inst.sandboxDir != "" {
 			_ = os.RemoveAll(inst.sandboxDir)
@@ -415,17 +532,22 @@ func (inst *qjsInstance) runActor(bootCh chan<- error) {
 	}()
 
 	rt, err := qjs.New(qjs.Option{
-		CWD:          inst.sandboxDir,
-		MemoryLimit:  inst.memoryLimit,
-		MaxStackSize: inst.maxStackSize,
-		Stdout:       io.Discard,
-		Stderr:       io.Discard,
+		CWD:                inst.sandboxDir,
+		Context:            inst.ctx,
+		CloseOnContextDone: true,
+		MemoryLimit:        inst.memoryLimit,
+		MaxStackSize:       inst.maxStackSize,
+		Stdout:             io.Discard,
+		Stderr:             io.Discard,
 	})
 	if err != nil {
 		bootCh <- fmt.Errorf("create qjs runtime: %w", err)
 		return
 	}
-	defer rt.Close()
+	defer func() {
+		defer func() { _ = recover() }()
+		rt.Close()
+	}()
 
 	qctx := rt.Context()
 
@@ -543,22 +665,43 @@ func (inst *qjsInstance) runActor(bootCh chan<- error) {
 		bundleName = "surface.js"
 	}
 
-	evalVal, err := rt.Eval(bundleName, qjs.Code(inst.preparedCode))
+	stopBootWatch := inst.startExecWatchdog("bundle boot", inst.bootTimeout)
+	var evalVal *qjs.Value
+	var evalErr error
+	panicked := inst.runProtected("bundle boot", func() {
+		evalVal, evalErr = rt.Eval(bundleName, qjs.Code(inst.preparedCode))
+	})
+	stopBootWatch()
 	if evalVal != nil {
 		evalVal.Free()
 	}
-	if err != nil {
-		bootCh <- fmt.Errorf("evaluate skill bundle %q: %w", inst.spec.Skill.Name, err)
+	if panicked {
+		bootCh <- fmt.Errorf("evaluate skill bundle %q aborted", inst.spec.Skill.Name)
+		return
+	}
+	if evalErr != nil {
+		bootCh <- fmt.Errorf("evaluate skill bundle %q: %w", inst.spec.Skill.Name, evalErr)
 		return
 	}
 
 	// Ensure ready is sent if window.__surface was registered via defineProperty or prior to setter hook.
-	if v, callErr := bridge.InvokeJS("maybeSendReady"); callErr == nil && v != nil {
-		v.Free()
+	if inst.runProtected("maybeSendReady", func() {
+		if v, callErr := bridge.InvokeJS("maybeSendReady"); callErr == nil && v != nil {
+			v.Free()
+		}
+		drainMicrotasks(rt)
+	}) {
+		bootCh <- fmt.Errorf("skill bundle %q aborted during ready check", inst.spec.Skill.Name)
+		return
 	}
-	drainMicrotasks(rt)
 
+	booted = true
 	bootCh <- nil
+
+	memCheckLimit := int64(32 * 1024 * 1024)
+	if inst.memoryLimit > 0 {
+		memCheckLimit = max(int64(inst.memoryLimit)*2, 32*1024*1024)
+	}
 
 	for {
 		select {
@@ -567,24 +710,46 @@ func (inst *qjsInstance) runActor(bootCh chan<- error) {
 		case ev := <-inst.actorCh:
 			switch ev.kind {
 			case actorEventRPC:
-				arg := qctx.NewString(ev.rpcRaw)
-				res, callErr := bridge.InvokeJS("handleMessage", arg)
-				arg.Free()
-				if res != nil {
-					res.Free()
+				stopWatch := inst.startExecWatchdog("rpc dispatch", inst.execTimeout)
+				panicked := inst.runProtected("rpc dispatch", func() {
+					arg := qctx.NewString(ev.rpcRaw)
+					res, callErr := bridge.InvokeJS("handleMessage", arg)
+					arg.Free()
+					if res != nil {
+						res.Free()
+					}
+					if callErr == nil {
+						drainMicrotasks(rt)
+					}
+				})
+				stopWatch()
+				if panicked {
+					return
 				}
-				if callErr == nil {
-					drainMicrotasks(rt)
+				if rt.Mem() != nil && int64(rt.Mem().Size()) > memCheckLimit {
+					inst.abort(fmt.Sprintf("wasm linear memory %d MiB exceeded limit %d MiB", rt.Mem().Size()/(1024*1024), memCheckLimit/(1024*1024)))
+					return
 				}
 			case actorEventTimer:
-				arg := qctx.NewInt64(ev.timerID)
-				res, callErr := bridge.InvokeJS("fireTimer", arg)
-				arg.Free()
-				if res != nil {
-					res.Free()
+				stopWatch := inst.startExecWatchdog("timer callback", inst.execTimeout)
+				panicked := inst.runProtected("timer callback", func() {
+					arg := qctx.NewInt64(ev.timerID)
+					res, callErr := bridge.InvokeJS("fireTimer", arg)
+					arg.Free()
+					if res != nil {
+						res.Free()
+					}
+					if callErr == nil {
+						drainMicrotasks(rt)
+					}
+				})
+				stopWatch()
+				if panicked {
+					return
 				}
-				if callErr == nil {
-					drainMicrotasks(rt)
+				if rt.Mem() != nil && int64(rt.Mem().Size()) > memCheckLimit {
+					inst.abort(fmt.Sprintf("wasm linear memory %d MiB exceeded limit %d MiB", rt.Mem().Size()/(1024*1024), memCheckLimit/(1024*1024)))
+					return
 				}
 			}
 		}

@@ -276,7 +276,7 @@ func EvaluateCapability(req contracts.CapabilityEvalRequest, store contracts.Per
 
 	grant, hasGrant := store.Grants[req.Skill]
 	if !hasGrant {
-		return denyCapability(fmt.Sprintf(`skill "%s" has no approved permission grant (run: surf permit %s)`, req.Skill, req.Skill))
+		return denyCapability(fmt.Sprintf(`skill "%s" has no approved permission grant (run: baba permit %s)`, req.Skill, req.Skill))
 	}
 
 	if grant.Mode == contracts.SkillBundleDev && req.BundleMode == contracts.SkillBundlePacked {
@@ -291,7 +291,7 @@ func EvaluateCapability(req contracts.CapabilityEvalRequest, store contracts.Per
 
 	if grant.BundleSha256 != req.BundleSha256 {
 		return denyCapability(fmt.Sprintf(
-			`bundleSha256 mismatch for "%s" (granted %s, actual %s); re-approve with surf permit %s`,
+			`bundleSha256 mismatch for "%s" (granted %s, actual %s); re-approve with baba permit %s`,
 			req.Skill,
 			shortHash(grant.BundleSha256),
 			shortHash(req.BundleSha256),

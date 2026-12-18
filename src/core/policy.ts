@@ -327,7 +327,7 @@ export function evaluateCapability(
     return {
       allowed: false,
       code: ERROR_CODES.E_CAPABILITY_DENIED,
-      reason: `skill "${req.skill}" has no approved permission grant (run: surf permit ${req.skill})`,
+      reason: `skill "${req.skill}" has no approved permission grant (run: baba permit ${req.skill})`,
     }
   }
 
@@ -351,7 +351,7 @@ export function evaluateCapability(
     return {
       allowed: false,
       code: ERROR_CODES.E_CAPABILITY_DENIED,
-      reason: `bundleSha256 mismatch for "${req.skill}" (granted ${grant.bundleSha256.slice(0, 12)}, actual ${req.bundleSha256.slice(0, 12)}); re-approve with surf permit ${req.skill}`,
+      reason: `bundleSha256 mismatch for "${req.skill}" (granted ${grant.bundleSha256.slice(0, 12)}, actual ${req.bundleSha256.slice(0, 12)}); re-approve with baba permit ${req.skill}`,
     }
   }
 

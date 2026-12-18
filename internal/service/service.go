@@ -221,7 +221,12 @@ func BuildServiceUnit(opts Options) *UnitSpec {
 
 	switch platform {
 	case "linux":
-		xdgConfig := envLookup(opts.Env, "XDG_CONFIG_HOME")
+		var xdgConfig string
+		if opts.Env != nil {
+			xdgConfig = opts.Env["XDG_CONFIG_HOME"]
+		} else if opts.Home == "" {
+			xdgConfig = os.Getenv("XDG_CONFIG_HOME")
+		}
 		if xdgConfig == "" {
 			xdgConfig = filepath.Join(home, ".config")
 		}

@@ -43,6 +43,11 @@ func writeJSON(w http.ResponseWriter, status int, body any) {
 	_, _ = w.Write(raw)
 }
 
+func (d *Daemon) writeInternalError(w http.ResponseWriter, r *http.Request, err error) {
+	d.logf("%s %s error: %v", r.Method, r.URL.Path, err)
+	writeJSON(w, http.StatusInternalServerError, apiErrorBody(contracts.E_INTERNAL, err.Error()))
+}
+
 func decodeJSONBody(r *http.Request, dst any) error {
 	if r.Body == nil {
 		return nil
@@ -115,7 +120,7 @@ func (d *Daemon) handleAPI(w http.ResponseWriter, r *http.Request) {
 	case r.Method == http.MethodGet && path == "/__api/status":
 		res, err := d.GetStatus(ctx)
 		if err != nil {
-			writeJSON(w, http.StatusInternalServerError, apiErrorBody(contracts.E_INTERNAL, err.Error()))
+			d.writeInternalError(w, r, err)
 			return
 		}
 		writeJSON(w, http.StatusOK, res)
@@ -123,7 +128,7 @@ func (d *Daemon) handleAPI(w http.ResponseWriter, r *http.Request) {
 	case r.Method == http.MethodGet && path == "/__api/projects":
 		res, err := d.ListProjects(ctx)
 		if err != nil {
-			writeJSON(w, http.StatusInternalServerError, apiErrorBody(contracts.E_INTERNAL, err.Error()))
+			d.writeInternalError(w, r, err)
 			return
 		}
 		writeJSON(w, http.StatusOK, res)
@@ -131,12 +136,12 @@ func (d *Daemon) handleAPI(w http.ResponseWriter, r *http.Request) {
 	case r.Method == http.MethodPost && path == "/__api/projects":
 		var body contracts.ApiAddProjectRequest
 		if err := decodeJSONBody(r, &body); err != nil {
-			writeJSON(w, http.StatusInternalServerError, apiErrorBody(contracts.E_INTERNAL, err.Error()))
+			d.writeInternalError(w, r, err)
 			return
 		}
 		res, err := d.AddProject(ctx, body)
 		if err != nil {
-			writeJSON(w, http.StatusInternalServerError, apiErrorBody(contracts.E_INTERNAL, err.Error()))
+			d.writeInternalError(w, r, err)
 			return
 		}
 		writeJSON(w, http.StatusOK, res)
@@ -145,7 +150,7 @@ func (d *Daemon) handleAPI(w http.ResponseWriter, r *http.Request) {
 		slug := strings.TrimPrefix(path, "/__api/projects/")
 		removed, err := d.projects.Remove(ctx, slug)
 		if err != nil {
-			writeJSON(w, http.StatusInternalServerError, apiErrorBody(contracts.E_INTERNAL, err.Error()))
+			d.writeInternalError(w, r, err)
 			return
 		}
 		if !removed {
@@ -195,7 +200,7 @@ func (d *Daemon) handleAPI(w http.ResponseWriter, r *http.Request) {
 		}
 		res, err := d.ListSkills(ctx, projectDir, scope)
 		if err != nil {
-			writeJSON(w, http.StatusInternalServerError, apiErrorBody(contracts.E_INTERNAL, err.Error()))
+			d.writeInternalError(w, r, err)
 			return
 		}
 		writeJSON(w, http.StatusOK, res)
@@ -221,7 +226,7 @@ func (d *Daemon) handleAPI(w http.ResponseWriter, r *http.Request) {
 		drain := r.URL.Query().Get("peek") != "1"
 		res, err := d.ListPages(ctx, includeClosed, drain)
 		if err != nil {
-			writeJSON(w, http.StatusInternalServerError, apiErrorBody(contracts.E_INTERNAL, err.Error()))
+			d.writeInternalError(w, r, err)
 			return
 		}
 		writeJSON(w, http.StatusOK, res)
@@ -230,7 +235,7 @@ func (d *Daemon) handleAPI(w http.ResponseWriter, r *http.Request) {
 		pageID := strings.TrimPrefix(path, "/__api/pages/")
 		res, err := d.DeletePage(ctx, pageID)
 		if err != nil {
-			writeJSON(w, http.StatusInternalServerError, apiErrorBody(contracts.E_INTERNAL, err.Error()))
+			d.writeInternalError(w, r, err)
 			return
 		}
 		writeJSON(w, http.StatusOK, res)
@@ -241,7 +246,7 @@ func (d *Daemon) handleAPI(w http.ResponseWriter, r *http.Request) {
 			Project string `json:"project,omitempty"`
 		}
 		if err := decodeJSONBody(r, &body); err != nil {
-			writeJSON(w, http.StatusInternalServerError, apiErrorBody(contracts.E_INTERNAL, err.Error()))
+			d.writeInternalError(w, r, err)
 			return
 		}
 		resolvedDir := body.ProjectDir
@@ -256,7 +261,7 @@ func (d *Daemon) handleAPI(w http.ResponseWriter, r *http.Request) {
 		}
 		res, err := d.OpenPage(ctx, body.ApiOpenPageRequest)
 		if err != nil {
-			writeJSON(w, http.StatusInternalServerError, apiErrorBody(contracts.E_INTERNAL, err.Error()))
+			d.writeInternalError(w, r, err)
 			return
 		}
 		writeJSON(w, http.StatusOK, res)
@@ -264,12 +269,12 @@ func (d *Daemon) handleAPI(w http.ResponseWriter, r *http.Request) {
 	case r.Method == http.MethodPost && path == "/__api/close":
 		var body contracts.ApiClosePageRequest
 		if err := decodeJSONBody(r, &body); err != nil {
-			writeJSON(w, http.StatusInternalServerError, apiErrorBody(contracts.E_INTERNAL, err.Error()))
+			d.writeInternalError(w, r, err)
 			return
 		}
 		res, err := d.ClosePage(ctx, body)
 		if err != nil {
-			writeJSON(w, http.StatusInternalServerError, apiErrorBody(contracts.E_INTERNAL, err.Error()))
+			d.writeInternalError(w, r, err)
 			return
 		}
 		writeJSON(w, http.StatusOK, res)
@@ -277,12 +282,12 @@ func (d *Daemon) handleAPI(w http.ResponseWriter, r *http.Request) {
 	case r.Method == http.MethodPost && path == "/__api/reload":
 		var body contracts.ApiReloadPageRequest
 		if err := decodeJSONBody(r, &body); err != nil {
-			writeJSON(w, http.StatusInternalServerError, apiErrorBody(contracts.E_INTERNAL, err.Error()))
+			d.writeInternalError(w, r, err)
 			return
 		}
 		res, err := d.ReloadPage(ctx, body)
 		if err != nil {
-			writeJSON(w, http.StatusInternalServerError, apiErrorBody(contracts.E_INTERNAL, err.Error()))
+			d.writeInternalError(w, r, err)
 			return
 		}
 		writeJSON(w, http.StatusOK, res)
@@ -290,12 +295,12 @@ func (d *Daemon) handleAPI(w http.ResponseWriter, r *http.Request) {
 	case r.Method == http.MethodPost && path == "/__api/view":
 		var body contracts.ApiViewRequest
 		if err := decodeJSONBody(r, &body); err != nil {
-			writeJSON(w, http.StatusInternalServerError, apiErrorBody(contracts.E_INTERNAL, err.Error()))
+			d.writeInternalError(w, r, err)
 			return
 		}
 		res, err := d.PerformView(ctx, body)
 		if err != nil {
-			writeJSON(w, http.StatusInternalServerError, apiErrorBody(contracts.E_INTERNAL, err.Error()))
+			d.writeInternalError(w, r, err)
 			return
 		}
 		writeJSON(w, http.StatusOK, res)
@@ -303,12 +308,12 @@ func (d *Daemon) handleAPI(w http.ResponseWriter, r *http.Request) {
 	case r.Method == http.MethodPost && path == "/__api/act":
 		var body contracts.ApiActRequest
 		if err := decodeJSONBody(r, &body); err != nil {
-			writeJSON(w, http.StatusInternalServerError, apiErrorBody(contracts.E_INTERNAL, err.Error()))
+			d.writeInternalError(w, r, err)
 			return
 		}
 		res, err := d.PerformAct(ctx, body)
 		if err != nil {
-			writeJSON(w, http.StatusInternalServerError, apiErrorBody(contracts.E_INTERNAL, err.Error()))
+			d.writeInternalError(w, r, err)
 			return
 		}
 		status := res.Status
@@ -320,7 +325,7 @@ func (d *Daemon) handleAPI(w http.ResponseWriter, r *http.Request) {
 	case r.Method == http.MethodPost && path == "/__api/batch":
 		var body contracts.ApiBatchRequest
 		if err := decodeJSONBody(r, &body); err != nil {
-			writeJSON(w, http.StatusInternalServerError, apiErrorBody(contracts.E_INTERNAL, err.Error()))
+			d.writeInternalError(w, r, err)
 			return
 		}
 		writeJSON(w, http.StatusOK, d.PerformBatch(ctx, body))
@@ -338,7 +343,7 @@ func (d *Daemon) handleAPI(w http.ResponseWriter, r *http.Request) {
 			ProjectSlug: projectSlug,
 		})
 		if err != nil {
-			writeJSON(w, http.StatusInternalServerError, apiErrorBody(contracts.E_INTERNAL, err.Error()))
+			d.writeInternalError(w, r, err)
 			return
 		}
 		writeJSON(w, http.StatusOK, res)
@@ -346,12 +351,12 @@ func (d *Daemon) handleAPI(w http.ResponseWriter, r *http.Request) {
 	case r.Method == http.MethodPost && path == "/__api/permit":
 		var body contracts.ApiPermitRequest
 		if err := decodeJSONBody(r, &body); err != nil {
-			writeJSON(w, http.StatusInternalServerError, apiErrorBody(contracts.E_INTERNAL, err.Error()))
+			d.writeInternalError(w, r, err)
 			return
 		}
 		res, err := d.PermitSkill(ctx, body)
 		if err != nil {
-			writeJSON(w, http.StatusInternalServerError, apiErrorBody(contracts.E_INTERNAL, err.Error()))
+			d.writeInternalError(w, r, err)
 			return
 		}
 		writeJSON(w, http.StatusOK, res)
@@ -359,12 +364,12 @@ func (d *Daemon) handleAPI(w http.ResponseWriter, r *http.Request) {
 	case r.Method == http.MethodPost && path == "/__api/revoke":
 		var body contracts.ApiRevokeRequest
 		if err := decodeJSONBody(r, &body); err != nil {
-			writeJSON(w, http.StatusInternalServerError, apiErrorBody(contracts.E_INTERNAL, err.Error()))
+			d.writeInternalError(w, r, err)
 			return
 		}
 		res, err := d.RevokeSkill(ctx, body)
 		if err != nil {
-			writeJSON(w, http.StatusInternalServerError, apiErrorBody(contracts.E_INTERNAL, err.Error()))
+			d.writeInternalError(w, r, err)
 			return
 		}
 		writeJSON(w, http.StatusOK, res)
@@ -376,7 +381,7 @@ func (d *Daemon) handleAPI(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Query().Get("layered") == "1" {
 			res, err := d.GetLayeredSettings(ctx, resolvedDir)
 			if err != nil {
-				writeJSON(w, http.StatusInternalServerError, apiErrorBody(contracts.E_INTERNAL, err.Error()))
+				d.writeInternalError(w, r, err)
 				return
 			}
 			writeJSON(w, http.StatusOK, res)
@@ -384,7 +389,7 @@ func (d *Daemon) handleAPI(w http.ResponseWriter, r *http.Request) {
 		}
 		res, err := d.GetSettings(ctx, resolvedDir)
 		if err != nil {
-			writeJSON(w, http.StatusInternalServerError, apiErrorBody(contracts.E_INTERNAL, err.Error()))
+			d.writeInternalError(w, r, err)
 			return
 		}
 		writeJSON(w, http.StatusOK, res)
@@ -392,19 +397,19 @@ func (d *Daemon) handleAPI(w http.ResponseWriter, r *http.Request) {
 	case r.Method == http.MethodPatch && path == "/__api/settings":
 		var body SettingsUpdateRequest
 		if err := decodeJSONBody(r, &body); err != nil {
-			writeJSON(w, http.StatusInternalServerError, apiErrorBody(contracts.E_INTERNAL, err.Error()))
+			d.writeInternalError(w, r, err)
 			return
 		}
 		effective, err := d.UpdateSettings(ctx, body)
 		if err != nil {
-			writeJSON(w, http.StatusInternalServerError, apiErrorBody(contracts.E_INTERNAL, err.Error()))
+			d.writeInternalError(w, r, err)
 			return
 		}
 		if r.URL.Query().Get("layered") == "1" || body.Layered {
 			resolvedDir := d.resolveProjectDirFromParams(ctx, body.Project, body.ProjectDir)
 			layered, lErr := d.GetLayeredSettings(ctx, resolvedDir)
 			if lErr != nil {
-				writeJSON(w, http.StatusInternalServerError, apiErrorBody(contracts.E_INTERNAL, lErr.Error()))
+				d.writeInternalError(w, r, lErr)
 				return
 			}
 			writeJSON(w, http.StatusOK, layered)
@@ -419,13 +424,13 @@ func (d *Daemon) handleAPI(w http.ResponseWriter, r *http.Request) {
 			ProjectDir string `json:"projectDir,omitempty"`
 		}
 		if err := decodeJSONBody(r, &body); err != nil {
-			writeJSON(w, http.StatusInternalServerError, apiErrorBody(contracts.E_INTERNAL, err.Error()))
+			d.writeInternalError(w, r, err)
 			return
 		}
 		resolvedDir := d.resolveProjectDirFromParams(ctx, body.Project, body.ProjectDir)
 		res, err := d.PreviewSettings(ctx, body.StudioSettingsPatch, resolvedDir)
 		if err != nil {
-			writeJSON(w, http.StatusInternalServerError, apiErrorBody(contracts.E_INTERNAL, err.Error()))
+			d.writeInternalError(w, r, err)
 			return
 		}
 		writeJSON(w, http.StatusOK, res)
@@ -454,11 +459,12 @@ func (d *Daemon) handleAPI(w http.ResponseWriter, r *http.Request) {
 			))
 			return
 		}
+		d.invalidateServiceCache()
 
 		if d.customServiceManager != nil {
 			installed, err := d.customServiceManager.Install(ctx)
 			if err != nil {
-				writeJSON(w, http.StatusInternalServerError, apiErrorBody(contracts.E_INTERNAL, err.Error()))
+				d.writeInternalError(w, r, err)
 				return
 			}
 			writeJSON(w, http.StatusOK, contracts.ApiServiceActionResponse{
@@ -473,7 +479,7 @@ func (d *Daemon) handleAPI(w http.ResponseWriter, r *http.Request) {
 
 		pre, err := d.getServiceManager().Inspect(ctx)
 		if err != nil {
-			writeJSON(w, http.StatusInternalServerError, apiErrorBody(contracts.E_INTERNAL, err.Error()))
+			d.writeInternalError(w, r, err)
 			return
 		}
 		if !pre.Supported || pre.UnitFile == "" {
@@ -504,6 +510,7 @@ func (d *Daemon) handleAPI(w http.ResponseWriter, r *http.Request) {
 			go func() {
 				time.Sleep(60 * time.Millisecond)
 				if _, installErr := handoffMgr.Install(context.Background()); installErr != nil {
+					d.logf("service install handoff failed: %v", installErr)
 					os.Exit(1)
 				}
 				os.Exit(0)
@@ -514,7 +521,7 @@ func (d *Daemon) handleAPI(w http.ResponseWriter, r *http.Request) {
 
 		installed, err := d.getServiceManager().Install(ctx)
 		if err != nil {
-			writeJSON(w, http.StatusInternalServerError, apiErrorBody(contracts.E_INTERNAL, err.Error()))
+			d.writeInternalError(w, r, err)
 			return
 		}
 		writeJSON(w, http.StatusOK, contracts.ApiServiceActionResponse{
@@ -533,9 +540,10 @@ func (d *Daemon) handleAPI(w http.ResponseWriter, r *http.Request) {
 			))
 			return
 		}
+		d.invalidateServiceCache()
 		removed, err := d.getServiceManager().Remove(ctx)
 		if err != nil {
-			writeJSON(w, http.StatusInternalServerError, apiErrorBody(contracts.E_INTERNAL, err.Error()))
+			d.writeInternalError(w, r, err)
 			return
 		}
 		writeJSON(w, http.StatusOK, contracts.ApiServiceActionResponse{
@@ -562,7 +570,7 @@ func (d *Daemon) handleAPI(w http.ResponseWriter, r *http.Request) {
 			Scope:       scope,
 		})
 		if err != nil {
-			writeJSON(w, http.StatusInternalServerError, apiErrorBody(contracts.E_INTERNAL, err.Error()))
+			d.writeInternalError(w, r, err)
 			return
 		}
 		writeJSON(w, http.StatusOK, res)
@@ -570,12 +578,12 @@ func (d *Daemon) handleAPI(w http.ResponseWriter, r *http.Request) {
 	case r.Method == http.MethodPatch && path == "/__api/audit/settings":
 		var body contracts.ApiAuditSettingsPatchRequest
 		if err := decodeJSONBody(r, &body); err != nil {
-			writeJSON(w, http.StatusInternalServerError, apiErrorBody(contracts.E_INTERNAL, err.Error()))
+			d.writeInternalError(w, r, err)
 			return
 		}
 		res, err := d.UpdateAuditSettings(ctx, body)
 		if err != nil {
-			writeJSON(w, http.StatusInternalServerError, apiErrorBody(contracts.E_INTERNAL, err.Error()))
+			d.writeInternalError(w, r, err)
 			return
 		}
 		writeJSON(w, http.StatusOK, res)
@@ -584,7 +592,7 @@ func (d *Daemon) handleAPI(w http.ResponseWriter, r *http.Request) {
 		pageID := r.URL.Query().Get("pageId")
 		res, err := d.Diagnose(ctx, pageID)
 		if err != nil {
-			writeJSON(w, http.StatusInternalServerError, apiErrorBody(contracts.E_INTERNAL, err.Error()))
+			d.writeInternalError(w, r, err)
 			return
 		}
 		writeJSON(w, http.StatusOK, res)

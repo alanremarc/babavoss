@@ -12,6 +12,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 
 	"github.com/alanremarc/babavoss/internal/contracts"
 	"github.com/alanremarc/babavoss/internal/core"
@@ -119,22 +120,157 @@ func HashSkillSourceDir(skillDir string) (string, error) {
 	})
 }
 
-func loadSkillAtDir(skillDir string, source contracts.SkillSourceKind) (*contracts.DiscoveredSkill, error) {
+type cachedDirHash struct {
+	fingerprint string
+	sha256      string
+}
+
+func computeDirFingerprint(dir string, skipDirs map[string]bool) (string, error) {
+	info, err := os.Stat(dir)
+	if err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			return "<missing>", nil
+		}
+		return "", err
+	}
+	if !info.IsDir() {
+		return "<notdir>", nil
+	}
+
+	type metaEntry struct {
+		rel     string
+		size    int64
+		modNano int64
+	}
+
+	var entries []metaEntry
+	err = filepath.WalkDir(dir, func(path string, d fs.DirEntry, walkErr error) error {
+		if walkErr != nil {
+			return walkErr
+		}
+		if path == dir {
+			return nil
+		}
+		if skipDirs[d.Name()] {
+			if d.IsDir() {
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		if !d.Type().IsRegular() {
+			return nil
+		}
+		rel, err := filepath.Rel(dir, path)
+		if err != nil {
+			return err
+		}
+		fi, err := d.Info()
+		if err != nil {
+			return err
+		}
+		entries = append(entries, metaEntry{
+			rel:     filepath.ToSlash(rel),
+			size:    fi.Size(),
+			modNano: fi.ModTime().UnixNano(),
+		})
+		return nil
+	})
+	if err != nil {
+		return "", err
+	}
+
+	sort.Slice(entries, func(i, j int) bool {
+		return entries[i].rel < entries[j].rel
+	})
+
+	var sb strings.Builder
+	for _, e := range entries {
+		sb.WriteString(e.rel)
+		sb.WriteByte(0)
+		sb.WriteString(strconv.FormatInt(e.size, 10))
+		sb.WriteByte(0)
+		sb.WriteString(strconv.FormatInt(e.modNano, 10))
+		sb.WriteByte('\n')
+	}
+	return sb.String(), nil
+}
+
+func (r *FileSkillRegistry) cachedHashDirectory(kind, dir string, skipDirs map[string]bool) (string, error) {
+	cleanDir := absPath(dir)
+	fp, err := computeDirFingerprint(cleanDir, skipDirs)
+	if err != nil {
+		return "", err
+	}
+	cacheKey := kind + "\x00" + cleanDir
+
+	r.cacheMu.RLock()
+	cached, ok := r.hashCache[cacheKey]
+	r.cacheMu.RUnlock()
+	if ok && cached.fingerprint == fp {
+		return cached.sha256, nil
+	}
+
+	digest, err := hashDirectorySkipping(cleanDir, skipDirs)
+	if err != nil {
+		return "", err
+	}
+
+	r.cacheMu.Lock()
+	if r.hashCache == nil {
+		r.hashCache = make(map[string]cachedDirHash)
+	}
+	r.hashCache[cacheKey] = cachedDirHash{
+		fingerprint: fp,
+		sha256:      digest,
+	}
+	r.cacheMu.Unlock()
+	return digest, nil
+}
+
+// InvalidateDir drops cached SHA-256 digests associated with dir or subdirectories beneath it.
+func (r *FileSkillRegistry) InvalidateDir(dir string) {
+	cleanDir := absPath(dir)
+	prefix := cleanDir + string(filepath.Separator)
+
+	r.cacheMu.Lock()
+	for k := range r.hashCache {
+		idx := strings.IndexByte(k, 0)
+		if idx < 0 {
+			continue
+		}
+		cachedPath := k[idx+1:]
+		if cachedPath == cleanDir || strings.HasPrefix(cachedPath, prefix) {
+			delete(r.hashCache, k)
+		}
+	}
+	r.cacheMu.Unlock()
+}
+
+// InvalidateAll clears all cached bundle and source directory SHA-256 digests.
+func (r *FileSkillRegistry) InvalidateAll() {
+	r.cacheMu.Lock()
+	clear(r.hashCache)
+	r.cacheMu.Unlock()
+}
+
+func (r *FileSkillRegistry) readValidManifest(skillDir string) (*contracts.SurfaceManifest, bool) {
 	manifestPath := filepath.Join(skillDir, "surface.json")
 	rawBytes, err := os.ReadFile(manifestPath)
 	if err != nil {
-		if errors.Is(err, os.ErrNotExist) {
-			return nil, nil
-		}
-		return nil, nil
+		return nil, false
 	}
 
 	validated := core.ValidateManifestJSON(rawBytes)
 	if !validated.OK || validated.Manifest == nil {
-		return nil, nil
+		if r.OnManifestWarning != nil {
+			r.OnManifestWarning(manifestPath, validated.Errors)
+		}
+		return nil, false
 	}
+	return validated.Manifest, true
+}
 
-	manifest := *validated.Manifest
+func (r *FileSkillRegistry) buildDiscoveredSkill(skillDir string, source contracts.SkillSourceKind, manifest contracts.SurfaceManifest) (*contracts.DiscoveredSkill, error) {
 	absDir := absPath(skillDir)
 	distDir := resolveFromDir(absDir, manifest.Dist)
 	entryPath := resolveFromDir(absDir, manifest.Entry)
@@ -148,14 +284,21 @@ func loadSkillAtDir(skillDir string, source contracts.SkillSourceKind) (*contrac
 
 	if fileExists(filepath.Join(distDir, "surface.js")) {
 		mode = contracts.SkillBundlePacked
-		hash, err := HashDirectory(distDir)
+		hash, err := r.cachedHashDirectory("packed", distDir, map[string]bool{
+			"node_modules": true,
+			".git":         true,
+		})
 		if err != nil {
 			return nil, err
 		}
 		bundleSha256 = hash
 	} else {
 		mode = contracts.SkillBundleDev
-		hash, err := HashSkillSourceDir(absDir)
+		hash, err := r.cachedHashDirectory("dev", absDir, map[string]bool{
+			"node_modules": true,
+			".git":         true,
+			"dist":         true,
+		})
 		if err != nil {
 			return nil, err
 		}
@@ -177,7 +320,11 @@ func loadSkillAtDir(skillDir string, source contracts.SkillSourceKind) (*contrac
 
 // FileSkillRegistry discovers skills from project roots and global skill directories.
 type FileSkillRegistry struct {
-	globalSkillDirs []string
+	globalSkillDirs   []string
+	OnManifestWarning func(manifestPath string, errs []string)
+
+	cacheMu   sync.RWMutex
+	hashCache map[string]cachedDirHash
 }
 
 // NewFileSkillRegistry creates a FileSkillRegistry with optional global skill roots.
@@ -188,7 +335,10 @@ func NewFileSkillRegistry(globalSkillDirs ...string) *FileSkillRegistry {
 			dirs = append(dirs, trimmed)
 		}
 	}
-	return &FileSkillRegistry{globalSkillDirs: dirs}
+	return &FileSkillRegistry{
+		globalSkillDirs: dirs,
+		hashCache:       make(map[string]cachedDirHash),
+	}
 }
 
 type skillRoot struct {
@@ -196,10 +346,13 @@ type skillRoot struct {
 	source contracts.SkillSourceKind
 }
 
-// Discover scans project roots first, then global roots, deduplicating by skill name and sorting by name.
-func (r *FileSkillRegistry) Discover(ctx context.Context, projectDir string) ([]contracts.DiscoveredSkill, error) {
+func (r *FileSkillRegistry) walkCandidateSkills(
+	ctx context.Context,
+	projectDir string,
+	visit func(candidateDir string, source contracts.SkillSourceKind, manifest contracts.SurfaceManifest) (stop bool, err error),
+) error {
 	if err := checkCtx(ctx); err != nil {
-		return nil, err
+		return err
 	}
 
 	roots := make([]skillRoot, 0, 3+len(r.globalSkillDirs))
@@ -214,7 +367,8 @@ func (r *FileSkillRegistry) Discover(ctx context.Context, projectDir string) ([]
 		roots = append(roots, skillRoot{dir: dir, source: contracts.SkillSourceGlobal})
 	}
 
-	found := make(map[string]contracts.DiscoveredSkill)
+	seenDirs := make(map[string]struct{})
+
 	for _, root := range roots {
 		entries, err := os.ReadDir(root.dir)
 		if err != nil {
@@ -236,17 +390,49 @@ func (r *FileSkillRegistry) Discover(ctx context.Context, projectDir string) ([]
 				}
 			}
 
-			skill, err := loadSkillAtDir(candidateDir, root.source)
-			if err != nil {
-				return nil, err
+			canonicalDir := absPath(candidateDir)
+			if resolved, symErr := filepath.EvalSymlinks(candidateDir); symErr == nil {
+				canonicalDir = filepath.Clean(resolved)
 			}
-			if skill == nil {
+			if _, seen := seenDirs[canonicalDir]; seen {
 				continue
 			}
-			if _, exists := found[skill.Name]; !exists {
-				found[skill.Name] = *skill
+			seenDirs[canonicalDir] = struct{}{}
+
+			manifest, ok := r.readValidManifest(candidateDir)
+			if !ok {
+				continue
+			}
+
+			stop, visitErr := visit(candidateDir, root.source, *manifest)
+			if visitErr != nil {
+				return visitErr
+			}
+			if stop {
+				return nil
 			}
 		}
+	}
+
+	return nil
+}
+
+// Discover scans project roots first, then global roots, deduplicating by skill name and sorting by name.
+func (r *FileSkillRegistry) Discover(ctx context.Context, projectDir string) ([]contracts.DiscoveredSkill, error) {
+	found := make(map[string]contracts.DiscoveredSkill)
+	err := r.walkCandidateSkills(ctx, projectDir, func(candidateDir string, source contracts.SkillSourceKind, manifest contracts.SurfaceManifest) (bool, error) {
+		if _, exists := found[manifest.Name]; exists {
+			return false, nil
+		}
+		skill, err := r.buildDiscoveredSkill(candidateDir, source, manifest)
+		if err != nil {
+			return false, err
+		}
+		found[skill.Name] = *skill
+		return false, nil
+	})
+	if err != nil {
+		return nil, err
 	}
 
 	result := make([]contracts.DiscoveredSkill, 0, len(found))
@@ -260,17 +446,22 @@ func (r *FileSkillRegistry) Discover(ctx context.Context, projectDir string) ([]
 	return result, nil
 }
 
-// Find discovers skills for projectDir and returns the skill matching skillName, or nil.
+// Find scans candidate roots in precedence order and hashes only the skill matching skillName, or returns nil.
 func (r *FileSkillRegistry) Find(ctx context.Context, projectDir string, skillName string) (*contracts.DiscoveredSkill, error) {
-	all, err := r.Discover(ctx, projectDir)
+	var match *contracts.DiscoveredSkill
+	err := r.walkCandidateSkills(ctx, projectDir, func(candidateDir string, source contracts.SkillSourceKind, manifest contracts.SurfaceManifest) (bool, error) {
+		if manifest.Name != skillName {
+			return false, nil
+		}
+		skill, err := r.buildDiscoveredSkill(candidateDir, source, manifest)
+		if err != nil {
+			return false, err
+		}
+		match = skill
+		return true, nil
+	})
 	if err != nil {
 		return nil, err
 	}
-	for _, s := range all {
-		if s.Name == skillName {
-			cp := s
-			return &cp, nil
-		}
-	}
-	return nil, nil
+	return match, nil
 }
