@@ -1,0 +1,21 @@
+// Single static binary entrypoint for the Baba Studio host daemon and `baba` CLI.
+package main
+
+import (
+	"context"
+	"os"
+
+	"github.com/alanremarc/babavoss/internal/cli"
+	"github.com/alanremarc/babavoss/internal/daemon"
+)
+
+var version = "0.92.0"
+
+func main() {
+	os.Exit(cli.Run(context.Background(), os.Args[1:], cli.Deps{
+		Stdout:              os.Stdout,
+		Stderr:              os.Stderr,
+		Version:             version,
+		RunForegroundDaemon: daemon.RunForeground,
+	}))
+}
