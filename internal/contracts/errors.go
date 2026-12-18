@@ -1,0 +1,31 @@
+// Package contracts defines Layer 0 pure Go protocol types, error codes, and port interfaces.
+package contracts
+
+// ErrorCode is a canonical Baba Studio protocol error code.
+type ErrorCode string
+
+const (
+	E_CAPABILITY_DENIED ErrorCode = "E_CAPABILITY_DENIED"
+	E_STALE_GEN         ErrorCode = "E_STALE_GEN"
+	E_REFUSED           ErrorCode = "E_REFUSED"
+	E_NOT_FOUND         ErrorCode = "E_NOT_FOUND"
+	E_INVALID_REQUEST   ErrorCode = "E_INVALID_REQUEST"
+	E_LEASE_LOST        ErrorCode = "E_LEASE_LOST"
+	E_UNAUTHORIZED      ErrorCode = "E_UNAUTHORIZED"
+	E_RUNTIME_FAILED    ErrorCode = "E_RUNTIME_FAILED"
+	E_MANIFEST_INVALID  ErrorCode = "E_MANIFEST_INVALID"
+	E_HASH_MISMATCH     ErrorCode = "E_HASH_MISMATCH"
+	E_INTERNAL          ErrorCode = "E_INTERNAL"
+)
+
+// SurfaceErrorShape is the serialized error payload returned across RPC and HTTP APIs.
+type SurfaceErrorShape struct {
+	Code    ErrorCode      `json:"code"`
+	Message string         `json:"message"`
+	Details map[string]any `json:"details,omitempty"`
+}
+
+// Error implements the standard Go error interface.
+func (e SurfaceErrorShape) Error() string {
+	return string(e.Code) + ": " + e.Message
+}
