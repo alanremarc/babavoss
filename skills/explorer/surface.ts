@@ -1,6 +1,6 @@
 // Phase 1 Surface VM logic for the explorer skill: journal explorations, stamped pieces, traces, strokes, tree reader, and git change map
 
-import type { ActResult, HandleDescriptor, HostCapabilityClient, SurfaceGlobal, ViewSnapshot } from "../../src/contracts/index.ts"
+import type { ActResult, HandleDescriptor, HostCapabilityClient, SurfaceGlobal, ViewSnapshot } from "../../sdk/contracts/index.ts"
 import { extractLines, verifyPieceAgainstText, type KeptPiece } from "./pieces.ts"
 
 export interface TraceEntry {

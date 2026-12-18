@@ -1,6 +1,6 @@
 // Phase 1 Surface VM logic for the imagine skill: spatial boards, relative topology, overlap audit/resolve, nested board links, and canvas file sync
 
-import type { ActResult, HandleDescriptor, HostCapabilityClient, SurfaceGlobal, ViewSnapshot } from "../../src/contracts/index.ts"
+import type { ActResult, HandleDescriptor, HostCapabilityClient, SurfaceGlobal, ViewSnapshot } from "../../sdk/contracts/index.ts"
 import {
   auditBoardLayout,
   boardFilePath,

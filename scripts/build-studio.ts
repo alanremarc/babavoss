@@ -1,4 +1,4 @@
-// Builds src/studio-ui/ (React + Tailwind v4 + Inter fonts) into internal/studioembed/assets/ for Go //go:embed
+// Builds frontend/ (React + Tailwind v4 + Inter fonts) into backend/internal/daemon/studioembed/assets/ for Go //go:embed
 
 import { mkdir, readdir, rm, writeFile } from "node:fs/promises"
 import { join } from "node:path"
@@ -10,8 +10,8 @@ import {
   type ImportedCssSheet,
 } from "./build-utils.ts"
 
-const STUDIO_UI_ROOT = join(REPO_ROOT, "src", "studio-ui")
-const OUT_DIR = join(REPO_ROOT, "internal", "studioembed", "assets")
+const STUDIO_UI_ROOT = join(REPO_ROOT, "frontend")
+const OUT_DIR = join(REPO_ROOT, "backend", "internal", "daemon", "studioembed", "assets")
 
 export async function buildStudioAssetsToEmbed(): Promise<readonly string[]> {
   await rm(OUT_DIR, { recursive: true, force: true })
@@ -60,5 +60,5 @@ export async function buildStudioAssetsToEmbed(): Promise<readonly string[]> {
 
 if (import.meta.main) {
   const files = await buildStudioAssetsToEmbed()
-  console.log(`studioembed: wrote ${files.length} files to internal/studioembed/assets/ (${files.join(", ")})`)
+  console.log(`studioembed: wrote ${files.length} files to backend/internal/daemon/studioembed/assets/ (${files.join(", ")})`)
 }

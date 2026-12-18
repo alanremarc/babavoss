@@ -1,6 +1,6 @@
 // Phase 1 Surface VM logic for the verification skill: suite discovery via host.fs.read, live step runs, and tree-staleness tracking
 
-import type { ActResult, HandleDescriptor, HostCapabilityClient, SurfaceGlobal, ViewSnapshot } from "../../src/contracts/index.ts"
+import type { ActResult, HandleDescriptor, HostCapabilityClient, SurfaceGlobal, ViewSnapshot } from "../../sdk/contracts/index.ts"
 import { isCase, parseCase, parseSuite, type BrokenCase, type VerificationCase, type Where } from "./cases.ts"
 
 export type StepOutcome = "pending" | "pass" | "fail" | "skip"

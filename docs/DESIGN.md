@@ -21,7 +21,7 @@ Baba Studio splits the system across a strict kernel/user-space boundary:
 
 ### Pluggable `HeadlessRuntime` Port
 
-When a `pageId` runs headless (or when an agent reads a closed checkpointed `pageId`), the daemon runs the Page VM behind a `HeadlessRuntime` port (`internal/contracts/`):
+When a `pageId` runs headless (or when an agent reads a closed checkpointed `pageId`), the daemon runs the Page VM behind a `HeadlessRuntime` port (`backend/internal/contracts/`):
 
 1. **Lightpanda CDP adapter (optional default when installed)**: runs the skill in [Lightpanda](https://lightpanda.io/) (Zig + V8 headless browser) over Chrome DevTools Protocol (`Runtime.evaluate`, page navigation, console/error forwarding). Fast startup, tiny memory footprint, real V8 + DOM semantics.
 2. **Embedded QuickJS-NG adapter (`fastschema/qjs` via `wazero`, pure Go, `CGO_ENABLED=0`)**: runs Phase 1 `dist/surface.js` inside an isolated WebAssembly JS sandbox (with browser globals stubbed and `window.__SURFACE_HEADLESS = true`, zero host/WASI/OS authority exposed to skill code). Requires zero external binaries and zero Node/Bun runtime.
@@ -227,7 +227,7 @@ Grants are **never** stored by skill name alone. Every grant in `~/.surface/perm
 
 ## 7. Agent CLI (`baba`), Net Diffs & Optimistic Concurrency
 
-The agent interacts with Baba Studio strictly through the `baba` CLI (built from `cmd/baba` + `internal/cli`, talking to the Go Host Daemon on `127.0.0.1:7777`).
+The agent interacts with Baba Studio strictly through the `baba` CLI (built from `backend/cmd/baba` + `backend/internal/cli`, talking to the Go Host Daemon on `127.0.0.1:7777`).
 
 ### Pull-Based Per-Route Net Diffs
 
@@ -275,7 +275,7 @@ Every line is a self-contained JSON record with `ts`, `pageId`, `skill`, `actor`
 
 ### Built-In Self-Diagnostics Analyzer
 
-A pure analyzer in `src/core/` reads `audit/<pageId>.jsonl` and flags concrete health signals:
+A pure analyzer in `backend/internal/core/` reads `audit/<pageId>.jsonl` and flags concrete health signals:
 
 - **View bloat**: routes whose `viewBytes` exceed budget (causing agent context drag).
 - **Refusal loops (`422`)**: repeated refusals on the same handle (indicates unclear handle schema, missing preconditions in `facts`, or misleading skill promptware).
@@ -320,29 +320,33 @@ Skills are verified exclusively through their public contract using the `story()
 ## 11. Repository & Hexagonal Layer Map
 
 ```text
-cmd/
-└── baba/        # Static Go binary entrypoint (CGO_ENABLED=0)
-internal/
-├── contracts/   # Layer 0: Go protocol schemas, error codes, port interfaces
-├── core/        # Layer 1: Pure Go domain logic (lease machine, policy/hash, net-diff, concurrency, diagnostics)
-├── salience/    # Layer 1: Salience GFM 5-level microscope parser, analyzer, promptware workspace scanner
-├── stores/      # Layer 2: ~/.surface & 3-layer .baba/ file adapters, skill discovery, dist/ SHA-256 hasher
-├── capabilities/# Layer 2: Default-deny host.* capability executors & symlink-safe policy enforcement
-├── headless/    # Layer 2: HeadlessRuntime adapters (Lightpanda CDP + QuickJS-NG via wazero)
-├── watcher/     # Layer 2: Conventional fsnotify SkillWatcher (SKILL.md, references/, dist/)
-├── service/     # Layer 2: OS user-service adapters (systemd --user / launchd)
-├── fspicker/    # Layer 2: Git repo/worktree discovery, folder browser, OS picker wrapper
-├── studioembed/ # Layer 2: //go:embed pre-built Studio UI assets & HTML bootstrapper
-├── daemon/      # Layer 2: Host Daemon HTTP/WS/SSE server (127.0.0.1:7777, *.localhost router)
-└── cli/         # Layer 3: Thin `baba` CLI parser, commands, and formatting
-src/
-├── contracts/   # Layer 0 (TS SDK): Protocol & manifest types for skills & browser client
-├── core/        # Layer 1 (TS SDK): `story()` black-box test harness & salience/surface helpers
-├── client/      # Layer 3 (TS SDK): Browser helper SDK (boot, host.* RPC client, follower bridge)
-├── kit/         # Layer 3 (TS SDK): Opt-in Tailwind v4 + shadcn UI kit (`babavoss/ui`)
-└── studio-ui/   # Layer 3 (UI): React + Tailwind v4 Baba Studio frontend (built into internal/studioembed/assets/)
-scripts/         # Studio embed & split skill dist builders (`build-studio.ts`, `build-skills.ts`)
-skills/          # Layer 4: Bundled skills (`babavoss`, `explorer`, `imagine`, `review`, `verification`)
-spec/            # Layer 4: TS SDK, story(), client, and black-box ./dist/baba E2E specs
-.agents/skills/  # Repo-local skill symlinks into `skills/`
+backend/
+├── cmd/baba/                     # Static Go binary entrypoint (CGO_ENABLED=0)
+└── internal/
+    ├── contracts/                # Layer 0: Go protocol schemas, error codes, port interfaces
+    ├── core/                     # Layer 1: Pure Go domain logic (lease machine, policy/hash, net-diff, concurrency, diagnostics)
+    ├── salience/                 # Layer 1: Salience GFM 5-level microscope parser, analyzer, promptware workspace scanner
+    ├── adapters/
+    │   ├── stores/               # Layer 2: ~/.surface & 3-layer .baba/ file adapters, skill discovery, dist/ SHA-256 hasher
+    │   ├── capabilities/         # Layer 2: Default-deny host.* capability executors & symlink-safe policy enforcement
+    │   ├── headless/             # Layer 2: HeadlessRuntime adapters (Lightpanda CDP + QuickJS-NG via wazero)
+    │   ├── watcher/              # Layer 2: Conventional fsnotify SkillWatcher (SKILL.md, references/, dist/)
+    │   ├── service/              # Layer 2: OS user-service adapters (systemd --user / launchd)
+    │   └── fspicker/             # Layer 2: Git repo/worktree discovery, folder browser, OS picker wrapper
+    ├── daemon/                   # Layer 2: Host Daemon HTTP/WS/SSE server (127.0.0.1:7777, *.localhost router)
+    │   └── studioembed/          # Layer 2: //go:embed pre-built Studio UI assets & HTML bootstrapper
+    └── cli/                      # Layer 3: Thin `baba` CLI parser, commands, and formatting
+frontend/                         # Layer 3: React + Tailwind v4 Baba Studio SPA (built into backend/internal/daemon/studioembed/assets/)
+└── skills/salience/              # Frontend Salience 5-level zoom grammar & view types
+sdk/
+├── contracts/                    # Layer 0 (TS SDK): Protocol & manifest types for skills & browser client
+├── core/                         # Layer 1 (TS SDK): `story()` black-box test harness, net-diff & policy helpers
+├── client/                       # Layer 3 (TS SDK): Browser helper SDK (boot, host.* RPC client, follower bridge)
+└── ui/                           # Layer 3 (TS SDK): Opt-in Tailwind v4 + shadcn UI kit (`babavoss/ui`)
+scripts/                          # Studio embed & split skill dist builders (`build-studio.ts`, `build-skills.ts`)
+skills/                           # Layer 4: Bundled skills (`babavoss`, `explorer`, `imagine`, `review`, `verification`)
+site/                             # Public landing site (`babavoss.org`)
+docs/                             # Architecture and protocol design documentation (`DESIGN.md`)
+tests/                            # Layer 4: TS SDK, story(), frontend zoom, and black-box ./dist/baba E2E specs
+.agents/skills/                   # Repo-local skill symlinks into `skills/`
 ```

@@ -11,7 +11,7 @@ A **baba** is a sandboxed web app running inside a concrete browser or headless 
 
 When this skill is invoked (before operating pages or answering about the workspace):
 
-1. **Bootstrap the `baba` binary once if missing:** check `command -v baba`. If missing, install the single static Go binary for the host OS/arch (`~/.local/bin/baba` — no Bun or Node required to run Baba Studio or packed skills; if building from source with Go, run `CGO_ENABLED=0 go build -o ~/.local/bin/baba ./cmd/baba`).
+1. **Bootstrap the `baba` binary once if missing:** check `command -v baba`. If missing, install the single static Go binary for the host OS/arch (`~/.local/bin/baba` — no Bun or Node required to run Baba Studio or packed skills; if building from source with Go, run `CGO_ENABLED=0 go build -o ~/.local/bin/baba ./backend/cmd/baba`).
 2. **Open Baba Studio on the current project:**
    ```sh
    baba open

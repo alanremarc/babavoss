@@ -35,7 +35,7 @@ jobs:
           if ! git rev-parse -q --verify "refs/tags/v$version" > /dev/null; then
             grep -q "^## $version\$" CHANGELOG.md || { echo "CHANGELOG.md has no section ## $version"; exit 1; }
             echo "release=true" >> "$GITHUB_OUTPUT"
-          elif ! git diff --quiet "v$version" HEAD -- package.json src skills; then
+          elif ! git diff --quiet "v$version" HEAD -- package.json backend frontend sdk skills go.mod; then
             echo "The package changed since v$version: raise the version in package.json and write its section in CHANGELOG.md."
             exit 1
           else

@@ -1,7 +1,7 @@
 // Black-box story() spec for the explorer skill: journal, traces, self-verifying pieces (hold/moved/changed/gone), strokes, and round-trip
 
 import { describe, expect, it } from "bun:test"
-import { story } from "../../src/core/index.ts"
+import { story } from "../../sdk/core/index.ts"
 import { createExplorerSurface } from "./surface.ts"
 
 describe("explorer skill (black-box story)", () => {

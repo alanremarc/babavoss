@@ -7,8 +7,8 @@ import {
   cn,
   require_jsx_runtime,
   require_jsx_dev_runtime
-} from "./chunk-index-r3gd7sss.js";
-__chunks(import.meta.url,["haa5bedk","kk6x91j5","r3gd7sss"],[["./ui.js",2],["./chunk-markdown-render-kk6x91j5.js",2],["./chunk-index-r3gd7sss.js"]],0);
+} from "./chunk-index-5gtcqgy5.js";
+__chunks(import.meta.url,["z5dnpmya","6v0qv2fx","5gtcqgy5"],[["./ui.js",2],["./chunk-markdown-render-6v0qv2fx.js",2],["./chunk-index-5gtcqgy5.js"]],0);
 
 // node_modules/scheduler/cjs/scheduler.development.js
 var require_scheduler_development = __commonJS(function(exports) {
@@ -18195,7 +18195,7 @@ var __iconData24 = {
 };
 __iconData24.node;
 var X = createLucideIcon(__iconData24);
-// src/kit/prefs.ts
+// sdk/ui/prefs.ts
 var import_react4 = __toESM(require_react(), 1);
 var cache = new Map;
 var listeners = new Map;
@@ -18277,10 +18277,10 @@ function usePref(key, initial) {
   }, [key, initial]);
   return [key ? persisted : local, set];
 }
-// src/kit/surface.tsx
+// sdk/ui/surface.tsx
 var import_react8 = __toESM(require_react(), 1);
 var import_client = __toESM(require_client(), 1);
-// src/contracts/errors.ts
+// sdk/contracts/errors.ts
 var ERROR_CODES = {
   E_CAPABILITY_DENIED: "E_CAPABILITY_DENIED",
   E_STALE_GEN: "E_STALE_GEN",
@@ -18294,7 +18294,7 @@ var ERROR_CODES = {
   E_HASH_MISMATCH: "E_HASH_MISMATCH",
   E_INTERNAL: "E_INTERNAL"
 };
-// src/client/index.ts
+// sdk/client/index.ts
 function getScope() {
   return typeof window !== "undefined" ? window : globalThis;
 }
@@ -26175,7 +26175,7 @@ function concatAriaDescribedby2(...values) {
   return ids.size > 0 ? Array.from(ids).join(" ") : undefined;
 }
 __name29(concatAriaDescribedby2, "concatAriaDescribedby");
-// src/kit/components/tooltip.tsx
+// sdk/ui/components/tooltip.tsx
 var jsx_dev_runtime = __toESM(require_jsx_dev_runtime(), 1);
 function TooltipProvider2({
   delayDuration = 300,
@@ -26215,7 +26215,7 @@ function TooltipContent2({ className, sideOffset = 6, ...props }) {
   }, undefined, false, undefined, this);
 }
 
-// src/kit/surface.tsx
+// sdk/ui/surface.tsx
 var jsx_dev_runtime2 = __toESM(require_jsx_dev_runtime(), 1);
 function useSurface(route = "/") {
   const bridgeRef = import_react8.useRef(null);
@@ -26293,7 +26293,7 @@ function mountBabaUi(Page, rootId = "app") {
     children: /* @__PURE__ */ jsx_dev_runtime2.jsxDEV(Page, {}, undefined, false, undefined, this)
   }, undefined, false, undefined, this));
 }
-// src/kit/layouts/frame.tsx
+// sdk/ui/layouts/frame.tsx
 var import_react14 = __toESM(require_react(), 1);
 
 // node_modules/clsx/dist/clsx.mjs
@@ -26361,7 +26361,7 @@ var cva = (base, config) => (props) => {
   return cx(base, getVariantClassNames, getCompoundVariantClassNames, props === null || props === undefined ? undefined : props.class, props === null || props === undefined ? undefined : props.className);
 };
 
-// src/kit/components/button.tsx
+// sdk/ui/components/button.tsx
 var jsx_dev_runtime3 = __toESM(require_jsx_dev_runtime(), 1);
 var buttonVariants = cva("group/button inline-flex shrink-0 items-center justify-center rounded-md border border-transparent bg-clip-padding text-body/relaxed font-medium whitespace-nowrap transition-all outline-none select-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30 active:not-aria-[haspopup]:translate-y-px disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-2 aria-invalid:ring-destructive/20 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4", {
   variants: {
@@ -29529,7 +29529,7 @@ var Kd = [
   "[data-tab-ignore]"
 ].join(", ");
 
-// src/kit/components/resizable.tsx
+// sdk/ui/components/resizable.tsx
 var jsx_dev_runtime4 = __toESM(require_jsx_dev_runtime(), 1);
 function ResizablePanelGroup({ className, ...props }) {
   return /* @__PURE__ */ jsx_dev_runtime4.jsxDEV(ul, {
@@ -29555,10 +29555,10 @@ function ResizableHandle({ withHandle, className, ...props }) {
   }, undefined, false, undefined, this);
 }
 
-// src/kit/layouts/bars.tsx
+// sdk/ui/layouts/bars.tsx
 var import_react11 = __toESM(require_react(), 1);
 
-// src/kit/components/dropdown-menu.tsx
+// sdk/ui/components/dropdown-menu.tsx
 var jsx_dev_runtime5 = __toESM(require_jsx_dev_runtime(), 1);
 var content = "z-50 min-w-32 origin-(--radix-dropdown-menu-content-transform-origin) overflow-x-hidden overflow-y-auto rounded-lg bg-popover p-1 text-body text-popover-foreground shadow-md ring-1 ring-foreground/10 duration-100 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-[state=closed]:overflow-hidden data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95";
 function DropdownMenu2({ ...props }) {
@@ -29586,7 +29586,7 @@ function DropdownMenuContent2({ className, align = "start", sideOffset = 4, ...p
   }, undefined, false, undefined, this);
 }
 
-// src/kit/layouts/context.ts
+// sdk/ui/layouts/context.ts
 var import_react10 = __toESM(require_react(), 1);
 var STATUS_DOT = {
   neutral: "bg-muted-foreground/45",
@@ -29619,7 +29619,7 @@ function useDocumentSide() {
   return side;
 }
 
-// src/kit/layouts/bars.tsx
+// sdk/ui/layouts/bars.tsx
 var jsx_dev_runtime6 = __toESM(require_jsx_dev_runtime(), 1);
 var muted = "text-muted-foreground";
 var ring = "outline-none focus-visible:ring-2 focus-visible:ring-ring";
@@ -29842,10 +29842,10 @@ var Toolbar2 = {
   Divider: ToolbarDivider
 };
 
-// src/kit/layouts/content.tsx
+// sdk/ui/layouts/content.tsx
 var import_react13 = __toESM(require_react(), 1);
 
-// src/kit/components/alert.tsx
+// sdk/ui/components/alert.tsx
 var jsx_dev_runtime7 = __toESM(require_jsx_dev_runtime(), 1);
 var alertVariants = cva("group/alert relative grid w-full gap-0.5 rounded-lg border px-2 py-1.5 text-left text-body/relaxed has-data-[slot=alert-action]:relative has-data-[slot=alert-action]:pr-18 has-[>svg]:grid-cols-[auto_1fr] has-[>svg]:gap-x-1.5 *:[svg]:row-span-2 *:[svg]:translate-y-0.5 *:[svg]:text-current *:[svg:not([class*='size-'])]:size-3.5", {
   variants: {
@@ -29872,7 +29872,7 @@ function AlertDescription({ className, ...props }) {
   }, undefined, false, undefined, this);
 }
 
-// src/kit/layouts/markdown.tsx
+// sdk/ui/layouts/markdown.tsx
 var import_react12 = __toESM(require_react(), 1);
 var jsx_dev_runtime8 = __toESM(require_jsx_dev_runtime(), 1);
 var tracked = (promise) => {
@@ -29884,7 +29884,7 @@ var renderer;
 var loaded = () => {
   if (renderer && renderer.status !== "rejected")
     return renderer;
-  renderer = tracked((__preload("kk6x91j5"), import("./chunk-markdown-render-kk6x91j5.js")).catch((error) => {
+  renderer = tracked((__preload("6v0qv2fx"), import("./chunk-markdown-render-6v0qv2fx.js")).catch((error) => {
     try {
       if (Date.now() - Number(sessionStorage.getItem("baba.reloadedForMarkdown") ?? 0) < 1e4)
         throw error;
@@ -29967,7 +29967,7 @@ function ContentMarkdown(props) {
 }
 ContentMarkdown.load = () => void loaded().catch(() => {});
 
-// src/kit/layouts/content.tsx
+// sdk/ui/layouts/content.tsx
 function useNarrow(below) {
   const [node, setNode] = import_react13.useState(null);
   const [narrow, setNarrow] = import_react13.useState(false);
@@ -29981,7 +29981,7 @@ function useNarrow(below) {
   return [setNode, narrow];
 }
 
-// src/kit/layouts/frame.tsx
+// sdk/ui/layouts/frame.tsx
 var jsx_dev_runtime9 = __toESM(require_jsx_dev_runtime(), 1);
 var parsePct = (value, fallback) => {
   const n = Number.parseFloat(value);
@@ -30353,7 +30353,7 @@ var Frame = {
   Canvas: FrameCanvas,
   Sheet: FrameSheet
 };
-// src/kit/layouts/sidebar.tsx
+// sdk/ui/layouts/sidebar.tsx
 var import_react15 = __toESM(require_react(), 1);
 var jsx_dev_runtime10 = __toESM(require_jsx_dev_runtime(), 1);
 var treeRow = [
@@ -30940,7 +30940,7 @@ var Sidebar = {
   Field: SidebarField,
   Scrub: SidebarScrub
 };
-// src/kit/components/input.tsx
+// sdk/ui/components/input.tsx
 var jsx_dev_runtime11 = __toESM(require_jsx_dev_runtime(), 1);
 function Input({ className, type, ...props }) {
   return /* @__PURE__ */ jsx_dev_runtime11.jsxDEV("input", {
@@ -30950,7 +30950,7 @@ function Input({ className, type, ...props }) {
     ...props
   }, undefined, false, undefined, this);
 }
-// src/kit/components/textarea.tsx
+// sdk/ui/components/textarea.tsx
 var jsx_dev_runtime12 = __toESM(require_jsx_dev_runtime(), 1);
 function Textarea({ className, ...props }) {
   return /* @__PURE__ */ jsx_dev_runtime12.jsxDEV("textarea", {
@@ -30959,7 +30959,7 @@ function Textarea({ className, ...props }) {
     ...props
   }, undefined, false, undefined, this);
 }
-// src/kit/components/select.tsx
+// sdk/ui/components/select.tsx
 var jsx_dev_runtime13 = __toESM(require_jsx_dev_runtime(), 1);
 function Select2({ ...props }) {
   return /* @__PURE__ */ jsx_dev_runtime13.jsxDEV(Select, {
@@ -31060,7 +31060,7 @@ function SelectScrollDownButton2({ className, ...props }) {
     }, undefined, false, undefined, this)
   }, undefined, false, undefined, this);
 }
-// src/kit/components/empty.tsx
+// sdk/ui/components/empty.tsx
 var emptyMediaVariants = cva("mb-2 flex shrink-0 items-center justify-center [&_svg]:pointer-events-none [&_svg]:shrink-0", {
   variants: {
     variant: {
@@ -31070,9 +31070,9 @@ var emptyMediaVariants = cva("mb-2 flex shrink-0 items-center justify-center [&_
   },
   defaultVariants: { variant: "default" }
 });
-// src/kit/components/dialog.tsx
+// sdk/ui/components/dialog.tsx
 "use client";
-// src/kit/components/toggle.tsx
+// sdk/ui/components/toggle.tsx
 var toggleVariants = cva("group/toggle inline-flex items-center justify-center gap-1 rounded-md text-body font-medium whitespace-nowrap transition-all outline-none hover:bg-muted hover:text-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 aria-pressed:bg-muted data-[state=on]:bg-muted dark:aria-invalid:ring-destructive/40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4", {
   variants: {
     variant: { default: "bg-transparent", outline: "border border-input bg-transparent hover:bg-muted" },
@@ -31084,7 +31084,7 @@ var toggleVariants = cva("group/toggle inline-flex items-center justify-center g
   },
   defaultVariants: { variant: "default", size: "default" }
 });
-// src/kit/components/toggle-group.tsx
+// sdk/ui/components/toggle-group.tsx
 var React37 = __toESM(require_react(), 1);
 "use client";
 var ToggleGroupContext = React37.createContext({
@@ -31093,7 +31093,7 @@ var ToggleGroupContext = React37.createContext({
   spacing: 2,
   orientation: "horizontal"
 });
-// src/kit/components/badge.tsx
+// sdk/ui/components/badge.tsx
 var jsx_dev_runtime14 = __toESM(require_jsx_dev_runtime(), 1);
 var badgeVariants = cva("group/badge inline-flex h-4 w-fit shrink-0 items-center justify-center gap-1 overflow-hidden rounded-full border border-transparent px-1.5 text-badge font-medium whitespace-nowrap transition-all focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 has-data-[icon=inline-end]:pr-1 has-data-[icon=inline-start]:pl-1 aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 [&>svg]:pointer-events-none [&>svg]:size-2.5!", {
   variants: {
@@ -31117,7 +31117,7 @@ function Badge({ className, variant = "default", asChild = false, ...props }) {
     ...props
   }, undefined, false, undefined, this);
 }
-// src/kit/theme.ts
+// sdk/ui/theme.ts
 var CHARTS = { "chart-1": { l: 0.87, v: 0.5 }, "chart-2": { l: 0.556, v: 0.8 }, "chart-3": { l: 0.439, v: 0.8 }, "chart-4": { l: 0.371, v: 0.7 }, "chart-5": { l: 0.269, v: 0.6 } };
 var STEPS = {
   light: {

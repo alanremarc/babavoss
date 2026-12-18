@@ -1,7 +1,7 @@
 // Black-box story() spec for the review skill: score arithmetic, signatures, stale detection, answers, and round-trip
 
 import { describe, expect, it } from "bun:test"
-import { story } from "../../src/core/index.ts"
+import { story } from "../../sdk/core/index.ts"
 import { createReviewSurface } from "./surface.ts"
 
 describe("review skill (black-box story)", () => {

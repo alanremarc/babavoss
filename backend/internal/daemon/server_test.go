@@ -1,0 +1,1471 @@
+// Integration tests for Baba Studio Host Daemon: multi-route Studio SPA, *.localhost origins, QJS headless sandbox, SkillWatcher live reload, WS RPC, settings, permissions, health, and multi-project isolation.
+package daemon
+
+import (
+	"bufio"
+	"bytes"
+	"context"
+	"encoding/json"
+	"fmt"
+	"io"
+	"net/http"
+	"net/url"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"github.com/coder/websocket"
+
+	"github.com/alanremarc/babavoss/backend/internal/contracts"
+	"github.com/alanremarc/babavoss/backend/internal/adapters/headless"
+	"github.com/alanremarc/babavoss/backend/internal/adapters/stores"
+)
+
+func intPtr(v int) *int    { return &v }
+func boolPtr(v bool) *bool { return &v }
+
+func writeFile(t *testing.T, path string, data []byte) {
+	t.Helper()
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		t.Fatalf("mkdir %s: %v", filepath.Dir(path), err)
+	}
+	if err := os.WriteFile(path, data, 0o644); err != nil {
+		t.Fatalf("write %s: %v", path, err)
+	}
+}
+
+func makePackedSkill(t *testing.T, projectDir, name string, manifest map[string]any, surfaceJS string) string {
+	t.Helper()
+	skillDir := filepath.Join(projectDir, "skills", name)
+	distDir := filepath.Join(skillDir, "dist")
+	if err := os.MkdirAll(distDir, 0o755); err != nil {
+		t.Fatalf("mkdir dist: %v", err)
+	}
+	rawManifest, err := json.Marshal(manifest)
+	if err != nil {
+		t.Fatalf("marshal manifest: %v", err)
+	}
+	writeFile(t, filepath.Join(skillDir, "surface.json"), rawManifest)
+	writeFile(t, filepath.Join(skillDir, "surface.ts"), []byte(surfaceJS))
+	writeFile(t, filepath.Join(distDir, "surface.js"), []byte(surfaceJS))
+	writeFile(t, filepath.Join(distDir, "index.html"), []byte(fmt.Sprintf(`<!doctype html>
+<html>
+<head><meta charset="utf-8" /><title>%s</title></head>
+<body><div id="app"></div><script type="module" src="/surface.js"></script></body>
+</html>
+`, name)))
+	return skillDir
+}
+
+func startTestDaemon(t *testing.T, opts Options) (*Daemon, contracts.DaemonInfo) {
+	t.Helper()
+	if opts.Home == "" {
+		opts.Home = t.TempDir()
+	}
+	if opts.Port == nil {
+		opts.Port = intPtr(0)
+	}
+	if opts.HeadlessRuntime == nil {
+		opts.HeadlessRuntime = headless.NewQjsRuntime()
+	}
+	d := New(opts)
+	info, err := d.Start(context.Background())
+	if err != nil {
+		t.Fatalf("daemon.Start: %v", err)
+	}
+	t.Cleanup(func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		_ = d.Stop(ctx)
+	})
+	return d, info
+}
+
+func doReq(t *testing.T, method, rawURL string, host string, headers map[string]string, body any) *http.Response {
+	t.Helper()
+	var reader io.Reader
+	if body != nil {
+		raw, err := json.Marshal(body)
+		if err != nil {
+			t.Fatalf("marshal request body: %v", err)
+		}
+		reader = bytes.NewReader(raw)
+	}
+	req, err := http.NewRequest(method, rawURL, reader)
+	if err != nil {
+		t.Fatalf("new request %s %s: %v", method, rawURL, err)
+	}
+	if host != "" {
+		req.Host = host
+	}
+	if body != nil {
+		req.Header.Set("Content-Type", "application/json")
+	}
+	for k, v := range headers {
+		req.Header.Set(k, v)
+	}
+	client := &http.Client{
+		Timeout: 10 * time.Second,
+		CheckRedirect: func(*http.Request, []*http.Request) error {
+			return http.ErrUseLastResponse
+		},
+	}
+	resp, err := client.Do(req)
+	if err != nil {
+		t.Fatalf("http %s %s: %v", method, rawURL, err)
+	}
+	return resp
+}
+
+func readBodyString(t *testing.T, resp *http.Response) string {
+	t.Helper()
+	defer resp.Body.Close()
+	data, err := io.ReadAll(resp.Body)
+	if err != nil {
+		t.Fatalf("read body: %v", err)
+	}
+	return string(data)
+}
+
+func decodeBodyJSON[T any](t *testing.T, resp *http.Response) T {
+	t.Helper()
+	raw := readBodyString(t, resp)
+	var out T
+	if err := json.Unmarshal([]byte(raw), &out); err != nil {
+		t.Fatalf("decode JSON (status=%d): %v\nbody=%s", resp.StatusCode, err, raw)
+	}
+	return out
+}
+
+func pollUntil(t *testing.T, timeout time.Duration, interval time.Duration, desc string, cond func() bool) {
+	t.Helper()
+	deadline := time.Now().Add(timeout)
+	for time.Now().Before(deadline) {
+		if cond() {
+			return
+		}
+		time.Sleep(interval)
+	}
+	t.Fatalf("timed out after %s waiting for: %s", timeout, desc)
+}
+
+func TestStudioOriginsHeadlessSandboxAndLiveReload(t *testing.T) {
+	home := t.TempDir()
+	project := t.TempDir()
+
+	makeSource := func(versionLabel string) string {
+		return fmt.Sprintf(`let state = { count: 0 };
+const sandboxReport = {
+  headless: Boolean(window.__SURFACE_HEADLESS),
+  bunType: typeof Bun,
+  processType: typeof process,
+  globalBunType: typeof globalThis.Bun,
+  stdType: typeof std,
+  osType: typeof os,
+};
+window.__surface = {
+  view(route) {
+    return {
+      route,
+      title: "Probe %s",
+      facts: { count: state.count, version: "%s", sandbox: sandboxReport },
+      handles: [{ name: "bump", description: "Increment count" }],
+    };
+  },
+  act(handle) {
+    if (handle !== "bump") return { ok: false, status: 422, reason: "bad handle" };
+    state.count += 1;
+    return { ok: true, summary: "bumped" };
+  },
+  dump() { return { count: state.count }; },
+  load(snap) { if (snap && typeof snap.count === "number") state.count = snap.count; },
+};
+`, versionLabel, versionLabel)
+	}
+
+	skillDir := makePackedSkill(t, project, "probe", map[string]any{
+		"schemaVersion": 1,
+		"name":          "probe",
+		"version":       "0.1.0",
+		"description":   "Sandbox probe skill",
+		"entry":         "./surface.ts",
+		"dist":          "./dist",
+		"coopCoep":      true,
+	}, makeSource("v1"))
+	writeFile(t, filepath.Join(skillDir, "dist", "engine.wasm"), []byte{0x00, 0x61, 0x73, 0x6d})
+
+	d, info := startTestDaemon(t, Options{
+		Home:              home,
+		Port:              intPtr(0),
+		DefaultProjectDir: project,
+		WatchSkills:       boolPtr(false),
+	})
+	if info.Port <= 0 {
+		t.Fatalf("expected port > 0, got %d", info.Port)
+	}
+
+	// Verify daemon.json exists while running.
+	readInfo, err := stores.ReadDaemonInfo(d.Paths())
+	if err != nil || readInfo == nil || readInfo.Port != info.Port || readInfo.Token != info.Token {
+		t.Fatalf("daemon.json mismatch: got %+v err=%v", readInfo, err)
+	}
+
+	// 1. Multi-route Baba Studio SPA served on localhost.
+	for _, route := range []string{"/", "/skills", "/permissions", "/audit", "/settings", "/pages/p-test"} {
+		resp := doReq(t, http.MethodGet, fmt.Sprintf("%s%s", d.BaseURL(), route), fmt.Sprintf("localhost:%d", info.Port), nil, nil)
+		if resp.StatusCode != 200 {
+			t.Fatalf("route %s: expected 200, got %d", route, resp.StatusCode)
+		}
+		html := readBodyString(t, resp)
+		for _, want := range []string{"babavoss", "__BABASTUDIO__", "/__studio/main.js", "/__studio/styles.css"} {
+			if !strings.Contains(html, want) {
+				t.Fatalf("route %s missing %q", route, want)
+			}
+		}
+	}
+
+	// 1b. Embedded Studio assets under /__studio/.
+	jsResp := doReq(t, http.MethodGet, d.BaseURL()+"/__studio/main.js", fmt.Sprintf("localhost:%d", info.Port), nil, nil)
+	if jsResp.StatusCode != 200 {
+		t.Fatalf("main.js: expected 200, got %d", jsResp.StatusCode)
+	}
+	if !strings.Contains(jsResp.Header.Get("Content-Type"), "text/javascript") {
+		t.Fatalf("main.js unexpected content-type: %q", jsResp.Header.Get("Content-Type"))
+	}
+	if jsBody := readBodyString(t, jsResp); len(jsBody) <= 1000 {
+		t.Fatalf("main.js too small: %d bytes", len(jsBody))
+	}
+
+	cssResp := doReq(t, http.MethodGet, d.BaseURL()+"/__studio/styles.css", fmt.Sprintf("localhost:%d", info.Port), nil, nil)
+	if cssResp.StatusCode != 200 {
+		t.Fatalf("styles.css: expected 200, got %d", cssResp.StatusCode)
+	}
+	if !strings.Contains(cssResp.Header.Get("Content-Type"), "text/css") {
+		t.Fatalf("styles.css unexpected content-type: %q", cssResp.Header.Get("Content-Type"))
+	}
+	cssBody := readBodyString(t, cssResp)
+	if !strings.Contains(cssBody, "--theme-hue") || !strings.Contains(cssBody, "--background") {
+		t.Fatalf("styles.css missing expected OKLCH tokens")
+	}
+
+	missingStudio := doReq(t, http.MethodGet, d.BaseURL()+"/__studio/missing.js", fmt.Sprintf("localhost:%d", info.Port), nil, nil)
+	if missingStudio.StatusCode != 404 {
+		t.Fatalf("missing studio asset: expected 404, got %d", missingStudio.StatusCode)
+	}
+	_ = missingStudio.Body.Close()
+
+	// 1c. Promptware Salience GFM microscope API.
+	writeFile(t, filepath.Join(skillDir, "SKILL.md"), []byte(`---
+name: probe
+description: Sandbox probe promptware.
+---
+
+# Probe
+
+> Check sandbox invariants live.
+
+## Sandbox Rules
+
+> Keep every headless worker completely isolated.
+
+- **Attend — zero Bun globals:** headless V8 exposes no host globals.
+- **Mute — implicit host access:** every capability is gated.
+`))
+	authHeaders := map[string]string{"Authorization": "Bearer " + info.Token}
+
+	pwListResp := doReq(t, http.MethodGet, d.BaseURL()+"/__api/promptware", "", authHeaders, nil)
+	if pwListResp.StatusCode != 200 {
+		t.Fatalf("promptware list: expected 200, got %d", pwListResp.StatusCode)
+	}
+	pwList := decodeBodyJSON[struct {
+		Skills []struct {
+			Slug    string `json:"slug"`
+			HasBaba bool   `json:"hasBaba"`
+			Counts  struct {
+				Attend int `json:"attend"`
+				Mute   int `json:"mute"`
+			} `json:"counts"`
+		} `json:"skills"`
+	}](t, pwListResp)
+
+	foundProbe := false
+	for _, s := range pwList.Skills {
+		if s.Slug == "probe" {
+			foundProbe = true
+			if !s.HasBaba {
+				t.Fatalf("expected probe.hasBaba == true")
+			}
+			if s.Counts.Attend+s.Counts.Mute < 2 {
+				t.Fatalf("expected attend+mute >= 2, got %+v", s.Counts)
+			}
+		}
+	}
+	if !foundProbe {
+		t.Fatalf("probe skill not found in promptware list: %+v", pwList.Skills)
+	}
+
+	pwDetailResp := doReq(t, http.MethodGet, d.BaseURL()+"/__api/promptware/probe", "", authHeaders, nil)
+	if pwDetailResp.StatusCode != 200 {
+		t.Fatalf("promptware detail: expected 200, got %d", pwDetailResp.StatusCode)
+	}
+	pwDetail := decodeBodyJSON[struct {
+		Slug     string `json:"slug"`
+		Framings []any  `json:"framings"`
+		Files    []struct {
+			File string `json:"file"`
+		} `json:"files"`
+	}](t, pwDetailResp)
+	if pwDetail.Slug != "probe" || len(pwDetail.Framings) < 1 || len(pwDetail.Files) < 1 || pwDetail.Files[0].File != "SKILL.md" {
+		t.Fatalf("unexpected promptware detail: %+v", pwDetail)
+	}
+
+	// 2. Fallback /__open/<pageId>/<skill> redirect.
+	redirResp := doReq(t, http.MethodGet, d.BaseURL()+"/__open/p-test/probe", "", nil, nil)
+	if redirResp.StatusCode != 302 {
+		t.Fatalf("/__open redirect: expected 302, got %d", redirResp.StatusCode)
+	}
+	wantLoc := fmt.Sprintf("http://probe.p-test.localhost:%d/", info.Port)
+	if loc := redirResp.Header.Get("Location"); loc != wantLoc {
+		t.Fatalf("redirect location = %q, want %q", loc, wantLoc)
+	}
+	_ = redirResp.Body.Close()
+
+	// 3. Skill subdomain asset serving + bootstrap injection + CSP + COOP/COEP + WASM MIME + real 404.
+	pageHost := fmt.Sprintf("probe.p-test.localhost:%d", info.Port)
+	indexResp := doReq(t, http.MethodGet, d.BaseURL()+"/", pageHost, nil, nil)
+	if indexResp.StatusCode != 200 {
+		t.Fatalf("page index: expected 200, got %d", indexResp.StatusCode)
+	}
+	wantCSP := fmt.Sprintf("frame-ancestors http://localhost:%d", info.Port)
+	if csp := indexResp.Header.Get("Content-Security-Policy"); !strings.Contains(csp, wantCSP) {
+		t.Fatalf("CSP = %q, want substring %q", csp, wantCSP)
+	}
+	if coop := indexResp.Header.Get("Cross-Origin-Opener-Policy"); coop != "same-origin" {
+		t.Fatalf("COOP = %q, want same-origin", coop)
+	}
+	if coep := indexResp.Header.Get("Cross-Origin-Embedder-Policy"); coep != "require-corp" {
+		t.Fatalf("COEP = %q, want require-corp", coep)
+	}
+	if indexResp.Header.Get("X-Surface-Launch-Token") == "" {
+		t.Fatalf("missing X-Surface-Launch-Token header")
+	}
+	indexHTML := readBodyString(t, indexResp)
+	if !strings.Contains(indexHTML, "__SURFACE_PAGE_ID") {
+		t.Fatalf("page HTML missing injected __SURFACE_PAGE_ID")
+	}
+	if strings.Contains(indexHTML, "__BABASTUDIO__") {
+		t.Fatalf("page HTML should not contain Studio bootstrap")
+	}
+
+	wasmResp := doReq(t, http.MethodGet, d.BaseURL()+"/engine.wasm", pageHost, nil, nil)
+	if wasmResp.StatusCode != 200 || wasmResp.Header.Get("Content-Type") != "application/wasm" {
+		t.Fatalf("wasm asset: status=%d ct=%q", wasmResp.StatusCode, wasmResp.Header.Get("Content-Type"))
+	}
+	_ = wasmResp.Body.Close()
+
+	missingAsset := doReq(t, http.MethodGet, d.BaseURL()+"/does-not-exist.js", pageHost, nil, nil)
+	if missingAsset.StatusCode != 404 {
+		t.Fatalf("missing page asset: expected 404, got %d", missingAsset.StatusCode)
+	}
+	_ = missingAsset.Body.Close()
+
+	// 4. Unauthenticated /__api/status returns 401; /__api/ping is unauthenticated.
+	unauthResp := doReq(t, http.MethodGet, d.BaseURL()+"/__api/status", "", nil, nil)
+	if unauthResp.StatusCode != 401 {
+		t.Fatalf("unauth status: expected 401, got %d", unauthResp.StatusCode)
+	}
+	_ = unauthResp.Body.Close()
+
+	pingResp := doReq(t, http.MethodGet, d.BaseURL()+"/__api/ping", "", nil, nil)
+	if pingResp.StatusCode != 200 {
+		t.Fatalf("ping: expected 200, got %d", pingResp.StatusCode)
+	}
+	pingBody := decodeBodyJSON[struct {
+		OK      bool   `json:"ok"`
+		BootID  string `json:"bootId"`
+		Version string `json:"version"`
+	}](t, pingResp)
+	if !pingBody.OK || pingBody.BootID != d.BootID() || pingBody.Version != DaemonVersion {
+		t.Fatalf("unexpected ping payload: %+v", pingBody)
+	}
+
+	// 5. Open headless page by explicit pageId -> isolated QJS sandbox.
+	ctx := context.Background()
+	opened, err := d.OpenPage(ctx, contracts.ApiOpenPageRequest{
+		Skill:      "probe",
+		PageID:     "p-h1",
+		Headless:   true,
+		ProjectDir: project,
+	})
+	if err != nil {
+		t.Fatalf("OpenPage: %v", err)
+	}
+	if opened.PageID != "p-h1" || opened.Runtime != contracts.PageRuntimeHeadless {
+		t.Fatalf("unexpected OpenPage result: %+v", opened)
+	}
+	if d.GetPageRuntime("p-h1") != contracts.PageRuntimeHeadless {
+		t.Fatalf("expected GetPageRuntime=headless, got %s", d.GetPageRuntime("p-h1"))
+	}
+
+	viewRes, err := d.PerformView(ctx, contracts.ApiViewRequest{PageID: "p-h1", Route: "/"})
+	if err != nil {
+		t.Fatalf("PerformView: %v", err)
+	}
+	if viewRes.Result.Kind != contracts.ViewReadKindFull || viewRes.Result.View == nil {
+		t.Fatalf("expected full view, got %+v", viewRes.Result)
+	}
+	if viewRes.Result.View.Facts["version"] != "v1" {
+		t.Fatalf("expected version=v1, got %v", viewRes.Result.View.Facts["version"])
+	}
+	sandboxMap, ok := viewRes.Result.View.Facts["sandbox"].(map[string]any)
+	if !ok {
+		t.Fatalf("expected sandbox map, got %T", viewRes.Result.View.Facts["sandbox"])
+	}
+	if sandboxMap["headless"] != true ||
+		sandboxMap["bunType"] != "undefined" ||
+		sandboxMap["processType"] != "undefined" ||
+		sandboxMap["globalBunType"] != "undefined" ||
+		sandboxMap["stdType"] != "undefined" ||
+		sandboxMap["osType"] != "undefined" {
+		t.Fatalf("unexpected sandbox isolation report: %+v", sandboxMap)
+	}
+
+	// 6. Mutate state (gen 0 -> 1), verify 409 conflict & 422 refusal.
+	actRes, err := d.PerformAct(ctx, contracts.ApiActRequest{PageID: "p-h1", Handle: "bump", Gen: 0})
+	if err != nil {
+		t.Fatalf("PerformAct: %v", err)
+	}
+	if !actRes.OK || actRes.Gen != 1 || actRes.Status != 200 {
+		t.Fatalf("unexpected act result: %+v", actRes)
+	}
+
+	conflictRes, err := d.PerformAct(ctx, contracts.ApiActRequest{PageID: "p-h1", Handle: "bump", Gen: 0})
+	if err != nil {
+		t.Fatalf("PerformAct conflict: %v", err)
+	}
+	if conflictRes.OK || conflictRes.Status != 409 || conflictRes.CurrentGen != 1 {
+		t.Fatalf("expected 409 conflict, got %+v", conflictRes)
+	}
+
+	refusalRes, err := d.PerformAct(ctx, contracts.ApiActRequest{PageID: "p-h1", Handle: "invalid", Gen: 1})
+	if err != nil {
+		t.Fatalf("PerformAct refusal: %v", err)
+	}
+	if refusalRes.OK || refusalRes.Status != 422 || refusalRes.Reason != "bad handle" {
+		t.Fatalf("expected 422 refusal, got %+v", refusalRes)
+	}
+
+	// 7. Edit dist/surface.js -> ReloadPage restarts QJS VM with fresh code preserving count=1 & gen=1.
+	writeFile(t, filepath.Join(skillDir, "dist", "surface.js"), []byte(makeSource("v2")))
+	reloaded, err := d.ReloadPage(ctx, contracts.ApiReloadPageRequest{PageID: "p-h1"})
+	if err != nil {
+		t.Fatalf("ReloadPage: %v", err)
+	}
+	if !reloaded.OK || reloaded.Gen != 1 || reloaded.BundleSha256 == "" {
+		t.Fatalf("unexpected ReloadPage result: %+v", reloaded)
+	}
+
+	afterReload, err := d.PerformView(ctx, contracts.ApiViewRequest{PageID: "p-h1", Route: "/", Full: true})
+	if err != nil {
+		t.Fatalf("PerformView after reload: %v", err)
+	}
+	if afterReload.Result.Kind != contracts.ViewReadKindFull || afterReload.Result.View == nil {
+		t.Fatalf("expected full view after reload, got %+v", afterReload.Result)
+	}
+	if afterReload.Result.View.Facts["version"] != "v2" {
+		t.Fatalf("expected version=v2 after reload, got %v", afterReload.Result.View.Facts["version"])
+	}
+	if afterReload.Result.View.Facts["count"] != float64(1) {
+		t.Fatalf("expected count=1 preserved after reload, got %v", afterReload.Result.View.Facts["count"])
+	}
+	if afterReload.Result.Gen != 1 {
+		t.Fatalf("expected gen=1 preserved after reload, got %d", afterReload.Result.Gen)
+	}
+}
+
+func TestSkillWatcherAutoReloadAndPromptwareSSE(t *testing.T) {
+	home := t.TempDir()
+	project := t.TempDir()
+
+	makeSrc := func(tag string) string {
+		return fmt.Sprintf(`let n = 0;
+window.__surface = {
+  view: (route) => ({ route, title: "Live %s", facts: { tag: "%s", n }, handles: [{ name: "inc", description: "Inc" }] }),
+  act: (h) => { if (h !== "inc") return { ok: false, status: 422, reason: "no" }; n += 1; return { ok: true }; },
+  dump: () => ({ n }),
+  load: (s) => { if (s && typeof s.n === "number") n = s.n; },
+};
+`, tag, tag)
+	}
+
+	skillDir := makePackedSkill(t, project, "live", map[string]any{
+		"schemaVersion": 1,
+		"name":          "live",
+		"version":       "0.1.0",
+		"description":   "Live reload skill",
+		"entry":         "./surface.ts",
+		"dist":          "./dist",
+	}, makeSrc("rev1"))
+	writeFile(t, filepath.Join(skillDir, "SKILL.md"), []byte("---\nname: live\ndescription: Live v1\n---\n# Live\n"))
+
+	d, info := startTestDaemon(t, Options{
+		Home:              home,
+		Port:              intPtr(0),
+		DefaultProjectDir: project,
+		WatchSkills:       boolPtr(true),
+	})
+
+	ctx := context.Background()
+	opened, err := d.OpenPage(ctx, contracts.ApiOpenPageRequest{
+		Skill:      "live",
+		PageID:     "p-watch",
+		Headless:   true,
+		ProjectDir: project,
+	})
+	if err != nil {
+		t.Fatalf("OpenPage: %v", err)
+	}
+	if opened.Runtime != contracts.PageRuntimeHeadless {
+		t.Fatalf("expected headless runtime, got %s", opened.Runtime)
+	}
+
+	acted, err := d.PerformAct(ctx, contracts.ApiActRequest{PageID: "p-watch", Handle: "inc", Gen: 0})
+	if err != nil || !acted.OK {
+		t.Fatalf("PerformAct failed: %+v err=%v", acted, err)
+	}
+
+	// Subscribe to SSE /__api/events using ?token= query param to observe page_reloaded and skills_changed.
+	sseCtx, sseCancel := context.WithCancel(context.Background())
+	defer sseCancel()
+
+	sseReq, err := http.NewRequestWithContext(
+		sseCtx,
+		http.MethodGet,
+		fmt.Sprintf("%s/__api/events?token=%s", d.BaseURL(), url.QueryEscape(info.Token)),
+		nil,
+	)
+	if err != nil {
+		t.Fatalf("sse request: %v", err)
+	}
+	sseResp, err := http.DefaultClient.Do(sseReq)
+	if err != nil {
+		t.Fatalf("sse connect: %v", err)
+	}
+	defer sseResp.Body.Close()
+	if sseResp.StatusCode != 200 {
+		t.Fatalf("sse status = %d", sseResp.StatusCode)
+	}
+
+	var sseMu sync.Mutex
+	var sseEvents []contracts.StudioEvent
+	go func() {
+		scanner := bufio.NewScanner(sseResp.Body)
+		for scanner.Scan() {
+			line := scanner.Text()
+			if strings.HasPrefix(line, "data: ") {
+				var ev contracts.StudioEvent
+				if json.Unmarshal([]byte(strings.TrimPrefix(line, "data: ")), &ev) == nil {
+					sseMu.Lock()
+					sseEvents = append(sseEvents, ev)
+					sseMu.Unlock()
+				}
+			}
+		}
+	}()
+
+	// Modify dist/surface.js on disk -> SkillWatcher should auto-reload preserving n=1 and emit page_reloaded.
+	writeFile(t, filepath.Join(skillDir, "dist", "surface.js"), []byte(makeSrc("rev2")))
+
+	var preservedN float64 = -1
+	pollUntil(t, 6*time.Second, 50*time.Millisecond, "rev2 loaded with n=1", func() bool {
+		res, viewErr := d.PerformView(ctx, contracts.ApiViewRequest{PageID: "p-watch", Route: "/", Full: true})
+		if viewErr != nil || res.Result.View == nil {
+			return false
+		}
+		if res.Result.View.Facts["tag"] == "rev2" {
+			if nVal, ok := res.Result.View.Facts["n"].(float64); ok {
+				preservedN = nVal
+			}
+			return true
+		}
+		return false
+	})
+	if preservedN != 1 {
+		t.Fatalf("expected preserved n=1 after watcher reload, got %v", preservedN)
+	}
+
+	pollUntil(t, 3*time.Second, 25*time.Millisecond, "page_reloaded SSE event", func() bool {
+		sseMu.Lock()
+		defer sseMu.Unlock()
+		for _, ev := range sseEvents {
+			if ev.Type == contracts.StudioEventPageReloaded {
+				return true
+			}
+		}
+		return false
+	})
+
+	// Modify SKILL.md -> SkillWatcher should emit skills_changed SSE.
+	writeFile(t, filepath.Join(skillDir, "SKILL.md"), []byte("---\nname: live\ndescription: Live v2\n---\n# Live Updated\n"))
+	pollUntil(t, 3*time.Second, 25*time.Millisecond, "skills_changed SSE event", func() bool {
+		sseMu.Lock()
+		defer sseMu.Unlock()
+		for _, ev := range sseEvents {
+			if ev.Type == contracts.StudioEventSkillsChanged {
+				return true
+			}
+		}
+		return false
+	})
+}
+
+func TestSettingsPersistenceHTMLInjectionAndWSAppearancePush(t *testing.T) {
+	home := t.TempDir()
+	project := t.TempDir()
+
+	makePackedSkill(t, project, "themed", map[string]any{
+		"schemaVersion": 1,
+		"name":          "themed",
+		"version":       "0.1.0",
+		"description":   "Themed skill",
+		"entry":         "./surface.ts",
+		"dist":          "./dist",
+	}, `window.__surface = { view: (r) => ({ route: r, title: "Themed", facts: {}, handles: [] }), act: () => ({ ok: true }), dump: () => ({}), load: () => {} };`)
+
+	d, info := startTestDaemon(t, Options{
+		Home:              home,
+		Port:              intPtr(0),
+		DefaultProjectDir: project,
+		WatchSkills:       boolPtr(false),
+	})
+
+	// Fetch page HTML to obtain launch token and verify applyAppearance shim.
+	pageResp := doReq(t, http.MethodGet, d.BaseURL()+"/", fmt.Sprintf("themed.p-th1.localhost:%d", info.Port), nil, nil)
+	if pageResp.StatusCode != 200 {
+		t.Fatalf("page html: expected 200, got %d", pageResp.StatusCode)
+	}
+	launchToken := pageResp.Header.Get("X-Surface-Launch-Token")
+	if launchToken == "" {
+		t.Fatalf("missing X-Surface-Launch-Token")
+	}
+	html := readBodyString(t, pageResp)
+	if !strings.Contains(html, "applyAppearance") {
+		t.Fatalf("expected applyAppearance in injected bootstrap")
+	}
+
+	// Connect browser WS client.
+	wsCtx, wsCancel := context.WithCancel(context.Background())
+	defer wsCancel()
+	wsURL := fmt.Sprintf("ws://127.0.0.1:%d/__surface/rpc?token=%s&skill=themed&pageId=p-th1", info.Port, url.QueryEscape(launchToken))
+	conn, _, err := websocket.Dial(wsCtx, wsURL, nil)
+	if err != nil {
+		t.Fatalf("ws dial: %v", err)
+	}
+	defer conn.Close(websocket.StatusNormalClosure, "test done")
+
+	if err := conn.Write(wsCtx, websocket.MessageText, []byte(`{"type":"hello","role":"browser"}`)); err != nil {
+		t.Fatalf("ws hello: %v", err)
+	}
+
+	type wsMsg struct {
+		Type     string                    `json:"type"`
+		Settings *contracts.StudioSettings `json:"settings,omitempty"`
+	}
+	var msgMu sync.Mutex
+	var received []wsMsg
+
+	go func() {
+		for {
+			_, raw, readErr := conn.Read(wsCtx)
+			if readErr != nil {
+				return
+			}
+			var m wsMsg
+			if json.Unmarshal(raw, &m) == nil {
+				msgMu.Lock()
+				received = append(received, m)
+				msgMu.Unlock()
+			}
+		}
+	}()
+
+	pollUntil(t, 3*time.Second, 15*time.Millisecond, "lease_assigned", func() bool {
+		msgMu.Lock()
+		defer msgMu.Unlock()
+		for _, m := range received {
+			if m.Type == "lease_assigned" {
+				return true
+			}
+		}
+		return false
+	})
+
+	authHeaders := map[string]string{"Authorization": "Bearer " + info.Token}
+
+	// PATCH /__api/settings -> persists and broadcasts appearance_push.
+	patchResp := doReq(t, http.MethodPatch, d.BaseURL()+"/__api/settings", "", authHeaders, map[string]any{
+		"mode":  "dark",
+		"theme": "ocean",
+		"hue":   235,
+		"tint":  22,
+		"vivid": 72,
+		"side":  "right",
+	})
+	if patchResp.StatusCode != 200 {
+		t.Fatalf("PATCH /__api/settings: status=%d body=%s", patchResp.StatusCode, readBodyString(t, patchResp))
+	}
+	_ = patchResp.Body.Close()
+
+	var oceanPush *contracts.StudioSettings
+	pollUntil(t, 3*time.Second, 15*time.Millisecond, "appearance_push ocean", func() bool {
+		msgMu.Lock()
+		defer msgMu.Unlock()
+		for _, m := range received {
+			if m.Type == "appearance_push" && m.Settings != nil && m.Settings.Theme == contracts.ThemeOcean {
+				cp := *m.Settings
+				oceanPush = &cp
+				return true
+			}
+		}
+		return false
+	})
+	if oceanPush.Mode != contracts.AppearanceDark || oceanPush.Hue != 235 {
+		t.Fatalf("unexpected appearance_push settings: %+v", oceanPush)
+	}
+
+	// Subsequent HTML serve injects updated theme before first paint.
+	nextResp := doReq(t, http.MethodGet, d.BaseURL()+"/", fmt.Sprintf("themed.p-th2.localhost:%d", info.Port), nil, nil)
+	nextHTML := readBodyString(t, nextResp)
+	if !strings.Contains(nextHTML, `"theme":"ocean"`) || !strings.Contains(nextHTML, `"side":"right"`) {
+		t.Fatalf("next HTML missing persisted theme settings")
+	}
+
+	// POST /__api/settings/preview pushes live appearance_push without writing settings.json.
+	previewResp := doReq(t, http.MethodPost, d.BaseURL()+"/__api/settings/preview", "", authHeaders, map[string]any{
+		"theme": "dynamic",
+		"hue":   145,
+		"vivid": 80,
+	})
+	if previewResp.StatusCode != 200 {
+		t.Fatalf("POST /__api/settings/preview: status=%d", previewResp.StatusCode)
+	}
+	_ = previewResp.Body.Close()
+
+	pollUntil(t, 2*time.Second, 15*time.Millisecond, "appearance_push preview hue=145", func() bool {
+		msgMu.Lock()
+		defer msgMu.Unlock()
+		for _, m := range received {
+			if m.Type == "appearance_push" && m.Settings != nil && m.Settings.Hue == 145 {
+				return true
+			}
+		}
+		return false
+	})
+
+	persisted, err := d.GetSettings(context.Background(), "")
+	if err != nil {
+		t.Fatalf("GetSettings: %v", err)
+	}
+	if persisted.Theme != contracts.ThemeOcean || persisted.Hue != 235 {
+		t.Fatalf("preview mutated persisted settings: %+v", persisted)
+	}
+}
+
+type fakeServiceManager struct {
+	mu        sync.Mutex
+	installed bool
+}
+
+func (f *fakeServiceManager) statusLocked() contracts.ServiceStatus {
+	return contracts.ServiceStatus{
+		Supported:      true,
+		Platform:       "linux",
+		Manager:        contracts.ServiceManagerSystemd,
+		Installed:      f.installed,
+		Active:         f.installed,
+		UnitFile:       "/tmp/babastudio.service",
+		InstallCommand: "baba service install",
+		RemoveCommand:  "baba service remove",
+	}
+}
+
+func (f *fakeServiceManager) Inspect(_ context.Context) (contracts.ServiceStatus, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.statusLocked(), nil
+}
+
+func (f *fakeServiceManager) Install(_ context.Context) (contracts.ServiceInstallResult, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.installed = true
+	return contracts.ServiceInstallResult{
+		UnitFile: "/tmp/babastudio.service",
+		Service:  f.statusLocked(),
+	}, nil
+}
+
+func (f *fakeServiceManager) Remove(_ context.Context) (contracts.ServiceRemoveResult, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.installed = false
+	return contracts.ServiceRemoveResult{
+		UnitFile: "/tmp/babastudio.service",
+		Service:  f.statusLocked(),
+	}, nil
+}
+
+func (f *fakeServiceManager) Restart(_ context.Context) error {
+	return nil
+}
+
+func TestHealthServiceConsentAndRestart(t *testing.T) {
+	home := t.TempDir()
+	project := t.TempDir()
+	svc := &fakeServiceManager{}
+	var restarted atomic.Bool
+
+	d, info := startTestDaemon(t, Options{
+		Home:              home,
+		Port:              intPtr(0),
+		DefaultProjectDir: project,
+		WatchSkills:       boolPtr(false),
+		RunMode:           contracts.HostRunModeEphemeral,
+		ServiceManager:    svc,
+		OnRestart: func() {
+			restarted.Store(true)
+		},
+	})
+
+	auth := map[string]string{"Authorization": "Bearer " + info.Token}
+	statusResp := doReq(t, http.MethodGet, d.BaseURL()+"/__api/status", "", auth, nil)
+	if statusResp.StatusCode != 200 {
+		t.Fatalf("/__api/status: status=%d", statusResp.StatusCode)
+	}
+	status := decodeBodyJSON[contracts.ApiStatusResponse](t, statusResp)
+	if status.Mode != contracts.HostRunModeEphemeral ||
+		status.Service.Installed ||
+		status.Service.Manager != contracts.ServiceManagerSystemd ||
+		status.HeadlessBackend != "qjs" ||
+		status.Health.Status != "healthy" ||
+		status.Health.RSSBytes <= 0 ||
+		status.Health.HeapUsedBytes <= 0 {
+		t.Fatalf("unexpected /__api/status: %+v", status)
+	}
+
+	// Without consent header -> 403.
+	deniedInstall := doReq(t, http.MethodPost, d.BaseURL()+"/__api/service/install", "", auth, nil)
+	if deniedInstall.StatusCode != 403 {
+		t.Fatalf("install without consent: expected 403, got %d", deniedInstall.StatusCode)
+	}
+	_ = deniedInstall.Body.Close()
+
+	deniedPick := doReq(t, http.MethodPost, d.BaseURL()+"/__api/fs/pick", "", auth, nil)
+	if deniedPick.StatusCode != 403 {
+		t.Fatalf("fs/pick without consent: expected 403, got %d", deniedPick.StatusCode)
+	}
+	_ = deniedPick.Body.Close()
+
+	// With consent header -> installs and removes cleanly.
+	consentHeaders := map[string]string{
+		"Authorization":  "Bearer " + info.Token,
+		"X-Baba-Consent": "user-confirmed",
+	}
+	okInstall := doReq(t, http.MethodPost, d.BaseURL()+"/__api/service/install", "", consentHeaders, nil)
+	if okInstall.StatusCode != 200 {
+		t.Fatalf("install with consent: status=%d body=%s", okInstall.StatusCode, readBodyString(t, okInstall))
+	}
+	_ = okInstall.Body.Close()
+	if !svc.installed {
+		t.Fatalf("expected fake service manager to be installed")
+	}
+
+	okRemove := doReq(t, http.MethodPost, d.BaseURL()+"/__api/service/remove", "", consentHeaders, nil)
+	if okRemove.StatusCode != 200 {
+		t.Fatalf("remove with consent: status=%d", okRemove.StatusCode)
+	}
+	_ = okRemove.Body.Close()
+	if svc.installed {
+		t.Fatalf("expected fake service manager to be removed")
+	}
+
+	// POST /__api/restart triggers OnRestart callback.
+	restartResp := doReq(t, http.MethodPost, d.BaseURL()+"/__api/restart", "", auth, nil)
+	if restartResp.StatusCode != 200 {
+		t.Fatalf("restart: status=%d", restartResp.StatusCode)
+	}
+	_ = restartResp.Body.Close()
+
+	pollUntil(t, 2*time.Second, 15*time.Millisecond, "OnRestart invoked", func() bool {
+		return restarted.Load()
+	})
+}
+
+func TestMultiProjectIsolationAndPageDelete(t *testing.T) {
+	home := t.TempDir()
+	projA := t.TempDir()
+	projB := t.TempDir()
+
+	skillADir := makePackedSkill(t, projA, "alpha", map[string]any{
+		"schemaVersion": 1,
+		"name":          "alpha",
+		"version":       "0.1.0",
+		"description":   "Alpha skill",
+		"entry":         "./surface.ts",
+		"dist":          "./dist",
+	}, `window.__surface = { view: (r) => ({ route: r, title: "A", facts: {}, handles: [] }), act: () => ({ ok: true }), dump: () => ({}), load: () => {} };`)
+	writeFile(t, filepath.Join(skillADir, "SKILL.md"), []byte("---\nname: alpha\ndescription: Alpha promptware\n---\n# Alpha\n"))
+
+	skillBDir := makePackedSkill(t, projB, "beta", map[string]any{
+		"schemaVersion": 1,
+		"name":          "beta",
+		"version":       "0.1.0",
+		"description":   "Beta skill",
+		"entry":         "./surface.ts",
+		"dist":          "./dist",
+	}, `window.__surface = { view: (r) => ({ route: r, title: "B", facts: {}, handles: [] }), act: () => ({ ok: true }), dump: () => ({}), load: () => {} };`)
+	writeFile(t, filepath.Join(skillBDir, "SKILL.md"), []byte("---\nname: beta\ndescription: Beta promptware\n---\n# Beta\n"))
+
+	d, info := startTestDaemon(t, Options{
+		Home:              home,
+		Port:              intPtr(0),
+		DefaultProjectDir: projA,
+		WatchSkills:       boolPtr(false),
+	})
+
+	headers := map[string]string{"Authorization": "Bearer " + info.Token}
+
+	addAResp := doReq(t, http.MethodPost, d.BaseURL()+"/__api/projects", "", headers, map[string]any{"path": projA, "name": "repo-alpha"})
+	addA := decodeBodyJSON[contracts.ApiProjectSummary](t, addAResp)
+	addBResp := doReq(t, http.MethodPost, d.BaseURL()+"/__api/projects", "", headers, map[string]any{"path": projB, "name": "repo-beta"})
+	addB := decodeBodyJSON[contracts.ApiProjectSummary](t, addBResp)
+
+	if addA.SkillCount != 1 || addB.SkillCount != 1 {
+		t.Fatalf("expected skillCount=1 for both projects, got A=%d B=%d", addA.SkillCount, addB.SkillCount)
+	}
+
+	// /__api/skills?project=<slug> isolates each project's skills.
+	skillsA := decodeBodyJSON[contracts.ApiSkillsResponse](t, doReq(t, http.MethodGet, d.BaseURL()+"/__api/skills?project="+url.QueryEscape(addA.Slug), "", headers, nil))
+	skillsB := decodeBodyJSON[contracts.ApiSkillsResponse](t, doReq(t, http.MethodGet, d.BaseURL()+"/__api/skills?project="+url.QueryEscape(addB.Slug), "", headers, nil))
+	if len(skillsA.Skills) != 1 || skillsA.Skills[0].Name != "alpha" {
+		t.Fatalf("expected only alpha in projA, got %+v", skillsA.Skills)
+	}
+	if len(skillsB.Skills) != 1 || skillsB.Skills[0].Name != "beta" {
+		t.Fatalf("expected only beta in projB, got %+v", skillsB.Skills)
+	}
+
+	// /__api/promptware?project=<slug>&scope=project isolates strictly project-level promptware.
+	promptB := decodeBodyJSON[struct {
+		Skills []struct {
+			Slug string `json:"slug"`
+			Home bool   `json:"home"`
+		} `json:"skills"`
+	}](t, doReq(t, http.MethodGet, d.BaseURL()+"/__api/promptware?project="+url.QueryEscape(addB.Slug)+"&scope=project", "", headers, nil))
+	if len(promptB.Skills) != 1 || promptB.Skills[0].Slug != "beta" || promptB.Skills[0].Home {
+		t.Fatalf("unexpected project promptware for B: %+v", promptB.Skills)
+	}
+
+	promptHome := decodeBodyJSON[struct {
+		Skills []struct {
+			Slug string `json:"slug"`
+			Home bool   `json:"home"`
+		} `json:"skills"`
+	}](t, doReq(t, http.MethodGet, d.BaseURL()+"/__api/promptware?scope=home", "", headers, nil))
+	for _, s := range promptHome.Skills {
+		if !s.Home || s.Slug == "beta" {
+			t.Fatalf("unexpected non-home or project skill in home scope: %+v", s)
+		}
+	}
+
+	// /w/<slug>/skills serves Studio SPA.
+	spaResp := doReq(t, http.MethodGet, fmt.Sprintf("%s/w/%s/skills", d.BaseURL(), url.PathEscape(addB.Slug)), fmt.Sprintf("localhost:%d", info.Port), nil, nil)
+	if spaResp.StatusCode != 200 || !strings.Contains(readBodyString(t, spaResp), "__BABASTUDIO__") {
+		t.Fatalf("expected Studio SPA on /w/%s/skills", addB.Slug)
+	}
+
+	// DELETE /__api/projects/<slug> removes project cleanly.
+	delProj := doReq(t, http.MethodDelete, d.BaseURL()+"/__api/projects/"+url.PathEscape(addB.Slug), "", headers, nil)
+	if delProj.StatusCode != 200 {
+		t.Fatalf("DELETE project: status=%d", delProj.StatusCode)
+	}
+	_ = delProj.Body.Close()
+
+	listAfter := decodeBodyJSON[contracts.ApiProjectsResponse](t, doReq(t, http.MethodGet, d.BaseURL()+"/__api/projects", "", headers, nil))
+	for _, p := range listAfter.Projects {
+		if p.Slug == addB.Slug {
+			t.Fatalf("deleted project %s still listed", addB.Slug)
+		}
+	}
+
+	// Open + act + close + DELETE /__api/pages/<pageId> permanently removes saved checkpoint.
+	ctx := context.Background()
+	opened, err := d.OpenPage(ctx, contracts.ApiOpenPageRequest{
+		Skill:      "alpha",
+		PageID:     "p-kill1",
+		Headless:   true,
+		ProjectDir: projA,
+	})
+	if err != nil || opened.PageID != "p-kill1" {
+		t.Fatalf("OpenPage: %+v err=%v", opened, err)
+	}
+	if _, err := d.PerformAct(ctx, contracts.ApiActRequest{PageID: "p-kill1", Handle: "noop", Gen: 0}); err != nil {
+		t.Fatalf("PerformAct: %v", err)
+	}
+	if _, err := d.ClosePage(ctx, contracts.ApiClosePageRequest{PageID: "p-kill1"}); err != nil {
+		t.Fatalf("ClosePage: %v", err)
+	}
+	pagesBefore, err := d.ListPages(ctx, true, false)
+	if err != nil {
+		t.Fatalf("ListPages: %v", err)
+	}
+	foundBefore := false
+	for _, p := range pagesBefore.Pages {
+		if p.PageID == "p-kill1" {
+			foundBefore = true
+		}
+	}
+	if !foundBefore {
+		t.Fatalf("expected closed saved page p-kill1 in ListPages(all=true)")
+	}
+
+	delPage := doReq(t, http.MethodDelete, d.BaseURL()+"/__api/pages/p-kill1", "", headers, nil)
+	if delPage.StatusCode != 200 {
+		t.Fatalf("DELETE /__api/pages/p-kill1: status=%d", delPage.StatusCode)
+	}
+	_ = delPage.Body.Close()
+
+	pagesAfter, err := d.ListPages(ctx, true, false)
+	if err != nil {
+		t.Fatalf("ListPages after delete: %v", err)
+	}
+	for _, p := range pagesAfter.Pages {
+		if p.PageID == "p-kill1" {
+			t.Fatalf("deleted page p-kill1 still present in ListPages")
+		}
+	}
+}
+
+func TestPingBootIDRotationAndStopCleanup(t *testing.T) {
+	home := t.TempDir()
+	project := t.TempDir()
+
+	d1 := New(Options{
+		Home:              home,
+		Port:              intPtr(0),
+		DefaultProjectDir: project,
+		WatchSkills:       boolPtr(false),
+		HeadlessRuntime:   headless.NewQjsRuntime(),
+	})
+	info1, err := d1.Start(context.Background())
+	if err != nil {
+		t.Fatalf("d1.Start: %v", err)
+	}
+	ping1 := decodeBodyJSON[struct {
+		OK     bool   `json:"ok"`
+		BootID string `json:"bootId"`
+	}](t, doReq(t, http.MethodGet, d1.BaseURL()+"/__api/ping", "", nil, nil))
+	if !ping1.OK || ping1.BootID == "" {
+		t.Fatalf("unexpected ping1: %+v", ping1)
+	}
+
+	if err := d1.Stop(context.Background()); err != nil {
+		t.Fatalf("d1.Stop: %v", err)
+	}
+
+	// daemon.json must be removed after Stop.
+	if gone, err := stores.ReadDaemonInfo(d1.Paths()); err != nil || gone != nil {
+		t.Fatalf("expected daemon.json removed after Stop, got %+v err=%v", gone, err)
+	}
+
+	// Second daemon boot generates a distinct bootId.
+	d2, info2 := startTestDaemon(t, Options{
+		Home:              home,
+		Port:              intPtr(0),
+		DefaultProjectDir: project,
+		WatchSkills:       boolPtr(false),
+	})
+	ping2 := decodeBodyJSON[struct {
+		OK     bool   `json:"ok"`
+		BootID string `json:"bootId"`
+	}](t, doReq(t, http.MethodGet, d2.BaseURL()+"/__api/ping", "", nil, nil))
+	if !ping2.OK || ping2.BootID == "" || ping2.BootID == ping1.BootID {
+		t.Fatalf("expected distinct bootId on restart: boot1=%q boot2=%q (ports %d, %d)", ping1.BootID, ping2.BootID, info1.Port, info2.Port)
+	}
+}
+
+func TestHeadlessToBrowserPromotionPreservesState(t *testing.T) {
+	home := t.TempDir()
+	project := t.TempDir()
+
+	makePackedSkill(t, project, "counter", map[string]any{
+		"schemaVersion": 1,
+		"name":          "counter",
+		"version":       "0.1.0",
+		"description":   "Counter skill",
+		"entry":         "./surface.ts",
+		"dist":          "./dist",
+	}, `let n = 0;
+window.__surface = {
+  view: (route) => ({ route, title: "Counter", facts: { n }, handles: [{ name: "inc", description: "Inc" }] }),
+  act: (h) => { if (h !== "inc") return { ok: false, status: 422, reason: "bad" }; n += 1; return { ok: true }; },
+  dump: () => ({ n }),
+  load: (s) => { if (s && typeof s.n === "number") n = s.n; },
+};`)
+
+	d, info := startTestDaemon(t, Options{
+		Home:              home,
+		Port:              intPtr(0),
+		DefaultProjectDir: project,
+		WatchSkills:       boolPtr(false),
+	})
+
+	ctx := context.Background()
+	if _, err := d.OpenPage(ctx, contracts.ApiOpenPageRequest{
+		Skill:      "counter",
+		PageID:     "p-promo",
+		Headless:   true,
+		ProjectDir: project,
+	}); err != nil {
+		t.Fatalf("OpenPage: %v", err)
+	}
+	if _, err := d.PerformAct(ctx, contracts.ApiActRequest{PageID: "p-promo", Handle: "inc", Gen: 0}); err != nil {
+		t.Fatalf("PerformAct 1: %v", err)
+	}
+	if _, err := d.PerformAct(ctx, contracts.ApiActRequest{PageID: "p-promo", Handle: "inc", Gen: 1}); err != nil {
+		t.Fatalf("PerformAct 2: %v", err)
+	}
+	if d.GetPageRuntime("p-promo") != contracts.PageRuntimeHeadless {
+		t.Fatalf("expected headless before promotion, got %s", d.GetPageRuntime("p-promo"))
+	}
+
+	// Open browser HTML to mint launch token and promote headless -> browser.
+	pageResp := doReq(t, http.MethodGet, d.BaseURL()+"/", fmt.Sprintf("counter.p-promo.localhost:%d", info.Port), nil, nil)
+	token := pageResp.Header.Get("X-Surface-Launch-Token")
+	_ = pageResp.Body.Close()
+
+	wsCtx, wsCancel := context.WithCancel(context.Background())
+	defer wsCancel()
+	wsURL := fmt.Sprintf("ws://127.0.0.1:%d/__surface/rpc?token=%s&skill=counter&pageId=p-promo", info.Port, url.QueryEscape(token))
+	conn, _, err := websocket.Dial(wsCtx, wsURL, nil)
+	if err != nil {
+		t.Fatalf("ws dial: %v", err)
+	}
+	defer conn.Close(websocket.StatusNormalClosure, "done")
+
+	if err := conn.Write(wsCtx, websocket.MessageText, []byte(`{"type":"hello","role":"browser"}`)); err != nil {
+		t.Fatalf("ws hello: %v", err)
+	}
+
+	_, raw, err := conn.Read(wsCtx)
+	if err != nil {
+		t.Fatalf("ws read lease_assigned: %v", err)
+	}
+	var assigned struct {
+		Type        string         `json:"type"`
+		Role        string         `json:"role"`
+		Gen         int            `json:"gen"`
+		HasSnapshot bool           `json:"hasSnapshot"`
+		Snapshot    map[string]any `json:"snapshot"`
+	}
+	if err := json.Unmarshal(raw, &assigned); err != nil {
+		t.Fatalf("unmarshal lease_assigned: %v", err)
+	}
+	if assigned.Type != "lease_assigned" || assigned.Role != "leader" || assigned.Gen != 2 || !assigned.HasSnapshot || assigned.Snapshot["n"] != float64(2) {
+		t.Fatalf("unexpected promotion frame: %+v", assigned)
+	}
+	if d.GetPageRuntime("p-promo") != contracts.PageRuntimeBrowser {
+		t.Fatalf("expected browser runtime after promotion, got %s", d.GetPageRuntime("p-promo"))
+	}
+}
+
+func TestControlPlaneHTTPBatchPermissionsAuditAndTraversal(t *testing.T) {
+	home := t.TempDir()
+	project := t.TempDir()
+
+	makePackedSkill(t, project, "vault", map[string]any{
+		"schemaVersion": 1,
+		"name":          "vault",
+		"version":       "0.1.0",
+		"description":   "Vault skill with fs.read",
+		"entry":         "./surface.ts",
+		"dist":          "./dist",
+		"capabilities": map[string]any{
+			"host.fs.read": map[string]any{"paths": []string{"$WORKSPACE/**"}},
+		},
+	}, `let items = [];
+window.__surface = {
+  view: (route) => ({ route, title: "Vault", facts: { count: items.length }, handles: [{ name: "add", description: "Add item" }] }),
+  act: (h, p) => {
+    if (h !== "add") return { ok: false, status: 422, reason: "unknown handle" };
+    items.push(p || "x");
+    return { ok: true, summary: "added" };
+  },
+  dump: () => ({ items }),
+  load: (s) => { if (s && Array.isArray(s.items)) items = s.items.slice(); },
+};`)
+
+	d, info := startTestDaemon(t, Options{
+		Home:              home,
+		Port:              intPtr(0),
+		DefaultProjectDir: project,
+		WatchSkills:       boolPtr(false),
+	})
+	auth := map[string]string{"Authorization": "Bearer " + info.Token}
+
+	// Path traversal on *.localhost must never leak surface.json outside dist/.
+	travResp := doReq(t, http.MethodGet, d.BaseURL()+"/%2e%2e/surface.json", fmt.Sprintf("vault.p-sec.localhost:%d", info.Port), nil, nil)
+	if travResp.StatusCode != 403 && travResp.StatusCode != 404 {
+		t.Fatalf("path traversal: expected 403/404, got %d body=%s", travResp.StatusCode, readBodyString(t, travResp))
+	}
+	_ = travResp.Body.Close()
+
+	// HTTP /__api/open -> /__api/batch -> /__api/act (409) -> /__api/close.
+	openResp := decodeBodyJSON[contracts.ApiOpenPageResponse](t, doReq(t, http.MethodPost, d.BaseURL()+"/__api/open", "", auth, map[string]any{
+		"skill":      "vault",
+		"pageId":     "p-http1",
+		"headless":   true,
+		"projectDir": project,
+	}))
+	if openResp.PageID != "p-http1" || openResp.Runtime != contracts.PageRuntimeHeadless {
+		t.Fatalf("unexpected /__api/open: %+v", openResp)
+	}
+
+	batchResp := decodeBodyJSON[contracts.ApiBatchResponse](t, doReq(t, http.MethodPost, d.BaseURL()+"/__api/batch", "", auth, map[string]any{
+		"steps": []map[string]any{
+			{"kind": "view", "pageId": "p-http1", "route": "/"},
+			{"kind": "act", "pageId": "p-http1", "handle": "add", "payload": "one"},
+			{"kind": "act", "pageId": "p-http1", "handle": "add", "payload": "two"},
+		},
+	}))
+	if !batchResp.OK || len(batchResp.Results) != 3 || batchResp.Results[2].Gen == nil || *batchResp.Results[2].Gen != 2 {
+		t.Fatalf("unexpected /__api/batch: %+v", batchResp)
+	}
+
+	conflictHTTP := doReq(t, http.MethodPost, d.BaseURL()+"/__api/act", "", auth, map[string]any{
+		"pageId": "p-http1",
+		"handle": "add",
+		"gen":    0,
+	})
+	if conflictHTTP.StatusCode != 409 {
+		t.Fatalf("expected HTTP 409 on stale gen, got %d", conflictHTTP.StatusCode)
+	}
+	_ = conflictHTTP.Body.Close()
+
+	// Permissions: permit (project layer) -> list -> revoke (local tombstone) -> list.
+	permitResp := decodeBodyJSON[contracts.ApiPermitResponse](t, doReq(t, http.MethodPost, d.BaseURL()+"/__api/permit", "", auth, map[string]any{
+		"skill":      "vault",
+		"projectDir": project,
+		"layer":      "project",
+	}))
+	if permitResp.Layer != contracts.LayerProject || permitResp.Skill != "vault" {
+		t.Fatalf("unexpected /__api/permit: %+v", permitResp)
+	}
+
+	perms1 := decodeBodyJSON[contracts.ApiPermissionsResponse](t, doReq(t, http.MethodGet, d.BaseURL()+"/__api/permissions?scope=project&projectDir="+url.QueryEscape(project), "", auth, nil))
+	if len(perms1.Skills) != 1 || perms1.Skills[0].GrantStatus != contracts.GrantStatusGranted {
+		t.Fatalf("expected granted vault skill, got %+v", perms1.Skills)
+	}
+
+	revokeResp := decodeBodyJSON[contracts.ApiRevokeResponse](t, doReq(t, http.MethodPost, d.BaseURL()+"/__api/revoke", "", auth, map[string]any{
+		"skill":      "vault",
+		"projectDir": project,
+		"layer":      "local",
+	}))
+	if !revokeResp.OK {
+		t.Fatalf("unexpected /__api/revoke: %+v", revokeResp)
+	}
+
+	perms2 := decodeBodyJSON[contracts.ApiPermissionsResponse](t, doReq(t, http.MethodGet, d.BaseURL()+"/__api/permissions?scope=project&projectDir="+url.QueryEscape(project), "", auth, nil))
+	if len(perms2.Skills) != 1 || !perms2.Skills[0].RevokedLocally || perms2.Skills[0].GrantStatus != contracts.GrantStatusNone {
+		t.Fatalf("expected locally revoked vault skill, got %+v", perms2.Skills)
+	}
+
+	// Audit + diagnose + audit settings.
+	auditResp := decodeBodyJSON[contracts.ApiAuditResponse](t, doReq(t, http.MethodGet, d.BaseURL()+"/__api/audit?pageId=p-http1", "", auth, nil))
+	if len(auditResp.Events) == 0 || auditResp.Report.TotalEvents != len(auditResp.Events) {
+		t.Fatalf("unexpected /__api/audit: %+v", auditResp)
+	}
+	diagResp := decodeBodyJSON[contracts.ApiDiagnoseResponse](t, doReq(t, http.MethodGet, d.BaseURL()+"/__api/diagnose?pageId=p-http1", "", auth, nil))
+	if diagResp.PageID != "p-http1" || diagResp.Report.TotalEvents != len(auditResp.Events) {
+		t.Fatalf("unexpected /__api/diagnose: %+v", diagResp)
+	}
+
+	auditPatch := decodeBodyJSON[contracts.LayeredAuditSettings](t, doReq(t, http.MethodPatch, d.BaseURL()+"/__api/audit/settings", "", auth, map[string]any{
+		"enabled": false,
+	}))
+	if auditPatch.Effective.Enabled {
+		t.Fatalf("expected audit enabled=false after PATCH")
+	}
+
+	// fs/browse + fs/discover.
+	browseResp := doReq(t, http.MethodGet, d.BaseURL()+"/__api/fs/browse?path="+url.QueryEscape(project), "", auth, nil)
+	if browseResp.StatusCode != 200 {
+		t.Fatalf("fs/browse: status=%d", browseResp.StatusCode)
+	}
+	_ = browseResp.Body.Close()
+
+	// POST /__api/shutdown gracefully stops daemon.
+	shutResp := doReq(t, http.MethodPost, d.BaseURL()+"/__api/shutdown", "", auth, nil)
+	if shutResp.StatusCode != 200 {
+		t.Fatalf("shutdown: status=%d", shutResp.StatusCode)
+	}
+	_ = readBodyString(t, shutResp)
+
+	select {
+	case <-d.Done():
+	case <-time.After(5 * time.Second):
+		t.Fatalf("daemon did not stop after POST /__api/shutdown")
+	}
+}
+
+type syncBuffer struct {
+	mu  sync.Mutex
+	buf bytes.Buffer
+}
+
+func (b *syncBuffer) Write(p []byte) (int, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.buf.Write(p)
+}
+
+func (b *syncBuffer) String() string {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.buf.String()
+}
+
+func TestDaemonHardeningUnbuiltDev503AndCloseWedgedVM(t *testing.T) {
+	home := t.TempDir()
+	project := t.TempDir()
+	var logs syncBuffer
+
+	// Unbuilt .ts skill without dist/
+	tsSkillDir := filepath.Join(project, "skills", "unbuilt")
+	if err := os.MkdirAll(tsSkillDir, 0o755); err != nil {
+		t.Fatalf("mkdir unbuilt: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(tsSkillDir, "surface.json"), []byte(`{
+		"schemaVersion": 1,
+		"name": "unbuilt",
+		"version": "0.1.0",
+		"description": "Unbuilt TS skill",
+		"entry": "./surface.ts",
+		"dist": "./dist"
+	}`), 0o600); err != nil {
+		t.Fatalf("write surface.json: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(tsSkillDir, "surface.ts"), []byte("const x: number = 1\n"), 0o600); err != nil {
+		t.Fatalf("write surface.ts: %v", err)
+	}
+
+	// Infinite loop packed skill
+	loopDist := filepath.Join(project, "skills", "loopy", "dist")
+	if err := os.MkdirAll(loopDist, 0o755); err != nil {
+		t.Fatalf("mkdir loopy dist: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(project, "skills", "loopy", "surface.json"), []byte(`{
+		"schemaVersion": 1,
+		"name": "loopy",
+		"version": "0.1.0",
+		"description": "Loop skill",
+		"entry": "./surface.ts",
+		"dist": "./dist"
+	}`), 0o600); err != nil {
+		t.Fatalf("write loopy surface.json: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(loopDist, "surface.js"), []byte(`
+window.__surface = {
+  view() { return { title: "Loopy", facts: {}, handles: [{ name: "spin", description: "spin" }] }; },
+  act(h) { if (h === "spin") { while (true) {} } return { ok: true }; },
+  dump() { return {}; },
+  load() {}
+};
+`), 0o600); err != nil {
+		t.Fatalf("write loopy surface.js: %v", err)
+	}
+
+	d, info := startTestDaemon(t, Options{
+		Home:              home,
+		Port:              intPtr(0),
+		DefaultProjectDir: project,
+		WatchSkills:       boolPtr(false),
+		HeadlessRuntime:   headless.NewQjsRuntime(headless.WithExecTimeout(8 * time.Second)),
+		LogWriter:         &logs,
+	})
+	auth := map[string]string{"Authorization": "Bearer " + info.Token}
+
+	// 1. Browser GET / on unbuilt dev skill returns 503 explaining dist/ needs building.
+	pageResp := doReq(t, http.MethodGet, d.BaseURL()+"/", fmt.Sprintf("unbuilt.p-u1.localhost:%d", info.Port), nil, nil)
+	pageBody := readBodyString(t, pageResp)
+	if pageResp.StatusCode != http.StatusServiceUnavailable {
+		t.Fatalf("expected 503 on unbuilt dev skill browser GET /, got %d body=%s", pageResp.StatusCode, pageBody)
+	}
+	if !strings.Contains(pageBody, "has not built dist/ yet") {
+		t.Fatalf("expected helpful build message on 503, got %q", pageBody)
+	}
+
+	// 2. Headless open of unbuilt .ts skill returns clear error and logs to LogWriter.
+	openBadResp := doReq(t, http.MethodPost, d.BaseURL()+"/__api/open", "", auth, map[string]any{
+		"skill":    "unbuilt",
+		"headless": true,
+		"pageId":   "p-u2",
+	})
+	openBadBody := readBodyString(t, openBadResp)
+	if openBadResp.StatusCode != http.StatusInternalServerError || !strings.Contains(openBadBody, "has not built dist/surface.js yet") {
+		t.Fatalf("expected 500 with dist/surface.js message, got %d body=%s", openBadResp.StatusCode, openBadBody)
+	}
+	if !strings.Contains(logs.String(), "[babastudio]") || !strings.Contains(logs.String(), "has not built dist/surface.js yet") {
+		t.Fatalf("expected structured daemon error log in LogWriter, got:\n%s", logs.String())
+	}
+
+	// 3. ClosePage unblocks and tears down a wedged infinite-loop VM cleanly without deadlocking.
+	openLoopResp := doReq(t, http.MethodPost, d.BaseURL()+"/__api/open", "", auth, map[string]any{
+		"skill":    "loopy",
+		"headless": true,
+		"pageId":   "p-wedge",
+	})
+	if openLoopResp.StatusCode != http.StatusOK {
+		t.Fatalf("open loopy: status=%d body=%s", openLoopResp.StatusCode, readBodyString(t, openLoopResp))
+	}
+	_ = openLoopResp.Body.Close()
+
+	actDone := make(chan int, 1)
+	go func() {
+		resp := doReq(t, http.MethodPost, d.BaseURL()+"/__api/act", "", auth, map[string]any{
+			"pageId": "p-wedge",
+			"handle": "spin",
+			"gen":    0,
+		})
+		_ = resp.Body.Close()
+		actDone <- resp.StatusCode
+	}()
+
+	// Give /__api/act a moment to acquire slot.opSem and enter the JS infinite loop.
+	time.Sleep(100 * time.Millisecond)
+
+	closeStart := time.Now()
+	closeResp := doReq(t, http.MethodPost, d.BaseURL()+"/__api/close", "", auth, map[string]any{
+		"pageId": "p-wedge",
+	})
+	closeBody := readBodyString(t, closeResp)
+	if closeResp.StatusCode != http.StatusOK {
+		t.Fatalf("close wedged page: status=%d body=%s", closeResp.StatusCode, closeBody)
+	}
+	if elapsed := time.Since(closeStart); elapsed > 4*time.Second {
+		t.Fatalf("ClosePage took too long on wedged VM: %s", elapsed)
+	}
+
+	select {
+	case actStatus := <-actDone:
+		if actStatus != http.StatusInternalServerError {
+			t.Fatalf("expected wedged /__api/act to unblock with 500, got %d", actStatus)
+		}
+	case <-time.After(3 * time.Second):
+		t.Fatal("in-flight /__api/act did not unblock after ClosePage")
+	}
+}

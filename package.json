@@ -13,19 +13,19 @@
   "engines": {
     "bun": ">=1.4.0"
   },
-  "files": ["src", "skills", "scripts", "README.md", "LICENSE", "CHANGELOG.md"],
+  "files": ["sdk", "skills", "scripts", "README.md", "LICENSE", "CHANGELOG.md"],
   "exports": {
-    "./contracts": "./src/contracts/index.ts",
-    "./core": "./src/core/index.ts",
-    "./client": "./src/client/index.ts",
-    "./ui": "./src/kit/index.ts",
-    "./styles.css": "./src/kit/styles.css",
+    "./contracts": "./sdk/contracts/index.ts",
+    "./core": "./sdk/core/index.ts",
+    "./client": "./sdk/client/index.ts",
+    "./ui": "./sdk/ui/index.ts",
+    "./styles.css": "./sdk/ui/styles.css",
     "./package.json": "./package.json"
   },
   "scripts": {
     "build:studio": "bun scripts/build-studio.ts",
     "build:skills": "bun scripts/build-skills.ts",
-    "build:go": "CGO_ENABLED=0 go build -ldflags=\"-s -w\" -o ./dist/baba ./cmd/baba",
+    "build:go": "CGO_ENABLED=0 go build -ldflags=\"-s -w\" -o ./dist/baba ./backend/cmd/baba",
     "build": "bun run build:studio && bun run build:skills && bun run build:go",
     "check": "tsc --noEmit",
     "test:go": "CGO_ENABLED=0 go test -count=1 ./... && go test -race -count=1 ./... && go vet ./...",

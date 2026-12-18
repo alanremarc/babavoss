@@ -1,7 +1,7 @@
 // Black-box story() spec for the verification skill: case parsing, live runs, evidence enforcement, staleness, and round-trip
 
 import { describe, expect, it } from "bun:test"
-import { story } from "../../src/core/index.ts"
+import { story } from "../../sdk/core/index.ts"
 import { createVerificationSurface } from "./surface.ts"
 
 const VALID_CASE_MD = `---

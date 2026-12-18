@@ -1,7 +1,7 @@
 // Black-box story() spec for the imagine skill: boards, place_near, collision audit/resolve, nested links, file sync, and round-trip
 
 import { describe, expect, it } from "bun:test"
-import { story } from "../../src/core/index.ts"
+import { story } from "../../sdk/core/index.ts"
 import { createImagineSurface } from "./surface.ts"
 
 describe("imagine skill (black-box story)", () => {

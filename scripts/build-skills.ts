@@ -2,8 +2,7 @@
 
 import { cp, mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises"
 import { dirname, join, resolve } from "node:path"
-import type { SurfaceManifest } from "../src/contracts/index.ts"
-import { validateManifest } from "../src/core/index.ts"
+import type { SurfaceManifest } from "../sdk/contracts/index.ts"
 import {
   collectTailwindScanFiles,
   compileTailwindSheet,
@@ -37,15 +36,31 @@ ${scripts}
 `
 }
 
+const SLUG_RE = /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/
+
+function parseSkillManifest(raw: unknown, skillDir: string): SurfaceManifest {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+    throw new Error(`Invalid surface.json in ${skillDir}: expected JSON object`)
+  }
+  const rec = raw as Record<string, unknown>
+  const errors: string[] = []
+  if (rec.schemaVersion !== 1) errors.push("schemaVersion must equal 1")
+  if (typeof rec.name !== "string" || !SLUG_RE.test(rec.name)) errors.push("name must be a lowercase slug")
+  for (const field of ["version", "description", "entry", "dist"] as const) {
+    if (typeof rec[field] !== "string" || rec[field].trim() === "") errors.push(`${field} must be a non-empty string`)
+  }
+  if (rec.ui !== undefined && (typeof rec.ui !== "string" || rec.ui.trim() === "")) {
+    errors.push("ui must be a non-empty string when provided")
+  }
+  if (errors.length > 0) {
+    throw new Error(`Invalid surface.json in ${skillDir}: ${errors.join("; ")}`)
+  }
+  return rec as unknown as SurfaceManifest
+}
+
 export async function buildSplitSkill(skillDir: string): Promise<{ name: string; files: string[] }> {
   const manifestRaw = JSON.parse(await readFile(join(skillDir, "surface.json"), "utf8")) as unknown
-  const validated = validateManifest(manifestRaw)
-
-  if (!validated.ok) {
-    throw new Error(`Invalid surface.json in ${skillDir}: ${validated.errors.join("; ")}`)
-  }
-
-  const manifest = validated.manifest
+  const manifest = parseSkillManifest(manifestRaw, skillDir)
   const entryPath = resolve(skillDir, manifest.entry)
   const distDir = resolve(skillDir, manifest.dist)
 

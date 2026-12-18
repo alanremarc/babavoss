@@ -20,7 +20,13 @@ jobs:
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: 1.4.3
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
       - run: bun install --frozen-lockfile
-      - run: bun check
+      - run: bun run build:studio
+      - run: bun run build:go
+      - run: bun run test:go
+      - run: bun run check
       # Every spec, the ones that start processes too, each file in a worker of its own.
       - run: bun run spec:whole

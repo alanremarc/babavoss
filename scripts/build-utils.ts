@@ -6,7 +6,7 @@ import { dirname, extname, join, resolve, sep } from "node:path"
 import type { BunPlugin } from "bun"
 
 export const REPO_ROOT = resolve(new URL("..", import.meta.url).pathname)
-export const KIT_ROOT = join(REPO_ROOT, "src", "kit")
+export const KIT_ROOT = join(REPO_ROOT, "sdk", "ui")
 export const KIT_STYLES_CSS = join(KIT_ROOT, "styles.css")
 const REACT_SPECIFIER = /^react(?:-dom)?(?:\/.*)?$/
 
@@ -54,19 +54,19 @@ export function createBabavossBuildPlugin(
         path: tryResolveFromDir(args.path, resolveFromDir) ?? Bun.resolveSync(args.path, REPO_ROOT),
       }))
       build.onResolve({ filter: /^babavoss\/ui$/ }, (args) => ({
-        path: tryResolveFromDir(args.path, resolveFromDir) ?? join(REPO_ROOT, "src", "kit", "index.ts"),
+        path: tryResolveFromDir(args.path, resolveFromDir) ?? join(REPO_ROOT, "sdk", "ui", "index.ts"),
       }))
       build.onResolve({ filter: /^babavoss\/styles\.css$/ }, (args) => ({
         path: tryResolveFromDir(args.path, resolveFromDir) ?? KIT_STYLES_CSS,
       }))
       build.onResolve({ filter: /^babavoss\/client$/ }, (args) => ({
-        path: tryResolveFromDir(args.path, resolveFromDir) ?? join(REPO_ROOT, "src", "client", "index.ts"),
+        path: tryResolveFromDir(args.path, resolveFromDir) ?? join(REPO_ROOT, "sdk", "client", "index.ts"),
       }))
       build.onResolve({ filter: /^babavoss\/core$/ }, (args) => ({
-        path: tryResolveFromDir(args.path, resolveFromDir) ?? join(REPO_ROOT, "src", "core", "index.ts"),
+        path: tryResolveFromDir(args.path, resolveFromDir) ?? join(REPO_ROOT, "sdk", "core", "index.ts"),
       }))
       build.onResolve({ filter: /^babavoss\/contracts$/ }, (args) => ({
-        path: tryResolveFromDir(args.path, resolveFromDir) ?? join(REPO_ROOT, "src", "contracts", "index.ts"),
+        path: tryResolveFromDir(args.path, resolveFromDir) ?? join(REPO_ROOT, "sdk", "contracts", "index.ts"),
       }))
       if (importedCss) {
         build.onLoad({ filter: /\.css$/ }, (args) => {

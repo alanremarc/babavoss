@@ -1,6 +1,6 @@
 // Phase 1 Surface VM logic for the review skill: perspectives, findings, builder answers, head-bound signatures, and fixed score arithmetic
 
-import type { ActResult, HandleDescriptor, HostCapabilityClient, SurfaceGlobal, ViewSnapshot } from "../../src/contracts/index.ts"
+import type { ActResult, HandleDescriptor, HostCapabilityClient, SurfaceGlobal, ViewSnapshot } from "../../sdk/contracts/index.ts"
 import {
   computeStanding,
   RULE,
