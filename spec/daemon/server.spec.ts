@@ -1,4 +1,4 @@
-// Integration specs for BabaShell Host Daemon: multi-route shell, *.localhost page origins, CSP, live reload, and headless worker sandbox
+// Integration specs for Baba Studio Host Daemon: multi-route studio, *.localhost page origins, CSP, live reload, and headless worker sandbox
 
 import { afterEach, describe, expect, it } from "bun:test"
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises"
@@ -25,8 +25,8 @@ afterEach(async () => {
   }
 })
 
-describe("BabaShell Host Daemon", () => {
-  it("serves multi-route shell, <skill>.<pageId>.localhost with CSP/COOP/COEP/WASM, headless sandbox, and live code reload preserving state", async () => {
+describe("Baba Studio Host Daemon", () => {
+  it("serves multi-route studio, <skill>.<pageId>.localhost with CSP/COOP/COEP/WASM, headless sandbox, and live code reload preserving state", async () => {
     const home = await makeTempDir("surface-d-home-")
     const project = await makeTempDir("surface-d-proj-")
     const skillDir = join(project, "skills", "probe")
@@ -84,40 +84,40 @@ window.__surface = {
     const info = await daemon.start()
     expect(info.port).toBeGreaterThan(0)
 
-    // 1. Multi-route BabaShell SPA served on localhost for /, /skills, /permissions, /audit, /settings, /pages/<id>
+    // 1. Multi-route Baba Studio SPA served on localhost for /, /skills, /permissions, /audit, /settings, /pages/<id>
     for (const route of ["/", "/skills", "/permissions", "/audit", "/settings", "/pages/p-test"]) {
-      const shellRes = await fetch(`http://127.0.0.1:${info.port}${route}`, {
+      const studioRes = await fetch(`http://127.0.0.1:${info.port}${route}`, {
         headers: { host: `localhost:${info.port}` },
       })
-      expect(shellRes.status).toBe(200)
-      const html = await shellRes.text()
+      expect(studioRes.status).toBe(200)
+      const html = await studioRes.text()
       expect(html).toContain("babavoss")
-      expect(html).toContain("__BABASHELL__")
-      expect(html).toContain("/__shell/main.js")
-      expect(html).toContain("/__shell/styles.css")
+      expect(html).toContain("__BABASTUDIO__")
+      expect(html).toContain("/__studio/main.js")
+      expect(html).toContain("/__studio/styles.css")
     }
 
-    // 1b. Compiled React + Tailwind v4 shell bundle assets served under /__shell/
-    const shellJsRes = await fetch(`http://127.0.0.1:${info.port}/__shell/main.js`, {
+    // 1b. Compiled React + Tailwind v4 studio bundle assets served under /__studio/
+    const studioJsRes = await fetch(`http://127.0.0.1:${info.port}/__studio/main.js`, {
       headers: { host: `localhost:${info.port}` },
     })
-    expect(shellJsRes.status).toBe(200)
-    expect(shellJsRes.headers.get("content-type")).toContain("text/javascript")
-    expect((await shellJsRes.text()).length).toBeGreaterThan(1000)
+    expect(studioJsRes.status).toBe(200)
+    expect(studioJsRes.headers.get("content-type")).toContain("text/javascript")
+    expect((await studioJsRes.text()).length).toBeGreaterThan(1000)
 
-    const shellCssRes = await fetch(`http://127.0.0.1:${info.port}/__shell/styles.css`, {
+    const studioCssRes = await fetch(`http://127.0.0.1:${info.port}/__studio/styles.css`, {
       headers: { host: `localhost:${info.port}` },
     })
-    expect(shellCssRes.status).toBe(200)
-    expect(shellCssRes.headers.get("content-type")).toContain("text/css")
-    const shellCss = await shellCssRes.text()
-    expect(shellCss).toContain("--theme-hue")
-    expect(shellCss).toContain("--background")
+    expect(studioCssRes.status).toBe(200)
+    expect(studioCssRes.headers.get("content-type")).toContain("text/css")
+    const studioCss = await studioCssRes.text()
+    expect(studioCss).toContain("--theme-hue")
+    expect(studioCss).toContain("--background")
 
-    const shellMissingRes = await fetch(`http://127.0.0.1:${info.port}/__shell/missing.js`, {
+    const studioMissingRes = await fetch(`http://127.0.0.1:${info.port}/__studio/missing.js`, {
       headers: { host: `localhost:${info.port}` },
     })
-    expect(shellMissingRes.status).toBe(404)
+    expect(studioMissingRes.status).toBe(404)
 
     // 1c. Promptware Salience GFM microscope API (/__api/promptware & /__api/promptware/:slug)
     await writeFile(
@@ -178,7 +178,7 @@ description: Sandbox probe promptware.
     expect(indexRes.headers.get("x-surface-launch-token")).toBeTruthy()
     const indexHtml = await indexRes.text()
     expect(indexHtml).toContain("__SURFACE_PAGE_ID")
-    expect(indexHtml).not.toContain("__BABASHELL__")
+    expect(indexHtml).not.toContain("__BABASTUDIO__")
 
     const wasmRes = await fetch(`http://127.0.0.1:${info.port}/engine.wasm`, {
       headers: { host: `probe.p-test.localhost:${info.port}` },
@@ -435,7 +435,7 @@ window.__surface = {
             manager: "systemd",
             installed,
             active: installed,
-            unitFile: "/tmp/babashell.service",
+            unitFile: "/tmp/babastudio.service",
             installCommand: "baba service install",
             removeCommand: "baba service remove",
           }
@@ -444,7 +444,7 @@ window.__surface = {
           installed = true
 
           return {
-            unitFile: "/tmp/babashell.service",
+            unitFile: "/tmp/babastudio.service",
             service: await this.inspect(),
           }
         },
@@ -452,7 +452,7 @@ window.__surface = {
           installed = false
 
           return {
-            unitFile: "/tmp/babashell.service",
+            unitFile: "/tmp/babastudio.service",
             service: await this.inspect(),
           }
         },
@@ -589,12 +589,12 @@ window.__surface = {
     expect(promptHome.skills.every((s) => s.home)).toBe(true)
     expect(promptHome.skills.some((s) => s.slug === "beta")).toBe(false)
 
-    // /w/<slug>/skills serves the shell SPA
+    // /w/<slug>/skills serves the studio SPA
     const spaRes = await fetch(`http://127.0.0.1:${info.port}/w/${encodeURIComponent(addB.slug)}/skills`, {
       headers: { host: `localhost:${info.port}` },
     })
     expect(spaRes.status).toBe(200)
-    expect(await spaRes.text()).toContain("__BABASHELL__")
+    expect(await spaRes.text()).toContain("__BABASTUDIO__")
 
     // DELETE /__api/projects/<slug> removes project cleanly
     const delRes = await fetch(`http://127.0.0.1:${info.port}/__api/projects/${encodeURIComponent(addB.slug)}`, {

@@ -35,9 +35,9 @@ describe("manifest and host routing", () => {
     }
   })
 
-  it("parses localhost shell vs <skill>.<pageId>.localhost", () => {
-    expect(parseHostHeader("localhost:7777")).toEqual({ kind: "shell" })
-    expect(parseHostHeader("127.0.0.1:7777")).toEqual({ kind: "shell" })
+  it("parses localhost studio vs <skill>.<pageId>.localhost", () => {
+    expect(parseHostHeader("localhost:7777")).toEqual({ kind: "studio" })
+    expect(parseHostHeader("127.0.0.1:7777")).toEqual({ kind: "studio" })
     expect(parseHostHeader("board.p-a1b2.localhost:7777")).toEqual({
       kind: "page",
       skill: "board",

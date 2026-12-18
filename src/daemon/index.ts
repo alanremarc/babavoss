@@ -1,4 +1,4 @@
-// Barrel export for Layer 2 BabaShell Host Daemon and adapters
+// Barrel export for Layer 2 Baba Studio Host Daemon and adapters
 
 export * from "./bootstrap.ts"
 export * from "./capabilities.ts"
@@ -10,6 +10,6 @@ export * from "./promptware.ts"
 export * from "./registry.ts"
 export * from "./server.ts"
 export * from "./service.ts"
-export * from "./shell.ts"
+export * from "./studio.ts"
 export * from "./stores.ts"
 export * from "./watcher.ts"

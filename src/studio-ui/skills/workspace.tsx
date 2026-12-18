@@ -3,7 +3,7 @@
 import { ChevronRightIcon, PlayIcon, ScanEyeIcon } from "lucide-react"
 import { Button, cn, Content, usePref } from "babavoss/ui"
 import type { GateKind, SkillsView, SkillSummary } from "../../core/index.ts"
-import { useShell } from "../context.tsx"
+import { useStudio } from "../context.tsx"
 import { Column, Head, plural, RING, Rows, ZoomRow } from "./parts.tsx"
 
 const MAX_DOTS = 8
@@ -36,7 +36,7 @@ export function GateDots({ gates }: { readonly gates: readonly GateKind[] }) {
 }
 
 function SkillRow({ skill, marked }: { readonly skill: SkillSummary; readonly marked: boolean }) {
-  const { openSkillPage } = useShell()
+  const { openSkillPage } = useStudio()
   const hurts = skill.status === "warn"
   const note = hurtNote(skill.counts)
 

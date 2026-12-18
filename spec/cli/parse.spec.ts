@@ -25,18 +25,14 @@ describe("baba CLI parser", () => {
     })
   })
 
-  it("parses serve, service, daemon, skills, pages, open, close, reload, pack, permit, revoke, diagnose, view, and act", () => {
-    expect(parseCliArgs(["serve", "--port", "7777", "--foreground"])).toMatchObject({
-      kind: "serve",
-      foreground: true,
-      flags: { port: 7777 },
-    })
+  it("parses service, daemon, skills, pages, open, close, reload, pack, permit, revoke, diagnose, view, and act", () => {
     expect(parseCliArgs(["service"])).toMatchObject({ kind: "service", subcommand: "status" })
     expect(parseCliArgs(["service", "install"])).toMatchObject({ kind: "service", subcommand: "install" })
     expect(parseCliArgs(["service", "remove"])).toMatchObject({ kind: "service", subcommand: "remove" })
-    expect(parseCliArgs(["daemon", "start", "--port", "0"])).toMatchObject({
+    expect(parseCliArgs(["daemon", "start", "--port", "0", "--foreground"])).toMatchObject({
       kind: "daemon",
       subcommand: "start",
+      foreground: true,
       flags: { port: 0 },
     })
     expect(parseCliArgs(["daemon", "restart"])).toMatchObject({
@@ -50,6 +46,9 @@ describe("baba CLI parser", () => {
       flags: { all: true },
     })
     expect(parseCliArgs(["/"])).toMatchObject({ kind: "pages" })
+    const openStudio = parseCliArgs(["open"])
+    expect(openStudio.kind).toBe("open")
+    expect(openStudio.kind === "open" ? openStudio.skill : "unexpected").toBeUndefined()
     expect(parseCliArgs(["open", "board", "--headless", "--id", "p-custom"])).toMatchObject({
       kind: "open",
       skill: "board",

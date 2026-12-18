@@ -13,7 +13,7 @@ import {
   Header,
 } from "babavoss/ui"
 import { paths, type GateKind, type SourceAnchor } from "../../core/index.ts"
-import { useShell } from "../context.tsx"
+import { useStudio } from "../context.tsx"
 import { ProjectMonogram } from "../icons.tsx"
 
 export const ROOT_PLACES = [
@@ -24,7 +24,7 @@ export const ROOT_PLACES = [
 ] as const
 
 export function ScopeSwitcher() {
-  const { projects, activeProject, selectProject } = useShell()
+  const { projects, activeProject, selectProject } = useStudio()
 
   return (
     <DropdownMenu>
@@ -82,7 +82,7 @@ export function ScopeSwitcher() {
 }
 
 export function Places({ meta, note }: { readonly meta?: ReactNode; readonly note?: ReactNode }) {
-  const { route, navigate, activeProject, pendingPermissions } = useShell()
+  const { route, navigate, activeProject, pendingPermissions } = useStudio()
   const scopedPending = pendingPermissions.filter((p) =>
     activeProject
       ? p.source !== "global" && (!p.projectDir || p.projectDir === activeProject.path)
@@ -178,7 +178,7 @@ export function ZoomRow({
   readonly hint?: string
   readonly className?: string
 }) {
-  const { navigate } = useShell()
+  const { navigate } = useStudio()
   const last = useContext(CameFromContext).has(to)
 
   return (
@@ -205,7 +205,7 @@ export function ZoomRow({
 }
 
 export function Anchor({ slug, source }: { readonly slug: string; readonly source: SourceAnchor }) {
-  const { navigate } = useShell()
+  const { navigate } = useStudio()
   const to = paths.source(slug, source.file, source.line)
 
   return (

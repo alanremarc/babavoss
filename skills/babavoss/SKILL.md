@@ -1,0 +1,66 @@
+---
+name: babavoss
+description: Open Baba Studio on the current project, operate live pages via `baba`, and author sandboxed browser-runtime skills (visual pages and headless scripts). Use when starting or opening Baba Studio, reading/acting on a live pageId, handling human-opened tabs or `409`/`422` responses, or designing, implementing, live-reloading, packing, and testing a skill.
+---
+
+# Baba VOSS — Project Studio, Pages & Skill Authoring
+
+A **baba** is a sandboxed web app running inside a concrete browser or headless **Page** (`pageId`) at `http://<skill>.<pageId>.localhost:7777/`, framed inside the multi-route **Baba Studio** viewer (`http://localhost:7777/`). Visual skills and headless scripts obey the **same contract**: `surface.json` + `surface.ts` (`window.__surface`), default-deny `host.*` RPC gated at Baba Studio level, and auto-checkpointed `saves/<pageId>.save.json`.
+
+## First Move — Open Baba Studio on This Project
+
+When this skill is invoked (before operating pages or answering about the workspace):
+
+1. **Bootstrap the CLI once if missing:** check `command -v baba`. If missing, check `bun --version` (Bun 1.4+ required — if absent, ask the person to install it from `https://bun.sh` and stop), then install the single machine-wide runtime:
+   ```sh
+   bun add -g github:alanremarc/babavoss
+   ```
+2. **Open Baba Studio on the current project:**
+   ```sh
+   baba open
+   ```
+   This registers the project directory, starts a temporary session server if no daemon is running yet, and prints the project studio URL (`http://localhost:7777/w/<slug>/`) and daemon status.
+3. **Share the project link** (`http://localhost:7777/w/<slug>/`) with the person (or open it in the browser if requested).
+4. **If the output reports `daemon: temporary` (auto-start daemon not installed):** additionally offer the Home link (`http://localhost:7777/`) where the person can install the auto-start daemon, explaining that installing it will make the next run faster and keep babavoss always reachable on port `7777`. Never run `baba service install` without the person's consent.
+
+## Situation Gates — Read Only What Fits
+
+| When you are… | Read |
+| --- | --- |
+| Opening Baba Studio or operating an existing page via `baba` | Stay here — **Operating Loop** below |
+| Designing a new skill, choosing script-only vs. visual, or auditing `SKILL.md` quality | [references/authoring.md](./references/authoring.md) |
+| Writing `surface.json`, `surface.ts`, `host.*` calls, `dist/` packing, or `story()` tests | [references/protocol.md](./references/protocol.md) |
+| Building a UI with the default Baba VOSS kit (Tailwind v4, shadcn, 2-layer layouts, OKLCH tokens) | [references/ui-kit.md](./references/ui-kit.md) |
+| Enforcing UI-follows-View discipline or using a custom vendor UI stack (Three.js, Canvas, Svelte) | [references/ui-discipline.md](./references/ui-discipline.md) |
+
+---
+
+## Operating Loop (`baba`)
+
+1. **Discover pages first (no magic session IDs)**
+   - `baba open` — opens/registers the current project in Baba Studio and checks daemon status.
+   - `baba pages` (or `baba pages --all` to include closed saved checkpoints) — lists live `pageId`s with their skill, runtime (`browser` | `headless` | `closed`), `gen`, and URL.
+   - `baba open <skill> [--headless] [--id <pageId>]` — opens a fresh page or resumes a saved `pageId`.
+   - `baba <pageId> /` (or a sub-route) — returns the full view on first read and a **pull-based per-route net diff** thereafter (`--full` forces full snapshot).
+2. **Respect human-first notices**
+   - When the person opens, closes, or reloads a page in Baba Studio, your next `baba` response opens with `notice: opened by person: <skill> (<pageId>)` (or `closed by person` / `reloaded`). Attach to that `pageId` rather than spawning duplicates.
+3. **Act with optimistic concurrency (`--gen N`)**
+   - Only call handles explicitly offered in the latest `view`.
+   - Always pass `--gen N` from your last read:
+     ```bash
+     baba <pageId> act <handle> --gen <N> '<json-payload>'
+     ```
+   - Batch sequential steps with `-e "<pageId> ..."` when they belong to one logical move; the batch advances `gen` per step and stops on the first `409` or `422`.
+4. **Live-reload after editing a baba's code**
+   - Baba Studio watches active skill directories and automatically runs `dump → rebuild → reload → load` on edits (or trigger explicitly with `baba reload <pageId>`).
+5. **Handle status codes cleanly**
+   - **`409 Conflict`**: the human (or another caller) advanced `gen` since your read. Read the returned diff — **never blindly retry** and clobber the person's edit.
+   - **`422 Refusal`**: a domain rule rejected the action (`gen` did not change). Read `reason`, inspect `facts` and offered `handles`, and adjust your approach.
+   - **`E_CAPABILITY_DENIED`**: the skill lacks a granted `host.*` capability (or its bundle hash changed). Baba Studio surfaces a live pending approval card on `/permissions` — never work around it in the shell behind the surface's back.
+
+## Non-Negotiable Rules
+
+- **Never bypass the surface**: read and mutate through `baba <pageId>`, not by editing `~/.surface/saves/<pageId>.save.json` directly.
+- **Never silently install the OS daemon**: start the temporary server via `baba open` / `baba daemon start` and let the person install the auto-start service from Home (`http://localhost:7777/`) or confirm `baba service install`.
+- **Never touch `~/.surface/` or port `7777` in tests**: isolate trials with `SURFACE_HOME=$(mktemp -d) SURFACE_PORT=0`.
+- **Keep `SKILL.md` for intent, `view()` for mechanics**: teach *when* and *why* in `SKILL.md`; let offered `handles` teach *how*.

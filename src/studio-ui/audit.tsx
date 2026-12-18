@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react"
 import { GitBranchIcon, LaptopIcon, RefreshCwIcon, RotateCcwIcon } from "lucide-react"
 import { Alert, AlertDescription, AlertTitle, Badge, Button, Content, Frame, Input, Switch, ToggleGroup, ToggleGroupItem } from "babavoss/ui"
 import type { ApiAuditResponse, AuditEvent, ConfigLayer, DiagnosticThresholds } from "../contracts/index.ts"
-import { useShell } from "./context.tsx"
+import { useStudio } from "./context.tsx"
 import { Column, Head, Places } from "./skills/parts.tsx"
 
 function describeEvent(ev: AuditEvent): string {
@@ -34,7 +34,7 @@ const THRESHOLD_FIELDS: ReadonlyArray<{
 ]
 
 export function AuditPage() {
-  const { api, activeProject, notify } = useShell()
+  const { api, activeProject, notify } = useStudio()
   const [filter, setFilter] = useState("")
   const [userScopeMode, setUserScopeMode] = useState<"user" | "all">("all")
   const [editLayer, setEditLayer] = useState<"project" | "local">("local")

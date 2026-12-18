@@ -1,4 +1,4 @@
-// BabaShell Host Daemon: pageId-first runtime, multi-route viewer shell, live reload, permission gate, and audit
+// Baba Studio Host Daemon: pageId-first runtime, multi-route studio viewer, live reload, permission gate, and audit
 
 import { readFile, stat } from "node:fs/promises"
 import { homedir } from "node:os"
@@ -62,10 +62,10 @@ import type {
   SaveEnvelope,
   SaveStore,
   SettingsStore,
-  ShellEvent,
-  ShellEventKind,
-  ShellSettings,
-  ShellSettingsPatch,
+  StudioEvent,
+  StudioEventKind,
+  StudioSettings,
+  StudioSettingsPatch,
   SkillGrantStatus,
   SkillRegistry,
   SurfaceErrorShape,
@@ -93,7 +93,7 @@ import type { SurfaceHomePaths } from "./home.ts"
 import { buildSkillBundleToDir, FileSkillRegistry, hashDirectory } from "./registry.ts"
 import { getPromptwareSkillDetail, listPromptwareWorkspace } from "./promptware.ts"
 import { detectRunMode, OsHostServiceManager } from "./service.ts"
-import { ensureShellBundle, renderShellHtml } from "./shell.ts"
+import { ensureStudioBundle, renderStudioHtml } from "./studio.ts"
 import {
   FileAuditLog,
   FileAuditSettingsStore,
@@ -227,7 +227,7 @@ export class SurfaceDaemon {
   private readonly slots = new Map<string, PageRuntimeSlot>()
   private readonly devBuildCache = new Map<string, { sha: string; dir: string }>()
   private readonly liveOverrides = new Map<string, { sha: string; dir: string }>()
-  private readonly sseListeners = new Set<(event: ShellEvent) => void>()
+  private readonly sseListeners = new Set<(event: StudioEvent) => void>()
   private readonly sseCleanups = new Set<() => void>()
   private readonly pendingPermissions: PendingPermissionAlert[] = []
   private server: Server<WsSocketData> | null = null
@@ -255,7 +255,7 @@ export class SurfaceDaemon {
     this.projects = options.projectStore ?? new FileProjectStore(this.paths)
     this.audit = options.auditLog ?? new FileAuditLog(this.paths)
     this.auditSettings = new FileAuditSettingsStore(this.paths)
-    this.registry = options.skillRegistry ?? new FileSkillRegistry(this.paths.globalSkillsDir)
+    this.registry = options.skillRegistry ?? new FileSkillRegistry(this.paths.globalSkillDirs)
     this.capabilities = options.hostCapabilities ?? new DaemonHostCapabilities(
       this.permissions,
       this.audit,
@@ -282,8 +282,8 @@ export class SurfaceDaemon {
     return this.pages.get(pageId)?.runtime ?? "closed"
   }
 
-  private emitShellEvent(type: ShellEventKind, payload?: unknown): void {
-    const event: ShellEvent = {
+  private emitStudioEvent(type: StudioEventKind, payload?: unknown): void {
+    const event: StudioEvent = {
       type,
       at: new Date().toISOString(),
       ...(payload !== undefined ? { payload } : {}),
@@ -308,7 +308,7 @@ export class SurfaceDaemon {
     } else {
       this.pendingPermissions.push(alert)
     }
-    this.emitShellEvent("permission_denied", alert)
+    this.emitStudioEvent("permission_denied", alert)
   }
 
   private clearPermissionAlerts(skill: string): void {
@@ -342,7 +342,7 @@ export class SurfaceDaemon {
       ...(scope ? { scope } : {}),
     }
     await this.audit.append(enriched)
-    this.emitShellEvent("audit_event", enriched)
+    this.emitStudioEvent("audit_event", enriched)
   }
 
   private getOrCreateSlot(pageId: string, skill: string, projectDir: string): PageRuntimeSlot {
@@ -582,7 +582,7 @@ export class SurfaceDaemon {
             to: woke.effect.to,
             reason: woke.effect.reason,
           })
-          this.emitShellEvent("pages_changed", { pageId: slot.pageId })
+          this.emitStudioEvent("pages_changed", { pageId: slot.pageId })
         }
 
         this.sendToClient(client, {
@@ -663,7 +663,7 @@ export class SurfaceDaemon {
           to: connected.effect.to,
           reason: connected.effect.reason,
         })
-        this.emitShellEvent("pages_changed", { pageId: slot.pageId })
+        this.emitStudioEvent("pages_changed", { pageId: slot.pageId })
       }
 
       this.sendToClient(client, {
@@ -725,7 +725,7 @@ export class SurfaceDaemon {
           to: disconnected.effect.to,
           reason: disconnected.effect.reason,
         })
-        this.emitShellEvent("pages_changed", { pageId: slot.pageId })
+        this.emitStudioEvent("pages_changed", { pageId: slot.pageId })
 
         if (disconnected.effect.promoteClientId && disconnected.snapshot) {
           const promoted = slot.clients.get(disconnected.effect.promoteClientId)
@@ -843,7 +843,7 @@ export class SurfaceDaemon {
 
       if (!quiet) {
         await this.persistCheckpoint(slot, leader, genAfter)
-        this.emitShellEvent("pages_changed", { pageId: slot.pageId })
+        this.emitStudioEvent("pages_changed", { pageId: slot.pageId })
       }
 
       const route = result.route ?? msg.route ?? "/"
@@ -972,7 +972,7 @@ export class SurfaceDaemon {
     }
 
     const snap = this.pages.get(pageId)!
-    this.emitShellEvent("pages_changed", { pageId })
+    this.emitStudioEvent("pages_changed", { pageId })
 
     return {
       pageId,
@@ -980,7 +980,7 @@ export class SurfaceDaemon {
       runtime: snap.runtime,
       gen: snap.gen,
       url: `http://${skill.name}.${pageId}.localhost:${this.port}/`,
-      shellUrl: `http://localhost:${this.port}/pages/${encodeURIComponent(pageId)}`,
+      studioUrl: `http://localhost:${this.port}/pages/${encodeURIComponent(pageId)}`,
       resumed,
     }
   }
@@ -1044,7 +1044,7 @@ export class SurfaceDaemon {
         })
       }
 
-      this.emitShellEvent("pages_changed", { pageId: req.pageId })
+      this.emitStudioEvent("pages_changed", { pageId: req.pageId })
 
       return {
         ok: true,
@@ -1081,8 +1081,8 @@ export class SurfaceDaemon {
     const hadSave = (await this.saves.load(pageId)) !== null
     await this.saves.remove?.(pageId)
     const hadPage = this.pages.remove(pageId)
-    this.emitShellEvent("pages_changed", { pageId })
-    this.emitShellEvent("projects_changed", { pageId })
+    this.emitStudioEvent("pages_changed", { pageId })
+    this.emitStudioEvent("projects_changed", { pageId })
 
     return { ok: true, pageId, removed: hadSave || hadPage || Boolean(slot) }
   }
@@ -1153,7 +1153,7 @@ export class SurfaceDaemon {
         to: currentSnap?.state ?? "CLOSED",
         reason: "reload",
       })
-      this.emitShellEvent("page_reloaded", {
+      this.emitStudioEvent("page_reloaded", {
         pageId: slot.pageId,
         skill: slot.skill,
         gen,
@@ -1178,7 +1178,7 @@ export class SurfaceDaemon {
 
       if (skill) {
         await this.rebuildSkillLive(skill).catch(() => {})
-        this.emitShellEvent("skills_changed", { skill: skillName })
+        this.emitStudioEvent("skills_changed", { skill: skillName })
       }
 
       return
@@ -1305,7 +1305,7 @@ export class SurfaceDaemon {
 
       if (!quiet) {
         await this.persistCheckpoint(slot, leader, genAfter)
-        this.emitShellEvent("pages_changed", { pageId: slot.pageId })
+        this.emitStudioEvent("pages_changed", { pageId: slot.pageId })
       }
 
       const targetRoute = result.route ?? req.route ?? "/"
@@ -1539,7 +1539,7 @@ export class SurfaceDaemon {
         gen: snap.gen,
         route: snap.route,
         url: `http://${snap.skill}.${snap.pageId}.localhost:${this.port}/`,
-        shellUrl: `http://localhost:${this.port}/pages/${encodeURIComponent(snap.pageId)}`,
+        studioUrl: `http://localhost:${this.port}/pages/${encodeURIComponent(snap.pageId)}`,
         updatedAt: snap.updatedAt,
         hasSave: savedByPage.has(snap.pageId),
       })
@@ -1556,7 +1556,7 @@ export class SurfaceDaemon {
             gen: env.gen,
             route: "/",
             url: `http://${env.skill}.${env.pageId}.localhost:${this.port}/`,
-            shellUrl: `http://localhost:${this.port}/pages/${encodeURIComponent(env.pageId)}`,
+            studioUrl: `http://localhost:${this.port}/pages/${encodeURIComponent(env.pageId)}`,
             updatedAt: env.savedAt,
             hasSave: true,
           })
@@ -1618,7 +1618,7 @@ export class SurfaceDaemon {
     }
 
     this.clearPermissionAlerts(skill.name)
-    this.emitShellEvent("permissions_changed", { skill: skill.name, layer: targetLayer })
+    this.emitStudioEvent("permissions_changed", { skill: skill.name, layer: targetLayer })
 
     return {
       skill: skill.name,
@@ -1669,7 +1669,7 @@ export class SurfaceDaemon {
       await this.permissions.revokeGrant(req.skill)
     }
 
-    this.emitShellEvent("permissions_changed", { skill: req.skill, layer: targetLayer })
+    this.emitStudioEvent("permissions_changed", { skill: req.skill, layer: targetLayer })
 
     return { ok: true, skill: req.skill, layer: targetLayer }
   }
@@ -1747,9 +1747,9 @@ export class SurfaceDaemon {
     }
 
     const updated = await this.getLayeredAuditSettings(resolvedDir)
-    this.emitShellEvent("audit_event", {
+    this.emitStudioEvent("audit_event", {
       ts: new Date().toISOString(),
-      pageId: "shell",
+      pageId: "studio",
       skill: "babavoss",
       actor: "person",
       kind: "page",
@@ -1836,7 +1836,7 @@ export class SurfaceDaemon {
     )
   }
 
-  async getSettings(projectDir?: string): Promise<ShellSettings> {
+  async getSettings(projectDir?: string): Promise<StudioSettings> {
     if (!projectDir || !this.settings.loadLayer) {
       return this.settings.load()
     }
@@ -1845,7 +1845,7 @@ export class SurfaceDaemon {
     return layered.effective
   }
 
-  private pushAppearanceToSlots(settings: ShellSettings, onlyProjectDir?: string): void {
+  private pushAppearanceToSlots(settings: StudioSettings, onlyProjectDir?: string): void {
     const target = onlyProjectDir ? resolve(onlyProjectDir) : null
 
     for (const slot of this.slots.values()) {
@@ -1860,22 +1860,22 @@ export class SurfaceDaemon {
     }
   }
 
-  async previewSettings(patch: ShellSettingsPatch, projectDir?: string): Promise<ShellSettings> {
+  async previewSettings(patch: StudioSettingsPatch, projectDir?: string): Promise<StudioSettings> {
     const current = await this.getSettings(projectDir)
-    const merged: ShellSettings = { ...current, ...patch }
+    const merged: StudioSettings = { ...current, ...patch }
     this.pushAppearanceToSlots(merged, projectDir)
 
     return merged
   }
 
   async updateSettings(
-    patch: ShellSettingsPatch & {
+    patch: StudioSettingsPatch & {
       readonly layer?: ConfigLayer
       readonly project?: string
       readonly projectDir?: string
       readonly resetKeys?: readonly string[]
     },
-  ): Promise<ShellSettings> {
+  ): Promise<StudioSettings> {
     const resolvedDir = await this.resolveProjectDirFromParams(patch.project, patch.projectDir)
     const layer: ConfigLayer = patch.layer ?? "user"
     const { layer: _layer, project: _project, projectDir: _projectDir, resetKeys, ...cleanPatch } = patch
@@ -1897,7 +1897,7 @@ export class SurfaceDaemon {
 
     const next = await this.getSettings(resolvedDir)
     this.pushAppearanceToSlots(next, layer === "user" ? undefined : resolvedDir)
-    this.emitShellEvent("settings_changed", next)
+    this.emitStudioEvent("settings_changed", next)
 
     return next
   }
@@ -1968,7 +1968,7 @@ export class SurfaceDaemon {
       await this.projects.touch(normalized, name)
 
       if (!existing) {
-        this.emitShellEvent("projects_changed", { path: normalized })
+        this.emitStudioEvent("projects_changed", { path: normalized })
       }
     } catch {
       // Non-existent path is not registered
@@ -2055,7 +2055,7 @@ export class SurfaceDaemon {
     }
 
     const rec = await this.projects.touch(normalized, req.name)
-    this.emitShellEvent("projects_changed", { slug: rec.slug })
+    this.emitStudioEvent("projects_changed", { slug: rec.slug })
     const all = await this.listProjects()
     const summary = all.projects.find((p) => p.slug === rec.slug)
 
@@ -2246,7 +2246,7 @@ export class SurfaceDaemon {
     const stream = new ReadableStream<Uint8Array>({
       start: (controller) => {
         let closed = false
-        const push = (event: ShellEvent) => {
+        const push = (event: StudioEvent) => {
           if (closed) {
             return
           }
@@ -2348,7 +2348,7 @@ export class SurfaceDaemon {
         if (!removed) {
           return jsonResponse({ error: { code: ERROR_CODES.E_NOT_FOUND, message: `project "${slug}" not found` } }, 404)
         }
-        this.emitShellEvent("projects_changed", { slug })
+        this.emitStudioEvent("projects_changed", { slug })
 
         return jsonResponse({ ok: true, slug })
       }
@@ -2405,8 +2405,11 @@ export class SurfaceDaemon {
         const projectDir = await this.resolveRequestProjectDir(url)
         const rawScope = url.searchParams.get("scope")
         const scope = rawScope === "project" || rawScope === "home" ? rawScope : "all"
+        const extraHomeDir = this.paths.globalSkillDirs.includes(this.paths.globalSkillsDir)
+          ? this.paths.globalSkillsDir
+          : undefined
 
-        return jsonResponse(listPromptwareWorkspace(projectDir, this.paths.globalSkillsDir, scope))
+        return jsonResponse(listPromptwareWorkspace(projectDir, extraHomeDir, scope))
       }
 
       if (req.method === "GET" && url.pathname.startsWith("/__api/promptware/")) {
@@ -2414,7 +2417,10 @@ export class SurfaceDaemon {
         const projectDir = await this.resolveRequestProjectDir(url)
         const rawScope = url.searchParams.get("scope")
         const scope = rawScope === "project" || rawScope === "home" ? rawScope : "all"
-        const detail = getPromptwareSkillDetail(projectDir, slug, this.paths.globalSkillsDir, scope)
+        const extraHomeDir = this.paths.globalSkillDirs.includes(this.paths.globalSkillsDir)
+          ? this.paths.globalSkillsDir
+          : undefined
+        const detail = getPromptwareSkillDetail(projectDir, slug, extraHomeDir, scope)
 
         if (!detail) {
           return jsonResponse({ error: { code: ERROR_CODES.E_NOT_FOUND, message: `skill "${slug}" not found` } }, 404)
@@ -2519,7 +2525,7 @@ export class SurfaceDaemon {
       }
 
       if (req.method === "PATCH" && url.pathname === "/__api/settings") {
-        const body = (await req.json()) as ShellSettingsPatch & {
+        const body = (await req.json()) as StudioSettingsPatch & {
           readonly layer?: ConfigLayer
           readonly project?: string
           readonly projectDir?: string
@@ -2538,7 +2544,7 @@ export class SurfaceDaemon {
       }
 
       if (req.method === "POST" && url.pathname === "/__api/settings/preview") {
-        const body = (await req.json()) as ShellSettingsPatch & {
+        const body = (await req.json()) as StudioSettingsPatch & {
           readonly project?: string
           readonly projectDir?: string
         }
@@ -2783,18 +2789,18 @@ export class SurfaceDaemon {
           return new Response("WebSocket upgrade failed", { status: 400 })
         }
 
-        if (parsedHost.kind === "shell") {
-          if (url.pathname.startsWith("/__shell/")) {
-            const rel = decodeURIComponent(url.pathname.slice("/__shell/".length))
+        if (parsedHost.kind === "studio") {
+          if (url.pathname.startsWith("/__studio/")) {
+            const rel = decodeURIComponent(url.pathname.slice("/__studio/".length))
 
             if (!rel || rel.includes("/") || rel.includes("..")) {
               return new Response("Not found", { status: 404 })
             }
-            const bundle = await ensureShellBundle()
+            const bundle = await ensureStudioBundle()
             const bytes = bundle.assets.get(rel)
 
             if (!bytes) {
-              return new Response(`Shell asset not found: ${rel}`, { status: 404 })
+              return new Response(`Studio asset not found: ${rel}`, { status: 404 })
             }
             const ext = extname(rel).toLowerCase()
 
@@ -2809,9 +2815,9 @@ export class SurfaceDaemon {
             })
           }
 
-          await ensureShellBundle()
+          await ensureStudioBundle()
           const settings = await self.getSettings()
-          const html = renderShellHtml({
+          const html = renderStudioHtml({
             port: self.port,
             token: self.token,
             bootId: self.bootId,
@@ -2978,4 +2984,4 @@ export class SurfaceDaemon {
   }
 }
 
-export { SurfaceDaemon as BabaShellHost }
+export { SurfaceDaemon as BabaStudioHost }

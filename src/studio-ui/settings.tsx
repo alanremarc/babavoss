@@ -28,8 +28,8 @@ import {
   type PresetId,
   type Theme,
 } from "babavoss/ui"
-import type { AppearanceMode, ConfigLayer, MotionPref, RailSide, SettingsLayerOrigin, ShellSettingsPatch } from "../contracts/index.ts"
-import { useShell } from "./context.tsx"
+import type { AppearanceMode, ConfigLayer, MotionPref, RailSide, SettingsLayerOrigin, StudioSettingsPatch } from "../contracts/index.ts"
+import { useStudio } from "./context.tsx"
 import { Places } from "./skills/parts.tsx"
 
 const MODE_OPTIONS: readonly { readonly value: AppearanceMode; readonly label: string; readonly icon: ReactNode }[] = [
@@ -298,7 +298,7 @@ function DynamicPad({
 }
 
 export function SettingsPage() {
-  const { settings, layeredSettings, activeProject, resolvedDark, previewSettings, updateSettings, bootstrap } = useShell()
+  const { settings, layeredSettings, activeProject, resolvedDark, previewSettings, updateSettings, bootstrap } = useStudio()
   const [editLayer, setEditLayer] = useState<"project" | "local">("local")
   const [scaleDraft, setScaleDraft] = useState<number>()
 
@@ -314,11 +314,11 @@ export function SettingsPage() {
         : layeredSettings?.layers.local
   const hasLayerOverrides = Boolean(layerPatch && Object.keys(layerPatch).length > 0)
 
-  const commit = (patch: ShellSettingsPatch) => {
+  const commit = (patch: StudioSettingsPatch) => {
     void updateSettings(patch, { layer: activeLayer, ...(projectSlug ? { projectSlug } : {}) })
   }
 
-  const preview = (patch: ShellSettingsPatch) => {
+  const preview = (patch: StudioSettingsPatch) => {
     previewSettings(patch, projectSlug)
   }
 
@@ -424,7 +424,7 @@ export function SettingsPage() {
 
             <SettingRow
               label="Theme"
-              note="The colours of the shell and every page"
+              note="The colours of the studio and every page"
               origin={isProject ? origins?.theme : undefined}
               below={
                 settings.theme === "dynamic" && (

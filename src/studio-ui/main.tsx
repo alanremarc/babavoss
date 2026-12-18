@@ -1,15 +1,15 @@
-// Entrypoint mounting the React + Tailwind v4 BabaShell viewer inside an ErrorBoundary and TooltipProvider
+// Entrypoint mounting the React + Tailwind v4 Baba Studio viewer inside an ErrorBoundary and TooltipProvider
 
 import "./styles.css"
 import { Component, type ErrorInfo, type ReactNode } from "react"
 import { createRoot } from "react-dom/client"
 import { Button, TooltipProvider } from "babavoss/ui"
-import type { ShellBootstrap } from "./context.tsx"
-import { Shell } from "./shell.tsx"
+import type { StudioBootstrap } from "./context.tsx"
+import { Studio } from "./studio.tsx"
 
 declare global {
   interface Window {
-    __BABASHELL__?: ShellBootstrap
+    __BABASTUDIO__?: StudioBootstrap
   }
 }
 
@@ -17,7 +17,7 @@ interface BoundaryState {
   readonly error: Error | null
 }
 
-class ShellErrorBoundary extends Component<{ readonly children: ReactNode }, BoundaryState> {
+class StudioErrorBoundary extends Component<{ readonly children: ReactNode }, BoundaryState> {
   override state: BoundaryState = { error: null }
 
   static getDerivedStateFromError(error: Error): BoundaryState {
@@ -33,13 +33,13 @@ class ShellErrorBoundary extends Component<{ readonly children: ReactNode }, Bou
       return (
         <div className="flex h-dvh w-full items-center justify-center bg-background p-6 text-foreground">
           <div className="flex max-w-md flex-col gap-3 rounded-xl border border-border bg-card p-5 shadow-sm">
-            <h1 className="text-title font-semibold tracking-tight">BabaShell encountered an error</h1>
+            <h1 className="text-title font-semibold tracking-tight">Baba Studio encountered an error</h1>
             <p className="font-mono text-meta text-muted-foreground break-words">
               {this.state.error.message || "Unexpected render error"}
             </p>
             <div className="flex gap-2">
               <Button size="sm" onClick={() => location.reload()}>
-                Reload shell
+                Reload studio
               </Button>
             </div>
           </div>
@@ -52,14 +52,14 @@ class ShellErrorBoundary extends Component<{ readonly children: ReactNode }, Bou
 }
 
 const root = document.getElementById("root")
-const bootstrap = window.__BABASHELL__
+const bootstrap = window.__BABASTUDIO__
 
 if (root && bootstrap) {
   createRoot(root).render(
-    <ShellErrorBoundary>
+    <StudioErrorBoundary>
       <TooltipProvider>
-        <Shell bootstrap={bootstrap} />
+        <Studio bootstrap={bootstrap} />
       </TooltipProvider>
-    </ShellErrorBoundary>,
+    </StudioErrorBoundary>,
   )
 }

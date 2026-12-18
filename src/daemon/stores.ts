@@ -2,7 +2,7 @@
 
 import { appendFile, mkdir, readdir, readFile, unlink } from "node:fs/promises"
 import { basename, join, resolve } from "node:path"
-import { DEFAULT_SHELL_SETTINGS } from "../contracts/index.ts"
+import { DEFAULT_STUDIO_SETTINGS } from "../contracts/index.ts"
 import type {
   AuditEvent,
   AuditLog,
@@ -17,8 +17,8 @@ import type {
   SaveEnvelope,
   SaveStore,
   SettingsStore,
-  ShellSettings,
-  ShellSettingsPatch,
+  StudioSettings,
+  StudioSettingsPatch,
 } from "../contracts/index.ts"
 import { sanitizeAuditSettingsPatch, sanitizeSettingsPatch } from "../core/index.ts"
 import { writeFileAtomic } from "./home.ts"
@@ -288,7 +288,7 @@ function clamp(value: number, lo: number, hi: number): number {
   return Math.min(hi, Math.max(lo, value))
 }
 
-function normalizeSettings(raw: Partial<ShellSettings> | null | undefined, base: ShellSettings = DEFAULT_SHELL_SETTINGS): ShellSettings {
+function normalizeSettings(raw: Partial<StudioSettings> | null | undefined, base: StudioSettings = DEFAULT_STUDIO_SETTINGS): StudioSettings {
   const mode = raw?.mode === "light" || raw?.mode === "dark" || raw?.mode === "system" ? raw.mode : base.mode
   const theme = raw?.theme === "neutral" || raw?.theme === "absolutely" || raw?.theme === "ocean" || raw?.theme === "dynamic"
     ? raw.theme
@@ -343,27 +343,27 @@ export class FileSettingsStore implements SettingsStore {
     }
   }
 
-  async load(): Promise<ShellSettings> {
+  async load(): Promise<StudioSettings> {
     try {
       const raw = await readFile(this.paths.settingsFile, "utf8")
-      const parsed = JSON.parse(raw) as Partial<ShellSettings>
+      const parsed = JSON.parse(raw) as Partial<StudioSettings>
 
       return normalizeSettings(parsed)
     } catch (err) {
       if (isNotFound(err)) {
-        return DEFAULT_SHELL_SETTINGS
+        return DEFAULT_STUDIO_SETTINGS
       }
       throw err
     }
   }
 
-  async loadLayer(layer: ConfigLayer, projectDir?: string): Promise<ShellSettingsPatch> {
+  async loadLayer(layer: ConfigLayer, projectDir?: string): Promise<StudioSettingsPatch> {
     if (layer !== "user" && !projectDir) {
       return {}
     }
     try {
       const raw = await readFile(this.fileForLayer(layer, projectDir), "utf8")
-      const parsed = JSON.parse(raw) as Partial<ShellSettingsPatch>
+      const parsed = JSON.parse(raw) as Partial<StudioSettingsPatch>
 
       return sanitizeSettingsPatch(parsed)
     } catch (err) {
@@ -374,12 +374,12 @@ export class FileSettingsStore implements SettingsStore {
     }
   }
 
-  async save(settings: ShellSettings): Promise<void> {
+  async save(settings: StudioSettings): Promise<void> {
     const normalized = normalizeSettings(settings)
     await writeFileAtomic(this.paths.settingsFile, `${JSON.stringify(normalized, null, 2)}\n`)
   }
 
-  async patch(patch: ShellSettingsPatch): Promise<ShellSettings> {
+  async patch(patch: StudioSettingsPatch): Promise<StudioSettings> {
     const current = await this.load()
     const next = normalizeSettings(patch, current)
     await this.save(next)
@@ -389,9 +389,9 @@ export class FileSettingsStore implements SettingsStore {
 
   async patchLayer(
     layer: ConfigLayer,
-    patch: ShellSettingsPatch,
+    patch: StudioSettingsPatch,
     projectDir?: string,
-  ): Promise<ShellSettingsPatch> {
+  ): Promise<StudioSettingsPatch> {
     if (layer === "user") {
       const next = await this.patch(patch)
 
@@ -409,10 +409,10 @@ export class FileSettingsStore implements SettingsStore {
     layer: ConfigLayer,
     keys?: readonly string[],
     projectDir?: string,
-  ): Promise<ShellSettingsPatch> {
+  ): Promise<StudioSettingsPatch> {
     if (layer === "user") {
       if (!keys || keys.length === 0) {
-        await this.save(DEFAULT_SHELL_SETTINGS)
+        await this.save(DEFAULT_STUDIO_SETTINGS)
 
         return {}
       }
@@ -420,11 +420,11 @@ export class FileSettingsStore implements SettingsStore {
       const next: Record<string, unknown> = { ...cur }
 
       for (const k of keys) {
-        if (k in DEFAULT_SHELL_SETTINGS) {
-          next[k] = DEFAULT_SHELL_SETTINGS[k as keyof ShellSettings]
+        if (k in DEFAULT_STUDIO_SETTINGS) {
+          next[k] = DEFAULT_STUDIO_SETTINGS[k as keyof StudioSettings]
         }
       }
-      const saved = normalizeSettings(next as Partial<ShellSettings>)
+      const saved = normalizeSettings(next as Partial<StudioSettings>)
       await this.save(saved)
 
       return sanitizeSettingsPatch(saved)
@@ -444,7 +444,7 @@ export class FileSettingsStore implements SettingsStore {
     for (const k of keys) {
       delete next[k]
     }
-    const clean = sanitizeSettingsPatch(next as Partial<ShellSettingsPatch>)
+    const clean = sanitizeSettingsPatch(next as Partial<StudioSettingsPatch>)
 
     if (Object.keys(clean).length === 0) {
       await unlink(filePath).catch(() => {})

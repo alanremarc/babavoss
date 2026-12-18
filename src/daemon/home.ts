@@ -13,11 +13,18 @@ export interface SurfaceHomePaths {
   readonly savesDir: string
   readonly auditDir: string
   readonly globalSkillsDir: string
+  readonly globalSkillDirs: readonly string[]
 }
 
 export function resolveSurfaceHome(override?: string): SurfaceHomePaths {
-  const raw = override ?? process.env.SURFACE_HOME ?? join(homedir(), ".surface")
+  const defaultRoot = resolve(join(homedir(), ".surface"))
+  const raw = override ?? process.env.SURFACE_HOME ?? defaultRoot
   const root = resolve(raw)
+  const globalSkillsDir = join(root, "skills")
+  const globalSkillDirs =
+    root === defaultRoot
+      ? [join(homedir(), ".agents", "skills"), join(homedir(), ".claude", "skills")]
+      : [globalSkillsDir]
 
   return {
     root,
@@ -27,7 +34,8 @@ export function resolveSurfaceHome(override?: string): SurfaceHomePaths {
     projectsFile: join(root, "projects.json"),
     savesDir: join(root, "saves"),
     auditDir: join(root, "audit"),
-    globalSkillsDir: join(root, "skills"),
+    globalSkillsDir,
+    globalSkillDirs,
   }
 }
 

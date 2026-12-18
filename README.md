@@ -1,4 +1,4 @@
-# Baba Voss
+# Baba VOSS
 
 **Live UI for Agent Skills.** Give any skill a shared browser tab beside your chat — you shape things directly, and your agent picks up your changes on the next turn.
 
@@ -10,7 +10,7 @@
 
 [babavoss.org](https://babavoss.org)
 
-Instead of describing visual edits in paragraphs or tossing away static HTML previews your agent can't see you touch, Baba Voss gives your agent a local browser tab over the same state. Clicking or dragging never triggers surprise agent turns — when you reply in chat, your agent reads exactly what you changed and builds on it. Need a new view or control? Ask in chat and your agent grows the tool without losing your work.
+Instead of describing visual edits in paragraphs or tossing away static HTML previews your agent can't see you touch, Baba VOSS gives your agent a local browser tab over the same state. Clicking or dragging never triggers surprise agent turns — when you reply in chat, your agent reads exactly what you changed and builds on it. Need a new view or control? Ask in chat and your agent grows the tool without losing your work.
 
 ## Who this is for
 
@@ -21,23 +21,15 @@ Instead of describing visual edits in paragraphs or tossing away static HTML pre
 
 Requires [Bun](https://bun.sh) 1.4+ on macOS or Linux. Works with Claude Code, Codex, Antigravity, and any [Agent Skills](https://agentskills.io) harness.
 
-Paste this to your agent:
-
-```text
-Install babavoss: read https://babavoss.org/llms.txt and follow it.
-```
-
-<details>
-<summary>Or run the two commands yourself</summary>
+Install user-wide via [skills.sh](https://skills.sh) (omit `-g` for a single project):
 
 ```sh
-bun add -g github:alanremarc/babavoss
-baba skill
+npx skills add alanremarc/babavoss -g
 ```
 
-</details>
+Pick **`babavoss`** (and any optional skills below) from the installer prompt. The first time your agent invokes `babavoss` in a project, it bootstraps the `baba` runtime if needed, opens Baba Studio on that project (`http://localhost:7777/w/<project>/`), and—if the auto-start daemon isn't installed yet—offers a link to Home (`http://localhost:7777/`) where you can install it so future runs are faster and babavoss stays on port `7777`.
 
-Optional skills you can ask your agent to add on demand:
+Optional skills included in the same repo:
 - **`explorer`** — the project's tree, what changed in it, and a journal of what was learned about it that says by itself when it no longer holds.
 - **`imagine`** — spatial boards that lay out in space what prose hides, nested by links.
 - **`review`** — a change read through several perspectives, each reviewer recording its own findings, scored by arithmetic nobody writes.
@@ -45,11 +37,11 @@ Optional skills you can ask your agent to add on demand:
 
 ## Properties that matter
 
-- **Local and git-clean:** Runs on `127.0.0.1`. No cloud, no repo config files, no hooks; temporary state lives under `~/.baba/`.
-- **Reusable:** Every UI, a *baba*, lives inside a standard Agent Skill folder, so a tool your agent builds once works across future sessions and repos.
-- **An address per session:** Every session has its own, `http://127.0.0.1:<port>/`, kept for its life, and `http://127.0.0.1:8677/` lists them all. Run `baba service` once to keep them up from login on.
-- **Sleeps automatically:** Pauses when you close the tab and wakes with your state intact the next time you ask, or open its address.
+- **Local and git-clean:** Runs on `127.0.0.1:7777`. No cloud, no hooks; runtime saves and audit logs live under `~/.surface/`.
+- **Reusable:** Every UI, a *baba*, lives inside a standard Agent Skill folder (`surface.json` + `surface.ts` + optional `ui/`), so a tool your agent builds once works across future sessions and repos.
+- **Isolated per page on one port:** Every live or saved session is a **Page** (`pageId`) running cross-origin on `http://<skill>.<pageId>.localhost:7777/`, framed inside Baba Studio (`http://localhost:7777/`).
+- **Auto-checkpointed:** Every state change checkpoints to `~/.surface/saves/<pageId>.save.json`, so closed pages resume intact and headless pages promote seamlessly to browser tabs.
 
 ---
 
-[Demo](https://babavoss.org) · [Agent manual & SDK](skill/SKILL.md) · [Architecture](docs/DESIGN.md) · [Changelog](CHANGELOG.md) · Apache 2.0
+[Demo](https://babavoss.org) · [Agent manual & SDK](skills/babavoss/SKILL.md) · [Architecture](docs/DESIGN.md) · [Changelog](CHANGELOG.md) · Apache 2.0

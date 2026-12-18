@@ -1,4 +1,4 @@
-// WebSocket RPC frames between BabaShell Host and Page VMs plus CLI/Shell control API envelopes
+// WebSocket RPC frames between Baba Studio Host and Page VMs plus CLI/Studio control API envelopes
 
 import type { AuditEvent, AuditSettingsPatch, DiagnosticReport, LayeredAuditSettings } from "./audit.ts"
 import type { ViewDiff, ViewReadResult } from "./diff.ts"
@@ -6,7 +6,7 @@ import type { SurfaceErrorShape } from "./errors.ts"
 import type { CapabilityDeclarations, CapabilityName, SkillBundleMode, SkillSourceKind } from "./manifest.ts"
 import type { PageNotice, PageRuntimeKind } from "./page.ts"
 import type { ConfigLayer, PermissionGrant, PermissionLayerFiles } from "./permissions.ts"
-import type { ShellSettings } from "./settings.ts"
+import type { StudioSettings } from "./settings.ts"
 import type { ActResult, FsWatchEvent, ViewSnapshot } from "./surface.ts"
 
 export type ClientRole = "browser" | "headless"
@@ -81,7 +81,7 @@ export type RpcDaemonToClient =
     }
   | {
       readonly type: "appearance_push"
-      readonly settings: ShellSettings
+      readonly settings: StudioSettings
     }
   | {
       readonly type: "vm_view"
@@ -200,7 +200,7 @@ export interface ApiPageSummary {
   readonly gen: number
   readonly route: string
   readonly url: string
-  readonly shellUrl: string
+  readonly studioUrl: string
   readonly updatedAt: string
   readonly hasSave: boolean
 }
@@ -223,7 +223,7 @@ export interface ApiOpenPageResponse {
   readonly runtime: PageRuntimeKind
   readonly gen: number
   readonly url: string
-  readonly shellUrl: string
+  readonly studioUrl: string
   readonly resumed: boolean
 }
 
@@ -474,7 +474,7 @@ export interface ApiRestartResponse {
   readonly message: string
 }
 
-export type ShellEventKind =
+export type StudioEventKind =
   | "pages_changed"
   | "projects_changed"
   | "skills_changed"
@@ -484,8 +484,8 @@ export type ShellEventKind =
   | "page_reloaded"
   | "permission_denied"
 
-export interface ShellEvent {
-  readonly type: ShellEventKind
+export interface StudioEvent {
+  readonly type: StudioEventKind
   readonly at: string
   readonly payload?: unknown
 }

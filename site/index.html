@@ -1,169 +1,717 @@
 <!doctype html>
-<!-- The site's one page, babavoss.org: what Baba is in a line, three pictures of how it works, drawn in HTML and CSS, the line a person copies to
-     their agent, and where the source is. -->
+<!-- babavoss.org: compressed core homepage for Baba VOSS — the skill for Agent Skills. -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
-<title>Baba Voss</title>
-<meta name="description" content="Live UI for Agent Skills. Give any skill a shared browser tab beside your chat.">
-<meta property="og:title" content="Baba Voss">
-<meta property="og:description" content="Live UI for Agent Skills. Give any skill a shared browser tab beside your chat.">
+<title>Baba VOSS — Your skills need a father.</title>
+<meta name="description" content="Your skills need a father. One skill that gives you a studio — opinionated promptware shaped for LLM relevance realization, with live, auditable Pages when prose isn't enough.">
+<meta property="og:title" content="Baba VOSS — Your skills need a father.">
+<meta property="og:description" content="One skill that gives you a studio — opinionated promptware shaped for LLM relevance realization, with live, auditable Pages when prose isn't enough.">
 <meta property="og:url" content="https://babavoss.org/">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <style>
   :root {
-    --bg: #FAFAFA; --panel: #FFFFFF; --strong: #27272A; --text: #52525B; --muted: #8A8A93; --line: #E4E4E7; --soft: #F4F4F5;
-    --slide: #27272A; --ink: #55555C; --you: #EA580C;
+    --bg: #FAFAFA;
+    --panel: #FFFFFF;
+    --soft: #F4F4F5;
+    --strong: #18181B;
+    --text: #52525B;
+    --muted: #71717A;
+    --line: #E4E4E7;
+    --line-strong: #D4D4D8;
+    --accent: #EA580C;
+    --accent-soft: rgba(234, 88, 12, 0.10);
+    --ok: #15803D;
+    --ok-soft: rgba(21, 128, 61, 0.10);
+    --warn: #B45309;
   }
   @media (prefers-color-scheme: dark) {
-    :root { --bg: #0C0C0E; --panel: #111113; --strong: #E4E4E7; --text: #A1A1AA; --muted: #6E6E76; --line: #26262B; --soft: #18181B; --slide: #2C2C31; --you: #F97316; }
+    :root {
+      --bg: #0A0A0C;
+      --panel: #111114;
+      --soft: #18181C;
+      --strong: #F4F4F5;
+      --text: #A1A1AA;
+      --muted: #71717A;
+      --line: #232329;
+      --line-strong: #32323B;
+      --accent: #F97316;
+      --accent-soft: rgba(249, 115, 22, 0.13);
+      --ok: #4ADE80;
+      --ok-soft: rgba(74, 222, 128, 0.11);
+      --warn: #FBBF24;
+    }
   }
   * { box-sizing: border-box }
   html, body { margin: 0 }
   body {
-    background: var(--bg); color: var(--text);
-    font: 16px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Helvetica, Arial, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    font: 15.5px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Helvetica, Arial, sans-serif;
+    -webkit-font-smoothing: antialiased;
   }
-  main { max-width: 880px; margin: 0 auto; padding: 72px 24px 48px }
   a { color: inherit }
   b, strong { color: var(--strong); font-weight: 600 }
-  .mono, code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace }
-  .brand { display: flex; align-items: center; gap: 10px; font-weight: 600; color: var(--strong); text-decoration: none }
-  .brand svg { width: 22px; height: 22px }
-  h1 { font-size: 28px; line-height: 1.25; font-weight: 600; letter-spacing: -0.01em; color: var(--strong); margin: 48px 0 8px }
-  .lead { margin: 0 0 64px; max-width: 34rem }
+  .mono, code, pre { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace }
 
-  /* The three pictures: two panels side by side (stacked on a phone), and a caption under them. */
-  .fig { margin: 0 0 56px }
-  .pair { display: flex; align-items: stretch; gap: 16px }
-  .panel { flex: 1 1 0; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 18px 20px; min-width: 0 }
-  .label { font-size: 11px; font-weight: 600; letter-spacing: 0.07em; color: var(--muted); margin-bottom: 14px }
-  .label.on { color: var(--strong) }
-  .join { align-self: center; color: var(--muted); font-size: 18px }
-  .cap { text-align: center; font-size: 15px; margin: 16px 0 0 }
-  .note { text-align: center; font-size: 13px; color: var(--muted); margin: 14px 0 0 }
-  .bubble { background: var(--soft); border-radius: 12px; padding: 12px 16px; font-size: 14px; line-height: 1.55 }
-  .slides { display: flex; justify-content: center; gap: 12px }
-  .slide { position: relative; width: 64px; aspect-ratio: 4 / 5; background: var(--slide); border-radius: 6px; padding: 9px 8px }
-  .slide i { display: block; height: 5px; border-radius: 3px; background: var(--ink); width: 60% }
-  .slide i + i { width: 40%; margin-top: 4px }
-  .slide::after { content: ""; position: absolute; left: 8px; right: 14px; bottom: 10px; height: 3px; border-radius: 2px; background: var(--ink) }
-  .slide.you { outline: 1.5px solid var(--you); outline-offset: 3px }
-  .slide.you i { background: var(--you) }
-  .cursor { position: absolute; right: 6px; bottom: 6px; width: 14px }
-  .term { margin: 0; font-size: 12.5px; line-height: 1.6; white-space: pre; overflow-x: auto }
+  main { max-width: 820px; margin: 0 auto; padding: 48px 24px 64px }
+
+  /* Header */
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 64px;
+  }
+  .brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    font-weight: 600;
+    font-size: 15px;
+    color: var(--strong);
+    text-decoration: none;
+    letter-spacing: -0.01em;
+  }
+  .brand svg { width: 20px; height: 20px }
+  .nav { display: flex; align-items: center; gap: 18px; font-size: 13.5px; color: var(--muted) }
+  .nav a { text-decoration: none }
+  .nav a:hover { color: var(--strong) }
+
+  /* Hero */
+  .hero { margin-bottom: 68px }
+  .eyebrow {
+    font-size: 12px;
+    color: var(--muted);
+    margin: 0 0 12px;
+    letter-spacing: 0.01em;
+  }
+  .eyebrow strong { color: var(--text); font-weight: 550 }
+  h1 {
+    font-size: clamp(32px, 5vw, 42px);
+    line-height: 1.12;
+    font-weight: 650;
+    letter-spacing: -0.03em;
+    color: var(--strong);
+    margin: 0 0 14px;
+  }
+  .lead {
+    font-size: 17px;
+    line-height: 1.55;
+    color: var(--text);
+    margin: 0 0 28px;
+    max-width: 40rem;
+  }
+
+  /* Install bar */
+  .install {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    background: var(--panel);
+    border: 1px solid var(--line-strong);
+    border-radius: 10px;
+    padding: 10px 10px 10px 16px;
+    max-width: 520px;
+  }
+  .install .prompt { color: var(--muted); user-select: none; font-size: 14px }
+  .install code {
+    flex: 1;
+    font-size: 14px;
+    color: var(--strong);
+    overflow-wrap: anywhere;
+  }
+  .btn {
+    font: inherit;
+    font-size: 12.5px;
+    font-weight: 500;
+    color: var(--strong);
+    background: var(--soft);
+    border: 1px solid var(--line);
+    border-radius: 7px;
+    padding: 5px 12px;
+    cursor: pointer;
+    transition: border-color 0.15s, background 0.15s;
+  }
+  .btn:hover { border-color: var(--line-strong) }
+  .btn.ghost {
+    background: transparent;
+    border-color: transparent;
+    color: var(--muted);
+    padding: 4px 8px;
+  }
+  .btn.ghost:hover { color: var(--strong) }
+  .hero-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 14px;
+    margin: 12px 0 0;
+    font-size: 13px;
+    color: var(--muted);
+  }
+  .scope-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    cursor: pointer;
+    color: var(--muted);
+    user-select: none;
+  }
+  .scope-toggle input { accent-color: var(--accent); margin: 0; cursor: pointer }
+  .scope-toggle:hover { color: var(--strong) }
+  .dot { opacity: 0.45 }
+
+  /* Core 3 beats */
+  .beats { display: flex; flex-direction: column; gap: 48px; margin-bottom: 64px }
+  .beat-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 12px;
+  }
+  .beat-kicker {
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .beat-title {
+    margin: 2px 0 0;
+    font-size: 18px;
+    line-height: 1.35;
+    font-weight: 600;
+    letter-spacing: -0.015em;
+    color: var(--strong);
+  }
+  .beat-sub {
+    margin: 4px 0 0;
+    font-size: 14.5px;
+    color: var(--text);
+  }
+
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 11px;
+    overflow: hidden;
+  }
+  .split {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  .pane { padding: 16px 18px; min-width: 0 }
+  .pane + .pane { border-left: 1px solid var(--line) }
+  .pane-label {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.07em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 12px;
+  }
+  .pane-label .live { color: var(--accent) }
+
+  /* Beat 1: Microscope rows */
+  .scope-list { display: flex; flex-direction: column }
+  .scope-row {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: center;
+    gap: 12px;
+    padding: 11px 18px;
+    border-top: 1px solid var(--line);
+    font-size: 13.5px;
+  }
+  .scope-row:first-child { border-top: 0 }
+  .scope-name { display: inline-flex; align-items: center; gap: 8px; color: var(--strong); font-weight: 550 }
+  .scope-desc { font-size: 12.5px; color: var(--muted); margin-top: 1px }
+  .tag {
+    font-size: 11px;
+    font-weight: 500;
+    padding: 1px 6px;
+    border-radius: 5px;
+    background: var(--soft);
+    color: var(--text);
+    border: 1px solid var(--line);
+  }
+  .tag.page { color: var(--accent); background: var(--accent-soft); border-color: transparent }
+  .tag.ok { color: var(--ok); background: var(--ok-soft); border-color: transparent }
+  .tag.warn { color: var(--warn); background: transparent; border-color: var(--line) }
+  .scope-meta { display: inline-flex; align-items: center; gap: 10px; font-size: 12px; color: var(--muted); white-space: nowrap }
+  .dots { display: inline-flex; align-items: center; gap: 4px }
+  .dots i { width: 6px; height: 6px; border-radius: 50%; background: var(--line-strong); display: block }
+  .dots i.on { background: var(--accent) }
+
+  /* Beat 2: Interactive Page */
+  .term {
+    margin: 0;
+    font-size: 12.5px;
+    line-height: 1.62;
+    white-space: pre;
+    overflow-x: auto;
+    color: var(--text);
+  }
   .term .m { color: var(--muted) }
-  .term .o, .you-t { color: var(--you) }
-  .turns { display: flex; align-items: center; gap: 8px; padding-top: 20px }
-  .turn { background: var(--strong); color: var(--bg); font-size: 12.5px; border-radius: 8px; padding: 8px 12px; white-space: nowrap }
-  .gap { flex: 1; display: flex; justify-content: space-evenly; border-top: 1px solid var(--line); min-width: 120px }
-  .gap span { position: relative; top: -24px; font-size: 12px; color: var(--you); display: flex; flex-direction: column; align-items: center; gap: 7px }
-  .gap span::after { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--you) }
-  @media (max-width: 640px) {
-    .pair, .turns { flex-direction: column }
-    .join { transform: rotate(90deg) }
-    .gap { flex: none; align-self: center; align-items: flex-start; border-top: 0; border-left: 1px solid var(--line); flex-direction: column; gap: 10px; padding: 8px 0; min-width: 0 }
-    .gap span { top: 0; left: -4px; flex-direction: row-reverse }
+  .term .hi { color: var(--accent) }
+  .term .st { color: var(--strong) }
+
+  .demo-ui { display: flex; flex-direction: column; gap: 8px }
+  .demo-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    width: 100%;
+    padding: 9px 11px;
+    border-radius: 8px;
+    background: var(--soft);
+    border: 1px solid transparent;
+    color: var(--strong);
+    font: inherit;
+    font-size: 13.5px;
+    text-align: left;
+    cursor: pointer;
+    transition: border-color 0.12s, background 0.12s;
+  }
+  .demo-item:hover { border-color: var(--line-strong) }
+  .demo-item.active {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+  }
+  .demo-item .idx { font-size: 11.5px; color: var(--muted); width: 14px }
+  .demo-item .name { flex: 1; font-weight: 500 }
+  .demo-item .pill {
+    font-size: 11px;
+    padding: 1px 7px;
+    border-radius: 999px;
+    border: 1px solid var(--line-strong);
+    color: var(--muted);
+  }
+  .demo-item .pill.ready { color: var(--ok); border-color: transparent; background: var(--ok-soft) }
+  .demo-item .pill.draft { color: var(--accent); border-color: transparent; background: var(--accent-soft) }
+  .demo-hint {
+    margin: 10px 0 0;
+    font-size: 12.5px;
+    color: var(--muted);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
   }
 
-  h2 { font-size: 13px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); margin: 80px 0 12px }
-  .copy { display: flex; align-items: center; gap: 12px; border: 1px solid var(--line); border-radius: 10px; padding: 12px 12px 12px 16px }
-  .copy code { flex: 1; font-size: 14px; line-height: 1.5; color: var(--strong); overflow-wrap: anywhere }
-  .copy button {
-    font: inherit; font-size: 13px; color: var(--text); background: var(--soft);
-    border: 1px solid var(--line); border-radius: 7px; padding: 4px 12px; cursor: pointer;
+  /* Beat 3: Governance & Audit */
+  .grant-box {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    font-size: 13px;
   }
-  .meta { color: var(--muted); font-size: 14px; margin: 12px 0 0 }
-  footer { max-width: 880px; margin: 0 auto; padding: 24px; color: var(--muted); font-size: 14px; display: flex; gap: 20px }
+  .grant-head { display: flex; align-items: center; justify-content: space-between; gap: 8px }
+  .grant-cap {
+    padding: 9px 11px;
+    border-radius: 8px;
+    background: var(--soft);
+    border: 1px solid var(--line);
+    font-size: 12.5px;
+    color: var(--strong);
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .grant-cap span:last-child { color: var(--muted) }
+  .audit-lines { display: flex; flex-direction: column; gap: 7px; font-size: 12px }
+  .audit-row {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 6px 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .audit-row:last-child { border-bottom: 0; padding-bottom: 0 }
+  .audit-k { color: var(--strong); font-weight: 500 }
+  .audit-ok { color: var(--ok) }
+  .audit-deny { color: var(--accent) }
+
+  /* On-demand disclosures */
+  .more { border-top: 1px solid var(--line); margin-bottom: 48px }
+  details { border-bottom: 1px solid var(--line) }
+  summary {
+    list-style: none;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 15px 0;
+    font-size: 14.5px;
+    font-weight: 550;
+    color: var(--strong);
+    cursor: pointer;
+    user-select: none;
+  }
+  summary::-webkit-details-marker { display: none }
+  summary::after {
+    content: "+";
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 16px;
+    color: var(--muted);
+    transition: transform 0.15s;
+  }
+  details[open] summary::after { content: "−"; color: var(--strong) }
+  .detail-body {
+    padding: 0 0 18px;
+    font-size: 14px;
+    color: var(--text);
+    max-width: 42rem;
+  }
+  .detail-body ol, .detail-body ul { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 6px }
+  .detail-body code { font-size: 13px; color: var(--strong) }
+
+  /* Footer */
+  footer {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px 20px;
+    font-size: 13.5px;
+    color: var(--muted);
+  }
   footer a { text-decoration: none }
   footer a:hover { color: var(--strong) }
+
+  @media (max-width: 680px) {
+    main { padding: 32px 18px 48px }
+    header { margin-bottom: 44px }
+    .split { grid-template-columns: 1fr }
+    .pane + .pane { border-left: 0; border-top: 1px solid var(--line) }
+  }
 </style>
 </head>
 <body>
 <main>
-  <a class="brand" href="/" aria-label="Baba Voss">
-    <!-- The symbol: two equal eyes, side by side. -->
-    <svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="23" cy="50" r="17" fill="currentColor"/><circle cx="77" cy="50" r="17" fill="currentColor"/></svg>
-    <span>Baba Voss</span>
-  </a>
+  <header>
+    <a class="brand" href="/" aria-label="Baba VOSS">
+      <svg viewBox="0 0 100 100" aria-hidden="true">
+        <circle cx="23" cy="50" r="17" fill="currentColor"/>
+        <circle cx="77" cy="50" r="17" fill="currentColor"/>
+      </svg>
+      <span>Baba VOSS</span>
+    </a>
+    <nav class="nav" aria-label="Links">
+      <a href="https://github.com/alanremarc/babavoss/blob/main/skills/babavoss/SKILL.md">SKILL.md</a>
+      <a href="https://github.com/alanremarc/babavoss/blob/main/docs/DESIGN.md">Design</a>
+      <a href="https://github.com/alanremarc/babavoss">GitHub</a>
+    </nav>
+  </header>
 
-  <h1>Live UI for Agent Skills.</h1>
-  <p class="lead">Give any skill a shared browser tab beside your chat. You change things directly; your agent picks up your changes on its next turn.</p>
+  <section class="hero">
+    <p class="eyebrow mono"><strong>Baba</strong> (Swahili: father) · <strong>VOSS</strong> (Very Opinionated Skill Studio)</p>
+    <h1>Your skills need a father.</h1>
+    <p class="lead">One skill that gives you a studio — an opinionated way to build Agent Skills that actually focus, with live, auditable Pages when prose isn't enough.</p>
 
-  <figure class="fig" aria-label="Without baba you describe a visual change in a long chat message; with baba you click it">
-    <div class="pair">
-      <div class="panel">
-        <div class="label">WITHOUT</div>
-        <div class="bubble">“No, the third slide — make the headline orange, the darker one, not that orange, and a bit bigger, like 36? And keep slide 1 as it was before your last change. Actually, also…”</div>
-      </div>
-      <div class="join" aria-hidden="true">→</div>
-      <div class="panel">
-        <div class="label on">WITH BABA</div>
-        <div class="slides"><div class="slide"><i></i><i></i></div><div class="slide"><i></i><i></i></div><div class="slide you"><i></i><i></i><svg class="cursor" viewBox="0 0 14 22" aria-hidden="true"><path d="M1 1v18l5-4.5 4 7.5 3-1.5-4-7.5h6z" fill="var(--strong)" stroke="var(--panel)" stroke-width="1.4" stroke-linejoin="round"/></svg></div><div class="slide"><i></i><i></i></div></div>
-        <p class="note">Click it. Your agent sees what you did.</p>
-      </div>
+    <div class="install">
+      <span class="prompt mono" aria-hidden="true">$</span>
+      <code id="cmd">npx skills add alanremarc/babavoss -g</code>
+      <button id="copy" class="btn" type="button" aria-live="polite">Copy</button>
     </div>
-    <figcaption class="cap">Stop describing. <b>Point.</b></figcaption>
-  </figure>
 
-  <figure class="fig" aria-label="Your agent reads the carousel as text; you use the same carousel as UI">
-    <div class="pair">
-      <div class="panel">
-        <div class="label">WHAT YOUR AGENT READS</div>
-<pre class="term mono"><span class="m">$ baba /carousel</span>
-<span class="o">changed by the person:
-  slide 3   accent → orange</span>
-slides
-  1  Stop writing UI in chat
-  2  Why chat fails
-<span class="o">  3  Drag it yourself</span>
-  4  Try it now
-<span class="m">actions  restyle · reorder · export</span></pre>
-      </div>
-      <div class="join" aria-hidden="true">=</div>
-      <div class="panel">
-        <div class="label on">WHAT YOU SEE</div>
-        <div class="slides"><div class="slide"><i></i><i></i></div><div class="slide"><i></i><i></i></div><div class="slide you"><i></i><i></i></div><div class="slide"><i></i><i></i></div></div>
-        <p class="note">You click. It reads. No screenshots in between.</p>
-      </div>
+    <div class="hero-meta">
+      <label class="scope-toggle">
+        <input id="global-flag" type="checkbox" checked>
+        <span>Global (<code>-g</code>)</span>
+      </label>
+      <span class="dot" aria-hidden="true">·</span>
+      <span>Claude Code, Codex, Antigravity</span>
+      <span class="dot" aria-hidden="true">·</span>
+      <span>Bun 1.4+ · Local only</span>
     </div>
-    <figcaption class="cap">Your agent reads it as text. You use it as UI. <b>Same thing.</b></figcaption>
-  </figure>
+  </section>
 
-  <figure class="fig" aria-label="You edit between your agent's turns; it sees your changes on the next one">
-    <div class="turns mono">
-      <span class="turn">agent · makes 4 slides</span>
-      <div class="gap"><span>you drag</span><span>recolor</span><span>delete</span></div>
-      <span class="turn">agent · <span class="you-t">sees 3 changes</span> · builds on them</span>
-    </div>
-    <figcaption class="cap">You work between its turns. <b>It catches up on the next one.</b></figcaption>
-  </figure>
+  <section class="beats" aria-label="Core capabilities">
+    <!-- Beat 1: Promptware -->
+    <article>
+      <div class="beat-head">
+        <div>
+          <div class="beat-kicker mono">01 · Relevance Realization</div>
+          <h2 class="beat-title">Teach them what to notice.</h2>
+          <p class="beat-sub">An opinionated craft and microscope for <code>SKILL.md</code> — framings, situation gates, and Attend/Mute cues instead of walls of rules.</p>
+        </div>
+      </div>
+      <div class="card">
+        <div class="scope-list">
+          <div class="scope-row">
+            <div>
+              <div class="scope-name">Explorer <span class="tag page mono">page</span></div>
+              <div class="scope-desc">Filesystem Memory Keeper · 1 always · 2 gated · 4 cues</div>
+            </div>
+            <div class="scope-meta mono">
+              <span class="dots" title="1 always loaded, 2 gated"><i class="on"></i><i></i><i></i></span>
+              <span>48L</span>
+            </div>
+          </div>
+          <div class="scope-row">
+            <div>
+              <div class="scope-name">Review <span class="tag page mono">page</span></div>
+              <div class="scope-desc">Evidence Keeper · 1 always · 3 gated · 6 cues</div>
+            </div>
+            <div class="scope-meta mono">
+              <span class="dots" title="1 always loaded, 3 gated"><i class="on"></i><i></i><i></i><i></i></span>
+              <span>54L</span>
+            </div>
+          </div>
+          <div class="scope-row">
+            <div>
+              <div class="scope-name">Legacy deploy skill <span class="tag warn mono">1 warning</span></div>
+              <div class="scope-desc">plain prose · overloaded aperture · no gates</div>
+            </div>
+            <div class="scope-meta mono">
+              <span>332L</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </article>
 
-  <h2>Get started</h2>
-  <div class="copy">
-    <code id="prompt">Install babavoss: read https://babavoss.org/llms.txt and follow it.</code>
-    <button id="copy" type="button" aria-live="polite">Copy</button>
-  </div>
-  <p class="meta">Paste it to your agent. Works with Claude Code, Codex, Antigravity, and any Agent Skills harness. Needs Bun on macOS or Linux.</p>
+    <!-- Beat 2: Pages (Live interactive demo) -->
+    <article>
+      <div class="beat-head">
+        <div>
+          <div class="beat-kicker mono">02 · Skill Software</div>
+          <h2 class="beat-title">Work side by side.</h2>
+          <p class="beat-sub">When prose isn't enough, give the skill a live-reloaded Page. Click any row — your agent reads the exact diff on its next turn.</p>
+        </div>
+      </div>
+      <div class="card split">
+        <div class="pane">
+          <div class="pane-label mono">
+            <span>What your agent reads</span>
+            <span id="demo-gen">gen 1</span>
+          </div>
+          <pre id="demo-term" class="term mono"></pre>
+        </div>
+        <div class="pane">
+          <div class="pane-label mono">
+            <span class="live">What you see · interactive</span>
+            <button id="demo-reset" class="btn ghost mono" type="button" hidden>Reset</button>
+          </div>
+          <div id="demo-ui" class="demo-ui" role="group" aria-label="Interactive page demo"></div>
+          <p class="demo-hint">
+            <span>Click a row to toggle its status.</span>
+            <span class="mono">p-a1</span>
+          </p>
+        </div>
+      </div>
+    </article>
+
+    <!-- Beat 3: Trust & Audit -->
+    <article>
+      <div class="beat-head">
+        <div>
+          <div class="beat-kicker mono">03 · Permissions &amp; Audit</div>
+          <h2 class="beat-title">Clear rules under your roof.</h2>
+          <p class="beat-sub">Skill software runs with zero ambient shell access. Capabilities are SHA-256 pinned, approved only by you, and logged.</p>
+        </div>
+      </div>
+      <div class="card split">
+        <div class="pane">
+          <div class="pane-label mono">
+            <span>Human-only grant</span>
+            <span class="tag ok">pinned</span>
+          </div>
+          <div class="grant-box">
+            <div class="grant-head">
+              <strong>explorer</strong>
+              <span class="mono" style="font-size:12px;color:var(--muted)">sha256:9f3a…c41e</span>
+            </div>
+            <div class="grant-cap mono">
+              <span>host.fs.read</span>
+              <span>$WORKSPACE/**</span>
+            </div>
+            <div class="grant-cap mono">
+              <span>host.exec</span>
+              <span>git (allowlisted)</span>
+            </div>
+          </div>
+        </div>
+        <div class="pane">
+          <div class="pane-label mono">
+            <span>Audit ledger</span>
+            <span>audit/p-a1.jsonl</span>
+          </div>
+          <div class="audit-lines mono">
+            <div class="audit-row">
+              <span class="audit-k">view /</span>
+              <span style="color:var(--muted)">412B · 2ms</span>
+            </div>
+            <div class="audit-row">
+              <span class="audit-k">act toggle_status</span>
+              <span class="audit-ok">200 · gen 1→2</span>
+            </div>
+            <div class="audit-row">
+              <span class="audit-k">host.fs.read</span>
+              <span class="audit-ok">allow</span>
+            </div>
+            <div class="audit-row">
+              <span class="audit-k">host.net</span>
+              <span class="audit-deny">deny · ungranted</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </article>
+  </section>
+
+  <!-- Revealed on demand -->
+  <section class="more" aria-label="Details on demand">
+    <details>
+      <summary>The Baba VOSS opinion</summary>
+      <div class="detail-body">
+        <ul>
+          <li><strong>Relevance over rule dumps:</strong> LLMs don't reliably execute 400-line checklists — they act on what becomes salient in the current framing. Use situation gates and explicit <code>Attend</code> / <code>Mute</code> cues.</li>
+          <li><strong>Prose for intent, Pages for mechanics:</strong> teach <em>when</em> and <em>why</em> in <code>SKILL.md</code>; move state, rules, and tools into a Page whose live <code>view()</code> and offered <code>handles</code> drive the work.</li>
+          <li><strong>Transparent by default:</strong> your agent reads structured diffs while you see and click the exact same live state beside your chat.</li>
+          <li><strong>Nothing runs in the dark:</strong> zero ambient shell access — every capability is SHA-256 pinned, approved only by you, and logged.</li>
+        </ul>
+      </div>
+    </details>
+
+    <details>
+      <summary>How first run works</summary>
+      <div class="detail-body">
+        <ol>
+          <li>Install the skill user-wide with <code>npx skills add alanremarc/babavoss -g</code> (omit <code>-g</code> for a single project).</li>
+          <li>Invoke <strong>babavoss</strong> in any project — your agent bootstraps the <code>baba</code> CLI once if missing and runs <code>baba open</code> to open Baba Studio on that repo.</li>
+          <li>If no background daemon is installed yet, your agent offers a link to Home (<code>http://localhost:7777/</code>) where you can opt into the auto-start daemon so future runs are instant.</li>
+        </ol>
+      </div>
+    </details>
+
+    <details>
+      <summary>Included skills (4)</summary>
+      <div class="detail-body">
+        <ul>
+          <li><strong>explorer</strong> — filesystem map, change reach, and self-verifying project memory.</li>
+          <li><strong>imagine</strong> — nested spatial boards (<code>*.canvas.json</code>) for architecture and causal trade-offs.</li>
+          <li><strong>review</strong> — multi-perspective change review with deterministic, tamper-free scoring.</li>
+          <li><strong>verification</strong> — live, step-by-step use-case walkthroughs with recorded evidence.</li>
+        </ul>
+      </div>
+    </details>
+
+    <details>
+      <summary>Why Pages instead of raw scripts</summary>
+      <div class="detail-body">
+        <ul>
+          <li><strong>Same contract headless or visual:</strong> every Page runs cross-origin on <code>&lt;skill&gt;.&lt;pageId&gt;.localhost:7777</code> and promotes seamlessly from headless execution to a live browser tab.</li>
+          <li><strong>Write-through checkpoints:</strong> every state change saves to <code>~/.surface/saves/&lt;pageId&gt;.save.json</code> — repos stay git-clean, closed pages resume intact.</li>
+          <li><strong>3-layer scoped config:</strong> user defaults (<code>~/.surface/</code>), team git-tracked grants (<code>.baba/*.json</code>), and local worktree overrides (<code>.baba/*.local.json</code>).</li>
+        </ul>
+      </div>
+    </details>
+  </section>
+
+  <footer>
+    <a href="https://github.com/alanremarc/babavoss">GitHub</a>
+    <a href="https://github.com/alanremarc/babavoss/blob/main/skills/babavoss/SKILL.md">SKILL.md</a>
+    <a href="https://github.com/alanremarc/babavoss/blob/main/docs/DESIGN.md">Architecture</a>
+    <a href="https://github.com/alanremarc/babavoss/blob/main/CHANGELOG.md">Changelog</a>
+    <span>Apache 2.0</span>
+    <a href="https://alanremarc.com">alanremarc.com</a>
+  </footer>
 </main>
 
-<footer>
-  <a href="https://github.com/alanremarc/babavoss">GitHub</a>
-  <span>Apache 2.0</span>
-  <a href="https://alanremarc.com">alanremarc.com</a>
-</footer>
-
 <script>
-document.getElementById("copy").addEventListener("click", function () {
-  var btn = this
+(function () {
+  // Install command + -g toggle
+  var cmdEl = document.getElementById("cmd")
+  var copyBtn = document.getElementById("copy")
+  var globalToggle = document.getElementById("global-flag")
 
-  navigator.clipboard.writeText(document.getElementById("prompt").textContent).then(function () {
-    btn.textContent = "Copied"
-    setTimeout(function () { btn.textContent = "Copy" }, 1500)
+  globalToggle.addEventListener("change", function () {
+    cmdEl.textContent = globalToggle.checked
+      ? "npx skills add alanremarc/babavoss -g"
+      : "npx skills add alanremarc/babavoss"
   })
-})
+
+  copyBtn.addEventListener("click", function () {
+    navigator.clipboard.writeText(cmdEl.textContent).then(function () {
+      copyBtn.textContent = "Copied"
+      setTimeout(function () { copyBtn.textContent = "Copy" }, 1400)
+    })
+  })
+
+  // Interactive Page demo
+  var initial = [
+    { id: 1, title: "Inspect skill promptware", status: "ready" },
+    { id: 2, title: "Pin host.fs.read grant", status: "ready" },
+    { id: 3, title: "Verify live reload", status: "draft" }
+  ]
+  var state = initial.map(function (item) { return { id: item.id, title: item.title, status: item.status } })
+  var gen = 1
+  var lastChange = "item 3  status: ready → draft"
+
+  var termEl = document.getElementById("demo-term")
+  var uiEl = document.getElementById("demo-ui")
+  var genEl = document.getElementById("demo-gen")
+  var resetBtn = document.getElementById("demo-reset")
+
+  function esc(s) {
+    return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+  }
+
+  function render() {
+    genEl.textContent = "gen " + gen
+    resetBtn.hidden = gen === 1
+
+    var lines = [
+      '<span class="m">$ baba p-a1 /</span>',
+      '<span class="hi">notice: edited by person (gen ' + gen + ')\n  ' + esc(lastChange) + "</span>",
+      '<span class="m">items</span>'
+    ]
+    state.forEach(function (item) {
+      var line = "  " + item.id + "  [" + item.status + "]  " + item.title
+      var isChanged = lastChange.indexOf("item " + item.id + " ") === 0
+      lines.push(isChanged ? '<span class="hi">' + esc(line) + "</span>" : '<span class="st">' + esc(line) + "</span>")
+    })
+    lines.push('<span class="m">handles  toggle_status · add_item · close</span>')
+    termEl.innerHTML = lines.join("\n")
+
+    uiEl.innerHTML = ""
+    state.forEach(function (item) {
+      var btn = document.createElement("button")
+      btn.type = "button"
+      btn.className = "demo-item" + (item.status === "draft" ? " active" : "")
+      btn.innerHTML =
+        '<span class="idx mono">' + item.id + "</span>" +
+        '<span class="name">' + esc(item.title) + "</span>" +
+        '<span class="pill mono ' + item.status + '">' + item.status + "</span>"
+      btn.addEventListener("click", function () {
+        var prev = item.status
+        item.status = prev === "ready" ? "draft" : "ready"
+        gen += 1
+        lastChange = "item " + item.id + "  status: " + prev + " → " + item.status
+        render()
+      })
+      uiEl.appendChild(btn)
+    })
+  }
+
+  resetBtn.addEventListener("click", function () {
+    state = initial.map(function (item) { return { id: item.id, title: item.title, status: item.status } })
+    gen = 1
+    lastChange = "item 3  status: ready → draft"
+    render()
+  })
+
+  render()
+})()
 </script>
 </body>
 </html>

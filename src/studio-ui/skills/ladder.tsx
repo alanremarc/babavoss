@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react"
 import { cn } from "babavoss/ui"
 import { LEVEL_NAMES, snapLevel, type Level } from "../../core/index.ts"
-import { useShell } from "../context.tsx"
+import { useStudio } from "../context.tsx"
 import { RING } from "./parts.tsx"
 
 export type Step = { readonly level: Level; readonly route: string; readonly label: string }
@@ -21,7 +21,7 @@ function rawLevelAt(clientX: number, rect: DOMRect): Level {
 }
 
 export function Ladder({ targets, level }: { readonly targets: readonly (Step | undefined)[]; readonly level: Level }) {
-  const { route, navigate } = useShell()
+  const { route, navigate } = useStudio()
   const trackRef = useRef<HTMLDivElement>(null)
   const dragPointerRef = useRef<number | null>(null)
   const [dragging, setDragging] = useState(false)

@@ -1,4 +1,4 @@
-// Cross-platform OS user-service adapter (systemd --user on Linux, launchd on macOS) for opt-in BabaShell auto-boot
+// Cross-platform OS user-service adapter (systemd --user on Linux, launchd on macOS) for opt-in Baba Studio auto-boot
 
 import { existsSync } from "node:fs"
 import { mkdir, rm, writeFile } from "node:fs/promises"
@@ -7,8 +7,8 @@ import { dirname, join, resolve } from "node:path"
 import { spawnSync } from "node:child_process"
 import type { HostRunMode, HostServiceManager, ServiceStatus } from "../contracts/index.ts"
 
-export const SERVICE_UNIT_NAME = "babashell.service"
-export const SERVICE_LAUNCHD_LABEL = "org.babavoss.babashell"
+export const SERVICE_UNIT_NAME = "babastudio.service"
+export const SERVICE_LAUNCHD_LABEL = "org.babavoss.babastudio"
 
 export interface ServiceCommandResult {
   readonly status: number | null
@@ -91,7 +91,7 @@ export function buildServiceUnit(options: BuildServiceUnitOptions): ServiceUnitS
     const file = join(env.XDG_CONFIG_HOME || join(home, ".config"), "systemd", "user", SERVICE_UNIT_NAME)
     const text = [
       "[Unit]",
-      "Description=BabaShell host daemon for Agent Skill surfaces",
+      "Description=Baba Studio host daemon for Agent Skill pages",
       "After=network.target",
       "",
       "[Service]",

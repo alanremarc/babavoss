@@ -11,7 +11,7 @@ import {
   type PromptDoc,
   type SkillDetailView,
 } from "../../core/index.ts"
-import { useShell } from "../context.tsx"
+import { useStudio } from "../context.tsx"
 import { RING } from "./parts.tsx"
 
 const SALIENT: ReadonlySet<LineKind> = new Set<LineKind>(["framing", "gate", "attend", "mute", "leap", "taste", "boundary"])
@@ -81,7 +81,7 @@ export function SourceLevel({
   readonly line?: number
   readonly dim: boolean
 }) {
-  const { navigate } = useShell()
+  const { navigate } = useStudio()
   const target = useRef<HTMLDivElement>(null)
   const lines = useMemo(() => splitLines(doc.text), [doc.text])
   const anchors = useMemo(() => anchorsOf(skill, doc.file), [skill, doc.file])

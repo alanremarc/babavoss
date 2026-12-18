@@ -36,7 +36,7 @@ describe("OS user-service adapter", () => {
 
     expect(linux).not.toBeNull()
     expect(linux!.manager).toBe("systemd")
-    expect(linux!.file).toBe("/home/alice/.config/systemd/user/babashell.service")
+    expect(linux!.file).toBe("/home/alice/.config/systemd/user/babastudio.service")
     expect(linux!.text).toContain("SURFACE_SERVICE=1")
     expect(linux!.text).toContain("Restart=on-failure")
     expect(linux!.text).toContain("/opt/baba/run.ts")
@@ -55,7 +55,7 @@ describe("OS user-service adapter", () => {
 
     expect(darwin).not.toBeNull()
     expect(darwin!.manager).toBe("launchd")
-    expect(darwin!.file).toBe("/Users/alice/Library/LaunchAgents/org.babavoss.babashell.plist")
+    expect(darwin!.file).toBe("/Users/alice/Library/LaunchAgents/org.babavoss.babastudio.plist")
     expect(darwin!.text).toContain("<key>RunAtLoad</key><true/>")
     expect(darwin!.text).toContain("<key>SURFACE_SERVICE</key><string>1</string>")
 

@@ -137,10 +137,16 @@ async function loadSkillAtDir(skillDir: string, source: SkillSourceKind): Promis
 }
 
 export class FileSkillRegistry implements SkillRegistry {
-  private readonly globalSkillsDir?: string
+  private readonly globalSkillDirs: readonly string[]
 
-  constructor(globalSkillsDir?: string) {
-    this.globalSkillsDir = globalSkillsDir
+  constructor(globalSkillDirs?: string | readonly string[]) {
+    if (!globalSkillDirs) {
+      this.globalSkillDirs = []
+    } else if (typeof globalSkillDirs === "string") {
+      this.globalSkillDirs = [globalSkillDirs]
+    } else {
+      this.globalSkillDirs = globalSkillDirs
+    }
   }
 
   async discover(projectDir: string): Promise<readonly DiscoveredSkill[]> {
@@ -148,10 +154,11 @@ export class FileSkillRegistry implements SkillRegistry {
     const roots: Array<{ dir: string; source: SkillSourceKind }> = [
       { dir: join(projectDir, "skills"), source: "project" },
       { dir: join(projectDir, ".agents", "skills"), source: "project" },
+      { dir: join(projectDir, ".claude", "skills"), source: "project" },
     ]
 
-    if (this.globalSkillsDir) {
-      roots.push({ dir: this.globalSkillsDir, source: "global" })
+    for (const dir of this.globalSkillDirs) {
+      roots.push({ dir, source: "global" })
     }
 
     for (const root of roots) {
@@ -218,6 +225,14 @@ function needsTailwind(source: string): boolean {
   )
 }
 
+function tryResolveFromDir(specifier: string, dir: string): string | null {
+  try {
+    return Bun.resolveSync(specifier, dir)
+  } catch {
+    return null
+  }
+}
+
 export async function compileTailwindSheet(
   cssPath: string,
   source: string,
@@ -232,7 +247,8 @@ export async function compileTailwindSheet(
     base,
     shouldRewriteUrls: true,
     onDependency: () => {},
-    customCssResolver: async (id) => (id === "babavoss/styles.css" ? KIT_STYLES_CSS : undefined),
+    customCssResolver: async (id) =>
+      id === "babavoss/styles.css" ? (tryResolveFromDir(id, base) ?? KIT_STYLES_CSS) : undefined,
   })
   const scanner = new Scanner({
     sources: [
@@ -320,22 +336,22 @@ export async function buildSkillBundleToDir(skillDir: string, outDir: string): P
         name: "babavoss-sdk-and-tailwind",
         setup(build) {
           build.onResolve({ filter: REACT_SPECIFIER }, (args) => ({
-            path: Bun.resolveSync(args.path, PACKAGE_ROOT),
+            path: tryResolveFromDir(args.path, skillDir) ?? Bun.resolveSync(args.path, PACKAGE_ROOT),
           }))
-          build.onResolve({ filter: /^babavoss\/ui$/ }, () => ({
-            path: join(PACKAGE_ROOT, "src", "kit", "index.ts"),
+          build.onResolve({ filter: /^babavoss\/ui$/ }, (args) => ({
+            path: tryResolveFromDir(args.path, skillDir) ?? join(PACKAGE_ROOT, "src", "kit", "index.ts"),
           }))
-          build.onResolve({ filter: /^babavoss\/styles\.css$/ }, () => ({
-            path: KIT_STYLES_CSS,
+          build.onResolve({ filter: /^babavoss\/styles\.css$/ }, (args) => ({
+            path: tryResolveFromDir(args.path, skillDir) ?? KIT_STYLES_CSS,
           }))
-          build.onResolve({ filter: /^babavoss\/client$/ }, () => ({
-            path: join(PACKAGE_ROOT, "src", "client", "index.ts"),
+          build.onResolve({ filter: /^babavoss\/client$/ }, (args) => ({
+            path: tryResolveFromDir(args.path, skillDir) ?? join(PACKAGE_ROOT, "src", "client", "index.ts"),
           }))
-          build.onResolve({ filter: /^babavoss\/core$/ }, () => ({
-            path: join(PACKAGE_ROOT, "src", "core", "index.ts"),
+          build.onResolve({ filter: /^babavoss\/core$/ }, (args) => ({
+            path: tryResolveFromDir(args.path, skillDir) ?? join(PACKAGE_ROOT, "src", "core", "index.ts"),
           }))
-          build.onResolve({ filter: /^babavoss\/contracts$/ }, () => ({
-            path: join(PACKAGE_ROOT, "src", "contracts", "index.ts"),
+          build.onResolve({ filter: /^babavoss\/contracts$/ }, (args) => ({
+            path: tryResolveFromDir(args.path, skillDir) ?? join(PACKAGE_ROOT, "src", "contracts", "index.ts"),
           }))
           build.onLoad({ filter: /\.css$/ }, (args) => {
             const source = readFileSync(args.path, "utf8")

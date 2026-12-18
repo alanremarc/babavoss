@@ -1,7 +1,7 @@
 // Integration specs for file stores, deterministic dist/ hashing, and skill packing
 
 import { afterEach, describe, expect, it } from "bun:test"
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises"
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import {
@@ -124,7 +124,49 @@ describe("daemon stores and skill registry", () => {
     expect(afterPack?.bundleSha256).toBe(packed.bundleSha256)
   })
 
-  it("persists and clamps ShellSettings atomically in settings.json", async () => {
+  it("discovers skills across .claude/skills and multiple global skill roots with project precedence", async () => {
+    const projectDir = await makeTempDir("surface-proj-multi-")
+    const globalAgents = await makeTempDir("surface-global-agents-")
+    const globalClaude = await makeTempDir("surface-global-claude-")
+
+    const writeStubSkill = async (dir: string, name: string) => {
+      await mkdir(dir, { recursive: true })
+      await writeFile(
+        join(dir, "surface.json"),
+        JSON.stringify({
+          schemaVersion: 1,
+          name,
+          version: "0.1.0",
+          description: `${name} skill`,
+          entry: "./surface.ts",
+          dist: "./dist",
+        }),
+        "utf8",
+      )
+      await writeFile(
+        join(dir, "surface.ts"),
+        "window.__surface = { view: () => ({}), act: () => ({ ok: true }), dump: () => ({}), load: () => {} }\n",
+        "utf8",
+      )
+    }
+
+    await writeStubSkill(join(projectDir, ".claude", "skills", "local-only"), "local-only")
+    await writeStubSkill(join(projectDir, ".agents", "skills", "shared"), "shared")
+    await writeStubSkill(join(globalAgents, "shared"), "shared")
+    await writeStubSkill(join(globalAgents, "global-a"), "global-a")
+    await writeStubSkill(join(globalClaude, "global-c"), "global-c")
+
+    const registry = new FileSkillRegistry([globalAgents, globalClaude])
+    const found = await registry.discover(projectDir)
+    const byName = new Map(found.map((s) => [s.name, s]))
+
+    expect(byName.get("local-only")?.source).toBe("project")
+    expect(byName.get("shared")?.source).toBe("project")
+    expect(byName.get("global-a")?.source).toBe("global")
+    expect(byName.get("global-c")?.source).toBe("global")
+  })
+
+  it("persists and clamps StudioSettings atomically in settings.json", async () => {
     const homeRoot = await makeTempDir("surface-settings-")
     const paths = resolveSurfaceHome(homeRoot)
     const settings = new FileSettingsStore(paths)
@@ -174,5 +216,56 @@ describe("daemon stores and skill registry", () => {
     expect(await store.remove("app")).toBe(true)
     expect(await store.getBySlug("app")).toBeNull()
     expect((await store.list()).map((p) => p.slug)).toEqual(["app-2"])
+  })
+
+  it("prefers a skill's pinned local node_modules/babavoss over the host package when packing", async () => {
+    const projectDir = await makeTempDir("surface-pinned-")
+    const skillDir = join(projectDir, "skills", "pinned-demo")
+    const localPkgDir = join(skillDir, "node_modules", "babavoss")
+    await mkdir(localPkgDir, { recursive: true })
+
+    await writeFile(
+      join(localPkgDir, "package.json"),
+      JSON.stringify({
+        name: "babavoss",
+        version: "0.0.1-pinned",
+        type: "module",
+        exports: { "./core": "./core.ts" },
+      }),
+      "utf8",
+    )
+    await writeFile(
+      join(localPkgDir, "core.ts"),
+      `export const PINNED_MARKER = "from-skill-local-babavoss"\n`,
+      "utf8",
+    )
+    await writeFile(
+      join(skillDir, "surface.json"),
+      JSON.stringify({
+        schemaVersion: 1,
+        name: "pinned-demo",
+        version: "0.1.0",
+        description: "Pinned skill",
+        entry: "./surface.ts",
+        dist: "./dist",
+      }),
+      "utf8",
+    )
+    await writeFile(
+      join(skillDir, "surface.ts"),
+      `import { PINNED_MARKER } from "babavoss/core"
+window.__surface = {
+  view: (route) => ({ route, title: PINNED_MARKER, facts: { marker: PINNED_MARKER }, handles: [] }),
+  act: () => ({ ok: false, status: 422, reason: "readonly" }),
+  dump: () => ({}),
+  load: () => {}
+}
+`,
+      "utf8",
+    )
+
+    const packed = await packSkill(skillDir)
+    const builtJs = await readFile(join(packed.distDir, "surface.js"), "utf8")
+    expect(builtJs).toContain("from-skill-local-babavoss")
   })
 })

@@ -1,4 +1,4 @@
-// End-to-end runtime verification across baba CLI, BabaShell Host, pageId sessions, headless->browser promotion, live reload, permissions, and audit
+// End-to-end runtime verification across baba CLI, Baba Studio Host, pageId sessions, headless->browser promotion, live reload, permissions, and audit
 
 import { afterEach, describe, expect, it } from "bun:test"
 import { cp, mkdtemp, readFile, rm, writeFile } from "node:fs/promises"
@@ -68,7 +68,7 @@ afterEach(async () => {
   }
 })
 
-describe("BabaShell E2E runtime", () => {
+describe("Baba Studio E2E runtime", () => {
   it("runs pageId open -> headless act + auto-checkpoint -> browser promotion + notice -> 409 conflict -> hash-pinned permissions + tamper deny -> close & resume -> audit diagnose", async () => {
     const home = await makeTempDir("surface-e2e-home-")
     const project = await makeTempDir("surface-e2e-proj-")
@@ -201,14 +201,14 @@ describe("BabaShell E2E runtime", () => {
     const activeBoardNow = browserViewNow.facts.active as { widgets: unknown[] }
     expect(activeBoardNow.widgets.length).toBe(2)
 
-    // 4. Default-deny host.* rejects save_board & surfaces pending permission alert in BabaShell
+    // 4. Default-deny host.* rejects save_board & surfaces pending permission alert in Baba Studio
     const deniedSave = await runBaba([imaginePageId, "save_board", "--gen", "3"], { home, cwd: project })
     expect(deniedSave.exitCode).not.toBe(0)
 
     const permsBefore = await daemon.listPermissions(project)
     expect(permsBefore.pending.some((p) => p.skill === "imagine" && p.capability === "host.fs.write")).toBe(true)
 
-    // Approve grant at BabaShell level -> clears alert and enables save_board
+    // Approve grant at Baba Studio level -> clears alert and enables save_board
     const permitRes = await runBaba(["permit", "imagine", "--project", project], { home, cwd: project })
     expect(permitRes.exitCode).toBe(0)
     expect(permitRes.stdout).toContain("permitted imagine (packed, bundleSha256=")
@@ -265,7 +265,7 @@ describe("BabaShell E2E runtime", () => {
     expect(diagRes.stdout).toContain("audit events:")
     expect(diagRes.stdout).toContain("capability_denied")
 
-    // 7. Unauthenticated /__api/ping exposes bootId (matching shell bootstrap) while /__api/status stays 401;
+    // 7. Unauthenticated /__api/ping exposes bootId (matching studio bootstrap) while /__api/status stays 401;
     //    restarting the daemon rotates bootId and still serves saved cross-project pages via save.projectDir
     const ping1 = await fetch(`http://127.0.0.1:${info.port}/__api/ping`)
     expect(ping1.status).toBe(200)
@@ -273,8 +273,8 @@ describe("BabaShell E2E runtime", () => {
     expect(ping1Body.ok).toBe(true)
     expect(ping1Body.bootId).toBe(daemon.bootId)
 
-    const shellHtml = await (await fetch(`http://127.0.0.1:${info.port}/`)).text()
-    expect(shellHtml).toContain(`"bootId":"${daemon.bootId}"`)
+    const studioHtml = await (await fetch(`http://127.0.0.1:${info.port}/`)).text()
+    expect(studioHtml).toContain(`"bootId":"${daemon.bootId}"`)
 
     const unauthStatus = await fetch(`http://127.0.0.1:${info.port}/__api/status`)
     expect(unauthStatus.status).toBe(401)
@@ -302,5 +302,79 @@ describe("BabaShell E2E runtime", () => {
     })
     expect(recoveredPage.status).toBe(200)
     expect(await recoveredPage.text()).toContain(`"pageId":"${imaginePageId}"`)
+  })
+
+  it("opens Baba Studio on the current project via `baba open` and reports Home install link when daemon is temporary", async () => {
+    const home = await makeTempDir("surface-e2e-open-home-")
+    const project = await makeTempDir("surface-e2e-open-proj-")
+    let installed = false
+
+    const daemon = new SurfaceDaemon({
+      home,
+      port: 0,
+      defaultProjectDir: project,
+      watchSkills: false,
+      runMode: "ephemeral",
+      serviceManager: {
+        async inspect() {
+          return {
+            supported: true,
+            platform: "linux",
+            manager: "systemd",
+            installed,
+            active: installed,
+            unitFile: "/tmp/babastudio.service",
+            installCommand: "baba service install",
+            removeCommand: "baba service remove",
+          }
+        },
+        async install() {
+          installed = true
+
+          return {
+            unitFile: "/tmp/babastudio.service",
+            service: await this.inspect(),
+          }
+        },
+        async remove() {
+          installed = false
+
+          return {
+            unitFile: "/tmp/babastudio.service",
+            service: await this.inspect(),
+          }
+        },
+      },
+      headlessRuntime: new WorkerHeadlessRuntime(),
+    })
+    daemons.push(daemon)
+    const info = await daemon.start()
+
+    const jsonRes = await runBaba(["open", "--json", "--project", project], { home, cwd: project })
+    expect(jsonRes.exitCode).toBe(0)
+    const payload = JSON.parse(jsonRes.stdout) as {
+      project: { slug: string; path: string }
+      studioUrl: string
+      homeUrl: string
+      mode: string
+      daemonInstalled: boolean
+    }
+    expect(payload.project.path).toBe(project)
+    expect(payload.studioUrl).toBe(`http://localhost:${info.port}/w/${encodeURIComponent(payload.project.slug)}/`)
+    expect(payload.homeUrl).toBe(`http://localhost:${info.port}/`)
+    expect(payload.mode).toBe("ephemeral")
+    expect(payload.daemonInstalled).toBe(false)
+
+    const textRes = await runBaba(["open", "--project", project], { home, cwd: project })
+    expect(textRes.exitCode).toBe(0)
+    expect(textRes.stdout).toContain(`studio:  ${payload.studioUrl}`)
+    expect(textRes.stdout).toContain("daemon:  temporary")
+    expect(textRes.stdout).toContain(`home:    ${payload.homeUrl}`)
+
+    installed = true
+    const installedRes = await runBaba(["open", "--project", project], { home, cwd: project })
+    expect(installedRes.exitCode).toBe(0)
+    expect(installedRes.stdout).toContain("daemon:  installed (systemd)")
+    expect(installedRes.stdout).not.toContain("home:    ")
   })
 })

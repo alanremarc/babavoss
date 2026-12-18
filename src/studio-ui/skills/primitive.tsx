@@ -4,7 +4,7 @@ import type { ReactNode } from "react"
 import { ArrowDownIcon, ChevronDownIcon, ChevronUpIcon } from "lucide-react"
 import { Button, cn, Content } from "babavoss/ui"
 import { kindOf, paths, type Primitive, type SkillDetailView } from "../../core/index.ts"
-import { useShell } from "../context.tsx"
+import { useStudio } from "../context.tsx"
 import { Column, Kicker, Label, Rows, Run, STRUCK, ZoomRow } from "./parts.tsx"
 
 const KICKER = {
@@ -95,7 +95,7 @@ export function PrimitiveLevel({
   readonly previous?: string
   readonly next?: string
 }) {
-  const { navigate } = useShell()
+  const { navigate } = useStudio()
   const { item } = primitive
   const kicker = KICKER[kindOf(primitive)]
   const source = item.source && skill.files.some((doc) => doc.file === item.source?.file) ? item.source : undefined

@@ -6,8 +6,8 @@
 @source "./";
 
 @custom-variant dark (&:is(.dark *));
-/* The shell's conventions, which it sets on the page's root as the person prefers: data-motion (full, reduced), data-scale
-   with --scale, data-side (left, right: where the shell's rail and a page's own sidebar stand) and data-mode. The kit follows them unasked: everything it sizes is in rem, which the scale sizes, and
+/* The studio's conventions, which it sets on the page's root as the person prefers: data-motion (full, reduced), data-scale
+   with --scale, data-side (left, right: where the studio's rail and a page's own sidebar stand) and data-mode. The kit follows them unasked: everything it sizes is in rem, which the scale sizes, and
    nothing moves where motion is reduced. A page reads them by these variants, or by the attributes on :root. */
 @custom-variant motion-safe (&:where(:root[data-motion="full"], :root[data-motion="full"] *));
 @custom-variant motion-reduce (&:where(:root[data-motion="reduced"], :root[data-motion="reduced"] *));
@@ -88,9 +88,9 @@
               destructive                  errors and what cannot be undone
               success, warning, info       states: done or passing, needs attention, neutral news
               border, input, ring          lines, field outlines, the focus ring
-              sidebar                      the shell's chrome: the tab strip, side panels
+              sidebar                      the studio's chrome: the tab strip, side panels
               chart-1 … chart-5            series in a chart, in order: a ramp of the accent, light to dark
-   type       badge 9px, meta 11px, body 12px (the frame's default), large 13px: the kit and the shell's chrome use these four;
+   type       badge 9px, meta 11px, body 12px (the frame's default), large 13px: the kit and the studio's chrome use these four;
               title 17px, a page's own title over its content; figure 26px, a counted number that answers one question
    font       sans (Inter), heading, mono
    radius     sm, md, lg (= --radius), xl, 2xl, 3xl, 4xl
@@ -252,7 +252,7 @@
   }
 }
 
-/* Still where motion is reduced: by the convention where the shell sets it, by the browser's preference where nothing does. */
+/* Still where motion is reduced: by the convention where the studio sets it, by the browser's preference where nothing does. */
 :root[data-motion="reduced"] {
   &,
   & *,

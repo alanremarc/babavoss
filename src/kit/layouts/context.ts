@@ -36,7 +36,7 @@ export const useSidebarMode = () => useContext(SidebarModeContext)
 const readDocumentSide = (): "left" | "right" =>
   typeof document !== "undefined" && document.documentElement?.dataset?.side === "right" ? "right" : "left"
 
-/** Reads `:root[data-side]` (SSR-safe) and observes attribute mutations when the shell updates sidebar side. */
+/** Reads `:root[data-side]` (SSR-safe) and observes attribute mutations when the studio updates sidebar side. */
 export function useDocumentSide(): "left" | "right" {
   const [side, setSide] = useState<"left" | "right">(readDocumentSide)
 

@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react"
 import { GitBranchIcon, LaptopIcon, RotateCcwIcon, ShieldAlertIcon, ShieldCheckIcon, ShieldOffIcon, UserIcon } from "lucide-react"
 import { Alert, AlertAction, AlertDescription, AlertTitle, Badge, Button, Content, Frame } from "babavoss/ui"
 import type { ApiPermissionsResponse, ApiSkillSummary } from "../contracts/index.ts"
-import { useShell } from "./context.tsx"
+import { useStudio } from "./context.tsx"
 import { Column, Head, Places } from "./skills/parts.tsx"
 
 function LayerPill({ skill }: { readonly skill: ApiSkillSummary }) {
@@ -47,7 +47,7 @@ function LayerPill({ skill }: { readonly skill: ApiSkillSummary }) {
 }
 
 export function PermissionsPage() {
-  const { api, activeProject, permitSkill, revokeSkill } = useShell()
+  const { api, activeProject, permitSkill, revokeSkill } = useStudio()
   const [data, setData] = useState<ApiPermissionsResponse | null>(null)
   const [busySkill, setBusySkill] = useState<string | null>(null)
 

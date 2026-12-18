@@ -1,4 +1,4 @@
-// Shell appearance, theme numbers, and layout convention settings across user, project (git-tracked), and local override layers
+// Studio appearance, theme numbers, and layout convention settings across user, project (git-tracked), and local override layers
 
 import type { ConfigLayer } from "./permissions.ts"
 
@@ -10,7 +10,7 @@ export type RailSide = "left" | "right"
 
 export type MotionPref = "full" | "reduced"
 
-export interface ShellSettings {
+export interface StudioSettings {
   readonly schemaVersion: 1
   readonly mode: AppearanceMode
   readonly theme: ThemePresetId
@@ -22,19 +22,19 @@ export interface ShellSettings {
   readonly scale: number
 }
 
-export type ShellSettingKey = keyof Omit<ShellSettings, "schemaVersion">
+export type StudioSettingKey = keyof Omit<StudioSettings, "schemaVersion">
 
-export type ShellSettingsPatch = Partial<Omit<ShellSettings, "schemaVersion">>
+export type StudioSettingsPatch = Partial<Omit<StudioSettings, "schemaVersion">>
 
 export type SettingsLayerOrigin = "default" | ConfigLayer
 
 export interface LayeredSettingsSnapshot {
-  readonly effective: ShellSettings
-  readonly origins: Readonly<Record<ShellSettingKey, SettingsLayerOrigin>>
+  readonly effective: StudioSettings
+  readonly origins: Readonly<Record<StudioSettingKey, SettingsLayerOrigin>>
   readonly layers: {
-    readonly user: ShellSettingsPatch
-    readonly project?: ShellSettingsPatch
-    readonly local?: ShellSettingsPatch
+    readonly user: StudioSettingsPatch
+    readonly project?: StudioSettingsPatch
+    readonly local?: StudioSettingsPatch
   }
   readonly files: {
     readonly user: string
@@ -43,7 +43,7 @@ export interface LayeredSettingsSnapshot {
   }
 }
 
-export const DEFAULT_SHELL_SETTINGS: ShellSettings = {
+export const DEFAULT_STUDIO_SETTINGS: StudioSettings = {
   schemaVersion: 1,
   mode: "system",
   theme: "neutral",

@@ -21,7 +21,7 @@ import {
   type SkillsView,
   type Zoom,
 } from "../../core/index.ts"
-import { useShell } from "../context.tsx"
+import { useStudio } from "../context.tsx"
 import { FramingLevel } from "./framing.tsx"
 import { Ladder, type Step } from "./ladder.tsx"
 import { CameFromContext, Run, ScopeSwitcher } from "./parts.tsx"
@@ -60,7 +60,7 @@ function stripWorkspacePrefix(pathname: string): string {
 }
 
 export function SkillsMicroscope() {
-  const { route, navigate, api, openSkillPage, activeProject, bootstrap } = useShell()
+  const { route, navigate, api, openSkillPage, activeProject, bootstrap } = useStudio()
   const [workspace, setWorkspace] = useState<SkillsView | null>(null)
   const [detailCache, setDetailCache] = useState<Record<string, SkillDetailView>>({})
   const [loading, setLoading] = useState(true)

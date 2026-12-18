@@ -1,4 +1,4 @@
-// Shared React context for multi-project BabaShell navigation, daemon API calls, live SSE state, and settings sync
+// Shared React context for multi-project Baba Studio navigation, daemon API calls, live SSE state, and settings sync
 
 import { createContext, useContext } from "react"
 import type {
@@ -10,22 +10,22 @@ import type {
   ConfigLayer,
   LayeredSettingsSnapshot,
   PendingPermissionAlert,
-  ShellSettings,
-  ShellSettingsPatch,
+  StudioSettings,
+  StudioSettingsPatch,
 } from "../contracts/index.ts"
 
-export interface ShellBootstrap {
+export interface StudioBootstrap {
   readonly port: number
   readonly token: string
   readonly bootId?: string
   readonly projectDir: string
   readonly projectName: string
   readonly version: string
-  readonly settings: ShellSettings
+  readonly settings: StudioSettings
 }
 
-export interface ShellContextValue {
-  readonly bootstrap: ShellBootstrap
+export interface StudioContextValue {
+  readonly bootstrap: StudioBootstrap
   readonly route: string
   readonly navigate: (to: string) => void
   readonly projects: readonly ApiProjectSummary[]
@@ -35,13 +35,13 @@ export interface ShellContextValue {
   readonly pages: readonly ApiPageSummary[]
   readonly status: ApiStatusResponse | null
   readonly pendingPermissions: readonly PendingPermissionAlert[]
-  readonly settings: ShellSettings
+  readonly settings: StudioSettings
   readonly layeredSettings: LayeredSettingsSnapshot | null
   readonly resolvedDark: boolean
   readonly api: <T>(path: string, init?: RequestInit) => Promise<T>
-  readonly previewSettings: (patch: ShellSettingsPatch, projectSlug?: string) => void
+  readonly previewSettings: (patch: StudioSettingsPatch, projectSlug?: string) => void
   readonly updateSettings: (
-    patch: ShellSettingsPatch,
+    patch: StudioSettingsPatch,
     opts?: { readonly layer?: ConfigLayer; readonly projectSlug?: string; readonly resetKeys?: readonly string[] },
   ) => Promise<void>
   readonly addProject: (path: string, name?: string) => Promise<ApiProjectSummary>
@@ -63,13 +63,13 @@ export interface ShellContextValue {
   readonly refreshCore: () => Promise<void>
 }
 
-export const ShellContext = createContext<ShellContextValue | null>(null)
+export const StudioContext = createContext<StudioContextValue | null>(null)
 
-export function useShell(): ShellContextValue {
-  const ctx = useContext(ShellContext)
+export function useStudio(): StudioContextValue {
+  const ctx = useContext(StudioContext)
 
   if (!ctx) {
-    throw new Error("useShell must be used inside ShellContext.Provider")
+    throw new Error("useStudio must be used inside StudioContext.Provider")
   }
 
   return ctx

@@ -1,4 +1,4 @@
-// Ambient browser global declarations for BabaShell Page VMs
+// Ambient browser global declarations for Baba Studio Page VMs
 
 import type { HostCapabilityClient, SurfaceGlobal } from "./contracts/surface.ts"
 

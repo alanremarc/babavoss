@@ -1,4 +1,4 @@
-// Resolves skill icon names (Lucide kebab-case or emoji) to React elements for the BabaShell rail and views
+// Resolves skill icon names (Lucide kebab-case or emoji) to React elements for the Baba Studio rail and views
 
 import type { ReactNode } from "react"
 import {

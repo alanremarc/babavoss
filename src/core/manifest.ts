@@ -15,7 +15,7 @@ export type ManifestValidationResult =
   | { readonly ok: false; readonly errors: readonly string[] }
 
 export type ParsedHostRoute =
-  | { readonly kind: "shell" }
+  | { readonly kind: "studio" }
   | { readonly kind: "page"; readonly skill: string; readonly pageId: string }
   | { readonly kind: "invalid"; readonly host: string }
 
@@ -152,13 +152,13 @@ export function isValidSlug(value: string): boolean {
 
 export function parseHostHeader(hostHeader: string | null | undefined): ParsedHostRoute {
   if (!hostHeader) {
-    return { kind: "shell" }
+    return { kind: "studio" }
   }
 
   const withoutPort = hostHeader.trim().toLowerCase().replace(/:\d+$/, "")
 
   if (withoutPort === "localhost" || withoutPort === "127.0.0.1" || withoutPort === "[::1]") {
-    return { kind: "shell" }
+    return { kind: "studio" }
   }
 
   if (withoutPort.endsWith(".localhost")) {

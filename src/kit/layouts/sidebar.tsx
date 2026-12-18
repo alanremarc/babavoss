@@ -558,7 +558,7 @@ export type SidebarTabItem<T extends string = string> = {
 
 /**
  * Multi-tab sidebar container (`sidebar/tabs`): places a thin hairline tab strip at the top of a sidebar or floating
- * panel so complex tools can cleanly switch between panes (e.g. Tree, Inspector, Outline, Shell API) without stacking.
+ * panel so complex tools can cleanly switch between panes (e.g. Tree, Inspector, Outline, Studio API) without stacking.
  */
 export function SidebarTabs<T extends string>({
   tabs,

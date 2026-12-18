@@ -1,41 +1,41 @@
-// React + Tailwind v4 BabaShell bundler and zero-flash HTML entrypoint renderer
+// React + Tailwind v4 Baba Studio bundler and zero-flash HTML entrypoint renderer
 
 import { readFileSync } from "node:fs"
 import { mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { basename, dirname, extname, join, resolve, sep } from "node:path"
 import { fileURLToPath } from "node:url"
-import { DEFAULT_SHELL_SETTINGS } from "../contracts/index.ts"
-import type { ShellSettings } from "../contracts/index.ts"
+import { DEFAULT_STUDIO_SETTINGS } from "../contracts/index.ts"
+import type { StudioSettings } from "../contracts/index.ts"
 import { compileTailwindSheet } from "./registry.ts"
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const PACKAGE_ROOT = resolve(HERE, "../..")
-const SHELL_UI_ROOT = join(PACKAGE_ROOT, "src", "shell-ui")
+const STUDIO_UI_ROOT = join(PACKAGE_ROOT, "src", "studio-ui")
 const KIT_ROOT = join(PACKAGE_ROOT, "src", "kit")
 const KIT_STYLES_CSS = join(KIT_ROOT, "styles.css")
 const REACT_SPECIFIER = /^react(?:-dom)?(?:\/.*)?$/
 
-export interface ShellRenderOptions {
+export interface StudioRenderOptions {
   readonly port: number
   readonly token: string
   readonly bootId?: string
   readonly projectDir: string
   readonly version?: string
-  readonly settings?: ShellSettings
+  readonly settings?: StudioSettings
 }
 
-export interface ShellAssetBundle {
+export interface StudioAssetBundle {
   readonly assets: ReadonlyMap<string, Uint8Array<ArrayBuffer>>
 }
 
-let cachedBundlePromise: Promise<ShellAssetBundle> | null = null
+let cachedBundlePromise: Promise<StudioAssetBundle> | null = null
 
-async function buildShellAssets(): Promise<ShellAssetBundle> {
-  const outDir = await mkdtemp(join(tmpdir(), "babashell-ui-"))
+async function buildStudioAssets(): Promise<StudioAssetBundle> {
+  const outDir = await mkdtemp(join(tmpdir(), "babastudio-ui-"))
 
   try {
-    const entryPath = join(SHELL_UI_ROOT, "main.tsx")
+    const entryPath = join(STUDIO_UI_ROOT, "main.tsx")
     const importedCss: Array<{ path: string; source: string }> = []
 
     const buildResult = await Bun.build({
@@ -53,7 +53,7 @@ async function buildShellAssets(): Promise<ShellAssetBundle> {
       },
       plugins: [
         {
-          name: "babashell-ui-and-tailwind",
+          name: "babastudio-ui-and-tailwind",
           setup(build) {
             build.onResolve({ filter: REACT_SPECIFIER }, (args) => ({
               path: Bun.resolveSync(args.path, PACKAGE_ROOT),
@@ -86,7 +86,7 @@ async function buildShellAssets(): Promise<ShellAssetBundle> {
 
     if (!buildResult.success) {
       const logs = buildResult.logs.map((l) => l.message).join("\n")
-      throw new Error(`Bun.build failed for BabaShell UI: ${logs}`)
+      throw new Error(`Bun.build failed for Baba Studio UI: ${logs}`)
     }
 
     const bundledInputs = Object.keys(buildResult.metafile?.inputs ?? {}).map((f) => resolve(f))
@@ -97,7 +97,7 @@ async function buildShellAssets(): Promise<ShellAssetBundle> {
     const cssParts: string[] = []
 
     for (const sheet of importedCss) {
-      cssParts.push(await compileTailwindSheet(sheet.path, sheet.source, outDir, extraScripts, "/__shell/"))
+      cssParts.push(await compileTailwindSheet(sheet.path, sheet.source, outDir, extraScripts, "/__studio/"))
     }
 
     await writeFile(join(outDir, "styles.css"), cssParts.join("\n"), "utf8")
@@ -119,9 +119,9 @@ async function buildShellAssets(): Promise<ShellAssetBundle> {
   }
 }
 
-export function ensureShellBundle(): Promise<ShellAssetBundle> {
+export function ensureStudioBundle(): Promise<StudioAssetBundle> {
   if (!cachedBundlePromise) {
-    cachedBundlePromise = buildShellAssets().catch((err) => {
+    cachedBundlePromise = buildStudioAssets().catch((err) => {
       cachedBundlePromise = null
       throw err
     })
@@ -130,8 +130,8 @@ export function ensureShellBundle(): Promise<ShellAssetBundle> {
   return cachedBundlePromise
 }
 
-export function renderShellHtml(options: ShellRenderOptions): string {
-  const settings = options.settings ?? DEFAULT_SHELL_SETTINGS
+export function renderStudioHtml(options: StudioRenderOptions): string {
+  const settings = options.settings ?? DEFAULT_STUDIO_SETTINGS
   const bootstrapJson = JSON.stringify({
     port: options.port,
     token: options.token,
@@ -149,9 +149,9 @@ export function renderShellHtml(options: ShellRenderOptions): string {
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>babavoss</title>
   <script>
-    window.__BABASHELL__ = ${bootstrapJson};
+    window.__BABASTUDIO__ = ${bootstrapJson};
     (() => {
-      const s = window.__BABASHELL__.settings || {};
+      const s = window.__BABASTUDIO__.settings || {};
       const root = document.documentElement;
       const prefersDark = typeof matchMedia === "function" && matchMedia("(prefers-color-scheme: dark)").matches;
       const dark = s.mode === "dark" || (s.mode !== "light" && prefersDark);
@@ -170,11 +170,11 @@ export function renderShellHtml(options: ShellRenderOptions): string {
       root.style.setProperty("--scale", String(scale));
     })();
   </script>
-  <link rel="stylesheet" href="/__shell/styles.css" />
+  <link rel="stylesheet" href="/__studio/styles.css" />
 </head>
 <body>
   <div id="root"></div>
-  <script type="module" src="/__shell/main.js"></script>
+  <script type="module" src="/__studio/main.js"></script>
 </body>
 </html>
 `

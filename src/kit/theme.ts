@@ -231,7 +231,7 @@ export function css(): string {
 
   return [
     "/* Written by ui/kit/theme.ts from its steps, which a spec keeps it equal to: change them there and run it. */",
-    "/* The theme's numbers, Neutral's by default, which the shell sets on the page's root as the person chose. */",
+    "/* The theme's numbers, Neutral's by default, which the studio sets on the page's root as the person chose. */",
     `:root {\n  ${VARS.hue}: 0;\n  ${VARS.tint}: 0;\n  ${VARS.vivid}: 0;\n}`,
     "",
     `:root,\n[data-theme] {\n${helpers}\n${block("light")}\n}`,

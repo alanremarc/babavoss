@@ -16,12 +16,11 @@ export interface CommonCliFlags {
 
 export type ParsedCliCommand =
   | { readonly kind: "help"; readonly flags: CommonCliFlags }
-  | { readonly kind: "serve"; readonly foreground: boolean; readonly flags: CommonCliFlags }
   | { readonly kind: "service"; readonly subcommand: "status" | "install" | "remove"; readonly flags: CommonCliFlags }
   | { readonly kind: "daemon"; readonly subcommand: "start" | "stop" | "status" | "restart"; readonly foreground: boolean; readonly flags: CommonCliFlags }
   | { readonly kind: "skills"; readonly flags: CommonCliFlags }
   | { readonly kind: "pages"; readonly flags: CommonCliFlags }
-  | { readonly kind: "open"; readonly skill: string; readonly flags: CommonCliFlags }
+  | { readonly kind: "open"; readonly skill?: string; readonly flags: CommonCliFlags }
   | { readonly kind: "close"; readonly pageId: string; readonly flags: CommonCliFlags }
   | { readonly kind: "reload"; readonly pageId: string; readonly flags: CommonCliFlags }
   | { readonly kind: "pack"; readonly skill: string; readonly flags: CommonCliFlags }
@@ -346,10 +345,6 @@ export function parseCliArgs(argv: readonly string[]): ParsedCliCommand {
     return { kind: "skills", flags }
   }
 
-  if (head === "serve") {
-    return { kind: "serve", foreground, flags }
-  }
-
   if (head === "service") {
     const sub = positional[1] ?? "status"
 
@@ -371,11 +366,7 @@ export function parseCliArgs(argv: readonly string[]): ParsedCliCommand {
   if (head === "open") {
     const skill = positional[1]
 
-    if (!skill) {
-      throw new Error("Usage: baba open <skill> [--headless] [--id <pageId>]")
-    }
-
-    return { kind: "open", skill, flags }
+    return { kind: "open", ...(skill ? { skill } : {}), flags }
   }
 
   if (head === "close") {

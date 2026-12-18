@@ -6,7 +6,7 @@ import { createVerificationSurface } from "./surface.ts"
 
 const VALID_CASE_MD = `---
 id: smoke-home
-area: shell
+area: studio
 covers: Home page HTTP 200 and status payload
 ---
 
@@ -14,13 +14,13 @@ covers: Home page HTTP 200 and status payload
 
 ## Steps
 
-1. Run \`curl -i http://localhost:7777/\`. **Expect:** HTTP 200 containing \`__BABASHELL__\`.
+1. Run \`curl -i http://localhost:7777/\`. **Expect:** HTTP 200 containing \`__BABASTUDIO__\`.
 2. Call \`GET /__api/status\`. **Expect:** JSON with \`health.status === "healthy"\`.
 `
 
 const BROKEN_CASE_MD = `---
 id: broken-no-expect
-area: shell
+area: studio
 ---
 
 # Broken
@@ -96,7 +96,7 @@ describe("verification skill (black-box story)", () => {
       (
         await agent.act(
           "step",
-          { caseId: "smoke-home", step: 1, result: "pass", note: "HTTP/1.1 200 OK; body includes window.__BABASHELL__" },
+          { caseId: "smoke-home", step: 1, result: "pass", note: "HTTP/1.1 200 OK; body includes window.__BABASTUDIO__" },
           { gen: 2 },
         )
       ).ok,

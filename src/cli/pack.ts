@@ -34,6 +34,12 @@ export async function resolveSkillDir(skillOrPath: string, projectDir: string): 
     return inAgents
   }
 
+  const inClaude = join(projectDir, ".claude", "skills", skillOrPath)
+
+  if (await pathExists(join(inClaude, "surface.json"))) {
+    return inClaude
+  }
+
   throw new Error(`Could not find skill "${skillOrPath}" with surface.json in ${projectDir}`)
 }
 

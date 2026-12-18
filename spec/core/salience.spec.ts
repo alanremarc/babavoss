@@ -34,7 +34,7 @@ description: Design interactive surfaces with taste and zero drift.
 
 const SAMPLE_REF_MD = `# UI Reference
 
-> Theme tokens flow from BabaShell into every skill page.
+> Theme tokens flow from Baba Studio into every skill page.
 
 - **Attend — babavoss/styles.css tokens:** zero hardcoded hex.
 - ~~Polling settings~~ -> **Subscribe to live appearance_push:** instant theme sync.

@@ -1,5 +1,5 @@
 #!/usr/bin/env bun
-// Thin BabaShell CLI (`baba` / `surf`): daemon lifecycle, pageId sessions, view/act/--gen/-e batch, reload, pack, permit, and diagnose
+// Thin Baba Studio CLI (`baba`): daemon lifecycle, pageId sessions, view/act/--gen/-e batch, reload, pack, permit, and diagnose
 
 import { readFile } from "node:fs/promises"
 import { homedir } from "node:os"
@@ -12,6 +12,7 @@ import type {
   ApiOpenPageResponse,
   ApiPagesResponse,
   ApiPermitResponse,
+  ApiProjectSummary,
   ApiReloadPageResponse,
   ApiRevokeResponse,
   ApiSkillsResponse,
@@ -67,7 +68,7 @@ async function waitForDaemon(homeDir: string, timeoutMs = 8_000): Promise<Daemon
     await new Promise((r) => setTimeout(r, 40))
   }
 
-  throw new Error(`Timed out waiting for babashell daemon in ${homeDir} to start`)
+  throw new Error(`Timed out waiting for babastudio daemon in ${homeDir} to start`)
 }
 
 async function startDaemonBackground(flags: CommonCliFlags): Promise<DaemonInfo> {
@@ -122,15 +123,14 @@ async function apiFetch<T>(
 }
 
 function printHelp(): void {
-  console.log(`baba — BabaShell Page-First Skill Runtime CLI
+  console.log(`baba — Baba Studio Page-First Skill Runtime CLI
 
 Usage:
-  baba serve [--port N] [--home DIR] [--foreground]  Start an ephemeral session server (safe agent fallback; no auto-boot)
+  baba open [skill] [--headless] [--id <pageId>]     Open Baba Studio on this project, or open/resume a skill page
   baba service [status|install|remove]               Inspect, install, or remove the OS auto-boot host daemon
-  baba daemon start|stop|status|restart [--port N]   Manage the running host server/daemon
+  baba daemon start|stop|status|restart [--port N]   Manage the running host server/daemon (add --foreground)
   baba skills                                        List discovered skills
   baba pages [--all]                                 List live pages (add --all for saved closed pages)
-  baba open <skill> [--headless] [--id <pageId>]     Open a new page or resume a saved pageId
   baba close <pageId>                                Checkpoint and close a page
   baba reload <pageId>                               Checkpoint, rebuild, and live-reload a page
   baba <pageId> [route] [--full]                     Read page view (net diff by default)
@@ -210,43 +210,6 @@ export async function runCli(argv: readonly string[]): Promise<number> {
     return 0
   }
 
-  if (cmd.kind === "serve") {
-    if (cmd.foreground) {
-      const proc = Bun.spawn(
-        [
-          process.execPath,
-          DAEMON_ENTRY,
-          "--home",
-          homeDir,
-          "--project",
-          projectDir,
-          ...(cmd.flags.port !== undefined ? ["--port", String(cmd.flags.port)] : []),
-        ],
-        {
-          stdio: ["inherit", "inherit", "inherit"],
-          env: {
-            ...process.env,
-            SURFACE_HOME: homeDir,
-            ...(cmd.flags.port !== undefined ? { SURFACE_PORT: String(cmd.flags.port) } : {}),
-          },
-        },
-      )
-
-      return proc.exited
-    }
-
-    const info = await startDaemonBackground(cmd.flags)
-
-    if (cmd.flags.json) {
-      console.log(JSON.stringify({ mode: "ephemeral", ...info }, null, 2))
-    } else {
-      console.log(`babashell: serving temporarily at http://localhost:${info.port}/ (pid=${info.pid})`)
-      console.log("hint: open the Home page or run `baba service install` when you want auto-start at login")
-    }
-
-    return 0
-  }
-
   if (cmd.kind === "service") {
     const port = resolveDaemonPort(cmd.flags.port)
     const running = await readRunningDaemon(homeDir)
@@ -275,7 +238,7 @@ export async function runCli(argv: readonly string[]): Promise<number> {
       if (cmd.flags.json) {
         console.log(JSON.stringify(status, null, 2))
       } else if (!status.supported) {
-        console.log("service: unsupported on this platform (use `baba serve`)")
+        console.log("service: unsupported on this platform (use `baba daemon start`)")
       } else {
         console.log(`service: ${status.installed ? (status.active ? "installed (active)" : "installed (inactive)") : "not installed"}`)
         console.log(`manager: ${status.manager}`)
@@ -294,7 +257,7 @@ export async function runCli(argv: readonly string[]): Promise<number> {
         console.log(JSON.stringify(installed, null, 2))
       } else {
         console.log(`service installed: ${installed.unitFile}`)
-        console.log(`babashell auto-starts at login via ${installed.service.manager}`)
+        console.log(`babastudio auto-starts at login via ${installed.service.manager}`)
       }
 
       return 0
@@ -319,7 +282,7 @@ export async function runCli(argv: readonly string[]): Promise<number> {
         if (cmd.flags.json) {
           console.log(JSON.stringify({ running: false, home: homeDir }))
         } else {
-          console.log(`babashell: stopped (home=${homeDir})`)
+          console.log(`babastudio: stopped (home=${homeDir})`)
         }
 
         return 1
@@ -332,7 +295,7 @@ export async function runCli(argv: readonly string[]): Promise<number> {
       } else {
         const rssMb = (data.health.rssBytes / (1024 * 1024)).toFixed(1)
         console.log(
-          `babashell: running http://localhost:${data.port}/ mode=${data.mode} pid=${data.pid} rss=${rssMb}MB cpu=${data.health.cpuPercent}% backend=${data.headlessBackend}`,
+          `babastudio: running http://localhost:${data.port}/ mode=${data.mode} pid=${data.pid} rss=${rssMb}MB cpu=${data.health.cpuPercent}% backend=${data.headlessBackend}`,
         )
       }
 
@@ -344,7 +307,7 @@ export async function runCli(argv: readonly string[]): Promise<number> {
 
       if (!running) {
         const info = await startDaemonBackground(cmd.flags)
-        console.log(`babashell: started http://localhost:${info.port}/ (pid=${info.pid})`)
+        console.log(`babastudio: started http://localhost:${info.port}/ (pid=${info.pid})`)
 
         return 0
       }
@@ -360,14 +323,14 @@ export async function runCli(argv: readonly string[]): Promise<number> {
           if (cmd.flags.json) {
             console.log(JSON.stringify(fresh, null, 2))
           } else {
-            console.log(`babashell: restarted http://localhost:${fresh.port}/ (pid=${fresh.pid})`)
+            console.log(`babastudio: restarted http://localhost:${fresh.port}/ (pid=${fresh.pid})`)
           }
 
           return 0
         }
       }
 
-      console.log("babashell: restart triggered")
+      console.log("babastudio: restart triggered")
 
       return 0
     }
@@ -376,13 +339,13 @@ export async function runCli(argv: readonly string[]): Promise<number> {
       const running = await readRunningDaemon(homeDir)
 
       if (!running) {
-        console.log("babashell: already stopped")
+        console.log("babastudio: already stopped")
 
         return 0
       }
 
       await apiFetch(running, "/__api/shutdown", { method: "POST" }).catch(() => {})
-      console.log(`babashell: stopped (pid=${running.pid})`)
+      console.log(`babastudio: stopped (pid=${running.pid})`)
 
       return 0
     }
@@ -416,7 +379,7 @@ export async function runCli(argv: readonly string[]): Promise<number> {
     if (cmd.flags.json) {
       console.log(JSON.stringify(info, null, 2))
     } else {
-      console.log(`babashell: started http://localhost:${info.port}/ (pid=${info.pid})`)
+      console.log(`babastudio: started http://localhost:${info.port}/ (pid=${info.pid})`)
     }
 
     return 0
@@ -434,7 +397,7 @@ export async function runCli(argv: readonly string[]): Promise<number> {
       return 0
     }
 
-    console.log(`shell: http://localhost:${info.port}/`)
+    console.log(`studio: http://localhost:${info.port}/`)
     if (data.skills.length === 0) {
       console.log("  (no skills discovered)")
 
@@ -463,14 +426,72 @@ export async function runCli(argv: readonly string[]): Promise<number> {
     if (notices) {
       console.log(notices)
     }
-    console.log(`shell: http://localhost:${info.port}/`)
+    console.log(`studio: http://localhost:${info.port}/`)
     if (data.pages.length === 0) {
-      console.log("  (no open pages — open one in BabaShell or run `baba open <skill>`)")
+      console.log("  (no open pages — open one in Baba Studio or run `baba open <skill>`)")
 
       return 0
     }
     for (const p of data.pages) {
-      console.log(`  ${p.pageId}  ${p.skill}  [${p.runtime}]  gen=${p.gen}  ${p.route}  ${p.shellUrl}`)
+      console.log(`  ${p.pageId}  ${p.skill}  [${p.runtime}]  gen=${p.gen}  ${p.route}  ${p.studioUrl}`)
+    }
+
+    return 0
+  }
+
+  if (cmd.kind === "open" && !cmd.skill) {
+    const [projRes, statusRes] = await Promise.all([
+      apiFetch<ApiProjectSummary & { error?: { message: string } }>(info, "/__api/projects", {
+        method: "POST",
+        body: JSON.stringify({ path: projectDir }),
+      }),
+      apiFetch<ApiStatusResponse>(info, "/__api/status"),
+    ])
+
+    if (projRes.status !== 200) {
+      console.error(projRes.data.error?.message ?? `Failed to register project ${projectDir}`)
+
+      return 1
+    }
+
+    const project = projRes.data
+    const statusData = statusRes.data
+    const studioUrl = `http://localhost:${info.port}/w/${encodeURIComponent(project.slug)}/`
+    const homeUrl = `http://localhost:${info.port}/`
+    const daemonInstalled = statusData.mode === "service" || statusData.service.installed
+
+    if (cmd.flags.json) {
+      console.log(
+        JSON.stringify(
+          {
+            project: {
+              slug: project.slug,
+              name: project.name,
+              path: project.path,
+            },
+            studioUrl,
+            homeUrl,
+            mode: statusData.mode,
+            daemonInstalled,
+            serviceSupported: statusData.service.supported,
+          },
+          null,
+          2,
+        ),
+      )
+    } else {
+      console.log(`studio:  ${studioUrl}`)
+      console.log(`project: ${project.name} (${project.path})`)
+
+      if (daemonInstalled) {
+        console.log(`daemon:  installed (${statusData.service.manager})`)
+      } else {
+        console.log("daemon:  temporary (auto-start service not installed)")
+        console.log(`home:    ${homeUrl}`)
+        console.log(
+          `tip:     install the auto-start daemon from Home so the next run is faster and babavoss stays on port ${info.port}`,
+        )
+      }
     }
 
     return 0
@@ -500,7 +521,7 @@ export async function runCli(argv: readonly string[]): Promise<number> {
     if (cmd.flags.json) {
       console.log(JSON.stringify(data, null, 2))
     } else {
-      console.log(`${data.pageId}  ${data.skill}  [${data.runtime}]  gen=${data.gen}  ${data.shellUrl}`)
+      console.log(`${data.pageId}  ${data.skill}  [${data.runtime}]  gen=${data.gen}  ${data.studioUrl}`)
     }
 
     return 0

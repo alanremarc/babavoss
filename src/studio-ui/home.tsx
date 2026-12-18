@@ -17,7 +17,7 @@ import {
 import { Button, cn, Content, Frame, usePref } from "babavoss/ui"
 import type { ApiPageSummary } from "../contracts/index.ts"
 import type { SkillsView, SkillSummary } from "../core/index.ts"
-import { useShell } from "./context.tsx"
+import { useStudio } from "./context.tsx"
 import { ProjectMonogram } from "./icons.tsx"
 import { ProjectPicker } from "./project-picker.tsx"
 import { Column, Head, Places, plural, RING, Rows, ZoomRow } from "./skills/parts.tsx"
@@ -211,7 +211,7 @@ export function HomePage() {
     installHostService,
     removeHostService,
     restartHost,
-  } = useShell()
+  } = useStudio()
   const [scopedSkills, setScopedSkills] = useState<readonly SkillSummary[]>([])
   const [userSkillCount, setUserSkillCount] = useState<number>(0)
   const [skillsLoading, setSkillsLoading] = useState(false)
@@ -674,7 +674,9 @@ export function HomePage() {
               <div className="flex flex-col gap-3 border-y border-border/60 py-3">
                 <p className="text-meta text-muted-foreground">
                   Running as a temporary session server — agents never install auto-start services without your consent.
-                  {status.service.supported ? ` Install via ${status.service.manager} to keep babavoss always reachable.` : ""}
+                  {status.service.supported
+                    ? ` Install via ${status.service.manager} to make the next run faster and keep babavoss always reachable on port ${status.port}.`
+                    : ""}
                 </p>
 
                 <div className="flex items-center justify-between gap-2 rounded-md bg-foreground/[0.04] px-2.5 py-1.5 font-mono text-badge text-foreground/90">

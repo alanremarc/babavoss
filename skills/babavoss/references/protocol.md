@@ -88,8 +88,8 @@ Skill VMs have **zero ambient host access** (no Node/Bun APIs, no direct filesys
 
 ### Wire Channel & Authentication
 
-- Endpoint: `ws://<skill>.<session>.localhost:7777/__surface/rpc?token=<launchToken>`
-- `launchToken` is freshly minted by the Host Daemon per lease and bound to `(session, skill, leaseId)`.
+- Endpoint: `ws://<skill>.<pageId>.localhost:7777/__surface/rpc?token=<launchToken>`
+- `launchToken` is freshly minted by the Host Daemon per lease and bound to `(pageId, skill, leaseId)`.
 - Every `host.*` call is a JSON-RPC-style request `{ id, method, params }` returning `{ id, ok: true, result }` or `{ id, ok: false, error: { code, message } }`.
 
 ### Supported Capabilities
@@ -107,7 +107,7 @@ Skill VMs have **zero ambient host access** (no Node/Bun APIs, no direct filesys
 - Packing builds `surface.ts` (and optional `ui/` + static assets) into an immutable `dist/` directory served at root `/`.
 - The Host Daemon computes a deterministic SHA-256 hash over `dist/` (`bundleSha256`) and matches it against `~/.surface/permissions.json`.
 - Any change to `dist/` invalidates prior capability grants until re-approved — preventing silent supply-chain or post-grant privilege escalation.
-- Every syscall (allowed or denied) is appended to `~/.surface/audit/<session>.jsonl`.
+- Every syscall (allowed or denied) is appended to `~/.surface/audit/<pageId>.jsonl`.
 
 ---
 

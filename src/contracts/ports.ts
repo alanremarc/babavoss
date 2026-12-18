@@ -5,7 +5,7 @@ import type { CapabilityName, DiscoveredSkill } from "./manifest.ts"
 import type { PermissionGrant, PermissionStoreData } from "./permissions.ts"
 import type { ProjectRecord, ServiceStatus } from "./rpc.ts"
 import type { SaveEnvelope } from "./save.ts"
-import type { ShellSettings, ShellSettingsPatch } from "./settings.ts"
+import type { StudioSettings, StudioSettingsPatch } from "./settings.ts"
 import type { FsWatchEvent } from "./surface.ts"
 
 export interface HeadlessLaunchSpec {
@@ -70,12 +70,12 @@ export interface PermissionStore {
 }
 
 export interface SettingsStore {
-  load(): Promise<ShellSettings>
-  save(settings: ShellSettings): Promise<void>
-  patch(patch: ShellSettingsPatch): Promise<ShellSettings>
-  loadLayer?(layer: "user" | "project" | "local", projectDir?: string): Promise<ShellSettingsPatch>
-  patchLayer?(layer: "user" | "project" | "local", patch: ShellSettingsPatch, projectDir?: string): Promise<ShellSettingsPatch>
-  resetLayer?(layer: "user" | "project" | "local", keys?: readonly string[], projectDir?: string): Promise<ShellSettingsPatch>
+  load(): Promise<StudioSettings>
+  save(settings: StudioSettings): Promise<void>
+  patch(patch: StudioSettingsPatch): Promise<StudioSettings>
+  loadLayer?(layer: "user" | "project" | "local", projectDir?: string): Promise<StudioSettingsPatch>
+  patchLayer?(layer: "user" | "project" | "local", patch: StudioSettingsPatch, projectDir?: string): Promise<StudioSettingsPatch>
+  resetLayer?(layer: "user" | "project" | "local", keys?: readonly string[], projectDir?: string): Promise<StudioSettingsPatch>
   layerFiles?(projectDir?: string): { readonly user: string; readonly project?: string; readonly local?: string }
 }
 

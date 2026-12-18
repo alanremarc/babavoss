@@ -16,8 +16,7 @@
   "files": ["src", "skills", "README.md", "LICENSE", "CHANGELOG.md"],
   "bin": {
     "baba": "./src/cli/surf.ts",
-    "babavoss": "./src/cli/surf.ts",
-    "surf": "./src/cli/surf.ts"
+    "babavoss": "./src/cli/surf.ts"
   },
   "exports": {
     "./contracts": "./src/contracts/index.ts",
@@ -32,8 +31,7 @@
     "test": "bun test",
     "spec": "bun test",
     "spec:whole": "bun test --timeout=30000",
-    "baba": "bun src/cli/surf.ts",
-    "surf": "bun src/cli/surf.ts"
+    "baba": "bun src/cli/surf.ts"
   },
   "dependencies": {
     "@fontsource-variable/inter": "^5.3.0",

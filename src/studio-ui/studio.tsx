@@ -1,4 +1,4 @@
-// BabaShell main React shell: 44px icon rail, warm GPU-stacked cross-origin iframes, calm Home, and Salience GFM microscope
+// Baba Studio main React studio: 44px icon rail, warm GPU-stacked cross-origin iframes, calm Home, and Salience GFM microscope
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { CircleAlertIcon, EyeIcon, XIcon } from "lucide-react"
@@ -18,11 +18,11 @@ import type {
   ConfigLayer,
   LayeredSettingsSnapshot,
   PendingPermissionAlert,
-  ShellSettings,
-  ShellSettingsPatch,
+  StudioSettings,
+  StudioSettingsPatch,
 } from "../contracts/index.ts"
 import { AuditPage } from "./audit.tsx"
-import { ShellContext, type ShellBootstrap } from "./context.tsx"
+import { StudioContext, type StudioBootstrap } from "./context.tsx"
 import { HomePage } from "./home.tsx"
 import { iconFor, ProjectMonogram } from "./icons.tsx"
 import { PermissionsPage } from "./permissions.tsx"
@@ -30,8 +30,8 @@ import { Rail, type RailEntry } from "./rail.tsx"
 import { SettingsPage } from "./settings.tsx"
 import { SkillsMicroscope } from "./skills/microscope.tsx"
 
-const ORDER_KEY = "babashell.railOrder.v1"
-const SELECTED_PROJECT_KEY = "babashell.selectedProject.v1"
+const ORDER_KEY = "babastudio.railOrder.v1"
+const SELECTED_PROJECT_KEY = "babastudio.selectedProject.v1"
 
 function loadSelectedProject(pathname: string): string | null {
   const initial = routeKind(pathname)
@@ -58,7 +58,7 @@ function loadRailOrder(): string[] {
   }
 }
 
-function applyRootSettings(s: ShellSettings, prefersDark: boolean): boolean {
+function applyRootSettings(s: StudioSettings, prefersDark: boolean): boolean {
   const dark = s.mode === "dark" || (s.mode !== "light" && prefersDark)
   const root = document.documentElement
   root.classList.toggle("dark", dark)
@@ -77,13 +77,13 @@ function applyRootSettings(s: ShellSettings, prefersDark: boolean): boolean {
   return dark
 }
 
-type ParsedShellRoute =
+type ParsedStudioRoute =
   | { readonly kind: "home"; readonly projectSlug?: string }
   | { readonly kind: "root"; readonly place: "permissions" | "audit" | "settings"; readonly projectSlug?: string }
   | { readonly kind: "skills"; readonly projectSlug?: string }
   | { readonly kind: "page"; readonly pageId: string; readonly projectSlug?: string }
 
-function routeKind(pathname: string): ParsedShellRoute {
+function routeKind(pathname: string): ParsedStudioRoute {
   const parts = pathname.split("/").filter(Boolean)
 
   if (parts[0] === "w" && parts[1]) {
@@ -120,7 +120,7 @@ function routeKind(pathname: string): ParsedShellRoute {
   return { kind: "home" }
 }
 
-export function Shell({ bootstrap }: { readonly bootstrap: ShellBootstrap }) {
+export function Studio({ bootstrap }: { readonly bootstrap: StudioBootstrap }) {
   const [route, setRoute] = useState<string>(() => location.pathname || "/")
   const [selectedProjectSlug, setSelectedProjectSlug] = useState<string | null>(() => loadSelectedProject(location.pathname || "/"))
   const [projects, setProjects] = useState<readonly ApiProjectSummary[]>([])
@@ -129,7 +129,7 @@ export function Shell({ bootstrap }: { readonly bootstrap: ShellBootstrap }) {
   const [status, setStatus] = useState<ApiStatusResponse | null>(null)
   const [pendingPermissions, setPendingPermissions] = useState<readonly PendingPermissionAlert[]>([])
   const [dismissedAlerts, setDismissedAlerts] = useState<ReadonlySet<string>>(() => new Set())
-  const [settings, setSettings] = useState<ShellSettings>(() => bootstrap.settings)
+  const [settings, setSettings] = useState<StudioSettings>(() => bootstrap.settings)
   const [layeredSettings, setLayeredSettings] = useState<LayeredSettingsSnapshot | null>(null)
   const [prefersDark, setPrefersDark] = useState<boolean>(() =>
     typeof matchMedia === "function" ? matchMedia("(prefers-color-scheme: dark)").matches : true,
@@ -229,7 +229,7 @@ export function Shell({ bootstrap }: { readonly bootstrap: ShellBootstrap }) {
 
       if (res.status === 401) {
         void recoverFromHostRestart({ forceReload: true })
-        throw new Error("Host session rotated; reloading shell")
+        throw new Error("Host session rotated; reloading studio")
       }
 
       const data = (await res.json()) as T
@@ -524,7 +524,7 @@ export function Shell({ bootstrap }: { readonly bootstrap: ShellBootstrap }) {
   )
 
   const previewSettings = useCallback(
-    (patch: ShellSettingsPatch, projectSlug?: string) => {
+    (patch: StudioSettingsPatch, projectSlug?: string) => {
       settingsEditSeqRef.current += 1
       localSettingsGuardUntilRef.current = Date.now() + 450
       setSettings((cur) => ({ ...cur, ...patch }))
@@ -534,7 +534,7 @@ export function Shell({ bootstrap }: { readonly bootstrap: ShellBootstrap }) {
       const targetProject = projectSlug ?? activeProjectSlugRef.current
       previewTimerRef.current = setTimeout(() => {
         localSettingsGuardUntilRef.current = Date.now() + 450
-        void api<ShellSettings>("/__api/settings/preview", {
+        void api<StudioSettings>("/__api/settings/preview", {
           method: "POST",
           body: JSON.stringify({ ...patch, ...(targetProject ? { project: targetProject } : {}) }),
         }).catch(() => {})
@@ -545,7 +545,7 @@ export function Shell({ bootstrap }: { readonly bootstrap: ShellBootstrap }) {
 
   const updateSettings = useCallback(
     async (
-      patch: ShellSettingsPatch,
+      patch: StudioSettingsPatch,
       opts: { readonly layer?: ConfigLayer; readonly projectSlug?: string; readonly resetKeys?: readonly string[] } = {},
     ) => {
       if (previewTimerRef.current) {
@@ -713,7 +713,7 @@ export function Shell({ bootstrap }: { readonly bootstrap: ShellBootstrap }) {
     [api, notify, refreshCore],
   )
 
-  // SSE stream from BabaShell daemon
+  // SSE stream from Baba Studio daemon
   useEffect(() => {
     void refreshCore()
     const es = new EventSource(`/__api/events?token=${encodeURIComponent(bootstrap.token)}`)
@@ -747,7 +747,7 @@ export function Shell({ bootstrap }: { readonly bootstrap: ShellBootstrap }) {
 
         if (msg.type === "settings_changed" && msg.payload) {
           if (Date.now() >= localSettingsGuardUntilRef.current) {
-            setSettings(msg.payload as ShellSettings)
+            setSettings(msg.payload as StudioSettings)
           }
         } else if (msg.type === "permission_denied" && msg.payload) {
           const alert = msg.payload as PendingPermissionAlert
@@ -976,7 +976,7 @@ export function Shell({ bootstrap }: { readonly bootstrap: ShellBootstrap }) {
   )
 
   return (
-    <ShellContext.Provider value={ctxValue}>
+    <StudioContext.Provider value={ctxValue}>
       <div className={cn("flex h-dvh min-h-64 overflow-hidden bg-background text-body text-foreground", settings.side === "right" && "flex-row-reverse")}>
         <Rail
           items={railItems}
@@ -995,7 +995,7 @@ export function Shell({ bootstrap }: { readonly bootstrap: ShellBootstrap }) {
 
         <main className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
           {showLoadingLine && (
-            <div aria-hidden={false} data-slot="shell-loading-line" className="pointer-events-none absolute inset-x-0 top-0 z-40 h-0.5 overflow-hidden">
+            <div aria-hidden={false} data-slot="studio-loading-line" className="pointer-events-none absolute inset-x-0 top-0 z-40 h-0.5 overflow-hidden">
               <span className="baba-load-slide block h-full w-1/2 rounded-full bg-primary/70 motion-reduce:w-full" />
             </div>
           )}
@@ -1057,7 +1057,7 @@ export function Shell({ bootstrap }: { readonly bootstrap: ShellBootstrap }) {
             <HomePage />
           </section>
 
-          {/* Scoped shell places (/permissions, /audit, /settings) & Salience GFM skill detail (/skills/<slug>/...) */}
+          {/* Scoped studio places (/permissions, /audit, /settings) & Salience GFM skill detail (/skills/<slug>/...) */}
           <section
             aria-hidden={(parsedRoute.kind !== "root" && parsedRoute.kind !== "skills") || undefined}
             inert={(parsedRoute.kind !== "root" && parsedRoute.kind !== "skills") || undefined}
@@ -1136,6 +1136,6 @@ export function Shell({ bootstrap }: { readonly bootstrap: ShellBootstrap }) {
           </div>
         )}
       </div>
-    </ShellContext.Provider>
+    </StudioContext.Provider>
   )
 }

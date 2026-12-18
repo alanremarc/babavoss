@@ -40,7 +40,7 @@ Use the embedded **`babavoss/ui` + `babavoss/styles.css`** kit as the **default 
 
 Pick **one** Level 1 `Frame.*`, then fill its slots with Level 2 `Content.*`, `Sidebar.*`, `Header.*`, and `Toolbar.*`:
 
-- **`Frame.Split`**: resizable/hideable sidebar + single `h-bar` header + main content. Pass `id`; omit `side` so it automatically follows BabaShell's `:root[data-side]` convention; collapses to a drawer below `640px`.
+- **`Frame.Split`**: resizable/hideable sidebar + single `h-bar` header + main content. Pass `id`; omit `side` so it automatically follows Baba Studio's `:root[data-side]` convention; collapses to a drawer below `640px`.
 - **`Frame.Canvas`**: edge-to-edge `<Content.Stage>` + top-leading `identity` pill + opaque `bg-popover` collapsible floating `panel` + bottom-center `Toolbar.Floating`. Ideal for spatial boards, graphs, diagrams, and WebGL/Canvas stages.
 - **`Frame.Sheet`**: zero sidebar; single `h-bar` header (`headerNav` left, `headerTools` right) + full-height content.
 
@@ -62,7 +62,7 @@ Import directly from `babavoss/ui` — never hand-roll raw unstyled `<select>`, 
 
 ## 4. Theme Tokens & Taste Rules (Tailwind v4)
 
-BabaShell injects the person's persisted OKLCH theme (`Neutral`, `Absolutely`, `Ocean`, or custom `hue`/`tint`/`vivid`, plus `dark`/`light`, `data-side`, `data-motion`, `--scale`) into every page before first paint and pushes live changes over WebSocket (`appearance_push` + `window` event `babashell:appearance`).
+Baba Studio injects the person's persisted OKLCH theme (`Neutral`, `Absolutely`, `Ocean`, or custom `hue`/`tint`/`vivid`, plus `dark`/`light`, `data-side`, `data-motion`, `--scale`) into every page before first paint and pushes live changes over WebSocket (`appearance_push` + `window` event `babastudio:appearance`).
 
 **Never write literal hex/rgb colors, custom fonts, or arbitrary pixel sizes where a token fits:**
 
@@ -76,4 +76,4 @@ BabaShell injects the person's persisted OKLCH theme (`Neutral`, `Absolutely`, `
 | **Charts** | `chart-1` .. `chart-5` (auto-derived accent ramp) |
 | **Conventions** | `dark:`, `side-left:`, `side-right:`, `motion-safe:`, `motion-reduce:` |
 
-**Custom Canvas / WebGL stages:** Read `getComputedStyle(document.documentElement)` (`--background`, `--sidebar`, `--card`, `--border`, `--foreground`, `--muted-foreground`, `--primary`) and listen to `window.addEventListener("babashell:appearance", repaint)` so custom renders stay in lockstep when the person adjusts themes in BabaShell `/settings`.
+**Custom Canvas / WebGL stages:** Read `getComputedStyle(document.documentElement)` (`--background`, `--sidebar`, `--card`, `--border`, `--foreground`, `--muted-foreground`, `--primary`) and listen to `window.addEventListener("babastudio:appearance", repaint)` so custom renders stay in lockstep when the person adjusts themes in Baba Studio `/settings`.

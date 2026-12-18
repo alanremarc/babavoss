@@ -1,6 +1,6 @@
 // Self-contained VM bootstrap shim injected into browser HTML and headless Skill VMs (including zero-flash OKLCH theme sync)
 
-import type { ShellSettings } from "../contracts/index.ts"
+import type { StudioSettings } from "../contracts/index.ts"
 
 export interface BootstrapConfig {
   readonly headless: boolean
@@ -8,7 +8,7 @@ export interface BootstrapConfig {
   readonly launchToken: string
   readonly skill: string
   readonly pageId: string
-  readonly settings?: ShellSettings
+  readonly settings?: StudioSettings
 }
 
 export function renderBootstrapScript(config: BootstrapConfig): string {
@@ -50,7 +50,7 @@ export function renderBootstrapScript(config: BootstrapConfig): string {
     root.style.setProperty("--scale", String(scale));
     g.__SURFACE_SETTINGS = s;
     if (typeof window !== "undefined" && typeof CustomEvent === "function") {
-      window.dispatchEvent(new CustomEvent("babashell:appearance", { detail: s }));
+      window.dispatchEvent(new CustomEvent("babastudio:appearance", { detail: s }));
     }
   }
 

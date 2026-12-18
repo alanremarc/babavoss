@@ -23,7 +23,7 @@ import type {
   ApiProjectSummary,
   FsDirectoryEntry,
 } from "../contracts/index.ts"
-import { useShell } from "./context.tsx"
+import { useStudio } from "./context.tsx"
 import { ProjectMonogram } from "./icons.tsx"
 import { plural, RING } from "./skills/parts.tsx"
 
@@ -142,7 +142,7 @@ export function ProjectPicker({
   readonly onAdded: (project: ApiProjectSummary) => void
   readonly onClose?: () => void
 }) {
-  const { api, addProject } = useShell()
+  const { api, addProject } = useStudio()
   const [query, setQuery] = useState("")
   const [browseForced, setBrowseForced] = useState(false)
   const [discovered, setDiscovered] = useState<ApiFsDiscoverResponse | null>(null)

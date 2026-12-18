@@ -120,6 +120,7 @@ export function scanPromptwareSkills(
   if (scope === "all" || scope === "project") {
     roots.push(
       { dir: join(absProject, ".agents", "skills"), home: false },
+      { dir: join(absProject, ".claude", "skills"), home: false },
       { dir: join(absProject, "skills"), home: false },
     )
   }

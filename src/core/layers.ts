@@ -1,6 +1,6 @@
 // Pure 3-layer merge engine for User -> Project (git-tracked) -> Local (override) settings, permissions, and audit config
 
-import { DEFAULT_SHELL_SETTINGS } from "../contracts/index.ts"
+import { DEFAULT_STUDIO_SETTINGS } from "../contracts/index.ts"
 import type {
   AuditSettings,
   AuditSettingsPatch,
@@ -12,14 +12,14 @@ import type {
   PermissionGrant,
   PermissionStoreData,
   SettingsLayerOrigin,
-  ShellSettingKey,
-  ShellSettings,
-  ShellSettingsPatch,
+  StudioSettingKey,
+  StudioSettings,
+  StudioSettingsPatch,
   SkillSourceKind,
 } from "../contracts/index.ts"
 import { DEFAULT_DIAGNOSTIC_THRESHOLDS } from "./diagnostics.ts"
 
-const SETTING_KEYS: readonly ShellSettingKey[] = [
+const SETTING_KEYS: readonly StudioSettingKey[] = [
   "mode",
   "theme",
   "hue",
@@ -44,7 +44,7 @@ function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value))
 }
 
-export function sanitizeSettingsPatch(raw: Partial<ShellSettingsPatch> | null | undefined): ShellSettingsPatch {
+export function sanitizeSettingsPatch(raw: Partial<StudioSettingsPatch> | null | undefined): StudioSettingsPatch {
   if (!raw || typeof raw !== "object") {
     return {}
   }
@@ -75,14 +75,14 @@ export function sanitizeSettingsPatch(raw: Partial<ShellSettingsPatch> | null | 
     out.scale = clamp(raw.scale, 0.85, 1.25)
   }
 
-  return out as ShellSettingsPatch
+  return out as StudioSettingsPatch
 }
 
 export function mergeSettingsLayers(
   layers: {
-    readonly user?: ShellSettingsPatch
-    readonly project?: ShellSettingsPatch
-    readonly local?: ShellSettingsPatch
+    readonly user?: StudioSettingsPatch
+    readonly project?: StudioSettingsPatch
+    readonly local?: StudioSettingsPatch
   },
   files: {
     readonly user: string
@@ -94,14 +94,14 @@ export function mergeSettingsLayers(
   const project = layers.project !== undefined ? sanitizeSettingsPatch(layers.project) : undefined
   const local = layers.local !== undefined ? sanitizeSettingsPatch(layers.local) : undefined
 
-  const effective: Record<string, unknown> = { ...DEFAULT_SHELL_SETTINGS }
+  const effective: Record<string, unknown> = { ...DEFAULT_STUDIO_SETTINGS }
   const origins: Record<string, SettingsLayerOrigin> = {}
 
   for (const key of SETTING_KEYS) {
     origins[key] = "default"
   }
 
-  const ordered: ReadonlyArray<{ readonly layer: ConfigLayer; readonly patch?: ShellSettingsPatch }> = [
+  const ordered: ReadonlyArray<{ readonly layer: ConfigLayer; readonly patch?: StudioSettingsPatch }> = [
     { layer: "user", patch: user },
     { layer: "project", patch: project },
     { layer: "local", patch: local },
@@ -122,8 +122,8 @@ export function mergeSettingsLayers(
   }
 
   return {
-    effective: effective as unknown as ShellSettings,
-    origins: origins as Readonly<Record<ShellSettingKey, SettingsLayerOrigin>>,
+    effective: effective as unknown as StudioSettings,
+    origins: origins as Readonly<Record<StudioSettingKey, SettingsLayerOrigin>>,
     layers: {
       user,
       ...(project !== undefined ? { project } : {}),

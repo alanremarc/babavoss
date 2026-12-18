@@ -3,7 +3,7 @@
 import { useContext } from "react"
 import { cn, Content } from "babavoss/ui"
 import { flaggedOf, paths, scopeOf, sequenceOf, UNSCOPED, type Framing, type SkillDetailView } from "../../core/index.ts"
-import { useShell } from "../context.tsx"
+import { useStudio } from "../context.tsx"
 import { CameFromContext, Clamp, Column, firstSentence, Gate, Head, Kicker, Label, plural, Rows, Run, STRUCK, ZoomRow } from "./parts.tsx"
 import { hurtNote } from "./workspace.tsx"
 
@@ -14,7 +14,7 @@ function countIn(skill: SkillDetailView, id: string): number {
 }
 
 function Standing({ skill, framing, colliding }: { readonly skill: SkillDetailView; readonly framing: Framing; readonly colliding: boolean }) {
-  const { navigate } = useShell()
+  const { navigate } = useStudio()
   const to = paths.framing(skill.slug, framing.id)
   const last = useContext(CameFromContext).has(to)
   const count = countIn(skill, framing.id)
