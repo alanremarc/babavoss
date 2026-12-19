@@ -17,8 +17,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/alanremarc/babavoss/backend/internal/contracts"
 	"github.com/alanremarc/babavoss/backend/internal/adapters/stores"
+	"github.com/alanremarc/babavoss/backend/internal/contracts"
 )
 
 func intPtr(v int) *int {
@@ -147,8 +147,9 @@ func TestParseCliArgsAllCommands(t *testing.T) {
 		if err != nil || openSkill.Kind != CommandOpen || openSkill.Skill != "board" || !openSkill.Flags.Headless {
 			t.Fatalf("unexpected open skill: %#v, err=%v", openSkill, err)
 		}
-		if _, err := ParseCliArgs([]string{"open", "board", "--id", "p-custom"}); err == nil || !strings.Contains(err.Error(), "--id was removed") {
-			t.Fatalf("expected --id removal error, got %v", err)
+		openCustom, err := ParseCliArgs([]string{"open", "board", "--id", "p-custom"})
+		if err != nil || openCustom.Kind != CommandOpen || openCustom.Skill != "board" || openCustom.Flags.ID != "p-custom" {
+			t.Fatalf("unexpected open with --id: %#v, err=%v", openCustom, err)
 		}
 		snapCmd, err := ParseCliArgs([]string{"snapshot", "review", "Before", "cleanup"})
 		if err != nil || snapCmd.Kind != CommandSnapshot || snapCmd.PageID != "review" || snapCmd.Label != "Before cleanup" {
@@ -190,6 +191,18 @@ func TestParseCliArgsAllCommands(t *testing.T) {
 		cmd, err = ParseCliArgs([]string{"diagnose"})
 		if err != nil || cmd.Kind != CommandDiagnose || cmd.PageID != "" {
 			t.Fatalf("unexpected diagnose all: %#v, err=%v", cmd, err)
+		}
+		cmd, err = ParseCliArgs([]string{"journal"})
+		if err != nil || cmd.Kind != CommandJournal || cmd.PageID != "" || cmd.Text != "" {
+			t.Fatalf("unexpected journal read-all: %#v, err=%v", cmd, err)
+		}
+		cmd, err = ParseCliArgs([]string{"notes", "journal"})
+		if err != nil || cmd.Kind != CommandJournal || cmd.PageID != "notes" || cmd.Text != "" {
+			t.Fatalf("unexpected journal read: %#v, err=%v", cmd, err)
+		}
+		cmd, err = ParseCliArgs([]string{"p-a1", "journal", "add refused me", "twice", "--json"})
+		if err != nil || cmd.Kind != CommandJournal || cmd.PageID != "p-a1" || cmd.Text != "add refused me twice" || !cmd.Flags.JSON {
+			t.Fatalf("unexpected journal write: %#v, err=%v", cmd, err)
 		}
 		if _, err := ParseCliArgs([]string{"pack", "notes"}); err == nil {
 			t.Fatalf("expected pack to return clear rejection error")
@@ -1169,5 +1182,86 @@ func TestVersionAndHelpOutput(t *testing.T) {
 	})
 	if code != 0 || !strings.Contains(stdout.String(), "baba open [skill]") || strings.Contains(stdout.String(), "baba pack") {
 		t.Fatalf("unexpected --help output: code=%d out=%q", code, stdout.String())
+	}
+}
+
+func TestJournalCommandAndInviteLine(t *testing.T) {
+	var env *testDaemonEnv
+	var posted contracts.ApiJournalWriteRequest
+	var readQuery string
+
+	env = setupMockDaemon(t, func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case r.Method == http.MethodGet && r.URL.Path == "/__api/ping":
+			writeJSONResp(w, http.StatusOK, map[string]any{"ok": true, "bootId": "test", "version": DefaultVersion})
+		case r.Method == http.MethodGet && r.URL.Path == "/__api/status":
+			writeJSONResp(w, http.StatusOK, sampleStatus(env.port, contracts.HostRunModeEphemeral, false))
+		case r.Method == http.MethodPost && r.URL.Path == "/__api/journal":
+			_ = json.NewDecoder(r.Body).Decode(&posted)
+			if posted.Target == "ghost" {
+				writeJSONResp(w, http.StatusBadRequest, map[string]any{"error": map[string]any{"code": "E_INVALID_REQUEST", "message": "\"ghost\" is not an open or saved pageId, nor a skill"}})
+				return
+			}
+			writeJSONResp(w, http.StatusOK, contracts.ApiJournalWriteResponse{
+				OK:   true,
+				File: "/work/.baba/journal.local.json",
+				Entry: contracts.JournalEntry{
+					TS: "2026-12-19T12:00:00.000Z", Skill: "notes", PageID: "p-a1", Text: posted.Text,
+					After: &contracts.JournalAnchor{Kind: contracts.AuditKindAct, Target: "add", Outcome: "422"},
+				},
+			})
+		case r.Method == http.MethodGet && r.URL.Path == "/__api/journal":
+			readQuery = r.URL.RawQuery
+			writeJSONResp(w, http.StatusOK, contracts.ApiJournalResponse{
+				File: "/work/.baba/journal.local.json",
+				Entries: []contracts.JournalEntry{
+					{TS: "x", Skill: "notes", PageID: "p-a1", Gen: 2, Text: "add refused me twice", Stale: true},
+				},
+			})
+		case r.Method == http.MethodPost && r.URL.Path == "/__api/act":
+			writeJSONResp(w, http.StatusUnprocessableEntity, map[string]any{
+				"ok": false, "status": 422, "pageId": "p-a1", "skill": "notes", "gen": 0,
+				"reason": "bad input", "notices": []any{}, "journalInvite": true,
+			})
+		default:
+			http.NotFound(w, r)
+		}
+	})
+
+	// Write: the text travels verbatim, and the reply names the anchor and the file.
+	code, out, errOut := env.runCLI("p-a1", "journal", "add refused me twice")
+	if code != 0 || errOut != "" {
+		t.Fatalf("journal write failed: code=%d stderr=%q", code, errOut)
+	}
+	if posted.Target != "p-a1" || posted.Text != "add refused me twice" || posted.ProjectDir == "" {
+		t.Fatalf("unexpected journal request: %+v", posted)
+	}
+	if strings.TrimSpace(out) != "journaled for notes (after act add 422) -> /work/.baba/journal.local.json" {
+		t.Fatalf("unexpected journal write output: %q", out)
+	}
+
+	code, _, errOut = env.runCLI("ghost", "journal", "anything")
+	if code != 1 || !strings.Contains(errOut, "nor a skill") {
+		t.Fatalf("unknown target must fail loudly: code=%d stderr=%q", code, errOut)
+	}
+
+	// Read: narrowed to the target, stale entries labelled.
+	code, out, _ = env.runCLI("p-a1", "journal")
+	if code != 0 || !strings.Contains(readQuery, "target=p-a1") ||
+		!strings.Contains(out, "journal: /work/.baba/journal.local.json") ||
+		!strings.Contains(out, "x  notes (p-a1, gen 2)  [before the last rebuild]\n  add refused me twice") {
+		t.Fatalf("unexpected journal read: code=%d query=%q out=%q", code, readQuery, out)
+	}
+	code, _, _ = env.runCLI("journal")
+	if code != 0 || strings.Contains(readQuery, "target=") {
+		t.Fatalf("bare journal must read the whole workspace: code=%d query=%q", code, readQuery)
+	}
+
+	// The invite appears under the refusal that completed the streak, addressed to the same page.
+	code, out, _ = env.runCLI("p-a1", "add", "--gen", "0")
+	if code != 2 ||
+		!strings.Contains(out, "422 Refused notes (p-a1) (gen 0): bad input\n") ||
+		!strings.Contains(out, `baba p-a1 journal "<what you expected, what happened>"`) {
+		t.Fatalf("expected the journal invite under the refusal, got code=%d out=%q", code, out)
 	}
 }

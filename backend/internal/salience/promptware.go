@@ -306,6 +306,10 @@ func GetPromptwareSkillDetail(projectDir, slug, extraHomeDir string, scope Promp
 	}
 	scanned := ScanPromptwareSkills(projectDir, extraHomeDir, scope)
 	analyzed, ok := scanned[slug]
+	if !ok && slug == "babavoss" && scope == ScopeProject {
+		homeScanned := ScanPromptwareSkills(projectDir, extraHomeDir, ScopeHome)
+		analyzed, ok = homeScanned[slug]
+	}
 	if !ok {
 		return nil
 	}

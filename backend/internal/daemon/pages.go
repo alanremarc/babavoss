@@ -3,6 +3,8 @@ package daemon
 
 import (
 	"context"
+	"crypto/rand"
+	"encoding/hex"
 	"fmt"
 	"math"
 	"net/url"
@@ -14,10 +16,10 @@ import (
 
 	"github.com/coder/websocket"
 
-	"github.com/alanremarc/babavoss/backend/internal/contracts"
-	"github.com/alanremarc/babavoss/backend/internal/core"
 	"github.com/alanremarc/babavoss/backend/internal/adapters/fspicker"
 	"github.com/alanremarc/babavoss/backend/internal/adapters/headless"
+	"github.com/alanremarc/babavoss/backend/internal/contracts"
+	"github.com/alanremarc/babavoss/backend/internal/core"
 )
 
 // DeletePageResponse is returned by DELETE /__api/pages/<pageId>.
@@ -36,6 +38,7 @@ type ListPermissionsOptions struct {
 // ReadAuditOptions configures filtering for ReadAudit.
 type ReadAuditOptions struct {
 	PageID      string
+	Skill       string
 	ProjectDir  string
 	ProjectSlug string
 	Scope       string
@@ -169,10 +172,12 @@ func (d *Daemon) handleWatchedDistChange(skillName string) {
 
 	active := d.pages.FindBySkill(skillName, false)
 	if len(active) == 0 {
+		d.reloadSettingsClients(skillName)
 		d.emitStudioEvent(contracts.StudioEventSkillsChanged, map[string]any{"skill": skillName})
 		return
 	}
 
+	d.reloadSettingsClients(skillName)
 	for _, page := range active {
 		if _, reloadErr := d.ReloadPage(ctx, contracts.ApiReloadPageRequest{PageID: page.PageID}); reloadErr != nil {
 			d.logf("live reload %s (%s) failed: %v", page.PageID, skillName, reloadErr)
@@ -239,7 +244,7 @@ func (d *Daemon) ensureLeaderLocked(ctx context.Context, slot *pageRuntimeSlot, 
 	}
 
 	saved, _ := d.hydrateGenFromDisk(ctx, slot)
-	launchToken := d.mintLaunchToken(slot.pageID, slot.skill, slot.getProjectDir(), true)
+	launchToken := d.mintLaunchToken(slot.pageID, slot.skill, slot.getProjectDir(), true, false)
 	port := d.Port()
 	pageURL := fmt.Sprintf("http://%s.%s.localhost:%d/", skill.Name, slot.pageID, port)
 	rpcURL := fmt.Sprintf(
@@ -360,7 +365,32 @@ func (d *Daemon) resolveSlotForExistingOrSaved(ctx context.Context, pageOrSkill,
 	return slot, skill, err
 }
 
-func (d *Daemon) resolvePageTarget(ctx context.Context, pageOrSkill, projectDir string, autoCreateSlot bool) (*pageRuntimeSlot, *contracts.DiscoveredSkill, string, error) {
+func (d *Daemon) generateUniquePageID(ctx context.Context, skill string) string {
+	base := strings.ToLower(strings.TrimSpace(skill))
+	if len(base) > 54 {
+		base = base[:54]
+	}
+	base = strings.TrimRight(base, "-")
+	if base == "" || !core.IsValidSlug(base) {
+		base = "p"
+	}
+
+	var buf [4]byte
+	for i := 0; i < 16; i++ {
+		_, _ = rand.Read(buf[:])
+		candidate := base + "-" + hex.EncodeToString(buf[:])
+		if d.getSlot(candidate) != nil {
+			continue
+		}
+		if saved, err := d.saves.Load(ctx, candidate); err == nil && saved != nil {
+			continue
+		}
+		return candidate
+	}
+	return fmt.Sprintf("%s-%d", base, time.Now().UnixNano())
+}
+
+func (d *Daemon) resolvePageTarget(ctx context.Context, pageOrSkill, projectDir string, _ bool) (*pageRuntimeSlot, *contracts.DiscoveredSkill, string, error) {
 	resolvedDir := absCleanPath(strings.TrimSpace(projectDir))
 	if resolvedDir == "" {
 		resolvedDir = d.defaultProjectDir
@@ -401,46 +431,52 @@ func (d *Daemon) resolvePageTarget(ctx context.Context, pageOrSkill, projectDir 
 		return slot, skill, saved.PageID, nil
 	}
 
-	// Fallback: treat pageOrSkill as a skill slug inside resolvedDir and map to its singleton pageId.
-	skill, err := d.resolveSkillForRuntime(ctx, resolvedDir, pageOrSkill)
-	if err != nil {
-		return nil, nil, "", err
-	}
-	if skill == nil {
-		return nil, nil, "", fmt.Errorf(`Page or skill "%s" not found (run "baba pages" or "baba skills")`, pageOrSkill)
-	}
-
-	singletonID := core.SingletonPageID(resolvedDir, skill.Name)
-	if existing := d.getSlot(singletonID); existing != nil {
-		existing.setSkillSource(skill.Source)
-		return existing, skill, singletonID, nil
-	}
-
-	saved, err := d.saves.Load(ctx, singletonID)
-	if err != nil {
-		return nil, skill, singletonID, err
-	}
-	if saved != nil {
-		projDir := saved.ProjectDir
-		if projDir == "" {
-			projDir = resolvedDir
+	// Never silently fall back to a bare skill name; surface available tabs so agents address pages explicitly.
+	if skill, err := d.resolveSkillForRuntime(ctx, resolvedDir, pageOrSkill); err == nil && skill != nil {
+		tabs := make(map[string]string)
+		for _, p := range d.pages.FindBySkill(skill.Name, true) {
+			if resolvedDir != "" && p.ProjectDir != "" && absCleanPath(p.ProjectDir) != resolvedDir {
+				continue
+			}
+			title := ""
+			if s := d.getSlot(p.PageID); s != nil {
+				title = s.getTitle()
+			}
+			tabs[p.PageID] = title
 		}
-		slot := d.getOrCreateSlot(singletonID, skill.Name, projDir)
-		slot.setSkillSource(skill.Source)
-		d.pages.SetGen(singletonID, saved.Gen)
-		slot.mu.Lock()
-		slot.loadedFromDisk = true
-		slot.mu.Unlock()
-		return slot, skill, singletonID, nil
+		if savedList, listErr := d.saves.List(ctx); listErr == nil {
+			for _, env := range savedList {
+				if env.Skill != skill.Name {
+					continue
+				}
+				if resolvedDir != "" && env.ProjectDir != "" && absCleanPath(env.ProjectDir) != resolvedDir {
+					continue
+				}
+				if _, ok := tabs[env.PageID]; !ok {
+					tabs[env.PageID] = env.Title
+				}
+			}
+		}
+		if len(tabs) > 0 {
+			ids := make([]string, 0, len(tabs))
+			for id := range tabs {
+				ids = append(ids, id)
+			}
+			sort.Strings(ids)
+			labels := make([]string, 0, len(ids))
+			for _, id := range ids {
+				if t := strings.TrimSpace(tabs[id]); t != "" {
+					labels = append(labels, fmt.Sprintf(`%s ("%s")`, id, t))
+				} else {
+					labels = append(labels, id)
+				}
+			}
+			return nil, skill, "", fmt.Errorf(`%q is a skill name, not a pageId. Available tabs: %s — pass an explicit pageId or run "baba open %s"`, pageOrSkill, strings.Join(labels, ", "), skill.Name)
+		}
+		return nil, skill, "", fmt.Errorf(`%q is a skill name, not a pageId. Run "baba open %s" to create a tab first`, pageOrSkill, skill.Name)
 	}
 
-	if !autoCreateSlot {
-		return nil, skill, singletonID, nil
-	}
-
-	slot := d.getOrCreateSlot(singletonID, skill.Name, resolvedDir)
-	slot.setSkillSource(skill.Source)
-	return slot, skill, singletonID, nil
+	return nil, nil, "", fmt.Errorf(`Page %q not found (run "baba pages" or "baba open <skill>")`, pageOrSkill)
 }
 
 func (d *Daemon) resolvePageSlot(ctx context.Context, pageOrSkill, projectDir string) (*pageRuntimeSlot, *contracts.DiscoveredSkill, error) {
@@ -488,7 +524,7 @@ func (d *Daemon) acquireSlotForTeardown(ctx context.Context, slot *pageRuntimeSl
 
 // --- Public Page & Control Operations ---
 
-// OpenPage registers or resumes the singleton (workspace, skill) page and optionally boots it headless.
+// OpenPage creates a new multi-instance skill page tab, or resumes an existing one when an explicit PageID is provided.
 func (d *Daemon) OpenPage(ctx context.Context, req contracts.ApiOpenPageRequest) (contracts.ApiOpenPageResponse, error) {
 	if ctx == nil {
 		ctx = context.Background()
@@ -507,13 +543,36 @@ func (d *Daemon) OpenPage(ctx context.Context, req contracts.ApiOpenPageRequest)
 		return contracts.ApiOpenPageResponse{}, fmt.Errorf(`Skill "%s" not found in %s`, req.Skill, projectDir)
 	}
 
-	pageID := core.SingletonPageID(projectDir, skill.Name)
+	requestedID := strings.TrimSpace(req.PageID)
+	var pageID string
+	var saved *contracts.SaveEnvelope
+	resumed := false
 
-	saved, err := d.saves.Load(ctx, pageID)
-	if err != nil {
-		return contracts.ApiOpenPageResponse{}, err
+	if requestedID != "" {
+		if !core.IsValidSlug(requestedID) {
+			return contracts.ApiOpenPageResponse{}, fmt.Errorf(`Invalid pageId %q: expected lowercase alphanumeric slug with hyphens`, requestedID)
+		}
+		pageID = requestedID
+		if existing := d.getSlot(pageID); existing != nil {
+			if existing.skill != skill.Name {
+				return contracts.ApiOpenPageResponse{}, fmt.Errorf(`pageId %q belongs to skill %q, not %q`, pageID, existing.skill, skill.Name)
+			}
+			resumed = true
+		}
+		saved, err = d.saves.Load(ctx, pageID)
+		if err != nil {
+			return contracts.ApiOpenPageResponse{}, err
+		}
+		if saved != nil {
+			if saved.Skill != skill.Name {
+				return contracts.ApiOpenPageResponse{}, fmt.Errorf(`pageId %q belongs to skill %q, not %q`, pageID, saved.Skill, skill.Name)
+			}
+			resumed = true
+		}
+	} else {
+		pageID = d.generateUniquePageID(ctx, skill.Name)
 	}
-	resumed := saved != nil || d.getSlot(pageID) != nil
+
 	slot := d.getOrCreateSlot(pageID, skill.Name, projectDir)
 	slot.setSkillSource(skill.Source)
 
@@ -869,7 +928,7 @@ func (d *Daemon) restartOrReloadSlotLocked(ctx context.Context, slot *pageRuntim
 	return nil
 }
 
-// ListSnapshots lists snapshots for a singleton skill page (even if currently idle/unopened).
+// ListSnapshots lists snapshots for an explicit pageId (active or saved).
 func (d *Daemon) ListSnapshots(ctx context.Context, pageOrSkill, projectDir string) (contracts.ApiListSnapshotsResponse, error) {
 	if ctx == nil {
 		ctx = context.Background()
@@ -964,12 +1023,12 @@ func (d *Daemon) RestoreSnapshot(ctx context.Context, pageOrSkill, snapshotID st
 	if ctx == nil {
 		ctx = context.Background()
 	}
-	slot, skill, targetID, err := d.resolvePageTarget(ctx, pageOrSkill, req.ProjectDir, true)
+	slot, skill, targetID, err := d.resolvePageTarget(ctx, pageOrSkill, req.ProjectDir, false)
 	if err != nil {
 		return contracts.ApiRestoreSnapshotResponse{}, err
 	}
-	if skill == nil {
-		return contracts.ApiRestoreSnapshotResponse{}, fmt.Errorf(`Skill for "%s" not found`, pageOrSkill)
+	if slot == nil || skill == nil {
+		return contracts.ApiRestoreSnapshotResponse{}, fmt.Errorf(`Page "%s" not found`, pageOrSkill)
 	}
 
 	snapFile, err := d.snapshots.Load(ctx, targetID, snapshotID)
@@ -1160,7 +1219,7 @@ func (d *Daemon) ResetPage(ctx context.Context, pageOrSkill string, req contract
 	}, nil
 }
 
-// DeleteSnapshot deletes a single snapshot belonging to a singleton skill page.
+// DeleteSnapshot deletes a single snapshot belonging to an explicit pageId.
 func (d *Daemon) DeleteSnapshot(ctx context.Context, pageOrSkill, snapshotID, projectDir string) (contracts.ApiDeleteSnapshotResponse, error) {
 	if ctx == nil {
 		ctx = context.Background()
@@ -1325,15 +1384,16 @@ func (d *Daemon) PerformAct(ctx context.Context, req contracts.ApiActRequest) (c
 
 		viewCopy := latestView
 		return contracts.ApiActResponse{
-			OK:          false,
-			Status:      409,
-			PageID:      slot.pageID,
-			Skill:       slot.skill,
-			ExpectedGen: genCheck.ExpectedGen,
-			CurrentGen:  genCheck.CurrentGen,
-			Diff:        diff,
-			ViewSnap:    &viewCopy,
-			Notices:     notices,
+			OK:            false,
+			Status:        409,
+			PageID:        slot.pageID,
+			Skill:         slot.skill,
+			ExpectedGen:   genCheck.ExpectedGen,
+			CurrentGen:    genCheck.CurrentGen,
+			Diff:          diff,
+			ViewSnap:      &viewCopy,
+			Notices:       notices,
+			JournalInvite: d.observeAgentAct(ctx, slot, req.Handle, 409),
 		}, nil
 	}
 
@@ -1366,13 +1426,14 @@ func (d *Daemon) PerformAct(ctx context.Context, req contracts.ApiActRequest) (c
 		})
 
 		return contracts.ApiActResponse{
-			OK:      false,
-			Status:  422,
-			PageID:  slot.pageID,
-			Skill:   slot.skill,
-			Gen:     currentGen,
-			Reason:  result.Reason,
-			Notices: notices,
+			OK:            false,
+			Status:        422,
+			PageID:        slot.pageID,
+			Skill:         slot.skill,
+			Gen:           currentGen,
+			Reason:        result.Reason,
+			Notices:       notices,
+			JournalInvite: d.observeAgentAct(ctx, slot, req.Handle, 422),
 		}, nil
 	}
 
@@ -1429,6 +1490,7 @@ func (d *Daemon) PerformAct(ctx context.Context, req contracts.ApiActRequest) (c
 		Quiet:     result.Quiet,
 		LatencyMs: math.Round(float64(time.Since(start).Milliseconds())),
 	})
+	d.observeAgentAct(ctx, slot, req.Handle, 200)
 
 	d.pushViewToFollowers(slot, genAfter, updatedView, "")
 
@@ -1655,6 +1717,7 @@ func (d *Daemon) ListSkills(ctx context.Context, projectDir, scope string) (cont
 			Source:         skill.Source,
 			Mode:           skill.Mode,
 			HasUI:          skill.UIPath != "",
+			HasSettings:    skill.Manifest.Settings && skill.UIPath != "",
 			BundleSha256:   skill.BundleSha256,
 			Capabilities:   caps,
 			GrantStatus:    grantStatus,
@@ -2080,6 +2143,9 @@ func (d *Daemon) ReadAudit(ctx context.Context, opts ReadAuditOptions) (contract
 
 	events := make([]contracts.AuditEvent, 0, len(rawEvents))
 	for _, ev := range rawEvents {
+		if opts.Skill != "" && ev.Skill != opts.Skill {
+			continue
+		}
 		if scope == "user" {
 			if ev.Scope != "user" {
 				continue
@@ -2118,11 +2184,19 @@ func (d *Daemon) ReadAudit(ctx context.Context, opts ReadAuditOptions) (contract
 		Thresholds:  thresholdsToPatch(auditSettings.Effective.Thresholds),
 	})
 
+	// The journal rides along with its skill's audit: telemetry says what went wrong, the journal says why.
+	journal, err := d.readJournalEntries(ctx, auditProjectDir, opts.Skill, opts.PageID)
+	if err != nil {
+		return contracts.ApiAuditResponse{}, err
+	}
+
 	return contracts.ApiAuditResponse{
 		PageID:      opts.PageID,
+		Skill:       opts.Skill,
 		Scope:       scope,
 		ProjectSlug: opts.ProjectSlug,
 		Events:      events,
+		Journal:     journal,
 		Report:      report,
 		Settings:    &auditSettings,
 	}, nil
@@ -2213,6 +2287,198 @@ func (d *Daemon) pushAppearanceToSlots(settings contracts.StudioSettings, onlyPr
 			})
 		}
 	}
+
+	d.settingsClientsMu.Lock()
+	scList := make([]*settingsSocketClient, 0, len(d.settingsClients))
+	for _, sc := range d.settingsClients {
+		if target != "" && absCleanPath(sc.projectDir) != target {
+			continue
+		}
+		scList = append(scList, sc)
+	}
+	d.settingsClientsMu.Unlock()
+
+	for _, sc := range scList {
+		sc.send(contracts.RpcDaemonToClient{
+			Type:     "appearance_push",
+			Settings: &settingsCopy,
+		})
+	}
+}
+
+func (d *Daemon) reloadSettingsClients(skill string) {
+	d.settingsClientsMu.Lock()
+	targets := make([]*settingsSocketClient, 0)
+	for _, sc := range d.settingsClients {
+		if sc.skill == skill {
+			targets = append(targets, sc)
+		}
+	}
+	d.settingsClientsMu.Unlock()
+
+	for _, sc := range targets {
+		sc.send(contracts.RpcDaemonToClient{Type: "reload"})
+	}
+}
+
+// GetLayeredSkillSettings merges per-skill settings in user -> project -> local order with provenance.
+func (d *Daemon) GetLayeredSkillSettings(ctx context.Context, skill, projectDir string) (contracts.LayeredSkillSettingsSnapshot, error) {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	if !core.IsValidSlug(skill) {
+		return contracts.LayeredSkillSettingsSnapshot{}, fmt.Errorf("invalid skill name %q", skill)
+	}
+	files := d.settings.LayerFiles(projectDir)
+	user, err := d.settings.LoadSkillLayer(ctx, skill, contracts.LayerUser, "")
+	if err != nil {
+		return contracts.LayeredSkillSettingsSnapshot{}, err
+	}
+	inputs := core.SkillSettingsLayerInputs{User: user}
+	if projectDir != "" {
+		if proj, pErr := d.settings.LoadSkillLayer(ctx, skill, contracts.LayerProject, projectDir); pErr == nil && proj != nil {
+			inputs.Project = proj
+		}
+		if loc, lErr := d.settings.LoadSkillLayer(ctx, skill, contracts.LayerLocal, projectDir); lErr == nil && loc != nil {
+			inputs.Local = loc
+		}
+	}
+	return core.MergeSkillSettingsLayers(skill, inputs, files), nil
+}
+
+func (d *Daemon) pushSkillSettings(ctx context.Context, skill, onlyProjectDir string) {
+	target := ""
+	if onlyProjectDir != "" {
+		target = absCleanPath(onlyProjectDir)
+	}
+
+	d.slotsMu.RLock()
+	slots := make([]*pageRuntimeSlot, 0, len(d.slots))
+	for _, s := range d.slots {
+		if s.skill == skill {
+			slots = append(slots, s)
+		}
+	}
+	d.slotsMu.RUnlock()
+
+	cache := make(map[string]contracts.LayeredSkillSettingsSnapshot)
+	resolveFor := func(dir string) (contracts.LayeredSkillSettingsSnapshot, bool) {
+		key := ""
+		if dir != "" {
+			key = absCleanPath(dir)
+		}
+		if snap, ok := cache[key]; ok {
+			return snap, true
+		}
+		snap, err := d.GetLayeredSkillSettings(ctx, skill, key)
+		if err != nil {
+			return contracts.LayeredSkillSettingsSnapshot{}, false
+		}
+		cache[key] = snap
+		return snap, true
+	}
+
+	for _, slot := range slots {
+		slotDir := slot.getProjectDir()
+		normDir := ""
+		if slotDir != "" {
+			normDir = absCleanPath(slotDir)
+		}
+		if target != "" && normDir != target {
+			continue
+		}
+		snap, ok := resolveFor(normDir)
+		if !ok {
+			continue
+		}
+		slot.mu.Lock()
+		clients := make([]*connectedClient, 0, len(slot.clients))
+		for _, c := range slot.clients {
+			if c.role == contracts.ClientRoleBrowser {
+				clients = append(clients, c)
+			}
+		}
+		slot.mu.Unlock()
+		snapCopy := snap
+		for _, c := range clients {
+			c.send(contracts.RpcDaemonToClient{
+				Type:          "skill_settings_push",
+				SkillSettings: &snapCopy,
+			})
+		}
+	}
+
+	d.settingsClientsMu.Lock()
+	scList := make([]*settingsSocketClient, 0, len(d.settingsClients))
+	for _, sc := range d.settingsClients {
+		if sc.skill == skill {
+			scList = append(scList, sc)
+		}
+	}
+	d.settingsClientsMu.Unlock()
+
+	for _, sc := range scList {
+		normDir := ""
+		if sc.projectDir != "" {
+			normDir = absCleanPath(sc.projectDir)
+		}
+		if target != "" && normDir != target {
+			continue
+		}
+		snap, ok := resolveFor(normDir)
+		if !ok {
+			continue
+		}
+		snapCopy := snap
+		sc.send(contracts.RpcDaemonToClient{
+			Type:          "skill_settings_push",
+			SkillSettings: &snapCopy,
+		})
+	}
+}
+
+// UpdateSkillSettings persists per-skill settings changes in the requested layer and pushes live updates to connected tabs/settings frames.
+func (d *Daemon) UpdateSkillSettings(ctx context.Context, skill string, req contracts.ApiSkillSettingsPatchRequest) (contracts.LayeredSkillSettingsSnapshot, error) {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	if !core.IsValidSlug(skill) {
+		return contracts.LayeredSkillSettingsSnapshot{}, fmt.Errorf("invalid skill name %q", skill)
+	}
+	resolvedDir := d.resolveProjectDirFromParams(ctx, req.Project, req.ProjectDir)
+	layer := req.Layer
+	if layer == "" {
+		if resolvedDir != "" {
+			layer = contracts.LayerLocal
+		} else {
+			layer = contracts.LayerUser
+		}
+	}
+	if layer != contracts.LayerUser && resolvedDir == "" {
+		return contracts.LayeredSkillSettingsSnapshot{}, fmt.Errorf(`Project is required to update "%s" settings`, layer)
+	}
+
+	if req.Reset {
+		if _, err := d.settings.ResetSkillLayer(ctx, skill, layer, req.Keys, resolvedDir); err != nil {
+			return contracts.LayeredSkillSettingsSnapshot{}, err
+		}
+	} else if len(req.Values) > 0 {
+		if _, err := d.settings.PatchSkillLayer(ctx, skill, layer, req.Values, resolvedDir); err != nil {
+			return contracts.LayeredSkillSettingsSnapshot{}, err
+		}
+	}
+
+	next, err := d.GetLayeredSkillSettings(ctx, skill, resolvedDir)
+	if err != nil {
+		return contracts.LayeredSkillSettingsSnapshot{}, err
+	}
+	if layer == contracts.LayerUser {
+		d.pushSkillSettings(ctx, skill, "")
+	} else {
+		d.pushSkillSettings(ctx, skill, resolvedDir)
+	}
+	d.emitStudioEvent(contracts.StudioEventSettingsChanged, map[string]any{"skill": skill})
+	return next, nil
 }
 
 func applyPatchInMemory(base contracts.StudioSettings, patch contracts.StudioSettingsPatch) contracts.StudioSettings {
@@ -2316,12 +2582,21 @@ func (d *Daemon) UpdateSettings(ctx context.Context, req SettingsUpdateRequest) 
 	}
 
 	if layer == contracts.LayerUser {
+		seenDirs := make(map[string]struct{})
 		d.slotsMu.RLock()
-		seenDirs := make(map[string]struct{}, len(d.slots))
 		for _, s := range d.slots {
 			seenDirs[absCleanPath(s.getProjectDir())] = struct{}{}
 		}
 		d.slotsMu.RUnlock()
+		d.settingsClientsMu.Lock()
+		for _, sc := range d.settingsClients {
+			if sc.projectDir == "" {
+				seenDirs[""] = struct{}{}
+			} else {
+				seenDirs[absCleanPath(sc.projectDir)] = struct{}{}
+			}
+		}
+		d.settingsClientsMu.Unlock()
 		for dir := range seenDirs {
 			if effectiveForDir, dirErr := d.GetSettings(ctx, dir); dirErr == nil {
 				d.pushAppearanceToSlots(effectiveForDir, dir)

@@ -238,3 +238,26 @@ func TestEmptyWorkspaceJSONParity(t *testing.T) {
 		t.Fatalf("expected skills: [], got %T (%v)", obj["skills"], obj["skills"])
 	}
 }
+
+func TestBabavossDetailGlobalFallback(t *testing.T) {
+	tmpHome := t.TempDir()
+	t.Setenv("HOME", tmpHome)
+	emptyProject := t.TempDir()
+	extraHomeDir := filepath.Join(t.TempDir(), "global-skills")
+
+	writeSkillFixture(t,
+		filepath.Join(extraHomeDir, "babavoss"),
+		"---\nname: babavoss\n---\n# Baba VOSS\n\n> Shell skill stance.\n",
+		nil,
+		false,
+	)
+
+	got := GetPromptwareSkillDetail(emptyProject, "babavoss", extraHomeDir, ScopeProject)
+	if got == nil || got.Slug != "babavoss" {
+		t.Fatalf("expected global babavoss fallback, got %+v", got)
+	}
+
+	if missing := GetPromptwareSkillDetail(emptyProject, "nonexistent", extraHomeDir, ScopeProject); missing != nil {
+		t.Fatalf("expected nil for missing non-babavoss skill, got %+v", missing)
+	}
+}

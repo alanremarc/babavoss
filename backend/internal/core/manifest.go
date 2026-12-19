@@ -241,6 +241,16 @@ func ValidateManifest(raw any) ManifestValidationResult {
 		}
 	}
 
+	var settingsVal bool
+	if settingsRaw, hasSettings := obj["settings"]; hasSettings {
+		b, ok := settingsRaw.(bool)
+		if !ok {
+			errors = append(errors, "settings must be a boolean when provided")
+		} else {
+			settingsVal = b
+		}
+	}
+
 	var iconVal string
 	if iconRaw, hasIcon := obj["icon"]; hasIcon {
 		s, ok := iconRaw.(string)
@@ -281,6 +291,7 @@ func ValidateManifest(raw any) ManifestValidationResult {
 		Icon:          iconVal,
 		Entry:         entry,
 		UI:            uiVal,
+		Settings:      settingsVal,
 		Dist:          dist,
 		CoopCoep:      coopCoepVal,
 		Capabilities:  capabilities,

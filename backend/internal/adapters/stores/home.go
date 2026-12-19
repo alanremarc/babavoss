@@ -23,6 +23,7 @@ type SurfaceHomePaths struct {
 	SnapshotsDir      string
 	AuditDir          string
 	AuditSettingsFile string
+	JournalFile       string
 	GlobalSkillsDir   string
 	GlobalSkillDirs   []string
 	IsDefaultHome     bool
@@ -76,6 +77,7 @@ func ResolveSurfaceHome(override string) SurfaceHomePaths {
 		SnapshotsDir:      filepath.Join(root, "snapshots"),
 		AuditDir:          filepath.Join(root, "audit"),
 		AuditSettingsFile: filepath.Join(root, "audit.json"),
+		JournalFile:       filepath.Join(root, "journal.json"),
 		GlobalSkillsDir:   globalSkillsDir,
 		GlobalSkillDirs:   globalSkillDirs,
 		IsDefaultHome:     isDefault,

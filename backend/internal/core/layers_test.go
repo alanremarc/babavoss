@@ -200,3 +200,51 @@ func TestMergeAuditSettingsLayers(t *testing.T) {
 		t.Fatalf("expected default origin for refusalLoopCount, got %q", merged.Origins.Thresholds["refusalLoopCount"])
 	}
 }
+
+func TestMergeSkillSettingsLayers(t *testing.T) {
+	user := map[string]any{
+		"defaultBase": "main",
+		"expandTrace": false,
+		"tags":        []string{"a"},
+		"dropped":     nil,
+	}
+	project := map[string]any{
+		"defaultBase":       "develop",
+		"readerLineNumbers": false,
+	}
+	local := map[string]any{
+		"expandTrace": true,
+	}
+
+	merged := MergeSkillSettingsLayers(
+		"explorer",
+		SkillSettingsLayerInputs{User: user, Project: project, Local: local},
+		contracts.LayerFiles{
+			User:    "/home/u/.surface/settings.json",
+			Project: "/repo/.baba/settings.json",
+			Local:   "/repo/.baba/settings.local.json",
+		},
+	)
+
+	if merged.Skill != "explorer" {
+		t.Fatalf("unexpected skill %q", merged.Skill)
+	}
+	if merged.Effective["defaultBase"] != "develop" || merged.Origins["defaultBase"] != contracts.OriginProject {
+		t.Fatalf("unexpected defaultBase=%v origin=%q", merged.Effective["defaultBase"], merged.Origins["defaultBase"])
+	}
+	if merged.Effective["expandTrace"] != true || merged.Origins["expandTrace"] != contracts.OriginLocal {
+		t.Fatalf("unexpected expandTrace=%v origin=%q", merged.Effective["expandTrace"], merged.Origins["expandTrace"])
+	}
+	if merged.Effective["readerLineNumbers"] != false || merged.Origins["readerLineNumbers"] != contracts.OriginProject {
+		t.Fatalf("unexpected readerLineNumbers=%v origin=%q", merged.Effective["readerLineNumbers"], merged.Origins["readerLineNumbers"])
+	}
+	if _, exists := merged.Effective["dropped"]; exists {
+		t.Fatalf("expected nil value to be omitted from effective map")
+	}
+
+	// Mutating inputs after merge must not affect the snapshot.
+	user["tags"].([]string)[0] = "mutated"
+	if got := merged.Effective["tags"].([]any)[0]; got != "a" {
+		t.Fatalf("expected cloned slice value 'a', got %v", got)
+	}
+}

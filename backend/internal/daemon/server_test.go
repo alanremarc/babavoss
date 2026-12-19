@@ -21,7 +21,6 @@ import (
 	"github.com/coder/websocket"
 
 	"github.com/alanremarc/babavoss/backend/internal/contracts"
-	"github.com/alanremarc/babavoss/backend/internal/core"
 	"github.com/alanremarc/babavoss/backend/internal/adapters/headless"
 	"github.com/alanremarc/babavoss/backend/internal/adapters/stores"
 )
@@ -394,9 +393,8 @@ description: Sandbox probe promptware.
 		t.Fatalf("unexpected ping payload: %+v", pingBody)
 	}
 
-	// 5. Open headless page -> deterministic singleton pageId -> isolated QJS sandbox.
+	// 5. Open headless page -> generated multi-instance pageId -> isolated QJS sandbox.
 	ctx := context.Background()
-	wantID := core.SingletonPageID(project, "probe")
 	opened, err := d.OpenPage(ctx, contracts.ApiOpenPageRequest{
 		Skill:      "probe",
 		Headless:   true,
@@ -405,8 +403,8 @@ description: Sandbox probe promptware.
 	if err != nil {
 		t.Fatalf("OpenPage: %v", err)
 	}
-	if opened.PageID != wantID || opened.Runtime != contracts.PageRuntimeHeadless {
-		t.Fatalf("unexpected OpenPage result: %+v (want pageId=%q)", opened, wantID)
+	if !strings.HasPrefix(opened.PageID, "probe-") || opened.Runtime != contracts.PageRuntimeHeadless {
+		t.Fatalf("unexpected OpenPage result: %+v", opened)
 	}
 	if d.GetPageRuntime(opened.PageID) != contracts.PageRuntimeHeadless {
 		t.Fatalf("expected GetPageRuntime=headless, got %s", d.GetPageRuntime(opened.PageID))
@@ -1008,7 +1006,7 @@ func TestMultiProjectIsolationAndPageDelete(t *testing.T) {
 		Headless:   true,
 		ProjectDir: projA,
 	})
-	if err != nil || opened.PageID != core.SingletonPageID(projA, "alpha") {
+	if err != nil || !strings.HasPrefix(opened.PageID, "alpha-") {
 		t.Fatalf("OpenPage: %+v err=%v", opened, err)
 	}
 	if _, err := d.PerformAct(ctx, contracts.ApiActRequest{PageID: opened.PageID, Handle: "noop", Gen: 0}); err != nil {
@@ -1229,9 +1227,8 @@ window.__surface = {
 		"headless":   true,
 		"projectDir": project,
 	}))
-	wantVaultID := core.SingletonPageID(project, "vault")
-	if openResp.PageID != wantVaultID || openResp.Runtime != contracts.PageRuntimeHeadless {
-		t.Fatalf("unexpected /__api/open: %+v (want %q)", openResp, wantVaultID)
+	if !strings.HasPrefix(openResp.PageID, "vault-") || openResp.Runtime != contracts.PageRuntimeHeadless {
+		t.Fatalf("unexpected /__api/open: %+v", openResp)
 	}
 
 	batchResp := decodeBodyJSON[contracts.ApiBatchResponse](t, doReq(t, http.MethodPost, d.BaseURL()+"/__api/batch", "", auth, map[string]any{
@@ -1550,7 +1547,7 @@ func TestServeStudioEmbedsWorkspaceSnapshotFromCookie(t *testing.T) {
 	}
 }
 
-func TestSingletonConvergenceSnapshotsAndReset(t *testing.T) {
+func TestMultiInstancePagesSnapshotsAndReset(t *testing.T) {
 	home := t.TempDir()
 	project := t.TempDir()
 
@@ -1558,7 +1555,7 @@ func TestSingletonConvergenceSnapshotsAndReset(t *testing.T) {
 		"schemaVersion": 1,
 		"name":          "tally",
 		"version":       "0.1.0",
-		"description":   "Singleton tally test",
+		"description":   "Multi-instance tally test",
 		"entry":         "./surface.ts",
 		"dist":          "./dist",
 	}, `let n = 0;
@@ -1581,80 +1578,94 @@ window.__surface = {
 	})
 
 	ctx := context.Background()
-	wantID := core.SingletonPageID(project, "tally")
 
-	// Open twice (even with ignored legacy PageID) -> always converges to singleton ID
+	// Open twice without explicit ID -> creates two distinct tabs
 	open1, err := d.OpenPage(ctx, contracts.ApiOpenPageRequest{Skill: "tally", Headless: true, ProjectDir: project})
-	if err != nil || open1.PageID != wantID {
-		t.Fatalf("open1 = (%+v, %v), want pageId=%q", open1, err, wantID)
+	if err != nil || !strings.HasPrefix(open1.PageID, "tally-") || open1.Resumed {
+		t.Fatalf("open1 = (%+v, %v), want fresh tally-* pageId", open1, err)
 	}
-	open2, err := d.OpenPage(ctx, contracts.ApiOpenPageRequest{Skill: "tally", PageID: "ignored-id", Headless: true, ProjectDir: project})
-	if err != nil || open2.PageID != wantID || !open2.Resumed {
-		t.Fatalf("open2 = (%+v, %v), want resumed singleton %q", open2, err, wantID)
+	open2, err := d.OpenPage(ctx, contracts.ApiOpenPageRequest{Skill: "tally", Headless: true, ProjectDir: project})
+	if err != nil || !strings.HasPrefix(open2.PageID, "tally-") || open2.PageID == open1.PageID || open2.Resumed {
+		t.Fatalf("open2 = (%+v, %v), want second distinct tally-* pageId", open2, err)
 	}
 
-	// Bare skill-name addressing works for view, act, and batch
-	v1, err := d.PerformView(ctx, contracts.ApiViewRequest{PageID: "tally", Route: "/", ProjectDir: project})
-	if err != nil || v1.PageID != wantID || v1.Result.View.Facts["n"] != float64(0) {
-		t.Fatalf("bare view failed: (%+v, %v)", v1, err)
+	// Explicit PageID resumes existing tab
+	resumed, err := d.OpenPage(ctx, contracts.ApiOpenPageRequest{Skill: "tally", PageID: open1.PageID, Headless: true, ProjectDir: project})
+	if err != nil || resumed.PageID != open1.PageID || !resumed.Resumed {
+		t.Fatalf("expected resumed open1, got (%+v, %v)", resumed, err)
+	}
+
+	// Bare skill name must be rejected with available tabs listed
+	if _, err := d.PerformView(ctx, contracts.ApiViewRequest{PageID: "tally", Route: "/", ProjectDir: project}); err == nil || !strings.Contains(err.Error(), "skill name") || !strings.Contains(err.Error(), open1.PageID) || !strings.Contains(err.Error(), open2.PageID) {
+		t.Fatalf("expected bare skill rejection listing both tabs, got %v", err)
+	}
+
+	// Mutate tab 1 independently; tab 2 remains at n=0
+	v1, err := d.PerformView(ctx, contracts.ApiViewRequest{PageID: open1.PageID, Route: "/", ProjectDir: project})
+	if err != nil || v1.PageID != open1.PageID || v1.Result.View.Facts["n"] != float64(0) {
+		t.Fatalf("tab1 view failed: (%+v, %v)", v1, err)
 	}
 	batchRes := d.PerformBatch(ctx, contracts.ApiBatchRequest{
 		ProjectDir: project,
 		Steps: []contracts.ApiBatchStep{
-			{Kind: "act", PageID: "tally", Handle: "inc"},
-			{Kind: "act", PageID: "tally", Handle: "inc"},
+			{Kind: "act", PageID: open1.PageID, Handle: "inc"},
+			{Kind: "act", PageID: open1.PageID, Handle: "inc"},
 		},
 	})
 	if !batchRes.OK || len(batchRes.Results) != 2 || *batchRes.Results[1].Gen != 2 {
-		t.Fatalf("bare skill batch failed: %+v", batchRes)
+		t.Fatalf("tab1 batch failed: %+v", batchRes)
 	}
 
-	// Manual snapshot
-	snapRes, err := d.SaveSnapshot(ctx, "tally", contracts.ApiSaveSnapshotRequest{Label: "Two", ProjectDir: project})
+	// Manual snapshot on tab 1
+	snapRes, err := d.SaveSnapshot(ctx, open1.PageID, contracts.ApiSaveSnapshotRequest{Label: "Two", ProjectDir: project})
 	if err != nil || !snapRes.OK || snapRes.Snapshot.Label != "Two" {
 		t.Fatalf("SaveSnapshot failed: (%+v, %v)", snapRes, err)
 	}
 
-	// Advance state to n=3, gen=3 then reset -> auto-snapshots n=3, advances gen=4, resets n=0
-	if _, err := d.PerformAct(ctx, contracts.ApiActRequest{PageID: "tally", Handle: "inc", Gen: 2, ProjectDir: project}); err != nil {
+	// Advance tab 1 to n=3, gen=3 then reset -> auto-snapshots n=3, advances gen=4, resets n=0; tab 2 stays untouched
+	if _, err := d.PerformAct(ctx, contracts.ApiActRequest{PageID: open1.PageID, Handle: "inc", Gen: 2, ProjectDir: project}); err != nil {
 		t.Fatalf("PerformAct inc to 3: %v", err)
 	}
-	resetRes, err := d.ResetPage(ctx, "tally", contracts.ApiResetPageRequest{ProjectDir: project})
+	resetRes, err := d.ResetPage(ctx, open1.PageID, contracts.ApiResetPageRequest{ProjectDir: project})
 	if err != nil || !resetRes.OK || resetRes.Gen != 4 || resetRes.AutoSnapshot == nil {
 		t.Fatalf("ResetPage failed: (%+v, %v)", resetRes, err)
 	}
 
 	// Stale gen=3 after reset must yield 409 Conflict
-	staleAfterReset, err := d.PerformAct(ctx, contracts.ApiActRequest{PageID: "tally", Handle: "inc", Gen: 3, ProjectDir: project})
+	staleAfterReset, err := d.PerformAct(ctx, contracts.ApiActRequest{PageID: open1.PageID, Handle: "inc", Gen: 3, ProjectDir: project})
 	if err != nil || staleAfterReset.Status != 409 || staleAfterReset.CurrentGen != 4 {
 		t.Fatalf("expected 409 with currentGen=4 after reset, got (%+v, %v)", staleAfterReset, err)
 	}
 
-	vClean, err := d.PerformView(ctx, contracts.ApiViewRequest{PageID: "tally", Route: "/", Full: true, ProjectDir: project})
+	vClean, err := d.PerformView(ctx, contracts.ApiViewRequest{PageID: open1.PageID, Route: "/", Full: true, ProjectDir: project})
 	if err != nil || vClean.Result.View.Facts["n"] != float64(0) {
 		t.Fatalf("expected n=0 after reset, got (%+v, %v)", vClean, err)
 	}
+	vTab2, err := d.PerformView(ctx, contracts.ApiViewRequest{PageID: open2.PageID, Route: "/", Full: true, ProjectDir: project})
+	if err != nil || vTab2.Result.View.Facts["n"] != float64(0) || vTab2.Result.Gen != 0 {
+		t.Fatalf("expected tab2 untouched at gen=0,n=0, got (%+v, %v)", vTab2, err)
+	}
 
-	// Restore manual snapshot ("Two") -> gen advances to 5, n=2
-	restoreRes, err := d.RestoreSnapshot(ctx, "tally", snapRes.Snapshot.ID, contracts.ApiRestoreSnapshotRequest{ProjectDir: project})
+	// Restore manual snapshot ("Two") on tab 1 -> gen advances to 5, n=2
+	restoreRes, err := d.RestoreSnapshot(ctx, open1.PageID, snapRes.Snapshot.ID, contracts.ApiRestoreSnapshotRequest{ProjectDir: project})
 	if err != nil || !restoreRes.OK || restoreRes.Gen != 5 {
 		t.Fatalf("RestoreSnapshot failed: (%+v, %v)", restoreRes, err)
 	}
-	vRestored, err := d.PerformView(ctx, contracts.ApiViewRequest{PageID: "tally", Route: "/", Full: true, ProjectDir: project})
+	vRestored, err := d.PerformView(ctx, contracts.ApiViewRequest{PageID: open1.PageID, Route: "/", Full: true, ProjectDir: project})
 	if err != nil || vRestored.Result.View.Facts["n"] != float64(2) {
 		t.Fatalf("expected n=2 after restore, got (%+v, %v)", vRestored, err)
 	}
 
 	// Verify handleStateFlush is suppressed while slot.reloading == true
-	slot := d.getSlot(wantID)
+	slot := d.getSlot(open1.PageID)
 	slot.mu.Lock()
 	slot.reloading = true
 	slot.mu.Unlock()
-	d.handleStateFlush(wsSocketData{PageID: wantID, Skill: "tally", ProjectDir: project}, json.RawMessage(`{"n":999}`))
+	d.handleStateFlush(wsSocketData{PageID: open1.PageID, Skill: "tally", ProjectDir: project}, json.RawMessage(`{"n":999}`))
 	slot.mu.Lock()
 	slot.reloading = false
 	slot.mu.Unlock()
-	savedNow, err := d.saves.Load(ctx, wantID)
+	savedNow, err := d.saves.Load(ctx, open1.PageID)
 	if err != nil || savedNow == nil {
 		t.Fatalf("expected save envelope present, got (%+v, %v)", savedNow, err)
 	}
@@ -1663,12 +1674,203 @@ window.__surface = {
 	}
 
 	// List & Delete snapshot
-	listed, err := d.ListSnapshots(ctx, "tally", project)
+	listed, err := d.ListSnapshots(ctx, open1.PageID, project)
 	if err != nil || len(listed.Snapshots) < 2 {
 		t.Fatalf("expected >=2 snapshots, got (%+v, %v)", listed, err)
 	}
-	delRes, err := d.DeleteSnapshot(ctx, "tally", snapRes.Snapshot.ID, project)
+	delRes, err := d.DeleteSnapshot(ctx, open1.PageID, snapRes.Snapshot.ID, project)
 	if err != nil || !delRes.Removed {
 		t.Fatalf("DeleteSnapshot failed: (%+v, %v)", delRes, err)
+	}
+}
+
+func TestSkillAuditFilterAndSettingsViewWS(t *testing.T) {
+	home := t.TempDir()
+	project := t.TempDir()
+
+	alphaDir := makePackedSkill(t, project, "alpha", map[string]any{
+		"schemaVersion": 1,
+		"name":          "alpha",
+		"version":       "0.1.0",
+		"description":   "Alpha skill with settings",
+		"entry":         "./surface.ts",
+		"ui":            "./ui/index.tsx",
+		"settings":      true,
+		"dist":          "./dist",
+	}, `window.__surface = { view: (r) => ({ route: r, title: "Alpha", facts: {}, handles: [] }), act: () => ({ ok: true }), dump: () => ({}), load: () => {} };`)
+	writeFile(t, filepath.Join(alphaDir, "ui", "index.tsx"), []byte("// stub ui\n"))
+
+	makePackedSkill(t, project, "beta", map[string]any{
+		"schemaVersion": 1,
+		"name":          "beta",
+		"version":       "0.1.0",
+		"description":   "Beta skill without settings",
+		"entry":         "./surface.ts",
+		"dist":          "./dist",
+	}, `window.__surface = { view: (r) => ({ route: r, title: "Beta", facts: {}, handles: [] }), act: () => ({ ok: true }), dump: () => ({}), load: () => {} };`)
+
+	d, info := startTestDaemon(t, Options{
+		Home:              home,
+		Port:              intPtr(0),
+		DefaultProjectDir: project,
+		WatchSkills:       boolPtr(false),
+	})
+
+	ctx := context.Background()
+	auth := map[string]string{"Authorization": "Bearer " + info.Token}
+
+	proj, err := d.AddProject(ctx, contracts.ApiAddProjectRequest{Path: project, Name: "facets"})
+	if err != nil {
+		t.Fatalf("AddProject: %v", err)
+	}
+
+	// Verify hasSettings flag in /__api/skills
+	skillsResp := decodeBodyJSON[contracts.ApiSkillsResponse](t, doReq(t, http.MethodGet, d.BaseURL()+"/__api/skills?scope=project&project="+url.QueryEscape(proj.Slug), "", auth, nil))
+	var alphaHasSettings, betaHasSettings bool
+	for _, s := range skillsResp.Skills {
+		if s.Name == "alpha" {
+			alphaHasSettings = s.HasSettings
+		}
+		if s.Name == "beta" {
+			betaHasSettings = s.HasSettings
+		}
+	}
+	if !alphaHasSettings || betaHasSettings {
+		t.Fatalf("expected alpha.hasSettings=true and beta.hasSettings=false, got alpha=%v beta=%v", alphaHasSettings, betaHasSettings)
+	}
+
+	// Verify /__api/audit?skill=alpha filters out beta events
+	if err := d.appendAudit(ctx, contracts.AuditEvent{
+		TS: nowISO(), PageID: "alpha-1111", Skill: "alpha", Actor: contracts.AuditActorAgent,
+		ProjectDir: project, Scope: "project", Kind: contracts.AuditKindView, Route: "/", Gen: 0,
+	}); err != nil {
+		t.Fatalf("appendAudit alpha: %v", err)
+	}
+	if err := d.appendAudit(ctx, contracts.AuditEvent{
+		TS: nowISO(), PageID: "beta-2222", Skill: "beta", Actor: contracts.AuditActorAgent,
+		ProjectDir: project, Scope: "project", Kind: contracts.AuditKindView, Route: "/", Gen: 0,
+	}); err != nil {
+		t.Fatalf("appendAudit beta: %v", err)
+	}
+	auditResp := decodeBodyJSON[contracts.ApiAuditResponse](t, doReq(t, http.MethodGet, d.BaseURL()+"/__api/audit?scope=project&project="+url.QueryEscape(proj.Slug)+"&skill=alpha", "", auth, nil))
+	if auditResp.Skill != "alpha" || len(auditResp.Events) != 1 || auditResp.Events[0].Skill != "alpha" {
+		t.Fatalf("expected 1 alpha event in filtered audit, got %+v", auditResp)
+	}
+
+	// REST GET/PATCH/reset on /__api/skills/alpha/settings
+	patched := decodeBodyJSON[contracts.LayeredSkillSettingsSnapshot](t, doReq(t, http.MethodPatch, d.BaseURL()+"/__api/skills/alpha/settings", "", auth, map[string]any{
+		"layer":   "user",
+		"project": proj.Slug,
+		"values":  map[string]any{"defaultBase": "main", "expandTrace": false},
+	}))
+	if patched.Effective["defaultBase"] != "main" || patched.Origins["defaultBase"] != contracts.OriginUser {
+		t.Fatalf("unexpected user skill settings snapshot: %+v", patched)
+	}
+
+	// Serve settings iframe — must NOT create a page slot or save file
+	settingsHost := fmt.Sprintf("alpha.baba-settings.localhost:%d", info.Port)
+	settingsHTMLResp := doReq(t, http.MethodGet, d.BaseURL()+"/?__view=settings&__project="+url.QueryEscape(proj.Slug), settingsHost, nil, nil)
+	settingsToken := settingsHTMLResp.Header.Get("X-Surface-Launch-Token")
+	settingsHTML := readBodyString(t, settingsHTMLResp)
+	if settingsHTMLResp.StatusCode != http.StatusOK || settingsToken == "" {
+		t.Fatalf("settings HTML failed: status=%d token=%q", settingsHTMLResp.StatusCode, settingsToken)
+	}
+	if !strings.Contains(settingsHTML, `"view":"settings"`) {
+		t.Fatalf("expected bootstrap view=settings in HTML")
+	}
+	if d.getSlot("baba-settings") != nil {
+		t.Fatalf("settings view must not register a page slot")
+	}
+	if saved, _ := d.saves.Load(ctx, "baba-settings"); saved != nil {
+		t.Fatalf("settings view must not create a save file")
+	}
+
+	// Open a regular browser WS client on alpha tab and a settings WS client
+	tabHost := fmt.Sprintf("alpha.alpha-tab1.localhost:%d", info.Port)
+	tabHTMLResp := doReq(t, http.MethodGet, d.BaseURL()+"/", tabHost, nil, nil)
+	tabToken := tabHTMLResp.Header.Get("X-Surface-Launch-Token")
+	_ = tabHTMLResp.Body.Close()
+
+	wsCtx, wsCancel := context.WithCancel(context.Background())
+	defer wsCancel()
+
+	tabConn, _, err := websocket.Dial(wsCtx, fmt.Sprintf("ws://127.0.0.1:%d/__surface/rpc?token=%s&skill=alpha&pageId=alpha-tab1", info.Port, url.QueryEscape(tabToken)), nil)
+	if err != nil {
+		t.Fatalf("tab ws dial: %v", err)
+	}
+	defer tabConn.Close(websocket.StatusNormalClosure, "done")
+	if err := tabConn.Write(wsCtx, websocket.MessageText, []byte(`{"type":"hello","role":"browser"}`)); err != nil {
+		t.Fatalf("tab ws hello: %v", err)
+	}
+
+	settingsConn, _, err := websocket.Dial(wsCtx, fmt.Sprintf("ws://127.0.0.1:%d/__surface/rpc?token=%s&skill=alpha&pageId=baba-settings", info.Port, url.QueryEscape(settingsToken)), nil)
+	if err != nil {
+		t.Fatalf("settings ws dial: %v", err)
+	}
+	defer settingsConn.Close(websocket.StatusNormalClosure, "done")
+
+	type ssMsg struct {
+		Type          string                                  `json:"type"`
+		SkillSettings *contracts.LayeredSkillSettingsSnapshot `json:"skillSettings,omitempty"`
+	}
+	var mu sync.Mutex
+	var tabMsgs []ssMsg
+	go func() {
+		for {
+			_, raw, readErr := tabConn.Read(wsCtx)
+			if readErr != nil {
+				return
+			}
+			var m ssMsg
+			if json.Unmarshal(raw, &m) == nil {
+				mu.Lock()
+				tabMsgs = append(tabMsgs, m)
+				mu.Unlock()
+			}
+		}
+	}()
+
+	// Patch local layer over settings WS -> propagates skill_settings_push to open browser tab
+	if err := settingsConn.Write(wsCtx, websocket.MessageText, []byte(`{"type":"skill_settings_patch","id":"ss-1","layer":"local","values":{"expandTrace":true}}`)); err != nil {
+		t.Fatalf("settings ws patch: %v", err)
+	}
+	var reply ssMsg
+	for i := 0; i < 4; i++ {
+		_, replyRaw, readErr := settingsConn.Read(wsCtx)
+		if readErr != nil {
+			t.Fatalf("settings ws read reply: %v", readErr)
+		}
+		var m ssMsg
+		if err := json.Unmarshal(replyRaw, &m); err != nil {
+			t.Fatalf("unmarshal settings ws reply: %v", err)
+		}
+		if m.Type == "skill_settings_result" {
+			reply = m
+			break
+		}
+	}
+	if reply.Type != "skill_settings_result" || reply.SkillSettings == nil || reply.SkillSettings.Effective["expandTrace"] != true {
+		t.Fatalf("unexpected settings ws reply: %+v", reply)
+	}
+
+	pollUntil(t, 3*time.Second, 15*time.Millisecond, "skill_settings_push expandTrace=true", func() bool {
+		mu.Lock()
+		defer mu.Unlock()
+		for _, m := range tabMsgs {
+			if m.Type == "skill_settings_push" && m.SkillSettings != nil && m.SkillSettings.Effective["expandTrace"] == true {
+				return true
+			}
+		}
+		return false
+	})
+
+	// Reset local layer via REST -> effective reverts to user value (false)
+	afterReset := decodeBodyJSON[contracts.LayeredSkillSettingsSnapshot](t, doReq(t, http.MethodPatch, d.BaseURL()+"/__api/skills/alpha/settings", "", auth, map[string]any{
+		"layer":   "local",
+		"project": proj.Slug,
+		"reset":   true,
+	}))
+	if afterReset.Effective["expandTrace"] != false || afterReset.Origins["expandTrace"] != contracts.OriginUser {
+		t.Fatalf("expected expandTrace reset to user false, got %+v", afterReset)
 	}
 }

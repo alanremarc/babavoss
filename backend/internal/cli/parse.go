@@ -17,13 +17,13 @@ import (
 type CommandKind string
 
 const (
-	CommandHelp     CommandKind = "help"
-	CommandVersion  CommandKind = "version"
-	CommandService  CommandKind = "service"
-	CommandDaemon   CommandKind = "daemon"
-	CommandSkills   CommandKind = "skills"
-	CommandPages    CommandKind = "pages"
-	CommandOpen     CommandKind = "open"
+	CommandHelp      CommandKind = "help"
+	CommandVersion   CommandKind = "version"
+	CommandService   CommandKind = "service"
+	CommandDaemon    CommandKind = "daemon"
+	CommandSkills    CommandKind = "skills"
+	CommandPages     CommandKind = "pages"
+	CommandOpen      CommandKind = "open"
 	CommandClose     CommandKind = "close"
 	CommandReload    CommandKind = "reload"
 	CommandSnapshot  CommandKind = "snapshot"
@@ -31,11 +31,12 @@ const (
 	CommandRestore   CommandKind = "restore"
 	CommandReset     CommandKind = "reset"
 	CommandPermit    CommandKind = "permit"
-	CommandRevoke   CommandKind = "revoke"
-	CommandDiagnose CommandKind = "diagnose"
-	CommandBatch    CommandKind = "batch"
-	CommandView     CommandKind = "view"
-	CommandAct      CommandKind = "act"
+	CommandRevoke    CommandKind = "revoke"
+	CommandDiagnose  CommandKind = "diagnose"
+	CommandJournal   CommandKind = "journal"
+	CommandBatch     CommandKind = "batch"
+	CommandView      CommandKind = "view"
+	CommandAct       CommandKind = "act"
 )
 
 // CommonCliFlags holds global and command-shared CLI flags.
@@ -60,6 +61,7 @@ type ParsedCliCommand struct {
 	PageID     string
 	SnapshotID string
 	Label      string
+	Text       string
 	Route      string
 	Handle     string
 	Payload    any
@@ -303,7 +305,11 @@ func ParseCliArgs(argv []string) (ParsedCliCommand, error) {
 		case "--foreground":
 			foreground = true
 		case "--id":
-			return ParsedCliCommand{}, errors.New("--id was removed: each skill has one singleton page per workspace; use snapshots instead")
+			if i+1 >= len(argv) || argv[i+1] == "" {
+				return ParsedCliCommand{}, errors.New("Missing value for --id")
+			}
+			flags.ID = argv[i+1]
+			i++
 		case "--gen":
 			if i+1 >= len(argv) || argv[i+1] == "" {
 				return ParsedCliCommand{}, errors.New("Missing value for --gen")
@@ -455,7 +461,7 @@ func ParseCliArgs(argv []string) (ParsedCliCommand, error) {
 
 	case "close":
 		if len(positional) < 2 || positional[1] == "" {
-			return ParsedCliCommand{}, errors.New("Usage: baba close <skill|pageId>")
+			return ParsedCliCommand{}, errors.New("Usage: baba close <pageId>")
 		}
 		return ParsedCliCommand{
 			Kind:   CommandClose,
@@ -465,7 +471,7 @@ func ParseCliArgs(argv []string) (ParsedCliCommand, error) {
 
 	case "reload":
 		if len(positional) < 2 || positional[1] == "" {
-			return ParsedCliCommand{}, errors.New("Usage: baba reload <skill|pageId>")
+			return ParsedCliCommand{}, errors.New("Usage: baba reload <pageId>")
 		}
 		return ParsedCliCommand{
 			Kind:   CommandReload,
@@ -475,7 +481,7 @@ func ParseCliArgs(argv []string) (ParsedCliCommand, error) {
 
 	case "snapshot":
 		if len(positional) < 2 || positional[1] == "" {
-			return ParsedCliCommand{}, errors.New("Usage: baba snapshot <skill|pageId> [label...]")
+			return ParsedCliCommand{}, errors.New("Usage: baba snapshot <pageId> [label...]")
 		}
 		label := ""
 		if len(positional) > 2 {
@@ -490,7 +496,7 @@ func ParseCliArgs(argv []string) (ParsedCliCommand, error) {
 
 	case "snapshots":
 		if len(positional) < 2 || positional[1] == "" {
-			return ParsedCliCommand{}, errors.New("Usage: baba snapshots <skill|pageId>")
+			return ParsedCliCommand{}, errors.New("Usage: baba snapshots <pageId>")
 		}
 		return ParsedCliCommand{
 			Kind:   CommandSnapshots,
@@ -500,7 +506,7 @@ func ParseCliArgs(argv []string) (ParsedCliCommand, error) {
 
 	case "restore":
 		if len(positional) < 3 || positional[1] == "" || positional[2] == "" {
-			return ParsedCliCommand{}, errors.New("Usage: baba restore <skill|pageId> <snapshotId>")
+			return ParsedCliCommand{}, errors.New("Usage: baba restore <pageId> <snapshotId>")
 		}
 		return ParsedCliCommand{
 			Kind:       CommandRestore,
@@ -511,7 +517,7 @@ func ParseCliArgs(argv []string) (ParsedCliCommand, error) {
 
 	case "reset":
 		if len(positional) < 2 || positional[1] == "" {
-			return ParsedCliCommand{}, errors.New("Usage: baba reset <skill|pageId>")
+			return ParsedCliCommand{}, errors.New("Usage: baba reset <pageId>")
 		}
 		return ParsedCliCommand{
 			Kind:   CommandReset,
@@ -550,6 +556,19 @@ func ParseCliArgs(argv []string) (ParsedCliCommand, error) {
 		return ParsedCliCommand{
 			Kind:   CommandDiagnose,
 			PageID: pageID,
+			Flags:  flags,
+		}, nil
+	}
+
+	// `baba journal` reads the workspace journal; `baba <pageId|skill> journal [text...]` reads or appends.
+	if head == "journal" && len(positional) == 1 {
+		return ParsedCliCommand{Kind: CommandJournal, Flags: flags}, nil
+	}
+	if len(positional) >= 2 && positional[1] == "journal" {
+		return ParsedCliCommand{
+			Kind:   CommandJournal,
+			PageID: head,
+			Text:   strings.Join(positional[2:], " "),
 			Flags:  flags,
 		}, nil
 	}

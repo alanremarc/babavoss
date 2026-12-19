@@ -779,6 +779,7 @@ func NewFileSettingsStore(paths SurfaceHomePaths) *FileSettingsStore {
 type layeredSettingsFile struct {
 	SchemaVersion int `json:"schemaVersion"`
 	contracts.StudioSettingsPatch
+	Skills map[string]map[string]any `json:"skills,omitempty"`
 }
 
 func (s *FileSettingsStore) fileForLayer(layer contracts.ConfigLayer, projectDir string) (string, error) {
@@ -967,58 +968,99 @@ func (s *FileSettingsStore) loadUnlocked() (contracts.StudioSettings, error) {
 	).Effective, nil
 }
 
-func (s *FileSettingsStore) loadLayerUnlocked(layer contracts.ConfigLayer, projectDir string) (contracts.StudioSettingsPatch, error) {
+func sanitizeSkillsMap(raw map[string]map[string]any) map[string]map[string]any {
+	if len(raw) == 0 {
+		return nil
+	}
+	out := make(map[string]map[string]any)
+	for skill, vals := range raw {
+		if !core.IsValidSlug(skill) {
+			continue
+		}
+		cloned := core.CloneSkillSettingsMap(vals)
+		if len(cloned) > 0 {
+			out[skill] = cloned
+		}
+	}
+	if len(out) == 0 {
+		return nil
+	}
+	return out
+}
+
+func (s *FileSettingsStore) loadRawLayerUnlocked(layer contracts.ConfigLayer, projectDir string) (layeredSettingsFile, error) {
 	if layer != contracts.LayerUser && strings.TrimSpace(projectDir) == "" {
-		return contracts.StudioSettingsPatch{}, nil
+		return layeredSettingsFile{SchemaVersion: 1}, nil
 	}
 	filePath, err := s.fileForLayer(layer, projectDir)
 	if err != nil {
-		return contracts.StudioSettingsPatch{}, err
+		return layeredSettingsFile{SchemaVersion: 1}, err
 	}
 	rawBytes, err := os.ReadFile(filePath)
 	if err != nil {
 		if errors.Is(err, os.ErrNotExist) {
-			return contracts.StudioSettingsPatch{}, nil
+			return layeredSettingsFile{SchemaVersion: 1}, nil
 		}
-		return contracts.StudioSettingsPatch{}, err
+		return layeredSettingsFile{SchemaVersion: 1}, err
 	}
-	var parsed contracts.StudioSettingsPatch
+	var parsed layeredSettingsFile
 	if err := json.Unmarshal(rawBytes, &parsed); err != nil {
-		return contracts.StudioSettingsPatch{}, err
+		return layeredSettingsFile{SchemaVersion: 1}, err
 	}
-	return core.SanitizeSettingsPatch(&parsed), nil
+	parsed.SchemaVersion = 1
+	parsed.StudioSettingsPatch = core.SanitizeSettingsPatch(&parsed.StudioSettingsPatch)
+	parsed.Skills = sanitizeSkillsMap(parsed.Skills)
+	return parsed, nil
 }
 
-func (s *FileSettingsStore) saveUnlocked(settings contracts.StudioSettings) error {
-	normalized := applySettingsPatch(contracts.DefaultStudioSettings, settingsToPatch(settings))
-	bytes, err := marshalIndentedLine(normalized)
+func (s *FileSettingsStore) saveRawLayerUnlocked(layer contracts.ConfigLayer, projectDir string, doc layeredSettingsFile) error {
+	filePath, err := s.fileForLayer(layer, projectDir)
 	if err != nil {
 		return err
 	}
-	return WriteFileAtomic(s.paths.SettingsFile, bytes)
+	doc.SchemaVersion = 1
+	doc.StudioSettingsPatch = core.SanitizeSettingsPatch(&doc.StudioSettingsPatch)
+	doc.Skills = sanitizeSkillsMap(doc.Skills)
+	if isSettingsPatchEmpty(doc.StudioSettingsPatch) && len(doc.Skills) == 0 {
+		if err := os.Remove(filePath); err != nil && !errors.Is(err, os.ErrNotExist) {
+			return err
+		}
+		return nil
+	}
+	bytes, err := marshalIndentedLine(doc)
+	if err != nil {
+		return err
+	}
+	return WriteFileAtomic(filePath, bytes)
+}
+
+func (s *FileSettingsStore) loadLayerUnlocked(layer contracts.ConfigLayer, projectDir string) (contracts.StudioSettingsPatch, error) {
+	raw, err := s.loadRawLayerUnlocked(layer, projectDir)
+	if err != nil {
+		return contracts.StudioSettingsPatch{}, err
+	}
+	return raw.StudioSettingsPatch, nil
+}
+
+func (s *FileSettingsStore) saveUnlocked(settings contracts.StudioSettings) error {
+	raw, err := s.loadRawLayerUnlocked(contracts.LayerUser, "")
+	if err != nil {
+		return err
+	}
+	raw.StudioSettingsPatch = settingsToPatch(applySettingsPatch(contracts.DefaultStudioSettings, settingsToPatch(settings)))
+	return s.saveRawLayerUnlocked(contracts.LayerUser, "", raw)
 }
 
 func (s *FileSettingsStore) patchLayerUnlocked(layer contracts.ConfigLayer, patch contracts.StudioSettingsPatch, projectDir string) (contracts.StudioSettingsPatch, error) {
-	filePath, err := s.fileForLayer(layer, projectDir)
+	raw, err := s.loadRawLayerUnlocked(layer, projectDir)
 	if err != nil {
 		return contracts.StudioSettingsPatch{}, err
 	}
-	current, err := s.loadLayerUnlocked(layer, projectDir)
-	if err != nil {
+	raw.StudioSettingsPatch = mergeSettingsPatches(raw.StudioSettingsPatch, patch)
+	if err := s.saveRawLayerUnlocked(layer, projectDir, raw); err != nil {
 		return contracts.StudioSettingsPatch{}, err
 	}
-	merged := mergeSettingsPatches(current, patch)
-	bytes, err := marshalIndentedLine(layeredSettingsFile{
-		SchemaVersion:       1,
-		StudioSettingsPatch: merged,
-	})
-	if err != nil {
-		return contracts.StudioSettingsPatch{}, err
-	}
-	if err := WriteFileAtomic(filePath, bytes); err != nil {
-		return contracts.StudioSettingsPatch{}, err
-	}
-	return merged, nil
+	return raw.StudioSettingsPatch, nil
 }
 
 func (s *FileSettingsStore) patchUnlocked(patch contracts.StudioSettingsPatch) (contracts.StudioSettings, error) {
@@ -1079,7 +1121,7 @@ func (s *FileSettingsStore) PatchLayer(ctx context.Context, layer contracts.Conf
 	return s.patchLayerUnlocked(layer, patch, projectDir)
 }
 
-// ResetLayer resets all or selected setting keys in the specified config layer.
+// ResetLayer resets all or selected setting keys in the specified config layer while preserving per-skill settings.
 func (s *FileSettingsStore) ResetLayer(ctx context.Context, layer contracts.ConfigLayer, keys []contracts.StudioSettingKey, projectDir string) (contracts.StudioSettingsPatch, error) {
 	if err := checkCtx(ctx); err != nil {
 		return contracts.StudioSettingsPatch{}, err
@@ -1087,21 +1129,19 @@ func (s *FileSettingsStore) ResetLayer(ctx context.Context, layer contracts.Conf
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	filePath, err := s.fileForLayer(layer, projectDir)
+	raw, err := s.loadRawLayerUnlocked(layer, projectDir)
 	if err != nil {
 		return contracts.StudioSettingsPatch{}, err
 	}
 	if len(keys) == 0 {
-		if err := os.Remove(filePath); err != nil && !errors.Is(err, os.ErrNotExist) {
+		raw.StudioSettingsPatch = contracts.StudioSettingsPatch{}
+		if err := s.saveRawLayerUnlocked(layer, projectDir, raw); err != nil {
 			return contracts.StudioSettingsPatch{}, err
 		}
 		return contracts.StudioSettingsPatch{}, nil
 	}
 
-	current, err := s.loadLayerUnlocked(layer, projectDir)
-	if err != nil {
-		return contracts.StudioSettingsPatch{}, err
-	}
+	current := raw.StudioSettingsPatch
 	for _, k := range keys {
 		switch k {
 		case contracts.SettingKeyMode:
@@ -1130,24 +1170,109 @@ func (s *FileSettingsStore) ResetLayer(ctx context.Context, layer contracts.Conf
 			current.WorkspaceIconColor = nil
 		}
 	}
-	clean := core.SanitizeSettingsPatch(&current)
-	if isSettingsPatchEmpty(clean) {
-		if err := os.Remove(filePath); err != nil && !errors.Is(err, os.ErrNotExist) {
-			return contracts.StudioSettingsPatch{}, err
-		}
-		return contracts.StudioSettingsPatch{}, nil
+	raw.StudioSettingsPatch = core.SanitizeSettingsPatch(&current)
+	if err := s.saveRawLayerUnlocked(layer, projectDir, raw); err != nil {
+		return contracts.StudioSettingsPatch{}, err
 	}
-	bytes, err := marshalIndentedLine(layeredSettingsFile{
-		SchemaVersion:       1,
-		StudioSettingsPatch: clean,
-	})
+	return raw.StudioSettingsPatch, nil
+}
+
+// LoadSkillLayer reads raw settings for one skill from the requested config layer.
+func (s *FileSettingsStore) LoadSkillLayer(ctx context.Context, skill string, layer contracts.ConfigLayer, projectDir string) (map[string]any, error) {
+	if err := checkCtx(ctx); err != nil {
+		return nil, err
+	}
+	if !core.IsValidSlug(skill) {
+		return nil, fmt.Errorf("invalid skill name %q", skill)
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	raw, err := s.loadRawLayerUnlocked(layer, projectDir)
 	if err != nil {
-		return contracts.StudioSettingsPatch{}, err
+		return nil, err
 	}
-	if err := WriteFileAtomic(filePath, bytes); err != nil {
-		return contracts.StudioSettingsPatch{}, err
+	existing := raw.Skills[skill]
+	if len(existing) == 0 {
+		return nil, nil
 	}
-	return clean, nil
+	return core.CloneSkillSettingsMap(existing), nil
+}
+
+// PatchSkillLayer merges key/value pairs into one skill's settings map in the requested layer (nil deletes a key).
+func (s *FileSettingsStore) PatchSkillLayer(ctx context.Context, skill string, layer contracts.ConfigLayer, values map[string]any, projectDir string) (map[string]any, error) {
+	if err := checkCtx(ctx); err != nil {
+		return nil, err
+	}
+	if !core.IsValidSlug(skill) {
+		return nil, fmt.Errorf("invalid skill name %q", skill)
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	raw, err := s.loadRawLayerUnlocked(layer, projectDir)
+	if err != nil {
+		return nil, err
+	}
+	if raw.Skills == nil {
+		raw.Skills = make(map[string]map[string]any)
+	}
+	next := core.CloneSkillSettingsMap(raw.Skills[skill])
+	for k, v := range values {
+		if k == "" {
+			continue
+		}
+		if v == nil {
+			delete(next, k)
+		} else {
+			next[k] = v
+		}
+	}
+	if len(next) == 0 {
+		delete(raw.Skills, skill)
+	} else {
+		raw.Skills[skill] = next
+	}
+	if err := s.saveRawLayerUnlocked(layer, projectDir, raw); err != nil {
+		return nil, err
+	}
+	if len(raw.Skills[skill]) == 0 {
+		return nil, nil
+	}
+	return core.CloneSkillSettingsMap(raw.Skills[skill]), nil
+}
+
+// ResetSkillLayer removes all or selected setting keys for one skill in the requested layer.
+func (s *FileSettingsStore) ResetSkillLayer(ctx context.Context, skill string, layer contracts.ConfigLayer, keys []string, projectDir string) (map[string]any, error) {
+	if err := checkCtx(ctx); err != nil {
+		return nil, err
+	}
+	if !core.IsValidSlug(skill) {
+		return nil, fmt.Errorf("invalid skill name %q", skill)
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	raw, err := s.loadRawLayerUnlocked(layer, projectDir)
+	if err != nil {
+		return nil, err
+	}
+	if len(keys) == 0 {
+		delete(raw.Skills, skill)
+	} else if cur, ok := raw.Skills[skill]; ok {
+		for _, k := range keys {
+			delete(cur, k)
+		}
+		if len(cur) == 0 {
+			delete(raw.Skills, skill)
+		} else {
+			raw.Skills[skill] = cur
+		}
+	}
+	if err := s.saveRawLayerUnlocked(layer, projectDir, raw); err != nil {
+		return nil, err
+	}
+	if len(raw.Skills[skill]) == 0 {
+		return nil, nil
+	}
+	return core.CloneSkillSettingsMap(raw.Skills[skill]), nil
 }
 
 // --- FileAuditSettingsStore ---

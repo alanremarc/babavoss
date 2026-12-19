@@ -73,6 +73,7 @@ func TestValidateManifestJSON(t *testing.T) {
 		"description": "Kanban board",
 		"entry": "./surface.ts",
 		"ui": "./ui/app.tsx",
+		"settings": true,
 		"dist": "./dist",
 		"capabilities": {
 			"host.fs.read": { "paths": ["$WORKSPACE/**"] }
@@ -84,6 +85,21 @@ func TestValidateManifestJSON(t *testing.T) {
 	}
 	if res.Manifest.UI != "./ui/app.tsx" {
 		t.Fatalf("expected ui './ui/app.tsx', got %q", res.Manifest.UI)
+	}
+	if !res.Manifest.Settings {
+		t.Fatalf("expected settings=true")
+	}
+	badSettings := ValidateManifestJSON([]byte(`{
+		"schemaVersion": 1,
+		"name": "board",
+		"version": "1.0.0",
+		"description": "Kanban board",
+		"entry": "./surface.ts",
+		"settings": "yes",
+		"dist": "./dist"
+	}`))
+	if badSettings.OK {
+		t.Fatalf("expected non-boolean settings field to fail validation")
 	}
 	if !res.Manifest.Capabilities.Has(contracts.CapFsRead) {
 		t.Fatalf("expected host.fs.read capability")

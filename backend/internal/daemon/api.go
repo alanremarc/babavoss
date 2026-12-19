@@ -12,8 +12,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/alanremarc/babavoss/backend/internal/contracts"
 	"github.com/alanremarc/babavoss/backend/internal/adapters/fspicker"
+	"github.com/alanremarc/babavoss/backend/internal/contracts"
 	"github.com/alanremarc/babavoss/backend/internal/salience"
 )
 
@@ -646,8 +646,35 @@ func (d *Daemon) handleAPI(w http.ResponseWriter, r *http.Request) {
 			Service:  removed.Service,
 		})
 
+	case r.Method == http.MethodGet && strings.HasPrefix(path, "/__api/skills/") && strings.HasSuffix(path, "/settings"):
+		skillName := strings.TrimSuffix(strings.TrimPrefix(path, "/__api/skills/"), "/settings")
+		projectSlug := r.URL.Query().Get("project")
+		projectDirParam := r.URL.Query().Get("projectDir")
+		resolvedDir := d.resolveProjectDirFromParams(ctx, projectSlug, projectDirParam)
+		res, err := d.GetLayeredSkillSettings(ctx, skillName, resolvedDir)
+		if err != nil {
+			d.writeInternalError(w, r, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, res)
+
+	case r.Method == http.MethodPatch && strings.HasPrefix(path, "/__api/skills/") && strings.HasSuffix(path, "/settings"):
+		skillName := strings.TrimSuffix(strings.TrimPrefix(path, "/__api/skills/"), "/settings")
+		var body contracts.ApiSkillSettingsPatchRequest
+		if err := decodeJSONBody(r, &body); err != nil {
+			d.writeInternalError(w, r, err)
+			return
+		}
+		res, err := d.UpdateSkillSettings(ctx, skillName, body)
+		if err != nil {
+			d.writeInternalError(w, r, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, res)
+
 	case r.Method == http.MethodGet && path == "/__api/audit":
 		pageID := r.URL.Query().Get("pageId")
+		skill := r.URL.Query().Get("skill")
 		projectSlug := r.URL.Query().Get("project")
 		projectDirParam := r.URL.Query().Get("projectDir")
 		rawScope := r.URL.Query().Get("scope")
@@ -658,6 +685,7 @@ func (d *Daemon) handleAPI(w http.ResponseWriter, r *http.Request) {
 		resolvedDir := d.resolveProjectDirFromParams(ctx, projectSlug, projectDirParam)
 		res, err := d.ReadAudit(ctx, ReadAuditOptions{
 			PageID:      pageID,
+			Skill:       skill,
 			ProjectDir:  resolvedDir,
 			ProjectSlug: projectSlug,
 			Scope:       scope,
@@ -677,6 +705,32 @@ func (d *Daemon) handleAPI(w http.ResponseWriter, r *http.Request) {
 		res, err := d.UpdateAuditSettings(ctx, body)
 		if err != nil {
 			d.writeInternalError(w, r, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, res)
+
+	case r.Method == http.MethodPost && path == "/__api/journal":
+		var body struct {
+			contracts.ApiJournalWriteRequest
+			Project string `json:"project,omitempty"`
+		}
+		if err := decodeJSONBody(r, &body); err != nil {
+			d.writeInternalError(w, r, err)
+			return
+		}
+		body.ProjectDir = d.resolveProjectDirFromParams(ctx, body.Project, body.ProjectDir)
+		res, err := d.WriteJournal(ctx, body.ApiJournalWriteRequest)
+		if err != nil {
+			writeJSON(w, http.StatusBadRequest, apiErrorBody(contracts.E_INVALID_REQUEST, err.Error()))
+			return
+		}
+		writeJSON(w, http.StatusOK, res)
+
+	case r.Method == http.MethodGet && path == "/__api/journal":
+		q := r.URL.Query()
+		res, err := d.ReadJournal(ctx, q.Get("target"), d.resolveProjectDirFromParams(ctx, q.Get("project"), q.Get("projectDir")))
+		if err != nil {
+			writeJSON(w, http.StatusBadRequest, apiErrorBody(contracts.E_INVALID_REQUEST, err.Error()))
 			return
 		}
 		writeJSON(w, http.StatusOK, res)

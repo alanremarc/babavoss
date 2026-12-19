@@ -19,10 +19,10 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/alanremarc/babavoss/backend/internal/contracts"
-	"github.com/alanremarc/babavoss/backend/internal/core"
 	"github.com/alanremarc/babavoss/backend/internal/adapters/service"
 	"github.com/alanremarc/babavoss/backend/internal/adapters/stores"
+	"github.com/alanremarc/babavoss/backend/internal/contracts"
+	"github.com/alanremarc/babavoss/backend/internal/core"
 )
 
 // DefaultVersion is the fallback CLI version when Deps.Version is empty.
@@ -289,26 +289,28 @@ func startDaemonBackground(
 }
 
 func printHelp(w io.Writer) {
-	fmt.Fprintln(w, `baba — Baba Studio Singleton Skill Runtime CLI
+	fmt.Fprintln(w, `baba — Baba Studio Multi-Tab Skill Runtime CLI
 
 Usage:
-  baba open [skill] [--headless]                     Open Baba Studio on this project, or open/resume a skill's singleton page
+  baba open [skill] [--id <pageId>] [--headless]     Open Baba Studio, or create/resume a skill tab
   baba service [status|install|remove]               Inspect, install, or remove the OS auto-boot host daemon
   baba daemon start|stop|status|restart [--port N]   Manage the running host server/daemon (add --foreground)
   baba skills                                        List discovered skills
-  baba pages [--all]                                 List live pages (add --all for saved closed pages)
-  baba close <skill|pageId>                          Checkpoint and sleep a page
-  baba reload <skill|pageId>                         Checkpoint and live-reload a page
-  baba snapshot <skill|pageId> [label...]            Save a manual snapshot of the skill page
-  baba snapshots <skill|pageId>                      List saved snapshots for the skill page
-  baba restore <skill|pageId> <snapshotId>           Restore a snapshot (auto-snapshots current state first)
-  baba reset <skill|pageId>                          Reset to clean state (auto-snapshots current state first)
-  baba <skill|pageId> [route] [--full]               Read page view (net diff by default)
-  baba <skill|pageId> [route] <handle> [k=v] --gen N Execute a mutating action with CAS
-  baba <skill|pageId> act <handle> [k=v] --gen N     Explicit action form
+  baba pages [--all]                                 List live tabs (add --all for saved closed tabs)
+  baba close <pageId>                                Checkpoint and close a tab
+  baba reload <pageId>                               Checkpoint and live-reload a tab
+  baba snapshot <pageId> [label...]                  Save a manual snapshot of a tab
+  baba snapshots <pageId>                            List saved snapshots for a tab
+  baba restore <pageId> <snapshotId>                 Restore a snapshot (auto-snapshots current state first)
+  baba reset <pageId>                                Reset a tab to clean state (auto-snapshots first)
+  baba <pageId> [route] [--full]                     Read tab view (net diff by default)
+  baba <pageId> [route] <handle> [k=v] --gen N       Execute a mutating action with CAS
+  baba <pageId> act <handle> [k=v] --gen N           Explicit action form
   baba -e "<expr>" -e "<expr>" [--gen N]             Atomic multi-step batch
   baba permit <skill> | revoke <skill>               Approve or revoke hash-pinned capabilities
   baba diagnose [pageId]                             Run audit self-diagnostics
+  baba <pageId|skill> journal "<what went wrong>"    Tell the skill's author why you struggled
+  baba [pageId|skill] journal                        Read the workspace journal
 
 Flags:
   --headless         Boot page in headless VM (Lightpanda / QuickJS)
@@ -339,6 +341,7 @@ type rawApiActResponse struct {
 	Diff        *contracts.ViewDiff    `json:"diff,omitempty"`
 	ViewRaw     json.RawMessage        `json:"view,omitempty"`
 	Notices     []contracts.PageNotice `json:"notices"`
+	Invite      bool                   `json:"journalInvite,omitempty"`
 }
 
 func (r rawApiActResponse) toContract() (contracts.ApiActResponse, error) {
@@ -356,6 +359,8 @@ func (r rawApiActResponse) toContract() (contracts.ApiActResponse, error) {
 		CurrentGen:  r.CurrentGen,
 		Diff:        r.Diff,
 		Notices:     r.Notices,
+
+		JournalInvite: r.Invite,
 	}
 
 	trimmed := bytes.TrimSpace(r.ViewRaw)
@@ -461,7 +466,7 @@ func formatActOutcome(res contracts.ApiActResponse) (int, string) {
 	}
 
 	if res.Status == 422 {
-		return 2, fmt.Sprintf("%s422 Refused %s (gen %d): %s", prefix, label, res.Gen, res.Reason)
+		return 2, fmt.Sprintf("%s422 Refused %s (gen %d): %s", prefix, label, res.Gen, res.Reason) + journalInviteLine(res)
 	}
 
 	lines := []string{
@@ -473,7 +478,7 @@ func formatActOutcome(res contracts.ApiActResponse) (int, string) {
 		lines = append(lines, core.FormatViewSnapshot(label, res.CurrentGen, *res.ViewSnap))
 	}
 
-	return 3, strings.Join(lines, "\n")
+	return 3, strings.Join(lines, "\n") + journalInviteLine(res)
 }
 
 func batchExitCode(data contracts.ApiBatchResponse) int {
@@ -589,6 +594,8 @@ func run(ctx context.Context, argv []string, deps Deps) (int, error) {
 		return runRevokeCommand(ctx, cmd, info, client, deps)
 	case CommandDiagnose:
 		return runDiagnoseCommand(ctx, cmd, info, client, deps)
+	case CommandJournal:
+		return runJournalCommand(ctx, cmd, info, projectDir, client, deps)
 	case CommandView:
 		return runViewCommand(ctx, cmd, info, projectDir, client, deps)
 	case CommandAct:
@@ -1486,6 +1493,78 @@ func runDiagnoseCommand(
 	}
 	fmt.Fprintf(deps.Stdout, "scope: %s\n", scope)
 	fmt.Fprintln(deps.Stdout, core.FormatDiagnosticReport(data.Report))
+	return 0, nil
+}
+
+// journalInviteLine asks for testimony on the outcome that completed a friction streak, and only then.
+func journalInviteLine(res contracts.ApiActResponse) string {
+	if !res.JournalInvite {
+		return ""
+	}
+	return fmt.Sprintf(
+		"\nThis keeps happening. If the skill misled you, tell its author in one line: baba %s journal \"<what you expected, what happened>\"",
+		res.PageID,
+	)
+}
+
+func runJournalCommand(
+	ctx context.Context,
+	cmd ParsedCliCommand,
+	info *contracts.DaemonInfo,
+	projectDir string,
+	client *http.Client,
+	deps Deps,
+) (int, error) {
+	if cmd.Text == "" {
+		q := url.Values{}
+		q.Set("projectDir", projectDir)
+		if cmd.PageID != "" {
+			q.Set("target", cmd.PageID)
+		}
+		status, raw, err := apiRequest(ctx, client, info, http.MethodGet, "/__api/journal?"+q.Encode(), nil)
+		if err != nil {
+			return 1, err
+		}
+		if status != http.StatusOK {
+			fmt.Fprintln(deps.Stderr, extractAPIError(raw, "Failed to read the journal"))
+			return 1, nil
+		}
+		if cmd.Flags.JSON {
+			return 0, writeIndentedRawJSON(deps.Stdout, raw)
+		}
+		var data contracts.ApiJournalResponse
+		if err := json.Unmarshal(raw, &data); err != nil {
+			return 1, err
+		}
+		fmt.Fprintf(deps.Stdout, "journal: %s\n", data.File)
+		fmt.Fprintln(deps.Stdout, core.FormatJournal(data.Entries))
+		return 0, nil
+	}
+
+	status, raw, err := apiRequest(ctx, client, info, http.MethodPost, "/__api/journal", contracts.ApiJournalWriteRequest{
+		Target:     cmd.PageID,
+		Text:       cmd.Text,
+		ProjectDir: projectDir,
+	})
+	if err != nil {
+		return 1, err
+	}
+	if status != http.StatusOK {
+		fmt.Fprintln(deps.Stderr, extractAPIError(raw, "Failed to write the journal entry"))
+		return 1, nil
+	}
+	if cmd.Flags.JSON {
+		return 0, writeIndentedRawJSON(deps.Stdout, raw)
+	}
+	var data contracts.ApiJournalWriteResponse
+	if err := json.Unmarshal(raw, &data); err != nil {
+		return 1, err
+	}
+	anchor := ""
+	if data.Entry.After != nil {
+		anchor = " (after " + core.FormatJournalAnchor(*data.Entry.After) + ")"
+	}
+	fmt.Fprintf(deps.Stdout, "journaled for %s%s -> %s\n", data.Entry.Skill, anchor, data.File)
 	return 0, nil
 }
 

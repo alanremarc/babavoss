@@ -1,4 +1,4 @@
-// Hexagonal port interfaces for runtime, capabilities, storage, audit, permissions, settings, and discovery.
+// Hexagonal port interfaces for runtime, capabilities, storage, audit, journal, permissions, settings, and discovery.
 package contracts
 
 import "context"
@@ -65,6 +65,14 @@ type AuditLog interface {
 	Read(ctx context.Context, pageID string) ([]AuditEvent, error)
 }
 
+// JournalStore appends and reads agent journal entries. A non-empty projectDir selects that workspace's
+// git-ignored <projectDir>/.baba/journal.local.json; an empty one selects journal.json under SURFACE_HOME.
+type JournalStore interface {
+	Append(ctx context.Context, projectDir string, entry JournalEntry) error
+	Read(ctx context.Context, projectDir string) ([]JournalEntry, error)
+	File(projectDir string) string
+}
+
 // PermissionStore reads and writes human-approved capability grants across layers.
 type PermissionStore interface {
 	Load(ctx context.Context) (PermissionStoreData, error)
@@ -86,6 +94,9 @@ type SettingsStore interface {
 	LoadLayer(ctx context.Context, layer ConfigLayer, projectDir string) (StudioSettingsPatch, error)
 	PatchLayer(ctx context.Context, layer ConfigLayer, patch StudioSettingsPatch, projectDir string) (StudioSettingsPatch, error)
 	ResetLayer(ctx context.Context, layer ConfigLayer, keys []StudioSettingKey, projectDir string) (StudioSettingsPatch, error)
+	LoadSkillLayer(ctx context.Context, skill string, layer ConfigLayer, projectDir string) (map[string]any, error)
+	PatchSkillLayer(ctx context.Context, skill string, layer ConfigLayer, values map[string]any, projectDir string) (map[string]any, error)
+	ResetSkillLayer(ctx context.Context, skill string, layer ConfigLayer, keys []string, projectDir string) (map[string]any, error)
 	LayerFiles(projectDir string) LayerFiles
 }
 

@@ -396,6 +396,58 @@ func TestLayeredPermissionsSettingsAndAuditConfig(t *testing.T) {
 		t.Fatalf("expected DefaultStudioSettings after full user reset, got %+v", userAfterFull)
 	}
 
+	// 2b. Per-skill settings coexist with Studio settings and follow user -> project -> local layering
+	if _, err := settings.PatchLayer(ctx, contracts.LayerUser, contracts.StudioSettingsPatch{Theme: &ocean}, ""); err != nil {
+		t.Fatalf("PatchLayer user theme: %v", err)
+	}
+	if _, err := settings.PatchSkillLayer(ctx, "explorer", contracts.LayerUser, map[string]any{
+		"defaultBase": "main",
+		"expandTrace": false,
+	}, ""); err != nil {
+		t.Fatalf("PatchSkillLayer user: %v", err)
+	}
+	if _, err := settings.PatchSkillLayer(ctx, "explorer", contracts.LayerProject, map[string]any{
+		"defaultBase": "develop",
+	}, project); err != nil {
+		t.Fatalf("PatchSkillLayer project: %v", err)
+	}
+	if _, err := settings.PatchSkillLayer(ctx, "explorer", contracts.LayerLocal, map[string]any{
+		"expandTrace": true,
+	}, project); err != nil {
+		t.Fatalf("PatchSkillLayer local: %v", err)
+	}
+
+	// Resetting Studio settings on user layer must preserve skills section and keep settings.json
+	if _, err := settings.ResetLayer(ctx, contracts.LayerUser, nil, ""); err != nil {
+		t.Fatalf("ResetLayer user should preserve skills: %v", err)
+	}
+	if _, err := os.Stat(paths.SettingsFile); err != nil {
+		t.Fatalf("expected settings.json to remain while skill settings exist: %v", err)
+	}
+	loadedSkillUser, err := settings.LoadSkillLayer(ctx, "explorer", contracts.LayerUser, "")
+	if err != nil || loadedSkillUser["defaultBase"] != "main" {
+		t.Fatalf("expected user skill setting preserved, got (%v, %v)", loadedSkillUser, err)
+	}
+	// Null value removes key; full reset removes file when empty
+	if _, err := settings.PatchSkillLayer(ctx, "explorer", contracts.LayerLocal, map[string]any{"expandTrace": nil}, project); err != nil {
+		t.Fatalf("PatchSkillLayer nil delete: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(project, ".baba", "settings.local.json")); !os.IsNotExist(err) {
+		t.Fatalf("expected empty .baba/settings.local.json to be removed after deleting last skill key")
+	}
+	if _, err := settings.ResetSkillLayer(ctx, "explorer", contracts.LayerProject, nil, project); err != nil {
+		t.Fatalf("ResetSkillLayer project: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(project, ".baba", "settings.json")); !os.IsNotExist(err) {
+		t.Fatalf("expected empty .baba/settings.json to be removed")
+	}
+	if _, err := settings.ResetSkillLayer(ctx, "explorer", contracts.LayerUser, nil, ""); err != nil {
+		t.Fatalf("ResetSkillLayer user: %v", err)
+	}
+	if _, err := os.Stat(paths.SettingsFile); !os.IsNotExist(err) {
+		t.Fatalf("expected empty user settings.json to be removed")
+	}
+
 	// 3. Layered audit settings: user (audit.json), project (.baba/audit.json), local (.baba/audit.local.json)
 	auditFiles := auditSettings.LayerFiles(project)
 	if auditFiles.User != filepath.Join(home, "audit.json") ||

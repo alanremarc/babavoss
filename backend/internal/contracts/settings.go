@@ -128,6 +128,32 @@ type LayeredSettingsSnapshot struct {
 	Files     LayerFiles                               `json:"files"`
 }
 
+// SkillSettingsLayers holds raw per-layer key/value maps for a single skill.
+type SkillSettingsLayers struct {
+	User    map[string]any `json:"user"`
+	Project map[string]any `json:"project,omitempty"`
+	Local   map[string]any `json:"local,omitempty"`
+}
+
+// LayeredSkillSettingsSnapshot combines effective per-skill settings, provenance, raw layers, and file paths.
+type LayeredSkillSettingsSnapshot struct {
+	Skill     string                         `json:"skill"`
+	Effective map[string]any                 `json:"effective"`
+	Origins   map[string]SettingsLayerOrigin `json:"origins"`
+	Layers    SkillSettingsLayers            `json:"layers"`
+	Files     LayerFiles                     `json:"files"`
+}
+
+// ApiSkillSettingsPatchRequest is sent to PATCH /__api/skills/<name>/settings.
+type ApiSkillSettingsPatchRequest struct {
+	Layer      ConfigLayer    `json:"layer,omitempty"`
+	Project    string         `json:"project,omitempty"`
+	ProjectDir string         `json:"projectDir,omitempty"`
+	Values     map[string]any `json:"values,omitempty"`
+	Reset      bool           `json:"reset,omitempty"`
+	Keys       []string       `json:"keys,omitempty"`
+}
+
 // DefaultStudioSettings are the built-in Studio appearance defaults.
 var DefaultStudioSettings = StudioSettings{
 	SchemaVersion: 1,

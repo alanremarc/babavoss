@@ -2,6 +2,7 @@
 package core
 
 import (
+	"encoding/json"
 	"math"
 	"sort"
 	"strings"
@@ -492,5 +493,78 @@ func MergePermissionStoreData(source contracts.SkillSourceKind, layers Permissio
 	return contracts.PermissionStoreData{
 		SchemaVersion: 1,
 		Grants:        grants,
+	}
+}
+
+// SkillSettingsLayerInputs carries optional sparse per-skill settings maps for user, project, and local layers.
+type SkillSettingsLayerInputs struct {
+	User    map[string]any
+	Project map[string]any
+	Local   map[string]any
+}
+
+func cloneJSONValue(v any) any {
+	raw, err := json.Marshal(v)
+	if err != nil {
+		return v
+	}
+	var out any
+	if err := json.Unmarshal(raw, &out); err != nil {
+		return v
+	}
+	return out
+}
+
+// CloneSkillSettingsMap deep-clones JSON-safe non-nil entries from a per-skill settings map.
+func CloneSkillSettingsMap(src map[string]any) map[string]any {
+	out := make(map[string]any, len(src))
+	for k, v := range src {
+		if k == "" || v == nil {
+			continue
+		}
+		out[k] = cloneJSONValue(v)
+	}
+	return out
+}
+
+// MergeSkillSettingsLayers merges per-skill settings in user -> project -> local order with per-key provenance.
+func MergeSkillSettingsLayers(skill string, layers SkillSettingsLayerInputs, files contracts.LayerFiles) contracts.LayeredSkillSettingsSnapshot {
+	user := CloneSkillSettingsMap(layers.User)
+	var project map[string]any
+	if layers.Project != nil {
+		project = CloneSkillSettingsMap(layers.Project)
+	}
+	var local map[string]any
+	if layers.Local != nil {
+		local = CloneSkillSettingsMap(layers.Local)
+	}
+
+	effective := make(map[string]any)
+	origins := make(map[string]contracts.SettingsLayerOrigin)
+
+	apply := func(src map[string]any, origin contracts.SettingsLayerOrigin) {
+		for k, v := range src {
+			effective[k] = cloneJSONValue(v)
+			origins[k] = origin
+		}
+	}
+	apply(user, contracts.OriginUser)
+	if project != nil {
+		apply(project, contracts.OriginProject)
+	}
+	if local != nil {
+		apply(local, contracts.OriginLocal)
+	}
+
+	return contracts.LayeredSkillSettingsSnapshot{
+		Skill:     skill,
+		Effective: effective,
+		Origins:   origins,
+		Layers: contracts.SkillSettingsLayers{
+			User:    user,
+			Project: project,
+			Local:   local,
+		},
+		Files: files,
 	}
 }

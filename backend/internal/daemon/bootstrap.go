@@ -11,12 +11,14 @@ import (
 
 // BootstrapConfig configures the injected window.__SURFACE_* and WebSocket RPC bootstrap script.
 type BootstrapConfig struct {
-	Headless    bool                      `json:"headless"`
-	RPCURL      string                    `json:"rpcUrl"`
-	LaunchToken string                    `json:"launchToken"`
-	Skill       string                    `json:"skill"`
-	PageID      string                    `json:"pageId"`
-	Settings    *contracts.StudioSettings `json:"settings,omitempty"`
+	Headless      bool                                    `json:"headless"`
+	View          string                                  `json:"view,omitempty"`
+	RPCURL        string                                  `json:"rpcUrl"`
+	LaunchToken   string                                  `json:"launchToken"`
+	Skill         string                                  `json:"skill"`
+	PageID        string                                  `json:"pageId"`
+	Settings      *contracts.StudioSettings               `json:"settings,omitempty"`
+	SkillSettings *contracts.LayeredSkillSettingsSnapshot `json:"skillSettings,omitempty"`
 }
 
 // RenderBootstrapScript renders the self-contained browser/VM bootstrap IIFE with embedded config.
@@ -31,12 +33,15 @@ func RenderBootstrapScript(config BootstrapConfig) string {
   const cfg = ` + serialized + `;
   const g = typeof window !== "undefined" ? window : globalThis;
   g.__SURFACE_HEADLESS = Boolean(cfg.headless);
+  g.__SURFACE_VIEW = cfg.view === "settings" ? "settings" : "ui";
   g.__SURFACE_RPC_URL = cfg.rpcUrl;
   g.__SURFACE_LAUNCH_TOKEN = cfg.launchToken;
   g.__SURFACE_SKILL = cfg.skill;
   g.__SURFACE_PAGE_ID = cfg.pageId;
 
   let currentSettings = cfg.settings || null;
+  let currentSkillSettings = cfg.skillSettings || null;
+  g.__SURFACE_SKILL_SETTINGS = currentSkillSettings;
 
   function applyAppearance(s) {
     if (!s || typeof document === "undefined" || !document.documentElement) return;
@@ -87,9 +92,20 @@ func RenderBootstrapScript(config BootstrapConfig) string {
   const openPromise = new Promise((resolve) => { openPromiseResolve = resolve; });
   const pendingSyscalls = new Map();
   const pendingPerson = new Map();
+  const pendingSkillSettings = new Map();
   const watchHandlers = new Map();
   const viewListeners = new Set();
   const roleListeners = new Set();
+  const skillSettingsListeners = new Set();
+
+  function notifySkillSettings(snap) {
+    if (!snap) return;
+    currentSkillSettings = snap;
+    g.__SURFACE_SKILL_SETTINGS = snap;
+    for (const fn of skillSettingsListeners) {
+      try { fn(snap); } catch {}
+    }
+  }
 
   function nextId(prefix) {
     seq += 1;
@@ -182,6 +198,38 @@ func RenderBootstrapScript(config BootstrapConfig) string {
     }
   };
 
+  g.__surfaceSkillSettings = {
+    getSnapshot() { return currentSkillSettings; },
+    subscribe(fn) {
+      skillSettingsListeners.add(fn);
+      return () => skillSettingsListeners.delete(fn);
+    },
+    async refresh() {
+      await openPromise;
+      return new Promise((resolve, reject) => {
+        const id = nextId("ss");
+        pendingSkillSettings.set(id, { resolve, reject });
+        send({ type: "skill_settings_get", id });
+      });
+    },
+    async patch(layer, values) {
+      await openPromise;
+      return new Promise((resolve, reject) => {
+        const id = nextId("ss");
+        pendingSkillSettings.set(id, { resolve, reject });
+        send({ type: "skill_settings_patch", id, layer, values });
+      });
+    },
+    async reset(layer, keys) {
+      await openPromise;
+      return new Promise((resolve, reject) => {
+        const id = nextId("ss");
+        pendingSkillSettings.set(id, { resolve, reject });
+        send({ type: "skill_settings_patch", id, layer, reset: true, keys });
+      });
+    }
+  };
+
   function maybeSendReady() {
     if (readySent) return;
     if (!g.__surface || !ws || ws.readyState !== 1) return;
@@ -199,6 +247,10 @@ func RenderBootstrapScript(config BootstrapConfig) string {
 
   ws = new WebSocket(cfg.rpcUrl);
   ws.addEventListener("open", () => {
+    if (cfg.view === "settings") {
+      openPromiseResolve();
+      return;
+    }
     send({ type: "hello", role: cfg.headless ? "headless" : "browser" });
     openPromiseResolve();
     maybeSendReady();
@@ -241,6 +293,27 @@ func RenderBootstrapScript(config BootstrapConfig) string {
 
     if (msg.type === "appearance_push") {
       applyAppearance(msg.settings);
+      return;
+    }
+
+    if (msg.type === "skill_settings_push") {
+      notifySkillSettings(msg.skillSettings);
+      return;
+    }
+
+    if (msg.type === "skill_settings_result") {
+      const pending = pendingSkillSettings.get(msg.id);
+      if (pending) {
+        pendingSkillSettings.delete(msg.id);
+        if (msg.ok) {
+          if (msg.skillSettings) notifySkillSettings(msg.skillSettings);
+          pending.resolve(msg.skillSettings);
+        } else {
+          pending.reject(makeHostError(msg.error));
+        }
+      } else if (msg.ok && msg.skillSettings) {
+        notifySkillSettings(msg.skillSettings);
+      }
       return;
     }
 
@@ -326,7 +399,7 @@ func RenderBootstrapScript(config BootstrapConfig) string {
     }
   });
 
-  if (typeof window !== "undefined" && typeof window.addEventListener === "function") {
+  if (cfg.view !== "settings" && typeof window !== "undefined" && typeof window.addEventListener === "function") {
     window.addEventListener("beforeunload", () => {
       if (role === "leader" && g.__surface && ws && ws.readyState === 1) {
         try {

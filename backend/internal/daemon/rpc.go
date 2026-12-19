@@ -56,8 +56,12 @@ type inboundClientFrame struct {
 	Params  json.RawMessage              `json:"params,omitempty"`
 	Handle  string                       `json:"handle,omitempty"`
 	Payload json.RawMessage              `json:"payload,omitempty"`
-	Route   string                       `json:"route,omitempty"`
-	State   json.RawMessage              `json:"state,omitempty"`
+	Route   string                `json:"route,omitempty"`
+	State   json.RawMessage       `json:"state,omitempty"`
+	Layer   contracts.ConfigLayer `json:"layer,omitempty"`
+	Values  map[string]any        `json:"values,omitempty"`
+	Reset   bool                  `json:"reset,omitempty"`
+	Keys    []string              `json:"keys,omitempty"`
 }
 
 type connectedClient struct {
@@ -244,8 +248,15 @@ func (d *Daemon) handleWS(w http.ResponseWriter, r *http.Request, parsedHost cor
 	if record.Headless {
 		prefix = "hl"
 		role = contracts.ClientRoleHeadless
+	} else if record.SettingsView {
+		prefix = "st"
 	}
 	clientID := fmt.Sprintf("%s-%s", prefix, randomHex(4))
+
+	if record.SettingsView {
+		d.serveSettingsWS(conn, clientID, record)
+		return
+	}
 
 	data := wsSocketData{
 		ClientID:    clientID,
@@ -283,6 +294,10 @@ func (d *Daemon) handleWS(w http.ResponseWriter, r *http.Request, parsedHost cor
 					d.handlePersonView(client, data, msg)
 				case "state_flush":
 					d.handleStateFlush(data, msg.State)
+				case "skill_settings_get":
+					d.handleSkillSettingsGet(client.send, data.Skill, data.ProjectDir, msg.ID)
+				case "skill_settings_patch":
+					d.handleSkillSettingsPatch(client.send, data.Skill, data.ProjectDir, msg)
 				}
 			}
 		}
@@ -331,7 +346,7 @@ func (d *Daemon) handleWS(w http.ResponseWriter, r *http.Request, parsedHost cor
 			frameCopy := msg
 			go d.handleSyscall(client, data, frameCopy)
 
-		case "hello", "person_act", "person_view", "state_flush":
+		case "hello", "person_act", "person_view", "state_flush", "skill_settings_get", "skill_settings_patch":
 			select {
 			case client.workCh <- msg:
 			case <-client.ctx.Done():
@@ -957,6 +972,92 @@ func (d *Daemon) handleStateFlush(data wsSocketData, rawState json.RawMessage) {
 		Gen:           gen,
 		SavedAt:       nowISO(),
 		State:         state,
+	})
+}
+
+func (d *Daemon) serveSettingsWS(conn *websocket.Conn, clientID string, record launchTokenRecord) {
+	ctx, cancel := context.WithCancel(context.Background())
+	client := &settingsSocketClient{
+		clientID:   clientID,
+		skill:      record.Skill,
+		projectDir: record.ProjectDir,
+		conn:       conn,
+		ctx:        ctx,
+		cancel:     cancel,
+	}
+
+	d.settingsClientsMu.Lock()
+	d.settingsClients[clientID] = client
+	d.settingsClientsMu.Unlock()
+
+	defer func() {
+		d.settingsClientsMu.Lock()
+		delete(d.settingsClients, clientID)
+		d.settingsClientsMu.Unlock()
+		client.close(websocket.StatusNormalClosure, "closed")
+	}()
+
+	for {
+		_, raw, readErr := conn.Read(client.ctx)
+		if readErr != nil {
+			break
+		}
+		var msg inboundClientFrame
+		if err := json.Unmarshal(raw, &msg); err != nil {
+			continue
+		}
+		switch msg.Type {
+		case "skill_settings_get":
+			d.handleSkillSettingsGet(client.send, record.Skill, record.ProjectDir, msg.ID)
+		case "skill_settings_patch":
+			d.handleSkillSettingsPatch(client.send, record.Skill, record.ProjectDir, msg)
+		}
+	}
+}
+
+func (d *Daemon) handleSkillSettingsGet(sendFn func(contracts.RpcDaemonToClient), skill, projectDir, id string) {
+	snap, err := d.GetLayeredSkillSettings(context.Background(), skill, projectDir)
+	if err != nil {
+		sendFn(contracts.RpcDaemonToClient{
+			Type:  "skill_settings_result",
+			ID:    id,
+			OK:    false,
+			Error: &contracts.SurfaceErrorShape{Code: contracts.E_INTERNAL, Message: err.Error()},
+		})
+		return
+	}
+	snapCopy := snap
+	sendFn(contracts.RpcDaemonToClient{
+		Type:          "skill_settings_result",
+		ID:            id,
+		OK:            true,
+		SkillSettings: &snapCopy,
+	})
+}
+
+func (d *Daemon) handleSkillSettingsPatch(sendFn func(contracts.RpcDaemonToClient), skill, projectDir string, msg inboundClientFrame) {
+	snap, err := d.UpdateSkillSettings(context.Background(), skill, contracts.ApiSkillSettingsPatchRequest{
+		Layer:      msg.Layer,
+		ProjectDir: projectDir,
+		Values:     msg.Values,
+		Reset:      msg.Reset,
+		Keys:       msg.Keys,
+	})
+	if err != nil {
+		sendFn(contracts.RpcDaemonToClient{
+			Type:  "skill_settings_result",
+			ID:    msg.ID,
+			OK:    false,
+			Error: &contracts.SurfaceErrorShape{Code: contracts.E_INTERNAL, Message: err.Error()},
+		})
+		return
+	}
+	snapCopy := snap
+	sendFn(contracts.RpcDaemonToClient{
+		Type:          "skill_settings_result",
+		ID:            msg.ID,
+		OK:            true,
+		SkillSettings: &snapCopy,
 	})
 }
 

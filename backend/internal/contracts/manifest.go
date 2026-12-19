@@ -117,6 +117,7 @@ type SurfaceManifest struct {
 	Icon          string                  `json:"icon,omitempty"`
 	Entry         string                  `json:"entry"`
 	UI            string                  `json:"ui,omitempty"`
+	Settings      bool                    `json:"settings,omitempty"`
 	Dist          string                  `json:"dist"`
 	CoopCoep      *bool                   `json:"coopCoep,omitempty"`
 	Capabilities  *CapabilityDeclarations `json:"capabilities,omitempty"`

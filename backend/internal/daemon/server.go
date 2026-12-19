@@ -19,15 +19,17 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/coder/websocket"
+
 	"github.com/alanremarc/babavoss/backend/internal/adapters/capabilities"
-	"github.com/alanremarc/babavoss/backend/internal/contracts"
-	"github.com/alanremarc/babavoss/backend/internal/core"
 	"github.com/alanremarc/babavoss/backend/internal/adapters/headless"
 	"github.com/alanremarc/babavoss/backend/internal/adapters/service"
 	"github.com/alanremarc/babavoss/backend/internal/adapters/stores"
+	"github.com/alanremarc/babavoss/backend/internal/adapters/watcher"
+	"github.com/alanremarc/babavoss/backend/internal/contracts"
+	"github.com/alanremarc/babavoss/backend/internal/core"
 	"github.com/alanremarc/babavoss/backend/internal/daemon/studioembed"
 	"github.com/alanremarc/babavoss/backend/internal/salience"
-	"github.com/alanremarc/babavoss/backend/internal/adapters/watcher"
 )
 
 const (
@@ -56,12 +58,47 @@ var mimeTypes = map[string]string{
 }
 
 type launchTokenRecord struct {
-	Token      string
-	PageID     string
-	Skill      string
-	ProjectDir string
-	Headless   bool
-	CreatedAt  time.Time
+	Token        string
+	PageID       string
+	Skill        string
+	ProjectDir   string
+	Headless     bool
+	SettingsView bool
+	CreatedAt    time.Time
+}
+
+type settingsSocketClient struct {
+	clientID   string
+	skill      string
+	projectDir string
+	conn       *websocket.Conn
+	ctx        context.Context
+	cancel     context.CancelFunc
+	writeMu    sync.Mutex
+	closeOnce  sync.Once
+}
+
+func (c *settingsSocketClient) send(msg contracts.RpcDaemonToClient) {
+	data, err := json.Marshal(msg)
+	if err != nil {
+		return
+	}
+	c.writeMu.Lock()
+	defer c.writeMu.Unlock()
+	writeCtx, cancel := context.WithTimeout(c.ctx, 5*time.Second)
+	defer cancel()
+	_ = c.conn.Write(writeCtx, websocket.MessageText, data)
+}
+
+func (c *settingsSocketClient) close(code websocket.StatusCode, reason string) {
+	c.closeOnce.Do(func() {
+		c.cancel()
+		_ = c.conn.Close(code, reason)
+	})
+}
+
+func isSettingsPageID(pageID string) bool {
+	return pageID == "baba-settings" || strings.HasPrefix(pageID, "baba-settings-")
 }
 
 type pageRuntimeSlot struct {
@@ -212,6 +249,7 @@ type Options struct {
 	SettingsStore     contracts.SettingsStore
 	ProjectStore      contracts.ProjectStore
 	AuditLog          contracts.AuditLog
+	JournalStore      contracts.JournalStore
 	HostCapabilities  contracts.HostCapabilities
 	LogWriter         io.Writer
 	OnRestart         func()
@@ -249,6 +287,8 @@ type Daemon struct {
 	settings      contracts.SettingsStore
 	projects      contracts.ProjectStore
 	audit         contracts.AuditLog
+	journal       contracts.JournalStore
+	friction      *core.FrictionStreaks
 	auditSettings *stores.FileAuditSettingsStore
 	registry      contracts.SkillRegistry
 	capabilities  contracts.HostCapabilities
@@ -262,6 +302,12 @@ type Daemon struct {
 
 	slotsMu sync.RWMutex
 	slots   map[string]*pageRuntimeSlot
+
+	settingsClientsMu sync.Mutex
+	settingsClients   map[string]*settingsSocketClient
+
+	settingsOriginMu  sync.RWMutex
+	settingsOriginDir map[string]string
 
 	sseMu        sync.RWMutex
 	sseListeners map[chan contracts.StudioEvent]struct{}
@@ -338,6 +384,8 @@ func New(opts Options) *Daemon {
 		auditSettings:        stores.NewFileAuditSettingsStore(paths),
 		launchTokens:         make(map[string]launchTokenRecord),
 		slots:                make(map[string]*pageRuntimeSlot),
+		settingsClients:      make(map[string]*settingsSocketClient),
+		settingsOriginDir:    make(map[string]string),
 		sseListeners:         make(map[chan contracts.StudioEvent]struct{}),
 		pendingPermissions:   make([]contracts.PendingPermissionAlert, 0),
 		lastCPUTime:          sampleProcessCPUTime(),
@@ -380,6 +428,12 @@ func New(opts Options) *Daemon {
 	} else {
 		d.audit = stores.NewFileAuditLog(paths)
 	}
+	if opts.JournalStore != nil {
+		d.journal = opts.JournalStore
+	} else {
+		d.journal = stores.NewFileJournalStore(paths)
+	}
+	d.friction = core.NewFrictionStreaks()
 	if opts.SkillRegistry != nil {
 		d.registry = opts.SkillRegistry
 	} else {
@@ -792,16 +846,16 @@ func (d *Daemon) serveOpenRedirect(w http.ResponseWriter, r *http.Request) {
 
 func toEmbedSettings(s contracts.StudioSettings) *studioembed.StudioSettings {
 	return &studioembed.StudioSettings{
-		SchemaVersion: s.SchemaVersion,
-		Mode:          string(s.Mode),
-		Theme:         string(s.Theme),
-		Hue:           s.Hue,
-		Tint:          s.Tint,
-		Vivid:         s.Vivid,
-		Side:          string(s.Side),
-		Motion:        string(s.Motion),
-		Scale:          s.Scale,
-		Guardrails:     string(s.Guardrails),
+		SchemaVersion:      s.SchemaVersion,
+		Mode:               string(s.Mode),
+		Theme:              string(s.Theme),
+		Hue:                s.Hue,
+		Tint:               s.Tint,
+		Vivid:              s.Vivid,
+		Side:               string(s.Side),
+		Motion:             string(s.Motion),
+		Scale:              s.Scale,
+		Guardrails:         string(s.Guardrails),
 		WorkspaceIcon:      s.WorkspaceIcon,
 		WorkspaceColor:     s.WorkspaceColor,
 		WorkspaceIconColor: s.WorkspaceIconColor,
@@ -988,8 +1042,26 @@ func (d *Daemon) serveStudio(w http.ResponseWriter, r *http.Request) {
 func (d *Daemon) servePageAsset(w http.ResponseWriter, r *http.Request, skillName, pageID string) {
 	ctx := r.Context()
 
+	isSettingsRoute := r.URL.Query().Get("__view") == "settings" || isSettingsPageID(pageID)
+	originKey := skillName + ":" + pageID
+
 	projectDir := d.defaultProjectDir
-	if existing := d.getSlot(pageID); existing != nil {
+	if isSettingsRoute {
+		if r.URL.Query().Has("__view") || r.URL.Query().Has("__project") || r.URL.Query().Has("__projectDir") {
+			projectDir = d.resolveProjectDirFromParams(ctx, r.URL.Query().Get("__project"), r.URL.Query().Get("__projectDir"))
+			d.settingsOriginMu.Lock()
+			d.settingsOriginDir[originKey] = projectDir
+			d.settingsOriginMu.Unlock()
+		} else {
+			d.settingsOriginMu.RLock()
+			if stored, ok := d.settingsOriginDir[originKey]; ok {
+				projectDir = stored
+			} else {
+				projectDir = ""
+			}
+			d.settingsOriginMu.RUnlock()
+		}
+	} else if existing := d.getSlot(pageID); existing != nil {
 		if pd := existing.getProjectDir(); pd != "" {
 			projectDir = pd
 		}
@@ -1003,7 +1075,9 @@ func (d *Daemon) servePageAsset(w http.ResponseWriter, r *http.Request, skillNam
 		return
 	}
 
-	d.getOrCreateSlot(pageID, skillName, projectDir)
+	if !isSettingsRoute {
+		d.getOrCreateSlot(pageID, skillName, projectDir)
+	}
 
 	serveDir, err := filepath.Abs(skill.DistDir)
 	if err != nil {
@@ -1072,13 +1146,13 @@ func (d *Daemon) servePageAsset(w http.ResponseWriter, r *http.Request, skillNam
 			return
 		}
 
-		isHeadless := r.URL.Query().Get("__headless") == "1"
+		isHeadless := !isSettingsRoute && r.URL.Query().Get("__headless") == "1"
 		providedToken := r.URL.Query().Get("__token")
 		launchToken := ""
 		if isHeadless && providedToken != "" && d.hasLaunchToken(providedToken) {
 			launchToken = providedToken
 		} else {
-			launchToken = d.mintLaunchToken(pageID, skillName, projectDir, isHeadless)
+			launchToken = d.mintLaunchToken(pageID, skillName, projectDir, isHeadless, isSettingsRoute)
 		}
 
 		hostHeader := r.Host
@@ -1090,14 +1164,25 @@ func (d *Daemon) servePageAsset(w http.ResponseWriter, r *http.Request, skillNam
 		if err != nil {
 			settings = contracts.DefaultStudioSettings
 		}
+		var skillSettingsPtr *contracts.LayeredSkillSettingsSnapshot
+		if skillSnap, ssErr := d.GetLayeredSkillSettings(ctx, skillName, projectDir); ssErr == nil {
+			skillSnapCopy := skillSnap
+			skillSettingsPtr = &skillSnapCopy
+		}
 
+		viewMode := "ui"
+		if isSettingsRoute {
+			viewMode = "settings"
+		}
 		injected := InjectBootstrapIntoHTML(string(rawHTML), BootstrapConfig{
-			Headless:    isHeadless,
-			RPCURL:      rpcURL,
-			LaunchToken: launchToken,
-			Skill:       skillName,
-			PageID:      pageID,
-			Settings:    &settings,
+			Headless:      isHeadless,
+			View:          viewMode,
+			RPCURL:        rpcURL,
+			LaunchToken:   launchToken,
+			Skill:         skillName,
+			PageID:        pageID,
+			Settings:      &settings,
+			SkillSettings: skillSettingsPtr,
 		})
 
 		w.Header().Set("X-Surface-Launch-Token", launchToken)
@@ -1117,16 +1202,17 @@ func (d *Daemon) servePageAsset(w http.ResponseWriter, r *http.Request, skillNam
 
 // --- Tokens & Helpers ---
 
-func (d *Daemon) mintLaunchToken(pageID, skill, projectDir string, isHeadless bool) string {
+func (d *Daemon) mintLaunchToken(pageID, skill, projectDir string, isHeadless, settingsView bool) string {
 	token := randomHex(16)
 	d.tokensMu.Lock()
 	d.launchTokens[token] = launchTokenRecord{
-		Token:      token,
-		PageID:     pageID,
-		Skill:      skill,
-		ProjectDir: projectDir,
-		Headless:   isHeadless,
-		CreatedAt:  time.Now(),
+		Token:        token,
+		PageID:       pageID,
+		Skill:        skill,
+		ProjectDir:   projectDir,
+		Headless:     isHeadless,
+		SettingsView: settingsView,
+		CreatedAt:    time.Now(),
 	}
 	d.tokensMu.Unlock()
 	return token

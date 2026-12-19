@@ -26,6 +26,10 @@ type RpcClientToDaemon struct {
 	Payload any                `json:"payload,omitempty"`
 	Route   string             `json:"route,omitempty"`
 	State   any                `json:"state,omitempty"`
+	Layer   ConfigLayer        `json:"layer,omitempty"`
+	Values  map[string]any     `json:"values,omitempty"`
+	Reset   bool               `json:"reset,omitempty"`
+	Keys    []string           `json:"keys,omitempty"`
 }
 
 // MarshalJSON emits exact discriminated frame fields matching the TypeScript RPC protocol.
@@ -82,6 +86,20 @@ func (m RpcClientToDaemon) MarshalJSON() ([]byte, error) {
 			Type  string `json:"type"`
 			State any    `json:"state"`
 		}{Type: m.Type, State: m.State})
+	case "skill_settings_get":
+		return json.Marshal(struct {
+			Type string `json:"type"`
+			ID   string `json:"id"`
+		}{Type: m.Type, ID: m.ID})
+	case "skill_settings_patch":
+		return json.Marshal(struct {
+			Type   string         `json:"type"`
+			ID     string         `json:"id"`
+			Layer  ConfigLayer    `json:"layer,omitempty"`
+			Values map[string]any `json:"values,omitempty"`
+			Reset  bool           `json:"reset,omitempty"`
+			Keys   []string       `json:"keys,omitempty"`
+		}{Type: m.Type, ID: m.ID, Layer: m.Layer, Values: m.Values, Reset: m.Reset, Keys: m.Keys})
 	default:
 		type alias RpcClientToDaemon
 		return json.Marshal(alias(m))
@@ -90,25 +108,26 @@ func (m RpcClientToDaemon) MarshalJSON() ([]byte, error) {
 
 // RpcDaemonToClient is a WebSocket RPC message sent from the daemon to a Page VM client.
 type RpcDaemonToClient struct {
-	Type         string             `json:"type"`
-	Role         LeaseRole          `json:"role,omitempty"`
-	ClientID     string             `json:"clientId,omitempty"`
-	Gen          int                `json:"gen,omitempty"`
-	Snapshot     any                `json:"snapshot,omitempty"`
-	HasSnapshot  bool               `json:"hasSnapshot,omitempty"`
-	Reason       string             `json:"reason,omitempty"`
-	BundleSha256 string             `json:"bundleSha256,omitempty"`
-	Settings     *StudioSettings    `json:"settings,omitempty"`
-	ID           string             `json:"id,omitempty"`
-	Route        string             `json:"route,omitempty"`
-	Handle       string             `json:"handle,omitempty"`
-	Payload      any                `json:"payload,omitempty"`
-	OK           bool               `json:"ok,omitempty"`
-	Result       any                `json:"result,omitempty"`
-	ActResult    *ActResult         `json:"-"`
-	View         *ViewSnapshot      `json:"view,omitempty"`
-	Event        *FsWatchEvent      `json:"event,omitempty"`
-	Error        *SurfaceErrorShape `json:"error,omitempty"`
+	Type          string                        `json:"type"`
+	Role          LeaseRole                     `json:"role,omitempty"`
+	ClientID      string                        `json:"clientId,omitempty"`
+	Gen           int                           `json:"gen,omitempty"`
+	Snapshot      any                           `json:"snapshot,omitempty"`
+	HasSnapshot   bool                          `json:"hasSnapshot,omitempty"`
+	Reason        string                        `json:"reason,omitempty"`
+	BundleSha256  string                        `json:"bundleSha256,omitempty"`
+	Settings      *StudioSettings               `json:"settings,omitempty"`
+	SkillSettings *LayeredSkillSettingsSnapshot `json:"skillSettings,omitempty"`
+	ID            string                        `json:"id,omitempty"`
+	Route         string                        `json:"route,omitempty"`
+	Handle        string                        `json:"handle,omitempty"`
+	Payload       any                           `json:"payload,omitempty"`
+	OK            bool                          `json:"ok,omitempty"`
+	Result        any                           `json:"result,omitempty"`
+	ActResult     *ActResult                    `json:"-"`
+	View          *ViewSnapshot                 `json:"view,omitempty"`
+	Event         *FsWatchEvent                 `json:"event,omitempty"`
+	Error         *SurfaceErrorShape            `json:"error,omitempty"`
 }
 
 // MarshalJSON emits exact discriminated frame fields matching the TypeScript RPC protocol.
@@ -162,6 +181,26 @@ func (m RpcDaemonToClient) MarshalJSON() ([]byte, error) {
 			Type     string          `json:"type"`
 			Settings *StudioSettings `json:"settings"`
 		}{Type: m.Type, Settings: m.Settings})
+	case "skill_settings_push":
+		return json.Marshal(struct {
+			Type          string                        `json:"type"`
+			SkillSettings *LayeredSkillSettingsSnapshot `json:"skillSettings"`
+		}{Type: m.Type, SkillSettings: m.SkillSettings})
+	case "skill_settings_result":
+		if m.OK {
+			return json.Marshal(struct {
+				Type          string                        `json:"type"`
+				ID            string                        `json:"id"`
+				OK            bool                          `json:"ok"`
+				SkillSettings *LayeredSkillSettingsSnapshot `json:"skillSettings"`
+			}{Type: m.Type, ID: m.ID, OK: true, SkillSettings: m.SkillSettings})
+		}
+		return json.Marshal(struct {
+			Type  string             `json:"type"`
+			ID    string             `json:"id"`
+			OK    bool               `json:"ok"`
+			Error *SurfaceErrorShape `json:"error"`
+		}{Type: m.Type, ID: m.ID, OK: false, Error: m.Error})
 	case "vm_view":
 		return json.Marshal(struct {
 			Type  string `json:"type"`
@@ -260,6 +299,7 @@ type ApiSkillSummary struct {
 	Source              SkillSourceKind                 `json:"source,omitempty"`
 	Mode                SkillBundleMode                 `json:"mode"`
 	HasUI               bool                            `json:"hasUi"`
+	HasSettings         bool                            `json:"hasSettings,omitempty"`
 	BundleSha256        string                          `json:"bundleSha256"`
 	Capabilities        CapabilityDeclarations          `json:"capabilities"`
 	GrantStatus         SkillGrantStatus                `json:"grantStatus"`
@@ -488,6 +528,8 @@ type ApiActResponse struct {
 	View        *ViewReadResult `json:"view,omitempty"`
 	ViewSnap    *ViewSnapshot   `json:"-"`
 	Notices     []PageNotice    `json:"notices"`
+	// JournalInvite is set on the refusal or conflict that completes a friction streak: the moment to ask why.
+	JournalInvite bool `json:"journalInvite,omitempty"`
 }
 
 // MarshalJSON emits exact 200/422/409 response shapes matching TypeScript ApiActResponse.
@@ -523,9 +565,10 @@ func (r ApiActResponse) MarshalJSON() ([]byte, error) {
 			Gen     int          `json:"gen"`
 			Reason  string       `json:"reason"`
 			Notices []PageNotice `json:"notices"`
+			Invite  bool         `json:"journalInvite,omitempty"`
 		}{
 			OK: false, Status: 422, PageID: r.PageID, Skill: r.Skill,
-			Gen: r.Gen, Reason: r.Reason, Notices: notices,
+			Gen: r.Gen, Reason: r.Reason, Notices: notices, Invite: r.JournalInvite,
 		})
 	case 409:
 		return json.Marshal(struct {
@@ -538,10 +581,11 @@ func (r ApiActResponse) MarshalJSON() ([]byte, error) {
 			Diff        *ViewDiff     `json:"diff,omitempty"`
 			View        *ViewSnapshot `json:"view,omitempty"`
 			Notices     []PageNotice  `json:"notices"`
+			Invite      bool          `json:"journalInvite,omitempty"`
 		}{
 			OK: false, Status: 409, PageID: r.PageID, Skill: r.Skill,
 			ExpectedGen: r.ExpectedGen, CurrentGen: r.CurrentGen,
-			Diff: r.Diff, View: r.ViewSnap, Notices: notices,
+			Diff: r.Diff, View: r.ViewSnap, Notices: notices, Invite: r.JournalInvite,
 		})
 	default:
 		type alias ApiActResponse
@@ -646,9 +690,11 @@ type ApiPermissionsResponse struct {
 // ApiAuditResponse is returned by GET /__api/audit.
 type ApiAuditResponse struct {
 	PageID      string                `json:"pageId,omitempty"`
+	Skill       string                `json:"skill,omitempty"`
 	Scope       string                `json:"scope,omitempty"`
 	ProjectSlug string                `json:"projectSlug,omitempty"`
 	Events      []AuditEvent          `json:"events"`
+	Journal     []JournalEntry        `json:"journal"`
 	Report      DiagnosticReport      `json:"report"`
 	Settings    *LayeredAuditSettings `json:"settings,omitempty"`
 }

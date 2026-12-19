@@ -1,0 +1,151 @@
+// Daemon tests for the agent journal: friction invites, anchoring, the workspace file, the audit join, and stale marking.
+package daemon
+
+import (
+	"context"
+	"net/http"
+	"net/url"
+	"os"
+	"path/filepath"
+	"testing"
+
+	"github.com/alanremarc/babavoss/backend/internal/contracts"
+)
+
+func TestJournalInviteAnchorAuditJoinAndStale(t *testing.T) {
+	home := t.TempDir()
+	project := t.TempDir()
+
+	const surface = `window.__surface = {
+  view: (route) => ({ route, title: "Picky", facts: {}, handles: [{ name: "ok", description: "Works" }] }),
+  act: (h) => (h === "ok" ? { ok: true } : { ok: false, status: 422, reason: "needs an open review" }),
+  dump: () => ({}),
+  load: () => {},
+};
+`
+	skillDir := makePackedSkill(t, project, "picky", map[string]any{
+		"schemaVersion": 1,
+		"name":          "picky",
+		"version":       "0.1.0",
+		"description":   "Refuses everything but ok",
+		"entry":         "./surface.ts",
+		"dist":          "./dist",
+	}, surface)
+
+	d, info := startTestDaemon(t, Options{
+		Home:              home,
+		Port:              intPtr(0),
+		DefaultProjectDir: project,
+		WatchSkills:       boolPtr(false),
+	})
+	ctx := context.Background()
+	auth := map[string]string{"Authorization": "Bearer " + info.Token}
+
+	proj, err := d.AddProject(ctx, contracts.ApiAddProjectRequest{Path: project, Name: "journal"})
+	if err != nil {
+		t.Fatalf("AddProject: %v", err)
+	}
+	opened, err := d.OpenPage(ctx, contracts.ApiOpenPageRequest{Skill: "picky", Headless: true, ProjectDir: project})
+	if err != nil {
+		t.Fatalf("OpenPage: %v", err)
+	}
+
+	// The invite fires once, on the refusal that completes the streak (default refusal loop = 3).
+	refuse := func() contracts.ApiActResponse {
+		t.Helper()
+		res, actErr := d.PerformAct(ctx, contracts.ApiActRequest{PageID: opened.PageID, Handle: "record", Gen: 0})
+		if actErr != nil || res.Status != 422 {
+			t.Fatalf("expected a 422 refusal, got %+v err=%v", res, actErr)
+		}
+		return res
+	}
+	if refuse().JournalInvite || refuse().JournalInvite {
+		t.Fatal("invited before the refusal loop threshold")
+	}
+	if !refuse().JournalInvite {
+		t.Fatal("expected an invite on the third refusal")
+	}
+	if refuse().JournalInvite {
+		t.Fatal("must not nag after the invite")
+	}
+
+	journalFile := filepath.Join(project, ".baba", "journal.local.json")
+	post := func(body map[string]any) *http.Response {
+		t.Helper()
+		return doReq(t, http.MethodPost, d.BaseURL()+"/__api/journal", "", auth, body)
+	}
+
+	// A page-addressed entry is normalized, stamped, and anchored to the refusal it follows.
+	written := decodeBodyJSON[contracts.ApiJournalWriteResponse](t, post(map[string]any{
+		"target": opened.PageID,
+		"text":   "  record refused me;\n facts never say a review must be open  ",
+	}))
+	entry := written.Entry
+	if !written.OK || written.File != journalFile {
+		t.Fatalf("unexpected write response: %+v", written)
+	}
+	if entry.Skill != "picky" || entry.PageID != opened.PageID || entry.Actor != contracts.AuditActorAgent {
+		t.Fatalf("entry not stamped with its page: %+v", entry)
+	}
+	if entry.Text != "record refused me; facts never say a review must be open" {
+		t.Fatalf("text not folded to one line: %q", entry.Text)
+	}
+	if entry.BundleSha256 == "" {
+		t.Fatal("entry must carry the skill's bundle hash")
+	}
+	if entry.After == nil || entry.After.Target != "record" || entry.After.Outcome != "422" || entry.After.Reason != "needs an open review" {
+		t.Fatalf("entry not anchored to the refusal: %+v", entry.After)
+	}
+	if _, statErr := os.Stat(journalFile); statErr != nil {
+		t.Fatalf("workspace journal not written: %v", statErr)
+	}
+	if _, statErr := os.Stat(filepath.Join(home, "journal.json")); !os.IsNotExist(statErr) {
+		t.Fatalf("a workspace entry must not touch the user-level journal: %v", statErr)
+	}
+
+	// A bare skill is a valid target: a complaint may come before any tab exists.
+	skillLevel := decodeBodyJSON[contracts.ApiJournalWriteResponse](t, post(map[string]any{
+		"target": "picky", "text": "promptware never says how to open a review", "projectDir": project,
+	}))
+	if skillLevel.Entry.PageID != "" || skillLevel.Entry.After != nil || skillLevel.Entry.Skill != "picky" {
+		t.Fatalf("unexpected skill-level entry: %+v", skillLevel.Entry)
+	}
+
+	if resp := post(map[string]any{"target": "ghost-0000", "text": "x"}); resp.StatusCode != http.StatusBadRequest {
+		t.Fatalf("unknown target: status %d, want 400", resp.StatusCode)
+	}
+	if resp := post(map[string]any{"target": "picky", "text": " \n "}); resp.StatusCode != http.StatusBadRequest {
+		t.Fatalf("empty text: status %d, want 400", resp.StatusCode)
+	}
+
+	// The journal rides along with the skill's audit, and narrows to a page on request.
+	auditURL := d.BaseURL() + "/__api/audit?scope=project&project=" + url.QueryEscape(proj.Slug) + "&skill=picky"
+	audit := decodeBodyJSON[contracts.ApiAuditResponse](t, doReq(t, http.MethodGet, auditURL, "", auth, nil))
+	if len(audit.Journal) != 2 || audit.Journal[0].PageID != opened.PageID || audit.Journal[1].PageID != "" {
+		t.Fatalf("expected both entries oldest-first in the skill audit, got %+v", audit.Journal)
+	}
+	if audit.Journal[0].Stale || audit.Journal[1].Stale {
+		t.Fatal("entries written against the current build must not be stale")
+	}
+	other := decodeBodyJSON[contracts.ApiAuditResponse](t, doReq(t, http.MethodGet, d.BaseURL()+"/__api/audit?scope=project&project="+url.QueryEscape(proj.Slug)+"&skill=elsewhere", "", auth, nil))
+	if len(other.Journal) != 0 {
+		t.Fatalf("another skill's audit must not show these entries: %+v", other.Journal)
+	}
+	paged := decodeBodyJSON[contracts.ApiJournalResponse](t, doReq(t, http.MethodGet, d.BaseURL()+"/__api/journal?target="+url.QueryEscape(opened.PageID), "", auth, nil))
+	if len(paged.Entries) != 1 || paged.File != journalFile {
+		t.Fatalf("expected one entry for the page, got %+v", paged)
+	}
+
+	// A success resets the streak, so the next run of refusals invites again.
+	if ok, actErr := d.PerformAct(ctx, contracts.ApiActRequest{PageID: opened.PageID, Handle: "ok", Gen: 0}); actErr != nil || !ok.OK {
+		t.Fatalf("expected ok act, got %+v err=%v", ok, actErr)
+	}
+
+	// Rebuilding the skill ages every entry written against the old build. Nobody resolves anything.
+	writeFile(t, filepath.Join(skillDir, "dist", "surface.js"), []byte(surface+"// rebuilt\n"))
+	d.invalidateSkillRegistryCache()
+	aged := decodeBodyJSON[contracts.ApiAuditResponse](t, doReq(t, http.MethodGet, auditURL, "", auth, nil))
+	if len(aged.Journal) != 2 || !aged.Journal[0].Stale || !aged.Journal[1].Stale {
+		t.Fatalf("expected both entries stale after a rebuild, got %+v", aged.Journal)
+	}
+}
