@@ -72,6 +72,9 @@
     display: none;
   }
 }
+@utility stable-gutter {
+  scrollbar-gutter: stable;
+}
 /* The theming tokens: the contract a baba's page uses, through Tailwind classes, to follow the person's theme and
    mode without knowing them. Each name below is the class suffix: bg-primary, text-muted-foreground, border-border,
    rounded-lg, text-meta, h-bar, font-mono. The colours are derived per mode from the theme's numbers, in theme.css;
@@ -98,7 +101,7 @@
               icon, rail-icon, glyph: icon sizes; spacing is Tailwind's, at 0.25rem a step */
 @theme {
   --spacing-menubar: 1.75rem;
-  --spacing-bar: 2rem;
+  --spacing-bar: 2.5rem;
   --spacing-row: 1.5rem;
   --spacing-rail-tab: 2rem;
   /* The upright rail starts with 6px of padding and a 4px gap after Home. End the header midway through that gap. */
@@ -106,8 +109,8 @@
   --spacing-icon: 0.875rem;
   --spacing-rail-icon: 1rem;
   --spacing-glyph: 0.75rem;
-  --text-badge: 0.5625rem;
-  --text-badge--line-height: 0.75rem;
+  --text-badge: 0.625rem;
+  --text-badge--line-height: 0.875rem;
   --text-meta: 0.6875rem;
   --text-meta--line-height: 1rem;
   --text-body: 0.75rem;
@@ -122,10 +125,13 @@
 @theme inline {
   --font-heading: var(--font-sans);
   --font-sans: "Inter Variable", sans-serif;
+  --color-well: var(--well);
+  --color-stage: var(--stage);
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-muted: var(--muted);
   --color-muted-foreground: var(--muted-foreground);
+  --color-subtle-foreground: var(--subtle-foreground);
   --color-card: var(--card);
   --color-card-foreground: var(--card-foreground);
   --color-popover: var(--popover);
@@ -136,10 +142,13 @@
   --color-primary-foreground: var(--primary-foreground);
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
+  --color-selection: var(--selection);
+  --color-selection-foreground: var(--selection-foreground);
   --color-destructive: var(--destructive);
   --color-success: var(--success);
   --color-warning: var(--warning);
   --color-info: var(--info);
+  --color-border-subtle: var(--border-subtle);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
@@ -156,10 +165,17 @@
   --color-chart-3: var(--chart-3);
   --color-chart-4: var(--chart-4);
   --color-chart-5: var(--chart-5);
+  --color-cat-1: var(--cat-1);
+  --color-cat-2: var(--cat-2);
+  --color-cat-3: var(--cat-3);
+  --color-cat-4: var(--cat-4);
+  --color-cat-5: var(--cat-5);
+  --color-cat-6: var(--cat-6);
   /* The kit's own, not the contract: a thread's two other voices, what the user side did beside its messages and what
      was put into the agent's context. */
   --color-thread-user: var(--thread-user);
   --color-thread-context: var(--thread-context);
+  --shadow-popover: var(--elevation-popover);
   --radius-sm: calc(var(--radius) * 0.6);
   --radius-md: calc(var(--radius) * 0.8);
   --radius-lg: var(--radius);
@@ -169,9 +185,11 @@
   --radius-4xl: calc(var(--radius) * 2.6);
 }
 
-/* The tokens beside the colours, which theme.css derives from the theme's three numbers. */
+/* Precision instrument geometry and elevation triplets beside theme.css colour tokens. */
 :root {
-  --radius: 0.625rem;
+  color-scheme: light;
+  --radius: 0.375rem;
+  --elevation-popover: 0 4px 16px oklch(0 0 0 / 8%), 0 1px 2px oklch(0 0 0 / 6%);
   /* shadcn's other sidebar tokens, which a component added by its CLI reads: the chrome's, from the theme's own. */
   --sidebar-foreground: var(--foreground);
   --sidebar-primary: var(--primary);
@@ -187,9 +205,44 @@
 }
 
 .dark {
+  color-scheme: dark;
+  --elevation-popover: 0 8px 24px oklch(0 0 0 / 42%), 0 1px 0 oklch(1 0 0 / 6%) inset;
   --scrollbar-thumb: color-mix(in oklch, var(--foreground) 16%, transparent);
   --scrollbar-thumb-hover: color-mix(in oklch, var(--foreground) 32%, transparent);
   --scrollbar-thumb-active: color-mix(in oklch, var(--foreground) 48%, transparent);
+}
+
+/* High-contrast preference: lift component edges & subtle ink to >= 3:1 automatically. */
+@media (prefers-contrast: more) {
+  :root,
+  [data-theme] {
+    --border-subtle: oklch(0.165 0 0 / 22%);
+    --border: oklch(0.165 0 0 / 34%);
+    --input: oklch(0.165 0 0 / 50%);
+    --subtle-foreground: var(--muted-foreground);
+  }
+  .dark,
+  .dark [data-theme]:not(.light) {
+    --border-subtle: oklch(1 0 0 / 24%);
+    --border: oklch(1 0 0 / 36%);
+    --input: oklch(1 0 0 / 52%);
+    --subtle-foreground: var(--muted-foreground);
+  }
+  [data-slot="segmented"],
+  [data-slot="scale-stepper"] {
+    box-shadow: inset 0 0 0 1px var(--border);
+  }
+  [data-slot="segmented-item"][data-state="on"],
+  [data-slot="scale-stepper-readout"] {
+    box-shadow: inset 0 0 0 1px var(--input);
+  }
+}
+
+@media (forced-colors: active) {
+  :focus-visible {
+    outline: 2px solid Highlight !important;
+    outline-offset: 2px;
+  }
 }
 
 @layer base {

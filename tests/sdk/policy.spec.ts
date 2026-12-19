@@ -50,6 +50,65 @@ describe("capability policy evaluator", () => {
       expect(undeclared.code).toBe(ERROR_CODES.E_CAPABILITY_DENIED)
     }
 
+    const auditAllowed = evaluateCapability(
+      {
+        skill: "other",
+        capability: "host.fs.read",
+        bundleSha256: "abc123def456",
+        bundleMode: "packed",
+        workspaceRoot: "/work",
+        declared: DECLARED,
+        targetPath: "/work/README.md",
+      },
+      STORE,
+    )
+    expect(auditAllowed.allowed).toBe(true)
+
+    const revoked = evaluateCapability(
+      {
+        skill: "other",
+        capability: "host.fs.read",
+        bundleSha256: "abc123def456",
+        bundleMode: "packed",
+        workspaceRoot: "/work",
+        declared: DECLARED,
+        targetPath: "/work/README.md",
+        revokedLocally: true,
+      },
+      STORE,
+    )
+    expect(revoked.allowed).toBe(false)
+
+    const execNetFs = evaluateCapability(
+      {
+        skill: "other",
+        capability: "host.fs.read",
+        bundleSha256: "abc123def456",
+        bundleMode: "packed",
+        workspaceRoot: "/work",
+        declared: DECLARED,
+        targetPath: "/work/README.md",
+        guardrails: "exec_net",
+      },
+      STORE,
+    )
+    expect(execNetFs.allowed).toBe(true)
+
+    const execNetShell = evaluateCapability(
+      {
+        skill: "other",
+        capability: "host.exec",
+        bundleSha256: "abc123def456",
+        bundleMode: "packed",
+        workspaceRoot: "/work",
+        declared: DECLARED,
+        command: "git",
+        guardrails: "exec_net",
+      },
+      STORE,
+    )
+    expect(execNetShell.allowed).toBe(false)
+
     const ungranted = evaluateCapability(
       {
         skill: "other",
@@ -59,6 +118,7 @@ describe("capability policy evaluator", () => {
         workspaceRoot: "/work",
         declared: DECLARED,
         targetPath: "/work/README.md",
+        guardrails: "strict",
       },
       STORE,
     )
@@ -73,6 +133,7 @@ describe("capability policy evaluator", () => {
         workspaceRoot: "/work",
         declared: DECLARED,
         targetPath: "/work/README.md",
+        guardrails: "strict",
       },
       STORE,
     )
@@ -216,6 +277,7 @@ describe("capability policy evaluator", () => {
         workspaceRoot: "/work",
         declared: DECLARED,
         targetPath: "/work/a.md",
+        guardrails: "strict",
       },
       devStore,
     )

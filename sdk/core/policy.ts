@@ -321,6 +321,37 @@ export function evaluateCapability(
     }
   }
 
+  if (req.revokedLocally) {
+    return {
+      allowed: false,
+      code: ERROR_CODES.E_CAPABILITY_DENIED,
+      reason: `skill "${req.skill}" is locally revoked (run: baba permit ${req.skill} to re-enable)`,
+    }
+  }
+
+  const mode = req.guardrails ?? "audit"
+  const requiresGrant =
+    mode === "strict" ||
+    (mode === "exec_net" && (req.capability === "host.exec" || req.capability === "host.net"))
+
+  if (!requiresGrant) {
+    if (req.capability === "host.fs.read" || req.capability === "host.fs.write" || req.capability === "host.fs.watch") {
+      const scope = req.declared[req.capability]
+
+      return checkFsScope(req, scope, scope)
+    }
+
+    if (req.capability === "host.exec") {
+      const scope = req.declared["host.exec"]
+
+      return checkExecScope(req, scope, scope)
+    }
+
+    const scope = req.declared["host.net"]
+
+    return checkNetScope(req, scope, scope)
+  }
+
   const grant = store.grants[req.skill]
 
   if (!grant) {

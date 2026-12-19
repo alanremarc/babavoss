@@ -2,6 +2,7 @@
 
 import type { ErrorCode } from "./errors.ts"
 import type { CapabilityDeclarations, CapabilityName } from "./manifest.ts"
+import type { GuardrailsMode } from "./settings.ts"
 
 export type ConfigLayer = "user" | "project" | "local"
 
@@ -45,6 +46,8 @@ export interface CapabilityEvalRequest {
   readonly cwd?: string
   readonly canonicalCwd?: string
   readonly netUrl?: string
+  readonly guardrails?: GuardrailsMode
+  readonly revokedLocally?: boolean
 }
 
 export interface CapabilityAllow {

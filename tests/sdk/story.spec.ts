@@ -88,11 +88,12 @@ describe("defineSurface + story()", () => {
     expect(rt.after.facts.count).toBe(2)
   })
 
-  it("denies ungranted host.* syscalls cleanly", async () => {
+  it("denies ungranted host.* syscalls cleanly under strict guardrails", async () => {
     const s = await story({
       skill: "counter",
       workspaceRoot: "/workspace",
       declaredCapabilities: { "host.fs.write": { paths: ["$WORKSPACE/**"] } },
+      guardrails: "strict",
       create: createCounterSurface,
     })
 

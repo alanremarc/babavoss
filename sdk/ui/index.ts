@@ -31,6 +31,9 @@ export { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "./comp
 export { Toggle, toggleVariants } from "./components/toggle.tsx"
 export { ToggleGroup, ToggleGroupItem } from "./components/toggle-group.tsx"
 export { Badge, badgeVariants } from "./components/badge.tsx"
+export { PropertyRow, type PropertyRowProps, type PropertyState } from "./components/property-row.tsx"
+export { ScrubInput, clampScrubValue, evaluateNumericExpression, type ScrubInputProps } from "./components/scrub-input.tsx"
+export { Segmented, type SegmentedOption, type SegmentedProps } from "./components/segmented.tsx"
 export { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "./components/resizable.tsx"
 export {
   ContextMenu,
@@ -66,4 +69,16 @@ export {
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "./components/dropdown-menu.tsx"
-export { bounded, derive, PRESETS, presetOf, varsOf, VIVID_CHROMA, type Theme, type PresetId } from "./theme.ts"
+export {
+  bounded,
+  CURATED_THEMES,
+  derive,
+  matchCuratedTheme,
+  PRESETS,
+  presetOf,
+  varsOf,
+  VIVID_CHROMA,
+  type CuratedTheme,
+  type PresetId,
+  type Theme,
+} from "./theme.ts"

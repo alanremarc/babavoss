@@ -172,6 +172,14 @@ export interface ProjectRecord {
 }
 
 export interface ApiProjectSummary extends ProjectRecord {
+  readonly displayPath?: string
+  readonly isGit?: boolean
+  readonly isWorktree?: boolean
+  readonly branch?: string
+  readonly repoRoot?: string
+  readonly icon?: string
+  readonly iconColor?: string
+  readonly iconFgColor?: string
   readonly exists: boolean
   readonly skillCount: number
   readonly openPages: number
@@ -192,9 +200,12 @@ export interface ApiSkillsResponse {
   readonly skills: readonly ApiSkillSummary[]
 }
 
+import type { PageSnapshotMeta } from "./save.ts"
+
 export interface ApiPageSummary {
   readonly pageId: string
   readonly skill: string
+  readonly title?: string
   readonly projectDir: string
   readonly runtime: PageRuntimeKind
   readonly gen: number
@@ -203,6 +214,7 @@ export interface ApiPageSummary {
   readonly studioUrl: string
   readonly updatedAt: string
   readonly hasSave: boolean
+  readonly snapshotCount?: number
 }
 
 export interface ApiPagesResponse {
@@ -229,6 +241,7 @@ export interface ApiOpenPageResponse {
 
 export interface ApiClosePageRequest {
   readonly pageId: string
+  readonly projectDir?: string
 }
 
 export interface ApiClosePageResponse {
@@ -240,6 +253,7 @@ export interface ApiClosePageResponse {
 
 export interface ApiReloadPageRequest {
   readonly pageId: string
+  readonly projectDir?: string
 }
 
 export interface ApiReloadPageResponse {
@@ -250,10 +264,64 @@ export interface ApiReloadPageResponse {
   readonly bundleSha256: string
 }
 
+export interface ApiListSnapshotsResponse {
+  readonly pageId: string
+  readonly skill: string
+  readonly snapshots: readonly PageSnapshotMeta[]
+}
+
+export interface ApiSaveSnapshotRequest {
+  readonly label?: string
+  readonly projectDir?: string
+  readonly project?: string
+}
+
+export interface ApiSaveSnapshotResponse {
+  readonly ok: true
+  readonly pageId: string
+  readonly skill: string
+  readonly snapshot: PageSnapshotMeta
+}
+
+export interface ApiRestoreSnapshotRequest {
+  readonly projectDir?: string
+  readonly project?: string
+}
+
+export interface ApiRestoreSnapshotResponse {
+  readonly ok: true
+  readonly pageId: string
+  readonly skill: string
+  readonly gen: number
+  readonly restored: PageSnapshotMeta
+  readonly autoSnapshot?: PageSnapshotMeta
+}
+
+export interface ApiResetPageRequest {
+  readonly projectDir?: string
+  readonly project?: string
+}
+
+export interface ApiResetPageResponse {
+  readonly ok: true
+  readonly pageId: string
+  readonly skill: string
+  readonly gen: number
+  readonly autoSnapshot?: PageSnapshotMeta
+}
+
+export interface ApiDeleteSnapshotResponse {
+  readonly ok: true
+  readonly pageId: string
+  readonly snapshotId: string
+  readonly removed: boolean
+}
+
 export interface ApiViewRequest {
   readonly pageId: string
   readonly route: string
   readonly full?: boolean
+  readonly projectDir?: string
 }
 
 export interface ApiViewResponse {
@@ -269,6 +337,7 @@ export interface ApiActRequest {
   readonly payload?: unknown
   readonly gen: number
   readonly route?: string
+  readonly projectDir?: string
 }
 
 export interface ApiActOkResponse {
@@ -328,6 +397,7 @@ export type ApiBatchStep =
 
 export interface ApiBatchRequest {
   readonly startGen?: number
+  readonly projectDir?: string
   readonly steps: readonly ApiBatchStep[]
 }
 
@@ -476,6 +546,7 @@ export interface ApiRestartResponse {
 
 export type StudioEventKind =
   | "pages_changed"
+  | "snapshots_changed"
   | "projects_changed"
   | "skills_changed"
   | "permissions_changed"

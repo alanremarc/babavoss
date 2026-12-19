@@ -13,6 +13,7 @@ import type {
   FsWatchParams,
   FsWriteParams,
   FsWriteResult,
+  GuardrailsMode,
   HostCapabilityClient,
   NetParams,
   NetResult,
@@ -109,6 +110,7 @@ export interface StoryOptions {
   readonly workspaceRoot?: string
   readonly declaredCapabilities?: CapabilityDeclarations
   readonly grantedCapabilities?: CapabilityDeclarations
+  readonly guardrails?: GuardrailsMode
   readonly bundleSha256?: string
   readonly create: (host: HostCapabilityClient) => SurfaceGlobal | Promise<SurfaceGlobal>
   readonly host?: MockHostHandlers
@@ -187,6 +189,7 @@ function createMockHost(
         bundleMode: "packed",
         workspaceRoot,
         declared,
+        ...(options.guardrails !== undefined ? { guardrails: options.guardrails } : {}),
         ...(extra.targetPath !== undefined ? { targetPath: extra.targetPath, canonicalTargetPath: extra.targetPath } : {}),
         ...(extra.command !== undefined ? { command: extra.command } : {}),
         ...(extra.cwd !== undefined ? { cwd: extra.cwd, canonicalCwd: extra.cwd } : {}),

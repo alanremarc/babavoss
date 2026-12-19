@@ -10,6 +10,8 @@ export type RailSide = "left" | "right"
 
 export type MotionPref = "full" | "reduced"
 
+export type GuardrailsMode = "audit" | "exec_net" | "strict"
+
 export interface StudioSettings {
   readonly schemaVersion: 1
   readonly mode: AppearanceMode
@@ -20,6 +22,10 @@ export interface StudioSettings {
   readonly side: RailSide
   readonly motion: MotionPref
   readonly scale: number
+  readonly guardrails: GuardrailsMode
+  readonly workspaceIcon?: string
+  readonly workspaceColor?: string
+  readonly workspaceIconColor?: string
 }
 
 export type StudioSettingKey = keyof Omit<StudioSettings, "schemaVersion">
@@ -53,4 +59,5 @@ export const DEFAULT_STUDIO_SETTINGS: StudioSettings = {
   side: "left",
   motion: "full",
   scale: 1,
+  guardrails: "audit",
 }
