@@ -6,9 +6,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
 <title>Baba VOSS — Your skills need a father.</title>
-<meta name="description" content="Your skills need a father. One skill that gives you a studio — opinionated promptware shaped for LLM relevance realization, with live, auditable Pages when prose isn't enough.">
+<meta name="description" content="Your skills need a father. One skill that gives you a studio — sharp instructions your agent actually follows, and shared live pages when chat isn't enough.">
 <meta property="og:title" content="Baba VOSS — Your skills need a father.">
-<meta property="og:description" content="One skill that gives you a studio — opinionated promptware shaped for LLM relevance realization, with live, auditable Pages when prose isn't enough.">
+<meta property="og:description" content="One skill that gives you a studio — sharp instructions your agent actually follows, and shared live pages when chat isn't enough.">
 <meta property="og:url" content="https://babavoss.org/">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <style>
@@ -219,20 +219,114 @@
   }
   .pane-label .live { color: var(--accent) }
 
-  /* Beat 1: Microscope rows */
-  .scope-list { display: flex; flex-direction: column }
-  .scope-row {
-    display: grid;
-    grid-template-columns: 1fr auto;
-    align-items: center;
-    gap: 12px;
-    padding: 11px 18px;
-    border-top: 1px solid var(--line);
-    font-size: 13.5px;
+  /* Beat 1: Wall of rules vs structured attention */
+  .wall {
+    position: relative;
+    font-size: 12.5px;
+    line-height: 1.55;
+    color: var(--muted);
+    max-height: 184px;
+    overflow: hidden;
   }
-  .scope-row:first-child { border-top: 0 }
-  .scope-name { display: inline-flex; align-items: center; gap: 8px; color: var(--strong); font-weight: 550 }
-  .scope-desc { font-size: 12.5px; color: var(--muted); margin-top: 1px }
+  .wall p { margin: 0 0 6px }
+  .wall::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 44px;
+    background: linear-gradient(to bottom, transparent, var(--panel));
+    pointer-events: none;
+  }
+  .wall-foot {
+    margin: 10px 0 0;
+    font-size: 12px;
+    color: var(--muted);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .moment-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .moment-card {
+    border: 1px solid var(--line);
+    border-radius: 9px;
+    background: var(--soft);
+    overflow: hidden;
+    transition: border-color 0.14s, background 0.14s;
+  }
+  .moment-card.active {
+    border-color: var(--accent);
+    background: var(--panel);
+  }
+  .moment-trigger {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 9px 12px;
+    border: 0;
+    background: transparent;
+    color: var(--muted);
+    font: inherit;
+    font-size: 13px;
+    font-weight: 550;
+    text-align: left;
+    cursor: pointer;
+    transition: color 0.12s;
+  }
+  .moment-trigger:hover { color: var(--strong) }
+  .moment-card.active .moment-trigger {
+    color: var(--strong);
+    background: var(--accent-soft);
+  }
+  .moment-title { display: inline-flex; align-items: center; gap: 8px }
+  .moment-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--line-strong);
+    flex-shrink: 0;
+  }
+  .moment-card.active .moment-dot { background: var(--accent) }
+  .moment-state {
+    font-size: 11px;
+    font-weight: 500;
+    color: var(--muted);
+  }
+  .moment-card.active .moment-state { color: var(--accent) }
+  .cue-block {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    padding: 10px 12px 11px;
+    border-top: 1px solid var(--line);
+  }
+  .cue-row {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    font-size: 12.5px;
+    line-height: 1.45;
+  }
+  .cue-badge {
+    flex-shrink: 0;
+    font-size: 10px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    padding: 1px 6px;
+    border-radius: 4px;
+  }
+  .cue-badge.on { color: var(--accent); background: var(--accent-soft) }
+  .cue-badge.off { color: var(--muted); background: var(--soft); border: 1px solid var(--line) }
+  .cue-text { color: var(--strong) }
+  .cue-text.muted { color: var(--muted); text-decoration: line-through; text-decoration-color: var(--line-strong) }
   .tag {
     font-size: 11px;
     font-weight: 500;
@@ -245,16 +339,68 @@
   .tag.page { color: var(--accent); background: var(--accent-soft); border-color: transparent }
   .tag.ok { color: var(--ok); background: var(--ok-soft); border-color: transparent }
   .tag.warn { color: var(--warn); background: transparent; border-color: var(--line) }
-  .scope-meta { display: inline-flex; align-items: center; gap: 10px; font-size: 12px; color: var(--muted); white-space: nowrap }
-  .dots { display: inline-flex; align-items: center; gap: 4px }
-  .dots i { width: 6px; height: 6px; border-radius: 50%; background: var(--line-strong); display: block }
-  .dots i.on { background: var(--accent) }
 
-  /* Beat 2: Interactive Page */
+  /* Beat 2: Interactive Page + Composer with hidden attachment */
+  .composer {
+    border: 1px solid var(--line-strong);
+    border-radius: 10px;
+    background: var(--soft);
+    overflow: hidden;
+  }
+  .composer-input {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 10px 12px;
+    background: var(--panel);
+  }
+  .composer-msg {
+    font-size: 13.5px;
+    color: var(--strong);
+  }
+  .composer-send {
+    flex-shrink: 0;
+    font-size: 11.5px;
+    font-weight: 550;
+    padding: 3px 9px;
+    border-radius: 6px;
+    background: var(--strong);
+    color: var(--bg);
+    user-select: none;
+  }
+  .composer-attach {
+    border-top: 1px dashed var(--line-strong);
+    padding: 10px 12px 11px;
+    background: var(--soft);
+  }
+  .attach-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 8px;
+    font-size: 11px;
+    color: var(--muted);
+  }
+  .attach-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    color: var(--muted);
+    font-weight: 550;
+  }
+  .attach-badge i {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--accent);
+    display: inline-block;
+  }
   .term {
     margin: 0;
-    font-size: 12.5px;
-    line-height: 1.62;
+    font-size: 12px;
+    line-height: 1.58;
     white-space: pre;
     overflow-x: auto;
     color: var(--text);
@@ -326,7 +472,8 @@
     justify-content: space-between;
     gap: 8px;
   }
-  .grant-cap span:last-child { color: var(--muted) }
+  .grant-cap .audit-ok { color: var(--ok) }
+  .grant-cap .audit-deny { color: var(--accent) }
   .audit-lines { display: flex; flex-direction: column; gap: 7px; font-size: 12px }
   .audit-row {
     display: flex;
@@ -405,8 +552,7 @@
       <span>Baba VOSS</span>
     </a>
     <nav class="nav" aria-label="Links">
-      <a href="https://github.com/alanremarc/babavoss/blob/main/skills/babavoss/SKILL.md">SKILL.md</a>
-      <a href="https://github.com/alanremarc/babavoss/blob/main/docs/DESIGN.md">Design</a>
+      <a href="https://github.com/alanremarc/babavoss/blob/main/docs/DESIGN.md">How it works</a>
       <a href="https://github.com/alanremarc/babavoss">GitHub</a>
     </nav>
   </header>
@@ -414,7 +560,7 @@
   <section class="hero">
     <p class="eyebrow mono"><strong>Baba</strong> (Swahili: father) · <strong>VOSS</strong> (Very Opinionated Skill Studio)</p>
     <h1>Your skills need a father.</h1>
-    <p class="lead">One skill that gives you a studio — an opinionated way to build Agent Skills that actually focus, with live, auditable Pages when prose isn't enough.</p>
+    <p class="lead">One skill that gives you a studio — an opinionated way to craft Agent Skills that stay focused, with live shared pages when chat isn't enough.</p>
 
     <div class="install">
       <span class="prompt mono" aria-hidden="true">$</span>
@@ -430,137 +576,140 @@
       <span class="dot" aria-hidden="true">·</span>
       <span>Claude Code, Codex, Antigravity</span>
       <span class="dot" aria-hidden="true">·</span>
-      <span>Single Go binary · Local only</span>
+      <span>100% local</span>
     </div>
   </section>
 
   <section class="beats" aria-label="Core capabilities">
-    <!-- Beat 1: Promptware -->
+    <!-- Beat 1: Relevance Realization (Interactive Before/After) -->
     <article>
       <div class="beat-head">
         <div>
           <div class="beat-kicker mono">01 · Relevance Realization</div>
-          <h2 class="beat-title">Teach them what to notice.</h2>
-          <p class="beat-sub">An opinionated craft and microscope for <code>SKILL.md</code> — framings, situation gates, and Attend/Mute cues instead of walls of rules.</p>
-        </div>
-      </div>
-      <div class="card">
-        <div class="scope-list">
-          <div class="scope-row">
-            <div>
-              <div class="scope-name">Explorer <span class="tag page mono">page</span></div>
-              <div class="scope-desc">Filesystem Memory Keeper · 1 always · 2 gated · 4 cues</div>
-            </div>
-            <div class="scope-meta mono">
-              <span class="dots" title="1 always loaded, 2 gated"><i class="on"></i><i></i><i></i></span>
-              <span>48L</span>
-            </div>
-          </div>
-          <div class="scope-row">
-            <div>
-              <div class="scope-name">Review <span class="tag page mono">page</span></div>
-              <div class="scope-desc">Evidence Keeper · 1 always · 3 gated · 6 cues</div>
-            </div>
-            <div class="scope-meta mono">
-              <span class="dots" title="1 always loaded, 3 gated"><i class="on"></i><i></i><i></i><i></i></span>
-              <span>54L</span>
-            </div>
-          </div>
-          <div class="scope-row">
-            <div>
-              <div class="scope-name">Legacy deploy skill <span class="tag warn mono">1 warning</span></div>
-              <div class="scope-desc">plain prose · overloaded aperture · no gates</div>
-            </div>
-            <div class="scope-meta mono">
-              <span>332L</span>
-            </div>
-          </div>
-        </div>
-      </div>
-    </article>
-
-    <!-- Beat 2: Pages (Live interactive demo) -->
-    <article>
-      <div class="beat-head">
-        <div>
-          <div class="beat-kicker mono">02 · Skill Software</div>
-          <h2 class="beat-title">Work side by side.</h2>
-          <p class="beat-sub">When prose isn't enough, give the skill a live-reloaded Page. Click any row — your agent reads the exact diff on its next turn.</p>
+          <h2 class="beat-title">When everything is a rule, nothing is.</h2>
+          <p class="beat-sub">Agents don't execute walls of rules — they act on what feels relevant right now. Instead of listing dos and don'ts, you <strong>design framings</strong>: shaping what becomes more salient and what fades into the background for each moment.</p>
         </div>
       </div>
       <div class="card split">
         <div class="pane">
           <div class="pane-label mono">
-            <span>What your agent reads</span>
-            <span id="demo-gen">gen 1</span>
+            <span>Typical skill</span>
+            <span class="tag warn">flat rules</span>
           </div>
-          <pre id="demo-term" class="term mono"></pre>
+          <div class="wall" aria-label="Example of a cluttered flat skill">
+            <p>• Always keep the tone clear and concise, never sound robotic or overly formal.</p>
+            <p>• Double-check every link, pricing tier, and date before sending anything out.</p>
+            <p>• Start with the main takeaway in the first two sentences so readers don't drop off.</p>
+            <p>• Never use buzzwords, hype adjectives, or vague claims without a concrete example.</p>
+            <p>• Make sure mobile layout wraps cleanly and buttons have clear labels.</p>
+            <p>• If a claim isn't verified yet, flag it instead of guessing or smoothing it over.</p>
+            <p>• Include one clear next step at the bottom — never three competing asks.</p>
+          </div>
+          <p class="wall-foot">
+            <span>Every line shouts at the same volume.</span>
+            <span class="mono">14 rules</span>
+          </p>
         </div>
         <div class="pane">
           <div class="pane-label mono">
-            <span class="live">What you see · interactive</span>
+            <span class="live">Designed framings · by moment</span>
+            <span>click a framing</span>
+          </div>
+          <div id="moment-stack" class="moment-stack" role="region" aria-label="Designed framings by moment"></div>
+        </div>
+      </div>
+    </article>
+
+    <!-- Beat 2: Shared Pages (Live interactive demo) -->
+    <article>
+      <div class="beat-head">
+        <div>
+          <div class="beat-kicker mono">02 · Live Pages</div>
+          <h2 class="beat-title">Work side by side.</h2>
+          <p class="beat-sub">When typing in chat slows you down, open a live page beside it. Click what you want — your agent sees your exact change on its next turn.</p>
+        </div>
+      </div>
+      <div class="card split">
+        <div class="pane">
+          <div class="pane-label mono">
+            <span>Your chat</span>
+            <span>next turn</span>
+          </div>
+          <div class="composer">
+            <div class="composer-input">
+              <span class="composer-msg">Finish the ones still in draft.</span>
+              <span class="composer-send" aria-hidden="true">Send ↑</span>
+            </div>
+            <div class="composer-attach">
+              <div class="attach-head mono">
+                <span class="attach-badge"><i aria-hidden="true"></i>Hidden page context</span>
+                <span id="demo-gen">synced</span>
+              </div>
+              <pre id="demo-term" class="term mono"></pre>
+            </div>
+          </div>
+        </div>
+        <div class="pane">
+          <div class="pane-label mono">
+            <span class="live">What you see · try clicking</span>
             <button id="demo-reset" class="btn ghost mono" type="button" hidden>Reset</button>
           </div>
           <div id="demo-ui" class="demo-ui" role="group" aria-label="Interactive page demo"></div>
           <p class="demo-hint">
-            <span>Click a row to toggle its status.</span>
-            <span class="mono">p-a1</span>
+            <span>Click any row to toggle its status.</span>
+            <span>No surprise turns</span>
           </p>
         </div>
       </div>
     </article>
 
-    <!-- Beat 3: Trust & Audit -->
+    <!-- Beat 3: Trace & Improve -->
     <article>
       <div class="beat-head">
         <div>
-          <div class="beat-kicker mono">03 · Permissions &amp; Audit</div>
-          <h2 class="beat-title">Clear rules under your roof.</h2>
-          <p class="beat-sub">Skill software runs with zero ambient shell access. Capabilities are SHA-256 pinned, approved only by you, and logged.</p>
+          <div class="beat-kicker mono">03 · Trace &amp; Improve</div>
+          <h2 class="beat-title">Every run teaches the skill.</h2>
+          <p class="beat-sub">No permission popups getting in your way. Every run is quietly recorded — so you and your agent can spot friction, trim waste, and sharpen the skill from real use.</p>
         </div>
       </div>
       <div class="card split">
         <div class="pane">
           <div class="pane-label mono">
-            <span>Human-only grant</span>
-            <span class="tag ok">pinned</span>
+            <span>Run trace</span>
+            <span>always on</span>
           </div>
-          <div class="grant-box">
-            <div class="grant-head">
-              <strong>explorer</strong>
-              <span class="mono" style="font-size:12px;color:var(--muted)">sha256:9f3a…c41e</span>
+          <div class="audit-lines">
+            <div class="audit-row">
+              <span class="audit-k">Opened launch checklist</span>
+              <span style="color:var(--muted)">instant</span>
             </div>
-            <div class="grant-cap mono">
-              <span>host.fs.read</span>
-              <span>$WORKSPACE/**</span>
+            <div class="audit-row">
+              <span class="audit-k">Agent retried "Publish" twice</span>
+              <span class="audit-deny">friction</span>
             </div>
-            <div class="grant-cap mono">
-              <span>host.exec</span>
-              <span>git (allowlisted)</span>
+            <div class="audit-row">
+              <span class="audit-k">View loaded 4× extra detail</span>
+              <span class="audit-deny">heavy</span>
+            </div>
+            <div class="audit-row">
+              <span class="audit-k">You updated "Mobile layout"</span>
+              <span class="audit-ok">saved</span>
             </div>
           </div>
         </div>
         <div class="pane">
           <div class="pane-label mono">
-            <span>Audit ledger</span>
-            <span>audit/p-a1.jsonl</span>
+            <span class="live">What to tighten next</span>
+            <span class="tag ok">2 signals</span>
           </div>
-          <div class="audit-lines mono">
-            <div class="audit-row">
-              <span class="audit-k">view /</span>
-              <span style="color:var(--muted)">412B · 2ms</span>
+          <div class="grant-box">
+            <div class="grant-cap" style="flex-direction:column;gap:3px">
+              <strong>Clarify the "Publish" framing</strong>
+              <span style="color:var(--muted);font-size:12px">Agent retried twice before noticing an item was still in draft.</span>
             </div>
-            <div class="audit-row">
-              <span class="audit-k">act toggle_status</span>
-              <span class="audit-ok">200 · gen 1→2</span>
-            </div>
-            <div class="audit-row">
-              <span class="audit-k">host.fs.read</span>
-              <span class="audit-ok">allow</span>
-            </div>
-            <div class="audit-row">
-              <span class="audit-k">host.net</span>
-              <span class="audit-deny">deny · ungranted</span>
+            <div class="grant-cap" style="flex-direction:column;gap:3px">
+              <strong>Trim the default view</strong>
+              <span style="color:var(--muted);font-size:12px">Hide completed items until asked to keep context light.</span>
             </div>
           </div>
         </div>
@@ -574,10 +723,10 @@
       <summary>The Baba VOSS opinion</summary>
       <div class="detail-body">
         <ul>
-          <li><strong>Relevance over rule dumps:</strong> LLMs don't reliably execute 400-line checklists — they act on what becomes salient in the current framing. Use situation gates and explicit <code>Attend</code> / <code>Mute</code> cues.</li>
-          <li><strong>Prose for intent, Pages for mechanics:</strong> teach <em>when</em> and <em>why</em> in <code>SKILL.md</code>; move state, rules, and tools into a Page whose live <code>view()</code> and offered <code>handles</code> drive the work.</li>
-          <li><strong>Transparent by default:</strong> your agent reads structured diffs while you see and click the exact same live state beside your chat.</li>
-          <li><strong>Nothing runs in the dark:</strong> zero ambient shell access — every capability is SHA-256 pinned, approved only by you, and logged.</li>
+          <li><strong>Design framings, not rule dumps:</strong> agents act through <em>relevance realization</em> — what becomes salient in the current framing. Instead of 400-line checklists, shape what stands out and what fades into the background for each moment.</li>
+          <li><strong>Words for judgment, Pages for hands-on work:</strong> keep the <em>when</em> and <em>why</em> in prose, and move interactive work into a shared Page where you can click, compare, and shape directly.</li>
+          <li><strong>Transparent by default:</strong> you and your agent look at the exact same live state — no hidden scripts, no blind edits.</li>
+          <li><strong>Audit first, optimize from reality:</strong> every run leaves a trace of what worked and where the agent stumbled — so skills get sharper over time instead of blocking you with popups. Optional guardrails stay available whenever you want them.</li>
         </ul>
       </div>
     </details>
@@ -586,9 +735,9 @@
       <summary>How first run works</summary>
       <div class="detail-body">
         <ol>
-          <li>Install the skill user-wide with <code>npx skills add alanremarc/babavoss -g</code> (omit <code>-g</code> for a single project).</li>
-          <li>Invoke <strong>babavoss</strong> in any project — your agent installs the static <code>baba</code> binary once if missing and runs <code>baba open</code> to open Baba Studio on that repo.</li>
-          <li>If no background daemon is installed yet, your agent offers a link to Home (<code>http://localhost:7777/</code>) where you can opt into the auto-start daemon so future runs are instant.</li>
+          <li>Install the skill with <code>npx skills add alanremarc/babavoss -g</code> (omit <code>-g</code> for a single project).</li>
+          <li>Use <strong>babavoss</strong> in any project — your agent sets up Baba Studio automatically and opens it in your browser.</li>
+          <li>Optionally turn on the background service from the Home screen so Baba Studio opens instantly next time.</li>
         </ol>
       </div>
     </details>
@@ -597,21 +746,10 @@
       <summary>Included skills (4)</summary>
       <div class="detail-body">
         <ul>
-          <li><strong>explorer</strong> — filesystem map, change reach, and self-verifying project memory.</li>
-          <li><strong>imagine</strong> — nested spatial boards (<code>*.canvas.json</code>) for architecture and causal trade-offs.</li>
-          <li><strong>review</strong> — multi-perspective change review with deterministic, tamper-free scoring.</li>
-          <li><strong>verification</strong> — live, step-by-step use-case walkthroughs with recorded evidence.</li>
-        </ul>
-      </div>
-    </details>
-
-    <details>
-      <summary>Why Pages instead of raw scripts</summary>
-      <div class="detail-body">
-        <ul>
-          <li><strong>Same contract headless or visual:</strong> every Page runs cross-origin on <code>&lt;skill&gt;.&lt;pageId&gt;.localhost:7777</code> and promotes seamlessly from headless execution to a live browser tab.</li>
-          <li><strong>Write-through checkpoints:</strong> every state change saves to <code>~/.surface/saves/&lt;pageId&gt;.save.json</code> — repos stay git-clean, closed pages resume intact.</li>
-          <li><strong>3-layer scoped config:</strong> user defaults (<code>~/.surface/</code>), team git-tracked grants (<code>.baba/*.json</code>), and local worktree overrides (<code>.baba/*.local.json</code>).</li>
+          <li><strong>explorer</strong> — a living map of your project and what changed, with notes that tell you when they go out of date.</li>
+          <li><strong>imagine</strong> — visual boards to lay out ideas, architecture, and trade-offs in space instead of walls of text.</li>
+          <li><strong>review</strong> — multi-perspective review where every finding is recorded and scored transparently.</li>
+          <li><strong>verification</strong> — step-by-step walkthroughs of real user flows with recorded results.</li>
         </ul>
       </div>
     </details>
@@ -619,8 +757,8 @@
 
   <footer>
     <a href="https://github.com/alanremarc/babavoss">GitHub</a>
-    <a href="https://github.com/alanremarc/babavoss/blob/main/skills/babavoss/SKILL.md">SKILL.md</a>
-    <a href="https://github.com/alanremarc/babavoss/blob/main/docs/DESIGN.md">Architecture</a>
+    <a href="https://github.com/alanremarc/babavoss/blob/main/skills/babavoss/SKILL.md">Skill</a>
+    <a href="https://github.com/alanremarc/babavoss/blob/main/docs/DESIGN.md">Technical design</a>
     <a href="https://github.com/alanremarc/babavoss/blob/main/CHANGELOG.md">Changelog</a>
     <span>Apache 2.0</span>
     <a href="https://alanremarc.com">alanremarc.com</a>
@@ -647,15 +785,83 @@
     })
   })
 
+  // Beat 1: Interactive structured-attention demo
+  var moments = [
+    {
+      id: "drafting",
+      label: "When drafting",
+      notice: [
+        "Lead with the single takeaway in the first two lines.",
+        "Back every claim with one concrete example."
+      ],
+      ignore: "Don't polish links, formatting, or sign-off yet."
+    },
+    {
+      id: "reviewing",
+      label: "When reviewing",
+      notice: [
+        "Cut hype words and anything unverified.",
+        "Keep one clear ask at the end — drop the rest."
+      ],
+      ignore: "Don't rewrite the core angle unless it's wrong."
+    },
+    {
+      id: "sending",
+      label: "Before sending",
+      notice: [
+        "Verify dates, pricing, and every destination link.",
+        "Check that the layout reads cleanly on mobile."
+      ],
+      ignore: "Don't reopen copy edits once facts check out."
+    }
+  ]
+  var activeMoment = "drafting"
+  var momentStackEl = document.getElementById("moment-stack")
+
+  function renderMoments() {
+    momentStackEl.innerHTML = ""
+    moments.forEach(function (m) {
+      var isOpen = m.id === activeMoment
+      var card = document.createElement("div")
+      card.className = "moment-card" + (isOpen ? " active" : "")
+
+      var btn = document.createElement("button")
+      btn.type = "button"
+      btn.className = "moment-trigger"
+      btn.setAttribute("aria-expanded", isOpen ? "true" : "false")
+      btn.innerHTML =
+        '<span class="moment-title"><span class="moment-dot" aria-hidden="true"></span>' + esc(m.label) + "</span>" +
+        '<span class="moment-state mono">' + (isOpen ? "active" : "closed") + "</span>"
+      btn.addEventListener("click", function () {
+        activeMoment = m.id
+        renderMoments()
+      })
+      card.appendChild(btn)
+
+      if (isOpen) {
+        var body = document.createElement("div")
+        body.className = "cue-block"
+        body.innerHTML =
+          m.notice.map(function (line) {
+            return '<div class="cue-row"><span class="cue-badge on mono">Salient</span><span class="cue-text">' + esc(line) + "</span></div>"
+          }).join("") +
+          '<div class="cue-row"><span class="cue-badge off mono">Dimmed</span><span class="cue-text muted">' + esc(m.ignore) + "</span></div>"
+        card.appendChild(body)
+      }
+
+      momentStackEl.appendChild(card)
+    })
+  }
+
   // Interactive Page demo
   var initial = [
-    { id: 1, title: "Inspect skill promptware", status: "ready" },
-    { id: 2, title: "Pin host.fs.read grant", status: "ready" },
-    { id: 3, title: "Verify live reload", status: "draft" }
+    { id: 1, title: "Pricing page copy", status: "ready" },
+    { id: 2, title: "Onboarding checklist", status: "ready" },
+    { id: 3, title: "Mobile layout", status: "draft" }
   ]
   var state = initial.map(function (item) { return { id: item.id, title: item.title, status: item.status } })
-  var gen = 1
-  var lastChange = "item 3  status: ready → draft"
+  var edits = 0
+  var lastChange = "Mobile layout: ready → draft"
 
   var termEl = document.getElementById("demo-term")
   var uiEl = document.getElementById("demo-ui")
@@ -667,20 +873,19 @@
   }
 
   function render() {
-    genEl.textContent = "gen " + gen
-    resetBtn.hidden = gen === 1
+    genEl.textContent = edits === 0 ? "synced" : edits === 1 ? "1 edit" : edits + " edits"
+    resetBtn.hidden = edits === 0
 
     var lines = [
-      '<span class="m">$ baba p-a1 /</span>',
-      '<span class="hi">notice: edited by person (gen ' + gen + ')\n  ' + esc(lastChange) + "</span>",
-      '<span class="m">items</span>'
+      '<span class="hi">Updated by you\n  ' + esc(lastChange) + "</span>",
+      "",
+      '<span class="m">Launch checklist</span>'
     ]
     state.forEach(function (item) {
-      var line = "  " + item.id + "  [" + item.status + "]  " + item.title
-      var isChanged = lastChange.indexOf("item " + item.id + " ") === 0
+      var line = "  " + item.id + ". [" + item.status + "]  " + item.title
+      var isChanged = lastChange.indexOf(item.title + ":") === 0
       lines.push(isChanged ? '<span class="hi">' + esc(line) + "</span>" : '<span class="st">' + esc(line) + "</span>")
     })
-    lines.push('<span class="m">handles  toggle_status · add_item · close</span>')
     termEl.innerHTML = lines.join("\n")
 
     uiEl.innerHTML = ""
@@ -695,8 +900,8 @@
       btn.addEventListener("click", function () {
         var prev = item.status
         item.status = prev === "ready" ? "draft" : "ready"
-        gen += 1
-        lastChange = "item " + item.id + "  status: " + prev + " → " + item.status
+        edits += 1
+        lastChange = item.title + ": " + prev + " → " + item.status
         render()
       })
       uiEl.appendChild(btn)
@@ -705,11 +910,12 @@
 
   resetBtn.addEventListener("click", function () {
     state = initial.map(function (item) { return { id: item.id, title: item.title, status: item.status } })
-    gen = 1
-    lastChange = "item 3  status: ready → draft"
+    edits = 0
+    lastChange = "Mobile layout: ready → draft"
     render()
   })
 
+  renderMoments()
   render()
 })()
 </script>

@@ -4,7 +4,7 @@ Baba Studio is a minimalist **Page-First Browser-Runtime Skill OS**. It gives AI
 
 Design leads code. Every module, wire message, and file layout must match the invariants and vocabulary in this document.
 
-> **Page-First Revision (v0.2):** Abstract `(session, skill)` slots are replaced by concrete **`pageId`** sessions (`http://<skill>.<pageId>.localhost:<port>/`). An agent obtains a `pageId` by attaching to an existing browser tab (`baba pages`), opening a new tab (`baba open <skill>`), or opening headless (`baba open <skill> --headless`). Opening a headless `pageId` in a browser promotes it seamlessly with state intact. Every non-quiet `gen++` auto-checkpoints to `saves/<pageId>.save.json`, and closed pages remain resumable by `pageId`.
+> **Singleton Skill Revision (v0.3):** Each `(workspace, skill)` pair maps to **one deterministic singleton `pageId`** (`<skill>-<sha256(projectDir)[:8]>`). Human and agent always converge on the same live surface, addressed by bare skill name (`baba review /`, `baba review act ... --gen N`) or canonical `pageId`. Manual and automatic snapshots live under `snapshots/<pageId>/<snapshotId>.snapshot.json`, while `reset` and `restore` auto-snapshot current state first and advance `gen` strictly monotonically so stale agents always receive `409 Conflict`. Studio UI is rail-first with no separate Home dashboard: the 44px Activity Bar hosts the Workspace Home icon and reorderable UI skill icons with a gliding hover Sneak Peek + snapshot ContextMenu, the persistent top header hosts the Workspace/Worktree switcher dropdown, slice breadcrumbs, and right-side `Skills` / `Audit` / `Settings` icons, default `/` renders the `Skills` library, and the Daemon status widget lives inside `Settings`.
 
 ---
 
@@ -36,7 +36,7 @@ Baba Studio uses RFC 6761 `*.localhost` loopback resolution (native in Chromium,
 
 | URL | Served Content | Purpose |
 | --- | --- | --- |
-| `http://localhost:7777/` (`/skills`, `/pages/<pageId>`, `/permissions`, `/audit`) | **Baba Studio Viewer** (multi-route SPA) | Rail of open pages, discovered skills, and saved closed checkpoints; cross-origin framed stage for active pages; human-only permissions gate; live audit & diagnostics. |
+| `http://localhost:7777/` (`/skills`, `/pages/<pageId>`, `/permissions`, `/audit`, `/settings`) | **Baba Studio Viewer** (rail-first SPA) | 44px Activity Bar with Workspace Home icon and reorderable UI skill icons (hover Sneak Peek + right-click Promptware/Snapshots/Reset menu), persistent top header (Workspace/Worktree switcher dropdown, slice breadcrumbs, right-side `Skills` / `Audit` / `Settings` icons), default `/` rendering the `Skills` library, Daemon status widget inside `Settings`, and cross-origin framed stage for active singleton pages. |
 | `http://<skill>.<pageId>.localhost:7777/` | Skill's packed `dist/` (or live-rebuilt dev cache) | Serves the skill web app at **root `/`**. Full browser origin isolation per `pageId` with `Content-Security-Policy: frame-ancestors http://localhost:7777`. |
 | `ws://<skill>.<pageId>.localhost:7777/__surface/rpc?token=<launchToken>` | **Host Capability & Page RPC** | Per-launch authenticated WebSocket carrying page handshakes, daemon→VM `view`/`act`/`dump`/`reload` calls, follower sync, and VM→daemon `host.*` capability syscalls. |
 
@@ -174,9 +174,17 @@ Every non-quiet mutation executes an atomic write-through sequence before the da
 
 ---
 
-## 6. Default-Deny Host Capability RPC
+## 6. Audit-First Host Capability RPC & Optional Guardrails
 
-Skill VMs run in a browser sandbox with **zero ambient host access**. All interaction with the local machine flows through explicit, default-deny **Host Capability RPC**.
+Skill VMs run in a browser sandbox with **zero ambient host access**. All interaction with the local machine flows through explicit **Host Capability RPC** bounded by `surface.json` declarations, symlink containment, and append-only audit logging (`audit/<pageId>.jsonl`).
+
+### Guardrail Modes (`settings.guardrails`)
+
+Configured across the 3-layer settings hierarchy (`~/.surface/settings.json` → `.baba/settings.json` → `.baba/settings.local.json`):
+
+- **`audit` (default)**: Declared capabilities execute within their manifest scopes and log every syscall to `audit/<pageId>.jsonl` without interrupting flow. Explicit local revocations (`revoked: true`) still block immediately.
+- **`exec_net`**: Workspace filesystem capabilities (`host.fs.*`) run audit-first; `host.exec` and `host.net` require explicit SHA-256-pinned human grants.
+- **`strict`**: All capabilities require explicit SHA-256-pinned human grants approved via Baba Studio (`baba permit`).
 
 ### Capability Surface
 
@@ -297,6 +305,8 @@ All runtime state lives outside project repositories so git working trees stay c
 ├── projects.json                            # Registered workspace projects
 ├── saves/
 │   └── <pageId>.save.json                   # Atomic write-through checkpoints
+├── snapshots/
+│   └── <pageId>/<snapshotId>.snapshot.json  # Manual & auto snapshots (auto capped at 20; manual preserved)
 └── audit/
     └── <pageId>.jsonl                       # Append-only audit & telemetry ledger
 ```

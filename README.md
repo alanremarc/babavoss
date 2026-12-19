@@ -27,7 +27,7 @@ Install user-wide via [skills.sh](https://skills.sh) (omit `-g` for a single pro
 npx skills add alanremarc/babavoss -g
 ```
 
-Pick **`babavoss`** (and any optional skills below) from the installer prompt. The first time your agent invokes `babavoss` in a project, it fetches or builds the single static `baba` binary if needed, opens Baba Studio on that project (`http://localhost:7777/w/<project>/`), and—if the auto-start daemon isn't installed yet—offers a link to Home (`http://localhost:7777/`) where you can install it so future runs are faster and babavoss stays on port `7777`.
+Pick **`babavoss`** (and any optional skills below) from the installer prompt. The first time your agent invokes `babavoss` in a project, it downloads a prebuilt static `baba-<os>-<arch>` binary from GitHub Releases (or builds from source if needed), opens Baba Studio on that project (`http://localhost:7777/w/<project>/`), and—if the auto-start daemon isn't installed yet—offers a link to Settings (`http://localhost:7777/settings`) where you can install it so future runs are faster and babavoss stays on port `7777`.
 
 Optional skills included in the same repo:
 - **`explorer`** — the project's tree, what changed in it, and a journal of what was learned about it that says by itself when it no longer holds.
