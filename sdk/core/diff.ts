@@ -230,8 +230,10 @@ function formatCompactValue(value: unknown): string {
 }
 
 function formatHandleLine(handle: HandleDescriptor): string {
+  // Sorted by name, as the host prints them: it reads a view as JSON and keeps no key order.
   const params = handle.params
     ? Object.entries(handle.params)
+      .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
       .map(([k, hint]) => `${k}${hint.required ? "" : "?"}:${hint.type}`)
       .join(", ")
     : ""
@@ -263,7 +265,7 @@ export function formatViewSnapshot(label: string, gen: number, view: ViewSnapsho
     `${label} ${view.route} (gen ${gen}) — ${view.title}`,
   ]
 
-  const factEntries = Object.entries(view.facts)
+  const factEntries = Object.entries(view.facts).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
 
   if (factEntries.length > 0) {
     lines.push("facts:")

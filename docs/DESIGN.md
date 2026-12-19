@@ -101,6 +101,17 @@ Every skill entry HTML/JS executes two explicit phases inside the browser engine
   - **Refusal (`422`)**: domain invariant or unknown/unoffered handle rejected the action. State is unchanged, `gen` does NOT increment, returns `{ ok: false, status: 422, reason: string }`.
 - **`dump()` / `load(snapshot)`**: pure JSON-serializable state snapshot used for write-through checkpointing, lease handoff, crash recovery, and portable "Load Save" transfers.
 
+### The Agent's Side of a Task
+
+A task is the agent's programmed interface to one piece of work: the agent reads the world through it and attempts every change through it. A skill's `SKILL.md` is the adapter that gets an agent to the right task. What the agent then sees is designed by the task's author, with the same care as the browser UI, and is pinned by `story()` specs as text.
+
+- **Reads**: one read per route, each scoped to the role that stands there (the `review` task: `/` every review in a line each, `/N` one review, `/N/perspectives/NAME` a reviewer's desk holding only its own findings, `/N/findings/K` one finding whole). A read never carries what its reader must not act on, repeats nothing another fact says, and names an unknown route's neighbours instead of failing silently.
+- **Attempts**: a read offers only the handles of its role, and names the literals its route already fixes (`finding(id:1, perspective:lean, …)`).
+- **Answers**: a success says what changed and what stands now (`lean signed abc1234 — review #1: incomplete: 1 of 2 signed; unsigned: testing`) and returns the acting role to its own read. A refusal names every gap at once (`finding needs where=, summary=`) or the legal values (`review #1 has no perspective "clean" — it has: lean, testing`).
+- **The browser UI's read**: a task whose agent reads are scoped gives its UI a route of its own for the whole state (`/ui` in `review`). The UI keeps that read when the host pushes it an agent's.
+
+What the host does to a read today, which an author designs around: facts print sorted by key as `key: <json>`, so nested values land on one line and the author cannot order lines; handle parameters print sorted by name; a changed fact prints its old and new value whole; `act` receives no route; and after an agent acts, every browser follower is pushed the read the agent was returned.
+
 ---
 
 ## 4. Single Active Leader Lease

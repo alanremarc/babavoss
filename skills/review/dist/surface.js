@@ -1,3 +1,6 @@
+// skills/review/routes.ts
+var UI_ROUTE = "/ui";
+
 // skills/review/score.ts
 var WEIGHTS = { blocker: 40, should: 10, note: 2 };
 var FULL = 100;
@@ -50,6 +53,9 @@ function computeStanding(review, nowHead) {
 
 // skills/review/surface.ts
 var VALID_SEVERITIES = new Set(["blocker", "should", "note"]);
+var AGENT_HANDLES = ["open_review", "sync_git", "account", "add_perspective", "finding", "answer", "resolve", "sign"];
+var HANDLE_NAMES = [...AGENT_HANDLES, "select_review"];
+var WEIGHTS_LINE = `${Object.keys(WEIGHTS).map((s) => `${s} ${WEIGHTS[s]}`).join(", ")}; counted until its reviewer closes it`;
 var DEFAULT_PERSPECTIVES = [
   { name: "security", framing: "Attacker reading boundaries, trust edges, and privilege escalation" },
   { name: "cleanliness", framing: "Maintainer reading structure, naming, invariants, and drift" },
@@ -58,6 +64,16 @@ var DEFAULT_PERSPECTIVES = [
 ];
 function isRecord(value) {
   return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+function refuse(reason) {
+  return { ok: false, status: 422, reason };
+}
+function missing(handle, data, names) {
+  const gaps = names.filter((name) => {
+    const value = data[name];
+    return value === undefined || value === null || typeof value === "string" && value.trim() === "";
+  });
+  return gaps.length > 0 ? `${handle} needs ${gaps.map((g) => `${g}=`).join(", ")}` : null;
 }
 function defaultState() {
   return {
@@ -100,6 +116,18 @@ function createReviewSurface(host) {
     }
     return state.reviews.find((r) => r.id === id);
   }
+  function reviewIds() {
+    return state.reviews.map((r) => `#${r.id}`).join(", ");
+  }
+  function deskRoute(review, perspective) {
+    return `/${review.id}/perspectives/${perspective}`;
+  }
+  function noPerspective(review, name) {
+    return `review #${review.id} has no perspective "${name}" — it has: ${review.perspectives.map((p) => p.name).join(", ")}`;
+  }
+  function noFinding(review, raw) {
+    return `review #${review.id} has no finding #${String(raw)} — it has: ${review.findings.map((f) => `#${f.id}`).join(", ") || "none"}`;
+  }
   function reviewSummary(review) {
     const st = computeStanding(review, state.gitHead);
     const openCount = review.findings.filter((f) => f.state !== "closed").length;
@@ -117,148 +145,292 @@ function createReviewSurface(host) {
       findings: review.findings
     };
   }
-  function buildHandles(active) {
-    const handles = [
-      {
-        name: "open_review",
-        description: "Start a new multi-perspective review for the current change",
-        params: {
-          title: { type: "string", required: true, description: "Short summary of the change" },
-          base: { type: "string", required: false, description: "Base ref (default: main)" },
-          head: { type: "string", required: false, description: "Head tree/commit SHA" },
-          perspectives: { type: "string", required: false, description: "Comma-separated names (default: security,cleanliness,testing,lean)" }
-        }
+  const openReview = {
+    name: "open_review",
+    description: "Start a review of the current change",
+    params: {
+      title: { type: "string", required: true, description: "Short summary of the change" },
+      base: { type: "string", required: false, description: "Base ref (default: main)" },
+      head: { type: "string", required: false, description: "Head tree/commit SHA" },
+      perspectives: { type: "string", required: false, description: "Comma-separated names (default: security,cleanliness,testing,lean)" }
+    }
+  };
+  const syncGit = {
+    name: "sync_git",
+    description: "Read the tree as it is now; a signature on another tree turns stale",
+    params: {
+      base: { type: "string", required: false, description: "Base ref for the changed-file list" }
+    }
+  };
+  function accountHandle(id) {
+    return {
+      name: "account",
+      description: "Builder: what changed, what was checked, what is unproved",
+      params: { id: { type: id, required: id !== "number" }, text: { type: "string", required: true } }
+    };
+  }
+  function addPerspectiveHandle(id) {
+    return {
+      name: "add_perspective",
+      description: "Add a perspective before its reviewer starts",
+      params: {
+        id: { type: id, required: id !== "number" },
+        name: { type: "string", required: true },
+        framing: { type: "string", required: false }
+      }
+    };
+  }
+  function answerHandle(id, finding = "number") {
+    return {
+      name: "answer",
+      description: "Builder: answer a finding; it counts until its reviewer closes it",
+      params: {
+        id: { type: id, required: id !== "number" },
+        finding: { type: finding, required: true },
+        state: { type: "fixed|disputed", required: true },
+        text: { type: "string", required: true },
+        by: { type: "string", required: false }
+      }
+    };
+  }
+  function findingHandle(id, perspective = "string") {
+    return {
+      name: "finding",
+      description: "Record one failure at the line where it lives",
+      params: {
+        id: { type: id, required: id !== "number" },
+        perspective: { type: perspective, required: true },
+        severity: { type: "blocker|should|note", required: true },
+        where: { type: "string", required: true, description: "File path and line/symbol" },
+        summary: { type: "string", required: true },
+        by: { type: "string", required: false }
+      }
+    };
+  }
+  function resolveHandle(id, finding = "number") {
+    return {
+      name: "resolve",
+      description: "Reviewer: close a finding once verified on the tree, or reopen it",
+      params: {
+        id: { type: id, required: id !== "number" },
+        finding: { type: finding, required: true },
+        state: { type: "closed|open", required: true },
+        note: { type: "string", required: false },
+        by: { type: "string", required: false }
+      }
+    };
+  }
+  function signHandle(id, perspective = "string") {
+    return {
+      name: "sign",
+      description: "Sign that this perspective read the tree as it is now",
+      params: {
+        id: { type: id, required: id !== "number" },
+        perspective: { type: perspective, required: true },
+        note: { type: "string", required: true },
+        by: { type: "string", required: false },
+        head: { type: "string", required: false }
+      }
+    };
+  }
+  function treeLine() {
+    if (!state.gitHead) {
+      return null;
+    }
+    const files = state.gitChangedFiles.length;
+    return `${state.gitHead}${state.gitBranch ? ` on ${state.gitBranch}` : ""} · ${files} changed file${files === 1 ? "" : "s"}`;
+  }
+  function standingLine(review) {
+    const st = computeStanding(review, state.gitHead);
+    const waiting = [
+      st.unsigned.length > 0 ? `unsigned: ${st.unsigned.join(", ")}` : "",
+      st.stale.length > 0 ? `stale: ${st.stale.join(", ")}` : ""
+    ].filter(Boolean);
+    return st.complete ? `score ${st.score}` : [`incomplete: ${st.said}`, ...waiting].join("; ");
+  }
+  function perspectiveLine(review, perspective) {
+    const scored = scorePerspective(review, perspective, state.gitHead);
+    if (!perspective.signature) {
+      return "unsigned";
+    }
+    return `signed ${perspective.signature.head}${scored.stale ? " (stale)" : ""} · ${scored.sum}`;
+  }
+  function findingLine(item, withPerspective) {
+    const head = [item.severity, withPerspective ? item.perspective : "", item.where, item.state].filter(Boolean).join(" · ");
+    const answer = item.answer ? ` ← ${item.answer.by}: ${item.answer.text}` : "";
+    return `${head} — ${item.summary}${answer}`;
+  }
+  function findingFacts(items, withPerspective) {
+    return Object.fromEntries(items.map((f) => [`finding ${f.id}`, findingLine(f, withPerspective)]));
+  }
+  function ordered(facts) {
+    return Object.fromEntries(Object.keys(facts).sort().map((k) => [k, facts[k]]));
+  }
+  function notFound(route, title, facts, links) {
+    return { route, title, facts: ordered(facts), handles: [], links };
+  }
+  function readAll(route) {
+    return {
+      route,
+      title: `Reviews (${state.reviews.length})`,
+      facts: ordered({
+        ...Object.fromEntries(state.reviews.map((r) => {
+          const open = r.findings.filter((f) => f.state !== "closed").length;
+          return [`review ${r.id}`, `${r.title} — ${standingLine(r)} · ${open} of ${r.findings.length} findings open`];
+        })),
+        tree: treeLine()
+      }),
+      handles: [openReview, syncGit],
+      links: state.reviews.map((r) => `/${r.id}`)
+    };
+  }
+  function readReview(route, review) {
+    const id = String(review.id);
+    return {
+      route,
+      title: `Review #${review.id}: ${review.title}`,
+      facts: ordered({
+        account: review.account || null,
+        base: review.base,
+        ...findingFacts(review.findings, true),
+        ...Object.fromEntries(review.perspectives.map((p) => [`perspective ${p.name}`, perspectiveLine(review, p)])),
+        rule: RULE,
+        standing: standingLine(review),
+        tree: treeLine()
+      }),
+      handles: [
+        accountHandle(id),
+        ...review.findings.length > 0 ? [answerHandle(id)] : [],
+        addPerspectiveHandle(id),
+        syncGit
+      ],
+      links: [
+        ...review.perspectives.map((p) => `/${review.id}/perspectives/${p.name}`),
+        ...review.findings.map((f) => `/${review.id}/findings/${f.id}`)
+      ]
+    };
+  }
+  function readDesk(route, review, perspective) {
+    const id = String(review.id);
+    const own = review.findings.filter((f) => f.perspective === perspective.name);
+    const scored = scorePerspective(review, perspective, state.gitHead);
+    const signature = perspective.signature;
+    const files = state.gitChangedFiles;
+    return {
+      route,
+      title: `Review #${review.id} as ${perspective.name}: ${review.title}`,
+      facts: ordered({
+        account: review.account || null,
+        base: review.base,
+        changed: files.length > 0 ? `${files.slice(0, 40).join(", ")}${files.length > 40 ? ` +${files.length - 40} more` : ""}` : null,
+        ...findingFacts(own, false),
+        framing: perspective.framing,
+        score: scored.sum,
+        signature: signature ? `${signature.head}${scored.stale ? " (stale)" : ""} by ${signature.by} — ${signature.note}` : null,
+        tree: treeLine(),
+        weights: WEIGHTS_LINE
+      }),
+      handles: [
+        findingHandle(id, perspective.name),
+        ...own.length > 0 ? [resolveHandle(id)] : [],
+        signHandle(id, perspective.name),
+        syncGit
+      ],
+      links: own.map((f) => `/${review.id}/findings/${f.id}`)
+    };
+  }
+  function readFinding(route, review, item) {
+    const id = String(review.id);
+    return {
+      route,
+      title: `Review #${review.id} finding #${item.id}: ${item.severity}, ${item.state}`,
+      facts: ordered({
+        answer: item.answer ? `${item.answer.by}: ${item.answer.text}` : null,
+        by: item.by,
+        closed: item.state === "closed" ? `${item.closedBy ?? item.perspective}${item.closedNote ? `: ${item.closedNote}` : ""}` : null,
+        perspective: item.perspective,
+        severity: item.severity,
+        state: item.state,
+        summary: item.summary,
+        where: item.where
+      }),
+      handles: [answerHandle(id, String(item.id)), resolveHandle(id, String(item.id))],
+      links: [`/${review.id}/perspectives/${item.perspective}`]
+    };
+  }
+  function readUi(route) {
+    const focused = state.reviews.find((r) => r.id === state.activeReviewId);
+    return {
+      route,
+      title: focused ? `Review #${focused.id}: ${focused.title}` : `Reviews (${state.reviews.length})`,
+      facts: {
+        rule: RULE,
+        weights: WEIGHTS,
+        gitHead: state.gitHead ?? null,
+        gitBranch: state.gitBranch ?? null,
+        gitChangedFiles: state.gitChangedFiles,
+        activeReviewId: focused?.id ?? null,
+        active: focused ? reviewSummary(focused) : null,
+        reviews: state.reviews.map((r) => ({
+          id: r.id,
+          title: r.title,
+          base: r.base,
+          head: r.head,
+          standing: computeStanding(r, state.gitHead),
+          openFindings: r.findings.filter((f) => f.state !== "closed").length,
+          totalFindings: r.findings.length
+        }))
       },
-      {
-        name: "sync_git",
-        description: "Read current git HEAD, branch, and changed files via host.exec (marks moved signatures stale)",
-        params: {
-          base: { type: "string", required: false, description: "Base ref for diff file list" }
-        }
-      }
-    ];
-    if (state.reviews.length > 0) {
-      handles.push({
-        name: "select_review",
-        description: "Quietly focus a review by id",
-        params: {
-          id: { type: "number", required: true }
-        }
-      });
-    }
-    if (active) {
-      handles.push({
-        name: "account",
-        description: "Record the builder's account of what changed and what was verified",
-        params: {
-          id: { type: "number", required: false },
-          text: { type: "string", required: true }
-        }
-      }, {
-        name: "add_perspective",
-        description: "Add another independent review perspective",
-        params: {
-          id: { type: "number", required: false },
-          name: { type: "string", required: true },
-          framing: { type: "string", required: false }
-        }
-      }, {
-        name: "finding",
-        description: "Record an evidence-backed finding under a perspective",
-        params: {
-          id: { type: "number", required: false },
-          perspective: { type: "string", required: true },
-          severity: { type: "blocker|should|note", required: true },
-          where: { type: "string", required: true, description: "File path and line/symbol" },
-          summary: { type: "string", required: true },
-          by: { type: "string", required: false }
-        }
-      }, {
-        name: "sign",
-        description: "Sign a perspective on the current head tree (computed score becomes live once all sign)",
-        params: {
-          id: { type: "number", required: false },
-          perspective: { type: "string", required: true },
-          note: { type: "string", required: true },
-          by: { type: "string", required: false },
-          head: { type: "string", required: false }
-        }
-      });
-      if (active.findings.length > 0) {
-        handles.push({
-          name: "answer",
-          description: "Builder answers a finding (marks fixed or disputed — still counts until reviewer closes it)",
-          params: {
-            id: { type: "number", required: false },
-            finding: { type: "number", required: true },
-            state: { type: "fixed|disputed", required: true },
-            text: { type: "string", required: true },
-            by: { type: "string", required: false }
-          }
-        }, {
-          name: "resolve",
-          description: "Reviewer closes or reopens a finding after verifying the fix",
-          params: {
-            id: { type: "number", required: false },
-            finding: { type: "number", required: true },
-            state: { type: "closed|open", required: true },
-            note: { type: "string", required: false },
-            by: { type: "string", required: false }
-          }
-        });
-      }
-    }
-    return handles;
+      handles: [
+        openReview,
+        syncGit,
+        ...state.reviews.length > 0 ? [{ name: "select_review", description: "Quietly focus a review by id", params: { id: { type: "number", required: true } } }] : [],
+        ...focused ? [accountHandle("number"), addPerspectiveHandle("number"), findingHandle("number"), signHandle("number")] : [],
+        ...focused && focused.findings.length > 0 ? [answerHandle("number"), resolveHandle("number")] : []
+      ],
+      links: state.reviews.map((r) => `/${r.id}`)
+    };
   }
   return {
     view(route) {
       const normalized = route.startsWith("/") ? route : `/${route}`;
       const parts = normalized.split("/").filter(Boolean);
-      let focused = state.reviews.find((r) => r.id === state.activeReviewId);
-      let focusedPerspective;
-      if (parts[0] && /^\d+$/.test(parts[0])) {
-        const byRoute = state.reviews.find((r) => r.id === Number(parts[0]));
-        if (byRoute) {
-          focused = byRoute;
-        }
-        if (parts[1] === "perspectives" && parts[2]) {
-          focusedPerspective = decodeURIComponent(parts[2]);
-        }
+      const all = state.reviews.map((r) => `/${r.id}`);
+      if (parts.length === 0) {
+        return readAll(normalized);
       }
-      const activeSummary = focused ? reviewSummary(focused) : null;
-      return {
-        route: normalized,
-        title: focused ? `Review #${focused.id}: ${focused.title}${focusedPerspective ? ` (${focusedPerspective})` : ""}` : `Reviews (${state.reviews.length})`,
-        facts: {
-          rule: RULE,
-          weights: WEIGHTS,
-          gitHead: state.gitHead ?? null,
-          gitBranch: state.gitBranch ?? null,
-          gitChangedFiles: state.gitChangedFiles,
-          activeReviewId: focused?.id ?? null,
-          focusedPerspective: focusedPerspective ?? null,
-          active: activeSummary,
-          reviews: state.reviews.map((r) => ({
-            id: r.id,
-            title: r.title,
-            base: r.base,
-            head: r.head,
-            standing: computeStanding(r, state.gitHead),
-            openFindings: r.findings.filter((f) => f.state !== "closed").length,
-            totalFindings: r.findings.length
-          }))
-        },
-        handles: buildHandles(focused),
-        links: state.reviews.map((r) => `/${r.id}`)
-      };
+      if (normalized === UI_ROUTE) {
+        return readUi(normalized);
+      }
+      const review = /^\d+$/.test(parts[0] ?? "") ? state.reviews.find((r) => r.id === Number(parts[0])) : undefined;
+      if (!review) {
+        return notFound(normalized, `No read at ${normalized}`, { reads: "/, /N, /N/perspectives/NAME, /N/findings/K" }, all);
+      }
+      if (parts.length === 1) {
+        return readReview(normalized, review);
+      }
+      if (parts[1] === "perspectives" && parts.length === 3) {
+        const name = decodeURIComponent(parts[2] ?? "").toLowerCase();
+        const perspective = review.perspectives.find((p) => p.name === name);
+        return perspective ? readDesk(normalized, review, perspective) : notFound(normalized, `Review #${review.id} has no perspective "${name}"`, { perspectives: review.perspectives.map((p) => p.name).join(", ") }, review.perspectives.map((p) => `/${review.id}/perspectives/${p.name}`));
+      }
+      if (parts[1] === "findings" && parts.length === 3) {
+        const item = review.findings.find((f) => f.id === Number(parts[2]));
+        return item ? readFinding(normalized, review, item) : notFound(normalized, `Review #${review.id} has no finding #${parts[2] ?? ""}`, { findings: review.findings.map((f) => `#${f.id}`).join(", ") || null }, [`/${review.id}`]);
+      }
+      return notFound(normalized, `No read at ${normalized}`, { reads: "/, /N, /N/perspectives/NAME, /N/findings/K" }, all);
     },
     async act(handle, payload) {
       const data = isRecord(payload) ? payload : {};
+      if (!HANDLE_NAMES.includes(handle)) {
+        return refuse(`no handle "${handle}" — this task has: ${AGENT_HANDLES.join(", ")}`);
+      }
       if (handle === "open_review") {
-        const title = typeof data.title === "string" ? data.title.trim() : "";
-        if (!title) {
-          return { ok: false, status: 422, reason: "title is required to open a review" };
+        const gap = missing(handle, data, ["title"]);
+        if (gap) {
+          return refuse(gap);
         }
+        const title = String(data.title).trim();
         const base = typeof data.base === "string" && data.base.trim() ? data.base.trim() : "main";
         const head = typeof data.head === "string" && data.head.trim() ? data.head.trim() : state.gitHead ?? `tree-${state.nextReviewId}`;
         const review = {
@@ -280,15 +452,15 @@ function createReviewSurface(host) {
       if (handle === "select_review") {
         const target = findReview(data.id);
         if (!target) {
-          return { ok: false, status: 422, reason: `review #${String(data.id)} not found` };
+          return refuse(`no review #${String(data.id)} — reviews: ${reviewIds()}`);
         }
         state.activeReviewId = target.id;
-        return { ok: true, quiet: true, route: `/${target.id}`, summary: `selected review #${target.id}` };
+        return { ok: true, quiet: true, route: UI_ROUTE, summary: `selected review #${target.id}` };
       }
       if (handle === "sync_git") {
         const bridge = getHost();
         if (!bridge) {
-          return { ok: false, status: 422, reason: "host.exec bridge is unavailable in this environment" };
+          return refuse("host.exec is unavailable here: the tree cannot be read");
         }
         try {
           const headRes = await bridge.exec({ command: "git", args: ["rev-parse", "--short", "HEAD"] });
@@ -302,58 +474,58 @@ function createReviewSurface(host) {
           const diffArgs = base === "HEAD" ? ["status", "--porcelain"] : ["diff", "--name-only", base];
           const diffRes = await bridge.exec({ command: "git", args: diffArgs });
           state.gitChangedFiles = diffRes.stdout.split(/\r?\n/).map((line) => base === "HEAD" ? line.slice(3).trim() : line.trim()).filter(Boolean);
+          const stale = state.reviews.flatMap((r) => computeStanding(r, state.gitHead).stale.map((name) => `#${r.id} ${name}`));
           return {
             ok: true,
-            route: state.activeReviewId ? `/${state.activeReviewId}` : "/",
-            summary: `synced git head ${state.gitHead ?? "unknown"} (${state.gitChangedFiles.length} changed files)`
+            summary: `tree is ${treeLine() ?? "unknown"}${stale.length > 0 ? ` — stale: ${stale.join(", ")}` : ""}`
           };
         } catch (err) {
-          return {
-            ok: false,
-            status: 422,
-            reason: err instanceof Error ? err.message : String(err)
-          };
+          return refuse(`git could not be read: ${err instanceof Error ? err.message : String(err)}`);
         }
       }
       const review = findReview(data.id);
       if (!review) {
-        return { ok: false, status: 422, reason: "no active review — call open_review first" };
+        return refuse(state.reviews.length === 0 ? `${handle} needs a review: none is open yet (open_review title=)` : `no review #${String(data.id)} — reviews: ${reviewIds()}`);
       }
       if (handle === "account") {
-        const text = typeof data.text === "string" ? data.text.trim() : "";
-        if (!text) {
-          return { ok: false, status: 422, reason: "account text cannot be empty" };
+        const gap = missing(handle, data, ["text"]);
+        if (gap) {
+          return refuse(gap);
         }
-        review.account = text;
+        review.account = String(data.text).trim();
         return { ok: true, route: `/${review.id}`, summary: `updated builder account on review #${review.id}` };
       }
       if (handle === "add_perspective") {
         const name = typeof data.name === "string" ? data.name.trim().toLowerCase() : "";
-        if (!name || !/^[a-z0-9-]+$/.test(name)) {
-          return { ok: false, status: 422, reason: "perspective name must be lowercase kebab-case" };
+        if (!name) {
+          return refuse("add_perspective needs name=");
+        }
+        if (!/^[a-z0-9-]+$/.test(name)) {
+          return refuse(`name "${name}" must be lowercase kebab-case (a-z, 0-9, -)`);
         }
         if (review.perspectives.some((p) => p.name === name)) {
-          return { ok: false, status: 422, reason: `perspective "${name}" already exists` };
+          return refuse(`review #${review.id} already has perspective "${name}"`);
         }
         const framing = typeof data.framing === "string" && data.framing.trim() ? data.framing.trim() : `Independent ${name} reviewer`;
         review.perspectives.push({ name, framing });
-        return { ok: true, route: `/${review.id}`, summary: `added perspective ${name}` };
+        return { ok: true, route: `/${review.id}`, summary: `added perspective ${name} — ${standingLine(review)}` };
       }
       if (handle === "finding") {
-        const perspectiveName = typeof data.perspective === "string" ? data.perspective.trim().toLowerCase() : "";
+        const gap = missing(handle, data, ["perspective", "severity", "where", "summary"]);
+        if (gap) {
+          return refuse(gap);
+        }
+        const perspectiveName = String(data.perspective).trim().toLowerCase();
         const perspective = review.perspectives.find((p) => p.name === perspectiveName);
         if (!perspective) {
-          return { ok: false, status: 422, reason: `perspective "${perspectiveName}" not found in review #${review.id}` };
+          return refuse(noPerspective(review, perspectiveName));
         }
-        const severity = typeof data.severity === "string" ? data.severity.trim().toLowerCase() : "";
+        const severity = String(data.severity).trim().toLowerCase();
         if (!VALID_SEVERITIES.has(severity)) {
-          return { ok: false, status: 422, reason: `invalid severity "${severity}" (expected blocker|should|note)` };
+          return refuse(`severity "${severity}" is not one of blocker, should, note`);
         }
-        const where = typeof data.where === "string" ? data.where.trim() : "";
-        const summary = typeof data.summary === "string" ? data.summary.trim() : "";
-        if (!where || !summary) {
-          return { ok: false, status: 422, reason: "both where and summary are required for a finding" };
-        }
+        const where = String(data.where).trim();
+        const summary = String(data.summary).trim();
         const by = typeof data.by === "string" && data.by.trim() ? data.by.trim() : perspectiveName;
         const item = {
           id: review.nextFindingId,
@@ -366,39 +538,50 @@ function createReviewSurface(host) {
         };
         review.nextFindingId += 1;
         review.findings.push(item);
-        return { ok: true, route: `/${review.id}`, summary: `recorded ${severity} finding #${item.id} on ${perspectiveName}` };
+        return {
+          ok: true,
+          route: deskRoute(review, perspectiveName),
+          summary: `finding #${item.id} recorded (${severity}, ${perspectiveName}) — ${perspectiveName}: ${perspective.signature ? scorePerspective(review, perspective, state.gitHead).sum : "unsigned"}`
+        };
       }
       if (handle === "answer") {
-        const fid = typeof data.finding === "number" ? data.finding : Number(data.finding);
-        const item = review.findings.find((f) => f.id === fid);
+        const gap = missing(handle, data, ["finding", "state", "text"]);
+        if (gap) {
+          return refuse(gap);
+        }
+        const item = review.findings.find((f) => f.id === Number(data.finding));
         if (!item) {
-          return { ok: false, status: 422, reason: `finding #${String(data.finding)} not found` };
+          return refuse(noFinding(review, data.finding));
         }
-        const nextState = typeof data.state === "string" ? data.state.trim().toLowerCase() : "";
+        const nextState = String(data.state).trim().toLowerCase();
         if (nextState !== "fixed" && nextState !== "disputed") {
-          return { ok: false, status: 422, reason: "answer state must be fixed or disputed — only the reviewer may close a finding" };
+          return refuse(`answer state "${nextState}" is not fixed or disputed: only ${item.perspective} closes finding #${item.id} (resolve)`);
         }
-        const text = typeof data.text === "string" ? data.text.trim() : "";
-        if (!text) {
-          return { ok: false, status: 422, reason: "answer text is required" };
-        }
+        const text = String(data.text).trim();
         item.state = nextState;
         item.answer = {
           by: typeof data.by === "string" && data.by.trim() ? data.by.trim() : "builder",
           text,
           at: new Date().toISOString()
         };
-        return { ok: true, route: `/${review.id}`, summary: `answered finding #${item.id} (${nextState})` };
+        return {
+          ok: true,
+          route: `/${review.id}`,
+          summary: `finding #${item.id} answered ${nextState} — it counts until ${item.perspective} closes it`
+        };
       }
       if (handle === "resolve") {
-        const fid = typeof data.finding === "number" ? data.finding : Number(data.finding);
-        const item = review.findings.find((f) => f.id === fid);
-        if (!item) {
-          return { ok: false, status: 422, reason: `finding #${String(data.finding)} not found` };
+        const gap = missing(handle, data, ["finding", "state"]);
+        if (gap) {
+          return refuse(gap);
         }
-        const nextState = typeof data.state === "string" ? data.state.trim().toLowerCase() : "";
+        const item = review.findings.find((f) => f.id === Number(data.finding));
+        if (!item) {
+          return refuse(noFinding(review, data.finding));
+        }
+        const nextState = String(data.state).trim().toLowerCase();
         if (nextState !== "closed" && nextState !== "open") {
-          return { ok: false, status: 422, reason: "resolve state must be closed or open" };
+          return refuse(`resolve state "${nextState}" is not closed or open`);
         }
         item.state = nextState;
         if (nextState === "closed") {
@@ -408,18 +591,24 @@ function createReviewSurface(host) {
           delete item.closedBy;
           delete item.closedNote;
         }
-        return { ok: true, route: `/${review.id}`, summary: `${nextState} finding #${item.id}` };
+        const owner = review.perspectives.find((p) => p.name === item.perspective);
+        return {
+          ok: true,
+          route: deskRoute(review, item.perspective),
+          summary: `finding #${item.id} ${nextState === "closed" ? "closed" : "reopened"}${owner ? ` — ${owner.name}: ${owner.signature ? scorePerspective(review, owner, state.gitHead).sum : "unsigned"}` : ""}`
+        };
       }
       if (handle === "sign") {
-        const perspectiveName = typeof data.perspective === "string" ? data.perspective.trim().toLowerCase() : "";
+        const gap = missing(handle, data, ["perspective", "note"]);
+        if (gap) {
+          return refuse(gap);
+        }
+        const perspectiveName = String(data.perspective).trim().toLowerCase();
         const perspective = review.perspectives.find((p) => p.name === perspectiveName);
         if (!perspective) {
-          return { ok: false, status: 422, reason: `perspective "${perspectiveName}" not found` };
+          return refuse(noPerspective(review, perspectiveName));
         }
-        const note = typeof data.note === "string" ? data.note.trim() : "";
-        if (!note) {
-          return { ok: false, status: 422, reason: "signature note is required — say what you read" };
-        }
+        const note = String(data.note).trim();
         const head = typeof data.head === "string" && data.head.trim() ? data.head.trim() : state.gitHead ?? review.head;
         review.head = head;
         perspective.signature = {
@@ -428,14 +617,13 @@ function createReviewSurface(host) {
           note,
           at: new Date().toISOString()
         };
-        const st = computeStanding(review, state.gitHead);
         return {
           ok: true,
-          route: `/${review.id}`,
-          summary: `signed ${perspectiveName} on ${head} (${st.complete ? `score ${st.score}` : st.said})`
+          route: deskRoute(review, perspectiveName),
+          summary: `${perspectiveName} signed ${head} — review #${review.id}: ${standingLine(review)}`
         };
       }
-      return { ok: false, status: 422, reason: `unknown handle "${handle}"` };
+      return refuse(`no handle "${handle}"`);
     },
     dump() {
       return JSON.parse(JSON.stringify(state));

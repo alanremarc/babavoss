@@ -767,8 +767,8 @@ func TestQjsRuntime_RealReviewSkillMultiSyscallSyncGit(t *testing.T) {
 		t.Fatalf("review sync_git failed: %+v", res)
 	}
 	view := srv.vmView(t, "/")
-	if view.Facts["gitHead"] != "deadbee" || view.Facts["gitBranch"] != "feat/go-host" {
-		t.Fatalf("unexpected git facts after multi-syscall sync_git: %#v", view.Facts)
+	if tree, _ := view.Facts["tree"].(string); !strings.HasPrefix(tree, "deadbee on feat/go-host") {
+		t.Fatalf("unexpected tree fact after multi-syscall sync_git: %#v", view.Facts)
 	}
 }
 

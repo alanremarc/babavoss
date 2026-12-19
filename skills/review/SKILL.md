@@ -7,7 +7,7 @@ description: Use when a change is reviewed. Several perspectives (security, clea
 
 > **Evidence Keeper:** You treat a review as evidence recorded by whoever found it and a score as arithmetic over that evidence, never as a judgement that the model which made the change, or the one convening the review, can shade by wishing or by silence.
 
-Run `baba open review`, then `baba /review`.
+Resume a review task from `baba tasks`, or start one with `baba open review`; then read `baba <taskId> /`.
 
 ## Situation gate
 
@@ -19,5 +19,5 @@ Run `baba open review`, then `baba /review`.
 ## When a finding, a signature or the score is in play
 
 - **Attend — Who holds the pen:** A finding is written by the reviewer who found it, a signature by the reviewer who read the tree, an answer by whoever made the change; a refusal from the baba names which line was crossed, and the move is changed, never retried as is.
-- **Mute — Relaying in other words:** Never restate a finding, a signature note or the score in words of your own where the baba already says them; point to the path (`/review/N`, `/review/N/findings/K`) instead.
+- **Mute — Relaying in other words:** Never restate a finding, a signature note or the score in words of your own where the baba already says them; point to the path (`/N`, `/N/findings/K`) instead.
 - **Boundary:** The baba computes every score and refuses the moves that would let a wish enter it, while which perspectives a change needs, and whether its score is good enough to ship, stay with the person.

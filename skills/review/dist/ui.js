@@ -8,7 +8,7 @@ import {
   require_jsx_runtime,
   require_jsx_dev_runtime
 } from "./chunk-index-5gtcqgy5.js";
-__chunks(import.meta.url,["4nx6m3nr","6v0qv2fx","5gtcqgy5"],[["./ui.js",2],["./chunk-markdown-render-6v0qv2fx.js",2],["./chunk-index-5gtcqgy5.js"]],0);
+__chunks(import.meta.url,["h5w3pp1g","6v0qv2fx","5gtcqgy5"],[["./ui.js",2],["./chunk-markdown-render-6v0qv2fx.js",2],["./chunk-index-5gtcqgy5.js"]],0);
 
 // node_modules/scheduler/cjs/scheduler.development.js
 var require_scheduler_development = __commonJS(function(exports) {
@@ -27206,6 +27206,9 @@ var STEPS = {
 };
 if (false)
   ;
+// skills/review/routes.ts
+var UI_ROUTE = "/ui";
+
 // skills/review/ui/index.tsx
 var jsx_dev_runtime11 = __toESM(require_jsx_dev_runtime(), 1);
 function severityGutter(sev) {
@@ -27218,7 +27221,20 @@ function severityGutter(sev) {
   return "bg-border";
 }
 function ReviewApp() {
-  const { view, role, offered, error, act, stealLease } = useSurface("/");
+  const surface = useSurface(UI_ROUTE);
+  const { role, error, act, stealLease, refresh } = surface;
+  const ownView = import_react17.useRef(null);
+  if (surface.view?.route === UI_ROUTE) {
+    ownView.current = surface.view;
+  }
+  const view = ownView.current;
+  const foreign = surface.view !== null && surface.view.route !== UI_ROUTE;
+  import_react17.useEffect(() => {
+    if (foreign) {
+      refresh();
+    }
+  }, [foreign, surface.view, refresh]);
+  const offered = import_react17.useMemo(() => new Set((view?.handles ?? []).map((h) => h.name)), [view]);
   const [creatingReview, setCreatingReview] = import_react17.useState(false);
   const [newTitle, setNewTitle] = import_react17.useState("");
   const [newPerspectives, setNewPerspectives] = import_react17.useState("security,cleanliness,testing,lean");
