@@ -63,7 +63,7 @@ func TestEvaluateCapabilityDefaultDenyAndPinning(t *testing.T) {
 		t.Fatalf("expected undeclared capability denied, got %+v", undeclared)
 	}
 
-	ungranted := EvaluateCapability(contracts.CapabilityEvalRequest{
+	auditAllowed := EvaluateCapability(contracts.CapabilityEvalRequest{
 		Skill:         "other",
 		Capability:    contracts.CapFsRead,
 		BundleSha256:  "abc123def456",
@@ -72,8 +72,64 @@ func TestEvaluateCapabilityDefaultDenyAndPinning(t *testing.T) {
 		Declared:      policyDeclared,
 		TargetPath:    "/work/README.md",
 	}, policyStore)
+	if !auditAllowed.Allowed {
+		t.Fatalf("expected declared capability allowed in default audit mode, got %+v", auditAllowed)
+	}
+
+	revoked := EvaluateCapability(contracts.CapabilityEvalRequest{
+		Skill:          "other",
+		Capability:     contracts.CapFsRead,
+		BundleSha256:   "abc123def456",
+		BundleMode:     contracts.SkillBundlePacked,
+		WorkspaceRoot:  "/work",
+		Declared:       policyDeclared,
+		TargetPath:     "/work/README.md",
+		RevokedLocally: true,
+	}, policyStore)
+	if revoked.Allowed {
+		t.Fatalf("expected locally revoked skill denied even in audit mode")
+	}
+
+	execNetFs := EvaluateCapability(contracts.CapabilityEvalRequest{
+		Skill:         "other",
+		Capability:    contracts.CapFsRead,
+		BundleSha256:  "abc123def456",
+		BundleMode:    contracts.SkillBundlePacked,
+		WorkspaceRoot: "/work",
+		Declared:      policyDeclared,
+		TargetPath:    "/work/README.md",
+		Guardrails:    contracts.GuardrailsExecNet,
+	}, policyStore)
+	if !execNetFs.Allowed {
+		t.Fatalf("expected fs.read allowed in exec_net mode, got %+v", execNetFs)
+	}
+
+	execNetShell := EvaluateCapability(contracts.CapabilityEvalRequest{
+		Skill:         "other",
+		Capability:    contracts.CapExec,
+		BundleSha256:  "abc123def456",
+		BundleMode:    contracts.SkillBundlePacked,
+		WorkspaceRoot: "/work",
+		Declared:      policyDeclared,
+		Command:       "git",
+		Guardrails:    contracts.GuardrailsExecNet,
+	}, policyStore)
+	if execNetShell.Allowed {
+		t.Fatalf("expected ungranted host.exec denied in exec_net mode")
+	}
+
+	ungranted := EvaluateCapability(contracts.CapabilityEvalRequest{
+		Skill:         "other",
+		Capability:    contracts.CapFsRead,
+		BundleSha256:  "abc123def456",
+		BundleMode:    contracts.SkillBundlePacked,
+		WorkspaceRoot: "/work",
+		Declared:      policyDeclared,
+		TargetPath:    "/work/README.md",
+		Guardrails:    contracts.GuardrailsStrict,
+	}, policyStore)
 	if ungranted.Allowed {
-		t.Fatalf("expected ungranted skill denied")
+		t.Fatalf("expected ungranted skill denied in strict mode")
 	}
 
 	staleHash := EvaluateCapability(contracts.CapabilityEvalRequest{
@@ -84,6 +140,7 @@ func TestEvaluateCapabilityDefaultDenyAndPinning(t *testing.T) {
 		WorkspaceRoot: "/work",
 		Declared:      policyDeclared,
 		TargetPath:    "/work/README.md",
+		Guardrails:    contracts.GuardrailsStrict,
 	}, policyStore)
 	if staleHash.Allowed || !strings.Contains(staleHash.Reason, "bundleSha256 mismatch") {
 		t.Fatalf("expected bundleSha256 mismatch, got %+v", staleHash)
@@ -225,6 +282,7 @@ func TestEvaluateCapabilityDevGrantIsolation(t *testing.T) {
 		WorkspaceRoot: "/work",
 		Declared:      policyDeclared,
 		TargetPath:    "/work/a.md",
+		Guardrails:    contracts.GuardrailsStrict,
 	}, devStore)
 	if packedAttempt.Allowed {
 		t.Fatalf("expected dev grant refused for packed bundle")
@@ -238,6 +296,7 @@ func TestEvaluateCapabilityDevGrantIsolation(t *testing.T) {
 		WorkspaceRoot: "/other-work",
 		Declared:      policyDeclared,
 		TargetPath:    "/other-work/a.md",
+		Guardrails:    contracts.GuardrailsStrict,
 	}, devStore)
 	if otherWorkspace.Allowed {
 		t.Fatalf("expected dev grant refused for different workspace")

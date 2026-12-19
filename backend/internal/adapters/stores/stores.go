@@ -3,6 +3,8 @@ package stores
 
 import (
 	"context"
+	"crypto/rand"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -20,6 +22,7 @@ import (
 
 var (
 	_ contracts.SaveStore       = (*FileSaveStore)(nil)
+	_ contracts.SnapshotStore   = (*FileSnapshotStore)(nil)
 	_ contracts.PermissionStore = (*FilePermissionStore)(nil)
 	_ contracts.SettingsStore   = (*FileSettingsStore)(nil)
 	_ contracts.ProjectStore    = (*FileProjectStore)(nil)
@@ -79,6 +82,7 @@ type rawSaveEnvelope struct {
 	SchemaVersion *int    `json:"schemaVersion"`
 	PageID        *string `json:"pageId"`
 	Skill         string  `json:"skill"`
+	Title         string  `json:"title,omitempty"`
 	ProjectDir    string  `json:"projectDir"`
 	Gen           *int    `json:"gen"`
 	SavedAt       string  `json:"savedAt"`
@@ -107,6 +111,7 @@ func (s *FileSaveStore) loadUnlocked(pageID string) (*contracts.SaveEnvelope, er
 		SchemaVersion: 1,
 		PageID:        *parsed.PageID,
 		Skill:         parsed.Skill,
+		Title:         parsed.Title,
 		ProjectDir:    parsed.ProjectDir,
 		Gen:           *parsed.Gen,
 		SavedAt:       parsed.SavedAt,
@@ -193,6 +198,252 @@ func (s *FileSaveStore) Remove(ctx context.Context, pageID string) error {
 		return nil
 	}
 	return err
+}
+
+// --- FileSnapshotStore ---
+
+const (
+	maxAutoSnapshotsPerPage = 20
+	snapshotFileSuffix      = ".snapshot.json"
+)
+
+// FileSnapshotStore persists manual and auto snapshots at snapshots/<pageId>/<snapshotId>.snapshot.json.
+type FileSnapshotStore struct {
+	mu    sync.Mutex
+	paths SurfaceHomePaths
+}
+
+// NewFileSnapshotStore creates a FileSnapshotStore rooted at paths.SnapshotsDir.
+func NewFileSnapshotStore(paths SurfaceHomePaths) *FileSnapshotStore {
+	return &FileSnapshotStore{paths: paths}
+}
+
+func (s *FileSnapshotStore) pageDir(pageID string) (string, error) {
+	if !core.IsValidSlug(pageID) {
+		return "", fmt.Errorf("invalid pageId %q", pageID)
+	}
+	return filepath.Join(s.paths.SnapshotsDir, pageID), nil
+}
+
+func (s *FileSnapshotStore) snapshotPath(pageID, snapshotID string) (string, error) {
+	if !core.IsValidSlug(snapshotID) {
+		return "", fmt.Errorf("invalid snapshotId %q", snapshotID)
+	}
+	dir, err := s.pageDir(pageID)
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(dir, snapshotID+snapshotFileSuffix), nil
+}
+
+func generateSnapshotID(now time.Time) string {
+	var buf [2]byte
+	if _, err := rand.Read(buf[:]); err != nil {
+		return fmt.Sprintf("snap-%s-%04x", now.UTC().Format("20060102-150405"), uint16(now.UnixNano()))
+	}
+	return fmt.Sprintf("snap-%s-%s", now.UTC().Format("20060102-150405"), hex.EncodeToString(buf[:]))
+}
+
+func (s *FileSnapshotStore) loadUnlocked(pageID, snapshotID string) (*contracts.PageSnapshotFile, error) {
+	path, err := s.snapshotPath(pageID, snapshotID)
+	if err != nil {
+		return nil, err
+	}
+	rawBytes, err := os.ReadFile(path)
+	if err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			return nil, nil
+		}
+		return nil, err
+	}
+	var parsed contracts.PageSnapshotFile
+	if err := json.Unmarshal(rawBytes, &parsed); err != nil {
+		return nil, nil
+	}
+	if parsed.SchemaVersion != 1 || parsed.Meta.ID == "" || parsed.Meta.PageID == "" {
+		return nil, nil
+	}
+	return &parsed, nil
+}
+
+func (s *FileSnapshotStore) listUnlocked(pageID string) ([]contracts.PageSnapshotMeta, error) {
+	dir, err := s.pageDir(pageID)
+	if err != nil {
+		return nil, err
+	}
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			return []contracts.PageSnapshotMeta{}, nil
+		}
+		return nil, err
+	}
+
+	out := make([]contracts.PageSnapshotMeta, 0, len(entries))
+	for _, entry := range entries {
+		if !entry.Type().IsRegular() || !strings.HasSuffix(entry.Name(), snapshotFileSuffix) {
+			continue
+		}
+		snapID := strings.TrimSuffix(entry.Name(), snapshotFileSuffix)
+		file, err := s.loadUnlocked(pageID, snapID)
+		if err != nil || file == nil {
+			continue
+		}
+		out = append(out, file.Meta)
+	}
+
+	sort.Slice(out, func(i, j int) bool {
+		if out[i].CreatedAt != out[j].CreatedAt {
+			return out[i].CreatedAt > out[j].CreatedAt
+		}
+		return out[i].ID > out[j].ID
+	})
+
+	return out, nil
+}
+
+// Save atomically persists a snapshot, deduping identical latest auto-snapshots and capping auto-snapshots at 20.
+func (s *FileSnapshotStore) Save(ctx context.Context, snap contracts.PageSnapshotFile) (contracts.PageSnapshotMeta, error) {
+	if err := checkCtx(ctx); err != nil {
+		return contracts.PageSnapshotMeta{}, err
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	if _, err := s.pageDir(snap.Meta.PageID); err != nil {
+		return contracts.PageSnapshotMeta{}, err
+	}
+
+	now := time.Now().UTC()
+	if snap.Meta.ID == "" {
+		snap.Meta.ID = generateSnapshotID(now)
+	}
+	if !core.IsValidSlug(snap.Meta.ID) {
+		return contracts.PageSnapshotMeta{}, fmt.Errorf("invalid snapshotId %q", snap.Meta.ID)
+	}
+	if snap.Meta.CreatedAt == "" {
+		snap.Meta.CreatedAt = now.Format(isoMillisFormat)
+	}
+	snap.SchemaVersion = 1
+
+	existing, err := s.listUnlocked(snap.Meta.PageID)
+	if err != nil {
+		return contracts.PageSnapshotMeta{}, err
+	}
+
+	if snap.Meta.Auto && len(existing) > 0 {
+		latest, loadErr := s.loadUnlocked(snap.Meta.PageID, existing[0].ID)
+		if loadErr == nil && latest != nil {
+			curJSON, curErr := json.Marshal(snap.State)
+			prevJSON, prevErr := json.Marshal(latest.State)
+			if curErr == nil && prevErr == nil && string(curJSON) == string(prevJSON) {
+				return latest.Meta, nil
+			}
+		}
+	}
+
+	path, err := s.snapshotPath(snap.Meta.PageID, snap.Meta.ID)
+	if err != nil {
+		return contracts.PageSnapshotMeta{}, err
+	}
+	data, err := marshalIndentedLine(snap)
+	if err != nil {
+		return contracts.PageSnapshotMeta{}, err
+	}
+	if err := WriteFileAtomic(path, data); err != nil {
+		return contracts.PageSnapshotMeta{}, err
+	}
+
+	if snap.Meta.Auto {
+		updated, listErr := s.listUnlocked(snap.Meta.PageID)
+		if listErr == nil {
+			autoSeen := 0
+			for _, meta := range updated {
+				if !meta.Auto {
+					continue
+				}
+				autoSeen++
+				if autoSeen > maxAutoSnapshotsPerPage {
+					if oldPath, pathErr := s.snapshotPath(snap.Meta.PageID, meta.ID); pathErr == nil {
+						_ = os.Remove(oldPath)
+					}
+				}
+			}
+		}
+	}
+
+	return snap.Meta, nil
+}
+
+// Load reads one snapshot file by (pageID, snapshotID), returning (nil, nil) when missing.
+func (s *FileSnapshotStore) Load(ctx context.Context, pageID, snapshotID string) (*contracts.PageSnapshotFile, error) {
+	if err := checkCtx(ctx); err != nil {
+		return nil, err
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.loadUnlocked(pageID, snapshotID)
+}
+
+// List returns snapshot metadata for pageID sorted newest-first.
+func (s *FileSnapshotStore) List(ctx context.Context, pageID string) ([]contracts.PageSnapshotMeta, error) {
+	if err := checkCtx(ctx); err != nil {
+		return nil, err
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.listUnlocked(pageID)
+}
+
+// Count returns the number of snapshots stored for pageID.
+func (s *FileSnapshotStore) Count(ctx context.Context, pageID string) (int, error) {
+	list, err := s.List(ctx, pageID)
+	if err != nil {
+		return 0, err
+	}
+	return len(list), nil
+}
+
+// Remove deletes one snapshot file for pageID.
+func (s *FileSnapshotStore) Remove(ctx context.Context, pageID, snapshotID string) (bool, error) {
+	if err := checkCtx(ctx); err != nil {
+		return false, err
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	path, err := s.snapshotPath(pageID, snapshotID)
+	if err != nil {
+		return false, err
+	}
+	if err := os.Remove(path); err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			return false, nil
+		}
+		return false, err
+	}
+	return true, nil
+}
+
+// RemoveAll removes all snapshots for pageID.
+func (s *FileSnapshotStore) RemoveAll(ctx context.Context, pageID string) error {
+	if err := checkCtx(ctx); err != nil {
+		return err
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	dir, err := s.pageDir(pageID)
+	if err != nil {
+		return err
+	}
+	if err := os.RemoveAll(dir); err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			return nil
+		}
+		return err
+	}
+	return nil
 }
 
 // --- FilePermissionStore ---
@@ -565,15 +816,23 @@ func settingsToPatch(s contracts.StudioSettings) contracts.StudioSettingsPatch {
 	side := s.Side
 	motion := s.Motion
 	scale := s.Scale
+	guardrails := s.Guardrails
+	workspaceIcon := s.WorkspaceIcon
+	workspaceColor := s.WorkspaceColor
+	workspaceIconColor := s.WorkspaceIconColor
 	return contracts.StudioSettingsPatch{
-		Mode:   &mode,
-		Theme:  &theme,
-		Hue:    &hue,
-		Tint:   &tint,
-		Vivid:  &vivid,
-		Side:   &side,
-		Motion: &motion,
-		Scale:  &scale,
+		Mode:               &mode,
+		Theme:              &theme,
+		Hue:                &hue,
+		Tint:               &tint,
+		Vivid:              &vivid,
+		Side:               &side,
+		Motion:             &motion,
+		Scale:              &scale,
+		Guardrails:         &guardrails,
+		WorkspaceIcon:      &workspaceIcon,
+		WorkspaceColor:     &workspaceColor,
+		WorkspaceIconColor: &workspaceIconColor,
 	}
 }
 
@@ -604,6 +863,18 @@ func applySettingsPatch(base contracts.StudioSettings, patch contracts.StudioSet
 	}
 	if clean.Scale != nil {
 		out.Scale = *clean.Scale
+	}
+	if clean.Guardrails != nil {
+		out.Guardrails = *clean.Guardrails
+	}
+	if clean.WorkspaceIcon != nil {
+		out.WorkspaceIcon = *clean.WorkspaceIcon
+	}
+	if clean.WorkspaceColor != nil {
+		out.WorkspaceColor = *clean.WorkspaceColor
+	}
+	if clean.WorkspaceIconColor != nil {
+		out.WorkspaceIconColor = *clean.WorkspaceIconColor
 	}
 	return out
 }
@@ -643,6 +914,22 @@ func mergeSettingsPatches(base, overlay contracts.StudioSettingsPatch) contracts
 		v := *cleanOverlay.Scale
 		out.Scale = &v
 	}
+	if cleanOverlay.Guardrails != nil {
+		v := *cleanOverlay.Guardrails
+		out.Guardrails = &v
+	}
+	if cleanOverlay.WorkspaceIcon != nil {
+		v := *cleanOverlay.WorkspaceIcon
+		out.WorkspaceIcon = &v
+	}
+	if cleanOverlay.WorkspaceColor != nil {
+		v := *cleanOverlay.WorkspaceColor
+		out.WorkspaceColor = &v
+	}
+	if cleanOverlay.WorkspaceIconColor != nil {
+		v := *cleanOverlay.WorkspaceIconColor
+		out.WorkspaceIconColor = &v
+	}
 	return out
 }
 
@@ -654,7 +941,11 @@ func isSettingsPatchEmpty(p contracts.StudioSettingsPatch) bool {
 		p.Vivid == nil &&
 		p.Side == nil &&
 		p.Motion == nil &&
-		p.Scale == nil
+		p.Scale == nil &&
+		p.Guardrails == nil &&
+		p.WorkspaceIcon == nil &&
+		p.WorkspaceColor == nil &&
+		p.WorkspaceIconColor == nil
 }
 
 func (s *FileSettingsStore) loadUnlocked() (contracts.StudioSettings, error) {
@@ -707,16 +998,35 @@ func (s *FileSettingsStore) saveUnlocked(settings contracts.StudioSettings) erro
 	return WriteFileAtomic(s.paths.SettingsFile, bytes)
 }
 
+func (s *FileSettingsStore) patchLayerUnlocked(layer contracts.ConfigLayer, patch contracts.StudioSettingsPatch, projectDir string) (contracts.StudioSettingsPatch, error) {
+	filePath, err := s.fileForLayer(layer, projectDir)
+	if err != nil {
+		return contracts.StudioSettingsPatch{}, err
+	}
+	current, err := s.loadLayerUnlocked(layer, projectDir)
+	if err != nil {
+		return contracts.StudioSettingsPatch{}, err
+	}
+	merged := mergeSettingsPatches(current, patch)
+	bytes, err := marshalIndentedLine(layeredSettingsFile{
+		SchemaVersion:       1,
+		StudioSettingsPatch: merged,
+	})
+	if err != nil {
+		return contracts.StudioSettingsPatch{}, err
+	}
+	if err := WriteFileAtomic(filePath, bytes); err != nil {
+		return contracts.StudioSettingsPatch{}, err
+	}
+	return merged, nil
+}
+
 func (s *FileSettingsStore) patchUnlocked(patch contracts.StudioSettingsPatch) (contracts.StudioSettings, error) {
-	current, err := s.loadUnlocked()
+	merged, err := s.patchLayerUnlocked(contracts.LayerUser, patch, "")
 	if err != nil {
 		return contracts.DefaultStudioSettings, err
 	}
-	next := applySettingsPatch(current, patch)
-	if err := s.saveUnlocked(next); err != nil {
-		return contracts.DefaultStudioSettings, err
-	}
-	return next, nil
+	return applySettingsPatch(contracts.DefaultStudioSettings, merged), nil
 }
 
 // Load reads and normalizes user-layer StudioSettings.
@@ -766,36 +1076,7 @@ func (s *FileSettingsStore) PatchLayer(ctx context.Context, layer contracts.Conf
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-
-	if layer == contracts.LayerUser {
-		next, err := s.patchUnlocked(patch)
-		if err != nil {
-			return contracts.StudioSettingsPatch{}, err
-		}
-		p := settingsToPatch(next)
-		return core.SanitizeSettingsPatch(&p), nil
-	}
-
-	filePath, err := s.fileForLayer(layer, projectDir)
-	if err != nil {
-		return contracts.StudioSettingsPatch{}, err
-	}
-	current, err := s.loadLayerUnlocked(layer, projectDir)
-	if err != nil {
-		return contracts.StudioSettingsPatch{}, err
-	}
-	merged := mergeSettingsPatches(current, patch)
-	bytes, err := marshalIndentedLine(layeredSettingsFile{
-		SchemaVersion:       1,
-		StudioSettingsPatch: merged,
-	})
-	if err != nil {
-		return contracts.StudioSettingsPatch{}, err
-	}
-	if err := WriteFileAtomic(filePath, bytes); err != nil {
-		return contracts.StudioSettingsPatch{}, err
-	}
-	return merged, nil
+	return s.patchLayerUnlocked(layer, patch, projectDir)
 }
 
 // ResetLayer resets all or selected setting keys in the specified config layer.
@@ -805,44 +1086,6 @@ func (s *FileSettingsStore) ResetLayer(ctx context.Context, layer contracts.Conf
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-
-	if layer == contracts.LayerUser {
-		if len(keys) == 0 {
-			if err := s.saveUnlocked(contracts.DefaultStudioSettings); err != nil {
-				return contracts.StudioSettingsPatch{}, err
-			}
-			return contracts.StudioSettingsPatch{}, nil
-		}
-		cur, err := s.loadUnlocked()
-		if err != nil {
-			return contracts.StudioSettingsPatch{}, err
-		}
-		for _, k := range keys {
-			switch k {
-			case contracts.SettingKeyMode:
-				cur.Mode = contracts.DefaultStudioSettings.Mode
-			case contracts.SettingKeyTheme:
-				cur.Theme = contracts.DefaultStudioSettings.Theme
-			case contracts.SettingKeyHue:
-				cur.Hue = contracts.DefaultStudioSettings.Hue
-			case contracts.SettingKeyTint:
-				cur.Tint = contracts.DefaultStudioSettings.Tint
-			case contracts.SettingKeyVivid:
-				cur.Vivid = contracts.DefaultStudioSettings.Vivid
-			case contracts.SettingKeySide:
-				cur.Side = contracts.DefaultStudioSettings.Side
-			case contracts.SettingKeyMotion:
-				cur.Motion = contracts.DefaultStudioSettings.Motion
-			case contracts.SettingKeyScale:
-				cur.Scale = contracts.DefaultStudioSettings.Scale
-			}
-		}
-		if err := s.saveUnlocked(cur); err != nil {
-			return contracts.StudioSettingsPatch{}, err
-		}
-		p := settingsToPatch(cur)
-		return core.SanitizeSettingsPatch(&p), nil
-	}
 
 	filePath, err := s.fileForLayer(layer, projectDir)
 	if err != nil {
@@ -877,6 +1120,14 @@ func (s *FileSettingsStore) ResetLayer(ctx context.Context, layer contracts.Conf
 			current.Motion = nil
 		case contracts.SettingKeyScale:
 			current.Scale = nil
+		case contracts.SettingKeyGuardrails:
+			current.Guardrails = nil
+		case contracts.SettingKeyWorkspaceIcon:
+			current.WorkspaceIcon = nil
+		case contracts.SettingKeyWorkspaceColor:
+			current.WorkspaceColor = nil
+		case contracts.SettingKeyWorkspaceIconColor:
+			current.WorkspaceIconColor = nil
 		}
 	}
 	clean := core.SanitizeSettingsPatch(&current)

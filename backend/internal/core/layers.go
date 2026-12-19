@@ -4,6 +4,7 @@ package core
 import (
 	"math"
 	"sort"
+	"strings"
 
 	"github.com/alanremarc/babavoss/backend/internal/contracts"
 )
@@ -89,6 +90,35 @@ func SanitizeSettingsPatch(raw *contracts.StudioSettingsPatch) contracts.StudioS
 		out.Scale = &v
 	}
 
+	if raw.Guardrails != nil {
+		switch *raw.Guardrails {
+		case contracts.GuardrailsAudit, contracts.GuardrailsExecNet, contracts.GuardrailsStrict:
+			v := *raw.Guardrails
+			out.Guardrails = &v
+		}
+	}
+
+	if raw.WorkspaceIcon != nil {
+		v := strings.TrimSpace(*raw.WorkspaceIcon)
+		if len(v) <= 64 {
+			out.WorkspaceIcon = &v
+		}
+	}
+
+	if raw.WorkspaceColor != nil {
+		v := strings.TrimSpace(*raw.WorkspaceColor)
+		if len(v) <= 32 {
+			out.WorkspaceColor = &v
+		}
+	}
+
+	if raw.WorkspaceIconColor != nil {
+		v := strings.TrimSpace(*raw.WorkspaceIconColor)
+		if len(v) <= 32 {
+			out.WorkspaceIconColor = &v
+		}
+	}
+
 	return out
 }
 
@@ -121,8 +151,12 @@ func MergeSettingsLayers(layers SettingsLayerInputs, files contracts.LayerFiles)
 		contracts.SettingKeyTint:   contracts.OriginDefault,
 		contracts.SettingKeyVivid:  contracts.OriginDefault,
 		contracts.SettingKeySide:   contracts.OriginDefault,
-		contracts.SettingKeyMotion: contracts.OriginDefault,
-		contracts.SettingKeyScale:  contracts.OriginDefault,
+		contracts.SettingKeyMotion:     contracts.OriginDefault,
+		contracts.SettingKeyScale:          contracts.OriginDefault,
+		contracts.SettingKeyGuardrails:     contracts.OriginDefault,
+		contracts.SettingKeyWorkspaceIcon:      contracts.OriginDefault,
+		contracts.SettingKeyWorkspaceColor:     contracts.OriginDefault,
+		contracts.SettingKeyWorkspaceIconColor: contracts.OriginDefault,
 	}
 
 	apply := func(origin contracts.SettingsLayerOrigin, patch *contracts.StudioSettingsPatch) {
@@ -160,6 +194,22 @@ func MergeSettingsLayers(layers SettingsLayerInputs, files contracts.LayerFiles)
 		if patch.Scale != nil {
 			effective.Scale = *patch.Scale
 			origins[contracts.SettingKeyScale] = origin
+		}
+		if patch.Guardrails != nil {
+			effective.Guardrails = *patch.Guardrails
+			origins[contracts.SettingKeyGuardrails] = origin
+		}
+		if patch.WorkspaceIcon != nil {
+			effective.WorkspaceIcon = *patch.WorkspaceIcon
+			origins[contracts.SettingKeyWorkspaceIcon] = origin
+		}
+		if patch.WorkspaceColor != nil {
+			effective.WorkspaceColor = *patch.WorkspaceColor
+			origins[contracts.SettingKeyWorkspaceColor] = origin
+		}
+		if patch.WorkspaceIconColor != nil {
+			effective.WorkspaceIconColor = *patch.WorkspaceIconColor
+			origins[contracts.SettingKeyWorkspaceIconColor] = origin
 		}
 	}
 

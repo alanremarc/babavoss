@@ -143,9 +143,28 @@ func TestParseCliArgsAllCommands(t *testing.T) {
 			t.Fatalf("unexpected open studio: %#v, err=%v", openStudio, err)
 		}
 
-		openSkill, err := ParseCliArgs([]string{"open", "board", "--headless", "--id", "p-custom"})
-		if err != nil || openSkill.Kind != CommandOpen || openSkill.Skill != "board" || !openSkill.Flags.Headless || openSkill.Flags.ID != "p-custom" {
+		openSkill, err := ParseCliArgs([]string{"open", "board", "--headless"})
+		if err != nil || openSkill.Kind != CommandOpen || openSkill.Skill != "board" || !openSkill.Flags.Headless {
 			t.Fatalf("unexpected open skill: %#v, err=%v", openSkill, err)
+		}
+		if _, err := ParseCliArgs([]string{"open", "board", "--id", "p-custom"}); err == nil || !strings.Contains(err.Error(), "--id was removed") {
+			t.Fatalf("expected --id removal error, got %v", err)
+		}
+		snapCmd, err := ParseCliArgs([]string{"snapshot", "review", "Before", "cleanup"})
+		if err != nil || snapCmd.Kind != CommandSnapshot || snapCmd.PageID != "review" || snapCmd.Label != "Before cleanup" {
+			t.Fatalf("unexpected snapshot cmd: %#v, err=%v", snapCmd, err)
+		}
+		snapsCmd, err := ParseCliArgs([]string{"snapshots", "review"})
+		if err != nil || snapsCmd.Kind != CommandSnapshots || snapsCmd.PageID != "review" {
+			t.Fatalf("unexpected snapshots cmd: %#v, err=%v", snapsCmd, err)
+		}
+		restoreCmd, err := ParseCliArgs([]string{"restore", "review", "snap-123"})
+		if err != nil || restoreCmd.Kind != CommandRestore || restoreCmd.PageID != "review" || restoreCmd.SnapshotID != "snap-123" {
+			t.Fatalf("unexpected restore cmd: %#v, err=%v", restoreCmd, err)
+		}
+		resetCmd, err := ParseCliArgs([]string{"reset", "review"})
+		if err != nil || resetCmd.Kind != CommandReset || resetCmd.PageID != "review" {
+			t.Fatalf("unexpected reset cmd: %#v, err=%v", resetCmd, err)
 		}
 
 		cmd, err = ParseCliArgs([]string{"close", "p-a1"})
@@ -516,6 +535,28 @@ func TestOpenSkillPagesSkillsCloseReload(t *testing.T) {
 					},
 				},
 			})
+		case r.Method == http.MethodPost && r.URL.Path == "/__api/pages/review/snapshots":
+			var body contracts.ApiSaveSnapshotRequest
+			_ = json.NewDecoder(r.Body).Decode(&body)
+			writeJSONResp(w, http.StatusOK, contracts.ApiSaveSnapshotResponse{
+				OK: true, PageID: "review-abc", Skill: "review",
+				Snapshot: contracts.PageSnapshotMeta{ID: "snap-1", PageID: "review-abc", Skill: "review", Label: body.Label, Gen: 2, CreatedAt: "2026-12-19T12:00:00Z"},
+			})
+		case r.Method == http.MethodGet && r.URL.Path == "/__api/pages/review/snapshots":
+			writeJSONResp(w, http.StatusOK, contracts.ApiListSnapshotsResponse{
+				PageID: "review-abc", Skill: "review",
+				Snapshots: []contracts.PageSnapshotMeta{{ID: "snap-1", PageID: "review-abc", Skill: "review", Label: "Base", Gen: 2, CreatedAt: "2026-12-19T12:00:00Z"}},
+			})
+		case r.Method == http.MethodPost && r.URL.Path == "/__api/pages/review/snapshots/snap-1/restore":
+			writeJSONResp(w, http.StatusOK, contracts.ApiRestoreSnapshotResponse{
+				OK: true, PageID: "review-abc", Skill: "review", Gen: 3,
+				Restored: contracts.PageSnapshotMeta{ID: "snap-1", PageID: "review-abc", Skill: "review", Gen: 2},
+			})
+		case r.Method == http.MethodPost && r.URL.Path == "/__api/pages/review/reset":
+			writeJSONResp(w, http.StatusOK, contracts.ApiResetPageResponse{
+				OK: true, PageID: "review-abc", Skill: "review", Gen: 4,
+				AutoSnapshot: &contracts.PageSnapshotMeta{ID: "snap-auto", PageID: "review-abc", Skill: "review", Auto: true, Gen: 3},
+			})
 		case r.Method == http.MethodPost && r.URL.Path == "/__api/close":
 			writeJSONResp(w, http.StatusOK, contracts.ApiClosePageResponse{OK: true, PageID: "p-1", Gen: 3, Saved: true})
 		case r.Method == http.MethodPost && r.URL.Path == "/__api/reload":
@@ -526,15 +567,29 @@ func TestOpenSkillPagesSkillsCloseReload(t *testing.T) {
 	})
 
 	// open <skill>
-	code, out, errOut := env.runCLI("open", "board", "--headless", "--id", "p-custom")
+	code, out, errOut := env.runCLI("open", "board", "--headless")
 	if code != 0 || errOut != "" {
 		t.Fatalf("open skill failed: code=%d stderr=%q", code, errOut)
 	}
-	if lastOpenReq.Skill != "board" || lastOpenReq.PageID != "p-custom" || !lastOpenReq.Headless || lastOpenReq.ProjectDir != env.projectDir {
+	if lastOpenReq.Skill != "board" || !lastOpenReq.Headless || lastOpenReq.ProjectDir != env.projectDir {
 		t.Fatalf("unexpected open request body: %#v", lastOpenReq)
 	}
 	if strings.TrimSpace(out) != "p-custom  board  [headless]  gen=0  http://localhost:7777/p/p-custom" {
 		t.Fatalf("unexpected open skill output: %q", out)
+	}
+
+	// snapshot / snapshots / restore / reset
+	if c, o, _ := env.runCLI("snapshot", "review", "Base"); c != 0 || !strings.Contains(o, "snapshot snap-1 (review, gen 2) — Base") {
+		t.Fatalf("snapshot failed: code=%d out=%q", c, o)
+	}
+	if c, o, _ := env.runCLI("snapshots", "review"); c != 0 || !strings.Contains(o, "snap-1  [manual]  gen=2") {
+		t.Fatalf("snapshots failed: code=%d out=%q", c, o)
+	}
+	if c, o, _ := env.runCLI("restore", "review", "snap-1"); c != 0 || !strings.Contains(o, "restored snap-1 -> review-abc (review, gen 3)") {
+		t.Fatalf("restore failed: code=%d out=%q", c, o)
+	}
+	if c, o, _ := env.runCLI("reset", "review"); c != 0 || !strings.Contains(o, "reset review-abc (review, gen 4, auto-snapshot=snap-auto)") {
+		t.Fatalf("reset failed: code=%d out=%q", c, o)
 	}
 
 	// pages --all

@@ -55,6 +55,8 @@ type CapabilityEvalRequest struct {
 	Cwd                 string                  `json:"cwd,omitempty"`
 	CanonicalCwd        string                  `json:"canonicalCwd,omitempty"`
 	NetURL              string                  `json:"netUrl,omitempty"`
+	Guardrails          GuardrailsMode          `json:"guardrails,omitempty"`
+	RevokedLocally      bool                    `json:"revokedLocally,omitempty"`
 }
 
 // CapabilityDecision is the allow/deny verdict returned by EvaluateCapability.

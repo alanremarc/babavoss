@@ -102,6 +102,16 @@ func TestRenderStudioHTMLDefaultsAndScriptSafety(t *testing.T) {
 	if !strings.Contains(html, `<script type="module" src="/__studio/main.js"></script>`) {
 		t.Fatal("expected /__studio/main.js module script")
 	}
+	if strings.Contains(html, `class="dark"`) || strings.Contains(html, `class="light"`) {
+		t.Fatal("expected system mode to omit class=dark/light on <html>")
+	}
+	metaIdx := strings.Index(html, `<meta name="color-scheme" content="dark light" />`)
+	styleIdx := strings.Index(html, `background:var(--background,`)
+	bootIdx := strings.Index(html, `window.__BABASTUDIO__ = `)
+	cssIdx := strings.Index(html, `<link rel="stylesheet" href="/__studio/styles.css" />`)
+	if metaIdx < 0 || styleIdx < 0 || !(metaIdx < styleIdx && styleIdx < bootIdx && bootIdx < cssIdx) {
+		t.Fatalf("expected color-scheme meta and var(--background,...) pre-paint style before bootstrap JSON and styles.css (meta=%d style=%d boot=%d css=%d)", metaIdx, styleIdx, bootIdx, cssIdx)
+	}
 	if !strings.Contains(html, `--theme-hue`) || !strings.Contains(html, `--theme-tint`) || !strings.Contains(html, `--theme-vivid`) {
 		t.Fatal("expected zero-flash OKLCH theme pre-paint script")
 	}
@@ -187,5 +197,11 @@ func TestRenderStudioHTMLCustomSettingsAndWorkspaceFallback(t *testing.T) {
 	}
 	if !strings.Contains(html, `"theme":"ocean"`) || !strings.Contains(html, `"mode":"dark"`) || !strings.Contains(html, `"side":"right"`) {
 		t.Fatalf("expected custom settings in rendered HTML")
+	}
+	if !strings.Contains(html, `<html lang="en" class="dark" data-theme="ocean"`) {
+		t.Fatalf("expected SSR dark class and ocean data-theme on <html>")
+	}
+	if !strings.Contains(html, `<meta name="color-scheme" content="dark" />`) {
+		t.Fatalf("expected explicit dark color-scheme meta tag")
 	}
 }

@@ -5,6 +5,7 @@ import (
 	"embed"
 	"encoding/json"
 	"fmt"
+	"math"
 	"path"
 	"path/filepath"
 	"strings"
@@ -43,10 +44,14 @@ type StudioSettings struct {
 	Vivid         float64 `json:"vivid"`
 	Side          string  `json:"side"`
 	Motion        string  `json:"motion"`
-	Scale         float64 `json:"scale"`
+	Scale          float64 `json:"scale"`
+	Guardrails     string  `json:"guardrails"`
+	WorkspaceIcon      string  `json:"workspaceIcon,omitempty"`
+	WorkspaceColor     string  `json:"workspaceColor,omitempty"`
+	WorkspaceIconColor string  `json:"workspaceIconColor,omitempty"`
 }
 
-// DefaultStudioSettings returns the default Baba Studio appearance settings.
+// DefaultStudioSettings returns the default Baba Studio appearance and guardrails settings.
 func DefaultStudioSettings() StudioSettings {
 	return StudioSettings{
 		SchemaVersion: 1,
@@ -58,6 +63,7 @@ func DefaultStudioSettings() StudioSettings {
 		Side:          "left",
 		Motion:        "full",
 		Scale:         1,
+		Guardrails:    "audit",
 	}
 }
 
@@ -69,6 +75,7 @@ type RenderOptions struct {
 	ProjectDir string
 	Version    string
 	Settings   *StudioSettings
+	Initial    any
 }
 
 type studioBootstrap struct {
@@ -79,6 +86,7 @@ type studioBootstrap struct {
 	ProjectName string         `json:"projectName"`
 	Version     string         `json:"version"`
 	Settings    StudioSettings `json:"settings"`
+	Initial     any            `json:"initial,omitempty"`
 }
 
 // ServeAsset reads an embedded asset under assets/ by filename, rejecting path traversal.
@@ -123,6 +131,58 @@ func projectBaseName(dir string) string {
 	return base
 }
 
+const prePaintCriticalCSS = `html,body{margin:0;background:var(--background,oklch(0.982 calc(clamp(0,var(--theme-tint,0),100)/100*0.0108) var(--theme-hue,0)));color-scheme:light}` +
+	`html[data-theme="absolutely"],html[data-theme="absolutely"] body{background:var(--background,oklch(0.978 0.003 106))}` +
+	`html.dark,html.dark body{background:var(--background,oklch(0.158 calc(clamp(0,var(--theme-tint,0),100)/100*0.0204) var(--theme-hue,0)));color-scheme:dark}` +
+	`html.dark[data-theme="absolutely"],html.dark[data-theme="absolutely"] body{background:var(--background,oklch(0.258 0.0036 106))}` +
+	`@media(prefers-color-scheme:dark){html:not(.light),html:not(.light) body{background:var(--background,oklch(0.158 calc(clamp(0,var(--theme-tint,0),100)/100*0.0204) var(--theme-hue,0)));color-scheme:dark}html:not(.light)[data-theme="absolutely"],html:not(.light)[data-theme="absolutely"] body{background:var(--background,oklch(0.258 0.0036 106))}}`
+
+func colorSchemeMeta(mode string) string {
+	switch mode {
+	case "dark":
+		return "dark"
+	case "light":
+		return "light"
+	default:
+		return "dark light"
+	}
+}
+
+func safeThemeName(theme string) string {
+	switch theme {
+	case "neutral", "absolutely", "ocean", "dynamic":
+		return theme
+	default:
+		return "neutral"
+	}
+}
+
+func finiteOr(v, fallback float64) float64 {
+	if math.IsNaN(v) || math.IsInf(v, 0) {
+		return fallback
+	}
+	return v
+}
+
+func htmlThemeAttrs(s StudioSettings) string {
+	var b strings.Builder
+	switch s.Mode {
+	case "dark":
+		b.WriteString(` class="dark"`)
+	case "light":
+		b.WriteString(` class="light"`)
+	}
+	scale := finiteOr(s.Scale, 1)
+	if scale <= 0 {
+		scale = 1
+	}
+	hue := finiteOr(s.Hue, 0)
+	tint := finiteOr(s.Tint, 0)
+	vivid := finiteOr(s.Vivid, 0)
+	fmt.Fprintf(&b, ` data-theme="%s" style="--theme-hue:%g;--theme-tint:%g;--theme-vivid:%g;--scale:%g"`, safeThemeName(s.Theme), hue, tint, vivid, scale)
+	return b.String()
+}
+
 // RenderStudioHTML renders the zero-flash Baba Studio HTML entrypoint with bootstrap config.
 func RenderStudioHTML(opts RenderOptions) string {
 	settings := DefaultStudioSettings()
@@ -143,6 +203,7 @@ func RenderStudioHTML(opts RenderOptions) string {
 		ProjectName: projectBaseName(opts.ProjectDir),
 		Version:     version,
 		Settings:    settings,
+		Initial:     opts.Initial,
 	}
 
 	raw, err := json.Marshal(payload)
@@ -153,10 +214,12 @@ func RenderStudioHTML(opts RenderOptions) string {
 	bootstrapJSON := strings.ReplaceAll(string(raw), "<", `\u003c`)
 
 	return fmt.Sprintf(`<!doctype html>
-<html lang="en">
+<html lang="en"%s>
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="color-scheme" content="%s" />
+  <style>%s</style>
   <title>babavoss</title>
   <script>
     window.__BABASTUDIO__ = %s;
@@ -187,5 +250,5 @@ func RenderStudioHTML(opts RenderOptions) string {
   <script type="module" src="/__studio/main.js"></script>
 </body>
 </html>
-`, bootstrapJSON)
+`, htmlThemeAttrs(settings), colorSchemeMeta(settings.Mode), prePaintCriticalCSS, bootstrapJSON)
 }

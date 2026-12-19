@@ -24,9 +24,13 @@ const (
 	CommandSkills   CommandKind = "skills"
 	CommandPages    CommandKind = "pages"
 	CommandOpen     CommandKind = "open"
-	CommandClose    CommandKind = "close"
-	CommandReload   CommandKind = "reload"
-	CommandPermit   CommandKind = "permit"
+	CommandClose     CommandKind = "close"
+	CommandReload    CommandKind = "reload"
+	CommandSnapshot  CommandKind = "snapshot"
+	CommandSnapshots CommandKind = "snapshots"
+	CommandRestore   CommandKind = "restore"
+	CommandReset     CommandKind = "reset"
+	CommandPermit    CommandKind = "permit"
 	CommandRevoke   CommandKind = "revoke"
 	CommandDiagnose CommandKind = "diagnose"
 	CommandBatch    CommandKind = "batch"
@@ -54,6 +58,8 @@ type ParsedCliCommand struct {
 	Foreground bool
 	Skill      string
 	PageID     string
+	SnapshotID string
+	Label      string
 	Route      string
 	Handle     string
 	Payload    any
@@ -297,11 +303,7 @@ func ParseCliArgs(argv []string) (ParsedCliCommand, error) {
 		case "--foreground":
 			foreground = true
 		case "--id":
-			if i+1 >= len(argv) || argv[i+1] == "" {
-				return ParsedCliCommand{}, errors.New("Missing value for --id")
-			}
-			flags.ID = argv[i+1]
-			i++
+			return ParsedCliCommand{}, errors.New("--id was removed: each skill has one singleton page per workspace; use snapshots instead")
 		case "--gen":
 			if i+1 >= len(argv) || argv[i+1] == "" {
 				return ParsedCliCommand{}, errors.New("Missing value for --gen")
@@ -453,7 +455,7 @@ func ParseCliArgs(argv []string) (ParsedCliCommand, error) {
 
 	case "close":
 		if len(positional) < 2 || positional[1] == "" {
-			return ParsedCliCommand{}, errors.New("Usage: baba close <pageId>")
+			return ParsedCliCommand{}, errors.New("Usage: baba close <skill|pageId>")
 		}
 		return ParsedCliCommand{
 			Kind:   CommandClose,
@@ -463,10 +465,56 @@ func ParseCliArgs(argv []string) (ParsedCliCommand, error) {
 
 	case "reload":
 		if len(positional) < 2 || positional[1] == "" {
-			return ParsedCliCommand{}, errors.New("Usage: baba reload <pageId>")
+			return ParsedCliCommand{}, errors.New("Usage: baba reload <skill|pageId>")
 		}
 		return ParsedCliCommand{
 			Kind:   CommandReload,
+			PageID: positional[1],
+			Flags:  flags,
+		}, nil
+
+	case "snapshot":
+		if len(positional) < 2 || positional[1] == "" {
+			return ParsedCliCommand{}, errors.New("Usage: baba snapshot <skill|pageId> [label...]")
+		}
+		label := ""
+		if len(positional) > 2 {
+			label = strings.Join(positional[2:], " ")
+		}
+		return ParsedCliCommand{
+			Kind:   CommandSnapshot,
+			PageID: positional[1],
+			Label:  label,
+			Flags:  flags,
+		}, nil
+
+	case "snapshots":
+		if len(positional) < 2 || positional[1] == "" {
+			return ParsedCliCommand{}, errors.New("Usage: baba snapshots <skill|pageId>")
+		}
+		return ParsedCliCommand{
+			Kind:   CommandSnapshots,
+			PageID: positional[1],
+			Flags:  flags,
+		}, nil
+
+	case "restore":
+		if len(positional) < 3 || positional[1] == "" || positional[2] == "" {
+			return ParsedCliCommand{}, errors.New("Usage: baba restore <skill|pageId> <snapshotId>")
+		}
+		return ParsedCliCommand{
+			Kind:       CommandRestore,
+			PageID:     positional[1],
+			SnapshotID: positional[2],
+			Flags:      flags,
+		}, nil
+
+	case "reset":
+		if len(positional) < 2 || positional[1] == "" {
+			return ParsedCliCommand{}, errors.New("Usage: baba reset <skill|pageId>")
+		}
+		return ParsedCliCommand{
+			Kind:   CommandReset,
 			PageID: positional[1],
 			Flags:  flags,
 		}, nil

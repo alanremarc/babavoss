@@ -3,6 +3,7 @@ package daemon
 
 import (
 	"encoding/json"
+	"fmt"
 	"strings"
 
 	"github.com/alanremarc/babavoss/backend/internal/contracts"
@@ -340,15 +341,54 @@ func RenderBootstrapScript(config BootstrapConfig) string {
 })();`
 }
 
-// InjectBootstrapIntoHTML injects the bootstrap <script> before </head>, after <body>, or prepended to html.
+func renderPagePrePaintHead(s *contracts.StudioSettings) string {
+	scheme := "dark light"
+	var varsCSS string
+	modeOverride := ""
+	if s != nil {
+		switch s.Mode {
+		case contracts.AppearanceDark:
+			scheme = "dark"
+			bg := "oklch(0.158 calc(clamp(0,var(--theme-tint,0),100)/100*0.0204) var(--theme-hue,0))"
+			if s.Theme == contracts.ThemeAbsolutely {
+				bg = "oklch(0.258 0.0036 106)"
+			}
+			modeOverride = fmt.Sprintf(`html,body{background:var(--background,%s);color-scheme:dark}`, bg)
+		case contracts.AppearanceLight:
+			scheme = "light"
+			bg := "oklch(0.982 calc(clamp(0,var(--theme-tint,0),100)/100*0.0108) var(--theme-hue,0))"
+			if s.Theme == contracts.ThemeAbsolutely {
+				bg = "oklch(0.978 0.003 106)"
+			}
+			modeOverride = fmt.Sprintf(`html,body{background:var(--background,%s);color-scheme:light}`, bg)
+		}
+		varsCSS = fmt.Sprintf(`:root{--theme-hue:%g;--theme-tint:%g;--theme-vivid:%g}`, s.Hue, s.Tint, s.Vivid)
+	}
+
+	baseCSS := `html,body{margin:0;background:var(--background,oklch(0.982 calc(clamp(0,var(--theme-tint,0),100)/100*0.0108) var(--theme-hue,0)));color-scheme:light}` +
+		`html[data-theme="absolutely"],html[data-theme="absolutely"] body{background:var(--background,oklch(0.978 0.003 106))}` +
+		`html.dark,html.dark body{background:var(--background,oklch(0.158 calc(clamp(0,var(--theme-tint,0),100)/100*0.0204) var(--theme-hue,0)));color-scheme:dark}` +
+		`html.dark[data-theme="absolutely"],html.dark[data-theme="absolutely"] body{background:var(--background,oklch(0.258 0.0036 106))}` +
+		`@media(prefers-color-scheme:dark){html:not(.light),html:not(.light) body{background:var(--background,oklch(0.158 calc(clamp(0,var(--theme-tint,0),100)/100*0.0204) var(--theme-hue,0)));color-scheme:dark}html:not(.light)[data-theme="absolutely"],html:not(.light)[data-theme="absolutely"] body{background:var(--background,oklch(0.258 0.0036 106))}}`
+
+	return fmt.Sprintf(`  <meta name="color-scheme" content="%s" />
+  <style>%s%s%s</style>`, scheme, varsCSS, baseCSS, modeOverride)
+}
+
+// InjectBootstrapIntoHTML injects pre-paint color-scheme CSS after <head> and the bootstrap <script> before </head>.
 func InjectBootstrapIntoHTML(html string, config BootstrapConfig) string {
+	prePaint := renderPagePrePaintHead(config.Settings)
 	scriptTag := "<script>" + RenderBootstrapScript(config) + "</script>"
 
-	if strings.Contains(html, "</head>") {
-		return strings.Replace(html, "</head>", "  "+scriptTag+"\n</head>", 1)
+	out := html
+	if strings.Contains(out, "<head>") {
+		out = strings.Replace(out, "<head>", "<head>\n"+prePaint, 1)
 	}
-	if strings.Contains(html, "<body>") {
-		return strings.Replace(html, "<body>", "<body>\n  "+scriptTag, 1)
+	if strings.Contains(out, "</head>") {
+		return strings.Replace(out, "</head>", "  "+scriptTag+"\n</head>", 1)
 	}
-	return scriptTag + "\n" + html
+	if strings.Contains(out, "<body>") {
+		return strings.Replace(out, "<body>", "<body>\n  "+scriptTag, 1)
+	}
+	return scriptTag + "\n" + out
 }

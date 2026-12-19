@@ -253,10 +253,30 @@ func buildBreadcrumbs(dir, homeDir string) []Breadcrumb {
 	return crumbs
 }
 
+// GitMetadata describes git repository and linked worktree metadata for a local directory.
+type GitMetadata struct {
+	IsGit      bool
+	IsWorktree bool
+	Branch     string
+	RepoRoot   string
+}
+
 type gitInfo struct {
 	isGit      bool
 	isWorktree bool
 	branch     string
+	repoRoot   string
+}
+
+// InspectGit returns git repository, branch, worktree, and shared repo-root metadata for dir.
+func InspectGit(dir string) GitMetadata {
+	info := readGitInfo(resolveAbs(dir))
+	return GitMetadata{
+		IsGit:      info.isGit,
+		IsWorktree: info.isWorktree,
+		Branch:     info.branch,
+		RepoRoot:   info.repoRoot,
+	}
 }
 
 func parseGitHead(raw string) string {
@@ -286,6 +306,7 @@ func readGitInfo(dir string) gitInfo {
 			isGit:      true,
 			isWorktree: false,
 			branch:     parseGitHead(string(head)),
+			repoRoot:   resolveAbs(dir),
 		}
 	}
 
@@ -295,6 +316,7 @@ func readGitInfo(dir string) gitInfo {
 		match := gitDirPattern.FindStringSubmatch(string(content))
 		isWorktree := false
 		branch := ""
+		repoRoot := ""
 
 		if len(match) > 1 {
 			gitDirRaw := strings.TrimSpace(match[1])
@@ -308,12 +330,37 @@ func readGitInfo(dir string) gitInfo {
 			gitDir = filepath.Clean(gitDir)
 			head, _ := os.ReadFile(filepath.Join(gitDir, "HEAD"))
 			branch = parseGitHead(string(head))
+
+			if isWorktree {
+				commonDir := ""
+				if rawCommon, err := os.ReadFile(filepath.Join(gitDir, "commondir")); err == nil {
+					trimmed := strings.TrimSpace(string(rawCommon))
+					if trimmed != "" {
+						if filepath.IsAbs(trimmed) {
+							commonDir = filepath.Clean(trimmed)
+						} else {
+							commonDir = filepath.Clean(filepath.Join(gitDir, trimmed))
+						}
+					}
+				}
+				if commonDir == "" {
+					// Fallback: <repo>/.git/worktrees/<name> -> <repo>/.git
+					parent := filepath.Dir(gitDir)
+					if filepath.Base(parent) == "worktrees" {
+						commonDir = filepath.Dir(parent)
+					}
+				}
+				if commonDir != "" && filepath.Base(commonDir) == ".git" {
+					repoRoot = resolveAbs(filepath.Dir(commonDir))
+				}
+			}
 		}
 
 		return gitInfo{
 			isGit:      true,
 			isWorktree: isWorktree,
 			branch:     branch,
+			repoRoot:   repoRoot,
 		}
 	}
 

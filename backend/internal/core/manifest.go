@@ -2,6 +2,8 @@
 package core
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"math"
@@ -44,6 +46,30 @@ var (
 // IsValidSlug reports whether value is a valid lowercase skill or pageId slug.
 func IsValidSlug(value string) bool {
 	return slugRe.MatchString(value)
+}
+
+// SingletonPageID derives the deterministic singleton pageId for a (projectDir, skill) pair.
+func SingletonPageID(projectDir, skill string) string {
+	cleanDir := strings.TrimSpace(projectDir)
+	if len(cleanDir) > 1 {
+		cleanDir = strings.TrimRight(cleanDir, "/")
+		if cleanDir == "" {
+			cleanDir = "/"
+		}
+	}
+	sum := sha256.Sum256([]byte(cleanDir))
+	hash8 := hex.EncodeToString(sum[:4])
+
+	base := strings.ToLower(strings.TrimSpace(skill))
+	if len(base) > 54 {
+		base = base[:54]
+	}
+	base = strings.TrimRight(base, "-")
+	if base == "" || !IsValidSlug(base) {
+		base = "p"
+	}
+
+	return base + "-" + hash8
 }
 
 func asMap(value any) (map[string]any, bool) {

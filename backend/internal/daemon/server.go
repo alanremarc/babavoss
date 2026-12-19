@@ -26,6 +26,7 @@ import (
 	"github.com/alanremarc/babavoss/backend/internal/adapters/service"
 	"github.com/alanremarc/babavoss/backend/internal/adapters/stores"
 	"github.com/alanremarc/babavoss/backend/internal/daemon/studioembed"
+	"github.com/alanremarc/babavoss/backend/internal/salience"
 	"github.com/alanremarc/babavoss/backend/internal/adapters/watcher"
 )
 
@@ -72,12 +73,23 @@ type pageRuntimeSlot struct {
 
 	mu               sync.Mutex
 	projectDir       string
+	title            string
 	skillSource      contracts.SkillSourceKind
 	clients          map[string]*connectedClient
 	headlessInstance contracts.HeadlessInstance
 	loadedFromDisk   bool
 	waitingLeaders   []chan struct{}
 	reloading        bool
+	disconnectTimer  *time.Timer
+}
+
+func (s *pageRuntimeSlot) cancelDisconnectTimer() {
+	s.mu.Lock()
+	if s.disconnectTimer != nil {
+		s.disconnectTimer.Stop()
+		s.disconnectTimer = nil
+	}
+	s.mu.Unlock()
 }
 
 func newPageRuntimeSlot(pageID, skill, projectDir string) *pageRuntimeSlot {
@@ -94,6 +106,34 @@ func (s *pageRuntimeSlot) getProjectDir() string {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.projectDir
+}
+
+func (s *pageRuntimeSlot) getTitle() string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.title
+}
+
+func (s *pageRuntimeSlot) setTitle(t string) {
+	trimmed := strings.TrimSpace(t)
+	if trimmed == "" {
+		return
+	}
+	s.mu.Lock()
+	s.title = trimmed
+	s.mu.Unlock()
+}
+
+func (s *pageRuntimeSlot) clearTitle() {
+	s.mu.Lock()
+	s.title = ""
+	s.mu.Unlock()
+}
+
+func (s *pageRuntimeSlot) isReloading() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.reloading
 }
 
 func (s *pageRuntimeSlot) setProjectDir(dir string) {
@@ -167,6 +207,7 @@ type Options struct {
 	HeadlessRuntime   contracts.HeadlessRuntime
 	SkillRegistry     contracts.SkillRegistry
 	SaveStore         contracts.SaveStore
+	SnapshotStore     contracts.SnapshotStore
 	PermissionStore   contracts.PermissionStore
 	SettingsStore     contracts.SettingsStore
 	ProjectStore      contracts.ProjectStore
@@ -203,6 +244,7 @@ type Daemon struct {
 	pages         *core.PageRegistry
 	cursors       *core.RouteCursorStore
 	saves         contracts.SaveStore
+	snapshots     contracts.SnapshotStore
 	permissions   contracts.PermissionStore
 	settings      contracts.SettingsStore
 	projects      contracts.ProjectStore
@@ -313,6 +355,11 @@ func New(opts Options) *Daemon {
 	} else {
 		d.saves = stores.NewFileSaveStore(paths)
 	}
+	if opts.SnapshotStore != nil {
+		d.snapshots = opts.SnapshotStore
+	} else {
+		d.snapshots = stores.NewFileSnapshotStore(paths)
+	}
 	if opts.PermissionStore != nil {
 		d.permissions = opts.PermissionStore
 	} else {
@@ -345,11 +392,19 @@ func New(opts Options) *Daemon {
 	if opts.HostCapabilities != nil {
 		d.capabilities = opts.HostCapabilities
 	} else {
-		d.capabilities = capabilities.NewDaemonHostCapabilities(
+		caps := capabilities.NewDaemonHostCapabilities(
 			d.permissions,
 			&daemonAuditAdapter{d: d},
 			d.recordPermissionAlert,
 		)
+		caps.SetGuardrailsProvider(func(ctx context.Context, projectDir string) contracts.GuardrailsMode {
+			settings, err := d.GetSettings(ctx, projectDir)
+			if err != nil || settings.Guardrails == "" {
+				return contracts.GuardrailsAudit
+			}
+			return settings.Guardrails
+		})
+		d.capabilities = caps
 	}
 	if opts.HeadlessRuntime != nil {
 		d.headless = opts.HeadlessRuntime
@@ -745,8 +800,92 @@ func toEmbedSettings(s contracts.StudioSettings) *studioembed.StudioSettings {
 		Vivid:         s.Vivid,
 		Side:          string(s.Side),
 		Motion:        string(s.Motion),
-		Scale:         s.Scale,
+		Scale:          s.Scale,
+		Guardrails:     string(s.Guardrails),
+		WorkspaceIcon:      s.WorkspaceIcon,
+		WorkspaceColor:     s.WorkspaceColor,
+		WorkspaceIconColor: s.WorkspaceIconColor,
 	}
+}
+
+type studioInitialState struct {
+	ProjectSlug        string                             `json:"projectSlug,omitempty"`
+	Projects           []contracts.ApiProjectSummary      `json:"projects"`
+	Skills             []contracts.ApiSkillSummary        `json:"skills"`
+	Pages              []contracts.ApiPageSummary         `json:"pages"`
+	PendingPermissions []contracts.PendingPermissionAlert `json:"pendingPermissions"`
+	Status             *contracts.ApiStatusResponse       `json:"status,omitempty"`
+	LayeredSettings    *contracts.LayeredSettingsSnapshot `json:"layeredSettings,omitempty"`
+	Promptware         *salience.SkillsView               `json:"promptware,omitempty"`
+}
+
+func findProjectBySlug(projects []contracts.ApiProjectSummary, slug string) *contracts.ApiProjectSummary {
+	for i := range projects {
+		if projects[i].Slug == slug {
+			return &projects[i]
+		}
+	}
+	return nil
+}
+
+func findProjectByDir(projects []contracts.ApiProjectSummary, dir string) *contracts.ApiProjectSummary {
+	if strings.TrimSpace(dir) == "" {
+		return nil
+	}
+	want := absCleanPath(dir)
+	for i := range projects {
+		if absCleanPath(projects[i].Path) == want {
+			return &projects[i]
+		}
+	}
+	return nil
+}
+
+func (d *Daemon) resolveStudioInitialProject(ctx context.Context, r *http.Request, projects []contracts.ApiProjectSummary) *contracts.ApiProjectSummary {
+	parts := strings.Split(strings.Trim(r.URL.Path, "/"), "/")
+	if len(parts) >= 2 && parts[0] == "w" && parts[1] != "" {
+		slug, err := url.PathUnescape(parts[1])
+		if err != nil {
+			slug = parts[1]
+		}
+		if found := findProjectBySlug(projects, slug); found != nil {
+			return found
+		}
+	}
+
+	if len(parts) >= 2 && parts[0] == "pages" && parts[1] != "" {
+		pageID, err := url.PathUnescape(parts[1])
+		if err != nil {
+			pageID = parts[1]
+		}
+		var pageDir string
+		if slot := d.getSlot(pageID); slot != nil {
+			pageDir = slot.getProjectDir()
+		} else if saved, sErr := d.saves.Load(ctx, pageID); sErr == nil && saved != nil {
+			pageDir = saved.ProjectDir
+		}
+		if found := findProjectByDir(projects, pageDir); found != nil {
+			return found
+		}
+	}
+
+	if c, err := r.Cookie("baba_project"); err == nil {
+		raw := c.Value
+		if unescaped, uErr := url.QueryUnescape(raw); uErr == nil {
+			raw = unescaped
+		}
+		slug := strings.TrimSpace(raw)
+		if slug != "" {
+			if found := findProjectBySlug(projects, slug); found != nil {
+				return found
+			}
+		}
+	}
+
+	if len(projects) > 0 {
+		return &projects[0]
+	}
+	return nil
 }
 
 func (d *Daemon) serveStudio(w http.ResponseWriter, r *http.Request) {
@@ -764,10 +903,73 @@ func (d *Daemon) serveStudio(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	settings, err := d.GetSettings(r.Context(), "")
-	if err != nil {
-		settings = contracts.DefaultStudioSettings
+	ctx := r.Context()
+	projectsRes, _ := d.ListProjects(ctx)
+	projectsList := projectsRes.Projects
+	if projectsList == nil {
+		projectsList = []contracts.ApiProjectSummary{}
 	}
+
+	activeProj := d.resolveStudioInitialProject(ctx, r, projectsList)
+	var activeSlug, activeDir string
+	if activeProj != nil {
+		activeSlug = activeProj.Slug
+		activeDir = activeProj.Path
+	}
+
+	settings := contracts.DefaultStudioSettings
+	var layeredPtr *contracts.LayeredSettingsSnapshot
+	if layered, err := d.GetLayeredSettings(ctx, activeDir); err == nil {
+		settings = layered.Effective
+		layeredCopy := layered
+		layeredPtr = &layeredCopy
+	}
+
+	pagesRes, _ := d.ListPages(ctx, true, false)
+	pagesList := pagesRes.Pages
+	if pagesList == nil {
+		pagesList = []contracts.ApiPageSummary{}
+	}
+
+	skillScope := "user"
+	if activeDir != "" {
+		skillScope = "project"
+	}
+	skillsRes, _ := d.ListSkills(ctx, activeDir, skillScope)
+	skillsList := skillsRes.Skills
+	if skillsList == nil {
+		skillsList = []contracts.ApiSkillSummary{}
+	}
+
+	permsRes, _ := d.ListPermissions(ctx, activeDir, ListPermissionsOptions{ProjectSlug: activeSlug})
+	pendingPerms := permsRes.Pending
+	if pendingPerms == nil {
+		pendingPerms = []contracts.PendingPermissionAlert{}
+	}
+
+	var statusPtr *contracts.ApiStatusResponse
+	if statusRes, statusErr := d.GetStatus(ctx); statusErr == nil {
+		statusCopy := statusRes
+		statusPtr = &statusCopy
+	}
+
+	pwScope := salience.ScopeHome
+	if activeDir != "" {
+		pwScope = salience.ScopeProject
+	}
+	pw := salience.ListPromptwareWorkspace(activeDir, d.promptwareExtraHomeDir(), pwScope)
+
+	initial := &studioInitialState{
+		ProjectSlug:        activeSlug,
+		Projects:           projectsList,
+		Skills:             skillsList,
+		Pages:              pagesList,
+		PendingPermissions: pendingPerms,
+		Status:             statusPtr,
+		LayeredSettings:    layeredPtr,
+		Promptware:         &pw,
+	}
+
 	html := studioembed.RenderStudioHTML(studioembed.RenderOptions{
 		Port:       d.Port(),
 		Token:      d.token,
@@ -775,6 +977,7 @@ func (d *Daemon) serveStudio(w http.ResponseWriter, r *http.Request) {
 		ProjectDir: d.defaultProjectDir,
 		Version:    DaemonVersion,
 		Settings:   toEmbedSettings(settings),
+		Initial:    initial,
 	})
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-store")
@@ -1002,10 +1205,6 @@ func randomHex(numBytes int) string {
 		return fmt.Sprintf("%016x", time.Now().UnixNano())
 	}
 	return hex.EncodeToString(buf)
-}
-
-func generatePageID() string {
-	return "p-" + randomHex(3)
 }
 
 func jsonByteLength(value any) int {

@@ -1,4 +1,4 @@
-// Default-deny host.* capability executors with symlink-safe canonicalization, 3-layer permissions, and audit logging.
+// Audit-first host.* capability executors with symlink-safe canonicalization, 3-layer permissions/revocations, optional guardrails, and audit logging.
 package capabilities
 
 import (
@@ -62,10 +62,11 @@ type activeWatch struct {
 
 // DaemonHostCapabilities executes policy-gated host.* syscalls with audit logging and watch lifecycle management.
 type DaemonHostCapabilities struct {
-	permissions contracts.PermissionStore
-	audit       contracts.AuditLog
-	onDenied    func(contracts.PendingPermissionAlert)
-	httpClient  *http.Client
+	permissions        contracts.PermissionStore
+	audit              contracts.AuditLog
+	onDenied           func(contracts.PendingPermissionAlert)
+	guardrailsProvider func(ctx context.Context, projectDir string) contracts.GuardrailsMode
+	httpClient         *http.Client
 
 	mu       sync.Mutex
 	watches  map[string][]*activeWatch
@@ -74,7 +75,7 @@ type DaemonHostCapabilities struct {
 
 var _ contracts.HostCapabilities = (*DaemonHostCapabilities)(nil)
 
-// NewDaemonHostCapabilities creates a default-deny HostCapabilities executor backed by permission and audit stores.
+// NewDaemonHostCapabilities creates an audit-first HostCapabilities executor backed by permission and audit stores.
 func NewDaemonHostCapabilities(
 	permissions contracts.PermissionStore,
 	audit contracts.AuditLog,
@@ -91,6 +92,11 @@ func NewDaemonHostCapabilities(
 		},
 		watches: make(map[string][]*activeWatch),
 	}
+}
+
+// SetGuardrailsProvider configures a dynamic resolver for the effective GuardrailsMode per project.
+func (d *DaemonHostCapabilities) SetGuardrailsProvider(fn func(ctx context.Context, projectDir string) contracts.GuardrailsMode) {
+	d.guardrailsProvider = fn
 }
 
 // CloseWatches closes all active host.fs.watch handles owned by pageID and waits for their goroutines to exit.
@@ -140,12 +146,18 @@ func (d *DaemonHostCapabilities) Execute(
 	start := time.Now()
 	canonicalWorkspace := canonicalizeWorkspace(syscallCtx.WorkspaceRoot)
 
-	store, err := d.loadEffectiveStore(ctx, syscallCtx.Skill, canonicalWorkspace)
+	store, revokedLocally, err := d.loadEffectiveStore(ctx, syscallCtx.Skill, canonicalWorkspace)
 	if err != nil {
 		return nil, NewCapabilityDeniedError(contracts.SurfaceErrorShape{
 			Code:    contracts.E_INTERNAL,
 			Message: fmt.Sprintf("failed to load permissions: %v", err),
 		})
+	}
+	guardrailsMode := contracts.GuardrailsAudit
+	if d.guardrailsProvider != nil {
+		if resolved := d.guardrailsProvider(ctx, canonicalWorkspace); resolved != "" {
+			guardrailsMode = resolved
+		}
 	}
 
 	var (
@@ -274,6 +286,8 @@ func (d *DaemonHostCapabilities) Execute(
 		Cwd:                 filepath.ToSlash(cwd),
 		CanonicalCwd:        filepath.ToSlash(canonicalCwd),
 		NetURL:              netURL,
+		Guardrails:          guardrailsMode,
+		RevokedLocally:      revokedLocally,
 	}, store)
 
 	if !decision.Allowed {
@@ -392,33 +406,33 @@ func (d *DaemonHostCapabilities) loadEffectiveStore(
 	ctx context.Context,
 	skill contracts.DiscoveredSkill,
 	canonicalWorkspace string,
-) (contracts.PermissionStoreData, error) {
+) (contracts.PermissionStoreData, bool, error) {
 	empty := contracts.PermissionStoreData{
 		SchemaVersion: 1,
 		Grants:        map[string]contracts.PermissionGrant{},
 	}
 	if d.permissions == nil {
-		return empty, nil
+		return empty, false, nil
 	}
 
 	var layers core.PermissionLayerInputs
 
 	userData, err := d.permissions.LoadLayer(ctx, contracts.LayerUser, "")
 	if err != nil {
-		return contracts.PermissionStoreData{}, err
+		return contracts.PermissionStoreData{}, false, err
 	}
 	layers.User = &userData
 
 	if skill.Source != contracts.SkillSourceGlobal {
 		projectData, err := d.permissions.LoadLayer(ctx, contracts.LayerProject, canonicalWorkspace)
 		if err != nil {
-			return contracts.PermissionStoreData{}, err
+			return contracts.PermissionStoreData{}, false, err
 		}
 		layers.Project = &projectData
 
 		localData, err := d.permissions.LoadLayer(ctx, contracts.LayerLocal, canonicalWorkspace)
 		if err != nil {
-			return contracts.PermissionStoreData{}, err
+			return contracts.PermissionStoreData{}, false, err
 		}
 		layers.Local = &localData
 	}
@@ -431,7 +445,7 @@ func (d *DaemonHostCapabilities) loadEffectiveStore(
 	return contracts.PermissionStoreData{
 		SchemaVersion: 1,
 		Grants:        grants,
-	}, nil
+	}, resolved.RevokedLocally, nil
 }
 
 func (d *DaemonHostCapabilities) execFsRead(params contracts.FsReadParams, canonicalPath string) (contracts.FsReadResult, error) {

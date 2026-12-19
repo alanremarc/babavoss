@@ -231,6 +231,79 @@ func (d *Daemon) handleAPI(w http.ResponseWriter, r *http.Request) {
 		}
 		writeJSON(w, http.StatusOK, res)
 
+	case strings.HasPrefix(path, "/__api/pages/") && len(strings.Split(strings.TrimPrefix(path, "/__api/pages/"), "/")) >= 2:
+		rest := strings.TrimPrefix(path, "/__api/pages/")
+		segs := strings.Split(rest, "/")
+		target := segs[0]
+		if target == "" {
+			writeJSON(w, http.StatusBadRequest, apiErrorBody(contracts.E_INVALID_REQUEST, "missing page or skill target"))
+			return
+		}
+		switch {
+		case len(segs) == 2 && segs[1] == "snapshots" && r.Method == http.MethodGet:
+			resolvedDir := d.resolveProjectDirFromParams(ctx, r.URL.Query().Get("project"), r.URL.Query().Get("projectDir"))
+			res, err := d.ListSnapshots(ctx, target, resolvedDir)
+			if err != nil {
+				d.writeInternalError(w, r, err)
+				return
+			}
+			writeJSON(w, http.StatusOK, res)
+
+		case len(segs) == 2 && segs[1] == "snapshots" && r.Method == http.MethodPost:
+			var body contracts.ApiSaveSnapshotRequest
+			if err := decodeJSONBody(r, &body); err != nil {
+				d.writeInternalError(w, r, err)
+				return
+			}
+			body.ProjectDir = d.resolveProjectDirFromParams(ctx, body.Project, body.ProjectDir)
+			res, err := d.SaveSnapshot(ctx, target, body)
+			if err != nil {
+				d.writeInternalError(w, r, err)
+				return
+			}
+			writeJSON(w, http.StatusOK, res)
+
+		case len(segs) == 4 && segs[1] == "snapshots" && segs[3] == "restore" && r.Method == http.MethodPost:
+			var body contracts.ApiRestoreSnapshotRequest
+			if err := decodeJSONBody(r, &body); err != nil {
+				d.writeInternalError(w, r, err)
+				return
+			}
+			body.ProjectDir = d.resolveProjectDirFromParams(ctx, body.Project, body.ProjectDir)
+			res, err := d.RestoreSnapshot(ctx, target, segs[2], body)
+			if err != nil {
+				d.writeInternalError(w, r, err)
+				return
+			}
+			writeJSON(w, http.StatusOK, res)
+
+		case len(segs) == 3 && segs[1] == "snapshots" && r.Method == http.MethodDelete:
+			resolvedDir := d.resolveProjectDirFromParams(ctx, r.URL.Query().Get("project"), r.URL.Query().Get("projectDir"))
+			res, err := d.DeleteSnapshot(ctx, target, segs[2], resolvedDir)
+			if err != nil {
+				d.writeInternalError(w, r, err)
+				return
+			}
+			writeJSON(w, http.StatusOK, res)
+
+		case len(segs) == 2 && segs[1] == "reset" && r.Method == http.MethodPost:
+			var body contracts.ApiResetPageRequest
+			if err := decodeJSONBody(r, &body); err != nil {
+				d.writeInternalError(w, r, err)
+				return
+			}
+			body.ProjectDir = d.resolveProjectDirFromParams(ctx, body.Project, body.ProjectDir)
+			res, err := d.ResetPage(ctx, target, body)
+			if err != nil {
+				d.writeInternalError(w, r, err)
+				return
+			}
+			writeJSON(w, http.StatusOK, res)
+
+		default:
+			writeJSON(w, http.StatusNotFound, apiErrorBody(contracts.E_NOT_FOUND, fmt.Sprintf("unknown api route %s", path)))
+		}
+
 	case r.Method == http.MethodDelete && strings.HasPrefix(path, "/__api/pages/"):
 		pageID := strings.TrimPrefix(path, "/__api/pages/")
 		res, err := d.DeletePage(ctx, pageID)
@@ -267,12 +340,16 @@ func (d *Daemon) handleAPI(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, res)
 
 	case r.Method == http.MethodPost && path == "/__api/close":
-		var body contracts.ApiClosePageRequest
+		var body struct {
+			contracts.ApiClosePageRequest
+			Project string `json:"project,omitempty"`
+		}
 		if err := decodeJSONBody(r, &body); err != nil {
 			d.writeInternalError(w, r, err)
 			return
 		}
-		res, err := d.ClosePage(ctx, body)
+		body.ProjectDir = d.resolveProjectDirFromParams(ctx, body.Project, body.ProjectDir)
+		res, err := d.ClosePage(ctx, body.ApiClosePageRequest)
 		if err != nil {
 			d.writeInternalError(w, r, err)
 			return
@@ -280,12 +357,16 @@ func (d *Daemon) handleAPI(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, res)
 
 	case r.Method == http.MethodPost && path == "/__api/reload":
-		var body contracts.ApiReloadPageRequest
+		var body struct {
+			contracts.ApiReloadPageRequest
+			Project string `json:"project,omitempty"`
+		}
 		if err := decodeJSONBody(r, &body); err != nil {
 			d.writeInternalError(w, r, err)
 			return
 		}
-		res, err := d.ReloadPage(ctx, body)
+		body.ProjectDir = d.resolveProjectDirFromParams(ctx, body.Project, body.ProjectDir)
+		res, err := d.ReloadPage(ctx, body.ApiReloadPageRequest)
 		if err != nil {
 			d.writeInternalError(w, r, err)
 			return
@@ -293,12 +374,16 @@ func (d *Daemon) handleAPI(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, res)
 
 	case r.Method == http.MethodPost && path == "/__api/view":
-		var body contracts.ApiViewRequest
+		var body struct {
+			contracts.ApiViewRequest
+			Project string `json:"project,omitempty"`
+		}
 		if err := decodeJSONBody(r, &body); err != nil {
 			d.writeInternalError(w, r, err)
 			return
 		}
-		res, err := d.PerformView(ctx, body)
+		body.ProjectDir = d.resolveProjectDirFromParams(ctx, body.Project, body.ProjectDir)
+		res, err := d.PerformView(ctx, body.ApiViewRequest)
 		if err != nil {
 			d.writeInternalError(w, r, err)
 			return
@@ -306,12 +391,16 @@ func (d *Daemon) handleAPI(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, res)
 
 	case r.Method == http.MethodPost && path == "/__api/act":
-		var body contracts.ApiActRequest
+		var body struct {
+			contracts.ApiActRequest
+			Project string `json:"project,omitempty"`
+		}
 		if err := decodeJSONBody(r, &body); err != nil {
 			d.writeInternalError(w, r, err)
 			return
 		}
-		res, err := d.PerformAct(ctx, body)
+		body.ProjectDir = d.resolveProjectDirFromParams(ctx, body.Project, body.ProjectDir)
+		res, err := d.PerformAct(ctx, body.ApiActRequest)
 		if err != nil {
 			d.writeInternalError(w, r, err)
 			return
@@ -323,12 +412,16 @@ func (d *Daemon) handleAPI(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, status, res)
 
 	case r.Method == http.MethodPost && path == "/__api/batch":
-		var body contracts.ApiBatchRequest
+		var body struct {
+			contracts.ApiBatchRequest
+			Project string `json:"project,omitempty"`
+		}
 		if err := decodeJSONBody(r, &body); err != nil {
 			d.writeInternalError(w, r, err)
 			return
 		}
-		writeJSON(w, http.StatusOK, d.PerformBatch(ctx, body))
+		body.ProjectDir = d.resolveProjectDirFromParams(ctx, body.Project, body.ProjectDir)
+		writeJSON(w, http.StatusOK, d.PerformBatch(ctx, body.ApiBatchRequest))
 
 	case r.Method == http.MethodGet && path == "/__api/permissions":
 		projectSlug := r.URL.Query().Get("project")

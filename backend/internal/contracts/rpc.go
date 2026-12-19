@@ -283,10 +283,18 @@ type ProjectRecord struct {
 // ApiProjectSummary enriches ProjectRecord with live counts for /__api/projects.
 type ApiProjectSummary struct {
 	ProjectRecord
-	Exists     bool `json:"exists"`
-	SkillCount int  `json:"skillCount"`
-	OpenPages  int  `json:"openPages"`
-	SavedPages int  `json:"savedPages"`
+	DisplayPath string `json:"displayPath,omitempty"`
+	IsGit       bool   `json:"isGit,omitempty"`
+	IsWorktree  bool   `json:"isWorktree,omitempty"`
+	Branch      string `json:"branch,omitempty"`
+	RepoRoot    string `json:"repoRoot,omitempty"`
+	Icon        string `json:"icon,omitempty"`
+	IconColor   string `json:"iconColor,omitempty"`
+	IconFgColor string `json:"iconFgColor,omitempty"`
+	Exists      bool   `json:"exists"`
+	SkillCount  int    `json:"skillCount"`
+	OpenPages   int    `json:"openPages"`
+	SavedPages  int    `json:"savedPages"`
 }
 
 // ApiProjectsResponse is returned by GET /__api/projects.
@@ -308,16 +316,18 @@ type ApiSkillsResponse struct {
 
 // ApiPageSummary is a page row returned by GET /__api/pages.
 type ApiPageSummary struct {
-	PageID     string          `json:"pageId"`
-	Skill      string          `json:"skill"`
-	ProjectDir string          `json:"projectDir"`
-	Runtime    PageRuntimeKind `json:"runtime"`
-	Gen        int             `json:"gen"`
-	Route      string          `json:"route"`
-	URL        string          `json:"url"`
-	StudioURL  string          `json:"studioUrl"`
-	UpdatedAt  string          `json:"updatedAt"`
-	HasSave    bool            `json:"hasSave"`
+	PageID        string          `json:"pageId"`
+	Skill         string          `json:"skill"`
+	Title         string          `json:"title,omitempty"`
+	ProjectDir    string          `json:"projectDir"`
+	Runtime       PageRuntimeKind `json:"runtime"`
+	Gen           int             `json:"gen"`
+	Route         string          `json:"route"`
+	URL           string          `json:"url"`
+	StudioURL     string          `json:"studioUrl"`
+	UpdatedAt     string          `json:"updatedAt"`
+	HasSave       bool            `json:"hasSave"`
+	SnapshotCount int             `json:"snapshotCount,omitempty"`
 }
 
 // ApiPagesResponse is returned by GET /__api/pages.
@@ -347,7 +357,8 @@ type ApiOpenPageResponse struct {
 
 // ApiClosePageRequest is sent to POST /__api/pages/close.
 type ApiClosePageRequest struct {
-	PageID string `json:"pageId"`
+	PageID     string `json:"pageId"`
+	ProjectDir string `json:"projectDir,omitempty"`
 }
 
 // ApiClosePageResponse is returned by POST /__api/pages/close.
@@ -360,7 +371,8 @@ type ApiClosePageResponse struct {
 
 // ApiReloadPageRequest is sent to POST /__api/pages/reload.
 type ApiReloadPageRequest struct {
-	PageID string `json:"pageId"`
+	PageID     string `json:"pageId"`
+	ProjectDir string `json:"projectDir,omitempty"`
 }
 
 // ApiReloadPageResponse is returned by POST /__api/pages/reload.
@@ -372,11 +384,73 @@ type ApiReloadPageResponse struct {
 	BundleSha256 string `json:"bundleSha256"`
 }
 
+// ApiListSnapshotsResponse is returned by GET /__api/pages/<target>/snapshots.
+type ApiListSnapshotsResponse struct {
+	PageID    string             `json:"pageId"`
+	Skill     string             `json:"skill"`
+	Snapshots []PageSnapshotMeta `json:"snapshots"`
+}
+
+// ApiSaveSnapshotRequest is sent to POST /__api/pages/<target>/snapshots.
+type ApiSaveSnapshotRequest struct {
+	Label      string `json:"label,omitempty"`
+	ProjectDir string `json:"projectDir,omitempty"`
+	Project    string `json:"project,omitempty"`
+}
+
+// ApiSaveSnapshotResponse is returned by POST /__api/pages/<target>/snapshots.
+type ApiSaveSnapshotResponse struct {
+	OK       bool             `json:"ok"`
+	PageID   string           `json:"pageId"`
+	Skill    string           `json:"skill"`
+	Snapshot PageSnapshotMeta `json:"snapshot"`
+}
+
+// ApiRestoreSnapshotRequest is sent to POST /__api/pages/<target>/snapshots/<snapshotId>/restore.
+type ApiRestoreSnapshotRequest struct {
+	ProjectDir string `json:"projectDir,omitempty"`
+	Project    string `json:"project,omitempty"`
+}
+
+// ApiRestoreSnapshotResponse is returned by POST /__api/pages/<target>/snapshots/<snapshotId>/restore.
+type ApiRestoreSnapshotResponse struct {
+	OK           bool              `json:"ok"`
+	PageID       string            `json:"pageId"`
+	Skill        string            `json:"skill"`
+	Gen          int               `json:"gen"`
+	Restored     PageSnapshotMeta  `json:"restored"`
+	AutoSnapshot *PageSnapshotMeta `json:"autoSnapshot,omitempty"`
+}
+
+// ApiResetPageRequest is sent to POST /__api/pages/<target>/reset.
+type ApiResetPageRequest struct {
+	ProjectDir string `json:"projectDir,omitempty"`
+	Project    string `json:"project,omitempty"`
+}
+
+// ApiResetPageResponse is returned by POST /__api/pages/<target>/reset.
+type ApiResetPageResponse struct {
+	OK           bool              `json:"ok"`
+	PageID       string            `json:"pageId"`
+	Skill        string            `json:"skill"`
+	Gen          int               `json:"gen"`
+	AutoSnapshot *PageSnapshotMeta `json:"autoSnapshot,omitempty"`
+}
+
+// ApiDeleteSnapshotResponse is returned by DELETE /__api/pages/<target>/snapshots/<snapshotId>.
+type ApiDeleteSnapshotResponse struct {
+	OK         bool   `json:"ok"`
+	PageID     string `json:"pageId"`
+	SnapshotID string `json:"snapshotId"`
+	Removed    bool   `json:"removed"`
+}
+
 // ApiViewRequest is sent to POST /__api/view.
 type ApiViewRequest struct {
-	PageID string `json:"pageId"`
-	Route  string `json:"route"`
-	Full   bool   `json:"full,omitempty"`
+	PageID     string `json:"pageId"`
+	Route      string `json:"route"`
+	Full       bool   `json:"full,omitempty"`
+	ProjectDir string `json:"projectDir,omitempty"`
 }
 
 // ApiViewResponse is returned by POST /__api/view.
@@ -389,11 +463,12 @@ type ApiViewResponse struct {
 
 // ApiActRequest is sent to POST /__api/act.
 type ApiActRequest struct {
-	PageID  string `json:"pageId"`
-	Handle  string `json:"handle"`
-	Payload any    `json:"payload,omitempty"`
-	Gen     int    `json:"gen"`
-	Route   string `json:"route,omitempty"`
+	PageID     string `json:"pageId"`
+	Handle     string `json:"handle"`
+	Payload    any    `json:"payload,omitempty"`
+	Gen        int    `json:"gen"`
+	Route      string `json:"route,omitempty"`
+	ProjectDir string `json:"projectDir,omitempty"`
 }
 
 // ApiActResponse represents 200 OK, 422 Refusal, or 409 Conflict responses from POST /__api/act.
@@ -488,8 +563,9 @@ type ApiBatchStep struct {
 
 // ApiBatchRequest is sent to POST /__api/batch.
 type ApiBatchRequest struct {
-	StartGen *int           `json:"startGen,omitempty"`
-	Steps    []ApiBatchStep `json:"steps"`
+	StartGen   *int           `json:"startGen,omitempty"`
+	ProjectDir string         `json:"projectDir,omitempty"`
+	Steps      []ApiBatchStep `json:"steps"`
 }
 
 // ApiBatchStepResult is the outcome of one step in ApiBatchResponse.
@@ -670,6 +746,7 @@ type StudioEventKind string
 
 const (
 	StudioEventPagesChanged       StudioEventKind = "pages_changed"
+	StudioEventSnapshotsChanged   StudioEventKind = "snapshots_changed"
 	StudioEventProjectsChanged    StudioEventKind = "projects_changed"
 	StudioEventSkillsChanged      StudioEventKind = "skills_changed"
 	StudioEventPermissionsChanged StudioEventKind = "permissions_changed"

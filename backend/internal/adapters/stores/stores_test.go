@@ -345,7 +345,7 @@ func TestLayeredPermissionsSettingsAndAuditConfig(t *testing.T) {
 		t.Fatalf("scale mismatch: effective=%v origin=%q", merged.Effective.Scale, merged.Origins[contracts.SettingKeyScale])
 	}
 
-	// Reset local layer -> removes .baba/settings.local.json, scale falls back to user (1), theme stays project
+	// Reset local layer -> removes .baba/settings.local.json, scale falls back to default (1), theme stays project
 	if _, err := settings.ResetLayer(ctx, contracts.LayerLocal, nil, project); err != nil {
 		t.Fatalf("settings.ResetLayer local failed: %v", err)
 	}
@@ -358,7 +358,7 @@ func TestLayeredPermissionsSettingsAndAuditConfig(t *testing.T) {
 		Project: &projSettingsLayer,
 		Local:   &localAfterSettingsReset,
 	}, settings.LayerFiles(project))
-	if mergedAfterReset.Effective.Scale != 1 || mergedAfterReset.Origins[contracts.SettingKeyScale] != contracts.OriginUser {
+	if mergedAfterReset.Effective.Scale != 1 || mergedAfterReset.Origins[contracts.SettingKeyScale] != contracts.OriginDefault {
 		t.Fatalf("scale after reset mismatch: effective=%v origin=%q", mergedAfterReset.Effective.Scale, mergedAfterReset.Origins[contracts.SettingKeyScale])
 	}
 	if mergedAfterReset.Effective.Theme != contracts.ThemeAbsolutely {
@@ -373,9 +373,13 @@ func TestLayeredPermissionsSettingsAndAuditConfig(t *testing.T) {
 		t.Fatalf("expected empty .baba/settings.json to be removed")
 	}
 
-	// Partial & full key reset on user layer
+	// Partial & full key reset on user layer keeps layer sparse and removes file when empty
 	if _, err := settings.ResetLayer(ctx, contracts.LayerUser, []contracts.StudioSettingKey{contracts.SettingKeyMode}, ""); err != nil {
 		t.Fatalf("settings.ResetLayer partial user failed: %v", err)
+	}
+	userLayerAfterPartial, _ := settings.LoadLayer(ctx, contracts.LayerUser, "")
+	if userLayerAfterPartial.Mode != nil || userLayerAfterPartial.Theme == nil || *userLayerAfterPartial.Theme != contracts.ThemeOcean {
+		t.Fatalf("unexpected sparse user layer after partial reset: %+v", userLayerAfterPartial)
 	}
 	userAfterPartial, _ := settings.Load(ctx)
 	if userAfterPartial.Mode != contracts.AppearanceSystem || userAfterPartial.Theme != contracts.ThemeOcean {
@@ -383,6 +387,9 @@ func TestLayeredPermissionsSettingsAndAuditConfig(t *testing.T) {
 	}
 	if _, err := settings.ResetLayer(ctx, contracts.LayerUser, nil, ""); err != nil {
 		t.Fatalf("settings.ResetLayer full user failed: %v", err)
+	}
+	if _, err := os.Stat(paths.SettingsFile); !os.IsNotExist(err) {
+		t.Fatalf("expected user settings.json to be removed after full reset")
 	}
 	userAfterFull, _ := settings.Load(ctx)
 	if userAfterFull != contracts.DefaultStudioSettings {
@@ -603,5 +610,122 @@ func TestConcurrentStoreAccess(t *testing.T) {
 	projList, err := projects.List(ctx)
 	if err != nil || len(projList) != 10 {
 		t.Fatalf("expected 10 projects, got (%d, %v)", len(projList), err)
+	}
+}
+
+func TestFileSnapshotStore(t *testing.T) {
+	ctx := context.Background()
+	paths := ResolveSurfaceHome(t.TempDir())
+	snaps := NewFileSnapshotStore(paths)
+	pageID := core.SingletonPageID("/tmp/ws", "review")
+
+	// Traversal and invalid slug rejection
+	if _, err := snaps.Save(ctx, contracts.PageSnapshotFile{
+		Meta: contracts.PageSnapshotMeta{PageID: "../escape", Skill: "review"},
+	}); err == nil {
+		t.Fatalf("expected invalid pageId rejection")
+	}
+	if _, err := snaps.Load(ctx, pageID, "../evil"); err == nil {
+		t.Fatalf("expected invalid snapshotId rejection")
+	}
+
+	// Empty list & count
+	empty, err := snaps.List(ctx, pageID)
+	if err != nil || empty == nil || len(empty) != 0 {
+		t.Fatalf("expected non-nil empty slice, got (%v, %v)", empty, err)
+	}
+
+	// Manual snapshot
+	m1, err := snaps.Save(ctx, contracts.PageSnapshotFile{
+		Meta: contracts.PageSnapshotMeta{
+			PageID:     pageID,
+			Skill:      "review",
+			ProjectDir: "/tmp/ws",
+			Label:      "Baseline",
+			Gen:        2,
+			CreatedAt:  "2026-12-19T10:00:00.000Z",
+		},
+		State: map[string]any{"count": 2},
+	})
+	if err != nil {
+		t.Fatalf("manual save failed: %v", err)
+	}
+	if m1.ID == "" || m1.Label != "Baseline" {
+		t.Fatalf("unexpected manual meta: %+v", m1)
+	}
+
+	// Auto snapshot dedup against latest identical state
+	a1, err := snaps.Save(ctx, contracts.PageSnapshotFile{
+		Meta: contracts.PageSnapshotMeta{
+			PageID:     pageID,
+			Skill:      "review",
+			ProjectDir: "/tmp/ws",
+			Label:      "Before reset",
+			Auto:       true,
+			Gen:        2,
+			CreatedAt:  "2026-12-19T10:01:00.000Z",
+		},
+		State: map[string]any{"count": 2},
+	})
+	if err != nil {
+		t.Fatalf("auto dedup save failed: %v", err)
+	}
+	if a1.ID != m1.ID {
+		t.Fatalf("expected auto snapshot dedup to return %q, got %q", m1.ID, a1.ID)
+	}
+
+	// Auto snapshot cap at 20 preserves manual snapshot
+	for i := 1; i <= 24; i++ {
+		_, saveErr := snaps.Save(ctx, contracts.PageSnapshotFile{
+			Meta: contracts.PageSnapshotMeta{
+				PageID:     pageID,
+				Skill:      "review",
+				ProjectDir: "/tmp/ws",
+				Label:      fmt.Sprintf("Auto %d", i),
+				Auto:       true,
+				Gen:        i + 2,
+				CreatedAt:  fmt.Sprintf("2026-12-19T10:%02d:00.000Z", i+1),
+			},
+			State: map[string]any{"count": i + 2},
+		})
+		if saveErr != nil {
+			t.Fatalf("auto save %d failed: %v", i, saveErr)
+		}
+	}
+
+	list, err := snaps.List(ctx, pageID)
+	if err != nil {
+		t.Fatalf("list failed: %v", err)
+	}
+	if len(list) != 21 {
+		t.Fatalf("expected 1 manual + 20 auto = 21 snapshots, got %d", len(list))
+	}
+	hasManual := false
+	for _, item := range list {
+		if item.ID == m1.ID {
+			hasManual = true
+		}
+	}
+	if !hasManual {
+		t.Fatalf("expected manual snapshot %q to be preserved across auto cap", m1.ID)
+	}
+	if count, err := snaps.Count(ctx, pageID); err != nil || count != 21 {
+		t.Fatalf("expected count 21, got (%d, %v)", count, err)
+	}
+
+	loaded, err := snaps.Load(ctx, pageID, m1.ID)
+	if err != nil || loaded == nil {
+		t.Fatalf("expected loaded manual snapshot, got (%v, %v)", loaded, err)
+	}
+
+	removed, err := snaps.Remove(ctx, pageID, m1.ID)
+	if err != nil || !removed {
+		t.Fatalf("expected Remove=true, got (%v, %v)", removed, err)
+	}
+	if err := snaps.RemoveAll(ctx, pageID); err != nil {
+		t.Fatalf("RemoveAll failed: %v", err)
+	}
+	if count, _ := snaps.Count(ctx, pageID); count != 0 {
+		t.Fatalf("expected 0 snapshots after RemoveAll, got %d", count)
 	}
 }

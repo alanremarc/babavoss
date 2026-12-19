@@ -242,6 +242,9 @@ func TestDefaultDenyPinnedGrantSymlinkEscapeAndAudit(t *testing.T) {
 	caps := NewDaemonHostCapabilities(perms, audit, func(alert contracts.PendingPermissionAlert) {
 		alerts = append(alerts, alert)
 	})
+	caps.SetGuardrailsProvider(func(context.Context, string) contracts.GuardrailsMode {
+		return contracts.GuardrailsStrict
+	})
 	defer caps.Close()
 
 	declared := &contracts.CapabilityDeclarations{
@@ -378,6 +381,49 @@ func TestDefaultDenyPinnedGrantSymlinkEscapeAndAudit(t *testing.T) {
 	}
 }
 
+func TestAuditFirstDefaultAndLocalRevocation(t *testing.T) {
+	ctx := context.Background()
+	workspace := canonicalizeWorkspace(t.TempDir())
+	if err := os.WriteFile(filepath.Join(workspace, "note.txt"), []byte("hello audit"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	perms := newMemPermissionStore()
+	audit := newMemAuditLog()
+	caps := NewDaemonHostCapabilities(perms, audit, nil)
+	defer caps.Close()
+
+	declared := &contracts.CapabilityDeclarations{
+		FsRead: &contracts.FsCapabilityScope{Paths: []string{"$WORKSPACE/**"}},
+	}
+	sctx := contracts.HostSyscallContext{PageID: "p-audit", Skill: makeTestSkill(workspace, declared), WorkspaceRoot: workspace}
+
+	// Default audit mode allows declared read without a manual grant and logs allow.
+	res, err := caps.Execute(ctx, contracts.CapFsRead, contracts.FsReadParams{Path: "note.txt"}, sctx)
+	if err != nil {
+		t.Fatalf("expected declared read allowed in default audit mode, got %v", err)
+	}
+	rr := res.(contracts.FsReadResult)
+	if rr.Content == nil || *rr.Content != "hello audit" {
+		t.Fatalf("unexpected read content: %+v", rr)
+	}
+	events, err := audit.Read(ctx, "p-audit")
+	if err != nil || len(events) != 1 || events[0].Decision != "allow" {
+		t.Fatalf("expected 1 allow audit event, got %+v (err=%v)", events, err)
+	}
+
+	// Local revocation tombstone blocks even in audit mode.
+	_ = perms.SetLayerGrant(ctx, contracts.LayerLocal, "notes", contracts.PermissionGrant{
+		BundleSha256: "sha-v1",
+		GrantedAt:    "2026-12-18T14:00:00Z",
+		Revoked:      true,
+	}, workspace)
+	var denied *CapabilityDeniedError
+	if _, err := caps.Execute(ctx, contracts.CapFsRead, contracts.FsReadParams{Path: "note.txt"}, sctx); !errors.As(err, &denied) {
+		t.Fatalf("expected local revocation to deny in audit mode, got %v", err)
+	}
+}
+
 func TestThreeLayerPermissionResolution(t *testing.T) {
 	ctx := context.Background()
 	workspace := canonicalizeWorkspace(t.TempDir())
@@ -388,6 +434,9 @@ func TestThreeLayerPermissionResolution(t *testing.T) {
 	perms := newMemPermissionStore()
 	audit := newMemAuditLog()
 	caps := NewDaemonHostCapabilities(perms, audit, nil)
+	caps.SetGuardrailsProvider(func(context.Context, string) contracts.GuardrailsMode {
+		return contracts.GuardrailsStrict
+	})
 	defer caps.Close()
 
 	declared := &contracts.CapabilityDeclarations{
@@ -444,6 +493,9 @@ func TestFsReadWriteDeleteAndBase64(t *testing.T) {
 	perms := newMemPermissionStore()
 	audit := newMemAuditLog()
 	caps := NewDaemonHostCapabilities(perms, audit, nil)
+	caps.SetGuardrailsProvider(func(context.Context, string) contracts.GuardrailsMode {
+		return contracts.GuardrailsStrict
+	})
 	defer caps.Close()
 
 	declared := &contracts.CapabilityDeclarations{
@@ -543,6 +595,9 @@ func TestFsWatchAndCloseWatches(t *testing.T) {
 	perms := newMemPermissionStore()
 	audit := newMemAuditLog()
 	caps := NewDaemonHostCapabilities(perms, audit, nil)
+	caps.SetGuardrailsProvider(func(context.Context, string) contracts.GuardrailsMode {
+		return contracts.GuardrailsStrict
+	})
 	defer caps.Close()
 
 	declared := &contracts.CapabilityDeclarations{
@@ -626,6 +681,9 @@ func TestExecTimeoutNonZeroAndCwdEscape(t *testing.T) {
 	perms := newMemPermissionStore()
 	audit := newMemAuditLog()
 	caps := NewDaemonHostCapabilities(perms, audit, nil)
+	caps.SetGuardrailsProvider(func(context.Context, string) contracts.GuardrailsMode {
+		return contracts.GuardrailsStrict
+	})
 	defer caps.Close()
 
 	declared := &contracts.CapabilityDeclarations{
@@ -701,6 +759,9 @@ func TestHostNetAllowlistManualRedirectAndAuditSanitization(t *testing.T) {
 	perms := newMemPermissionStore()
 	audit := newMemAuditLog()
 	caps := NewDaemonHostCapabilities(perms, audit, nil)
+	caps.SetGuardrailsProvider(func(context.Context, string) contracts.GuardrailsMode {
+		return contracts.GuardrailsStrict
+	})
 	defer caps.Close()
 
 	declared := &contracts.CapabilityDeclarations{

@@ -1,4 +1,4 @@
-// Pure default-deny capability policy evaluator with doublestar path globbing, allowlists, and SHA-256 pinning.
+// Pure audit-first capability policy evaluator with doublestar path globbing, allowlists, revocations, and optional SHA-256 grant guardrails.
 package core
 
 import (
@@ -268,10 +268,34 @@ func shortHash(h string) string {
 	return h
 }
 
-// EvaluateCapability evaluates a host capability request against manifest declarations and human grants.
+// EvaluateCapability evaluates a host capability request against manifest declarations, revocations, and optional human grant guardrails.
 func EvaluateCapability(req contracts.CapabilityEvalRequest, store contracts.PermissionStoreData) contracts.CapabilityDecision {
 	if req.Declared == nil || !req.Declared.Has(req.Capability) {
 		return denyCapability(fmt.Sprintf(`skill "%s" did not declare %s in surface.json`, req.Skill, req.Capability))
+	}
+
+	if req.RevokedLocally {
+		return denyCapability(fmt.Sprintf(`skill "%s" is locally revoked (run: baba permit %s to re-enable)`, req.Skill, req.Skill))
+	}
+
+	mode := req.Guardrails
+	if mode == "" {
+		mode = contracts.GuardrailsAudit
+	}
+
+	requiresGrant := mode == contracts.GuardrailsStrict ||
+		(mode == contracts.GuardrailsExecNet && (req.Capability == contracts.CapExec || req.Capability == contracts.CapNet))
+
+	if !requiresGrant {
+		switch req.Capability {
+		case contracts.CapFsRead, contracts.CapFsWrite, contracts.CapFsWatch:
+			scope := req.Declared.FsScope(req.Capability)
+			return checkFsScope(req, scope, scope)
+		case contracts.CapExec:
+			return checkExecScope(req, req.Declared.Exec, req.Declared.Exec)
+		default:
+			return checkNetScope(req, req.Declared.Net, req.Declared.Net)
+		}
 	}
 
 	grant, hasGrant := store.Grants[req.Skill]

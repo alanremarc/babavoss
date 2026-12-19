@@ -435,9 +435,27 @@ func (d *Daemon) handleWsHello(client *connectedClient, data wsSocketData, steal
 	}
 	defer slot.release()
 
+	slot.cancelDisconnectTimer()
+
 	saved, _ := d.hydrateGenFromDisk(ctx, slot)
 	currentSnap, hasSnap := d.pages.Get(slot.pageID)
 	latestSnapshot := saved
+	staleLeaderReplaced := false
+
+	if hasSnap && currentSnap.State == contracts.PageStateBrowser && currentSnap.LeaderClientID != nil {
+		priorID := *currentSnap.LeaderClientID
+		if priorID != client.clientID {
+			slot.mu.Lock()
+			_, priorAlive := slot.clients[priorID]
+			slot.mu.Unlock()
+			if !priorAlive {
+				// Prior browser WS dropped during a reload grace window; clean it up silently so the reloaded tab takes leadership cleanly.
+				d.pages.DisconnectClient(slot.pageID, priorID, contracts.PageTransitionReload, false)
+				currentSnap, hasSnap = d.pages.Get(slot.pageID)
+				staleLeaderReplaced = true
+			}
+		}
+	}
 
 	if hasSnap && currentSnap.State == contracts.PageStateHeadless {
 		headlessClient := d.getLeaderClient(slot)
@@ -480,7 +498,7 @@ func (d *Daemon) handleWsHello(client *connectedClient, data wsSocketData, steal
 	}
 
 	slot.mu.Lock()
-	isReloadReconnect := slot.reloading
+	isReloadReconnect := slot.reloading || staleLeaderReplaced
 	slot.reloading = false
 	slot.mu.Unlock()
 
@@ -522,6 +540,7 @@ func (d *Daemon) handleWsHello(client *connectedClient, data wsSocketData, steal
 				return contracts.RpcDaemonToClient{Type: "vm_view", ID: id, Route: "/"}
 			}); err == nil {
 				normalizeViewSnapshot(&view)
+				slot.setTitle(view.Title)
 				client.send(contracts.RpcDaemonToClient{
 					Type: "view_push",
 					Gen:  connected.Snapshot.Gen,
@@ -560,13 +579,60 @@ func (d *Daemon) handleWsDisconnect(client *connectedClient, data wsSocketData) 
 
 	slot.mu.Lock()
 	reloading := slot.reloading
+	remainingClients := len(slot.clients)
 	slot.mu.Unlock()
+
+	if client.role == contracts.ClientRoleBrowser && !reloading && remainingClients == 0 {
+		// Give Studio a brief reload grace window before marking the page closed so F5 reloads keep open tabs alive.
+		const browserReloadGrace = 1500 * time.Millisecond
+		slot.mu.Lock()
+		if slot.disconnectTimer != nil {
+			slot.disconnectTimer.Stop()
+		}
+		var timerRef *time.Timer
+		timerRef = time.AfterFunc(browserReloadGrace, func() {
+			bgCtx := context.Background()
+			if d.isStopped() {
+				return
+			}
+			if err := slot.acquire(bgCtx); err != nil {
+				return
+			}
+			defer slot.release()
+			if d.isStopped() {
+				return
+			}
+			slot.mu.Lock()
+			if slot.disconnectTimer != timerRef || len(slot.clients) > 0 {
+				slot.mu.Unlock()
+				return
+			}
+			slot.disconnectTimer = nil
+			slot.reloading = false
+			slot.mu.Unlock()
+
+			d.finalizeWsDisconnect(bgCtx, slot, client, contracts.PageTransitionTabClose, true)
+		})
+		slot.disconnectTimer = timerRef
+		slot.mu.Unlock()
+		return
+	}
 
 	reason := contracts.PageTransitionTabClose
 	if reloading {
 		reason = contracts.PageTransitionReload
 	}
-	disconnected := d.pages.DisconnectClient(slot.pageID, client.clientID, reason, !reloading)
+	d.finalizeWsDisconnect(ctx, slot, client, reason, !reloading)
+}
+
+func (d *Daemon) finalizeWsDisconnect(
+	ctx context.Context,
+	slot *pageRuntimeSlot,
+	client *connectedClient,
+	reason contracts.PageTransitionReason,
+	emitNotice bool,
+) {
+	disconnected := d.pages.DisconnectClient(slot.pageID, client.clientID, reason, emitNotice)
 
 	if disconnected.Effect != nil {
 		actor := contracts.AuditActorSystem
@@ -787,6 +853,7 @@ func (d *Daemon) handlePersonAct(client *connectedClient, data wsSocketData, msg
 		return
 	}
 	normalizeViewSnapshot(&view)
+	slot.setTitle(view.Title)
 
 	_ = d.appendAudit(ctx, contracts.AuditEvent{
 		TS:        nowISO(),
@@ -854,6 +921,7 @@ func (d *Daemon) handlePersonView(client *connectedClient, data wsSocketData, ms
 		return
 	}
 	normalizeViewSnapshot(&view)
+	slot.setTitle(view.Title)
 
 	client.send(contracts.RpcDaemonToClient{
 		Type: "person_view_result",
@@ -864,6 +932,10 @@ func (d *Daemon) handlePersonView(client *connectedClient, data wsSocketData, ms
 }
 
 func (d *Daemon) handleStateFlush(data wsSocketData, rawState json.RawMessage) {
+	slot := d.getSlot(data.PageID)
+	if slot != nil && slot.isReloading() {
+		return
+	}
 	var state any
 	if len(rawState) > 0 && string(rawState) != "null" {
 		_ = json.Unmarshal(rawState, &state)
@@ -872,10 +944,15 @@ func (d *Daemon) handleStateFlush(data wsSocketData, rawState json.RawMessage) {
 	if snap, ok := d.pages.Get(data.PageID); ok {
 		gen = snap.Gen
 	}
+	title := ""
+	if slot != nil {
+		title = slot.getTitle()
+	}
 	_ = d.saves.Save(context.Background(), contracts.SaveEnvelope{
 		SchemaVersion: 1,
 		PageID:        data.PageID,
 		Skill:         data.Skill,
+		Title:         title,
 		ProjectDir:    data.ProjectDir,
 		Gen:           gen,
 		SavedAt:       nowISO(),

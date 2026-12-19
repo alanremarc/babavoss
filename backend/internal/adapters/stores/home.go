@@ -20,6 +20,7 @@ type SurfaceHomePaths struct {
 	SettingsFile      string
 	ProjectsFile      string
 	SavesDir          string
+	SnapshotsDir      string
 	AuditDir          string
 	AuditSettingsFile string
 	GlobalSkillsDir   string
@@ -72,6 +73,7 @@ func ResolveSurfaceHome(override string) SurfaceHomePaths {
 		SettingsFile:      filepath.Join(root, "settings.json"),
 		ProjectsFile:      filepath.Join(root, "projects.json"),
 		SavesDir:          filepath.Join(root, "saves"),
+		SnapshotsDir:      filepath.Join(root, "snapshots"),
 		AuditDir:          filepath.Join(root, "audit"),
 		AuditSettingsFile: filepath.Join(root, "audit.json"),
 		GlobalSkillsDir:   globalSkillsDir,

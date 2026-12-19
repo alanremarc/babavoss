@@ -49,6 +49,16 @@ type SaveStore interface {
 	Remove(ctx context.Context, pageID string) error
 }
 
+// SnapshotStore persists manual and auto snapshots at snapshots/<pageId>/<snapshotId>.snapshot.json.
+type SnapshotStore interface {
+	Save(ctx context.Context, snap PageSnapshotFile) (PageSnapshotMeta, error)
+	Load(ctx context.Context, pageID, snapshotID string) (*PageSnapshotFile, error)
+	List(ctx context.Context, pageID string) ([]PageSnapshotMeta, error)
+	Count(ctx context.Context, pageID string) (int, error)
+	Remove(ctx context.Context, pageID, snapshotID string) (bool, error)
+	RemoveAll(ctx context.Context, pageID string) error
+}
+
 // AuditLog appends and reads per-page JSONL audit events.
 type AuditLog interface {
 	Append(ctx context.Context, event AuditEvent) error

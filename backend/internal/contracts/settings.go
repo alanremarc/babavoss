@@ -36,18 +36,31 @@ const (
 	MotionReduced MotionPref = "reduced"
 )
 
+// GuardrailsMode controls whether declared capabilities run audit-first or require explicit human grants.
+type GuardrailsMode string
+
+const (
+	GuardrailsAudit   GuardrailsMode = "audit"
+	GuardrailsExecNet GuardrailsMode = "exec_net"
+	GuardrailsStrict  GuardrailsMode = "strict"
+)
+
 // StudioSettingKey names one overridable key in StudioSettings.
 type StudioSettingKey string
 
 const (
-	SettingKeyMode   StudioSettingKey = "mode"
-	SettingKeyTheme  StudioSettingKey = "theme"
-	SettingKeyHue    StudioSettingKey = "hue"
-	SettingKeyTint   StudioSettingKey = "tint"
-	SettingKeyVivid  StudioSettingKey = "vivid"
-	SettingKeySide   StudioSettingKey = "side"
-	SettingKeyMotion StudioSettingKey = "motion"
-	SettingKeyScale  StudioSettingKey = "scale"
+	SettingKeyMode       StudioSettingKey = "mode"
+	SettingKeyTheme      StudioSettingKey = "theme"
+	SettingKeyHue        StudioSettingKey = "hue"
+	SettingKeyTint       StudioSettingKey = "tint"
+	SettingKeyVivid      StudioSettingKey = "vivid"
+	SettingKeySide       StudioSettingKey = "side"
+	SettingKeyMotion     StudioSettingKey = "motion"
+	SettingKeyScale          StudioSettingKey = "scale"
+	SettingKeyGuardrails     StudioSettingKey = "guardrails"
+	SettingKeyWorkspaceIcon      StudioSettingKey = "workspaceIcon"
+	SettingKeyWorkspaceColor     StudioSettingKey = "workspaceColor"
+	SettingKeyWorkspaceIconColor StudioSettingKey = "workspaceIconColor"
 )
 
 // SettingsLayerOrigin identifies where an effective setting value originated.
@@ -60,7 +73,7 @@ const (
 	OriginLocal   SettingsLayerOrigin = "local"
 )
 
-// StudioSettings is the resolved Studio appearance and layout configuration.
+// StudioSettings is the resolved Studio appearance, layout, and guardrails configuration.
 type StudioSettings struct {
 	SchemaVersion int            `json:"schemaVersion"`
 	Mode          AppearanceMode `json:"mode"`
@@ -70,19 +83,27 @@ type StudioSettings struct {
 	Vivid         float64        `json:"vivid"`
 	Side          RailSide       `json:"side"`
 	Motion        MotionPref     `json:"motion"`
-	Scale         float64        `json:"scale"`
+	Scale          float64        `json:"scale"`
+	Guardrails     GuardrailsMode `json:"guardrails"`
+	WorkspaceIcon      string         `json:"workspaceIcon,omitempty"`
+	WorkspaceColor     string         `json:"workspaceColor,omitempty"`
+	WorkspaceIconColor string         `json:"workspaceIconColor,omitempty"`
 }
 
 // StudioSettingsPatch is a sparse override layer applied onto DefaultStudioSettings.
 type StudioSettingsPatch struct {
-	Mode   *AppearanceMode `json:"mode,omitempty"`
-	Theme  *ThemePresetId  `json:"theme,omitempty"`
-	Hue    *float64        `json:"hue,omitempty"`
-	Tint   *float64        `json:"tint,omitempty"`
-	Vivid  *float64        `json:"vivid,omitempty"`
-	Side   *RailSide       `json:"side,omitempty"`
-	Motion *MotionPref     `json:"motion,omitempty"`
-	Scale  *float64        `json:"scale,omitempty"`
+	Mode               *AppearanceMode `json:"mode,omitempty"`
+	Theme              *ThemePresetId  `json:"theme,omitempty"`
+	Hue                *float64        `json:"hue,omitempty"`
+	Tint               *float64        `json:"tint,omitempty"`
+	Vivid              *float64        `json:"vivid,omitempty"`
+	Side               *RailSide       `json:"side,omitempty"`
+	Motion             *MotionPref     `json:"motion,omitempty"`
+	Scale              *float64        `json:"scale,omitempty"`
+	Guardrails         *GuardrailsMode `json:"guardrails,omitempty"`
+	WorkspaceIcon      *string         `json:"workspaceIcon,omitempty"`
+	WorkspaceColor     *string         `json:"workspaceColor,omitempty"`
+	WorkspaceIconColor *string         `json:"workspaceIconColor,omitempty"`
 }
 
 // SettingsLayers holds the sanitized per-layer patches for settings.
@@ -118,4 +139,5 @@ var DefaultStudioSettings = StudioSettings{
 	Side:          RailLeft,
 	Motion:        MotionFull,
 	Scale:         1,
+	Guardrails:    GuardrailsAudit,
 }

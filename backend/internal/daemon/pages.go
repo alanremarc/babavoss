@@ -202,6 +202,9 @@ func (d *Daemon) hydrateGenFromDisk(ctx context.Context, slot *pageRuntimeSlot) 
 
 	if !alreadyLoaded && saved != nil {
 		d.pages.SetGen(slot.pageID, saved.Gen)
+		if saved.Title != "" {
+			slot.setTitle(saved.Title)
+		}
 	}
 	return saved, nil
 }
@@ -217,6 +220,7 @@ func (d *Daemon) persistCheckpoint(ctx context.Context, slot *pageRuntimeSlot, l
 		SchemaVersion: 1,
 		PageID:        slot.pageID,
 		Skill:         slot.skill,
+		Title:         slot.getTitle(),
 		ProjectDir:    slot.getProjectDir(),
 		Gen:           gen,
 		SavedAt:       nowISO(),
@@ -342,55 +346,111 @@ func (d *Daemon) ensureLeaderForOp(ctx context.Context, slot *pageRuntimeSlot, s
 	return d.ensureLeaderLocked(ctx, slot, *skill)
 }
 
-func (d *Daemon) resolveSlotForExistingOrSaved(ctx context.Context, pageID string) (*pageRuntimeSlot, *contracts.DiscoveredSkill, error) {
-	if existing := d.getSlot(pageID); existing != nil {
+func (d *Daemon) resolveSlotForExistingOrSaved(ctx context.Context, pageOrSkill, projectDir string) (*pageRuntimeSlot, *contracts.DiscoveredSkill, error) {
+	resolvedDir := absCleanPath(strings.TrimSpace(projectDir))
+	if resolvedDir == "" {
+		resolvedDir = d.defaultProjectDir
+	}
+	if existing := d.getSlot(pageOrSkill); existing != nil {
 		if d.getLeaderClient(existing) != nil {
 			return existing, nil, nil
 		}
 	}
-	return d.resolvePageSlot(ctx, pageID)
+	slot, skill, _, err := d.resolvePageTarget(ctx, pageOrSkill, resolvedDir, true)
+	return slot, skill, err
 }
 
-func (d *Daemon) resolvePageSlot(ctx context.Context, pageID string) (*pageRuntimeSlot, *contracts.DiscoveredSkill, error) {
-	if existing := d.getSlot(pageID); existing != nil {
+func (d *Daemon) resolvePageTarget(ctx context.Context, pageOrSkill, projectDir string, autoCreateSlot bool) (*pageRuntimeSlot, *contracts.DiscoveredSkill, string, error) {
+	resolvedDir := absCleanPath(strings.TrimSpace(projectDir))
+	if resolvedDir == "" {
+		resolvedDir = d.defaultProjectDir
+	}
+
+	if existing := d.getSlot(pageOrSkill); existing != nil {
 		skill, err := d.resolveSkillForRuntime(ctx, existing.getProjectDir(), existing.skill)
 		if err != nil {
-			return nil, nil, err
+			return nil, nil, existing.pageID, err
 		}
 		if skill == nil {
-			return nil, nil, fmt.Errorf(`Skill "%s" for page "%s" not found`, existing.skill, pageID)
+			return nil, nil, existing.pageID, fmt.Errorf(`Skill "%s" for page "%s" not found`, existing.skill, existing.pageID)
 		}
 		existing.setSkillSource(skill.Source)
-		return existing, skill, nil
+		return existing, skill, existing.pageID, nil
 	}
 
-	saved, err := d.saves.Load(ctx, pageID)
-	if err != nil {
-		return nil, nil, err
-	}
-	if saved == nil {
-		return nil, nil, fmt.Errorf(`Page "%s" not found (run "baba pages" or "baba open <skill>")`, pageID)
+	if saved, err := d.saves.Load(ctx, pageOrSkill); err != nil {
+		return nil, nil, "", err
+	} else if saved != nil {
+		projDir := saved.ProjectDir
+		if projDir == "" {
+			projDir = resolvedDir
+		}
+		skill, err := d.resolveSkillForRuntime(ctx, projDir, saved.Skill)
+		if err != nil {
+			return nil, nil, saved.PageID, err
+		}
+		if skill == nil {
+			return nil, nil, saved.PageID, fmt.Errorf(`Skill "%s" for saved page "%s" not found`, saved.Skill, saved.PageID)
+		}
+		slot := d.getOrCreateSlot(saved.PageID, saved.Skill, projDir)
+		slot.setSkillSource(skill.Source)
+		d.pages.SetGen(saved.PageID, saved.Gen)
+		slot.mu.Lock()
+		slot.loadedFromDisk = true
+		slot.mu.Unlock()
+		return slot, skill, saved.PageID, nil
 	}
 
-	projDir := saved.ProjectDir
-	if projDir == "" {
-		projDir = d.defaultProjectDir
-	}
-	skill, err := d.resolveSkillForRuntime(ctx, projDir, saved.Skill)
+	// Fallback: treat pageOrSkill as a skill slug inside resolvedDir and map to its singleton pageId.
+	skill, err := d.resolveSkillForRuntime(ctx, resolvedDir, pageOrSkill)
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, "", err
 	}
 	if skill == nil {
-		return nil, nil, fmt.Errorf(`Skill "%s" for saved page "%s" not found`, saved.Skill, pageID)
+		return nil, nil, "", fmt.Errorf(`Page or skill "%s" not found (run "baba pages" or "baba skills")`, pageOrSkill)
 	}
 
-	slot := d.getOrCreateSlot(pageID, saved.Skill, projDir)
-	slot.setSkillSource(skill.Source)
-	d.pages.SetGen(pageID, saved.Gen)
-	slot.mu.Lock()
-	slot.loadedFromDisk = true
-	slot.mu.Unlock()
+	singletonID := core.SingletonPageID(resolvedDir, skill.Name)
+	if existing := d.getSlot(singletonID); existing != nil {
+		existing.setSkillSource(skill.Source)
+		return existing, skill, singletonID, nil
+	}
 
+	saved, err := d.saves.Load(ctx, singletonID)
+	if err != nil {
+		return nil, skill, singletonID, err
+	}
+	if saved != nil {
+		projDir := saved.ProjectDir
+		if projDir == "" {
+			projDir = resolvedDir
+		}
+		slot := d.getOrCreateSlot(singletonID, skill.Name, projDir)
+		slot.setSkillSource(skill.Source)
+		d.pages.SetGen(singletonID, saved.Gen)
+		slot.mu.Lock()
+		slot.loadedFromDisk = true
+		slot.mu.Unlock()
+		return slot, skill, singletonID, nil
+	}
+
+	if !autoCreateSlot {
+		return nil, skill, singletonID, nil
+	}
+
+	slot := d.getOrCreateSlot(singletonID, skill.Name, resolvedDir)
+	slot.setSkillSource(skill.Source)
+	return slot, skill, singletonID, nil
+}
+
+func (d *Daemon) resolvePageSlot(ctx context.Context, pageOrSkill, projectDir string) (*pageRuntimeSlot, *contracts.DiscoveredSkill, error) {
+	slot, skill, _, err := d.resolvePageTarget(ctx, pageOrSkill, projectDir, false)
+	if err != nil {
+		return nil, nil, err
+	}
+	if slot == nil {
+		return nil, nil, fmt.Errorf(`Page "%s" not found (run "baba pages" or "baba open %s")`, pageOrSkill, pageOrSkill)
+	}
 	return slot, skill, nil
 }
 
@@ -428,7 +488,7 @@ func (d *Daemon) acquireSlotForTeardown(ctx context.Context, slot *pageRuntimeSl
 
 // --- Public Page & Control Operations ---
 
-// OpenPage registers or resumes a page by pageId and optionally boots it headless.
+// OpenPage registers or resumes the singleton (workspace, skill) page and optionally boots it headless.
 func (d *Daemon) OpenPage(ctx context.Context, req contracts.ApiOpenPageRequest) (contracts.ApiOpenPageResponse, error) {
 	if ctx == nil {
 		ctx = context.Background()
@@ -447,19 +507,13 @@ func (d *Daemon) OpenPage(ctx context.Context, req contracts.ApiOpenPageRequest)
 		return contracts.ApiOpenPageResponse{}, fmt.Errorf(`Skill "%s" not found in %s`, req.Skill, projectDir)
 	}
 
-	pageID := req.PageID
-	if pageID == "" {
-		pageID = generatePageID()
-	}
-	if !core.IsValidSlug(pageID) {
-		return contracts.ApiOpenPageResponse{}, fmt.Errorf(`Invalid pageId "%s"`, pageID)
-	}
+	pageID := core.SingletonPageID(projectDir, skill.Name)
 
 	saved, err := d.saves.Load(ctx, pageID)
 	if err != nil {
 		return contracts.ApiOpenPageResponse{}, err
 	}
-	resumed := saved != nil
+	resumed := saved != nil || d.getSlot(pageID) != nil
 	slot := d.getOrCreateSlot(pageID, skill.Name, projectDir)
 	slot.setSkillSource(skill.Source)
 
@@ -501,11 +555,21 @@ func (d *Daemon) ClosePage(ctx context.Context, req contracts.ApiClosePageReques
 		ctx = context.Background()
 	}
 
-	slot := d.getSlot(req.PageID)
-	_, hasSnap := d.pages.Get(req.PageID)
+	slot, _, targetID, err := d.resolvePageTarget(ctx, req.PageID, req.ProjectDir, false)
+	if err != nil {
+		return contracts.ApiClosePageResponse{}, err
+	}
+	pageID := req.PageID
+	if targetID != "" {
+		pageID = targetID
+	}
+	if slot != nil {
+		slot.cancelDisconnectTimer()
+	}
+	_, hasSnap := d.pages.Get(pageID)
 
 	if slot == nil || !hasSnap {
-		saved, err := d.saves.Load(ctx, req.PageID)
+		saved, err := d.saves.Load(ctx, pageID)
 		if err != nil {
 			return contracts.ApiClosePageResponse{}, err
 		}
@@ -514,7 +578,7 @@ func (d *Daemon) ClosePage(ctx context.Context, req contracts.ApiClosePageReques
 		}
 		return contracts.ApiClosePageResponse{
 			OK:     true,
-			PageID: req.PageID,
+			PageID: pageID,
 			Gen:    saved.Gen,
 			Saved:  true,
 		}, nil
@@ -526,7 +590,7 @@ func (d *Daemon) ClosePage(ctx context.Context, req contracts.ApiClosePageReques
 	defer slot.release()
 
 	currentGen := 0
-	if snap, ok := d.pages.Get(req.PageID); ok {
+	if snap, ok := d.pages.Get(pageID); ok {
 		currentGen = snap.Gen
 	}
 
@@ -540,11 +604,11 @@ func (d *Daemon) ClosePage(ctx context.Context, req contracts.ApiClosePageReques
 
 	d.stopSlotRuntimes(ctx, slot, "page closed")
 
-	closed := d.pages.ClosePage(req.PageID, contracts.PageTransitionClose)
+	closed := d.pages.ClosePage(pageID, contracts.PageTransitionClose)
 	if closed.Effect != nil {
 		_ = d.appendAudit(ctx, contracts.AuditEvent{
 			TS:     nowISO(),
-			PageID: req.PageID,
+			PageID: pageID,
 			Skill:  slot.skill,
 			Actor:  contracts.AuditActorSystem,
 			Kind:   contracts.AuditKindPage,
@@ -554,18 +618,18 @@ func (d *Daemon) ClosePage(ctx context.Context, req contracts.ApiClosePageReques
 		})
 	}
 
-	d.emitStudioEvent(contracts.StudioEventPagesChanged, map[string]any{"pageId": req.PageID})
+	d.emitStudioEvent(contracts.StudioEventPagesChanged, map[string]any{"pageId": pageID})
 
 	hasSaved := savedNow
 	if !hasSaved {
-		if existingSave, err := d.saves.Load(ctx, req.PageID); err == nil && existingSave != nil {
+		if existingSave, err := d.saves.Load(ctx, pageID); err == nil && existingSave != nil {
 			hasSaved = true
 		}
 	}
 
 	return contracts.ApiClosePageResponse{
 		OK:     true,
-		PageID: req.PageID,
+		PageID: pageID,
 		Gen:    currentGen,
 		Saved:  hasSaved,
 	}, nil
@@ -581,6 +645,7 @@ func (d *Daemon) DeletePage(ctx context.Context, pageID string) (DeletePageRespo
 	hadSlot := slot != nil
 
 	if slot != nil {
+		slot.cancelDisconnectTimer()
 		if err := d.acquireSlotForTeardown(ctx, slot, "page deleted"); err != nil {
 			return DeletePageResponse{}, err
 		}
@@ -618,7 +683,7 @@ func (d *Daemon) ReloadPage(ctx context.Context, req contracts.ApiReloadPageRequ
 	}
 	d.invalidateSkillRegistryCache()
 
-	slot, _, err := d.resolvePageSlot(ctx, req.PageID)
+	slot, _, err := d.resolvePageSlot(ctx, req.PageID, req.ProjectDir)
 	if err != nil {
 		return contracts.ApiReloadPageResponse{}, err
 	}
@@ -720,13 +785,416 @@ func (d *Daemon) ReloadPage(ctx context.Context, req contracts.ApiReloadPageRequ
 	}, nil
 }
 
+// --- Snapshots & Clean Reset ---
+
+func (d *Daemon) captureCurrentStateLocked(ctx context.Context, slot *pageRuntimeSlot, pageID string) (any, int, string, bool) {
+	currentGen := 0
+	if snap, ok := d.pages.Get(pageID); ok {
+		currentGen = snap.Gen
+	}
+	title := ""
+	if slot != nil {
+		title = slot.getTitle()
+		if leader := d.getLeaderClient(slot); leader != nil {
+			if waitErr := leader.waitReady(ctx); waitErr == nil {
+				if state, dumpErr := callClient[any](ctx, d, leader, func(id string) contracts.RpcDaemonToClient {
+					return contracts.RpcDaemonToClient{Type: "vm_dump", ID: id}
+				}); dumpErr == nil {
+					return state, currentGen, title, true
+				}
+			}
+		}
+	}
+	if saved, err := d.saves.Load(ctx, pageID); err == nil && saved != nil {
+		if saved.Gen > currentGen {
+			currentGen = saved.Gen
+		}
+		if title == "" {
+			title = saved.Title
+		}
+		return saved.State, currentGen, title, true
+	}
+	return nil, currentGen, title, false
+}
+
+func (d *Daemon) restartOrReloadSlotLocked(ctx context.Context, slot *pageRuntimeSlot, skill contracts.DiscoveredSkill, gen int, reason string) error {
+	currentSnap, hasSnap := d.pages.Get(slot.pageID)
+	if hasSnap && currentSnap.State == contracts.PageStateHeadless {
+		slot.mu.Lock()
+		toStop := slot.headlessInstance
+		slot.headlessInstance = nil
+		clients := make([]*connectedClient, 0, len(slot.clients))
+		for _, c := range slot.clients {
+			clients = append(clients, c)
+		}
+		slot.clients = make(map[string]*connectedClient)
+		slot.mu.Unlock()
+
+		if toStop != nil {
+			stopCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
+			_ = toStop.Stop(stopCtx)
+			cancel()
+		}
+		for _, c := range clients {
+			c.close(websocket.StatusNormalClosure, reason)
+		}
+
+		d.pages.ClosePage(slot.pageID, contracts.PageTransitionReload)
+		d.pages.SetGen(slot.pageID, gen)
+		slot.mu.Lock()
+		slot.loadedFromDisk = true
+		slot.mu.Unlock()
+
+		_, bootErr := d.ensureLeaderLocked(ctx, slot, skill)
+		return bootErr
+	}
+
+	if hasSnap && currentSnap.State == contracts.PageStateBrowser {
+		slot.mu.Lock()
+		slot.reloading = true
+		clients := make([]*connectedClient, 0, len(slot.clients))
+		for _, c := range slot.clients {
+			clients = append(clients, c)
+		}
+		slot.mu.Unlock()
+
+		for _, c := range clients {
+			c.send(contracts.RpcDaemonToClient{
+				Type:         "reload",
+				BundleSha256: skill.BundleSha256,
+				Gen:          gen,
+			})
+		}
+	}
+	return nil
+}
+
+// ListSnapshots lists snapshots for a singleton skill page (even if currently idle/unopened).
+func (d *Daemon) ListSnapshots(ctx context.Context, pageOrSkill, projectDir string) (contracts.ApiListSnapshotsResponse, error) {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	_, skill, targetID, err := d.resolvePageTarget(ctx, pageOrSkill, projectDir, false)
+	if err != nil {
+		return contracts.ApiListSnapshotsResponse{}, err
+	}
+	list, err := d.snapshots.List(ctx, targetID)
+	if err != nil {
+		return contracts.ApiListSnapshotsResponse{}, err
+	}
+	if list == nil {
+		list = []contracts.PageSnapshotMeta{}
+	}
+	skillName := pageOrSkill
+	if skill != nil {
+		skillName = skill.Name
+	}
+	return contracts.ApiListSnapshotsResponse{
+		PageID:    targetID,
+		Skill:     skillName,
+		Snapshots: list,
+	}, nil
+}
+
+// SaveSnapshot captures a manual snapshot of the current live or saved state.
+func (d *Daemon) SaveSnapshot(ctx context.Context, pageOrSkill string, req contracts.ApiSaveSnapshotRequest) (contracts.ApiSaveSnapshotResponse, error) {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	slot, skill, targetID, err := d.resolvePageTarget(ctx, pageOrSkill, req.ProjectDir, false)
+	if err != nil {
+		return contracts.ApiSaveSnapshotResponse{}, err
+	}
+	if slot != nil {
+		if err := slot.acquire(ctx); err != nil {
+			return contracts.ApiSaveSnapshotResponse{}, err
+		}
+		defer slot.release()
+	}
+
+	state, currentGen, title, hasState := d.captureCurrentStateLocked(ctx, slot, targetID)
+	if !hasState {
+		return contracts.ApiSaveSnapshotResponse{}, fmt.Errorf(`nothing to snapshot yet for "%s"`, pageOrSkill)
+	}
+
+	projDir := req.ProjectDir
+	if slot != nil && slot.getProjectDir() != "" {
+		projDir = slot.getProjectDir()
+	}
+	if projDir == "" {
+		projDir = d.defaultProjectDir
+	}
+
+	skillName := pageOrSkill
+	if skill != nil {
+		skillName = skill.Name
+	}
+
+	meta, err := d.snapshots.Save(ctx, contracts.PageSnapshotFile{
+		SchemaVersion: 1,
+		Meta: contracts.PageSnapshotMeta{
+			PageID:     targetID,
+			Skill:      skillName,
+			ProjectDir: projDir,
+			Label:      strings.TrimSpace(req.Label),
+			Auto:       false,
+			Title:      title,
+			Gen:        currentGen,
+			CreatedAt:  nowISO(),
+		},
+		State: state,
+	})
+	if err != nil {
+		return contracts.ApiSaveSnapshotResponse{}, err
+	}
+
+	d.emitStudioEvent(contracts.StudioEventSnapshotsChanged, map[string]any{"pageId": targetID, "skill": skillName})
+	d.emitStudioEvent(contracts.StudioEventPagesChanged, map[string]any{"pageId": targetID})
+
+	return contracts.ApiSaveSnapshotResponse{
+		OK:       true,
+		PageID:   targetID,
+		Skill:    skillName,
+		Snapshot: meta,
+	}, nil
+}
+
+// RestoreSnapshot auto-snapshots current state, replaces save.json with the target snapshot at a monotonic gen, and reloads active runtimes.
+func (d *Daemon) RestoreSnapshot(ctx context.Context, pageOrSkill, snapshotID string, req contracts.ApiRestoreSnapshotRequest) (contracts.ApiRestoreSnapshotResponse, error) {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	slot, skill, targetID, err := d.resolvePageTarget(ctx, pageOrSkill, req.ProjectDir, true)
+	if err != nil {
+		return contracts.ApiRestoreSnapshotResponse{}, err
+	}
+	if skill == nil {
+		return contracts.ApiRestoreSnapshotResponse{}, fmt.Errorf(`Skill for "%s" not found`, pageOrSkill)
+	}
+
+	snapFile, err := d.snapshots.Load(ctx, targetID, snapshotID)
+	if err != nil {
+		return contracts.ApiRestoreSnapshotResponse{}, err
+	}
+	if snapFile == nil {
+		return contracts.ApiRestoreSnapshotResponse{}, fmt.Errorf(`Snapshot "%s" not found for "%s"`, snapshotID, pageOrSkill)
+	}
+
+	if err := slot.acquire(ctx); err != nil {
+		return contracts.ApiRestoreSnapshotResponse{}, err
+	}
+	defer slot.release()
+
+	curState, currentGen, curTitle, hasCur := d.captureCurrentStateLocked(ctx, slot, targetID)
+	var autoSnap *contracts.PageSnapshotMeta
+	if hasCur {
+		savedMeta, saveErr := d.snapshots.Save(ctx, contracts.PageSnapshotFile{
+			SchemaVersion: 1,
+			Meta: contracts.PageSnapshotMeta{
+				PageID:     targetID,
+				Skill:      skill.Name,
+				ProjectDir: slot.getProjectDir(),
+				Label:      "Before restore",
+				Auto:       true,
+				Title:      curTitle,
+				Gen:        currentGen,
+				CreatedAt:  nowISO(),
+			},
+			State: curState,
+		})
+		if saveErr == nil {
+			autoSnap = &savedMeta
+		}
+	}
+
+	nextGen := currentGen
+	if snapFile.Meta.Gen > nextGen {
+		nextGen = snapFile.Meta.Gen
+	}
+	nextGen++
+
+	if err := d.saves.Save(ctx, contracts.SaveEnvelope{
+		SchemaVersion: 1,
+		PageID:        targetID,
+		Skill:         skill.Name,
+		Title:         snapFile.Meta.Title,
+		ProjectDir:    slot.getProjectDir(),
+		Gen:           nextGen,
+		SavedAt:       nowISO(),
+		State:         snapFile.State,
+	}); err != nil {
+		return contracts.ApiRestoreSnapshotResponse{}, err
+	}
+
+	d.cursors.ClearPage(targetID)
+	d.pages.SetGen(targetID, nextGen)
+	slot.mu.Lock()
+	slot.loadedFromDisk = true
+	slot.mu.Unlock()
+	if snapFile.Meta.Title != "" {
+		slot.setTitle(snapFile.Meta.Title)
+	} else {
+		slot.clearTitle()
+	}
+
+	if err := d.restartOrReloadSlotLocked(ctx, slot, *skill, nextGen, "snapshot restored"); err != nil {
+		return contracts.ApiRestoreSnapshotResponse{}, err
+	}
+
+	curSnap, _ := d.pages.Get(targetID)
+	_ = d.appendAudit(ctx, contracts.AuditEvent{
+		TS:     nowISO(),
+		PageID: targetID,
+		Skill:  skill.Name,
+		Actor:  contracts.AuditActorSystem,
+		Kind:   contracts.AuditKindPage,
+		From:   curSnap.State,
+		To:     curSnap.State,
+		Reason: "restore_snapshot:" + snapshotID,
+	})
+	d.emitStudioEvent(contracts.StudioEventSnapshotsChanged, map[string]any{"pageId": targetID, "skill": skill.Name})
+	d.emitStudioEvent(contracts.StudioEventPagesChanged, map[string]any{"pageId": targetID})
+
+	return contracts.ApiRestoreSnapshotResponse{
+		OK:           true,
+		PageID:       targetID,
+		Skill:        skill.Name,
+		Gen:          nextGen,
+		Restored:     snapFile.Meta,
+		AutoSnapshot: autoSnap,
+	}, nil
+}
+
+// ResetPage auto-snapshots current state, clears save.json, advances gen monotonically, and reloads any active runtime cleanly.
+func (d *Daemon) ResetPage(ctx context.Context, pageOrSkill string, req contracts.ApiResetPageRequest) (contracts.ApiResetPageResponse, error) {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	slot, skill, targetID, err := d.resolvePageTarget(ctx, pageOrSkill, req.ProjectDir, false)
+	if err != nil {
+		return contracts.ApiResetPageResponse{}, err
+	}
+	if skill == nil {
+		return contracts.ApiResetPageResponse{}, fmt.Errorf(`Skill for "%s" not found`, pageOrSkill)
+	}
+
+	if slot != nil {
+		if err := slot.acquire(ctx); err != nil {
+			return contracts.ApiResetPageResponse{}, err
+		}
+		defer slot.release()
+	}
+
+	existingSave, _ := d.saves.Load(ctx, targetID)
+	curState, currentGen, curTitle, hasCur := d.captureCurrentStateLocked(ctx, slot, targetID)
+
+	var autoSnap *contracts.PageSnapshotMeta
+	if hasCur && (currentGen > 0 || existingSave != nil) {
+		projDir := req.ProjectDir
+		if slot != nil && slot.getProjectDir() != "" {
+			projDir = slot.getProjectDir()
+		}
+		if projDir == "" {
+			projDir = d.defaultProjectDir
+		}
+		savedMeta, saveErr := d.snapshots.Save(ctx, contracts.PageSnapshotFile{
+			SchemaVersion: 1,
+			Meta: contracts.PageSnapshotMeta{
+				PageID:     targetID,
+				Skill:      skill.Name,
+				ProjectDir: projDir,
+				Label:      "Before reset",
+				Auto:       true,
+				Title:      curTitle,
+				Gen:        currentGen,
+				CreatedAt:  nowISO(),
+			},
+			State: curState,
+		})
+		if saveErr == nil {
+			autoSnap = &savedMeta
+		}
+	}
+
+	nextGen := 0
+	if existingSave != nil || currentGen > 0 {
+		nextGen = currentGen + 1
+	}
+
+	if err := d.saves.Remove(ctx, targetID); err != nil {
+		return contracts.ApiResetPageResponse{}, err
+	}
+	d.cursors.ClearPage(targetID)
+
+	if slot != nil {
+		slot.clearTitle()
+		d.pages.SetGen(targetID, nextGen)
+		slot.mu.Lock()
+		slot.loadedFromDisk = true
+		slot.mu.Unlock()
+		if err := d.restartOrReloadSlotLocked(ctx, slot, *skill, nextGen, "page reset"); err != nil {
+			return contracts.ApiResetPageResponse{}, err
+		}
+		curSnap, _ := d.pages.Get(targetID)
+		_ = d.appendAudit(ctx, contracts.AuditEvent{
+			TS:     nowISO(),
+			PageID: targetID,
+			Skill:  skill.Name,
+			Actor:  contracts.AuditActorSystem,
+			Kind:   contracts.AuditKindPage,
+			From:   curSnap.State,
+			To:     curSnap.State,
+			Reason: "reset",
+		})
+	}
+
+	d.emitStudioEvent(contracts.StudioEventSnapshotsChanged, map[string]any{"pageId": targetID, "skill": skill.Name})
+	d.emitStudioEvent(contracts.StudioEventPagesChanged, map[string]any{"pageId": targetID})
+
+	return contracts.ApiResetPageResponse{
+		OK:           true,
+		PageID:       targetID,
+		Skill:        skill.Name,
+		Gen:          nextGen,
+		AutoSnapshot: autoSnap,
+	}, nil
+}
+
+// DeleteSnapshot deletes a single snapshot belonging to a singleton skill page.
+func (d *Daemon) DeleteSnapshot(ctx context.Context, pageOrSkill, snapshotID, projectDir string) (contracts.ApiDeleteSnapshotResponse, error) {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	_, skill, targetID, err := d.resolvePageTarget(ctx, pageOrSkill, projectDir, false)
+	if err != nil {
+		return contracts.ApiDeleteSnapshotResponse{}, err
+	}
+	removed, err := d.snapshots.Remove(ctx, targetID, snapshotID)
+	if err != nil {
+		return contracts.ApiDeleteSnapshotResponse{}, err
+	}
+	skillName := pageOrSkill
+	if skill != nil {
+		skillName = skill.Name
+	}
+	d.emitStudioEvent(contracts.StudioEventSnapshotsChanged, map[string]any{"pageId": targetID, "skill": skillName})
+	d.emitStudioEvent(contracts.StudioEventPagesChanged, map[string]any{"pageId": targetID})
+
+	return contracts.ApiDeleteSnapshotResponse{
+		OK:         true,
+		PageID:     targetID,
+		SnapshotID: snapshotID,
+		Removed:    removed,
+	}, nil
+}
+
 // PerformView executes view(route) on the page leader and returns a full/diff/unchanged ViewReadResult.
 func (d *Daemon) PerformView(ctx context.Context, req contracts.ApiViewRequest) (contracts.ApiViewResponse, error) {
 	if ctx == nil {
 		ctx = context.Background()
 	}
 
-	slot, skill, err := d.resolveSlotForExistingOrSaved(ctx, req.PageID)
+	slot, skill, err := d.resolveSlotForExistingOrSaved(ctx, req.PageID, req.ProjectDir)
 	if err != nil {
 		return contracts.ApiViewResponse{}, err
 	}
@@ -758,6 +1226,7 @@ func (d *Daemon) PerformView(ctx context.Context, req contracts.ApiViewRequest) 
 		return contracts.ApiViewResponse{}, err
 	}
 	normalizeViewSnapshot(&snapshot)
+	slot.setTitle(snapshot.Title)
 	if snapshot.Route == "" {
 		snapshot.Route = route
 	}
@@ -798,7 +1267,7 @@ func (d *Daemon) PerformAct(ctx context.Context, req contracts.ApiActRequest) (c
 		ctx = context.Background()
 	}
 
-	slot, skill, err := d.resolveSlotForExistingOrSaved(ctx, req.PageID)
+	slot, skill, err := d.resolveSlotForExistingOrSaved(ctx, req.PageID, req.ProjectDir)
 	if err != nil {
 		return contracts.ApiActResponse{}, err
 	}
@@ -940,6 +1409,7 @@ func (d *Daemon) PerformAct(ctx context.Context, req contracts.ApiActRequest) (c
 		return contracts.ApiActResponse{}, err
 	}
 	normalizeViewSnapshot(&updatedView)
+	slot.setTitle(updatedView.Title)
 	if updatedView.Route == "" {
 		updatedView.Route = targetRoute
 	}
@@ -988,17 +1458,27 @@ func (d *Daemon) PerformBatch(ctx context.Context, req contracts.ApiBatchRequest
 	expectedGenByPage := make(map[string]int)
 
 	if req.StartGen != nil && len(req.Steps) > 0 {
-		expectedGenByPage[req.Steps[0].PageID] = *req.StartGen
+		firstTarget := req.Steps[0].PageID
+		if _, _, resolvedID, resolveErr := d.resolvePageTarget(ctx, firstTarget, req.ProjectDir, false); resolveErr == nil && resolvedID != "" {
+			firstTarget = resolvedID
+		}
+		expectedGenByPage[firstTarget] = *req.StartGen
 	}
 
 	ok := true
 
 	for i, step := range req.Steps {
+		targetID := step.PageID
+		if _, _, resolvedID, resolveErr := d.resolvePageTarget(ctx, step.PageID, req.ProjectDir, false); resolveErr == nil && resolvedID != "" {
+			targetID = resolvedID
+		}
+
 		if step.Kind == "view" {
 			res, err := d.PerformView(ctx, contracts.ApiViewRequest{
-				PageID: step.PageID,
-				Route:  step.Route,
-				Full:   step.Full,
+				PageID:     targetID,
+				Route:      step.Route,
+				Full:       step.Full,
+				ProjectDir: req.ProjectDir,
 			})
 			if err != nil {
 				ok = false
@@ -1015,7 +1495,7 @@ func (d *Daemon) PerformBatch(ctx context.Context, req contracts.ApiBatchRequest
 				break
 			}
 			allNotices = append(allNotices, res.Notices...)
-			expectedGenByPage[step.PageID] = res.Result.Gen
+			expectedGenByPage[res.PageID] = res.Result.Gen
 			genVal := res.Result.Gen
 			viewVal := res.Result
 			results = append(results, contracts.ApiBatchStepResult{
@@ -1029,23 +1509,24 @@ func (d *Daemon) PerformBatch(ctx context.Context, req contracts.ApiBatchRequest
 			continue
 		}
 
-		expectedGen, hasExpected := expectedGenByPage[step.PageID]
+		expectedGen, hasExpected := expectedGenByPage[targetID]
 		if !hasExpected {
 			if req.StartGen != nil {
 				expectedGen = *req.StartGen
-			} else if snap, found := d.pages.Get(step.PageID); found {
+			} else if snap, found := d.pages.Get(targetID); found {
 				expectedGen = snap.Gen
-			} else if saved, loadErr := d.saves.Load(ctx, step.PageID); loadErr == nil && saved != nil {
+			} else if saved, loadErr := d.saves.Load(ctx, targetID); loadErr == nil && saved != nil {
 				expectedGen = saved.Gen
 			}
 		}
 
 		res, err := d.PerformAct(ctx, contracts.ApiActRequest{
-			PageID:  step.PageID,
-			Handle:  step.Handle,
-			Payload: step.Payload,
-			Gen:     expectedGen,
-			Route:   step.Route,
+			PageID:     targetID,
+			Handle:     step.Handle,
+			Payload:    step.Payload,
+			Gen:        expectedGen,
+			Route:      step.Route,
+			ProjectDir: req.ProjectDir,
 		})
 		if err != nil {
 			ok = false
@@ -1065,7 +1546,7 @@ func (d *Daemon) PerformBatch(ctx context.Context, req contracts.ApiBatchRequest
 		actCopy := res
 
 		if res.OK {
-			expectedGenByPage[step.PageID] = res.Gen
+			expectedGenByPage[res.PageID] = res.Gen
 			genVal := res.Gen
 			results = append(results, contracts.ApiBatchStepResult{
 				Index:  i,
@@ -1216,35 +1697,47 @@ func (d *Daemon) ListPages(ctx context.Context, includeClosed, drainNotices bool
 	port := d.Port()
 
 	for _, snap := range d.pages.List(includeClosed) {
-		_, hasSave := savedByPage[snap.PageID]
+		savedEnv, hasSave := savedByPage[snap.PageID]
+		title := savedEnv.Title
+		if slot := d.getSlot(snap.PageID); slot != nil {
+			if liveTitle := slot.getTitle(); liveTitle != "" {
+				title = liveTitle
+			}
+		}
+		snapCount, _ := d.snapshots.Count(ctx, snap.PageID)
 		byID[snap.PageID] = contracts.ApiPageSummary{
-			PageID:     snap.PageID,
-			Skill:      snap.Skill,
-			ProjectDir: snap.ProjectDir,
-			Runtime:    snap.Runtime,
-			Gen:        snap.Gen,
-			Route:      snap.Route,
-			URL:        fmt.Sprintf("http://%s.%s.localhost:%d/", snap.Skill, snap.PageID, port),
-			StudioURL:  fmt.Sprintf("http://localhost:%d/pages/%s", port, url.PathEscape(snap.PageID)),
-			UpdatedAt:  snap.UpdatedAt,
-			HasSave:    hasSave,
+			PageID:        snap.PageID,
+			Skill:         snap.Skill,
+			Title:         title,
+			ProjectDir:    snap.ProjectDir,
+			Runtime:       snap.Runtime,
+			Gen:           snap.Gen,
+			Route:         snap.Route,
+			URL:           fmt.Sprintf("http://%s.%s.localhost:%d/", snap.Skill, snap.PageID, port),
+			StudioURL:     fmt.Sprintf("http://localhost:%d/pages/%s", port, url.PathEscape(snap.PageID)),
+			UpdatedAt:     snap.UpdatedAt,
+			HasSave:       hasSave,
+			SnapshotCount: snapCount,
 		}
 	}
 
 	if includeClosed {
 		for _, env := range savedList {
 			if _, exists := byID[env.PageID]; !exists {
+				snapCount, _ := d.snapshots.Count(ctx, env.PageID)
 				byID[env.PageID] = contracts.ApiPageSummary{
-					PageID:     env.PageID,
-					Skill:      env.Skill,
-					ProjectDir: env.ProjectDir,
-					Runtime:    contracts.PageRuntimeClosed,
-					Gen:        env.Gen,
-					Route:      "/",
-					URL:        fmt.Sprintf("http://%s.%s.localhost:%d/", env.Skill, env.PageID, port),
-					StudioURL:  fmt.Sprintf("http://localhost:%d/pages/%s", port, url.PathEscape(env.PageID)),
-					UpdatedAt:  env.SavedAt,
-					HasSave:    true,
+					PageID:        env.PageID,
+					Skill:         env.Skill,
+					Title:         env.Title,
+					ProjectDir:    env.ProjectDir,
+					Runtime:       contracts.PageRuntimeClosed,
+					Gen:           env.Gen,
+					Route:         "/",
+					URL:           fmt.Sprintf("http://%s.%s.localhost:%d/", env.Skill, env.PageID, port),
+					StudioURL:     fmt.Sprintf("http://localhost:%d/pages/%s", port, url.PathEscape(env.PageID)),
+					UpdatedAt:     env.SavedAt,
+					HasSave:       true,
+					SnapshotCount: snapCount,
 				}
 			}
 		}
@@ -1750,6 +2243,18 @@ func applyPatchInMemory(base contracts.StudioSettings, patch contracts.StudioSet
 	if clean.Scale != nil {
 		out.Scale = *clean.Scale
 	}
+	if clean.Guardrails != nil {
+		out.Guardrails = *clean.Guardrails
+	}
+	if clean.WorkspaceIcon != nil {
+		out.WorkspaceIcon = *clean.WorkspaceIcon
+	}
+	if clean.WorkspaceColor != nil {
+		out.WorkspaceColor = *clean.WorkspaceColor
+	}
+	if clean.WorkspaceIconColor != nil {
+		out.WorkspaceIconColor = *clean.WorkspaceIconColor
+	}
 	return out
 }
 
@@ -1761,7 +2266,11 @@ func isSettingsPatchEmpty(p contracts.StudioSettingsPatch) bool {
 		p.Vivid == nil &&
 		p.Side == nil &&
 		p.Motion == nil &&
-		p.Scale == nil
+		p.Scale == nil &&
+		p.Guardrails == nil &&
+		p.WorkspaceIcon == nil &&
+		p.WorkspaceColor == nil &&
+		p.WorkspaceIconColor == nil
 }
 
 // PreviewSettings broadcasts live appearance_push over WS without persisting to disk.
@@ -1806,11 +2315,21 @@ func (d *Daemon) UpdateSettings(ctx context.Context, req SettingsUpdateRequest) 
 		return contracts.DefaultStudioSettings, err
 	}
 
-	pushScope := resolvedDir
 	if layer == contracts.LayerUser {
-		pushScope = ""
+		d.slotsMu.RLock()
+		seenDirs := make(map[string]struct{}, len(d.slots))
+		for _, s := range d.slots {
+			seenDirs[absCleanPath(s.getProjectDir())] = struct{}{}
+		}
+		d.slotsMu.RUnlock()
+		for dir := range seenDirs {
+			if effectiveForDir, dirErr := d.GetSettings(ctx, dir); dirErr == nil {
+				d.pushAppearanceToSlots(effectiveForDir, dir)
+			}
+		}
+	} else {
+		d.pushAppearanceToSlots(next, resolvedDir)
 	}
-	d.pushAppearanceToSlots(next, pushScope)
 	d.emitStudioEvent(contracts.StudioEventSettingsChanged, next)
 	return next, nil
 }
@@ -1862,6 +2381,7 @@ func (d *Daemon) ListProjects(ctx context.Context) (contracts.ApiProjectsRespons
 	summaries := make([]contracts.ApiProjectSummary, 0, len(records))
 	defaultAbs := absCleanPath(d.defaultProjectDir)
 	defaultSlug := ""
+	homeDir, _ := os.UserHomeDir()
 
 	for _, rec := range records {
 		normalized := absCleanPath(rec.Path)
@@ -1892,8 +2412,27 @@ func (d *Daemon) ListProjects(ctx context.Context) (contracts.ApiProjectsRespons
 			defaultSlug = rec.Slug
 		}
 
+		var gitMeta fspicker.GitMetadata
+		if exists {
+			gitMeta = fspicker.InspectGit(normalized)
+		}
+		var wsIcon, wsColor, wsIconColor string
+		if projSettings, err := d.GetSettings(ctx, normalized); err == nil {
+			wsIcon = projSettings.WorkspaceIcon
+			wsColor = projSettings.WorkspaceColor
+			wsIconColor = projSettings.WorkspaceIconColor
+		}
+
 		summaries = append(summaries, contracts.ApiProjectSummary{
 			ProjectRecord: rec,
+			DisplayPath:   fspicker.ShortenHomePath(normalized, homeDir),
+			IsGit:         gitMeta.IsGit,
+			IsWorktree:    gitMeta.IsWorktree,
+			Branch:        gitMeta.Branch,
+			RepoRoot:      gitMeta.RepoRoot,
+			Icon:          wsIcon,
+			IconColor:     wsColor,
+			IconFgColor:   wsIconColor,
 			Exists:        exists,
 			SkillCount:    skillCount,
 			OpenPages:     openPages,
