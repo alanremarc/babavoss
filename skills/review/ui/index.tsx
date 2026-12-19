@@ -1,12 +1,18 @@
-// Phase 2 Review UI built with Baba Voss UI kit (Frame.Split, shadcn, Tailwind v4 tokens)
+// Phase 2 Review UI — minimal Instrument aesthetic: read-first, act-on-demand, hairlines and 2px severity gutters
 
 import "./styles.css"
 import { useState } from "react"
-import { CheckCircle2Icon, GitBranchIcon, PlusIcon, ScaleIcon, ShieldAlertIcon } from "lucide-react"
+import {
+  CheckCircle2Icon,
+  GitBranchIcon,
+  PlusIcon,
+  RefreshCwIcon,
+  ScaleIcon,
+  XIcon,
+} from "lucide-react"
 import {
   Alert,
   AlertDescription,
-  Badge,
   Button,
   cn,
   Frame,
@@ -45,29 +51,34 @@ interface ActiveReviewFact {
   readonly findings: readonly Finding[]
 }
 
-function severityTone(sev: Severity): string {
+function severityGutter(sev: Severity): string {
   if (sev === "blocker") {
-    return "border-destructive/40 bg-destructive/10 text-destructive"
+    return "bg-destructive"
   }
   if (sev === "should") {
-    return "border-warning/40 bg-warning/10 text-warning"
+    return "bg-warning"
   }
 
-  return "border-border bg-muted text-muted-foreground"
+  return "bg-border"
 }
 
 function ReviewApp() {
-  const { view, gen, role, offered, error, act, stealLease } = useSurface("/")
+  const { view, role, offered, error, act, stealLease } = useSurface("/")
+  const [creatingReview, setCreatingReview] = useState(false)
   const [newTitle, setNewTitle] = useState("")
   const [newPerspectives, setNewPerspectives] = useState("security,cleanliness,testing,lean")
   const [filterPerspective, setFilterPerspective] = useState<string>("all")
+  const [signingPerspective, setSigningPerspective] = useState<string | null>(null)
+  const [signNote, setSignNote] = useState("")
+  const [editingAccount, setEditingAccount] = useState(false)
   const [accountDraft, setAccountDraft] = useState("")
+  const [addingFinding, setAddingFinding] = useState(false)
   const [findingPerspective, setFindingPerspective] = useState("security")
   const [findingSeverity, setFindingSeverity] = useState<Severity>("should")
   const [findingWhere, setFindingWhere] = useState("")
   const [findingSummary, setFindingSummary] = useState("")
-  const [signNotes, setSignNotes] = useState<Record<string, string>>({})
-  const [answerDrafts, setAnswerDrafts] = useState<Record<number, string>>({})
+  const [answeringFindingId, setAnsweringFindingId] = useState<number | null>(null)
+  const [answerDraft, setAnswerDraft] = useState("")
 
   const facts = view?.facts ?? {}
   const reviews = (Array.isArray(facts.reviews) ? facts.reviews : []) as ReviewListItem[]
@@ -76,66 +87,93 @@ function ReviewApp() {
   const gitBranch = typeof facts.gitBranch === "string" ? facts.gitBranch : null
   const rule = typeof facts.rule === "string" ? facts.rule : ""
 
+  const selectedPerspective =
+    active && filterPerspective !== "all"
+      ? active.perspectives.find((p) => p.name === filterPerspective) ?? null
+      : null
   const visibleFindings = active
     ? active.findings.filter((f) => filterPerspective === "all" || f.perspective === filterPerspective)
     : []
 
   const sidebar = (
-    <div className="flex flex-col gap-3 p-2">
-      <form
-        className="flex flex-col gap-1.5 rounded-lg border border-border/70 bg-background/70 p-2"
-        onSubmit={(e) => {
-          e.preventDefault()
-          const trimmed = newTitle.trim()
-
-          if (!trimmed) {
-            return
-          }
-          void act("open_review", { title: trimmed, perspectives: newPerspectives }).then((res) => {
-            if (res.result.ok) {
-              setNewTitle("")
-            }
-          })
-        }}
-      >
-        <Input
-          value={newTitle}
-          onChange={(e) => setNewTitle(e.target.value)}
-          placeholder="New change review…"
-          className="h-7 text-meta"
-        />
-        <Input
-          value={newPerspectives}
-          onChange={(e) => setNewPerspectives(e.target.value)}
-          placeholder="security,cleanliness,testing,lean"
-          className="h-7 font-mono text-badge"
-        />
-        <Button size="xs" type="submit" disabled={!offered.has("open_review")}>
-          <PlusIcon className="size-3" aria-hidden />
-          Open review
-        </Button>
-      </form>
-
-      <Sidebar.Section title={`Reviews (${reviews.length})`}>
-        {reviews.length === 0 ? (
-          <p className="px-2 py-2 text-meta text-muted-foreground">No reviews opened yet.</p>
-        ) : (
-          <Sidebar.List>
-            {reviews.map((r) => (
-              <Sidebar.Item
-                key={r.id}
-                label={`#${r.id} ${r.title}`}
-                active={active?.id === r.id}
-                meta={r.standing.complete ? String(r.standing.score) : `${r.standing.signed}/${r.standing.of}`}
-                onClick={() => {
-                  setFilterPerspective("all")
-                  void act("select_review", { id: r.id })
-                }}
-              />
-            ))}
-          </Sidebar.List>
+    <div className="flex flex-col gap-2 p-2">
+      <div className="flex items-center justify-between px-1.5 pt-0.5">
+        <span className="text-badge font-medium text-subtle-foreground tabular-nums">
+          Reviews · {reviews.length}
+        </span>
+        {offered.has("open_review") && (
+          <Button
+            size="icon-xs"
+            variant="ghost"
+            tip={creatingReview ? "Cancel" : "New review"}
+            onClick={() => setCreatingReview((v) => !v)}
+          >
+            {creatingReview ? <XIcon className="size-3" /> : <PlusIcon className="size-3" />}
+          </Button>
         )}
-      </Sidebar.Section>
+      </div>
+
+      {creatingReview && (
+        <form
+          className="flex flex-col gap-1.5 border-b border-border-subtle px-1 pb-2.5"
+          onKeyDown={(e) => {
+            if (e.key === "Escape") {
+              setCreatingReview(false)
+            }
+          }}
+          onSubmit={(e) => {
+            e.preventDefault()
+            const trimmed = newTitle.trim()
+            if (!trimmed) {
+              return
+            }
+            void act("open_review", { title: trimmed, perspectives: newPerspectives }).then((res) => {
+              if (res.result.ok) {
+                setNewTitle("")
+                setCreatingReview(false)
+              }
+            })
+          }}
+        >
+          <Input
+            autoFocus
+            value={newTitle}
+            onChange={(e) => setNewTitle(e.target.value)}
+            placeholder="Review title…"
+            className="h-7 text-meta"
+          />
+          <Input
+            value={newPerspectives}
+            onChange={(e) => setNewPerspectives(e.target.value)}
+            placeholder="security,cleanliness,testing,lean"
+            className="h-7 font-mono text-badge"
+          />
+          <Button size="xs" type="submit" disabled={!offered.has("open_review")}>
+            Open review
+          </Button>
+        </form>
+      )}
+
+      {reviews.length === 0 ? (
+        <p className="px-2 py-2 text-meta text-subtle-foreground">No reviews opened yet.</p>
+      ) : (
+        <Sidebar.List>
+          {reviews.map((r) => (
+            <Sidebar.Item
+              key={r.id}
+              label={`#${r.id} ${r.title}`}
+              active={active?.id === r.id}
+              meta={r.standing.complete ? String(r.standing.score) : `${r.standing.signed}/${r.standing.of}`}
+              onClick={() => {
+                setFilterPerspective("all")
+                setSigningPerspective(null)
+                setAnsweringFindingId(null)
+                void act("select_review", { id: r.id })
+              }}
+            />
+          ))}
+        </Sidebar.List>
+      )}
     </div>
   )
 
@@ -145,347 +183,525 @@ function ReviewApp() {
       sidebarTitle="Reviews"
       sidebar={sidebar}
       headerNav={
-        <div className="flex items-center gap-2">
-          <ScaleIcon className="size-3.5 text-muted-foreground" aria-hidden />
-          <Header.Title>{active ? `#${active.id} ${active.title}` : "Review"}</Header.Title>
-          {active && (
-            <Badge
-              variant={active.standing.complete ? "default" : "outline"}
-              className="font-mono text-badge tabular-nums"
-            >
-              {active.standing.complete ? `Score ${active.standing.score}/100` : active.standing.said}
-            </Badge>
-          )}
+        <div className="flex min-w-0 items-center gap-2">
+          <ScaleIcon className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
+          <Header.Title
+            meta={
+              active
+                ? active.standing.complete
+                  ? `${active.standing.score}/100`
+                  : active.standing.said
+                : undefined
+            }
+          >
+            {active ? `#${active.id} ${active.title}` : "Review"}
+          </Header.Title>
         </div>
       }
       headerTools={
         <div className="flex items-center gap-1.5">
           {gitHead && (
-            <Badge variant="secondary" className="gap-1 font-mono text-badge">
+            <span className="inline-flex items-center gap-1 font-mono text-badge text-subtle-foreground tabular-nums">
               <GitBranchIcon className="size-3" aria-hidden />
-              {gitBranch ?? "HEAD"} · {gitHead}
-            </Badge>
+              <span>{gitBranch ?? "HEAD"} · {gitHead}</span>
+            </span>
           )}
-          <Button size="xs" variant="outline" onClick={() => void act("sync_git")}>
-            Sync git
+          <Button size="icon-xs" variant="ghost" tip="Sync git" onClick={() => void act("sync_git")}>
+            <RefreshCwIcon className="size-3.5" aria-hidden />
           </Button>
           {role === "follower" && (
             <Button size="xs" variant="outline" onClick={stealLease}>
               Take control
             </Button>
           )}
-          <span className="font-mono text-badge text-muted-foreground tabular-nums">gen {gen}</span>
         </div>
       }
     >
-      <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-5">
+      <div className="stable-gutter flex min-h-0 flex-1 flex-col overflow-y-auto bg-background px-6 py-6">
         {error && (
-          <Alert variant="destructive">
-            <AlertDescription>{error}</AlertDescription>
-          </Alert>
+          <div className="mx-auto mb-4 w-full max-w-2xl">
+            <Alert variant="destructive">
+              <AlertDescription>{error}</AlertDescription>
+            </Alert>
+          </div>
         )}
 
         {!active ? (
-          <div className="mx-auto my-auto flex max-w-md flex-col items-center gap-2 text-center">
-            <ScaleIcon className="size-6 text-muted-foreground/70" aria-hidden />
+          <div className="mx-auto my-auto flex max-w-md flex-col items-center gap-3 text-center">
+            <ScaleIcon className="size-6 text-subtle-foreground" aria-hidden />
             <p className="text-body font-medium text-foreground">No review open</p>
             <p className="text-meta text-muted-foreground">{rule}</p>
+            {offered.has("open_review") && (
+              <Button size="xs" variant="outline" onClick={() => setCreatingReview(true)}>
+                <PlusIcon className="size-3" aria-hidden />
+                New review
+              </Button>
+            )}
           </div>
         ) : (
-          <div className="mx-auto flex w-full max-w-4xl flex-col gap-5">
-            {/* Standing + rule summary */}
-            <div className="flex flex-col gap-2 rounded-xl border border-border bg-card p-4">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <span className="text-title font-semibold text-foreground tabular-nums">
-                    {active.standing.complete ? `${active.standing.score} / 100` : "Incomplete"}
+          <div className="mx-auto flex w-full max-w-2xl flex-col gap-7">
+            {/* Verdict & perspective filter strip */}
+            <section aria-label="Standing" className="flex flex-col gap-3 border-b border-border-subtle pb-5">
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <div className="flex items-baseline gap-2.5">
+                  <span className="text-2xl font-semibold tracking-tight text-foreground tabular-nums">
+                    {active.standing.complete ? active.standing.score : "—"}
+                    <span className="ml-0.5 text-body font-normal text-subtle-foreground">/100</span>
                   </span>
                   <span className="text-meta text-muted-foreground">{active.standing.said}</span>
                 </div>
-                <span className="font-mono text-badge text-muted-foreground">
-                  base {active.base} · head {active.head}
+                <span className="font-mono text-badge text-subtle-foreground tabular-nums">
+                  {active.base} → {active.head}
                 </span>
               </div>
-              <p className="text-meta text-muted-foreground">{rule}</p>
-            </div>
 
-            {/* Perspectives grid */}
-            <div className="grid grid-cols-1 gap-2.5 md:grid-cols-2">
-              {active.perspectives.map((p) => (
-                <div
-                  key={p.name}
+              <div className="flex flex-wrap items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setFilterPerspective("all")
+                    setSigningPerspective(null)
+                  }}
                   className={cn(
-                    "flex flex-col gap-2.5 rounded-xl border bg-card p-3.5 transition-colors",
-                    filterPerspective === p.name ? "border-primary ring-1 ring-primary/30" : "border-border",
+                    "inline-flex h-6 cursor-pointer items-center gap-1.5 rounded-full px-2.5 text-badge transition-colors",
+                    filterPerspective === "all"
+                      ? "bg-foreground/[0.09] font-medium text-foreground"
+                      : "text-muted-foreground hover:bg-foreground/[0.05] hover:text-foreground",
                   )}
                 >
-                  <div className="flex items-center justify-between gap-2">
+                  <span>All</span>
+                  <span className="font-mono text-subtle-foreground tabular-nums">{active.findings.length}</span>
+                </button>
+                {active.perspectives.map((p) => {
+                  const selected = filterPerspective === p.name
+
+                  return (
                     <button
+                      key={p.name}
                       type="button"
-                      className="cursor-pointer text-left text-body font-semibold text-foreground hover:underline"
-                      onClick={() => setFilterPerspective(filterPerspective === p.name ? "all" : p.name)}
-                    >
-                      {p.name}
-                    </button>
-                    <div className="flex items-center gap-1.5">
-                      {p.stale && (
-                        <Badge variant="destructive" className="text-badge">
-                          stale
-                        </Badge>
+                      onClick={() => {
+                        setFilterPerspective(selected ? "all" : p.name)
+                        setSigningPerspective(null)
+                      }}
+                      className={cn(
+                        "inline-flex h-6 cursor-pointer items-center gap-1.5 rounded-full px-2.5 text-badge transition-colors",
+                        selected
+                          ? "bg-foreground/[0.09] font-medium text-foreground"
+                          : "text-muted-foreground hover:bg-foreground/[0.05] hover:text-foreground",
                       )}
-                      <Badge variant={p.signed && !p.stale ? "default" : "outline"} className="font-mono text-badge tabular-nums">
-                        {p.score === null ? "unsigned" : `${p.score}`}
-                      </Badge>
+                    >
+                      <span>{p.name}</span>
+                      <span
+                        className={cn(
+                          "font-mono tabular-nums",
+                          p.stale
+                            ? "text-destructive"
+                            : p.signed
+                              ? "text-foreground/80"
+                              : "text-subtle-foreground",
+                        )}
+                      >
+                        {p.stale ? "stale" : p.score === null ? "unsigned" : p.score}
+                      </span>
+                    </button>
+                  )
+                })}
+              </div>
+
+              {selectedPerspective && (
+                <div className="flex flex-col gap-2 border-t border-border-subtle pt-3">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex min-w-0 flex-col gap-0.5">
+                      <div className="flex items-center gap-2">
+                        <span className="text-body font-medium text-foreground">{selectedPerspective.name}</span>
+                        <span className="font-mono text-badge text-subtle-foreground tabular-nums">
+                          {selectedPerspective.sum}
+                        </span>
+                      </div>
+                      <p className="text-meta text-muted-foreground">{selectedPerspective.framing}</p>
                     </div>
+                    <Button
+                      size="xs"
+                      variant="ghost"
+                      onClick={() => {
+                        setSigningPerspective(
+                          signingPerspective === selectedPerspective.name ? null : selectedPerspective.name,
+                        )
+                        setSignNote("")
+                      }}
+                    >
+                      <CheckCircle2Icon className="size-3" aria-hidden />
+                      {selectedPerspective.signed ? "Re-sign" : "Sign"}
+                    </Button>
                   </div>
-                  <p className="text-meta text-muted-foreground">{p.framing}</p>
-                  <div className="font-mono text-badge text-muted-foreground">{p.sum}</div>
-                  {p.signature && (
-                    <div className="rounded-md bg-muted/60 px-2.5 py-1.5 text-meta text-foreground/90">
-                      <span className="font-medium">{p.signature.by}</span> on{" "}
-                      <code className="font-mono text-badge">{p.signature.head}</code>: {p.signature.note}
+
+                  {selectedPerspective.signature && (
+                    <div className="border-l-2 border-border pl-3 text-meta text-foreground/90">
+                      <span className="font-medium">{selectedPerspective.signature.by}</span>{" "}
+                      <span className="font-mono text-badge text-subtle-foreground">
+                        {selectedPerspective.signature.head}
+                      </span>{" "}
+                      — {selectedPerspective.signature.note}
                     </div>
                   )}
-                  <form
-                    className="flex gap-1.5 pt-1"
-                    onSubmit={(e) => {
-                      e.preventDefault()
-                      const note = (signNotes[p.name] ?? "").trim()
 
-                      if (!note) {
-                        return
-                      }
-                      void act("sign", { id: active.id, perspective: p.name, note }).then((res) => {
-                        if (res.result.ok) {
-                          setSignNotes((cur) => ({ ...cur, [p.name]: "" }))
+                  {signingPerspective === selectedPerspective.name && (
+                    <form
+                      className="flex items-center gap-1.5"
+                      onKeyDown={(e) => {
+                        if (e.key === "Escape") {
+                          setSigningPerspective(null)
                         }
-                      })
-                    }}
-                  >
-                    <Input
-                      value={signNotes[p.name] ?? ""}
-                      onChange={(e) => setSignNotes((cur) => ({ ...cur, [p.name]: e.target.value }))}
-                      placeholder={`Sign ${p.name} — what you read…`}
-                      className="h-7 flex-1 text-meta"
-                    />
-                    <Button size="xs" type="submit" variant={p.signed ? "outline" : "default"}>
-                      <CheckCircle2Icon className="size-3" aria-hidden />
-                      Sign
-                    </Button>
-                  </form>
+                      }}
+                      onSubmit={(e) => {
+                        e.preventDefault()
+                        const note = signNote.trim()
+                        if (!note) {
+                          return
+                        }
+                        void act("sign", {
+                          id: active.id,
+                          perspective: selectedPerspective.name,
+                          note,
+                        }).then((res) => {
+                          if (res.result.ok) {
+                            setSignNote("")
+                            setSigningPerspective(null)
+                          }
+                        })
+                      }}
+                    >
+                      <Input
+                        autoFocus
+                        value={signNote}
+                        onChange={(e) => setSignNote(e.target.value)}
+                        placeholder={`Sign ${selectedPerspective.name} — what you verified…`}
+                        className="h-7 flex-1 text-meta"
+                      />
+                      <Button size="xs" type="submit">
+                        Save
+                      </Button>
+                      <Button size="xs" variant="ghost" type="button" onClick={() => setSigningPerspective(null)}>
+                        Cancel
+                      </Button>
+                    </form>
+                  )}
                 </div>
-              ))}
-            </div>
+              )}
+            </section>
 
             {/* Builder Account */}
-            <div className="flex flex-col gap-2 rounded-xl border border-border bg-card p-4">
-              <span className="text-badge font-medium tracking-wide text-muted-foreground uppercase">Builder account</span>
-              {active.account && <p className="text-body whitespace-pre-wrap text-foreground">{active.account}</p>}
-              <form
-                className="flex flex-col gap-2"
-                onSubmit={(e) => {
-                  e.preventDefault()
-                  if (!accountDraft.trim()) {
-                    return
-                  }
-                  void act("account", { id: active.id, text: accountDraft }).then((res) => {
-                    if (res.result.ok) {
-                      setAccountDraft("")
-                    }
-                  })
-                }}
-              >
-                <Textarea
-                  rows={2}
-                  value={accountDraft}
-                  onChange={(e) => setAccountDraft(e.target.value)}
-                  placeholder="Explain what changed, why, and what was verified…"
-                  className="text-meta"
-                />
-                <div className="flex justify-end">
-                  <Button size="xs" type="submit" variant="outline">
-                    Update account
-                  </Button>
-                </div>
-              </form>
-            </div>
-
-            {/* Record a Finding */}
-            <form
-              className="flex flex-col gap-2 rounded-xl border border-border bg-card p-4"
-              onSubmit={(e) => {
-                e.preventDefault()
-                if (!findingWhere.trim() || !findingSummary.trim()) {
-                  return
-                }
-                void act("finding", {
-                  id: active.id,
-                  perspective: findingPerspective,
-                  severity: findingSeverity,
-                  where: findingWhere,
-                  summary: findingSummary,
-                }).then((res) => {
-                  if (res.result.ok) {
-                    setFindingWhere("")
-                    setFindingSummary("")
-                  }
-                })
-              }}
-            >
-              <span className="text-badge font-medium tracking-wide text-muted-foreground uppercase">Record finding</span>
-              <div className="flex flex-wrap gap-2">
-                <Select value={findingPerspective} onValueChange={setFindingPerspective}>
-                  <SelectTrigger className="h-8 w-40 text-meta">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {active.perspectives.map((p) => (
-                      <SelectItem key={p.name} value={p.name}>
-                        {p.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-                <Select value={findingSeverity} onValueChange={(v) => setFindingSeverity(v as Severity)}>
-                  <SelectTrigger className="h-8 w-32 text-meta">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="blocker">blocker (−40)</SelectItem>
-                    <SelectItem value="should">should (−10)</SelectItem>
-                    <SelectItem value="note">note (−2)</SelectItem>
-                  </SelectContent>
-                </Select>
-                <Input
-                  value={findingWhere}
-                  onChange={(e) => setFindingWhere(e.target.value)}
-                  placeholder="file.ts:42"
-                  className="h-8 min-w-44 flex-1 font-mono text-meta"
-                />
-              </div>
-              <div className="flex gap-2">
-                <Input
-                  value={findingSummary}
-                  onChange={(e) => setFindingSummary(e.target.value)}
-                  placeholder="Concrete evidence-backed finding…"
-                  className="h-8 flex-1 text-meta"
-                />
-                <Button size="sm" type="submit">
-                  <ShieldAlertIcon className="size-3.5" aria-hidden />
-                  Add
+            <section aria-label="Builder account" className="flex flex-col gap-2 border-b border-border-subtle pb-5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-meta font-semibold text-muted-foreground">Account</span>
+                <Button
+                  size="xs"
+                  variant="ghost"
+                  onClick={() => {
+                    setEditingAccount((v) => !v)
+                    setAccountDraft(active.account)
+                  }}
+                >
+                  {editingAccount ? "Cancel" : active.account ? "Edit" : "Add"}
                 </Button>
               </div>
-            </form>
+              {editingAccount ? (
+                <form
+                  className="flex flex-col gap-2"
+                  onSubmit={(e) => {
+                    e.preventDefault()
+                    if (!accountDraft.trim()) {
+                      return
+                    }
+                    void act("account", { id: active.id, text: accountDraft }).then((res) => {
+                      if (res.result.ok) {
+                        setEditingAccount(false)
+                      }
+                    })
+                  }}
+                >
+                  <Textarea
+                    autoFocus
+                    rows={3}
+                    value={accountDraft}
+                    onChange={(e) => setAccountDraft(e.target.value)}
+                    placeholder="Explain what changed, why, and what was verified…"
+                    className="text-meta"
+                  />
+                  <div className="flex justify-end gap-1.5">
+                    <Button size="xs" variant="ghost" type="button" onClick={() => setEditingAccount(false)}>
+                      Cancel
+                    </Button>
+                    <Button size="xs" type="submit">
+                      Save
+                    </Button>
+                  </div>
+                </form>
+              ) : active.account ? (
+                <p className="text-body leading-relaxed whitespace-pre-wrap text-foreground/95">{active.account}</p>
+              ) : (
+                <p className="text-meta text-subtle-foreground">No builder account recorded yet.</p>
+              )}
+            </section>
 
-            {/* Findings List */}
-            <div className="flex flex-col gap-2">
-              <div className="flex items-center justify-between">
-                <span className="text-badge font-medium tracking-wide text-muted-foreground uppercase">
-                  Findings ({visibleFindings.length})
-                  {filterPerspective !== "all" ? ` · ${filterPerspective}` : ""}
-                </span>
-                {filterPerspective !== "all" && (
-                  <Button size="xs" variant="ghost" onClick={() => setFilterPerspective("all")}>
-                    Show all
-                  </Button>
-                )}
+            {/* Findings */}
+            <section aria-label="Findings" className="flex flex-col gap-2">
+              <div className="flex items-center justify-between gap-2 pb-1">
+                <div className="flex items-baseline gap-2">
+                  <span className="text-meta font-semibold text-muted-foreground">Findings</span>
+                  <span className="font-mono text-meta text-subtle-foreground tabular-nums">
+                    {visibleFindings.length}
+                  </span>
+                </div>
+                <Button
+                  size="xs"
+                  variant="ghost"
+                  onClick={() => {
+                    setAddingFinding((v) => !v)
+                    if (filterPerspective !== "all") {
+                      setFindingPerspective(filterPerspective)
+                    }
+                  }}
+                >
+                  {addingFinding ? (
+                    <>
+                      <XIcon className="size-3" aria-hidden />
+                      <span>Cancel</span>
+                    </>
+                  ) : (
+                    <>
+                      <PlusIcon className="size-3" aria-hidden />
+                      <span>Finding</span>
+                    </>
+                  )}
+                </Button>
               </div>
 
+              {addingFinding && (
+                <form
+                  className="mb-2 flex flex-col gap-2 border-b border-border-subtle pb-4"
+                  onSubmit={(e) => {
+                    e.preventDefault()
+                    if (!findingWhere.trim() || !findingSummary.trim()) {
+                      return
+                    }
+                    void act("finding", {
+                      id: active.id,
+                      perspective: findingPerspective,
+                      severity: findingSeverity,
+                      where: findingWhere,
+                      summary: findingSummary,
+                    }).then((res) => {
+                      if (res.result.ok) {
+                        setFindingWhere("")
+                        setFindingSummary("")
+                        setAddingFinding(false)
+                      }
+                    })
+                  }}
+                >
+                  <div className="flex flex-wrap gap-1.5">
+                    <Select value={findingPerspective} onValueChange={setFindingPerspective}>
+                      <SelectTrigger className="h-7 w-36 text-meta">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {active.perspectives.map((p) => (
+                          <SelectItem key={p.name} value={p.name}>
+                            {p.name}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <Select value={findingSeverity} onValueChange={(v) => setFindingSeverity(v as Severity)}>
+                      <SelectTrigger className="h-7 w-32 text-meta">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="blocker">blocker (−40)</SelectItem>
+                        <SelectItem value="should">should (−10)</SelectItem>
+                        <SelectItem value="note">note (−2)</SelectItem>
+                      </SelectContent>
+                    </Select>
+                    <Input
+                      value={findingWhere}
+                      onChange={(e) => setFindingWhere(e.target.value)}
+                      placeholder="file.ts:42"
+                      className="h-7 min-w-40 flex-1 font-mono text-meta"
+                    />
+                  </div>
+                  <div className="flex gap-1.5">
+                    <Input
+                      autoFocus
+                      value={findingSummary}
+                      onChange={(e) => setFindingSummary(e.target.value)}
+                      placeholder="Concrete evidence-backed finding…"
+                      className="h-7 flex-1 text-meta"
+                    />
+                    <Button size="xs" type="submit">
+                      Add
+                    </Button>
+                  </div>
+                </form>
+              )}
+
               {visibleFindings.length === 0 ? (
-                <p className="rounded-xl border border-dashed border-border p-4 text-center text-meta text-muted-foreground">
-                  No findings recorded yet.
-                </p>
+                <p className="py-4 text-meta text-subtle-foreground">No findings recorded yet.</p>
               ) : (
-                visibleFindings.map((f) => (
-                  <div key={f.id} className="flex flex-col gap-2 rounded-xl border border-border bg-card p-3.5">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="flex items-center gap-2">
-                        <span className="font-mono text-badge text-muted-foreground">#{f.id}</span>
-                        <Badge variant="outline" className={cn("text-badge", severityTone(f.severity))}>
-                          {f.severity}
-                        </Badge>
-                        <Badge variant="secondary" className="text-badge">
-                          {f.perspective}
-                        </Badge>
-                        <code className="font-mono text-badge text-muted-foreground">{f.where}</code>
-                      </div>
-                      <div className="flex items-center gap-1.5">
-                        <Badge variant={f.state === "closed" ? "default" : "outline"} className="text-badge">
-                          {f.state}
-                        </Badge>
-                        {f.state !== "closed" ? (
-                          <Button
-                            size="xs"
-                            variant="outline"
-                            onClick={() => void act("resolve", { id: active.id, finding: f.id, state: "closed" })}
+                <div className="flex flex-col">
+                  {visibleFindings.map((f) => {
+                    const isAnswering = answeringFindingId === f.id
+
+                    return (
+                      <div
+                        key={f.id}
+                        className="relative flex flex-col gap-1.5 border-b border-border-subtle py-3 pl-3.5"
+                      >
+                        <span
+                          aria-hidden
+                          className={cn(
+                            "absolute top-3 bottom-3 left-0 w-0.5 rounded-full",
+                            severityGutter(f.severity),
+                          )}
+                        />
+                        <div className="flex min-h-5 flex-wrap items-center justify-between gap-2">
+                          <div className="flex min-w-0 items-center gap-2 font-mono text-badge text-subtle-foreground">
+                            <span className="tabular-nums">#{f.id}</span>
+                            <span className="text-muted-foreground">{f.perspective}</span>
+                            <span className="truncate">{f.where}</span>
+                            {f.state !== "open" && (
+                              <span
+                                className={cn(
+                                  "font-sans",
+                                  f.state === "closed" ? "text-subtle-foreground" : "text-primary",
+                                )}
+                              >
+                                {f.state}
+                              </span>
+                            )}
+                          </div>
+                          <div className="flex shrink-0 items-center gap-1">
+                            {f.state !== "closed" && (
+                              <Button
+                                size="xs"
+                                variant="ghost"
+                                onClick={() => {
+                                  setAnsweringFindingId(isAnswering ? null : f.id)
+                                  setAnswerDraft("")
+                                }}
+                              >
+                                {isAnswering ? "Cancel" : "Answer"}
+                              </Button>
+                            )}
+                            {f.state !== "closed" ? (
+                              <Button
+                                size="xs"
+                                variant="ghost"
+                                onClick={() =>
+                                  void act("resolve", { id: active.id, finding: f.id, state: "closed" })
+                                }
+                              >
+                                Close
+                              </Button>
+                            ) : (
+                              <Button
+                                size="xs"
+                                variant="ghost"
+                                onClick={() =>
+                                  void act("resolve", { id: active.id, finding: f.id, state: "open" })
+                                }
+                              >
+                                Reopen
+                              </Button>
+                            )}
+                          </div>
+                        </div>
+
+                        <p
+                          className={cn(
+                            "text-body leading-snug",
+                            f.state === "closed" ? "text-muted-foreground" : "text-foreground",
+                          )}
+                        >
+                          {f.summary}
+                        </p>
+
+                        {f.answer && (
+                          <p className="border-l-2 border-border-subtle pl-2.5 text-meta text-muted-foreground">
+                            <span className="font-medium text-foreground/85">{f.answer.by}:</span>{" "}
+                            {f.answer.text}
+                          </p>
+                        )}
+
+                        {isAnswering && (
+                          <form
+                            className="flex flex-wrap items-center gap-1.5 pt-1"
+                            onKeyDown={(e) => {
+                              if (e.key === "Escape") {
+                                setAnsweringFindingId(null)
+                              }
+                            }}
+                            onSubmit={(e) => {
+                              e.preventDefault()
+                              const text = answerDraft.trim()
+                              if (!text) {
+                                return
+                              }
+                              void act("answer", {
+                                id: active.id,
+                                finding: f.id,
+                                state: "fixed",
+                                text,
+                              }).then((r) => {
+                                if (r.result.ok) {
+                                  setAnswerDraft("")
+                                  setAnsweringFindingId(null)
+                                }
+                              })
+                            }}
                           >
-                            Close
-                          </Button>
-                        ) : (
-                          <Button
-                            size="xs"
-                            variant="ghost"
-                            onClick={() => void act("resolve", { id: active.id, finding: f.id, state: "open" })}
-                          >
-                            Reopen
-                          </Button>
+                            <Input
+                              autoFocus
+                              value={answerDraft}
+                              onChange={(e) => setAnswerDraft(e.target.value)}
+                              placeholder="Builder answer…"
+                              className="h-7 min-w-44 flex-1 text-meta"
+                            />
+                            <Button size="xs" type="submit">
+                              Mark fixed
+                            </Button>
+                            <Button
+                              size="xs"
+                              variant="ghost"
+                              type="button"
+                              onClick={() => {
+                                const text = answerDraft.trim()
+                                if (!text) {
+                                  return
+                                }
+                                void act("answer", {
+                                  id: active.id,
+                                  finding: f.id,
+                                  state: "disputed",
+                                  text,
+                                }).then((r) => {
+                                  if (r.result.ok) {
+                                    setAnswerDraft("")
+                                    setAnsweringFindingId(null)
+                                  }
+                                })
+                              }}
+                            >
+                              Dispute
+                            </Button>
+                          </form>
                         )}
                       </div>
-                    </div>
-                    <p className="text-body text-foreground">{f.summary}</p>
-                    {f.answer && (
-                      <div className="rounded-md bg-muted/60 px-2.5 py-1.5 text-meta text-foreground/90">
-                        <span className="font-medium">{f.answer.by}:</span> {f.answer.text}
-                      </div>
-                    )}
-                    {f.state !== "closed" && (
-                      <div className="flex gap-1.5 pt-1">
-                        <Input
-                          value={answerDrafts[f.id] ?? ""}
-                          onChange={(e) => setAnswerDrafts((cur) => ({ ...cur, [f.id]: e.target.value }))}
-                          placeholder="Builder answer…"
-                          className="h-7 flex-1 text-meta"
-                        />
-                        <Button
-                          size="xs"
-                          variant="outline"
-                          onClick={() => {
-                            const text = (answerDrafts[f.id] ?? "").trim()
-
-                            if (text) {
-                              void act("answer", { id: active.id, finding: f.id, state: "fixed", text }).then((r) => {
-                                if (r.result.ok) {
-                                  setAnswerDrafts((cur) => ({ ...cur, [f.id]: "" }))
-                                }
-                              })
-                            }
-                          }}
-                        >
-                          Mark fixed
-                        </Button>
-                        <Button
-                          size="xs"
-                          variant="ghost"
-                          onClick={() => {
-                            const text = (answerDrafts[f.id] ?? "").trim()
-
-                            if (text) {
-                              void act("answer", { id: active.id, finding: f.id, state: "disputed", text }).then((r) => {
-                                if (r.result.ok) {
-                                  setAnswerDrafts((cur) => ({ ...cur, [f.id]: "" }))
-                                }
-                              })
-                            }
-                          }}
-                        >
-                          Dispute
-                        </Button>
-                      </div>
-                    )}
-                  </div>
-                ))
+                    )
+                  })}
+                </div>
               )}
-            </div>
+            </section>
           </div>
         )}
       </div>

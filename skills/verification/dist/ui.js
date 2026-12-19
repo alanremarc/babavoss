@@ -8,7 +8,7 @@ import {
   require_jsx_runtime,
   require_jsx_dev_runtime
 } from "./chunk-index-5gtcqgy5.js";
-__chunks(import.meta.url,["qmv8ydgb","6v0qv2fx","5gtcqgy5"],[["./ui.js",2],["./chunk-markdown-render-6v0qv2fx.js",2],["./chunk-index-5gtcqgy5.js"]],0);
+__chunks(import.meta.url,["3h37e8xs","6v0qv2fx","5gtcqgy5"],[["./ui.js",2],["./chunk-markdown-render-6v0qv2fx.js",2],["./chunk-index-5gtcqgy5.js"]],0);
 
 // node_modules/scheduler/cjs/scheduler.development.js
 var require_scheduler_development = __commonJS(function(exports) {
@@ -17655,7 +17655,7 @@ var require_client = __commonJS(function(exports, module) {
   }
 });
 // skills/verification/ui/index.tsx
-var import_react16 = __toESM(require_react(), 1);
+var import_react17 = __toESM(require_react(), 1);
 // node_modules/lucide-react/dist/esm/createLucideIcon.mjs
 var import_react3 = __toESM(require_react(), 1);
 
@@ -18045,22 +18045,17 @@ var __iconData13 = {
 };
 __iconData13.node;
 var PanelRight = createLucideIcon(__iconData13);
-// node_modules/lucide-react/dist/esm/icons/play.mjs
+// node_modules/lucide-react/dist/esm/icons/plus.mjs
 var __iconData14 = {
-  name: "play",
+  name: "plus",
   size: 24,
   node: [
-    [
-      "path",
-      {
-        d: "M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z",
-        key: "10ikf1"
-      }
-    ]
+    ["path", { d: "M5 12h14", key: "1ays0h" }],
+    ["path", { d: "M12 5v14", key: "s699le" }]
   ]
 };
 __iconData14.node;
-var Play = createLucideIcon(__iconData14);
+var Plus = createLucideIcon(__iconData14);
 // node_modules/lucide-react/dist/esm/icons/refresh-cw.mjs
 var __iconData15 = {
   name: "refresh-cw",
@@ -28397,7 +28392,7 @@ var import_react11 = __toESM(require_react(), 1);
 
 // sdk/ui/components/dropdown-menu.tsx
 var jsx_dev_runtime5 = __toESM(require_jsx_dev_runtime(), 1);
-var content = "z-50 min-w-32 origin-(--radix-dropdown-menu-content-transform-origin) overflow-x-hidden overflow-y-auto rounded-lg bg-popover p-1 text-body text-popover-foreground shadow-md ring-1 ring-foreground/10 duration-100 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-[state=closed]:overflow-hidden data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95";
+var content = "z-50 min-w-32 origin-(--radix-dropdown-menu-content-transform-origin) overflow-x-hidden overflow-y-auto rounded-lg border border-border bg-popover p-1 text-body text-popover-foreground shadow-popover duration-100 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-[state=closed]:overflow-hidden data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95";
 function DropdownMenu2({ ...props }) {
   return /* @__PURE__ */ jsx_dev_runtime5.jsxDEV(DropdownMenu, {
     "data-slot": "dropdown-menu",
@@ -29765,7 +29760,7 @@ function Input({ className, type, ...props }) {
   return /* @__PURE__ */ jsx_dev_runtime11.jsxDEV("input", {
     type,
     "data-slot": "input",
-    className: cn("h-7 w-full min-w-0 rounded-md border border-input bg-input/20 px-2 py-0.5 text-large transition-colors outline-none file:inline-flex file:h-6 file:border-0 file:bg-transparent file:text-body/relaxed file:font-medium file:text-foreground placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30 disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-2 aria-invalid:ring-destructive/20 md:text-body/relaxed dark:bg-input/30 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40", className),
+    className: cn("h-7 w-full min-w-0 rounded-md border border-input bg-card px-2 py-0.5 text-large text-foreground transition-colors outline-none file:inline-flex file:h-6 file:border-0 file:bg-transparent file:text-body/relaxed file:font-medium file:text-foreground placeholder:text-subtle-foreground hover:border-foreground/35 focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30 disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-2 aria-invalid:ring-destructive/20 md:text-body/relaxed dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40", className),
     ...props
   }, undefined, false, undefined, this);
 }
@@ -29812,7 +29807,6 @@ var ToggleGroupContext = React36.createContext({
   orientation: "horizontal"
 });
 // sdk/ui/components/badge.tsx
-var jsx_dev_runtime13 = __toESM(require_jsx_dev_runtime(), 1);
 var badgeVariants = cva("group/badge inline-flex h-4 w-fit shrink-0 items-center justify-center gap-1 overflow-hidden rounded-full border border-transparent px-1.5 text-badge font-medium whitespace-nowrap transition-all focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 has-data-[icon=inline-end]:pr-1 has-data-[icon=inline-start]:pl-1 aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 [&>svg]:pointer-events-none [&>svg]:size-2.5!", {
   variants: {
     variant: {
@@ -29826,199 +29820,241 @@ var badgeVariants = cva("group/badge inline-flex h-4 w-fit shrink-0 items-center
   },
   defaultVariants: { variant: "default" }
 });
-function Badge({ className, variant = "default", asChild = false, ...props }) {
-  const Comp = asChild ? Slot : "span";
-  return /* @__PURE__ */ jsx_dev_runtime13.jsxDEV(Comp, {
-    "data-slot": "badge",
-    "data-variant": variant,
-    className: cn(badgeVariants({ variant }), className),
-    ...props
-  }, undefined, false, undefined, this);
-}
+// sdk/ui/components/scrub-input.tsx
+var import_react16 = __toESM(require_react(), 1);
 // sdk/ui/theme.ts
-var CHARTS = { "chart-1": { l: 0.87, v: 0.5 }, "chart-2": { l: 0.556, v: 0.8 }, "chart-3": { l: 0.439, v: 0.8 }, "chart-4": { l: 0.371, v: 0.7 }, "chart-5": { l: 0.269, v: 0.6 } };
+var CHARTS = {
+  "chart-1": { l: 0.84, v: 0.55 },
+  "chart-2": { l: 0.62, v: 0.85 },
+  "chart-3": { l: 0.5, v: 0.85 },
+  "chart-4": { l: 0.41, v: 0.75 },
+  "chart-5": { l: 0.31, v: 0.65 }
+};
+var CATEGORICAL_LIGHT = {
+  "cat-1": { l: 0.54, chroma: 0.15, hue: 255 },
+  "cat-2": { l: 0.54, chroma: 0.135, hue: 155 },
+  "cat-3": { l: 0.58, chroma: 0.145, hue: 55 },
+  "cat-4": { l: 0.54, chroma: 0.16, hue: 305 },
+  "cat-5": { l: 0.55, chroma: 0.155, hue: 15 },
+  "cat-6": { l: 0.53, chroma: 0.12, hue: 198 }
+};
+var CATEGORICAL_DARK = {
+  "cat-1": { l: 0.72, chroma: 0.14, hue: 255 },
+  "cat-2": { l: 0.74, chroma: 0.135, hue: 155 },
+  "cat-3": { l: 0.78, chroma: 0.135, hue: 68 },
+  "cat-4": { l: 0.73, chroma: 0.145, hue: 305 },
+  "cat-5": { l: 0.72, chroma: 0.145, hue: 20 },
+  "cat-6": { l: 0.74, chroma: 0.115, hue: 198 }
+};
 var STEPS = {
   light: {
-    background: { l: 1, c: 0.5 },
-    foreground: { l: 0.145, c: 1 },
-    card: { l: 1, c: 0.4 },
-    "card-foreground": { l: 0.145, c: 1 },
-    popover: { l: 1, c: 0.4 },
-    "popover-foreground": { l: 0.145, c: 1 },
-    primary: { l: 0.205, to: 0.557, dip: 0.08, c: 1, v: 1 },
-    "primary-foreground": { l: 0.985, c: 0.6 },
-    secondary: { l: 0.97, c: 1 },
-    "secondary-foreground": { l: 0.205, c: 1 },
-    muted: { l: 0.97, c: 1.3 },
-    "muted-foreground": { l: 0.54, to: 0.498, c: 1.2 },
-    accent: { l: 0.97, to: 0.94, c: 1.3, v: 0.24 },
-    "accent-foreground": { l: 0.205, c: 1 },
-    destructive: { l: 0.577, chroma: 0.245, hue: 27.325 },
-    success: { l: 0.53, chroma: 0.14, hue: 150 },
-    warning: { l: 0.56, chroma: 0.14, hue: 65 },
-    info: { l: 0.55, chroma: 0.16, hue: 255 },
-    border: { l: 0.922, c: 1.4 },
-    input: { l: 0.922, c: 1.6 },
-    ring: { l: 0.708, c: 0.5, v: 0.8 },
-    sidebar: { l: 0.985, c: 1 },
+    stage: { l: 0.938, chroma: 0, hue: 0 },
+    well: { l: 0.946, c: 0.8 },
+    sidebar: { l: 0.964, c: 0.7 },
+    background: { l: 0.982, c: 0.45 },
+    foreground: { l: 0.165, c: 0.8 },
+    card: { l: 1, c: 0.25 },
+    "card-foreground": { l: 0.165, c: 0.8 },
+    popover: { l: 1, c: 0.2 },
+    "popover-foreground": { l: 0.165, c: 0.8 },
+    primary: { l: 0.21, to: 0.5, dip: 0.06, c: 0.8, v: 1 },
+    "primary-foreground": { l: 0.985, c: 0.4 },
+    secondary: { l: 0.165, c: 0.8, alpha: 0.05 },
+    "secondary-foreground": { l: 0.2, c: 0.8 },
+    muted: { l: 0.165, c: 0.8, alpha: 0.045 },
+    "muted-foreground": { l: 0.44, to: 0.43, c: 1 },
+    "subtle-foreground": { l: 0.555, c: 0.9 },
+    accent: { l: 0.165, to: 0.42, c: 0.8, v: 0.35, alpha: 0.075 },
+    "accent-foreground": { l: 0.18, c: 0.8 },
+    selection: { l: 0.53, chroma: 0.165, hue: 255 },
+    "selection-foreground": { l: 0.985, chroma: 0.005, hue: 255 },
+    destructive: { l: 0.55, chroma: 0.21, hue: 26 },
+    success: { l: 0.51, chroma: 0.14, hue: 152 },
+    warning: { l: 0.55, chroma: 0.14, hue: 66 },
+    info: { l: 0.53, chroma: 0.155, hue: 255 },
+    "border-subtle": { l: 0.165, c: 0.8, alpha: 0.065 },
+    border: { l: 0.165, c: 0.8, alpha: 0.115 },
+    input: { l: 0.165, c: 0.8, alpha: 0.22 },
+    ring: { l: 0.56, c: 0.5, v: 0.85 },
     ...CHARTS,
-    "thread-user": { l: 0.55, chroma: 0.16, hue: 255 },
-    "thread-context": { l: 0.56, chroma: 0.12, hue: 65 }
+    ...CATEGORICAL_LIGHT,
+    "thread-user": { l: 0.53, chroma: 0.155, hue: 255 },
+    "thread-context": { l: 0.55, chroma: 0.12, hue: 65 }
   },
   dark: {
-    background: { l: 0.145, c: 0.8 },
-    foreground: { l: 0.985, c: 0.5 },
-    card: { l: 0.205, c: 1 },
-    "card-foreground": { l: 0.985, c: 0.5 },
-    popover: { l: 0.205, c: 1.2 },
-    "popover-foreground": { l: 0.985, c: 0.5 },
-    primary: { l: 0.922, to: 0.672, c: 1, v: 1 },
-    "primary-foreground": { l: 0.205, c: 1.6 },
-    secondary: { l: 0.269, c: 1.2 },
-    "secondary-foreground": { l: 0.985, c: 0.5 },
-    muted: { l: 0.269, c: 2 },
-    "muted-foreground": { l: 0.708, c: 1.6 },
-    accent: { l: 0.269, to: 0.31, c: 2, v: 0.24 },
-    "accent-foreground": { l: 0.985, c: 0.5 },
-    destructive: { l: 0.704, chroma: 0.191, hue: 22.216 },
-    success: { l: 0.74, chroma: 0.15, hue: 150 },
-    warning: { l: 0.8, chroma: 0.14, hue: 75 },
-    info: { l: 0.72, chroma: 0.13, hue: 255 },
-    border: { l: 1, c: 1.4, alpha: 0.1 },
-    input: { l: 1, c: 1.6, alpha: 0.15 },
-    ring: { l: 0.556, c: 0.5, v: 0.8 },
-    sidebar: { l: 0.205, c: 1 },
+    stage: { l: 0.115, chroma: 0, hue: 0 },
+    well: { l: 0.122, c: 0.7 },
+    sidebar: { l: 0.138, c: 0.75 },
+    background: { l: 0.158, c: 0.85 },
+    foreground: { l: 0.935, c: 0.45 },
+    card: { l: 0.198, c: 0.95 },
+    "card-foreground": { l: 0.935, c: 0.45 },
+    popover: { l: 0.228, c: 1.05 },
+    "popover-foreground": { l: 0.935, c: 0.45 },
+    primary: { l: 0.92, to: 0.78, c: 0.8, v: 1 },
+    "primary-foreground": { l: 0.145, c: 1 },
+    secondary: { l: 1, c: 0.8, alpha: 0.075 },
+    "secondary-foreground": { l: 0.935, c: 0.45 },
+    muted: { l: 1, c: 0.8, alpha: 0.055 },
+    "muted-foreground": { l: 0.77, c: 1.1 },
+    "subtle-foreground": { l: 0.685, c: 1 },
+    accent: { l: 1, to: 0.74, c: 0.8, v: 0.35, alpha: 0.105 },
+    "accent-foreground": { l: 0.95, c: 0.45 },
+    selection: { l: 0.66, chroma: 0.155, hue: 255 },
+    "selection-foreground": { l: 0.985, chroma: 0.005, hue: 255 },
+    destructive: { l: 0.7, chroma: 0.185, hue: 23 },
+    success: { l: 0.74, chroma: 0.145, hue: 152 },
+    warning: { l: 0.79, chroma: 0.14, hue: 75 },
+    info: { l: 0.73, chroma: 0.135, hue: 255 },
+    "border-subtle": { l: 1, c: 0.8, alpha: 0.06 },
+    border: { l: 1, c: 0.8, alpha: 0.11 },
+    input: { l: 1, c: 0.8, alpha: 0.21 },
+    ring: { l: 0.62, c: 0.5, v: 0.85 },
     ...CHARTS,
-    "thread-user": { l: 0.72, chroma: 0.13, hue: 255 },
+    ...CATEGORICAL_DARK,
+    "thread-user": { l: 0.73, chroma: 0.135, hue: 255 },
     "thread-context": { l: 0.78, chroma: 0.12, hue: 75 }
-  }
-};
-var paper = { l: 0.9816, chroma: 0.0026, hue: 106.4479 };
-var ink = { l: 0.2964, chroma: 0.0036, hue: 106.6142 };
-var terracotta = { l: 0.667, chroma: 0.1081, hue: 42.0301 };
-var ABSOLUTELY = {
-  light: {
-    background: paper,
-    foreground: ink,
-    card: paper,
-    "card-foreground": ink,
-    popover: paper,
-    "popover-foreground": ink,
-    sidebar: { l: 0.9666, chroma: 0.0026, hue: 106.4488 },
-    primary: { l: 0.5187, chroma: 0.1082, hue: 38.8055 },
-    ring: terracotta
-  },
-  dark: {
-    background: ink,
-    foreground: paper,
-    card: ink,
-    "card-foreground": paper,
-    popover: ink,
-    "popover-foreground": paper,
-    sidebar: { l: 0.3361, chroma: 0.0034, hue: 106.5833 },
-    accent: { l: 0.365, chroma: 0.028, hue: 42.0301 },
-    "muted-foreground": { l: 0.7574, chroma: 0.0118, hue: 89.7481 },
-    primary: { ...terracotta, l: 0.731 },
-    ring: terracotta
   }
 };
 if (false)
   ;
 // skills/verification/ui/index.tsx
-var jsx_dev_runtime14 = __toESM(require_jsx_dev_runtime(), 1);
-function outcomeStyle(outcome) {
+var jsx_dev_runtime13 = __toESM(require_jsx_dev_runtime(), 1);
+function outcomeGutter(outcome) {
   if (outcome === "pass") {
-    return "border-success/40 bg-success/10 text-success";
+    return "bg-success";
   }
   if (outcome === "fail") {
-    return "border-destructive/40 bg-destructive/10 text-destructive";
+    return "bg-destructive";
   }
   if (outcome === "skip") {
-    return "border-warning/40 bg-warning/10 text-warning";
+    return "bg-warning";
   }
-  return "border-border bg-muted text-muted-foreground";
+  return "bg-border-subtle";
+}
+function outcomeTextTone(outcome) {
+  if (outcome === "pass") {
+    return "text-success";
+  }
+  if (outcome === "fail") {
+    return "text-destructive";
+  }
+  if (outcome === "skip") {
+    return "text-warning";
+  }
+  return "text-subtle-foreground";
 }
 function VerificationApp() {
-  const { view, gen, role, offered, error, act, stealLease } = useSurface("/");
-  const [runLabel, setRunLabel] = import_react16.useState("");
-  const [stepNotes, setStepNotes] = import_react16.useState({});
-  const [accountDraft, setAccountDraft] = import_react16.useState("");
+  const { view, role, offered, error, act, stealLease } = useSurface("/");
+  const [creatingRun, setCreatingRun] = import_react17.useState(false);
+  const [runLabel, setRunLabel] = import_react17.useState("");
+  const [selectedStepKey, setSelectedStepKey] = import_react17.useState(null);
+  const [stepNote, setStepNote] = import_react17.useState("");
+  const [editingAccount, setEditingAccount] = import_react17.useState(false);
+  const [accountDraft, setAccountDraft] = import_react17.useState("");
   const facts = view?.facts ?? {};
   const cases = Array.isArray(facts.cases) ? facts.cases : [];
   const broken = Array.isArray(facts.broken) ? facts.broken : [];
   const runs = Array.isArray(facts.runs) ? facts.runs : [];
   const active = facts.active ?? null;
   const gitHead = typeof facts.gitHead === "string" ? facts.gitHead : null;
-  const sidebar = /* @__PURE__ */ jsx_dev_runtime14.jsxDEV("div", {
+  const sidebar = /* @__PURE__ */ jsx_dev_runtime13.jsxDEV("div", {
     className: "flex flex-col gap-3 p-2",
     children: [
-      /* @__PURE__ */ jsx_dev_runtime14.jsxDEV("form", {
-        className: "flex flex-col gap-1.5 rounded-lg border border-border/70 bg-background/70 p-2",
-        onSubmit: (e) => {
-          e.preventDefault();
-          const label = runLabel.trim();
-          if (!label) {
-            return;
-          }
-          act("run", { cases: "all", label }).then((res) => {
-            if (res.result.ok) {
-              setRunLabel("");
-            }
-          });
-        },
+      /* @__PURE__ */ jsx_dev_runtime13.jsxDEV("div", {
+        className: "flex flex-col gap-1.5",
         children: [
-          /* @__PURE__ */ jsx_dev_runtime14.jsxDEV(Input, {
-            value: runLabel,
-            onChange: (e) => setRunLabel(e.target.value),
-            placeholder: "New live run label…",
-            className: "h-7 text-meta"
-          }, undefined, false, undefined, this),
-          /* @__PURE__ */ jsx_dev_runtime14.jsxDEV(Button, {
-            size: "xs",
-            type: "submit",
-            disabled: !offered.has("run"),
+          /* @__PURE__ */ jsx_dev_runtime13.jsxDEV("div", {
+            className: "flex items-center justify-between px-1.5 pt-0.5",
             children: [
-              /* @__PURE__ */ jsx_dev_runtime14.jsxDEV(Play, {
-                className: "size-3",
-                "aria-hidden": true
-              }, undefined, false, undefined, this),
-              "Start run (",
-              cases.length,
-              " cases)"
+              /* @__PURE__ */ jsx_dev_runtime13.jsxDEV("span", {
+                className: "text-badge font-medium text-subtle-foreground tabular-nums",
+                children: [
+                  "Runs · ",
+                  runs.length
+                ]
+              }, undefined, true, undefined, this),
+              offered.has("run") && /* @__PURE__ */ jsx_dev_runtime13.jsxDEV(Button, {
+                size: "icon-xs",
+                variant: "ghost",
+                tip: creatingRun ? "Cancel" : "Start run",
+                onClick: () => setCreatingRun((v) => !v),
+                children: creatingRun ? /* @__PURE__ */ jsx_dev_runtime13.jsxDEV(X, {
+                  className: "size-3"
+                }, undefined, false, undefined, this) : /* @__PURE__ */ jsx_dev_runtime13.jsxDEV(Plus, {
+                  className: "size-3"
+                }, undefined, false, undefined, this)
+              }, undefined, false, undefined, this)
             ]
-          }, undefined, true, undefined, this)
+          }, undefined, true, undefined, this),
+          creatingRun && /* @__PURE__ */ jsx_dev_runtime13.jsxDEV("form", {
+            className: "flex flex-col gap-1.5 border-b border-border-subtle px-1 pb-2.5",
+            onKeyDown: (e) => {
+              if (e.key === "Escape") {
+                setCreatingRun(false);
+              }
+            },
+            onSubmit: (e) => {
+              e.preventDefault();
+              const label = runLabel.trim();
+              if (!label) {
+                return;
+              }
+              act("run", { cases: "all", label }).then((res) => {
+                if (res.result.ok) {
+                  setRunLabel("");
+                  setCreatingRun(false);
+                }
+              });
+            },
+            children: [
+              /* @__PURE__ */ jsx_dev_runtime13.jsxDEV(Input, {
+                autoFocus: true,
+                value: runLabel,
+                onChange: (e) => setRunLabel(e.target.value),
+                placeholder: `Run label (${cases.length} cases)…`,
+                className: "h-7 text-meta"
+              }, undefined, false, undefined, this),
+              /* @__PURE__ */ jsx_dev_runtime13.jsxDEV(Button, {
+                size: "xs",
+                type: "submit",
+                disabled: !offered.has("run"),
+                children: "Start run"
+              }, undefined, false, undefined, this)
+            ]
+          }, undefined, true, undefined, this),
+          runs.length === 0 ? /* @__PURE__ */ jsx_dev_runtime13.jsxDEV("p", {
+            className: "px-2 py-1 text-meta text-subtle-foreground",
+            children: "No runs yet."
+          }, undefined, false, undefined, this) : /* @__PURE__ */ jsx_dev_runtime13.jsxDEV(Sidebar.List, {
+            children: runs.map((r) => /* @__PURE__ */ jsx_dev_runtime13.jsxDEV(Sidebar.Item, {
+              label: `#${r.id} ${r.label}`,
+              active: active?.id === r.id,
+              meta: `${r.counts.pass}/${r.counts.total}`,
+              onClick: () => {
+                setSelectedStepKey(null);
+                act("select_run", { id: r.id });
+              }
+            }, r.id, false, undefined, this))
+          }, undefined, false, undefined, this)
         ]
       }, undefined, true, undefined, this),
-      /* @__PURE__ */ jsx_dev_runtime14.jsxDEV(Sidebar.Section, {
-        title: `Runs (${runs.length})`,
-        children: runs.length === 0 ? /* @__PURE__ */ jsx_dev_runtime14.jsxDEV("p", {
-          className: "px-2 py-1 text-meta text-muted-foreground",
-          children: "No runs yet."
-        }, undefined, false, undefined, this) : /* @__PURE__ */ jsx_dev_runtime14.jsxDEV(Sidebar.List, {
-          children: runs.map((r) => /* @__PURE__ */ jsx_dev_runtime14.jsxDEV(Sidebar.Item, {
-            label: `#${r.id} ${r.label}`,
-            active: active?.id === r.id,
-            meta: `${r.counts.pass}/${r.counts.total}`,
-            onClick: () => void act("select_run", { id: r.id })
-          }, r.id, false, undefined, this))
-        }, undefined, false, undefined, this)
-      }, undefined, false, undefined, this),
-      /* @__PURE__ */ jsx_dev_runtime14.jsxDEV(Sidebar.Section, {
+      /* @__PURE__ */ jsx_dev_runtime13.jsxDEV(Sidebar.Section, {
         title: `Cases (${cases.length})`,
-        children: cases.length === 0 ? /* @__PURE__ */ jsx_dev_runtime14.jsxDEV("p", {
-          className: "px-2 py-1 text-meta text-muted-foreground",
-          children: "Click Sync cases to read verification/**.md."
-        }, undefined, false, undefined, this) : /* @__PURE__ */ jsx_dev_runtime14.jsxDEV("div", {
-          className: "flex flex-col gap-1",
-          children: cases.map((c) => /* @__PURE__ */ jsx_dev_runtime14.jsxDEV("div", {
+        children: cases.length === 0 ? /* @__PURE__ */ jsx_dev_runtime13.jsxDEV("p", {
+          className: "px-2 py-1 text-meta text-subtle-foreground",
+          children: "Sync to load verification/**.md."
+        }, undefined, false, undefined, this) : /* @__PURE__ */ jsx_dev_runtime13.jsxDEV("div", {
+          className: "flex flex-col gap-0.5",
+          children: cases.map((c) => /* @__PURE__ */ jsx_dev_runtime13.jsxDEV("div", {
             className: "flex items-center justify-between gap-2 rounded-md px-2 py-1 text-meta",
             children: [
-              /* @__PURE__ */ jsx_dev_runtime14.jsxDEV("span", {
-                className: "truncate text-foreground",
+              /* @__PURE__ */ jsx_dev_runtime13.jsxDEV("span", {
+                className: "truncate text-foreground/85",
                 children: c.id
               }, undefined, false, undefined, this),
-              /* @__PURE__ */ jsx_dev_runtime14.jsxDEV("span", {
-                className: "font-mono text-badge text-muted-foreground tabular-nums",
+              /* @__PURE__ */ jsx_dev_runtime13.jsxDEV("span", {
+                className: "font-mono text-badge text-subtle-foreground tabular-nums",
                 children: [
                   c.steps,
                   "s"
@@ -30028,16 +30064,17 @@ function VerificationApp() {
           }, c.id, true, undefined, this))
         }, undefined, false, undefined, this)
       }, undefined, false, undefined, this),
-      broken.length > 0 && /* @__PURE__ */ jsx_dev_runtime14.jsxDEV(Sidebar.Section, {
+      broken.length > 0 && /* @__PURE__ */ jsx_dev_runtime13.jsxDEV(Sidebar.Section, {
         title: `Broken (${broken.length})`,
-        children: broken.map((b) => /* @__PURE__ */ jsx_dev_runtime14.jsxDEV("div", {
-          className: "rounded-md border border-destructive/30 bg-destructive/10 p-2 text-badge text-destructive",
+        children: broken.map((b) => /* @__PURE__ */ jsx_dev_runtime13.jsxDEV("div", {
+          className: "border-l-2 border-destructive py-1 pl-2 text-badge text-destructive",
           children: [
-            /* @__PURE__ */ jsx_dev_runtime14.jsxDEV("div", {
-              className: "font-mono",
+            /* @__PURE__ */ jsx_dev_runtime13.jsxDEV("div", {
+              className: "truncate font-mono",
               children: b.path
             }, undefined, false, undefined, this),
-            /* @__PURE__ */ jsx_dev_runtime14.jsxDEV("div", {
+            /* @__PURE__ */ jsx_dev_runtime13.jsxDEV("div", {
+              className: "text-muted-foreground",
               children: b.why
             }, undefined, false, undefined, this)
           ]
@@ -30045,159 +30082,189 @@ function VerificationApp() {
       }, undefined, false, undefined, this)
     ]
   }, undefined, true, undefined, this);
-  return /* @__PURE__ */ jsx_dev_runtime14.jsxDEV(Frame.Split, {
+  const recordStep = (caseId, stepNum, outcome) => {
+    const note = stepNote.trim();
+    if (!active || !note) {
+      return;
+    }
+    act("step", {
+      runId: active.id,
+      caseId,
+      step: stepNum,
+      result: outcome,
+      note
+    }).then((res) => {
+      if (res.result.ok) {
+        setStepNote("");
+        setSelectedStepKey(null);
+      }
+    });
+  };
+  return /* @__PURE__ */ jsx_dev_runtime13.jsxDEV(Frame.Split, {
     id: "verification",
     sidebarTitle: "Verification",
     sidebar,
-    headerNav: /* @__PURE__ */ jsx_dev_runtime14.jsxDEV("div", {
-      className: "flex items-center gap-2",
+    headerNav: /* @__PURE__ */ jsx_dev_runtime13.jsxDEV("div", {
+      className: "flex min-w-0 items-center gap-2",
       children: [
-        /* @__PURE__ */ jsx_dev_runtime14.jsxDEV(ListChecks, {
-          className: "size-3.5 text-muted-foreground",
+        /* @__PURE__ */ jsx_dev_runtime13.jsxDEV(ListChecks, {
+          className: "size-3.5 shrink-0 text-muted-foreground",
           "aria-hidden": true
         }, undefined, false, undefined, this),
-        /* @__PURE__ */ jsx_dev_runtime14.jsxDEV(Header.Title, {
-          children: active ? `Run #${active.id}: ${active.label}` : "Verification Suite"
-        }, undefined, false, undefined, this),
-        active && /* @__PURE__ */ jsx_dev_runtime14.jsxDEV(Badge, {
-          variant: active.holds ? "secondary" : "destructive",
-          className: "text-badge",
-          children: active.holds ? `holds · ${active.head}` : `stale · ${active.head}`
+        /* @__PURE__ */ jsx_dev_runtime13.jsxDEV(Header.Title, {
+          meta: active ? active.holds ? `holds · ${active.head}` : `stale · ${active.head}` : undefined,
+          children: active ? `Run #${active.id}: ${active.label}` : "Verification"
         }, undefined, false, undefined, this)
       ]
     }, undefined, true, undefined, this),
-    headerTools: /* @__PURE__ */ jsx_dev_runtime14.jsxDEV("div", {
+    headerTools: /* @__PURE__ */ jsx_dev_runtime13.jsxDEV("div", {
       className: "flex items-center gap-1.5",
       children: [
-        gitHead && /* @__PURE__ */ jsx_dev_runtime14.jsxDEV(Badge, {
-          variant: "outline",
-          className: "font-mono text-badge",
+        gitHead && /* @__PURE__ */ jsx_dev_runtime13.jsxDEV("span", {
+          className: "font-mono text-badge text-subtle-foreground tabular-nums",
           children: gitHead
         }, undefined, false, undefined, this),
-        /* @__PURE__ */ jsx_dev_runtime14.jsxDEV(Button, {
-          size: "xs",
-          variant: "outline",
+        /* @__PURE__ */ jsx_dev_runtime13.jsxDEV(Button, {
+          size: "icon-xs",
+          variant: "ghost",
+          tip: "Sync cases",
           onClick: () => void act("sync_cases"),
-          children: [
-            /* @__PURE__ */ jsx_dev_runtime14.jsxDEV(RefreshCw, {
-              className: "size-3",
-              "aria-hidden": true
-            }, undefined, false, undefined, this),
-            "Sync cases"
-          ]
-        }, undefined, true, undefined, this),
-        role === "follower" && /* @__PURE__ */ jsx_dev_runtime14.jsxDEV(Button, {
+          children: /* @__PURE__ */ jsx_dev_runtime13.jsxDEV(RefreshCw, {
+            className: "size-3.5",
+            "aria-hidden": true
+          }, undefined, false, undefined, this)
+        }, undefined, false, undefined, this),
+        role === "follower" && /* @__PURE__ */ jsx_dev_runtime13.jsxDEV(Button, {
           size: "xs",
           variant: "outline",
           onClick: stealLease,
           children: "Take control"
-        }, undefined, false, undefined, this),
-        /* @__PURE__ */ jsx_dev_runtime14.jsxDEV("span", {
-          className: "font-mono text-badge text-muted-foreground tabular-nums",
-          children: [
-            "gen ",
-            gen
-          ]
-        }, undefined, true, undefined, this)
+        }, undefined, false, undefined, this)
       ]
     }, undefined, true, undefined, this),
-    children: /* @__PURE__ */ jsx_dev_runtime14.jsxDEV("div", {
-      className: "flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-5",
+    children: /* @__PURE__ */ jsx_dev_runtime13.jsxDEV("div", {
+      className: "stable-gutter flex min-h-0 flex-1 flex-col overflow-y-auto bg-background px-6 py-6",
       children: [
-        error && /* @__PURE__ */ jsx_dev_runtime14.jsxDEV(Alert, {
-          variant: "destructive",
-          children: /* @__PURE__ */ jsx_dev_runtime14.jsxDEV(AlertDescription, {
-            children: error
+        error && /* @__PURE__ */ jsx_dev_runtime13.jsxDEV("div", {
+          className: "mx-auto mb-4 w-full max-w-2xl",
+          children: /* @__PURE__ */ jsx_dev_runtime13.jsxDEV(Alert, {
+            variant: "destructive",
+            children: /* @__PURE__ */ jsx_dev_runtime13.jsxDEV(AlertDescription, {
+              children: error
+            }, undefined, false, undefined, this)
           }, undefined, false, undefined, this)
         }, undefined, false, undefined, this),
-        !active ? /* @__PURE__ */ jsx_dev_runtime14.jsxDEV("div", {
+        !active ? /* @__PURE__ */ jsx_dev_runtime13.jsxDEV("div", {
           className: "mx-auto my-auto flex max-w-md flex-col items-center gap-3 text-center",
           children: [
-            /* @__PURE__ */ jsx_dev_runtime14.jsxDEV(ListChecks, {
-              className: "size-6 text-muted-foreground/70",
+            /* @__PURE__ */ jsx_dev_runtime13.jsxDEV(ListChecks, {
+              className: "size-6 text-subtle-foreground",
               "aria-hidden": true
             }, undefined, false, undefined, this),
-            /* @__PURE__ */ jsx_dev_runtime14.jsxDEV("p", {
+            /* @__PURE__ */ jsx_dev_runtime13.jsxDEV("p", {
               className: "text-body font-medium text-foreground",
-              children: "Live verification workbench"
+              children: "No verification run"
             }, undefined, false, undefined, this),
-            /* @__PURE__ */ jsx_dev_runtime14.jsxDEV("p", {
+            /* @__PURE__ */ jsx_dev_runtime13.jsxDEV("p", {
               className: "text-meta text-muted-foreground",
               children: [
-                "Sync cases from ",
-                /* @__PURE__ */ jsx_dev_runtime14.jsxDEV("code", {
+                "Walk cases from ",
+                /* @__PURE__ */ jsx_dev_runtime13.jsxDEV("code", {
+                  className: "font-mono",
                   children: "verification/**.md"
                 }, undefined, false, undefined, this),
-                " or ",
-                /* @__PURE__ */ jsx_dev_runtime14.jsxDEV("code", {
-                  children: ".local/verification/**.md"
-                }, undefined, false, undefined, this),
-                ", start a run, and record verbatim observed output against each step's Expect line."
+                " and record observed output per step."
               ]
             }, undefined, true, undefined, this),
-            /* @__PURE__ */ jsx_dev_runtime14.jsxDEV(Button, {
-              size: "sm",
-              variant: "outline",
-              onClick: () => void act("sync_cases"),
-              children: [
-                /* @__PURE__ */ jsx_dev_runtime14.jsxDEV(RefreshCw, {
-                  className: "size-3.5",
-                  "aria-hidden": true
-                }, undefined, false, undefined, this),
-                "Sync cases from workspace"
-              ]
-            }, undefined, true, undefined, this)
+            /* @__PURE__ */ jsx_dev_runtime13.jsxDEV("div", {
+              className: "flex items-center gap-2",
+              children: cases.length > 0 && offered.has("run") ? /* @__PURE__ */ jsx_dev_runtime13.jsxDEV(Button, {
+                size: "xs",
+                onClick: () => setCreatingRun(true),
+                children: [
+                  /* @__PURE__ */ jsx_dev_runtime13.jsxDEV(Plus, {
+                    className: "size-3",
+                    "aria-hidden": true
+                  }, undefined, false, undefined, this),
+                  "Start run (",
+                  cases.length,
+                  " cases)"
+                ]
+              }, undefined, true, undefined, this) : /* @__PURE__ */ jsx_dev_runtime13.jsxDEV(Button, {
+                size: "xs",
+                variant: "outline",
+                onClick: () => void act("sync_cases"),
+                children: [
+                  /* @__PURE__ */ jsx_dev_runtime13.jsxDEV(RefreshCw, {
+                    className: "size-3",
+                    "aria-hidden": true
+                  }, undefined, false, undefined, this),
+                  "Sync cases"
+                ]
+              }, undefined, true, undefined, this)
+            }, undefined, false, undefined, this)
           ]
-        }, undefined, true, undefined, this) : /* @__PURE__ */ jsx_dev_runtime14.jsxDEV("div", {
-          className: "mx-auto flex w-full max-w-4xl flex-col gap-5",
+        }, undefined, true, undefined, this) : /* @__PURE__ */ jsx_dev_runtime13.jsxDEV("div", {
+          className: "mx-auto flex w-full max-w-2xl flex-col gap-7",
           children: [
-            !active.holds && /* @__PURE__ */ jsx_dev_runtime14.jsxDEV(Alert, {
+            !active.holds && /* @__PURE__ */ jsx_dev_runtime13.jsxDEV(Alert, {
               variant: "destructive",
               children: [
-                /* @__PURE__ */ jsx_dev_runtime14.jsxDEV(CircleExclamationPoint, {
+                /* @__PURE__ */ jsx_dev_runtime13.jsxDEV(CircleExclamationPoint, {
                   className: "size-4"
                 }, undefined, false, undefined, this),
-                /* @__PURE__ */ jsx_dev_runtime14.jsxDEV(AlertDescription, {
+                /* @__PURE__ */ jsx_dev_runtime13.jsxDEV(AlertDescription, {
                   children: [
                     "Tree has moved since run #",
                     active.id,
                     " started on ",
                     active.head,
-                    ". Start a new run to prove the current tree."
+                    "."
                   ]
                 }, undefined, true, undefined, this)
               ]
             }, undefined, true, undefined, this),
-            /* @__PURE__ */ jsx_dev_runtime14.jsxDEV("div", {
-              className: "flex flex-wrap items-center gap-3 rounded-xl border border-border bg-card p-3.5 text-meta",
+            /* @__PURE__ */ jsx_dev_runtime13.jsxDEV("div", {
+              className: "flex flex-wrap items-center gap-2 border-b border-border-subtle pb-3 font-mono text-meta tabular-nums",
               children: [
-                /* @__PURE__ */ jsx_dev_runtime14.jsxDEV(Badge, {
-                  variant: "outline",
-                  className: "border-success/40 bg-success/10 font-mono text-success tabular-nums",
+                /* @__PURE__ */ jsx_dev_runtime13.jsxDEV("span", {
+                  className: active.counts.pass > 0 ? "text-success" : "text-subtle-foreground",
                   children: [
                     active.counts.pass,
                     " pass"
                   ]
                 }, undefined, true, undefined, this),
-                /* @__PURE__ */ jsx_dev_runtime14.jsxDEV(Badge, {
-                  variant: "outline",
-                  className: "border-destructive/40 bg-destructive/10 font-mono text-destructive tabular-nums",
+                /* @__PURE__ */ jsx_dev_runtime13.jsxDEV("span", {
+                  "aria-hidden": true,
+                  className: "text-border",
+                  children: "·"
+                }, undefined, false, undefined, this),
+                /* @__PURE__ */ jsx_dev_runtime13.jsxDEV("span", {
+                  className: active.counts.fail > 0 ? "text-destructive" : "text-subtle-foreground",
                   children: [
                     active.counts.fail,
                     " fail"
                   ]
                 }, undefined, true, undefined, this),
-                /* @__PURE__ */ jsx_dev_runtime14.jsxDEV(Badge, {
-                  variant: "outline",
-                  className: "border-warning/40 bg-warning/10 font-mono text-warning tabular-nums",
+                /* @__PURE__ */ jsx_dev_runtime13.jsxDEV("span", {
+                  "aria-hidden": true,
+                  className: "text-border",
+                  children: "·"
+                }, undefined, false, undefined, this),
+                /* @__PURE__ */ jsx_dev_runtime13.jsxDEV("span", {
+                  className: active.counts.skip > 0 ? "text-warning" : "text-subtle-foreground",
                   children: [
                     active.counts.skip,
                     " skip"
                   ]
                 }, undefined, true, undefined, this),
-                /* @__PURE__ */ jsx_dev_runtime14.jsxDEV(Badge, {
-                  variant: "outline",
-                  className: "font-mono text-muted-foreground tabular-nums",
+                /* @__PURE__ */ jsx_dev_runtime13.jsxDEV("span", {
+                  "aria-hidden": true,
+                  className: "text-border",
+                  children: "·"
+                }, undefined, false, undefined, this),
+                /* @__PURE__ */ jsx_dev_runtime13.jsxDEV("span", {
+                  className: "text-muted-foreground",
                   children: [
                     active.counts.pending,
                     " pending"
@@ -30205,53 +30272,58 @@ function VerificationApp() {
                 }, undefined, true, undefined, this)
               ]
             }, undefined, true, undefined, this),
-            active.cases.map((c) => /* @__PURE__ */ jsx_dev_runtime14.jsxDEV("div", {
-              className: "flex flex-col gap-2.5 rounded-xl border border-border bg-card p-4",
+            active.cases.map((c) => /* @__PURE__ */ jsx_dev_runtime13.jsxDEV("section", {
+              className: "flex flex-col gap-1",
               children: [
-                /* @__PURE__ */ jsx_dev_runtime14.jsxDEV("div", {
-                  className: "flex items-center justify-between gap-2",
-                  children: [
-                    /* @__PURE__ */ jsx_dev_runtime14.jsxDEV("div", {
-                      children: [
-                        /* @__PURE__ */ jsx_dev_runtime14.jsxDEV("h2", {
-                          className: "text-body font-semibold text-foreground",
-                          children: c.title
-                        }, undefined, false, undefined, this),
-                        /* @__PURE__ */ jsx_dev_runtime14.jsxDEV("span", {
-                          className: "font-mono text-badge text-muted-foreground",
-                          children: [
-                            c.caseId,
-                            " · ",
-                            c.path
-                          ]
-                        }, undefined, true, undefined, this)
-                      ]
-                    }, undefined, true, undefined, this),
-                    c.area && /* @__PURE__ */ jsx_dev_runtime14.jsxDEV(Badge, {
-                      variant: "secondary",
-                      className: "text-badge",
-                      children: c.area
-                    }, undefined, false, undefined, this)
-                  ]
-                }, undefined, true, undefined, this),
-                /* @__PURE__ */ jsx_dev_runtime14.jsxDEV("div", {
-                  className: "flex flex-col gap-2",
+                /* @__PURE__ */ jsx_dev_runtime13.jsxDEV("div", {
+                  className: "flex items-baseline justify-between gap-2 pb-1",
+                  children: /* @__PURE__ */ jsx_dev_runtime13.jsxDEV("div", {
+                    className: "flex min-w-0 flex-col gap-0.5",
+                    children: [
+                      /* @__PURE__ */ jsx_dev_runtime13.jsxDEV("h2", {
+                        className: "truncate text-body font-semibold text-foreground",
+                        children: c.title
+                      }, undefined, false, undefined, this),
+                      /* @__PURE__ */ jsx_dev_runtime13.jsxDEV("span", {
+                        className: "truncate font-mono text-badge text-subtle-foreground",
+                        children: [
+                          c.caseId,
+                          c.area ? ` · ${c.area}` : "",
+                          " · ",
+                          c.path
+                        ]
+                      }, undefined, true, undefined, this)
+                    ]
+                  }, undefined, true, undefined, this)
+                }, undefined, false, undefined, this),
+                /* @__PURE__ */ jsx_dev_runtime13.jsxDEV("div", {
+                  className: "flex flex-col",
                   children: c.steps.map((s) => {
                     const key = `${c.caseId}:${s.step}`;
-                    return /* @__PURE__ */ jsx_dev_runtime14.jsxDEV("div", {
-                      className: "flex flex-col gap-2 rounded-lg border border-border/70 bg-background/70 p-3",
+                    const isSelected = selectedStepKey === key;
+                    return /* @__PURE__ */ jsx_dev_runtime13.jsxDEV("div", {
+                      className: "relative border-b border-border-subtle/70 py-2.5 pl-3.5",
                       children: [
-                        /* @__PURE__ */ jsx_dev_runtime14.jsxDEV("div", {
-                          className: "flex items-start justify-between gap-2",
+                        /* @__PURE__ */ jsx_dev_runtime13.jsxDEV("span", {
+                          "aria-hidden": true,
+                          className: cn("absolute top-2.5 bottom-2.5 left-0 w-0.5 rounded-full", outcomeGutter(s.result))
+                        }, undefined, false, undefined, this),
+                        /* @__PURE__ */ jsx_dev_runtime13.jsxDEV("button", {
+                          type: "button",
+                          onClick: () => {
+                            setSelectedStepKey(isSelected ? null : key);
+                            setStepNote(isSelected ? "" : s.note);
+                          },
+                          className: "flex w-full cursor-pointer items-start justify-between gap-3 text-left outline-none",
                           children: [
-                            /* @__PURE__ */ jsx_dev_runtime14.jsxDEV("div", {
-                              className: "flex min-w-0 flex-1 flex-col gap-1",
+                            /* @__PURE__ */ jsx_dev_runtime13.jsxDEV("div", {
+                              className: "flex min-w-0 flex-1 flex-col gap-0.5",
                               children: [
-                                /* @__PURE__ */ jsx_dev_runtime14.jsxDEV("div", {
+                                /* @__PURE__ */ jsx_dev_runtime13.jsxDEV("span", {
                                   className: "text-body text-foreground",
                                   children: [
-                                    /* @__PURE__ */ jsx_dev_runtime14.jsxDEV("span", {
-                                      className: "mr-1.5 font-mono text-badge text-muted-foreground",
+                                    /* @__PURE__ */ jsx_dev_runtime13.jsxDEV("span", {
+                                      className: "mr-1.5 font-mono text-badge text-subtle-foreground tabular-nums",
                                       children: [
                                         s.step,
                                         "."
@@ -30260,71 +30332,76 @@ function VerificationApp() {
                                     s.act
                                   ]
                                 }, undefined, true, undefined, this),
-                                /* @__PURE__ */ jsx_dev_runtime14.jsxDEV("div", {
+                                /* @__PURE__ */ jsx_dev_runtime13.jsxDEV("span", {
                                   className: "text-meta text-muted-foreground",
                                   children: [
-                                    /* @__PURE__ */ jsx_dev_runtime14.jsxDEV("strong", {
-                                      className: "font-medium text-foreground/85",
-                                      children: "Expect:"
-                                    }, undefined, false, undefined, this),
-                                    " ",
+                                    "Expect: ",
                                     s.expect
                                   ]
                                 }, undefined, true, undefined, this)
                               ]
                             }, undefined, true, undefined, this),
-                            /* @__PURE__ */ jsx_dev_runtime14.jsxDEV(Badge, {
-                              variant: "outline",
-                              className: cn("shrink-0 text-badge", outcomeStyle(s.result)),
+                            /* @__PURE__ */ jsx_dev_runtime13.jsxDEV("span", {
+                              className: cn("shrink-0 font-mono text-badge", outcomeTextTone(s.result)),
                               children: s.result
                             }, undefined, false, undefined, this)
                           ]
                         }, undefined, true, undefined, this),
-                        s.note && /* @__PURE__ */ jsx_dev_runtime14.jsxDEV("pre", {
-                          className: "overflow-x-auto rounded-md bg-muted/60 px-2.5 py-1.5 font-mono text-badge whitespace-pre-wrap text-foreground/90",
+                        s.note && !isSelected && /* @__PURE__ */ jsx_dev_runtime13.jsxDEV("pre", {
+                          className: "mt-1.5 overflow-x-auto rounded-md bg-well px-2.5 py-1.5 font-mono text-badge whitespace-pre-wrap text-foreground/90",
                           children: s.note
                         }, undefined, false, undefined, this),
-                        /* @__PURE__ */ jsx_dev_runtime14.jsxDEV("div", {
-                          className: "flex flex-wrap items-center gap-1.5 pt-0.5",
+                        isSelected && /* @__PURE__ */ jsx_dev_runtime13.jsxDEV("form", {
+                          className: "mt-2 flex flex-wrap items-center gap-1.5",
+                          onKeyDown: (e) => {
+                            if (e.key === "Escape") {
+                              setSelectedStepKey(null);
+                              setStepNote("");
+                            }
+                          },
+                          onSubmit: (e) => {
+                            e.preventDefault();
+                            recordStep(c.caseId, s.step, "pass");
+                          },
                           children: [
-                            /* @__PURE__ */ jsx_dev_runtime14.jsxDEV(Input, {
-                              value: stepNotes[key] ?? "",
-                              onChange: (e) => setStepNotes((cur) => ({ ...cur, [key]: e.target.value })),
-                              placeholder: "Verbatim command output, HTTP status, or exit code…",
+                            /* @__PURE__ */ jsx_dev_runtime13.jsxDEV(Input, {
+                              autoFocus: true,
+                              value: stepNote,
+                              onChange: (e) => setStepNote(e.target.value),
+                              placeholder: "Observed output, HTTP status, or exit code…",
                               className: "h-7 min-w-52 flex-1 font-mono text-badge"
                             }, undefined, false, undefined, this),
-                            ["pass", "fail", "skip"].map((outcome) => /* @__PURE__ */ jsx_dev_runtime14.jsxDEV(Button, {
+                            /* @__PURE__ */ jsx_dev_runtime13.jsxDEV(Button, {
                               size: "xs",
-                              variant: outcome === "fail" ? "destructive" : outcome === "pass" ? "default" : "outline",
-                              onClick: () => {
-                                const note = (stepNotes[key] ?? "").trim();
-                                if (!note) {
-                                  return;
-                                }
-                                act("step", {
-                                  runId: active.id,
-                                  caseId: c.caseId,
-                                  step: s.step,
-                                  result: outcome,
-                                  note
-                                }).then((res) => {
-                                  if (res.result.ok) {
-                                    setStepNotes((cur) => ({ ...cur, [key]: "" }));
-                                  }
-                                });
-                              },
+                              type: "submit",
                               children: [
-                                outcome === "pass" && /* @__PURE__ */ jsx_dev_runtime14.jsxDEV(CircleCheck, {
+                                /* @__PURE__ */ jsx_dev_runtime13.jsxDEV(CircleCheck, {
                                   className: "size-3",
                                   "aria-hidden": true
                                 }, undefined, false, undefined, this),
-                                outcome === "fail" && /* @__PURE__ */ jsx_dev_runtime14.jsxDEV(CircleX, {
-                                  className: "size-3",
-                                  "aria-hidden": true
-                                }, undefined, false, undefined, this),
-                                outcome
+                                "Pass"
                               ]
-                            }, outcome, true, undefined, this))
+                            }, undefined, true, undefined, this),
+                            /* @__PURE__ */ jsx_dev_runtime13.jsxDEV(Button, {
+                              size: "xs",
+                              type: "button",
+                              variant: "destructive",
+                              onClick: () => recordStep(c.caseId, s.step, "fail"),
+                              children: [
+                                /* @__PURE__ */ jsx_dev_runtime13.jsxDEV(CircleX, {
+                                  className: "size-3",
+                                  "aria-hidden": true
+                                }, undefined, false, undefined, this),
+                                "Fail"
+                              ]
+                            }, undefined, true, undefined, this),
+                            /* @__PURE__ */ jsx_dev_runtime13.jsxDEV(Button, {
+                              size: "xs",
+                              type: "button",
+                              variant: "ghost",
+                              onClick: () => recordStep(c.caseId, s.step, "skip"),
+                              children: "Skip"
+                            }, undefined, false, undefined, this)
                           ]
                         }, undefined, true, undefined, this)
                       ]
@@ -30333,18 +30410,29 @@ function VerificationApp() {
                 }, undefined, false, undefined, this)
               ]
             }, c.caseId, true, undefined, this)),
-            /* @__PURE__ */ jsx_dev_runtime14.jsxDEV("div", {
-              className: "flex flex-col gap-2 rounded-xl border border-border bg-card p-4",
+            /* @__PURE__ */ jsx_dev_runtime13.jsxDEV("section", {
+              "aria-label": "Closing account",
+              className: "flex flex-col gap-2 border-t border-border-subtle pt-4",
               children: [
-                /* @__PURE__ */ jsx_dev_runtime14.jsxDEV("span", {
-                  className: "text-badge font-medium tracking-wide text-muted-foreground uppercase",
-                  children: "Closing account"
-                }, undefined, false, undefined, this),
-                active.account && /* @__PURE__ */ jsx_dev_runtime14.jsxDEV("p", {
-                  className: "text-body whitespace-pre-wrap text-foreground",
-                  children: active.account
-                }, undefined, false, undefined, this),
-                /* @__PURE__ */ jsx_dev_runtime14.jsxDEV("form", {
+                /* @__PURE__ */ jsx_dev_runtime13.jsxDEV("div", {
+                  className: "flex items-center justify-between gap-2",
+                  children: [
+                    /* @__PURE__ */ jsx_dev_runtime13.jsxDEV("span", {
+                      className: "text-meta font-semibold text-muted-foreground",
+                      children: "Closing account"
+                    }, undefined, false, undefined, this),
+                    /* @__PURE__ */ jsx_dev_runtime13.jsxDEV(Button, {
+                      size: "xs",
+                      variant: "ghost",
+                      onClick: () => {
+                        setEditingAccount((v) => !v);
+                        setAccountDraft(active.account);
+                      },
+                      children: editingAccount ? "Cancel" : active.account ? "Edit" : "Add"
+                    }, undefined, false, undefined, this)
+                  ]
+                }, undefined, true, undefined, this),
+                editingAccount ? /* @__PURE__ */ jsx_dev_runtime13.jsxDEV("form", {
                   className: "flex flex-col gap-2",
                   onSubmit: (e) => {
                     e.preventDefault();
@@ -30353,29 +30441,44 @@ function VerificationApp() {
                     }
                     act("account", { runId: active.id, text: accountDraft }).then((res) => {
                       if (res.result.ok) {
-                        setAccountDraft("");
+                        setEditingAccount(false);
                       }
                     });
                   },
                   children: [
-                    /* @__PURE__ */ jsx_dev_runtime14.jsxDEV(Textarea, {
-                      rows: 2,
+                    /* @__PURE__ */ jsx_dev_runtime13.jsxDEV(Textarea, {
+                      autoFocus: true,
+                      rows: 3,
                       value: accountDraft,
                       onChange: (e) => setAccountDraft(e.target.value),
-                      placeholder: "Summarize what was proved, what was not proved, and which tree it belongs to…",
+                      placeholder: "Summarize what was proved and what was not…",
                       className: "text-meta"
                     }, undefined, false, undefined, this),
-                    /* @__PURE__ */ jsx_dev_runtime14.jsxDEV("div", {
-                      className: "flex justify-end",
-                      children: /* @__PURE__ */ jsx_dev_runtime14.jsxDEV(Button, {
-                        size: "xs",
-                        type: "submit",
-                        variant: "outline",
-                        children: "Save account"
-                      }, undefined, false, undefined, this)
-                    }, undefined, false, undefined, this)
+                    /* @__PURE__ */ jsx_dev_runtime13.jsxDEV("div", {
+                      className: "flex justify-end gap-1.5",
+                      children: [
+                        /* @__PURE__ */ jsx_dev_runtime13.jsxDEV(Button, {
+                          size: "xs",
+                          variant: "ghost",
+                          type: "button",
+                          onClick: () => setEditingAccount(false),
+                          children: "Cancel"
+                        }, undefined, false, undefined, this),
+                        /* @__PURE__ */ jsx_dev_runtime13.jsxDEV(Button, {
+                          size: "xs",
+                          type: "submit",
+                          children: "Save"
+                        }, undefined, false, undefined, this)
+                      ]
+                    }, undefined, true, undefined, this)
                   ]
-                }, undefined, true, undefined, this)
+                }, undefined, true, undefined, this) : active.account ? /* @__PURE__ */ jsx_dev_runtime13.jsxDEV("p", {
+                  className: "text-body leading-relaxed whitespace-pre-wrap text-foreground/95",
+                  children: active.account
+                }, undefined, false, undefined, this) : /* @__PURE__ */ jsx_dev_runtime13.jsxDEV("p", {
+                  className: "text-meta text-subtle-foreground",
+                  children: "No closing account recorded yet."
+                }, undefined, false, undefined, this)
               ]
             }, undefined, true, undefined, this)
           ]

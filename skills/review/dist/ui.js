@@ -8,7 +8,7 @@ import {
   require_jsx_runtime,
   require_jsx_dev_runtime
 } from "./chunk-index-5gtcqgy5.js";
-__chunks(import.meta.url,["yt014d9m","6v0qv2fx","5gtcqgy5"],[["./ui.js",2],["./chunk-markdown-render-6v0qv2fx.js",2],["./chunk-index-5gtcqgy5.js"]],0);
+__chunks(import.meta.url,["z2188s88","6v0qv2fx","5gtcqgy5"],[["./ui.js",2],["./chunk-markdown-render-6v0qv2fx.js",2],["./chunk-index-5gtcqgy5.js"]],0);
 
 // node_modules/scheduler/cjs/scheduler.development.js
 var require_scheduler_development = __commonJS(function(exports) {
@@ -17655,7 +17655,7 @@ var require_client = __commonJS(function(exports, module) {
   }
 });
 // skills/review/ui/index.tsx
-var import_react16 = __toESM(require_react(), 1);
+var import_react17 = __toESM(require_react(), 1);
 // node_modules/lucide-react/dist/esm/createLucideIcon.mjs
 var import_react3 = __toESM(require_react(), 1);
 
@@ -17910,59 +17910,40 @@ var __iconData2 = {
 };
 __iconData2.node;
 var PanelLeft = createLucideIcon(__iconData2);
-// node_modules/lucide-react/dist/esm/icons/shield-exclamation-point.mjs
-var __iconData3 = {
-  name: "shield-exclamation-point",
-  size: 24,
-  node: [
-    [
-      "path",
-      {
-        d: "M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z",
-        key: "oel41y"
-      }
-    ],
-    ["path", { d: "M12 8v4", key: "1got3b" }],
-    ["path", { d: "M12 16h.01", key: "1drbdi" }]
-  ],
-  aliases: ["shield-alert"]
-};
-__iconData3.node;
-var ShieldExclamationPoint = createLucideIcon(__iconData3);
 // node_modules/lucide-react/dist/esm/icons/check.mjs
-var __iconData4 = {
+var __iconData3 = {
   name: "check",
   size: 24,
   node: [["path", { d: "M20 6 9 17l-5-5", key: "1gmf2c" }]]
 };
-__iconData4.node;
-var Check = createLucideIcon(__iconData4);
+__iconData3.node;
+var Check = createLucideIcon(__iconData3);
 // node_modules/lucide-react/dist/esm/icons/chevron-down.mjs
-var __iconData5 = {
+var __iconData4 = {
   name: "chevron-down",
   size: 24,
   node: [["path", { d: "m6 9 6 6 6-6", key: "qrunsl" }]]
 };
-__iconData5.node;
-var ChevronDown = createLucideIcon(__iconData5);
+__iconData4.node;
+var ChevronDown = createLucideIcon(__iconData4);
 // node_modules/lucide-react/dist/esm/icons/chevron-right.mjs
-var __iconData6 = {
+var __iconData5 = {
   name: "chevron-right",
   size: 24,
   node: [["path", { d: "m9 18 6-6-6-6", key: "mthhwq" }]]
 };
-__iconData6.node;
-var ChevronRight = createLucideIcon(__iconData6);
+__iconData5.node;
+var ChevronRight = createLucideIcon(__iconData5);
 // node_modules/lucide-react/dist/esm/icons/chevron-up.mjs
-var __iconData7 = {
+var __iconData6 = {
   name: "chevron-up",
   size: 24,
   node: [["path", { d: "m18 15-6-6-6 6", key: "153udz" }]]
 };
-__iconData7.node;
-var ChevronUp = createLucideIcon(__iconData7);
+__iconData6.node;
+var ChevronUp = createLucideIcon(__iconData6);
 // node_modules/lucide-react/dist/esm/icons/copy.mjs
-var __iconData8 = {
+var __iconData7 = {
   name: "copy",
   size: 24,
   node: [
@@ -17970,10 +17951,10 @@ var __iconData8 = {
     ["path", { d: "M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2", key: "zix9uf" }]
   ]
 };
-__iconData8.node;
-var Copy = createLucideIcon(__iconData8);
+__iconData7.node;
+var Copy = createLucideIcon(__iconData7);
 // node_modules/lucide-react/dist/esm/icons/file.mjs
-var __iconData9 = {
+var __iconData8 = {
   name: "file",
   size: 24,
   node: [
@@ -17987,10 +17968,10 @@ var __iconData9 = {
     ["path", { d: "M14 2v5a1 1 0 0 0 1 1h5", key: "wfsgrz" }]
   ]
 };
-__iconData9.node;
-var File = createLucideIcon(__iconData9);
+__iconData8.node;
+var File = createLucideIcon(__iconData8);
 // node_modules/lucide-react/dist/esm/icons/folder-open.mjs
-var __iconData10 = {
+var __iconData9 = {
   name: "folder-open",
   size: 24,
   node: [
@@ -18003,10 +17984,10 @@ var __iconData10 = {
     ]
   ]
 };
-__iconData10.node;
-var FolderOpen = createLucideIcon(__iconData10);
+__iconData9.node;
+var FolderOpen = createLucideIcon(__iconData9);
 // node_modules/lucide-react/dist/esm/icons/folder.mjs
-var __iconData11 = {
+var __iconData10 = {
   name: "folder",
   size: 24,
   node: [
@@ -18019,10 +18000,10 @@ var __iconData11 = {
     ]
   ]
 };
-__iconData11.node;
-var Folder = createLucideIcon(__iconData11);
+__iconData10.node;
+var Folder = createLucideIcon(__iconData10);
 // node_modules/lucide-react/dist/esm/icons/git-branch.mjs
-var __iconData12 = {
+var __iconData11 = {
   name: "git-branch",
   size: 24,
   node: [
@@ -18031,10 +18012,10 @@ var __iconData12 = {
     ["circle", { cx: "6", cy: "18", r: "3", key: "fqmcym" }]
   ]
 };
-__iconData12.node;
-var GitBranch = createLucideIcon(__iconData12);
+__iconData11.node;
+var GitBranch = createLucideIcon(__iconData11);
 // node_modules/lucide-react/dist/esm/icons/panel-right.mjs
-var __iconData13 = {
+var __iconData12 = {
   name: "panel-right",
   size: 24,
   node: [
@@ -18042,10 +18023,10 @@ var __iconData13 = {
     ["path", { d: "M15 3v18", key: "14nvp0" }]
   ]
 };
-__iconData13.node;
-var PanelRight = createLucideIcon(__iconData13);
+__iconData12.node;
+var PanelRight = createLucideIcon(__iconData12);
 // node_modules/lucide-react/dist/esm/icons/plus.mjs
-var __iconData14 = {
+var __iconData13 = {
   name: "plus",
   size: 24,
   node: [
@@ -18053,8 +18034,21 @@ var __iconData14 = {
     ["path", { d: "M12 5v14", key: "s699le" }]
   ]
 };
+__iconData13.node;
+var Plus = createLucideIcon(__iconData13);
+// node_modules/lucide-react/dist/esm/icons/refresh-cw.mjs
+var __iconData14 = {
+  name: "refresh-cw",
+  size: 24,
+  node: [
+    ["path", { d: "M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8", key: "v9h5vc" }],
+    ["path", { d: "M21 3v5h-5", key: "1q7to0" }],
+    ["path", { d: "M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16", key: "3uifl3" }],
+    ["path", { d: "M8 16H3v5", key: "1cv678" }]
+  ]
+};
 __iconData14.node;
-var Plus = createLucideIcon(__iconData14);
+var RefreshCw = createLucideIcon(__iconData14);
 // node_modules/lucide-react/dist/esm/icons/rotate-ccw.mjs
 var __iconData15 = {
   name: "rotate-ccw",
@@ -29467,7 +29461,7 @@ var import_react11 = __toESM(require_react(), 1);
 
 // sdk/ui/components/dropdown-menu.tsx
 var jsx_dev_runtime5 = __toESM(require_jsx_dev_runtime(), 1);
-var content = "z-50 min-w-32 origin-(--radix-dropdown-menu-content-transform-origin) overflow-x-hidden overflow-y-auto rounded-lg bg-popover p-1 text-body text-popover-foreground shadow-md ring-1 ring-foreground/10 duration-100 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-[state=closed]:overflow-hidden data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95";
+var content = "z-50 min-w-32 origin-(--radix-dropdown-menu-content-transform-origin) overflow-x-hidden overflow-y-auto rounded-lg border border-border bg-popover p-1 text-body text-popover-foreground shadow-popover duration-100 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-[state=closed]:overflow-hidden data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95";
 function DropdownMenu2({ ...props }) {
   return /* @__PURE__ */ jsx_dev_runtime5.jsxDEV(DropdownMenu, {
     "data-slot": "dropdown-menu",
@@ -30835,7 +30829,7 @@ function Input({ className, type, ...props }) {
   return /* @__PURE__ */ jsx_dev_runtime11.jsxDEV("input", {
     type,
     "data-slot": "input",
-    className: cn("h-7 w-full min-w-0 rounded-md border border-input bg-input/20 px-2 py-0.5 text-large transition-colors outline-none file:inline-flex file:h-6 file:border-0 file:bg-transparent file:text-body/relaxed file:font-medium file:text-foreground placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30 disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-2 aria-invalid:ring-destructive/20 md:text-body/relaxed dark:bg-input/30 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40", className),
+    className: cn("h-7 w-full min-w-0 rounded-md border border-input bg-card px-2 py-0.5 text-large text-foreground transition-colors outline-none file:inline-flex file:h-6 file:border-0 file:bg-transparent file:text-body/relaxed file:font-medium file:text-foreground placeholder:text-subtle-foreground hover:border-foreground/35 focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30 disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-2 aria-invalid:ring-destructive/20 md:text-body/relaxed dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40", className),
     ...props
   }, undefined, false, undefined, this);
 }
@@ -30983,7 +30977,6 @@ var ToggleGroupContext = React37.createContext({
   orientation: "horizontal"
 });
 // sdk/ui/components/badge.tsx
-var jsx_dev_runtime14 = __toESM(require_jsx_dev_runtime(), 1);
 var badgeVariants = cva("group/badge inline-flex h-4 w-fit shrink-0 items-center justify-center gap-1 overflow-hidden rounded-full border border-transparent px-1.5 text-badge font-medium whitespace-nowrap transition-all focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 has-data-[icon=inline-end]:pr-1 has-data-[icon=inline-start]:pl-1 aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 [&>svg]:pointer-events-none [&>svg]:size-2.5!", {
   variants: {
     variant: {
@@ -30997,139 +30990,173 @@ var badgeVariants = cva("group/badge inline-flex h-4 w-fit shrink-0 items-center
   },
   defaultVariants: { variant: "default" }
 });
-function Badge({ className, variant = "default", asChild = false, ...props }) {
-  const Comp = asChild ? Slot : "span";
-  return /* @__PURE__ */ jsx_dev_runtime14.jsxDEV(Comp, {
-    "data-slot": "badge",
-    "data-variant": variant,
-    className: cn(badgeVariants({ variant }), className),
-    ...props
-  }, undefined, false, undefined, this);
-}
+// sdk/ui/components/scrub-input.tsx
+var import_react16 = __toESM(require_react(), 1);
 // sdk/ui/theme.ts
-var CHARTS = { "chart-1": { l: 0.87, v: 0.5 }, "chart-2": { l: 0.556, v: 0.8 }, "chart-3": { l: 0.439, v: 0.8 }, "chart-4": { l: 0.371, v: 0.7 }, "chart-5": { l: 0.269, v: 0.6 } };
+var CHARTS = {
+  "chart-1": { l: 0.84, v: 0.55 },
+  "chart-2": { l: 0.62, v: 0.85 },
+  "chart-3": { l: 0.5, v: 0.85 },
+  "chart-4": { l: 0.41, v: 0.75 },
+  "chart-5": { l: 0.31, v: 0.65 }
+};
+var CATEGORICAL_LIGHT = {
+  "cat-1": { l: 0.54, chroma: 0.15, hue: 255 },
+  "cat-2": { l: 0.54, chroma: 0.135, hue: 155 },
+  "cat-3": { l: 0.58, chroma: 0.145, hue: 55 },
+  "cat-4": { l: 0.54, chroma: 0.16, hue: 305 },
+  "cat-5": { l: 0.55, chroma: 0.155, hue: 15 },
+  "cat-6": { l: 0.53, chroma: 0.12, hue: 198 }
+};
+var CATEGORICAL_DARK = {
+  "cat-1": { l: 0.72, chroma: 0.14, hue: 255 },
+  "cat-2": { l: 0.74, chroma: 0.135, hue: 155 },
+  "cat-3": { l: 0.78, chroma: 0.135, hue: 68 },
+  "cat-4": { l: 0.73, chroma: 0.145, hue: 305 },
+  "cat-5": { l: 0.72, chroma: 0.145, hue: 20 },
+  "cat-6": { l: 0.74, chroma: 0.115, hue: 198 }
+};
 var STEPS = {
   light: {
-    background: { l: 1, c: 0.5 },
-    foreground: { l: 0.145, c: 1 },
-    card: { l: 1, c: 0.4 },
-    "card-foreground": { l: 0.145, c: 1 },
-    popover: { l: 1, c: 0.4 },
-    "popover-foreground": { l: 0.145, c: 1 },
-    primary: { l: 0.205, to: 0.557, dip: 0.08, c: 1, v: 1 },
-    "primary-foreground": { l: 0.985, c: 0.6 },
-    secondary: { l: 0.97, c: 1 },
-    "secondary-foreground": { l: 0.205, c: 1 },
-    muted: { l: 0.97, c: 1.3 },
-    "muted-foreground": { l: 0.54, to: 0.498, c: 1.2 },
-    accent: { l: 0.97, to: 0.94, c: 1.3, v: 0.24 },
-    "accent-foreground": { l: 0.205, c: 1 },
-    destructive: { l: 0.577, chroma: 0.245, hue: 27.325 },
-    success: { l: 0.53, chroma: 0.14, hue: 150 },
-    warning: { l: 0.56, chroma: 0.14, hue: 65 },
-    info: { l: 0.55, chroma: 0.16, hue: 255 },
-    border: { l: 0.922, c: 1.4 },
-    input: { l: 0.922, c: 1.6 },
-    ring: { l: 0.708, c: 0.5, v: 0.8 },
-    sidebar: { l: 0.985, c: 1 },
+    stage: { l: 0.938, chroma: 0, hue: 0 },
+    well: { l: 0.946, c: 0.8 },
+    sidebar: { l: 0.964, c: 0.7 },
+    background: { l: 0.982, c: 0.45 },
+    foreground: { l: 0.165, c: 0.8 },
+    card: { l: 1, c: 0.25 },
+    "card-foreground": { l: 0.165, c: 0.8 },
+    popover: { l: 1, c: 0.2 },
+    "popover-foreground": { l: 0.165, c: 0.8 },
+    primary: { l: 0.21, to: 0.5, dip: 0.06, c: 0.8, v: 1 },
+    "primary-foreground": { l: 0.985, c: 0.4 },
+    secondary: { l: 0.165, c: 0.8, alpha: 0.05 },
+    "secondary-foreground": { l: 0.2, c: 0.8 },
+    muted: { l: 0.165, c: 0.8, alpha: 0.045 },
+    "muted-foreground": { l: 0.44, to: 0.43, c: 1 },
+    "subtle-foreground": { l: 0.555, c: 0.9 },
+    accent: { l: 0.165, to: 0.42, c: 0.8, v: 0.35, alpha: 0.075 },
+    "accent-foreground": { l: 0.18, c: 0.8 },
+    selection: { l: 0.53, chroma: 0.165, hue: 255 },
+    "selection-foreground": { l: 0.985, chroma: 0.005, hue: 255 },
+    destructive: { l: 0.55, chroma: 0.21, hue: 26 },
+    success: { l: 0.51, chroma: 0.14, hue: 152 },
+    warning: { l: 0.55, chroma: 0.14, hue: 66 },
+    info: { l: 0.53, chroma: 0.155, hue: 255 },
+    "border-subtle": { l: 0.165, c: 0.8, alpha: 0.065 },
+    border: { l: 0.165, c: 0.8, alpha: 0.115 },
+    input: { l: 0.165, c: 0.8, alpha: 0.22 },
+    ring: { l: 0.56, c: 0.5, v: 0.85 },
     ...CHARTS,
-    "thread-user": { l: 0.55, chroma: 0.16, hue: 255 },
-    "thread-context": { l: 0.56, chroma: 0.12, hue: 65 }
+    ...CATEGORICAL_LIGHT,
+    "thread-user": { l: 0.53, chroma: 0.155, hue: 255 },
+    "thread-context": { l: 0.55, chroma: 0.12, hue: 65 }
   },
   dark: {
-    background: { l: 0.145, c: 0.8 },
-    foreground: { l: 0.985, c: 0.5 },
-    card: { l: 0.205, c: 1 },
-    "card-foreground": { l: 0.985, c: 0.5 },
-    popover: { l: 0.205, c: 1.2 },
-    "popover-foreground": { l: 0.985, c: 0.5 },
-    primary: { l: 0.922, to: 0.672, c: 1, v: 1 },
-    "primary-foreground": { l: 0.205, c: 1.6 },
-    secondary: { l: 0.269, c: 1.2 },
-    "secondary-foreground": { l: 0.985, c: 0.5 },
-    muted: { l: 0.269, c: 2 },
-    "muted-foreground": { l: 0.708, c: 1.6 },
-    accent: { l: 0.269, to: 0.31, c: 2, v: 0.24 },
-    "accent-foreground": { l: 0.985, c: 0.5 },
-    destructive: { l: 0.704, chroma: 0.191, hue: 22.216 },
-    success: { l: 0.74, chroma: 0.15, hue: 150 },
-    warning: { l: 0.8, chroma: 0.14, hue: 75 },
-    info: { l: 0.72, chroma: 0.13, hue: 255 },
-    border: { l: 1, c: 1.4, alpha: 0.1 },
-    input: { l: 1, c: 1.6, alpha: 0.15 },
-    ring: { l: 0.556, c: 0.5, v: 0.8 },
-    sidebar: { l: 0.205, c: 1 },
+    stage: { l: 0.115, chroma: 0, hue: 0 },
+    well: { l: 0.122, c: 0.7 },
+    sidebar: { l: 0.138, c: 0.75 },
+    background: { l: 0.158, c: 0.85 },
+    foreground: { l: 0.935, c: 0.45 },
+    card: { l: 0.198, c: 0.95 },
+    "card-foreground": { l: 0.935, c: 0.45 },
+    popover: { l: 0.228, c: 1.05 },
+    "popover-foreground": { l: 0.935, c: 0.45 },
+    primary: { l: 0.92, to: 0.78, c: 0.8, v: 1 },
+    "primary-foreground": { l: 0.145, c: 1 },
+    secondary: { l: 1, c: 0.8, alpha: 0.075 },
+    "secondary-foreground": { l: 0.935, c: 0.45 },
+    muted: { l: 1, c: 0.8, alpha: 0.055 },
+    "muted-foreground": { l: 0.77, c: 1.1 },
+    "subtle-foreground": { l: 0.685, c: 1 },
+    accent: { l: 1, to: 0.74, c: 0.8, v: 0.35, alpha: 0.105 },
+    "accent-foreground": { l: 0.95, c: 0.45 },
+    selection: { l: 0.66, chroma: 0.155, hue: 255 },
+    "selection-foreground": { l: 0.985, chroma: 0.005, hue: 255 },
+    destructive: { l: 0.7, chroma: 0.185, hue: 23 },
+    success: { l: 0.74, chroma: 0.145, hue: 152 },
+    warning: { l: 0.79, chroma: 0.14, hue: 75 },
+    info: { l: 0.73, chroma: 0.135, hue: 255 },
+    "border-subtle": { l: 1, c: 0.8, alpha: 0.06 },
+    border: { l: 1, c: 0.8, alpha: 0.11 },
+    input: { l: 1, c: 0.8, alpha: 0.21 },
+    ring: { l: 0.62, c: 0.5, v: 0.85 },
     ...CHARTS,
-    "thread-user": { l: 0.72, chroma: 0.13, hue: 255 },
+    ...CATEGORICAL_DARK,
+    "thread-user": { l: 0.73, chroma: 0.135, hue: 255 },
     "thread-context": { l: 0.78, chroma: 0.12, hue: 75 }
-  }
-};
-var paper = { l: 0.9816, chroma: 0.0026, hue: 106.4479 };
-var ink = { l: 0.2964, chroma: 0.0036, hue: 106.6142 };
-var terracotta = { l: 0.667, chroma: 0.1081, hue: 42.0301 };
-var ABSOLUTELY = {
-  light: {
-    background: paper,
-    foreground: ink,
-    card: paper,
-    "card-foreground": ink,
-    popover: paper,
-    "popover-foreground": ink,
-    sidebar: { l: 0.9666, chroma: 0.0026, hue: 106.4488 },
-    primary: { l: 0.5187, chroma: 0.1082, hue: 38.8055 },
-    ring: terracotta
-  },
-  dark: {
-    background: ink,
-    foreground: paper,
-    card: ink,
-    "card-foreground": paper,
-    popover: ink,
-    "popover-foreground": paper,
-    sidebar: { l: 0.3361, chroma: 0.0034, hue: 106.5833 },
-    accent: { l: 0.365, chroma: 0.028, hue: 42.0301 },
-    "muted-foreground": { l: 0.7574, chroma: 0.0118, hue: 89.7481 },
-    primary: { ...terracotta, l: 0.731 },
-    ring: terracotta
   }
 };
 if (false)
   ;
 // skills/review/ui/index.tsx
-var jsx_dev_runtime15 = __toESM(require_jsx_dev_runtime(), 1);
-function severityTone(sev) {
+var jsx_dev_runtime14 = __toESM(require_jsx_dev_runtime(), 1);
+function severityGutter(sev) {
   if (sev === "blocker") {
-    return "border-destructive/40 bg-destructive/10 text-destructive";
+    return "bg-destructive";
   }
   if (sev === "should") {
-    return "border-warning/40 bg-warning/10 text-warning";
+    return "bg-warning";
   }
-  return "border-border bg-muted text-muted-foreground";
+  return "bg-border";
 }
 function ReviewApp() {
-  const { view, gen, role, offered, error, act, stealLease } = useSurface("/");
-  const [newTitle, setNewTitle] = import_react16.useState("");
-  const [newPerspectives, setNewPerspectives] = import_react16.useState("security,cleanliness,testing,lean");
-  const [filterPerspective, setFilterPerspective] = import_react16.useState("all");
-  const [accountDraft, setAccountDraft] = import_react16.useState("");
-  const [findingPerspective, setFindingPerspective] = import_react16.useState("security");
-  const [findingSeverity, setFindingSeverity] = import_react16.useState("should");
-  const [findingWhere, setFindingWhere] = import_react16.useState("");
-  const [findingSummary, setFindingSummary] = import_react16.useState("");
-  const [signNotes, setSignNotes] = import_react16.useState({});
-  const [answerDrafts, setAnswerDrafts] = import_react16.useState({});
+  const { view, role, offered, error, act, stealLease } = useSurface("/");
+  const [creatingReview, setCreatingReview] = import_react17.useState(false);
+  const [newTitle, setNewTitle] = import_react17.useState("");
+  const [newPerspectives, setNewPerspectives] = import_react17.useState("security,cleanliness,testing,lean");
+  const [filterPerspective, setFilterPerspective] = import_react17.useState("all");
+  const [signingPerspective, setSigningPerspective] = import_react17.useState(null);
+  const [signNote, setSignNote] = import_react17.useState("");
+  const [editingAccount, setEditingAccount] = import_react17.useState(false);
+  const [accountDraft, setAccountDraft] = import_react17.useState("");
+  const [addingFinding, setAddingFinding] = import_react17.useState(false);
+  const [findingPerspective, setFindingPerspective] = import_react17.useState("security");
+  const [findingSeverity, setFindingSeverity] = import_react17.useState("should");
+  const [findingWhere, setFindingWhere] = import_react17.useState("");
+  const [findingSummary, setFindingSummary] = import_react17.useState("");
+  const [answeringFindingId, setAnsweringFindingId] = import_react17.useState(null);
+  const [answerDraft, setAnswerDraft] = import_react17.useState("");
   const facts = view?.facts ?? {};
   const reviews = Array.isArray(facts.reviews) ? facts.reviews : [];
   const active = facts.active ?? null;
   const gitHead = typeof facts.gitHead === "string" ? facts.gitHead : null;
   const gitBranch = typeof facts.gitBranch === "string" ? facts.gitBranch : null;
   const rule = typeof facts.rule === "string" ? facts.rule : "";
+  const selectedPerspective = active && filterPerspective !== "all" ? active.perspectives.find((p) => p.name === filterPerspective) ?? null : null;
   const visibleFindings = active ? active.findings.filter((f) => filterPerspective === "all" || f.perspective === filterPerspective) : [];
-  const sidebar = /* @__PURE__ */ jsx_dev_runtime15.jsxDEV("div", {
-    className: "flex flex-col gap-3 p-2",
+  const sidebar = /* @__PURE__ */ jsx_dev_runtime14.jsxDEV("div", {
+    className: "flex flex-col gap-2 p-2",
     children: [
-      /* @__PURE__ */ jsx_dev_runtime15.jsxDEV("form", {
-        className: "flex flex-col gap-1.5 rounded-lg border border-border/70 bg-background/70 p-2",
+      /* @__PURE__ */ jsx_dev_runtime14.jsxDEV("div", {
+        className: "flex items-center justify-between px-1.5 pt-0.5",
+        children: [
+          /* @__PURE__ */ jsx_dev_runtime14.jsxDEV("span", {
+            className: "text-badge font-medium text-subtle-foreground tabular-nums",
+            children: [
+              "Reviews · ",
+              reviews.length
+            ]
+          }, undefined, true, undefined, this),
+          offered.has("open_review") && /* @__PURE__ */ jsx_dev_runtime14.jsxDEV(Button, {
+            size: "icon-xs",
+            variant: "ghost",
+            tip: creatingReview ? "Cancel" : "New review",
+            onClick: () => setCreatingReview((v) => !v),
+            children: creatingReview ? /* @__PURE__ */ jsx_dev_runtime14.jsxDEV(X, {
+              className: "size-3"
+            }, undefined, false, undefined, this) : /* @__PURE__ */ jsx_dev_runtime14.jsxDEV(Plus, {
+              className: "size-3"
+            }, undefined, false, undefined, this)
+          }, undefined, false, undefined, this)
+        ]
+      }, undefined, true, undefined, this),
+      creatingReview && /* @__PURE__ */ jsx_dev_runtime14.jsxDEV("form", {
+        className: "flex flex-col gap-1.5 border-b border-border-subtle px-1 pb-2.5",
+        onKeyDown: (e) => {
+          if (e.key === "Escape") {
+            setCreatingReview(false);
+          }
+        },
         onSubmit: (e) => {
           e.preventDefault();
           const trimmed = newTitle.trim();
@@ -31139,283 +31166,360 @@ function ReviewApp() {
           act("open_review", { title: trimmed, perspectives: newPerspectives }).then((res) => {
             if (res.result.ok) {
               setNewTitle("");
+              setCreatingReview(false);
             }
           });
         },
         children: [
-          /* @__PURE__ */ jsx_dev_runtime15.jsxDEV(Input, {
+          /* @__PURE__ */ jsx_dev_runtime14.jsxDEV(Input, {
+            autoFocus: true,
             value: newTitle,
             onChange: (e) => setNewTitle(e.target.value),
-            placeholder: "New change review…",
+            placeholder: "Review title…",
             className: "h-7 text-meta"
           }, undefined, false, undefined, this),
-          /* @__PURE__ */ jsx_dev_runtime15.jsxDEV(Input, {
+          /* @__PURE__ */ jsx_dev_runtime14.jsxDEV(Input, {
             value: newPerspectives,
             onChange: (e) => setNewPerspectives(e.target.value),
             placeholder: "security,cleanliness,testing,lean",
             className: "h-7 font-mono text-badge"
           }, undefined, false, undefined, this),
-          /* @__PURE__ */ jsx_dev_runtime15.jsxDEV(Button, {
+          /* @__PURE__ */ jsx_dev_runtime14.jsxDEV(Button, {
             size: "xs",
             type: "submit",
             disabled: !offered.has("open_review"),
-            children: [
-              /* @__PURE__ */ jsx_dev_runtime15.jsxDEV(Plus, {
-                className: "size-3",
-                "aria-hidden": true
-              }, undefined, false, undefined, this),
-              "Open review"
-            ]
-          }, undefined, true, undefined, this)
+            children: "Open review"
+          }, undefined, false, undefined, this)
         ]
       }, undefined, true, undefined, this),
-      /* @__PURE__ */ jsx_dev_runtime15.jsxDEV(Sidebar.Section, {
-        title: `Reviews (${reviews.length})`,
-        children: reviews.length === 0 ? /* @__PURE__ */ jsx_dev_runtime15.jsxDEV("p", {
-          className: "px-2 py-2 text-meta text-muted-foreground",
-          children: "No reviews opened yet."
-        }, undefined, false, undefined, this) : /* @__PURE__ */ jsx_dev_runtime15.jsxDEV(Sidebar.List, {
-          children: reviews.map((r) => /* @__PURE__ */ jsx_dev_runtime15.jsxDEV(Sidebar.Item, {
-            label: `#${r.id} ${r.title}`,
-            active: active?.id === r.id,
-            meta: r.standing.complete ? String(r.standing.score) : `${r.standing.signed}/${r.standing.of}`,
-            onClick: () => {
-              setFilterPerspective("all");
-              act("select_review", { id: r.id });
-            }
-          }, r.id, false, undefined, this))
-        }, undefined, false, undefined, this)
+      reviews.length === 0 ? /* @__PURE__ */ jsx_dev_runtime14.jsxDEV("p", {
+        className: "px-2 py-2 text-meta text-subtle-foreground",
+        children: "No reviews opened yet."
+      }, undefined, false, undefined, this) : /* @__PURE__ */ jsx_dev_runtime14.jsxDEV(Sidebar.List, {
+        children: reviews.map((r) => /* @__PURE__ */ jsx_dev_runtime14.jsxDEV(Sidebar.Item, {
+          label: `#${r.id} ${r.title}`,
+          active: active?.id === r.id,
+          meta: r.standing.complete ? String(r.standing.score) : `${r.standing.signed}/${r.standing.of}`,
+          onClick: () => {
+            setFilterPerspective("all");
+            setSigningPerspective(null);
+            setAnsweringFindingId(null);
+            act("select_review", { id: r.id });
+          }
+        }, r.id, false, undefined, this))
       }, undefined, false, undefined, this)
     ]
   }, undefined, true, undefined, this);
-  return /* @__PURE__ */ jsx_dev_runtime15.jsxDEV(Frame.Split, {
+  return /* @__PURE__ */ jsx_dev_runtime14.jsxDEV(Frame.Split, {
     id: "review",
     sidebarTitle: "Reviews",
     sidebar,
-    headerNav: /* @__PURE__ */ jsx_dev_runtime15.jsxDEV("div", {
-      className: "flex items-center gap-2",
+    headerNav: /* @__PURE__ */ jsx_dev_runtime14.jsxDEV("div", {
+      className: "flex min-w-0 items-center gap-2",
       children: [
-        /* @__PURE__ */ jsx_dev_runtime15.jsxDEV(Scale, {
-          className: "size-3.5 text-muted-foreground",
+        /* @__PURE__ */ jsx_dev_runtime14.jsxDEV(Scale, {
+          className: "size-3.5 shrink-0 text-muted-foreground",
           "aria-hidden": true
         }, undefined, false, undefined, this),
-        /* @__PURE__ */ jsx_dev_runtime15.jsxDEV(Header.Title, {
+        /* @__PURE__ */ jsx_dev_runtime14.jsxDEV(Header.Title, {
+          meta: active ? active.standing.complete ? `${active.standing.score}/100` : active.standing.said : undefined,
           children: active ? `#${active.id} ${active.title}` : "Review"
-        }, undefined, false, undefined, this),
-        active && /* @__PURE__ */ jsx_dev_runtime15.jsxDEV(Badge, {
-          variant: active.standing.complete ? "default" : "outline",
-          className: "font-mono text-badge tabular-nums",
-          children: active.standing.complete ? `Score ${active.standing.score}/100` : active.standing.said
         }, undefined, false, undefined, this)
       ]
     }, undefined, true, undefined, this),
-    headerTools: /* @__PURE__ */ jsx_dev_runtime15.jsxDEV("div", {
+    headerTools: /* @__PURE__ */ jsx_dev_runtime14.jsxDEV("div", {
       className: "flex items-center gap-1.5",
       children: [
-        gitHead && /* @__PURE__ */ jsx_dev_runtime15.jsxDEV(Badge, {
-          variant: "secondary",
-          className: "gap-1 font-mono text-badge",
+        gitHead && /* @__PURE__ */ jsx_dev_runtime14.jsxDEV("span", {
+          className: "inline-flex items-center gap-1 font-mono text-badge text-subtle-foreground tabular-nums",
           children: [
-            /* @__PURE__ */ jsx_dev_runtime15.jsxDEV(GitBranch, {
+            /* @__PURE__ */ jsx_dev_runtime14.jsxDEV(GitBranch, {
               className: "size-3",
               "aria-hidden": true
             }, undefined, false, undefined, this),
-            gitBranch ?? "HEAD",
-            " · ",
-            gitHead
+            /* @__PURE__ */ jsx_dev_runtime14.jsxDEV("span", {
+              children: [
+                gitBranch ?? "HEAD",
+                " · ",
+                gitHead
+              ]
+            }, undefined, true, undefined, this)
           ]
         }, undefined, true, undefined, this),
-        /* @__PURE__ */ jsx_dev_runtime15.jsxDEV(Button, {
-          size: "xs",
-          variant: "outline",
+        /* @__PURE__ */ jsx_dev_runtime14.jsxDEV(Button, {
+          size: "icon-xs",
+          variant: "ghost",
+          tip: "Sync git",
           onClick: () => void act("sync_git"),
-          children: "Sync git"
+          children: /* @__PURE__ */ jsx_dev_runtime14.jsxDEV(RefreshCw, {
+            className: "size-3.5",
+            "aria-hidden": true
+          }, undefined, false, undefined, this)
         }, undefined, false, undefined, this),
-        role === "follower" && /* @__PURE__ */ jsx_dev_runtime15.jsxDEV(Button, {
+        role === "follower" && /* @__PURE__ */ jsx_dev_runtime14.jsxDEV(Button, {
           size: "xs",
           variant: "outline",
           onClick: stealLease,
           children: "Take control"
-        }, undefined, false, undefined, this),
-        /* @__PURE__ */ jsx_dev_runtime15.jsxDEV("span", {
-          className: "font-mono text-badge text-muted-foreground tabular-nums",
-          children: [
-            "gen ",
-            gen
-          ]
-        }, undefined, true, undefined, this)
+        }, undefined, false, undefined, this)
       ]
     }, undefined, true, undefined, this),
-    children: /* @__PURE__ */ jsx_dev_runtime15.jsxDEV("div", {
-      className: "flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-5",
+    children: /* @__PURE__ */ jsx_dev_runtime14.jsxDEV("div", {
+      className: "stable-gutter flex min-h-0 flex-1 flex-col overflow-y-auto bg-background px-6 py-6",
       children: [
-        error && /* @__PURE__ */ jsx_dev_runtime15.jsxDEV(Alert, {
-          variant: "destructive",
-          children: /* @__PURE__ */ jsx_dev_runtime15.jsxDEV(AlertDescription, {
-            children: error
+        error && /* @__PURE__ */ jsx_dev_runtime14.jsxDEV("div", {
+          className: "mx-auto mb-4 w-full max-w-2xl",
+          children: /* @__PURE__ */ jsx_dev_runtime14.jsxDEV(Alert, {
+            variant: "destructive",
+            children: /* @__PURE__ */ jsx_dev_runtime14.jsxDEV(AlertDescription, {
+              children: error
+            }, undefined, false, undefined, this)
           }, undefined, false, undefined, this)
         }, undefined, false, undefined, this),
-        !active ? /* @__PURE__ */ jsx_dev_runtime15.jsxDEV("div", {
-          className: "mx-auto my-auto flex max-w-md flex-col items-center gap-2 text-center",
+        !active ? /* @__PURE__ */ jsx_dev_runtime14.jsxDEV("div", {
+          className: "mx-auto my-auto flex max-w-md flex-col items-center gap-3 text-center",
           children: [
-            /* @__PURE__ */ jsx_dev_runtime15.jsxDEV(Scale, {
-              className: "size-6 text-muted-foreground/70",
+            /* @__PURE__ */ jsx_dev_runtime14.jsxDEV(Scale, {
+              className: "size-6 text-subtle-foreground",
               "aria-hidden": true
             }, undefined, false, undefined, this),
-            /* @__PURE__ */ jsx_dev_runtime15.jsxDEV("p", {
+            /* @__PURE__ */ jsx_dev_runtime14.jsxDEV("p", {
               className: "text-body font-medium text-foreground",
               children: "No review open"
             }, undefined, false, undefined, this),
-            /* @__PURE__ */ jsx_dev_runtime15.jsxDEV("p", {
+            /* @__PURE__ */ jsx_dev_runtime14.jsxDEV("p", {
               className: "text-meta text-muted-foreground",
               children: rule
-            }, undefined, false, undefined, this)
-          ]
-        }, undefined, true, undefined, this) : /* @__PURE__ */ jsx_dev_runtime15.jsxDEV("div", {
-          className: "mx-auto flex w-full max-w-4xl flex-col gap-5",
-          children: [
-            /* @__PURE__ */ jsx_dev_runtime15.jsxDEV("div", {
-              className: "flex flex-col gap-2 rounded-xl border border-border bg-card p-4",
+            }, undefined, false, undefined, this),
+            offered.has("open_review") && /* @__PURE__ */ jsx_dev_runtime14.jsxDEV(Button, {
+              size: "xs",
+              variant: "outline",
+              onClick: () => setCreatingReview(true),
               children: [
-                /* @__PURE__ */ jsx_dev_runtime15.jsxDEV("div", {
-                  className: "flex flex-wrap items-center justify-between gap-2",
+                /* @__PURE__ */ jsx_dev_runtime14.jsxDEV(Plus, {
+                  className: "size-3",
+                  "aria-hidden": true
+                }, undefined, false, undefined, this),
+                "New review"
+              ]
+            }, undefined, true, undefined, this)
+          ]
+        }, undefined, true, undefined, this) : /* @__PURE__ */ jsx_dev_runtime14.jsxDEV("div", {
+          className: "mx-auto flex w-full max-w-2xl flex-col gap-7",
+          children: [
+            /* @__PURE__ */ jsx_dev_runtime14.jsxDEV("section", {
+              "aria-label": "Standing",
+              className: "flex flex-col gap-3 border-b border-border-subtle pb-5",
+              children: [
+                /* @__PURE__ */ jsx_dev_runtime14.jsxDEV("div", {
+                  className: "flex flex-wrap items-baseline justify-between gap-2",
                   children: [
-                    /* @__PURE__ */ jsx_dev_runtime15.jsxDEV("div", {
-                      className: "flex items-center gap-2",
+                    /* @__PURE__ */ jsx_dev_runtime14.jsxDEV("div", {
+                      className: "flex items-baseline gap-2.5",
                       children: [
-                        /* @__PURE__ */ jsx_dev_runtime15.jsxDEV("span", {
-                          className: "text-title font-semibold text-foreground tabular-nums",
-                          children: active.standing.complete ? `${active.standing.score} / 100` : "Incomplete"
-                        }, undefined, false, undefined, this),
-                        /* @__PURE__ */ jsx_dev_runtime15.jsxDEV("span", {
+                        /* @__PURE__ */ jsx_dev_runtime14.jsxDEV("span", {
+                          className: "text-2xl font-semibold tracking-tight text-foreground tabular-nums",
+                          children: [
+                            active.standing.complete ? active.standing.score : "—",
+                            /* @__PURE__ */ jsx_dev_runtime14.jsxDEV("span", {
+                              className: "ml-0.5 text-body font-normal text-subtle-foreground",
+                              children: "/100"
+                            }, undefined, false, undefined, this)
+                          ]
+                        }, undefined, true, undefined, this),
+                        /* @__PURE__ */ jsx_dev_runtime14.jsxDEV("span", {
                           className: "text-meta text-muted-foreground",
                           children: active.standing.said
                         }, undefined, false, undefined, this)
                       ]
                     }, undefined, true, undefined, this),
-                    /* @__PURE__ */ jsx_dev_runtime15.jsxDEV("span", {
-                      className: "font-mono text-badge text-muted-foreground",
+                    /* @__PURE__ */ jsx_dev_runtime14.jsxDEV("span", {
+                      className: "font-mono text-badge text-subtle-foreground tabular-nums",
                       children: [
-                        "base ",
                         active.base,
-                        " · head ",
+                        " → ",
                         active.head
                       ]
                     }, undefined, true, undefined, this)
                   ]
                 }, undefined, true, undefined, this),
-                /* @__PURE__ */ jsx_dev_runtime15.jsxDEV("p", {
-                  className: "text-meta text-muted-foreground",
-                  children: rule
-                }, undefined, false, undefined, this)
-              ]
-            }, undefined, true, undefined, this),
-            /* @__PURE__ */ jsx_dev_runtime15.jsxDEV("div", {
-              className: "grid grid-cols-1 gap-2.5 md:grid-cols-2",
-              children: active.perspectives.map((p) => /* @__PURE__ */ jsx_dev_runtime15.jsxDEV("div", {
-                className: cn("flex flex-col gap-2.5 rounded-xl border bg-card p-3.5 transition-colors", filterPerspective === p.name ? "border-primary ring-1 ring-primary/30" : "border-border"),
-                children: [
-                  /* @__PURE__ */ jsx_dev_runtime15.jsxDEV("div", {
-                    className: "flex items-center justify-between gap-2",
-                    children: [
-                      /* @__PURE__ */ jsx_dev_runtime15.jsxDEV("button", {
+                /* @__PURE__ */ jsx_dev_runtime14.jsxDEV("div", {
+                  className: "flex flex-wrap items-center gap-1.5",
+                  children: [
+                    /* @__PURE__ */ jsx_dev_runtime14.jsxDEV("button", {
+                      type: "button",
+                      onClick: () => {
+                        setFilterPerspective("all");
+                        setSigningPerspective(null);
+                      },
+                      className: cn("inline-flex h-6 cursor-pointer items-center gap-1.5 rounded-full px-2.5 text-badge transition-colors", filterPerspective === "all" ? "bg-foreground/[0.09] font-medium text-foreground" : "text-muted-foreground hover:bg-foreground/[0.05] hover:text-foreground"),
+                      children: [
+                        /* @__PURE__ */ jsx_dev_runtime14.jsxDEV("span", {
+                          children: "All"
+                        }, undefined, false, undefined, this),
+                        /* @__PURE__ */ jsx_dev_runtime14.jsxDEV("span", {
+                          className: "font-mono text-subtle-foreground tabular-nums",
+                          children: active.findings.length
+                        }, undefined, false, undefined, this)
+                      ]
+                    }, undefined, true, undefined, this),
+                    active.perspectives.map((p) => {
+                      const selected = filterPerspective === p.name;
+                      return /* @__PURE__ */ jsx_dev_runtime14.jsxDEV("button", {
                         type: "button",
-                        className: "cursor-pointer text-left text-body font-semibold text-foreground hover:underline",
-                        onClick: () => setFilterPerspective(filterPerspective === p.name ? "all" : p.name),
-                        children: p.name
-                      }, undefined, false, undefined, this),
-                      /* @__PURE__ */ jsx_dev_runtime15.jsxDEV("div", {
-                        className: "flex items-center gap-1.5",
+                        onClick: () => {
+                          setFilterPerspective(selected ? "all" : p.name);
+                          setSigningPerspective(null);
+                        },
+                        className: cn("inline-flex h-6 cursor-pointer items-center gap-1.5 rounded-full px-2.5 text-badge transition-colors", selected ? "bg-foreground/[0.09] font-medium text-foreground" : "text-muted-foreground hover:bg-foreground/[0.05] hover:text-foreground"),
                         children: [
-                          p.stale && /* @__PURE__ */ jsx_dev_runtime15.jsxDEV(Badge, {
-                            variant: "destructive",
-                            className: "text-badge",
-                            children: "stale"
+                          /* @__PURE__ */ jsx_dev_runtime14.jsxDEV("span", {
+                            children: p.name
                           }, undefined, false, undefined, this),
-                          /* @__PURE__ */ jsx_dev_runtime15.jsxDEV(Badge, {
-                            variant: p.signed && !p.stale ? "default" : "outline",
-                            className: "font-mono text-badge tabular-nums",
-                            children: p.score === null ? "unsigned" : `${p.score}`
+                          /* @__PURE__ */ jsx_dev_runtime14.jsxDEV("span", {
+                            className: cn("font-mono tabular-nums", p.stale ? "text-destructive" : p.signed ? "text-foreground/80" : "text-subtle-foreground"),
+                            children: p.stale ? "stale" : p.score === null ? "unsigned" : p.score
                           }, undefined, false, undefined, this)
                         ]
-                      }, undefined, true, undefined, this)
-                    ]
-                  }, undefined, true, undefined, this),
-                  /* @__PURE__ */ jsx_dev_runtime15.jsxDEV("p", {
-                    className: "text-meta text-muted-foreground",
-                    children: p.framing
-                  }, undefined, false, undefined, this),
-                  /* @__PURE__ */ jsx_dev_runtime15.jsxDEV("div", {
-                    className: "font-mono text-badge text-muted-foreground",
-                    children: p.sum
-                  }, undefined, false, undefined, this),
-                  p.signature && /* @__PURE__ */ jsx_dev_runtime15.jsxDEV("div", {
-                    className: "rounded-md bg-muted/60 px-2.5 py-1.5 text-meta text-foreground/90",
-                    children: [
-                      /* @__PURE__ */ jsx_dev_runtime15.jsxDEV("span", {
-                        className: "font-medium",
-                        children: p.signature.by
-                      }, undefined, false, undefined, this),
-                      " on",
-                      " ",
-                      /* @__PURE__ */ jsx_dev_runtime15.jsxDEV("code", {
-                        className: "font-mono text-badge",
-                        children: p.signature.head
-                      }, undefined, false, undefined, this),
-                      ": ",
-                      p.signature.note
-                    ]
-                  }, undefined, true, undefined, this),
-                  /* @__PURE__ */ jsx_dev_runtime15.jsxDEV("form", {
-                    className: "flex gap-1.5 pt-1",
-                    onSubmit: (e) => {
-                      e.preventDefault();
-                      const note = (signNotes[p.name] ?? "").trim();
-                      if (!note) {
-                        return;
-                      }
-                      act("sign", { id: active.id, perspective: p.name, note }).then((res) => {
-                        if (res.result.ok) {
-                          setSignNotes((cur) => ({ ...cur, [p.name]: "" }));
+                      }, p.name, true, undefined, this);
+                    })
+                  ]
+                }, undefined, true, undefined, this),
+                selectedPerspective && /* @__PURE__ */ jsx_dev_runtime14.jsxDEV("div", {
+                  className: "flex flex-col gap-2 border-t border-border-subtle pt-3",
+                  children: [
+                    /* @__PURE__ */ jsx_dev_runtime14.jsxDEV("div", {
+                      className: "flex items-start justify-between gap-3",
+                      children: [
+                        /* @__PURE__ */ jsx_dev_runtime14.jsxDEV("div", {
+                          className: "flex min-w-0 flex-col gap-0.5",
+                          children: [
+                            /* @__PURE__ */ jsx_dev_runtime14.jsxDEV("div", {
+                              className: "flex items-center gap-2",
+                              children: [
+                                /* @__PURE__ */ jsx_dev_runtime14.jsxDEV("span", {
+                                  className: "text-body font-medium text-foreground",
+                                  children: selectedPerspective.name
+                                }, undefined, false, undefined, this),
+                                /* @__PURE__ */ jsx_dev_runtime14.jsxDEV("span", {
+                                  className: "font-mono text-badge text-subtle-foreground tabular-nums",
+                                  children: selectedPerspective.sum
+                                }, undefined, false, undefined, this)
+                              ]
+                            }, undefined, true, undefined, this),
+                            /* @__PURE__ */ jsx_dev_runtime14.jsxDEV("p", {
+                              className: "text-meta text-muted-foreground",
+                              children: selectedPerspective.framing
+                            }, undefined, false, undefined, this)
+                          ]
+                        }, undefined, true, undefined, this),
+                        /* @__PURE__ */ jsx_dev_runtime14.jsxDEV(Button, {
+                          size: "xs",
+                          variant: "ghost",
+                          onClick: () => {
+                            setSigningPerspective(signingPerspective === selectedPerspective.name ? null : selectedPerspective.name);
+                            setSignNote("");
+                          },
+                          children: [
+                            /* @__PURE__ */ jsx_dev_runtime14.jsxDEV(CircleCheck, {
+                              className: "size-3",
+                              "aria-hidden": true
+                            }, undefined, false, undefined, this),
+                            selectedPerspective.signed ? "Re-sign" : "Sign"
+                          ]
+                        }, undefined, true, undefined, this)
+                      ]
+                    }, undefined, true, undefined, this),
+                    selectedPerspective.signature && /* @__PURE__ */ jsx_dev_runtime14.jsxDEV("div", {
+                      className: "border-l-2 border-border pl-3 text-meta text-foreground/90",
+                      children: [
+                        /* @__PURE__ */ jsx_dev_runtime14.jsxDEV("span", {
+                          className: "font-medium",
+                          children: selectedPerspective.signature.by
+                        }, undefined, false, undefined, this),
+                        " ",
+                        /* @__PURE__ */ jsx_dev_runtime14.jsxDEV("span", {
+                          className: "font-mono text-badge text-subtle-foreground",
+                          children: selectedPerspective.signature.head
+                        }, undefined, false, undefined, this),
+                        " ",
+                        "— ",
+                        selectedPerspective.signature.note
+                      ]
+                    }, undefined, true, undefined, this),
+                    signingPerspective === selectedPerspective.name && /* @__PURE__ */ jsx_dev_runtime14.jsxDEV("form", {
+                      className: "flex items-center gap-1.5",
+                      onKeyDown: (e) => {
+                        if (e.key === "Escape") {
+                          setSigningPerspective(null);
                         }
-                      });
-                    },
-                    children: [
-                      /* @__PURE__ */ jsx_dev_runtime15.jsxDEV(Input, {
-                        value: signNotes[p.name] ?? "",
-                        onChange: (e) => setSignNotes((cur) => ({ ...cur, [p.name]: e.target.value })),
-                        placeholder: `Sign ${p.name} — what you read…`,
-                        className: "h-7 flex-1 text-meta"
-                      }, undefined, false, undefined, this),
-                      /* @__PURE__ */ jsx_dev_runtime15.jsxDEV(Button, {
-                        size: "xs",
-                        type: "submit",
-                        variant: p.signed ? "outline" : "default",
-                        children: [
-                          /* @__PURE__ */ jsx_dev_runtime15.jsxDEV(CircleCheck, {
-                            className: "size-3",
-                            "aria-hidden": true
-                          }, undefined, false, undefined, this),
-                          "Sign"
-                        ]
-                      }, undefined, true, undefined, this)
-                    ]
-                  }, undefined, true, undefined, this)
-                ]
-              }, p.name, true, undefined, this))
-            }, undefined, false, undefined, this),
-            /* @__PURE__ */ jsx_dev_runtime15.jsxDEV("div", {
-              className: "flex flex-col gap-2 rounded-xl border border-border bg-card p-4",
+                      },
+                      onSubmit: (e) => {
+                        e.preventDefault();
+                        const note = signNote.trim();
+                        if (!note) {
+                          return;
+                        }
+                        act("sign", {
+                          id: active.id,
+                          perspective: selectedPerspective.name,
+                          note
+                        }).then((res) => {
+                          if (res.result.ok) {
+                            setSignNote("");
+                            setSigningPerspective(null);
+                          }
+                        });
+                      },
+                      children: [
+                        /* @__PURE__ */ jsx_dev_runtime14.jsxDEV(Input, {
+                          autoFocus: true,
+                          value: signNote,
+                          onChange: (e) => setSignNote(e.target.value),
+                          placeholder: `Sign ${selectedPerspective.name} — what you verified…`,
+                          className: "h-7 flex-1 text-meta"
+                        }, undefined, false, undefined, this),
+                        /* @__PURE__ */ jsx_dev_runtime14.jsxDEV(Button, {
+                          size: "xs",
+                          type: "submit",
+                          children: "Save"
+                        }, undefined, false, undefined, this),
+                        /* @__PURE__ */ jsx_dev_runtime14.jsxDEV(Button, {
+                          size: "xs",
+                          variant: "ghost",
+                          type: "button",
+                          onClick: () => setSigningPerspective(null),
+                          children: "Cancel"
+                        }, undefined, false, undefined, this)
+                      ]
+                    }, undefined, true, undefined, this)
+                  ]
+                }, undefined, true, undefined, this)
+              ]
+            }, undefined, true, undefined, this),
+            /* @__PURE__ */ jsx_dev_runtime14.jsxDEV("section", {
+              "aria-label": "Builder account",
+              className: "flex flex-col gap-2 border-b border-border-subtle pb-5",
               children: [
-                /* @__PURE__ */ jsx_dev_runtime15.jsxDEV("span", {
-                  className: "text-badge font-medium tracking-wide text-muted-foreground uppercase",
-                  children: "Builder account"
-                }, undefined, false, undefined, this),
-                active.account && /* @__PURE__ */ jsx_dev_runtime15.jsxDEV("p", {
-                  className: "text-body whitespace-pre-wrap text-foreground",
-                  children: active.account
-                }, undefined, false, undefined, this),
-                /* @__PURE__ */ jsx_dev_runtime15.jsxDEV("form", {
+                /* @__PURE__ */ jsx_dev_runtime14.jsxDEV("div", {
+                  className: "flex items-center justify-between gap-2",
+                  children: [
+                    /* @__PURE__ */ jsx_dev_runtime14.jsxDEV("span", {
+                      className: "text-meta font-semibold text-muted-foreground",
+                      children: "Account"
+                    }, undefined, false, undefined, this),
+                    /* @__PURE__ */ jsx_dev_runtime14.jsxDEV(Button, {
+                      size: "xs",
+                      variant: "ghost",
+                      onClick: () => {
+                        setEditingAccount((v) => !v);
+                        setAccountDraft(active.account);
+                      },
+                      children: editingAccount ? "Cancel" : active.account ? "Edit" : "Add"
+                    }, undefined, false, undefined, this)
+                  ]
+                }, undefined, true, undefined, this),
+                editingAccount ? /* @__PURE__ */ jsx_dev_runtime14.jsxDEV("form", {
                   className: "flex flex-col gap-2",
                   onSubmit: (e) => {
                     e.preventDefault();
@@ -31424,275 +31528,346 @@ function ReviewApp() {
                     }
                     act("account", { id: active.id, text: accountDraft }).then((res) => {
                       if (res.result.ok) {
-                        setAccountDraft("");
+                        setEditingAccount(false);
                       }
                     });
                   },
                   children: [
-                    /* @__PURE__ */ jsx_dev_runtime15.jsxDEV(Textarea, {
-                      rows: 2,
+                    /* @__PURE__ */ jsx_dev_runtime14.jsxDEV(Textarea, {
+                      autoFocus: true,
+                      rows: 3,
                       value: accountDraft,
                       onChange: (e) => setAccountDraft(e.target.value),
                       placeholder: "Explain what changed, why, and what was verified…",
                       className: "text-meta"
                     }, undefined, false, undefined, this),
-                    /* @__PURE__ */ jsx_dev_runtime15.jsxDEV("div", {
-                      className: "flex justify-end",
-                      children: /* @__PURE__ */ jsx_dev_runtime15.jsxDEV(Button, {
-                        size: "xs",
-                        type: "submit",
-                        variant: "outline",
-                        children: "Update account"
-                      }, undefined, false, undefined, this)
-                    }, undefined, false, undefined, this)
-                  ]
-                }, undefined, true, undefined, this)
-              ]
-            }, undefined, true, undefined, this),
-            /* @__PURE__ */ jsx_dev_runtime15.jsxDEV("form", {
-              className: "flex flex-col gap-2 rounded-xl border border-border bg-card p-4",
-              onSubmit: (e) => {
-                e.preventDefault();
-                if (!findingWhere.trim() || !findingSummary.trim()) {
-                  return;
-                }
-                act("finding", {
-                  id: active.id,
-                  perspective: findingPerspective,
-                  severity: findingSeverity,
-                  where: findingWhere,
-                  summary: findingSummary
-                }).then((res) => {
-                  if (res.result.ok) {
-                    setFindingWhere("");
-                    setFindingSummary("");
-                  }
-                });
-              },
-              children: [
-                /* @__PURE__ */ jsx_dev_runtime15.jsxDEV("span", {
-                  className: "text-badge font-medium tracking-wide text-muted-foreground uppercase",
-                  children: "Record finding"
-                }, undefined, false, undefined, this),
-                /* @__PURE__ */ jsx_dev_runtime15.jsxDEV("div", {
-                  className: "flex flex-wrap gap-2",
-                  children: [
-                    /* @__PURE__ */ jsx_dev_runtime15.jsxDEV(Select2, {
-                      value: findingPerspective,
-                      onValueChange: setFindingPerspective,
+                    /* @__PURE__ */ jsx_dev_runtime14.jsxDEV("div", {
+                      className: "flex justify-end gap-1.5",
                       children: [
-                        /* @__PURE__ */ jsx_dev_runtime15.jsxDEV(SelectTrigger2, {
-                          className: "h-8 w-40 text-meta",
-                          children: /* @__PURE__ */ jsx_dev_runtime15.jsxDEV(SelectValue2, {}, undefined, false, undefined, this)
-                        }, undefined, false, undefined, this),
-                        /* @__PURE__ */ jsx_dev_runtime15.jsxDEV(SelectContent2, {
-                          children: active.perspectives.map((p) => /* @__PURE__ */ jsx_dev_runtime15.jsxDEV(SelectItem2, {
-                            value: p.name,
-                            children: p.name
-                          }, p.name, false, undefined, this))
-                        }, undefined, false, undefined, this)
-                      ]
-                    }, undefined, true, undefined, this),
-                    /* @__PURE__ */ jsx_dev_runtime15.jsxDEV(Select2, {
-                      value: findingSeverity,
-                      onValueChange: (v) => setFindingSeverity(v),
-                      children: [
-                        /* @__PURE__ */ jsx_dev_runtime15.jsxDEV(SelectTrigger2, {
-                          className: "h-8 w-32 text-meta",
-                          children: /* @__PURE__ */ jsx_dev_runtime15.jsxDEV(SelectValue2, {}, undefined, false, undefined, this)
-                        }, undefined, false, undefined, this),
-                        /* @__PURE__ */ jsx_dev_runtime15.jsxDEV(SelectContent2, {
-                          children: [
-                            /* @__PURE__ */ jsx_dev_runtime15.jsxDEV(SelectItem2, {
-                              value: "blocker",
-                              children: "blocker (−40)"
-                            }, undefined, false, undefined, this),
-                            /* @__PURE__ */ jsx_dev_runtime15.jsxDEV(SelectItem2, {
-                              value: "should",
-                              children: "should (−10)"
-                            }, undefined, false, undefined, this),
-                            /* @__PURE__ */ jsx_dev_runtime15.jsxDEV(SelectItem2, {
-                              value: "note",
-                              children: "note (−2)"
-                            }, undefined, false, undefined, this)
-                          ]
-                        }, undefined, true, undefined, this)
-                      ]
-                    }, undefined, true, undefined, this),
-                    /* @__PURE__ */ jsx_dev_runtime15.jsxDEV(Input, {
-                      value: findingWhere,
-                      onChange: (e) => setFindingWhere(e.target.value),
-                      placeholder: "file.ts:42",
-                      className: "h-8 min-w-44 flex-1 font-mono text-meta"
-                    }, undefined, false, undefined, this)
-                  ]
-                }, undefined, true, undefined, this),
-                /* @__PURE__ */ jsx_dev_runtime15.jsxDEV("div", {
-                  className: "flex gap-2",
-                  children: [
-                    /* @__PURE__ */ jsx_dev_runtime15.jsxDEV(Input, {
-                      value: findingSummary,
-                      onChange: (e) => setFindingSummary(e.target.value),
-                      placeholder: "Concrete evidence-backed finding…",
-                      className: "h-8 flex-1 text-meta"
-                    }, undefined, false, undefined, this),
-                    /* @__PURE__ */ jsx_dev_runtime15.jsxDEV(Button, {
-                      size: "sm",
-                      type: "submit",
-                      children: [
-                        /* @__PURE__ */ jsx_dev_runtime15.jsxDEV(ShieldExclamationPoint, {
-                          className: "size-3.5",
-                          "aria-hidden": true
-                        }, undefined, false, undefined, this),
-                        "Add"
-                      ]
-                    }, undefined, true, undefined, this)
-                  ]
-                }, undefined, true, undefined, this)
-              ]
-            }, undefined, true, undefined, this),
-            /* @__PURE__ */ jsx_dev_runtime15.jsxDEV("div", {
-              className: "flex flex-col gap-2",
-              children: [
-                /* @__PURE__ */ jsx_dev_runtime15.jsxDEV("div", {
-                  className: "flex items-center justify-between",
-                  children: [
-                    /* @__PURE__ */ jsx_dev_runtime15.jsxDEV("span", {
-                      className: "text-badge font-medium tracking-wide text-muted-foreground uppercase",
-                      children: [
-                        "Findings (",
-                        visibleFindings.length,
-                        ")",
-                        filterPerspective !== "all" ? ` · ${filterPerspective}` : ""
-                      ]
-                    }, undefined, true, undefined, this),
-                    filterPerspective !== "all" && /* @__PURE__ */ jsx_dev_runtime15.jsxDEV(Button, {
-                      size: "xs",
-                      variant: "ghost",
-                      onClick: () => setFilterPerspective("all"),
-                      children: "Show all"
-                    }, undefined, false, undefined, this)
-                  ]
-                }, undefined, true, undefined, this),
-                visibleFindings.length === 0 ? /* @__PURE__ */ jsx_dev_runtime15.jsxDEV("p", {
-                  className: "rounded-xl border border-dashed border-border p-4 text-center text-meta text-muted-foreground",
-                  children: "No findings recorded yet."
-                }, undefined, false, undefined, this) : visibleFindings.map((f) => /* @__PURE__ */ jsx_dev_runtime15.jsxDEV("div", {
-                  className: "flex flex-col gap-2 rounded-xl border border-border bg-card p-3.5",
-                  children: [
-                    /* @__PURE__ */ jsx_dev_runtime15.jsxDEV("div", {
-                      className: "flex flex-wrap items-center justify-between gap-2",
-                      children: [
-                        /* @__PURE__ */ jsx_dev_runtime15.jsxDEV("div", {
-                          className: "flex items-center gap-2",
-                          children: [
-                            /* @__PURE__ */ jsx_dev_runtime15.jsxDEV("span", {
-                              className: "font-mono text-badge text-muted-foreground",
-                              children: [
-                                "#",
-                                f.id
-                              ]
-                            }, undefined, true, undefined, this),
-                            /* @__PURE__ */ jsx_dev_runtime15.jsxDEV(Badge, {
-                              variant: "outline",
-                              className: cn("text-badge", severityTone(f.severity)),
-                              children: f.severity
-                            }, undefined, false, undefined, this),
-                            /* @__PURE__ */ jsx_dev_runtime15.jsxDEV(Badge, {
-                              variant: "secondary",
-                              className: "text-badge",
-                              children: f.perspective
-                            }, undefined, false, undefined, this),
-                            /* @__PURE__ */ jsx_dev_runtime15.jsxDEV("code", {
-                              className: "font-mono text-badge text-muted-foreground",
-                              children: f.where
-                            }, undefined, false, undefined, this)
-                          ]
-                        }, undefined, true, undefined, this),
-                        /* @__PURE__ */ jsx_dev_runtime15.jsxDEV("div", {
-                          className: "flex items-center gap-1.5",
-                          children: [
-                            /* @__PURE__ */ jsx_dev_runtime15.jsxDEV(Badge, {
-                              variant: f.state === "closed" ? "default" : "outline",
-                              className: "text-badge",
-                              children: f.state
-                            }, undefined, false, undefined, this),
-                            f.state !== "closed" ? /* @__PURE__ */ jsx_dev_runtime15.jsxDEV(Button, {
-                              size: "xs",
-                              variant: "outline",
-                              onClick: () => void act("resolve", { id: active.id, finding: f.id, state: "closed" }),
-                              children: "Close"
-                            }, undefined, false, undefined, this) : /* @__PURE__ */ jsx_dev_runtime15.jsxDEV(Button, {
-                              size: "xs",
-                              variant: "ghost",
-                              onClick: () => void act("resolve", { id: active.id, finding: f.id, state: "open" }),
-                              children: "Reopen"
-                            }, undefined, false, undefined, this)
-                          ]
-                        }, undefined, true, undefined, this)
-                      ]
-                    }, undefined, true, undefined, this),
-                    /* @__PURE__ */ jsx_dev_runtime15.jsxDEV("p", {
-                      className: "text-body text-foreground",
-                      children: f.summary
-                    }, undefined, false, undefined, this),
-                    f.answer && /* @__PURE__ */ jsx_dev_runtime15.jsxDEV("div", {
-                      className: "rounded-md bg-muted/60 px-2.5 py-1.5 text-meta text-foreground/90",
-                      children: [
-                        /* @__PURE__ */ jsx_dev_runtime15.jsxDEV("span", {
-                          className: "font-medium",
-                          children: [
-                            f.answer.by,
-                            ":"
-                          ]
-                        }, undefined, true, undefined, this),
-                        " ",
-                        f.answer.text
-                      ]
-                    }, undefined, true, undefined, this),
-                    f.state !== "closed" && /* @__PURE__ */ jsx_dev_runtime15.jsxDEV("div", {
-                      className: "flex gap-1.5 pt-1",
-                      children: [
-                        /* @__PURE__ */ jsx_dev_runtime15.jsxDEV(Input, {
-                          value: answerDrafts[f.id] ?? "",
-                          onChange: (e) => setAnswerDrafts((cur) => ({ ...cur, [f.id]: e.target.value })),
-                          placeholder: "Builder answer…",
-                          className: "h-7 flex-1 text-meta"
-                        }, undefined, false, undefined, this),
-                        /* @__PURE__ */ jsx_dev_runtime15.jsxDEV(Button, {
-                          size: "xs",
-                          variant: "outline",
-                          onClick: () => {
-                            const text = (answerDrafts[f.id] ?? "").trim();
-                            if (text) {
-                              act("answer", { id: active.id, finding: f.id, state: "fixed", text }).then((r) => {
-                                if (r.result.ok) {
-                                  setAnswerDrafts((cur) => ({ ...cur, [f.id]: "" }));
-                                }
-                              });
-                            }
-                          },
-                          children: "Mark fixed"
-                        }, undefined, false, undefined, this),
-                        /* @__PURE__ */ jsx_dev_runtime15.jsxDEV(Button, {
+                        /* @__PURE__ */ jsx_dev_runtime14.jsxDEV(Button, {
                           size: "xs",
                           variant: "ghost",
-                          onClick: () => {
-                            const text = (answerDrafts[f.id] ?? "").trim();
-                            if (text) {
-                              act("answer", { id: active.id, finding: f.id, state: "disputed", text }).then((r) => {
-                                if (r.result.ok) {
-                                  setAnswerDrafts((cur) => ({ ...cur, [f.id]: "" }));
-                                }
-                              });
-                            }
-                          },
-                          children: "Dispute"
+                          type: "button",
+                          onClick: () => setEditingAccount(false),
+                          children: "Cancel"
+                        }, undefined, false, undefined, this),
+                        /* @__PURE__ */ jsx_dev_runtime14.jsxDEV(Button, {
+                          size: "xs",
+                          type: "submit",
+                          children: "Save"
                         }, undefined, false, undefined, this)
                       ]
                     }, undefined, true, undefined, this)
                   ]
-                }, f.id, true, undefined, this))
+                }, undefined, true, undefined, this) : active.account ? /* @__PURE__ */ jsx_dev_runtime14.jsxDEV("p", {
+                  className: "text-body leading-relaxed whitespace-pre-wrap text-foreground/95",
+                  children: active.account
+                }, undefined, false, undefined, this) : /* @__PURE__ */ jsx_dev_runtime14.jsxDEV("p", {
+                  className: "text-meta text-subtle-foreground",
+                  children: "No builder account recorded yet."
+                }, undefined, false, undefined, this)
+              ]
+            }, undefined, true, undefined, this),
+            /* @__PURE__ */ jsx_dev_runtime14.jsxDEV("section", {
+              "aria-label": "Findings",
+              className: "flex flex-col gap-2",
+              children: [
+                /* @__PURE__ */ jsx_dev_runtime14.jsxDEV("div", {
+                  className: "flex items-center justify-between gap-2 pb-1",
+                  children: [
+                    /* @__PURE__ */ jsx_dev_runtime14.jsxDEV("div", {
+                      className: "flex items-baseline gap-2",
+                      children: [
+                        /* @__PURE__ */ jsx_dev_runtime14.jsxDEV("span", {
+                          className: "text-meta font-semibold text-muted-foreground",
+                          children: "Findings"
+                        }, undefined, false, undefined, this),
+                        /* @__PURE__ */ jsx_dev_runtime14.jsxDEV("span", {
+                          className: "font-mono text-meta text-subtle-foreground tabular-nums",
+                          children: visibleFindings.length
+                        }, undefined, false, undefined, this)
+                      ]
+                    }, undefined, true, undefined, this),
+                    /* @__PURE__ */ jsx_dev_runtime14.jsxDEV(Button, {
+                      size: "xs",
+                      variant: "ghost",
+                      onClick: () => {
+                        setAddingFinding((v) => !v);
+                        if (filterPerspective !== "all") {
+                          setFindingPerspective(filterPerspective);
+                        }
+                      },
+                      children: addingFinding ? /* @__PURE__ */ jsx_dev_runtime14.jsxDEV(jsx_dev_runtime14.Fragment, {
+                        children: [
+                          /* @__PURE__ */ jsx_dev_runtime14.jsxDEV(X, {
+                            className: "size-3",
+                            "aria-hidden": true
+                          }, undefined, false, undefined, this),
+                          /* @__PURE__ */ jsx_dev_runtime14.jsxDEV("span", {
+                            children: "Cancel"
+                          }, undefined, false, undefined, this)
+                        ]
+                      }, undefined, true, undefined, this) : /* @__PURE__ */ jsx_dev_runtime14.jsxDEV(jsx_dev_runtime14.Fragment, {
+                        children: [
+                          /* @__PURE__ */ jsx_dev_runtime14.jsxDEV(Plus, {
+                            className: "size-3",
+                            "aria-hidden": true
+                          }, undefined, false, undefined, this),
+                          /* @__PURE__ */ jsx_dev_runtime14.jsxDEV("span", {
+                            children: "Finding"
+                          }, undefined, false, undefined, this)
+                        ]
+                      }, undefined, true, undefined, this)
+                    }, undefined, false, undefined, this)
+                  ]
+                }, undefined, true, undefined, this),
+                addingFinding && /* @__PURE__ */ jsx_dev_runtime14.jsxDEV("form", {
+                  className: "mb-2 flex flex-col gap-2 border-b border-border-subtle pb-4",
+                  onSubmit: (e) => {
+                    e.preventDefault();
+                    if (!findingWhere.trim() || !findingSummary.trim()) {
+                      return;
+                    }
+                    act("finding", {
+                      id: active.id,
+                      perspective: findingPerspective,
+                      severity: findingSeverity,
+                      where: findingWhere,
+                      summary: findingSummary
+                    }).then((res) => {
+                      if (res.result.ok) {
+                        setFindingWhere("");
+                        setFindingSummary("");
+                        setAddingFinding(false);
+                      }
+                    });
+                  },
+                  children: [
+                    /* @__PURE__ */ jsx_dev_runtime14.jsxDEV("div", {
+                      className: "flex flex-wrap gap-1.5",
+                      children: [
+                        /* @__PURE__ */ jsx_dev_runtime14.jsxDEV(Select2, {
+                          value: findingPerspective,
+                          onValueChange: setFindingPerspective,
+                          children: [
+                            /* @__PURE__ */ jsx_dev_runtime14.jsxDEV(SelectTrigger2, {
+                              className: "h-7 w-36 text-meta",
+                              children: /* @__PURE__ */ jsx_dev_runtime14.jsxDEV(SelectValue2, {}, undefined, false, undefined, this)
+                            }, undefined, false, undefined, this),
+                            /* @__PURE__ */ jsx_dev_runtime14.jsxDEV(SelectContent2, {
+                              children: active.perspectives.map((p) => /* @__PURE__ */ jsx_dev_runtime14.jsxDEV(SelectItem2, {
+                                value: p.name,
+                                children: p.name
+                              }, p.name, false, undefined, this))
+                            }, undefined, false, undefined, this)
+                          ]
+                        }, undefined, true, undefined, this),
+                        /* @__PURE__ */ jsx_dev_runtime14.jsxDEV(Select2, {
+                          value: findingSeverity,
+                          onValueChange: (v) => setFindingSeverity(v),
+                          children: [
+                            /* @__PURE__ */ jsx_dev_runtime14.jsxDEV(SelectTrigger2, {
+                              className: "h-7 w-32 text-meta",
+                              children: /* @__PURE__ */ jsx_dev_runtime14.jsxDEV(SelectValue2, {}, undefined, false, undefined, this)
+                            }, undefined, false, undefined, this),
+                            /* @__PURE__ */ jsx_dev_runtime14.jsxDEV(SelectContent2, {
+                              children: [
+                                /* @__PURE__ */ jsx_dev_runtime14.jsxDEV(SelectItem2, {
+                                  value: "blocker",
+                                  children: "blocker (−40)"
+                                }, undefined, false, undefined, this),
+                                /* @__PURE__ */ jsx_dev_runtime14.jsxDEV(SelectItem2, {
+                                  value: "should",
+                                  children: "should (−10)"
+                                }, undefined, false, undefined, this),
+                                /* @__PURE__ */ jsx_dev_runtime14.jsxDEV(SelectItem2, {
+                                  value: "note",
+                                  children: "note (−2)"
+                                }, undefined, false, undefined, this)
+                              ]
+                            }, undefined, true, undefined, this)
+                          ]
+                        }, undefined, true, undefined, this),
+                        /* @__PURE__ */ jsx_dev_runtime14.jsxDEV(Input, {
+                          value: findingWhere,
+                          onChange: (e) => setFindingWhere(e.target.value),
+                          placeholder: "file.ts:42",
+                          className: "h-7 min-w-40 flex-1 font-mono text-meta"
+                        }, undefined, false, undefined, this)
+                      ]
+                    }, undefined, true, undefined, this),
+                    /* @__PURE__ */ jsx_dev_runtime14.jsxDEV("div", {
+                      className: "flex gap-1.5",
+                      children: [
+                        /* @__PURE__ */ jsx_dev_runtime14.jsxDEV(Input, {
+                          autoFocus: true,
+                          value: findingSummary,
+                          onChange: (e) => setFindingSummary(e.target.value),
+                          placeholder: "Concrete evidence-backed finding…",
+                          className: "h-7 flex-1 text-meta"
+                        }, undefined, false, undefined, this),
+                        /* @__PURE__ */ jsx_dev_runtime14.jsxDEV(Button, {
+                          size: "xs",
+                          type: "submit",
+                          children: "Add"
+                        }, undefined, false, undefined, this)
+                      ]
+                    }, undefined, true, undefined, this)
+                  ]
+                }, undefined, true, undefined, this),
+                visibleFindings.length === 0 ? /* @__PURE__ */ jsx_dev_runtime14.jsxDEV("p", {
+                  className: "py-4 text-meta text-subtle-foreground",
+                  children: "No findings recorded yet."
+                }, undefined, false, undefined, this) : /* @__PURE__ */ jsx_dev_runtime14.jsxDEV("div", {
+                  className: "flex flex-col",
+                  children: visibleFindings.map((f) => {
+                    const isAnswering = answeringFindingId === f.id;
+                    return /* @__PURE__ */ jsx_dev_runtime14.jsxDEV("div", {
+                      className: "relative flex flex-col gap-1.5 border-b border-border-subtle py-3 pl-3.5",
+                      children: [
+                        /* @__PURE__ */ jsx_dev_runtime14.jsxDEV("span", {
+                          "aria-hidden": true,
+                          className: cn("absolute top-3 bottom-3 left-0 w-0.5 rounded-full", severityGutter(f.severity))
+                        }, undefined, false, undefined, this),
+                        /* @__PURE__ */ jsx_dev_runtime14.jsxDEV("div", {
+                          className: "flex min-h-5 flex-wrap items-center justify-between gap-2",
+                          children: [
+                            /* @__PURE__ */ jsx_dev_runtime14.jsxDEV("div", {
+                              className: "flex min-w-0 items-center gap-2 font-mono text-badge text-subtle-foreground",
+                              children: [
+                                /* @__PURE__ */ jsx_dev_runtime14.jsxDEV("span", {
+                                  className: "tabular-nums",
+                                  children: [
+                                    "#",
+                                    f.id
+                                  ]
+                                }, undefined, true, undefined, this),
+                                /* @__PURE__ */ jsx_dev_runtime14.jsxDEV("span", {
+                                  className: "text-muted-foreground",
+                                  children: f.perspective
+                                }, undefined, false, undefined, this),
+                                /* @__PURE__ */ jsx_dev_runtime14.jsxDEV("span", {
+                                  className: "truncate",
+                                  children: f.where
+                                }, undefined, false, undefined, this),
+                                f.state !== "open" && /* @__PURE__ */ jsx_dev_runtime14.jsxDEV("span", {
+                                  className: cn("font-sans", f.state === "closed" ? "text-subtle-foreground" : "text-primary"),
+                                  children: f.state
+                                }, undefined, false, undefined, this)
+                              ]
+                            }, undefined, true, undefined, this),
+                            /* @__PURE__ */ jsx_dev_runtime14.jsxDEV("div", {
+                              className: "flex shrink-0 items-center gap-1",
+                              children: [
+                                f.state !== "closed" && /* @__PURE__ */ jsx_dev_runtime14.jsxDEV(Button, {
+                                  size: "xs",
+                                  variant: "ghost",
+                                  onClick: () => {
+                                    setAnsweringFindingId(isAnswering ? null : f.id);
+                                    setAnswerDraft("");
+                                  },
+                                  children: isAnswering ? "Cancel" : "Answer"
+                                }, undefined, false, undefined, this),
+                                f.state !== "closed" ? /* @__PURE__ */ jsx_dev_runtime14.jsxDEV(Button, {
+                                  size: "xs",
+                                  variant: "ghost",
+                                  onClick: () => void act("resolve", { id: active.id, finding: f.id, state: "closed" }),
+                                  children: "Close"
+                                }, undefined, false, undefined, this) : /* @__PURE__ */ jsx_dev_runtime14.jsxDEV(Button, {
+                                  size: "xs",
+                                  variant: "ghost",
+                                  onClick: () => void act("resolve", { id: active.id, finding: f.id, state: "open" }),
+                                  children: "Reopen"
+                                }, undefined, false, undefined, this)
+                              ]
+                            }, undefined, true, undefined, this)
+                          ]
+                        }, undefined, true, undefined, this),
+                        /* @__PURE__ */ jsx_dev_runtime14.jsxDEV("p", {
+                          className: cn("text-body leading-snug", f.state === "closed" ? "text-muted-foreground" : "text-foreground"),
+                          children: f.summary
+                        }, undefined, false, undefined, this),
+                        f.answer && /* @__PURE__ */ jsx_dev_runtime14.jsxDEV("p", {
+                          className: "border-l-2 border-border-subtle pl-2.5 text-meta text-muted-foreground",
+                          children: [
+                            /* @__PURE__ */ jsx_dev_runtime14.jsxDEV("span", {
+                              className: "font-medium text-foreground/85",
+                              children: [
+                                f.answer.by,
+                                ":"
+                              ]
+                            }, undefined, true, undefined, this),
+                            " ",
+                            f.answer.text
+                          ]
+                        }, undefined, true, undefined, this),
+                        isAnswering && /* @__PURE__ */ jsx_dev_runtime14.jsxDEV("form", {
+                          className: "flex flex-wrap items-center gap-1.5 pt-1",
+                          onKeyDown: (e) => {
+                            if (e.key === "Escape") {
+                              setAnsweringFindingId(null);
+                            }
+                          },
+                          onSubmit: (e) => {
+                            e.preventDefault();
+                            const text = answerDraft.trim();
+                            if (!text) {
+                              return;
+                            }
+                            act("answer", {
+                              id: active.id,
+                              finding: f.id,
+                              state: "fixed",
+                              text
+                            }).then((r) => {
+                              if (r.result.ok) {
+                                setAnswerDraft("");
+                                setAnsweringFindingId(null);
+                              }
+                            });
+                          },
+                          children: [
+                            /* @__PURE__ */ jsx_dev_runtime14.jsxDEV(Input, {
+                              autoFocus: true,
+                              value: answerDraft,
+                              onChange: (e) => setAnswerDraft(e.target.value),
+                              placeholder: "Builder answer…",
+                              className: "h-7 min-w-44 flex-1 text-meta"
+                            }, undefined, false, undefined, this),
+                            /* @__PURE__ */ jsx_dev_runtime14.jsxDEV(Button, {
+                              size: "xs",
+                              type: "submit",
+                              children: "Mark fixed"
+                            }, undefined, false, undefined, this),
+                            /* @__PURE__ */ jsx_dev_runtime14.jsxDEV(Button, {
+                              size: "xs",
+                              variant: "ghost",
+                              type: "button",
+                              onClick: () => {
+                                const text = answerDraft.trim();
+                                if (!text) {
+                                  return;
+                                }
+                                act("answer", {
+                                  id: active.id,
+                                  finding: f.id,
+                                  state: "disputed",
+                                  text
+                                }).then((r) => {
+                                  if (r.result.ok) {
+                                    setAnswerDraft("");
+                                    setAnsweringFindingId(null);
+                                  }
+                                });
+                              },
+                              children: "Dispute"
+                            }, undefined, false, undefined, this)
+                          ]
+                        }, undefined, true, undefined, this)
+                      ]
+                    }, f.id, true, undefined, this);
+                  })
+                }, undefined, false, undefined, this)
               ]
             }, undefined, true, undefined, this)
           ]

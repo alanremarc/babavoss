@@ -54,8 +54,8 @@ Level 2 building blocks:
 ## 3. shadcn/Radix Primitives (`babavoss/ui`)
 
 Import directly from `babavoss/ui` — never hand-roll raw unstyled `<select>`, modals, or tooltips:
-- **Inputs & actions:** `Button`, `Input`, `Textarea`, `Select`, `Switch`, `Checkbox`, `Slider`, `Toggle`, `ToggleGroup`.
-- **Feedback & structure:** `Badge`, `Alert`, `Empty`, `ResizablePanelGroup` / `ResizablePanel` / `ResizableHandle`.
+- **Inputs & actions:** `Button`, `Input`, `Textarea`, `Select`, `Switch`, `Checkbox`, `Slider`, `Toggle`, `ToggleGroup`, `Segmented` (borderless `bg-well` track + `bg-card` thumb for 2–3 mutually exclusive choices, optional `icon`), `ScrubInput` (supports `"mixed"` state, math expressions, and `onPreview` / `onCommit` / `onCancel` so drags never flood `gen++`).
+- **Feedback & structure:** `Badge`, `Alert`, `Empty`, `PropertyRow` (`inspector` 2-col grid / `sheet` layout with a reserved `min-h-5` title track and single-purpose 2px provenance gutter), `ResizablePanelGroup` / `ResizablePanel` / `ResizableHandle`.
 - **Overlays:** `Dialog`, `Popover`, `Tooltip`, `ContextMenu`, `DropdownMenu`.
 
 ---
@@ -68,12 +68,12 @@ Baba Studio injects the person's persisted OKLCH theme (`Neutral`, `Absolutely`,
 
 | Category | Prescribed Tailwind v4 Classes |
 | --- | --- |
-| **Surfaces** | `bg-background`, `bg-card`, `bg-sidebar`, `bg-popover`, `bg-muted`, `bg-secondary`, `bg-accent` |
-| **Ink** | `text-foreground`, `text-muted-foreground`, `text-primary`, `text-primary-foreground` |
+| **Surfaces** | `bg-background`, `bg-well`, `bg-stage` (achromatic), `bg-card`, `bg-sidebar`, `bg-popover`, `bg-muted`, `bg-secondary`, `bg-accent`, `bg-selection` |
+| **Ink** | `text-foreground`, `text-muted-foreground`, `text-subtle-foreground`, `text-primary`, `text-primary-foreground`, `text-selection-foreground` |
 | **Semantic states** | `text-destructive` / `bg-destructive`, `text-success`, `text-warning`, `text-info` |
-| **Chrome** | `border-border`, `border-input`, `ring-ring`, `h-bar`, `h-row`, `rounded-lg` |
-| **Type scale** | `text-badge` (9px), `text-meta` (11px), `text-body` (12px), `text-large` (13px), `text-title` (17px), `text-figure` (26px); `font-mono tabular-nums` for counts/IDs/metrics |
-| **Charts** | `chart-1` .. `chart-5` (auto-derived accent ramp) |
+| **Chrome** | `border-border`, `border-border-subtle`, `border-input`, `ring-ring`, `h-bar`, `h-row`, `rounded-lg`, `stable-gutter` (`scrollbar-gutter: stable`) |
+| **Type scale** | `text-badge` (10px), `text-meta` (11px), `text-body` (12px), `text-large` (13px), `text-title` (17px), `text-figure` (26px); `font-mono tabular-nums` for counts/IDs/metrics |
+| **Charts & categories** | `chart-1` .. `chart-5` (auto-derived accent ramp), `cat-1` .. `cat-6` (fixed-hue categorical ramp) |
 | **Conventions** | `dark:`, `side-left:`, `side-right:`, `motion-safe:`, `motion-reduce:` |
 
 **Custom Canvas / WebGL stages:** Read `getComputedStyle(document.documentElement)` (`--background`, `--sidebar`, `--card`, `--border`, `--foreground`, `--muted-foreground`, `--primary`) and listen to `window.addEventListener("babastudio:appearance", repaint)` so custom renders stay in lockstep when the person adjusts themes in Baba Studio `/settings`.
