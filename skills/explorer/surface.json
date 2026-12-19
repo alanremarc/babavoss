@@ -6,6 +6,7 @@
   "icon": "folder-tree",
   "entry": "./surface.ts",
   "ui": "./ui/index.tsx",
+  "settings": true,
   "dist": "./dist",
   "capabilities": {
     "host.fs.read": {

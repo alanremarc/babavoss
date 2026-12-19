@@ -4,23 +4,30 @@ import "./styles.css"
 import { useState } from "react"
 import {
   CheckCircle2Icon,
+  ChevronsUpDownIcon,
   CircleAlertIcon,
   ListChecksIcon,
   PlusIcon,
   RefreshCwIcon,
   XCircleIcon,
-  XIcon,
 } from "lucide-react"
 import {
   Alert,
   AlertDescription,
   Button,
   cn,
-  Frame,
-  Header,
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
   Input,
   mountBabaUi,
-  Sidebar,
   Textarea,
   useSurface,
 } from "babavoss/ui"
@@ -100,108 +107,6 @@ function VerificationApp() {
   const active = (facts.active ?? null) as ActiveRunFact | null
   const gitHead = typeof facts.gitHead === "string" ? facts.gitHead : null
 
-  const sidebar = (
-    <div className="flex flex-col gap-3 p-2">
-      <div className="flex flex-col gap-1.5">
-        <div className="flex items-center justify-between px-1.5 pt-0.5">
-          <span className="text-badge font-medium text-subtle-foreground tabular-nums">
-            Runs · {runs.length}
-          </span>
-          {offered.has("run") && (
-            <Button
-              size="icon-xs"
-              variant="ghost"
-              tip={creatingRun ? "Cancel" : "Start run"}
-              onClick={() => setCreatingRun((v) => !v)}
-            >
-              {creatingRun ? <XIcon className="size-3" /> : <PlusIcon className="size-3" />}
-            </Button>
-          )}
-        </div>
-
-        {creatingRun && (
-          <form
-            className="flex flex-col gap-1.5 border-b border-border-subtle px-1 pb-2.5"
-            onKeyDown={(e) => {
-              if (e.key === "Escape") {
-                setCreatingRun(false)
-              }
-            }}
-            onSubmit={(e) => {
-              e.preventDefault()
-              const label = runLabel.trim()
-              if (!label) {
-                return
-              }
-              void act("run", { cases: "all", label }).then((res) => {
-                if (res.result.ok) {
-                  setRunLabel("")
-                  setCreatingRun(false)
-                }
-              })
-            }}
-          >
-            <Input
-              autoFocus
-              value={runLabel}
-              onChange={(e) => setRunLabel(e.target.value)}
-              placeholder={`Run label (${cases.length} cases)…`}
-              className="h-7 text-meta"
-            />
-            <Button size="xs" type="submit" disabled={!offered.has("run")}>
-              Start run
-            </Button>
-          </form>
-        )}
-
-        {runs.length === 0 ? (
-          <p className="px-2 py-1 text-meta text-subtle-foreground">No runs yet.</p>
-        ) : (
-          <Sidebar.List>
-            {runs.map((r) => (
-              <Sidebar.Item
-                key={r.id}
-                label={`#${r.id} ${r.label}`}
-                active={active?.id === r.id}
-                meta={`${r.counts.pass}/${r.counts.total}`}
-                onClick={() => {
-                  setSelectedStepKey(null)
-                  void act("select_run", { id: r.id })
-                }}
-              />
-            ))}
-          </Sidebar.List>
-        )}
-      </div>
-
-      <Sidebar.Section title={`Cases (${cases.length})`}>
-        {cases.length === 0 ? (
-          <p className="px-2 py-1 text-meta text-subtle-foreground">Sync to load verification/**.md.</p>
-        ) : (
-          <div className="flex flex-col gap-0.5">
-            {cases.map((c) => (
-              <div key={c.id} className="flex items-center justify-between gap-2 rounded-md px-2 py-1 text-meta">
-                <span className="truncate text-foreground/85">{c.id}</span>
-                <span className="font-mono text-badge text-subtle-foreground tabular-nums">{c.steps}s</span>
-              </div>
-            ))}
-          </div>
-        )}
-      </Sidebar.Section>
-
-      {broken.length > 0 && (
-        <Sidebar.Section title={`Broken (${broken.length})`}>
-          {broken.map((b) => (
-            <div key={b.path} className="border-l-2 border-destructive py-1 pl-2 text-badge text-destructive">
-              <div className="truncate font-mono">{b.path}</div>
-              <div className="text-muted-foreground">{b.why}</div>
-            </div>
-          ))}
-        </Sidebar.Section>
-      )}
-    </div>
-  )
-
   const recordStep = (caseId: string, stepNum: number, outcome: "pass" | "fail" | "skip") => {
     const note = stepNote.trim()
     if (!active || !note) {
@@ -222,35 +127,8 @@ function VerificationApp() {
   }
 
   return (
-    <Frame.Split
-      id="verification"
-      sidebarTitle="Verification"
-      sidebar={sidebar}
-      headerNav={
-        <div className="flex min-w-0 items-center gap-2">
-          <ListChecksIcon className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
-          <Header.Title
-            meta={active ? (active.holds ? `holds · ${active.head}` : `stale · ${active.head}`) : undefined}
-          >
-            {active ? `Run #${active.id}: ${active.label}` : "Verification"}
-          </Header.Title>
-        </div>
-      }
-      headerTools={
-        <div className="flex items-center gap-1.5">
-          {gitHead && <span className="font-mono text-badge text-subtle-foreground tabular-nums">{gitHead}</span>}
-          <Button size="icon-xs" variant="ghost" tip="Sync cases" onClick={() => void act("sync_cases")}>
-            <RefreshCwIcon className="size-3.5" aria-hidden />
-          </Button>
-          {role === "follower" && (
-            <Button size="xs" variant="outline" onClick={stealLease}>
-              Take control
-            </Button>
-          )}
-        </div>
-      }
-    >
-      <div className="stable-gutter flex min-h-0 flex-1 flex-col overflow-y-auto bg-background px-6 py-6">
+    <>
+      <div className="stable-gutter flex h-full min-h-0 flex-1 flex-col overflow-y-auto bg-background px-6 py-6">
         {error && (
           <div className="mx-auto mb-4 w-full max-w-2xl">
             <Alert variant="destructive">
@@ -260,28 +138,160 @@ function VerificationApp() {
         )}
 
         {!active ? (
-          <div className="mx-auto my-auto flex max-w-md flex-col items-center gap-3 text-center">
-            <ListChecksIcon className="size-6 text-subtle-foreground" aria-hidden />
-            <p className="text-body font-medium text-foreground">No verification run</p>
-            <p className="text-meta text-muted-foreground">
-              Walk cases from <code className="font-mono">verification/**.md</code> and record observed output per step.
-            </p>
-            <div className="flex items-center gap-2">
-              {cases.length > 0 && offered.has("run") ? (
-                <Button size="xs" onClick={() => setCreatingRun(true)}>
-                  <PlusIcon className="size-3" aria-hidden />
-                  Start run ({cases.length} cases)
-                </Button>
-              ) : (
+          <div className="mx-auto my-auto flex w-full max-w-sm flex-col gap-5">
+            <div className="flex flex-col items-center gap-2 text-center">
+              <ListChecksIcon className="size-6 text-subtle-foreground" aria-hidden />
+              <h1 className="text-title font-semibold text-foreground">Verification</h1>
+              <p className="text-meta text-muted-foreground">
+                Walk cases from <code className="font-mono">verification/**.md</code> and record observed output per step.
+              </p>
+            </div>
+
+            {offered.has("run") && cases.length > 0 ? (
+              <form
+                className="flex flex-col gap-2"
+                onSubmit={(e) => {
+                  e.preventDefault()
+                  const label = runLabel.trim()
+                  if (!label) {
+                    return
+                  }
+                  void act("run", { cases: "all", label }).then((res) => {
+                    if (res.result.ok) {
+                      setRunLabel("")
+                    }
+                  })
+                }}
+              >
+                <Input
+                  value={runLabel}
+                  onChange={(e) => setRunLabel(e.target.value)}
+                  placeholder={`Run label (${cases.length} cases)…`}
+                  className="h-8 text-body"
+                />
+                <div className="flex items-center justify-end gap-1.5 pt-1">
+                  <Button type="button" size="xs" variant="ghost" onClick={() => void act("sync_cases")}>
+                    <RefreshCwIcon className="size-3" aria-hidden />
+                    Sync cases
+                  </Button>
+                  <Button size="xs" type="submit" disabled={!runLabel.trim()}>
+                    Start run
+                  </Button>
+                </div>
+              </form>
+            ) : (
+              <div className="flex justify-center">
                 <Button size="xs" variant="outline" onClick={() => void act("sync_cases")}>
                   <RefreshCwIcon className="size-3" aria-hidden />
                   Sync cases
                 </Button>
-              )}
-            </div>
+              </div>
+            )}
+
+            {broken.length > 0 && (
+              <div className="flex flex-col gap-1 border-t border-border-subtle pt-4">
+                <span className="px-2 pb-1 text-badge font-medium text-destructive">
+                  Broken cases ({broken.length})
+                </span>
+                {broken.map((b) => (
+                  <div key={b.path} className="border-l-2 border-destructive py-1 pl-2 text-badge">
+                    <div className="truncate font-mono text-destructive">{b.path}</div>
+                    <div className="text-muted-foreground">{b.why}</div>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {runs.length > 0 && (
+              <div className="flex flex-col gap-1 border-t border-border-subtle pt-4">
+                <span className="px-2 pb-1 text-badge font-medium text-subtle-foreground">
+                  Existing runs
+                </span>
+                {runs.map((r) => (
+                  <button
+                    key={r.id}
+                    type="button"
+                    onClick={() => {
+                      setSelectedStepKey(null)
+                      void act("select_run", { id: r.id })
+                    }}
+                    className="flex cursor-pointer items-center justify-between gap-2 rounded-md px-2 py-1.5 text-left text-meta text-foreground/90 transition-colors hover:bg-accent"
+                  >
+                    <span className="min-w-0 truncate">#{r.id} {r.label}</span>
+                    <span className="shrink-0 font-mono text-badge text-subtle-foreground tabular-nums">
+                      {r.counts.pass}/{r.counts.total}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
         ) : (
           <div className="mx-auto flex w-full max-w-2xl flex-col gap-7">
+            <header className="flex flex-wrap items-center justify-between gap-2 border-b border-border-subtle pb-3">
+              <div className="flex min-w-0 items-center gap-2">
+                <ListChecksIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+                <h1 className="truncate text-title font-semibold text-foreground">
+                  Run #{active.id}: {active.label}
+                </h1>
+                <span className={cn("shrink-0 font-mono text-badge tabular-nums", active.holds ? "text-success" : "text-warning")}>
+                  {active.holds ? "holds" : "stale"} · {active.head}
+                </span>
+                {runs.length > 1 && (
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <Button size="icon-xs" variant="ghost" tip="Switch run">
+                        <ChevronsUpDownIcon className="size-3.5" aria-hidden />
+                      </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="start" className="min-w-56">
+                      {runs.map((r) => (
+                        <DropdownMenuItem
+                          key={r.id}
+                          onSelect={() => {
+                            setSelectedStepKey(null)
+                            void act("select_run", { id: r.id })
+                          }}
+                          className="gap-2"
+                        >
+                          <span className="min-w-0 flex-1 truncate">#{r.id} {r.label}</span>
+                          <span className="shrink-0 font-mono text-badge text-subtle-foreground tabular-nums">
+                            {r.counts.pass}/{r.counts.total}
+                          </span>
+                        </DropdownMenuItem>
+                      ))}
+                      {offered.has("run") && (
+                        <>
+                          <DropdownMenuSeparator />
+                          <DropdownMenuItem onSelect={() => setCreatingRun(true)} className="gap-2">
+                            <PlusIcon className="size-3.5" aria-hidden />
+                            Start run…
+                          </DropdownMenuItem>
+                        </>
+                      )}
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                )}
+              </div>
+
+              <div className="flex shrink-0 items-center gap-1.5">
+                {gitHead && <span className="font-mono text-badge text-subtle-foreground tabular-nums">{gitHead}</span>}
+                {offered.has("run") && runs.length <= 1 && (
+                  <Button size="icon-xs" variant="ghost" tip="Start run" onClick={() => setCreatingRun(true)}>
+                    <PlusIcon className="size-3.5" aria-hidden />
+                  </Button>
+                )}
+                <Button size="icon-xs" variant="ghost" tip="Sync cases" onClick={() => void act("sync_cases")}>
+                  <RefreshCwIcon className="size-3.5" aria-hidden />
+                </Button>
+                {role === "follower" && (
+                  <Button size="xs" variant="outline" onClick={stealLease}>
+                    Take control
+                  </Button>
+                )}
+              </div>
+            </header>
+
             {!active.holds && (
               <Alert variant="destructive">
                 <CircleAlertIcon className="size-4" />
@@ -473,7 +483,47 @@ function VerificationApp() {
           </div>
         )}
       </div>
-    </Frame.Split>
+
+      <Dialog open={creatingRun} onOpenChange={setCreatingRun}>
+        <DialogContent className="max-w-sm p-4">
+          <DialogHeader>
+            <DialogTitle className="text-body font-semibold">Start verification run</DialogTitle>
+          </DialogHeader>
+          <form
+            className="flex flex-col gap-2.5"
+            onSubmit={(e) => {
+              e.preventDefault()
+              const label = runLabel.trim()
+              if (!label) {
+                return
+              }
+              void act("run", { cases: "all", label }).then((res) => {
+                if (res.result.ok) {
+                  setRunLabel("")
+                  setCreatingRun(false)
+                }
+              })
+            }}
+          >
+            <Input
+              autoFocus
+              value={runLabel}
+              onChange={(e) => setRunLabel(e.target.value)}
+              placeholder={`Run label (${cases.length} cases)…`}
+              className="h-7 text-meta"
+            />
+            <DialogFooter>
+              <Button type="button" size="xs" variant="ghost" onClick={() => setCreatingRun(false)}>
+                Cancel
+              </Button>
+              <Button size="xs" type="submit" disabled={!offered.has("run")}>
+                Start run
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+    </>
   )
 }
 

@@ -32,7 +32,6 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
   Frame,
-  Header,
   Input,
   mountBabaUi,
   Popover,
@@ -173,25 +172,33 @@ function ImagineApp() {
     panDragRef.current = null
   }
 
+  const overlapCount = active?.layout.overlaps.length ?? 0
+
   return (
     <>
       <Frame.Canvas
         id="imagine"
-        identity={
-          <div className="flex min-w-0 items-center gap-1.5">
-            <ShapesIcon className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
+        toolbar={
+          <Toolbar.Floating label="Canvas controls">
+            {active && history.length > 0 && (
+              <Button
+                size="icon-xs"
+                variant="ghost"
+                tip={`Back to ${history[history.length - 1]}`}
+                onClick={() => void act("select_board", { board: history[history.length - 1] })}
+              >
+                <ArrowLeftIcon className="size-3.5" aria-hidden />
+              </Button>
+            )}
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <button
-                  type="button"
-                  aria-label="Select board"
-                  className="inline-flex h-6 cursor-pointer items-center gap-1 rounded-md px-1.5 text-meta font-medium text-muted-foreground transition-colors hover:bg-foreground/[0.06] hover:text-foreground outline-none"
-                >
-                  <span>Boards</span>
+                <Button size="xs" variant="ghost" className="gap-1">
+                  <ShapesIcon className="size-3" aria-hidden />
+                  <span className="max-w-36 truncate">{active ? active.title : "Boards"}</span>
                   <ChevronsUpDownIcon className="size-3 opacity-70" aria-hidden />
-                </button>
+                </Button>
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="start" className="min-w-52">
+              <DropdownMenuContent side="top" align="start" sideOffset={8} className="min-w-52">
                 {boards.length === 0 ? (
                   <DropdownMenuItem disabled>No boards yet</DropdownMenuItem>
                 ) : (
@@ -218,55 +225,7 @@ function ImagineApp() {
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
-
-            {active && (
-              <>
-                {history.length > 0 && (
-                  <Button
-                    size="icon-xs"
-                    variant="ghost"
-                    tip={`Back to ${history[history.length - 1]}`}
-                    onClick={() => void act("select_board", { board: history[history.length - 1] })}
-                  >
-                    <ArrowLeftIcon className="size-3" />
-                  </Button>
-                )}
-                <Header.Title>{active.title}</Header.Title>
-                {active.layout.overlaps.length > 0 && (
-                  <span className="ml-1 inline-flex items-center gap-1 font-mono text-badge text-destructive tabular-nums">
-                    <span>{active.layout.overlaps.length} overlap{active.layout.overlaps.length === 1 ? "" : "s"}</span>
-                    <button
-                      type="button"
-                      onClick={() => void act("resolve_overlaps")}
-                      className="cursor-pointer underline hover:text-foreground"
-                    >
-                      resolve
-                    </button>
-                  </span>
-                )}
-              </>
-            )}
-          </div>
-        }
-        headerExtra={
-          <div className="flex items-center gap-0.5">
-            <Button size="icon-xs" variant="ghost" tip="Sync boards" onClick={() => void act("sync_boards")}>
-              <RefreshCwIcon className="size-3.5" aria-hidden />
-            </Button>
-            {active && offered.has("save_board") && (
-              <Button size="icon-xs" variant="ghost" tip="Save board" onClick={() => void act("save_board")}>
-                <SaveIcon className="size-3.5" aria-hidden />
-              </Button>
-            )}
-            {role === "follower" && (
-              <Button size="xs" variant="outline" onClick={stealLease}>
-                Take control
-              </Button>
-            )}
-          </div>
-        }
-        toolbar={
-          <Toolbar.Floating label="Canvas controls">
+            <span aria-hidden className="mx-0.5 h-3.5 w-px bg-border-subtle" />
             {active && (
               <>
                 <Popover open={placeOpen} onOpenChange={setPlaceOpen}>
@@ -395,6 +354,30 @@ function ImagineApp() {
             >
               <Maximize2Icon className="size-3.5" />
             </Button>
+            <span aria-hidden className="mx-0.5 h-3.5 w-px bg-border-subtle" />
+            <Button size="icon-xs" variant="ghost" tip="Sync boards" onClick={() => void act("sync_boards")}>
+              <RefreshCwIcon className="size-3.5" aria-hidden />
+            </Button>
+            {active && offered.has("save_board") && (
+              <Button size="icon-xs" variant="ghost" tip="Save board" onClick={() => void act("save_board")}>
+                <SaveIcon className="size-3.5" aria-hidden />
+              </Button>
+            )}
+            {overlapCount > 0 && (
+              <Button
+                size="xs"
+                variant="ghost"
+                className="font-mono text-badge text-destructive hover:text-destructive"
+                onClick={() => void act("resolve_overlaps")}
+              >
+                Resolve {overlapCount}
+              </Button>
+            )}
+            {role === "follower" && (
+              <Button size="xs" variant="outline" onClick={stealLease}>
+                Take control
+              </Button>
+            )}
           </Toolbar.Floating>
         }
       >
@@ -418,7 +401,7 @@ function ImagineApp() {
           }}
         >
           {error && (
-            <div data-canvas-overlay className="pointer-events-auto absolute top-14 left-1/2 z-40 w-full max-w-md -translate-x-1/2 px-3">
+            <div data-canvas-overlay className="pointer-events-auto absolute top-3 left-1/2 z-40 w-full max-w-md -translate-x-1/2 px-3">
               <Alert variant="destructive">
                 <AlertDescription>{error}</AlertDescription>
               </Alert>
@@ -430,7 +413,7 @@ function ImagineApp() {
             <aside
               data-canvas-overlay
               aria-label="Widget inspector"
-              className="absolute top-13 right-3 z-30 flex w-64 flex-col gap-2.5 rounded-lg border border-border bg-popover/95 p-3 shadow-popover backdrop-blur-xs"
+              className="absolute top-3 right-3 z-30 flex w-64 flex-col gap-2.5 rounded-lg border border-border bg-popover/95 p-3 shadow-popover backdrop-blur-xs"
             >
               <div className="flex items-center justify-between gap-2 border-b border-border-subtle pb-2">
                 <span className="truncate font-mono text-badge font-medium text-foreground">

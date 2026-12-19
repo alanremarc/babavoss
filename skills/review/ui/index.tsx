@@ -4,6 +4,7 @@ import "./styles.css"
 import { useState } from "react"
 import {
   CheckCircle2Icon,
+  ChevronsUpDownIcon,
   GitBranchIcon,
   PlusIcon,
   RefreshCwIcon,
@@ -15,8 +16,16 @@ import {
   AlertDescription,
   Button,
   cn,
-  Frame,
-  Header,
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
   Input,
   mountBabaUi,
   Select,
@@ -24,7 +33,6 @@ import {
   SelectItem,
   SelectTrigger,
   SelectValue,
-  Sidebar,
   Textarea,
   useSurface,
 } from "babavoss/ui"
@@ -95,129 +103,9 @@ function ReviewApp() {
     ? active.findings.filter((f) => filterPerspective === "all" || f.perspective === filterPerspective)
     : []
 
-  const sidebar = (
-    <div className="flex flex-col gap-2 p-2">
-      <div className="flex items-center justify-between px-1.5 pt-0.5">
-        <span className="text-badge font-medium text-subtle-foreground tabular-nums">
-          Reviews · {reviews.length}
-        </span>
-        {offered.has("open_review") && (
-          <Button
-            size="icon-xs"
-            variant="ghost"
-            tip={creatingReview ? "Cancel" : "New review"}
-            onClick={() => setCreatingReview((v) => !v)}
-          >
-            {creatingReview ? <XIcon className="size-3" /> : <PlusIcon className="size-3" />}
-          </Button>
-        )}
-      </div>
-
-      {creatingReview && (
-        <form
-          className="flex flex-col gap-1.5 border-b border-border-subtle px-1 pb-2.5"
-          onKeyDown={(e) => {
-            if (e.key === "Escape") {
-              setCreatingReview(false)
-            }
-          }}
-          onSubmit={(e) => {
-            e.preventDefault()
-            const trimmed = newTitle.trim()
-            if (!trimmed) {
-              return
-            }
-            void act("open_review", { title: trimmed, perspectives: newPerspectives }).then((res) => {
-              if (res.result.ok) {
-                setNewTitle("")
-                setCreatingReview(false)
-              }
-            })
-          }}
-        >
-          <Input
-            autoFocus
-            value={newTitle}
-            onChange={(e) => setNewTitle(e.target.value)}
-            placeholder="Review title…"
-            className="h-7 text-meta"
-          />
-          <Input
-            value={newPerspectives}
-            onChange={(e) => setNewPerspectives(e.target.value)}
-            placeholder="security,cleanliness,testing,lean"
-            className="h-7 font-mono text-badge"
-          />
-          <Button size="xs" type="submit" disabled={!offered.has("open_review")}>
-            Open review
-          </Button>
-        </form>
-      )}
-
-      {reviews.length === 0 ? (
-        <p className="px-2 py-2 text-meta text-subtle-foreground">No reviews opened yet.</p>
-      ) : (
-        <Sidebar.List>
-          {reviews.map((r) => (
-            <Sidebar.Item
-              key={r.id}
-              label={`#${r.id} ${r.title}`}
-              active={active?.id === r.id}
-              meta={r.standing.complete ? String(r.standing.score) : `${r.standing.signed}/${r.standing.of}`}
-              onClick={() => {
-                setFilterPerspective("all")
-                setSigningPerspective(null)
-                setAnsweringFindingId(null)
-                void act("select_review", { id: r.id })
-              }}
-            />
-          ))}
-        </Sidebar.List>
-      )}
-    </div>
-  )
-
   return (
-    <Frame.Split
-      id="review"
-      sidebarTitle="Reviews"
-      sidebar={sidebar}
-      headerNav={
-        <div className="flex min-w-0 items-center gap-2">
-          <ScaleIcon className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
-          <Header.Title
-            meta={
-              active
-                ? active.standing.complete
-                  ? `${active.standing.score}/100`
-                  : active.standing.said
-                : undefined
-            }
-          >
-            {active ? `#${active.id} ${active.title}` : "Review"}
-          </Header.Title>
-        </div>
-      }
-      headerTools={
-        <div className="flex items-center gap-1.5">
-          {gitHead && (
-            <span className="inline-flex items-center gap-1 font-mono text-badge text-subtle-foreground tabular-nums">
-              <GitBranchIcon className="size-3" aria-hidden />
-              <span>{gitBranch ?? "HEAD"} · {gitHead}</span>
-            </span>
-          )}
-          <Button size="icon-xs" variant="ghost" tip="Sync git" onClick={() => void act("sync_git")}>
-            <RefreshCwIcon className="size-3.5" aria-hidden />
-          </Button>
-          {role === "follower" && (
-            <Button size="xs" variant="outline" onClick={stealLease}>
-              Take control
-            </Button>
-          )}
-        </div>
-      }
-    >
-      <div className="stable-gutter flex min-h-0 flex-1 flex-col overflow-y-auto bg-background px-6 py-6">
+    <>
+      <div className="stable-gutter flex h-full min-h-0 flex-1 flex-col overflow-y-auto bg-background px-6 py-6">
         {error && (
           <div className="mx-auto mb-4 w-full max-w-2xl">
             <Alert variant="destructive">
@@ -227,19 +115,154 @@ function ReviewApp() {
         )}
 
         {!active ? (
-          <div className="mx-auto my-auto flex max-w-md flex-col items-center gap-3 text-center">
-            <ScaleIcon className="size-6 text-subtle-foreground" aria-hidden />
-            <p className="text-body font-medium text-foreground">No review open</p>
-            <p className="text-meta text-muted-foreground">{rule}</p>
+          <div className="mx-auto my-auto flex w-full max-w-sm flex-col gap-5">
+            <div className="flex flex-col items-center gap-2 text-center">
+              <ScaleIcon className="size-6 text-subtle-foreground" aria-hidden />
+              <h1 className="text-title font-semibold text-foreground">Review</h1>
+              {rule && <p className="text-meta text-muted-foreground">{rule}</p>}
+            </div>
+
             {offered.has("open_review") && (
-              <Button size="xs" variant="outline" onClick={() => setCreatingReview(true)}>
-                <PlusIcon className="size-3" aria-hidden />
-                New review
-              </Button>
+              <form
+                className="flex flex-col gap-2"
+                onSubmit={(e) => {
+                  e.preventDefault()
+                  const trimmed = newTitle.trim()
+                  if (!trimmed) {
+                    return
+                  }
+                  void act("open_review", { title: trimmed, perspectives: newPerspectives }).then((res) => {
+                    if (res.result.ok) {
+                      setNewTitle("")
+                    }
+                  })
+                }}
+              >
+                <Input
+                  value={newTitle}
+                  onChange={(e) => setNewTitle(e.target.value)}
+                  placeholder="Review title…"
+                  className="h-8 text-body"
+                />
+                <Input
+                  value={newPerspectives}
+                  onChange={(e) => setNewPerspectives(e.target.value)}
+                  placeholder="security,cleanliness,testing,lean"
+                  className="h-7 font-mono text-badge"
+                />
+                <div className="flex items-center justify-end gap-1.5 pt-1">
+                  <Button
+                    type="button"
+                    size="xs"
+                    variant="ghost"
+                    onClick={() => void act("sync_git")}
+                  >
+                    <RefreshCwIcon className="size-3" aria-hidden />
+                    Sync git
+                  </Button>
+                  <Button size="xs" type="submit" disabled={!newTitle.trim()}>
+                    Open review
+                  </Button>
+                </div>
+              </form>
+            )}
+
+            {reviews.length > 0 && (
+              <div className="flex flex-col gap-1 border-t border-border-subtle pt-4">
+                <span className="px-2 pb-1 text-badge font-medium text-subtle-foreground">
+                  Existing reviews
+                </span>
+                {reviews.map((r) => (
+                  <button
+                    key={r.id}
+                    type="button"
+                    onClick={() => {
+                      setFilterPerspective("all")
+                      setSigningPerspective(null)
+                      setAnsweringFindingId(null)
+                      void act("select_review", { id: r.id })
+                    }}
+                    className="flex cursor-pointer items-center justify-between gap-2 rounded-md px-2 py-1.5 text-left text-meta text-foreground/90 transition-colors hover:bg-accent"
+                  >
+                    <span className="min-w-0 truncate">#{r.id} {r.title}</span>
+                    <span className="shrink-0 font-mono text-badge text-subtle-foreground tabular-nums">
+                      {r.standing.complete ? `${r.standing.score}/100` : `${r.standing.signed}/${r.standing.of}`}
+                    </span>
+                  </button>
+                ))}
+              </div>
             )}
           </div>
         ) : (
           <div className="mx-auto flex w-full max-w-2xl flex-col gap-7">
+            <header className="flex flex-wrap items-center justify-between gap-2 border-b border-border-subtle pb-3">
+              <div className="flex min-w-0 items-center gap-2">
+                <ScaleIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+                <h1 className="truncate text-title font-semibold text-foreground">
+                  #{active.id} {active.title}
+                </h1>
+                {reviews.length > 1 && (
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <Button size="icon-xs" variant="ghost" tip="Switch review">
+                        <ChevronsUpDownIcon className="size-3.5" aria-hidden />
+                      </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="start" className="min-w-56">
+                      {reviews.map((r) => (
+                        <DropdownMenuItem
+                          key={r.id}
+                          onSelect={() => {
+                            setFilterPerspective("all")
+                            setSigningPerspective(null)
+                            setAnsweringFindingId(null)
+                            void act("select_review", { id: r.id })
+                          }}
+                          className="gap-2"
+                        >
+                          <span className="min-w-0 flex-1 truncate">#{r.id} {r.title}</span>
+                          <span className="shrink-0 font-mono text-badge text-subtle-foreground tabular-nums">
+                            {r.standing.complete ? r.standing.score : `${r.standing.signed}/${r.standing.of}`}
+                          </span>
+                        </DropdownMenuItem>
+                      ))}
+                      {offered.has("open_review") && (
+                        <>
+                          <DropdownMenuSeparator />
+                          <DropdownMenuItem onSelect={() => setCreatingReview(true)} className="gap-2">
+                            <PlusIcon className="size-3.5" aria-hidden />
+                            New review…
+                          </DropdownMenuItem>
+                        </>
+                      )}
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                )}
+              </div>
+
+              <div className="flex shrink-0 items-center gap-1.5">
+                {gitHead && (
+                  <span className="inline-flex items-center gap-1 font-mono text-badge text-subtle-foreground tabular-nums">
+                    <GitBranchIcon className="size-3" aria-hidden />
+                    <span>{gitBranch ?? "HEAD"} · {gitHead}</span>
+                  </span>
+                )}
+                {offered.has("open_review") && reviews.length <= 1 && (
+                  <Button size="icon-xs" variant="ghost" tip="New review" onClick={() => setCreatingReview(true)}>
+                    <PlusIcon className="size-3.5" aria-hidden />
+                  </Button>
+                )}
+                <Button size="icon-xs" variant="ghost" tip="Sync git" onClick={() => void act("sync_git")}>
+                  <RefreshCwIcon className="size-3.5" aria-hidden />
+                </Button>
+                {role === "follower" && (
+                  <Button size="xs" variant="outline" onClick={stealLease}>
+                    Take control
+                  </Button>
+                )}
+              </div>
+            </header>
+
             {/* Verdict & perspective filter strip */}
             <section aria-label="Standing" className="flex flex-col gap-3 border-b border-border-subtle pb-5">
               <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -705,7 +728,53 @@ function ReviewApp() {
           </div>
         )}
       </div>
-    </Frame.Split>
+
+      <Dialog open={creatingReview} onOpenChange={setCreatingReview}>
+        <DialogContent className="max-w-sm p-4">
+          <DialogHeader>
+            <DialogTitle className="text-body font-semibold">New review</DialogTitle>
+          </DialogHeader>
+          <form
+            className="flex flex-col gap-2.5"
+            onSubmit={(e) => {
+              e.preventDefault()
+              const trimmed = newTitle.trim()
+              if (!trimmed) {
+                return
+              }
+              void act("open_review", { title: trimmed, perspectives: newPerspectives }).then((res) => {
+                if (res.result.ok) {
+                  setNewTitle("")
+                  setCreatingReview(false)
+                }
+              })
+            }}
+          >
+            <Input
+              autoFocus
+              value={newTitle}
+              onChange={(e) => setNewTitle(e.target.value)}
+              placeholder="Review title…"
+              className="h-7 text-meta"
+            />
+            <Input
+              value={newPerspectives}
+              onChange={(e) => setNewPerspectives(e.target.value)}
+              placeholder="security,cleanliness,testing,lean"
+              className="h-7 font-mono text-badge"
+            />
+            <DialogFooter>
+              <Button type="button" size="xs" variant="ghost" onClick={() => setCreatingReview(false)}>
+                Cancel
+              </Button>
+              <Button size="xs" type="submit" disabled={!offered.has("open_review")}>
+                Open review
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+    </>
   )
 }
 

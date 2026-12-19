@@ -8,7 +8,7 @@ import {
   require_jsx_runtime,
   require_jsx_dev_runtime
 } from "./chunk-index-5gtcqgy5.js";
-__chunks(import.meta.url,["j38m0d0h","6v0qv2fx","5gtcqgy5"],[["./ui.js",2],["./chunk-markdown-render-6v0qv2fx.js",2],["./chunk-index-5gtcqgy5.js"]],0);
+__chunks(import.meta.url,["g9y1ssjt","6v0qv2fx","5gtcqgy5"],[["./ui.js",2],["./chunk-markdown-render-6v0qv2fx.js",2],["./chunk-index-5gtcqgy5.js"]],0);
 
 // node_modules/scheduler/cjs/scheduler.development.js
 var require_scheduler_development = __commonJS(function(exports) {
@@ -17655,7 +17655,7 @@ var require_client = __commonJS(function(exports, module) {
   }
 });
 // skills/imagine/ui/index.tsx
-var import_react17 = __toESM(require_react(), 1);
+var import_react18 = __toESM(require_react(), 1);
 // node_modules/lucide-react/dist/esm/createLucideIcon.mjs
 var import_react3 = __toESM(require_react(), 1);
 
@@ -17970,19 +17970,8 @@ var __iconData8 = {
 };
 __iconData8.node;
 var ChevronsUpDown = createLucideIcon(__iconData8);
-// node_modules/lucide-react/dist/esm/icons/copy.mjs
-var __iconData9 = {
-  name: "copy",
-  size: 24,
-  node: [
-    ["rect", { width: "14", height: "14", x: "8", y: "8", rx: "2", ry: "2", key: "17jyea" }],
-    ["path", { d: "M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2", key: "zix9uf" }]
-  ]
-};
-__iconData9.node;
-var Copy = createLucideIcon(__iconData9);
 // node_modules/lucide-react/dist/esm/icons/git-merge.mjs
-var __iconData10 = {
+var __iconData9 = {
   name: "git-merge",
   size: 24,
   node: [
@@ -17991,10 +17980,10 @@ var __iconData10 = {
     ["path", { d: "M6 21V9a9 9 0 0 0 9 9", key: "7kw0sc" }]
   ]
 };
-__iconData10.node;
-var GitMerge = createLucideIcon(__iconData10);
+__iconData9.node;
+var GitMerge = createLucideIcon(__iconData9);
 // node_modules/lucide-react/dist/esm/icons/maximize-2.mjs
-var __iconData11 = {
+var __iconData10 = {
   name: "maximize-2",
   size: 24,
   node: [
@@ -18004,18 +17993,18 @@ var __iconData11 = {
     ["path", { d: "M9 21H3v-6", key: "wtvkvv" }]
   ]
 };
-__iconData11.node;
-var Maximize2 = createLucideIcon(__iconData11);
+__iconData10.node;
+var Maximize2 = createLucideIcon(__iconData10);
 // node_modules/lucide-react/dist/esm/icons/minus.mjs
-var __iconData12 = {
+var __iconData11 = {
   name: "minus",
   size: 24,
   node: [["path", { d: "M5 12h14", key: "1ays0h" }]]
 };
-__iconData12.node;
-var Minus = createLucideIcon(__iconData12);
+__iconData11.node;
+var Minus = createLucideIcon(__iconData11);
 // node_modules/lucide-react/dist/esm/icons/panel-right.mjs
-var __iconData13 = {
+var __iconData12 = {
   name: "panel-right",
   size: 24,
   node: [
@@ -18023,10 +18012,10 @@ var __iconData13 = {
     ["path", { d: "M15 3v18", key: "14nvp0" }]
   ]
 };
-__iconData13.node;
-var PanelRight = createLucideIcon(__iconData13);
+__iconData12.node;
+var PanelRight = createLucideIcon(__iconData12);
 // node_modules/lucide-react/dist/esm/icons/plus.mjs
-var __iconData14 = {
+var __iconData13 = {
   name: "plus",
   size: 24,
   node: [
@@ -18034,10 +18023,10 @@ var __iconData14 = {
     ["path", { d: "M12 5v14", key: "s699le" }]
   ]
 };
-__iconData14.node;
-var Plus = createLucideIcon(__iconData14);
+__iconData13.node;
+var Plus = createLucideIcon(__iconData13);
 // node_modules/lucide-react/dist/esm/icons/refresh-cw.mjs
-var __iconData15 = {
+var __iconData14 = {
   name: "refresh-cw",
   size: 24,
   node: [
@@ -18047,10 +18036,10 @@ var __iconData15 = {
     ["path", { d: "M8 16H3v5", key: "1cv678" }]
   ]
 };
-__iconData15.node;
-var RefreshCw = createLucideIcon(__iconData15);
+__iconData14.node;
+var RefreshCw = createLucideIcon(__iconData14);
 // node_modules/lucide-react/dist/esm/icons/rotate-ccw.mjs
-var __iconData16 = {
+var __iconData15 = {
   name: "rotate-ccw",
   size: 24,
   node: [
@@ -18058,10 +18047,10 @@ var __iconData16 = {
     ["path", { d: "M3 3v5h5", key: "1xhq8a" }]
   ]
 };
-__iconData16.node;
-var RotateCcw = createLucideIcon(__iconData16);
+__iconData15.node;
+var RotateCcw = createLucideIcon(__iconData15);
 // node_modules/lucide-react/dist/esm/icons/save.mjs
-var __iconData17 = {
+var __iconData16 = {
   name: "save",
   size: 24,
   node: [
@@ -18076,10 +18065,10 @@ var __iconData17 = {
     ["path", { d: "M7 3v4a1 1 0 0 0 1 1h7", key: "t51u73" }]
   ]
 };
-__iconData17.node;
-var Save = createLucideIcon(__iconData17);
+__iconData16.node;
+var Save = createLucideIcon(__iconData16);
 // node_modules/lucide-react/dist/esm/icons/shapes.mjs
-var __iconData18 = {
+var __iconData17 = {
   name: "shapes",
   size: 24,
   node: [
@@ -18094,10 +18083,10 @@ var __iconData18 = {
     ["circle", { cx: "17.5", cy: "17.5", r: "3.5", key: "w3z12y" }]
   ]
 };
-__iconData18.node;
-var Shapes = createLucideIcon(__iconData18);
+__iconData17.node;
+var Shapes = createLucideIcon(__iconData17);
 // node_modules/lucide-react/dist/esm/icons/x.mjs
-var __iconData19 = {
+var __iconData18 = {
   name: "x",
   size: 24,
   node: [
@@ -18105,8 +18094,8 @@ var __iconData19 = {
     ["path", { d: "m6 6 12 12", key: "d8bk6v" }]
   ]
 };
-__iconData19.node;
-var X = createLucideIcon(__iconData19);
+__iconData18.node;
+var X = createLucideIcon(__iconData18);
 // sdk/ui/prefs.ts
 var import_react4 = __toESM(require_react(), 1);
 var cache = new Map;
@@ -18215,6 +18204,9 @@ function isHeadless() {
 }
 function getPageId() {
   return getScope().__SURFACE_PAGE_ID;
+}
+function getSurfaceView() {
+  return getScope().__SURFACE_VIEW === "settings" ? "settings" : "ui";
 }
 function registerSurface(surface) {
   const scope = getScope();
@@ -27019,6 +27011,27 @@ function useSurface(route = "/") {
   const [gen, setGen] = import_react8.useState(() => bridge.getGen());
   const [role, setRole] = import_react8.useState(() => bridge.getRole());
   const [error, setError] = import_react8.useState(null);
+  const readyPostedRef = import_react8.useRef(false);
+  import_react8.useEffect(() => {
+    if (view === null || readyPostedRef.current) {
+      return;
+    }
+    readyPostedRef.current = true;
+    let inner = 0;
+    const outer = requestAnimationFrame(() => {
+      inner = requestAnimationFrame(() => {
+        if (typeof window !== "undefined" && window.parent && window.parent !== window) {
+          window.parent.postMessage({ type: "baba:page:ready", pageId: getPageId() }, "*");
+        }
+      });
+    });
+    return () => {
+      cancelAnimationFrame(outer);
+      if (inner) {
+        cancelAnimationFrame(inner);
+      }
+    };
+  }, [view]);
   import_react8.useEffect(() => {
     const offView = bridge.onView((ev) => {
       setGen(ev.gen);
@@ -27076,17 +27089,149 @@ function useSurface(route = "/") {
     stealLease: () => bridge.stealLease()
   };
 }
-function mountBabaUi(Page, rootId = "app") {
+function mountBabaUi(Page, options) {
+  const rootId = typeof options === "string" ? options : options?.rootId ?? "app";
+  const Settings = typeof options === "string" ? undefined : options?.settings;
   const host = document.getElementById(rootId) ?? document.getElementById("root");
   if (!host) {
+    return;
+  }
+  if (getSurfaceView() === "settings") {
+    import_client.createRoot(host).render(/* @__PURE__ */ jsx_dev_runtime2.jsxDEV(TooltipProvider2, {
+      children: Settings ? /* @__PURE__ */ jsx_dev_runtime2.jsxDEV(Settings, {}, undefined, false, undefined, this) : /* @__PURE__ */ jsx_dev_runtime2.jsxDEV("div", {
+        className: "flex h-dvh items-center justify-center bg-background p-6 text-body text-muted-foreground",
+        children: "No settings component registered for this skill."
+      }, undefined, false, undefined, this)
+    }, undefined, false, undefined, this));
     return;
   }
   import_client.createRoot(host).render(/* @__PURE__ */ jsx_dev_runtime2.jsxDEV(TooltipProvider2, {
     children: /* @__PURE__ */ jsx_dev_runtime2.jsxDEV(Page, {}, undefined, false, undefined, this)
   }, undefined, false, undefined, this));
 }
+// sdk/ui/layouts/skill-settings.tsx
+var import_react9 = __toESM(require_react(), 1);
+
+// sdk/ui/components/property-row.tsx
+var jsx_dev_runtime3 = __toESM(require_jsx_dev_runtime(), 1);
+var GUTTER_BY_STATE = {
+  default: "",
+  inherited: "",
+  mixed: "",
+  overridden: "border-l-2 border-primary",
+  bound: "border-l-2 border-info",
+  invalid: "border-l-2 border-destructive"
+};
+function PropertyRow({
+  label,
+  note,
+  badge,
+  state = "default",
+  layout = "inspector",
+  dimmed = false,
+  onReset,
+  resetLabel = "Reset property",
+  below,
+  className,
+  children
+}) {
+  const gutter = GUTTER_BY_STATE[state];
+  const hasGutter = gutter !== "";
+  if (layout === "sheet") {
+    return /* @__PURE__ */ jsx_dev_runtime3.jsxDEV("div", {
+      "data-slot": "property-row",
+      "data-layout": "sheet",
+      "data-state": state,
+      className: cn("flex flex-col gap-3 py-3 transition-colors", hasGutter && "-ml-3.5 pl-3", gutter, className),
+      children: [
+        /* @__PURE__ */ jsx_dev_runtime3.jsxDEV("div", {
+          className: "flex flex-col gap-2 @lg:flex-row @lg:items-center @lg:justify-between @lg:gap-6",
+          children: [
+            /* @__PURE__ */ jsx_dev_runtime3.jsxDEV("div", {
+              className: "flex min-w-0 flex-col gap-0.5",
+              children: [
+                /* @__PURE__ */ jsx_dev_runtime3.jsxDEV("div", {
+                  className: "flex min-h-5 min-w-0 items-center gap-1.5",
+                  children: [
+                    /* @__PURE__ */ jsx_dev_runtime3.jsxDEV("span", {
+                      className: "shrink-0 text-body font-medium text-foreground",
+                      children: label
+                    }, undefined, false, undefined, this),
+                    badge,
+                    onReset && /* @__PURE__ */ jsx_dev_runtime3.jsxDEV("button", {
+                      type: "button",
+                      "aria-label": resetLabel,
+                      title: resetLabel,
+                      onClick: onReset,
+                      className: "inline-flex size-5 shrink-0 cursor-pointer items-center justify-center rounded-sm text-muted-foreground transition-colors hover:bg-accent hover:text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                      children: /* @__PURE__ */ jsx_dev_runtime3.jsxDEV(RotateCcw, {
+                        className: "size-3",
+                        "aria-hidden": true
+                      }, undefined, false, undefined, this)
+                    }, undefined, false, undefined, this)
+                  ]
+                }, undefined, true, undefined, this),
+                note && /* @__PURE__ */ jsx_dev_runtime3.jsxDEV("span", {
+                  className: "text-meta text-muted-foreground",
+                  children: note
+                }, undefined, false, undefined, this)
+              ]
+            }, undefined, true, undefined, this),
+            /* @__PURE__ */ jsx_dev_runtime3.jsxDEV("div", {
+              className: cn("min-w-0 shrink-0", dimmed && "opacity-75 transition-opacity hover:opacity-100"),
+              children
+            }, undefined, false, undefined, this)
+          ]
+        }, undefined, true, undefined, this),
+        below
+      ]
+    }, undefined, true, undefined, this);
+  }
+  return /* @__PURE__ */ jsx_dev_runtime3.jsxDEV("div", {
+    "data-slot": "property-row",
+    "data-layout": "inspector",
+    "data-state": state,
+    className: cn("flex flex-col gap-1.5 py-1 transition-colors", hasGutter && "-ml-2 pl-1.5", gutter, className),
+    children: [
+      /* @__PURE__ */ jsx_dev_runtime3.jsxDEV("div", {
+        className: "grid min-h-6.5 grid-cols-[minmax(4.5rem,38%)_1fr] items-center gap-2",
+        children: [
+          /* @__PURE__ */ jsx_dev_runtime3.jsxDEV("div", {
+            className: "flex min-w-0 items-center gap-1",
+            children: [
+              /* @__PURE__ */ jsx_dev_runtime3.jsxDEV("span", {
+                className: "truncate text-meta text-muted-foreground",
+                children: label
+              }, undefined, false, undefined, this),
+              badge,
+              onReset && /* @__PURE__ */ jsx_dev_runtime3.jsxDEV("button", {
+                type: "button",
+                "aria-label": resetLabel,
+                title: resetLabel,
+                onClick: onReset,
+                className: "ml-auto inline-flex size-4 shrink-0 cursor-pointer items-center justify-center rounded-sm text-subtle-foreground transition-colors hover:bg-accent hover:text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                children: /* @__PURE__ */ jsx_dev_runtime3.jsxDEV(RotateCcw, {
+                  className: "size-2.5",
+                  "aria-hidden": true
+                }, undefined, false, undefined, this)
+              }, undefined, false, undefined, this)
+            ]
+          }, undefined, true, undefined, this),
+          /* @__PURE__ */ jsx_dev_runtime3.jsxDEV("div", {
+            className: cn("min-w-0", dimmed && "opacity-75 transition-opacity hover:opacity-100"),
+            children
+          }, undefined, false, undefined, this)
+        ]
+      }, undefined, true, undefined, this),
+      below
+    ]
+  }, undefined, true, undefined, this);
+}
+
+// sdk/ui/layouts/skill-settings.tsx
+var SkillSettingsContext = import_react9.createContext(null);
 // sdk/ui/layouts/frame.tsx
-var import_react14 = __toESM(require_react(), 1);
+var import_react15 = __toESM(require_react(), 1);
 
 // node_modules/clsx/dist/clsx.mjs
 function r(e) {
@@ -27154,7 +27299,7 @@ var cva = (base, config) => (props) => {
 };
 
 // sdk/ui/components/button.tsx
-var jsx_dev_runtime3 = __toESM(require_jsx_dev_runtime(), 1);
+var jsx_dev_runtime4 = __toESM(require_jsx_dev_runtime(), 1);
 var buttonVariants = cva("group/button inline-flex shrink-0 items-center justify-center rounded-md border border-transparent bg-clip-padding text-body/relaxed font-medium whitespace-nowrap transition-all outline-none select-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30 active:not-aria-[haspopup]:translate-y-px disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-2 aria-invalid:ring-destructive/20 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4", {
   variants: {
     variant: {
@@ -27187,7 +27332,7 @@ function Button({
   ...props
 }) {
   const Comp = asChild ? Slot : "button";
-  const button = /* @__PURE__ */ jsx_dev_runtime3.jsxDEV(Comp, {
+  const button = /* @__PURE__ */ jsx_dev_runtime4.jsxDEV(Comp, {
     "data-slot": "button",
     "data-variant": variant,
     "data-size": size,
@@ -27197,13 +27342,13 @@ function Button({
   }, undefined, false, undefined, this);
   if (!tip)
     return button;
-  return /* @__PURE__ */ jsx_dev_runtime3.jsxDEV(Tooltip2, {
+  return /* @__PURE__ */ jsx_dev_runtime4.jsxDEV(Tooltip2, {
     children: [
-      /* @__PURE__ */ jsx_dev_runtime3.jsxDEV(TooltipTrigger2, {
+      /* @__PURE__ */ jsx_dev_runtime4.jsxDEV(TooltipTrigger2, {
         asChild: true,
         children: button
       }, undefined, false, undefined, this),
-      /* @__PURE__ */ jsx_dev_runtime3.jsxDEV(TooltipContent2, {
+      /* @__PURE__ */ jsx_dev_runtime4.jsxDEV(TooltipContent2, {
         children: tip
       }, undefined, false, undefined, this)
     ]
@@ -27213,17 +27358,17 @@ function Button({
 // node_modules/react-resizable-panels/dist/react-resizable-panels.js
 var import_jsx_runtime20 = __toESM(require_jsx_runtime(), 1);
 var Ua = __toESM(require_react(), 1);
-var import_react9 = __toESM(require_react(), 1);
+var import_react10 = __toESM(require_react(), 1);
 var import_react_dom2 = __toESM(require_react_dom(), 1);
 "use client";
 function Kn(e) {
   return (typeof e == "number" || typeof e == "string") && e !== "";
 }
 function Ft(e) {
-  const t = import_react9.useId();
+  const t = import_react10.useId();
   return Kn(e) ? `${e}` : t;
 }
-var be = typeof window < "u" ? import_react9.useLayoutEffect : import_react9.useEffect;
+var be = typeof window < "u" ? import_react10.useLayoutEffect : import_react10.useEffect;
 function Qa(e) {
   let t, n = false;
   if (e.forEach((o) => {
@@ -27236,13 +27381,13 @@ function Qa(e) {
     throw t;
 }
 function ve(e) {
-  const t = import_react9.useRef(e);
+  const t = import_react10.useRef(e);
   return be(() => {
     t.current = e;
-  }, [e]), import_react9.useCallback((...n) => t.current?.(...n), [t]);
+  }, [e]), import_react10.useCallback((...n) => t.current?.(...n), [t]);
 }
 function Rt(...e) {
-  const t = import_react9.useRef(undefined);
+  const t = import_react10.useRef(undefined);
   return ve((n) => {
     const o = t.current;
     if (t.current = undefined, o && Qa(o), n === null) {
@@ -27278,7 +27423,7 @@ function me(e, t = "Assertion error") {
   if (!e)
     throw Error(t);
 }
-var bi = import_react9.createContext(null);
+var bi = import_react10.createContext(null);
 var On;
 function rc() {
   return On === undefined && (typeof matchMedia == "function" ? On = !!matchMedia("(pointer:coarse)").matches : On = false), On;
@@ -29433,11 +29578,11 @@ function Fi({
   });
 }
 function _i(e, t, n) {
-  const o = import_react9.useRef(t), r = import_react9.useRef(0);
-  return n(o.current, t) || (o.current = t, r.current++), import_react9.useMemo(e, [r.current]);
+  const o = import_react10.useRef(t), r = import_react10.useRef(0);
+  return n(o.current, t) || (o.current = t, r.current++), import_react10.useMemo(e, [r.current]);
 }
 function Wi() {
-  const [e, t] = import_react9.useState({}), n = import_react9.useCallback(() => t({}), []);
+  const [e, t] = import_react10.useState({}), n = import_react10.useCallback(() => t({}), []);
   return [e, n];
 }
 function Vi({
@@ -29446,7 +29591,7 @@ function Vi({
   onLayoutChange: n,
   onLayoutChanged: o
 }) {
-  const r = import_react9.useRef({
+  const r = import_react10.useRef({
     onLayoutChange: e,
     onLayoutChanged: e
   }), s = ve((i) => {
@@ -29471,18 +29616,18 @@ function Zn({
   }
 }
 function uo(e) {
-  const t = import_react9.useRef({ ...e });
+  const t = import_react10.useRef({ ...e });
   return be(() => {
     for (const n in e)
       t.current[n] = e[n];
   }, [e]), t.current;
 }
-var hr = import_react9.createContext(null);
-var fo = import_react9.createContext(null);
-var gr = import_react9.createContext(null);
+var hr = import_react10.createContext(null);
+var fo = import_react10.createContext(null);
+var gr = import_react10.createContext(null);
 var Rs = "\x00";
 function mr(e) {
-  const t = e.join(Rs), [n, o] = import_react9.useState(false);
+  const t = e.join(Rs), [n, o] = import_react10.useState(false);
   return be(() => {
     const r = new Set(t === "" ? [] : t.split(Rs));
     let s;
@@ -29504,7 +29649,7 @@ function As(e, t) {
   return () => clearTimeout(r);
 }
 function Gi(e) {
-  const t = e.join(Ms), [n, o] = import_react9.useState(true);
+  const t = e.join(Ms), [n, o] = import_react10.useState(true);
   return be(() => {
     const r = t === "" ? [] : t.split(Ms);
     let s;
@@ -29598,7 +29743,7 @@ function Hi({
     className: r,
     preview: f,
     style: g
-  }), [x, S] = import_react9.useState({}), [E, I] = import_react9.useState("inactive"), [D, C] = import_react9.useState(false), R = import_react9.useRef(null), T = import_react9.useRef(null), M = Rt(R, l), _ = n === "horizontal" ? "vertical" : "horizontal";
+  }), [x, S] = import_react10.useState({}), [E, I] = import_react10.useState("inactive"), [D, C] = import_react10.useState(false), R = import_react10.useRef(null), T = import_react10.useRef(null), M = Rt(R, l), _ = n === "horizontal" ? "vertical" : "horizontal";
   be(() => {
     const q = R.current;
     if (q !== null) {
@@ -29647,7 +29792,7 @@ function Hi({
   }, [t, d, u, p, z]), be(() => {
     const q = T.current;
     q && cc(q);
-  }, [f]), import_react9.useEffect(() => {
+  }, [f]), import_react10.useEffect(() => {
     y(d, { disabled: i, disableDoubleClick: c });
   }, [i, c, d, y]);
   let G;
@@ -29707,7 +29852,7 @@ function Os(e) {
 function nl({
   separator: e
 }) {
-  const { element: t } = e, n = import_react9.useRef(null);
+  const { element: t } = e, n = import_react10.useRef(null);
   return be(() => {
     const o = t.cloneNode(true), r = [t, ...t.querySelectorAll("*")], s = [o, ...o.querySelectorAll("*")], a = t.ownerDocument.defaultView;
     return r.forEach((i, c) => {
@@ -29739,11 +29884,11 @@ function nl({
   });
 }
 function ho() {
-  const e = import_react9.useContext(hr);
+  const e = import_react10.useContext(hr);
   return me(e, "Group Context not found; did you render a Panel or Separator outside of a Group?"), e;
 }
 function ol(e) {
-  const { registerOverlay: t } = ho(), n = import_react9.useRef(e);
+  const { registerOverlay: t } = ho(), n = import_react10.useRef(e);
   lo(n.current, e) || (n.current = e);
   const o = n.current;
   return be(() => t(o), [t, o]), null;
@@ -29791,7 +29936,7 @@ function il({
 }) {
   const { axis: n, offset: o, rect: r, separator: s } = t, a = n.orientation === "horizontal";
   let i = s?.preview, c = e;
-  return import_react9.isValidElement(i) && i.type === rl && (c = i.props, i = undefined), i == null && (c ? i = /* @__PURE__ */ import_jsx_runtime20.jsx(sl, {
+  return import_react10.isValidElement(i) && i.type === rl && (c = i.props, i = undefined), i == null && (c ? i = /* @__PURE__ */ import_jsx_runtime20.jsx(sl, {
     ...c,
     active: t.active,
     orientation: n.orientation
@@ -29814,13 +29959,13 @@ function il({
 function al(e) {
   return Array.from(e).sort(sr);
 }
-var go = import_react9.createContext(null);
+var go = import_react10.createContext(null);
 function cl(e, t) {
-  const n = import_react9.useRef({
+  const n = import_react10.useRef({
     getLayout: () => ({}),
     setLayout: dc
   });
-  return import_react9.useImperativeHandle(t, () => n.current, []), be(() => {
+  return import_react10.useImperativeHandle(t, () => n.current, []), be(() => {
     Object.assign(n.current, Gn({ axisId: e }));
   }), n;
 }
@@ -29828,7 +29973,7 @@ function ll({
   groupId: e,
   resizePreviewMode: t
 }) {
-  const [n, o] = import_react9.useState([]), r = import_react9.useRef(n);
+  const [n, o] = import_react10.useState([]), r = import_react10.useRef(n);
   return be(() => {
     const s = (i) => {
       const c = Pt(e), l = t === "separator" && i.state === "active" ? i.previews.filter((u) => u.axis === c && (u.active || !we(u.offset, 0))) : [], d = r.current;
@@ -29868,15 +30013,15 @@ function dl({
     layoutsEqual: et,
     onLayoutChange: c,
     onLayoutChanged: l
-  }), y = Ft(i), [z, x] = import_react9.useState(), S = ll({
+  }), y = Ft(i), [z, x] = import_react10.useState(), S = ll({
     groupId: y,
     resizePreviewMode: u
-  }), E = import_react9.useMemo(() => [y], [y]), I = mr(E), D = Gi(E), C = import_react9.useRef(null), [R, T] = Wi(), M = import_react9.useRef([]), _ = import_react9.useRef({
+  }), E = import_react10.useMemo(() => [y], [y]), I = mr(E), D = Gi(E), C = import_react10.useRef(null), [R, T] = Wi(), M = import_react10.useRef([]), _ = import_react10.useRef({
     lastExpandedPanelSizes: {},
     layouts: {},
     panels: [],
     separators: []
-  }), G = Rt(C, s), B = cl(y, a), q = import_react9.useMemo(() => ({
+  }), G = Rt(C, s), B = cl(y, a), q = import_react10.useMemo(() => ({
     getLayout: () => B.current.getLayout(),
     id: y,
     orientation: d,
@@ -29895,7 +30040,7 @@ function dl({
     disableCursor: o,
     resizeTargetMinimumSize: f,
     snapBehavior: p
-  }), fe = import_react9.useMemo(() => ({
+  }), fe = import_react10.useMemo(() => ({
     get disableCursor() {
       return !!U.disableCursor;
     },
@@ -29941,7 +30086,7 @@ function dl({
       const ae = _.current.separators.find((ue) => ue.id === V);
       ae && (ae.disabled = Z, ae.disableDoubleClick = pe);
     }
-  }), [J, y, T, d, U]), ee = import_react9.useRef(null);
+  }), [J, y, T, d, U]), ee = import_react10.useRef(null);
   return be(() => {
     const V = C.current;
     if (V === null)
@@ -30061,7 +30206,7 @@ function dl({
     U
   ]), be(() => {
     el(M.current) || T();
-  }), import_react9.useEffect(() => {
+  }), import_react10.useEffect(() => {
     const V = ee.current;
     V && (V.mutableState.defaultLayout = n, V.mutableState.disableCursor = !!o);
   }), /* @__PURE__ */ import_jsx_runtime20.jsx(go.Provider, { value: q, children: /* @__PURE__ */ import_jsx_runtime20.jsx(gr.Provider, { value: E, children: /* @__PURE__ */ import_jsx_runtime20.jsx(hr.Provider, { value: fe, children: /* @__PURE__ */ import_jsx_runtime20.jsxs("div", {
@@ -30095,9 +30240,9 @@ function dl({
 var ul = /* @__PURE__ */ Object.assign(dl, {
   displayName: "Group"
 });
-var mo = import_react9.createContext(null);
+var mo = import_react10.createContext(null);
 function gl(e, t) {
-  const { id: n } = ho(), o = import_react9.useRef({
+  const { id: n } = ho(), o = import_react10.useRef({
     collapse: Oo,
     expand: Oo,
     getSize: () => ({
@@ -30107,7 +30252,7 @@ function gl(e, t) {
     isCollapsed: () => false,
     resize: Oo
   });
-  return import_react9.useImperativeHandle(t, () => o.current, []), be(() => {
+  return import_react10.useImperativeHandle(t, () => o.current, []), be(() => {
     Object.assign(o.current, pr({ axisId: n, itemId: e }));
   }), o;
 }
@@ -30132,7 +30277,7 @@ function ml({
 }) {
   const b = Kn(l), y = _i(() => h, [h], ([ee], [V]) => JSON.stringify(ee) === JSON.stringify(V)), z = Ft(l), x = uo({
     disabled: a
-  }), S = import_react9.useRef(null), E = Rt(S, i), {
+  }), S = import_react10.useRef(null), E = Rt(S, i), {
     getPanelStyles: I,
     id: D,
     orientation: C,
@@ -30181,10 +30326,10 @@ function ml({
     R,
     y,
     x
-  ]), import_react9.useEffect(() => {
+  ]), import_react10.useEffect(() => {
     T(z, { disabled: a });
   }, [a, z, T]);
-  const G = gl(z, p), B = import_react9.useMemo(() => ({
+  const G = gl(z, p), B = import_react10.useMemo(() => ({
     collapse: () => G.current.collapse(),
     expand: () => G.current.expand(),
     getSize: () => G.current.getSize(),
@@ -30192,7 +30337,7 @@ function ml({
     id: z,
     isCollapsed: () => G.current.isCollapsed(),
     resize: (ee) => G.current.resize(ee)
-  }), [D, z, G]), q = import_react9.useCallback((ee) => $t(D, ee), [D]), J = () => I(D, z)?.flexGrow, U = import_react9.useSyncExternalStore(q, J, J);
+  }), [D, z, G]), q = import_react10.useCallback((ee) => $t(D, ee), [D]), J = () => I(D, z)?.flexGrow, U = import_react10.useSyncExternalStore(q, J, J);
   let fe;
   if (U !== undefined)
     fe = { flexGrow: U };
@@ -30292,14 +30437,14 @@ function Sl({
 var xl = /* @__PURE__ */ Object.assign(Sl, {
   displayName: "Separator"
 });
-var tn = import_react9.createContext(null);
-var zn = import_react9.createContext(null);
-var St = import_react9.createContext(null);
-var wo = import_react9.createContext(null);
-var ta = import_react9.createContext(null);
-var oa = import_react9.createContext(null);
+var tn = import_react10.createContext(null);
+var zn = import_react10.createContext(null);
+var St = import_react10.createContext(null);
+var wo = import_react10.createContext(null);
+var ta = import_react10.createContext(null);
+var oa = import_react10.createContext(null);
 var Cr = new wn;
-var ma = import_react9.createContext({ isOverflowing: false, orientation: "horizontal" });
+var ma = import_react10.createContext({ isOverflowing: false, orientation: "horizontal" });
 var Kd = [
   "button",
   '[role="button"]',
@@ -30322,53 +30467,53 @@ var Kd = [
 ].join(", ");
 
 // sdk/ui/components/resizable.tsx
-var jsx_dev_runtime4 = __toESM(require_jsx_dev_runtime(), 1);
+var jsx_dev_runtime5 = __toESM(require_jsx_dev_runtime(), 1);
 function ResizablePanelGroup({ className, ...props }) {
-  return /* @__PURE__ */ jsx_dev_runtime4.jsxDEV(ul, {
+  return /* @__PURE__ */ jsx_dev_runtime5.jsxDEV(ul, {
     "data-slot": "resizable-panel-group",
     className: cn("flex h-full w-full aria-[orientation=vertical]:flex-col", className),
     ...props
   }, undefined, false, undefined, this);
 }
 function ResizablePanel({ ...props }) {
-  return /* @__PURE__ */ jsx_dev_runtime4.jsxDEV(bl, {
+  return /* @__PURE__ */ jsx_dev_runtime5.jsxDEV(bl, {
     "data-slot": "resizable-panel",
     ...props
   }, undefined, false, undefined, this);
 }
 function ResizableHandle({ withHandle, className, ...props }) {
-  return /* @__PURE__ */ jsx_dev_runtime4.jsxDEV(xl, {
+  return /* @__PURE__ */ jsx_dev_runtime5.jsxDEV(xl, {
     "data-slot": "resizable-handle",
     className: cn("relative flex w-px items-center justify-center bg-border ring-offset-background outline-none after:absolute after:inset-y-0 after:left-1/2 after:w-1 after:-translate-x-1/2 hover:bg-ring/60 focus-visible:bg-ring data-[separator=active]:bg-ring aria-[orientation=horizontal]:h-px aria-[orientation=horizontal]:w-full aria-[orientation=horizontal]:after:left-0 aria-[orientation=horizontal]:after:h-1 aria-[orientation=horizontal]:after:w-full aria-[orientation=horizontal]:after:translate-x-0 aria-[orientation=horizontal]:after:-translate-y-1/2 [&[aria-orientation=horizontal]>div]:rotate-90", className),
     ...props,
-    children: withHandle && /* @__PURE__ */ jsx_dev_runtime4.jsxDEV("div", {
+    children: withHandle && /* @__PURE__ */ jsx_dev_runtime5.jsxDEV("div", {
       className: "z-10 flex h-6 w-1 shrink-0 rounded-lg bg-border"
     }, undefined, false, undefined, this)
   }, undefined, false, undefined, this);
 }
 
 // sdk/ui/layouts/bars.tsx
-var import_react11 = __toESM(require_react(), 1);
+var import_react12 = __toESM(require_react(), 1);
 
 // sdk/ui/components/dropdown-menu.tsx
-var jsx_dev_runtime5 = __toESM(require_jsx_dev_runtime(), 1);
+var jsx_dev_runtime6 = __toESM(require_jsx_dev_runtime(), 1);
 var content = "z-50 min-w-32 origin-(--radix-dropdown-menu-content-transform-origin) overflow-x-hidden overflow-y-auto rounded-lg border border-border bg-popover p-1 text-body text-popover-foreground shadow-popover duration-100 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-[state=closed]:overflow-hidden data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95";
 var row = "relative flex min-h-7 cursor-default items-center gap-2 rounded-md text-body outline-hidden select-none focus:bg-accent focus:text-accent-foreground data-inset:pl-7.5 data-disabled:pointer-events-none data-disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-3.5";
 function DropdownMenu2({ ...props }) {
-  return /* @__PURE__ */ jsx_dev_runtime5.jsxDEV(DropdownMenu, {
+  return /* @__PURE__ */ jsx_dev_runtime6.jsxDEV(DropdownMenu, {
     "data-slot": "dropdown-menu",
     ...props
   }, undefined, false, undefined, this);
 }
 function DropdownMenuTrigger2({ ...props }) {
-  return /* @__PURE__ */ jsx_dev_runtime5.jsxDEV(DropdownMenuTrigger, {
+  return /* @__PURE__ */ jsx_dev_runtime6.jsxDEV(DropdownMenuTrigger, {
     "data-slot": "dropdown-menu-trigger",
     ...props
   }, undefined, false, undefined, this);
 }
 function DropdownMenuContent2({ className, align = "start", sideOffset = 4, ...props }) {
-  return /* @__PURE__ */ jsx_dev_runtime5.jsxDEV(DropdownMenuPortal, {
-    children: /* @__PURE__ */ jsx_dev_runtime5.jsxDEV(DropdownMenuContent, {
+  return /* @__PURE__ */ jsx_dev_runtime6.jsxDEV(DropdownMenuPortal, {
+    children: /* @__PURE__ */ jsx_dev_runtime6.jsxDEV(DropdownMenuContent, {
       "data-slot": "dropdown-menu-content",
       sideOffset,
       align,
@@ -30384,7 +30529,7 @@ function DropdownMenuItem2({
   variant = "default",
   ...props
 }) {
-  return /* @__PURE__ */ jsx_dev_runtime5.jsxDEV(DropdownMenuItem, {
+  return /* @__PURE__ */ jsx_dev_runtime6.jsxDEV(DropdownMenuItem, {
     "data-slot": "dropdown-menu-item",
     "data-inset": inset,
     "data-variant": variant,
@@ -30393,7 +30538,7 @@ function DropdownMenuItem2({
   }, undefined, false, undefined, this);
 }
 function DropdownMenuSeparator2({ className, ...props }) {
-  return /* @__PURE__ */ jsx_dev_runtime5.jsxDEV(DropdownMenuSeparator, {
+  return /* @__PURE__ */ jsx_dev_runtime6.jsxDEV(DropdownMenuSeparator, {
     "data-slot": "dropdown-menu-separator",
     className: cn("-mx-1 my-1 h-px bg-border/50", className),
     ...props
@@ -30401,24 +30546,17 @@ function DropdownMenuSeparator2({ className, ...props }) {
 }
 
 // sdk/ui/layouts/context.ts
-var import_react10 = __toESM(require_react(), 1);
-var STATUS_DOT = {
-  neutral: "bg-muted-foreground/45",
-  ok: "bg-success",
-  warn: "bg-warning",
-  error: "bg-destructive",
-  active: "bg-primary"
-};
-var FrameChromeContext = import_react10.createContext({
+var import_react11 = __toESM(require_react(), 1);
+var FrameChromeContext = import_react11.createContext({
   closeDrawer: () => {},
   narrow: false,
   side: "left"
 });
-var SidebarModeContext = import_react10.createContext("tree");
+var SidebarModeContext = import_react11.createContext("tree");
 var readDocumentSide = () => typeof document !== "undefined" && document.documentElement?.dataset?.side === "right" ? "right" : "left";
 function useDocumentSide() {
-  const [side, setSide] = import_react10.useState(readDocumentSide);
-  import_react10.useEffect(() => {
+  const [side, setSide] = import_react11.useState(readDocumentSide);
+  import_react11.useEffect(() => {
     if (typeof document === "undefined" || !document.documentElement)
       return;
     setSide(readDocumentSide());
@@ -30432,12 +30570,10 @@ function useDocumentSide() {
 }
 
 // sdk/ui/layouts/bars.tsx
-var jsx_dev_runtime6 = __toESM(require_jsx_dev_runtime(), 1);
-var muted = "text-muted-foreground";
-var ring = "outline-none focus-visible:ring-2 focus-visible:ring-ring";
+var jsx_dev_runtime7 = __toESM(require_jsx_dev_runtime(), 1);
 var bar = "flex h-bar shrink-0 items-center";
 function HeaderBar({ label, className, children }) {
-  return /* @__PURE__ */ jsx_dev_runtime6.jsxDEV("div", {
+  return /* @__PURE__ */ jsx_dev_runtime7.jsxDEV("div", {
     role: "toolbar",
     "aria-label": label,
     "data-baba-layout": "Header.Bar",
@@ -30446,157 +30582,11 @@ function HeaderBar({ label, className, children }) {
     children
   }, undefined, false, undefined, this);
 }
-function HeaderTitle({
-  status,
-  meta,
-  note,
-  className,
-  children
-}) {
-  return /* @__PURE__ */ jsx_dev_runtime6.jsxDEV("span", {
-    className: cn("inline-flex min-w-0 items-center gap-1.5 px-1", className),
-    children: [
-      status && /* @__PURE__ */ jsx_dev_runtime6.jsxDEV("span", {
-        "aria-hidden": true,
-        className: cn("size-1.5 shrink-0 rounded-full", STATUS_DOT[status])
-      }, undefined, false, undefined, this),
-      /* @__PURE__ */ jsx_dev_runtime6.jsxDEV("h1", {
-        className: "min-w-0 truncate text-body font-semibold text-foreground",
-        children
-      }, undefined, false, undefined, this),
-      meta && /* @__PURE__ */ jsx_dev_runtime6.jsxDEV("span", {
-        className: "shrink-0 font-mono text-meta text-muted-foreground tabular-nums",
-        children: meta
-      }, undefined, false, undefined, this),
-      note && /* @__PURE__ */ jsx_dev_runtime6.jsxDEV("span", {
-        className: "ml-0.5 min-w-0 shrink-[100] truncate text-meta text-muted-foreground",
-        children: note
-      }, undefined, false, undefined, this)
-    ]
-  }, undefined, true, undefined, this);
-}
-var HeaderSpacer = () => /* @__PURE__ */ jsx_dev_runtime6.jsxDEV("div", {
+var HeaderSpacer = () => /* @__PURE__ */ jsx_dev_runtime7.jsxDEV("div", {
   className: "flex-1"
 }, undefined, false, undefined, this);
-function HeaderCrumb({ label, onClick }) {
-  return /* @__PURE__ */ jsx_dev_runtime6.jsxDEV(jsx_dev_runtime6.Fragment, {
-    children: [
-      /* @__PURE__ */ jsx_dev_runtime6.jsxDEV("button", {
-        type: "button",
-        onClick,
-        className: `min-w-0 truncate rounded-sm px-1 text-meta ${muted} hover:text-foreground ${ring}`,
-        children: label
-      }, undefined, false, undefined, this),
-      /* @__PURE__ */ jsx_dev_runtime6.jsxDEV("span", {
-        "aria-hidden": true,
-        className: "text-meta text-muted-foreground/50 select-none",
-        children: "/"
-      }, undefined, false, undefined, this)
-    ]
-  }, undefined, true, undefined, this);
-}
-function HeaderSegments({
-  label,
-  options,
-  value,
-  set
-}) {
-  return /* @__PURE__ */ jsx_dev_runtime6.jsxDEV("div", {
-    role: "radiogroup",
-    "aria-label": label,
-    className: "flex h-row shrink-0 rounded-md bg-foreground/5 p-0.5",
-    children: options.map((o) => {
-      const button = /* @__PURE__ */ jsx_dev_runtime6.jsxDEV("button", {
-        type: "button",
-        role: "radio",
-        "aria-checked": value === o.id,
-        "aria-label": o.icon ? o.label : undefined,
-        className: cn(`inline-flex items-center justify-center rounded-sm text-meta ${ring}`, o.icon ? "w-6 px-0 [&_svg]:size-glyph" : "flex-1 px-2 whitespace-nowrap", value === o.id ? "bg-background text-foreground shadow-xs" : `${muted} hover:text-foreground`),
-        onClick: () => set(o.id),
-        children: o.icon ?? o.label
-      }, o.id, false, undefined, this);
-      if (!o.icon)
-        return button;
-      return /* @__PURE__ */ jsx_dev_runtime6.jsxDEV(Tooltip2, {
-        children: [
-          /* @__PURE__ */ jsx_dev_runtime6.jsxDEV(TooltipTrigger2, {
-            asChild: true,
-            children: button
-          }, undefined, false, undefined, this),
-          /* @__PURE__ */ jsx_dev_runtime6.jsxDEV(TooltipContent2, {
-            children: o.label
-          }, undefined, false, undefined, this)
-        ]
-      }, o.id, true, undefined, this);
-    })
-  }, undefined, false, undefined, this);
-}
-function HeaderCopy({ uri, className }) {
-  const [state, setState] = import_react11.useState("idle");
-  const timer = import_react11.useRef(undefined);
-  import_react11.useEffect(() => {
-    clearTimeout(timer.current);
-    setState("idle");
-  }, [uri]);
-  import_react11.useEffect(() => () => clearTimeout(timer.current), []);
-  const disarm = () => {
-    clearTimeout(timer.current);
-    setState("idle");
-  };
-  const click = () => {
-    if (state === "idle") {
-      clearTimeout(timer.current);
-      setState("confirm");
-      timer.current = setTimeout(() => setState("idle"), 3000);
-      return;
-    }
-    if (state === "confirm") {
-      clearTimeout(timer.current);
-      navigator.clipboard?.writeText(uri).then(() => {
-        setState("copied");
-        timer.current = setTimeout(() => setState("idle"), 1500);
-      }).catch(() => setState("idle"));
-    }
-  };
-  const tip = state === "confirm" ? "Click again to copy" : state === "copied" ? "Copied" : "Copy address";
-  return /* @__PURE__ */ jsx_dev_runtime6.jsxDEV(Tooltip2, {
-    children: [
-      /* @__PURE__ */ jsx_dev_runtime6.jsxDEV(TooltipTrigger2, {
-        asChild: true,
-        children: /* @__PURE__ */ jsx_dev_runtime6.jsxDEV("button", {
-          type: "button",
-          "aria-label": state === "confirm" ? "Confirm copy address" : state === "copied" ? "Copied address" : "Copy address",
-          onClick: click,
-          onBlur: () => state === "confirm" && disarm(),
-          onKeyDown: (event) => {
-            if (event.key === "Escape" && state === "confirm") {
-              event.stopPropagation();
-              disarm();
-            }
-          },
-          className: cn(`inline-flex h-row shrink-0 items-center justify-center rounded-md text-meta transition-all ${ring}`, state === "confirm" ? "gap-1 bg-foreground/[0.08] px-2 font-medium text-foreground" : state === "copied" ? "w-row bg-foreground/[0.06] text-foreground" : `w-row ${muted} hover:bg-muted hover:text-foreground`, className),
-          children: [
-            state === "copied" ? /* @__PURE__ */ jsx_dev_runtime6.jsxDEV(Check, {
-              "aria-hidden": true,
-              className: "size-glyph shrink-0"
-            }, undefined, false, undefined, this) : /* @__PURE__ */ jsx_dev_runtime6.jsxDEV(Copy, {
-              "aria-hidden": true,
-              className: "size-glyph shrink-0"
-            }, undefined, false, undefined, this),
-            state === "confirm" && /* @__PURE__ */ jsx_dev_runtime6.jsxDEV("span", {
-              children: "Copy?"
-            }, undefined, false, undefined, this)
-          ]
-        }, undefined, true, undefined, this)
-      }, undefined, false, undefined, this),
-      /* @__PURE__ */ jsx_dev_runtime6.jsxDEV(TooltipContent2, {
-        children: tip
-      }, undefined, false, undefined, this)
-    ]
-  }, undefined, true, undefined, this);
-}
 function ToolbarFloating({ label, className, children }) {
-  return /* @__PURE__ */ jsx_dev_runtime6.jsxDEV("div", {
+  return /* @__PURE__ */ jsx_dev_runtime7.jsxDEV("div", {
     role: "toolbar",
     "aria-label": label,
     "data-baba-layout": "Toolbar.Floating",
@@ -30605,60 +30595,20 @@ function ToolbarFloating({ label, className, children }) {
     children
   }, undefined, false, undefined, this);
 }
-var ToolbarDivider = () => /* @__PURE__ */ jsx_dev_runtime6.jsxDEV("span", {
+var ToolbarDivider = () => /* @__PURE__ */ jsx_dev_runtime7.jsxDEV("span", {
   "aria-hidden": true,
   className: "h-3.5 w-px shrink-0 bg-border"
 }, undefined, false, undefined, this);
-function HeaderMenu({
-  label,
-  align = "start",
-  className,
-  children
-}) {
-  return /* @__PURE__ */ jsx_dev_runtime6.jsxDEV(DropdownMenu2, {
-    children: [
-      /* @__PURE__ */ jsx_dev_runtime6.jsxDEV(DropdownMenuTrigger2, {
-        asChild: true,
-        children: /* @__PURE__ */ jsx_dev_runtime6.jsxDEV("button", {
-          type: "button",
-          className: cn(`inline-flex h-row shrink-0 items-center gap-1 rounded-md px-1.5 text-meta font-medium ${muted} transition-colors hover:bg-foreground/6 hover:text-foreground data-[state=open]:bg-foreground/8 data-[state=open]:text-foreground ${ring}`, className),
-          children: [
-            /* @__PURE__ */ jsx_dev_runtime6.jsxDEV("span", {
-              children: label
-            }, undefined, false, undefined, this),
-            /* @__PURE__ */ jsx_dev_runtime6.jsxDEV(ChevronDown, {
-              "aria-hidden": true,
-              className: "size-3 opacity-60"
-            }, undefined, false, undefined, this)
-          ]
-        }, undefined, true, undefined, this)
-      }, undefined, false, undefined, this),
-      /* @__PURE__ */ jsx_dev_runtime6.jsxDEV(DropdownMenuContent2, {
-        align,
-        children
-      }, undefined, false, undefined, this)
-    ]
-  }, undefined, true, undefined, this);
-}
-var Header = {
-  Bar: HeaderBar,
-  Title: HeaderTitle,
-  Menu: HeaderMenu,
-  Spacer: HeaderSpacer,
-  Crumb: HeaderCrumb,
-  Segments: HeaderSegments,
-  Copy: HeaderCopy
-};
 var Toolbar2 = {
   Floating: ToolbarFloating,
   Divider: ToolbarDivider
 };
 
 // sdk/ui/layouts/content.tsx
-var import_react13 = __toESM(require_react(), 1);
+var import_react14 = __toESM(require_react(), 1);
 
 // sdk/ui/components/alert.tsx
-var jsx_dev_runtime7 = __toESM(require_jsx_dev_runtime(), 1);
+var jsx_dev_runtime8 = __toESM(require_jsx_dev_runtime(), 1);
 var alertVariants = cva("group/alert relative grid w-full gap-0.5 rounded-lg border px-2 py-1.5 text-left text-body/relaxed has-data-[slot=alert-action]:relative has-data-[slot=alert-action]:pr-18 has-[>svg]:grid-cols-[auto_1fr] has-[>svg]:gap-x-1.5 *:[svg]:row-span-2 *:[svg]:translate-y-0.5 *:[svg]:text-current *:[svg:not([class*='size-'])]:size-3.5", {
   variants: {
     variant: {
@@ -30669,7 +30619,7 @@ var alertVariants = cva("group/alert relative grid w-full gap-0.5 rounded-lg bor
   defaultVariants: { variant: "default" }
 });
 function Alert({ className, variant, ...props }) {
-  return /* @__PURE__ */ jsx_dev_runtime7.jsxDEV("div", {
+  return /* @__PURE__ */ jsx_dev_runtime8.jsxDEV("div", {
     "data-slot": "alert",
     role: "alert",
     className: cn(alertVariants({ variant }), className),
@@ -30677,7 +30627,7 @@ function Alert({ className, variant, ...props }) {
   }, undefined, false, undefined, this);
 }
 function AlertDescription({ className, ...props }) {
-  return /* @__PURE__ */ jsx_dev_runtime7.jsxDEV("div", {
+  return /* @__PURE__ */ jsx_dev_runtime8.jsxDEV("div", {
     "data-slot": "alert-description",
     className: cn("text-body/relaxed text-balance text-muted-foreground md:text-pretty [&_a]:underline [&_a]:underline-offset-3 [&_a]:hover:text-foreground [&_p:not(:last-child)]:mb-4", className),
     ...props
@@ -30685,8 +30635,8 @@ function AlertDescription({ className, ...props }) {
 }
 
 // sdk/ui/layouts/markdown.tsx
-var import_react12 = __toESM(require_react(), 1);
-var jsx_dev_runtime8 = __toESM(require_jsx_dev_runtime(), 1);
+var import_react13 = __toESM(require_react(), 1);
+var jsx_dev_runtime9 = __toESM(require_jsx_dev_runtime(), 1);
 var tracked = (promise) => {
   Object.assign(promise, { status: "pending" });
   promise.then((value) => Object.assign(promise, { status: "fulfilled", value }), (reason) => Object.assign(promise, { status: "rejected", reason }));
@@ -30710,25 +30660,25 @@ var loaded = () => {
   return renderer;
 };
 function Rendered(props) {
-  const { MarkdownBody } = import_react12.use(loaded());
-  return /* @__PURE__ */ jsx_dev_runtime8.jsxDEV(MarkdownBody, {
+  const { MarkdownBody } = import_react13.use(loaded());
+  return /* @__PURE__ */ jsx_dev_runtime9.jsxDEV(MarkdownBody, {
     ...props
   }, undefined, false, undefined, this);
 }
 var words = (text) => text.replace(/\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/[`*~]/g, "");
 var plain = (text) => !/[`*_~[\]<\\]|https?:/.test(text);
-var Written = ({ text, inline, density = "prose", className }) => inline ? /* @__PURE__ */ jsx_dev_runtime8.jsxDEV("span", {
+var Written = ({ text, inline, density = "prose", className }) => inline ? /* @__PURE__ */ jsx_dev_runtime9.jsxDEV("span", {
   "data-slot": "markdown",
   className: cn("baba-markdown-inline", className),
   children: words(text)
-}, undefined, false, undefined, this) : /* @__PURE__ */ jsx_dev_runtime8.jsxDEV("div", {
+}, undefined, false, undefined, this) : /* @__PURE__ */ jsx_dev_runtime9.jsxDEV("div", {
   "data-slot": "markdown",
   "data-density": density,
   className: cn("baba-markdown whitespace-pre-wrap text-muted-foreground", className),
   children: text
 }, undefined, false, undefined, this);
 
-class Failed extends import_react12.Component {
+class Failed extends import_react13.Component {
   state = {};
   static getDerivedStateFromError(error) {
     return { reason: error instanceof Error ? error.message : String(error) };
@@ -30738,13 +30688,13 @@ class Failed extends import_react12.Component {
     if (this.state.reason === undefined)
       return children;
     if (props.inline)
-      return /* @__PURE__ */ jsx_dev_runtime8.jsxDEV(Written, {
+      return /* @__PURE__ */ jsx_dev_runtime9.jsxDEV(Written, {
         ...props
       }, undefined, false, undefined, this);
-    return /* @__PURE__ */ jsx_dev_runtime8.jsxDEV("div", {
+    return /* @__PURE__ */ jsx_dev_runtime9.jsxDEV("div", {
       className: "flex flex-col gap-2",
       children: [
-        /* @__PURE__ */ jsx_dev_runtime8.jsxDEV("p", {
+        /* @__PURE__ */ jsx_dev_runtime9.jsxDEV("p", {
           role: "alert",
           className: "text-meta text-muted-foreground",
           children: [
@@ -30753,7 +30703,7 @@ class Failed extends import_react12.Component {
             "); it shows as written. Reload the page to try again."
           ]
         }, undefined, true, undefined, this),
-        /* @__PURE__ */ jsx_dev_runtime8.jsxDEV(Written, {
+        /* @__PURE__ */ jsx_dev_runtime9.jsxDEV(Written, {
           ...props
         }, undefined, false, undefined, this)
       ]
@@ -30762,16 +30712,16 @@ class Failed extends import_react12.Component {
 }
 function ContentMarkdown(props) {
   if (props.inline && plain(props.text))
-    return /* @__PURE__ */ jsx_dev_runtime8.jsxDEV(Written, {
+    return /* @__PURE__ */ jsx_dev_runtime9.jsxDEV(Written, {
       ...props
     }, undefined, false, undefined, this);
-  return /* @__PURE__ */ jsx_dev_runtime8.jsxDEV(Failed, {
+  return /* @__PURE__ */ jsx_dev_runtime9.jsxDEV(Failed, {
     ...props,
-    children: /* @__PURE__ */ jsx_dev_runtime8.jsxDEV(import_react12.Suspense, {
-      fallback: /* @__PURE__ */ jsx_dev_runtime8.jsxDEV(Written, {
+    children: /* @__PURE__ */ jsx_dev_runtime9.jsxDEV(import_react13.Suspense, {
+      fallback: /* @__PURE__ */ jsx_dev_runtime9.jsxDEV(Written, {
         ...props
       }, undefined, false, undefined, this),
-      children: /* @__PURE__ */ jsx_dev_runtime8.jsxDEV(Rendered, {
+      children: /* @__PURE__ */ jsx_dev_runtime9.jsxDEV(Rendered, {
         ...props
       }, undefined, false, undefined, this)
     }, undefined, false, undefined, this)
@@ -30781,9 +30731,9 @@ ContentMarkdown.load = () => void loaded().catch(() => {});
 
 // sdk/ui/layouts/content.tsx
 function useNarrow(below) {
-  const [node, setNode] = import_react13.useState(null);
-  const [narrow, setNarrow] = import_react13.useState(false);
-  import_react13.useEffect(() => {
+  const [node, setNode] = import_react14.useState(null);
+  const [narrow, setNarrow] = import_react14.useState(false);
+  import_react14.useEffect(() => {
     if (!node)
       return;
     const observer = new ResizeObserver(([entry]) => setNarrow(entry.contentRect.width < below));
@@ -30794,13 +30744,13 @@ function useNarrow(below) {
 }
 
 // sdk/ui/layouts/frame.tsx
-var jsx_dev_runtime9 = __toESM(require_jsx_dev_runtime(), 1);
+var jsx_dev_runtime10 = __toESM(require_jsx_dev_runtime(), 1);
 var parsePct = (value, fallback) => {
   const n = Number.parseFloat(value);
   return Number.isFinite(n) ? n : fallback;
 };
 function useDrawerEscape(active, onClose) {
-  import_react14.useEffect(() => {
+  import_react15.useEffect(() => {
     if (!active || !onClose)
       return;
     const onKey = (event) => {
@@ -30814,8 +30764,8 @@ function useDrawerEscape(active, onClose) {
 function useSidebar(storageKey, below = 640, initialOpen = true) {
   const [ref, narrow] = useNarrow(below);
   const [sidebarOpen, setSidebarOpen] = usePref(storageKey ? `babavoss.sidebar.${storageKey}.open` : undefined, initialOpen);
-  const [drawerOpen, setDrawerOpen] = import_react14.useState(false);
-  import_react14.useEffect(() => {
+  const [drawerOpen, setDrawerOpen] = import_react15.useState(false);
+  import_react15.useEffect(() => {
     if (!narrow)
       setDrawerOpen(false);
   }, [narrow]);
@@ -30875,52 +30825,52 @@ function FrameSplit({
   const drawer = hasSidebar && narrow && open;
   const ToggleIcon = resolvedSide === "right" ? PanelRight : PanelLeft;
   const toggleLabel = open ? "Hide sidebar" : "Show sidebar";
-  const toggleButton = /* @__PURE__ */ jsx_dev_runtime9.jsxDEV(Button, {
+  const toggleButton = /* @__PURE__ */ jsx_dev_runtime10.jsxDEV(Button, {
     variant: "ghost",
     size: "icon-sm",
     tip: toggleLabel,
     "aria-pressed": open,
     onClick: onToggle,
-    children: /* @__PURE__ */ jsx_dev_runtime9.jsxDEV(ToggleIcon, {}, undefined, false, undefined, this)
+    children: /* @__PURE__ */ jsx_dev_runtime10.jsxDEV(ToggleIcon, {}, undefined, false, undefined, this)
   }, undefined, false, undefined, this);
-  const sidebarPanel = /* @__PURE__ */ jsx_dev_runtime9.jsxDEV(FrameChromeContext.Provider, {
+  const sidebarPanel = /* @__PURE__ */ jsx_dev_runtime10.jsxDEV(FrameChromeContext.Provider, {
     value: { closeDrawer: onClose, narrow, side: resolvedSide },
-    children: /* @__PURE__ */ jsx_dev_runtime9.jsxDEV("nav", {
+    children: /* @__PURE__ */ jsx_dev_runtime10.jsxDEV("nav", {
       "aria-label": sidebarLabel,
       className: "flex h-full min-h-0 flex-col bg-sidebar",
       children: [
-        /* @__PURE__ */ jsx_dev_runtime9.jsxDEV("header", {
+        /* @__PURE__ */ jsx_dev_runtime10.jsxDEV("header", {
           className: "flex h-bar shrink-0 items-center gap-1 border-b px-2 text-body font-semibold",
           children: [
             resolvedSide === "left" && toggleButton,
-            /* @__PURE__ */ jsx_dev_runtime9.jsxDEV("span", {
+            /* @__PURE__ */ jsx_dev_runtime10.jsxDEV("span", {
               className: "min-w-0 flex-1 truncate px-1",
               children: sidebarTitle
             }, undefined, false, undefined, this),
             resolvedSide === "right" && toggleButton
           ]
         }, undefined, true, undefined, this),
-        /* @__PURE__ */ jsx_dev_runtime9.jsxDEV("div", {
+        /* @__PURE__ */ jsx_dev_runtime10.jsxDEV("div", {
           className: "min-h-0 flex-1 overflow-y-auto",
           children: sidebar
         }, undefined, false, undefined, this)
       ]
     }, undefined, true, undefined, this)
   }, undefined, false, undefined, this);
-  return /* @__PURE__ */ jsx_dev_runtime9.jsxDEV("div", {
+  return /* @__PURE__ */ jsx_dev_runtime10.jsxDEV("div", {
     ref: containerRef,
     "data-baba-layout": "Frame.Split",
     "data-baba-layout-level": "L1",
     className: "relative flex h-full min-h-0 flex-1 overflow-hidden",
     children: [
-      drawer && /* @__PURE__ */ jsx_dev_runtime9.jsxDEV("div", {
+      drawer && /* @__PURE__ */ jsx_dev_runtime10.jsxDEV("div", {
         className: cn("absolute inset-0 z-30 flex", resolvedSide === "right" ? "flex-row-reverse" : "flex-row"),
         children: [
-          /* @__PURE__ */ jsx_dev_runtime9.jsxDEV("div", {
+          /* @__PURE__ */ jsx_dev_runtime10.jsxDEV("div", {
             className: cn("flex h-full w-60 max-w-[80%] shrink-0 flex-col overflow-hidden bg-sidebar shadow-lg", resolvedSide === "right" ? "border-l" : "border-r"),
             children: sidebarPanel
           }, undefined, false, undefined, this),
-          /* @__PURE__ */ jsx_dev_runtime9.jsxDEV("button", {
+          /* @__PURE__ */ jsx_dev_runtime10.jsxDEV("button", {
             type: "button",
             "aria-label": "Close sidebar",
             className: "flex-1 bg-background/60 backdrop-blur-[1px]",
@@ -30928,7 +30878,7 @@ function FrameSplit({
           }, undefined, false, undefined, this)
         ]
       }, undefined, true, undefined, this),
-      /* @__PURE__ */ jsx_dev_runtime9.jsxDEV(ResizablePanelGroup, {
+      /* @__PURE__ */ jsx_dev_runtime10.jsxDEV(ResizablePanelGroup, {
         orientation: "horizontal",
         className: "min-h-0 flex-1",
         onLayoutChanged: (layout, meta) => {
@@ -30941,37 +30891,37 @@ function FrameSplit({
           }
         },
         children: [
-          docked && resolvedSide === "left" && /* @__PURE__ */ jsx_dev_runtime9.jsxDEV(jsx_dev_runtime9.Fragment, {
+          docked && resolvedSide === "left" && /* @__PURE__ */ jsx_dev_runtime10.jsxDEV(jsx_dev_runtime10.Fragment, {
             children: [
-              /* @__PURE__ */ jsx_dev_runtime9.jsxDEV(ResizablePanel, {
+              /* @__PURE__ */ jsx_dev_runtime10.jsxDEV(ResizablePanel, {
                 id: "sidebar",
                 defaultSize: `${widthPct}%`,
                 minSize,
                 maxSize,
-                children: /* @__PURE__ */ jsx_dev_runtime9.jsxDEV("div", {
+                children: /* @__PURE__ */ jsx_dev_runtime10.jsxDEV("div", {
                   className: "flex h-full min-h-0 flex-col overflow-hidden",
                   children: sidebarPanel
                 }, undefined, false, undefined, this)
               }, "sidebar", false, undefined, this),
-              /* @__PURE__ */ jsx_dev_runtime9.jsxDEV(ResizableHandle, {}, undefined, false, undefined, this)
+              /* @__PURE__ */ jsx_dev_runtime10.jsxDEV(ResizableHandle, {}, undefined, false, undefined, this)
             ]
           }, undefined, true, undefined, this),
-          /* @__PURE__ */ jsx_dev_runtime9.jsxDEV(ResizablePanel, {
+          /* @__PURE__ */ jsx_dev_runtime10.jsxDEV(ResizablePanel, {
             id: "main",
             minSize: "45%",
-            children: /* @__PURE__ */ jsx_dev_runtime9.jsxDEV("div", {
+            children: /* @__PURE__ */ jsx_dev_runtime10.jsxDEV("div", {
               className: "flex h-full min-h-0 min-w-0 flex-1 flex-col overflow-hidden",
               children: [
-                /* @__PURE__ */ jsx_dev_runtime9.jsxDEV(HeaderBar, {
+                /* @__PURE__ */ jsx_dev_runtime10.jsxDEV(HeaderBar, {
                   label: headerLabel ?? sidebarLabel,
                   children: [
                     hasSidebar && !open && resolvedSide === "left" && toggleButton,
-                    /* @__PURE__ */ jsx_dev_runtime9.jsxDEV("div", {
+                    /* @__PURE__ */ jsx_dev_runtime10.jsxDEV("div", {
                       className: "flex min-w-0 items-center gap-1",
                       children: headerNav
                     }, undefined, false, undefined, this),
-                    /* @__PURE__ */ jsx_dev_runtime9.jsxDEV(HeaderSpacer, {}, undefined, false, undefined, this),
-                    headerTools && /* @__PURE__ */ jsx_dev_runtime9.jsxDEV("div", {
+                    /* @__PURE__ */ jsx_dev_runtime10.jsxDEV(HeaderSpacer, {}, undefined, false, undefined, this),
+                    headerTools && /* @__PURE__ */ jsx_dev_runtime10.jsxDEV("div", {
                       className: "flex shrink-0 items-center gap-1",
                       children: headerTools
                     }, undefined, false, undefined, this),
@@ -30982,15 +30932,15 @@ function FrameSplit({
               ]
             }, undefined, true, undefined, this)
           }, "main", false, undefined, this),
-          docked && resolvedSide === "right" && /* @__PURE__ */ jsx_dev_runtime9.jsxDEV(jsx_dev_runtime9.Fragment, {
+          docked && resolvedSide === "right" && /* @__PURE__ */ jsx_dev_runtime10.jsxDEV(jsx_dev_runtime10.Fragment, {
             children: [
-              /* @__PURE__ */ jsx_dev_runtime9.jsxDEV(ResizableHandle, {}, undefined, false, undefined, this),
-              /* @__PURE__ */ jsx_dev_runtime9.jsxDEV(ResizablePanel, {
+              /* @__PURE__ */ jsx_dev_runtime10.jsxDEV(ResizableHandle, {}, undefined, false, undefined, this),
+              /* @__PURE__ */ jsx_dev_runtime10.jsxDEV(ResizablePanel, {
                 id: "sidebar",
                 defaultSize: `${widthPct}%`,
                 minSize,
                 maxSize,
-                children: /* @__PURE__ */ jsx_dev_runtime9.jsxDEV("div", {
+                children: /* @__PURE__ */ jsx_dev_runtime10.jsxDEV("div", {
                   className: "flex h-full min-h-0 flex-col overflow-hidden",
                   children: sidebarPanel
                 }, undefined, false, undefined, this)
@@ -31036,93 +30986,93 @@ function FrameCanvas({
   useDrawerEscape(narrow && open, onClose);
   const ToggleIcon = resolvedSide === "right" ? PanelRight : PanelLeft;
   const toggleLabel = open ? "Hide panel" : "Show panel";
-  const toggleButton = hasPanel ? /* @__PURE__ */ jsx_dev_runtime9.jsxDEV(Button, {
+  const toggleButton = hasPanel ? /* @__PURE__ */ jsx_dev_runtime10.jsxDEV(Button, {
     variant: "ghost",
     size: "icon-sm",
     tip: toggleLabel,
     "aria-pressed": open,
     onClick: onToggle,
-    children: /* @__PURE__ */ jsx_dev_runtime9.jsxDEV(ToggleIcon, {}, undefined, false, undefined, this)
+    children: /* @__PURE__ */ jsx_dev_runtime10.jsxDEV(ToggleIcon, {}, undefined, false, undefined, this)
   }, undefined, false, undefined, this) : null;
-  return /* @__PURE__ */ jsx_dev_runtime9.jsxDEV("div", {
+  return /* @__PURE__ */ jsx_dev_runtime10.jsxDEV("div", {
     ref: containerRef,
     "data-baba-layout": "Frame.Canvas",
     "data-baba-layout-level": "L1",
     className: "relative flex h-full min-h-0 flex-1 overflow-hidden bg-background",
     children: [
-      /* @__PURE__ */ jsx_dev_runtime9.jsxDEV("div", {
+      /* @__PURE__ */ jsx_dev_runtime10.jsxDEV("div", {
         className: "relative flex h-full min-h-0 min-w-0 flex-1 overflow-hidden",
         children
       }, undefined, false, undefined, this),
-      hasPanel && narrow && open && onClose && /* @__PURE__ */ jsx_dev_runtime9.jsxDEV("button", {
+      hasPanel && narrow && open && onClose && /* @__PURE__ */ jsx_dev_runtime10.jsxDEV("button", {
         type: "button",
         "aria-label": "Close panel",
         className: "absolute inset-0 z-20 bg-background/40 backdrop-blur-[1px]",
         onClick: onClose
       }, undefined, false, undefined, this),
-      /* @__PURE__ */ jsx_dev_runtime9.jsxDEV("div", {
+      /* @__PURE__ */ jsx_dev_runtime10.jsxDEV("div", {
         className: "pointer-events-none absolute inset-x-3 top-3 z-30 flex items-center justify-between gap-2",
         children: [
-          /* @__PURE__ */ jsx_dev_runtime9.jsxDEV("div", {
+          /* @__PURE__ */ jsx_dev_runtime10.jsxDEV("div", {
             className: "flex min-w-0 flex-1 items-center gap-2",
             children: [
-              identity || resolvedSide === "left" && toggleButton ? /* @__PURE__ */ jsx_dev_runtime9.jsxDEV("div", {
+              identity || resolvedSide === "left" && toggleButton ? /* @__PURE__ */ jsx_dev_runtime10.jsxDEV("div", {
                 className: "pointer-events-auto inline-flex h-bar max-w-[min(56rem,calc(100%-1.5rem))] min-w-0 items-center gap-1 rounded-full border bg-popover/95 px-2.5 shadow-xs backdrop-blur-xs",
                 children: [
                   resolvedSide === "left" && toggleButton,
                   identity
                 ]
               }, undefined, true, undefined, this) : null,
-              headerExtra && /* @__PURE__ */ jsx_dev_runtime9.jsxDEV("div", {
+              headerExtra && /* @__PURE__ */ jsx_dev_runtime10.jsxDEV("div", {
                 className: "pointer-events-auto inline-flex h-bar shrink-0 items-center gap-1 rounded-full border bg-popover/95 px-2 shadow-xs backdrop-blur-xs",
                 children: headerExtra
               }, undefined, false, undefined, this)
             ]
           }, undefined, true, undefined, this),
-          resolvedSide === "right" && toggleButton && /* @__PURE__ */ jsx_dev_runtime9.jsxDEV("div", {
+          resolvedSide === "right" && toggleButton && /* @__PURE__ */ jsx_dev_runtime10.jsxDEV("div", {
             className: "pointer-events-auto inline-flex h-bar shrink-0 items-center rounded-full border bg-popover/95 px-1 shadow-xs backdrop-blur-xs",
             children: toggleButton
           }, undefined, false, undefined, this)
         ]
       }, undefined, true, undefined, this),
-      hasPanel && open && /* @__PURE__ */ jsx_dev_runtime9.jsxDEV(FrameChromeContext.Provider, {
+      hasPanel && open && /* @__PURE__ */ jsx_dev_runtime10.jsxDEV(FrameChromeContext.Provider, {
         value: { closeDrawer: onClose ?? (() => {}), narrow, side: resolvedSide },
-        children: /* @__PURE__ */ jsx_dev_runtime9.jsxDEV("aside", {
+        children: /* @__PURE__ */ jsx_dev_runtime10.jsxDEV("aside", {
           "aria-label": panelLabel,
           className: cn("absolute top-13 bottom-14 z-30 flex w-68 max-w-[calc(100%-1.5rem)] flex-col overflow-hidden rounded-lg border bg-popover shadow-sm", resolvedSide === "right" ? "right-3" : "left-3"),
           children: [
-            (panelTitle !== undefined || panelHeaderTools !== undefined) && /* @__PURE__ */ jsx_dev_runtime9.jsxDEV("header", {
+            (panelTitle !== undefined || panelHeaderTools !== undefined) && /* @__PURE__ */ jsx_dev_runtime10.jsxDEV("header", {
               className: "flex h-bar shrink-0 items-center justify-between gap-1 border-b px-2.5 text-body font-semibold",
               children: [
-                /* @__PURE__ */ jsx_dev_runtime9.jsxDEV("span", {
+                /* @__PURE__ */ jsx_dev_runtime10.jsxDEV("span", {
                   className: "min-w-0 truncate",
                   children: panelTitle
                 }, undefined, false, undefined, this),
-                panelHeaderTools && /* @__PURE__ */ jsx_dev_runtime9.jsxDEV("div", {
+                panelHeaderTools && /* @__PURE__ */ jsx_dev_runtime10.jsxDEV("div", {
                   className: "flex shrink-0 items-center gap-1",
                   children: panelHeaderTools
                 }, undefined, false, undefined, this)
               ]
             }, undefined, true, undefined, this),
-            /* @__PURE__ */ jsx_dev_runtime9.jsxDEV("div", {
+            /* @__PURE__ */ jsx_dev_runtime10.jsxDEV("div", {
               className: "min-h-0 flex-1 overflow-y-auto",
               children: panel
             }, undefined, false, undefined, this)
           ]
         }, undefined, true, undefined, this)
       }, undefined, false, undefined, this),
-      toolbar && /* @__PURE__ */ jsx_dev_runtime9.jsxDEV("div", {
+      toolbar && /* @__PURE__ */ jsx_dev_runtime10.jsxDEV("div", {
         className: "pointer-events-none absolute inset-x-3 bottom-3 z-30 flex items-center justify-center",
-        children: /* @__PURE__ */ jsx_dev_runtime9.jsxDEV("div", {
+        children: /* @__PURE__ */ jsx_dev_runtime10.jsxDEV("div", {
           role: "toolbar",
           "aria-label": toolbarLabel,
           className: "pointer-events-auto inline-flex items-center gap-1 rounded-full border bg-popover/95 px-2 py-1 shadow-sm backdrop-blur-xs",
           children: toolbar
         }, undefined, false, undefined, this)
       }, undefined, false, undefined, this),
-      hud && /* @__PURE__ */ jsx_dev_runtime9.jsxDEV("div", {
+      hud && /* @__PURE__ */ jsx_dev_runtime10.jsxDEV("div", {
         className: cn("pointer-events-none absolute bottom-3 z-20 hidden sm:flex", resolvedSide === "left" ? "right-3" : "left-3"),
-        children: /* @__PURE__ */ jsx_dev_runtime9.jsxDEV("div", {
+        children: /* @__PURE__ */ jsx_dev_runtime10.jsxDEV("div", {
           className: "pointer-events-auto inline-flex h-bar items-center gap-1 rounded-full border bg-popover/90 px-2 font-mono text-meta text-muted-foreground shadow-xs backdrop-blur-xs tabular-nums",
           children: hud
         }, undefined, false, undefined, this)
@@ -31137,20 +31087,20 @@ function FrameSheet({
   className,
   children
 }) {
-  return /* @__PURE__ */ jsx_dev_runtime9.jsxDEV("div", {
+  return /* @__PURE__ */ jsx_dev_runtime10.jsxDEV("div", {
     "data-baba-layout": "Frame.Sheet",
     "data-baba-layout-level": "L1",
     className: cn("flex h-full min-h-0 flex-1 flex-col overflow-hidden bg-background", className),
     children: [
-      /* @__PURE__ */ jsx_dev_runtime9.jsxDEV(HeaderBar, {
+      /* @__PURE__ */ jsx_dev_runtime10.jsxDEV(HeaderBar, {
         label: headerLabel,
         children: [
-          /* @__PURE__ */ jsx_dev_runtime9.jsxDEV("div", {
+          /* @__PURE__ */ jsx_dev_runtime10.jsxDEV("div", {
             className: "flex min-w-0 items-center gap-1",
             children: headerNav
           }, undefined, false, undefined, this),
-          /* @__PURE__ */ jsx_dev_runtime9.jsxDEV(HeaderSpacer, {}, undefined, false, undefined, this),
-          headerTools && /* @__PURE__ */ jsx_dev_runtime9.jsxDEV("div", {
+          /* @__PURE__ */ jsx_dev_runtime10.jsxDEV(HeaderSpacer, {}, undefined, false, undefined, this),
+          headerTools && /* @__PURE__ */ jsx_dev_runtime10.jsxDEV("div", {
             className: "flex shrink-0 items-center gap-1",
             children: headerTools
           }, undefined, false, undefined, this)
@@ -31166,7 +31116,7 @@ var Frame = {
   Sheet: FrameSheet
 };
 // sdk/ui/layouts/sidebar.tsx
-var import_react15 = __toESM(require_react(), 1);
+var import_react16 = __toESM(require_react(), 1);
 var treeRow = [
   "flex h-row w-full items-center gap-1.5 pr-2 text-start text-meta text-muted-foreground outline-none hover:bg-foreground/6 hover:text-foreground",
   "focus-visible:-outline-offset-2 focus-visible:outline-2 focus-visible:outline-ring",
@@ -31178,9 +31128,9 @@ var listRow = [
   "aria-[current]:bg-foreground/8 aria-[current]:font-medium aria-[current]:text-foreground"
 ].join(" ");
 // sdk/ui/components/input.tsx
-var jsx_dev_runtime10 = __toESM(require_jsx_dev_runtime(), 1);
+var jsx_dev_runtime11 = __toESM(require_jsx_dev_runtime(), 1);
 function Input({ className, type, ...props }) {
-  return /* @__PURE__ */ jsx_dev_runtime10.jsxDEV("input", {
+  return /* @__PURE__ */ jsx_dev_runtime11.jsxDEV("input", {
     type,
     "data-slot": "input",
     className: cn("h-7 w-full min-w-0 rounded-md border border-input bg-card px-2 py-0.5 text-large text-foreground transition-colors outline-none file:inline-flex file:h-6 file:border-0 file:bg-transparent file:text-body/relaxed file:font-medium file:text-foreground placeholder:text-subtle-foreground hover:border-foreground/35 focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30 disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-2 aria-invalid:ring-destructive/20 md:text-body/relaxed dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40", className),
@@ -31188,24 +31138,24 @@ function Input({ className, type, ...props }) {
   }, undefined, false, undefined, this);
 }
 // sdk/ui/components/textarea.tsx
-var jsx_dev_runtime11 = __toESM(require_jsx_dev_runtime(), 1);
+var jsx_dev_runtime12 = __toESM(require_jsx_dev_runtime(), 1);
 function Textarea({ className, ...props }) {
-  return /* @__PURE__ */ jsx_dev_runtime11.jsxDEV("textarea", {
+  return /* @__PURE__ */ jsx_dev_runtime12.jsxDEV("textarea", {
     "data-slot": "textarea",
     className: cn("flex field-sizing-content min-h-16 w-full resize-none rounded-md border border-input bg-input/20 px-2 py-2 text-large transition-colors outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30 disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-2 aria-invalid:ring-destructive/20 md:text-body/relaxed dark:bg-input/30 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40", className),
     ...props
   }, undefined, false, undefined, this);
 }
 // sdk/ui/components/select.tsx
-var jsx_dev_runtime12 = __toESM(require_jsx_dev_runtime(), 1);
+var jsx_dev_runtime13 = __toESM(require_jsx_dev_runtime(), 1);
 function Select2({ ...props }) {
-  return /* @__PURE__ */ jsx_dev_runtime12.jsxDEV(Select, {
+  return /* @__PURE__ */ jsx_dev_runtime13.jsxDEV(Select, {
     "data-slot": "select",
     ...props
   }, undefined, false, undefined, this);
 }
 function SelectValue2({ ...props }) {
-  return /* @__PURE__ */ jsx_dev_runtime12.jsxDEV(SelectValue, {
+  return /* @__PURE__ */ jsx_dev_runtime13.jsxDEV(SelectValue, {
     "data-slot": "select-value",
     ...props
   }, undefined, false, undefined, this);
@@ -31216,16 +31166,16 @@ function SelectTrigger2({
   children,
   ...props
 }) {
-  return /* @__PURE__ */ jsx_dev_runtime12.jsxDEV(SelectTrigger, {
+  return /* @__PURE__ */ jsx_dev_runtime13.jsxDEV(SelectTrigger, {
     "data-slot": "select-trigger",
     "data-size": size,
     className: cn("flex w-fit items-center justify-between gap-1.5 rounded-md border border-input bg-transparent px-2 text-body whitespace-nowrap transition-colors outline-none hover:bg-foreground/[0.03] focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30 disabled:cursor-not-allowed disabled:opacity-50 data-[placeholder]:text-muted-foreground data-[size=default]:h-7 data-[size=sm]:h-6 data-[size=sm]:text-meta *:data-[slot=select-value]:line-clamp-1 *:data-[slot=select-value]:flex *:data-[slot=select-value]:items-center *:data-[slot=select-value]:gap-1.5 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-3.5", className),
     ...props,
     children: [
       children,
-      /* @__PURE__ */ jsx_dev_runtime12.jsxDEV(SelectIcon, {
+      /* @__PURE__ */ jsx_dev_runtime13.jsxDEV(SelectIcon, {
         asChild: true,
-        children: /* @__PURE__ */ jsx_dev_runtime12.jsxDEV(ChevronDown, {
+        children: /* @__PURE__ */ jsx_dev_runtime13.jsxDEV(ChevronDown, {
           className: "size-3.5 opacity-60"
         }, undefined, false, undefined, this)
       }, undefined, false, undefined, this)
@@ -31239,60 +31189,60 @@ function SelectContent2({
   align = "start",
   ...props
 }) {
-  return /* @__PURE__ */ jsx_dev_runtime12.jsxDEV(SelectPortal, {
-    children: /* @__PURE__ */ jsx_dev_runtime12.jsxDEV(SelectContent, {
+  return /* @__PURE__ */ jsx_dev_runtime13.jsxDEV(SelectPortal, {
+    children: /* @__PURE__ */ jsx_dev_runtime13.jsxDEV(SelectContent, {
       "data-slot": "select-content",
       position,
       align,
       className: cn("relative z-50 max-h-(--radix-select-content-available-height) min-w-32 origin-(--radix-select-content-transform-origin) overflow-x-hidden overflow-y-auto rounded-lg border bg-popover p-1 text-popover-foreground shadow-md data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95", position === "popper" && "data-[side=bottom]:translate-y-1 data-[side=left]:-translate-x-1 data-[side=right]:translate-x-1 data-[side=top]:-translate-y-1", className),
       ...props,
       children: [
-        /* @__PURE__ */ jsx_dev_runtime12.jsxDEV(SelectScrollUpButton2, {}, undefined, false, undefined, this),
-        /* @__PURE__ */ jsx_dev_runtime12.jsxDEV(SelectViewport, {
+        /* @__PURE__ */ jsx_dev_runtime13.jsxDEV(SelectScrollUpButton2, {}, undefined, false, undefined, this),
+        /* @__PURE__ */ jsx_dev_runtime13.jsxDEV(SelectViewport, {
           className: cn(position === "popper" && "h-(--radix-select-trigger-height) w-full min-w-(--radix-select-trigger-width) scroll-my-1"),
           children
         }, undefined, false, undefined, this),
-        /* @__PURE__ */ jsx_dev_runtime12.jsxDEV(SelectScrollDownButton2, {}, undefined, false, undefined, this)
+        /* @__PURE__ */ jsx_dev_runtime13.jsxDEV(SelectScrollDownButton2, {}, undefined, false, undefined, this)
       ]
     }, undefined, true, undefined, this)
   }, undefined, false, undefined, this);
 }
 function SelectItem2({ className, children, ...props }) {
-  return /* @__PURE__ */ jsx_dev_runtime12.jsxDEV(SelectItem, {
+  return /* @__PURE__ */ jsx_dev_runtime13.jsxDEV(SelectItem, {
     "data-slot": "select-item",
     className: cn("relative flex w-full cursor-default items-center gap-2 rounded-sm py-1 pr-7 pl-2 text-meta outline-hidden select-none focus:bg-accent focus:text-accent-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-3.5", className),
     ...props,
     children: [
-      /* @__PURE__ */ jsx_dev_runtime12.jsxDEV("span", {
+      /* @__PURE__ */ jsx_dev_runtime13.jsxDEV("span", {
         className: "pointer-events-none absolute right-2 flex size-3.5 items-center justify-center",
-        children: /* @__PURE__ */ jsx_dev_runtime12.jsxDEV(SelectItemIndicator, {
-          children: /* @__PURE__ */ jsx_dev_runtime12.jsxDEV(Check, {
+        children: /* @__PURE__ */ jsx_dev_runtime13.jsxDEV(SelectItemIndicator, {
+          children: /* @__PURE__ */ jsx_dev_runtime13.jsxDEV(Check, {
             className: "size-3.5"
           }, undefined, false, undefined, this)
         }, undefined, false, undefined, this)
       }, undefined, false, undefined, this),
-      /* @__PURE__ */ jsx_dev_runtime12.jsxDEV(SelectItemText, {
+      /* @__PURE__ */ jsx_dev_runtime13.jsxDEV(SelectItemText, {
         children
       }, undefined, false, undefined, this)
     ]
   }, undefined, true, undefined, this);
 }
 function SelectScrollUpButton2({ className, ...props }) {
-  return /* @__PURE__ */ jsx_dev_runtime12.jsxDEV(SelectScrollUpButton, {
+  return /* @__PURE__ */ jsx_dev_runtime13.jsxDEV(SelectScrollUpButton, {
     "data-slot": "select-scroll-up-button",
     className: cn("flex cursor-default items-center justify-center py-0.5", className),
     ...props,
-    children: /* @__PURE__ */ jsx_dev_runtime12.jsxDEV(ChevronUp, {
+    children: /* @__PURE__ */ jsx_dev_runtime13.jsxDEV(ChevronUp, {
       className: "size-3.5"
     }, undefined, false, undefined, this)
   }, undefined, false, undefined, this);
 }
 function SelectScrollDownButton2({ className, ...props }) {
-  return /* @__PURE__ */ jsx_dev_runtime12.jsxDEV(SelectScrollDownButton, {
+  return /* @__PURE__ */ jsx_dev_runtime13.jsxDEV(SelectScrollDownButton, {
     "data-slot": "select-scroll-down-button",
     className: cn("flex cursor-default items-center justify-center py-0.5", className),
     ...props,
-    children: /* @__PURE__ */ jsx_dev_runtime12.jsxDEV(ChevronDown, {
+    children: /* @__PURE__ */ jsx_dev_runtime13.jsxDEV(ChevronDown, {
       className: "size-3.5"
     }, undefined, false, undefined, this)
   }, undefined, false, undefined, this);
@@ -31308,22 +31258,22 @@ var emptyMediaVariants = cva("mb-2 flex shrink-0 items-center justify-center [&_
   defaultVariants: { variant: "default" }
 });
 // sdk/ui/components/dialog.tsx
-var jsx_dev_runtime13 = __toESM(require_jsx_dev_runtime(), 1);
+var jsx_dev_runtime14 = __toESM(require_jsx_dev_runtime(), 1);
 "use client";
 function Dialog2({ ...props }) {
-  return /* @__PURE__ */ jsx_dev_runtime13.jsxDEV(Dialog, {
+  return /* @__PURE__ */ jsx_dev_runtime14.jsxDEV(Dialog, {
     "data-slot": "dialog",
     ...props
   }, undefined, false, undefined, this);
 }
 function DialogPortal2({ ...props }) {
-  return /* @__PURE__ */ jsx_dev_runtime13.jsxDEV(DialogPortal, {
+  return /* @__PURE__ */ jsx_dev_runtime14.jsxDEV(DialogPortal, {
     "data-slot": "dialog-portal",
     ...props
   }, undefined, false, undefined, this);
 }
 function DialogOverlay2({ className, ...props }) {
-  return /* @__PURE__ */ jsx_dev_runtime13.jsxDEV(DialogOverlay, {
+  return /* @__PURE__ */ jsx_dev_runtime14.jsxDEV(DialogOverlay, {
     "data-slot": "dialog-overlay",
     className: cn("fixed inset-0 isolate z-50 bg-black/80 duration-100 supports-backdrop-filter:backdrop-blur-xs data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0", className),
     ...props
@@ -31335,25 +31285,25 @@ function DialogContent2({
   showCloseButton = true,
   ...props
 }) {
-  return /* @__PURE__ */ jsx_dev_runtime13.jsxDEV(DialogPortal2, {
+  return /* @__PURE__ */ jsx_dev_runtime14.jsxDEV(DialogPortal2, {
     children: [
-      /* @__PURE__ */ jsx_dev_runtime13.jsxDEV(DialogOverlay2, {}, undefined, false, undefined, this),
-      /* @__PURE__ */ jsx_dev_runtime13.jsxDEV(DialogContent, {
+      /* @__PURE__ */ jsx_dev_runtime14.jsxDEV(DialogOverlay2, {}, undefined, false, undefined, this),
+      /* @__PURE__ */ jsx_dev_runtime14.jsxDEV(DialogContent, {
         "data-slot": "dialog-content",
         className: cn("fixed top-1/2 left-1/2 z-50 grid w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-4 rounded-xl bg-popover p-4 text-body/relaxed text-popover-foreground ring-1 ring-foreground/10 duration-100 outline-none sm:max-w-sm data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95", className),
         ...props,
         children: [
           children,
-          showCloseButton && /* @__PURE__ */ jsx_dev_runtime13.jsxDEV(DialogClose, {
+          showCloseButton && /* @__PURE__ */ jsx_dev_runtime14.jsxDEV(DialogClose, {
             "data-slot": "dialog-close",
             asChild: true,
-            children: /* @__PURE__ */ jsx_dev_runtime13.jsxDEV(Button, {
+            children: /* @__PURE__ */ jsx_dev_runtime14.jsxDEV(Button, {
               variant: "ghost",
               className: "absolute top-2 right-2",
               size: "icon-sm",
               children: [
-                /* @__PURE__ */ jsx_dev_runtime13.jsxDEV(X, {}, undefined, false, undefined, this),
-                /* @__PURE__ */ jsx_dev_runtime13.jsxDEV("span", {
+                /* @__PURE__ */ jsx_dev_runtime14.jsxDEV(X, {}, undefined, false, undefined, this),
+                /* @__PURE__ */ jsx_dev_runtime14.jsxDEV("span", {
                   className: "sr-only",
                   children: "Close"
                 }, undefined, false, undefined, this)
@@ -31366,22 +31316,22 @@ function DialogContent2({
   }, undefined, true, undefined, this);
 }
 function DialogHeader({ className, ...props }) {
-  return /* @__PURE__ */ jsx_dev_runtime13.jsxDEV("div", {
+  return /* @__PURE__ */ jsx_dev_runtime14.jsxDEV("div", {
     "data-slot": "dialog-header",
     className: cn("flex flex-col gap-1", className),
     ...props
   }, undefined, false, undefined, this);
 }
 function DialogFooter({ className, showCloseButton = false, children, ...props }) {
-  return /* @__PURE__ */ jsx_dev_runtime13.jsxDEV("div", {
+  return /* @__PURE__ */ jsx_dev_runtime14.jsxDEV("div", {
     "data-slot": "dialog-footer",
     className: cn("flex flex-col-reverse gap-2 sm:flex-row sm:justify-end", className),
     ...props,
     children: [
       children,
-      showCloseButton && /* @__PURE__ */ jsx_dev_runtime13.jsxDEV(DialogClose, {
+      showCloseButton && /* @__PURE__ */ jsx_dev_runtime14.jsxDEV(DialogClose, {
         asChild: true,
-        children: /* @__PURE__ */ jsx_dev_runtime13.jsxDEV(Button, {
+        children: /* @__PURE__ */ jsx_dev_runtime14.jsxDEV(Button, {
           variant: "outline",
           children: "Close"
         }, undefined, false, undefined, this)
@@ -31390,29 +31340,29 @@ function DialogFooter({ className, showCloseButton = false, children, ...props }
   }, undefined, true, undefined, this);
 }
 function DialogTitle2({ className, ...props }) {
-  return /* @__PURE__ */ jsx_dev_runtime13.jsxDEV(DialogTitle, {
+  return /* @__PURE__ */ jsx_dev_runtime14.jsxDEV(DialogTitle, {
     "data-slot": "dialog-title",
     className: cn("font-heading text-large font-medium", className),
     ...props
   }, undefined, false, undefined, this);
 }
 // sdk/ui/components/popover.tsx
-var jsx_dev_runtime14 = __toESM(require_jsx_dev_runtime(), 1);
+var jsx_dev_runtime15 = __toESM(require_jsx_dev_runtime(), 1);
 function Popover2({ ...props }) {
-  return /* @__PURE__ */ jsx_dev_runtime14.jsxDEV(Popover, {
+  return /* @__PURE__ */ jsx_dev_runtime15.jsxDEV(Popover, {
     "data-slot": "popover",
     ...props
   }, undefined, false, undefined, this);
 }
 function PopoverTrigger2({ ...props }) {
-  return /* @__PURE__ */ jsx_dev_runtime14.jsxDEV(PopoverTrigger, {
+  return /* @__PURE__ */ jsx_dev_runtime15.jsxDEV(PopoverTrigger, {
     "data-slot": "popover-trigger",
     ...props
   }, undefined, false, undefined, this);
 }
 function PopoverContent2({ className, align = "center", sideOffset = 4, ...props }) {
-  return /* @__PURE__ */ jsx_dev_runtime14.jsxDEV(PopoverPortal, {
-    children: /* @__PURE__ */ jsx_dev_runtime14.jsxDEV(PopoverContent, {
+  return /* @__PURE__ */ jsx_dev_runtime15.jsxDEV(PopoverPortal, {
+    children: /* @__PURE__ */ jsx_dev_runtime15.jsxDEV(PopoverContent, {
       "data-slot": "popover-content",
       align,
       sideOffset,
@@ -31456,123 +31406,11 @@ var badgeVariants = cva("group/badge inline-flex h-4 w-fit shrink-0 items-center
   },
   defaultVariants: { variant: "default" }
 });
-// sdk/ui/components/property-row.tsx
-var jsx_dev_runtime15 = __toESM(require_jsx_dev_runtime(), 1);
-var GUTTER_BY_STATE = {
-  default: "",
-  inherited: "",
-  mixed: "",
-  overridden: "border-l-2 border-primary",
-  bound: "border-l-2 border-info",
-  invalid: "border-l-2 border-destructive"
-};
-function PropertyRow({
-  label,
-  note,
-  badge,
-  state = "default",
-  layout = "inspector",
-  dimmed = false,
-  onReset,
-  resetLabel = "Reset property",
-  below,
-  className,
-  children
-}) {
-  const gutter = GUTTER_BY_STATE[state];
-  const hasGutter = gutter !== "";
-  if (layout === "sheet") {
-    return /* @__PURE__ */ jsx_dev_runtime15.jsxDEV("div", {
-      "data-slot": "property-row",
-      "data-layout": "sheet",
-      "data-state": state,
-      className: cn("flex flex-col gap-3 py-3 transition-colors", hasGutter && "-ml-3.5 pl-3", gutter, className),
-      children: [
-        /* @__PURE__ */ jsx_dev_runtime15.jsxDEV("div", {
-          className: "flex flex-col gap-2 @lg:flex-row @lg:items-center @lg:justify-between @lg:gap-6",
-          children: [
-            /* @__PURE__ */ jsx_dev_runtime15.jsxDEV("div", {
-              className: "flex min-w-0 flex-col gap-0.5",
-              children: [
-                /* @__PURE__ */ jsx_dev_runtime15.jsxDEV("div", {
-                  className: "flex min-h-5 min-w-0 items-center gap-1.5",
-                  children: [
-                    /* @__PURE__ */ jsx_dev_runtime15.jsxDEV("span", {
-                      className: "shrink-0 text-body font-medium text-foreground",
-                      children: label
-                    }, undefined, false, undefined, this),
-                    badge,
-                    onReset && /* @__PURE__ */ jsx_dev_runtime15.jsxDEV("button", {
-                      type: "button",
-                      "aria-label": resetLabel,
-                      title: resetLabel,
-                      onClick: onReset,
-                      className: "inline-flex size-5 shrink-0 cursor-pointer items-center justify-center rounded-sm text-muted-foreground transition-colors hover:bg-accent hover:text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                      children: /* @__PURE__ */ jsx_dev_runtime15.jsxDEV(RotateCcw, {
-                        className: "size-3",
-                        "aria-hidden": true
-                      }, undefined, false, undefined, this)
-                    }, undefined, false, undefined, this)
-                  ]
-                }, undefined, true, undefined, this),
-                note && /* @__PURE__ */ jsx_dev_runtime15.jsxDEV("span", {
-                  className: "text-meta text-muted-foreground",
-                  children: note
-                }, undefined, false, undefined, this)
-              ]
-            }, undefined, true, undefined, this),
-            /* @__PURE__ */ jsx_dev_runtime15.jsxDEV("div", {
-              className: cn("min-w-0 shrink-0", dimmed && "opacity-75 transition-opacity hover:opacity-100"),
-              children
-            }, undefined, false, undefined, this)
-          ]
-        }, undefined, true, undefined, this),
-        below
-      ]
-    }, undefined, true, undefined, this);
-  }
-  return /* @__PURE__ */ jsx_dev_runtime15.jsxDEV("div", {
-    "data-slot": "property-row",
-    "data-layout": "inspector",
-    "data-state": state,
-    className: cn("flex flex-col gap-1.5 py-1 transition-colors", hasGutter && "-ml-2 pl-1.5", gutter, className),
-    children: [
-      /* @__PURE__ */ jsx_dev_runtime15.jsxDEV("div", {
-        className: "grid min-h-6.5 grid-cols-[minmax(4.5rem,38%)_1fr] items-center gap-2",
-        children: [
-          /* @__PURE__ */ jsx_dev_runtime15.jsxDEV("div", {
-            className: "flex min-w-0 items-center gap-1",
-            children: [
-              /* @__PURE__ */ jsx_dev_runtime15.jsxDEV("span", {
-                className: "truncate text-meta text-muted-foreground",
-                children: label
-              }, undefined, false, undefined, this),
-              badge,
-              onReset && /* @__PURE__ */ jsx_dev_runtime15.jsxDEV("button", {
-                type: "button",
-                "aria-label": resetLabel,
-                title: resetLabel,
-                onClick: onReset,
-                className: "ml-auto inline-flex size-4 shrink-0 cursor-pointer items-center justify-center rounded-sm text-subtle-foreground transition-colors hover:bg-accent hover:text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                children: /* @__PURE__ */ jsx_dev_runtime15.jsxDEV(RotateCcw, {
-                  className: "size-2.5",
-                  "aria-hidden": true
-                }, undefined, false, undefined, this)
-              }, undefined, false, undefined, this)
-            ]
-          }, undefined, true, undefined, this),
-          /* @__PURE__ */ jsx_dev_runtime15.jsxDEV("div", {
-            className: cn("min-w-0", dimmed && "opacity-75 transition-opacity hover:opacity-100"),
-            children
-          }, undefined, false, undefined, this)
-        ]
-      }, undefined, true, undefined, this),
-      below
-    ]
-  }, undefined, true, undefined, this);
-}
+// sdk/ui/components/chart.tsx
+var React44 = __toESM(require_react(), 1);
+var ChartContext = React44.createContext(null);
 // sdk/ui/components/scrub-input.tsx
-var import_react16 = __toESM(require_react(), 1);
+var import_react17 = __toESM(require_react(), 1);
 var jsx_dev_runtime16 = __toESM(require_jsx_dev_runtime(), 1);
 function clampScrubValue(value, min, max, precision) {
   let next = value;
@@ -31662,16 +31500,16 @@ function ScrubInput({
   onCommit,
   onCancel
 }) {
-  const inputRef = import_react16.useRef(null);
-  const [editing, setEditing] = import_react16.useState(false);
-  const [text, setText] = import_react16.useState("");
-  const [scrubbing, setScrubbing] = import_react16.useState(false);
-  const dragRef = import_react16.useRef(null);
+  const inputRef = import_react17.useRef(null);
+  const [editing, setEditing] = import_react17.useState(false);
+  const [text, setText] = import_react17.useState("");
+  const [scrubbing, setScrubbing] = import_react17.useState(false);
+  const dragRef = import_react17.useRef(null);
   const effectiveFine = fineStep ?? Math.max(0.01, step * 0.1);
   const effectiveCoarse = coarseStep ?? step * 10;
   const numericValue = value === "mixed" ? 0 : value;
   const displayValue = editing ? text : value === "mixed" ? "" : formatNumber(value, precision);
-  import_react16.useEffect(() => {
+  import_react17.useEffect(() => {
     if (!scrubbing) {
       return;
     }
@@ -31994,24 +31832,24 @@ function edgeStroke(tone) {
 }
 function ImagineApp() {
   const { view, role, offered, error, act, stealLease } = useSurface("/");
-  const [pan, setPan] = import_react17.useState({ x: 40, y: 40 });
-  const [zoom, setZoom] = import_react17.useState(1);
-  const [selectedId, setSelectedId] = import_react17.useState(null);
-  const [createBoardOpen, setCreateBoardOpen] = import_react17.useState(false);
-  const [boardSlug, setBoardSlug] = import_react17.useState("");
-  const [boardTitle, setBoardTitle] = import_react17.useState("");
-  const [boardSource, setBoardSource] = import_react17.useState("local");
-  const [placeOpen, setPlaceOpen] = import_react17.useState(false);
-  const [widgetTitle, setWidgetTitle] = import_react17.useState("");
-  const [widgetKind, setWidgetKind] = import_react17.useState("note");
-  const [widgetSalience, setWidgetSalience] = import_react17.useState("normal");
-  const [widgetSide, setWidgetSide] = import_react17.useState("right");
-  const [widgetBody, setWidgetBody] = import_react17.useState("");
-  const [connectTo, setConnectTo] = import_react17.useState("");
-  const [connectLabel, setConnectLabel] = import_react17.useState("");
-  const panDragRef = import_react17.useRef(null);
-  const nodeDragRef = import_react17.useRef(null);
-  const [dragOverrides, setDragOverrides] = import_react17.useState({});
+  const [pan, setPan] = import_react18.useState({ x: 40, y: 40 });
+  const [zoom, setZoom] = import_react18.useState(1);
+  const [selectedId, setSelectedId] = import_react18.useState(null);
+  const [createBoardOpen, setCreateBoardOpen] = import_react18.useState(false);
+  const [boardSlug, setBoardSlug] = import_react18.useState("");
+  const [boardTitle, setBoardTitle] = import_react18.useState("");
+  const [boardSource, setBoardSource] = import_react18.useState("local");
+  const [placeOpen, setPlaceOpen] = import_react18.useState(false);
+  const [widgetTitle, setWidgetTitle] = import_react18.useState("");
+  const [widgetKind, setWidgetKind] = import_react18.useState("note");
+  const [widgetSalience, setWidgetSalience] = import_react18.useState("normal");
+  const [widgetSide, setWidgetSide] = import_react18.useState("right");
+  const [widgetBody, setWidgetBody] = import_react18.useState("");
+  const [connectTo, setConnectTo] = import_react18.useState("");
+  const [connectLabel, setConnectLabel] = import_react18.useState("");
+  const panDragRef = import_react18.useRef(null);
+  const nodeDragRef = import_react18.useRef(null);
+  const [dragOverrides, setDragOverrides] = import_react18.useState({});
   const facts = view?.facts ?? {};
   const boards = Array.isArray(facts.boards) ? facts.boards : [];
   const active = facts.active ?? null;
@@ -32062,28 +31900,40 @@ function ImagineApp() {
     }
     panDragRef.current = null;
   };
+  const overlapCount = active?.layout.overlaps.length ?? 0;
   return /* @__PURE__ */ jsx_dev_runtime18.jsxDEV(jsx_dev_runtime18.Fragment, {
     children: [
       /* @__PURE__ */ jsx_dev_runtime18.jsxDEV(Frame.Canvas, {
         id: "imagine",
-        identity: /* @__PURE__ */ jsx_dev_runtime18.jsxDEV("div", {
-          className: "flex min-w-0 items-center gap-1.5",
+        toolbar: /* @__PURE__ */ jsx_dev_runtime18.jsxDEV(Toolbar2.Floating, {
+          label: "Canvas controls",
           children: [
-            /* @__PURE__ */ jsx_dev_runtime18.jsxDEV(Shapes, {
-              className: "size-3.5 shrink-0 text-muted-foreground",
-              "aria-hidden": true
+            active && history.length > 0 && /* @__PURE__ */ jsx_dev_runtime18.jsxDEV(Button, {
+              size: "icon-xs",
+              variant: "ghost",
+              tip: `Back to ${history[history.length - 1]}`,
+              onClick: () => void act("select_board", { board: history[history.length - 1] }),
+              children: /* @__PURE__ */ jsx_dev_runtime18.jsxDEV(ArrowLeft, {
+                className: "size-3.5",
+                "aria-hidden": true
+              }, undefined, false, undefined, this)
             }, undefined, false, undefined, this),
             /* @__PURE__ */ jsx_dev_runtime18.jsxDEV(DropdownMenu2, {
               children: [
                 /* @__PURE__ */ jsx_dev_runtime18.jsxDEV(DropdownMenuTrigger2, {
                   asChild: true,
-                  children: /* @__PURE__ */ jsx_dev_runtime18.jsxDEV("button", {
-                    type: "button",
-                    "aria-label": "Select board",
-                    className: "inline-flex h-6 cursor-pointer items-center gap-1 rounded-md px-1.5 text-meta font-medium text-muted-foreground transition-colors hover:bg-foreground/[0.06] hover:text-foreground outline-none",
+                  children: /* @__PURE__ */ jsx_dev_runtime18.jsxDEV(Button, {
+                    size: "xs",
+                    variant: "ghost",
+                    className: "gap-1",
                     children: [
+                      /* @__PURE__ */ jsx_dev_runtime18.jsxDEV(Shapes, {
+                        className: "size-3",
+                        "aria-hidden": true
+                      }, undefined, false, undefined, this),
                       /* @__PURE__ */ jsx_dev_runtime18.jsxDEV("span", {
-                        children: "Boards"
+                        className: "max-w-36 truncate",
+                        children: active ? active.title : "Boards"
                       }, undefined, false, undefined, this),
                       /* @__PURE__ */ jsx_dev_runtime18.jsxDEV(ChevronsUpDown, {
                         className: "size-3 opacity-70",
@@ -32093,7 +31943,9 @@ function ImagineApp() {
                   }, undefined, true, undefined, this)
                 }, undefined, false, undefined, this),
                 /* @__PURE__ */ jsx_dev_runtime18.jsxDEV(DropdownMenuContent2, {
+                  side: "top",
                   align: "start",
+                  sideOffset: 8,
                   className: "min-w-52",
                   children: [
                     boards.length === 0 ? /* @__PURE__ */ jsx_dev_runtime18.jsxDEV(DropdownMenuItem2, {
@@ -32134,76 +31986,10 @@ function ImagineApp() {
                 }, undefined, true, undefined, this)
               ]
             }, undefined, true, undefined, this),
-            active && /* @__PURE__ */ jsx_dev_runtime18.jsxDEV(jsx_dev_runtime18.Fragment, {
-              children: [
-                history.length > 0 && /* @__PURE__ */ jsx_dev_runtime18.jsxDEV(Button, {
-                  size: "icon-xs",
-                  variant: "ghost",
-                  tip: `Back to ${history[history.length - 1]}`,
-                  onClick: () => void act("select_board", { board: history[history.length - 1] }),
-                  children: /* @__PURE__ */ jsx_dev_runtime18.jsxDEV(ArrowLeft, {
-                    className: "size-3"
-                  }, undefined, false, undefined, this)
-                }, undefined, false, undefined, this),
-                /* @__PURE__ */ jsx_dev_runtime18.jsxDEV(Header.Title, {
-                  children: active.title
-                }, undefined, false, undefined, this),
-                active.layout.overlaps.length > 0 && /* @__PURE__ */ jsx_dev_runtime18.jsxDEV("span", {
-                  className: "ml-1 inline-flex items-center gap-1 font-mono text-badge text-destructive tabular-nums",
-                  children: [
-                    /* @__PURE__ */ jsx_dev_runtime18.jsxDEV("span", {
-                      children: [
-                        active.layout.overlaps.length,
-                        " overlap",
-                        active.layout.overlaps.length === 1 ? "" : "s"
-                      ]
-                    }, undefined, true, undefined, this),
-                    /* @__PURE__ */ jsx_dev_runtime18.jsxDEV("button", {
-                      type: "button",
-                      onClick: () => void act("resolve_overlaps"),
-                      className: "cursor-pointer underline hover:text-foreground",
-                      children: "resolve"
-                    }, undefined, false, undefined, this)
-                  ]
-                }, undefined, true, undefined, this)
-              ]
-            }, undefined, true, undefined, this)
-          ]
-        }, undefined, true, undefined, this),
-        headerExtra: /* @__PURE__ */ jsx_dev_runtime18.jsxDEV("div", {
-          className: "flex items-center gap-0.5",
-          children: [
-            /* @__PURE__ */ jsx_dev_runtime18.jsxDEV(Button, {
-              size: "icon-xs",
-              variant: "ghost",
-              tip: "Sync boards",
-              onClick: () => void act("sync_boards"),
-              children: /* @__PURE__ */ jsx_dev_runtime18.jsxDEV(RefreshCw, {
-                className: "size-3.5",
-                "aria-hidden": true
-              }, undefined, false, undefined, this)
+            /* @__PURE__ */ jsx_dev_runtime18.jsxDEV("span", {
+              "aria-hidden": true,
+              className: "mx-0.5 h-3.5 w-px bg-border-subtle"
             }, undefined, false, undefined, this),
-            active && offered.has("save_board") && /* @__PURE__ */ jsx_dev_runtime18.jsxDEV(Button, {
-              size: "icon-xs",
-              variant: "ghost",
-              tip: "Save board",
-              onClick: () => void act("save_board"),
-              children: /* @__PURE__ */ jsx_dev_runtime18.jsxDEV(Save, {
-                className: "size-3.5",
-                "aria-hidden": true
-              }, undefined, false, undefined, this)
-            }, undefined, false, undefined, this),
-            role === "follower" && /* @__PURE__ */ jsx_dev_runtime18.jsxDEV(Button, {
-              size: "xs",
-              variant: "outline",
-              onClick: stealLease,
-              children: "Take control"
-            }, undefined, false, undefined, this)
-          ]
-        }, undefined, true, undefined, this),
-        toolbar: /* @__PURE__ */ jsx_dev_runtime18.jsxDEV(Toolbar2.Floating, {
-          label: "Canvas controls",
-          children: [
             active && /* @__PURE__ */ jsx_dev_runtime18.jsxDEV(jsx_dev_runtime18.Fragment, {
               children: [
                 /* @__PURE__ */ jsx_dev_runtime18.jsxDEV(Popover2, {
@@ -32409,6 +32195,46 @@ function ImagineApp() {
               children: /* @__PURE__ */ jsx_dev_runtime18.jsxDEV(Maximize2, {
                 className: "size-3.5"
               }, undefined, false, undefined, this)
+            }, undefined, false, undefined, this),
+            /* @__PURE__ */ jsx_dev_runtime18.jsxDEV("span", {
+              "aria-hidden": true,
+              className: "mx-0.5 h-3.5 w-px bg-border-subtle"
+            }, undefined, false, undefined, this),
+            /* @__PURE__ */ jsx_dev_runtime18.jsxDEV(Button, {
+              size: "icon-xs",
+              variant: "ghost",
+              tip: "Sync boards",
+              onClick: () => void act("sync_boards"),
+              children: /* @__PURE__ */ jsx_dev_runtime18.jsxDEV(RefreshCw, {
+                className: "size-3.5",
+                "aria-hidden": true
+              }, undefined, false, undefined, this)
+            }, undefined, false, undefined, this),
+            active && offered.has("save_board") && /* @__PURE__ */ jsx_dev_runtime18.jsxDEV(Button, {
+              size: "icon-xs",
+              variant: "ghost",
+              tip: "Save board",
+              onClick: () => void act("save_board"),
+              children: /* @__PURE__ */ jsx_dev_runtime18.jsxDEV(Save, {
+                className: "size-3.5",
+                "aria-hidden": true
+              }, undefined, false, undefined, this)
+            }, undefined, false, undefined, this),
+            overlapCount > 0 && /* @__PURE__ */ jsx_dev_runtime18.jsxDEV(Button, {
+              size: "xs",
+              variant: "ghost",
+              className: "font-mono text-badge text-destructive hover:text-destructive",
+              onClick: () => void act("resolve_overlaps"),
+              children: [
+                "Resolve ",
+                overlapCount
+              ]
+            }, undefined, true, undefined, this),
+            role === "follower" && /* @__PURE__ */ jsx_dev_runtime18.jsxDEV(Button, {
+              size: "xs",
+              variant: "outline",
+              onClick: stealLease,
+              children: "Take control"
             }, undefined, false, undefined, this)
           ]
         }, undefined, true, undefined, this),
@@ -32433,7 +32259,7 @@ function ImagineApp() {
           children: [
             error && /* @__PURE__ */ jsx_dev_runtime18.jsxDEV("div", {
               "data-canvas-overlay": true,
-              className: "pointer-events-auto absolute top-14 left-1/2 z-40 w-full max-w-md -translate-x-1/2 px-3",
+              className: "pointer-events-auto absolute top-3 left-1/2 z-40 w-full max-w-md -translate-x-1/2 px-3",
               children: /* @__PURE__ */ jsx_dev_runtime18.jsxDEV(Alert, {
                 variant: "destructive",
                 children: /* @__PURE__ */ jsx_dev_runtime18.jsxDEV(AlertDescription, {
@@ -32444,7 +32270,7 @@ function ImagineApp() {
             selectedWidget && selectedPos && active && /* @__PURE__ */ jsx_dev_runtime18.jsxDEV("aside", {
               "data-canvas-overlay": true,
               "aria-label": "Widget inspector",
-              className: "absolute top-13 right-3 z-30 flex w-64 flex-col gap-2.5 rounded-lg border border-border bg-popover/95 p-3 shadow-popover backdrop-blur-xs",
+              className: "absolute top-3 right-3 z-30 flex w-64 flex-col gap-2.5 rounded-lg border border-border bg-popover/95 p-3 shadow-popover backdrop-blur-xs",
               children: [
                 /* @__PURE__ */ jsx_dev_runtime18.jsxDEV("div", {
                   className: "flex items-center justify-between gap-2 border-b border-border-subtle pb-2",

@@ -1,11 +1,12 @@
 // Phase 2 Explorer UI — minimal Instrument aesthetic: segmented sidebar, hairline excerpts with 2px status gutters, collapsed trace, clickable reader lines
 
 import "./styles.css"
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import {
   BookmarkPlusIcon,
   CheckIcon,
   ChevronRightIcon,
+  ChevronsUpDownIcon,
   FileTextIcon,
   FolderIcon,
   FolderTreeIcon,
@@ -19,16 +20,33 @@ import {
   AlertDescription,
   Button,
   cn,
-  Frame,
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
   Input,
   mountBabaUi,
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
   Segmented,
-  Sidebar,
   Textarea,
+  useSkillSettings,
   useSurface,
 } from "babavoss/ui"
 import type { PieceStatus } from "../pieces.ts"
 import type { Exploration, OpenFileState, Stroke } from "../surface.ts"
+import {
+  EXPLORER_SETTINGS_DEFAULTS,
+  ExplorerSettings,
+  type ExplorerSettingsValues,
+} from "./settings.tsx"
 
 interface ExplorationSummary {
   readonly id: number
@@ -62,12 +80,19 @@ function pieceTextTone(status: PieceStatus): string {
 
 function ExplorerApp() {
   const { view, role, offered, error, act, stealLease } = useSurface("/")
-  const [sidebarPane, setSidebarPane] = useState<"journal" | "files">("journal")
+  const { effective: explorerSettings } = useSkillSettings<ExplorerSettingsValues>({
+    ...EXPLORER_SETTINGS_DEFAULTS,
+  })
+  const [filesOpen, setFilesOpen] = useState(false)
   const [creatingExploration, setCreatingExploration] = useState(false)
   const [question, setQuestion] = useState("")
   const [editingAnswer, setEditingAnswer] = useState(false)
   const [answerDraft, setAnswerDraft] = useState("")
-  const [showTrace, setShowTrace] = useState(false)
+  const [showTrace, setShowTrace] = useState<boolean>(explorerSettings.expandTrace)
+
+  useEffect(() => {
+    setShowTrace(explorerSettings.expandTrace)
+  }, [explorerSettings.expandTrace])
   const [keepingRange, setKeepingRange] = useState(false)
   const [keepStart, setKeepStart] = useState("1")
   const [keepEnd, setKeepEnd] = useState("20")
@@ -111,185 +136,160 @@ function ExplorerApp() {
     }
   }
 
-  const sidebar = (
-    <div className="flex flex-col gap-2.5 p-2">
-      <Segmented
-        label="Sidebar view"
-        size="xs"
-        value={sidebarPane}
-        options={[
-          { value: "journal", label: "Journal" },
-          { value: "files", label: "Files" },
-        ]}
-        onChange={setSidebarPane}
-      />
-
-      {sidebarPane === "journal" ? (
-        <div className="flex flex-col gap-1.5">
-          <div className="flex items-center justify-between px-1.5">
-            <span className="text-badge font-medium text-subtle-foreground tabular-nums">
-              Explorations · {explorations.length}
-            </span>
-            {offered.has("explore") && (
-              <Button
-                size="icon-xs"
-                variant="ghost"
-                tip={creatingExploration ? "Cancel" : "New exploration"}
-                onClick={() => setCreatingExploration((v) => !v)}
-              >
-                {creatingExploration ? <XIcon className="size-3" /> : <PlusIcon className="size-3" />}
+  const filesPopover = (
+    <Popover
+      open={filesOpen}
+      onOpenChange={(open) => {
+        setFilesOpen(open)
+        if (open && dirEntries.length === 0) {
+          void act("list_dir", { path: currentDir })
+        }
+      }}
+    >
+      <PopoverTrigger asChild>
+        <Button size="xs" variant="ghost">
+          <FolderIcon className="size-3" aria-hidden />
+          Browse files
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent align="end" className="w-72 p-2">
+        <div className="mb-1.5 flex items-center justify-between gap-1 border-b border-border-subtle px-1 pb-1.5">
+          <span className="min-w-0 truncate font-mono text-badge text-muted-foreground">{currentDir}</span>
+          <div className="flex shrink-0 items-center gap-0.5">
+            {parentDir && (
+              <Button size="xs" variant="ghost" onClick={() => void act("list_dir", { path: parentDir })}>
+                ..
               </Button>
             )}
-          </div>
-
-          {creatingExploration && (
-            <form
-              className="flex flex-col gap-1.5 border-b border-border-subtle px-1 pb-2.5"
-              onKeyDown={(e) => {
-                if (e.key === "Escape") {
-                  setCreatingExploration(false)
-                }
-              }}
-              onSubmit={(e) => {
-                e.preventDefault()
-                if (!question.trim()) {
-                  return
-                }
-                void act("explore", { question }).then((res) => {
-                  if (res.result.ok) {
-                    setQuestion("")
-                    setCreatingExploration(false)
-                  }
-                })
-              }}
+            <Button
+              size="icon-xs"
+              variant="ghost"
+              tip="Refresh directory"
+              onClick={() => void act("list_dir", { path: currentDir })}
             >
-              <Input
-                autoFocus
-                value={question}
-                onChange={(e) => setQuestion(e.target.value)}
-                placeholder="Ask one question to keep…"
-                className="h-7 text-meta"
-              />
-              <Button size="xs" type="submit" disabled={!offered.has("explore")}>
-                Create
-              </Button>
-            </form>
-          )}
-
-          {explorations.length === 0 ? (
-            <p className="px-2 py-2 text-meta text-subtle-foreground">No explorations yet.</p>
-          ) : (
-            <Sidebar.List>
-              {explorations.map((e) => (
-                <Sidebar.Item
-                  key={e.id}
-                  label={e.question}
-                  active={active?.id === e.id && activeTab === "journal"}
-                  meta={e.stalePieces > 0 ? `${e.stalePieces}!` : `${e.pieces}p`}
-                  onClick={() => {
-                    setEditingAnswer(false)
-                    setShowTrace(false)
-                    void act("select_exploration", { id: e.id })
-                    void act("focus_tab", { tab: "journal" })
-                  }}
-                />
-              ))}
-            </Sidebar.List>
-          )}
-        </div>
-      ) : (
-        <div className="flex flex-col gap-1.5">
-          <div className="flex items-center justify-between gap-1 border-b border-border-subtle px-1 pb-1.5">
-            <span className="min-w-0 truncate font-mono text-badge text-muted-foreground">{currentDir}</span>
-            <div className="flex shrink-0 items-center gap-0.5">
-              {parentDir && (
-                <Button size="xs" variant="ghost" onClick={() => void act("list_dir", { path: parentDir })}>
-                  ..
-                </Button>
-              )}
-              <Button
-                size="icon-xs"
-                variant="ghost"
-                tip="Load directory"
-                onClick={() => void act("list_dir", { path: currentDir })}
-              >
-                <RefreshCwIcon className="size-3" aria-hidden />
-              </Button>
-            </div>
+              <RefreshCwIcon className="size-3" aria-hidden />
+            </Button>
           </div>
-
-          {dirEntries.length === 0 ? (
-            <p className="px-2 py-2 text-meta text-subtle-foreground">Click refresh to load directory.</p>
-          ) : (
-            <div className="flex flex-col gap-0.5">
-              {dirEntries.map((entry) => {
-                const fullPath = currentDir === "." ? entry : `${currentDir}/${entry}`
-                const looksLikeFile = entry.includes(".")
-
-                return (
-                  <button
-                    key={entry}
-                    type="button"
-                    className="flex cursor-pointer items-center gap-1.5 rounded-md px-2 py-1 text-left text-meta text-foreground/90 transition-colors hover:bg-accent"
-                    onClick={() => void act(looksLikeFile ? "read_file" : "list_dir", { path: fullPath })}
-                  >
-                    {looksLikeFile ? (
-                      <FileTextIcon className="size-3 shrink-0 text-subtle-foreground" aria-hidden />
-                    ) : (
-                      <FolderIcon className="size-3 shrink-0 text-muted-foreground" aria-hidden />
-                    )}
-                    <span className="truncate font-mono text-badge">{entry}</span>
-                  </button>
-                )
-              })}
-            </div>
-          )}
         </div>
-      )}
-    </div>
+        {dirEntries.length === 0 ? (
+          <p className="px-2 py-2 text-meta text-subtle-foreground">No entries loaded.</p>
+        ) : (
+          <div className="flex max-h-72 flex-col gap-0.5 overflow-y-auto">
+            {dirEntries.map((entry) => {
+              const fullPath = currentDir === "." ? entry : `${currentDir}/${entry}`
+              const looksLikeFile = entry.includes(".")
+
+              return (
+                <button
+                  key={entry}
+                  type="button"
+                  onClick={() => {
+                    void act(looksLikeFile ? "read_file" : "list_dir", { path: fullPath })
+                    if (looksLikeFile) {
+                      setFilesOpen(false)
+                    }
+                  }}
+                  className="flex cursor-pointer items-center gap-1.5 rounded-md px-2 py-1 text-left text-meta text-foreground/90 transition-colors hover:bg-accent"
+                >
+                  {looksLikeFile ? (
+                    <FileTextIcon className="size-3 shrink-0 text-subtle-foreground" aria-hidden />
+                  ) : (
+                    <FolderIcon className="size-3 shrink-0 text-muted-foreground" aria-hidden />
+                  )}
+                  <span className="truncate font-mono text-badge">{entry}</span>
+                </button>
+              )
+            })}
+          </div>
+        )}
+      </PopoverContent>
+    </Popover>
   )
 
   return (
-    <Frame.Split
-      id="explorer"
-      sidebarTitle="Explorer"
-      sidebar={sidebar}
-      headerNav={
-        <div className="flex items-center gap-2">
-          <FolderTreeIcon className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
-          <Segmented
-            label="Explorer view"
-            size="xs"
-            value={activeTab}
-            options={[
-              { value: "journal", label: "Journal" },
-              { value: "reader", label: "Reader" },
-              { value: "change", label: "Change" },
-            ]}
-            onChange={(tab) => void act("focus_tab", { tab })}
-          />
-        </div>
-      }
-      headerTools={
-        <div className="flex items-center gap-1.5">
-          {offered.has("verify_pieces") && (
-            <Button size="xs" variant="ghost" onClick={() => void act("verify_pieces")}>
-              Verify
+    <>
+      <div className="flex h-full min-h-0 flex-1 flex-col overflow-hidden bg-background">
+        <div className="flex h-bar shrink-0 items-center justify-between gap-2 border-b border-border-subtle px-4">
+          <div className="flex min-w-0 items-center gap-2">
+            <Segmented
+              label="Explorer view"
+              size="xs"
+              value={activeTab}
+              options={[
+                { value: "journal", label: "Journal" },
+                { value: "reader", label: "Reader" },
+                { value: "change", label: "Change" },
+              ]}
+              onChange={(tab) => void act("focus_tab", { tab })}
+            />
+            {activeTab === "journal" && explorations.length > 1 && (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button size="icon-xs" variant="ghost" tip="Switch exploration">
+                    <ChevronsUpDownIcon className="size-3.5" aria-hidden />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="start" className="min-w-64">
+                  {explorations.map((e) => (
+                    <DropdownMenuItem
+                      key={e.id}
+                      onSelect={() => {
+                        setEditingAnswer(false)
+                        setShowTrace(explorerSettings.expandTrace)
+                        void act("select_exploration", { id: e.id })
+                      }}
+                      className="gap-2"
+                    >
+                      <span className="min-w-0 flex-1 truncate">{e.question}</span>
+                      <span className="shrink-0 font-mono text-badge text-subtle-foreground tabular-nums">
+                        {e.stalePieces > 0 ? `${e.stalePieces}!` : `${e.pieces}p`}
+                      </span>
+                    </DropdownMenuItem>
+                  ))}
+                  {offered.has("explore") && (
+                    <>
+                      <DropdownMenuSeparator />
+                      <DropdownMenuItem onSelect={() => setCreatingExploration(true)} className="gap-2">
+                        <PlusIcon className="size-3.5" aria-hidden />
+                        New exploration…
+                      </DropdownMenuItem>
+                    </>
+                  )}
+                </DropdownMenuContent>
+              </DropdownMenu>
+            )}
+          </div>
+
+          <div className="flex shrink-0 items-center gap-1.5">
+            {activeTab === "reader" && filesPopover}
+            {activeTab === "journal" && offered.has("explore") && (
+              <Button size="icon-xs" variant="ghost" tip="New exploration" onClick={() => setCreatingExploration(true)}>
+                <PlusIcon className="size-3.5" aria-hidden />
+              </Button>
+            )}
+            {offered.has("verify_pieces") && (
+              <Button size="xs" variant="ghost" onClick={() => void act("verify_pieces")}>
+                Verify
+              </Button>
+            )}
+            <Button
+              size="xs"
+              variant="ghost"
+              tip={`Diff against ${explorerSettings.defaultBase || change.base}`}
+              onClick={() => void act("read_change", { base: explorerSettings.defaultBase || change.base })}
+            >
+              <GitBranchIcon className="size-3" aria-hidden />
+              Read change
             </Button>
-          )}
-          <Button size="xs" variant="ghost" onClick={() => void act("read_change", { base: change.base })}>
-            <GitBranchIcon className="size-3" aria-hidden />
-            Read change
-          </Button>
-          {role === "follower" && (
-            <Button size="xs" variant="outline" onClick={stealLease}>
-              Take control
-            </Button>
-          )}
+            {role === "follower" && (
+              <Button size="xs" variant="outline" onClick={stealLease}>
+                Take control
+              </Button>
+            )}
+          </div>
         </div>
-      }
-    >
-      <div className="stable-gutter flex min-h-0 flex-1 flex-col overflow-y-auto bg-background px-6 py-6">
+
+        <div className="stable-gutter flex min-h-0 flex-1 flex-col overflow-y-auto px-6 py-6">
         {error && (
           <div className="mx-auto mb-4 w-full max-w-2xl">
             <Alert variant="destructive">
@@ -390,10 +390,20 @@ function ExplorerApp() {
                 ) : (
                   <div className="flex flex-col">
                     {active.pieces.map((p) => (
-                      <div key={p.id} className="relative flex flex-col gap-1.5 border-b border-border-subtle py-3 pl-3.5">
+                      <div
+                        key={p.id}
+                        className={cn(
+                          "relative flex flex-col border-b border-border-subtle pl-3.5",
+                          explorerSettings.compactExcerpts ? "gap-1 py-2" : "gap-1.5 py-3",
+                        )}
+                      >
                         <span
                           aria-hidden
-                          className={cn("absolute top-3 bottom-3 left-0 w-0.5 rounded-full", pieceGutter(p.status))}
+                          className={cn(
+                            "absolute left-0 w-0.5 rounded-full",
+                            explorerSettings.compactExcerpts ? "top-2 bottom-2" : "top-3 bottom-3",
+                            pieceGutter(p.status),
+                          )}
                         />
                         <div className="flex items-center justify-between gap-2 font-mono text-badge">
                           <code className="truncate text-foreground/90 tabular-nums">
@@ -406,7 +416,12 @@ function ExplorerApp() {
                         </div>
                         <p className="text-body leading-snug text-foreground">{p.why}</p>
                         {p.excerpt && (
-                          <pre className="overflow-x-auto rounded-md bg-well p-2.5 font-mono text-badge text-foreground/90">
+                          <pre
+                            className={cn(
+                              "overflow-x-auto rounded-md bg-well font-mono text-badge text-foreground/90",
+                              explorerSettings.compactExcerpts ? "p-1.5 leading-tight" : "p-2.5",
+                            )}
+                          >
                             {p.excerpt}
                           </pre>
                         )}
@@ -454,12 +469,12 @@ function ExplorerApp() {
           !openFile ? (
             <div className="mx-auto my-auto flex max-w-sm flex-col items-center gap-3 text-center">
               <FileTextIcon className="size-6 text-subtle-foreground" aria-hidden />
-              <p className="text-meta text-muted-foreground">Pick a file from the Files tab to inspect it here.</p>
+              <p className="text-meta text-muted-foreground">Browse workspace files to inspect lines here.</p>
               <Button
                 size="xs"
                 variant="outline"
                 onClick={() => {
-                  setSidebarPane("files")
+                  setFilesOpen(true)
                   void act("list_dir", { path: currentDir })
                 }}
               >
@@ -549,18 +564,22 @@ function ExplorerApp() {
                   return (
                     <div
                       key={idx}
+                      onClick={!explorerSettings.readerLineNumbers ? () => handleLineClick(lineNum) : undefined}
                       className={cn(
                         "flex px-3 py-0.5 hover:bg-foreground/[0.04]",
+                        !explorerSettings.readerLineNumbers && "cursor-pointer",
                         inSelection && "bg-selection/18",
                       )}
                     >
-                      <button
-                        type="button"
-                        onClick={() => handleLineClick(lineNum)}
-                        className="w-10 shrink-0 cursor-pointer pr-3 text-right text-subtle-foreground select-none tabular-nums hover:text-foreground"
-                      >
-                        {lineNum}
-                      </button>
+                      {explorerSettings.readerLineNumbers && (
+                        <button
+                          type="button"
+                          onClick={() => handleLineClick(lineNum)}
+                          className="w-10 shrink-0 cursor-pointer pr-3 text-right text-subtle-foreground select-none tabular-nums hover:text-foreground"
+                        >
+                          {lineNum}
+                        </button>
+                      )}
                       <span className="whitespace-pre text-foreground/95">{line}</span>
                     </div>
                   )
@@ -695,12 +714,52 @@ function ExplorerApp() {
           </div>
         )}
       </div>
-    </Frame.Split>
+      </div>
+
+      <Dialog open={creatingExploration} onOpenChange={setCreatingExploration}>
+        <DialogContent className="max-w-sm p-4">
+          <DialogHeader>
+            <DialogTitle className="text-body font-semibold">New exploration</DialogTitle>
+          </DialogHeader>
+          <form
+            className="flex flex-col gap-2.5"
+            onSubmit={(e) => {
+              e.preventDefault()
+              if (!question.trim()) {
+                return
+              }
+              void act("explore", { question }).then((res) => {
+                if (res.result.ok) {
+                  setQuestion("")
+                  setCreatingExploration(false)
+                }
+              })
+            }}
+          >
+            <Input
+              autoFocus
+              value={question}
+              onChange={(e) => setQuestion(e.target.value)}
+              placeholder="Ask one question to keep…"
+              className="h-7 text-meta"
+            />
+            <DialogFooter>
+              <Button type="button" size="xs" variant="ghost" onClick={() => setCreatingExploration(false)}>
+                Cancel
+              </Button>
+              <Button size="xs" type="submit" disabled={!offered.has("explore")}>
+                Create
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+    </>
   )
 }
 
 export function mountExplorerUi(): void {
-  mountBabaUi(ExplorerApp)
+  mountBabaUi(ExplorerApp, { settings: ExplorerSettings })
 }
 
 if (typeof window !== "undefined" && !window.__SURFACE_HEADLESS) {
