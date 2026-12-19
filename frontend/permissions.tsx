@@ -2,10 +2,11 @@
 
 import { useCallback, useEffect, useState } from "react"
 import { GitBranchIcon, LaptopIcon, RotateCcwIcon, ShieldAlertIcon, ShieldCheckIcon, ShieldOffIcon, UserIcon } from "lucide-react"
-import { Alert, AlertAction, AlertDescription, AlertTitle, Badge, Button, Content, Frame } from "babavoss/ui"
+import { Alert, AlertAction, AlertDescription, AlertTitle, Badge, Button, Content } from "babavoss/ui"
 import type { ApiPermissionsResponse, ApiSkillSummary } from "../sdk/contracts/index.ts"
 import { useStudio } from "./context.tsx"
 import { Column, Head, Places } from "./skills/parts.tsx"
+import { StudioHeaderPortal } from "./studio-header.tsx"
 
 function LayerPill({ skill }: { readonly skill: ApiSkillSummary }) {
   if (skill.revokedLocally) {
@@ -19,7 +20,7 @@ function LayerPill({ skill }: { readonly skill: ApiSkillSummary }) {
   if (skill.grantStatus === "granted") {
     const layerLabel =
       skill.grantLayer === "project"
-        ? "project · git"
+        ? "workspace · git"
         : skill.grantLayer === "local"
           ? "local"
           : "user"
@@ -47,12 +48,13 @@ function LayerPill({ skill }: { readonly skill: ApiSkillSummary }) {
 }
 
 export function PermissionsPage() {
-  const { api, activeProject, permitSkill, revokeSkill } = useStudio()
+  const { api, activeProject, settings, permitSkill, revokeSkill } = useStudio()
   const [data, setData] = useState<ApiPermissionsResponse | null>(null)
   const [busySkill, setBusySkill] = useState<string | null>(null)
 
   const projectSlug = activeProject?.slug
   const isProject = Boolean(projectSlug)
+  const guardrails = settings.guardrails ?? "audit"
 
   const load = useCallback(async () => {
     try {
@@ -87,17 +89,27 @@ export function PermissionsPage() {
   const pending = data?.pending ?? []
 
   return (
-    <Frame.Sheet
-      headerLabel="Permissions"
-      headerNav={<Places meta={isProject ? "project · human-only" : "user · human-only"} />}
-    >
+    <div className="flex h-full min-h-0 flex-1 flex-col overflow-hidden bg-background">
+      <StudioHeaderPortal
+        nav={
+          <Places
+            title="Permissions"
+            crumbs={[{ to: "/settings", label: "Settings" }]}
+            meta={guardrails}
+          />
+        }
+      />
       <Content.Prose>
         <Column>
           <section className="flex flex-col gap-1.5">
             <p className="text-meta text-muted-foreground">
-              {isProject
-                ? "Project page grants resolve from git-tracked .baba/permissions.json overridden by git-ignored .baba/permissions.local.json. Grants are pinned to each page bundle's SHA-256 hash; dev-mode grants live only in Local."
-                : "Global grants for user-level skill pages in ~/. Every grant is pinned to the page bundle's SHA-256 hash. Agents cannot approve grants."}
+              {guardrails === "audit"
+                ? "Audit-first mode (default): declared capabilities run within their manifest bounds and log to the audit trace without blocking. Revoke any skill below to block it locally, or switch Guardrails to Exec & Net / Strict in Settings."
+                : guardrails === "exec_net"
+                  ? "Exec & Net guardrails: workspace file capabilities run audit-first; shell commands (host.exec) and network calls (host.net) require SHA-256-pinned approval below."
+                  : isProject
+                    ? "Strict guardrails: all capabilities require SHA-256-pinned approval from .baba/permissions.json or .baba/permissions.local.json."
+                    : "Strict guardrails: all user-level skill capabilities require SHA-256-pinned approval below. Agents cannot approve grants."}
             </p>
             {data?.files && (
               <div className="flex flex-wrap gap-x-4 gap-y-1 font-mono text-badge text-muted-foreground/80">
@@ -176,7 +188,7 @@ export function PermissionsPage() {
             {skills.length === 0 ? (
               <p className="border-y border-border/60 py-3 text-body text-muted-foreground">
                 {isProject
-                  ? "No project skill pages with capabilities found in this repository."
+                  ? "No workspace skill pages with capabilities found in this directory."
                   : "No user-level skill pages found in ~/."}
               </p>
             ) : (
@@ -233,7 +245,7 @@ export function PermissionsPage() {
                                   }
                                 >
                                   <GitBranchIcon className="size-3" aria-hidden />
-                                  <span>Project</span>
+                                  <span>Workspace</span>
                                 </Button>
                               </>
                             )}
@@ -242,7 +254,7 @@ export function PermissionsPage() {
                                 size="xs"
                                 variant="ghost"
                                 disabled={busy}
-                                tip="Clear local override (inherit from project git layer)"
+                                tip="Clear local override (inherit from workspace git layer)"
                                 onClick={() =>
                                   void runAction(s.name, () =>
                                     revokeSkill(s.name, { layer: "local", projectSlug, resetLocal: true }),
@@ -313,6 +325,6 @@ export function PermissionsPage() {
           </section>
         </Column>
       </Content.Prose>
-    </Frame.Sheet>
+    </div>
   )
 }

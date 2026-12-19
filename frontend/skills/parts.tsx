@@ -1,116 +1,45 @@
 // Shared Salience GFM microscope atoms, unified Place switcher, and Scope dropdown (User-level or any Project)
 
-import { createContext, useContext, useState, type ReactNode } from "react"
-import { CheckIcon, ChevronDownIcon, EyeIcon } from "lucide-react"
-import {
-  cn,
-  Content,
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-  Header,
-} from "babavoss/ui"
+import { useState, type ReactNode } from "react"
+import { createContext, useContext } from "react"
+import { cn, Content, Header } from "babavoss/ui"
 import { paths, type GateKind, type SourceAnchor } from "./salience/index.ts"
 import { useStudio } from "../context.tsx"
-import { ProjectMonogram } from "../icons.tsx"
 
-export const ROOT_PLACES = [
-  { at: "/", title: "babavoss" },
-  { at: "/permissions", title: "Permissions" },
-  { at: "/audit", title: "Audit" },
-  { at: "/settings", title: "Settings" },
-] as const
-
-export function ScopeSwitcher() {
-  const { projects, activeProject, selectProject } = useStudio()
-
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <button
-          type="button"
-          aria-label="Switch scope"
-          className={cn(
-            "inline-flex h-6 max-w-48 cursor-pointer items-center gap-1.5 rounded-md px-2 text-meta text-muted-foreground transition-colors hover:bg-foreground/[0.06] hover:text-foreground",
-            RING,
-          )}
-        >
-          {activeProject ? (
-            <span className="grid size-4 shrink-0 place-items-center rounded-full bg-primary/15 text-primary">
-              <ProjectMonogram
-                name={activeProject.name}
-                className="inline-flex items-center justify-center text-[8px] font-semibold tracking-tight leading-none uppercase select-none"
-              />
-            </span>
-          ) : (
-            <EyeIcon className="size-3 shrink-0 text-primary" aria-hidden />
-          )}
-          <span className="truncate font-medium text-foreground">
-            {activeProject ? activeProject.name : "User-level"}
-          </span>
-          <ChevronDownIcon className="size-3 shrink-0 opacity-60" aria-hidden />
-        </button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="start" className="min-w-52">
-        <DropdownMenuItem onSelect={() => selectProject(null)} className="gap-2">
-          <EyeIcon className="size-3.5 text-muted-foreground" aria-hidden />
-          <span className="flex-1">User-level (~)</span>
-          {!activeProject && <CheckIcon className="size-3.5 text-primary" aria-hidden />}
-        </DropdownMenuItem>
-        {projects.length > 0 && <DropdownMenuSeparator />}
-        {projects.map((proj) => {
-          const selected = activeProject?.slug === proj.slug
-
-          return (
-            <DropdownMenuItem key={proj.slug} onSelect={() => selectProject(proj.slug)} className="gap-2">
-              <span className="grid size-4 shrink-0 place-items-center rounded-full bg-foreground/[0.08] text-foreground">
-                <ProjectMonogram
-                  name={proj.name}
-                  className="inline-flex items-center justify-center text-[8px] font-semibold tracking-tight leading-none uppercase select-none"
-                />
-              </span>
-              <span className="min-w-0 flex-1 truncate">{proj.name}</span>
-              {selected && <CheckIcon className="size-3.5 text-primary" aria-hidden />}
-            </DropdownMenuItem>
-          )
-        })}
-      </DropdownMenuContent>
-    </DropdownMenu>
-  )
+export interface BreadcrumbItem {
+  readonly to: string
+  readonly label: ReactNode
 }
 
-export function Places({ meta, note }: { readonly meta?: ReactNode; readonly note?: ReactNode }) {
-  const { route, navigate, activeProject, pendingPermissions } = useStudio()
-  const scopedPending = pendingPermissions.filter((p) =>
-    activeProject
-      ? p.source !== "global" && (!p.projectDir || p.projectDir === activeProject.path)
-      : p.source === "global",
-  ).length
+const ROUTE_TITLES: Readonly<Record<string, string>> = {
+  "/skills": "Skills",
+  "/audit": "Audit",
+  "/settings": "Settings",
+  "/permissions": "Permissions",
+}
 
+export function Places({
+  title,
+  crumbs,
+  meta,
+  note,
+}: {
+  readonly title?: ReactNode
+  readonly crumbs?: readonly BreadcrumbItem[]
+  readonly meta?: ReactNode
+  readonly note?: ReactNode
+}) {
+  const { route, navigate } = useStudio()
   const normalizedRoute = route.replace(/^\/w\/[^/]+/, "") || "/"
-  const here =
-    ROOT_PLACES.find((p) =>
-      p.at === "/"
-        ? normalizedRoute === "/" || normalizedRoute === "/skills"
-        : normalizedRoute === p.at || normalizedRoute.startsWith(`${p.at}/`),
-    ) ?? ROOT_PLACES[0]
+  const resolvedTitle = title ?? ROUTE_TITLES[normalizedRoute] ?? ""
 
   return (
     <>
-      <ScopeSwitcher />
-      <Header.Segments
-        label="Babavoss"
-        options={ROOT_PLACES.map((p) => ({
-          id: p.at,
-          label: p.at === "/permissions" && scopedPending > 0 ? `${p.title} (${scopedPending})` : p.title,
-        }))}
-        value={here.at}
-        set={(to) => to !== here.at && navigate(to)}
-      />
+      {crumbs?.map((crumb) => (
+        <Header.Crumb key={crumb.to} label={crumb.label} onClick={() => navigate(crumb.to)} />
+      ))}
       <Header.Title meta={meta} note={note}>
-        <span className="sr-only">{here.title}</span>
+        {resolvedTitle}
       </Header.Title>
     </>
   )
@@ -133,14 +62,14 @@ export const Rows = ({ className, children }: { readonly className?: string; rea
 export const STRUCK = "text-muted-foreground line-through decoration-destructive/60"
 
 export function Kicker({ tone = "text-muted-foreground", className, children }: { readonly tone?: string; readonly className?: string; readonly children: ReactNode }) {
-  return <span className={cn("text-badge font-semibold tracking-wider uppercase", tone, className)}>{children}</span>
+  return <span className={cn("text-meta font-semibold", tone, className)}>{children}</span>
 }
 
 export function Head({ title, count, tone, children }: { readonly title: ReactNode; readonly count?: number; readonly tone?: string; readonly children?: ReactNode }) {
   return (
-    <div className="flex items-baseline gap-2 pb-1">
+    <div className="flex items-baseline gap-2 pb-1.5">
       <Kicker tone={tone}>{title}</Kicker>
-      {count !== undefined && <span className="font-mono text-badge text-muted-foreground/70 tabular-nums">{count}</span>}
+      {count !== undefined && <span className="text-meta text-subtle-foreground tabular-nums">{count}</span>}
       {children !== undefined && <span className="ml-auto flex items-center gap-1">{children}</span>}
     </div>
   )
@@ -155,7 +84,7 @@ export function Gate({ gate, colliding }: { readonly gate: GateKind; readonly co
 }
 
 export const RING = "outline-none focus-visible:ring-2 focus-visible:ring-ring"
-const GROUND = "group relative flex rounded-md transition-colors hover:bg-foreground/[0.04] has-[[data-zoom-row]:focus-visible]:bg-foreground/[0.06]"
+const GROUND = "group relative flex rounded-md transition-colors hover:bg-accent/60 has-[[data-zoom-row]:focus-visible]:bg-accent"
 
 export function ZoomRow({
   to,
@@ -189,12 +118,14 @@ export function ZoomRow({
         data-route={to}
         title={hint}
         onClick={() => navigate(to)}
-        className="flex min-w-0 flex-1 cursor-pointer items-baseline gap-2.5 rounded-md px-2 py-1.5 text-start outline-none"
+        className="flex min-w-0 flex-1 cursor-pointer items-start gap-2.5 rounded-md px-2 py-1.5 text-start outline-none"
       >
         {leading}
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
           <span className={cn("truncate text-body", struck ? STRUCK : "text-foreground")}>{title}</span>
-          {subtitle !== undefined && <span className="truncate text-meta text-muted-foreground">{subtitle}</span>}
+          {subtitle !== undefined && (
+            <span className="flex min-w-0 items-center gap-2 text-meta text-muted-foreground">{subtitle}</span>
+          )}
         </span>
         {meta !== undefined && <span className="shrink-0 self-center font-mono text-meta text-muted-foreground tabular-nums">{meta}</span>}
         {action !== undefined && <span aria-hidden className="w-12 shrink-0" />}

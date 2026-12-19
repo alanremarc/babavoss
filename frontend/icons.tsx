@@ -144,7 +144,7 @@ export function ProjectMonogram({ name, className }: { readonly name: string; re
       aria-hidden
       className={
         className ??
-        "inline-flex size-full items-center justify-center rounded-full border border-current/25 text-[9.5px] font-semibold tracking-tight leading-none uppercase select-none"
+        "inline-flex size-full items-center justify-center rounded-full text-[11px] font-semibold tracking-tight leading-none uppercase select-none"
       }
     >
       {projectMonogram(name)}

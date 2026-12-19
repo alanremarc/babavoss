@@ -2,10 +2,11 @@
 
 import { useCallback, useEffect, useState } from "react"
 import { GitBranchIcon, LaptopIcon, RefreshCwIcon, RotateCcwIcon } from "lucide-react"
-import { Alert, AlertDescription, AlertTitle, Badge, Button, Content, Frame, Input, Switch, ToggleGroup, ToggleGroupItem } from "babavoss/ui"
+import { Alert, AlertDescription, AlertTitle, Badge, Button, Content, Input, Switch, ToggleGroup, ToggleGroupItem } from "babavoss/ui"
 import type { ApiAuditResponse, AuditEvent, ConfigLayer, DiagnosticThresholds } from "../sdk/contracts/index.ts"
 import { useStudio } from "./context.tsx"
 import { Column, Head, Places } from "./skills/parts.tsx"
+import { StudioHeaderPortal } from "./studio-header.tsx"
 
 function describeEvent(ev: AuditEvent): string {
   if (ev.kind === "view") {
@@ -115,46 +116,46 @@ export function AuditPage() {
   )
 
   return (
-    <Frame.Sheet
-      headerLabel="Audit"
-      headerNav={<Places meta={data ? `${data.report.totalEvents} events` : undefined} />}
-      headerTools={
-        <div className="flex items-center gap-1.5">
-          {!isProject && (
-            <ToggleGroup
-              type="single"
-              size="sm"
-              variant="outline"
-              spacing={0}
-              aria-label="Audit scope"
-              value={userScopeMode}
-              onValueChange={(next) => {
-                if (next === "user" || next === "all") {
-                  setUserScopeMode(next)
-                }
-              }}
-            >
-              <ToggleGroupItem value="all" className="h-6 px-2 text-badge">
-                All
-              </ToggleGroupItem>
-              <ToggleGroupItem value="user" className="h-6 px-2 text-badge">
-                User pages
-              </ToggleGroupItem>
-            </ToggleGroup>
-          )}
-          <Input
-            value={filter}
-            onChange={(e) => setFilter(e.target.value)}
-            onKeyDown={(e) => e.key === "Enter" && void load(filter)}
-            placeholder="Filter pageId…"
-            className="h-6 w-36 font-mono text-meta"
-          />
-          <Button size="icon-xs" variant="ghost" tip="Refresh audit" onClick={() => void load(filter)}>
-            <RefreshCwIcon className="size-3.5" />
-          </Button>
-        </div>
-      }
-    >
+    <div className="flex h-full min-h-0 flex-1 flex-col overflow-hidden bg-background">
+      <StudioHeaderPortal
+        nav={<Places meta={data ? `${data.report.totalEvents} events` : undefined} />}
+        tools={
+          <div className="flex items-center gap-1.5">
+            {!isProject && (
+              <ToggleGroup
+                type="single"
+                size="sm"
+                variant="outline"
+                spacing={0}
+                aria-label="Audit scope"
+                value={userScopeMode}
+                onValueChange={(next) => {
+                  if (next === "user" || next === "all") {
+                    setUserScopeMode(next)
+                  }
+                }}
+              >
+                <ToggleGroupItem value="all" className="h-6 px-2 text-badge">
+                  All
+                </ToggleGroupItem>
+                <ToggleGroupItem value="user" className="h-6 px-2 text-badge">
+                  User pages
+                </ToggleGroupItem>
+              </ToggleGroup>
+            )}
+            <Input
+              value={filter}
+              onChange={(e) => setFilter(e.target.value)}
+              onKeyDown={(e) => e.key === "Enter" && void load(filter)}
+              placeholder="Filter pageId…"
+              className="h-6 w-36 font-mono text-meta"
+            />
+            <Button size="icon-xs" variant="ghost" tip="Refresh audit" onClick={() => void load(filter)}>
+              <RefreshCwIcon className="size-3.5" />
+            </Button>
+          </div>
+        }
+      />
       <Content.Prose>
         <Column>
           <section className="flex flex-col gap-2">
@@ -198,7 +199,7 @@ export function AuditPage() {
                     </ToggleGroupItem>
                     <ToggleGroupItem value="project" className="h-5 gap-1 px-2 font-mono text-badge">
                       <GitBranchIcon className="size-2.5" aria-hidden />
-                      <span>Project (git)</span>
+                      <span>Workspace (git)</span>
                     </ToggleGroupItem>
                   </ToggleGroup>
                 )}
@@ -299,6 +300,6 @@ export function AuditPage() {
           </section>
         </Column>
       </Content.Prose>
-    </Frame.Sheet>
+    </div>
   )
 }

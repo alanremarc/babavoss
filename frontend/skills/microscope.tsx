@@ -1,8 +1,8 @@
 // 5-level Salience GFM Skill Microscope orchestrator with Header.Crumb, scrubbable Ladder, keyboard zoom, and Baba launcher
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react"
-import { PlayIcon, RefreshCwIcon, TerminalIcon } from "lucide-react"
-import { Button, cn, Content, Frame, Header, usePref } from "babavoss/ui"
+import { PlayIcon, RefreshCwIcon } from "lucide-react"
+import { Button, cn, Content, Header, usePref } from "babavoss/ui"
 import {
   docOf,
   framingKey,
@@ -22,16 +22,17 @@ import {
   type Zoom,
 } from "./salience/index.ts"
 import { useStudio } from "../context.tsx"
+import { StudioHeaderPortal } from "../studio-header.tsx"
 import { FramingLevel } from "./framing.tsx"
 import { Ladder, type Step } from "./ladder.tsx"
-import { CameFromContext, Run, ScopeSwitcher } from "./parts.tsx"
+import { CameFromContext, Run } from "./parts.tsx"
 import { PrimitiveLevel } from "./primitive.tsx"
 import { RethinkLevel } from "./rethink.tsx"
 import { SkillLevel } from "./skill.tsx"
 import { SourceLevel } from "./source.tsx"
 import { WorkspaceLevel } from "./workspace.tsx"
 
-const ROOT_STEP: Step = { level: 1, route: "/", label: "babavoss" }
+const ROOT_STEP: Step = { level: 1, route: "/", label: "Skills" }
 const NOWHERE: ReadonlySet<string> = new Set()
 const KIND_TITLE = { attend: "Attend cue", mute: "Mute cue", leap: "Leap", taste: "Taste axis" } as const
 
@@ -60,10 +61,17 @@ function stripWorkspacePrefix(pathname: string): string {
 }
 
 export function SkillsMicroscope() {
-  const { route, navigate, api, openSkillPage, activeProject, bootstrap } = useStudio()
-  const [workspace, setWorkspace] = useState<SkillsView | null>(null)
+  const { bootstrap, route, navigate, api, openSkillPage, activeProject } = useStudio()
+  const initialPromptwareMatches = Boolean(
+    bootstrap.initial?.promptware &&
+      (!activeProject || bootstrap.initial.projectSlug === activeProject.slug),
+  )
+  const [workspace, setWorkspace] = useState<SkillsView | null>(() =>
+    initialPromptwareMatches ? (bootstrap.initial?.promptware ?? null) : null,
+  )
+  const consumedInitialRef = useRef(false)
   const [detailCache, setDetailCache] = useState<Record<string, SkillDetailView>>({})
-  const [loading, setLoading] = useState(true)
+  const [loading, setLoading] = useState(!initialPromptwareMatches)
   const [dim, setDim] = usePref<boolean>("babavoss.skills.dimMechanics", true)
   const [stageEl, setStageEl] = useState<HTMLDivElement | null>(null)
   const projectSlug = activeProject?.slug
@@ -109,8 +117,14 @@ export function SkillsMicroscope() {
   }
 
   useEffect(() => {
+    if (!consumedInitialRef.current) {
+      consumedInitialRef.current = true
+      if (initialPromptwareMatches) {
+        return
+      }
+    }
     void refreshWorkspace()
-  }, [projectQuery])
+  }, [projectQuery, initialPromptwareMatches])
 
   useEffect(() => {
     if (slug && cacheKey && !detailRef.current[cacheKey]) {
@@ -271,23 +285,21 @@ export function SkillsMicroscope() {
     return () => window.removeEventListener("keydown", onKeyDown)
   }, [steps, targets, zoom.level, primitiveCtx, stageEl, navigate])
 
-  const projectLabel = isProjectScoped ? (activeProject?.name ?? workspace?.project ?? bootstrap.projectName) : "User-level"
-
-  const headerNav: ReactNode = (
-    <>
-      <ScopeSwitcher />
-      {steps.slice(0, -1).map((step) => (
-        <Header.Crumb
-          key={step.route}
-          label={step.level === 1 ? "Skills" : step.label}
-          onClick={() => navigate(step.route)}
-        />
-      ))}
-      <Header.Title meta={zoom.kind === "workspace" ? projectLabel : undefined}>
-        <Run text={steps[steps.length - 1]?.label ?? "Skills"} />
-      </Header.Title>
-    </>
-  )
+  const nestedSteps = steps.filter((step) => step.level > 1)
+  const headerNav: ReactNode =
+    nestedSteps.length === 0 ? (
+      <Header.Title>Skills</Header.Title>
+    ) : (
+      <>
+        <Header.Crumb label="Skills" onClick={() => navigate("/")} />
+        {nestedSteps.slice(0, -1).map((step) => (
+          <Header.Crumb key={step.route} label={step.label} onClick={() => navigate(step.route)} />
+        ))}
+        <Header.Title>
+          <Run text={nestedSteps[nestedSteps.length - 1]?.label ?? "Skill"} />
+        </Header.Title>
+      </>
+    )
 
   const doc = zoom.kind === "source" && skill ? docOf(skill.files, zoom.doc) ?? skill.files[0] : undefined
 
@@ -317,17 +329,12 @@ export function SkillsMicroscope() {
         </Button>
       )}
       {skill?.hasBaba && (
-        <>
-          <Button size="xs" variant="default" onClick={() => void openSkillPage(skill.slug)}>
-            <PlayIcon className="size-3" />
-            Open page
-          </Button>
-          <Button size="icon-xs" variant="ghost" tip="Open headless" onClick={() => void openSkillPage(skill.slug, { headless: true })}>
-            <TerminalIcon className="size-3.5" />
-          </Button>
-        </>
+        <Button size="xs" variant="default" onClick={() => void openSkillPage(skill.slug)}>
+          <PlayIcon className="size-3" />
+          Open page
+        </Button>
       )}
-      <Ladder targets={targets} level={zoom.level as Level} />
+      {zoom.level > 1 && <Ladder targets={targets} level={zoom.level as Level} />}
       <Button
         size="icon-xs"
         variant="ghost"
@@ -393,11 +400,12 @@ export function SkillsMicroscope() {
 
   return (
     <CameFromContext.Provider value={cameFrom}>
-      <Frame.Sheet headerLabel="baba" headerNav={headerNav} headerTools={headerTools}>
+      <StudioHeaderPortal nav={headerNav} tools={headerTools} />
+      <div className="flex h-full min-h-0 flex-1 flex-col overflow-hidden bg-background">
         <div ref={setStageEl} className={cn("flex min-h-0 flex-1 flex-col overflow-hidden")}>
           {body}
         </div>
-      </Frame.Sheet>
+      </div>
     </CameFromContext.Provider>
   )
 }

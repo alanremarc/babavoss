@@ -131,6 +131,7 @@ export function ProjectPicker({
   existingProjects,
   autoFocus = true,
   canClose = true,
+  className,
   onSelectExisting,
   onAdded,
   onClose,
@@ -138,6 +139,7 @@ export function ProjectPicker({
   readonly existingProjects: readonly ApiProjectSummary[]
   readonly autoFocus?: boolean
   readonly canClose?: boolean
+  readonly className?: string
   readonly onSelectExisting: (project: ApiProjectSummary) => void
   readonly onAdded: (project: ApiProjectSummary) => void
   readonly onClose?: () => void
@@ -485,7 +487,10 @@ export function ProjectPicker({
   return (
     <div
       data-slot="project-picker"
-      className="mb-3 flex flex-col overflow-hidden rounded-lg border border-border/80 bg-foreground/[0.02]"
+      className={cn(
+        "flex flex-col overflow-hidden rounded-lg border border-border/80 bg-foreground/[0.02]",
+        className,
+      )}
     >
       {/* Unified search + path input */}
       <div className="flex items-center gap-2 border-b border-border/60 px-2.5 py-1.5">
@@ -500,8 +505,8 @@ export function ProjectPicker({
           value={query}
           spellCheck={false}
           autoComplete="off"
-          aria-label="Search projects or enter directory path"
-          placeholder={browseMode ? "~/Work/… (Tab to complete, Enter to add)" : "Search detected repos or type ~/path…"}
+          aria-label="Search workspaces or enter directory path"
+          placeholder={browseMode ? "~/Work/… (Tab to complete, Enter to add)" : "Search workspaces or type ~/path…"}
           onChange={(e) => {
             setQuery(e.target.value)
             setError(null)

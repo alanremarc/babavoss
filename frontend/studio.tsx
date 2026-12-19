@@ -1,39 +1,69 @@
-// Baba Studio main React studio: 44px icon rail, warm GPU-stacked cross-origin iframes, calm Home, and Salience GFM microscope
+// Baba Studio main React studio: rail-first Activity Bar, singleton skill pages, warm GPU-stacked cross-origin iframes, snapshots, and Salience GFM microscope
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
-import { CircleAlertIcon, EyeIcon, XIcon } from "lucide-react"
+import { CircleAlertIcon, XIcon } from "lucide-react"
 import { Alert, AlertAction, AlertTitle, Button, cn } from "babavoss/ui"
 import type {
+  ApiListSnapshotsResponse,
   ApiOpenPageResponse,
   ApiPagesResponse,
   ApiPageSummary,
   ApiPermissionsResponse,
   ApiProjectsResponse,
   ApiProjectSummary,
+  ApiResetPageResponse,
   ApiRestartResponse,
+  ApiRestoreSnapshotResponse,
+  ApiSaveSnapshotResponse,
   ApiServiceActionResponse,
   ApiSkillsResponse,
   ApiSkillSummary,
   ApiStatusResponse,
   ConfigLayer,
   LayeredSettingsSnapshot,
+  PageSnapshotMeta,
   PendingPermissionAlert,
   StudioSettings,
   StudioSettingsPatch,
 } from "../sdk/contracts/index.ts"
 import { AuditPage } from "./audit.tsx"
 import { StudioContext, type StudioBootstrap } from "./context.tsx"
-import { HomePage } from "./home.tsx"
-import { iconFor, ProjectMonogram } from "./icons.tsx"
+import { iconFor } from "./icons.tsx"
 import { PermissionsPage } from "./permissions.tsx"
-import { Rail, type RailEntry } from "./rail.tsx"
+import { Rail, type RailSkillEntry } from "./rail.tsx"
 import { SettingsPage } from "./settings.tsx"
 import { SkillsMicroscope } from "./skills/microscope.tsx"
+import { StudioHeader, StudioHeaderContext, type StudioSlice } from "./studio-header.tsx"
 
 const ORDER_KEY = "babastudio.railOrder.v1"
 const SELECTED_PROJECT_KEY = "babastudio.selectedProject.v1"
+const PROJECT_COOKIE = "baba_project"
+const WARM_PAGES_KEY = "babastudio.warmPages.v1"
 
-function loadSelectedProject(pathname: string): string | null {
+function writeProjectCookie(slug: string | null) {
+  try {
+    if (slug) {
+      document.cookie = `${PROJECT_COOKIE}=${encodeURIComponent(slug)}; Path=/; SameSite=Lax; Max-Age=31536000`
+    } else {
+      document.cookie = `${PROJECT_COOKIE}=; Path=/; SameSite=Lax; Max-Age=0`
+    }
+  } catch {
+    // Ignore cookie errors in non-DOM environments
+  }
+}
+
+function loadWarmPageIds(): string[] {
+  try {
+    const raw = sessionStorage.getItem(WARM_PAGES_KEY)
+    const parsed = raw ? (JSON.parse(raw) as unknown) : null
+
+    return Array.isArray(parsed) ? parsed.filter((id): id is string => typeof id === "string" && id.length > 0) : []
+  } catch {
+    return []
+  }
+}
+
+function loadSelectedProject(pathname: string, initialSlug?: string): string | null {
   const initial = routeKind(pathname)
 
   if ("projectSlug" in initial && initial.projectSlug) {
@@ -42,10 +72,14 @@ function loadSelectedProject(pathname: string): string | null {
   try {
     const saved = sessionStorage.getItem(SELECTED_PROJECT_KEY)
 
-    return saved && saved.trim() ? saved : null
+    if (saved && saved.trim()) {
+      return saved
+    }
   } catch {
-    return null
+    // Ignore storage errors
   }
+
+  return initialSlug && initialSlug.trim() ? initialSlug : null
 }
 
 function loadRailOrder(): string[] {
@@ -95,7 +129,7 @@ function routeKind(pathname: string): ParsedStudioRoute {
     if (parts[2] === "permissions" || parts[2] === "audit" || parts[2] === "settings") {
       return { kind: "root", place: parts[2], projectSlug }
     }
-    if (parts[2] === "skills" && parts[3]) {
+    if (parts[2] === "skills") {
       return { kind: "skills", projectSlug }
     }
 
@@ -104,7 +138,7 @@ function routeKind(pathname: string): ParsedStudioRoute {
   if (parts[0] === "pages" && parts[1]) {
     return { kind: "page", pageId: decodeURIComponent(parts[1]) }
   }
-  if (parts[0] === "skills" && parts[1]) {
+  if (parts[0] === "skills") {
     return { kind: "skills" }
   }
   if (pathname === "/permissions") {
@@ -122,26 +156,51 @@ function routeKind(pathname: string): ParsedStudioRoute {
 
 export function Studio({ bootstrap }: { readonly bootstrap: StudioBootstrap }) {
   const [route, setRoute] = useState<string>(() => location.pathname || "/")
-  const [selectedProjectSlug, setSelectedProjectSlug] = useState<string | null>(() => loadSelectedProject(location.pathname || "/"))
-  const [projects, setProjects] = useState<readonly ApiProjectSummary[]>([])
-  const [skills, setSkills] = useState<readonly ApiSkillSummary[]>([])
-  const [pages, setPages] = useState<readonly ApiPageSummary[]>([])
-  const [status, setStatus] = useState<ApiStatusResponse | null>(null)
-  const [pendingPermissions, setPendingPermissions] = useState<readonly PendingPermissionAlert[]>([])
+  const [selectedProjectSlug, setSelectedProjectSlug] = useState<string | null>(() =>
+    loadSelectedProject(location.pathname || "/", bootstrap.initial?.projectSlug),
+  )
+  const [projects, setProjects] = useState<readonly ApiProjectSummary[]>(() => bootstrap.initial?.projects ?? [])
+  const [skills, setSkills] = useState<readonly ApiSkillSummary[]>(() => bootstrap.initial?.skills ?? [])
+  const [pages, setPages] = useState<readonly ApiPageSummary[]>(() => bootstrap.initial?.pages ?? [])
+  const [pagesLoaded, setPagesLoaded] = useState<boolean>(() => Boolean(bootstrap.initial?.pages))
+  const [status, setStatus] = useState<ApiStatusResponse | null>(() => bootstrap.initial?.status ?? null)
+  const [pendingPermissions, setPendingPermissions] = useState<readonly PendingPermissionAlert[]>(
+    () => bootstrap.initial?.pendingPermissions ?? [],
+  )
   const [dismissedAlerts, setDismissedAlerts] = useState<ReadonlySet<string>>(() => new Set())
-  const [settings, setSettings] = useState<StudioSettings>(() => bootstrap.settings)
-  const [layeredSettings, setLayeredSettings] = useState<LayeredSettingsSnapshot | null>(null)
+  const [settings, setSettings] = useState<StudioSettings>(
+    () => bootstrap.initial?.layeredSettings?.effective ?? bootstrap.settings,
+  )
+  const [layeredSettings, setLayeredSettings] = useState<LayeredSettingsSnapshot | null>(
+    () => bootstrap.initial?.layeredSettings ?? null,
+  )
   const [prefersDark, setPrefersDark] = useState<boolean>(() =>
     typeof matchMedia === "function" ? matchMedia("(prefers-color-scheme: dark)").matches : true,
   )
   const [railOrder, setRailOrder] = useState<string[]>(loadRailOrder)
-  const [warmPageIds, setWarmPageIds] = useState<string[]>([])
+  const [warmPageIds, setWarmPageIds] = useState<string[]>(loadWarmPageIds)
+  const [snapshotsBySkill, setSnapshotsBySkill] = useState<Record<string, readonly PageSnapshotMeta[]>>({})
   const [loadingPages, setLoadingPages] = useState<ReadonlySet<string>>(() => new Set())
+  const [openingPages, setOpeningPages] = useState<ReadonlySet<string>>(() => new Set())
   const [unreadPages, setUnreadPages] = useState<ReadonlySet<string>>(() => new Set())
   const [lostConnection, setLostConnection] = useState(false)
   const [toasts, setToasts] = useState<Array<{ id: number; text: string }>>([])
+  const [headerNavEl, setHeaderNavEl] = useState<HTMLDivElement | null>(null)
+  const [headerToolsEl, setHeaderToolsEl] = useState<HTMLDivElement | null>(null)
+
+  const rewarmedPagesRef = useRef<Set<string>>(new Set())
+  const snapshotsCacheRef = useRef<Record<string, readonly PageSnapshotMeta[]>>({})
+  snapshotsCacheRef.current = snapshotsBySkill
 
   const pageGensRef = useRef<Map<string, number>>(new Map())
+  const pageGensSeededRef = useRef(false)
+  if (!pageGensSeededRef.current) {
+    pageGensSeededRef.current = true
+    for (const p of bootstrap.initial?.pages ?? []) {
+      pageGensRef.current.set(p.pageId, p.gen)
+    }
+  }
+  const skippedInitialRefreshRef = useRef(false)
   const routeRef = useRef(route)
   routeRef.current = route
   const previewTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
@@ -357,6 +416,7 @@ export function Studio({ bootstrap }: { readonly bootstrap: StudioBootstrap }) {
   const selectProject = useCallback(
     (slug: string | null) => {
       setSelectedProjectSlug(slug)
+      writeProjectCookie(slug)
       try {
         if (slug) {
           sessionStorage.setItem(SELECTED_PROJECT_KEY, slug)
@@ -367,8 +427,8 @@ export function Studio({ bootstrap }: { readonly bootstrap: StudioBootstrap }) {
         // Ignore storage errors
       }
       const cur = routeKind(routeRef.current)
-      // If zoomed into a skill detail or on a /w/<other>/... URL, normalize cleanly to the unified route
-      if (cur.kind === "skills") {
+      // Normalize non-root routes to the Workspaces page when switching workspace
+      if (cur.kind === "skills" || cur.kind === "page") {
         navigate("/")
       } else if (cur.kind === "root" && cur.projectSlug) {
         navigate(`/${cur.place}`)
@@ -397,10 +457,10 @@ export function Studio({ bootstrap }: { readonly bootstrap: StudioBootstrap }) {
       }
     }
     if (selectedProjectSlug) {
-      return projects.find((p) => p.slug === selectedProjectSlug) ?? null
+      return projects.find((p) => p.slug === selectedProjectSlug) ?? projects[0] ?? null
     }
 
-    return null
+    return projects[0] ?? null
   }, [parsedRoute, projects, pages, selectedProjectSlug])
 
   useEffect(() => {
@@ -434,6 +494,8 @@ export function Studio({ bootstrap }: { readonly bootstrap: StudioBootstrap }) {
     ("projectSlug" in parsedRoute ? parsedRoute.projectSlug : undefined) ??
     selectedProjectSlug ??
     undefined
+  const layeredSettingsRef = useRef<LayeredSettingsSnapshot | null>(null)
+  layeredSettingsRef.current = layeredSettings
 
   const refreshCore = useCallback(async () => {
     try {
@@ -470,6 +532,7 @@ export function Studio({ bootstrap }: { readonly bootstrap: StudioBootstrap }) {
       }
       if (Array.isArray(pagesRes?.pages)) {
         setPages(nextPages)
+        setPagesLoaded(true)
       }
       if (Array.isArray(permsRes?.pending)) {
         setPendingPermissions(permsRes.pending)
@@ -554,11 +617,25 @@ export function Studio({ bootstrap }: { readonly bootstrap: StudioBootstrap }) {
       const seq = settingsEditSeqRef.current + 1
       settingsEditSeqRef.current = seq
       localSettingsGuardUntilRef.current = Date.now() + 500
-      if (Object.keys(patch).length > 0) {
-        setSettings((cur) => ({ ...cur, ...patch }))
-      }
       const layer = opts.layer ?? "user"
-      const project = opts.projectSlug ?? (layer !== "user" ? activeProjectSlugRef.current : undefined)
+      if (Object.keys(patch).length > 0) {
+        const snap = layeredSettingsRef.current
+        const unshadowed: Record<string, unknown> = {}
+        for (const [k, v] of Object.entries(patch)) {
+          const projHas = snap?.layers.project && Object.prototype.hasOwnProperty.call(snap.layers.project, k)
+          const localHas = snap?.layers.local && Object.prototype.hasOwnProperty.call(snap.layers.local, k)
+          const shadowed =
+            (layer === "user" && (projHas || localHas)) ||
+            (layer === "project" && localHas)
+          if (!shadowed) {
+            unshadowed[k] = v
+          }
+        }
+        if (Object.keys(unshadowed).length > 0) {
+          setSettings((cur) => ({ ...cur, ...(unshadowed as StudioSettingsPatch) }))
+        }
+      }
+      const project = opts.projectSlug ?? activeProjectSlugRef.current
       const saved = await api<LayeredSettingsSnapshot>("/__api/settings?layered=1", {
         method: "PATCH",
         body: JSON.stringify({
@@ -578,13 +655,37 @@ export function Studio({ bootstrap }: { readonly bootstrap: StudioBootstrap }) {
   )
 
   const openSkillPage = useCallback(
-    async (skill: string, opts: { pageId?: string; headless?: boolean; projectSlug?: string } = {}) => {
+    async (skill: string, opts: { headless?: boolean; projectSlug?: string } = {}) => {
       const targetProject = opts.projectSlug ?? activeProjectSlugRef.current
+      if (!opts.headless) {
+        const ownerProj = targetProject ? projects.find((p) => p.slug === targetProject) : undefined
+        const existingLive = pages.find(
+          (p) =>
+            p.skill === skill &&
+            p.runtime !== "closed" &&
+            (!ownerProj || p.projectDir === ownerProj.path),
+        )
+        if (existingLive) {
+          setWarmPageIds((cur) => (cur.includes(existingLive.pageId) ? cur : [...cur, existingLive.pageId]))
+          setUnreadPages((cur) => {
+            if (!cur.has(existingLive.pageId)) {
+              return cur
+            }
+            const next = new Set(cur)
+            next.delete(existingLive.pageId)
+
+            return next
+          })
+          navigate(`/pages/${encodeURIComponent(existingLive.pageId)}`)
+
+          return
+        }
+      }
+
       const res = await api<ApiOpenPageResponse & { error?: { message: string } }>("/__api/open", {
         method: "POST",
         body: JSON.stringify({
           skill,
-          ...(opts.pageId ? { pageId: opts.pageId } : {}),
           ...(opts.headless ? { headless: true } : {}),
           ...(targetProject ? { project: targetProject } : {}),
         }),
@@ -598,11 +699,152 @@ export function Studio({ bootstrap }: { readonly bootstrap: StudioBootstrap }) {
       if (opts.headless) {
         notify(`Opened headless ${res.pageId} (${res.skill})`)
       } else {
+        setWarmPageIds((cur) => (cur.includes(res.pageId) ? cur : [...cur, res.pageId]))
         setLoadingPages((cur) => new Set(cur).add(res.pageId))
+        setOpeningPages((cur) => new Set(cur).add(res.pageId))
+        setUnreadPages((cur) => {
+          if (!cur.has(res.pageId)) {
+            return cur
+          }
+          const next = new Set(cur)
+          next.delete(res.pageId)
+
+          return next
+        })
+        window.setTimeout(() => {
+          setOpeningPages((cur) => {
+            if (!cur.has(res.pageId)) {
+              return cur
+            }
+            const next = new Set(cur)
+            next.delete(res.pageId)
+
+            return next
+          })
+        }, 4_000)
         navigate(`/pages/${encodeURIComponent(res.pageId)}`)
       }
     },
-    [api, navigate, notify, refreshCore],
+    [api, navigate, notify, pages, projects, refreshCore],
+  )
+
+  const snapshotCacheKey = useCallback(
+    (skill: string, projSlug?: string) => `${projSlug ?? activeProjectSlugRef.current ?? "home"}:${skill}`,
+    [],
+  )
+
+  const loadSnapshots = useCallback(
+    async (skill: string): Promise<readonly PageSnapshotMeta[]> => {
+      const projSlug = activeProjectSlugRef.current
+      const query = projSlug ? `?project=${encodeURIComponent(projSlug)}` : ""
+      try {
+        const res = await api<ApiListSnapshotsResponse & { error?: { message: string } }>(
+          `/__api/pages/${encodeURIComponent(skill)}/snapshots${query}`,
+        )
+        if (res && Array.isArray(res.snapshots)) {
+          const key = snapshotCacheKey(skill, projSlug)
+          setSnapshotsBySkill((cur) => ({ ...cur, [key]: res.snapshots }))
+
+          return res.snapshots
+        }
+      } catch {
+        // Ignore transient errors
+      }
+
+      return []
+    },
+    [api, snapshotCacheKey],
+  )
+
+  const saveSnapshot = useCallback(
+    async (skill: string, label?: string): Promise<PageSnapshotMeta | null> => {
+      const projSlug = activeProjectSlugRef.current
+      const res = await api<ApiSaveSnapshotResponse & { error?: { message: string } }>(
+        `/__api/pages/${encodeURIComponent(skill)}/snapshots`,
+        {
+          method: "POST",
+          body: JSON.stringify({
+            ...(label ? { label } : {}),
+            ...(projSlug ? { project: projSlug } : {}),
+          }),
+        },
+      )
+      if (res?.error) {
+        notify(res.error.message)
+
+        return null
+      }
+      notify(res.snapshot.label ? `Saved snapshot "${res.snapshot.label}"` : `Saved snapshot for ${skill}`)
+      await Promise.all([loadSnapshots(skill), refreshCore()])
+
+      return res.snapshot
+    },
+    [api, loadSnapshots, notify, refreshCore],
+  )
+
+  const restoreSnapshot = useCallback(
+    async (skill: string, snapshotId: string) => {
+      const projSlug = activeProjectSlugRef.current
+      const res = await api<ApiRestoreSnapshotResponse & { error?: { message: string } }>(
+        `/__api/pages/${encodeURIComponent(skill)}/snapshots/${encodeURIComponent(snapshotId)}/restore`,
+        {
+          method: "POST",
+          body: JSON.stringify({ ...(projSlug ? { project: projSlug } : {}) }),
+        },
+      )
+      if (res?.error) {
+        notify(res.error.message)
+
+        return
+      }
+      notify(`Restored ${skill} (gen ${res.gen})`)
+      await Promise.all([loadSnapshots(skill), refreshCore()])
+      const parsed = routeKind(routeRef.current)
+      if (parsed.kind !== "page" || parsed.pageId !== res.pageId) {
+        await openSkillPage(skill, projSlug ? { projectSlug: projSlug } : undefined)
+      } else {
+        setLoadingPages((cur) => new Set(cur).add(res.pageId))
+      }
+    },
+    [api, loadSnapshots, notify, openSkillPage, refreshCore],
+  )
+
+  const deleteSnapshot = useCallback(
+    async (skill: string, snapshotId: string) => {
+      const projSlug = activeProjectSlugRef.current
+      const query = projSlug ? `?project=${encodeURIComponent(projSlug)}` : ""
+      await api(
+        `/__api/pages/${encodeURIComponent(skill)}/snapshots/${encodeURIComponent(snapshotId)}${query}`,
+        { method: "DELETE" },
+      )
+      await Promise.all([loadSnapshots(skill), refreshCore()])
+    },
+    [api, loadSnapshots, refreshCore],
+  )
+
+  const resetPage = useCallback(
+    async (skill: string) => {
+      const projSlug = activeProjectSlugRef.current
+      const res = await api<ApiResetPageResponse & { error?: { message: string } }>(
+        `/__api/pages/${encodeURIComponent(skill)}/reset`,
+        {
+          method: "POST",
+          body: JSON.stringify({ ...(projSlug ? { project: projSlug } : {}) }),
+        },
+      )
+      if (res?.error) {
+        notify(res.error.message)
+
+        return
+      }
+      notify(res.autoSnapshot ? `Reset ${skill} (snapshot saved)` : `Reset ${skill}`)
+      await Promise.all([loadSnapshots(skill), refreshCore()])
+      const parsed = routeKind(routeRef.current)
+      if (parsed.kind === "page" && parsed.pageId === res.pageId) {
+        setLoadingPages((cur) => new Set(cur).add(res.pageId))
+      }
+    },
+    [api, loadSnapshots, notify, refreshCore],
   )
 
   const closePage = useCallback(
@@ -618,13 +860,20 @@ export function Studio({ bootstrap }: { readonly bootstrap: StudioBootstrap }) {
 
         return next
       })
+      const ownerPath = pages.find((p) => p.pageId === pageId)?.projectDir
       await refreshCore()
       const parsed = routeKind(routeRef.current)
       if (parsed.kind === "page" && parsed.pageId === pageId) {
-        navigate("/")
+        const fallback = pages.find(
+          (p) =>
+            p.pageId !== pageId &&
+            p.runtime !== "closed" &&
+            (!ownerPath || p.projectDir === ownerPath),
+        )
+        navigate(fallback ? `/pages/${encodeURIComponent(fallback.pageId)}` : "/")
       }
     },
-    [api, navigate, refreshCore],
+    [api, navigate, pages, refreshCore],
   )
 
   const deletePage = useCallback(
@@ -715,7 +964,6 @@ export function Studio({ bootstrap }: { readonly bootstrap: StudioBootstrap }) {
 
   // SSE stream from Baba Studio daemon
   useEffect(() => {
-    void refreshCore()
     const es = new EventSource(`/__api/events?token=${encodeURIComponent(bootstrap.token)}`)
     let lostTimer: ReturnType<typeof setTimeout> | undefined
     let wasUp = false
@@ -748,6 +996,7 @@ export function Studio({ bootstrap }: { readonly bootstrap: StudioBootstrap }) {
         if (msg.type === "settings_changed" && msg.payload) {
           if (Date.now() >= localSettingsGuardUntilRef.current) {
             setSettings(msg.payload as StudioSettings)
+            void refreshCore()
           }
         } else if (msg.type === "permission_denied" && msg.payload) {
           const alert = msg.payload as PendingPermissionAlert
@@ -758,6 +1007,15 @@ export function Studio({ bootstrap }: { readonly bootstrap: StudioBootstrap }) {
             return next
           })
           void refreshCore()
+        } else if (msg.type === "snapshots_changed" && msg.payload) {
+          const info = msg.payload as { skill?: string }
+          void refreshCore()
+          if (info.skill) {
+            const key = snapshotCacheKey(info.skill)
+            if (Object.prototype.hasOwnProperty.call(snapshotsCacheRef.current, key)) {
+              void loadSnapshots(info.skill)
+            }
+          }
         } else if (msg.type === "page_reloaded" && msg.payload) {
           const info = msg.payload as { pageId: string; skill: string }
           setLoadingPages((cur) => {
@@ -782,7 +1040,7 @@ export function Studio({ bootstrap }: { readonly bootstrap: StudioBootstrap }) {
       }
       es.close()
     }
-  }, [bootstrap.token, notify, recoverFromHostRestart, refreshCore])
+  }, [bootstrap.token, loadSnapshots, notify, recoverFromHostRestart, refreshCore, snapshotCacheKey])
 
   // Ensure initial /pages/<id> route mounts warm frame & refresh skills when switching project
   useEffect(() => {
@@ -793,8 +1051,22 @@ export function Studio({ bootstrap }: { readonly bootstrap: StudioBootstrap }) {
   }, [route])
 
   useEffect(() => {
+    if (activeProject?.slug) {
+      writeProjectCookie(activeProject.slug)
+    }
+  }, [activeProject?.slug])
+
+  useEffect(() => {
+    if (!skippedInitialRefreshRef.current) {
+      skippedInitialRefreshRef.current = true
+      const hydrated = bootstrap.initial?.projects !== undefined
+      const initialSlug = bootstrap.initial?.projectSlug ?? undefined
+      if (hydrated && initialSlug === activeProject?.slug) {
+        return
+      }
+    }
     void refreshCore()
-  }, [activeProject?.slug, refreshCore])
+  }, [activeProject?.slug, bootstrap.initial, refreshCore])
 
   useEffect(() => {
     const scopeName = activeProject?.name ?? "babavoss"
@@ -811,99 +1083,173 @@ export function Studio({ bootstrap }: { readonly bootstrap: StudioBootstrap }) {
     }
   }, [parsedRoute, pages, activeProject])
 
-  // Build Rail items: single pinned scope icon (ProjectMonogram when a project is active, Eye when User-level) + active scope's live & unopened pages
-  const railItems = useMemo<RailEntry[]>(() => {
-    const activePages = pages.filter((p) => p.runtime !== "closed")
+  // Build Rail items: all workspace UI skills + any running non-UI skill page, singleton per (workspace, skill)
+  const railItems = useMemo<RailSkillEntry[]>(() => {
     const scopedPages = activeProject
-      ? activePages.filter((p) => p.projectDir === activeProject.path)
-      : activePages.filter(
+      ? pages.filter((p) => p.projectDir === activeProject.path)
+      : pages.filter(
           (p) => !projects.some((proj) => proj.path === p.projectDir) || skills.some((s) => s.name === p.skill),
         )
-    const openSkills = new Set(scopedPages.map((p) => p.skill))
     const skillMap = new Map(skills.map((s) => [s.name, s]))
 
-    const dynamicItems: RailEntry[] = []
-
+    const pageBySkill = new Map<string, ApiPageSummary>()
     for (const p of scopedPages) {
-      const sk = skillMap.get(p.skill)
-      const owner = projects.find((proj) => proj.path === p.projectDir)
-      const isHeadless = p.runtime === "headless"
-      const pagePath = `/pages/${encodeURIComponent(p.pageId)}`
+      const existing = pageBySkill.get(p.skill)
+      if (!existing) {
+        pageBySkill.set(p.skill, p)
+      } else if (existing.runtime === "closed" && p.runtime !== "closed") {
+        pageBySkill.set(p.skill, p)
+      } else if (existing.runtime === p.runtime && p.updatedAt > existing.updatedAt) {
+        pageBySkill.set(p.skill, p)
+      }
+    }
 
-      dynamicItems.push({
-        id: `page:${p.pageId}`,
-        label: p.skill,
-        tooltip: `${p.skill} · ${p.pageId}${isHeadless ? " · headless" : ""} · gen ${p.gen}`,
+    const railSkillNames = new Set<string>()
+    for (const sk of skills) {
+      if (sk.hasUi) {
+        railSkillNames.add(sk.name)
+      }
+    }
+    for (const [skillName, p] of pageBySkill) {
+      if (p.runtime !== "closed") {
+        railSkillNames.add(skillName)
+      }
+    }
+
+    const entries: RailSkillEntry[] = []
+    for (const skillName of railSkillNames) {
+      const sk = skillMap.get(skillName)
+      const p = pageBySkill.get(skillName)
+      const key = snapshotCacheKey(skillName, activeProject?.slug)
+      const isLive = Boolean(p && p.runtime !== "closed")
+
+      entries.push({
+        id: `skill:${skillName}`,
+        skill: skillName,
+        title: p?.title?.trim() || skillName,
+        description: sk?.description ?? "",
         icon: iconFor(sk?.icon),
-        mark: isHeadless ? "headless" : unreadPages.has(p.pageId) ? "unread" : undefined,
-        copyText: p.pageId,
-        copyLabel: `Copy pageId (${p.pageId})`,
-        popoutUrl: p.url,
-        onSelect: () => navigate(pagePath),
-        onReload: () => void reloadPage(p.pageId),
-        onNewSame: () => void openSkillPage(p.skill, owner ? { projectSlug: owner.slug } : undefined),
-        onClose: () => void closePage(p.pageId),
+        runtime: p?.runtime ?? "closed",
+        hasSave: Boolean(p?.hasSave),
+        gen: p?.gen ?? 0,
+        updatedAt: p?.updatedAt,
+        snapshotCount: p?.snapshotCount ?? 0,
+        snapshots: snapshotsBySkill[key],
+        unread: Boolean(p && unreadPages.has(p.pageId)),
+        popoutUrl: isLive ? p?.url : undefined,
+        onOpenUI: () => void openSkillPage(skillName, activeProject ? { projectSlug: activeProject.slug } : undefined),
+        onOpenPromptware: () => navigate(`/skills/${encodeURIComponent(skillName)}`),
+        onLoadSnapshots: () => void loadSnapshots(skillName),
+        onSaveSnapshot: (label) => void saveSnapshot(skillName, label),
+        onRestoreSnapshot: (snapshotId) => void restoreSnapshot(skillName, snapshotId),
+        onDeleteSnapshot: (snapshotId) => void deleteSnapshot(skillName, snapshotId),
+        onReset: () => void resetPage(skillName),
+        onReload: isLive && p ? () => void reloadPage(p.pageId) : undefined,
+        onSleep: isLive && p ? () => void closePage(p.pageId) : undefined,
       })
     }
 
-    for (const s of skills) {
-      if (!openSkills.has(s.name)) {
-        dynamicItems.push({
-          id: `skill:${s.name}`,
-          label: s.name,
-          tooltip: `${s.name} · Not open`,
-          icon: iconFor(s.icon),
-          unopened: true,
-          onSelect: () => void openSkillPage(s.name, activeProject ? { projectSlug: activeProject.slug } : undefined),
-          onOpenHeadless: () =>
-            void openSkillPage(s.name, activeProject ? { headless: true, projectSlug: activeProject.slug } : { headless: true }),
-        })
-      }
-    }
-
     const orderIdx = new Map(railOrder.map((id, i) => [id, i]))
-    dynamicItems.sort((a, b) => {
+    entries.sort((a, b) => {
       const ai = orderIdx.has(a.id) ? orderIdx.get(a.id)! : 10_000
       const bi = orderIdx.has(b.id) ? orderIdx.get(b.id)! : 10_000
-
       if (ai !== bi) {
         return ai - bi
       }
-      if (Boolean(a.unopened) !== Boolean(b.unopened)) {
-        return a.unopened ? 1 : -1
-      }
 
-      return a.label.localeCompare(b.label)
+      return a.skill.localeCompare(b.skill)
     })
 
-    const rootItem: RailEntry = {
-      id: "root",
-      label: activeProject ? activeProject.name : "babavoss",
-      tooltip: activeProject ? `${activeProject.name} · babavoss` : "User-level · babavoss",
-      icon: activeProject ? <ProjectMonogram name={activeProject.name} /> : <EyeIcon aria-hidden />,
-      pinned: true,
-      mark: pendingPermissions.length > 0 ? "alert" : undefined,
-      onSelect: () => navigate("/"),
-      rootNav: navigate,
-    }
-
-    return [rootItem, ...dynamicItems]
+    return entries
   }, [
     activeProject,
     projects,
     pages,
     skills,
+    snapshotsBySkill,
+    snapshotCacheKey,
     unreadPages,
     railOrder,
-    pendingPermissions.length,
-    navigate,
-    reloadPage,
     openSkillPage,
+    navigate,
+    loadSnapshots,
+    saveSnapshot,
+    restoreSnapshot,
+    deleteSnapshot,
+    resetPage,
+    reloadPage,
     closePage,
   ])
 
-  const activeRailId =
-    parsedRoute.kind === "page" ? `page:${parsedRoute.pageId}` : "root"
+  useEffect(() => {
+    try {
+      sessionStorage.setItem(WARM_PAGES_KEY, JSON.stringify(warmPageIds))
+    } catch {
+      // Ignore storage errors
+    }
+  }, [warmPageIds])
+
+  useEffect(() => {
+    if (!pagesLoaded) {
+      return
+    }
+    const openIds = new Set(pages.filter((p) => p.runtime !== "closed").map((p) => p.pageId))
+    // Clear opening guard once the daemon reports the page as live
+    setOpeningPages((cur) => {
+      let changed = false
+      const next = new Set(cur)
+      for (const id of cur) {
+        if (openIds.has(id)) {
+          next.delete(id)
+          changed = true
+        }
+      }
+
+      return changed ? next : cur
+    })
+    setWarmPageIds((cur) => {
+      const next = cur.filter((id) => openIds.has(id) || openingPages.has(id))
+
+      return next.length === cur.length ? cur : next
+    })
+  }, [pagesLoaded, pages, openingPages])
+
+  const hasActivePagePanel =
+    parsedRoute.kind === "page" &&
+    warmPageIds.includes(parsedRoute.pageId) &&
+    pages.some((p) => p.pageId === parsedRoute.pageId && (p.runtime !== "closed" || openingPages.has(p.pageId)))
+
+  useEffect(() => {
+    if (!pagesLoaded || parsedRoute.kind !== "page" || openingPages.has(parsedRoute.pageId)) {
+      return
+    }
+    const matched = pages.find((p) => p.pageId === parsedRoute.pageId)
+    if (matched) {
+      if (matched.runtime === "closed" && !rewarmedPagesRef.current.has(matched.pageId)) {
+        rewarmedPagesRef.current.add(matched.pageId)
+        void openSkillPage(matched.skill, activeProject ? { projectSlug: activeProject.slug } : undefined)
+      }
+
+      return
+    }
+    navigate("/")
+  }, [pagesLoaded, parsedRoute, pages, openingPages, activeProject, openSkillPage, navigate])
+
+  const showSkillsPage =
+    parsedRoute.kind === "home" ||
+    parsedRoute.kind === "skills" ||
+    (parsedRoute.kind === "page" && !hasActivePagePanel)
+  const activePage =
+    hasActivePagePanel && parsedRoute.kind === "page"
+      ? pages.find((p) => p.pageId === parsedRoute.pageId) ?? null
+      : null
+  const activeSkillId = activePage ? `skill:${activePage.skill}` : ""
+  const activeSlice: StudioSlice =
+    parsedRoute.kind === "root"
+      ? parsedRoute.place === "audit"
+        ? "audit"
+        : "settings"
+      : "skills"
 
   const showLoadingLine = parsedRoute.kind === "page" && loadingPages.has(parsedRoute.pageId)
   const visibleAlerts = pendingPermissions.filter((a) => !dismissedAlerts.has(`${a.skill}:${a.capability}`))
@@ -918,6 +1264,7 @@ export function Studio({ bootstrap }: { readonly bootstrap: StudioBootstrap }) {
       selectProject,
       skills,
       pages,
+      snapshotsBySkill,
       status,
       pendingPermissions,
       settings,
@@ -929,6 +1276,11 @@ export function Studio({ bootstrap }: { readonly bootstrap: StudioBootstrap }) {
       addProject,
       removeProject,
       openSkillPage,
+      loadSnapshots,
+      saveSnapshot,
+      restoreSnapshot,
+      deleteSnapshot,
+      resetPage,
       closePage,
       deletePage,
       reloadPage,
@@ -950,6 +1302,7 @@ export function Studio({ bootstrap }: { readonly bootstrap: StudioBootstrap }) {
       selectProject,
       skills,
       pages,
+      snapshotsBySkill,
       status,
       pendingPermissions,
       settings,
@@ -961,6 +1314,11 @@ export function Studio({ bootstrap }: { readonly bootstrap: StudioBootstrap }) {
       addProject,
       removeProject,
       openSkillPage,
+      loadSnapshots,
+      saveSnapshot,
+      restoreSnapshot,
+      deleteSnapshot,
+      resetPage,
       closePage,
       deletePage,
       reloadPage,
@@ -980,9 +1338,11 @@ export function Studio({ bootstrap }: { readonly bootstrap: StudioBootstrap }) {
       <div className={cn("flex h-dvh min-h-64 overflow-hidden bg-background text-body text-foreground", settings.side === "right" && "flex-row-reverse")}>
         <Rail
           items={railItems}
-          activeId={activeRailId}
+          activeSkillId={activeSkillId}
+          studioActive={!hasActivePagePanel}
           side={settings.side}
           reducedMotion={settings.motion === "reduced"}
+          onNavigate={navigate}
           onReorder={(ids) => {
             setRailOrder(ids)
             try {
@@ -1045,43 +1405,41 @@ export function Studio({ bootstrap }: { readonly bootstrap: StudioBootstrap }) {
             </div>
           )}
 
-          {/* Home panel */}
-          <section
-            aria-hidden={parsedRoute.kind !== "home" || undefined}
-            inert={parsedRoute.kind !== "home" || undefined}
-            className={cn(
-              "absolute inset-0 flex min-h-0 flex-col bg-background",
-              parsedRoute.kind === "home" ? "visible z-10" : "pointer-events-none invisible z-0",
-            )}
-          >
-            <HomePage />
-          </section>
+          <StudioHeaderContext.Provider value={{ navEl: headerNavEl, toolsEl: headerToolsEl }}>
+            <StudioHeader
+              activeSlice={activeSlice}
+              onNavEl={setHeaderNavEl}
+              onToolsEl={setHeaderToolsEl}
+            />
 
-          {/* Scoped studio places (/permissions, /audit, /settings) & Salience GFM skill detail (/skills/<slug>/...) */}
-          <section
-            aria-hidden={(parsedRoute.kind !== "root" && parsedRoute.kind !== "skills") || undefined}
-            inert={(parsedRoute.kind !== "root" && parsedRoute.kind !== "skills") || undefined}
-            className={cn(
-              "absolute inset-0 flex min-h-0 flex-col bg-background",
-              parsedRoute.kind === "root" || parsedRoute.kind === "skills"
-                ? "visible z-10"
-                : "pointer-events-none invisible z-0",
-            )}
-          >
-            {parsedRoute.kind === "skills" ? (
-              <SkillsMicroscope />
-            ) : parsedRoute.kind === "root" ? (
-              parsedRoute.place === "permissions" ? (
-                <PermissionsPage />
-              ) : parsedRoute.place === "audit" ? (
-                <AuditPage />
-              ) : (
-                <SettingsPage />
-              )
-            ) : null}
-          </section>
+            <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
+              {/* Persistent Studio view slices: Skills (default at `/`), Audit, Settings, Permissions */}
+              <section
+                aria-hidden={(!showSkillsPage && parsedRoute.kind !== "root") || undefined}
+                inert={(!showSkillsPage && parsedRoute.kind !== "root") || undefined}
+                className={cn(
+                  "absolute inset-0 flex min-h-0 flex-col bg-background",
+                  showSkillsPage || parsedRoute.kind === "root"
+                    ? "visible z-10"
+                    : "pointer-events-none invisible z-0",
+                )}
+              >
+                {parsedRoute.kind === "root" ? (
+                  parsedRoute.place === "permissions" ? (
+                    <PermissionsPage />
+                  ) : parsedRoute.place === "audit" ? (
+                    <AuditPage />
+                  ) : (
+                    <SettingsPage />
+                  )
+                ) : (
+                  <SkillsMicroscope />
+                )}
+              </section>
+            </div>
+          </StudioHeaderContext.Provider>
 
-          {/* Warm GPU-stacked cross-origin iframe panels for open pages */}
+          {/* Warm GPU-stacked cross-origin iframe panels for open pages (full-bleed above Studio header) */}
           {warmPageIds.map((pid) => {
             const page = pages.find((p) => p.pageId === pid)
             const visible = parsedRoute.kind === "page" && parsedRoute.pageId === pid
@@ -1098,13 +1456,14 @@ export function Studio({ bootstrap }: { readonly bootstrap: StudioBootstrap }) {
                 inert={!visible || undefined}
                 className={cn(
                   "absolute inset-0 flex min-h-0 flex-col bg-background",
-                  visible ? "visible z-10" : "pointer-events-none invisible z-0",
+                  visible ? "visible z-20" : "pointer-events-none invisible z-0",
                 )}
               >
                 <iframe
                   title={`${page.skill} (${page.pageId})`}
                   data-page-frame={pid}
                   src={page.url}
+                  style={{ colorScheme: resolvedDark ? "dark" : "light" }}
                   onLoad={() =>
                     setLoadingPages((cur) => {
                       if (!cur.has(pid)) {

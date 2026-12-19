@@ -1,37 +1,60 @@
-// Main-parity 44px vertical icon rail with Radix Tooltip, ContextMenu, drag-to-reorder, middle-click close, and status marks
+// Rail-first 44px Activity Bar: Workspace switcher, reorderable UI skills with gliding Sneak Peek + snapshot ContextMenu, bottom tools, and Host status dot
 
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react"
-import { CopyIcon, ExternalLinkIcon, LogOutIcon, PlusIcon, RefreshCwIcon, TerminalIcon, XIcon } from "lucide-react"
 import {
+  BookOpenIcon,
+  BookmarkPlusIcon,
+  ExternalLinkIcon,
+  LogOutIcon,
+  PlayIcon,
+  RefreshCwIcon,
+  RotateCcwIcon,
+} from "lucide-react"
+import {
+  Button,
   cn,
   ContextMenu,
   ContextMenuContent,
   ContextMenuItem,
   ContextMenuSeparator,
+  ContextMenuSub,
+  ContextMenuSubContent,
+  ContextMenuSubTrigger,
   ContextMenuTrigger,
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  Input,
 } from "babavoss/ui"
+import type { PageRuntimeKind, PageSnapshotMeta } from "../sdk/contracts/index.ts"
+import { SkillSneakPeek, type PeekSkillData } from "./skill-peek.tsx"
+import { WorkspaceRailHomeButton } from "./workspace-switcher.tsx"
 
-export interface RailEntry {
+export interface RailSkillEntry {
   readonly id: string
-  readonly label: string
-  readonly tooltip: string
+  readonly skill: string
+  readonly title: string
+  readonly description: string
   readonly icon: ReactNode
-  readonly pinned?: boolean
-  readonly unopened?: boolean
-  readonly mark?: "alert" | "headless" | "unread"
-  readonly copyText?: string
-  readonly copyLabel?: string
+  readonly runtime: PageRuntimeKind
+  readonly hasSave: boolean
+  readonly gen: number
+  readonly updatedAt?: string
+  readonly snapshotCount: number
+  readonly snapshots?: readonly PageSnapshotMeta[]
+  readonly unread?: boolean
   readonly popoutUrl?: string
-  readonly onSelect: () => void
+  readonly onOpenUI: () => void
+  readonly onOpenPromptware: () => void
+  readonly onLoadSnapshots: () => void
+  readonly onSaveSnapshot: (label?: string) => void
+  readonly onRestoreSnapshot: (snapshotId: string) => void
+  readonly onDeleteSnapshot: (snapshotId: string) => void
+  readonly onReset: () => void
   readonly onReload?: () => void
-  readonly onNewSame?: () => void
-  readonly onOpenHeadless?: () => void
-  readonly onClose?: () => void
-  readonly closeLabel?: string
-  readonly rootNav?: (to: string) => void
+  readonly onSleep?: () => void
 }
 
 function moved(order: readonly string[], id: string, to: number): string[] {
@@ -44,37 +67,119 @@ function moved(order: readonly string[], id: string, to: number): string[] {
   return rest
 }
 
+function formatSnapAge(iso: string): string {
+  const ts = Date.parse(iso)
+  if (Number.isNaN(ts)) {
+    return ""
+  }
+  const sec = Math.max(0, Math.floor((Date.now() - ts) / 1000))
+  if (sec < 45) {
+    return "now"
+  }
+  const mins = Math.floor(sec / 60)
+  if (mins < 60) {
+    return `${mins}m`
+  }
+  const hours = Math.floor(mins / 60)
+  if (hours < 24) {
+    return `${hours}h`
+  }
+  const days = Math.floor(hours / 24)
+  return `${days}d`
+}
+
 export function Rail({
   items,
-  activeId,
+  activeSkillId,
+  studioActive,
   side,
   reducedMotion,
   onReorder,
+  onNavigate,
 }: {
-  readonly items: readonly RailEntry[]
-  readonly activeId: string
+  readonly items: readonly RailSkillEntry[]
+  readonly activeSkillId: string
+  readonly studioActive: boolean
   readonly side: "left" | "right"
   readonly reducedMotion: boolean
   readonly onReorder: (ids: string[]) => void
+  readonly onNavigate: (to: string) => void
 }) {
   const listRef = useRef<HTMLDivElement>(null)
   const [drag, setDrag] = useState<{ id: string; shifts: Record<string, number> } | null>(null)
   const gestureRef = useRef<{ abort: () => void; swallow: boolean }>({ abort: () => {}, swallow: false })
-  const tipSide = side === "right" ? "left" : "right"
+  const [peekSkill, setPeekSkill] = useState<string | null>(null)
+  const [peekY, setPeekY] = useState(0)
+  const [peekVisible, setPeekVisible] = useState(false)
+  const closePeekTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  const [saveDialogSkill, setSaveDialogSkill] = useState<string | null>(null)
+  const [saveLabel, setSaveLabel] = useState("")
+
   const itemIdsKey = items.map((i) => i.id).join("\n")
 
   useEffect(() => () => gestureRef.current.abort(), [itemIdsKey])
+  useEffect(() => () => {
+    if (closePeekTimerRef.current) {
+      clearTimeout(closePeekTimerRef.current)
+    }
+  }, [])
+
+  const cancelPeekClose = () => {
+    if (closePeekTimerRef.current) {
+      clearTimeout(closePeekTimerRef.current)
+      closePeekTimerRef.current = undefined
+    }
+  }
+
+  const hidePeekImmediate = () => {
+    cancelPeekClose()
+    setPeekVisible(false)
+  }
+
+  const schedulePeekClose = () => {
+    cancelPeekClose()
+    closePeekTimerRef.current = setTimeout(() => {
+      setPeekVisible(false)
+    }, 120)
+  }
+
+  const showPeekFor = (item: RailSkillEntry, target: HTMLElement) => {
+    if (drag) {
+      return
+    }
+    cancelPeekClose()
+    const rect = target.getBoundingClientRect()
+    setPeekSkill(item.skill)
+    setPeekY(rect.top)
+    setPeekVisible(true)
+  }
+
+  const activePeekItem = peekSkill ? items.find((i) => i.skill === peekSkill) ?? null : null
+  const peekData: PeekSkillData | null = activePeekItem
+    ? {
+        skill: activePeekItem.skill,
+        title: activePeekItem.title,
+        description: activePeekItem.description,
+        icon: activePeekItem.icon,
+        runtime: activePeekItem.runtime,
+        hasSave: activePeekItem.hasSave,
+        gen: activePeekItem.gen,
+        updatedAt: activePeekItem.updatedAt,
+        snapshotCount: activePeekItem.snapshotCount,
+        snapshots: activePeekItem.snapshots,
+      }
+    : null
 
   const onPointerDown = (event: ReactPointerEvent) => {
     const element = listRef.current
     const pillEl = (event.target as HTMLElement).closest<HTMLElement>("[data-rail-pill]")
     const id = pillEl?.dataset.railPill
 
-    if (!element || !id || pillEl?.dataset.railPinned === "true" || event.button !== 0 || !event.isPrimary || event.pointerType === "touch") {
+    if (!element || !id || event.button !== 0 || !event.isPrimary || event.pointerType === "touch") {
       return
     }
 
-    const draggable = [...element.querySelectorAll<HTMLElement>("[data-rail-pill]:not([data-rail-pinned])")]
+    const draggable = [...element.querySelectorAll<HTMLElement>("[data-rail-pill]")]
     const ids = draggable.map((el) => el.dataset.railPill!)
     const from = ids.indexOf(id)
 
@@ -101,6 +206,7 @@ export function Rail({
           return
         }
         live = true
+        hidePeekImmediate()
         try {
           element.setPointerCapture(e.pointerId)
         } catch {
@@ -176,7 +282,7 @@ export function Rail({
       return
     }
     const buttons = [...(listRef.current?.querySelectorAll<HTMLButtonElement>('[role="tab"]') ?? [])]
-    const current = (event.target as HTMLElement).closest<HTMLElement>("[data-rail-id]")?.dataset.railId ?? activeId
+    const current = (event.target as HTMLElement).closest<HTMLElement>("[data-rail-id]")?.dataset.railId ?? activeSkillId
     const idx = items.findIndex((i) => i.id === current)
     const nextIdx = step === "first" ? 0 : step === "last" ? items.length - 1 : (((idx < 0 ? 0 : idx + step) % items.length) + items.length) % items.length
     const next = items[nextIdx]
@@ -185,186 +291,295 @@ export function Rail({
       return
     }
     event.preventDefault()
-    if (!next.unopened && next.id !== activeId) {
-      next.onSelect()
+    if (next.id !== activeSkillId) {
+      next.onOpenUI()
     }
     buttons[nextIdx]?.focus()
   }
 
+  const openSaveDialog = (skill: string) => {
+    hidePeekImmediate()
+    setSaveLabel("")
+    setSaveDialogSkill(skill)
+  }
+
+  const submitSaveDialog = () => {
+    if (!saveDialogSkill) {
+      return
+    }
+    const item = items.find((i) => i.skill === saveDialogSkill)
+    const trimmed = saveLabel.trim()
+    item?.onSaveSnapshot(trimmed || undefined)
+    setSaveDialogSkill(null)
+    setSaveLabel("")
+  }
+
   return (
-    <nav
-      aria-label="Tabs"
-      data-rail={side}
-      className={cn(
-        "relative z-20 flex w-11 shrink-0 flex-col items-center bg-sidebar",
-        side === "right" ? "border-l border-border" : "border-r border-border",
-      )}
-    >
-      <div
-        ref={listRef}
-        role="tablist"
-        aria-label="Babas"
-        aria-orientation="vertical"
-        onKeyDown={onKeyDown}
-        onPointerDown={onPointerDown}
-        onClickCapture={(e) => {
-          if (!gestureRef.current.swallow) {
-            return
-          }
-          e.stopPropagation()
-          e.preventDefault()
-        }}
+    <>
+      <nav
+        aria-label="Tabs"
+        data-rail={side}
         className={cn(
-          drag && "cursor-grabbing select-none",
-          "no-scrollbar flex min-h-0 w-full flex-1 flex-col items-center gap-1 overflow-y-auto overscroll-y-contain py-2",
+          "relative z-20 flex w-11 shrink-0 flex-col items-center bg-sidebar",
+          side === "right" ? "border-l border-border" : "border-r border-border",
         )}
       >
-        {items.map((item, idx) => {
-          const active = item.id === activeId
-          const lifted = drag?.id === item.id
-          const shift = drag?.shifts[item.id] ?? 0
-          const hasMenu = Boolean(item.copyText || item.onReload || item.onClose || item.onOpenHeadless || item.rootNav)
+        {/* Top: Workspace avatar Home button */}
+        <div className="flex h-bar w-full shrink-0 items-center justify-center">
+          <WorkspaceRailHomeButton active={studioActive} side={side} onSelect={() => onNavigate("/")} />
+        </div>
 
-          const pill = (
-            <div
-              data-rail-pill={item.id}
-              data-rail-pinned={item.pinned ? "true" : undefined}
-              className={cn("relative grid shrink-0 place-items-center", lifted && "z-30 rounded-full bg-sidebar shadow-md ring-1 ring-foreground/10")}
-              style={
-                drag
-                  ? {
-                      transform: `translateY(${shift}px)`,
-                      ...(!lifted && !reducedMotion ? { transition: "transform 150ms ease" } : {}),
+        {/* Middle: Workspace UI skills (singleton per workspace + skill) */}
+        <div
+          ref={listRef}
+          role="tablist"
+          aria-label="Skills"
+          aria-orientation="vertical"
+          onKeyDown={onKeyDown}
+          onPointerDown={onPointerDown}
+          onScroll={hidePeekImmediate}
+          onClickCapture={(e) => {
+            if (!gestureRef.current.swallow) {
+              return
+            }
+            e.stopPropagation()
+            e.preventDefault()
+          }}
+          className={cn(
+            drag && "cursor-grabbing select-none",
+            "no-scrollbar flex min-h-0 w-full flex-1 flex-col items-center gap-1 overflow-y-auto overscroll-y-contain pt-1 pb-2",
+          )}
+        >
+          {items.map((item) => {
+            const active = item.id === activeSkillId
+            const lifted = drag?.id === item.id
+            const shift = drag?.shifts[item.id] ?? 0
+            const isLive = item.runtime !== "closed"
+            const canMutateState = isLive || item.hasSave
+            const snapshots = item.snapshots ?? []
+
+            const pill = (
+              <div
+                data-rail-pill={item.id}
+                className={cn(
+                  "relative grid shrink-0 place-items-center",
+                  lifted && "z-30 rounded-full bg-sidebar shadow-md ring-1 ring-foreground/10",
+                )}
+                style={
+                  drag
+                    ? {
+                        transform: `translateY(${shift}px)`,
+                        ...(!lifted && !reducedMotion ? { transition: "transform 150ms ease" } : {}),
+                      }
+                    : undefined
+                }
+              >
+                <button
+                  type="button"
+                  role="tab"
+                  data-rail-id={item.id}
+                  data-active={active || undefined}
+                  aria-selected={active}
+                  aria-label={item.skill}
+                  tabIndex={active ? 0 : -1}
+                  onMouseEnter={(e) => showPeekFor(item, e.currentTarget)}
+                  onMouseLeave={schedulePeekClose}
+                  onFocus={(e) => {
+                    if (e.currentTarget.matches(":focus-visible")) {
+                      showPeekFor(item, e.currentTarget)
                     }
-                  : undefined
-              }
-            >
-              <button
-                type="button"
-                role="tab"
-                data-rail-id={item.id}
-                data-active={active || undefined}
-                data-unopened={item.unopened || undefined}
-                aria-selected={active}
-                aria-label={item.tooltip}
-                tabIndex={active ? 0 : -1}
-                onClick={item.onSelect}
-                onMouseDown={(e) => item.onClose && e.button === 1 && e.preventDefault()}
-                onAuxClick={(e) => {
-                  if (item.onClose && e.button === 1) {
-                    e.preventDefault()
-                    item.onClose()
+                  }}
+                  onBlur={schedulePeekClose}
+                  onClick={() => {
+                    hidePeekImmediate()
+                    item.onOpenUI()
+                  }}
+                  onMouseDown={(e) => item.onSleep && e.button === 1 && e.preventDefault()}
+                  onAuxClick={(e) => {
+                    if (item.onSleep && e.button === 1) {
+                      e.preventDefault()
+                      hidePeekImmediate()
+                      item.onSleep()
+                    }
+                  }}
+                  className={cn(
+                    "relative grid size-7 shrink-0 cursor-pointer place-items-center rounded-full outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring/60 [&_svg:not([class*='size-'])]:size-3.5",
+                    active
+                      ? "bg-foreground/11 text-foreground"
+                      : isLive
+                        ? "text-foreground/85 hover:bg-foreground/6 hover:text-foreground"
+                        : item.hasSave
+                          ? "text-muted-foreground hover:bg-foreground/6 hover:text-foreground"
+                          : "text-muted-foreground/45 hover:bg-foreground/4 hover:text-muted-foreground",
+                  )}
+                >
+                  <span className="grid size-full shrink-0 place-items-center rounded-full">{item.icon}</span>
+                </button>
+                {(item.unread || isLive || item.hasSave) && (
+                  <span aria-hidden className="pointer-events-none absolute inset-0 z-20 size-7">
+                    <span
+                      className={cn(
+                        "absolute top-0.5 right-0.5 size-1.5 rounded-full ring-2 ring-sidebar",
+                        item.unread
+                          ? "bg-primary"
+                          : item.runtime === "headless"
+                            ? "bg-info"
+                            : item.runtime === "browser"
+                              ? "bg-primary/80"
+                              : "bg-foreground/30",
+                      )}
+                    />
+                  </span>
+                )}
+              </div>
+            )
+
+            return (
+              <ContextMenu
+                key={item.id}
+                onOpenChange={(open) => {
+                  if (open) {
+                    hidePeekImmediate()
+                    item.onLoadSnapshots()
                   }
                 }}
-                className={cn(
-                  "relative grid size-7 shrink-0 cursor-pointer place-items-center rounded-full outline-none [&_svg:not([class*='size-'])]:size-3.5",
-                  item.unopened
-                    ? "text-muted-foreground/45 hover:bg-foreground/4 hover:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring/60"
-                    : "text-muted-foreground hover:bg-foreground/6 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/60 data-[active]:bg-foreground/11 data-[active]:text-foreground",
-                )}
               >
-                <span className="grid size-[22px] shrink-0 place-items-center rounded-full">{item.icon}</span>
-              </button>
-              {item.mark && (
-                <span aria-hidden className="pointer-events-none absolute top-[3px] left-[3px] z-20 size-[22px]">
-                  <span
-                    className={cn(
-                      "absolute top-0 right-0 rounded-full ring-2 ring-sidebar",
-                      item.mark === "alert"
-                        ? "size-2 animate-pulse bg-destructive"
-                        : item.mark === "headless"
-                          ? "size-1.5 bg-info"
-                          : "size-1.5 bg-primary",
-                    )}
-                  />
-                </span>
-              )}
-            </div>
-          )
+                <ContextMenuTrigger asChild>{pill}</ContextMenuTrigger>
+                <ContextMenuContent className="min-w-48">
+                  <ContextMenuItem onSelect={() => item.onOpenUI()}>
+                    <PlayIcon aria-hidden />
+                    {active ? "Focus UI" : "Open UI"}
+                  </ContextMenuItem>
+                  <ContextMenuItem onSelect={() => item.onOpenPromptware()}>
+                    <BookOpenIcon aria-hidden />
+                    Open promptware
+                  </ContextMenuItem>
+                  <ContextMenuSeparator />
+                  <ContextMenuItem disabled={!canMutateState} onSelect={() => openSaveDialog(item.skill)}>
+                    <BookmarkPlusIcon aria-hidden />
+                    Save snapshot…
+                  </ContextMenuItem>
+                  <ContextMenuSub>
+                    <ContextMenuSubTrigger>
+                      Snapshots
+                      {snapshots.length > 0 && (
+                        <span className="ml-auto pl-2 font-mono text-badge text-muted-foreground tabular-nums">
+                          {snapshots.length}
+                        </span>
+                      )}
+                    </ContextMenuSubTrigger>
+                    <ContextMenuSubContent className="max-h-64 min-w-52 overflow-y-auto">
+                      {snapshots.length === 0 ? (
+                        <ContextMenuItem disabled>No snapshots yet</ContextMenuItem>
+                      ) : (
+                        snapshots.map((snap) => (
+                          <ContextMenuItem
+                            key={snap.id}
+                            onSelect={() => item.onRestoreSnapshot(snap.id)}
+                            className="gap-2"
+                          >
+                            <span className="min-w-0 flex-1 truncate">
+                              {snap.label || snap.title || `gen ${snap.gen}`}
+                            </span>
+                            {snap.auto && <span className="shrink-0 font-mono text-badge text-subtle-foreground">auto</span>}
+                            <span className="shrink-0 font-mono text-badge text-muted-foreground tabular-nums">
+                              {formatSnapAge(snap.createdAt)}
+                            </span>
+                          </ContextMenuItem>
+                        ))
+                      )}
+                    </ContextMenuSubContent>
+                  </ContextMenuSub>
+                  <ContextMenuItem disabled={!canMutateState} onSelect={() => item.onReset()}>
+                    <RotateCcwIcon aria-hidden />
+                    Reset (clean)
+                  </ContextMenuItem>
+                  {(item.onReload || item.popoutUrl || item.onSleep) && <ContextMenuSeparator />}
+                  {item.onReload && (
+                    <ContextMenuItem onSelect={item.onReload}>
+                      <RefreshCwIcon aria-hidden />
+                      Reload page
+                    </ContextMenuItem>
+                  )}
+                  {item.popoutUrl && (
+                    <ContextMenuItem onSelect={() => window.open(item.popoutUrl, "_blank", "noopener")}>
+                      <ExternalLinkIcon aria-hidden />
+                      Pop out
+                    </ContextMenuItem>
+                  )}
+                  {item.onSleep && (
+                    <ContextMenuItem onSelect={item.onSleep}>
+                      <LogOutIcon aria-hidden />
+                      Sleep tab
+                    </ContextMenuItem>
+                  )}
+                </ContextMenuContent>
+              </ContextMenu>
+            )
+          })}
+        </div>
+      </nav>
 
-          const wrapped = hasMenu ? (
-            <ContextMenu key={item.id}>
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <ContextMenuTrigger asChild>{pill}</ContextMenuTrigger>
-                </TooltipTrigger>
-                <TooltipContent side={tipSide}>{item.tooltip}</TooltipContent>
-              </Tooltip>
-              <ContextMenuContent>
-                {item.rootNav && (
-                  <>
-                    <ContextMenuItem onSelect={() => item.rootNav?.("/")}>babavoss</ContextMenuItem>
-                    <ContextMenuItem onSelect={() => item.rootNav?.("/permissions")}>Permissions</ContextMenuItem>
-                    <ContextMenuItem onSelect={() => item.rootNav?.("/audit")}>Audit &amp; Diagnostics</ContextMenuItem>
-                    <ContextMenuItem onSelect={() => item.rootNav?.("/settings")}>Settings</ContextMenuItem>
-                  </>
-                )}
-                {item.copyText && (
-                  <ContextMenuItem onSelect={() => void navigator.clipboard?.writeText(item.copyText!)}>
-                    <CopyIcon aria-hidden />
-                    {item.copyLabel ?? `Copy ${item.copyText}`}
-                  </ContextMenuItem>
-                )}
-                {item.onReload && (
-                  <ContextMenuItem onSelect={item.onReload}>
-                    <RefreshCwIcon aria-hidden />
-                    Reload page
-                  </ContextMenuItem>
-                )}
-                {item.onNewSame && (
-                  <ContextMenuItem onSelect={item.onNewSame}>
-                    <PlusIcon aria-hidden />
-                    New {item.label} page
-                  </ContextMenuItem>
-                )}
-                {item.popoutUrl && (
-                  <ContextMenuItem onSelect={() => window.open(item.popoutUrl, "_blank", "noopener")}>
-                    <ExternalLinkIcon aria-hidden />
-                    Pop out
-                  </ContextMenuItem>
-                )}
-                {item.onOpenHeadless && (
-                  <>
-                    <ContextMenuItem onSelect={item.onSelect}>
-                      <PlusIcon aria-hidden />
-                      Open page
-                    </ContextMenuItem>
-                    <ContextMenuItem onSelect={item.onOpenHeadless}>
-                      <TerminalIcon aria-hidden />
-                      Open headless
-                    </ContextMenuItem>
-                  </>
-                )}
-                {item.onClose && (
-                  <>
-                    {(item.rootNav || item.copyText || item.onReload || item.onNewSame || item.popoutUrl || item.onOpenHeadless) && (
-                      <ContextMenuSeparator />
-                    )}
-                    <ContextMenuItem variant={item.closeLabel ? "default" : "destructive"} onSelect={item.onClose}>
-                      {item.closeLabel ? <LogOutIcon aria-hidden /> : <XIcon aria-hidden />}
-                      {item.closeLabel ?? "Close tab"}
-                    </ContextMenuItem>
-                  </>
-                )}
-              </ContextMenuContent>
-            </ContextMenu>
-          ) : (
-            <Tooltip key={item.id}>
-              <TooltipTrigger asChild>{pill}</TooltipTrigger>
-              <TooltipContent side={tipSide}>{item.tooltip}</TooltipContent>
-            </Tooltip>
-          )
+      <SkillSneakPeek
+        data={peekData}
+        anchorY={peekY}
+        side={side}
+        reducedMotion={reducedMotion}
+        visible={peekVisible && !drag}
+        onMouseEnter={cancelPeekClose}
+        onMouseLeave={schedulePeekClose}
+        onOpenPromptware={(skill) => {
+          hidePeekImmediate()
+          onNavigate(`/skills/${encodeURIComponent(skill)}`)
+        }}
+        onLoadSnapshots={(skill) => {
+          items.find((i) => i.skill === skill)?.onLoadSnapshots()
+        }}
+        onSaveSnapshot={(skill) => openSaveDialog(skill)}
+        onRestoreSnapshot={(skill, snapshotId) => {
+          hidePeekImmediate()
+          items.find((i) => i.skill === skill)?.onRestoreSnapshot(snapshotId)
+        }}
+        onDeleteSnapshot={(skill, snapshotId) => {
+          items.find((i) => i.skill === skill)?.onDeleteSnapshot(snapshotId)
+        }}
+        onReset={(skill) => {
+          hidePeekImmediate()
+          items.find((i) => i.skill === skill)?.onReset()
+        }}
+      />
 
-          return idx === 0 && item.pinned ? (
-            <div key={item.id} className="flex flex-col items-center gap-1">
-              {wrapped}
-              <div className="my-0.5 h-px w-4 bg-border" />
-            </div>
-          ) : (
-            wrapped
-          )
-        })}
-      </div>
-    </nav>
+      <Dialog open={saveDialogSkill !== null} onOpenChange={(open) => !open && setSaveDialogSkill(null)}>
+        <DialogContent className="max-w-sm p-4">
+          <DialogHeader>
+            <DialogTitle className="text-body font-semibold">
+              Save snapshot · {saveDialogSkill}
+            </DialogTitle>
+          </DialogHeader>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault()
+              submitSaveDialog()
+            }}
+            className="flex flex-col gap-3"
+          >
+            <Input
+              autoFocus
+              value={saveLabel}
+              onChange={(e) => setSaveLabel(e.target.value)}
+              placeholder="Optional label (e.g. Before refactor)"
+            />
+            <DialogFooter>
+              <Button type="button" size="sm" variant="ghost" onClick={() => setSaveDialogSkill(null)}>
+                Cancel
+              </Button>
+              <Button type="submit" size="sm">
+                Save snapshot
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+    </>
   )
 }

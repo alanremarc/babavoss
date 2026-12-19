@@ -9,10 +9,23 @@ import type {
   ApiStatusResponse,
   ConfigLayer,
   LayeredSettingsSnapshot,
+  PageSnapshotMeta,
   PendingPermissionAlert,
   StudioSettings,
   StudioSettingsPatch,
 } from "../sdk/contracts/index.ts"
+import type { SkillsView } from "./skills/salience/index.ts"
+
+export interface StudioInitialState {
+  readonly projectSlug?: string
+  readonly projects?: readonly ApiProjectSummary[]
+  readonly skills?: readonly ApiSkillSummary[]
+  readonly pages?: readonly ApiPageSummary[]
+  readonly pendingPermissions?: readonly PendingPermissionAlert[]
+  readonly status?: ApiStatusResponse | null
+  readonly layeredSettings?: LayeredSettingsSnapshot | null
+  readonly promptware?: SkillsView | null
+}
 
 export interface StudioBootstrap {
   readonly port: number
@@ -22,6 +35,7 @@ export interface StudioBootstrap {
   readonly projectName: string
   readonly version: string
   readonly settings: StudioSettings
+  readonly initial?: StudioInitialState
 }
 
 export interface StudioContextValue {
@@ -33,6 +47,7 @@ export interface StudioContextValue {
   readonly selectProject: (slug: string | null) => void
   readonly skills: readonly ApiSkillSummary[]
   readonly pages: readonly ApiPageSummary[]
+  readonly snapshotsBySkill: Readonly<Record<string, readonly PageSnapshotMeta[]>>
   readonly status: ApiStatusResponse | null
   readonly pendingPermissions: readonly PendingPermissionAlert[]
   readonly settings: StudioSettings
@@ -46,7 +61,12 @@ export interface StudioContextValue {
   ) => Promise<void>
   readonly addProject: (path: string, name?: string) => Promise<ApiProjectSummary>
   readonly removeProject: (slug: string) => Promise<void>
-  readonly openSkillPage: (skill: string, opts?: { pageId?: string; headless?: boolean; projectSlug?: string }) => Promise<void>
+  readonly openSkillPage: (skill: string, opts?: { headless?: boolean; projectSlug?: string }) => Promise<void>
+  readonly loadSnapshots: (skill: string) => Promise<readonly PageSnapshotMeta[]>
+  readonly saveSnapshot: (skill: string, label?: string) => Promise<PageSnapshotMeta | null>
+  readonly restoreSnapshot: (skill: string, snapshotId: string) => Promise<void>
+  readonly deleteSnapshot: (skill: string, snapshotId: string) => Promise<void>
+  readonly resetPage: (skill: string) => Promise<void>
   readonly closePage: (pageId: string) => Promise<void>
   readonly deletePage: (pageId: string) => Promise<void>
   readonly reloadPage: (pageId: string) => Promise<void>
