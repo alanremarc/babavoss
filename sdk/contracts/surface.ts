@@ -1,6 +1,8 @@
 // Skill VM surface global contract, ViewSnapshot, ActResult, and host capability client types
 
 import type { SurfaceErrorShape } from "./errors.ts"
+import type { ConfigLayer } from "./permissions.ts"
+import type { LayeredSkillSettingsSnapshot, SkillSettingsValues } from "./settings.ts"
 
 export interface HandleParamHint {
   readonly type: string
@@ -122,12 +124,24 @@ export interface SurfaceHostError extends Error {
   readonly shape: SurfaceErrorShape
 }
 
+export interface SkillSettingsBridge {
+  getSnapshot(): LayeredSkillSettingsSnapshot | null
+  subscribe(listener: (snapshot: LayeredSkillSettingsSnapshot) => void): () => void
+  refresh(): Promise<LayeredSkillSettingsSnapshot>
+  patch(layer: ConfigLayer, values: SkillSettingsValues): Promise<LayeredSkillSettingsSnapshot>
+  reset(layer: ConfigLayer, keys?: readonly string[]): Promise<LayeredSkillSettingsSnapshot>
+}
+
 export interface SurfaceBootstrapEnv {
   readonly __SURFACE_HEADLESS?: boolean
+  readonly __SURFACE_VIEW?: "ui" | "settings"
   readonly __SURFACE_RPC_URL?: string
   readonly __SURFACE_LAUNCH_TOKEN?: string
   readonly __SURFACE_SKILL?: string
+  readonly __SURFACE_PAGE_ID?: string
   readonly __SURFACE_SESSION?: string
+  readonly __SURFACE_SKILL_SETTINGS?: LayeredSkillSettingsSnapshot | null
   __surface?: SurfaceGlobal
   __surfaceHost?: HostCapabilityClient
+  __surfaceSkillSettings?: SkillSettingsBridge
 }

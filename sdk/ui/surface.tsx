@@ -1,12 +1,20 @@
-// React Surface bridge hook (`useSurface`) and zero-boilerplate page mounter (`mountBabaUi`) for opt-in kit skills
+// React Surface bridge hooks (`useSurface`, `useSkillSettings`) and zero-boilerplate page mounter (`mountBabaUi`) for opt-in kit skills
 
-import { useCallback, useEffect, useMemo, useRef, useState, type ComponentType } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentType } from "react"
 import { createRoot } from "react-dom/client"
-import type { ViewSnapshot } from "../contracts/index.ts"
+import type {
+  ConfigLayer,
+  LayeredSkillSettingsSnapshot,
+  SettingsLayerOrigin,
+  SkillSettingsValues,
+  ViewSnapshot,
+} from "../contracts/index.ts"
 import {
+  connectSkillSettings,
   connectSurface,
   createFollowerBridge,
   getPageId,
+  getSurfaceView,
   type FollowerBridge,
   type PersonActResponse,
   type SurfaceLeaseRole,
@@ -26,6 +34,70 @@ export interface UseSurfaceState {
   readonly stealLease: () => void
 }
 
+export interface UseSkillSettingsState<T extends Record<string, unknown>> {
+  readonly effective: T
+  readonly snapshot: LayeredSkillSettingsSnapshot | null
+  readonly originOf: (key: keyof T & string) => SettingsLayerOrigin
+  readonly isProjectScoped: boolean
+  readonly patch: (layer: ConfigLayer, values: Partial<T>) => Promise<LayeredSkillSettingsSnapshot>
+  readonly reset: (layer: ConfigLayer, keys?: readonly (keyof T & string)[]) => Promise<LayeredSkillSettingsSnapshot>
+  readonly refresh: () => Promise<LayeredSkillSettingsSnapshot>
+}
+
+export interface BabaUiOptions {
+  readonly settings?: ComponentType
+  readonly rootId?: string
+}
+
+export function useSkillSettings<T extends Record<string, unknown>>(defaults: T): UseSkillSettingsState<T> {
+  const bridgeRef = useRef(connectSkillSettings())
+  const bridge = bridgeRef.current
+
+  const subscribe = useCallback((fn: () => void) => bridge.subscribe(fn), [bridge])
+  const getSnapshot = useCallback(() => bridge.getSnapshot(), [bridge])
+  const snapshot = useSyncExternalStore(subscribe, getSnapshot, getSnapshot)
+
+  const effective = useMemo<T>(() => {
+    const merged: Record<string, unknown> = { ...defaults }
+    if (snapshot?.effective) {
+      for (const [k, v] of Object.entries(snapshot.effective)) {
+        if (k in defaults && v !== undefined && v !== null) {
+          merged[k] = v
+        }
+      }
+    }
+
+    return merged as T
+  }, [defaults, snapshot])
+
+  const originOf = useCallback(
+    (key: keyof T & string): SettingsLayerOrigin => snapshot?.origins[key] ?? "default",
+    [snapshot],
+  )
+
+  const patch = useCallback(
+    (layer: ConfigLayer, values: Partial<T>) => bridge.patch(layer, values as SkillSettingsValues),
+    [bridge],
+  )
+
+  const reset = useCallback(
+    (layer: ConfigLayer, keys?: readonly (keyof T & string)[]) => bridge.reset(layer, keys),
+    [bridge],
+  )
+
+  const refresh = useCallback(() => bridge.refresh(), [bridge])
+
+  return {
+    effective,
+    snapshot,
+    originOf,
+    isProjectScoped: Boolean(snapshot?.files.project),
+    patch,
+    reset,
+    refresh,
+  }
+}
+
 export function useSurface(route = "/"): UseSurfaceState {
   const bridgeRef = useRef<FollowerBridge | null>(null)
 
@@ -38,6 +110,29 @@ export function useSurface(route = "/"): UseSurfaceState {
   const [gen, setGen] = useState<number>(() => bridge.getGen())
   const [role, setRole] = useState<SurfaceLeaseRole>(() => bridge.getRole())
   const [error, setError] = useState<string | null>(null)
+  const readyPostedRef = useRef(false)
+
+  useEffect(() => {
+    if (view === null || readyPostedRef.current) {
+      return
+    }
+    readyPostedRef.current = true
+    let inner = 0
+    const outer = requestAnimationFrame(() => {
+      inner = requestAnimationFrame(() => {
+        if (typeof window !== "undefined" && window.parent && window.parent !== window) {
+          window.parent.postMessage({ type: "baba:page:ready", pageId: getPageId() }, "*")
+        }
+      })
+    })
+
+    return () => {
+      cancelAnimationFrame(outer)
+      if (inner) {
+        cancelAnimationFrame(inner)
+      }
+    }
+  }, [view])
 
   useEffect(() => {
     const offView = bridge.onView((ev) => {
@@ -114,10 +209,28 @@ export function useSurface(route = "/"): UseSurfaceState {
   }
 }
 
-export function mountBabaUi(Page: ComponentType, rootId = "app"): void {
+export function mountBabaUi(Page: ComponentType, options?: string | BabaUiOptions): void {
+  const rootId = typeof options === "string" ? options : (options?.rootId ?? "app")
+  const Settings = typeof options === "string" ? undefined : options?.settings
   const host = document.getElementById(rootId) ?? document.getElementById("root")
 
   if (!host) {
+    return
+  }
+
+  if (getSurfaceView() === "settings") {
+    createRoot(host).render(
+      <TooltipProvider>
+        {Settings ? (
+          <Settings />
+        ) : (
+          <div className="flex h-dvh items-center justify-center bg-background p-6 text-body text-muted-foreground">
+            No settings component registered for this skill.
+          </div>
+        )}
+      </TooltipProvider>,
+    )
+
     return
   }
 

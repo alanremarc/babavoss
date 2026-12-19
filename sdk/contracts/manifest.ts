@@ -39,6 +39,7 @@ export interface SurfaceManifest {
   readonly icon?: string
   readonly entry: string
   readonly ui?: string
+  readonly settings?: boolean
   readonly dist: string
   readonly coopCoep?: boolean
   readonly capabilities?: CapabilityDeclarations

@@ -52,6 +52,9 @@ function parseSkillManifest(raw: unknown, skillDir: string): SurfaceManifest {
   if (rec.ui !== undefined && (typeof rec.ui !== "string" || rec.ui.trim() === "")) {
     errors.push("ui must be a non-empty string when provided")
   }
+  if (rec.settings !== undefined && typeof rec.settings !== "boolean") {
+    errors.push("settings must be a boolean when provided")
+  }
   if (errors.length > 0) {
     throw new Error(`Invalid surface.json in ${skillDir}: ${errors.join("; ")}`)
   }

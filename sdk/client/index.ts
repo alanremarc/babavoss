@@ -4,6 +4,7 @@ import { ERROR_CODES } from "../contracts/index.ts"
 import type {
   ActResult,
   CapabilityName,
+  ConfigLayer,
   ExecParams,
   ExecResult,
   FsReadParams,
@@ -13,9 +14,12 @@ import type {
   FsWriteParams,
   FsWriteResult,
   HostCapabilityClient,
+  LayeredSkillSettingsSnapshot,
   NetParams,
   NetResult,
   RpcDaemonToClient,
+  SkillSettingsBridge,
+  SkillSettingsValues,
   SurfaceErrorShape,
   SurfaceGlobal,
   ViewSnapshot,
@@ -80,6 +84,129 @@ export function isHeadless(): boolean {
 
 export function getPageId(): string | undefined {
   return getScope().__SURFACE_PAGE_ID
+}
+
+export function getSurfaceView(): "ui" | "settings" {
+  return getScope().__SURFACE_VIEW === "settings" ? "settings" : "ui"
+}
+
+export function connectSkillSettings(): SkillSettingsBridge {
+  const scope = getScope()
+
+  if (scope.__surfaceSkillSettings) {
+    return scope.__surfaceSkillSettings
+  }
+
+  let fallbackSnap: LayeredSkillSettingsSnapshot | null = scope.__SURFACE_SKILL_SETTINGS ?? null
+  const listeners = new Set<(snap: LayeredSkillSettingsSnapshot) => void>()
+
+  return {
+    getSnapshot: () => fallbackSnap,
+    subscribe: (listener) => {
+      listeners.add(listener)
+
+      return () => listeners.delete(listener)
+    },
+    refresh: async () => {
+      if (fallbackSnap) {
+        return fallbackSnap
+      }
+      fallbackSnap = {
+        skill: scope.__SURFACE_SKILL ?? "",
+        effective: {},
+        origins: {},
+        layers: { user: {} },
+        files: { user: "" },
+      }
+
+      return fallbackSnap
+    },
+    patch: async (layer: ConfigLayer, values: SkillSettingsValues) => {
+      const prev: LayeredSkillSettingsSnapshot = fallbackSnap ?? {
+        skill: scope.__SURFACE_SKILL ?? "",
+        effective: {},
+        origins: {},
+        layers: { user: {} },
+        files: { user: "" },
+      }
+      const nextLayer = { ...(prev.layers[layer] ?? {}), ...values }
+      const cleanedLayer: Record<string, unknown> = {}
+      for (const [k, v] of Object.entries(nextLayer)) {
+        if (v !== null && v !== undefined) {
+          cleanedLayer[k] = v
+        }
+      }
+      const layers = {
+        user: layer === "user" ? cleanedLayer : { ...prev.layers.user },
+        ...(layer === "project" ? { project: cleanedLayer } : prev.layers.project ? { project: { ...prev.layers.project } } : {}),
+        ...(layer === "local" ? { local: cleanedLayer } : prev.layers.local ? { local: { ...prev.layers.local } } : {}),
+      }
+      const effective: Record<string, unknown> = {}
+      const origins: Record<string, "default" | ConfigLayer> = {}
+      for (const [k, v] of Object.entries(layers.user)) {
+        effective[k] = v
+        origins[k] = "user"
+      }
+      for (const [k, v] of Object.entries(layers.project ?? {})) {
+        effective[k] = v
+        origins[k] = "project"
+      }
+      for (const [k, v] of Object.entries(layers.local ?? {})) {
+        effective[k] = v
+        origins[k] = "local"
+      }
+      fallbackSnap = { ...prev, effective, origins, layers }
+      for (const fn of listeners) {
+        fn(fallbackSnap)
+      }
+
+      return fallbackSnap
+    },
+    reset: async (layer: ConfigLayer, keys?: readonly string[]) => {
+      const prev: LayeredSkillSettingsSnapshot = fallbackSnap ?? {
+        skill: scope.__SURFACE_SKILL ?? "",
+        effective: {},
+        origins: {},
+        layers: { user: {} },
+        files: { user: "" },
+      }
+      const curLayer: Record<string, unknown> = { ...(prev.layers[layer] ?? {}) }
+      if (!keys || keys.length === 0) {
+        for (const k of Object.keys(curLayer)) {
+          delete curLayer[k]
+        }
+      } else {
+        for (const k of keys) {
+          delete curLayer[k]
+        }
+      }
+      const layers = {
+        user: layer === "user" ? curLayer : { ...prev.layers.user },
+        ...(layer === "project" ? { project: curLayer } : prev.layers.project ? { project: { ...prev.layers.project } } : {}),
+        ...(layer === "local" ? { local: curLayer } : prev.layers.local ? { local: { ...prev.layers.local } } : {}),
+      }
+      const effective: Record<string, unknown> = {}
+      const origins: Record<string, "default" | ConfigLayer> = {}
+      for (const [k, v] of Object.entries(layers.user)) {
+        effective[k] = v
+        origins[k] = "user"
+      }
+      for (const [k, v] of Object.entries(layers.project ?? {})) {
+        effective[k] = v
+        origins[k] = "project"
+      }
+      for (const [k, v] of Object.entries(layers.local ?? {})) {
+        effective[k] = v
+        origins[k] = "local"
+      }
+      fallbackSnap = { ...prev, effective, origins, layers }
+      for (const fn of listeners) {
+        fn(fallbackSnap)
+      }
+
+      return fallbackSnap
+    },
+  }
 }
 
 export function registerSurface<T extends SurfaceGlobal>(surface: T): T {

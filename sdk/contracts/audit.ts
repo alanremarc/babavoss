@@ -1,4 +1,4 @@
-// Append-only audit event schema and self-diagnostics report contracts
+// Append-only audit event schema, agent journal entries, and self-diagnostics report contracts
 
 import type { CapabilityName } from "./manifest.ts"
 import type { PageState, PageTransitionReason } from "./page.ts"
@@ -56,6 +56,29 @@ export type AuditEvent =
   | AuditActEvent
   | AuditSyscallEvent
   | AuditPageEvent
+
+// The audited trouble a journal entry was written after.
+export interface JournalAnchor {
+  readonly ts: string
+  readonly kind: "act" | "syscall"
+  readonly target: string
+  readonly outcome: "422" | "409" | "deny"
+  readonly reason?: string
+}
+
+// One line of testimony about a skill. The author writes `text`; the daemon stamps everything else.
+export interface JournalEntry {
+  readonly ts: string
+  readonly skill: string
+  readonly text: string
+  readonly actor: AuditActor
+  readonly pageId?: string
+  readonly gen?: number
+  readonly bundleSha256?: string
+  readonly after?: JournalAnchor
+  // Derived on read: the skill has been rebuilt since this entry was written.
+  readonly stale?: boolean
+}
 
 export type DiagnosticKind =
   | "view_bloat"

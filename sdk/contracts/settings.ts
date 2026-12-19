@@ -49,6 +49,35 @@ export interface LayeredSettingsSnapshot {
   }
 }
 
+export type SkillSettingsValues = Readonly<Record<string, unknown>>
+
+export interface SkillSettingsLayers {
+  readonly user: SkillSettingsValues
+  readonly project?: SkillSettingsValues
+  readonly local?: SkillSettingsValues
+}
+
+export interface LayeredSkillSettingsSnapshot {
+  readonly skill: string
+  readonly effective: SkillSettingsValues
+  readonly origins: Readonly<Record<string, SettingsLayerOrigin>>
+  readonly layers: SkillSettingsLayers
+  readonly files: {
+    readonly user: string
+    readonly project?: string
+    readonly local?: string
+  }
+}
+
+export interface ApiSkillSettingsPatchRequest {
+  readonly layer?: ConfigLayer
+  readonly project?: string
+  readonly projectDir?: string
+  readonly values?: SkillSettingsValues
+  readonly reset?: boolean
+  readonly keys?: readonly string[]
+}
+
 export const DEFAULT_STUDIO_SETTINGS: StudioSettings = {
   schemaVersion: 1,
   mode: "system",

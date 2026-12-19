@@ -1,12 +1,12 @@
 // WebSocket RPC frames between Baba Studio Host and Page VMs plus CLI/Studio control API envelopes
 
-import type { AuditEvent, AuditSettingsPatch, DiagnosticReport, LayeredAuditSettings } from "./audit.ts"
+import type { AuditEvent, AuditSettingsPatch, DiagnosticReport, JournalEntry, LayeredAuditSettings } from "./audit.ts"
 import type { ViewDiff, ViewReadResult } from "./diff.ts"
 import type { SurfaceErrorShape } from "./errors.ts"
 import type { CapabilityDeclarations, CapabilityName, SkillBundleMode, SkillSourceKind } from "./manifest.ts"
 import type { PageNotice, PageRuntimeKind } from "./page.ts"
 import type { ConfigLayer, PermissionGrant, PermissionLayerFiles } from "./permissions.ts"
-import type { StudioSettings } from "./settings.ts"
+import type { LayeredSkillSettingsSnapshot, SkillSettingsValues, StudioSettings } from "./settings.ts"
 import type { ActResult, FsWatchEvent, ViewSnapshot } from "./surface.ts"
 
 export type ClientRole = "browser" | "headless"
@@ -54,6 +54,18 @@ export type RpcClientToDaemon =
       readonly type: "state_flush"
       readonly state: unknown
     }
+  | {
+      readonly type: "skill_settings_get"
+      readonly id: string
+    }
+  | {
+      readonly type: "skill_settings_patch"
+      readonly id: string
+      readonly layer?: ConfigLayer
+      readonly values?: SkillSettingsValues
+      readonly reset?: boolean
+      readonly keys?: readonly string[]
+    }
 
 export type RpcDaemonToClient =
   | {
@@ -82,6 +94,22 @@ export type RpcDaemonToClient =
   | {
       readonly type: "appearance_push"
       readonly settings: StudioSettings
+    }
+  | {
+      readonly type: "skill_settings_push"
+      readonly skillSettings: LayeredSkillSettingsSnapshot
+    }
+  | {
+      readonly type: "skill_settings_result"
+      readonly id: string
+      readonly ok: true
+      readonly skillSettings: LayeredSkillSettingsSnapshot
+    }
+  | {
+      readonly type: "skill_settings_result"
+      readonly id: string
+      readonly ok: false
+      readonly error: SurfaceErrorShape
     }
   | {
       readonly type: "vm_view"
@@ -152,6 +180,7 @@ export interface ApiSkillSummary {
   readonly source?: SkillSourceKind
   readonly mode: SkillBundleMode
   readonly hasUi: boolean
+  readonly hasSettings?: boolean
   readonly bundleSha256: string
   readonly capabilities: CapabilityDeclarations
   readonly grantStatus: SkillGrantStatus
@@ -361,6 +390,8 @@ export interface ApiActRefusalResponse {
   readonly gen: number
   readonly reason: string
   readonly notices: readonly PageNotice[]
+  // Set on the refusal that completes a friction streak: the moment to ask the agent why.
+  readonly journalInvite?: boolean
 }
 
 export interface ApiActConflictResponse {
@@ -373,6 +404,7 @@ export interface ApiActConflictResponse {
   readonly diff?: ViewDiff
   readonly view?: ViewSnapshot
   readonly notices: readonly PageNotice[]
+  readonly journalInvite?: boolean
 }
 
 export type ApiActResponse =
@@ -470,9 +502,11 @@ export interface ApiPermissionsResponse {
 
 export interface ApiAuditResponse {
   readonly pageId?: string
+  readonly skill?: string
   readonly scope?: "user" | "project" | "all"
   readonly projectSlug?: string
   readonly events: readonly AuditEvent[]
+  readonly journal: readonly JournalEntry[]
   readonly report: DiagnosticReport
   readonly settings?: LayeredAuditSettings
 }

@@ -2,7 +2,20 @@
 
 export { cn } from "./cn.ts"
 export { readPref, usePref, writePref } from "./prefs.ts"
-export { mountBabaUi, useSurface, type UseSurfaceState } from "./surface.tsx"
+export {
+  mountBabaUi,
+  useSkillSettings,
+  useSurface,
+  type BabaUiOptions,
+  type UseSkillSettingsState,
+  type UseSurfaceState,
+} from "./surface.tsx"
+export {
+  SkillSettingRow,
+  SkillSettingsSheet,
+  type SkillSettingRowProps,
+  type SkillSettingsSheetProps,
+} from "./layouts/skill-settings.tsx"
 export { Content, Frame, Header, Sidebar, Toolbar, useNarrow, useSidebar, type SidebarTabItem, type StatusTone, type TableColumn } from "./layouts/parts.tsx"
 export type { MarkdownDensity, MarkdownProps } from "./layouts/parts.tsx"
 export { Button, buttonVariants } from "./components/button.tsx"
@@ -31,6 +44,16 @@ export { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "./comp
 export { Toggle, toggleVariants } from "./components/toggle.tsx"
 export { ToggleGroup, ToggleGroupItem } from "./components/toggle-group.tsx"
 export { Badge, badgeVariants } from "./components/badge.tsx"
+export {
+  ChartContainer,
+  ChartLegend,
+  ChartLegendContent,
+  ChartStyle,
+  ChartTooltip,
+  ChartTooltipContent,
+  type ChartConfig,
+  type ChartPayloadItem,
+} from "./components/chart.tsx"
 export { PropertyRow, type PropertyRowProps, type PropertyState } from "./components/property-row.tsx"
 export { ScrubInput, clampScrubValue, evaluateNumericExpression, type ScrubInputProps } from "./components/scrub-input.tsx"
 export { Segmented, type SegmentedOption, type SegmentedProps } from "./components/segmented.tsx"
