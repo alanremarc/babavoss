@@ -40,7 +40,7 @@ description: Design interactive surfaces with taste and zero drift.
 
 const sampleRefMD = `# UI Reference
 
-> Theme tokens flow from Baba Studio into every skill page.
+> Theme tokens flow from Baba Studio into every skill task.
 
 - **Attend — babavoss/styles.css tokens:** zero hardcoded hex.
 - ~~Polling settings~~ -> **Subscribe to live appearance_push:** instant theme sync.
@@ -321,7 +321,7 @@ description: 'Covers every parser construct.'
 
 - **Editing state** -> [b.md](references/b.md)
 - **Debugging live** -> (coroutine) **Inspector:** attach read-only
-  without mutating page state.
+  without mutating task state.
 - **Reviewing PR** -> (member) **Critic:** check invariants
 - **Opening UI** -> (surface) **Canvas:** render spatial view
 

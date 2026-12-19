@@ -11,7 +11,7 @@ func TestAnalyzeAuditEventsAndFormat(t *testing.T) {
 	events := []contracts.AuditEvent{
 		{
 			TS:        "2026-12-17T20:00:00Z",
-			PageID:    "p-1",
+			TaskID:    "p-1",
 			Skill:     "board",
 			Actor:     contracts.AuditActorAgent,
 			Kind:      contracts.AuditKindView,
@@ -23,7 +23,7 @@ func TestAnalyzeAuditEventsAndFormat(t *testing.T) {
 		},
 		{
 			TS:        "2026-12-17T20:00:01Z",
-			PageID:    "p-1",
+			TaskID:    "p-1",
 			Skill:     "board",
 			Actor:     contracts.AuditActorAgent,
 			Kind:      contracts.AuditKindAct,
@@ -37,7 +37,7 @@ func TestAnalyzeAuditEventsAndFormat(t *testing.T) {
 		},
 		{
 			TS:        "2026-12-17T20:00:02Z",
-			PageID:    "p-1",
+			TaskID:    "p-1",
 			Skill:     "board",
 			Actor:     contracts.AuditActorAgent,
 			Kind:      contracts.AuditKindAct,
@@ -51,7 +51,7 @@ func TestAnalyzeAuditEventsAndFormat(t *testing.T) {
 		},
 		{
 			TS:        "2026-12-17T20:00:03Z",
-			PageID:    "p-1",
+			TaskID:    "p-1",
 			Skill:     "board",
 			Actor:     contracts.AuditActorAgent,
 			Kind:      contracts.AuditKindAct,
@@ -65,7 +65,7 @@ func TestAnalyzeAuditEventsAndFormat(t *testing.T) {
 		},
 		{
 			TS:        "2026-12-17T20:00:04Z",
-			PageID:    "p-1",
+			TaskID:    "p-1",
 			Skill:     "board",
 			Actor:     contracts.AuditActorAgent,
 			Kind:      contracts.AuditKindAct,
@@ -78,7 +78,7 @@ func TestAnalyzeAuditEventsAndFormat(t *testing.T) {
 		},
 		{
 			TS:        "2026-12-17T20:00:05Z",
-			PageID:    "p-1",
+			TaskID:    "p-1",
 			Skill:     "board",
 			Actor:     contracts.AuditActorAgent,
 			Kind:      contracts.AuditKindAct,
@@ -91,7 +91,7 @@ func TestAnalyzeAuditEventsAndFormat(t *testing.T) {
 		},
 		{
 			TS:        "2026-12-17T20:00:06Z",
-			PageID:    "p-1",
+			TaskID:    "p-1",
 			Skill:     "board",
 			Actor:     contracts.AuditActorAgent,
 			Kind:      contracts.AuditKindAct,
@@ -104,7 +104,7 @@ func TestAnalyzeAuditEventsAndFormat(t *testing.T) {
 		},
 		{
 			TS:         "2026-12-17T20:00:07Z",
-			PageID:     "p-1",
+			TaskID:     "p-1",
 			Skill:      "board",
 			Actor:      contracts.AuditActorSystem,
 			Kind:       contracts.AuditKindSyscall,

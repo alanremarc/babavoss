@@ -20,9 +20,9 @@ import (
 
 	"github.com/coder/websocket"
 
-	"github.com/alanremarc/babavoss/backend/internal/contracts"
 	"github.com/alanremarc/babavoss/backend/internal/adapters/headless"
 	"github.com/alanremarc/babavoss/backend/internal/adapters/stores"
+	"github.com/alanremarc/babavoss/backend/internal/contracts"
 )
 
 func intPtr(v int) *int    { return &v }
@@ -215,7 +215,7 @@ window.__surface = {
 	}
 
 	// 1. Multi-route Baba Studio SPA served on localhost.
-	for _, route := range []string{"/", "/skills", "/permissions", "/audit", "/settings", "/pages/p-test"} {
+	for _, route := range []string{"/", "/skills", "/permissions", "/audit", "/settings", "/tasks/p-test"} {
 		resp := doReq(t, http.MethodGet, fmt.Sprintf("%s%s", d.BaseURL(), route), fmt.Sprintf("localhost:%d", info.Port), nil, nil)
 		if resp.StatusCode != 200 {
 			t.Fatalf("route %s: expected 200, got %d", route, resp.StatusCode)
@@ -323,7 +323,7 @@ description: Sandbox probe promptware.
 		t.Fatalf("unexpected promptware detail: %+v", pwDetail)
 	}
 
-	// 2. Fallback /__open/<pageId>/<skill> redirect.
+	// 2. Fallback /__open/<taskId>/<skill> redirect.
 	redirResp := doReq(t, http.MethodGet, d.BaseURL()+"/__open/p-test/probe", "", nil, nil)
 	if redirResp.StatusCode != 302 {
 		t.Fatalf("/__open redirect: expected 302, got %d", redirResp.StatusCode)
@@ -335,10 +335,10 @@ description: Sandbox probe promptware.
 	_ = redirResp.Body.Close()
 
 	// 3. Skill subdomain asset serving + bootstrap injection + CSP + COOP/COEP + WASM MIME + real 404.
-	pageHost := fmt.Sprintf("probe.p-test.localhost:%d", info.Port)
-	indexResp := doReq(t, http.MethodGet, d.BaseURL()+"/", pageHost, nil, nil)
+	taskHost := fmt.Sprintf("probe.p-test.localhost:%d", info.Port)
+	indexResp := doReq(t, http.MethodGet, d.BaseURL()+"/", taskHost, nil, nil)
 	if indexResp.StatusCode != 200 {
-		t.Fatalf("page index: expected 200, got %d", indexResp.StatusCode)
+		t.Fatalf("task index: expected 200, got %d", indexResp.StatusCode)
 	}
 	wantCSP := fmt.Sprintf("frame-ancestors http://localhost:%d", info.Port)
 	if csp := indexResp.Header.Get("Content-Security-Policy"); !strings.Contains(csp, wantCSP) {
@@ -354,22 +354,22 @@ description: Sandbox probe promptware.
 		t.Fatalf("missing X-Surface-Launch-Token header")
 	}
 	indexHTML := readBodyString(t, indexResp)
-	if !strings.Contains(indexHTML, "__SURFACE_PAGE_ID") {
-		t.Fatalf("page HTML missing injected __SURFACE_PAGE_ID")
+	if !strings.Contains(indexHTML, "__SURFACE_TASK_ID") {
+		t.Fatalf("task HTML missing injected __SURFACE_TASK_ID")
 	}
 	if strings.Contains(indexHTML, "__BABASTUDIO__") {
-		t.Fatalf("page HTML should not contain Studio bootstrap")
+		t.Fatalf("task HTML should not contain Studio bootstrap")
 	}
 
-	wasmResp := doReq(t, http.MethodGet, d.BaseURL()+"/engine.wasm", pageHost, nil, nil)
+	wasmResp := doReq(t, http.MethodGet, d.BaseURL()+"/engine.wasm", taskHost, nil, nil)
 	if wasmResp.StatusCode != 200 || wasmResp.Header.Get("Content-Type") != "application/wasm" {
 		t.Fatalf("wasm asset: status=%d ct=%q", wasmResp.StatusCode, wasmResp.Header.Get("Content-Type"))
 	}
 	_ = wasmResp.Body.Close()
 
-	missingAsset := doReq(t, http.MethodGet, d.BaseURL()+"/does-not-exist.js", pageHost, nil, nil)
+	missingAsset := doReq(t, http.MethodGet, d.BaseURL()+"/does-not-exist.js", taskHost, nil, nil)
 	if missingAsset.StatusCode != 404 {
-		t.Fatalf("missing page asset: expected 404, got %d", missingAsset.StatusCode)
+		t.Fatalf("missing task asset: expected 404, got %d", missingAsset.StatusCode)
 	}
 	_ = missingAsset.Body.Close()
 
@@ -393,24 +393,24 @@ description: Sandbox probe promptware.
 		t.Fatalf("unexpected ping payload: %+v", pingBody)
 	}
 
-	// 5. Open headless page -> generated multi-instance pageId -> isolated QJS sandbox.
+	// 5. Open headless task -> generated multi-instance taskId -> isolated QJS sandbox.
 	ctx := context.Background()
-	opened, err := d.OpenPage(ctx, contracts.ApiOpenPageRequest{
+	opened, err := d.OpenTask(ctx, contracts.ApiOpenTaskRequest{
 		Skill:      "probe",
 		Headless:   true,
 		ProjectDir: project,
 	})
 	if err != nil {
-		t.Fatalf("OpenPage: %v", err)
+		t.Fatalf("OpenTask: %v", err)
 	}
-	if !strings.HasPrefix(opened.PageID, "probe-") || opened.Runtime != contracts.PageRuntimeHeadless {
-		t.Fatalf("unexpected OpenPage result: %+v", opened)
+	if !strings.HasPrefix(opened.TaskID, "probe-") || opened.Runtime != contracts.TaskRuntimeHeadless {
+		t.Fatalf("unexpected OpenTask result: %+v", opened)
 	}
-	if d.GetPageRuntime(opened.PageID) != contracts.PageRuntimeHeadless {
-		t.Fatalf("expected GetPageRuntime=headless, got %s", d.GetPageRuntime(opened.PageID))
+	if d.GetTaskRuntime(opened.TaskID) != contracts.TaskRuntimeHeadless {
+		t.Fatalf("expected GetTaskRuntime=headless, got %s", d.GetTaskRuntime(opened.TaskID))
 	}
 
-	viewRes, err := d.PerformView(ctx, contracts.ApiViewRequest{PageID: opened.PageID, Route: "/"})
+	viewRes, err := d.PerformView(ctx, contracts.ApiViewRequest{TaskID: opened.TaskID, Route: "/"})
 	if err != nil {
 		t.Fatalf("PerformView: %v", err)
 	}
@@ -434,7 +434,7 @@ description: Sandbox probe promptware.
 	}
 
 	// 6. Mutate state (gen 0 -> 1), verify 409 conflict & 422 refusal.
-	actRes, err := d.PerformAct(ctx, contracts.ApiActRequest{PageID: opened.PageID, Handle: "bump", Gen: 0})
+	actRes, err := d.PerformAct(ctx, contracts.ApiActRequest{TaskID: opened.TaskID, Handle: "bump", Gen: 0})
 	if err != nil {
 		t.Fatalf("PerformAct: %v", err)
 	}
@@ -442,7 +442,7 @@ description: Sandbox probe promptware.
 		t.Fatalf("unexpected act result: %+v", actRes)
 	}
 
-	conflictRes, err := d.PerformAct(ctx, contracts.ApiActRequest{PageID: opened.PageID, Handle: "bump", Gen: 0})
+	conflictRes, err := d.PerformAct(ctx, contracts.ApiActRequest{TaskID: opened.TaskID, Handle: "bump", Gen: 0})
 	if err != nil {
 		t.Fatalf("PerformAct conflict: %v", err)
 	}
@@ -450,7 +450,7 @@ description: Sandbox probe promptware.
 		t.Fatalf("expected 409 conflict, got %+v", conflictRes)
 	}
 
-	refusalRes, err := d.PerformAct(ctx, contracts.ApiActRequest{PageID: opened.PageID, Handle: "invalid", Gen: 1})
+	refusalRes, err := d.PerformAct(ctx, contracts.ApiActRequest{TaskID: opened.TaskID, Handle: "invalid", Gen: 1})
 	if err != nil {
 		t.Fatalf("PerformAct refusal: %v", err)
 	}
@@ -458,17 +458,17 @@ description: Sandbox probe promptware.
 		t.Fatalf("expected 422 refusal, got %+v", refusalRes)
 	}
 
-	// 7. Edit dist/surface.js -> ReloadPage restarts QJS VM with fresh code preserving count=1 & gen=1.
+	// 7. Edit dist/surface.js -> ReloadTask restarts QJS VM with fresh code preserving count=1 & gen=1.
 	writeFile(t, filepath.Join(skillDir, "dist", "surface.js"), []byte(makeSource("v2")))
-	reloaded, err := d.ReloadPage(ctx, contracts.ApiReloadPageRequest{PageID: opened.PageID})
+	reloaded, err := d.ReloadTask(ctx, contracts.ApiReloadTaskRequest{TaskID: opened.TaskID})
 	if err != nil {
-		t.Fatalf("ReloadPage: %v", err)
+		t.Fatalf("ReloadTask: %v", err)
 	}
 	if !reloaded.OK || reloaded.Gen != 1 || reloaded.BundleSha256 == "" {
-		t.Fatalf("unexpected ReloadPage result: %+v", reloaded)
+		t.Fatalf("unexpected ReloadTask result: %+v", reloaded)
 	}
 
-	afterReload, err := d.PerformView(ctx, contracts.ApiViewRequest{PageID: opened.PageID, Route: "/", Full: true})
+	afterReload, err := d.PerformView(ctx, contracts.ApiViewRequest{TaskID: opened.TaskID, Route: "/", Full: true})
 	if err != nil {
 		t.Fatalf("PerformView after reload: %v", err)
 	}
@@ -519,24 +519,24 @@ window.__surface = {
 	})
 
 	ctx := context.Background()
-	opened, err := d.OpenPage(ctx, contracts.ApiOpenPageRequest{
+	opened, err := d.OpenTask(ctx, contracts.ApiOpenTaskRequest{
 		Skill:      "live",
 		Headless:   true,
 		ProjectDir: project,
 	})
 	if err != nil {
-		t.Fatalf("OpenPage: %v", err)
+		t.Fatalf("OpenTask: %v", err)
 	}
-	if opened.Runtime != contracts.PageRuntimeHeadless {
+	if opened.Runtime != contracts.TaskRuntimeHeadless {
 		t.Fatalf("expected headless runtime, got %s", opened.Runtime)
 	}
 
-	acted, err := d.PerformAct(ctx, contracts.ApiActRequest{PageID: opened.PageID, Handle: "inc", Gen: 0})
+	acted, err := d.PerformAct(ctx, contracts.ApiActRequest{TaskID: opened.TaskID, Handle: "inc", Gen: 0})
 	if err != nil || !acted.OK {
 		t.Fatalf("PerformAct failed: %+v err=%v", acted, err)
 	}
 
-	// Subscribe to SSE /__api/events using ?token= query param to observe page_reloaded and skills_changed.
+	// Subscribe to SSE /__api/events using ?token= query param to observe task_reloaded and skills_changed.
 	sseCtx, sseCancel := context.WithCancel(context.Background())
 	defer sseCancel()
 
@@ -575,12 +575,12 @@ window.__surface = {
 		}
 	}()
 
-	// Modify dist/surface.js on disk -> SkillWatcher should auto-reload preserving n=1 and emit page_reloaded.
+	// Modify dist/surface.js on disk -> SkillWatcher should auto-reload preserving n=1 and emit task_reloaded.
 	writeFile(t, filepath.Join(skillDir, "dist", "surface.js"), []byte(makeSrc("rev2")))
 
 	var preservedN float64 = -1
 	pollUntil(t, 6*time.Second, 50*time.Millisecond, "rev2 loaded with n=1", func() bool {
-		res, viewErr := d.PerformView(ctx, contracts.ApiViewRequest{PageID: opened.PageID, Route: "/", Full: true})
+		res, viewErr := d.PerformView(ctx, contracts.ApiViewRequest{TaskID: opened.TaskID, Route: "/", Full: true})
 		if viewErr != nil || res.Result.View == nil {
 			return false
 		}
@@ -596,11 +596,11 @@ window.__surface = {
 		t.Fatalf("expected preserved n=1 after watcher reload, got %v", preservedN)
 	}
 
-	pollUntil(t, 3*time.Second, 25*time.Millisecond, "page_reloaded SSE event", func() bool {
+	pollUntil(t, 3*time.Second, 25*time.Millisecond, "task_reloaded SSE event", func() bool {
 		sseMu.Lock()
 		defer sseMu.Unlock()
 		for _, ev := range sseEvents {
-			if ev.Type == contracts.StudioEventPageReloaded {
+			if ev.Type == contracts.StudioEventTaskReloaded {
 				return true
 			}
 		}
@@ -641,16 +641,16 @@ func TestSettingsPersistenceHTMLInjectionAndWSAppearancePush(t *testing.T) {
 		WatchSkills:       boolPtr(false),
 	})
 
-	// Fetch page HTML to obtain launch token and verify applyAppearance shim.
-	pageResp := doReq(t, http.MethodGet, d.BaseURL()+"/", fmt.Sprintf("themed.p-th1.localhost:%d", info.Port), nil, nil)
-	if pageResp.StatusCode != 200 {
-		t.Fatalf("page html: expected 200, got %d", pageResp.StatusCode)
+	// Fetch task HTML to obtain launch token and verify applyAppearance shim.
+	taskResp := doReq(t, http.MethodGet, d.BaseURL()+"/", fmt.Sprintf("themed.p-th1.localhost:%d", info.Port), nil, nil)
+	if taskResp.StatusCode != 200 {
+		t.Fatalf("task html: expected 200, got %d", taskResp.StatusCode)
 	}
-	launchToken := pageResp.Header.Get("X-Surface-Launch-Token")
+	launchToken := taskResp.Header.Get("X-Surface-Launch-Token")
 	if launchToken == "" {
 		t.Fatalf("missing X-Surface-Launch-Token")
 	}
-	html := readBodyString(t, pageResp)
+	html := readBodyString(t, taskResp)
 	if !strings.Contains(html, "applyAppearance") {
 		t.Fatalf("expected applyAppearance in injected bootstrap")
 	}
@@ -658,7 +658,7 @@ func TestSettingsPersistenceHTMLInjectionAndWSAppearancePush(t *testing.T) {
 	// Connect browser WS client.
 	wsCtx, wsCancel := context.WithCancel(context.Background())
 	defer wsCancel()
-	wsURL := fmt.Sprintf("ws://127.0.0.1:%d/__surface/rpc?token=%s&skill=themed&pageId=p-th1", info.Port, url.QueryEscape(launchToken))
+	wsURL := fmt.Sprintf("ws://127.0.0.1:%d/__surface/rpc?token=%s&skill=themed&taskId=p-th1", info.Port, url.QueryEscape(launchToken))
 	conn, _, err := websocket.Dial(wsCtx, wsURL, nil)
 	if err != nil {
 		t.Fatalf("ws dial: %v", err)
@@ -903,7 +903,7 @@ func TestHealthServiceConsentAndRestart(t *testing.T) {
 	})
 }
 
-func TestMultiProjectIsolationAndPageDelete(t *testing.T) {
+func TestMultiProjectIsolationAndTaskDelete(t *testing.T) {
 	home := t.TempDir()
 	projA := t.TempDir()
 	projB := t.TempDir()
@@ -999,49 +999,49 @@ func TestMultiProjectIsolationAndPageDelete(t *testing.T) {
 		}
 	}
 
-	// Open + act + close + DELETE /__api/pages/<pageId> permanently removes saved checkpoint.
+	// Open + act + close + DELETE /__api/tasks/<taskId> permanently removes saved checkpoint.
 	ctx := context.Background()
-	opened, err := d.OpenPage(ctx, contracts.ApiOpenPageRequest{
+	opened, err := d.OpenTask(ctx, contracts.ApiOpenTaskRequest{
 		Skill:      "alpha",
 		Headless:   true,
 		ProjectDir: projA,
 	})
-	if err != nil || !strings.HasPrefix(opened.PageID, "alpha-") {
-		t.Fatalf("OpenPage: %+v err=%v", opened, err)
+	if err != nil || !strings.HasPrefix(opened.TaskID, "alpha-") {
+		t.Fatalf("OpenTask: %+v err=%v", opened, err)
 	}
-	if _, err := d.PerformAct(ctx, contracts.ApiActRequest{PageID: opened.PageID, Handle: "noop", Gen: 0}); err != nil {
+	if _, err := d.PerformAct(ctx, contracts.ApiActRequest{TaskID: opened.TaskID, Handle: "noop", Gen: 0}); err != nil {
 		t.Fatalf("PerformAct: %v", err)
 	}
-	if _, err := d.ClosePage(ctx, contracts.ApiClosePageRequest{PageID: opened.PageID}); err != nil {
-		t.Fatalf("ClosePage: %v", err)
+	if _, err := d.CloseTask(ctx, contracts.ApiCloseTaskRequest{TaskID: opened.TaskID}); err != nil {
+		t.Fatalf("CloseTask: %v", err)
 	}
-	pagesBefore, err := d.ListPages(ctx, true, false)
+	tasksBefore, err := d.ListTasks(ctx, true, false)
 	if err != nil {
-		t.Fatalf("ListPages: %v", err)
+		t.Fatalf("ListTasks: %v", err)
 	}
 	foundBefore := false
-	for _, p := range pagesBefore.Pages {
-		if p.PageID == opened.PageID {
+	for _, p := range tasksBefore.Tasks {
+		if p.TaskID == opened.TaskID {
 			foundBefore = true
 		}
 	}
 	if !foundBefore {
-		t.Fatalf("expected closed saved page %s in ListPages(all=true)", opened.PageID)
+		t.Fatalf("expected closed saved task %s in ListTasks(all=true)", opened.TaskID)
 	}
 
-	delPage := doReq(t, http.MethodDelete, d.BaseURL()+"/__api/pages/"+opened.PageID, "", headers, nil)
-	if delPage.StatusCode != 200 {
-		t.Fatalf("DELETE /__api/pages/%s: status=%d", opened.PageID, delPage.StatusCode)
+	delTask := doReq(t, http.MethodDelete, d.BaseURL()+"/__api/tasks/"+opened.TaskID, "", headers, nil)
+	if delTask.StatusCode != 200 {
+		t.Fatalf("DELETE /__api/tasks/%s: status=%d", opened.TaskID, delTask.StatusCode)
 	}
-	_ = delPage.Body.Close()
+	_ = delTask.Body.Close()
 
-	pagesAfter, err := d.ListPages(ctx, true, false)
+	tasksAfter, err := d.ListTasks(ctx, true, false)
 	if err != nil {
-		t.Fatalf("ListPages after delete: %v", err)
+		t.Fatalf("ListTasks after delete: %v", err)
 	}
-	for _, p := range pagesAfter.Pages {
-		if p.PageID == opened.PageID {
-			t.Fatalf("deleted page %s still present in ListPages", opened.PageID)
+	for _, p := range tasksAfter.Tasks {
+		if p.TaskID == opened.TaskID {
+			t.Fatalf("deleted task %s still present in ListTasks", opened.TaskID)
 		}
 	}
 }
@@ -1121,33 +1121,33 @@ window.__surface = {
 	})
 
 	ctx := context.Background()
-	opened, err := d.OpenPage(ctx, contracts.ApiOpenPageRequest{
+	opened, err := d.OpenTask(ctx, contracts.ApiOpenTaskRequest{
 		Skill:      "counter",
 		Headless:   true,
 		ProjectDir: project,
 	})
 	if err != nil {
-		t.Fatalf("OpenPage: %v", err)
+		t.Fatalf("OpenTask: %v", err)
 	}
-	promoID := opened.PageID
-	if _, err := d.PerformAct(ctx, contracts.ApiActRequest{PageID: promoID, Handle: "inc", Gen: 0}); err != nil {
+	promoID := opened.TaskID
+	if _, err := d.PerformAct(ctx, contracts.ApiActRequest{TaskID: promoID, Handle: "inc", Gen: 0}); err != nil {
 		t.Fatalf("PerformAct 1: %v", err)
 	}
-	if _, err := d.PerformAct(ctx, contracts.ApiActRequest{PageID: promoID, Handle: "inc", Gen: 1}); err != nil {
+	if _, err := d.PerformAct(ctx, contracts.ApiActRequest{TaskID: promoID, Handle: "inc", Gen: 1}); err != nil {
 		t.Fatalf("PerformAct 2: %v", err)
 	}
-	if d.GetPageRuntime(promoID) != contracts.PageRuntimeHeadless {
-		t.Fatalf("expected headless before promotion, got %s", d.GetPageRuntime(promoID))
+	if d.GetTaskRuntime(promoID) != contracts.TaskRuntimeHeadless {
+		t.Fatalf("expected headless before promotion, got %s", d.GetTaskRuntime(promoID))
 	}
 
 	// Open browser HTML to mint launch token and promote headless -> browser.
-	pageResp := doReq(t, http.MethodGet, d.BaseURL()+"/", fmt.Sprintf("counter.%s.localhost:%d", promoID, info.Port), nil, nil)
-	token := pageResp.Header.Get("X-Surface-Launch-Token")
-	_ = pageResp.Body.Close()
+	taskResp := doReq(t, http.MethodGet, d.BaseURL()+"/", fmt.Sprintf("counter.%s.localhost:%d", promoID, info.Port), nil, nil)
+	token := taskResp.Header.Get("X-Surface-Launch-Token")
+	_ = taskResp.Body.Close()
 
 	wsCtx, wsCancel := context.WithCancel(context.Background())
 	defer wsCancel()
-	wsURL := fmt.Sprintf("ws://127.0.0.1:%d/__surface/rpc?token=%s&skill=counter&pageId=%s", info.Port, url.QueryEscape(token), promoID)
+	wsURL := fmt.Sprintf("ws://127.0.0.1:%d/__surface/rpc?token=%s&skill=counter&taskId=%s", info.Port, url.QueryEscape(token), promoID)
 	conn, _, err := websocket.Dial(wsCtx, wsURL, nil)
 	if err != nil {
 		t.Fatalf("ws dial: %v", err)
@@ -1175,8 +1175,8 @@ window.__surface = {
 	if assigned.Type != "lease_assigned" || assigned.Role != "leader" || assigned.Gen != 2 || !assigned.HasSnapshot || assigned.Snapshot["n"] != float64(2) {
 		t.Fatalf("unexpected promotion frame: %+v", assigned)
 	}
-	if d.GetPageRuntime(promoID) != contracts.PageRuntimeBrowser {
-		t.Fatalf("expected browser runtime after promotion, got %s", d.GetPageRuntime(promoID))
+	if d.GetTaskRuntime(promoID) != contracts.TaskRuntimeBrowser {
+		t.Fatalf("expected browser runtime after promotion, got %s", d.GetTaskRuntime(promoID))
 	}
 }
 
@@ -1222,20 +1222,20 @@ window.__surface = {
 	_ = travResp.Body.Close()
 
 	// HTTP /__api/open -> /__api/batch -> /__api/act (409) -> /__api/close.
-	openResp := decodeBodyJSON[contracts.ApiOpenPageResponse](t, doReq(t, http.MethodPost, d.BaseURL()+"/__api/open", "", auth, map[string]any{
+	openResp := decodeBodyJSON[contracts.ApiOpenTaskResponse](t, doReq(t, http.MethodPost, d.BaseURL()+"/__api/open", "", auth, map[string]any{
 		"skill":      "vault",
 		"headless":   true,
 		"projectDir": project,
 	}))
-	if !strings.HasPrefix(openResp.PageID, "vault-") || openResp.Runtime != contracts.PageRuntimeHeadless {
+	if !strings.HasPrefix(openResp.TaskID, "vault-") || openResp.Runtime != contracts.TaskRuntimeHeadless {
 		t.Fatalf("unexpected /__api/open: %+v", openResp)
 	}
 
 	batchResp := decodeBodyJSON[contracts.ApiBatchResponse](t, doReq(t, http.MethodPost, d.BaseURL()+"/__api/batch", "", auth, map[string]any{
 		"steps": []map[string]any{
-			{"kind": "view", "pageId": openResp.PageID, "route": "/"},
-			{"kind": "act", "pageId": openResp.PageID, "handle": "add", "payload": "one"},
-			{"kind": "act", "pageId": openResp.PageID, "handle": "add", "payload": "two"},
+			{"kind": "view", "taskId": openResp.TaskID, "route": "/"},
+			{"kind": "act", "taskId": openResp.TaskID, "handle": "add", "payload": "one"},
+			{"kind": "act", "taskId": openResp.TaskID, "handle": "add", "payload": "two"},
 		},
 	}))
 	if !batchResp.OK || len(batchResp.Results) != 3 || batchResp.Results[2].Gen == nil || *batchResp.Results[2].Gen != 2 {
@@ -1243,7 +1243,7 @@ window.__surface = {
 	}
 
 	conflictHTTP := doReq(t, http.MethodPost, d.BaseURL()+"/__api/act", "", auth, map[string]any{
-		"pageId": openResp.PageID,
+		"taskId": openResp.TaskID,
 		"handle": "add",
 		"gen":    0,
 	})
@@ -1282,12 +1282,12 @@ window.__surface = {
 	}
 
 	// Audit + diagnose + audit settings.
-	auditResp := decodeBodyJSON[contracts.ApiAuditResponse](t, doReq(t, http.MethodGet, d.BaseURL()+"/__api/audit?pageId="+openResp.PageID, "", auth, nil))
+	auditResp := decodeBodyJSON[contracts.ApiAuditResponse](t, doReq(t, http.MethodGet, d.BaseURL()+"/__api/audit?taskId="+openResp.TaskID, "", auth, nil))
 	if len(auditResp.Events) == 0 || auditResp.Report.TotalEvents != len(auditResp.Events) {
 		t.Fatalf("unexpected /__api/audit: %+v", auditResp)
 	}
-	diagResp := decodeBodyJSON[contracts.ApiDiagnoseResponse](t, doReq(t, http.MethodGet, d.BaseURL()+"/__api/diagnose?pageId="+openResp.PageID, "", auth, nil))
-	if diagResp.PageID != openResp.PageID || diagResp.Report.TotalEvents != len(auditResp.Events) {
+	diagResp := decodeBodyJSON[contracts.ApiDiagnoseResponse](t, doReq(t, http.MethodGet, d.BaseURL()+"/__api/diagnose?taskId="+openResp.TaskID, "", auth, nil))
+	if diagResp.TaskID != openResp.TaskID || diagResp.Report.TotalEvents != len(auditResp.Events) {
 		t.Fatalf("unexpected /__api/diagnose: %+v", diagResp)
 	}
 
@@ -1397,20 +1397,20 @@ window.__surface = {
 	auth := map[string]string{"Authorization": "Bearer " + info.Token}
 
 	// 1. Browser GET / on unbuilt dev skill returns 503 explaining dist/ needs building.
-	pageResp := doReq(t, http.MethodGet, d.BaseURL()+"/", fmt.Sprintf("unbuilt.p-u1.localhost:%d", info.Port), nil, nil)
-	pageBody := readBodyString(t, pageResp)
-	if pageResp.StatusCode != http.StatusServiceUnavailable {
-		t.Fatalf("expected 503 on unbuilt dev skill browser GET /, got %d body=%s", pageResp.StatusCode, pageBody)
+	taskResp := doReq(t, http.MethodGet, d.BaseURL()+"/", fmt.Sprintf("unbuilt.p-u1.localhost:%d", info.Port), nil, nil)
+	taskBody := readBodyString(t, taskResp)
+	if taskResp.StatusCode != http.StatusServiceUnavailable {
+		t.Fatalf("expected 503 on unbuilt dev skill browser GET /, got %d body=%s", taskResp.StatusCode, taskBody)
 	}
-	if !strings.Contains(pageBody, "has not built dist/ yet") {
-		t.Fatalf("expected helpful build message on 503, got %q", pageBody)
+	if !strings.Contains(taskBody, "has not built dist/ yet") {
+		t.Fatalf("expected helpful build message on 503, got %q", taskBody)
 	}
 
 	// 2. Headless open of unbuilt .ts skill returns clear error and logs to LogWriter.
 	openBadResp := doReq(t, http.MethodPost, d.BaseURL()+"/__api/open", "", auth, map[string]any{
 		"skill":    "unbuilt",
 		"headless": true,
-		"pageId":   "p-u2",
+		"taskId":   "p-u2",
 	})
 	openBadBody := readBodyString(t, openBadResp)
 	if openBadResp.StatusCode != http.StatusInternalServerError || !strings.Contains(openBadBody, "has not built dist/surface.js yet") {
@@ -1420,7 +1420,7 @@ window.__surface = {
 		t.Fatalf("expected structured daemon error log in LogWriter, got:\n%s", logs.String())
 	}
 
-	// 3. ClosePage unblocks and tears down a wedged infinite-loop VM cleanly without deadlocking.
+	// 3. CloseTask unblocks and tears down a wedged infinite-loop VM cleanly without deadlocking.
 	openLoopResp := doReq(t, http.MethodPost, d.BaseURL()+"/__api/open", "", auth, map[string]any{
 		"skill":    "loopy",
 		"headless": true,
@@ -1428,12 +1428,12 @@ window.__surface = {
 	if openLoopResp.StatusCode != http.StatusOK {
 		t.Fatalf("open loopy: status=%d body=%s", openLoopResp.StatusCode, readBodyString(t, openLoopResp))
 	}
-	openLoop := decodeBodyJSON[contracts.ApiOpenPageResponse](t, openLoopResp)
+	openLoop := decodeBodyJSON[contracts.ApiOpenTaskResponse](t, openLoopResp)
 
 	actDone := make(chan int, 1)
 	go func() {
 		resp := doReq(t, http.MethodPost, d.BaseURL()+"/__api/act", "", auth, map[string]any{
-			"pageId": openLoop.PageID,
+			"taskId": openLoop.TaskID,
 			"handle": "spin",
 			"gen":    0,
 		})
@@ -1446,14 +1446,14 @@ window.__surface = {
 
 	closeStart := time.Now()
 	closeResp := doReq(t, http.MethodPost, d.BaseURL()+"/__api/close", "", auth, map[string]any{
-		"pageId": openLoop.PageID,
+		"taskId": openLoop.TaskID,
 	})
 	closeBody := readBodyString(t, closeResp)
 	if closeResp.StatusCode != http.StatusOK {
-		t.Fatalf("close wedged page: status=%d body=%s", closeResp.StatusCode, closeBody)
+		t.Fatalf("close wedged task: status=%d body=%s", closeResp.StatusCode, closeBody)
 	}
 	if elapsed := time.Since(closeStart); elapsed > 4*time.Second {
-		t.Fatalf("ClosePage took too long on wedged VM: %s", elapsed)
+		t.Fatalf("CloseTask took too long on wedged VM: %s", elapsed)
 	}
 
 	select {
@@ -1462,7 +1462,7 @@ window.__surface = {
 			t.Fatalf("expected wedged /__api/act to unblock with 500, got %d", actStatus)
 		}
 	case <-time.After(3 * time.Second):
-		t.Fatal("in-flight /__api/act did not unblock after ClosePage")
+		t.Fatal("in-flight /__api/act did not unblock after CloseTask")
 	}
 }
 
@@ -1547,7 +1547,7 @@ func TestServeStudioEmbedsWorkspaceSnapshotFromCookie(t *testing.T) {
 	}
 }
 
-func TestMultiInstancePagesSnapshotsAndReset(t *testing.T) {
+func TestMultiInstanceTasksSnapshotsAndReset(t *testing.T) {
 	home := t.TempDir()
 	project := t.TempDir()
 
@@ -1580,36 +1580,36 @@ window.__surface = {
 	ctx := context.Background()
 
 	// Open twice without explicit ID -> creates two distinct tabs
-	open1, err := d.OpenPage(ctx, contracts.ApiOpenPageRequest{Skill: "tally", Headless: true, ProjectDir: project})
-	if err != nil || !strings.HasPrefix(open1.PageID, "tally-") || open1.Resumed {
-		t.Fatalf("open1 = (%+v, %v), want fresh tally-* pageId", open1, err)
+	open1, err := d.OpenTask(ctx, contracts.ApiOpenTaskRequest{Skill: "tally", Headless: true, ProjectDir: project})
+	if err != nil || !strings.HasPrefix(open1.TaskID, "tally-") || open1.Resumed {
+		t.Fatalf("open1 = (%+v, %v), want fresh tally-* taskId", open1, err)
 	}
-	open2, err := d.OpenPage(ctx, contracts.ApiOpenPageRequest{Skill: "tally", Headless: true, ProjectDir: project})
-	if err != nil || !strings.HasPrefix(open2.PageID, "tally-") || open2.PageID == open1.PageID || open2.Resumed {
-		t.Fatalf("open2 = (%+v, %v), want second distinct tally-* pageId", open2, err)
+	open2, err := d.OpenTask(ctx, contracts.ApiOpenTaskRequest{Skill: "tally", Headless: true, ProjectDir: project})
+	if err != nil || !strings.HasPrefix(open2.TaskID, "tally-") || open2.TaskID == open1.TaskID || open2.Resumed {
+		t.Fatalf("open2 = (%+v, %v), want second distinct tally-* taskId", open2, err)
 	}
 
-	// Explicit PageID resumes existing tab
-	resumed, err := d.OpenPage(ctx, contracts.ApiOpenPageRequest{Skill: "tally", PageID: open1.PageID, Headless: true, ProjectDir: project})
-	if err != nil || resumed.PageID != open1.PageID || !resumed.Resumed {
+	// Explicit TaskID resumes existing tab
+	resumed, err := d.OpenTask(ctx, contracts.ApiOpenTaskRequest{Skill: "tally", TaskID: open1.TaskID, Headless: true, ProjectDir: project})
+	if err != nil || resumed.TaskID != open1.TaskID || !resumed.Resumed {
 		t.Fatalf("expected resumed open1, got (%+v, %v)", resumed, err)
 	}
 
 	// Bare skill name must be rejected with available tabs listed
-	if _, err := d.PerformView(ctx, contracts.ApiViewRequest{PageID: "tally", Route: "/", ProjectDir: project}); err == nil || !strings.Contains(err.Error(), "skill name") || !strings.Contains(err.Error(), open1.PageID) || !strings.Contains(err.Error(), open2.PageID) {
+	if _, err := d.PerformView(ctx, contracts.ApiViewRequest{TaskID: "tally", Route: "/", ProjectDir: project}); err == nil || !strings.Contains(err.Error(), "skill name") || !strings.Contains(err.Error(), open1.TaskID) || !strings.Contains(err.Error(), open2.TaskID) {
 		t.Fatalf("expected bare skill rejection listing both tabs, got %v", err)
 	}
 
 	// Mutate tab 1 independently; tab 2 remains at n=0
-	v1, err := d.PerformView(ctx, contracts.ApiViewRequest{PageID: open1.PageID, Route: "/", ProjectDir: project})
-	if err != nil || v1.PageID != open1.PageID || v1.Result.View.Facts["n"] != float64(0) {
+	v1, err := d.PerformView(ctx, contracts.ApiViewRequest{TaskID: open1.TaskID, Route: "/", ProjectDir: project})
+	if err != nil || v1.TaskID != open1.TaskID || v1.Result.View.Facts["n"] != float64(0) {
 		t.Fatalf("tab1 view failed: (%+v, %v)", v1, err)
 	}
 	batchRes := d.PerformBatch(ctx, contracts.ApiBatchRequest{
 		ProjectDir: project,
 		Steps: []contracts.ApiBatchStep{
-			{Kind: "act", PageID: open1.PageID, Handle: "inc"},
-			{Kind: "act", PageID: open1.PageID, Handle: "inc"},
+			{Kind: "act", TaskID: open1.TaskID, Handle: "inc"},
+			{Kind: "act", TaskID: open1.TaskID, Handle: "inc"},
 		},
 	})
 	if !batchRes.OK || len(batchRes.Results) != 2 || *batchRes.Results[1].Gen != 2 {
@@ -1617,55 +1617,55 @@ window.__surface = {
 	}
 
 	// Manual snapshot on tab 1
-	snapRes, err := d.SaveSnapshot(ctx, open1.PageID, contracts.ApiSaveSnapshotRequest{Label: "Two", ProjectDir: project})
+	snapRes, err := d.SaveSnapshot(ctx, open1.TaskID, contracts.ApiSaveSnapshotRequest{Label: "Two", ProjectDir: project})
 	if err != nil || !snapRes.OK || snapRes.Snapshot.Label != "Two" {
 		t.Fatalf("SaveSnapshot failed: (%+v, %v)", snapRes, err)
 	}
 
 	// Advance tab 1 to n=3, gen=3 then reset -> auto-snapshots n=3, advances gen=4, resets n=0; tab 2 stays untouched
-	if _, err := d.PerformAct(ctx, contracts.ApiActRequest{PageID: open1.PageID, Handle: "inc", Gen: 2, ProjectDir: project}); err != nil {
+	if _, err := d.PerformAct(ctx, contracts.ApiActRequest{TaskID: open1.TaskID, Handle: "inc", Gen: 2, ProjectDir: project}); err != nil {
 		t.Fatalf("PerformAct inc to 3: %v", err)
 	}
-	resetRes, err := d.ResetPage(ctx, open1.PageID, contracts.ApiResetPageRequest{ProjectDir: project})
+	resetRes, err := d.ResetTask(ctx, open1.TaskID, contracts.ApiResetTaskRequest{ProjectDir: project})
 	if err != nil || !resetRes.OK || resetRes.Gen != 4 || resetRes.AutoSnapshot == nil {
-		t.Fatalf("ResetPage failed: (%+v, %v)", resetRes, err)
+		t.Fatalf("ResetTask failed: (%+v, %v)", resetRes, err)
 	}
 
 	// Stale gen=3 after reset must yield 409 Conflict
-	staleAfterReset, err := d.PerformAct(ctx, contracts.ApiActRequest{PageID: open1.PageID, Handle: "inc", Gen: 3, ProjectDir: project})
+	staleAfterReset, err := d.PerformAct(ctx, contracts.ApiActRequest{TaskID: open1.TaskID, Handle: "inc", Gen: 3, ProjectDir: project})
 	if err != nil || staleAfterReset.Status != 409 || staleAfterReset.CurrentGen != 4 {
 		t.Fatalf("expected 409 with currentGen=4 after reset, got (%+v, %v)", staleAfterReset, err)
 	}
 
-	vClean, err := d.PerformView(ctx, contracts.ApiViewRequest{PageID: open1.PageID, Route: "/", Full: true, ProjectDir: project})
+	vClean, err := d.PerformView(ctx, contracts.ApiViewRequest{TaskID: open1.TaskID, Route: "/", Full: true, ProjectDir: project})
 	if err != nil || vClean.Result.View.Facts["n"] != float64(0) {
 		t.Fatalf("expected n=0 after reset, got (%+v, %v)", vClean, err)
 	}
-	vTab2, err := d.PerformView(ctx, contracts.ApiViewRequest{PageID: open2.PageID, Route: "/", Full: true, ProjectDir: project})
+	vTab2, err := d.PerformView(ctx, contracts.ApiViewRequest{TaskID: open2.TaskID, Route: "/", Full: true, ProjectDir: project})
 	if err != nil || vTab2.Result.View.Facts["n"] != float64(0) || vTab2.Result.Gen != 0 {
 		t.Fatalf("expected tab2 untouched at gen=0,n=0, got (%+v, %v)", vTab2, err)
 	}
 
 	// Restore manual snapshot ("Two") on tab 1 -> gen advances to 5, n=2
-	restoreRes, err := d.RestoreSnapshot(ctx, open1.PageID, snapRes.Snapshot.ID, contracts.ApiRestoreSnapshotRequest{ProjectDir: project})
+	restoreRes, err := d.RestoreSnapshot(ctx, open1.TaskID, snapRes.Snapshot.ID, contracts.ApiRestoreSnapshotRequest{ProjectDir: project})
 	if err != nil || !restoreRes.OK || restoreRes.Gen != 5 {
 		t.Fatalf("RestoreSnapshot failed: (%+v, %v)", restoreRes, err)
 	}
-	vRestored, err := d.PerformView(ctx, contracts.ApiViewRequest{PageID: open1.PageID, Route: "/", Full: true, ProjectDir: project})
+	vRestored, err := d.PerformView(ctx, contracts.ApiViewRequest{TaskID: open1.TaskID, Route: "/", Full: true, ProjectDir: project})
 	if err != nil || vRestored.Result.View.Facts["n"] != float64(2) {
 		t.Fatalf("expected n=2 after restore, got (%+v, %v)", vRestored, err)
 	}
 
 	// Verify handleStateFlush is suppressed while slot.reloading == true
-	slot := d.getSlot(open1.PageID)
+	slot := d.getSlot(open1.TaskID)
 	slot.mu.Lock()
 	slot.reloading = true
 	slot.mu.Unlock()
-	d.handleStateFlush(wsSocketData{PageID: open1.PageID, Skill: "tally", ProjectDir: project}, json.RawMessage(`{"n":999}`))
+	d.handleStateFlush(wsSocketData{TaskID: open1.TaskID, Skill: "tally", ProjectDir: project}, json.RawMessage(`{"n":999}`))
 	slot.mu.Lock()
 	slot.reloading = false
 	slot.mu.Unlock()
-	savedNow, err := d.saves.Load(ctx, open1.PageID)
+	savedNow, err := d.saves.Load(ctx, open1.TaskID)
 	if err != nil || savedNow == nil {
 		t.Fatalf("expected save envelope present, got (%+v, %v)", savedNow, err)
 	}
@@ -1674,11 +1674,11 @@ window.__surface = {
 	}
 
 	// List & Delete snapshot
-	listed, err := d.ListSnapshots(ctx, open1.PageID, project)
+	listed, err := d.ListSnapshots(ctx, open1.TaskID, project)
 	if err != nil || len(listed.Snapshots) < 2 {
 		t.Fatalf("expected >=2 snapshots, got (%+v, %v)", listed, err)
 	}
-	delRes, err := d.DeleteSnapshot(ctx, open1.PageID, snapRes.Snapshot.ID, project)
+	delRes, err := d.DeleteSnapshot(ctx, open1.TaskID, snapRes.Snapshot.ID, project)
 	if err != nil || !delRes.Removed {
 		t.Fatalf("DeleteSnapshot failed: (%+v, %v)", delRes, err)
 	}
@@ -1741,13 +1741,13 @@ func TestSkillAuditFilterAndSettingsViewWS(t *testing.T) {
 
 	// Verify /__api/audit?skill=alpha filters out beta events
 	if err := d.appendAudit(ctx, contracts.AuditEvent{
-		TS: nowISO(), PageID: "alpha-1111", Skill: "alpha", Actor: contracts.AuditActorAgent,
+		TS: nowISO(), TaskID: "alpha-1111", Skill: "alpha", Actor: contracts.AuditActorAgent,
 		ProjectDir: project, Scope: "project", Kind: contracts.AuditKindView, Route: "/", Gen: 0,
 	}); err != nil {
 		t.Fatalf("appendAudit alpha: %v", err)
 	}
 	if err := d.appendAudit(ctx, contracts.AuditEvent{
-		TS: nowISO(), PageID: "beta-2222", Skill: "beta", Actor: contracts.AuditActorAgent,
+		TS: nowISO(), TaskID: "beta-2222", Skill: "beta", Actor: contracts.AuditActorAgent,
 		ProjectDir: project, Scope: "project", Kind: contracts.AuditKindView, Route: "/", Gen: 0,
 	}); err != nil {
 		t.Fatalf("appendAudit beta: %v", err)
@@ -1767,7 +1767,7 @@ func TestSkillAuditFilterAndSettingsViewWS(t *testing.T) {
 		t.Fatalf("unexpected user skill settings snapshot: %+v", patched)
 	}
 
-	// Serve settings iframe — must NOT create a page slot or save file
+	// Serve settings iframe — must NOT create a task slot or save file
 	settingsHost := fmt.Sprintf("alpha.baba-settings.localhost:%d", info.Port)
 	settingsHTMLResp := doReq(t, http.MethodGet, d.BaseURL()+"/?__view=settings&__project="+url.QueryEscape(proj.Slug), settingsHost, nil, nil)
 	settingsToken := settingsHTMLResp.Header.Get("X-Surface-Launch-Token")
@@ -1779,7 +1779,7 @@ func TestSkillAuditFilterAndSettingsViewWS(t *testing.T) {
 		t.Fatalf("expected bootstrap view=settings in HTML")
 	}
 	if d.getSlot("baba-settings") != nil {
-		t.Fatalf("settings view must not register a page slot")
+		t.Fatalf("settings view must not register a task slot")
 	}
 	if saved, _ := d.saves.Load(ctx, "baba-settings"); saved != nil {
 		t.Fatalf("settings view must not create a save file")
@@ -1794,7 +1794,7 @@ func TestSkillAuditFilterAndSettingsViewWS(t *testing.T) {
 	wsCtx, wsCancel := context.WithCancel(context.Background())
 	defer wsCancel()
 
-	tabConn, _, err := websocket.Dial(wsCtx, fmt.Sprintf("ws://127.0.0.1:%d/__surface/rpc?token=%s&skill=alpha&pageId=alpha-tab1", info.Port, url.QueryEscape(tabToken)), nil)
+	tabConn, _, err := websocket.Dial(wsCtx, fmt.Sprintf("ws://127.0.0.1:%d/__surface/rpc?token=%s&skill=alpha&taskId=alpha-tab1", info.Port, url.QueryEscape(tabToken)), nil)
 	if err != nil {
 		t.Fatalf("tab ws dial: %v", err)
 	}
@@ -1803,7 +1803,7 @@ func TestSkillAuditFilterAndSettingsViewWS(t *testing.T) {
 		t.Fatalf("tab ws hello: %v", err)
 	}
 
-	settingsConn, _, err := websocket.Dial(wsCtx, fmt.Sprintf("ws://127.0.0.1:%d/__surface/rpc?token=%s&skill=alpha&pageId=baba-settings", info.Port, url.QueryEscape(settingsToken)), nil)
+	settingsConn, _, err := websocket.Dial(wsCtx, fmt.Sprintf("ws://127.0.0.1:%d/__surface/rpc?token=%s&skill=alpha&taskId=baba-settings", info.Port, url.QueryEscape(settingsToken)), nil)
 	if err != nil {
 		t.Fatalf("settings ws dial: %v", err)
 	}

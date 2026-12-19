@@ -68,7 +68,7 @@ func AnalyzeAuditEvents(events []contracts.AuditEvent, opts DiagnoseOptions) con
 		contracts.AuditKindView:    0,
 		contracts.AuditKindAct:     0,
 		contracts.AuditKindSyscall: 0,
-		contracts.AuditKindPage:    0,
+		contracts.AuditKindTask:    0,
 	}
 
 	type viewBloatEntry struct {
@@ -371,12 +371,12 @@ func AnalyzeAuditEvents(events []contracts.AuditEvent, opts DiagnoseOptions) con
 func FormatDiagnosticReport(report contracts.DiagnosticReport) string {
 	lines := []string{
 		fmt.Sprintf(
-			"audit events: %d (view=%d, act=%d, syscall=%d, page=%d)",
+			"audit events: %d (view=%d, act=%d, syscall=%d, task=%d)",
 			report.TotalEvents,
 			report.ByKind[contracts.AuditKindView],
 			report.ByKind[contracts.AuditKindAct],
 			report.ByKind[contracts.AuditKindSyscall],
-			report.ByKind[contracts.AuditKindPage],
+			report.ByKind[contracts.AuditKindTask],
 		),
 	}
 

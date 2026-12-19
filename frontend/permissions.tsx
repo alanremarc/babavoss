@@ -142,7 +142,7 @@ export function PermissionsPage() {
             <section className="flex flex-col gap-2">
               <Head title="Pending denials" count={pending.length} tone="text-warning" />
               {pending.map((alert) => (
-                <Alert key={`${alert.skill}:${alert.capability}:${alert.pageId}`}>
+                <Alert key={`${alert.skill}:${alert.capability}:${alert.taskId}`}>
                   <ShieldAlertIcon />
                   <AlertTitle>
                     {alert.skill} requested <code className="font-mono">{alert.capability}</code>
@@ -185,12 +185,12 @@ export function PermissionsPage() {
           )}
 
           <section className="flex flex-col">
-            <Head title={isProject ? "Project page grants" : "User page grants"} count={skills.length} />
+            <Head title={isProject ? "Project skill grants" : "User skill grants"} count={skills.length} />
             {skills.length === 0 ? (
               <p className="border-y border-border/60 py-3 text-body text-muted-foreground">
                 {isProject
-                  ? "No workspace skill pages with capabilities found in this directory."
-                  : "No user-level skill pages found in ~/."}
+                  ? "No workspace skills with capabilities found in this directory."
+                  : "No user-level skills found in ~/."}
               </p>
             ) : (
               <div className="divide-y divide-border/60 border-y border-border/60">
@@ -238,7 +238,7 @@ export function PermissionsPage() {
                                   disabled={busy || s.mode === "dev"}
                                   tip={
                                     s.mode === "dev"
-                                      ? "Pack this page before saving to git-tracked .baba/permissions.json"
+                                      ? "Pack this skill before saving to git-tracked .baba/permissions.json"
                                       : "Save SHA-256-pinned grant to git-tracked .baba/permissions.json"
                                   }
                                   onClick={() =>

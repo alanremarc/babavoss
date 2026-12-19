@@ -385,7 +385,7 @@ func TestQjsRuntime_AllFourRealSkillsRoundTrip(t *testing.T) {
 			// Phase 1: launch first instance from real dist/surface.js, view, act, view, dump.
 			srv1 := newMockRPCServer(t)
 			spec1 := contracts.HeadlessLaunchSpec{
-				PageID:      "page-" + tc.name + "-1",
+				TaskID:      "task-" + tc.name + "-1",
 				RPCURL:      srv1.wsURL(),
 				LaunchToken: "tok-1",
 				Skill: contracts.DiscoveredSkill{
@@ -436,7 +436,7 @@ func TestQjsRuntime_AllFourRealSkillsRoundTrip(t *testing.T) {
 			}
 
 			spec2 := contracts.HeadlessLaunchSpec{
-				PageID:      "page-" + tc.name + "-2",
+				TaskID:      "task-" + tc.name + "-2",
 				RPCURL:      srv2.wsURL(),
 				LaunchToken: "tok-2",
 				Skill: contracts.DiscoveredSkill{
@@ -490,7 +490,7 @@ func TestQjsRuntime_SandboxIsolationAndBrowserGlobals(t *testing.T) {
 			typeofWebSocket: typeof WebSocket,
 			headless: window.__SURFACE_HEADLESS,
 			skill: window.__SURFACE_SKILL,
-			pageId: window.__SURFACE_PAGE_ID,
+			taskId: window.__SURFACE_TASK_ID,
 			launchToken: window.__SURFACE_LAUNCH_TOKEN,
 			rpcUrlSet: typeof window.__SURFACE_RPC_URL === "string" && window.__SURFACE_RPC_URL.length > 0,
 			windowIsGlobal: window === globalThis && self === globalThis,
@@ -519,7 +519,7 @@ func TestQjsRuntime_SandboxIsolationAndBrowserGlobals(t *testing.T) {
 	`
 
 	inst, err := rt.Launch(context.Background(), contracts.HeadlessLaunchSpec{
-		PageID:          "pg-iso-1",
+		TaskID:          "pg-iso-1",
 		RPCURL:          srv.wsURL(),
 		LaunchToken:     "secret-tok",
 		EntryBundleCode: bundle,
@@ -558,7 +558,7 @@ func TestQjsRuntime_SandboxIsolationAndBrowserGlobals(t *testing.T) {
 	assertFact("typeofWebSocket", "undefined")
 	assertFact("headless", true)
 	assertFact("skill", "iso-probe")
-	assertFact("pageId", "pg-iso-1")
+	assertFact("taskId", "pg-iso-1")
 	assertFact("launchToken", "secret-tok")
 	assertFact("rpcUrlSet", true)
 	assertFact("windowIsGlobal", true)
@@ -652,7 +652,7 @@ func TestQjsRuntime_AsyncSyscallsAndErrorShapePropagation(t *testing.T) {
 
 	rt := NewQjsRuntime()
 	inst, err := rt.Launch(context.Background(), contracts.HeadlessLaunchSpec{
-		PageID:          "pg-sys-1",
+		TaskID:          "pg-sys-1",
 		RPCURL:          srv.wsURL(),
 		LaunchToken:     "tok-sys",
 		EntryBundleCode: bundle,
@@ -743,7 +743,7 @@ func TestQjsRuntime_RealReviewSkillMultiSyscallSyncGit(t *testing.T) {
 
 	rt := NewQjsRuntime()
 	inst, err := rt.Launch(context.Background(), contracts.HeadlessLaunchSpec{
-		PageID:      "pg-review-git",
+		TaskID:      "pg-review-git",
 		RPCURL:      srv.wsURL(),
 		LaunchToken: "tok-git",
 		Skill: contracts.DiscoveredSkill{
@@ -784,7 +784,7 @@ func TestQjsRuntime_StopCleanTeardownAndConcurrency(t *testing.T) {
 			defer wg.Done()
 			srv := newMockRPCServer(t)
 			inst, err := rt.Launch(context.Background(), contracts.HeadlessLaunchSpec{
-				PageID:      fmt.Sprintf("pg-race-%d", idx),
+				TaskID:      fmt.Sprintf("pg-race-%d", idx),
 				RPCURL:      srv.wsURL(),
 				LaunchToken: fmt.Sprintf("tok-%d", idx),
 				EntryBundleCode: `
@@ -935,7 +935,7 @@ func TestLightpandaCDPClientAndNavigation(t *testing.T) {
 	defer client.close()
 
 	err = navigateLightpandaCDP(ctx, client, contracts.HeadlessLaunchSpec{
-		PageURL:     "http://explorer.p1.localhost:7777/?foo=bar",
+		TaskURL:     "http://explorer.p1.localhost:7777/?foo=bar",
 		LaunchToken: "tok+123",
 	})
 	if err != nil {
@@ -1071,7 +1071,7 @@ window.__surface = {
 	rt := NewQjsRuntime(WithExecTimeout(350 * time.Millisecond))
 	srv := newMockRPCServer(t)
 	inst, err := rt.Launch(context.Background(), contracts.HeadlessLaunchSpec{
-		PageID:      "p-loop",
+		TaskID:      "p-loop",
 		RPCURL:      srv.wsURL(),
 		LaunchToken: "tok-loop",
 		Skill: contracts.DiscoveredSkill{
@@ -1111,7 +1111,7 @@ window.__surface = {
 	// Verify a fresh QJS instance still launches cleanly after the previous context cancellation.
 	srv2 := newMockRPCServer(t)
 	inst2, err := rt.Launch(context.Background(), contracts.HeadlessLaunchSpec{
-		PageID:      "p-loop-ok",
+		TaskID:      "p-loop-ok",
 		RPCURL:      srv2.wsURL(),
 		LaunchToken: "tok-loop-ok",
 		Skill: contracts.DiscoveredSkill{
@@ -1169,7 +1169,7 @@ window.__surface = {
 	)
 	srv := newMockRPCServer(t)
 	inst, err := rt.Launch(context.Background(), contracts.HeadlessLaunchSpec{
-		PageID:      "p-membomb",
+		TaskID:      "p-membomb",
 		RPCURL:      srv.wsURL(),
 		LaunchToken: "tok-membomb",
 		Skill: contracts.DiscoveredSkill{

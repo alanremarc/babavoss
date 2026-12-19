@@ -1,9 +1,9 @@
-// WebSocket RPC frames between Baba Studio Host and Page VMs plus CLI/Studio control API envelopes.
+// WebSocket RPC frames between Baba Studio Host and Task VMs plus CLI/Studio control API envelopes.
 package contracts
 
 import "encoding/json"
 
-// ClientRole identifies whether a Page VM WebSocket client is a browser tab or headless runtime.
+// ClientRole identifies whether a Task VM WebSocket client is a browser tab or headless runtime.
 type ClientRole string
 
 const (
@@ -11,7 +11,7 @@ const (
 	ClientRoleHeadless ClientRole = "headless"
 )
 
-// RpcClientToDaemon is a WebSocket RPC message sent from a Page VM client to the daemon.
+// RpcClientToDaemon is a WebSocket RPC message sent from a Task VM client to the daemon.
 type RpcClientToDaemon struct {
 	Type    string             `json:"type"`
 	Role    ClientRole         `json:"role,omitempty"`
@@ -106,7 +106,7 @@ func (m RpcClientToDaemon) MarshalJSON() ([]byte, error) {
 	}
 }
 
-// RpcDaemonToClient is a WebSocket RPC message sent from the daemon to a Page VM client.
+// RpcDaemonToClient is a WebSocket RPC message sent from the daemon to a Task VM client.
 type RpcDaemonToClient struct {
 	Type          string                        `json:"type"`
 	Role          LeaseRole                     `json:"role,omitempty"`
@@ -333,8 +333,8 @@ type ApiProjectSummary struct {
 	IconFgColor string `json:"iconFgColor,omitempty"`
 	Exists      bool   `json:"exists"`
 	SkillCount  int    `json:"skillCount"`
-	OpenPages   int    `json:"openPages"`
-	SavedPages  int    `json:"savedPages"`
+	OpenTasks   int    `json:"openTasks"`
+	SavedTasks  int    `json:"savedTasks"`
 }
 
 // ApiProjectsResponse is returned by GET /__api/projects.
@@ -354,13 +354,13 @@ type ApiSkillsResponse struct {
 	Skills []ApiSkillSummary `json:"skills"`
 }
 
-// ApiPageSummary is a page row returned by GET /__api/pages.
-type ApiPageSummary struct {
-	PageID        string          `json:"pageId"`
+// ApiTaskSummary is a task row returned by GET /__api/tasks.
+type ApiTaskSummary struct {
+	TaskID        string          `json:"taskId"`
 	Skill         string          `json:"skill"`
 	Title         string          `json:"title,omitempty"`
 	ProjectDir    string          `json:"projectDir"`
-	Runtime       PageRuntimeKind `json:"runtime"`
+	Runtime       TaskRuntimeKind `json:"runtime"`
 	Gen           int             `json:"gen"`
 	Route         string          `json:"route"`
 	URL           string          `json:"url"`
@@ -370,124 +370,124 @@ type ApiPageSummary struct {
 	SnapshotCount int             `json:"snapshotCount,omitempty"`
 }
 
-// ApiPagesResponse is returned by GET /__api/pages.
-type ApiPagesResponse struct {
-	Notices []PageNotice     `json:"notices"`
-	Pages   []ApiPageSummary `json:"pages"`
+// ApiTasksResponse is returned by GET /__api/tasks.
+type ApiTasksResponse struct {
+	Notices []TaskNotice     `json:"notices"`
+	Tasks   []ApiTaskSummary `json:"tasks"`
 }
 
-// ApiOpenPageRequest is sent to POST /__api/pages/open.
-type ApiOpenPageRequest struct {
+// ApiOpenTaskRequest is sent to POST /__api/tasks/open.
+type ApiOpenTaskRequest struct {
 	Skill      string `json:"skill"`
-	PageID     string `json:"pageId,omitempty"`
+	TaskID     string `json:"taskId,omitempty"`
 	Headless   bool   `json:"headless,omitempty"`
 	ProjectDir string `json:"projectDir,omitempty"`
 }
 
-// ApiOpenPageResponse is returned by POST /__api/pages/open.
-type ApiOpenPageResponse struct {
-	PageID    string          `json:"pageId"`
+// ApiOpenTaskResponse is returned by POST /__api/tasks/open.
+type ApiOpenTaskResponse struct {
+	TaskID    string          `json:"taskId"`
 	Skill     string          `json:"skill"`
-	Runtime   PageRuntimeKind `json:"runtime"`
+	Runtime   TaskRuntimeKind `json:"runtime"`
 	Gen       int             `json:"gen"`
 	URL       string          `json:"url"`
 	StudioURL string          `json:"studioUrl"`
 	Resumed   bool            `json:"resumed"`
 }
 
-// ApiClosePageRequest is sent to POST /__api/pages/close.
-type ApiClosePageRequest struct {
-	PageID     string `json:"pageId"`
+// ApiCloseTaskRequest is sent to POST /__api/tasks/close.
+type ApiCloseTaskRequest struct {
+	TaskID     string `json:"taskId"`
 	ProjectDir string `json:"projectDir,omitempty"`
 }
 
-// ApiClosePageResponse is returned by POST /__api/pages/close.
-type ApiClosePageResponse struct {
+// ApiCloseTaskResponse is returned by POST /__api/tasks/close.
+type ApiCloseTaskResponse struct {
 	OK     bool   `json:"ok"`
-	PageID string `json:"pageId"`
+	TaskID string `json:"taskId"`
 	Gen    int    `json:"gen"`
 	Saved  bool   `json:"saved"`
 }
 
-// ApiReloadPageRequest is sent to POST /__api/pages/reload.
-type ApiReloadPageRequest struct {
-	PageID     string `json:"pageId"`
+// ApiReloadTaskRequest is sent to POST /__api/tasks/reload.
+type ApiReloadTaskRequest struct {
+	TaskID     string `json:"taskId"`
 	ProjectDir string `json:"projectDir,omitempty"`
 }
 
-// ApiReloadPageResponse is returned by POST /__api/pages/reload.
-type ApiReloadPageResponse struct {
+// ApiReloadTaskResponse is returned by POST /__api/tasks/reload.
+type ApiReloadTaskResponse struct {
 	OK           bool   `json:"ok"`
-	PageID       string `json:"pageId"`
+	TaskID       string `json:"taskId"`
 	Skill        string `json:"skill"`
 	Gen          int    `json:"gen"`
 	BundleSha256 string `json:"bundleSha256"`
 }
 
-// ApiListSnapshotsResponse is returned by GET /__api/pages/<target>/snapshots.
+// ApiListSnapshotsResponse is returned by GET /__api/tasks/<target>/snapshots.
 type ApiListSnapshotsResponse struct {
-	PageID    string             `json:"pageId"`
+	TaskID    string             `json:"taskId"`
 	Skill     string             `json:"skill"`
-	Snapshots []PageSnapshotMeta `json:"snapshots"`
+	Snapshots []TaskSnapshotMeta `json:"snapshots"`
 }
 
-// ApiSaveSnapshotRequest is sent to POST /__api/pages/<target>/snapshots.
+// ApiSaveSnapshotRequest is sent to POST /__api/tasks/<target>/snapshots.
 type ApiSaveSnapshotRequest struct {
 	Label      string `json:"label,omitempty"`
 	ProjectDir string `json:"projectDir,omitempty"`
 	Project    string `json:"project,omitempty"`
 }
 
-// ApiSaveSnapshotResponse is returned by POST /__api/pages/<target>/snapshots.
+// ApiSaveSnapshotResponse is returned by POST /__api/tasks/<target>/snapshots.
 type ApiSaveSnapshotResponse struct {
 	OK       bool             `json:"ok"`
-	PageID   string           `json:"pageId"`
+	TaskID   string           `json:"taskId"`
 	Skill    string           `json:"skill"`
-	Snapshot PageSnapshotMeta `json:"snapshot"`
+	Snapshot TaskSnapshotMeta `json:"snapshot"`
 }
 
-// ApiRestoreSnapshotRequest is sent to POST /__api/pages/<target>/snapshots/<snapshotId>/restore.
+// ApiRestoreSnapshotRequest is sent to POST /__api/tasks/<target>/snapshots/<snapshotId>/restore.
 type ApiRestoreSnapshotRequest struct {
 	ProjectDir string `json:"projectDir,omitempty"`
 	Project    string `json:"project,omitempty"`
 }
 
-// ApiRestoreSnapshotResponse is returned by POST /__api/pages/<target>/snapshots/<snapshotId>/restore.
+// ApiRestoreSnapshotResponse is returned by POST /__api/tasks/<target>/snapshots/<snapshotId>/restore.
 type ApiRestoreSnapshotResponse struct {
 	OK           bool              `json:"ok"`
-	PageID       string            `json:"pageId"`
+	TaskID       string            `json:"taskId"`
 	Skill        string            `json:"skill"`
 	Gen          int               `json:"gen"`
-	Restored     PageSnapshotMeta  `json:"restored"`
-	AutoSnapshot *PageSnapshotMeta `json:"autoSnapshot,omitempty"`
+	Restored     TaskSnapshotMeta  `json:"restored"`
+	AutoSnapshot *TaskSnapshotMeta `json:"autoSnapshot,omitempty"`
 }
 
-// ApiResetPageRequest is sent to POST /__api/pages/<target>/reset.
-type ApiResetPageRequest struct {
+// ApiResetTaskRequest is sent to POST /__api/tasks/<target>/reset.
+type ApiResetTaskRequest struct {
 	ProjectDir string `json:"projectDir,omitempty"`
 	Project    string `json:"project,omitempty"`
 }
 
-// ApiResetPageResponse is returned by POST /__api/pages/<target>/reset.
-type ApiResetPageResponse struct {
+// ApiResetTaskResponse is returned by POST /__api/tasks/<target>/reset.
+type ApiResetTaskResponse struct {
 	OK           bool              `json:"ok"`
-	PageID       string            `json:"pageId"`
+	TaskID       string            `json:"taskId"`
 	Skill        string            `json:"skill"`
 	Gen          int               `json:"gen"`
-	AutoSnapshot *PageSnapshotMeta `json:"autoSnapshot,omitempty"`
+	AutoSnapshot *TaskSnapshotMeta `json:"autoSnapshot,omitempty"`
 }
 
-// ApiDeleteSnapshotResponse is returned by DELETE /__api/pages/<target>/snapshots/<snapshotId>.
+// ApiDeleteSnapshotResponse is returned by DELETE /__api/tasks/<target>/snapshots/<snapshotId>.
 type ApiDeleteSnapshotResponse struct {
 	OK         bool   `json:"ok"`
-	PageID     string `json:"pageId"`
+	TaskID     string `json:"taskId"`
 	SnapshotID string `json:"snapshotId"`
 	Removed    bool   `json:"removed"`
 }
 
 // ApiViewRequest is sent to POST /__api/view.
 type ApiViewRequest struct {
-	PageID     string `json:"pageId"`
+	TaskID     string `json:"taskId"`
 	Route      string `json:"route"`
 	Full       bool   `json:"full,omitempty"`
 	ProjectDir string `json:"projectDir,omitempty"`
@@ -495,15 +495,15 @@ type ApiViewRequest struct {
 
 // ApiViewResponse is returned by POST /__api/view.
 type ApiViewResponse struct {
-	PageID  string         `json:"pageId"`
+	TaskID  string         `json:"taskId"`
 	Skill   string         `json:"skill"`
-	Notices []PageNotice   `json:"notices"`
+	Notices []TaskNotice   `json:"notices"`
 	Result  ViewReadResult `json:"result"`
 }
 
 // ApiActRequest is sent to POST /__api/act.
 type ApiActRequest struct {
-	PageID     string `json:"pageId"`
+	TaskID     string `json:"taskId"`
 	Handle     string `json:"handle"`
 	Payload    any    `json:"payload,omitempty"`
 	Gen        int    `json:"gen"`
@@ -515,7 +515,7 @@ type ApiActRequest struct {
 type ApiActResponse struct {
 	OK          bool            `json:"ok"`
 	Status      int             `json:"status"`
-	PageID      string          `json:"pageId"`
+	TaskID      string          `json:"taskId"`
 	Skill       string          `json:"skill"`
 	Gen         int             `json:"gen,omitempty"`
 	Quiet       bool            `json:"quiet,omitempty"`
@@ -527,7 +527,7 @@ type ApiActResponse struct {
 	Diff        *ViewDiff       `json:"diff,omitempty"`
 	View        *ViewReadResult `json:"view,omitempty"`
 	ViewSnap    *ViewSnapshot   `json:"-"`
-	Notices     []PageNotice    `json:"notices"`
+	Notices     []TaskNotice    `json:"notices"`
 	// JournalInvite is set on the refusal or conflict that completes a friction streak: the moment to ask why.
 	JournalInvite bool `json:"journalInvite,omitempty"`
 }
@@ -536,23 +536,23 @@ type ApiActResponse struct {
 func (r ApiActResponse) MarshalJSON() ([]byte, error) {
 	notices := r.Notices
 	if notices == nil {
-		notices = []PageNotice{}
+		notices = []TaskNotice{}
 	}
 	switch r.Status {
 	case 200:
 		return json.Marshal(struct {
 			OK      bool            `json:"ok"`
 			Status  int             `json:"status"`
-			PageID  string          `json:"pageId"`
+			TaskID  string          `json:"taskId"`
 			Skill   string          `json:"skill"`
 			Gen     int             `json:"gen"`
 			Quiet   bool            `json:"quiet"`
 			Route   string          `json:"route,omitempty"`
 			Summary string          `json:"summary,omitempty"`
-			Notices []PageNotice    `json:"notices"`
+			Notices []TaskNotice    `json:"notices"`
 			View    *ViewReadResult `json:"view,omitempty"`
 		}{
-			OK: true, Status: 200, PageID: r.PageID, Skill: r.Skill,
+			OK: true, Status: 200, TaskID: r.TaskID, Skill: r.Skill,
 			Gen: r.Gen, Quiet: r.Quiet, Route: r.Route, Summary: r.Summary,
 			Notices: notices, View: r.View,
 		})
@@ -560,30 +560,30 @@ func (r ApiActResponse) MarshalJSON() ([]byte, error) {
 		return json.Marshal(struct {
 			OK      bool         `json:"ok"`
 			Status  int          `json:"status"`
-			PageID  string       `json:"pageId"`
+			TaskID  string       `json:"taskId"`
 			Skill   string       `json:"skill"`
 			Gen     int          `json:"gen"`
 			Reason  string       `json:"reason"`
-			Notices []PageNotice `json:"notices"`
+			Notices []TaskNotice `json:"notices"`
 			Invite  bool         `json:"journalInvite,omitempty"`
 		}{
-			OK: false, Status: 422, PageID: r.PageID, Skill: r.Skill,
+			OK: false, Status: 422, TaskID: r.TaskID, Skill: r.Skill,
 			Gen: r.Gen, Reason: r.Reason, Notices: notices, Invite: r.JournalInvite,
 		})
 	case 409:
 		return json.Marshal(struct {
 			OK          bool          `json:"ok"`
 			Status      int           `json:"status"`
-			PageID      string        `json:"pageId"`
+			TaskID      string        `json:"taskId"`
 			Skill       string        `json:"skill"`
 			ExpectedGen int           `json:"expectedGen"`
 			CurrentGen  int           `json:"currentGen"`
 			Diff        *ViewDiff     `json:"diff,omitempty"`
 			View        *ViewSnapshot `json:"view,omitempty"`
-			Notices     []PageNotice  `json:"notices"`
+			Notices     []TaskNotice  `json:"notices"`
 			Invite      bool          `json:"journalInvite,omitempty"`
 		}{
-			OK: false, Status: 409, PageID: r.PageID, Skill: r.Skill,
+			OK: false, Status: 409, TaskID: r.TaskID, Skill: r.Skill,
 			ExpectedGen: r.ExpectedGen, CurrentGen: r.CurrentGen,
 			Diff: r.Diff, View: r.ViewSnap, Notices: notices, Invite: r.JournalInvite,
 		})
@@ -598,7 +598,7 @@ func (r ApiActResponse) MarshalJSON() ([]byte, error) {
 // ApiBatchStep is a single view or act step inside ApiBatchRequest.
 type ApiBatchStep struct {
 	Kind    string `json:"kind"`
-	PageID  string `json:"pageId"`
+	TaskID  string `json:"taskId"`
 	Route   string `json:"route,omitempty"`
 	Full    bool   `json:"full,omitempty"`
 	Handle  string `json:"handle,omitempty"`
@@ -627,7 +627,7 @@ type ApiBatchStepResult struct {
 // ApiBatchResponse is returned by POST /__api/batch.
 type ApiBatchResponse struct {
 	OK      bool                 `json:"ok"`
-	Notices []PageNotice         `json:"notices"`
+	Notices []TaskNotice         `json:"notices"`
 	Results []ApiBatchStepResult `json:"results"`
 }
 
@@ -669,7 +669,7 @@ type ApiRevokeResponse struct {
 // PendingPermissionAlert records a recently denied syscall awaiting human approval in Studio.
 type PendingPermissionAlert struct {
 	Skill      string          `json:"skill"`
-	PageID     string          `json:"pageId"`
+	TaskID     string          `json:"taskId"`
 	Capability CapabilityName  `json:"capability"`
 	Target     string          `json:"target"`
 	Reason     string          `json:"reason"`
@@ -689,7 +689,7 @@ type ApiPermissionsResponse struct {
 
 // ApiAuditResponse is returned by GET /__api/audit.
 type ApiAuditResponse struct {
-	PageID      string                `json:"pageId,omitempty"`
+	TaskID      string                `json:"taskId,omitempty"`
 	Skill       string                `json:"skill,omitempty"`
 	Scope       string                `json:"scope,omitempty"`
 	ProjectSlug string                `json:"projectSlug,omitempty"`
@@ -710,7 +710,7 @@ type ApiAuditSettingsPatchRequest struct {
 
 // ApiDiagnoseResponse is returned by GET /__api/diagnose.
 type ApiDiagnoseResponse struct {
-	PageID string           `json:"pageId,omitempty"`
+	TaskID string           `json:"taskId,omitempty"`
 	Report DiagnosticReport `json:"report"`
 }
 
@@ -743,16 +743,16 @@ type ServiceStatus struct {
 	RemoveCommand  string             `json:"removeCommand"`
 }
 
-// HostHealth reports live daemon memory, CPU, page, and SSE health metrics.
+// HostHealth reports live daemon memory, CPU, task, and SSE health metrics.
 type HostHealth struct {
 	Status             string  `json:"status"`
 	RSSBytes           int64   `json:"rssBytes"`
 	HeapUsedBytes      int64   `json:"heapUsedBytes"`
 	HeapTotalBytes     int64   `json:"heapTotalBytes"`
 	CPUPercent         float64 `json:"cpuPercent"`
-	OpenPages          int     `json:"openPages"`
-	BrowserPages       int     `json:"browserPages"`
-	HeadlessPages      int     `json:"headlessPages"`
+	OpenTasks          int     `json:"openTasks"`
+	BrowserTasks       int     `json:"browserTasks"`
+	HeadlessTasks      int     `json:"headlessTasks"`
 	SSEClients         int     `json:"sseClients"`
 	PendingPermissions int     `json:"pendingPermissions"`
 }
@@ -791,14 +791,14 @@ type ApiRestartResponse struct {
 type StudioEventKind string
 
 const (
-	StudioEventPagesChanged       StudioEventKind = "pages_changed"
+	StudioEventTasksChanged       StudioEventKind = "tasks_changed"
 	StudioEventSnapshotsChanged   StudioEventKind = "snapshots_changed"
 	StudioEventProjectsChanged    StudioEventKind = "projects_changed"
 	StudioEventSkillsChanged      StudioEventKind = "skills_changed"
 	StudioEventPermissionsChanged StudioEventKind = "permissions_changed"
 	StudioEventSettingsChanged    StudioEventKind = "settings_changed"
 	StudioEventAuditEvent         StudioEventKind = "audit_event"
-	StudioEventPageReloaded       StudioEventKind = "page_reloaded"
+	StudioEventTaskReloaded       StudioEventKind = "task_reloaded"
 	StudioEventPermissionDenied   StudioEventKind = "permission_denied"
 )
 

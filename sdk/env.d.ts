@@ -1,4 +1,4 @@
-// Ambient browser global declarations for Baba Studio Page VMs
+// Ambient browser global declarations for Baba Studio Task VMs
 
 import type { LayeredSkillSettingsSnapshot } from "./contracts/settings.ts"
 import type { HostCapabilityClient, SkillSettingsBridge, SurfaceGlobal } from "./contracts/surface.ts"
@@ -10,7 +10,7 @@ declare global {
     __SURFACE_RPC_URL?: string
     __SURFACE_LAUNCH_TOKEN?: string
     __SURFACE_SKILL?: string
-    __SURFACE_PAGE_ID?: string
+    __SURFACE_TASK_ID?: string
     __SURFACE_SKILL_SETTINGS?: LayeredSkillSettingsSnapshot | null
     __surface?: SurfaceGlobal
     __surfaceHost?: HostCapabilityClient
@@ -22,7 +22,7 @@ declare global {
   var __SURFACE_RPC_URL: string | undefined
   var __SURFACE_LAUNCH_TOKEN: string | undefined
   var __SURFACE_SKILL: string | undefined
-  var __SURFACE_PAGE_ID: string | undefined
+  var __SURFACE_TASK_ID: string | undefined
   var __SURFACE_SKILL_SETTINGS: LayeredSkillSettingsSnapshot | null | undefined
   var __surface: SurfaceGlobal | undefined
   var __surfaceHost: HostCapabilityClient | undefined

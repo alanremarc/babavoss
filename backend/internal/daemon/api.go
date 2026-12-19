@@ -221,22 +221,22 @@ func (d *Daemon) handleAPI(w http.ResponseWriter, r *http.Request) {
 		}
 		writeJSON(w, http.StatusOK, detail)
 
-	case r.Method == http.MethodGet && path == "/__api/pages":
+	case r.Method == http.MethodGet && path == "/__api/tasks":
 		includeClosed := r.URL.Query().Get("all") == "1"
 		drain := r.URL.Query().Get("peek") != "1"
-		res, err := d.ListPages(ctx, includeClosed, drain)
+		res, err := d.ListTasks(ctx, includeClosed, drain)
 		if err != nil {
 			d.writeInternalError(w, r, err)
 			return
 		}
 		writeJSON(w, http.StatusOK, res)
 
-	case strings.HasPrefix(path, "/__api/pages/") && len(strings.Split(strings.TrimPrefix(path, "/__api/pages/"), "/")) >= 2:
-		rest := strings.TrimPrefix(path, "/__api/pages/")
+	case strings.HasPrefix(path, "/__api/tasks/") && len(strings.Split(strings.TrimPrefix(path, "/__api/tasks/"), "/")) >= 2:
+		rest := strings.TrimPrefix(path, "/__api/tasks/")
 		segs := strings.Split(rest, "/")
 		target := segs[0]
 		if target == "" {
-			writeJSON(w, http.StatusBadRequest, apiErrorBody(contracts.E_INVALID_REQUEST, "missing page or skill target"))
+			writeJSON(w, http.StatusBadRequest, apiErrorBody(contracts.E_INVALID_REQUEST, "missing task or skill target"))
 			return
 		}
 		switch {
@@ -287,13 +287,13 @@ func (d *Daemon) handleAPI(w http.ResponseWriter, r *http.Request) {
 			writeJSON(w, http.StatusOK, res)
 
 		case len(segs) == 2 && segs[1] == "reset" && r.Method == http.MethodPost:
-			var body contracts.ApiResetPageRequest
+			var body contracts.ApiResetTaskRequest
 			if err := decodeJSONBody(r, &body); err != nil {
 				d.writeInternalError(w, r, err)
 				return
 			}
 			body.ProjectDir = d.resolveProjectDirFromParams(ctx, body.Project, body.ProjectDir)
-			res, err := d.ResetPage(ctx, target, body)
+			res, err := d.ResetTask(ctx, target, body)
 			if err != nil {
 				d.writeInternalError(w, r, err)
 				return
@@ -304,9 +304,9 @@ func (d *Daemon) handleAPI(w http.ResponseWriter, r *http.Request) {
 			writeJSON(w, http.StatusNotFound, apiErrorBody(contracts.E_NOT_FOUND, fmt.Sprintf("unknown api route %s", path)))
 		}
 
-	case r.Method == http.MethodDelete && strings.HasPrefix(path, "/__api/pages/"):
-		pageID := strings.TrimPrefix(path, "/__api/pages/")
-		res, err := d.DeletePage(ctx, pageID)
+	case r.Method == http.MethodDelete && strings.HasPrefix(path, "/__api/tasks/"):
+		taskID := strings.TrimPrefix(path, "/__api/tasks/")
+		res, err := d.DeleteTask(ctx, taskID)
 		if err != nil {
 			d.writeInternalError(w, r, err)
 			return
@@ -315,7 +315,7 @@ func (d *Daemon) handleAPI(w http.ResponseWriter, r *http.Request) {
 
 	case r.Method == http.MethodPost && path == "/__api/open":
 		var body struct {
-			contracts.ApiOpenPageRequest
+			contracts.ApiOpenTaskRequest
 			Project string `json:"project,omitempty"`
 		}
 		if err := decodeJSONBody(r, &body); err != nil {
@@ -330,9 +330,9 @@ func (d *Daemon) handleAPI(w http.ResponseWriter, r *http.Request) {
 		}
 		if resolvedDir != "" {
 			d.touchProjectIfDir(ctx, resolvedDir, "")
-			body.ApiOpenPageRequest.ProjectDir = resolvedDir
+			body.ApiOpenTaskRequest.ProjectDir = resolvedDir
 		}
-		res, err := d.OpenPage(ctx, body.ApiOpenPageRequest)
+		res, err := d.OpenTask(ctx, body.ApiOpenTaskRequest)
 		if err != nil {
 			d.writeInternalError(w, r, err)
 			return
@@ -341,7 +341,7 @@ func (d *Daemon) handleAPI(w http.ResponseWriter, r *http.Request) {
 
 	case r.Method == http.MethodPost && path == "/__api/close":
 		var body struct {
-			contracts.ApiClosePageRequest
+			contracts.ApiCloseTaskRequest
 			Project string `json:"project,omitempty"`
 		}
 		if err := decodeJSONBody(r, &body); err != nil {
@@ -349,7 +349,7 @@ func (d *Daemon) handleAPI(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		body.ProjectDir = d.resolveProjectDirFromParams(ctx, body.Project, body.ProjectDir)
-		res, err := d.ClosePage(ctx, body.ApiClosePageRequest)
+		res, err := d.CloseTask(ctx, body.ApiCloseTaskRequest)
 		if err != nil {
 			d.writeInternalError(w, r, err)
 			return
@@ -358,7 +358,7 @@ func (d *Daemon) handleAPI(w http.ResponseWriter, r *http.Request) {
 
 	case r.Method == http.MethodPost && path == "/__api/reload":
 		var body struct {
-			contracts.ApiReloadPageRequest
+			contracts.ApiReloadTaskRequest
 			Project string `json:"project,omitempty"`
 		}
 		if err := decodeJSONBody(r, &body); err != nil {
@@ -366,7 +366,7 @@ func (d *Daemon) handleAPI(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		body.ProjectDir = d.resolveProjectDirFromParams(ctx, body.Project, body.ProjectDir)
-		res, err := d.ReloadPage(ctx, body.ApiReloadPageRequest)
+		res, err := d.ReloadTask(ctx, body.ApiReloadTaskRequest)
 		if err != nil {
 			d.writeInternalError(w, r, err)
 			return
@@ -673,7 +673,7 @@ func (d *Daemon) handleAPI(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, res)
 
 	case r.Method == http.MethodGet && path == "/__api/audit":
-		pageID := r.URL.Query().Get("pageId")
+		taskID := r.URL.Query().Get("taskId")
 		skill := r.URL.Query().Get("skill")
 		projectSlug := r.URL.Query().Get("project")
 		projectDirParam := r.URL.Query().Get("projectDir")
@@ -684,7 +684,7 @@ func (d *Daemon) handleAPI(w http.ResponseWriter, r *http.Request) {
 		}
 		resolvedDir := d.resolveProjectDirFromParams(ctx, projectSlug, projectDirParam)
 		res, err := d.ReadAudit(ctx, ReadAuditOptions{
-			PageID:      pageID,
+			TaskID:      taskID,
 			Skill:       skill,
 			ProjectDir:  resolvedDir,
 			ProjectSlug: projectSlug,
@@ -736,8 +736,8 @@ func (d *Daemon) handleAPI(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, res)
 
 	case r.Method == http.MethodGet && path == "/__api/diagnose":
-		pageID := r.URL.Query().Get("pageId")
-		res, err := d.Diagnose(ctx, pageID)
+		taskID := r.URL.Query().Get("taskId")
+		res, err := d.Diagnose(ctx, taskID)
 		if err != nil {
 			d.writeInternalError(w, r, err)
 			return

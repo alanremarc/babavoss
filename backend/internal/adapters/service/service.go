@@ -239,7 +239,7 @@ func BuildServiceUnit(opts Options) *UnitSpec {
 
 		lines := []string{
 			"[Unit]",
-			"Description=Baba Studio host daemon for Agent Skill pages",
+			"Description=Baba Studio host daemon for Agent Skill tasks",
 			"After=network.target",
 			"",
 			"[Service]",

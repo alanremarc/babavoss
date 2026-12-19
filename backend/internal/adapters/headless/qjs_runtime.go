@@ -23,7 +23,7 @@ import (
 )
 
 const (
-	defaultQjsMemoryLimit  = 64 * 1024 * 1024 // 64 MiB per page VM
+	defaultQjsMemoryLimit  = 64 * 1024 * 1024 // 64 MiB per task VM
 	defaultQjsMaxStackSize = 2 * 1024 * 1024  // 2 MiB JS call stack
 	defaultQjsBootTimeout  = 10 * time.Second
 	defaultQjsExecTimeout  = 10 * time.Second
@@ -39,7 +39,7 @@ var (
 // QjsOption configures QjsRuntime limits and timeouts.
 type QjsOption func(*QjsRuntime)
 
-// WithMemoryLimit sets the QuickJS heap memory limit in bytes for each launched page VM.
+// WithMemoryLimit sets the QuickJS heap memory limit in bytes for each launched task VM.
 func WithMemoryLimit(bytes int) QjsOption {
 	return func(r *QjsRuntime) {
 		if bytes > 0 {
@@ -48,7 +48,7 @@ func WithMemoryLimit(bytes int) QjsOption {
 	}
 }
 
-// WithMaxStackSize sets the QuickJS maximum call stack size in bytes for each launched page VM.
+// WithMaxStackSize sets the QuickJS maximum call stack size in bytes for each launched task VM.
 func WithMaxStackSize(bytes int) QjsOption {
 	return func(r *QjsRuntime) {
 		if bytes > 0 {
@@ -75,7 +75,7 @@ func WithExecTimeout(d time.Duration) QjsOption {
 	}
 }
 
-// QjsRuntime executes Phase 1 skill bundles inside per-page QuickJS-NG (wazero) VMs.
+// QjsRuntime executes Phase 1 skill bundles inside per-task QuickJS-NG (wazero) VMs.
 type QjsRuntime struct {
 	memoryLimit  int
 	maxStackSize int
@@ -430,7 +430,7 @@ func (inst *qjsInstance) stopAllTimers() {
 
 func (inst *qjsInstance) abort(reason string) {
 	inst.stopOnce.Do(func() {
-		fmt.Fprintf(os.Stderr, "[qjs] aborting page=%s skill=%s: %s\n", inst.spec.PageID, inst.spec.Skill.Name, reason)
+		fmt.Fprintf(os.Stderr, "[qjs] aborting task=%s skill=%s: %s\n", inst.spec.TaskID, inst.spec.Skill.Name, reason)
 		inst.cancel()
 		inst.stopAllTimers()
 		_ = inst.conn.Close(websocket.StatusInternalError, reason)
@@ -644,7 +644,7 @@ func (inst *qjsInstance) runActor(bootCh chan<- error) {
 	global.SetPropertyStr("__SURFACE_RPC_URL", qctx.NewString(inst.spec.RPCURL))
 	global.SetPropertyStr("__SURFACE_LAUNCH_TOKEN", qctx.NewString(inst.spec.LaunchToken))
 	global.SetPropertyStr("__SURFACE_SKILL", qctx.NewString(inst.spec.Skill.Name))
-	global.SetPropertyStr("__SURFACE_PAGE_ID", qctx.NewString(inst.spec.PageID))
+	global.SetPropertyStr("__SURFACE_TASK_ID", qctx.NewString(inst.spec.TaskID))
 
 	// Evaluate bootstrap harness; returns the private bridge object held only by Go.
 	bridge, err := rt.Eval("<surface-bootstrap>", qjs.Code(qjsBootstrapJS))

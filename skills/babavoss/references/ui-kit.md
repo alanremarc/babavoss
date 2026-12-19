@@ -17,9 +17,9 @@ Use the embedded **`babavoss/ui` + `babavoss/styles.css`** kit as the **default 
   import { Frame, Header, Content, Button, mountBabaUi, useSurface } from "babavoss/ui"
 
   function Page() {
-    const { view, gen, pageId, offered, act } = useSurface("/")
+    const { view, gen, taskId, offered, act } = useSurface("/")
     return (
-      <Frame.Sheet headerNav={<Header.Title meta={`${pageId} · gen ${gen}`}>{view?.title ?? "Baba"}</Header.Title>}>
+      <Frame.Sheet headerNav={<Header.Title meta={`${taskId} · gen ${gen}`}>{view?.title ?? "Baba"}</Header.Title>}>
         <Content.Prose>{/* render view.facts, gate controls on offered.has("...") */}</Content.Prose>
       </Frame.Sheet>
     )
@@ -54,9 +54,9 @@ Use the embedded **`babavoss/ui` + `babavoss/styles.css`** kit as the **default 
 
 ---
 
-## 2. Single-Subject Pages & Two-Layer Composable Layouts
+## 2. Single-Subject Tasks & Two-Layer Composable Layouts
 
-Baba Studio acts as a browser: the header is a tab strip with one tab per live page (several independent `pageId` tabs per skill, each with an avatar menu for snapshots/reset/close), and the home tab (the babavoss logo) lists workspaces and skills and opens new tabs. Design each skill page to focus on **one subject per tab** (one review, one board, one run, one exploration) without duplicating master-detail sidebars — keep switching minimal (a quiet dropdown when `items.length > 1`, or a calm starter when empty) so each tab feels like a crisp, focused web page.
+Baba Studio acts as a browser: the header is a tab strip with one tab per live task (several independent `taskId` tabs per skill, each with an avatar menu for snapshots/reset/close), and the home tab (the babavoss logo) lists workspaces and skills and opens new tabs. Design each skill page to focus on **one subject per tab** (one review, one board, one run, one exploration) without duplicating master-detail sidebars — keep switching minimal (a quiet dropdown when `items.length > 1`, or a calm starter when empty) so each tab feels like a crisp, focused web page.
 
 For structured layouts, pick **one** Level 1 `Frame.*` (or a plain full-height scroll sheet), then fill its slots with Level 2 `Content.*`, `Sidebar.*`, `Header.*`, and `Toolbar.*`:
 

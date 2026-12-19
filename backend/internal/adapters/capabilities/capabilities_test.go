@@ -149,14 +149,14 @@ func newMemAuditLog() *memAuditLog {
 func (m *memAuditLog) Append(_ context.Context, event contracts.AuditEvent) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	m.events[event.PageID] = append(m.events[event.PageID], event)
+	m.events[event.TaskID] = append(m.events[event.TaskID], event)
 	return nil
 }
 
-func (m *memAuditLog) Read(_ context.Context, pageID string) ([]contracts.AuditEvent, error) {
+func (m *memAuditLog) Read(_ context.Context, taskID string) ([]contracts.AuditEvent, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	list := m.events[pageID]
+	list := m.events[taskID]
 	out := make([]contracts.AuditEvent, len(list))
 	copy(out, list)
 	return out, nil
@@ -254,7 +254,7 @@ func TestDefaultDenyPinnedGrantSymlinkEscapeAndAudit(t *testing.T) {
 	}
 	skill := makeTestSkill(workspace, declared)
 	sctx := contracts.HostSyscallContext{
-		PageID:        "p-cap1",
+		TaskID:        "p-cap1",
 		Skill:         skill,
 		WorkspaceRoot: workspace,
 	}
@@ -396,7 +396,7 @@ func TestAuditFirstDefaultAndLocalRevocation(t *testing.T) {
 	declared := &contracts.CapabilityDeclarations{
 		FsRead: &contracts.FsCapabilityScope{Paths: []string{"$WORKSPACE/**"}},
 	}
-	sctx := contracts.HostSyscallContext{PageID: "p-audit", Skill: makeTestSkill(workspace, declared), WorkspaceRoot: workspace}
+	sctx := contracts.HostSyscallContext{TaskID: "p-audit", Skill: makeTestSkill(workspace, declared), WorkspaceRoot: workspace}
 
 	// Default audit mode allows declared read without a manual grant and logs allow.
 	res, err := caps.Execute(ctx, contracts.CapFsRead, contracts.FsReadParams{Path: "note.txt"}, sctx)
@@ -443,7 +443,7 @@ func TestThreeLayerPermissionResolution(t *testing.T) {
 		FsRead: &contracts.FsCapabilityScope{Paths: []string{"$WORKSPACE/**"}},
 	}
 	skill := makeTestSkill(workspace, declared)
-	sctx := contracts.HostSyscallContext{PageID: "p-layers", Skill: skill, WorkspaceRoot: workspace}
+	sctx := contracts.HostSyscallContext{TaskID: "p-layers", Skill: skill, WorkspaceRoot: workspace}
 
 	// Grant in project layer -> allowed.
 	_ = perms.SetLayerGrant(ctx, contracts.LayerProject, "notes", contracts.PermissionGrant{
@@ -472,7 +472,7 @@ func TestThreeLayerPermissionResolution(t *testing.T) {
 	// Global skill uses user layer (not project/local).
 	globalSkill := skill
 	globalSkill.Source = contracts.SkillSourceGlobal
-	globalCtx := contracts.HostSyscallContext{PageID: "p-global", Skill: globalSkill, WorkspaceRoot: workspace}
+	globalCtx := contracts.HostSyscallContext{TaskID: "p-global", Skill: globalSkill, WorkspaceRoot: workspace}
 	if _, err := caps.Execute(ctx, contracts.CapFsRead, map[string]any{"path": "a.txt"}, globalCtx); !errors.As(err, &denied) {
 		t.Fatalf("expected global skill without user grant to be denied, got %v", err)
 	}
@@ -509,7 +509,7 @@ func TestFsReadWriteDeleteAndBase64(t *testing.T) {
 		Mode:         contracts.SkillBundlePacked,
 		Capabilities: *declared,
 	}, workspace)
-	sctx := contracts.HostSyscallContext{PageID: "p-fs", Skill: skill, WorkspaceRoot: workspace}
+	sctx := contracts.HostSyscallContext{TaskID: "p-fs", Skill: skill, WorkspaceRoot: workspace}
 
 	rawBytes := []byte{0x00, 0x01, 0xfe, 0xff, 'o', 'k'}
 	b64 := base64.StdEncoding.EncodeToString(rawBytes)
@@ -613,7 +613,7 @@ func TestFsWatchAndCloseWatches(t *testing.T) {
 
 	eventCh := make(chan contracts.FsWatchEvent, 16)
 	sctx := contracts.HostSyscallContext{
-		PageID:        "p-watch",
+		TaskID:        "p-watch",
 		Skill:         skill,
 		WorkspaceRoot: workspace,
 		EmitWatchEvent: func(ev contracts.FsWatchEvent) {
@@ -699,7 +699,7 @@ func TestExecTimeoutNonZeroAndCwdEscape(t *testing.T) {
 		Mode:         contracts.SkillBundlePacked,
 		Capabilities: *declared,
 	}, workspace)
-	sctx := contracts.HostSyscallContext{PageID: "p-exec", Skill: skill, WorkspaceRoot: workspace}
+	sctx := contracts.HostSyscallContext{TaskID: "p-exec", Skill: skill, WorkspaceRoot: workspace}
 
 	// Non-zero exit code returns ExecResult cleanly (not an error).
 	res, err := caps.Execute(ctx, contracts.CapExec, contracts.ExecParams{
@@ -776,7 +776,7 @@ func TestHostNetAllowlistManualRedirectAndAuditSanitization(t *testing.T) {
 		Mode:         contracts.SkillBundlePacked,
 		Capabilities: *declared,
 	}, workspace)
-	sctx := contracts.HostSyscallContext{PageID: "p-net", Skill: skill, WorkspaceRoot: workspace}
+	sctx := contracts.HostSyscallContext{TaskID: "p-net", Skill: skill, WorkspaceRoot: workspace}
 
 	// Allowed POST with headers, body, and secret query param (stripped in audit).
 	res, err := caps.Execute(ctx, contracts.CapNet, contracts.NetParams{

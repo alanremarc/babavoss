@@ -1,14 +1,14 @@
 // Append-only audit event schema, agent journal entries, and self-diagnostics report contracts
 
 import type { CapabilityName } from "./manifest.ts"
-import type { PageState, PageTransitionReason } from "./page.ts"
+import type { TaskState, TaskTransitionReason } from "./task.ts"
 import type { ConfigLayer } from "./permissions.ts"
 
 export type AuditActor = "agent" | "person" | "system"
 
 export interface AuditEventBase {
   readonly ts: string
-  readonly pageId: string
+  readonly taskId: string
   readonly skill: string
   readonly actor: AuditActor
   readonly projectDir?: string
@@ -44,18 +44,18 @@ export interface AuditSyscallEvent extends AuditEventBase {
   readonly latencyMs: number
 }
 
-export interface AuditPageEvent extends AuditEventBase {
-  readonly kind: "page"
-  readonly from: PageState
-  readonly to: PageState
-  readonly reason: PageTransitionReason
+export interface AuditTaskEvent extends AuditEventBase {
+  readonly kind: "task"
+  readonly from: TaskState
+  readonly to: TaskState
+  readonly reason: TaskTransitionReason
 }
 
 export type AuditEvent =
   | AuditViewEvent
   | AuditActEvent
   | AuditSyscallEvent
-  | AuditPageEvent
+  | AuditTaskEvent
 
 // The audited trouble a journal entry was written after.
 export interface JournalAnchor {
@@ -72,7 +72,7 @@ export interface JournalEntry {
   readonly skill: string
   readonly text: string
   readonly actor: AuditActor
-  readonly pageId?: string
+  readonly taskId?: string
   readonly gen?: number
   readonly bundleSha256?: string
   readonly after?: JournalAnchor

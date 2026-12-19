@@ -1,10 +1,10 @@
 # Baba Studio (Baba VOSS) — Architecture & Design
 
-Baba Studio is a minimalist **Page-First Browser-Runtime Skill OS**. It gives AI agents and humans a shared, stateful execution surface for every skill: a **single Host Daemon** (`127.0.0.1:7777`) serving a multi-route viewer studio, live-reloading skill bundles on source edits, enforcing human-only OS/network permission gating and audit logging, and routing agent CLI calls (`baba`) to concrete browser or headless **Pages** (`pageId`).
+Baba Studio is a minimalist **Task-First Browser-Runtime Skill OS**. It gives AI agents and humans a shared, stateful execution surface for every skill: a **single Host Daemon** (`127.0.0.1:7777`) serving a multi-route viewer studio, live-reloading skill bundles on source edits, enforcing human-only OS/network permission gating and audit logging, and routing agent CLI calls (`baba`) to concrete browser or headless **Tasks** (`taskId`).
 
 Design leads code. Every module, wire message, and file layout must match the invariants and vocabulary in this document.
 
-> **Browser-Model Multi-Tab Revision (v0.4):** Baba Studio acts as a lightweight browser over single-subject skill pages. The header is one horizontal **tab strip**: the home tab first (the babavoss logo, two discs, not closable), then one tab per live page showing its pixel avatar (derived from the `pageId`) and skill name, with no skill icon. Tabs are about UI only; their menu (click the avatar or right-click; a dropdown under the tab, left-aligned) holds page-state actions (snapshots, reset, reload, pop out, copy, close, delete, `Show in babavoss`, `New tab`). Everything *about* workspaces and skills lives in the home tab: a sidebar listing every workspace (worktrees nested, `Add workspace…` last; a row switches workspace and shows its workspace-wide `Audit` and `Settings` buttons on hover, with `Remove workspace` in its right-click menu) beside one content column. The column lists the workspace's skills, each followed by its stash of saved tabs (a click pops one into the strip, its menu drops it; an open tab lives in the strip and never in both places). A skill row opens its Promptware and carries `Audit` and `Settings` on hover (only when the skill has a runtime or a registered Settings component) plus `+` for a new tab. No section bar sits above the content; skill views carry `Skills / <skill> / …` crumbs. Each `(workspace, skill)` pair supports `1..N` independent tabs with explicit `pageId` (`baba open <skill> [--id <pageId>]`, `baba <pageId> ... --gen N`); bare skill names fail fast listing available tabs so human and agent work never collides silently. Per-tab snapshots live under `snapshots/<pageId>/<snapshotId>.snapshot.json`, and `reset`/`restore` auto-snapshot first and advance `gen` strictly monotonically (`409 Conflict` for stale callers). Skills declaring `"settings": true` in `surface.json` register a `Settings` component via `mountBabaUi(Page, { settings })`, rendered in a lease-free cross-origin iframe (`?__view=settings`) backed by `skills.<name>` inside the 3-layer `settings*.json` files.
+> **Browser-Model Multi-Tab Revision (v0.4):** Baba Studio acts as a lightweight browser over single-subject skill tasks. The header is one horizontal **tab strip**: the home tab first (the babavoss logo, two discs, not closable), then one tab per live task showing its pixel avatar (derived from the `taskId`) and skill name, with no skill icon. Tabs are about UI only; their menu (click the avatar or right-click; a dropdown under the tab, left-aligned) holds task-state actions (snapshots, reset, reload, pop out, copy, close, delete, `Show in babavoss`, `New tab`). Everything *about* workspaces and skills lives in the home tab: a sidebar listing every workspace (worktrees nested, `Add workspace…` last; a row switches workspace and shows its workspace-wide `Audit` and `Settings` buttons on hover, with `Remove workspace` in its right-click menu) beside one content column. The column lists the workspace's skills, each followed by its stash of saved tabs (a click pops one into the strip, its menu drops it; an open tab lives in the strip and never in both places). A skill row opens its Promptware and carries `Audit` and `Settings` on hover (only when the skill has a runtime or a registered Settings component) plus `+` for a new tab. No section bar sits above the content; skill views carry `Skills / <skill> / …` crumbs. Each `(workspace, skill)` pair supports `1..N` independent tabs with explicit `taskId` (`baba open <skill> [--id <taskId>]`, `baba <taskId> ... --gen N`); bare skill names fail fast listing available tabs so human and agent work never collides silently. Per-tab snapshots live under `snapshots/<taskId>/<snapshotId>.snapshot.json`, and `reset`/`restore` auto-snapshot first and advance `gen` strictly monotonically (`409 Conflict` for stale callers). Skills declaring `"settings": true` in `surface.json` register a `Settings` component via `mountBabaUi(Task, { settings })`, rendered in a lease-free cross-origin iframe (`?__view=settings`) backed by `skills.<name>` inside the 3-layer `settings*.json` files.
 
 ---
 
@@ -16,14 +16,14 @@ Baba Studio splits the system across a strict kernel/user-space boundary:
 
 | Plane | Component | Authority | Responsibility |
 | --- | --- | --- | --- |
-| **Kernel** | **Baba Studio Host** (`127.0.0.1:7777`, single static Go binary, `CGO_ENABLED=0`) | Full host OS access (brokered via policy) | Embedded Studio SPA (`//go:embed`, `/skills`, `/pages/<pageId>`, `/permissions`, `/audit`), `<skill>.<pageId>.localhost` routing with `frame-ancestors` CSP, conventional `SkillWatcher` (`SKILL.md`, `references/`, `dist/` live reload `dump → reload → load`), `PageRegistry` (`pageId`), auto-checkpoint `saves/<pageId>.save.json`, human-only capability gate + hash pinning, Host Capability RPC, append-only `audit/<pageId>.jsonl`, CLI net-diff state, `HeadlessRuntime` lifecycle. |
-| **User Space** | **Page VM** (Real Browser Tab/Frame or Headless Lightpanda/QuickJS-NG) | **Zero ambient authority** (browser / WASM sandbox) | Runs a skill's split bundle (`dist/surface.js` + optional `dist/ui.js`). Holds live domain state, computes `view(route)`, validates & executes `act(handle, payload)`, serializes `dump()` / hydrates `load(snapshot)`, calls `host.*` only through granted RPC. |
+| **Kernel** | **Baba Studio Host** (`127.0.0.1:7777`, single static Go binary, `CGO_ENABLED=0`) | Full host OS access (brokered via policy) | Embedded Studio SPA (`//go:embed`, `/skills`, `/tasks/<taskId>`, `/permissions`, `/audit`), `<skill>.<taskId>.localhost` routing with `frame-ancestors` CSP, conventional `SkillWatcher` (`SKILL.md`, `references/`, `dist/` live reload `dump → reload → load`), `TaskRegistry` (`taskId`), auto-checkpoint `saves/<taskId>.save.json`, human-only capability gate + hash pinning, Host Capability RPC, append-only `audit/<taskId>.jsonl`, CLI net-diff state, `HeadlessRuntime` lifecycle. |
+| **User Space** | **Task VM** (Real Browser Tab/Frame or Headless Lightpanda/QuickJS-NG) | **Zero ambient authority** (browser / WASM sandbox) | Runs a skill's split bundle (`dist/surface.js` + optional `dist/ui.js`). Holds live domain state, computes `view(route)`, validates & executes `act(handle, payload)`, serializes `dump()` / hydrates `load(snapshot)`, calls `host.*` only through granted RPC. |
 
 ### Pluggable `HeadlessRuntime` Port
 
-When a `pageId` runs headless (or when an agent reads a closed checkpointed `pageId`), the daemon runs the Page VM behind a `HeadlessRuntime` port (`backend/internal/contracts/`):
+When a `taskId` runs headless (or when an agent reads a closed checkpointed `taskId`), the daemon runs the Task VM behind a `HeadlessRuntime` port (`backend/internal/contracts/`):
 
-1. **Lightpanda CDP adapter (optional default when installed)**: runs the skill in [Lightpanda](https://lightpanda.io/) (Zig + V8 headless browser) over Chrome DevTools Protocol (`Runtime.evaluate`, page navigation, console/error forwarding). Fast startup, tiny memory footprint, real V8 + DOM semantics.
+1. **Lightpanda CDP adapter (optional default when installed)**: runs the skill in [Lightpanda](https://lightpanda.io/) (Zig + V8 headless browser) over Chrome DevTools Protocol (`Runtime.evaluate`, task navigation, console/error forwarding). Fast startup, tiny memory footprint, real V8 + DOM semantics.
 2. **Embedded QuickJS-NG adapter (`fastschema/qjs` via `wazero`, pure Go, `CGO_ENABLED=0`)**: runs Phase 1 `dist/surface.js` inside an isolated WebAssembly JS sandbox (with browser globals stubbed and `window.__SURFACE_HEADLESS = true`, zero host/WASI/OS authority exposed to skill code). Requires zero external binaries and zero Node/Bun runtime.
 
 Both adapters satisfy the identical `HeadlessRuntime` contract and execute the same Phase 1 boot path.
@@ -36,9 +36,9 @@ Baba Studio uses RFC 6761 `*.localhost` loopback resolution (native in Chromium,
 
 | URL | Served Content | Purpose |
 | --- | --- | --- |
-| `http://localhost:7777/` (`/skills/<skill>`, `/skills/<skill>/{audit,settings}`, `/pages/<pageId>`, `/permissions`, `/audit`, `/settings`) | **Baba Studio Viewer** (browser-model SPA) | Header tab strip (the babavoss logo as the fixed home tab, then one tab per live page); the home tab (`/` and every route except `/pages/<pageId>`) with its workspace sidebar beside the skills column, a skill's Promptware, or an `Audit`/`Settings` view for the workspace or one skill; Daemon status inside `Settings`; and cross-origin framed stages for single-subject tabs and lease-free registered skill Settings panels. |
-| `http://<skill>.<pageId>.localhost:7777/` | Skill's packed `dist/` (or live-rebuilt dev cache) | Serves the skill web app at **root `/`**. Full browser origin isolation per `pageId` with `Content-Security-Policy: frame-ancestors http://localhost:7777`. |
-| `ws://<skill>.<pageId>.localhost:7777/__surface/rpc?token=<launchToken>` | **Host Capability & Page RPC** | Per-launch authenticated WebSocket carrying page handshakes, daemon→VM `view`/`act`/`dump`/`reload` calls, follower sync, and VM→daemon `host.*` capability syscalls. |
+| `http://localhost:7777/` (`/skills/<skill>`, `/skills/<skill>/{audit,settings}`, `/tasks/<taskId>`, `/permissions`, `/audit`, `/settings`) | **Baba Studio Viewer** (browser-model SPA) | Header tab strip (the babavoss logo as the fixed home tab, then one tab per live task); the home tab (`/` and every route except `/tasks/<taskId>`) with its workspace sidebar beside the skills column, a skill's Promptware, or an `Audit`/`Settings` view for the workspace or one skill; Daemon status inside `Settings`; and cross-origin framed stages for single-subject tabs and lease-free registered skill Settings panels. |
+| `http://<skill>.<taskId>.localhost:7777/` | Skill's packed `dist/` (or live-rebuilt dev cache) | Serves the skill web app at **root `/`**. Full browser origin isolation per `taskId` with `Content-Security-Policy: frame-ancestors http://localhost:7777`. |
+| `ws://<skill>.<taskId>.localhost:7777/__surface/rpc?token=<launchToken>` | **Host Capability & Task RPC** | Per-launch authenticated WebSocket carrying task handshakes, daemon→VM `view`/`act`/`dump`/`reload` calls, follower sync, and VM→daemon `host.*` capability syscalls. |
 
 ### Why Subdomain Origins Matter
 
@@ -105,7 +105,7 @@ Every skill entry HTML/JS executes two explicit phases inside the browser engine
 
 ## 4. Single Active Leader Lease
 
-For any page (`pageId`), the Host Daemon enforces a **Single Active Leader Lease**. Exactly one VM instance owns mutation authority at any moment.
+For any task (`taskId`), the Host Daemon enforces a **Single Active Leader Lease**. Exactly one VM instance owns mutation authority at any moment.
 
 ```text
                 ┌─────────────────────┐
@@ -134,9 +134,9 @@ For any page (`pageId`), the Host Daemon enforces a **Single Active Leader Lease
 
 ### Lease Transitions
 
-1. **Cold start (CLI first)**: Daemon starts `HeadlessRuntime` for `pageId`, passes `save.json` via `load()`, grants leader lease, serves `view`/`act`.
+1. **Cold start (CLI first)**: Daemon starts `HeadlessRuntime` for `taskId`, passes `save.json` via `load()`, grants leader lease, serves `view`/`act`.
 2. **Human takes over (tab opens while headless is leader)**:
-   - Daemon pauses incoming mutations for `pageId` (brief single-flight queue).
+   - Daemon pauses incoming mutations for `taskId` (brief single-flight queue).
    - Drains in-flight `act`, calls `dump()`, writes `save.json`, and terminates the headless runtime instance.
    - Issues a fresh `launchToken` and leader lease to the real browser tab; hydrates it from the flushed `save.json`.
    - Resumes queued requests against the real browser tab (the human sees agent actions animate live in real time).
@@ -148,7 +148,7 @@ For any page (`pageId`), the Host Daemon enforces a **Single Active Leader Lease
    - Lease returns to `IDLE`. The next `baba` call boots `HeadlessRuntime` from `save.json` seamlessly.
 5. **Human-first opening (tab opens before agent touches the skill)**:
    - Person opens a skill from `http://localhost:7777/`.
-   - Browser tab becomes leader immediately; daemon records a pending notice `opened by person: <skill> (<pageId>)` (and similarly `closed by person: <skill> (<pageId>)` on tab close).
+   - Browser tab becomes leader immediately; daemon records a pending notice `opened by person: <skill> (<taskId>)` (and similarly `closed by person: <skill> (<taskId>)` on tab close).
    - On the agent's very next `baba` call, the daemon attaches the notice to the response envelope so the agent learns immediately what the person opened.
 
 ---
@@ -160,9 +160,9 @@ Every non-quiet mutation executes an atomic write-through sequence before the da
 1. Leader executes `act(handle, payload)` and returns `{ ok: true, quiet: false }`.
 2. Daemon increments `gen` (`gen = gen + 1`).
 3. Daemon calls `dump()` on the leader.
-4. Daemon writes `{ schemaVersion, pageId, skill, gen, savedAt, state }` atomically (`write temp → fsync → rename`) to:
+4. Daemon writes `{ schemaVersion, taskId, skill, gen, savedAt, state }` atomically (`write temp → fsync → rename`) to:
    ```text
-   ~/.surface/saves/<pageId>.save.json
+   ~/.surface/saves/<taskId>.save.json
    ```
 5. Daemon acknowledges the `act` with the new `gen` and pushes updated views to any followers.
 
@@ -170,19 +170,20 @@ Every non-quiet mutation executes an atomic write-through sequence before the da
 
 - **Crash safety**: killing a browser tab, Lightpanda, or the daemon never loses an acknowledged mutation.
 - **Quiet actions**: explicitly ephemeral interactions (`quiet: true`, e.g., switching an inspection tab or toggling a local fold) do not increment `gen` and do not rewrite `save.json`.
+- **Names from before the rename**: tasks were called pages through v0.92. Stored records still read: a checkpoint, snapshot, journal entry or audit event carrying `pageId` (or the audit kind `page`) decodes as a task, and is written back under `taskId`. Skill bundles built against the older SDK keep working: the host also sets `__SURFACE_PAGE_ID`, and the Studio also accepts `baba:page:ready`.
 - **"Load Save" portability**: a `save.json` file is self-contained JSON. Copying it into another session (or importing it via CLI/launcher) restores the exact skill state via `load()` — enabling reproducible bug reports, branching experiments, and handoffs between sessions.
 
 ---
 
 ## 6. Audit-First Host Capability RPC & Optional Guardrails
 
-Skill VMs run in a browser sandbox with **zero ambient host access**. All interaction with the local machine flows through explicit **Host Capability RPC** bounded by `surface.json` declarations, symlink containment, and append-only audit logging (`audit/<pageId>.jsonl`).
+Skill VMs run in a browser sandbox with **zero ambient host access**. All interaction with the local machine flows through explicit **Host Capability RPC** bounded by `surface.json` declarations, symlink containment, and append-only audit logging (`audit/<taskId>.jsonl`).
 
 ### Guardrail Modes (`settings.guardrails`)
 
 Configured across the 3-layer settings hierarchy (`~/.surface/settings.json` → `.baba/settings.json` → `.baba/settings.local.json`):
 
-- **`audit` (default)**: Declared capabilities execute within their manifest scopes and log every syscall to `audit/<pageId>.jsonl` without interrupting flow. Explicit local revocations (`revoked: true`) still block immediately.
+- **`audit` (default)**: Declared capabilities execute within their manifest scopes and log every syscall to `audit/<taskId>.jsonl` without interrupting flow. Explicit local revocations (`revoked: true`) still block immediately.
 - **`exec_net`**: Workspace filesystem capabilities (`host.fs.*`) run audit-first; `host.exec` and `host.net` require explicit SHA-256-pinned human grants.
 - **`strict`**: All capabilities require explicit SHA-256-pinned human grants approved via Baba Studio (`baba permit`).
 
@@ -222,14 +223,14 @@ Grants are **never** stored by skill name alone. Every grant in `~/.surface/perm
 
 ### Per-Launch-Token WebSocket RPC
 
-1. When granting a lease, the Host Daemon mints a cryptographically random `launchToken` bound to `(pageId, skill, leaseId)`.
-2. The Skill VM opens `ws://<skill>.<pageId>.localhost:7777/__surface/rpc?token=<launchToken>`.
+1. When granting a lease, the Host Daemon mints a cryptographically random `launchToken` bound to `(taskId, skill, leaseId)`.
+2. The Skill VM opens `ws://<skill>.<taskId>.localhost:7777/__surface/rpc?token=<launchToken>`.
 3. Every `host.*` RPC request includes `{ id, method, params }`.
 4. The Host Daemon validates:
    - Active lease matches `launchToken`.
    - Requested `method` is declared in `surface.json` AND granted in `permissions.json` for the current `bundleSha256`.
    - Concrete `params` satisfy the grant's scope (e.g., canonicalized `realpath` inside allowed roots, no symlink escape, command in allowlist).
-5. The Host Daemon records the decision (`allow` or `deny`, method, duration, sanitized target) in `audit/<pageId>.jsonl` before returning the result or `E_CAPABILITY_DENIED`.
+5. The Host Daemon records the decision (`allow` or `deny`, method, duration, sanitized target) in `audit/<taskId>.jsonl` before returning the result or `E_CAPABILITY_DENIED`.
 
 ---
 
@@ -239,7 +240,7 @@ The agent interacts with Baba Studio strictly through the `baba` CLI (built from
 
 ### Pull-Based Per-Route Net Diffs
 
-- The Host Daemon maintains a per-agent cursor keyed by `(pageId, route)`: `{ lastGen, lastView }`.
+- The Host Daemon maintains a per-agent cursor keyed by `(taskId, route)`: `{ lastGen, lastView }`.
 - **First read of a route** (or with `--full`): returns the full `ViewSnapshot` (`gen`, `route`, `facts`, `handles`, `links`).
 - **Subsequent reads of the same route**: returns a compact **net diff** against `lastView` (changed/added/removed `facts`, changed `handles`, current `gen`). If nothing changed, returns `unchanged (gen N)`.
 - This keeps agent context windows lean without relying on brittle push streams.
@@ -259,31 +260,31 @@ The agent interacts with Baba Studio strictly through the `baba` CLI (built from
 
 ### Human-First Notices
 
-- Any person-initiated open/close event since the agent's previous `baba` call is prepended to the next `baba` output (`notice: opened by person: <skill> (<pageId>)` / `closed by person: <skill> (<pageId>)`).
-- `baba pages` / `baba /` lists active pages (including human-opened ones) alongside their runtime (`browser` | `headless` | `closed`) and `gen`.
+- Any person-initiated open/close event since the agent's previous `baba` call is prepended to the next `baba` output (`notice: opened by person: <skill> (<taskId>)` / `closed by person: <skill> (<taskId>)`).
+- `baba tasks` / `baba /` lists active tasks (including human-opened ones) alongside their runtime (`browser` | `headless` | `closed`) and `gen`.
 
 ---
 
 ## 8. Append-Only Audit Log & Self-Diagnostics
 
-Every page maintains an append-only JSONL ledger at:
+Every task maintains an append-only JSONL ledger at:
 
 ```text
-~/.surface/audit/<pageId>.jsonl
+~/.surface/audit/<taskId>.jsonl
 ```
 
 ### Recorded Event Schema
 
-Every line is a self-contained JSON record with `ts`, `pageId`, `skill`, `actor` (`agent` | `person` | `system`), `kind`, and metrics:
+Every line is a self-contained JSON record with `ts`, `taskId`, `skill`, `actor` (`agent` | `person` | `system`), `kind`, and metrics:
 
 - `view`: `route`, `gen`, `viewBytes`, `diffBytes`, `latencyMs`.
 - `act`: `handle`, `genBefore`, `genAfter`, `status` (`200` | `422` | `409`), `quiet`, `reason` (on `422`), `latencyMs`.
 - `syscall`: `capability` (`host.fs.read`, etc.), `target` (sanitized), `decision` (`allow` | `deny`), `latencyMs`.
-- `page`: `from`, `to`, `reason` (`cli_wake` | `tab_open` | `tab_steal` | `tab_close` | `idle_evict`).
+- `task`: `from`, `to`, `reason` (`cli_wake` | `tab_open` | `tab_steal` | `tab_close` | `idle_evict`).
 
 ### Built-In Self-Diagnostics Analyzer
 
-A pure analyzer in `backend/internal/core/` reads `audit/<pageId>.jsonl` and flags concrete health signals:
+A pure analyzer in `backend/internal/core/` reads `audit/<taskId>.jsonl` and flags concrete health signals:
 
 - **View bloat**: routes whose `viewBytes` exceed budget (causing agent context drag).
 - **Refusal loops (`422`)**: repeated refusals on the same handle (indicates unclear handle schema, missing preconditions in `facts`, or misleading skill promptware).
@@ -295,11 +296,11 @@ A pure analyzer in `backend/internal/core/` reads `audit/<pageId>.jsonl` and fla
 
 Telemetry is exhaust; the journal is testimony. It holds what only the agent knows: what it expected a skill to do, and what happened instead.
 
-- **One verb**: `baba <pageId|skill> journal "<text>"` writes an entry; `baba [pageId|skill] journal` reads them back. The agent supplies only text (one line, at most 600 runes). There are no categories, no severity, no threads, no edit, no delete.
-- **The daemon stamps the rest**: `ts`, `skill`, `pageId`, `gen`, `actor`, `bundleSha256`, and `after` — the last `422`, `409`, or `deny` on that page within 15 minutes — so an entry joins the audit trail without the agent describing it.
-- **Invited at the moment of friction**: when an agent's refusal streak on one handle, or its conflict streak on one page, reaches the analyzer's threshold (`refusalLoopCount`, `conflictChurnCount`), that one `act` response carries `journalInvite: true` and the CLI prints the verb. A `200` resets the streak. No standing instruction is needed, and no invite is sent while audit recording is paused.
+- **One verb**: `baba <taskId|skill> journal "<text>"` writes an entry; `baba [taskId|skill] journal` reads them back. The agent supplies only text (one line, at most 600 runes). There are no categories, no severity, no threads, no edit, no delete.
+- **The daemon stamps the rest**: `ts`, `skill`, `taskId`, `gen`, `actor`, `bundleSha256`, and `after` — the last `422`, `409`, or `deny` on that task within 15 minutes — so an entry joins the audit trail without the agent describing it.
+- **Invited at the moment of friction**: when an agent's refusal streak on one handle, or its conflict streak on one task, reaches the analyzer's threshold (`refusalLoopCount`, `conflictChurnCount`), that one `act` response carries `journalInvite: true` and the CLI prints the verb. A `200` resets the streak. No standing instruction is needed, and no invite is sent while audit recording is paused.
 - **No resolved state**: an entry is `stale` — derived on read, never stored — when its `bundleSha256` differs from the skill's current bundle. Rebuilding the skill is what answers the journal.
-- **Stored where the work happened**: `<project>/.baba/journal.local.json` (git-ignored, per worktree) for a page opened in a project, `~/.surface/journal.json` otherwise. One schema-versioned file holding the newest 500 entries.
+- **Stored where the work happened**: `<project>/.baba/journal.local.json` (git-ignored, per worktree) for a task opened in a project, `~/.surface/journal.json` otherwise. One schema-versioned file holding the newest 500 entries.
 - **API**: `POST /__api/journal` (`{ target, text, projectDir }`), `GET /__api/journal?target=`, and `journal` on the `/__api/audit` response.
 
 ### Studio Audit Screen
@@ -324,13 +325,13 @@ All runtime state lives outside project repositories so git working trees stay c
 ├── permissions.json                         # User-level capability grants pinned by bundleSha256
 ├── settings.json                            # User-level studio appearance & preferences
 ├── projects.json                            # Registered workspace projects
-├── journal.json                             # Agent journal for pages opened outside a project
+├── journal.json                             # Agent journal for tasks opened outside a project
 ├── saves/
-│   └── <pageId>.save.json                   # Atomic write-through checkpoints
+│   └── <taskId>.save.json                   # Atomic write-through checkpoints
 ├── snapshots/
-│   └── <pageId>/<snapshotId>.snapshot.json  # Manual & auto snapshots (auto capped at 20; manual preserved)
+│   └── <taskId>/<snapshotId>.snapshot.json  # Manual & auto snapshots (auto capped at 20; manual preserved)
 └── audit/
-    └── <pageId>.jsonl                       # Append-only audit & telemetry ledger
+    └── <taskId>.jsonl                       # Append-only audit & telemetry ledger
 ```
 
 ---

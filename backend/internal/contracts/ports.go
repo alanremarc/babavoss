@@ -3,66 +3,66 @@ package contracts
 
 import "context"
 
-// HeadlessLaunchSpec contains everything a HeadlessRuntime adapter needs to boot a skill page.
+// HeadlessLaunchSpec contains everything a HeadlessRuntime adapter needs to boot a skill task.
 type HeadlessLaunchSpec struct {
-	PageID          string
+	TaskID          string
 	Skill           DiscoveredSkill
-	PageURL         string
+	TaskURL         string
 	RPCURL          string
 	LaunchToken     string
 	EntryBundleCode string
 }
 
-// HeadlessInstance represents a running headless page VM.
+// HeadlessInstance represents a running headless task VM.
 type HeadlessInstance interface {
 	ID() string
 	Backend() string
 	Stop(ctx context.Context) error
 }
 
-// HeadlessRuntime launches headless skill pages (e.g., Lightpanda CDP or embedded JS runtime).
+// HeadlessRuntime launches headless skill tasks (e.g., Lightpanda CDP or embedded JS runtime).
 type HeadlessRuntime interface {
 	Name() string
 	IsAvailable(ctx context.Context) bool
 	Launch(ctx context.Context, spec HeadlessLaunchSpec) (HeadlessInstance, error)
 }
 
-// HostSyscallContext identifies the calling page, skill, and workspace for capability execution.
+// HostSyscallContext identifies the calling task, skill, and workspace for capability execution.
 type HostSyscallContext struct {
-	PageID         string
+	TaskID         string
 	Skill          DiscoveredSkill
 	WorkspaceRoot  string
 	EmitWatchEvent func(event FsWatchEvent)
 }
 
-// HostCapabilities executes policy-approved host.* syscalls on behalf of a page VM.
+// HostCapabilities executes policy-approved host.* syscalls on behalf of a task VM.
 type HostCapabilities interface {
 	Execute(ctx context.Context, method CapabilityName, params any, syscallCtx HostSyscallContext) (any, error)
-	CloseWatches(ctx context.Context, pageID string) error
+	CloseWatches(ctx context.Context, taskID string) error
 }
 
-// SaveStore persists per-page auto-checkpoints at saves/<pageId>.save.json.
+// SaveStore persists per-task auto-checkpoints at saves/<taskId>.save.json.
 type SaveStore interface {
-	Load(ctx context.Context, pageID string) (*SaveEnvelope, error)
+	Load(ctx context.Context, taskID string) (*SaveEnvelope, error)
 	Save(ctx context.Context, envelope SaveEnvelope) error
 	List(ctx context.Context) ([]SaveEnvelope, error)
-	Remove(ctx context.Context, pageID string) error
+	Remove(ctx context.Context, taskID string) error
 }
 
-// SnapshotStore persists manual and auto snapshots at snapshots/<pageId>/<snapshotId>.snapshot.json.
+// SnapshotStore persists manual and auto snapshots at snapshots/<taskId>/<snapshotId>.snapshot.json.
 type SnapshotStore interface {
-	Save(ctx context.Context, snap PageSnapshotFile) (PageSnapshotMeta, error)
-	Load(ctx context.Context, pageID, snapshotID string) (*PageSnapshotFile, error)
-	List(ctx context.Context, pageID string) ([]PageSnapshotMeta, error)
-	Count(ctx context.Context, pageID string) (int, error)
-	Remove(ctx context.Context, pageID, snapshotID string) (bool, error)
-	RemoveAll(ctx context.Context, pageID string) error
+	Save(ctx context.Context, snap TaskSnapshotFile) (TaskSnapshotMeta, error)
+	Load(ctx context.Context, taskID, snapshotID string) (*TaskSnapshotFile, error)
+	List(ctx context.Context, taskID string) ([]TaskSnapshotMeta, error)
+	Count(ctx context.Context, taskID string) (int, error)
+	Remove(ctx context.Context, taskID, snapshotID string) (bool, error)
+	RemoveAll(ctx context.Context, taskID string) error
 }
 
-// AuditLog appends and reads per-page JSONL audit events.
+// AuditLog appends and reads per-task JSONL audit events.
 type AuditLog interface {
 	Append(ctx context.Context, event AuditEvent) error
-	Read(ctx context.Context, pageID string) ([]AuditEvent, error)
+	Read(ctx context.Context, taskID string) ([]AuditEvent, error)
 }
 
 // JournalStore appends and reads agent journal entries. A non-empty projectDir selects that workspace's

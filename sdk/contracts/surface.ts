@@ -138,7 +138,7 @@ export interface SurfaceBootstrapEnv {
   readonly __SURFACE_RPC_URL?: string
   readonly __SURFACE_LAUNCH_TOKEN?: string
   readonly __SURFACE_SKILL?: string
-  readonly __SURFACE_PAGE_ID?: string
+  readonly __SURFACE_TASK_ID?: string
   readonly __SURFACE_SESSION?: string
   readonly __SURFACE_SKILL_SETTINGS?: LayeredSkillSettingsSnapshot | null
   __surface?: SurfaceGlobal

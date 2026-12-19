@@ -19,13 +19,13 @@ const (
 	AuditKindView    AuditEventKind = "view"
 	AuditKindAct     AuditEventKind = "act"
 	AuditKindSyscall AuditEventKind = "syscall"
-	AuditKindPage    AuditEventKind = "page"
+	AuditKindTask    AuditEventKind = "task"
 )
 
-// AuditEvent is the tagged union of view, act, syscall, and page audit events.
+// AuditEvent is the tagged union of view, act, syscall, and task audit events.
 type AuditEvent struct {
 	TS         string         `json:"ts"`
-	PageID     string         `json:"pageId"`
+	TaskID     string         `json:"taskId"`
 	Skill      string         `json:"skill"`
 	Actor      AuditActor     `json:"actor"`
 	ProjectDir string         `json:"projectDir,omitempty"`
@@ -50,11 +50,11 @@ type AuditEvent struct {
 	Target     string         `json:"target,omitempty"`
 	Decision   string         `json:"decision,omitempty"`
 
-	// Page fields (Kind == AuditKindPage)
-	From PageState `json:"from,omitempty"`
-	To   PageState `json:"to,omitempty"`
+	// Task fields (Kind == AuditKindTask)
+	From TaskState `json:"from,omitempty"`
+	To   TaskState `json:"to,omitempty"`
 
-	// Shared fields (act/syscall/page reason; view/act/syscall latencyMs)
+	// Shared fields (act/syscall/task reason; view/act/syscall latencyMs)
 	Reason    string  `json:"reason,omitempty"`
 	LatencyMs float64 `json:"latencyMs,omitempty"`
 }
@@ -65,7 +65,7 @@ func (e AuditEvent) MarshalJSON() ([]byte, error) {
 	case AuditKindView:
 		return json.Marshal(struct {
 			TS         string         `json:"ts"`
-			PageID     string         `json:"pageId"`
+			TaskID     string         `json:"taskId"`
 			Skill      string         `json:"skill"`
 			Actor      AuditActor     `json:"actor"`
 			ProjectDir string         `json:"projectDir,omitempty"`
@@ -77,7 +77,7 @@ func (e AuditEvent) MarshalJSON() ([]byte, error) {
 			DiffBytes  int            `json:"diffBytes"`
 			LatencyMs  float64        `json:"latencyMs"`
 		}{
-			TS: e.TS, PageID: e.PageID, Skill: e.Skill, Actor: e.Actor,
+			TS: e.TS, TaskID: e.TaskID, Skill: e.Skill, Actor: e.Actor,
 			ProjectDir: e.ProjectDir, Scope: e.Scope, Kind: e.Kind,
 			Route: e.Route, Gen: e.Gen, ViewBytes: e.ViewBytes,
 			DiffBytes: e.DiffBytes, LatencyMs: e.LatencyMs,
@@ -85,7 +85,7 @@ func (e AuditEvent) MarshalJSON() ([]byte, error) {
 	case AuditKindAct:
 		return json.Marshal(struct {
 			TS         string         `json:"ts"`
-			PageID     string         `json:"pageId"`
+			TaskID     string         `json:"taskId"`
 			Skill      string         `json:"skill"`
 			Actor      AuditActor     `json:"actor"`
 			ProjectDir string         `json:"projectDir,omitempty"`
@@ -99,7 +99,7 @@ func (e AuditEvent) MarshalJSON() ([]byte, error) {
 			Reason     string         `json:"reason,omitempty"`
 			LatencyMs  float64        `json:"latencyMs"`
 		}{
-			TS: e.TS, PageID: e.PageID, Skill: e.Skill, Actor: e.Actor,
+			TS: e.TS, TaskID: e.TaskID, Skill: e.Skill, Actor: e.Actor,
 			ProjectDir: e.ProjectDir, Scope: e.Scope, Kind: e.Kind,
 			Handle: e.Handle, GenBefore: e.GenBefore, GenAfter: e.GenAfter,
 			Status: e.Status, Quiet: e.Quiet, Reason: e.Reason, LatencyMs: e.LatencyMs,
@@ -107,7 +107,7 @@ func (e AuditEvent) MarshalJSON() ([]byte, error) {
 	case AuditKindSyscall:
 		return json.Marshal(struct {
 			TS         string         `json:"ts"`
-			PageID     string         `json:"pageId"`
+			TaskID     string         `json:"taskId"`
 			Skill      string         `json:"skill"`
 			Actor      AuditActor     `json:"actor"`
 			ProjectDir string         `json:"projectDir,omitempty"`
@@ -119,25 +119,25 @@ func (e AuditEvent) MarshalJSON() ([]byte, error) {
 			Reason     string         `json:"reason,omitempty"`
 			LatencyMs  float64        `json:"latencyMs"`
 		}{
-			TS: e.TS, PageID: e.PageID, Skill: e.Skill, Actor: e.Actor,
+			TS: e.TS, TaskID: e.TaskID, Skill: e.Skill, Actor: e.Actor,
 			ProjectDir: e.ProjectDir, Scope: e.Scope, Kind: e.Kind,
 			Capability: e.Capability, Target: e.Target, Decision: e.Decision,
 			Reason: e.Reason, LatencyMs: e.LatencyMs,
 		})
-	case AuditKindPage:
+	case AuditKindTask:
 		return json.Marshal(struct {
 			TS         string         `json:"ts"`
-			PageID     string         `json:"pageId"`
+			TaskID     string         `json:"taskId"`
 			Skill      string         `json:"skill"`
 			Actor      AuditActor     `json:"actor"`
 			ProjectDir string         `json:"projectDir,omitempty"`
 			Scope      string         `json:"scope,omitempty"`
 			Kind       AuditEventKind `json:"kind"`
-			From       PageState      `json:"from"`
-			To         PageState      `json:"to"`
+			From       TaskState      `json:"from"`
+			To         TaskState      `json:"to"`
 			Reason     string         `json:"reason"`
 		}{
-			TS: e.TS, PageID: e.PageID, Skill: e.Skill, Actor: e.Actor,
+			TS: e.TS, TaskID: e.TaskID, Skill: e.Skill, Actor: e.Actor,
 			ProjectDir: e.ProjectDir, Scope: e.Scope, Kind: e.Kind,
 			From: e.From, To: e.To, Reason: e.Reason,
 		})

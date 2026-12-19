@@ -87,8 +87,8 @@ func TestRouteCursorStoreAndFormatting(t *testing.T) {
 		t.Fatalf("expected fromGen=0, got %v", third.FromGen)
 	}
 
-	formatted := FormatViewRead("notes (p-1)", third, []contracts.PageNotice{
-		{Kind: contracts.PageNoticeOpenedByPerson, Skill: "board", PageID: "p-2", At: "2026-12-17T20:00:00Z"},
+	formatted := FormatViewRead("notes (p-1)", third, []contracts.TaskNotice{
+		{Kind: contracts.TaskNoticeOpenedByPerson, Skill: "board", TaskID: "p-2", At: "2026-12-17T20:00:00Z"},
 	})
 	for _, substr := range []string{
 		"notice: opened by person: board (p-2)",
@@ -110,7 +110,7 @@ func TestRouteCursorStoreAndFormatting(t *testing.T) {
 		t.Fatalf("expected non-empty DiffAgainstCursor, got ok=%v diff=%+v", ok, d)
 	}
 
-	cursors.ClearPage("p-1")
+	cursors.ClearTask("p-1")
 	if _, ok := cursors.Get("p-1", "/"); ok {
 		t.Fatalf("expected cursor cleared for p-1")
 	}

@@ -8,7 +8,7 @@ import {
   require_jsx_runtime,
   require_jsx_dev_runtime
 } from "./chunk-index-5gtcqgy5.js";
-__chunks(import.meta.url,["zp026v40","6v0qv2fx","5gtcqgy5"],[["./ui.js",2],["./chunk-markdown-render-6v0qv2fx.js",2],["./chunk-index-5gtcqgy5.js"]],0);
+__chunks(import.meta.url,["g75mrja2","6v0qv2fx","5gtcqgy5"],[["./ui.js",2],["./chunk-markdown-render-6v0qv2fx.js",2],["./chunk-index-5gtcqgy5.js"]],0);
 
 // node_modules/scheduler/cjs/scheduler.development.js
 var require_scheduler_development = __commonJS(function(exports) {
@@ -18123,8 +18123,8 @@ function getScope() {
 function isHeadless() {
   return Boolean(getScope().__SURFACE_HEADLESS);
 }
-function getPageId() {
-  return getScope().__SURFACE_PAGE_ID;
+function getTaskId() {
+  return getScope().__SURFACE_TASK_ID;
 }
 function getSurfaceView() {
   return getScope().__SURFACE_VIEW === "settings" ? "settings" : "ui";
@@ -26247,7 +26247,7 @@ function useSurface(route = "/") {
     const outer = requestAnimationFrame(() => {
       inner = requestAnimationFrame(() => {
         if (typeof window !== "undefined" && window.parent && window.parent !== window) {
-          window.parent.postMessage({ type: "baba:page:ready", pageId: getPageId() }, "*");
+          window.parent.postMessage({ type: "baba:task:ready", taskId: getTaskId() }, "*");
         }
       });
     });
@@ -26306,7 +26306,7 @@ function useSurface(route = "/") {
     view,
     gen,
     role,
-    pageId: getPageId(),
+    taskId: getTaskId(),
     offered,
     error,
     clearError: () => setError(null),

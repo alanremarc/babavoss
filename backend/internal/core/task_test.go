@@ -13,8 +13,8 @@ func fixedClock() func() string {
 	return func() string { return "2026-12-17T20:00:00Z" }
 }
 
-func TestPageRegistryIndependentPagesAndNotices(t *testing.T) {
-	reg := NewPageRegistry(fixedClock())
+func TestTaskRegistryIndependentTasksAndNotices(t *testing.T) {
+	reg := NewTaskRegistry(fixedClock())
 
 	reg.Register("p-a1", "board", "/work", 0)
 	reg.Register("p-b2", "board", "/work", 0)
@@ -29,13 +29,13 @@ func TestPageRegistryIndependentPagesAndNotices(t *testing.T) {
 	}
 
 	if a.AssignedRole != contracts.LeaseRoleLeader || b.AssignedRole != contracts.LeaseRoleLeader {
-		t.Fatalf("expected both pages to be leader: a=%q b=%q", a.AssignedRole, b.AssignedRole)
+		t.Fatalf("expected both tasks to be leader: a=%q b=%q", a.AssignedRole, b.AssignedRole)
 	}
 
 	listed := reg.List(false)
 	ids := make([]string, len(listed))
 	for i, p := range listed {
-		ids[i] = p.PageID
+		ids[i] = p.TaskID
 	}
 	sort.Strings(ids)
 	if !reflect.DeepEqual(ids, []string{"p-a1", "p-b2"}) {
@@ -45,7 +45,7 @@ func TestPageRegistryIndependentPagesAndNotices(t *testing.T) {
 	notices := reg.DrainNotices()
 	gotNotices := make([]string, len(notices))
 	for i, n := range notices {
-		gotNotices[i] = string(n.Kind) + ":" + n.PageID
+		gotNotices[i] = string(n.Kind) + ":" + n.TaskID
 	}
 	if !reflect.DeepEqual(gotNotices, []string{"opened_by_person:p-a1", "opened_by_person:p-b2"}) {
 		t.Fatalf("notices = %v", gotNotices)
@@ -55,15 +55,15 @@ func TestPageRegistryIndependentPagesAndNotices(t *testing.T) {
 	}
 }
 
-func TestPageRegistryHeadlessToBrowserPromotion(t *testing.T) {
-	reg := NewPageRegistry(fixedClock())
+func TestTaskRegistryHeadlessToBrowserPromotion(t *testing.T) {
+	reg := NewTaskRegistry(fixedClock())
 	reg.Register("p-h9", "notes", "/work", 0)
 
 	woke, err := reg.WakeHeadless("p-h9", "hl-1")
 	if err != nil {
 		t.Fatalf("WakeHeadless failed: %v", err)
 	}
-	if woke.Effect == nil || woke.Effect.To != contracts.PageStateHeadless {
+	if woke.Effect == nil || woke.Effect.To != contracts.TaskStateHeadless {
 		t.Fatalf("unexpected WakeHeadless effect: %+v", woke.Effect)
 	}
 
@@ -79,9 +79,9 @@ func TestPageRegistryHeadlessToBrowserPromotion(t *testing.T) {
 	if promoted.AssignedRole != contracts.LeaseRoleLeader || promoted.Effect == nil {
 		t.Fatalf("unexpected promote result: %+v", promoted)
 	}
-	if promoted.Effect.From != contracts.PageStateHeadless ||
-		promoted.Effect.To != contracts.PageStateBrowser ||
-		promoted.Effect.Reason != contracts.PageTransitionPromoteBrowser ||
+	if promoted.Effect.From != contracts.TaskStateHeadless ||
+		promoted.Effect.To != contracts.TaskStateBrowser ||
+		promoted.Effect.Reason != contracts.TaskTransitionPromoteBrowser ||
 		!promoted.Effect.DrainHeadless ||
 		!promoted.Effect.StopHeadless ||
 		promoted.Effect.DemoteClientID != "hl-1" ||
@@ -90,8 +90,8 @@ func TestPageRegistryHeadlessToBrowserPromotion(t *testing.T) {
 	}
 }
 
-func TestPageRegistryFollowerStealFailoverAndReload(t *testing.T) {
-	reg := NewPageRegistry(fixedClock())
+func TestTaskRegistryFollowerStealFailoverAndReload(t *testing.T) {
+	reg := NewTaskRegistry(fixedClock())
 	reg.Register("p-a1", "board", "/work", 0)
 
 	r1, err := reg.ConnectBrowser("p-a1", "br-1", false, true)
@@ -114,8 +114,8 @@ func TestPageRegistryFollowerStealFailoverAndReload(t *testing.T) {
 		t.Fatalf("unexpected steal result: %+v", stolen)
 	}
 
-	afterClose := reg.DisconnectClient("p-a1", "br-2", contracts.PageTransitionTabClose, true)
-	if afterClose.Effect == nil || afterClose.Effect.PromoteClientID != "br-1" || afterClose.Snapshot == nil || afterClose.Snapshot.State != contracts.PageStateBrowser {
+	afterClose := reg.DisconnectClient("p-a1", "br-2", contracts.TaskTransitionTabClose, true)
+	if afterClose.Effect == nil || afterClose.Effect.PromoteClientID != "br-1" || afterClose.Snapshot == nil || afterClose.Snapshot.State != contracts.TaskStateBrowser {
 		t.Fatalf("unexpected failover result: %+v", afterClose)
 	}
 
@@ -123,15 +123,15 @@ func TestPageRegistryFollowerStealFailoverAndReload(t *testing.T) {
 		t.Fatalf("expected NoteReload to succeed")
 	}
 
-	lastClose := reg.DisconnectClient("p-a1", "br-1", contracts.PageTransitionTabClose, true)
-	if lastClose.Snapshot == nil || lastClose.Snapshot.State != contracts.PageStateClosed ||
-		lastClose.Effect == nil || lastClose.Effect.Notice != contracts.PageNoticeClosedByPerson {
+	lastClose := reg.DisconnectClient("p-a1", "br-1", contracts.TaskTransitionTabClose, true)
+	if lastClose.Snapshot == nil || lastClose.Snapshot.State != contracts.TaskStateClosed ||
+		lastClose.Effect == nil || lastClose.Effect.Notice != contracts.TaskNoticeClosedByPerson {
 		t.Fatalf("unexpected final close result: %+v", lastClose)
 	}
 }
 
-func TestPageRegistryConcurrentSafety(t *testing.T) {
-	reg := NewPageRegistry(fixedClock())
+func TestTaskRegistryConcurrentSafety(t *testing.T) {
+	reg := NewTaskRegistry(fixedClock())
 	reg.Register("p-conc", "board", "/work", 0)
 
 	var wg sync.WaitGroup
@@ -144,7 +144,7 @@ func TestPageRegistryConcurrentSafety(t *testing.T) {
 			_, _ = reg.AdvanceGen("p-conc")
 			_ = reg.List(true)
 			_ = reg.PeekNotices()
-			reg.DisconnectClient("p-conc", id, contracts.PageTransitionTabClose, false)
+			reg.DisconnectClient("p-conc", id, contracts.TaskTransitionTabClose, false)
 		}(i)
 	}
 	wg.Wait()

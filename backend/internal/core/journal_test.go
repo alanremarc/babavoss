@@ -84,10 +84,10 @@ func TestFrictionStreaksInviteOncePerStreak(t *testing.T) {
 	}
 
 	if observe("a", 409) || !observe("b", 409) {
-		t.Fatal("conflicts count per page across handles and invite at the churn threshold")
+		t.Fatal("conflicts count per task across handles and invite at the churn threshold")
 	}
 	if f.ObserveAct("p2", "a", 409, 3, 2) {
-		t.Fatal("pages keep separate streaks")
+		t.Fatal("tasks keep separate streaks")
 	}
 	if f.ObserveAct("p3", "a", 422, 0, 0) {
 		t.Fatal("a zero threshold disables invites")
@@ -101,7 +101,7 @@ func TestFormatJournal(t *testing.T) {
 	out := FormatJournal([]contracts.JournalEntry{
 		{TS: "not-a-time", Skill: "review", Text: "promptware never mentions --id"},
 		{
-			TS: "not-a-time", Skill: "review", PageID: "review-1", Gen: 4, Text: "refused thrice", Stale: true,
+			TS: "not-a-time", Skill: "review", TaskID: "review-1", Gen: 4, Text: "refused thrice", Stale: true,
 			After: &contracts.JournalAnchor{Kind: contracts.AuditKindAct, Target: "record_finding", Outcome: "422"},
 		},
 	})

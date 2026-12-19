@@ -74,7 +74,7 @@ type ViewDiff struct {
 	Empty        bool         `json:"empty"`
 }
 
-// RouteCursor stores the last observed view and generation for a page route.
+// RouteCursor stores the last observed view and generation for a task route.
 type RouteCursor struct {
 	Route    string       `json:"route"`
 	LastGen  int          `json:"lastGen"`

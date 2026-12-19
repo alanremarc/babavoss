@@ -110,7 +110,7 @@ describe("sdk/client helper SDK", () => {
 
     const tok1 = await getToken()
     const tab1 = connectSurface({
-      url: `ws://127.0.0.1:${info.port}/__surface/rpc?token=${encodeURIComponent(tok1)}&skill=counter&pageId=p-cnt1`,
+      url: `ws://127.0.0.1:${info.port}/__surface/rpc?token=${encodeURIComponent(tok1)}&skill=counter&taskId=p-cnt1`,
       role: "browser",
       surface: makeSurface(),
     })
@@ -119,7 +119,7 @@ describe("sdk/client helper SDK", () => {
 
     const tok2 = await getToken()
     const tab2 = connectSurface({
-      url: `ws://127.0.0.1:${info.port}/__surface/rpc?token=${encodeURIComponent(tok2)}&skill=counter&pageId=p-cnt1`,
+      url: `ws://127.0.0.1:${info.port}/__surface/rpc?token=${encodeURIComponent(tok2)}&skill=counter&taskId=p-cnt1`,
       role: "browser",
       surface: makeSurface(),
     })

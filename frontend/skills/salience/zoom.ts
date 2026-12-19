@@ -1,5 +1,5 @@
 // Zoom grammar of the microscope: its five magnification levels, the route of each, and what a route's lens holds.
-// The baba's views (baba.ts) and its page (ui/) both read it, so one address means the same to the agent and the person.
+// The baba's views (baba.ts) and its UI (ui/) both read it, so one address means the same to the agent and the person.
 import type { Cue, Framing, Leap, PromptDoc, Situation, SourceAnchor, TasteAxis } from "./types.ts"
 
 export type Section = "cue" | "leap" | "taste"
@@ -19,7 +19,7 @@ export type Zoom =
   | { kind: "primitive"; level: 4; slug: string; section: Section; id: string }
   | { kind: "source"; level: 5; slug: string; doc: string; line?: number }
 
-/** What a lens reads of a skill: the model's entry and the page's detail view both carry it. */
+/** What a lens reads of a skill: the model's entry and the UI's detail view both carry it. */
 export type Mapped = { slug: string; framings: Framing[]; situations?: Situation[]; cues: Cue[]; leaps: Leap[]; taste: TasteAxis[] }
 
 export type Primitive = { section: "cue"; item: Cue } | { section: "leap"; item: Leap } | { section: "taste"; item: TasteAxis }

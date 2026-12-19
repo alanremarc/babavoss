@@ -1,4 +1,4 @@
-// Package daemon implements the Baba Studio Host Daemon: multi-route Studio viewer, *.localhost page hosting, WS RPC, live reload, permissions, and audit.
+// Package daemon implements the Baba Studio Host Daemon: multi-route Studio viewer, *.localhost task hosting, WS RPC, live reload, permissions, and audit.
 package daemon
 
 import (
@@ -59,7 +59,7 @@ var mimeTypes = map[string]string{
 
 type launchTokenRecord struct {
 	Token        string
-	PageID       string
+	TaskID       string
 	Skill        string
 	ProjectDir   string
 	Headless     bool
@@ -97,15 +97,15 @@ func (c *settingsSocketClient) close(code websocket.StatusCode, reason string) {
 	})
 }
 
-func isSettingsPageID(pageID string) bool {
-	return pageID == "baba-settings" || strings.HasPrefix(pageID, "baba-settings-")
+func isSettingsTaskID(taskID string) bool {
+	return taskID == "baba-settings" || strings.HasPrefix(taskID, "baba-settings-")
 }
 
-type pageRuntimeSlot struct {
-	pageID string
+type taskRuntimeSlot struct {
+	taskID string
 	skill  string
 
-	// opSem serializes high-level page operations (view, act, reload, browser connect/disconnect) without holding a mutex across I/O.
+	// opSem serializes high-level task operations (view, act, reload, browser connect/disconnect) without holding a mutex across I/O.
 	opSem chan struct{}
 
 	mu               sync.Mutex
@@ -120,7 +120,7 @@ type pageRuntimeSlot struct {
 	disconnectTimer  *time.Timer
 }
 
-func (s *pageRuntimeSlot) cancelDisconnectTimer() {
+func (s *taskRuntimeSlot) cancelDisconnectTimer() {
 	s.mu.Lock()
 	if s.disconnectTimer != nil {
 		s.disconnectTimer.Stop()
@@ -129,9 +129,9 @@ func (s *pageRuntimeSlot) cancelDisconnectTimer() {
 	s.mu.Unlock()
 }
 
-func newPageRuntimeSlot(pageID, skill, projectDir string) *pageRuntimeSlot {
-	return &pageRuntimeSlot{
-		pageID:     pageID,
+func newTaskRuntimeSlot(taskID, skill, projectDir string) *taskRuntimeSlot {
+	return &taskRuntimeSlot{
+		taskID:     taskID,
 		skill:      skill,
 		projectDir: projectDir,
 		opSem:      make(chan struct{}, 1),
@@ -139,19 +139,19 @@ func newPageRuntimeSlot(pageID, skill, projectDir string) *pageRuntimeSlot {
 	}
 }
 
-func (s *pageRuntimeSlot) getProjectDir() string {
+func (s *taskRuntimeSlot) getProjectDir() string {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.projectDir
 }
 
-func (s *pageRuntimeSlot) getTitle() string {
+func (s *taskRuntimeSlot) getTitle() string {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.title
 }
 
-func (s *pageRuntimeSlot) setTitle(t string) {
+func (s *taskRuntimeSlot) setTitle(t string) {
 	trimmed := strings.TrimSpace(t)
 	if trimmed == "" {
 		return
@@ -161,19 +161,19 @@ func (s *pageRuntimeSlot) setTitle(t string) {
 	s.mu.Unlock()
 }
 
-func (s *pageRuntimeSlot) clearTitle() {
+func (s *taskRuntimeSlot) clearTitle() {
 	s.mu.Lock()
 	s.title = ""
 	s.mu.Unlock()
 }
 
-func (s *pageRuntimeSlot) isReloading() bool {
+func (s *taskRuntimeSlot) isReloading() bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.reloading
 }
 
-func (s *pageRuntimeSlot) setProjectDir(dir string) {
+func (s *taskRuntimeSlot) setProjectDir(dir string) {
 	if dir == "" {
 		return
 	}
@@ -182,13 +182,13 @@ func (s *pageRuntimeSlot) setProjectDir(dir string) {
 	s.mu.Unlock()
 }
 
-func (s *pageRuntimeSlot) getSkillSource() contracts.SkillSourceKind {
+func (s *taskRuntimeSlot) getSkillSource() contracts.SkillSourceKind {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.skillSource
 }
 
-func (s *pageRuntimeSlot) setSkillSource(src contracts.SkillSourceKind) {
+func (s *taskRuntimeSlot) setSkillSource(src contracts.SkillSourceKind) {
 	if src == "" {
 		return
 	}
@@ -197,7 +197,7 @@ func (s *pageRuntimeSlot) setSkillSource(src contracts.SkillSourceKind) {
 	s.mu.Unlock()
 }
 
-func (s *pageRuntimeSlot) acquire(ctx context.Context) error {
+func (s *taskRuntimeSlot) acquire(ctx context.Context) error {
 	if ctx == nil {
 		s.opSem <- struct{}{}
 		return nil
@@ -210,7 +210,7 @@ func (s *pageRuntimeSlot) acquire(ctx context.Context) error {
 	}
 }
 
-func (s *pageRuntimeSlot) acquireWithTimeout(timeout time.Duration) bool {
+func (s *taskRuntimeSlot) acquireWithTimeout(timeout time.Duration) bool {
 	if timeout <= 0 {
 		select {
 		case s.opSem <- struct{}{}:
@@ -229,7 +229,7 @@ func (s *pageRuntimeSlot) acquireWithTimeout(timeout time.Duration) bool {
 	}
 }
 
-func (s *pageRuntimeSlot) release() {
+func (s *taskRuntimeSlot) release() {
 	<-s.opSem
 }
 
@@ -263,11 +263,11 @@ func (a *daemonAuditAdapter) Append(ctx context.Context, event contracts.AuditEv
 	return a.d.appendAudit(ctx, event)
 }
 
-func (a *daemonAuditAdapter) Read(ctx context.Context, pageID string) ([]contracts.AuditEvent, error) {
-	return a.d.audit.Read(ctx, pageID)
+func (a *daemonAuditAdapter) Read(ctx context.Context, taskID string) ([]contracts.AuditEvent, error) {
+	return a.d.audit.Read(ctx, taskID)
 }
 
-// Daemon is the Baba Studio Host Daemon serving Studio UI, *.localhost page origins, WS RPC, and /__api/* endpoints.
+// Daemon is the Baba Studio Host Daemon serving Studio UI, *.localhost task origins, WS RPC, and /__api/* endpoints.
 type Daemon struct {
 	paths                stores.SurfaceHomePaths
 	token                string
@@ -279,7 +279,7 @@ type Daemon struct {
 	customServiceManager contracts.HostServiceManager
 	onRestart            func()
 
-	pages         *core.PageRegistry
+	tasks         *core.TaskRegistry
 	cursors       *core.RouteCursorStore
 	saves         contracts.SaveStore
 	snapshots     contracts.SnapshotStore
@@ -301,7 +301,7 @@ type Daemon struct {
 	launchTokens map[string]launchTokenRecord
 
 	slotsMu sync.RWMutex
-	slots   map[string]*pageRuntimeSlot
+	slots   map[string]*taskRuntimeSlot
 
 	settingsClientsMu sync.Mutex
 	settingsClients   map[string]*settingsSocketClient
@@ -379,11 +379,11 @@ func New(opts Options) *Daemon {
 		customServiceManager: opts.ServiceManager,
 		logWriter:            opts.LogWriter,
 		onRestart:            opts.OnRestart,
-		pages:                core.NewPageRegistry(nowISO),
+		tasks:                core.NewTaskRegistry(nowISO),
 		cursors:              core.NewRouteCursorStore(),
 		auditSettings:        stores.NewFileAuditSettingsStore(paths),
 		launchTokens:         make(map[string]launchTokenRecord),
-		slots:                make(map[string]*pageRuntimeSlot),
+		slots:                make(map[string]*taskRuntimeSlot),
 		settingsClients:      make(map[string]*settingsSocketClient),
 		settingsOriginDir:    make(map[string]string),
 		sseListeners:         make(map[chan contracts.StudioEvent]struct{}),
@@ -504,11 +504,11 @@ func (d *Daemon) Done() <-chan struct{} {
 	return d.doneCh
 }
 
-// GetPageRuntime reports the live runtime kind for pageID ("closed", "headless", or "browser").
-func (d *Daemon) GetPageRuntime(pageID string) contracts.PageRuntimeKind {
-	snap, ok := d.pages.Get(pageID)
+// GetTaskRuntime reports the live runtime kind for taskID ("closed", "headless", or "browser").
+func (d *Daemon) GetTaskRuntime(taskID string) contracts.TaskRuntimeKind {
+	snap, ok := d.tasks.Get(taskID)
 	if !ok {
-		return contracts.PageRuntimeClosed
+		return contracts.TaskRuntimeClosed
 	}
 	return snap.Runtime
 }
@@ -633,11 +633,11 @@ func (d *Daemon) Stop(ctx context.Context) error {
 
 		// Snapshot and drain all slots.
 		d.slotsMu.Lock()
-		slots := make([]*pageRuntimeSlot, 0, len(d.slots))
+		slots := make([]*taskRuntimeSlot, 0, len(d.slots))
 		for _, s := range d.slots {
 			slots = append(slots, s)
 		}
-		d.slots = make(map[string]*pageRuntimeSlot)
+		d.slots = make(map[string]*taskRuntimeSlot)
 		d.slotsMu.Unlock()
 
 		stopTimeoutCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
@@ -666,7 +666,7 @@ func (d *Daemon) Stop(ctx context.Context) error {
 				c.close(1001, "daemon shutdown")
 			}
 			if d.capabilities != nil {
-				_ = d.capabilities.CloseWatches(stopTimeoutCtx, slot.pageID)
+				_ = d.capabilities.CloseWatches(stopTimeoutCtx, slot.taskID)
 			}
 		}
 
@@ -810,8 +810,8 @@ func (d *Daemon) serveHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if parsedHost.Kind == core.HostRoutePage {
-		d.servePageAsset(w, r, parsedHost.Skill, parsedHost.PageID)
+	if parsedHost.Kind == core.HostRouteTask {
+		d.serveTaskAsset(w, r, parsedHost.Skill, parsedHost.TaskID)
 		return
 	}
 
@@ -827,20 +827,20 @@ func (d *Daemon) serveOpenRedirect(w http.ResponseWriter, r *http.Request) {
 			parts = append(parts, p)
 		}
 	}
-	var pageID, skill string
+	var taskID, skill string
 	if len(parts) > 0 {
-		pageID = parts[0]
+		taskID = parts[0]
 	}
 	if len(parts) > 1 {
 		skill = parts[1]
 	}
 
-	if !core.IsValidSlug(pageID) || !core.IsValidSlug(skill) {
-		http.Error(w, "Invalid pageId or skill name", http.StatusBadRequest)
+	if !core.IsValidSlug(taskID) || !core.IsValidSlug(skill) {
+		http.Error(w, "Invalid taskId or skill name", http.StatusBadRequest)
 		return
 	}
 
-	target := fmt.Sprintf("http://%s.%s.localhost:%d/", skill, pageID, d.Port())
+	target := fmt.Sprintf("http://%s.%s.localhost:%d/", skill, taskID, d.Port())
 	http.Redirect(w, r, target, http.StatusFound)
 }
 
@@ -866,7 +866,7 @@ type studioInitialState struct {
 	ProjectSlug        string                             `json:"projectSlug,omitempty"`
 	Projects           []contracts.ApiProjectSummary      `json:"projects"`
 	Skills             []contracts.ApiSkillSummary        `json:"skills"`
-	Pages              []contracts.ApiPageSummary         `json:"pages"`
+	Tasks              []contracts.ApiTaskSummary         `json:"tasks"`
 	PendingPermissions []contracts.PendingPermissionAlert `json:"pendingPermissions"`
 	Status             *contracts.ApiStatusResponse       `json:"status,omitempty"`
 	LayeredSettings    *contracts.LayeredSettingsSnapshot `json:"layeredSettings,omitempty"`
@@ -907,18 +907,18 @@ func (d *Daemon) resolveStudioInitialProject(ctx context.Context, r *http.Reques
 		}
 	}
 
-	if len(parts) >= 2 && parts[0] == "pages" && parts[1] != "" {
-		pageID, err := url.PathUnescape(parts[1])
+	if len(parts) >= 2 && parts[0] == "tasks" && parts[1] != "" {
+		taskID, err := url.PathUnescape(parts[1])
 		if err != nil {
-			pageID = parts[1]
+			taskID = parts[1]
 		}
-		var pageDir string
-		if slot := d.getSlot(pageID); slot != nil {
-			pageDir = slot.getProjectDir()
-		} else if saved, sErr := d.saves.Load(ctx, pageID); sErr == nil && saved != nil {
-			pageDir = saved.ProjectDir
+		var taskDir string
+		if slot := d.getSlot(taskID); slot != nil {
+			taskDir = slot.getProjectDir()
+		} else if saved, sErr := d.saves.Load(ctx, taskID); sErr == nil && saved != nil {
+			taskDir = saved.ProjectDir
 		}
-		if found := findProjectByDir(projects, pageDir); found != nil {
+		if found := findProjectByDir(projects, taskDir); found != nil {
 			return found
 		}
 	}
@@ -979,10 +979,10 @@ func (d *Daemon) serveStudio(w http.ResponseWriter, r *http.Request) {
 		layeredPtr = &layeredCopy
 	}
 
-	pagesRes, _ := d.ListPages(ctx, true, false)
-	pagesList := pagesRes.Pages
-	if pagesList == nil {
-		pagesList = []contracts.ApiPageSummary{}
+	tasksRes, _ := d.ListTasks(ctx, true, false)
+	tasksList := tasksRes.Tasks
+	if tasksList == nil {
+		tasksList = []contracts.ApiTaskSummary{}
 	}
 
 	skillScope := "user"
@@ -1017,7 +1017,7 @@ func (d *Daemon) serveStudio(w http.ResponseWriter, r *http.Request) {
 		ProjectSlug:        activeSlug,
 		Projects:           projectsList,
 		Skills:             skillsList,
-		Pages:              pagesList,
+		Tasks:              tasksList,
 		PendingPermissions: pendingPerms,
 		Status:             statusPtr,
 		LayeredSettings:    layeredPtr,
@@ -1039,11 +1039,11 @@ func (d *Daemon) serveStudio(w http.ResponseWriter, r *http.Request) {
 	_, _ = w.Write([]byte(html))
 }
 
-func (d *Daemon) servePageAsset(w http.ResponseWriter, r *http.Request, skillName, pageID string) {
+func (d *Daemon) serveTaskAsset(w http.ResponseWriter, r *http.Request, skillName, taskID string) {
 	ctx := r.Context()
 
-	isSettingsRoute := r.URL.Query().Get("__view") == "settings" || isSettingsPageID(pageID)
-	originKey := skillName + ":" + pageID
+	isSettingsRoute := r.URL.Query().Get("__view") == "settings" || isSettingsTaskID(taskID)
+	originKey := skillName + ":" + taskID
 
 	projectDir := d.defaultProjectDir
 	if isSettingsRoute {
@@ -1061,11 +1061,11 @@ func (d *Daemon) servePageAsset(w http.ResponseWriter, r *http.Request, skillNam
 			}
 			d.settingsOriginMu.RUnlock()
 		}
-	} else if existing := d.getSlot(pageID); existing != nil {
+	} else if existing := d.getSlot(taskID); existing != nil {
 		if pd := existing.getProjectDir(); pd != "" {
 			projectDir = pd
 		}
-	} else if saved, err := d.saves.Load(ctx, pageID); err == nil && saved != nil && saved.ProjectDir != "" {
+	} else if saved, err := d.saves.Load(ctx, taskID); err == nil && saved != nil && saved.ProjectDir != "" {
 		projectDir = saved.ProjectDir
 	}
 
@@ -1076,7 +1076,7 @@ func (d *Daemon) servePageAsset(w http.ResponseWriter, r *http.Request, skillNam
 	}
 
 	if !isSettingsRoute {
-		d.getOrCreateSlot(pageID, skillName, projectDir)
+		d.getOrCreateSlot(taskID, skillName, projectDir)
 	}
 
 	serveDir, err := filepath.Abs(skill.DistDir)
@@ -1152,12 +1152,12 @@ func (d *Daemon) servePageAsset(w http.ResponseWriter, r *http.Request, skillNam
 		if isHeadless && providedToken != "" && d.hasLaunchToken(providedToken) {
 			launchToken = providedToken
 		} else {
-			launchToken = d.mintLaunchToken(pageID, skillName, projectDir, isHeadless, isSettingsRoute)
+			launchToken = d.mintLaunchToken(taskID, skillName, projectDir, isHeadless, isSettingsRoute)
 		}
 
 		hostHeader := r.Host
 		if hostHeader == "" {
-			hostHeader = fmt.Sprintf("%s.%s.localhost:%d", skillName, pageID, d.Port())
+			hostHeader = fmt.Sprintf("%s.%s.localhost:%d", skillName, taskID, d.Port())
 		}
 		rpcURL := fmt.Sprintf("ws://%s/__surface/rpc?token=%s", hostHeader, url.QueryEscape(launchToken))
 		settings, err := d.GetSettings(ctx, projectDir)
@@ -1180,7 +1180,7 @@ func (d *Daemon) servePageAsset(w http.ResponseWriter, r *http.Request, skillNam
 			RPCURL:        rpcURL,
 			LaunchToken:   launchToken,
 			Skill:         skillName,
-			PageID:        pageID,
+			TaskID:        taskID,
 			Settings:      &settings,
 			SkillSettings: skillSettingsPtr,
 		})
@@ -1202,12 +1202,12 @@ func (d *Daemon) servePageAsset(w http.ResponseWriter, r *http.Request, skillNam
 
 // --- Tokens & Helpers ---
 
-func (d *Daemon) mintLaunchToken(pageID, skill, projectDir string, isHeadless, settingsView bool) string {
+func (d *Daemon) mintLaunchToken(taskID, skill, projectDir string, isHeadless, settingsView bool) string {
 	token := randomHex(16)
 	d.tokensMu.Lock()
 	d.launchTokens[token] = launchTokenRecord{
 		Token:        token,
-		PageID:       pageID,
+		TaskID:       taskID,
 		Skill:        skill,
 		ProjectDir:   projectDir,
 		Headless:     isHeadless,
@@ -1234,27 +1234,27 @@ func (d *Daemon) nextRPCID(prefix string) string {
 	return fmt.Sprintf("%s-%d", prefix, d.rpcSeq.Add(1))
 }
 
-func (d *Daemon) getSlot(pageID string) *pageRuntimeSlot {
+func (d *Daemon) getSlot(taskID string) *taskRuntimeSlot {
 	d.slotsMu.RLock()
-	slot := d.slots[pageID]
+	slot := d.slots[taskID]
 	d.slotsMu.RUnlock()
 	return slot
 }
 
-func (d *Daemon) getOrCreateSlot(pageID, skill, projectDir string) *pageRuntimeSlot {
+func (d *Daemon) getOrCreateSlot(taskID, skill, projectDir string) *taskRuntimeSlot {
 	d.slotsMu.Lock()
-	if existing, ok := d.slots[pageID]; ok {
+	if existing, ok := d.slots[taskID]; ok {
 		d.slotsMu.Unlock()
 		if projectDir != "" {
 			existing.setProjectDir(projectDir)
 		}
-		d.pages.Register(pageID, skill, existing.getProjectDir(), 0)
+		d.tasks.Register(taskID, skill, existing.getProjectDir(), 0)
 		return existing
 	}
 
-	d.pages.Register(pageID, skill, projectDir, 0)
-	slot := newPageRuntimeSlot(pageID, skill, projectDir)
-	d.slots[pageID] = slot
+	d.tasks.Register(taskID, skill, projectDir, 0)
+	slot := newTaskRuntimeSlot(taskID, skill, projectDir)
+	d.slots[taskID] = slot
 	d.slotsMu.Unlock()
 	return slot
 }

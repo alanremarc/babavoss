@@ -120,20 +120,20 @@ func TestParseCliArgsAllCommands(t *testing.T) {
 		}
 	})
 
-	t.Run("skills, pages, open, close, reload, permit, revoke, diagnose", func(t *testing.T) {
+	t.Run("skills, tasks, open, close, reload, permit, revoke, diagnose", func(t *testing.T) {
 		cmd, err := ParseCliArgs([]string{"skills"})
 		if err != nil || cmd.Kind != CommandSkills {
 			t.Fatalf("unexpected skills: %#v, err=%v", cmd, err)
 		}
 
-		cmd, err = ParseCliArgs([]string{"pages", "--all"})
-		if err != nil || cmd.Kind != CommandPages || !cmd.Flags.All {
-			t.Fatalf("unexpected pages --all: %#v, err=%v", cmd, err)
+		cmd, err = ParseCliArgs([]string{"tasks", "--all"})
+		if err != nil || cmd.Kind != CommandTasks || !cmd.Flags.All {
+			t.Fatalf("unexpected tasks --all: %#v, err=%v", cmd, err)
 		}
 
 		for _, alias := range []string{"ls", "/"} {
 			cmd, err = ParseCliArgs([]string{alias})
-			if err != nil || cmd.Kind != CommandPages {
+			if err != nil || cmd.Kind != CommandTasks {
 				t.Fatalf("unexpected alias %q: %#v, err=%v", alias, cmd, err)
 			}
 		}
@@ -152,28 +152,28 @@ func TestParseCliArgsAllCommands(t *testing.T) {
 			t.Fatalf("unexpected open with --id: %#v, err=%v", openCustom, err)
 		}
 		snapCmd, err := ParseCliArgs([]string{"snapshot", "review", "Before", "cleanup"})
-		if err != nil || snapCmd.Kind != CommandSnapshot || snapCmd.PageID != "review" || snapCmd.Label != "Before cleanup" {
+		if err != nil || snapCmd.Kind != CommandSnapshot || snapCmd.TaskID != "review" || snapCmd.Label != "Before cleanup" {
 			t.Fatalf("unexpected snapshot cmd: %#v, err=%v", snapCmd, err)
 		}
 		snapsCmd, err := ParseCliArgs([]string{"snapshots", "review"})
-		if err != nil || snapsCmd.Kind != CommandSnapshots || snapsCmd.PageID != "review" {
+		if err != nil || snapsCmd.Kind != CommandSnapshots || snapsCmd.TaskID != "review" {
 			t.Fatalf("unexpected snapshots cmd: %#v, err=%v", snapsCmd, err)
 		}
 		restoreCmd, err := ParseCliArgs([]string{"restore", "review", "snap-123"})
-		if err != nil || restoreCmd.Kind != CommandRestore || restoreCmd.PageID != "review" || restoreCmd.SnapshotID != "snap-123" {
+		if err != nil || restoreCmd.Kind != CommandRestore || restoreCmd.TaskID != "review" || restoreCmd.SnapshotID != "snap-123" {
 			t.Fatalf("unexpected restore cmd: %#v, err=%v", restoreCmd, err)
 		}
 		resetCmd, err := ParseCliArgs([]string{"reset", "review"})
-		if err != nil || resetCmd.Kind != CommandReset || resetCmd.PageID != "review" {
+		if err != nil || resetCmd.Kind != CommandReset || resetCmd.TaskID != "review" {
 			t.Fatalf("unexpected reset cmd: %#v, err=%v", resetCmd, err)
 		}
 
 		cmd, err = ParseCliArgs([]string{"close", "p-a1"})
-		if err != nil || cmd.Kind != CommandClose || cmd.PageID != "p-a1" {
+		if err != nil || cmd.Kind != CommandClose || cmd.TaskID != "p-a1" {
 			t.Fatalf("unexpected close: %#v, err=%v", cmd, err)
 		}
 		cmd, err = ParseCliArgs([]string{"reload", "p-a1"})
-		if err != nil || cmd.Kind != CommandReload || cmd.PageID != "p-a1" {
+		if err != nil || cmd.Kind != CommandReload || cmd.TaskID != "p-a1" {
 			t.Fatalf("unexpected reload: %#v, err=%v", cmd, err)
 		}
 		cmd, err = ParseCliArgs([]string{"permit", "notes"})
@@ -185,23 +185,23 @@ func TestParseCliArgsAllCommands(t *testing.T) {
 			t.Fatalf("unexpected revoke: %#v, err=%v", cmd, err)
 		}
 		cmd, err = ParseCliArgs([]string{"diagnose", "p-a1"})
-		if err != nil || cmd.Kind != CommandDiagnose || cmd.PageID != "p-a1" {
+		if err != nil || cmd.Kind != CommandDiagnose || cmd.TaskID != "p-a1" {
 			t.Fatalf("unexpected diagnose p-a1: %#v, err=%v", cmd, err)
 		}
 		cmd, err = ParseCliArgs([]string{"diagnose"})
-		if err != nil || cmd.Kind != CommandDiagnose || cmd.PageID != "" {
+		if err != nil || cmd.Kind != CommandDiagnose || cmd.TaskID != "" {
 			t.Fatalf("unexpected diagnose all: %#v, err=%v", cmd, err)
 		}
 		cmd, err = ParseCliArgs([]string{"journal"})
-		if err != nil || cmd.Kind != CommandJournal || cmd.PageID != "" || cmd.Text != "" {
+		if err != nil || cmd.Kind != CommandJournal || cmd.TaskID != "" || cmd.Text != "" {
 			t.Fatalf("unexpected journal read-all: %#v, err=%v", cmd, err)
 		}
 		cmd, err = ParseCliArgs([]string{"notes", "journal"})
-		if err != nil || cmd.Kind != CommandJournal || cmd.PageID != "notes" || cmd.Text != "" {
+		if err != nil || cmd.Kind != CommandJournal || cmd.TaskID != "notes" || cmd.Text != "" {
 			t.Fatalf("unexpected journal read: %#v, err=%v", cmd, err)
 		}
 		cmd, err = ParseCliArgs([]string{"p-a1", "journal", "add refused me", "twice", "--json"})
-		if err != nil || cmd.Kind != CommandJournal || cmd.PageID != "p-a1" || cmd.Text != "add refused me twice" || !cmd.Flags.JSON {
+		if err != nil || cmd.Kind != CommandJournal || cmd.TaskID != "p-a1" || cmd.Text != "add refused me twice" || !cmd.Flags.JSON {
 			t.Fatalf("unexpected journal write: %#v, err=%v", cmd, err)
 		}
 		if _, err := ParseCliArgs([]string{"pack", "notes"}); err == nil {
@@ -214,7 +214,7 @@ func TestParseCliArgsAllCommands(t *testing.T) {
 		if err != nil {
 			t.Fatalf("view parse error: %v", err)
 		}
-		if viewCmd.Kind != CommandView || viewCmd.PageID != "p-a1" || viewCmd.Route != "/archive" || !viewCmd.Flags.Full {
+		if viewCmd.Kind != CommandView || viewCmd.TaskID != "p-a1" || viewCmd.Route != "/archive" || !viewCmd.Flags.Full {
 			t.Fatalf("unexpected view: %#v", viewCmd)
 		}
 
@@ -222,7 +222,7 @@ func TestParseCliArgsAllCommands(t *testing.T) {
 		if err != nil {
 			t.Fatalf("act JSON parse error: %v", err)
 		}
-		if actJSON.Kind != CommandAct || actJSON.PageID != "p-a1" || actJSON.Handle != "add" ||
+		if actJSON.Kind != CommandAct || actJSON.TaskID != "p-a1" || actJSON.Handle != "add" ||
 			actJSON.Flags.Gen == nil || *actJSON.Flags.Gen != 2 ||
 			!reflect.DeepEqual(actJSON.Payload, map[string]any{"text": "hi"}) {
 			t.Fatalf("unexpected act JSON: %#v", actJSON)
@@ -232,7 +232,7 @@ func TestParseCliArgsAllCommands(t *testing.T) {
 		if err != nil {
 			t.Fatalf("act route k=v parse error: %v", err)
 		}
-		if actRouteKV.Kind != CommandAct || actRouteKV.PageID != "p-b2" || actRouteKV.Route != "/" ||
+		if actRouteKV.Kind != CommandAct || actRouteKV.TaskID != "p-b2" || actRouteKV.Route != "/" ||
 			actRouteKV.Handle != "add_card" || actRouteKV.Flags.Gen == nil || *actRouteKV.Flags.Gen != 4 ||
 			!reflect.DeepEqual(actRouteKV.Payload, map[string]any{"title": "Ship it", "col": "todo"}) {
 			t.Fatalf("unexpected act route k=v: %#v", actRouteKV)
@@ -278,9 +278,9 @@ func TestParseCliArgsBatchExpressions(t *testing.T) {
 		t.Fatalf("expected gen=0, got %v", parsed.Flags.Gen)
 	}
 	wantSteps := []contracts.ApiBatchStep{
-		{Kind: "act", PageID: "p-a1", Handle: "add", Payload: map[string]any{"text": "first note"}},
-		{Kind: "act", PageID: "p-a1", Handle: "add", Payload: map[string]any{"text": "second note"}},
-		{Kind: "view", PageID: "p-a1", Route: "/"},
+		{Kind: "act", TaskID: "p-a1", Handle: "add", Payload: map[string]any{"text": "first note"}},
+		{Kind: "act", TaskID: "p-a1", Handle: "add", Payload: map[string]any{"text": "second note"}},
+		{Kind: "view", TaskID: "p-a1", Route: "/"},
 	}
 	if !reflect.DeepEqual(parsed.Steps, wantSteps) {
 		t.Fatalf("batch steps mismatch:\ngot:  %#v\nwant: %#v", parsed.Steps, wantSteps)
@@ -496,10 +496,10 @@ func TestOpenStudioTemporaryAndInstalled(t *testing.T) {
 	}
 }
 
-func TestOpenSkillPagesSkillsCloseReload(t *testing.T) {
+func TestOpenSkillTasksSkillsCloseReload(t *testing.T) {
 	var env *testDaemonEnv
-	var lastOpenReq contracts.ApiOpenPageRequest
-	var lastPagesQuery string
+	var lastOpenReq contracts.ApiOpenTaskRequest
+	var lastTasksQuery string
 
 	env = setupMockDaemon(t, func(w http.ResponseWriter, r *http.Request) {
 		switch {
@@ -509,25 +509,25 @@ func TestOpenSkillPagesSkillsCloseReload(t *testing.T) {
 			writeJSONResp(w, http.StatusOK, sampleStatus(env.port, contracts.HostRunModeEphemeral, false))
 		case r.Method == http.MethodPost && r.URL.Path == "/__api/open":
 			_ = json.NewDecoder(r.Body).Decode(&lastOpenReq)
-			writeJSONResp(w, http.StatusOK, contracts.ApiOpenPageResponse{
-				PageID:    "p-custom",
+			writeJSONResp(w, http.StatusOK, contracts.ApiOpenTaskResponse{
+				TaskID:    "p-custom",
 				Skill:     lastOpenReq.Skill,
-				Runtime:   contracts.PageRuntimeHeadless,
+				Runtime:   contracts.TaskRuntimeHeadless,
 				Gen:       0,
 				URL:       "http://board.p-custom.localhost:7777/",
 				StudioURL: "http://localhost:7777/p/p-custom",
 			})
-		case r.Method == http.MethodGet && r.URL.Path == "/__api/pages":
-			lastPagesQuery = r.URL.RawQuery
-			writeJSONResp(w, http.StatusOK, contracts.ApiPagesResponse{
-				Notices: []contracts.PageNotice{
-					{Kind: contracts.PageNoticeOpenedByPerson, PageID: "p-1", Skill: "imagine", At: "2026-01-01T00:00:00Z"},
+		case r.Method == http.MethodGet && r.URL.Path == "/__api/tasks":
+			lastTasksQuery = r.URL.RawQuery
+			writeJSONResp(w, http.StatusOK, contracts.ApiTasksResponse{
+				Notices: []contracts.TaskNotice{
+					{Kind: contracts.TaskNoticeOpenedByPerson, TaskID: "p-1", Skill: "imagine", At: "2026-01-01T00:00:00Z"},
 				},
-				Pages: []contracts.ApiPageSummary{
+				Tasks: []contracts.ApiTaskSummary{
 					{
-						PageID:    "p-1",
+						TaskID:    "p-1",
 						Skill:     "imagine",
-						Runtime:   contracts.PageRuntimeBrowser,
+						Runtime:   contracts.TaskRuntimeBrowser,
 						Gen:       3,
 						Route:     "/",
 						StudioURL: "http://localhost:7777/p/p-1",
@@ -548,32 +548,32 @@ func TestOpenSkillPagesSkillsCloseReload(t *testing.T) {
 					},
 				},
 			})
-		case r.Method == http.MethodPost && r.URL.Path == "/__api/pages/review/snapshots":
+		case r.Method == http.MethodPost && r.URL.Path == "/__api/tasks/review/snapshots":
 			var body contracts.ApiSaveSnapshotRequest
 			_ = json.NewDecoder(r.Body).Decode(&body)
 			writeJSONResp(w, http.StatusOK, contracts.ApiSaveSnapshotResponse{
-				OK: true, PageID: "review-abc", Skill: "review",
-				Snapshot: contracts.PageSnapshotMeta{ID: "snap-1", PageID: "review-abc", Skill: "review", Label: body.Label, Gen: 2, CreatedAt: "2026-12-19T12:00:00Z"},
+				OK: true, TaskID: "review-abc", Skill: "review",
+				Snapshot: contracts.TaskSnapshotMeta{ID: "snap-1", TaskID: "review-abc", Skill: "review", Label: body.Label, Gen: 2, CreatedAt: "2026-12-19T12:00:00Z"},
 			})
-		case r.Method == http.MethodGet && r.URL.Path == "/__api/pages/review/snapshots":
+		case r.Method == http.MethodGet && r.URL.Path == "/__api/tasks/review/snapshots":
 			writeJSONResp(w, http.StatusOK, contracts.ApiListSnapshotsResponse{
-				PageID: "review-abc", Skill: "review",
-				Snapshots: []contracts.PageSnapshotMeta{{ID: "snap-1", PageID: "review-abc", Skill: "review", Label: "Base", Gen: 2, CreatedAt: "2026-12-19T12:00:00Z"}},
+				TaskID: "review-abc", Skill: "review",
+				Snapshots: []contracts.TaskSnapshotMeta{{ID: "snap-1", TaskID: "review-abc", Skill: "review", Label: "Base", Gen: 2, CreatedAt: "2026-12-19T12:00:00Z"}},
 			})
-		case r.Method == http.MethodPost && r.URL.Path == "/__api/pages/review/snapshots/snap-1/restore":
+		case r.Method == http.MethodPost && r.URL.Path == "/__api/tasks/review/snapshots/snap-1/restore":
 			writeJSONResp(w, http.StatusOK, contracts.ApiRestoreSnapshotResponse{
-				OK: true, PageID: "review-abc", Skill: "review", Gen: 3,
-				Restored: contracts.PageSnapshotMeta{ID: "snap-1", PageID: "review-abc", Skill: "review", Gen: 2},
+				OK: true, TaskID: "review-abc", Skill: "review", Gen: 3,
+				Restored: contracts.TaskSnapshotMeta{ID: "snap-1", TaskID: "review-abc", Skill: "review", Gen: 2},
 			})
-		case r.Method == http.MethodPost && r.URL.Path == "/__api/pages/review/reset":
-			writeJSONResp(w, http.StatusOK, contracts.ApiResetPageResponse{
-				OK: true, PageID: "review-abc", Skill: "review", Gen: 4,
-				AutoSnapshot: &contracts.PageSnapshotMeta{ID: "snap-auto", PageID: "review-abc", Skill: "review", Auto: true, Gen: 3},
+		case r.Method == http.MethodPost && r.URL.Path == "/__api/tasks/review/reset":
+			writeJSONResp(w, http.StatusOK, contracts.ApiResetTaskResponse{
+				OK: true, TaskID: "review-abc", Skill: "review", Gen: 4,
+				AutoSnapshot: &contracts.TaskSnapshotMeta{ID: "snap-auto", TaskID: "review-abc", Skill: "review", Auto: true, Gen: 3},
 			})
 		case r.Method == http.MethodPost && r.URL.Path == "/__api/close":
-			writeJSONResp(w, http.StatusOK, contracts.ApiClosePageResponse{OK: true, PageID: "p-1", Gen: 3, Saved: true})
+			writeJSONResp(w, http.StatusOK, contracts.ApiCloseTaskResponse{OK: true, TaskID: "p-1", Gen: 3, Saved: true})
 		case r.Method == http.MethodPost && r.URL.Path == "/__api/reload":
-			writeJSONResp(w, http.StatusOK, contracts.ApiReloadPageResponse{OK: true, PageID: "p-1", Skill: "imagine", Gen: 3, BundleSha256: "abc123"})
+			writeJSONResp(w, http.StatusOK, contracts.ApiReloadTaskResponse{OK: true, TaskID: "p-1", Skill: "imagine", Gen: 3, BundleSha256: "abc123"})
 		default:
 			w.WriteHeader(http.StatusNotFound)
 		}
@@ -605,14 +605,14 @@ func TestOpenSkillPagesSkillsCloseReload(t *testing.T) {
 		t.Fatalf("reset failed: code=%d out=%q", c, o)
 	}
 
-	// pages --all
-	code, out, _ = env.runCLI("pages", "--all")
-	if code != 0 || lastPagesQuery != "all=1" {
-		t.Fatalf("pages --all failed: code=%d query=%q", code, lastPagesQuery)
+	// tasks --all
+	code, out, _ = env.runCLI("tasks", "--all")
+	if code != 0 || lastTasksQuery != "all=1" {
+		t.Fatalf("tasks --all failed: code=%d query=%q", code, lastTasksQuery)
 	}
 	if !strings.Contains(out, "notice: opened by person: imagine (p-1)") ||
 		!strings.Contains(out, "  p-1  imagine  [browser]  gen=3  /  http://localhost:7777/p/p-1") {
-		t.Fatalf("unexpected pages output:\n%s", out)
+		t.Fatalf("unexpected tasks output:\n%s", out)
 	}
 
 	// skills
@@ -647,7 +647,7 @@ func TestViewAndActExitCodes(t *testing.T) {
 			writeJSONResp(w, http.StatusOK, sampleStatus(env.port, contracts.HostRunModeEphemeral, false))
 		case r.Method == http.MethodPost && r.URL.Path == "/__api/view":
 			writeJSONResp(w, http.StatusOK, contracts.ApiViewResponse{
-				PageID: "p-a1",
+				TaskID: "p-a1",
 				Skill:  "notes",
 				Result: contracts.ViewReadResult{
 					Kind: contracts.ViewReadKindFull,
@@ -668,7 +668,7 @@ func TestViewAndActExitCodes(t *testing.T) {
 				writeJSONResp(w, http.StatusOK, contracts.ApiActResponse{
 					OK:      true,
 					Status:  200,
-					PageID:  "p-a1",
+					TaskID:  "p-a1",
 					Skill:   "notes",
 					Gen:     3,
 					Summary: "added note",
@@ -688,7 +688,7 @@ func TestViewAndActExitCodes(t *testing.T) {
 				writeJSONResp(w, http.StatusUnprocessableEntity, contracts.ApiActResponse{
 					OK:     false,
 					Status: 422,
-					PageID: "p-a1",
+					TaskID: "p-a1",
 					Skill:  "notes",
 					Gen:    2,
 					Reason: "title is required",
@@ -697,7 +697,7 @@ func TestViewAndActExitCodes(t *testing.T) {
 				writeJSONResp(w, http.StatusConflict, contracts.ApiActResponse{
 					OK:          false,
 					Status:      409,
-					PageID:      "p-a1",
+					TaskID:      "p-a1",
 					Skill:       "notes",
 					ExpectedGen: 1,
 					CurrentGen:  2,
@@ -713,7 +713,7 @@ func TestViewAndActExitCodes(t *testing.T) {
 				writeJSONResp(w, http.StatusConflict, contracts.ApiActResponse{
 					OK:          false,
 					Status:      409,
-					PageID:      "p-a1",
+					TaskID:      "p-a1",
 					Skill:       "notes",
 					ExpectedGen: 1,
 					CurrentGen:  2,
@@ -804,13 +804,13 @@ func TestBatchPermitRevokeDiagnose(t *testing.T) {
 					Results: []contracts.ApiBatchStepResult{
 						{
 							Index:  0,
-							Step:   contracts.ApiBatchStep{Kind: "act", PageID: "p-a1", Handle: "add"},
+							Step:   contracts.ApiBatchStep{Kind: "act", TaskID: "p-a1", Handle: "add"},
 							OK:     true,
 							Status: 200,
 							Act: &contracts.ApiActResponse{
 								OK:      true,
 								Status:  200,
-								PageID:  "p-a1",
+								TaskID:  "p-a1",
 								Skill:   "notes",
 								Gen:     1,
 								Summary: "added",
@@ -818,7 +818,7 @@ func TestBatchPermitRevokeDiagnose(t *testing.T) {
 						},
 						{
 							Index:  1,
-							Step:   contracts.ApiBatchStep{Kind: "view", PageID: "p-a1", Route: "/"},
+							Step:   contracts.ApiBatchStep{Kind: "view", TaskID: "p-a1", Route: "/"},
 							OK:     true,
 							Status: 200,
 							View: &contracts.ViewReadResult{
@@ -835,13 +835,13 @@ func TestBatchPermitRevokeDiagnose(t *testing.T) {
 					Results: []contracts.ApiBatchStepResult{
 						{
 							Index:  0,
-							Step:   contracts.ApiBatchStep{Kind: "act", PageID: "p-a1", Handle: "add"},
+							Step:   contracts.ApiBatchStep{Kind: "act", TaskID: "p-a1", Handle: "add"},
 							OK:     false,
 							Status: 422,
 							Act: &contracts.ApiActResponse{
 								OK:     false,
 								Status: 422,
-								PageID: "p-a1",
+								TaskID: "p-a1",
 								Skill:  "notes",
 								Gen:    0,
 								Reason: "bad input",
@@ -855,13 +855,13 @@ func TestBatchPermitRevokeDiagnose(t *testing.T) {
 					Results: []contracts.ApiBatchStepResult{
 						{
 							Index:  0,
-							Step:   contracts.ApiBatchStep{Kind: "act", PageID: "p-a1", Handle: "add"},
+							Step:   contracts.ApiBatchStep{Kind: "act", TaskID: "p-a1", Handle: "add"},
 							OK:     false,
 							Status: 409,
 							Act: &contracts.ApiActResponse{
 								OK:          false,
 								Status:      409,
-								PageID:      "p-a1",
+								TaskID:      "p-a1",
 								Skill:       "notes",
 								ExpectedGen: 0,
 								CurrentGen:  2,
@@ -890,7 +890,7 @@ func TestBatchPermitRevokeDiagnose(t *testing.T) {
 			writeJSONResp(w, http.StatusOK, contracts.ApiRevokeResponse{OK: true, Skill: "notes"})
 		case r.Method == http.MethodGet && r.URL.Path == "/__api/diagnose":
 			writeJSONResp(w, http.StatusOK, contracts.ApiDiagnoseResponse{
-				PageID: r.URL.Query().Get("pageId"),
+				TaskID: r.URL.Query().Get("taskId"),
 				Report: contracts.DiagnosticReport{
 					TotalEvents: 4,
 					ByKind: map[contracts.AuditEventKind]int{
@@ -947,13 +947,13 @@ func TestBatchPermitRevokeDiagnose(t *testing.T) {
 		t.Fatalf("unexpected revoke output: code=%d out=%q", code, out)
 	}
 
-	// diagnose specific page & all pages
+	// diagnose specific task & all tasks
 	code, out, _ = env.runCLI("diagnose", "p-a1")
 	if code != 0 || !strings.Contains(out, "scope: p-a1") || !strings.Contains(out, "health: clean") {
 		t.Fatalf("unexpected diagnose p-a1: code=%d out=%q", code, out)
 	}
 	code, out, _ = env.runCLI("diagnose")
-	if code != 0 || !strings.Contains(out, "scope: all pages") {
+	if code != 0 || !strings.Contains(out, "scope: all tasks") {
 		t.Fatalf("unexpected diagnose all: code=%d out=%q", code, out)
 	}
 }
@@ -1199,14 +1199,14 @@ func TestJournalCommandAndInviteLine(t *testing.T) {
 		case r.Method == http.MethodPost && r.URL.Path == "/__api/journal":
 			_ = json.NewDecoder(r.Body).Decode(&posted)
 			if posted.Target == "ghost" {
-				writeJSONResp(w, http.StatusBadRequest, map[string]any{"error": map[string]any{"code": "E_INVALID_REQUEST", "message": "\"ghost\" is not an open or saved pageId, nor a skill"}})
+				writeJSONResp(w, http.StatusBadRequest, map[string]any{"error": map[string]any{"code": "E_INVALID_REQUEST", "message": "\"ghost\" is not an open or saved taskId, nor a skill"}})
 				return
 			}
 			writeJSONResp(w, http.StatusOK, contracts.ApiJournalWriteResponse{
 				OK:   true,
 				File: "/work/.baba/journal.local.json",
 				Entry: contracts.JournalEntry{
-					TS: "2026-12-19T12:00:00.000Z", Skill: "notes", PageID: "p-a1", Text: posted.Text,
+					TS: "2026-12-19T12:00:00.000Z", Skill: "notes", TaskID: "p-a1", Text: posted.Text,
 					After: &contracts.JournalAnchor{Kind: contracts.AuditKindAct, Target: "add", Outcome: "422"},
 				},
 			})
@@ -1215,12 +1215,12 @@ func TestJournalCommandAndInviteLine(t *testing.T) {
 			writeJSONResp(w, http.StatusOK, contracts.ApiJournalResponse{
 				File: "/work/.baba/journal.local.json",
 				Entries: []contracts.JournalEntry{
-					{TS: "x", Skill: "notes", PageID: "p-a1", Gen: 2, Text: "add refused me twice", Stale: true},
+					{TS: "x", Skill: "notes", TaskID: "p-a1", Gen: 2, Text: "add refused me twice", Stale: true},
 				},
 			})
 		case r.Method == http.MethodPost && r.URL.Path == "/__api/act":
 			writeJSONResp(w, http.StatusUnprocessableEntity, map[string]any{
-				"ok": false, "status": 422, "pageId": "p-a1", "skill": "notes", "gen": 0,
+				"ok": false, "status": 422, "taskId": "p-a1", "skill": "notes", "gen": 0,
 				"reason": "bad input", "notices": []any{}, "journalInvite": true,
 			})
 		default:
@@ -1257,7 +1257,7 @@ func TestJournalCommandAndInviteLine(t *testing.T) {
 		t.Fatalf("bare journal must read the whole workspace: code=%d query=%q", code, readQuery)
 	}
 
-	// The invite appears under the refusal that completed the streak, addressed to the same page.
+	// The invite appears under the refusal that completed the streak, addressed to the same task.
 	code, out, _ = env.runCLI("p-a1", "add", "--gen", "0")
 	if code != 2 ||
 		!strings.Contains(out, "422 Refused notes (p-a1) (gen 0): bad input\n") ||

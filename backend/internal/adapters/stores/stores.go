@@ -62,7 +62,7 @@ func marshalIndentedLine(v any) ([]byte, error) {
 
 // --- FileSaveStore ---
 
-// FileSaveStore persists per-page auto-checkpoints at saves/<pageId>.save.json.
+// FileSaveStore persists per-task auto-checkpoints at saves/<taskId>.save.json.
 type FileSaveStore struct {
 	mu    sync.Mutex
 	paths SurfaceHomePaths
@@ -73,24 +73,26 @@ func NewFileSaveStore(paths SurfaceHomePaths) *FileSaveStore {
 	return &FileSaveStore{paths: paths}
 }
 
-// SavePath returns the checkpoint file path for pageID.
-func (s *FileSaveStore) SavePath(pageID string) string {
-	return filepath.Join(s.paths.SavesDir, pageID+".save.json")
+// SavePath returns the checkpoint file path for taskID.
+func (s *FileSaveStore) SavePath(taskID string) string {
+	return filepath.Join(s.paths.SavesDir, taskID+".save.json")
 }
 
 type rawSaveEnvelope struct {
 	SchemaVersion *int    `json:"schemaVersion"`
-	PageID        *string `json:"pageId"`
-	Skill         string  `json:"skill"`
-	Title         string  `json:"title,omitempty"`
-	ProjectDir    string  `json:"projectDir"`
-	Gen           *int    `json:"gen"`
-	SavedAt       string  `json:"savedAt"`
-	State         any     `json:"state"`
+	TaskID        *string `json:"taskId"`
+	// Checkpoints written before pages were renamed to tasks carry the id as pageId.
+	LegacyPageID *string `json:"pageId"`
+	Skill        string  `json:"skill"`
+	Title        string  `json:"title,omitempty"`
+	ProjectDir   string  `json:"projectDir"`
+	Gen          *int    `json:"gen"`
+	SavedAt      string  `json:"savedAt"`
+	State        any     `json:"state"`
 }
 
-func (s *FileSaveStore) loadUnlocked(pageID string) (*contracts.SaveEnvelope, error) {
-	rawBytes, err := os.ReadFile(s.SavePath(pageID))
+func (s *FileSaveStore) loadUnlocked(taskID string) (*contracts.SaveEnvelope, error) {
+	rawBytes, err := os.ReadFile(s.SavePath(taskID))
 	if err != nil {
 		if errors.Is(err, os.ErrNotExist) {
 			return nil, nil
@@ -103,13 +105,16 @@ func (s *FileSaveStore) loadUnlocked(pageID string) (*contracts.SaveEnvelope, er
 		return nil, err
 	}
 
-	if parsed.SchemaVersion == nil || *parsed.SchemaVersion != 1 || parsed.Gen == nil || parsed.PageID == nil {
+	if parsed.TaskID == nil {
+		parsed.TaskID = parsed.LegacyPageID
+	}
+	if parsed.SchemaVersion == nil || *parsed.SchemaVersion != 1 || parsed.Gen == nil || parsed.TaskID == nil {
 		return nil, nil
 	}
 
 	return &contracts.SaveEnvelope{
 		SchemaVersion: 1,
-		PageID:        *parsed.PageID,
+		TaskID:        *parsed.TaskID,
 		Skill:         parsed.Skill,
 		Title:         parsed.Title,
 		ProjectDir:    parsed.ProjectDir,
@@ -119,17 +124,17 @@ func (s *FileSaveStore) loadUnlocked(pageID string) (*contracts.SaveEnvelope, er
 	}, nil
 }
 
-// Load reads a page checkpoint or returns (nil, nil) if absent or schema-invalid.
-func (s *FileSaveStore) Load(ctx context.Context, pageID string) (*contracts.SaveEnvelope, error) {
+// Load reads a task checkpoint or returns (nil, nil) if absent or schema-invalid.
+func (s *FileSaveStore) Load(ctx context.Context, taskID string) (*contracts.SaveEnvelope, error) {
 	if err := checkCtx(ctx); err != nil {
 		return nil, err
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return s.loadUnlocked(pageID)
+	return s.loadUnlocked(taskID)
 }
 
-// Save atomically writes a page checkpoint.
+// Save atomically writes a task checkpoint.
 func (s *FileSaveStore) Save(ctx context.Context, envelope contracts.SaveEnvelope) error {
 	if err := checkCtx(ctx); err != nil {
 		return err
@@ -141,10 +146,10 @@ func (s *FileSaveStore) Save(ctx context.Context, envelope contracts.SaveEnvelop
 	if err != nil {
 		return err
 	}
-	return WriteFileAtomic(s.SavePath(envelope.PageID), data)
+	return WriteFileAtomic(s.SavePath(envelope.TaskID), data)
 }
 
-// List returns all valid checkpoints sorted by savedAt descending, then pageId ascending.
+// List returns all valid checkpoints sorted by savedAt descending, then taskId ascending.
 func (s *FileSaveStore) List(ctx context.Context) ([]contracts.SaveEnvelope, error) {
 	if err := checkCtx(ctx); err != nil {
 		return nil, err
@@ -167,8 +172,8 @@ func (s *FileSaveStore) List(ctx context.Context) ([]contracts.SaveEnvelope, err
 		if !entry.Type().IsRegular() || !strings.HasSuffix(entry.Name(), suffix) {
 			continue
 		}
-		pageID := strings.TrimSuffix(entry.Name(), suffix)
-		env, err := s.loadUnlocked(pageID)
+		taskID := strings.TrimSuffix(entry.Name(), suffix)
+		env, err := s.loadUnlocked(taskID)
 		if err != nil || env == nil {
 			continue
 		}
@@ -179,21 +184,21 @@ func (s *FileSaveStore) List(ctx context.Context) ([]contracts.SaveEnvelope, err
 		if envelopes[i].SavedAt != envelopes[j].SavedAt {
 			return envelopes[i].SavedAt > envelopes[j].SavedAt
 		}
-		return envelopes[i].PageID < envelopes[j].PageID
+		return envelopes[i].TaskID < envelopes[j].TaskID
 	})
 
 	return envelopes, nil
 }
 
-// Remove deletes a page checkpoint if it exists.
-func (s *FileSaveStore) Remove(ctx context.Context, pageID string) error {
+// Remove deletes a task checkpoint if it exists.
+func (s *FileSaveStore) Remove(ctx context.Context, taskID string) error {
 	if err := checkCtx(ctx); err != nil {
 		return err
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	err := os.Remove(s.SavePath(pageID))
+	err := os.Remove(s.SavePath(taskID))
 	if errors.Is(err, os.ErrNotExist) {
 		return nil
 	}
@@ -203,11 +208,11 @@ func (s *FileSaveStore) Remove(ctx context.Context, pageID string) error {
 // --- FileSnapshotStore ---
 
 const (
-	maxAutoSnapshotsPerPage = 20
+	maxAutoSnapshotsPerTask = 20
 	snapshotFileSuffix      = ".snapshot.json"
 )
 
-// FileSnapshotStore persists manual and auto snapshots at snapshots/<pageId>/<snapshotId>.snapshot.json.
+// FileSnapshotStore persists manual and auto snapshots at snapshots/<taskId>/<snapshotId>.snapshot.json.
 type FileSnapshotStore struct {
 	mu    sync.Mutex
 	paths SurfaceHomePaths
@@ -218,18 +223,18 @@ func NewFileSnapshotStore(paths SurfaceHomePaths) *FileSnapshotStore {
 	return &FileSnapshotStore{paths: paths}
 }
 
-func (s *FileSnapshotStore) pageDir(pageID string) (string, error) {
-	if !core.IsValidSlug(pageID) {
-		return "", fmt.Errorf("invalid pageId %q", pageID)
+func (s *FileSnapshotStore) taskDir(taskID string) (string, error) {
+	if !core.IsValidSlug(taskID) {
+		return "", fmt.Errorf("invalid taskId %q", taskID)
 	}
-	return filepath.Join(s.paths.SnapshotsDir, pageID), nil
+	return filepath.Join(s.paths.SnapshotsDir, taskID), nil
 }
 
-func (s *FileSnapshotStore) snapshotPath(pageID, snapshotID string) (string, error) {
+func (s *FileSnapshotStore) snapshotPath(taskID, snapshotID string) (string, error) {
 	if !core.IsValidSlug(snapshotID) {
 		return "", fmt.Errorf("invalid snapshotId %q", snapshotID)
 	}
-	dir, err := s.pageDir(pageID)
+	dir, err := s.taskDir(taskID)
 	if err != nil {
 		return "", err
 	}
@@ -244,8 +249,8 @@ func generateSnapshotID(now time.Time) string {
 	return fmt.Sprintf("snap-%s-%s", now.UTC().Format("20060102-150405"), hex.EncodeToString(buf[:]))
 }
 
-func (s *FileSnapshotStore) loadUnlocked(pageID, snapshotID string) (*contracts.PageSnapshotFile, error) {
-	path, err := s.snapshotPath(pageID, snapshotID)
+func (s *FileSnapshotStore) loadUnlocked(taskID, snapshotID string) (*contracts.TaskSnapshotFile, error) {
+	path, err := s.snapshotPath(taskID, snapshotID)
 	if err != nil {
 		return nil, err
 	}
@@ -256,36 +261,36 @@ func (s *FileSnapshotStore) loadUnlocked(pageID, snapshotID string) (*contracts.
 		}
 		return nil, err
 	}
-	var parsed contracts.PageSnapshotFile
+	var parsed contracts.TaskSnapshotFile
 	if err := json.Unmarshal(rawBytes, &parsed); err != nil {
 		return nil, nil
 	}
-	if parsed.SchemaVersion != 1 || parsed.Meta.ID == "" || parsed.Meta.PageID == "" {
+	if parsed.SchemaVersion != 1 || parsed.Meta.ID == "" || parsed.Meta.TaskID == "" {
 		return nil, nil
 	}
 	return &parsed, nil
 }
 
-func (s *FileSnapshotStore) listUnlocked(pageID string) ([]contracts.PageSnapshotMeta, error) {
-	dir, err := s.pageDir(pageID)
+func (s *FileSnapshotStore) listUnlocked(taskID string) ([]contracts.TaskSnapshotMeta, error) {
+	dir, err := s.taskDir(taskID)
 	if err != nil {
 		return nil, err
 	}
 	entries, err := os.ReadDir(dir)
 	if err != nil {
 		if errors.Is(err, os.ErrNotExist) {
-			return []contracts.PageSnapshotMeta{}, nil
+			return []contracts.TaskSnapshotMeta{}, nil
 		}
 		return nil, err
 	}
 
-	out := make([]contracts.PageSnapshotMeta, 0, len(entries))
+	out := make([]contracts.TaskSnapshotMeta, 0, len(entries))
 	for _, entry := range entries {
 		if !entry.Type().IsRegular() || !strings.HasSuffix(entry.Name(), snapshotFileSuffix) {
 			continue
 		}
 		snapID := strings.TrimSuffix(entry.Name(), snapshotFileSuffix)
-		file, err := s.loadUnlocked(pageID, snapID)
+		file, err := s.loadUnlocked(taskID, snapID)
 		if err != nil || file == nil {
 			continue
 		}
@@ -303,15 +308,15 @@ func (s *FileSnapshotStore) listUnlocked(pageID string) ([]contracts.PageSnapsho
 }
 
 // Save atomically persists a snapshot, deduping identical latest auto-snapshots and capping auto-snapshots at 20.
-func (s *FileSnapshotStore) Save(ctx context.Context, snap contracts.PageSnapshotFile) (contracts.PageSnapshotMeta, error) {
+func (s *FileSnapshotStore) Save(ctx context.Context, snap contracts.TaskSnapshotFile) (contracts.TaskSnapshotMeta, error) {
 	if err := checkCtx(ctx); err != nil {
-		return contracts.PageSnapshotMeta{}, err
+		return contracts.TaskSnapshotMeta{}, err
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	if _, err := s.pageDir(snap.Meta.PageID); err != nil {
-		return contracts.PageSnapshotMeta{}, err
+	if _, err := s.taskDir(snap.Meta.TaskID); err != nil {
+		return contracts.TaskSnapshotMeta{}, err
 	}
 
 	now := time.Now().UTC()
@@ -319,20 +324,20 @@ func (s *FileSnapshotStore) Save(ctx context.Context, snap contracts.PageSnapsho
 		snap.Meta.ID = generateSnapshotID(now)
 	}
 	if !core.IsValidSlug(snap.Meta.ID) {
-		return contracts.PageSnapshotMeta{}, fmt.Errorf("invalid snapshotId %q", snap.Meta.ID)
+		return contracts.TaskSnapshotMeta{}, fmt.Errorf("invalid snapshotId %q", snap.Meta.ID)
 	}
 	if snap.Meta.CreatedAt == "" {
 		snap.Meta.CreatedAt = now.Format(isoMillisFormat)
 	}
 	snap.SchemaVersion = 1
 
-	existing, err := s.listUnlocked(snap.Meta.PageID)
+	existing, err := s.listUnlocked(snap.Meta.TaskID)
 	if err != nil {
-		return contracts.PageSnapshotMeta{}, err
+		return contracts.TaskSnapshotMeta{}, err
 	}
 
 	if snap.Meta.Auto && len(existing) > 0 {
-		latest, loadErr := s.loadUnlocked(snap.Meta.PageID, existing[0].ID)
+		latest, loadErr := s.loadUnlocked(snap.Meta.TaskID, existing[0].ID)
 		if loadErr == nil && latest != nil {
 			curJSON, curErr := json.Marshal(snap.State)
 			prevJSON, prevErr := json.Marshal(latest.State)
@@ -342,20 +347,20 @@ func (s *FileSnapshotStore) Save(ctx context.Context, snap contracts.PageSnapsho
 		}
 	}
 
-	path, err := s.snapshotPath(snap.Meta.PageID, snap.Meta.ID)
+	path, err := s.snapshotPath(snap.Meta.TaskID, snap.Meta.ID)
 	if err != nil {
-		return contracts.PageSnapshotMeta{}, err
+		return contracts.TaskSnapshotMeta{}, err
 	}
 	data, err := marshalIndentedLine(snap)
 	if err != nil {
-		return contracts.PageSnapshotMeta{}, err
+		return contracts.TaskSnapshotMeta{}, err
 	}
 	if err := WriteFileAtomic(path, data); err != nil {
-		return contracts.PageSnapshotMeta{}, err
+		return contracts.TaskSnapshotMeta{}, err
 	}
 
 	if snap.Meta.Auto {
-		updated, listErr := s.listUnlocked(snap.Meta.PageID)
+		updated, listErr := s.listUnlocked(snap.Meta.TaskID)
 		if listErr == nil {
 			autoSeen := 0
 			for _, meta := range updated {
@@ -363,8 +368,8 @@ func (s *FileSnapshotStore) Save(ctx context.Context, snap contracts.PageSnapsho
 					continue
 				}
 				autoSeen++
-				if autoSeen > maxAutoSnapshotsPerPage {
-					if oldPath, pathErr := s.snapshotPath(snap.Meta.PageID, meta.ID); pathErr == nil {
+				if autoSeen > maxAutoSnapshotsPerTask {
+					if oldPath, pathErr := s.snapshotPath(snap.Meta.TaskID, meta.ID); pathErr == nil {
 						_ = os.Remove(oldPath)
 					}
 				}
@@ -375,44 +380,44 @@ func (s *FileSnapshotStore) Save(ctx context.Context, snap contracts.PageSnapsho
 	return snap.Meta, nil
 }
 
-// Load reads one snapshot file by (pageID, snapshotID), returning (nil, nil) when missing.
-func (s *FileSnapshotStore) Load(ctx context.Context, pageID, snapshotID string) (*contracts.PageSnapshotFile, error) {
+// Load reads one snapshot file by (taskID, snapshotID), returning (nil, nil) when missing.
+func (s *FileSnapshotStore) Load(ctx context.Context, taskID, snapshotID string) (*contracts.TaskSnapshotFile, error) {
 	if err := checkCtx(ctx); err != nil {
 		return nil, err
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return s.loadUnlocked(pageID, snapshotID)
+	return s.loadUnlocked(taskID, snapshotID)
 }
 
-// List returns snapshot metadata for pageID sorted newest-first.
-func (s *FileSnapshotStore) List(ctx context.Context, pageID string) ([]contracts.PageSnapshotMeta, error) {
+// List returns snapshot metadata for taskID sorted newest-first.
+func (s *FileSnapshotStore) List(ctx context.Context, taskID string) ([]contracts.TaskSnapshotMeta, error) {
 	if err := checkCtx(ctx); err != nil {
 		return nil, err
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return s.listUnlocked(pageID)
+	return s.listUnlocked(taskID)
 }
 
-// Count returns the number of snapshots stored for pageID.
-func (s *FileSnapshotStore) Count(ctx context.Context, pageID string) (int, error) {
-	list, err := s.List(ctx, pageID)
+// Count returns the number of snapshots stored for taskID.
+func (s *FileSnapshotStore) Count(ctx context.Context, taskID string) (int, error) {
+	list, err := s.List(ctx, taskID)
 	if err != nil {
 		return 0, err
 	}
 	return len(list), nil
 }
 
-// Remove deletes one snapshot file for pageID.
-func (s *FileSnapshotStore) Remove(ctx context.Context, pageID, snapshotID string) (bool, error) {
+// Remove deletes one snapshot file for taskID.
+func (s *FileSnapshotStore) Remove(ctx context.Context, taskID, snapshotID string) (bool, error) {
 	if err := checkCtx(ctx); err != nil {
 		return false, err
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	path, err := s.snapshotPath(pageID, snapshotID)
+	path, err := s.snapshotPath(taskID, snapshotID)
 	if err != nil {
 		return false, err
 	}
@@ -425,15 +430,15 @@ func (s *FileSnapshotStore) Remove(ctx context.Context, pageID, snapshotID strin
 	return true, nil
 }
 
-// RemoveAll removes all snapshots for pageID.
-func (s *FileSnapshotStore) RemoveAll(ctx context.Context, pageID string) error {
+// RemoveAll removes all snapshots for taskID.
+func (s *FileSnapshotStore) RemoveAll(ctx context.Context, taskID string) error {
 	if err := checkCtx(ctx); err != nil {
 		return err
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	dir, err := s.pageDir(pageID)
+	dir, err := s.taskDir(taskID)
 	if err != nil {
 		return err
 	}
@@ -653,7 +658,7 @@ func (s *FilePermissionStore) DeleteLayerGrant(ctx context.Context, layer contra
 
 // --- FileAuditLog ---
 
-// FileAuditLog persists append-only per-page audit events at audit/<pageId>.jsonl.
+// FileAuditLog persists append-only per-task audit events at audit/<taskId>.jsonl.
 type FileAuditLog struct {
 	mu    sync.Mutex
 	paths SurfaceHomePaths
@@ -664,12 +669,12 @@ func NewFileAuditLog(paths SurfaceHomePaths) *FileAuditLog {
 	return &FileAuditLog{paths: paths}
 }
 
-// AuditPath returns the JSONL file path for pageID.
-func (s *FileAuditLog) AuditPath(pageID string) string {
-	return filepath.Join(s.paths.AuditDir, pageID+".jsonl")
+// AuditPath returns the JSONL file path for taskID.
+func (s *FileAuditLog) AuditPath(taskID string) string {
+	return filepath.Join(s.paths.AuditDir, taskID+".jsonl")
 }
 
-// Append writes a single JSONL audit event line for event.PageID.
+// Append writes a single JSONL audit event line for event.TaskID.
 func (s *FileAuditLog) Append(ctx context.Context, event contracts.AuditEvent) error {
 	if err := checkCtx(ctx); err != nil {
 		return err
@@ -686,7 +691,7 @@ func (s *FileAuditLog) Append(ctx context.Context, event contracts.AuditEvent) e
 	}
 	line = append(line, '\n')
 
-	f, err := os.OpenFile(s.AuditPath(event.PageID), os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o600)
+	f, err := os.OpenFile(s.AuditPath(event.TaskID), os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o600)
 	if err != nil {
 		return err
 	}
@@ -724,16 +729,16 @@ func (s *FileAuditLog) readFileLines(filePath string) ([]contracts.AuditEvent, e
 	return events, nil
 }
 
-// Read returns audit events for pageID, or all events across pages sorted by timestamp when pageID is empty.
-func (s *FileAuditLog) Read(ctx context.Context, pageID string) ([]contracts.AuditEvent, error) {
+// Read returns audit events for taskID, or all events across tasks sorted by timestamp when taskID is empty.
+func (s *FileAuditLog) Read(ctx context.Context, taskID string) ([]contracts.AuditEvent, error) {
 	if err := checkCtx(ctx); err != nil {
 		return nil, err
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	if pageID != "" {
-		return s.readFileLines(s.AuditPath(pageID))
+	if taskID != "" {
+		return s.readFileLines(s.AuditPath(taskID))
 	}
 
 	entries, err := os.ReadDir(s.paths.AuditDir)

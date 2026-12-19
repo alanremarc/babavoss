@@ -49131,7 +49131,7 @@ var MAX_COLUMNS = 36;
 var MAX_ROWS = 8;
 var MIN_TREND_SAMPLE = 6;
 function isOperation(ev) {
-  return ev.kind !== "page";
+  return ev.kind !== "task";
 }
 function eventTroubles(ev, t = DEFAULT_THRESHOLDS) {
   const out = [];
@@ -50013,7 +50013,7 @@ function JournalSection({ entries, showSkill }) {
       /* @__PURE__ */ jsx_dev_runtime19.jsxDEV("div", {
         className: "flex flex-col gap-3.5",
         children: shown.map((entry) => {
-          const where = [showSkill ? entry.skill : null, entry.pageId].filter(Boolean).join(" · ");
+          const where = [showSkill ? entry.skill : null, entry.taskId].filter(Boolean).join(" · ");
           return /* @__PURE__ */ jsx_dev_runtime19.jsxDEV("div", {
             className: cn("flex items-start gap-2.5", entry.stale && "opacity-55"),
             children: [
@@ -50359,7 +50359,7 @@ function AuditPage({ skill } = {}) {
         params.set("skill", skill);
       }
       if (appliedFilter) {
-        params.set("pageId", appliedFilter);
+        params.set("taskId", appliedFilter);
       }
       if (projectSlug) {
         params.set("project", projectSlug);
@@ -50504,7 +50504,7 @@ function AuditPage({ skill } = {}) {
                     }, undefined, false, undefined, this),
                     /* @__PURE__ */ jsx_dev_runtime19.jsxDEV("span", {
                       className: "text-meta text-muted-foreground",
-                      children: recording ? windowKind === "all" ? "The pulse appears as soon as a page is viewed or acted on." : "No activity in this window." : "Recording is paused."
+                      children: recording ? windowKind === "all" ? "The pulse appears as soon as a task is viewed or acted on." : "No activity in this window." : "Recording is paused."
                     }, undefined, false, undefined, this)
                   ]
                 }, undefined, true, undefined, this)
@@ -50519,7 +50519,7 @@ function AuditPage({ skill } = {}) {
                   value: userScopeMode,
                   options: [
                     { value: "all", label: "Everything" },
-                    { value: "user", label: "User pages" }
+                    { value: "user", label: "User tasks" }
                   ],
                   onChange: setUserScopeMode
                 }, undefined, false, undefined, this),
@@ -50701,7 +50701,7 @@ function AuditPage({ skill } = {}) {
                       value: filter,
                       onChange: (e) => setFilter(e.target.value),
                       onKeyDown: (e) => e.key === "Enter" && setAppliedFilter(filter.trim()),
-                      placeholder: "Filter pageId…",
+                      placeholder: "Filter taskId…",
                       className: "ml-2 h-6 w-36 font-mono text-meta"
                     }, undefined, false, undefined, this)
                   ]
@@ -50735,7 +50735,7 @@ function AuditPage({ skill } = {}) {
                       children: [
                         /* @__PURE__ */ jsx_dev_runtime19.jsxDEV("span", {
                           className: "text-foreground",
-                          children: ev.pageId
+                          children: ev.taskId
                         }, undefined, false, undefined, this),
                         " ",
                         describeEvent(ev)
@@ -51299,7 +51299,7 @@ function isPathQuery(raw) {
 function entryMeta(entry) {
   const parts = [];
   if (entry.babaCount > 0) {
-    parts.push(plural(entry.babaCount, "page"));
+    parts.push(plural(entry.babaCount, "skill"));
   } else if (entry.skillCount > 0) {
     parts.push(plural(entry.skillCount, "skill"));
   }
@@ -52553,7 +52553,7 @@ var ROW = "group/row relative flex h-7 shrink-0 items-center pl-3 text-meta tran
 var ROW_ACTIVE = "bg-foreground/[0.08] hover:bg-foreground/[0.08] before:absolute before:inset-y-0 before:left-0 before:w-0.5 before:bg-foreground/70";
 var plural2 = (n, one) => `${n} ${one}${n === 1 ? "" : "s"}`;
 function WorkspaceList({ view }) {
-  const { projects, pages, unreadPages, activeProject, settings, pendingPermissions, selectProject, removeProject, navigate } = useStudio();
+  const { projects, tasks, unreadTasks, activeProject, settings, pendingPermissions, selectProject, removeProject, navigate } = useStudio();
   const { topLevelProjects, worktreesByParent } = useWorkspaceTree();
   const [pickerOpen, setPickerOpen] = import_react26.useState(false);
   const go = (slug, to) => {
@@ -52565,13 +52565,13 @@ function WorkspaceList({ view }) {
     const orphanWorktree = !nestedWorktree && proj.isWorktree && proj.repoRoot;
     const label = nestedWorktree ? proj.branch || cleanWorkspaceName(proj.name) : orphanWorktree ? proj.repoRoot?.split("/").filter(Boolean).pop() || cleanWorkspaceName(proj.name) : proj.name;
     const alert = selected && pendingPermissions.length > 0;
-    const unread = pages.some((p) => p.projectDir === proj.path && unreadPages.has(p.pageId));
+    const unread = tasks.some((p) => p.projectDir === proj.path && unreadTasks.has(p.taskId));
     const missing = !proj.exists;
     const hint = [
       proj.displayPath ?? proj.path,
       missing ? "folder is missing" : "",
-      proj.openPages > 0 ? `${plural2(proj.openPages, "open tab")}` : "",
-      proj.savedPages > 0 ? `${proj.savedPages} saved` : ""
+      proj.openTasks > 0 ? `${plural2(proj.openTasks, "open tab")}` : "",
+      proj.savedTasks > 0 ? `${proj.savedTasks} saved` : ""
     ].filter(Boolean).join(" · ");
     const action = (id) => {
       const on = selected && view === id;
@@ -52637,14 +52637,14 @@ function WorkspaceList({ view }) {
                     className: "min-w-0 flex-1 truncate font-mono text-badge text-subtle-foreground",
                     children: proj.branch
                   }, undefined, false, undefined, this),
-                  (unread || proj.openPages > 0) && /* @__PURE__ */ jsx_dev_runtime24.jsxDEV("span", {
+                  (unread || proj.openTasks > 0) && /* @__PURE__ */ jsx_dev_runtime24.jsxDEV("span", {
                     className: cn("ml-auto inline-flex shrink-0 items-center gap-1 font-mono text-badge tabular-nums group-hover/row:hidden group-focus-within/row:hidden", unread ? "text-primary" : "text-muted-foreground"),
                     children: [
                       unread && /* @__PURE__ */ jsx_dev_runtime24.jsxDEV("span", {
                         "aria-hidden": true,
                         className: "size-1.5 rounded-full bg-primary"
                       }, undefined, false, undefined, this),
-                      proj.openPages > 0 && proj.openPages
+                      proj.openTasks > 0 && proj.openTasks
                     ]
                   }, undefined, true, undefined, this)
                 ]
@@ -53038,19 +53038,19 @@ function PermissionsPage() {
                     }, undefined, true, undefined, this)
                   }, undefined, false, undefined, this)
                 ]
-              }, `${alert.skill}:${alert.capability}:${alert.pageId}`, true, undefined, this))
+              }, `${alert.skill}:${alert.capability}:${alert.taskId}`, true, undefined, this))
             ]
           }, undefined, true, undefined, this),
           /* @__PURE__ */ jsx_dev_runtime26.jsxDEV("section", {
             className: "flex flex-col",
             children: [
               /* @__PURE__ */ jsx_dev_runtime26.jsxDEV(Head, {
-                title: isProject ? "Project page grants" : "User page grants",
+                title: isProject ? "Project skill grants" : "User skill grants",
                 count: skills.length
               }, undefined, false, undefined, this),
               skills.length === 0 ? /* @__PURE__ */ jsx_dev_runtime26.jsxDEV("p", {
                 className: "border-y border-border/60 py-3 text-body text-muted-foreground",
-                children: isProject ? "No workspace skill pages with capabilities found in this directory." : "No user-level skill pages found in ~/."
+                children: isProject ? "No workspace skills with capabilities found in this directory." : "No user-level skills found in ~/."
               }, undefined, false, undefined, this) : /* @__PURE__ */ jsx_dev_runtime26.jsxDEV("div", {
                 className: "divide-y divide-border/60 border-y border-border/60",
                 children: skills.map((s) => {
@@ -53109,7 +53109,7 @@ function PermissionsPage() {
                                   size: "xs",
                                   variant: s.grantLayer === "project" && s.grantStatus === "granted" ? "secondary" : "outline",
                                   disabled: busy || s.mode === "dev",
-                                  tip: s.mode === "dev" ? "Pack this page before saving to git-tracked .baba/permissions.json" : "Save SHA-256-pinned grant to git-tracked .baba/permissions.json",
+                                  tip: s.mode === "dev" ? "Pack this skill before saving to git-tracked .baba/permissions.json" : "Save SHA-256-pinned grant to git-tracked .baba/permissions.json",
                                   onClick: () => void runAction(s.name, () => permitSkill(s.name, { layer: "project", projectSlug })),
                                   children: [
                                     /* @__PURE__ */ jsx_dev_runtime26.jsxDEV(GitBranch, {
@@ -53512,13 +53512,13 @@ function HostStatusWidget({
                   children: [
                     /* @__PURE__ */ jsx_dev_runtime27.jsxDEV("span", {
                       className: "text-muted-foreground",
-                      children: "pages"
+                      children: "tasks"
                     }, undefined, false, undefined, this),
                     /* @__PURE__ */ jsx_dev_runtime27.jsxDEV("span", {
                       className: "text-foreground",
-                      title: `${status.health.browserPages} tab · ${status.health.headlessPages} headless`,
+                      title: `${status.health.browserTasks} tab · ${status.health.headlessTasks} headless`,
                       children: [
-                        status.health.openPages,
+                        status.health.openTasks,
                         " open"
                       ]
                     }, undefined, true, undefined, this)
@@ -54873,7 +54873,7 @@ function SettingsPage() {
                 children: [
                   visible(states.scale) && /* @__PURE__ */ jsx_dev_runtime28.jsxDEV(SettingRow, {
                     label: "Text size",
-                    note: "Scale studio and pages",
+                    note: "Scale studio and tasks",
                     state: states.scale,
                     ...rowProps,
                     children: /* @__PURE__ */ jsx_dev_runtime28.jsxDEV(ScaleStepper, {
@@ -55719,7 +55719,7 @@ var jsx_dev_runtime33 = __toESM(require_jsx_dev_runtime(), 1);
 function cleanTabTitle(tab) {
   const raw = tab.title?.trim();
   if (!raw) {
-    return tab.pageId;
+    return tab.taskId;
   }
   const escaped = tab.skill.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   const stripped = raw.replace(new RegExp(`^${escaped}\\s*[:·—-]\\s*`, "i"), "").trim();
@@ -55756,11 +55756,11 @@ function hashSeed(input) {
   }
   return hash >>> 0;
 }
-function identiconCells(pageId) {
-  const hash = hashSeed(pageId);
+function identiconCells(taskId) {
+  const hash = hashSeed(taskId);
   const hue = hash % 360;
   const cells = [];
-  let bits = hash ^ hashSeed(`${pageId}:grid`);
+  let bits = hash ^ hashSeed(`${taskId}:grid`);
   for (let row = 0;row < 5; row += 1) {
     for (let col = 0;col < 3; col += 1) {
       bits = Math.imul(bits ^ bits >>> 13, 2246822507) >>> 0;
@@ -55778,11 +55778,11 @@ function identiconCells(pageId) {
   return { hue, cells };
 }
 function TabAvatar({
-  pageId,
+  taskId,
   muted = false,
   className
 }) {
-  const { hue, cells } = identiconCells(pageId);
+  const { hue, cells } = identiconCells(taskId);
   const bg = muted ? `oklch(0.28 0.015 ${hue})` : `oklch(0.28 0.055 ${hue})`;
   const fg = muted ? `oklch(0.68 0.03 ${hue})` : `oklch(0.80 0.145 ${hue})`;
   return /* @__PURE__ */ jsx_dev_runtime33.jsxDEV("svg", {
@@ -55809,42 +55809,42 @@ function TabPill({
   onSelect
 }) {
   const {
-    unreadPages,
+    unreadTasks,
     pendingTabIds,
     closingTabIds,
-    snapshotsByPageId,
+    snapshotsByTaskId,
     loadSnapshots,
     requestSaveSnapshot,
     restoreSnapshot,
     deleteSnapshot,
-    resetPage,
-    reloadPage,
-    closePage,
-    deletePage,
+    resetTask,
+    reloadTask,
+    closeTask,
+    deleteTask,
     notify
   } = useStudio();
   const isClosed = tab.runtime === "closed";
-  const isPending = pendingTabIds.has(tab.pageId);
-  const isClosing = closingTabIds.has(tab.pageId);
+  const isPending = pendingTabIds.has(tab.taskId);
+  const isClosing = closingTabIds.has(tab.taskId);
   const isBusy = isPending || isClosing;
-  const isUnread = unreadPages.has(tab.pageId);
-  const pageTitle = cleanTabTitle(tab);
-  const label = labelOverride ?? pageTitle;
-  const snapshots = snapshotsByPageId[tab.pageId] ?? [];
-  const snapshotCount = snapshotsByPageId[tab.pageId] ? snapshots.length : tab.snapshotCount ?? 0;
+  const isUnread = unreadTasks.has(tab.taskId);
+  const taskTitle = cleanTabTitle(tab);
+  const label = labelOverride ?? taskTitle;
+  const snapshots = snapshotsByTaskId[tab.taskId] ?? [];
+  const snapshotCount = snapshotsByTaskId[tab.taskId] ? snapshots.length : tab.snapshotCount ?? 0;
   const [menuOpen, setMenuOpen] = import_react31.useState(false);
   const bar = variant === "bar";
   const setMenu = (open) => {
     setMenuOpen(open);
     if (open) {
-      loadSnapshots(tab.pageId);
+      loadSnapshots(tab.taskId);
     }
   };
   const handleDismiss = () => {
     if (isClosed) {
-      deletePage(tab.pageId);
+      deleteTask(tab.taskId);
     } else {
-      closePage(tab.pageId);
+      closeTask(tab.taskId);
     }
   };
   return /* @__PURE__ */ jsx_dev_runtime33.jsxDEV(DropdownMenu2, {
@@ -55853,7 +55853,7 @@ function TabPill({
     children: [
       /* @__PURE__ */ jsx_dev_runtime33.jsxDEV("div", {
         "data-slot": "tab-pill",
-        "data-page-id": tab.pageId,
+        "data-task-id": tab.taskId,
         "data-state": isClosing ? "closing" : isPending ? "opening" : isClosed ? "saved" : active ? "active" : "open",
         "aria-busy": isBusy || undefined,
         onContextMenu: (e) => {
@@ -55872,7 +55872,7 @@ function TabPill({
               disabled: isBusy,
               className: cn("relative z-10 grid size-4 shrink-0 cursor-pointer place-items-center rounded-full outline-none transition-shadow hover:ring-2 hover:ring-foreground/20 data-[state=open]:ring-2 data-[state=open]:ring-foreground/30", RING),
               children: /* @__PURE__ */ jsx_dev_runtime33.jsxDEV(TabAvatar, {
-                pageId: tab.pageId,
+                taskId: tab.taskId,
                 muted: isClosed || isBusy
               }, undefined, false, undefined, this)
             }, undefined, false, undefined, this)
@@ -55881,8 +55881,8 @@ function TabPill({
             type: "button",
             role: bar ? "tab" : undefined,
             "aria-selected": bar ? active : undefined,
-            title: labelOverride && pageTitle !== tab.pageId ? `${label} · ${pageTitle} (${tab.pageId})` : `${label} (${tab.pageId})`,
-            onClick: () => onSelect(tab.pageId),
+            title: labelOverride && taskTitle !== tab.taskId ? `${label} · ${taskTitle} (${tab.taskId})` : `${label} (${tab.taskId})`,
+            onClick: () => onSelect(tab.taskId),
             onMouseDown: (e) => e.button === 1 && e.preventDefault(),
             onAuxClick: (e) => {
               if (e.button === 1) {
@@ -55914,7 +55914,7 @@ function TabPill({
           menuItems,
           menuItems && /* @__PURE__ */ jsx_dev_runtime33.jsxDEV(DropdownMenuSeparator2, {}, undefined, false, undefined, this),
           !isClosed && /* @__PURE__ */ jsx_dev_runtime33.jsxDEV(DropdownMenuItem2, {
-            onSelect: () => requestSaveSnapshot(tab.pageId),
+            onSelect: () => requestSaveSnapshot(tab.taskId),
             children: [
               /* @__PURE__ */ jsx_dev_runtime33.jsxDEV(BookmarkPlus, {
                 "aria-hidden": true
@@ -55942,7 +55942,7 @@ function TabPill({
                   disabled: true,
                   children: "No snapshots yet"
                 }, undefined, false, undefined, this) : snapshots.map((snap) => /* @__PURE__ */ jsx_dev_runtime33.jsxDEV(DropdownMenuItem2, {
-                  onSelect: () => void restoreSnapshot(tab.pageId, snap.id),
+                  onSelect: () => void restoreSnapshot(tab.taskId, snap.id),
                   className: "group/snap gap-2",
                   children: [
                     /* @__PURE__ */ jsx_dev_runtime33.jsxDEV("span", {
@@ -55964,7 +55964,7 @@ function TabPill({
                       onClick: (e) => {
                         e.preventDefault();
                         e.stopPropagation();
-                        deleteSnapshot(tab.pageId, snap.id);
+                        deleteSnapshot(tab.taskId, snap.id);
                       },
                       className: cn("inline-flex size-4 shrink-0 cursor-pointer items-center justify-center rounded-sm text-muted-foreground opacity-0 transition-opacity hover:text-destructive group-hover/snap:opacity-100 focus-visible:opacity-100", RING),
                       children: /* @__PURE__ */ jsx_dev_runtime33.jsxDEV(Trash, {
@@ -55978,7 +55978,7 @@ function TabPill({
             ]
           }, undefined, true, undefined, this),
           /* @__PURE__ */ jsx_dev_runtime33.jsxDEV(DropdownMenuItem2, {
-            onSelect: () => void resetPage(tab.pageId),
+            onSelect: () => void resetTask(tab.taskId),
             children: [
               /* @__PURE__ */ jsx_dev_runtime33.jsxDEV(RotateCcw, {
                 "aria-hidden": true
@@ -55988,7 +55988,7 @@ function TabPill({
           }, undefined, true, undefined, this),
           /* @__PURE__ */ jsx_dev_runtime33.jsxDEV(DropdownMenuSeparator2, {}, undefined, false, undefined, this),
           !isClosed && /* @__PURE__ */ jsx_dev_runtime33.jsxDEV(DropdownMenuItem2, {
-            onSelect: () => void reloadPage(tab.pageId),
+            onSelect: () => void reloadTask(tab.taskId),
             children: [
               /* @__PURE__ */ jsx_dev_runtime33.jsxDEV(RefreshCw, {
                 "aria-hidden": true
@@ -56007,18 +56007,18 @@ function TabPill({
           }, undefined, true, undefined, this),
           /* @__PURE__ */ jsx_dev_runtime33.jsxDEV(DropdownMenuItem2, {
             onSelect: () => {
-              navigator.clipboard?.writeText(tab.pageId);
-              notify(`Copied ${tab.pageId}`);
+              navigator.clipboard?.writeText(tab.taskId);
+              notify(`Copied ${tab.taskId}`);
             },
             children: [
               /* @__PURE__ */ jsx_dev_runtime33.jsxDEV(Copy, {
                 "aria-hidden": true
               }, undefined, false, undefined, this),
-              "Copy pageId"
+              "Copy taskId"
             ]
           }, undefined, true, undefined, this),
           !isClosed && /* @__PURE__ */ jsx_dev_runtime33.jsxDEV(DropdownMenuItem2, {
-            onSelect: () => void closePage(tab.pageId),
+            onSelect: () => void closeTask(tab.taskId),
             children: [
               /* @__PURE__ */ jsx_dev_runtime33.jsxDEV(X, {
                 "aria-hidden": true
@@ -56029,7 +56029,7 @@ function TabPill({
           /* @__PURE__ */ jsx_dev_runtime33.jsxDEV(DropdownMenuSeparator2, {}, undefined, false, undefined, this),
           /* @__PURE__ */ jsx_dev_runtime33.jsxDEV(DropdownMenuItem2, {
             variant: "destructive",
-            onSelect: () => void deletePage(tab.pageId),
+            onSelect: () => void deleteTask(tab.taskId),
             children: [
               /* @__PURE__ */ jsx_dev_runtime33.jsxDEV(Trash, {
                 "aria-hidden": true
@@ -56055,7 +56055,7 @@ function hurtNote(counts) {
 var ACTION = "size-6 shrink-0 rounded-md text-muted-foreground hover:bg-foreground/[0.08] hover:text-foreground";
 var ON_HOVER = "opacity-0 group-hover/row:opacity-100 focus-visible:opacity-100";
 function SkillRow({ entry }) {
-  const { activeProject, navigate, openingSkills, openSkillPage } = useStudio();
+  const { activeProject, navigate, openingSkills, openSkillTask } = useStudio();
   const cameFrom = import_react32.useContext(CameFromContext);
   const pw = entry.promptware;
   const hurts = pw?.status === "warn";
@@ -56148,7 +56148,7 @@ function SkillRow({ entry }) {
             "aria-label": `New ${entry.skill} tab`,
             "aria-busy": isOpening || undefined,
             "data-action": "new-tab",
-            onClick: () => void openSkillPage(entry.skill, projectOpts),
+            onClick: () => void openSkillTask(entry.skill, projectOpts),
             className: cn(ACTION, isOpening && "baba-shimmer pointer-events-none bg-foreground/[0.05]"),
             children: /* @__PURE__ */ jsx_dev_runtime34.jsxDEV(Plus, {
               className: "size-3.5",
@@ -56162,8 +56162,8 @@ function SkillRow({ entry }) {
         className: "flex flex-wrap items-center gap-1 pt-0.5 pb-2 pl-7",
         children: entry.savedTabs.map((tab) => /* @__PURE__ */ jsx_dev_runtime34.jsxDEV(TabPill, {
           tab,
-          onSelect: (pageId) => void openSkillPage(entry.skill, { pageId, ...projectOpts })
-        }, tab.pageId, false, undefined, this))
+          onSelect: (taskId) => void openSkillTask(entry.skill, { taskId, ...projectOpts })
+        }, tab.taskId, false, undefined, this))
       }, undefined, false, undefined, this)
     ]
   }, undefined, true, undefined, this);
@@ -56872,7 +56872,7 @@ var jsx_dev_runtime38 = __toESM(require_jsx_dev_runtime(), 1);
 function StudioHeader({
   shellActive,
   tabs,
-  activePageId,
+  activeTaskId,
   onSelectShell,
   onSelectTab,
   onNewTab,
@@ -56907,16 +56907,16 @@ function StudioHeader({
       }, undefined, true, undefined, this),
       /* @__PURE__ */ jsx_dev_runtime38.jsxDEV("div", {
         className: "no-scrollbar flex min-w-0 flex-1 items-stretch overflow-x-auto",
-        children: tabs.map(({ page, title }) => /* @__PURE__ */ jsx_dev_runtime38.jsxDEV(TabPill, {
-          tab: page,
-          active: page.pageId === activePageId,
+        children: tabs.map(({ task, title }) => /* @__PURE__ */ jsx_dev_runtime38.jsxDEV(TabPill, {
+          tab: task,
+          active: task.taskId === activeTaskId,
           variant: "bar",
           label: title,
           onSelect: onSelectTab,
           menuItems: /* @__PURE__ */ jsx_dev_runtime38.jsxDEV(jsx_dev_runtime38.Fragment, {
             children: [
               /* @__PURE__ */ jsx_dev_runtime38.jsxDEV(DropdownMenuItem2, {
-                onSelect: () => onShowInBabavoss(page.skill),
+                onSelect: () => onShowInBabavoss(task.skill),
                 children: [
                   /* @__PURE__ */ jsx_dev_runtime38.jsxDEV(PanelLeft, {
                     "aria-hidden": true
@@ -56925,19 +56925,19 @@ function StudioHeader({
                 ]
               }, undefined, true, undefined, this),
               /* @__PURE__ */ jsx_dev_runtime38.jsxDEV(DropdownMenuItem2, {
-                onSelect: () => onNewTab(page.skill),
+                onSelect: () => onNewTab(task.skill),
                 children: [
                   /* @__PURE__ */ jsx_dev_runtime38.jsxDEV(Plus, {
                     "aria-hidden": true
                   }, undefined, false, undefined, this),
                   "New ",
-                  page.skill,
+                  task.skill,
                   " tab"
                 ]
               }, undefined, true, undefined, this)
             ]
           }, undefined, true, undefined, this)
-        }, page.pageId, false, undefined, this))
+        }, task.taskId, false, undefined, this))
       }, undefined, false, undefined, this)
     ]
   }, undefined, true, undefined, this);
@@ -56947,7 +56947,7 @@ function StudioHeader({
 var jsx_dev_runtime39 = __toESM(require_jsx_dev_runtime(), 1);
 var SELECTED_PROJECT_KEY = "babastudio.selectedProject.v1";
 var PROJECT_COOKIE = "baba_project";
-var WARM_PAGES_KEY = "babastudio.warmPages.v1";
+var WARM_TASKS_KEY = "babastudio.warmTasks.v1";
 function writeProjectCookie(slug) {
   try {
     if (slug) {
@@ -56957,9 +56957,9 @@ function writeProjectCookie(slug) {
     }
   } catch {}
 }
-function loadWarmPageIds() {
+function loadWarmTaskIds() {
   try {
-    const raw = sessionStorage.getItem(WARM_PAGES_KEY);
+    const raw = sessionStorage.getItem(WARM_TASKS_KEY);
     const parsed = raw ? JSON.parse(raw) : null;
     return Array.isArray(parsed) ? parsed.filter((id) => typeof id === "string" && id.length > 0) : [];
   } catch {
@@ -57035,8 +57035,8 @@ function routeKind(pathname) {
   const parts = pathname.split("/").filter(Boolean);
   if (parts[0] === "w" && parts[1]) {
     const projectSlug = decodeURIComponent(parts[1]);
-    if (parts[2] === "pages" && parts[3]) {
-      return { kind: "page", projectSlug, pageId: decodeURIComponent(parts[3]) };
+    if (parts[2] === "tasks" && parts[3]) {
+      return { kind: "task", projectSlug, taskId: decodeURIComponent(parts[3]) };
     }
     if (parts[2] === "permissions" || parts[2] === "audit" || parts[2] === "settings") {
       return { kind: "root", place: parts[2], projectSlug };
@@ -57053,8 +57053,8 @@ function routeKind(pathname) {
     }
     return { kind: "home", projectSlug };
   }
-  if (parts[0] === "pages" && parts[1]) {
-    return { kind: "page", pageId: decodeURIComponent(parts[1]) };
+  if (parts[0] === "tasks" && parts[1]) {
+    return { kind: "task", taskId: decodeURIComponent(parts[1]) };
   }
   if (parts[0] === "skills") {
     const skillSlug = parts[1] ? decodeURIComponent(parts[1]) : undefined;
@@ -57083,48 +57083,48 @@ function Studio({ bootstrap }) {
   const [projects, setProjects] = import_react36.useState(() => bootstrap.initial?.projects ?? []);
   const [skills, setSkills] = import_react36.useState(() => bootstrap.initial?.skills ?? []);
   const [promptware, setPromptware] = import_react36.useState(() => bootstrap.initial?.promptware ?? null);
-  const [pages, setPages] = import_react36.useState(() => bootstrap.initial?.pages ?? []);
-  const [pagesLoaded, setPagesLoaded] = import_react36.useState(() => Boolean(bootstrap.initial?.pages));
+  const [tasks, setTasks] = import_react36.useState(() => bootstrap.initial?.tasks ?? []);
+  const [tasksLoaded, setTasksLoaded] = import_react36.useState(() => Boolean(bootstrap.initial?.tasks));
   const [status, setStatus] = import_react36.useState(() => bootstrap.initial?.status ?? null);
   const [pendingPermissions, setPendingPermissions] = import_react36.useState(() => bootstrap.initial?.pendingPermissions ?? []);
   const [dismissedAlerts, setDismissedAlerts] = import_react36.useState(() => new Set);
   const [settings, setSettings] = import_react36.useState(() => bootstrap.initial?.layeredSettings?.effective ?? bootstrap.settings);
   const [layeredSettings, setLayeredSettings] = import_react36.useState(() => bootstrap.initial?.layeredSettings ?? null);
   const [prefersDark, setPrefersDark] = import_react36.useState(() => typeof matchMedia === "function" ? matchMedia("(prefers-color-scheme: dark)").matches : true);
-  const [warmPageIds, setWarmPageIds] = import_react36.useState(() => {
-    const saved = loadWarmPageIds();
+  const [warmTaskIds, setWarmTaskIds] = import_react36.useState(() => {
+    const saved = loadWarmTaskIds();
     const initial = routeKind(location.pathname || "/");
-    return initial.kind === "page" && !saved.includes(initial.pageId) ? [...saved, initial.pageId] : saved;
+    return initial.kind === "task" && !saved.includes(initial.taskId) ? [...saved, initial.taskId] : saved;
   });
-  const [readyPageIds, setReadyPageIds] = import_react36.useState(() => new Set);
+  const [readyTaskIds, setReadyTaskIds] = import_react36.useState(() => new Set);
   const [pendingTabIds, setPendingTabIds] = import_react36.useState(() => new Set);
   const [closingTabIds, setClosingTabIds] = import_react36.useState(() => new Set);
   const [openingSkills, setOpeningSkills] = import_react36.useState(() => new Set);
-  const [snapshotsByPageId, setSnapshotsByPageId] = import_react36.useState({});
-  const [saveDialogPageId, setSaveDialogPageId] = import_react36.useState(null);
+  const [snapshotsByTaskId, setSnapshotsByTaskId] = import_react36.useState({});
+  const [saveDialogTaskId, setSaveDialogTaskId] = import_react36.useState(null);
   const [saveLabel, setSaveLabel] = import_react36.useState("");
-  const [loadingPages, setLoadingPages] = import_react36.useState(() => new Set);
-  const [openingPages, setOpeningPages] = import_react36.useState(() => new Set);
-  const [unreadPages, setUnreadPages] = import_react36.useState(() => new Set);
+  const [loadingTasks, setLoadingTasks] = import_react36.useState(() => new Set);
+  const [openingTasks, setOpeningTasks] = import_react36.useState(() => new Set);
+  const [unreadTasks, setUnreadTasks] = import_react36.useState(() => new Set);
   const [lostConnection, setLostConnection] = import_react36.useState(false);
   const [toasts, setToasts] = import_react36.useState([]);
-  const rewarmedPagesRef = import_react36.useRef(new Set);
+  const rewarmedTasksRef = import_react36.useRef(new Set);
   const snapshotsCacheRef = import_react36.useRef({});
-  snapshotsCacheRef.current = snapshotsByPageId;
-  const warmPageIdsRef = import_react36.useRef(warmPageIds);
-  warmPageIdsRef.current = warmPageIds;
-  const readyPageIdsRef = import_react36.useRef(readyPageIds);
-  readyPageIdsRef.current = readyPageIds;
+  snapshotsCacheRef.current = snapshotsByTaskId;
+  const warmTaskIdsRef = import_react36.useRef(warmTaskIds);
+  warmTaskIdsRef.current = warmTaskIds;
+  const readyTaskIdsRef = import_react36.useRef(readyTaskIds);
+  readyTaskIdsRef.current = readyTaskIds;
   const closingTabIdsRef = import_react36.useRef(closingTabIds);
   closingTabIdsRef.current = closingTabIds;
   const readyWaitersRef = import_react36.useRef(new Map);
   const loadFallbackTimersRef = import_react36.useRef(new Map);
-  const pageGensRef = import_react36.useRef(new Map);
-  const pageGensSeededRef = import_react36.useRef(false);
-  if (!pageGensSeededRef.current) {
-    pageGensSeededRef.current = true;
-    for (const p of bootstrap.initial?.pages ?? []) {
-      pageGensRef.current.set(p.pageId, p.gen);
+  const taskGensRef = import_react36.useRef(new Map);
+  const taskGensSeededRef = import_react36.useRef(false);
+  if (!taskGensSeededRef.current) {
+    taskGensSeededRef.current = true;
+    for (const p of bootstrap.initial?.tasks ?? []) {
+      taskGensRef.current.set(p.taskId, p.gen);
     }
   }
   const skippedInitialRefreshRef = import_react36.useRef(false);
@@ -57210,16 +57210,16 @@ function Studio({ bootstrap }) {
     }
     setRoute(to);
     const parsed = routeKind(to);
-    if (parsed.kind === "page") {
-      setUnreadPages((cur) => {
-        if (!cur.has(parsed.pageId)) {
+    if (parsed.kind === "task") {
+      setUnreadTasks((cur) => {
+        if (!cur.has(parsed.taskId)) {
           return cur;
         }
         const next = new Set(cur);
-        next.delete(parsed.pageId);
+        next.delete(parsed.taskId);
         return next;
       });
-      setWarmPageIds((cur) => cur.includes(parsed.pageId) ? cur : [...cur, parsed.pageId]);
+      setWarmTaskIds((cur) => cur.includes(parsed.taskId) ? cur : [...cur, parsed.taskId]);
     }
   }, []);
   import_react36.useEffect(() => {
@@ -57227,8 +57227,8 @@ function Studio({ bootstrap }) {
       const next = location.pathname || "/";
       setRoute(next);
       const parsed = routeKind(next);
-      if (parsed.kind === "page") {
-        setWarmPageIds((cur) => cur.includes(parsed.pageId) ? cur : [...cur, parsed.pageId]);
+      if (parsed.kind === "task") {
+        setWarmTaskIds((cur) => cur.includes(parsed.taskId) ? cur : [...cur, parsed.taskId]);
       }
     };
     window.addEventListener("popstate", onPop);
@@ -57301,7 +57301,7 @@ function Studio({ bootstrap }) {
       }
     } catch {}
     const cur = routeKind(routeRef.current);
-    if (cur.kind === "skills" || cur.kind === "page") {
+    if (cur.kind === "skills" || cur.kind === "task") {
       navigate("/");
     } else if (cur.kind === "root" && cur.projectSlug) {
       navigate(`/${cur.place}`);
@@ -57317,17 +57317,17 @@ function Studio({ bootstrap }) {
         return bySlug;
       }
     }
-    if (parsedRoute.kind === "page") {
-      const page = pages.find((x) => x.pageId === parsedRoute.pageId);
-      if (page) {
-        return projects.find((p) => p.path === page.projectDir) ?? null;
+    if (parsedRoute.kind === "task") {
+      const task = tasks.find((x) => x.taskId === parsedRoute.taskId);
+      if (task) {
+        return projects.find((p) => p.path === task.projectDir) ?? null;
       }
     }
     if (selectedProjectSlug) {
       return projects.find((p) => p.slug === selectedProjectSlug) ?? projects[0] ?? null;
     }
     return projects[0] ?? null;
-  }, [parsedRoute, projects, pages, selectedProjectSlug]);
+  }, [parsedRoute, projects, tasks, selectedProjectSlug]);
   import_react36.useEffect(() => {
     if ("projectSlug" in parsedRoute && parsedRoute.projectSlug) {
       if (selectedProjectSlug !== parsedRoute.projectSlug) {
@@ -57336,9 +57336,9 @@ function Studio({ bootstrap }) {
           sessionStorage.setItem(SELECTED_PROJECT_KEY, parsedRoute.projectSlug);
         } catch {}
       }
-    } else if (parsedRoute.kind === "page") {
-      const page = pages.find((x) => x.pageId === parsedRoute.pageId);
-      const owner = page ? projects.find((p) => p.path === page.projectDir) : undefined;
+    } else if (parsedRoute.kind === "task") {
+      const task = tasks.find((x) => x.taskId === parsedRoute.taskId);
+      const owner = task ? projects.find((p) => p.path === task.projectDir) : undefined;
       if (owner && selectedProjectSlug !== owner.slug) {
         setSelectedProjectSlug(owner.slug);
         try {
@@ -57346,7 +57346,7 @@ function Studio({ bootstrap }) {
         } catch {}
       }
     }
-  }, [parsedRoute, pages, projects, selectedProjectSlug]);
+  }, [parsedRoute, tasks, projects, selectedProjectSlug]);
   const activeProjectSlugRef = import_react36.useRef(undefined);
   activeProjectSlugRef.current = activeProject?.slug ?? ("projectSlug" in parsedRoute ? parsedRoute.projectSlug : undefined) ?? selectedProjectSlug ?? undefined;
   const layeredSettingsRef = import_react36.useRef(null);
@@ -57358,24 +57358,24 @@ function Studio({ bootstrap }) {
       const promptwareQuery = projSlug ? `?project=${encodeURIComponent(projSlug)}&scope=project` : "?scope=home";
       const permsQuery = projSlug ? `?project=${encodeURIComponent(projSlug)}` : "";
       const settingsQuery = projSlug ? `?project=${encodeURIComponent(projSlug)}&layered=1` : "?layered=1";
-      const [projectsRes, skillsRes, pwRes, pagesRes, permsRes, statusRes, layeredRes] = await Promise.all([
+      const [projectsRes, skillsRes, pwRes, tasksRes, permsRes, statusRes, layeredRes] = await Promise.all([
         api("/__api/projects"),
         api(`/__api/skills${skillsQuery}`),
         api(`/__api/promptware${promptwareQuery}`),
-        api("/__api/pages?all=1&peek=1"),
+        api("/__api/tasks?all=1&peek=1"),
         api(`/__api/permissions${permsQuery}`),
         api("/__api/status"),
         api(`/__api/settings${settingsQuery}`)
       ]);
-      const nextPages = pagesRes.pages ?? [];
+      const nextTasks = tasksRes.tasks ?? [];
       const parsed = routeKind(routeRef.current);
-      const focusedId = parsed.kind === "page" ? parsed.pageId : null;
-      for (const p of nextPages) {
-        const prev = pageGensRef.current.get(p.pageId);
-        if (prev !== undefined && p.gen > prev && p.runtime !== "closed" && p.pageId !== focusedId) {
-          setUnreadPages((cur) => new Set(cur).add(p.pageId));
+      const focusedId = parsed.kind === "task" ? parsed.taskId : null;
+      for (const p of nextTasks) {
+        const prev = taskGensRef.current.get(p.taskId);
+        if (prev !== undefined && p.gen > prev && p.runtime !== "closed" && p.taskId !== focusedId) {
+          setUnreadTasks((cur) => new Set(cur).add(p.taskId));
         }
-        pageGensRef.current.set(p.pageId, p.gen);
+        taskGensRef.current.set(p.taskId, p.gen);
       }
       if (Array.isArray(projectsRes?.projects)) {
         setProjects(projectsRes.projects);
@@ -57386,9 +57386,9 @@ function Studio({ bootstrap }) {
       if (pwRes && typeof pwRes === "object" && !("error" in pwRes) && Array.isArray(pwRes.skills)) {
         setPromptware(pwRes);
       }
-      if (Array.isArray(pagesRes?.pages)) {
-        setPages(nextPages);
-        setPagesLoaded(true);
+      if (Array.isArray(tasksRes?.tasks)) {
+        setTasks(nextTasks);
+        setTasksLoaded(true);
       }
       if (Array.isArray(permsRes?.pending)) {
         setPendingPermissions(permsRes.pending);
@@ -57483,45 +57483,45 @@ function Studio({ bootstrap }) {
       setSettings(saved.effective);
     }
   }, [api]);
-  const clearFallbackTimer = import_react36.useCallback((pageId) => {
-    const timer = loadFallbackTimersRef.current.get(pageId);
+  const clearFallbackTimer = import_react36.useCallback((taskId) => {
+    const timer = loadFallbackTimersRef.current.get(taskId);
     if (timer !== undefined) {
       clearTimeout(timer);
-      loadFallbackTimersRef.current.delete(pageId);
+      loadFallbackTimersRef.current.delete(taskId);
     }
   }, []);
-  const resolveReadyWaiters = import_react36.useCallback((pageId) => {
-    const waiters = readyWaitersRef.current.get(pageId);
+  const resolveReadyWaiters = import_react36.useCallback((taskId) => {
+    const waiters = readyWaitersRef.current.get(taskId);
     if (!waiters) {
       return;
     }
-    readyWaitersRef.current.delete(pageId);
+    readyWaitersRef.current.delete(taskId);
     for (const done of waiters) {
       done();
     }
   }, []);
-  const markPageReady = import_react36.useCallback((pageId) => {
-    clearFallbackTimer(pageId);
-    setReadyPageIds((cur) => {
-      if (cur.has(pageId)) {
+  const markTaskReady = import_react36.useCallback((taskId) => {
+    clearFallbackTimer(taskId);
+    setReadyTaskIds((cur) => {
+      if (cur.has(taskId)) {
         return cur;
       }
       const next = new Set(cur);
-      next.add(pageId);
+      next.add(taskId);
       return next;
     });
-    setLoadingPages((cur) => {
-      if (!cur.has(pageId)) {
+    setLoadingTasks((cur) => {
+      if (!cur.has(taskId)) {
         return cur;
       }
       const next = new Set(cur);
-      next.delete(pageId);
+      next.delete(taskId);
       return next;
     });
-    resolveReadyWaiters(pageId);
+    resolveReadyWaiters(taskId);
   }, [clearFallbackTimer, resolveReadyWaiters]);
-  const waitForPageReady = import_react36.useCallback((pageId, timeoutMs = 2500) => {
-    if (readyPageIdsRef.current.has(pageId)) {
+  const waitForTaskReady = import_react36.useCallback((taskId, timeoutMs = 2500) => {
+    if (readyTaskIdsRef.current.has(taskId)) {
       return Promise.resolve();
     }
     return new Promise((resolve) => {
@@ -57535,14 +57535,14 @@ function Studio({ bootstrap }) {
         resolve();
       };
       const timer = setTimeout(() => {
-        markPageReady(pageId);
+        markTaskReady(taskId);
         finish();
       }, timeoutMs);
-      const list = readyWaitersRef.current.get(pageId) ?? [];
+      const list = readyWaitersRef.current.get(taskId) ?? [];
       list.push(finish);
-      readyWaitersRef.current.set(pageId, list);
+      readyWaitersRef.current.set(taskId, list);
     });
-  }, [markPageReady]);
+  }, [markTaskReady]);
   import_react36.useEffect(() => {
     const onMessage = (ev) => {
       const originAllowed = ev.origin === location.origin || ev.origin.endsWith(`.localhost:${bootstrap.port}`);
@@ -57550,8 +57550,9 @@ function Studio({ bootstrap }) {
         return;
       }
       const msg = ev.data;
-      if (msg.type === "baba:page:ready" && typeof msg.pageId === "string" && msg.pageId.length > 0) {
-        markPageReady(msg.pageId);
+      const readyId = msg.type === "baba:task:ready" ? msg.taskId : msg.type === "baba:page:ready" ? msg.pageId : undefined;
+      if (typeof readyId === "string" && readyId.length > 0) {
+        markTaskReady(readyId);
       }
     };
     window.addEventListener("message", onMessage);
@@ -57562,67 +57563,67 @@ function Studio({ bootstrap }) {
       }
       loadFallbackTimersRef.current.clear();
     };
-  }, [bootstrap.port, markPageReady]);
-  const prewarmAndFocus = import_react36.useCallback(async (pageId) => {
-    if (warmPageIdsRef.current.includes(pageId) && readyPageIdsRef.current.has(pageId)) {
-      setUnreadPages((cur) => {
-        if (!cur.has(pageId)) {
+  }, [bootstrap.port, markTaskReady]);
+  const prewarmAndFocus = import_react36.useCallback(async (taskId) => {
+    if (warmTaskIdsRef.current.includes(taskId) && readyTaskIdsRef.current.has(taskId)) {
+      setUnreadTasks((cur) => {
+        if (!cur.has(taskId)) {
           return cur;
         }
         const next = new Set(cur);
-        next.delete(pageId);
+        next.delete(taskId);
         return next;
       });
-      navigate(`/pages/${encodeURIComponent(pageId)}`);
+      navigate(`/tasks/${encodeURIComponent(taskId)}`);
       return;
     }
-    setPendingTabIds((cur) => new Set(cur).add(pageId));
-    setWarmPageIds((cur) => cur.includes(pageId) ? cur : [...cur, pageId]);
+    setPendingTabIds((cur) => new Set(cur).add(taskId));
+    setWarmTaskIds((cur) => cur.includes(taskId) ? cur : [...cur, taskId]);
     try {
-      await waitForPageReady(pageId);
+      await waitForTaskReady(taskId);
     } finally {
       setPendingTabIds((cur) => {
-        if (!cur.has(pageId)) {
+        if (!cur.has(taskId)) {
           return cur;
         }
         const next = new Set(cur);
-        next.delete(pageId);
+        next.delete(taskId);
         return next;
       });
     }
-    setUnreadPages((cur) => {
-      if (!cur.has(pageId)) {
+    setUnreadTasks((cur) => {
+      if (!cur.has(taskId)) {
         return cur;
       }
       const next = new Set(cur);
-      next.delete(pageId);
+      next.delete(taskId);
       return next;
     });
-    navigate(`/pages/${encodeURIComponent(pageId)}`);
-  }, [navigate, waitForPageReady]);
-  const openSkillPage = import_react36.useCallback(async (skill, opts = {}) => {
+    navigate(`/tasks/${encodeURIComponent(taskId)}`);
+  }, [navigate, waitForTaskReady]);
+  const openSkillTask = import_react36.useCallback(async (skill, opts = {}) => {
     const targetProject = opts.projectSlug ?? activeProjectSlugRef.current;
-    if (!opts.headless && opts.pageId) {
-      const existingLive = pages.find((p) => p.pageId === opts.pageId && p.runtime !== "closed");
+    if (!opts.headless && opts.taskId) {
+      const existingLive = tasks.find((p) => p.taskId === opts.taskId && p.runtime !== "closed");
       if (existingLive) {
-        await prewarmAndFocus(existingLive.pageId);
+        await prewarmAndFocus(existingLive.taskId);
         return;
       }
     }
     if (!opts.headless) {
-      if (opts.pageId) {
-        setPendingTabIds((cur) => new Set(cur).add(opts.pageId));
+      if (opts.taskId) {
+        setPendingTabIds((cur) => new Set(cur).add(opts.taskId));
       } else {
         setOpeningSkills((cur) => new Set(cur).add(skill));
       }
     }
-    let openedPageId = null;
+    let openedTaskId = null;
     try {
       const res = await api("/__api/open", {
         method: "POST",
         body: JSON.stringify({
           skill,
-          ...opts.pageId ? { pageId: opts.pageId } : {},
+          ...opts.taskId ? { taskId: opts.taskId } : {},
           ...opts.headless ? { headless: true } : {},
           ...targetProject ? { project: targetProject } : {}
         })
@@ -57633,16 +57634,16 @@ function Studio({ bootstrap }) {
       }
       if (opts.headless) {
         await refreshCore();
-        notify(`Opened headless ${res.pageId} (${res.skill})`);
+        notify(`Opened headless ${res.taskId} (${res.skill})`);
         return;
       }
-      openedPageId = res.pageId;
+      openedTaskId = res.taskId;
       const ownerDir = (targetProject ? projects.find((p) => p.slug === targetProject)?.path : undefined) ?? bootstrap.projectDir;
       const nowIso = new Date().toISOString();
-      setPages((cur) => {
-        const existing = cur.find((p) => p.pageId === res.pageId);
+      setTasks((cur) => {
+        const existing = cur.find((p) => p.taskId === res.taskId);
         if (existing) {
-          return cur.map((p) => p.pageId === res.pageId ? {
+          return cur.map((p) => p.taskId === res.taskId ? {
             ...p,
             runtime: "browser",
             gen: res.gen,
@@ -57654,7 +57655,7 @@ function Studio({ bootstrap }) {
         return [
           ...cur,
           {
-            pageId: res.pageId,
+            taskId: res.taskId,
             skill: res.skill,
             projectDir: ownerDir,
             runtime: "browser",
@@ -57667,39 +57668,39 @@ function Studio({ bootstrap }) {
           }
         ];
       });
-      setOpeningPages((cur) => new Set(cur).add(res.pageId));
-      setWarmPageIds((cur) => cur.includes(res.pageId) ? cur : [...cur, res.pageId]);
-      setLoadingPages((cur) => new Set(cur).add(res.pageId));
+      setOpeningTasks((cur) => new Set(cur).add(res.taskId));
+      setWarmTaskIds((cur) => cur.includes(res.taskId) ? cur : [...cur, res.taskId]);
+      setLoadingTasks((cur) => new Set(cur).add(res.taskId));
       refreshCore();
       window.setTimeout(() => {
-        setOpeningPages((cur) => {
-          if (!cur.has(res.pageId)) {
+        setOpeningTasks((cur) => {
+          if (!cur.has(res.taskId)) {
             return cur;
           }
           const next = new Set(cur);
-          next.delete(res.pageId);
+          next.delete(res.taskId);
           return next;
         });
       }, 4000);
-      await waitForPageReady(res.pageId);
-      setUnreadPages((cur) => {
-        if (!cur.has(res.pageId)) {
+      await waitForTaskReady(res.taskId);
+      setUnreadTasks((cur) => {
+        if (!cur.has(res.taskId)) {
           return cur;
         }
         const next = new Set(cur);
-        next.delete(res.pageId);
+        next.delete(res.taskId);
         return next;
       });
-      navigate(`/pages/${encodeURIComponent(res.pageId)}`);
+      navigate(`/tasks/${encodeURIComponent(res.taskId)}`);
     } finally {
       if (!opts.headless) {
-        if (opts.pageId) {
+        if (opts.taskId) {
           setPendingTabIds((cur) => {
-            if (!cur.has(opts.pageId)) {
+            if (!cur.has(opts.taskId)) {
               return cur;
             }
             const next = new Set(cur);
-            next.delete(opts.pageId);
+            next.delete(opts.taskId);
             return next;
           });
         } else {
@@ -57713,33 +57714,33 @@ function Studio({ bootstrap }) {
           });
         }
       }
-      if (openedPageId && !opts.headless) {
+      if (openedTaskId && !opts.headless) {
         setPendingTabIds((cur) => {
-          if (!cur.has(openedPageId)) {
+          if (!cur.has(openedTaskId)) {
             return cur;
           }
           const next = new Set(cur);
-          next.delete(openedPageId);
+          next.delete(openedTaskId);
           return next;
         });
       }
     }
-  }, [api, bootstrap.projectDir, navigate, notify, pages, prewarmAndFocus, projects, refreshCore, waitForPageReady]);
-  const loadSnapshots = import_react36.useCallback(async (pageId) => {
+  }, [api, bootstrap.projectDir, navigate, notify, tasks, prewarmAndFocus, projects, refreshCore, waitForTaskReady]);
+  const loadSnapshots = import_react36.useCallback(async (taskId) => {
     const projSlug = activeProjectSlugRef.current;
     const query = projSlug ? `?project=${encodeURIComponent(projSlug)}` : "";
     try {
-      const res = await api(`/__api/pages/${encodeURIComponent(pageId)}/snapshots${query}`);
+      const res = await api(`/__api/tasks/${encodeURIComponent(taskId)}/snapshots${query}`);
       if (res && Array.isArray(res.snapshots)) {
-        setSnapshotsByPageId((cur) => ({ ...cur, [pageId]: res.snapshots }));
+        setSnapshotsByTaskId((cur) => ({ ...cur, [taskId]: res.snapshots }));
         return res.snapshots;
       }
     } catch {}
     return [];
   }, [api]);
-  const saveSnapshot = import_react36.useCallback(async (pageId, label) => {
+  const saveSnapshot = import_react36.useCallback(async (taskId, label) => {
     const projSlug = activeProjectSlugRef.current;
-    const res = await api(`/__api/pages/${encodeURIComponent(pageId)}/snapshots`, {
+    const res = await api(`/__api/tasks/${encodeURIComponent(taskId)}/snapshots`, {
       method: "POST",
       body: JSON.stringify({
         ...label ? { label } : {},
@@ -57750,13 +57751,13 @@ function Studio({ bootstrap }) {
       notify(res.error.message);
       return null;
     }
-    notify(res.snapshot.label ? `Saved snapshot "${res.snapshot.label}"` : `Saved snapshot for ${pageId}`);
-    await Promise.all([loadSnapshots(pageId), refreshCore()]);
+    notify(res.snapshot.label ? `Saved snapshot "${res.snapshot.label}"` : `Saved snapshot for ${taskId}`);
+    await Promise.all([loadSnapshots(taskId), refreshCore()]);
     return res.snapshot;
   }, [api, loadSnapshots, notify, refreshCore]);
-  const restoreSnapshot = import_react36.useCallback(async (pageId, snapshotId) => {
+  const restoreSnapshot = import_react36.useCallback(async (taskId, snapshotId) => {
     const projSlug = activeProjectSlugRef.current;
-    const res = await api(`/__api/pages/${encodeURIComponent(pageId)}/snapshots/${encodeURIComponent(snapshotId)}/restore`, {
+    const res = await api(`/__api/tasks/${encodeURIComponent(taskId)}/snapshots/${encodeURIComponent(snapshotId)}/restore`, {
       method: "POST",
       body: JSON.stringify({ ...projSlug ? { project: projSlug } : {} })
     });
@@ -57764,27 +57765,27 @@ function Studio({ bootstrap }) {
       notify(res.error.message);
       return;
     }
-    notify(`Restored ${res.pageId} (gen ${res.gen})`);
-    await Promise.all([loadSnapshots(pageId), refreshCore()]);
+    notify(`Restored ${res.taskId} (gen ${res.gen})`);
+    await Promise.all([loadSnapshots(taskId), refreshCore()]);
     const parsed = routeKind(routeRef.current);
-    if (parsed.kind !== "page" || parsed.pageId !== res.pageId) {
-      await openSkillPage(res.skill, {
-        pageId: res.pageId,
+    if (parsed.kind !== "task" || parsed.taskId !== res.taskId) {
+      await openSkillTask(res.skill, {
+        taskId: res.taskId,
         ...projSlug ? { projectSlug: projSlug } : {}
       });
     } else {
-      setLoadingPages((cur) => new Set(cur).add(res.pageId));
+      setLoadingTasks((cur) => new Set(cur).add(res.taskId));
     }
-  }, [api, loadSnapshots, notify, openSkillPage, refreshCore]);
-  const deleteSnapshot = import_react36.useCallback(async (pageId, snapshotId) => {
+  }, [api, loadSnapshots, notify, openSkillTask, refreshCore]);
+  const deleteSnapshot = import_react36.useCallback(async (taskId, snapshotId) => {
     const projSlug = activeProjectSlugRef.current;
     const query = projSlug ? `?project=${encodeURIComponent(projSlug)}` : "";
-    await api(`/__api/pages/${encodeURIComponent(pageId)}/snapshots/${encodeURIComponent(snapshotId)}${query}`, { method: "DELETE" });
-    await Promise.all([loadSnapshots(pageId), refreshCore()]);
+    await api(`/__api/tasks/${encodeURIComponent(taskId)}/snapshots/${encodeURIComponent(snapshotId)}${query}`, { method: "DELETE" });
+    await Promise.all([loadSnapshots(taskId), refreshCore()]);
   }, [api, loadSnapshots, refreshCore]);
-  const resetPage = import_react36.useCallback(async (pageId) => {
+  const resetTask = import_react36.useCallback(async (taskId) => {
     const projSlug = activeProjectSlugRef.current;
-    const res = await api(`/__api/pages/${encodeURIComponent(pageId)}/reset`, {
+    const res = await api(`/__api/tasks/${encodeURIComponent(taskId)}/reset`, {
       method: "POST",
       body: JSON.stringify({ ...projSlug ? { project: projSlug } : {} })
     });
@@ -57792,168 +57793,168 @@ function Studio({ bootstrap }) {
       notify(res.error.message);
       return;
     }
-    notify(res.autoSnapshot ? `Reset ${res.pageId} (snapshot saved)` : `Reset ${res.pageId}`);
-    await Promise.all([loadSnapshots(pageId), refreshCore()]);
+    notify(res.autoSnapshot ? `Reset ${res.taskId} (snapshot saved)` : `Reset ${res.taskId}`);
+    await Promise.all([loadSnapshots(taskId), refreshCore()]);
     const parsed = routeKind(routeRef.current);
-    if (parsed.kind === "page" && parsed.pageId === res.pageId) {
-      setLoadingPages((cur) => new Set(cur).add(res.pageId));
+    if (parsed.kind === "task" && parsed.taskId === res.taskId) {
+      setLoadingTasks((cur) => new Set(cur).add(res.taskId));
     }
   }, [api, loadSnapshots, notify, refreshCore]);
-  const closePage = import_react36.useCallback(async (pageId) => {
-    if (closingTabIdsRef.current.has(pageId)) {
+  const closeTask = import_react36.useCallback(async (taskId) => {
+    if (closingTabIdsRef.current.has(taskId)) {
       return;
     }
-    setClosingTabIds((cur) => new Set(cur).add(pageId));
-    const closing = pages.find((p) => p.pageId === pageId);
+    setClosingTabIds((cur) => new Set(cur).add(taskId));
+    const closing = tasks.find((p) => p.taskId === taskId);
     const ownerPath = closing?.projectDir;
     const currentRoute = routeKind(routeRef.current);
-    const isViewingClosed = currentRoute.kind === "page" && currentRoute.pageId === pageId;
-    const candidates = isViewingClosed && closing ? pages.filter((p) => p.pageId !== pageId && p.skill === closing.skill && p.runtime !== "closed" && !closingTabIdsRef.current.has(p.pageId) && (!ownerPath || p.projectDir === ownerPath)) : [];
-    const sibling = candidates.find((p) => warmPageIdsRef.current.includes(p.pageId) && readyPageIdsRef.current.has(p.pageId)) ?? candidates[0];
+    const isViewingClosed = currentRoute.kind === "task" && currentRoute.taskId === taskId;
+    const candidates = isViewingClosed && closing ? tasks.filter((p) => p.taskId !== taskId && p.skill === closing.skill && p.runtime !== "closed" && !closingTabIdsRef.current.has(p.taskId) && (!ownerPath || p.projectDir === ownerPath)) : [];
+    const sibling = candidates.find((p) => warmTaskIdsRef.current.includes(p.taskId) && readyTaskIdsRef.current.has(p.taskId)) ?? candidates[0];
     try {
-      const siblingWarm = sibling && !readyPageIdsRef.current.has(sibling.pageId) ? (() => {
-        setWarmPageIds((cur) => cur.includes(sibling.pageId) ? cur : [...cur, sibling.pageId]);
-        return waitForPageReady(sibling.pageId);
+      const siblingWarm = sibling && !readyTaskIdsRef.current.has(sibling.taskId) ? (() => {
+        setWarmTaskIds((cur) => cur.includes(sibling.taskId) ? cur : [...cur, sibling.taskId]);
+        return waitForTaskReady(sibling.taskId);
       })() : Promise.resolve();
       await Promise.all([
         api("/__api/close", {
           method: "POST",
-          body: JSON.stringify({ pageId })
+          body: JSON.stringify({ taskId })
         }),
         siblingWarm
       ]);
       const nowRoute = routeKind(routeRef.current);
-      if (nowRoute.kind === "page" && nowRoute.pageId === pageId) {
-        navigate(sibling ? `/pages/${encodeURIComponent(sibling.pageId)}` : "/");
+      if (nowRoute.kind === "task" && nowRoute.taskId === taskId) {
+        navigate(sibling ? `/tasks/${encodeURIComponent(sibling.taskId)}` : "/");
       }
-      clearFallbackTimer(pageId);
-      resolveReadyWaiters(pageId);
-      setPages((cur) => cur.map((p) => p.pageId === pageId ? { ...p, runtime: "closed", hasSave: true } : p));
-      setWarmPageIds((cur) => cur.filter((id) => id !== pageId));
-      setReadyPageIds((cur) => {
-        if (!cur.has(pageId)) {
+      clearFallbackTimer(taskId);
+      resolveReadyWaiters(taskId);
+      setTasks((cur) => cur.map((p) => p.taskId === taskId ? { ...p, runtime: "closed", hasSave: true } : p));
+      setWarmTaskIds((cur) => cur.filter((id) => id !== taskId));
+      setReadyTaskIds((cur) => {
+        if (!cur.has(taskId)) {
           return cur;
         }
         const next = new Set(cur);
-        next.delete(pageId);
+        next.delete(taskId);
         return next;
       });
-      setOpeningPages((cur) => {
-        if (!cur.has(pageId)) {
+      setOpeningTasks((cur) => {
+        if (!cur.has(taskId)) {
           return cur;
         }
         const next = new Set(cur);
-        next.delete(pageId);
+        next.delete(taskId);
         return next;
       });
-      setLoadingPages((cur) => {
-        if (!cur.has(pageId)) {
+      setLoadingTasks((cur) => {
+        if (!cur.has(taskId)) {
           return cur;
         }
         const next = new Set(cur);
-        next.delete(pageId);
+        next.delete(taskId);
         return next;
       });
       refreshCore();
     } finally {
       setClosingTabIds((cur) => {
-        if (!cur.has(pageId)) {
+        if (!cur.has(taskId)) {
           return cur;
         }
         const next = new Set(cur);
-        next.delete(pageId);
+        next.delete(taskId);
         return next;
       });
     }
-  }, [api, clearFallbackTimer, navigate, pages, refreshCore, resolveReadyWaiters, waitForPageReady]);
-  const deletePage = import_react36.useCallback(async (pageId) => {
-    if (closingTabIdsRef.current.has(pageId)) {
+  }, [api, clearFallbackTimer, navigate, tasks, refreshCore, resolveReadyWaiters, waitForTaskReady]);
+  const deleteTask = import_react36.useCallback(async (taskId) => {
+    if (closingTabIdsRef.current.has(taskId)) {
       return;
     }
-    setClosingTabIds((cur) => new Set(cur).add(pageId));
-    const deleting = pages.find((p) => p.pageId === pageId);
+    setClosingTabIds((cur) => new Set(cur).add(taskId));
+    const deleting = tasks.find((p) => p.taskId === taskId);
     const ownerPath = deleting?.projectDir;
     const currentRoute = routeKind(routeRef.current);
-    const isViewingDeleted = currentRoute.kind === "page" && currentRoute.pageId === pageId;
-    const candidates = isViewingDeleted && deleting ? pages.filter((p) => p.pageId !== pageId && p.skill === deleting.skill && p.runtime !== "closed" && !closingTabIdsRef.current.has(p.pageId) && (!ownerPath || p.projectDir === ownerPath)) : [];
-    const sibling = candidates.find((p) => warmPageIdsRef.current.includes(p.pageId) && readyPageIdsRef.current.has(p.pageId)) ?? candidates[0];
+    const isViewingDeleted = currentRoute.kind === "task" && currentRoute.taskId === taskId;
+    const candidates = isViewingDeleted && deleting ? tasks.filter((p) => p.taskId !== taskId && p.skill === deleting.skill && p.runtime !== "closed" && !closingTabIdsRef.current.has(p.taskId) && (!ownerPath || p.projectDir === ownerPath)) : [];
+    const sibling = candidates.find((p) => warmTaskIdsRef.current.includes(p.taskId) && readyTaskIdsRef.current.has(p.taskId)) ?? candidates[0];
     try {
-      const siblingWarm = sibling && !readyPageIdsRef.current.has(sibling.pageId) ? (() => {
-        setWarmPageIds((cur) => cur.includes(sibling.pageId) ? cur : [...cur, sibling.pageId]);
-        return waitForPageReady(sibling.pageId);
+      const siblingWarm = sibling && !readyTaskIdsRef.current.has(sibling.taskId) ? (() => {
+        setWarmTaskIds((cur) => cur.includes(sibling.taskId) ? cur : [...cur, sibling.taskId]);
+        return waitForTaskReady(sibling.taskId);
       })() : Promise.resolve();
       await Promise.all([
-        api(`/__api/pages/${encodeURIComponent(pageId)}`, { method: "DELETE" }),
+        api(`/__api/tasks/${encodeURIComponent(taskId)}`, { method: "DELETE" }),
         siblingWarm
       ]);
       const nowRoute = routeKind(routeRef.current);
-      if (nowRoute.kind === "page" && nowRoute.pageId === pageId) {
-        navigate(sibling ? `/pages/${encodeURIComponent(sibling.pageId)}` : "/");
+      if (nowRoute.kind === "task" && nowRoute.taskId === taskId) {
+        navigate(sibling ? `/tasks/${encodeURIComponent(sibling.taskId)}` : "/");
       }
-      clearFallbackTimer(pageId);
-      resolveReadyWaiters(pageId);
-      setPages((cur) => cur.filter((p) => p.pageId !== pageId));
-      setWarmPageIds((cur) => cur.filter((id) => id !== pageId));
-      setReadyPageIds((cur) => {
-        if (!cur.has(pageId)) {
+      clearFallbackTimer(taskId);
+      resolveReadyWaiters(taskId);
+      setTasks((cur) => cur.filter((p) => p.taskId !== taskId));
+      setWarmTaskIds((cur) => cur.filter((id) => id !== taskId));
+      setReadyTaskIds((cur) => {
+        if (!cur.has(taskId)) {
           return cur;
         }
         const next = new Set(cur);
-        next.delete(pageId);
+        next.delete(taskId);
         return next;
       });
-      setOpeningPages((cur) => {
-        if (!cur.has(pageId)) {
+      setOpeningTasks((cur) => {
+        if (!cur.has(taskId)) {
           return cur;
         }
         const next = new Set(cur);
-        next.delete(pageId);
+        next.delete(taskId);
         return next;
       });
-      setSnapshotsByPageId((cur) => {
-        if (!(pageId in cur)) {
+      setSnapshotsByTaskId((cur) => {
+        if (!(taskId in cur)) {
           return cur;
         }
         const next = { ...cur };
-        delete next[pageId];
+        delete next[taskId];
         return next;
       });
-      setLoadingPages((cur) => {
-        if (!cur.has(pageId)) {
+      setLoadingTasks((cur) => {
+        if (!cur.has(taskId)) {
           return cur;
         }
         const next = new Set(cur);
-        next.delete(pageId);
+        next.delete(taskId);
         return next;
       });
-      notify(`Deleted saved page ${pageId}`);
+      notify(`Deleted saved task ${taskId}`);
       refreshCore();
     } finally {
       setClosingTabIds((cur) => {
-        if (!cur.has(pageId)) {
+        if (!cur.has(taskId)) {
           return cur;
         }
         const next = new Set(cur);
-        next.delete(pageId);
+        next.delete(taskId);
         return next;
       });
     }
-  }, [api, clearFallbackTimer, navigate, notify, pages, refreshCore, resolveReadyWaiters, waitForPageReady]);
-  const reloadPage = import_react36.useCallback(async (pageId) => {
-    setLoadingPages((cur) => new Set(cur).add(pageId));
+  }, [api, clearFallbackTimer, navigate, notify, tasks, refreshCore, resolveReadyWaiters, waitForTaskReady]);
+  const reloadTask = import_react36.useCallback(async (taskId) => {
+    setLoadingTasks((cur) => new Set(cur).add(taskId));
     const res = await api("/__api/reload", {
       method: "POST",
-      body: JSON.stringify({ pageId })
+      body: JSON.stringify({ taskId })
     });
     if (res.error) {
-      setLoadingPages((cur) => {
+      setLoadingTasks((cur) => {
         const next = new Set(cur);
-        next.delete(pageId);
+        next.delete(taskId);
         return next;
       });
       notify(res.error.message);
     } else {
-      notify(`Reloaded ${res.skill ?? pageId}`);
+      notify(`Reloaded ${res.skill ?? taskId}`);
     }
   }, [api, notify]);
   const permitSkill = import_react36.useCallback(async (skill, opts = {}) => {
@@ -58031,17 +58032,17 @@ function Studio({ bootstrap }) {
         } else if (msg.type === "snapshots_changed" && msg.payload) {
           const info = msg.payload;
           refreshCore();
-          if (info.pageId && Object.prototype.hasOwnProperty.call(snapshotsCacheRef.current, info.pageId)) {
-            loadSnapshots(info.pageId);
+          if (info.taskId && Object.prototype.hasOwnProperty.call(snapshotsCacheRef.current, info.taskId)) {
+            loadSnapshots(info.taskId);
           }
-        } else if (msg.type === "page_reloaded" && msg.payload) {
+        } else if (msg.type === "task_reloaded" && msg.payload) {
           const info = msg.payload;
-          setLoadingPages((cur) => {
+          setLoadingTasks((cur) => {
             const next = new Set(cur);
-            next.delete(info.pageId);
+            next.delete(info.taskId);
             return next;
           });
-          notify(`Live reloaded ${info.skill} (${info.pageId})`);
+          notify(`Live reloaded ${info.skill} (${info.taskId})`);
           refreshCore();
         } else if (msg.type !== "audit_event") {
           refreshCore();
@@ -58057,8 +58058,8 @@ function Studio({ bootstrap }) {
   }, [bootstrap.token, loadSnapshots, notify, recoverFromHostRestart, refreshCore]);
   import_react36.useEffect(() => {
     const parsed = routeKind(route);
-    if (parsed.kind === "page") {
-      setWarmPageIds((cur) => cur.includes(parsed.pageId) ? cur : [...cur, parsed.pageId]);
+    if (parsed.kind === "task") {
+      setWarmTaskIds((cur) => cur.includes(parsed.taskId) ? cur : [...cur, parsed.taskId]);
     }
   }, [route]);
   import_react36.useEffect(() => {
@@ -58079,9 +58080,9 @@ function Studio({ bootstrap }) {
   }, [activeProject?.slug, bootstrap.initial, refreshCore]);
   import_react36.useEffect(() => {
     const scopeName = activeProject?.name ?? "babavoss";
-    if (parsedRoute.kind === "page") {
-      const p = pages.find((x) => x.pageId === parsedRoute.pageId);
-      document.title = p ? `${p.skill} · ${scopeName}` : `${parsedRoute.pageId} · babavoss`;
+    if (parsedRoute.kind === "task") {
+      const p = tasks.find((x) => x.taskId === parsedRoute.taskId);
+      document.title = p ? `${p.skill} · ${scopeName}` : `${parsedRoute.taskId} · babavoss`;
     } else if (parsedRoute.kind === "skill-audit") {
       document.title = `${parsedRoute.skillSlug} audit · ${scopeName}`;
     } else if (parsedRoute.kind === "skill-settings") {
@@ -58093,16 +58094,16 @@ function Studio({ bootstrap }) {
     } else {
       document.title = activeProject ? `${activeProject.name} · babavoss` : "babavoss";
     }
-  }, [parsedRoute, pages, activeProject]);
+  }, [parsedRoute, tasks, activeProject]);
   const skillEntries = import_react36.useMemo(() => {
-    const scopedPages = activeProject ? pages.filter((p) => p.projectDir === activeProject.path) : pages.filter((p) => !projects.some((proj) => proj.path === p.projectDir) || skills.some((s) => s.name === p.skill));
+    const scopedTasks = activeProject ? tasks.filter((p) => p.projectDir === activeProject.path) : tasks.filter((p) => !projects.some((proj) => proj.path === p.projectDir) || skills.some((s) => s.name === p.skill));
     const skillMap = new Map(skills.map((s) => [s.name, s]));
     const pwMap = new Map((promptware?.skills ?? []).map((s) => [s.slug, s]));
-    const warmIndex = new Map(warmPageIds.map((id, i) => [id, i]));
+    const warmIndex = new Map(warmTaskIds.map((id, i) => [id, i]));
     const openBySkill = new Map;
     const savedBySkill = new Map;
-    for (const p of scopedPages) {
-      if (p.runtime !== "closed" || openingPages.has(p.pageId) || warmIndex.has(p.pageId)) {
+    for (const p of scopedTasks) {
+      if (p.runtime !== "closed" || openingTasks.has(p.taskId) || warmIndex.has(p.taskId)) {
         const list = openBySkill.get(p.skill) ?? [];
         list.push(p);
         openBySkill.set(p.skill, list);
@@ -58114,9 +58115,9 @@ function Studio({ bootstrap }) {
     }
     for (const list of openBySkill.values()) {
       list.sort((a, b) => {
-        const ia = warmIndex.has(a.pageId) ? warmIndex.get(a.pageId) : 1e4;
-        const ib = warmIndex.has(b.pageId) ? warmIndex.get(b.pageId) : 1e4;
-        return ia !== ib ? ia - ib : a.pageId.localeCompare(b.pageId);
+        const ia = warmIndex.has(a.taskId) ? warmIndex.get(a.taskId) : 1e4;
+        const ib = warmIndex.has(b.taskId) ? warmIndex.get(b.taskId) : 1e4;
+        return ia !== ib ? ia - ib : a.taskId.localeCompare(b.taskId);
       });
     }
     for (const list of savedBySkill.values()) {
@@ -58154,73 +58155,73 @@ function Studio({ bootstrap }) {
     const tierOf = (entry) => entry.hasUi ? 0 : entry.hasBaba ? 1 : 2;
     entries.sort((a, b) => tierOf(a) - tierOf(b) || a.skill.localeCompare(b.skill));
     return entries;
-  }, [activeProject, projects, pages, skills, promptware, warmPageIds, openingPages]);
+  }, [activeProject, projects, tasks, skills, promptware, warmTaskIds, openingTasks]);
   import_react36.useEffect(() => {
     try {
-      sessionStorage.setItem(WARM_PAGES_KEY, JSON.stringify(warmPageIds));
+      sessionStorage.setItem(WARM_TASKS_KEY, JSON.stringify(warmTaskIds));
     } catch {}
-  }, [warmPageIds]);
+  }, [warmTaskIds]);
   import_react36.useEffect(() => {
-    if (!pagesLoaded) {
+    if (!tasksLoaded) {
       return;
     }
-    const openIds = new Set(pages.filter((p) => p.runtime !== "closed").map((p) => p.pageId));
-    setOpeningPages((cur) => {
+    const openIds = new Set(tasks.filter((p) => p.runtime !== "closed").map((p) => p.taskId));
+    setOpeningTasks((cur) => {
       let changed = false;
       const next = new Set(cur);
       for (const id of cur) {
-        if (openIds.has(id) && readyPageIds.has(id)) {
+        if (openIds.has(id) && readyTaskIds.has(id)) {
           next.delete(id);
           changed = true;
         }
       }
       return changed ? next : cur;
     });
-    setWarmPageIds((cur) => {
-      const next = cur.filter((id) => openIds.has(id) || openingPages.has(id) || pendingTabIds.has(id) || closingTabIds.has(id));
+    setWarmTaskIds((cur) => {
+      const next = cur.filter((id) => openIds.has(id) || openingTasks.has(id) || pendingTabIds.has(id) || closingTabIds.has(id));
       return next.length === cur.length ? cur : next;
     });
-  }, [pagesLoaded, pages, openingPages, pendingTabIds, closingTabIds, readyPageIds]);
+  }, [tasksLoaded, tasks, openingTasks, pendingTabIds, closingTabIds, readyTaskIds]);
   import_react36.useEffect(() => {
-    if (!pagesLoaded || parsedRoute.kind !== "page" || openingPages.has(parsedRoute.pageId) || closingTabIds.has(parsedRoute.pageId)) {
+    if (!tasksLoaded || parsedRoute.kind !== "task" || openingTasks.has(parsedRoute.taskId) || closingTabIds.has(parsedRoute.taskId)) {
       return;
     }
-    const matched = pages.find((p) => p.pageId === parsedRoute.pageId);
+    const matched = tasks.find((p) => p.taskId === parsedRoute.taskId);
     if (matched) {
-      if (matched.runtime === "closed" && !rewarmedPagesRef.current.has(matched.pageId)) {
-        rewarmedPagesRef.current.add(matched.pageId);
-        openSkillPage(matched.skill, {
-          pageId: matched.pageId,
+      if (matched.runtime === "closed" && !rewarmedTasksRef.current.has(matched.taskId)) {
+        rewarmedTasksRef.current.add(matched.taskId);
+        openSkillTask(matched.skill, {
+          taskId: matched.taskId,
           ...activeProject ? { projectSlug: activeProject.slug } : {}
         });
       }
       return;
     }
     navigate("/");
-  }, [pagesLoaded, parsedRoute, pages, openingPages, closingTabIds, activeProject, openSkillPage, navigate]);
+  }, [tasksLoaded, parsedRoute, tasks, openingTasks, closingTabIds, activeProject, openSkillTask, navigate]);
   const showSkillsPage = parsedRoute.kind === "home" || parsedRoute.kind === "skills";
-  const activePage = parsedRoute.kind === "page" ? pages.find((p) => p.pageId === parsedRoute.pageId) ?? null : null;
+  const activeTask = parsedRoute.kind === "task" ? tasks.find((p) => p.taskId === parsedRoute.taskId) ?? null : null;
   const homeView = parsedRoute.kind === "skill-audit" || parsedRoute.kind === "root" && parsedRoute.place === "audit" ? "audit" : parsedRoute.kind === "skill-settings" || parsedRoute.kind === "root" ? "settings" : "skills";
   const homeSkillSlug = parsedRoute.kind === "skill-audit" || parsedRoute.kind === "skill-settings" ? parsedRoute.skillSlug : null;
   const homeSkill = homeSkillSlug ? { slug: homeSkillSlug, title: skillEntries.find((e) => e.skill === homeSkillSlug)?.title ?? homeSkillSlug } : null;
   const stripTabs = import_react36.useMemo(() => {
-    const targetDir = activePage?.projectDir ?? activeProject?.path;
-    const warmIndex = new Map(warmPageIds.map((id, i) => [id, i]));
+    const targetDir = activeTask?.projectDir ?? activeProject?.path;
+    const warmIndex = new Map(warmTaskIds.map((id, i) => [id, i]));
     const runtimeBySkill = new Map(skills.map((sk) => [sk.name, sk]));
     const titleBySkill = new Map((promptware?.skills ?? []).map((pw) => [pw.slug, pw.title]));
-    const live = pages.filter((p) => (targetDir ? p.projectDir === targetDir : !projects.some((proj) => proj.path === p.projectDir) || runtimeBySkill.has(p.skill)) && (p.runtime !== "closed" || openingPages.has(p.pageId) || warmIndex.has(p.pageId))).sort((a, b) => {
-      const ia = warmIndex.get(a.pageId) ?? 1e4;
-      const ib = warmIndex.get(b.pageId) ?? 1e4;
-      return ia !== ib ? ia - ib : a.pageId.localeCompare(b.pageId);
+    const live = tasks.filter((p) => (targetDir ? p.projectDir === targetDir : !projects.some((proj) => proj.path === p.projectDir) || runtimeBySkill.has(p.skill)) && (p.runtime !== "closed" || openingTasks.has(p.taskId) || warmIndex.has(p.taskId))).sort((a, b) => {
+      const ia = warmIndex.get(a.taskId) ?? 1e4;
+      const ib = warmIndex.get(b.taskId) ?? 1e4;
+      return ia !== ib ? ia - ib : a.taskId.localeCompare(b.taskId);
     });
-    return live.map((page) => ({ page, title: titleBySkill.get(page.skill) || page.skill }));
-  }, [activePage?.projectDir, activeProject?.path, openingPages, pages, projects, promptware, skills, warmPageIds]);
+    return live.map((task) => ({ task, title: titleBySkill.get(task.skill) || task.skill }));
+  }, [activeTask?.projectDir, activeProject?.path, openingTasks, tasks, projects, promptware, skills, warmTaskIds]);
   const showStudioPanel = showSkillsPage || parsedRoute.kind === "root" || parsedRoute.kind === "skill-audit" || parsedRoute.kind === "skill-settings";
-  const showLoadingLine = parsedRoute.kind === "page" && loadingPages.has(parsedRoute.pageId);
+  const showLoadingLine = parsedRoute.kind === "task" && loadingTasks.has(parsedRoute.taskId);
   const visibleAlerts = pendingPermissions.filter((a) => !dismissedAlerts.has(`${a.skill}:${a.capability}`));
-  const requestSaveSnapshot = import_react36.useCallback((pageId) => {
+  const requestSaveSnapshot = import_react36.useCallback((taskId) => {
     setSaveLabel("");
-    setSaveDialogPageId(pageId);
+    setSaveDialogTaskId(taskId);
   }, []);
   const ctxValue = import_react36.useMemo(() => ({
     bootstrap,
@@ -58232,12 +58233,12 @@ function Studio({ bootstrap }) {
     skills,
     promptware,
     skillEntries,
-    pages,
-    unreadPages,
+    tasks,
+    unreadTasks,
     pendingTabIds,
     closingTabIds,
     openingSkills,
-    snapshotsByPageId,
+    snapshotsByTaskId,
     status,
     pendingPermissions,
     settings,
@@ -58248,16 +58249,16 @@ function Studio({ bootstrap }) {
     updateSettings,
     addProject,
     removeProject,
-    openSkillPage,
+    openSkillTask,
     loadSnapshots,
     requestSaveSnapshot,
     saveSnapshot,
     restoreSnapshot,
     deleteSnapshot,
-    resetPage,
-    closePage,
-    deletePage,
-    reloadPage,
+    resetTask,
+    closeTask,
+    deleteTask,
+    reloadTask,
     permitSkill,
     revokeSkill,
     refreshStatus,
@@ -58276,12 +58277,12 @@ function Studio({ bootstrap }) {
     skills,
     promptware,
     skillEntries,
-    pages,
-    unreadPages,
+    tasks,
+    unreadTasks,
     pendingTabIds,
     closingTabIds,
     openingSkills,
-    snapshotsByPageId,
+    snapshotsByTaskId,
     status,
     pendingPermissions,
     settings,
@@ -58292,16 +58293,16 @@ function Studio({ bootstrap }) {
     updateSettings,
     addProject,
     removeProject,
-    openSkillPage,
+    openSkillTask,
     loadSnapshots,
     requestSaveSnapshot,
     saveSnapshot,
     restoreSnapshot,
     deleteSnapshot,
-    resetPage,
-    closePage,
-    deletePage,
-    reloadPage,
+    resetTask,
+    closeTask,
+    deleteTask,
+    reloadTask,
     permitSkill,
     revokeSkill,
     refreshStatus,
@@ -58385,12 +58386,12 @@ function Studio({ bootstrap }) {
               ]
             }, undefined, true, undefined, this),
             /* @__PURE__ */ jsx_dev_runtime39.jsxDEV(StudioHeader, {
-              shellActive: !activePage && parsedRoute.kind !== "page",
+              shellActive: !activeTask && parsedRoute.kind !== "task",
               tabs: stripTabs,
-              activePageId: activePage?.pageId ?? null,
+              activeTaskId: activeTask?.taskId ?? null,
               onSelectShell: () => navigate("/"),
-              onSelectTab: (pageId) => void prewarmAndFocus(pageId),
-              onNewTab: (skillName) => void openSkillPage(skillName, activeProject ? { projectSlug: activeProject.slug } : undefined),
+              onSelectTab: (taskId) => void prewarmAndFocus(taskId),
+              onNewTab: (skillName) => void openSkillTask(skillName, activeProject ? { projectSlug: activeProject.slug } : undefined),
               onShowInBabavoss: (skillName) => navigate(`/skills/${encodeURIComponent(skillName)}`)
             }, undefined, false, undefined, this),
             /* @__PURE__ */ jsx_dev_runtime39.jsxDEV("div", {
@@ -58414,18 +58415,18 @@ function Studio({ bootstrap }) {
                     }, undefined, false, undefined, this) : /* @__PURE__ */ jsx_dev_runtime39.jsxDEV(SkillsMicroscope, {}, undefined, false, undefined, this)
                   }, undefined, false, undefined, this)
                 }, undefined, false, undefined, this),
-                parsedRoute.kind === "page" && !readyPageIds.has(parsedRoute.pageId) && /* @__PURE__ */ jsx_dev_runtime39.jsxDEV("div", {
+                parsedRoute.kind === "task" && !readyTaskIds.has(parsedRoute.taskId) && /* @__PURE__ */ jsx_dev_runtime39.jsxDEV("div", {
                   "aria-busy": "true",
                   className: "absolute inset-0 z-[15] flex items-center justify-center bg-background",
                   children: /* @__PURE__ */ jsx_dev_runtime39.jsxDEV("div", {
                     className: "baba-shimmer h-1.5 w-32 rounded-full bg-foreground/[0.06]"
                   }, undefined, false, undefined, this)
                 }, undefined, false, undefined, this),
-                warmPageIds.map((pid) => {
-                  const page = pages.find((p) => p.pageId === pid);
-                  const isRouteTarget = parsedRoute.kind === "page" && parsedRoute.pageId === pid;
-                  const visible = isRouteTarget && readyPageIds.has(pid);
-                  if (!page) {
+                warmTaskIds.map((pid) => {
+                  const task = tasks.find((p) => p.taskId === pid);
+                  const isRouteTarget = parsedRoute.kind === "task" && parsedRoute.taskId === pid;
+                  const visible = isRouteTarget && readyTaskIds.has(pid);
+                  if (!task) {
                     return null;
                   }
                   return /* @__PURE__ */ jsx_dev_runtime39.jsxDEV("section", {
@@ -58434,16 +58435,16 @@ function Studio({ bootstrap }) {
                     inert: !visible || undefined,
                     className: cn("absolute inset-0 flex min-h-0 flex-col bg-background", visible ? "z-20 opacity-100" : "pointer-events-none z-0 opacity-0"),
                     children: /* @__PURE__ */ jsx_dev_runtime39.jsxDEV("iframe", {
-                      title: `${page.skill} (${page.pageId})`,
-                      "data-page-frame": pid,
-                      src: page.url,
+                      title: `${task.skill} (${task.taskId})`,
+                      "data-task-frame": pid,
+                      src: task.url,
                       style: { colorScheme: resolvedDark ? "dark" : "light" },
                       onLoad: () => {
-                        if (readyPageIdsRef.current.has(pid)) {
+                        if (readyTaskIdsRef.current.has(pid)) {
                           return;
                         }
                         clearFallbackTimer(pid);
-                        loadFallbackTimersRef.current.set(pid, setTimeout(() => markPageReady(pid), 180));
+                        loadFallbackTimersRef.current.set(pid, setTimeout(() => markTaskReady(pid), 180));
                       },
                       className: "block h-full w-full flex-1 border-0 bg-background"
                     }, undefined, false, undefined, this)
@@ -58454,8 +58455,8 @@ function Studio({ bootstrap }) {
           ]
         }, undefined, true, undefined, this),
         /* @__PURE__ */ jsx_dev_runtime39.jsxDEV(Dialog2, {
-          open: saveDialogPageId !== null,
-          onOpenChange: (open) => !open && setSaveDialogPageId(null),
+          open: saveDialogTaskId !== null,
+          onOpenChange: (open) => !open && setSaveDialogTaskId(null),
           children: /* @__PURE__ */ jsx_dev_runtime39.jsxDEV(DialogContent2, {
             className: "max-w-sm p-4",
             children: [
@@ -58464,19 +58465,19 @@ function Studio({ bootstrap }) {
                   className: "text-body font-semibold",
                   children: [
                     "Save snapshot · ",
-                    saveDialogPageId
+                    saveDialogTaskId
                   ]
                 }, undefined, true, undefined, this)
               }, undefined, false, undefined, this),
               /* @__PURE__ */ jsx_dev_runtime39.jsxDEV("form", {
                 onSubmit: (e) => {
                   e.preventDefault();
-                  if (!saveDialogPageId) {
+                  if (!saveDialogTaskId) {
                     return;
                   }
                   const trimmed = saveLabel.trim();
-                  saveSnapshot(saveDialogPageId, trimmed || undefined);
-                  setSaveDialogPageId(null);
+                  saveSnapshot(saveDialogTaskId, trimmed || undefined);
+                  setSaveDialogTaskId(null);
                   setSaveLabel("");
                 },
                 className: "flex flex-col gap-3",
@@ -58493,7 +58494,7 @@ function Studio({ bootstrap }) {
                         type: "button",
                         size: "sm",
                         variant: "ghost",
-                        onClick: () => setSaveDialogPageId(null),
+                        onClick: () => setSaveDialogTaskId(null),
                         children: "Cancel"
                       }, undefined, false, undefined, this),
                       /* @__PURE__ */ jsx_dev_runtime39.jsxDEV(Button, {

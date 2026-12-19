@@ -1,4 +1,4 @@
-// Thin Baba Studio CLI (`baba`): daemon lifecycle, pageId sessions, view/act/--gen/-e batch, reload, permit, and diagnose.
+// Thin Baba Studio CLI (`baba`): daemon lifecycle, taskId sessions, view/act/--gen/-e batch, reload, permit, and diagnose.
 package cli
 
 import (
@@ -292,30 +292,30 @@ func printHelp(w io.Writer) {
 	fmt.Fprintln(w, `baba — Baba Studio Multi-Tab Skill Runtime CLI
 
 Usage:
-  baba open [skill] [--id <pageId>] [--headless]     Open Baba Studio, or create/resume a skill tab
+  baba open [skill] [--id <taskId>] [--headless]     Open Baba Studio, or create/resume a skill tab
   baba service [status|install|remove]               Inspect, install, or remove the OS auto-boot host daemon
   baba daemon start|stop|status|restart [--port N]   Manage the running host server/daemon (add --foreground)
   baba skills                                        List discovered skills
-  baba pages [--all]                                 List live tabs (add --all for saved closed tabs)
-  baba close <pageId>                                Checkpoint and close a tab
-  baba reload <pageId>                               Checkpoint and live-reload a tab
-  baba snapshot <pageId> [label...]                  Save a manual snapshot of a tab
-  baba snapshots <pageId>                            List saved snapshots for a tab
-  baba restore <pageId> <snapshotId>                 Restore a snapshot (auto-snapshots current state first)
-  baba reset <pageId>                                Reset a tab to clean state (auto-snapshots first)
-  baba <pageId> [route] [--full]                     Read tab view (net diff by default)
-  baba <pageId> [route] <handle> [k=v] --gen N       Execute a mutating action with CAS
-  baba <pageId> act <handle> [k=v] --gen N           Explicit action form
+  baba tasks [--all]                                 List live tabs (add --all for saved closed tabs)
+  baba close <taskId>                                Checkpoint and close a tab
+  baba reload <taskId>                               Checkpoint and live-reload a tab
+  baba snapshot <taskId> [label...]                  Save a manual snapshot of a tab
+  baba snapshots <taskId>                            List saved snapshots for a tab
+  baba restore <taskId> <snapshotId>                 Restore a snapshot (auto-snapshots current state first)
+  baba reset <taskId>                                Reset a tab to clean state (auto-snapshots first)
+  baba <taskId> [route] [--full]                     Read tab view (net diff by default)
+  baba <taskId> [route] <handle> [k=v] --gen N       Execute a mutating action with CAS
+  baba <taskId> act <handle> [k=v] --gen N           Explicit action form
   baba -e "<expr>" -e "<expr>" [--gen N]             Atomic multi-step batch
   baba permit <skill> | revoke <skill>               Approve or revoke hash-pinned capabilities
-  baba diagnose [pageId]                             Run audit self-diagnostics
-  baba <pageId|skill> journal "<what went wrong>"    Tell the skill's author why you struggled
-  baba [pageId|skill] journal                        Read the workspace journal
+  baba diagnose [taskId]                             Run audit self-diagnostics
+  baba <taskId|skill> journal "<what went wrong>"    Tell the skill's author why you struggled
+  baba [taskId|skill] journal                        Read the workspace journal
 
 Flags:
-  --headless         Boot page in headless VM (Lightpanda / QuickJS)
-  --id <pageId>      Explicit pageId when opening or resuming a saved checkpoint
-  --all              Include closed auto-checkpointed pages in `+"`baba pages`"+`
+  --headless         Boot task in headless VM (Lightpanda / QuickJS)
+  --id <taskId>      Explicit taskId when opening or resuming a saved checkpoint
+  --all              Include closed auto-checkpointed tasks in `+"`baba tasks`"+`
   --gen <N>          Optimistic concurrency generation for mutations
   --full             Force full ViewSnapshot instead of net diff
   --json             Emit raw JSON response
@@ -329,7 +329,7 @@ Flags:
 type rawApiActResponse struct {
 	OK          bool                   `json:"ok"`
 	Status      int                    `json:"status"`
-	PageID      string                 `json:"pageId"`
+	TaskID      string                 `json:"taskId"`
 	Skill       string                 `json:"skill"`
 	Gen         int                    `json:"gen,omitempty"`
 	Quiet       bool                   `json:"quiet,omitempty"`
@@ -340,7 +340,7 @@ type rawApiActResponse struct {
 	CurrentGen  int                    `json:"currentGen,omitempty"`
 	Diff        *contracts.ViewDiff    `json:"diff,omitempty"`
 	ViewRaw     json.RawMessage        `json:"view,omitempty"`
-	Notices     []contracts.PageNotice `json:"notices"`
+	Notices     []contracts.TaskNotice `json:"notices"`
 	Invite      bool                   `json:"journalInvite,omitempty"`
 }
 
@@ -348,7 +348,7 @@ func (r rawApiActResponse) toContract() (contracts.ApiActResponse, error) {
 	out := contracts.ApiActResponse{
 		OK:          r.OK,
 		Status:      r.Status,
-		PageID:      r.PageID,
+		TaskID:      r.TaskID,
 		Skill:       r.Skill,
 		Gen:         r.Gen,
 		Quiet:       r.Quiet,
@@ -404,7 +404,7 @@ type rawApiBatchStepResult struct {
 
 type rawApiBatchResponse struct {
 	OK      bool                    `json:"ok"`
-	Notices []contracts.PageNotice  `json:"notices"`
+	Notices []contracts.TaskNotice  `json:"notices"`
 	Results []rawApiBatchStepResult `json:"results"`
 }
 
@@ -446,7 +446,7 @@ func formatActOutcome(res contracts.ApiActResponse) (int, string) {
 	if noticeLine != "" {
 		prefix = noticeLine + "\n"
 	}
-	label := fmt.Sprintf("%s (%s)", res.Skill, res.PageID)
+	label := fmt.Sprintf("%s (%s)", res.Skill, res.TaskID)
 
 	if res.OK {
 		quietPart := ""
@@ -569,8 +569,8 @@ func run(ctx context.Context, argv []string, deps Deps) (int, error) {
 	switch cmd.Kind {
 	case CommandSkills:
 		return runSkillsCommand(ctx, cmd, info, projectDir, client, deps)
-	case CommandPages:
-		return runPagesCommand(ctx, cmd, info, client, deps)
+	case CommandTasks:
+		return runTasksCommand(ctx, cmd, info, client, deps)
 	case CommandOpen:
 		if cmd.Skill == "" {
 			return runOpenStudioCommand(ctx, cmd, info, projectDir, client, deps)
@@ -931,27 +931,27 @@ func runSkillsCommand(
 	return 0, nil
 }
 
-func runPagesCommand(
+func runTasksCommand(
 	ctx context.Context,
 	cmd ParsedCliCommand,
 	info *contracts.DaemonInfo,
 	client *http.Client,
 	deps Deps,
 ) (int, error) {
-	path := "/__api/pages"
+	path := "/__api/tasks"
 	if cmd.Flags.All {
-		path = "/__api/pages?all=1"
+		path = "/__api/tasks?all=1"
 	}
 	status, raw, err := apiRequest(ctx, client, info, http.MethodGet, path, nil)
 	if err != nil {
 		return 1, err
 	}
 	if status != http.StatusOK {
-		fmt.Fprintln(deps.Stderr, extractAPIError(raw, "Failed to list pages"))
+		fmt.Fprintln(deps.Stderr, extractAPIError(raw, "Failed to list tasks"))
 		return 1, nil
 	}
 
-	var data contracts.ApiPagesResponse
+	var data contracts.ApiTasksResponse
 	if err := json.Unmarshal(raw, &data); err != nil {
 		return 1, err
 	}
@@ -964,15 +964,15 @@ func runPagesCommand(
 		fmt.Fprintln(deps.Stdout, notices)
 	}
 	fmt.Fprintf(deps.Stdout, "studio: http://localhost:%d/\n", info.Port)
-	if len(data.Pages) == 0 {
-		fmt.Fprintln(deps.Stdout, "  (no open pages — open one in Baba Studio or run `baba open <skill>`)")
+	if len(data.Tasks) == 0 {
+		fmt.Fprintln(deps.Stdout, "  (no open tasks — open one in Baba Studio or run `baba open <skill>`)")
 		return 0, nil
 	}
-	for _, p := range data.Pages {
+	for _, p := range data.Tasks {
 		fmt.Fprintf(
 			deps.Stdout,
 			"  %s  %s  [%s]  gen=%d  %s  %s\n",
-			p.PageID,
+			p.TaskID,
 			p.Skill,
 			p.Runtime,
 			p.Gen,
@@ -1087,9 +1087,9 @@ func runOpenSkillCommand(
 	client *http.Client,
 	deps Deps,
 ) (int, error) {
-	req := contracts.ApiOpenPageRequest{
+	req := contracts.ApiOpenTaskRequest{
 		Skill:      cmd.Skill,
-		PageID:     cmd.Flags.ID,
+		TaskID:     cmd.Flags.ID,
 		Headless:   cmd.Flags.Headless,
 		ProjectDir: projectDir,
 	}
@@ -1102,7 +1102,7 @@ func runOpenSkillCommand(
 		return 1, nil
 	}
 
-	var data contracts.ApiOpenPageResponse
+	var data contracts.ApiOpenTaskResponse
 	if err := json.Unmarshal(raw, &data); err != nil {
 		return 1, err
 	}
@@ -1114,7 +1114,7 @@ func runOpenSkillCommand(
 	fmt.Fprintf(
 		deps.Stdout,
 		"%s  %s  [%s]  gen=%d  %s\n",
-		data.PageID,
+		data.TaskID,
 		data.Skill,
 		data.Runtime,
 		data.Gen,
@@ -1137,17 +1137,17 @@ func runCloseCommand(
 		info,
 		http.MethodPost,
 		"/__api/close",
-		contracts.ApiClosePageRequest{PageID: cmd.PageID, ProjectDir: projectDir},
+		contracts.ApiCloseTaskRequest{TaskID: cmd.TaskID, ProjectDir: projectDir},
 	)
 	if err != nil {
 		return 1, err
 	}
 	if status != http.StatusOK {
-		fmt.Fprintln(deps.Stderr, extractAPIError(raw, fmt.Sprintf("Failed to close %s", cmd.PageID)))
+		fmt.Fprintln(deps.Stderr, extractAPIError(raw, fmt.Sprintf("Failed to close %s", cmd.TaskID)))
 		return 1, nil
 	}
 
-	var data contracts.ApiClosePageResponse
+	var data contracts.ApiCloseTaskResponse
 	if err := json.Unmarshal(raw, &data); err != nil {
 		return 1, err
 	}
@@ -1156,7 +1156,7 @@ func runCloseCommand(
 		return 0, writeIndentedRawJSON(deps.Stdout, raw)
 	}
 
-	fmt.Fprintf(deps.Stdout, "closed %s (gen %d, saved=%t)\n", data.PageID, data.Gen, data.Saved)
+	fmt.Fprintf(deps.Stdout, "closed %s (gen %d, saved=%t)\n", data.TaskID, data.Gen, data.Saved)
 	return 0, nil
 }
 
@@ -1174,17 +1174,17 @@ func runReloadCommand(
 		info,
 		http.MethodPost,
 		"/__api/reload",
-		contracts.ApiReloadPageRequest{PageID: cmd.PageID, ProjectDir: projectDir},
+		contracts.ApiReloadTaskRequest{TaskID: cmd.TaskID, ProjectDir: projectDir},
 	)
 	if err != nil {
 		return 1, err
 	}
 	if status != http.StatusOK {
-		fmt.Fprintln(deps.Stderr, extractAPIError(raw, fmt.Sprintf("Failed to reload %s", cmd.PageID)))
+		fmt.Fprintln(deps.Stderr, extractAPIError(raw, fmt.Sprintf("Failed to reload %s", cmd.TaskID)))
 		return 1, nil
 	}
 
-	var data contracts.ApiReloadPageResponse
+	var data contracts.ApiReloadTaskResponse
 	if err := json.Unmarshal(raw, &data); err != nil {
 		return 1, err
 	}
@@ -1193,7 +1193,7 @@ func runReloadCommand(
 		return 0, writeIndentedRawJSON(deps.Stdout, raw)
 	}
 
-	fmt.Fprintf(deps.Stdout, "reloaded %s (%s, gen %d, sha=%s)\n", data.PageID, data.Skill, data.Gen, data.BundleSha256)
+	fmt.Fprintf(deps.Stdout, "reloaded %s (%s, gen %d, sha=%s)\n", data.TaskID, data.Skill, data.Gen, data.BundleSha256)
 	return 0, nil
 }
 
@@ -1205,7 +1205,7 @@ func runSnapshotCommand(
 	client *http.Client,
 	deps Deps,
 ) (int, error) {
-	path := fmt.Sprintf("/__api/pages/%s/snapshots", url.PathEscape(cmd.PageID))
+	path := fmt.Sprintf("/__api/tasks/%s/snapshots", url.PathEscape(cmd.TaskID))
 	status, raw, err := apiRequest(
 		ctx,
 		client,
@@ -1218,7 +1218,7 @@ func runSnapshotCommand(
 		return 1, err
 	}
 	if status != http.StatusOK {
-		fmt.Fprintln(deps.Stderr, extractAPIError(raw, fmt.Sprintf("Failed to snapshot %s", cmd.PageID)))
+		fmt.Fprintln(deps.Stderr, extractAPIError(raw, fmt.Sprintf("Failed to snapshot %s", cmd.TaskID)))
 		return 1, nil
 	}
 
@@ -1255,13 +1255,13 @@ func runSnapshotsCommand(
 	if projectDir != "" {
 		q.Set("projectDir", projectDir)
 	}
-	path := fmt.Sprintf("/__api/pages/%s/snapshots?%s", url.PathEscape(cmd.PageID), q.Encode())
+	path := fmt.Sprintf("/__api/tasks/%s/snapshots?%s", url.PathEscape(cmd.TaskID), q.Encode())
 	status, raw, err := apiRequest(ctx, client, info, http.MethodGet, path, nil)
 	if err != nil {
 		return 1, err
 	}
 	if status != http.StatusOK {
-		fmt.Fprintln(deps.Stderr, extractAPIError(raw, fmt.Sprintf("Failed to list snapshots for %s", cmd.PageID)))
+		fmt.Fprintln(deps.Stderr, extractAPIError(raw, fmt.Sprintf("Failed to list snapshots for %s", cmd.TaskID)))
 		return 1, nil
 	}
 
@@ -1275,7 +1275,7 @@ func runSnapshotsCommand(
 	}
 
 	if len(data.Snapshots) == 0 {
-		fmt.Fprintf(deps.Stdout, "no snapshots for %s (%s)\n", data.Skill, data.PageID)
+		fmt.Fprintf(deps.Stdout, "no snapshots for %s (%s)\n", data.Skill, data.TaskID)
 		return 0, nil
 	}
 	for _, s := range data.Snapshots {
@@ -1304,7 +1304,7 @@ func runRestoreCommand(
 	client *http.Client,
 	deps Deps,
 ) (int, error) {
-	path := fmt.Sprintf("/__api/pages/%s/snapshots/%s/restore", url.PathEscape(cmd.PageID), url.PathEscape(cmd.SnapshotID))
+	path := fmt.Sprintf("/__api/tasks/%s/snapshots/%s/restore", url.PathEscape(cmd.TaskID), url.PathEscape(cmd.SnapshotID))
 	status, raw, err := apiRequest(
 		ctx,
 		client,
@@ -1330,7 +1330,7 @@ func runRestoreCommand(
 		return 0, writeIndentedRawJSON(deps.Stdout, raw)
 	}
 
-	fmt.Fprintf(deps.Stdout, "restored %s -> %s (%s, gen %d)\n", data.Restored.ID, data.PageID, data.Skill, data.Gen)
+	fmt.Fprintf(deps.Stdout, "restored %s -> %s (%s, gen %d)\n", data.Restored.ID, data.TaskID, data.Skill, data.Gen)
 	return 0, nil
 }
 
@@ -1342,24 +1342,24 @@ func runResetCommand(
 	client *http.Client,
 	deps Deps,
 ) (int, error) {
-	path := fmt.Sprintf("/__api/pages/%s/reset", url.PathEscape(cmd.PageID))
+	path := fmt.Sprintf("/__api/tasks/%s/reset", url.PathEscape(cmd.TaskID))
 	status, raw, err := apiRequest(
 		ctx,
 		client,
 		info,
 		http.MethodPost,
 		path,
-		contracts.ApiResetPageRequest{ProjectDir: projectDir},
+		contracts.ApiResetTaskRequest{ProjectDir: projectDir},
 	)
 	if err != nil {
 		return 1, err
 	}
 	if status != http.StatusOK {
-		fmt.Fprintln(deps.Stderr, extractAPIError(raw, fmt.Sprintf("Failed to reset %s", cmd.PageID)))
+		fmt.Fprintln(deps.Stderr, extractAPIError(raw, fmt.Sprintf("Failed to reset %s", cmd.TaskID)))
 		return 1, nil
 	}
 
-	var data contracts.ApiResetPageResponse
+	var data contracts.ApiResetTaskResponse
 	if err := json.Unmarshal(raw, &data); err != nil {
 		return 1, err
 	}
@@ -1369,9 +1369,9 @@ func runResetCommand(
 	}
 
 	if data.AutoSnapshot != nil {
-		fmt.Fprintf(deps.Stdout, "reset %s (%s, gen %d, auto-snapshot=%s)\n", data.PageID, data.Skill, data.Gen, data.AutoSnapshot.ID)
+		fmt.Fprintf(deps.Stdout, "reset %s (%s, gen %d, auto-snapshot=%s)\n", data.TaskID, data.Skill, data.Gen, data.AutoSnapshot.ID)
 	} else {
-		fmt.Fprintf(deps.Stdout, "reset %s (%s, gen %d)\n", data.PageID, data.Skill, data.Gen)
+		fmt.Fprintf(deps.Stdout, "reset %s (%s, gen %d)\n", data.TaskID, data.Skill, data.Gen)
 	}
 	return 0, nil
 }
@@ -1463,9 +1463,9 @@ func runDiagnoseCommand(
 	deps Deps,
 ) (int, error) {
 	path := "/__api/diagnose"
-	if cmd.PageID != "" {
+	if cmd.TaskID != "" {
 		q := url.Values{}
-		q.Set("pageId", cmd.PageID)
+		q.Set("taskId", cmd.TaskID)
 		path += "?" + q.Encode()
 	}
 
@@ -1487,9 +1487,9 @@ func runDiagnoseCommand(
 		return 0, writeIndentedRawJSON(deps.Stdout, raw)
 	}
 
-	scope := data.PageID
+	scope := data.TaskID
 	if scope == "" {
-		scope = "all pages"
+		scope = "all tasks"
 	}
 	fmt.Fprintf(deps.Stdout, "scope: %s\n", scope)
 	fmt.Fprintln(deps.Stdout, core.FormatDiagnosticReport(data.Report))
@@ -1503,7 +1503,7 @@ func journalInviteLine(res contracts.ApiActResponse) string {
 	}
 	return fmt.Sprintf(
 		"\nThis keeps happening. If the skill misled you, tell its author in one line: baba %s journal \"<what you expected, what happened>\"",
-		res.PageID,
+		res.TaskID,
 	)
 }
 
@@ -1518,8 +1518,8 @@ func runJournalCommand(
 	if cmd.Text == "" {
 		q := url.Values{}
 		q.Set("projectDir", projectDir)
-		if cmd.PageID != "" {
-			q.Set("target", cmd.PageID)
+		if cmd.TaskID != "" {
+			q.Set("target", cmd.TaskID)
 		}
 		status, raw, err := apiRequest(ctx, client, info, http.MethodGet, "/__api/journal?"+q.Encode(), nil)
 		if err != nil {
@@ -1542,7 +1542,7 @@ func runJournalCommand(
 	}
 
 	status, raw, err := apiRequest(ctx, client, info, http.MethodPost, "/__api/journal", contracts.ApiJournalWriteRequest{
-		Target:     cmd.PageID,
+		Target:     cmd.TaskID,
 		Text:       cmd.Text,
 		ProjectDir: projectDir,
 	})
@@ -1583,7 +1583,7 @@ func runViewCommand(
 		http.MethodPost,
 		"/__api/view",
 		contracts.ApiViewRequest{
-			PageID:     cmd.PageID,
+			TaskID:     cmd.TaskID,
 			Route:      cmd.Route,
 			Full:       cmd.Flags.Full,
 			ProjectDir: projectDir,
@@ -1593,7 +1593,7 @@ func runViewCommand(
 		return 1, err
 	}
 	if status != http.StatusOK {
-		fmt.Fprintln(deps.Stderr, extractAPIError(raw, fmt.Sprintf("Failed to read %s", cmd.PageID)))
+		fmt.Fprintln(deps.Stderr, extractAPIError(raw, fmt.Sprintf("Failed to read %s", cmd.TaskID)))
 		return 1, nil
 	}
 
@@ -1606,7 +1606,7 @@ func runViewCommand(
 		return 0, writeIndentedRawJSON(deps.Stdout, raw)
 	}
 
-	label := fmt.Sprintf("%s (%s)", data.Skill, data.PageID)
+	label := fmt.Sprintf("%s (%s)", data.Skill, data.TaskID)
 	fmt.Fprintln(deps.Stdout, core.FormatViewRead(label, data.Result, data.Notices))
 	return 0, nil
 }
@@ -1620,7 +1620,7 @@ func runActCommand(
 	deps Deps,
 ) (int, error) {
 	if cmd.Flags.Gen == nil {
-		fmt.Fprintf(deps.Stderr, "Missing --gen <N> for mutating action %q\n", cmd.PageID+" "+cmd.Handle)
+		fmt.Fprintf(deps.Stderr, "Missing --gen <N> for mutating action %q\n", cmd.TaskID+" "+cmd.Handle)
 		return 1, nil
 	}
 
@@ -1631,7 +1631,7 @@ func runActCommand(
 		http.MethodPost,
 		"/__api/act",
 		contracts.ApiActRequest{
-			PageID:     cmd.PageID,
+			TaskID:     cmd.TaskID,
 			Handle:     cmd.Handle,
 			Payload:    cmd.Payload,
 			Gen:        *cmd.Flags.Gen,
@@ -1643,7 +1643,7 @@ func runActCommand(
 		return 1, err
 	}
 	if status != http.StatusOK && status != http.StatusConflict && status != http.StatusUnprocessableEntity && hasAPIError(raw) {
-		fmt.Fprintln(deps.Stderr, extractAPIError(raw, fmt.Sprintf("Failed to act on %s", cmd.PageID)))
+		fmt.Fprintln(deps.Stderr, extractAPIError(raw, fmt.Sprintf("Failed to act on %s", cmd.TaskID)))
 		return 1, nil
 	}
 
@@ -1716,7 +1716,7 @@ func runBatchCommand(
 	}
 	for _, r := range data.Results {
 		if r.Step.Kind == "view" && r.View != nil {
-			fmt.Fprintf(deps.Stdout, "[step %d] %s\n", r.Index+1, core.FormatViewRead(r.Step.PageID, *r.View, nil))
+			fmt.Fprintf(deps.Stdout, "[step %d] %s\n", r.Index+1, core.FormatViewRead(r.Step.TaskID, *r.View, nil))
 		} else if r.Act != nil {
 			_, text := formatActOutcome(*r.Act)
 			fmt.Fprintf(deps.Stdout, "[step %d] %s\n", r.Index+1, text)

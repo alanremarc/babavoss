@@ -1,4 +1,4 @@
-// Pure per-page route net-diff engine, --gen concurrency guard, and compact CLI text formatter.
+// Pure per-task route net-diff engine, --gen concurrency guard, and compact CLI text formatter.
 package core
 
 import (
@@ -14,7 +14,7 @@ import (
 	"github.com/alanremarc/babavoss/backend/internal/contracts"
 )
 
-// GenCheckResult is the outcome of comparing an expected generation against current page generation.
+// GenCheckResult is the outcome of comparing an expected generation against current task generation.
 type GenCheckResult struct {
 	OK          bool `json:"ok"`
 	ExpectedGen int  `json:"expectedGen,omitempty"`
@@ -273,7 +273,7 @@ func CheckGen(expectedGen, currentGen int) GenCheckResult {
 	}
 }
 
-// RouteCursorStore tracks the last observed view snapshot per (pageId, route) pair.
+// RouteCursorStore tracks the last observed view snapshot per (taskId, route) pair.
 type RouteCursorStore struct {
 	mu      sync.Mutex
 	cursors map[string]contracts.RouteCursor
@@ -286,25 +286,25 @@ func NewRouteCursorStore() *RouteCursorStore {
 	}
 }
 
-func cursorKey(pageID, route string) string {
-	return pageID + "\x00" + route
+func cursorKey(taskID, route string) string {
+	return taskID + "\x00" + route
 }
 
-// Get retrieves the stored cursor for a (pageId, route) pair.
-func (s *RouteCursorStore) Get(pageID, route string) (contracts.RouteCursor, bool) {
+// Get retrieves the stored cursor for a (taskId, route) pair.
+func (s *RouteCursorStore) Get(taskID, route string) (contracts.RouteCursor, bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	c, ok := s.cursors[cursorKey(pageID, route)]
+	c, ok := s.cursors[cursorKey(taskID, route)]
 	return c, ok
 }
 
 // Read updates the cursor and returns full (first read or full=true), unchanged, or diff.
-func (s *RouteCursorStore) Read(pageID string, view contracts.ViewSnapshot, gen int, full bool) contracts.ViewReadResult {
+func (s *RouteCursorStore) Read(taskID string, view contracts.ViewSnapshot, gen int, full bool) contracts.ViewReadResult {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	k := cursorKey(pageID, view.Route)
+	k := cursorKey(taskID, view.Route)
 	prev, hadPrev := s.cursors[k]
 
 	s.cursors[k] = contracts.RouteCursor{
@@ -341,11 +341,11 @@ func (s *RouteCursorStore) Read(pageID string, view contracts.ViewSnapshot, gen 
 }
 
 // DiffAgainstCursor computes a diff against the stored cursor without mutating it.
-func (s *RouteCursorStore) DiffAgainstCursor(pageID string, view contracts.ViewSnapshot) (*contracts.ViewDiff, bool) {
+func (s *RouteCursorStore) DiffAgainstCursor(taskID string, view contracts.ViewSnapshot) (*contracts.ViewDiff, bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	prev, ok := s.cursors[cursorKey(pageID, view.Route)]
+	prev, ok := s.cursors[cursorKey(taskID, view.Route)]
 	if !ok {
 		return nil, false
 	}
@@ -354,12 +354,12 @@ func (s *RouteCursorStore) DiffAgainstCursor(pageID string, view contracts.ViewS
 	return &diff, true
 }
 
-// ClearPage removes all stored route cursors for pageID.
-func (s *RouteCursorStore) ClearPage(pageID string) {
+// ClearTask removes all stored route cursors for taskID.
+func (s *RouteCursorStore) ClearTask(taskID string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	prefix := pageID + "\x00"
+	prefix := taskID + "\x00"
 	for k := range s.cursors {
 		if strings.HasPrefix(k, prefix) {
 			delete(s.cursors, k)
@@ -405,8 +405,8 @@ func formatHandleLine(handle contracts.HandleDescriptor) string {
 	return fmt.Sprintf("  - %s — %s", sig, handle.Description)
 }
 
-// FormatNotices formats human-first page notices into newline-separated CLI lines.
-func FormatNotices(notices []contracts.PageNotice) string {
+// FormatNotices formats human-first task notices into newline-separated CLI lines.
+func FormatNotices(notices []contracts.TaskNotice) string {
 	if len(notices) == 0 {
 		return ""
 	}
@@ -414,14 +414,14 @@ func FormatNotices(notices []contracts.PageNotice) string {
 	for _, n := range notices {
 		var label string
 		switch n.Kind {
-		case contracts.PageNoticeOpenedByPerson:
+		case contracts.TaskNoticeOpenedByPerson:
 			label = "opened by person"
-		case contracts.PageNoticeClosedByPerson:
+		case contracts.TaskNoticeClosedByPerson:
 			label = "closed by person"
 		default:
 			label = "reloaded"
 		}
-		lines = append(lines, fmt.Sprintf("notice: %s: %s (%s)", label, n.Skill, n.PageID))
+		lines = append(lines, fmt.Sprintf("notice: %s: %s (%s)", label, n.Skill, n.TaskID))
 	}
 	return strings.Join(lines, "\n")
 }
@@ -516,8 +516,8 @@ func FormatViewDiff(label string, fromGen, gen int, diff contracts.ViewDiff) str
 	return strings.Join(lines, "\n")
 }
 
-// FormatViewRead renders a ViewReadResult with optional leading PageNotices.
-func FormatViewRead(label string, read contracts.ViewReadResult, notices []contracts.PageNotice) string {
+// FormatViewRead renders a ViewReadResult with optional leading TaskNotices.
+func FormatViewRead(label string, read contracts.ViewReadResult, notices []contracts.TaskNotice) string {
 	prefix := FormatNotices(notices)
 	var body string
 

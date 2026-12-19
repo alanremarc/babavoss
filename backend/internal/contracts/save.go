@@ -1,10 +1,10 @@
-// Per-page auto-checkpoint save envelope, named/auto snapshots, and daemon runtime metadata contracts.
+// Per-task auto-checkpoint save envelope, named/auto snapshots, and daemon runtime metadata contracts.
 package contracts
 
-// SaveEnvelope is the on-disk JSON checkpoint stored at saves/<pageId>.save.json.
+// SaveEnvelope is the on-disk JSON checkpoint stored at saves/<taskId>.save.json.
 type SaveEnvelope struct {
 	SchemaVersion int    `json:"schemaVersion"`
-	PageID        string `json:"pageId"`
+	TaskID        string `json:"taskId"`
 	Skill         string `json:"skill"`
 	Title         string `json:"title,omitempty"`
 	ProjectDir    string `json:"projectDir"`
@@ -13,10 +13,10 @@ type SaveEnvelope struct {
 	State         any    `json:"state"`
 }
 
-// PageSnapshotMeta describes one saved snapshot of a singleton skill page.
-type PageSnapshotMeta struct {
+// TaskSnapshotMeta describes one saved snapshot of a singleton skill task.
+type TaskSnapshotMeta struct {
 	ID         string `json:"id"`
-	PageID     string `json:"pageId"`
+	TaskID     string `json:"taskId"`
 	Skill      string `json:"skill"`
 	ProjectDir string `json:"projectDir"`
 	Label      string `json:"label,omitempty"`
@@ -26,10 +26,10 @@ type PageSnapshotMeta struct {
 	CreatedAt  string `json:"createdAt"`
 }
 
-// PageSnapshotFile is the on-disk JSON payload stored at snapshots/<pageId>/<snapshotId>.snapshot.json.
-type PageSnapshotFile struct {
+// TaskSnapshotFile is the on-disk JSON payload stored at snapshots/<taskId>/<snapshotId>.snapshot.json.
+type TaskSnapshotFile struct {
 	SchemaVersion int              `json:"schemaVersion"`
-	Meta          PageSnapshotMeta `json:"meta"`
+	Meta          TaskSnapshotMeta `json:"meta"`
 	State         any              `json:"state"`
 }
 

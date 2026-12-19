@@ -23,7 +23,7 @@ const ACTION = "size-6 shrink-0 rounded-md text-muted-foreground hover:bg-foregr
 const ON_HOVER = "opacity-0 group-hover/row:opacity-100 focus-visible:opacity-100"
 
 function SkillRow({ entry }: { readonly entry: SkillEntry }) {
-  const { activeProject, navigate, openingSkills, openSkillPage } = useStudio()
+  const { activeProject, navigate, openingSkills, openSkillTask } = useStudio()
   const cameFrom = useContext(CameFromContext)
   const pw = entry.promptware
   const hurts = pw?.status === "warn"
@@ -124,7 +124,7 @@ function SkillRow({ entry }: { readonly entry: SkillEntry }) {
             aria-label={`New ${entry.skill} tab`}
             aria-busy={isOpening || undefined}
             data-action="new-tab"
-            onClick={() => void openSkillPage(entry.skill, projectOpts)}
+            onClick={() => void openSkillTask(entry.skill, projectOpts)}
             className={cn(ACTION, isOpening && "baba-shimmer pointer-events-none bg-foreground/[0.05]")}
           >
             <PlusIcon className="size-3.5" aria-hidden />
@@ -137,9 +137,9 @@ function SkillRow({ entry }: { readonly entry: SkillEntry }) {
         <div data-slot="tab-stash" className="flex flex-wrap items-center gap-1 pt-0.5 pb-2 pl-7">
           {entry.savedTabs.map((tab) => (
             <TabPill
-              key={tab.pageId}
+              key={tab.taskId}
               tab={tab}
-              onSelect={(pageId) => void openSkillPage(entry.skill, { pageId, ...projectOpts })}
+              onSelect={(taskId) => void openSkillTask(entry.skill, { taskId, ...projectOpts })}
             />
           ))}
         </div>

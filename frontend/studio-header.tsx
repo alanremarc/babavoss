@@ -1,21 +1,21 @@
-// Studio header tab strip: the babavoss logo as the fixed home tab, then one tab per live page (pixel avatar + skill name)
+// Studio header tab strip: the babavoss logo as the fixed home tab, then one tab per live task (pixel avatar + skill name)
 
 import { PanelLeftIcon, PlusIcon } from "lucide-react"
 import { cn, DropdownMenuItem } from "babavoss/ui"
-import type { ApiPageSummary } from "../sdk/contracts/index.ts"
+import type { ApiTaskSummary } from "../sdk/contracts/index.ts"
 import { useStudio } from "./context.tsx"
 import { TabPill } from "./tab-pill.tsx"
 import { BabavossLogo } from "./workspace-switcher.tsx"
 
 export interface StripTab {
-  readonly page: ApiPageSummary
+  readonly task: ApiTaskSummary
   readonly title: string
 }
 
 export function StudioHeader({
   shellActive,
   tabs,
-  activePageId,
+  activeTaskId,
   onSelectShell,
   onSelectTab,
   onNewTab,
@@ -23,9 +23,9 @@ export function StudioHeader({
 }: {
   readonly shellActive: boolean
   readonly tabs: readonly StripTab[]
-  readonly activePageId: string | null
+  readonly activeTaskId: string | null
   readonly onSelectShell: () => void
-  readonly onSelectTab: (pageId: string) => void
+  readonly onSelectTab: (taskId: string) => void
   readonly onNewTab: (skill: string) => void
   readonly onShowInBabavoss: (skill: string) => void
 }) {
@@ -64,23 +64,23 @@ export function StudioHeader({
       </button>
 
       <div className="no-scrollbar flex min-w-0 flex-1 items-stretch overflow-x-auto">
-        {tabs.map(({ page, title }) => (
+        {tabs.map(({ task, title }) => (
           <TabPill
-            key={page.pageId}
-            tab={page}
-            active={page.pageId === activePageId}
+            key={task.taskId}
+            tab={task}
+            active={task.taskId === activeTaskId}
             variant="bar"
             label={title}
             onSelect={onSelectTab}
             menuItems={
               <>
-                <DropdownMenuItem onSelect={() => onShowInBabavoss(page.skill)}>
+                <DropdownMenuItem onSelect={() => onShowInBabavoss(task.skill)}>
                   <PanelLeftIcon aria-hidden />
                   Show in babavoss
                 </DropdownMenuItem>
-                <DropdownMenuItem onSelect={() => onNewTab(page.skill)}>
+                <DropdownMenuItem onSelect={() => onNewTab(task.skill)}>
                   <PlusIcon aria-hidden />
-                  New {page.skill} tab
+                  New {task.skill} tab
                 </DropdownMenuItem>
               </>
             }

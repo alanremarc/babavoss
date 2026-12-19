@@ -2,14 +2,14 @@
 
 import { createContext, useContext } from "react"
 import type {
-  ApiPageSummary,
+  ApiTaskSummary,
   ApiProjectSummary,
   ApiServiceActionResponse,
   ApiSkillSummary,
   ApiStatusResponse,
   ConfigLayer,
   LayeredSettingsSnapshot,
-  PageSnapshotMeta,
+  TaskSnapshotMeta,
   PendingPermissionAlert,
   StudioSettings,
   StudioSettingsPatch,
@@ -21,7 +21,7 @@ export interface StudioInitialState {
   readonly projectSlug?: string
   readonly projects?: readonly ApiProjectSummary[]
   readonly skills?: readonly ApiSkillSummary[]
-  readonly pages?: readonly ApiPageSummary[]
+  readonly tasks?: readonly ApiTaskSummary[]
   readonly pendingPermissions?: readonly PendingPermissionAlert[]
   readonly status?: ApiStatusResponse | null
   readonly layeredSettings?: LayeredSettingsSnapshot | null
@@ -50,12 +50,12 @@ export interface StudioContextValue {
   readonly promptware: SkillsView | null
   /** One entry per skill of the workspace in view, with its open and saved tabs. */
   readonly skillEntries: readonly SkillEntry[]
-  readonly pages: readonly ApiPageSummary[]
-  readonly unreadPages: ReadonlySet<string>
+  readonly tasks: readonly ApiTaskSummary[]
+  readonly unreadTasks: ReadonlySet<string>
   readonly pendingTabIds: ReadonlySet<string>
   readonly closingTabIds: ReadonlySet<string>
   readonly openingSkills: ReadonlySet<string>
-  readonly snapshotsByPageId: Readonly<Record<string, readonly PageSnapshotMeta[]>>
+  readonly snapshotsByTaskId: Readonly<Record<string, readonly TaskSnapshotMeta[]>>
   readonly status: ApiStatusResponse | null
   readonly pendingPermissions: readonly PendingPermissionAlert[]
   readonly settings: StudioSettings
@@ -69,16 +69,16 @@ export interface StudioContextValue {
   ) => Promise<void>
   readonly addProject: (path: string, name?: string) => Promise<ApiProjectSummary>
   readonly removeProject: (slug: string) => Promise<void>
-  readonly openSkillPage: (skill: string, opts?: { pageId?: string; headless?: boolean; projectSlug?: string }) => Promise<void>
-  readonly loadSnapshots: (pageId: string) => Promise<readonly PageSnapshotMeta[]>
-  readonly requestSaveSnapshot: (pageId: string) => void
-  readonly saveSnapshot: (pageId: string, label?: string) => Promise<PageSnapshotMeta | null>
-  readonly restoreSnapshot: (pageId: string, snapshotId: string) => Promise<void>
-  readonly deleteSnapshot: (pageId: string, snapshotId: string) => Promise<void>
-  readonly resetPage: (pageId: string) => Promise<void>
-  readonly closePage: (pageId: string) => Promise<void>
-  readonly deletePage: (pageId: string) => Promise<void>
-  readonly reloadPage: (pageId: string) => Promise<void>
+  readonly openSkillTask: (skill: string, opts?: { taskId?: string; headless?: boolean; projectSlug?: string }) => Promise<void>
+  readonly loadSnapshots: (taskId: string) => Promise<readonly TaskSnapshotMeta[]>
+  readonly requestSaveSnapshot: (taskId: string) => void
+  readonly saveSnapshot: (taskId: string, label?: string) => Promise<TaskSnapshotMeta | null>
+  readonly restoreSnapshot: (taskId: string, snapshotId: string) => Promise<void>
+  readonly deleteSnapshot: (taskId: string, snapshotId: string) => Promise<void>
+  readonly resetTask: (taskId: string) => Promise<void>
+  readonly closeTask: (taskId: string) => Promise<void>
+  readonly deleteTask: (taskId: string) => Promise<void>
+  readonly reloadTask: (taskId: string) => Promise<void>
   readonly permitSkill: (skill: string, opts?: { readonly layer?: ConfigLayer; readonly projectSlug?: string }) => Promise<void>
   readonly revokeSkill: (
     skill: string,

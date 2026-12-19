@@ -78,7 +78,7 @@ const plural = (n: number, one: string): string => `${n} ${one}${n === 1 ? "" : 
  * and Settings buttons (shown on hover, and while that view is open) open the workspace-wide views.
  */
 export function WorkspaceList({ view }: { readonly view: "skills" | "audit" | "settings" }) {
-  const { projects, pages, unreadPages, activeProject, settings, pendingPermissions, selectProject, removeProject, navigate } =
+  const { projects, tasks, unreadTasks, activeProject, settings, pendingPermissions, selectProject, removeProject, navigate } =
     useStudio()
   const { topLevelProjects, worktreesByParent } = useWorkspaceTree()
   const [pickerOpen, setPickerOpen] = useState(false)
@@ -98,13 +98,13 @@ export function WorkspaceList({ view }: { readonly view: "skills" | "audit" | "s
         ? proj.repoRoot?.split("/").filter(Boolean).pop() || cleanWorkspaceName(proj.name)
         : proj.name
     const alert = selected && pendingPermissions.length > 0
-    const unread = pages.some((p) => p.projectDir === proj.path && unreadPages.has(p.pageId))
+    const unread = tasks.some((p) => p.projectDir === proj.path && unreadTasks.has(p.taskId))
     const missing = !proj.exists
     const hint = [
       proj.displayPath ?? proj.path,
       missing ? "folder is missing" : "",
-      proj.openPages > 0 ? `${plural(proj.openPages, "open tab")}` : "",
-      proj.savedPages > 0 ? `${proj.savedPages} saved` : "",
+      proj.openTasks > 0 ? `${plural(proj.openTasks, "open tab")}` : "",
+      proj.savedTasks > 0 ? `${proj.savedTasks} saved` : "",
     ]
       .filter(Boolean)
       .join(" · ")
@@ -181,7 +181,7 @@ export function WorkspaceList({ view }: { readonly view: "skills" | "audit" | "s
               {proj.isGit && !nestedWorktree && proj.branch && (
                 <span className="min-w-0 flex-1 truncate font-mono text-badge text-subtle-foreground">{proj.branch}</span>
               )}
-              {(unread || proj.openPages > 0) && (
+              {(unread || proj.openTasks > 0) && (
                 <span
                   className={cn(
                     "ml-auto inline-flex shrink-0 items-center gap-1 font-mono text-badge tabular-nums group-hover/row:hidden group-focus-within/row:hidden",
@@ -189,7 +189,7 @@ export function WorkspaceList({ view }: { readonly view: "skills" | "audit" | "s
                   )}
                 >
                   {unread && <span aria-hidden className="size-1.5 rounded-full bg-primary" />}
-                  {proj.openPages > 0 && proj.openPages}
+                  {proj.openTasks > 0 && proj.openTasks}
                 </span>
               )}
             </button>

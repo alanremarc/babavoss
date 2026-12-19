@@ -29,7 +29,7 @@ func NormalizeJournalText(raw string) (string, error) {
 }
 
 // FindJournalAnchor returns the most recent refusal, conflict, or denial inside the anchor window before now.
-// Events must be in log order (oldest first), as the AuditLog returns them for one page.
+// Events must be in log order (oldest first), as the AuditLog returns them for one task.
 func FindJournalAnchor(events []contracts.AuditEvent, now time.Time) *contracts.JournalAnchor {
 	for i := len(events) - 1; i >= 0; i-- {
 		ev := events[i]
@@ -54,7 +54,7 @@ func FindJournalAnchor(events []contracts.AuditEvent, now time.Time) *contracts.
 	return nil
 }
 
-// FrictionStreaks counts consecutive agent refusals per (page, handle) and conflicts per page.
+// FrictionStreaks counts consecutive agent refusals per (task, handle) and conflicts per task.
 // It answers one question: did this outcome just complete a streak worth asking the agent about?
 type FrictionStreaks struct {
 	mu        sync.Mutex
@@ -69,21 +69,21 @@ func NewFrictionStreaks() *FrictionStreaks {
 
 // ObserveAct records one agent act outcome. It returns true exactly once per streak, on the outcome that
 // reaches the threshold, so an agent that keeps failing is asked once rather than nagged.
-func (f *FrictionStreaks) ObserveAct(pageID, handle string, status, refusalLoop, conflictChurn int) bool {
+func (f *FrictionStreaks) ObserveAct(taskID, handle string, status, refusalLoop, conflictChurn int) bool {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 
-	handleKey := pageID + "\x00" + handle
+	handleKey := taskID + "\x00" + handle
 	switch status {
 	case 422:
 		f.refusals[handleKey]++
 		return refusalLoop > 0 && f.refusals[handleKey] == refusalLoop
 	case 409:
-		f.conflicts[pageID]++
-		return conflictChurn > 0 && f.conflicts[pageID] == conflictChurn
+		f.conflicts[taskID]++
+		return conflictChurn > 0 && f.conflicts[taskID] == conflictChurn
 	default:
 		delete(f.refusals, handleKey)
-		delete(f.conflicts, pageID)
+		delete(f.conflicts, taskID)
 		return false
 	}
 }
@@ -105,8 +105,8 @@ func FormatJournal(entries []contracts.JournalEntry) string {
 			when = ts.Local().Format("2006-01-02 15:04")
 		}
 		where := e.Skill
-		if e.PageID != "" {
-			where = fmt.Sprintf("%s (%s, gen %d)", e.Skill, e.PageID, e.Gen)
+		if e.TaskID != "" {
+			where = fmt.Sprintf("%s (%s, gen %d)", e.Skill, e.TaskID, e.Gen)
 		}
 		head := when + "  " + where
 		if e.After != nil {

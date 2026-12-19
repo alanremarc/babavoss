@@ -82,8 +82,8 @@ export function isHeadless(): boolean {
   return Boolean(getScope().__SURFACE_HEADLESS)
 }
 
-export function getPageId(): string | undefined {
-  return getScope().__SURFACE_PAGE_ID
+export function getTaskId(): string | undefined {
+  return getScope().__SURFACE_TASK_ID
 }
 
 export function getSurfaceView(): "ui" | "settings" {

@@ -1,4 +1,4 @@
-// React Surface bridge hooks (`useSurface`, `useSkillSettings`) and zero-boilerplate page mounter (`mountBabaUi`) for opt-in kit skills
+// React Surface bridge hooks (`useSurface`, `useSkillSettings`) and zero-boilerplate UI mounter (`mountBabaUi`) for opt-in kit skills
 
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentType } from "react"
 import { createRoot } from "react-dom/client"
@@ -13,7 +13,7 @@ import {
   connectSkillSettings,
   connectSurface,
   createFollowerBridge,
-  getPageId,
+  getTaskId,
   getSurfaceView,
   type FollowerBridge,
   type PersonActResponse,
@@ -25,7 +25,7 @@ export interface UseSurfaceState {
   readonly view: ViewSnapshot | null
   readonly gen: number
   readonly role: SurfaceLeaseRole
-  readonly pageId: string | undefined
+  readonly taskId: string | undefined
   readonly offered: ReadonlySet<string>
   readonly error: string | null
   readonly clearError: () => void
@@ -121,7 +121,7 @@ export function useSurface(route = "/"): UseSurfaceState {
     const outer = requestAnimationFrame(() => {
       inner = requestAnimationFrame(() => {
         if (typeof window !== "undefined" && window.parent && window.parent !== window) {
-          window.parent.postMessage({ type: "baba:page:ready", pageId: getPageId() }, "*")
+          window.parent.postMessage({ type: "baba:task:ready", taskId: getTaskId() }, "*")
         }
       })
     })
@@ -199,7 +199,7 @@ export function useSurface(route = "/"): UseSurfaceState {
     view,
     gen,
     role,
-    pageId: getPageId(),
+    taskId: getTaskId(),
     offered,
     error,
     clearError: () => setError(null),

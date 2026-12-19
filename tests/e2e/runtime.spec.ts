@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it } from "bun:test"
 import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import type { ApiPagesResponse, ApiPermissionsResponse, AuditEvent, SaveEnvelope } from "../../sdk/contracts/index.ts"
+import type { ApiTasksResponse, ApiPermissionsResponse, AuditEvent, SaveEnvelope } from "../../sdk/contracts/index.ts"
 import { connectSurface } from "../../sdk/client/index.ts"
 import { createImagineSurface } from "../../skills/imagine/surface.ts"
 import { REPO_ROOT, runGoBaba, startGoDaemon, type GoDaemonHandle } from "../support/go-daemon.ts"
@@ -42,7 +42,7 @@ afterEach(async () => {
 })
 
 describe("Baba Studio Go binary E2E runtime", () => {
-  it("runs pageId open -> headless QJS act + auto-checkpoint -> browser promotion + notice -> 409 conflict -> hash-pinned permissions + tamper deny -> close & resume -> audit diagnose -> live reload & bootId rotation", async () => {
+  it("runs taskId open -> headless QJS act + auto-checkpoint -> browser promotion + notice -> 409 conflict -> hash-pinned permissions + tamper deny -> close & resume -> audit diagnose -> live reload & bootId rotation", async () => {
     const home = await makeTempDir("surface-e2e-home-")
     const project = await makeTempDir("surface-e2e-proj-")
 
@@ -54,66 +54,66 @@ describe("Baba Studio Go binary E2E runtime", () => {
     const { info } = daemon
     expect(info.port).toBeGreaterThan(0)
 
-    // 1. Open headless imagine page -> gets concrete pageId -> act -> auto-checkpoint saves/<pageId>.save.json
+    // 1. Open headless imagine task -> gets concrete taskId -> act -> auto-checkpoint saves/<taskId>.save.json
     const openImagine = await runGoBaba(["open", "imagine", "--headless", "--json", "--project", project], {
       home,
       cwd: project,
     })
     expect(openImagine.exitCode).toBe(0)
-    const imaginePage = JSON.parse(openImagine.stdout) as { pageId: string; runtime: string; skill: string }
-    expect(imaginePage.skill).toBe("imagine")
-    expect(imaginePage.runtime).toBe("headless")
-    const imaginePageId = imaginePage.pageId
+    const imagineTask = JSON.parse(openImagine.stdout) as { taskId: string; runtime: string; skill: string }
+    expect(imagineTask.skill).toBe("imagine")
+    expect(imagineTask.runtime).toBe("headless")
+    const imagineTaskId = imagineTask.taskId
 
-    const coldView = await runGoBaba([imaginePageId, "/"], { home, cwd: project })
+    const coldView = await runGoBaba([imagineTaskId, "/"], { home, cwd: project })
     expect(coldView.exitCode).toBe(0)
-    expect(coldView.stdout).toContain(`imagine (${imaginePageId}) / (gen 0)`)
+    expect(coldView.stdout).toContain(`imagine (${imagineTaskId}) / (gen 0)`)
     expect(coldView.stdout).toContain("create_board")
 
     const act1 = await runGoBaba(
-      [imaginePageId, "create_board", "source=local", "name=arch", "title=Architecture", "--gen", "0"],
+      [imagineTaskId, "create_board", "source=local", "name=arch", "title=Architecture", "--gen", "0"],
       { home, cwd: project },
     )
     expect(act1.exitCode).toBe(0)
-    expect(act1.stdout).toContain(`200 OK imagine (${imaginePageId}) (gen 1)`)
+    expect(act1.stdout).toContain(`200 OK imagine (${imagineTaskId}) (gen 1)`)
 
-    const savePath = join(home, "saves", `${imaginePageId}.save.json`)
+    const savePath = join(home, "saves", `${imagineTaskId}.save.json`)
     const saved1 = JSON.parse(await readFile(savePath, "utf8")) as SaveEnvelope
     expect(saved1.schemaVersion).toBe(1)
-    expect(saved1.pageId).toBe(imaginePageId)
+    expect(saved1.taskId).toBe(imagineTaskId)
     expect(saved1.skill).toBe("imagine")
     expect(saved1.gen).toBe(1)
     expect((saved1.state as { activeBoardKey: string }).activeBoardKey).toBe("local/arch")
 
-    // Verify independent review page works with -e batching + quiet select_review
+    // Verify independent review task works with -e batching + quiet select_review
     const openReview = await runGoBaba(["open", "review", "--headless", "--json", "--project", project], {
       home,
       cwd: project,
     })
     expect(openReview.exitCode).toBe(0)
-    const reviewPageId = (JSON.parse(openReview.stdout) as { pageId: string }).pageId
-    expect(reviewPageId).not.toBe(imaginePageId)
+    const reviewTaskId = (JSON.parse(openReview.stdout) as { taskId: string }).taskId
+    expect(reviewTaskId).not.toBe(imagineTaskId)
 
     const reviewBatch = await runGoBaba(
       [
         "--gen",
         "0",
         "-e",
-        `${reviewPageId} open_review title="Audit gate" perspectives=security,testing`,
+        `${reviewTaskId} open_review title="Audit gate" perspectives=security,testing`,
         "-e",
-        `${reviewPageId} select_review id=1`,
+        `${reviewTaskId} select_review id=1`,
         "-e",
-        `${reviewPageId} /`,
+        `${reviewTaskId} /`,
       ],
       { home, cwd: project },
     )
     expect(reviewBatch.exitCode).toBe(0)
-    expect(reviewBatch.stdout).toContain(`200 OK review (${reviewPageId}) (gen 1)`)
-    expect(reviewBatch.stdout).toContain(`200 OK review (${reviewPageId}) (gen 1, quiet)`)
+    expect(reviewBatch.stdout).toContain(`200 OK review (${reviewTaskId}) (gen 1)`)
+    expect(reviewBatch.stdout).toContain(`200 OK review (${reviewTaskId}) (gen 1, quiet)`)
 
-    // 2. Real browser tab connects to imaginePageId -> promotes headless to browser preserving state + emits notice
+    // 2. Real browser tab connects to imagineTaskId -> promotes headless to browser preserving state + emits notice
     const htmlRes = await fetch(`http://127.0.0.1:${info.port}/`, {
-      headers: { host: `imagine.${imaginePageId}.localhost:${info.port}` },
+      headers: { host: `imagine.${imagineTaskId}.localhost:${info.port}` },
     })
     expect(htmlRes.status).toBe(200)
     const launchToken = htmlRes.headers.get("x-surface-launch-token")!
@@ -122,7 +122,7 @@ describe("Baba Studio Go binary E2E runtime", () => {
     let browserHostRef: ReturnType<typeof connectSurface>["host"] | undefined
     const browserSurface = createImagineSurface(() => browserHostRef)
     const browserTab = connectSurface({
-      url: `ws://127.0.0.1:${info.port}/__surface/rpc?token=${encodeURIComponent(launchToken)}&skill=imagine&pageId=${imaginePageId}`,
+      url: `ws://127.0.0.1:${info.port}/__surface/rpc?token=${encodeURIComponent(launchToken)}&skill=imagine&taskId=${imagineTaskId}`,
       role: "browser",
       surface: browserSurface,
     })
@@ -137,11 +137,11 @@ describe("Baba Studio Go binary E2E runtime", () => {
       return v.facts.activeBoardKey === "local/arch"
     })
 
-    // Confirm `baba pages` reports browser runtime and person-opened notice
-    const pagesAfterOpen = await runGoBaba(["pages"], { home, cwd: project })
-    expect(pagesAfterOpen.exitCode).toBe(0)
-    expect(pagesAfterOpen.stdout).toContain(`notice: opened by person: imagine (${imaginePageId})`)
-    expect(pagesAfterOpen.stdout).toContain(`${imaginePageId}  imagine  [browser]  gen=1`)
+    // Confirm `baba tasks` reports browser runtime and person-opened notice
+    const tasksAfterOpen = await runGoBaba(["tasks"], { home, cwd: project })
+    expect(tasksAfterOpen.exitCode).toBe(0)
+    expect(tasksAfterOpen.stdout).toContain(`notice: opened by person: imagine (${imagineTaskId})`)
+    expect(tasksAfterOpen.stdout).toContain(`${imagineTaskId}  imagine  [browser]  gen=1`)
 
     // Human places a widget live in browser tab (advances gen 1 -> 2)
     const humanEdit = await browserTab.act("place_near", { id: "host", title: "Human Host Node", salience: "foreground" })
@@ -150,29 +150,29 @@ describe("Baba Studio Go binary E2E runtime", () => {
 
     // 3. Stale --gen 1 returns exit code 3 (409 Conflict with net diff)
     const staleAct = await runGoBaba(
-      [imaginePageId, "place_near", "title=Stale agent node", "--gen", "1"],
+      [imagineTaskId, "place_near", "title=Stale agent node", "--gen", "1"],
       { home, cwd: project },
     )
     expect(staleAct.exitCode).toBe(3)
-    expect(staleAct.stdout).toContain(`409 Conflict imagine (${imaginePageId}): expected gen 1, current gen 2`)
+    expect(staleAct.stdout).toContain(`409 Conflict imagine (${imagineTaskId}): expected gen 1, current gen 2`)
     expect(staleAct.stdout).toContain("Human Host Node")
 
     // Agent adapts with current gen 2 -> executes live on browser tab (gen 2 -> 3)
     const liveAgentAct = await runGoBaba(
-      [imaginePageId, "place_near", "id=vm", "title=Agent VM Node", "anchor=host", "side=right", "--gen", "2"],
+      [imagineTaskId, "place_near", "id=vm", "title=Agent VM Node", "anchor=host", "side=right", "--gen", "2"],
       { home, cwd: project },
     )
     expect(liveAgentAct.exitCode).toBe(0)
-    expect(liveAgentAct.stdout).toContain(`200 OK imagine (${imaginePageId}) (gen 3)`)
+    expect(liveAgentAct.stdout).toContain(`200 OK imagine (${imagineTaskId}) (gen 3)`)
 
     const browserViewNow = await browserSurface.view("/")
     const activeBoardNow = browserViewNow.facts.active as { widgets: unknown[] }
     expect(activeBoardNow.widgets.length).toBe(2)
 
     // 4. Audit-first default allows declared save_board without a manual grant and writes audit trace
-    const auditSave = await runGoBaba([imaginePageId, "save_board", "--gen", "3"], { home, cwd: project })
+    const auditSave = await runGoBaba([imagineTaskId, "save_board", "--gen", "3"], { home, cwd: project })
     expect(auditSave.exitCode).toBe(0)
-    expect(auditSave.stdout).toContain(`200 OK imagine (${imaginePageId}) (gen 4)`)
+    expect(auditSave.stdout).toContain(`200 OK imagine (${imagineTaskId}) (gen 4)`)
     const savedCanvas = await readFile(join(project, ".local", "canvases", "arch.canvas.json"), "utf8")
     expect(savedCanvas).toContain("Human Host Node")
     expect(savedCanvas).toContain("Agent VM Node")
@@ -184,7 +184,7 @@ describe("Baba Studio Go binary E2E runtime", () => {
     })
     expect(strictRes.status).toBe(200)
 
-    const deniedSave = await runGoBaba([imaginePageId, "save_board", "--gen", "4"], { home, cwd: project })
+    const deniedSave = await runGoBaba([imagineTaskId, "save_board", "--gen", "4"], { home, cwd: project })
     expect(deniedSave.exitCode).not.toBe(0)
 
     const permsBefore = await daemon.api<ApiPermissionsResponse>(`/__api/permissions?project=${encodeURIComponent(project)}`)
@@ -199,40 +199,40 @@ describe("Baba Studio Go binary E2E runtime", () => {
     const permsAfter = await daemon.api<ApiPermissionsResponse>(`/__api/permissions?project=${encodeURIComponent(project)}`)
     expect(permsAfter.data.pending.some((p) => p.skill === "imagine")).toBe(false)
 
-    const allowedSave = await runGoBaba([imaginePageId, "save_board", "--gen", "4"], { home, cwd: project })
+    const allowedSave = await runGoBaba([imagineTaskId, "save_board", "--gen", "4"], { home, cwd: project })
     expect(allowedSave.exitCode).toBe(0)
-    expect(allowedSave.stdout).toContain(`200 OK imagine (${imaginePageId}) (gen 5)`)
+    expect(allowedSave.stdout).toContain(`200 OK imagine (${imagineTaskId}) (gen 5)`)
 
     // Tamper with dist/surface.js -> bundleSha256 changes -> save_board is immediately re-denied
     const distJsPath = join(project, "skills", "imagine", "dist", "surface.js")
     const originalDistJs = await readFile(distJsPath, "utf8")
     await writeFile(distJsPath, `${originalDistJs}\n// tampered\n`, "utf8")
 
-    const tamperedSave = await runGoBaba([imaginePageId, "save_board", "--gen", "5"], { home, cwd: project })
+    const tamperedSave = await runGoBaba([imagineTaskId, "save_board", "--gen", "5"], { home, cwd: project })
     expect(tamperedSave.exitCode).not.toBe(0)
 
-    // 5. Close browser tab -> auto-checkpoint stays in saves/<pageId>.save.json -> visible in `baba pages --all` and resumable!
+    // 5. Close browser tab -> auto-checkpoint stays in saves/<taskId>.save.json -> visible in `baba tasks --all` and resumable!
     browserTab.close?.()
     await pollUntil(async () => {
-      const { data } = await daemon.api<ApiPagesResponse>("/__api/pages?all=1&peek=1")
-      const found = data.pages.find((p) => p.pageId === imaginePageId)
+      const { data } = await daemon.api<ApiTasksResponse>("/__api/tasks?all=1&peek=1")
+      const found = data.tasks.find((p) => p.taskId === imagineTaskId)
 
       return found?.runtime === "closed"
     })
 
-    const allPages = await runGoBaba(["pages", "--all"], { home, cwd: project })
-    expect(allPages.exitCode).toBe(0)
-    expect(allPages.stdout).toContain(`notice: closed by person: imagine (${imaginePageId})`)
-    expect(allPages.stdout).toContain(`${imaginePageId}  imagine  [closed]  gen=5`)
+    const allTasks = await runGoBaba(["tasks", "--all"], { home, cwd: project })
+    expect(allTasks.exitCode).toBe(0)
+    expect(allTasks.stdout).toContain(`notice: closed by person: imagine (${imagineTaskId})`)
+    expect(allTasks.stdout).toContain(`${imagineTaskId}  imagine  [closed]  gen=5`)
 
-    // Reopen/read closed pageId -> automatically restores checkpoint from saves/<pageId>.save.json
-    const resumedView = await runGoBaba([imaginePageId, "/", "--full"], { home, cwd: project })
+    // Reopen/read closed taskId -> automatically restores checkpoint from saves/<taskId>.save.json
+    const resumedView = await runGoBaba([imagineTaskId, "/", "--full"], { home, cwd: project })
     expect(resumedView.exitCode).toBe(0)
-    expect(resumedView.stdout).toContain(`imagine (${imaginePageId}) /boards/local/arch (gen 5)`)
+    expect(resumedView.stdout).toContain(`imagine (${imagineTaskId}) /boards/local/arch (gen 5)`)
     expect(resumedView.stdout).toContain("Agent VM Node")
 
-    // 6. Audit JSONL captures view, act, syscall (allow + deny), and page lifecycle events; diagnose analyzes them
-    const auditPath = join(home, "audit", `${imaginePageId}.jsonl`)
+    // 6. Audit JSONL captures view, act, syscall (allow + deny), and task lifecycle events; diagnose analyzes them
+    const auditPath = join(home, "audit", `${imagineTaskId}.jsonl`)
     const rawAudit = await readFile(auditPath, "utf8")
     const events = rawAudit
       .trim()
@@ -243,9 +243,9 @@ describe("Baba Studio Go binary E2E runtime", () => {
     expect(kinds.has("view")).toBe(true)
     expect(kinds.has("act")).toBe(true)
     expect(kinds.has("syscall")).toBe(true)
-    expect(kinds.has("page")).toBe(true)
+    expect(kinds.has("task")).toBe(true)
 
-    const diagRes = await runGoBaba(["diagnose", imaginePageId], { home, cwd: project })
+    const diagRes = await runGoBaba(["diagnose", imagineTaskId], { home, cwd: project })
     expect(diagRes.exitCode).toBe(0)
     expect(diagRes.stdout).toContain("audit events:")
     expect(diagRes.stdout).toContain("capability_denied")
@@ -285,16 +285,16 @@ window.__surface = {
       cwd: project,
     })
     expect(openProbe.exitCode).toBe(0)
-    const probePageId = (JSON.parse(openProbe.stdout) as { pageId: string }).pageId
+    const probeTaskId = (JSON.parse(openProbe.stdout) as { taskId: string }).taskId
 
-    const bumpProbe = await runGoBaba([probePageId, "bump", "--gen", "0"], { home, cwd: project })
+    const bumpProbe = await runGoBaba([probeTaskId, "bump", "--gen", "0"], { home, cwd: project })
     if (bumpProbe.exitCode !== 0) {
       throw new Error(`bumpProbe failed (${bumpProbe.exitCode}): stdout=${bumpProbe.stdout} stderr=${bumpProbe.stderr}`)
     }
 
     await writeFile(join(probeDir, "dist", "surface.js"), makeProbeBundle("v2"), "utf8")
     await pollUntil(async () => {
-      const checkView = await runGoBaba([probePageId, "/", "--full", "--json"], { home, cwd: project })
+      const checkView = await runGoBaba([probeTaskId, "/", "--full", "--json"], { home, cwd: project })
       if (checkView.exitCode !== 0) {
         return false
       }
@@ -304,7 +304,7 @@ window.__surface = {
     }, 8_000)
 
     // 8. Unauthenticated /__api/ping exposes bootId (matching Studio bootstrap + embedded SPA assets) while /__api/status stays 401;
-    //    restarting the Go daemon rotates bootId and still serves saved cross-project pages via save.projectDir
+    //    restarting the Go daemon rotates bootId and still serves saved cross-project tasks via save.projectDir
     const ping1 = await fetch(`http://127.0.0.1:${info.port}/__api/ping`)
     expect(ping1.status).toBe(200)
     const ping1Body = (await ping1.json()) as { ok: boolean; bootId: string; version: string }
@@ -339,12 +339,12 @@ window.__surface = {
     expect(ping2Body.ok).toBe(true)
     expect(ping2Body.bootId).not.toBe(ping1Body.bootId)
 
-    // Saved page resolves its skill from save.projectDir even when daemon's defaultProjectDir is unrelated
-    const recoveredPage = await fetch(`http://127.0.0.1:${restarted.info.port}/`, {
-      headers: { host: `imagine.${imaginePageId}.localhost:${restarted.info.port}` },
+    // Saved task resolves its skill from save.projectDir even when daemon's defaultProjectDir is unrelated
+    const recoveredTask = await fetch(`http://127.0.0.1:${restarted.info.port}/`, {
+      headers: { host: `imagine.${imagineTaskId}.localhost:${restarted.info.port}` },
     })
-    expect(recoveredPage.status).toBe(200)
-    expect(await recoveredPage.text()).toContain(`"pageId":"${imaginePageId}"`)
+    expect(recoveredTask.status).toBe(200)
+    expect(await recoveredTask.text()).toContain(`"taskId":"${imagineTaskId}"`)
   }, 30_000)
 
   it("opens Baba Studio on the current project via `baba open` and reports Home install link when daemon is temporary", async () => {
@@ -392,7 +392,7 @@ window.__surface = {
     expect(installedRes.stdout).not.toContain("home:    ")
   }, 20_000)
 
-  it("supports multi-instance tabs with explicit pageId, rejects bare skill names, and keeps snapshots/reset/restore per tab", async () => {
+  it("supports multi-instance tabs with explicit taskId, rejects bare skill names, and keeps snapshots/reset/restore per tab", async () => {
     const home = await makeTempDir("surface-e2e-snap-home-")
     const project = await makeTempDir("surface-e2e-snap-proj-")
     await cp(join(REPO_ROOT, "skills", "imagine"), join(project, "skills", "imagine"), { recursive: true })
@@ -403,15 +403,15 @@ window.__surface = {
     // Opening without --id twice creates two distinct tabs
     const open1 = await runGoBaba(["open", "imagine", "--headless", "--json", "--project", project], { home, cwd: project })
     expect(open1.exitCode).toBe(0)
-    const p1 = JSON.parse(open1.stdout) as { pageId: string; resumed: boolean }
-    expect(p1.pageId).toMatch(/^imagine-[0-9a-f]{8}$/)
+    const p1 = JSON.parse(open1.stdout) as { taskId: string; resumed: boolean }
+    expect(p1.taskId).toMatch(/^imagine-[0-9a-f]{8}$/)
     expect(p1.resumed).toBe(false)
 
     const open2 = await runGoBaba(["open", "imagine", "--headless", "--json", "--project", project], { home, cwd: project })
     expect(open2.exitCode).toBe(0)
-    const p2 = JSON.parse(open2.stdout) as { pageId: string; resumed: boolean }
-    expect(p2.pageId).toMatch(/^imagine-[0-9a-f]{8}$/)
-    expect(p2.pageId).not.toBe(p1.pageId)
+    const p2 = JSON.parse(open2.stdout) as { taskId: string; resumed: boolean }
+    expect(p2.taskId).toMatch(/^imagine-[0-9a-f]{8}$/)
+    expect(p2.taskId).not.toBe(p1.taskId)
     expect(p2.resumed).toBe(false)
 
     // Explicit --id creates and resumes a named tab
@@ -426,28 +426,28 @@ window.__surface = {
     expect(bareView.exitCode).not.toBe(0)
     const bareMsg = `${bareView.stdout}${bareView.stderr}`
     expect(bareMsg).toContain("skill name")
-    expect(bareMsg).toContain(p1.pageId)
-    expect(bareMsg).toContain(p2.pageId)
+    expect(bareMsg).toContain(p1.taskId)
+    expect(bareMsg).toContain(p2.taskId)
 
-    // Explicit pageId operates tab 1 independently
-    const view0 = await runGoBaba([p1.pageId, "/", "--project", project], { home, cwd: project })
+    // Explicit taskId operates tab 1 independently
+    const view0 = await runGoBaba([p1.taskId, "/", "--project", project], { home, cwd: project })
     expect(view0.exitCode).toBe(0)
-    expect(view0.stdout).toContain(`imagine (${p1.pageId}) / (gen 0)`)
+    expect(view0.stdout).toContain(`imagine (${p1.taskId}) / (gen 0)`)
 
     const createAct = await runGoBaba(
-      [p1.pageId, "create_board", "source=local", "name=snap", "title=Snapshot Board", "--gen", "0", "--project", project],
+      [p1.taskId, "create_board", "source=local", "name=snap", "title=Snapshot Board", "--gen", "0", "--project", project],
       { home, cwd: project },
     )
     expect(createAct.exitCode).toBe(0)
-    expect(createAct.stdout).toContain(`200 OK imagine (${p1.pageId}) (gen 1)`)
+    expect(createAct.stdout).toContain(`200 OK imagine (${p1.taskId}) (gen 1)`)
 
     // Tab 2 stays at gen 0
-    const tab2View = await runGoBaba([p2.pageId, "/", "--project", project], { home, cwd: project })
+    const tab2View = await runGoBaba([p2.taskId, "/", "--project", project], { home, cwd: project })
     expect(tab2View.exitCode).toBe(0)
-    expect(tab2View.stdout).toContain(`imagine (${p2.pageId}) / (gen 0)`)
+    expect(tab2View.stdout).toContain(`imagine (${p2.taskId}) / (gen 0)`)
 
     // Manual snapshot on tab 1
-    const snapRes = await runGoBaba(["snapshot", p1.pageId, "Before cleanup", "--json", "--project", project], {
+    const snapRes = await runGoBaba(["snapshot", p1.taskId, "Before cleanup", "--json", "--project", project], {
       home,
       cwd: project,
     })
@@ -456,7 +456,7 @@ window.__surface = {
     expect(snapBody.snapshot.label).toBe("Before cleanup")
 
     // Reset auto-snapshots current state, clears board state, and advances gen monotonically (1 -> 2)
-    const resetRes = await runGoBaba(["reset", p1.pageId, "--json", "--project", project], { home, cwd: project })
+    const resetRes = await runGoBaba(["reset", p1.taskId, "--json", "--project", project], { home, cwd: project })
     expect(resetRes.exitCode).toBe(0)
     const resetBody = JSON.parse(resetRes.stdout) as { gen: number; autoSnapshot?: { id: string } }
     expect(resetBody.gen).toBe(2)
@@ -464,20 +464,20 @@ window.__surface = {
 
     // Stale gen 1 after reset must fail with exit 3 (409 Conflict)
     const staleAct = await runGoBaba(
-      [p1.pageId, "create_board", "source=local", "name=stale", "title=Stale", "--gen", "1", "--project", project],
+      [p1.taskId, "create_board", "source=local", "name=stale", "title=Stale", "--gen", "1", "--project", project],
       { home, cwd: project },
     )
     expect(staleAct.exitCode).toBe(3)
     expect(staleAct.stdout).toContain("409 Conflict")
 
     // List snapshots shows both manual and auto entries
-    const listRes = await runGoBaba(["snapshots", p1.pageId, "--project", project], { home, cwd: project })
+    const listRes = await runGoBaba(["snapshots", p1.taskId, "--project", project], { home, cwd: project })
     expect(listRes.exitCode).toBe(0)
     expect(listRes.stdout).toContain("Before cleanup")
     expect(listRes.stdout).toContain("[manual]")
 
     // Restore manual snapshot -> brings back Snapshot Board at monotonic gen 3
-    const restoreRes = await runGoBaba(["restore", p1.pageId, snapBody.snapshot.id, "--json", "--project", project], {
+    const restoreRes = await runGoBaba(["restore", p1.taskId, snapBody.snapshot.id, "--json", "--project", project], {
       home,
       cwd: project,
     })
@@ -485,7 +485,7 @@ window.__surface = {
     const restoreBody = JSON.parse(restoreRes.stdout) as { gen: number }
     expect(restoreBody.gen).toBe(3)
 
-    const restoredView = await runGoBaba([p1.pageId, "/", "--full", "--project", project], { home, cwd: project })
+    const restoredView = await runGoBaba([p1.taskId, "/", "--full", "--project", project], { home, cwd: project })
     expect(restoredView.exitCode).toBe(0)
     expect(restoredView.stdout).toContain("Snapshot Board")
     expect(restoredView.stdout).toContain("(gen 3)")
@@ -531,18 +531,18 @@ window.__surface = {
 
     const open = await runGoBaba(["open", "picky", "--headless", "--json", "--project", project], { home, cwd: project })
     expect(open.exitCode).toBe(0)
-    const pageId = (JSON.parse(open.stdout) as { pageId: string }).pageId
+    const taskId = (JSON.parse(open.stdout) as { taskId: string }).taskId
 
     // The invite appears once, on the refusal that completes the loop, not before and not after
     const refusals: string[] = []
     for (let i = 0; i < 4; i++) {
-      const res = await runGoBaba([pageId, "save", "--gen", "0"], { home, cwd: project })
+      const res = await runGoBaba([taskId, "save", "--gen", "0"], { home, cwd: project })
       expect(res.exitCode).not.toBe(0)
       refusals.push(res.stdout + res.stderr)
     }
-    expect(refusals.map((out) => out.includes(`baba ${pageId} journal`))).toEqual([false, false, true, false])
+    expect(refusals.map((out) => out.includes(`baba ${taskId} journal`))).toEqual([false, false, true, false])
 
-    const write = await runGoBaba([pageId, "journal", "save refused 'title is required'", "but no handle sets a title"], {
+    const write = await runGoBaba([taskId, "journal", "save refused 'title is required'", "but no handle sets a title"], {
       home,
       cwd: project,
     })
@@ -552,14 +552,14 @@ window.__surface = {
     const file = join(project, ".baba", "journal.local.json")
     const stored = JSON.parse(await readFile(file, "utf8")) as {
       schemaVersion: number
-      entries: { text: string; skill: string; pageId: string; actor: string; after?: { target: string; outcome: string; reason?: string } }[]
+      entries: { text: string; skill: string; taskId: string; actor: string; after?: { target: string; outcome: string; reason?: string } }[]
     }
     expect(stored.schemaVersion).toBe(1)
     expect(stored.entries).toHaveLength(1)
     expect(stored.entries[0]).toMatchObject({
       text: "save refused 'title is required' but no handle sets a title",
       skill: "picky",
-      pageId,
+      taskId,
       actor: "agent",
       after: { target: "save", outcome: "422", reason: "title is required" },
     })
@@ -571,7 +571,7 @@ window.__surface = {
     expect(read.stdout).toContain("but no handle sets a title")
     expect(read.stdout).toContain("after act save 422")
 
-    const empty = await runGoBaba([pageId, "journal", "   "], { home, cwd: project })
+    const empty = await runGoBaba([taskId, "journal", "   "], { home, cwd: project })
     expect(empty.exitCode).not.toBe(0)
   }, 20_000)
 })

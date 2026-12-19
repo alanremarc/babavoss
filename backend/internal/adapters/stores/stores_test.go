@@ -34,7 +34,7 @@ func TestSavePermissionAndAuditStores(t *testing.T) {
 	// Save & Load checkpoint
 	err = saves.Save(ctx, contracts.SaveEnvelope{
 		SchemaVersion: 1,
-		PageID:        "p-alpha",
+		TaskID:        "p-alpha",
 		Skill:         "notes",
 		ProjectDir:    "/work",
 		Gen:           3,
@@ -49,7 +49,7 @@ func TestSavePermissionAndAuditStores(t *testing.T) {
 	if err != nil || loaded == nil {
 		t.Fatalf("saves.Load failed: (%v, %v)", loaded, err)
 	}
-	if loaded.Gen != 3 || loaded.PageID != "p-alpha" || loaded.Skill != "notes" {
+	if loaded.Gen != 3 || loaded.TaskID != "p-alpha" || loaded.Skill != "notes" {
 		t.Fatalf("unexpected loaded save: %+v", loaded)
 	}
 	if !reflect.DeepEqual(loaded.State, map[string]any{"items": []any{"one"}}) {
@@ -59,7 +59,7 @@ func TestSavePermissionAndAuditStores(t *testing.T) {
 	// Gen=0 checkpoint is valid and listed in descending savedAt order
 	if err := saves.Save(ctx, contracts.SaveEnvelope{
 		SchemaVersion: 1,
-		PageID:        "p-beta",
+		TaskID:        "p-beta",
 		Skill:         "notes",
 		ProjectDir:    "/work",
 		Gen:           0,
@@ -73,7 +73,7 @@ func TestSavePermissionAndAuditStores(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(paths.SavesDir, "p-bad.save.json"), []byte("{not-json"), 0o600); err != nil {
 		t.Fatalf("write corrupt save failed: %v", err)
 	}
-	if err := os.WriteFile(filepath.Join(paths.SavesDir, "p-v2.save.json"), []byte(`{"schemaVersion":2,"pageId":"p-v2","gen":1}`), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(paths.SavesDir, "p-v2.save.json"), []byte(`{"schemaVersion":2,"taskId":"p-v2","gen":1}`), 0o600); err != nil {
 		t.Fatalf("write v2 save failed: %v", err)
 	}
 
@@ -81,7 +81,7 @@ func TestSavePermissionAndAuditStores(t *testing.T) {
 	if err != nil {
 		t.Fatalf("saves.List failed: %v", err)
 	}
-	if len(listed) != 2 || listed[0].PageID != "p-beta" || listed[1].PageID != "p-alpha" {
+	if len(listed) != 2 || listed[0].TaskID != "p-beta" || listed[1].TaskID != "p-alpha" {
 		t.Fatalf("unexpected saves.List order: %+v", listed)
 	}
 
@@ -92,7 +92,7 @@ func TestSavePermissionAndAuditStores(t *testing.T) {
 		t.Fatalf("saves.Remove nonexistent should not error: %v", err)
 	}
 	listedAfter, err := saves.List(ctx)
-	if err != nil || len(listedAfter) != 1 || listedAfter[0].PageID != "p-alpha" {
+	if err != nil || len(listedAfter) != 1 || listedAfter[0].TaskID != "p-alpha" {
 		t.Fatalf("unexpected saves.List after remove: (%+v, %v)", listedAfter, err)
 	}
 
@@ -112,10 +112,10 @@ func TestSavePermissionAndAuditStores(t *testing.T) {
 		t.Fatalf("perms.GetGrant = (%+v, %v), want deadbeef", grant, err)
 	}
 
-	// AuditLog append & read (single page + all pages + crash-tolerant partial line)
+	// AuditLog append & read (single task + all tasks + crash-tolerant partial line)
 	if err := audit.Append(ctx, contracts.AuditEvent{
 		TS:        "2026-12-17T20:00:00Z",
-		PageID:    "p-alpha",
+		TaskID:    "p-alpha",
 		Skill:     "notes",
 		Actor:     contracts.AuditActorAgent,
 		Kind:      contracts.AuditKindView,
@@ -129,7 +129,7 @@ func TestSavePermissionAndAuditStores(t *testing.T) {
 	}
 	if err := audit.Append(ctx, contracts.AuditEvent{
 		TS:        "2026-12-17T19:59:00Z",
-		PageID:    "p-other",
+		TaskID:    "p-other",
 		Skill:     "notes",
 		Actor:     contracts.AuditActorPerson,
 		Kind:      contracts.AuditKindAct,
@@ -147,7 +147,7 @@ func TestSavePermissionAndAuditStores(t *testing.T) {
 	if err != nil {
 		t.Fatalf("open audit file failed: %v", err)
 	}
-	_, _ = f.WriteString(`{"ts":"2026-12-17T20:01:00Z","pageId":"p-alpha"`)
+	_, _ = f.WriteString(`{"ts":"2026-12-17T20:01:00Z","taskId":"p-alpha"`)
 	_ = f.Close()
 
 	alphaEvents, err := audit.Read(ctx, "p-alpha")
@@ -159,7 +159,7 @@ func TestSavePermissionAndAuditStores(t *testing.T) {
 	if err != nil || len(allEvents) != 2 {
 		t.Fatalf("audit.Read(\"\") = (%+v, %v), want 2 events", allEvents, err)
 	}
-	if allEvents[0].PageID != "p-other" || allEvents[1].PageID != "p-alpha" {
+	if allEvents[0].TaskID != "p-other" || allEvents[1].TaskID != "p-alpha" {
 		t.Fatalf("audit.Read(\"\") not sorted by ts ascending: %+v", allEvents)
 	}
 }
@@ -610,10 +610,10 @@ func TestConcurrentStoreAccess(t *testing.T) {
 		wg.Add(1)
 		go func(n int) {
 			defer wg.Done()
-			pageID := fmt.Sprintf("p-%d", n)
+			taskID := fmt.Sprintf("p-%d", n)
 			if err := saves.Save(ctx, contracts.SaveEnvelope{
 				SchemaVersion: 1,
-				PageID:        pageID,
+				TaskID:        taskID,
 				Skill:         "demo",
 				ProjectDir:    "/work",
 				Gen:           n,
@@ -631,7 +631,7 @@ func TestConcurrentStoreAccess(t *testing.T) {
 			}
 			if err := audit.Append(ctx, contracts.AuditEvent{
 				TS:     "2026-12-17T20:00:00Z",
-				PageID: "p-shared",
+				TaskID: "p-shared",
 				Skill:  "demo",
 				Actor:  contracts.AuditActorAgent,
 				Kind:   contracts.AuditKindView,
@@ -669,28 +669,28 @@ func TestFileSnapshotStore(t *testing.T) {
 	ctx := context.Background()
 	paths := ResolveSurfaceHome(t.TempDir())
 	snaps := NewFileSnapshotStore(paths)
-	pageID := core.SingletonPageID("/tmp/ws", "review")
+	taskID := core.SingletonTaskID("/tmp/ws", "review")
 
 	// Traversal and invalid slug rejection
-	if _, err := snaps.Save(ctx, contracts.PageSnapshotFile{
-		Meta: contracts.PageSnapshotMeta{PageID: "../escape", Skill: "review"},
+	if _, err := snaps.Save(ctx, contracts.TaskSnapshotFile{
+		Meta: contracts.TaskSnapshotMeta{TaskID: "../escape", Skill: "review"},
 	}); err == nil {
-		t.Fatalf("expected invalid pageId rejection")
+		t.Fatalf("expected invalid taskId rejection")
 	}
-	if _, err := snaps.Load(ctx, pageID, "../evil"); err == nil {
+	if _, err := snaps.Load(ctx, taskID, "../evil"); err == nil {
 		t.Fatalf("expected invalid snapshotId rejection")
 	}
 
 	// Empty list & count
-	empty, err := snaps.List(ctx, pageID)
+	empty, err := snaps.List(ctx, taskID)
 	if err != nil || empty == nil || len(empty) != 0 {
 		t.Fatalf("expected non-nil empty slice, got (%v, %v)", empty, err)
 	}
 
 	// Manual snapshot
-	m1, err := snaps.Save(ctx, contracts.PageSnapshotFile{
-		Meta: contracts.PageSnapshotMeta{
-			PageID:     pageID,
+	m1, err := snaps.Save(ctx, contracts.TaskSnapshotFile{
+		Meta: contracts.TaskSnapshotMeta{
+			TaskID:     taskID,
 			Skill:      "review",
 			ProjectDir: "/tmp/ws",
 			Label:      "Baseline",
@@ -707,9 +707,9 @@ func TestFileSnapshotStore(t *testing.T) {
 	}
 
 	// Auto snapshot dedup against latest identical state
-	a1, err := snaps.Save(ctx, contracts.PageSnapshotFile{
-		Meta: contracts.PageSnapshotMeta{
-			PageID:     pageID,
+	a1, err := snaps.Save(ctx, contracts.TaskSnapshotFile{
+		Meta: contracts.TaskSnapshotMeta{
+			TaskID:     taskID,
 			Skill:      "review",
 			ProjectDir: "/tmp/ws",
 			Label:      "Before reset",
@@ -728,9 +728,9 @@ func TestFileSnapshotStore(t *testing.T) {
 
 	// Auto snapshot cap at 20 preserves manual snapshot
 	for i := 1; i <= 24; i++ {
-		_, saveErr := snaps.Save(ctx, contracts.PageSnapshotFile{
-			Meta: contracts.PageSnapshotMeta{
-				PageID:     pageID,
+		_, saveErr := snaps.Save(ctx, contracts.TaskSnapshotFile{
+			Meta: contracts.TaskSnapshotMeta{
+				TaskID:     taskID,
 				Skill:      "review",
 				ProjectDir: "/tmp/ws",
 				Label:      fmt.Sprintf("Auto %d", i),
@@ -745,7 +745,7 @@ func TestFileSnapshotStore(t *testing.T) {
 		}
 	}
 
-	list, err := snaps.List(ctx, pageID)
+	list, err := snaps.List(ctx, taskID)
 	if err != nil {
 		t.Fatalf("list failed: %v", err)
 	}
@@ -761,23 +761,47 @@ func TestFileSnapshotStore(t *testing.T) {
 	if !hasManual {
 		t.Fatalf("expected manual snapshot %q to be preserved across auto cap", m1.ID)
 	}
-	if count, err := snaps.Count(ctx, pageID); err != nil || count != 21 {
+	if count, err := snaps.Count(ctx, taskID); err != nil || count != 21 {
 		t.Fatalf("expected count 21, got (%d, %v)", count, err)
 	}
 
-	loaded, err := snaps.Load(ctx, pageID, m1.ID)
+	loaded, err := snaps.Load(ctx, taskID, m1.ID)
 	if err != nil || loaded == nil {
 		t.Fatalf("expected loaded manual snapshot, got (%v, %v)", loaded, err)
 	}
 
-	removed, err := snaps.Remove(ctx, pageID, m1.ID)
+	removed, err := snaps.Remove(ctx, taskID, m1.ID)
 	if err != nil || !removed {
 		t.Fatalf("expected Remove=true, got (%v, %v)", removed, err)
 	}
-	if err := snaps.RemoveAll(ctx, pageID); err != nil {
+	if err := snaps.RemoveAll(ctx, taskID); err != nil {
 		t.Fatalf("RemoveAll failed: %v", err)
 	}
-	if count, _ := snaps.Count(ctx, pageID); count != 0 {
+	if count, _ := snaps.Count(ctx, taskID); count != 0 {
 		t.Fatalf("expected 0 snapshots after RemoveAll, got %d", count)
+	}
+}
+
+func TestFileSaveStoreReadsCheckpointWrittenAsPage(t *testing.T) {
+	paths := ResolveSurfaceHome(t.TempDir())
+	if err := os.MkdirAll(paths.SavesDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	legacy := `{"schemaVersion":1,"pageId":"review-1","skill":"review","projectDir":"/p","gen":4,"savedAt":"2026-01-01T00:00:00Z","state":{"n":1}}`
+	if err := os.WriteFile(filepath.Join(paths.SavesDir, "review-1.save.json"), []byte(legacy), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	store := NewFileSaveStore(paths)
+	got, err := store.Load(context.Background(), "review-1")
+	if err != nil || got == nil {
+		t.Fatalf("legacy checkpoint did not load: %v %v", got, err)
+	}
+	if got.TaskID != "review-1" || got.Gen != 4 {
+		t.Fatalf("legacy checkpoint read as %+v", got)
+	}
+	listed, err := store.List(context.Background())
+	if err != nil || len(listed) != 1 || listed[0].TaskID != "review-1" {
+		t.Fatalf("legacy checkpoint not listed: %+v %v", listed, err)
 	}
 }

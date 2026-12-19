@@ -119,8 +119,8 @@ func TestParseHostHeaderAndSlug(t *testing.T) {
 		{"localhost:7777", ParsedHostRoute{Kind: HostRouteStudio}},
 		{"127.0.0.1:7777", ParsedHostRoute{Kind: HostRouteStudio}},
 		{"[::1]:7777", ParsedHostRoute{Kind: HostRouteStudio}},
-		{"board.p-a1b2.localhost:7777", ParsedHostRoute{Kind: HostRoutePage, Skill: "board", PageID: "p-a1b2"}},
-		{"BOARD.P-A1B2.LOCALHOST:7777", ParsedHostRoute{Kind: HostRoutePage, Skill: "board", PageID: "p-a1b2"}},
+		{"board.p-a1b2.localhost:7777", ParsedHostRoute{Kind: HostRouteTask, Skill: "board", TaskID: "p-a1b2"}},
+		{"BOARD.P-A1B2.LOCALHOST:7777", ParsedHostRoute{Kind: HostRouteTask, Skill: "board", TaskID: "p-a1b2"}},
 		{"a.b.c.localhost:7777", ParsedHostRoute{Kind: HostRouteInvalid, Host: "a.b.c.localhost"}},
 		{"example.com:80", ParsedHostRoute{Kind: HostRouteInvalid, Host: "example.com"}},
 	}
@@ -133,9 +133,9 @@ func TestParseHostHeaderAndSlug(t *testing.T) {
 	}
 }
 
-func TestSingletonPageID(t *testing.T) {
-	a := SingletonPageID("/home/user/repo", "review")
-	b := SingletonPageID("/home/user/repo/", "review")
+func TestSingletonTaskID(t *testing.T) {
+	a := SingletonTaskID("/home/user/repo", "review")
+	b := SingletonTaskID("/home/user/repo/", "review")
 	if a != b {
 		t.Fatalf("expected trailing-slash invariance: %q != %q", a, b)
 	}
@@ -143,23 +143,23 @@ func TestSingletonPageID(t *testing.T) {
 		t.Fatalf("expected valid slug, got %q", a)
 	}
 
-	other := SingletonPageID("/home/user/other-repo", "review")
+	other := SingletonTaskID("/home/user/other-repo", "review")
 	if a == other {
 		t.Fatalf("expected distinct workspace IDs, both got %q", a)
 	}
 
-	rootA := SingletonPageID("/", "explorer")
+	rootA := SingletonTaskID("/", "explorer")
 	if !IsValidSlug(rootA) {
 		t.Fatalf("expected valid root slug, got %q", rootA)
 	}
 
 	longSkill := "this-is-a-very-long-skill-name-exceeding-fifty-four-characters-easily"
-	longID := SingletonPageID("/tmp/ws", longSkill)
+	longID := SingletonTaskID("/tmp/ws", longSkill)
 	if len(longID) > 63 || !IsValidSlug(longID) {
 		t.Fatalf("expected capped valid slug (<=63), got %q (len=%d)", longID, len(longID))
 	}
 
-	fallback := SingletonPageID("/tmp/ws", "Invalid_Skill!")
+	fallback := SingletonTaskID("/tmp/ws", "Invalid_Skill!")
 	if !IsValidSlug(fallback) || fallback[:2] != "p-" {
 		t.Fatalf("expected fallback p-<hash8>, got %q", fallback)
 	}

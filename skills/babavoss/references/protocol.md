@@ -87,8 +87,8 @@ Skill VMs have **zero ambient host access** (no Node/Bun APIs, no direct filesys
 
 ### Wire Channel & Authentication
 
-- Endpoint: `ws://<skill>.<pageId>.localhost:7777/__surface/rpc?token=<launchToken>`
-- `launchToken` is freshly minted by the Host Daemon per lease and bound to `(pageId, skill, leaseId)`.
+- Endpoint: `ws://<skill>.<taskId>.localhost:7777/__surface/rpc?token=<launchToken>`
+- `launchToken` is freshly minted by the Host Daemon per lease and bound to `(taskId, skill, leaseId)`.
 - Every `host.*` call is a JSON-RPC-style request `{ id, method, params }` returning `{ id, ok: true, result }` or `{ id, ok: false, error: { code, message } }`.
 
 ### Supported Capabilities
@@ -107,7 +107,7 @@ Skill VMs have **zero ambient host access** (no Node/Bun APIs, no direct filesys
 - The Host Daemon computes a deterministic SHA-256 hash over `dist/` (`bundleSha256`) and matches it against `~/.surface/permissions.json` / `.baba/permissions*.json`.
 - Any change to `dist/` invalidates prior capability grants until re-approved — preventing silent supply-chain or post-grant privilege escalation.
 - Conventional watcher paths: `<skill>/SKILL.md`, `<skill>/surface.json`, `<skill>/references/`, and `<skill>/dist/`.
-- Every syscall (allowed or denied) is appended to `~/.surface/audit/<pageId>.jsonl`.
+- Every syscall (allowed or denied) is appended to `~/.surface/audit/<taskId>.jsonl`.
 
 ---
 

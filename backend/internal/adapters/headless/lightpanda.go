@@ -33,7 +33,7 @@ var (
 	_ contracts.HeadlessInstance = (*lightpandaInstance)(nil)
 )
 
-// LightpandaRuntime launches headless skill pages inside an external Lightpanda CDP browser process.
+// LightpandaRuntime launches headless skill tasks inside an external Lightpanda CDP browser process.
 type LightpandaRuntime struct {
 	// BinaryPath overrides env/PATH discovery when non-empty.
 	BinaryPath string
@@ -74,14 +74,14 @@ func (r *LightpandaRuntime) IsAvailable(_ context.Context) bool {
 	return ok
 }
 
-// Launch spawns `lightpanda serve` on an ephemeral loopback port, connects over CDP WebSocket, and navigates to spec.PageURL.
+// Launch spawns `lightpanda serve` on an ephemeral loopback port, connects over CDP WebSocket, and navigates to spec.TaskURL.
 func (r *LightpandaRuntime) Launch(ctx context.Context, spec contracts.HeadlessLaunchSpec) (contracts.HeadlessInstance, error) {
 	bin, ok := r.ResolveBinary()
 	if !ok {
 		return nil, errors.New("lightpanda binary not found (set SURFACE_LIGHTPANDA_BIN or install lightpanda)")
 	}
-	if spec.PageURL == "" {
-		return nil, errors.New("lightpanda headless launch requires non-empty PageURL")
+	if spec.TaskURL == "" {
+		return nil, errors.New("lightpanda headless launch requires non-empty TaskURL")
 	}
 
 	cdpPort, err := allocateFreeLoopbackPort()
@@ -173,19 +173,19 @@ func navigateLightpandaCDP(ctx context.Context, cdp *cdpClient, spec contracts.H
 		return fmt.Errorf("cdp Page.addScriptToEvaluateOnNewDocument: %w", err)
 	}
 
-	headlessURL := buildHeadlessPageURL(spec.PageURL, spec.LaunchToken)
+	headlessURL := buildHeadlessTaskURL(spec.TaskURL, spec.LaunchToken)
 	if _, err := cdp.send(ctx, "Page.navigate", map[string]any{"url": headlessURL}, sessionID); err != nil {
 		return fmt.Errorf("cdp Page.navigate: %w", err)
 	}
 	return nil
 }
 
-func buildHeadlessPageURL(pageURL, launchToken string) string {
+func buildHeadlessTaskURL(taskURL, launchToken string) string {
 	sep := "?"
-	if strings.Contains(pageURL, "?") {
+	if strings.Contains(taskURL, "?") {
 		sep = "&"
 	}
-	return pageURL + sep + "__headless=1&__token=" + url.QueryEscape(launchToken)
+	return taskURL + sep + "__headless=1&__token=" + url.QueryEscape(launchToken)
 }
 
 func allocateFreeLoopbackPort() (int, error) {

@@ -1,8 +1,8 @@
-// Per-page auto-checkpoint save envelope, named/auto snapshots, and daemon runtime metadata contracts
+// Per-task auto-checkpoint save envelope, named/auto snapshots, and daemon runtime metadata contracts
 
 export interface SaveEnvelope {
   readonly schemaVersion: 1
-  readonly pageId: string
+  readonly taskId: string
   readonly skill: string
   readonly title?: string
   readonly projectDir: string
@@ -11,9 +11,9 @@ export interface SaveEnvelope {
   readonly state: unknown
 }
 
-export interface PageSnapshotMeta {
+export interface TaskSnapshotMeta {
   readonly id: string
-  readonly pageId: string
+  readonly taskId: string
   readonly skill: string
   readonly projectDir: string
   readonly label?: string
@@ -23,9 +23,9 @@ export interface PageSnapshotMeta {
   readonly createdAt: string
 }
 
-export interface PageSnapshotFile {
+export interface TaskSnapshotFile {
   readonly schemaVersion: 1
-  readonly meta: PageSnapshotMeta
+  readonly meta: TaskSnapshotMeta
   readonly state: unknown
 }
 

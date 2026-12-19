@@ -6,7 +6,7 @@ Use this guide whenever building or reviewing a skill's optional `ui/` directory
 
 ## 1. Vendor Freedom, Protocol Discipline
 
-Because every skill runs in its own browser origin at `http://<skill>.<pageId>.localhost:7777/` root `/`, **`ui/` is completely stack-agnostic**:
+Because every skill runs in its own browser origin at `http://<skill>.<taskId>.localhost:7777/` root `/`, **`ui/` is completely stack-agnostic**:
 
 - **Default choice:** Use the embedded **`babavoss/ui` + `babavoss/styles.css`** kit (Tailwind v4, shadcn/Radix primitives, 2-layer `Frame.*` layouts, live OKLCH theme tokens — see [ui-kit.md](./ui-kit.md)).
 - **Vendor freedom:** Or use Three.js, PixiJS, HTML5 Canvas, SVG, WebGL/WebGPU, Svelte, Solid, WASM, or vanilla DOM — whatever fits the domain best. Custom canvases can also compose inside `Frame.Canvas`.
@@ -55,7 +55,7 @@ Conditional state must never alter intrinsic box geometry; reserve the envelope 
 - **Verification Wince:** Toggle every tab, filter, override, and hover state while watching unchanged siblings — any `1px` movement in an unrelated element fails the layout contract.
 
 ### Rule 7 — Read-First, Act-on-Demand (No CRUD Form Walls)
-Agents populate skills through CLI calls; humans open pages to scan truth, judge quality, and intervene surgically.
+Agents populate skills through CLI calls; humans open tasks to scan truth, judge quality, and intervene surgically.
 
 - **Permanent creation & per-row edit forms**
   - *Naive:* Fill the sidebar with always-open creation forms and render an `<Input>` + action buttons inside every checklist or finding row.

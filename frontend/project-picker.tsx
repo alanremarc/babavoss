@@ -114,7 +114,7 @@ function entryMeta(entry: FsDirectoryEntry): string {
   const parts: string[] = []
 
   if (entry.babaCount > 0) {
-    parts.push(plural(entry.babaCount, "page"))
+    parts.push(plural(entry.babaCount, "skill"))
   } else if (entry.skillCount > 0) {
     parts.push(plural(entry.skillCount, "skill"))
   }

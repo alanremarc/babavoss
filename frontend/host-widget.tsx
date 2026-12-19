@@ -259,12 +259,12 @@ export function HostStatusWidget({
                 <span className="text-foreground">{formatUptime(status.uptimeMs)}</span>
               </div>
               <div className="flex flex-col">
-                <span className="text-muted-foreground">pages</span>
+                <span className="text-muted-foreground">tasks</span>
                 <span
                   className="text-foreground"
-                  title={`${status.health.browserPages} tab · ${status.health.headlessPages} headless`}
+                  title={`${status.health.browserTasks} tab · ${status.health.headlessTasks} headless`}
                 >
-                  {status.health.openPages} open
+                  {status.health.openTasks} open
                 </span>
               </div>
               <div className="flex flex-col">

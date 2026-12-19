@@ -24,7 +24,7 @@ const (
 
 type wsSocketData struct {
 	ClientID    string
-	PageID      string
+	TaskID      string
 	Skill       string
 	ProjectDir  string
 	LaunchToken string
@@ -56,12 +56,12 @@ type inboundClientFrame struct {
 	Params  json.RawMessage              `json:"params,omitempty"`
 	Handle  string                       `json:"handle,omitempty"`
 	Payload json.RawMessage              `json:"payload,omitempty"`
-	Route   string                `json:"route,omitempty"`
-	State   json.RawMessage       `json:"state,omitempty"`
-	Layer   contracts.ConfigLayer `json:"layer,omitempty"`
-	Values  map[string]any        `json:"values,omitempty"`
-	Reset   bool                  `json:"reset,omitempty"`
-	Keys    []string              `json:"keys,omitempty"`
+	Route   string                       `json:"route,omitempty"`
+	State   json.RawMessage              `json:"state,omitempty"`
+	Layer   contracts.ConfigLayer        `json:"layer,omitempty"`
+	Values  map[string]any               `json:"values,omitempty"`
+	Reset   bool                         `json:"reset,omitempty"`
+	Keys    []string                     `json:"keys,omitempty"`
 }
 
 type connectedClient struct {
@@ -220,15 +220,15 @@ func (d *Daemon) handleWS(w http.ResponseWriter, r *http.Request, parsedHost cor
 		return
 	}
 
-	if parsedHost.Kind == core.HostRoutePage {
-		if parsedHost.Skill != record.Skill || parsedHost.PageID != record.PageID {
+	if parsedHost.Kind == core.HostRouteTask {
+		if parsedHost.Skill != record.Skill || parsedHost.TaskID != record.TaskID {
 			http.Error(w, "Launch token origin mismatch", http.StatusForbidden)
 			return
 		}
 	} else {
 		qSkill := r.URL.Query().Get("skill")
-		qPageID := r.URL.Query().Get("pageId")
-		if qSkill != record.Skill || qPageID != record.PageID {
+		qTaskID := r.URL.Query().Get("taskId")
+		if qSkill != record.Skill || qTaskID != record.TaskID {
 			http.Error(w, "Launch token scope mismatch", http.StatusForbidden)
 			return
 		}
@@ -260,14 +260,14 @@ func (d *Daemon) handleWS(w http.ResponseWriter, r *http.Request, parsedHost cor
 
 	data := wsSocketData{
 		ClientID:    clientID,
-		PageID:      record.PageID,
+		TaskID:      record.TaskID,
 		Skill:       record.Skill,
 		ProjectDir:  record.ProjectDir,
 		LaunchToken: token,
 		Headless:    record.Headless,
 	}
 
-	slot := d.getOrCreateSlot(data.PageID, data.Skill, data.ProjectDir)
+	slot := d.getOrCreateSlot(data.TaskID, data.Skill, data.ProjectDir)
 	client := newConnectedClient(clientID, role, conn)
 
 	slot.mu.Lock()
@@ -359,8 +359,8 @@ func (d *Daemon) handleWS(w http.ResponseWriter, r *http.Request, parsedHost cor
 	d.handleWsDisconnect(client, data)
 }
 
-func (d *Daemon) getLeaderClient(slot *pageRuntimeSlot) *connectedClient {
-	snap, ok := d.pages.Get(slot.pageID)
+func (d *Daemon) getLeaderClient(slot *taskRuntimeSlot) *connectedClient {
+	snap, ok := d.tasks.Get(slot.taskID)
 	if !ok || snap.LeaderClientID == nil {
 		return nil
 	}
@@ -370,7 +370,7 @@ func (d *Daemon) getLeaderClient(slot *pageRuntimeSlot) *connectedClient {
 	return c
 }
 
-func (d *Daemon) pushViewToFollowers(slot *pageRuntimeSlot, gen int, view contracts.ViewSnapshot, excludeClientID string) {
+func (d *Daemon) pushViewToFollowers(slot *taskRuntimeSlot, gen int, view contracts.ViewSnapshot, excludeClientID string) {
 	slot.mu.Lock()
 	targets := make([]*connectedClient, 0, len(slot.clients))
 	for _, c := range slot.clients {
@@ -392,29 +392,29 @@ func (d *Daemon) pushViewToFollowers(slot *pageRuntimeSlot, gen int, view contra
 
 func (d *Daemon) handleWsHello(client *connectedClient, data wsSocketData, steal bool) {
 	ctx := context.Background()
-	slot := d.getOrCreateSlot(data.PageID, data.Skill, data.ProjectDir)
+	slot := d.getOrCreateSlot(data.TaskID, data.Skill, data.ProjectDir)
 
 	if client.role == contracts.ClientRoleHeadless {
 		saved, _ := d.hydrateGenFromDisk(ctx, slot)
-		currentSnap, ok := d.pages.Get(slot.pageID)
+		currentSnap, ok := d.tasks.Get(slot.taskID)
 
-		if ok && currentSnap.State == contracts.PageStateClosed {
-			woke, err := d.pages.WakeHeadless(slot.pageID, client.clientID)
+		if ok && currentSnap.State == contracts.TaskStateClosed {
+			woke, err := d.tasks.WakeHeadless(slot.taskID, client.clientID)
 			if err != nil {
 				return
 			}
 			if woke.Effect != nil {
 				_ = d.appendAudit(ctx, contracts.AuditEvent{
 					TS:     nowISO(),
-					PageID: slot.pageID,
+					TaskID: slot.taskID,
 					Skill:  slot.skill,
 					Actor:  contracts.AuditActorSystem,
-					Kind:   contracts.AuditKindPage,
+					Kind:   contracts.AuditKindTask,
 					From:   woke.Effect.From,
 					To:     woke.Effect.To,
 					Reason: string(woke.Effect.Reason),
 				})
-				d.emitStudioEvent(contracts.StudioEventPagesChanged, map[string]any{"pageId": slot.pageID})
+				d.emitStudioEvent(contracts.StudioEventTasksChanged, map[string]any{"taskId": slot.taskID})
 			}
 
 			frame := contracts.RpcDaemonToClient{
@@ -439,7 +439,7 @@ func (d *Daemon) handleWsHello(client *connectedClient, data wsSocketData, steal
 		} else {
 			client.send(contracts.RpcDaemonToClient{
 				Type:   "lease_demoted",
-				Reason: "browser holds page",
+				Reason: "browser holds task",
 			})
 		}
 		return
@@ -453,11 +453,11 @@ func (d *Daemon) handleWsHello(client *connectedClient, data wsSocketData, steal
 	slot.cancelDisconnectTimer()
 
 	saved, _ := d.hydrateGenFromDisk(ctx, slot)
-	currentSnap, hasSnap := d.pages.Get(slot.pageID)
+	currentSnap, hasSnap := d.tasks.Get(slot.taskID)
 	latestSnapshot := saved
 	staleLeaderReplaced := false
 
-	if hasSnap && currentSnap.State == contracts.PageStateBrowser && currentSnap.LeaderClientID != nil {
+	if hasSnap && currentSnap.State == contracts.TaskStateBrowser && currentSnap.LeaderClientID != nil {
 		priorID := *currentSnap.LeaderClientID
 		if priorID != client.clientID {
 			slot.mu.Lock()
@@ -465,19 +465,19 @@ func (d *Daemon) handleWsHello(client *connectedClient, data wsSocketData, steal
 			slot.mu.Unlock()
 			if !priorAlive {
 				// Prior browser WS dropped during a reload grace window; clean it up silently so the reloaded tab takes leadership cleanly.
-				d.pages.DisconnectClient(slot.pageID, priorID, contracts.PageTransitionReload, false)
-				currentSnap, hasSnap = d.pages.Get(slot.pageID)
+				d.tasks.DisconnectClient(slot.taskID, priorID, contracts.TaskTransitionReload, false)
+				currentSnap, hasSnap = d.tasks.Get(slot.taskID)
 				staleLeaderReplaced = true
 			}
 		}
 	}
 
-	if hasSnap && currentSnap.State == contracts.PageStateHeadless {
+	if hasSnap && currentSnap.State == contracts.TaskStateHeadless {
 		headlessClient := d.getLeaderClient(slot)
 		if headlessClient != nil {
 			if waitErr := headlessClient.waitReady(ctx); waitErr == nil {
 				if err := d.persistCheckpoint(ctx, slot, headlessClient, currentSnap.Gen); err == nil {
-					if reloaded, loadErr := d.saves.Load(ctx, slot.pageID); loadErr == nil && reloaded != nil {
+					if reloaded, loadErr := d.saves.Load(ctx, slot.taskID); loadErr == nil && reloaded != nil {
 						latestSnapshot = reloaded
 					}
 				}
@@ -497,11 +497,11 @@ func (d *Daemon) handleWsHello(client *connectedClient, data wsSocketData, steal
 			_ = toStop.Stop(stopCtx)
 			cancel()
 		}
-	} else if hasSnap && currentSnap.State == contracts.PageStateBrowser && steal {
+	} else if hasSnap && currentSnap.State == contracts.TaskStateBrowser && steal {
 		priorLeader := d.getLeaderClient(slot)
 		if priorLeader != nil && priorLeader.clientID != client.clientID {
 			if err := d.persistCheckpoint(ctx, slot, priorLeader, currentSnap.Gen); err == nil {
-				if reloaded, loadErr := d.saves.Load(ctx, slot.pageID); loadErr == nil && reloaded != nil {
+				if reloaded, loadErr := d.saves.Load(ctx, slot.taskID); loadErr == nil && reloaded != nil {
 					latestSnapshot = reloaded
 				}
 			}
@@ -517,7 +517,7 @@ func (d *Daemon) handleWsHello(client *connectedClient, data wsSocketData, steal
 	slot.reloading = false
 	slot.mu.Unlock()
 
-	connected, err := d.pages.ConnectBrowser(slot.pageID, client.clientID, steal, !isReloadReconnect)
+	connected, err := d.tasks.ConnectBrowser(slot.taskID, client.clientID, steal, !isReloadReconnect)
 	if err != nil {
 		return
 	}
@@ -525,15 +525,15 @@ func (d *Daemon) handleWsHello(client *connectedClient, data wsSocketData, steal
 	if connected.Effect != nil {
 		_ = d.appendAudit(ctx, contracts.AuditEvent{
 			TS:     nowISO(),
-			PageID: slot.pageID,
+			TaskID: slot.taskID,
 			Skill:  slot.skill,
 			Actor:  contracts.AuditActorPerson,
-			Kind:   contracts.AuditKindPage,
+			Kind:   contracts.AuditKindTask,
 			From:   connected.Effect.From,
 			To:     connected.Effect.To,
 			Reason: string(connected.Effect.Reason),
 		})
-		d.emitStudioEvent(contracts.StudioEventPagesChanged, map[string]any{"pageId": slot.pageID})
+		d.emitStudioEvent(contracts.StudioEventTasksChanged, map[string]any{"taskId": slot.taskID})
 	}
 
 	assignFrame := contracts.RpcDaemonToClient{
@@ -573,7 +573,7 @@ func (d *Daemon) handleWsDisconnect(client *connectedClient, data wsSocketData) 
 		return
 	}
 
-	slot := d.getSlot(data.PageID)
+	slot := d.getSlot(data.TaskID)
 	if slot == nil {
 		return
 	}
@@ -598,7 +598,7 @@ func (d *Daemon) handleWsDisconnect(client *connectedClient, data wsSocketData) 
 	slot.mu.Unlock()
 
 	if client.role == contracts.ClientRoleBrowser && !reloading && remainingClients == 0 {
-		// Give Studio a brief reload grace window before marking the page closed so F5 reloads keep open tabs alive.
+		// Give Studio a brief reload grace window before marking the task closed so F5 reloads keep open tabs alive.
 		const browserReloadGrace = 1500 * time.Millisecond
 		slot.mu.Lock()
 		if slot.disconnectTimer != nil {
@@ -626,28 +626,28 @@ func (d *Daemon) handleWsDisconnect(client *connectedClient, data wsSocketData) 
 			slot.reloading = false
 			slot.mu.Unlock()
 
-			d.finalizeWsDisconnect(bgCtx, slot, client, contracts.PageTransitionTabClose, true)
+			d.finalizeWsDisconnect(bgCtx, slot, client, contracts.TaskTransitionTabClose, true)
 		})
 		slot.disconnectTimer = timerRef
 		slot.mu.Unlock()
 		return
 	}
 
-	reason := contracts.PageTransitionTabClose
+	reason := contracts.TaskTransitionTabClose
 	if reloading {
-		reason = contracts.PageTransitionReload
+		reason = contracts.TaskTransitionReload
 	}
 	d.finalizeWsDisconnect(ctx, slot, client, reason, !reloading)
 }
 
 func (d *Daemon) finalizeWsDisconnect(
 	ctx context.Context,
-	slot *pageRuntimeSlot,
+	slot *taskRuntimeSlot,
 	client *connectedClient,
-	reason contracts.PageTransitionReason,
+	reason contracts.TaskTransitionReason,
 	emitNotice bool,
 ) {
-	disconnected := d.pages.DisconnectClient(slot.pageID, client.clientID, reason, emitNotice)
+	disconnected := d.tasks.DisconnectClient(slot.taskID, client.clientID, reason, emitNotice)
 
 	if disconnected.Effect != nil {
 		actor := contracts.AuditActorSystem
@@ -656,22 +656,22 @@ func (d *Daemon) finalizeWsDisconnect(
 		}
 		_ = d.appendAudit(ctx, contracts.AuditEvent{
 			TS:     nowISO(),
-			PageID: slot.pageID,
+			TaskID: slot.taskID,
 			Skill:  slot.skill,
 			Actor:  actor,
-			Kind:   contracts.AuditKindPage,
+			Kind:   contracts.AuditKindTask,
 			From:   disconnected.Effect.From,
 			To:     disconnected.Effect.To,
 			Reason: string(disconnected.Effect.Reason),
 		})
-		d.emitStudioEvent(contracts.StudioEventPagesChanged, map[string]any{"pageId": slot.pageID})
+		d.emitStudioEvent(contracts.StudioEventTasksChanged, map[string]any{"taskId": slot.taskID})
 
 		if disconnected.Effect.PromoteClientID != "" && disconnected.Snapshot != nil {
 			slot.mu.Lock()
 			promoted := slot.clients[disconnected.Effect.PromoteClientID]
 			slot.mu.Unlock()
 			if promoted != nil {
-				saved, _ := d.saves.Load(ctx, slot.pageID)
+				saved, _ := d.saves.Load(ctx, slot.taskID)
 				frame := contracts.RpcDaemonToClient{
 					Type:        "lease_promoted",
 					Gen:         disconnected.Snapshot.Gen,
@@ -689,7 +689,7 @@ func (d *Daemon) finalizeWsDisconnect(
 	remaining := len(slot.clients)
 	slot.mu.Unlock()
 	if remaining == 0 && d.capabilities != nil {
-		_ = d.capabilities.CloseWatches(ctx, slot.pageID)
+		_ = d.capabilities.CloseWatches(ctx, slot.taskID)
 	}
 }
 
@@ -715,7 +715,7 @@ func (d *Daemon) handleSyscall(client *connectedClient, data wsSocketData, msg i
 	}
 
 	result, execErr := d.capabilities.Execute(ctx, msg.Method, params, contracts.HostSyscallContext{
-		PageID:        data.PageID,
+		TaskID:        data.TaskID,
 		Skill:         *skill,
 		WorkspaceRoot: data.ProjectDir,
 		EmitWatchEvent: func(ev contracts.FsWatchEvent) {
@@ -753,7 +753,7 @@ func (d *Daemon) handleSyscall(client *connectedClient, data wsSocketData, msg i
 
 func (d *Daemon) handlePersonAct(client *connectedClient, data wsSocketData, msg inboundClientFrame) {
 	ctx := context.Background()
-	slot := d.getOrCreateSlot(data.PageID, data.Skill, data.ProjectDir)
+	slot := d.getOrCreateSlot(data.TaskID, data.Skill, data.ProjectDir)
 
 	if err := slot.acquire(client.ctx); err != nil {
 		return
@@ -767,7 +767,7 @@ func (d *Daemon) handlePersonAct(client *connectedClient, data wsSocketData, msg
 			Type: "error",
 			Error: &contracts.SurfaceErrorShape{
 				Code:    contracts.E_LEASE_LOST,
-				Message: "no active leader for page",
+				Message: "no active leader for task",
 			},
 		})
 		return
@@ -790,7 +790,7 @@ func (d *Daemon) handlePersonAct(client *connectedClient, data wsSocketData, msg
 	}
 
 	genBefore := 0
-	if snap, ok := d.pages.Get(slot.pageID); ok {
+	if snap, ok := d.tasks.Get(slot.taskID); ok {
 		genBefore = snap.Gen
 	}
 
@@ -803,7 +803,7 @@ func (d *Daemon) handlePersonAct(client *connectedClient, data wsSocketData, msg
 		}
 	})
 	if err != nil {
-		d.logf("person_act error on %s (%s): %v", slot.pageID, msg.Handle, err)
+		d.logf("person_act error on %s (%s): %v", slot.taskID, msg.Handle, err)
 		client.send(contracts.RpcDaemonToClient{
 			Type: "error",
 			Error: &contracts.SurfaceErrorShape{
@@ -817,7 +817,7 @@ func (d *Daemon) handlePersonAct(client *connectedClient, data wsSocketData, msg
 	if !result.OK {
 		_ = d.appendAudit(ctx, contracts.AuditEvent{
 			TS:        nowISO(),
-			PageID:    slot.pageID,
+			TaskID:    slot.taskID,
 			Skill:     slot.skill,
 			Actor:     contracts.AuditActorPerson,
 			Kind:      contracts.AuditKindAct,
@@ -841,11 +841,11 @@ func (d *Daemon) handlePersonAct(client *connectedClient, data wsSocketData, msg
 
 	genAfter := genBefore
 	if !result.Quiet {
-		if nextGen, advErr := d.pages.AdvanceGen(slot.pageID); advErr == nil {
+		if nextGen, advErr := d.tasks.AdvanceGen(slot.taskID); advErr == nil {
 			genAfter = nextGen
 		}
 		_ = d.persistCheckpoint(ctx, slot, leader, genAfter)
-		d.emitStudioEvent(contracts.StudioEventPagesChanged, map[string]any{"pageId": slot.pageID})
+		d.emitStudioEvent(contracts.StudioEventTasksChanged, map[string]any{"taskId": slot.taskID})
 	}
 
 	route := result.Route
@@ -855,7 +855,7 @@ func (d *Daemon) handlePersonAct(client *connectedClient, data wsSocketData, msg
 	if route == "" {
 		route = "/"
 	}
-	d.pages.SetRoute(slot.pageID, route)
+	d.tasks.SetRoute(slot.taskID, route)
 
 	view, viewErr := callClient[contracts.ViewSnapshot](ctx, d, leader, func(id string) contracts.RpcDaemonToClient {
 		return contracts.RpcDaemonToClient{
@@ -872,7 +872,7 @@ func (d *Daemon) handlePersonAct(client *connectedClient, data wsSocketData, msg
 
 	_ = d.appendAudit(ctx, contracts.AuditEvent{
 		TS:        nowISO(),
-		PageID:    slot.pageID,
+		TaskID:    slot.taskID,
 		Skill:     slot.skill,
 		Actor:     contracts.AuditActorPerson,
 		Kind:      contracts.AuditKindAct,
@@ -899,7 +899,7 @@ func (d *Daemon) handlePersonAct(client *connectedClient, data wsSocketData, msg
 
 func (d *Daemon) handlePersonView(client *connectedClient, data wsSocketData, msg inboundClientFrame) {
 	ctx := context.Background()
-	slot := d.getOrCreateSlot(data.PageID, data.Skill, data.ProjectDir)
+	slot := d.getOrCreateSlot(data.TaskID, data.Skill, data.ProjectDir)
 
 	if err := slot.acquire(client.ctx); err != nil {
 		return
@@ -915,14 +915,14 @@ func (d *Daemon) handlePersonView(client *connectedClient, data wsSocketData, ms
 	}
 
 	gen := 0
-	if snap, ok := d.pages.Get(slot.pageID); ok {
+	if snap, ok := d.tasks.Get(slot.taskID); ok {
 		gen = snap.Gen
 	}
 	route := msg.Route
 	if route == "" {
 		route = "/"
 	}
-	d.pages.SetRoute(slot.pageID, route)
+	d.tasks.SetRoute(slot.taskID, route)
 
 	view, err := callClient[contracts.ViewSnapshot](ctx, d, leader, func(id string) contracts.RpcDaemonToClient {
 		return contracts.RpcDaemonToClient{
@@ -932,7 +932,7 @@ func (d *Daemon) handlePersonView(client *connectedClient, data wsSocketData, ms
 		}
 	})
 	if err != nil {
-		d.logf("person_view error on %s: %v", slot.pageID, err)
+		d.logf("person_view error on %s: %v", slot.taskID, err)
 		return
 	}
 	normalizeViewSnapshot(&view)
@@ -947,7 +947,7 @@ func (d *Daemon) handlePersonView(client *connectedClient, data wsSocketData, ms
 }
 
 func (d *Daemon) handleStateFlush(data wsSocketData, rawState json.RawMessage) {
-	slot := d.getSlot(data.PageID)
+	slot := d.getSlot(data.TaskID)
 	if slot != nil && slot.isReloading() {
 		return
 	}
@@ -956,7 +956,7 @@ func (d *Daemon) handleStateFlush(data wsSocketData, rawState json.RawMessage) {
 		_ = json.Unmarshal(rawState, &state)
 	}
 	gen := 0
-	if snap, ok := d.pages.Get(data.PageID); ok {
+	if snap, ok := d.tasks.Get(data.TaskID); ok {
 		gen = snap.Gen
 	}
 	title := ""
@@ -965,7 +965,7 @@ func (d *Daemon) handleStateFlush(data wsSocketData, rawState json.RawMessage) {
 	}
 	_ = d.saves.Save(context.Background(), contracts.SaveEnvelope{
 		SchemaVersion: 1,
-		PageID:        data.PageID,
+		TaskID:        data.TaskID,
 		Skill:         data.Skill,
 		Title:         title,
 		ProjectDir:    data.ProjectDir,

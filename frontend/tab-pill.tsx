@@ -22,14 +22,14 @@ import {
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "babavoss/ui"
-import type { ApiPageSummary } from "../sdk/contracts/index.ts"
+import type { ApiTaskSummary } from "../sdk/contracts/index.ts"
 import { useStudio } from "./context.tsx"
 import { RING } from "./skills/parts.tsx"
 
-export function cleanTabTitle(tab: ApiPageSummary): string {
+export function cleanTabTitle(tab: ApiTaskSummary): string {
   const raw = tab.title?.trim()
   if (!raw) {
-    return tab.pageId
+    return tab.taskId
   }
   const escaped = tab.skill.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
   const stripped = raw.replace(new RegExp(`^${escaped}\\s*[:·—-]\\s*`, "i"), "").trim()
@@ -72,16 +72,16 @@ function hashSeed(input: string): number {
   return hash >>> 0
 }
 
-function identiconCells(pageId: string): {
+function identiconCells(taskId: string): {
   readonly hue: number
   readonly cells: ReadonlyArray<readonly [number, number]>
 } {
-  const hash = hashSeed(pageId)
+  const hash = hashSeed(taskId)
   const hue = hash % 360
   const cells: Array<readonly [number, number]> = []
 
   // 5x5 horizontally symmetric pixel pattern derived from deterministic hash bits.
-  let bits = hash ^ hashSeed(`${pageId}:grid`)
+  let bits = hash ^ hashSeed(`${taskId}:grid`)
   for (let row = 0; row < 5; row += 1) {
     for (let col = 0; col < 3; col += 1) {
       bits = Math.imul(bits ^ (bits >>> 13), 2246822507) >>> 0
@@ -102,17 +102,17 @@ function identiconCells(pageId: string): {
   return { hue, cells }
 }
 
-/** Deterministic circular 5×5 symmetric pixel avatar derived from a tab's `pageId`: the one mark that identifies a tab. */
+/** Deterministic circular 5×5 symmetric pixel avatar derived from a tab's `taskId`: the one mark that identifies a tab. */
 export function TabAvatar({
-  pageId,
+  taskId,
   muted = false,
   className,
 }: {
-  readonly pageId: string
+  readonly taskId: string
   readonly muted?: boolean
   readonly className?: string
 }) {
-  const { hue, cells } = identiconCells(pageId)
+  const { hue, cells } = identiconCells(taskId)
   const bg = muted ? `oklch(0.28 0.015 ${hue})` : `oklch(0.28 0.055 ${hue})`
   const fg = muted ? `oklch(0.68 0.03 ${hue})` : `oklch(0.80 0.145 ${hue})`
 
@@ -144,56 +144,56 @@ export function TabPill({
   menuItems,
   onSelect,
 }: {
-  readonly tab: ApiPageSummary
+  readonly tab: ApiTaskSummary
   readonly active?: boolean
   /** `bar`: a square, full-height task-bar tab for the header strip. `chip`: a small pill for the stash. */
   readonly variant?: "chip" | "bar"
-  /** Replaces the page title, e.g. with the skill name in the header strip. */
+  /** Replaces the task title, e.g. with the skill name in the header strip. */
   readonly label?: string
   /** Extra `DropdownMenuItem`s shown above the per-tab ones. */
   readonly menuItems?: ReactNode
-  readonly onSelect: (pageId: string) => void
+  readonly onSelect: (taskId: string) => void
 }) {
   const {
-    unreadPages,
+    unreadTasks,
     pendingTabIds,
     closingTabIds,
-    snapshotsByPageId,
+    snapshotsByTaskId,
     loadSnapshots,
     requestSaveSnapshot,
     restoreSnapshot,
     deleteSnapshot,
-    resetPage,
-    reloadPage,
-    closePage,
-    deletePage,
+    resetTask,
+    reloadTask,
+    closeTask,
+    deleteTask,
     notify,
   } = useStudio()
 
   const isClosed = tab.runtime === "closed"
-  const isPending = pendingTabIds.has(tab.pageId)
-  const isClosing = closingTabIds.has(tab.pageId)
+  const isPending = pendingTabIds.has(tab.taskId)
+  const isClosing = closingTabIds.has(tab.taskId)
   const isBusy = isPending || isClosing
-  const isUnread = unreadPages.has(tab.pageId)
-  const pageTitle = cleanTabTitle(tab)
-  const label = labelOverride ?? pageTitle
-  const snapshots = snapshotsByPageId[tab.pageId] ?? []
-  const snapshotCount = snapshotsByPageId[tab.pageId] ? snapshots.length : (tab.snapshotCount ?? 0)
+  const isUnread = unreadTasks.has(tab.taskId)
+  const taskTitle = cleanTabTitle(tab)
+  const label = labelOverride ?? taskTitle
+  const snapshots = snapshotsByTaskId[tab.taskId] ?? []
+  const snapshotCount = snapshotsByTaskId[tab.taskId] ? snapshots.length : (tab.snapshotCount ?? 0)
   const [menuOpen, setMenuOpen] = useState(false)
   const bar = variant === "bar"
 
   const setMenu = (open: boolean) => {
     setMenuOpen(open)
     if (open) {
-      void loadSnapshots(tab.pageId)
+      void loadSnapshots(tab.taskId)
     }
   }
 
   const handleDismiss = () => {
     if (isClosed) {
-      void deletePage(tab.pageId)
+      void deleteTask(tab.taskId)
     } else {
-      void closePage(tab.pageId)
+      void closeTask(tab.taskId)
     }
   }
 
@@ -201,7 +201,7 @@ export function TabPill({
     <DropdownMenu open={menuOpen} onOpenChange={setMenu}>
       <div
         data-slot="tab-pill"
-        data-page-id={tab.pageId}
+        data-task-id={tab.taskId}
         data-state={isClosing ? "closing" : isPending ? "opening" : isClosed ? "saved" : active ? "active" : "open"}
         aria-busy={isBusy || undefined}
         onContextMenu={(e) => {
@@ -231,7 +231,7 @@ export function TabPill({
               RING,
             )}
           >
-            <TabAvatar pageId={tab.pageId} muted={isClosed || isBusy} />
+            <TabAvatar taskId={tab.taskId} muted={isClosed || isBusy} />
           </button>
         </DropdownMenuTrigger>
 
@@ -239,8 +239,8 @@ export function TabPill({
           type="button"
           role={bar ? "tab" : undefined}
           aria-selected={bar ? active : undefined}
-          title={labelOverride && pageTitle !== tab.pageId ? `${label} · ${pageTitle} (${tab.pageId})` : `${label} (${tab.pageId})`}
-          onClick={() => onSelect(tab.pageId)}
+          title={labelOverride && taskTitle !== tab.taskId ? `${label} · ${taskTitle} (${tab.taskId})` : `${label} (${tab.taskId})`}
+          onClick={() => onSelect(tab.taskId)}
           onMouseDown={(e) => e.button === 1 && e.preventDefault()}
           onAuxClick={(e) => {
             if (e.button === 1) {
@@ -272,7 +272,7 @@ export function TabPill({
         {menuItems}
         {menuItems && <DropdownMenuSeparator />}
         {!isClosed && (
-          <DropdownMenuItem onSelect={() => requestSaveSnapshot(tab.pageId)}>
+          <DropdownMenuItem onSelect={() => requestSaveSnapshot(tab.taskId)}>
             <BookmarkPlusIcon aria-hidden />
             Save snapshot…
           </DropdownMenuItem>
@@ -294,7 +294,7 @@ export function TabPill({
               snapshots.map((snap) => (
                 <DropdownMenuItem
                   key={snap.id}
-                  onSelect={() => void restoreSnapshot(tab.pageId, snap.id)}
+                  onSelect={() => void restoreSnapshot(tab.taskId, snap.id)}
                   className="group/snap gap-2"
                 >
                   <span className="min-w-0 flex-1 truncate">
@@ -315,7 +315,7 @@ export function TabPill({
                     onClick={(e) => {
                       e.preventDefault()
                       e.stopPropagation()
-                      void deleteSnapshot(tab.pageId, snap.id)
+                      void deleteSnapshot(tab.taskId, snap.id)
                     }}
                     className={cn(
                       "inline-flex size-4 shrink-0 cursor-pointer items-center justify-center rounded-sm text-muted-foreground opacity-0 transition-opacity hover:text-destructive group-hover/snap:opacity-100 focus-visible:opacity-100",
@@ -329,13 +329,13 @@ export function TabPill({
             )}
           </DropdownMenuSubContent>
         </DropdownMenuSub>
-        <DropdownMenuItem onSelect={() => void resetPage(tab.pageId)}>
+        <DropdownMenuItem onSelect={() => void resetTask(tab.taskId)}>
           <RotateCcwIcon aria-hidden />
           Reset (clean)
         </DropdownMenuItem>
         <DropdownMenuSeparator />
         {!isClosed && (
-          <DropdownMenuItem onSelect={() => void reloadPage(tab.pageId)}>
+          <DropdownMenuItem onSelect={() => void reloadTask(tab.taskId)}>
             <RefreshCwIcon aria-hidden />
             Reload tab
           </DropdownMenuItem>
@@ -346,15 +346,15 @@ export function TabPill({
         </DropdownMenuItem>
         <DropdownMenuItem
           onSelect={() => {
-            void navigator.clipboard?.writeText(tab.pageId)
-            notify(`Copied ${tab.pageId}`)
+            void navigator.clipboard?.writeText(tab.taskId)
+            notify(`Copied ${tab.taskId}`)
           }}
         >
           <CopyIcon aria-hidden />
-          Copy pageId
+          Copy taskId
         </DropdownMenuItem>
         {!isClosed && (
-          <DropdownMenuItem onSelect={() => void closePage(tab.pageId)}>
+          <DropdownMenuItem onSelect={() => void closeTask(tab.taskId)}>
             <XIcon aria-hidden />
             Close tab
           </DropdownMenuItem>
@@ -362,7 +362,7 @@ export function TabPill({
         <DropdownMenuSeparator />
         <DropdownMenuItem
           variant="destructive"
-          onSelect={() => void deletePage(tab.pageId)}
+          onSelect={() => void deleteTask(tab.taskId)}
         >
           <Trash2Icon aria-hidden />
           Delete saved state

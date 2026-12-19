@@ -45,15 +45,15 @@ func TestJournalInviteAnchorAuditJoinAndStale(t *testing.T) {
 	if err != nil {
 		t.Fatalf("AddProject: %v", err)
 	}
-	opened, err := d.OpenPage(ctx, contracts.ApiOpenPageRequest{Skill: "picky", Headless: true, ProjectDir: project})
+	opened, err := d.OpenTask(ctx, contracts.ApiOpenTaskRequest{Skill: "picky", Headless: true, ProjectDir: project})
 	if err != nil {
-		t.Fatalf("OpenPage: %v", err)
+		t.Fatalf("OpenTask: %v", err)
 	}
 
 	// The invite fires once, on the refusal that completes the streak (default refusal loop = 3).
 	refuse := func() contracts.ApiActResponse {
 		t.Helper()
-		res, actErr := d.PerformAct(ctx, contracts.ApiActRequest{PageID: opened.PageID, Handle: "record", Gen: 0})
+		res, actErr := d.PerformAct(ctx, contracts.ApiActRequest{TaskID: opened.TaskID, Handle: "record", Gen: 0})
 		if actErr != nil || res.Status != 422 {
 			t.Fatalf("expected a 422 refusal, got %+v err=%v", res, actErr)
 		}
@@ -75,17 +75,17 @@ func TestJournalInviteAnchorAuditJoinAndStale(t *testing.T) {
 		return doReq(t, http.MethodPost, d.BaseURL()+"/__api/journal", "", auth, body)
 	}
 
-	// A page-addressed entry is normalized, stamped, and anchored to the refusal it follows.
+	// A task-addressed entry is normalized, stamped, and anchored to the refusal it follows.
 	written := decodeBodyJSON[contracts.ApiJournalWriteResponse](t, post(map[string]any{
-		"target": opened.PageID,
+		"target": opened.TaskID,
 		"text":   "  record refused me;\n facts never say a review must be open  ",
 	}))
 	entry := written.Entry
 	if !written.OK || written.File != journalFile {
 		t.Fatalf("unexpected write response: %+v", written)
 	}
-	if entry.Skill != "picky" || entry.PageID != opened.PageID || entry.Actor != contracts.AuditActorAgent {
-		t.Fatalf("entry not stamped with its page: %+v", entry)
+	if entry.Skill != "picky" || entry.TaskID != opened.TaskID || entry.Actor != contracts.AuditActorAgent {
+		t.Fatalf("entry not stamped with its task: %+v", entry)
 	}
 	if entry.Text != "record refused me; facts never say a review must be open" {
 		t.Fatalf("text not folded to one line: %q", entry.Text)
@@ -107,7 +107,7 @@ func TestJournalInviteAnchorAuditJoinAndStale(t *testing.T) {
 	skillLevel := decodeBodyJSON[contracts.ApiJournalWriteResponse](t, post(map[string]any{
 		"target": "picky", "text": "promptware never says how to open a review", "projectDir": project,
 	}))
-	if skillLevel.Entry.PageID != "" || skillLevel.Entry.After != nil || skillLevel.Entry.Skill != "picky" {
+	if skillLevel.Entry.TaskID != "" || skillLevel.Entry.After != nil || skillLevel.Entry.Skill != "picky" {
 		t.Fatalf("unexpected skill-level entry: %+v", skillLevel.Entry)
 	}
 
@@ -118,10 +118,10 @@ func TestJournalInviteAnchorAuditJoinAndStale(t *testing.T) {
 		t.Fatalf("empty text: status %d, want 400", resp.StatusCode)
 	}
 
-	// The journal rides along with the skill's audit, and narrows to a page on request.
+	// The journal rides along with the skill's audit, and narrows to a task on request.
 	auditURL := d.BaseURL() + "/__api/audit?scope=project&project=" + url.QueryEscape(proj.Slug) + "&skill=picky"
 	audit := decodeBodyJSON[contracts.ApiAuditResponse](t, doReq(t, http.MethodGet, auditURL, "", auth, nil))
-	if len(audit.Journal) != 2 || audit.Journal[0].PageID != opened.PageID || audit.Journal[1].PageID != "" {
+	if len(audit.Journal) != 2 || audit.Journal[0].TaskID != opened.TaskID || audit.Journal[1].TaskID != "" {
 		t.Fatalf("expected both entries oldest-first in the skill audit, got %+v", audit.Journal)
 	}
 	if audit.Journal[0].Stale || audit.Journal[1].Stale {
@@ -131,13 +131,13 @@ func TestJournalInviteAnchorAuditJoinAndStale(t *testing.T) {
 	if len(other.Journal) != 0 {
 		t.Fatalf("another skill's audit must not show these entries: %+v", other.Journal)
 	}
-	paged := decodeBodyJSON[contracts.ApiJournalResponse](t, doReq(t, http.MethodGet, d.BaseURL()+"/__api/journal?target="+url.QueryEscape(opened.PageID), "", auth, nil))
+	paged := decodeBodyJSON[contracts.ApiJournalResponse](t, doReq(t, http.MethodGet, d.BaseURL()+"/__api/journal?target="+url.QueryEscape(opened.TaskID), "", auth, nil))
 	if len(paged.Entries) != 1 || paged.File != journalFile {
-		t.Fatalf("expected one entry for the page, got %+v", paged)
+		t.Fatalf("expected one entry for the task, got %+v", paged)
 	}
 
 	// A success resets the streak, so the next run of refusals invites again.
-	if ok, actErr := d.PerformAct(ctx, contracts.ApiActRequest{PageID: opened.PageID, Handle: "ok", Gen: 0}); actErr != nil || !ok.OK {
+	if ok, actErr := d.PerformAct(ctx, contracts.ApiActRequest{TaskID: opened.TaskID, Handle: "ok", Gen: 0}); actErr != nil || !ok.OK {
 		t.Fatalf("expected ok act, got %+v err=%v", ok, actErr)
 	}
 

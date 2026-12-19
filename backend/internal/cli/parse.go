@@ -22,7 +22,7 @@ const (
 	CommandService   CommandKind = "service"
 	CommandDaemon    CommandKind = "daemon"
 	CommandSkills    CommandKind = "skills"
-	CommandPages     CommandKind = "pages"
+	CommandTasks     CommandKind = "tasks"
 	CommandOpen      CommandKind = "open"
 	CommandClose     CommandKind = "close"
 	CommandReload    CommandKind = "reload"
@@ -58,7 +58,7 @@ type ParsedCliCommand struct {
 	Subcommand string
 	Foreground bool
 	Skill      string
-	PageID     string
+	TaskID     string
 	SnapshotID string
 	Label      string
 	Text       string
@@ -184,17 +184,17 @@ func ParsePayloadTokens(tokens []string) (any, error) {
 	return nil, nil
 }
 
-// ParsePageInvocation parses a single page view or act invocation into an ApiBatchStep.
-func ParsePageInvocation(tokens []string, full bool) (contracts.ApiBatchStep, error) {
+// ParseTaskInvocation parses a single task view or act invocation into an ApiBatchStep.
+func ParseTaskInvocation(tokens []string, full bool) (contracts.ApiBatchStep, error) {
 	if len(tokens) == 0 || tokens[0] == "" {
-		return contracts.ApiBatchStep{}, errors.New("Missing pageId in expression")
+		return contracts.ApiBatchStep{}, errors.New("Missing taskId in expression")
 	}
 
-	pageID := tokens[0]
+	taskID := tokens[0]
 	if len(tokens) == 1 {
 		return contracts.ApiBatchStep{
 			Kind:   "view",
-			PageID: pageID,
+			TaskID: taskID,
 			Route:  "/",
 			Full:   full,
 		}, nil
@@ -203,7 +203,7 @@ func ParsePageInvocation(tokens []string, full bool) (contracts.ApiBatchStep, er
 	second := tokens[1]
 	if second == "act" {
 		if len(tokens) < 3 || tokens[2] == "" {
-			return contracts.ApiBatchStep{}, fmt.Errorf("Missing handle after %q", pageID+" act")
+			return contracts.ApiBatchStep{}, fmt.Errorf("Missing handle after %q", taskID+" act")
 		}
 		payload, err := ParsePayloadTokens(tokens[3:])
 		if err != nil {
@@ -211,7 +211,7 @@ func ParsePageInvocation(tokens []string, full bool) (contracts.ApiBatchStep, er
 		}
 		return contracts.ApiBatchStep{
 			Kind:    "act",
-			PageID:  pageID,
+			TaskID:  taskID,
 			Handle:  tokens[2],
 			Payload: payload,
 		}, nil
@@ -221,7 +221,7 @@ func ParsePageInvocation(tokens []string, full bool) (contracts.ApiBatchStep, er
 		if len(tokens) == 2 {
 			return contracts.ApiBatchStep{
 				Kind:   "view",
-				PageID: pageID,
+				TaskID: taskID,
 				Route:  second,
 				Full:   full,
 			}, nil
@@ -230,7 +230,7 @@ func ParsePageInvocation(tokens []string, full bool) (contracts.ApiBatchStep, er
 		third := tokens[2]
 		if third == "act" {
 			if len(tokens) < 4 || tokens[3] == "" {
-				return contracts.ApiBatchStep{}, fmt.Errorf("Missing handle after %q", pageID+" "+second+" act")
+				return contracts.ApiBatchStep{}, fmt.Errorf("Missing handle after %q", taskID+" "+second+" act")
 			}
 			payload, err := ParsePayloadTokens(tokens[4:])
 			if err != nil {
@@ -238,7 +238,7 @@ func ParsePageInvocation(tokens []string, full bool) (contracts.ApiBatchStep, er
 			}
 			return contracts.ApiBatchStep{
 				Kind:    "act",
-				PageID:  pageID,
+				TaskID:  taskID,
 				Handle:  tokens[3],
 				Route:   second,
 				Payload: payload,
@@ -251,7 +251,7 @@ func ParsePageInvocation(tokens []string, full bool) (contracts.ApiBatchStep, er
 		}
 		return contracts.ApiBatchStep{
 			Kind:    "act",
-			PageID:  pageID,
+			TaskID:  taskID,
 			Handle:  third,
 			Route:   second,
 			Payload: payload,
@@ -264,7 +264,7 @@ func ParsePageInvocation(tokens []string, full bool) (contracts.ApiBatchStep, er
 	}
 	return contracts.ApiBatchStep{
 		Kind:    "act",
-		PageID:  pageID,
+		TaskID:  taskID,
 		Handle:  second,
 		Payload: payload,
 	}, nil
@@ -390,7 +390,7 @@ func ParseCliArgs(argv []string) (ParsedCliCommand, error) {
 				filtered = append(filtered, tok)
 			}
 
-			step, err := ParsePageInvocation(filtered, stepFull)
+			step, err := ParseTaskInvocation(filtered, stepFull)
 			if err != nil {
 				return ParsedCliCommand{}, err
 			}
@@ -410,8 +410,8 @@ func ParseCliArgs(argv []string) (ParsedCliCommand, error) {
 
 	head := positional[0]
 	switch head {
-	case "pages", "ls", "/":
-		return ParsedCliCommand{Kind: CommandPages, Flags: flags}, nil
+	case "tasks", "ls", "/":
+		return ParsedCliCommand{Kind: CommandTasks, Flags: flags}, nil
 
 	case "skills":
 		return ParsedCliCommand{Kind: CommandSkills, Flags: flags}, nil
@@ -461,27 +461,27 @@ func ParseCliArgs(argv []string) (ParsedCliCommand, error) {
 
 	case "close":
 		if len(positional) < 2 || positional[1] == "" {
-			return ParsedCliCommand{}, errors.New("Usage: baba close <pageId>")
+			return ParsedCliCommand{}, errors.New("Usage: baba close <taskId>")
 		}
 		return ParsedCliCommand{
 			Kind:   CommandClose,
-			PageID: positional[1],
+			TaskID: positional[1],
 			Flags:  flags,
 		}, nil
 
 	case "reload":
 		if len(positional) < 2 || positional[1] == "" {
-			return ParsedCliCommand{}, errors.New("Usage: baba reload <pageId>")
+			return ParsedCliCommand{}, errors.New("Usage: baba reload <taskId>")
 		}
 		return ParsedCliCommand{
 			Kind:   CommandReload,
-			PageID: positional[1],
+			TaskID: positional[1],
 			Flags:  flags,
 		}, nil
 
 	case "snapshot":
 		if len(positional) < 2 || positional[1] == "" {
-			return ParsedCliCommand{}, errors.New("Usage: baba snapshot <pageId> [label...]")
+			return ParsedCliCommand{}, errors.New("Usage: baba snapshot <taskId> [label...]")
 		}
 		label := ""
 		if len(positional) > 2 {
@@ -489,39 +489,39 @@ func ParseCliArgs(argv []string) (ParsedCliCommand, error) {
 		}
 		return ParsedCliCommand{
 			Kind:   CommandSnapshot,
-			PageID: positional[1],
+			TaskID: positional[1],
 			Label:  label,
 			Flags:  flags,
 		}, nil
 
 	case "snapshots":
 		if len(positional) < 2 || positional[1] == "" {
-			return ParsedCliCommand{}, errors.New("Usage: baba snapshots <pageId>")
+			return ParsedCliCommand{}, errors.New("Usage: baba snapshots <taskId>")
 		}
 		return ParsedCliCommand{
 			Kind:   CommandSnapshots,
-			PageID: positional[1],
+			TaskID: positional[1],
 			Flags:  flags,
 		}, nil
 
 	case "restore":
 		if len(positional) < 3 || positional[1] == "" || positional[2] == "" {
-			return ParsedCliCommand{}, errors.New("Usage: baba restore <pageId> <snapshotId>")
+			return ParsedCliCommand{}, errors.New("Usage: baba restore <taskId> <snapshotId>")
 		}
 		return ParsedCliCommand{
 			Kind:       CommandRestore,
-			PageID:     positional[1],
+			TaskID:     positional[1],
 			SnapshotID: positional[2],
 			Flags:      flags,
 		}, nil
 
 	case "reset":
 		if len(positional) < 2 || positional[1] == "" {
-			return ParsedCliCommand{}, errors.New("Usage: baba reset <pageId>")
+			return ParsedCliCommand{}, errors.New("Usage: baba reset <taskId>")
 		}
 		return ParsedCliCommand{
 			Kind:   CommandReset,
-			PageID: positional[1],
+			TaskID: positional[1],
 			Flags:  flags,
 		}, nil
 
@@ -549,31 +549,31 @@ func ParseCliArgs(argv []string) (ParsedCliCommand, error) {
 		}, nil
 
 	case "diagnose":
-		pageID := ""
+		taskID := ""
 		if len(positional) > 1 {
-			pageID = positional[1]
+			taskID = positional[1]
 		}
 		return ParsedCliCommand{
 			Kind:   CommandDiagnose,
-			PageID: pageID,
+			TaskID: taskID,
 			Flags:  flags,
 		}, nil
 	}
 
-	// `baba journal` reads the workspace journal; `baba <pageId|skill> journal [text...]` reads or appends.
+	// `baba journal` reads the workspace journal; `baba <taskId|skill> journal [text...]` reads or appends.
 	if head == "journal" && len(positional) == 1 {
 		return ParsedCliCommand{Kind: CommandJournal, Flags: flags}, nil
 	}
 	if len(positional) >= 2 && positional[1] == "journal" {
 		return ParsedCliCommand{
 			Kind:   CommandJournal,
-			PageID: head,
+			TaskID: head,
 			Text:   strings.Join(positional[2:], " "),
 			Flags:  flags,
 		}, nil
 	}
 
-	step, err := ParsePageInvocation(positional, flags.Full)
+	step, err := ParseTaskInvocation(positional, flags.Full)
 	if err != nil {
 		return ParsedCliCommand{}, err
 	}
@@ -581,7 +581,7 @@ func ParseCliArgs(argv []string) (ParsedCliCommand, error) {
 	if step.Kind == "view" {
 		return ParsedCliCommand{
 			Kind:   CommandView,
-			PageID: step.PageID,
+			TaskID: step.TaskID,
 			Route:  step.Route,
 			Flags:  flags,
 		}, nil
@@ -589,7 +589,7 @@ func ParseCliArgs(argv []string) (ParsedCliCommand, error) {
 
 	return ParsedCliCommand{
 		Kind:    CommandAct,
-		PageID:  step.PageID,
+		TaskID:  step.TaskID,
 		Handle:  step.Handle,
 		Route:   step.Route,
 		Payload: step.Payload,

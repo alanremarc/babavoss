@@ -1,4 +1,4 @@
-// Host health sampling (RSS, heap, CPU, page counts) and OS service manager adapter.
+// Host health sampling (RSS, heap, CPU, task counts) and OS service manager adapter.
 package daemon
 
 import (
@@ -10,8 +10,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/alanremarc/babavoss/backend/internal/contracts"
 	"github.com/alanremarc/babavoss/backend/internal/adapters/service"
+	"github.com/alanremarc/babavoss/backend/internal/contracts"
 )
 
 func readRSSBytes(memStats *runtime.MemStats) int64 {
@@ -69,15 +69,15 @@ func (d *Daemon) sampleHealth() contracts.HostHealth {
 	}
 	rssBytes := readRSSBytes(&mem)
 
-	snapshots := d.pages.List(false)
-	browserPages := 0
-	headlessPages := 0
+	snapshots := d.tasks.List(false)
+	browserTasks := 0
+	headlessTasks := 0
 	for _, snap := range snapshots {
 		switch snap.Runtime {
-		case contracts.PageRuntimeBrowser:
-			browserPages++
-		case contracts.PageRuntimeHeadless:
-			headlessPages++
+		case contracts.TaskRuntimeBrowser:
+			browserTasks++
+		case contracts.TaskRuntimeHeadless:
+			headlessTasks++
 		}
 	}
 
@@ -102,9 +102,9 @@ func (d *Daemon) sampleHealth() contracts.HostHealth {
 		HeapUsedBytes:      heapUsed,
 		HeapTotalBytes:     heapTotal,
 		CPUPercent:         cpuPercent,
-		OpenPages:          browserPages + headlessPages,
-		BrowserPages:       browserPages,
-		HeadlessPages:      headlessPages,
+		OpenTasks:          browserTasks + headlessTasks,
+		BrowserTasks:       browserTasks,
+		HeadlessTasks:      headlessTasks,
 		SSEClients:         sseCount,
 		PendingPermissions: pendingCount,
 	}

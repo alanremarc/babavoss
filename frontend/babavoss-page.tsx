@@ -20,7 +20,7 @@ export function BabavossPage({
 }) {
   const { navigate, projects, settings } = useStudio()
 
-  // With no workspace registered there is nothing to list: the page is the workspace picker alone.
+  // With no workspace registered there is nothing to list: the home tab is the workspace picker alone.
   if (projects.length === 0) {
     return <div className="flex h-full min-h-0 flex-1 flex-col overflow-hidden">{children}</div>
   }

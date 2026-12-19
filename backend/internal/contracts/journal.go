@@ -23,7 +23,7 @@ type JournalEntry struct {
 	Skill        string         `json:"skill"`
 	Text         string         `json:"text"`
 	Actor        AuditActor     `json:"actor"`
-	PageID       string         `json:"pageId,omitempty"`
+	TaskID       string         `json:"taskId,omitempty"`
 	Gen          int            `json:"gen,omitempty"`
 	BundleSha256 string         `json:"bundleSha256,omitempty"`
 	After        *JournalAnchor `json:"after,omitempty"`
@@ -37,7 +37,7 @@ type JournalFile struct {
 	Entries       []JournalEntry `json:"entries"`
 }
 
-// ApiJournalWriteRequest is sent to POST /__api/journal. Target is a pageId or a skill name.
+// ApiJournalWriteRequest is sent to POST /__api/journal. Target is a taskId or a skill name.
 type ApiJournalWriteRequest struct {
 	Target     string `json:"target"`
 	Text       string `json:"text"`

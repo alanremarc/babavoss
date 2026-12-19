@@ -41,8 +41,8 @@ func TestErrorCodesAndCapabilities(t *testing.T) {
 		t.Fatalf("expected host.magic to be invalid")
 	}
 
-	errShape := SurfaceErrorShape{Code: E_NOT_FOUND, Message: "missing page"}
-	if errShape.Error() != "E_NOT_FOUND: missing page" {
+	errShape := SurfaceErrorShape{Code: E_NOT_FOUND, Message: "missing task"}
+	if errShape.Error() != "E_NOT_FOUND: missing task" {
 		t.Fatalf("unexpected Error(): %q", errShape.Error())
 	}
 }
@@ -111,7 +111,7 @@ func TestViewReadResultJSONZeroFromGen(t *testing.T) {
 func TestAuditEventJSONKindParity(t *testing.T) {
 	viewEv := AuditEvent{
 		TS:        "2026-12-17T20:00:00Z",
-		PageID:    "p-1",
+		TaskID:    "p-1",
 		Skill:     "board",
 		Actor:     AuditActorAgent,
 		Kind:      AuditKindView,
@@ -129,7 +129,7 @@ func TestAuditEventJSONKindParity(t *testing.T) {
 	if err := json.Unmarshal(b, &m); err != nil {
 		t.Fatalf("unmarshal failed: %v", err)
 	}
-	for _, required := range []string{"ts", "pageId", "skill", "actor", "kind", "route", "gen", "viewBytes", "diffBytes", "latencyMs"} {
+	for _, required := range []string{"ts", "taskId", "skill", "actor", "kind", "route", "gen", "viewBytes", "diffBytes", "latencyMs"} {
 		if _, ok := m[required]; !ok {
 			t.Fatalf("missing required field %q in %s", required, string(b))
 		}
@@ -140,7 +140,7 @@ func TestAuditEventJSONKindParity(t *testing.T) {
 
 	actEv := AuditEvent{
 		TS:        "2026-12-17T20:00:01Z",
-		PageID:    "p-1",
+		TaskID:    "p-1",
 		Skill:     "board",
 		Actor:     AuditActorAgent,
 		Kind:      AuditKindAct,
@@ -191,7 +191,7 @@ func TestRpcAndApiActResponseJSONParity(t *testing.T) {
 	conflict := ApiActResponse{
 		OK:          false,
 		Status:      409,
-		PageID:      "p-1",
+		TaskID:      "p-1",
 		Skill:       "notes",
 		ExpectedGen: 0,
 		CurrentGen:  2,
@@ -216,12 +216,12 @@ func TestRpcAndApiActResponseJSONParity(t *testing.T) {
 		t.Fatalf("expected non-null empty notices array in %s", string(b))
 	}
 
-	pageSnap := PageSnapshot{
-		PageID:            "p-1",
+	taskSnap := TaskSnapshot{
+		TaskID:            "p-1",
 		Skill:             "notes",
 		ProjectDir:        "/work",
-		State:             PageStateClosed,
-		Runtime:           PageRuntimeClosed,
+		State:             TaskStateClosed,
+		Runtime:           TaskRuntimeClosed,
 		LeaderClientID:    nil,
 		FollowerClientIDs: []string{},
 		Gen:               0,
@@ -229,16 +229,58 @@ func TestRpcAndApiActResponseJSONParity(t *testing.T) {
 		CreatedAt:         "2026-12-17T20:00:00Z",
 		UpdatedAt:         "2026-12-17T20:00:00Z",
 	}
-	b, err = json.Marshal(pageSnap)
+	b, err = json.Marshal(taskSnap)
 	if err != nil {
-		t.Fatalf("marshal PageSnapshot failed: %v", err)
+		t.Fatalf("marshal TaskSnapshot failed: %v", err)
 	}
 	m = nil
 	if err := json.Unmarshal(b, &m); err != nil {
-		t.Fatalf("unmarshal PageSnapshot failed: %v", err)
+		t.Fatalf("unmarshal TaskSnapshot failed: %v", err)
 	}
 	v, hasLeader := m["leaderClientId"]
 	if !hasLeader || v != nil {
 		t.Fatalf("expected leaderClientId:null in %s", string(b))
+	}
+}
+
+func TestLegacyPageRecordsReadAsTasks(t *testing.T) {
+	var save SaveEnvelope
+	if err := json.Unmarshal([]byte(`{"schemaVersion":1,"pageId":"review-1","skill":"review","gen":3}`), &save); err != nil {
+		t.Fatalf("save: %v", err)
+	}
+	if save.TaskID != "review-1" || save.Gen != 3 {
+		t.Fatalf("legacy save read as %+v", save)
+	}
+
+	var snap TaskSnapshotFile
+	if err := json.Unmarshal([]byte(`{"schemaVersion":1,"meta":{"id":"s1","pageId":"review-1","gen":2}}`), &snap); err != nil {
+		t.Fatalf("snapshot: %v", err)
+	}
+	if snap.Meta.TaskID != "review-1" || snap.Meta.ID != "s1" {
+		t.Fatalf("legacy snapshot read as %+v", snap.Meta)
+	}
+
+	var entry JournalEntry
+	if err := json.Unmarshal([]byte(`{"ts":"t","skill":"review","text":"x","pageId":"review-1"}`), &entry); err != nil {
+		t.Fatalf("journal: %v", err)
+	}
+	if entry.TaskID != "review-1" {
+		t.Fatalf("legacy journal entry read as %+v", entry)
+	}
+
+	var ev AuditEvent
+	if err := json.Unmarshal([]byte(`{"ts":"t","pageId":"review-1","skill":"review","kind":"page","from":"CLOSED","to":"BROWSER"}`), &ev); err != nil {
+		t.Fatalf("audit: %v", err)
+	}
+	if ev.TaskID != "review-1" || ev.Kind != AuditKindTask || ev.To != TaskStateBrowser {
+		t.Fatalf("legacy audit event read as %+v", ev)
+	}
+
+	var current AuditEvent
+	if err := json.Unmarshal([]byte(`{"ts":"t","taskId":"review-2","skill":"review","kind":"view","gen":4}`), &current); err != nil {
+		t.Fatalf("current audit: %v", err)
+	}
+	if current.TaskID != "review-2" || current.Kind != AuditKindView || current.Gen != 4 {
+		t.Fatalf("current audit event read as %+v", current)
 	}
 }

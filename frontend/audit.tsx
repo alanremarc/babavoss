@@ -134,7 +134,7 @@ function JournalSection({ entries, showSkill }: { readonly entries: readonly Jou
       </h2>
       <div className="flex flex-col gap-3.5">
         {shown.map((entry) => {
-          const where = [showSkill ? entry.skill : null, entry.pageId].filter(Boolean).join(" · ")
+          const where = [showSkill ? entry.skill : null, entry.taskId].filter(Boolean).join(" · ")
 
           return (
             <div key={entry.ts + entry.text} className={cn("flex items-start gap-2.5", entry.stale && "opacity-55")}>
@@ -416,7 +416,7 @@ export function AuditPage({ skill }: { readonly skill?: string } = {}) {
           params.set("skill", skill)
         }
         if (appliedFilter) {
-          params.set("pageId", appliedFilter)
+          params.set("taskId", appliedFilter)
         }
         if (projectSlug) {
           params.set("project", projectSlug)
@@ -538,7 +538,7 @@ export function AuditPage({ skill }: { readonly skill?: string } = {}) {
                   <span className="text-meta text-muted-foreground">
                     {recording
                       ? windowKind === "all"
-                        ? "The pulse appears as soon as a page is viewed or acted on."
+                        ? "The pulse appears as soon as a task is viewed or acted on."
                         : "No activity in this window."
                       : "Recording is paused."}
                   </span>
@@ -555,7 +555,7 @@ export function AuditPage({ skill }: { readonly skill?: string } = {}) {
                 value={userScopeMode}
                 options={[
                   { value: "all", label: "Everything" },
-                  { value: "user", label: "User pages" },
+                  { value: "user", label: "User tasks" },
                 ]}
                 onChange={setUserScopeMode}
               />
@@ -703,7 +703,7 @@ export function AuditPage({ skill }: { readonly skill?: string } = {}) {
                     value={filter}
                     onChange={(e) => setFilter(e.target.value)}
                     onKeyDown={(e) => e.key === "Enter" && setAppliedFilter(filter.trim())}
-                    placeholder="Filter pageId…"
+                    placeholder="Filter taskId…"
                     className="ml-2 h-6 w-36 font-mono text-meta"
                   />
                 </div>
@@ -729,7 +729,7 @@ export function AuditPage({ skill }: { readonly skill?: string } = {}) {
                         </span>
                         <span className="w-12 shrink-0 text-badge text-subtle-foreground">{ev.kind}</span>
                         <span className="min-w-0 flex-1 truncate text-muted-foreground">
-                          <span className="text-foreground">{ev.pageId}</span> {describeEvent(ev)}
+                          <span className="text-foreground">{ev.taskId}</span> {describeEvent(ev)}
                         </span>
                       </div>
                     )

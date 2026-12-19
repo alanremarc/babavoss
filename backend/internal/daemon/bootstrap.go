@@ -16,7 +16,7 @@ type BootstrapConfig struct {
 	RPCURL        string                                  `json:"rpcUrl"`
 	LaunchToken   string                                  `json:"launchToken"`
 	Skill         string                                  `json:"skill"`
-	PageID        string                                  `json:"pageId"`
+	TaskID        string                                  `json:"taskId"`
 	Settings      *contracts.StudioSettings               `json:"settings,omitempty"`
 	SkillSettings *contracts.LayeredSkillSettingsSnapshot `json:"skillSettings,omitempty"`
 }
@@ -37,7 +37,9 @@ func RenderBootstrapScript(config BootstrapConfig) string {
   g.__SURFACE_RPC_URL = cfg.rpcUrl;
   g.__SURFACE_LAUNCH_TOKEN = cfg.launchToken;
   g.__SURFACE_SKILL = cfg.skill;
-  g.__SURFACE_PAGE_ID = cfg.pageId;
+  g.__SURFACE_TASK_ID = cfg.taskId;
+  // Bundles built before pages were renamed to tasks read the id under its old name.
+  g.__SURFACE_PAGE_ID = cfg.taskId;
 
   let currentSettings = cfg.settings || null;
   let currentSkillSettings = cfg.skillSettings || null;
@@ -414,7 +416,7 @@ func RenderBootstrapScript(config BootstrapConfig) string {
 })();`
 }
 
-func renderPagePrePaintHead(s *contracts.StudioSettings) string {
+func renderTaskPrePaintHead(s *contracts.StudioSettings) string {
 	scheme := "dark light"
 	var varsCSS string
 	modeOverride := ""
@@ -450,7 +452,7 @@ func renderPagePrePaintHead(s *contracts.StudioSettings) string {
 
 // InjectBootstrapIntoHTML injects pre-paint color-scheme CSS after <head> and the bootstrap <script> before </head>.
 func InjectBootstrapIntoHTML(html string, config BootstrapConfig) string {
-	prePaint := renderPagePrePaintHead(config.Settings)
+	prePaint := renderTaskPrePaintHead(config.Settings)
 	scriptTag := "<script>" + RenderBootstrapScript(config) + "</script>"
 
 	out := html

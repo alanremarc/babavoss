@@ -39,8 +39,8 @@ Optional skills included in the same repo:
 
 - **Local and git-clean:** Runs on `127.0.0.1:7777`. No cloud, no hooks; runtime saves and audit logs live under `~/.surface/`.
 - **Reusable:** Every UI, a *baba*, lives inside a standard Agent Skill folder (`surface.json` + `surface.ts` + optional `ui/`), so a tool your agent builds once works across future sessions and repos.
-- **Isolated per page on one port:** Every live or saved session is a **Page** (`pageId`) running cross-origin on `http://<skill>.<pageId>.localhost:7777/`, framed inside Baba Studio (`http://localhost:7777/`).
-- **Auto-checkpointed:** Every state change checkpoints to `~/.surface/saves/<pageId>.save.json`, so closed pages resume intact and headless pages promote seamlessly to browser tabs.
+- **Isolated per task on one port:** Every live or saved session is a **Task** (`taskId`) running cross-origin on `http://<skill>.<taskId>.localhost:7777/`, framed inside Baba Studio (`http://localhost:7777/`).
+- **Auto-checkpointed:** Every state change checkpoints to `~/.surface/saves/<taskId>.save.json`, so closed tasks resume intact and headless tasks promote seamlessly to browser tabs.
 
 ---
 

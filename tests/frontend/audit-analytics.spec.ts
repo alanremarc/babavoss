@@ -12,7 +12,7 @@ import {
 
 const base = (i: number, skill = "explorer", ts?: string) => ({
   ts: ts ?? new Date(Date.UTC(2026, 11, 19, 12, 0, i)).toISOString(),
-  pageId: `${skill}-1111`,
+  taskId: `${skill}-1111`,
   skill,
   actor: "agent" as const,
   scope: "project" as const,
@@ -27,7 +27,7 @@ describe("audit-analytics", () => {
       { ...base(3), kind: "act", handle: "explore", genBefore: 1, genAfter: 1, status: 422, quiet: false, latencyMs: 540 },
       { ...base(4), kind: "syscall", capability: "host.exec", target: "git", decision: "deny", latencyMs: 120 },
       // Reload boundary
-      { ...base(5), kind: "page", actor: "system", from: "BROWSER", to: "BROWSER", reason: "reload" },
+      { ...base(5), kind: "task", actor: "system", from: "BROWSER", to: "BROWSER", reason: "reload" },
       // Post-reload clean half
       { ...base(6), kind: "act", handle: "keep_piece", genBefore: 2, genAfter: 3, status: 200, quiet: false, latencyMs: 42 },
       { ...base(7), kind: "act", handle: "explore", genBefore: 3, genAfter: 4, status: 200, quiet: false, latencyMs: 38 },
@@ -124,7 +124,7 @@ describe("audit-analytics", () => {
     const heavy: AuditEvent = { ...base(4), kind: "view", route: "/", gen: 1, viewBytes: 9000, diffBytes: 200, latencyMs: 10 }
     const slow: AuditEvent = { ...base(5), kind: "view", route: "/", gen: 1, viewBytes: 500, diffBytes: 100, latencyMs: 300 }
     const clean: AuditEvent = { ...base(6), kind: "act", handle: "a", genBefore: 1, genAfter: 2, status: 200, quiet: false, latencyMs: 50 }
-    const page: AuditEvent = { ...base(7), kind: "page", from: "CLOSED", to: "BROWSER", reason: "open_browser" }
+    const task: AuditEvent = { ...base(7), kind: "task", from: "CLOSED", to: "BROWSER", reason: "open_browser" }
 
     expect(eventTroubles(refused)).toEqual(["refused"])
     expect(eventTroubles(conflict)).toEqual(["conflict"])
@@ -132,7 +132,7 @@ describe("audit-analytics", () => {
     expect(eventTroubles(heavy)).toEqual(["heavy"])
     expect(eventTroubles(slow)).toEqual(["slow"])
     expect(isBadEvent(clean)).toBe(false)
-    expect(isBadEvent(page)).toBe(false)
+    expect(isBadEvent(task)).toBe(false)
 
     expect(badEventSeverity(refused)).toBe("warn")
     expect(badEventSeverity(conflict)).toBe("error")
@@ -171,7 +171,7 @@ describe("audit-analytics", () => {
 
   it("stays idle and empty with no operations", () => {
     const out = computeAuditAnalytics(
-      [{ ...base(1), kind: "page", from: "CLOSED", to: "BROWSER", reason: "reload" }],
+      [{ ...base(1), kind: "task", from: "CLOSED", to: "BROWSER", reason: "reload" }],
       DEFAULT_THRESHOLDS,
     )
     expect(out.verdict).toBe("idle")

@@ -8,7 +8,7 @@ type HandleParamHint struct {
 	Description string `json:"description,omitempty"`
 }
 
-// HandleDescriptor describes an action handle exposed by a page view.
+// HandleDescriptor describes an action handle exposed by a task view.
 type HandleDescriptor struct {
 	Name        string                     `json:"name"`
 	Description string                     `json:"description"`

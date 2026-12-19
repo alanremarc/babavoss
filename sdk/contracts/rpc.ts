@@ -1,10 +1,10 @@
-// WebSocket RPC frames between Baba Studio Host and Page VMs plus CLI/Studio control API envelopes
+// WebSocket RPC frames between Baba Studio Host and Task VMs plus CLI/Studio control API envelopes
 
 import type { AuditEvent, AuditSettingsPatch, DiagnosticReport, JournalEntry, LayeredAuditSettings } from "./audit.ts"
 import type { ViewDiff, ViewReadResult } from "./diff.ts"
 import type { SurfaceErrorShape } from "./errors.ts"
 import type { CapabilityDeclarations, CapabilityName, SkillBundleMode, SkillSourceKind } from "./manifest.ts"
-import type { PageNotice, PageRuntimeKind } from "./page.ts"
+import type { TaskNotice, TaskRuntimeKind } from "./task.ts"
 import type { ConfigLayer, PermissionGrant, PermissionLayerFiles } from "./permissions.ts"
 import type { LayeredSkillSettingsSnapshot, SkillSettingsValues, StudioSettings } from "./settings.ts"
 import type { ActResult, FsWatchEvent, ViewSnapshot } from "./surface.ts"
@@ -211,8 +211,8 @@ export interface ApiProjectSummary extends ProjectRecord {
   readonly iconFgColor?: string
   readonly exists: boolean
   readonly skillCount: number
-  readonly openPages: number
-  readonly savedPages: number
+  readonly openTasks: number
+  readonly savedTasks: number
 }
 
 export interface ApiProjectsResponse {
@@ -229,14 +229,14 @@ export interface ApiSkillsResponse {
   readonly skills: readonly ApiSkillSummary[]
 }
 
-import type { PageSnapshotMeta } from "./save.ts"
+import type { TaskSnapshotMeta } from "./save.ts"
 
-export interface ApiPageSummary {
-  readonly pageId: string
+export interface ApiTaskSummary {
+  readonly taskId: string
   readonly skill: string
   readonly title?: string
   readonly projectDir: string
-  readonly runtime: PageRuntimeKind
+  readonly runtime: TaskRuntimeKind
   readonly gen: number
   readonly route: string
   readonly url: string
@@ -246,57 +246,57 @@ export interface ApiPageSummary {
   readonly snapshotCount?: number
 }
 
-export interface ApiPagesResponse {
-  readonly notices: readonly PageNotice[]
-  readonly pages: readonly ApiPageSummary[]
+export interface ApiTasksResponse {
+  readonly notices: readonly TaskNotice[]
+  readonly tasks: readonly ApiTaskSummary[]
 }
 
-export interface ApiOpenPageRequest {
+export interface ApiOpenTaskRequest {
   readonly skill: string
-  readonly pageId?: string
+  readonly taskId?: string
   readonly headless?: boolean
   readonly projectDir?: string
 }
 
-export interface ApiOpenPageResponse {
-  readonly pageId: string
+export interface ApiOpenTaskResponse {
+  readonly taskId: string
   readonly skill: string
-  readonly runtime: PageRuntimeKind
+  readonly runtime: TaskRuntimeKind
   readonly gen: number
   readonly url: string
   readonly studioUrl: string
   readonly resumed: boolean
 }
 
-export interface ApiClosePageRequest {
-  readonly pageId: string
+export interface ApiCloseTaskRequest {
+  readonly taskId: string
   readonly projectDir?: string
 }
 
-export interface ApiClosePageResponse {
+export interface ApiCloseTaskResponse {
   readonly ok: true
-  readonly pageId: string
+  readonly taskId: string
   readonly gen: number
   readonly saved: boolean
 }
 
-export interface ApiReloadPageRequest {
-  readonly pageId: string
+export interface ApiReloadTaskRequest {
+  readonly taskId: string
   readonly projectDir?: string
 }
 
-export interface ApiReloadPageResponse {
+export interface ApiReloadTaskResponse {
   readonly ok: true
-  readonly pageId: string
+  readonly taskId: string
   readonly skill: string
   readonly gen: number
   readonly bundleSha256: string
 }
 
 export interface ApiListSnapshotsResponse {
-  readonly pageId: string
+  readonly taskId: string
   readonly skill: string
-  readonly snapshots: readonly PageSnapshotMeta[]
+  readonly snapshots: readonly TaskSnapshotMeta[]
 }
 
 export interface ApiSaveSnapshotRequest {
@@ -307,9 +307,9 @@ export interface ApiSaveSnapshotRequest {
 
 export interface ApiSaveSnapshotResponse {
   readonly ok: true
-  readonly pageId: string
+  readonly taskId: string
   readonly skill: string
-  readonly snapshot: PageSnapshotMeta
+  readonly snapshot: TaskSnapshotMeta
 }
 
 export interface ApiRestoreSnapshotRequest {
@@ -319,49 +319,49 @@ export interface ApiRestoreSnapshotRequest {
 
 export interface ApiRestoreSnapshotResponse {
   readonly ok: true
-  readonly pageId: string
+  readonly taskId: string
   readonly skill: string
   readonly gen: number
-  readonly restored: PageSnapshotMeta
-  readonly autoSnapshot?: PageSnapshotMeta
+  readonly restored: TaskSnapshotMeta
+  readonly autoSnapshot?: TaskSnapshotMeta
 }
 
-export interface ApiResetPageRequest {
+export interface ApiResetTaskRequest {
   readonly projectDir?: string
   readonly project?: string
 }
 
-export interface ApiResetPageResponse {
+export interface ApiResetTaskResponse {
   readonly ok: true
-  readonly pageId: string
+  readonly taskId: string
   readonly skill: string
   readonly gen: number
-  readonly autoSnapshot?: PageSnapshotMeta
+  readonly autoSnapshot?: TaskSnapshotMeta
 }
 
 export interface ApiDeleteSnapshotResponse {
   readonly ok: true
-  readonly pageId: string
+  readonly taskId: string
   readonly snapshotId: string
   readonly removed: boolean
 }
 
 export interface ApiViewRequest {
-  readonly pageId: string
+  readonly taskId: string
   readonly route: string
   readonly full?: boolean
   readonly projectDir?: string
 }
 
 export interface ApiViewResponse {
-  readonly pageId: string
+  readonly taskId: string
   readonly skill: string
-  readonly notices: readonly PageNotice[]
+  readonly notices: readonly TaskNotice[]
   readonly result: ViewReadResult
 }
 
 export interface ApiActRequest {
-  readonly pageId: string
+  readonly taskId: string
   readonly handle: string
   readonly payload?: unknown
   readonly gen: number
@@ -372,24 +372,24 @@ export interface ApiActRequest {
 export interface ApiActOkResponse {
   readonly ok: true
   readonly status: 200
-  readonly pageId: string
+  readonly taskId: string
   readonly skill: string
   readonly gen: number
   readonly quiet: boolean
   readonly route?: string
   readonly summary?: string
-  readonly notices: readonly PageNotice[]
+  readonly notices: readonly TaskNotice[]
   readonly view?: ViewReadResult
 }
 
 export interface ApiActRefusalResponse {
   readonly ok: false
   readonly status: 422
-  readonly pageId: string
+  readonly taskId: string
   readonly skill: string
   readonly gen: number
   readonly reason: string
-  readonly notices: readonly PageNotice[]
+  readonly notices: readonly TaskNotice[]
   // Set on the refusal that completes a friction streak: the moment to ask the agent why.
   readonly journalInvite?: boolean
 }
@@ -397,13 +397,13 @@ export interface ApiActRefusalResponse {
 export interface ApiActConflictResponse {
   readonly ok: false
   readonly status: 409
-  readonly pageId: string
+  readonly taskId: string
   readonly skill: string
   readonly expectedGen: number
   readonly currentGen: number
   readonly diff?: ViewDiff
   readonly view?: ViewSnapshot
-  readonly notices: readonly PageNotice[]
+  readonly notices: readonly TaskNotice[]
   readonly journalInvite?: boolean
 }
 
@@ -415,13 +415,13 @@ export type ApiActResponse =
 export type ApiBatchStep =
   | {
       readonly kind: "view"
-      readonly pageId: string
+      readonly taskId: string
       readonly route: string
       readonly full?: boolean
     }
   | {
       readonly kind: "act"
-      readonly pageId: string
+      readonly taskId: string
       readonly handle: string
       readonly payload?: unknown
       readonly route?: string
@@ -446,7 +446,7 @@ export interface ApiBatchStepResult {
 
 export interface ApiBatchResponse {
   readonly ok: boolean
-  readonly notices: readonly PageNotice[]
+  readonly notices: readonly TaskNotice[]
   readonly results: readonly ApiBatchStepResult[]
 }
 
@@ -483,7 +483,7 @@ export interface ApiRevokeResponse {
 
 export interface PendingPermissionAlert {
   readonly skill: string
-  readonly pageId: string
+  readonly taskId: string
   readonly capability: CapabilityName
   readonly target: string
   readonly reason: string
@@ -501,7 +501,7 @@ export interface ApiPermissionsResponse {
 }
 
 export interface ApiAuditResponse {
-  readonly pageId?: string
+  readonly taskId?: string
   readonly skill?: string
   readonly scope?: "user" | "project" | "all"
   readonly projectSlug?: string
@@ -519,7 +519,7 @@ export interface ApiAuditSettingsPatchRequest extends AuditSettingsPatch {
 }
 
 export interface ApiDiagnoseResponse {
-  readonly pageId?: string
+  readonly taskId?: string
   readonly report: DiagnosticReport
 }
 
@@ -544,9 +544,9 @@ export interface HostHealth {
   readonly heapUsedBytes: number
   readonly heapTotalBytes: number
   readonly cpuPercent: number
-  readonly openPages: number
-  readonly browserPages: number
-  readonly headlessPages: number
+  readonly openTasks: number
+  readonly browserTasks: number
+  readonly headlessTasks: number
   readonly sseClients: number
   readonly pendingPermissions: number
 }
@@ -579,14 +579,14 @@ export interface ApiRestartResponse {
 }
 
 export type StudioEventKind =
-  | "pages_changed"
+  | "tasks_changed"
   | "snapshots_changed"
   | "projects_changed"
   | "skills_changed"
   | "permissions_changed"
   | "settings_changed"
   | "audit_event"
-  | "page_reloaded"
+  | "task_reloaded"
   | "permission_denied"
 
 export interface StudioEvent {

@@ -26,15 +26,15 @@ type HostRouteKind string
 
 const (
 	HostRouteStudio  HostRouteKind = "studio"
-	HostRoutePage    HostRouteKind = "page"
+	HostRouteTask    HostRouteKind = "task"
 	HostRouteInvalid HostRouteKind = "invalid"
 )
 
-// ParsedHostRoute is the result of parsing a Host header into studio, page, or invalid.
+// ParsedHostRoute is the result of parsing a Host header into studio, task, or invalid.
 type ParsedHostRoute struct {
 	Kind   HostRouteKind `json:"kind"`
 	Skill  string        `json:"skill,omitempty"`
-	PageID string        `json:"pageId,omitempty"`
+	TaskID string        `json:"taskId,omitempty"`
 	Host   string        `json:"host,omitempty"`
 }
 
@@ -43,13 +43,13 @@ var (
 	trailingPortRe = regexp.MustCompile(`:\d+$`)
 )
 
-// IsValidSlug reports whether value is a valid lowercase skill or pageId slug.
+// IsValidSlug reports whether value is a valid lowercase skill or taskId slug.
 func IsValidSlug(value string) bool {
 	return slugRe.MatchString(value)
 }
 
-// SingletonPageID derives the deterministic singleton pageId for a (projectDir, skill) pair.
-func SingletonPageID(projectDir, skill string) string {
+// SingletonTaskID derives the deterministic singleton taskId for a (projectDir, skill) pair.
+func SingletonTaskID(projectDir, skill string) string {
 	cleanDir := strings.TrimSpace(projectDir)
 	if len(cleanDir) > 1 {
 		cleanDir = strings.TrimRight(cleanDir, "/")
@@ -312,7 +312,7 @@ func ValidateManifestJSON(data []byte) ManifestValidationResult {
 	return ValidateManifest(raw)
 }
 
-// ParseHostHeader parses an HTTP Host header into studio, <skill>.<pageId>.localhost page, or invalid.
+// ParseHostHeader parses an HTTP Host header into studio, <skill>.<taskId>.localhost task, or invalid.
 func ParseHostHeader(hostHeader string) ParsedHostRoute {
 	if hostHeader == "" {
 		return ParsedHostRoute{Kind: HostRouteStudio}
@@ -330,12 +330,12 @@ func ParseHostHeader(hostHeader string) ParsedHostRoute {
 		parts := strings.Split(prefix, ".")
 		if len(parts) == 2 {
 			skill := parts[0]
-			pageID := parts[1]
-			if slugRe.MatchString(skill) && slugRe.MatchString(pageID) {
+			taskID := parts[1]
+			if slugRe.MatchString(skill) && slugRe.MatchString(taskID) {
 				return ParsedHostRoute{
-					Kind:   HostRoutePage,
+					Kind:   HostRouteTask,
 					Skill:  skill,
-					PageID: pageID,
+					TaskID: taskID,
 				}
 			}
 		}

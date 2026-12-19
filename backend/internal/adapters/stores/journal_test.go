@@ -33,7 +33,7 @@ func TestFileJournalStore(t *testing.T) {
 
 	first := contracts.JournalEntry{
 		TS: "2026-12-19T12:00:00.000Z", Skill: "review", Text: "refused thrice", Actor: contracts.AuditActorAgent,
-		PageID: "review-1", Gen: 4, BundleSha256: "abc", Stale: true,
+		TaskID: "review-1", Gen: 4, BundleSha256: "abc", Stale: true,
 		After: &contracts.JournalAnchor{TS: "2026-12-19T11:59:00.000Z", Kind: contracts.AuditKindAct, Target: "sign", Outcome: "422"},
 	}
 	if err := store.Append(ctx, project, first); err != nil {

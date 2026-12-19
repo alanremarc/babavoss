@@ -1,11 +1,11 @@
-// Pure per-page route net-diff engine, --gen concurrency guard, and compact CLI text formatter
+// Pure per-task route net-diff engine, --gen concurrency guard, and compact CLI text formatter
 
 import type {
   FactChange,
   HandleDescriptor,
   HandleDiff,
   LinkDiff,
-  PageNotice,
+  TaskNotice,
   RouteCursor,
   ViewDiff,
   ViewReadResult,
@@ -163,21 +163,21 @@ export function checkGen(expectedGen: number, currentGen: number): GenCheckResul
 export class RouteCursorStore {
   private readonly cursors = new Map<string, RouteCursor>()
 
-  private key(pageId: string, route: string): string {
-    return `${pageId}\0${route}`
+  private key(taskId: string, route: string): string {
+    return `${taskId}\0${route}`
   }
 
-  get(pageId: string, route: string): RouteCursor | undefined {
-    return this.cursors.get(this.key(pageId, route))
+  get(taskId: string, route: string): RouteCursor | undefined {
+    return this.cursors.get(this.key(taskId, route))
   }
 
   read(
-    pageId: string,
+    taskId: string,
     view: ViewSnapshot,
     gen: number,
     full = false,
   ): ViewReadResult {
-    const k = this.key(pageId, view.route)
+    const k = this.key(taskId, view.route)
     const prev = this.cursors.get(k)
 
     this.cursors.set(k, {
@@ -204,8 +204,8 @@ export class RouteCursorStore {
     }
   }
 
-  diffAgainstCursor(pageId: string, view: ViewSnapshot): ViewDiff | undefined {
-    const prev = this.cursors.get(this.key(pageId, view.route))
+  diffAgainstCursor(taskId: string, view: ViewSnapshot): ViewDiff | undefined {
+    const prev = this.cursors.get(this.key(taskId, view.route))
 
     if (!prev) {
       return undefined
@@ -214,8 +214,8 @@ export class RouteCursorStore {
     return computeViewDiff(prev.lastView, view)
   }
 
-  clearPage(pageId: string): void {
-    const prefix = `${pageId}\0`
+  clearTask(taskId: string): void {
+    const prefix = `${taskId}\0`
 
     for (const k of this.cursors.keys()) {
       if (k.startsWith(prefix)) {
@@ -240,7 +240,7 @@ function formatHandleLine(handle: HandleDescriptor): string {
   return `  - ${sig} — ${handle.description}`
 }
 
-export function formatNotices(notices: readonly PageNotice[]): string {
+export function formatNotices(notices: readonly TaskNotice[]): string {
   if (notices.length === 0) {
     return ""
   }
@@ -253,7 +253,7 @@ export function formatNotices(notices: readonly PageNotice[]): string {
           ? "closed by person"
           : "reloaded"
 
-      return `notice: ${label}: ${n.skill} (${n.pageId})`
+      return `notice: ${label}: ${n.skill} (${n.taskId})`
     })
     .join("\n")
 }
@@ -343,7 +343,7 @@ export function formatViewDiff(label: string, fromGen: number, gen: number, diff
 export function formatViewRead(
   label: string,
   read: ViewReadResult,
-  notices: readonly PageNotice[] = [],
+  notices: readonly TaskNotice[] = [],
 ): string {
   const prefix = formatNotices(notices)
   let body: string

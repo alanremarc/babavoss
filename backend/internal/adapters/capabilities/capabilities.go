@@ -99,11 +99,11 @@ func (d *DaemonHostCapabilities) SetGuardrailsProvider(fn func(ctx context.Conte
 	d.guardrailsProvider = fn
 }
 
-// CloseWatches closes all active host.fs.watch handles owned by pageID and waits for their goroutines to exit.
-func (d *DaemonHostCapabilities) CloseWatches(_ context.Context, pageID string) error {
+// CloseWatches closes all active host.fs.watch handles owned by taskID and waits for their goroutines to exit.
+func (d *DaemonHostCapabilities) CloseWatches(_ context.Context, taskID string) error {
 	d.mu.Lock()
-	handles := d.watches[pageID]
-	delete(d.watches, pageID)
+	handles := d.watches[taskID]
+	delete(d.watches, taskID)
 	d.mu.Unlock()
 
 	var errs []error
@@ -116,13 +116,13 @@ func (d *DaemonHostCapabilities) CloseWatches(_ context.Context, pageID string) 
 	return errors.Join(errs...)
 }
 
-// Close closes all active filesystem watches across all pages.
+// Close closes all active filesystem watches across all tasks.
 func (d *DaemonHostCapabilities) Close() error {
 	d.mu.Lock()
 	all := make([]*activeWatch, 0)
-	for pageID, handles := range d.watches {
+	for taskID, handles := range d.watches {
 		all = append(all, handles...)
-		delete(d.watches, pageID)
+		delete(d.watches, taskID)
 	}
 	d.mu.Unlock()
 
@@ -331,7 +331,7 @@ func (d *DaemonHostCapabilities) Execute(
 	if d.audit != nil {
 		if auditErr := d.audit.Append(ctx, contracts.AuditEvent{
 			TS:         time.Now().UTC().Format(isoMillisFormat),
-			PageID:     syscallCtx.PageID,
+			TaskID:     syscallCtx.TaskID,
 			Skill:      syscallCtx.Skill.Name,
 			Actor:      contracts.AuditActorSystem,
 			ProjectDir: canonicalWorkspace,
@@ -365,7 +365,7 @@ func (d *DaemonHostCapabilities) recordAndDeny(
 	if d.audit != nil {
 		_ = d.audit.Append(ctx, contracts.AuditEvent{
 			TS:         nowISO,
-			PageID:     syscallCtx.PageID,
+			TaskID:     syscallCtx.TaskID,
 			Skill:      syscallCtx.Skill.Name,
 			Actor:      contracts.AuditActorSystem,
 			ProjectDir: canonicalWorkspace,
@@ -382,7 +382,7 @@ func (d *DaemonHostCapabilities) recordAndDeny(
 	if d.onDenied != nil {
 		d.onDenied(contracts.PendingPermissionAlert{
 			Skill:      syscallCtx.Skill.Name,
-			PageID:     syscallCtx.PageID,
+			TaskID:     syscallCtx.TaskID,
 			Capability: method,
 			Target:     target,
 			Reason:     decision.Reason,
@@ -546,7 +546,7 @@ func (d *DaemonHostCapabilities) execFsWatch(
 	}
 
 	d.mu.Lock()
-	d.watches[syscallCtx.PageID] = append(d.watches[syscallCtx.PageID], handle)
+	d.watches[syscallCtx.TaskID] = append(d.watches[syscallCtx.TaskID], handle)
 	d.mu.Unlock()
 
 	emit := syscallCtx.EmitWatchEvent

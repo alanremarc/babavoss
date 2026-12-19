@@ -75,10 +75,10 @@ const MAX_COLUMNS = 36
 const MAX_ROWS = 8
 const MIN_TREND_SAMPLE = 6
 
-type Operation = Exclude<AuditEvent, { readonly kind: "page" }>
+type Operation = Exclude<AuditEvent, { readonly kind: "task" }>
 
 function isOperation(ev: AuditEvent): ev is Operation {
-  return ev.kind !== "page"
+  return ev.kind !== "task"
 }
 
 export function eventTroubles(
