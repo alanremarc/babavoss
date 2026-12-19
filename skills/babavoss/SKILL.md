@@ -5,7 +5,7 @@ description: Open Baba Studio on the current project, operate live pages via `ba
 
 # Baba VOSS — Project Studio, Pages & Skill Authoring
 
-A **baba** is a sandboxed web app running inside a deterministic singleton **Page** (`pageId = <skill>-<sha256(projectDir)[:8]>`) at `http://<skill>.<pageId>.localhost:7777/`, framed inside the rail-first **Baba Studio** viewer (`http://localhost:7777/`). Visual skills and headless scripts obey the **same contract**: `surface.json` + `surface.ts` (`window.__surface`), audit-first `host.*` RPC with opt-in human guardrails, auto-checkpointed `saves/<pageId>.save.json`, and named/auto snapshots under `snapshots/<pageId>/`.
+A **baba** is a sandboxed single-subject web app running inside a multi-instance **Page** tab (`pageId`, e.g. `review-a1b2c3d4` or explicit `--id`) at `http://<skill>.<pageId>.localhost:7777/`, framed inside the browser-model **Baba Studio** viewer (`http://localhost:7777/`: one header tab per live page, and the home tab listing workspaces and skills with each skill's Promptware, Audit and Settings). Visual skills and headless scripts obey the **same contract**: `surface.json` (optional `"settings": true`) + `surface.ts` (`window.__surface`), audit-first `host.*` RPC with opt-in human guardrails, auto-checkpointed `saves/<pageId>.save.json`, and per-tab snapshots under `snapshots/<pageId>/`.
 
 ## First Move — Open Baba Studio on This Project
 
@@ -34,30 +34,31 @@ When this skill is invoked (before operating pages or answering about the worksp
 
 ## Operating Loop (`baba`)
 
-1. **Address skills directly (singleton per workspace)**
+1. **List existing tabs, then open or address an explicit `pageId`**
    - `baba open` — opens/registers the current project in Baba Studio and checks daemon status.
-   - `baba pages` (or `baba pages --all` to include sleeping saved checkpoints) — lists singleton skill pages with runtime (`browser` | `headless` | `closed`) and `gen`.
-   - `baba open <skill> [--headless]` — opens/resumes the skill's singleton page for this workspace.
-   - `baba <skill> /` (or canonical `<pageId>`) — returns the full view on first read and a **pull-based per-route net diff** thereafter (`--full` forces full snapshot).
+   - `baba pages` (or `baba pages --all` to include sleeping saved tabs) — lists every tab with `pageId`, skill, title, runtime (`browser` | `headless` | `closed`), and `gen`.
+   - `baba open <skill> [--id <pageId>] [--headless]` — creates a new independent tab (or resumes `--id` if it already exists).
+   - `baba <pageId> /` — returns the full view on first read and a **pull-based per-route net diff** thereafter (`--full` forces full snapshot). Bare skill names are rejected with the list of available tabs.
 2. **Respect human-first notices**
    - When the person opens, closes, or reloads a page in Baba Studio, your next `baba` response opens with `notice: opened by person: <skill> (<pageId>)` (or `closed by person` / `reloaded`).
 3. **Act with optimistic concurrency (`--gen N`)**
    - Only call handles explicitly offered in the latest `view`.
    - Always pass `--gen N` from your last read:
      ```bash
-     baba <skill> act <handle> --gen <N> '<json-payload>'
+     baba <pageId> act <handle> --gen <N> '<json-payload>'
      ```
-   - Batch sequential steps with `-e "<skill> ..."` when they belong to one logical move; the batch advances `gen` per step and stops on the first `409` or `422`.
-4. **Snapshots & clean reset**
-   - `baba snapshot <skill> [label...]` — saves a manual snapshot (never pruned by auto cap).
-   - `baba snapshots <skill>` — lists manual and auto snapshots newest-first.
-   - `baba restore <skill> <snapshotId>` / `baba reset <skill>` — auto-snapshots current state first and advances `gen` monotonically so stale callers receive `409 Conflict`.
+   - Batch sequential steps with `-e "<pageId> ..."` when they belong to one logical move; the batch advances `gen` per step and stops on the first `409` or `422`.
+4. **Per-tab snapshots & clean reset**
+   - `baba snapshot <pageId> [label...]` — saves a manual snapshot (never pruned by auto cap).
+   - `baba snapshots <pageId>` — lists manual and auto snapshots newest-first.
+   - `baba restore <pageId> <snapshotId>` / `baba reset <pageId>` — auto-snapshots current state first and advances `gen` monotonically so stale callers receive `409 Conflict`.
 5. **Live-reload after editing a skill:**
    - Skill compilation is owned by the skill/project (build split `dist/surface.js` + optional `dist/ui.js` using the project's configured bundler, or `bun run build:skills` inside the babavoss repo).
    - Baba Studio watches conventional paths (`<skill>/`, `<skill>/references/`, and `<skill>/dist/`), refreshes the microscope on promptware edits, and automatically runs `dump → reload → load` on `dist/` edits (or trigger explicitly with `baba reload <pageId>`).
 6. **Handle status codes cleanly**
    - **`409 Conflict`**: the human (or another caller) advanced `gen` since your read. Read the returned diff — **never blindly retry** and clobber the person's edit.
    - **`422 Refusal`**: a domain rule rejected the action (`gen` did not change). Read `reason`, inspect `facts` and offered `handles`, and adjust your approach.
+   - **Journal**: if a skill misled you (unclear handle, missing fact, wrong promptware), record it in one line with `baba <pageId> journal "<what you expected, what happened>"`. Before improving a skill, read `baba <skill> journal`.
    - **`E_CAPABILITY_DENIED`**: the skill lacks a granted `host.*` capability (or its bundle hash changed). Baba Studio surfaces a live pending approval card on `/permissions` — never work around it in the shell behind the surface's back.
 
 ## Non-Negotiable Rules

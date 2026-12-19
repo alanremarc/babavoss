@@ -4,7 +4,7 @@ Baba Studio is a minimalist **Page-First Browser-Runtime Skill OS**. It gives AI
 
 Design leads code. Every module, wire message, and file layout must match the invariants and vocabulary in this document.
 
-> **Singleton Skill Revision (v0.3):** Each `(workspace, skill)` pair maps to **one deterministic singleton `pageId`** (`<skill>-<sha256(projectDir)[:8]>`). Human and agent always converge on the same live surface, addressed by bare skill name (`baba review /`, `baba review act ... --gen N`) or canonical `pageId`. Manual and automatic snapshots live under `snapshots/<pageId>/<snapshotId>.snapshot.json`, while `reset` and `restore` auto-snapshot current state first and advance `gen` strictly monotonically so stale agents always receive `409 Conflict`. Studio UI is rail-first with no separate Home dashboard: the 44px Activity Bar hosts the Workspace Home icon and reorderable UI skill icons with a gliding hover Sneak Peek + snapshot ContextMenu, the persistent top header hosts the Workspace/Worktree switcher dropdown, slice breadcrumbs, and right-side `Skills` / `Audit` / `Settings` icons, default `/` renders the `Skills` library, and the Daemon status widget lives inside `Settings`.
+> **Browser-Model Multi-Tab Revision (v0.4):** Baba Studio acts as a lightweight browser over single-subject skill pages. The header is one horizontal **tab strip**: the home tab first (the babavoss logo, two discs, not closable), then one tab per live page showing its pixel avatar (derived from the `pageId`) and skill name, with no skill icon. Tabs are about UI only; their menu (click the avatar or right-click; a dropdown under the tab, left-aligned) holds page-state actions (snapshots, reset, reload, pop out, copy, close, delete, `Show in babavoss`, `New tab`). Everything *about* workspaces and skills lives in the home tab: a sidebar listing every workspace (worktrees nested, `Add workspace…` last; a row switches workspace and shows its workspace-wide `Audit` and `Settings` buttons on hover, with `Remove workspace` in its right-click menu) beside one content column. The column lists the workspace's skills, each followed by its stash of saved tabs (a click pops one into the strip, its menu drops it; an open tab lives in the strip and never in both places). A skill row opens its Promptware and carries `Audit` and `Settings` on hover (only when the skill has a runtime or a registered Settings component) plus `+` for a new tab. No section bar sits above the content; skill views carry `Skills / <skill> / …` crumbs. Each `(workspace, skill)` pair supports `1..N` independent tabs with explicit `pageId` (`baba open <skill> [--id <pageId>]`, `baba <pageId> ... --gen N`); bare skill names fail fast listing available tabs so human and agent work never collides silently. Per-tab snapshots live under `snapshots/<pageId>/<snapshotId>.snapshot.json`, and `reset`/`restore` auto-snapshot first and advance `gen` strictly monotonically (`409 Conflict` for stale callers). Skills declaring `"settings": true` in `surface.json` register a `Settings` component via `mountBabaUi(Page, { settings })`, rendered in a lease-free cross-origin iframe (`?__view=settings`) backed by `skills.<name>` inside the 3-layer `settings*.json` files.
 
 ---
 
@@ -36,7 +36,7 @@ Baba Studio uses RFC 6761 `*.localhost` loopback resolution (native in Chromium,
 
 | URL | Served Content | Purpose |
 | --- | --- | --- |
-| `http://localhost:7777/` (`/skills`, `/pages/<pageId>`, `/permissions`, `/audit`, `/settings`) | **Baba Studio Viewer** (rail-first SPA) | 44px Activity Bar with Workspace Home icon and reorderable UI skill icons (hover Sneak Peek + right-click Promptware/Snapshots/Reset menu), persistent top header (Workspace/Worktree switcher dropdown, slice breadcrumbs, right-side `Skills` / `Audit` / `Settings` icons), default `/` rendering the `Skills` library, Daemon status widget inside `Settings`, and cross-origin framed stage for active singleton pages. |
+| `http://localhost:7777/` (`/skills/<skill>`, `/skills/<skill>/{audit,settings}`, `/pages/<pageId>`, `/permissions`, `/audit`, `/settings`) | **Baba Studio Viewer** (browser-model SPA) | Header tab strip (the babavoss logo as the fixed home tab, then one tab per live page); the home tab (`/` and every route except `/pages/<pageId>`) with its workspace sidebar beside the skills column, a skill's Promptware, or an `Audit`/`Settings` view for the workspace or one skill; Daemon status inside `Settings`; and cross-origin framed stages for single-subject tabs and lease-free registered skill Settings panels. |
 | `http://<skill>.<pageId>.localhost:7777/` | Skill's packed `dist/` (or live-rebuilt dev cache) | Serves the skill web app at **root `/`**. Full browser origin isolation per `pageId` with `Content-Security-Policy: frame-ancestors http://localhost:7777`. |
 | `ws://<skill>.<pageId>.localhost:7777/__surface/rpc?token=<launchToken>` | **Host Capability & Page RPC** | Per-launch authenticated WebSocket carrying page handshakes, daemon→VM `view`/`act`/`dump`/`reload` calls, follower sync, and VM→daemon `host.*` capability syscalls. |
 
@@ -291,11 +291,32 @@ A pure analyzer in `backend/internal/core/` reads `audit/<pageId>.jsonl` and fla
 - **Slow paths**: `view`, `act`, or `syscall` latencies exceeding thresholds.
 - **Capability friction**: repeated `deny` syscalls (indicates missing `surface.json` declaration or stale `bundleSha256` grant).
 
+### Agent Journal
+
+Telemetry is exhaust; the journal is testimony. It holds what only the agent knows: what it expected a skill to do, and what happened instead.
+
+- **One verb**: `baba <pageId|skill> journal "<text>"` writes an entry; `baba [pageId|skill] journal` reads them back. The agent supplies only text (one line, at most 600 runes). There are no categories, no severity, no threads, no edit, no delete.
+- **The daemon stamps the rest**: `ts`, `skill`, `pageId`, `gen`, `actor`, `bundleSha256`, and `after` — the last `422`, `409`, or `deny` on that page within 15 minutes — so an entry joins the audit trail without the agent describing it.
+- **Invited at the moment of friction**: when an agent's refusal streak on one handle, or its conflict streak on one page, reaches the analyzer's threshold (`refusalLoopCount`, `conflictChurnCount`), that one `act` response carries `journalInvite: true` and the CLI prints the verb. A `200` resets the streak. No standing instruction is needed, and no invite is sent while audit recording is paused.
+- **No resolved state**: an entry is `stale` — derived on read, never stored — when its `bundleSha256` differs from the skill's current bundle. Rebuilding the skill is what answers the journal.
+- **Stored where the work happened**: `<project>/.baba/journal.local.json` (git-ignored, per worktree) for a page opened in a project, `~/.surface/journal.json` otherwise. One schema-versioned file holding the newest 500 entries.
+- **API**: `POST /__api/journal` (`{ target, text, projectDir }`), `GET /__api/journal?target=`, and `journal` on the `/__api/audit` response.
+
+### Studio Audit Screen
+
+The Audit tab (`/audit`, `/skills/<skill>/audit`) reads as one figure built on one metric, **clean rate**: the share of operations (`view`, `act`, `syscall`) that went through without trouble (`409` conflict, `deny`, `422` refusal, slow, heavy view).
+
+- **Verdict**: the clean rate, a status dot with a three-word verdict, and the change between the earlier and later half of the window.
+- **Pulse**: operations are folded oldest → newest into up to 36 equal-count columns (activity order, so idle gaps never flatten the picture). A single rolling clean-rate line sits above one status strip per skill (per handle / capability / view route when skill-scoped). Clean cells stay neutral; colour is reserved for trouble (`friction` amber, `blocked` red). Reload markers show where a rebuilt skill landed, so improvement after feedback is visible as trouble fading to the right of a marker. Journal markers show where the agent spoke up; hovering the column quotes it.
+- **Vitals**: speed, payload, and activity as plain numbers with a neutral sparkline.
+- **Journal**: the agent's entries, newest first, each with the trouble it followed. Entries written before the last rebuild are dimmed.
+- **Worth a look**: the analyzer's findings as one-line rows. The raw event trace stays collapsed underneath.
+
 ---
 
 ## 9. Runtime State Layout (`~/.surface/`)
 
-All runtime state lives outside project repositories so git working trees stay clean. The root path defaults to `~/.surface` and is overridable via `SURFACE_HOME` (mandatory in tests: `SURFACE_HOME=$(mktemp -d) SURFACE_PORT=0`).
+All runtime state lives outside project repositories so git working trees stay clean. The one exception is the agent journal, which is kept beside the work in the git-ignored `<project>/.baba/journal.local.json`. The root path defaults to `~/.surface` and is overridable via `SURFACE_HOME` (mandatory in tests: `SURFACE_HOME=$(mktemp -d) SURFACE_PORT=0`).
 
 ```text
 ~/.surface/
@@ -303,6 +324,7 @@ All runtime state lives outside project repositories so git working trees stay c
 ├── permissions.json                         # User-level capability grants pinned by bundleSha256
 ├── settings.json                            # User-level studio appearance & preferences
 ├── projects.json                            # Registered workspace projects
+├── journal.json                             # Agent journal for pages opened outside a project
 ├── saves/
 │   └── <pageId>.save.json                   # Atomic write-through checkpoints
 ├── snapshots/

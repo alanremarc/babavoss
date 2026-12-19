@@ -27,6 +27,24 @@ Use the embedded **`babavoss/ui` + `babavoss/styles.css`** kit as the **default 
 
   export const mountUi = () => mountBabaUi(Page)
   ```
+- **Optional 3-layer Skill Settings (`"settings": true` in `surface.json`):**
+  Pass `{ settings: SettingsPage }` to `mountBabaUi(Page, { settings: SettingsPage })`. The Studio header's `Settings` facet renders `SettingsPage` inside a lease-free cross-origin iframe (`?__view=settings`), persisted under `skills.<name>` in the 3-layer `settings*.json` files (`User > Workspace > Local`) and pushed live to open tabs:
+  ```tsx
+  import { Input, SkillSettingRow, SkillSettingsSheet, useSkillSettings } from "babavoss/ui"
+
+  const DEFAULTS = { defaultBase: "main" } as const
+  function SettingsPage() {
+    const { snapshot, isProjectScoped, patch, reset } = useSkillSettings({ ...DEFAULTS })
+    const [layer, setLayer] = useState<"user" | "project" | "local">(isProjectScoped ? "local" : "user")
+    return (
+      <SkillSettingsSheet title="Settings" snapshot={snapshot} defaults={DEFAULTS} activeLayer={layer} onActiveLayerChange={setLayer} onReset={reset}>
+        <SkillSettingRow settingKey="defaultBase" label="Default base branch">
+          {(value, activeLayer) => <Input defaultValue={String(value)} onBlur={(e) => void patch(activeLayer, { defaultBase: e.target.value })} />}
+        </SkillSettingRow>
+      </SkillSettingsSheet>
+    )
+  }
+  ```
 - `surface.ts` (Phase 2 guard):
   ```ts
   if (typeof window !== "undefined" && !window.__SURFACE_HEADLESS) {
@@ -36,9 +54,11 @@ Use the embedded **`babavoss/ui` + `babavoss/styles.css`** kit as the **default 
 
 ---
 
-## 2. Two-Layer Composable Layouts
+## 2. Single-Subject Pages & Two-Layer Composable Layouts
 
-Pick **one** Level 1 `Frame.*`, then fill its slots with Level 2 `Content.*`, `Sidebar.*`, `Header.*`, and `Toolbar.*`:
+Baba Studio acts as a browser: the header is a tab strip with one tab per live page (several independent `pageId` tabs per skill, each with an avatar menu for snapshots/reset/close), and the home tab (the babavoss logo) lists workspaces and skills and opens new tabs. Design each skill page to focus on **one subject per tab** (one review, one board, one run, one exploration) without duplicating master-detail sidebars — keep switching minimal (a quiet dropdown when `items.length > 1`, or a calm starter when empty) so each tab feels like a crisp, focused web page.
+
+For structured layouts, pick **one** Level 1 `Frame.*` (or a plain full-height scroll sheet), then fill its slots with Level 2 `Content.*`, `Sidebar.*`, `Header.*`, and `Toolbar.*`:
 
 - **`Frame.Split`**: resizable/hideable sidebar + single `h-bar` header + main content. Pass `id`; omit `side` so it automatically follows Baba Studio's `:root[data-side]` convention; collapses to a drawer below `640px`.
 - **`Frame.Canvas`**: edge-to-edge `<Content.Stage>` + top-leading `identity` pill + opaque `bg-popover` collapsible floating `panel` + bottom-center `Toolbar.Floating`. Ideal for spatial boards, graphs, diagrams, and WebGL/Canvas stages.
