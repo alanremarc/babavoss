@@ -14,6 +14,7 @@ import type {
   StudioSettings,
   StudioSettingsPatch,
 } from "../sdk/contracts/index.ts"
+import type { SkillEntry } from "./skill-entry.ts"
 import type { SkillsView } from "./skills/salience/index.ts"
 
 export interface StudioInitialState {
@@ -46,8 +47,15 @@ export interface StudioContextValue {
   readonly activeProject: ApiProjectSummary | null
   readonly selectProject: (slug: string | null) => void
   readonly skills: readonly ApiSkillSummary[]
+  readonly promptware: SkillsView | null
+  /** One entry per skill of the workspace in view, with its open and saved tabs. */
+  readonly skillEntries: readonly SkillEntry[]
   readonly pages: readonly ApiPageSummary[]
-  readonly snapshotsBySkill: Readonly<Record<string, readonly PageSnapshotMeta[]>>
+  readonly unreadPages: ReadonlySet<string>
+  readonly pendingTabIds: ReadonlySet<string>
+  readonly closingTabIds: ReadonlySet<string>
+  readonly openingSkills: ReadonlySet<string>
+  readonly snapshotsByPageId: Readonly<Record<string, readonly PageSnapshotMeta[]>>
   readonly status: ApiStatusResponse | null
   readonly pendingPermissions: readonly PendingPermissionAlert[]
   readonly settings: StudioSettings
@@ -61,12 +69,13 @@ export interface StudioContextValue {
   ) => Promise<void>
   readonly addProject: (path: string, name?: string) => Promise<ApiProjectSummary>
   readonly removeProject: (slug: string) => Promise<void>
-  readonly openSkillPage: (skill: string, opts?: { headless?: boolean; projectSlug?: string }) => Promise<void>
-  readonly loadSnapshots: (skill: string) => Promise<readonly PageSnapshotMeta[]>
-  readonly saveSnapshot: (skill: string, label?: string) => Promise<PageSnapshotMeta | null>
-  readonly restoreSnapshot: (skill: string, snapshotId: string) => Promise<void>
-  readonly deleteSnapshot: (skill: string, snapshotId: string) => Promise<void>
-  readonly resetPage: (skill: string) => Promise<void>
+  readonly openSkillPage: (skill: string, opts?: { pageId?: string; headless?: boolean; projectSlug?: string }) => Promise<void>
+  readonly loadSnapshots: (pageId: string) => Promise<readonly PageSnapshotMeta[]>
+  readonly requestSaveSnapshot: (pageId: string) => void
+  readonly saveSnapshot: (pageId: string, label?: string) => Promise<PageSnapshotMeta | null>
+  readonly restoreSnapshot: (pageId: string, snapshotId: string) => Promise<void>
+  readonly deleteSnapshot: (pageId: string, snapshotId: string) => Promise<void>
+  readonly resetPage: (pageId: string) => Promise<void>
   readonly closePage: (pageId: string) => Promise<void>
   readonly deletePage: (pageId: string) => Promise<void>
   readonly reloadPage: (pageId: string) => Promise<void>

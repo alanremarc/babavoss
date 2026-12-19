@@ -1,12 +1,11 @@
 // Layered SHA-256-pinned Capability Permissions view: User global (~/.surface) and Project (.baba/ git-tracked + .local override)
 
 import { useCallback, useEffect, useState } from "react"
-import { GitBranchIcon, LaptopIcon, RotateCcwIcon, ShieldAlertIcon, ShieldCheckIcon, ShieldOffIcon, UserIcon } from "lucide-react"
+import { ArrowLeftIcon, GitBranchIcon, LaptopIcon, RotateCcwIcon, ShieldAlertIcon, ShieldCheckIcon, ShieldOffIcon, UserIcon } from "lucide-react"
 import { Alert, AlertAction, AlertDescription, AlertTitle, Badge, Button, Content } from "babavoss/ui"
 import type { ApiPermissionsResponse, ApiSkillSummary } from "../sdk/contracts/index.ts"
 import { useStudio } from "./context.tsx"
-import { Column, Head, Places } from "./skills/parts.tsx"
-import { StudioHeaderPortal } from "./studio-header.tsx"
+import { Column, Head } from "./skills/parts.tsx"
 
 function LayerPill({ skill }: { readonly skill: ApiSkillSummary }) {
   if (skill.revokedLocally) {
@@ -48,7 +47,7 @@ function LayerPill({ skill }: { readonly skill: ApiSkillSummary }) {
 }
 
 export function PermissionsPage() {
-  const { api, activeProject, settings, permitSkill, revokeSkill } = useStudio()
+  const { api, activeProject, settings, permitSkill, revokeSkill, navigate } = useStudio()
   const [data, setData] = useState<ApiPermissionsResponse | null>(null)
   const [busySkill, setBusySkill] = useState<string | null>(null)
 
@@ -90,17 +89,19 @@ export function PermissionsPage() {
 
   return (
     <div className="flex h-full min-h-0 flex-1 flex-col overflow-hidden bg-background">
-      <StudioHeaderPortal
-        nav={
-          <Places
-            title="Permissions"
-            crumbs={[{ to: "/settings", label: "Settings" }]}
-            meta={guardrails}
-          />
-        }
-      />
       <Content.Prose>
         <Column>
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <Button size="xs" variant="ghost" onClick={() => navigate("/settings")} className="-ml-2 text-muted-foreground hover:text-foreground">
+                <ArrowLeftIcon className="size-3" aria-hidden />
+                <span>Settings</span>
+              </Button>
+              <span aria-hidden className="text-meta text-muted-foreground/40">/</span>
+              <h1 className="text-body font-semibold text-foreground">Permissions</h1>
+            </div>
+            <span className="font-mono text-meta text-muted-foreground">{guardrails}</span>
+          </div>
           <section className="flex flex-col gap-1.5">
             <p className="text-meta text-muted-foreground">
               {guardrails === "audit"

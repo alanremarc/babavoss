@@ -1,8 +1,20 @@
-// Baba Studio main React studio: rail-first Activity Bar, singleton skill pages, warm GPU-stacked cross-origin iframes, snapshots, and Salience GFM microscope
+// Baba Studio main React studio: header tab strip (babavoss tab + live skill tabs), warm GPU-stacked cross-origin iframes, snapshots, and the babavoss page
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { CircleAlertIcon, XIcon } from "lucide-react"
-import { Alert, AlertAction, AlertTitle, Button, cn } from "babavoss/ui"
+import {
+  Alert,
+  AlertAction,
+  AlertTitle,
+  Button,
+  cn,
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  Input,
+} from "babavoss/ui"
 import type {
   ApiListSnapshotsResponse,
   ApiOpenPageResponse,
@@ -27,15 +39,16 @@ import type {
   StudioSettingsPatch,
 } from "../sdk/contracts/index.ts"
 import { AuditPage } from "./audit.tsx"
+import { BabavossPage, type HomeView } from "./babavoss-page.tsx"
 import { StudioContext, type StudioBootstrap } from "./context.tsx"
-import { iconFor } from "./icons.tsx"
+import { skillIconOrMonogram } from "./icons.tsx"
 import { PermissionsPage } from "./permissions.tsx"
-import { Rail, type RailSkillEntry } from "./rail.tsx"
 import { SettingsPage } from "./settings.tsx"
+import type { SkillEntry } from "./skill-entry.ts"
 import { SkillsMicroscope } from "./skills/microscope.tsx"
-import { StudioHeader, StudioHeaderContext, type StudioSlice } from "./studio-header.tsx"
+import type { SkillsView, SkillSummary } from "./skills/salience/index.ts"
+import { StudioHeader, type StripTab } from "./studio-header.tsx"
 
-const ORDER_KEY = "babastudio.railOrder.v1"
 const SELECTED_PROJECT_KEY = "babastudio.selectedProject.v1"
 const PROJECT_COOKIE = "baba_project"
 const WARM_PAGES_KEY = "babastudio.warmPages.v1"
@@ -82,16 +95,6 @@ function loadSelectedProject(pathname: string, initialSlug?: string): string | n
   return initialSlug && initialSlug.trim() ? initialSlug : null
 }
 
-function loadRailOrder(): string[] {
-  try {
-    const parsed = JSON.parse(localStorage.getItem(ORDER_KEY) || "[]") as unknown
-
-    return Array.isArray(parsed) ? parsed.filter((x): x is string => typeof x === "string") : []
-  } catch {
-    return []
-  }
-}
-
 function applyRootSettings(s: StudioSettings, prefersDark: boolean): boolean {
   const dark = s.mode === "dark" || (s.mode !== "light" && prefersDark)
   const root = document.documentElement
@@ -114,8 +117,60 @@ function applyRootSettings(s: StudioSettings, prefersDark: boolean): boolean {
 type ParsedStudioRoute =
   | { readonly kind: "home"; readonly projectSlug?: string }
   | { readonly kind: "root"; readonly place: "permissions" | "audit" | "settings"; readonly projectSlug?: string }
-  | { readonly kind: "skills"; readonly projectSlug?: string }
+  | { readonly kind: "skills"; readonly projectSlug?: string; readonly skillSlug?: string }
+  | { readonly kind: "skill-audit"; readonly projectSlug?: string; readonly skillSlug: string }
+  | { readonly kind: "skill-settings"; readonly projectSlug?: string; readonly skillSlug: string }
   | { readonly kind: "page"; readonly pageId: string; readonly projectSlug?: string }
+
+function settingsHostIdFor(projectSlug?: string): string {
+  if (!projectSlug) {
+    return "baba-settings"
+  }
+  const clean = projectSlug
+    .toLowerCase()
+    .replace(/[^a-z0-9-]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 49)
+
+  return clean ? `baba-settings-${clean}` : "baba-settings"
+}
+
+function SkillSettingsPanel({
+  skill,
+  hasSettings,
+  port,
+  projectSlug,
+  resolvedDark,
+}: {
+  readonly skill: string
+  readonly hasSettings: boolean
+  readonly port: number
+  readonly projectSlug?: string
+  readonly resolvedDark: boolean
+}) {
+  const hostId = settingsHostIdFor(projectSlug)
+  const query = projectSlug ? `&__project=${encodeURIComponent(projectSlug)}` : ""
+  const src = `http://${encodeURIComponent(skill)}.${hostId}.localhost:${port}/?__view=settings${query}`
+
+  return (
+    <div className="flex h-full min-h-0 flex-1 flex-col overflow-hidden bg-background">
+      {hasSettings ? (
+        <iframe
+          key={`${skill}:${projectSlug ?? "user"}`}
+          title={`${skill} settings`}
+          data-skill-settings-frame={skill}
+          src={src}
+          style={{ colorScheme: resolvedDark ? "dark" : "light" }}
+          className="block h-full w-full flex-1 border-0 bg-background"
+        />
+      ) : (
+        <div className="flex flex-1 items-center justify-center p-6 text-body text-muted-foreground">
+          No settings component registered for {skill}.
+        </div>
+      )}
+    </div>
+  )
+}
 
 function routeKind(pathname: string): ParsedStudioRoute {
   const parts = pathname.split("/").filter(Boolean)
@@ -130,7 +185,15 @@ function routeKind(pathname: string): ParsedStudioRoute {
       return { kind: "root", place: parts[2], projectSlug }
     }
     if (parts[2] === "skills") {
-      return { kind: "skills", projectSlug }
+      const skillSlug = parts[3] ? decodeURIComponent(parts[3]) : undefined
+      if (skillSlug && parts[4] === "audit" && parts.length === 5) {
+        return { kind: "skill-audit", projectSlug, skillSlug }
+      }
+      if (skillSlug && parts[4] === "settings" && parts.length === 5) {
+        return { kind: "skill-settings", projectSlug, skillSlug }
+      }
+
+      return { kind: "skills", projectSlug, skillSlug }
     }
 
     return { kind: "home", projectSlug }
@@ -139,7 +202,15 @@ function routeKind(pathname: string): ParsedStudioRoute {
     return { kind: "page", pageId: decodeURIComponent(parts[1]) }
   }
   if (parts[0] === "skills") {
-    return { kind: "skills" }
+    const skillSlug = parts[1] ? decodeURIComponent(parts[1]) : undefined
+    if (skillSlug && parts[2] === "audit" && parts.length === 3) {
+      return { kind: "skill-audit", skillSlug }
+    }
+    if (skillSlug && parts[2] === "settings" && parts.length === 3) {
+      return { kind: "skill-settings", skillSlug }
+    }
+
+    return { kind: "skills", skillSlug }
   }
   if (pathname === "/permissions") {
     return { kind: "root", place: "permissions" }
@@ -161,6 +232,7 @@ export function Studio({ bootstrap }: { readonly bootstrap: StudioBootstrap }) {
   )
   const [projects, setProjects] = useState<readonly ApiProjectSummary[]>(() => bootstrap.initial?.projects ?? [])
   const [skills, setSkills] = useState<readonly ApiSkillSummary[]>(() => bootstrap.initial?.skills ?? [])
+  const [promptware, setPromptware] = useState<SkillsView | null>(() => bootstrap.initial?.promptware ?? null)
   const [pages, setPages] = useState<readonly ApiPageSummary[]>(() => bootstrap.initial?.pages ?? [])
   const [pagesLoaded, setPagesLoaded] = useState<boolean>(() => Boolean(bootstrap.initial?.pages))
   const [status, setStatus] = useState<ApiStatusResponse | null>(() => bootstrap.initial?.status ?? null)
@@ -177,20 +249,36 @@ export function Studio({ bootstrap }: { readonly bootstrap: StudioBootstrap }) {
   const [prefersDark, setPrefersDark] = useState<boolean>(() =>
     typeof matchMedia === "function" ? matchMedia("(prefers-color-scheme: dark)").matches : true,
   )
-  const [railOrder, setRailOrder] = useState<string[]>(loadRailOrder)
-  const [warmPageIds, setWarmPageIds] = useState<string[]>(loadWarmPageIds)
-  const [snapshotsBySkill, setSnapshotsBySkill] = useState<Record<string, readonly PageSnapshotMeta[]>>({})
+  const [warmPageIds, setWarmPageIds] = useState<string[]>(() => {
+    const saved = loadWarmPageIds()
+    const initial = routeKind(location.pathname || "/")
+
+    return initial.kind === "page" && !saved.includes(initial.pageId) ? [...saved, initial.pageId] : saved
+  })
+  const [readyPageIds, setReadyPageIds] = useState<ReadonlySet<string>>(() => new Set())
+  const [pendingTabIds, setPendingTabIds] = useState<ReadonlySet<string>>(() => new Set())
+  const [closingTabIds, setClosingTabIds] = useState<ReadonlySet<string>>(() => new Set())
+  const [openingSkills, setOpeningSkills] = useState<ReadonlySet<string>>(() => new Set())
+  const [snapshotsByPageId, setSnapshotsByPageId] = useState<Record<string, readonly PageSnapshotMeta[]>>({})
+  const [saveDialogPageId, setSaveDialogPageId] = useState<string | null>(null)
+  const [saveLabel, setSaveLabel] = useState("")
   const [loadingPages, setLoadingPages] = useState<ReadonlySet<string>>(() => new Set())
   const [openingPages, setOpeningPages] = useState<ReadonlySet<string>>(() => new Set())
   const [unreadPages, setUnreadPages] = useState<ReadonlySet<string>>(() => new Set())
   const [lostConnection, setLostConnection] = useState(false)
   const [toasts, setToasts] = useState<Array<{ id: number; text: string }>>([])
-  const [headerNavEl, setHeaderNavEl] = useState<HTMLDivElement | null>(null)
-  const [headerToolsEl, setHeaderToolsEl] = useState<HTMLDivElement | null>(null)
 
   const rewarmedPagesRef = useRef<Set<string>>(new Set())
   const snapshotsCacheRef = useRef<Record<string, readonly PageSnapshotMeta[]>>({})
-  snapshotsCacheRef.current = snapshotsBySkill
+  snapshotsCacheRef.current = snapshotsByPageId
+  const warmPageIdsRef = useRef(warmPageIds)
+  warmPageIdsRef.current = warmPageIds
+  const readyPageIdsRef = useRef(readyPageIds)
+  readyPageIdsRef.current = readyPageIds
+  const closingTabIdsRef = useRef(closingTabIds)
+  closingTabIdsRef.current = closingTabIds
+  const readyWaitersRef = useRef<Map<string, Array<() => void>>>(new Map())
+  const loadFallbackTimersRef = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map())
 
   const pageGensRef = useRef<Map<string, number>>(new Map())
   const pageGensSeededRef = useRef(false)
@@ -501,11 +589,13 @@ export function Studio({ bootstrap }: { readonly bootstrap: StudioBootstrap }) {
     try {
       const projSlug = activeProjectSlugRef.current
       const skillsQuery = projSlug ? `?project=${encodeURIComponent(projSlug)}&scope=project` : "?scope=user"
+      const promptwareQuery = projSlug ? `?project=${encodeURIComponent(projSlug)}&scope=project` : "?scope=home"
       const permsQuery = projSlug ? `?project=${encodeURIComponent(projSlug)}` : ""
       const settingsQuery = projSlug ? `?project=${encodeURIComponent(projSlug)}&layered=1` : "?layered=1"
-      const [projectsRes, skillsRes, pagesRes, permsRes, statusRes, layeredRes] = await Promise.all([
+      const [projectsRes, skillsRes, pwRes, pagesRes, permsRes, statusRes, layeredRes] = await Promise.all([
         api<ApiProjectsResponse>("/__api/projects"),
         api<ApiSkillsResponse>(`/__api/skills${skillsQuery}`),
+        api<SkillsView & { error?: unknown }>(`/__api/promptware${promptwareQuery}`),
         api<ApiPagesResponse>("/__api/pages?all=1&peek=1"),
         api<ApiPermissionsResponse>(`/__api/permissions${permsQuery}`),
         api<ApiStatusResponse>("/__api/status"),
@@ -529,6 +619,9 @@ export function Studio({ bootstrap }: { readonly bootstrap: StudioBootstrap }) {
       }
       if (Array.isArray(skillsRes?.skills)) {
         setSkills(skillsRes.skills)
+      }
+      if (pwRes && typeof pwRes === "object" && !("error" in pwRes) && Array.isArray(pwRes.skills)) {
+        setPromptware(pwRes)
       }
       if (Array.isArray(pagesRes?.pages)) {
         setPages(nextPages)
@@ -654,63 +747,236 @@ export function Studio({ bootstrap }: { readonly bootstrap: StudioBootstrap }) {
     [api],
   )
 
-  const openSkillPage = useCallback(
-    async (skill: string, opts: { headless?: boolean; projectSlug?: string } = {}) => {
-      const targetProject = opts.projectSlug ?? activeProjectSlugRef.current
-      if (!opts.headless) {
-        const ownerProj = targetProject ? projects.find((p) => p.slug === targetProject) : undefined
-        const existingLive = pages.find(
-          (p) =>
-            p.skill === skill &&
-            p.runtime !== "closed" &&
-            (!ownerProj || p.projectDir === ownerProj.path),
-        )
-        if (existingLive) {
-          setWarmPageIds((cur) => (cur.includes(existingLive.pageId) ? cur : [...cur, existingLive.pageId]))
-          setUnreadPages((cur) => {
-            if (!cur.has(existingLive.pageId)) {
-              return cur
-            }
-            const next = new Set(cur)
-            next.delete(existingLive.pageId)
+  const clearFallbackTimer = useCallback((pageId: string) => {
+    const timer = loadFallbackTimersRef.current.get(pageId)
+    if (timer !== undefined) {
+      clearTimeout(timer)
+      loadFallbackTimersRef.current.delete(pageId)
+    }
+  }, [])
 
-            return next
-          })
-          navigate(`/pages/${encodeURIComponent(existingLive.pageId)}`)
+  const resolveReadyWaiters = useCallback((pageId: string) => {
+    const waiters = readyWaitersRef.current.get(pageId)
+    if (!waiters) {
+      return
+    }
+    readyWaitersRef.current.delete(pageId)
+    for (const done of waiters) {
+      done()
+    }
+  }, [])
+
+  const markPageReady = useCallback(
+    (pageId: string) => {
+      clearFallbackTimer(pageId)
+      setReadyPageIds((cur) => {
+        if (cur.has(pageId)) {
+          return cur
+        }
+        const next = new Set(cur)
+        next.add(pageId)
+
+        return next
+      })
+      setLoadingPages((cur) => {
+        if (!cur.has(pageId)) {
+          return cur
+        }
+        const next = new Set(cur)
+        next.delete(pageId)
+
+        return next
+      })
+      resolveReadyWaiters(pageId)
+    },
+    [clearFallbackTimer, resolveReadyWaiters],
+  )
+
+  const waitForPageReady = useCallback(
+    (pageId: string, timeoutMs = 2_500): Promise<void> => {
+      if (readyPageIdsRef.current.has(pageId)) {
+        return Promise.resolve()
+      }
+
+      return new Promise<void>((resolve) => {
+        let settled = false
+        const finish = () => {
+          if (settled) {
+            return
+          }
+          settled = true
+          clearTimeout(timer)
+          resolve()
+        }
+        const timer = setTimeout(() => {
+          markPageReady(pageId)
+          finish()
+        }, timeoutMs)
+        const list = readyWaitersRef.current.get(pageId) ?? []
+        list.push(finish)
+        readyWaitersRef.current.set(pageId, list)
+      })
+    },
+    [markPageReady],
+  )
+
+  useEffect(() => {
+    const onMessage = (ev: MessageEvent) => {
+      const originAllowed =
+        ev.origin === location.origin || ev.origin.endsWith(`.localhost:${bootstrap.port}`)
+      if (!originAllowed || !ev.data || typeof ev.data !== "object") {
+        return
+      }
+      const msg = ev.data as { type?: unknown; pageId?: unknown }
+      if (msg.type === "baba:page:ready" && typeof msg.pageId === "string" && msg.pageId.length > 0) {
+        markPageReady(msg.pageId)
+      }
+    }
+    window.addEventListener("message", onMessage)
+
+    return () => {
+      window.removeEventListener("message", onMessage)
+      for (const timer of loadFallbackTimersRef.current.values()) {
+        clearTimeout(timer)
+      }
+      loadFallbackTimersRef.current.clear()
+    }
+  }, [bootstrap.port, markPageReady])
+
+  const prewarmAndFocus = useCallback(
+    async (pageId: string) => {
+      if (warmPageIdsRef.current.includes(pageId) && readyPageIdsRef.current.has(pageId)) {
+        setUnreadPages((cur) => {
+          if (!cur.has(pageId)) {
+            return cur
+          }
+          const next = new Set(cur)
+          next.delete(pageId)
+
+          return next
+        })
+        navigate(`/pages/${encodeURIComponent(pageId)}`)
+
+        return
+      }
+
+      setPendingTabIds((cur) => new Set(cur).add(pageId))
+      setWarmPageIds((cur) => (cur.includes(pageId) ? cur : [...cur, pageId]))
+      try {
+        await waitForPageReady(pageId)
+      } finally {
+        setPendingTabIds((cur) => {
+          if (!cur.has(pageId)) {
+            return cur
+          }
+          const next = new Set(cur)
+          next.delete(pageId)
+
+          return next
+        })
+      }
+      setUnreadPages((cur) => {
+        if (!cur.has(pageId)) {
+          return cur
+        }
+        const next = new Set(cur)
+        next.delete(pageId)
+
+        return next
+      })
+      navigate(`/pages/${encodeURIComponent(pageId)}`)
+    },
+    [navigate, waitForPageReady],
+  )
+
+  const openSkillPage = useCallback(
+    async (skill: string, opts: { pageId?: string; headless?: boolean; projectSlug?: string } = {}) => {
+      const targetProject = opts.projectSlug ?? activeProjectSlugRef.current
+      if (!opts.headless && opts.pageId) {
+        const existingLive = pages.find((p) => p.pageId === opts.pageId && p.runtime !== "closed")
+        if (existingLive) {
+          await prewarmAndFocus(existingLive.pageId)
 
           return
         }
       }
 
-      const res = await api<ApiOpenPageResponse & { error?: { message: string } }>("/__api/open", {
-        method: "POST",
-        body: JSON.stringify({
-          skill,
-          ...(opts.headless ? { headless: true } : {}),
-          ...(targetProject ? { project: targetProject } : {}),
-        }),
-      })
-      if (res.error) {
-        notify(res.error.message)
-
-        return
+      if (!opts.headless) {
+        if (opts.pageId) {
+          setPendingTabIds((cur) => new Set(cur).add(opts.pageId!))
+        } else {
+          setOpeningSkills((cur) => new Set(cur).add(skill))
+        }
       }
-      await refreshCore()
-      if (opts.headless) {
-        notify(`Opened headless ${res.pageId} (${res.skill})`)
-      } else {
+
+      let openedPageId: string | null = null
+      try {
+        const res = await api<ApiOpenPageResponse & { error?: { message: string } }>("/__api/open", {
+          method: "POST",
+          body: JSON.stringify({
+            skill,
+            ...(opts.pageId ? { pageId: opts.pageId } : {}),
+            ...(opts.headless ? { headless: true } : {}),
+            ...(targetProject ? { project: targetProject } : {}),
+          }),
+        })
+        if (res.error) {
+          notify(res.error.message)
+
+          return
+        }
+
+        if (opts.headless) {
+          await refreshCore()
+          notify(`Opened headless ${res.pageId} (${res.skill})`)
+
+          return
+        }
+
+        openedPageId = res.pageId
+        const ownerDir =
+          (targetProject ? projects.find((p) => p.slug === targetProject)?.path : undefined) ??
+          bootstrap.projectDir
+        const nowIso = new Date().toISOString()
+
+        setPages((cur) => {
+          const existing = cur.find((p) => p.pageId === res.pageId)
+          if (existing) {
+            return cur.map((p) =>
+              p.pageId === res.pageId
+                ? {
+                    ...p,
+                    runtime: "browser",
+                    gen: res.gen,
+                    url: res.url,
+                    studioUrl: res.studioUrl,
+                    updatedAt: nowIso,
+                  }
+                : p,
+            )
+          }
+
+          return [
+            ...cur,
+            {
+              pageId: res.pageId,
+              skill: res.skill,
+              projectDir: ownerDir,
+              runtime: "browser",
+              gen: res.gen,
+              route: "/",
+              url: res.url,
+              studioUrl: res.studioUrl,
+              updatedAt: nowIso,
+              hasSave: res.resumed,
+            },
+          ]
+        })
+        setOpeningPages((cur) => new Set(cur).add(res.pageId))
         setWarmPageIds((cur) => (cur.includes(res.pageId) ? cur : [...cur, res.pageId]))
         setLoadingPages((cur) => new Set(cur).add(res.pageId))
-        setOpeningPages((cur) => new Set(cur).add(res.pageId))
-        setUnreadPages((cur) => {
-          if (!cur.has(res.pageId)) {
-            return cur
-          }
-          const next = new Set(cur)
-          next.delete(res.pageId)
+        void refreshCore()
 
-          return next
-        })
         window.setTimeout(() => {
           setOpeningPages((cur) => {
             if (!cur.has(res.pageId)) {
@@ -722,28 +988,68 @@ export function Studio({ bootstrap }: { readonly bootstrap: StudioBootstrap }) {
             return next
           })
         }, 4_000)
+
+        await waitForPageReady(res.pageId)
+        setUnreadPages((cur) => {
+          if (!cur.has(res.pageId)) {
+            return cur
+          }
+          const next = new Set(cur)
+          next.delete(res.pageId)
+
+          return next
+        })
         navigate(`/pages/${encodeURIComponent(res.pageId)}`)
+      } finally {
+        if (!opts.headless) {
+          if (opts.pageId) {
+            setPendingTabIds((cur) => {
+              if (!cur.has(opts.pageId!)) {
+                return cur
+              }
+              const next = new Set(cur)
+              next.delete(opts.pageId!)
+
+              return next
+            })
+          } else {
+            setOpeningSkills((cur) => {
+              if (!cur.has(skill)) {
+                return cur
+              }
+              const next = new Set(cur)
+              next.delete(skill)
+
+              return next
+            })
+          }
+        }
+        if (openedPageId && !opts.headless) {
+          setPendingTabIds((cur) => {
+            if (!cur.has(openedPageId!)) {
+              return cur
+            }
+            const next = new Set(cur)
+            next.delete(openedPageId!)
+
+            return next
+          })
+        }
       }
     },
-    [api, navigate, notify, pages, projects, refreshCore],
-  )
-
-  const snapshotCacheKey = useCallback(
-    (skill: string, projSlug?: string) => `${projSlug ?? activeProjectSlugRef.current ?? "home"}:${skill}`,
-    [],
+    [api, bootstrap.projectDir, navigate, notify, pages, prewarmAndFocus, projects, refreshCore, waitForPageReady],
   )
 
   const loadSnapshots = useCallback(
-    async (skill: string): Promise<readonly PageSnapshotMeta[]> => {
+    async (pageId: string): Promise<readonly PageSnapshotMeta[]> => {
       const projSlug = activeProjectSlugRef.current
       const query = projSlug ? `?project=${encodeURIComponent(projSlug)}` : ""
       try {
         const res = await api<ApiListSnapshotsResponse & { error?: { message: string } }>(
-          `/__api/pages/${encodeURIComponent(skill)}/snapshots${query}`,
+          `/__api/pages/${encodeURIComponent(pageId)}/snapshots${query}`,
         )
         if (res && Array.isArray(res.snapshots)) {
-          const key = snapshotCacheKey(skill, projSlug)
-          setSnapshotsBySkill((cur) => ({ ...cur, [key]: res.snapshots }))
+          setSnapshotsByPageId((cur) => ({ ...cur, [pageId]: res.snapshots }))
 
           return res.snapshots
         }
@@ -753,14 +1059,14 @@ export function Studio({ bootstrap }: { readonly bootstrap: StudioBootstrap }) {
 
       return []
     },
-    [api, snapshotCacheKey],
+    [api],
   )
 
   const saveSnapshot = useCallback(
-    async (skill: string, label?: string): Promise<PageSnapshotMeta | null> => {
+    async (pageId: string, label?: string): Promise<PageSnapshotMeta | null> => {
       const projSlug = activeProjectSlugRef.current
       const res = await api<ApiSaveSnapshotResponse & { error?: { message: string } }>(
-        `/__api/pages/${encodeURIComponent(skill)}/snapshots`,
+        `/__api/pages/${encodeURIComponent(pageId)}/snapshots`,
         {
           method: "POST",
           body: JSON.stringify({
@@ -774,8 +1080,8 @@ export function Studio({ bootstrap }: { readonly bootstrap: StudioBootstrap }) {
 
         return null
       }
-      notify(res.snapshot.label ? `Saved snapshot "${res.snapshot.label}"` : `Saved snapshot for ${skill}`)
-      await Promise.all([loadSnapshots(skill), refreshCore()])
+      notify(res.snapshot.label ? `Saved snapshot "${res.snapshot.label}"` : `Saved snapshot for ${pageId}`)
+      await Promise.all([loadSnapshots(pageId), refreshCore()])
 
       return res.snapshot
     },
@@ -783,10 +1089,10 @@ export function Studio({ bootstrap }: { readonly bootstrap: StudioBootstrap }) {
   )
 
   const restoreSnapshot = useCallback(
-    async (skill: string, snapshotId: string) => {
+    async (pageId: string, snapshotId: string) => {
       const projSlug = activeProjectSlugRef.current
       const res = await api<ApiRestoreSnapshotResponse & { error?: { message: string } }>(
-        `/__api/pages/${encodeURIComponent(skill)}/snapshots/${encodeURIComponent(snapshotId)}/restore`,
+        `/__api/pages/${encodeURIComponent(pageId)}/snapshots/${encodeURIComponent(snapshotId)}/restore`,
         {
           method: "POST",
           body: JSON.stringify({ ...(projSlug ? { project: projSlug } : {}) }),
@@ -797,11 +1103,14 @@ export function Studio({ bootstrap }: { readonly bootstrap: StudioBootstrap }) {
 
         return
       }
-      notify(`Restored ${skill} (gen ${res.gen})`)
-      await Promise.all([loadSnapshots(skill), refreshCore()])
+      notify(`Restored ${res.pageId} (gen ${res.gen})`)
+      await Promise.all([loadSnapshots(pageId), refreshCore()])
       const parsed = routeKind(routeRef.current)
       if (parsed.kind !== "page" || parsed.pageId !== res.pageId) {
-        await openSkillPage(skill, projSlug ? { projectSlug: projSlug } : undefined)
+        await openSkillPage(res.skill, {
+          pageId: res.pageId,
+          ...(projSlug ? { projectSlug: projSlug } : {}),
+        })
       } else {
         setLoadingPages((cur) => new Set(cur).add(res.pageId))
       }
@@ -810,23 +1119,23 @@ export function Studio({ bootstrap }: { readonly bootstrap: StudioBootstrap }) {
   )
 
   const deleteSnapshot = useCallback(
-    async (skill: string, snapshotId: string) => {
+    async (pageId: string, snapshotId: string) => {
       const projSlug = activeProjectSlugRef.current
       const query = projSlug ? `?project=${encodeURIComponent(projSlug)}` : ""
       await api(
-        `/__api/pages/${encodeURIComponent(skill)}/snapshots/${encodeURIComponent(snapshotId)}${query}`,
+        `/__api/pages/${encodeURIComponent(pageId)}/snapshots/${encodeURIComponent(snapshotId)}${query}`,
         { method: "DELETE" },
       )
-      await Promise.all([loadSnapshots(skill), refreshCore()])
+      await Promise.all([loadSnapshots(pageId), refreshCore()])
     },
     [api, loadSnapshots, refreshCore],
   )
 
   const resetPage = useCallback(
-    async (skill: string) => {
+    async (pageId: string) => {
       const projSlug = activeProjectSlugRef.current
       const res = await api<ApiResetPageResponse & { error?: { message: string } }>(
-        `/__api/pages/${encodeURIComponent(skill)}/reset`,
+        `/__api/pages/${encodeURIComponent(pageId)}/reset`,
         {
           method: "POST",
           body: JSON.stringify({ ...(projSlug ? { project: projSlug } : {}) }),
@@ -837,8 +1146,8 @@ export function Studio({ bootstrap }: { readonly bootstrap: StudioBootstrap }) {
 
         return
       }
-      notify(res.autoSnapshot ? `Reset ${skill} (snapshot saved)` : `Reset ${skill}`)
-      await Promise.all([loadSnapshots(skill), refreshCore()])
+      notify(res.autoSnapshot ? `Reset ${res.pageId} (snapshot saved)` : `Reset ${res.pageId}`)
+      await Promise.all([loadSnapshots(pageId), refreshCore()])
       const parsed = routeKind(routeRef.current)
       if (parsed.kind === "page" && parsed.pageId === res.pageId) {
         setLoadingPages((cur) => new Set(cur).add(res.pageId))
@@ -849,51 +1158,199 @@ export function Studio({ bootstrap }: { readonly bootstrap: StudioBootstrap }) {
 
   const closePage = useCallback(
     async (pageId: string) => {
-      await api("/__api/close", {
-        method: "POST",
-        body: JSON.stringify({ pageId }),
-      })
-      setWarmPageIds((cur) => cur.filter((id) => id !== pageId))
-      setLoadingPages((cur) => {
-        const next = new Set(cur)
-        next.delete(pageId)
+      if (closingTabIdsRef.current.has(pageId)) {
+        return
+      }
+      setClosingTabIds((cur) => new Set(cur).add(pageId))
 
-        return next
-      })
-      const ownerPath = pages.find((p) => p.pageId === pageId)?.projectDir
-      await refreshCore()
-      const parsed = routeKind(routeRef.current)
-      if (parsed.kind === "page" && parsed.pageId === pageId) {
-        const fallback = pages.find(
-          (p) =>
-            p.pageId !== pageId &&
-            p.runtime !== "closed" &&
-            (!ownerPath || p.projectDir === ownerPath),
-        )
-        navigate(fallback ? `/pages/${encodeURIComponent(fallback.pageId)}` : "/")
+      const closing = pages.find((p) => p.pageId === pageId)
+      const ownerPath = closing?.projectDir
+      const currentRoute = routeKind(routeRef.current)
+      const isViewingClosed = currentRoute.kind === "page" && currentRoute.pageId === pageId
+      const candidates =
+        isViewingClosed && closing
+          ? pages.filter(
+              (p) =>
+                p.pageId !== pageId &&
+                p.skill === closing.skill &&
+                p.runtime !== "closed" &&
+                !closingTabIdsRef.current.has(p.pageId) &&
+                (!ownerPath || p.projectDir === ownerPath),
+            )
+          : []
+      const sibling =
+        candidates.find((p) => warmPageIdsRef.current.includes(p.pageId) && readyPageIdsRef.current.has(p.pageId)) ??
+        candidates[0]
+
+      try {
+        const siblingWarm =
+          sibling && !readyPageIdsRef.current.has(sibling.pageId)
+            ? (() => {
+                setWarmPageIds((cur) => (cur.includes(sibling.pageId) ? cur : [...cur, sibling.pageId]))
+
+                return waitForPageReady(sibling.pageId)
+              })()
+            : Promise.resolve()
+
+        await Promise.all([
+          api("/__api/close", {
+            method: "POST",
+            body: JSON.stringify({ pageId }),
+          }),
+          siblingWarm,
+        ])
+
+        const nowRoute = routeKind(routeRef.current)
+        if (nowRoute.kind === "page" && nowRoute.pageId === pageId) {
+          navigate(sibling ? `/pages/${encodeURIComponent(sibling.pageId)}` : "/")
+        }
+        clearFallbackTimer(pageId)
+        resolveReadyWaiters(pageId)
+        setPages((cur) => cur.map((p) => (p.pageId === pageId ? { ...p, runtime: "closed", hasSave: true } : p)))
+        setWarmPageIds((cur) => cur.filter((id) => id !== pageId))
+        setReadyPageIds((cur) => {
+          if (!cur.has(pageId)) {
+            return cur
+          }
+          const next = new Set(cur)
+          next.delete(pageId)
+
+          return next
+        })
+        setOpeningPages((cur) => {
+          if (!cur.has(pageId)) {
+            return cur
+          }
+          const next = new Set(cur)
+          next.delete(pageId)
+
+          return next
+        })
+        setLoadingPages((cur) => {
+          if (!cur.has(pageId)) {
+            return cur
+          }
+          const next = new Set(cur)
+          next.delete(pageId)
+
+          return next
+        })
+        void refreshCore()
+      } finally {
+        setClosingTabIds((cur) => {
+          if (!cur.has(pageId)) {
+            return cur
+          }
+          const next = new Set(cur)
+          next.delete(pageId)
+
+          return next
+        })
       }
     },
-    [api, navigate, pages, refreshCore],
+    [api, clearFallbackTimer, navigate, pages, refreshCore, resolveReadyWaiters, waitForPageReady],
   )
 
   const deletePage = useCallback(
     async (pageId: string) => {
-      await api(`/__api/pages/${encodeURIComponent(pageId)}`, { method: "DELETE" })
-      setWarmPageIds((cur) => cur.filter((id) => id !== pageId))
-      setLoadingPages((cur) => {
-        const next = new Set(cur)
-        next.delete(pageId)
+      if (closingTabIdsRef.current.has(pageId)) {
+        return
+      }
+      setClosingTabIds((cur) => new Set(cur).add(pageId))
 
-        return next
-      })
-      notify(`Deleted saved page ${pageId}`)
-      await refreshCore()
-      const parsed = routeKind(routeRef.current)
-      if (parsed.kind === "page" && parsed.pageId === pageId) {
-        navigate("/")
+      const deleting = pages.find((p) => p.pageId === pageId)
+      const ownerPath = deleting?.projectDir
+      const currentRoute = routeKind(routeRef.current)
+      const isViewingDeleted = currentRoute.kind === "page" && currentRoute.pageId === pageId
+      const candidates =
+        isViewingDeleted && deleting
+          ? pages.filter(
+              (p) =>
+                p.pageId !== pageId &&
+                p.skill === deleting.skill &&
+                p.runtime !== "closed" &&
+                !closingTabIdsRef.current.has(p.pageId) &&
+                (!ownerPath || p.projectDir === ownerPath),
+            )
+          : []
+      const sibling =
+        candidates.find((p) => warmPageIdsRef.current.includes(p.pageId) && readyPageIdsRef.current.has(p.pageId)) ??
+        candidates[0]
+
+      try {
+        const siblingWarm =
+          sibling && !readyPageIdsRef.current.has(sibling.pageId)
+            ? (() => {
+                setWarmPageIds((cur) => (cur.includes(sibling.pageId) ? cur : [...cur, sibling.pageId]))
+
+                return waitForPageReady(sibling.pageId)
+              })()
+            : Promise.resolve()
+
+        await Promise.all([
+          api(`/__api/pages/${encodeURIComponent(pageId)}`, { method: "DELETE" }),
+          siblingWarm,
+        ])
+
+        const nowRoute = routeKind(routeRef.current)
+        if (nowRoute.kind === "page" && nowRoute.pageId === pageId) {
+          navigate(sibling ? `/pages/${encodeURIComponent(sibling.pageId)}` : "/")
+        }
+        clearFallbackTimer(pageId)
+        resolveReadyWaiters(pageId)
+        setPages((cur) => cur.filter((p) => p.pageId !== pageId))
+        setWarmPageIds((cur) => cur.filter((id) => id !== pageId))
+        setReadyPageIds((cur) => {
+          if (!cur.has(pageId)) {
+            return cur
+          }
+          const next = new Set(cur)
+          next.delete(pageId)
+
+          return next
+        })
+        setOpeningPages((cur) => {
+          if (!cur.has(pageId)) {
+            return cur
+          }
+          const next = new Set(cur)
+          next.delete(pageId)
+
+          return next
+        })
+        setSnapshotsByPageId((cur) => {
+          if (!(pageId in cur)) {
+            return cur
+          }
+          const next = { ...cur }
+          delete next[pageId]
+
+          return next
+        })
+        setLoadingPages((cur) => {
+          if (!cur.has(pageId)) {
+            return cur
+          }
+          const next = new Set(cur)
+          next.delete(pageId)
+
+          return next
+        })
+        notify(`Deleted saved page ${pageId}`)
+        void refreshCore()
+      } finally {
+        setClosingTabIds((cur) => {
+          if (!cur.has(pageId)) {
+            return cur
+          }
+          const next = new Set(cur)
+          next.delete(pageId)
+
+          return next
+        })
       }
     },
-    [api, navigate, notify, refreshCore],
+    [api, clearFallbackTimer, navigate, notify, pages, refreshCore, resolveReadyWaiters, waitForPageReady],
   )
 
   const reloadPage = useCallback(
@@ -1008,13 +1465,10 @@ export function Studio({ bootstrap }: { readonly bootstrap: StudioBootstrap }) {
           })
           void refreshCore()
         } else if (msg.type === "snapshots_changed" && msg.payload) {
-          const info = msg.payload as { skill?: string }
+          const info = msg.payload as { pageId?: string }
           void refreshCore()
-          if (info.skill) {
-            const key = snapshotCacheKey(info.skill)
-            if (Object.prototype.hasOwnProperty.call(snapshotsCacheRef.current, key)) {
-              void loadSnapshots(info.skill)
-            }
+          if (info.pageId && Object.prototype.hasOwnProperty.call(snapshotsCacheRef.current, info.pageId)) {
+            void loadSnapshots(info.pageId)
           }
         } else if (msg.type === "page_reloaded" && msg.payload) {
           const info = msg.payload as { pageId: string; skill: string }
@@ -1040,7 +1494,7 @@ export function Studio({ bootstrap }: { readonly bootstrap: StudioBootstrap }) {
       }
       es.close()
     }
-  }, [bootstrap.token, loadSnapshots, notify, recoverFromHostRestart, refreshCore, snapshotCacheKey])
+  }, [bootstrap.token, loadSnapshots, notify, recoverFromHostRestart, refreshCore])
 
   // Ensure initial /pages/<id> route mounts warm frame & refresh skills when switching project
   useEffect(() => {
@@ -1074,8 +1528,12 @@ export function Studio({ bootstrap }: { readonly bootstrap: StudioBootstrap }) {
     if (parsedRoute.kind === "page") {
       const p = pages.find((x) => x.pageId === parsedRoute.pageId)
       document.title = p ? `${p.skill} · ${scopeName}` : `${parsedRoute.pageId} · babavoss`
+    } else if (parsedRoute.kind === "skill-audit") {
+      document.title = `${parsedRoute.skillSlug} audit · ${scopeName}`
+    } else if (parsedRoute.kind === "skill-settings") {
+      document.title = `${parsedRoute.skillSlug} settings · ${scopeName}`
     } else if (parsedRoute.kind === "skills") {
-      document.title = `Skills · ${scopeName}`
+      document.title = parsedRoute.skillSlug ? `${parsedRoute.skillSlug} · ${scopeName}` : `Skills · ${scopeName}`
     } else if (parsedRoute.kind === "root") {
       document.title = `${parsedRoute.place} · ${scopeName}`
     } else {
@@ -1083,103 +1541,79 @@ export function Studio({ bootstrap }: { readonly bootstrap: StudioBootstrap }) {
     }
   }, [parsedRoute, pages, activeProject])
 
-  // Build Rail items: all workspace UI skills + any running non-UI skill page, singleton per (workspace, skill)
-  const railItems = useMemo<RailSkillEntry[]>(() => {
+  // One entry per workspace skill for the babavoss skill list: promptware, runtime facets, open and saved tabs
+  const skillEntries = useMemo<SkillEntry[]>(() => {
     const scopedPages = activeProject
       ? pages.filter((p) => p.projectDir === activeProject.path)
       : pages.filter(
           (p) => !projects.some((proj) => proj.path === p.projectDir) || skills.some((s) => s.name === p.skill),
         )
     const skillMap = new Map(skills.map((s) => [s.name, s]))
+    const pwMap = new Map<string, SkillSummary>((promptware?.skills ?? []).map((s) => [s.slug, s]))
 
-    const pageBySkill = new Map<string, ApiPageSummary>()
+    const warmIndex = new Map(warmPageIds.map((id, i) => [id, i]))
+    const openBySkill = new Map<string, ApiPageSummary[]>()
+    const savedBySkill = new Map<string, ApiPageSummary[]>()
     for (const p of scopedPages) {
-      const existing = pageBySkill.get(p.skill)
-      if (!existing) {
-        pageBySkill.set(p.skill, p)
-      } else if (existing.runtime === "closed" && p.runtime !== "closed") {
-        pageBySkill.set(p.skill, p)
-      } else if (existing.runtime === p.runtime && p.updatedAt > existing.updatedAt) {
-        pageBySkill.set(p.skill, p)
+      if (p.runtime !== "closed" || openingPages.has(p.pageId) || warmIndex.has(p.pageId)) {
+        const list = openBySkill.get(p.skill) ?? []
+        list.push(p)
+        openBySkill.set(p.skill, list)
+      } else if (p.hasSave) {
+        const list = savedBySkill.get(p.skill) ?? []
+        list.push(p)
+        savedBySkill.set(p.skill, list)
       }
+    }
+    for (const list of openBySkill.values()) {
+      list.sort((a, b) => {
+        const ia = warmIndex.has(a.pageId) ? warmIndex.get(a.pageId)! : 10_000
+        const ib = warmIndex.has(b.pageId) ? warmIndex.get(b.pageId)! : 10_000
+        return ia !== ib ? ia - ib : a.pageId.localeCompare(b.pageId)
+      })
+    }
+    for (const list of savedBySkill.values()) {
+      list.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
     }
 
-    const railSkillNames = new Set<string>()
-    for (const sk of skills) {
-      if (sk.hasUi) {
-        railSkillNames.add(sk.name)
-      }
-    }
-    for (const [skillName, p] of pageBySkill) {
-      if (p.runtime !== "closed") {
-        railSkillNames.add(skillName)
-      }
+    const skillNames = new Set<string>()
+    for (const name of [
+      ...skills.map((sk) => sk.name),
+      ...(promptware?.skills ?? []).map((pw) => pw.slug),
+      ...openBySkill.keys(),
+      ...savedBySkill.keys(),
+    ]) {
+      skillNames.add(name)
     }
 
-    const entries: RailSkillEntry[] = []
-    for (const skillName of railSkillNames) {
+    const entries: SkillEntry[] = []
+    for (const skillName of skillNames) {
       const sk = skillMap.get(skillName)
-      const p = pageBySkill.get(skillName)
-      const key = snapshotCacheKey(skillName, activeProject?.slug)
-      const isLive = Boolean(p && p.runtime !== "closed")
+      const pw = pwMap.get(skillName)
+      const openTabs = openBySkill.get(skillName) ?? []
+      const savedTabs = savedBySkill.get(skillName) ?? []
+      const hasBaba = Boolean(sk || pw?.hasBaba)
 
       entries.push({
-        id: `skill:${skillName}`,
         skill: skillName,
-        title: p?.title?.trim() || skillName,
-        description: sk?.description ?? "",
-        icon: iconFor(sk?.icon),
-        runtime: p?.runtime ?? "closed",
-        hasSave: Boolean(p?.hasSave),
-        gen: p?.gen ?? 0,
-        updatedAt: p?.updatedAt,
-        snapshotCount: p?.snapshotCount ?? 0,
-        snapshots: snapshotsBySkill[key],
-        unread: Boolean(p && unreadPages.has(p.pageId)),
-        popoutUrl: isLive ? p?.url : undefined,
-        onOpenUI: () => void openSkillPage(skillName, activeProject ? { projectSlug: activeProject.slug } : undefined),
-        onOpenPromptware: () => navigate(`/skills/${encodeURIComponent(skillName)}`),
-        onLoadSnapshots: () => void loadSnapshots(skillName),
-        onSaveSnapshot: (label) => void saveSnapshot(skillName, label),
-        onRestoreSnapshot: (snapshotId) => void restoreSnapshot(skillName, snapshotId),
-        onDeleteSnapshot: (snapshotId) => void deleteSnapshot(skillName, snapshotId),
-        onReset: () => void resetPage(skillName),
-        onReload: isLive && p ? () => void reloadPage(p.pageId) : undefined,
-        onSleep: isLive && p ? () => void closePage(p.pageId) : undefined,
+        title: pw?.title || skillName,
+        description: sk?.description || pw?.posture || pw?.thesis || "",
+        icon: skillIconOrMonogram(sk?.icon, skillName),
+        hasUi: Boolean(sk?.hasUi || openTabs.length > 0 || savedTabs.length > 0),
+        hasBaba,
+        hasSettings: Boolean(sk?.hasSettings),
+        promptware: pw,
+        openTabs,
+        savedTabs,
       })
     }
 
-    const orderIdx = new Map(railOrder.map((id, i) => [id, i]))
-    entries.sort((a, b) => {
-      const ai = orderIdx.has(a.id) ? orderIdx.get(a.id)! : 10_000
-      const bi = orderIdx.has(b.id) ? orderIdx.get(b.id)! : 10_000
-      if (ai !== bi) {
-        return ai - bi
-      }
-
-      return a.skill.localeCompare(b.skill)
-    })
+    // Skills you can open come first, then other runtime skills, then promptware-only ones.
+    const tierOf = (entry: SkillEntry): number => (entry.hasUi ? 0 : entry.hasBaba ? 1 : 2)
+    entries.sort((a, b) => tierOf(a) - tierOf(b) || a.skill.localeCompare(b.skill))
 
     return entries
-  }, [
-    activeProject,
-    projects,
-    pages,
-    skills,
-    snapshotsBySkill,
-    snapshotCacheKey,
-    unreadPages,
-    railOrder,
-    openSkillPage,
-    navigate,
-    loadSnapshots,
-    saveSnapshot,
-    restoreSnapshot,
-    deleteSnapshot,
-    resetPage,
-    reloadPage,
-    closePage,
-  ])
+  }, [activeProject, projects, pages, skills, promptware, warmPageIds, openingPages])
 
   useEffect(() => {
     try {
@@ -1194,12 +1628,13 @@ export function Studio({ bootstrap }: { readonly bootstrap: StudioBootstrap }) {
       return
     }
     const openIds = new Set(pages.filter((p) => p.runtime !== "closed").map((p) => p.pageId))
-    // Clear opening guard once the daemon reports the page as live
+    // Clear the opening guard once the frame has loaded and the daemon reports the page as live. The optimistic
+    // "browser" runtime set on open is not proof: a refresh racing the open can still report the page closed.
     setOpeningPages((cur) => {
       let changed = false
       const next = new Set(cur)
       for (const id of cur) {
-        if (openIds.has(id)) {
+        if (openIds.has(id) && readyPageIds.has(id)) {
           next.delete(id)
           changed = true
         }
@@ -1208,51 +1643,89 @@ export function Studio({ bootstrap }: { readonly bootstrap: StudioBootstrap }) {
       return changed ? next : cur
     })
     setWarmPageIds((cur) => {
-      const next = cur.filter((id) => openIds.has(id) || openingPages.has(id))
+      const next = cur.filter(
+        (id) =>
+          openIds.has(id) ||
+          openingPages.has(id) ||
+          pendingTabIds.has(id) ||
+          closingTabIds.has(id),
+      )
 
       return next.length === cur.length ? cur : next
     })
-  }, [pagesLoaded, pages, openingPages])
-
-  const hasActivePagePanel =
-    parsedRoute.kind === "page" &&
-    warmPageIds.includes(parsedRoute.pageId) &&
-    pages.some((p) => p.pageId === parsedRoute.pageId && (p.runtime !== "closed" || openingPages.has(p.pageId)))
+  }, [pagesLoaded, pages, openingPages, pendingTabIds, closingTabIds, readyPageIds])
 
   useEffect(() => {
-    if (!pagesLoaded || parsedRoute.kind !== "page" || openingPages.has(parsedRoute.pageId)) {
+    if (!pagesLoaded || parsedRoute.kind !== "page" || openingPages.has(parsedRoute.pageId) || closingTabIds.has(parsedRoute.pageId)) {
       return
     }
     const matched = pages.find((p) => p.pageId === parsedRoute.pageId)
     if (matched) {
       if (matched.runtime === "closed" && !rewarmedPagesRef.current.has(matched.pageId)) {
         rewarmedPagesRef.current.add(matched.pageId)
-        void openSkillPage(matched.skill, activeProject ? { projectSlug: activeProject.slug } : undefined)
+        void openSkillPage(matched.skill, {
+          pageId: matched.pageId,
+          ...(activeProject ? { projectSlug: activeProject.slug } : {}),
+        })
       }
 
       return
     }
     navigate("/")
-  }, [pagesLoaded, parsedRoute, pages, openingPages, activeProject, openSkillPage, navigate])
+  }, [pagesLoaded, parsedRoute, pages, openingPages, closingTabIds, activeProject, openSkillPage, navigate])
 
-  const showSkillsPage =
-    parsedRoute.kind === "home" ||
-    parsedRoute.kind === "skills" ||
-    (parsedRoute.kind === "page" && !hasActivePagePanel)
+  const showSkillsPage = parsedRoute.kind === "home" || parsedRoute.kind === "skills"
   const activePage =
-    hasActivePagePanel && parsedRoute.kind === "page"
-      ? pages.find((p) => p.pageId === parsedRoute.pageId) ?? null
-      : null
-  const activeSkillId = activePage ? `skill:${activePage.skill}` : ""
-  const activeSlice: StudioSlice =
-    parsedRoute.kind === "root"
-      ? parsedRoute.place === "audit"
-        ? "audit"
-        : "settings"
-      : "skills"
+    parsedRoute.kind === "page" ? pages.find((p) => p.pageId === parsedRoute.pageId) ?? null : null
+  // The home tab shows the skills column (or one skill's promptware), an audit, or settings.
+  const homeView: HomeView =
+    parsedRoute.kind === "skill-audit" || (parsedRoute.kind === "root" && parsedRoute.place === "audit")
+      ? "audit"
+      : parsedRoute.kind === "skill-settings" || parsedRoute.kind === "root"
+        ? "settings"
+        : "skills"
+  const homeSkillSlug =
+    parsedRoute.kind === "skill-audit" || parsedRoute.kind === "skill-settings" ? parsedRoute.skillSlug : null
+  const homeSkill = homeSkillSlug
+    ? { slug: homeSkillSlug, title: skillEntries.find((e) => e.skill === homeSkillSlug)?.title ?? homeSkillSlug }
+    : null
+
+  // Header strip: every live page of the workspace in view, in the order this browser tab opened them.
+  const stripTabs = useMemo<readonly StripTab[]>(() => {
+    const targetDir = activePage?.projectDir ?? activeProject?.path
+    const warmIndex = new Map(warmPageIds.map((id, i) => [id, i]))
+    const runtimeBySkill = new Map(skills.map((sk) => [sk.name, sk]))
+    const titleBySkill = new Map((promptware?.skills ?? []).map((pw) => [pw.slug, pw.title]))
+    const live = pages
+      .filter(
+        (p) =>
+          (targetDir
+            ? p.projectDir === targetDir
+            : !projects.some((proj) => proj.path === p.projectDir) || runtimeBySkill.has(p.skill)) &&
+          (p.runtime !== "closed" || openingPages.has(p.pageId) || warmIndex.has(p.pageId)),
+      )
+      .sort((a, b) => {
+        const ia = warmIndex.get(a.pageId) ?? 10_000
+        const ib = warmIndex.get(b.pageId) ?? 10_000
+
+        return ia !== ib ? ia - ib : a.pageId.localeCompare(b.pageId)
+      })
+    return live.map((page) => ({ page, title: titleBySkill.get(page.skill) || page.skill }))
+  }, [activePage?.projectDir, activeProject?.path, openingPages, pages, projects, promptware, skills, warmPageIds])
+
+  const showStudioPanel =
+    showSkillsPage ||
+    parsedRoute.kind === "root" ||
+    parsedRoute.kind === "skill-audit" ||
+    parsedRoute.kind === "skill-settings"
 
   const showLoadingLine = parsedRoute.kind === "page" && loadingPages.has(parsedRoute.pageId)
   const visibleAlerts = pendingPermissions.filter((a) => !dismissedAlerts.has(`${a.skill}:${a.capability}`))
+
+  const requestSaveSnapshot = useCallback((pageId: string) => {
+    setSaveLabel("")
+    setSaveDialogPageId(pageId)
+  }, [])
 
   const ctxValue = useMemo(
     () => ({
@@ -1263,8 +1736,14 @@ export function Studio({ bootstrap }: { readonly bootstrap: StudioBootstrap }) {
       activeProject,
       selectProject,
       skills,
+      promptware,
+      skillEntries,
       pages,
-      snapshotsBySkill,
+      unreadPages,
+      pendingTabIds,
+      closingTabIds,
+      openingSkills,
+      snapshotsByPageId,
       status,
       pendingPermissions,
       settings,
@@ -1277,6 +1756,7 @@ export function Studio({ bootstrap }: { readonly bootstrap: StudioBootstrap }) {
       removeProject,
       openSkillPage,
       loadSnapshots,
+      requestSaveSnapshot,
       saveSnapshot,
       restoreSnapshot,
       deleteSnapshot,
@@ -1301,8 +1781,14 @@ export function Studio({ bootstrap }: { readonly bootstrap: StudioBootstrap }) {
       activeProject,
       selectProject,
       skills,
+      promptware,
+      skillEntries,
       pages,
-      snapshotsBySkill,
+      unreadPages,
+      pendingTabIds,
+      closingTabIds,
+      openingSkills,
+      snapshotsByPageId,
       status,
       pendingPermissions,
       settings,
@@ -1315,6 +1801,7 @@ export function Studio({ bootstrap }: { readonly bootstrap: StudioBootstrap }) {
       removeProject,
       openSkillPage,
       loadSnapshots,
+      requestSaveSnapshot,
       saveSnapshot,
       restoreSnapshot,
       deleteSnapshot,
@@ -1335,24 +1822,7 @@ export function Studio({ bootstrap }: { readonly bootstrap: StudioBootstrap }) {
 
   return (
     <StudioContext.Provider value={ctxValue}>
-      <div className={cn("flex h-dvh min-h-64 overflow-hidden bg-background text-body text-foreground", settings.side === "right" && "flex-row-reverse")}>
-        <Rail
-          items={railItems}
-          activeSkillId={activeSkillId}
-          studioActive={!hasActivePagePanel}
-          side={settings.side}
-          reducedMotion={settings.motion === "reduced"}
-          onNavigate={navigate}
-          onReorder={(ids) => {
-            setRailOrder(ids)
-            try {
-              localStorage.setItem(ORDER_KEY, JSON.stringify(ids))
-            } catch {
-              // Ignore
-            }
-          }}
-        />
-
+      <div className="flex h-dvh min-h-64 overflow-hidden bg-background text-body text-foreground">
         <main className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
           {showLoadingLine && (
             <div aria-hidden={false} data-slot="studio-loading-line" className="pointer-events-none absolute inset-x-0 top-0 z-40 h-0.5 overflow-hidden">
@@ -1405,25 +1875,29 @@ export function Studio({ bootstrap }: { readonly bootstrap: StudioBootstrap }) {
             </div>
           )}
 
-          <StudioHeaderContext.Provider value={{ navEl: headerNavEl, toolsEl: headerToolsEl }}>
-            <StudioHeader
-              activeSlice={activeSlice}
-              onNavEl={setHeaderNavEl}
-              onToolsEl={setHeaderToolsEl}
-            />
+          <StudioHeader
+            shellActive={!activePage && parsedRoute.kind !== "page"}
+            tabs={stripTabs}
+            activePageId={activePage?.pageId ?? null}
+            onSelectShell={() => navigate("/")}
+            onSelectTab={(pageId) => void prewarmAndFocus(pageId)}
+            onNewTab={(skillName) =>
+              void openSkillPage(skillName, activeProject ? { projectSlug: activeProject.slug } : undefined)
+            }
+            onShowInBabavoss={(skillName) => navigate(`/skills/${encodeURIComponent(skillName)}`)}
+          />
 
-            <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
-              {/* Persistent Studio view slices: Skills (default at `/`), Audit, Settings, Permissions */}
+          <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
+              {/* The home tab: workspace list beside the skills column, an audit, or settings */}
               <section
-                aria-hidden={(!showSkillsPage && parsedRoute.kind !== "root") || undefined}
-                inert={(!showSkillsPage && parsedRoute.kind !== "root") || undefined}
+                aria-hidden={!showStudioPanel || undefined}
+                inert={!showStudioPanel || undefined}
                 className={cn(
                   "absolute inset-0 flex min-h-0 flex-col bg-background",
-                  showSkillsPage || parsedRoute.kind === "root"
-                    ? "visible z-10"
-                    : "pointer-events-none invisible z-0",
+                  showStudioPanel ? "visible z-10" : "pointer-events-none invisible z-0",
                 )}
               >
+                <BabavossPage view={homeView} skill={homeSkill}>
                 {parsedRoute.kind === "root" ? (
                   parsedRoute.place === "permissions" ? (
                     <PermissionsPage />
@@ -1432,55 +1906,115 @@ export function Studio({ bootstrap }: { readonly bootstrap: StudioBootstrap }) {
                   ) : (
                     <SettingsPage />
                   )
+                ) : parsedRoute.kind === "skill-audit" ? (
+                  <AuditPage skill={parsedRoute.skillSlug} />
+                ) : parsedRoute.kind === "skill-settings" ? (
+                  <SkillSettingsPanel
+                    skill={parsedRoute.skillSlug}
+                    hasSettings={Boolean(
+                      skills.find((s) => s.name === parsedRoute.skillSlug)?.hasSettings,
+                    )}
+                    port={bootstrap.port}
+                    projectSlug={activeProject?.slug}
+                    resolvedDark={resolvedDark}
+                  />
                 ) : (
                   <SkillsMicroscope />
                 )}
+                </BabavossPage>
               </section>
+
+              {/* Cold-load placeholder only when directly navigating/refreshing onto an unready page URL */}
+              {parsedRoute.kind === "page" && !readyPageIds.has(parsedRoute.pageId) && (
+                <div
+                  aria-busy="true"
+                  className="absolute inset-0 z-[15] flex items-center justify-center bg-background"
+                >
+                  <div className="baba-shimmer h-1.5 w-32 rounded-full bg-foreground/[0.06]" />
+                </div>
+              )}
+
+              {/* Warm GPU-stacked cross-origin iframe panels for open tabs (below persistent Studio header) */}
+              {warmPageIds.map((pid) => {
+                const page = pages.find((p) => p.pageId === pid)
+                const isRouteTarget = parsedRoute.kind === "page" && parsedRoute.pageId === pid
+                const visible = isRouteTarget && readyPageIds.has(pid)
+
+                if (!page) {
+                  return null
+                }
+
+                return (
+                  <section
+                    key={pid}
+                    role="tabpanel"
+                    aria-hidden={!visible || undefined}
+                    inert={!visible || undefined}
+                    className={cn(
+                      "absolute inset-0 flex min-h-0 flex-col bg-background",
+                      visible ? "z-20 opacity-100" : "pointer-events-none z-0 opacity-0",
+                    )}
+                  >
+                    <iframe
+                      title={`${page.skill} (${page.pageId})`}
+                      data-page-frame={pid}
+                      src={page.url}
+                      style={{ colorScheme: resolvedDark ? "dark" : "light" }}
+                      onLoad={() => {
+                        if (readyPageIdsRef.current.has(pid)) {
+                          return
+                        }
+                        clearFallbackTimer(pid)
+                        loadFallbackTimersRef.current.set(
+                          pid,
+                          setTimeout(() => markPageReady(pid), 180),
+                        )
+                      }}
+                      className="block h-full w-full flex-1 border-0 bg-background"
+                    />
+                  </section>
+                )
+              })}
             </div>
-          </StudioHeaderContext.Provider>
-
-          {/* Warm GPU-stacked cross-origin iframe panels for open pages (full-bleed above Studio header) */}
-          {warmPageIds.map((pid) => {
-            const page = pages.find((p) => p.pageId === pid)
-            const visible = parsedRoute.kind === "page" && parsedRoute.pageId === pid
-
-            if (!page) {
-              return null
-            }
-
-            return (
-              <section
-                key={pid}
-                role="tabpanel"
-                aria-hidden={!visible || undefined}
-                inert={!visible || undefined}
-                className={cn(
-                  "absolute inset-0 flex min-h-0 flex-col bg-background",
-                  visible ? "visible z-20" : "pointer-events-none invisible z-0",
-                )}
-              >
-                <iframe
-                  title={`${page.skill} (${page.pageId})`}
-                  data-page-frame={pid}
-                  src={page.url}
-                  style={{ colorScheme: resolvedDark ? "dark" : "light" }}
-                  onLoad={() =>
-                    setLoadingPages((cur) => {
-                      if (!cur.has(pid)) {
-                        return cur
-                      }
-                      const next = new Set(cur)
-                      next.delete(pid)
-
-                      return next
-                    })
-                  }
-                  className="block h-full w-full flex-1 border-0 bg-background"
-                />
-              </section>
-            )
-          })}
         </main>
+
+        <Dialog open={saveDialogPageId !== null} onOpenChange={(open) => !open && setSaveDialogPageId(null)}>
+          <DialogContent className="max-w-sm p-4">
+            <DialogHeader>
+              <DialogTitle className="text-body font-semibold">
+                Save snapshot · {saveDialogPageId}
+              </DialogTitle>
+            </DialogHeader>
+            <form
+              onSubmit={(e) => {
+                e.preventDefault()
+                if (!saveDialogPageId) {
+                  return
+                }
+                const trimmed = saveLabel.trim()
+                void saveSnapshot(saveDialogPageId, trimmed || undefined)
+                setSaveDialogPageId(null)
+                setSaveLabel("")
+              }}
+              className="flex flex-col gap-3"
+            >
+              <Input
+                autoFocus
+                value={saveLabel}
+                onChange={(e) => setSaveLabel(e.target.value)}
+                placeholder="Optional label (e.g. Before refactor)"
+              />
+              <DialogFooter>
+                <Button type="button" size="sm" variant="ghost" onClick={() => setSaveDialogPageId(null)}>
+                  Cancel
+                </Button>
+                <Button type="submit" size="sm">
+                  Save snapshot
+                </Button>
+              </DialogFooter>
+            </form>
+          </DialogContent>
+        </Dialog>
 
         {toasts.length > 0 && (
           <div className="pointer-events-none fixed right-3.5 bottom-3.5 z-50 flex flex-col gap-1.5">

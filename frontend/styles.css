@@ -26,3 +26,43 @@
     animation: none;
   }
 }
+
+@keyframes baba-shimmer {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+.baba-shimmer {
+  position: relative;
+  overflow: hidden;
+}
+
+.baba-shimmer::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    color-mix(in oklch, var(--foreground) 12%, transparent) 50%,
+    transparent 100%
+  );
+  animation: baba-shimmer 1.1s ease-in-out infinite;
+}
+
+:root[data-motion="reduced"] .baba-shimmer::after {
+  animation: none;
+  background: color-mix(in oklch, var(--foreground) 8%, transparent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root:not([data-motion]) .baba-shimmer::after {
+    animation: none;
+    background: color-mix(in oklch, var(--foreground) 8%, transparent);
+  }
+}

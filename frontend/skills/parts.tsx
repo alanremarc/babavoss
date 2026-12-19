@@ -1,49 +1,10 @@
-// Shared Salience GFM microscope atoms, unified Place switcher, and Scope dropdown (User-level or any Project)
+// Shared Salience GFM microscope atoms
 
 import { useState, type ReactNode } from "react"
 import { createContext, useContext } from "react"
-import { cn, Content, Header } from "babavoss/ui"
+import { cn, Content } from "babavoss/ui"
 import { paths, type GateKind, type SourceAnchor } from "./salience/index.ts"
 import { useStudio } from "../context.tsx"
-
-export interface BreadcrumbItem {
-  readonly to: string
-  readonly label: ReactNode
-}
-
-const ROUTE_TITLES: Readonly<Record<string, string>> = {
-  "/skills": "Skills",
-  "/audit": "Audit",
-  "/settings": "Settings",
-  "/permissions": "Permissions",
-}
-
-export function Places({
-  title,
-  crumbs,
-  meta,
-  note,
-}: {
-  readonly title?: ReactNode
-  readonly crumbs?: readonly BreadcrumbItem[]
-  readonly meta?: ReactNode
-  readonly note?: ReactNode
-}) {
-  const { route, navigate } = useStudio()
-  const normalizedRoute = route.replace(/^\/w\/[^/]+/, "") || "/"
-  const resolvedTitle = title ?? ROUTE_TITLES[normalizedRoute] ?? ""
-
-  return (
-    <>
-      {crumbs?.map((crumb) => (
-        <Header.Crumb key={crumb.to} label={crumb.label} onClick={() => navigate(crumb.to)} />
-      ))}
-      <Header.Title meta={meta} note={note}>
-        {resolvedTitle}
-      </Header.Title>
-    </>
-  )
-}
 
 export const CameFromContext = createContext<ReadonlySet<string>>(new Set())
 

@@ -1,19 +1,25 @@
-// Resolves skill icon names (Lucide kebab-case or emoji) to React elements for the Baba Studio rail and views
+// Resolves skill icon names (Lucide kebab-case or emoji) to React elements for the Baba Studio tab strip and views
 
 import type { ReactNode } from "react"
 import {
   ActivityIcon,
+  AlertTriangleIcon,
   AppWindowIcon,
+  ArrowLeftIcon,
+  ArrowUpIcon,
   BlocksIcon,
   BookOpenIcon,
   BoxIcon,
+  CheckIcon,
   Code2Icon,
   CompassIcon,
+  CornerLeftUpIcon,
   CpuIcon,
   DatabaseIcon,
   EyeIcon,
   FileCode2Icon,
   FileTextIcon,
+  FolderIcon,
   FolderTreeIcon,
   GitBranchIcon,
   GlobeIcon,
@@ -29,9 +35,12 @@ import {
   PackageIcon,
   PaletteIcon,
   PenToolIcon,
+  PlusIcon,
   PuzzleIcon,
   RadarIcon,
+  RefreshCwIcon,
   RocketIcon,
+  SaveIcon,
   ScaleIcon,
   ScrollTextIcon,
   SearchIcon,
@@ -44,23 +53,30 @@ import {
   Wand2Icon,
   WorkflowIcon,
   WrenchIcon,
+  XIcon,
   type LucideIcon,
 } from "lucide-react"
 
 const ICONS: Record<string, LucideIcon> = {
   activity: ActivityIcon,
+  "alert-triangle": AlertTriangleIcon,
   "app-window": AppWindowIcon,
+  "arrow-left": ArrowLeftIcon,
+  "arrow-up": ArrowUpIcon,
   blocks: BlocksIcon,
   "book-open": BookOpenIcon,
   box: BoxIcon,
+  check: CheckIcon,
   code: Code2Icon,
   "code-2": Code2Icon,
   compass: CompassIcon,
+  "corner-left-up": CornerLeftUpIcon,
   cpu: CpuIcon,
   database: DatabaseIcon,
   eye: EyeIcon,
   "file-code": FileCode2Icon,
   "file-text": FileTextIcon,
+  folder: FolderIcon,
   "folder-tree": FolderTreeIcon,
   "git-branch": GitBranchIcon,
   globe: GlobeIcon,
@@ -77,9 +93,12 @@ const ICONS: Record<string, LucideIcon> = {
   package: PackageIcon,
   palette: PaletteIcon,
   "pen-tool": PenToolIcon,
+  plus: PlusIcon,
   puzzle: PuzzleIcon,
   radar: RadarIcon,
+  "refresh-cw": RefreshCwIcon,
   rocket: RocketIcon,
+  save: SaveIcon,
   scale: ScaleIcon,
   "scroll-text": ScrollTextIcon,
   search: SearchIcon,
@@ -92,6 +111,7 @@ const ICONS: Record<string, LucideIcon> = {
   "wand-2": Wand2Icon,
   workflow: WorkflowIcon,
   wrench: WrenchIcon,
+  x: XIcon,
 }
 
 export function iconFor(name: string | undefined): ReactNode {
@@ -111,6 +131,21 @@ export function iconFor(name: string | undefined): ReactNode {
   const Icon = ICONS[trimmed.toLowerCase()] ?? BoxIcon
 
   return <Icon aria-hidden />
+}
+
+export function skillIconOrMonogram(icon: string | undefined, skillName: string): ReactNode {
+  if (icon?.trim()) {
+    return iconFor(icon)
+  }
+
+  return (
+    <span
+      aria-hidden
+      className="inline-flex items-center justify-center font-mono text-[10px] font-medium tracking-tight leading-none uppercase select-none"
+    >
+      {projectMonogram(skillName)}
+    </span>
+  )
 }
 
 export function projectMonogram(name: string): string {

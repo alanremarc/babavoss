@@ -1,7 +1,7 @@
 // 5-level Salience GFM Skill Microscope orchestrator with Header.Crumb, scrubbable Ladder, keyboard zoom, and Baba launcher
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react"
-import { PlayIcon, RefreshCwIcon } from "lucide-react"
+import { RefreshCwIcon } from "lucide-react"
 import { Button, cn, Content, Header, usePref } from "babavoss/ui"
 import {
   docOf,
@@ -18,11 +18,9 @@ import {
   UNSCOPED,
   type Level,
   type SkillDetailView,
-  type SkillsView,
   type Zoom,
 } from "./salience/index.ts"
 import { useStudio } from "../context.tsx"
-import { StudioHeaderPortal } from "../studio-header.tsx"
 import { FramingLevel } from "./framing.tsx"
 import { Ladder, type Step } from "./ladder.tsx"
 import { CameFromContext, Run } from "./parts.tsx"
@@ -61,17 +59,10 @@ function stripWorkspacePrefix(pathname: string): string {
 }
 
 export function SkillsMicroscope() {
-  const { bootstrap, route, navigate, api, openSkillPage, activeProject } = useStudio()
-  const initialPromptwareMatches = Boolean(
-    bootstrap.initial?.promptware &&
-      (!activeProject || bootstrap.initial.projectSlug === activeProject.slug),
-  )
-  const [workspace, setWorkspace] = useState<SkillsView | null>(() =>
-    initialPromptwareMatches ? (bootstrap.initial?.promptware ?? null) : null,
-  )
-  const consumedInitialRef = useRef(false)
+  const { promptware, refreshCore, route, navigate, api, activeProject } = useStudio()
+  const workspace = promptware
   const [detailCache, setDetailCache] = useState<Record<string, SkillDetailView>>({})
-  const [loading, setLoading] = useState(!initialPromptwareMatches)
+  const [loading, setLoading] = useState(workspace === null)
   const [dim, setDim] = usePref<boolean>("babavoss.skills.dimMechanics", true)
   const [stageEl, setStageEl] = useState<HTMLDivElement | null>(null)
   const projectSlug = activeProject?.slug
@@ -89,20 +80,9 @@ export function SkillsMicroscope() {
   const detailRef = useRef(detailCache)
   detailRef.current = detailCache
 
-  const refreshWorkspace = async () => {
-    setLoading(true)
-    try {
-      const ws = await api<SkillsView & { error?: unknown }>(`/__api/promptware${projectQuery}`)
-
-      if (ws && typeof ws === "object" && !("error" in ws) && Array.isArray(ws.skills)) {
-        setWorkspace(ws)
-      }
-    } catch {
-      // Ignore transient load errors (e.g. during host restart)
-    } finally {
-      setLoading(false)
-    }
-  }
+  useEffect(() => {
+    setLoading(workspace === null)
+  }, [workspace])
 
   const refreshSkill = async (targetSlug: string) => {
     try {
@@ -115,16 +95,6 @@ export function SkillsMicroscope() {
       // Ignore missing skill
     }
   }
-
-  useEffect(() => {
-    if (!consumedInitialRef.current) {
-      consumedInitialRef.current = true
-      if (initialPromptwareMatches) {
-        return
-      }
-    }
-    void refreshWorkspace()
-  }, [projectQuery, initialPromptwareMatches])
 
   useEffect(() => {
     if (slug && cacheKey && !detailRef.current[cacheKey]) {
@@ -233,7 +203,7 @@ export function SkillsMicroscope() {
       const parentStep = steps.length > 1 ? steps[steps.length - 2] : undefined
 
       if (event.key === "Escape" || event.key === "ArrowLeft") {
-        if (parentStep) {
+        if (parentStep && parentStep.level >= 2) {
           event.preventDefault()
           navigate(parentStep.route)
         }
@@ -285,21 +255,17 @@ export function SkillsMicroscope() {
     return () => window.removeEventListener("keydown", onKeyDown)
   }, [steps, targets, zoom.level, primitiveCtx, stageEl, navigate])
 
-  const nestedSteps = steps.filter((step) => step.level > 1)
-  const headerNav: ReactNode =
-    nestedSteps.length === 0 ? (
-      <Header.Title>Skills</Header.Title>
-    ) : (
-      <>
-        <Header.Crumb label="Skills" onClick={() => navigate("/")} />
-        {nestedSteps.slice(0, -1).map((step) => (
-          <Header.Crumb key={step.route} label={step.label} onClick={() => navigate(step.route)} />
-        ))}
-        <Header.Title>
-          <Run text={nestedSteps[nestedSteps.length - 1]?.label ?? "Skill"} />
-        </Header.Title>
-      </>
-    )
+  // Crumbs run from the skills column down to the level in view.
+  const headerNav: ReactNode = (
+    <>
+      {steps.slice(0, -1).map((step) => (
+        <Header.Crumb key={step.route} label={step.label} onClick={() => navigate(step.route)} />
+      ))}
+      <Header.Title>
+        <Run text={steps[steps.length - 1]?.label ?? "Skills"} />
+      </Header.Title>
+    </>
+  )
 
   const doc = zoom.kind === "source" && skill ? docOf(skill.files, zoom.doc) ?? skill.files[0] : undefined
 
@@ -328,19 +294,13 @@ export function SkillsMicroscope() {
           Dim mechanics
         </Button>
       )}
-      {skill?.hasBaba && (
-        <Button size="xs" variant="default" onClick={() => void openSkillPage(skill.slug)}>
-          <PlayIcon className="size-3" />
-          Open page
-        </Button>
-      )}
       {zoom.level > 1 && <Ladder targets={targets} level={zoom.level as Level} />}
       <Button
         size="icon-xs"
         variant="ghost"
         tip="Rescan skills"
         onClick={() => {
-          void refreshWorkspace()
+          void refreshCore()
           if (slug) {
             void refreshSkill(slug)
           }
@@ -355,7 +315,7 @@ export function SkillsMicroscope() {
 
   if (zoom.kind === "workspace") {
     body = workspace ? (
-      <WorkspaceLevel root={workspace} />
+      <WorkspaceLevel />
     ) : (
       <Content.Prose>
         <p className="text-body text-muted-foreground">{loading ? "Scanning skills…" : "No skills found."}</p>
@@ -400,8 +360,13 @@ export function SkillsMicroscope() {
 
   return (
     <CameFromContext.Provider value={cameFrom}>
-      <StudioHeaderPortal nav={headerNav} tools={headerTools} />
       <div className="flex h-full min-h-0 flex-1 flex-col overflow-hidden bg-background">
+        {zoom.level > 1 && (
+          <div className="flex h-9 shrink-0 items-center justify-between gap-2 border-b border-border-subtle bg-background px-4">
+            <div className="flex min-w-0 items-center gap-1">{headerNav}</div>
+            <div className="flex shrink-0 items-center gap-1.5">{headerTools}</div>
+          </div>
+        )}
         <div ref={setStageEl} className={cn("flex min-h-0 flex-1 flex-col overflow-hidden")}>
           {body}
         </div>

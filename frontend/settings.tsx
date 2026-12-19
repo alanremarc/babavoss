@@ -49,7 +49,6 @@ import type {
 } from "../sdk/contracts/index.ts"
 import { useStudio } from "./context.tsx"
 import { HostStatusWidget } from "./host-widget.tsx"
-import { StudioHeaderPortal } from "./studio-header.tsx"
 import {
   countLayerGroups,
   extractGroupPatch,
@@ -61,7 +60,6 @@ import {
   type SettingGroupId,
   type SettingGroupState,
 } from "./settings-layers.ts"
-import { Places } from "./skills/parts.tsx"
 import { WorkspaceIconPicker } from "./workspace-icon.tsx"
 
 const MODE_OPTIONS: readonly SegmentedOption<AppearanceMode>[] = [
@@ -881,7 +879,6 @@ export function SettingsPage() {
 
   return (
     <div className="flex h-full min-h-0 flex-1 flex-col overflow-hidden bg-background">
-      <StudioHeaderPortal nav={<Places />} />
       <div data-page="settings" className="stable-gutter min-h-0 flex-1 overflow-y-auto">
         <div
           aria-label="Settings layer cascade"
@@ -1137,7 +1134,7 @@ export function SettingsPage() {
                   {visible(states.side) && (
                     <SettingRow
                       label="Side"
-                      note="Where the rail and the sidebars dock"
+                      note="Where the workspace list docks"
                       state={states.side}
                       {...rowProps}
                     >
