@@ -44,6 +44,7 @@ type AuditEvent struct {
 	GenAfter  int    `json:"genAfter,omitempty"`
 	Status    int    `json:"status,omitempty"`
 	Quiet     bool   `json:"quiet,omitempty"`
+	Via       string `json:"via,omitempty"`
 
 	// Syscall fields (Kind == AuditKindSyscall)
 	Capability CapabilityName `json:"capability,omitempty"`
@@ -97,9 +98,10 @@ func (e AuditEvent) MarshalJSON() ([]byte, error) {
 			Status     int            `json:"status"`
 			Quiet      bool           `json:"quiet"`
 			Reason     string         `json:"reason,omitempty"`
+			Via        string         `json:"via,omitempty"`
 			LatencyMs  float64        `json:"latencyMs"`
 		}{
-			TS: e.TS, PageID: e.PageID, Skill: e.Skill, Actor: e.Actor,
+			TS: e.TS, PageID: e.PageID, Skill: e.Skill, Actor: e.Actor, Via: e.Via,
 			ProjectDir: e.ProjectDir, Scope: e.Scope, Kind: e.Kind,
 			Handle: e.Handle, GenBefore: e.GenBefore, GenAfter: e.GenAfter,
 			Status: e.Status, Quiet: e.Quiet, Reason: e.Reason, LatencyMs: e.LatencyMs,

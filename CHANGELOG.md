@@ -2,6 +2,11 @@
 
 Release notes for `babavoss`, newest first. Pre-v1 releases are tagged `vX.Y.Z` on GitHub (`github:alanremarc/babavoss#vX.Y.Z`), and each skill's `baba/package.json` pins its SDK version. When upgrading across multiple versions, read every section from your current version up—later rules supersede earlier ones—then run `bun test` in each skill's `baba/` package and `baba restart` if a session is running.
 
+## Unreleased
+
+- **Artifact adapter (experimental):** `baba mcp` serves a project's pages to Claude artifacts through a local MCP server, and `scripts/build-artifact.ts` turns a skill's packed page into an artifact folder. State, files and audit stay in the local daemon. A view without local servers, such as a Claude project's custom view, reaches the page through the installed app window. See `docs/DESIGN.md` §12.
+- **Imagine:** a moved widget stays where it was dropped while the move is being saved.
+
 ## 0.92.0
 
 **Single static Go host binary, sandboxed browser-VM skill pages, deterministic singleton pages with snapshots, audit-first capabilities, and the Instrument visual system.** Breaking: a single static Go binary (`baba`, `CGO_ENABLED=0`) replaces the TypeScript/Bun daemon and per-skill servers; skills live under `skills/<name>/` (`surface.json` + `surface.ts` + optional `ui/` + split `dist/surface.js` / `dist/ui.js`); each `(workspace, skill)` pair maps to one deterministic singleton `pageId` (`--id` is removed in favor of bare skill addressing and snapshots); capabilities default to audit-first (`guardrails: "audit"`) with opt-in `exec_net` and `strict` SHA-256-pinned guardrails.

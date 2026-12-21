@@ -561,6 +561,61 @@ type ApiBatchStep struct {
 	Payload any    `json:"payload,omitempty"`
 }
 
+// ApiPersonViewRequest is sent to POST /__api/person/view by the MCP adapter on behalf of a person's artifact page.
+type ApiPersonViewRequest struct {
+	PageID     string `json:"pageId"`
+	Route      string `json:"route,omitempty"`
+	ProjectDir string `json:"projectDir,omitempty"`
+}
+
+// ApiPersonViewResponse carries a full view plus the (gen, seq) position a later wait resumes from.
+type ApiPersonViewResponse struct {
+	PageID string       `json:"pageId"`
+	Skill  string       `json:"skill"`
+	Gen    int          `json:"gen"`
+	Seq    int          `json:"seq"`
+	View   ViewSnapshot `json:"view"`
+}
+
+// ApiPersonActRequest is sent to POST /__api/person/act; like a browser gesture it carries no gen.
+type ApiPersonActRequest struct {
+	PageID     string `json:"pageId"`
+	Handle     string `json:"handle"`
+	Payload    any    `json:"payload,omitempty"`
+	Route      string `json:"route,omitempty"`
+	ProjectDir string `json:"projectDir,omitempty"`
+}
+
+// ApiPersonActResponse mirrors person_act_result: the act result (success or 422) plus the updated view.
+type ApiPersonActResponse struct {
+	PageID string        `json:"pageId"`
+	Skill  string        `json:"skill"`
+	Gen    int           `json:"gen"`
+	Seq    int           `json:"seq"`
+	Result ActResult     `json:"result"`
+	View   *ViewSnapshot `json:"view,omitempty"`
+}
+
+// ApiPersonWaitRequest is sent to POST /__api/person/wait to block until the page moves past (gen, seq).
+type ApiPersonWaitRequest struct {
+	PageID     string `json:"pageId"`
+	Route      string `json:"route,omitempty"`
+	Gen        int    `json:"gen"`
+	Seq        int    `json:"seq"`
+	TimeoutMs  int    `json:"timeoutMs,omitempty"`
+	ProjectDir string `json:"projectDir,omitempty"`
+}
+
+// ApiPersonWaitResponse reports the current position, with a full view when it changed.
+type ApiPersonWaitResponse struct {
+	Changed bool          `json:"changed"`
+	PageID  string        `json:"pageId"`
+	Skill   string        `json:"skill"`
+	Gen     int           `json:"gen"`
+	Seq     int           `json:"seq"`
+	View    *ViewSnapshot `json:"view,omitempty"`
+}
+
 // ApiBatchRequest is sent to POST /__api/batch.
 type ApiBatchRequest struct {
 	StartGen   *int           `json:"startGen,omitempty"`

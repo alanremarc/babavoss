@@ -36,6 +36,7 @@ const (
 	CommandBatch    CommandKind = "batch"
 	CommandView     CommandKind = "view"
 	CommandAct      CommandKind = "act"
+	CommandMCP      CommandKind = "mcp"
 )
 
 // CommonCliFlags holds global and command-shared CLI flags.
@@ -409,6 +410,9 @@ func ParseCliArgs(argv []string) (ParsedCliCommand, error) {
 
 	case "skills":
 		return ParsedCliCommand{Kind: CommandSkills, Flags: flags}, nil
+
+	case "mcp":
+		return ParsedCliCommand{Kind: CommandMCP, Flags: flags}, nil
 
 	case "service":
 		sub := "status"

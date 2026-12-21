@@ -380,6 +380,32 @@ export type ApiActResponse =
   | ApiActRefusalResponse
   | ApiActConflictResponse
 
+export interface ApiPersonViewResponse {
+  readonly pageId: string
+  readonly skill: string
+  readonly gen: number
+  readonly seq: number
+  readonly view: ViewSnapshot
+}
+
+export interface ApiPersonActResponse {
+  readonly pageId: string
+  readonly skill: string
+  readonly gen: number
+  readonly seq: number
+  readonly result: ActResult
+  readonly view?: ViewSnapshot
+}
+
+export interface ApiPersonWaitResponse {
+  readonly changed: boolean
+  readonly pageId: string
+  readonly skill: string
+  readonly gen: number
+  readonly seq: number
+  readonly view?: ViewSnapshot
+}
+
 export type ApiBatchStep =
   | {
       readonly kind: "view"

@@ -81,6 +81,24 @@ type pageRuntimeSlot struct {
 	waitingLeaders   []chan struct{}
 	reloading        bool
 	disconnectTimer  *time.Timer
+	viewSeq          int
+	viewChanged      chan struct{}
+}
+
+// markViewChanged advances the page's view sequence and wakes every person/wait caller.
+func (s *pageRuntimeSlot) markViewChanged() {
+	s.mu.Lock()
+	s.viewSeq++
+	close(s.viewChanged)
+	s.viewChanged = make(chan struct{})
+	s.mu.Unlock()
+}
+
+// viewPosition returns the current view sequence and a channel closed on the next change.
+func (s *pageRuntimeSlot) viewPosition() (int, <-chan struct{}) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.viewSeq, s.viewChanged
 }
 
 func (s *pageRuntimeSlot) cancelDisconnectTimer() {
@@ -99,6 +117,8 @@ func newPageRuntimeSlot(pageID, skill, projectDir string) *pageRuntimeSlot {
 		projectDir: projectDir,
 		opSem:      make(chan struct{}, 1),
 		clients:    make(map[string]*connectedClient),
+
+		viewChanged: make(chan struct{}),
 	}
 }
 

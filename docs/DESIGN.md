@@ -353,10 +353,69 @@ sdk/
 ├── core/                         # Layer 1 (TS SDK): `story()` black-box test harness, net-diff & policy helpers
 ├── client/                       # Layer 3 (TS SDK): Browser helper SDK (boot, host.* RPC client, follower bridge)
 └── ui/                           # Layer 3 (TS SDK): Opt-in Tailwind v4 + shadcn UI kit (`babavoss/ui`)
-scripts/                          # Studio embed & split skill dist builders (`build-studio.ts`, `build-skills.ts`)
+scripts/                          # Studio embed & split skill dist builders (`build-studio.ts`, `build-skills.ts`), and the artifact builder (`build-artifact.ts`)
 skills/                           # Layer 4: Bundled skills (`babavoss`, `explorer`, `imagine`, `review`, `verification`)
 site/                             # Public landing site (`babavoss.org`)
 docs/                             # Architecture and protocol design documentation (`DESIGN.md`)
 tests/                            # Layer 4: TS SDK, story(), frontend zoom, and black-box ./dist/baba E2E specs
 .agents/skills/                   # Repo-local skill symlinks into `skills/`
 ```
+
+---
+
+## 12. Artifact Adapter (`baba mcp`)
+
+A page can also open as a [Claude artifact](https://support.claude.com/en/articles/18516354-install-an-artifact-as-an-app.md). The adapter is additive: the Host Daemon still holds the page, its state, files, git and audit log, and Studio and the CLI are unchanged. An artifact is one more place to see and use the same page.
+
+```text
+artifact (skill's ui.js + artifact bridge)
+   │ claude.use("mcp").callTool("host:babavoss", …)
+   ▼
+Claude app ── stdio ──▶ baba mcp ── /__api/person/* ──▶ Host Daemon ──▶ Page VM (leader)
+```
+
+An artifact can't call or frame `localhost`, so tool calls replace the page's WebSocket. Four parts do it:
+
+| Part | Where | Role |
+| --- | --- | --- |
+| Person endpoints | `backend/internal/daemon/person_api.go` | `POST /__api/person/{view,act,wait}`: what a follower tab does, over HTTP. |
+| MCP server | `backend/internal/cli/mcp.go` | `baba mcp --project <dir>`: `page_view`, `page_act` and `page_wait` over stdio, fixed to one project. |
+| Page bridge | `sdk/client/artifact.ts`, `artifact-boot.ts`, `scripts/build-artifact.ts` | Supplies `window.__surfaceBridge`, so a skill's packed `ui.js` runs unmodified. |
+| Relay | `sdk/client/artifact-relay.ts` | Lets a view without local servers use the installed app window's. |
+
+### Relay
+
+Claude gives `host:` servers to an artifact installed as an app, but not to the same artifact in a project's custom view. The two views share the artifact's own database (`db`), so the app window answers for the other one:
+
+```text
+custom view ── call document ──▶ artifact db ──▶ installed app window ── host:babavoss ──▶ baba mcp
+     ▲                                                  │
+     └──────────────── answer document ◀────────────────┘
+```
+
+The bridge is the same in both views; only its `call` differs. A view turns to the relay when Claude reports no local server and it isn't the app window itself.
+
+- **Owner only.** The build declares `relay` readable and writable by the artifact's owner alone. The owner's own Claude sessions can write there too, so, as with `via: "mcp"`, a relayed act is claimed, not proven, to be the person's.
+- **Three tools, one page.** The app window runs only `page_view`, `page_act` and `page_wait`, and replaces the asked `pageId` with its own.
+- **An act runs once.** App windows claim an act before running it, so two open windows don't repeat it. A view that gives up withdraws its call, and a call past its deadline is ignored.
+- **Page content passes through Claude's servers** while a call is open. Both documents are deleted once it ends. Answers over 60 KB travel compressed; one that still doesn't fit in a document is refused.
+- **The app window must stay open.** A round trip took about 0.65 to 0.75 s in the Claude app. A hidden view stops waiting for changes and catches up when shown.
+
+### Rules
+
+- **The artifact is a person, not an agent.** Its acts carry no `--gen`, are audited as `actor: "person"` with `via: "mcp"`, and never move the agent's diff cursors or drain its notices. An agent keeps using the CLI. The MCP server can't tell who calls it, so `via` marks these acts as claimed, not proven, to be the person's.
+- **One Page VM.** `surface.js` is left out of the artifact. Its logic and `host.*` calls run in the leader the daemon holds, so guardrails apply as usual. The artifact itself has no `host.*` access.
+- **Waiting stands in for push.** A page can't be pushed to through MCP, so it keeps one `page_wait` open. The wait returns when the page moves past `(gen, seq)`; `seq` also counts quiet acts, which don't advance `gen`.
+- **`page_act` is declared as a write.** The Claude app may ask the person to confirm it. It is never labelled read-only to avoid that.
+
+### Limits
+
+- `host:` servers work only inside the Claude app, on the computer running `baba mcp`, and only for the artifact's owner.
+- Not every place in the Claude app gives a page local servers: a page pinned in a Claude project doesn't get them ([reported](https://github.com/anthropics/claude-code/issues/114162)). There the page uses the relay, and offers to install or open the app when nothing answers. The installed app asks for no computer access of its own.
+- An artifact shows one skill's page. Studio (rail, settings, audit) stays local.
+- Reaching the page with no app window open needs a remote connector: the same three tools over HTTPS, with sign-in, behind a tunnel. The page changes only in its server name. This is not built.
+
+### Setup
+
+1. Add `baba` to Claude desktop's local MCP servers under the name `babavoss`, with the arguments `mcp --project <dir>`.
+2. Run `bun scripts/build-artifact.ts <skill>`, create an artifact from the printed folder, and declare the printed capabilities.

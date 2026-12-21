@@ -40,6 +40,7 @@ const (
 
 // Deps injects I/O streams, runtime identity, and foreground daemon execution into Run.
 type Deps struct {
+	Stdin               io.Reader
 	Stdout              io.Writer
 	Stderr              io.Writer
 	Version             string
@@ -52,6 +53,9 @@ type Deps struct {
 func Run(ctx context.Context, argv []string, deps Deps) int {
 	if ctx == nil {
 		ctx = context.Background()
+	}
+	if deps.Stdin == nil {
+		deps.Stdin = os.Stdin
 	}
 	if deps.Stdout == nil {
 		deps.Stdout = os.Stdout
@@ -309,6 +313,7 @@ Usage:
   baba -e "<expr>" -e "<expr>" [--gen N]             Atomic multi-step batch
   baba permit <skill> | revoke <skill>               Approve or revoke hash-pinned capabilities
   baba diagnose [pageId]                             Run audit self-diagnostics
+  baba mcp [--project <dir>]                         Serve pages to Claude artifacts over a local (stdio) MCP server
 
 Flags:
   --headless         Boot page in headless VM (Lightpanda / QuickJS)
@@ -554,6 +559,10 @@ func run(ctx context.Context, argv []string, deps Deps) (int, error) {
 
 	if cmd.Kind == CommandDaemon {
 		return runDaemonCommand(ctx, cmd, homeDir, projectDir, client, deps)
+	}
+
+	if cmd.Kind == CommandMCP {
+		return runMCPCommand(ctx, cmd, homeDir, projectDir, client, deps)
 	}
 
 	info, err := startDaemonBackground(ctx, cmd.Flags, homeDir, projectDir, deps)
