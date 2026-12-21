@@ -538,7 +538,7 @@ func ParseCliArgs(argv []string) (ParsedCliCommand, error) {
 		}, nil
 	}
 
-	// `baba journal` reads the workspace journal; `baba <taskId|skill> journal [text...]` reads or appends.
+	// `baba journal` reads the project journal; `baba <taskId|skill> journal [text...]` reads or appends.
 	if head == "journal" && len(positional) == 1 {
 		return ParsedCliCommand{Kind: CommandJournal, Flags: flags}, nil
 	}

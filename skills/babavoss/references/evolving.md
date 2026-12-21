@@ -4,8 +4,8 @@
 
 ## When friction lands mid-job
 
-- ~~Rewrite the task or skill mid-flight~~ → **Log now, evolve once the job settles:** Record one line via `baba <taskId> journal "<what you expected, what happened>"` and finish the job. Edit mid-flight only when the person asks to fix the task now or the task blocks completion.
-- **Attend — Read both exhaust and testimony before editing:** Start every evolution pass with `baba diagnose` (or Audit Pulse in Baba Studio) and `baba <skill> journal`. Entries tagged stale predated the last `dist/` rebuild; focus on current-bundle entries and active trouble cells.
+- ~~Rewrite the task or skill mid-flight~~ → **Log now, evolve once the job settles:** Record one line via `baba <taskId|skill> journal "expected X, got Y, did Z"` and finish the job. Edit mid-flight only when the person asks to fix the task now or the task blocks completion.
+- **Attend — Read both exhaust and testimony before editing:** Start every evolution pass with `baba diagnose` (or Audit Pulse in Baba Studio) and `baba <skill> journal`. Entries tagged stale predated the last `dist/` rebuild; focus on current-bundle entries and active trouble cells. An entry is a lead, not proof: open the transcript its `session` names before acting on it.
 
 ## When choosing where a fix belongs
 

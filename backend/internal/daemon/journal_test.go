@@ -1,4 +1,4 @@
-// Daemon tests for the agent journal: friction invites, anchoring, the workspace file, the audit join, and stale marking.
+// Daemon tests for the agent journal: friction invites, anchoring, the project file, worktrees, plain skills, the audit join, and stale marking.
 package daemon
 
 import (
@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"testing"
 
@@ -69,7 +70,7 @@ func TestJournalInviteAnchorAuditJoinAndStale(t *testing.T) {
 		t.Fatal("must not nag after the invite")
 	}
 
-	journalFile := filepath.Join(project, ".baba", "journal.local.json")
+	journalFile := d.journal.File(project)
 	post := func(body map[string]any) *http.Response {
 		t.Helper()
 		return doReq(t, http.MethodPost, d.BaseURL()+"/__api/journal", "", auth, body)
@@ -147,5 +148,46 @@ func TestJournalInviteAnchorAuditJoinAndStale(t *testing.T) {
 	aged := decodeBodyJSON[contracts.ApiAuditResponse](t, doReq(t, http.MethodGet, auditURL, "", auth, nil))
 	if len(aged.Journal) != 2 || !aged.Journal[0].Stale || !aged.Journal[1].Stale {
 		t.Fatalf("expected both entries stale after a rebuild, got %+v", aged.Journal)
+	}
+}
+
+func TestJournalIsSharedByWorktreesAndTakesPlainSkills(t *testing.T) {
+	root := t.TempDir()
+	repo, worktree := filepath.Join(root, "repo"), filepath.Join(root, "wt")
+	writeFile(t, filepath.Join(repo, ".agents", "skills", "prose", "SKILL.md"), []byte("---\nname: prose\ndescription: Plain\n---\n# Prose\n"))
+	git := func(args ...string) {
+		t.Helper()
+		cmd := exec.Command("git", append([]string{"-C", repo, "-c", "user.name=t", "-c", "user.email=t@example.com"}, args...)...)
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("git %v: %v\n%s", args, err, out)
+		}
+	}
+	git("init", "-q")
+	git("add", ".")
+	git("commit", "-qm", "init")
+	git("worktree", "add", "-q", worktree)
+
+	d, _ := startTestDaemon(t, Options{Home: t.TempDir(), Port: intPtr(0), DefaultProjectDir: repo, WatchSkills: boolPtr(false)})
+	ctx := context.Background()
+
+	// A skill without a surface is a valid target.
+	res, err := d.WriteJournal(ctx, contracts.ApiJournalWriteRequest{
+		Target: "prose", Text: "steps 2 and 5 disagree", ProjectDir: worktree, Session: "claude:abc",
+	})
+	if err != nil {
+		t.Fatalf("WriteJournal: %v", err)
+	}
+	if res.Entry.Skill != "prose" || res.Entry.ProjectDir != worktree || res.Entry.Session != "claude:abc" {
+		t.Fatalf("entry not stamped with its checkout and session: %+v", res.Entry)
+	}
+	if nested := journalProject(filepath.Join(worktree, ".agents", "skills")); nested != repo {
+		t.Fatalf("a folder inside a worktree belongs to %q, want %q", nested, repo)
+	}
+
+	// The entry outlives the worktree it was written in.
+	git("worktree", "remove", "--force", worktree)
+	read, err := d.ReadJournal(ctx, "prose", repo)
+	if err != nil || len(read.Entries) != 1 || read.Entries[0].Stale {
+		t.Fatalf("the main checkout must see the worktree's entry: %+v err=%v", read, err)
 	}
 }

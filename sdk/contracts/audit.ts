@@ -92,13 +92,17 @@ export interface JournalAnchor {
   readonly reason?: string
 }
 
-// One line of testimony about a skill. The author writes `text`; the daemon stamps everything else.
+// One line of testimony about a skill. The author writes `text`; the CLI and the daemon stamp everything else.
 export interface JournalEntry {
   readonly ts: string
   readonly skill: string
   readonly text: string
   readonly actor: AuditActor
   readonly taskId?: string
+  // The checkout the author worked in: one journal serves every worktree of a repository.
+  readonly projectDir?: string
+  // The agent session that wrote the entry, as "<harness>:<id>".
+  readonly session?: string
   readonly gen?: number
   readonly bundleSha256?: string
   readonly after?: JournalAnchor

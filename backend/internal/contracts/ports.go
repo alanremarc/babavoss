@@ -66,8 +66,8 @@ type AuditLog interface {
 	Read(ctx context.Context, taskID string) ([]AuditEvent, error)
 }
 
-// JournalStore appends and reads agent journal entries. A non-empty projectDir selects that workspace's
-// git-ignored <projectDir>/.baba/journal.local.json; an empty one selects journal.json under SURFACE_HOME.
+// JournalStore persists agent journals in the runtime home, one per project directory. An empty projectDir selects
+// the user-level journal.
 type JournalStore interface {
 	Append(ctx context.Context, projectDir string, entry JournalEntry) error
 	Read(ctx context.Context, projectDir string) ([]JournalEntry, error)

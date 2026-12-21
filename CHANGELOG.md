@@ -13,6 +13,12 @@ Release notes for `babavoss`, newest first. Pre-v1 releases are tagged `vX.Y.Z` 
 - **Task pages connect only to their own origin:** `connect-src` now blocks direct outside connections from page code, so use `host.net`. This can break a page that fetched from another host.
 - **SDK:** `hostRefusal(err)` tells a refused call from a failed one. `story()` no longer takes `grantedCapabilities`, `guardrails`, or `bundleSha256`, and its recorded host calls carry `allowed` instead of `decision`.
 
+**The agent journal takes notes about any skill, and keeps them.**
+
+- **Any skill:** `baba <skill> journal "<text>"` works for a skill without a surface or an open task.
+- **One journal per project:** entries live in `~/.babavoss/state/journals/`, shared by every worktree of a repository. They outlive the worktree and never appear in `git status`. An existing `.baba/journal.local.json` is no longer read and stays on disk.
+- **Traceable:** each entry records its checkout and the agent session that wrote it (`claude:`, `codex:`, or `t3:`).
+
 ## 0.92.0
 
 **Single static Go host binary, sandboxed browser-VM skill pages, deterministic singleton pages with snapshots, audit-first capabilities, and the Instrument visual system.** Breaking: a single static Go binary (`baba`, `CGO_ENABLED=0`) replaces the TypeScript/Bun daemon and per-skill servers; skills live under `skills/<name>/` (`surface.json` + `surface.ts` + optional `ui/` + split `dist/surface.js` / `dist/ui.js`); each `(workspace, skill)` pair maps to one deterministic singleton `pageId` (`--id` is removed in favor of bare skill addressing and snapshots); capabilities default to audit-first (`guardrails: "audit"`) with opt-in `exec_net` and `strict` SHA-256-pinned guardrails.

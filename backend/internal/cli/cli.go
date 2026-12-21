@@ -310,8 +310,8 @@ Usage:
   baba <taskId> act <handle> [k=v] --gen N           Explicit action form
   baba -e "<expr>" -e "<expr>" [--gen N]             Atomic multi-step batch
   baba diagnose [taskId]                             Run audit self-diagnostics
-  baba <taskId|skill> journal "<what went wrong>"    Tell the skill's author why you struggled
-  baba [taskId|skill] journal                        Read the workspace journal
+  baba <taskId|skill> journal "<what went wrong>"    Tell the author of any skill what misled you
+  baba [taskId|skill] journal                        Read the project journal, shared by its worktrees
 
 Flags:
   --headless         Boot task in headless VM (Lightpanda / QuickJS)
@@ -1428,6 +1428,20 @@ func runDiagnoseCommand(
 	return 0, nil
 }
 
+// agentSession names the agent session running this command, so a journal entry can be traced to its transcript.
+func agentSession(getenv func(string) string) string {
+	for _, harness := range [][2]string{
+		{"claude", "CLAUDE_CODE_SESSION_ID"},
+		{"codex", "CODEX_THREAD_ID"},
+		{"t3", "T3CODE_THREAD_ID"},
+	} {
+		if id := strings.TrimSpace(getenv(harness[1])); id != "" {
+			return harness[0] + ":" + id
+		}
+	}
+	return ""
+}
+
 // journalInviteLine asks for testimony on the outcome that completed a friction streak, and only then.
 func journalInviteLine(res contracts.ApiActResponse) string {
 	if !res.JournalInvite {
@@ -1477,6 +1491,7 @@ func runJournalCommand(
 		Target:     cmd.TaskID,
 		Text:       cmd.Text,
 		ProjectDir: projectDir,
+		Session:    agentSession(os.Getenv),
 	})
 	if err != nil {
 		return 1, err

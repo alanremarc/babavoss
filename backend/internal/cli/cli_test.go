@@ -1164,7 +1164,18 @@ func TestVersionAndHelpOutput(t *testing.T) {
 	}
 }
 
+func TestAgentSessionPrefersTheHarnessTranscript(t *testing.T) {
+	env := map[string]string{"T3CODE_THREAD_ID": "thread", "CODEX_THREAD_ID": "rollout"}
+	if got := agentSession(func(k string) string { return env[k] }); got != "codex:rollout" {
+		t.Fatalf("session = %q", got)
+	}
+	if got := agentSession(func(string) string { return "" }); got != "" {
+		t.Fatalf("a person's shell has no session, got %q", got)
+	}
+}
+
 func TestJournalCommandAndInviteLine(t *testing.T) {
+	t.Setenv("CLAUDE_CODE_SESSION_ID", "s-1")
 	var env *testDaemonEnv
 	var posted contracts.ApiJournalWriteRequest
 	var readQuery string
@@ -1183,7 +1194,7 @@ func TestJournalCommandAndInviteLine(t *testing.T) {
 			}
 			writeJSONResp(w, http.StatusOK, contracts.ApiJournalWriteResponse{
 				OK:   true,
-				File: "/work/.baba/journal.local.json",
+				File: "/home/state/journals/work.json",
 				Entry: contracts.JournalEntry{
 					TS: "2026-12-19T12:00:00.000Z", Skill: "notes", TaskID: "p-a1", Text: posted.Text,
 					After: &contracts.JournalAnchor{Kind: contracts.AuditKindAct, Target: "add", Outcome: "422"},
@@ -1192,7 +1203,7 @@ func TestJournalCommandAndInviteLine(t *testing.T) {
 		case r.Method == http.MethodGet && r.URL.Path == "/__api/journal":
 			readQuery = r.URL.RawQuery
 			writeJSONResp(w, http.StatusOK, contracts.ApiJournalResponse{
-				File: "/work/.baba/journal.local.json",
+				File: "/home/state/journals/work.json",
 				Entries: []contracts.JournalEntry{
 					{TS: "x", Skill: "notes", TaskID: "p-a1", Gen: 2, Text: "add refused me twice", Stale: true},
 				},
@@ -1212,10 +1223,10 @@ func TestJournalCommandAndInviteLine(t *testing.T) {
 	if code != 0 || errOut != "" {
 		t.Fatalf("journal write failed: code=%d stderr=%q", code, errOut)
 	}
-	if posted.Target != "p-a1" || posted.Text != "add refused me twice" || posted.ProjectDir == "" {
+	if posted.Target != "p-a1" || posted.Text != "add refused me twice" || posted.ProjectDir == "" || posted.Session != "claude:s-1" {
 		t.Fatalf("unexpected journal request: %+v", posted)
 	}
-	if strings.TrimSpace(out) != "journaled for notes (after act add 422) -> /work/.baba/journal.local.json" {
+	if strings.TrimSpace(out) != "journaled for notes (after act add 422) -> /home/state/journals/work.json" {
 		t.Fatalf("unexpected journal write output: %q", out)
 	}
 
@@ -1227,7 +1238,7 @@ func TestJournalCommandAndInviteLine(t *testing.T) {
 	// Read: narrowed to the target, stale entries labelled.
 	code, out, _ = env.runCLI("p-a1", "journal")
 	if code != 0 || !strings.Contains(readQuery, "target=p-a1") ||
-		!strings.Contains(out, "journal: /work/.baba/journal.local.json") ||
+		!strings.Contains(out, "journal: /home/state/journals/work.json") ||
 		!strings.Contains(out, "x  notes (p-a1, gen 2)  [before the last rebuild]\n  add refused me twice") {
 		t.Fatalf("unexpected journal read: code=%d query=%q out=%q", code, readQuery, out)
 	}

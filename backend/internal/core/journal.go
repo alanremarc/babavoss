@@ -119,6 +119,9 @@ func FormatJournal(entries []contracts.JournalEntry) string {
 		if e.Stale {
 			head += "  [before the last rebuild]"
 		}
+		if e.Session != "" {
+			head += "  session " + e.Session
+		}
 		lines = append(lines, head, "  "+e.Text)
 	}
 	return strings.Join(lines, "\n")

@@ -1,4 +1,4 @@
-// Unit tests for FileJournalStore: workspace vs user files, append order, the entry cap, and corrupt-file safety.
+// Unit tests for FileJournalStore: project vs user files, append order, the entry cap, and corrupt-file safety.
 package stores
 
 import (
@@ -19,9 +19,12 @@ func TestFileJournalStore(t *testing.T) {
 	project := t.TempDir()
 	store := NewFileJournalStore(paths)
 
-	wantProjectFile := filepath.Join(project, ".baba", "journal.local.json")
-	if got := store.File(project); got != wantProjectFile {
-		t.Fatalf("project journal = %q, want %q", got, wantProjectFile)
+	wantProjectFile := store.File(project)
+	if filepath.Dir(wantProjectFile) != filepath.Join(paths.Root, "state", "journals") {
+		t.Fatalf("project journal must live in the runtime home, got %q", wantProjectFile)
+	}
+	if sibling := store.File(filepath.Join(t.TempDir(), filepath.Base(project))); sibling == wantProjectFile {
+		t.Fatal("two projects with the same folder name must not share a journal")
 	}
 	if got := store.File(""); got != filepath.Join(paths.Root, "state", "journal.json") {
 		t.Fatalf("user journal = %q", got)
@@ -96,7 +99,7 @@ func TestFileJournalStoreCapAndCorruptFile(t *testing.T) {
 	}
 
 	broken := t.TempDir()
-	if err := os.MkdirAll(filepath.Join(broken, ".baba"), 0o755); err != nil {
+	if err := os.MkdirAll(filepath.Dir(store.File(broken)), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.WriteFile(store.File(broken), []byte("{not json"), 0o600); err != nil {

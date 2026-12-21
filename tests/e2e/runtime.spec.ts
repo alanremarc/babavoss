@@ -1,7 +1,7 @@
 // End-to-end black-box runtime verification across the Go `baba` binary, QuickJS headless sandbox, WS browser promotion, live reload, held host calls, audit, and the agent journal
 
 import { afterEach, describe, expect, it } from "bun:test"
-import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises"
+import { cp, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import type { ApiTasksResponse, ApiHeldCallsResponse, AuditEvent, SaveEnvelope } from "../../sdk/contracts/index.ts"
@@ -494,7 +494,7 @@ window.__surface = {
     expect(restoredView.stdout).toContain("(gen 3)")
   }, 20_000)
 
-  it("invites the agent to journal on a refusal loop and keeps the entry in the workspace's git-ignored journal", async () => {
+  it("invites the agent to journal on a refusal loop and keeps the entry in the runtime home, not in the project", async () => {
     const home = await makeTempDir("surface-e2e-journal-home-")
     const project = await makeTempDir("surface-e2e-journal-proj-")
     const skillDir = join(project, "skills", "picky")
@@ -552,7 +552,9 @@ window.__surface = {
     expect(write.exitCode).toBe(0)
     expect(write.stdout).toContain("journaled for picky (after act save 422)")
 
-    const file = join(project, ".baba", "journal.local.json")
+    const journals = join(home, "state", "journals")
+    const file = join(journals, (await readdir(journals))[0] ?? "missing")
+    expect(await Bun.file(join(project, ".baba", "journal.local.json")).exists()).toBe(false)
     const stored = JSON.parse(await readFile(file, "utf8")) as {
       schemaVersion: number
       entries: { text: string; skill: string; taskId: string; actor: string; after?: { target: string; outcome: string; reason?: string } }[]

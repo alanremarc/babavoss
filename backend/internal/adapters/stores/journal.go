@@ -1,20 +1,22 @@
-// FileJournalStore: agent journal at <project>/.baba/journal.local.json, or journal.json under SURFACE_HOME outside a project.
+// FileJournalStore: one agent journal per project under state/journals/, or state/journal.json outside a project.
 package stores
 
 import (
 	"context"
+	"crypto/sha256"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 
 	"github.com/alanremarc/babavoss/backend/internal/contracts"
 )
 
-// FileJournalStore keeps each journal as one small schema-versioned JSON file, like its .baba/*.local.json siblings,
-// so the ignore pattern workspaces already carry for local config covers it too.
+// FileJournalStore keeps each journal as one small schema-versioned JSON file in the runtime home, so an entry
+// neither dirties a repository nor disappears with the worktree it was written in.
 type FileJournalStore struct {
 	mu    sync.Mutex
 	paths SurfaceHomePaths
@@ -30,7 +32,9 @@ func (s *FileJournalStore) File(projectDir string) string {
 	if strings.TrimSpace(projectDir) == "" {
 		return s.paths.JournalFile
 	}
-	return ProjectConfigFile(projectDir, "journal", contracts.LayerLocal)
+	dir := absPath(projectDir)
+	sum := sha256.Sum256([]byte(dir))
+	return filepath.Join(s.paths.JournalsDir, fmt.Sprintf("%s-%x.json", filepath.Base(dir), sum[:4]))
 }
 
 func (s *FileJournalStore) load(filePath string) (contracts.JournalFile, error) {

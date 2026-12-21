@@ -327,12 +327,12 @@ A pure analyzer in `backend/internal/core/` reads `audit/<taskId>.jsonl` (with o
 
 Telemetry is exhaust; the journal is testimony. It holds what only the agent knows: what it expected a skill to do, and what happened instead.
 
-- **One verb**: `baba <taskId|skill> journal "<text>"` writes an entry; `baba [taskId|skill] journal` reads them back. The agent supplies only text (one line, at most 600 runes). There are no categories, no severity, no threads, no edit, no delete.
-- **The daemon stamps the rest**: `ts`, `skill`, `taskId`, `gen`, `actor`, `bundleSha256`, and `after` — the last `422`, `409`, or scope denial on that task within 15 minutes — so an entry joins the audit trail without the agent describing it.
-- **Invited at the moment of friction**: when an agent's refusal streak on one handle, or its conflict streak on one task, reaches the analyzer's threshold (`refusalLoopCount`, `conflictChurnCount`), that one `act` response carries `journalInvite: true` and the CLI prints the verb. A `200` resets the streak. No standing instruction is needed, and no invite is sent while audit recording is paused.
-- **No resolved state**: an entry is `stale` — derived on read, never stored — when its `bundleSha256` differs from the skill's current bundle. Rebuilding the skill is what answers the journal.
-- **Stored where the work happened**: `<project>/.baba/journal.local.json` (git-ignored, per worktree) for a task opened in a project, `~/.surface/journal.json` otherwise. One schema-versioned file holding the newest 500 entries.
-- **API**: `POST /__api/journal` (`{ target, text, projectDir }`), `GET /__api/journal?target=`, and `journal` on the `/__api/audit` response.
+- **One verb**: `baba <taskId|skill> journal "<text>"` writes an entry; `baba [taskId|skill] journal` reads them back. A skill needs no open task, and no surface: plain promptware takes entries too. The agent supplies only text (one line, at most 600 runes). There are no categories, no severity, no threads, no edit, no delete.
+- **The rest is stamped**: `ts`, `skill`, `taskId`, `gen`, `actor`, `projectDir` (the checkout), `session` (`claude:<id>`, `codex:<id>`, or `t3:<id>`, read from the environment, so a reader can open the transcript), `bundleSha256`, and `after` — the last `422`, `409`, or scope denial on that task within 15 minutes — so an entry joins the audit trail without the agent describing it.
+- **Invited at the moment of friction**: when an agent's refusal streak on one handle, or its conflict streak on one task, reaches the analyzer's threshold (`refusalLoopCount`, `conflictChurnCount`), that one `act` response carries `journalInvite: true` and the CLI prints the verb. A `200` resets the streak. No invite is sent while audit recording is paused.
+- **No resolved state**: an entry is `stale` — derived on read, never stored — when its `bundleSha256` differs from the skill's current bundle in the checkout it was written in. Rebuilding the skill is what answers the journal.
+- **One journal per project**: `~/.babavoss/state/journals/<repo>-<hash>.json`, shared by every worktree of the repository, so an entry outlives its worktree and never dirties a repository. Work outside a project goes to `~/.babavoss/state/journal.json`. Each file is schema-versioned and holds the newest 500 entries.
+- **API**: `POST /__api/journal` (`{ target, text, projectDir, session }`), `GET /__api/journal?target=`, and `journal` on the `/__api/audit` response.
 
 ### Studio Audit Screen
 
@@ -349,7 +349,7 @@ The Audit tab (`/audit`, `/skills/<skill>/audit`) reads as one figure built on o
 
 ## 9. Runtime State Layout (`~/.surface/`)
 
-All runtime state lives outside project repositories so git working trees stay clean. The one exception is the agent journal, which is kept beside the work in the git-ignored `<project>/.baba/journal.local.json`. The root path defaults to `~/.surface` and is overridable via `SURFACE_HOME` (mandatory in tests: `SURFACE_HOME=$(mktemp -d) SURFACE_PORT=0`).
+All runtime state lives outside project repositories so git working trees stay clean. The root path defaults to `~/.surface` and is overridable via `SURFACE_HOME` (mandatory in tests: `SURFACE_HOME=$(mktemp -d) SURFACE_PORT=0`).
 
 ```text
 ~/.surface/
@@ -357,7 +357,8 @@ All runtime state lives outside project repositories so git working trees stay c
 ├── settings.json                            # User-level studio appearance & preferences
 ├── projects.json                            # Registered workspace projects
 ├── open-tasks.json                          # Open tab strip state per workspace (persisted across daemon restarts)
-├── journal.json                             # Agent journal for tasks opened outside a project
+├── state/journals/<repo>-<hash>.json        # Agent journal per project, shared by its worktrees
+├── state/journal.json                       # Agent journal for work outside a project
 ├── saves/
 │   └── <taskId>.save.json                   # Atomic write-through checkpoints
 ├── snapshots/
