@@ -53,7 +53,7 @@ export function StudioHeader({
   readonly onShowInBabavoss: (skill: string, projectSlug?: string) => void
   readonly onClearSelection: () => void
 }) {
-  const { heldCalls, activeProject, unreadTasks } = useStudio()
+  const { heldCalls, unreadTasks } = useStudio()
 
   return (
     <footer
@@ -65,8 +65,8 @@ export function StudioHeader({
       <button
         type="button"
         aria-pressed={shellActive}
-        aria-label="Desktop"
-        title={shellActive ? "Desktop" : activeProject ? `Desktop · ${activeProject.name}` : "Desktop"}
+        aria-label="Launcher"
+        title="Launcher (⌘K)"
         data-slot="shell-tab"
         data-state={shellActive ? "active" : "idle"}
         onClick={onSelectShell}

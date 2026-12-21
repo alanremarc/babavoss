@@ -19,12 +19,21 @@ Release notes for `babavoss`, newest first. Pre-v1 releases are tagged `vX.Y.Z` 
 - **One journal per project:** entries live in `~/.babavoss/state/journals/`, shared by every worktree of a repository. They outlive the worktree and never appear in `git status`. An existing `.baba/journal.local.json` is no longer read and stays on disk.
 - **Traceable:** each entry records its checkout and the agent session that wrote it (`claude:`, `codex:`, or `t3:`).
 
+**Home is a launcher that starts any program of any workspace.**
+
+- **No workspace to pick first:** a program that lives in one workspace starts in one click. Only a program every workspace has asks where to open.
+- **Tiles:** pin a program to keep it as a one-click tile, stored as `pins` in the user settings. Empty slots suggest your most used programs, counted from the audit log.
+- **Search:** the cursor starts in the field. `exp fin` and `Enter` opens `explorer` in `finance`.
+- **Continue by default:** starting a program continues its latest task there. `+` starts a new one.
+- **`Cmd/Ctrl+K`** goes to the launcher and back to the last task. The skills view it used to open is behind each workspace name.
+- **API:** `GET /__api/projects` lists each workspace's `programs`.
+
 **Removed: what is not about tasks.** Breaking for anyone who relied on it.
 
 - **Lightpanda:** headless tasks always run in the embedded QuickJS.
 - **`host.exec` and `host.net` declarations:** both work without one. Older `surface.json` files still load, and their lists are ignored. File paths are still checked. A malformed command or URL now fails with `E_INVALID_REQUEST`.
 - **Workspace icons and colours:** workspaces show their initials. Saved icon settings are ignored.
-- **Desktop wallpaper:** home is the plain list of workspaces.
+- **Desktop wallpaper:** home is the launcher.
 - **`~/.surface` migration:** a home from before `~/.babavoss` is no longer copied over.
 
 ## 0.92.0

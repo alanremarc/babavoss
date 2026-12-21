@@ -31,6 +31,7 @@ const SNAPSHOT: LayeredSettingsSnapshot = {
     motion: "default",
     scale: "user",
     calls: "default",
+    pins: "default",
   },
   layers: {
     user: { mode: "dark", scale: 1.1 },

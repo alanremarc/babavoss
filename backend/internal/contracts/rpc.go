@@ -310,18 +310,27 @@ type ProjectRecord struct {
 	LastSeenAt string `json:"lastSeenAt"`
 }
 
+// ApiProjectProgram is one skill with a UI that a workspace can open as a task.
+type ApiProjectProgram struct {
+	Name   string          `json:"name"`
+	Source SkillSourceKind `json:"source"`
+	// Uses counts the hours in which a person worked in it or an agent acted in it, so a burst of clicks is one use.
+	Uses int `json:"uses"`
+}
+
 // ApiProjectSummary enriches ProjectRecord with live counts for /__api/projects.
 type ApiProjectSummary struct {
 	ProjectRecord
-	DisplayPath string `json:"displayPath,omitempty"`
-	IsGit       bool   `json:"isGit,omitempty"`
-	IsWorktree  bool   `json:"isWorktree,omitempty"`
-	Branch      string `json:"branch,omitempty"`
-	RepoRoot    string `json:"repoRoot,omitempty"`
-	Exists      bool   `json:"exists"`
-	SkillCount  int    `json:"skillCount"`
-	OpenTasks   int    `json:"openTasks"`
-	SavedTasks  int    `json:"savedTasks"`
+	DisplayPath string              `json:"displayPath,omitempty"`
+	IsGit       bool                `json:"isGit,omitempty"`
+	IsWorktree  bool                `json:"isWorktree,omitempty"`
+	Branch      string              `json:"branch,omitempty"`
+	RepoRoot    string              `json:"repoRoot,omitempty"`
+	Exists      bool                `json:"exists"`
+	SkillCount  int                 `json:"skillCount"`
+	Programs    []ApiProjectProgram `json:"programs"`
+	OpenTasks   int                 `json:"openTasks"`
+	SavedTasks  int                 `json:"savedTasks"`
 }
 
 // ApiProjectsResponse is returned by GET /__api/projects.

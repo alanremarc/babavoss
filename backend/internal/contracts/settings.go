@@ -49,6 +49,7 @@ const (
 	SettingKeyMotion StudioSettingKey = "motion"
 	SettingKeyScale  StudioSettingKey = "scale"
 	SettingKeyCalls  StudioSettingKey = "calls"
+	SettingKeyPins   StudioSettingKey = "pins"
 )
 
 // SettingsLayerOrigin identifies where an effective setting value originated.
@@ -60,6 +61,12 @@ const (
 	OriginProject SettingsLayerOrigin = "project"
 	OriginLocal   SettingsLayerOrigin = "local"
 )
+
+// LaunchPin is one program of one workspace the person keeps as a one-click tile on the launcher.
+type LaunchPin struct {
+	Skill      string `json:"skill"`
+	ProjectDir string `json:"projectDir"`
+}
 
 // StudioSettings is the resolved Studio appearance, layout, and host call control configuration.
 type StudioSettings struct {
@@ -73,6 +80,7 @@ type StudioSettings struct {
 	Motion        MotionPref     `json:"motion"`
 	Scale         float64        `json:"scale"`
 	Calls         CallControls   `json:"calls"`
+	Pins          []LaunchPin    `json:"pins,omitempty"`
 }
 
 // StudioSettingsPatch is a sparse override layer applied onto DefaultStudioSettings.
@@ -86,6 +94,7 @@ type StudioSettingsPatch struct {
 	Motion *MotionPref     `json:"motion,omitempty"`
 	Scale  *float64        `json:"scale,omitempty"`
 	Calls  *CallControls   `json:"calls,omitempty"`
+	Pins   *[]LaunchPin    `json:"pins,omitempty"`
 }
 
 // SettingsLayers holds the sanitized per-layer patches for settings.

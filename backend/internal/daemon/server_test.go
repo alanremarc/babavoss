@@ -1962,3 +1962,47 @@ window.__surface = {
 		}
 	}
 }
+
+func TestProjectsListLaunchableProgramsWithTheirUse(t *testing.T) {
+	ctx := context.Background()
+	home, project := t.TempDir(), t.TempDir()
+	for name, manifest := range map[string]string{
+		"board":  `{"schemaVersion":1,"name":"board","description":"d","version":"1.0.0","dist":"dist","entry":"surface.ts","ui":"ui.tsx","capabilities":{}}`,
+		"script": `{"schemaVersion":1,"name":"script","description":"d","version":"1.0.0","dist":"dist","entry":"surface.ts","capabilities":{}}`,
+	} {
+		dir := filepath.Join(project, "skills", name)
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		for file, body := range map[string]string{"surface.json": manifest, "surface.ts": "", "ui.tsx": "", "SKILL.md": "# " + name} {
+			if err := os.WriteFile(filepath.Join(dir, file), []byte(body), 0o644); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+
+	d, _ := startTestDaemon(t, Options{Home: home})
+	for _, ev := range []contracts.AuditEvent{
+		{TS: "2026-12-21T10:01:00Z", Actor: contracts.AuditActorPerson, Kind: contracts.AuditKindTask},
+		{TS: "2026-12-21T10:59:00Z", Actor: "agent", Kind: contracts.AuditKindAct},
+		{TS: "2026-12-21T11:00:00Z", Actor: "agent", Kind: contracts.AuditKindAct},
+		{TS: "2026-12-21T12:00:00Z", Actor: "agent", Kind: contracts.AuditKindView},
+	} {
+		ev.TaskID, ev.Skill, ev.ProjectDir = "board-1", "board", absCleanPath(project)
+		if err := d.audit.Append(ctx, ev); err != nil {
+			t.Fatal(err)
+		}
+	}
+	d.usesMu.Lock()
+	d.uses = nil
+	d.usesMu.Unlock()
+
+	added, err := d.AddProject(ctx, contracts.ApiAddProjectRequest{Path: project})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := contracts.ApiProjectProgram{Name: "board", Source: contracts.SkillSourceProject, Uses: 2}
+	if got := added.Programs; len(got) != 1 || got[0] != want {
+		t.Fatalf("want only %+v, got %+v", want, got)
+	}
+}

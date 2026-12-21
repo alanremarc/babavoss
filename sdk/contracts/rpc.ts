@@ -195,6 +195,14 @@ export interface ProjectRecord {
   readonly lastSeenAt: string
 }
 
+/** One skill with a UI that a workspace can open as a task. */
+export interface ApiProjectProgram {
+  readonly name: string
+  readonly source: SkillSourceKind
+  /** Hours in which a person worked in it or an agent acted in it, so a burst of clicks is one use. */
+  readonly uses: number
+}
+
 export interface ApiProjectSummary extends ProjectRecord {
   readonly displayPath?: string
   readonly isGit?: boolean
@@ -203,6 +211,7 @@ export interface ApiProjectSummary extends ProjectRecord {
   readonly repoRoot?: string
   readonly exists: boolean
   readonly skillCount: number
+  readonly programs: readonly ApiProjectProgram[]
   readonly openTasks: number
   readonly savedTasks: number
 }

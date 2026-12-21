@@ -34370,7 +34370,7 @@ var init_markdown_render = __esm(() => {
   }, undefined, false, undefined, this) };
 });
 // frontend/main.tsx
-var import_react39 = __toESM(require_react(), 1);
+var import_react40 = __toESM(require_react(), 1);
 var import_client3 = __toESM(require_client(), 1);
 
 // sdk/ui/index.ts
@@ -43341,8 +43341,60 @@ var __iconData38 = {
 };
 __iconData38.node;
 var PanelRight = createLucideIcon(__iconData38);
-// node_modules/lucide-react/dist/esm/icons/plus.mjs
+// node_modules/lucide-react/dist/esm/icons/pin-off.mjs
 var __iconData39 = {
+  name: "pin-off",
+  size: 24,
+  node: [
+    ["path", { d: "M12 17v5", key: "bb1du9" }],
+    ["path", { d: "M15 9.34V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H7.89", key: "znwnzq" }],
+    ["path", { d: "m2 2 20 20", key: "1ooewy" }],
+    [
+      "path",
+      {
+        d: "M9 9v1.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h11",
+        key: "c9qhm2"
+      }
+    ]
+  ]
+};
+__iconData39.node;
+var PinOff = createLucideIcon(__iconData39);
+// node_modules/lucide-react/dist/esm/icons/pin.mjs
+var __iconData40 = {
+  name: "pin",
+  size: 24,
+  node: [
+    ["path", { d: "M12 17v5", key: "bb1du9" }],
+    [
+      "path",
+      {
+        d: "M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z",
+        key: "1nkz8b"
+      }
+    ]
+  ]
+};
+__iconData40.node;
+var Pin = createLucideIcon(__iconData40);
+// node_modules/lucide-react/dist/esm/icons/play.mjs
+var __iconData41 = {
+  name: "play",
+  size: 24,
+  node: [
+    [
+      "path",
+      {
+        d: "M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z",
+        key: "10ikf1"
+      }
+    ]
+  ]
+};
+__iconData41.node;
+var Play = createLucideIcon(__iconData41);
+// node_modules/lucide-react/dist/esm/icons/plus.mjs
+var __iconData42 = {
   name: "plus",
   size: 24,
   node: [
@@ -43350,10 +43402,10 @@ var __iconData39 = {
     ["path", { d: "M12 5v14", key: "s699le" }]
   ]
 };
-__iconData39.node;
-var Plus = createLucideIcon(__iconData39);
+__iconData42.node;
+var Plus = createLucideIcon(__iconData42);
 // node_modules/lucide-react/dist/esm/icons/refresh-cw.mjs
-var __iconData40 = {
+var __iconData43 = {
   name: "refresh-cw",
   size: 24,
   node: [
@@ -43363,10 +43415,10 @@ var __iconData40 = {
     ["path", { d: "M8 16H3v5", key: "1cv678" }]
   ]
 };
-__iconData40.node;
-var RefreshCw = createLucideIcon(__iconData40);
+__iconData43.node;
+var RefreshCw = createLucideIcon(__iconData43);
 // node_modules/lucide-react/dist/esm/icons/rotate-ccw.mjs
-var __iconData41 = {
+var __iconData44 = {
   name: "rotate-ccw",
   size: 24,
   node: [
@@ -43374,10 +43426,10 @@ var __iconData41 = {
     ["path", { d: "M3 3v5h5", key: "1xhq8a" }]
   ]
 };
-__iconData41.node;
-var RotateCcw = createLucideIcon(__iconData41);
+__iconData44.node;
+var RotateCcw = createLucideIcon(__iconData44);
 // node_modules/lucide-react/dist/esm/icons/scan-eye.mjs
-var __iconData42 = {
+var __iconData45 = {
   name: "scan-eye",
   size: 24,
   node: [
@@ -43395,10 +43447,10 @@ var __iconData42 = {
     ]
   ]
 };
-__iconData42.node;
-var ScanEye = createLucideIcon(__iconData42);
+__iconData45.node;
+var ScanEye = createLucideIcon(__iconData45);
 // node_modules/lucide-react/dist/esm/icons/search.mjs
-var __iconData43 = {
+var __iconData46 = {
   name: "search",
   size: 24,
   node: [
@@ -43406,10 +43458,10 @@ var __iconData43 = {
     ["circle", { cx: "11", cy: "11", r: "8", key: "4ej97u" }]
   ]
 };
-__iconData43.node;
-var Search = createLucideIcon(__iconData43);
+__iconData46.node;
+var Search = createLucideIcon(__iconData46);
 // node_modules/lucide-react/dist/esm/icons/settings-2.mjs
-var __iconData44 = {
+var __iconData47 = {
   name: "settings-2",
   size: 24,
   node: [
@@ -43419,10 +43471,10 @@ var __iconData44 = {
     ["circle", { cx: "7", cy: "7", r: "3", key: "dfmy0x" }]
   ]
 };
-__iconData44.node;
-var Settings2 = createLucideIcon(__iconData44);
+__iconData47.node;
+var Settings2 = createLucideIcon(__iconData47);
 // node_modules/lucide-react/dist/esm/icons/sliders-horizontal.mjs
-var __iconData45 = {
+var __iconData48 = {
   name: "sliders-horizontal",
   size: 24,
   node: [
@@ -43437,10 +43489,10 @@ var __iconData45 = {
     ["path", { d: "M8 12H3", key: "a7s4jb" }]
   ]
 };
-__iconData45.node;
-var SlidersHorizontal = createLucideIcon(__iconData45);
+__iconData48.node;
+var SlidersHorizontal = createLucideIcon(__iconData48);
 // node_modules/lucide-react/dist/esm/icons/sun.mjs
-var __iconData46 = {
+var __iconData49 = {
   name: "sun",
   size: 24,
   node: [
@@ -43455,10 +43507,10 @@ var __iconData46 = {
     ["path", { d: "m19.07 4.93-1.41 1.41", key: "1shlcs" }]
   ]
 };
-__iconData46.node;
-var Sun = createLucideIcon(__iconData46);
+__iconData49.node;
+var Sun = createLucideIcon(__iconData49);
 // node_modules/lucide-react/dist/esm/icons/user.mjs
-var __iconData47 = {
+var __iconData50 = {
   name: "user",
   size: 24,
   node: [
@@ -43466,10 +43518,10 @@ var __iconData47 = {
     ["circle", { cx: "12", cy: "7", r: "4", key: "17ys0d" }]
   ]
 };
-__iconData47.node;
-var User = createLucideIcon(__iconData47);
+__iconData50.node;
+var User = createLucideIcon(__iconData50);
 // node_modules/lucide-react/dist/esm/icons/x.mjs
-var __iconData48 = {
+var __iconData51 = {
   name: "x",
   size: 24,
   node: [
@@ -43477,8 +43529,8 @@ var __iconData48 = {
     ["path", { d: "m6 6 12 12", key: "d8bk6v" }]
   ]
 };
-__iconData48.node;
-var X = createLucideIcon(__iconData48);
+__iconData51.node;
+var X = createLucideIcon(__iconData51);
 // sdk/ui/layouts/skill-settings.tsx
 init_cn();
 
@@ -48257,7 +48309,7 @@ function derive(choice, mode) {
 if (false)
   ;
 // frontend/studio.tsx
-var import_react38 = __toESM(require_react(), 1);
+var import_react39 = __toESM(require_react(), 1);
 
 // frontend/audit.tsx
 var import_react22 = __toESM(require_react(), 1);
@@ -52936,11 +52988,383 @@ function SkillsLauncher() {
 }
 
 // frontend/studio-home.tsx
+var import_react30 = __toESM(require_react(), 1);
+
+// frontend/launcher.ts
+var TILE_SLOTS = 6;
+function targetKey(skill, projectDir) {
+  return `${skill}
+${projectDir}`;
+}
+function keyOf(target) {
+  return targetKey(target.skill, target.project.path);
+}
+function lastSegment(path) {
+  return path.split("/").filter(Boolean).pop() ?? path;
+}
+function placeLabel(project) {
+  if (project.isWorktree && project.repoRoot) {
+    return `${lastSegment(project.repoRoot)} / ${project.branch || project.name}`;
+  }
+  return project.displayPath === "~" ? "home" : project.name;
+}
+function buildCatalog(projects) {
+  const byName = (name) => (a, b) => name(a).localeCompare(name(b));
+  const sorted = [...projects].sort(byName(placeLabel));
+  const sharedNames = new Set(projects.flatMap((p) => p.programs.filter((prog) => prog.source === "global").map((prog) => prog.name)));
+  const programsByPath = new Map(projects.map((p) => [p.path, new Set(p.programs.map((prog) => prog.name))]));
+  const targets = sorted.flatMap((project) => project.programs.map((prog) => ({ skill: prog.name, project, uses: prog.uses })).sort(byName((t) => t.skill)));
+  const rows = [];
+  const rest = [];
+  for (const project of sorted) {
+    const parent = project.isWorktree && project.repoRoot ? programsByPath.get(project.repoRoot) : undefined;
+    const programs = targets.filter((t) => t.project === project && !sharedNames.has(t.skill) && !parent?.has(t.skill));
+    if (programs.length > 0) {
+      rows.push({ project, programs });
+    } else {
+      rest.push(project);
+    }
+  }
+  const shared = [...sharedNames].sort((a, b) => a.localeCompare(b)).map((skill) => ({ skill, places: targets.filter((t) => t.skill === skill) }));
+  return { rows, shared, rest, targets };
+}
+function latestTasks(tasks) {
+  const latest = new Map;
+  for (const task of tasks) {
+    const key = targetKey(task.skill, task.projectDir);
+    const known = latest.get(key);
+    if (!known || task.updatedAt > known.updatedAt) {
+      latest.set(key, task);
+    }
+  }
+  return latest;
+}
+function pinnedTargets(targets, pins) {
+  const byKey = new Map(targets.map((t) => [keyOf(t), t]));
+  return pins.flatMap((pin) => byKey.get(targetKey(pin.skill, pin.projectDir)) ?? []);
+}
+function suggestTargets(targets, pinned, shownKeys) {
+  const pinnedKeys = new Set(pinned.map(keyOf));
+  const used = targets.filter((t) => t.uses > 0 && !pinnedKeys.has(keyOf(t))).sort((a, b) => b.uses - a.uses);
+  const kept = shownKeys.flatMap((key) => used.find((t) => keyOf(t) === key) ?? []);
+  const added = used.filter((t) => !shownKeys.includes(keyOf(t)));
+  return [...kept, ...added].slice(0, Math.max(0, TILE_SLOTS - pinned.length));
+}
+function togglePin(pins, target) {
+  const key = keyOf(target);
+  const without = pins.filter((pin) => targetKey(pin.skill, pin.projectDir) !== key);
+  return without.length < pins.length ? without : [...pins, { skill: target.skill, projectDir: target.project.path }];
+}
+function searchTargets(targets, query, pins) {
+  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+  const first = words[0];
+  if (!first) {
+    return [];
+  }
+  const pinnedKeys = new Set(pins.map((pin) => targetKey(pin.skill, pin.projectDir)));
+  const rank = (t) => [
+    t.skill.toLowerCase() === first ? 0 : t.skill.toLowerCase().startsWith(first) ? 1 : 2,
+    pinnedKeys.has(keyOf(t)) ? 0 : 1,
+    -t.uses
+  ];
+  return targets.filter((t) => {
+    const text = `${t.skill} ${placeLabel(t.project)}`.toLowerCase();
+    return words.every((word) => text.includes(word));
+  }).map((target) => ({ target, rank: rank(target) })).sort((a, b) => a.rank[0] - b.rank[0] || a.rank[1] - b.rank[1] || a.rank[2] - b.rank[2]).slice(0, 8).map(({ target }) => target);
+}
+
+// frontend/studio-home.tsx
 var jsx_dev_runtime26 = __toESM(require_jsx_dev_runtime(), 1);
-function StudioHome({
-  onOpenLauncher
+function continuesTitle(task) {
+  const title = task ? cleanTabTitle(task) : "";
+  return !task || title === task.taskId || title.toLowerCase().startsWith(task.skill.toLowerCase()) ? "" : title;
+}
+function LaunchMenu({
+  target,
+  actions,
+  children
 }) {
-  const { projects, tasks, unreadTasks, activeProject, selectProject, removeProject, navigate } = useStudio();
+  const key = keyOf(target);
+  const pinned = actions.pinnedKeys.has(key);
+  return /* @__PURE__ */ jsx_dev_runtime26.jsxDEV(ContextMenu2, {
+    children: [
+      /* @__PURE__ */ jsx_dev_runtime26.jsxDEV(ContextMenuTrigger2, {
+        asChild: true,
+        children
+      }, undefined, false, undefined, this),
+      /* @__PURE__ */ jsx_dev_runtime26.jsxDEV(ContextMenuContent2, {
+        className: "min-w-44",
+        children: [
+          actions.latest.has(key) && /* @__PURE__ */ jsx_dev_runtime26.jsxDEV(ContextMenuItem2, {
+            onSelect: () => actions.launch(target),
+            children: [
+              /* @__PURE__ */ jsx_dev_runtime26.jsxDEV(Play, {
+                "aria-hidden": true
+              }, undefined, false, undefined, this),
+              "Continue latest"
+            ]
+          }, undefined, true, undefined, this),
+          /* @__PURE__ */ jsx_dev_runtime26.jsxDEV(ContextMenuItem2, {
+            onSelect: () => actions.launch(target, true),
+            children: [
+              /* @__PURE__ */ jsx_dev_runtime26.jsxDEV(Plus, {
+                "aria-hidden": true
+              }, undefined, false, undefined, this),
+              "Start new"
+            ]
+          }, undefined, true, undefined, this),
+          /* @__PURE__ */ jsx_dev_runtime26.jsxDEV(ContextMenuItem2, {
+            onSelect: () => actions.toggle(target),
+            children: [
+              pinned ? /* @__PURE__ */ jsx_dev_runtime26.jsxDEV(PinOff, {
+                "aria-hidden": true
+              }, undefined, false, undefined, this) : /* @__PURE__ */ jsx_dev_runtime26.jsxDEV(Pin, {
+                "aria-hidden": true
+              }, undefined, false, undefined, this),
+              pinned ? "Unpin" : "Pin"
+            ]
+          }, undefined, true, undefined, this),
+          /* @__PURE__ */ jsx_dev_runtime26.jsxDEV(ContextMenuSeparator2, {}, undefined, false, undefined, this),
+          /* @__PURE__ */ jsx_dev_runtime26.jsxDEV(ContextMenuItem2, {
+            onSelect: () => actions.showSkill(target),
+            children: [
+              /* @__PURE__ */ jsx_dev_runtime26.jsxDEV(FileText, {
+                "aria-hidden": true
+              }, undefined, false, undefined, this),
+              "Show skill"
+            ]
+          }, undefined, true, undefined, this)
+        ]
+      }, undefined, true, undefined, this)
+    ]
+  }, undefined, true, undefined, this);
+}
+function IconAction({
+  label,
+  onClick,
+  children
+}) {
+  return /* @__PURE__ */ jsx_dev_runtime26.jsxDEV("button", {
+    type: "button",
+    "aria-label": label,
+    title: label,
+    onClick,
+    className: cn("relative z-10 grid size-6 shrink-0 cursor-pointer place-items-center rounded-[4px] text-muted-foreground transition-colors hover:bg-foreground/[0.08] hover:text-foreground [&_svg]:size-3.5", RING),
+    children
+  }, undefined, false, undefined, this);
+}
+function HoverActions({ target, actions }) {
+  const key = keyOf(target);
+  const pinned = actions.pinnedKeys.has(key);
+  return /* @__PURE__ */ jsx_dev_runtime26.jsxDEV("span", {
+    className: "flex shrink-0 opacity-0 transition-opacity group-focus-within/launch:opacity-100 group-hover/launch:opacity-100 pointer-coarse:opacity-100",
+    children: [
+      /* @__PURE__ */ jsx_dev_runtime26.jsxDEV(IconAction, {
+        label: `${pinned ? "Unpin" : "Pin"} ${target.skill}`,
+        onClick: () => actions.toggle(target),
+        children: pinned ? /* @__PURE__ */ jsx_dev_runtime26.jsxDEV(PinOff, {
+          "aria-hidden": true
+        }, undefined, false, undefined, this) : /* @__PURE__ */ jsx_dev_runtime26.jsxDEV(Pin, {
+          "aria-hidden": true
+        }, undefined, false, undefined, this)
+      }, undefined, false, undefined, this),
+      actions.latest.has(key) && /* @__PURE__ */ jsx_dev_runtime26.jsxDEV(IconAction, {
+        label: `Start new ${target.skill}`,
+        onClick: () => actions.launch(target, true),
+        children: /* @__PURE__ */ jsx_dev_runtime26.jsxDEV(Plus, {
+          "aria-hidden": true
+        }, undefined, false, undefined, this)
+      }, undefined, false, undefined, this)
+    ]
+  }, undefined, true, undefined, this);
+}
+function Tile({ target, actions }) {
+  const key = keyOf(target);
+  const pinned = actions.pinnedKeys.has(key);
+  const place = placeLabel(target.project);
+  const title = continuesTitle(actions.latest.get(key));
+  return /* @__PURE__ */ jsx_dev_runtime26.jsxDEV(LaunchMenu, {
+    target,
+    actions,
+    children: /* @__PURE__ */ jsx_dev_runtime26.jsxDEV("div", {
+      "data-slot": "launcher-tile",
+      "data-pinned": pinned,
+      "data-launch": `${target.skill}@${target.project.slug}`,
+      className: cn("group/launch relative flex min-w-0 items-center rounded-lg border bg-background transition-colors hover:border-border hover:bg-foreground/[0.04]", pinned ? "border-border" : "border-dashed border-border-subtle", actions.startingKey === key && "baba-shimmer pointer-events-none"),
+      children: [
+        /* @__PURE__ */ jsx_dev_runtime26.jsxDEV("button", {
+          type: "button",
+          title: title ? `${target.skill} · ${place} · ${title}` : `${target.skill} · ${place}`,
+          onClick: () => actions.launch(target),
+          className: "flex min-w-0 flex-1 cursor-pointer items-center gap-2.5 py-3 pl-3 text-left outline-none after:absolute after:inset-0 after:rounded-lg focus-visible:after:ring-2 focus-visible:after:ring-ring",
+          children: [
+            /* @__PURE__ */ jsx_dev_runtime26.jsxDEV(TabAvatar, {
+              taskId: key,
+              muted: !pinned,
+              className: "size-7 rounded-[5px]"
+            }, undefined, false, undefined, this),
+            /* @__PURE__ */ jsx_dev_runtime26.jsxDEV("span", {
+              className: "flex min-w-0 flex-col",
+              children: [
+                /* @__PURE__ */ jsx_dev_runtime26.jsxDEV("span", {
+                  className: "truncate text-body font-medium text-foreground",
+                  children: target.skill
+                }, undefined, false, undefined, this),
+                /* @__PURE__ */ jsx_dev_runtime26.jsxDEV("span", {
+                  className: "truncate text-meta text-muted-foreground",
+                  children: title ? `${place} · ${title}` : place
+                }, undefined, false, undefined, this)
+              ]
+            }, undefined, true, undefined, this)
+          ]
+        }, undefined, true, undefined, this),
+        /* @__PURE__ */ jsx_dev_runtime26.jsxDEV("span", {
+          className: "absolute right-1.5 rounded-[5px] bg-background",
+          children: /* @__PURE__ */ jsx_dev_runtime26.jsxDEV(HoverActions, {
+            target,
+            actions
+          }, undefined, false, undefined, this)
+        }, undefined, false, undefined, this)
+      ]
+    }, undefined, true, undefined, this)
+  }, undefined, false, undefined, this);
+}
+var CHIP = "cursor-pointer rounded-[5px] px-2 py-1 text-body text-foreground/85 transition-colors hover:bg-foreground/[0.06] hover:text-foreground";
+function ProgramButton({
+  target,
+  label,
+  actions,
+  className
+}) {
+  return /* @__PURE__ */ jsx_dev_runtime26.jsxDEV(LaunchMenu, {
+    target,
+    actions,
+    children: /* @__PURE__ */ jsx_dev_runtime26.jsxDEV("button", {
+      type: "button",
+      "data-slot": "launcher-program",
+      "data-launch": `${target.skill}@${target.project.slug}`,
+      onClick: () => actions.launch(target),
+      className: cn(CHIP, RING, actions.startingKey === keyOf(target) && "baba-shimmer pointer-events-none", className),
+      children: label
+    }, undefined, false, undefined, this)
+  }, undefined, false, undefined, this);
+}
+function WorkspaceLabel({ project, className }) {
+  const { selectProject, navigate, removeProject } = useStudio();
+  const open = (to) => {
+    selectProject(project.slug);
+    navigate(to);
+  };
+  return /* @__PURE__ */ jsx_dev_runtime26.jsxDEV(ContextMenu2, {
+    children: [
+      /* @__PURE__ */ jsx_dev_runtime26.jsxDEV(ContextMenuTrigger2, {
+        asChild: true,
+        children: /* @__PURE__ */ jsx_dev_runtime26.jsxDEV("button", {
+          type: "button",
+          "data-slot": "launcher-workspace",
+          "data-workspace": project.slug,
+          title: project.displayPath ?? project.path,
+          onClick: () => open("/skills"),
+          className: cn("max-w-full cursor-pointer truncate rounded-[5px] text-left text-meta text-muted-foreground transition-colors hover:text-foreground", !project.exists && "line-through", RING, className),
+          children: placeLabel(project)
+        }, undefined, false, undefined, this)
+      }, undefined, false, undefined, this),
+      /* @__PURE__ */ jsx_dev_runtime26.jsxDEV(ContextMenuContent2, {
+        className: "min-w-44",
+        children: [
+          /* @__PURE__ */ jsx_dev_runtime26.jsxDEV(ContextMenuItem2, {
+            onSelect: () => open("/skills"),
+            children: [
+              /* @__PURE__ */ jsx_dev_runtime26.jsxDEV(FileText, {
+                "aria-hidden": true
+              }, undefined, false, undefined, this),
+              "Skills and tasks"
+            ]
+          }, undefined, true, undefined, this),
+          /* @__PURE__ */ jsx_dev_runtime26.jsxDEV(ContextMenuItem2, {
+            onSelect: () => open("/audit"),
+            children: [
+              /* @__PURE__ */ jsx_dev_runtime26.jsxDEV(Activity, {
+                "aria-hidden": true
+              }, undefined, false, undefined, this),
+              "Audit"
+            ]
+          }, undefined, true, undefined, this),
+          /* @__PURE__ */ jsx_dev_runtime26.jsxDEV(ContextMenuItem2, {
+            onSelect: () => open("/settings"),
+            children: [
+              /* @__PURE__ */ jsx_dev_runtime26.jsxDEV(Settings2, {
+                "aria-hidden": true
+              }, undefined, false, undefined, this),
+              "Settings"
+            ]
+          }, undefined, true, undefined, this),
+          /* @__PURE__ */ jsx_dev_runtime26.jsxDEV(ContextMenuSeparator2, {}, undefined, false, undefined, this),
+          /* @__PURE__ */ jsx_dev_runtime26.jsxDEV(ContextMenuItem2, {
+            onSelect: () => void navigator.clipboard?.writeText(project.path),
+            children: [
+              /* @__PURE__ */ jsx_dev_runtime26.jsxDEV(Copy, {
+                "aria-hidden": true
+              }, undefined, false, undefined, this),
+              "Copy path"
+            ]
+          }, undefined, true, undefined, this),
+          /* @__PURE__ */ jsx_dev_runtime26.jsxDEV(ContextMenuItem2, {
+            variant: "destructive",
+            onSelect: () => void removeProject(project.slug),
+            children: [
+              /* @__PURE__ */ jsx_dev_runtime26.jsxDEV(Trash, {
+                "aria-hidden": true
+              }, undefined, false, undefined, this),
+              "Remove workspace"
+            ]
+          }, undefined, true, undefined, this)
+        ]
+      }, undefined, true, undefined, this)
+    ]
+  }, undefined, true, undefined, this);
+}
+function Row({ label, children }) {
+  return /* @__PURE__ */ jsx_dev_runtime26.jsxDEV("div", {
+    className: "grid grid-cols-1 items-baseline gap-x-3 py-1 sm:grid-cols-[7.5rem_1fr]",
+    children: [
+      /* @__PURE__ */ jsx_dev_runtime26.jsxDEV("div", {
+        className: "min-w-0 truncate px-2 text-meta text-muted-foreground sm:px-0",
+        children: label
+      }, undefined, false, undefined, this),
+      /* @__PURE__ */ jsx_dev_runtime26.jsxDEV("div", {
+        className: "flex min-w-0 flex-wrap gap-0.5",
+        children
+      }, undefined, false, undefined, this)
+    ]
+  }, undefined, true, undefined, this);
+}
+function StudioHome({ active }) {
+  const { projects, tasks, settings, selectProject, navigate, openSkillTask, updateSettings, notify } = useStudio();
+  const [query, setQuery] = import_react30.useState("");
+  const [highlight, setHighlight] = import_react30.useState(0);
+  const [openShared, setOpenShared] = import_react30.useState(null);
+  const [startingKey, setStartingKey] = import_react30.useState(null);
+  const inputRef = import_react30.useRef(null);
+  const suggestedKeysRef = import_react30.useRef([]);
+  const pins = settings.pins ?? [];
+  const catalog = import_react30.useMemo(() => buildCatalog(projects), [projects]);
+  const latest = import_react30.useMemo(() => latestTasks(tasks), [tasks]);
+  const pinned = pinnedTargets(catalog.targets, pins);
+  const suggested = suggestTargets(catalog.targets, pinned, suggestedKeysRef.current);
+  const results = searchTargets(catalog.targets, query, pins);
+  const highlighted = Math.min(highlight, Math.max(0, results.length - 1));
+  const searching = query.trim().length > 0;
+  import_react30.useEffect(() => {
+    suggestedKeysRef.current = suggested.map(keyOf);
+  });
+  import_react30.useEffect(() => {
+    if (!active) {
+      return;
+    }
+    const raf = requestAnimationFrame(() => inputRef.current?.focus({ preventScroll: true }));
+    return () => cancelAnimationFrame(raf);
+  }, [active]);
   if (projects.length === 0) {
     return /* @__PURE__ */ jsx_dev_runtime26.jsxDEV("div", {
       "data-slot": "studio-home",
@@ -52958,196 +53382,219 @@ function StudioHome({
       }, undefined, false, undefined, this)
     }, undefined, false, undefined, this);
   }
+  const launch = (target, fresh = false) => {
+    if (startingKey) {
+      return;
+    }
+    const key = keyOf(target);
+    const task = fresh ? undefined : latest.get(key);
+    setStartingKey(key);
+    openSkillTask(target.skill, { projectSlug: target.project.slug, ...task ? { taskId: task.taskId } : {} }).then(() => {
+      setQuery("");
+      setOpenShared(null);
+    }).catch((err) => notify(err instanceof Error ? err.message : `Could not open ${target.skill}`)).finally(() => setStartingKey(null));
+  };
+  const actions = {
+    latest,
+    pinnedKeys: new Set(pins.map((pin) => targetKey(pin.skill, pin.projectDir))),
+    startingKey,
+    launch,
+    toggle: (target) => {
+      updateSettings({ pins: togglePin(pins, target) }, { layer: "user" }).catch(() => notify("Could not save the pin"));
+    },
+    showSkill: (target) => {
+      selectProject(target.project.slug);
+      navigate(`/skills/${encodeURIComponent(target.skill)}`);
+    }
+  };
   return /* @__PURE__ */ jsx_dev_runtime26.jsxDEV("div", {
     "data-slot": "studio-home",
-    "aria-label": "Home",
-    className: "relative flex min-h-0 flex-1 flex-col items-center justify-center overflow-y-auto bg-well px-6 py-10 select-none",
+    "aria-label": "Launcher",
+    className: "stable-gutter relative flex min-h-0 flex-1 justify-center overflow-y-auto bg-well px-6 pt-[12vh] pb-12 select-none",
     children: /* @__PURE__ */ jsx_dev_runtime26.jsxDEV("div", {
-      className: "w-full max-w-lg",
-      children: /* @__PURE__ */ jsx_dev_runtime26.jsxDEV("section", {
-        "aria-label": "Workspaces",
-        "data-slot": "desktop-shortcuts",
-        className: "flex flex-col gap-2.5 px-4",
-        children: [
-          /* @__PURE__ */ jsx_dev_runtime26.jsxDEV("div", {
-            className: "flex items-center justify-between gap-2",
-            children: [
-              /* @__PURE__ */ jsx_dev_runtime26.jsxDEV("span", {
-                className: "text-badge font-medium text-subtle-foreground",
-                children: "Workspaces"
-              }, undefined, false, undefined, this),
-              /* @__PURE__ */ jsx_dev_runtime26.jsxDEV("button", {
-                type: "button",
-                "data-slot": "desktop-launcher-trigger",
-                onClick: () => onOpenLauncher(),
-                className: "inline-flex h-6 cursor-pointer items-center gap-1.5 rounded-[4px] border border-border-subtle bg-background/40 px-2 text-badge text-muted-foreground transition-colors outline-none hover:border-border hover:bg-background hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring",
-                children: [
-                  /* @__PURE__ */ jsx_dev_runtime26.jsxDEV("span", {
-                    children: "Launch task"
-                  }, undefined, false, undefined, this),
-                  /* @__PURE__ */ jsx_dev_runtime26.jsxDEV("kbd", {
-                    className: "rounded border border-border-subtle bg-sidebar px-1 font-mono text-[9.5px] text-subtle-foreground",
-                    children: "⌘K"
-                  }, undefined, false, undefined, this)
-                ]
-              }, undefined, true, undefined, this)
-            ]
-          }, undefined, true, undefined, this),
-          /* @__PURE__ */ jsx_dev_runtime26.jsxDEV("div", {
-            className: "grid grid-cols-2 gap-2 sm:grid-cols-4",
-            children: [
-              projects.map((proj) => {
-                const isCurrent = proj.slug === activeProject?.slug;
-                const label = workspaceLabel(proj, proj.isWorktree);
-                const liveCount = tasks.filter((t) => t.projectDir === proj.path && (t.runtime !== "closed" || t.open)).length;
-                const hasUnread = tasks.some((t) => t.projectDir === proj.path && unreadTasks.has(t.taskId));
-                const sub = proj.isGit && proj.branch ? proj.branch : proj.displayPath ?? "";
-                return /* @__PURE__ */ jsx_dev_runtime26.jsxDEV(ContextMenu2, {
+      className: "flex w-full max-w-2xl flex-col gap-6 self-start",
+      children: [
+        /* @__PURE__ */ jsx_dev_runtime26.jsxDEV("input", {
+          ref: inputRef,
+          type: "text",
+          role: "combobox",
+          "aria-label": "Start a task",
+          "aria-expanded": searching,
+          "aria-controls": "launcher-results",
+          "aria-activedescendant": searching && results.length > 0 ? `launcher-result-${highlighted}` : undefined,
+          "data-slot": "launcher-search",
+          placeholder: "Start a task",
+          autoComplete: "off",
+          spellCheck: false,
+          value: query,
+          onChange: (e) => {
+            setQuery(e.target.value);
+            setHighlight(0);
+          },
+          onKeyDown: (e) => {
+            if (e.nativeEvent.isComposing) {
+              return;
+            }
+            if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+              e.preventDefault();
+              const step = e.key === "ArrowDown" ? 1 : -1;
+              setHighlight(Math.max(0, Math.min(results.length - 1, highlighted + step)));
+            } else if (e.key === "Enter") {
+              const target = results[highlighted];
+              if (target) {
+                launch(target);
+              }
+            } else if (e.key === "Escape") {
+              setQuery("");
+            }
+          },
+          className: "h-11 w-full rounded-lg border border-border bg-background px-3.5 text-title text-foreground outline-none placeholder:text-subtle-foreground focus-visible:border-ring select-text"
+        }, undefined, false, undefined, this),
+        searching ? /* @__PURE__ */ jsx_dev_runtime26.jsxDEV("div", {
+          id: "launcher-results",
+          role: "listbox",
+          "aria-label": "Matching programs",
+          className: "flex flex-col",
+          children: [
+            results.map((target, i) => {
+              const title = continuesTitle(latest.get(keyOf(target)));
+              return /* @__PURE__ */ jsx_dev_runtime26.jsxDEV(LaunchMenu, {
+                target,
+                actions,
+                children: /* @__PURE__ */ jsx_dev_runtime26.jsxDEV("div", {
+                  id: `launcher-result-${i}`,
+                  role: "option",
+                  "aria-selected": i === highlighted,
+                  "data-slot": "launcher-result",
+                  "data-launch": `${target.skill}@${target.project.slug}`,
+                  onPointerMove: () => setHighlight(i),
+                  className: cn("group/launch relative flex h-10 items-center gap-2.5 rounded-md px-2.5", i === highlighted && "bg-foreground/[0.07]", startingKey === keyOf(target) && "baba-shimmer pointer-events-none"),
                   children: [
-                    /* @__PURE__ */ jsx_dev_runtime26.jsxDEV(ContextMenuTrigger2, {
-                      asChild: true,
-                      children: /* @__PURE__ */ jsx_dev_runtime26.jsxDEV("button", {
-                        type: "button",
-                        "data-slot": "workspace-shortcut",
-                        "data-workspace": proj.slug,
-                        title: proj.displayPath ?? proj.path,
-                        onClick: () => {
-                          selectProject(proj.slug);
-                          onOpenLauncher(proj.slug);
-                        },
-                        className: cn("group/tile flex cursor-pointer flex-col gap-2.5 rounded-[5px] border border-border-subtle bg-background/45 p-2.5 text-left transition-[background-color,border-color,transform] duration-150 outline-none hover:-translate-y-px hover:border-border hover:bg-background focus-visible:ring-2 focus-visible:ring-ring", isCurrent && "border-foreground/15 bg-background/70"),
-                        children: [
-                          /* @__PURE__ */ jsx_dev_runtime26.jsxDEV("div", {
-                            className: "flex w-full items-center justify-between gap-2",
-                            children: [
-                              /* @__PURE__ */ jsx_dev_runtime26.jsxDEV(WorkspaceAvatar, {
-                                name: label,
-                                className: "size-6 rounded-[4px] text-[10px]"
-                              }, undefined, false, undefined, this),
-                              (liveCount > 0 || hasUnread) && /* @__PURE__ */ jsx_dev_runtime26.jsxDEV("span", {
-                                className: cn("inline-flex items-center gap-1 rounded bg-foreground/[0.06] px-1.5 py-0.5 font-mono text-[10px] tabular-nums", hasUnread ? "text-primary" : "text-muted-foreground"),
-                                children: [
-                                  hasUnread && /* @__PURE__ */ jsx_dev_runtime26.jsxDEV("span", {
-                                    "aria-hidden": true,
-                                    className: "size-1.5 rounded-full bg-primary"
-                                  }, undefined, false, undefined, this),
-                                  liveCount > 0 && liveCount
-                                ]
-                              }, undefined, true, undefined, this)
-                            ]
-                          }, undefined, true, undefined, this),
-                          /* @__PURE__ */ jsx_dev_runtime26.jsxDEV("div", {
-                            className: "flex min-w-0 flex-col gap-0.5",
-                            children: [
-                              /* @__PURE__ */ jsx_dev_runtime26.jsxDEV("span", {
-                                className: cn("truncate text-meta font-medium text-foreground", !proj.exists && "text-muted-foreground line-through"),
-                                children: label
-                              }, undefined, false, undefined, this),
-                              /* @__PURE__ */ jsx_dev_runtime26.jsxDEV("span", {
-                                className: "truncate font-mono text-[10px] text-subtle-foreground",
-                                children: sub || " "
-                              }, undefined, false, undefined, this)
-                            ]
-                          }, undefined, true, undefined, this)
-                        ]
-                      }, undefined, true, undefined, this)
+                    /* @__PURE__ */ jsx_dev_runtime26.jsxDEV(TabAvatar, {
+                      taskId: keyOf(target),
+                      className: "size-5 rounded-[4px]"
                     }, undefined, false, undefined, this),
-                    /* @__PURE__ */ jsx_dev_runtime26.jsxDEV(ContextMenuContent2, {
-                      className: "min-w-44",
+                    /* @__PURE__ */ jsx_dev_runtime26.jsxDEV("button", {
+                      type: "button",
+                      tabIndex: -1,
+                      onClick: () => launch(target),
+                      className: "flex min-w-0 flex-1 cursor-pointer items-baseline gap-2 text-left outline-none after:absolute after:inset-0",
                       children: [
-                        /* @__PURE__ */ jsx_dev_runtime26.jsxDEV(ContextMenuItem2, {
-                          onSelect: () => {
-                            selectProject(proj.slug);
-                            onOpenLauncher(proj.slug);
-                          },
-                          children: [
-                            /* @__PURE__ */ jsx_dev_runtime26.jsxDEV(FolderOpen, {
-                              "aria-hidden": true
-                            }, undefined, false, undefined, this),
-                            "Open launcher"
-                          ]
-                        }, undefined, true, undefined, this),
-                        /* @__PURE__ */ jsx_dev_runtime26.jsxDEV(ContextMenuItem2, {
-                          onSelect: () => {
-                            selectProject(proj.slug);
-                            navigate("/audit");
-                          },
-                          children: [
-                            /* @__PURE__ */ jsx_dev_runtime26.jsxDEV(Activity, {
-                              "aria-hidden": true
-                            }, undefined, false, undefined, this),
-                            "Audit"
-                          ]
-                        }, undefined, true, undefined, this),
-                        /* @__PURE__ */ jsx_dev_runtime26.jsxDEV(ContextMenuItem2, {
-                          onSelect: () => {
-                            selectProject(proj.slug);
-                            navigate("/settings");
-                          },
-                          children: [
-                            /* @__PURE__ */ jsx_dev_runtime26.jsxDEV(Settings2, {
-                              "aria-hidden": true
-                            }, undefined, false, undefined, this),
-                            "Settings"
-                          ]
-                        }, undefined, true, undefined, this),
-                        /* @__PURE__ */ jsx_dev_runtime26.jsxDEV(ContextMenuSeparator2, {}, undefined, false, undefined, this),
-                        /* @__PURE__ */ jsx_dev_runtime26.jsxDEV(ContextMenuItem2, {
-                          onSelect: () => {
-                            navigator.clipboard?.writeText(proj.path);
-                          },
-                          children: [
-                            /* @__PURE__ */ jsx_dev_runtime26.jsxDEV(Copy, {
-                              "aria-hidden": true
-                            }, undefined, false, undefined, this),
-                            "Copy path"
-                          ]
-                        }, undefined, true, undefined, this),
-                        /* @__PURE__ */ jsx_dev_runtime26.jsxDEV(ContextMenuItem2, {
-                          variant: "destructive",
-                          onSelect: () => void removeProject(proj.slug),
-                          children: [
-                            /* @__PURE__ */ jsx_dev_runtime26.jsxDEV(Trash, {
-                              "aria-hidden": true
-                            }, undefined, false, undefined, this),
-                            "Remove workspace"
-                          ]
-                        }, undefined, true, undefined, this)
+                        /* @__PURE__ */ jsx_dev_runtime26.jsxDEV("span", {
+                          className: "shrink-0 text-body font-medium text-foreground",
+                          children: target.skill
+                        }, undefined, false, undefined, this),
+                        /* @__PURE__ */ jsx_dev_runtime26.jsxDEV("span", {
+                          className: "truncate text-meta text-muted-foreground",
+                          children: title ? `${placeLabel(target.project)} · ${title}` : placeLabel(target.project)
+                        }, undefined, false, undefined, this)
+                      ]
+                    }, undefined, true, undefined, this),
+                    /* @__PURE__ */ jsx_dev_runtime26.jsxDEV(HoverActions, {
+                      target,
+                      actions
+                    }, undefined, false, undefined, this)
+                  ]
+                }, undefined, true, undefined, this)
+              }, keyOf(target), false, undefined, this);
+            }),
+            results.length === 0 && /* @__PURE__ */ jsx_dev_runtime26.jsxDEV("p", {
+              className: "px-2.5 py-2 text-body text-muted-foreground",
+              children: "No program or workspace matches."
+            }, undefined, false, undefined, this)
+          ]
+        }, undefined, true, undefined, this) : /* @__PURE__ */ jsx_dev_runtime26.jsxDEV(jsx_dev_runtime26.Fragment, {
+          children: [
+            pinned.length + suggested.length > 0 && /* @__PURE__ */ jsx_dev_runtime26.jsxDEV("section", {
+              "aria-label": "Pinned and frequent",
+              className: "grid grid-cols-2 gap-2 sm:grid-cols-3",
+              children: [...pinned, ...suggested].map((target) => /* @__PURE__ */ jsx_dev_runtime26.jsxDEV(Tile, {
+                target,
+                actions
+              }, keyOf(target), false, undefined, this))
+            }, undefined, false, undefined, this),
+            /* @__PURE__ */ jsx_dev_runtime26.jsxDEV("section", {
+              "aria-label": "Programs",
+              className: "flex flex-col",
+              children: [
+                catalog.rows.map((row) => /* @__PURE__ */ jsx_dev_runtime26.jsxDEV(Row, {
+                  label: /* @__PURE__ */ jsx_dev_runtime26.jsxDEV(WorkspaceLabel, {
+                    project: row.project
+                  }, undefined, false, undefined, this),
+                  children: row.programs.map((target) => /* @__PURE__ */ jsx_dev_runtime26.jsxDEV(ProgramButton, {
+                    target,
+                    label: target.skill,
+                    actions
+                  }, target.skill, false, undefined, this))
+                }, row.project.slug, false, undefined, this)),
+                catalog.shared.length > 0 && /* @__PURE__ */ jsx_dev_runtime26.jsxDEV(Row, {
+                  label: "any workspace",
+                  children: [
+                    catalog.shared.map(({ skill }) => /* @__PURE__ */ jsx_dev_runtime26.jsxDEV("button", {
+                      type: "button",
+                      "data-slot": "launcher-shared",
+                      "data-skill": skill,
+                      "aria-expanded": openShared === skill,
+                      onClick: () => setOpenShared(openShared === skill ? null : skill),
+                      className: cn(CHIP, RING, openShared === skill && "bg-foreground/[0.1] text-foreground"),
+                      children: skill
+                    }, skill, false, undefined, this)),
+                    catalog.shared.filter(({ skill }) => skill === openShared).map(({ skill, places }) => /* @__PURE__ */ jsx_dev_runtime26.jsxDEV("div", {
+                      role: "group",
+                      "aria-label": `Open ${skill} in`,
+                      className: "flex basis-full flex-wrap items-baseline gap-1 pt-1 pb-1.5",
+                      children: [
+                        /* @__PURE__ */ jsx_dev_runtime26.jsxDEV("span", {
+                          className: "px-2 text-meta text-muted-foreground",
+                          children: "in"
+                        }, undefined, false, undefined, this),
+                        places.map((target) => /* @__PURE__ */ jsx_dev_runtime26.jsxDEV(ProgramButton, {
+                          target,
+                          label: placeLabel(target.project),
+                          actions,
+                          className: "border border-border-subtle bg-background"
+                        }, target.project.slug, false, undefined, this))
+                      ]
+                    }, skill, true, undefined, this))
+                  ]
+                }, undefined, true, undefined, this),
+                /* @__PURE__ */ jsx_dev_runtime26.jsxDEV(Row, {
+                  label: catalog.rest.length > 0 ? "other workspaces" : "workspaces",
+                  children: [
+                    catalog.rest.map((project) => /* @__PURE__ */ jsx_dev_runtime26.jsxDEV(WorkspaceLabel, {
+                      project,
+                      className: "px-2 py-1"
+                    }, project.slug, false, undefined, this)),
+                    /* @__PURE__ */ jsx_dev_runtime26.jsxDEV("button", {
+                      type: "button",
+                      "data-slot": "launcher-add-workspace",
+                      onClick: () => navigate("/workspaces/new"),
+                      className: cn("inline-flex cursor-pointer items-center gap-1 rounded-[5px] px-2 py-1 text-meta text-muted-foreground transition-colors hover:text-foreground", RING),
+                      children: [
+                        /* @__PURE__ */ jsx_dev_runtime26.jsxDEV(Plus, {
+                          className: "size-3",
+                          "aria-hidden": true
+                        }, undefined, false, undefined, this),
+                        "Add"
                       ]
                     }, undefined, true, undefined, this)
                   ]
-                }, proj.slug, true, undefined, this);
-              }),
-              /* @__PURE__ */ jsx_dev_runtime26.jsxDEV("button", {
-                type: "button",
-                "data-slot": "desktop-add-workspace",
-                onClick: () => navigate("/workspaces/new"),
-                className: "flex min-h-[82px] cursor-pointer flex-col items-center justify-center gap-1.5 rounded-[5px] border border-dashed border-border-subtle bg-transparent p-2.5 text-muted-foreground transition-colors outline-none hover:border-border hover:bg-background/45 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring",
-                children: [
-                  /* @__PURE__ */ jsx_dev_runtime26.jsxDEV(Plus, {
-                    className: "size-4",
-                    "aria-hidden": true
-                  }, undefined, false, undefined, this),
-                  /* @__PURE__ */ jsx_dev_runtime26.jsxDEV("span", {
-                    className: "text-badge",
-                    children: "Workspace"
-                  }, undefined, false, undefined, this)
-                ]
-              }, undefined, true, undefined, this)
-            ]
-          }, undefined, true, undefined, this)
-        ]
-      }, undefined, true, undefined, this)
-    }, undefined, false, undefined, this)
+                }, undefined, true, undefined, this)
+              ]
+            }, undefined, true, undefined, this)
+          ]
+        }, undefined, true, undefined, this)
+      ]
+    }, undefined, true, undefined, this)
   }, undefined, false, undefined, this);
 }
 
 // frontend/held-calls.tsx
-var import_react30 = __toESM(require_react(), 1);
+var import_react31 = __toESM(require_react(), 1);
 var jsx_dev_runtime27 = __toESM(require_jsx_dev_runtime(), 1);
 function HeldCallCard({ call }) {
   const { api, notify } = useStudio();
-  const [answering, setAnswering] = import_react30.useState(false);
+  const [answering, setAnswering] = import_react31.useState(false);
   const answer = async (approve) => {
     setAnswering(true);
     const body = { approve };
@@ -53232,10 +53679,10 @@ function HeldCalls({ calls }) {
 }
 
 // frontend/settings.tsx
-var import_react32 = __toESM(require_react(), 1);
+var import_react33 = __toESM(require_react(), 1);
 
 // frontend/host-widget.tsx
-var import_react31 = __toESM(require_react(), 1);
+var import_react32 = __toESM(require_react(), 1);
 var jsx_dev_runtime28 = __toESM(require_jsx_dev_runtime(), 1);
 function formatBytes(bytes) {
   if (bytes < 1024 * 1024) {
@@ -53272,12 +53719,12 @@ function HostStatusWidget({
     removeHostService,
     restartHost
   } = useStudio();
-  const [open, setOpen] = import_react31.useState(false);
-  const [copiedCmd, setCopiedCmd] = import_react31.useState(false);
-  const [busyAction, setBusyAction] = import_react31.useState(null);
-  const [confirmRemove, setConfirmRemove] = import_react31.useState(false);
-  const [actionError, setActionError] = import_react31.useState(null);
-  import_react31.useEffect(() => {
+  const [open, setOpen] = import_react32.useState(false);
+  const [copiedCmd, setCopiedCmd] = import_react32.useState(false);
+  const [busyAction, setBusyAction] = import_react32.useState(null);
+  const [confirmRemove, setConfirmRemove] = import_react32.useState(false);
+  const [actionError, setActionError] = import_react32.useState(null);
+  import_react32.useEffect(() => {
     if (!open) {
       return;
     }
@@ -53287,7 +53734,7 @@ function HostStatusWidget({
     }, 5000);
     return () => window.clearInterval(timer);
   }, [open, refreshStatus]);
-  import_react31.useEffect(() => {
+  import_react32.useEffect(() => {
     if (!copiedCmd) {
       return;
     }
@@ -53972,7 +54419,7 @@ function InheritancePopover({
   onMoveToLayer,
   trigger
 }) {
-  const [open, setOpen] = import_react32.useState(false);
+  const [open, setOpen] = import_react33.useState(false);
   const canMoveToProject = isProject && state.isSetInActive && activeLayer === "local";
   const canMoveToUser = state.isSetInActive && (activeLayer === "local" || activeLayer === "project");
   const hasActions = Boolean(state.shadowedBy || state.isSetInActive);
@@ -54218,11 +54665,11 @@ function DynamicPad({
   onPreview,
   onCommit
 }) {
-  const padRef = import_react32.useRef(null);
-  const dragging = import_react32.useRef(false);
-  const [draft, setDraft] = import_react32.useState(null);
+  const padRef = import_react33.useRef(null);
+  const dragging = import_react33.useRef(false);
+  const [draft, setDraft] = import_react33.useState(null);
   const displayed = draft ?? value;
-  const latest = import_react32.useRef(displayed);
+  const latest = import_react33.useRef(displayed);
   latest.current = displayed;
   const pickAt = (clientX, clientY) => {
     const rect = padRef.current.getBoundingClientRect();
@@ -54376,12 +54823,12 @@ function ScaleStepper({
   onPreview,
   onCommit
 }) {
-  const [draft, setDraft] = import_react32.useState(null);
-  const [scrubbing, setScrubbing] = import_react32.useState(false);
-  const dragRef = import_react32.useRef(null);
+  const [draft, setDraft] = import_react33.useState(null);
+  const [scrubbing, setScrubbing] = import_react33.useState(false);
+  const dragRef = import_react33.useRef(null);
   const displayed = draft ?? value;
   const pct = Math.round(displayed * 100);
-  import_react32.useEffect(() => {
+  import_react33.useEffect(() => {
     if (!scrubbing) {
       return;
     }
@@ -54562,18 +55009,18 @@ var LAYER_META = {
 };
 function SettingsPage() {
   const { settings, layeredSettings, activeProject, resolvedDark, previewSettings, updateSettings, notify } = useStudio();
-  const [editLayer, setEditLayer] = import_react32.useState("local");
-  const [onlyModified, setOnlyModified] = import_react32.useState(false);
+  const [editLayer, setEditLayer] = import_react33.useState("local");
+  const [onlyModified, setOnlyModified] = import_react33.useState(false);
   const projectSlug = activeProject?.slug;
   const isProject = Boolean(projectSlug);
   const activeLayer = isProject ? editLayer : "user";
-  const layerSettings = import_react32.useMemo(() => resolveSettingsAtLayer(layeredSettings, activeLayer, settings), [layeredSettings, activeLayer, settings]);
-  const counts = import_react32.useMemo(() => ({
+  const layerSettings = import_react33.useMemo(() => resolveSettingsAtLayer(layeredSettings, activeLayer, settings), [layeredSettings, activeLayer, settings]);
+  const counts = import_react33.useMemo(() => ({
     user: countLayerGroups(layeredSettings, "user"),
     project: isProject ? countLayerGroups(layeredSettings, "project") : 0,
     local: isProject ? countLayerGroups(layeredSettings, "local") : 0
   }), [layeredSettings, isProject]);
-  const states = import_react32.useMemo(() => ({
+  const states = import_react33.useMemo(() => ({
     mode: inspectSettingGroup(layeredSettings, "mode", activeLayer, isProject),
     theme: inspectSettingGroup(layeredSettings, "theme", activeLayer, isProject),
     scale: inspectSettingGroup(layeredSettings, "scale", activeLayer, isProject),
@@ -54581,7 +55028,7 @@ function SettingsPage() {
     motion: inspectSettingGroup(layeredSettings, "motion", activeLayer, isProject)
   }), [layeredSettings, activeLayer, isProject]);
   const activeLayerCount = counts[activeLayer];
-  const totalModifiedGroups = import_react32.useMemo(() => {
+  const totalModifiedGroups = import_react33.useMemo(() => {
     const visible = [states.mode, states.theme, states.scale, states.side, states.motion];
     return visible.filter((s) => s.hasAnyOverride).length;
   }, [states, isProject, activeLayer]);
@@ -54922,7 +55369,7 @@ function SettingsPage() {
 }
 
 // frontend/skills/microscope.tsx
-var import_react36 = __toESM(require_react(), 1);
+var import_react37 = __toESM(require_react(), 1);
 
 // frontend/skills/framing.tsx
 var jsx_dev_runtime30 = __toESM(require_jsx_dev_runtime(), 1);
@@ -55153,7 +55600,7 @@ function FramingLevel({ skill, scope }) {
 }
 
 // frontend/skills/ladder.tsx
-var import_react33 = __toESM(require_react(), 1);
+var import_react34 = __toESM(require_react(), 1);
 var jsx_dev_runtime31 = __toESM(require_jsx_dev_runtime(), 1);
 var HEIGHTS = ["h-1.5", "h-2", "h-2.5", "h-3", "h-3.5"];
 function rawLevelAt(clientX, rect) {
@@ -55166,22 +55613,22 @@ function rawLevelAt(clientX, rect) {
 }
 function Ladder({ targets, level }) {
   const { route, navigate } = useStudio();
-  const trackRef = import_react33.useRef(null);
-  const dragPointerRef = import_react33.useRef(null);
-  const [dragging, setDragging] = import_react33.useState(false);
-  const [scrubLevel, setScrubLevel] = import_react33.useState(null);
-  const [hoverLevel, setHoverLevel] = import_react33.useState(null);
+  const trackRef = import_react34.useRef(null);
+  const dragPointerRef = import_react34.useRef(null);
+  const [dragging, setDragging] = import_react34.useState(false);
+  const [scrubLevel, setScrubLevel] = import_react34.useState(null);
+  const [hoverLevel, setHoverLevel] = import_react34.useState(null);
   const activeLevel = scrubLevel ?? hoverLevel ?? level;
   const previewingNew = activeLevel !== level && Boolean(targets[activeLevel - 1]);
   const shownStep = targets[activeLevel - 1];
   const shownName = LEVEL_NAMES[activeLevel - 1];
   const showReadout = dragging || hoverLevel !== null;
-  import_react33.useEffect(() => {
+  import_react34.useEffect(() => {
     dragPointerRef.current = null;
     setDragging(false);
     setScrubLevel(null);
   }, [route]);
-  import_react33.useEffect(() => {
+  import_react34.useEffect(() => {
     if (!dragging) {
       return;
     }
@@ -55663,7 +56110,7 @@ function RethinkLevel({ skill }) {
 }
 
 // frontend/skills/skill.tsx
-var import_react34 = __toESM(require_react(), 1);
+var import_react35 = __toESM(require_react(), 1);
 var jsx_dev_runtime34 = __toESM(require_jsx_dev_runtime(), 1);
 function countIn(skill, id) {
   const scope = scopeOf(skill, id);
@@ -55672,7 +56119,7 @@ function countIn(skill, id) {
 function Standing({ skill, framing, colliding }) {
   const { navigate } = useStudio();
   const to = paths.framing(skill.slug, framing.id);
-  const last = import_react34.useContext(CameFromContext).has(to);
+  const last = import_react35.useContext(CameFromContext).has(to);
   const count = countIn(skill, framing.id);
   return /* @__PURE__ */ jsx_dev_runtime34.jsxDEV(Rows, {
     children: /* @__PURE__ */ jsx_dev_runtime34.jsxDEV("button", {
@@ -55859,7 +56306,7 @@ function SkillLevel({ skill }) {
 }
 
 // frontend/skills/source.tsx
-var import_react35 = __toESM(require_react(), 1);
+var import_react36 = __toESM(require_react(), 1);
 var jsx_dev_runtime35 = __toESM(require_jsx_dev_runtime(), 1);
 var SALIENT = new Set(["framing", "gate", "attend", "mute", "leap", "taste", "boundary"]);
 var CONTINUES = /^(?:\s{2,}|\t)/;
@@ -55917,14 +56364,14 @@ function SourceLevel({
   dim
 }) {
   const { navigate } = useStudio();
-  const target = import_react35.useRef(null);
-  const lines = import_react35.useMemo(() => splitLines(doc.text), [doc.text]);
-  const anchors = import_react35.useMemo(() => anchorsOf(skill, doc.file), [skill, doc.file]);
-  const block = import_react35.useMemo(() => blockFrom(lines, doc.kinds, line), [lines, doc.kinds, line]);
-  const unmapped = import_react35.useMemo(() => new Set(skill.budget.unmappedHeadings.filter((heading) => heading.file === doc.file).map((heading) => heading.line)), [skill.budget.unmappedHeadings, doc.file]);
-  const deadHeadings = import_react35.useMemo(() => new Set(skill.diagnostics.filter((d) => d.code === "dead-heading" && d.file === doc.file && d.line !== undefined).map((d) => d.line)), [skill.diagnostics, doc.file]);
+  const target = import_react36.useRef(null);
+  const lines = import_react36.useMemo(() => splitLines(doc.text), [doc.text]);
+  const anchors = import_react36.useMemo(() => anchorsOf(skill, doc.file), [skill, doc.file]);
+  const block = import_react36.useMemo(() => blockFrom(lines, doc.kinds, line), [lines, doc.kinds, line]);
+  const unmapped = import_react36.useMemo(() => new Set(skill.budget.unmappedHeadings.filter((heading) => heading.file === doc.file).map((heading) => heading.line)), [skill.budget.unmappedHeadings, doc.file]);
+  const deadHeadings = import_react36.useMemo(() => new Set(skill.diagnostics.filter((d) => d.code === "dead-heading" && d.file === doc.file && d.line !== undefined).map((d) => d.line)), [skill.diagnostics, doc.file]);
   const recede = dim && (doc.kinds ?? []).some((kind) => SALIENT.has(kind));
-  import_react35.useEffect(() => {
+  import_react36.useEffect(() => {
     target.current?.scrollIntoView({ block: "center" });
   }, [doc.file, line]);
   return /* @__PURE__ */ jsx_dev_runtime35.jsxDEV(Content.Stage, {
@@ -55989,7 +56436,7 @@ function isTyping(el) {
   return el instanceof HTMLElement && (el.isContentEditable || el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.tagName === "SELECT");
 }
 function usePrevious(route) {
-  const [seen, setSeen] = import_react36.useState({ route });
+  const [seen, setSeen] = import_react37.useState({ route });
   if (seen.route !== route) {
     setSeen({ route, previous: seen.route });
   }
@@ -56005,23 +56452,23 @@ function stripWorkspacePrefix(pathname) {
 function SkillsMicroscope() {
   const { promptware, refreshCore, route, navigate, api, activeProject } = useStudio();
   const workspace = promptware;
-  const [detailCache, setDetailCache] = import_react36.useState({});
-  const [loading, setLoading] = import_react36.useState(workspace === null);
+  const [detailCache, setDetailCache] = import_react37.useState({});
+  const [loading, setLoading] = import_react37.useState(workspace === null);
   const [dim, setDim] = usePref("babavoss.skills.dimMechanics", true);
-  const [stageEl, setStageEl] = import_react36.useState(null);
+  const [stageEl, setStageEl] = import_react37.useState(null);
   const projectSlug = activeProject?.slug;
   const isProjectScoped = Boolean(projectSlug);
-  const subRoute = import_react36.useMemo(() => stripWorkspacePrefix(route), [route]);
+  const subRoute = import_react37.useMemo(() => stripWorkspacePrefix(route), [route]);
   const previous = usePrevious(subRoute);
-  const zoom = import_react36.useMemo(() => parseZoom(subRoute) ?? { kind: "workspace", level: 1 }, [subRoute]);
+  const zoom = import_react37.useMemo(() => parseZoom(subRoute) ?? { kind: "workspace", level: 1 }, [subRoute]);
   const slug = zoom.kind === "workspace" ? undefined : zoom.slug;
   const scope = isProjectScoped ? "project" : "home";
   const projectQuery = projectSlug ? `?project=${encodeURIComponent(projectSlug)}&scope=project` : `?scope=${scope}`;
   const cacheKey = slug ? `${scope}:${projectSlug ?? "home"}:${slug}` : undefined;
   const skill = cacheKey ? detailCache[cacheKey] : undefined;
-  const detailRef = import_react36.useRef(detailCache);
+  const detailRef = import_react37.useRef(detailCache);
   detailRef.current = detailCache;
-  import_react36.useEffect(() => {
+  import_react37.useEffect(() => {
     setLoading(workspace === null);
   }, [workspace]);
   const refreshSkill = async (targetSlug) => {
@@ -56033,13 +56480,13 @@ function SkillsMicroscope() {
       }
     } catch {}
   };
-  import_react36.useEffect(() => {
+  import_react37.useEffect(() => {
     if (slug && cacheKey && !detailRef.current[cacheKey]) {
       refreshSkill(slug);
     }
   }, [slug, cacheKey, projectQuery]);
-  const trail = import_react36.useMemo(() => trailOf(zoom, skill), [zoom, skill]);
-  const steps = import_react36.useMemo(() => {
+  const trail = import_react37.useMemo(() => trailOf(zoom, skill), [zoom, skill]);
+  const steps = import_react37.useMemo(() => {
     return trail.map((z) => {
       if (z.kind === "workspace") {
         return ROOT_STEP;
@@ -56061,7 +56508,7 @@ function SkillsMicroscope() {
       return { level: 5, route: pathOf(z), label: z.line ? `${z.doc}:${z.line}` : z.doc };
     });
   }, [trail, skill]);
-  const targets = import_react36.useMemo(() => {
+  const targets = import_react37.useMemo(() => {
     const slots = [undefined, undefined, undefined, undefined, undefined];
     for (const s of steps) {
       slots[s.level - 1] = s;
@@ -56084,7 +56531,7 @@ function SkillsMicroscope() {
     }
     return slots;
   }, [steps, skill]);
-  const cameFrom = import_react36.useMemo(() => {
+  const cameFrom = import_react37.useMemo(() => {
     if (!previous) {
       return NOWHERE;
     }
@@ -56094,7 +56541,7 @@ function SkillsMicroscope() {
     }
     return new Set([previous, ...trailOf(prevZoom, skill).map(pathOf)]);
   }, [previous, zoom.level, skill]);
-  const primitiveCtx = import_react36.useMemo(() => {
+  const primitiveCtx = import_react37.useMemo(() => {
     if (zoom.kind !== "primitive" || !skill) {
       return null;
     }
@@ -56114,7 +56561,7 @@ function SkillsMicroscope() {
       next: nextP ? paths.primitive(skill.slug, nextP.section, nextP.item.id) : undefined
     };
   }, [zoom, skill]);
-  import_react36.useEffect(() => {
+  import_react37.useEffect(() => {
     const onKeyDown = (event) => {
       if (event.metaKey || event.ctrlKey || event.altKey || isTyping(document.activeElement)) {
         return;
@@ -56326,7 +56773,7 @@ function StudioHeader({
   onShowInBabavoss,
   onClearSelection
 }) {
-  const { heldCalls, activeProject, unreadTasks } = useStudio();
+  const { heldCalls, unreadTasks } = useStudio();
   return /* @__PURE__ */ jsx_dev_runtime37.jsxDEV("footer", {
     role: "tablist",
     "aria-label": "Studio tasks",
@@ -56336,8 +56783,8 @@ function StudioHeader({
       /* @__PURE__ */ jsx_dev_runtime37.jsxDEV("button", {
         type: "button",
         "aria-pressed": shellActive,
-        "aria-label": "Desktop",
-        title: shellActive ? "Desktop" : activeProject ? `Desktop · ${activeProject.name}` : "Desktop",
+        "aria-label": "Launcher",
+        title: "Launcher (⌘K)",
         "data-slot": "shell-tab",
         "data-state": shellActive ? "active" : "idle",
         onClick: onSelectShell,
@@ -56462,7 +56909,7 @@ function StudioHeader({
 }
 
 // frontend/studio-modal.tsx
-var import_react37 = __toESM(require_react(), 1);
+var import_react38 = __toESM(require_react(), 1);
 var jsx_dev_runtime38 = __toESM(require_jsx_dev_runtime(), 1);
 var CRUMB_BTN = "inline-flex h-6 max-w-44 cursor-pointer items-center gap-1.5 rounded-[4px] px-1.5 text-meta transition-colors outline-none hover:bg-foreground/[0.06] focus-visible:ring-2 focus-visible:ring-ring";
 function Sep() {
@@ -56479,7 +56926,7 @@ function StudioModal({
   children
 }) {
   const { projects, activeProject, skillEntries, selectProject, navigate } = useStudio();
-  import_react37.useEffect(() => {
+  import_react38.useEffect(() => {
     if (suspended) {
       return;
     }
@@ -57146,68 +57593,68 @@ function routeKind(rawUrl) {
   return { kind: "home" };
 }
 function Studio({ bootstrap }) {
-  const [route, setRoute] = import_react38.useState(() => location.pathname || "/");
-  const [selectedProjectSlug, setSelectedProjectSlug] = import_react38.useState(() => loadSelectedProject(location.pathname || "/", bootstrap.initial?.projectSlug));
-  const [projects, setProjects] = import_react38.useState(() => bootstrap.initial?.projects ?? []);
-  const [skills, setSkills] = import_react38.useState(() => bootstrap.initial?.skills ?? []);
-  const [promptware, setPromptware] = import_react38.useState(() => bootstrap.initial?.promptware ?? null);
-  const [tasks, setTasks] = import_react38.useState(() => bootstrap.initial?.tasks ?? []);
-  const [tasksLoaded, setTasksLoaded] = import_react38.useState(() => Boolean(bootstrap.initial?.tasks));
-  const [status, setStatus] = import_react38.useState(() => bootstrap.initial?.status ?? null);
-  const [heldCalls, setHeldCalls] = import_react38.useState(() => bootstrap.initial?.heldCalls ?? []);
-  const [settings, setSettings] = import_react38.useState(() => bootstrap.initial?.layeredSettings?.effective ?? bootstrap.settings);
-  const [layeredSettings, setLayeredSettings] = import_react38.useState(() => bootstrap.initial?.layeredSettings ?? null);
-  const [prefersDark, setPrefersDark] = import_react38.useState(() => typeof matchMedia === "function" ? matchMedia("(prefers-color-scheme: dark)").matches : true);
-  const [warmTaskIds, setWarmTaskIds] = import_react38.useState(() => {
+  const [route, setRoute] = import_react39.useState(() => location.pathname || "/");
+  const [selectedProjectSlug, setSelectedProjectSlug] = import_react39.useState(() => loadSelectedProject(location.pathname || "/", bootstrap.initial?.projectSlug));
+  const [projects, setProjects] = import_react39.useState(() => bootstrap.initial?.projects ?? []);
+  const [skills, setSkills] = import_react39.useState(() => bootstrap.initial?.skills ?? []);
+  const [promptware, setPromptware] = import_react39.useState(() => bootstrap.initial?.promptware ?? null);
+  const [tasks, setTasks] = import_react39.useState(() => bootstrap.initial?.tasks ?? []);
+  const [tasksLoaded, setTasksLoaded] = import_react39.useState(() => Boolean(bootstrap.initial?.tasks));
+  const [status, setStatus] = import_react39.useState(() => bootstrap.initial?.status ?? null);
+  const [heldCalls, setHeldCalls] = import_react39.useState(() => bootstrap.initial?.heldCalls ?? []);
+  const [settings, setSettings] = import_react39.useState(() => bootstrap.initial?.layeredSettings?.effective ?? bootstrap.settings);
+  const [layeredSettings, setLayeredSettings] = import_react39.useState(() => bootstrap.initial?.layeredSettings ?? null);
+  const [prefersDark, setPrefersDark] = import_react39.useState(() => typeof matchMedia === "function" ? matchMedia("(prefers-color-scheme: dark)").matches : true);
+  const [warmTaskIds, setWarmTaskIds] = import_react39.useState(() => {
     const saved = loadWarmTaskIds();
     const initial = routeKind(location.pathname || "/");
     return initial.kind === "task" && !saved.includes(initial.taskId) ? [...saved, initial.taskId] : saved;
   });
-  const [collapsedGroups, setCollapsedGroups] = import_react38.useState(() => loadCollapsedGroups());
-  const [backgroundTaskId, setBackgroundTaskId] = import_react38.useState(null);
-  const lastActiveTaskIdRef = import_react38.useRef(null);
-  const lastFocusedTaskIdRef = import_react38.useRef(null);
-  const [readyTaskIds, setReadyTaskIds] = import_react38.useState(() => new Set);
-  const [pendingTabIds, setPendingTabIds] = import_react38.useState(() => new Set);
-  const [closingTabIds, setClosingTabIds] = import_react38.useState(() => new Set);
-  const [openingSkills, setOpeningSkills] = import_react38.useState(() => new Set);
-  const [snapshotsByTaskId, setSnapshotsByTaskId] = import_react38.useState({});
-  const [saveDialogTaskId, setSaveDialogTaskId] = import_react38.useState(null);
-  const [saveLabel, setSaveLabel] = import_react38.useState("");
-  const [loadingTasks, setLoadingTasks] = import_react38.useState(() => new Set);
-  const [openingTasks, setOpeningTasks] = import_react38.useState(() => new Set);
-  const [unreadTasks, setUnreadTasks] = import_react38.useState(() => new Set);
-  const [lostConnection, setLostConnection] = import_react38.useState(false);
-  const [toasts, setToasts] = import_react38.useState([]);
-  const rewarmedTasksRef = import_react38.useRef(new Set);
-  const snapshotsCacheRef = import_react38.useRef({});
+  const [collapsedGroups, setCollapsedGroups] = import_react39.useState(() => loadCollapsedGroups());
+  const [backgroundTaskId, setBackgroundTaskId] = import_react39.useState(null);
+  const lastActiveTaskIdRef = import_react39.useRef(null);
+  const lastFocusedTaskIdRef = import_react39.useRef(null);
+  const [readyTaskIds, setReadyTaskIds] = import_react39.useState(() => new Set);
+  const [pendingTabIds, setPendingTabIds] = import_react39.useState(() => new Set);
+  const [closingTabIds, setClosingTabIds] = import_react39.useState(() => new Set);
+  const [openingSkills, setOpeningSkills] = import_react39.useState(() => new Set);
+  const [snapshotsByTaskId, setSnapshotsByTaskId] = import_react39.useState({});
+  const [saveDialogTaskId, setSaveDialogTaskId] = import_react39.useState(null);
+  const [saveLabel, setSaveLabel] = import_react39.useState("");
+  const [loadingTasks, setLoadingTasks] = import_react39.useState(() => new Set);
+  const [openingTasks, setOpeningTasks] = import_react39.useState(() => new Set);
+  const [unreadTasks, setUnreadTasks] = import_react39.useState(() => new Set);
+  const [lostConnection, setLostConnection] = import_react39.useState(false);
+  const [toasts, setToasts] = import_react39.useState([]);
+  const rewarmedTasksRef = import_react39.useRef(new Set);
+  const snapshotsCacheRef = import_react39.useRef({});
   snapshotsCacheRef.current = snapshotsByTaskId;
-  const warmTaskIdsRef = import_react38.useRef(warmTaskIds);
+  const warmTaskIdsRef = import_react39.useRef(warmTaskIds);
   warmTaskIdsRef.current = warmTaskIds;
-  const readyTaskIdsRef = import_react38.useRef(readyTaskIds);
+  const readyTaskIdsRef = import_react39.useRef(readyTaskIds);
   readyTaskIdsRef.current = readyTaskIds;
-  const closingTabIdsRef = import_react38.useRef(closingTabIds);
+  const closingTabIdsRef = import_react39.useRef(closingTabIds);
   closingTabIdsRef.current = closingTabIds;
-  const readyWaitersRef = import_react38.useRef(new Map);
-  const loadFallbackTimersRef = import_react38.useRef(new Map);
-  const taskGensRef = import_react38.useRef(new Map);
-  const taskGensSeededRef = import_react38.useRef(false);
+  const readyWaitersRef = import_react39.useRef(new Map);
+  const loadFallbackTimersRef = import_react39.useRef(new Map);
+  const taskGensRef = import_react39.useRef(new Map);
+  const taskGensSeededRef = import_react39.useRef(false);
   if (!taskGensSeededRef.current) {
     taskGensSeededRef.current = true;
     for (const p of bootstrap.initial?.tasks ?? []) {
       taskGensRef.current.set(p.taskId, p.gen);
     }
   }
-  const skippedInitialRefreshRef = import_react38.useRef(false);
-  const routeRef = import_react38.useRef(route);
+  const skippedInitialRefreshRef = import_react39.useRef(false);
+  const routeRef = import_react39.useRef(route);
   routeRef.current = route;
-  const previewTimerRef = import_react38.useRef(undefined);
-  const localSettingsGuardUntilRef = import_react38.useRef(0);
-  const settingsEditSeqRef = import_react38.useRef(0);
-  const toastSeqRef = import_react38.useRef(0);
-  const recoveryInFlightRef = import_react38.useRef(false);
-  const resolvedDark = import_react38.useMemo(() => applyRootSettings(settings, prefersDark), [settings, prefersDark]);
-  import_react38.useEffect(() => {
+  const previewTimerRef = import_react39.useRef(undefined);
+  const localSettingsGuardUntilRef = import_react39.useRef(0);
+  const settingsEditSeqRef = import_react39.useRef(0);
+  const toastSeqRef = import_react39.useRef(0);
+  const recoveryInFlightRef = import_react39.useRef(false);
+  const resolvedDark = import_react39.useMemo(() => applyRootSettings(settings, prefersDark), [settings, prefersDark]);
+  import_react39.useEffect(() => {
     if (typeof matchMedia !== "function") {
       return;
     }
@@ -57216,7 +57663,7 @@ function Studio({ bootstrap }) {
     mq.addEventListener("change", onChange);
     return () => mq.removeEventListener("change", onChange);
   }, []);
-  const notify = import_react38.useCallback((text) => {
+  const notify = import_react39.useCallback((text) => {
     toastSeqRef.current += 1;
     const id = toastSeqRef.current;
     setToasts((cur) => [...cur, { id, text }]);
@@ -57224,7 +57671,7 @@ function Studio({ bootstrap }) {
       setToasts((cur) => cur.filter((t) => t.id !== id));
     }, 2600);
   }, []);
-  const recoverFromHostRestart = import_react38.useCallback(async (opts = {}) => {
+  const recoverFromHostRestart = import_react39.useCallback(async (opts = {}) => {
     if (recoveryInFlightRef.current) {
       return;
     }
@@ -57256,7 +57703,7 @@ function Studio({ bootstrap }) {
       recoveryInFlightRef.current = false;
     }
   }, [bootstrap.bootId]);
-  const api = import_react38.useCallback(async (path, init = {}) => {
+  const api = import_react39.useCallback(async (path, init = {}) => {
     const headers = new Headers(init.headers);
     headers.set("authorization", `Bearer ${bootstrap.token}`);
     if (init.body && !headers.has("content-type")) {
@@ -57274,7 +57721,7 @@ function Studio({ bootstrap }) {
     }
     return data;
   }, [bootstrap.token, recoverFromHostRestart]);
-  const navigate = import_react38.useCallback((rawTo) => {
+  const navigate = import_react39.useCallback((rawTo) => {
     const to = rawTo || "/";
     if (`${location.pathname}${location.search}` !== to) {
       history.pushState(null, "", to);
@@ -57293,7 +57740,7 @@ function Studio({ bootstrap }) {
       setWarmTaskIds((cur) => cur.includes(parsed.taskId) ? cur : [...cur, parsed.taskId]);
     }
   }, []);
-  import_react38.useEffect(() => {
+  import_react39.useEffect(() => {
     const onPop = () => {
       const next = `${location.pathname || "/"}${location.search || ""}`;
       setRoute(next);
@@ -57305,7 +57752,7 @@ function Studio({ bootstrap }) {
     window.addEventListener("popstate", onPop);
     return () => window.removeEventListener("popstate", onPop);
   }, []);
-  const refreshStatus = import_react38.useCallback(async () => {
+  const refreshStatus = import_react39.useCallback(async () => {
     try {
       const next = await api("/__api/status");
       if (!next || typeof next !== "object" || "error" in next || !next.service || !next.health) {
@@ -57317,10 +57764,10 @@ function Studio({ bootstrap }) {
       return null;
     }
   }, [api]);
-  const waitForHostAndReload = import_react38.useCallback(async () => {
+  const waitForHostAndReload = import_react39.useCallback(async () => {
     await recoverFromHostRestart({ forceReload: true, requireNewBoot: true });
   }, [recoverFromHostRestart]);
-  const installHostService = import_react38.useCallback(async () => {
+  const installHostService = import_react39.useCallback(async () => {
     const res = await api("/__api/service/install", {
       method: "POST",
       headers: { "x-baba-consent": "user-confirmed" }
@@ -57337,7 +57784,7 @@ function Studio({ bootstrap }) {
     }
     return res;
   }, [api, notify, refreshStatus, waitForHostAndReload]);
-  const removeHostService = import_react38.useCallback(async () => {
+  const removeHostService = import_react39.useCallback(async () => {
     const res = await api("/__api/service/remove", {
       method: "POST",
       headers: { "x-baba-consent": "user-confirmed" }
@@ -57351,7 +57798,7 @@ function Studio({ bootstrap }) {
     }
     return res;
   }, [api, notify, refreshStatus]);
-  const restartHost = import_react38.useCallback(async () => {
+  const restartHost = import_react39.useCallback(async () => {
     const res = await api("/__api/restart", {
       method: "POST"
     });
@@ -57361,7 +57808,7 @@ function Studio({ bootstrap }) {
     notify(res.message || "Restarting host…");
     waitForHostAndReload();
   }, [api, notify, waitForHostAndReload]);
-  const selectProject = import_react38.useCallback((slug) => {
+  const selectProject = import_react39.useCallback((slug) => {
     setSelectedProjectSlug(slug);
     writeProjectCookie(slug);
     try {
@@ -57378,8 +57825,8 @@ function Studio({ bootstrap }) {
       navigate("/");
     }
   }, [navigate]);
-  const parsedRoute = import_react38.useMemo(() => routeKind(route), [route]);
-  const activeProject = import_react38.useMemo(() => {
+  const parsedRoute = import_react39.useMemo(() => routeKind(route), [route]);
+  const activeProject = import_react39.useMemo(() => {
     if ("projectSlug" in parsedRoute && parsedRoute.projectSlug) {
       const bySlug = projects.find((p) => p.slug === parsedRoute.projectSlug);
       if (bySlug) {
@@ -57397,7 +57844,7 @@ function Studio({ bootstrap }) {
     }
     return projects[0] ?? null;
   }, [parsedRoute, projects, tasks, selectedProjectSlug]);
-  import_react38.useEffect(() => {
+  import_react39.useEffect(() => {
     if ("projectSlug" in parsedRoute && parsedRoute.projectSlug) {
       if (selectedProjectSlug !== parsedRoute.projectSlug) {
         setSelectedProjectSlug(parsedRoute.projectSlug);
@@ -57416,11 +57863,11 @@ function Studio({ bootstrap }) {
       }
     }
   }, [parsedRoute, tasks, projects, selectedProjectSlug]);
-  const activeProjectSlugRef = import_react38.useRef(undefined);
+  const activeProjectSlugRef = import_react39.useRef(undefined);
   activeProjectSlugRef.current = activeProject?.slug ?? ("projectSlug" in parsedRoute ? parsedRoute.projectSlug : undefined) ?? selectedProjectSlug ?? undefined;
-  const layeredSettingsRef = import_react38.useRef(null);
+  const layeredSettingsRef = import_react39.useRef(null);
   layeredSettingsRef.current = layeredSettings;
-  const refreshCore = import_react38.useCallback(async () => {
+  const refreshCore = import_react39.useCallback(async () => {
     try {
       const projSlug = activeProjectSlugRef.current;
       const skillsQuery = projSlug ? `?project=${encodeURIComponent(projSlug)}&scope=project` : "?scope=user";
@@ -57468,7 +57915,7 @@ function Studio({ bootstrap }) {
       }
     } catch {}
   }, [api]);
-  const addProject = import_react38.useCallback(async (path, name) => {
+  const addProject = import_react39.useCallback(async (path, name) => {
     const res = await api("/__api/projects", {
       method: "POST",
       body: JSON.stringify({ path, ...name ? { name } : {} })
@@ -57480,7 +57927,7 @@ function Studio({ bootstrap }) {
     await refreshCore();
     return res;
   }, [api, notify, refreshCore]);
-  const removeProject = import_react38.useCallback(async (slug) => {
+  const removeProject = import_react39.useCallback(async (slug) => {
     await api(`/__api/projects/${encodeURIComponent(slug)}`, { method: "DELETE" });
     notify(`Removed project ${slug}`);
     if (selectedProjectSlug === slug) {
@@ -57492,7 +57939,7 @@ function Studio({ bootstrap }) {
       navigate("/");
     }
   }, [api, navigate, notify, refreshCore, selectedProjectSlug, selectProject]);
-  const previewSettings = import_react38.useCallback((patch, projectSlug) => {
+  const previewSettings = import_react39.useCallback((patch, projectSlug) => {
     settingsEditSeqRef.current += 1;
     localSettingsGuardUntilRef.current = Date.now() + 450;
     setSettings((cur) => ({ ...cur, ...patch }));
@@ -57508,7 +57955,7 @@ function Studio({ bootstrap }) {
       }).catch(() => {});
     }, 40);
   }, [api]);
-  const updateSettings = import_react38.useCallback(async (patch, opts = {}) => {
+  const updateSettings = import_react39.useCallback(async (patch, opts = {}) => {
     if (previewTimerRef.current) {
       clearTimeout(previewTimerRef.current);
     }
@@ -57547,14 +57994,14 @@ function Studio({ bootstrap }) {
       setSettings(saved.effective);
     }
   }, [api]);
-  const clearFallbackTimer = import_react38.useCallback((taskId) => {
+  const clearFallbackTimer = import_react39.useCallback((taskId) => {
     const timer = loadFallbackTimersRef.current.get(taskId);
     if (timer !== undefined) {
       clearTimeout(timer);
       loadFallbackTimersRef.current.delete(taskId);
     }
   }, []);
-  const resolveReadyWaiters = import_react38.useCallback((taskId) => {
+  const resolveReadyWaiters = import_react39.useCallback((taskId) => {
     const waiters = readyWaitersRef.current.get(taskId);
     if (!waiters) {
       return;
@@ -57564,7 +58011,7 @@ function Studio({ bootstrap }) {
       done();
     }
   }, []);
-  const markTaskReady = import_react38.useCallback((taskId) => {
+  const markTaskReady = import_react39.useCallback((taskId) => {
     clearFallbackTimer(taskId);
     setReadyTaskIds((cur) => {
       if (cur.has(taskId)) {
@@ -57584,7 +58031,7 @@ function Studio({ bootstrap }) {
     });
     resolveReadyWaiters(taskId);
   }, [clearFallbackTimer, resolveReadyWaiters]);
-  const waitForTaskReady = import_react38.useCallback((taskId, timeoutMs = 2500) => {
+  const waitForTaskReady = import_react39.useCallback((taskId, timeoutMs = 2500) => {
     if (readyTaskIdsRef.current.has(taskId)) {
       return Promise.resolve();
     }
@@ -57607,7 +58054,7 @@ function Studio({ bootstrap }) {
       readyWaitersRef.current.set(taskId, list);
     });
   }, [markTaskReady]);
-  import_react38.useEffect(() => {
+  import_react39.useEffect(() => {
     const onMessage = (ev) => {
       const originAllowed = ev.origin === location.origin || ev.origin.endsWith(`.localhost:${bootstrap.port}`);
       if (!originAllowed || !ev.data || typeof ev.data !== "object") {
@@ -57628,7 +58075,7 @@ function Studio({ bootstrap }) {
       loadFallbackTimersRef.current.clear();
     };
   }, [bootstrap.port, markTaskReady]);
-  const prewarmAndFocus = import_react38.useCallback(async (taskId) => {
+  const prewarmAndFocus = import_react39.useCallback(async (taskId) => {
     if (warmTaskIdsRef.current.includes(taskId) && readyTaskIdsRef.current.has(taskId)) {
       setUnreadTasks((cur) => {
         if (!cur.has(taskId)) {
@@ -57665,7 +58112,7 @@ function Studio({ bootstrap }) {
     });
     navigate(`/tasks/${encodeURIComponent(taskId)}`);
   }, [navigate, waitForTaskReady]);
-  const openSkillTask = import_react38.useCallback(async (skill, opts = {}) => {
+  const openSkillTask = import_react39.useCallback(async (skill, opts = {}) => {
     const targetProject = opts.projectSlug ?? activeProjectSlugRef.current;
     if (!opts.headless && opts.taskId) {
       const existingLive = tasks.find((p) => p.taskId === opts.taskId && (p.runtime !== "closed" || p.open));
@@ -57790,7 +58237,7 @@ function Studio({ bootstrap }) {
       }
     }
   }, [api, bootstrap.projectDir, navigate, notify, tasks, prewarmAndFocus, projects, refreshCore, waitForTaskReady]);
-  const loadSnapshots = import_react38.useCallback(async (taskId) => {
+  const loadSnapshots = import_react39.useCallback(async (taskId) => {
     const projSlug = activeProjectSlugRef.current;
     const query = projSlug ? `?project=${encodeURIComponent(projSlug)}` : "";
     try {
@@ -57802,7 +58249,7 @@ function Studio({ bootstrap }) {
     } catch {}
     return [];
   }, [api]);
-  const saveSnapshot = import_react38.useCallback(async (taskId, label) => {
+  const saveSnapshot = import_react39.useCallback(async (taskId, label) => {
     const projSlug = activeProjectSlugRef.current;
     const res = await api(`/__api/tasks/${encodeURIComponent(taskId)}/snapshots`, {
       method: "POST",
@@ -57819,7 +58266,7 @@ function Studio({ bootstrap }) {
     await Promise.all([loadSnapshots(taskId), refreshCore()]);
     return res.snapshot;
   }, [api, loadSnapshots, notify, refreshCore]);
-  const restoreSnapshot = import_react38.useCallback(async (taskId, snapshotId) => {
+  const restoreSnapshot = import_react39.useCallback(async (taskId, snapshotId) => {
     const projSlug = activeProjectSlugRef.current;
     const res = await api(`/__api/tasks/${encodeURIComponent(taskId)}/snapshots/${encodeURIComponent(snapshotId)}/restore`, {
       method: "POST",
@@ -57841,13 +58288,13 @@ function Studio({ bootstrap }) {
       setLoadingTasks((cur) => new Set(cur).add(res.taskId));
     }
   }, [api, loadSnapshots, notify, openSkillTask, refreshCore]);
-  const deleteSnapshot = import_react38.useCallback(async (taskId, snapshotId) => {
+  const deleteSnapshot = import_react39.useCallback(async (taskId, snapshotId) => {
     const projSlug = activeProjectSlugRef.current;
     const query = projSlug ? `?project=${encodeURIComponent(projSlug)}` : "";
     await api(`/__api/tasks/${encodeURIComponent(taskId)}/snapshots/${encodeURIComponent(snapshotId)}${query}`, { method: "DELETE" });
     await Promise.all([loadSnapshots(taskId), refreshCore()]);
   }, [api, loadSnapshots, refreshCore]);
-  const resetTask = import_react38.useCallback(async (taskId) => {
+  const resetTask = import_react39.useCallback(async (taskId) => {
     const projSlug = activeProjectSlugRef.current;
     const res = await api(`/__api/tasks/${encodeURIComponent(taskId)}/reset`, {
       method: "POST",
@@ -57864,7 +58311,7 @@ function Studio({ bootstrap }) {
       setLoadingTasks((cur) => new Set(cur).add(res.taskId));
     }
   }, [api, loadSnapshots, notify, refreshCore]);
-  const closeTask = import_react38.useCallback(async (taskId) => {
+  const closeTask = import_react39.useCallback(async (taskId) => {
     if (closingTabIdsRef.current.has(taskId)) {
       return;
     }
@@ -57931,7 +58378,7 @@ function Studio({ bootstrap }) {
       });
     }
   }, [api, clearFallbackTimer, navigate, tasks, refreshCore, resolveReadyWaiters, waitForTaskReady]);
-  const deleteTask = import_react38.useCallback(async (taskId) => {
+  const deleteTask = import_react39.useCallback(async (taskId) => {
     if (closingTabIdsRef.current.has(taskId)) {
       return;
     }
@@ -58004,7 +58451,7 @@ function Studio({ bootstrap }) {
       });
     }
   }, [api, clearFallbackTimer, navigate, notify, tasks, refreshCore, resolveReadyWaiters, waitForTaskReady]);
-  const reloadTask = import_react38.useCallback(async (taskId) => {
+  const reloadTask = import_react39.useCallback(async (taskId) => {
     setLoadingTasks((cur) => new Set(cur).add(taskId));
     const res = await api("/__api/reload", {
       method: "POST",
@@ -58021,7 +58468,7 @@ function Studio({ bootstrap }) {
       notify(`Reloaded ${res.skill ?? taskId}`);
     }
   }, [api, notify]);
-  import_react38.useEffect(() => {
+  import_react39.useEffect(() => {
     const es = new EventSource(`/__api/events?token=${encodeURIComponent(bootstrap.token)}`);
     let lostTimer;
     let wasUp = false;
@@ -58083,18 +58530,18 @@ function Studio({ bootstrap }) {
       es.close();
     };
   }, [api, bootstrap.token, loadSnapshots, notify, recoverFromHostRestart, refreshCore]);
-  import_react38.useEffect(() => {
+  import_react39.useEffect(() => {
     const parsed = routeKind(route);
     if (parsed.kind === "task") {
       setWarmTaskIds((cur) => cur.includes(parsed.taskId) ? cur : [...cur, parsed.taskId]);
     }
   }, [route]);
-  import_react38.useEffect(() => {
+  import_react39.useEffect(() => {
     if (activeProject?.slug) {
       writeProjectCookie(activeProject.slug);
     }
   }, [activeProject?.slug]);
-  import_react38.useEffect(() => {
+  import_react39.useEffect(() => {
     if (!skippedInitialRefreshRef.current) {
       skippedInitialRefreshRef.current = true;
       const hydrated = bootstrap.initial?.projects !== undefined;
@@ -58105,7 +58552,7 @@ function Studio({ bootstrap }) {
     }
     refreshCore();
   }, [activeProject?.slug, bootstrap.initial, refreshCore]);
-  import_react38.useEffect(() => {
+  import_react39.useEffect(() => {
     const scopeName = activeProject?.name ?? "babavoss";
     if (parsedRoute.kind === "task") {
       const p = tasks.find((x) => x.taskId === parsedRoute.taskId);
@@ -58121,10 +58568,10 @@ function Studio({ bootstrap }) {
     } else if (parsedRoute.kind === "root") {
       document.title = `${parsedRoute.place} · ${scopeName}`;
     } else {
-      document.title = activeProject ? `${activeProject.name} · babavoss` : "babavoss";
+      document.title = "babavoss";
     }
   }, [parsedRoute, tasks, activeProject]);
-  const skillEntries = import_react38.useMemo(() => {
+  const skillEntries = import_react39.useMemo(() => {
     const scopedTasks = activeProject ? tasks.filter((p) => p.projectDir === activeProject.path) : tasks.filter((p) => !projects.some((proj) => proj.path === p.projectDir) || skills.some((s) => s.name === p.skill));
     const skillMap = new Map(skills.map((s) => [s.name, s]));
     const pwMap = new Map((promptware?.skills ?? []).map((s) => [s.slug, s]));
@@ -58184,17 +58631,17 @@ function Studio({ bootstrap }) {
     entries.sort((a, b) => tierOf(a) - tierOf(b) || a.skill.localeCompare(b.skill));
     return entries;
   }, [activeProject, projects, tasks, skills, promptware, warmTaskIds, openingTasks]);
-  import_react38.useEffect(() => {
+  import_react39.useEffect(() => {
     try {
       sessionStorage.setItem(WARM_TASKS_KEY, JSON.stringify(warmTaskIds));
     } catch {}
   }, [warmTaskIds]);
-  import_react38.useEffect(() => {
+  import_react39.useEffect(() => {
     try {
       localStorage.setItem(COLLAPSED_GROUPS_KEY, JSON.stringify([...collapsedGroups]));
     } catch {}
   }, [collapsedGroups]);
-  import_react38.useEffect(() => {
+  import_react39.useEffect(() => {
     if (!tasksLoaded) {
       return;
     }
@@ -58215,7 +58662,7 @@ function Studio({ bootstrap }) {
       return next.length === cur.length ? cur : next;
     });
   }, [tasksLoaded, tasks, openingTasks, pendingTabIds, closingTabIds, readyTaskIds]);
-  import_react38.useEffect(() => {
+  import_react39.useEffect(() => {
     if (!tasksLoaded || parsedRoute.kind !== "task" || openingTasks.has(parsedRoute.taskId) || closingTabIds.has(parsedRoute.taskId)) {
       return;
     }
@@ -58233,7 +58680,7 @@ function Studio({ bootstrap }) {
     navigate("/");
   }, [tasksLoaded, parsedRoute, tasks, openingTasks, closingTabIds, activeProject, openSkillTask, navigate]);
   const activeTask = parsedRoute.kind === "task" ? tasks.find((p) => p.taskId === parsedRoute.taskId) ?? null : null;
-  const stripGroups = import_react38.useMemo(() => {
+  const stripGroups = import_react39.useMemo(() => {
     const warmIndex = new Map(warmTaskIds.map((id, i) => [id, i]));
     const titleBySkill = new Map((promptware?.skills ?? []).map((pw) => [pw.slug, pw.title]));
     const projectByPath = new Map(projects.map((proj) => [proj.path, proj]));
@@ -58276,7 +58723,7 @@ function Studio({ bootstrap }) {
     openingTasks,
     warmTaskIds
   ]);
-  const toggleStripGroup = import_react38.useCallback((groupKey) => {
+  const toggleStripGroup = import_react39.useCallback((groupKey) => {
     const collapsing = !collapsedGroups.has(groupKey);
     setCollapsedGroups((cur) => {
       const next = new Set(cur);
@@ -58294,7 +58741,7 @@ function Studio({ bootstrap }) {
       }
     }
   }, [collapsedGroups, parsedRoute, stripGroups, navigate]);
-  import_react38.useEffect(() => {
+  import_react39.useEffect(() => {
     const nextId = activeTask?.taskId ?? null;
     if (!nextId || nextId === lastFocusedTaskIdRef.current) {
       lastFocusedTaskIdRef.current = nextId;
@@ -58315,7 +58762,7 @@ function Studio({ bootstrap }) {
   }, [activeTask?.taskId, stripGroups]);
   const modalScope = parsedRoute.kind === "root" ? { kind: "workspace", view: parsedRoute.place } : parsedRoute.kind === "skills" && !parsedRoute.skillSlug ? { kind: "workspace", view: "skills" } : parsedRoute.kind === "skill-audit" ? { kind: "skill", skillSlug: parsedRoute.skillSlug, view: "audit" } : parsedRoute.kind === "skill-settings" ? { kind: "skill", skillSlug: parsedRoute.skillSlug, view: "settings" } : parsedRoute.kind === "skills" && parsedRoute.skillSlug ? { kind: "skill", skillSlug: parsedRoute.skillSlug, view: "promptware" } : parsedRoute.kind === "new-workspace" ? { kind: "new-workspace" } : null;
   const isModalRoute = modalScope !== null;
-  import_react38.useEffect(() => {
+  import_react39.useEffect(() => {
     if (parsedRoute.kind === "task") {
       setBackgroundTaskId(parsedRoute.taskId);
       lastActiveTaskIdRef.current = parsedRoute.taskId;
@@ -58323,7 +58770,7 @@ function Studio({ bootstrap }) {
       setBackgroundTaskId(null);
     }
   }, [parsedRoute, isModalRoute]);
-  import_react38.useEffect(() => {
+  import_react39.useEffect(() => {
     if (!backgroundTaskId) {
       return;
     }
@@ -58332,36 +58779,42 @@ function Studio({ bootstrap }) {
       setBackgroundTaskId(null);
     }
   }, [backgroundTaskId, tasks]);
-  const closeModal = import_react38.useCallback(() => {
+  const closeModal = import_react39.useCallback(() => {
     if (backgroundTaskId && tasks.some((t) => t.taskId === backgroundTaskId && t.runtime !== "closed")) {
       navigate(`/tasks/${encodeURIComponent(backgroundTaskId)}`);
       return;
     }
     navigate("/");
   }, [backgroundTaskId, tasks, navigate]);
-  import_react38.useEffect(() => {
+  const toggleHome = import_react39.useCallback(() => {
+    if (routeKind(routeRef.current).kind !== "home") {
+      setBackgroundTaskId(null);
+      navigate("/");
+      return;
+    }
+    const prevId = lastActiveTaskIdRef.current;
+    if (prevId && tasks.some((t) => t.taskId === prevId && (t.runtime !== "closed" || t.open))) {
+      prewarmAndFocus(prevId);
+    }
+  }, [navigate, prewarmAndFocus, tasks]);
+  import_react39.useEffect(() => {
     const onKeyDown = (e) => {
       if ((e.metaKey || e.ctrlKey) && !e.altKey && e.key.toLowerCase() === "k") {
         e.preventDefault();
-        const cur = routeKind(routeRef.current);
-        if (cur.kind === "skills" && !cur.skillSlug) {
-          closeModal();
-        } else {
-          navigate("/skills");
-        }
+        toggleHome();
       }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [closeModal, navigate]);
+  }, [toggleHome]);
   const visibleTaskId = parsedRoute.kind === "task" ? parsedRoute.taskId : isModalRoute ? backgroundTaskId : null;
   const showBasePanel = !visibleTaskId;
   const showLoadingLine = parsedRoute.kind === "task" && loadingTasks.has(parsedRoute.taskId);
-  const requestSaveSnapshot = import_react38.useCallback((taskId) => {
+  const requestSaveSnapshot = import_react39.useCallback((taskId) => {
     setSaveLabel("");
     setSaveDialogTaskId(taskId);
   }, []);
-  const ctxValue = import_react38.useMemo(() => ({
+  const ctxValue = import_react39.useMemo(() => ({
     bootstrap,
     route,
     navigate,
@@ -58487,12 +58940,7 @@ function Studio({ bootstrap }) {
                   inert: !showBasePanel || isModalRoute || undefined,
                   className: cn("absolute inset-0 flex min-h-0 flex-col bg-background", showBasePanel ? "visible z-10" : "pointer-events-none invisible z-0"),
                   children: /* @__PURE__ */ jsx_dev_runtime39.jsxDEV(StudioHome, {
-                    onOpenLauncher: (projectSlug) => {
-                      if (projectSlug && projectSlug !== activeProject?.slug) {
-                        selectProject(projectSlug);
-                      }
-                      navigate("/skills");
-                    }
+                    active: parsedRoute.kind === "home"
                   }, undefined, false, undefined, this)
                 }, undefined, false, undefined, this),
                 parsedRoute.kind === "task" && !readyTaskIds.has(parsedRoute.taskId) && /* @__PURE__ */ jsx_dev_runtime39.jsxDEV("div", {
@@ -58570,24 +59018,7 @@ function Studio({ bootstrap }) {
               groups: stripGroups,
               collapsedGroups,
               activeTaskId: activeTask?.taskId ?? null,
-              onSelectShell: () => {
-                if (parsedRoute.kind === "home") {
-                  const prevId = lastActiveTaskIdRef.current;
-                  const prevTask = prevId ? tasks.find((t) => t.taskId === prevId && (t.runtime !== "closed" || t.open)) : undefined;
-                  if (prevTask) {
-                    const owner = projects.find((p) => p.path === prevTask.projectDir);
-                    if (owner && owner.slug !== activeProject?.slug) {
-                      selectProject(owner.slug);
-                    }
-                    prewarmAndFocus(prevTask.taskId);
-                  } else {
-                    navigate("/skills");
-                  }
-                  return;
-                }
-                setBackgroundTaskId(null);
-                navigate("/");
-              },
+              onSelectShell: toggleHome,
               onToggleGroup: toggleStripGroup,
               onOpenWorkspace: (projectSlug) => {
                 if (projectSlug) {
@@ -58694,7 +59125,7 @@ function Studio({ bootstrap }) {
 // frontend/main.tsx
 var jsx_dev_runtime40 = __toESM(require_jsx_dev_runtime(), 1);
 
-class StudioErrorBoundary extends import_react39.Component {
+class StudioErrorBoundary extends import_react40.Component {
   state = { error: null };
   static getDerivedStateFromError(error) {
     return { error };

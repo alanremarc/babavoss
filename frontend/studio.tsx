@@ -1601,7 +1601,7 @@ export function Studio({ bootstrap }: { readonly bootstrap: StudioBootstrap }) {
     } else if (parsedRoute.kind === "root") {
       document.title = `${parsedRoute.place} · ${scopeName}`
     } else {
-      document.title = activeProject ? `${activeProject.name} · babavoss` : "babavoss"
+      document.title = "babavoss"
     }
   }, [parsedRoute, tasks, activeProject])
 
@@ -1868,7 +1868,7 @@ export function Studio({ bootstrap }: { readonly bootstrap: StudioBootstrap }) {
 
   const isModalRoute = modalScope !== null
 
-  // Remember the active task behind shell modals and for toggling back from Desktop.
+  // Remember the active task behind shell modals and for toggling back from the launcher.
   useEffect(() => {
     if (parsedRoute.kind === "task") {
       setBackgroundTaskId(parsedRoute.taskId)
@@ -1898,23 +1898,32 @@ export function Studio({ bootstrap }: { readonly bootstrap: StudioBootstrap }) {
     navigate("/")
   }, [backgroundTaskId, tasks, navigate])
 
-  // Global Cmd/Ctrl+K shortcut opens or toggles the Skills Launcher modal (/skills).
+  // Home and back: from home it returns to the task last in view, from anywhere else it goes home.
+  const toggleHome = useCallback(() => {
+    if (routeKind(routeRef.current).kind !== "home") {
+      setBackgroundTaskId(null)
+      navigate("/")
+
+      return
+    }
+    const prevId = lastActiveTaskIdRef.current
+    if (prevId && tasks.some((t) => t.taskId === prevId && (t.runtime !== "closed" || t.open))) {
+      void prewarmAndFocus(prevId)
+    }
+  }, [navigate, prewarmAndFocus, tasks])
+
+  // Global Cmd/Ctrl+K toggles the launcher, which is home.
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && !e.altKey && e.key.toLowerCase() === "k") {
         e.preventDefault()
-        const cur = routeKind(routeRef.current)
-        if (cur.kind === "skills" && !cur.skillSlug) {
-          closeModal()
-        } else {
-          navigate("/skills")
-        }
+        toggleHome()
       }
     }
     window.addEventListener("keydown", onKeyDown)
 
     return () => window.removeEventListener("keydown", onKeyDown)
-  }, [closeModal, navigate])
+  }, [toggleHome])
 
   const visibleTaskId =
     parsedRoute.kind === "task"
@@ -2053,14 +2062,7 @@ export function Studio({ bootstrap }: { readonly bootstrap: StudioBootstrap }) {
                   showBasePanel ? "visible z-10" : "pointer-events-none invisible z-0",
                 )}
               >
-                <StudioHome
-                  onOpenLauncher={(projectSlug) => {
-                    if (projectSlug && projectSlug !== activeProject?.slug) {
-                      selectProject(projectSlug)
-                    }
-                    navigate("/skills")
-                  }}
-                />
+                <StudioHome active={parsedRoute.kind === "home"} />
               </section>
 
               {/* Cold-load placeholder only when directly navigating/refreshing onto an unready task URL */}
@@ -2175,27 +2177,7 @@ export function Studio({ bootstrap }: { readonly bootstrap: StudioBootstrap }) {
             groups={stripGroups}
             collapsedGroups={collapsedGroups}
             activeTaskId={activeTask?.taskId ?? null}
-            onSelectShell={() => {
-              if (parsedRoute.kind === "home") {
-                const prevId = lastActiveTaskIdRef.current
-                const prevTask = prevId
-                  ? tasks.find((t) => t.taskId === prevId && (t.runtime !== "closed" || t.open))
-                  : undefined
-                if (prevTask) {
-                  const owner = projects.find((p) => p.path === prevTask.projectDir)
-                  if (owner && owner.slug !== activeProject?.slug) {
-                    selectProject(owner.slug)
-                  }
-                  void prewarmAndFocus(prevTask.taskId)
-                } else {
-                  navigate("/skills")
-                }
-
-                return
-              }
-              setBackgroundTaskId(null)
-              navigate("/")
-            }}
+            onSelectShell={toggleHome}
             onToggleGroup={toggleStripGroup}
             onOpenWorkspace={(projectSlug) => {
               if (projectSlug) {

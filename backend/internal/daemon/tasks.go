@@ -2538,6 +2538,9 @@ func applyPatchInMemory(base contracts.StudioSettings, patch contracts.StudioSet
 		out.Scale = *clean.Scale
 	}
 	out.Calls = core.OverlayCallControls(out.Calls, clean.Calls)
+	if clean.Pins != nil {
+		out.Pins = *clean.Pins
+	}
 	return out
 }
 
@@ -2550,7 +2553,8 @@ func isSettingsPatchEmpty(p contracts.StudioSettingsPatch) bool {
 		p.Side == nil &&
 		p.Motion == nil &&
 		p.Scale == nil &&
-		p.Calls == nil
+		p.Calls == nil &&
+		p.Pins == nil
 }
 
 // PreviewSettings broadcasts live appearance_push over WS without persisting to disk.
@@ -2655,6 +2659,45 @@ func (d *Daemon) resolveRequestProjectDir(ctx context.Context, u *url.URL) strin
 	return d.defaultProjectDir
 }
 
+type programKey struct {
+	skill      string
+	projectDir string
+}
+
+// programUses counts, per program and workspace, the distinct hours it was in use according to the audit log.
+// It only orders suggestions, so a count up to ten minutes old is fine.
+func (d *Daemon) programUses(ctx context.Context) map[programKey]int {
+	d.usesMu.Lock()
+	defer d.usesMu.Unlock()
+	if d.uses != nil && time.Since(d.usesRead) < 10*time.Minute {
+		return d.uses
+	}
+	events, err := d.audit.Read(ctx, "")
+	if err != nil {
+		return d.uses
+	}
+
+	type useHour struct {
+		programKey
+		hour string
+	}
+	seen := make(map[useHour]struct{})
+	uses := make(map[programKey]int)
+	for _, ev := range events {
+		if (ev.Actor != contracts.AuditActorPerson && ev.Kind != contracts.AuditKindAct) || len(ev.TS) < len("2006-01-02T15") {
+			continue
+		}
+		key := programKey{ev.Skill, ev.ProjectDir}
+		hour := useHour{key, ev.TS[:len("2006-01-02T15")]}
+		if _, counted := seen[hour]; !counted {
+			seen[hour] = struct{}{}
+			uses[key]++
+		}
+	}
+	d.uses, d.usesRead = uses, time.Now()
+	return uses
+}
+
 // ListProjects returns all registered project workspaces enriched with skill and task counts.
 func (d *Daemon) ListProjects(ctx context.Context) (contracts.ApiProjectsResponse, error) {
 	if ctx == nil {
@@ -2671,16 +2714,27 @@ func (d *Daemon) ListProjects(ctx context.Context) (contracts.ApiProjectsRespons
 	defaultAbs := absCleanPath(d.defaultProjectDir)
 	defaultSlug := ""
 	homeDir, _ := os.UserHomeDir()
+	uses := d.programUses(ctx)
 
 	for _, rec := range records {
 		normalized := absCleanPath(rec.Path)
 		info, statErr := os.Stat(normalized)
 		exists := statErr == nil && info.IsDir()
 
+		programs := []contracts.ApiProjectProgram{}
 		skillCount := 0
 		if exists {
 			if discovered, discErr := d.registry.Discover(ctx, normalized); discErr == nil {
 				skillCount = len(discovered)
+				for _, skill := range discovered {
+					if skill.UIPath != "" {
+						programs = append(programs, contracts.ApiProjectProgram{
+							Name:   skill.Name,
+							Source: skill.Source,
+							Uses:   uses[programKey{skill.Name, normalized}],
+						})
+					}
+				}
 			}
 		}
 
@@ -2721,6 +2775,7 @@ func (d *Daemon) ListProjects(ctx context.Context) (contracts.ApiProjectsRespons
 			RepoRoot:      gitMeta.RepoRoot,
 			Exists:        exists,
 			SkillCount:    skillCount,
+			Programs:      programs,
 			OpenTasks:     openTasks,
 			SavedTasks:    savedTasks,
 		})
@@ -2767,6 +2822,7 @@ func (d *Daemon) AddProject(ctx context.Context, req contracts.ApiAddProjectRequ
 	return contracts.ApiProjectSummary{
 		ProjectRecord: rec,
 		Exists:        true,
+		Programs:      []contracts.ApiProjectProgram{},
 	}, nil
 }
 

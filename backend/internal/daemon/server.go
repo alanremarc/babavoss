@@ -333,6 +333,10 @@ type Daemon struct {
 	cachedService   contracts.ServiceStatus
 	cachedServiceAt time.Time
 
+	usesMu   sync.Mutex
+	uses     map[programKey]int
+	usesRead time.Time
+
 	logMu     sync.Mutex
 	logWriter io.Writer
 

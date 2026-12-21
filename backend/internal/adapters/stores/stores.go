@@ -616,6 +616,10 @@ func settingsToPatch(s contracts.StudioSettings) contracts.StudioSettingsPatch {
 	side := s.Side
 	motion := s.Motion
 	scale := s.Scale
+	var pins *[]contracts.LaunchPin
+	if s.Pins != nil {
+		pins = &s.Pins
+	}
 	return contracts.StudioSettingsPatch{
 		Mode:   &mode,
 		Theme:  &theme,
@@ -626,6 +630,7 @@ func settingsToPatch(s contracts.StudioSettings) contracts.StudioSettingsPatch {
 		Motion: &motion,
 		Scale:  &scale,
 		Calls:  core.SanitizeCallControls(&s.Calls),
+		Pins:   pins,
 	}
 }
 
@@ -658,6 +663,9 @@ func applySettingsPatch(base contracts.StudioSettings, patch contracts.StudioSet
 		out.Scale = *clean.Scale
 	}
 	out.Calls = core.OverlayCallControls(out.Calls, clean.Calls)
+	if clean.Pins != nil {
+		out.Pins = *clean.Pins
+	}
 	return out
 }
 
@@ -701,6 +709,9 @@ func mergeSettingsPatches(base, overlay contracts.StudioSettingsPatch) contracts
 		merged = core.OverlayCallControls(merged, cleanOverlay.Calls)
 		out.Calls = &merged
 	}
+	if cleanOverlay.Pins != nil {
+		out.Pins = cleanOverlay.Pins
+	}
 	return out
 }
 
@@ -713,7 +724,8 @@ func isSettingsPatchEmpty(p contracts.StudioSettingsPatch) bool {
 		p.Side == nil &&
 		p.Motion == nil &&
 		p.Scale == nil &&
-		p.Calls == nil
+		p.Calls == nil &&
+		p.Pins == nil
 }
 
 func (s *FileSettingsStore) loadUnlocked() (contracts.StudioSettings, error) {
@@ -901,11 +913,12 @@ func (s *FileSettingsStore) ResetLayer(ctx context.Context, layer contracts.Conf
 		return contracts.StudioSettingsPatch{}, err
 	}
 	if len(keys) == 0 {
-		raw.StudioSettingsPatch = contracts.StudioSettingsPatch{}
+		// Resetting everything is about how Studio looks and behaves; the launcher's pins go only when named.
+		raw.StudioSettingsPatch = contracts.StudioSettingsPatch{Pins: raw.Pins}
 		if err := s.saveRawLayerUnlocked(layer, projectDir, raw); err != nil {
 			return contracts.StudioSettingsPatch{}, err
 		}
-		return contracts.StudioSettingsPatch{}, nil
+		return raw.StudioSettingsPatch, nil
 	}
 
 	current := raw.StudioSettingsPatch
@@ -929,6 +942,8 @@ func (s *FileSettingsStore) ResetLayer(ctx context.Context, layer contracts.Conf
 			current.Scale = nil
 		case contracts.SettingKeyCalls:
 			current.Calls = nil
+		case contracts.SettingKeyPins:
+			current.Pins = nil
 		}
 	}
 	raw.StudioSettingsPatch = core.SanitizeSettingsPatch(&current)
