@@ -549,9 +549,9 @@ export function createReviewSurface(host?: HostCapabilityClient): SurfaceGlobal 
           return refuse("host.exec is unavailable here: the tree cannot be read")
         }
         try {
-          const headRes = await bridge.exec({ command: "git", args: ["rev-parse", "--short", "HEAD"] })
-          const branchRes = await bridge.exec({ command: "git", args: ["rev-parse", "--abbrev-ref", "HEAD"] })
-          const statusRes = await bridge.exec({ command: "git", args: ["status", "--porcelain"] })
+          const headRes = await bridge.exec({ command: "git", args: ["rev-parse", "--short", "HEAD"], label: "Read git state", kind: "read" })
+          const branchRes = await bridge.exec({ command: "git", args: ["rev-parse", "--abbrev-ref", "HEAD"], label: "Read git state", kind: "read" })
+          const statusRes = await bridge.exec({ command: "git", args: ["status", "--porcelain"], label: "Read git state", kind: "read" })
           const shortHead = headRes.stdout.trim()
           const dirty = statusRes.stdout.trim().length > 0
           state.gitHead = shortHead ? (dirty ? `${shortHead}-dirty` : shortHead) : undefined
@@ -559,7 +559,7 @@ export function createReviewSurface(host?: HostCapabilityClient): SurfaceGlobal 
 
           const base = typeof data.base === "string" && data.base.trim() ? data.base.trim() : "HEAD"
           const diffArgs = base === "HEAD" ? ["status", "--porcelain"] : ["diff", "--name-only", base]
-          const diffRes = await bridge.exec({ command: "git", args: diffArgs })
+          const diffRes = await bridge.exec({ command: "git", args: diffArgs, label: "Read changed files", kind: "read" })
           state.gitChangedFiles = diffRes.stdout
             .split(/\r?\n/)
             .map((line) => (base === "HEAD" ? line.slice(3).trim() : line.trim()))

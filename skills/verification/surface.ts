@@ -1,6 +1,7 @@
 // Phase 1 Surface VM logic for the verification skill: suite discovery via host.fs.read, live step runs, and tree-staleness tracking
 
 import type { ActResult, HandleDescriptor, HostCapabilityClient, SurfaceGlobal, ViewSnapshot } from "../../sdk/contracts/index.ts"
+import { hostRefusal } from "../../sdk/core/calls.ts"
 import { isCase, parseCase, parseSuite, type BrokenCase, type VerificationCase, type Where } from "./cases.ts"
 
 export type StepOutcome = "pending" | "pass" | "fail" | "skip"
@@ -65,7 +66,7 @@ async function scanMarkdownDir(
   let listing: { readonly entries?: readonly string[] }
 
   try {
-    listing = await host.fs.read({ path: dirPath, listDir: true })
+    listing = await host.fs.read({ path: dirPath, listDir: true, label: "List use cases", kind: "read" })
   } catch {
     return
   }
@@ -75,7 +76,7 @@ async function scanMarkdownDir(
 
     if (name.endsWith(".md")) {
       try {
-        const file = await host.fs.read({ path: child })
+        const file = await host.fs.read({ path: child, label: "Read use case", kind: "read" })
 
         if (typeof file.content === "string") {
           out.push({ path: child, where, text: file.content })
@@ -263,11 +264,11 @@ export function createVerificationSurface(host?: HostCapabilityClient): SurfaceG
         let fsError: string | null = null
 
         try {
-          await bridge.fs.read({ path: "verification", listDir: true }).catch((err: unknown) => {
-            const msg = err instanceof Error ? err.message : String(err)
+          await bridge.fs.read({ path: "verification", listDir: true, label: "List use cases", kind: "read" }).catch((err: unknown) => {
+            const refusal = hostRefusal(err)
 
-            if (msg.toLowerCase().includes("denied") || msg.toLowerCase().includes("grant")) {
-              fsError = msg
+            if (refusal !== null) {
+              fsError = refusal
             }
           })
           if (fsError) {
@@ -280,8 +281,8 @@ export function createVerificationSurface(host?: HostCapabilityClient): SurfaceG
         }
 
         try {
-          const headRes = await bridge.exec({ command: "git", args: ["rev-parse", "--short", "HEAD"] })
-          const statusRes = await bridge.exec({ command: "git", args: ["status", "--porcelain"] })
+          const headRes = await bridge.exec({ command: "git", args: ["rev-parse", "--short", "HEAD"], label: "Read git state", kind: "read" })
+          const statusRes = await bridge.exec({ command: "git", args: ["status", "--porcelain"], label: "Read git state", kind: "read" })
           const shortHead = headRes.stdout.trim()
           const dirty = statusRes.stdout.trim().length > 0
           state.gitHead = shortHead ? (dirty ? `${shortHead}-dirty` : shortHead) : undefined

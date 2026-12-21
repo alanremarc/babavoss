@@ -39,10 +39,6 @@ describe("verification skill (black-box story)", () => {
         "host.fs.read": { paths: ["$WORKSPACE/verification/**", "$WORKSPACE/.local/verification/**"] },
         "host.exec": { commands: ["git"] },
       },
-      grantedCapabilities: {
-        "host.fs.read": { paths: ["$WORKSPACE/verification/**", "$WORKSPACE/.local/verification/**"] },
-        "host.exec": { commands: ["git"] },
-      },
       create: (host) => createVerificationSurface(host),
       host: {
         fsRead: async ({ path, listDir }) => {

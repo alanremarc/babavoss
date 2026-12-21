@@ -1,6 +1,7 @@
 // Phase 1 Surface VM logic for the imagine skill: spatial boards, relative topology, overlap audit/resolve, nested board links, and canvas file sync
 
 import type { ActResult, HandleDescriptor, HostCapabilityClient, SurfaceGlobal, ViewSnapshot } from "../../sdk/contracts/index.ts"
+import { hostRefusal } from "../../sdk/core/calls.ts"
 import {
   auditBoardLayout,
   boardFilePath,
@@ -319,13 +320,13 @@ export function createImagineSurface(host?: HostCapabilityClient | (() => HostCa
           let entries: readonly string[] = []
 
           try {
-            const list = await bridge.fs.read({ path: dir, listDir: true })
+            const list = await bridge.fs.read({ path: dir, listDir: true, label: "List boards", kind: "read" })
             entries = list.entries ?? []
           } catch (err) {
-            const msg = err instanceof Error ? err.message : String(err)
+            const refusal = hostRefusal(err)
 
-            if (msg.toLowerCase().includes("denied") || msg.toLowerCase().includes("grant")) {
-              return { ok: false, status: 422, reason: msg }
+            if (refusal !== null) {
+              return { ok: false, status: 422, reason: refusal }
             }
             continue
           }
@@ -335,7 +336,7 @@ export function createImagineSurface(host?: HostCapabilityClient | (() => HostCa
               continue
             }
             try {
-              const read = await bridge.fs.read({ path: `${dir}/${file}` })
+              const read = await bridge.fs.read({ path: `${dir}/${file}`, label: "Load board", kind: "read" })
               const parsed = JSON.parse(read.content ?? "{}") as unknown
 
               if (isRecord(parsed) && typeof parsed.title === "string") {
@@ -376,7 +377,7 @@ export function createImagineSurface(host?: HostCapabilityClient | (() => HostCa
         }
         const path = boardFilePath(board.source, board.slug)
         try {
-          await bridge.fs.write({ path, content: `${JSON.stringify(board, null, 2)}\n` })
+          await bridge.fs.write({ path, content: `${JSON.stringify(board, null, 2)}\n`, label: "Save board", kind: "change" })
 
           return { ok: true, route: `/boards/${activeKey}`, summary: `saved ${path}` }
         } catch (err) {

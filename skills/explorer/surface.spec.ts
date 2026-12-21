@@ -13,10 +13,6 @@ describe("explorer skill (black-box story)", () => {
         "host.fs.read": { paths: ["$WORKSPACE/**"] },
         "host.exec": { commands: ["git"] },
       },
-      grantedCapabilities: {
-        "host.fs.read": { paths: ["$WORKSPACE/**"] },
-        "host.exec": { commands: ["git"] },
-      },
       create: (host) => createExplorerSurface(host),
       host: {
         fsRead: async ({ path, listDir }) => {

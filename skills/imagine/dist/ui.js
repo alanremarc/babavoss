@@ -8,7 +8,7 @@ import {
   require_jsx_runtime,
   require_jsx_dev_runtime
 } from "./chunk-index-5gtcqgy5.js";
-__chunks(import.meta.url,["gd90njwb","6v0qv2fx","5gtcqgy5"],[["./ui.js",2],["./chunk-markdown-render-6v0qv2fx.js",2],["./chunk-index-5gtcqgy5.js"]],0);
+__chunks(import.meta.url,["wvjesm8t","6v0qv2fx","5gtcqgy5"],[["./ui.js",2],["./chunk-markdown-render-6v0qv2fx.js",2],["./chunk-index-5gtcqgy5.js"]],0);
 
 // node_modules/scheduler/cjs/scheduler.development.js
 var require_scheduler_development = __commonJS(function(exports) {
@@ -18184,6 +18184,9 @@ var import_client = __toESM(require_client(), 1);
 // sdk/contracts/errors.ts
 var ERROR_CODES = {
   E_CAPABILITY_DENIED: "E_CAPABILITY_DENIED",
+  E_DECLINED: "E_DECLINED",
+  E_OFF: "E_OFF",
+  E_WAITING: "E_WAITING",
   E_STALE_GEN: "E_STALE_GEN",
   E_REFUSED: "E_REFUSED",
   E_NOT_FOUND: "E_NOT_FOUND",

@@ -8,7 +8,7 @@ import {
   require_jsx_runtime,
   require_jsx_dev_runtime
 } from "./chunk-index-5gtcqgy5.js";
-__chunks(import.meta.url,["q7ck3tjy","6v0qv2fx","5gtcqgy5"],[["./ui.js",2],["./chunk-markdown-render-6v0qv2fx.js",2],["./chunk-index-5gtcqgy5.js"]],0);
+__chunks(import.meta.url,["vs5qxawf","6v0qv2fx","5gtcqgy5"],[["./ui.js",2],["./chunk-markdown-render-6v0qv2fx.js",2],["./chunk-index-5gtcqgy5.js"]],0);
 
 // node_modules/scheduler/cjs/scheduler.development.js
 var require_scheduler_development = __commonJS(function(exports) {
@@ -18105,6 +18105,9 @@ var import_client = __toESM(require_client(), 1);
 // sdk/contracts/errors.ts
 var ERROR_CODES = {
   E_CAPABILITY_DENIED: "E_CAPABILITY_DENIED",
+  E_DECLINED: "E_DECLINED",
+  E_OFF: "E_OFF",
+  E_WAITING: "E_WAITING",
   E_STALE_GEN: "E_STALE_GEN",
   E_REFUSED: "E_REFUSED",
   E_NOT_FOUND: "E_NOT_FOUND",
@@ -26487,7 +26490,7 @@ var LAYER_LABELS = {
   local: "Local"
 };
 var LAYER_NOTES = {
-  user: "~/.surface/settings.json · Personal defaults across workspaces",
+  user: "~/.babavoss/config/settings.json · Personal defaults across workspaces",
   project: ".baba/settings.json · Git-tracked · shared with worktrees",
   local: ".baba/settings.local.json · Git-ignored · overrides here"
 };

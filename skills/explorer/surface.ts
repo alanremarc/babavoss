@@ -1,6 +1,7 @@
 // Phase 1 Surface VM logic for the explorer skill: journal explorations, stamped pieces, traces, strokes, tree reader, and git change map
 
 import type { ActResult, HandleDescriptor, HostCapabilityClient, SurfaceGlobal, ViewSnapshot } from "../../sdk/contracts/index.ts"
+import { hostRefusal } from "../../sdk/core/calls.ts"
 import { extractLines, verifyPieceAgainstText, type KeptPiece } from "./pieces.ts"
 
 export interface TraceEntry {
@@ -285,7 +286,7 @@ export function createExplorerSurface(host?: HostCapabilityClient): SurfaceGloba
         }
         const dirPath = typeof data.path === "string" && data.path.trim() ? data.path.trim() : "."
         try {
-          const res = await bridge.fs.read({ path: dirPath, listDir: true })
+          const res = await bridge.fs.read({ path: dirPath, listDir: true, label: "List files", kind: "read" })
           state.currentDir = dirPath
           state.dirEntries = [...(res.entries ?? [])].filter((name) => name !== ".git" && name !== "node_modules")
           recordTrace("list_dir", dirPath)
@@ -308,7 +309,7 @@ export function createExplorerSurface(host?: HostCapabilityClient): SurfaceGloba
           return { ok: false, status: 422, reason: "path is required" }
         }
         try {
-          const res = await bridge.fs.read({ path: filePath })
+          const res = await bridge.fs.read({ path: filePath, label: "Open file", kind: "read" })
           const content = res.content ?? ""
           const lines = content.replace(/\r\n/g, "\n").split("\n")
           state.openFile = { path: filePath, lines, totalLines: lines.length }
@@ -329,8 +330,8 @@ export function createExplorerSurface(host?: HostCapabilityClient): SurfaceGloba
         }
         const base = typeof data.base === "string" && data.base.trim() ? data.base.trim() : "main"
         try {
-          const filesRes = await bridge.exec({ command: "git", args: ["diff", "--name-status", base] })
-          const logRes = await bridge.exec({ command: "git", args: ["log", "--oneline", `${base}..HEAD`] })
+          const filesRes = await bridge.exec({ command: "git", args: ["diff", "--name-status", base], label: "Read changed files", kind: "read" })
+          const logRes = await bridge.exec({ command: "git", args: ["log", "--oneline", `${base}..HEAD`], label: "Read commits", kind: "read" })
           state.changeBase = base
           state.changeFiles = filesRes.stdout
             .split(/\r?\n/)
@@ -407,13 +408,13 @@ export function createExplorerSurface(host?: HostCapabilityClient): SurfaceGloba
             let text: string | null = null
 
             try {
-              const read = await bridge.fs.read({ path: piece.path })
+              const read = await bridge.fs.read({ path: piece.path, label: "Check kept piece", kind: "read" })
               text = typeof read.content === "string" ? read.content : null
             } catch (err) {
-              const msg = err instanceof Error ? err.message : String(err)
+              const refusal = hostRefusal(err)
 
-              if (msg.toLowerCase().includes("denied") || msg.toLowerCase().includes("grant")) {
-                return { ok: false, status: 422, reason: msg }
+              if (refusal !== null) {
+                return { ok: false, status: 422, reason: refusal }
               }
               text = null
             }
@@ -460,7 +461,7 @@ export function createExplorerSurface(host?: HostCapabilityClient): SurfaceGloba
 
           if (bridge) {
             try {
-              const file = await bridge.fs.read({ path })
+              const file = await bridge.fs.read({ path, label: "Read kept piece", kind: "read" })
 
               if (typeof file.content === "string") {
                 excerpt = extractLines(file.content, start, end)

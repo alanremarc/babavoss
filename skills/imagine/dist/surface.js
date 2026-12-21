@@ -1,3 +1,30 @@
+// sdk/contracts/errors.ts
+var ERROR_CODES = {
+  E_CAPABILITY_DENIED: "E_CAPABILITY_DENIED",
+  E_DECLINED: "E_DECLINED",
+  E_OFF: "E_OFF",
+  E_WAITING: "E_WAITING",
+  E_STALE_GEN: "E_STALE_GEN",
+  E_REFUSED: "E_REFUSED",
+  E_NOT_FOUND: "E_NOT_FOUND",
+  E_INVALID_REQUEST: "E_INVALID_REQUEST",
+  E_LEASE_LOST: "E_LEASE_LOST",
+  E_UNAUTHORIZED: "E_UNAUTHORIZED",
+  E_RUNTIME_FAILED: "E_RUNTIME_FAILED",
+  E_MANIFEST_INVALID: "E_MANIFEST_INVALID",
+  E_HASH_MISMATCH: "E_HASH_MISMATCH",
+  E_INTERNAL: "E_INTERNAL"
+};
+// sdk/core/calls.ts
+var REFUSAL_CODES = [ERROR_CODES.E_DECLINED, ERROR_CODES.E_OFF, ERROR_CODES.E_CAPABILITY_DENIED];
+function hostRefusal(err) {
+  if (!(err instanceof Error) || !("shape" in err)) {
+    return null;
+  }
+  const shape = err.shape;
+  return shape && REFUSAL_CODES.includes(shape.code) ? shape.message : null;
+}
+
 // skills/imagine/spatial.ts
 function boardKey(source, slug) {
   return `${source}/${slug}`;
@@ -355,12 +382,12 @@ function createImagineSurface(host) {
         ]) {
           let entries = [];
           try {
-            const list = await bridge.fs.read({ path: dir, listDir: true });
+            const list = await bridge.fs.read({ path: dir, listDir: true, label: "List boards", kind: "read" });
             entries = list.entries ?? [];
           } catch (err) {
-            const msg = err instanceof Error ? err.message : String(err);
-            if (msg.toLowerCase().includes("denied") || msg.toLowerCase().includes("grant")) {
-              return { ok: false, status: 422, reason: msg };
+            const refusal = hostRefusal(err);
+            if (refusal !== null) {
+              return { ok: false, status: 422, reason: refusal };
             }
             continue;
           }
@@ -369,7 +396,7 @@ function createImagineSurface(host) {
               continue;
             }
             try {
-              const read = await bridge.fs.read({ path: `${dir}/${file}` });
+              const read = await bridge.fs.read({ path: `${dir}/${file}`, label: "Load board", kind: "read" });
               const parsed = JSON.parse(read.content ?? "{}");
               if (isRecord(parsed) && typeof parsed.title === "string") {
                 const slug = file.replace(/\.canvas\.json$/, "");
@@ -402,7 +429,7 @@ function createImagineSurface(host) {
         const path = boardFilePath(board.source, board.slug);
         try {
           await bridge.fs.write({ path, content: `${JSON.stringify(board, null, 2)}
-` });
+`, label: "Save board", kind: "change" });
           return { ok: true, route: `/boards/${activeKey}`, summary: `saved ${path}` };
         } catch (err) {
           return { ok: false, status: 422, reason: err instanceof Error ? err.message : String(err) };

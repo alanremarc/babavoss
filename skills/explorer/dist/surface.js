@@ -1,3 +1,30 @@
+// sdk/contracts/errors.ts
+var ERROR_CODES = {
+  E_CAPABILITY_DENIED: "E_CAPABILITY_DENIED",
+  E_DECLINED: "E_DECLINED",
+  E_OFF: "E_OFF",
+  E_WAITING: "E_WAITING",
+  E_STALE_GEN: "E_STALE_GEN",
+  E_REFUSED: "E_REFUSED",
+  E_NOT_FOUND: "E_NOT_FOUND",
+  E_INVALID_REQUEST: "E_INVALID_REQUEST",
+  E_LEASE_LOST: "E_LEASE_LOST",
+  E_UNAUTHORIZED: "E_UNAUTHORIZED",
+  E_RUNTIME_FAILED: "E_RUNTIME_FAILED",
+  E_MANIFEST_INVALID: "E_MANIFEST_INVALID",
+  E_HASH_MISMATCH: "E_HASH_MISMATCH",
+  E_INTERNAL: "E_INTERNAL"
+};
+// sdk/core/calls.ts
+var REFUSAL_CODES = [ERROR_CODES.E_DECLINED, ERROR_CODES.E_OFF, ERROR_CODES.E_CAPABILITY_DENIED];
+function hostRefusal(err) {
+  if (!(err instanceof Error) || !("shape" in err)) {
+    return null;
+  }
+  const shape = err.shape;
+  return shape && REFUSAL_CODES.includes(shape.code) ? shape.message : null;
+}
+
 // skills/explorer/pieces.ts
 function extractLines(text, start, end) {
   const lines = text.replace(/\r\n/g, `
@@ -238,7 +265,7 @@ function createExplorerSurface(host) {
         }
         const dirPath = typeof data.path === "string" && data.path.trim() ? data.path.trim() : ".";
         try {
-          const res = await bridge.fs.read({ path: dirPath, listDir: true });
+          const res = await bridge.fs.read({ path: dirPath, listDir: true, label: "List files", kind: "read" });
           state.currentDir = dirPath;
           state.dirEntries = [...res.entries ?? []].filter((name) => name !== ".git" && name !== "node_modules");
           recordTrace("list_dir", dirPath);
@@ -257,7 +284,7 @@ function createExplorerSurface(host) {
           return { ok: false, status: 422, reason: "path is required" };
         }
         try {
-          const res = await bridge.fs.read({ path: filePath });
+          const res = await bridge.fs.read({ path: filePath, label: "Open file", kind: "read" });
           const content = res.content ?? "";
           const lines = content.replace(/\r\n/g, `
 `).split(`
@@ -277,8 +304,8 @@ function createExplorerSurface(host) {
         }
         const base = typeof data.base === "string" && data.base.trim() ? data.base.trim() : "main";
         try {
-          const filesRes = await bridge.exec({ command: "git", args: ["diff", "--name-status", base] });
-          const logRes = await bridge.exec({ command: "git", args: ["log", "--oneline", `${base}..HEAD`] });
+          const filesRes = await bridge.exec({ command: "git", args: ["diff", "--name-status", base], label: "Read changed files", kind: "read" });
+          const logRes = await bridge.exec({ command: "git", args: ["log", "--oneline", `${base}..HEAD`], label: "Read commits", kind: "read" });
           state.changeBase = base;
           state.changeFiles = filesRes.stdout.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
           state.changeCommits = logRes.stdout.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
@@ -332,12 +359,12 @@ function createExplorerSurface(host) {
             checked += 1;
             let text = null;
             try {
-              const read = await bridge.fs.read({ path: piece.path });
+              const read = await bridge.fs.read({ path: piece.path, label: "Check kept piece", kind: "read" });
               text = typeof read.content === "string" ? read.content : null;
             } catch (err) {
-              const msg = err instanceof Error ? err.message : String(err);
-              if (msg.toLowerCase().includes("denied") || msg.toLowerCase().includes("grant")) {
-                return { ok: false, status: 422, reason: msg };
+              const refusal = hostRefusal(err);
+              if (refusal !== null) {
+                return { ok: false, status: 422, reason: refusal };
               }
               text = null;
             }
@@ -376,7 +403,7 @@ function createExplorerSurface(host) {
           const bridge = getHost();
           if (bridge) {
             try {
-              const file = await bridge.fs.read({ path });
+              const file = await bridge.fs.read({ path, label: "Read kept piece", kind: "read" });
               if (typeof file.content === "string") {
                 excerpt = extractLines(file.content, start, end);
               }

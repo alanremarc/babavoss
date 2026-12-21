@@ -13,10 +13,6 @@ describe("imagine skill (black-box story)", () => {
         "host.fs.read": { paths: ["$WORKSPACE/canvases/**", "$WORKSPACE/.local/canvases/**"] },
         "host.fs.write": { paths: ["$WORKSPACE/canvases/**", "$WORKSPACE/.local/canvases/**"] },
       },
-      grantedCapabilities: {
-        "host.fs.read": { paths: ["$WORKSPACE/canvases/**", "$WORKSPACE/.local/canvases/**"] },
-        "host.fs.write": { paths: ["$WORKSPACE/canvases/**", "$WORKSPACE/.local/canvases/**"] },
-      },
       create: (host) => createImagineSurface(host),
       host: {
         fsRead: async ({ path, listDir }) => {

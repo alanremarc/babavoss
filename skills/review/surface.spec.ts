@@ -11,7 +11,6 @@ describe("review skill (black-box story)", () => {
     const s = await story({
       skill: "review",
       declaredCapabilities: { "host.exec": { commands: ["git"] } },
-      grantedCapabilities: { "host.exec": { commands: ["git"] } },
       create: (host) => createReviewSurface(host),
       host: {
         exec: async ({ args }) => {

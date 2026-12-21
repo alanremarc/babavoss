@@ -1,3 +1,30 @@
+// sdk/contracts/errors.ts
+var ERROR_CODES = {
+  E_CAPABILITY_DENIED: "E_CAPABILITY_DENIED",
+  E_DECLINED: "E_DECLINED",
+  E_OFF: "E_OFF",
+  E_WAITING: "E_WAITING",
+  E_STALE_GEN: "E_STALE_GEN",
+  E_REFUSED: "E_REFUSED",
+  E_NOT_FOUND: "E_NOT_FOUND",
+  E_INVALID_REQUEST: "E_INVALID_REQUEST",
+  E_LEASE_LOST: "E_LEASE_LOST",
+  E_UNAUTHORIZED: "E_UNAUTHORIZED",
+  E_RUNTIME_FAILED: "E_RUNTIME_FAILED",
+  E_MANIFEST_INVALID: "E_MANIFEST_INVALID",
+  E_HASH_MISMATCH: "E_HASH_MISMATCH",
+  E_INTERNAL: "E_INTERNAL"
+};
+// sdk/core/calls.ts
+var REFUSAL_CODES = [ERROR_CODES.E_DECLINED, ERROR_CODES.E_OFF, ERROR_CODES.E_CAPABILITY_DENIED];
+function hostRefusal(err) {
+  if (!(err instanceof Error) || !("shape" in err)) {
+    return null;
+  }
+  const shape = err.shape;
+  return shape && REFUSAL_CODES.includes(shape.code) ? shape.message : null;
+}
+
 // skills/verification/cases.ts
 var HEAD = /^---\r?\n([\s\S]*?)\r?\n---\r?\n?/;
 var EXPECT = "**Expect:**";
@@ -125,7 +152,7 @@ function defaultState() {
 async function scanMarkdownDir(host, dirPath, where, out) {
   let listing;
   try {
-    listing = await host.fs.read({ path: dirPath, listDir: true });
+    listing = await host.fs.read({ path: dirPath, listDir: true, label: "List use cases", kind: "read" });
   } catch {
     return;
   }
@@ -133,7 +160,7 @@ async function scanMarkdownDir(host, dirPath, where, out) {
     const child = `${dirPath}/${name}`;
     if (name.endsWith(".md")) {
       try {
-        const file = await host.fs.read({ path: child });
+        const file = await host.fs.read({ path: child, label: "Read use case", kind: "read" });
         if (typeof file.content === "string") {
           out.push({ path: child, where, text: file.content });
         }
@@ -293,10 +320,10 @@ function createVerificationSurface(host) {
         const collected = [];
         let fsError = null;
         try {
-          await bridge.fs.read({ path: "verification", listDir: true }).catch((err) => {
-            const msg = err instanceof Error ? err.message : String(err);
-            if (msg.toLowerCase().includes("denied") || msg.toLowerCase().includes("grant")) {
-              fsError = msg;
+          await bridge.fs.read({ path: "verification", listDir: true, label: "List use cases", kind: "read" }).catch((err) => {
+            const refusal = hostRefusal(err);
+            if (refusal !== null) {
+              fsError = refusal;
             }
           });
           if (fsError) {
@@ -308,8 +335,8 @@ function createVerificationSurface(host) {
           return { ok: false, status: 422, reason: err instanceof Error ? err.message : String(err) };
         }
         try {
-          const headRes = await bridge.exec({ command: "git", args: ["rev-parse", "--short", "HEAD"] });
-          const statusRes = await bridge.exec({ command: "git", args: ["status", "--porcelain"] });
+          const headRes = await bridge.exec({ command: "git", args: ["rev-parse", "--short", "HEAD"], label: "Read git state", kind: "read" });
+          const statusRes = await bridge.exec({ command: "git", args: ["status", "--porcelain"], label: "Read git state", kind: "read" });
           const shortHead = headRes.stdout.trim();
           const dirty = statusRes.stdout.trim().length > 0;
           state.gitHead = shortHead ? dirty ? `${shortHead}-dirty` : shortHead : undefined;
