@@ -1,9 +1,8 @@
-// Runtime home path resolution, legacy ~/.surface migration, daemon port resolution, and crash-safe atomic file writer for BABAVOSS_HOME.
+// Runtime home path resolution, daemon port resolution, and crash-safe atomic file writer for BABAVOSS_HOME.
 package stores
 
 import (
 	"fmt"
-	"io/fs"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -108,98 +107,6 @@ func ResolveSurfaceHome(override string) SurfaceHomePaths {
 		GlobalSkillDirs:   globalSkillDirs,
 		IsDefaultHome:     isDefault,
 	}
-}
-
-// MigrateLegacyHome performs a one-time, non-destructive migration from legacy ~/.surface
-// into ~/.babavoss when using the default home and neither config/ nor state/ exists yet.
-func MigrateLegacyHome(paths SurfaceHomePaths) error {
-	if !paths.IsDefaultHome {
-		return nil
-	}
-	if _, err := os.Stat(paths.ConfigDir); err == nil {
-		return nil
-	}
-	if _, err := os.Stat(paths.StateDir); err == nil {
-		return nil
-	}
-
-	legacyRoot := filepath.Join(filepath.Dir(paths.Root), ".surface")
-	info, err := os.Stat(legacyRoot)
-	if err != nil || !info.IsDir() {
-		return nil
-	}
-
-	filePairs := [][2]string{
-		{filepath.Join(legacyRoot, "settings.json"), paths.SettingsFile},
-		{filepath.Join(legacyRoot, "audit.json"), paths.AuditSettingsFile},
-		{filepath.Join(legacyRoot, "projects.json"), paths.ProjectsFile},
-		{filepath.Join(legacyRoot, "open-tasks.json"), paths.OpenTasksFile},
-		{filepath.Join(legacyRoot, "journal.json"), paths.JournalFile},
-	}
-	for _, pair := range filePairs {
-		if err := copyFileIfMissing(pair[0], pair[1]); err != nil {
-			return err
-		}
-	}
-
-	dirPairs := [][2]string{
-		{filepath.Join(legacyRoot, "saves"), paths.SavesDir},
-		{filepath.Join(legacyRoot, "snapshots"), paths.SnapshotsDir},
-		{filepath.Join(legacyRoot, "audit"), paths.AuditDir},
-		{filepath.Join(legacyRoot, "skills"), paths.GlobalSkillsDir},
-	}
-	for _, pair := range dirPairs {
-		if err := copyDirIfMissing(pair[0], pair[1]); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-func copyFileIfMissing(src, dst string) error {
-	srcInfo, err := os.Stat(src)
-	if err != nil || srcInfo.IsDir() {
-		return nil
-	}
-	if _, err := os.Stat(dst); err == nil {
-		return nil
-	}
-	data, err := os.ReadFile(src)
-	if err != nil {
-		return fmt.Errorf("read legacy file %q: %w", src, err)
-	}
-	if err := os.MkdirAll(filepath.Dir(dst), 0o755); err != nil {
-		return fmt.Errorf("create dir for %q: %w", dst, err)
-	}
-	mode := srcInfo.Mode().Perm()
-	if mode == 0 {
-		mode = 0o600
-	}
-	if err := os.WriteFile(dst, data, mode); err != nil {
-		return fmt.Errorf("write migrated file %q: %w", dst, err)
-	}
-	return nil
-}
-
-func copyDirIfMissing(srcDir, dstDir string) error {
-	srcInfo, err := os.Stat(srcDir)
-	if err != nil || !srcInfo.IsDir() {
-		return nil
-	}
-	return filepath.WalkDir(srcDir, func(path string, d fs.DirEntry, walkErr error) error {
-		if walkErr != nil {
-			return walkErr
-		}
-		rel, err := filepath.Rel(srcDir, path)
-		if err != nil {
-			return err
-		}
-		target := filepath.Join(dstDir, rel)
-		if d.IsDir() {
-			return os.MkdirAll(target, 0o755)
-		}
-		return copyFileIfMissing(path, target)
-	})
 }
 
 // ResolveDaemonPort returns override when set, else valid BABAVOSS_PORT or SURFACE_PORT (0..65535), else 7777.

@@ -30,15 +30,13 @@ Use this reference when implementing `surface.json`, `surface.ts`, `host.*` capa
   "capabilities": {
     "host.fs.read": { "paths": ["$WORKSPACE/**"] },
     "host.fs.write": { "paths": ["$WORKSPACE/notes/**"] },
-    "host.fs.watch": { "paths": ["$WORKSPACE/src/**"] },
-    "host.exec": { "commands": ["git"] },
-    "host.net": { "hosts": ["api.github.com"] }
+    "host.fs.watch": { "paths": ["$WORKSPACE/src/**"] }
   }
 }
 ```
 
 - Omit `"ui"` for headless script-only skills.
-- Omit `"capabilities"` (or leave `{}`) when the skill needs zero host access — default is **deny all**.
+- `"capabilities"` lists the file paths the task may reach; undeclared `host.fs.*` calls are denied. `host.exec` and `host.net` need no declaration.
 
 ---
 
@@ -48,7 +46,7 @@ Every task runs inside a browser/V8 sandbox at `http://<skill>.<taskId>.localhos
 
 ### Phase 1 — Logic (`surface.ts`, unconditional)
 
-Runs in both **headless** (`window.__SURFACE_HEADLESS === true`, Lightpanda or embedded QuickJS-NG via `wazero`) and **real browser** (`!window.__SURFACE_HEADLESS`).
+Runs in both **headless** (`window.__SURFACE_HEADLESS === true`, embedded QuickJS-NG via `wazero`) and **real browser** (`!window.__SURFACE_HEADLESS`).
 
 `surface.ts` MUST register `window.__surface` before signaling ready:
 
@@ -103,8 +101,8 @@ Skill VMs have **zero ambient host access** (no Node/Bun APIs, no direct filesys
 | `host.fs.read` | Read UTF-8/binary file or list directory inside declared path roots |
 | `host.fs.write` | Atomic file write / delete inside declared path roots |
 | `host.fs.watch` | Stream file-change events inside declared path roots |
-| `host.exec` | Spawn allowlisted binary with explicit argv array (never a shell string) |
-| `host.net` | Daemon-proxied `fetch` restricted to allowlisted hosts |
+| `host.exec` | Spawn one binary with an explicit argv array (never a shell string) |
+| `host.net` | Daemon-proxied `fetch` to any `http` or `https` URL |
 
 ### Label Every Host Call
 
@@ -117,7 +115,7 @@ await host.exec({ command: "glab", args: ["mr", "note", id, "--message", text], 
 - **`sensitive: true`**: keeps arguments and the URL query out of the audit log.
 - An unlabelled call still runs, but only its executable and first two arguments are recorded.
 - By default an agent-caused `send` waits for the person. Waiting does not count against the call's timeout.
-- **Refusals are typed**: `E_DECLINED` (the person declined it), `E_OFF` (the person turned it off), `E_CAPABILITY_DENIED` (outside the declared scope). `hostRefusal(err)` from `babavoss/core` returns the message for these three and `null` for a call that ran and failed. Let them surface, or return them as a `422` reason.
+- **Refusals are typed**: `E_DECLINED` (the person declined it), `E_OFF` (the person turned it off), `E_CAPABILITY_DENIED` (a file path outside the declared scope). `hostRefusal(err)` from `babavoss/core` returns the message for these three and `null` for a call that ran and failed. Let them surface, or return them as a `422` reason.
 - **Make host calls directly from `view`/`act`**: a call made after a timer has no known cause and is recorded as `system`.
 - Page code can connect only to its own origin. Reach any other host through `host.net`.
 

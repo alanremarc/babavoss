@@ -19,6 +19,14 @@ Release notes for `babavoss`, newest first. Pre-v1 releases are tagged `vX.Y.Z` 
 - **One journal per project:** entries live in `~/.babavoss/state/journals/`, shared by every worktree of a repository. They outlive the worktree and never appear in `git status`. An existing `.baba/journal.local.json` is no longer read and stays on disk.
 - **Traceable:** each entry records its checkout and the agent session that wrote it (`claude:`, `codex:`, or `t3:`).
 
+**Removed: what is not about tasks.** Breaking for anyone who relied on it.
+
+- **Lightpanda:** headless tasks always run in the embedded QuickJS.
+- **`host.exec` and `host.net` declarations:** both work without one. Older `surface.json` files still load, and their lists are ignored. File paths are still checked. A malformed command or URL now fails with `E_INVALID_REQUEST`.
+- **Workspace icons and colours:** workspaces show their initials. Saved icon settings are ignored.
+- **Desktop wallpaper:** home is the plain list of workspaces.
+- **`~/.surface` migration:** a home from before `~/.babavoss` is no longer copied over.
+
 ## 0.92.0
 
 **Single static Go host binary, sandboxed browser-VM skill pages, deterministic singleton pages with snapshots, audit-first capabilities, and the Instrument visual system.** Breaking: a single static Go binary (`baba`, `CGO_ENABLED=0`) replaces the TypeScript/Bun daemon and per-skill servers; skills live under `skills/<name>/` (`surface.json` + `surface.ts` + optional `ui/` + split `dist/surface.js` / `dist/ui.js`); each `(workspace, skill)` pair maps to one deterministic singleton `pageId` (`--id` is removed in favor of bare skill addressing and snapshots); capabilities default to audit-first (`guardrails: "audit"`) with opt-in `exec_net` and `strict` SHA-256-pinned guardrails.

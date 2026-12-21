@@ -20,7 +20,7 @@ type HeadlessInstance interface {
 	Stop(ctx context.Context) error
 }
 
-// HeadlessRuntime launches headless skill tasks (e.g., Lightpanda CDP or embedded JS runtime).
+// HeadlessRuntime launches headless skill tasks (embedded QuickJS, or a stub in tests).
 type HeadlessRuntime interface {
 	Name() string
 	IsAvailable(ctx context.Context) bool

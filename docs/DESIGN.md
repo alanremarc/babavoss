@@ -17,22 +17,17 @@ Baba Studio splits the system across a strict kernel/user-space boundary:
 | Plane | Component | Authority | Responsibility |
 | --- | --- | --- | --- |
 | **Kernel** | **Baba Studio Host** (`127.0.0.1:7777`, single static Go binary, `CGO_ENABLED=0`) | Full host OS access (brokered via `host.*`) | Embedded Studio SPA (`//go:embed`, `/skills`, `/tasks/<taskId>`, `/audit`), `<skill>.<taskId>.localhost` routing with `frame-ancestors` and `connect-src` CSP, conventional `SkillWatcher` (`SKILL.md`, `references/`, `dist/` live reload `dump → reload → load`), `TaskRegistry` (`taskId`), auto-checkpoint `saves/<taskId>.save.json`, Host Capability RPC with per-call controls, append-only `audit/<taskId>.jsonl`, CLI net-diff state, `HeadlessRuntime` lifecycle. |
-| **User Space** | **Task VM** (Real Browser Tab/Frame or Headless Lightpanda/QuickJS-NG) | **Zero ambient authority** (browser / WASM sandbox) | Runs a skill's split bundle (`dist/surface.js` + optional `dist/ui.js`). Holds live domain state, computes `view(route)`, validates & executes `act(handle, payload)`, serializes `dump()` / hydrates `load(snapshot)`, reaches the host only through `host.*` RPC. |
+| **User Space** | **Task VM** (Real Browser Tab/Frame or Headless QuickJS-NG) | **Zero ambient authority** (browser / WASM sandbox) | Runs a skill's split bundle (`dist/surface.js` + optional `dist/ui.js`). Holds live domain state, computes `view(route)`, validates & executes `act(handle, payload)`, serializes `dump()` / hydrates `load(snapshot)`, reaches the host only through `host.*` RPC. |
 
 ### Pluggable `HeadlessRuntime` Port
 
-When a `taskId` runs headless (or when an agent reads a closed checkpointed `taskId`), the daemon runs the Task VM behind a `HeadlessRuntime` port (`backend/internal/contracts/`):
-
-1. **Lightpanda CDP adapter (optional default when installed)**: runs the skill in [Lightpanda](https://lightpanda.io/) (Zig + V8 headless browser) over Chrome DevTools Protocol (`Runtime.evaluate`, task navigation, console/error forwarding). Fast startup, tiny memory footprint, real V8 + DOM semantics.
-2. **Embedded QuickJS-NG adapter (`fastschema/qjs` via `wazero`, pure Go, `CGO_ENABLED=0`)**: runs Phase 1 `dist/surface.js` inside an isolated WebAssembly JS sandbox (with browser globals stubbed and `window.__SURFACE_HEADLESS = true`, zero host/WASI/OS authority exposed to skill code). Requires zero external binaries and zero Node/Bun runtime.
-
-Both adapters satisfy the identical `HeadlessRuntime` contract and execute the same Phase 1 boot path.
+When a `taskId` runs headless (or when an agent reads a closed checkpointed `taskId`), the daemon runs the Task VM behind a `HeadlessRuntime` port (`backend/internal/contracts/`). Its one adapter is **embedded QuickJS-NG** (`fastschema/qjs` via `wazero`, pure Go, `CGO_ENABLED=0`): it runs Phase 1 `dist/surface.js` inside an isolated WebAssembly JS sandbox (with browser globals stubbed and `window.__SURFACE_HEADLESS = true`, zero host/WASI/OS authority exposed to skill code), and needs no external binary and no Node/Bun runtime.
 
 ---
 
 ## 2. Origin Isolation & URL Topology (`*.localhost:7777`)
 
-Baba Studio uses RFC 6761 `*.localhost` loopback resolution (native in Chromium, Firefox, Safari, and Lightpanda with zero `/etc/hosts` or DNS configuration).
+Baba Studio uses RFC 6761 `*.localhost` loopback resolution (native in Chromium, Firefox, and Safari with zero `/etc/hosts` or DNS configuration).
 
 | URL | Served Content | Purpose |
 | --- | --- | --- |
@@ -69,7 +64,7 @@ A **script-only skill** simply omits `ui/`. It still declares `surface.json`, bo
 
 Every skill entry HTML/JS executes two explicit phases inside the browser engine:
 
-1. **Phase 1 — Logic (`dist/surface.js`, unconditional; runs in Lightpanda, QuickJS-NG/`wazero`, and Real Browser)**:
+1. **Phase 1 — Logic (`dist/surface.js`, unconditional; runs in QuickJS-NG/`wazero` and Real Browser)**:
    - Evaluates `surface.ts`.
    - Connects the daemon lease/RPC channel (when launched by the daemon) and awaits initial `load(snapshot)` if a `save.json` checkpoint exists.
    - Registers the required global contract:
@@ -103,7 +98,11 @@ Every skill entry HTML/JS executes two explicit phases inside the browser engine
 
 ### The Agent's Side of a Task
 
-A **task** is the agent's programmed software layer for completing one piece of work: the agent reads the world through it and attempts every change through it. A **skill** (`SKILL.md`) is a thin harness adapter that brings an agent to the right task, and `ui/` is an optional human window composed from primitives and complexified only on demand. Baba VOSS owns the opinionated contract for how a surface communicates with agents (both in the host/SDK and in `skills/babavoss/references/authoring.md`), so humans steer *what the job does and what they want to see* rather than hand-crafting wire text.
+A **task** is saved state that a person and an agent work on together, through a program that runs in a browser runtime, with or without a tab. The state is the task. The program gives it meaning and can be rebuilt around it; the host, headless or a tab, can change under it.
+
+What belongs in the state is the main design decision. The work does: findings, decisions, drafts, the person's choices. The outside world does not: fetch files, merge requests, and balances again, because a saved copy goes stale. The test is to delete the state and ask what was lost.
+
+The agent reads the world through the task and attempts every change through it. A **skill** (`SKILL.md`) is a thin harness adapter that brings an agent to the right task, and `ui/` is an optional human window composed from primitives and complexified only on demand. Baba VOSS owns the opinionated contract for how a surface communicates with agents (both in the host/SDK and in `skills/babavoss/references/authoring.md`), so humans steer *what the job does and what they want to see* rather than hand-crafting wire text.
 
 - **Reads**: one read per route, each scoped to the role and altitude standing there (in `review`: `/` every review in one line, `/N` one review, `/N/perspectives/NAME` a reviewer's desk holding only its own findings, `/N/findings/K` one finding whole). A read never carries what its reader must not act on, repeats nothing another fact says, and names an unknown route's neighbours instead of failing silently.
 - **Attempts & route context**: a read offers only handles valid for its state and role. `act(handle, payload, context?)` receives `{ route }` when acted from a route (`baba <taskId> /1/perspectives/lean finding ... --gen N`), so handles inherit route-fixed identifiers automatically while still accepting explicit payload arguments.
@@ -127,7 +126,7 @@ For any task (`taskId`), the Host Daemon enforces a **Single Active Leader Lease
          ▼                                   ▼
 ┌─────────────────────┐             ┌─────────────────────┐
 │   HEADLESS LEADER   │ ──tab opens─▶│   BROWSER LEADER    │
-│(Lightpanda/QuickJS) │  drain+stop │   (Real Browser)    │
+│     (QuickJS)       │  drain+stop │   (Real Browser)    │
 └──────────┬──────────┘             └──────────┬──────────┘
            │ idle timeout /                    │ ▲
            │ shutdown                          │ │ 2nd tab: follower
@@ -178,7 +177,7 @@ Every non-quiet mutation executes an atomic write-through sequence before the da
 
 ### Properties
 
-- **Crash safety**: killing a browser tab, Lightpanda, or the daemon never loses an acknowledged mutation.
+- **Crash safety**: killing a browser tab or the daemon never loses an acknowledged mutation.
 - **Quiet actions**: explicitly ephemeral interactions (`quiet: true`, e.g., switching an inspection tab or toggling a local fold) do not increment `gen` and do not rewrite `save.json`.
 - **Names from before the rename**: tasks were called pages through v0.92. Stored records still read: a checkpoint, snapshot, journal entry or audit event carrying `pageId` (or the audit kind `page`) decodes as a task, and is written back under `taskId`. Skill bundles built against the older SDK keep working: the host also sets `__SURFACE_PAGE_ID`, and the Studio also accepts `baba:page:ready`.
 - **"Load Save" portability**: a `save.json` file is self-contained JSON. Copying it into another session (or importing it via CLI/launcher) restores the exact skill state via `load()` — enabling reproducible bug reports, branching experiments, and handoffs between sessions.
@@ -191,15 +190,15 @@ A Task VM reaches the machine only through `host.*` calls. The person trusts the
 
 ### Capability Surface
 
-Skills declare the calls they make in `surface.json`. A call outside its declared scope fails with `E_CAPABILITY_DENIED`:
+Skills declare the file paths they reach in `surface.json`, and a path outside them fails with `E_CAPABILITY_DENIED`. That catches path mistakes and symlink escapes. `host.exec` and `host.net` need no declaration: labels, the audit log, and the person's controls cover them.
 
 | Capability | Purpose | Scope Constraints |
 | --- | --- | --- |
 | `host.fs.read` | Read files / list directories | Allowed path roots / globs (workspace-relative or explicit paths) |
 | `host.fs.write` | Write / create / remove files | Allowed path roots / globs |
 | `host.fs.watch` | Subscribe to filesystem change events | Allowed path roots / globs |
-| `host.exec` | Execute external binaries | Explicit executable allowlist + optional arg constraints + working directory scope |
-| `host.net` | Outbound HTTP/fetch proxied by daemon | Explicit host/origin allowlist |
+| `host.exec` | Execute external binaries | None. One executable name plus an argv array, never a shell string |
+| `host.net` | Outbound HTTP/fetch proxied by daemon | None. Absolute `http` or `https` URL |
 
 ### Labels
 
@@ -252,7 +251,7 @@ The task page's CSP sets `connect-src` to its own origin, including the RPC WebS
 1. When assigning a lease, the Host Daemon mints a cryptographically random `launchToken` bound to `(taskId, skill, leaseId)`.
 2. The Skill VM opens `ws://<skill>.<taskId>.localhost:7777/__surface/rpc?token=<launchToken>`.
 3. Every `host.*` RPC request includes `{ id, method, params, cause? }`.
-4. The Host Daemon checks the lease, checks the declared scope (canonicalized `realpath` inside allowed roots, no symlink escape, command in allowlist), and then applies the person's control.
+4. The Host Daemon checks the lease, checks file paths against the declared scope (canonicalized `realpath` inside allowed roots, no symlink escape), and then applies the person's control.
 5. The Host Daemon records the outcome in `audit/<taskId>.jsonl` and returns the result or a typed error.
 
 ---
@@ -395,7 +394,7 @@ backend/
     ├── adapters/
     │   ├── stores/               # Layer 2: ~/.surface & 3-layer .baba/ file adapters, skill discovery, dist/ SHA-256 hasher
     │   ├── capabilities/         # Layer 2: host.* executors, symlink-safe scopes, and audit targets
-    │   ├── headless/             # Layer 2: HeadlessRuntime adapters (Lightpanda CDP + QuickJS-NG via wazero)
+    │   ├── headless/             # Layer 2: HeadlessRuntime adapters (QuickJS-NG via wazero)
     │   ├── watcher/              # Layer 2: Conventional fsnotify SkillWatcher (SKILL.md, references/, dist/)
     │   ├── service/              # Layer 2: OS user-service adapters (systemd --user / launchd)
     │   └── fspicker/             # Layer 2: Git repo/worktree discovery, folder browser, OS picker wrapper

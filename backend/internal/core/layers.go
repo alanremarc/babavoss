@@ -4,7 +4,6 @@ package core
 import (
 	"encoding/json"
 	"math"
-	"strings"
 
 	"github.com/alanremarc/babavoss/backend/internal/contracts"
 )
@@ -92,27 +91,6 @@ func SanitizeSettingsPatch(raw *contracts.StudioSettingsPatch) contracts.StudioS
 
 	out.Calls = SanitizeCallControls(raw.Calls)
 
-	if raw.WorkspaceIcon != nil {
-		v := strings.TrimSpace(*raw.WorkspaceIcon)
-		if len(v) <= 64 {
-			out.WorkspaceIcon = &v
-		}
-	}
-
-	if raw.WorkspaceColor != nil {
-		v := strings.TrimSpace(*raw.WorkspaceColor)
-		if len(v) <= 32 {
-			out.WorkspaceColor = &v
-		}
-	}
-
-	if raw.WorkspaceIconColor != nil {
-		v := strings.TrimSpace(*raw.WorkspaceIconColor)
-		if len(v) <= 32 {
-			out.WorkspaceIconColor = &v
-		}
-	}
-
 	return out
 }
 
@@ -139,18 +117,15 @@ func MergeSettingsLayers(layers SettingsLayerInputs, files contracts.LayerFiles)
 
 	effective := contracts.DefaultStudioSettings
 	origins := map[contracts.StudioSettingKey]contracts.SettingsLayerOrigin{
-		contracts.SettingKeyMode:               contracts.OriginDefault,
-		contracts.SettingKeyTheme:              contracts.OriginDefault,
-		contracts.SettingKeyHue:                contracts.OriginDefault,
-		contracts.SettingKeyTint:               contracts.OriginDefault,
-		contracts.SettingKeyVivid:              contracts.OriginDefault,
-		contracts.SettingKeySide:               contracts.OriginDefault,
-		contracts.SettingKeyMotion:             contracts.OriginDefault,
-		contracts.SettingKeyScale:              contracts.OriginDefault,
-		contracts.SettingKeyCalls:              contracts.OriginDefault,
-		contracts.SettingKeyWorkspaceIcon:      contracts.OriginDefault,
-		contracts.SettingKeyWorkspaceColor:     contracts.OriginDefault,
-		contracts.SettingKeyWorkspaceIconColor: contracts.OriginDefault,
+		contracts.SettingKeyMode:   contracts.OriginDefault,
+		contracts.SettingKeyTheme:  contracts.OriginDefault,
+		contracts.SettingKeyHue:    contracts.OriginDefault,
+		contracts.SettingKeyTint:   contracts.OriginDefault,
+		contracts.SettingKeyVivid:  contracts.OriginDefault,
+		contracts.SettingKeySide:   contracts.OriginDefault,
+		contracts.SettingKeyMotion: contracts.OriginDefault,
+		contracts.SettingKeyScale:  contracts.OriginDefault,
+		contracts.SettingKeyCalls:  contracts.OriginDefault,
 	}
 
 	apply := func(origin contracts.SettingsLayerOrigin, patch *contracts.StudioSettingsPatch) {
@@ -192,18 +167,6 @@ func MergeSettingsLayers(layers SettingsLayerInputs, files contracts.LayerFiles)
 		if patch.Calls != nil {
 			effective.Calls = OverlayCallControls(effective.Calls, patch.Calls)
 			origins[contracts.SettingKeyCalls] = origin
-		}
-		if patch.WorkspaceIcon != nil {
-			effective.WorkspaceIcon = *patch.WorkspaceIcon
-			origins[contracts.SettingKeyWorkspaceIcon] = origin
-		}
-		if patch.WorkspaceColor != nil {
-			effective.WorkspaceColor = *patch.WorkspaceColor
-			origins[contracts.SettingKeyWorkspaceColor] = origin
-		}
-		if patch.WorkspaceIconColor != nil {
-			effective.WorkspaceIconColor = *patch.WorkspaceIconColor
-			origins[contracts.SettingKeyWorkspaceIconColor] = origin
 		}
 	}
 

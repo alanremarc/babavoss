@@ -68,6 +68,6 @@ Agents populate skills through CLI calls; humans open tasks to scan truth, judge
 
 ## 3. Headless Guard & Bundle Hygiene
 
-- Always lazy-load or guard `ui/` behind `if (!window.__SURFACE_HEADLESS)` so Lightpanda and Worker headless runs never pay UI parse/init cost or fail on missing WebGL/canvas APIs.
+- Always lazy-load or guard `ui/` behind `if (!window.__SURFACE_HEADLESS)` so headless runs never pay UI parse/init cost or fail on missing WebGL/canvas APIs.
 - Keep route switching synchronized with the current route (`view(route)`) so when the agent navigates or inspects a route, the person can jump straight to the same route.
 - Show clear, non-destructive feedback on `422` refusals (render `reason` inline) and live re-renders when the agent advances `gen` while the person is watching.

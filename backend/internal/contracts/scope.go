@@ -10,7 +10,7 @@ const (
 	LayerLocal   ConfigLayer = "local"
 )
 
-// CapabilityEvalRequest carries all inputs needed to check a host call against its surface.json declaration.
+// CapabilityEvalRequest carries all inputs needed to check a host call before it runs.
 type CapabilityEvalRequest struct {
 	Skill               string                  `json:"skill"`
 	Capability          CapabilityName          `json:"capability"`
@@ -19,8 +19,6 @@ type CapabilityEvalRequest struct {
 	TargetPath          string                  `json:"targetPath,omitempty"`
 	CanonicalTargetPath string                  `json:"canonicalTargetPath,omitempty"`
 	Command             string                  `json:"command,omitempty"`
-	Cwd                 string                  `json:"cwd,omitempty"`
-	CanonicalCwd        string                  `json:"canonicalCwd,omitempty"`
 	NetURL              string                  `json:"netUrl,omitempty"`
 }
 

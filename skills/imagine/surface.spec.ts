@@ -48,7 +48,7 @@ describe("imagine skill (black-box story)", () => {
 
     // Place widgets via relative topology
     expect((await agent.act("place_near", { id: "host", title: "Host Daemon", salience: "foreground", body: "127.0.0.1:7777" }, { gen: 2 })).ok).toBe(true)
-    expect((await agent.act("place_near", { id: "vm", title: "Skill VM", anchor: "host", side: "right", body: "Browser or Lightpanda" }, { gen: 3 })).ok).toBe(true)
+    expect((await agent.act("place_near", { id: "vm", title: "Skill VM", anchor: "host", side: "right", body: "Browser or QuickJS" }, { gen: 3 })).ok).toBe(true)
     expect((await agent.act("connect", { from: "host", to: "vm", label: "WS RPC", tone: "accent" }, { gen: 4 })).ok).toBe(true)
     expect((await agent.act("link_board", { widget: "host", target: "tracked/daemon-detail" }, { gen: 5 })).ok).toBe(true)
 

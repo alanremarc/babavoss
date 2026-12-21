@@ -20,8 +20,6 @@ const SNAPSHOT: LayeredSettingsSnapshot = {
     tint: 20,
     vivid: 65,
     scale: 1.1,
-    workspaceIcon: "icon:rocket",
-    workspaceColor: "blue",
   },
   origins: {
     mode: "local",
@@ -33,13 +31,10 @@ const SNAPSHOT: LayeredSettingsSnapshot = {
     motion: "default",
     scale: "user",
     calls: "default",
-    workspaceIcon: "project",
-    workspaceColor: "project",
-    workspaceIconColor: "default",
   },
   layers: {
     user: { mode: "dark", scale: 1.1 },
-    project: { theme: "ocean", hue: 200, tint: 20, vivid: 65, workspaceIcon: "icon:rocket", workspaceColor: "blue" },
+    project: { theme: "ocean", hue: 200, tint: 20, vivid: 65 },
     local: { mode: "light" },
   },
   files: {
@@ -99,7 +94,7 @@ describe("settings-layers", () => {
 
   it("counts overrides by logical group rather than raw JSON keys", () => {
     expect(countLayerGroups(SNAPSHOT, "user")).toBe(2) // mode + scale
-    expect(countLayerGroups(SNAPSHOT, "project")).toBe(2) // theme (4 keys) + workspaceIcon (2 keys)
+    expect(countLayerGroups(SNAPSHOT, "project")).toBe(1) // theme (4 keys)
     expect(countLayerGroups(SNAPSHOT, "local")).toBe(1) // mode
   })
 
@@ -111,12 +106,6 @@ describe("settings-layers", () => {
       vivid: 65,
     })
     expect(extractGroupPatch(SNAPSHOT, "local", "mode")).toEqual({ mode: "light" })
-  })
-
-  it("omits user tier from workspaceIcon cascade chain", () => {
-    const iconState = inspectSettingGroup(SNAPSHOT, "workspaceIcon", "local", true)
-    expect(iconState.chain.map((c) => c.origin)).toEqual(["default", "project", "local"])
-    expect(iconState.sourceAtActive).toBe("project")
   })
 
   it("shortens config paths cleanly for display", () => {

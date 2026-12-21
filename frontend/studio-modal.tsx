@@ -22,7 +22,7 @@ import {
   DropdownMenuTrigger,
 } from "babavoss/ui"
 import { useStudio } from "./context.tsx"
-import { WorkspaceAvatar } from "./workspace-icon.tsx"
+import { WorkspaceAvatar } from "./icons.tsx"
 
 export type ModalScope =
   | { readonly kind: "workspace"; readonly view: "skills" | "audit" | "settings" }
@@ -52,7 +52,7 @@ export function StudioModal({
   readonly onClose: () => void
   readonly children: ReactNode
 }) {
-  const { projects, activeProject, settings, skillEntries, selectProject, navigate } = useStudio()
+  const { projects, activeProject, skillEntries, selectProject, navigate } = useStudio()
 
   useEffect(() => {
     if (suspended) {
@@ -82,9 +82,6 @@ export function StudioModal({
   const skillTitle = scope.kind === "skill" ? activeSkill?.title ?? scope.skillSlug : null
 
   const workspaceLabel = activeProject?.name ?? "Workspace"
-  const workspaceIcon = activeProject ? settings.workspaceIcon ?? activeProject.icon : undefined
-  const workspaceColor = activeProject ? settings.workspaceColor ?? activeProject.iconColor : undefined
-  const workspaceFgColor = activeProject ? settings.workspaceIconColor ?? activeProject.iconFgColor : undefined
 
   const viewLabel =
     scope.kind === "new-workspace"
@@ -176,13 +173,7 @@ export function StudioModal({
                     scope.kind === "workspace" ? "text-foreground" : "text-muted-foreground hover:text-foreground",
                   )}
                 >
-                  <WorkspaceAvatar
-                    name={workspaceLabel}
-                    icon={workspaceIcon}
-                    color={workspaceColor}
-                    iconColor={workspaceFgColor}
-                    size="sm"
-                  />
+                  <WorkspaceAvatar name={workspaceLabel} />
                   <span className="truncate font-medium">{workspaceLabel}</span>
                   <ChevronDownIcon className="size-3 shrink-0 opacity-50" aria-hidden />
                 </button>
@@ -224,13 +215,7 @@ export function StudioModal({
                       }}
                       className="gap-2"
                     >
-                      <WorkspaceAvatar
-                        name={proj.name}
-                        icon={isCurrent ? workspaceIcon : proj.icon}
-                        color={isCurrent ? workspaceColor : proj.iconColor}
-                        iconColor={isCurrent ? workspaceFgColor : proj.iconFgColor}
-                        size="sm"
-                      />
+                      <WorkspaceAvatar name={proj.name} />
                       <span className="min-w-0 flex-1 truncate">{proj.name}</span>
                       {proj.isGit && proj.branch && (
                         <span className="max-w-24 truncate font-mono text-badge text-subtle-foreground">

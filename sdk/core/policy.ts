@@ -1,12 +1,10 @@
-// Pure check of host calls against declared capability scopes, with path globbing and allowlists
+// Pure check of host calls: file paths against their declared scope, and well-formed commands and URLs
 
 import { ERROR_CODES } from "../contracts/index.ts"
 import type {
   CapabilityDecision,
   CapabilityEvalRequest,
-  ExecCapabilityScope,
   FsCapabilityScope,
-  NetCapabilityScope,
 } from "../contracts/index.ts"
 
 const SHELL_META_RE = /[;&|`$<>()\n\r]/
@@ -121,7 +119,7 @@ function checkFsScope(
     return {
       allowed: false,
       code: ERROR_CODES.E_CAPABILITY_DENIED,
-      reason: `capability ${req.capability} is not declared`,
+      reason: `skill "${req.skill}" did not declare ${req.capability} in surface.json`,
     }
   }
 
@@ -161,136 +159,34 @@ function checkFsScope(
   return { allowed: true }
 }
 
-function checkExecScope(
-  req: CapabilityEvalRequest,
-  declaredScope: ExecCapabilityScope | undefined,
-): CapabilityDecision {
-  if (!declaredScope) {
-    return {
-      allowed: false,
-      code: ERROR_CODES.E_CAPABILITY_DENIED,
-      reason: "capability host.exec is not declared",
-    }
-  }
-
-  const cmd = req.command?.trim() ?? ""
-
-  if (cmd.length === 0 || SHELL_META_RE.test(cmd)) {
-    return {
-      allowed: false,
-      code: ERROR_CODES.E_CAPABILITY_DENIED,
-      reason: `invalid executable command "${cmd}"`,
-    }
-  }
-
-  if (!declaredScope.commands.includes(cmd)) {
-    return {
-      allowed: false,
-      code: ERROR_CODES.E_CAPABILITY_DENIED,
-      reason: `command "${cmd}" is not declared in manifest host.exec allowlist`,
-    }
-  }
-
-  const cwdToCheck = req.canonicalCwd ?? req.cwd
-
-  if (cwdToCheck) {
-    if (declaredScope.cwd && declaredScope.cwd.length > 0 && !matchesAnyPath(cwdToCheck, declaredScope.cwd, req.workspaceRoot)) {
-      return {
-        allowed: false,
-        code: ERROR_CODES.E_CAPABILITY_DENIED,
-        reason: `cwd "${cwdToCheck}" is outside declared host.exec cwd scope`,
-      }
-    }
-  }
-
-  return { allowed: true }
+function invalid(reason: string): CapabilityDecision {
+  return { allowed: false, code: ERROR_CODES.E_INVALID_REQUEST, reason }
 }
 
-function matchesHostPattern(hostname: string, hostWithPort: string, pattern: string): boolean {
-  const norm = pattern.trim().toLowerCase()
+function checkExec(command = ""): CapabilityDecision {
+  const cmd = command.trim()
 
-  if (norm === hostname || norm === hostWithPort) {
-    return true
-  }
-  if (norm.startsWith("*.")) {
-    const suffix = norm.slice(1)
-
-    return hostname.endsWith(suffix) && hostname.length > suffix.length
-  }
-
-  return false
+  return cmd.length === 0 || SHELL_META_RE.test(cmd)
+    ? invalid(`invalid executable command "${cmd}": name one executable and pass the rest as args`)
+    : { allowed: true }
 }
 
-function checkNetScope(
-  req: CapabilityEvalRequest,
-  declaredScope: NetCapabilityScope | undefined,
-): CapabilityDecision {
-  if (!declaredScope) {
-    return {
-      allowed: false,
-      code: ERROR_CODES.E_CAPABILITY_DENIED,
-      reason: "capability host.net is not declared",
-    }
-  }
+function checkNet(rawUrl = ""): CapabilityDecision {
+  const protocol = URL.canParse(rawUrl) ? new URL(rawUrl).protocol : ""
 
-  if (!req.netUrl) {
-    return {
-      allowed: false,
-      code: ERROR_CODES.E_CAPABILITY_DENIED,
-      reason: "capability host.net requires a URL",
-    }
-  }
-
-  let parsed: URL
-
-  try {
-    parsed = new URL(req.netUrl)
-  } catch {
-    return {
-      allowed: false,
-      code: ERROR_CODES.E_CAPABILITY_DENIED,
-      reason: `invalid URL "${req.netUrl}"`,
-    }
-  }
-
-  if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
-    return {
-      allowed: false,
-      code: ERROR_CODES.E_CAPABILITY_DENIED,
-      reason: `disallowed URL protocol "${parsed.protocol}"`,
-    }
-  }
-
-  const hostname = parsed.hostname.toLowerCase()
-  const hostWithPort = parsed.host.toLowerCase()
-
-  if (!declaredScope.hosts.some((pattern) => matchesHostPattern(hostname, hostWithPort, pattern))) {
-    return {
-      allowed: false,
-      code: ERROR_CODES.E_CAPABILITY_DENIED,
-      reason: `host "${hostWithPort}" is not in declared host.net allowlist`,
-    }
-  }
-
-  return { allowed: true }
+  return protocol === "http:" || protocol === "https:"
+    ? { allowed: true }
+    : invalid(`invalid URL "${rawUrl}": host.net takes an absolute http or https URL`)
 }
 
+// Checks that a host call is well formed and that a file path stays inside its surface.json scope.
 export function evaluateCapability(req: CapabilityEvalRequest): CapabilityDecision {
-  if (!req.declared || !(req.capability in req.declared)) {
-    return {
-      allowed: false,
-      code: ERROR_CODES.E_CAPABILITY_DENIED,
-      reason: `skill "${req.skill}" did not declare ${req.capability} in surface.json`,
-    }
-  }
-
   if (req.capability === "host.exec") {
-    return checkExecScope(req, req.declared["host.exec"])
+    return checkExec(req.command)
   }
-
   if (req.capability === "host.net") {
-    return checkNetScope(req, req.declared["host.net"])
+    return checkNet(req.netUrl)
   }
 
-  return checkFsScope(req, req.declared[req.capability])
+  return checkFsScope(req, req.declared?.[req.capability])
 }

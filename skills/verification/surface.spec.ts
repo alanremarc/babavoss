@@ -37,7 +37,6 @@ describe("verification skill (black-box story)", () => {
       skill: "verification",
       declaredCapabilities: {
         "host.fs.read": { paths: ["$WORKSPACE/verification/**", "$WORKSPACE/.local/verification/**"] },
-        "host.exec": { commands: ["git"] },
       },
       create: (host) => createVerificationSurface(host),
       host: {

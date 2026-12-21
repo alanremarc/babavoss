@@ -10,8 +10,6 @@ var (
 	policyDeclared = &contracts.CapabilityDeclarations{
 		FsRead:  &contracts.FsCapabilityScope{Paths: []string{"$WORKSPACE/**"}},
 		FsWrite: &contracts.FsCapabilityScope{Paths: []string{"$WORKSPACE/notes/**"}},
-		Exec:    &contracts.ExecCapabilityScope{Commands: []string{"git"}, Cwd: []string{"$WORKSPACE"}},
-		Net:     &contracts.NetCapabilityScope{Hosts: []string{"api.github.com", "*.example.com"}},
 	}
 )
 
@@ -99,61 +97,24 @@ func TestEvaluateCapabilitySymlinkEscapeAndTraversal(t *testing.T) {
 	}
 }
 
-func TestEvaluateCapabilityExecAndNet(t *testing.T) {
-	okExec := EvaluateCapability(contracts.CapabilityEvalRequest{
-		Skill:         "notes",
-		Capability:    contracts.CapExec,
-		WorkspaceRoot: "/work",
-		Declared:      policyDeclared,
-		Command:       "git",
-		Cwd:           "/work",
-		CanonicalCwd:  "/work",
-	})
-	if !okExec.Allowed {
-		t.Fatalf("expected git exec allowed, got %+v", okExec)
+func TestEvaluateCapabilityExecAndNetNeedNoDeclaration(t *testing.T) {
+	exec := func(command string) contracts.CapabilityDecision {
+		return EvaluateCapability(contracts.CapabilityEvalRequest{Capability: contracts.CapExec, Command: command})
 	}
-
-	shellMeta := EvaluateCapability(contracts.CapabilityEvalRequest{
-		Skill:         "notes",
-		Capability:    contracts.CapExec,
-		WorkspaceRoot: "/work",
-		Declared:      policyDeclared,
-		Command:       "git; rm -rf /",
-	})
-	if shellMeta.Allowed {
-		t.Fatalf("expected shell metacharacter command denied")
+	net := func(url string) contracts.CapabilityDecision {
+		return EvaluateCapability(contracts.CapabilityEvalRequest{Capability: contracts.CapNet, NetURL: url})
 	}
-
-	okNet := EvaluateCapability(contracts.CapabilityEvalRequest{
-		Skill:         "notes",
-		Capability:    contracts.CapNet,
-		WorkspaceRoot: "/work",
-		Declared:      policyDeclared,
-		NetURL:        "https://sub.example.com/v1/items",
-	})
-	if !okNet.Allowed {
-		t.Fatalf("expected *.example.com allowed, got %+v", okNet)
+	if got := exec("git"); !got.Allowed {
+		t.Fatalf("an undeclared command must run, got %+v", got)
 	}
-
-	deniedNet := EvaluateCapability(contracts.CapabilityEvalRequest{
-		Skill:         "notes",
-		Capability:    contracts.CapNet,
-		WorkspaceRoot: "/work",
-		Declared:      policyDeclared,
-		NetURL:        "https://evil.org/exfil",
-	})
-	if deniedNet.Allowed {
-		t.Fatalf("expected evil.org denied")
+	if got := net("https://api.example.com/v1/items"); !got.Allowed {
+		t.Fatalf("an undeclared host must be reachable, got %+v", got)
 	}
-
-	badProto := EvaluateCapability(contracts.CapabilityEvalRequest{
-		Skill:         "notes",
-		Capability:    contracts.CapNet,
-		WorkspaceRoot: "/work",
-		Declared:      policyDeclared,
-		NetURL:        "file:///etc/passwd",
-	})
-	if badProto.Allowed {
-		t.Fatalf("expected file:// protocol denied")
+	for name, got := range map[string]contracts.CapabilityDecision{
+		"shell string": exec("git; ls"), "no command": exec(" "), "no url": net(""), "file url": net("file:///etc/passwd"),
+	} {
+		if got.Allowed || got.Code != contracts.E_INVALID_REQUEST {
+			t.Fatalf("%s: got %+v, want E_INVALID_REQUEST", name, got)
+		}
 	}
 }

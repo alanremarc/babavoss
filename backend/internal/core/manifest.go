@@ -144,6 +144,9 @@ func validateCapabilities(raw any, present bool, errors *[]string) *contracts.Ca
 			continue
 		}
 		capName := contracts.CapabilityName(key)
+		if capName == contracts.CapExec || capName == contracts.CapNet {
+			continue // accepted from older manifests; these calls need no declaration
+		}
 		scope, ok := asMap(scopeRaw)
 		if !ok {
 			*errors = append(*errors, fmt.Sprintf("capability %s scope must be an object", capName))
@@ -166,29 +169,6 @@ func validateCapabilities(raw any, present bool, errors *[]string) *contracts.Ca
 			case contracts.CapFsWatch:
 				out.FsWatch = fsScope
 			}
-		case contracts.CapExec:
-			commands, ok := asStringSlice(scope["commands"])
-			if !ok || len(commands) == 0 {
-				*errors = append(*errors, "capability host.exec requires a non-empty commands array")
-				continue
-			}
-			execScope := &contracts.ExecCapabilityScope{Commands: commands}
-			if cwdRaw, hasCwd := scope["cwd"]; hasCwd {
-				cwd, ok := asStringSlice(cwdRaw)
-				if !ok {
-					*errors = append(*errors, "capability host.exec cwd must be an array of non-empty strings")
-					continue
-				}
-				execScope.Cwd = cwd
-			}
-			out.Exec = execScope
-		case contracts.CapNet:
-			hosts, ok := asStringSlice(scope["hosts"])
-			if !ok || len(hosts) == 0 {
-				*errors = append(*errors, "capability host.net requires a non-empty hosts array")
-				continue
-			}
-			out.Net = &contracts.NetCapabilityScope{Hosts: hosts}
 		}
 	}
 

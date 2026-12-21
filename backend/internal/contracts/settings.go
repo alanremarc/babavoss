@@ -40,18 +40,15 @@ const (
 type StudioSettingKey string
 
 const (
-	SettingKeyMode               StudioSettingKey = "mode"
-	SettingKeyTheme              StudioSettingKey = "theme"
-	SettingKeyHue                StudioSettingKey = "hue"
-	SettingKeyTint               StudioSettingKey = "tint"
-	SettingKeyVivid              StudioSettingKey = "vivid"
-	SettingKeySide               StudioSettingKey = "side"
-	SettingKeyMotion             StudioSettingKey = "motion"
-	SettingKeyScale              StudioSettingKey = "scale"
-	SettingKeyCalls              StudioSettingKey = "calls"
-	SettingKeyWorkspaceIcon      StudioSettingKey = "workspaceIcon"
-	SettingKeyWorkspaceColor     StudioSettingKey = "workspaceColor"
-	SettingKeyWorkspaceIconColor StudioSettingKey = "workspaceIconColor"
+	SettingKeyMode   StudioSettingKey = "mode"
+	SettingKeyTheme  StudioSettingKey = "theme"
+	SettingKeyHue    StudioSettingKey = "hue"
+	SettingKeyTint   StudioSettingKey = "tint"
+	SettingKeyVivid  StudioSettingKey = "vivid"
+	SettingKeySide   StudioSettingKey = "side"
+	SettingKeyMotion StudioSettingKey = "motion"
+	SettingKeyScale  StudioSettingKey = "scale"
+	SettingKeyCalls  StudioSettingKey = "calls"
 )
 
 // SettingsLayerOrigin identifies where an effective setting value originated.
@@ -66,35 +63,29 @@ const (
 
 // StudioSettings is the resolved Studio appearance, layout, and host call control configuration.
 type StudioSettings struct {
-	SchemaVersion      int            `json:"schemaVersion"`
-	Mode               AppearanceMode `json:"mode"`
-	Theme              ThemePresetId  `json:"theme"`
-	Hue                float64        `json:"hue"`
-	Tint               float64        `json:"tint"`
-	Vivid              float64        `json:"vivid"`
-	Side               RailSide       `json:"side"`
-	Motion             MotionPref     `json:"motion"`
-	Scale              float64        `json:"scale"`
-	Calls              CallControls   `json:"calls"`
-	WorkspaceIcon      string         `json:"workspaceIcon,omitempty"`
-	WorkspaceColor     string         `json:"workspaceColor,omitempty"`
-	WorkspaceIconColor string         `json:"workspaceIconColor,omitempty"`
+	SchemaVersion int            `json:"schemaVersion"`
+	Mode          AppearanceMode `json:"mode"`
+	Theme         ThemePresetId  `json:"theme"`
+	Hue           float64        `json:"hue"`
+	Tint          float64        `json:"tint"`
+	Vivid         float64        `json:"vivid"`
+	Side          RailSide       `json:"side"`
+	Motion        MotionPref     `json:"motion"`
+	Scale         float64        `json:"scale"`
+	Calls         CallControls   `json:"calls"`
 }
 
 // StudioSettingsPatch is a sparse override layer applied onto DefaultStudioSettings.
 type StudioSettingsPatch struct {
-	Mode               *AppearanceMode `json:"mode,omitempty"`
-	Theme              *ThemePresetId  `json:"theme,omitempty"`
-	Hue                *float64        `json:"hue,omitempty"`
-	Tint               *float64        `json:"tint,omitempty"`
-	Vivid              *float64        `json:"vivid,omitempty"`
-	Side               *RailSide       `json:"side,omitempty"`
-	Motion             *MotionPref     `json:"motion,omitempty"`
-	Scale              *float64        `json:"scale,omitempty"`
-	Calls              *CallControls   `json:"calls,omitempty"`
-	WorkspaceIcon      *string         `json:"workspaceIcon,omitempty"`
-	WorkspaceColor     *string         `json:"workspaceColor,omitempty"`
-	WorkspaceIconColor *string         `json:"workspaceIconColor,omitempty"`
+	Mode   *AppearanceMode `json:"mode,omitempty"`
+	Theme  *ThemePresetId  `json:"theme,omitempty"`
+	Hue    *float64        `json:"hue,omitempty"`
+	Tint   *float64        `json:"tint,omitempty"`
+	Vivid  *float64        `json:"vivid,omitempty"`
+	Side   *RailSide       `json:"side,omitempty"`
+	Motion *MotionPref     `json:"motion,omitempty"`
+	Scale  *float64        `json:"scale,omitempty"`
+	Calls  *CallControls   `json:"calls,omitempty"`
 }
 
 // SettingsLayers holds the sanitized per-layer patches for settings.

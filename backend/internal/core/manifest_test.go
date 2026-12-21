@@ -1,10 +1,6 @@
 package core
 
-import (
-	"testing"
-
-	"github.com/alanremarc/babavoss/backend/internal/contracts"
-)
+import "testing"
 
 func TestValidateManifest(t *testing.T) {
 	valid := ValidateManifest(map[string]any{
@@ -97,7 +93,7 @@ func TestValidateManifestJSON(t *testing.T) {
 	if badSettings.OK {
 		t.Fatalf("expected non-boolean settings field to fail validation")
 	}
-	if !res.Manifest.Capabilities.Has(contracts.CapFsRead) {
+	if res.Manifest.Capabilities.FsRead == nil {
 		t.Fatalf("expected host.fs.read capability")
 	}
 }

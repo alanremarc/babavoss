@@ -1,4 +1,6 @@
-// Workspace monogram derivation and fallback avatar component for Baba Studio
+// Workspace monogram and its avatar
+
+import { cn } from "babavoss/ui"
 
 export function projectMonogram(name: string): string {
   const cleaned = name.trim()
@@ -25,14 +27,14 @@ export function projectMonogram(name: string): string {
   return single.slice(0, 2).toUpperCase()
 }
 
-export function ProjectMonogram({ name, className }: { readonly name: string; readonly className?: string }) {
+export function WorkspaceAvatar({ name, className }: { readonly name: string; readonly className?: string }) {
   return (
     <span
       aria-hidden
-      className={
-        className ??
-        "inline-flex size-full items-center justify-center rounded-[4px] text-[11px] font-semibold tracking-tight leading-none uppercase select-none"
-      }
+      className={cn(
+        "inline-flex size-4 shrink-0 items-center justify-center rounded-[3px] bg-foreground/[0.08] text-[8px] leading-none font-semibold tracking-tight text-foreground uppercase select-none",
+        className,
+      )}
     >
       {projectMonogram(name)}
     </span>

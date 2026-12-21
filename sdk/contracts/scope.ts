@@ -1,4 +1,4 @@
-// Config layers and the check of host calls against a skill's declared capability scopes
+// Config layers and the check of a host call before it runs
 
 import type { ErrorCode } from "./errors.ts"
 import type { CapabilityDeclarations, CapabilityName } from "./manifest.ts"
@@ -13,8 +13,6 @@ export interface CapabilityEvalRequest {
   readonly targetPath?: string
   readonly canonicalTargetPath?: string
   readonly command?: string
-  readonly cwd?: string
-  readonly canonicalCwd?: string
   readonly netUrl?: string
 }
 

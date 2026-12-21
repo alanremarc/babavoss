@@ -18,7 +18,7 @@ import { useStudio } from "./context.tsx"
 import type { SkillEntry } from "./skill-entry.ts"
 import { hurtNote } from "./skills/workspace.tsx"
 import { cleanTabTitle, TabPill } from "./tab-pill.tsx"
-import { WorkspaceAvatar } from "./workspace-icon.tsx"
+import { WorkspaceAvatar } from "./icons.tsx"
 import { workspaceLabel } from "./workspace-switcher.tsx"
 
 export type HomeView = "skills" | "audit" | "settings"
@@ -436,13 +436,7 @@ export function SkillsLauncher() {
                       className="flex cursor-pointer items-center justify-between gap-2 rounded-[5px] bg-foreground/[0.05] px-2.5 py-2 text-meta text-foreground hover:bg-foreground/[0.09]"
                     >
                       <span className="flex min-w-0 items-center gap-2">
-                        <WorkspaceAvatar
-                          name={proj.name}
-                          icon={proj.icon}
-                          color={proj.iconColor}
-                          iconColor={proj.iconFgColor}
-                          size="sm"
-                        />
+                        <WorkspaceAvatar name={proj.name} />
                         <span className="truncate">Switch to {proj.name}</span>
                       </span>
                       <CornerDownLeftIcon className="size-3 shrink-0 text-subtle-foreground" aria-hidden />

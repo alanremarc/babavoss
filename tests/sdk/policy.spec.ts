@@ -8,8 +8,6 @@ import { evaluateCapability, matchesPathPattern, normalizePosixPath } from "../.
 const DECLARED: CapabilityDeclarations = {
   "host.fs.read": { paths: ["$WORKSPACE/**"] },
   "host.fs.write": { paths: ["$WORKSPACE/notes/**"] },
-  "host.exec": { commands: ["git"], cwd: ["$WORKSPACE"] },
-  "host.net": { hosts: ["api.github.com", "*.example.com"] },
 }
 
 describe("capability policy evaluator", () => {
@@ -75,47 +73,19 @@ describe("capability policy evaluator", () => {
     expect(traversal.allowed).toBe(false)
   })
 
-  it("enforces exec command allowlist, shell meta rejection, and net host allowlist", () => {
-    expect(
-      evaluateCapability({
-        skill: "notes",
-        capability: "host.exec",
-        workspaceRoot: "/work",
-        declared: DECLARED,
-        command: "git",
-        cwd: "/work",
-        canonicalCwd: "/work",
-      }).allowed,
-    ).toBe(true)
+  it("needs no declaration for exec and net, and refuses malformed ones", () => {
+    const check = (capability: "host.exec" | "host.net", rest: { command?: string; netUrl?: string }) =>
+      evaluateCapability({ skill: "notes", capability, workspaceRoot: "/work", declared: undefined, ...rest })
 
-    expect(
-      evaluateCapability({
-        skill: "notes",
-        capability: "host.exec",
-        workspaceRoot: "/work",
-        declared: DECLARED,
-        command: "git; rm -rf /",
-      }).allowed,
-    ).toBe(false)
-
-    expect(
-      evaluateCapability({
-        skill: "notes",
-        capability: "host.net",
-        workspaceRoot: "/work",
-        declared: DECLARED,
-        netUrl: "https://sub.example.com/v1/items",
-      }).allowed,
-    ).toBe(true)
-
-    expect(
-      evaluateCapability({
-        skill: "notes",
-        capability: "host.net",
-        workspaceRoot: "/work",
-        declared: DECLARED,
-        netUrl: "https://evil.org/exfil",
-      }).allowed,
-    ).toBe(false)
+    expect(check("host.exec", { command: "git" }).allowed).toBe(true)
+    expect(check("host.net", { netUrl: "https://api.example.com/v1/items" }).allowed).toBe(true)
+    for (const bad of [
+      check("host.exec", { command: "git; ls" }),
+      check("host.exec", {}),
+      check("host.net", { netUrl: "file:///etc/passwd" }),
+      check("host.net", {}),
+    ]) {
+      expect(bad).toMatchObject({ allowed: false, code: ERROR_CODES.E_INVALID_REQUEST })
+    }
   })
 })

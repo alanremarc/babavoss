@@ -11,7 +11,6 @@ describe("explorer skill (black-box story)", () => {
       skill: "explorer",
       declaredCapabilities: {
         "host.fs.read": { paths: ["$WORKSPACE/**"] },
-        "host.exec": { commands: ["git"] },
       },
       create: (host) => createExplorerSurface(host),
       host: {

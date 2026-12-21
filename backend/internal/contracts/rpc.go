@@ -318,9 +318,6 @@ type ApiProjectSummary struct {
 	IsWorktree  bool   `json:"isWorktree,omitempty"`
 	Branch      string `json:"branch,omitempty"`
 	RepoRoot    string `json:"repoRoot,omitempty"`
-	Icon        string `json:"icon,omitempty"`
-	IconColor   string `json:"iconColor,omitempty"`
-	IconFgColor string `json:"iconFgColor,omitempty"`
 	Exists      bool   `json:"exists"`
 	SkillCount  int    `json:"skillCount"`
 	OpenTasks   int    `json:"openTasks"`

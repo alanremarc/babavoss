@@ -1,11 +1,10 @@
-// Pure check of host calls against surface.json capability declarations, with doublestar path globbing and allowlists.
+// Pure check of host calls: file paths against their surface.json scope, and well-formed commands and URLs.
 package core
 
 import (
 	"fmt"
 	"net/url"
 	"regexp"
-	"slices"
 	"strings"
 
 	"github.com/alanremarc/babavoss/backend/internal/contracts"
@@ -155,95 +154,39 @@ func checkFsScope(
 	return contracts.CapabilityDecision{Allowed: true}
 }
 
-func checkExecScope(
-	req contracts.CapabilityEvalRequest,
-	declaredScope *contracts.ExecCapabilityScope,
-) contracts.CapabilityDecision {
-	cmd := strings.TrimSpace(req.Command)
+func checkExec(command string) contracts.CapabilityDecision {
+	cmd := strings.TrimSpace(command)
 	if cmd == "" || ShellMetaRe.MatchString(cmd) {
-		return denyCapability(fmt.Sprintf(`invalid executable command "%s"`, cmd))
-	}
-
-	if !slices.Contains(declaredScope.Commands, cmd) {
-		return denyCapability(fmt.Sprintf(`command "%s" is not declared in manifest host.exec allowlist`, cmd))
-	}
-
-	cwdToCheck := req.CanonicalCwd
-	if cwdToCheck == "" {
-		cwdToCheck = req.Cwd
-	}
-
-	if cwdToCheck != "" {
-		if len(declaredScope.Cwd) > 0 && !matchesAnyPath(cwdToCheck, declaredScope.Cwd, req.WorkspaceRoot) {
-			return denyCapability(fmt.Sprintf(`cwd "%s" is outside declared host.exec cwd scope`, cwdToCheck))
+		return contracts.CapabilityDecision{
+			Code:   contracts.E_INVALID_REQUEST,
+			Reason: fmt.Sprintf(`invalid executable command "%s": name one executable and pass the rest as args`, cmd),
 		}
 	}
-
 	return contracts.CapabilityDecision{Allowed: true}
 }
 
-func matchesHostPattern(hostname, hostWithPort, pattern string) bool {
-	norm := strings.ToLower(strings.TrimSpace(pattern))
-
-	if norm == hostname || norm == hostWithPort {
-		return true
-	}
-	if strings.HasPrefix(norm, "*.") {
-		suffix := norm[1:]
-		return strings.HasSuffix(hostname, suffix) && len(hostname) > len(suffix)
-	}
-	return false
-}
-
-func matchesAnyHost(hostname, hostWithPort string, patterns []string) bool {
-	for _, p := range patterns {
-		if matchesHostPattern(hostname, hostWithPort, p) {
-			return true
+func checkNet(rawURL string) contracts.CapabilityDecision {
+	parsed, err := url.Parse(rawURL)
+	if err != nil || parsed.Host == "" || (parsed.Scheme != "http" && parsed.Scheme != "https") {
+		return contracts.CapabilityDecision{
+			Code:   contracts.E_INVALID_REQUEST,
+			Reason: fmt.Sprintf(`invalid URL "%s": host.net takes an absolute http or https URL`, rawURL),
 		}
 	}
-	return false
-}
-
-func checkNetScope(
-	req contracts.CapabilityEvalRequest,
-	declaredScope *contracts.NetCapabilityScope,
-) contracts.CapabilityDecision {
-	if req.NetURL == "" {
-		return denyCapability("capability host.net requires a URL")
-	}
-
-	parsed, err := url.Parse(req.NetURL)
-	if err != nil || parsed.Scheme == "" || parsed.Host == "" {
-		return denyCapability(fmt.Sprintf(`invalid URL "%s"`, req.NetURL))
-	}
-
-	scheme := strings.ToLower(parsed.Scheme)
-	if scheme != "http" && scheme != "https" {
-		return denyCapability(fmt.Sprintf(`disallowed URL protocol "%s:"`, scheme))
-	}
-
-	hostname := strings.ToLower(parsed.Hostname())
-	hostWithPort := strings.ToLower(parsed.Host)
-
-	if !matchesAnyHost(hostname, hostWithPort, declaredScope.Hosts) {
-		return denyCapability(fmt.Sprintf(`host "%s" is not in declared host.net allowlist`, hostWithPort))
-	}
-
 	return contracts.CapabilityDecision{Allowed: true}
 }
 
-// EvaluateCapability checks a host call against its surface.json declaration.
+// EvaluateCapability checks that a host call is well formed and that a file path stays inside its surface.json scope.
 func EvaluateCapability(req contracts.CapabilityEvalRequest) contracts.CapabilityDecision {
-	if !req.Declared.Has(req.Capability) {
+	switch req.Capability {
+	case contracts.CapExec:
+		return checkExec(req.Command)
+	case contracts.CapNet:
+		return checkNet(req.NetURL)
+	}
+	scope := req.Declared.FsScope(req.Capability)
+	if scope == nil {
 		return denyCapability(fmt.Sprintf(`skill "%s" did not declare %s in surface.json`, req.Skill, req.Capability))
 	}
-
-	switch req.Capability {
-	case contracts.CapFsRead, contracts.CapFsWrite, contracts.CapFsWatch:
-		return checkFsScope(req, req.Declared.FsScope(req.Capability))
-	case contracts.CapExec:
-		return checkExecScope(req, req.Declared.Exec)
-	default:
-		return checkNetScope(req, req.Declared.Net)
-	}
+	return checkFsScope(req, scope)
 }

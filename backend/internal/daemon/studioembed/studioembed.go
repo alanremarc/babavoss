@@ -44,10 +44,7 @@ type StudioSettings struct {
 	Vivid         float64 `json:"vivid"`
 	Side          string  `json:"side"`
 	Motion        string  `json:"motion"`
-	Scale          float64 `json:"scale"`
-	WorkspaceIcon      string  `json:"workspaceIcon,omitempty"`
-	WorkspaceColor     string  `json:"workspaceColor,omitempty"`
-	WorkspaceIconColor string  `json:"workspaceIconColor,omitempty"`
+	Scale         float64 `json:"scale"`
 }
 
 // DefaultStudioSettings returns the default Baba Studio appearance settings.

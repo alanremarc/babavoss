@@ -209,16 +209,14 @@ func (d *DaemonHostCapabilities) prepare(
 			return call, invalidParams(method, err)
 		}
 		call.target = core.ExecTarget(p.Command, p.Args, label)
-		cwd, canonicalCwd := workspace, workspace
+		canonicalCwd := workspace
 		if p.Cwd != "" {
-			cwd, canonicalCwd, err = resolveCanonicalPath(p.Cwd, workspace)
+			_, canonicalCwd, err = resolveCanonicalPath(p.Cwd, workspace)
 			if err != nil {
 				return call, outsideScope(fmt.Sprintf("failed to canonicalize cwd %q: %v", p.Cwd, err))
 			}
 		}
 		call.eval.Command = p.Command
-		call.eval.Cwd = filepath.ToSlash(cwd)
-		call.eval.CanonicalCwd = filepath.ToSlash(canonicalCwd)
 		call.run = func(ctx context.Context) (any, error) { return d.execCommand(ctx, p, canonicalCwd) }
 		return call, nil
 

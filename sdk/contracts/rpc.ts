@@ -201,9 +201,6 @@ export interface ApiProjectSummary extends ProjectRecord {
   readonly isWorktree?: boolean
   readonly branch?: string
   readonly repoRoot?: string
-  readonly icon?: string
-  readonly iconColor?: string
-  readonly iconFgColor?: string
   readonly exists: boolean
   readonly skillCount: number
   readonly openTasks: number

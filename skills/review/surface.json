@@ -5,10 +5,5 @@
   "description": "Multi-perspective change review with deterministic score arithmetic, builder answers, and head-bound signatures",
   "entry": "./surface.ts",
   "ui": "./ui/index.tsx",
-  "dist": "./dist",
-  "capabilities": {
-    "host.exec": {
-      "commands": ["git"]
-    }
-  }
+  "dist": "./dist"
 }

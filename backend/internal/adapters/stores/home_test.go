@@ -1,4 +1,4 @@
-// Unit tests for BABAVOSS_HOME/SURFACE_HOME path resolution, legacy migration, daemon port parsing, and atomic file writes.
+// Unit tests for BABAVOSS_HOME/SURFACE_HOME path resolution, daemon port parsing, and atomic file writes.
 package stores
 
 import (
@@ -83,69 +83,6 @@ func TestResolveSurfaceHomeOverrideAndEnv(t *testing.T) {
 		fromExplicit.LiveCacheDir != filepath.Join(explicitRoot, "cache", "live") ||
 		fromExplicit.GlobalSkillsDir != filepath.Join(explicitRoot, "skills") {
 		t.Fatalf("unexpected resolved paths: %+v", fromExplicit)
-	}
-}
-
-func TestMigrateLegacyHome(t *testing.T) {
-	fakeHome := t.TempDir()
-	t.Setenv("HOME", fakeHome)
-	t.Setenv("BABAVOSS_HOME", "")
-	t.Setenv("SURFACE_HOME", "")
-
-	legacy := filepath.Join(fakeHome, ".surface")
-	if err := os.MkdirAll(filepath.Join(legacy, "saves"), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.MkdirAll(filepath.Join(legacy, "audit"), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(legacy, "settings.json"), []byte(`{"theme":"dark"}`), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(legacy, "projects.json"), []byte(`{"projects":[]}`), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(legacy, "open-tasks.json"), []byte(`["t1"]`), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(legacy, "saves", "t1.save.json"), []byte(`{"taskId":"t1"}`), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(legacy, "daemon.json"), []byte(`{"pid":999}`), 0o600); err != nil {
-		t.Fatal(err)
-	}
-
-	paths := ResolveSurfaceHome("")
-	if err := MigrateLegacyHome(paths); err != nil {
-		t.Fatalf("MigrateLegacyHome failed: %v", err)
-	}
-
-	gotSettings, err := os.ReadFile(paths.SettingsFile)
-	if err != nil || string(gotSettings) != `{"theme":"dark"}` {
-		t.Fatalf("migrated settings = (%q, %v)", string(gotSettings), err)
-	}
-	gotOpen, err := os.ReadFile(paths.OpenTasksFile)
-	if err != nil || string(gotOpen) != `["t1"]` {
-		t.Fatalf("migrated open tasks = (%q, %v)", string(gotOpen), err)
-	}
-	gotSave, err := os.ReadFile(filepath.Join(paths.SavesDir, "t1.save.json"))
-	if err != nil || string(gotSave) != `{"taskId":"t1"}` {
-		t.Fatalf("migrated save = (%q, %v)", string(gotSave), err)
-	}
-	if _, err := os.Stat(paths.DaemonFile); !os.IsNotExist(err) {
-		t.Fatalf("ephemeral daemon.json should not be migrated")
-	}
-
-	// Idempotent: second call does not overwrite newer files in ~/.babavoss
-	if err := os.WriteFile(paths.SettingsFile, []byte(`{"theme":"light"}`), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	if err := MigrateLegacyHome(paths); err != nil {
-		t.Fatalf("second MigrateLegacyHome failed: %v", err)
-	}
-	gotAfter, _ := os.ReadFile(paths.SettingsFile)
-	if string(gotAfter) != `{"theme":"light"}` {
-		t.Fatalf("expected idempotent migration, got %q", string(gotAfter))
 	}
 }
 

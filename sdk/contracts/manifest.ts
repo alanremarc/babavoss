@@ -14,21 +14,12 @@ export interface FsCapabilityScope {
   readonly paths: readonly string[]
 }
 
-export interface ExecCapabilityScope {
-  readonly commands: readonly string[]
-  readonly cwd?: readonly string[]
-}
-
-export interface NetCapabilityScope {
-  readonly hosts: readonly string[]
-}
-
+// The file paths a task may reach. host.exec and host.net need no declaration: they are labelled, recorded, and
+// controlled instead.
 export interface CapabilityDeclarations {
   readonly "host.fs.read"?: FsCapabilityScope
   readonly "host.fs.write"?: FsCapabilityScope
   readonly "host.fs.watch"?: FsCapabilityScope
-  readonly "host.exec"?: ExecCapabilityScope
-  readonly "host.net"?: NetCapabilityScope
 }
 
 export interface SurfaceManifest {

@@ -616,22 +616,16 @@ func settingsToPatch(s contracts.StudioSettings) contracts.StudioSettingsPatch {
 	side := s.Side
 	motion := s.Motion
 	scale := s.Scale
-	workspaceIcon := s.WorkspaceIcon
-	workspaceColor := s.WorkspaceColor
-	workspaceIconColor := s.WorkspaceIconColor
 	return contracts.StudioSettingsPatch{
-		Mode:               &mode,
-		Theme:              &theme,
-		Hue:                &hue,
-		Tint:               &tint,
-		Vivid:              &vivid,
-		Side:               &side,
-		Motion:             &motion,
-		Scale:              &scale,
-		Calls:              core.SanitizeCallControls(&s.Calls),
-		WorkspaceIcon:      &workspaceIcon,
-		WorkspaceColor:     &workspaceColor,
-		WorkspaceIconColor: &workspaceIconColor,
+		Mode:   &mode,
+		Theme:  &theme,
+		Hue:    &hue,
+		Tint:   &tint,
+		Vivid:  &vivid,
+		Side:   &side,
+		Motion: &motion,
+		Scale:  &scale,
+		Calls:  core.SanitizeCallControls(&s.Calls),
 	}
 }
 
@@ -664,15 +658,6 @@ func applySettingsPatch(base contracts.StudioSettings, patch contracts.StudioSet
 		out.Scale = *clean.Scale
 	}
 	out.Calls = core.OverlayCallControls(out.Calls, clean.Calls)
-	if clean.WorkspaceIcon != nil {
-		out.WorkspaceIcon = *clean.WorkspaceIcon
-	}
-	if clean.WorkspaceColor != nil {
-		out.WorkspaceColor = *clean.WorkspaceColor
-	}
-	if clean.WorkspaceIconColor != nil {
-		out.WorkspaceIconColor = *clean.WorkspaceIconColor
-	}
 	return out
 }
 
@@ -716,18 +701,6 @@ func mergeSettingsPatches(base, overlay contracts.StudioSettingsPatch) contracts
 		merged = core.OverlayCallControls(merged, cleanOverlay.Calls)
 		out.Calls = &merged
 	}
-	if cleanOverlay.WorkspaceIcon != nil {
-		v := *cleanOverlay.WorkspaceIcon
-		out.WorkspaceIcon = &v
-	}
-	if cleanOverlay.WorkspaceColor != nil {
-		v := *cleanOverlay.WorkspaceColor
-		out.WorkspaceColor = &v
-	}
-	if cleanOverlay.WorkspaceIconColor != nil {
-		v := *cleanOverlay.WorkspaceIconColor
-		out.WorkspaceIconColor = &v
-	}
 	return out
 }
 
@@ -740,10 +713,7 @@ func isSettingsPatchEmpty(p contracts.StudioSettingsPatch) bool {
 		p.Side == nil &&
 		p.Motion == nil &&
 		p.Scale == nil &&
-		p.Calls == nil &&
-		p.WorkspaceIcon == nil &&
-		p.WorkspaceColor == nil &&
-		p.WorkspaceIconColor == nil
+		p.Calls == nil
 }
 
 func (s *FileSettingsStore) loadUnlocked() (contracts.StudioSettings, error) {
@@ -959,12 +929,6 @@ func (s *FileSettingsStore) ResetLayer(ctx context.Context, layer contracts.Conf
 			current.Scale = nil
 		case contracts.SettingKeyCalls:
 			current.Calls = nil
-		case contracts.SettingKeyWorkspaceIcon:
-			current.WorkspaceIcon = nil
-		case contracts.SettingKeyWorkspaceColor:
-			current.WorkspaceColor = nil
-		case contracts.SettingKeyWorkspaceIconColor:
-			current.WorkspaceIconColor = nil
 		}
 	}
 	raw.StudioSettingsPatch = core.SanitizeSettingsPatch(&current)

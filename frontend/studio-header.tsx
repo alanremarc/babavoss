@@ -12,7 +12,7 @@ import {
 import type { ApiTaskSummary } from "../sdk/contracts/index.ts"
 import { useStudio } from "./context.tsx"
 import { TabPill } from "./tab-pill.tsx"
-import { WorkspaceAvatar } from "./workspace-icon.tsx"
+import { WorkspaceAvatar } from "./icons.tsx"
 import { MoreHorizontalIcon } from "lucide-react"
 
 export interface StripTab {
@@ -25,9 +25,6 @@ export interface StripWorkspaceGroup {
   readonly projectDir: string
   readonly projectSlug?: string
   readonly name: string
-  readonly icon?: string
-  readonly iconColor?: string
-  readonly iconFgColor?: string
   readonly tabs: readonly StripTab[]
 }
 
@@ -130,12 +127,8 @@ export function StudioHeader({
                   >
                     <WorkspaceAvatar
                       name={group.name}
-                      icon={group.icon}
-                      color={group.iconColor}
-                      iconColor={group.iconFgColor}
-                      size="sm"
                       className={cn(
-                        "size-5 rounded-[4px] text-[9px] [&_svg]:size-3",
+                        "size-5 rounded-[4px] text-[9px]",
                         !hasActive && !collapsed && "opacity-85",
                       )}
                     />

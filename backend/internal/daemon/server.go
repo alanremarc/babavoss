@@ -348,7 +348,6 @@ type Daemon struct {
 // New constructs a Daemon configured from opts without binding a port yet.
 func New(opts Options) *Daemon {
 	paths := stores.ResolveSurfaceHome(opts.Home)
-	_ = stores.MigrateLegacyHome(paths)
 	requestedPort := stores.ResolveDaemonPort(opts.Port)
 
 	defaultProjectDir := opts.DefaultProjectDir
@@ -459,7 +458,7 @@ func New(opts Options) *Daemon {
 	if opts.HeadlessRuntime != nil {
 		d.headless = opts.HeadlessRuntime
 	} else {
-		d.headless = headless.NewDefaultCompositeRuntime()
+		d.headless = headless.NewQjsRuntime()
 	}
 
 	return d
@@ -842,18 +841,15 @@ func (d *Daemon) serveOpenRedirect(w http.ResponseWriter, r *http.Request) {
 
 func toEmbedSettings(s contracts.StudioSettings) *studioembed.StudioSettings {
 	return &studioembed.StudioSettings{
-		SchemaVersion:      s.SchemaVersion,
-		Mode:               string(s.Mode),
-		Theme:              string(s.Theme),
-		Hue:                s.Hue,
-		Tint:               s.Tint,
-		Vivid:              s.Vivid,
-		Side:               string(s.Side),
-		Motion:             string(s.Motion),
-		Scale:              s.Scale,
-		WorkspaceIcon:      s.WorkspaceIcon,
-		WorkspaceColor:     s.WorkspaceColor,
-		WorkspaceIconColor: s.WorkspaceIconColor,
+		SchemaVersion: s.SchemaVersion,
+		Mode:          string(s.Mode),
+		Theme:         string(s.Theme),
+		Hue:           s.Hue,
+		Tint:          s.Tint,
+		Vivid:         s.Vivid,
+		Side:          string(s.Side),
+		Motion:        string(s.Motion),
+		Scale:         s.Scale,
 	}
 }
 

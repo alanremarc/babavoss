@@ -10,9 +10,6 @@
   "capabilities": {
     "host.fs.read": {
       "paths": ["$WORKSPACE/**"]
-    },
-    "host.exec": {
-      "commands": ["git"]
     }
   }
 }

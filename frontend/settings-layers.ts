@@ -11,22 +11,15 @@ import {
 } from "../sdk/contracts/index.ts"
 import { matchCuratedTheme } from "../sdk/ui/theme.ts"
 
-export type SettingGroupId = "workspaceIcon" | "mode" | "theme" | "scale" | "side" | "motion"
+export type SettingGroupId = "mode" | "theme" | "scale" | "side" | "motion"
 
 export interface SettingGroupDef {
   readonly id: SettingGroupId
   readonly label: string
   readonly keys: readonly StudioSettingKey[]
-  readonly workspaceOnly?: boolean
 }
 
 export const SETTING_GROUPS: Readonly<Record<SettingGroupId, SettingGroupDef>> = {
-  workspaceIcon: {
-    id: "workspaceIcon",
-    label: "Workspace icon",
-    keys: ["workspaceIcon", "workspaceColor", "workspaceIconColor"],
-    workspaceOnly: true,
-  },
   mode: { id: "mode", label: "Mode", keys: ["mode"] },
   theme: { id: "theme", label: "Theme", keys: ["theme", "hue", "tint", "vivid"] },
   scale: { id: "scale", label: "Text size", keys: ["scale"] },
@@ -154,28 +147,6 @@ export function formatGroupValue(groupId: SettingGroupId, settings: StudioSettin
       return capitalize(settings.side)
     case "motion":
       return capitalize(settings.motion)
-    case "workspaceIcon": {
-      const parts: string[] = []
-      if (settings.workspaceIcon) {
-        if (settings.workspaceIcon.startsWith("emoji:")) {
-          parts.push(settings.workspaceIcon.slice("emoji:".length))
-        } else if (settings.workspaceIcon.startsWith("icon:")) {
-          parts.push(settings.workspaceIcon.slice("icon:".length))
-        } else {
-          parts.push(settings.workspaceIcon)
-        }
-      } else {
-        parts.push("Monogram")
-      }
-      if (settings.workspaceColor) {
-        parts.push(capitalize(settings.workspaceColor))
-      }
-      if (settings.workspaceIconColor) {
-        parts.push(`fg:${capitalize(settings.workspaceIconColor)}`)
-      }
-
-      return parts.join(" · ")
-    }
   }
 }
 
@@ -233,9 +204,6 @@ export function countLayerGroups(snapshot: LayeredSettingsSnapshot | null, layer
   const ids = Object.keys(SETTING_GROUPS) as SettingGroupId[]
   let count = 0
   for (const id of ids) {
-    if (layer === "user" && SETTING_GROUPS[id].workspaceOnly) {
-      continue
-    }
     if (hasGroupInLayer(snapshot, layer, id)) {
       count += 1
     }
@@ -263,7 +231,7 @@ export function inspectSettingGroup(
 
   const definedMap: Record<SettingsLayerOrigin, boolean> = {
     default: true,
-    user: !group.workspaceOnly && hasGroupInLayer(snapshot, "user", groupId),
+    user: hasGroupInLayer(snapshot, "user", groupId),
     project: isProject && hasGroupInLayer(snapshot, "project", groupId),
     local: isProject && hasGroupInLayer(snapshot, "local", groupId),
   }
@@ -313,7 +281,6 @@ export function inspectSettingGroup(
   const effectiveIdx = origins.indexOf(effectiveOrigin)
 
   const chain: CascadeStep[] = origins
-    .filter((o) => !(group.workspaceOnly && o === "user"))
     .map((origin) => {
       const idx = origins.indexOf(origin)
       const defined = definedMap[origin]

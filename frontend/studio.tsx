@@ -40,7 +40,7 @@ import type {
 import { AuditPage } from "./audit.tsx"
 import { SkillsLauncher } from "./babavoss-page.tsx"
 import { StudioContext, type StudioBootstrap } from "./context.tsx"
-import { DesktopWallpaper } from "./desktop-wallpaper.tsx"
+import { StudioHome } from "./studio-home.tsx"
 import { HeldCalls } from "./held-calls.tsx"
 import { ProjectPicker } from "./project-picker.tsx"
 import { SettingsPage } from "./settings.tsx"
@@ -170,12 +170,6 @@ function listSkillCapabilities(apiSkill?: ApiSkillSummary): readonly string[] {
   if (caps["host.fs.watch"]) {
     out.push("host.fs.watch")
   }
-  if (caps["host.exec"]) {
-    out.push("host.exec")
-  }
-  if (caps["host.net"]) {
-    out.push("host.net")
-  }
 
   return out
 }
@@ -269,7 +263,7 @@ function SkillSettingsPanel({
             )}
             {apiSkill && (
               <AboutRow
-                label="Capabilities"
+                label="File access"
                 value={caps.length > 0 ? caps.join(" · ") : "None declared"}
                 mono={caps.length > 0}
               />
@@ -1777,7 +1771,6 @@ export function Studio({ bootstrap }: { readonly bootstrap: StudioBootstrap }) {
       const key = proj?.slug ?? (dir || "__global__")
       let bucket = grouped.get(key)
       if (!bucket) {
-        const isCurrent = Boolean(proj && activeProject?.slug === proj.slug)
         const orphanWorktree = Boolean(proj?.isWorktree && proj.repoRoot)
         const name = proj
           ? orphanWorktree
@@ -1792,9 +1785,6 @@ export function Studio({ bootstrap }: { readonly bootstrap: StudioBootstrap }) {
             projectDir: dir,
             ...(proj ? { projectSlug: proj.slug } : {}),
             name,
-            icon: isCurrent ? (settings.workspaceIcon ?? proj?.icon) : proj?.icon,
-            iconColor: isCurrent ? (settings.workspaceColor ?? proj?.iconColor) : proj?.iconColor,
-            iconFgColor: isCurrent ? (settings.workspaceIconColor ?? proj?.iconFgColor) : proj?.iconFgColor,
             tabs: [],
           },
         }
@@ -1810,9 +1800,6 @@ export function Studio({ bootstrap }: { readonly bootstrap: StudioBootstrap }) {
     tasks,
     projects,
     activeProject?.slug,
-    settings.workspaceIcon,
-    settings.workspaceColor,
-    settings.workspaceIconColor,
     promptware,
     openingTasks,
     warmTaskIds,
@@ -2057,7 +2044,7 @@ export function Studio({ bootstrap }: { readonly bootstrap: StudioBootstrap }) {
           )}
 
           <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
-              {/* Base layer: Desktop wallpaper (default / behind modals) */}
+              {/* Base layer: home (default / behind modals) */}
               <section
                 aria-hidden={!showBasePanel || undefined}
                 inert={!showBasePanel || isModalRoute || undefined}
@@ -2066,7 +2053,7 @@ export function Studio({ bootstrap }: { readonly bootstrap: StudioBootstrap }) {
                   showBasePanel ? "visible z-10" : "pointer-events-none invisible z-0",
                 )}
               >
-                <DesktopWallpaper
+                <StudioHome
                   onOpenLauncher={(projectSlug) => {
                     if (projectSlug && projectSlug !== activeProject?.slug) {
                       selectProject(projectSlug)

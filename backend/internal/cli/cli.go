@@ -314,7 +314,7 @@ Usage:
   baba [taskId|skill] journal                        Read the project journal, shared by its worktrees
 
 Flags:
-  --headless         Boot task in headless VM (Lightpanda / QuickJS)
+  --headless         Boot task in headless VM (QuickJS)
   --id <taskId>      Explicit taskId when opening or resuming a saved checkpoint
   --all              Include closed auto-checkpointed tasks in `+"`baba tasks`"+`
   --gen <N>          Optimistic concurrency generation for mutations

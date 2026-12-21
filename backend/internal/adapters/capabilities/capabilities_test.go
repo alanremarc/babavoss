@@ -6,7 +6,6 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
-	"net/url"
 	"os"
 	"path/filepath"
 	"slices"
@@ -124,7 +123,6 @@ func TestDeclaredScopeSymlinkEscapeAndAudit(t *testing.T) {
 	declared := &contracts.CapabilityDeclarations{
 		FsRead:  &contracts.FsCapabilityScope{Paths: []string{"$WORKSPACE/notes/**"}},
 		FsWrite: &contracts.FsCapabilityScope{Paths: []string{"$WORKSPACE/notes/**"}},
-		Exec:    &contracts.ExecCapabilityScope{Commands: []string{"echo"}},
 	}
 	skill := makeTestSkill(workspace, declared)
 	sctx := contracts.HostSyscallContext{
@@ -179,7 +177,7 @@ func TestDeclaredScopeSymlinkEscapeAndAudit(t *testing.T) {
 		t.Fatalf("dangling symlink target should not have been created outside workspace")
 	}
 
-	// 4. Allowed exec works; unallowlisted exec is blocked.
+	// 4. Exec needs no declaration.
 	execRes, err := caps.Execute(ctx, contracts.CapExec, contracts.ExecParams{
 		Command: "echo",
 		Args:    []string{"ok"},
@@ -190,13 +188,6 @@ func TestDeclaredScopeSymlinkEscapeAndAudit(t *testing.T) {
 	er := execRes.(contracts.ExecResult)
 	if er.ExitCode != 0 || strings.TrimSpace(er.Stdout) != "ok" {
 		t.Fatalf("unexpected exec result: %+v", er)
-	}
-
-	_, err = caps.Execute(ctx, contracts.CapExec, contracts.ExecParams{
-		Command: "ls",
-	}, sctx)
-	if !errors.As(err, &denied) || denied.Shape.Code != contracts.E_CAPABILITY_DENIED {
-		t.Fatalf("expected unallowlisted ls blocked, got %v", err)
 	}
 
 	// 5. Verify audit log counts.
@@ -216,8 +207,8 @@ func TestDeclaredScopeSymlinkEscapeAndAudit(t *testing.T) {
 			denies++
 		}
 	}
-	if allows != 3 || denies != 3 {
-		t.Fatalf("expected 3 allows and 3 denies, got allows=%d denies=%d", allows, denies)
+	if allows != 3 || denies != 2 {
+		t.Fatalf("expected 3 allows and 2 denies, got allows=%d denies=%d", allows, denies)
 	}
 }
 
@@ -396,13 +387,7 @@ func TestExecTimeoutNonZeroAndCwdEscape(t *testing.T) {
 	caps := NewDaemonHostCapabilities(audit, nil)
 	defer caps.Close()
 
-	declared := &contracts.CapabilityDeclarations{
-		Exec: &contracts.ExecCapabilityScope{
-			Commands: []string{"sh", "false", "sleep"},
-			Cwd:      []string{"$WORKSPACE/**"},
-		},
-	}
-	skill := makeTestSkill(workspace, declared)
+	skill := makeTestSkill(workspace, nil)
 	sctx := contracts.HostSyscallContext{TaskID: "p-exec", Skill: skill, WorkspaceRoot: workspace}
 
 	// Non-zero exit code returns ExecResult cleanly (not an error).
@@ -416,16 +401,7 @@ func TestExecTimeoutNonZeroAndCwdEscape(t *testing.T) {
 		t.Fatalf("expected non-zero exitCode from false")
 	}
 
-	// Symlink cwd escape outside workspace is denied.
 	var denied *CapabilityDeniedError
-	_, err = caps.Execute(ctx, contracts.CapExec, contracts.ExecParams{
-		Command: "false",
-		Cwd:     "out-link",
-	}, sctx)
-	if !errors.As(err, &denied) || denied.Shape.Code != contracts.E_CAPABILITY_DENIED {
-		t.Fatalf("expected cwd symlink escape denied, got %v", err)
-	}
-
 	// Timeout returns E_INTERNAL error.
 	_, err = caps.Execute(ctx, contracts.CapExec, contracts.ExecParams{
 		Command:   "sleep",
@@ -437,7 +413,7 @@ func TestExecTimeoutNonZeroAndCwdEscape(t *testing.T) {
 	}
 }
 
-func TestHostNetAllowlistManualRedirectAndAuditSanitization(t *testing.T) {
+func TestHostNetManualRedirectAndAuditSanitization(t *testing.T) {
 	ctx := context.Background()
 	workspace := canonicalizeWorkspace(t.TempDir())
 
@@ -455,21 +431,11 @@ func TestHostNetAllowlistManualRedirectAndAuditSanitization(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	parsedSrv, err := url.Parse(srv.URL)
-	if err != nil {
-		t.Fatal(err)
-	}
-
 	audit := newMemAuditLog()
 	caps := NewDaemonHostCapabilities(audit, nil)
 	defer caps.Close()
 
-	declared := &contracts.CapabilityDeclarations{
-		Net: &contracts.NetCapabilityScope{
-			Hosts: []string{parsedSrv.Host},
-		},
-	}
-	skill := makeTestSkill(workspace, declared)
+	skill := makeTestSkill(workspace, nil)
 	sctx := contracts.HostSyscallContext{TaskID: "p-net", Skill: skill, WorkspaceRoot: workspace}
 
 	// Allowed POST with headers, body, and secret query param (stripped in audit).
@@ -498,22 +464,13 @@ func TestHostNetAllowlistManualRedirectAndAuditSanitization(t *testing.T) {
 		t.Fatalf("expected 302 manual redirect status, got %d", redirRes.(contracts.NetResult).Status)
 	}
 
-	// Unallowlisted host is denied.
-	var denied *CapabilityDeniedError
-	_, err = caps.Execute(ctx, contracts.CapNet, contracts.NetParams{
-		URL: "https://evil.example.com/data",
-	}, sctx)
-	if !errors.As(err, &denied) || denied.Shape.Code != contracts.E_CAPABILITY_DENIED {
-		t.Fatalf("expected unallowlisted host denied, got %v", err)
-	}
-
 	// Audit target must omit query string secrets.
 	events, err := audit.Read(ctx, "p-net")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(events) != 3 {
-		t.Fatalf("expected 3 audit events, got %d", len(events))
+	if len(events) != 2 {
+		t.Fatalf("expected 2 audit events, got %d", len(events))
 	}
 	if strings.Contains(events[0].Target, "secret123") || !strings.HasSuffix(events[0].Target, "/echo") {
 		t.Fatalf("expected sanitized audit target without query string, got %q", events[0].Target)

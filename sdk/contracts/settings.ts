@@ -22,9 +22,6 @@ export interface StudioSettings {
   readonly motion: MotionPref
   readonly scale: number
   readonly calls?: CallControls
-  readonly workspaceIcon?: string
-  readonly workspaceColor?: string
-  readonly workspaceIconColor?: string
 }
 
 export type StudioSettingKey = keyof Omit<StudioSettings, "schemaVersion">

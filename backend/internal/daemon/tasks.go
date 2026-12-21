@@ -2538,15 +2538,6 @@ func applyPatchInMemory(base contracts.StudioSettings, patch contracts.StudioSet
 		out.Scale = *clean.Scale
 	}
 	out.Calls = core.OverlayCallControls(out.Calls, clean.Calls)
-	if clean.WorkspaceIcon != nil {
-		out.WorkspaceIcon = *clean.WorkspaceIcon
-	}
-	if clean.WorkspaceColor != nil {
-		out.WorkspaceColor = *clean.WorkspaceColor
-	}
-	if clean.WorkspaceIconColor != nil {
-		out.WorkspaceIconColor = *clean.WorkspaceIconColor
-	}
 	return out
 }
 
@@ -2559,10 +2550,7 @@ func isSettingsPatchEmpty(p contracts.StudioSettingsPatch) bool {
 		p.Side == nil &&
 		p.Motion == nil &&
 		p.Scale == nil &&
-		p.Calls == nil &&
-		p.WorkspaceIcon == nil &&
-		p.WorkspaceColor == nil &&
-		p.WorkspaceIconColor == nil
+		p.Calls == nil
 }
 
 // PreviewSettings broadcasts live appearance_push over WS without persisting to disk.
@@ -2723,12 +2711,6 @@ func (d *Daemon) ListProjects(ctx context.Context) (contracts.ApiProjectsRespons
 		if exists {
 			gitMeta = fspicker.InspectGit(normalized)
 		}
-		var wsIcon, wsColor, wsIconColor string
-		if projSettings, err := d.GetSettings(ctx, normalized); err == nil {
-			wsIcon = projSettings.WorkspaceIcon
-			wsColor = projSettings.WorkspaceColor
-			wsIconColor = projSettings.WorkspaceIconColor
-		}
 
 		summaries = append(summaries, contracts.ApiProjectSummary{
 			ProjectRecord: rec,
@@ -2737,9 +2719,6 @@ func (d *Daemon) ListProjects(ctx context.Context) (contracts.ApiProjectsRespons
 			IsWorktree:    gitMeta.IsWorktree,
 			Branch:        gitMeta.Branch,
 			RepoRoot:      gitMeta.RepoRoot,
-			Icon:          wsIcon,
-			IconColor:     wsColor,
-			IconFgColor:   wsIconColor,
 			Exists:        exists,
 			SkillCount:    skillCount,
 			OpenTasks:     openTasks,

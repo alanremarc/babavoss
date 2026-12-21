@@ -24,7 +24,7 @@ import type {
   FsDirectoryEntry,
 } from "../sdk/contracts/index.ts"
 import { useStudio } from "./context.tsx"
-import { ProjectMonogram } from "./icons.tsx"
+import { WorkspaceAvatar } from "./icons.tsx"
 import { plural, RING } from "./skills/parts.tsx"
 
 interface FuzzyMatch {
@@ -801,10 +801,7 @@ export function ProjectPicker({
                         : "bg-foreground/[0.06] text-muted-foreground group-hover:text-foreground",
                     )}
                   >
-                    <ProjectMonogram
-                      name={entry.name}
-                      className="inline-flex items-center justify-center text-[9px] font-semibold tracking-tight leading-none uppercase select-none"
-                    />
+                    <WorkspaceAvatar name={entry.name} className="bg-transparent text-[9px] text-inherit" />
                   </span>
                   <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                     <span className="inline-flex items-baseline gap-2">

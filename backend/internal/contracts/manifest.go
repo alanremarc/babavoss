@@ -36,45 +36,12 @@ type FsCapabilityScope struct {
 	Paths []string `json:"paths"`
 }
 
-// ExecCapabilityScope restricts host.exec to allowlisted commands and optional cwds.
-type ExecCapabilityScope struct {
-	Commands []string `json:"commands"`
-	Cwd      []string `json:"cwd,omitempty"`
-}
-
-// NetCapabilityScope restricts host.net to allowlisted host patterns.
-type NetCapabilityScope struct {
-	Hosts []string `json:"hosts"`
-}
-
-// CapabilityDeclarations holds optional per-capability scopes declared in surface.json.
+// CapabilityDeclarations holds the file paths a task may reach, declared in surface.json. host.exec and host.net need
+// no declaration: they are labelled, recorded, and controlled instead.
 type CapabilityDeclarations struct {
-	FsRead  *FsCapabilityScope   `json:"host.fs.read,omitempty"`
-	FsWrite *FsCapabilityScope   `json:"host.fs.write,omitempty"`
-	FsWatch *FsCapabilityScope   `json:"host.fs.watch,omitempty"`
-	Exec    *ExecCapabilityScope `json:"host.exec,omitempty"`
-	Net     *NetCapabilityScope  `json:"host.net,omitempty"`
-}
-
-// Has reports whether cap is present on the declarations struct.
-func (c *CapabilityDeclarations) Has(cap CapabilityName) bool {
-	if c == nil {
-		return false
-	}
-	switch cap {
-	case CapFsRead:
-		return c.FsRead != nil
-	case CapFsWrite:
-		return c.FsWrite != nil
-	case CapFsWatch:
-		return c.FsWatch != nil
-	case CapExec:
-		return c.Exec != nil
-	case CapNet:
-		return c.Net != nil
-	default:
-		return false
-	}
+	FsRead  *FsCapabilityScope `json:"host.fs.read,omitempty"`
+	FsWrite *FsCapabilityScope `json:"host.fs.write,omitempty"`
+	FsWatch *FsCapabilityScope `json:"host.fs.watch,omitempty"`
 }
 
 // FsScope returns the filesystem scope for host.fs.read/write/watch, or nil.
@@ -101,7 +68,7 @@ func (c *CapabilityDeclarations) DeclaredNames() []CapabilityName {
 	}
 	out := make([]CapabilityName, 0, len(CapabilityNames))
 	for _, cap := range CapabilityNames {
-		if c.Has(cap) {
+		if c.FsScope(cap) != nil {
 			out = append(out, cap)
 		}
 	}

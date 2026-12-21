@@ -39,7 +39,7 @@ interface Point {
 }
 
 // Monotone cubic (Fritsch–Carlson): smooth, but never overshoots past a real data point.
-export function smoothPath(pts: readonly Point[]): string {
+function smoothPath(pts: readonly Point[]): string {
   const first = pts[0]
   if (!first) {
     return ""

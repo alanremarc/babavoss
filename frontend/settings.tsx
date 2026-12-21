@@ -56,7 +56,6 @@ import {
   type SettingGroupId,
   type SettingGroupState,
 } from "./settings-layers.ts"
-import { WorkspaceIconPicker } from "./workspace-icon.tsx"
 
 const MODE_OPTIONS: readonly SegmentedOption<AppearanceMode>[] = [
   { value: "light", label: "Light", icon: <SunIcon aria-hidden /> },
@@ -134,7 +133,7 @@ function InheritancePopover({
   const [open, setOpen] = useState(false)
   const canMoveToProject = isProject && state.isSetInActive && activeLayer === "local"
   const canMoveToUser =
-    !state.group.workspaceOnly && state.isSetInActive && (activeLayer === "local" || activeLayer === "project")
+    state.isSetInActive && (activeLayer === "local" || activeLayer === "project")
   const hasActions = Boolean(state.shadowedBy || state.isSetInActive)
 
   return (
@@ -760,7 +759,7 @@ const LAYER_META: Readonly<
 }
 
 export function SettingsPage() {
-  const { settings, layeredSettings, activeProject, resolvedDark, previewSettings, updateSettings, bootstrap, notify } = useStudio()
+  const { settings, layeredSettings, activeProject, resolvedDark, previewSettings, updateSettings, notify } = useStudio()
   const [editLayer, setEditLayer] = useState<ConfigLayer>("local")
   const [onlyModified, setOnlyModified] = useState(false)
 
@@ -785,7 +784,6 @@ export function SettingsPage() {
 
   const states = useMemo(
     () => ({
-      workspaceIcon: inspectSettingGroup(layeredSettings, "workspaceIcon", activeLayer, isProject),
       mode: inspectSettingGroup(layeredSettings, "mode", activeLayer, isProject),
       theme: inspectSettingGroup(layeredSettings, "theme", activeLayer, isProject),
       scale: inspectSettingGroup(layeredSettings, "scale", activeLayer, isProject),
@@ -797,9 +795,7 @@ export function SettingsPage() {
 
   const activeLayerCount = counts[activeLayer]
   const totalModifiedGroups = useMemo(() => {
-    const visible = isProject && activeLayer !== "user"
-      ? [states.workspaceIcon, states.mode, states.theme, states.scale, states.side, states.motion]
-      : [states.mode, states.theme, states.scale, states.side, states.motion]
+    const visible = [states.mode, states.theme, states.scale, states.side, states.motion]
 
     return visible.filter((s) => s.hasAnyOverride).length
   }, [states, isProject, activeLayer])
@@ -848,10 +844,9 @@ export function SettingsPage() {
   )
 
   const visible = (groupState: SettingGroupState) => !onlyModified || groupState.hasAnyOverride
-  const showWorkspaceSection = isProject && activeLayer !== "user" && visible(states.workspaceIcon)
   const showAppearanceSection = visible(states.mode) || visible(states.theme)
   const showInterfaceSection = visible(states.scale) || visible(states.side) || visible(states.motion)
-  const anyVisible = showWorkspaceSection || showAppearanceSection || showInterfaceSection
+  const anyVisible = showAppearanceSection || showInterfaceSection
 
   const rowProps = {
     activeLayer,
@@ -1148,25 +1143,6 @@ export function SettingsPage() {
                       />
                     </SettingRow>
                   )}
-                </Section>
-              )}
-
-              {showWorkspaceSection && (
-                <Section title="Workspace">
-                  <SettingRow
-                    label="Icon"
-                    note="Monogram, icon, emoji, and background/icon colors"
-                    state={states.workspaceIcon}
-                    {...rowProps}
-                  >
-                    <WorkspaceIconPicker
-                      name={activeProject?.name ?? bootstrap.projectName}
-                      icon={layerSettings.workspaceIcon}
-                      color={layerSettings.workspaceColor}
-                      iconColor={layerSettings.workspaceIconColor}
-                      onChange={(patch) => commit(patch)}
-                    />
-                  </SettingRow>
                 </Section>
               )}
 

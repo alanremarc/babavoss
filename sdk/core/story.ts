@@ -159,7 +159,7 @@ function createMockHost(
 
   function enforce(
     capability: CapabilityName,
-    extra: { targetPath?: string; command?: string; cwd?: string; netUrl?: string },
+    extra: { targetPath?: string; command?: string; netUrl?: string },
     params: unknown,
   ): void {
     const decision = evaluateCapability({
@@ -169,7 +169,6 @@ function createMockHost(
       declared,
       ...(extra.targetPath !== undefined ? { targetPath: extra.targetPath, canonicalTargetPath: extra.targetPath } : {}),
       ...(extra.command !== undefined ? { command: extra.command } : {}),
-      ...(extra.cwd !== undefined ? { cwd: extra.cwd, canonicalCwd: extra.cwd } : {}),
       ...(extra.netUrl !== undefined ? { netUrl: extra.netUrl } : {}),
     })
 
@@ -219,7 +218,7 @@ function createMockHost(
     },
 
     async exec(params: ExecParams): Promise<ExecResult> {
-      enforce("host.exec", { command: params.command, ...(params.cwd ? { cwd: params.cwd } : {}) }, params)
+      enforce("host.exec", { command: params.command }, params)
       if (!handlers.exec) {
         throw new MockHostError({ code: ERROR_CODES.E_NOT_FOUND, message: `no mock exec handler for ${params.command}` })
       }

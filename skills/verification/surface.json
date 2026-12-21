@@ -9,9 +9,6 @@
   "capabilities": {
     "host.fs.read": {
       "paths": ["$WORKSPACE/verification/**", "$WORKSPACE/.local/verification/**"]
-    },
-    "host.exec": {
-      "commands": ["git"]
     }
   }
 }

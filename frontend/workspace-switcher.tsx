@@ -22,7 +22,7 @@ import {
 } from "babavoss/ui"
 import type { ApiProjectSummary } from "../sdk/contracts/index.ts"
 import { useStudio } from "./context.tsx"
-import { WorkspaceAvatar } from "./workspace-icon.tsx"
+import { WorkspaceAvatar } from "./icons.tsx"
 
 export function cleanWorkspaceName(name: string): string {
   return name.replace(/\s*\(worktree\)\s*$/i, "").trim() || name
@@ -117,7 +117,7 @@ export function WorkspaceList({
   readonly onPickWorkspace?: () => void
   readonly onNavigateAction?: () => void
 }) {
-  const { projects, tasks, unreadTasks, activeProject, settings, heldCalls, selectProject, removeProject, navigate } =
+  const { projects, tasks, unreadTasks, activeProject, heldCalls, selectProject, removeProject, navigate } =
     useStudio()
   const { topLevelProjects, worktreesByParent } = useWorkspaceTree()
   const [query, setQuery] = useState("")
@@ -336,13 +336,7 @@ export function WorkspaceList({
                   <CornerDownRightIcon className="size-3 text-muted-foreground/70" />
                 </span>
               ) : (
-                <WorkspaceAvatar
-                  name={label}
-                  icon={selected ? settings.workspaceIcon ?? proj.icon : proj.icon}
-                  color={selected ? settings.workspaceColor ?? proj.iconColor : proj.iconColor}
-                  iconColor={selected ? settings.workspaceIconColor ?? proj.iconFgColor : proj.iconFgColor}
-                  size="sm"
-                />
+                <WorkspaceAvatar name={label} />
               )}
               <span
                 className={cn(

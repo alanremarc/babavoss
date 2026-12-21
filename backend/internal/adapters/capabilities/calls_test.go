@@ -7,7 +7,6 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
-	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -48,12 +47,8 @@ func (b *callBench) run(method contracts.CapabilityName, params any) (contracts.
 	return event, string(raw), err
 }
 
-var shellCaps = &contracts.CapabilityDeclarations{
-	Exec: &contracts.ExecCapabilityScope{Commands: []string{"sh"}},
-}
-
 func TestLabelledCallRecordsWhatHappened(t *testing.T) {
-	b := newCallBench(t, shellCaps, nil)
+	b := newCallBench(t, nil, nil)
 	b.sctx.Cause = contracts.CallCause{ID: "rpc-1", Actor: contracts.AuditActorAgent, Handle: "publish", Route: "/draft"}
 
 	event, raw, err := b.run(contracts.CapExec, map[string]any{
@@ -76,7 +71,7 @@ func TestLabelledCallRecordsWhatHappened(t *testing.T) {
 }
 
 func TestOldStyleUnlabelledCall(t *testing.T) {
-	b := newCallBench(t, shellCaps, nil)
+	b := newCallBench(t, nil, nil)
 	event, raw, err := b.run(contracts.CapExec, map[string]any{"command": "sh", "args": []string{"-c", "true", "third"}})
 	if err != nil {
 		t.Fatal(err)
@@ -98,11 +93,7 @@ func TestSensitiveAndNetworkRecording(t *testing.T) {
 		w.WriteHeader(http.StatusTeapot)
 		_, _ = w.Write([]byte("REPLYBODY"))
 	}))
-	parsed, _ := url.Parse(srv.URL)
-	b := newCallBench(t, &contracts.CapabilityDeclarations{
-		Net:  &contracts.NetCapabilityScope{Hosts: []string{parsed.Host}},
-		Exec: shellCaps.Exec,
-	}, nil)
+	b := newCallBench(t, nil, nil)
 
 	params := map[string]any{
 		"url": srv.URL + "/a?q=QUERY", "method": "POST", "body": "SENTBODY",
@@ -142,7 +133,7 @@ func TestSensitiveAndNetworkRecording(t *testing.T) {
 func TestGateRefusalsNeverRunTheCall(t *testing.T) {
 	var refuse error
 	var seen contracts.HostCall
-	b := newCallBench(t, shellCaps, func(_ context.Context, call contracts.HostCall) (time.Duration, error) {
+	b := newCallBench(t, nil, func(_ context.Context, call contracts.HostCall) (time.Duration, error) {
 		seen = call
 		return 90 * time.Second, refuse
 	})
