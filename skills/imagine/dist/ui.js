@@ -8,7 +8,7 @@ import {
   require_jsx_runtime,
   require_jsx_dev_runtime
 } from "./chunk-index-5gtcqgy5.js";
-__chunks(import.meta.url,["1ystt1cm","6v0qv2fx","5gtcqgy5"],[["./ui.js",2],["./chunk-markdown-render-6v0qv2fx.js",2],["./chunk-index-5gtcqgy5.js"]],0);
+__chunks(import.meta.url,["gd90njwb","6v0qv2fx","5gtcqgy5"],[["./ui.js",2],["./chunk-markdown-render-6v0qv2fx.js",2],["./chunk-index-5gtcqgy5.js"]],0);
 
 // node_modules/scheduler/cjs/scheduler.development.js
 var require_scheduler_development = __commonJS(function(exports) {
@@ -18422,7 +18422,7 @@ function connectSurface(options = {}) {
         if (msg.type === "vm_view") {
           result = await surface.view(msg.route);
         } else if (msg.type === "vm_act") {
-          result = await surface.act(msg.handle, msg.payload);
+          result = await surface.act(msg.handle, msg.payload, msg.route ? { route: msg.route } : undefined);
         } else if (msg.type === "vm_dump") {
           result = await surface.dump();
         } else {
@@ -27012,6 +27012,7 @@ function useSurface(route = "/") {
   const [role, setRole] = import_react8.useState(() => bridge.getRole());
   const [error, setError] = import_react8.useState(null);
   const readyPostedRef = import_react8.useRef(false);
+  const refreshSeqRef = import_react8.useRef(0);
   import_react8.useEffect(() => {
     if (view === null || readyPostedRef.current) {
       return;
@@ -27033,25 +27034,34 @@ function useSurface(route = "/") {
     };
   }, [view]);
   import_react8.useEffect(() => {
+    let cancelled = false;
+    const syncOwnRoute = (targetRoute) => {
+      const seq = ++refreshSeqRef.current;
+      bridge.refresh(targetRoute).then((res) => {
+        if (!cancelled && seq === refreshSeqRef.current) {
+          setGen(res.gen);
+          setView(res.view);
+        }
+      }).catch((err) => {
+        if (!cancelled && seq === refreshSeqRef.current) {
+          setError(err instanceof Error ? err.message : String(err));
+        }
+      });
+    };
     const offView = bridge.onView((ev) => {
       setGen(ev.gen);
-      setView(ev.view);
+      if (ev.view.route === route) {
+        refreshSeqRef.current += 1;
+        setView(ev.view);
+      } else {
+        syncOwnRoute(route);
+      }
     });
     const offRole = bridge.onRole((ev) => {
       setRole(ev.role);
       setGen(ev.gen);
     });
-    let cancelled = false;
-    bridge.refresh(route).then((res) => {
-      if (!cancelled) {
-        setGen(res.gen);
-        setView(res.view);
-      }
-    }).catch((err) => {
-      if (!cancelled) {
-        setError(err instanceof Error ? err.message : String(err));
-      }
-    });
+    syncOwnRoute(route);
     return () => {
       cancelled = true;
       offView();
@@ -27059,9 +27069,12 @@ function useSurface(route = "/") {
     };
   }, [bridge, route]);
   const refresh = import_react8.useCallback(async (nextRoute = route) => {
+    const seq = ++refreshSeqRef.current;
     const res = await bridge.refresh(nextRoute);
-    setGen(res.gen);
-    setView(res.view);
+    if (seq === refreshSeqRef.current) {
+      setGen(res.gen);
+      setView(res.view);
+    }
   }, [bridge, route]);
   const act = import_react8.useCallback(async (handle, payload, nextRoute = route) => {
     setError(null);
@@ -27071,7 +27084,18 @@ function useSurface(route = "/") {
     }
     if (res.view) {
       setGen(res.gen);
-      setView(res.view);
+      if (res.view.route === route) {
+        refreshSeqRef.current += 1;
+        setView(res.view);
+      } else {
+        const seq = ++refreshSeqRef.current;
+        bridge.refresh(route).then((own) => {
+          if (seq === refreshSeqRef.current) {
+            setGen(own.gen);
+            setView(own.view);
+          }
+        }).catch(() => {});
+      }
     }
     return res;
   }, [bridge, route]);

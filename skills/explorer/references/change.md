@@ -4,7 +4,7 @@
 
 ## Before opening a file's diff
 
-- **Attend — The map first:** `/explorer/maps/branch` (or `map base=` for another base) says where the change lives; read its `first` and the directories it heats before any hunk.
+- **Attend — The map first:** Read `/change` (or run `map base=` for another base) to see where the change lives before opening any hunk.
 - **Attend — Reached entries and unspecced shipping code:** An entry the change reaches, and touched code that ships with no spec reaching it, take the depth of reading; the rest gets a glance.
 - ~~Read the diff top to bottom, A to Z~~ → **Walk inward by heat, from reached entries or else the hottest directory:** A contract shift surfaces in the first two files instead of at line 800 of a flat patch; a cold edit reached only by a spec the same change edited still earns depth.
 - **Mute — Reading commits patch by patch:** `git log -p` replays the change in the order it was typed; on the map each commit is a chapter that says what its step meant, read before the hunks it holds.

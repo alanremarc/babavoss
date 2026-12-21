@@ -43,7 +43,7 @@ const SNAPSHOT: LayeredSettingsSnapshot = {
     local: { mode: "light" },
   },
   files: {
-    user: "/home/dev/.surface/settings.json",
+    user: "/home/dev/.babavoss/config/settings.json",
     project: "/home/dev/app/.baba/settings.json",
     local: "/home/dev/app/.baba/settings.local.json",
   },
@@ -120,7 +120,7 @@ describe("settings-layers", () => {
   })
 
   it("shortens config paths cleanly for display", () => {
-    expect(shortenConfigPath("/home/dev/.surface/settings.json", "~/.surface/settings.json")).toBe("~/.surface/settings.json")
+    expect(shortenConfigPath("/home/dev/.babavoss/config/settings.json", "~/.babavoss/config/settings.json")).toBe("~/.babavoss/config/settings.json")
     expect(shortenConfigPath("/home/dev/app/.baba/settings.json", ".baba/settings.json")).toBe(".baba/settings.json")
     expect(shortenConfigPath("/home/dev/app/.baba/settings.local.json", ".baba/settings.local.json")).toBe(".baba/settings.local.json")
   })

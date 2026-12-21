@@ -1121,7 +1121,7 @@ const qjsBootstrapJS = `(function() {
           if (msg.type === "vm_view") {
             result = await surfaceRef.view(msg.route);
           } else if (msg.type === "vm_act") {
-            result = await surfaceRef.act(msg.handle, msg.payload);
+            result = await surfaceRef.act(msg.handle, msg.payload, msg.route ? { route: msg.route } : undefined);
           } else if (msg.type === "vm_dump") {
             result = await surfaceRef.dump();
           } else {

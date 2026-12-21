@@ -1874,3 +1874,120 @@ func TestSkillAuditFilterAndSettingsViewWS(t *testing.T) {
 		t.Fatalf("expected expandTrace reset to user false, got %+v", afterReset)
 	}
 }
+
+func TestOpenTasksPersistAcrossDaemonRestart(t *testing.T) {
+	home := t.TempDir()
+	project := t.TempDir()
+
+	makePackedSkill(t, project, "tally", map[string]any{
+		"schemaVersion": 1,
+		"name":          "tally",
+		"version":       "0.1.0",
+		"description":   "Restart persistence tally",
+		"entry":         "./surface.ts",
+		"dist":          "./dist",
+	}, `let n = 0;
+window.__surface = {
+  view: (route) => ({ route, title: "Tally " + n, facts: { n }, handles: [{ name: "inc", description: "Increment" }] }),
+  act: (h) => {
+    if (h !== "inc") return { ok: false, status: 422, reason: "bad handle" };
+    n += 1;
+    return { ok: true, summary: "n=" + n };
+  },
+  dump: () => ({ n }),
+  load: (s) => { if (s && typeof s.n === "number") n = s.n; },
+};`)
+
+	ctx := context.Background()
+	d1 := New(Options{
+		Home:              home,
+		Port:              intPtr(0),
+		DefaultProjectDir: project,
+		WatchSkills:       boolPtr(false),
+	})
+	if _, err := d1.Start(ctx); err != nil {
+		t.Fatalf("d1.Start: %v", err)
+	}
+	if _, err := d1.AddProject(ctx, contracts.ApiAddProjectRequest{Path: project}); err != nil {
+		t.Fatalf("AddProject: %v", err)
+	}
+
+	// Open two tasks: one mutated (saved checkpoint) and one untouched (gen 0, no save file yet).
+	t1, err := d1.OpenTask(ctx, contracts.ApiOpenTaskRequest{Skill: "tally", Headless: true, ProjectDir: project})
+	if err != nil {
+		t.Fatalf("OpenTask t1: %v", err)
+	}
+	if _, err := d1.PerformAct(ctx, contracts.ApiActRequest{TaskID: t1.TaskID, Handle: "inc", Gen: 0, ProjectDir: project}); err != nil {
+		t.Fatalf("PerformAct t1: %v", err)
+	}
+	t2, err := d1.OpenTask(ctx, contracts.ApiOpenTaskRequest{Skill: "tally", ProjectDir: project})
+	if err != nil {
+		t.Fatalf("OpenTask t2: %v", err)
+	}
+
+	if err := d1.Stop(ctx); err != nil {
+		t.Fatalf("d1.Stop: %v", err)
+	}
+
+	// Restart daemon on the same SURFACE_HOME.
+	d2, _ := startTestDaemon(t, Options{
+		Home:              home,
+		Port:              intPtr(0),
+		DefaultProjectDir: project,
+		WatchSkills:       boolPtr(false),
+	})
+
+	listed, err := d2.ListTasks(ctx, true, false)
+	if err != nil {
+		t.Fatalf("d2.ListTasks: %v", err)
+	}
+	byID := map[string]contracts.ApiTaskSummary{}
+	for _, item := range listed.Tasks {
+		byID[item.TaskID] = item
+	}
+	r1, ok1 := byID[t1.TaskID]
+	r2, ok2 := byID[t2.TaskID]
+	if !ok1 || !r1.Open || r1.Gen != 1 || !r1.HasSave {
+		t.Fatalf("expected restored open saved t1, got ok=%v %+v", ok1, r1)
+	}
+	if !ok2 || !r2.Open || r2.Gen != 0 || r2.HasSave {
+		t.Fatalf("expected restored open unsaved t2, got ok=%v %+v", ok2, r2)
+	}
+
+	projs, err := d2.ListProjects(ctx)
+	if err != nil {
+		t.Fatalf("d2.ListProjects: %v", err)
+	}
+	foundProj := false
+	for _, p := range projs.Projects {
+		if p.Path == project {
+			foundProj = true
+			if p.OpenTasks != 2 {
+				t.Fatalf("expected OpenTasks=2 after restart, got %d", p.OpenTasks)
+			}
+		}
+	}
+	if !foundProj {
+		t.Fatalf("project %q not found in ListProjects", project)
+	}
+
+	// Explicitly closing both tasks removes them from open-tasks.json.
+	if _, err := d2.CloseTask(ctx, contracts.ApiCloseTaskRequest{TaskID: t1.TaskID}); err != nil {
+		t.Fatalf("CloseTask t1: %v", err)
+	}
+	if _, err := d2.CloseTask(ctx, contracts.ApiCloseTaskRequest{TaskID: t2.TaskID}); err != nil {
+		t.Fatalf("CloseTask t2: %v", err)
+	}
+	afterClose, err := d2.ListTasks(ctx, true, false)
+	if err != nil {
+		t.Fatalf("d2.ListTasks after close: %v", err)
+	}
+	for _, item := range afterClose.Tasks {
+		if item.Open {
+			t.Fatalf("expected no open tasks after explicit close, found %+v", item)
+		}
+		if item.TaskID == t2.TaskID {
+			t.Fatalf("expected unsaved closed task t2 to vanish, found %+v", item)
+		}
+	}
+}

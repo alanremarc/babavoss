@@ -425,6 +425,7 @@ func ParseSkillDocs(slug, fallbackTitle string, files []PromptDoc) ParsedSkill {
 						When:    trigger,
 						Stance:  "",
 						Gate:    GateReference,
+						File:    doc.File,
 						Source:  source,
 						Flagged: false,
 					})

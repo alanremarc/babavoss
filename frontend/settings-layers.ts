@@ -360,6 +360,10 @@ export function shortenConfigPath(fullPath: string | undefined, fallback: string
   if (babaIdx >= 0) {
     return normalized.slice(babaIdx + 1)
   }
+  const babavossIdx = normalized.lastIndexOf("/.babavoss/")
+  if (babavossIdx >= 0) {
+    return `~${normalized.slice(babavossIdx)}`
+  }
   const surfaceIdx = normalized.lastIndexOf("/.surface/")
   if (surfaceIdx >= 0) {
     return `~${normalized.slice(surfaceIdx)}`

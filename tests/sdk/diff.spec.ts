@@ -2,7 +2,7 @@
 
 import { describe, expect, it } from "bun:test"
 import type { ViewSnapshot } from "../../sdk/contracts/index.ts"
-import { checkGen, computeViewDiff, formatViewRead, RouteCursorStore } from "../../sdk/core/index.ts"
+import { checkGen, computeViewDiff, formatViewDiff, formatViewRead, formatViewSnapshot, RouteCursorStore } from "../../sdk/core/index.ts"
 
 const VIEW_A: ViewSnapshot = {
   route: "/",
@@ -65,5 +65,64 @@ describe("diff & concurrency guard", () => {
   it("checks optimistic concurrency gen strictly", () => {
     expect(checkGen(3, 3)).toEqual({ ok: true })
     expect(checkGen(2, 3)).toEqual({ ok: false, expectedGen: 2, currentGen: 3 })
+  })
+
+  it("formats required params first, expands structured facts, and keeps large diffs compact", () => {
+    const view: ViewSnapshot = {
+      route: "/1",
+      title: "Task",
+      facts: {
+        count: 2,
+        items: [
+          { title: "First", id: 1 },
+          { title: "Second", id: 2 },
+        ],
+        summary: {
+          beta: "b".repeat(40),
+          alpha: "a".repeat(40),
+        },
+      },
+      handles: [
+        {
+          name: "record",
+          description: "Record item",
+          params: {
+            by: { type: "string", required: false },
+            summary: { type: "string", required: true },
+            severity: { type: "blocker|should", required: true },
+            note: { type: "string", required: false },
+          },
+        },
+      ],
+    }
+
+    const snap = formatViewSnapshot("demo (T)", 1, view)
+    expect(snap).toContain("  count: 2")
+    expect(snap).toContain('  items:\n    - {"id":1,"title":"First"}\n    - {"id":2,"title":"Second"}')
+    expect(snap).toContain(`  summary:\n    alpha: "${"a".repeat(40)}"`)
+    expect(snap).toContain("  - record(severity:blocker|should, summary:string, by?:string, note?:string) — Record item")
+
+    const diff = computeViewDiff(
+      { route: "/1", title: "Task", facts: { blob: "x".repeat(80) }, handles: [] },
+      {
+        route: "/1",
+        title: "Task",
+        facts: { blob: "y".repeat(80) },
+        handles: [
+          {
+            name: "sign",
+            description: "Sign it",
+            params: {
+              by: { type: "string", required: false },
+              note: { type: "string", required: true },
+            },
+          },
+        ],
+      },
+    )
+    const diffText = formatViewDiff("demo (T)", 1, 2, diff)
+    expect(diffText).not.toContain("x".repeat(80))
+    expect(diffText).toContain(`  ~ blob: "${"y".repeat(80)}"`)
+    expect(diffText).toContain("  + sign(note:string, by?:string) — Sign it")
   })
 })

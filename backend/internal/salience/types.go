@@ -68,6 +68,7 @@ type Framing struct {
 	When    string          `json:"when"`
 	Stance  string          `json:"stance"`
 	Gate    GateKind        `json:"gate"`
+	File    string          `json:"file,omitempty"`
 	Source  *SourceAnchor   `json:"source,omitempty"`
 	Flagged bool            `json:"flagged"`
 	Metrics *FramingMetrics `json:"metrics,omitempty"`

@@ -1,4 +1,4 @@
-// Layered SHA-256-pinned Capability Permissions view: User global (~/.surface) and Project (.baba/ git-tracked + .local override)
+// Layered SHA-256-pinned Capability Permissions view: User global (~/.babavoss) and Project (.baba/ git-tracked + .local override)
 
 import { useCallback, useEffect, useState } from "react"
 import { ArrowLeftIcon, GitBranchIcon, LaptopIcon, RotateCcwIcon, ShieldAlertIcon, ShieldCheckIcon, ShieldOffIcon, UserIcon } from "lucide-react"

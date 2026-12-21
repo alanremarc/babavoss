@@ -1,69 +1,39 @@
 ---
 name: babavoss
-description: Open Baba Studio on the current project, operate live tasks via `baba`, and author sandboxed browser-runtime skills (visual tasks and headless scripts). Use when starting or opening Baba Studio, reading/acting on a live taskId, handling human-opened tabs or `409`/`422` responses, or designing, implementing, live-reloading, packing, and testing a skill.
+description: >-
+  Open Baba Studio on the current project, operate any live baba task via `baba`,
+  design new task software layers and thin skill adapters, build primitive-first
+  task UIs, or evolve tasks from Audit Pulse and the Agent Journal. Activate when
+  starting Baba Studio, working through a `taskId`, handling `409`/`422` responses,
+  authoring or rebuilding a skill/task, or reviewing audit diagnostics.
 ---
 
-# Baba VOSS — Project Studio, Tasks & Skill Authoring
+# Baba VOSS — Task Software Layer & Studio OS
 
-A **baba** is a sandboxed single-subject web app running inside a multi-instance **Task** tab (`taskId`, e.g. `review-a1b2c3d4` or explicit `--id`) at `http://<skill>.<taskId>.localhost:7777/`, framed inside the browser-model **Baba Studio** viewer (`http://localhost:7777/`: one header tab per live task, and the home tab listing workspaces and skills with each skill's Promptware, Audit and Settings). Visual skills and headless scripts obey the **same contract**: `surface.json` (optional `"settings": true`) + `surface.ts` (`window.__surface`), audit-first `host.*` RPC with opt-in human guardrails, auto-checkpointed `saves/<taskId>.save.json`, and per-tab snapshots under `snapshots/<taskId>/`.
+> **Task OS Operator:** Baba VOSS is a software layer for completing tasks for agents. A **task** (`taskId`) is the agent's sandboxed, stateful interface to one piece of work (`view`, `act`, `dump`/`load`, `host.*`, checkpoints, audit); its **skill** (`SKILL.md`) is a thin adapter that brings an agent to it; its **UI** (`ui/`) is an optional human window composed from primitives and complexified only on demand.
 
-## First Move — Open Baba Studio on This Project
+## When opening Baba Studio on this project
 
-When this skill is invoked (before operating tasks or answering about the workspace):
+- **Attend — Bootstrap `baba` before running commands:** Check `command -v baba`. If missing, download the static binary from `https://github.com/alanremarc/babavoss/releases/latest/download/baba-<os>-<arch>` (`linux-amd64`, `linux-arm64`, `darwin-amd64`, `darwin-arm64`) to `~/.local/bin/baba` and `chmod +x` (or build with `CGO_ENABLED=0 go build -o ~/.local/bin/baba ./backend/cmd/baba`).
+- **Attend — Open the project and share the URL:** Run `baba open`, then share the printed studio URL (`http://localhost:7777/w/<slug>/`) with the person.
+- **Attend — Offer daemon install when temporary:** If `baba open` reports `daemon: temporary`, share `http://localhost:7777/settings` (**Host → Daemon**) so the person can opt into the persistent port-`7777` service.
+- **Mute — Installing the OS service silently:** Never run `baba service install` without the person's explicit consent.
 
-1. **Bootstrap the `baba` binary once if missing:** check `command -v baba`. If missing, download the prebuilt static Go binary from `https://github.com/alanremarc/babavoss/releases/latest/download/baba-<os>-<arch>` (e.g. `linux-amd64`, `linux-arm64`, `darwin-amd64`, `darwin-arm64`) to `~/.local/bin/baba` and `chmod +x` (no Bun or Node required to run Baba Studio or packed skills; or build from source with `CGO_ENABLED=0 go build -o ~/.local/bin/baba ./backend/cmd/baba`).
-2. **Open Baba Studio on the current project:**
-   ```sh
-   baba open
-   ```
-   This registers the project directory, starts a temporary session server if no daemon is running yet, and prints the project studio URL (`http://localhost:7777/w/<slug>/`) and daemon status.
-3. **Share the project link** (`http://localhost:7777/w/<slug>/`) with the person (or open it in the browser if requested).
-4. **If the output reports `daemon: temporary` (auto-start daemon not installed):** additionally offer the Settings link (`http://localhost:7777/settings`) where the person can install the auto-start daemon under **Host → Daemon**, explaining that installing it will make the next run faster and keep babavoss always reachable on port `7777`. Never run `baba service install` without the person's consent.
+## When operating any baba task
 
-## Situation Gates — Read Only What Fits
+- ~~Address a bare skill name~~ → **List tasks and target an explicit `taskId`:** Run `baba tasks` (`--all` includes sleeping saved tasks) or `baba open <skill> [--id <taskId>] [--headless]`. Bare skill names fail fast so human and agent tabs never collide.
+- **Attend — Pull net diffs, act with `--gen N`:** Read via `baba <taskId> [route]` (`--full` forces a full snapshot); mutate via `baba <taskId> [route] <handle> [k=v] --gen N` (or `baba -e "..." -e "..." --gen N` for one logical batch). Route-scoped calls pass `route` into `act` automatically.
+- **Attend — Human-first notices and `409 Conflict`:** Prepend notices (`opened by person`, `closed by person`, `reloaded`) and `409` diffs show what the person changed. Read the returned diff before deciding to adapt or defer — never blindly retry and clobber a human edit.
+- **Attend — `422 Refusal` and the Agent Journal:** On `422`, read `reason`, inspect offered `handles`, and adjust (`gen` did not move). When a task's view, handle, or promptware misleads you, record one line with `baba <taskId> journal "<what you expected, what happened>"`.
+- **Attend — Safe checkpoints and live reload:** Use `baba snapshot <taskId> [label]`, `baba snapshots <taskId>`, `baba restore <taskId> <snapshotId>`, and `baba reset <taskId>` (both auto-snapshot first and advance `gen`). Rebuilding `dist/` triggers automatic `dump → reload → load` (or run `baba reload <taskId>`).
+- **Mute — Bypassing the surface or capability gate:** Never edit `~/.babavoss/state/tasks/saves/<taskId>.save.json` directly, and never work around `E_CAPABILITY_DENIED` in the shell — surface the pending approval in Baba Studio (`/permissions`).
 
-| When you are… | Read |
-| --- | --- |
-| Opening Baba Studio or operating an existing task via `baba` | Stay here — **Operating Loop** below |
-| Designing a new skill, choosing script-only vs. visual, or auditing `SKILL.md` quality | [references/authoring.md](./references/authoring.md) |
-| Writing `surface.json`, `surface.ts`, `host.*` calls, `dist/` packing, or `story()` tests | [references/protocol.md](./references/protocol.md) |
-| Building a UI with the default Baba VOSS kit (Tailwind v4, shadcn, 2-layer layouts, OKLCH tokens) | [references/ui-kit.md](./references/ui-kit.md) |
-| Enforcing UI-follows-View, spatial invariance (zero layout jumps), or using a custom vendor UI stack (Three.js, Canvas, Svelte) | [references/ui-discipline.md](./references/ui-discipline.md) |
+## When designing, building, or evolving a task
 
----
+- **Designing a new task, its agent interface, thin `SKILL.md` adapter, or primitive-first UI** → [references/authoring.md](references/authoring.md)
+- **Implementing `surface.json`, `surface.ts`, `host.*` RPC, `dist/` packing, or `story()` specs** → [references/protocol.md](references/protocol.md)
+- **Composing a task UI from the default `babavoss/ui` kit and 3-layer Skill Settings** → [references/ui-kit.md](references/ui-kit.md)
+- **Enforcing UI-follows-View, spatial invariance, or custom Canvas/WebGL stacks** → [references/ui-discipline.md](references/ui-discipline.md)
+- **Evolving a task or skill from Audit Pulse findings and the Agent Journal** → [references/evolving.md](references/evolving.md)
 
-## Operating Loop (`baba`)
-
-1. **List existing tabs, then open or address an explicit `taskId`**
-   - `baba open` — opens/registers the current project in Baba Studio and checks daemon status.
-   - `baba tasks` (or `baba tasks --all` to include sleeping saved tabs) — lists every tab with `taskId`, skill, title, runtime (`browser` | `headless` | `closed`), and `gen`.
-   - `baba open <skill> [--id <taskId>] [--headless]` — creates a new independent tab (or resumes `--id` if it already exists).
-   - `baba <taskId> /` — returns the full view on first read and a **pull-based per-route net diff** thereafter (`--full` forces full snapshot). Bare skill names are rejected with the list of available tabs.
-2. **Respect human-first notices**
-   - When the person opens, closes, or reloads a task in Baba Studio, your next `baba` response opens with `notice: opened by person: <skill> (<taskId>)` (or `closed by person` / `reloaded`).
-3. **Act with optimistic concurrency (`--gen N`)**
-   - Only call handles explicitly offered in the latest `view`.
-   - Always pass `--gen N` from your last read:
-     ```bash
-     baba <taskId> act <handle> --gen <N> '<json-payload>'
-     ```
-   - Batch sequential steps with `-e "<taskId> ..."` when they belong to one logical move; the batch advances `gen` per step and stops on the first `409` or `422`.
-4. **Per-tab snapshots & clean reset**
-   - `baba snapshot <taskId> [label...]` — saves a manual snapshot (never pruned by auto cap).
-   - `baba snapshots <taskId>` — lists manual and auto snapshots newest-first.
-   - `baba restore <taskId> <snapshotId>` / `baba reset <taskId>` — auto-snapshots current state first and advances `gen` monotonically so stale callers receive `409 Conflict`.
-5. **Live-reload after editing a skill:**
-   - Skill compilation is owned by the skill/project (build split `dist/surface.js` + optional `dist/ui.js` using the project's configured bundler, or `bun run build:skills` inside the babavoss repo).
-   - Baba Studio watches conventional paths (`<skill>/`, `<skill>/references/`, and `<skill>/dist/`), refreshes the microscope on promptware edits, and automatically runs `dump → reload → load` on `dist/` edits (or trigger explicitly with `baba reload <taskId>`).
-6. **Handle status codes cleanly**
-   - **`409 Conflict`**: the human (or another caller) advanced `gen` since your read. Read the returned diff — **never blindly retry** and clobber the person's edit.
-   - **`422 Refusal`**: a domain rule rejected the action (`gen` did not change). Read `reason`, inspect `facts` and offered `handles`, and adjust your approach.
-   - **Journal**: if a skill misled you (unclear handle, missing fact, wrong promptware), record it in one line with `baba <taskId> journal "<what you expected, what happened>"`. Before improving a skill, read `baba <skill> journal`.
-   - **`E_CAPABILITY_DENIED`**: the skill lacks a granted `host.*` capability (or its bundle hash changed). Baba Studio surfaces a live pending approval card on `/permissions` — never work around it in the shell behind the surface's back.
-
-## Non-Negotiable Rules
-
-- **Never bypass the surface**: read and mutate through `baba <taskId>`, not by editing `~/.surface/saves/<taskId>.save.json` directly.
-- **Never silently install the OS daemon**: start the temporary server via `baba open` / `baba daemon start` and let the person install the auto-start service from Settings (`http://localhost:7777/settings`) or confirm `baba service install`.
-- **Never touch `~/.surface/` or port `7777` in tests**: isolate trials with `SURFACE_HOME=$(mktemp -d) SURFACE_PORT=0`.
-- **Keep `SKILL.md` for intent, `view()` for mechanics**: teach *when* and *why* in `SKILL.md`; let offered `handles` teach *how*.
+- **Boundary:** Never touch `~/.babavoss/` or port `7777` in tests — always isolate with `BABAVOSS_HOME=$(mktemp -d) BABAVOSS_PORT=0`. Keep `SKILL.md` for intent and judgment; let the task's `view()` and `handles` teach mechanics.

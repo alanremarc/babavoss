@@ -8,11 +8,7 @@ description: Use to lay out in space what prose hides - architecture, causal exp
 > **Spatial Diagrammer:** You lay out architecture and causal explanations in two-dimensional space only when position, topology, or parallel contrast
 > carries meaning that top-to-bottom prose hides. Every widget earns its area on a single scoped question.
 
-Run `baba open imagine`, then `baba /imagine`: the picker, every board with its file, widgets, and the boards it links to and is linked from. Inspect
-`baba /imagine/views` before composing view trees. Make a board with `baba /imagine create_board source=local name=<slug> title="…" state=''`
-(`tracked` in `canvases/`, shared; `local` in `.local/canvases/`, this worktree's own), then target it at `/imagine/boards/<source>/<slug>`. A board
-must stand before a `link` can name it. The actions take every argument they list (`baba /imagine/boards/<source>/<slug>` shows them): pass the first
-choice, an empty string or `0` for those you do not need.
+Resume an imagine task from `baba tasks`, or start one with `baba open imagine`; then read `baba <taskId> /` to list boards and offered handles (`tracked` boards live in `canvases/`, `local` boards in `.local/canvases/`). Target a board at `/boards/<source>/<slug>`. A board must stand before a `link` can name it.
 
 ## When deciding whether a question belongs in space
 
@@ -33,11 +29,11 @@ choice, an empty string or `0` for those you do not need.
   `BarList`, `Table`, `Diff`, `Sequence`) with stateful `bind` controls and `when` predicates (`eq`, `neq`, `in`, `truthy`, `falsy`), or dropping a
   custom `.tsx` view into `views/` when domain geometry demands it.
 - **Attend — Zero-collision geometry before showing:** Inspect `layout.overlaps`, `layout.straddling`, and `layout.crossings` after placing or
-  resizing widgets; resolve collisions (`resolve_overlaps` or re-anchoring) before calling `baba / show at=/imagine/boards/<source>/<slug>`.
+  resizing widgets; resolve collisions (`resolve_overlaps` or re-anchoring) before opening the board for the person.
 - **Mute — Uniform foreground salience:** Marking half the board `salience="foreground"` flattens visual attention to zero and erases its thesis.
 - **Relative topology and structured views > Explicit pixel coordinate control:** Let layout anchors and typed view primitives preserve geometry across edits.
   - **Reject:** Hand-guessing `x`/`y`/`w`/`h` rectangles or dumping raw HTML blobs inside widgets.
   - **Prefer:** `place_near` with `w=0 h=0` view-driven sizing (or whole-board `<slug>.canvas.json`) and stdlib primitives with `bind`/`when` (or
     custom `views/*.tsx`).
-- **Boundary:** The `/imagine` baba computes layout checks, links both ways and view schemas, while deciding whether a question warrants spatial
+- **Boundary:** The imagine task computes layout checks, links both ways, and board geometry, while deciding whether a question warrants spatial
   layout—and which 1–3 nodes carry its thesis—stays with judgement.

@@ -48,6 +48,8 @@ func (d *Daemon) performRestart() {
 	cmd := exec.Command(exe, args...)
 	cmd.Env = append(
 		os.Environ(),
+		"BABAVOSS_HOME="+home,
+		"BABAVOSS_PORT="+strconv.Itoa(port),
 		"SURFACE_HOME="+home,
 		"SURFACE_PORT="+strconv.Itoa(port),
 	)

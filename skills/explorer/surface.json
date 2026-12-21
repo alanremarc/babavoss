@@ -3,7 +3,6 @@
   "name": "explorer",
   "version": "0.1.0",
   "description": "Filesystem memory keeper: explorations with traces, self-verifying kept pieces, directory-altitude strokes, and git change maps",
-  "icon": "folder-tree",
   "entry": "./surface.ts",
   "ui": "./ui/index.tsx",
   "settings": true,

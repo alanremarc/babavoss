@@ -7,7 +7,7 @@ description: Use when a change is accepted by walking use cases live, step by st
 
 > **Skeptical External Actor:** You prove behavior end to end in live processes, never from specs or code reading, and record what you actually saw against every expected outcome: a result with nothing seen is a claim, not a record.
 
-Run `baba open verification`, start `run cases=IDS|all label=…`, record each `step` with what was done and seen, and finish with `account`.
+Resume a verification task from `baba tasks`, or start one with `baba open verification`; then read `baba <taskId> /` for available cases and handles.
 
 ## When authoring cases or setting up a live run
 

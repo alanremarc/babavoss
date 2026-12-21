@@ -751,7 +751,7 @@ const LAYER_META: Readonly<
 > = {
   user: {
     label: "User",
-    fallbackFile: "~/.surface/settings.json",
+    fallbackFile: "~/.babavoss/config/settings.json",
     role: "Global defaults across workspaces",
     icon: <UserIcon className="size-3 shrink-0" aria-hidden />,
   },
@@ -879,126 +879,124 @@ export function SettingsPage() {
 
   return (
     <div className="flex h-full min-h-0 flex-1 flex-col overflow-hidden bg-background">
-      <div data-page="settings" className="stable-gutter min-h-0 flex-1 overflow-y-auto">
-        <div
-          aria-label="Settings layer cascade"
-          className="sticky top-0 z-10 bg-background/95 backdrop-blur-sm"
-        >
-          <div className="mx-auto max-w-2xl px-5">
-            <div className="flex items-center justify-between gap-4 border-b border-border-subtle">
-              <div
-                role="tablist"
-                aria-label="Configuration inheritance layers"
-                className="flex items-center gap-1.5"
-              >
-                {visibleLayers.map((layer, index) => {
-                  const meta = LAYER_META[layer]
-                  const count = counts[layer]
-                  const selected = activeLayer === layer
-                  const fileForLayer = shortenConfigPath(
-                    layer === "user"
-                      ? layeredSettings?.files.user
-                      : layer === "project"
-                        ? layeredSettings?.files.project
-                        : layeredSettings?.files.local,
-                    meta.fallbackFile,
-                  )
+      <div
+        aria-label="Settings layer cascade"
+        className="h-7 shrink-0 border-b border-border-subtle bg-background"
+      >
+        <div className="mx-auto flex h-full w-full max-w-2xl items-center justify-between gap-4 px-5">
+          <div
+            role="tablist"
+            aria-label="Configuration inheritance layers"
+            className="flex h-full items-center gap-1"
+          >
+            {visibleLayers.map((layer, index) => {
+              const meta = LAYER_META[layer]
+              const count = counts[layer]
+              const selected = activeLayer === layer
+              const fileForLayer = shortenConfigPath(
+                layer === "user"
+                  ? layeredSettings?.files.user
+                  : layer === "project"
+                    ? layeredSettings?.files.project
+                    : layeredSettings?.files.local,
+                meta.fallbackFile,
+              )
 
-                  return (
-                    <div key={layer} className="flex items-center gap-1.5">
-                      {index > 0 && (
-                        <ChevronRightIcon className="size-2.5 shrink-0 text-subtle-foreground/45" aria-hidden />
-                      )}
-                      <button
-                        type="button"
-                        role="tab"
-                        aria-selected={selected}
-                        data-layer-tab={layer}
-                        title={`${fileForLayer} — ${meta.role}`}
-                        onClick={() => setEditLayer(layer)}
-                        className={cn(
-                          "relative inline-flex cursor-pointer items-center gap-1.5 px-2 py-2.5 text-body transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                          selected ? "text-foreground" : "text-muted-foreground hover:text-foreground",
-                        )}
-                      >
-                        {meta.icon}
-                        <span className="inline-grid">
-                          <span className={cn("col-start-1 row-start-1", selected ? "font-medium" : "font-normal")}>
-                            {meta.label}
-                          </span>
-                          <span aria-hidden className="invisible col-start-1 row-start-1 font-medium">
-                            {meta.label}
-                          </span>
-                        </span>
-                        {count > 0 && (
-                          <span
-                            className={cn(
-                              "pointer-events-none absolute top-1.5 right-0 text-badge leading-none tabular-nums",
-                              selected ? "text-muted-foreground" : "text-subtle-foreground",
-                            )}
-                          >
-                            {count}
-                          </span>
-                        )}
-                        {selected && (
-                          <span
-                            aria-hidden
-                            className="absolute inset-x-2 -bottom-px h-[1.5px] rounded-full bg-foreground"
-                          />
-                        )}
-                      </button>
-                    </div>
-                  )
-                })}
-              </div>
-
-              <div className="flex min-w-0 items-center gap-3">
-                <span
-                  title={LAYER_META[activeLayer].role}
-                  className="hidden truncate font-mono text-badge text-subtle-foreground sm:inline"
-                >
-                  {activeFile}
-                </span>
-                {(totalModifiedGroups > 0 || onlyModified) && (
+              return (
+                <div key={layer} className="flex h-full items-center gap-1">
+                  {index > 0 && (
+                    <ChevronRightIcon className="size-2.5 shrink-0 text-subtle-foreground/45" aria-hidden />
+                  )}
                   <button
                     type="button"
-                    aria-pressed={onlyModified}
-                    onClick={() => setOnlyModified((cur) => !cur)}
+                    role="tab"
+                    aria-selected={selected}
+                    data-layer-tab={layer}
+                    title={`${fileForLayer} — ${meta.role}`}
+                    onClick={() => setEditLayer(layer)}
                     className={cn(
-                      "inline-flex shrink-0 cursor-pointer items-center rounded-sm px-1.5 py-0.5 text-meta transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                      onlyModified
-                        ? "bg-primary/12 text-primary"
-                        : "text-muted-foreground hover:bg-accent/50 hover:text-foreground",
+                      "relative inline-flex h-full cursor-pointer items-center gap-1.5 px-2 text-meta transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
+                      selected ? "text-foreground" : "text-muted-foreground hover:text-foreground",
                     )}
                   >
+                    {meta.icon}
                     <span className="inline-grid">
-                      <span className={cn("col-start-1 row-start-1", onlyModified ? "font-medium" : "font-normal")}>
-                        Modified
+                      <span className={cn("col-start-1 row-start-1", selected ? "font-medium" : "font-normal")}>
+                        {meta.label}
                       </span>
                       <span aria-hidden className="invisible col-start-1 row-start-1 font-medium">
-                        Modified
+                        {meta.label}
                       </span>
                     </span>
+                    {count > 0 && (
+                      <span
+                        className={cn(
+                          "pointer-events-none absolute top-0.5 right-0 text-badge leading-none tabular-nums",
+                          selected ? "text-muted-foreground" : "text-subtle-foreground",
+                        )}
+                      >
+                        {count}
+                      </span>
+                    )}
+                    {selected && (
+                      <span
+                        aria-hidden
+                        className="absolute inset-x-1.5 -bottom-px h-[1.5px] rounded-full bg-foreground"
+                      />
+                    )}
                   </button>
+                </div>
+              )
+            })}
+          </div>
+
+          <div className="flex min-w-0 items-center gap-3">
+            <span
+              title={LAYER_META[activeLayer].role}
+              className="hidden truncate font-mono text-badge text-subtle-foreground sm:inline"
+            >
+              {activeFile}
+            </span>
+            {activeLayerCount > 0 && (
+              <button
+                type="button"
+                title={`Clear all overrides in ${LAYER_META[activeLayer].label}`}
+                onClick={() =>
+                  void updateSettings({}, { layer: activeLayer, ...(projectSlug ? { projectSlug } : {}), resetKeys: [] })
+                }
+                className="inline-flex shrink-0 cursor-pointer items-center gap-1 text-meta text-muted-foreground transition-colors hover:text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <RotateCcwIcon className="size-3" aria-hidden />
+                <span>Reset</span>
+              </button>
+            )}
+            {(totalModifiedGroups > 0 || onlyModified) && (
+              <button
+                type="button"
+                aria-pressed={onlyModified}
+                onClick={() => setOnlyModified((cur) => !cur)}
+                className={cn(
+                  "inline-flex shrink-0 cursor-pointer items-center rounded-sm px-1.5 py-0.5 text-meta transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                  onlyModified
+                    ? "bg-primary/12 text-primary"
+                    : "text-muted-foreground hover:bg-accent/50 hover:text-foreground",
                 )}
-                {activeLayerCount > 0 && (
-                  <button
-                    type="button"
-                    title={`Clear all overrides in ${LAYER_META[activeLayer].label}`}
-                    onClick={() =>
-                      void updateSettings({}, { layer: activeLayer, ...(projectSlug ? { projectSlug } : {}), resetKeys: [] })
-                    }
-                    className="inline-flex shrink-0 cursor-pointer items-center gap-1 text-meta text-muted-foreground transition-colors hover:text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                  >
-                    <RotateCcwIcon className="size-3" aria-hidden />
-                    <span>Reset</span>
-                  </button>
-                )}
-              </div>
-            </div>
+              >
+                <span className="inline-grid">
+                  <span className={cn("col-start-1 row-start-1", onlyModified ? "font-medium" : "font-normal")}>
+                    Modified
+                  </span>
+                  <span aria-hidden className="invisible col-start-1 row-start-1 font-medium">
+                    Modified
+                  </span>
+                </span>
+              </button>
+            )}
           </div>
         </div>
+      </div>
 
+      <div data-page="settings" className="stable-gutter min-h-0 flex-1 overflow-y-auto">
         <div className="@container mx-auto flex max-w-2xl flex-col gap-8 px-5 py-6 text-body">
           {onlyModified && !anyVisible ? (
             <div className="flex flex-col items-start gap-2 rounded-lg border border-dashed border-border/80 px-4 py-5 text-meta text-muted-foreground">

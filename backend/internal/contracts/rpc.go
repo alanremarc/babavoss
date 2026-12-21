@@ -213,7 +213,8 @@ func (m RpcDaemonToClient) MarshalJSON() ([]byte, error) {
 			ID      string `json:"id"`
 			Handle  string `json:"handle"`
 			Payload any    `json:"payload,omitempty"`
-		}{Type: m.Type, ID: m.ID, Handle: m.Handle, Payload: m.Payload})
+			Route   string `json:"route,omitempty"`
+		}{Type: m.Type, ID: m.ID, Handle: m.Handle, Payload: m.Payload, Route: m.Route})
 	case "vm_dump":
 		return json.Marshal(struct {
 			Type string `json:"type"`
@@ -295,7 +296,6 @@ type ApiSkillSummary struct {
 	Name                string                          `json:"name"`
 	Description         string                          `json:"description"`
 	Version             string                          `json:"version"`
-	Icon                string                          `json:"icon,omitempty"`
 	Source              SkillSourceKind                 `json:"source,omitempty"`
 	Mode                SkillBundleMode                 `json:"mode"`
 	HasUI               bool                            `json:"hasUi"`
@@ -354,6 +354,15 @@ type ApiSkillsResponse struct {
 	Skills []ApiSkillSummary `json:"skills"`
 }
 
+// OpenTaskRecord persists a task that belongs in its workspace's open tab strip across daemon restarts.
+type OpenTaskRecord struct {
+	TaskID     string `json:"taskId"`
+	Skill      string `json:"skill"`
+	ProjectDir string `json:"projectDir"`
+	Title      string `json:"title,omitempty"`
+	OpenedAt   string `json:"openedAt"`
+}
+
 // ApiTaskSummary is a task row returned by GET /__api/tasks.
 type ApiTaskSummary struct {
 	TaskID        string          `json:"taskId"`
@@ -361,6 +370,7 @@ type ApiTaskSummary struct {
 	Title         string          `json:"title,omitempty"`
 	ProjectDir    string          `json:"projectDir"`
 	Runtime       TaskRuntimeKind `json:"runtime"`
+	Open          bool            `json:"open,omitempty"`
 	Gen           int             `json:"gen"`
 	Route         string          `json:"route"`
 	URL           string          `json:"url"`

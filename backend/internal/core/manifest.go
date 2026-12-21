@@ -251,16 +251,6 @@ func ValidateManifest(raw any) ManifestValidationResult {
 		}
 	}
 
-	var iconVal string
-	if iconRaw, hasIcon := obj["icon"]; hasIcon {
-		s, ok := iconRaw.(string)
-		if !ok || strings.TrimSpace(s) == "" {
-			errors = append(errors, "icon must be a non-empty string when provided")
-		} else {
-			iconVal = strings.TrimSpace(s)
-		}
-	}
-
 	dist, distOk := obj["dist"].(string)
 	if !distOk || strings.TrimSpace(dist) == "" {
 		errors = append(errors, "dist must be a non-empty string")
@@ -288,7 +278,6 @@ func ValidateManifest(raw any) ManifestValidationResult {
 		Name:          name,
 		Version:       version,
 		Description:   description,
-		Icon:          iconVal,
 		Entry:         entry,
 		UI:            uiVal,
 		Settings:      settingsVal,

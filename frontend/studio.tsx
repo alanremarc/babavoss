@@ -39,19 +39,39 @@ import type {
   StudioSettingsPatch,
 } from "../sdk/contracts/index.ts"
 import { AuditPage } from "./audit.tsx"
-import { BabavossPage, type HomeView } from "./babavoss-page.tsx"
+import { SkillsLauncher } from "./babavoss-page.tsx"
 import { StudioContext, type StudioBootstrap } from "./context.tsx"
-import { skillIconOrMonogram } from "./icons.tsx"
+import { DesktopWallpaper } from "./desktop-wallpaper.tsx"
 import { PermissionsPage } from "./permissions.tsx"
+import { ProjectPicker } from "./project-picker.tsx"
 import { SettingsPage } from "./settings.tsx"
 import type { SkillEntry } from "./skill-entry.ts"
 import { SkillsMicroscope } from "./skills/microscope.tsx"
 import type { SkillsView, SkillSummary } from "./skills/salience/index.ts"
-import { StudioHeader, type StripTab } from "./studio-header.tsx"
+import { StudioHeader, type StripTab, type StripWorkspaceGroup } from "./studio-header.tsx"
+import { StudioModal, type ModalScope } from "./studio-modal.tsx"
 
 const SELECTED_PROJECT_KEY = "babastudio.selectedProject.v1"
 const PROJECT_COOKIE = "baba_project"
 const WARM_TASKS_KEY = "babastudio.warmTasks.v1"
+const COLLAPSED_GROUPS_KEY = "babastudio.collapsedGroups.v1"
+
+function loadCollapsedGroups(): ReadonlySet<string> {
+  try {
+    const raw = localStorage.getItem(COLLAPSED_GROUPS_KEY)
+    if (!raw) {
+      return new Set()
+    }
+    const parsed = JSON.parse(raw) as unknown
+    if (!Array.isArray(parsed)) {
+      return new Set()
+    }
+
+    return new Set(parsed.filter((v): v is string => typeof v === "string" && v.length > 0))
+  } catch {
+    return new Set()
+  }
+}
 
 function writeProjectCookie(slug: string | null) {
   try {
@@ -120,6 +140,7 @@ type ParsedStudioRoute =
   | { readonly kind: "skills"; readonly projectSlug?: string; readonly skillSlug?: string }
   | { readonly kind: "skill-audit"; readonly projectSlug?: string; readonly skillSlug: string }
   | { readonly kind: "skill-settings"; readonly projectSlug?: string; readonly skillSlug: string }
+  | { readonly kind: "new-workspace"; readonly initialQuery?: string }
   | { readonly kind: "task"; readonly taskId: string; readonly projectSlug?: string }
 
 function settingsHostIdFor(projectSlug?: string): string {
@@ -135,14 +156,54 @@ function settingsHostIdFor(projectSlug?: string): string {
   return clean ? `baba-settings-${clean}` : "baba-settings"
 }
 
+function listSkillCapabilities(apiSkill?: ApiSkillSummary): readonly string[] {
+  if (!apiSkill) {
+    return []
+  }
+  const caps = apiSkill.capabilities
+  const out: string[] = []
+  if (caps["host.fs.read"]) {
+    out.push("host.fs.read")
+  }
+  if (caps["host.fs.write"]) {
+    out.push("host.fs.write")
+  }
+  if (caps["host.fs.watch"]) {
+    out.push("host.fs.watch")
+  }
+  if (caps["host.exec"]) {
+    out.push("host.exec")
+  }
+  if (caps["host.net"]) {
+    out.push("host.net")
+  }
+
+  return out
+}
+
+function AboutRow({ label, value, mono = false }: { readonly label: string; readonly value: string; readonly mono?: boolean }) {
+  return (
+    <div className="flex items-baseline justify-between gap-6 border-b border-border-subtle py-2.5 last:border-b-0">
+      <span className="shrink-0 text-meta text-muted-foreground">{label}</span>
+      <span className={cn("min-w-0 truncate text-right text-body text-foreground", mono && "font-mono text-meta")}>
+        {value}
+      </span>
+    </div>
+  )
+}
+
 function SkillSettingsPanel({
   skill,
+  entry,
+  apiSkill,
   hasSettings,
   port,
   projectSlug,
   resolvedDark,
 }: {
   readonly skill: string
+  readonly entry?: SkillEntry
+  readonly apiSkill?: ApiSkillSummary
   readonly hasSettings: boolean
   readonly port: number
   readonly projectSlug?: string
@@ -152,9 +213,9 @@ function SkillSettingsPanel({
   const query = projectSlug ? `&__project=${encodeURIComponent(projectSlug)}` : ""
   const src = `http://${encodeURIComponent(skill)}.${hostId}.localhost:${port}/?__view=settings${query}`
 
-  return (
-    <div className="flex h-full min-h-0 flex-1 flex-col overflow-hidden bg-background">
-      {hasSettings ? (
+  if (hasSettings) {
+    return (
+      <div className="flex h-full min-h-0 flex-1 flex-col overflow-hidden bg-background">
         <iframe
           key={`${skill}:${projectSlug ?? "user"}`}
           title={`${skill} settings`}
@@ -163,17 +224,77 @@ function SkillSettingsPanel({
           style={{ colorScheme: resolvedDark ? "dark" : "light" }}
           className="block h-full w-full flex-1 border-0 bg-background"
         />
-      ) : (
-        <div className="flex flex-1 items-center justify-center p-6 text-body text-muted-foreground">
-          No settings component registered for {skill}.
-        </div>
-      )}
+      </div>
+    )
+  }
+
+  const pw = entry?.promptware
+  const title = entry?.title ?? skill
+  const summary = apiSkill?.description || pw?.thesis || pw?.posture || entry?.description || ""
+  const runtimeLabel = apiSkill
+    ? apiSkill.hasUi
+      ? `Task with UI (${apiSkill.mode})`
+      : `Headless task (${apiSkill.mode})`
+    : "Promptware only"
+  const sourceLabel =
+    apiSkill?.source === "global" || pw?.home ? "User (~)" : "Workspace"
+  const caps = listSkillCapabilities(apiSkill)
+
+  return (
+    <div className="min-h-0 flex-1 overflow-y-auto bg-background">
+      <div className="mx-auto flex w-full max-w-2xl flex-col gap-6 px-5 py-7">
+        <section aria-label="About skill" className="flex flex-col gap-3">
+          <div className="flex flex-col gap-1">
+            <h2 className="text-meta font-semibold text-muted-foreground">About</h2>
+            {summary && <p className="text-body text-foreground/85">{summary}</p>}
+          </div>
+
+          <div className="border-t border-border-subtle">
+            <AboutRow label="Name" value={title !== skill ? `${title} (${skill})` : skill} />
+            {apiSkill?.version && <AboutRow label="Version" value={apiSkill.version} mono />}
+            <AboutRow label="Runtime" value={runtimeLabel} />
+            <AboutRow label="Source" value={sourceLabel} />
+            {pw?.path && <AboutRow label="Path" value={pw.path} mono />}
+            {pw && (
+              <AboutRow
+                label="Promptware"
+                value={
+                  pw.mapped
+                    ? `Mapped · ${pw.budget.rootLines} root / ${pw.budget.gatedLines} gated lines`
+                    : `Plain prose · ${pw.budget.rootLines} lines`
+                }
+              />
+            )}
+            {apiSkill?.bundleSha256 && (
+              <AboutRow label="Bundle SHA-256" value={apiSkill.bundleSha256.slice(0, 16)} mono />
+            )}
+            {apiSkill && (
+              <AboutRow
+                label="Capabilities"
+                value={caps.length > 0 ? caps.join(" · ") : "None declared"}
+                mono={caps.length > 0}
+              />
+            )}
+          </div>
+        </section>
+
+        <p className="text-meta text-subtle-foreground">
+          This skill does not declare custom settings.
+        </p>
+      </div>
     </div>
   )
 }
 
-function routeKind(pathname: string): ParsedStudioRoute {
+function routeKind(rawUrl: string): ParsedStudioRoute {
+  const [pathname = "/", search = ""] = rawUrl.split("?")
   const parts = pathname.split("/").filter(Boolean)
+
+  if (parts[0] === "workspaces" && parts[1] === "new") {
+    const q = search ? new URLSearchParams(search).get("q") ?? undefined : undefined
+
+    return { kind: "new-workspace", ...(q ? { initialQuery: q } : {}) }
+  }
 
   if (parts[0] === "w" && parts[1]) {
     const projectSlug = decodeURIComponent(parts[1])
@@ -255,6 +376,10 @@ export function Studio({ bootstrap }: { readonly bootstrap: StudioBootstrap }) {
 
     return initial.kind === "task" && !saved.includes(initial.taskId) ? [...saved, initial.taskId] : saved
   })
+  const [collapsedGroups, setCollapsedGroups] = useState<ReadonlySet<string>>(() => loadCollapsedGroups())
+  const [backgroundTaskId, setBackgroundTaskId] = useState<string | null>(null)
+  const lastActiveTaskIdRef = useRef<string | null>(null)
+  const lastFocusedTaskIdRef = useRef<string | null>(null)
   const [readyTaskIds, setReadyTaskIds] = useState<ReadonlySet<string>>(() => new Set())
   const [pendingTabIds, setPendingTabIds] = useState<ReadonlySet<string>>(() => new Set())
   const [closingTabIds, setClosingTabIds] = useState<ReadonlySet<string>>(() => new Set())
@@ -395,9 +520,9 @@ export function Studio({ bootstrap }: { readonly bootstrap: StudioBootstrap }) {
   )
 
   const navigate = useCallback((rawTo: string) => {
-    const to = rawTo === "/skills" ? "/" : rawTo
+    const to = rawTo || "/"
 
-    if (location.pathname !== to) {
+    if (`${location.pathname}${location.search}` !== to) {
       history.pushState(null, "", to)
     }
     setRoute(to)
@@ -418,7 +543,7 @@ export function Studio({ bootstrap }: { readonly bootstrap: StudioBootstrap }) {
 
   useEffect(() => {
     const onPop = () => {
-      const next = location.pathname || "/"
+      const next = `${location.pathname || "/"}${location.search || ""}`
       setRoute(next)
       const parsed = routeKind(next)
       if (parsed.kind === "task") {
@@ -515,10 +640,8 @@ export function Studio({ bootstrap }: { readonly bootstrap: StudioBootstrap }) {
         // Ignore storage errors
       }
       const cur = routeKind(routeRef.current)
-      // Normalize non-root routes to the skills column when switching workspace
-      if (cur.kind === "skills" || cur.kind === "task") {
-        navigate("/")
-      } else if (cur.kind === "root" && cur.projectSlug) {
+      // Keep the active task or view open when browsing workspaces in the Start Menu; only normalize legacy /w/<slug>/ URLs.
+      if (cur.kind === "root" && cur.projectSlug) {
         navigate(`/${cur.place}`)
       } else if (cur.kind === "home" && cur.projectSlug) {
         navigate("/")
@@ -895,7 +1018,7 @@ export function Studio({ bootstrap }: { readonly bootstrap: StudioBootstrap }) {
     async (skill: string, opts: { taskId?: string; headless?: boolean; projectSlug?: string } = {}) => {
       const targetProject = opts.projectSlug ?? activeProjectSlugRef.current
       if (!opts.headless && opts.taskId) {
-        const existingLive = tasks.find((p) => p.taskId === opts.taskId && p.runtime !== "closed")
+        const existingLive = tasks.find((p) => p.taskId === opts.taskId && (p.runtime !== "closed" || p.open))
         if (existingLive) {
           await prewarmAndFocus(existingLive.taskId)
 
@@ -1175,7 +1298,7 @@ export function Studio({ bootstrap }: { readonly bootstrap: StudioBootstrap }) {
               (p) =>
                 p.taskId !== taskId &&
                 p.skill === closing.skill &&
-                p.runtime !== "closed" &&
+                (p.runtime !== "closed" || p.open) &&
                 !closingTabIdsRef.current.has(p.taskId) &&
                 (!ownerPath || p.projectDir === ownerPath),
             )
@@ -1194,8 +1317,8 @@ export function Studio({ bootstrap }: { readonly bootstrap: StudioBootstrap }) {
               })()
             : Promise.resolve()
 
-        await Promise.all([
-          api("/__api/close", {
+        const [closeRes] = await Promise.all([
+          api<{ ok?: boolean; saved?: boolean }>("/__api/close", {
             method: "POST",
             body: JSON.stringify({ taskId }),
           }),
@@ -1208,7 +1331,11 @@ export function Studio({ bootstrap }: { readonly bootstrap: StudioBootstrap }) {
         }
         clearFallbackTimer(taskId)
         resolveReadyWaiters(taskId)
-        setTasks((cur) => cur.map((p) => (p.taskId === taskId ? { ...p, runtime: "closed", hasSave: true } : p)))
+        setTasks((cur) =>
+          closeRes.saved
+            ? cur.map((p) => (p.taskId === taskId ? { ...p, runtime: "closed", open: false, hasSave: true } : p))
+            : cur.filter((p) => p.taskId !== taskId),
+        )
         setWarmTaskIds((cur) => cur.filter((id) => id !== taskId))
         setReadyTaskIds((cur) => {
           if (!cur.has(taskId)) {
@@ -1270,7 +1397,7 @@ export function Studio({ bootstrap }: { readonly bootstrap: StudioBootstrap }) {
               (p) =>
                 p.taskId !== taskId &&
                 p.skill === deleting.skill &&
-                p.runtime !== "closed" &&
+                (p.runtime !== "closed" || p.open) &&
                 !closingTabIdsRef.current.has(p.taskId) &&
                 (!ownerPath || p.projectDir === ownerPath),
             )
@@ -1536,6 +1663,8 @@ export function Studio({ bootstrap }: { readonly bootstrap: StudioBootstrap }) {
       document.title = `${parsedRoute.skillSlug} settings · ${scopeName}`
     } else if (parsedRoute.kind === "skills") {
       document.title = parsedRoute.skillSlug ? `${parsedRoute.skillSlug} · ${scopeName}` : `Skills · ${scopeName}`
+    } else if (parsedRoute.kind === "new-workspace") {
+      document.title = "new workspace · babavoss"
     } else if (parsedRoute.kind === "root") {
       document.title = `${parsedRoute.place} · ${scopeName}`
     } else {
@@ -1557,7 +1686,7 @@ export function Studio({ bootstrap }: { readonly bootstrap: StudioBootstrap }) {
     const openBySkill = new Map<string, ApiTaskSummary[]>()
     const savedBySkill = new Map<string, ApiTaskSummary[]>()
     for (const p of scopedTasks) {
-      if (p.runtime !== "closed" || openingTasks.has(p.taskId) || warmIndex.has(p.taskId)) {
+      if (p.runtime !== "closed" || p.open || openingTasks.has(p.taskId) || warmIndex.has(p.taskId)) {
         const list = openBySkill.get(p.skill) ?? []
         list.push(p)
         openBySkill.set(p.skill, list)
@@ -1600,7 +1729,6 @@ export function Studio({ bootstrap }: { readonly bootstrap: StudioBootstrap }) {
         skill: skillName,
         title: pw?.title || skillName,
         description: sk?.description || pw?.posture || pw?.thesis || "",
-        icon: skillIconOrMonogram(sk?.icon, skillName),
         hasUi: Boolean(sk?.hasUi || openTabs.length > 0 || savedTabs.length > 0),
         hasBaba,
         hasSettings: Boolean(sk?.hasSettings),
@@ -1626,10 +1754,18 @@ export function Studio({ bootstrap }: { readonly bootstrap: StudioBootstrap }) {
   }, [warmTaskIds])
 
   useEffect(() => {
+    try {
+      localStorage.setItem(COLLAPSED_GROUPS_KEY, JSON.stringify([...collapsedGroups]))
+    } catch {
+      // Ignore storage errors
+    }
+  }, [collapsedGroups])
+
+  useEffect(() => {
     if (!tasksLoaded) {
       return
     }
-    const openIds = new Set(tasks.filter((p) => p.runtime !== "closed").map((p) => p.taskId))
+    const openIds = new Set(tasks.filter((p) => p.runtime !== "closed" || p.open).map((p) => p.taskId))
     // Clear the opening guard once the frame has loaded and the daemon reports the task as live. The optimistic
     // "browser" runtime set on open is not proof: a refresh racing the open can still report the task closed.
     setOpeningTasks((cur) => {
@@ -1676,50 +1812,192 @@ export function Studio({ bootstrap }: { readonly bootstrap: StudioBootstrap }) {
     navigate("/")
   }, [tasksLoaded, parsedRoute, tasks, openingTasks, closingTabIds, activeProject, openSkillTask, navigate])
 
-  const showSkillsPage = parsedRoute.kind === "home" || parsedRoute.kind === "skills"
   const activeTask =
     parsedRoute.kind === "task" ? tasks.find((p) => p.taskId === parsedRoute.taskId) ?? null : null
-  // The home tab shows the skills column (or one skill's promptware), an audit, or settings.
-  const homeView: HomeView =
-    parsedRoute.kind === "skill-audit" || (parsedRoute.kind === "root" && parsedRoute.place === "audit")
-      ? "audit"
-      : parsedRoute.kind === "skill-settings" || parsedRoute.kind === "root"
-        ? "settings"
-        : "skills"
-  const homeSkillSlug =
-    parsedRoute.kind === "skill-audit" || parsedRoute.kind === "skill-settings" ? parsedRoute.skillSlug : null
-  const homeSkill = homeSkillSlug
-    ? { slug: homeSkillSlug, title: skillEntries.find((e) => e.skill === homeSkillSlug)?.title ?? homeSkillSlug }
-    : null
 
-  // Header strip: every live task of the workspace in view, in the order this browser tab opened them.
-  const stripTabs = useMemo<readonly StripTab[]>(() => {
-    const targetDir = activeTask?.projectDir ?? activeProject?.path
+  // Cross-workspace task strip: every open task across all workspaces, grouped by workspace in open order.
+  const stripGroups = useMemo<readonly StripWorkspaceGroup[]>(() => {
     const warmIndex = new Map(warmTaskIds.map((id, i) => [id, i]))
-    const runtimeBySkill = new Map(skills.map((sk) => [sk.name, sk]))
     const titleBySkill = new Map((promptware?.skills ?? []).map((pw) => [pw.slug, pw.title]))
+    const projectByPath = new Map(projects.map((proj) => [proj.path, proj]))
+    const projectOrder = new Map(projects.map((proj, i) => [proj.path, i]))
+
     const live = tasks
-      .filter(
-        (p) =>
-          (targetDir
-            ? p.projectDir === targetDir
-            : !projects.some((proj) => proj.path === p.projectDir) || runtimeBySkill.has(p.skill)) &&
-          (p.runtime !== "closed" || openingTasks.has(p.taskId) || warmIndex.has(p.taskId)),
-      )
+      .filter((p) => p.runtime !== "closed" || p.open || openingTasks.has(p.taskId) || warmIndex.has(p.taskId))
       .sort((a, b) => {
         const ia = warmIndex.get(a.taskId) ?? 10_000
         const ib = warmIndex.get(b.taskId) ?? 10_000
 
         return ia !== ib ? ia - ib : a.taskId.localeCompare(b.taskId)
       })
-    return live.map((task) => ({ task, title: titleBySkill.get(task.skill) || task.skill }))
-  }, [activeTask?.projectDir, activeProject?.path, openingTasks, tasks, projects, promptware, skills, warmTaskIds])
 
-  const showStudioPanel =
-    showSkillsPage ||
-    parsedRoute.kind === "root" ||
-    parsedRoute.kind === "skill-audit" ||
-    parsedRoute.kind === "skill-settings"
+    const grouped = new Map<string, { group: StripWorkspaceGroup; tabs: StripTab[]; order: number }>()
+    for (const task of live) {
+      const dir = task.projectDir || ""
+      const proj = projectByPath.get(dir)
+      const key = proj?.slug ?? (dir || "__global__")
+      let bucket = grouped.get(key)
+      if (!bucket) {
+        const isCurrent = Boolean(proj && activeProject?.slug === proj.slug)
+        const orphanWorktree = Boolean(proj?.isWorktree && proj.repoRoot)
+        const name = proj
+          ? orphanWorktree
+            ? proj.repoRoot?.split("/").filter(Boolean).pop() || proj.name
+            : proj.name
+          : dir.split("/").filter(Boolean).pop() || "Workspace"
+        bucket = {
+          order: proj ? (projectOrder.get(proj.path) ?? 10_000) : 20_000,
+          tabs: [],
+          group: {
+            key,
+            projectDir: dir,
+            ...(proj ? { projectSlug: proj.slug } : {}),
+            name,
+            icon: isCurrent ? (settings.workspaceIcon ?? proj?.icon) : proj?.icon,
+            iconColor: isCurrent ? (settings.workspaceColor ?? proj?.iconColor) : proj?.iconColor,
+            iconFgColor: isCurrent ? (settings.workspaceIconColor ?? proj?.iconFgColor) : proj?.iconFgColor,
+            tabs: [],
+          },
+        }
+        grouped.set(key, bucket)
+      }
+      bucket.tabs.push({ task, title: titleBySkill.get(task.skill) || task.skill })
+    }
+
+    return [...grouped.values()]
+      .sort((a, b) => a.order - b.order || a.group.name.localeCompare(b.group.name))
+      .map(({ group, tabs }) => ({ ...group, tabs }))
+  }, [
+    tasks,
+    projects,
+    activeProject?.slug,
+    settings.workspaceIcon,
+    settings.workspaceColor,
+    settings.workspaceIconColor,
+    promptware,
+    openingTasks,
+    warmTaskIds,
+  ])
+
+  const toggleStripGroup = useCallback(
+    (groupKey: string) => {
+      const collapsing = !collapsedGroups.has(groupKey)
+      setCollapsedGroups((cur) => {
+        const next = new Set(cur)
+        if (next.has(groupKey)) {
+          next.delete(groupKey)
+        } else {
+          next.add(groupKey)
+        }
+
+        return next
+      })
+      if (collapsing && parsedRoute.kind === "task") {
+        const group = stripGroups.find((g) => g.key === groupKey)
+        if (group?.tabs.some((t) => t.task.taskId === parsedRoute.taskId)) {
+          navigate("/")
+        }
+      }
+    },
+    [collapsedGroups, parsedRoute, stripGroups, navigate],
+  )
+
+  // Auto-expand a workspace group only when focusing a different task inside it (never fighting manual collapse).
+  useEffect(() => {
+    const nextId = activeTask?.taskId ?? null
+    if (!nextId || nextId === lastFocusedTaskIdRef.current) {
+      lastFocusedTaskIdRef.current = nextId
+
+      return
+    }
+    lastFocusedTaskIdRef.current = nextId
+    const owner = stripGroups.find((g) => g.tabs.some((t) => t.task.taskId === nextId))
+    if (owner) {
+      setCollapsedGroups((cur) => {
+        if (!cur.has(owner.key)) {
+          return cur
+        }
+        const next = new Set(cur)
+        next.delete(owner.key)
+
+        return next
+      })
+    }
+  }, [activeTask?.taskId, stripGroups])
+
+  const modalScope: ModalScope | null =
+    parsedRoute.kind === "root"
+      ? { kind: "workspace", view: parsedRoute.place }
+      : parsedRoute.kind === "skills" && !parsedRoute.skillSlug
+        ? { kind: "workspace", view: "skills" }
+        : parsedRoute.kind === "skill-audit"
+          ? { kind: "skill", skillSlug: parsedRoute.skillSlug, view: "audit" }
+          : parsedRoute.kind === "skill-settings"
+            ? { kind: "skill", skillSlug: parsedRoute.skillSlug, view: "settings" }
+            : parsedRoute.kind === "skills" && parsedRoute.skillSlug
+              ? { kind: "skill", skillSlug: parsedRoute.skillSlug, view: "promptware" }
+              : parsedRoute.kind === "new-workspace"
+                ? { kind: "new-workspace" }
+                : null
+
+  const isModalRoute = modalScope !== null
+
+  // Remember the active task behind shell modals and for toggling back from Desktop.
+  useEffect(() => {
+    if (parsedRoute.kind === "task") {
+      setBackgroundTaskId(parsedRoute.taskId)
+      lastActiveTaskIdRef.current = parsedRoute.taskId
+    } else if (!isModalRoute) {
+      setBackgroundTaskId(null)
+    }
+  }, [parsedRoute, isModalRoute])
+
+  // Drop the background task reference if that task closes or disappears while a modal is open.
+  useEffect(() => {
+    if (!backgroundTaskId) {
+      return
+    }
+    const stillOpen = tasks.some((t) => t.taskId === backgroundTaskId && t.runtime !== "closed")
+    if (!stillOpen) {
+      setBackgroundTaskId(null)
+    }
+  }, [backgroundTaskId, tasks])
+
+  const closeModal = useCallback(() => {
+    if (backgroundTaskId && tasks.some((t) => t.taskId === backgroundTaskId && t.runtime !== "closed")) {
+      navigate(`/tasks/${encodeURIComponent(backgroundTaskId)}`)
+
+      return
+    }
+    navigate("/")
+  }, [backgroundTaskId, tasks, navigate])
+
+  // Global Cmd/Ctrl+K shortcut opens or toggles the Skills Launcher modal (/skills).
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && !e.altKey && e.key.toLowerCase() === "k") {
+        e.preventDefault()
+        const cur = routeKind(routeRef.current)
+        if (cur.kind === "skills" && !cur.skillSlug) {
+          closeModal()
+        } else {
+          navigate("/skills")
+        }
+      }
+    }
+    window.addEventListener("keydown", onKeyDown)
+
+    return () => window.removeEventListener("keydown", onKeyDown)
+  }, [closeModal, navigate])
+
+  const visibleTaskId =
+    parsedRoute.kind === "task"
+      ? parsedRoute.taskId
+      : isModalRoute
+        ? backgroundTaskId
+        : null
+
+  const showBasePanel = !visibleTaskId
 
   const showLoadingLine = parsedRoute.kind === "task" && loadingTasks.has(parsedRoute.taskId)
   const visibleAlerts = pendingPermissions.filter((a) => !dismissedAlerts.has(`${a.skill}:${a.capability}`))
@@ -1877,53 +2155,24 @@ export function Studio({ bootstrap }: { readonly bootstrap: StudioBootstrap }) {
             </div>
           )}
 
-          <StudioHeader
-            shellActive={!activeTask && parsedRoute.kind !== "task"}
-            tabs={stripTabs}
-            activeTaskId={activeTask?.taskId ?? null}
-            onSelectShell={() => navigate("/")}
-            onSelectTab={(taskId) => void prewarmAndFocus(taskId)}
-            onNewTab={(skillName) =>
-              void openSkillTask(skillName, activeProject ? { projectSlug: activeProject.slug } : undefined)
-            }
-            onShowInBabavoss={(skillName) => navigate(`/skills/${encodeURIComponent(skillName)}`)}
-          />
-
           <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
-              {/* The home tab: workspace list beside the skills column, an audit, or settings */}
+              {/* Base layer: Desktop wallpaper (default / behind modals) */}
               <section
-                aria-hidden={!showStudioPanel || undefined}
-                inert={!showStudioPanel || undefined}
+                aria-hidden={!showBasePanel || undefined}
+                inert={!showBasePanel || isModalRoute || undefined}
                 className={cn(
                   "absolute inset-0 flex min-h-0 flex-col bg-background",
-                  showStudioPanel ? "visible z-10" : "pointer-events-none invisible z-0",
+                  showBasePanel ? "visible z-10" : "pointer-events-none invisible z-0",
                 )}
               >
-                <BabavossPage view={homeView} skill={homeSkill}>
-                {parsedRoute.kind === "root" ? (
-                  parsedRoute.place === "permissions" ? (
-                    <PermissionsPage />
-                  ) : parsedRoute.place === "audit" ? (
-                    <AuditPage />
-                  ) : (
-                    <SettingsPage />
-                  )
-                ) : parsedRoute.kind === "skill-audit" ? (
-                  <AuditPage skill={parsedRoute.skillSlug} />
-                ) : parsedRoute.kind === "skill-settings" ? (
-                  <SkillSettingsPanel
-                    skill={parsedRoute.skillSlug}
-                    hasSettings={Boolean(
-                      skills.find((s) => s.name === parsedRoute.skillSlug)?.hasSettings,
-                    )}
-                    port={bootstrap.port}
-                    projectSlug={activeProject?.slug}
-                    resolvedDark={resolvedDark}
-                  />
-                ) : (
-                  <SkillsMicroscope />
-                )}
-                </BabavossPage>
+                <DesktopWallpaper
+                  onOpenLauncher={(projectSlug) => {
+                    if (projectSlug && projectSlug !== activeProject?.slug) {
+                      selectProject(projectSlug)
+                    }
+                    navigate("/skills")
+                  }}
+                />
               </section>
 
               {/* Cold-load placeholder only when directly navigating/refreshing onto an unready task URL */}
@@ -1936,11 +2185,11 @@ export function Studio({ bootstrap }: { readonly bootstrap: StudioBootstrap }) {
                 </div>
               )}
 
-              {/* Warm GPU-stacked cross-origin iframe panels for open tabs (below persistent Studio header) */}
+              {/* Warm GPU-stacked cross-origin iframe panels for open tabs */}
               {warmTaskIds.map((pid) => {
                 const task = tasks.find((p) => p.taskId === pid)
-                const isRouteTarget = parsedRoute.kind === "task" && parsedRoute.taskId === pid
-                const visible = isRouteTarget && readyTaskIds.has(pid)
+                const isTarget = visibleTaskId === pid
+                const visible = isTarget && readyTaskIds.has(pid)
 
                 if (!task) {
                   return null
@@ -1951,7 +2200,7 @@ export function Studio({ bootstrap }: { readonly bootstrap: StudioBootstrap }) {
                     key={pid}
                     role="tabpanel"
                     aria-hidden={!visible || undefined}
-                    inert={!visible || undefined}
+                    inert={!visible || isModalRoute || undefined}
                     className={cn(
                       "absolute inset-0 flex min-h-0 flex-col bg-background",
                       visible ? "z-20 opacity-100" : "pointer-events-none z-0 opacity-0",
@@ -1977,7 +2226,125 @@ export function Studio({ bootstrap }: { readonly bootstrap: StudioBootstrap }) {
                   </section>
                 )
               })}
+
+              {/* Full-screen inset modal for all shell views (Skills Launcher, Audit, Settings, Permissions, Promptware, New Workspace) */}
+              {modalScope && (
+                <StudioModal
+                  scope={modalScope}
+                  onClose={closeModal}
+                >
+                  {modalScope.kind === "new-workspace" ? (
+                    <div className="mx-auto flex min-h-0 w-full max-w-2xl flex-1 flex-col px-5 py-6">
+                      <ProjectPicker
+                        key={parsedRoute.kind === "new-workspace" ? parsedRoute.initialQuery ?? "" : ""}
+                        initialQuery={parsedRoute.kind === "new-workspace" ? parsedRoute.initialQuery ?? "" : ""}
+                        existingProjects={projects}
+                        autoFocus
+                        canClose
+                        fullHeight
+                        onSelectExisting={(proj) => {
+                          selectProject(proj.slug)
+                          navigate("/skills")
+                        }}
+                        onAdded={(created) => {
+                          selectProject(created.slug)
+                          navigate("/skills")
+                        }}
+                        onClose={closeModal}
+                      />
+                    </div>
+                  ) : modalScope.kind === "workspace" ? (
+                    modalScope.view === "skills" ? (
+                      <SkillsLauncher />
+                    ) : modalScope.view === "permissions" ? (
+                      <PermissionsPage />
+                    ) : modalScope.view === "audit" ? (
+                      <AuditPage />
+                    ) : (
+                      <SettingsPage />
+                    )
+                  ) : modalScope.view === "audit" ? (
+                    <AuditPage skill={modalScope.skillSlug} />
+                  ) : modalScope.view === "settings" ? (
+                    <SkillSettingsPanel
+                      skill={modalScope.skillSlug}
+                      entry={skillEntries.find((e) => e.skill === modalScope.skillSlug)}
+                      apiSkill={skills.find((s) => s.name === modalScope.skillSlug)}
+                      hasSettings={Boolean(
+                        skills.find((s) => s.name === modalScope.skillSlug)?.hasSettings,
+                      )}
+                      port={bootstrap.port}
+                      projectSlug={activeProject?.slug}
+                      resolvedDark={resolvedDark}
+                    />
+                  ) : (
+                    <SkillsMicroscope />
+                  )}
+                </StudioModal>
+              )}
             </div>
+
+          <StudioHeader
+            shellActive={parsedRoute.kind === "home"}
+            groups={stripGroups}
+            collapsedGroups={collapsedGroups}
+            activeTaskId={activeTask?.taskId ?? null}
+            onSelectShell={() => {
+              if (parsedRoute.kind === "home") {
+                const prevId = lastActiveTaskIdRef.current
+                const prevTask = prevId
+                  ? tasks.find((t) => t.taskId === prevId && (t.runtime !== "closed" || t.open))
+                  : undefined
+                if (prevTask) {
+                  const owner = projects.find((p) => p.path === prevTask.projectDir)
+                  if (owner && owner.slug !== activeProject?.slug) {
+                    selectProject(owner.slug)
+                  }
+                  void prewarmAndFocus(prevTask.taskId)
+                } else {
+                  navigate("/skills")
+                }
+
+                return
+              }
+              setBackgroundTaskId(null)
+              navigate("/")
+            }}
+            onToggleGroup={toggleStripGroup}
+            onOpenWorkspace={(projectSlug) => {
+              if (projectSlug) {
+                selectProject(projectSlug)
+              }
+              navigate("/skills")
+            }}
+            onSelectTab={(taskId, projectSlug) => {
+              if (parsedRoute.kind === "task" && parsedRoute.taskId === taskId) {
+                navigate("/")
+
+                return
+              }
+              if (projectSlug && projectSlug !== activeProject?.slug) {
+                selectProject(projectSlug)
+              }
+              void prewarmAndFocus(taskId)
+            }}
+            onNewTab={(skillName, projectSlug) => {
+              const targetSlug = projectSlug ?? activeProject?.slug
+              void openSkillTask(skillName, targetSlug ? { projectSlug: targetSlug } : undefined)
+            }}
+            onShowInBabavoss={(skillName, projectSlug) => {
+              if (projectSlug && projectSlug !== activeProject?.slug) {
+                selectProject(projectSlug)
+              }
+              navigate(`/skills/${encodeURIComponent(skillName)}`)
+            }}
+            onClearSelection={() => {
+              setBackgroundTaskId(null)
+              if (parsedRoute.kind !== "home") {
+                navigate("/")
+              }
+            }}
+          />
         </main>
 
         <Dialog open={saveDialogTaskId !== null} onOpenChange={(open) => !open && setSaveDialogTaskId(null)}>
@@ -2019,7 +2386,7 @@ export function Studio({ bootstrap }: { readonly bootstrap: StudioBootstrap }) {
         </Dialog>
 
         {toasts.length > 0 && (
-          <div className="pointer-events-none fixed right-3.5 bottom-3.5 z-50 flex flex-col gap-1.5">
+          <div className="pointer-events-none fixed right-3.5 bottom-13 z-50 flex flex-col gap-1.5">
             {toasts.map((t) => (
               <div
                 key={t.id}

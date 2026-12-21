@@ -38,6 +38,7 @@ export type Framing = {
   readonly when: string
   readonly stance: string
   readonly gate: GateKind
+  readonly file?: string
   readonly source?: SourceAnchor
   readonly flagged: boolean
   readonly metrics?: FramingMetrics

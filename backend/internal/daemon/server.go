@@ -303,6 +303,10 @@ type Daemon struct {
 	slotsMu sync.RWMutex
 	slots   map[string]*taskRuntimeSlot
 
+	openTasksMu   sync.RWMutex
+	openTasks     map[string]contracts.OpenTaskRecord
+	openTaskOrder []string
+
 	settingsClientsMu sync.Mutex
 	settingsClients   map[string]*settingsSocketClient
 
@@ -344,6 +348,7 @@ type Daemon struct {
 // New constructs a Daemon configured from opts without binding a port yet.
 func New(opts Options) *Daemon {
 	paths := stores.ResolveSurfaceHome(opts.Home)
+	_ = stores.MigrateLegacyHome(paths)
 	requestedPort := stores.ResolveDaemonPort(opts.Port)
 
 	defaultProjectDir := opts.DefaultProjectDir
@@ -384,6 +389,8 @@ func New(opts Options) *Daemon {
 		auditSettings:        stores.NewFileAuditSettingsStore(paths),
 		launchTokens:         make(map[string]launchTokenRecord),
 		slots:                make(map[string]*taskRuntimeSlot),
+		openTasks:            make(map[string]contracts.OpenTaskRecord),
+		openTaskOrder:        make([]string, 0),
 		settingsClients:      make(map[string]*settingsSocketClient),
 		settingsOriginDir:    make(map[string]string),
 		sseListeners:         make(map[chan contracts.StudioEvent]struct{}),
@@ -434,6 +441,12 @@ func New(opts Options) *Daemon {
 		d.journal = stores.NewFileJournalStore(paths)
 	}
 	d.friction = core.NewFrictionStreaks()
+	if restored, err := stores.ReadOpenTasks(paths); err == nil {
+		for _, rec := range restored {
+			d.openTasks[rec.TaskID] = rec
+			d.openTaskOrder = append(d.openTaskOrder, rec.TaskID)
+		}
+	}
 	if opts.SkillRegistry != nil {
 		d.registry = opts.SkillRegistry
 	} else {
@@ -1067,6 +1080,8 @@ func (d *Daemon) serveTaskAsset(w http.ResponseWriter, r *http.Request, skillNam
 		}
 	} else if saved, err := d.saves.Load(ctx, taskID); err == nil && saved != nil && saved.ProjectDir != "" {
 		projectDir = saved.ProjectDir
+	} else if openRec, ok := d.getOpenTask(taskID); ok && openRec.ProjectDir != "" {
+		projectDir = openRec.ProjectDir
 	}
 
 	skill, err := d.resolveSkillForRuntime(ctx, projectDir, skillName)

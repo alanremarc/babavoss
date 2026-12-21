@@ -263,11 +263,13 @@ func startDaemonBackground(
 		"--project", projectDir,
 	}
 	overrides := map[string]string{
-		"SURFACE_HOME": homeDir,
+		"BABAVOSS_HOME": homeDir,
+		"SURFACE_HOME":  homeDir,
 	}
 	if flags.Port != nil {
 		portStr := strconv.Itoa(*flags.Port)
 		args = append(args, "--port", portStr)
+		overrides["BABAVOSS_PORT"] = portStr
 		overrides["SURFACE_PORT"] = portStr
 	}
 
@@ -319,8 +321,8 @@ Flags:
   --gen <N>          Optimistic concurrency generation for mutations
   --full             Force full ViewSnapshot instead of net diff
   --json             Emit raw JSON response
-  --home <dir>       Override SURFACE_HOME
-  --port <N>         Override SURFACE_PORT (0 for ephemeral)
+  --home <dir>       Override BABAVOSS_HOME (default ~/.babavoss)
+  --port <N>         Override BABAVOSS_PORT (0 for ephemeral)
   --project <dir>    Override project directory
   -v, --version      Print version
   -h, --help         Show this help`)

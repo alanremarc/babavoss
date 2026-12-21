@@ -15,7 +15,7 @@ const LAYER_LABELS: Readonly<Record<ConfigLayer, string>> = {
 }
 
 const LAYER_NOTES: Readonly<Record<ConfigLayer, string>> = {
-  user: "~/.surface/settings.json · Personal defaults across workspaces",
+  user: "~/.babavoss/config/settings.json · Personal defaults across workspaces",
   project: ".baba/settings.json · Git-tracked · shared with worktrees",
   local: ".baba/settings.local.json · Git-ignored · overrides here",
 }

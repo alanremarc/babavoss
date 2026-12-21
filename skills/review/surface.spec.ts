@@ -169,29 +169,38 @@ describe("review skill (black-box story)", () => {
         "  tree: null",
         '  weights: "blocker 40, should 10, note 2; counted until its reviewer closes it"',
         "handles:",
-        "  - finding(by?:string, id:1, perspective:lean, severity:blocker|should|note, summary:string, where:string) — Record one failure at the line where it lives",
-        "  - resolve(by?:string, finding:number, id:1, note?:string, state:closed|open) — Reviewer: close a finding once verified on the tree, or reopen it",
-        "  - sign(by?:string, head?:string, id:1, note:string, perspective:lean) — Sign that this perspective read the tree as it is now",
+        "  - finding(id:1, perspective:lean, severity:blocker|should|note, summary:string, where:string, by?:string) — Record one failure at the line where it lives",
+        "  - resolve(finding:number, id:1, state:closed|open, by?:string, note?:string) — Reviewer: close a finding once verified on the tree, or reopen it",
+        "  - sign(id:1, note:string, perspective:lean, by?:string, head?:string) — Sign that this perspective read the tree as it is now",
         "  - sync_git(base?:string) — Read the tree as it is now; a signature on another tree turns stale",
         "links: /1/findings/1",
       ].join("\n"),
     )
 
+    // Route-aware act inherits id and perspective from the desk route without repeating them.
+    const contextual = await agent.act(
+      "finding",
+      { severity: "note", where: "ctx.ts:4", summary: "route-scoped" },
+      { gen: 6, route: "/1/perspectives/lean" },
+    )
+    expect(contextual.ok && contextual.summary).toBe("finding #3 recorded (note, lean) — lean: 100 − 1×10 − 1×2 = 88")
+    expect(contextual.ok && contextual.route).toBe("/1/perspectives/lean")
+
     const all = await read("/")
-    expect(all).toContain('  review 1: "Rename page to task — incomplete: 1 of 2 signed; unsigned: testing · 2 of 2 findings open"')
+    expect(all).toContain('  review 1: "Rename page to task — incomplete: 1 of 2 signed; unsigned: testing · 3 of 3 findings open"')
     expect(all).not.toContain("rule")
 
     const whole = await read("/1")
     expect(whole).toContain('  finding 2: "note · testing · a.spec.ts · open — name the case"')
-    expect(whole).toContain('  perspective lean: "signed tree-1 · 100 − 1×10 = 90"')
+    expect(whole).toContain('  perspective lean: "signed tree-1 · 100 − 1×10 − 1×2 = 88"')
     expect(whole).toContain('  standing: "incomplete: 1 of 2 signed; unsigned: testing"')
-    expect(whole).toContain("links: /1/perspectives/lean, /1/perspectives/testing, /1/findings/1, /1/findings/2")
+    expect(whole).toContain("links: /1/perspectives/lean, /1/perspectives/testing, /1/findings/1, /1/findings/2, /1/findings/3")
 
     expect(await read("/1/perspectives/security")).toContain('— Review #1 has no perspective "security"')
 
     // The browser UI reads the whole state on its own route.
     const ui = await agent.view(UI_ROUTE, { full: true })
-    expect((ui.snapshot.facts.active as { findings: unknown[] }).findings).toHaveLength(2)
+    expect((ui.snapshot.facts.active as { findings: unknown[] }).findings).toHaveLength(3)
     expect(ui.snapshot.handles.map((h) => h.name)).toContain("select_review")
   })
 })

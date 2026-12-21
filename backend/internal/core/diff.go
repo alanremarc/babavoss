@@ -367,6 +367,11 @@ func (s *RouteCursorStore) ClearTask(taskID string) {
 	}
 }
 
+const (
+	inlineFactMaxLen = 88
+	inlineDiffMaxLen = 120
+)
+
 func formatCompactValue(value any) string {
 	var buf bytes.Buffer
 	enc := json.NewEncoder(&buf)
@@ -377,14 +382,76 @@ func formatCompactValue(value any) string {
 	return strings.TrimSuffix(buf.String(), "\n")
 }
 
-func formatHandleLine(handle contracts.HandleDescriptor) string {
+func isStructuredElement(v any) bool {
+	if v == nil {
+		return false
+	}
+	k := reflect.ValueOf(v).Kind()
+	return k == reflect.Map || k == reflect.Struct
+}
+
+func formatFactBlock(prefix, key string, value any) []string {
+	compact := formatCompactValue(value)
+	if value == nil {
+		return []string{fmt.Sprintf("%s%s: %s", prefix, key, compact)}
+	}
+
+	rv := reflect.ValueOf(value)
+	switch rv.Kind() {
+	case reflect.Slice, reflect.Array:
+		n := rv.Len()
+		if n > 0 {
+			hasObj := false
+			for i := range n {
+				if isStructuredElement(rv.Index(i).Interface()) {
+					hasObj = true
+					break
+				}
+			}
+			if hasObj || len(compact) > inlineFactMaxLen {
+				lines := make([]string, 0, n+1)
+				lines = append(lines, fmt.Sprintf("%s%s:", prefix, key))
+				for i := range n {
+					lines = append(lines, fmt.Sprintf("    - %s", formatCompactValue(rv.Index(i).Interface())))
+				}
+				return lines
+			}
+		}
+
+	case reflect.Map:
+		if rv.Len() > 0 && len(compact) > inlineFactMaxLen && rv.Type().Key().Kind() == reflect.String {
+			subKeys := make([]string, 0, rv.Len())
+			for _, mk := range rv.MapKeys() {
+				subKeys = append(subKeys, mk.String())
+			}
+			sort.Strings(subKeys)
+			lines := make([]string, 0, len(subKeys)+1)
+			lines = append(lines, fmt.Sprintf("%s%s:", prefix, key))
+			for _, sk := range subKeys {
+				lines = append(lines, fmt.Sprintf("    %s: %s", sk, formatCompactValue(rv.MapIndex(reflect.ValueOf(sk)).Interface())))
+			}
+			return lines
+		}
+	}
+
+	return []string{fmt.Sprintf("%s%s: %s", prefix, key, compact)}
+}
+
+func formatHandleSignature(handle contracts.HandleDescriptor) string {
 	var params string
 	if len(handle.Params) > 0 {
 		keys := make([]string, 0, len(handle.Params))
 		for k := range handle.Params {
 			keys = append(keys, k)
 		}
-		sort.Strings(keys)
+		sort.Slice(keys, func(i, j int) bool {
+			ri := handle.Params[keys[i]].Required
+			rj := handle.Params[keys[j]].Required
+			if ri != rj {
+				return ri
+			}
+			return keys[i] < keys[j]
+		})
 		parts := make([]string, 0, len(keys))
 		for _, k := range keys {
 			hint := handle.Params[k]
@@ -397,12 +464,14 @@ func formatHandleLine(handle contracts.HandleDescriptor) string {
 		params = strings.Join(parts, ", ")
 	}
 
-	sig := handle.Name
 	if params != "" {
-		sig = fmt.Sprintf("%s(%s)", handle.Name, params)
+		return fmt.Sprintf("%s(%s)", handle.Name, params)
 	}
+	return handle.Name
+}
 
-	return fmt.Sprintf("  - %s — %s", sig, handle.Description)
+func formatHandleLine(handle contracts.HandleDescriptor) string {
+	return fmt.Sprintf("  - %s — %s", formatHandleSignature(handle), handle.Description)
 }
 
 // FormatNotices formats human-first task notices into newline-separated CLI lines.
@@ -440,7 +509,7 @@ func FormatViewSnapshot(label string, gen int, view contracts.ViewSnapshot) stri
 		}
 		sort.Strings(keys)
 		for _, k := range keys {
-			lines = append(lines, fmt.Sprintf("  %s: %s", k, formatCompactValue(view.Facts[k])))
+			lines = append(lines, formatFactBlock("  ", k, view.Facts[k])...)
 		}
 	} else {
 		lines = append(lines, "facts: (none)")
@@ -480,11 +549,18 @@ func FormatViewDiff(label string, fromGen, gen int, diff contracts.ViewDiff) str
 		for _, f := range diff.Facts {
 			switch f.Kind {
 			case contracts.FactAdded:
-				lines = append(lines, fmt.Sprintf("  + %s: %s", f.Key, formatCompactValue(f.After)))
+				lines = append(lines, formatFactBlock("  + ", f.Key, f.After)...)
 			case contracts.FactRemoved:
 				lines = append(lines, fmt.Sprintf("  - %s", f.Key))
 			default:
-				lines = append(lines, fmt.Sprintf("  ~ %s: %s -> %s", f.Key, formatCompactValue(f.Before), formatCompactValue(f.After)))
+				beforeStr := formatCompactValue(f.Before)
+				afterStr := formatCompactValue(f.After)
+				afterLines := formatFactBlock("  ~ ", f.Key, f.After)
+				if len(afterLines) == 1 && len(beforeStr)+len(afterStr) <= inlineDiffMaxLen {
+					lines = append(lines, fmt.Sprintf("  ~ %s: %s -> %s", f.Key, beforeStr, afterStr))
+				} else {
+					lines = append(lines, afterLines...)
+				}
 			}
 		}
 	}
@@ -492,10 +568,10 @@ func FormatViewDiff(label string, fromGen, gen int, diff contracts.ViewDiff) str
 	if len(diff.Handles.Added) > 0 || len(diff.Handles.Removed) > 0 || len(diff.Handles.Changed) > 0 {
 		lines = append(lines, "handles:")
 		for _, h := range diff.Handles.Added {
-			lines = append(lines, fmt.Sprintf("  + %s — %s", h.Name, h.Description))
+			lines = append(lines, fmt.Sprintf("  + %s — %s", formatHandleSignature(h), h.Description))
 		}
 		for _, h := range diff.Handles.Changed {
-			lines = append(lines, fmt.Sprintf("  ~ %s — %s", h.Name, h.Description))
+			lines = append(lines, fmt.Sprintf("  ~ %s — %s", formatHandleSignature(h), h.Description))
 		}
 		for _, name := range diff.Handles.Removed {
 			lines = append(lines, fmt.Sprintf("  - %s", name))

@@ -26,6 +26,7 @@ Use this reference when implementing `surface.json`, `surface.ts`, `host.*` capa
   "entry": "./surface.ts",
   "ui": "./ui/index.ts",
   "dist": "./dist",
+  "settings": false,
   "capabilities": {
     "host.fs.read": { "paths": ["$WORKSPACE/**"] },
     "host.fs.write": { "paths": ["$WORKSPACE/notes/**"] },
@@ -43,7 +44,7 @@ Use this reference when implementing `surface.json`, `surface.ts`, `host.*` capa
 
 ## 2. Two-Phase Boot & `window.__surface`
 
-Every skill runs inside a browser/V8 sandbox at `http://<skill>.<session>.localhost:7777/`.
+Every task runs inside a browser/V8 sandbox at `http://<skill>.<taskId>.localhost:7777/`.
 
 ### Phase 1 — Logic (`surface.ts`, unconditional)
 
@@ -52,16 +53,20 @@ Runs in both **headless** (`window.__SURFACE_HEADLESS === true`, Lightpanda or e
 `surface.ts` MUST register `window.__surface` before signaling ready:
 
 ```ts
+export interface ActContext {
+  readonly route?: string
+}
+
 export interface SurfaceRuntime {
   view(route: string): ViewSnapshot | Promise<ViewSnapshot>
-  act(handle: string, payload?: unknown): ActResult | Promise<ActResult>
+  act(handle: string, payload?: unknown, context?: ActContext): ActResult | Promise<ActResult>
   dump(): unknown | Promise<unknown>
   load(snapshot: unknown): void | Promise<void>
 }
 ```
 
-- **`view(route)`**: pure projection of current state for `route`. Never mutates domain state. Returns `{ route, title, facts, handles, links? }`.
-- **`act(handle, payload)`**: validates `handle` and `payload` against domain invariants.
+- **`view(route)`**: pure projection of current state for `route`. Never mutates domain state. Returns `{ route, title, facts, handles, links? }`. The host formats structured arrays/objects line-by-line, lists required handle parameters before optional (`?`), includes handle signatures on diff additions/changes, and omits old blobs on large fact edits.
+- **`act(handle, payload, context?)`**: validates `handle` and `payload` against domain invariants. `context?.route` carries the route the caller acted from so route-scoped handles need not repeat route-fixed arguments.
   - Success: `{ ok: true, quiet?: boolean, route?: string, summary?: string }`. Non-quiet success triggers daemon `gen++` and atomic write-through `dump()` → `save.json`.
   - Refusal: `{ ok: false, status: 422, reason: string }`. State MUST remain untouched; `gen` does NOT advance.
 - **`dump()`**: returns JSON-serializable state snapshot (no functions, DOM nodes, or circular refs).
@@ -104,10 +109,10 @@ Skill VMs have **zero ambient host access** (no Node/Bun APIs, no direct filesys
 ### `dist/` Builds, SHA-256 Pinning & Conventional Watcher
 
 - The skill/agent owns compiling `dist/` (`dist/surface.js` Phase 1 + optional `dist/ui.js`, `dist/styles.css`, `dist/index.html`) per the project's stack (or `babavoss/ui` default kit). The Go host serves, hashes, watches, and executes `dist/`.
-- The Host Daemon computes a deterministic SHA-256 hash over `dist/` (`bundleSha256`) and matches it against `~/.surface/permissions.json` / `.baba/permissions*.json`.
+- The Host Daemon computes a deterministic SHA-256 hash over `dist/` (`bundleSha256`) and matches it against `~/.babavoss/config/permissions.json` / `.baba/permissions*.json`.
 - Any change to `dist/` invalidates prior capability grants until re-approved — preventing silent supply-chain or post-grant privilege escalation.
 - Conventional watcher paths: `<skill>/SKILL.md`, `<skill>/surface.json`, `<skill>/references/`, and `<skill>/dist/`.
-- Every syscall (allowed or denied) is appended to `~/.surface/audit/<taskId>.jsonl`.
+- Every syscall (allowed or denied) is appended to `~/.babavoss/state/audit/<taskId>.jsonl`.
 
 ---
 

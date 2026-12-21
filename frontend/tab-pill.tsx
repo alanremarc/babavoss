@@ -102,7 +102,7 @@ function identiconCells(taskId: string): {
   return { hue, cells }
 }
 
-/** Deterministic circular 5×5 symmetric pixel avatar derived from a tab's `taskId`: the one mark that identifies a tab. */
+/** Deterministic square 5×5 symmetric pixel avatar derived from a tab's `taskId`: the one mark that identifies a tab. */
 export function TabAvatar({
   taskId,
   muted = false,
@@ -122,7 +122,7 @@ export function TabAvatar({
       shapeRendering="crispEdges"
       aria-hidden
       className={cn(
-        "size-4 shrink-0 overflow-hidden rounded-full",
+        "size-4 shrink-0 overflow-hidden rounded-[3px]",
         muted && "opacity-65",
         className,
       )}
@@ -141,15 +141,18 @@ export function TabPill({
   active = false,
   variant = "chip",
   label: labelOverride,
+  meta,
   menuItems,
   onSelect,
 }: {
   readonly tab: ApiTaskSummary
   readonly active?: boolean
-  /** `bar`: a square, full-height task-bar tab for the header strip. `chip`: a small pill for the stash. */
-  readonly variant?: "chip" | "bar"
+  /** `bar`: full-height task-bar tab. `row`: full-width flat menu row. `chip`: compact stashed chip. */
+  readonly variant?: "chip" | "bar" | "row"
   /** Replaces the task title, e.g. with the skill name in the header strip. */
   readonly label?: string
+  /** Optional muted right-side metadata shown on `row` tabs (e.g. gen or age). */
+  readonly meta?: string
   /** Extra `DropdownMenuItem`s shown above the per-tab ones. */
   readonly menuItems?: ReactNode
   readonly onSelect: (taskId: string) => void
@@ -170,7 +173,7 @@ export function TabPill({
     notify,
   } = useStudio()
 
-  const isClosed = tab.runtime === "closed"
+  const isClosed = tab.runtime === "closed" && !tab.open
   const isPending = pendingTabIds.has(tab.taskId)
   const isClosing = closingTabIds.has(tab.taskId)
   const isBusy = isPending || isClosing
@@ -181,6 +184,7 @@ export function TabPill({
   const snapshotCount = snapshotsByTaskId[tab.taskId] ? snapshots.length : (tab.snapshotCount ?? 0)
   const [menuOpen, setMenuOpen] = useState(false)
   const bar = variant === "bar"
+  const row = variant === "row"
 
   const setMenu = (open: boolean) => {
     setMenuOpen(open)
@@ -211,8 +215,12 @@ export function TabPill({
           }
         }}
         className={cn(
-          "group/tab relative inline-flex max-w-48 shrink-0 items-center gap-1.5 text-meta transition-colors",
-          bar ? "h-full px-2.5" : "h-6 rounded-full pr-2 pl-1",
+          "group/tab relative items-center transition-colors",
+          bar
+            ? "inline-flex h-full max-w-52 shrink-0 gap-2 rounded-none pr-3.5 pl-2.5 text-body"
+            : row
+              ? "flex h-7 w-full shrink-0 gap-1.5 rounded-none pr-2 pl-1.5 text-meta"
+              : "inline-flex h-6 max-w-48 shrink-0 gap-1.5 rounded-[5px] pr-2 pl-1 text-meta",
           active
             ? "bg-foreground/[0.08] text-foreground"
             : isClosed
@@ -227,11 +235,16 @@ export function TabPill({
             aria-label={`${label} tab menu`}
             disabled={isBusy}
             className={cn(
-              "relative z-10 grid size-4 shrink-0 cursor-pointer place-items-center rounded-full outline-none transition-shadow hover:ring-2 hover:ring-foreground/20 data-[state=open]:ring-2 data-[state=open]:ring-foreground/30",
+              "relative z-10 grid shrink-0 cursor-pointer place-items-center outline-none transition-shadow hover:ring-2 hover:ring-foreground/20 data-[state=open]:ring-2 data-[state=open]:ring-foreground/30",
+              bar ? "size-5 rounded-[4px]" : "size-4 rounded-[3px]",
               RING,
             )}
           >
-            <TabAvatar taskId={tab.taskId} muted={isClosed || isBusy} />
+            <TabAvatar
+              taskId={tab.taskId}
+              muted={isClosed || isBusy}
+              className={bar ? "size-5 rounded-[4px]" : undefined}
+            />
           </button>
         </DropdownMenuTrigger>
 
@@ -250,8 +263,9 @@ export function TabPill({
           }}
           // The `after` layer stretches the hit area over the whole tab; only the avatar sits above it.
           className={cn(
-            "flex min-w-0 cursor-pointer items-center gap-1.5 text-left outline-none after:absolute after:inset-0 focus-visible:after:ring-2 focus-visible:after:ring-ring focus-visible:after:ring-inset",
-            !bar && "after:rounded-full",
+            "flex min-w-0 flex-1 cursor-pointer items-center gap-1.5 text-left outline-none after:absolute after:inset-0 focus-visible:after:ring-2 focus-visible:after:ring-ring focus-visible:after:ring-inset",
+            row && "self-stretch",
+            !bar && !row && "after:rounded-[5px]",
           )}
         >
           {(isUnread || tab.runtime === "headless") && (
@@ -263,12 +277,23 @@ export function TabPill({
               )}
             />
           )}
-          <span className="truncate">{label}</span>
+          <span className="min-w-0 flex-1 truncate">{label}</span>
+          {row && meta && (
+            <span className="ml-auto shrink-0 font-mono text-badge text-subtle-foreground tabular-nums">
+              {meta}
+            </span>
+          )}
         </button>
       </div>
 
-      {/* Strictly below the tab and flush with its left edge; the kit shifts it inward when it would leave the viewport. */}
-      <DropdownMenuContent side="bottom" align="start" sideOffset={10} alignOffset={bar ? -10 : -4} className="min-w-48">
+      {/* Opens upward for tabs in the bottom task bar, downward for Start Menu rows; flush with the tab's left edge. */}
+      <DropdownMenuContent
+        side={bar ? "top" : "bottom"}
+        align="start"
+        sideOffset={bar ? 10 : row ? 6 : 4}
+        alignOffset={bar ? -10 : row ? -6 : -4}
+        className="min-w-48"
+      >
         {menuItems}
         {menuItems && <DropdownMenuSeparator />}
         {!isClosed && (

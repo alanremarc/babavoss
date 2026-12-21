@@ -44,7 +44,7 @@ describe("audit-analytics", () => {
     expect(out.verdict).toBe("improving")
     expect(out.latencyDeltaMs!).toBeLessThan(0)
     expect(out.diffSavingsPct).toBe(85)
-    expect(out.trouble).toEqual({ conflict: 1, denied: 1, refused: 2, slow: 3, heavy: 0 })
+    expect(out.trouble).toEqual({ conflict: 1, denied: 1, refused: 2, slow: 3, heavy: 0, surface: 0 })
 
     // One column per operation, and the reload lands on the first operation that followed it.
     expect(out.columns.length).toBe(8)
@@ -138,6 +138,52 @@ describe("audit-analytics", () => {
     expect(badEventSeverity(conflict)).toBe("error")
     expect(badEventSeverity(denied)).toBe("error")
     expect(badEventSeverity(clean)).toBeNull()
+  })
+
+  it("flags surface-output quality defects without false-firing on /ui routes", () => {
+    const deepView: AuditEvent = {
+      ...base(1),
+      kind: "view",
+      route: "/1",
+      gen: 0,
+      viewBytes: 2000,
+      diffBytes: 2000,
+      maxFactBytes: 1500,
+      maxFactDepth: 4,
+      latencyMs: 12,
+    }
+    const uiView: AuditEvent = {
+      ...deepView,
+      route: "/ui",
+    }
+    const offeredRefused: AuditEvent = {
+      ...base(2),
+      kind: "act",
+      handle: "publish",
+      genBefore: 1,
+      genAfter: 1,
+      status: 422,
+      quiet: false,
+      offered: true,
+      reason: "bad",
+      latencyMs: 8,
+    }
+    const noisyChurn: AuditEvent = {
+      ...base(3),
+      kind: "act",
+      handle: "select",
+      genBefore: 1,
+      genAfter: 2,
+      status: 200,
+      quiet: false,
+      emptyDiff: true,
+      latencyMs: 8,
+    }
+
+    expect(eventTroubles(deepView)).toEqual(["surface"])
+    expect(eventTroubles(uiView)).toEqual([])
+    expect(eventTroubles(offeredRefused)).toEqual(["refused", "surface"])
+    expect(eventTroubles(noisyChurn)).toEqual(["surface"])
   })
 
   it("places journal entries on the column of the operation they followed", () => {

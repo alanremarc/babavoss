@@ -521,6 +521,7 @@ func (d *Daemon) handleWsHello(client *connectedClient, data wsSocketData, steal
 	if err != nil {
 		return
 	}
+	d.recordOpenTask(slot.taskID, slot.skill, slot.getProjectDir(), slot.getTitle())
 
 	if connected.Effect != nil {
 		_ = d.appendAudit(ctx, contracts.AuditEvent{
@@ -800,6 +801,7 @@ func (d *Daemon) handlePersonAct(client *connectedClient, data wsSocketData, msg
 			ID:      id,
 			Handle:  msg.Handle,
 			Payload: payload,
+			Route:   msg.Route,
 		}
 	})
 	if err != nil {

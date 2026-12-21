@@ -40,9 +40,13 @@ export interface ActRefusal {
 
 export type ActResult = ActSuccess | ActRefusal
 
+export interface ActContext {
+  readonly route?: string
+}
+
 export interface SurfaceGlobal {
   view(route: string): ViewSnapshot | Promise<ViewSnapshot>
-  act(handle: string, payload?: unknown): ActResult | Promise<ActResult>
+  act(handle: string, payload?: unknown, context?: ActContext): ActResult | Promise<ActResult>
   dump(): unknown | Promise<unknown>
   load(snapshot: unknown): void | Promise<void>
 }

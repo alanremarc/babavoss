@@ -13,6 +13,7 @@ export interface AuditEventBase {
   readonly actor: AuditActor
   readonly projectDir?: string
   readonly scope?: "user" | "project"
+  readonly bundleSha256?: string
 }
 
 export interface AuditViewEvent extends AuditEventBase {
@@ -21,16 +22,28 @@ export interface AuditViewEvent extends AuditEventBase {
   readonly gen: number
   readonly viewBytes: number
   readonly diffBytes: number
+  readonly maxFactBytes?: number
+  readonly maxFactDepth?: number
+  readonly factsHash?: string
+  readonly undocumentedHandles?: number
+  readonly fullRead?: boolean
   readonly latencyMs: number
 }
 
 export interface AuditActEvent extends AuditEventBase {
   readonly kind: "act"
   readonly handle: string
+  readonly route?: string
   readonly genBefore: number
   readonly genAfter: number
   readonly status: 200 | 422 | 409
   readonly quiet: boolean
+  readonly offered?: boolean
+  readonly handleHasParams?: boolean
+  readonly emptySummary?: boolean
+  readonly emptyDiff?: boolean
+  readonly viewBytes?: number
+  readonly diffBytes?: number
   readonly reason?: string
   readonly latencyMs: number
 }
@@ -87,6 +100,14 @@ export type DiagnosticKind =
   | "slow_path"
   | "capability_denied"
   | "unused_capability"
+  | "unstructured_fact"
+  | "unscoped_route"
+  | "diff_amplification"
+  | "offered_handle_refused"
+  | "undocumented_handle"
+  | "vague_answer"
+  | "noisy_gen_churn"
+  | "read_storm"
 
 export type DiagnosticSeverity = "info" | "warn" | "error"
 

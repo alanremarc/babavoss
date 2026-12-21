@@ -18,6 +18,7 @@ export const TROUBLE_LABEL: Readonly<Record<TroubleKind, string>> = {
   refused: "Refused",
   slow: "Slow",
   heavy: "Heavy view",
+  surface: "Surface quality",
 }
 
 export const SEVERITY_FILL: Readonly<Record<AuditSeverity, string>> = {
@@ -38,7 +39,7 @@ interface Point {
 }
 
 // Monotone cubic (Fritsch–Carlson): smooth, but never overshoots past a real data point.
-function smoothPath(pts: readonly Point[]): string {
+export function smoothPath(pts: readonly Point[]): string {
   const first = pts[0]
   if (!first) {
     return ""
@@ -434,6 +435,67 @@ export function AuditPulse({
           <div className={VALUE_COL} />
         </div>
       )}
+    </figure>
+  )
+}
+
+/** Quiet baseline pulse rendered when a workspace or window has zero operations recorded yet. */
+export function IdlePulse({ note }: { readonly note: string }) {
+  return (
+    <figure aria-label={note} className="m-0 flex flex-col select-none">
+      <div className="flex">
+        <div className={cn(LABEL_COL, "relative font-mono text-badge text-subtle-foreground/60 tabular-nums")}>
+          <span className="absolute right-3 -translate-y-1/2" style={{ top: `${LINE_TOP}%` }}>
+            100%
+          </span>
+          <span className="absolute right-3 -translate-y-1/2" style={{ top: `${LINE_BOTTOM}%` }}>
+            0%
+          </span>
+        </div>
+        <div className="relative flex h-32 min-w-0 flex-1 items-center justify-center">
+          <span
+            aria-hidden
+            className="absolute inset-x-0 border-t border-dashed border-border"
+            style={{ top: `${LINE_TOP}%` }}
+          />
+          <span aria-hidden className="absolute inset-x-0 border-t border-border-subtle" style={{ top: `${LINE_BOTTOM}%` }} />
+          <span className="text-meta text-subtle-foreground">{note}</span>
+        </div>
+        <div className={VALUE_COL} />
+      </div>
+
+      <div className="mt-3 flex h-7 items-center">
+        <span className={cn(LABEL_COL, "truncate pr-3 text-right text-meta text-subtle-foreground")}>
+          —
+        </span>
+        <div className="flex min-w-0 flex-1 items-center gap-0.5">
+          {Array.from({ length: 24 }, (_, i) => (
+            <span key={i} aria-hidden className="h-2.5 flex-1 rounded-[2px] bg-foreground/[0.04]" />
+          ))}
+        </div>
+        <span className={cn(VALUE_COL, "pl-3 text-right font-mono text-meta text-subtle-foreground tabular-nums")}>
+          —
+        </span>
+      </div>
+
+      <div className="mt-3 flex items-center text-badge text-subtle-foreground">
+        <div className={LABEL_COL} />
+        <div className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-2">
+          <span className="font-mono tabular-nums">
+            oldest<span className="px-1.5 opacity-60">→</span>newest
+          </span>
+          <span className="flex items-center gap-3">
+            <LegendSwatch className="bg-foreground/[0.17]" label="clean" />
+            <LegendSwatch className="bg-warning" label="friction" />
+            <LegendSwatch className="bg-destructive" label="blocked" />
+            <span className="inline-flex items-center gap-1.5">
+              <span aria-hidden className={RELOAD_MARK} />
+              <span>reload</span>
+            </span>
+          </span>
+        </div>
+        <div className={VALUE_COL} />
+      </div>
     </figure>
   )
 }

@@ -3,7 +3,6 @@
   "name": "review",
   "version": "0.1.0",
   "description": "Multi-perspective change review with deterministic score arithmetic, builder answers, and head-bound signatures",
-  "icon": "scale",
   "entry": "./surface.ts",
   "ui": "./ui/index.tsx",
   "dist": "./dist",

@@ -3,7 +3,6 @@
   "name": "imagine",
   "version": "0.1.0",
   "description": "Spatial diagrammer for architecture and causal explanations: relative topology placement, zero-collision checks, figure-ground salience, and nested linked boards",
-  "icon": "shapes",
   "entry": "./surface.ts",
   "ui": "./ui/index.tsx",
   "dist": "./dist",

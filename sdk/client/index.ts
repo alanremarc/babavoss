@@ -504,7 +504,7 @@ export function connectSurface(options: ConnectSurfaceOptions = {}): SurfaceBrid
         if (msg.type === "vm_view") {
           result = await surface.view(msg.route)
         } else if (msg.type === "vm_act") {
-          result = await surface.act(msg.handle, msg.payload)
+          result = await surface.act(msg.handle, msg.payload, msg.route ? { route: msg.route } : undefined)
         } else if (msg.type === "vm_dump") {
           result = await surface.dump()
         } else {

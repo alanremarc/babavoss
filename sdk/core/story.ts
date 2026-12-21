@@ -2,6 +2,7 @@
 
 import { ERROR_CODES } from "../contracts/index.ts"
 import type {
+  ActContext,
   ActResult,
   CapabilityDeclarations,
   CapabilityName,
@@ -34,6 +35,7 @@ export interface DefineSurfaceSpec<TState> {
     state: TState,
     handle: string,
     payload: unknown,
+    context?: ActContext,
   ) => ActResult | Promise<ActResult>
   readonly load?: (snapshot: unknown) => TState
   readonly enforceOfferedHandles?: boolean
@@ -53,9 +55,9 @@ export function defineSurface<TState>(spec: DefineSurfaceSpec<TState>): SurfaceG
       return spec.view(state, normalizedRoute)
     },
 
-    async act(handle: string, payload?: unknown): Promise<ActResult> {
+    async act(handle: string, payload?: unknown, context?: ActContext): Promise<ActResult> {
       if (spec.enforceOfferedHandles) {
-        const currentView = await spec.view(state, "/")
+        const currentView = await spec.view(state, context?.route ?? "/")
         const offered = currentView.handles.some((h) => h.name === handle)
 
         if (!offered) {
@@ -64,7 +66,7 @@ export function defineSurface<TState>(spec: DefineSurfaceSpec<TState>): SurfaceG
       }
 
       const backup = cloneJson(state)
-      const result = await spec.act(state, handle, payload)
+      const result = await spec.act(state, handle, payload, context)
 
       if (!result.ok) {
         state = backup
@@ -310,7 +312,7 @@ export async function story(options: StoryOptions): Promise<StoryHarness> {
           }
         }
 
-        const result = await surface.act(handle, payload)
+        const result = await surface.act(handle, payload, opts?.route ? { route: opts.route } : undefined)
 
         if (!result.ok) {
           return {

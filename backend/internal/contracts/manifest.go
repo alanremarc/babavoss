@@ -114,7 +114,6 @@ type SurfaceManifest struct {
 	Name          string                  `json:"name"`
 	Version       string                  `json:"version"`
 	Description   string                  `json:"description"`
-	Icon          string                  `json:"icon,omitempty"`
 	Entry         string                  `json:"entry"`
 	UI            string                  `json:"ui,omitempty"`
 	Settings      bool                    `json:"settings,omitempty"`

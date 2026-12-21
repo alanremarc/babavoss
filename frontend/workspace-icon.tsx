@@ -254,10 +254,10 @@ export function WorkspaceAvatar({
 
   const sizeClass =
     size === "sm"
-      ? "size-4 text-[8px] [&_svg]:size-2.5"
+      ? "size-4 rounded-[3px] text-[8px] [&_svg]:size-2.5"
       : size === "md"
-        ? "size-8 text-[12px] [&_svg]:size-4"
-        : "size-full text-[11px] [&_svg]:size-3.5"
+        ? "size-8 rounded-[6px] text-[12px] [&_svg]:size-4"
+        : "size-full rounded-[4px] text-[11px] [&_svg]:size-3.5"
 
   const emojiClass = size === "sm" ? "text-[10px]" : size === "md" ? "text-[16px]" : "text-[13px]"
 
@@ -276,7 +276,7 @@ export function WorkspaceAvatar({
       aria-hidden
       style={style}
       className={cn(
-        "inline-flex shrink-0 items-center justify-center rounded-full select-none",
+        "inline-flex shrink-0 items-center justify-center select-none",
         sizeClass,
         !bgSwatch && size === "sm" && "bg-foreground/[0.08]",
         !bgSwatch && size === "md" && "bg-foreground/[0.08]",
@@ -412,7 +412,7 @@ export function WorkspaceIconPicker({
           type="button"
           aria-label="Customize workspace icon"
           className={cn(
-            "inline-flex cursor-pointer items-center gap-2 rounded-full pr-2.5 pl-0.5 py-0.5 text-meta text-muted-foreground transition-colors hover:bg-foreground/[0.06] hover:text-foreground",
+            "inline-flex cursor-pointer items-center gap-2 rounded-md pr-2.5 pl-0.5 py-0.5 text-meta text-muted-foreground transition-colors hover:bg-foreground/[0.06] hover:text-foreground",
             RING,
           )}
         >

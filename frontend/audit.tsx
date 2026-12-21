@@ -40,7 +40,7 @@ import {
   type AuditVerdict,
   type AuditWindowKind,
 } from "./audit-analytics.ts"
-import { AuditPulse, SEVERITY_FILL } from "./audit-pulse.tsx"
+import { AuditPulse, IdlePulse, SEVERITY_FILL } from "./audit-pulse.tsx"
 import { useStudio } from "./context.tsx"
 
 type AuditConfigPatch = {
@@ -63,6 +63,14 @@ const FINDING_LABEL: Readonly<Record<DiagnosticKind, string>> = {
   slow_path: "Slow path",
   capability_denied: "Capability denied",
   unused_capability: "Unused capability",
+  unstructured_fact: "Unstructured fact",
+  unscoped_route: "Unscoped route",
+  diff_amplification: "Diff amplification",
+  offered_handle_refused: "Offered handle refused",
+  undocumented_handle: "Undocumented handle",
+  vague_answer: "Vague answer",
+  noisy_gen_churn: "Noisy gen churn",
+  read_storm: "Read storm",
 }
 
 const THRESHOLD_FIELDS: ReadonlyArray<{
@@ -90,6 +98,12 @@ function findingMetric(f: DiagnosticFinding): string {
   }
   if (f.kind === "view_bloat") {
     return `${formatKB(raw)} KB`
+  }
+  if (f.kind === "unstructured_fact") {
+    return raw > 64 ? `${formatKB(raw)} KB` : `depth ${Math.round(raw)}`
+  }
+  if (f.kind === "diff_amplification") {
+    return `${Math.round(raw)}%`
   }
   if (f.kind === "slow_path") {
     return `${Math.round(raw)} ms`
@@ -171,10 +185,37 @@ function JournalSection({ entries, showSkill }: { readonly entries: readonly Jou
 
 function describeEvent(ev: AuditEvent): string {
   if (ev.kind === "view") {
-    return `${ev.route} g${ev.gen} · ${formatKB(ev.viewBytes)}KB (Δ${formatKB(ev.diffBytes)}KB) · ${Math.round(ev.latencyMs)}ms`
+    const flags: string[] = []
+    if (ev.fullRead) {
+      flags.push("--full")
+    }
+    if ((ev.maxFactBytes ?? 0) > 1024) {
+      flags.push(`max fact ${formatKB(ev.maxFactBytes!)}KB`)
+    }
+    if ((ev.maxFactDepth ?? 0) > 3) {
+      flags.push(`depth ${ev.maxFactDepth}`)
+    }
+    if ((ev.undocumentedHandles ?? 0) > 0) {
+      flags.push(`${ev.undocumentedHandles} undoc`)
+    }
+    const tail = flags.length > 0 ? ` · ${flags.join(", ")}` : ""
+
+    return `${ev.route} g${ev.gen} · ${formatKB(ev.viewBytes)}KB (Δ${formatKB(ev.diffBytes)}KB) · ${Math.round(ev.latencyMs)}ms${tail}`
   }
   if (ev.kind === "act") {
-    return `${ev.handle} → ${ev.status} (g${ev.genBefore}→${ev.genAfter}) · ${Math.round(ev.latencyMs)}ms`
+    const flags: string[] = []
+    if (ev.status === 422 && ev.offered === true) {
+      flags.push("offered")
+    }
+    if (ev.emptyDiff) {
+      flags.push("empty diff")
+    }
+    if (ev.emptySummary) {
+      flags.push("no summary")
+    }
+    const tail = flags.length > 0 ? ` · ${flags.join(", ")}` : ""
+
+    return `${ev.handle} → ${ev.status} (g${ev.genBefore}→${ev.genAfter}) · ${Math.round(ev.latencyMs)}ms${tail}`
   }
   if (ev.kind === "syscall") {
     return `${ev.capability.replace(/^host\./, "")} [${ev.decision}] ${ev.target} · ${Math.round(ev.latencyMs)}ms`
@@ -404,8 +445,11 @@ export function AuditPage({ skill }: { readonly skill?: string } = {}) {
   const [savingConfig, setSavingConfig] = useState(false)
 
   const projectSlug = activeProject?.slug
+  const isHomeWorkspace = activeProject?.displayPath === "~"
   const isProject = Boolean(projectSlug)
-  const activeLayer: ConfigLayer = isProject ? editLayer : "user"
+  const showGlobalScope = isHomeWorkspace || !isProject
+  const isGlobalView = showGlobalScope && userScopeMode === "all"
+  const activeLayer: ConfigLayer = isProject && !isGlobalView ? editLayer : "user"
 
   const load = useCallback(
     async () => {
@@ -418,7 +462,9 @@ export function AuditPage({ skill }: { readonly skill?: string } = {}) {
         if (appliedFilter) {
           params.set("taskId", appliedFilter)
         }
-        if (projectSlug) {
+        if (isGlobalView) {
+          params.set("scope", "all")
+        } else if (projectSlug) {
           params.set("project", projectSlug)
           params.set("scope", "project")
         } else {
@@ -433,7 +479,7 @@ export function AuditPage({ skill }: { readonly skill?: string } = {}) {
         // Ignore transient load errors (e.g. during host restart)
       }
     },
-    [api, appliedFilter, projectSlug, skill, userScopeMode],
+    [api, appliedFilter, isGlobalView, projectSlug, skill, userScopeMode],
   )
 
   useEffect(() => {
@@ -533,29 +579,41 @@ export function AuditPage({ skill }: { readonly skill?: string } = {}) {
               </div>
             ) : (
               data && (
-                <div className="flex flex-col gap-1">
-                  <span className="text-title font-medium text-foreground">Nothing recorded yet</span>
-                  <span className="text-meta text-muted-foreground">
-                    {recording
-                      ? windowKind === "all"
-                        ? "The pulse appears as soon as a task is viewed or acted on."
-                        : "No activity in this window."
-                      : "Recording is paused."}
+                <div className="flex flex-wrap items-end gap-x-5 gap-y-2">
+                  <span className="font-mono text-[3.25rem] leading-[0.9] font-medium tracking-tight text-subtle-foreground tabular-nums">
+                    —
+                    <span className="pl-1 font-sans text-title font-normal tracking-normal text-muted-foreground">% clean</span>
                   </span>
+                  <div className="flex flex-col gap-0.5 pb-0.5">
+                    <span className="flex items-center gap-2 text-large font-medium text-muted-foreground">
+                      <span aria-hidden className="size-2 rounded-full bg-foreground/20" />
+                      {recording
+                        ? windowKind === "all"
+                          ? "No activity yet"
+                          : "Quiet in this window"
+                        : "Recording paused"}
+                    </span>
+                    <span className="text-meta text-subtle-foreground tabular-nums">
+                      0 operations
+                      {analytics.totalEvents > 0
+                        ? ` · ${analytics.totalEvents} lifecycle event${analytics.totalEvents === 1 ? "" : "s"}`
+                        : ""}
+                    </span>
+                  </div>
                 </div>
               )
             )}
           </div>
 
           <div className="flex shrink-0 items-center gap-1">
-            {!isProject && (
+            {showGlobalScope && (
               <Segmented
                 label="Audit scope"
                 size="xs"
                 value={userScopeMode}
                 options={[
-                  { value: "all", label: "Everything" },
-                  { value: "user", label: "User tasks" },
+                  { value: "all", label: "All workspaces" },
+                  { value: "user", label: isHomeWorkspace ? "This folder" : "User tasks" },
                 ]}
                 onChange={setUserScopeMode}
               />
@@ -574,7 +632,7 @@ export function AuditPage({ skill }: { readonly skill?: string } = {}) {
             {!skill && cfg && (
               <AuditConfigPopover
                 cfg={cfg}
-                isProject={isProject}
+                isProject={isProject && !isGlobalView}
                 activeLayer={activeLayer}
                 editLayer={editLayer}
                 saving={savingConfig}
@@ -588,7 +646,7 @@ export function AuditPage({ skill }: { readonly skill?: string } = {}) {
           </div>
         </header>
 
-        {verdict && (
+        {verdict ? (
           <>
             <AuditPulse
               analytics={analytics}
@@ -627,6 +685,38 @@ export function AuditPage({ skill }: { readonly skill?: string } = {}) {
               </Vital>
             </section>
           </>
+        ) : (
+          data && (
+            <>
+              <IdlePulse
+                note={
+                  recording
+                    ? windowKind === "all"
+                      ? "The pulse appears as soon as a task is viewed or acted on."
+                      : "No operations recorded in this window."
+                    : "Recording is paused."
+                }
+              />
+
+              <section aria-label="Vitals" className="grid grid-cols-1 gap-x-10 gap-y-6 opacity-60 sm:grid-cols-3">
+                <Vital label="Speed" value="—" unit="ms typical" note="waiting for first operation">
+                  <span aria-hidden className="flex h-6 items-center">
+                    <span className="h-px w-full bg-border-subtle" />
+                  </span>
+                </Vital>
+                <Vital label="Payload" value="—" unit="KB per view" note="diff savings appear after views">
+                  <span aria-hidden className="flex h-6 items-center">
+                    <span className="h-px w-full bg-border-subtle" />
+                  </span>
+                </Vital>
+                <Vital label="Activity" value="0" unit="operations" note="agent · person · system">
+                  <span aria-hidden className="flex h-6 items-center">
+                    <span className="h-1.5 w-full rounded-full bg-foreground/[0.06]" />
+                  </span>
+                </Vital>
+              </section>
+            </>
+          )
         )}
 
         {journal.length > 0 && <JournalSection entries={journal} showSkill={!skill} />}

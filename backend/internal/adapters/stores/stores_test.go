@@ -448,9 +448,9 @@ func TestLayeredPermissionsSettingsAndAuditConfig(t *testing.T) {
 		t.Fatalf("expected empty user settings.json to be removed")
 	}
 
-	// 3. Layered audit settings: user (audit.json), project (.baba/audit.json), local (.baba/audit.local.json)
+	// 3. Layered audit settings: user (config/audit.json), project (.baba/audit.json), local (.baba/audit.local.json)
 	auditFiles := auditSettings.LayerFiles(project)
-	if auditFiles.User != filepath.Join(home, "audit.json") ||
+	if auditFiles.User != filepath.Join(home, "config", "audit.json") ||
 		auditFiles.Project != filepath.Join(project, ".baba", "audit.json") ||
 		auditFiles.Local != filepath.Join(project, ".baba", "audit.local.json") {
 		t.Fatalf("unexpected audit LayerFiles: %+v", auditFiles)

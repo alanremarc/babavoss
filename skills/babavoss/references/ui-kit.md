@@ -17,7 +17,8 @@ Use the embedded **`babavoss/ui` + `babavoss/styles.css`** kit as the **default 
   import { Frame, Header, Content, Button, mountBabaUi, useSurface } from "babavoss/ui"
 
   function Page() {
-    const { view, gen, taskId, offered, act } = useSurface("/")
+    // Pass "/ui" when the task serves scoped reads on agent routes; useSurface stays pinned to its route automatically.
+    const { view, gen, taskId, offered, act } = useSurface("/ui")
     return (
       <Frame.Sheet headerNav={<Header.Title meta={`${taskId} · gen ${gen}`}>{view?.title ?? "Baba"}</Header.Title>}>
         <Content.Prose>{/* render view.facts, gate controls on offered.has("...") */}</Content.Prose>

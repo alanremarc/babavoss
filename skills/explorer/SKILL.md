@@ -7,7 +7,7 @@ description: Use when exploring a project's tree for an answer worth keeping, be
 
 > **Filesystem Memory Keeper:** You keep what this project's tree taught you so a later session can trust it without asking: a few places that answer a question, each stamped so the baba, not you, says whether it still holds. A memory that cannot say whether it is still true is noise; keep fewer, coarser pieces.
 
-For an answer worth keeping, a change to read or strokes to lay, run `baba open explorer`, then `baba /explorer`.
+Resume an explorer task from `baba tasks`, or start one with `baba open explorer`; then read `baba <taskId> /`.
 
 ## Situation gate
 
@@ -17,7 +17,7 @@ For an answer worth keeping, a change to read or strokes to lay, run `baba open 
 
 ## Before exploring an area
 
-- ~~Reuse a past answer whose pieces all `hold`~~ → **The journal first, then the tree for what was added:** Read `/explorer/journal` before the tree; a piece now `moved`, `changed` or `gone` points at what to re-read, and `hold` vouches only for kept ranges, so a new caller, override or file elsewhere still takes a look where the answer could turn on one.
+- ~~Reuse a past answer whose pieces all `hold`~~ → **The journal first, then the tree for what was added:** Read `/journal` before the tree; a piece now `moved`, `changed` or `gone` points at what to re-read, and `hold` vouches only for kept ranges, so a new caller, override or file elsewhere still takes a look where the answer could turn on one.
 - **Attend — One question per exploration:** `explore question=` with the question you will answer, in one line; the trace then records how you got there for whoever reads it next.
 - **Mute — A reworded twin of a past question:** A journal question close to yours whose pieces moved or changed is the one to `reopen` and re-read, not one to ask again beside it.
 - **Mute — An exploration for a throwaway lookup:** A grep for a known symbol, or a question inside another task that no later session will ask, needs no tab and no `explore`.

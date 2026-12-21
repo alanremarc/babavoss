@@ -121,6 +121,7 @@ export type RpcDaemonToClient =
       readonly id: string
       readonly handle: string
       readonly payload?: unknown
+      readonly route?: string
     }
   | {
       readonly type: "vm_dump"
@@ -176,7 +177,6 @@ export interface ApiSkillSummary {
   readonly name: string
   readonly description: string
   readonly version: string
-  readonly icon?: string
   readonly source?: SkillSourceKind
   readonly mode: SkillBundleMode
   readonly hasUi: boolean
@@ -237,6 +237,7 @@ export interface ApiTaskSummary {
   readonly title?: string
   readonly projectDir: string
   readonly runtime: TaskRuntimeKind
+  readonly open?: boolean
   readonly gen: number
   readonly route: string
   readonly url: string

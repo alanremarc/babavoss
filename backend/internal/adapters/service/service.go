@@ -176,6 +176,8 @@ func serviceEnvPairs(opts Options, absSurfaceHome string) []envPair {
 	pairs := []envPair{
 		{key: "SURFACE_SERVICE", value: "1"},
 		{key: "BABAVOSS_HOST_MODE", value: string(RunModeService)},
+		{key: "BABAVOSS_HOME", value: absSurfaceHome},
+		{key: "BABAVOSS_PORT", value: strconv.Itoa(opts.Port)},
 		{key: "SURFACE_HOME", value: absSurfaceHome},
 		{key: "SURFACE_PORT", value: strconv.Itoa(opts.Port)},
 	}
@@ -210,7 +212,7 @@ func BuildServiceUnit(opts Options) *UnitSpec {
 	}
 
 	absSurfaceHome := resolveAbsPath(opts.SurfaceHome)
-	logFile := filepath.Join(absSurfaceHome, "daemon.log")
+	logFile := filepath.Join(absSurfaceHome, "runtime", "logs", "daemon.log")
 
 	argv := make([]string, 0, 1+len(opts.Args)+4)
 	argv = append(argv, executable)
@@ -447,6 +449,11 @@ func (m *OsHostServiceManager) Install() (ActionResult, error) {
 
 	if err := os.MkdirAll(filepath.Dir(spec.File), 0o755); err != nil {
 		return ActionResult{}, err
+	}
+	if absHome := resolveAbsPath(m.opts.SurfaceHome); absHome != "" {
+		if err := os.MkdirAll(filepath.Join(absHome, "runtime", "logs"), 0o755); err != nil {
+			return ActionResult{}, err
+		}
 	}
 	if err := os.WriteFile(spec.File, []byte(spec.Text), 0o644); err != nil {
 		return ActionResult{}, err

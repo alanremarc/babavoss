@@ -23,7 +23,7 @@ func TestFileJournalStore(t *testing.T) {
 	if got := store.File(project); got != wantProjectFile {
 		t.Fatalf("project journal = %q, want %q", got, wantProjectFile)
 	}
-	if got := store.File(""); got != filepath.Join(paths.Root, "journal.json") {
+	if got := store.File(""); got != filepath.Join(paths.Root, "state", "journal.json") {
 		t.Fatalf("user journal = %q", got)
 	}
 

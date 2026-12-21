@@ -3,7 +3,6 @@
   "name": "verification",
   "version": "0.1.0",
   "description": "Live end-to-end use-case verification suite with markdown case parsing, observed-output step recording, and tree-staleness checks",
-  "icon": "list-checks",
   "entry": "./surface.ts",
   "ui": "./ui/index.tsx",
   "dist": "./dist",

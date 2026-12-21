@@ -129,23 +129,27 @@ function entryMeta(entry: FsDirectoryEntry): string {
 
 export function ProjectPicker({
   existingProjects,
+  initialQuery = "",
   autoFocus = true,
   canClose = true,
+  fullHeight = false,
   className,
   onSelectExisting,
   onAdded,
   onClose,
 }: {
   readonly existingProjects: readonly ApiProjectSummary[]
+  readonly initialQuery?: string
   readonly autoFocus?: boolean
   readonly canClose?: boolean
+  readonly fullHeight?: boolean
   readonly className?: string
   readonly onSelectExisting: (project: ApiProjectSummary) => void
   readonly onAdded: (project: ApiProjectSummary) => void
   readonly onClose?: () => void
 }) {
   const { api, addProject } = useStudio()
-  const [query, setQuery] = useState("")
+  const [query, setQuery] = useState(initialQuery)
   const [browseForced, setBrowseForced] = useState(false)
   const [discovered, setDiscovered] = useState<ApiFsDiscoverResponse | null>(null)
   const [discoverLoading, setDiscoverLoading] = useState(true)
@@ -388,13 +392,16 @@ export function ProjectPicker({
     if (e.key === "Escape") {
       if (query) {
         e.preventDefault()
+        e.stopPropagation()
         setQuery("")
         setBrowseForced(false)
       } else if (browseForced) {
         e.preventDefault()
+        e.stopPropagation()
         setBrowseForced(false)
       } else if (canClose && onClose) {
         e.preventDefault()
+        e.stopPropagation()
         onClose()
       }
 
@@ -489,6 +496,7 @@ export function ProjectPicker({
       data-slot="project-picker"
       className={cn(
         "flex flex-col overflow-hidden rounded-lg border border-border/80 bg-foreground/[0.02]",
+        fullHeight && "min-h-0 flex-1",
         className,
       )}
     >
@@ -634,7 +642,11 @@ export function ProjectPicker({
       )}
 
       {/* Results list */}
-      <div ref={listRef} role="listbox" className="max-h-64 overflow-y-auto p-1">
+      <div
+        ref={listRef}
+        role="listbox"
+        className={cn("overflow-y-auto p-1", fullHeight ? "min-h-0 flex-1" : "max-h-64")}
+      >
         {browseMode ? (
           <>
             {browse?.parentDir && (
@@ -783,7 +795,7 @@ export function ProjectPicker({
                 >
                   <span
                     className={cn(
-                      "grid size-5 shrink-0 place-items-center rounded-full",
+                      "grid size-5 shrink-0 place-items-center rounded-[4px]",
                       already
                         ? "bg-primary/15 text-primary"
                         : "bg-foreground/[0.06] text-muted-foreground group-hover:text-foreground",

@@ -103,14 +103,13 @@ Every skill entry HTML/JS executes two explicit phases inside the browser engine
 
 ### The Agent's Side of a Task
 
-A task is the agent's programmed interface to one piece of work: the agent reads the world through it and attempts every change through it. A skill's `SKILL.md` is the adapter that gets an agent to the right task. What the agent then sees is designed by the task's author, with the same care as the browser UI, and is pinned by `story()` specs as text.
+A **task** is the agent's programmed software layer for completing one piece of work: the agent reads the world through it and attempts every change through it. A **skill** (`SKILL.md`) is a thin harness adapter that brings an agent to the right task, and `ui/` is an optional human window composed from primitives and complexified only on demand. Baba VOSS owns the opinionated contract for how a surface communicates with agents (both in the host/SDK and in `skills/babavoss/references/authoring.md`), so humans steer *what the job does and what they want to see* rather than hand-crafting wire text.
 
-- **Reads**: one read per route, each scoped to the role that stands there (the `review` task: `/` every review in a line each, `/N` one review, `/N/perspectives/NAME` a reviewer's desk holding only its own findings, `/N/findings/K` one finding whole). A read never carries what its reader must not act on, repeats nothing another fact says, and names an unknown route's neighbours instead of failing silently.
-- **Attempts**: a read offers only the handles of its role, and names the literals its route already fixes (`finding(id:1, perspective:lean, …)`).
-- **Answers**: a success says what changed and what stands now (`lean signed abc1234 — review #1: incomplete: 1 of 2 signed; unsigned: testing`) and returns the acting role to its own read. A refusal names every gap at once (`finding needs where=, summary=`) or the legal values (`review #1 has no perspective "clean" — it has: lean, testing`).
-- **The browser UI's read**: a task whose agent reads are scoped gives its UI a route of its own for the whole state (`/ui` in `review`). The UI keeps that read when the host pushes it an agent's.
-
-What the host does to a read today, which an author designs around: facts print sorted by key as `key: <json>`, so nested values land on one line and the author cannot order lines; handle parameters print sorted by name; a changed fact prints its old and new value whole; `act` receives no route; and after an agent acts, every browser follower is pushed the read the agent was returned.
+- **Reads**: one read per route, each scoped to the role and altitude standing there (in `review`: `/` every review in one line, `/N` one review, `/N/perspectives/NAME` a reviewer's desk holding only its own findings, `/N/findings/K` one finding whole). A read never carries what its reader must not act on, repeats nothing another fact says, and names an unknown route's neighbours instead of failing silently.
+- **Attempts & route context**: a read offers only handles valid for its state and role. `act(handle, payload, context?)` receives `{ route }` when acted from a route (`baba <taskId> /1/perspectives/lean finding ... --gen N`), so handles inherit route-fixed identifiers automatically while still accepting explicit payload arguments.
+- **Answers**: a `200` returns a concise `summary` naming what changed and what stands now plus canonical `route`. A `422` refusal names every gap at once (`finding needs where=, summary=`) or the exact legal set (`review #1 has no perspective "clean" — it has: lean, testing`).
+- **Opinionated host presentation**: `FormatViewSnapshot` / `FormatViewDiff` (mirrored identically in `sdk/core/diff.ts` for `story()` specs) renders structured arrays/objects line-by-line instead of one-line JSON walls, sorts required handle parameters before optional (`?`), includes full handle signatures on diff additions/changes, and omits prior blobs on large fact edits.
+- **Browser UI decoupling**: tasks with scoped agent reads serve full UI state on `/ui` (or any dedicated UI route). `useSurface(route)` stays pinned to its own route automatically: when an agent pushes a view for a different route, the UI refreshes its own route rather than flashing or losing state.
 
 ---
 
@@ -295,13 +294,18 @@ Every line is a self-contained JSON record with `ts`, `taskId`, `skill`, `actor`
 
 ### Built-In Self-Diagnostics Analyzer
 
-A pure analyzer in `backend/internal/core/` reads `audit/<taskId>.jsonl` and flags concrete health signals:
+A pure analyzer in `backend/internal/core/` reads `audit/<taskId>.jsonl` (with optional `bundleSha256` and lightweight view/act structural metrics stamped by the daemon — never raw payloads) and flags concrete health and surface-quality signals:
 
-- **View bloat**: routes whose `viewBytes` exceed budget (causing agent context drag).
-- **Refusal loops (`422`)**: repeated refusals on the same handle (indicates unclear handle schema, missing preconditions in `facts`, or misleading skill promptware).
-- **Conflict churn (`409`)**: frequent agent/human races (indicates missing granularity or over-broad batching).
-- **Slow paths**: `view`, `act`, or `syscall` latencies exceeding thresholds.
-- **Capability friction**: repeated `deny` syscalls (indicates missing `surface.json` declaration or stale `bundleSha256` grant).
+- **View bloat (`view_bloat`)**: routes whose `viewBytes` exceed budget (causing agent context drag).
+- **Unstructured facts (`unstructured_fact`)**: non-`/ui` agent routes with a single fact exceeding `1 KB` or nesting depth `> 3`.
+- **Unscoped routes (`unscoped_route`)**: distinct non-`/ui` agent routes at the same `gen` returning identical `factsHash` (dumping whole state instead of scoping reads).
+- **Diff amplification (`diff_amplification`)**: a single `act` rewriting `≥ 75%` of a `≥ 1 KB` view in one diff (monolithic facts defeating net-diff).
+- **Refusal loops (`refusal_loop`) & lying handles (`offered_handle_refused`)**: repeated `422` refusals, distinguishing unoffered handles (agent mistake) from **offered** handles that still refuse (surface lied about legality).
+- **Undocumented handles (`undocumented_handle`)**: offered handles missing descriptions or refusing without declared `params`.
+- **Vague answers (`vague_answer`)**: `422` refusals with blank/`< 12`-char reasons or `200` acts repeatedly omitting `summary`.
+- **Noisy gen churn (`noisy_gen_churn`)**: non-quiet `200` acts advancing `gen` with an empty view diff (missing `quiet: true`).
+- **Read storms (`read_storm`)**: 3+ agent reads at the same `gen` without acting, or repeated `--full` fallbacks on one route.
+- **Conflict churn (`conflict_churn`)**, **slow paths (`slow_path`)**, and **capability friction (`capability_denied` / `unused_capability`)**.
 
 ### Agent Journal
 
@@ -336,6 +340,7 @@ All runtime state lives outside project repositories so git working trees stay c
 ├── permissions.json                         # User-level capability grants pinned by bundleSha256
 ├── settings.json                            # User-level studio appearance & preferences
 ├── projects.json                            # Registered workspace projects
+├── open-tasks.json                          # Open tab strip state per workspace (persisted across daemon restarts)
 ├── journal.json                             # Agent journal for tasks opened outside a project
 ├── saves/
 │   └── <taskId>.save.json                   # Atomic write-through checkpoints

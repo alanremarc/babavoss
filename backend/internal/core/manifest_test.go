@@ -14,7 +14,6 @@ func TestValidateManifest(t *testing.T) {
 		"description":   "Stateful notes",
 		"entry":         "./surface.ts",
 		"dist":          "./dist",
-		"icon":          "  note  ",
 		"coopCoep":      true,
 		"capabilities": map[string]any{
 			"host.fs.write": map[string]any{"paths": []any{"$WORKSPACE/notes/**"}},
@@ -27,9 +26,6 @@ func TestValidateManifest(t *testing.T) {
 	}
 	if valid.Manifest == nil {
 		t.Fatalf("expected non-nil manifest")
-	}
-	if valid.Manifest.Icon != "note" {
-		t.Fatalf("expected trimmed icon 'note', got %q", valid.Manifest.Icon)
 	}
 	if valid.Manifest.CoopCoep == nil || !*valid.Manifest.CoopCoep {
 		t.Fatalf("expected coopCoep=true")

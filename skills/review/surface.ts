@@ -1,6 +1,6 @@
 // Phase 1 Surface VM logic for the review skill: one read per role (all reviews, one review, a reviewer's desk, one finding), the UI's own read, and fixed score arithmetic
 
-import type { ActResult, HandleDescriptor, HostCapabilityClient, SurfaceGlobal, ViewSnapshot } from "../../sdk/contracts/index.ts"
+import type { ActContext, ActResult, HandleDescriptor, HostCapabilityClient, SurfaceGlobal, ViewSnapshot } from "../../sdk/contracts/index.ts"
 import { UI_ROUTE } from "./routes.ts"
 import {
   computeStanding,
@@ -482,8 +482,20 @@ export function createReviewSurface(host?: HostCapabilityClient): SurfaceGlobal 
       return notFound(normalized, `No read at ${normalized}`, { reads: "/, /N, /N/perspectives/NAME, /N/findings/K" }, all)
     },
 
-    async act(handle: string, payload?: unknown): Promise<ActResult> {
-      const data = isRecord(payload) ? payload : {}
+    async act(handle: string, payload?: unknown, context?: ActContext): Promise<ActResult> {
+      const routeDefaults: Record<string, unknown> = {}
+      if (context?.route) {
+        const parts = context.route.replace(/^\/+/, "").split("/").filter(Boolean)
+        if (/^\d+$/.test(parts[0] ?? "")) {
+          routeDefaults.id = Number(parts[0])
+          if (parts[1] === "perspectives" && parts[2]) {
+            routeDefaults.perspective = decodeURIComponent(parts[2]).toLowerCase()
+          } else if (parts[1] === "findings" && /^\d+$/.test(parts[2] ?? "")) {
+            routeDefaults.finding = Number(parts[2])
+          }
+        }
+      }
+      const data: Record<string, unknown> = { ...routeDefaults, ...(isRecord(payload) ? payload : {}) }
 
       if (!HANDLE_NAMES.includes(handle)) {
         return refuse(`no handle "${handle}" — this task has: ${AGENT_HANDLES.join(", ")}`)

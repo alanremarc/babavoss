@@ -1,8 +1,7 @@
 // Phase 2 Review UI — minimal Instrument aesthetic: read-first, act-on-demand, hairlines and 2px severity gutters
 
 import "./styles.css"
-import { useEffect, useMemo, useRef, useState } from "react"
-import type { ViewSnapshot } from "babavoss/contracts"
+import { useState } from "react"
 import {
   CheckCircle2Icon,
   ChevronsUpDownIcon,
@@ -73,21 +72,7 @@ function severityGutter(sev: Severity): string {
 }
 
 function ReviewApp() {
-  const surface = useSurface(UI_ROUTE)
-  const { role, error, act, stealLease, refresh } = surface
-  // The host also sends this tab the read an agent just took. The UI keeps its own read and asks for it again.
-  const ownView = useRef<ViewSnapshot | null>(null)
-  if (surface.view?.route === UI_ROUTE) {
-    ownView.current = surface.view
-  }
-  const view = ownView.current
-  const foreign = surface.view !== null && surface.view.route !== UI_ROUTE
-  useEffect(() => {
-    if (foreign) {
-      void refresh()
-    }
-  }, [foreign, surface.view, refresh])
-  const offered = useMemo(() => new Set((view?.handles ?? []).map((h) => h.name)), [view])
+  const { view, role, offered, error, act, stealLease } = useSurface(UI_ROUTE)
   const [creatingReview, setCreatingReview] = useState(false)
   const [newTitle, setNewTitle] = useState("")
   const [newPerspectives, setNewPerspectives] = useState("security,cleanliness,testing,lean")

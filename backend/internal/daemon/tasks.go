@@ -18,6 +18,7 @@ import (
 
 	"github.com/alanremarc/babavoss/backend/internal/adapters/fspicker"
 	"github.com/alanremarc/babavoss/backend/internal/adapters/headless"
+	"github.com/alanremarc/babavoss/backend/internal/adapters/stores"
 	"github.com/alanremarc/babavoss/backend/internal/contracts"
 	"github.com/alanremarc/babavoss/backend/internal/core"
 )
@@ -86,6 +87,105 @@ func (d *Daemon) clearPermissionAlerts(skill string) {
 	d.pendingMu.Unlock()
 }
 
+func (d *Daemon) recordOpenTask(taskID, skill, projectDir, title string) {
+	if strings.TrimSpace(taskID) == "" || strings.TrimSpace(skill) == "" {
+		return
+	}
+	d.openTasksMu.Lock()
+	existing, exists := d.openTasks[taskID]
+	rec := contracts.OpenTaskRecord{
+		TaskID:     taskID,
+		Skill:      skill,
+		ProjectDir: absCleanPath(projectDir),
+		Title:      title,
+		OpenedAt:   nowISO(),
+	}
+	if exists {
+		if rec.ProjectDir == "" {
+			rec.ProjectDir = existing.ProjectDir
+		}
+		if rec.Title == "" {
+			rec.Title = existing.Title
+		}
+		rec.OpenedAt = existing.OpenedAt
+		if rec == existing {
+			d.openTasksMu.Unlock()
+			return
+		}
+	} else {
+		d.openTaskOrder = append(d.openTaskOrder, taskID)
+	}
+	d.openTasks[taskID] = rec
+	ordered := make([]contracts.OpenTaskRecord, 0, len(d.openTaskOrder))
+	for _, id := range d.openTaskOrder {
+		if r, ok := d.openTasks[id]; ok {
+			ordered = append(ordered, r)
+		}
+	}
+	d.openTasksMu.Unlock()
+	_ = stores.WriteOpenTasks(d.paths, ordered)
+}
+
+func (d *Daemon) removeOpenTask(taskID string) bool {
+	d.openTasksMu.Lock()
+	if _, exists := d.openTasks[taskID]; !exists {
+		d.openTasksMu.Unlock()
+		return false
+	}
+	delete(d.openTasks, taskID)
+	nextOrder := make([]string, 0, len(d.openTaskOrder))
+	ordered := make([]contracts.OpenTaskRecord, 0, len(d.openTaskOrder))
+	for _, id := range d.openTaskOrder {
+		if id == taskID {
+			continue
+		}
+		if r, ok := d.openTasks[id]; ok {
+			nextOrder = append(nextOrder, id)
+			ordered = append(ordered, r)
+		}
+	}
+	d.openTaskOrder = nextOrder
+	d.openTasksMu.Unlock()
+	_ = stores.WriteOpenTasks(d.paths, ordered)
+	return true
+}
+
+func (d *Daemon) getOpenTask(taskID string) (contracts.OpenTaskRecord, bool) {
+	d.openTasksMu.RLock()
+	defer d.openTasksMu.RUnlock()
+	rec, ok := d.openTasks[taskID]
+	return rec, ok
+}
+
+func (d *Daemon) openTaskIDSet() map[string]struct{} {
+	d.openTasksMu.RLock()
+	defer d.openTasksMu.RUnlock()
+	out := make(map[string]struct{}, len(d.openTasks))
+	for id := range d.openTasks {
+		out[id] = struct{}{}
+	}
+	return out
+}
+
+func (d *Daemon) snapshotOpenTasks() []contracts.OpenTaskRecord {
+	d.openTasksMu.RLock()
+	defer d.openTasksMu.RUnlock()
+	out := make([]contracts.OpenTaskRecord, 0, len(d.openTaskOrder))
+	for _, id := range d.openTaskOrder {
+		if rec, ok := d.openTasks[id]; ok {
+			out = append(out, rec)
+		}
+	}
+	return out
+}
+
+func bundleShaOf(skill *contracts.DiscoveredSkill) string {
+	if skill == nil {
+		return ""
+	}
+	return skill.BundleSha256
+}
+
 func (d *Daemon) appendAudit(ctx context.Context, event contracts.AuditEvent) error {
 	if d.isStopped() {
 		return nil
@@ -108,6 +208,7 @@ func (d *Daemon) appendAudit(ctx context.Context, event contracts.AuditEvent) er
 	}
 
 	scope := event.Scope
+	bundleSha := event.BundleSha256
 	if scope == "" {
 		if slot := d.getSlot(event.TaskID); slot != nil {
 			switch slot.getSkillSource() {
@@ -124,6 +225,9 @@ func (d *Daemon) appendAudit(ctx context.Context, event contracts.AuditEvent) er
 				} else {
 					scope = "project"
 				}
+				if bundleSha == "" {
+					bundleSha = skill.BundleSha256
+				}
 			}
 		}
 	}
@@ -131,6 +235,7 @@ func (d *Daemon) appendAudit(ctx context.Context, event contracts.AuditEvent) er
 	enriched := event
 	enriched.ProjectDir = projectDir
 	enriched.Scope = scope
+	enriched.BundleSha256 = bundleSha
 
 	if err := d.audit.Append(ctx, enriched); err != nil {
 		return err
@@ -385,6 +490,9 @@ func (d *Daemon) generateUniqueTaskID(ctx context.Context, skill string) string 
 		if saved, err := d.saves.Load(ctx, candidate); err == nil && saved != nil {
 			continue
 		}
+		if _, open := d.getOpenTask(candidate); open {
+			continue
+		}
 		return candidate
 	}
 	return fmt.Sprintf("%s-%d", base, time.Now().UnixNano())
@@ -429,6 +537,26 @@ func (d *Daemon) resolveTaskTarget(ctx context.Context, taskOrSkill, projectDir 
 		slot.loadedFromDisk = true
 		slot.mu.Unlock()
 		return slot, skill, saved.TaskID, nil
+	}
+
+	if openRec, ok := d.getOpenTask(taskOrSkill); ok {
+		projDir := openRec.ProjectDir
+		if projDir == "" {
+			projDir = resolvedDir
+		}
+		skill, err := d.resolveSkillForRuntime(ctx, projDir, openRec.Skill)
+		if err != nil {
+			return nil, nil, openRec.TaskID, err
+		}
+		if skill == nil {
+			return nil, nil, openRec.TaskID, fmt.Errorf(`Skill "%s" for open task "%s" not found`, openRec.Skill, openRec.TaskID)
+		}
+		slot := d.getOrCreateSlot(openRec.TaskID, openRec.Skill, projDir)
+		slot.setSkillSource(skill.Source)
+		if openRec.Title != "" {
+			slot.setTitle(openRec.Title)
+		}
+		return slot, skill, openRec.TaskID, nil
 	}
 
 	// Never silently fall back to a bare skill name; surface available tabs so agents address tasks explicitly.
@@ -595,7 +723,13 @@ func (d *Daemon) OpenTask(ctx context.Context, req contracts.ApiOpenTaskRequest)
 	}
 
 	snap, _ := d.tasks.Get(taskID)
+	openTitle := ""
+	if saved != nil {
+		openTitle = saved.Title
+	}
+	d.recordOpenTask(taskID, skill.Name, projectDir, openTitle)
 	d.emitStudioEvent(contracts.StudioEventTasksChanged, map[string]any{"taskId": taskID})
+	d.emitStudioEvent(contracts.StudioEventProjectsChanged, map[string]any{"taskId": taskID})
 
 	return contracts.ApiOpenTaskResponse{
 		TaskID:    taskID,
@@ -628,18 +762,27 @@ func (d *Daemon) CloseTask(ctx context.Context, req contracts.ApiCloseTaskReques
 	_, hasSnap := d.tasks.Get(taskID)
 
 	if slot == nil || !hasSnap {
+		wasOpen := d.removeOpenTask(taskID)
 		saved, err := d.saves.Load(ctx, taskID)
 		if err != nil {
 			return contracts.ApiCloseTaskResponse{}, err
 		}
-		if saved == nil {
+		if saved == nil && !wasOpen {
 			return contracts.ApiCloseTaskResponse{}, fmt.Errorf(`Task "%s" not found`, req.TaskID)
+		}
+		if wasOpen {
+			d.emitStudioEvent(contracts.StudioEventTasksChanged, map[string]any{"taskId": taskID})
+			d.emitStudioEvent(contracts.StudioEventProjectsChanged, map[string]any{"taskId": taskID})
+		}
+		gen := 0
+		if saved != nil {
+			gen = saved.Gen
 		}
 		return contracts.ApiCloseTaskResponse{
 			OK:     true,
 			TaskID: taskID,
-			Gen:    saved.Gen,
-			Saved:  true,
+			Gen:    gen,
+			Saved:  saved != nil,
 		}, nil
 	}
 
@@ -677,14 +820,22 @@ func (d *Daemon) CloseTask(ctx context.Context, req contracts.ApiCloseTaskReques
 		})
 	}
 
-	d.emitStudioEvent(contracts.StudioEventTasksChanged, map[string]any{"taskId": taskID})
-
 	hasSaved := savedNow
 	if !hasSaved {
 		if existingSave, err := d.saves.Load(ctx, taskID); err == nil && existingSave != nil {
 			hasSaved = true
 		}
 	}
+	if !hasSaved {
+		d.tasks.Remove(taskID)
+		d.slotsMu.Lock()
+		delete(d.slots, taskID)
+		d.slotsMu.Unlock()
+	}
+
+	d.removeOpenTask(taskID)
+	d.emitStudioEvent(contracts.StudioEventTasksChanged, map[string]any{"taskId": taskID})
+	d.emitStudioEvent(contracts.StudioEventProjectsChanged, map[string]any{"taskId": taskID})
 
 	return contracts.ApiCloseTaskResponse{
 		OK:     true,
@@ -720,6 +871,7 @@ func (d *Daemon) DeleteTask(ctx context.Context, taskID string) (DeleteTaskRespo
 
 	d.cursors.ClearTask(taskID)
 
+	wasOpen := d.removeOpenTask(taskID)
 	saved, _ := d.saves.Load(ctx, taskID)
 	hadSave := saved != nil
 	_ = d.saves.Remove(ctx, taskID)
@@ -731,7 +883,7 @@ func (d *Daemon) DeleteTask(ctx context.Context, taskID string) (DeleteTaskRespo
 	return DeleteTaskResponse{
 		OK:      true,
 		TaskID:  taskID,
-		Removed: hadSave || hadTask || hadSlot,
+		Removed: hadSave || hadTask || hadSlot || wasOpen,
 	}, nil
 }
 
@@ -1298,18 +1450,25 @@ func (d *Daemon) PerformView(ctx context.Context, req contracts.ApiViewRequest) 
 
 	read := d.cursors.Read(slot.taskID, snapshot, gen, req.Full)
 	notices := d.tasks.DrainNotices()
+	metrics := core.InspectViewMetrics(snapshot)
 
 	_ = d.appendAudit(ctx, contracts.AuditEvent{
-		TS:        nowISO(),
-		TaskID:    slot.taskID,
-		Skill:     slot.skill,
-		Actor:     contracts.AuditActorAgent,
-		Kind:      contracts.AuditKindView,
-		Route:     snapshot.Route,
-		Gen:       gen,
-		ViewBytes: jsonByteLength(snapshot),
-		DiffBytes: jsonByteLength(read),
-		LatencyMs: math.Round(float64(time.Since(start).Milliseconds())),
+		TS:                  nowISO(),
+		TaskID:              slot.taskID,
+		Skill:               slot.skill,
+		Actor:               contracts.AuditActorAgent,
+		BundleSha256:        bundleShaOf(skill),
+		Kind:                contracts.AuditKindView,
+		Route:               snapshot.Route,
+		Gen:                 gen,
+		ViewBytes:           jsonByteLength(snapshot),
+		DiffBytes:           jsonByteLength(read),
+		MaxFactBytes:        metrics.MaxFactBytes,
+		MaxFactDepth:        metrics.MaxFactDepth,
+		FactsHash:           metrics.FactsHash,
+		UndocumentedHandles: metrics.UndocumentedHandles,
+		FullRead:            req.Full,
+		LatencyMs:           math.Round(float64(time.Since(start).Milliseconds())),
 	})
 
 	return contracts.ApiViewResponse{
@@ -1369,17 +1528,19 @@ func (d *Daemon) PerformAct(ctx context.Context, req contracts.ApiActRequest) (c
 		diff, _ := d.cursors.DiffAgainstCursor(slot.taskID, latestView)
 
 		_ = d.appendAudit(ctx, contracts.AuditEvent{
-			TS:        nowISO(),
-			TaskID:    slot.taskID,
-			Skill:     slot.skill,
-			Actor:     contracts.AuditActorAgent,
-			Kind:      contracts.AuditKindAct,
-			Handle:    req.Handle,
-			GenBefore: req.Gen,
-			GenAfter:  currentGen,
-			Status:    409,
-			Quiet:     false,
-			LatencyMs: math.Round(float64(time.Since(start).Milliseconds())),
+			TS:           nowISO(),
+			TaskID:       slot.taskID,
+			Skill:        slot.skill,
+			Actor:        contracts.AuditActorAgent,
+			BundleSha256: bundleShaOf(skill),
+			Kind:         contracts.AuditKindAct,
+			Handle:       req.Handle,
+			Route:        route,
+			GenBefore:    req.Gen,
+			GenAfter:     currentGen,
+			Status:       409,
+			Quiet:        false,
+			LatencyMs:    math.Round(float64(time.Since(start).Milliseconds())),
 		})
 
 		viewCopy := latestView
@@ -1397,12 +1558,39 @@ func (d *Daemon) PerformAct(ctx context.Context, req contracts.ApiActRequest) (c
 		}, nil
 	}
 
+	lookupRoute := req.Route
+	if lookupRoute == "" {
+		if snap, ok := d.tasks.Get(slot.taskID); ok && snap.Route != "" {
+			lookupRoute = snap.Route
+		} else {
+			lookupRoute = "/"
+		}
+	}
+	var offeredPtr *bool
+	var handleHasParamsPtr *bool
+	if cursor, ok := d.cursors.Get(slot.taskID, lookupRoute); ok {
+		found := false
+		hasParams := false
+		for _, h := range cursor.LastView.Handles {
+			if h.Name == req.Handle {
+				found = true
+				hasParams = len(h.Params) > 0
+				break
+			}
+		}
+		offeredPtr = &found
+		if found {
+			handleHasParamsPtr = &hasParams
+		}
+	}
+
 	result, err := callClient[contracts.ActResult](ctx, d, leader, func(id string) contracts.RpcDaemonToClient {
 		return contracts.RpcDaemonToClient{
 			Type:    "vm_act",
 			ID:      id,
 			Handle:  req.Handle,
 			Payload: req.Payload,
+			Route:   req.Route,
 		}
 	})
 	if err != nil {
@@ -1411,18 +1599,22 @@ func (d *Daemon) PerformAct(ctx context.Context, req contracts.ApiActRequest) (c
 
 	if !result.OK {
 		_ = d.appendAudit(ctx, contracts.AuditEvent{
-			TS:        nowISO(),
-			TaskID:    slot.taskID,
-			Skill:     slot.skill,
-			Actor:     contracts.AuditActorAgent,
-			Kind:      contracts.AuditKindAct,
-			Handle:    req.Handle,
-			GenBefore: currentGen,
-			GenAfter:  currentGen,
-			Status:    422,
-			Quiet:     false,
-			Reason:    result.Reason,
-			LatencyMs: math.Round(float64(time.Since(start).Milliseconds())),
+			TS:              nowISO(),
+			TaskID:          slot.taskID,
+			Skill:           slot.skill,
+			Actor:           contracts.AuditActorAgent,
+			BundleSha256:    bundleShaOf(skill),
+			Kind:            contracts.AuditKindAct,
+			Handle:          req.Handle,
+			Route:           lookupRoute,
+			GenBefore:       currentGen,
+			GenAfter:        currentGen,
+			Status:          422,
+			Quiet:           false,
+			Offered:         offeredPtr,
+			HandleHasParams: handleHasParamsPtr,
+			Reason:          result.Reason,
+			LatencyMs:       math.Round(float64(time.Since(start).Milliseconds())),
 		})
 
 		return contracts.ApiActResponse{
@@ -1476,19 +1668,34 @@ func (d *Daemon) PerformAct(ctx context.Context, req contracts.ApiActRequest) (c
 	}
 
 	read := d.cursors.Read(slot.taskID, updatedView, genAfter, false)
+	updatedViewBytes := jsonByteLength(updatedView)
+	updatedDiffBytes := 0
+	if read.Kind == contracts.ViewReadKindDiff {
+		updatedDiffBytes = jsonByteLength(read)
+	}
+	emptyDiff := !result.Quiet && read.Kind == contracts.ViewReadKindUnchanged
+	emptySummary := strings.TrimSpace(result.Summary) == ""
 
 	_ = d.appendAudit(ctx, contracts.AuditEvent{
-		TS:        nowISO(),
-		TaskID:    slot.taskID,
-		Skill:     slot.skill,
-		Actor:     contracts.AuditActorAgent,
-		Kind:      contracts.AuditKindAct,
-		Handle:    req.Handle,
-		GenBefore: currentGen,
-		GenAfter:  genAfter,
-		Status:    200,
-		Quiet:     result.Quiet,
-		LatencyMs: math.Round(float64(time.Since(start).Milliseconds())),
+		TS:              nowISO(),
+		TaskID:          slot.taskID,
+		Skill:           slot.skill,
+		Actor:           contracts.AuditActorAgent,
+		BundleSha256:    bundleShaOf(skill),
+		Kind:            contracts.AuditKindAct,
+		Handle:          req.Handle,
+		Route:           targetRoute,
+		GenBefore:       currentGen,
+		GenAfter:        genAfter,
+		Status:          200,
+		Quiet:           result.Quiet,
+		Offered:         offeredPtr,
+		HandleHasParams: handleHasParamsPtr,
+		EmptySummary:    emptySummary,
+		EmptyDiff:       emptyDiff,
+		ViewBytes:       updatedViewBytes,
+		DiffBytes:       updatedDiffBytes,
+		LatencyMs:       math.Round(float64(time.Since(start).Milliseconds())),
 	})
 	d.observeAgentAct(ctx, slot, req.Handle, 200)
 
@@ -1713,7 +1920,6 @@ func (d *Daemon) ListSkills(ctx context.Context, projectDir, scope string) (cont
 			Name:           skill.Name,
 			Description:    skill.Manifest.Description,
 			Version:        skill.Manifest.Version,
-			Icon:           skill.Manifest.Icon,
 			Source:         skill.Source,
 			Mode:           skill.Mode,
 			HasUI:          skill.UIPath != "",
@@ -1758,6 +1964,7 @@ func (d *Daemon) ListTasks(ctx context.Context, includeClosed, drainNotices bool
 
 	byID := make(map[string]contracts.ApiTaskSummary)
 	port := d.Port()
+	openSet := d.openTaskIDSet()
 
 	for _, snap := range d.tasks.List(includeClosed) {
 		savedEnv, hasSave := savedByTask[snap.TaskID]
@@ -1768,12 +1975,14 @@ func (d *Daemon) ListTasks(ctx context.Context, includeClosed, drainNotices bool
 			}
 		}
 		snapCount, _ := d.snapshots.Count(ctx, snap.TaskID)
+		_, isOpen := openSet[snap.TaskID]
 		byID[snap.TaskID] = contracts.ApiTaskSummary{
 			TaskID:        snap.TaskID,
 			Skill:         snap.Skill,
 			Title:         title,
 			ProjectDir:    snap.ProjectDir,
 			Runtime:       snap.Runtime,
+			Open:          isOpen,
 			Gen:           snap.Gen,
 			Route:         snap.Route,
 			URL:           fmt.Sprintf("http://%s.%s.localhost:%d/", snap.Skill, snap.TaskID, port),
@@ -1785,6 +1994,47 @@ func (d *Daemon) ListTasks(ctx context.Context, includeClosed, drainNotices bool
 	}
 
 	if includeClosed {
+		for _, rec := range d.snapshotOpenTasks() {
+			if existing, exists := byID[rec.TaskID]; exists {
+				existing.Open = true
+				byID[rec.TaskID] = existing
+				continue
+			}
+			savedEnv, hasSave := savedByTask[rec.TaskID]
+			title := rec.Title
+			projectDir := rec.ProjectDir
+			gen := 0
+			updatedAt := rec.OpenedAt
+			if hasSave {
+				if savedEnv.Title != "" {
+					title = savedEnv.Title
+				}
+				if savedEnv.ProjectDir != "" {
+					projectDir = savedEnv.ProjectDir
+				}
+				gen = savedEnv.Gen
+				if savedEnv.SavedAt != "" {
+					updatedAt = savedEnv.SavedAt
+				}
+			}
+			snapCount, _ := d.snapshots.Count(ctx, rec.TaskID)
+			byID[rec.TaskID] = contracts.ApiTaskSummary{
+				TaskID:        rec.TaskID,
+				Skill:         rec.Skill,
+				Title:         title,
+				ProjectDir:    projectDir,
+				Runtime:       contracts.TaskRuntimeClosed,
+				Open:          true,
+				Gen:           gen,
+				Route:         "/",
+				URL:           fmt.Sprintf("http://%s.%s.localhost:%d/", rec.Skill, rec.TaskID, port),
+				StudioURL:     fmt.Sprintf("http://localhost:%d/tasks/%s", port, url.PathEscape(rec.TaskID)),
+				UpdatedAt:     updatedAt,
+				HasSave:       hasSave,
+				SnapshotCount: snapCount,
+			}
+		}
+
 		for _, env := range savedList {
 			if _, exists := byID[env.TaskID]; !exists {
 				snapCount, _ := d.snapshots.Count(ctx, env.TaskID)
@@ -2670,12 +2920,18 @@ func (d *Daemon) ListProjects(ctx context.Context) (contracts.ApiProjectsRespons
 			}
 		}
 
-		openTasks := 0
+		openIDs := make(map[string]struct{})
 		for _, p := range live {
 			if p.Runtime != contracts.TaskRuntimeClosed && absCleanPath(p.ProjectDir) == normalized {
-				openTasks++
+				openIDs[p.TaskID] = struct{}{}
 			}
 		}
+		for _, rec := range d.snapshotOpenTasks() {
+			if absCleanPath(rec.ProjectDir) == normalized {
+				openIDs[rec.TaskID] = struct{}{}
+			}
+		}
+		openTasks := len(openIDs)
 		savedTasks := 0
 		for _, s := range saved {
 			if absCleanPath(s.ProjectDir) == normalized {

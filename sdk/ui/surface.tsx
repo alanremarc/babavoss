@@ -111,6 +111,7 @@ export function useSurface(route = "/"): UseSurfaceState {
   const [role, setRole] = useState<SurfaceLeaseRole>(() => bridge.getRole())
   const [error, setError] = useState<string | null>(null)
   const readyPostedRef = useRef(false)
+  const refreshSeqRef = useRef(0)
 
   useEffect(() => {
     if (view === null || readyPostedRef.current) {
@@ -135,26 +136,38 @@ export function useSurface(route = "/"): UseSurfaceState {
   }, [view])
 
   useEffect(() => {
+    let cancelled = false
+
+    const syncOwnRoute = (targetRoute: string): void => {
+      const seq = ++refreshSeqRef.current
+      void bridge.refresh(targetRoute).then((res) => {
+        if (!cancelled && seq === refreshSeqRef.current) {
+          setGen(res.gen)
+          setView(res.view)
+        }
+      }).catch((err: unknown) => {
+        if (!cancelled && seq === refreshSeqRef.current) {
+          setError(err instanceof Error ? err.message : String(err))
+        }
+      })
+    }
+
     const offView = bridge.onView((ev) => {
       setGen(ev.gen)
-      setView(ev.view)
+      if (ev.view.route === route) {
+        refreshSeqRef.current += 1
+        setView(ev.view)
+      } else {
+        // Keep the UI pinned to its own route when an agent reads or acts on a scoped route.
+        syncOwnRoute(route)
+      }
     })
     const offRole = bridge.onRole((ev) => {
       setRole(ev.role)
       setGen(ev.gen)
     })
 
-    let cancelled = false
-    void bridge.refresh(route).then((res) => {
-      if (!cancelled) {
-        setGen(res.gen)
-        setView(res.view)
-      }
-    }).catch((err: unknown) => {
-      if (!cancelled) {
-        setError(err instanceof Error ? err.message : String(err))
-      }
-    })
+    syncOwnRoute(route)
 
     return () => {
       cancelled = true
@@ -165,9 +178,12 @@ export function useSurface(route = "/"): UseSurfaceState {
 
   const refresh = useCallback(
     async (nextRoute = route) => {
+      const seq = ++refreshSeqRef.current
       const res = await bridge.refresh(nextRoute)
-      setGen(res.gen)
-      setView(res.view)
+      if (seq === refreshSeqRef.current) {
+        setGen(res.gen)
+        setView(res.view)
+      }
     },
     [bridge, route],
   )
@@ -182,7 +198,18 @@ export function useSurface(route = "/"): UseSurfaceState {
       }
       if (res.view) {
         setGen(res.gen)
-        setView(res.view)
+        if (res.view.route === route) {
+          refreshSeqRef.current += 1
+          setView(res.view)
+        } else {
+          const seq = ++refreshSeqRef.current
+          void bridge.refresh(route).then((own) => {
+            if (seq === refreshSeqRef.current) {
+              setGen(own.gen)
+              setView(own.view)
+            }
+          }).catch(() => {})
+        }
       }
 
       return res

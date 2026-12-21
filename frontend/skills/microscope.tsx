@@ -250,22 +250,27 @@ export function SkillsMicroscope() {
         }
       }
     }
-    window.addEventListener("keydown", onKeyDown)
+    window.addEventListener("keydown", onKeyDown, true)
 
-    return () => window.removeEventListener("keydown", onKeyDown)
+    return () => window.removeEventListener("keydown", onKeyDown, true)
   }, [steps, targets, zoom.level, primitiveCtx, stageEl, navigate])
 
-  // Crumbs run from the skills column down to the level in view.
-  const headerNav: ReactNode = (
-    <>
-      {steps.slice(0, -1).map((step) => (
-        <Header.Crumb key={step.route} label={step.label} onClick={() => navigate(step.route)} />
-      ))}
-      <Header.Title>
-        <Run text={steps[steps.length - 1]?.label ?? "Skills"} />
-      </Header.Title>
-    </>
-  )
+  // Sub-skill zoom crumbs (the workspace + skill anchor lives in StudioModal's header).
+  const subSteps = steps.slice(2)
+  const headerNav: ReactNode =
+    subSteps.length > 0 ? (
+      <>
+        <Header.Crumb label="Overview" onClick={() => navigate(steps[1]?.route ?? "/")} />
+        {subSteps.slice(0, -1).map((step) => (
+          <Header.Crumb key={step.route} label={step.label} onClick={() => navigate(step.route)} />
+        ))}
+        <Header.Title>
+          <Run text={subSteps[subSteps.length - 1]!.label} />
+        </Header.Title>
+      </>
+    ) : (
+      <Header.Title>Overview</Header.Title>
+    )
 
   const doc = zoom.kind === "source" && skill ? docOf(skill.files, zoom.doc) ?? skill.files[0] : undefined
 

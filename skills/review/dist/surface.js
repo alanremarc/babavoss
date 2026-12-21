@@ -420,8 +420,20 @@ function createReviewSurface(host) {
       }
       return notFound(normalized, `No read at ${normalized}`, { reads: "/, /N, /N/perspectives/NAME, /N/findings/K" }, all);
     },
-    async act(handle, payload) {
-      const data = isRecord(payload) ? payload : {};
+    async act(handle, payload, context) {
+      const routeDefaults = {};
+      if (context?.route) {
+        const parts = context.route.replace(/^\/+/, "").split("/").filter(Boolean);
+        if (/^\d+$/.test(parts[0] ?? "")) {
+          routeDefaults.id = Number(parts[0]);
+          if (parts[1] === "perspectives" && parts[2]) {
+            routeDefaults.perspective = decodeURIComponent(parts[2]).toLowerCase();
+          } else if (parts[1] === "findings" && /^\d+$/.test(parts[2] ?? "")) {
+            routeDefaults.finding = Number(parts[2]);
+          }
+        }
+      }
+      const data = { ...routeDefaults, ...isRecord(payload) ? payload : {} };
       if (!HANDLE_NAMES.includes(handle)) {
         return refuse(`no handle "${handle}" — this task has: ${AGENT_HANDLES.join(", ")}`);
       }

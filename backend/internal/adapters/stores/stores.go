@@ -1288,11 +1288,11 @@ type FileAuditSettingsStore struct {
 	userFile string
 }
 
-// NewFileAuditSettingsStore creates a FileAuditSettingsStore rooted at paths.AuditSettingsFile (or <Root>/audit.json).
+// NewFileAuditSettingsStore creates a FileAuditSettingsStore rooted at paths.AuditSettingsFile (or <Root>/config/audit.json).
 func NewFileAuditSettingsStore(paths SurfaceHomePaths) *FileAuditSettingsStore {
 	userFile := paths.AuditSettingsFile
 	if userFile == "" {
-		userFile = filepath.Join(paths.Root, "audit.json")
+		userFile = filepath.Join(paths.Root, "config", "audit.json")
 	}
 	return &FileAuditSettingsStore{userFile: userFile}
 }
@@ -1725,4 +1725,56 @@ func RemoveDaemonInfo(paths SurfaceHomePaths) error {
 		return nil
 	}
 	return err
+}
+
+type openTasksFile struct {
+	SchemaVersion int                        `json:"schemaVersion"`
+	Tasks         []contracts.OpenTaskRecord `json:"tasks"`
+}
+
+// ReadOpenTasks reads open-tasks.json or returns an empty slice when absent.
+func ReadOpenTasks(paths SurfaceHomePaths) ([]contracts.OpenTaskRecord, error) {
+	rawBytes, err := os.ReadFile(paths.OpenTasksFile)
+	if err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			return nil, nil
+		}
+		return nil, err
+	}
+	var parsed openTasksFile
+	if err := json.Unmarshal(rawBytes, &parsed); err != nil {
+		return nil, err
+	}
+	out := make([]contracts.OpenTaskRecord, 0, len(parsed.Tasks))
+	seen := make(map[string]struct{}, len(parsed.Tasks))
+	for _, rec := range parsed.Tasks {
+		id := strings.TrimSpace(rec.TaskID)
+		skill := strings.TrimSpace(rec.Skill)
+		if id == "" || skill == "" {
+			continue
+		}
+		if _, dup := seen[id]; dup {
+			continue
+		}
+		seen[id] = struct{}{}
+		rec.TaskID = id
+		rec.Skill = skill
+		out = append(out, rec)
+	}
+	return out, nil
+}
+
+// WriteOpenTasks atomically persists open-tasks.json.
+func WriteOpenTasks(paths SurfaceHomePaths, tasks []contracts.OpenTaskRecord) error {
+	if tasks == nil {
+		tasks = []contracts.OpenTaskRecord{}
+	}
+	bytes, err := marshalIndentedLine(openTasksFile{
+		SchemaVersion: 1,
+		Tasks:         tasks,
+	})
+	if err != nil {
+		return err
+	}
+	return WriteFileAtomic(paths.OpenTasksFile, bytes)
 }

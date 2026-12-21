@@ -137,3 +137,81 @@ func TestDeepEqualNumericParity(t *testing.T) {
 		t.Fatalf("expected differing maps not to be DeepEqual")
 	}
 }
+
+func TestOpinionatedAgentFormatting(t *testing.T) {
+	view := contracts.ViewSnapshot{
+		Route: "/1",
+		Title: "Task",
+		Facts: map[string]any{
+			"count": 2,
+			"items": []map[string]any{
+				{"id": 1, "title": "First"},
+				{"id": 2, "title": "Second"},
+			},
+			"summary": map[string]any{
+				"alpha": strings.Repeat("a", 40),
+				"beta":  strings.Repeat("b", 40),
+			},
+		},
+		Handles: []contracts.HandleDescriptor{
+			{
+				Name:        "record",
+				Description: "Record item",
+				Params: map[string]contracts.HandleParamHint{
+					"by":       {Type: "string", Required: false},
+					"summary":  {Type: "string", Required: true},
+					"severity": {Type: "blocker|should", Required: true},
+					"note":     {Type: "string", Required: false},
+				},
+			},
+		},
+	}
+
+	got := FormatViewSnapshot("demo (T)", 1, view)
+	wantLines := []string{
+		"  count: 2",
+		"  items:",
+		`    - {"id":1,"title":"First"}`,
+		`    - {"id":2,"title":"Second"}`,
+		"  summary:",
+		`    alpha: "` + strings.Repeat("a", 40) + `"`,
+		"  - record(severity:blocker|should, summary:string, by?:string, note?:string) — Record item",
+	}
+	for _, want := range wantLines {
+		if !strings.Contains(got, want) {
+			t.Fatalf("expected snapshot to contain %q:\n%s", want, got)
+		}
+	}
+
+	// Large changed fact omits old value in diff; added handle includes full signature.
+	prev := contracts.ViewSnapshot{
+		Route: "/1",
+		Title: "Task",
+		Facts: map[string]any{"blob": strings.Repeat("x", 80)},
+	}
+	next := contracts.ViewSnapshot{
+		Route: "/1",
+		Title: "Task",
+		Facts: map[string]any{"blob": strings.Repeat("y", 80)},
+		Handles: []contracts.HandleDescriptor{
+			{
+				Name:        "sign",
+				Description: "Sign it",
+				Params: map[string]contracts.HandleParamHint{
+					"by":   {Type: "string", Required: false},
+					"note": {Type: "string", Required: true},
+				},
+			},
+		},
+	}
+	diffText := FormatViewDiff("demo (T)", 1, 2, ComputeViewDiff(prev, next))
+	if strings.Contains(diffText, strings.Repeat("x", 80)) {
+		t.Fatalf("expected large changed fact diff to omit old value:\n%s", diffText)
+	}
+	if !strings.Contains(diffText, `  ~ blob: "`+strings.Repeat("y", 80)+`"`) {
+		t.Fatalf("expected large changed fact diff to show new value:\n%s", diffText)
+	}
+	if !strings.Contains(diffText, "  + sign(note:string, by?:string) — Sign it") {
+		t.Fatalf("expected added handle diff to include signature:\n%s", diffText)
+	}
+}

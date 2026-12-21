@@ -76,6 +76,7 @@ export function FramingLevel({ skill, scope }: { readonly skill: SkillDetailView
   const byMoments = hasMoments && axis === "moments"
   const colliding = framing?.gate === "always" && skill.framings.filter((f) => f.gate === "always").length > 1
   const grounded = framing?.source && skill.files.some((doc) => doc.file === framing.source?.file) ? framing.source : undefined
+  const refDoc = framing?.file ? skill.files.find((doc) => doc.file === framing.file) : undefined
 
   return (
     <Content.Prose>
@@ -113,7 +114,13 @@ export function FramingLevel({ skill, scope }: { readonly skill: SkillDetailView
         </header>
 
         {primitives.length === 0 ? (
-          <p className="text-meta text-muted-foreground">No cue, leap or taste is scoped to this framing: its stance is all it says.</p>
+          refDoc ? (
+            <div className="border-t border-border-subtle pt-4">
+              <Content.Markdown text={refDoc.text} />
+            </div>
+          ) : (
+            <p className="text-meta text-muted-foreground">No cue, leap or taste is scoped to this framing: its stance is all it says.</p>
+          )
         ) : byMoments ? (
           <div className="flex flex-col gap-4">
             {moments.map((moment, idx) => {

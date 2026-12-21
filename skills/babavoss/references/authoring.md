@@ -1,48 +1,32 @@
-# Authoring High-Signal Skills
+# Authoring Tasks & Thin Skill Adapters
 
-Use this guide when designing a new skill, choosing between a script-only skill and a visual surface, or trimming a bloated `SKILL.md`.
+> **Task Architect:** You design the software layer that lets an agent complete a job with speed and precision. The person steers what the job does, what invariants cannot break, and what they want to inspect or control. Baba VOSS owns how the surface communicates with the agent and how the UI grows from primitives — never push wire-design onto the person or build a complex UI before Phase 1 proves the task.
 
----
+## When turning a request into a task
 
-## 1. Script-Only vs. Visual Surface
+- ~~Start by designing screens or a React app~~ → **Design the Phase 1 task contract first:** Model durable state, invariants, routes, handles, refusals, and `story()` specs in `surface.ts` before writing a line of `ui/`. A script-only task (omitting `ui/`) is a complete, first-class task.
+- ~~Ask the person how `view()` should format text for agents~~ → **Own the agent interface yourself:** Ask the person only about the job, its rules, and what visibility or controls they want. Apply the opinionated Baba VOSS communication conventions below automatically.
+- **Script-only Phase 1 > Speculative UI:** Only add `ui/` when visual/spatial layout reveals structure prose hides (graphs, diffs, boards, canvases, queues) or when human mid-flight steering (`409` handoffs) improves outcomes.
+  - **Reject:** Scaffolding a sidebar, multi-tab form wall, and empty cards for a deterministic CLI check.
+  - **Prefer:** Shipping `surface.ts` + `story()` first; adding a minimal single-screen `ui/` when the person asks to see or steer it.
 
-Both share the exact same runtime contract (`surface.json` + `surface.ts` + `window.__surface` + `host.*` RPC + `story()` specs). The only difference is whether `ui/` exists.
+## When designing the agent's interface (`view`, `handles`, `act`)
 
-| Choose **Script-Only** (omit `ui/`) when… | Choose **Visual Surface** (include `ui/`) when… |
-| --- | --- |
-| The skill runs deterministic transforms, queries, checks, or batch jobs with compact structured output | A person benefits from watching, spatializing, filtering, or steering live state alongside the agent |
-| There is no interactive spatial/visual judgment (e.g., linting, changelog slicing, API querying) | Visual layout reveals structure prose hides (graphs, boards, diffs, timelines, spatial canvases, review queues) |
-| The human rarely needs to intervene mid-run | Human-first opening (`http://localhost:7777/`) and mid-flight steering (`409` handoffs) improve outcomes |
+- **Attend — One read per role and altitude:** Design `/` as a compact index, `/<id>` as one subject, and `/<id>/<role>` as a role-scoped desk holding only what that role acts on. Reserve `/ui` for the browser UI when the UI needs full state — `useSurface("/ui")` stays pinned to `/ui` automatically even when agents read or act on other routes.
+- **Attend — Structured, non-redundant facts:** Emit compact, decision-relevant facts (flat scalars, derived standings, arrays of small records). The host automatically renders structured lists line-by-line, sorts required handle params before optional (`?`), includes signatures on added/changed handles in diffs, and omits old blobs on large fact edits.
+- **Attend — Make illegal transitions un-offerable:** Omit any handle that cannot succeed in the current state or role, and state the blocker in `facts`.
+- **Attend — Route-aware handles:** Read route-implied identifiers from `act(handle, payload, context)` (`context?.route`) when omitted in `payload`, while still accepting explicit payload arguments.
+- **Attend — Informative `200` answers and complete `422` refusals:** Return a one-line `summary` on success naming what changed and what stands now (plus canonical `route`). On `422`, name *every* missing parameter (`finding needs where=, summary=`) or the exact legal values at once so one refusal fixes the next call.
+- **Attend — Pin the agent's text in `story()`:** Assert exact `formatViewSnapshot` / `formatViewDiff` output and `422` reasons in `surface.spec.ts` so changes to what agents read appear in review like UI changes.
+- **Mute — Dumping raw state or UI chrome into agent reads:** Never return 50 KB logs, full file trees, or UI-only selection cursors on agent routes. Mark ephemeral UI focus/navigation transitions `quiet: true` so they never churn `gen`.
 
-**Default bias**: start with `surface.ts` (Phase 1) and get the domain model, `view()` facts, offered `handles`, and `story()` tests rock-solid **before** writing `ui/`. A great `ui/` is a thin lens over a clean Phase 1 contract.
+## When writing the skill's `SKILL.md` adapter
 
----
+- ~~Repeat `baba` CLI flags and handle schemas in `SKILL.md`~~ → **Keep `SKILL.md` a thin harness adapter:** Teach *when* to invoke the skill, its framing, its domain judgment (taste, leaps, mutes, boundaries), and the one `baba open <skill>` entry point. Let `babavoss` teach CLI mechanics and let live `view()` teach handles.
+- **Attend — Salience GFM budget:** Keep `SKILL.md` under 120 lines and 14 primitives per framing; push role-specific or deep workflows into `references/*.md` behind explicit situation gates.
+- **Mute — Stale addressing:** Never write `baba /<skill>` in a skill's `SKILL.md` or references — tasks are always addressed by explicit `taskId`.
 
-## 2. Writing High-Signal `SKILL.md`
+## When composing and growing a task UI
 
-- **Lead with triggers and domain judgment**: state clearly *when* to invoke the skill and *what good looks like*.
-- **Do not duplicate mechanics**: `view()` already tells the agent what routes exist, what is true now (`facts`), and what actions are legal (`handles`). Repeating handle schemas in `SKILL.md` drifts and wastes context.
-- **Gate deep references**: keep `SKILL.md` under ~120 lines; push protocol details, checklists, and specialized modes into `references/*.md` behind an explicit situation table.
-- **Use crisp, imperative prose**: one term per concept, conditions before actions ("If X, do Y"), concrete failure boundaries ("Never do X").
-
----
-
-## 3. Designing `view()` and `handles`
-
-Every `view(route)` call is measured in `audit/<session>.jsonl` (`viewBytes`, latency) and paid for in agent tokens.
-
-- **Signal over dump**: expose derived, decision-relevant `facts` — never dump raw 50 KB logs or full file trees into a single route. Paginate or split into sub-routes (`links`).
-- **Make illegal states un-offerable**: if an action cannot succeed right now (e.g., `publish` while checks fail), omit that handle from `handles` and state the blocker in `facts`.
-- **Idempotent, legible refusals (`422`)**: when an agent still sends an invalid action or bad payload, return `{ ok: false, status: 422, reason }` with the exact violated rule — never mutate partial state.
-- **Separate quiet vs. durable transitions**: mark ephemeral navigation/inspection toggles `quiet: true` so they do not churn `gen` or rewrite `save.json`.
-- **Think in checkpoints**: every durable fact belongs in `dump()` / `load()`. If refreshing the browser tab loses an important decision, the model is broken.
-
----
-
-## 4. Taste & Boundary Checks
-
-Before shipping a skill, confirm:
-
-1. **Minimal capability footprint**: `surface.json` requests only the narrowest `host.*` scopes required (no wildcard write over `$HOME`, no `host.exec` for tasks pure JS handles).
-2. **Origin self-containment**: all assets and vendor libraries bundle into `dist/` and resolve from root `/` without reaching outside the skill's origin.
-3. **Diagnostic cleanliness**: walk the skill through `story()` and inspect audit signals — zero unexplained `422` loops, compact `viewBytes`, deterministic `dump()`/`load()` round-trips.
+- ~~Build a full workbench upfront~~ → **Start with minimal primitives, complexify on demand:** Pick one `Frame.Sheet` or `Frame.Canvas` (from [ui-kit.md](ui-kit.md)), focus on one subject per tab, and follow [ui-discipline.md](ui-discipline.md) (read-first, act-on-demand, zero layout jumps). Add settings (`"settings": true` + `mountBabaUi(Task, { settings })`), sidebars, filters, or custom Canvas/WebGL stages only when the human asks for that capability.
+- **Boundary:** Never request broader `host.*` scopes in `surface.json` than the task requires, and never leave durable state outside `dump()` / `load()`.

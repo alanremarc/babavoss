@@ -225,21 +225,79 @@ export class RouteCursorStore {
   }
 }
 
-function formatCompactValue(value: unknown): string {
-  return JSON.stringify(value)
+const INLINE_FACT_MAX_LEN = 88
+const INLINE_DIFF_MAX_LEN = 120
+
+function canonicalize(value: unknown): unknown {
+  if (Array.isArray(value)) {
+    return value.map(canonicalize)
+  }
+  if (value !== null && typeof value === "object") {
+    const out: Record<string, unknown> = {}
+    for (const k of Object.keys(value as Record<string, unknown>).sort()) {
+      out[k] = canonicalize((value as Record<string, unknown>)[k])
+    }
+
+    return out
+  }
+
+  return value
 }
 
-function formatHandleLine(handle: HandleDescriptor): string {
-  // Sorted by name, as the host prints them: it reads a view as JSON and keeps no key order.
+function formatCompactValue(value: unknown): string {
+  return JSON.stringify(canonicalize(value))
+}
+
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === "object" && !Array.isArray(value)
+}
+
+function formatFactBlock(prefix: string, key: string, value: unknown): string[] {
+  const compact = formatCompactValue(value)
+
+  if (Array.isArray(value) && value.length > 0) {
+    const hasObj = value.some((item) => isPlainObject(item))
+    if (hasObj || compact.length > INLINE_FACT_MAX_LEN) {
+      return [
+        `${prefix}${key}:`,
+        ...value.map((item) => `    - ${formatCompactValue(item)}`),
+      ]
+    }
+  } else if (isPlainObject(value)) {
+    const subKeys = Object.keys(value).sort()
+    if (subKeys.length > 0 && compact.length > INLINE_FACT_MAX_LEN) {
+      return [
+        `${prefix}${key}:`,
+        ...subKeys.map((sk) => `    ${sk}: ${formatCompactValue(value[sk])}`),
+      ]
+    }
+  }
+
+  return [`${prefix}${key}: ${compact}`]
+}
+
+function formatHandleSignature(handle: HandleDescriptor): string {
+  // Required parameters lead, optional (?) follow; alphabetical within each group (mirrors Go core).
   const params = handle.params
     ? Object.entries(handle.params)
-      .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+      .sort(([a, ha], [b, hb]) => {
+        const ra = Boolean(ha.required)
+        const rb = Boolean(hb.required)
+        if (ra !== rb) {
+          return ra ? -1 : 1
+        }
+
+        return a < b ? -1 : a > b ? 1 : 0
+      })
       .map(([k, hint]) => `${k}${hint.required ? "" : "?"}:${hint.type}`)
       .join(", ")
     : ""
-  const sig = params ? `${handle.name}(${params})` : handle.name
 
-  return `  - ${sig} — ${handle.description}`
+  return params ? `${handle.name}(${params})` : handle.name
+}
+
+function formatHandleLine(handle: HandleDescriptor): string {
+  return `  - ${formatHandleSignature(handle)} — ${handle.description}`
 }
 
 export function formatNotices(notices: readonly TaskNotice[]): string {
@@ -270,7 +328,7 @@ export function formatViewSnapshot(label: string, gen: number, view: ViewSnapsho
   if (factEntries.length > 0) {
     lines.push("facts:")
     for (const [k, v] of factEntries) {
-      lines.push(`  ${k}: ${formatCompactValue(v)}`)
+      lines.push(...formatFactBlock("  ", k, v))
     }
   } else {
     lines.push("facts: (none)")
@@ -305,11 +363,18 @@ export function formatViewDiff(label: string, fromGen: number, gen: number, diff
     lines.push("facts:")
     for (const f of diff.facts) {
       if (f.kind === "added") {
-        lines.push(`  + ${f.key}: ${formatCompactValue(f.after)}`)
+        lines.push(...formatFactBlock("  + ", f.key, f.after))
       } else if (f.kind === "removed") {
         lines.push(`  - ${f.key}`)
       } else {
-        lines.push(`  ~ ${f.key}: ${formatCompactValue(f.before)} -> ${formatCompactValue(f.after)}`)
+        const beforeStr = formatCompactValue(f.before)
+        const afterStr = formatCompactValue(f.after)
+        const afterLines = formatFactBlock("  ~ ", f.key, f.after)
+        if (afterLines.length === 1 && beforeStr.length + afterStr.length <= INLINE_DIFF_MAX_LEN) {
+          lines.push(`  ~ ${f.key}: ${beforeStr} -> ${afterStr}`)
+        } else {
+          lines.push(...afterLines)
+        }
       }
     }
   }
@@ -317,10 +382,10 @@ export function formatViewDiff(label: string, fromGen: number, gen: number, diff
   if (diff.handles.added.length > 0 || diff.handles.removed.length > 0 || diff.handles.changed.length > 0) {
     lines.push("handles:")
     for (const h of diff.handles.added) {
-      lines.push(`  + ${h.name} — ${h.description}`)
+      lines.push(`  + ${formatHandleSignature(h)} — ${h.description}`)
     }
     for (const h of diff.handles.changed) {
-      lines.push(`  ~ ${h.name} — ${h.description}`)
+      lines.push(`  ~ ${formatHandleSignature(h)} — ${h.description}`)
     }
     for (const name of diff.handles.removed) {
       lines.push(`  - ${name}`)
