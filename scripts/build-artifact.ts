@@ -11,8 +11,11 @@ export const LOCAL_MCP_SERVER = "host:babavoss"
 export interface BuiltArtifact {
   readonly outDir: string
   readonly files: readonly string[]
-  /** The `mcp` settings to declare for the page when creating the artifact. */
-  readonly capabilities: { readonly mcp: { readonly servers: readonly { server: string; tools: readonly string[] }[] } }
+  /** What to declare for the page when creating the artifact; `desktop` only lets it offer to install itself. */
+  readonly capabilities: {
+    readonly desktop: Record<string, never>
+    readonly mcp: { readonly servers: readonly { server: string; tools: readonly string[] }[] }
+  }
 }
 
 function escapeHtml(text: string): string {
@@ -95,7 +98,7 @@ ${hasStyles ? `  <link rel="stylesheet" href="./styles.css" />\n` : ""}  <script
   return {
     outDir,
     files: (await readdir(outDir)).sort(),
-    capabilities: { mcp: { servers: [{ server, tools: ARTIFACT_TOOLS }] } },
+    capabilities: { desktop: {}, mcp: { servers: [{ server, tools: ARTIFACT_TOOLS }] } },
   }
 }
 

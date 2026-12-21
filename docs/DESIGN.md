@@ -392,6 +392,7 @@ An artifact can't call or frame `localhost`, so tool calls replace the page's We
 ### Limits
 
 - `host:` servers work only inside the Claude app, on the computer running `baba mcp`, and only for the artifact's owner.
+- Not every place in the Claude app gives a page local servers: a page pinned in a Claude project is [reported](https://github.com/anthropics/claude-code/issues/114162) not to get them. An artifact installed as an app does, so the page offers to install itself when it can't connect. It asks for no computer access of its own.
 - An artifact shows one skill's page. Studio (rail, settings, audit) stays local.
 - Reaching the page from a phone needs a remote connector: the same three tools over HTTPS, with sign-in, behind a tunnel. The page changes only in its server name. This is not built.
 

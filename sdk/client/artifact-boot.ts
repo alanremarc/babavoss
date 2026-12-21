@@ -12,9 +12,20 @@ interface ClaudeMcp {
   ): Promise<{ payload?: unknown }>
 }
 
+interface ClaudeDesktopInstall {
+  readonly install: {
+    state(): Promise<"available" | "installed" | "unavailable">
+    request(): Promise<string>
+    open?(): Promise<string>
+  }
+}
+
 type ArtifactWindow = typeof globalThis &
   SurfaceBootstrapEnv & {
-    claude?: { use(name: "mcp"): Promise<ClaudeMcp | null> }
+    claude?: {
+      use(name: "mcp"): Promise<ClaudeMcp | null>
+      use(name: "desktop"): Promise<ClaudeDesktopInstall | null>
+    }
     __surfaceBridge?: unknown
     __SURFACE_PAGE_ID?: string
   }
@@ -45,7 +56,7 @@ function adviceFor(code: string, message: string): string {
     case "no_mcp":
     case "server_not_connected":
       return local
-        ? "Can't reach BabaVoss. Open this page in the Claude desktop app on the computer where BabaVoss is set up."
+        ? "This view of the page can't reach BabaVoss on your computer. Installed as an app, it can."
         : "Can't reach BabaVoss. Check that its connector is added in Claude and that your computer is on."
     case "needs_reauth":
       return "The BabaVoss connector needs you to sign in again in Claude's settings."
@@ -61,10 +72,35 @@ function adviceFor(code: string, message: string): string {
 }
 
 const notice = document.createElement("div")
+const noticeText = document.createElement("span")
+const noticeButton = document.createElement("button")
 notice.setAttribute("role", "status")
 notice.hidden = true
 notice.style.cssText =
   "position:fixed;inset:auto 0 0;z-index:9999;padding:10px 16px;font:14px/1.4 system-ui,sans-serif;background:#7a2e0e;color:#fff"
+noticeButton.hidden = true
+noticeButton.style.cssText = "margin-left:12px;padding:6px 12px;border:0;border-radius:6px;font:inherit;background:#fff;color:#7a2e0e"
+notice.append(noticeText, noticeButton)
+
+// Claude gives local servers to an artifact installed as an app, but not to every place that can show the page.
+async function offerApp(): Promise<void> {
+  const install = (await scope.claude?.use("desktop"))?.install
+  const state = await install?.state()
+
+  if (!install || (state !== "available" && !(state === "installed" && install.open))) {
+    return
+  }
+  noticeButton.textContent = state === "installed" ? "Open app" : "Install as app"
+  noticeButton.onclick = () => {
+    const done = state === "installed" ? install.open?.() : install.request()
+    done?.then(offerApp).catch(console.error)
+  }
+  noticeButton.hidden = false
+}
+
+if (server.startsWith("host:")) {
+  void offerApp().catch(console.error)
+}
 
 function showConnection(connection: ArtifactConnection): void {
   if (connection.state === "connecting") {
@@ -72,7 +108,9 @@ function showConnection(connection: ArtifactConnection): void {
   }
   notice.hidden = connection.state === "live"
   if (connection.state === "lost") {
-    notice.textContent = adviceFor(connection.code, connection.message)
+    noticeText.textContent = adviceFor(connection.code, connection.message)
+    notice.title = `${connection.code}: ${connection.message}`
+    console.warn("BabaVoss connection", connection.code, connection.message)
   }
 }
 
