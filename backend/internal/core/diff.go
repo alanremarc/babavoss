@@ -481,6 +481,10 @@ func FormatNotices(notices []contracts.TaskNotice) string {
 	}
 	lines := make([]string, 0, len(notices))
 	for _, n := range notices {
+		if n.Kind == contracts.TaskNoticeAnswered {
+			lines = append(lines, fmt.Sprintf("notice: %s (%s): %s", n.Skill, n.TaskID, n.Text))
+			continue
+		}
 		var label string
 		switch n.Kind {
 		case contracts.TaskNoticeOpenedByPerson:
@@ -493,6 +497,15 @@ func FormatNotices(notices []contracts.TaskNotice) string {
 		lines = append(lines, fmt.Sprintf("notice: %s: %s (%s)", label, n.Skill, n.TaskID))
 	}
 	return strings.Join(lines, "\n")
+}
+
+// FormatHeldCall tells an agent plainly what the person must answer, and where.
+func FormatHeldCall(call contracts.HeldCall) string {
+	name := call.Label
+	if name == "" {
+		name = string(call.Capability)
+	}
+	return fmt.Sprintf("the person must approve %q → %s\n  they approve or decline it in Baba Studio: %s", name, call.Target, call.StudioURL)
 }
 
 // FormatViewSnapshot renders a full ViewSnapshot as compact CLI text.

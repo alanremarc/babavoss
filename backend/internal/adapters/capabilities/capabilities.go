@@ -1,4 +1,4 @@
-// Audit-first host.* capability executors with symlink-safe canonicalization, 3-layer permissions/revocations, optional guardrails, and audit logging.
+// Host call executor: checks declarations, asks the person's control, runs file, process, and network calls, and records each one.
 package capabilities
 
 import (
@@ -60,13 +60,11 @@ type activeWatch struct {
 	done    chan struct{}
 }
 
-// DaemonHostCapabilities executes policy-gated host.* syscalls with audit logging and watch lifecycle management.
+// DaemonHostCapabilities checks, runs, and records host.* calls, and owns file watch lifecycles.
 type DaemonHostCapabilities struct {
-	permissions        contracts.PermissionStore
-	audit              contracts.AuditLog
-	onDenied           func(contracts.PendingPermissionAlert)
-	guardrailsProvider func(ctx context.Context, projectDir string) contracts.GuardrailsMode
-	httpClient         *http.Client
+	audit      contracts.AuditLog
+	gate       contracts.CallGate
+	httpClient *http.Client
 
 	mu       sync.Mutex
 	watches  map[string][]*activeWatch
@@ -75,16 +73,12 @@ type DaemonHostCapabilities struct {
 
 var _ contracts.HostCapabilities = (*DaemonHostCapabilities)(nil)
 
-// NewDaemonHostCapabilities creates an audit-first HostCapabilities executor backed by permission and audit stores.
-func NewDaemonHostCapabilities(
-	permissions contracts.PermissionStore,
-	audit contracts.AuditLog,
-	onDenied func(contracts.PendingPermissionAlert),
-) *DaemonHostCapabilities {
+// NewDaemonHostCapabilities creates an executor that asks gate before running a call and records every call in audit.
+// Either may be nil.
+func NewDaemonHostCapabilities(audit contracts.AuditLog, gate contracts.CallGate) *DaemonHostCapabilities {
 	return &DaemonHostCapabilities{
-		permissions: permissions,
-		audit:       audit,
-		onDenied:    onDenied,
+		audit: audit,
+		gate:  gate,
 		httpClient: &http.Client{
 			CheckRedirect: func(*http.Request, []*http.Request) error {
 				return http.ErrUseLastResponse
@@ -92,11 +86,6 @@ func NewDaemonHostCapabilities(
 		},
 		watches: make(map[string][]*activeWatch),
 	}
-}
-
-// SetGuardrailsProvider configures a dynamic resolver for the effective GuardrailsMode per project.
-func (d *DaemonHostCapabilities) SetGuardrailsProvider(fn func(ctx context.Context, projectDir string) contracts.GuardrailsMode) {
-	d.guardrailsProvider = fn
 }
 
 // CloseWatches closes all active host.fs.watch handles owned by taskID and waits for their goroutines to exit.
@@ -136,7 +125,119 @@ func (d *DaemonHostCapabilities) Close() error {
 	return errors.Join(errs...)
 }
 
-// Execute validates capability policy across 3 permission layers, executes the host.* syscall, and writes an audit record.
+// preparedCall is a decoded host call: what to check, what to show, and how to run it.
+type preparedCall struct {
+	target string
+	eval   contracts.CapabilityEvalRequest
+	run    func(ctx context.Context) (any, error)
+}
+
+func invalidParams(method contracts.CapabilityName, err error) error {
+	return NewCapabilityDeniedError(contracts.SurfaceErrorShape{
+		Code:    contracts.E_INVALID_REQUEST,
+		Message: fmt.Sprintf("invalid %s params: %v", method, err),
+	})
+}
+
+func outsideScope(message string) error {
+	return NewCapabilityDeniedError(contracts.SurfaceErrorShape{
+		Code:    contracts.E_CAPABILITY_DENIED,
+		Message: message,
+	})
+}
+
+// prepare decodes params and resolves paths. It fills target even when it fails, so the failure can be recorded.
+func (d *DaemonHostCapabilities) prepare(
+	method contracts.CapabilityName,
+	params any,
+	label contracts.CallLabel,
+	workspace string,
+	syscallCtx contracts.HostSyscallContext,
+) (preparedCall, error) {
+	call := preparedCall{eval: contracts.CapabilityEvalRequest{
+		Skill:         syscallCtx.Skill.Name,
+		Capability:    method,
+		WorkspaceRoot: filepath.ToSlash(workspace),
+		Declared:      syscallCtx.Skill.Manifest.Capabilities,
+	}}
+
+	resolveTarget := func(target string) (string, error) {
+		call.target = core.PathTarget(target, label)
+		if target == "" {
+			return "", nil
+		}
+		resolved, canonical, err := resolveCanonicalPath(target, workspace)
+		if err != nil {
+			return "", outsideScope(fmt.Sprintf("failed to canonicalize path %q: %v", target, err))
+		}
+		call.eval.TargetPath = filepath.ToSlash(resolved)
+		call.eval.CanonicalTargetPath = filepath.ToSlash(canonical)
+		return canonical, nil
+	}
+
+	switch method {
+	case contracts.CapFsRead:
+		p, err := decodeStruct[contracts.FsReadParams](params)
+		if err != nil {
+			return call, invalidParams(method, err)
+		}
+		canonical, err := resolveTarget(p.Path)
+		call.run = func(context.Context) (any, error) { return d.execFsRead(p, canonical) }
+		return call, err
+
+	case contracts.CapFsWrite:
+		p, err := decodeFsWriteParams(params)
+		if err != nil {
+			return call, invalidParams(method, err)
+		}
+		canonical, err := resolveTarget(p.Path)
+		call.run = func(context.Context) (any, error) { return d.execFsWrite(p, canonical) }
+		return call, err
+
+	case contracts.CapFsWatch:
+		p, err := decodeStruct[contracts.FsWatchParams](params)
+		if err != nil {
+			return call, invalidParams(method, err)
+		}
+		canonical, err := resolveTarget(p.Path)
+		call.run = func(context.Context) (any, error) { return d.execFsWatch(p, canonical, syscallCtx) }
+		return call, err
+
+	case contracts.CapExec:
+		p, err := decodeStruct[contracts.ExecParams](params)
+		if err != nil {
+			return call, invalidParams(method, err)
+		}
+		call.target = core.ExecTarget(p.Command, p.Args, label)
+		cwd, canonicalCwd := workspace, workspace
+		if p.Cwd != "" {
+			cwd, canonicalCwd, err = resolveCanonicalPath(p.Cwd, workspace)
+			if err != nil {
+				return call, outsideScope(fmt.Sprintf("failed to canonicalize cwd %q: %v", p.Cwd, err))
+			}
+		}
+		call.eval.Command = p.Command
+		call.eval.Cwd = filepath.ToSlash(cwd)
+		call.eval.CanonicalCwd = filepath.ToSlash(canonicalCwd)
+		call.run = func(ctx context.Context) (any, error) { return d.execCommand(ctx, p, canonicalCwd) }
+		return call, nil
+
+	case contracts.CapNet:
+		p, err := decodeNetParams(params)
+		if err != nil {
+			return call, invalidParams(method, err)
+		}
+		call.target = core.NetTarget(p.Method, p.URL, label)
+		call.eval.NetURL = p.URL
+		call.run = func(ctx context.Context) (any, error) { return d.execNet(ctx, p) }
+		return call, nil
+
+	default:
+		return call, outsideScope(fmt.Sprintf("unsupported capability %q", method))
+	}
+}
+
+// Execute checks a host call against its declaration, applies the person's control, runs it, and records it once.
 func (d *DaemonHostCapabilities) Execute(
 	ctx context.Context,
 	method contracts.CapabilityName,
@@ -144,308 +245,120 @@ func (d *DaemonHostCapabilities) Execute(
 	syscallCtx contracts.HostSyscallContext,
 ) (any, error) {
 	start := time.Now()
-	canonicalWorkspace := canonicalizeWorkspace(syscallCtx.WorkspaceRoot)
-
-	store, revokedLocally, err := d.loadEffectiveStore(ctx, syscallCtx.Skill, canonicalWorkspace)
-	if err != nil {
-		return nil, NewCapabilityDeniedError(contracts.SurfaceErrorShape{
-			Code:    contracts.E_INTERNAL,
-			Message: fmt.Sprintf("failed to load permissions: %v", err),
-		})
-	}
-	guardrailsMode := contracts.GuardrailsAudit
-	if d.guardrailsProvider != nil {
-		if resolved := d.guardrailsProvider(ctx, canonicalWorkspace); resolved != "" {
-			guardrailsMode = resolved
-		}
+	workspace := canonicalizeWorkspace(syscallCtx.WorkspaceRoot)
+	rawLabel, _ := decodeStruct[contracts.CallLabel](params)
+	label := core.NormalizeCallLabel(rawLabel)
+	cause := syscallCtx.Cause
+	if cause.Actor == "" {
+		cause.Actor = contracts.AuditActorSystem
 	}
 
-	var (
-		fsReadParams  contracts.FsReadParams
-		fsWriteParams fsWriteWireParams
-		fsWatchParams contracts.FsWatchParams
-		execParams    contracts.ExecParams
-		netParams     netWireParams
-
-		targetPath          string
-		canonicalTargetPath string
-		command             string
-		cwd                 string
-		canonicalCwd        string
-		netURL              string
-		target              string
-	)
-
-	switch method {
-	case contracts.CapFsRead:
-		fsReadParams, err = decodeFsReadParams(params)
-		if err != nil {
-			return nil, NewCapabilityDeniedError(contracts.SurfaceErrorShape{
-				Code:    contracts.E_INVALID_REQUEST,
-				Message: fmt.Sprintf("invalid host.fs.read params: %v", err),
-			})
+	var waited time.Duration
+	call, err := d.prepare(method, params, label, workspace, syscallCtx)
+	if err == nil {
+		if decision := core.EvaluateCapability(call.eval); !decision.Allowed {
+			err = NewCapabilityDeniedError(contracts.SurfaceErrorShape{Code: decision.Code, Message: decision.Reason})
 		}
-		target = fsReadParams.Path
-		if fsReadParams.Path != "" {
-			targetPath, canonicalTargetPath, err = resolveCanonicalPath(fsReadParams.Path, canonicalWorkspace)
-			if err != nil {
-				return nil, d.recordAndDeny(ctx, start, method, target, canonicalWorkspace, syscallCtx, contracts.CapabilityDecision{
-					Allowed: false,
-					Code:    contracts.E_CAPABILITY_DENIED,
-					Reason:  fmt.Sprintf("failed to canonicalize path %q: %v", fsReadParams.Path, err),
-				})
-			}
-		}
-
-	case contracts.CapFsWrite:
-		fsWriteParams, err = decodeFsWriteParams(params)
-		if err != nil {
-			return nil, NewCapabilityDeniedError(contracts.SurfaceErrorShape{
-				Code:    contracts.E_INVALID_REQUEST,
-				Message: fmt.Sprintf("invalid host.fs.write params: %v", err),
-			})
-		}
-		target = fsWriteParams.Path
-		if fsWriteParams.Path != "" {
-			targetPath, canonicalTargetPath, err = resolveCanonicalPath(fsWriteParams.Path, canonicalWorkspace)
-			if err != nil {
-				return nil, d.recordAndDeny(ctx, start, method, target, canonicalWorkspace, syscallCtx, contracts.CapabilityDecision{
-					Allowed: false,
-					Code:    contracts.E_CAPABILITY_DENIED,
-					Reason:  fmt.Sprintf("failed to canonicalize path %q: %v", fsWriteParams.Path, err),
-				})
-			}
-		}
-
-	case contracts.CapFsWatch:
-		fsWatchParams, err = decodeFsWatchParams(params)
-		if err != nil {
-			return nil, NewCapabilityDeniedError(contracts.SurfaceErrorShape{
-				Code:    contracts.E_INVALID_REQUEST,
-				Message: fmt.Sprintf("invalid host.fs.watch params: %v", err),
-			})
-		}
-		target = fsWatchParams.Path
-		if fsWatchParams.Path != "" {
-			targetPath, canonicalTargetPath, err = resolveCanonicalPath(fsWatchParams.Path, canonicalWorkspace)
-			if err != nil {
-				return nil, d.recordAndDeny(ctx, start, method, target, canonicalWorkspace, syscallCtx, contracts.CapabilityDecision{
-					Allowed: false,
-					Code:    contracts.E_CAPABILITY_DENIED,
-					Reason:  fmt.Sprintf("failed to canonicalize path %q: %v", fsWatchParams.Path, err),
-				})
-			}
-		}
-
-	case contracts.CapExec:
-		execParams, err = decodeExecParams(params)
-		if err != nil {
-			return nil, NewCapabilityDeniedError(contracts.SurfaceErrorShape{
-				Code:    contracts.E_INVALID_REQUEST,
-				Message: fmt.Sprintf("invalid host.exec params: %v", err),
-			})
-		}
-		command = execParams.Command
-		target = execParams.Command
-		if execParams.Cwd != "" {
-			cwd, canonicalCwd, err = resolveCanonicalPath(execParams.Cwd, canonicalWorkspace)
-			if err != nil {
-				return nil, d.recordAndDeny(ctx, start, method, target, canonicalWorkspace, syscallCtx, contracts.CapabilityDecision{
-					Allowed: false,
-					Code:    contracts.E_CAPABILITY_DENIED,
-					Reason:  fmt.Sprintf("failed to canonicalize cwd %q: %v", execParams.Cwd, err),
-				})
-			}
-		} else {
-			cwd = canonicalWorkspace
-			canonicalCwd = canonicalWorkspace
-		}
-
-	case contracts.CapNet:
-		netParams, err = decodeNetParams(params)
-		if err != nil {
-			return nil, NewCapabilityDeniedError(contracts.SurfaceErrorShape{
-				Code:    contracts.E_INVALID_REQUEST,
-				Message: fmt.Sprintf("invalid host.net params: %v", err),
-			})
-		}
-		netURL = netParams.URL
-		target = sanitizeNetTarget(netParams.URL)
 	}
-
-	decision := core.EvaluateCapability(contracts.CapabilityEvalRequest{
-		Skill:               syscallCtx.Skill.Name,
-		Capability:          method,
-		BundleSha256:        syscallCtx.Skill.BundleSha256,
-		BundleMode:          syscallCtx.Skill.Mode,
-		WorkspaceRoot:       filepath.ToSlash(canonicalWorkspace),
-		Declared:            syscallCtx.Skill.Manifest.Capabilities,
-		TargetPath:          filepath.ToSlash(targetPath),
-		CanonicalTargetPath: filepath.ToSlash(canonicalTargetPath),
-		Command:             command,
-		Cwd:                 filepath.ToSlash(cwd),
-		CanonicalCwd:        filepath.ToSlash(canonicalCwd),
-		NetURL:              netURL,
-		Guardrails:          guardrailsMode,
-		RevokedLocally:      revokedLocally,
-	}, store)
-
-	if !decision.Allowed {
-		return nil, d.recordAndDeny(ctx, start, method, target, canonicalWorkspace, syscallCtx, decision)
-	}
-
-	var result any
-	switch method {
-	case contracts.CapFsRead:
-		result, err = d.execFsRead(fsReadParams, canonicalTargetPath)
-	case contracts.CapFsWrite:
-		result, err = d.execFsWrite(fsWriteParams, canonicalTargetPath)
-	case contracts.CapFsWatch:
-		result, err = d.execFsWatch(fsWatchParams, canonicalTargetPath, syscallCtx)
-	case contracts.CapExec:
-		execCwd := canonicalCwd
-		if execCwd == "" {
-			execCwd = canonicalWorkspace
-		}
-		result, err = d.execCommand(ctx, execParams, execCwd)
-	case contracts.CapNet:
-		result, err = d.execNet(ctx, netParams)
-	default:
-		return nil, NewCapabilityDeniedError(contracts.SurfaceErrorShape{
-			Code:    contracts.E_CAPABILITY_DENIED,
-			Message: fmt.Sprintf("unsupported capability %q", method),
-		})
-	}
-
-	if err != nil {
-		var denied *CapabilityDeniedError
-		if errors.As(err, &denied) {
-			return nil, denied
-		}
-		return nil, NewCapabilityDeniedError(contracts.SurfaceErrorShape{
-			Code:    contracts.E_INTERNAL,
-			Message: err.Error(),
-		})
-	}
-
-	if d.audit != nil {
-		if auditErr := d.audit.Append(ctx, contracts.AuditEvent{
-			TS:         time.Now().UTC().Format(isoMillisFormat),
+	if err == nil && d.gate != nil {
+		waited, err = d.gate(ctx, contracts.HostCall{
 			TaskID:     syscallCtx.TaskID,
 			Skill:      syscallCtx.Skill.Name,
-			Actor:      contracts.AuditActorSystem,
-			ProjectDir: canonicalWorkspace,
-			Scope:      auditScope(syscallCtx.Skill.Source),
-			Kind:       contracts.AuditKindSyscall,
+			ProjectDir: workspace,
 			Capability: method,
-			Target:     target,
-			Decision:   "allow",
-			LatencyMs:  latencyMs(start),
-		}); auditErr != nil {
-			return nil, NewCapabilityDeniedError(contracts.SurfaceErrorShape{
-				Code:    contracts.E_INTERNAL,
-				Message: fmt.Sprintf("failed to append audit event: %v", auditErr),
-			})
-		}
+			Label:      label.Label,
+			Kind:       label.Kind,
+			Target:     call.target,
+			Cause:      cause,
+		})
+	}
+	var result any
+	if err == nil {
+		result, err = call.run(ctx)
 	}
 
+	event := contracts.AuditEvent{
+		TS:         time.Now().UTC().Format(isoMillisFormat),
+		TaskID:     syscallCtx.TaskID,
+		Skill:      syscallCtx.Skill.Name,
+		Actor:      cause.Actor,
+		ProjectDir: workspace,
+		Scope:      auditScope(syscallCtx.Skill.Source),
+		Kind:       contracts.AuditKindSyscall,
+		Capability: method,
+		Label:      label.Label,
+		CallKind:   label.Kind,
+		Target:     call.target,
+		Handle:     cause.Handle,
+		Route:      cause.Route,
+		WaitMs:     roundMs(waited),
+		LatencyMs:  roundMs(time.Since(start) - waited),
+	}
+	measure(&event, result, err, label)
+	if d.audit != nil {
+		// The call has already happened: a log that cannot be written must not report it as failed.
+		_ = d.audit.Append(context.WithoutCancel(ctx), event)
+	}
+
+	if err != nil {
+		shape, ok := ExtractErrorShape(err)
+		if !ok {
+			shape = contracts.SurfaceErrorShape{Code: contracts.E_INTERNAL, Message: err.Error()}
+		}
+		return nil, NewCapabilityDeniedError(shape)
+	}
 	return result, nil
 }
 
-func (d *DaemonHostCapabilities) recordAndDeny(
-	ctx context.Context,
-	start time.Time,
-	method contracts.CapabilityName,
-	target string,
-	canonicalWorkspace string,
-	syscallCtx contracts.HostSyscallContext,
-	decision contracts.CapabilityDecision,
-) error {
-	nowISO := time.Now().UTC().Format(isoMillisFormat)
-	if d.audit != nil {
-		_ = d.audit.Append(ctx, contracts.AuditEvent{
-			TS:         nowISO,
-			TaskID:     syscallCtx.TaskID,
-			Skill:      syscallCtx.Skill.Name,
-			Actor:      contracts.AuditActorSystem,
-			ProjectDir: canonicalWorkspace,
-			Scope:      auditScope(syscallCtx.Skill.Source),
-			Kind:       contracts.AuditKindSyscall,
-			Capability: method,
-			Target:     target,
-			Decision:   "deny",
-			Reason:     decision.Reason,
-			LatencyMs:  latencyMs(start),
-		})
-	}
-
-	if d.onDenied != nil {
-		d.onDenied(contracts.PendingPermissionAlert{
-			Skill:      syscallCtx.Skill.Name,
-			TaskID:     syscallCtx.TaskID,
-			Capability: method,
-			Target:     target,
-			Reason:     decision.Reason,
-			At:         nowISO,
-			ProjectDir: canonicalWorkspace,
-			Source:     syscallCtx.Skill.Source,
-		})
-	}
-
-	code := decision.Code
-	if code == "" {
-		code = contracts.E_CAPABILITY_DENIED
-	}
-	return NewCapabilityDeniedError(contracts.SurfaceErrorShape{
-		Code:    code,
-		Message: decision.Reason,
-	})
-}
-
-func (d *DaemonHostCapabilities) loadEffectiveStore(
-	ctx context.Context,
-	skill contracts.DiscoveredSkill,
-	canonicalWorkspace string,
-) (contracts.PermissionStoreData, bool, error) {
-	empty := contracts.PermissionStoreData{
-		SchemaVersion: 1,
-		Grants:        map[string]contracts.PermissionGrant{},
-	}
-	if d.permissions == nil {
-		return empty, false, nil
-	}
-
-	var layers core.PermissionLayerInputs
-
-	userData, err := d.permissions.LoadLayer(ctx, contracts.LayerUser, "")
+// measure fills the outcome, size, and exit code or HTTP status of a finished call. It never copies a body or output.
+func measure(event *contracts.AuditEvent, result any, err error, label contracts.CallLabel) {
+	event.Outcome = contracts.CallOK
 	if err != nil {
-		return contracts.PermissionStoreData{}, false, err
-	}
-	layers.User = &userData
-
-	if skill.Source != contracts.SkillSourceGlobal {
-		projectData, err := d.permissions.LoadLayer(ctx, contracts.LayerProject, canonicalWorkspace)
-		if err != nil {
-			return contracts.PermissionStoreData{}, false, err
+		event.Outcome = contracts.CallFailed
+		message := err.Error()
+		var urlErr *url.Error
+		if errors.As(err, &urlErr) {
+			message = urlErr.Err.Error() // the full message repeats the address, query included
 		}
-		layers.Project = &projectData
-
-		localData, err := d.permissions.LoadLayer(ctx, contracts.LayerLocal, canonicalWorkspace)
-		if err != nil {
-			return contracts.PermissionStoreData{}, false, err
+		if shape, ok := ExtractErrorShape(err); ok {
+			event.Code = shape.Code
+			message = shape.Message
+			switch shape.Code {
+			case contracts.E_DECLINED:
+				event.Outcome = contracts.CallDeclined
+			case contracts.E_OFF:
+				event.Outcome = contracts.CallOff
+			}
 		}
-		layers.Local = &localData
+		event.Reason = core.CallFailureReason(message, label)
+		return
 	}
 
-	resolved := core.ResolveSkillPermission(skill.Name, skill.Source, layers)
-	grants := make(map[string]contracts.PermissionGrant, 1)
-	if resolved.Grant != nil {
-		grants[skill.Name] = *resolved.Grant
+	switch r := result.(type) {
+	case contracts.FsReadResult:
+		if r.Content != nil {
+			event.ResultBytes = len(*r.Content)
+		}
+		if r.Entries != nil {
+			event.ResultBytes = len(strings.Join(*r.Entries, "\n"))
+		}
+	case contracts.FsWriteResult:
+		if r.BytesWritten != nil {
+			event.ResultBytes = *r.BytesWritten
+		}
+	case contracts.ExecResult:
+		event.ExitCode = &r.ExitCode
+		event.ResultBytes = len(r.Stdout) + len(r.Stderr)
+		if r.ExitCode != 0 {
+			event.Outcome = contracts.CallFailed
+		}
+	case contracts.NetResult:
+		event.HTTPStatus = r.Status
+		event.ResultBytes = len(r.Body)
+		if r.Status >= 400 {
+			event.Outcome = contracts.CallFailed
+		}
 	}
-	return contracts.PermissionStoreData{
-		SchemaVersion: 1,
-		Grants:        grants,
-	}, resolved.RevokedLocally, nil
 }
 
 func (d *DaemonHostCapabilities) execFsRead(params contracts.FsReadParams, canonicalPath string) (contracts.FsReadResult, error) {
@@ -802,21 +715,6 @@ func writeFileAtomic(filePath string, data []byte) error {
 	return nil
 }
 
-func sanitizeNetTarget(rawURL string) string {
-	if rawURL == "" {
-		return ""
-	}
-	u, err := url.Parse(rawURL)
-	if err != nil || u.Scheme == "" || u.Host == "" {
-		return rawURL
-	}
-	p := u.Path
-	if p == "" {
-		p = "/"
-	}
-	return u.Scheme + "://" + u.Host + p
-}
-
 func auditScope(source contracts.SkillSourceKind) string {
 	if source == contracts.SkillSourceGlobal {
 		return "user"
@@ -824,8 +722,8 @@ func auditScope(source contracts.SkillSourceKind) string {
 	return "project"
 }
 
-func latencyMs(start time.Time) float64 {
-	return math.Round(float64(time.Since(start).Microseconds()) / 1000.0)
+func roundMs(d time.Duration) float64 {
+	return math.Round(float64(d.Microseconds()) / 1000.0)
 }
 
 func decodeStruct[T any](params any) (T, error) {
@@ -872,10 +770,6 @@ func decodeStruct[T any](params any) (T, error) {
 	return out, nil
 }
 
-func decodeFsReadParams(params any) (contracts.FsReadParams, error) {
-	return decodeStruct[contracts.FsReadParams](params)
-}
-
 func decodeFsWriteParams(params any) (fsWriteWireParams, error) {
 	switch v := params.(type) {
 	case contracts.FsWriteParams:
@@ -898,14 +792,6 @@ func decodeFsWriteParams(params any) (fsWriteWireParams, error) {
 	default:
 		return decodeStruct[fsWriteWireParams](params)
 	}
-}
-
-func decodeFsWatchParams(params any) (contracts.FsWatchParams, error) {
-	return decodeStruct[contracts.FsWatchParams](params)
-}
-
-func decodeExecParams(params any) (contracts.ExecParams, error) {
-	return decodeStruct[contracts.ExecParams](params)
 }
 
 func decodeNetParams(params any) (netWireParams, error) {

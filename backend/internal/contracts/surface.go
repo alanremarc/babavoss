@@ -36,6 +36,7 @@ type ActResult struct {
 
 // FsReadParams are parameters for host.fs.read.
 type FsReadParams struct {
+	CallLabel
 	Path     string `json:"path"`
 	Encoding string `json:"encoding,omitempty"`
 	ListDir  bool   `json:"listDir,omitempty"`
@@ -50,6 +51,7 @@ type FsReadResult struct {
 
 // FsWriteParams are parameters for host.fs.write.
 type FsWriteParams struct {
+	CallLabel
 	Path     string  `json:"path"`
 	Content  *string `json:"content,omitempty"`
 	Encoding string  `json:"encoding,omitempty"`
@@ -65,6 +67,7 @@ type FsWriteResult struct {
 
 // FsWatchParams are parameters for host.fs.watch.
 type FsWatchParams struct {
+	CallLabel
 	Path string `json:"path"`
 }
 
@@ -77,6 +80,7 @@ type FsWatchEvent struct {
 
 // ExecParams are parameters for host.exec.
 type ExecParams struct {
+	CallLabel
 	Command   string   `json:"command"`
 	Args      []string `json:"args,omitempty"`
 	Cwd       string   `json:"cwd,omitempty"`
@@ -92,6 +96,7 @@ type ExecResult struct {
 
 // NetParams are parameters for host.net.
 type NetParams struct {
+	CallLabel
 	URL     string            `json:"url"`
 	Method  string            `json:"method,omitempty"`
 	Headers map[string]string `json:"headers,omitempty"`

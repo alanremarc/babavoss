@@ -20,6 +20,7 @@ import (
 	"github.com/fastschema/qjs"
 
 	"github.com/alanremarc/babavoss/backend/internal/contracts"
+	"github.com/alanremarc/babavoss/backend/internal/core"
 )
 
 const (
@@ -572,11 +573,16 @@ func (inst *qjsInstance) runActor(bootCh chan<- error) {
 		if paramsStr != "" && paramsStr != "undefined" && paramsStr != "null" {
 			params = json.RawMessage(paramsStr)
 		}
+		var cause *contracts.CallCause
+		if len(args) > 3 && args[3].String() != "" {
+			_ = json.Unmarshal([]byte(args[3].String()), &cause)
+		}
 		inst.enqueueWrite(contracts.RpcClientToDaemon{
 			Type:   "syscall",
 			ID:     id,
 			Method: method,
 			Params: params,
+			Cause:  cause,
 		})
 		return this.Context().NewUndefined(), nil
 	})
@@ -986,15 +992,17 @@ const qjsBootstrapJS = `(function() {
     return err;
   }
 
+` + core.CallCauseJS + `
   function syscall(method, params) {
+    const cause = callCause;
     return new Promise((resolve, reject) => {
       const id = "sys-" + (++syscallSeq);
-      pendingSyscalls.set(id, { resolve, reject });
+      pendingSyscalls.set(id, { resolve, reject, cause });
       let serialized = "null";
       if (params !== undefined) {
         serialized = JSON.stringify(params);
       }
-      emitSyscall(id, method, serialized);
+      emitSyscall(id, method, serialized, cause ? JSON.stringify(cause) : "");
     });
   }
 
@@ -1089,11 +1097,10 @@ const qjsBootstrapJS = `(function() {
         return;
       }
       pendingSyscalls.delete(msg.id);
-      if (msg.ok) {
-        pending.resolve(msg.result);
-      } else {
-        pending.reject(makeHostError(msg.error));
-      }
+      descend(pending.cause, () => {
+        if (msg.ok) pending.resolve(msg.result);
+        else pending.reject(makeHostError(msg.error));
+      });
       return;
     }
 
@@ -1119,9 +1126,9 @@ const qjsBootstrapJS = `(function() {
           }
           let result;
           if (msg.type === "vm_view") {
-            result = await surfaceRef.view(msg.route);
+            result = await descend(msg.cause, () => surfaceRef.view(msg.route));
           } else if (msg.type === "vm_act") {
-            result = await surfaceRef.act(msg.handle, msg.payload, msg.route ? { route: msg.route } : undefined);
+            result = await descend(msg.cause, () => surfaceRef.act(msg.handle, msg.payload, msg.route ? { route: msg.route } : undefined));
           } else if (msg.type === "vm_dump") {
             result = await surfaceRef.dump();
           } else {

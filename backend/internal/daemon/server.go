@@ -1,4 +1,4 @@
-// Package daemon implements the Baba Studio Host Daemon: multi-route Studio viewer, *.localhost task hosting, WS RPC, live reload, permissions, and audit.
+// Package daemon implements the Baba Studio Host Daemon: multi-route Studio viewer, *.localhost task hosting, WS RPC, live reload, host call controls, and audit.
 package daemon
 
 import (
@@ -118,6 +118,7 @@ type taskRuntimeSlot struct {
 	waitingLeaders   []chan struct{}
 	reloading        bool
 	disconnectTimer  *time.Timer
+	ops              []*taskOp
 }
 
 func (s *taskRuntimeSlot) cancelDisconnectTimer() {
@@ -245,7 +246,6 @@ type Options struct {
 	SkillRegistry     contracts.SkillRegistry
 	SaveStore         contracts.SaveStore
 	SnapshotStore     contracts.SnapshotStore
-	PermissionStore   contracts.PermissionStore
 	SettingsStore     contracts.SettingsStore
 	ProjectStore      contracts.ProjectStore
 	AuditLog          contracts.AuditLog
@@ -283,7 +283,6 @@ type Daemon struct {
 	cursors       *core.RouteCursorStore
 	saves         contracts.SaveStore
 	snapshots     contracts.SnapshotStore
-	permissions   contracts.PermissionStore
 	settings      contracts.SettingsStore
 	projects      contracts.ProjectStore
 	audit         contracts.AuditLog
@@ -316,8 +315,7 @@ type Daemon struct {
 	sseMu        sync.RWMutex
 	sseListeners map[chan contracts.StudioEvent]struct{}
 
-	pendingMu          sync.RWMutex
-	pendingPermissions []contracts.PendingPermissionAlert
+	held heldCalls
 
 	stateMu   sync.RWMutex
 	server    *http.Server
@@ -343,6 +341,8 @@ type Daemon struct {
 	doneCh    chan struct{}
 	serveErr  chan error
 	rpcSeq    atomic.Uint64
+
+	rpcTimeout time.Duration
 }
 
 // New constructs a Daemon configured from opts without binding a port yet.
@@ -394,12 +394,12 @@ func New(opts Options) *Daemon {
 		settingsClients:      make(map[string]*settingsSocketClient),
 		settingsOriginDir:    make(map[string]string),
 		sseListeners:         make(map[chan contracts.StudioEvent]struct{}),
-		pendingPermissions:   make([]contracts.PendingPermissionAlert, 0),
 		lastCPUTime:          sampleProcessCPUTime(),
 		lastCPUAt:            time.Now(),
 		closingCh:            make(chan struct{}),
 		doneCh:               make(chan struct{}),
 		serveErr:             make(chan error, 1),
+		rpcTimeout:           defaultRPCTimeout,
 	}
 
 	if d.logWriter == nil {
@@ -414,11 +414,6 @@ func New(opts Options) *Daemon {
 		d.snapshots = opts.SnapshotStore
 	} else {
 		d.snapshots = stores.NewFileSnapshotStore(paths)
-	}
-	if opts.PermissionStore != nil {
-		d.permissions = opts.PermissionStore
-	} else {
-		d.permissions = stores.NewFilePermissionStore(paths)
 	}
 	if opts.SettingsStore != nil {
 		d.settings = opts.SettingsStore
@@ -459,19 +454,7 @@ func New(opts Options) *Daemon {
 	if opts.HostCapabilities != nil {
 		d.capabilities = opts.HostCapabilities
 	} else {
-		caps := capabilities.NewDaemonHostCapabilities(
-			d.permissions,
-			&daemonAuditAdapter{d: d},
-			d.recordPermissionAlert,
-		)
-		caps.SetGuardrailsProvider(func(ctx context.Context, projectDir string) contracts.GuardrailsMode {
-			settings, err := d.GetSettings(ctx, projectDir)
-			if err != nil || settings.Guardrails == "" {
-				return contracts.GuardrailsAudit
-			}
-			return settings.Guardrails
-		})
-		d.capabilities = caps
+		d.capabilities = capabilities.NewDaemonHostCapabilities(&daemonAuditAdapter{d: d}, d.gateCall)
 	}
 	if opts.HeadlessRuntime != nil {
 		d.headless = opts.HeadlessRuntime
@@ -868,7 +851,6 @@ func toEmbedSettings(s contracts.StudioSettings) *studioembed.StudioSettings {
 		Side:               string(s.Side),
 		Motion:             string(s.Motion),
 		Scale:              s.Scale,
-		Guardrails:         string(s.Guardrails),
 		WorkspaceIcon:      s.WorkspaceIcon,
 		WorkspaceColor:     s.WorkspaceColor,
 		WorkspaceIconColor: s.WorkspaceIconColor,
@@ -876,14 +858,14 @@ func toEmbedSettings(s contracts.StudioSettings) *studioembed.StudioSettings {
 }
 
 type studioInitialState struct {
-	ProjectSlug        string                             `json:"projectSlug,omitempty"`
-	Projects           []contracts.ApiProjectSummary      `json:"projects"`
-	Skills             []contracts.ApiSkillSummary        `json:"skills"`
-	Tasks              []contracts.ApiTaskSummary         `json:"tasks"`
-	PendingPermissions []contracts.PendingPermissionAlert `json:"pendingPermissions"`
-	Status             *contracts.ApiStatusResponse       `json:"status,omitempty"`
-	LayeredSettings    *contracts.LayeredSettingsSnapshot `json:"layeredSettings,omitempty"`
-	Promptware         *salience.SkillsView               `json:"promptware,omitempty"`
+	ProjectSlug     string                             `json:"projectSlug,omitempty"`
+	Projects        []contracts.ApiProjectSummary      `json:"projects"`
+	Skills          []contracts.ApiSkillSummary        `json:"skills"`
+	Tasks           []contracts.ApiTaskSummary         `json:"tasks"`
+	HeldCalls       []contracts.HeldCall               `json:"heldCalls"`
+	Status          *contracts.ApiStatusResponse       `json:"status,omitempty"`
+	LayeredSettings *contracts.LayeredSettingsSnapshot `json:"layeredSettings,omitempty"`
+	Promptware      *salience.SkillsView               `json:"promptware,omitempty"`
 }
 
 func findProjectBySlug(projects []contracts.ApiProjectSummary, slug string) *contracts.ApiProjectSummary {
@@ -1008,12 +990,6 @@ func (d *Daemon) serveStudio(w http.ResponseWriter, r *http.Request) {
 		skillsList = []contracts.ApiSkillSummary{}
 	}
 
-	permsRes, _ := d.ListPermissions(ctx, activeDir, ListPermissionsOptions{ProjectSlug: activeSlug})
-	pendingPerms := permsRes.Pending
-	if pendingPerms == nil {
-		pendingPerms = []contracts.PendingPermissionAlert{}
-	}
-
 	var statusPtr *contracts.ApiStatusResponse
 	if statusRes, statusErr := d.GetStatus(ctx); statusErr == nil {
 		statusCopy := statusRes
@@ -1027,14 +1003,14 @@ func (d *Daemon) serveStudio(w http.ResponseWriter, r *http.Request) {
 	pw := salience.ListPromptwareWorkspace(activeDir, d.promptwareExtraHomeDir(), pwScope)
 
 	initial := &studioInitialState{
-		ProjectSlug:        activeSlug,
-		Projects:           projectsList,
-		Skills:             skillsList,
-		Tasks:              tasksList,
-		PendingPermissions: pendingPerms,
-		Status:             statusPtr,
-		LayeredSettings:    layeredPtr,
-		Promptware:         &pw,
+		ProjectSlug:     activeSlug,
+		Projects:        projectsList,
+		Skills:          skillsList,
+		Tasks:           tasksList,
+		HeldCalls:       d.held.list(),
+		Status:          statusPtr,
+		LayeredSettings: layeredPtr,
+		Promptware:      &pw,
 	}
 
 	html := studioembed.RenderStudioHTML(studioembed.RenderOptions{
@@ -1153,8 +1129,6 @@ func (d *Daemon) serveTaskAsset(w http.ResponseWriter, r *http.Request, skillNam
 	}
 
 	if ext == ".html" {
-		w.Header().Set("Content-Security-Policy", fmt.Sprintf("frame-ancestors http://localhost:%d http://127.0.0.1:%d", d.Port(), d.Port()))
-
 		rawHTML, readErr := os.ReadFile(fullPath)
 		if readErr != nil {
 			http.Error(w, fmt.Sprintf("Failed to read asset: %s", r.URL.Path), http.StatusInternalServerError)
@@ -1174,6 +1148,11 @@ func (d *Daemon) serveTaskAsset(w http.ResponseWriter, r *http.Request, skillNam
 		if hostHeader == "" {
 			hostHeader = fmt.Sprintf("%s.%s.localhost:%d", skillName, taskID, d.Port())
 		}
+		// connect-src keeps every outside connection on host.*, where it is measured. data: and blob: never leave the page.
+		w.Header().Set("Content-Security-Policy", fmt.Sprintf(
+			"frame-ancestors http://localhost:%d http://127.0.0.1:%d; connect-src 'self' ws://%s data: blob:",
+			d.Port(), d.Port(), hostHeader,
+		))
 		rpcURL := fmt.Sprintf("ws://%s/__surface/rpc?token=%s", hostHeader, url.QueryEscape(launchToken))
 		settings, err := d.GetSettings(ctx, projectDir)
 		if err != nil {

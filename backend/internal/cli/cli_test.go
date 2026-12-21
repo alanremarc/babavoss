@@ -120,7 +120,7 @@ func TestParseCliArgsAllCommands(t *testing.T) {
 		}
 	})
 
-	t.Run("skills, tasks, open, close, reload, permit, revoke, diagnose", func(t *testing.T) {
+	t.Run("skills, tasks, open, close, reload, diagnose", func(t *testing.T) {
 		cmd, err := ParseCliArgs([]string{"skills"})
 		if err != nil || cmd.Kind != CommandSkills {
 			t.Fatalf("unexpected skills: %#v, err=%v", cmd, err)
@@ -175,14 +175,6 @@ func TestParseCliArgsAllCommands(t *testing.T) {
 		cmd, err = ParseCliArgs([]string{"reload", "p-a1"})
 		if err != nil || cmd.Kind != CommandReload || cmd.TaskID != "p-a1" {
 			t.Fatalf("unexpected reload: %#v, err=%v", cmd, err)
-		}
-		cmd, err = ParseCliArgs([]string{"permit", "notes"})
-		if err != nil || cmd.Kind != CommandPermit || cmd.Skill != "notes" {
-			t.Fatalf("unexpected permit: %#v, err=%v", cmd, err)
-		}
-		cmd, err = ParseCliArgs([]string{"revoke", "notes"})
-		if err != nil || cmd.Kind != CommandRevoke || cmd.Skill != "notes" {
-			t.Fatalf("unexpected revoke: %#v, err=%v", cmd, err)
 		}
 		cmd, err = ParseCliArgs([]string{"diagnose", "p-a1"})
 		if err != nil || cmd.Kind != CommandDiagnose || cmd.TaskID != "p-a1" {
@@ -538,10 +530,9 @@ func TestOpenSkillTasksSkillsCloseReload(t *testing.T) {
 			writeJSONResp(w, http.StatusOK, contracts.ApiSkillsResponse{
 				Skills: []contracts.ApiSkillSummary{
 					{
-						Name:        "imagine",
-						HasUI:       true,
-						Mode:        contracts.SkillBundleDev,
-						GrantStatus: contracts.GrantStatusGranted,
+						Name:  "imagine",
+						HasUI: true,
+						Mode:  contracts.SkillBundleDev,
 						Capabilities: contracts.CapabilityDeclarations{
 							FsRead: &contracts.FsCapabilityScope{Paths: []string{"**"}},
 						},
@@ -620,7 +611,7 @@ func TestOpenSkillTasksSkillsCloseReload(t *testing.T) {
 	if code != 0 {
 		t.Fatalf("skills failed: code=%d", code)
 	}
-	if !strings.Contains(out, "  imagine  visual  dev  grant=granted  caps=[host.fs.read]") {
+	if !strings.Contains(out, "  imagine  visual  dev  caps=[host.fs.read]") {
 		t.Fatalf("unexpected skills output:\n%s", out)
 	}
 
@@ -682,6 +673,15 @@ func TestViewAndActExitCodes(t *testing.T) {
 								{Key: "count", Kind: contracts.FactChanged, Before: 2, After: 3},
 							},
 						},
+					},
+				})
+			case "202":
+				writeJSONResp(w, http.StatusAccepted, contracts.ApiActResponse{
+					Status: 202, TaskID: "p-a1", Skill: "notes", Gen: 1,
+					Waiting: &contracts.HeldCall{
+						ID:        "call-1",
+						HostCall:  contracts.HostCall{Capability: contracts.CapExec, Label: "Post comment", Target: "glab mr note 7"},
+						StudioURL: "http://localhost:7777/audit",
 					},
 				})
 			case "422":
@@ -754,6 +754,14 @@ func TestViewAndActExitCodes(t *testing.T) {
 		t.Fatalf("unexpected act 200 output:\n%s", out)
 	}
 
+	// act 202 Waiting -> exit 4, naming the call and the place to approve it
+	actMode = "202"
+	code, out, _ = env.runCLI("p-a1", "act", "add", "--gen", "1")
+	if code != 4 || !strings.Contains(out, "202 Waiting notes (p-a1) (gen 1)") || !strings.Contains(out, `"Post comment" → glab mr note 7`) ||
+		!strings.Contains(out, "http://localhost:7777/audit") || !strings.Contains(out, "do not repeat the act") {
+		t.Fatalf("unexpected act 202: code=%d out=%q", code, out)
+	}
+
 	// act 422 Refused -> exit 2
 	actMode = "422"
 	code, out, _ = env.runCLI("p-a1", "add", "--gen", "2")
@@ -786,7 +794,7 @@ func TestViewAndActExitCodes(t *testing.T) {
 	}
 }
 
-func TestBatchPermitRevokeDiagnose(t *testing.T) {
+func TestBatchDiagnose(t *testing.T) {
 	var env *testDaemonEnv
 	batchMode := "ok"
 
@@ -875,19 +883,6 @@ func TestBatchPermitRevokeDiagnose(t *testing.T) {
 					},
 				})
 			}
-		case r.Method == http.MethodPost && r.URL.Path == "/__api/permit":
-			writeJSONResp(w, http.StatusOK, contracts.ApiPermitResponse{
-				Skill:        "notes",
-				BundleSha256: "sha256-deadbeef",
-				Mode:         contracts.SkillBundlePacked,
-				Capabilities: contracts.CapabilityDeclarations{
-					FsRead:  &contracts.FsCapabilityScope{Paths: []string{"**"}},
-					FsWrite: &contracts.FsCapabilityScope{Paths: []string{"notes/**"}},
-				},
-				GrantedAt: "2026-01-01T00:00:00Z",
-			})
-		case r.Method == http.MethodPost && r.URL.Path == "/__api/revoke":
-			writeJSONResp(w, http.StatusOK, contracts.ApiRevokeResponse{OK: true, Skill: "notes"})
 		case r.Method == http.MethodGet && r.URL.Path == "/__api/diagnose":
 			writeJSONResp(w, http.StatusOK, contracts.ApiDiagnoseResponse{
 				TaskID: r.URL.Query().Get("taskId"),
@@ -929,22 +924,6 @@ func TestBatchPermitRevokeDiagnose(t *testing.T) {
 		!strings.Contains(out, "[step 1] 409 Conflict notes (p-a1): expected gen 0, current gen 2") ||
 		!strings.Contains(out, "notes (p-a1) / (gen 2) — Notes") {
 		t.Fatalf("unexpected batch 409: code=%d out=%q", code, out)
-	}
-
-	// permit
-	code, out, errOut = env.runCLI("permit", "notes")
-	if code != 0 || errOut != "" {
-		t.Fatalf("permit failed: code=%d stderr=%q", code, errOut)
-	}
-	if !strings.Contains(out, "permitted notes (packed, bundleSha256=sha256-deadbeef)") ||
-		!strings.Contains(out, "capabilities: host.fs.read, host.fs.write") {
-		t.Fatalf("unexpected permit output:\n%s", out)
-	}
-
-	// revoke
-	code, out, _ = env.runCLI("revoke", "notes")
-	if code != 0 || strings.TrimSpace(out) != "revoked notes" {
-		t.Fatalf("unexpected revoke output: code=%d out=%q", code, out)
 	}
 
 	// diagnose specific task & all tasks

@@ -1,4 +1,4 @@
-// Pure audit-first capability policy evaluator with doublestar path globbing, allowlists, revocations, and optional SHA-256 grant guardrails.
+// Pure check of host calls against surface.json capability declarations, with doublestar path globbing and allowlists.
 package core
 
 import (
@@ -116,12 +116,7 @@ func denyCapability(reason string) contracts.CapabilityDecision {
 func checkFsScope(
 	req contracts.CapabilityEvalRequest,
 	declaredScope *contracts.FsCapabilityScope,
-	grantedScope *contracts.FsCapabilityScope,
 ) contracts.CapabilityDecision {
-	if declaredScope == nil || grantedScope == nil {
-		return denyCapability(fmt.Sprintf("capability %s is not declared and granted", req.Capability))
-	}
-
 	rawTarget := req.TargetPath
 	canonicalTarget := req.CanonicalTargetPath
 	if canonicalTarget == "" {
@@ -156,9 +151,6 @@ func checkFsScope(
 	if !matchesAnyPath(resolvedCanonical, declaredScope.Paths, req.WorkspaceRoot) {
 		return denyCapability(fmt.Sprintf(`canonical path "%s" escapes declared %s scope`, resolvedCanonical, req.Capability))
 	}
-	if !matchesAnyPath(resolvedCanonical, grantedScope.Paths, req.WorkspaceRoot) {
-		return denyCapability(fmt.Sprintf(`canonical path "%s" is outside granted %s scope`, resolvedCanonical, req.Capability))
-	}
 
 	return contracts.CapabilityDecision{Allowed: true}
 }
@@ -166,12 +158,7 @@ func checkFsScope(
 func checkExecScope(
 	req contracts.CapabilityEvalRequest,
 	declaredScope *contracts.ExecCapabilityScope,
-	grantedScope *contracts.ExecCapabilityScope,
 ) contracts.CapabilityDecision {
-	if declaredScope == nil || grantedScope == nil {
-		return denyCapability("capability host.exec is not declared and granted")
-	}
-
 	cmd := strings.TrimSpace(req.Command)
 	if cmd == "" || ShellMetaRe.MatchString(cmd) {
 		return denyCapability(fmt.Sprintf(`invalid executable command "%s"`, cmd))
@@ -179,10 +166,6 @@ func checkExecScope(
 
 	if !slices.Contains(declaredScope.Commands, cmd) {
 		return denyCapability(fmt.Sprintf(`command "%s" is not declared in manifest host.exec allowlist`, cmd))
-	}
-
-	if !slices.Contains(grantedScope.Commands, cmd) {
-		return denyCapability(fmt.Sprintf(`command "%s" is not granted in permissions host.exec allowlist`, cmd))
 	}
 
 	cwdToCheck := req.CanonicalCwd
@@ -193,9 +176,6 @@ func checkExecScope(
 	if cwdToCheck != "" {
 		if len(declaredScope.Cwd) > 0 && !matchesAnyPath(cwdToCheck, declaredScope.Cwd, req.WorkspaceRoot) {
 			return denyCapability(fmt.Sprintf(`cwd "%s" is outside declared host.exec cwd scope`, cwdToCheck))
-		}
-		if len(grantedScope.Cwd) > 0 && !matchesAnyPath(cwdToCheck, grantedScope.Cwd, req.WorkspaceRoot) {
-			return denyCapability(fmt.Sprintf(`cwd "%s" is outside granted host.exec cwd scope`, cwdToCheck))
 		}
 	}
 
@@ -227,12 +207,7 @@ func matchesAnyHost(hostname, hostWithPort string, patterns []string) bool {
 func checkNetScope(
 	req contracts.CapabilityEvalRequest,
 	declaredScope *contracts.NetCapabilityScope,
-	grantedScope *contracts.NetCapabilityScope,
 ) contracts.CapabilityDecision {
-	if declaredScope == nil || grantedScope == nil {
-		return denyCapability("capability host.net is not declared and granted")
-	}
-
 	if req.NetURL == "" {
 		return denyCapability("capability host.net requires a URL")
 	}
@@ -254,81 +229,21 @@ func checkNetScope(
 		return denyCapability(fmt.Sprintf(`host "%s" is not in declared host.net allowlist`, hostWithPort))
 	}
 
-	if !matchesAnyHost(hostname, hostWithPort, grantedScope.Hosts) {
-		return denyCapability(fmt.Sprintf(`host "%s" is not in granted host.net allowlist`, hostWithPort))
-	}
-
 	return contracts.CapabilityDecision{Allowed: true}
 }
 
-func shortHash(h string) string {
-	if len(h) > 12 {
-		return h[:12]
-	}
-	return h
-}
-
-// EvaluateCapability evaluates a host capability request against manifest declarations, revocations, and optional human grant guardrails.
-func EvaluateCapability(req contracts.CapabilityEvalRequest, store contracts.PermissionStoreData) contracts.CapabilityDecision {
-	if req.Declared == nil || !req.Declared.Has(req.Capability) {
+// EvaluateCapability checks a host call against its surface.json declaration.
+func EvaluateCapability(req contracts.CapabilityEvalRequest) contracts.CapabilityDecision {
+	if !req.Declared.Has(req.Capability) {
 		return denyCapability(fmt.Sprintf(`skill "%s" did not declare %s in surface.json`, req.Skill, req.Capability))
-	}
-
-	if req.RevokedLocally {
-		return denyCapability(fmt.Sprintf(`skill "%s" is locally revoked (run: baba permit %s to re-enable)`, req.Skill, req.Skill))
-	}
-
-	mode := req.Guardrails
-	if mode == "" {
-		mode = contracts.GuardrailsAudit
-	}
-
-	requiresGrant := mode == contracts.GuardrailsStrict ||
-		(mode == contracts.GuardrailsExecNet && (req.Capability == contracts.CapExec || req.Capability == contracts.CapNet))
-
-	if !requiresGrant {
-		switch req.Capability {
-		case contracts.CapFsRead, contracts.CapFsWrite, contracts.CapFsWatch:
-			scope := req.Declared.FsScope(req.Capability)
-			return checkFsScope(req, scope, scope)
-		case contracts.CapExec:
-			return checkExecScope(req, req.Declared.Exec, req.Declared.Exec)
-		default:
-			return checkNetScope(req, req.Declared.Net, req.Declared.Net)
-		}
-	}
-
-	grant, hasGrant := store.Grants[req.Skill]
-	if !hasGrant {
-		return denyCapability(fmt.Sprintf(`skill "%s" has no approved permission grant (run: baba permit %s)`, req.Skill, req.Skill))
-	}
-
-	if grant.Mode == contracts.SkillBundleDev && req.BundleMode == contracts.SkillBundlePacked {
-		return denyCapability(fmt.Sprintf(`dev grant for "%s" cannot authorize packed dist/ bundle`, req.Skill))
-	}
-
-	if grant.Mode == contracts.SkillBundleDev &&
-		grant.WorkspaceRoot != "" &&
-		NormalizePosixPath(grant.WorkspaceRoot) != NormalizePosixPath(req.WorkspaceRoot) {
-		return denyCapability(fmt.Sprintf(`dev grant for "%s" is scoped to a different workspace`, req.Skill))
-	}
-
-	if grant.BundleSha256 != req.BundleSha256 {
-		return denyCapability(fmt.Sprintf(
-			`bundleSha256 mismatch for "%s" (granted %s, actual %s); re-approve with baba permit %s`,
-			req.Skill,
-			shortHash(grant.BundleSha256),
-			shortHash(req.BundleSha256),
-			req.Skill,
-		))
 	}
 
 	switch req.Capability {
 	case contracts.CapFsRead, contracts.CapFsWrite, contracts.CapFsWatch:
-		return checkFsScope(req, req.Declared.FsScope(req.Capability), grant.Capabilities.FsScope(req.Capability))
+		return checkFsScope(req, req.Declared.FsScope(req.Capability))
 	case contracts.CapExec:
-		return checkExecScope(req, req.Declared.Exec, grant.Capabilities.Exec)
+		return checkExecScope(req, req.Declared.Exec)
 	default:
-		return checkNetScope(req, req.Declared.Net, grant.Capabilities.Net)
+		return checkNetScope(req, req.Declared.Net)
 	}
 }

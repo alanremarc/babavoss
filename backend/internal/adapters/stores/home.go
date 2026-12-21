@@ -24,7 +24,6 @@ type SurfaceHomePaths struct {
 	LiveCacheDir      string
 	DaemonFile        string
 	DaemonLogFile     string
-	PermissionsFile   string
 	SettingsFile      string
 	ProjectsFile      string
 	OpenTasksFile     string
@@ -95,7 +94,6 @@ func ResolveSurfaceHome(override string) SurfaceHomePaths {
 		LiveCacheDir:      filepath.Join(cacheDir, "live"),
 		DaemonFile:        filepath.Join(runtimeDir, "daemon.json"),
 		DaemonLogFile:     filepath.Join(logsDir, "daemon.log"),
-		PermissionsFile:   filepath.Join(configDir, "permissions.json"),
 		SettingsFile:      filepath.Join(configDir, "settings.json"),
 		ProjectsFile:      filepath.Join(configDir, "projects.json"),
 		OpenTasksFile:     filepath.Join(tasksDir, "open.json"),
@@ -131,7 +129,6 @@ func MigrateLegacyHome(paths SurfaceHomePaths) error {
 
 	filePairs := [][2]string{
 		{filepath.Join(legacyRoot, "settings.json"), paths.SettingsFile},
-		{filepath.Join(legacyRoot, "permissions.json"), paths.PermissionsFile},
 		{filepath.Join(legacyRoot, "audit.json"), paths.AuditSettingsFile},
 		{filepath.Join(legacyRoot, "projects.json"), paths.ProjectsFile},
 		{filepath.Join(legacyRoot, "open-tasks.json"), paths.OpenTasksFile},

@@ -49,14 +49,17 @@ const (
 	TaskNoticeOpenedByPerson TaskNoticeKind = "opened_by_person"
 	TaskNoticeClosedByPerson TaskNoticeKind = "closed_by_person"
 	TaskNoticeReloaded       TaskNoticeKind = "reloaded"
+	TaskNoticeAnswered       TaskNoticeKind = "answered"
 )
 
-// TaskNotice is a queued human-first lifecycle notification.
+// TaskNotice is a queued human-first notification. Text is set only for "answered": how an operation ended
+// after the person answered the host call it was waiting on.
 type TaskNotice struct {
 	Kind   TaskNoticeKind `json:"kind"`
 	TaskID string         `json:"taskId"`
 	Skill  string         `json:"skill"`
 	At     string         `json:"at"`
+	Text   string         `json:"text,omitempty"`
 }
 
 // TaskTransitionEffect describes side effects required by a TaskRegistry transition.

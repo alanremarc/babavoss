@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"math"
 	"reflect"
-	"sort"
 	"strings"
 
 	"github.com/alanremarc/babavoss/backend/internal/contracts"
@@ -112,10 +111,9 @@ var DefaultDiagnosticThresholds = contracts.DiagnosticThresholds{
 	CapabilityDenyCount: 1,
 }
 
-// DiagnoseOptions configures thresholds and permission grants for AnalyzeAuditEvents.
+// DiagnoseOptions configures thresholds for AnalyzeAuditEvents.
 type DiagnoseOptions struct {
-	Thresholds  *contracts.DiagnosticThresholdsPatch
-	Permissions *contracts.PermissionStoreData
+	Thresholds *contracts.DiagnosticThresholdsPatch
 }
 
 func resolveThresholds(patch *contracts.DiagnosticThresholdsPatch) contracts.DiagnosticThresholds {
@@ -265,7 +263,6 @@ func AnalyzeAuditEvents(events []contracts.AuditEvent, opts DiagnoseOptions) con
 	stormBySkill := make(map[string]*handleCountEntry)
 	stormOrder := make([]string, 0)
 
-	usedCaps := make(map[string]struct{})
 	observedSkills := make(map[string]struct{})
 
 	for _, event := range events {
@@ -565,9 +562,7 @@ func AnalyzeAuditEvents(events []contracts.AuditEvent, opts DiagnoseOptions) con
 			}
 
 		case contracts.AuditKindSyscall:
-			if event.Decision == "allow" {
-				usedCaps[event.Skill+"\x00"+string(event.Capability)] = struct{}{}
-			} else {
+			if event.Code == contracts.E_CAPABILITY_DENIED {
 				key := event.Skill + "\x00" + string(event.Capability)
 				existing, ok := deniedByCap[key]
 				if !ok {
@@ -689,32 +684,6 @@ func AnalyzeAuditEvents(events []contracts.AuditEvent, opts DiagnoseOptions) con
 				Count:    intPtr(item.count),
 				Message:  fmt.Sprintf("%s denied %d time%s (%s)", item.capability, item.count, plural, item.lastReason),
 			})
-		}
-	}
-
-	if opts.Permissions != nil {
-		skills := make([]string, 0, len(opts.Permissions.Grants))
-		for skill := range opts.Permissions.Grants {
-			skills = append(skills, skill)
-		}
-		sort.Strings(skills)
-
-		for _, skill := range skills {
-			if _, seen := observedSkills[skill]; !seen {
-				continue
-			}
-			grant := opts.Permissions.Grants[skill]
-			for _, capName := range grant.Capabilities.DeclaredNames() {
-				if _, used := usedCaps[skill+"\x00"+string(capName)]; !used {
-					findings = append(findings, contracts.DiagnosticFinding{
-						Kind:     contracts.DiagnosticUnusedCapability,
-						Severity: contracts.SeverityInfo,
-						Skill:    skill,
-						Target:   string(capName),
-						Message:  fmt.Sprintf("granted capability %s was never exercised in this session", capName),
-					})
-				}
-			}
 		}
 	}
 

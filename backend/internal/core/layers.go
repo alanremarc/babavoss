@@ -1,10 +1,9 @@
-// Pure 3-layer merge engine for User -> Project (git-tracked) -> Local (override) settings, permissions, and audit config.
+// Pure 3-layer merge engine for User -> Project (git-tracked) -> Local (override) settings and audit config.
 package core
 
 import (
 	"encoding/json"
 	"math"
-	"sort"
 	"strings"
 
 	"github.com/alanremarc/babavoss/backend/internal/contracts"
@@ -91,13 +90,7 @@ func SanitizeSettingsPatch(raw *contracts.StudioSettingsPatch) contracts.StudioS
 		out.Scale = &v
 	}
 
-	if raw.Guardrails != nil {
-		switch *raw.Guardrails {
-		case contracts.GuardrailsAudit, contracts.GuardrailsExecNet, contracts.GuardrailsStrict:
-			v := *raw.Guardrails
-			out.Guardrails = &v
-		}
-	}
+	out.Calls = SanitizeCallControls(raw.Calls)
 
 	if raw.WorkspaceIcon != nil {
 		v := strings.TrimSpace(*raw.WorkspaceIcon)
@@ -146,15 +139,15 @@ func MergeSettingsLayers(layers SettingsLayerInputs, files contracts.LayerFiles)
 
 	effective := contracts.DefaultStudioSettings
 	origins := map[contracts.StudioSettingKey]contracts.SettingsLayerOrigin{
-		contracts.SettingKeyMode:   contracts.OriginDefault,
-		contracts.SettingKeyTheme:  contracts.OriginDefault,
-		contracts.SettingKeyHue:    contracts.OriginDefault,
-		contracts.SettingKeyTint:   contracts.OriginDefault,
-		contracts.SettingKeyVivid:  contracts.OriginDefault,
-		contracts.SettingKeySide:   contracts.OriginDefault,
-		contracts.SettingKeyMotion:     contracts.OriginDefault,
-		contracts.SettingKeyScale:          contracts.OriginDefault,
-		contracts.SettingKeyGuardrails:     contracts.OriginDefault,
+		contracts.SettingKeyMode:               contracts.OriginDefault,
+		contracts.SettingKeyTheme:              contracts.OriginDefault,
+		contracts.SettingKeyHue:                contracts.OriginDefault,
+		contracts.SettingKeyTint:               contracts.OriginDefault,
+		contracts.SettingKeyVivid:              contracts.OriginDefault,
+		contracts.SettingKeySide:               contracts.OriginDefault,
+		contracts.SettingKeyMotion:             contracts.OriginDefault,
+		contracts.SettingKeyScale:              contracts.OriginDefault,
+		contracts.SettingKeyCalls:              contracts.OriginDefault,
 		contracts.SettingKeyWorkspaceIcon:      contracts.OriginDefault,
 		contracts.SettingKeyWorkspaceColor:     contracts.OriginDefault,
 		contracts.SettingKeyWorkspaceIconColor: contracts.OriginDefault,
@@ -196,9 +189,9 @@ func MergeSettingsLayers(layers SettingsLayerInputs, files contracts.LayerFiles)
 			effective.Scale = *patch.Scale
 			origins[contracts.SettingKeyScale] = origin
 		}
-		if patch.Guardrails != nil {
-			effective.Guardrails = *patch.Guardrails
-			origins[contracts.SettingKeyGuardrails] = origin
+		if patch.Calls != nil {
+			effective.Calls = OverlayCallControls(effective.Calls, patch.Calls)
+			origins[contracts.SettingKeyCalls] = origin
 		}
 		if patch.WorkspaceIcon != nil {
 			effective.WorkspaceIcon = *patch.WorkspaceIcon
@@ -362,137 +355,6 @@ func MergeAuditSettingsLayers(layers AuditSettingsLayerInputs, files contracts.L
 			Enabled:    enabledOrigin,
 			Thresholds: thresholdOrigins,
 		},
-	}
-}
-
-// PermissionLayerInputs holds optional permission store snapshots for user, project, and local layers.
-type PermissionLayerInputs struct {
-	User    *contracts.PermissionStoreData
-	Project *contracts.PermissionStoreData
-	Local   *contracts.PermissionStoreData
-}
-
-// ResolveSkillPermission resolves the effective grant for a single skill across layers.
-func ResolveSkillPermission(skillName string, source contracts.SkillSourceKind, layers PermissionLayerInputs) contracts.EffectiveSkillPermission {
-	if source == contracts.SkillSourceGlobal {
-		byLayer := make(map[contracts.ConfigLayer]contracts.PermissionGrant)
-		if layers.User != nil {
-			if userGrant, ok := layers.User.Grants[skillName]; ok {
-				byLayer[contracts.LayerUser] = userGrant
-				if !userGrant.Revoked {
-					grantCopy := userGrant
-					return contracts.EffectiveSkillPermission{
-						Grant:          &grantCopy,
-						EffectiveLayer: contracts.LayerUser,
-						ByLayer:        byLayer,
-					}
-				}
-			}
-		}
-		return contracts.EffectiveSkillPermission{
-			Grant:   nil,
-			ByLayer: byLayer,
-		}
-	}
-
-	var tracked *contracts.PermissionGrant
-	if layers.Project != nil {
-		if trackedRaw, ok := layers.Project.Grants[skillName]; ok {
-			// Security invariant: unpinned dev-mode grants are never honored from the git-tracked project layer.
-			if trackedRaw.Mode != contracts.SkillBundleDev {
-				cp := trackedRaw
-				tracked = &cp
-			}
-		}
-	}
-
-	var local *contracts.PermissionGrant
-	if layers.Local != nil {
-		if localRaw, ok := layers.Local.Grants[skillName]; ok {
-			cp := localRaw
-			local = &cp
-		}
-	}
-
-	byLayer := make(map[contracts.ConfigLayer]contracts.PermissionGrant)
-	if tracked != nil {
-		byLayer[contracts.LayerProject] = *tracked
-	}
-	if local != nil {
-		byLayer[contracts.LayerLocal] = *local
-	}
-
-	if local != nil {
-		if local.Revoked {
-			return contracts.EffectiveSkillPermission{
-				Grant:          nil,
-				EffectiveLayer: contracts.LayerLocal,
-				RevokedLocally: true,
-				ByLayer:        byLayer,
-			}
-		}
-		grantCopy := *local
-		return contracts.EffectiveSkillPermission{
-			Grant:          &grantCopy,
-			EffectiveLayer: contracts.LayerLocal,
-			ByLayer:        byLayer,
-		}
-	}
-
-	if tracked != nil && !tracked.Revoked {
-		grantCopy := *tracked
-		return contracts.EffectiveSkillPermission{
-			Grant:          &grantCopy,
-			EffectiveLayer: contracts.LayerProject,
-			ByLayer:        byLayer,
-		}
-	}
-
-	return contracts.EffectiveSkillPermission{
-		Grant:   nil,
-		ByLayer: byLayer,
-	}
-}
-
-// MergePermissionStoreData merges effective grants across layers for the given skill source kind.
-func MergePermissionStoreData(source contracts.SkillSourceKind, layers PermissionLayerInputs) contracts.PermissionStoreData {
-	nameSet := make(map[string]struct{})
-	if source == contracts.SkillSourceGlobal {
-		if layers.User != nil {
-			for k := range layers.User.Grants {
-				nameSet[k] = struct{}{}
-			}
-		}
-	} else {
-		if layers.Project != nil {
-			for k := range layers.Project.Grants {
-				nameSet[k] = struct{}{}
-			}
-		}
-		if layers.Local != nil {
-			for k := range layers.Local.Grants {
-				nameSet[k] = struct{}{}
-			}
-		}
-	}
-
-	names := make([]string, 0, len(nameSet))
-	for name := range nameSet {
-		names = append(names, name)
-	}
-	sort.Strings(names)
-
-	grants := make(map[string]contracts.PermissionGrant)
-	for _, name := range names {
-		resolved := ResolveSkillPermission(name, source, layers)
-		if resolved.Grant != nil {
-			grants[name] = *resolved.Grant
-		}
-	}
-
-	return contracts.PermissionStoreData{
-		SchemaVersion: 1,
-		Grants:        grants,
 	}
 }
 

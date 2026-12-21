@@ -72,7 +72,6 @@ func TestResolveSurfaceHomeOverrideAndEnv(t *testing.T) {
 	}
 	if fromExplicit.DaemonFile != filepath.Join(explicitRoot, "runtime", "daemon.json") ||
 		fromExplicit.DaemonLogFile != filepath.Join(explicitRoot, "runtime", "logs", "daemon.log") ||
-		fromExplicit.PermissionsFile != filepath.Join(explicitRoot, "config", "permissions.json") ||
 		fromExplicit.SettingsFile != filepath.Join(explicitRoot, "config", "settings.json") ||
 		fromExplicit.ProjectsFile != filepath.Join(explicitRoot, "config", "projects.json") ||
 		fromExplicit.AuditSettingsFile != filepath.Join(explicitRoot, "config", "audit.json") ||

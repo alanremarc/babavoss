@@ -36,28 +36,19 @@ const (
 	MotionReduced MotionPref = "reduced"
 )
 
-// GuardrailsMode controls whether declared capabilities run audit-first or require explicit human grants.
-type GuardrailsMode string
-
-const (
-	GuardrailsAudit   GuardrailsMode = "audit"
-	GuardrailsExecNet GuardrailsMode = "exec_net"
-	GuardrailsStrict  GuardrailsMode = "strict"
-)
-
 // StudioSettingKey names one overridable key in StudioSettings.
 type StudioSettingKey string
 
 const (
-	SettingKeyMode       StudioSettingKey = "mode"
-	SettingKeyTheme      StudioSettingKey = "theme"
-	SettingKeyHue        StudioSettingKey = "hue"
-	SettingKeyTint       StudioSettingKey = "tint"
-	SettingKeyVivid      StudioSettingKey = "vivid"
-	SettingKeySide       StudioSettingKey = "side"
-	SettingKeyMotion     StudioSettingKey = "motion"
-	SettingKeyScale          StudioSettingKey = "scale"
-	SettingKeyGuardrails     StudioSettingKey = "guardrails"
+	SettingKeyMode               StudioSettingKey = "mode"
+	SettingKeyTheme              StudioSettingKey = "theme"
+	SettingKeyHue                StudioSettingKey = "hue"
+	SettingKeyTint               StudioSettingKey = "tint"
+	SettingKeyVivid              StudioSettingKey = "vivid"
+	SettingKeySide               StudioSettingKey = "side"
+	SettingKeyMotion             StudioSettingKey = "motion"
+	SettingKeyScale              StudioSettingKey = "scale"
+	SettingKeyCalls              StudioSettingKey = "calls"
 	SettingKeyWorkspaceIcon      StudioSettingKey = "workspaceIcon"
 	SettingKeyWorkspaceColor     StudioSettingKey = "workspaceColor"
 	SettingKeyWorkspaceIconColor StudioSettingKey = "workspaceIconColor"
@@ -73,18 +64,18 @@ const (
 	OriginLocal   SettingsLayerOrigin = "local"
 )
 
-// StudioSettings is the resolved Studio appearance, layout, and guardrails configuration.
+// StudioSettings is the resolved Studio appearance, layout, and host call control configuration.
 type StudioSettings struct {
-	SchemaVersion int            `json:"schemaVersion"`
-	Mode          AppearanceMode `json:"mode"`
-	Theme         ThemePresetId  `json:"theme"`
-	Hue           float64        `json:"hue"`
-	Tint          float64        `json:"tint"`
-	Vivid         float64        `json:"vivid"`
-	Side          RailSide       `json:"side"`
-	Motion        MotionPref     `json:"motion"`
-	Scale          float64        `json:"scale"`
-	Guardrails     GuardrailsMode `json:"guardrails"`
+	SchemaVersion      int            `json:"schemaVersion"`
+	Mode               AppearanceMode `json:"mode"`
+	Theme              ThemePresetId  `json:"theme"`
+	Hue                float64        `json:"hue"`
+	Tint               float64        `json:"tint"`
+	Vivid              float64        `json:"vivid"`
+	Side               RailSide       `json:"side"`
+	Motion             MotionPref     `json:"motion"`
+	Scale              float64        `json:"scale"`
+	Calls              CallControls   `json:"calls"`
 	WorkspaceIcon      string         `json:"workspaceIcon,omitempty"`
 	WorkspaceColor     string         `json:"workspaceColor,omitempty"`
 	WorkspaceIconColor string         `json:"workspaceIconColor,omitempty"`
@@ -100,7 +91,7 @@ type StudioSettingsPatch struct {
 	Side               *RailSide       `json:"side,omitempty"`
 	Motion             *MotionPref     `json:"motion,omitempty"`
 	Scale              *float64        `json:"scale,omitempty"`
-	Guardrails         *GuardrailsMode `json:"guardrails,omitempty"`
+	Calls              *CallControls   `json:"calls,omitempty"`
 	WorkspaceIcon      *string         `json:"workspaceIcon,omitempty"`
 	WorkspaceColor     *string         `json:"workspaceColor,omitempty"`
 	WorkspaceIconColor *string         `json:"workspaceIconColor,omitempty"`
@@ -165,5 +156,4 @@ var DefaultStudioSettings = StudioSettings{
 	Side:          RailLeft,
 	Motion:        MotionFull,
 	Scale:         1,
-	Guardrails:    GuardrailsAudit,
 }

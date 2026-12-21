@@ -1,4 +1,4 @@
-// Reads records stored before pages were renamed to tasks: the id under "pageId" and the audit kind "page".
+// Reads records stored in older shapes: ids under "pageId", the audit kind "page", and host calls logged as allow/deny.
 package contracts
 
 import "encoding/json"
@@ -54,7 +54,7 @@ func (e *JournalEntry) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-// UnmarshalJSON accepts an audit event written under either id name and either lifecycle kind.
+// UnmarshalJSON accepts an audit event written under either id name, either lifecycle kind, and either host call shape.
 func (e *AuditEvent) UnmarshalJSON(data []byte) error {
 	type plain AuditEvent
 	if err := json.Unmarshal(data, (*plain)(e)); err != nil {
@@ -65,6 +65,17 @@ func (e *AuditEvent) UnmarshalJSON(data []byte) error {
 	}
 	if e.Kind == legacyAuditKindPage {
 		e.Kind = AuditKindTask
+	}
+	if e.Kind == AuditKindSyscall && e.Outcome == "" {
+		var old struct {
+			Decision string `json:"decision"`
+		}
+		_ = json.Unmarshal(data, &old)
+		e.Outcome = CallOK
+		if old.Decision == "deny" {
+			e.Outcome = CallFailed
+			e.Code = E_CAPABILITY_DENIED
+		}
 	}
 
 	return nil

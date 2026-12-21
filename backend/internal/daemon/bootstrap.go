@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/alanremarc/babavoss/backend/internal/contracts"
+	"github.com/alanremarc/babavoss/backend/internal/core"
 )
 
 // BootstrapConfig configures the injected window.__SURFACE_* and WebSocket RPC bootstrap script.
@@ -141,12 +142,14 @@ func RenderBootstrapScript(config BootstrapConfig) string {
     return err;
   }
 
+` + core.CallCauseJS + `
   async function syscall(method, params) {
+    const cause = callCause || undefined;
     await openPromise;
     return new Promise((resolve, reject) => {
       const id = nextId("sys");
-      pendingSyscalls.set(id, { resolve, reject });
-      send({ type: "syscall", id, method, params });
+      pendingSyscalls.set(id, { resolve, reject, cause });
+      send({ type: "syscall", id, method, params, cause });
     });
   }
 
@@ -341,8 +344,10 @@ func RenderBootstrapScript(config BootstrapConfig) string {
       const pending = pendingSyscalls.get(msg.id);
       if (!pending) return;
       pendingSyscalls.delete(msg.id);
-      if (msg.ok) pending.resolve(msg.result);
-      else pending.reject(makeHostError(msg.error));
+      descend(pending.cause, () => {
+        if (msg.ok) pending.resolve(msg.result);
+        else pending.reject(makeHostError(msg.error));
+      });
       return;
     }
 
@@ -382,9 +387,9 @@ func RenderBootstrapScript(config BootstrapConfig) string {
         const surface = await waitForSurface();
         let result;
         if (msg.type === "vm_view") {
-          result = await surface.view(msg.route);
+          result = await descend(msg.cause, () => surface.view(msg.route));
         } else if (msg.type === "vm_act") {
-          result = await surface.act(msg.handle, msg.payload, msg.route ? { route: msg.route } : undefined);
+          result = await descend(msg.cause, () => surface.act(msg.handle, msg.payload, msg.route ? { route: msg.route } : undefined));
         } else if (msg.type === "vm_dump") {
           result = await surface.dump();
         } else if (msg.type === "vm_load") {

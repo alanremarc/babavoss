@@ -110,26 +110,14 @@ func TestAnalyzeAuditEventsAndFormat(t *testing.T) {
 			Kind:       contracts.AuditKindSyscall,
 			Capability: contracts.CapFsWrite,
 			Target:     "/work/out.json",
-			Decision:   "deny",
-			Reason:     "not granted",
+			Outcome:    contracts.CallFailed,
+			Code:       contracts.E_CAPABILITY_DENIED,
+			Reason:     "not declared",
 			LatencyMs:  2,
 		},
 	}
 
-	permissions := &contracts.PermissionStoreData{
-		SchemaVersion: 1,
-		Grants: map[string]contracts.PermissionGrant{
-			"board": {
-				BundleSha256: "abc",
-				GrantedAt:    "2026-12-17T19:00:00Z",
-				Capabilities: contracts.CapabilityDeclarations{
-					FsRead: &contracts.FsCapabilityScope{Paths: []string{"$WORKSPACE/**"}},
-				},
-			},
-		},
-	}
-
-	report := AnalyzeAuditEvents(events, DiagnoseOptions{Permissions: permissions})
+	report := AnalyzeAuditEvents(events, DiagnoseOptions{})
 	if report.TotalEvents != 8 {
 		t.Fatalf("TotalEvents = %d, want 8", report.TotalEvents)
 	}
@@ -145,7 +133,6 @@ func TestAnalyzeAuditEventsAndFormat(t *testing.T) {
 		contracts.DiagnosticConflictChurn,
 		contracts.DiagnosticSlowPath,
 		contracts.DiagnosticCapabilityDenied,
-		contracts.DiagnosticUnusedCapability,
 	} {
 		if !kinds[want] {
 			t.Fatalf("expected diagnostic finding kind %q in %+v", want, report.Findings)

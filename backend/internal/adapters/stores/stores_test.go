@@ -1,9 +1,8 @@
-// Unit tests for FileSaveStore, FilePermissionStore, FileSettingsStore, FileAuditSettingsStore, FileProjectStore, FileAuditLog, and DaemonInfo.
+// Unit tests for FileSaveStore, FileSettingsStore, FileAuditSettingsStore, FileProjectStore, FileAuditLog, and DaemonInfo.
 package stores
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -18,11 +17,10 @@ import (
 func f64Ptr(v float64) *float64 { return &v }
 func boolPtr(v bool) *bool      { return &v }
 
-func TestSavePermissionAndAuditStores(t *testing.T) {
+func TestSaveAndAuditStores(t *testing.T) {
 	ctx := context.Background()
 	paths := ResolveSurfaceHome(t.TempDir())
 	saves := NewFileSaveStore(paths)
-	perms := NewFilePermissionStore(paths)
 	audit := NewFileAuditLog(paths)
 
 	// Missing save returns nil without error
@@ -94,22 +92,6 @@ func TestSavePermissionAndAuditStores(t *testing.T) {
 	listedAfter, err := saves.List(ctx)
 	if err != nil || len(listedAfter) != 1 || listedAfter[0].TaskID != "p-alpha" {
 		t.Fatalf("unexpected saves.List after remove: (%+v, %v)", listedAfter, err)
-	}
-
-	// User-layer permissions
-	if err := perms.SetGrant(ctx, "notes", contracts.PermissionGrant{
-		BundleSha256: "deadbeef",
-		GrantedAt:    "2026-12-17T20:00:00Z",
-		Mode:         contracts.SkillBundlePacked,
-		Capabilities: contracts.CapabilityDeclarations{
-			FsRead: &contracts.FsCapabilityScope{Paths: []string{"$WORKSPACE/**"}},
-		},
-	}); err != nil {
-		t.Fatalf("perms.SetGrant failed: %v", err)
-	}
-	grant, err := perms.GetGrant(ctx, "notes")
-	if err != nil || grant == nil || grant.BundleSha256 != "deadbeef" {
-		t.Fatalf("perms.GetGrant = (%+v, %v), want deadbeef", grant, err)
 	}
 
 	// AuditLog append & read (single task + all tasks + crash-tolerant partial line)
@@ -206,105 +188,21 @@ func TestSettingsStoreClampingAndPersistence(t *testing.T) {
 	if err != nil {
 		t.Fatalf("settings.Load reload failed: %v", err)
 	}
-	if reloaded != updated {
+	if !reflect.DeepEqual(reloaded, updated) {
 		t.Fatalf("reloaded = %+v, want %+v", reloaded, updated)
 	}
 }
 
-func TestLayeredPermissionsSettingsAndAuditConfig(t *testing.T) {
+func TestLayeredSettingsAndAuditConfig(t *testing.T) {
 	ctx := context.Background()
 	home := t.TempDir()
 	project := t.TempDir()
 	paths := ResolveSurfaceHome(home)
 
-	perms := NewFilePermissionStore(paths)
 	settings := NewFileSettingsStore(paths)
 	auditSettings := NewFileAuditSettingsStore(paths)
 
-	// 1. Layered permissions: user -> project (.baba/permissions.json) -> local (.baba/permissions.local.json)
-	userGrant := contracts.PermissionGrant{
-		BundleSha256: "sha-review",
-		GrantedAt:    "2026-12-17T20:00:00Z",
-		Mode:         contracts.SkillBundlePacked,
-		Capabilities: contracts.CapabilityDeclarations{},
-	}
-	if err := perms.SetLayerGrant(ctx, contracts.LayerUser, "review", userGrant, ""); err != nil {
-		t.Fatalf("SetLayerGrant user failed: %v", err)
-	}
-
-	projGrant := contracts.PermissionGrant{
-		BundleSha256: "sha-imagine",
-		GrantedAt:    "2026-12-17T20:00:00Z",
-		Mode:         contracts.SkillBundlePacked,
-		Capabilities: contracts.CapabilityDeclarations{
-			FsRead: &contracts.FsCapabilityScope{Paths: []string{"$WORKSPACE/**"}},
-		},
-	}
-	if err := perms.SetLayerGrant(ctx, contracts.LayerProject, "imagine", projGrant, project); err != nil {
-		t.Fatalf("SetLayerGrant project failed: %v", err)
-	}
-
-	// Verify git-tracked .baba/permissions.json exists and holds imagine
-	trackedBytes, err := os.ReadFile(filepath.Join(project, ".baba", "permissions.json"))
-	if err != nil {
-		t.Fatalf("read .baba/permissions.json failed: %v", err)
-	}
-	var trackedFile contracts.PermissionStoreData
-	if err := json.Unmarshal(trackedBytes, &trackedFile); err != nil {
-		t.Fatalf("unmarshal tracked permissions failed: %v", err)
-	}
-	if _, ok := trackedFile.Grants["imagine"]; !ok {
-		t.Fatalf("expected imagine grant in .baba/permissions.json")
-	}
-
-	// Local revocation tombstone in .baba/permissions.local.json blocks project grant without deleting tracked grant
-	if err := perms.SetLayerGrant(ctx, contracts.LayerLocal, "imagine", contracts.PermissionGrant{
-		BundleSha256: "sha-imagine",
-		GrantedAt:    "2026-12-17T20:01:00Z",
-		Capabilities: contracts.CapabilityDeclarations{},
-		Revoked:      true,
-	}, project); err != nil {
-		t.Fatalf("SetLayerGrant local tombstone failed: %v", err)
-	}
-
-	projData, err := perms.LoadLayer(ctx, contracts.LayerProject, project)
-	if err != nil {
-		t.Fatalf("LoadLayer project failed: %v", err)
-	}
-	localData, err := perms.LoadLayer(ctx, contracts.LayerLocal, project)
-	if err != nil {
-		t.Fatalf("LoadLayer local failed: %v", err)
-	}
-	blocked := core.ResolveSkillPermission("imagine", contracts.SkillSourceProject, core.PermissionLayerInputs{
-		Project: &projData,
-		Local:   &localData,
-	})
-	if blocked.Grant != nil || !blocked.RevokedLocally {
-		t.Fatalf("expected locally revoked skill, got %+v", blocked)
-	}
-
-	// Deleting local override restores inheritance from project layer
-	if err := perms.DeleteLayerGrant(ctx, contracts.LayerLocal, "imagine", project); err != nil {
-		t.Fatalf("DeleteLayerGrant local failed: %v", err)
-	}
-	localAfterReset, err := perms.LoadLayer(ctx, contracts.LayerLocal, project)
-	if err != nil {
-		t.Fatalf("LoadLayer local after reset failed: %v", err)
-	}
-	restored := core.ResolveSkillPermission("imagine", contracts.SkillSourceProject, core.PermissionLayerInputs{
-		Project: &projData,
-		Local:   &localAfterReset,
-	})
-	if restored.Grant == nil || restored.EffectiveLayer != contracts.LayerProject {
-		t.Fatalf("expected restored project grant, got %+v", restored)
-	}
-
-	// Error when projectDir omitted for project/local write
-	if err := perms.SetLayerGrant(ctx, contracts.LayerProject, "x", projGrant, ""); err == nil {
-		t.Fatalf("expected error for project layer without projectDir")
-	}
-
-	// 2. Layered settings: user -> .baba/settings.json -> .baba/settings.local.json
+	// 1. Layered settings: user -> .baba/settings.json -> .baba/settings.local.json
 	dark := contracts.AppearanceDark
 	ocean := contracts.ThemeOcean
 	absolutely := contracts.ThemeAbsolutely
@@ -392,7 +290,7 @@ func TestLayeredPermissionsSettingsAndAuditConfig(t *testing.T) {
 		t.Fatalf("expected user settings.json to be removed after full reset")
 	}
 	userAfterFull, _ := settings.Load(ctx)
-	if userAfterFull != contracts.DefaultStudioSettings {
+	if !reflect.DeepEqual(userAfterFull, contracts.DefaultStudioSettings) {
 		t.Fatalf("expected DefaultStudioSettings after full user reset, got %+v", userAfterFull)
 	}
 
@@ -448,7 +346,7 @@ func TestLayeredPermissionsSettingsAndAuditConfig(t *testing.T) {
 		t.Fatalf("expected empty user settings.json to be removed")
 	}
 
-	// 3. Layered audit settings: user (config/audit.json), project (.baba/audit.json), local (.baba/audit.local.json)
+	// 2. Layered audit settings: user (config/audit.json), project (.baba/audit.json), local (.baba/audit.local.json)
 	auditFiles := auditSettings.LayerFiles(project)
 	if auditFiles.User != filepath.Join(home, "config", "audit.json") ||
 		auditFiles.Project != filepath.Join(project, ".baba", "audit.json") ||
@@ -601,7 +499,6 @@ func TestConcurrentStoreAccess(t *testing.T) {
 	ctx := context.Background()
 	paths := ResolveSurfaceHome(t.TempDir())
 	saves := NewFileSaveStore(paths)
-	perms := NewFilePermissionStore(paths)
 	audit := NewFileAuditLog(paths)
 	projects := NewFileProjectStore(paths)
 
@@ -621,13 +518,6 @@ func TestConcurrentStoreAccess(t *testing.T) {
 				State:         map[string]any{"n": n},
 			}); err != nil {
 				t.Errorf("concurrent save %d failed: %v", n, err)
-			}
-			if err := perms.SetGrant(ctx, fmt.Sprintf("skill-%d", n), contracts.PermissionGrant{
-				BundleSha256: fmt.Sprintf("sha-%d", n),
-				GrantedAt:    "2026-12-17T20:00:00Z",
-				Capabilities: contracts.CapabilityDeclarations{},
-			}); err != nil {
-				t.Errorf("concurrent permit %d failed: %v", n, err)
 			}
 			if err := audit.Append(ctx, contracts.AuditEvent{
 				TS:     "2026-12-17T20:00:00Z",
@@ -650,10 +540,6 @@ func TestConcurrentStoreAccess(t *testing.T) {
 	savedList, err := saves.List(ctx)
 	if err != nil || len(savedList) != 10 {
 		t.Fatalf("expected 10 saves, got (%d, %v)", len(savedList), err)
-	}
-	permData, err := perms.Load(ctx)
-	if err != nil || len(permData.Grants) != 10 {
-		t.Fatalf("expected 10 grants, got (%d, %v)", len(permData.Grants), err)
 	}
 	events, err := audit.Read(ctx, "p-shared")
 	if err != nil || len(events) != 10 {
@@ -803,5 +689,42 @@ func TestFileSaveStoreReadsCheckpointWrittenAsPage(t *testing.T) {
 	listed, err := store.List(context.Background())
 	if err != nil || len(listed) != 1 || listed[0].TaskID != "review-1" {
 		t.Fatalf("legacy checkpoint not listed: %+v %v", listed, err)
+	}
+}
+
+func TestCallControlsPersistAndOldGuardrailsAreIgnored(t *testing.T) {
+	ctx := context.Background()
+	project := t.TempDir()
+	settings := NewFileSettingsStore(ResolveSurfaceHome(t.TempDir()))
+	file := filepath.Join(project, ".baba", "settings.json")
+	if err := os.MkdirAll(filepath.Dir(file), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(file, []byte(`{"schemaVersion":1,"guardrails":"strict","mode":"dark"}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	old, err := settings.LoadLayer(ctx, contracts.LayerProject, project)
+	if err != nil || old.Mode == nil || *old.Mode != contracts.AppearanceDark {
+		t.Fatalf("settings with guardrails must still load: %+v, %v", old, err)
+	}
+
+	rule := func(label string, control contracts.CallControl) contracts.StudioSettingsPatch {
+		return contracts.StudioSettingsPatch{Calls: &contracts.CallControls{Labels: map[string]contracts.CallRule{label: {Agent: control}}}}
+	}
+	for label, control := range map[string]contracts.CallControl{"Post": contracts.CallControlOff, "Build": contracts.CallAsk} {
+		if _, err := settings.PatchLayer(ctx, contracts.LayerLocal, rule(label, control), project); err != nil {
+			t.Fatal(err)
+		}
+	}
+	local, _ := settings.LoadLayer(ctx, contracts.LayerLocal, project)
+	if local.Calls == nil || local.Calls.Labels["Post"].Agent != contracts.CallControlOff || local.Calls.Labels["Build"].Agent != contracts.CallAsk {
+		t.Fatalf("one rule must not replace another: %+v", local.Calls)
+	}
+	if _, err := settings.ResetLayer(ctx, contracts.LayerLocal, []contracts.StudioSettingKey{contracts.SettingKeyCalls}, project); err != nil {
+		t.Fatal(err)
+	}
+	if local, _ = settings.LoadLayer(ctx, contracts.LayerLocal, project); local.Calls != nil {
+		t.Fatalf("reset left %+v", local.Calls)
 	}
 }

@@ -1,4 +1,4 @@
-// Thin Baba Studio CLI (`baba`): daemon lifecycle, taskId sessions, view/act/--gen/-e batch, reload, permit, and diagnose.
+// Thin Baba Studio CLI (`baba`): daemon lifecycle, taskId sessions, view/act/--gen/-e batch, reload, and diagnose.
 package cli
 
 import (
@@ -309,7 +309,6 @@ Usage:
   baba <taskId> [route] <handle> [k=v] --gen N       Execute a mutating action with CAS
   baba <taskId> act <handle> [k=v] --gen N           Explicit action form
   baba -e "<expr>" -e "<expr>" [--gen N]             Atomic multi-step batch
-  baba permit <skill> | revoke <skill>               Approve or revoke hash-pinned capabilities
   baba diagnose [taskId]                             Run audit self-diagnostics
   baba <taskId|skill> journal "<what went wrong>"    Tell the skill's author why you struggled
   baba [taskId|skill] journal                        Read the workspace journal
@@ -343,6 +342,7 @@ type rawApiActResponse struct {
 	Diff        *contracts.ViewDiff    `json:"diff,omitempty"`
 	ViewRaw     json.RawMessage        `json:"view,omitempty"`
 	Notices     []contracts.TaskNotice `json:"notices"`
+	Waiting     *contracts.HeldCall    `json:"waiting,omitempty"`
 	Invite      bool                   `json:"journalInvite,omitempty"`
 }
 
@@ -361,6 +361,7 @@ func (r rawApiActResponse) toContract() (contracts.ApiActResponse, error) {
 		CurrentGen:  r.CurrentGen,
 		Diff:        r.Diff,
 		Notices:     r.Notices,
+		Waiting:     r.Waiting,
 
 		JournalInvite: r.Invite,
 	}
@@ -442,6 +443,9 @@ func decodeBatchResponse(raw []byte) (contracts.ApiBatchResponse, error) {
 	return out, nil
 }
 
+// exitWaiting means the operation has not finished: a host call waits for the person's answer.
+const exitWaiting = 4
+
 func formatActOutcome(res contracts.ApiActResponse) (int, string) {
 	noticeLine := core.FormatNotices(res.Notices)
 	prefix := ""
@@ -467,6 +471,13 @@ func formatActOutcome(res contracts.ApiActResponse) (int, string) {
 		return 0, prefix + header + viewText
 	}
 
+	if res.Status == http.StatusAccepted && res.Waiting != nil {
+		return exitWaiting, fmt.Sprintf(
+			"%s202 Waiting %s (gen %d): %s\n  do not repeat the act: it continues once they answer, and your next baba command reports how it ended",
+			prefix, label, res.Gen, core.FormatHeldCall(*res.Waiting),
+		)
+	}
+
 	if res.Status == 422 {
 		return 2, fmt.Sprintf("%s422 Refused %s (gen %d): %s", prefix, label, res.Gen, res.Reason) + journalInviteLine(res)
 	}
@@ -490,6 +501,9 @@ func batchExitCode(data contracts.ApiBatchResponse) int {
 	for _, r := range data.Results {
 		if r.Status == 409 || (r.Act != nil && !r.Act.OK && r.Act.Status == 409) {
 			return 3
+		}
+		if r.Status == http.StatusAccepted {
+			return exitWaiting
 		}
 	}
 	return 2
@@ -590,10 +604,6 @@ func run(ctx context.Context, argv []string, deps Deps) (int, error) {
 		return runRestoreCommand(ctx, cmd, info, projectDir, client, deps)
 	case CommandReset:
 		return runResetCommand(ctx, cmd, info, projectDir, client, deps)
-	case CommandPermit:
-		return runPermitCommand(ctx, cmd, info, projectDir, client, deps)
-	case CommandRevoke:
-		return runRevokeCommand(ctx, cmd, info, client, deps)
 	case CommandDiagnose:
 		return runDiagnoseCommand(ctx, cmd, info, client, deps)
 	case CommandJournal:
@@ -922,11 +932,10 @@ func runSkillsCommand(
 		caps := capabilityNamesToStrings(s.Capabilities.DeclaredNames())
 		fmt.Fprintf(
 			deps.Stdout,
-			"  %s  %s  %s  grant=%s  caps=[%s]\n",
+			"  %s  %s  %s  caps=[%s]\n",
 			s.Name,
 			kind,
 			s.Mode,
-			s.GrantStatus,
 			strings.Join(caps, ","),
 		)
 	}
@@ -1378,85 +1387,6 @@ func runResetCommand(
 	return 0, nil
 }
 
-func runPermitCommand(
-	ctx context.Context,
-	cmd ParsedCliCommand,
-	info *contracts.DaemonInfo,
-	projectDir string,
-	client *http.Client,
-	deps Deps,
-) (int, error) {
-	status, raw, err := apiRequest(
-		ctx,
-		client,
-		info,
-		http.MethodPost,
-		"/__api/permit",
-		contracts.ApiPermitRequest{Skill: cmd.Skill, ProjectDir: projectDir},
-	)
-	if err != nil {
-		return 1, err
-	}
-	if status != http.StatusOK {
-		fmt.Fprintln(deps.Stderr, extractAPIError(raw, fmt.Sprintf("Failed to permit %s", cmd.Skill)))
-		return 1, nil
-	}
-
-	var data contracts.ApiPermitResponse
-	if err := json.Unmarshal(raw, &data); err != nil {
-		return 1, err
-	}
-
-	if cmd.Flags.JSON {
-		return 0, writeIndentedRawJSON(deps.Stdout, raw)
-	}
-
-	caps := capabilityNamesToStrings(data.Capabilities.DeclaredNames())
-	fmt.Fprintf(deps.Stdout, "permitted %s (%s, bundleSha256=%s)\n", data.Skill, data.Mode, data.BundleSha256)
-	if len(caps) > 0 {
-		fmt.Fprintf(deps.Stdout, "capabilities: %s\n", strings.Join(caps, ", "))
-	} else {
-		fmt.Fprintln(deps.Stdout, "capabilities: (none)")
-	}
-	return 0, nil
-}
-
-func runRevokeCommand(
-	ctx context.Context,
-	cmd ParsedCliCommand,
-	info *contracts.DaemonInfo,
-	client *http.Client,
-	deps Deps,
-) (int, error) {
-	status, raw, err := apiRequest(
-		ctx,
-		client,
-		info,
-		http.MethodPost,
-		"/__api/revoke",
-		contracts.ApiRevokeRequest{Skill: cmd.Skill},
-	)
-	if err != nil {
-		return 1, err
-	}
-	if status != http.StatusOK {
-		fmt.Fprintln(deps.Stderr, extractAPIError(raw, fmt.Sprintf("Failed to revoke %s", cmd.Skill)))
-		return 1, nil
-	}
-
-	var data contracts.ApiRevokeResponse
-	if err := json.Unmarshal(raw, &data); err != nil {
-		return 1, err
-	}
-
-	if cmd.Flags.JSON {
-		return 0, writeIndentedRawJSON(deps.Stdout, raw)
-	}
-
-	fmt.Fprintf(deps.Stdout, "revoked %s\n", data.Skill)
-	return 0, nil
-}
-
 func runDiagnoseCommand(
 	ctx context.Context,
 	cmd ParsedCliCommand,
@@ -1596,6 +1526,9 @@ func runViewCommand(
 	}
 	if status != http.StatusOK {
 		fmt.Fprintln(deps.Stderr, extractAPIError(raw, fmt.Sprintf("Failed to read %s", cmd.TaskID)))
+		if status == http.StatusAccepted {
+			return exitWaiting, nil
+		}
 		return 1, nil
 	}
 
@@ -1610,6 +1543,9 @@ func runViewCommand(
 
 	label := fmt.Sprintf("%s (%s)", data.Skill, data.TaskID)
 	fmt.Fprintln(deps.Stdout, core.FormatViewRead(label, data.Result, data.Notices))
+	for _, call := range data.Waiting {
+		fmt.Fprintf(deps.Stdout, "waiting: %s\n", core.FormatHeldCall(call))
+	}
 	return 0, nil
 }
 
@@ -1644,7 +1580,7 @@ func runActCommand(
 	if err != nil {
 		return 1, err
 	}
-	if status != http.StatusOK && status != http.StatusConflict && status != http.StatusUnprocessableEntity && hasAPIError(raw) {
+	if status != http.StatusOK && status != http.StatusAccepted && status != http.StatusConflict && status != http.StatusUnprocessableEntity && hasAPIError(raw) {
 		fmt.Fprintln(deps.Stderr, extractAPIError(raw, fmt.Sprintf("Failed to act on %s", cmd.TaskID)))
 		return 1, nil
 	}
@@ -1663,6 +1599,9 @@ func runActCommand(
 		}
 		if data.Status == http.StatusConflict {
 			return 3, nil
+		}
+		if data.Status == http.StatusAccepted {
+			return exitWaiting, nil
 		}
 		return 2, nil
 	}
@@ -1695,7 +1634,7 @@ func runBatchCommand(
 	if err != nil {
 		return 1, err
 	}
-	if status != http.StatusOK && status != http.StatusConflict && status != http.StatusUnprocessableEntity && hasAPIError(raw) {
+	if status != http.StatusOK && status != http.StatusAccepted && status != http.StatusConflict && status != http.StatusUnprocessableEntity && hasAPIError(raw) {
 		fmt.Fprintln(deps.Stderr, extractAPIError(raw, "Failed to execute batch"))
 		return 1, nil
 	}

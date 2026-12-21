@@ -30,8 +30,6 @@ const (
 	CommandSnapshots CommandKind = "snapshots"
 	CommandRestore   CommandKind = "restore"
 	CommandReset     CommandKind = "reset"
-	CommandPermit    CommandKind = "permit"
-	CommandRevoke    CommandKind = "revoke"
 	CommandDiagnose  CommandKind = "diagnose"
 	CommandJournal   CommandKind = "journal"
 	CommandBatch     CommandKind = "batch"
@@ -527,26 +525,6 @@ func ParseCliArgs(argv []string) (ParsedCliCommand, error) {
 
 	case "pack":
 		return ParsedCliCommand{}, errors.New("`baba pack` is not built into the Go host binary; build skill dist/ bundles with your skill toolchain")
-
-	case "permit":
-		if len(positional) < 2 || positional[1] == "" {
-			return ParsedCliCommand{}, errors.New("Usage: baba permit <skill>")
-		}
-		return ParsedCliCommand{
-			Kind:  CommandPermit,
-			Skill: positional[1],
-			Flags: flags,
-		}, nil
-
-	case "revoke":
-		if len(positional) < 2 || positional[1] == "" {
-			return ParsedCliCommand{}, errors.New("Usage: baba revoke <skill>")
-		}
-		return ParsedCliCommand{
-			Kind:  CommandRevoke,
-			Skill: positional[1],
-			Flags: flags,
-		}, nil
 
 	case "diagnose":
 		taskID := ""

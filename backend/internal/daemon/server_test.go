@@ -215,7 +215,7 @@ window.__surface = {
 	}
 
 	// 1. Multi-route Baba Studio SPA served on localhost.
-	for _, route := range []string{"/", "/skills", "/permissions", "/audit", "/settings", "/tasks/p-test"} {
+	for _, route := range []string{"/", "/skills", "/audit", "/settings", "/tasks/p-test"} {
 		resp := doReq(t, http.MethodGet, fmt.Sprintf("%s%s", d.BaseURL(), route), fmt.Sprintf("localhost:%d", info.Port), nil, nil)
 		if resp.StatusCode != 200 {
 			t.Fatalf("route %s: expected 200, got %d", route, resp.StatusCode)
@@ -1180,7 +1180,7 @@ window.__surface = {
 	}
 }
 
-func TestControlPlaneHTTPBatchPermissionsAuditAndTraversal(t *testing.T) {
+func TestControlPlaneHTTPBatchAuditAndTraversal(t *testing.T) {
 	home := t.TempDir()
 	project := t.TempDir()
 
@@ -1251,35 +1251,6 @@ window.__surface = {
 		t.Fatalf("expected HTTP 409 on stale gen, got %d", conflictHTTP.StatusCode)
 	}
 	_ = conflictHTTP.Body.Close()
-
-	// Permissions: permit (project layer) -> list -> revoke (local tombstone) -> list.
-	permitResp := decodeBodyJSON[contracts.ApiPermitResponse](t, doReq(t, http.MethodPost, d.BaseURL()+"/__api/permit", "", auth, map[string]any{
-		"skill":      "vault",
-		"projectDir": project,
-		"layer":      "project",
-	}))
-	if permitResp.Layer != contracts.LayerProject || permitResp.Skill != "vault" {
-		t.Fatalf("unexpected /__api/permit: %+v", permitResp)
-	}
-
-	perms1 := decodeBodyJSON[contracts.ApiPermissionsResponse](t, doReq(t, http.MethodGet, d.BaseURL()+"/__api/permissions?scope=project&projectDir="+url.QueryEscape(project), "", auth, nil))
-	if len(perms1.Skills) != 1 || perms1.Skills[0].GrantStatus != contracts.GrantStatusGranted {
-		t.Fatalf("expected granted vault skill, got %+v", perms1.Skills)
-	}
-
-	revokeResp := decodeBodyJSON[contracts.ApiRevokeResponse](t, doReq(t, http.MethodPost, d.BaseURL()+"/__api/revoke", "", auth, map[string]any{
-		"skill":      "vault",
-		"projectDir": project,
-		"layer":      "local",
-	}))
-	if !revokeResp.OK {
-		t.Fatalf("unexpected /__api/revoke: %+v", revokeResp)
-	}
-
-	perms2 := decodeBodyJSON[contracts.ApiPermissionsResponse](t, doReq(t, http.MethodGet, d.BaseURL()+"/__api/permissions?scope=project&projectDir="+url.QueryEscape(project), "", auth, nil))
-	if len(perms2.Skills) != 1 || !perms2.Skills[0].RevokedLocally || perms2.Skills[0].GrantStatus != contracts.GrantStatusNone {
-		t.Fatalf("expected locally revoked vault skill, got %+v", perms2.Skills)
-	}
 
 	// Audit + diagnose + audit settings.
 	auditResp := decodeBodyJSON[contracts.ApiAuditResponse](t, doReq(t, http.MethodGet, d.BaseURL()+"/__api/audit?taskId="+openResp.TaskID, "", auth, nil))

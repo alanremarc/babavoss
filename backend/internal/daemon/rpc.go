@@ -5,7 +5,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"math"
 	"net/http"
 	"sync"
 	"time"
@@ -57,6 +56,7 @@ type inboundClientFrame struct {
 	Handle  string                       `json:"handle,omitempty"`
 	Payload json.RawMessage              `json:"payload,omitempty"`
 	Route   string                       `json:"route,omitempty"`
+	Cause   *contracts.CallCause         `json:"cause,omitempty"`
 	State   json.RawMessage              `json:"state,omitempty"`
 	Layer   contracts.ConfigLayer        `json:"layer,omitempty"`
 	Values  map[string]any               `json:"values,omitempty"`
@@ -149,6 +149,7 @@ func (d *Daemon) callClientRaw(
 	client *connectedClient,
 	buildFrame func(id string) contracts.RpcDaemonToClient,
 	timeout time.Duration,
+	op *taskOp,
 ) (json.RawMessage, error) {
 	if timeout <= 0 {
 		timeout = defaultRPCTimeout
@@ -164,11 +165,16 @@ func (d *Daemon) callClientRaw(
 	client.pending[id] = ch
 	client.pendingMu.Unlock()
 
+	if op != nil {
+		op.begin(id)
+		defer op.settle()
+	}
 	client.send(buildFrame(id))
 
 	timer := time.NewTimer(timeout)
 	defer timer.Stop()
 
+wait:
 	select {
 	case res := <-ch:
 		return res.raw, res.err
@@ -183,6 +189,10 @@ func (d *Daemon) callClientRaw(
 		client.pendingMu.Unlock()
 		return nil, ctx.Err()
 	case <-timer.C:
+		if left := op.remaining(timeout); left > 0 {
+			timer.Reset(left)
+			goto wait
+		}
 		client.pendingMu.Lock()
 		delete(client.pending, id)
 		client.pendingMu.Unlock()
@@ -197,8 +207,25 @@ func callClient[T any](
 	client *connectedClient,
 	buildFrame func(id string) contracts.RpcDaemonToClient,
 ) (T, error) {
+	return callClientFor[T](ctx, d, nil, client, buildFrame)
+}
+
+// callClientFor sends a view or act request on behalf of op, naming op as the cause of the host calls it leads to.
+func callClientFor[T any](
+	ctx context.Context,
+	d *Daemon,
+	op *taskOp,
+	client *connectedClient,
+	buildFrame func(id string) contracts.RpcDaemonToClient,
+) (T, error) {
 	var zero T
-	raw, err := d.callClientRaw(ctx, client, buildFrame, defaultRPCTimeout)
+	raw, err := d.callClientRaw(ctx, client, func(id string) contracts.RpcDaemonToClient {
+		frame := buildFrame(id)
+		if op != nil {
+			frame.Cause = &contracts.CallCause{ID: id, Actor: op.actor, Handle: frame.Handle, Route: frame.Route}
+		}
+		return frame
+	}, d.rpcTimeout, op)
 	if err != nil {
 		return zero, err
 	}
@@ -289,9 +316,9 @@ func (d *Daemon) handleWS(w http.ResponseWriter, r *http.Request, parsedHost cor
 				case "hello":
 					d.handleWsHello(client, data, msg.Steal)
 				case "person_act":
-					d.handlePersonAct(client, data, msg)
+					d.runPersonOp(client, data, msg, d.handlePersonAct)
 				case "person_view":
-					d.handlePersonView(client, data, msg)
+					d.runPersonOp(client, data, msg, d.handlePersonView)
 				case "state_flush":
 					d.handleStateFlush(data, msg.State)
 				case "skill_settings_get":
@@ -445,6 +472,9 @@ func (d *Daemon) handleWsHello(client *connectedClient, data wsSocketData, steal
 		return
 	}
 
+	if snap, ok := d.tasks.Get(slot.taskID); ok && snap.State == contracts.TaskStateHeadless {
+		d.waitUntilAnswered(client.ctx, slot)
+	}
 	if err := slot.acquire(client.ctx); err != nil {
 		return
 	}
@@ -715,10 +745,16 @@ func (d *Daemon) handleSyscall(client *connectedClient, data wsSocketData, msg i
 		_ = json.Unmarshal(msg.Params, &params)
 	}
 
+	var cause contracts.CallCause
+	if msg.Cause != nil {
+		cause = *msg.Cause
+	}
+
 	result, execErr := d.capabilities.Execute(ctx, msg.Method, params, contracts.HostSyscallContext{
 		TaskID:        data.TaskID,
 		Skill:         *skill,
 		WorkspaceRoot: data.ProjectDir,
+		Cause:         cause,
 		EmitWatchEvent: func(ev contracts.FsWatchEvent) {
 			evCopy := ev
 			client.send(contracts.RpcDaemonToClient{
@@ -752,14 +788,29 @@ func (d *Daemon) handleSyscall(client *connectedClient, data wsSocketData, msg i
 	})
 }
 
-func (d *Daemon) handlePersonAct(client *connectedClient, data wsSocketData, msg inboundClientFrame) {
-	ctx := context.Background()
+// runPersonOp runs one person_act or person_view. It returns early when the operation waits on a held host call,
+// so the page's other requests keep flowing.
+func (d *Daemon) runPersonOp(
+	client *connectedClient,
+	data wsSocketData,
+	msg inboundClientFrame,
+	handle func(*taskOp, *connectedClient, inboundClientFrame),
+) {
 	slot := d.getOrCreateSlot(data.TaskID, data.Skill, data.ProjectDir)
+	_, _, _ = untilHeld(client.ctx, func(ctx context.Context, onHold func(contracts.HeldCall)) (struct{}, error) {
+		op, err := slot.beginOp(ctx, contracts.AuditActorPerson, onHold)
+		if err != nil {
+			return struct{}{}, err
+		}
+		defer op.end()
+		handle(op, client, msg)
+		return struct{}{}, nil
+	}, func(struct{}, error) {})
+}
 
-	if err := slot.acquire(client.ctx); err != nil {
-		return
-	}
-	defer slot.release()
+func (d *Daemon) handlePersonAct(op *taskOp, client *connectedClient, msg inboundClientFrame) {
+	ctx := context.Background()
+	slot := op.slot
 
 	start := time.Now()
 	leader := d.getLeaderClient(slot)
@@ -795,7 +846,7 @@ func (d *Daemon) handlePersonAct(client *connectedClient, data wsSocketData, msg
 		genBefore = snap.Gen
 	}
 
-	result, err := callClient[contracts.ActResult](ctx, d, leader, func(id string) contracts.RpcDaemonToClient {
+	result, err := callClientFor[contracts.ActResult](ctx, d, op, leader, func(id string) contracts.RpcDaemonToClient {
 		return contracts.RpcDaemonToClient{
 			Type:    "vm_act",
 			ID:      id,
@@ -816,6 +867,12 @@ func (d *Daemon) handlePersonAct(client *connectedClient, data wsSocketData, msg
 		return
 	}
 
+	if op.held() { // the task may have moved on while the person decided
+		if snap, ok := d.tasks.Get(slot.taskID); ok {
+			genBefore = snap.Gen
+		}
+	}
+
 	if !result.OK {
 		_ = d.appendAudit(ctx, contracts.AuditEvent{
 			TS:        nowISO(),
@@ -829,7 +886,7 @@ func (d *Daemon) handlePersonAct(client *connectedClient, data wsSocketData, msg
 			Status:    422,
 			Quiet:     false,
 			Reason:    result.Reason,
-			LatencyMs: math.Round(float64(time.Since(start).Milliseconds())),
+			LatencyMs: op.latencyMs(start),
 		})
 		resCopy := result
 		client.send(contracts.RpcDaemonToClient{
@@ -859,7 +916,7 @@ func (d *Daemon) handlePersonAct(client *connectedClient, data wsSocketData, msg
 	}
 	d.tasks.SetRoute(slot.taskID, route)
 
-	view, viewErr := callClient[contracts.ViewSnapshot](ctx, d, leader, func(id string) contracts.RpcDaemonToClient {
+	view, viewErr := callClientFor[contracts.ViewSnapshot](ctx, d, op, leader, func(id string) contracts.RpcDaemonToClient {
 		return contracts.RpcDaemonToClient{
 			Type:  "vm_view",
 			ID:    id,
@@ -883,7 +940,7 @@ func (d *Daemon) handlePersonAct(client *connectedClient, data wsSocketData, msg
 		GenAfter:  genAfter,
 		Status:    200,
 		Quiet:     result.Quiet,
-		LatencyMs: math.Round(float64(time.Since(start).Milliseconds())),
+		LatencyMs: op.latencyMs(start),
 	})
 
 	resCopy := result
@@ -899,14 +956,9 @@ func (d *Daemon) handlePersonAct(client *connectedClient, data wsSocketData, msg
 	d.pushViewToFollowers(slot, genAfter, view, client.clientID)
 }
 
-func (d *Daemon) handlePersonView(client *connectedClient, data wsSocketData, msg inboundClientFrame) {
+func (d *Daemon) handlePersonView(op *taskOp, client *connectedClient, msg inboundClientFrame) {
 	ctx := context.Background()
-	slot := d.getOrCreateSlot(data.TaskID, data.Skill, data.ProjectDir)
-
-	if err := slot.acquire(client.ctx); err != nil {
-		return
-	}
-	defer slot.release()
+	slot := op.slot
 
 	leader := d.getLeaderClient(slot)
 	if leader == nil {
@@ -926,7 +978,7 @@ func (d *Daemon) handlePersonView(client *connectedClient, data wsSocketData, ms
 	}
 	d.tasks.SetRoute(slot.taskID, route)
 
-	view, err := callClient[contracts.ViewSnapshot](ctx, d, leader, func(id string) contracts.RpcDaemonToClient {
+	view, err := callClientFor[contracts.ViewSnapshot](ctx, d, op, leader, func(id string) contracts.RpcDaemonToClient {
 		return contracts.RpcDaemonToClient{
 			Type:  "vm_view",
 			ID:    id,

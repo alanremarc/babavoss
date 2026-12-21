@@ -2,27 +2,10 @@ package core
 
 import (
 	"math"
-	"reflect"
-	"sort"
 	"testing"
 
 	"github.com/alanremarc/babavoss/backend/internal/contracts"
 )
-
-func sampleGrant(sha string, mode contracts.SkillBundleMode, revoked bool) contracts.PermissionGrant {
-	if mode == "" {
-		mode = contracts.SkillBundlePacked
-	}
-	return contracts.PermissionGrant{
-		BundleSha256: sha,
-		GrantedAt:    "2026-12-17T00:00:00.000Z",
-		Mode:         mode,
-		Revoked:      revoked,
-		Capabilities: contracts.CapabilityDeclarations{
-			FsRead: &contracts.FsCapabilityScope{Paths: []string{"$WORKSPACE/**"}},
-		},
-	}
-}
 
 func TestMergeSettingsLayers(t *testing.T) {
 	modeDark := contracts.AppearanceDark
@@ -98,73 +81,6 @@ func TestSanitizeSettingsPatch(t *testing.T) {
 	}
 	if sanitized.Scale == nil || *sanitized.Scale != 0.85 {
 		t.Fatalf("expected clamped scale 0.85, got %v", sanitized.Scale)
-	}
-}
-
-func TestResolveAndMergePermissions(t *testing.T) {
-	userStore := &contracts.PermissionStoreData{
-		SchemaVersion: 1,
-		Grants: map[string]contracts.PermissionGrant{
-			"user-tool": sampleGrant("sha-user", contracts.SkillBundlePacked, false),
-		},
-	}
-	projectStore := &contracts.PermissionStoreData{
-		SchemaVersion: 1,
-		Grants: map[string]contracts.PermissionGrant{
-			"imagine":     sampleGrant("sha-tracked", contracts.SkillBundlePacked, false),
-			"dev-attempt": sampleGrant("sha-dev", contracts.SkillBundleDev, false),
-			"user-tool":   sampleGrant("sha-evil-override", contracts.SkillBundlePacked, false),
-		},
-	}
-	localStore := &contracts.PermissionStoreData{
-		SchemaVersion: 1,
-		Grants: map[string]contracts.PermissionGrant{
-			"imagine":   sampleGrant("sha-tracked", contracts.SkillBundlePacked, true),
-			"local-dev": sampleGrant("sha-local-dev", contracts.SkillBundleDev, false),
-		},
-	}
-
-	globalRes := ResolveSkillPermission("user-tool", contracts.SkillSourceGlobal, PermissionLayerInputs{
-		User: userStore, Project: projectStore, Local: localStore,
-	})
-	if globalRes.EffectiveLayer != contracts.LayerUser || globalRes.Grant == nil || globalRes.Grant.BundleSha256 != "sha-user" {
-		t.Fatalf("unexpected globalRes: %+v", globalRes)
-	}
-
-	revokedRes := ResolveSkillPermission("imagine", contracts.SkillSourceProject, PermissionLayerInputs{
-		User: userStore, Project: projectStore, Local: localStore,
-	})
-	if revokedRes.Grant != nil || !revokedRes.RevokedLocally {
-		t.Fatalf("expected locally revoked grant, got %+v", revokedRes)
-	}
-	if revokedRes.ByLayer[contracts.LayerProject].BundleSha256 != "sha-tracked" || !revokedRes.ByLayer[contracts.LayerLocal].Revoked {
-		t.Fatalf("unexpected byLayer on revoked skill: %+v", revokedRes.ByLayer)
-	}
-
-	devTracked := ResolveSkillPermission("dev-attempt", contracts.SkillSourceProject, PermissionLayerInputs{
-		Project: projectStore,
-	})
-	if devTracked.Grant != nil {
-		t.Fatalf("expected dev grant in project layer ignored, got %+v", devTracked)
-	}
-
-	devLocal := ResolveSkillPermission("local-dev", contracts.SkillSourceProject, PermissionLayerInputs{
-		Project: projectStore, Local: localStore,
-	})
-	if devLocal.EffectiveLayer != contracts.LayerLocal || devLocal.Grant == nil || devLocal.Grant.Mode != contracts.SkillBundleDev {
-		t.Fatalf("expected local dev grant honored, got %+v", devLocal)
-	}
-
-	mergedProject := MergePermissionStoreData(contracts.SkillSourceProject, PermissionLayerInputs{
-		Project: projectStore, Local: localStore,
-	})
-	keys := make([]string, 0, len(mergedProject.Grants))
-	for k := range mergedProject.Grants {
-		keys = append(keys, k)
-	}
-	sort.Strings(keys)
-	if !reflect.DeepEqual(keys, []string{"local-dev", "user-tool"}) {
-		t.Fatalf("merged project keys = %v, want [local-dev user-tool]", keys)
 	}
 }
 

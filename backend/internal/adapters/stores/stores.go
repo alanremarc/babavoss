@@ -1,4 +1,4 @@
-// File-backed SaveStore, PermissionStore, SettingsStore, AuditSettingsStore, ProjectStore, AuditLog, and DaemonInfo adapters.
+// File-backed SaveStore, SettingsStore, AuditSettingsStore, ProjectStore, AuditLog, and DaemonInfo adapters.
 package stores
 
 import (
@@ -21,12 +21,11 @@ import (
 )
 
 var (
-	_ contracts.SaveStore       = (*FileSaveStore)(nil)
-	_ contracts.SnapshotStore   = (*FileSnapshotStore)(nil)
-	_ contracts.PermissionStore = (*FilePermissionStore)(nil)
-	_ contracts.SettingsStore   = (*FileSettingsStore)(nil)
-	_ contracts.ProjectStore    = (*FileProjectStore)(nil)
-	_ contracts.AuditLog        = (*FileAuditLog)(nil)
+	_ contracts.SaveStore     = (*FileSaveStore)(nil)
+	_ contracts.SnapshotStore = (*FileSnapshotStore)(nil)
+	_ contracts.SettingsStore = (*FileSettingsStore)(nil)
+	_ contracts.ProjectStore  = (*FileProjectStore)(nil)
+	_ contracts.AuditLog      = (*FileAuditLog)(nil)
 )
 
 var (
@@ -451,211 +450,6 @@ func (s *FileSnapshotStore) RemoveAll(ctx context.Context, taskID string) error 
 	return nil
 }
 
-// --- FilePermissionStore ---
-
-// FilePermissionStore reads and writes human-approved grants across user, project, and local layers.
-type FilePermissionStore struct {
-	mu    sync.Mutex
-	paths SurfaceHomePaths
-}
-
-// NewFilePermissionStore creates a FilePermissionStore backed by paths and project .baba files.
-func NewFilePermissionStore(paths SurfaceHomePaths) *FilePermissionStore {
-	return &FilePermissionStore{paths: paths}
-}
-
-func (s *FilePermissionStore) fileForLayer(layer contracts.ConfigLayer, projectDir string) (string, error) {
-	switch layer {
-	case contracts.LayerUser:
-		return s.paths.PermissionsFile, nil
-	case contracts.LayerProject, contracts.LayerLocal:
-		if strings.TrimSpace(projectDir) == "" {
-			return "", fmt.Errorf("project directory is required for %q permission layer", layer)
-		}
-		return ProjectConfigFile(projectDir, "permissions", layer), nil
-	default:
-		return "", fmt.Errorf("unknown permission layer %q", layer)
-	}
-}
-
-// LayerFiles returns the backing file paths for user, and optionally project and local layers.
-func (s *FilePermissionStore) LayerFiles(projectDir string) contracts.LayerFiles {
-	files := contracts.LayerFiles{
-		User: s.paths.PermissionsFile,
-	}
-	if strings.TrimSpace(projectDir) != "" {
-		files.Project = ProjectConfigFile(projectDir, "permissions", contracts.LayerProject)
-		files.Local = ProjectConfigFile(projectDir, "permissions", contracts.LayerLocal)
-	}
-	return files
-}
-
-func emptyPermissionsData() contracts.PermissionStoreData {
-	return contracts.PermissionStoreData{
-		SchemaVersion: 1,
-		Grants:        make(map[string]contracts.PermissionGrant),
-	}
-}
-
-func (s *FilePermissionStore) readPermissionsFile(filePath string) (contracts.PermissionStoreData, error) {
-	rawBytes, err := os.ReadFile(filePath)
-	if err != nil {
-		if errors.Is(err, os.ErrNotExist) {
-			return emptyPermissionsData(), nil
-		}
-		return emptyPermissionsData(), err
-	}
-
-	var parsed contracts.PermissionStoreData
-	if err := json.Unmarshal(rawBytes, &parsed); err != nil {
-		return emptyPermissionsData(), err
-	}
-
-	if parsed.SchemaVersion == 1 && parsed.Grants != nil {
-		return parsed, nil
-	}
-
-	return emptyPermissionsData(), nil
-}
-
-// Load reads the user-layer permissions file.
-func (s *FilePermissionStore) Load(ctx context.Context) (contracts.PermissionStoreData, error) {
-	if err := checkCtx(ctx); err != nil {
-		return emptyPermissionsData(), err
-	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	return s.readPermissionsFile(s.paths.PermissionsFile)
-}
-
-// LoadLayer reads permissions for the specified config layer.
-func (s *FilePermissionStore) LoadLayer(ctx context.Context, layer contracts.ConfigLayer, projectDir string) (contracts.PermissionStoreData, error) {
-	if err := checkCtx(ctx); err != nil {
-		return emptyPermissionsData(), err
-	}
-	if layer != contracts.LayerUser && strings.TrimSpace(projectDir) == "" {
-		return emptyPermissionsData(), nil
-	}
-	filePath, err := s.fileForLayer(layer, projectDir)
-	if err != nil {
-		return emptyPermissionsData(), err
-	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	return s.readPermissionsFile(filePath)
-}
-
-// Save atomically writes the user-layer permissions file.
-func (s *FilePermissionStore) Save(ctx context.Context, data contracts.PermissionStoreData) error {
-	if err := checkCtx(ctx); err != nil {
-		return err
-	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
-
-	if data.SchemaVersion == 0 {
-		data.SchemaVersion = 1
-	}
-	if data.Grants == nil {
-		data.Grants = make(map[string]contracts.PermissionGrant)
-	}
-	bytes, err := marshalIndentedLine(data)
-	if err != nil {
-		return err
-	}
-	return WriteFileAtomic(s.paths.PermissionsFile, bytes)
-}
-
-// GetGrant returns the user-layer grant for skill, or nil if none exists.
-func (s *FilePermissionStore) GetGrant(ctx context.Context, skill string) (*contracts.PermissionGrant, error) {
-	data, err := s.Load(ctx)
-	if err != nil {
-		return nil, err
-	}
-	grant, ok := data.Grants[skill]
-	if !ok {
-		return nil, nil
-	}
-	cp := grant
-	return &cp, nil
-}
-
-// SetGrant sets a skill grant in the user layer.
-func (s *FilePermissionStore) SetGrant(ctx context.Context, skill string, grant contracts.PermissionGrant) error {
-	return s.SetLayerGrant(ctx, contracts.LayerUser, skill, grant, "")
-}
-
-// SetLayerGrant sets a skill grant in the specified layer and writes atomically.
-func (s *FilePermissionStore) SetLayerGrant(ctx context.Context, layer contracts.ConfigLayer, skill string, grant contracts.PermissionGrant, projectDir string) error {
-	if err := checkCtx(ctx); err != nil {
-		return err
-	}
-	filePath, err := s.fileForLayer(layer, projectDir)
-	if err != nil {
-		return err
-	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
-
-	data, err := s.readPermissionsFile(filePath)
-	if err != nil {
-		return err
-	}
-	nextGrants := make(map[string]contracts.PermissionGrant, len(data.Grants)+1)
-	for k, v := range data.Grants {
-		nextGrants[k] = v
-	}
-	nextGrants[skill] = grant
-
-	next := contracts.PermissionStoreData{
-		SchemaVersion: 1,
-		Grants:        nextGrants,
-	}
-	bytes, err := marshalIndentedLine(next)
-	if err != nil {
-		return err
-	}
-	return WriteFileAtomic(filePath, bytes)
-}
-
-// RevokeGrant deletes a skill grant from the user layer.
-func (s *FilePermissionStore) RevokeGrant(ctx context.Context, skill string) error {
-	return s.DeleteLayerGrant(ctx, contracts.LayerUser, skill, "")
-}
-
-// DeleteLayerGrant removes a skill entry from the specified layer and writes atomically.
-func (s *FilePermissionStore) DeleteLayerGrant(ctx context.Context, layer contracts.ConfigLayer, skill string, projectDir string) error {
-	if err := checkCtx(ctx); err != nil {
-		return err
-	}
-	filePath, err := s.fileForLayer(layer, projectDir)
-	if err != nil {
-		return err
-	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
-
-	data, err := s.readPermissionsFile(filePath)
-	if err != nil {
-		return err
-	}
-	rest := make(map[string]contracts.PermissionGrant, len(data.Grants))
-	for k, v := range data.Grants {
-		if k != skill {
-			rest[k] = v
-		}
-	}
-	next := contracts.PermissionStoreData{
-		SchemaVersion: 1,
-		Grants:        rest,
-	}
-	bytes, err := marshalIndentedLine(next)
-	if err != nil {
-		return err
-	}
-	return WriteFileAtomic(filePath, bytes)
-}
-
 // --- FileAuditLog ---
 
 // FileAuditLog persists append-only per-task audit events at audit/<taskId>.jsonl.
@@ -822,7 +616,6 @@ func settingsToPatch(s contracts.StudioSettings) contracts.StudioSettingsPatch {
 	side := s.Side
 	motion := s.Motion
 	scale := s.Scale
-	guardrails := s.Guardrails
 	workspaceIcon := s.WorkspaceIcon
 	workspaceColor := s.WorkspaceColor
 	workspaceIconColor := s.WorkspaceIconColor
@@ -835,7 +628,7 @@ func settingsToPatch(s contracts.StudioSettings) contracts.StudioSettingsPatch {
 		Side:               &side,
 		Motion:             &motion,
 		Scale:              &scale,
-		Guardrails:         &guardrails,
+		Calls:              core.SanitizeCallControls(&s.Calls),
 		WorkspaceIcon:      &workspaceIcon,
 		WorkspaceColor:     &workspaceColor,
 		WorkspaceIconColor: &workspaceIconColor,
@@ -870,9 +663,7 @@ func applySettingsPatch(base contracts.StudioSettings, patch contracts.StudioSet
 	if clean.Scale != nil {
 		out.Scale = *clean.Scale
 	}
-	if clean.Guardrails != nil {
-		out.Guardrails = *clean.Guardrails
-	}
+	out.Calls = core.OverlayCallControls(out.Calls, clean.Calls)
 	if clean.WorkspaceIcon != nil {
 		out.WorkspaceIcon = *clean.WorkspaceIcon
 	}
@@ -920,9 +711,10 @@ func mergeSettingsPatches(base, overlay contracts.StudioSettingsPatch) contracts
 		v := *cleanOverlay.Scale
 		out.Scale = &v
 	}
-	if cleanOverlay.Guardrails != nil {
-		v := *cleanOverlay.Guardrails
-		out.Guardrails = &v
+	if cleanOverlay.Calls != nil {
+		merged := core.OverlayCallControls(contracts.CallControls{}, out.Calls)
+		merged = core.OverlayCallControls(merged, cleanOverlay.Calls)
+		out.Calls = &merged
 	}
 	if cleanOverlay.WorkspaceIcon != nil {
 		v := *cleanOverlay.WorkspaceIcon
@@ -948,7 +740,7 @@ func isSettingsPatchEmpty(p contracts.StudioSettingsPatch) bool {
 		p.Side == nil &&
 		p.Motion == nil &&
 		p.Scale == nil &&
-		p.Guardrails == nil &&
+		p.Calls == nil &&
 		p.WorkspaceIcon == nil &&
 		p.WorkspaceColor == nil &&
 		p.WorkspaceIconColor == nil
@@ -1165,8 +957,8 @@ func (s *FileSettingsStore) ResetLayer(ctx context.Context, layer contracts.Conf
 			current.Motion = nil
 		case contracts.SettingKeyScale:
 			current.Scale = nil
-		case contracts.SettingKeyGuardrails:
-			current.Guardrails = nil
+		case contracts.SettingKeyCalls:
+			current.Calls = nil
 		case contracts.SettingKeyWorkspaceIcon:
 			current.WorkspaceIcon = nil
 		case contracts.SettingKeyWorkspaceColor:

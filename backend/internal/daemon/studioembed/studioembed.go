@@ -45,13 +45,12 @@ type StudioSettings struct {
 	Side          string  `json:"side"`
 	Motion        string  `json:"motion"`
 	Scale          float64 `json:"scale"`
-	Guardrails     string  `json:"guardrails"`
 	WorkspaceIcon      string  `json:"workspaceIcon,omitempty"`
 	WorkspaceColor     string  `json:"workspaceColor,omitempty"`
 	WorkspaceIconColor string  `json:"workspaceIconColor,omitempty"`
 }
 
-// DefaultStudioSettings returns the default Baba Studio appearance and guardrails settings.
+// DefaultStudioSettings returns the default Baba Studio appearance settings.
 func DefaultStudioSettings() StudioSettings {
 	return StudioSettings{
 		SchemaVersion: 1,
@@ -63,7 +62,6 @@ func DefaultStudioSettings() StudioSettings {
 		Side:          "left",
 		Motion:        "full",
 		Scale:         1,
-		Guardrails:    "audit",
 	}
 }
 

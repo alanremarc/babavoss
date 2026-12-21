@@ -1,4 +1,4 @@
-// Hexagonal port interfaces for runtime, capabilities, storage, audit, journal, permissions, settings, and discovery.
+// Hexagonal port interfaces for runtime, capabilities, storage, audit, journal, settings, and discovery.
 package contracts
 
 import "context"
@@ -32,10 +32,11 @@ type HostSyscallContext struct {
 	TaskID         string
 	Skill          DiscoveredSkill
 	WorkspaceRoot  string
+	Cause          CallCause
 	EmitWatchEvent func(event FsWatchEvent)
 }
 
-// HostCapabilities executes policy-approved host.* syscalls on behalf of a task VM.
+// HostCapabilities checks, runs, and records host.* calls on behalf of a task VM.
 type HostCapabilities interface {
 	Execute(ctx context.Context, method CapabilityName, params any, syscallCtx HostSyscallContext) (any, error)
 	CloseWatches(ctx context.Context, taskID string) error
@@ -71,19 +72,6 @@ type JournalStore interface {
 	Append(ctx context.Context, projectDir string, entry JournalEntry) error
 	Read(ctx context.Context, projectDir string) ([]JournalEntry, error)
 	File(projectDir string) string
-}
-
-// PermissionStore reads and writes human-approved capability grants across layers.
-type PermissionStore interface {
-	Load(ctx context.Context) (PermissionStoreData, error)
-	Save(ctx context.Context, data PermissionStoreData) error
-	GetGrant(ctx context.Context, skill string) (*PermissionGrant, error)
-	SetGrant(ctx context.Context, skill string, grant PermissionGrant) error
-	RevokeGrant(ctx context.Context, skill string) error
-	LoadLayer(ctx context.Context, layer ConfigLayer, projectDir string) (PermissionStoreData, error)
-	SetLayerGrant(ctx context.Context, layer ConfigLayer, skill string, grant PermissionGrant, projectDir string) error
-	DeleteLayerGrant(ctx context.Context, layer ConfigLayer, skill string, projectDir string) error
-	LayerFiles(projectDir string) LayerFiles
 }
 
 // SettingsStore reads and writes Studio appearance and layout settings across layers.

@@ -55,10 +55,17 @@ type AuditEvent struct {
 	EmptySummary    bool   `json:"emptySummary,omitempty"`
 	EmptyDiff       bool   `json:"emptyDiff,omitempty"`
 
-	// Syscall fields (Kind == AuditKindSyscall)
-	Capability CapabilityName `json:"capability,omitempty"`
-	Target     string         `json:"target,omitempty"`
-	Decision   string         `json:"decision,omitempty"`
+	// Host call fields (Kind == AuditKindSyscall). Handle and Route name the act or view that caused the call.
+	Capability  CapabilityName `json:"capability,omitempty"`
+	Label       string         `json:"label,omitempty"`
+	CallKind    CallKind       `json:"callKind,omitempty"`
+	Target      string         `json:"target,omitempty"`
+	Outcome     CallOutcome    `json:"outcome,omitempty"`
+	Code        ErrorCode      `json:"code,omitempty"`
+	ExitCode    *int           `json:"exitCode,omitempty"`
+	HTTPStatus  int            `json:"httpStatus,omitempty"`
+	ResultBytes int            `json:"resultBytes,omitempty"`
+	WaitMs      float64        `json:"waitMs,omitempty"`
 
 	// Task fields (Kind == AuditKindTask)
 	From TaskState `json:"from,omitempty"`
@@ -142,15 +149,26 @@ func (e AuditEvent) MarshalJSON() ([]byte, error) {
 			BundleSha256 string         `json:"bundleSha256,omitempty"`
 			Kind         AuditEventKind `json:"kind"`
 			Capability   CapabilityName `json:"capability"`
+			Label        string         `json:"label,omitempty"`
+			CallKind     CallKind       `json:"callKind,omitempty"`
 			Target       string         `json:"target"`
-			Decision     string         `json:"decision"`
+			Handle       string         `json:"handle,omitempty"`
+			Route        string         `json:"route,omitempty"`
+			Outcome      CallOutcome    `json:"outcome"`
+			Code         ErrorCode      `json:"code,omitempty"`
+			ExitCode     *int           `json:"exitCode,omitempty"`
+			HTTPStatus   int            `json:"httpStatus,omitempty"`
+			ResultBytes  int            `json:"resultBytes"`
 			Reason       string         `json:"reason,omitempty"`
+			WaitMs       float64        `json:"waitMs,omitempty"`
 			LatencyMs    float64        `json:"latencyMs"`
 		}{
 			TS: e.TS, TaskID: e.TaskID, Skill: e.Skill, Actor: e.Actor,
 			ProjectDir: e.ProjectDir, Scope: e.Scope, BundleSha256: e.BundleSha256, Kind: e.Kind,
-			Capability: e.Capability, Target: e.Target, Decision: e.Decision,
-			Reason: e.Reason, LatencyMs: e.LatencyMs,
+			Capability: e.Capability, Label: e.Label, CallKind: e.CallKind, Target: e.Target,
+			Handle: e.Handle, Route: e.Route, Outcome: e.Outcome, Code: e.Code, ExitCode: e.ExitCode,
+			HTTPStatus: e.HTTPStatus, ResultBytes: e.ResultBytes, Reason: e.Reason,
+			WaitMs: e.WaitMs, LatencyMs: e.LatencyMs,
 		})
 	case AuditKindTask:
 		return json.Marshal(struct {
@@ -185,7 +203,6 @@ const (
 	DiagnosticConflictChurn        DiagnosticKind = "conflict_churn"
 	DiagnosticSlowPath             DiagnosticKind = "slow_path"
 	DiagnosticCapabilityDenied     DiagnosticKind = "capability_denied"
-	DiagnosticUnusedCapability     DiagnosticKind = "unused_capability"
 	DiagnosticUnstructuredFact     DiagnosticKind = "unstructured_fact"
 	DiagnosticUnscopedRoute        DiagnosticKind = "unscoped_route"
 	DiagnosticDiffAmplification    DiagnosticKind = "diff_amplification"

@@ -385,6 +385,10 @@ func (d *Daemon) handleAPI(w http.ResponseWriter, r *http.Request) {
 		body.ProjectDir = d.resolveProjectDirFromParams(ctx, body.Project, body.ProjectDir)
 		res, err := d.PerformView(ctx, body.ApiViewRequest)
 		if err != nil {
+			if shape := errorShape(err); shape.Code == contracts.E_WAITING {
+				writeJSON(w, http.StatusAccepted, apiErrorBody(shape.Code, shape.Message))
+				return
+			}
 			d.writeInternalError(w, r, err)
 			return
 		}
@@ -423,49 +427,20 @@ func (d *Daemon) handleAPI(w http.ResponseWriter, r *http.Request) {
 		body.ProjectDir = d.resolveProjectDirFromParams(ctx, body.Project, body.ProjectDir)
 		writeJSON(w, http.StatusOK, d.PerformBatch(ctx, body.ApiBatchRequest))
 
-	case r.Method == http.MethodGet && path == "/__api/permissions":
-		projectSlug := r.URL.Query().Get("project")
-		rawScope := r.URL.Query().Get("scope")
-		scope := ""
-		if rawScope == "user" || rawScope == "project" {
-			scope = rawScope
-		}
-		projectDir := d.resolveRequestProjectDir(ctx, r.URL)
-		res, err := d.ListPermissions(ctx, projectDir, ListPermissionsOptions{
-			Scope:       scope,
-			ProjectSlug: projectSlug,
-		})
-		if err != nil {
-			d.writeInternalError(w, r, err)
-			return
-		}
-		writeJSON(w, http.StatusOK, res)
+	case r.Method == http.MethodGet && path == "/__api/calls":
+		writeJSON(w, http.StatusOK, contracts.ApiHeldCallsResponse{Calls: d.held.list()})
 
-	case r.Method == http.MethodPost && path == "/__api/permit":
-		var body contracts.ApiPermitRequest
+	case r.Method == http.MethodPost && strings.HasPrefix(path, "/__api/calls/"):
+		var body contracts.ApiAnswerCallRequest
 		if err := decodeJSONBody(r, &body); err != nil {
 			d.writeInternalError(w, r, err)
 			return
 		}
-		res, err := d.PermitSkill(ctx, body)
-		if err != nil {
-			d.writeInternalError(w, r, err)
+		if !d.held.answer(strings.TrimPrefix(path, "/__api/calls/"), body.Approve) {
+			writeJSON(w, http.StatusNotFound, apiErrorBody(contracts.E_NOT_FOUND, "this call is no longer waiting"))
 			return
 		}
-		writeJSON(w, http.StatusOK, res)
-
-	case r.Method == http.MethodPost && path == "/__api/revoke":
-		var body contracts.ApiRevokeRequest
-		if err := decodeJSONBody(r, &body); err != nil {
-			d.writeInternalError(w, r, err)
-			return
-		}
-		res, err := d.RevokeSkill(ctx, body)
-		if err != nil {
-			d.writeInternalError(w, r, err)
-			return
-		}
-		writeJSON(w, http.StatusOK, res)
+		writeJSON(w, http.StatusOK, contracts.ApiHeldCallsResponse{Calls: d.held.list()})
 
 	case r.Method == http.MethodGet && path == "/__api/settings":
 		projectSlug := r.URL.Query().Get("project")

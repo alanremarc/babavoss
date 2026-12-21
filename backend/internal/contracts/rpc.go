@@ -30,6 +30,7 @@ type RpcClientToDaemon struct {
 	Values  map[string]any     `json:"values,omitempty"`
 	Reset   bool               `json:"reset,omitempty"`
 	Keys    []string           `json:"keys,omitempty"`
+	Cause   *CallCause         `json:"cause,omitempty"`
 }
 
 // MarshalJSON emits exact discriminated frame fields matching the TypeScript RPC protocol.
@@ -66,21 +67,24 @@ func (m RpcClientToDaemon) MarshalJSON() ([]byte, error) {
 			ID     string         `json:"id"`
 			Method CapabilityName `json:"method"`
 			Params any            `json:"params"`
-		}{Type: m.Type, ID: m.ID, Method: m.Method, Params: m.Params})
+			Cause  *CallCause     `json:"cause,omitempty"`
+		}{Type: m.Type, ID: m.ID, Method: m.Method, Params: m.Params, Cause: m.Cause})
 	case "person_act":
 		return json.Marshal(struct {
-			Type    string `json:"type"`
-			ID      string `json:"id"`
-			Handle  string `json:"handle"`
-			Payload any    `json:"payload,omitempty"`
-			Route   string `json:"route,omitempty"`
-		}{Type: m.Type, ID: m.ID, Handle: m.Handle, Payload: m.Payload, Route: m.Route})
+			Type    string     `json:"type"`
+			ID      string     `json:"id"`
+			Handle  string     `json:"handle"`
+			Payload any        `json:"payload,omitempty"`
+			Route   string     `json:"route,omitempty"`
+			Cause   *CallCause `json:"cause,omitempty"`
+		}{Type: m.Type, ID: m.ID, Handle: m.Handle, Payload: m.Payload, Route: m.Route, Cause: m.Cause})
 	case "person_view":
 		return json.Marshal(struct {
-			Type  string `json:"type"`
-			ID    string `json:"id"`
-			Route string `json:"route"`
-		}{Type: m.Type, ID: m.ID, Route: m.Route})
+			Type  string     `json:"type"`
+			ID    string     `json:"id"`
+			Route string     `json:"route"`
+			Cause *CallCause `json:"cause,omitempty"`
+		}{Type: m.Type, ID: m.ID, Route: m.Route, Cause: m.Cause})
 	case "state_flush":
 		return json.Marshal(struct {
 			Type  string `json:"type"`
@@ -128,6 +132,7 @@ type RpcDaemonToClient struct {
 	View          *ViewSnapshot                 `json:"view,omitempty"`
 	Event         *FsWatchEvent                 `json:"event,omitempty"`
 	Error         *SurfaceErrorShape            `json:"error,omitempty"`
+	Cause         *CallCause                    `json:"cause,omitempty"`
 }
 
 // MarshalJSON emits exact discriminated frame fields matching the TypeScript RPC protocol.
@@ -209,12 +214,13 @@ func (m RpcDaemonToClient) MarshalJSON() ([]byte, error) {
 		}{Type: m.Type, ID: m.ID, Route: m.Route})
 	case "vm_act":
 		return json.Marshal(struct {
-			Type    string `json:"type"`
-			ID      string `json:"id"`
-			Handle  string `json:"handle"`
-			Payload any    `json:"payload,omitempty"`
-			Route   string `json:"route,omitempty"`
-		}{Type: m.Type, ID: m.ID, Handle: m.Handle, Payload: m.Payload, Route: m.Route})
+			Type    string     `json:"type"`
+			ID      string     `json:"id"`
+			Handle  string     `json:"handle"`
+			Payload any        `json:"payload,omitempty"`
+			Route   string     `json:"route,omitempty"`
+			Cause   *CallCause `json:"cause,omitempty"`
+		}{Type: m.Type, ID: m.ID, Handle: m.Handle, Payload: m.Payload, Route: m.Route, Cause: m.Cause})
 	case "vm_dump":
 		return json.Marshal(struct {
 			Type string `json:"type"`
@@ -282,33 +288,17 @@ func (m RpcDaemonToClient) MarshalJSON() ([]byte, error) {
 	}
 }
 
-// SkillGrantStatus summarizes whether a skill's current bundle hash has an active grant.
-type SkillGrantStatus string
-
-const (
-	GrantStatusNone    SkillGrantStatus = "none"
-	GrantStatusGranted SkillGrantStatus = "granted"
-	GrantStatusStale   SkillGrantStatus = "stale"
-)
-
-// ApiSkillSummary is a skill entry returned by /__api/skills and /__api/permissions.
+// ApiSkillSummary is a skill entry returned by /__api/skills.
 type ApiSkillSummary struct {
-	Name                string                          `json:"name"`
-	Description         string                          `json:"description"`
-	Version             string                          `json:"version"`
-	Source              SkillSourceKind                 `json:"source,omitempty"`
-	Mode                SkillBundleMode                 `json:"mode"`
-	HasUI               bool                            `json:"hasUi"`
-	HasSettings         bool                            `json:"hasSettings,omitempty"`
-	BundleSha256        string                          `json:"bundleSha256"`
-	Capabilities        CapabilityDeclarations          `json:"capabilities"`
-	GrantStatus         SkillGrantStatus                `json:"grantStatus"`
-	GrantLayer          ConfigLayer                     `json:"grantLayer,omitempty"`
-	RevokedLocally      bool                            `json:"revokedLocally,omitempty"`
-	ByLayer             map[ConfigLayer]PermissionGrant `json:"byLayer,omitempty"`
-	GrantedAt           string                          `json:"grantedAt,omitempty"`
-	GrantedSha256       string                          `json:"grantedSha256,omitempty"`
-	GrantedCapabilities *CapabilityDeclarations         `json:"grantedCapabilities,omitempty"`
+	Name         string                 `json:"name"`
+	Description  string                 `json:"description"`
+	Version      string                 `json:"version"`
+	Source       SkillSourceKind        `json:"source,omitempty"`
+	Mode         SkillBundleMode        `json:"mode"`
+	HasUI        bool                   `json:"hasUi"`
+	HasSettings  bool                   `json:"hasSettings,omitempty"`
+	BundleSha256 string                 `json:"bundleSha256"`
+	Capabilities CapabilityDeclarations `json:"capabilities"`
 }
 
 // ProjectRecord is a registered project workspace entry persisted by Baba Studio.
@@ -509,6 +499,8 @@ type ApiViewResponse struct {
 	Skill   string         `json:"skill"`
 	Notices []TaskNotice   `json:"notices"`
 	Result  ViewReadResult `json:"result"`
+	// Waiting lists this task's host calls that still need the person's answer.
+	Waiting []HeldCall `json:"waiting,omitempty"`
 }
 
 // ApiActRequest is sent to POST /__api/act.
@@ -521,7 +513,7 @@ type ApiActRequest struct {
 	ProjectDir string `json:"projectDir,omitempty"`
 }
 
-// ApiActResponse represents 200 OK, 422 Refusal, or 409 Conflict responses from POST /__api/act.
+// ApiActResponse represents 200 OK, 202 Waiting (a host call needs the person's answer), 422 Refusal, or 409 Conflict responses from POST /__api/act.
 type ApiActResponse struct {
 	OK          bool            `json:"ok"`
 	Status      int             `json:"status"`
@@ -540,9 +532,11 @@ type ApiActResponse struct {
 	Notices     []TaskNotice    `json:"notices"`
 	// JournalInvite is set on the refusal or conflict that completes a friction streak: the moment to ask why.
 	JournalInvite bool `json:"journalInvite,omitempty"`
+	// Waiting is set on 202: the act has not finished, and continues once the person answers this call.
+	Waiting *HeldCall `json:"waiting,omitempty"`
 }
 
-// MarshalJSON emits exact 200/422/409 response shapes matching TypeScript ApiActResponse.
+// MarshalJSON emits exact 200/202/422/409 response shapes matching TypeScript ApiActResponse.
 func (r ApiActResponse) MarshalJSON() ([]byte, error) {
 	notices := r.Notices
 	if notices == nil {
@@ -565,6 +559,19 @@ func (r ApiActResponse) MarshalJSON() ([]byte, error) {
 			OK: true, Status: 200, TaskID: r.TaskID, Skill: r.Skill,
 			Gen: r.Gen, Quiet: r.Quiet, Route: r.Route, Summary: r.Summary,
 			Notices: notices, View: r.View,
+		})
+	case 202:
+		return json.Marshal(struct {
+			OK      bool         `json:"ok"`
+			Status  int          `json:"status"`
+			TaskID  string       `json:"taskId"`
+			Skill   string       `json:"skill"`
+			Gen     int          `json:"gen"`
+			Waiting *HeldCall    `json:"waiting"`
+			Notices []TaskNotice `json:"notices"`
+		}{
+			OK: false, Status: 202, TaskID: r.TaskID, Skill: r.Skill,
+			Gen: r.Gen, Waiting: r.Waiting, Notices: notices,
 		})
 	case 422:
 		return json.Marshal(struct {
@@ -641,62 +648,6 @@ type ApiBatchResponse struct {
 	Results []ApiBatchStepResult `json:"results"`
 }
 
-// ApiPermitRequest is sent to POST /__api/permissions/permit.
-type ApiPermitRequest struct {
-	Skill        string                  `json:"skill"`
-	ProjectDir   string                  `json:"projectDir,omitempty"`
-	Project      string                  `json:"project,omitempty"`
-	Layer        ConfigLayer             `json:"layer,omitempty"`
-	Capabilities *CapabilityDeclarations `json:"capabilities,omitempty"`
-}
-
-// ApiPermitResponse is returned by POST /__api/permissions/permit.
-type ApiPermitResponse struct {
-	Skill        string                 `json:"skill"`
-	BundleSha256 string                 `json:"bundleSha256"`
-	Mode         SkillBundleMode        `json:"mode"`
-	Layer        ConfigLayer            `json:"layer,omitempty"`
-	Capabilities CapabilityDeclarations `json:"capabilities"`
-	GrantedAt    string                 `json:"grantedAt"`
-}
-
-// ApiRevokeRequest is sent to POST /__api/permissions/revoke.
-type ApiRevokeRequest struct {
-	Skill      string      `json:"skill"`
-	ProjectDir string      `json:"projectDir,omitempty"`
-	Project    string      `json:"project,omitempty"`
-	Layer      ConfigLayer `json:"layer,omitempty"`
-	ResetLocal bool        `json:"resetLocal,omitempty"`
-}
-
-// ApiRevokeResponse is returned by POST /__api/permissions/revoke.
-type ApiRevokeResponse struct {
-	OK    bool        `json:"ok"`
-	Skill string      `json:"skill"`
-	Layer ConfigLayer `json:"layer,omitempty"`
-}
-
-// PendingPermissionAlert records a recently denied syscall awaiting human approval in Studio.
-type PendingPermissionAlert struct {
-	Skill      string          `json:"skill"`
-	TaskID     string          `json:"taskId"`
-	Capability CapabilityName  `json:"capability"`
-	Target     string          `json:"target"`
-	Reason     string          `json:"reason"`
-	At         string          `json:"at"`
-	ProjectDir string          `json:"projectDir,omitempty"`
-	Source     SkillSourceKind `json:"source,omitempty"`
-}
-
-// ApiPermissionsResponse is returned by GET /__api/permissions.
-type ApiPermissionsResponse struct {
-	Scope       string                   `json:"scope,omitempty"`
-	ProjectSlug string                   `json:"projectSlug,omitempty"`
-	Files       *PermissionLayerFiles    `json:"files,omitempty"`
-	Skills      []ApiSkillSummary        `json:"skills"`
-	Pending     []PendingPermissionAlert `json:"pending"`
-}
-
 // ApiAuditResponse is returned by GET /__api/audit.
 type ApiAuditResponse struct {
 	TaskID      string                `json:"taskId,omitempty"`
@@ -755,16 +706,16 @@ type ServiceStatus struct {
 
 // HostHealth reports live daemon memory, CPU, task, and SSE health metrics.
 type HostHealth struct {
-	Status             string  `json:"status"`
-	RSSBytes           int64   `json:"rssBytes"`
-	HeapUsedBytes      int64   `json:"heapUsedBytes"`
-	HeapTotalBytes     int64   `json:"heapTotalBytes"`
-	CPUPercent         float64 `json:"cpuPercent"`
-	OpenTasks          int     `json:"openTasks"`
-	BrowserTasks       int     `json:"browserTasks"`
-	HeadlessTasks      int     `json:"headlessTasks"`
-	SSEClients         int     `json:"sseClients"`
-	PendingPermissions int     `json:"pendingPermissions"`
+	Status         string  `json:"status"`
+	RSSBytes       int64   `json:"rssBytes"`
+	HeapUsedBytes  int64   `json:"heapUsedBytes"`
+	HeapTotalBytes int64   `json:"heapTotalBytes"`
+	CPUPercent     float64 `json:"cpuPercent"`
+	OpenTasks      int     `json:"openTasks"`
+	BrowserTasks   int     `json:"browserTasks"`
+	HeadlessTasks  int     `json:"headlessTasks"`
+	SSEClients     int     `json:"sseClients"`
+	HeldCalls      int     `json:"heldCalls"`
 }
 
 // ApiStatusResponse is returned by GET /__api/status.
@@ -801,15 +752,14 @@ type ApiRestartResponse struct {
 type StudioEventKind string
 
 const (
-	StudioEventTasksChanged       StudioEventKind = "tasks_changed"
-	StudioEventSnapshotsChanged   StudioEventKind = "snapshots_changed"
-	StudioEventProjectsChanged    StudioEventKind = "projects_changed"
-	StudioEventSkillsChanged      StudioEventKind = "skills_changed"
-	StudioEventPermissionsChanged StudioEventKind = "permissions_changed"
-	StudioEventSettingsChanged    StudioEventKind = "settings_changed"
-	StudioEventAuditEvent         StudioEventKind = "audit_event"
-	StudioEventTaskReloaded       StudioEventKind = "task_reloaded"
-	StudioEventPermissionDenied   StudioEventKind = "permission_denied"
+	StudioEventTasksChanged     StudioEventKind = "tasks_changed"
+	StudioEventSnapshotsChanged StudioEventKind = "snapshots_changed"
+	StudioEventProjectsChanged  StudioEventKind = "projects_changed"
+	StudioEventSkillsChanged    StudioEventKind = "skills_changed"
+	StudioEventSettingsChanged  StudioEventKind = "settings_changed"
+	StudioEventAuditEvent       StudioEventKind = "audit_event"
+	StudioEventTaskReloaded     StudioEventKind = "task_reloaded"
+	StudioEventCallsChanged     StudioEventKind = "calls_changed"
 )
 
 // StudioEvent is an SSE event envelope pushed by /__api/events.

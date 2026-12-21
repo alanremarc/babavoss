@@ -1,4 +1,4 @@
-// Task lifecycle operations, view/act/batch execution, skills/permissions/settings/audit/projects services, and skill watcher hooks.
+// Task lifecycle operations, view/act/batch execution, skills/settings/audit/projects services, and skill watcher hooks.
 package daemon
 
 import (
@@ -6,7 +6,6 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"fmt"
-	"math"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -30,12 +29,6 @@ type DeleteTaskResponse struct {
 	Removed bool   `json:"removed"`
 }
 
-// ListPermissionsOptions configures filtering for ListPermissions.
-type ListPermissionsOptions struct {
-	Scope       string
-	ProjectSlug string
-}
-
 // ReadAuditOptions configures filtering for ReadAudit.
 type ReadAuditOptions struct {
 	TaskID      string
@@ -55,37 +48,7 @@ type SettingsUpdateRequest struct {
 	Layered    bool                          `json:"layered,omitempty"`
 }
 
-// --- Permission Alerts & Audit ---
-
-func (d *Daemon) recordPermissionAlert(alert contracts.PendingPermissionAlert) {
-	d.pendingMu.Lock()
-	replaced := false
-	for i := range d.pendingPermissions {
-		if d.pendingPermissions[i].Skill == alert.Skill && d.pendingPermissions[i].Capability == alert.Capability {
-			d.pendingPermissions[i] = alert
-			replaced = true
-			break
-		}
-	}
-	if !replaced {
-		d.pendingPermissions = append(d.pendingPermissions, alert)
-	}
-	d.pendingMu.Unlock()
-
-	d.emitStudioEvent(contracts.StudioEventPermissionDenied, alert)
-}
-
-func (d *Daemon) clearPermissionAlerts(skill string) {
-	d.pendingMu.Lock()
-	filtered := d.pendingPermissions[:0]
-	for _, a := range d.pendingPermissions {
-		if a.Skill != skill {
-			filtered = append(filtered, a)
-		}
-	}
-	d.pendingPermissions = filtered
-	d.pendingMu.Unlock()
-}
+// --- Open Tasks & Audit ---
 
 func (d *Daemon) recordOpenTask(taskID, skill, projectDir, title string) {
 	if strings.TrimSpace(taskID) == "" || strings.TrimSpace(skill) == "" {
@@ -1410,10 +1373,31 @@ func (d *Daemon) PerformView(ctx context.Context, req contracts.ApiViewRequest) 
 		return contracts.ApiViewResponse{}, err
 	}
 
-	if err := slot.acquire(ctx); err != nil {
-		return contracts.ApiViewResponse{}, err
+	res, held, err := untilHeld(ctx, func(ctx context.Context, onHold func(contracts.HeldCall)) (contracts.ApiViewResponse, error) {
+		op, err := slot.beginOp(ctx, contracts.AuditActorAgent, onHold)
+		if err != nil {
+			return contracts.ApiViewResponse{}, err
+		}
+		defer op.end()
+		return d.performView(ctx, op, skill, req)
+	}, func(_ contracts.ApiViewResponse, err error) {
+		text := "the view that waited on the person can be read now"
+		if err != nil {
+			text = "the view that waited on the person failed: " + err.Error()
+		}
+		d.tasks.NoteAnswered(slot.taskID, slot.skill, text)
+	})
+	if held != nil {
+		return contracts.ApiViewResponse{}, contracts.SurfaceErrorShape{
+			Code:    contracts.E_WAITING,
+			Message: fmt.Sprintf("view of %s: %s", slot.taskID, core.FormatHeldCall(*held)),
+		}
 	}
-	defer slot.release()
+	return res, err
+}
+
+func (d *Daemon) performView(ctx context.Context, op *taskOp, skill *contracts.DiscoveredSkill, req contracts.ApiViewRequest) (contracts.ApiViewResponse, error) {
+	slot := op.slot
 
 	start := time.Now()
 	leader, err := d.ensureLeaderForOp(ctx, slot, skill)
@@ -1426,7 +1410,7 @@ func (d *Daemon) PerformView(ctx context.Context, req contracts.ApiViewRequest) 
 		route = "/"
 	}
 
-	snapshot, err := callClient[contracts.ViewSnapshot](ctx, d, leader, func(id string) contracts.RpcDaemonToClient {
+	snapshot, err := callClientFor[contracts.ViewSnapshot](ctx, d, op, leader, func(id string) contracts.RpcDaemonToClient {
 		return contracts.RpcDaemonToClient{
 			Type:  "vm_view",
 			ID:    id,
@@ -1447,6 +1431,9 @@ func (d *Daemon) PerformView(ctx context.Context, req contracts.ApiViewRequest) 
 		gen = snap.Gen
 	}
 	d.tasks.SetRoute(slot.taskID, snapshot.Route)
+	if op.held() { // the agent was already told to come back, so this view does not count as read
+		return contracts.ApiViewResponse{}, nil
+	}
 
 	read := d.cursors.Read(slot.taskID, snapshot, gen, req.Full)
 	notices := d.tasks.DrainNotices()
@@ -1468,7 +1455,7 @@ func (d *Daemon) PerformView(ctx context.Context, req contracts.ApiViewRequest) 
 		FactsHash:           metrics.FactsHash,
 		UndocumentedHandles: metrics.UndocumentedHandles,
 		FullRead:            req.Full,
-		LatencyMs:           math.Round(float64(time.Since(start).Milliseconds())),
+		LatencyMs:           op.latencyMs(start),
 	})
 
 	return contracts.ApiViewResponse{
@@ -1476,6 +1463,7 @@ func (d *Daemon) PerformView(ctx context.Context, req contracts.ApiViewRequest) 
 		Skill:   slot.skill,
 		Notices: notices,
 		Result:  read,
+		Waiting: d.heldFor(slot.taskID),
 	}, nil
 }
 
@@ -1490,10 +1478,51 @@ func (d *Daemon) PerformAct(ctx context.Context, req contracts.ApiActRequest) (c
 		return contracts.ApiActResponse{}, err
 	}
 
-	if err := slot.acquire(ctx); err != nil {
-		return contracts.ApiActResponse{}, err
+	notices := d.tasks.DrainNotices()
+	res, held, err := untilHeld(ctx, func(ctx context.Context, onHold func(contracts.HeldCall)) (contracts.ApiActResponse, error) {
+		op, err := slot.beginOp(ctx, contracts.AuditActorAgent, onHold)
+		if err != nil {
+			return contracts.ApiActResponse{}, err
+		}
+		defer op.end()
+		return d.performAct(ctx, op, skill, req)
+	}, func(res contracts.ApiActResponse, err error) {
+		d.tasks.NoteAnswered(slot.taskID, slot.skill, describeLateAct(req.Handle, res, err))
+	})
+	if held == nil {
+		res.Notices = notices
+		return res, err
 	}
-	defer slot.release()
+	gen := req.Gen
+	if snap, ok := d.tasks.Get(slot.taskID); ok {
+		gen = snap.Gen
+	}
+	return contracts.ApiActResponse{
+		Status:  202,
+		TaskID:  slot.taskID,
+		Skill:   slot.skill,
+		Gen:     gen,
+		Waiting: held,
+		Notices: notices,
+	}, nil
+}
+
+// describeLateAct tells an agent how an act ended after it was told the act was waiting on the person.
+func describeLateAct(handle string, res contracts.ApiActResponse, err error) string {
+	switch {
+	case err != nil:
+		return fmt.Sprintf("act %q did not finish: %v", handle, err)
+	case !res.OK:
+		return fmt.Sprintf("act %q was refused: %s", handle, res.Reason)
+	case strings.TrimSpace(res.Summary) == "":
+		return fmt.Sprintf("act %q finished (gen %d)", handle, res.Gen)
+	default:
+		return fmt.Sprintf("act %q finished (gen %d): %s", handle, res.Gen, res.Summary)
+	}
+}
+
+func (d *Daemon) performAct(ctx context.Context, op *taskOp, skill *contracts.DiscoveredSkill, req contracts.ApiActRequest) (contracts.ApiActResponse, error) {
+	slot := op.slot
 
 	start := time.Now()
 	leader, err := d.ensureLeaderForOp(ctx, slot, skill)
@@ -1507,14 +1536,13 @@ func (d *Daemon) PerformAct(ctx context.Context, req contracts.ApiActRequest) (c
 	}
 
 	genCheck := core.CheckGen(req.Gen, currentGen)
-	notices := d.tasks.DrainNotices()
 
 	if !genCheck.OK {
 		route := req.Route
 		if route == "" {
 			route = "/"
 		}
-		latestView, viewErr := callClient[contracts.ViewSnapshot](ctx, d, leader, func(id string) contracts.RpcDaemonToClient {
+		latestView, viewErr := callClientFor[contracts.ViewSnapshot](ctx, d, op, leader, func(id string) contracts.RpcDaemonToClient {
 			return contracts.RpcDaemonToClient{
 				Type:  "vm_view",
 				ID:    id,
@@ -1540,7 +1568,7 @@ func (d *Daemon) PerformAct(ctx context.Context, req contracts.ApiActRequest) (c
 			GenAfter:     currentGen,
 			Status:       409,
 			Quiet:        false,
-			LatencyMs:    math.Round(float64(time.Since(start).Milliseconds())),
+			LatencyMs:    op.latencyMs(start),
 		})
 
 		viewCopy := latestView
@@ -1553,7 +1581,6 @@ func (d *Daemon) PerformAct(ctx context.Context, req contracts.ApiActRequest) (c
 			CurrentGen:    genCheck.CurrentGen,
 			Diff:          diff,
 			ViewSnap:      &viewCopy,
-			Notices:       notices,
 			JournalInvite: d.observeAgentAct(ctx, slot, req.Handle, 409),
 		}, nil
 	}
@@ -1584,7 +1611,7 @@ func (d *Daemon) PerformAct(ctx context.Context, req contracts.ApiActRequest) (c
 		}
 	}
 
-	result, err := callClient[contracts.ActResult](ctx, d, leader, func(id string) contracts.RpcDaemonToClient {
+	result, err := callClientFor[contracts.ActResult](ctx, d, op, leader, func(id string) contracts.RpcDaemonToClient {
 		return contracts.RpcDaemonToClient{
 			Type:    "vm_act",
 			ID:      id,
@@ -1595,6 +1622,12 @@ func (d *Daemon) PerformAct(ctx context.Context, req contracts.ApiActRequest) (c
 	})
 	if err != nil {
 		return contracts.ApiActResponse{}, err
+	}
+
+	if op.held() { // the task may have moved on while the person decided
+		if snap, ok := d.tasks.Get(slot.taskID); ok {
+			currentGen = snap.Gen
+		}
 	}
 
 	if !result.OK {
@@ -1614,7 +1647,7 @@ func (d *Daemon) PerformAct(ctx context.Context, req contracts.ApiActRequest) (c
 			Offered:         offeredPtr,
 			HandleHasParams: handleHasParamsPtr,
 			Reason:          result.Reason,
-			LatencyMs:       math.Round(float64(time.Since(start).Milliseconds())),
+			LatencyMs:       op.latencyMs(start),
 		})
 
 		return contracts.ApiActResponse{
@@ -1624,7 +1657,6 @@ func (d *Daemon) PerformAct(ctx context.Context, req contracts.ApiActRequest) (c
 			Skill:         slot.skill,
 			Gen:           currentGen,
 			Reason:        result.Reason,
-			Notices:       notices,
 			JournalInvite: d.observeAgentAct(ctx, slot, req.Handle, 422),
 		}, nil
 	}
@@ -1651,7 +1683,7 @@ func (d *Daemon) PerformAct(ctx context.Context, req contracts.ApiActRequest) (c
 	}
 	d.tasks.SetRoute(slot.taskID, targetRoute)
 
-	updatedView, err := callClient[contracts.ViewSnapshot](ctx, d, leader, func(id string) contracts.RpcDaemonToClient {
+	updatedView, err := callClientFor[contracts.ViewSnapshot](ctx, d, op, leader, func(id string) contracts.RpcDaemonToClient {
 		return contracts.RpcDaemonToClient{
 			Type:  "vm_view",
 			ID:    id,
@@ -1667,7 +1699,10 @@ func (d *Daemon) PerformAct(ctx context.Context, req contracts.ApiActRequest) (c
 		updatedView.Route = targetRoute
 	}
 
-	read := d.cursors.Read(slot.taskID, updatedView, genAfter, false)
+	var read contracts.ViewReadResult
+	if !op.held() { // an agent that was told to come back has not seen this view
+		read = d.cursors.Read(slot.taskID, updatedView, genAfter, false)
+	}
 	updatedViewBytes := jsonByteLength(updatedView)
 	updatedDiffBytes := 0
 	if read.Kind == contracts.ViewReadKindDiff {
@@ -1695,7 +1730,7 @@ func (d *Daemon) PerformAct(ctx context.Context, req contracts.ApiActRequest) (c
 		EmptyDiff:       emptyDiff,
 		ViewBytes:       updatedViewBytes,
 		DiffBytes:       updatedDiffBytes,
-		LatencyMs:       math.Round(float64(time.Since(start).Milliseconds())),
+		LatencyMs:       op.latencyMs(start),
 	})
 	d.observeAgentAct(ctx, slot, req.Handle, 200)
 
@@ -1711,7 +1746,6 @@ func (d *Daemon) PerformAct(ctx context.Context, req contracts.ApiActRequest) (c
 		Quiet:   result.Quiet,
 		Route:   result.Route,
 		Summary: result.Summary,
-		Notices: notices,
 		View:    &readCopy,
 	}, nil
 }
@@ -1751,15 +1785,16 @@ func (d *Daemon) PerformBatch(ctx context.Context, req contracts.ApiBatchRequest
 			})
 			if err != nil {
 				ok = false
+				shape, status := errorShape(err), 500
+				if shape.Code == contracts.E_WAITING {
+					status = 202
+				}
 				results = append(results, contracts.ApiBatchStepResult{
 					Index:  i,
 					Step:   step,
 					OK:     false,
-					Status: 500,
-					Error: &contracts.SurfaceErrorShape{
-						Code:    contracts.E_INTERNAL,
-						Message: err.Error(),
-					},
+					Status: status,
+					Error:  &shape,
 				})
 				break
 			}
@@ -1799,15 +1834,13 @@ func (d *Daemon) PerformBatch(ctx context.Context, req contracts.ApiBatchRequest
 		})
 		if err != nil {
 			ok = false
+			shape := errorShape(err)
 			results = append(results, contracts.ApiBatchStepResult{
 				Index:  i,
 				Step:   step,
 				OK:     false,
 				Status: 500,
-				Error: &contracts.SurfaceErrorShape{
-					Code:    contracts.E_INTERNAL,
-					Message: err.Error(),
-				},
+				Error:  &shape,
 			})
 			break
 		}
@@ -1850,7 +1883,7 @@ func (d *Daemon) PerformBatch(ctx context.Context, req contracts.ApiBatchRequest
 	}
 }
 
-// --- Skills, Tasks, Permissions ---
+// --- Skills & Tasks ---
 
 func (d *Daemon) resolveProjectDirFromParams(ctx context.Context, projectSlug, projectDir string) string {
 	if strings.TrimSpace(projectDir) != "" {
@@ -1864,25 +1897,13 @@ func (d *Daemon) resolveProjectDirFromParams(ctx context.Context, projectSlug, p
 	return ""
 }
 
-// ListSkills returns discovered skills enriched with 3-layer permission status.
+// ListSkills returns discovered skills with their manifest summary.
 func (d *Daemon) ListSkills(ctx context.Context, projectDir, scope string) (contracts.ApiSkillsResponse, error) {
 	if ctx == nil {
 		ctx = context.Background()
 	}
 
 	discovered, err := d.registry.Discover(ctx, projectDir)
-	if err != nil {
-		return contracts.ApiSkillsResponse{}, err
-	}
-	userPerms, err := d.permissions.LoadLayer(ctx, contracts.LayerUser, "")
-	if err != nil {
-		return contracts.ApiSkillsResponse{}, err
-	}
-	projectPerms, err := d.permissions.LoadLayer(ctx, contracts.LayerProject, projectDir)
-	if err != nil {
-		return contracts.ApiSkillsResponse{}, err
-	}
-	localPerms, err := d.permissions.LoadLayer(ctx, contracts.LayerLocal, projectDir)
 	if err != nil {
 		return contracts.ApiSkillsResponse{}, err
 	}
@@ -1896,50 +1917,22 @@ func (d *Daemon) ListSkills(ctx context.Context, projectDir, scope string) (cont
 			continue
 		}
 
-		resolved := core.ResolveSkillPermission(skill.Name, skill.Source, core.PermissionLayerInputs{
-			User:    &userPerms,
-			Project: &projectPerms,
-			Local:   &localPerms,
-		})
-
-		grantStatus := contracts.GrantStatusNone
-		if resolved.Grant != nil {
-			if resolved.Grant.BundleSha256 == skill.BundleSha256 {
-				grantStatus = contracts.GrantStatusGranted
-			} else {
-				grantStatus = contracts.GrantStatusStale
-			}
-		}
-
 		var caps contracts.CapabilityDeclarations
 		if skill.Manifest.Capabilities != nil {
 			caps = *skill.Manifest.Capabilities
 		}
 
 		summary := contracts.ApiSkillSummary{
-			Name:           skill.Name,
-			Description:    skill.Manifest.Description,
-			Version:        skill.Manifest.Version,
-			Source:         skill.Source,
-			Mode:           skill.Mode,
-			HasUI:          skill.UIPath != "",
-			HasSettings:    skill.Manifest.Settings && skill.UIPath != "",
-			BundleSha256:   skill.BundleSha256,
-			Capabilities:   caps,
-			GrantStatus:    grantStatus,
-			GrantLayer:     resolved.EffectiveLayer,
-			RevokedLocally: resolved.RevokedLocally,
+			Name:         skill.Name,
+			Description:  skill.Manifest.Description,
+			Version:      skill.Manifest.Version,
+			Source:       skill.Source,
+			Mode:         skill.Mode,
+			HasUI:        skill.UIPath != "",
+			HasSettings:  skill.Manifest.Settings && skill.UIPath != "",
+			BundleSha256: skill.BundleSha256,
+			Capabilities: caps,
 		}
-		if len(resolved.ByLayer) > 0 {
-			summary.ByLayer = resolved.ByLayer
-		}
-		if resolved.Grant != nil {
-			summary.GrantedAt = resolved.Grant.GrantedAt
-			summary.GrantedSha256 = resolved.Grant.BundleSha256
-			grantedCaps := resolved.Grant.Capabilities
-			summary.GrantedCapabilities = &grantedCaps
-		}
-
 		skills = append(skills, summary)
 	}
 
@@ -2080,208 +2073,6 @@ func (d *Daemon) ListTasks(ctx context.Context, includeClosed, drainNotices bool
 	}, nil
 }
 
-// PermitSkill approves a SHA-256-pinned capability grant for a skill in the appropriate config layer.
-func (d *Daemon) PermitSkill(ctx context.Context, req contracts.ApiPermitRequest) (contracts.ApiPermitResponse, error) {
-	if ctx == nil {
-		ctx = context.Background()
-	}
-	d.invalidateSkillRegistryCache()
-
-	resolvedDir := d.resolveProjectDirFromParams(ctx, req.Project, req.ProjectDir)
-	if resolvedDir == "" {
-		resolvedDir = d.defaultProjectDir
-	}
-
-	skill, err := d.resolveSkillForRuntime(ctx, resolvedDir, req.Skill)
-	if err != nil {
-		return contracts.ApiPermitResponse{}, err
-	}
-	if skill == nil {
-		return contracts.ApiPermitResponse{}, fmt.Errorf(`Skill "%s" not found in %s`, req.Skill, resolvedDir)
-	}
-
-	targetLayer := contracts.LayerLocal
-	if skill.Source == contracts.SkillSourceGlobal {
-		targetLayer = contracts.LayerUser
-	} else if req.Layer == contracts.LayerProject || req.Layer == contracts.LayerLocal {
-		targetLayer = req.Layer
-	}
-
-	if targetLayer == contracts.LayerProject && skill.Mode == contracts.SkillBundleDev {
-		return contracts.ApiPermitResponse{}, fmt.Errorf(
-			`Cannot save unpinned dev-mode grant for "%s" to git-tracked project permissions. Pack the task first or approve in the Local layer.`,
-			skill.Name,
-		)
-	}
-
-	var caps contracts.CapabilityDeclarations
-	if req.Capabilities != nil {
-		caps = *req.Capabilities
-	} else if skill.Manifest.Capabilities != nil {
-		caps = *skill.Manifest.Capabilities
-	}
-
-	grantedAt := nowISO()
-	grant := contracts.PermissionGrant{
-		BundleSha256: skill.BundleSha256,
-		GrantedAt:    grantedAt,
-		Mode:         skill.Mode,
-		Capabilities: caps,
-	}
-	if skill.Mode == contracts.SkillBundleDev {
-		grant.WorkspaceRoot = resolvedDir
-	}
-
-	if err := d.permissions.SetLayerGrant(ctx, targetLayer, skill.Name, grant, resolvedDir); err != nil {
-		return contracts.ApiPermitResponse{}, err
-	}
-
-	if targetLayer == contracts.LayerProject {
-		if localData, loadErr := d.permissions.LoadLayer(ctx, contracts.LayerLocal, resolvedDir); loadErr == nil {
-			if localGrant, exists := localData.Grants[skill.Name]; exists && localGrant.Revoked {
-				_ = d.permissions.DeleteLayerGrant(ctx, contracts.LayerLocal, skill.Name, resolvedDir)
-			}
-		}
-	}
-
-	d.clearPermissionAlerts(skill.Name)
-	d.emitStudioEvent(contracts.StudioEventPermissionsChanged, map[string]any{
-		"skill": skill.Name,
-		"layer": targetLayer,
-	})
-
-	return contracts.ApiPermitResponse{
-		Skill:        skill.Name,
-		BundleSha256: skill.BundleSha256,
-		Mode:         skill.Mode,
-		Layer:        targetLayer,
-		Capabilities: caps,
-		GrantedAt:    grantedAt,
-	}, nil
-}
-
-// RevokeSkill revokes a skill grant or writes a local revocation tombstone when overriding a git-tracked project grant.
-func (d *Daemon) RevokeSkill(ctx context.Context, req contracts.ApiRevokeRequest) (contracts.ApiRevokeResponse, error) {
-	if ctx == nil {
-		ctx = context.Background()
-	}
-
-	resolvedDir := d.resolveProjectDirFromParams(ctx, req.Project, req.ProjectDir)
-	targetLayer := req.Layer
-	if targetLayer == "" {
-		if resolvedDir != "" {
-			targetLayer = contracts.LayerLocal
-		} else {
-			targetLayer = contracts.LayerUser
-		}
-	}
-
-	switch {
-	case targetLayer == contracts.LayerUser || resolvedDir == "":
-		if err := d.permissions.DeleteLayerGrant(ctx, contracts.LayerUser, req.Skill, ""); err != nil {
-			return contracts.ApiRevokeResponse{}, err
-		}
-	case targetLayer == contracts.LayerProject:
-		if err := d.permissions.DeleteLayerGrant(ctx, contracts.LayerProject, req.Skill, resolvedDir); err != nil {
-			return contracts.ApiRevokeResponse{}, err
-		}
-	default:
-		if req.ResetLocal {
-			if err := d.permissions.DeleteLayerGrant(ctx, contracts.LayerLocal, req.Skill, resolvedDir); err != nil {
-				return contracts.ApiRevokeResponse{}, err
-			}
-		} else {
-			tracked, err := d.permissions.LoadLayer(ctx, contracts.LayerProject, resolvedDir)
-			if err != nil {
-				return contracts.ApiRevokeResponse{}, err
-			}
-			if trackedGrant, exists := tracked.Grants[req.Skill]; exists && !trackedGrant.Revoked {
-				tombstone := trackedGrant
-				tombstone.GrantedAt = nowISO()
-				tombstone.Revoked = true
-				if err := d.permissions.SetLayerGrant(ctx, contracts.LayerLocal, req.Skill, tombstone, resolvedDir); err != nil {
-					return contracts.ApiRevokeResponse{}, err
-				}
-			} else {
-				if err := d.permissions.DeleteLayerGrant(ctx, contracts.LayerLocal, req.Skill, resolvedDir); err != nil {
-					return contracts.ApiRevokeResponse{}, err
-				}
-			}
-		}
-	}
-
-	d.emitStudioEvent(contracts.StudioEventPermissionsChanged, map[string]any{
-		"skill": req.Skill,
-		"layer": targetLayer,
-	})
-
-	return contracts.ApiRevokeResponse{
-		OK:    true,
-		Skill: req.Skill,
-		Layer: targetLayer,
-	}, nil
-}
-
-// ListPermissions returns skills with effective grants, backing layer files, and pending denied alerts.
-func (d *Daemon) ListPermissions(ctx context.Context, projectDir string, opts ListPermissionsOptions) (contracts.ApiPermissionsResponse, error) {
-	if ctx == nil {
-		ctx = context.Background()
-	}
-
-	scope := opts.Scope
-	if scope == "" && opts.ProjectSlug != "" {
-		scope = "project"
-	}
-
-	skillsRes, err := d.ListSkills(ctx, projectDir, scope)
-	if err != nil {
-		return contracts.ApiPermissionsResponse{}, err
-	}
-
-	absProj := absCleanPath(projectDir)
-	d.pendingMu.RLock()
-	pending := make([]contracts.PendingPermissionAlert, 0, len(d.pendingPermissions))
-	for _, alert := range d.pendingPermissions {
-		if scope == "user" {
-			if alert.Source != contracts.SkillSourceGlobal {
-				continue
-			}
-		} else if scope == "project" {
-			if alert.Source == contracts.SkillSourceGlobal {
-				continue
-			}
-			if alert.ProjectDir != "" && absCleanPath(alert.ProjectDir) != absProj {
-				continue
-			}
-		}
-		pending = append(pending, alert)
-	}
-	d.pendingMu.RUnlock()
-
-	filesProject := projectDir
-	if scope == "user" {
-		filesProject = ""
-	}
-	allFiles := d.permissions.LayerFiles(filesProject)
-	var files *contracts.PermissionLayerFiles
-	switch scope {
-	case "user":
-		files = &contracts.PermissionLayerFiles{User: allFiles.User}
-	case "project":
-		files = &contracts.PermissionLayerFiles{Project: allFiles.Project, Local: allFiles.Local}
-	default:
-		files = &contracts.PermissionLayerFiles{User: allFiles.User, Project: allFiles.Project, Local: allFiles.Local}
-	}
-
-	return contracts.ApiPermissionsResponse{
-		Scope:       scope,
-		ProjectSlug: opts.ProjectSlug,
-		Files:       files,
-		Skills:      skillsRes.Skills,
-		Pending:     pending,
-	}, nil
-}
-
 // --- Audit & Diagnostics ---
 
 // GetLayeredAuditSettings merges user, project, and local audit settings layers.
@@ -2417,21 +2208,8 @@ func (d *Daemon) ReadAudit(ctx context.Context, opts ReadAuditOptions) (contract
 		return contracts.ApiAuditResponse{}, err
 	}
 
-	var perms contracts.PermissionStoreData
-	if scope == "project" && targetProjectDir != "" {
-		projPerms, _ := d.permissions.LoadLayer(ctx, contracts.LayerProject, targetProjectDir)
-		locPerms, _ := d.permissions.LoadLayer(ctx, contracts.LayerLocal, targetProjectDir)
-		perms = core.MergePermissionStoreData(contracts.SkillSourceProject, core.PermissionLayerInputs{
-			Project: &projPerms,
-			Local:   &locPerms,
-		})
-	} else {
-		perms, _ = d.permissions.Load(ctx)
-	}
-
 	report := core.AnalyzeAuditEvents(events, core.DiagnoseOptions{
-		Permissions: &perms,
-		Thresholds:  thresholdsToPatch(auditSettings.Effective.Thresholds),
+		Thresholds: thresholdsToPatch(auditSettings.Effective.Thresholds),
 	})
 
 	// The journal rides along with its skill's audit: telemetry says what went wrong, the journal says why.
@@ -2759,9 +2537,7 @@ func applyPatchInMemory(base contracts.StudioSettings, patch contracts.StudioSet
 	if clean.Scale != nil {
 		out.Scale = *clean.Scale
 	}
-	if clean.Guardrails != nil {
-		out.Guardrails = *clean.Guardrails
-	}
+	out.Calls = core.OverlayCallControls(out.Calls, clean.Calls)
 	if clean.WorkspaceIcon != nil {
 		out.WorkspaceIcon = *clean.WorkspaceIcon
 	}
@@ -2783,7 +2559,7 @@ func isSettingsPatchEmpty(p contracts.StudioSettingsPatch) bool {
 		p.Side == nil &&
 		p.Motion == nil &&
 		p.Scale == nil &&
-		p.Guardrails == nil &&
+		p.Calls == nil &&
 		p.WorkspaceIcon == nil &&
 		p.WorkspaceColor == nil &&
 		p.WorkspaceIconColor == nil

@@ -1,7 +1,7 @@
 // Manifest schema and discovered skill metadata types for surface.json.
 package contracts
 
-// CapabilityName identifies a host capability gated by human-approved permissions.
+// CapabilityName identifies a host capability.
 type CapabilityName string
 
 const (
@@ -47,7 +47,7 @@ type NetCapabilityScope struct {
 	Hosts []string `json:"hosts"`
 }
 
-// CapabilityDeclarations holds optional per-capability scopes declared in surface.json or granted in permissions.
+// CapabilityDeclarations holds optional per-capability scopes declared in surface.json.
 type CapabilityDeclarations struct {
 	FsRead  *FsCapabilityScope   `json:"host.fs.read,omitempty"`
 	FsWrite *FsCapabilityScope   `json:"host.fs.write,omitempty"`

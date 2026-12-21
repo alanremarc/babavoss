@@ -276,6 +276,19 @@ func TestLegacyPageRecordsReadAsTasks(t *testing.T) {
 		t.Fatalf("legacy audit event read as %+v", ev)
 	}
 
+	for old, want := range map[string]AuditEvent{
+		`"decision":"allow"`: {Outcome: CallOK},
+		`"decision":"deny"`:  {Outcome: CallFailed, Code: E_CAPABILITY_DENIED},
+	} {
+		var call AuditEvent
+		if err := json.Unmarshal([]byte(`{"ts":"t","taskId":"r","skill":"review","actor":"system","kind":"syscall","capability":"host.exec","target":"git",`+old+`,"latencyMs":3}`), &call); err != nil {
+			t.Fatalf("host call: %v", err)
+		}
+		if call.Outcome != want.Outcome || call.Code != want.Code || call.Target != "git" || call.LatencyMs != 3 {
+			t.Fatalf("legacy host call %s read as %+v", old, call)
+		}
+	}
+
 	var current AuditEvent
 	if err := json.Unmarshal([]byte(`{"ts":"t","taskId":"review-2","skill":"review","kind":"view","gen":4}`), &current); err != nil {
 		t.Fatalf("current audit: %v", err)

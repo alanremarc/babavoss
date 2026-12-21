@@ -28,7 +28,7 @@ func NormalizeJournalText(raw string) (string, error) {
 	return text, nil
 }
 
-// FindJournalAnchor returns the most recent refusal, conflict, or denial inside the anchor window before now.
+// FindJournalAnchor returns the most recent refusal, conflict, or host call that did not go through inside the anchor window before now.
 // Events must be in log order (oldest first), as the AuditLog returns them for one task.
 func FindJournalAnchor(events []contracts.AuditEvent, now time.Time) *contracts.JournalAnchor {
 	for i := len(events) - 1; i >= 0; i-- {
@@ -45,9 +45,13 @@ func FindJournalAnchor(events []contracts.AuditEvent, now time.Time) *contracts.
 			return &contracts.JournalAnchor{
 				TS: ev.TS, Kind: ev.Kind, Target: ev.Handle, Outcome: strconv.Itoa(ev.Status), Reason: ev.Reason,
 			}
-		case ev.Kind == contracts.AuditKindSyscall && ev.Decision == "deny":
+		case ev.Kind == contracts.AuditKindSyscall && ev.Outcome != contracts.CallOK:
+			target := ev.Label
+			if target == "" {
+				target = string(ev.Capability)
+			}
 			return &contracts.JournalAnchor{
-				TS: ev.TS, Kind: ev.Kind, Target: string(ev.Capability), Outcome: "deny", Reason: ev.Reason,
+				TS: ev.TS, Kind: ev.Kind, Target: target, Outcome: string(ev.Outcome), Reason: ev.Reason,
 			}
 		}
 	}

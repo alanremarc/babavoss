@@ -1,4 +1,4 @@
-// CapabilityDeniedError wraps a protocol SurfaceErrorShape for denied or failed host syscalls.
+// CapabilityDeniedError wraps a protocol SurfaceErrorShape for refused or failed host syscalls.
 package capabilities
 
 import (
@@ -7,7 +7,7 @@ import (
 	"github.com/alanremarc/babavoss/backend/internal/contracts"
 )
 
-// CapabilityDeniedError represents a policy denial or internal execution error for a host.* syscall.
+// CapabilityDeniedError carries the typed reason a host call did not go through: outside its declared scope, declined, turned off, or an execution error for a host.* syscall.
 type CapabilityDeniedError struct {
 	Shape contracts.SurfaceErrorShape
 }

@@ -85,10 +85,6 @@ func (d *Daemon) sampleHealth() contracts.HostHealth {
 	sseCount := len(d.sseListeners)
 	d.sseMu.RUnlock()
 
-	d.pendingMu.RLock()
-	pendingCount := len(d.pendingPermissions)
-	d.pendingMu.RUnlock()
-
 	status := "degraded"
 	d.stateMu.RLock()
 	if d.server != nil && !d.stopped {
@@ -97,16 +93,16 @@ func (d *Daemon) sampleHealth() contracts.HostHealth {
 	d.stateMu.RUnlock()
 
 	return contracts.HostHealth{
-		Status:             status,
-		RSSBytes:           rssBytes,
-		HeapUsedBytes:      heapUsed,
-		HeapTotalBytes:     heapTotal,
-		CPUPercent:         cpuPercent,
-		OpenTasks:          browserTasks + headlessTasks,
-		BrowserTasks:       browserTasks,
-		HeadlessTasks:      headlessTasks,
-		SSEClients:         sseCount,
-		PendingPermissions: pendingCount,
+		Status:         status,
+		RSSBytes:       rssBytes,
+		HeapUsedBytes:  heapUsed,
+		HeapTotalBytes: heapTotal,
+		CPUPercent:     cpuPercent,
+		OpenTasks:      browserTasks + headlessTasks,
+		BrowserTasks:   browserTasks,
+		HeadlessTasks:  headlessTasks,
+		SSEClients:     sseCount,
+		HeldCalls:      len(d.held.list()),
 	}
 }
 

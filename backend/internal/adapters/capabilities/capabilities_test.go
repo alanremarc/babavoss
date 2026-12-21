@@ -18,125 +18,6 @@ import (
 	"github.com/alanremarc/babavoss/backend/internal/contracts"
 )
 
-type memPermissionStore struct {
-	mu      sync.Mutex
-	user    contracts.PermissionStoreData
-	project map[string]contracts.PermissionStoreData
-	local   map[string]contracts.PermissionStoreData
-}
-
-func newMemPermissionStore() *memPermissionStore {
-	return &memPermissionStore{
-		user:    contracts.PermissionStoreData{SchemaVersion: 1, Grants: map[string]contracts.PermissionGrant{}},
-		project: make(map[string]contracts.PermissionStoreData),
-		local:   make(map[string]contracts.PermissionStoreData),
-	}
-}
-
-func cloneStoreData(in contracts.PermissionStoreData) contracts.PermissionStoreData {
-	out := contracts.PermissionStoreData{
-		SchemaVersion: in.SchemaVersion,
-		Grants:        make(map[string]contracts.PermissionGrant, len(in.Grants)),
-	}
-	for k, v := range in.Grants {
-		out.Grants[k] = v
-	}
-	return out
-}
-
-func (m *memPermissionStore) Load(ctx context.Context) (contracts.PermissionStoreData, error) {
-	return m.LoadLayer(ctx, contracts.LayerUser, "")
-}
-
-func (m *memPermissionStore) Save(_ context.Context, data contracts.PermissionStoreData) error {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	m.user = cloneStoreData(data)
-	return nil
-}
-
-func (m *memPermissionStore) GetGrant(_ context.Context, skill string) (*contracts.PermissionGrant, error) {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	if g, ok := m.user.Grants[skill]; ok {
-		cp := g
-		return &cp, nil
-	}
-	return nil, nil
-}
-
-func (m *memPermissionStore) SetGrant(ctx context.Context, skill string, grant contracts.PermissionGrant) error {
-	return m.SetLayerGrant(ctx, contracts.LayerUser, skill, grant, "")
-}
-
-func (m *memPermissionStore) RevokeGrant(ctx context.Context, skill string) error {
-	return m.DeleteLayerGrant(ctx, contracts.LayerUser, skill, "")
-}
-
-func (m *memPermissionStore) LoadLayer(_ context.Context, layer contracts.ConfigLayer, projectDir string) (contracts.PermissionStoreData, error) {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	switch layer {
-	case contracts.LayerUser:
-		return cloneStoreData(m.user), nil
-	case contracts.LayerProject:
-		if d, ok := m.project[projectDir]; ok {
-			return cloneStoreData(d), nil
-		}
-	case contracts.LayerLocal:
-		if d, ok := m.local[projectDir]; ok {
-			return cloneStoreData(d), nil
-		}
-	}
-	return contracts.PermissionStoreData{SchemaVersion: 1, Grants: map[string]contracts.PermissionGrant{}}, nil
-}
-
-func (m *memPermissionStore) SetLayerGrant(_ context.Context, layer contracts.ConfigLayer, skill string, grant contracts.PermissionGrant, projectDir string) error {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	switch layer {
-	case contracts.LayerUser:
-		m.user.Grants[skill] = grant
-	case contracts.LayerProject:
-		d, ok := m.project[projectDir]
-		if !ok {
-			d = contracts.PermissionStoreData{SchemaVersion: 1, Grants: map[string]contracts.PermissionGrant{}}
-		}
-		d.Grants[skill] = grant
-		m.project[projectDir] = d
-	case contracts.LayerLocal:
-		d, ok := m.local[projectDir]
-		if !ok {
-			d = contracts.PermissionStoreData{SchemaVersion: 1, Grants: map[string]contracts.PermissionGrant{}}
-		}
-		d.Grants[skill] = grant
-		m.local[projectDir] = d
-	}
-	return nil
-}
-
-func (m *memPermissionStore) DeleteLayerGrant(_ context.Context, layer contracts.ConfigLayer, skill string, projectDir string) error {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	switch layer {
-	case contracts.LayerUser:
-		delete(m.user.Grants, skill)
-	case contracts.LayerProject:
-		if d, ok := m.project[projectDir]; ok {
-			delete(d.Grants, skill)
-		}
-	case contracts.LayerLocal:
-		if d, ok := m.local[projectDir]; ok {
-			delete(d.Grants, skill)
-		}
-	}
-	return nil
-}
-
-func (m *memPermissionStore) LayerFiles(projectDir string) contracts.LayerFiles {
-	return contracts.LayerFiles{User: "mem:user", Project: projectDir, Local: projectDir}
-}
-
 type memAuditLog struct {
 	mu     sync.Mutex
 	events map[string][]contracts.AuditEvent
@@ -217,7 +98,7 @@ func TestCapabilityDeniedErrorShapeAndUnwrap(t *testing.T) {
 	}
 }
 
-func TestDefaultDenyPinnedGrantSymlinkEscapeAndAudit(t *testing.T) {
+func TestDeclaredScopeSymlinkEscapeAndAudit(t *testing.T) {
 	ctx := context.Background()
 	workspace := canonicalizeWorkspace(t.TempDir())
 	outside := canonicalizeWorkspace(t.TempDir())
@@ -236,15 +117,8 @@ func TestDefaultDenyPinnedGrantSymlinkEscapeAndAudit(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	perms := newMemPermissionStore()
 	audit := newMemAuditLog()
-	var alerts []contracts.PendingPermissionAlert
-	caps := NewDaemonHostCapabilities(perms, audit, func(alert contracts.PendingPermissionAlert) {
-		alerts = append(alerts, alert)
-	})
-	caps.SetGuardrailsProvider(func(context.Context, string) contracts.GuardrailsMode {
-		return contracts.GuardrailsStrict
-	})
+	caps := NewDaemonHostCapabilities(audit, nil)
 	defer caps.Close()
 
 	declared := &contracts.CapabilityDeclarations{
@@ -259,30 +133,9 @@ func TestDefaultDenyPinnedGrantSymlinkEscapeAndAudit(t *testing.T) {
 		WorkspaceRoot: workspace,
 	}
 
-	// 1. Default deny before grant.
-	_, err := caps.Execute(ctx, contracts.CapFsWrite, contracts.FsWriteParams{
-		Path:    "notes/hello.md",
-		Content: strPtr("hi"),
-	}, sctx)
 	var denied *CapabilityDeniedError
-	if !errors.As(err, &denied) || denied.Shape.Code != contracts.E_CAPABILITY_DENIED {
-		t.Fatalf("expected CapabilityDeniedError on default-deny, got %v", err)
-	}
-	if len(alerts) != 1 || alerts[0].Capability != contracts.CapFsWrite || alerts[0].Target != "notes/hello.md" {
-		t.Fatalf("unexpected onDenied alert: %+v", alerts)
-	}
 
-	// 2. Approve pinned grant in project layer.
-	if err := perms.SetLayerGrant(ctx, contracts.LayerProject, "notes", contracts.PermissionGrant{
-		BundleSha256: "sha-v1",
-		GrantedAt:    "2026-12-17T20:00:00Z",
-		Mode:         contracts.SkillBundlePacked,
-		Capabilities: *declared,
-	}, workspace); err != nil {
-		t.Fatal(err)
-	}
-
-	// 3. Allowed atomic write + read.
+	// 1. Allowed atomic write + read.
 	writeRes, err := caps.Execute(ctx, contracts.CapFsWrite, contracts.FsWriteParams{
 		Path:    "notes/nested/hello.md",
 		Content: strPtr("hello surface"),
@@ -306,7 +159,7 @@ func TestDefaultDenyPinnedGrantSymlinkEscapeAndAudit(t *testing.T) {
 		t.Fatalf("unexpected read content: %+v", rr)
 	}
 
-	// 4. Symlink escape outside allowed root is blocked (existing target).
+	// 2. Symlink escape outside allowed root is blocked (existing target).
 	_, err = caps.Execute(ctx, contracts.CapFsRead, contracts.FsReadParams{
 		Path: "notes/escape.txt",
 	}, sctx)
@@ -314,7 +167,7 @@ func TestDefaultDenyPinnedGrantSymlinkEscapeAndAudit(t *testing.T) {
 		t.Fatalf("expected symlink read blocked, got %v", err)
 	}
 
-	// 5. Dangling symlink escape on write is blocked.
+	// 3. Dangling symlink escape on write is blocked.
 	_, err = caps.Execute(ctx, contracts.CapFsWrite, contracts.FsWriteParams{
 		Path:    "notes/dangling.txt",
 		Content: strPtr("pwned"),
@@ -326,7 +179,7 @@ func TestDefaultDenyPinnedGrantSymlinkEscapeAndAudit(t *testing.T) {
 		t.Fatalf("dangling symlink target should not have been created outside workspace")
 	}
 
-	// 6. Allowed exec works; unallowlisted exec is blocked.
+	// 4. Allowed exec works; unallowlisted exec is blocked.
 	execRes, err := caps.Execute(ctx, contracts.CapExec, contracts.ExecParams{
 		Command: "echo",
 		Args:    []string{"ok"},
@@ -346,17 +199,7 @@ func TestDefaultDenyPinnedGrantSymlinkEscapeAndAudit(t *testing.T) {
 		t.Fatalf("expected unallowlisted ls blocked, got %v", err)
 	}
 
-	// 7. SHA-256 hash mismatch is denied.
-	tamperedCtx := sctx
-	tamperedCtx.Skill.BundleSha256 = "sha-tampered"
-	_, err = caps.Execute(ctx, contracts.CapFsRead, contracts.FsReadParams{
-		Path: "notes/nested/hello.md",
-	}, tamperedCtx)
-	if !errors.As(err, &denied) || !strings.Contains(denied.Shape.Message, "bundleSha256 mismatch") {
-		t.Fatalf("expected bundleSha256 mismatch denial, got %v", err)
-	}
-
-	// 8. Verify audit log counts.
+	// 5. Verify audit log counts.
 	events, err := audit.Read(ctx, "p-cap1")
 	if err != nil {
 		t.Fatal(err)
@@ -366,136 +209,23 @@ func TestDefaultDenyPinnedGrantSymlinkEscapeAndAudit(t *testing.T) {
 		if ev.Kind != contracts.AuditKindSyscall {
 			t.Fatalf("expected syscall audit kind, got %q", ev.Kind)
 		}
-		switch ev.Decision {
-		case "allow":
+		switch {
+		case ev.Outcome == contracts.CallOK:
 			allows++
-		case "deny":
+		case ev.Code == contracts.E_CAPABILITY_DENIED:
 			denies++
 		}
 	}
-	if allows != 3 || denies != 5 {
-		t.Fatalf("expected 3 allows and 5 denies, got allows=%d denies=%d", allows, denies)
-	}
-	if len(alerts) != 5 {
-		t.Fatalf("expected 5 onDenied alerts, got %d", len(alerts))
-	}
-}
-
-func TestAuditFirstDefaultAndLocalRevocation(t *testing.T) {
-	ctx := context.Background()
-	workspace := canonicalizeWorkspace(t.TempDir())
-	if err := os.WriteFile(filepath.Join(workspace, "note.txt"), []byte("hello audit"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-
-	perms := newMemPermissionStore()
-	audit := newMemAuditLog()
-	caps := NewDaemonHostCapabilities(perms, audit, nil)
-	defer caps.Close()
-
-	declared := &contracts.CapabilityDeclarations{
-		FsRead: &contracts.FsCapabilityScope{Paths: []string{"$WORKSPACE/**"}},
-	}
-	sctx := contracts.HostSyscallContext{TaskID: "p-audit", Skill: makeTestSkill(workspace, declared), WorkspaceRoot: workspace}
-
-	// Default audit mode allows declared read without a manual grant and logs allow.
-	res, err := caps.Execute(ctx, contracts.CapFsRead, contracts.FsReadParams{Path: "note.txt"}, sctx)
-	if err != nil {
-		t.Fatalf("expected declared read allowed in default audit mode, got %v", err)
-	}
-	rr := res.(contracts.FsReadResult)
-	if rr.Content == nil || *rr.Content != "hello audit" {
-		t.Fatalf("unexpected read content: %+v", rr)
-	}
-	events, err := audit.Read(ctx, "p-audit")
-	if err != nil || len(events) != 1 || events[0].Decision != "allow" {
-		t.Fatalf("expected 1 allow audit event, got %+v (err=%v)", events, err)
-	}
-
-	// Local revocation tombstone blocks even in audit mode.
-	_ = perms.SetLayerGrant(ctx, contracts.LayerLocal, "notes", contracts.PermissionGrant{
-		BundleSha256: "sha-v1",
-		GrantedAt:    "2026-12-18T14:00:00Z",
-		Revoked:      true,
-	}, workspace)
-	var denied *CapabilityDeniedError
-	if _, err := caps.Execute(ctx, contracts.CapFsRead, contracts.FsReadParams{Path: "note.txt"}, sctx); !errors.As(err, &denied) {
-		t.Fatalf("expected local revocation to deny in audit mode, got %v", err)
-	}
-}
-
-func TestThreeLayerPermissionResolution(t *testing.T) {
-	ctx := context.Background()
-	workspace := canonicalizeWorkspace(t.TempDir())
-	if err := os.WriteFile(filepath.Join(workspace, "a.txt"), []byte("alpha"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-
-	perms := newMemPermissionStore()
-	audit := newMemAuditLog()
-	caps := NewDaemonHostCapabilities(perms, audit, nil)
-	caps.SetGuardrailsProvider(func(context.Context, string) contracts.GuardrailsMode {
-		return contracts.GuardrailsStrict
-	})
-	defer caps.Close()
-
-	declared := &contracts.CapabilityDeclarations{
-		FsRead: &contracts.FsCapabilityScope{Paths: []string{"$WORKSPACE/**"}},
-	}
-	skill := makeTestSkill(workspace, declared)
-	sctx := contracts.HostSyscallContext{TaskID: "p-layers", Skill: skill, WorkspaceRoot: workspace}
-
-	// Grant in project layer -> allowed.
-	_ = perms.SetLayerGrant(ctx, contracts.LayerProject, "notes", contracts.PermissionGrant{
-		BundleSha256: "sha-v1",
-		GrantedAt:    "2026-12-17T20:00:00Z",
-		Mode:         contracts.SkillBundlePacked,
-		Capabilities: *declared,
-	}, workspace)
-
-	if _, err := caps.Execute(ctx, contracts.CapFsRead, map[string]any{"path": "a.txt"}, sctx); err != nil {
-		t.Fatalf("expected project grant to allow read, got %v", err)
-	}
-
-	// Local revocation tombstone overrides project grant -> denied.
-	_ = perms.SetLayerGrant(ctx, contracts.LayerLocal, "notes", contracts.PermissionGrant{
-		BundleSha256: "sha-v1",
-		GrantedAt:    "2026-12-17T21:00:00Z",
-		Revoked:      true,
-	}, workspace)
-
-	var denied *CapabilityDeniedError
-	if _, err := caps.Execute(ctx, contracts.CapFsRead, map[string]any{"path": "a.txt"}, sctx); !errors.As(err, &denied) {
-		t.Fatalf("expected local revocation tombstone to deny read, got %v", err)
-	}
-
-	// Global skill uses user layer (not project/local).
-	globalSkill := skill
-	globalSkill.Source = contracts.SkillSourceGlobal
-	globalCtx := contracts.HostSyscallContext{TaskID: "p-global", Skill: globalSkill, WorkspaceRoot: workspace}
-	if _, err := caps.Execute(ctx, contracts.CapFsRead, map[string]any{"path": "a.txt"}, globalCtx); !errors.As(err, &denied) {
-		t.Fatalf("expected global skill without user grant to be denied, got %v", err)
-	}
-	_ = perms.SetLayerGrant(ctx, contracts.LayerUser, "notes", contracts.PermissionGrant{
-		BundleSha256: "sha-v1",
-		GrantedAt:    "2026-12-17T21:05:00Z",
-		Mode:         contracts.SkillBundlePacked,
-		Capabilities: *declared,
-	}, "")
-	if _, err := caps.Execute(ctx, contracts.CapFsRead, map[string]any{"path": "a.txt"}, globalCtx); err != nil {
-		t.Fatalf("expected user grant to allow global skill read, got %v", err)
+	if allows != 3 || denies != 3 {
+		t.Fatalf("expected 3 allows and 3 denies, got allows=%d denies=%d", allows, denies)
 	}
 }
 
 func TestFsReadWriteDeleteAndBase64(t *testing.T) {
 	ctx := context.Background()
 	workspace := canonicalizeWorkspace(t.TempDir())
-	perms := newMemPermissionStore()
 	audit := newMemAuditLog()
-	caps := NewDaemonHostCapabilities(perms, audit, nil)
-	caps.SetGuardrailsProvider(func(context.Context, string) contracts.GuardrailsMode {
-		return contracts.GuardrailsStrict
-	})
+	caps := NewDaemonHostCapabilities(audit, nil)
 	defer caps.Close()
 
 	declared := &contracts.CapabilityDeclarations{
@@ -503,12 +233,6 @@ func TestFsReadWriteDeleteAndBase64(t *testing.T) {
 		FsWrite: &contracts.FsCapabilityScope{Paths: []string{"$WORKSPACE/**"}},
 	}
 	skill := makeTestSkill(workspace, declared)
-	_ = perms.SetLayerGrant(ctx, contracts.LayerProject, "notes", contracts.PermissionGrant{
-		BundleSha256: "sha-v1",
-		GrantedAt:    "2026-12-17T20:00:00Z",
-		Mode:         contracts.SkillBundlePacked,
-		Capabilities: *declared,
-	}, workspace)
 	sctx := contracts.HostSyscallContext{TaskID: "p-fs", Skill: skill, WorkspaceRoot: workspace}
 
 	rawBytes := []byte{0x00, 0x01, 0xfe, 0xff, 'o', 'k'}
@@ -592,24 +316,14 @@ func TestFsWatchAndCloseWatches(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	perms := newMemPermissionStore()
 	audit := newMemAuditLog()
-	caps := NewDaemonHostCapabilities(perms, audit, nil)
-	caps.SetGuardrailsProvider(func(context.Context, string) contracts.GuardrailsMode {
-		return contracts.GuardrailsStrict
-	})
+	caps := NewDaemonHostCapabilities(audit, nil)
 	defer caps.Close()
 
 	declared := &contracts.CapabilityDeclarations{
 		FsWatch: &contracts.FsCapabilityScope{Paths: []string{"$WORKSPACE/watched/**"}},
 	}
 	skill := makeTestSkill(workspace, declared)
-	_ = perms.SetLayerGrant(ctx, contracts.LayerProject, "notes", contracts.PermissionGrant{
-		BundleSha256: "sha-v1",
-		GrantedAt:    "2026-12-17T20:00:00Z",
-		Mode:         contracts.SkillBundlePacked,
-		Capabilities: *declared,
-	}, workspace)
 
 	eventCh := make(chan contracts.FsWatchEvent, 16)
 	sctx := contracts.HostSyscallContext{
@@ -678,12 +392,8 @@ func TestExecTimeoutNonZeroAndCwdEscape(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	perms := newMemPermissionStore()
 	audit := newMemAuditLog()
-	caps := NewDaemonHostCapabilities(perms, audit, nil)
-	caps.SetGuardrailsProvider(func(context.Context, string) contracts.GuardrailsMode {
-		return contracts.GuardrailsStrict
-	})
+	caps := NewDaemonHostCapabilities(audit, nil)
 	defer caps.Close()
 
 	declared := &contracts.CapabilityDeclarations{
@@ -693,12 +403,6 @@ func TestExecTimeoutNonZeroAndCwdEscape(t *testing.T) {
 		},
 	}
 	skill := makeTestSkill(workspace, declared)
-	_ = perms.SetLayerGrant(ctx, contracts.LayerProject, "notes", contracts.PermissionGrant{
-		BundleSha256: "sha-v1",
-		GrantedAt:    "2026-12-17T20:00:00Z",
-		Mode:         contracts.SkillBundlePacked,
-		Capabilities: *declared,
-	}, workspace)
 	sctx := contracts.HostSyscallContext{TaskID: "p-exec", Skill: skill, WorkspaceRoot: workspace}
 
 	// Non-zero exit code returns ExecResult cleanly (not an error).
@@ -756,12 +460,8 @@ func TestHostNetAllowlistManualRedirectAndAuditSanitization(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	perms := newMemPermissionStore()
 	audit := newMemAuditLog()
-	caps := NewDaemonHostCapabilities(perms, audit, nil)
-	caps.SetGuardrailsProvider(func(context.Context, string) contracts.GuardrailsMode {
-		return contracts.GuardrailsStrict
-	})
+	caps := NewDaemonHostCapabilities(audit, nil)
 	defer caps.Close()
 
 	declared := &contracts.CapabilityDeclarations{
@@ -770,12 +470,6 @@ func TestHostNetAllowlistManualRedirectAndAuditSanitization(t *testing.T) {
 		},
 	}
 	skill := makeTestSkill(workspace, declared)
-	_ = perms.SetLayerGrant(ctx, contracts.LayerProject, "notes", contracts.PermissionGrant{
-		BundleSha256: "sha-v1",
-		GrantedAt:    "2026-12-17T20:00:00Z",
-		Mode:         contracts.SkillBundlePacked,
-		Capabilities: *declared,
-	}, workspace)
 	sctx := contracts.HostSyscallContext{TaskID: "p-net", Skill: skill, WorkspaceRoot: workspace}
 
 	// Allowed POST with headers, body, and secret query param (stripped in audit).

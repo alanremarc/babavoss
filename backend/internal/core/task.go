@@ -510,6 +510,14 @@ func (r *TaskRegistry) NoteReload(taskID string) (contracts.TaskSnapshot, bool) 
 	return r.toSnapshotLocked(rec), true
 }
 
+// NoteAnswered queues how an operation ended after the person answered the host call it was waiting on.
+func (r *TaskRegistry) NoteAnswered(taskID, skill, text string) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.pushNoticeLocked(taskID, skill, contracts.TaskNoticeAnswered)
+	r.notices[len(r.notices)-1].Text = text
+}
+
 // Remove deletes a task record from the registry.
 func (r *TaskRegistry) Remove(taskID string) bool {
 	r.mu.Lock()
