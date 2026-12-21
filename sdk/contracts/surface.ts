@@ -1,7 +1,8 @@
 // Skill VM surface global contract, ViewSnapshot, ActResult, and host capability client types
 
+import type { CallLabel } from "./calls.ts"
 import type { SurfaceErrorShape } from "./errors.ts"
-import type { ConfigLayer } from "./permissions.ts"
+import type { ConfigLayer } from "./scope.ts"
 import type { LayeredSkillSettingsSnapshot, SkillSettingsValues } from "./settings.ts"
 
 export interface HandleParamHint {
@@ -53,7 +54,7 @@ export interface SurfaceGlobal {
 
 export type SurfaceRuntime = SurfaceGlobal
 
-export interface FsReadParams {
+export interface FsReadParams extends CallLabel {
   readonly path: string
   readonly encoding?: "utf8" | "base64"
   readonly listDir?: boolean
@@ -65,7 +66,7 @@ export interface FsReadResult {
   readonly entries?: readonly string[]
 }
 
-export interface FsWriteParams {
+export interface FsWriteParams extends CallLabel {
   readonly path: string
   readonly content?: string
   readonly encoding?: "utf8" | "base64"
@@ -78,7 +79,7 @@ export interface FsWriteResult {
   readonly removed?: boolean
 }
 
-export interface FsWatchParams {
+export interface FsWatchParams extends CallLabel {
   readonly path: string
 }
 
@@ -88,7 +89,7 @@ export interface FsWatchEvent {
   readonly eventType: "rename" | "change"
 }
 
-export interface ExecParams {
+export interface ExecParams extends CallLabel {
   readonly command: string
   readonly args?: readonly string[]
   readonly cwd?: string
@@ -101,7 +102,7 @@ export interface ExecResult {
   readonly stderr: string
 }
 
-export interface NetParams {
+export interface NetParams extends CallLabel {
   readonly url: string
   readonly method?: string
   readonly headers?: Readonly<Record<string, string>>

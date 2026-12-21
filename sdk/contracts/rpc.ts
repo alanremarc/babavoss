@@ -1,11 +1,12 @@
 // WebSocket RPC frames between Baba Studio Host and Task VMs plus CLI/Studio control API envelopes
 
 import type { AuditEvent, AuditSettingsPatch, DiagnosticReport, JournalEntry, LayeredAuditSettings } from "./audit.ts"
+import type { CallCause, HeldCall } from "./calls.ts"
 import type { ViewDiff, ViewReadResult } from "./diff.ts"
 import type { SurfaceErrorShape } from "./errors.ts"
 import type { CapabilityDeclarations, CapabilityName, SkillBundleMode, SkillSourceKind } from "./manifest.ts"
 import type { TaskNotice, TaskRuntimeKind } from "./task.ts"
-import type { ConfigLayer, PermissionGrant, PermissionLayerFiles } from "./permissions.ts"
+import type { ConfigLayer } from "./scope.ts"
 import type { LayeredSkillSettingsSnapshot, SkillSettingsValues, StudioSettings } from "./settings.ts"
 import type { ActResult, FsWatchEvent, ViewSnapshot } from "./surface.ts"
 
@@ -37,6 +38,7 @@ export type RpcClientToDaemon =
       readonly id: string
       readonly method: CapabilityName
       readonly params: unknown
+      readonly cause?: CallCause
     }
   | {
       readonly type: "person_act"
@@ -115,6 +117,7 @@ export type RpcDaemonToClient =
       readonly type: "vm_view"
       readonly id: string
       readonly route: string
+      readonly cause?: CallCause
     }
   | {
       readonly type: "vm_act"
@@ -122,6 +125,7 @@ export type RpcDaemonToClient =
       readonly handle: string
       readonly payload?: unknown
       readonly route?: string
+      readonly cause?: CallCause
     }
   | {
       readonly type: "vm_dump"
@@ -171,8 +175,6 @@ export type RpcDaemonToClient =
       readonly error: SurfaceErrorShape
     }
 
-export type SkillGrantStatus = "none" | "granted" | "stale"
-
 export interface ApiSkillSummary {
   readonly name: string
   readonly description: string
@@ -183,13 +185,6 @@ export interface ApiSkillSummary {
   readonly hasSettings?: boolean
   readonly bundleSha256: string
   readonly capabilities: CapabilityDeclarations
-  readonly grantStatus: SkillGrantStatus
-  readonly grantLayer?: ConfigLayer
-  readonly revokedLocally?: boolean
-  readonly byLayer?: Readonly<Partial<Record<ConfigLayer, PermissionGrant>>>
-  readonly grantedAt?: string
-  readonly grantedSha256?: string
-  readonly grantedCapabilities?: CapabilityDeclarations
 }
 
 export interface ProjectRecord {
@@ -359,6 +354,8 @@ export interface ApiViewResponse {
   readonly skill: string
   readonly notices: readonly TaskNotice[]
   readonly result: ViewReadResult
+  // This task's host calls that still need the person's answer.
+  readonly waiting?: readonly HeldCall[]
 }
 
 export interface ApiActRequest {
@@ -408,8 +405,20 @@ export interface ApiActConflictResponse {
   readonly journalInvite?: boolean
 }
 
+// The act has not finished. It continues once the person answers this host call.
+export interface ApiActWaitingResponse {
+  readonly ok: false
+  readonly status: 202
+  readonly taskId: string
+  readonly skill: string
+  readonly gen: number
+  readonly waiting: HeldCall
+  readonly notices: readonly TaskNotice[]
+}
+
 export type ApiActResponse =
   | ApiActOkResponse
+  | ApiActWaitingResponse
   | ApiActRefusalResponse
   | ApiActConflictResponse
 
@@ -438,7 +447,7 @@ export interface ApiBatchStepResult {
   readonly index: number
   readonly step: ApiBatchStep
   readonly ok: boolean
-  readonly status: 200 | 409 | 422 | 500
+  readonly status: 200 | 202 | 409 | 422 | 500
   readonly gen?: number
   readonly view?: ViewReadResult
   readonly act?: ApiActResponse
@@ -449,56 +458,6 @@ export interface ApiBatchResponse {
   readonly ok: boolean
   readonly notices: readonly TaskNotice[]
   readonly results: readonly ApiBatchStepResult[]
-}
-
-export interface ApiPermitRequest {
-  readonly skill: string
-  readonly projectDir?: string
-  readonly project?: string
-  readonly layer?: ConfigLayer
-  readonly capabilities?: CapabilityDeclarations
-}
-
-export interface ApiPermitResponse {
-  readonly skill: string
-  readonly bundleSha256: string
-  readonly mode: SkillBundleMode
-  readonly layer?: ConfigLayer
-  readonly capabilities: CapabilityDeclarations
-  readonly grantedAt: string
-}
-
-export interface ApiRevokeRequest {
-  readonly skill: string
-  readonly projectDir?: string
-  readonly project?: string
-  readonly layer?: ConfigLayer
-  readonly resetLocal?: boolean
-}
-
-export interface ApiRevokeResponse {
-  readonly ok: true
-  readonly skill: string
-  readonly layer?: ConfigLayer
-}
-
-export interface PendingPermissionAlert {
-  readonly skill: string
-  readonly taskId: string
-  readonly capability: CapabilityName
-  readonly target: string
-  readonly reason: string
-  readonly at: string
-  readonly projectDir?: string
-  readonly source?: SkillSourceKind
-}
-
-export interface ApiPermissionsResponse {
-  readonly scope?: "user" | "project"
-  readonly projectSlug?: string
-  readonly files?: PermissionLayerFiles
-  readonly skills: readonly ApiSkillSummary[]
-  readonly pending: readonly PendingPermissionAlert[]
 }
 
 export interface ApiAuditResponse {
@@ -549,7 +508,7 @@ export interface HostHealth {
   readonly browserTasks: number
   readonly headlessTasks: number
   readonly sseClients: number
-  readonly pendingPermissions: number
+  readonly heldCalls: number
 }
 
 export interface ApiStatusResponse {
@@ -584,11 +543,10 @@ export type StudioEventKind =
   | "snapshots_changed"
   | "projects_changed"
   | "skills_changed"
-  | "permissions_changed"
   | "settings_changed"
   | "audit_event"
   | "task_reloaded"
-  | "permission_denied"
+  | "calls_changed"
 
 export interface StudioEvent {
   readonly type: StudioEventKind

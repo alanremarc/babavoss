@@ -149,7 +149,7 @@ func intPtr(v int) *int {
 	return &v
 }
 
-// AnalyzeAuditEvents inspects audit events and flags view bloat, refusal loops, conflict churn, slow paths, denied and unused grants.
+// AnalyzeAuditEvents inspects audit events and flags view bloat, refusal loops, conflict churn, slow paths, and denied capabilities.
 func AnalyzeAuditEvents(events []contracts.AuditEvent, opts DiagnoseOptions) contracts.DiagnosticReport {
 	thresholds := resolveThresholds(opts.Thresholds)
 

@@ -15,13 +15,15 @@ export type TaskTransitionReason =
   | "idle_evict"
   | "shutdown"
 
-export type TaskNoticeKind = "opened_by_person" | "closed_by_person" | "reloaded"
+export type TaskNoticeKind = "opened_by_person" | "closed_by_person" | "reloaded" | "answered"
 
 export interface TaskNotice {
   readonly kind: TaskNoticeKind
   readonly taskId: string
   readonly skill: string
   readonly at: string
+  // Set on "answered": how the operation ended after the person answered the host call it waited on.
+  readonly text?: string
 }
 
 export interface TaskTransitionEffect {

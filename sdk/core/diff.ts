@@ -307,6 +307,10 @@ export function formatNotices(notices: readonly TaskNotice[]): string {
 
   return notices
     .map((n) => {
+      if (n.kind === "answered") {
+        return `notice: ${n.skill} (${n.taskId}): ${n.text ?? ""}`
+      }
+
       const label = n.kind === "opened_by_person"
         ? "opened by person"
         : n.kind === "closed_by_person"

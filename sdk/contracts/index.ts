@@ -1,11 +1,12 @@
 // Barrel export for Layer 0 pure TypeScript contracts
 
 export * from "./audit.ts"
+export * from "./calls.ts"
 export * from "./diff.ts"
 export * from "./errors.ts"
 export * from "./manifest.ts"
 export * from "./task.ts"
-export * from "./permissions.ts"
+export * from "./scope.ts"
 export * from "./rpc.ts"
 export * from "./save.ts"
 export * from "./settings.ts"

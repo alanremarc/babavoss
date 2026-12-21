@@ -14,11 +14,9 @@ import type {
   FsWatchParams,
   FsWriteParams,
   FsWriteResult,
-  GuardrailsMode,
   HostCapabilityClient,
   NetParams,
   NetResult,
-  PermissionStoreData,
   SurfaceErrorShape,
   SurfaceGlobal,
   ViewDiff,
@@ -103,7 +101,7 @@ export interface MockHostHandlers {
 export interface RecordedSyscall {
   readonly method: CapabilityName
   readonly params: unknown
-  readonly decision: "allow" | "deny"
+  readonly allowed: boolean
   readonly reason?: string
 }
 
@@ -111,9 +109,6 @@ export interface StoryOptions {
   readonly skill?: string
   readonly workspaceRoot?: string
   readonly declaredCapabilities?: CapabilityDeclarations
-  readonly grantedCapabilities?: CapabilityDeclarations
-  readonly guardrails?: GuardrailsMode
-  readonly bundleSha256?: string
   readonly create: (host: HostCapabilityClient) => SurfaceGlobal | Promise<SurfaceGlobal>
   readonly host?: MockHostHandlers
   readonly initialSnapshot?: unknown
@@ -158,54 +153,32 @@ function createMockHost(
 ): HostCapabilityClient {
   const skill = options.skill ?? "story-skill"
   const workspaceRoot = options.workspaceRoot ?? "/workspace"
-  const bundleSha256 = options.bundleSha256 ?? "story-sha256"
   const declared = options.declaredCapabilities
-  const granted = options.grantedCapabilities
   const handlers = options.host ?? {}
   let watchSeq = 0
-
-  const store: PermissionStoreData = granted
-    ? {
-        schemaVersion: 1,
-        grants: {
-          [skill]: {
-            bundleSha256,
-            grantedAt: "2026-01-01T00:00:00.000Z",
-            mode: "packed",
-            capabilities: granted,
-          },
-        },
-      }
-    : { schemaVersion: 1, grants: {} }
 
   function enforce(
     capability: CapabilityName,
     extra: { targetPath?: string; command?: string; cwd?: string; netUrl?: string },
     params: unknown,
   ): void {
-    const decision = evaluateCapability(
-      {
-        skill,
-        capability,
-        bundleSha256,
-        bundleMode: "packed",
-        workspaceRoot,
-        declared,
-        ...(options.guardrails !== undefined ? { guardrails: options.guardrails } : {}),
-        ...(extra.targetPath !== undefined ? { targetPath: extra.targetPath, canonicalTargetPath: extra.targetPath } : {}),
-        ...(extra.command !== undefined ? { command: extra.command } : {}),
-        ...(extra.cwd !== undefined ? { cwd: extra.cwd, canonicalCwd: extra.cwd } : {}),
-        ...(extra.netUrl !== undefined ? { netUrl: extra.netUrl } : {}),
-      },
-      store,
-    )
+    const decision = evaluateCapability({
+      skill,
+      capability,
+      workspaceRoot,
+      declared,
+      ...(extra.targetPath !== undefined ? { targetPath: extra.targetPath, canonicalTargetPath: extra.targetPath } : {}),
+      ...(extra.command !== undefined ? { command: extra.command } : {}),
+      ...(extra.cwd !== undefined ? { cwd: extra.cwd, canonicalCwd: extra.cwd } : {}),
+      ...(extra.netUrl !== undefined ? { netUrl: extra.netUrl } : {}),
+    })
 
     if (!decision.allowed) {
-      syscalls.push({ method: capability, params, decision: "deny", reason: decision.reason })
+      syscalls.push({ method: capability, params, allowed: false, reason: decision.reason })
       throw new MockHostError({ code: decision.code, message: decision.reason })
     }
 
-    syscalls.push({ method: capability, params, decision: "allow" })
+    syscalls.push({ method: capability, params, allowed: true })
   }
 
   return {

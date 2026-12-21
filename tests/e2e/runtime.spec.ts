@@ -1,10 +1,10 @@
-// End-to-end black-box runtime verification across the Go `baba` binary, QuickJS headless sandbox, WS browser promotion, live reload, permissions, audit, and the agent journal
+// End-to-end black-box runtime verification across the Go `baba` binary, QuickJS headless sandbox, WS browser promotion, live reload, held host calls, audit, and the agent journal
 
 import { afterEach, describe, expect, it } from "bun:test"
 import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import type { ApiTasksResponse, ApiPermissionsResponse, AuditEvent, SaveEnvelope } from "../../sdk/contracts/index.ts"
+import type { ApiTasksResponse, ApiHeldCallsResponse, AuditEvent, SaveEnvelope } from "../../sdk/contracts/index.ts"
 import { connectSurface } from "../../sdk/client/index.ts"
 import { createImagineSurface } from "../../skills/imagine/surface.ts"
 import { REPO_ROOT, runGoBaba, startGoDaemon, type GoDaemonHandle } from "../support/go-daemon.ts"
@@ -42,7 +42,7 @@ afterEach(async () => {
 })
 
 describe("Baba Studio Go binary E2E runtime", () => {
-  it("runs taskId open -> headless QJS act + auto-checkpoint -> browser promotion + notice -> 409 conflict -> hash-pinned permissions + tamper deny -> close & resume -> audit diagnose -> live reload & bootId rotation", async () => {
+  it("runs taskId open -> headless QJS act + auto-checkpoint -> browser promotion + notice -> 409 conflict -> held call approve + decline -> close & resume -> audit diagnose -> live reload & bootId rotation", async () => {
     const home = await makeTempDir("surface-e2e-home-")
     const project = await makeTempDir("surface-e2e-proj-")
 
@@ -77,7 +77,7 @@ describe("Baba Studio Go binary E2E runtime", () => {
     expect(act1.exitCode).toBe(0)
     expect(act1.stdout).toContain(`200 OK imagine (${imagineTaskId}) (gen 1)`)
 
-    const savePath = join(home, "saves", `${imagineTaskId}.save.json`)
+    const savePath = join(home, "state", "tasks", "saves", `${imagineTaskId}.save.json`)
     const saved1 = JSON.parse(await readFile(savePath, "utf8")) as SaveEnvelope
     expect(saved1.schemaVersion).toBe(1)
     expect(saved1.taskId).toBe(imagineTaskId)
@@ -169,7 +169,7 @@ describe("Baba Studio Go binary E2E runtime", () => {
     const activeBoardNow = browserViewNow.facts.active as { widgets: unknown[] }
     expect(activeBoardNow.widgets.length).toBe(2)
 
-    // 4. Audit-first default allows declared save_board without a manual grant and writes audit trace
+    // 4. A change runs by default without asking
     const auditSave = await runGoBaba([imagineTaskId, "save_board", "--gen", "3"], { home, cwd: project })
     expect(auditSave.exitCode).toBe(0)
     expect(auditSave.stdout).toContain(`200 OK imagine (${imagineTaskId}) (gen 4)`)
@@ -177,39 +177,43 @@ describe("Baba Studio Go binary E2E runtime", () => {
     expect(savedCanvas).toContain("Human Host Node")
     expect(savedCanvas).toContain("Agent VM Node")
 
-    // Opt into strict guardrails for this project -> ungranted save_board is now denied & surfaces pending alert
-    const strictRes = await daemon.api("/__api/settings", {
+    // Ask before an agent changes files -> the act is held, says so, and finishes once approved
+    const askRes = await daemon.api("/__api/settings", {
       method: "PATCH",
-      body: JSON.stringify({ layer: "local", projectDir: project, guardrails: "strict" }),
+      body: JSON.stringify({ layer: "local", projectDir: project, calls: { kinds: { change: { agent: "ask" } } } }),
     })
-    expect(strictRes.status).toBe(200)
+    expect(askRes.status).toBe(200)
 
-    const deniedSave = await runGoBaba([imagineTaskId, "save_board", "--gen", "4"], { home, cwd: project })
-    expect(deniedSave.exitCode).not.toBe(0)
+    const answerHeldSave = async (approve: boolean): Promise<void> => {
+      const { data } = await daemon.api<ApiHeldCallsResponse>("/__api/calls")
+      // This tab is a bare client without the page's injected bridge, so the host cannot tell the cause and says so.
+      expect(data.calls.map((c) => [c.label, c.kind, c.cause.actor])).toEqual([["Save board", "change", "system"]])
+      const answered = await daemon.api<ApiHeldCallsResponse>(`/__api/calls/${data.calls[0]!.id}`, {
+        method: "POST",
+        body: JSON.stringify({ approve }),
+      })
+      expect(answered.status).toBe(200)
+      expect(answered.data.calls).toEqual([])
+    }
+    const readSavedGen = async (): Promise<number> => (JSON.parse(await readFile(savePath, "utf8")) as SaveEnvelope).gen
 
-    const permsBefore = await daemon.api<ApiPermissionsResponse>(`/__api/permissions?project=${encodeURIComponent(project)}`)
-    expect(permsBefore.status).toBe(200)
-    expect(permsBefore.data.pending.some((p) => p.skill === "imagine" && p.capability === "host.fs.write")).toBe(true)
+    const heldSave = await runGoBaba([imagineTaskId, "save_board", "--gen", "4"], { home, cwd: project })
+    expect(heldSave.exitCode).toBe(4)
+    expect(heldSave.stdout).toContain(`202 Waiting imagine (${imagineTaskId})`)
+    expect(heldSave.stdout).toContain("Save board")
+    await answerHeldSave(true)
+    await pollUntil(async () => (await readSavedGen()) === 5)
 
-    // Approve grant at Baba Studio level -> clears alert and enables save_board under strict guardrails
-    const permitRes = await runGoBaba(["permit", "imagine", "--project", project], { home, cwd: project })
-    expect(permitRes.exitCode).toBe(0)
-    expect(permitRes.stdout).toContain("permitted imagine (packed, bundleSha256=")
+    // Declining the next one leaves the task as it was
+    const declinedSave = await runGoBaba([imagineTaskId, "save_board", "--gen", "5"], { home, cwd: project })
+    expect(declinedSave.exitCode).toBe(4)
+    await answerHeldSave(false)
+    await pollUntil(async () => {
+      const audit = await readFile(join(home, "state", "audit", `${imagineTaskId}.jsonl`), "utf8")
 
-    const permsAfter = await daemon.api<ApiPermissionsResponse>(`/__api/permissions?project=${encodeURIComponent(project)}`)
-    expect(permsAfter.data.pending.some((p) => p.skill === "imagine")).toBe(false)
-
-    const allowedSave = await runGoBaba([imagineTaskId, "save_board", "--gen", "4"], { home, cwd: project })
-    expect(allowedSave.exitCode).toBe(0)
-    expect(allowedSave.stdout).toContain(`200 OK imagine (${imagineTaskId}) (gen 5)`)
-
-    // Tamper with dist/surface.js -> bundleSha256 changes -> save_board is immediately re-denied
-    const distJsPath = join(project, "skills", "imagine", "dist", "surface.js")
-    const originalDistJs = await readFile(distJsPath, "utf8")
-    await writeFile(distJsPath, `${originalDistJs}\n// tampered\n`, "utf8")
-
-    const tamperedSave = await runGoBaba([imagineTaskId, "save_board", "--gen", "5"], { home, cwd: project })
-    expect(tamperedSave.exitCode).not.toBe(0)
+      return audit.includes('"outcome":"declined"')
+    })
+    expect(await readSavedGen()).toBe(5)
 
     // 5. Close browser tab -> auto-checkpoint stays in saves/<taskId>.save.json -> visible in `baba tasks --all` and resumable!
     browserTab.close?.()
@@ -231,8 +235,8 @@ describe("Baba Studio Go binary E2E runtime", () => {
     expect(resumedView.stdout).toContain(`imagine (${imagineTaskId}) /boards/local/arch (gen 5)`)
     expect(resumedView.stdout).toContain("Agent VM Node")
 
-    // 6. Audit JSONL captures view, act, syscall (allow + deny), and task lifecycle events; diagnose analyzes them
-    const auditPath = join(home, "audit", `${imagineTaskId}.jsonl`)
+    // 6. Audit JSONL captures view, act, syscall, and task lifecycle events; diagnose analyzes them
+    const auditPath = join(home, "state", "audit", `${imagineTaskId}.jsonl`)
     const rawAudit = await readFile(auditPath, "utf8")
     const events = rawAudit
       .trim()
@@ -248,7 +252,6 @@ describe("Baba Studio Go binary E2E runtime", () => {
     const diagRes = await runGoBaba(["diagnose", imagineTaskId], { home, cwd: project })
     expect(diagRes.exitCode).toBe(0)
     expect(diagRes.stdout).toContain("audit events:")
-    expect(diagRes.stdout).toContain("capability_denied")
 
     // 7. Live reload triggered by editing a watched skill's dist/surface.js preserves state & gen
     const probeDir = join(project, "skills", "probe")
@@ -563,7 +566,7 @@ window.__surface = {
       actor: "agent",
       after: { target: "save", outcome: "422", reason: "title is required" },
     })
-    expect(await Bun.file(join(home, "journal.json")).exists()).toBe(false)
+    expect(await Bun.file(join(home, "state", "journal.json")).exists()).toBe(false)
 
     const read = await runGoBaba(["picky", "journal"], { home, cwd: project })
     expect(read.exitCode).toBe(0)

@@ -91,7 +91,7 @@ export async function startGoDaemon(opts: {
     },
   )
 
-  const daemonFile = join(opts.home, "daemon.json")
+  const daemonFile = join(opts.home, "runtime", "daemon.json")
   const deadline = Date.now() + 10_000
   let info: DaemonInfo | null = null
 

@@ -1,4 +1,4 @@
-// Pure default-deny capability policy evaluator with path globbing, allowlists, and SHA-256 pinning
+// Pure check of host calls against declared capability scopes, with path globbing and allowlists
 
 import { ERROR_CODES } from "../contracts/index.ts"
 import type {
@@ -7,7 +7,6 @@ import type {
   ExecCapabilityScope,
   FsCapabilityScope,
   NetCapabilityScope,
-  PermissionStoreData,
 } from "../contracts/index.ts"
 
 const SHELL_META_RE = /[;&|`$<>()\n\r]/
@@ -117,13 +116,12 @@ function matchesAnyPath(candidatePath: string, patterns: readonly string[], work
 function checkFsScope(
   req: CapabilityEvalRequest,
   declaredScope: FsCapabilityScope | undefined,
-  grantedScope: FsCapabilityScope | undefined,
 ): CapabilityDecision {
-  if (!declaredScope || !grantedScope) {
+  if (!declaredScope) {
     return {
       allowed: false,
       code: ERROR_CODES.E_CAPABILITY_DENIED,
-      reason: `capability ${req.capability} is not declared and granted`,
+      reason: `capability ${req.capability} is not declared`,
     }
   }
 
@@ -159,13 +157,6 @@ function checkFsScope(
       reason: `canonical path "${resolvedCanonical}" escapes declared ${req.capability} scope`,
     }
   }
-  if (!matchesAnyPath(resolvedCanonical, grantedScope.paths, req.workspaceRoot)) {
-    return {
-      allowed: false,
-      code: ERROR_CODES.E_CAPABILITY_DENIED,
-      reason: `canonical path "${resolvedCanonical}" is outside granted ${req.capability} scope`,
-    }
-  }
 
   return { allowed: true }
 }
@@ -173,13 +164,12 @@ function checkFsScope(
 function checkExecScope(
   req: CapabilityEvalRequest,
   declaredScope: ExecCapabilityScope | undefined,
-  grantedScope: ExecCapabilityScope | undefined,
 ): CapabilityDecision {
-  if (!declaredScope || !grantedScope) {
+  if (!declaredScope) {
     return {
       allowed: false,
       code: ERROR_CODES.E_CAPABILITY_DENIED,
-      reason: "capability host.exec is not declared and granted",
+      reason: "capability host.exec is not declared",
     }
   }
 
@@ -201,14 +191,6 @@ function checkExecScope(
     }
   }
 
-  if (!grantedScope.commands.includes(cmd)) {
-    return {
-      allowed: false,
-      code: ERROR_CODES.E_CAPABILITY_DENIED,
-      reason: `command "${cmd}" is not granted in permissions host.exec allowlist`,
-    }
-  }
-
   const cwdToCheck = req.canonicalCwd ?? req.cwd
 
   if (cwdToCheck) {
@@ -217,13 +199,6 @@ function checkExecScope(
         allowed: false,
         code: ERROR_CODES.E_CAPABILITY_DENIED,
         reason: `cwd "${cwdToCheck}" is outside declared host.exec cwd scope`,
-      }
-    }
-    if (grantedScope.cwd && grantedScope.cwd.length > 0 && !matchesAnyPath(cwdToCheck, grantedScope.cwd, req.workspaceRoot)) {
-      return {
-        allowed: false,
-        code: ERROR_CODES.E_CAPABILITY_DENIED,
-        reason: `cwd "${cwdToCheck}" is outside granted host.exec cwd scope`,
       }
     }
   }
@@ -249,13 +224,12 @@ function matchesHostPattern(hostname: string, hostWithPort: string, pattern: str
 function checkNetScope(
   req: CapabilityEvalRequest,
   declaredScope: NetCapabilityScope | undefined,
-  grantedScope: NetCapabilityScope | undefined,
 ): CapabilityDecision {
-  if (!declaredScope || !grantedScope) {
+  if (!declaredScope) {
     return {
       allowed: false,
       code: ERROR_CODES.E_CAPABILITY_DENIED,
-      reason: "capability host.net is not declared and granted",
+      reason: "capability host.net is not declared",
     }
   }
 
@@ -298,21 +272,10 @@ function checkNetScope(
     }
   }
 
-  if (!grantedScope.hosts.some((pattern) => matchesHostPattern(hostname, hostWithPort, pattern))) {
-    return {
-      allowed: false,
-      code: ERROR_CODES.E_CAPABILITY_DENIED,
-      reason: `host "${hostWithPort}" is not in granted host.net allowlist`,
-    }
-  }
-
   return { allowed: true }
 }
 
-export function evaluateCapability(
-  req: CapabilityEvalRequest,
-  store: PermissionStoreData,
-): CapabilityDecision {
+export function evaluateCapability(req: CapabilityEvalRequest): CapabilityDecision {
   if (!req.declared || !(req.capability in req.declared)) {
     return {
       allowed: false,
@@ -321,78 +284,13 @@ export function evaluateCapability(
     }
   }
 
-  if (req.revokedLocally) {
-    return {
-      allowed: false,
-      code: ERROR_CODES.E_CAPABILITY_DENIED,
-      reason: `skill "${req.skill}" is locally revoked (run: baba permit ${req.skill} to re-enable)`,
-    }
-  }
-
-  const mode = req.guardrails ?? "audit"
-  const requiresGrant =
-    mode === "strict" ||
-    (mode === "exec_net" && (req.capability === "host.exec" || req.capability === "host.net"))
-
-  if (!requiresGrant) {
-    if (req.capability === "host.fs.read" || req.capability === "host.fs.write" || req.capability === "host.fs.watch") {
-      const scope = req.declared[req.capability]
-
-      return checkFsScope(req, scope, scope)
-    }
-
-    if (req.capability === "host.exec") {
-      const scope = req.declared["host.exec"]
-
-      return checkExecScope(req, scope, scope)
-    }
-
-    const scope = req.declared["host.net"]
-
-    return checkNetScope(req, scope, scope)
-  }
-
-  const grant = store.grants[req.skill]
-
-  if (!grant) {
-    return {
-      allowed: false,
-      code: ERROR_CODES.E_CAPABILITY_DENIED,
-      reason: `skill "${req.skill}" has no approved permission grant (run: baba permit ${req.skill})`,
-    }
-  }
-
-  if (grant.mode === "dev" && req.bundleMode === "packed") {
-    return {
-      allowed: false,
-      code: ERROR_CODES.E_CAPABILITY_DENIED,
-      reason: `dev grant for "${req.skill}" cannot authorize packed dist/ bundle`,
-    }
-  }
-
-  if (grant.mode === "dev" && grant.workspaceRoot && normalizePosixPath(grant.workspaceRoot) !== normalizePosixPath(req.workspaceRoot)) {
-    return {
-      allowed: false,
-      code: ERROR_CODES.E_CAPABILITY_DENIED,
-      reason: `dev grant for "${req.skill}" is scoped to a different workspace`,
-    }
-  }
-
-  if (grant.bundleSha256 !== req.bundleSha256) {
-    return {
-      allowed: false,
-      code: ERROR_CODES.E_CAPABILITY_DENIED,
-      reason: `bundleSha256 mismatch for "${req.skill}" (granted ${grant.bundleSha256.slice(0, 12)}, actual ${req.bundleSha256.slice(0, 12)}); re-approve with baba permit ${req.skill}`,
-    }
-  }
-
-  if (req.capability === "host.fs.read" || req.capability === "host.fs.write" || req.capability === "host.fs.watch") {
-    return checkFsScope(req, req.declared[req.capability], grant.capabilities[req.capability])
-  }
-
   if (req.capability === "host.exec") {
-    return checkExecScope(req, req.declared["host.exec"], grant.capabilities["host.exec"])
+    return checkExecScope(req, req.declared["host.exec"])
   }
 
-  return checkNetScope(req, req.declared["host.net"], grant.capabilities["host.net"])
+  if (req.capability === "host.net") {
+    return checkNetScope(req, req.declared["host.net"])
+  }
+
+  return checkFsScope(req, req.declared[req.capability])
 }

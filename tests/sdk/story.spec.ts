@@ -48,7 +48,6 @@ describe("defineSurface + story()", () => {
       skill: "counter",
       workspaceRoot: "/workspace",
       declaredCapabilities: { "host.fs.write": { paths: ["$WORKSPACE/**"] } },
-      grantedCapabilities: { "host.fs.write": { paths: ["$WORKSPACE/**"] } },
       create: createCounterSurface,
       host: {
         fsWrite: (params) => {
@@ -81,24 +80,23 @@ describe("defineSurface + story()", () => {
     expect(exported).toMatchObject({ ok: true, status: 200, gen: 2 })
     expect(writes).toEqual([{ path: "/workspace/count.txt", content: "2" }])
     expect(s.syscalls).toHaveLength(1)
-    expect(s.syscalls[0]?.decision).toBe("allow")
+    expect(s.syscalls[0]?.allowed).toBe(true)
 
     const rt = await s.roundTrip("/")
     expect(rt.identical).toBe(true)
     expect(rt.after.facts.count).toBe(2)
   })
 
-  it("denies ungranted host.* syscalls cleanly under strict guardrails", async () => {
+  it("refuses host.* calls outside the declared scope", async () => {
     const s = await story({
       skill: "counter",
       workspaceRoot: "/workspace",
-      declaredCapabilities: { "host.fs.write": { paths: ["$WORKSPACE/**"] } },
-      guardrails: "strict",
+      declaredCapabilities: { "host.fs.write": { paths: ["$WORKSPACE/out/**"] } },
       create: createCounterSurface,
     })
 
     await s.agent.act("inc", { by: 1 }, { gen: 0 })
-    await expect(s.agent.act("export", undefined, { gen: 1 })).rejects.toThrow("no approved permission grant")
-    expect(s.syscalls[0]?.decision).toBe("deny")
+    await expect(s.agent.act("export", undefined, { gen: 1 })).rejects.toThrow("outside declared host.fs.write scope")
+    expect(s.syscalls[0]?.allowed).toBe(false)
   })
 })

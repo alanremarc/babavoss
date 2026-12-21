@@ -1,6 +1,7 @@
 // Studio appearance, theme numbers, and layout convention settings across user, project (git-tracked), and local override layers
 
-import type { ConfigLayer } from "./permissions.ts"
+import type { CallControls } from "./calls.ts"
+import type { ConfigLayer } from "./scope.ts"
 
 export type AppearanceMode = "system" | "light" | "dark"
 
@@ -9,8 +10,6 @@ export type ThemePresetId = "neutral" | "absolutely" | "ocean" | "dynamic"
 export type RailSide = "left" | "right"
 
 export type MotionPref = "full" | "reduced"
-
-export type GuardrailsMode = "audit" | "exec_net" | "strict"
 
 export interface StudioSettings {
   readonly schemaVersion: 1
@@ -22,7 +21,7 @@ export interface StudioSettings {
   readonly side: RailSide
   readonly motion: MotionPref
   readonly scale: number
-  readonly guardrails: GuardrailsMode
+  readonly calls?: CallControls
   readonly workspaceIcon?: string
   readonly workspaceColor?: string
   readonly workspaceIconColor?: string
@@ -88,5 +87,4 @@ export const DEFAULT_STUDIO_SETTINGS: StudioSettings = {
   side: "left",
   motion: "full",
   scale: 1,
-  guardrails: "audit",
 }

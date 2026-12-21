@@ -1,8 +1,10 @@
 // Append-only audit event schema, agent journal entries, and self-diagnostics report contracts
 
+import type { CallKind, CallOutcome } from "./calls.ts"
+import type { ErrorCode } from "./errors.ts"
 import type { CapabilityName } from "./manifest.ts"
 import type { TaskState, TaskTransitionReason } from "./task.ts"
-import type { ConfigLayer } from "./permissions.ts"
+import type { ConfigLayer } from "./scope.ts"
 
 export type AuditActor = "agent" | "person" | "system"
 
@@ -51,9 +53,20 @@ export interface AuditActEvent extends AuditEventBase {
 export interface AuditSyscallEvent extends AuditEventBase {
   readonly kind: "syscall"
   readonly capability: CapabilityName
+  readonly label?: string
+  readonly callKind?: CallKind
   readonly target: string
-  readonly decision: "allow" | "deny"
+  // The act or view that caused the call. Absent when the cause is unknown.
+  readonly handle?: string
+  readonly route?: string
+  readonly outcome: CallOutcome
+  readonly code?: ErrorCode
+  readonly exitCode?: number
+  readonly httpStatus?: number
+  readonly resultBytes: number
   readonly reason?: string
+  // Time spent waiting for the person. latencyMs does not include it.
+  readonly waitMs?: number
   readonly latencyMs: number
 }
 
@@ -75,7 +88,7 @@ export interface JournalAnchor {
   readonly ts: string
   readonly kind: "act" | "syscall"
   readonly target: string
-  readonly outcome: "422" | "409" | "deny"
+  readonly outcome: "422" | "409" | "deny" | Exclude<CallOutcome, "ok">
   readonly reason?: string
 }
 
@@ -99,7 +112,6 @@ export type DiagnosticKind =
   | "conflict_churn"
   | "slow_path"
   | "capability_denied"
-  | "unused_capability"
   | "unstructured_fact"
   | "unscoped_route"
   | "diff_amplification"
