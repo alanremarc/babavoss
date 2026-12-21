@@ -32,6 +32,8 @@ export interface AuditActEvent extends AuditEventBase {
   readonly status: 200 | 422 | 409
   readonly quiet: boolean
   readonly reason?: string
+  /** "mcp" when the act arrived through the MCP adapter rather than a browser tab or the CLI. */
+  readonly via?: "mcp"
   readonly latencyMs: number
 }
 

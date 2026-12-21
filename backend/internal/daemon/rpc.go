@@ -356,6 +356,8 @@ func (d *Daemon) getLeaderClient(slot *pageRuntimeSlot) *connectedClient {
 }
 
 func (d *Daemon) pushViewToFollowers(slot *pageRuntimeSlot, gen int, view contracts.ViewSnapshot, excludeClientID string) {
+	slot.markViewChanged()
+
 	slot.mu.Lock()
 	targets := make([]*connectedClient, 0, len(slot.clients))
 	for _, c := range slot.clients {

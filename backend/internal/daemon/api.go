@@ -116,6 +116,11 @@ func (d *Daemon) handleAPI(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if r.Method == http.MethodPost && strings.HasPrefix(path, "/__api/person/") {
+		d.handlePersonAPI(w, r, strings.TrimPrefix(path, "/__api/person/"))
+		return
+	}
+
 	switch {
 	case r.Method == http.MethodGet && path == "/__api/status":
 		res, err := d.GetStatus(ctx)
