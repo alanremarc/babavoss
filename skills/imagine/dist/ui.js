@@ -8,7 +8,7 @@ import {
   require_jsx_runtime,
   require_jsx_dev_runtime
 } from "./chunk-index-5gtcqgy5.js";
-__chunks(import.meta.url,["j38m0d0h","6v0qv2fx","5gtcqgy5"],[["./ui.js",2],["./chunk-markdown-render-6v0qv2fx.js",2],["./chunk-index-5gtcqgy5.js"]],0);
+__chunks(import.meta.url,["8frarmp3","6v0qv2fx","5gtcqgy5"],[["./ui.js",2],["./chunk-markdown-render-6v0qv2fx.js",2],["./chunk-index-5gtcqgy5.js"]],0);
 
 // node_modules/scheduler/cjs/scheduler.development.js
 var require_scheduler_development = __commonJS(function(exports) {
@@ -32029,6 +32029,19 @@ function ImagineApp() {
       return next;
     });
   };
+  const moveWidget = (id, pos) => {
+    setDragOverrides((cur) => ({ ...cur, [id]: pos }));
+    act("move_widget", { id, x: pos.x, y: pos.y }).finally(() => {
+      setDragOverrides((cur) => {
+        if (cur[id] !== pos) {
+          return cur;
+        }
+        const next = { ...cur };
+        delete next[id];
+        return next;
+      });
+    });
+  };
   const onStagePointerDown = (e) => {
     if (e.target.closest("[data-widget-card]") || e.target.closest("[data-canvas-overlay]")) {
       return;
@@ -32056,8 +32069,7 @@ function ImagineApp() {
       const pos = dragOverrides[drag.id];
       nodeDragRef.current = null;
       if (pos) {
-        clearOverride(drag.id);
-        act("move_widget", { id: drag.id, x: pos.x, y: pos.y });
+        moveWidget(drag.id, pos);
       }
     }
     panDragRef.current = null;
@@ -32495,9 +32507,7 @@ function ImagineApp() {
                         unit: "px",
                         onPreview: (nx) => setDragOverrides((cur) => ({ ...cur, [selectedWidget.id]: { x: Math.round(nx), y: selectedPos.y } })),
                         onCommit: (nx) => {
-                          const nextX = Math.round(nx);
-                          clearOverride(selectedWidget.id);
-                          act("move_widget", { id: selectedWidget.id, x: nextX, y: selectedPos.y });
+                          moveWidget(selectedWidget.id, { x: Math.round(nx), y: selectedPos.y });
                         },
                         onCancel: () => clearOverride(selectedWidget.id)
                       }, undefined, false, undefined, this)
@@ -32512,9 +32522,7 @@ function ImagineApp() {
                         unit: "px",
                         onPreview: (ny) => setDragOverrides((cur) => ({ ...cur, [selectedWidget.id]: { x: selectedPos.x, y: Math.round(ny) } })),
                         onCommit: (ny) => {
-                          const nextY = Math.round(ny);
-                          clearOverride(selectedWidget.id);
-                          act("move_widget", { id: selectedWidget.id, x: selectedPos.x, y: nextY });
+                          moveWidget(selectedWidget.id, { x: selectedPos.x, y: Math.round(ny) });
                         },
                         onCancel: () => clearOverride(selectedWidget.id)
                       }, undefined, false, undefined, this)

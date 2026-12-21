@@ -4,7 +4,8 @@ Release notes for `babavoss`, newest first. Pre-v1 releases are tagged `vX.Y.Z` 
 
 ## Unreleased
 
-- **Artifact adapter (experimental):** `baba mcp` serves a project's pages to Claude artifacts through a local MCP server, and `scripts/build-artifact.ts` turns a skill's packed page into an artifact folder. State, files and audit stay in the local daemon. See `docs/DESIGN.md` §12.
+- **Artifact adapter (experimental):** `baba mcp` serves a project's pages to Claude artifacts through a local MCP server, and `scripts/build-artifact.ts` turns a skill's packed page into an artifact folder. State, files and audit stay in the local daemon. A view without local servers, such as a Claude project's custom view, reaches the page through the installed app window. See `docs/DESIGN.md` §12.
+- **Imagine:** a moved widget stays where it was dropped while the move is being saved.
 
 ## 0.92.0
 

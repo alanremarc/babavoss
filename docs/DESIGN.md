@@ -374,13 +374,32 @@ artifact (skill's ui.js + artifact bridge)
 Claude app ── stdio ──▶ baba mcp ── /__api/person/* ──▶ Host Daemon ──▶ Page VM (leader)
 ```
 
-An artifact can't call or frame `localhost`, so tool calls replace the page's WebSocket. Three parts do it:
+An artifact can't call or frame `localhost`, so tool calls replace the page's WebSocket. Four parts do it:
 
 | Part | Where | Role |
 | --- | --- | --- |
 | Person endpoints | `backend/internal/daemon/person_api.go` | `POST /__api/person/{view,act,wait}`: what a follower tab does, over HTTP. |
 | MCP server | `backend/internal/cli/mcp.go` | `baba mcp --project <dir>`: `page_view`, `page_act` and `page_wait` over stdio, fixed to one project. |
 | Page bridge | `sdk/client/artifact.ts`, `artifact-boot.ts`, `scripts/build-artifact.ts` | Supplies `window.__surfaceBridge`, so a skill's packed `ui.js` runs unmodified. |
+| Relay | `sdk/client/artifact-relay.ts` | Lets a view without local servers use the installed app window's. |
+
+### Relay
+
+Claude gives `host:` servers to an artifact installed as an app, but not to the same artifact in a project's custom view. The two views share the artifact's own database (`db`), so the app window answers for the other one:
+
+```text
+custom view ── call document ──▶ artifact db ──▶ installed app window ── host:babavoss ──▶ baba mcp
+     ▲                                                  │
+     └──────────────── answer document ◀────────────────┘
+```
+
+The bridge is the same in both views; only its `call` differs. A view turns to the relay when Claude reports no local server and it isn't the app window itself.
+
+- **Owner only.** The build declares `relay` readable and writable by the artifact's owner alone. The owner's own Claude sessions can write there too, so, as with `via: "mcp"`, a relayed act is claimed, not proven, to be the person's.
+- **Three tools, one page.** The app window runs only `page_view`, `page_act` and `page_wait`, and replaces the asked `pageId` with its own.
+- **An act runs once.** App windows claim an act before running it, so two open windows don't repeat it. A view that gives up withdraws its call, and a call past its deadline is ignored.
+- **Page content passes through Claude's servers** while a call is open. Both documents are deleted once it ends. Answers over 60 KB travel compressed; one that still doesn't fit in a document is refused.
+- **The app window must stay open.** A round trip took about 0.65 to 0.75 s in the Claude app. A hidden view stops waiting for changes and catches up when shown.
 
 ### Rules
 
@@ -392,9 +411,9 @@ An artifact can't call or frame `localhost`, so tool calls replace the page's We
 ### Limits
 
 - `host:` servers work only inside the Claude app, on the computer running `baba mcp`, and only for the artifact's owner.
-- Not every place in the Claude app gives a page local servers: a page pinned in a Claude project is [reported](https://github.com/anthropics/claude-code/issues/114162) not to get them. An artifact installed as an app does, so the page offers to install itself when it can't connect. It asks for no computer access of its own.
+- Not every place in the Claude app gives a page local servers: a page pinned in a Claude project doesn't get them ([reported](https://github.com/anthropics/claude-code/issues/114162)). There the page uses the relay, and offers to install or open the app when nothing answers. The installed app asks for no computer access of its own.
 - An artifact shows one skill's page. Studio (rail, settings, audit) stays local.
-- Reaching the page from a phone needs a remote connector: the same three tools over HTTPS, with sign-in, behind a tunnel. The page changes only in its server name. This is not built.
+- Reaching the page with no app window open needs a remote connector: the same three tools over HTTPS, with sign-in, behind a tunnel. The page changes only in its server name. This is not built.
 
 ### Setup
 

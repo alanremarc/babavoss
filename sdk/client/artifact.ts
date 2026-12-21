@@ -147,6 +147,10 @@ export function createArtifactBridge(options: ArtifactBridgeOptions): ArtifactBr
         route: actRoute,
         handle,
         ...(payload === undefined ? {} : { payload }),
+      }).catch((err: unknown) => {
+        // Skills fire acts without waiting for them, so a lost one has to show here.
+        onConnection?.({ state: "lost", ...describeFailure(err) })
+        throw err
       })) as ApiPersonActResponse
       // Two quick acts can answer out of order; the later one has the higher gen.
       if (res.result.ok && res.gen >= (position?.gen ?? 0)) {

@@ -3,6 +3,7 @@
 import { cp, mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises"
 import { join, resolve } from "node:path"
 import { ARTIFACT_TOOLS } from "../sdk/client/artifact.ts"
+import { RELAY_RULES } from "../sdk/client/artifact-relay.ts"
 import type { SurfaceManifest } from "../sdk/contracts/index.ts"
 import { createBabavossBuildPlugin, pathExists, REPO_ROOT } from "./build-utils.ts"
 
@@ -11,9 +12,10 @@ export const LOCAL_MCP_SERVER = "host:babavoss"
 export interface BuiltArtifact {
   readonly outDir: string
   readonly files: readonly string[]
-  /** What to declare for the page when creating the artifact; `desktop` only lets it offer to install itself. */
+  /** What to declare for the page when creating the artifact; `desktop` only lets it offer to install itself, and `db` carries the relay. */
   readonly capabilities: {
     readonly desktop: Record<string, never>
+    readonly db?: { readonly rules: typeof RELAY_RULES }
     readonly mcp: { readonly servers: readonly { server: string; tools: readonly string[] }[] }
   }
 }
@@ -98,7 +100,11 @@ ${hasStyles ? `  <link rel="stylesheet" href="./styles.css" />\n` : ""}  <script
   return {
     outDir,
     files: (await readdir(outDir)).sort(),
-    capabilities: { desktop: {}, mcp: { servers: [{ server, tools: ARTIFACT_TOOLS }] } },
+    capabilities: {
+      desktop: {},
+      ...(server.startsWith("host:") ? { db: { rules: RELAY_RULES } } : {}),
+      mcp: { servers: [{ server, tools: ARTIFACT_TOOLS }] },
+    },
   }
 }
 

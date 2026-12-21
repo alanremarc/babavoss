@@ -134,6 +134,21 @@ function ImagineApp() {
     })
   }
 
+  // The widget stays where it was dropped until the answer arrives, unless it is dragged again meanwhile.
+  const moveWidget = (id: string, pos: { x: number; y: number }) => {
+    setDragOverrides((cur) => ({ ...cur, [id]: pos }))
+    void act("move_widget", { id, x: pos.x, y: pos.y }).finally(() => {
+      setDragOverrides((cur) => {
+        if (cur[id] !== pos) {
+          return cur
+        }
+        const next = { ...cur }
+        delete next[id]
+        return next
+      })
+    })
+  }
+
   const onStagePointerDown = (e: PointerEvent<HTMLDivElement>) => {
     if (
       (e.target as HTMLElement).closest("[data-widget-card]") ||
@@ -166,8 +181,7 @@ function ImagineApp() {
       const pos = dragOverrides[drag.id]
       nodeDragRef.current = null
       if (pos) {
-        clearOverride(drag.id)
-        void act("move_widget", { id: drag.id, x: pos.x, y: pos.y })
+        moveWidget(drag.id, pos)
       }
     }
     panDragRef.current = null
@@ -466,9 +480,7 @@ function ImagineApp() {
                       setDragOverrides((cur) => ({ ...cur, [selectedWidget.id]: { x: Math.round(nx), y: selectedPos.y } }))
                     }
                     onCommit={(nx) => {
-                      const nextX = Math.round(nx)
-                      clearOverride(selectedWidget.id)
-                      void act("move_widget", { id: selectedWidget.id, x: nextX, y: selectedPos.y })
+                      moveWidget(selectedWidget.id, { x: Math.round(nx), y: selectedPos.y })
                     }}
                     onCancel={() => clearOverride(selectedWidget.id)}
                   />
@@ -483,9 +495,7 @@ function ImagineApp() {
                       setDragOverrides((cur) => ({ ...cur, [selectedWidget.id]: { x: selectedPos.x, y: Math.round(ny) } }))
                     }
                     onCommit={(ny) => {
-                      const nextY = Math.round(ny)
-                      clearOverride(selectedWidget.id)
-                      void act("move_widget", { id: selectedWidget.id, x: selectedPos.x, y: nextY })
+                      moveWidget(selectedWidget.id, { x: selectedPos.x, y: Math.round(ny) })
                     }}
                     onCancel={() => clearOverride(selectedWidget.id)}
                   />

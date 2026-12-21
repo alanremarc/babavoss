@@ -158,6 +158,8 @@ describe("artifact build", () => {
     expect(await readFile(join(built.outDir, "styles.css"), "utf8")).not.toMatch(/url\(["']?\/[^/]/)
     const html = await readFile(join(built.outDir, "index.html"), "utf8")
     expect(html).not.toMatch(/(src|href)="\//)
+    // The relay's documents stay the owner's, even if the artifact is shared later.
+    expect(built.capabilities.db?.rules).toEqual([{ path: "relay", read: "owner", write: "owner" }])
     expect(built.capabilities.mcp.servers).toEqual([
       { server: "host:babavoss", tools: ["page_view", "page_act", "page_wait"] },
     ])
