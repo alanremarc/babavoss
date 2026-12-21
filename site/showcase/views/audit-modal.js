@@ -104,7 +104,7 @@ export function renderStudioModal(el, { workspace, workspaces, view, skill, onCl
         <div class="sc-set-rows">
           <div class="sc-set-row"><span>Workspace</span><span class="mono">${esc(workspace.name)} · ${esc(workspace.domain)}</span></div>
           <div class="sc-set-row"><span>Location</span><span class="mono">${esc(workspace.branch)}</span></div>
-          <div class="sc-set-row"><span>Guardrails</span><span class="sc-badge mono ok">Audit first</span></div>
+          <div class="sc-set-row"><span>Agent sends</span><span class="sc-badge mono ok">Ask me</span></div>
           <div class="sc-set-row"><span>Theme</span><span class="mono">Neutral · Dark</span></div>
         </div>
       </div>`

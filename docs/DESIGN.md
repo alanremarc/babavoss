@@ -1,6 +1,6 @@
 # Baba Studio (Baba VOSS) — Architecture & Design
 
-Baba Studio is a minimalist **Task-First Browser-Runtime Skill OS**. It gives AI agents and humans a shared, stateful execution surface for every skill: a **single Host Daemon** (`127.0.0.1:7777`) serving a multi-route viewer studio, live-reloading skill bundles on source edits, enforcing human-only OS/network permission gating and audit logging, and routing agent CLI calls (`baba`) to concrete browser or headless **Tasks** (`taskId`).
+Baba Studio is a minimalist **Task-First Browser-Runtime Skill OS**. It gives AI agents and humans a shared, stateful execution surface for every skill: a **single Host Daemon** (`127.0.0.1:7777`) serving a multi-route viewer studio, live-reloading skill bundles on source edits, labelling, measuring, and holding host calls, and routing agent CLI calls (`baba`) to concrete browser or headless **Tasks** (`taskId`).
 
 Design leads code. Every module, wire message, and file layout must match the invariants and vocabulary in this document.
 
@@ -16,8 +16,8 @@ Baba Studio splits the system across a strict kernel/user-space boundary:
 
 | Plane | Component | Authority | Responsibility |
 | --- | --- | --- | --- |
-| **Kernel** | **Baba Studio Host** (`127.0.0.1:7777`, single static Go binary, `CGO_ENABLED=0`) | Full host OS access (brokered via policy) | Embedded Studio SPA (`//go:embed`, `/skills`, `/tasks/<taskId>`, `/permissions`, `/audit`), `<skill>.<taskId>.localhost` routing with `frame-ancestors` CSP, conventional `SkillWatcher` (`SKILL.md`, `references/`, `dist/` live reload `dump → reload → load`), `TaskRegistry` (`taskId`), auto-checkpoint `saves/<taskId>.save.json`, human-only capability gate + hash pinning, Host Capability RPC, append-only `audit/<taskId>.jsonl`, CLI net-diff state, `HeadlessRuntime` lifecycle. |
-| **User Space** | **Task VM** (Real Browser Tab/Frame or Headless Lightpanda/QuickJS-NG) | **Zero ambient authority** (browser / WASM sandbox) | Runs a skill's split bundle (`dist/surface.js` + optional `dist/ui.js`). Holds live domain state, computes `view(route)`, validates & executes `act(handle, payload)`, serializes `dump()` / hydrates `load(snapshot)`, calls `host.*` only through granted RPC. |
+| **Kernel** | **Baba Studio Host** (`127.0.0.1:7777`, single static Go binary, `CGO_ENABLED=0`) | Full host OS access (brokered via `host.*`) | Embedded Studio SPA (`//go:embed`, `/skills`, `/tasks/<taskId>`, `/audit`), `<skill>.<taskId>.localhost` routing with `frame-ancestors` and `connect-src` CSP, conventional `SkillWatcher` (`SKILL.md`, `references/`, `dist/` live reload `dump → reload → load`), `TaskRegistry` (`taskId`), auto-checkpoint `saves/<taskId>.save.json`, Host Capability RPC with per-call controls, append-only `audit/<taskId>.jsonl`, CLI net-diff state, `HeadlessRuntime` lifecycle. |
+| **User Space** | **Task VM** (Real Browser Tab/Frame or Headless Lightpanda/QuickJS-NG) | **Zero ambient authority** (browser / WASM sandbox) | Runs a skill's split bundle (`dist/surface.js` + optional `dist/ui.js`). Holds live domain state, computes `view(route)`, validates & executes `act(handle, payload)`, serializes `dump()` / hydrates `load(snapshot)`, reaches the host only through `host.*` RPC. |
 
 ### Pluggable `HeadlessRuntime` Port
 
@@ -36,8 +36,8 @@ Baba Studio uses RFC 6761 `*.localhost` loopback resolution (native in Chromium,
 
 | URL | Served Content | Purpose |
 | --- | --- | --- |
-| `http://localhost:7777/` (`/skills/<skill>`, `/skills/<skill>/{audit,settings}`, `/tasks/<taskId>`, `/permissions`, `/audit`, `/settings`) | **Baba Studio Viewer** (browser-model SPA) | Header tab strip (the babavoss logo as the fixed home tab, then one tab per live task); the home tab (`/` and every route except `/tasks/<taskId>`) with its workspace sidebar beside the skills column, a skill's Promptware, or an `Audit`/`Settings` view for the workspace or one skill; Daemon status inside `Settings`; and cross-origin framed stages for single-subject tabs and lease-free registered skill Settings panels. |
-| `http://<skill>.<taskId>.localhost:7777/` | Skill's packed `dist/` (or live-rebuilt dev cache) | Serves the skill web app at **root `/`**. Full browser origin isolation per `taskId` with `Content-Security-Policy: frame-ancestors http://localhost:7777`. |
+| `http://localhost:7777/` (`/skills/<skill>`, `/skills/<skill>/{audit,settings}`, `/tasks/<taskId>`, `/audit`, `/settings`) | **Baba Studio Viewer** (browser-model SPA) | Header tab strip (the babavoss logo as the fixed home tab, then one tab per live task); the home tab (`/` and every route except `/tasks/<taskId>`) with its workspace sidebar beside the skills column, a skill's Promptware, or an `Audit`/`Settings` view for the workspace or one skill; Daemon status inside `Settings`; and cross-origin framed stages for single-subject tabs and lease-free registered skill Settings panels. |
+| `http://<skill>.<taskId>.localhost:7777/` | Skill's packed `dist/` (or live-rebuilt dev cache) | Serves the skill web app at **root `/`**. Full browser origin isolation per `taskId` with `Content-Security-Policy: frame-ancestors http://localhost:7777; connect-src` limited to its own origin. |
 | `ws://<skill>.<taskId>.localhost:7777/__surface/rpc?token=<launchToken>` | **Host Capability & Task RPC** | Per-launch authenticated WebSocket carrying task handshakes, daemon→VM `view`/`act`/`dump`/`reload` calls, follower sync, and VM→daemon `host.*` capability syscalls. |
 
 ### Why Subdomain Origins Matter
@@ -60,10 +60,10 @@ Interactive visual skills and headless automation scripts share **one uniform co
 ├── surface.json       # Manifest: name, entry, dist, capabilities, description
 ├── surface.ts         # Phase 1: domain state + window.__surface (required)
 ├── ui/                # Phase 2: optional browser UI (React, Three.js, Canvas, vanilla...)
-└── dist/              # Packed production bundle (hashed for permissions.json)
+└── dist/              # Packed production bundle (hashed to mark reloads and stale journal entries)
 ```
 
-A **script-only skill** simply omits `ui/`. It still declares `surface.json`, boots `surface.ts` in V8/headless, calls granted `host.*` capabilities, exposes `view`/`act` handles to `baba`, checkpoints state if needed, and is tested black-box via `story()`.
+A **script-only skill** simply omits `ui/`. It still declares `surface.json`, boots `surface.ts` in V8/headless, calls declared `host.*` capabilities, exposes `view`/`act` handles to `baba`, checkpoints state if needed, and is tested black-box via `story()`.
 
 ### Two-Phase Boot Sequence
 
@@ -185,21 +185,13 @@ Every non-quiet mutation executes an atomic write-through sequence before the da
 
 ---
 
-## 6. Audit-First Host Capability RPC & Optional Guardrails
+## 6. Host Calls: Labelled, Measured, and Held on Request
 
-Skill VMs run in a browser sandbox with **zero ambient host access**. All interaction with the local machine flows through explicit **Host Capability RPC** bounded by `surface.json` declarations, symlink containment, and append-only audit logging (`audit/<taskId>.jsonl`).
-
-### Guardrail Modes (`settings.guardrails`)
-
-Configured across the 3-layer settings hierarchy (`~/.surface/settings.json` → `.baba/settings.json` → `.baba/settings.local.json`):
-
-- **`audit` (default)**: Declared capabilities execute within their manifest scopes and log every syscall to `audit/<taskId>.jsonl` without interrupting flow. Explicit local revocations (`revoked: true`) still block immediately.
-- **`exec_net`**: Workspace filesystem capabilities (`host.fs.*`) run audit-first; `host.exec` and `host.net` require explicit SHA-256-pinned human grants.
-- **`strict`**: All capabilities require explicit SHA-256-pinned human grants approved via Baba Studio (`baba permit`).
+A Task VM reaches the machine only through `host.*` calls. The person trusts the tasks they run, so this boundary is not a security gate. It exists so that every call can be categorized, labelled, measured, and, where the person wants it, held for their answer.
 
 ### Capability Surface
 
-Skills declare required capabilities in `surface.json`:
+Skills declare the calls they make in `surface.json`. A call outside its declared scope fails with `E_CAPABILITY_DENIED`:
 
 | Capability | Purpose | Scope Constraints |
 | --- | --- | --- |
@@ -207,40 +199,61 @@ Skills declare required capabilities in `surface.json`:
 | `host.fs.write` | Write / create / remove files | Allowed path roots / globs |
 | `host.fs.watch` | Subscribe to filesystem change events | Allowed path roots / globs |
 | `host.exec` | Execute external binaries | Explicit executable allowlist + optional arg constraints + working directory scope |
-| `host.net` | Outbound HTTP/fetch proxied by daemon | Explicit host/origin allowlist (prevents uncontrolled exfiltration) |
+| `host.net` | Outbound HTTP/fetch proxied by daemon | Explicit host/origin allowlist |
 
-### Hash Pinning (`~/.surface/permissions.json`)
+### Labels
 
-Grants are **never** stored by skill name alone. Every grant in `~/.surface/permissions.json` is pinned to the **SHA-256 hash of the skill's packed `dist/` bundle** (`bundleSha256`):
+Every host call accepts three optional fields, written by the task's author:
+
+- **`label`**: a short human name, such as `"Post MR comment"`.
+- **`kind`**: `read` | `change` (alters something local) | `send` (others will see it) | `run` (starts something).
+- **`sensitive: true`**: keeps the call's arguments and URL query out of the audit log.
+
+The host never guesses a kind and has no argument pattern rules. A call without these fields still works and is recorded as unlabelled.
+
+### Cause
+
+Each call is linked to the operation that caused it: the actor, and the act handle or view route. The daemon stamps the cause on the `view`/`act` it sends to the VM, and the injected bridge returns it on every `host.*` call made while that operation runs, so older bundles are linked too. A call made after a timer or another untracked wait has no known cause. It is recorded with actor `system`, never with a guess.
+
+### Controls (`settings.calls`)
+
+The person decides which calls need them. Controls live in the 3-layer settings hierarchy:
 
 ```json
 {
-  "schemaVersion": 1,
-  "grants": {
-    "<skill-name>": {
-      "bundleSha256": "<sha256-hex>",
-      "grantedAt": "2026-12-17T20:00:00Z",
-      "capabilities": {
-        "host.fs.read": { "paths": ["$WORKSPACE/**"] }
-      }
-    }
+  "calls": {
+    "kinds": { "run": { "agent": "ask" } },
+    "labels": { "Post MR comment": { "agent": "auto", "person": "off" } }
   }
 }
 ```
 
-- If a skill's `dist/` changes (upgrade, edit, or tampering), its `bundleSha256` changes and all prior grants become invalid until explicitly re-approved.
-- In dev mode (unpacked source), grants are explicitly marked ephemeral/dev-scoped to the current worktree and never silently promoted to packed grants.
+- **Values**: `auto` runs, `ask` holds the call for the person, `off` never runs it. Studio names them `Automatic`, `Ask me`, and `Off`.
+- **Two values per rule**: `agent` applies to calls an agent caused, `person` to every other call. While an agent's operation is in flight, a call of unknown cause follows the `agent` value.
+- **Precedence**: the label's value, then the kind's value, then the default. Labels are shared by all skills.
+- **Defaults**: everything is `auto`, except a `send` caused by an agent, which is `ask`. A call with neither label nor kind is always `auto`.
+
+### Held Calls
+
+1. The daemon keeps a held call in memory and pushes `calls_changed` to Studio, which shows its label, target, and cause with `Approve` and `Decline` above every view.
+2. Waiting does not count against the call's own timeout and is recorded apart from its latency (`waitMs`). The task stays usable meanwhile.
+3. The agent whose act waits gets `202 Waiting` (CLI exit code `4`) naming the call and where to approve it. It must not repeat the act. Its next `baba` command reports how the act ended.
+4. `Decline` rejects the call in the task with `E_DECLINED`; a call turned off rejects with `E_OFF`.
+5. If the daemon restarts or the task closes, the held call is dropped and never runs. A daemon restart also loses the notice of how the act ended.
+
+`GET /__api/calls` lists held calls; `POST /__api/calls/<id>` with `{ approve }` answers one.
+
+### Browser Boundary
+
+The task page's CSP sets `connect-src` to its own origin, including the RPC WebSocket. Page code reaches anything else through `host.net`, so measurement is complete.
 
 ### Per-Launch-Token WebSocket RPC
 
-1. When granting a lease, the Host Daemon mints a cryptographically random `launchToken` bound to `(taskId, skill, leaseId)`.
+1. When assigning a lease, the Host Daemon mints a cryptographically random `launchToken` bound to `(taskId, skill, leaseId)`.
 2. The Skill VM opens `ws://<skill>.<taskId>.localhost:7777/__surface/rpc?token=<launchToken>`.
-3. Every `host.*` RPC request includes `{ id, method, params }`.
-4. The Host Daemon validates:
-   - Active lease matches `launchToken`.
-   - Requested `method` is declared in `surface.json` AND granted in `permissions.json` for the current `bundleSha256`.
-   - Concrete `params` satisfy the grant's scope (e.g., canonicalized `realpath` inside allowed roots, no symlink escape, command in allowlist).
-5. The Host Daemon records the decision (`allow` or `deny`, method, duration, sanitized target) in `audit/<taskId>.jsonl` before returning the result or `E_CAPABILITY_DENIED`.
+3. Every `host.*` RPC request includes `{ id, method, params, cause? }`.
+4. The Host Daemon checks the lease, checks the declared scope (canonicalized `realpath` inside allowed roots, no symlink escape, command in allowlist), and then applies the person's control.
+5. The Host Daemon records the outcome in `audit/<taskId>.jsonl` and returns the result or a typed error.
 
 ---
 
@@ -289,7 +302,10 @@ Every line is a self-contained JSON record with `ts`, `taskId`, `skill`, `actor`
 
 - `view`: `route`, `gen`, `viewBytes`, `diffBytes`, `latencyMs`.
 - `act`: `handle`, `genBefore`, `genAfter`, `status` (`200` | `422` | `409`), `quiet`, `reason` (on `422`), `latencyMs`.
-- `syscall`: `capability` (`host.fs.read`, etc.), `target` (sanitized), `decision` (`allow` | `deny`), `latencyMs`.
+- `syscall`: `capability` (`host.fs.read`, etc.), `target` (sanitized), `label`, `callKind`, `outcome` (`ok` | `failed` | `declined` | `off`), `code`, `exitCode` or `httpStatus`, `resultBytes`, `latencyMs`, `waitMs`, and its cause (`actor`, `handle`, `route`).
+  - A labelled `host.exec` records its executable and arguments, truncated. An unlabelled one records only the executable and first two arguments.
+  - Obvious credentials are redacted. Headers, bodies, stdout, and stderr are never recorded.
+  - Events written before labels existed, with `decision` (`allow` | `deny`), still read.
 - `task`: `from`, `to`, `reason` (`cli_wake` | `tab_open` | `tab_steal` | `tab_close` | `idle_evict`).
 
 ### Built-In Self-Diagnostics Analyzer
@@ -305,14 +321,14 @@ A pure analyzer in `backend/internal/core/` reads `audit/<taskId>.jsonl` (with o
 - **Vague answers (`vague_answer`)**: `422` refusals with blank/`< 12`-char reasons or `200` acts repeatedly omitting `summary`.
 - **Noisy gen churn (`noisy_gen_churn`)**: non-quiet `200` acts advancing `gen` with an empty view diff (missing `quiet: true`).
 - **Read storms (`read_storm`)**: 3+ agent reads at the same `gen` without acting, or repeated `--full` fallbacks on one route.
-- **Conflict churn (`conflict_churn`)**, **slow paths (`slow_path`)**, and **capability friction (`capability_denied` / `unused_capability`)**.
+- **Conflict churn (`conflict_churn`)**, **slow paths (`slow_path`)**, and **capability friction (`capability_denied`)**.
 
 ### Agent Journal
 
 Telemetry is exhaust; the journal is testimony. It holds what only the agent knows: what it expected a skill to do, and what happened instead.
 
 - **One verb**: `baba <taskId|skill> journal "<text>"` writes an entry; `baba [taskId|skill] journal` reads them back. The agent supplies only text (one line, at most 600 runes). There are no categories, no severity, no threads, no edit, no delete.
-- **The daemon stamps the rest**: `ts`, `skill`, `taskId`, `gen`, `actor`, `bundleSha256`, and `after` — the last `422`, `409`, or `deny` on that task within 15 minutes — so an entry joins the audit trail without the agent describing it.
+- **The daemon stamps the rest**: `ts`, `skill`, `taskId`, `gen`, `actor`, `bundleSha256`, and `after` — the last `422`, `409`, or scope denial on that task within 15 minutes — so an entry joins the audit trail without the agent describing it.
 - **Invited at the moment of friction**: when an agent's refusal streak on one handle, or its conflict streak on one task, reaches the analyzer's threshold (`refusalLoopCount`, `conflictChurnCount`), that one `act` response carries `journalInvite: true` and the CLI prints the verb. A `200` resets the streak. No standing instruction is needed, and no invite is sent while audit recording is paused.
 - **No resolved state**: an entry is `stale` — derived on read, never stored — when its `bundleSha256` differs from the skill's current bundle. Rebuilding the skill is what answers the journal.
 - **Stored where the work happened**: `<project>/.baba/journal.local.json` (git-ignored, per worktree) for a task opened in a project, `~/.surface/journal.json` otherwise. One schema-versioned file holding the newest 500 entries.
@@ -320,11 +336,12 @@ Telemetry is exhaust; the journal is testimony. It holds what only the agent kno
 
 ### Studio Audit Screen
 
-The Audit tab (`/audit`, `/skills/<skill>/audit`) reads as one figure built on one metric, **clean rate**: the share of operations (`view`, `act`, `syscall`) that went through without trouble (`409` conflict, `deny`, `422` refusal, slow, heavy view).
+The Audit tab (`/audit`, `/skills/<skill>/audit`) reads as one figure built on one metric, **clean rate**: the share of operations (`view`, `act`, `syscall`) that went through without trouble (`409` conflict, scope denial, `422` refusal, slow, heavy view).
 
 - **Verdict**: the clean rate, a status dot with a three-word verdict, and the change between the earlier and later half of the window.
 - **Pulse**: operations are folded oldest → newest into up to 36 equal-count columns (activity order, so idle gaps never flatten the picture). A single rolling clean-rate line sits above one status strip per skill (per handle / capability / view route when skill-scoped). Clean cells stay neutral; colour is reserved for trouble (`friction` amber, `blocked` red). Reload markers show where a rebuilt skill landed, so improvement after feedback is visible as trouble fading to the right of a marker. Journal markers show where the agent spoke up; hovering the column quotes it.
 - **Vitals**: speed, payload, and activity as plain numbers with a neutral sparkline.
+- **Host calls**: grouped by kind and label, with count, failures, and typical duration, and the person's control for agent-caused and other calls beside each row. A change is written to the layer the view edits.
 - **Journal**: the agent's entries, newest first, each with the trouble it followed. Entries written before the last rebuild are dimmed.
 - **Worth a look**: the analyzer's findings as one-line rows. The raw event trace stays collapsed underneath.
 
@@ -337,7 +354,6 @@ All runtime state lives outside project repositories so git working trees stay c
 ```text
 ~/.surface/
 ├── daemon.json                              # Active daemon pid, port, version, local auth token
-├── permissions.json                         # User-level capability grants pinned by bundleSha256
 ├── settings.json                            # User-level studio appearance & preferences
 ├── projects.json                            # Registered workspace projects
 ├── open-tasks.json                          # Open tab strip state per workspace (persisted across daemon restarts)
@@ -362,7 +378,7 @@ Skills are verified exclusively through their public contract using the `story()
   1. Offered `handles` match valid state transitions (invalid actions return `422` and leave `gen` unchanged).
   2. Stale `--gen` returns `409`.
   3. `dump()` → fresh VM → `load()` reproduces identical `view()` output.
-  4. Un-granted `host.*` calls are denied cleanly.
+  4. Undeclared `host.*` calls are denied cleanly.
 
 ---
 
@@ -373,11 +389,11 @@ backend/
 ├── cmd/baba/                     # Static Go binary entrypoint (CGO_ENABLED=0)
 └── internal/
     ├── contracts/                # Layer 0: Go protocol schemas, error codes, port interfaces
-    ├── core/                     # Layer 1: Pure Go domain logic (lease machine, policy/hash, net-diff, concurrency, diagnostics)
+    ├── core/                     # Layer 1: Pure Go domain logic (lease machine, scopes and call controls, net-diff, concurrency, diagnostics)
     ├── salience/                 # Layer 1: Salience GFM 5-level microscope parser, analyzer, promptware workspace scanner
     ├── adapters/
     │   ├── stores/               # Layer 2: ~/.surface & 3-layer .baba/ file adapters, skill discovery, dist/ SHA-256 hasher
-    │   ├── capabilities/         # Layer 2: Default-deny host.* capability executors & symlink-safe policy enforcement
+    │   ├── capabilities/         # Layer 2: host.* executors, symlink-safe scopes, and audit targets
     │   ├── headless/             # Layer 2: HeadlessRuntime adapters (Lightpanda CDP + QuickJS-NG via wazero)
     │   ├── watcher/              # Layer 2: Conventional fsnotify SkillWatcher (SKILL.md, references/, dist/)
     │   ├── service/              # Layer 2: OS user-service adapters (systemd --user / launchd)

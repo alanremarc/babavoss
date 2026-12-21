@@ -21,7 +21,7 @@ unscoped_route / diff_amplification    surface.ts         scope reads per route 
 undocumented_handle / vague_answer     surface.ts         add handle descriptions/params, concise 200 summaries, and complete 422 reasons
 noisy_gen_churn / conflict_churn       surface.ts / ui/   mark ephemeral UI toggles quiet: true; narrow human/agent write granularity
 read_storm (--full / repeated reads)   surface.ts         surface the missing decision fact on the primary route so agents act on first read
-capability_denied                      surface.json       narrow/declare needed host.* scope, or prompt person to re-approve after rebuild
+capability_denied                      surface.json       declare the needed host.* scope, or stop making the call
 slow_path (view / act / syscall)       surface.ts         cache or narrow host.exec/fs scans; avoid full-tree work on every view()
 wrong skill loaded or bad habit        SKILL.md           sharpen frontmatter description, add one Mute/Leap under its ## When, cut a redundant line
 ```

@@ -26,7 +26,8 @@ description: >-
 - **Attend — Human-first notices and `409 Conflict`:** Prepend notices (`opened by person`, `closed by person`, `reloaded`) and `409` diffs show what the person changed. Read the returned diff before deciding to adapt or defer — never blindly retry and clobber a human edit.
 - **Attend — `422 Refusal` and the Agent Journal:** On `422`, read `reason`, inspect offered `handles`, and adjust (`gen` did not move). When a task's view, handle, or promptware misleads you, record one line with `baba <taskId> journal "<what you expected, what happened>"`.
 - **Attend — Safe checkpoints and live reload:** Use `baba snapshot <taskId> [label]`, `baba snapshots <taskId>`, `baba restore <taskId> <snapshotId>`, and `baba reset <taskId>` (both auto-snapshot first and advance `gen`). Rebuilding `dist/` triggers automatic `dump → reload → load` (or run `baba reload <taskId>`).
-- **Mute — Bypassing the surface or capability gate:** Never edit `~/.babavoss/state/tasks/saves/<taskId>.save.json` directly, and never work around `E_CAPABILITY_DENIED` in the shell — surface the pending approval in Baba Studio (`/permissions`).
+- **Attend — `202 Waiting` (exit code `4`):** The person must approve a host call your act made. Tell them what waits and share the printed URL. Do not repeat the act: it continues once they answer, and your next `baba` command reports how it ended. `E_DECLINED` and `E_OFF` are the person's decision, so stop and ask instead of working around them.
+- **Mute — Bypassing the surface or a host call control:** Never edit `~/.babavoss/state/tasks/saves/<taskId>.save.json` directly, and never redo a declined, turned off, or denied host call in the shell. `E_CAPABILITY_DENIED` means `surface.json` does not declare that scope.
 
 ## When designing, building, or evolving a task
 

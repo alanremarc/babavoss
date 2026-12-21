@@ -12,7 +12,7 @@ Use this reference when implementing `surface.json`, `surface.ts`, `host.*` capa
 ├── surface.json       # Auto-registration manifest & capability declarations
 ├── surface.ts         # Phase 1: unconditional logic & window.__surface
 ├── ui/                # Phase 2: optional browser UI (omit for script-only skills)
-└── dist/              # Packed production bundle (SHA-256 hashed for permissions.json)
+└── dist/              # Packed production bundle (hashed to mark reloads and stale journal entries)
 ```
 
 ### `surface.json` Manifest
@@ -100,19 +100,33 @@ Skill VMs have **zero ambient host access** (no Node/Bun APIs, no direct filesys
 
 | Method | Behavior |
 | --- | --- |
-| `host.fs.read` | Read UTF-8/binary file or list directory inside granted path roots |
-| `host.fs.write` | Atomic file write / delete inside granted path roots |
-| `host.fs.watch` | Stream file-change events inside granted path roots |
+| `host.fs.read` | Read UTF-8/binary file or list directory inside declared path roots |
+| `host.fs.write` | Atomic file write / delete inside declared path roots |
+| `host.fs.watch` | Stream file-change events inside declared path roots |
 | `host.exec` | Spawn allowlisted binary with explicit argv array (never a shell string) |
 | `host.net` | Daemon-proxied `fetch` restricted to allowlisted hosts |
 
-### `dist/` Builds, SHA-256 Pinning & Conventional Watcher
+### Label Every Host Call
+
+```ts
+await host.exec({ command: "glab", args: ["mr", "note", id, "--message", text], label: "Post MR comment", kind: "send" })
+```
+
+- **`label`**: a short human name for what the call does. The person sees it in Audit and sets a control on it, so keep it stable and free of ids.
+- **`kind`**: `read` | `change` (alters something local) | `send` (others will see it) | `run` (starts something). The host never guesses it.
+- **`sensitive: true`**: keeps arguments and the URL query out of the audit log.
+- An unlabelled call still runs, but only its executable and first two arguments are recorded.
+- By default an agent-caused `send` waits for the person. Waiting does not count against the call's timeout.
+- **Refusals are typed**: `E_DECLINED` (the person declined it), `E_OFF` (the person turned it off), `E_CAPABILITY_DENIED` (outside the declared scope). `hostRefusal(err)` from `babavoss/core` returns the message for these three and `null` for a call that ran and failed. Let them surface, or return them as a `422` reason.
+- **Make host calls directly from `view`/`act`**: a call made after a timer has no known cause and is recorded as `system`.
+- Page code can connect only to its own origin. Reach any other host through `host.net`.
+
+### `dist/` Builds & Conventional Watcher
 
 - The skill/agent owns compiling `dist/` (`dist/surface.js` Phase 1 + optional `dist/ui.js`, `dist/styles.css`, `dist/index.html`) per the project's stack (or `babavoss/ui` default kit). The Go host serves, hashes, watches, and executes `dist/`.
-- The Host Daemon computes a deterministic SHA-256 hash over `dist/` (`bundleSha256`) and matches it against `~/.babavoss/config/permissions.json` / `.baba/permissions*.json`.
-- Any change to `dist/` invalidates prior capability grants until re-approved — preventing silent supply-chain or post-grant privilege escalation.
+- The Host Daemon hashes `dist/` (`bundleSha256`) to tell one build from another in the audit log and the Agent Journal.
 - Conventional watcher paths: `<skill>/SKILL.md`, `<skill>/surface.json`, `<skill>/references/`, and `<skill>/dist/`.
-- Every syscall (allowed or denied) is appended to `~/.babavoss/state/audit/<taskId>.jsonl`.
+- Every host call, whatever its outcome, is appended to `~/.babavoss/state/audit/<taskId>.jsonl`.
 
 ---
 

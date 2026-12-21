@@ -2,6 +2,17 @@
 
 Release notes for `babavoss`, newest first. Pre-v1 releases are tagged `vX.Y.Z` on GitHub (`github:alanremarc/babavoss#vX.Y.Z`), and each skill's `baba/package.json` pins its SDK version. When upgrading across multiple versions, read every section from your current version up—later rules supersede earlier ones—then run `bun test` in each skill's `baba/` package and `baba restart` if a session is running.
 
+## Unreleased
+
+**Host calls are labelled, measured, and held on request, and the permission system is gone.** Breaking: `baba permit` and `baba revoke`, the Permissions screen and its API, `guardrails` modes, and SHA-256-pinned grants are removed. Existing `permissions*.json` files and `guardrails` settings are ignored and left on disk. Skill bundles built against the older SDK keep running unchanged.
+
+- **Labels:** every `host.*` call accepts `label`, `kind` (`read` | `change` | `send` | `run`), and `sensitive`. A call without them still works and is recorded as unlabelled. The bundled skills label theirs.
+- **Audit events:** a host call records its outcome (`ok`, `failed`, `declined`, `off`), duration, result size, exit code or HTTP status, a readable target with credentials redacted, and the action that caused it. An unknown cause is recorded as `system`. Older events still read.
+- **Controls:** `Automatic`, `Ask me`, or `Off` per kind or label, with a separate value for calls an agent caused, stored as `calls` in the 3-layer settings and edited in Audit. By default only an agent's `send` asks.
+- **Held calls:** Studio shows a waiting call over every view with `Approve` and `Decline`. The agent gets `202 Waiting` (exit code `4`), and its next `baba` command reports how the act ended. A task sees `E_DECLINED` or `E_OFF`. Closing the task or restarting the daemon drops the call.
+- **Task pages connect only to their own origin:** `connect-src` now blocks direct outside connections from page code, so use `host.net`. This can break a page that fetched from another host.
+- **SDK:** `hostRefusal(err)` tells a refused call from a failed one. `story()` no longer takes `grantedCapabilities`, `guardrails`, or `bundleSha256`, and its recorded host calls carry `allowed` instead of `decision`.
+
 ## 0.92.0
 
 **Single static Go host binary, sandboxed browser-VM skill pages, deterministic singleton pages with snapshots, audit-first capabilities, and the Instrument visual system.** Breaking: a single static Go binary (`baba`, `CGO_ENABLED=0`) replaces the TypeScript/Bun daemon and per-skill servers; skills live under `skills/<name>/` (`surface.json` + `surface.ts` + optional `ui/` + split `dist/surface.js` / `dist/ui.js`); each `(workspace, skill)` pair maps to one deterministic singleton `pageId` (`--id` is removed in favor of bare skill addressing and snapshots); capabilities default to audit-first (`guardrails: "audit"`) with opt-in `exec_net` and `strict` SHA-256-pinned guardrails.
