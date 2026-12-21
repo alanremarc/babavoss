@@ -26,7 +26,7 @@ function HeldCallCard({ call }: { readonly call: HeldCall }) {
   }
 
   return (
-    <Alert data-slot="held-call" className="flex items-center gap-3 px-3 py-2 shadow-md">
+    <Alert data-slot="held-call" className="flex items-center gap-3 px-3 py-2 shadow-md has-data-[slot=alert-action]:pr-3">
       <CircleAlertIcon className="self-start text-warning" />
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
         <AlertTitle className="flex items-baseline gap-2">

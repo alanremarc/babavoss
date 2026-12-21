@@ -127,7 +127,7 @@ const PICKER_ICONS: readonly PickerIconDef[] = [
   { id: "wrench", keywords: "wrench tools config fix", Icon: WrenchIcon },
   { id: "hammer", keywords: "hammer build craft forge", Icon: HammerIcon },
   { id: "bug", keywords: "bug debug issue fix", Icon: BugIcon },
-  { id: "shield", keywords: "shield security guardrails auth", Icon: ShieldIcon },
+  { id: "shield", keywords: "shield security auth", Icon: ShieldIcon },
   { id: "key", keywords: "key secret token auth lock", Icon: KeyRoundIcon },
   { id: "scale", keywords: "scale review balance score judge", Icon: ScaleIcon },
   { id: "activity", keywords: "activity trace pulse audit health", Icon: ActivityIcon },

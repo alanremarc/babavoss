@@ -53110,7 +53110,7 @@ var PICKER_ICONS = [
   { id: "wrench", keywords: "wrench tools config fix", Icon: Wrench },
   { id: "hammer", keywords: "hammer build craft forge", Icon: Hammer },
   { id: "bug", keywords: "bug debug issue fix", Icon: Bug },
-  { id: "shield", keywords: "shield security guardrails auth", Icon: Shield },
+  { id: "shield", keywords: "shield security auth", Icon: Shield },
   { id: "key", keywords: "key secret token auth lock", Icon: KeyRound },
   { id: "scale", keywords: "scale review balance score judge", Icon: Scale },
   { id: "activity", keywords: "activity trace pulse audit health", Icon: Activity },
@@ -54633,7 +54633,7 @@ function HeldCallCard({ call }) {
   };
   return /* @__PURE__ */ jsx_dev_runtime28.jsxDEV(Alert, {
     "data-slot": "held-call",
-    className: "flex items-center gap-3 px-3 py-2 shadow-md",
+    className: "flex items-center gap-3 px-3 py-2 shadow-md has-data-[slot=alert-action]:pr-3",
     children: [
       /* @__PURE__ */ jsx_dev_runtime28.jsxDEV(CircleExclamationPoint, {
         className: "self-start text-warning"
