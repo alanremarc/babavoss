@@ -42,6 +42,7 @@ import {
 } from "./audit-analytics.ts"
 import { AuditPulse, IdlePulse, SEVERITY_FILL } from "./audit-pulse.tsx"
 import { useStudio } from "./context.tsx"
+import { HostCallsTable } from "./host-calls-table.tsx"
 
 type AuditConfigPatch = {
   readonly enabled?: boolean
@@ -62,7 +63,6 @@ const FINDING_LABEL: Readonly<Record<DiagnosticKind, string>> = {
   conflict_churn: "Conflict churn",
   slow_path: "Slow path",
   capability_denied: "Capability denied",
-  unused_capability: "Unused capability",
   unstructured_fact: "Unstructured fact",
   unscoped_route: "Unscoped route",
   diff_amplification: "Diff amplification",
@@ -218,7 +218,12 @@ function describeEvent(ev: AuditEvent): string {
     return `${ev.handle} → ${ev.status} (g${ev.genBefore}→${ev.genAfter}) · ${Math.round(ev.latencyMs)}ms${tail}`
   }
   if (ev.kind === "syscall") {
-    return `${ev.capability.replace(/^host\./, "")} [${ev.decision}] ${ev.target} · ${Math.round(ev.latencyMs)}ms`
+    const name = ev.label ? `${ev.label} (${ev.capability.replace(/^host\./, "")})` : ev.capability.replace(/^host\./, "")
+    const code = ev.exitCode ? ` exit ${ev.exitCode}` : ev.httpStatus ? ` ${ev.httpStatus}` : ""
+    const cause = ev.actor === "system" ? "" : ` · by ${ev.actor}${ev.handle ? ` ${ev.handle}` : ""}`
+    const waited = ev.waitMs ? ` · waited ${(ev.waitMs / 1000).toFixed(1)}s` : ""
+
+    return `${name} [${ev.outcome}${code}] ${ev.target} · ${Math.round(ev.latencyMs)}ms${cause}${waited}`
   }
 
   return `${ev.from} → ${ev.to} (${ev.reason})`
@@ -433,7 +438,7 @@ function AuditConfigPopover({
 }
 
 export function AuditPage({ skill }: { readonly skill?: string } = {}) {
-  const { api, activeProject, navigate, notify } = useStudio()
+  const { api, activeProject, layeredSettings, navigate, notify, updateSettings } = useStudio()
   const [filter, setFilter] = useState("")
   const [appliedFilter, setAppliedFilter] = useState("")
   const [userScopeMode, setUserScopeMode] = useState<"user" | "all">("all")
@@ -503,6 +508,9 @@ export function AuditPage({ skill }: { readonly skill?: string } = {}) {
       setSavingConfig(false)
     }
   }
+
+  const layerControls = layeredSettings?.layers[activeLayer]?.calls
+  const controls = activeLayer === "user" ? layerControls : layeredSettings?.effective.calls
 
   const cfg = data?.settings
   const thresholds = cfg?.effective.thresholds ?? DEFAULT_THRESHOLDS
@@ -717,6 +725,20 @@ export function AuditPage({ skill }: { readonly skill?: string } = {}) {
               </section>
             </>
           )
+        )}
+
+        {data && (
+          <HostCallsTable
+            events={events}
+            controls={controls}
+            layer={activeLayer}
+            layerControls={layerControls}
+            onChange={(calls) =>
+              void updateSettings({ calls }, { layer: activeLayer, resetKeys: ["calls"] }).catch(() =>
+                notify("Could not save this control"),
+              )
+            }
+          />
         )}
 
         {journal.length > 0 && <JournalSection entries={journal} showSkill={!skill} />}

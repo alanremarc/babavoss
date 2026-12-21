@@ -1,10 +1,9 @@
 // Baba Studio main React studio: header tab strip (babavoss tab + live skill tabs), warm GPU-stacked cross-origin iframes, snapshots, and the home tab
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
-import { CircleAlertIcon, XIcon } from "lucide-react"
+import { CircleAlertIcon } from "lucide-react"
 import {
   Alert,
-  AlertAction,
   AlertTitle,
   Button,
   cn,
@@ -20,7 +19,7 @@ import type {
   ApiOpenTaskResponse,
   ApiTasksResponse,
   ApiTaskSummary,
-  ApiPermissionsResponse,
+  ApiHeldCallsResponse,
   ApiProjectsResponse,
   ApiProjectSummary,
   ApiResetTaskResponse,
@@ -34,7 +33,7 @@ import type {
   ConfigLayer,
   LayeredSettingsSnapshot,
   TaskSnapshotMeta,
-  PendingPermissionAlert,
+  HeldCall,
   StudioSettings,
   StudioSettingsPatch,
 } from "../sdk/contracts/index.ts"
@@ -42,7 +41,7 @@ import { AuditPage } from "./audit.tsx"
 import { SkillsLauncher } from "./babavoss-page.tsx"
 import { StudioContext, type StudioBootstrap } from "./context.tsx"
 import { DesktopWallpaper } from "./desktop-wallpaper.tsx"
-import { PermissionsPage } from "./permissions.tsx"
+import { HeldCalls } from "./held-calls.tsx"
 import { ProjectPicker } from "./project-picker.tsx"
 import { SettingsPage } from "./settings.tsx"
 import type { SkillEntry } from "./skill-entry.ts"
@@ -136,7 +135,7 @@ function applyRootSettings(s: StudioSettings, prefersDark: boolean): boolean {
 
 type ParsedStudioRoute =
   | { readonly kind: "home"; readonly projectSlug?: string }
-  | { readonly kind: "root"; readonly place: "permissions" | "audit" | "settings"; readonly projectSlug?: string }
+  | { readonly kind: "root"; readonly place: "audit" | "settings"; readonly projectSlug?: string }
   | { readonly kind: "skills"; readonly projectSlug?: string; readonly skillSlug?: string }
   | { readonly kind: "skill-audit"; readonly projectSlug?: string; readonly skillSlug: string }
   | { readonly kind: "skill-settings"; readonly projectSlug?: string; readonly skillSlug: string }
@@ -302,7 +301,7 @@ function routeKind(rawUrl: string): ParsedStudioRoute {
     if (parts[2] === "tasks" && parts[3]) {
       return { kind: "task", projectSlug, taskId: decodeURIComponent(parts[3]) }
     }
-    if (parts[2] === "permissions" || parts[2] === "audit" || parts[2] === "settings") {
+    if (parts[2] === "audit" || parts[2] === "settings") {
       return { kind: "root", place: parts[2], projectSlug }
     }
     if (parts[2] === "skills") {
@@ -333,9 +332,6 @@ function routeKind(rawUrl: string): ParsedStudioRoute {
 
     return { kind: "skills", skillSlug }
   }
-  if (pathname === "/permissions") {
-    return { kind: "root", place: "permissions" }
-  }
   if (pathname === "/audit") {
     return { kind: "root", place: "audit" }
   }
@@ -357,10 +353,7 @@ export function Studio({ bootstrap }: { readonly bootstrap: StudioBootstrap }) {
   const [tasks, setTasks] = useState<readonly ApiTaskSummary[]>(() => bootstrap.initial?.tasks ?? [])
   const [tasksLoaded, setTasksLoaded] = useState<boolean>(() => Boolean(bootstrap.initial?.tasks))
   const [status, setStatus] = useState<ApiStatusResponse | null>(() => bootstrap.initial?.status ?? null)
-  const [pendingPermissions, setPendingPermissions] = useState<readonly PendingPermissionAlert[]>(
-    () => bootstrap.initial?.pendingPermissions ?? [],
-  )
-  const [dismissedAlerts, setDismissedAlerts] = useState<ReadonlySet<string>>(() => new Set())
+  const [heldCalls, setHeldCalls] = useState<readonly HeldCall[]>(() => bootstrap.initial?.heldCalls ?? [])
   const [settings, setSettings] = useState<StudioSettings>(
     () => bootstrap.initial?.layeredSettings?.effective ?? bootstrap.settings,
   )
@@ -713,14 +706,12 @@ export function Studio({ bootstrap }: { readonly bootstrap: StudioBootstrap }) {
       const projSlug = activeProjectSlugRef.current
       const skillsQuery = projSlug ? `?project=${encodeURIComponent(projSlug)}&scope=project` : "?scope=user"
       const promptwareQuery = projSlug ? `?project=${encodeURIComponent(projSlug)}&scope=project` : "?scope=home"
-      const permsQuery = projSlug ? `?project=${encodeURIComponent(projSlug)}` : ""
       const settingsQuery = projSlug ? `?project=${encodeURIComponent(projSlug)}&layered=1` : "?layered=1"
-      const [projectsRes, skillsRes, pwRes, tasksRes, permsRes, statusRes, layeredRes] = await Promise.all([
+      const [projectsRes, skillsRes, pwRes, tasksRes, statusRes, layeredRes] = await Promise.all([
         api<ApiProjectsResponse>("/__api/projects"),
         api<ApiSkillsResponse>(`/__api/skills${skillsQuery}`),
         api<SkillsView & { error?: unknown }>(`/__api/promptware${promptwareQuery}`),
         api<ApiTasksResponse>("/__api/tasks?all=1&peek=1"),
-        api<ApiPermissionsResponse>(`/__api/permissions${permsQuery}`),
         api<ApiStatusResponse>("/__api/status"),
         api<LayeredSettingsSnapshot>(`/__api/settings${settingsQuery}`),
       ])
@@ -749,9 +740,6 @@ export function Studio({ bootstrap }: { readonly bootstrap: StudioBootstrap }) {
       if (Array.isArray(tasksRes?.tasks)) {
         setTasks(nextTasks)
         setTasksLoaded(true)
-      }
-      if (Array.isArray(permsRes?.pending)) {
-        setPendingPermissions(permsRes.pending)
       }
       if (statusRes && typeof statusRes === "object" && !("error" in statusRes) && statusRes.service && statusRes.health) {
         setStatus(statusRes)
@@ -1504,50 +1492,6 @@ export function Studio({ bootstrap }: { readonly bootstrap: StudioBootstrap }) {
     [api, notify],
   )
 
-  const permitSkill = useCallback(
-    async (skill: string, opts: { readonly layer?: ConfigLayer; readonly projectSlug?: string } = {}) => {
-      const targetProject = opts.projectSlug ?? (opts.layer !== "user" ? activeProjectSlugRef.current : undefined)
-      const res = await api<{ error?: { message: string }; layer?: ConfigLayer }>("/__api/permit", {
-        method: "POST",
-        body: JSON.stringify({
-          skill,
-          ...(opts.layer ? { layer: opts.layer } : {}),
-          ...(targetProject ? { project: targetProject } : {}),
-        }),
-      })
-      if (res?.error) {
-        notify(res.error.message)
-
-        return
-      }
-      const layerNote = res?.layer ? ` (${res.layer})` : ""
-      notify(`Approved ${skill}${layerNote}`)
-      await refreshCore()
-    },
-    [api, notify, refreshCore],
-  )
-
-  const revokeSkill = useCallback(
-    async (
-      skill: string,
-      opts: { readonly layer?: ConfigLayer; readonly projectSlug?: string; readonly resetLocal?: boolean } = {},
-    ) => {
-      const targetProject = opts.projectSlug ?? (opts.layer !== "user" ? activeProjectSlugRef.current : undefined)
-      await api("/__api/revoke", {
-        method: "POST",
-        body: JSON.stringify({
-          skill,
-          ...(opts.layer ? { layer: opts.layer } : {}),
-          ...(targetProject ? { project: targetProject } : {}),
-          ...(opts.resetLocal ? { resetLocal: true } : {}),
-        }),
-      })
-      notify(opts.resetLocal ? `Reset local override for ${skill}` : `Revoked ${skill}`)
-      await refreshCore()
-    },
-    [api, notify, refreshCore],
-  )
-
   // SSE stream from Baba Studio daemon
   useEffect(() => {
     const es = new EventSource(`/__api/events?token=${encodeURIComponent(bootstrap.token)}`)
@@ -1561,6 +1505,8 @@ export function Studio({ bootstrap }: { readonly bootstrap: StudioBootstrap }) {
         lostTimer = undefined
       }
       setLostConnection(false)
+      // A change sent while the stream was down is lost, so read the list again.
+      void api<ApiHeldCallsResponse>("/__api/calls").then((res) => setHeldCalls(res.calls ?? []), () => {})
     }
     es.onerror = () => {
       if (es.readyState === EventSource.CLOSED) {
@@ -1584,15 +1530,8 @@ export function Studio({ bootstrap }: { readonly bootstrap: StudioBootstrap }) {
             setSettings(msg.payload as StudioSettings)
             void refreshCore()
           }
-        } else if (msg.type === "permission_denied" && msg.payload) {
-          const alert = msg.payload as PendingPermissionAlert
-          setDismissedAlerts((cur) => {
-            const next = new Set(cur)
-            next.delete(`${alert.skill}:${alert.capability}`)
-
-            return next
-          })
-          void refreshCore()
+        } else if (msg.type === "calls_changed" && msg.payload) {
+          setHeldCalls((msg.payload as ApiHeldCallsResponse).calls)
         } else if (msg.type === "snapshots_changed" && msg.payload) {
           const info = msg.payload as { taskId?: string }
           void refreshCore()
@@ -1623,7 +1562,7 @@ export function Studio({ bootstrap }: { readonly bootstrap: StudioBootstrap }) {
       }
       es.close()
     }
-  }, [bootstrap.token, loadSnapshots, notify, recoverFromHostRestart, refreshCore])
+  }, [api, bootstrap.token, loadSnapshots, notify, recoverFromHostRestart, refreshCore])
 
   // Ensure initial /tasks/<id> route mounts warm frame & refresh skills when switching project
   useEffect(() => {
@@ -2000,7 +1939,6 @@ export function Studio({ bootstrap }: { readonly bootstrap: StudioBootstrap }) {
   const showBasePanel = !visibleTaskId
 
   const showLoadingLine = parsedRoute.kind === "task" && loadingTasks.has(parsedRoute.taskId)
-  const visibleAlerts = pendingPermissions.filter((a) => !dismissedAlerts.has(`${a.skill}:${a.capability}`))
 
   const requestSaveSnapshot = useCallback((taskId: string) => {
     setSaveLabel("")
@@ -2025,7 +1963,7 @@ export function Studio({ bootstrap }: { readonly bootstrap: StudioBootstrap }) {
       openingSkills,
       snapshotsByTaskId,
       status,
-      pendingPermissions,
+      heldCalls,
       settings,
       layeredSettings,
       resolvedDark,
@@ -2044,8 +1982,6 @@ export function Studio({ bootstrap }: { readonly bootstrap: StudioBootstrap }) {
       closeTask,
       deleteTask,
       reloadTask,
-      permitSkill,
-      revokeSkill,
       refreshStatus,
       installHostService,
       removeHostService,
@@ -2070,7 +2006,7 @@ export function Studio({ bootstrap }: { readonly bootstrap: StudioBootstrap }) {
       openingSkills,
       snapshotsByTaskId,
       status,
-      pendingPermissions,
+      heldCalls,
       settings,
       layeredSettings,
       resolvedDark,
@@ -2089,8 +2025,6 @@ export function Studio({ bootstrap }: { readonly bootstrap: StudioBootstrap }) {
       closeTask,
       deleteTask,
       reloadTask,
-      permitSkill,
-      revokeSkill,
       refreshStatus,
       installHostService,
       removeHostService,
@@ -2110,7 +2044,7 @@ export function Studio({ bootstrap }: { readonly bootstrap: StudioBootstrap }) {
             </div>
           )}
 
-          {(lostConnection || visibleAlerts.length > 0) && (
+          {(lostConnection || heldCalls.length > 0) && (
             <div className="pointer-events-none absolute inset-x-0 top-0 z-30 flex flex-col items-center gap-2 p-2 *:pointer-events-auto *:max-w-xl">
               {lostConnection && (
                 <Alert className="w-auto shadow-md">
@@ -2118,40 +2052,7 @@ export function Studio({ bootstrap }: { readonly bootstrap: StudioBootstrap }) {
                   <AlertTitle>Reconnecting</AlertTitle>
                 </Alert>
               )}
-              {visibleAlerts.map((a) => {
-                const key = `${a.skill}:${a.capability}`
-
-                return (
-                  <Alert key={key} className="flex w-auto items-center gap-2 shadow-md">
-                    <CircleAlertIcon />
-                    <AlertTitle className="min-w-0 flex-1 py-0.5">
-                      {a.skill} requested <code className="font-mono">{a.capability}</code>
-                    </AlertTitle>
-                    <AlertAction className="static flex shrink-0 gap-1">
-                      <Button
-                        size="sm"
-                        onClick={() => {
-                          const owner = a.projectDir ? projects.find((p) => p.path === a.projectDir) : undefined
-                          void permitSkill(a.skill, {
-                            layer: a.source === "global" ? "user" : "local",
-                            ...(owner ? { projectSlug: owner.slug } : {}),
-                          })
-                        }}
-                      >
-                        Approve
-                      </Button>
-                      <Button
-                        size="icon"
-                        variant="ghost"
-                        aria-label="Dismiss"
-                        onClick={() => setDismissedAlerts((cur) => new Set(cur).add(key))}
-                      >
-                        <XIcon />
-                      </Button>
-                    </AlertAction>
-                  </Alert>
-                )
-              })}
+              <HeldCalls calls={heldCalls} />
             </div>
           )}
 
@@ -2227,7 +2128,7 @@ export function Studio({ bootstrap }: { readonly bootstrap: StudioBootstrap }) {
                 )
               })}
 
-              {/* Full-screen inset modal for all shell views (Skills Launcher, Audit, Settings, Permissions, Promptware, New Workspace) */}
+              {/* Full-screen inset modal for all shell views (Skills Launcher, Audit, Settings, Promptware, New Workspace) */}
               {modalScope && (
                 <StudioModal
                   scope={modalScope}
@@ -2256,8 +2157,6 @@ export function Studio({ bootstrap }: { readonly bootstrap: StudioBootstrap }) {
                   ) : modalScope.kind === "workspace" ? (
                     modalScope.view === "skills" ? (
                       <SkillsLauncher />
-                    ) : modalScope.view === "permissions" ? (
-                      <PermissionsPage />
                     ) : modalScope.view === "audit" ? (
                       <AuditPage />
                     ) : (

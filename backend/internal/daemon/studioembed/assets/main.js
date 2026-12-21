@@ -34370,7 +34370,7 @@ var init_markdown_render = __esm(() => {
   }, undefined, false, undefined, this) };
 });
 // frontend/main.tsx
-var import_react40 = __toESM(require_react(), 1);
+var import_react41 = __toESM(require_react(), 1);
 var import_client3 = __toESM(require_client(), 1);
 
 // sdk/ui/index.ts
@@ -34461,6 +34461,23 @@ function usePref(key, initial) {
 // sdk/ui/surface.tsx
 var import_react5 = __toESM(require_react(), 1);
 var import_client = __toESM(require_client(), 1);
+// sdk/contracts/errors.ts
+var ERROR_CODES = {
+  E_CAPABILITY_DENIED: "E_CAPABILITY_DENIED",
+  E_DECLINED: "E_DECLINED",
+  E_OFF: "E_OFF",
+  E_WAITING: "E_WAITING",
+  E_STALE_GEN: "E_STALE_GEN",
+  E_REFUSED: "E_REFUSED",
+  E_NOT_FOUND: "E_NOT_FOUND",
+  E_INVALID_REQUEST: "E_INVALID_REQUEST",
+  E_LEASE_LOST: "E_LEASE_LOST",
+  E_UNAUTHORIZED: "E_UNAUTHORIZED",
+  E_RUNTIME_FAILED: "E_RUNTIME_FAILED",
+  E_MANIFEST_INVALID: "E_MANIFEST_INVALID",
+  E_HASH_MISMATCH: "E_HASH_MISMATCH",
+  E_INTERNAL: "E_INTERNAL"
+};
 // sdk/contracts/settings.ts
 var DEFAULT_STUDIO_SETTINGS = {
   schemaVersion: 1,
@@ -34471,8 +34488,7 @@ var DEFAULT_STUDIO_SETTINGS = {
   vivid: 0,
   side: "left",
   motion: "full",
-  scale: 1,
-  guardrails: "audit"
+  scale: 1
 };
 // sdk/ui/components/tooltip.tsx
 init_cn();
@@ -40396,6 +40412,10 @@ var MenuContentImpl = /* @__PURE__ */ React34.forwardRef(/* @__PURE__ */ __name2
     }) }) })
   });
 }, "MenuContentImpl"));
+var MenuGroup = /* @__PURE__ */ React34.forwardRef(/* @__PURE__ */ __name25(function MenuGroup2(props, forwardedRef) {
+  const { __scopeMenu, ...groupProps } = props;
+  return /* @__PURE__ */ import_jsx_runtime11.jsx(Primitive.div, { role: "group", ...groupProps, ref: forwardedRef });
+}, "MenuGroup"));
 var MenuLabel = /* @__PURE__ */ React34.forwardRef(/* @__PURE__ */ __name25(function MenuLabel2(props, forwardedRef) {
   const { __scopeMenu, ...labelProps } = props;
   return /* @__PURE__ */ import_jsx_runtime11.jsx(Primitive.div, { ...labelProps, ref: forwardedRef });
@@ -40494,8 +40514,39 @@ var MenuItemImpl = /* @__PURE__ */ React34.forwardRef(/* @__PURE__ */ __name25(f
 }, "MenuItemImpl"));
 var RADIO_GROUP_NAME = "MenuRadioGroup";
 var [RadioGroupProvider, useRadioGroupContext] = createMenuContext(RADIO_GROUP_NAME, { value: undefined, onValueChange: /* @__PURE__ */ __name25(() => {}, "onValueChange") });
+var MenuRadioGroup = /* @__PURE__ */ React34.forwardRef(/* @__PURE__ */ __name25(function MenuRadioGroup2(props, forwardedRef) {
+  const { value, onValueChange, ...groupProps } = props;
+  const handleValueChange = useCallbackRef(onValueChange);
+  return /* @__PURE__ */ import_jsx_runtime11.jsx(RadioGroupProvider, { scope: props.__scopeMenu, value, onValueChange: handleValueChange, children: /* @__PURE__ */ import_jsx_runtime11.jsx(MenuGroup, { ...groupProps, ref: forwardedRef }) });
+}, "MenuRadioGroup"));
+var RADIO_ITEM_NAME = "MenuRadioItem";
+var MenuRadioItem = /* @__PURE__ */ React34.forwardRef(/* @__PURE__ */ __name25(function MenuRadioItem2(props, forwardedRef) {
+  const { value, ...radioItemProps } = props;
+  const context = useRadioGroupContext(RADIO_ITEM_NAME, props.__scopeMenu);
+  const checked = value === context.value;
+  return /* @__PURE__ */ import_jsx_runtime11.jsx(ItemIndicatorProvider, { scope: props.__scopeMenu, checked, children: /* @__PURE__ */ import_jsx_runtime11.jsx(MenuItem, {
+    role: "menuitemradio",
+    "aria-checked": checked,
+    ...radioItemProps,
+    ref: forwardedRef,
+    "data-state": getCheckedState(checked),
+    onSelect: composeEventHandlers(radioItemProps.onSelect, () => context.onValueChange?.(value), { checkForDefaultPrevented: false })
+  }) });
+}, "MenuRadioItem"));
 var ITEM_INDICATOR_NAME = "MenuItemIndicator";
 var [ItemIndicatorProvider, useItemIndicatorContext] = createMenuContext(ITEM_INDICATOR_NAME, { checked: false });
+var MenuItemIndicator = /* @__PURE__ */ React34.forwardRef(/* @__PURE__ */ __name25(function MenuItemIndicator2(props, forwardedRef) {
+  const { __scopeMenu, forceMount, ...itemIndicatorProps } = props;
+  const indicatorContext = useItemIndicatorContext(ITEM_INDICATOR_NAME, __scopeMenu);
+  return /* @__PURE__ */ import_jsx_runtime11.jsx(Presence, {
+    present: forceMount || isIndeterminate(indicatorContext.checked) || indicatorContext.checked === true,
+    children: /* @__PURE__ */ import_jsx_runtime11.jsx(Primitive.span, {
+      ...itemIndicatorProps,
+      ref: forwardedRef,
+      "data-state": getCheckedState(indicatorContext.checked)
+    })
+  });
+}, "MenuItemIndicator"));
 var MenuSeparator = /* @__PURE__ */ React34.forwardRef(/* @__PURE__ */ __name25(function MenuSeparator2(props, forwardedRef) {
   const { __scopeMenu, ...separatorProps } = props;
   return /* @__PURE__ */ import_jsx_runtime11.jsx(Primitive.div, {
@@ -41277,6 +41328,21 @@ var DropdownMenuItem = /* @__PURE__ */ React37.forwardRef(/* @__PURE__ */ __name
   const menuScope = useMenuScope2(__scopeDropdownMenu);
   return /* @__PURE__ */ import_jsx_runtime14.jsx(MenuItem, { ...menuScope, ...itemProps, ref: forwardedRef });
 }, "DropdownMenuItem"));
+var DropdownMenuRadioGroup = /* @__PURE__ */ React37.forwardRef(/* @__PURE__ */ __name28(function DropdownMenuRadioGroup2(props, forwardedRef) {
+  const { __scopeDropdownMenu, ...radioGroupProps } = props;
+  const menuScope = useMenuScope2(__scopeDropdownMenu);
+  return /* @__PURE__ */ import_jsx_runtime14.jsx(MenuRadioGroup, { ...menuScope, ...radioGroupProps, ref: forwardedRef });
+}, "DropdownMenuRadioGroup"));
+var DropdownMenuRadioItem = /* @__PURE__ */ React37.forwardRef(/* @__PURE__ */ __name28(function DropdownMenuRadioItem2(props, forwardedRef) {
+  const { __scopeDropdownMenu, ...radioItemProps } = props;
+  const menuScope = useMenuScope2(__scopeDropdownMenu);
+  return /* @__PURE__ */ import_jsx_runtime14.jsx(MenuRadioItem, { ...menuScope, ...radioItemProps, ref: forwardedRef });
+}, "DropdownMenuRadioItem"));
+var DropdownMenuItemIndicator = /* @__PURE__ */ React37.forwardRef(/* @__PURE__ */ __name28(function DropdownMenuItemIndicator2(props, forwardedRef) {
+  const { __scopeDropdownMenu, ...itemIndicatorProps } = props;
+  const menuScope = useMenuScope2(__scopeDropdownMenu);
+  return /* @__PURE__ */ import_jsx_runtime14.jsx(MenuItemIndicator, { ...menuScope, ...itemIndicatorProps, ref: forwardedRef });
+}, "DropdownMenuItemIndicator"));
 var DropdownMenuSeparator = /* @__PURE__ */ React37.forwardRef(/* @__PURE__ */ __name28(function DropdownMenuSeparator2(props, forwardedRef) {
   const { __scopeDropdownMenu, ...separatorProps } = props;
   const menuScope = useMenuScope2(__scopeDropdownMenu);
@@ -42904,27 +42970,8 @@ var __iconData10 = {
 };
 __iconData10.node;
 var RotateCcwClock = createLucideIcon(__iconData10);
-// node_modules/lucide-react/dist/esm/icons/shield-exclamation-point.mjs
-var __iconData11 = {
-  name: "shield-exclamation-point",
-  size: 24,
-  node: [
-    [
-      "path",
-      {
-        d: "M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z",
-        key: "oel41y"
-      }
-    ],
-    ["path", { d: "M12 8v4", key: "1got3b" }],
-    ["path", { d: "M12 16h.01", key: "1drbdi" }]
-  ],
-  aliases: ["shield-alert"]
-};
-__iconData11.node;
-var ShieldExclamationPoint = createLucideIcon(__iconData11);
 // node_modules/lucide-react/dist/esm/icons/sparkles.mjs
-var __iconData12 = {
+var __iconData11 = {
   name: "sparkles",
   size: 24,
   node: [
@@ -42941,10 +42988,10 @@ var __iconData12 = {
   ],
   aliases: ["stars"]
 };
-__iconData12.node;
-var Sparkles = createLucideIcon(__iconData12);
+__iconData11.node;
+var Sparkles = createLucideIcon(__iconData11);
 // node_modules/lucide-react/dist/esm/icons/trash.mjs
-var __iconData13 = {
+var __iconData12 = {
   name: "trash",
   size: 24,
   node: [
@@ -42956,10 +43003,10 @@ var __iconData13 = {
   ],
   aliases: ["trash-2"]
 };
-__iconData13.node;
-var Trash = createLucideIcon(__iconData13);
+__iconData12.node;
+var Trash = createLucideIcon(__iconData12);
 // node_modules/lucide-react/dist/esm/icons/wand-sparkles.mjs
-var __iconData14 = {
+var __iconData13 = {
   name: "wand-sparkles",
   size: 24,
   node: [
@@ -42980,10 +43027,10 @@ var __iconData14 = {
   ],
   aliases: ["wand-2"]
 };
-__iconData14.node;
-var WandSparkles = createLucideIcon(__iconData14);
+__iconData13.node;
+var WandSparkles = createLucideIcon(__iconData13);
 // node_modules/lucide-react/dist/esm/icons/activity.mjs
-var __iconData15 = {
+var __iconData14 = {
   name: "activity",
   size: 24,
   node: [
@@ -42996,10 +43043,10 @@ var __iconData15 = {
     ]
   ]
 };
-__iconData15.node;
-var Activity = createLucideIcon(__iconData15);
+__iconData14.node;
+var Activity = createLucideIcon(__iconData14);
 // node_modules/lucide-react/dist/esm/icons/arrow-down-left.mjs
-var __iconData16 = {
+var __iconData15 = {
   name: "arrow-down-left",
   size: 24,
   node: [
@@ -43007,10 +43054,10 @@ var __iconData16 = {
     ["path", { d: "M17 17H7V7", key: "1org7z" }]
   ]
 };
-__iconData16.node;
-var ArrowDownLeft = createLucideIcon(__iconData16);
+__iconData15.node;
+var ArrowDownLeft = createLucideIcon(__iconData15);
 // node_modules/lucide-react/dist/esm/icons/arrow-down-right.mjs
-var __iconData17 = {
+var __iconData16 = {
   name: "arrow-down-right",
   size: 24,
   node: [
@@ -43018,10 +43065,10 @@ var __iconData17 = {
     ["path", { d: "M17 7v10H7", key: "6fjiku" }]
   ]
 };
-__iconData17.node;
-var ArrowDownRight = createLucideIcon(__iconData17);
+__iconData16.node;
+var ArrowDownRight = createLucideIcon(__iconData16);
 // node_modules/lucide-react/dist/esm/icons/arrow-down.mjs
-var __iconData18 = {
+var __iconData17 = {
   name: "arrow-down",
   size: 24,
   node: [
@@ -43029,10 +43076,10 @@ var __iconData18 = {
     ["path", { d: "m19 12-7 7-7-7", key: "1idqje" }]
   ]
 };
-__iconData18.node;
-var ArrowDown = createLucideIcon(__iconData18);
+__iconData17.node;
+var ArrowDown = createLucideIcon(__iconData17);
 // node_modules/lucide-react/dist/esm/icons/arrow-left.mjs
-var __iconData19 = {
+var __iconData18 = {
   name: "arrow-left",
   size: 24,
   node: [
@@ -43040,10 +43087,10 @@ var __iconData19 = {
     ["path", { d: "M19 12H5", key: "x3x0zl" }]
   ]
 };
-__iconData19.node;
-var ArrowLeft = createLucideIcon(__iconData19);
+__iconData18.node;
+var ArrowLeft = createLucideIcon(__iconData18);
 // node_modules/lucide-react/dist/esm/icons/arrow-up-right.mjs
-var __iconData20 = {
+var __iconData19 = {
   name: "arrow-up-right",
   size: 24,
   node: [
@@ -43051,10 +43098,10 @@ var __iconData20 = {
     ["path", { d: "M7 17 17 7", key: "1vkiza" }]
   ]
 };
-__iconData20.node;
-var ArrowUpRight = createLucideIcon(__iconData20);
+__iconData19.node;
+var ArrowUpRight = createLucideIcon(__iconData19);
 // node_modules/lucide-react/dist/esm/icons/arrow-up.mjs
-var __iconData21 = {
+var __iconData20 = {
   name: "arrow-up",
   size: 24,
   node: [
@@ -43062,10 +43109,10 @@ var __iconData21 = {
     ["path", { d: "M12 19V5", key: "x0mq9r" }]
   ]
 };
-__iconData21.node;
-var ArrowUp = createLucideIcon(__iconData21);
+__iconData20.node;
+var ArrowUp = createLucideIcon(__iconData20);
 // node_modules/lucide-react/dist/esm/icons/atom.mjs
-var __iconData22 = {
+var __iconData21 = {
   name: "atom",
   size: 24,
   node: [
@@ -43086,10 +43133,10 @@ var __iconData22 = {
     ]
   ]
 };
-__iconData22.node;
-var Atom = createLucideIcon(__iconData22);
+__iconData21.node;
+var Atom = createLucideIcon(__iconData21);
 // node_modules/lucide-react/dist/esm/icons/blocks.mjs
-var __iconData23 = {
+var __iconData22 = {
   name: "blocks",
   size: 24,
   node: [
@@ -43103,10 +43150,10 @@ var __iconData23 = {
     ["rect", { x: "14", y: "2", width: "8", height: "8", rx: "1", key: "88lufb" }]
   ]
 };
-__iconData23.node;
-var Blocks = createLucideIcon(__iconData23);
+__iconData22.node;
+var Blocks = createLucideIcon(__iconData22);
 // node_modules/lucide-react/dist/esm/icons/book-open.mjs
-var __iconData24 = {
+var __iconData23 = {
   name: "book-open",
   size: 24,
   node: [
@@ -43120,10 +43167,10 @@ var __iconData24 = {
     ]
   ]
 };
-__iconData24.node;
-var BookOpen = createLucideIcon(__iconData24);
+__iconData23.node;
+var BookOpen = createLucideIcon(__iconData23);
 // node_modules/lucide-react/dist/esm/icons/bookmark-plus.mjs
-var __iconData25 = {
+var __iconData24 = {
   name: "bookmark-plus",
   size: 24,
   node: [
@@ -43138,10 +43185,10 @@ var __iconData25 = {
     ]
   ]
 };
-__iconData25.node;
-var BookmarkPlus = createLucideIcon(__iconData25);
+__iconData24.node;
+var BookmarkPlus = createLucideIcon(__iconData24);
 // node_modules/lucide-react/dist/esm/icons/bot.mjs
-var __iconData26 = {
+var __iconData25 = {
   name: "bot",
   size: 24,
   node: [
@@ -43153,10 +43200,10 @@ var __iconData26 = {
     ["path", { d: "M9 13v2", key: "rq6x2g" }]
   ]
 };
-__iconData26.node;
-var Bot = createLucideIcon(__iconData26);
+__iconData25.node;
+var Bot = createLucideIcon(__iconData25);
 // node_modules/lucide-react/dist/esm/icons/box.mjs
-var __iconData27 = {
+var __iconData26 = {
   name: "box",
   size: 24,
   node: [
@@ -43171,10 +43218,10 @@ var __iconData27 = {
     ["path", { d: "M12 22V12", key: "d0xqtd" }]
   ]
 };
-__iconData27.node;
-var Box = createLucideIcon(__iconData27);
+__iconData26.node;
+var Box = createLucideIcon(__iconData26);
 // node_modules/lucide-react/dist/esm/icons/briefcase.mjs
-var __iconData28 = {
+var __iconData27 = {
   name: "briefcase",
   size: 24,
   node: [
@@ -43182,10 +43229,10 @@ var __iconData28 = {
     ["rect", { width: "20", height: "14", x: "2", y: "6", rx: "2", key: "i6l2r4" }]
   ]
 };
-__iconData28.node;
-var Briefcase = createLucideIcon(__iconData28);
+__iconData27.node;
+var Briefcase = createLucideIcon(__iconData27);
 // node_modules/lucide-react/dist/esm/icons/bug.mjs
-var __iconData29 = {
+var __iconData28 = {
   name: "bug",
   size: 24,
   node: [
@@ -43202,42 +43249,42 @@ var __iconData29 = {
     ["path", { d: "M9 7.13V6a3 3 0 1 1 6 0v1.13", key: "1vgav8" }]
   ]
 };
-__iconData29.node;
-var Bug = createLucideIcon(__iconData29);
+__iconData28.node;
+var Bug = createLucideIcon(__iconData28);
 // node_modules/lucide-react/dist/esm/icons/check.mjs
-var __iconData30 = {
+var __iconData29 = {
   name: "check",
   size: 24,
   node: [["path", { d: "M20 6 9 17l-5-5", key: "1gmf2c" }]]
 };
-__iconData30.node;
-var Check = createLucideIcon(__iconData30);
+__iconData29.node;
+var Check = createLucideIcon(__iconData29);
 // node_modules/lucide-react/dist/esm/icons/chevron-down.mjs
-var __iconData31 = {
+var __iconData30 = {
   name: "chevron-down",
   size: 24,
   node: [["path", { d: "m6 9 6 6 6-6", key: "qrunsl" }]]
 };
-__iconData31.node;
-var ChevronDown = createLucideIcon(__iconData31);
+__iconData30.node;
+var ChevronDown = createLucideIcon(__iconData30);
 // node_modules/lucide-react/dist/esm/icons/chevron-right.mjs
-var __iconData32 = {
+var __iconData31 = {
   name: "chevron-right",
   size: 24,
   node: [["path", { d: "m9 18 6-6-6-6", key: "mthhwq" }]]
 };
-__iconData32.node;
-var ChevronRight = createLucideIcon(__iconData32);
+__iconData31.node;
+var ChevronRight = createLucideIcon(__iconData31);
 // node_modules/lucide-react/dist/esm/icons/chevron-up.mjs
-var __iconData33 = {
+var __iconData32 = {
   name: "chevron-up",
   size: 24,
   node: [["path", { d: "m18 15-6-6-6 6", key: "153udz" }]]
 };
-__iconData33.node;
-var ChevronUp = createLucideIcon(__iconData33);
+__iconData32.node;
+var ChevronUp = createLucideIcon(__iconData32);
 // node_modules/lucide-react/dist/esm/icons/circle-slash.mjs
-var __iconData34 = {
+var __iconData33 = {
   name: "circle-slash",
   size: 24,
   node: [
@@ -43245,10 +43292,10 @@ var __iconData34 = {
     ["line", { x1: "9", x2: "15", y1: "15", y2: "9", key: "1dfufj" }]
   ]
 };
-__iconData34.node;
-var CircleSlash = createLucideIcon(__iconData34);
+__iconData33.node;
+var CircleSlash = createLucideIcon(__iconData33);
 // node_modules/lucide-react/dist/esm/icons/compass.mjs
-var __iconData35 = {
+var __iconData34 = {
   name: "compass",
   size: 24,
   node: [
@@ -43262,10 +43309,10 @@ var __iconData35 = {
     ]
   ]
 };
-__iconData35.node;
-var Compass = createLucideIcon(__iconData35);
+__iconData34.node;
+var Compass = createLucideIcon(__iconData34);
 // node_modules/lucide-react/dist/esm/icons/copy.mjs
-var __iconData36 = {
+var __iconData35 = {
   name: "copy",
   size: 24,
   node: [
@@ -43273,10 +43320,10 @@ var __iconData36 = {
     ["path", { d: "M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2", key: "zix9uf" }]
   ]
 };
-__iconData36.node;
-var Copy = createLucideIcon(__iconData36);
+__iconData35.node;
+var Copy = createLucideIcon(__iconData35);
 // node_modules/lucide-react/dist/esm/icons/corner-down-left.mjs
-var __iconData37 = {
+var __iconData36 = {
   name: "corner-down-left",
   size: 24,
   node: [
@@ -43284,10 +43331,10 @@ var __iconData37 = {
     ["path", { d: "m9 10-5 5 5 5", key: "1kshq7" }]
   ]
 };
-__iconData37.node;
-var CornerDownLeft = createLucideIcon(__iconData37);
+__iconData36.node;
+var CornerDownLeft = createLucideIcon(__iconData36);
 // node_modules/lucide-react/dist/esm/icons/cpu.mjs
-var __iconData38 = {
+var __iconData37 = {
   name: "cpu",
   size: 24,
   node: [
@@ -43307,10 +43354,10 @@ var __iconData38 = {
     ["rect", { x: "8", y: "8", width: "8", height: "8", rx: "1", key: "z9xiuo" }]
   ]
 };
-__iconData38.node;
-var Cpu = createLucideIcon(__iconData38);
+__iconData37.node;
+var Cpu = createLucideIcon(__iconData37);
 // node_modules/lucide-react/dist/esm/icons/database.mjs
-var __iconData39 = {
+var __iconData38 = {
   name: "database",
   size: 24,
   node: [
@@ -43319,10 +43366,10 @@ var __iconData39 = {
     ["path", { d: "M3 12a9 3 0 0 0 18 0", key: "115u2b" }]
   ]
 };
-__iconData39.node;
-var Database = createLucideIcon(__iconData39);
+__iconData38.node;
+var Database = createLucideIcon(__iconData38);
 // node_modules/lucide-react/dist/esm/icons/dices.mjs
-var __iconData40 = {
+var __iconData39 = {
   name: "dices",
   size: 24,
   node: [
@@ -43340,10 +43387,10 @@ var __iconData40 = {
     ["path", { d: "M18 9h.01", key: "2061c0" }]
   ]
 };
-__iconData40.node;
-var Dices = createLucideIcon(__iconData40);
+__iconData39.node;
+var Dices = createLucideIcon(__iconData39);
 // node_modules/lucide-react/dist/esm/icons/download.mjs
-var __iconData41 = {
+var __iconData40 = {
   name: "download",
   size: 24,
   node: [
@@ -43352,10 +43399,10 @@ var __iconData41 = {
     ["path", { d: "m7 10 5 5 5-5", key: "brsn70" }]
   ]
 };
-__iconData41.node;
-var Download = createLucideIcon(__iconData41);
+__iconData40.node;
+var Download = createLucideIcon(__iconData40);
 // node_modules/lucide-react/dist/esm/icons/external-link.mjs
-var __iconData42 = {
+var __iconData41 = {
   name: "external-link",
   size: 24,
   node: [
@@ -43364,10 +43411,10 @@ var __iconData42 = {
     ["path", { d: "M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6", key: "a6xqqp" }]
   ]
 };
-__iconData42.node;
-var ExternalLink = createLucideIcon(__iconData42);
+__iconData41.node;
+var ExternalLink = createLucideIcon(__iconData41);
 // node_modules/lucide-react/dist/esm/icons/file-text.mjs
-var __iconData43 = {
+var __iconData42 = {
   name: "file-text",
   size: 24,
   node: [
@@ -43384,10 +43431,10 @@ var __iconData43 = {
     ["path", { d: "M16 17H8", key: "z1uh3a" }]
   ]
 };
-__iconData43.node;
-var FileText = createLucideIcon(__iconData43);
+__iconData42.node;
+var FileText = createLucideIcon(__iconData42);
 // node_modules/lucide-react/dist/esm/icons/flame.mjs
-var __iconData44 = {
+var __iconData43 = {
   name: "flame",
   size: 24,
   node: [
@@ -43400,10 +43447,10 @@ var __iconData44 = {
     ]
   ]
 };
-__iconData44.node;
-var Flame = createLucideIcon(__iconData44);
+__iconData43.node;
+var Flame = createLucideIcon(__iconData43);
 // node_modules/lucide-react/dist/esm/icons/flask-conical.mjs
-var __iconData45 = {
+var __iconData44 = {
   name: "flask-conical",
   size: 24,
   node: [
@@ -43418,10 +43465,10 @@ var __iconData45 = {
     ["path", { d: "M8.5 2h7", key: "csnxdl" }]
   ]
 };
-__iconData45.node;
-var FlaskConical = createLucideIcon(__iconData45);
+__iconData44.node;
+var FlaskConical = createLucideIcon(__iconData44);
 // node_modules/lucide-react/dist/esm/icons/folder-git-2.mjs
-var __iconData46 = {
+var __iconData45 = {
   name: "folder-git-2",
   size: 24,
   node: [
@@ -43437,10 +43484,10 @@ var __iconData46 = {
     ["circle", { cx: "20", cy: "19", r: "2", key: "1obnsp" }]
   ]
 };
-__iconData46.node;
-var FolderGit2 = createLucideIcon(__iconData46);
+__iconData45.node;
+var FolderGit2 = createLucideIcon(__iconData45);
 // node_modules/lucide-react/dist/esm/icons/folder-open.mjs
-var __iconData47 = {
+var __iconData46 = {
   name: "folder-open",
   size: 24,
   node: [
@@ -43453,10 +43500,10 @@ var __iconData47 = {
     ]
   ]
 };
-__iconData47.node;
-var FolderOpen = createLucideIcon(__iconData47);
+__iconData46.node;
+var FolderOpen = createLucideIcon(__iconData46);
 // node_modules/lucide-react/dist/esm/icons/folder-plus.mjs
-var __iconData48 = {
+var __iconData47 = {
   name: "folder-plus",
   size: 24,
   node: [
@@ -43471,10 +43518,10 @@ var __iconData48 = {
     ]
   ]
 };
-__iconData48.node;
-var FolderPlus = createLucideIcon(__iconData48);
+__iconData47.node;
+var FolderPlus = createLucideIcon(__iconData47);
 // node_modules/lucide-react/dist/esm/icons/folder-tree.mjs
-var __iconData49 = {
+var __iconData48 = {
   name: "folder-tree",
   size: 24,
   node: [
@@ -43496,10 +43543,10 @@ var __iconData49 = {
     ["path", { d: "M3 3v13a2 2 0 0 0 2 2h3", key: "k8epm1" }]
   ]
 };
-__iconData49.node;
-var FolderTree = createLucideIcon(__iconData49);
+__iconData48.node;
+var FolderTree = createLucideIcon(__iconData48);
 // node_modules/lucide-react/dist/esm/icons/folder.mjs
-var __iconData50 = {
+var __iconData49 = {
   name: "folder",
   size: 24,
   node: [
@@ -43512,10 +43559,10 @@ var __iconData50 = {
     ]
   ]
 };
-__iconData50.node;
-var Folder = createLucideIcon(__iconData50);
+__iconData49.node;
+var Folder = createLucideIcon(__iconData49);
 // node_modules/lucide-react/dist/esm/icons/gamepad-2.mjs
-var __iconData51 = {
+var __iconData50 = {
   name: "gamepad-2",
   size: 24,
   node: [
@@ -43532,10 +43579,10 @@ var __iconData51 = {
     ]
   ]
 };
-__iconData51.node;
-var Gamepad2 = createLucideIcon(__iconData51);
+__iconData50.node;
+var Gamepad2 = createLucideIcon(__iconData50);
 // node_modules/lucide-react/dist/esm/icons/gem.mjs
-var __iconData52 = {
+var __iconData51 = {
   name: "gem",
   size: 24,
   node: [
@@ -43550,10 +43597,10 @@ var __iconData52 = {
     ["path", { d: "M2 9h20", key: "16fsjt" }]
   ]
 };
-__iconData52.node;
-var Gem = createLucideIcon(__iconData52);
+__iconData51.node;
+var Gem = createLucideIcon(__iconData51);
 // node_modules/lucide-react/dist/esm/icons/git-branch.mjs
-var __iconData53 = {
+var __iconData52 = {
   name: "git-branch",
   size: 24,
   node: [
@@ -43562,10 +43609,10 @@ var __iconData53 = {
     ["circle", { cx: "6", cy: "18", r: "3", key: "fqmcym" }]
   ]
 };
-__iconData53.node;
-var GitBranch = createLucideIcon(__iconData53);
+__iconData52.node;
+var GitBranch = createLucideIcon(__iconData52);
 // node_modules/lucide-react/dist/esm/icons/globe.mjs
-var __iconData54 = {
+var __iconData53 = {
   name: "globe",
   size: 24,
   node: [
@@ -43574,10 +43621,10 @@ var __iconData54 = {
     ["path", { d: "M2 12h20", key: "9i4pu4" }]
   ]
 };
-__iconData54.node;
-var Globe = createLucideIcon(__iconData54);
+__iconData53.node;
+var Globe = createLucideIcon(__iconData53);
 // node_modules/lucide-react/dist/esm/icons/hammer.mjs
-var __iconData55 = {
+var __iconData54 = {
   name: "hammer",
   size: 24,
   node: [
@@ -43592,10 +43639,10 @@ var __iconData55 = {
     ]
   ]
 };
-__iconData55.node;
-var Hammer = createLucideIcon(__iconData55);
+__iconData54.node;
+var Hammer = createLucideIcon(__iconData54);
 // node_modules/lucide-react/dist/esm/icons/inbox.mjs
-var __iconData56 = {
+var __iconData55 = {
   name: "inbox",
   size: 24,
   node: [
@@ -43609,10 +43656,10 @@ var __iconData56 = {
     ]
   ]
 };
-__iconData56.node;
-var Inbox = createLucideIcon(__iconData56);
+__iconData55.node;
+var Inbox = createLucideIcon(__iconData55);
 // node_modules/lucide-react/dist/esm/icons/kanban.mjs
-var __iconData57 = {
+var __iconData56 = {
   name: "kanban",
   size: 24,
   node: [
@@ -43621,10 +43668,10 @@ var __iconData57 = {
     ["path", { d: "M19 3v18", key: "1sk56x" }]
   ]
 };
-__iconData57.node;
-var Kanban = createLucideIcon(__iconData57);
+__iconData56.node;
+var Kanban = createLucideIcon(__iconData56);
 // node_modules/lucide-react/dist/esm/icons/key-round.mjs
-var __iconData58 = {
+var __iconData57 = {
   name: "key-round",
   size: 24,
   node: [
@@ -43638,10 +43685,10 @@ var __iconData58 = {
     ["circle", { cx: "16.5", cy: "7.5", r: ".5", fill: "currentColor", key: "w0ekpg" }]
   ]
 };
-__iconData58.node;
-var KeyRound = createLucideIcon(__iconData58);
+__iconData57.node;
+var KeyRound = createLucideIcon(__iconData57);
 // node_modules/lucide-react/dist/esm/icons/laptop.mjs
-var __iconData59 = {
+var __iconData58 = {
   name: "laptop",
   size: 24,
   node: [
@@ -43655,10 +43702,10 @@ var __iconData59 = {
     ["path", { d: "M20.054 15.987H3.946", key: "14rxg9" }]
   ]
 };
-__iconData59.node;
-var Laptop = createLucideIcon(__iconData59);
+__iconData58.node;
+var Laptop = createLucideIcon(__iconData58);
 // node_modules/lucide-react/dist/esm/icons/layout-grid.mjs
-var __iconData60 = {
+var __iconData59 = {
   name: "layout-grid",
   size: 24,
   node: [
@@ -43668,10 +43715,10 @@ var __iconData60 = {
     ["rect", { width: "7", height: "7", x: "3", y: "14", rx: "1", key: "1bb6yr" }]
   ]
 };
-__iconData60.node;
-var LayoutGrid = createLucideIcon(__iconData60);
+__iconData59.node;
+var LayoutGrid = createLucideIcon(__iconData59);
 // node_modules/lucide-react/dist/esm/icons/leaf.mjs
-var __iconData61 = {
+var __iconData60 = {
   name: "leaf",
   size: 24,
   node: [
@@ -43685,10 +43732,10 @@ var __iconData61 = {
     ["path", { d: "M2 21a5 5 0 0 1 2.911-4.544C7.613 15.212 8.351 15.24 11 13", key: "ccekbv" }]
   ]
 };
-__iconData61.node;
-var Leaf = createLucideIcon(__iconData61);
+__iconData60.node;
+var Leaf = createLucideIcon(__iconData60);
 // node_modules/lucide-react/dist/esm/icons/lightbulb.mjs
-var __iconData62 = {
+var __iconData61 = {
   name: "lightbulb",
   size: 24,
   node: [
@@ -43703,10 +43750,10 @@ var __iconData62 = {
     ["path", { d: "M10 22h4", key: "ceow96" }]
   ]
 };
-__iconData62.node;
-var Lightbulb = createLucideIcon(__iconData62);
+__iconData61.node;
+var Lightbulb = createLucideIcon(__iconData61);
 // node_modules/lucide-react/dist/esm/icons/list-checks.mjs
-var __iconData63 = {
+var __iconData62 = {
   name: "list-checks",
   size: 24,
   node: [
@@ -43717,21 +43764,10 @@ var __iconData63 = {
     ["path", { d: "m3 7 2 2 4-4", key: "1obspn" }]
   ]
 };
-__iconData63.node;
-var ListChecks = createLucideIcon(__iconData63);
-// node_modules/lucide-react/dist/esm/icons/lock.mjs
-var __iconData64 = {
-  name: "lock",
-  size: 24,
-  node: [
-    ["rect", { width: "18", height: "11", x: "3", y: "11", rx: "2", ry: "2", key: "1w4ew1" }],
-    ["path", { d: "M7 11V7a5 5 0 0 1 10 0v4", key: "fwvmzm" }]
-  ]
-};
-__iconData64.node;
-var Lock = createLucideIcon(__iconData64);
+__iconData62.node;
+var ListChecks = createLucideIcon(__iconData62);
 // node_modules/lucide-react/dist/esm/icons/map.mjs
-var __iconData65 = {
+var __iconData63 = {
   name: "map",
   size: 24,
   node: [
@@ -43746,10 +43782,10 @@ var __iconData65 = {
     ["path", { d: "M9 3.236v15", key: "1uimfh" }]
   ]
 };
-__iconData65.node;
-var Map2 = createLucideIcon(__iconData65);
+__iconData63.node;
+var Map2 = createLucideIcon(__iconData63);
 // node_modules/lucide-react/dist/esm/icons/microscope.mjs
-var __iconData66 = {
+var __iconData64 = {
   name: "microscope",
   size: 24,
   node: [
@@ -43761,18 +43797,18 @@ var __iconData66 = {
     ["path", { d: "M12 6V3a1 1 0 0 0-1-1H9a1 1 0 0 0-1 1v3", key: "1drr47" }]
   ]
 };
-__iconData66.node;
-var Microscope = createLucideIcon(__iconData66);
+__iconData64.node;
+var Microscope = createLucideIcon(__iconData64);
 // node_modules/lucide-react/dist/esm/icons/minus.mjs
-var __iconData67 = {
+var __iconData65 = {
   name: "minus",
   size: 24,
   node: [["path", { d: "M5 12h14", key: "1ays0h" }]]
 };
-__iconData67.node;
-var Minus = createLucideIcon(__iconData67);
+__iconData65.node;
+var Minus = createLucideIcon(__iconData65);
 // node_modules/lucide-react/dist/esm/icons/monitor.mjs
-var __iconData68 = {
+var __iconData66 = {
   name: "monitor",
   size: 24,
   node: [
@@ -43781,10 +43817,10 @@ var __iconData68 = {
     ["line", { x1: "12", x2: "12", y1: "17", y2: "21", key: "vw1qmm" }]
   ]
 };
-__iconData68.node;
-var Monitor = createLucideIcon(__iconData68);
+__iconData66.node;
+var Monitor = createLucideIcon(__iconData66);
 // node_modules/lucide-react/dist/esm/icons/moon.mjs
-var __iconData69 = {
+var __iconData67 = {
   name: "moon",
   size: 24,
   node: [
@@ -43797,10 +43833,10 @@ var __iconData69 = {
     ]
   ]
 };
-__iconData69.node;
-var Moon = createLucideIcon(__iconData69);
+__iconData67.node;
+var Moon = createLucideIcon(__iconData67);
 // node_modules/lucide-react/dist/esm/icons/network.mjs
-var __iconData70 = {
+var __iconData68 = {
   name: "network",
   size: 24,
   node: [
@@ -43811,10 +43847,10 @@ var __iconData70 = {
     ["path", { d: "M12 12V8", key: "2874zd" }]
   ]
 };
-__iconData70.node;
-var Network = createLucideIcon(__iconData70);
+__iconData68.node;
+var Network = createLucideIcon(__iconData68);
 // node_modules/lucide-react/dist/esm/icons/package.mjs
-var __iconData71 = {
+var __iconData69 = {
   name: "package",
   size: 24,
   node: [
@@ -43830,10 +43866,10 @@ var __iconData71 = {
     ["path", { d: "m7.5 4.27 9 5.15", key: "1c824w" }]
   ]
 };
-__iconData71.node;
-var Package = createLucideIcon(__iconData71);
+__iconData69.node;
+var Package = createLucideIcon(__iconData69);
 // node_modules/lucide-react/dist/esm/icons/palette.mjs
-var __iconData72 = {
+var __iconData70 = {
   name: "palette",
   size: 24,
   node: [
@@ -43850,10 +43886,10 @@ var __iconData72 = {
     ["circle", { cx: "8.5", cy: "7.5", r: ".5", fill: "currentColor", key: "fotxhn" }]
   ]
 };
-__iconData72.node;
-var Palette = createLucideIcon(__iconData72);
+__iconData70.node;
+var Palette = createLucideIcon(__iconData70);
 // node_modules/lucide-react/dist/esm/icons/panel-right.mjs
-var __iconData73 = {
+var __iconData71 = {
   name: "panel-right",
   size: 24,
   node: [
@@ -43861,10 +43897,10 @@ var __iconData73 = {
     ["path", { d: "M15 3v18", key: "14nvp0" }]
   ]
 };
-__iconData73.node;
-var PanelRight = createLucideIcon(__iconData73);
+__iconData71.node;
+var PanelRight = createLucideIcon(__iconData71);
 // node_modules/lucide-react/dist/esm/icons/pen-tool.mjs
-var __iconData74 = {
+var __iconData72 = {
   name: "pen-tool",
   size: 24,
   node: [
@@ -43886,10 +43922,10 @@ var __iconData74 = {
     ["circle", { cx: "11", cy: "11", r: "2", key: "xmgehs" }]
   ]
 };
-__iconData74.node;
-var PenTool = createLucideIcon(__iconData74);
+__iconData72.node;
+var PenTool = createLucideIcon(__iconData72);
 // node_modules/lucide-react/dist/esm/icons/plus.mjs
-var __iconData75 = {
+var __iconData73 = {
   name: "plus",
   size: 24,
   node: [
@@ -43897,10 +43933,10 @@ var __iconData75 = {
     ["path", { d: "M12 5v14", key: "s699le" }]
   ]
 };
-__iconData75.node;
-var Plus = createLucideIcon(__iconData75);
+__iconData73.node;
+var Plus = createLucideIcon(__iconData73);
 // node_modules/lucide-react/dist/esm/icons/puzzle.mjs
-var __iconData76 = {
+var __iconData74 = {
   name: "puzzle",
   size: 24,
   node: [
@@ -43913,10 +43949,10 @@ var __iconData76 = {
     ]
   ]
 };
-__iconData76.node;
-var Puzzle = createLucideIcon(__iconData76);
+__iconData74.node;
+var Puzzle = createLucideIcon(__iconData74);
 // node_modules/lucide-react/dist/esm/icons/refresh-cw.mjs
-var __iconData77 = {
+var __iconData75 = {
   name: "refresh-cw",
   size: 24,
   node: [
@@ -43926,10 +43962,10 @@ var __iconData77 = {
     ["path", { d: "M8 16H3v5", key: "1cv678" }]
   ]
 };
-__iconData77.node;
-var RefreshCw = createLucideIcon(__iconData77);
+__iconData75.node;
+var RefreshCw = createLucideIcon(__iconData75);
 // node_modules/lucide-react/dist/esm/icons/rocket.mjs
-var __iconData78 = {
+var __iconData76 = {
   name: "rocket",
   size: 24,
   node: [
@@ -43951,10 +43987,10 @@ var __iconData78 = {
     ["path", { d: "M9 12H4s.55-3.03 2-4c1.62-1.08 5 .05 5 .05", key: "92ym6u" }]
   ]
 };
-__iconData78.node;
-var Rocket = createLucideIcon(__iconData78);
+__iconData76.node;
+var Rocket = createLucideIcon(__iconData76);
 // node_modules/lucide-react/dist/esm/icons/rotate-ccw.mjs
-var __iconData79 = {
+var __iconData77 = {
   name: "rotate-ccw",
   size: 24,
   node: [
@@ -43962,10 +43998,10 @@ var __iconData79 = {
     ["path", { d: "M3 3v5h5", key: "1xhq8a" }]
   ]
 };
-__iconData79.node;
-var RotateCcw = createLucideIcon(__iconData79);
+__iconData77.node;
+var RotateCcw = createLucideIcon(__iconData77);
 // node_modules/lucide-react/dist/esm/icons/scale.mjs
-var __iconData80 = {
+var __iconData78 = {
   name: "scale",
   size: 24,
   node: [
@@ -43976,10 +44012,10 @@ var __iconData80 = {
     ["path", { d: "M7 21h10", key: "1b0cd5" }]
   ]
 };
-__iconData80.node;
-var Scale = createLucideIcon(__iconData80);
+__iconData78.node;
+var Scale = createLucideIcon(__iconData78);
 // node_modules/lucide-react/dist/esm/icons/scan-eye.mjs
-var __iconData81 = {
+var __iconData79 = {
   name: "scan-eye",
   size: 24,
   node: [
@@ -43997,10 +44033,10 @@ var __iconData81 = {
     ]
   ]
 };
-__iconData81.node;
-var ScanEye = createLucideIcon(__iconData81);
+__iconData79.node;
+var ScanEye = createLucideIcon(__iconData79);
 // node_modules/lucide-react/dist/esm/icons/search.mjs
-var __iconData82 = {
+var __iconData80 = {
   name: "search",
   size: 24,
   node: [
@@ -44008,10 +44044,10 @@ var __iconData82 = {
     ["circle", { cx: "11", cy: "11", r: "8", key: "4ej97u" }]
   ]
 };
-__iconData82.node;
-var Search = createLucideIcon(__iconData82);
+__iconData80.node;
+var Search = createLucideIcon(__iconData80);
 // node_modules/lucide-react/dist/esm/icons/server.mjs
-var __iconData83 = {
+var __iconData81 = {
   name: "server",
   size: 24,
   node: [
@@ -44021,10 +44057,10 @@ var __iconData83 = {
     ["line", { x1: "6", x2: "6.01", y1: "18", y2: "18", key: "nzw8ys" }]
   ]
 };
-__iconData83.node;
-var Server = createLucideIcon(__iconData83);
+__iconData81.node;
+var Server = createLucideIcon(__iconData81);
 // node_modules/lucide-react/dist/esm/icons/settings-2.mjs
-var __iconData84 = {
+var __iconData82 = {
   name: "settings-2",
   size: 24,
   node: [
@@ -44034,51 +44070,10 @@ var __iconData84 = {
     ["circle", { cx: "7", cy: "7", r: "3", key: "dfmy0x" }]
   ]
 };
-__iconData84.node;
-var Settings2 = createLucideIcon(__iconData84);
-// node_modules/lucide-react/dist/esm/icons/shield-check.mjs
-var __iconData85 = {
-  name: "shield-check",
-  size: 24,
-  node: [
-    [
-      "path",
-      {
-        d: "M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z",
-        key: "oel41y"
-      }
-    ],
-    ["path", { d: "m9 12 2 2 4-4", key: "dzmm74" }]
-  ]
-};
-__iconData85.node;
-var ShieldCheck = createLucideIcon(__iconData85);
-// node_modules/lucide-react/dist/esm/icons/shield-off.mjs
-var __iconData86 = {
-  name: "shield-off",
-  size: 24,
-  node: [
-    ["path", { d: "m2 2 20 20", key: "1ooewy" }],
-    [
-      "path",
-      {
-        d: "M5 5a1 1 0 0 0-1 1v7c0 5 3.5 7.5 7.67 8.94a1 1 0 0 0 .67.01c2.35-.82 4.48-1.97 5.9-3.71",
-        key: "1jlk70"
-      }
-    ],
-    [
-      "path",
-      {
-        d: "M9.309 3.652A12.3 12.3 0 0 0 11.24 2.28a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1v7a10 10 0 0 1-.08 1.264",
-        key: "1nm52a"
-      }
-    ]
-  ]
-};
-__iconData86.node;
-var ShieldOff = createLucideIcon(__iconData86);
+__iconData82.node;
+var Settings2 = createLucideIcon(__iconData82);
 // node_modules/lucide-react/dist/esm/icons/shield.mjs
-var __iconData87 = {
+var __iconData83 = {
   name: "shield",
   size: 24,
   node: [
@@ -44091,10 +44086,10 @@ var __iconData87 = {
     ]
   ]
 };
-__iconData87.node;
-var Shield = createLucideIcon(__iconData87);
+__iconData83.node;
+var Shield = createLucideIcon(__iconData83);
 // node_modules/lucide-react/dist/esm/icons/sliders-horizontal.mjs
-var __iconData88 = {
+var __iconData84 = {
   name: "sliders-horizontal",
   size: 24,
   node: [
@@ -44109,10 +44104,10 @@ var __iconData88 = {
     ["path", { d: "M8 12H3", key: "a7s4jb" }]
   ]
 };
-__iconData88.node;
-var SlidersHorizontal = createLucideIcon(__iconData88);
+__iconData84.node;
+var SlidersHorizontal = createLucideIcon(__iconData84);
 // node_modules/lucide-react/dist/esm/icons/sun.mjs
-var __iconData89 = {
+var __iconData85 = {
   name: "sun",
   size: 24,
   node: [
@@ -44127,10 +44122,10 @@ var __iconData89 = {
     ["path", { d: "m19.07 4.93-1.41 1.41", key: "1shlcs" }]
   ]
 };
-__iconData89.node;
-var Sun = createLucideIcon(__iconData89);
+__iconData85.node;
+var Sun = createLucideIcon(__iconData85);
 // node_modules/lucide-react/dist/esm/icons/terminal.mjs
-var __iconData90 = {
+var __iconData86 = {
   name: "terminal",
   size: 24,
   node: [
@@ -44138,10 +44133,10 @@ var __iconData90 = {
     ["path", { d: "m4 17 6-6-6-6", key: "1yngyt" }]
   ]
 };
-__iconData90.node;
-var Terminal = createLucideIcon(__iconData90);
+__iconData86.node;
+var Terminal = createLucideIcon(__iconData86);
 // node_modules/lucide-react/dist/esm/icons/user.mjs
-var __iconData91 = {
+var __iconData87 = {
   name: "user",
   size: 24,
   node: [
@@ -44149,10 +44144,10 @@ var __iconData91 = {
     ["circle", { cx: "12", cy: "7", r: "4", key: "17ys0d" }]
   ]
 };
-__iconData91.node;
-var User = createLucideIcon(__iconData91);
+__iconData87.node;
+var User = createLucideIcon(__iconData87);
 // node_modules/lucide-react/dist/esm/icons/wrench.mjs
-var __iconData92 = {
+var __iconData88 = {
   name: "wrench",
   size: 24,
   node: [
@@ -44165,10 +44160,10 @@ var __iconData92 = {
     ]
   ]
 };
-__iconData92.node;
-var Wrench = createLucideIcon(__iconData92);
+__iconData88.node;
+var Wrench = createLucideIcon(__iconData88);
 // node_modules/lucide-react/dist/esm/icons/x.mjs
-var __iconData93 = {
+var __iconData89 = {
   name: "x",
   size: 24,
   node: [
@@ -44176,10 +44171,10 @@ var __iconData93 = {
     ["path", { d: "m6 6 12 12", key: "d8bk6v" }]
   ]
 };
-__iconData93.node;
-var X = createLucideIcon(__iconData93);
+__iconData89.node;
+var X = createLucideIcon(__iconData89);
 // node_modules/lucide-react/dist/esm/icons/zap.mjs
-var __iconData94 = {
+var __iconData90 = {
   name: "zap",
   size: 24,
   node: [
@@ -44192,8 +44187,8 @@ var __iconData94 = {
     ]
   ]
 };
-__iconData94.node;
-var Zap = createLucideIcon(__iconData94);
+__iconData90.node;
+var Zap = createLucideIcon(__iconData90);
 // sdk/ui/layouts/skill-settings.tsx
 init_cn();
 
@@ -47630,6 +47625,30 @@ function DropdownMenuItem2({
     ...props
   }, undefined, false, undefined, this);
 }
+function DropdownMenuRadioGroup2({ ...props }) {
+  return /* @__PURE__ */ jsx_dev_runtime5.jsxDEV(DropdownMenuRadioGroup, {
+    "data-slot": "dropdown-menu-radio-group",
+    ...props
+  }, undefined, false, undefined, this);
+}
+function DropdownMenuRadioItem2({ className, children, inset, ...props }) {
+  return /* @__PURE__ */ jsx_dev_runtime5.jsxDEV(DropdownMenuRadioItem, {
+    "data-slot": "dropdown-menu-radio-item",
+    "data-inset": inset,
+    className: cn(row, "py-1.5 pr-8 pl-2 focus:**:text-accent-foreground", className),
+    ...props,
+    children: [
+      /* @__PURE__ */ jsx_dev_runtime5.jsxDEV("span", {
+        className: "pointer-events-none absolute right-2 flex items-center justify-center",
+        "data-slot": "dropdown-menu-radio-item-indicator",
+        children: /* @__PURE__ */ jsx_dev_runtime5.jsxDEV(DropdownMenuItemIndicator, {
+          children: /* @__PURE__ */ jsx_dev_runtime5.jsxDEV(Check, {}, undefined, false, undefined, this)
+        }, undefined, false, undefined, this)
+      }, undefined, false, undefined, this),
+      children
+    ]
+  }, undefined, true, undefined, this);
+}
 function DropdownMenuLabel2({ className, inset, ...props }) {
   return /* @__PURE__ */ jsx_dev_runtime5.jsxDEV(DropdownMenuLabel, {
     "data-slot": "dropdown-menu-label",
@@ -48606,7 +48625,6 @@ var ToggleGroupContext2 = React44.createContext({
 });
 // sdk/ui/components/badge.tsx
 init_cn();
-var jsx_dev_runtime15 = __toESM(require_jsx_dev_runtime(), 1);
 var badgeVariants = cva("group/badge inline-flex h-4 w-fit shrink-0 items-center justify-center gap-1 overflow-hidden rounded-full border border-transparent px-1.5 text-badge font-medium whitespace-nowrap transition-all focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 has-data-[icon=inline-end]:pr-1 has-data-[icon=inline-start]:pl-1 aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 [&>svg]:pointer-events-none [&>svg]:size-2.5!", {
   variants: {
     variant: {
@@ -48620,15 +48638,6 @@ var badgeVariants = cva("group/badge inline-flex h-4 w-fit shrink-0 items-center
   },
   defaultVariants: { variant: "default" }
 });
-function Badge({ className, variant = "default", asChild = false, ...props }) {
-  const Comp = asChild ? Slot : "span";
-  return /* @__PURE__ */ jsx_dev_runtime15.jsxDEV(Comp, {
-    "data-slot": "badge",
-    "data-variant": variant,
-    className: cn(badgeVariants({ variant }), className),
-    ...props
-  }, undefined, false, undefined, this);
-}
 // sdk/ui/components/chart.tsx
 var React45 = __toESM(require_react(), 1);
 init_cn();
@@ -48638,7 +48647,7 @@ init_cn();
 var import_react18 = __toESM(require_react(), 1);
 // sdk/ui/components/segmented.tsx
 init_cn();
-var jsx_dev_runtime16 = __toESM(require_jsx_dev_runtime(), 1);
+var jsx_dev_runtime15 = __toESM(require_jsx_dev_runtime(), 1);
 function Segmented({
   label,
   value,
@@ -48647,7 +48656,7 @@ function Segmented({
   size = "sm",
   className
 }) {
-  return /* @__PURE__ */ jsx_dev_runtime16.jsxDEV(ToggleGroup, {
+  return /* @__PURE__ */ jsx_dev_runtime15.jsxDEV(ToggleGroup, {
     type: "single",
     "aria-label": label,
     "data-slot": "segmented",
@@ -48658,7 +48667,7 @@ function Segmented({
       }
     },
     className: cn("inline-flex w-fit items-center gap-0.5 rounded-md bg-well p-0.5", className),
-    children: options.map((option) => /* @__PURE__ */ jsx_dev_runtime16.jsxDEV(ToggleGroupItem, {
+    children: options.map((option) => /* @__PURE__ */ jsx_dev_runtime15.jsxDEV(ToggleGroupItem, {
       "data-slot": "segmented-item",
       value: option.value,
       title: option.title,
@@ -48666,14 +48675,14 @@ function Segmented({
       className: cn("group/seg inline-flex cursor-pointer items-center justify-center rounded-sm whitespace-nowrap text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 data-[state=on]:bg-card data-[state=on]:text-foreground data-[state=on]:shadow-2xs [&_svg]:shrink-0", size === "xs" ? "h-5.5 gap-1 px-2 text-badge [&_svg]:size-2.5" : "h-6 gap-1.5 px-2.5 text-meta [&_svg]:size-3"),
       children: [
         option.icon,
-        /* @__PURE__ */ jsx_dev_runtime16.jsxDEV("span", {
+        /* @__PURE__ */ jsx_dev_runtime15.jsxDEV("span", {
           className: "inline-grid",
           children: [
-            /* @__PURE__ */ jsx_dev_runtime16.jsxDEV("span", {
+            /* @__PURE__ */ jsx_dev_runtime15.jsxDEV("span", {
               className: "col-start-1 row-start-1 group-data-[state=on]/seg:font-medium",
               children: option.label
             }, undefined, false, undefined, this),
-            /* @__PURE__ */ jsx_dev_runtime16.jsxDEV("span", {
+            /* @__PURE__ */ jsx_dev_runtime15.jsxDEV("span", {
               "aria-hidden": true,
               className: "invisible col-start-1 row-start-1 font-medium",
               children: option.label
@@ -48686,22 +48695,22 @@ function Segmented({
 }
 // sdk/ui/components/context-menu.tsx
 init_cn();
-var jsx_dev_runtime17 = __toESM(require_jsx_dev_runtime(), 1);
+var jsx_dev_runtime16 = __toESM(require_jsx_dev_runtime(), 1);
 function ContextMenu2({ ...props }) {
-  return /* @__PURE__ */ jsx_dev_runtime17.jsxDEV(ContextMenu, {
+  return /* @__PURE__ */ jsx_dev_runtime16.jsxDEV(ContextMenu, {
     "data-slot": "context-menu",
     ...props
   }, undefined, false, undefined, this);
 }
 function ContextMenuTrigger2({ ...props }) {
-  return /* @__PURE__ */ jsx_dev_runtime17.jsxDEV(ContextMenuTrigger, {
+  return /* @__PURE__ */ jsx_dev_runtime16.jsxDEV(ContextMenuTrigger, {
     "data-slot": "context-menu-trigger",
     ...props
   }, undefined, false, undefined, this);
 }
 function ContextMenuContent2({ className, ...props }) {
-  return /* @__PURE__ */ jsx_dev_runtime17.jsxDEV(ContextMenuPortal, {
-    children: /* @__PURE__ */ jsx_dev_runtime17.jsxDEV(ContextMenuContent, {
+  return /* @__PURE__ */ jsx_dev_runtime16.jsxDEV(ContextMenuPortal, {
+    children: /* @__PURE__ */ jsx_dev_runtime16.jsxDEV(ContextMenuContent, {
       "data-slot": "context-menu-content",
       className: cn("z-50 max-h-(--radix-context-menu-content-available-height) min-w-40 origin-(--radix-context-menu-content-transform-origin) overflow-x-hidden overflow-y-auto rounded-lg border bg-popover p-1 text-popover-foreground shadow-md data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95", className),
       ...props
@@ -48714,7 +48723,7 @@ function ContextMenuItem2({
   variant = "default",
   ...props
 }) {
-  return /* @__PURE__ */ jsx_dev_runtime17.jsxDEV(ContextMenuItem, {
+  return /* @__PURE__ */ jsx_dev_runtime16.jsxDEV(ContextMenuItem, {
     "data-slot": "context-menu-item",
     "data-inset": inset,
     "data-variant": variant,
@@ -48723,7 +48732,7 @@ function ContextMenuItem2({
   }, undefined, false, undefined, this);
 }
 function ContextMenuSeparator2({ className, ...props }) {
-  return /* @__PURE__ */ jsx_dev_runtime17.jsxDEV(ContextMenuSeparator, {
+  return /* @__PURE__ */ jsx_dev_runtime16.jsxDEV(ContextMenuSeparator, {
     "data-slot": "context-menu-separator",
     className: cn("-mx-1 my-1 h-px bg-border", className),
     ...props
@@ -48958,10 +48967,10 @@ function derive(choice, mode) {
 if (false)
   ;
 // frontend/studio.tsx
-var import_react39 = __toESM(require_react(), 1);
+var import_react40 = __toESM(require_react(), 1);
 
 // frontend/audit.tsx
-var import_react21 = __toESM(require_react(), 1);
+var import_react22 = __toESM(require_react(), 1);
 
 // frontend/audit-analytics.ts
 var DEFAULT_THRESHOLDS = {
@@ -49003,7 +49012,7 @@ function eventTroubles(ev, t = DEFAULT_THRESHOLDS) {
       out.push("slow");
     }
   } else if (ev.kind === "syscall") {
-    if (ev.decision === "deny") {
+    if (ev.code === "E_CAPABILITY_DENIED") {
       out.push("denied");
     }
     if (ev.latencyMs > t.slowSyscallMs) {
@@ -49265,7 +49274,7 @@ function computeAuditAnalytics(events, thresholds = DEFAULT_THRESHOLDS, opts = {
 
 // frontend/audit-pulse.tsx
 var import_react19 = __toESM(require_react(), 1);
-var jsx_dev_runtime18 = __toESM(require_jsx_dev_runtime(), 1);
+var jsx_dev_runtime17 = __toESM(require_jsx_dev_runtime(), 1);
 var TROUBLE_LABEL = {
   conflict: "Conflict",
   denied: "Denied",
@@ -49352,9 +49361,9 @@ function cellClean(cell) {
 function StripCell({ cell, active }) {
   const fill = cell.total === 0 ? "bg-foreground/[0.045]" : cell.severity === null ? "bg-foreground/[0.17]" : SEVERITY_FILL[cell.severity];
   const opacity = cell.severity === null ? undefined : 0.5 + 0.5 * (cell.bad / cell.total);
-  return /* @__PURE__ */ jsx_dev_runtime18.jsxDEV("span", {
+  return /* @__PURE__ */ jsx_dev_runtime17.jsxDEV("span", {
     className: "block h-full min-w-0 flex-1 px-px",
-    children: /* @__PURE__ */ jsx_dev_runtime18.jsxDEV("span", {
+    children: /* @__PURE__ */ jsx_dev_runtime17.jsxDEV("span", {
       style: { opacity },
       className: cn("block h-full rounded-[3px] transition-transform duration-100", fill, active && "scale-y-125")
     }, undefined, false, undefined, this)
@@ -49365,20 +49374,20 @@ function TrendMark({ trend }) {
     return null;
   }
   const Icon = trend > 0 ? ArrowUpRight : ArrowDownRight;
-  return /* @__PURE__ */ jsx_dev_runtime18.jsxDEV(Icon, {
+  return /* @__PURE__ */ jsx_dev_runtime17.jsxDEV(Icon, {
     "aria-label": trend > 0 ? "improving" : "getting worse",
     className: cn("size-3 shrink-0", trend > 0 ? "text-success" : "text-destructive")
   }, undefined, false, undefined, this);
 }
 function LegendSwatch({ className, label }) {
-  return /* @__PURE__ */ jsx_dev_runtime18.jsxDEV("span", {
+  return /* @__PURE__ */ jsx_dev_runtime17.jsxDEV("span", {
     className: "inline-flex items-center gap-1.5",
     children: [
-      /* @__PURE__ */ jsx_dev_runtime18.jsxDEV("span", {
+      /* @__PURE__ */ jsx_dev_runtime17.jsxDEV("span", {
         "aria-hidden": true,
         className: cn("size-2 rounded-[2px]", className)
       }, undefined, false, undefined, this),
-      /* @__PURE__ */ jsx_dev_runtime18.jsxDEV("span", {
+      /* @__PURE__ */ jsx_dev_runtime17.jsxDEV("span", {
         children: label
       }, undefined, false, undefined, this)
     ]
@@ -49423,25 +49432,25 @@ function AuditPulse({
   const activeCell = activeCol && activeRow ? activeRow.cells[activeCol.index] ?? null : activeCol;
   const activePoint = activeCol ? points[activeCol.index] : undefined;
   const tipSide = activeCol === null ? {} : activeCol.index < n / 2 ? { left: `calc(${(activeCol.index + 1) / n * 100}% + 8px)` } : { right: `calc(${(n - activeCol.index) / n * 100}% + 8px)` };
-  return /* @__PURE__ */ jsx_dev_runtime18.jsxDEV("figure", {
+  return /* @__PURE__ */ jsx_dev_runtime17.jsxDEV("figure", {
     "aria-label": `Clean rate ${analytics.cleanPct}% across ${analytics.operations} operations, oldest to newest`,
     className: "relative m-0 flex flex-col select-none",
     onPointerMove: onMove,
     onPointerLeave: onLeave,
     children: [
-      /* @__PURE__ */ jsx_dev_runtime18.jsxDEV("div", {
+      /* @__PURE__ */ jsx_dev_runtime17.jsxDEV("div", {
         className: "flex",
         onPointerEnter: () => setHoverRow(null),
         children: [
-          /* @__PURE__ */ jsx_dev_runtime18.jsxDEV("div", {
+          /* @__PURE__ */ jsx_dev_runtime17.jsxDEV("div", {
             className: cn(LABEL_COL, "relative font-mono text-badge text-subtle-foreground tabular-nums"),
             children: [
-              /* @__PURE__ */ jsx_dev_runtime18.jsxDEV("span", {
+              /* @__PURE__ */ jsx_dev_runtime17.jsxDEV("span", {
                 className: "absolute right-3 -translate-y-1/2",
                 style: { top: `${LINE_TOP}%` },
                 children: "100%"
               }, undefined, false, undefined, this),
-              /* @__PURE__ */ jsx_dev_runtime18.jsxDEV("span", {
+              /* @__PURE__ */ jsx_dev_runtime17.jsxDEV("span", {
                 className: "absolute right-3 -translate-y-1/2",
                 style: { top: `${LINE_BOTTOM}%` },
                 children: [
@@ -49451,40 +49460,40 @@ function AuditPulse({
               }, undefined, true, undefined, this)
             ]
           }, undefined, true, undefined, this),
-          /* @__PURE__ */ jsx_dev_runtime18.jsxDEV("div", {
+          /* @__PURE__ */ jsx_dev_runtime17.jsxDEV("div", {
             ref: trackRef,
             className: "relative h-32 min-w-0 flex-1",
             children: [
-              /* @__PURE__ */ jsx_dev_runtime18.jsxDEV("span", {
+              /* @__PURE__ */ jsx_dev_runtime17.jsxDEV("span", {
                 "aria-hidden": true,
                 className: "absolute inset-x-0 border-t border-dashed border-border",
                 style: { top: `${LINE_TOP}%` }
               }, undefined, false, undefined, this),
-              /* @__PURE__ */ jsx_dev_runtime18.jsxDEV("span", {
+              /* @__PURE__ */ jsx_dev_runtime17.jsxDEV("span", {
                 "aria-hidden": true,
                 className: "absolute inset-x-0 border-t border-border-subtle",
                 style: { top: `${LINE_BOTTOM}%` }
               }, undefined, false, undefined, this),
-              n > 1 && /* @__PURE__ */ jsx_dev_runtime18.jsxDEV("svg", {
+              n > 1 && /* @__PURE__ */ jsx_dev_runtime17.jsxDEV("svg", {
                 "aria-hidden": true,
                 viewBox: `0 0 ${n} 100`,
                 preserveAspectRatio: "none",
                 className: "absolute inset-0 size-full overflow-visible",
                 children: [
-                  /* @__PURE__ */ jsx_dev_runtime18.jsxDEV("defs", {
-                    children: /* @__PURE__ */ jsx_dev_runtime18.jsxDEV("linearGradient", {
+                  /* @__PURE__ */ jsx_dev_runtime17.jsxDEV("defs", {
+                    children: /* @__PURE__ */ jsx_dev_runtime17.jsxDEV("linearGradient", {
                       id: "audit-pulse-fill",
                       x1: "0",
                       y1: "0",
                       x2: "0",
                       y2: "1",
                       children: [
-                        /* @__PURE__ */ jsx_dev_runtime18.jsxDEV("stop", {
+                        /* @__PURE__ */ jsx_dev_runtime17.jsxDEV("stop", {
                           offset: "0%",
                           stopColor: "var(--cat-1)",
                           stopOpacity: 0.13
                         }, undefined, false, undefined, this),
-                        /* @__PURE__ */ jsx_dev_runtime18.jsxDEV("stop", {
+                        /* @__PURE__ */ jsx_dev_runtime17.jsxDEV("stop", {
                           offset: "100%",
                           stopColor: "var(--cat-1)",
                           stopOpacity: 0
@@ -49492,11 +49501,11 @@ function AuditPulse({
                       ]
                     }, undefined, true, undefined, this)
                   }, undefined, false, undefined, this),
-                  /* @__PURE__ */ jsx_dev_runtime18.jsxDEV("path", {
+                  /* @__PURE__ */ jsx_dev_runtime17.jsxDEV("path", {
                     d: area,
                     fill: "url(#audit-pulse-fill)"
                   }, undefined, false, undefined, this),
-                  /* @__PURE__ */ jsx_dev_runtime18.jsxDEV("path", {
+                  /* @__PURE__ */ jsx_dev_runtime17.jsxDEV("path", {
                     d: line,
                     fill: "none",
                     stroke: "var(--cat-1)",
@@ -49507,87 +49516,87 @@ function AuditPulse({
                   }, undefined, false, undefined, this)
                 ]
               }, undefined, true, undefined, this),
-              lastPoint && /* @__PURE__ */ jsx_dev_runtime18.jsxDEV("span", {
+              lastPoint && /* @__PURE__ */ jsx_dev_runtime17.jsxDEV("span", {
                 "aria-hidden": true,
                 className: "absolute size-2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-cat-1 ring-2 ring-background",
                 style: { left: `${lastPoint.x / n * 100}%`, top: `${lastPoint.y}%` }
               }, undefined, false, undefined, this),
-              activeCol && activePoint && /* @__PURE__ */ jsx_dev_runtime18.jsxDEV("span", {
+              activeCol && activePoint && /* @__PURE__ */ jsx_dev_runtime17.jsxDEV("span", {
                 "aria-hidden": true,
                 className: "absolute size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-cat-1 bg-background",
                 style: { left: `${activePoint.x / n * 100}%`, top: `${activePoint.y}%` }
               }, undefined, false, undefined, this)
             ]
           }, undefined, true, undefined, this),
-          /* @__PURE__ */ jsx_dev_runtime18.jsxDEV("div", {
+          /* @__PURE__ */ jsx_dev_runtime17.jsxDEV("div", {
             className: VALUE_COL
           }, undefined, false, undefined, this)
         ]
       }, undefined, true, undefined, this),
-      /* @__PURE__ */ jsx_dev_runtime18.jsxDEV("div", {
+      /* @__PURE__ */ jsx_dev_runtime17.jsxDEV("div", {
         className: "flex h-4 items-center",
         onPointerEnter: () => setHoverRow(null),
         children: [
-          /* @__PURE__ */ jsx_dev_runtime18.jsxDEV("div", {
+          /* @__PURE__ */ jsx_dev_runtime17.jsxDEV("div", {
             className: LABEL_COL
           }, undefined, false, undefined, this),
-          /* @__PURE__ */ jsx_dev_runtime18.jsxDEV("div", {
+          /* @__PURE__ */ jsx_dev_runtime17.jsxDEV("div", {
             className: "flex min-w-0 flex-1",
-            children: columns.map((c) => /* @__PURE__ */ jsx_dev_runtime18.jsxDEV("span", {
+            children: columns.map((c) => /* @__PURE__ */ jsx_dev_runtime17.jsxDEV("span", {
               className: "flex min-w-0 flex-1 items-center justify-center gap-0.5",
               children: [
-                c.notes.length > 0 && /* @__PURE__ */ jsx_dev_runtime18.jsxDEV("span", {
+                c.notes.length > 0 && /* @__PURE__ */ jsx_dev_runtime17.jsxDEV("span", {
                   "aria-hidden": true,
                   className: NOTE_MARK
                 }, undefined, false, undefined, this),
-                c.reloads > 0 && /* @__PURE__ */ jsx_dev_runtime18.jsxDEV("span", {
+                c.reloads > 0 && /* @__PURE__ */ jsx_dev_runtime17.jsxDEV("span", {
                   "aria-hidden": true,
                   className: RELOAD_MARK
                 }, undefined, false, undefined, this)
               ]
             }, c.index, true, undefined, this))
           }, undefined, false, undefined, this),
-          /* @__PURE__ */ jsx_dev_runtime18.jsxDEV("div", {
+          /* @__PURE__ */ jsx_dev_runtime17.jsxDEV("div", {
             className: VALUE_COL
           }, undefined, false, undefined, this)
         ]
       }, undefined, true, undefined, this),
-      /* @__PURE__ */ jsx_dev_runtime18.jsxDEV("div", {
+      /* @__PURE__ */ jsx_dev_runtime17.jsxDEV("div", {
         className: "flex flex-col",
         children: rows.map((row, i) => {
           const dimmed = hoverRow !== null && hoverRow !== i;
-          const label = /* @__PURE__ */ jsx_dev_runtime18.jsxDEV("span", {
+          const label = /* @__PURE__ */ jsx_dev_runtime17.jsxDEV("span", {
             className: "block truncate pr-3 text-left font-mono text-meta",
             title: row.name,
             children: row.name
           }, undefined, false, undefined, this);
-          return /* @__PURE__ */ jsx_dev_runtime18.jsxDEV("div", {
+          return /* @__PURE__ */ jsx_dev_runtime17.jsxDEV("div", {
             onPointerEnter: () => setHoverRow(i),
             onClick: onPickRow ? () => onPickRow(row.name) : undefined,
             className: cn("flex h-7 items-center transition-opacity duration-150", onPickRow && "cursor-pointer", dimmed && "opacity-45"),
             children: [
-              /* @__PURE__ */ jsx_dev_runtime18.jsxDEV("div", {
+              /* @__PURE__ */ jsx_dev_runtime17.jsxDEV("div", {
                 className: cn(LABEL_COL, hoverRow === i ? "text-foreground" : "text-muted-foreground"),
-                children: onPickRow ? /* @__PURE__ */ jsx_dev_runtime18.jsxDEV("button", {
+                children: onPickRow ? /* @__PURE__ */ jsx_dev_runtime17.jsxDEV("button", {
                   type: "button",
                   className: "block w-full cursor-pointer rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring",
                   children: label
                 }, undefined, false, undefined, this) : label
               }, undefined, false, undefined, this),
-              /* @__PURE__ */ jsx_dev_runtime18.jsxDEV("div", {
+              /* @__PURE__ */ jsx_dev_runtime17.jsxDEV("div", {
                 className: "flex h-4 min-w-0 flex-1",
-                children: row.cells.map((cell, c) => /* @__PURE__ */ jsx_dev_runtime18.jsxDEV(StripCell, {
+                children: row.cells.map((cell, c) => /* @__PURE__ */ jsx_dev_runtime17.jsxDEV(StripCell, {
                   cell,
                   active: hoverRow === i && hoverCol === c
                 }, c, false, undefined, this))
               }, undefined, false, undefined, this),
-              /* @__PURE__ */ jsx_dev_runtime18.jsxDEV("div", {
+              /* @__PURE__ */ jsx_dev_runtime17.jsxDEV("div", {
                 className: cn(VALUE_COL, "flex items-center justify-end gap-1 font-mono text-meta tabular-nums", row.bad === 0 ? "text-subtle-foreground" : "text-foreground"),
                 children: [
-                  /* @__PURE__ */ jsx_dev_runtime18.jsxDEV(TrendMark, {
+                  /* @__PURE__ */ jsx_dev_runtime17.jsxDEV(TrendMark, {
                     trend: row.trend
                   }, undefined, false, undefined, this),
-                  /* @__PURE__ */ jsx_dev_runtime18.jsxDEV("span", {
+                  /* @__PURE__ */ jsx_dev_runtime17.jsxDEV("span", {
                     children: [
                       row.cleanPct,
                       "%"
@@ -49599,61 +49608,61 @@ function AuditPulse({
           }, row.name, true, undefined, this);
         })
       }, undefined, false, undefined, this),
-      /* @__PURE__ */ jsx_dev_runtime18.jsxDEV("div", {
+      /* @__PURE__ */ jsx_dev_runtime17.jsxDEV("div", {
         className: "mt-2 flex text-badge text-subtle-foreground",
         children: [
-          /* @__PURE__ */ jsx_dev_runtime18.jsxDEV("div", {
+          /* @__PURE__ */ jsx_dev_runtime17.jsxDEV("div", {
             className: LABEL_COL
           }, undefined, false, undefined, this),
-          /* @__PURE__ */ jsx_dev_runtime18.jsxDEV("div", {
+          /* @__PURE__ */ jsx_dev_runtime17.jsxDEV("div", {
             className: "flex min-w-0 flex-1 flex-wrap items-center justify-between gap-x-4 gap-y-1",
             children: [
-              /* @__PURE__ */ jsx_dev_runtime18.jsxDEV("span", {
+              /* @__PURE__ */ jsx_dev_runtime17.jsxDEV("span", {
                 className: "font-mono tabular-nums",
                 children: [
                   firstMs === null ? "oldest" : formatClock(firstMs, withDate),
-                  /* @__PURE__ */ jsx_dev_runtime18.jsxDEV("span", {
+                  /* @__PURE__ */ jsx_dev_runtime17.jsxDEV("span", {
                     className: "px-1.5 opacity-60",
                     children: "→"
                   }, undefined, false, undefined, this),
                   lastMs === null ? "newest" : formatClock(lastMs, withDate)
                 ]
               }, undefined, true, undefined, this),
-              /* @__PURE__ */ jsx_dev_runtime18.jsxDEV("span", {
+              /* @__PURE__ */ jsx_dev_runtime17.jsxDEV("span", {
                 className: "flex items-center gap-3",
                 children: [
-                  /* @__PURE__ */ jsx_dev_runtime18.jsxDEV(LegendSwatch, {
+                  /* @__PURE__ */ jsx_dev_runtime17.jsxDEV(LegendSwatch, {
                     className: "bg-foreground/[0.17]",
                     label: "clean"
                   }, undefined, false, undefined, this),
-                  /* @__PURE__ */ jsx_dev_runtime18.jsxDEV(LegendSwatch, {
+                  /* @__PURE__ */ jsx_dev_runtime17.jsxDEV(LegendSwatch, {
                     className: "bg-warning",
                     label: "friction"
                   }, undefined, false, undefined, this),
-                  /* @__PURE__ */ jsx_dev_runtime18.jsxDEV(LegendSwatch, {
+                  /* @__PURE__ */ jsx_dev_runtime17.jsxDEV(LegendSwatch, {
                     className: "bg-destructive",
                     label: "blocked"
                   }, undefined, false, undefined, this),
-                  /* @__PURE__ */ jsx_dev_runtime18.jsxDEV("span", {
+                  /* @__PURE__ */ jsx_dev_runtime17.jsxDEV("span", {
                     className: "inline-flex items-center gap-1.5",
                     children: [
-                      /* @__PURE__ */ jsx_dev_runtime18.jsxDEV("span", {
+                      /* @__PURE__ */ jsx_dev_runtime17.jsxDEV("span", {
                         "aria-hidden": true,
                         className: RELOAD_MARK
                       }, undefined, false, undefined, this),
-                      /* @__PURE__ */ jsx_dev_runtime18.jsxDEV("span", {
+                      /* @__PURE__ */ jsx_dev_runtime17.jsxDEV("span", {
                         children: "reload"
                       }, undefined, false, undefined, this)
                     ]
                   }, undefined, true, undefined, this),
-                  hasNotes && /* @__PURE__ */ jsx_dev_runtime18.jsxDEV("span", {
+                  hasNotes && /* @__PURE__ */ jsx_dev_runtime17.jsxDEV("span", {
                     className: "inline-flex items-center gap-1.5",
                     children: [
-                      /* @__PURE__ */ jsx_dev_runtime18.jsxDEV("span", {
+                      /* @__PURE__ */ jsx_dev_runtime17.jsxDEV("span", {
                         "aria-hidden": true,
                         className: NOTE_MARK
                       }, undefined, false, undefined, this),
-                      /* @__PURE__ */ jsx_dev_runtime18.jsxDEV("span", {
+                      /* @__PURE__ */ jsx_dev_runtime17.jsxDEV("span", {
                         children: "journal"
                       }, undefined, false, undefined, this)
                     ]
@@ -49662,49 +49671,49 @@ function AuditPulse({
               }, undefined, true, undefined, this)
             ]
           }, undefined, true, undefined, this),
-          /* @__PURE__ */ jsx_dev_runtime18.jsxDEV("div", {
+          /* @__PURE__ */ jsx_dev_runtime17.jsxDEV("div", {
             className: VALUE_COL
           }, undefined, false, undefined, this)
         ]
       }, undefined, true, undefined, this),
-      activeCol && /* @__PURE__ */ jsx_dev_runtime18.jsxDEV("div", {
+      activeCol && /* @__PURE__ */ jsx_dev_runtime17.jsxDEV("div", {
         "aria-hidden": true,
         className: "pointer-events-none absolute inset-x-0 top-0 bottom-7 flex",
         children: [
-          /* @__PURE__ */ jsx_dev_runtime18.jsxDEV("div", {
+          /* @__PURE__ */ jsx_dev_runtime17.jsxDEV("div", {
             className: LABEL_COL
           }, undefined, false, undefined, this),
-          /* @__PURE__ */ jsx_dev_runtime18.jsxDEV("div", {
+          /* @__PURE__ */ jsx_dev_runtime17.jsxDEV("div", {
             className: "relative min-w-0 flex-1",
             children: [
-              /* @__PURE__ */ jsx_dev_runtime18.jsxDEV("span", {
+              /* @__PURE__ */ jsx_dev_runtime17.jsxDEV("span", {
                 className: "absolute inset-y-0 rounded-sm bg-foreground/[0.045]",
                 style: { left: `${activeCol.index / n * 100}%`, width: `${100 / n}%` }
               }, undefined, false, undefined, this),
-              /* @__PURE__ */ jsx_dev_runtime18.jsxDEV("div", {
+              /* @__PURE__ */ jsx_dev_runtime17.jsxDEV("div", {
                 className: "absolute z-10 flex min-w-32 flex-col gap-1 rounded-md border border-border bg-popover px-2.5 py-2 text-meta text-popover-foreground shadow-md",
                 style: { ...tipSide, top: Math.max(72, hoverY - 14), transform: "translateY(-100%)" },
                 children: [
-                  /* @__PURE__ */ jsx_dev_runtime18.jsxDEV("span", {
+                  /* @__PURE__ */ jsx_dev_runtime17.jsxDEV("span", {
                     className: "font-mono text-badge whitespace-nowrap text-subtle-foreground tabular-nums",
                     children: [
                       activeRow ? `${activeRow.name} · ` : "",
                       formatSpan(activeCol.startMs, activeCol.endMs, withDate) ?? `step ${activeCol.index + 1}`
                     ]
                   }, undefined, true, undefined, this),
-                  activeCell && activeCell.total > 0 ? /* @__PURE__ */ jsx_dev_runtime18.jsxDEV(jsx_dev_runtime18.Fragment, {
+                  activeCell && activeCell.total > 0 ? /* @__PURE__ */ jsx_dev_runtime17.jsxDEV(jsx_dev_runtime17.Fragment, {
                     children: [
-                      /* @__PURE__ */ jsx_dev_runtime18.jsxDEV("span", {
+                      /* @__PURE__ */ jsx_dev_runtime17.jsxDEV("span", {
                         className: "flex items-baseline gap-1.5 whitespace-nowrap",
                         children: [
-                          /* @__PURE__ */ jsx_dev_runtime18.jsxDEV("span", {
+                          /* @__PURE__ */ jsx_dev_runtime17.jsxDEV("span", {
                             className: "font-mono text-large font-semibold tabular-nums",
                             children: [
                               activeRow ? cellClean(activeCell) : activeCol.cleanPct,
                               "%"
                             ]
                           }, undefined, true, undefined, this),
-                          /* @__PURE__ */ jsx_dev_runtime18.jsxDEV("span", {
+                          /* @__PURE__ */ jsx_dev_runtime17.jsxDEV("span", {
                             className: "text-muted-foreground",
                             children: [
                               activeRow ? "clean" : "clean lately",
@@ -49716,38 +49725,38 @@ function AuditPulse({
                           }, undefined, true, undefined, this)
                         ]
                       }, undefined, true, undefined, this),
-                      TROUBLE_KINDS.filter((k) => activeCell.trouble[k] > 0).map((k) => /* @__PURE__ */ jsx_dev_runtime18.jsxDEV("span", {
+                      TROUBLE_KINDS.filter((k) => activeCell.trouble[k] > 0).map((k) => /* @__PURE__ */ jsx_dev_runtime17.jsxDEV("span", {
                         className: "flex items-center justify-between gap-4 whitespace-nowrap",
                         children: [
-                          /* @__PURE__ */ jsx_dev_runtime18.jsxDEV("span", {
+                          /* @__PURE__ */ jsx_dev_runtime17.jsxDEV("span", {
                             className: "inline-flex items-center gap-1.5",
                             children: [
-                              /* @__PURE__ */ jsx_dev_runtime18.jsxDEV("span", {
+                              /* @__PURE__ */ jsx_dev_runtime17.jsxDEV("span", {
                                 className: cn("size-2 rounded-[2px]", SEVERITY_FILL[troubleSeverity(k)])
                               }, undefined, false, undefined, this),
-                              /* @__PURE__ */ jsx_dev_runtime18.jsxDEV("span", {
+                              /* @__PURE__ */ jsx_dev_runtime17.jsxDEV("span", {
                                 children: TROUBLE_LABEL[k]
                               }, undefined, false, undefined, this)
                             ]
                           }, undefined, true, undefined, this),
-                          /* @__PURE__ */ jsx_dev_runtime18.jsxDEV("span", {
+                          /* @__PURE__ */ jsx_dev_runtime17.jsxDEV("span", {
                             className: "font-mono tabular-nums",
                             children: activeCell.trouble[k]
                           }, undefined, false, undefined, this)
                         ]
                       }, k, true, undefined, this))
                     ]
-                  }, undefined, true, undefined, this) : /* @__PURE__ */ jsx_dev_runtime18.jsxDEV("span", {
+                  }, undefined, true, undefined, this) : /* @__PURE__ */ jsx_dev_runtime17.jsxDEV("span", {
                     className: "whitespace-nowrap text-muted-foreground",
                     children: "idle"
                   }, undefined, false, undefined, this),
-                  activeCol.reloads > 0 && /* @__PURE__ */ jsx_dev_runtime18.jsxDEV("span", {
+                  activeCol.reloads > 0 && /* @__PURE__ */ jsx_dev_runtime17.jsxDEV("span", {
                     className: "inline-flex items-center gap-1.5 whitespace-nowrap text-muted-foreground",
                     children: [
-                      /* @__PURE__ */ jsx_dev_runtime18.jsxDEV("span", {
+                      /* @__PURE__ */ jsx_dev_runtime17.jsxDEV("span", {
                         className: RELOAD_MARK
                       }, undefined, false, undefined, this),
-                      /* @__PURE__ */ jsx_dev_runtime18.jsxDEV("span", {
+                      /* @__PURE__ */ jsx_dev_runtime17.jsxDEV("span", {
                         children: [
                           "reloaded",
                           activeCol.reloads > 1 ? ` ×${activeCol.reloads}` : ""
@@ -49755,19 +49764,19 @@ function AuditPulse({
                       }, undefined, true, undefined, this)
                     ]
                   }, undefined, true, undefined, this),
-                  activeCol.notes.slice(-2).map((note) => /* @__PURE__ */ jsx_dev_runtime18.jsxDEV("span", {
+                  activeCol.notes.slice(-2).map((note) => /* @__PURE__ */ jsx_dev_runtime17.jsxDEV("span", {
                     className: "flex w-56 items-start gap-1.5 border-t border-border-subtle pt-1.5",
                     children: [
-                      /* @__PURE__ */ jsx_dev_runtime18.jsxDEV("span", {
+                      /* @__PURE__ */ jsx_dev_runtime17.jsxDEV("span", {
                         className: cn(NOTE_MARK, "mt-1 shrink-0")
                       }, undefined, false, undefined, this),
-                      /* @__PURE__ */ jsx_dev_runtime18.jsxDEV("span", {
+                      /* @__PURE__ */ jsx_dev_runtime17.jsxDEV("span", {
                         className: "line-clamp-3 text-foreground",
                         children: note.text
                       }, undefined, false, undefined, this)
                     ]
                   }, note.ts + note.text, true, undefined, this)),
-                  activeCol.notes.length > 2 && /* @__PURE__ */ jsx_dev_runtime18.jsxDEV("span", {
+                  activeCol.notes.length > 2 && /* @__PURE__ */ jsx_dev_runtime17.jsxDEV("span", {
                     className: "whitespace-nowrap text-muted-foreground",
                     children: [
                       "+",
@@ -49779,7 +49788,7 @@ function AuditPulse({
               }, undefined, true, undefined, this)
             ]
           }, undefined, true, undefined, this),
-          /* @__PURE__ */ jsx_dev_runtime18.jsxDEV("div", {
+          /* @__PURE__ */ jsx_dev_runtime17.jsxDEV("div", {
             className: VALUE_COL
           }, undefined, false, undefined, this)
         ]
@@ -49788,115 +49797,115 @@ function AuditPulse({
   }, undefined, true, undefined, this);
 }
 function IdlePulse({ note }) {
-  return /* @__PURE__ */ jsx_dev_runtime18.jsxDEV("figure", {
+  return /* @__PURE__ */ jsx_dev_runtime17.jsxDEV("figure", {
     "aria-label": note,
     className: "m-0 flex flex-col select-none",
     children: [
-      /* @__PURE__ */ jsx_dev_runtime18.jsxDEV("div", {
+      /* @__PURE__ */ jsx_dev_runtime17.jsxDEV("div", {
         className: "flex",
         children: [
-          /* @__PURE__ */ jsx_dev_runtime18.jsxDEV("div", {
+          /* @__PURE__ */ jsx_dev_runtime17.jsxDEV("div", {
             className: cn(LABEL_COL, "relative font-mono text-badge text-subtle-foreground/60 tabular-nums"),
             children: [
-              /* @__PURE__ */ jsx_dev_runtime18.jsxDEV("span", {
+              /* @__PURE__ */ jsx_dev_runtime17.jsxDEV("span", {
                 className: "absolute right-3 -translate-y-1/2",
                 style: { top: `${LINE_TOP}%` },
                 children: "100%"
               }, undefined, false, undefined, this),
-              /* @__PURE__ */ jsx_dev_runtime18.jsxDEV("span", {
+              /* @__PURE__ */ jsx_dev_runtime17.jsxDEV("span", {
                 className: "absolute right-3 -translate-y-1/2",
                 style: { top: `${LINE_BOTTOM}%` },
                 children: "0%"
               }, undefined, false, undefined, this)
             ]
           }, undefined, true, undefined, this),
-          /* @__PURE__ */ jsx_dev_runtime18.jsxDEV("div", {
+          /* @__PURE__ */ jsx_dev_runtime17.jsxDEV("div", {
             className: "relative flex h-32 min-w-0 flex-1 items-center justify-center",
             children: [
-              /* @__PURE__ */ jsx_dev_runtime18.jsxDEV("span", {
+              /* @__PURE__ */ jsx_dev_runtime17.jsxDEV("span", {
                 "aria-hidden": true,
                 className: "absolute inset-x-0 border-t border-dashed border-border",
                 style: { top: `${LINE_TOP}%` }
               }, undefined, false, undefined, this),
-              /* @__PURE__ */ jsx_dev_runtime18.jsxDEV("span", {
+              /* @__PURE__ */ jsx_dev_runtime17.jsxDEV("span", {
                 "aria-hidden": true,
                 className: "absolute inset-x-0 border-t border-border-subtle",
                 style: { top: `${LINE_BOTTOM}%` }
               }, undefined, false, undefined, this),
-              /* @__PURE__ */ jsx_dev_runtime18.jsxDEV("span", {
+              /* @__PURE__ */ jsx_dev_runtime17.jsxDEV("span", {
                 className: "text-meta text-subtle-foreground",
                 children: note
               }, undefined, false, undefined, this)
             ]
           }, undefined, true, undefined, this),
-          /* @__PURE__ */ jsx_dev_runtime18.jsxDEV("div", {
+          /* @__PURE__ */ jsx_dev_runtime17.jsxDEV("div", {
             className: VALUE_COL
           }, undefined, false, undefined, this)
         ]
       }, undefined, true, undefined, this),
-      /* @__PURE__ */ jsx_dev_runtime18.jsxDEV("div", {
+      /* @__PURE__ */ jsx_dev_runtime17.jsxDEV("div", {
         className: "mt-3 flex h-7 items-center",
         children: [
-          /* @__PURE__ */ jsx_dev_runtime18.jsxDEV("span", {
+          /* @__PURE__ */ jsx_dev_runtime17.jsxDEV("span", {
             className: cn(LABEL_COL, "truncate pr-3 text-right text-meta text-subtle-foreground"),
             children: "—"
           }, undefined, false, undefined, this),
-          /* @__PURE__ */ jsx_dev_runtime18.jsxDEV("div", {
+          /* @__PURE__ */ jsx_dev_runtime17.jsxDEV("div", {
             className: "flex min-w-0 flex-1 items-center gap-0.5",
-            children: Array.from({ length: 24 }, (_, i) => /* @__PURE__ */ jsx_dev_runtime18.jsxDEV("span", {
+            children: Array.from({ length: 24 }, (_, i) => /* @__PURE__ */ jsx_dev_runtime17.jsxDEV("span", {
               "aria-hidden": true,
               className: "h-2.5 flex-1 rounded-[2px] bg-foreground/[0.04]"
             }, i, false, undefined, this))
           }, undefined, false, undefined, this),
-          /* @__PURE__ */ jsx_dev_runtime18.jsxDEV("span", {
+          /* @__PURE__ */ jsx_dev_runtime17.jsxDEV("span", {
             className: cn(VALUE_COL, "pl-3 text-right font-mono text-meta text-subtle-foreground tabular-nums"),
             children: "—"
           }, undefined, false, undefined, this)
         ]
       }, undefined, true, undefined, this),
-      /* @__PURE__ */ jsx_dev_runtime18.jsxDEV("div", {
+      /* @__PURE__ */ jsx_dev_runtime17.jsxDEV("div", {
         className: "mt-3 flex items-center text-badge text-subtle-foreground",
         children: [
-          /* @__PURE__ */ jsx_dev_runtime18.jsxDEV("div", {
+          /* @__PURE__ */ jsx_dev_runtime17.jsxDEV("div", {
             className: LABEL_COL
           }, undefined, false, undefined, this),
-          /* @__PURE__ */ jsx_dev_runtime18.jsxDEV("div", {
+          /* @__PURE__ */ jsx_dev_runtime17.jsxDEV("div", {
             className: "flex min-w-0 flex-1 flex-wrap items-center justify-between gap-2",
             children: [
-              /* @__PURE__ */ jsx_dev_runtime18.jsxDEV("span", {
+              /* @__PURE__ */ jsx_dev_runtime17.jsxDEV("span", {
                 className: "font-mono tabular-nums",
                 children: [
                   "oldest",
-                  /* @__PURE__ */ jsx_dev_runtime18.jsxDEV("span", {
+                  /* @__PURE__ */ jsx_dev_runtime17.jsxDEV("span", {
                     className: "px-1.5 opacity-60",
                     children: "→"
                   }, undefined, false, undefined, this),
                   "newest"
                 ]
               }, undefined, true, undefined, this),
-              /* @__PURE__ */ jsx_dev_runtime18.jsxDEV("span", {
+              /* @__PURE__ */ jsx_dev_runtime17.jsxDEV("span", {
                 className: "flex items-center gap-3",
                 children: [
-                  /* @__PURE__ */ jsx_dev_runtime18.jsxDEV(LegendSwatch, {
+                  /* @__PURE__ */ jsx_dev_runtime17.jsxDEV(LegendSwatch, {
                     className: "bg-foreground/[0.17]",
                     label: "clean"
                   }, undefined, false, undefined, this),
-                  /* @__PURE__ */ jsx_dev_runtime18.jsxDEV(LegendSwatch, {
+                  /* @__PURE__ */ jsx_dev_runtime17.jsxDEV(LegendSwatch, {
                     className: "bg-warning",
                     label: "friction"
                   }, undefined, false, undefined, this),
-                  /* @__PURE__ */ jsx_dev_runtime18.jsxDEV(LegendSwatch, {
+                  /* @__PURE__ */ jsx_dev_runtime17.jsxDEV(LegendSwatch, {
                     className: "bg-destructive",
                     label: "blocked"
                   }, undefined, false, undefined, this),
-                  /* @__PURE__ */ jsx_dev_runtime18.jsxDEV("span", {
+                  /* @__PURE__ */ jsx_dev_runtime17.jsxDEV("span", {
                     className: "inline-flex items-center gap-1.5",
                     children: [
-                      /* @__PURE__ */ jsx_dev_runtime18.jsxDEV("span", {
+                      /* @__PURE__ */ jsx_dev_runtime17.jsxDEV("span", {
                         "aria-hidden": true,
                         className: RELOAD_MARK
                       }, undefined, false, undefined, this),
-                      /* @__PURE__ */ jsx_dev_runtime18.jsxDEV("span", {
+                      /* @__PURE__ */ jsx_dev_runtime17.jsxDEV("span", {
                         children: "reload"
                       }, undefined, false, undefined, this)
                     ]
@@ -49905,7 +49914,7 @@ function IdlePulse({ note }) {
               }, undefined, true, undefined, this)
             ]
           }, undefined, true, undefined, this),
-          /* @__PURE__ */ jsx_dev_runtime18.jsxDEV("div", {
+          /* @__PURE__ */ jsx_dev_runtime17.jsxDEV("div", {
             className: VALUE_COL
           }, undefined, false, undefined, this)
         ]
@@ -49925,6 +49934,252 @@ function useStudio() {
   return ctx;
 }
 
+// frontend/host-calls-table.tsx
+var import_react21 = __toESM(require_react(), 1);
+
+// sdk/core/calls.ts
+function resolveCallControl(controls, call, cause) {
+  const byLabel = call.label ? controls?.labels?.[call.label]?.[cause] : undefined;
+  const byKind = call.kind ? controls?.kinds?.[call.kind]?.[cause] : undefined;
+  return byLabel ?? byKind ?? (cause === "agent" && call.kind === "send" ? "ask" : "auto");
+}
+var REFUSAL_CODES = [ERROR_CODES.E_DECLINED, ERROR_CODES.E_OFF, ERROR_CODES.E_CAPABILITY_DENIED];
+
+// frontend/host-calls.ts
+var CALL_KINDS = ["read", "change", "send", "run"];
+var CALL_KIND_LABEL = {
+  read: "Read",
+  change: "Change",
+  send: "Send",
+  run: "Run"
+};
+var CONTROL_LABEL = {
+  auto: "Automatic",
+  ask: "Ask me",
+  off: "Off"
+};
+function statsOf(calls) {
+  const ran = calls.filter((c) => c.outcome === "ok" || c.outcome === "failed");
+  const durations = ran.map((c) => c.latencyMs).sort((a, b) => a - b);
+  return {
+    count: calls.length,
+    failed: calls.filter((c) => c.outcome === "failed").length,
+    stopped: calls.length - ran.length,
+    typicalMs: durations.length > 0 ? Math.round(durations[Math.floor((durations.length - 1) / 2)]) : null
+  };
+}
+function groupHostCalls(events, controls) {
+  const calls = events.filter((ev) => ev.kind === "syscall");
+  const seenLabels = new Set(calls.map((c) => c.label));
+  const ruledLabels = Object.keys(controls?.labels ?? {}).filter((label) => !seenLabels.has(label));
+  return [...CALL_KINDS, null].flatMap((kind) => {
+    const mine = calls.filter((c) => (c.callKind ?? null) === kind);
+    const byName = new Map;
+    for (const call of mine) {
+      const key = call.label ? `label:${call.label}` : `none:${call.capability}`;
+      byName.set(key, [...byName.get(key) ?? [], call]);
+    }
+    const rows = [...byName.values()].map((group) => {
+      const first = group[0];
+      return first.label ? { name: first.label, label: first.label, ...statsOf(group) } : { name: first.capability.replace(/^host\./, ""), ...statsOf(group) };
+    });
+    rows.sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
+    if (kind === null) {
+      rows.push(...ruledLabels.map((label) => ({ name: label, label, ...statsOf([]) })));
+    }
+    return kind !== null || rows.length > 0 ? [{ kind, rows, ...statsOf(mine) }] : [];
+  });
+}
+function ruleOf(controls, target) {
+  return "label" in target ? controls?.labels?.[target.label] : controls?.kinds?.[target.kind];
+}
+function withRule(rules, key, cause, value) {
+  const { [cause]: _replaced, ...others } = rules?.[key] ?? {};
+  const next = value === null ? others : { ...others, [cause]: value };
+  const { [key]: _old, ...rest } = rules ?? {};
+  return Object.keys(next).length > 0 ? { ...rest, [key]: next } : rest;
+}
+function editControls(controls, target, cause, value) {
+  return "label" in target ? { ...controls, labels: withRule(controls?.labels, target.label, cause, value) } : { ...controls, kinds: withRule(controls?.kinds, target.kind, cause, value) };
+}
+function describeCause(call) {
+  const via = call.cause.handle ? ` through ${call.cause.handle}` : call.cause.route ? ` reading ${call.cause.route}` : "";
+  switch (call.cause.actor) {
+    case "agent":
+      return `an agent${via}`;
+    case "person":
+      return `you${via}`;
+    case "system":
+      return "cause unknown";
+  }
+}
+
+// frontend/host-calls-table.tsx
+var jsx_dev_runtime18 = __toESM(require_jsx_dev_runtime(), 1);
+var COLUMNS = "grid grid-cols-[minmax(0,1fr)_3.5rem_3.5rem_4.5rem_6.5rem_6.5rem] items-center gap-x-2";
+var CAUSES = ["agent", "person"];
+var CAUSE_LABEL = { agent: "Agent", person: "You & system" };
+function formatDuration(ms) {
+  if (ms === null) {
+    return "—";
+  }
+  return ms >= 1000 ? `${(ms / 1000).toFixed(1)} s` : `${ms} ms`;
+}
+function Figures({ stats }) {
+  return /* @__PURE__ */ jsx_dev_runtime18.jsxDEV(jsx_dev_runtime18.Fragment, {
+    children: [
+      /* @__PURE__ */ jsx_dev_runtime18.jsxDEV("span", {
+        className: "text-right font-mono text-meta text-muted-foreground tabular-nums",
+        title: stats.stopped > 0 ? `${stats.stopped} declined or off` : undefined,
+        children: stats.count || "—"
+      }, undefined, false, undefined, this),
+      /* @__PURE__ */ jsx_dev_runtime18.jsxDEV("span", {
+        className: cn("text-right font-mono text-meta tabular-nums", stats.failed > 0 ? "text-destructive" : "text-subtle-foreground"),
+        children: stats.failed || "—"
+      }, undefined, false, undefined, this),
+      /* @__PURE__ */ jsx_dev_runtime18.jsxDEV("span", {
+        className: "text-right font-mono text-meta text-muted-foreground tabular-nums",
+        children: formatDuration(stats.typicalMs)
+      }, undefined, false, undefined, this)
+    ]
+  }, undefined, true, undefined, this);
+}
+function HostCallsTable({
+  events,
+  controls,
+  layer,
+  layerControls,
+  onChange
+}) {
+  const groups = import_react21.useMemo(() => groupHostCalls(events, controls), [events, controls]);
+  const control = (target, kind, cause, name) => {
+    const call = { ..."label" in target ? { label: target.label } : {}, ...kind ? { kind } : {} };
+    const value = resolveCallControl(controls, call, cause);
+    const isSet = ruleOf(controls, target)?.[cause] !== undefined;
+    const setHere = ruleOf(layerControls, target)?.[cause] !== undefined;
+    const apply = (next) => onChange(editControls(layerControls, target, cause, next));
+    return /* @__PURE__ */ jsx_dev_runtime18.jsxDEV(DropdownMenu2, {
+      children: [
+        /* @__PURE__ */ jsx_dev_runtime18.jsxDEV(DropdownMenuTrigger2, {
+          asChild: true,
+          children: /* @__PURE__ */ jsx_dev_runtime18.jsxDEV(Button, {
+            size: "xs",
+            variant: "ghost",
+            "aria-label": `${name}, ${CAUSE_LABEL[cause]}: ${CONTROL_LABEL[value]}`,
+            "data-control": cause,
+            className: cn("w-full justify-between font-normal", isSet ? "text-foreground" : "text-muted-foreground"),
+            children: [
+              CONTROL_LABEL[value],
+              /* @__PURE__ */ jsx_dev_runtime18.jsxDEV(ChevronDown, {
+                className: "size-3 opacity-50",
+                "aria-hidden": true
+              }, undefined, false, undefined, this)
+            ]
+          }, undefined, true, undefined, this)
+        }, undefined, false, undefined, this),
+        /* @__PURE__ */ jsx_dev_runtime18.jsxDEV(DropdownMenuContent2, {
+          align: "end",
+          children: [
+            /* @__PURE__ */ jsx_dev_runtime18.jsxDEV(DropdownMenuRadioGroup2, {
+              value,
+              onValueChange: (next) => apply(next),
+              children: ["auto", "ask", "off"].map((option) => /* @__PURE__ */ jsx_dev_runtime18.jsxDEV(DropdownMenuRadioItem2, {
+                value: option,
+                children: CONTROL_LABEL[option]
+              }, option, false, undefined, this))
+            }, undefined, false, undefined, this),
+            setHere && /* @__PURE__ */ jsx_dev_runtime18.jsxDEV(jsx_dev_runtime18.Fragment, {
+              children: [
+                /* @__PURE__ */ jsx_dev_runtime18.jsxDEV(DropdownMenuSeparator2, {}, undefined, false, undefined, this),
+                /* @__PURE__ */ jsx_dev_runtime18.jsxDEV(DropdownMenuItem2, {
+                  onSelect: () => apply(null),
+                  children: [
+                    "Reset ",
+                    layer,
+                    " value"
+                  ]
+                }, undefined, true, undefined, this)
+              ]
+            }, undefined, true, undefined, this)
+          ]
+        }, undefined, true, undefined, this)
+      ]
+    }, cause, true, undefined, this);
+  };
+  return /* @__PURE__ */ jsx_dev_runtime18.jsxDEV("section", {
+    "aria-label": "Host calls",
+    className: "flex flex-col gap-2 overflow-x-auto",
+    children: [
+      /* @__PURE__ */ jsx_dev_runtime18.jsxDEV("div", {
+        className: cn(COLUMNS, "min-w-xl text-badge text-subtle-foreground"),
+        children: [
+          /* @__PURE__ */ jsx_dev_runtime18.jsxDEV("h2", {
+            className: "text-meta font-normal text-muted-foreground",
+            children: "Host calls"
+          }, undefined, false, undefined, this),
+          /* @__PURE__ */ jsx_dev_runtime18.jsxDEV("span", {
+            className: "text-right",
+            children: "calls"
+          }, undefined, false, undefined, this),
+          /* @__PURE__ */ jsx_dev_runtime18.jsxDEV("span", {
+            className: "text-right",
+            children: "failed"
+          }, undefined, false, undefined, this),
+          /* @__PURE__ */ jsx_dev_runtime18.jsxDEV("span", {
+            className: "text-right",
+            children: "typical"
+          }, undefined, false, undefined, this),
+          CAUSES.map((cause) => /* @__PURE__ */ jsx_dev_runtime18.jsxDEV("span", {
+            className: "px-2",
+            children: CAUSE_LABEL[cause]
+          }, cause, false, undefined, this))
+        ]
+      }, undefined, true, undefined, this),
+      /* @__PURE__ */ jsx_dev_runtime18.jsxDEV("div", {
+        className: "flex min-w-xl flex-col",
+        children: groups.map((group) => {
+          const { kind } = group;
+          const title = kind ? CALL_KIND_LABEL[kind] : "No kind";
+          return /* @__PURE__ */ jsx_dev_runtime18.jsxDEV("div", {
+            "data-call-kind": kind ?? "none",
+            className: "border-t border-border-subtle py-1",
+            children: [
+              /* @__PURE__ */ jsx_dev_runtime18.jsxDEV("div", {
+                className: cn(COLUMNS, "h-7"),
+                children: [
+                  /* @__PURE__ */ jsx_dev_runtime18.jsxDEV("span", {
+                    className: "truncate text-body font-medium text-foreground",
+                    children: title
+                  }, undefined, false, undefined, this),
+                  /* @__PURE__ */ jsx_dev_runtime18.jsxDEV(Figures, {
+                    stats: group
+                  }, undefined, false, undefined, this),
+                  kind && CAUSES.map((cause) => control({ kind }, kind, cause, title))
+                ]
+              }, undefined, true, undefined, this),
+              group.rows.map((row) => /* @__PURE__ */ jsx_dev_runtime18.jsxDEV("div", {
+                "data-call-label": row.label,
+                className: cn(COLUMNS, "h-7"),
+                children: [
+                  /* @__PURE__ */ jsx_dev_runtime18.jsxDEV("span", {
+                    className: cn("truncate pl-4 text-body", row.label ? "text-foreground" : "text-muted-foreground"),
+                    title: row.label ? undefined : kind ? `No label, so it follows ${title}` : "No label and no kind, so it always runs",
+                    children: row.label ?? `${row.name} · unlabelled`
+                  }, undefined, false, undefined, this),
+                  /* @__PURE__ */ jsx_dev_runtime18.jsxDEV(Figures, {
+                    stats: row
+                  }, undefined, false, undefined, this),
+                  row.label && CAUSES.map((cause) => control({ label: row.name }, kind, cause, row.name))
+                ]
+              }, `${row.label ? "label" : "none"}:${row.name}`, true, undefined, this))
+            ]
+          }, title, true, undefined, this);
+        })
+      }, undefined, false, undefined, this)
+    ]
+  }, undefined, true, undefined, this);
+}
+
 // frontend/audit.tsx
 var jsx_dev_runtime19 = __toESM(require_jsx_dev_runtime(), 1);
 var VERDICT = {
@@ -49939,7 +50194,6 @@ var FINDING_LABEL = {
   conflict_churn: "Conflict churn",
   slow_path: "Slow path",
   capability_denied: "Capability denied",
-  unused_capability: "Unused capability",
   unstructured_fact: "Unstructured fact",
   unscoped_route: "Unscoped route",
   diff_amplification: "Diff amplification",
@@ -49993,7 +50247,7 @@ function formatWhen(ts) {
 }
 var JOURNAL_PREVIEW = 4;
 function JournalSection({ entries, showSkill }) {
-  const [expanded, setExpanded] = import_react21.useState(false);
+  const [expanded, setExpanded] = import_react22.useState(false);
   const newestFirst = [...entries].reverse();
   const shown = expanded ? newestFirst : newestFirst.slice(0, JOURNAL_PREVIEW);
   return /* @__PURE__ */ jsx_dev_runtime19.jsxDEV("section", {
@@ -50102,7 +50356,11 @@ function describeEvent(ev) {
     return `${ev.handle} → ${ev.status} (g${ev.genBefore}→${ev.genAfter}) · ${Math.round(ev.latencyMs)}ms${tail}`;
   }
   if (ev.kind === "syscall") {
-    return `${ev.capability.replace(/^host\./, "")} [${ev.decision}] ${ev.target} · ${Math.round(ev.latencyMs)}ms`;
+    const name = ev.label ? `${ev.label} (${ev.capability.replace(/^host\./, "")})` : ev.capability.replace(/^host\./, "");
+    const code = ev.exitCode ? ` exit ${ev.exitCode}` : ev.httpStatus ? ` ${ev.httpStatus}` : "";
+    const cause = ev.actor === "system" ? "" : ` · by ${ev.actor}${ev.handle ? ` ${ev.handle}` : ""}`;
+    const waited = ev.waitMs ? ` · waited ${(ev.waitMs / 1000).toFixed(1)}s` : "";
+    return `${name} [${ev.outcome}${code}] ${ev.target} · ${Math.round(ev.latencyMs)}ms${cause}${waited}`;
   }
   return `${ev.from} → ${ev.to} (${ev.reason})`;
 }
@@ -50366,23 +50624,23 @@ function AuditConfigPopover({
   }, undefined, true, undefined, this);
 }
 function AuditPage({ skill } = {}) {
-  const { api, activeProject, navigate, notify } = useStudio();
-  const [filter, setFilter] = import_react21.useState("");
-  const [appliedFilter, setAppliedFilter] = import_react21.useState("");
-  const [userScopeMode, setUserScopeMode] = import_react21.useState("all");
-  const [windowKind, setWindowKind] = import_react21.useState("all");
-  const [editLayer, setEditLayer] = import_react21.useState("local");
-  const [traceOpen, setTraceOpen] = import_react21.useState(false);
-  const [flaggedOnly, setFlaggedOnly] = import_react21.useState(false);
-  const [data, setData] = import_react21.useState(null);
-  const [savingConfig, setSavingConfig] = import_react21.useState(false);
+  const { api, activeProject, layeredSettings, navigate, notify, updateSettings } = useStudio();
+  const [filter, setFilter] = import_react22.useState("");
+  const [appliedFilter, setAppliedFilter] = import_react22.useState("");
+  const [userScopeMode, setUserScopeMode] = import_react22.useState("all");
+  const [windowKind, setWindowKind] = import_react22.useState("all");
+  const [editLayer, setEditLayer] = import_react22.useState("local");
+  const [traceOpen, setTraceOpen] = import_react22.useState(false);
+  const [flaggedOnly, setFlaggedOnly] = import_react22.useState(false);
+  const [data, setData] = import_react22.useState(null);
+  const [savingConfig, setSavingConfig] = import_react22.useState(false);
   const projectSlug = activeProject?.slug;
   const isHomeWorkspace = activeProject?.displayPath === "~";
   const isProject = Boolean(projectSlug);
   const showGlobalScope = isHomeWorkspace || !isProject;
   const isGlobalView = showGlobalScope && userScopeMode === "all";
   const activeLayer = isProject && !isGlobalView ? editLayer : "user";
-  const load = import_react21.useCallback(async () => {
+  const load = import_react22.useCallback(async () => {
     try {
       const params = new URLSearchParams;
       if (skill) {
@@ -50405,7 +50663,7 @@ function AuditPage({ skill } = {}) {
       }
     } catch {}
   }, [api, appliedFilter, isGlobalView, projectSlug, skill, userScopeMode]);
-  import_react21.useEffect(() => {
+  import_react22.useEffect(() => {
     load();
   }, [load]);
   const patchAuditConfig = async (patch) => {
@@ -50425,16 +50683,18 @@ function AuditPage({ skill } = {}) {
       setSavingConfig(false);
     }
   };
+  const layerControls = layeredSettings?.layers[activeLayer]?.calls;
+  const controls = activeLayer === "user" ? layerControls : layeredSettings?.effective.calls;
   const cfg = data?.settings;
   const thresholds = cfg?.effective.thresholds ?? DEFAULT_THRESHOLDS;
   const recording = cfg?.effective.enabled ?? true;
   const rawEvents = data?.events;
-  const events = import_react21.useMemo(() => filterEventsByWindow(rawEvents ?? [], windowKind), [rawEvents, windowKind]);
+  const events = import_react22.useMemo(() => filterEventsByWindow(rawEvents ?? [], windowKind), [rawEvents, windowKind]);
   const rawJournal = data?.journal;
-  const journal = import_react21.useMemo(() => filterEventsByWindow(rawJournal ?? [], windowKind), [rawJournal, windowKind]);
-  const analytics = import_react21.useMemo(() => computeAuditAnalytics(events, thresholds, { skillScoped: Boolean(skill), journal }), [events, journal, skill, thresholds]);
+  const journal = import_react22.useMemo(() => filterEventsByWindow(rawJournal ?? [], windowKind), [rawJournal, windowKind]);
+  const analytics = import_react22.useMemo(() => computeAuditAnalytics(events, thresholds, { skillScoped: Boolean(skill), journal }), [events, journal, skill, thresholds]);
   const findings = data?.report?.findings ?? [];
-  const traceEvents = import_react21.useMemo(() => {
+  const traceEvents = import_react22.useMemo(() => {
     const base = flaggedOnly ? events.filter((ev) => isBadEvent(ev, thresholds)) : events;
     return [...base].reverse().slice(0, 120);
   }, [events, flaggedOnly, thresholds]);
@@ -50710,6 +50970,13 @@ function AuditPage({ skill } = {}) {
             }, undefined, true, undefined, this)
           ]
         }, undefined, true, undefined, this),
+        data && /* @__PURE__ */ jsx_dev_runtime19.jsxDEV(HostCallsTable, {
+          events,
+          controls,
+          layer: activeLayer,
+          layerControls,
+          onChange: (calls) => void updateSettings({ calls }, { layer: activeLayer, resetKeys: ["calls"] }).catch(() => notify("Could not save this control"))
+        }, undefined, false, undefined, this),
         journal.length > 0 && /* @__PURE__ */ jsx_dev_runtime19.jsxDEV(JournalSection, {
           entries: journal,
           showSkill: !skill
@@ -50860,13 +51127,13 @@ function AuditPage({ skill } = {}) {
 }
 
 // frontend/babavoss-page.tsx
-var import_react29 = __toESM(require_react(), 1);
+var import_react30 = __toESM(require_react(), 1);
 
 // frontend/skills/workspace.tsx
-var import_react26 = __toESM(require_react(), 1);
+var import_react27 = __toESM(require_react(), 1);
 
 // frontend/project-picker.tsx
-var import_react24 = __toESM(require_react(), 1);
+var import_react25 = __toESM(require_react(), 1);
 
 // frontend/icons.tsx
 var jsx_dev_runtime20 = __toESM(require_jsx_dev_runtime(), 1);
@@ -50895,8 +51162,8 @@ function ProjectMonogram({ name, className }) {
 }
 
 // frontend/skills/parts.tsx
-var import_react22 = __toESM(require_react(), 1);
 var import_react23 = __toESM(require_react(), 1);
+var import_react24 = __toESM(require_react(), 1);
 // frontend/skills/salience/zoom.ts
 var LEVEL_NAMES = ["Workspace", "Skill", "Framing", "Primitive", "Source"];
 var UNSCOPED = "unscoped";
@@ -51112,7 +51379,7 @@ function snapLevel(wanted, current, targets) {
 }
 // frontend/skills/parts.tsx
 var jsx_dev_runtime21 = __toESM(require_jsx_dev_runtime(), 1);
-var CameFromContext = import_react23.createContext(new Set);
+var CameFromContext = import_react24.createContext(new Set);
 var Run = ({ text, className }) => /* @__PURE__ */ jsx_dev_runtime21.jsxDEV(Content.Markdown, {
   inline: true,
   text,
@@ -51178,7 +51445,7 @@ function ZoomRow({
   className
 }) {
   const { navigate } = useStudio();
-  const last = import_react23.useContext(CameFromContext).has(to);
+  const last = import_react24.useContext(CameFromContext).has(to);
   return /* @__PURE__ */ jsx_dev_runtime21.jsxDEV("div", {
     className: cn(GROUND, last && "bg-foreground/[0.04]", className),
     children: [
@@ -51236,7 +51503,7 @@ function Anchor({ slug, source }) {
   }, undefined, true, undefined, this);
 }
 function Clamp({ text, lines = 2, className }) {
-  const [whole, setWhole] = import_react22.useState(false);
+  const [whole, setWhole] = import_react23.useState(false);
   return /* @__PURE__ */ jsx_dev_runtime21.jsxDEV("button", {
     type: "button",
     "aria-expanded": whole,
@@ -51347,33 +51614,33 @@ function ProjectPicker({
   onClose
 }) {
   const { api, addProject } = useStudio();
-  const [query, setQuery] = import_react24.useState(initialQuery);
-  const [browseForced, setBrowseForced] = import_react24.useState(false);
-  const [discovered, setDiscovered] = import_react24.useState(null);
-  const [discoverLoading, setDiscoverLoading] = import_react24.useState(true);
-  const [browse, setBrowse] = import_react24.useState(null);
-  const [browseLoading, setBrowseLoading] = import_react24.useState(false);
-  const [activeIndex, setActiveIndex] = import_react24.useState(0);
-  const [submittingPath, setSubmittingPath] = import_react24.useState(null);
-  const [pickingNative, setPickingNative] = import_react24.useState(false);
-  const [error, setError] = import_react24.useState(null);
-  const inputRef = import_react24.useRef(null);
-  const listRef = import_react24.useRef(null);
-  const browseSeqRef = import_react24.useRef(0);
+  const [query, setQuery] = import_react25.useState(initialQuery);
+  const [browseForced, setBrowseForced] = import_react25.useState(false);
+  const [discovered, setDiscovered] = import_react25.useState(null);
+  const [discoverLoading, setDiscoverLoading] = import_react25.useState(true);
+  const [browse, setBrowse] = import_react25.useState(null);
+  const [browseLoading, setBrowseLoading] = import_react25.useState(false);
+  const [activeIndex, setActiveIndex] = import_react25.useState(0);
+  const [submittingPath, setSubmittingPath] = import_react25.useState(null);
+  const [pickingNative, setPickingNative] = import_react25.useState(false);
+  const [error, setError] = import_react25.useState(null);
+  const inputRef = import_react25.useRef(null);
+  const listRef = import_react25.useRef(null);
+  const browseSeqRef = import_react25.useRef(0);
   const browseMode = browseForced || isPathQuery(query);
-  const existingByPath = import_react24.useMemo(() => {
+  const existingByPath = import_react25.useMemo(() => {
     const map = new Map;
     for (const p of existingProjects) {
       map.set(p.path, p);
     }
     return map;
   }, [existingProjects]);
-  import_react24.useEffect(() => {
+  import_react25.useEffect(() => {
     if (autoFocus) {
       inputRef.current?.focus();
     }
   }, [autoFocus]);
-  import_react24.useEffect(() => {
+  import_react25.useEffect(() => {
     let cancelled = false;
     setDiscoverLoading(true);
     api("/__api/fs/discover").then((res) => {
@@ -51389,7 +51656,7 @@ function ProjectPicker({
       cancelled = true;
     };
   }, [api]);
-  const fetchBrowse = import_react24.useCallback(async (rawPath) => {
+  const fetchBrowse = import_react25.useCallback(async (rawPath) => {
     const seq = browseSeqRef.current + 1;
     browseSeqRef.current = seq;
     setBrowseLoading(true);
@@ -51405,7 +51672,7 @@ function ProjectPicker({
       }
     }
   }, [api]);
-  import_react24.useEffect(() => {
+  import_react25.useEffect(() => {
     if (!browseMode) {
       return;
     }
@@ -51415,7 +51682,7 @@ function ProjectPicker({
     }, isPathQuery(query) ? 70 : 0);
     return () => clearTimeout(timer);
   }, [browseMode, query, fetchBrowse]);
-  const filteredDiscovered = import_react24.useMemo(() => {
+  const filteredDiscovered = import_react25.useMemo(() => {
     const items = discovered?.projects ?? [];
     const q = query.trim();
     if (!q) {
@@ -51446,19 +51713,19 @@ function ProjectPicker({
   }, [discovered, query]);
   const browseEntries = browse?.entries ?? [];
   const visibleCount = browseMode ? browseEntries.length : filteredDiscovered.length;
-  import_react24.useEffect(() => {
+  import_react25.useEffect(() => {
     setActiveIndex(0);
   }, [query, browseMode, browse?.dir]);
-  import_react24.useEffect(() => {
+  import_react25.useEffect(() => {
     if (activeIndex >= visibleCount && visibleCount > 0) {
       setActiveIndex(visibleCount - 1);
     }
   }, [activeIndex, visibleCount]);
-  import_react24.useEffect(() => {
+  import_react25.useEffect(() => {
     const el = listRef.current?.querySelector(`[data-picker-idx="${activeIndex}"]`);
     el?.scrollIntoView({ block: "nearest" });
   }, [activeIndex]);
-  const commitPath = import_react24.useCallback(async (targetPath, friendlyName) => {
+  const commitPath = import_react25.useCallback(async (targetPath, friendlyName) => {
     const existing = existingByPath.get(targetPath);
     if (existing) {
       onSelectExisting(existing);
@@ -51475,7 +51742,7 @@ function ProjectPicker({
       setSubmittingPath(null);
     }
   }, [addProject, existingByPath, onAdded, onSelectExisting]);
-  const enterDirectory = import_react24.useCallback((entryPath, displayPath) => {
+  const enterDirectory = import_react25.useCallback((entryPath, displayPath) => {
     setBrowseForced(true);
     setError(null);
     const nextText = displayPath === "/" ? "/" : `${displayPath.replace(/\/+$/, "")}/`;
@@ -51483,7 +51750,7 @@ function ProjectPicker({
     fetchBrowse(entryPath);
     inputRef.current?.focus();
   }, [fetchBrowse]);
-  const goParentDirectory = import_react24.useCallback(() => {
+  const goParentDirectory = import_react25.useCallback(() => {
     if (!browse?.parentDir) {
       return;
     }
@@ -51494,7 +51761,7 @@ function ProjectPicker({
     setQuery(display);
     fetchBrowse(parent);
   }, [browse, fetchBrowse]);
-  const handleNativePick = import_react24.useCallback(async () => {
+  const handleNativePick = import_react25.useCallback(async () => {
     setPickingNative(true);
     setError(null);
     try {
@@ -52040,7 +52307,7 @@ function ProjectPicker({
 }
 
 // frontend/tab-pill.tsx
-var import_react25 = __toESM(require_react(), 1);
+var import_react26 = __toESM(require_react(), 1);
 var jsx_dev_runtime23 = __toESM(require_jsx_dev_runtime(), 1);
 function cleanTabTitle(tab) {
   const raw = tab.title?.trim();
@@ -52159,7 +52426,7 @@ function TabPill({
   const label = labelOverride ?? taskTitle;
   const snapshots = snapshotsByTaskId[tab.taskId] ?? [];
   const snapshotCount = snapshotsByTaskId[tab.taskId] ? snapshots.length : tab.snapshotCount ?? 0;
-  const [menuOpen, setMenuOpen] = import_react25.useState(false);
+  const [menuOpen, setMenuOpen] = import_react26.useState(false);
   const bar = variant === "bar";
   const row = variant === "row";
   const setMenu = (open) => {
@@ -52396,7 +52663,7 @@ function SkillMenuItem({
 }) {
   const { navigate } = useStudio();
   const { closeMenu } = useShellMenuLayout();
-  const cameFrom = import_react26.useContext(CameFromContext);
+  const cameFrom = import_react27.useContext(CameFromContext);
   const pw = entry.promptware;
   const hurts = pw?.status === "warn";
   const note = pw ? hurtNote(pw.counts) : "";
@@ -52670,9 +52937,9 @@ function TasksColumn({
 function WorkspaceLevel() {
   const { projects, activeProject, skillEntries, selectProject, refreshCore } = useStudio();
   const { isWide, openWorkspaces } = useShellMenuLayout();
-  const [selectedSkill, setSelectedSkill] = import_react26.useState(null);
-  const [narrowDepth, setNarrowDepth] = import_react26.useState("skills");
-  import_react26.useEffect(() => {
+  const [selectedSkill, setSelectedSkill] = import_react27.useState(null);
+  const [narrowDepth, setNarrowDepth] = import_react27.useState("skills");
+  import_react27.useEffect(() => {
     const runnable = skillEntries.filter((e) => e.hasUi);
     if (runnable.length === 0) {
       setSelectedSkill(null);
@@ -52683,7 +52950,7 @@ function WorkspaceLevel() {
       setSelectedSkill(runnable[0].skill);
     }
   }, [skillEntries, selectedSkill]);
-  import_react26.useEffect(() => {
+  import_react27.useEffect(() => {
     setNarrowDepth("skills");
   }, [activeProject?.slug]);
   if (projects.length === 0) {
@@ -52794,7 +53061,7 @@ function WorkspaceLevel() {
 }
 
 // frontend/workspace-icon.tsx
-var import_react27 = __toESM(require_react(), 1);
+var import_react28 = __toESM(require_react(), 1);
 var jsx_dev_runtime25 = __toESM(require_jsx_dev_runtime(), 1);
 var WORKSPACE_COLORS = [
   { id: "slate", label: "Slate", bg: "oklch(0.45 0.02 260)", fg: "oklch(0.98 0 0)" },
@@ -53024,27 +53291,27 @@ function WorkspaceIconPicker({
   onChange
 }) {
   const parsed = parseWorkspaceIcon(icon, name);
-  const [open, setOpen] = import_react27.useState(false);
-  const [tab, setTab] = import_react27.useState(parsed.kind);
-  const [query, setQuery] = import_react27.useState("");
+  const [open, setOpen] = import_react28.useState(false);
+  const [tab, setTab] = import_react28.useState(parsed.kind);
+  const [query, setQuery] = import_react28.useState("");
   const hasCustom = Boolean(icon?.trim() || color?.trim() || iconColor?.trim());
   const monogramValue = icon?.startsWith("monogram:") ? icon.slice(9) : "";
   const autoInitials = projectMonogram(name);
-  const filteredIcons = import_react27.useMemo(() => {
+  const filteredIcons = import_react28.useMemo(() => {
     const q = query.trim().toLowerCase();
     if (!q) {
       return PICKER_ICONS;
     }
     return PICKER_ICONS.filter((item) => item.id.includes(q) || item.keywords.includes(q));
   }, [query]);
-  const filteredEmojis = import_react27.useMemo(() => {
+  const filteredEmojis = import_react28.useMemo(() => {
     const q = query.trim().toLowerCase();
     if (!q) {
       return PICKER_EMOJIS;
     }
     return PICKER_EMOJIS.filter((item) => item.char.includes(q) || item.keywords.includes(q));
   }, [query]);
-  const rawEmojiCandidate = import_react27.useMemo(() => {
+  const rawEmojiCandidate = import_react28.useMemo(() => {
     const trimmed = query.trim();
     if (!trimmed || trimmed.length > 8 || /^[a-z0-9\s_-]+$/i.test(trimmed)) {
       return "";
@@ -53287,7 +53554,7 @@ function WorkspaceIconPicker({
 }
 
 // frontend/workspace-switcher.tsx
-var import_react28 = __toESM(require_react(), 1);
+var import_react29 = __toESM(require_react(), 1);
 function cleanWorkspaceName(name) {
   return name.replace(/\s*\(worktree\)\s*$/i, "").trim() || name;
 }
@@ -53304,17 +53571,17 @@ function workspaceLabel(proj, nestedWorktree = false) {
 
 // frontend/babavoss-page.tsx
 var jsx_dev_runtime26 = __toESM(require_jsx_dev_runtime(), 1);
-var ShellMenuLayoutContext = import_react29.createContext({
+var ShellMenuLayoutContext = import_react30.createContext({
   isWide: true,
   openWorkspaces: () => {},
   closeMenu: () => {}
 });
 function useShellMenuLayout() {
-  return import_react29.useContext(ShellMenuLayoutContext);
+  return import_react30.useContext(ShellMenuLayoutContext);
 }
 function useIsWide(query = "(min-width: 640px)") {
-  const [matches, setMatches] = import_react29.useState(() => typeof matchMedia === "function" ? matchMedia(query).matches : true);
-  import_react29.useEffect(() => {
+  const [matches, setMatches] = import_react30.useState(() => typeof matchMedia === "function" ? matchMedia(query).matches : true);
+  import_react30.useEffect(() => {
     if (typeof matchMedia !== "function") {
       return;
     }
@@ -53360,22 +53627,22 @@ function SkillsLauncher() {
     refreshCore
   } = useStudio();
   const isWide = useIsWide();
-  const [query, setQuery] = import_react29.useState("");
-  const [selectedSkill, setSelectedSkill] = import_react29.useState(null);
-  const [narrowPane, setNarrowPane] = import_react29.useState("skills");
-  const filterRef = import_react29.useRef(null);
-  const skillRowRefs = import_react29.useRef([]);
+  const [query, setQuery] = import_react30.useState("");
+  const [selectedSkill, setSelectedSkill] = import_react30.useState(null);
+  const [narrowPane, setNarrowPane] = import_react30.useState("skills");
+  const filterRef = import_react30.useRef(null);
+  const skillRowRefs = import_react30.useRef([]);
   const trimmed = query.trim();
-  const tokens = import_react29.useMemo(() => trimmed.toLowerCase().split(/\s+/).filter(Boolean), [trimmed]);
-  const visibleSkills = import_react29.useMemo(() => skillEntries.filter((entry) => skillMatches(entry, tokens)), [skillEntries, tokens]);
-  const matchingWorkspaces = import_react29.useMemo(() => tokens.length > 0 ? projects.filter((p) => p.slug !== activeProject?.slug && projectMatches(p, tokens)) : [], [projects, activeProject?.slug, tokens]);
-  import_react29.useEffect(() => {
+  const tokens = import_react30.useMemo(() => trimmed.toLowerCase().split(/\s+/).filter(Boolean), [trimmed]);
+  const visibleSkills = import_react30.useMemo(() => skillEntries.filter((entry) => skillMatches(entry, tokens)), [skillEntries, tokens]);
+  const matchingWorkspaces = import_react30.useMemo(() => tokens.length > 0 ? projects.filter((p) => p.slug !== activeProject?.slug && projectMatches(p, tokens)) : [], [projects, activeProject?.slug, tokens]);
+  import_react30.useEffect(() => {
     const raf = requestAnimationFrame(() => {
       filterRef.current?.focus({ preventScroll: true });
     });
     return () => cancelAnimationFrame(raf);
   }, []);
-  import_react29.useEffect(() => {
+  import_react30.useEffect(() => {
     if (visibleSkills.length === 0) {
       setSelectedSkill(null);
       return;
@@ -53385,7 +53652,7 @@ function SkillsLauncher() {
       setSelectedSkill((firstRunnable ?? visibleSkills[0]).skill);
     }
   }, [visibleSkills, selectedSkill]);
-  import_react29.useEffect(() => {
+  import_react30.useEffect(() => {
     setNarrowPane("skills");
   }, [activeProject?.slug]);
   const activeEntry = visibleSkills.find((e) => e.skill === selectedSkill) ?? visibleSkills[0] ?? null;
@@ -53876,7 +54143,7 @@ function SkillsLauncher() {
 }
 
 // frontend/desktop-wallpaper.tsx
-var import_react30 = __toESM(require_react(), 1);
+var import_react31 = __toESM(require_react(), 1);
 var jsx_dev_runtime27 = __toESM(require_jsx_dev_runtime(), 1);
 var VERDICT_META = {
   idle: { label: "Idle", dot: "bg-foreground/25" },
@@ -53893,11 +54160,11 @@ function DesktopWallpaper({
   onOpenLauncher
 }) {
   const { api, projects, tasks, unreadTasks, activeProject, settings, selectProject, removeProject, navigate } = useStudio();
-  const [data, setData] = import_react30.useState(null);
+  const [data, setData] = import_react31.useState(null);
   const projectSlug = activeProject?.slug;
   const isHomeWorkspace = activeProject?.displayPath === "~";
   const isGlobal = isHomeWorkspace || !projectSlug;
-  import_react30.useEffect(() => {
+  import_react31.useEffect(() => {
     if (projects.length === 0) {
       return;
     }
@@ -53918,7 +54185,7 @@ function DesktopWallpaper({
       cancelled = true;
     };
   }, [api, isGlobal, projectSlug, projects.length]);
-  const analytics = import_react30.useMemo(() => {
+  const analytics = import_react31.useMemo(() => {
     const thresholds = data?.settings?.effective.thresholds ?? DEFAULT_THRESHOLDS;
     return computeAuditAnalytics(data?.events ?? [], thresholds, {
       skillScoped: false,
@@ -54349,399 +54616,100 @@ function DesktopWallpaper({
   }, undefined, true, undefined, this);
 }
 
-// frontend/permissions.tsx
-var import_react31 = __toESM(require_react(), 1);
+// frontend/held-calls.tsx
+var import_react32 = __toESM(require_react(), 1);
 var jsx_dev_runtime28 = __toESM(require_jsx_dev_runtime(), 1);
-function LayerPill({ skill }) {
-  if (skill.revokedLocally) {
-    return /* @__PURE__ */ jsx_dev_runtime28.jsxDEV(Badge, {
-      variant: "destructive",
-      className: "font-mono text-badge",
-      children: [
-        /* @__PURE__ */ jsx_dev_runtime28.jsxDEV(ShieldOff, {
-          className: "mr-1 size-3",
-          "aria-hidden": true
-        }, undefined, false, undefined, this),
-        "revoked · local"
-      ]
-    }, undefined, true, undefined, this);
-  }
-  if (skill.grantStatus === "granted") {
-    const layerLabel = skill.grantLayer === "project" ? "workspace · git" : skill.grantLayer === "local" ? "local" : "user";
-    return /* @__PURE__ */ jsx_dev_runtime28.jsxDEV(Badge, {
-      variant: "secondary",
-      className: "font-mono text-badge",
-      children: [
-        /* @__PURE__ */ jsx_dev_runtime28.jsxDEV(ShieldCheck, {
-          className: "mr-1 size-3 text-success",
-          "aria-hidden": true
-        }, undefined, false, undefined, this),
-        layerLabel
-      ]
-    }, undefined, true, undefined, this);
-  }
-  if (skill.grantStatus === "stale") {
-    return /* @__PURE__ */ jsx_dev_runtime28.jsxDEV(Badge, {
-      variant: "outline",
-      className: "font-mono text-badge text-warning",
-      children: [
-        "stale · ",
-        skill.grantLayer ?? "grant"
-      ]
-    }, undefined, true, undefined, this);
-  }
-  return /* @__PURE__ */ jsx_dev_runtime28.jsxDEV(Badge, {
-    variant: "outline",
-    className: "font-mono text-badge text-muted-foreground",
-    children: "none"
-  }, undefined, false, undefined, this);
-}
-function PermissionsPage() {
-  const { api, activeProject, settings, permitSkill, revokeSkill, navigate } = useStudio();
-  const [data, setData] = import_react31.useState(null);
-  const [busySkill, setBusySkill] = import_react31.useState(null);
-  const projectSlug = activeProject?.slug;
-  const isProject = Boolean(projectSlug);
-  const guardrails = settings.guardrails ?? "audit";
-  const load = import_react31.useCallback(async () => {
-    try {
-      const query = projectSlug ? `?project=${encodeURIComponent(projectSlug)}&scope=project` : "?scope=user";
-      const res = await api(`/__api/permissions${query}`);
-      if (res && typeof res === "object" && !("error" in res) && Array.isArray(res.skills)) {
-        setData(res);
-      }
-    } catch {}
-  }, [api, projectSlug]);
-  import_react31.useEffect(() => {
-    load();
-  }, [load]);
-  const runAction = async (skill, fn) => {
-    setBusySkill(skill);
-    try {
-      await fn();
-      await load();
-    } finally {
-      setBusySkill(null);
+function HeldCallCard({ call }) {
+  const { api, notify } = useStudio();
+  const [answering, setAnswering] = import_react32.useState(false);
+  const answer = async (approve) => {
+    setAnswering(true);
+    const body = { approve };
+    const res = await api(`/__api/calls/${encodeURIComponent(call.id)}`, { method: "POST", body: JSON.stringify(body) }).catch(() => ({ error: { message: "Could not reach the host" } }));
+    if (res.error) {
+      setAnswering(false);
+      notify(res.error.message);
     }
   };
-  const skills = data?.skills ?? [];
-  const pending = data?.pending ?? [];
-  return /* @__PURE__ */ jsx_dev_runtime28.jsxDEV("div", {
-    className: "flex h-full min-h-0 flex-1 flex-col overflow-hidden bg-background",
-    children: /* @__PURE__ */ jsx_dev_runtime28.jsxDEV(Content.Prose, {
-      children: /* @__PURE__ */ jsx_dev_runtime28.jsxDEV(Column, {
+  return /* @__PURE__ */ jsx_dev_runtime28.jsxDEV(Alert, {
+    "data-slot": "held-call",
+    className: "flex items-center gap-3 px-3 py-2 shadow-md",
+    children: [
+      /* @__PURE__ */ jsx_dev_runtime28.jsxDEV(CircleExclamationPoint, {
+        className: "self-start text-warning"
+      }, undefined, false, undefined, this),
+      /* @__PURE__ */ jsx_dev_runtime28.jsxDEV("div", {
+        className: "flex min-w-0 flex-1 flex-col gap-0.5",
         children: [
-          /* @__PURE__ */ jsx_dev_runtime28.jsxDEV("div", {
-            className: "flex items-center justify-between gap-2",
+          /* @__PURE__ */ jsx_dev_runtime28.jsxDEV(AlertTitle, {
+            className: "flex items-baseline gap-2",
             children: [
-              /* @__PURE__ */ jsx_dev_runtime28.jsxDEV("div", {
-                className: "flex items-center gap-2",
-                children: [
-                  /* @__PURE__ */ jsx_dev_runtime28.jsxDEV(Button, {
-                    size: "xs",
-                    variant: "ghost",
-                    onClick: () => navigate("/settings"),
-                    className: "-ml-2 text-muted-foreground hover:text-foreground",
-                    children: [
-                      /* @__PURE__ */ jsx_dev_runtime28.jsxDEV(ArrowLeft, {
-                        className: "size-3",
-                        "aria-hidden": true
-                      }, undefined, false, undefined, this),
-                      /* @__PURE__ */ jsx_dev_runtime28.jsxDEV("span", {
-                        children: "Settings"
-                      }, undefined, false, undefined, this)
-                    ]
-                  }, undefined, true, undefined, this),
-                  /* @__PURE__ */ jsx_dev_runtime28.jsxDEV("span", {
-                    "aria-hidden": true,
-                    className: "text-meta text-muted-foreground/40",
-                    children: "/"
-                  }, undefined, false, undefined, this),
-                  /* @__PURE__ */ jsx_dev_runtime28.jsxDEV("h1", {
-                    className: "text-body font-semibold text-foreground",
-                    children: "Permissions"
-                  }, undefined, false, undefined, this)
-                ]
-              }, undefined, true, undefined, this),
               /* @__PURE__ */ jsx_dev_runtime28.jsxDEV("span", {
-                className: "font-mono text-meta text-muted-foreground",
-                children: guardrails
+                className: "truncate",
+                children: call.label ?? call.capability
+              }, undefined, false, undefined, this),
+              call.kind && /* @__PURE__ */ jsx_dev_runtime28.jsxDEV("span", {
+                className: "text-badge font-normal text-muted-foreground",
+                children: CALL_KIND_LABEL[call.kind]
               }, undefined, false, undefined, this)
             ]
           }, undefined, true, undefined, this),
-          /* @__PURE__ */ jsx_dev_runtime28.jsxDEV("section", {
-            className: "flex flex-col gap-1.5",
+          /* @__PURE__ */ jsx_dev_runtime28.jsxDEV(AlertDescription, {
+            className: "line-clamp-3 font-mono text-meta break-all text-foreground",
+            title: call.target,
+            children: call.target
+          }, undefined, false, undefined, this),
+          /* @__PURE__ */ jsx_dev_runtime28.jsxDEV("span", {
+            className: "truncate text-badge text-muted-foreground",
             children: [
-              /* @__PURE__ */ jsx_dev_runtime28.jsxDEV("p", {
-                className: "text-meta text-muted-foreground",
-                children: guardrails === "audit" ? "Audit-first mode (default): declared capabilities run within their manifest bounds and log to the audit trace without blocking. Revoke any skill below to block it locally, or switch Guardrails to Exec & Net / Strict in Settings." : guardrails === "exec_net" ? "Exec & Net guardrails: workspace file capabilities run audit-first; shell commands (host.exec) and network calls (host.net) require SHA-256-pinned approval below." : isProject ? "Strict guardrails: all capabilities require SHA-256-pinned approval from .baba/permissions.json or .baba/permissions.local.json." : "Strict guardrails: all user-level skill capabilities require SHA-256-pinned approval below. Agents cannot approve grants."
-              }, undefined, false, undefined, this),
-              data?.files && /* @__PURE__ */ jsx_dev_runtime28.jsxDEV("div", {
-                className: "flex flex-wrap gap-x-4 gap-y-1 font-mono text-badge text-muted-foreground/80",
-                children: [
-                  data.files.user && /* @__PURE__ */ jsx_dev_runtime28.jsxDEV("span", {
-                    className: "inline-flex items-center gap-1",
-                    children: [
-                      /* @__PURE__ */ jsx_dev_runtime28.jsxDEV(User, {
-                        className: "size-3",
-                        "aria-hidden": true
-                      }, undefined, false, undefined, this),
-                      /* @__PURE__ */ jsx_dev_runtime28.jsxDEV("span", {
-                        children: data.files.user
-                      }, undefined, false, undefined, this)
-                    ]
-                  }, undefined, true, undefined, this),
-                  data.files.project && /* @__PURE__ */ jsx_dev_runtime28.jsxDEV("span", {
-                    className: "inline-flex items-center gap-1",
-                    children: [
-                      /* @__PURE__ */ jsx_dev_runtime28.jsxDEV(GitBranch, {
-                        className: "size-3",
-                        "aria-hidden": true
-                      }, undefined, false, undefined, this),
-                      /* @__PURE__ */ jsx_dev_runtime28.jsxDEV("span", {
-                        children: ".baba/permissions.json"
-                      }, undefined, false, undefined, this),
-                      /* @__PURE__ */ jsx_dev_runtime28.jsxDEV("span", {
-                        className: "opacity-65",
-                        children: "(git)"
-                      }, undefined, false, undefined, this)
-                    ]
-                  }, undefined, true, undefined, this),
-                  data.files.local && /* @__PURE__ */ jsx_dev_runtime28.jsxDEV("span", {
-                    className: "inline-flex items-center gap-1",
-                    children: [
-                      /* @__PURE__ */ jsx_dev_runtime28.jsxDEV(Laptop, {
-                        className: "size-3",
-                        "aria-hidden": true
-                      }, undefined, false, undefined, this),
-                      /* @__PURE__ */ jsx_dev_runtime28.jsxDEV("span", {
-                        children: ".baba/permissions.local.json"
-                      }, undefined, false, undefined, this),
-                      /* @__PURE__ */ jsx_dev_runtime28.jsxDEV("span", {
-                        className: "opacity-65",
-                        children: "(local)"
-                      }, undefined, false, undefined, this)
-                    ]
-                  }, undefined, true, undefined, this)
-                ]
-              }, undefined, true, undefined, this)
-            ]
-          }, undefined, true, undefined, this),
-          pending.length > 0 && /* @__PURE__ */ jsx_dev_runtime28.jsxDEV("section", {
-            className: "flex flex-col gap-2",
-            children: [
-              /* @__PURE__ */ jsx_dev_runtime28.jsxDEV(Head, {
-                title: "Pending denials",
-                count: pending.length,
-                tone: "text-warning"
-              }, undefined, false, undefined, this),
-              pending.map((alert) => /* @__PURE__ */ jsx_dev_runtime28.jsxDEV(Alert, {
-                children: [
-                  /* @__PURE__ */ jsx_dev_runtime28.jsxDEV(ShieldExclamationPoint, {}, undefined, false, undefined, this),
-                  /* @__PURE__ */ jsx_dev_runtime28.jsxDEV(AlertTitle, {
-                    children: [
-                      alert.skill,
-                      " requested ",
-                      /* @__PURE__ */ jsx_dev_runtime28.jsxDEV("code", {
-                        className: "font-mono",
-                        children: alert.capability
-                      }, undefined, false, undefined, this)
-                    ]
-                  }, undefined, true, undefined, this),
-                  /* @__PURE__ */ jsx_dev_runtime28.jsxDEV(AlertDescription, {
-                    children: [
-                      "Target: ",
-                      /* @__PURE__ */ jsx_dev_runtime28.jsxDEV("code", {
-                        className: "font-mono",
-                        children: alert.target
-                      }, undefined, false, undefined, this),
-                      " — ",
-                      alert.reason
-                    ]
-                  }, undefined, true, undefined, this),
-                  /* @__PURE__ */ jsx_dev_runtime28.jsxDEV(AlertAction, {
-                    className: "flex gap-1",
-                    children: isProject && projectSlug ? /* @__PURE__ */ jsx_dev_runtime28.jsxDEV(jsx_dev_runtime28.Fragment, {
-                      children: [
-                        /* @__PURE__ */ jsx_dev_runtime28.jsxDEV(Button, {
-                          size: "xs",
-                          disabled: busySkill === alert.skill,
-                          onClick: () => void runAction(alert.skill, () => permitSkill(alert.skill, { layer: "local", projectSlug })),
-                          children: "Approve local"
-                        }, undefined, false, undefined, this),
-                        /* @__PURE__ */ jsx_dev_runtime28.jsxDEV(Button, {
-                          size: "xs",
-                          variant: "outline",
-                          disabled: busySkill === alert.skill,
-                          onClick: () => void runAction(alert.skill, () => permitSkill(alert.skill, { layer: "project", projectSlug })),
-                          children: "Approve git"
-                        }, undefined, false, undefined, this)
-                      ]
-                    }, undefined, true, undefined, this) : /* @__PURE__ */ jsx_dev_runtime28.jsxDEV(Button, {
-                      size: "xs",
-                      disabled: busySkill === alert.skill,
-                      onClick: () => void runAction(alert.skill, () => permitSkill(alert.skill, { layer: "user" })),
-                      children: [
-                        "Approve ",
-                        alert.skill
-                      ]
-                    }, undefined, true, undefined, this)
-                  }, undefined, false, undefined, this)
-                ]
-              }, `${alert.skill}:${alert.capability}:${alert.taskId}`, true, undefined, this))
-            ]
-          }, undefined, true, undefined, this),
-          /* @__PURE__ */ jsx_dev_runtime28.jsxDEV("section", {
-            className: "flex flex-col",
-            children: [
-              /* @__PURE__ */ jsx_dev_runtime28.jsxDEV(Head, {
-                title: isProject ? "Project skill grants" : "User skill grants",
-                count: skills.length
-              }, undefined, false, undefined, this),
-              skills.length === 0 ? /* @__PURE__ */ jsx_dev_runtime28.jsxDEV("p", {
-                className: "border-y border-border/60 py-3 text-body text-muted-foreground",
-                children: isProject ? "No workspace skills with capabilities found in this directory." : "No user-level skills found in ~/."
-              }, undefined, false, undefined, this) : /* @__PURE__ */ jsx_dev_runtime28.jsxDEV("div", {
-                className: "divide-y divide-border/60 border-y border-border/60",
-                children: skills.map((s) => {
-                  const caps = Object.keys(s.capabilities);
-                  const hasTracked = Boolean(s.byLayer?.project);
-                  const hasLocal = Boolean(s.byLayer?.local);
-                  const busy = busySkill === s.name;
-                  return /* @__PURE__ */ jsx_dev_runtime28.jsxDEV("div", {
-                    className: "flex flex-wrap items-center justify-between gap-3 py-3",
-                    children: [
-                      /* @__PURE__ */ jsx_dev_runtime28.jsxDEV("div", {
-                        className: "min-w-0 flex-1",
-                        children: [
-                          /* @__PURE__ */ jsx_dev_runtime28.jsxDEV("div", {
-                            className: "flex flex-wrap items-center gap-2",
-                            children: [
-                              /* @__PURE__ */ jsx_dev_runtime28.jsxDEV("span", {
-                                className: "text-body font-medium text-foreground",
-                                children: s.name
-                              }, undefined, false, undefined, this),
-                              /* @__PURE__ */ jsx_dev_runtime28.jsxDEV(LayerPill, {
-                                skill: s
-                              }, undefined, false, undefined, this),
-                              hasTracked && hasLocal && /* @__PURE__ */ jsx_dev_runtime28.jsxDEV("span", {
-                                className: "font-mono text-badge text-muted-foreground",
-                                children: s.revokedLocally ? "overrides git grant" : "local overrides git"
-                              }, undefined, false, undefined, this)
-                            ]
-                          }, undefined, true, undefined, this),
-                          /* @__PURE__ */ jsx_dev_runtime28.jsxDEV("div", {
-                            className: "mt-0.5 font-mono text-badge text-muted-foreground",
-                            children: [
-                              s.mode,
-                              " · ",
-                              s.bundleSha256.slice(0, 14),
-                              " · caps: ",
-                              caps.length ? caps.join(", ") : "none"
-                            ]
-                          }, undefined, true, undefined, this)
-                        ]
-                      }, undefined, true, undefined, this),
-                      /* @__PURE__ */ jsx_dev_runtime28.jsxDEV("div", {
-                        className: "flex flex-wrap items-center gap-1.5",
-                        children: isProject && projectSlug ? /* @__PURE__ */ jsx_dev_runtime28.jsxDEV(jsx_dev_runtime28.Fragment, {
-                          children: [
-                            caps.length > 0 && /* @__PURE__ */ jsx_dev_runtime28.jsxDEV(jsx_dev_runtime28.Fragment, {
-                              children: [
-                                /* @__PURE__ */ jsx_dev_runtime28.jsxDEV(Button, {
-                                  size: "xs",
-                                  variant: s.grantLayer === "local" && s.grantStatus === "granted" ? "secondary" : "default",
-                                  disabled: busy,
-                                  onClick: () => void runAction(s.name, () => permitSkill(s.name, { layer: "local", projectSlug })),
-                                  children: "Local"
-                                }, undefined, false, undefined, this),
-                                /* @__PURE__ */ jsx_dev_runtime28.jsxDEV(Button, {
-                                  size: "xs",
-                                  variant: s.grantLayer === "project" && s.grantStatus === "granted" ? "secondary" : "outline",
-                                  disabled: busy || s.mode === "dev",
-                                  tip: s.mode === "dev" ? "Pack this skill before saving to git-tracked .baba/permissions.json" : "Save SHA-256-pinned grant to git-tracked .baba/permissions.json",
-                                  onClick: () => void runAction(s.name, () => permitSkill(s.name, { layer: "project", projectSlug })),
-                                  children: [
-                                    /* @__PURE__ */ jsx_dev_runtime28.jsxDEV(GitBranch, {
-                                      className: "size-3",
-                                      "aria-hidden": true
-                                    }, undefined, false, undefined, this),
-                                    /* @__PURE__ */ jsx_dev_runtime28.jsxDEV("span", {
-                                      children: "Workspace"
-                                    }, undefined, false, undefined, this)
-                                  ]
-                                }, undefined, true, undefined, this)
-                              ]
-                            }, undefined, true, undefined, this),
-                            hasLocal && /* @__PURE__ */ jsx_dev_runtime28.jsxDEV(Button, {
-                              size: "xs",
-                              variant: "ghost",
-                              disabled: busy,
-                              tip: "Clear local override (inherit from workspace git layer)",
-                              onClick: () => void runAction(s.name, () => revokeSkill(s.name, { layer: "local", projectSlug, resetLocal: true })),
-                              children: [
-                                /* @__PURE__ */ jsx_dev_runtime28.jsxDEV(RotateCcw, {
-                                  className: "size-3",
-                                  "aria-hidden": true
-                                }, undefined, false, undefined, this),
-                                /* @__PURE__ */ jsx_dev_runtime28.jsxDEV("span", {
-                                  children: "Reset local"
-                                }, undefined, false, undefined, this)
-                              ]
-                            }, undefined, true, undefined, this),
-                            hasTracked && !s.revokedLocally && /* @__PURE__ */ jsx_dev_runtime28.jsxDEV(Button, {
-                              size: "xs",
-                              variant: "ghost",
-                              disabled: busy,
-                              tip: "Revoke locally without modifying git",
-                              onClick: () => void runAction(s.name, () => revokeSkill(s.name, { layer: "local", projectSlug })),
-                              children: "Block locally"
-                            }, undefined, false, undefined, this),
-                            hasTracked && /* @__PURE__ */ jsx_dev_runtime28.jsxDEV(Button, {
-                              size: "xs",
-                              variant: "ghost",
-                              disabled: busy,
-                              className: "text-muted-foreground hover:text-destructive",
-                              tip: "Remove grant from git-tracked .baba/permissions.json",
-                              onClick: () => void runAction(s.name, () => revokeSkill(s.name, { layer: "project", projectSlug })),
-                              children: "Remove git"
-                            }, undefined, false, undefined, this)
-                          ]
-                        }, undefined, true, undefined, this) : /* @__PURE__ */ jsx_dev_runtime28.jsxDEV(jsx_dev_runtime28.Fragment, {
-                          children: [
-                            caps.length > 0 && /* @__PURE__ */ jsx_dev_runtime28.jsxDEV(Button, {
-                              size: "xs",
-                              disabled: busy,
-                              onClick: () => void runAction(s.name, () => permitSkill(s.name, { layer: "user" })),
-                              children: "Approve"
-                            }, undefined, false, undefined, this),
-                            s.grantStatus !== "none" && /* @__PURE__ */ jsx_dev_runtime28.jsxDEV(Button, {
-                              size: "xs",
-                              variant: "outline",
-                              disabled: busy,
-                              onClick: () => void runAction(s.name, () => revokeSkill(s.name, { layer: "user" })),
-                              children: "Revoke"
-                            }, undefined, false, undefined, this)
-                          ]
-                        }, undefined, true, undefined, this)
-                      }, undefined, false, undefined, this)
-                    ]
-                  }, s.name, true, undefined, this);
-                })
-              }, undefined, false, undefined, this)
+              describeCause(call),
+              " · ",
+              call.skill,
+              " ",
+              call.taskId
             ]
           }, undefined, true, undefined, this)
         ]
+      }, undefined, true, undefined, this),
+      /* @__PURE__ */ jsx_dev_runtime28.jsxDEV(AlertAction, {
+        className: "static flex shrink-0 gap-1",
+        children: [
+          /* @__PURE__ */ jsx_dev_runtime28.jsxDEV(Button, {
+            size: "sm",
+            disabled: answering,
+            onClick: () => void answer(true),
+            children: "Approve"
+          }, undefined, false, undefined, this),
+          /* @__PURE__ */ jsx_dev_runtime28.jsxDEV(Button, {
+            size: "sm",
+            variant: "outline",
+            disabled: answering,
+            onClick: () => void answer(false),
+            children: "Decline"
+          }, undefined, false, undefined, this)
+        ]
       }, undefined, true, undefined, this)
-    }, undefined, false, undefined, this)
+    ]
+  }, undefined, true, undefined, this);
+}
+function HeldCalls({ calls }) {
+  if (calls.length === 0) {
+    return null;
+  }
+  return /* @__PURE__ */ jsx_dev_runtime28.jsxDEV("section", {
+    "aria-label": "Calls waiting for you",
+    className: "flex max-h-[60vh] w-full flex-col gap-2 overflow-y-auto",
+    children: calls.map((call) => /* @__PURE__ */ jsx_dev_runtime28.jsxDEV(HeldCallCard, {
+      call
+    }, call.id, false, undefined, this))
   }, undefined, false, undefined, this);
 }
 
 // frontend/settings.tsx
-var import_react33 = __toESM(require_react(), 1);
+var import_react34 = __toESM(require_react(), 1);
 
 // frontend/host-widget.tsx
-var import_react32 = __toESM(require_react(), 1);
+var import_react33 = __toESM(require_react(), 1);
 var jsx_dev_runtime29 = __toESM(require_jsx_dev_runtime(), 1);
 function formatBytes(bytes) {
   if (bytes < 1024 * 1024) {
@@ -54778,12 +54746,12 @@ function HostStatusWidget({
     removeHostService,
     restartHost
   } = useStudio();
-  const [open, setOpen] = import_react32.useState(false);
-  const [copiedCmd, setCopiedCmd] = import_react32.useState(false);
-  const [busyAction, setBusyAction] = import_react32.useState(null);
-  const [confirmRemove, setConfirmRemove] = import_react32.useState(false);
-  const [actionError, setActionError] = import_react32.useState(null);
-  import_react32.useEffect(() => {
+  const [open, setOpen] = import_react33.useState(false);
+  const [copiedCmd, setCopiedCmd] = import_react33.useState(false);
+  const [busyAction, setBusyAction] = import_react33.useState(null);
+  const [confirmRemove, setConfirmRemove] = import_react33.useState(false);
+  const [actionError, setActionError] = import_react33.useState(null);
+  import_react33.useEffect(() => {
     if (!open) {
       return;
     }
@@ -54793,7 +54761,7 @@ function HostStatusWidget({
     }, 5000);
     return () => window.clearInterval(timer);
   }, [open, refreshStatus]);
-  import_react32.useEffect(() => {
+  import_react33.useEffect(() => {
     if (!copiedCmd) {
       return;
     }
@@ -55185,8 +55153,7 @@ var SETTING_GROUPS = {
   theme: { id: "theme", label: "Theme", keys: ["theme", "hue", "tint", "vivid"] },
   scale: { id: "scale", label: "Text size", keys: ["scale"] },
   side: { id: "side", label: "Side", keys: ["side"] },
-  motion: { id: "motion", label: "Motion", keys: ["motion"] },
-  guardrails: { id: "guardrails", label: "Capability policy", keys: ["guardrails"] }
+  motion: { id: "motion", label: "Motion", keys: ["motion"] }
 };
 var LAYER_ORDER = ["user", "project", "local"];
 function layerLabel(origin) {
@@ -55287,11 +55254,6 @@ function formatGroupValue(groupId, settings) {
       return capitalize(settings.side);
     case "motion":
       return capitalize(settings.motion);
-    case "guardrails":
-      if (settings.guardrails === "exec_net") {
-        return "Exec & Net";
-      }
-      return capitalize(settings.guardrails ?? "audit");
     case "workspaceIcon": {
       const parts = [];
       if (settings.workspaceIcon) {
@@ -55466,17 +55428,6 @@ var MOTION_OPTIONS = [
     "aria-hidden": true
   }, undefined, false, undefined, this) }
 ];
-var GUARDRAILS_OPTIONS = [
-  { value: "audit", label: "Audit", icon: /* @__PURE__ */ jsx_dev_runtime30.jsxDEV(Activity, {
-    "aria-hidden": true
-  }, undefined, false, undefined, this) },
-  { value: "exec_net", label: "Exec & Net", icon: /* @__PURE__ */ jsx_dev_runtime30.jsxDEV(Shield, {
-    "aria-hidden": true
-  }, undefined, false, undefined, this) },
-  { value: "strict", label: "Strict", icon: /* @__PURE__ */ jsx_dev_runtime30.jsxDEV(Lock, {
-    "aria-hidden": true
-  }, undefined, false, undefined, this) }
-];
 var WASH_OPTIONS = [
   { id: "crisp", label: "Crisp", tint: 10 },
   { id: "soft", label: "Soft", tint: 38 },
@@ -55525,7 +55476,7 @@ function InheritancePopover({
   onMoveToLayer,
   trigger
 }) {
-  const [open, setOpen] = import_react33.useState(false);
+  const [open, setOpen] = import_react34.useState(false);
   const canMoveToProject = isProject && state.isSetInActive && activeLayer === "local";
   const canMoveToUser = !state.group.workspaceOnly && state.isSetInActive && (activeLayer === "local" || activeLayer === "project");
   const hasActions = Boolean(state.shadowedBy || state.isSetInActive);
@@ -55771,11 +55722,11 @@ function DynamicPad({
   onPreview,
   onCommit
 }) {
-  const padRef = import_react33.useRef(null);
-  const dragging = import_react33.useRef(false);
-  const [draft, setDraft] = import_react33.useState(null);
+  const padRef = import_react34.useRef(null);
+  const dragging = import_react34.useRef(false);
+  const [draft, setDraft] = import_react34.useState(null);
   const displayed = draft ?? value;
-  const latest = import_react33.useRef(displayed);
+  const latest = import_react34.useRef(displayed);
   latest.current = displayed;
   const pickAt = (clientX, clientY) => {
     const rect = padRef.current.getBoundingClientRect();
@@ -55929,12 +55880,12 @@ function ScaleStepper({
   onPreview,
   onCommit
 }) {
-  const [draft, setDraft] = import_react33.useState(null);
-  const [scrubbing, setScrubbing] = import_react33.useState(false);
-  const dragRef = import_react33.useRef(null);
+  const [draft, setDraft] = import_react34.useState(null);
+  const [scrubbing, setScrubbing] = import_react34.useState(false);
+  const dragRef = import_react34.useRef(null);
   const displayed = draft ?? value;
   const pct = Math.round(displayed * 100);
-  import_react33.useEffect(() => {
+  import_react34.useEffect(() => {
     if (!scrubbing) {
       return;
     }
@@ -56114,30 +56065,29 @@ var LAYER_META = {
   }
 };
 function SettingsPage() {
-  const { settings, layeredSettings, activeProject, resolvedDark, previewSettings, updateSettings, bootstrap, navigate, notify } = useStudio();
-  const [editLayer, setEditLayer] = import_react33.useState("local");
-  const [onlyModified, setOnlyModified] = import_react33.useState(false);
+  const { settings, layeredSettings, activeProject, resolvedDark, previewSettings, updateSettings, bootstrap, notify } = useStudio();
+  const [editLayer, setEditLayer] = import_react34.useState("local");
+  const [onlyModified, setOnlyModified] = import_react34.useState(false);
   const projectSlug = activeProject?.slug;
   const isProject = Boolean(projectSlug);
   const activeLayer = isProject ? editLayer : "user";
-  const layerSettings = import_react33.useMemo(() => resolveSettingsAtLayer(layeredSettings, activeLayer, settings), [layeredSettings, activeLayer, settings]);
-  const counts = import_react33.useMemo(() => ({
+  const layerSettings = import_react34.useMemo(() => resolveSettingsAtLayer(layeredSettings, activeLayer, settings), [layeredSettings, activeLayer, settings]);
+  const counts = import_react34.useMemo(() => ({
     user: countLayerGroups(layeredSettings, "user"),
     project: isProject ? countLayerGroups(layeredSettings, "project") : 0,
     local: isProject ? countLayerGroups(layeredSettings, "local") : 0
   }), [layeredSettings, isProject]);
-  const states = import_react33.useMemo(() => ({
+  const states = import_react34.useMemo(() => ({
     workspaceIcon: inspectSettingGroup(layeredSettings, "workspaceIcon", activeLayer, isProject),
     mode: inspectSettingGroup(layeredSettings, "mode", activeLayer, isProject),
     theme: inspectSettingGroup(layeredSettings, "theme", activeLayer, isProject),
     scale: inspectSettingGroup(layeredSettings, "scale", activeLayer, isProject),
     side: inspectSettingGroup(layeredSettings, "side", activeLayer, isProject),
-    motion: inspectSettingGroup(layeredSettings, "motion", activeLayer, isProject),
-    guardrails: inspectSettingGroup(layeredSettings, "guardrails", activeLayer, isProject)
+    motion: inspectSettingGroup(layeredSettings, "motion", activeLayer, isProject)
   }), [layeredSettings, activeLayer, isProject]);
   const activeLayerCount = counts[activeLayer];
-  const totalModifiedGroups = import_react33.useMemo(() => {
-    const visible = isProject && activeLayer !== "user" ? [states.workspaceIcon, states.mode, states.theme, states.scale, states.side, states.motion, states.guardrails] : [states.mode, states.theme, states.scale, states.side, states.motion, states.guardrails];
+  const totalModifiedGroups = import_react34.useMemo(() => {
+    const visible = isProject && activeLayer !== "user" ? [states.workspaceIcon, states.mode, states.theme, states.scale, states.side, states.motion] : [states.mode, states.theme, states.scale, states.side, states.motion];
     return visible.filter((s) => s.hasAnyOverride).length;
   }, [states, isProject, activeLayer]);
   const commit = (patch) => {
@@ -56171,8 +56121,7 @@ function SettingsPage() {
   const showWorkspaceSection = isProject && activeLayer !== "user" && visible(states.workspaceIcon);
   const showAppearanceSection = visible(states.mode) || visible(states.theme);
   const showInterfaceSection = visible(states.scale) || visible(states.side) || visible(states.motion);
-  const showGuardrailsSection = visible(states.guardrails) || !onlyModified;
-  const anyVisible = showWorkspaceSection || showAppearanceSection || showInterfaceSection || onlyModified && visible(states.guardrails);
+  const anyVisible = showWorkspaceSection || showAppearanceSection || showInterfaceSection;
   const rowProps = {
     activeLayer,
     isProject,
@@ -56459,35 +56408,6 @@ function SettingsPage() {
                   }, undefined, false, undefined, this)
                 ]
               }, undefined, true, undefined, this),
-              showGuardrailsSection && /* @__PURE__ */ jsx_dev_runtime30.jsxDEV(Section, {
-                title: "Guardrails",
-                children: [
-                  visible(states.guardrails) && /* @__PURE__ */ jsx_dev_runtime30.jsxDEV(SettingRow, {
-                    label: "Capability policy",
-                    note: "Audit runs declared capabilities and logs traces; Exec & Net gates shell/network; Strict requires explicit grants for all.",
-                    state: states.guardrails,
-                    ...rowProps,
-                    children: /* @__PURE__ */ jsx_dev_runtime30.jsxDEV(Segmented, {
-                      label: "Capability policy",
-                      value: layerSettings.guardrails ?? "audit",
-                      options: GUARDRAILS_OPTIONS,
-                      onChange: (guardrails) => commit({ guardrails })
-                    }, undefined, false, undefined, this)
-                  }, undefined, false, undefined, this),
-                  !onlyModified && /* @__PURE__ */ jsx_dev_runtime30.jsxDEV(SettingRow, {
-                    label: "Grants & revocations",
-                    note: "Inspect pinned skill grants or revoke a skill locally",
-                    ...rowProps,
-                    children: /* @__PURE__ */ jsx_dev_runtime30.jsxDEV(Button, {
-                      type: "button",
-                      size: "xs",
-                      variant: "outline",
-                      onClick: () => navigate("/permissions"),
-                      children: "Manage permissions"
-                    }, undefined, false, undefined, this)
-                  }, undefined, false, undefined, this)
-                ]
-              }, undefined, true, undefined, this),
               showWorkspaceSection && /* @__PURE__ */ jsx_dev_runtime30.jsxDEV(Section, {
                 title: "Workspace",
                 children: /* @__PURE__ */ jsx_dev_runtime30.jsxDEV(SettingRow, {
@@ -56524,7 +56444,7 @@ function SettingsPage() {
 }
 
 // frontend/skills/microscope.tsx
-var import_react37 = __toESM(require_react(), 1);
+var import_react38 = __toESM(require_react(), 1);
 
 // frontend/skills/framing.tsx
 var jsx_dev_runtime31 = __toESM(require_jsx_dev_runtime(), 1);
@@ -56755,7 +56675,7 @@ function FramingLevel({ skill, scope }) {
 }
 
 // frontend/skills/ladder.tsx
-var import_react34 = __toESM(require_react(), 1);
+var import_react35 = __toESM(require_react(), 1);
 var jsx_dev_runtime32 = __toESM(require_jsx_dev_runtime(), 1);
 var HEIGHTS = ["h-1.5", "h-2", "h-2.5", "h-3", "h-3.5"];
 function rawLevelAt(clientX, rect) {
@@ -56768,22 +56688,22 @@ function rawLevelAt(clientX, rect) {
 }
 function Ladder({ targets, level }) {
   const { route, navigate } = useStudio();
-  const trackRef = import_react34.useRef(null);
-  const dragPointerRef = import_react34.useRef(null);
-  const [dragging, setDragging] = import_react34.useState(false);
-  const [scrubLevel, setScrubLevel] = import_react34.useState(null);
-  const [hoverLevel, setHoverLevel] = import_react34.useState(null);
+  const trackRef = import_react35.useRef(null);
+  const dragPointerRef = import_react35.useRef(null);
+  const [dragging, setDragging] = import_react35.useState(false);
+  const [scrubLevel, setScrubLevel] = import_react35.useState(null);
+  const [hoverLevel, setHoverLevel] = import_react35.useState(null);
   const activeLevel = scrubLevel ?? hoverLevel ?? level;
   const previewingNew = activeLevel !== level && Boolean(targets[activeLevel - 1]);
   const shownStep = targets[activeLevel - 1];
   const shownName = LEVEL_NAMES[activeLevel - 1];
   const showReadout = dragging || hoverLevel !== null;
-  import_react34.useEffect(() => {
+  import_react35.useEffect(() => {
     dragPointerRef.current = null;
     setDragging(false);
     setScrubLevel(null);
   }, [route]);
-  import_react34.useEffect(() => {
+  import_react35.useEffect(() => {
     if (!dragging) {
       return;
     }
@@ -57265,7 +57185,7 @@ function RethinkLevel({ skill }) {
 }
 
 // frontend/skills/skill.tsx
-var import_react35 = __toESM(require_react(), 1);
+var import_react36 = __toESM(require_react(), 1);
 var jsx_dev_runtime35 = __toESM(require_jsx_dev_runtime(), 1);
 function countIn(skill, id) {
   const scope = scopeOf(skill, id);
@@ -57274,7 +57194,7 @@ function countIn(skill, id) {
 function Standing({ skill, framing, colliding }) {
   const { navigate } = useStudio();
   const to = paths.framing(skill.slug, framing.id);
-  const last = import_react35.useContext(CameFromContext).has(to);
+  const last = import_react36.useContext(CameFromContext).has(to);
   const count = countIn(skill, framing.id);
   return /* @__PURE__ */ jsx_dev_runtime35.jsxDEV(Rows, {
     children: /* @__PURE__ */ jsx_dev_runtime35.jsxDEV("button", {
@@ -57461,7 +57381,7 @@ function SkillLevel({ skill }) {
 }
 
 // frontend/skills/source.tsx
-var import_react36 = __toESM(require_react(), 1);
+var import_react37 = __toESM(require_react(), 1);
 var jsx_dev_runtime36 = __toESM(require_jsx_dev_runtime(), 1);
 var SALIENT = new Set(["framing", "gate", "attend", "mute", "leap", "taste", "boundary"]);
 var CONTINUES = /^(?:\s{2,}|\t)/;
@@ -57519,14 +57439,14 @@ function SourceLevel({
   dim
 }) {
   const { navigate } = useStudio();
-  const target = import_react36.useRef(null);
-  const lines = import_react36.useMemo(() => splitLines(doc.text), [doc.text]);
-  const anchors = import_react36.useMemo(() => anchorsOf(skill, doc.file), [skill, doc.file]);
-  const block = import_react36.useMemo(() => blockFrom(lines, doc.kinds, line), [lines, doc.kinds, line]);
-  const unmapped = import_react36.useMemo(() => new Set(skill.budget.unmappedHeadings.filter((heading) => heading.file === doc.file).map((heading) => heading.line)), [skill.budget.unmappedHeadings, doc.file]);
-  const deadHeadings = import_react36.useMemo(() => new Set(skill.diagnostics.filter((d) => d.code === "dead-heading" && d.file === doc.file && d.line !== undefined).map((d) => d.line)), [skill.diagnostics, doc.file]);
+  const target = import_react37.useRef(null);
+  const lines = import_react37.useMemo(() => splitLines(doc.text), [doc.text]);
+  const anchors = import_react37.useMemo(() => anchorsOf(skill, doc.file), [skill, doc.file]);
+  const block = import_react37.useMemo(() => blockFrom(lines, doc.kinds, line), [lines, doc.kinds, line]);
+  const unmapped = import_react37.useMemo(() => new Set(skill.budget.unmappedHeadings.filter((heading) => heading.file === doc.file).map((heading) => heading.line)), [skill.budget.unmappedHeadings, doc.file]);
+  const deadHeadings = import_react37.useMemo(() => new Set(skill.diagnostics.filter((d) => d.code === "dead-heading" && d.file === doc.file && d.line !== undefined).map((d) => d.line)), [skill.diagnostics, doc.file]);
   const recede = dim && (doc.kinds ?? []).some((kind) => SALIENT.has(kind));
-  import_react36.useEffect(() => {
+  import_react37.useEffect(() => {
     target.current?.scrollIntoView({ block: "center" });
   }, [doc.file, line]);
   return /* @__PURE__ */ jsx_dev_runtime36.jsxDEV(Content.Stage, {
@@ -57591,7 +57511,7 @@ function isTyping(el) {
   return el instanceof HTMLElement && (el.isContentEditable || el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.tagName === "SELECT");
 }
 function usePrevious(route) {
-  const [seen, setSeen] = import_react37.useState({ route });
+  const [seen, setSeen] = import_react38.useState({ route });
   if (seen.route !== route) {
     setSeen({ route, previous: seen.route });
   }
@@ -57607,23 +57527,23 @@ function stripWorkspacePrefix(pathname) {
 function SkillsMicroscope() {
   const { promptware, refreshCore, route, navigate, api, activeProject } = useStudio();
   const workspace = promptware;
-  const [detailCache, setDetailCache] = import_react37.useState({});
-  const [loading, setLoading] = import_react37.useState(workspace === null);
+  const [detailCache, setDetailCache] = import_react38.useState({});
+  const [loading, setLoading] = import_react38.useState(workspace === null);
   const [dim, setDim] = usePref("babavoss.skills.dimMechanics", true);
-  const [stageEl, setStageEl] = import_react37.useState(null);
+  const [stageEl, setStageEl] = import_react38.useState(null);
   const projectSlug = activeProject?.slug;
   const isProjectScoped = Boolean(projectSlug);
-  const subRoute = import_react37.useMemo(() => stripWorkspacePrefix(route), [route]);
+  const subRoute = import_react38.useMemo(() => stripWorkspacePrefix(route), [route]);
   const previous = usePrevious(subRoute);
-  const zoom = import_react37.useMemo(() => parseZoom(subRoute) ?? { kind: "workspace", level: 1 }, [subRoute]);
+  const zoom = import_react38.useMemo(() => parseZoom(subRoute) ?? { kind: "workspace", level: 1 }, [subRoute]);
   const slug = zoom.kind === "workspace" ? undefined : zoom.slug;
   const scope = isProjectScoped ? "project" : "home";
   const projectQuery = projectSlug ? `?project=${encodeURIComponent(projectSlug)}&scope=project` : `?scope=${scope}`;
   const cacheKey = slug ? `${scope}:${projectSlug ?? "home"}:${slug}` : undefined;
   const skill = cacheKey ? detailCache[cacheKey] : undefined;
-  const detailRef = import_react37.useRef(detailCache);
+  const detailRef = import_react38.useRef(detailCache);
   detailRef.current = detailCache;
-  import_react37.useEffect(() => {
+  import_react38.useEffect(() => {
     setLoading(workspace === null);
   }, [workspace]);
   const refreshSkill = async (targetSlug) => {
@@ -57635,13 +57555,13 @@ function SkillsMicroscope() {
       }
     } catch {}
   };
-  import_react37.useEffect(() => {
+  import_react38.useEffect(() => {
     if (slug && cacheKey && !detailRef.current[cacheKey]) {
       refreshSkill(slug);
     }
   }, [slug, cacheKey, projectQuery]);
-  const trail = import_react37.useMemo(() => trailOf(zoom, skill), [zoom, skill]);
-  const steps = import_react37.useMemo(() => {
+  const trail = import_react38.useMemo(() => trailOf(zoom, skill), [zoom, skill]);
+  const steps = import_react38.useMemo(() => {
     return trail.map((z) => {
       if (z.kind === "workspace") {
         return ROOT_STEP;
@@ -57663,7 +57583,7 @@ function SkillsMicroscope() {
       return { level: 5, route: pathOf(z), label: z.line ? `${z.doc}:${z.line}` : z.doc };
     });
   }, [trail, skill]);
-  const targets = import_react37.useMemo(() => {
+  const targets = import_react38.useMemo(() => {
     const slots = [undefined, undefined, undefined, undefined, undefined];
     for (const s of steps) {
       slots[s.level - 1] = s;
@@ -57686,7 +57606,7 @@ function SkillsMicroscope() {
     }
     return slots;
   }, [steps, skill]);
-  const cameFrom = import_react37.useMemo(() => {
+  const cameFrom = import_react38.useMemo(() => {
     if (!previous) {
       return NOWHERE;
     }
@@ -57696,7 +57616,7 @@ function SkillsMicroscope() {
     }
     return new Set([previous, ...trailOf(prevZoom, skill).map(pathOf)]);
   }, [previous, zoom.level, skill]);
-  const primitiveCtx = import_react37.useMemo(() => {
+  const primitiveCtx = import_react38.useMemo(() => {
     if (zoom.kind !== "primitive" || !skill) {
       return null;
     }
@@ -57716,7 +57636,7 @@ function SkillsMicroscope() {
       next: nextP ? paths.primitive(skill.slug, nextP.section, nextP.item.id) : undefined
     };
   }, [zoom, skill]);
-  import_react37.useEffect(() => {
+  import_react38.useEffect(() => {
     const onKeyDown = (event) => {
       if (event.metaKey || event.ctrlKey || event.altKey || isTyping(document.activeElement)) {
         return;
@@ -57928,7 +57848,7 @@ function StudioHeader({
   onShowInBabavoss,
   onClearSelection
 }) {
-  const { pendingPermissions, activeProject, unreadTasks } = useStudio();
+  const { heldCalls, activeProject, unreadTasks } = useStudio();
   return /* @__PURE__ */ jsx_dev_runtime38.jsxDEV("footer", {
     role: "tablist",
     "aria-label": "Studio tasks",
@@ -57949,7 +57869,7 @@ function StudioHeader({
             className: "size-[18px]",
             "aria-hidden": true
           }, undefined, false, undefined, this),
-          pendingPermissions.length > 0 && /* @__PURE__ */ jsx_dev_runtime38.jsxDEV("span", {
+          heldCalls.length > 0 && /* @__PURE__ */ jsx_dev_runtime38.jsxDEV("span", {
             "aria-hidden": true,
             className: "pointer-events-none absolute top-2 right-2 size-1.5 animate-pulse rounded-full bg-destructive ring-2 ring-background"
           }, undefined, false, undefined, this)
@@ -58068,7 +57988,7 @@ function StudioHeader({
 }
 
 // frontend/studio-modal.tsx
-var import_react38 = __toESM(require_react(), 1);
+var import_react39 = __toESM(require_react(), 1);
 var jsx_dev_runtime39 = __toESM(require_jsx_dev_runtime(), 1);
 var CRUMB_BTN = "inline-flex h-6 max-w-44 cursor-pointer items-center gap-1.5 rounded-[4px] px-1.5 text-meta transition-colors outline-none hover:bg-foreground/[0.06] focus-visible:ring-2 focus-visible:ring-ring";
 function Sep() {
@@ -58085,7 +58005,7 @@ function StudioModal({
   children
 }) {
   const { projects, activeProject, settings, skillEntries, selectProject, navigate } = useStudio();
-  import_react38.useEffect(() => {
+  import_react39.useEffect(() => {
     if (suspended) {
       return;
     }
@@ -58108,7 +58028,7 @@ function StudioModal({
   const workspaceIcon = activeProject ? settings.workspaceIcon ?? activeProject.icon : undefined;
   const workspaceColor = activeProject ? settings.workspaceColor ?? activeProject.iconColor : undefined;
   const workspaceFgColor = activeProject ? settings.workspaceIconColor ?? activeProject.iconFgColor : undefined;
-  const viewLabel = scope.kind === "new-workspace" ? "New workspace" : scope.view === "skills" ? "Skills" : scope.view === "audit" ? "Audit" : scope.view === "settings" ? "Settings" : scope.view === "permissions" ? "Permissions" : "Promptware";
+  const viewLabel = scope.kind === "new-workspace" ? "New workspace" : scope.view === "skills" ? "Skills" : scope.view === "audit" ? "Audit" : scope.view === "settings" ? "Settings" : "Promptware";
   const ariaTitle = scope.kind === "new-workspace" ? "New workspace" : scope.kind === "skill" ? `${workspaceLabel} · ${skillTitle} · ${viewLabel}` : `${workspaceLabel} · ${viewLabel}`;
   const switchWorkspace = (slug) => {
     selectProject(slug);
@@ -58415,22 +58335,6 @@ function StudioModal({
                                 children: "Settings"
                               }, undefined, false, undefined, this),
                               scope.view === "settings" && /* @__PURE__ */ jsx_dev_runtime39.jsxDEV(Check, {
-                                className: "size-3.5",
-                                "aria-hidden": true
-                              }, undefined, false, undefined, this)
-                            ]
-                          }, undefined, true, undefined, this),
-                          /* @__PURE__ */ jsx_dev_runtime39.jsxDEV(DropdownMenuItem2, {
-                            onSelect: () => navigate("/permissions"),
-                            children: [
-                              /* @__PURE__ */ jsx_dev_runtime39.jsxDEV(Shield, {
-                                "aria-hidden": true
-                              }, undefined, false, undefined, this),
-                              /* @__PURE__ */ jsx_dev_runtime39.jsxDEV("span", {
-                                className: "flex-1",
-                                children: "Permissions"
-                              }, undefined, false, undefined, this),
-                              scope.view === "permissions" && /* @__PURE__ */ jsx_dev_runtime39.jsxDEV(Check, {
                                 className: "size-3.5",
                                 "aria-hidden": true
                               }, undefined, false, undefined, this)
@@ -58748,7 +58652,7 @@ function routeKind(rawUrl) {
     if (parts[2] === "tasks" && parts[3]) {
       return { kind: "task", projectSlug, taskId: decodeURIComponent(parts[3]) };
     }
-    if (parts[2] === "permissions" || parts[2] === "audit" || parts[2] === "settings") {
+    if (parts[2] === "audit" || parts[2] === "settings") {
       return { kind: "root", place: parts[2], projectSlug };
     }
     if (parts[2] === "skills") {
@@ -58776,9 +58680,6 @@ function routeKind(rawUrl) {
     }
     return { kind: "skills", skillSlug };
   }
-  if (pathname === "/permissions") {
-    return { kind: "root", place: "permissions" };
-  }
   if (pathname === "/audit") {
     return { kind: "root", place: "audit" };
   }
@@ -58788,69 +58689,68 @@ function routeKind(rawUrl) {
   return { kind: "home" };
 }
 function Studio({ bootstrap }) {
-  const [route, setRoute] = import_react39.useState(() => location.pathname || "/");
-  const [selectedProjectSlug, setSelectedProjectSlug] = import_react39.useState(() => loadSelectedProject(location.pathname || "/", bootstrap.initial?.projectSlug));
-  const [projects, setProjects] = import_react39.useState(() => bootstrap.initial?.projects ?? []);
-  const [skills, setSkills] = import_react39.useState(() => bootstrap.initial?.skills ?? []);
-  const [promptware, setPromptware] = import_react39.useState(() => bootstrap.initial?.promptware ?? null);
-  const [tasks, setTasks] = import_react39.useState(() => bootstrap.initial?.tasks ?? []);
-  const [tasksLoaded, setTasksLoaded] = import_react39.useState(() => Boolean(bootstrap.initial?.tasks));
-  const [status, setStatus] = import_react39.useState(() => bootstrap.initial?.status ?? null);
-  const [pendingPermissions, setPendingPermissions] = import_react39.useState(() => bootstrap.initial?.pendingPermissions ?? []);
-  const [dismissedAlerts, setDismissedAlerts] = import_react39.useState(() => new Set);
-  const [settings, setSettings] = import_react39.useState(() => bootstrap.initial?.layeredSettings?.effective ?? bootstrap.settings);
-  const [layeredSettings, setLayeredSettings] = import_react39.useState(() => bootstrap.initial?.layeredSettings ?? null);
-  const [prefersDark, setPrefersDark] = import_react39.useState(() => typeof matchMedia === "function" ? matchMedia("(prefers-color-scheme: dark)").matches : true);
-  const [warmTaskIds, setWarmTaskIds] = import_react39.useState(() => {
+  const [route, setRoute] = import_react40.useState(() => location.pathname || "/");
+  const [selectedProjectSlug, setSelectedProjectSlug] = import_react40.useState(() => loadSelectedProject(location.pathname || "/", bootstrap.initial?.projectSlug));
+  const [projects, setProjects] = import_react40.useState(() => bootstrap.initial?.projects ?? []);
+  const [skills, setSkills] = import_react40.useState(() => bootstrap.initial?.skills ?? []);
+  const [promptware, setPromptware] = import_react40.useState(() => bootstrap.initial?.promptware ?? null);
+  const [tasks, setTasks] = import_react40.useState(() => bootstrap.initial?.tasks ?? []);
+  const [tasksLoaded, setTasksLoaded] = import_react40.useState(() => Boolean(bootstrap.initial?.tasks));
+  const [status, setStatus] = import_react40.useState(() => bootstrap.initial?.status ?? null);
+  const [heldCalls, setHeldCalls] = import_react40.useState(() => bootstrap.initial?.heldCalls ?? []);
+  const [settings, setSettings] = import_react40.useState(() => bootstrap.initial?.layeredSettings?.effective ?? bootstrap.settings);
+  const [layeredSettings, setLayeredSettings] = import_react40.useState(() => bootstrap.initial?.layeredSettings ?? null);
+  const [prefersDark, setPrefersDark] = import_react40.useState(() => typeof matchMedia === "function" ? matchMedia("(prefers-color-scheme: dark)").matches : true);
+  const [warmTaskIds, setWarmTaskIds] = import_react40.useState(() => {
     const saved = loadWarmTaskIds();
     const initial = routeKind(location.pathname || "/");
     return initial.kind === "task" && !saved.includes(initial.taskId) ? [...saved, initial.taskId] : saved;
   });
-  const [collapsedGroups, setCollapsedGroups] = import_react39.useState(() => loadCollapsedGroups());
-  const [backgroundTaskId, setBackgroundTaskId] = import_react39.useState(null);
-  const lastActiveTaskIdRef = import_react39.useRef(null);
-  const lastFocusedTaskIdRef = import_react39.useRef(null);
-  const [readyTaskIds, setReadyTaskIds] = import_react39.useState(() => new Set);
-  const [pendingTabIds, setPendingTabIds] = import_react39.useState(() => new Set);
-  const [closingTabIds, setClosingTabIds] = import_react39.useState(() => new Set);
-  const [openingSkills, setOpeningSkills] = import_react39.useState(() => new Set);
-  const [snapshotsByTaskId, setSnapshotsByTaskId] = import_react39.useState({});
-  const [saveDialogTaskId, setSaveDialogTaskId] = import_react39.useState(null);
-  const [saveLabel, setSaveLabel] = import_react39.useState("");
-  const [loadingTasks, setLoadingTasks] = import_react39.useState(() => new Set);
-  const [openingTasks, setOpeningTasks] = import_react39.useState(() => new Set);
-  const [unreadTasks, setUnreadTasks] = import_react39.useState(() => new Set);
-  const [lostConnection, setLostConnection] = import_react39.useState(false);
-  const [toasts, setToasts] = import_react39.useState([]);
-  const rewarmedTasksRef = import_react39.useRef(new Set);
-  const snapshotsCacheRef = import_react39.useRef({});
+  const [collapsedGroups, setCollapsedGroups] = import_react40.useState(() => loadCollapsedGroups());
+  const [backgroundTaskId, setBackgroundTaskId] = import_react40.useState(null);
+  const lastActiveTaskIdRef = import_react40.useRef(null);
+  const lastFocusedTaskIdRef = import_react40.useRef(null);
+  const [readyTaskIds, setReadyTaskIds] = import_react40.useState(() => new Set);
+  const [pendingTabIds, setPendingTabIds] = import_react40.useState(() => new Set);
+  const [closingTabIds, setClosingTabIds] = import_react40.useState(() => new Set);
+  const [openingSkills, setOpeningSkills] = import_react40.useState(() => new Set);
+  const [snapshotsByTaskId, setSnapshotsByTaskId] = import_react40.useState({});
+  const [saveDialogTaskId, setSaveDialogTaskId] = import_react40.useState(null);
+  const [saveLabel, setSaveLabel] = import_react40.useState("");
+  const [loadingTasks, setLoadingTasks] = import_react40.useState(() => new Set);
+  const [openingTasks, setOpeningTasks] = import_react40.useState(() => new Set);
+  const [unreadTasks, setUnreadTasks] = import_react40.useState(() => new Set);
+  const [lostConnection, setLostConnection] = import_react40.useState(false);
+  const [toasts, setToasts] = import_react40.useState([]);
+  const rewarmedTasksRef = import_react40.useRef(new Set);
+  const snapshotsCacheRef = import_react40.useRef({});
   snapshotsCacheRef.current = snapshotsByTaskId;
-  const warmTaskIdsRef = import_react39.useRef(warmTaskIds);
+  const warmTaskIdsRef = import_react40.useRef(warmTaskIds);
   warmTaskIdsRef.current = warmTaskIds;
-  const readyTaskIdsRef = import_react39.useRef(readyTaskIds);
+  const readyTaskIdsRef = import_react40.useRef(readyTaskIds);
   readyTaskIdsRef.current = readyTaskIds;
-  const closingTabIdsRef = import_react39.useRef(closingTabIds);
+  const closingTabIdsRef = import_react40.useRef(closingTabIds);
   closingTabIdsRef.current = closingTabIds;
-  const readyWaitersRef = import_react39.useRef(new Map);
-  const loadFallbackTimersRef = import_react39.useRef(new Map);
-  const taskGensRef = import_react39.useRef(new Map);
-  const taskGensSeededRef = import_react39.useRef(false);
+  const readyWaitersRef = import_react40.useRef(new Map);
+  const loadFallbackTimersRef = import_react40.useRef(new Map);
+  const taskGensRef = import_react40.useRef(new Map);
+  const taskGensSeededRef = import_react40.useRef(false);
   if (!taskGensSeededRef.current) {
     taskGensSeededRef.current = true;
     for (const p of bootstrap.initial?.tasks ?? []) {
       taskGensRef.current.set(p.taskId, p.gen);
     }
   }
-  const skippedInitialRefreshRef = import_react39.useRef(false);
-  const routeRef = import_react39.useRef(route);
+  const skippedInitialRefreshRef = import_react40.useRef(false);
+  const routeRef = import_react40.useRef(route);
   routeRef.current = route;
-  const previewTimerRef = import_react39.useRef(undefined);
-  const localSettingsGuardUntilRef = import_react39.useRef(0);
-  const settingsEditSeqRef = import_react39.useRef(0);
-  const toastSeqRef = import_react39.useRef(0);
-  const recoveryInFlightRef = import_react39.useRef(false);
-  const resolvedDark = import_react39.useMemo(() => applyRootSettings(settings, prefersDark), [settings, prefersDark]);
-  import_react39.useEffect(() => {
+  const previewTimerRef = import_react40.useRef(undefined);
+  const localSettingsGuardUntilRef = import_react40.useRef(0);
+  const settingsEditSeqRef = import_react40.useRef(0);
+  const toastSeqRef = import_react40.useRef(0);
+  const recoveryInFlightRef = import_react40.useRef(false);
+  const resolvedDark = import_react40.useMemo(() => applyRootSettings(settings, prefersDark), [settings, prefersDark]);
+  import_react40.useEffect(() => {
     if (typeof matchMedia !== "function") {
       return;
     }
@@ -58859,7 +58759,7 @@ function Studio({ bootstrap }) {
     mq.addEventListener("change", onChange);
     return () => mq.removeEventListener("change", onChange);
   }, []);
-  const notify = import_react39.useCallback((text) => {
+  const notify = import_react40.useCallback((text) => {
     toastSeqRef.current += 1;
     const id = toastSeqRef.current;
     setToasts((cur) => [...cur, { id, text }]);
@@ -58867,7 +58767,7 @@ function Studio({ bootstrap }) {
       setToasts((cur) => cur.filter((t) => t.id !== id));
     }, 2600);
   }, []);
-  const recoverFromHostRestart = import_react39.useCallback(async (opts = {}) => {
+  const recoverFromHostRestart = import_react40.useCallback(async (opts = {}) => {
     if (recoveryInFlightRef.current) {
       return;
     }
@@ -58899,7 +58799,7 @@ function Studio({ bootstrap }) {
       recoveryInFlightRef.current = false;
     }
   }, [bootstrap.bootId]);
-  const api = import_react39.useCallback(async (path, init = {}) => {
+  const api = import_react40.useCallback(async (path, init = {}) => {
     const headers = new Headers(init.headers);
     headers.set("authorization", `Bearer ${bootstrap.token}`);
     if (init.body && !headers.has("content-type")) {
@@ -58917,7 +58817,7 @@ function Studio({ bootstrap }) {
     }
     return data;
   }, [bootstrap.token, recoverFromHostRestart]);
-  const navigate = import_react39.useCallback((rawTo) => {
+  const navigate = import_react40.useCallback((rawTo) => {
     const to = rawTo || "/";
     if (`${location.pathname}${location.search}` !== to) {
       history.pushState(null, "", to);
@@ -58936,7 +58836,7 @@ function Studio({ bootstrap }) {
       setWarmTaskIds((cur) => cur.includes(parsed.taskId) ? cur : [...cur, parsed.taskId]);
     }
   }, []);
-  import_react39.useEffect(() => {
+  import_react40.useEffect(() => {
     const onPop = () => {
       const next = `${location.pathname || "/"}${location.search || ""}`;
       setRoute(next);
@@ -58948,7 +58848,7 @@ function Studio({ bootstrap }) {
     window.addEventListener("popstate", onPop);
     return () => window.removeEventListener("popstate", onPop);
   }, []);
-  const refreshStatus = import_react39.useCallback(async () => {
+  const refreshStatus = import_react40.useCallback(async () => {
     try {
       const next = await api("/__api/status");
       if (!next || typeof next !== "object" || "error" in next || !next.service || !next.health) {
@@ -58960,10 +58860,10 @@ function Studio({ bootstrap }) {
       return null;
     }
   }, [api]);
-  const waitForHostAndReload = import_react39.useCallback(async () => {
+  const waitForHostAndReload = import_react40.useCallback(async () => {
     await recoverFromHostRestart({ forceReload: true, requireNewBoot: true });
   }, [recoverFromHostRestart]);
-  const installHostService = import_react39.useCallback(async () => {
+  const installHostService = import_react40.useCallback(async () => {
     const res = await api("/__api/service/install", {
       method: "POST",
       headers: { "x-baba-consent": "user-confirmed" }
@@ -58980,7 +58880,7 @@ function Studio({ bootstrap }) {
     }
     return res;
   }, [api, notify, refreshStatus, waitForHostAndReload]);
-  const removeHostService = import_react39.useCallback(async () => {
+  const removeHostService = import_react40.useCallback(async () => {
     const res = await api("/__api/service/remove", {
       method: "POST",
       headers: { "x-baba-consent": "user-confirmed" }
@@ -58994,7 +58894,7 @@ function Studio({ bootstrap }) {
     }
     return res;
   }, [api, notify, refreshStatus]);
-  const restartHost = import_react39.useCallback(async () => {
+  const restartHost = import_react40.useCallback(async () => {
     const res = await api("/__api/restart", {
       method: "POST"
     });
@@ -59004,7 +58904,7 @@ function Studio({ bootstrap }) {
     notify(res.message || "Restarting host…");
     waitForHostAndReload();
   }, [api, notify, waitForHostAndReload]);
-  const selectProject = import_react39.useCallback((slug) => {
+  const selectProject = import_react40.useCallback((slug) => {
     setSelectedProjectSlug(slug);
     writeProjectCookie(slug);
     try {
@@ -59021,8 +58921,8 @@ function Studio({ bootstrap }) {
       navigate("/");
     }
   }, [navigate]);
-  const parsedRoute = import_react39.useMemo(() => routeKind(route), [route]);
-  const activeProject = import_react39.useMemo(() => {
+  const parsedRoute = import_react40.useMemo(() => routeKind(route), [route]);
+  const activeProject = import_react40.useMemo(() => {
     if ("projectSlug" in parsedRoute && parsedRoute.projectSlug) {
       const bySlug = projects.find((p) => p.slug === parsedRoute.projectSlug);
       if (bySlug) {
@@ -59040,7 +58940,7 @@ function Studio({ bootstrap }) {
     }
     return projects[0] ?? null;
   }, [parsedRoute, projects, tasks, selectedProjectSlug]);
-  import_react39.useEffect(() => {
+  import_react40.useEffect(() => {
     if ("projectSlug" in parsedRoute && parsedRoute.projectSlug) {
       if (selectedProjectSlug !== parsedRoute.projectSlug) {
         setSelectedProjectSlug(parsedRoute.projectSlug);
@@ -59059,23 +58959,21 @@ function Studio({ bootstrap }) {
       }
     }
   }, [parsedRoute, tasks, projects, selectedProjectSlug]);
-  const activeProjectSlugRef = import_react39.useRef(undefined);
+  const activeProjectSlugRef = import_react40.useRef(undefined);
   activeProjectSlugRef.current = activeProject?.slug ?? ("projectSlug" in parsedRoute ? parsedRoute.projectSlug : undefined) ?? selectedProjectSlug ?? undefined;
-  const layeredSettingsRef = import_react39.useRef(null);
+  const layeredSettingsRef = import_react40.useRef(null);
   layeredSettingsRef.current = layeredSettings;
-  const refreshCore = import_react39.useCallback(async () => {
+  const refreshCore = import_react40.useCallback(async () => {
     try {
       const projSlug = activeProjectSlugRef.current;
       const skillsQuery = projSlug ? `?project=${encodeURIComponent(projSlug)}&scope=project` : "?scope=user";
       const promptwareQuery = projSlug ? `?project=${encodeURIComponent(projSlug)}&scope=project` : "?scope=home";
-      const permsQuery = projSlug ? `?project=${encodeURIComponent(projSlug)}` : "";
       const settingsQuery = projSlug ? `?project=${encodeURIComponent(projSlug)}&layered=1` : "?layered=1";
-      const [projectsRes, skillsRes, pwRes, tasksRes, permsRes, statusRes, layeredRes] = await Promise.all([
+      const [projectsRes, skillsRes, pwRes, tasksRes, statusRes, layeredRes] = await Promise.all([
         api("/__api/projects"),
         api(`/__api/skills${skillsQuery}`),
         api(`/__api/promptware${promptwareQuery}`),
         api("/__api/tasks?all=1&peek=1"),
-        api(`/__api/permissions${permsQuery}`),
         api("/__api/status"),
         api(`/__api/settings${settingsQuery}`)
       ]);
@@ -59102,9 +59000,6 @@ function Studio({ bootstrap }) {
         setTasks(nextTasks);
         setTasksLoaded(true);
       }
-      if (Array.isArray(permsRes?.pending)) {
-        setPendingPermissions(permsRes.pending);
-      }
       if (statusRes && typeof statusRes === "object" && !("error" in statusRes) && statusRes.service && statusRes.health) {
         setStatus(statusRes);
       }
@@ -59116,7 +59011,7 @@ function Studio({ bootstrap }) {
       }
     } catch {}
   }, [api]);
-  const addProject = import_react39.useCallback(async (path, name) => {
+  const addProject = import_react40.useCallback(async (path, name) => {
     const res = await api("/__api/projects", {
       method: "POST",
       body: JSON.stringify({ path, ...name ? { name } : {} })
@@ -59128,7 +59023,7 @@ function Studio({ bootstrap }) {
     await refreshCore();
     return res;
   }, [api, notify, refreshCore]);
-  const removeProject = import_react39.useCallback(async (slug) => {
+  const removeProject = import_react40.useCallback(async (slug) => {
     await api(`/__api/projects/${encodeURIComponent(slug)}`, { method: "DELETE" });
     notify(`Removed project ${slug}`);
     if (selectedProjectSlug === slug) {
@@ -59140,7 +59035,7 @@ function Studio({ bootstrap }) {
       navigate("/");
     }
   }, [api, navigate, notify, refreshCore, selectedProjectSlug, selectProject]);
-  const previewSettings = import_react39.useCallback((patch, projectSlug) => {
+  const previewSettings = import_react40.useCallback((patch, projectSlug) => {
     settingsEditSeqRef.current += 1;
     localSettingsGuardUntilRef.current = Date.now() + 450;
     setSettings((cur) => ({ ...cur, ...patch }));
@@ -59156,7 +59051,7 @@ function Studio({ bootstrap }) {
       }).catch(() => {});
     }, 40);
   }, [api]);
-  const updateSettings = import_react39.useCallback(async (patch, opts = {}) => {
+  const updateSettings = import_react40.useCallback(async (patch, opts = {}) => {
     if (previewTimerRef.current) {
       clearTimeout(previewTimerRef.current);
     }
@@ -59195,14 +59090,14 @@ function Studio({ bootstrap }) {
       setSettings(saved.effective);
     }
   }, [api]);
-  const clearFallbackTimer = import_react39.useCallback((taskId) => {
+  const clearFallbackTimer = import_react40.useCallback((taskId) => {
     const timer = loadFallbackTimersRef.current.get(taskId);
     if (timer !== undefined) {
       clearTimeout(timer);
       loadFallbackTimersRef.current.delete(taskId);
     }
   }, []);
-  const resolveReadyWaiters = import_react39.useCallback((taskId) => {
+  const resolveReadyWaiters = import_react40.useCallback((taskId) => {
     const waiters = readyWaitersRef.current.get(taskId);
     if (!waiters) {
       return;
@@ -59212,7 +59107,7 @@ function Studio({ bootstrap }) {
       done();
     }
   }, []);
-  const markTaskReady = import_react39.useCallback((taskId) => {
+  const markTaskReady = import_react40.useCallback((taskId) => {
     clearFallbackTimer(taskId);
     setReadyTaskIds((cur) => {
       if (cur.has(taskId)) {
@@ -59232,7 +59127,7 @@ function Studio({ bootstrap }) {
     });
     resolveReadyWaiters(taskId);
   }, [clearFallbackTimer, resolveReadyWaiters]);
-  const waitForTaskReady = import_react39.useCallback((taskId, timeoutMs = 2500) => {
+  const waitForTaskReady = import_react40.useCallback((taskId, timeoutMs = 2500) => {
     if (readyTaskIdsRef.current.has(taskId)) {
       return Promise.resolve();
     }
@@ -59255,7 +59150,7 @@ function Studio({ bootstrap }) {
       readyWaitersRef.current.set(taskId, list);
     });
   }, [markTaskReady]);
-  import_react39.useEffect(() => {
+  import_react40.useEffect(() => {
     const onMessage = (ev) => {
       const originAllowed = ev.origin === location.origin || ev.origin.endsWith(`.localhost:${bootstrap.port}`);
       if (!originAllowed || !ev.data || typeof ev.data !== "object") {
@@ -59276,7 +59171,7 @@ function Studio({ bootstrap }) {
       loadFallbackTimersRef.current.clear();
     };
   }, [bootstrap.port, markTaskReady]);
-  const prewarmAndFocus = import_react39.useCallback(async (taskId) => {
+  const prewarmAndFocus = import_react40.useCallback(async (taskId) => {
     if (warmTaskIdsRef.current.includes(taskId) && readyTaskIdsRef.current.has(taskId)) {
       setUnreadTasks((cur) => {
         if (!cur.has(taskId)) {
@@ -59313,7 +59208,7 @@ function Studio({ bootstrap }) {
     });
     navigate(`/tasks/${encodeURIComponent(taskId)}`);
   }, [navigate, waitForTaskReady]);
-  const openSkillTask = import_react39.useCallback(async (skill, opts = {}) => {
+  const openSkillTask = import_react40.useCallback(async (skill, opts = {}) => {
     const targetProject = opts.projectSlug ?? activeProjectSlugRef.current;
     if (!opts.headless && opts.taskId) {
       const existingLive = tasks.find((p) => p.taskId === opts.taskId && (p.runtime !== "closed" || p.open));
@@ -59438,7 +59333,7 @@ function Studio({ bootstrap }) {
       }
     }
   }, [api, bootstrap.projectDir, navigate, notify, tasks, prewarmAndFocus, projects, refreshCore, waitForTaskReady]);
-  const loadSnapshots = import_react39.useCallback(async (taskId) => {
+  const loadSnapshots = import_react40.useCallback(async (taskId) => {
     const projSlug = activeProjectSlugRef.current;
     const query = projSlug ? `?project=${encodeURIComponent(projSlug)}` : "";
     try {
@@ -59450,7 +59345,7 @@ function Studio({ bootstrap }) {
     } catch {}
     return [];
   }, [api]);
-  const saveSnapshot = import_react39.useCallback(async (taskId, label) => {
+  const saveSnapshot = import_react40.useCallback(async (taskId, label) => {
     const projSlug = activeProjectSlugRef.current;
     const res = await api(`/__api/tasks/${encodeURIComponent(taskId)}/snapshots`, {
       method: "POST",
@@ -59467,7 +59362,7 @@ function Studio({ bootstrap }) {
     await Promise.all([loadSnapshots(taskId), refreshCore()]);
     return res.snapshot;
   }, [api, loadSnapshots, notify, refreshCore]);
-  const restoreSnapshot = import_react39.useCallback(async (taskId, snapshotId) => {
+  const restoreSnapshot = import_react40.useCallback(async (taskId, snapshotId) => {
     const projSlug = activeProjectSlugRef.current;
     const res = await api(`/__api/tasks/${encodeURIComponent(taskId)}/snapshots/${encodeURIComponent(snapshotId)}/restore`, {
       method: "POST",
@@ -59489,13 +59384,13 @@ function Studio({ bootstrap }) {
       setLoadingTasks((cur) => new Set(cur).add(res.taskId));
     }
   }, [api, loadSnapshots, notify, openSkillTask, refreshCore]);
-  const deleteSnapshot = import_react39.useCallback(async (taskId, snapshotId) => {
+  const deleteSnapshot = import_react40.useCallback(async (taskId, snapshotId) => {
     const projSlug = activeProjectSlugRef.current;
     const query = projSlug ? `?project=${encodeURIComponent(projSlug)}` : "";
     await api(`/__api/tasks/${encodeURIComponent(taskId)}/snapshots/${encodeURIComponent(snapshotId)}${query}`, { method: "DELETE" });
     await Promise.all([loadSnapshots(taskId), refreshCore()]);
   }, [api, loadSnapshots, refreshCore]);
-  const resetTask = import_react39.useCallback(async (taskId) => {
+  const resetTask = import_react40.useCallback(async (taskId) => {
     const projSlug = activeProjectSlugRef.current;
     const res = await api(`/__api/tasks/${encodeURIComponent(taskId)}/reset`, {
       method: "POST",
@@ -59512,7 +59407,7 @@ function Studio({ bootstrap }) {
       setLoadingTasks((cur) => new Set(cur).add(res.taskId));
     }
   }, [api, loadSnapshots, notify, refreshCore]);
-  const closeTask = import_react39.useCallback(async (taskId) => {
+  const closeTask = import_react40.useCallback(async (taskId) => {
     if (closingTabIdsRef.current.has(taskId)) {
       return;
     }
@@ -59579,7 +59474,7 @@ function Studio({ bootstrap }) {
       });
     }
   }, [api, clearFallbackTimer, navigate, tasks, refreshCore, resolveReadyWaiters, waitForTaskReady]);
-  const deleteTask = import_react39.useCallback(async (taskId) => {
+  const deleteTask = import_react40.useCallback(async (taskId) => {
     if (closingTabIdsRef.current.has(taskId)) {
       return;
     }
@@ -59652,7 +59547,7 @@ function Studio({ bootstrap }) {
       });
     }
   }, [api, clearFallbackTimer, navigate, notify, tasks, refreshCore, resolveReadyWaiters, waitForTaskReady]);
-  const reloadTask = import_react39.useCallback(async (taskId) => {
+  const reloadTask = import_react40.useCallback(async (taskId) => {
     setLoadingTasks((cur) => new Set(cur).add(taskId));
     const res = await api("/__api/reload", {
       method: "POST",
@@ -59669,39 +59564,7 @@ function Studio({ bootstrap }) {
       notify(`Reloaded ${res.skill ?? taskId}`);
     }
   }, [api, notify]);
-  const permitSkill = import_react39.useCallback(async (skill, opts = {}) => {
-    const targetProject = opts.projectSlug ?? (opts.layer !== "user" ? activeProjectSlugRef.current : undefined);
-    const res = await api("/__api/permit", {
-      method: "POST",
-      body: JSON.stringify({
-        skill,
-        ...opts.layer ? { layer: opts.layer } : {},
-        ...targetProject ? { project: targetProject } : {}
-      })
-    });
-    if (res?.error) {
-      notify(res.error.message);
-      return;
-    }
-    const layerNote = res?.layer ? ` (${res.layer})` : "";
-    notify(`Approved ${skill}${layerNote}`);
-    await refreshCore();
-  }, [api, notify, refreshCore]);
-  const revokeSkill = import_react39.useCallback(async (skill, opts = {}) => {
-    const targetProject = opts.projectSlug ?? (opts.layer !== "user" ? activeProjectSlugRef.current : undefined);
-    await api("/__api/revoke", {
-      method: "POST",
-      body: JSON.stringify({
-        skill,
-        ...opts.layer ? { layer: opts.layer } : {},
-        ...targetProject ? { project: targetProject } : {},
-        ...opts.resetLocal ? { resetLocal: true } : {}
-      })
-    });
-    notify(opts.resetLocal ? `Reset local override for ${skill}` : `Revoked ${skill}`);
-    await refreshCore();
-  }, [api, notify, refreshCore]);
-  import_react39.useEffect(() => {
+  import_react40.useEffect(() => {
     const es = new EventSource(`/__api/events?token=${encodeURIComponent(bootstrap.token)}`);
     let lostTimer;
     let wasUp = false;
@@ -59712,6 +59575,7 @@ function Studio({ bootstrap }) {
         lostTimer = undefined;
       }
       setLostConnection(false);
+      api("/__api/calls").then((res) => setHeldCalls(res.calls ?? []), () => {});
     };
     es.onerror = () => {
       if (es.readyState === EventSource.CLOSED) {
@@ -59733,14 +59597,8 @@ function Studio({ bootstrap }) {
             setSettings(msg.payload);
             refreshCore();
           }
-        } else if (msg.type === "permission_denied" && msg.payload) {
-          const alert = msg.payload;
-          setDismissedAlerts((cur) => {
-            const next = new Set(cur);
-            next.delete(`${alert.skill}:${alert.capability}`);
-            return next;
-          });
-          refreshCore();
+        } else if (msg.type === "calls_changed" && msg.payload) {
+          setHeldCalls(msg.payload.calls);
         } else if (msg.type === "snapshots_changed" && msg.payload) {
           const info = msg.payload;
           refreshCore();
@@ -59767,19 +59625,19 @@ function Studio({ bootstrap }) {
       }
       es.close();
     };
-  }, [bootstrap.token, loadSnapshots, notify, recoverFromHostRestart, refreshCore]);
-  import_react39.useEffect(() => {
+  }, [api, bootstrap.token, loadSnapshots, notify, recoverFromHostRestart, refreshCore]);
+  import_react40.useEffect(() => {
     const parsed = routeKind(route);
     if (parsed.kind === "task") {
       setWarmTaskIds((cur) => cur.includes(parsed.taskId) ? cur : [...cur, parsed.taskId]);
     }
   }, [route]);
-  import_react39.useEffect(() => {
+  import_react40.useEffect(() => {
     if (activeProject?.slug) {
       writeProjectCookie(activeProject.slug);
     }
   }, [activeProject?.slug]);
-  import_react39.useEffect(() => {
+  import_react40.useEffect(() => {
     if (!skippedInitialRefreshRef.current) {
       skippedInitialRefreshRef.current = true;
       const hydrated = bootstrap.initial?.projects !== undefined;
@@ -59790,7 +59648,7 @@ function Studio({ bootstrap }) {
     }
     refreshCore();
   }, [activeProject?.slug, bootstrap.initial, refreshCore]);
-  import_react39.useEffect(() => {
+  import_react40.useEffect(() => {
     const scopeName = activeProject?.name ?? "babavoss";
     if (parsedRoute.kind === "task") {
       const p = tasks.find((x) => x.taskId === parsedRoute.taskId);
@@ -59809,7 +59667,7 @@ function Studio({ bootstrap }) {
       document.title = activeProject ? `${activeProject.name} · babavoss` : "babavoss";
     }
   }, [parsedRoute, tasks, activeProject]);
-  const skillEntries = import_react39.useMemo(() => {
+  const skillEntries = import_react40.useMemo(() => {
     const scopedTasks = activeProject ? tasks.filter((p) => p.projectDir === activeProject.path) : tasks.filter((p) => !projects.some((proj) => proj.path === p.projectDir) || skills.some((s) => s.name === p.skill));
     const skillMap = new Map(skills.map((s) => [s.name, s]));
     const pwMap = new Map((promptware?.skills ?? []).map((s) => [s.slug, s]));
@@ -59869,17 +59727,17 @@ function Studio({ bootstrap }) {
     entries.sort((a, b) => tierOf(a) - tierOf(b) || a.skill.localeCompare(b.skill));
     return entries;
   }, [activeProject, projects, tasks, skills, promptware, warmTaskIds, openingTasks]);
-  import_react39.useEffect(() => {
+  import_react40.useEffect(() => {
     try {
       sessionStorage.setItem(WARM_TASKS_KEY, JSON.stringify(warmTaskIds));
     } catch {}
   }, [warmTaskIds]);
-  import_react39.useEffect(() => {
+  import_react40.useEffect(() => {
     try {
       localStorage.setItem(COLLAPSED_GROUPS_KEY, JSON.stringify([...collapsedGroups]));
     } catch {}
   }, [collapsedGroups]);
-  import_react39.useEffect(() => {
+  import_react40.useEffect(() => {
     if (!tasksLoaded) {
       return;
     }
@@ -59900,7 +59758,7 @@ function Studio({ bootstrap }) {
       return next.length === cur.length ? cur : next;
     });
   }, [tasksLoaded, tasks, openingTasks, pendingTabIds, closingTabIds, readyTaskIds]);
-  import_react39.useEffect(() => {
+  import_react40.useEffect(() => {
     if (!tasksLoaded || parsedRoute.kind !== "task" || openingTasks.has(parsedRoute.taskId) || closingTabIds.has(parsedRoute.taskId)) {
       return;
     }
@@ -59918,7 +59776,7 @@ function Studio({ bootstrap }) {
     navigate("/");
   }, [tasksLoaded, parsedRoute, tasks, openingTasks, closingTabIds, activeProject, openSkillTask, navigate]);
   const activeTask = parsedRoute.kind === "task" ? tasks.find((p) => p.taskId === parsedRoute.taskId) ?? null : null;
-  const stripGroups = import_react39.useMemo(() => {
+  const stripGroups = import_react40.useMemo(() => {
     const warmIndex = new Map(warmTaskIds.map((id, i) => [id, i]));
     const titleBySkill = new Map((promptware?.skills ?? []).map((pw) => [pw.slug, pw.title]));
     const projectByPath = new Map(projects.map((proj) => [proj.path, proj]));
@@ -59968,7 +59826,7 @@ function Studio({ bootstrap }) {
     openingTasks,
     warmTaskIds
   ]);
-  const toggleStripGroup = import_react39.useCallback((groupKey) => {
+  const toggleStripGroup = import_react40.useCallback((groupKey) => {
     const collapsing = !collapsedGroups.has(groupKey);
     setCollapsedGroups((cur) => {
       const next = new Set(cur);
@@ -59986,7 +59844,7 @@ function Studio({ bootstrap }) {
       }
     }
   }, [collapsedGroups, parsedRoute, stripGroups, navigate]);
-  import_react39.useEffect(() => {
+  import_react40.useEffect(() => {
     const nextId = activeTask?.taskId ?? null;
     if (!nextId || nextId === lastFocusedTaskIdRef.current) {
       lastFocusedTaskIdRef.current = nextId;
@@ -60007,7 +59865,7 @@ function Studio({ bootstrap }) {
   }, [activeTask?.taskId, stripGroups]);
   const modalScope = parsedRoute.kind === "root" ? { kind: "workspace", view: parsedRoute.place } : parsedRoute.kind === "skills" && !parsedRoute.skillSlug ? { kind: "workspace", view: "skills" } : parsedRoute.kind === "skill-audit" ? { kind: "skill", skillSlug: parsedRoute.skillSlug, view: "audit" } : parsedRoute.kind === "skill-settings" ? { kind: "skill", skillSlug: parsedRoute.skillSlug, view: "settings" } : parsedRoute.kind === "skills" && parsedRoute.skillSlug ? { kind: "skill", skillSlug: parsedRoute.skillSlug, view: "promptware" } : parsedRoute.kind === "new-workspace" ? { kind: "new-workspace" } : null;
   const isModalRoute = modalScope !== null;
-  import_react39.useEffect(() => {
+  import_react40.useEffect(() => {
     if (parsedRoute.kind === "task") {
       setBackgroundTaskId(parsedRoute.taskId);
       lastActiveTaskIdRef.current = parsedRoute.taskId;
@@ -60015,7 +59873,7 @@ function Studio({ bootstrap }) {
       setBackgroundTaskId(null);
     }
   }, [parsedRoute, isModalRoute]);
-  import_react39.useEffect(() => {
+  import_react40.useEffect(() => {
     if (!backgroundTaskId) {
       return;
     }
@@ -60024,14 +59882,14 @@ function Studio({ bootstrap }) {
       setBackgroundTaskId(null);
     }
   }, [backgroundTaskId, tasks]);
-  const closeModal = import_react39.useCallback(() => {
+  const closeModal = import_react40.useCallback(() => {
     if (backgroundTaskId && tasks.some((t) => t.taskId === backgroundTaskId && t.runtime !== "closed")) {
       navigate(`/tasks/${encodeURIComponent(backgroundTaskId)}`);
       return;
     }
     navigate("/");
   }, [backgroundTaskId, tasks, navigate]);
-  import_react39.useEffect(() => {
+  import_react40.useEffect(() => {
     const onKeyDown = (e) => {
       if ((e.metaKey || e.ctrlKey) && !e.altKey && e.key.toLowerCase() === "k") {
         e.preventDefault();
@@ -60049,12 +59907,11 @@ function Studio({ bootstrap }) {
   const visibleTaskId = parsedRoute.kind === "task" ? parsedRoute.taskId : isModalRoute ? backgroundTaskId : null;
   const showBasePanel = !visibleTaskId;
   const showLoadingLine = parsedRoute.kind === "task" && loadingTasks.has(parsedRoute.taskId);
-  const visibleAlerts = pendingPermissions.filter((a) => !dismissedAlerts.has(`${a.skill}:${a.capability}`));
-  const requestSaveSnapshot = import_react39.useCallback((taskId) => {
+  const requestSaveSnapshot = import_react40.useCallback((taskId) => {
     setSaveLabel("");
     setSaveDialogTaskId(taskId);
   }, []);
-  const ctxValue = import_react39.useMemo(() => ({
+  const ctxValue = import_react40.useMemo(() => ({
     bootstrap,
     route,
     navigate,
@@ -60071,7 +59928,7 @@ function Studio({ bootstrap }) {
     openingSkills,
     snapshotsByTaskId,
     status,
-    pendingPermissions,
+    heldCalls,
     settings,
     layeredSettings,
     resolvedDark,
@@ -60090,8 +59947,6 @@ function Studio({ bootstrap }) {
     closeTask,
     deleteTask,
     reloadTask,
-    permitSkill,
-    revokeSkill,
     refreshStatus,
     installHostService,
     removeHostService,
@@ -60115,7 +59970,7 @@ function Studio({ bootstrap }) {
     openingSkills,
     snapshotsByTaskId,
     status,
-    pendingPermissions,
+    heldCalls,
     settings,
     layeredSettings,
     resolvedDark,
@@ -60134,8 +59989,6 @@ function Studio({ bootstrap }) {
     closeTask,
     deleteTask,
     reloadTask,
-    permitSkill,
-    revokeSkill,
     refreshStatus,
     installHostService,
     removeHostService,
@@ -60159,7 +60012,7 @@ function Studio({ bootstrap }) {
                 className: "baba-load-slide block h-full w-1/2 rounded-full bg-primary/70 motion-reduce:w-full"
               }, undefined, false, undefined, this)
             }, undefined, false, undefined, this),
-            (lostConnection || visibleAlerts.length > 0) && /* @__PURE__ */ jsx_dev_runtime40.jsxDEV("div", {
+            (lostConnection || heldCalls.length > 0) && /* @__PURE__ */ jsx_dev_runtime40.jsxDEV("div", {
               className: "pointer-events-none absolute inset-x-0 top-0 z-30 flex flex-col items-center gap-2 p-2 *:pointer-events-auto *:max-w-xl",
               children: [
                 lostConnection && /* @__PURE__ */ jsx_dev_runtime40.jsxDEV(Alert, {
@@ -60171,49 +60024,9 @@ function Studio({ bootstrap }) {
                     }, undefined, false, undefined, this)
                   ]
                 }, undefined, true, undefined, this),
-                visibleAlerts.map((a) => {
-                  const key = `${a.skill}:${a.capability}`;
-                  return /* @__PURE__ */ jsx_dev_runtime40.jsxDEV(Alert, {
-                    className: "flex w-auto items-center gap-2 shadow-md",
-                    children: [
-                      /* @__PURE__ */ jsx_dev_runtime40.jsxDEV(CircleExclamationPoint, {}, undefined, false, undefined, this),
-                      /* @__PURE__ */ jsx_dev_runtime40.jsxDEV(AlertTitle, {
-                        className: "min-w-0 flex-1 py-0.5",
-                        children: [
-                          a.skill,
-                          " requested ",
-                          /* @__PURE__ */ jsx_dev_runtime40.jsxDEV("code", {
-                            className: "font-mono",
-                            children: a.capability
-                          }, undefined, false, undefined, this)
-                        ]
-                      }, undefined, true, undefined, this),
-                      /* @__PURE__ */ jsx_dev_runtime40.jsxDEV(AlertAction, {
-                        className: "static flex shrink-0 gap-1",
-                        children: [
-                          /* @__PURE__ */ jsx_dev_runtime40.jsxDEV(Button, {
-                            size: "sm",
-                            onClick: () => {
-                              const owner = a.projectDir ? projects.find((p) => p.path === a.projectDir) : undefined;
-                              permitSkill(a.skill, {
-                                layer: a.source === "global" ? "user" : "local",
-                                ...owner ? { projectSlug: owner.slug } : {}
-                              });
-                            },
-                            children: "Approve"
-                          }, undefined, false, undefined, this),
-                          /* @__PURE__ */ jsx_dev_runtime40.jsxDEV(Button, {
-                            size: "icon",
-                            variant: "ghost",
-                            "aria-label": "Dismiss",
-                            onClick: () => setDismissedAlerts((cur) => new Set(cur).add(key)),
-                            children: /* @__PURE__ */ jsx_dev_runtime40.jsxDEV(X, {}, undefined, false, undefined, this)
-                          }, undefined, false, undefined, this)
-                        ]
-                      }, undefined, true, undefined, this)
-                    ]
-                  }, key, true, undefined, this);
-                })
+                /* @__PURE__ */ jsx_dev_runtime40.jsxDEV(HeldCalls, {
+                  calls: heldCalls
+                }, undefined, false, undefined, this)
               ]
             }, undefined, true, undefined, this),
             /* @__PURE__ */ jsx_dev_runtime40.jsxDEV("div", {
@@ -60288,7 +60101,7 @@ function Studio({ bootstrap }) {
                       },
                       onClose: closeModal
                     }, parsedRoute.kind === "new-workspace" ? parsedRoute.initialQuery ?? "" : "", false, undefined, this)
-                  }, undefined, false, undefined, this) : modalScope.kind === "workspace" ? modalScope.view === "skills" ? /* @__PURE__ */ jsx_dev_runtime40.jsxDEV(SkillsLauncher, {}, undefined, false, undefined, this) : modalScope.view === "permissions" ? /* @__PURE__ */ jsx_dev_runtime40.jsxDEV(PermissionsPage, {}, undefined, false, undefined, this) : modalScope.view === "audit" ? /* @__PURE__ */ jsx_dev_runtime40.jsxDEV(AuditPage, {}, undefined, false, undefined, this) : /* @__PURE__ */ jsx_dev_runtime40.jsxDEV(SettingsPage, {}, undefined, false, undefined, this) : modalScope.view === "audit" ? /* @__PURE__ */ jsx_dev_runtime40.jsxDEV(AuditPage, {
+                  }, undefined, false, undefined, this) : modalScope.kind === "workspace" ? modalScope.view === "skills" ? /* @__PURE__ */ jsx_dev_runtime40.jsxDEV(SkillsLauncher, {}, undefined, false, undefined, this) : modalScope.view === "audit" ? /* @__PURE__ */ jsx_dev_runtime40.jsxDEV(AuditPage, {}, undefined, false, undefined, this) : /* @__PURE__ */ jsx_dev_runtime40.jsxDEV(SettingsPage, {}, undefined, false, undefined, this) : modalScope.view === "audit" ? /* @__PURE__ */ jsx_dev_runtime40.jsxDEV(AuditPage, {
                     skill: modalScope.skillSlug
                   }, undefined, false, undefined, this) : modalScope.view === "settings" ? /* @__PURE__ */ jsx_dev_runtime40.jsxDEV(SkillSettingsPanel, {
                     skill: modalScope.skillSlug,
@@ -60431,7 +60244,7 @@ function Studio({ bootstrap }) {
 // frontend/main.tsx
 var jsx_dev_runtime41 = __toESM(require_jsx_dev_runtime(), 1);
 
-class StudioErrorBoundary extends import_react40.Component {
+class StudioErrorBoundary extends import_react41.Component {
   state = { error: null };
   static getDerivedStateFromError(error) {
     return { error };

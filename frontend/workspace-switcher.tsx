@@ -117,7 +117,7 @@ export function WorkspaceList({
   readonly onPickWorkspace?: () => void
   readonly onNavigateAction?: () => void
 }) {
-  const { projects, tasks, unreadTasks, activeProject, settings, pendingPermissions, selectProject, removeProject, navigate } =
+  const { projects, tasks, unreadTasks, activeProject, settings, heldCalls, selectProject, removeProject, navigate } =
     useStudio()
   const { topLevelProjects, worktreesByParent } = useWorkspaceTree()
   const [query, setQuery] = useState("")
@@ -252,7 +252,7 @@ export function WorkspaceList({
     const { proj, nestedWorktree, label } = item
     const selected = activeProject?.slug === proj.slug
     const highlighted = (keyboardActive || Boolean(trimmedQuery)) && index === highlightedIndex
-    const alert = selected && pendingPermissions.length > 0
+    const alert = heldCalls.some((call) => call.projectDir === proj.path)
     const unread = tasks.some((p) => p.projectDir === proj.path && unreadTasks.has(p.taskId))
     const missing = !proj.exists
     const hint = [
@@ -267,7 +267,7 @@ export function WorkspaceList({
     const action = (id: "audit" | "settings") => {
       const on = selected && view === id
       const name = id === "audit" ? "Audit" : "Settings"
-      const pinned = on || (id === "settings" && alert)
+      const pinned = on || (id === "audit" && alert)
 
       return (
         <Button
@@ -286,7 +286,7 @@ export function WorkspaceList({
           )}
         >
           {id === "audit" ? <ActivityIcon className="size-3" aria-hidden /> : <Settings2Icon className="size-3" aria-hidden />}
-          {id === "settings" && alert && (
+          {id === "audit" && alert && (
             <span aria-hidden className="absolute top-0.5 right-0.5 size-1.5 animate-pulse rounded-full bg-destructive" />
           )}
         </Button>

@@ -2,14 +2,12 @@
 
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from "react"
 import {
-  ActivityIcon,
   ArrowDownLeftIcon,
   ChevronRightIcon,
   CircleSlashIcon,
   DicesIcon,
   GitBranchIcon,
   LaptopIcon,
-  LockIcon,
   MinusIcon,
   MonitorIcon,
   MoonIcon,
@@ -17,7 +15,6 @@ import {
   PanelRightIcon,
   PlusIcon,
   RotateCcwIcon,
-  ShieldIcon,
   SparklesIcon,
   SunIcon,
   UserIcon,
@@ -42,7 +39,6 @@ import {
 import type {
   AppearanceMode,
   ConfigLayer,
-  GuardrailsMode,
   MotionPref,
   RailSide,
   StudioSettingsPatch,
@@ -76,12 +72,6 @@ const SIDE_OPTIONS: readonly SegmentedOption<RailSide>[] = [
 const MOTION_OPTIONS: readonly SegmentedOption<MotionPref>[] = [
   { value: "full", label: "Full", icon: <SparklesIcon aria-hidden /> },
   { value: "reduced", label: "Reduced", icon: <CircleSlashIcon aria-hidden /> },
-]
-
-const GUARDRAILS_OPTIONS: readonly SegmentedOption<GuardrailsMode>[] = [
-  { value: "audit", label: "Audit", icon: <ActivityIcon aria-hidden /> },
-  { value: "exec_net", label: "Exec & Net", icon: <ShieldIcon aria-hidden /> },
-  { value: "strict", label: "Strict", icon: <LockIcon aria-hidden /> },
 ]
 
 const WASH_OPTIONS = [
@@ -770,7 +760,7 @@ const LAYER_META: Readonly<
 }
 
 export function SettingsPage() {
-  const { settings, layeredSettings, activeProject, resolvedDark, previewSettings, updateSettings, bootstrap, navigate, notify } = useStudio()
+  const { settings, layeredSettings, activeProject, resolvedDark, previewSettings, updateSettings, bootstrap, notify } = useStudio()
   const [editLayer, setEditLayer] = useState<ConfigLayer>("local")
   const [onlyModified, setOnlyModified] = useState(false)
 
@@ -801,7 +791,6 @@ export function SettingsPage() {
       scale: inspectSettingGroup(layeredSettings, "scale", activeLayer, isProject),
       side: inspectSettingGroup(layeredSettings, "side", activeLayer, isProject),
       motion: inspectSettingGroup(layeredSettings, "motion", activeLayer, isProject),
-      guardrails: inspectSettingGroup(layeredSettings, "guardrails", activeLayer, isProject),
     }),
     [layeredSettings, activeLayer, isProject],
   )
@@ -809,8 +798,8 @@ export function SettingsPage() {
   const activeLayerCount = counts[activeLayer]
   const totalModifiedGroups = useMemo(() => {
     const visible = isProject && activeLayer !== "user"
-      ? [states.workspaceIcon, states.mode, states.theme, states.scale, states.side, states.motion, states.guardrails]
-      : [states.mode, states.theme, states.scale, states.side, states.motion, states.guardrails]
+      ? [states.workspaceIcon, states.mode, states.theme, states.scale, states.side, states.motion]
+      : [states.mode, states.theme, states.scale, states.side, states.motion]
 
     return visible.filter((s) => s.hasAnyOverride).length
   }, [states, isProject, activeLayer])
@@ -862,8 +851,7 @@ export function SettingsPage() {
   const showWorkspaceSection = isProject && activeLayer !== "user" && visible(states.workspaceIcon)
   const showAppearanceSection = visible(states.mode) || visible(states.theme)
   const showInterfaceSection = visible(states.scale) || visible(states.side) || visible(states.motion)
-  const showGuardrailsSection = visible(states.guardrails) || !onlyModified
-  const anyVisible = showWorkspaceSection || showAppearanceSection || showInterfaceSection || (onlyModified && visible(states.guardrails))
+  const anyVisible = showWorkspaceSection || showAppearanceSection || showInterfaceSection
 
   const rowProps = {
     activeLayer,
@@ -1158,38 +1146,6 @@ export function SettingsPage() {
                         options={MOTION_OPTIONS}
                         onChange={(motion) => commit({ motion })}
                       />
-                    </SettingRow>
-                  )}
-                </Section>
-              )}
-
-              {showGuardrailsSection && (
-                <Section title="Guardrails">
-                  {visible(states.guardrails) && (
-                    <SettingRow
-                      label="Capability policy"
-                      note="Audit runs declared capabilities and logs traces; Exec & Net gates shell/network; Strict requires explicit grants for all."
-                      state={states.guardrails}
-                      {...rowProps}
-                    >
-                      <Segmented
-                        label="Capability policy"
-                        value={layerSettings.guardrails ?? "audit"}
-                        options={GUARDRAILS_OPTIONS}
-                        onChange={(guardrails) => commit({ guardrails })}
-                      />
-                    </SettingRow>
-                  )}
-
-                  {!onlyModified && (
-                    <SettingRow
-                      label="Grants & revocations"
-                      note="Inspect pinned skill grants or revoke a skill locally"
-                      {...rowProps}
-                    >
-                      <Button type="button" size="xs" variant="outline" onClick={() => navigate("/permissions")}>
-                        Manage permissions
-                      </Button>
                     </SettingRow>
                   )}
                 </Section>

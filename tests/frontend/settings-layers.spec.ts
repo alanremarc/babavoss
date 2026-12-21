@@ -32,7 +32,7 @@ const SNAPSHOT: LayeredSettingsSnapshot = {
     side: "default",
     motion: "default",
     scale: "user",
-    guardrails: "default",
+    calls: "default",
     workspaceIcon: "project",
     workspaceColor: "project",
     workspaceIconColor: "default",

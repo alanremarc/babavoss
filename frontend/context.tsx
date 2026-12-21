@@ -8,9 +8,9 @@ import type {
   ApiSkillSummary,
   ApiStatusResponse,
   ConfigLayer,
+  HeldCall,
   LayeredSettingsSnapshot,
   TaskSnapshotMeta,
-  PendingPermissionAlert,
   StudioSettings,
   StudioSettingsPatch,
 } from "../sdk/contracts/index.ts"
@@ -22,7 +22,7 @@ export interface StudioInitialState {
   readonly projects?: readonly ApiProjectSummary[]
   readonly skills?: readonly ApiSkillSummary[]
   readonly tasks?: readonly ApiTaskSummary[]
-  readonly pendingPermissions?: readonly PendingPermissionAlert[]
+  readonly heldCalls?: readonly HeldCall[]
   readonly status?: ApiStatusResponse | null
   readonly layeredSettings?: LayeredSettingsSnapshot | null
   readonly promptware?: SkillsView | null
@@ -57,7 +57,8 @@ export interface StudioContextValue {
   readonly openingSkills: ReadonlySet<string>
   readonly snapshotsByTaskId: Readonly<Record<string, readonly TaskSnapshotMeta[]>>
   readonly status: ApiStatusResponse | null
-  readonly pendingPermissions: readonly PendingPermissionAlert[]
+  /** Host calls waiting for the person's answer, from every workspace. */
+  readonly heldCalls: readonly HeldCall[]
   readonly settings: StudioSettings
   readonly layeredSettings: LayeredSettingsSnapshot | null
   readonly resolvedDark: boolean
@@ -79,11 +80,6 @@ export interface StudioContextValue {
   readonly closeTask: (taskId: string) => Promise<void>
   readonly deleteTask: (taskId: string) => Promise<void>
   readonly reloadTask: (taskId: string) => Promise<void>
-  readonly permitSkill: (skill: string, opts?: { readonly layer?: ConfigLayer; readonly projectSlug?: string }) => Promise<void>
-  readonly revokeSkill: (
-    skill: string,
-    opts?: { readonly layer?: ConfigLayer; readonly projectSlug?: string; readonly resetLocal?: boolean },
-  ) => Promise<void>
   readonly refreshStatus: () => Promise<ApiStatusResponse | null>
   readonly installHostService: () => Promise<ApiServiceActionResponse>
   readonly removeHostService: () => Promise<ApiServiceActionResponse>

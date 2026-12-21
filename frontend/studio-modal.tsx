@@ -1,4 +1,4 @@
-// Flat full-screen-inset modal for shell views (Audit, Settings, Permissions, Promptware) with interactive workspace/skill/view breadcrumbs
+// Flat full-screen-inset modal for shell views (Audit, Settings, Promptware) with interactive workspace/skill/view breadcrumbs
 
 import { useEffect, type ReactNode } from "react"
 import {
@@ -9,7 +9,6 @@ import {
   LayersIcon,
   PlusIcon,
   Settings2Icon,
-  ShieldIcon,
   XIcon,
 } from "lucide-react"
 import {
@@ -26,7 +25,7 @@ import { useStudio } from "./context.tsx"
 import { WorkspaceAvatar } from "./workspace-icon.tsx"
 
 export type ModalScope =
-  | { readonly kind: "workspace"; readonly view: "skills" | "audit" | "settings" | "permissions" }
+  | { readonly kind: "workspace"; readonly view: "skills" | "audit" | "settings" }
   | { readonly kind: "skill"; readonly skillSlug: string; readonly view: "promptware" | "audit" | "settings" }
   | { readonly kind: "new-workspace" }
 
@@ -96,9 +95,7 @@ export function StudioModal({
           ? "Audit"
           : scope.view === "settings"
             ? "Settings"
-            : scope.view === "permissions"
-              ? "Permissions"
-              : "Promptware"
+            : "Promptware"
 
   const ariaTitle =
     scope.kind === "new-workspace"
@@ -327,11 +324,6 @@ export function StudioModal({
                         <Settings2Icon aria-hidden />
                         <span className="flex-1">Settings</span>
                         {scope.view === "settings" && <CheckIcon className="size-3.5" aria-hidden />}
-                      </DropdownMenuItem>
-                      <DropdownMenuItem onSelect={() => navigate("/permissions")}>
-                        <ShieldIcon aria-hidden />
-                        <span className="flex-1">Permissions</span>
-                        {scope.view === "permissions" && <CheckIcon className="size-3.5" aria-hidden />}
                       </DropdownMenuItem>
                     </>
                   ) : (

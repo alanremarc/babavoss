@@ -111,7 +111,7 @@ export function eventTroubles(
       out.push("slow")
     }
   } else if (ev.kind === "syscall") {
-    if (ev.decision === "deny") {
+    if (ev.code === "E_CAPABILITY_DENIED") {
       out.push("denied")
     }
     if (ev.latencyMs > t.slowSyscallMs) {

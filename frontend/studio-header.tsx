@@ -56,7 +56,7 @@ export function StudioHeader({
   readonly onShowInBabavoss: (skill: string, projectSlug?: string) => void
   readonly onClearSelection: () => void
 }) {
-  const { pendingPermissions, activeProject, unreadTasks } = useStudio()
+  const { heldCalls, activeProject, unreadTasks } = useStudio()
 
   return (
     <footer
@@ -81,7 +81,7 @@ export function StudioHeader({
         )}
       >
         <MoreHorizontalIcon className="size-[18px]" aria-hidden />
-        {pendingPermissions.length > 0 && (
+        {heldCalls.length > 0 && (
           <span
             aria-hidden
             className="pointer-events-none absolute top-2 right-2 size-1.5 animate-pulse rounded-full bg-destructive ring-2 ring-background"

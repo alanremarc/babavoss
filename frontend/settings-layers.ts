@@ -11,7 +11,7 @@ import {
 } from "../sdk/contracts/index.ts"
 import { matchCuratedTheme } from "../sdk/ui/theme.ts"
 
-export type SettingGroupId = "workspaceIcon" | "mode" | "theme" | "scale" | "side" | "motion" | "guardrails"
+export type SettingGroupId = "workspaceIcon" | "mode" | "theme" | "scale" | "side" | "motion"
 
 export interface SettingGroupDef {
   readonly id: SettingGroupId
@@ -32,7 +32,6 @@ export const SETTING_GROUPS: Readonly<Record<SettingGroupId, SettingGroupDef>> =
   scale: { id: "scale", label: "Text size", keys: ["scale"] },
   side: { id: "side", label: "Side", keys: ["side"] },
   motion: { id: "motion", label: "Motion", keys: ["motion"] },
-  guardrails: { id: "guardrails", label: "Capability policy", keys: ["guardrails"] },
 }
 
 export const LAYER_ORDER: readonly ConfigLayer[] = ["user", "project", "local"]
@@ -155,12 +154,6 @@ export function formatGroupValue(groupId: SettingGroupId, settings: StudioSettin
       return capitalize(settings.side)
     case "motion":
       return capitalize(settings.motion)
-    case "guardrails":
-      if (settings.guardrails === "exec_net") {
-        return "Exec & Net"
-      }
-
-      return capitalize(settings.guardrails ?? "audit")
     case "workspaceIcon": {
       const parts: string[] = []
       if (settings.workspaceIcon) {

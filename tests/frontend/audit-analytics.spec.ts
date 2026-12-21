@@ -25,7 +25,7 @@ describe("audit-analytics", () => {
       { ...base(1), kind: "act", handle: "keep_piece", genBefore: 1, genAfter: 1, status: 422, quiet: false, latencyMs: 620 },
       { ...base(2), kind: "act", handle: "keep_piece", genBefore: 1, genAfter: 1, status: 409, quiet: false, latencyMs: 580 },
       { ...base(3), kind: "act", handle: "explore", genBefore: 1, genAfter: 1, status: 422, quiet: false, latencyMs: 540 },
-      { ...base(4), kind: "syscall", capability: "host.exec", target: "git", decision: "deny", latencyMs: 120 },
+      { ...base(4), kind: "syscall", capability: "host.exec", target: "git", outcome: "failed", code: "E_CAPABILITY_DENIED", resultBytes: 0, latencyMs: 120 },
       // Reload boundary
       { ...base(5), kind: "task", actor: "system", from: "BROWSER", to: "BROWSER", reason: "reload" },
       // Post-reload clean half
@@ -97,7 +97,7 @@ describe("audit-analytics", () => {
       { ...base(1, "alpha"), kind: "act", handle: "bad_op", genBefore: 0, genAfter: 0, status: 422, quiet: false, latencyMs: 40 },
       { ...base(2, "alpha"), kind: "act", handle: "bad_op", genBefore: 0, genAfter: 0, status: 409, quiet: false, latencyMs: 40 },
       { ...base(3, "beta"), kind: "act", handle: "ok_op", genBefore: 0, genAfter: 1, status: 200, quiet: false, latencyMs: 40 },
-      { ...base(4, "alpha"), kind: "syscall", capability: "host.exec", target: "git", decision: "deny", latencyMs: 20 },
+      { ...base(4, "alpha"), kind: "syscall", capability: "host.exec", target: "git", outcome: "failed", code: "E_CAPABILITY_DENIED", resultBytes: 0, latencyMs: 20 },
     ]
 
     const ws = computeAuditAnalytics(events, DEFAULT_THRESHOLDS, { skillScoped: false })
@@ -120,7 +120,7 @@ describe("audit-analytics", () => {
   it("flags trouble accurately across 422, 409, deny, slow, and heavy", () => {
     const refused: AuditEvent = { ...base(1), kind: "act", handle: "a", genBefore: 1, genAfter: 1, status: 422, quiet: false, latencyMs: 10 }
     const conflict: AuditEvent = { ...base(2), kind: "act", handle: "a", genBefore: 1, genAfter: 1, status: 409, quiet: false, latencyMs: 10 }
-    const denied: AuditEvent = { ...base(3), kind: "syscall", capability: "host.net", target: "x", decision: "deny", latencyMs: 10 }
+    const denied: AuditEvent = { ...base(3), kind: "syscall", capability: "host.net", target: "x", outcome: "failed", code: "E_CAPABILITY_DENIED", resultBytes: 0, latencyMs: 10 }
     const heavy: AuditEvent = { ...base(4), kind: "view", route: "/", gen: 1, viewBytes: 9000, diffBytes: 200, latencyMs: 10 }
     const slow: AuditEvent = { ...base(5), kind: "view", route: "/", gen: 1, viewBytes: 500, diffBytes: 100, latencyMs: 300 }
     const clean: AuditEvent = { ...base(6), kind: "act", handle: "a", genBefore: 1, genAfter: 2, status: 200, quiet: false, latencyMs: 50 }
