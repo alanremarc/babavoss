@@ -2,13 +2,15 @@
 
 > **A baba is living software that you and AI share.**
 >
-> **babavoss is what keeps it alive.**
+> **A voss is what keeps it alive.**
+
+babavoss is the two together: babas, and the voss that runs them.
 
 - **Living** means it remembers, it can do things, and it belongs to no single mind: a person and any agent can pick it up, and it outlasts every chat.
-- **Keeping it alive** means birth (blueprints spawn babas), life (babavoss wakes them, runs each in one place at a time, and updates them safely), and contact (it connects them to people, agents, and the world, and records what passes between them).
+- **Keeping it alive** means birth (blueprints spawn babas), life (the voss wakes them, runs each in one place at a time, and updates them safely), and contact (it connects them to people, agents, and the world, and records what passes between them).
 - **The test for every feature:** does it help babas be born, live, or make contact? If not, it does not belong here.
 
-One host (`127.0.0.1:7777`) runs the babas, shows them in **Baba Studio**, and gives agents the same babas through the `baba` CLI.
+A voss (`127.0.0.1:7777`) runs the babas of one machine, shows them to a person in **Baba Studio**, and gives agents the same babas through the `baba` CLI.
 
 Design leads code. Every module, wire message, and file layout must match the invariants and vocabulary in this document.
 
@@ -16,11 +18,14 @@ Design leads code. Every module, wire message, and file layout must match the in
 
 **A baba is a stateful program: code and that code's state, kept together as one thing.** It is the core. Everything else makes it, runs it, or connects someone to it.
 
+**A voss is the stateful program that runs babas on one machine.** It stands between them and that machine.
+
 ```text
  agent  ── skill + baba CLI ──┐
-                              ├──▶  BABA  (code + state)  ◀── a blueprint makes it
- person ── Baba Studio ───────┘          ▲
-                                a runtime runs it, in its home
+                              ├──▶  VOSS  ──runs──▶  BABA  (code + state)  ◀── a blueprint makes it
+ person ── Baba Studio ───────┘      │               in its home
+                                     ▼
+                         machine: files, programs, network
 ```
 
 | Word | Meaning |
@@ -33,19 +38,39 @@ Design leads code. Every module, wire message, and file layout must match the in
 | **Blueprint** | What makes babas. It gives a new one its code, its first state, its name, and its avatar. |
 | **Blueprint state** | State that belongs to the blueprint, shared by all its babas in a home. |
 | **Home** | The folder a baba lives in. A git worktree is its own home. |
-| **Runtime** | What runs a baba: a browser tab, or the host without a tab. |
+| **Voss** | What keeps babas alive on one machine: it wakes them, saves them, updates them, and connects them to people, agents, and the machine. |
+| **Runtime** | Where a baba's code runs today: in a browser tab, or in the voss without a tab. |
 | **Awake, asleep** | A baba is awake while a runtime runs it, and asleep on disk otherwise. |
 | **Skill** | The agent's adapter. It tells an agent when to make a baba and how to use it well. |
-| **Baba Studio** | The person's adapter: it shows babas and takes clicks. |
+| **Baba Studio** | The person's adapter, and the voss's own screen: it shows babas and takes clicks. |
+| **`baba` CLI** | The voss's side for agents: the same babas and actions as text. |
 
 - **Adapters know the baba, and the baba knows no adapter.** It wakes, shows itself, and lists its actions in a home that has neither its skill nor its blueprint.
 - **A blueprint is delivered in its skill's folder,** because that is where harnesses look. That is packaging: the skill is the agent's side, and the blueprint is the baba's.
 - **A baba is a machine, not a bot.** People and agents operate it. It never acts on a judgement of its own.
 
+### The Voss
+
+A voss has the shape of a baba, one level up: one continuous state, owned by the code that runs.
+
+| | Baba | Voss |
+| --- | --- | --- |
+| **State** | its work | its homes, what is open, the person's settings, logs |
+| **For the person** | its screen | Baba Studio |
+| **For an agent** | its text view | the `baba` CLI |
+| **Actions** | its own | open, rename, reset, close, delete |
+| **Runs on** | a voss | a machine |
+| **Moves** | to any home, on any machine | never: it belongs to its machine |
+
+- **A baba's identity says who it is, and a voss's says where things are.** A baba takes its id, name, and avatar along. A voss has a name and an address, either can change, and no baba depends on them.
+- **A baba owns its state, and the voss does not judge it.** The baba's code decides what is accepted. The voss runs that code, saves the result, and knows nothing about the work.
+- **A baba asks the voss for everything outside itself.** In a program, the voss is `host`: `host.exec`, `host.fs.read`, and the other host calls (§6). So a baba need not know what machine it is on.
+- **Losing a voss loses no baba.** A new one that is shown the same homes wakes the same babas. Only what the voss itself remembered is gone.
+
 ### Rules
 
 1. **Code and state stay together.** Both change over a baba's life, and only as a pair that fits. Its folder is all a runtime needs to wake it.
-2. **One runtime at a time.** A second one asks for the baba and either takes it over or shows what the first one runs. The claim is written beside the baba, so it also holds between two hosts. A claim whose host is gone is free to take.
+2. **One runtime at a time.** A second one asks for the baba and either takes it over or shows what the first one runs. The claim is written beside the baba, so it also holds between two vosses. A claim whose voss is gone is free to take.
 3. **A baba follows its blueprint, safely.** When the blueprint gets new code, an awake baba takes it at once and a sleeping one when it wakes. If the new code does not start or does not accept the baba's state, the baba keeps its old code and its state untouched, and says so.
 4. **A name says who a baba is, and a title says what it is about now.** A baba is born with a name and an avatar, and it normally keeps both for life. A person or an agent can change them. The title comes from its program and changes with the work.
 5. **A baba remembers its last change:** who, what, and when.
@@ -57,13 +82,13 @@ Design leads code. Every module, wire message, and file layout must match the in
 
 ### Birth
 
-- **The seed is the baba's id.** The blueprint's optional rule, `birth({ seed, taken })`, answers with a `name`, an `avatar`, both, or neither. The host fills in the rest: a short, soft name that no other baba of the home has, and a rosette of circles in one hue.
-- **It happens once.** The host asks before the baba first wakes and keeps the answer with its state. A later rule is for later babas.
-- **A bad rule never stops a birth.** It runs in a sandbox without the host and has three seconds. If it fails, or answers with a name that is taken or an image that is none, the default is used and the host's log says why.
+- **The seed is the baba's id.** The blueprint's optional rule, `birth({ seed, taken })`, answers with a `name`, an `avatar`, both, or neither. The voss fills in the rest: a short, soft name that no other baba of the home has, and a rosette of circles in one hue.
+- **It happens once.** The voss asks before the baba first wakes and keeps the answer with its state. A later rule is for later babas.
+- **A bad rule never stops a birth.** It runs in a sandbox without the voss and has three seconds. If it fails, or answers with a name that is taken or an image that is none, the default is used and the voss's log says why.
 - **An avatar is a square SVG** of at most 16 KB, shown only as an image, so it can run nothing.
-- **A blueprint has an avatar too:** `avatar.svg` beside `blueprint.json`. Without one, the host draws a flat mark from the skill's name. The baba's code folder keeps a copy, so the image goes where the baba goes.
+- **A blueprint has an avatar too:** `avatar.svg` beside `blueprint.json`. Without one, the voss draws a flat mark from the skill's name. The baba's code folder keeps a copy, so the image goes where the baba goes.
 - **Together they are one pill:** the blueprint's image on the left, the baba's on the right. Babas with the same left half have the same blueprint.
-- **A baba from before births** gets its name and avatar the same way when the host first sees it. A name somebody gave it stays.
+- **A baba from before births** gets its name and avatar the same way when the voss first sees it. A name somebody gave it stays.
 
 ### On Disk
 
@@ -87,31 +112,40 @@ Design leads code. Every module, wire message, and file layout must match the in
 
 - **State is the baba's own by default.** It becomes blueprint state only when the program puts it there on purpose, because it then lands in git for everyone to read.
 - **Siblings see it at once.** A change to blueprint state reaches every awake baba of that blueprint in the home.
-- **A program reads and writes it through the host:** `host.blueprint.read()` answers `{ state, version }`, `host.blueprint.write({ state, version })` writes the whole state, and `host.blueprint.watch(onChange)` reports every change.
+- **A program reads and writes it through the voss:** `host.blueprint.read()` answers `{ state, version }`, `host.blueprint.write({ state, version })` writes the whole state, and `host.blueprint.watch(onChange)` reports every change.
 - **An old version is refused.** `version` follows the content. A write that names an older one fails with `E_STALE`, and the program reads again, exactly as an action with an old `gen` does. When git changes the file, awake babas hear of it the same way.
-- **Only the host writes these files.** Blueprint state is written in a stable, readable form (sorted keys, one value per line), so a git diff shows what changed.
-- **The host ignores its own folder:** `babas/` carries a `.gitignore` of `*`, so no repository has to be edited.
+- **Only the voss writes these files.** Blueprint state is written in a stable, readable form (sorted keys, one value per line), so a git diff shows what changed.
+- **The voss ignores its own folder:** `babas/` carries a `.gitignore` of `*`, so no repository has to be edited.
 - **A baba shares the fate of its home.** Moving the folder moves its babas, and deleting the worktree deletes them.
-- **The data folder (`~/.babavoss`) keeps what belongs to no home:** the person's settings, the list of homes, audit logs, journals, and the daemon's own files.
+- **The data folder (`~/.babavoss`) keeps what belongs to no home:** the person's settings, the list of homes, audit logs, journals, and the voss's own files.
 
 ### Not Built Yet
 
 - **Whole babas (rule 1):** a program can still run scripts from its skill's folder through `host.exec`. Such a baba wakes in another home, but those scripts are missing there. The code it needs has to travel with it.
+- **Only the voss runs babas:** today a baba's code moves into a browser tab while one is open (§4). It should always run in the voss. A tab then mirrors the baba's view and sends actions, and never changes the state itself. It keeps only what matters to that one screen, such as the scroll position or half-typed text. What an agent should know, or what should outlive the tab, belongs in the baba. Then leaders, followers, and the word *runtime* go. Real actions have to be timed first.
+- **A voss with an identity:** today a voss is known only by its port and process. It should have an id and a name of its own, at first the machine's name.
+- **Vosses that connect:** a person or an agent talks to the voss on their own machine, and it passes requests on to the voss where the baba lives. Three rules hold:
+  1. **A baba lives in one place.** It is reached from anywhere or moved, and never kept as synced copies.
+  2. **It lives where its work is,** beside the files it is about. Reaching it is the normal case, and moving it is rare.
+  3. **Existing tools carry the trust,** such as SSH or Tailscale. A baba can run programs as the person, so a voss never opens itself to a network.
+
+  This is about reaching babas. Babas do not call each other.
+- **The name in the code:** the code, its files, and its commands still say `host` and `daemon` for the voss. `host.*` stays, because it is what programs call.
 
 ---
 
-## 1. The Host and the Babas
+## 1. The Voss and the Babas
 
 A script is invisible to the person. An app is invisible to the agent. A baba is one program that both use, so the system has two sides with one narrow boundary between them.
 
 | Side | What it is | What it may do | What it does |
 | --- | --- | --- | --- |
-| **Host** | one Go binary on `127.0.0.1:7777` (`CGO_ENABLED=0`), with Studio embedded | everything the person's account may do | finds skills, serves Studio and each baba's page, decides which runtime runs a baba, saves state, keeps blueprint state, executes `host.*` calls under the person's controls, records the audit log, and answers the CLI |
+| **Voss** | one Go binary on `127.0.0.1:7777` (`CGO_ENABLED=0`), with Studio embedded | everything the person's account may do | finds skills, serves Studio and each baba's page, decides which runtime runs a baba, saves state, keeps blueprint state, executes `host.*` calls under the person's controls, records the audit log, and answers the CLI |
 | **Baba** | a skill's built program (`dist/blueprint.js` and an optional `dist/ui.js`) in a browser tab or in QuickJS | nothing by itself | holds its state, answers `view(route)`, accepts or refuses `act(action, payload)`, hands its state over with `dump()` and takes it back with `load(state)`, and reaches the machine only through `host.*` |
 
 ### Without a Tab
 
-When no tab runs a baba, the host runs it behind the `HeadlessRuntime` port (`backend/internal/contracts/`). Its one adapter is QuickJS-NG inside a WebAssembly sandbox (`fastschema/qjs` on `wazero`, pure Go). It loads only `dist/blueprint.js`, sets `window.__BABA_HEADLESS = true`, stubs the browser globals, and needs no Node, no Bun, and no other binary.
+When no tab runs a baba, the voss runs it behind the `HeadlessRuntime` port (`backend/internal/contracts/`). Its one adapter is QuickJS-NG inside a WebAssembly sandbox (`fastschema/qjs` on `wazero`, pure Go). It loads only `dist/blueprint.js`, sets `window.__BABA_HEADLESS = true`, stubs the browser globals, and needs no Node, no Bun, and no other binary.
 
 ---
 
@@ -124,18 +158,18 @@ Browsers resolve every `*.localhost` name to this computer (RFC 6761), so each b
 | `http://localhost:7777/` | **Home picker:** every home by name, with git worktrees under their repository, and the folders on this computer that can be added. No baba runs here. |
 | `http://localhost:7777/<home>/…` | **Baba Studio** for one home. `…/babas/<babaId>` shows one baba in a frame; the other pages are described in 2.2. |
 | `http://<skill>.<babaId>.localhost:7777/` | **One baba's page:** the skill's `dist/`, served at the root `/`. Its CSP lets only Studio frame it (`frame-ancestors http://localhost:7777`) and lets it connect only to itself (`connect-src`). |
-| `ws://<skill>.<babaId>.localhost:7777/__baba/rpc?token=<launchToken>` | **The line between a baba and the host:** the host asks for `view`, `act`, `dump`, and `load`, and the baba makes its `host.*` calls. |
+| `ws://<skill>.<babaId>.localhost:7777/__baba/rpc?token=<launchToken>` | **The line between a baba and the voss:** the voss asks for `view`, `act`, `dump`, and `load`, and the baba makes its `host.*` calls. |
 
 ### 2.1 One Browser Tab, One Home
 
 - **The URL alone decides the home.** The first path segment is always the home's name (its `slug`), and nothing else picks one: no cookie, no last-used fallback. `/` shows the picker. An unknown name shows the picker and says so. A git worktree is its own home.
-- **One shared daemon, one home per tab.** A browser tab asks the daemon only for its own home (`?home=<slug>` on events, babas, and calls) and receives only that home's babas and events, plus a count of calls waiting elsewhere, shown as a dot on the home's avatar and on `Exit`. Two browser tabs can host two homes at once.
+- **One shared voss, one home per tab.** A browser tab asks the voss only for its own home (`?home=<slug>` on events, babas, and calls) and receives only that home's babas and events, plus a count of calls waiting elsewhere, shown as a dot on the home's avatar and on `Exit`. Two browser tabs can show two homes at once.
 - **Leaving a home puts its babas to sleep.** `Exit`, in the top bar of the home's own pages, leads back to the picker in the same tab. Before leaving, `POST /__api/suspend` writes the state of each baba awake in the tab; then the page unloads and its babas with it. They stay recorded in `open-babas.json`, so the baba bar comes back when the person returns, and an agent can go on with them without a tab meanwhile. If a held call would be lost, the person confirms first. A modified click opens the picker in another browser tab and leaves nothing.
 - **One exception:** `Audit` of the user's own folder (`~`) can show every home.
 
 ### 2.2 Studio Today
 
-- **Home page: the babas of the home, newest change first.** One row each: its pill, its name, its title (its skill while it has none), the last change in words (`You changed the window`, or `An agent: select file` when the program gave no summary), and how long ago. A row opens its baba. An awake baba has its full colour, a sleeping one is dimmed. A second line appears only when it is needed: the baba runs its old code because the new one failed, with `Try again`, or another host runs it now.
+- **Home page: the babas of the home, newest change first.** One row each: its pill, its name, its title (its skill while it has none), the last change in words (`You changed the window`, or `An agent: select file` when the program gave no summary), and how long ago. A row opens its baba. An awake baba has its full colour, a sleeping one is dimmed. A second line appears only when it is needed: the baba runs its old code because the new one failed, with `Try again`, or another voss runs it now.
 - **Waiting calls** stand above the list with `Approve` and `Decline` in place. On a baba's or a skill's page they float over it.
 - **New baba:** under the list, every skill whose blueprint has a screen, with the left half of the pill. A click always opens a new baba, never an existing one. `Other skills` unfolds the rest, and each leads to its own page. In a home without babas, `New baba` with a line about each skill is the page. A home without skills says how to add one.
 - **Names and avatars.** `Rename` edits the name in place, and an empty one brings back the name from birth. `New avatar` draws another one, as often as the person likes. Neither is a change to the work, so the baba keeps its place in the list.
@@ -152,7 +186,7 @@ Browsers resolve every `*.localhost` name to this computer (RFC 6761), so each b
 
 - **Everything resolves at `/`:** libraries, modules, fonts, WASM, workers, and routers work without rewriting a path.
 - **The browser keeps babas apart:** `localStorage`, IndexedDB, caches, and cookies belong to one baba, and no baba can use another's launch token.
-- **Skills build themselves:** `scripts/build-skills.ts` builds the bundled ones, and any other tool may build yours. The host serves, hashes, watches, and runs `dist/`. It never compiles.
+- **Skills build themselves:** `scripts/build-skills.ts` builds the bundled ones, and any other tool may build yours. The voss serves, hashes, watches, and runs `dist/`. It never compiles.
 
 ---
 
@@ -167,14 +201,14 @@ A skill with a screen and a skill without one follow the same contract. The seco
 ├── blueprint.ts       # the program: state and window.__baba (required)
 ├── avatar.svg         # its square image (optional)
 ├── ui/                # the person's screen (optional; React, Three.js, Canvas, anything)
-└── dist/              # what the host runs, built from the above
+└── dist/              # what the voss runs, built from the above
 ```
 
-A skill built before blueprints keeps working: the host also reads `surface.json`, `dist/surface.js`, `window.__surface`, and `handles` in a view.
+A skill built before blueprints keeps working: the voss also reads `surface.json`, `dist/surface.js`, `window.__surface`, and `handles` in a view.
 
 ### How a Program Starts
 
-1. **The program, always.** The runtime evaluates `dist/blueprint.js`, which sets one global. If the baba has state, the host then calls `load(state)`.
+1. **The program, always.** The runtime evaluates `dist/blueprint.js`, which sets one global. If the baba has state, the voss then calls `load(state)`.
    ```ts
    window.__baba = {
      view(route: string): BabaView | Promise<BabaView>
@@ -205,7 +239,7 @@ The agent reads and changes the work through the baba. `SKILL.md` brings it to t
 - **One read per route,** for one role and one level of detail. In `review`, `/` is every review in one line, `/N` is one review, `/N/perspectives/NAME` holds only that reviewer's own findings, and `/N/findings/K` is one finding whole. A read leaves out what its reader must not act on, says nothing twice, and answers an unknown route with the routes that exist.
 - **The route fills in the rest.** An action taken at a route (`baba <babaId> /1/perspectives/lean finding … --gen N`) gets that route in `context`, so its ids need not be repeated.
 - **Answers teach the next call.** A `200` says what changed and what stands now. A `422` names every gap at once (`finding needs where=, summary=`) or every legal value (`review #1 has no perspective "clean" — it has: lean, testing`).
-- **The host formats the text,** the same in Go and in `sdk/core/diff.ts` for `story()` specs: lists line by line, required params first, and whole signatures for actions that appear or change.
+- **The voss formats the text,** the same in Go and in `sdk/core/diff.ts` for `story()` specs: lists line by line, required params first, and whole signatures for actions that appear or change.
 - **The screen has its own route.** A baba whose agent reads are split by role serves the full picture on `/ui`. `useBaba(route)` stays on its route when an agent looks at another one.
 
 ---
@@ -241,27 +275,27 @@ One VM runs a baba at any moment: the **leader**. Only the leader's program chan
 
 ### Who Leads
 
-1. **An agent comes first.** The daemon starts the baba's code in a `HeadlessRuntime`, passes its state through `load()`, and serves `view` and `act`. A program that refuses its own state is stopped, because its next action would write over that state.
-2. **A person opens a tab while the baba runs headless.** The daemon lets the action in progress finish, saves `dump()`, stops the VM, and gives the lead and the state to the tab. Actions that waited go to the tab, so the person sees them happen.
-3. **A second tab opens.** It follows: it receives every new `view` and passes the person's actions to the leader. It can also take the lead. The daemon then saves the first tab's state and gives it to the second.
+1. **An agent comes first.** The voss starts the baba's code in a `HeadlessRuntime`, passes its state through `load()`, and serves `view` and `act`. A program that refuses its own state is stopped, because its next action would write over that state.
+2. **A person opens a tab while the baba runs headless.** The voss lets the action in progress finish, saves `dump()`, stops the VM, and gives the lead and the state to the tab. Actions that waited go to the tab, so the person sees them happen.
+3. **A second tab opens.** It follows: it receives every new `view` and passes the person's actions to the leader. It can also take the lead. The voss then saves the first tab's state and gives it to the second.
 4. **The last tab closes.** The state on disk already holds every acknowledged change, and a leaving page sends its quiet changes too. The baba sleeps until somebody wakes it.
 5. **A person opens a baba before any agent knows it.** The next `baba` call of an agent starts with `opened by person: <skill> (<babaId>)`, and with `closed by person: …` after the tab is closed.
 
 ### Between Hosts
 
-Two hosts can run on one computer, such as the installed service and a build under test.
+Two vosses can run on one computer, such as the installed service and a build under test.
 
-- **The claim is `runtime.json`** beside the state: `{ pid, startedAt, port }` of the host that runs the baba. It is written before a runtime starts and removed when the baba sleeps.
-- **A claim is free when its host is gone:** the process has ended, or `GET /__api/ping` on that port does not answer with the same `startedAt`. A host that is too busy to answer still holds it.
-- **The second host does not run the baba.** It lists it with `runsElsewhere`, and answers every request to open, read, change, rename, reset, or delete it with `423`, `E_LEASE_LOST`, and one sentence that says where the baba runs.
-- **This is a courtesy between hosts, not a lock.** Two hosts that wake the same baba within the same milliseconds can both get it.
+- **The claim is `runtime.json`** beside the state: `{ pid, startedAt, port }` of the voss that runs the baba. It is written before a runtime starts and removed when the baba sleeps.
+- **A claim is free when its voss is gone:** the process has ended, or `GET /__api/ping` on that port does not answer with the same `startedAt`. A voss that is too busy to answer still holds it.
+- **The second voss does not run the baba.** It lists it with `runsElsewhere`, and answers every request to open, read, change, rename, reset, or delete it with `423`, `E_LEASE_LOST`, and one sentence that says where the baba runs.
+- **This is a courtesy between vosses, not a lock.** Two vosses that wake the same baba within the same milliseconds can both get it.
 
 ### Following the Blueprint
 
 A runtime starts and serves only the code in the baba's own `code/`, never the skill's `dist/`.
 
 1. **When:** an awake baba compares its code with its blueprint's on every new build and every edit of `blueprint.json`. A sleeping one does so when it wakes.
-2. **Try:** the new code is copied beside the old and started in a VM of its own, with the baba's state. It must start, accept the state in `load()`, and show its first view. Host calls are refused during the trial, so nothing outside the VM changes. A view that asks the host for something is not judged.
+2. **Try:** the new code is copied beside the old and started in a VM of its own, with the baba's state. It must start, accept the state in `load()`, and show its first view. Host calls are refused during the trial, so nothing outside the VM changes. A view that asks the voss for something is not judged.
 3. **Take:** the new folder takes the place of the old, and an awake baba starts again on it with its state and `gen`.
 4. **Or keep:** if the trial fails, the baba keeps its old code and its state. Its row carries `updateFailed`, a sentence that says why. That code is not tried again by itself: the next different build is, and so is the same one when somebody runs `baba reload`.
 
@@ -273,12 +307,12 @@ A runtime starts and serves only the code in the baba's own `code/`, never the s
 
 ## 5. The Folder of a Baba
 
-Every accepted action that is not quiet is on disk before the daemon answers `200`:
+Every accepted action that is not quiet is on disk before the voss answers `200`:
 
 1. The leader runs `act(action, payload)` and returns `{ ok: true, quiet: false }`.
-2. The daemon raises `gen` by one and notes the change: `{ by, action, summary, at }`.
-3. The daemon calls `dump()` on the leader.
-4. The daemon writes the state (temp file, fsync, rename) and only then answers with the new `gen` and pushes the view to followers.
+2. The voss raises `gen` by one and notes the change: `{ by, action, summary, at }`.
+3. The voss calls `dump()` on the leader.
+4. The voss writes the state (temp file, fsync, rename) and only then answers with the new `gen` and pushes the view to followers.
 
 ```text
 <home>/.baba/babas/
@@ -287,21 +321,21 @@ Every accepted action that is not quiet is on disk before the daemon answers `20
     ├── code/                # its copy of the skill's dist/, with .baba.json: the code's hash and its manifest
     ├── state.json           # { schemaVersion, babaId, skill, name, avatar, title, chosen, homeDir, gen, savedAt, change, state }
     ├── reset.json           # what the last reset cleared, for one undo
-    ├── runtime.json         # which host runs it, only while awake
+    ├── runtime.json         # which voss runs it, only while awake
     └── update-failed.json   # which new code it refused, and why
 ```
 
 - **The place decides.** The folder's name is the id and the folder's home is the home. `homeDir` inside `state.json` is only a note, so a moved home takes its babas along once it is opened in its new place.
-- **Ids are unique across homes.** The daemon finds a baba through the registered homes and the open list. When a copied folder brings the same id into two homes, the one that was last saved where it lies keeps the id, and the other gets a new one.
+- **Ids are unique across homes.** The voss finds a baba through the registered homes and the open list. When a copied folder brings the same id into two homes, the one that was last saved where it lies keeps the id, and the other gets a new one.
 - **A crash loses nothing acknowledged.** Quiet actions (`quiet: true`, such as switching an inspection tab) do not raise `gen` and are not written.
-- **Kept once changed.** A baba counts as changed when its `gen` is above 0 or somebody picked its name or avatar (`chosen`). Any other baba leaves no folder when it is closed or left. What a crashed host left of one is cleared at the next start.
+- **Kept once changed.** A baba counts as changed when its `gen` is above 0 or somebody picked its name or avatar (`chosen`). Any other baba leaves no folder when it is closed or left. What a crashed voss left of one is cleared at the next start.
 - **The name and the avatar** are there from birth. Changing one does not raise `gen`.
 - **A reset** writes a clean state (`state: null`) at the next `gen`, and keeps the name and the avatar. The undo brings the state and its last change back.
-- **A state that cannot be read is an error,** never an empty baba, and the daemon leaves it as it is.
+- **A state that cannot be read is an error,** never an empty baba, and the voss leaves it as it is.
 
 ### Older Saves
 
-Older versions kept every state in `~/.babavoss/state/{babas,tasks}/saves/`. At start, the daemon writes each one into its home, reads it back, and then moves the old file to `state/migrated/`. It deletes nothing. A save in which nothing changed goes there without becoming a baba. A save whose home no longer exists stays where it is, and the log says so. Records with `taskId`, `pageId`, or `projectDir` still read.
+Older versions kept every state in `~/.babavoss/state/{babas,tasks}/saves/`. At start, the voss writes each one into its home, reads it back, and then moves the old file to `state/migrated/`. It deletes nothing. A save in which nothing changed goes there without becoming a baba. A save whose home no longer exists stays where it is, and the log says so. Records with `taskId`, `pageId`, or `projectDir` still read.
 
 ---
 
@@ -315,17 +349,17 @@ A baba reaches the machine only through `host.*` calls. The person trusts the ba
 | `host.fs.write` | writes, creates, or removes a file | paths declared in `blueprint.json` |
 | `host.fs.watch` | reports file changes | paths declared in `blueprint.json` |
 | `host.exec` | runs a program | one executable and its arguments, never a shell string |
-| `host.net` | makes an HTTP request from the host | an absolute `http` or `https` URL |
+| `host.net` | makes an HTTP request from the voss | an absolute `http` or `https` URL |
 | `host.blueprint.read`, `write`, `watch` | reads, writes, and follows the blueprint state of the baba's own skill in its own home (§0) | always this one file |
 
 A path outside the declared ones fails with `E_CAPABILITY_DENIED`, symlinks resolved. That catches mistakes. The other calls need no declaration.
 
 ### Blueprint State
 
-- The host labels these calls itself: `Read blueprint state` and `Watch blueprint state` are a `read`, `Change blueprint state` is a `change`. They are recorded and controlled like every other call.
+- The voss labels these calls itself: `Read blueprint state` and `Watch blueprint state` are a `read`, `Change blueprint state` is a `change`. They are recorded and controlled like every other call.
 - `version` is a hash of the content, and empty while there is no file. Writing what is already there changes nothing.
-- `watch` reports `{ version }` after the file has settled, whoever wrote it: another baba, git, or an editor. The host then asks a baba in a browser for its view again, so its screen follows without further code.
-- A file that is not valid JSON, for example with an unresolved merge conflict, fails to read with `E_BROKEN_STATE` and the line. The host refuses to write over it until somebody repairs it.
+- `watch` reports `{ version }` after the file has settled, whoever wrote it: another baba, git, or an editor. The voss then asks a baba in a browser for its view again, so its screen follows without further code.
+- A file that is not valid JSON, for example with an unresolved merge conflict, fails to read with `E_BROKEN_STATE` and the line. The voss refuses to write over it until somebody repairs it.
 
 ### Labels
 
@@ -335,11 +369,11 @@ Every host call accepts three optional fields, written by the skill's author:
 - **`kind`**: `read` | `change` (alters something local) | `send` (others will see it) | `run` (starts something).
 - **`sensitive: true`**: keeps the call's arguments and URL query out of the audit log.
 
-The host never guesses a kind and has no argument pattern rules. A call without these fields still works and is recorded as unlabelled.
+The voss never guesses a kind and has no argument pattern rules. A call without these fields still works and is recorded as unlabelled.
 
 ### Cause
 
-Each call is linked to what caused it: who, and through which action or view. The host sends this cause along with every `view` and `act`, and the injected bridge returns it on each `host.*` call made while that operation runs, so older bundles are linked too. A call made after a timer or another untracked wait has no known cause. It is recorded with actor `system`, never with a guess.
+Each call is linked to what caused it: who, and through which action or view. The voss sends this cause along with every `view` and `act`, and the injected bridge returns it on each `host.*` call made while that operation runs, so older bundles are linked too. A call made after a timer or another untracked wait has no known cause. It is recorded with actor `system`, never with a guess.
 
 ### Controls (`settings.calls`)
 
@@ -361,30 +395,30 @@ The person decides which calls need them. Controls live in the 3-layer settings 
 
 ### Held Calls
 
-1. The host keeps a held call in memory. Studio shows its label, target, and cause with `Approve` and `Decline` above every page of its home. Other homes show only a dot.
+1. The voss keeps a held call in memory. Studio shows its label, target, and cause with `Approve` and `Decline` above every page of its home. Other homes show only a dot.
 2. Waiting does not count against the call's own timeout and is recorded apart from its latency (`waitMs`). The baba stays usable meanwhile.
 3. The agent whose action waits gets `202 Waiting` (CLI exit code `4`), naming the call and where to approve it. It must not repeat the action. Its next `baba` command reports how it ended.
 4. `Decline` rejects the call in the program with `E_DECLINED`. A call that is turned off rejects with `E_OFF`.
-5. If the host restarts or the baba closes, the held call is dropped and never runs. A restart also loses the notice of how the action ended.
+5. If the voss restarts or the baba closes, the held call is dropped and never runs. A restart also loses the notice of how the action ended.
 
 `GET /__api/calls` lists held calls; `POST /__api/calls/<id>` with `{ approve }` answers one.
 
 ### How a Call Travels
 
-1. When a runtime takes a baba, the host creates a random `launchToken` bound to that baba, its skill, and this one launch. The page uses it to open its WebSocket.
+1. When a runtime takes a baba, the voss creates a random `launchToken` bound to that baba, its skill, and this one launch. The page uses it to open its WebSocket.
 2. The page's CSP allows no other connection, so everything that leaves it is a `host.*` call and is measured.
-3. A call is `{ id, method, params, cause? }`. The host checks that the sender still runs the baba, checks file paths, and applies the person's control.
-4. The host runs the call, records the outcome in the baba's audit log, and answers with the result or a typed error.
+3. A call is `{ id, method, params, cause? }`. The voss checks that the sender still runs the baba, checks file paths, and applies the person's control.
+4. The voss runs the call, records the outcome in the baba's audit log, and answers with the result or a typed error.
 
 ---
 
 ## 7. Agent CLI (`baba`), Net Diffs & Optimistic Concurrency
 
-The agent interacts with Baba Studio strictly through the `baba` CLI (built from `backend/cmd/baba` + `backend/internal/cli`, talking to the Go Host Daemon on `127.0.0.1:7777`).
+The agent interacts with Baba Studio strictly through the `baba` CLI (built from `backend/cmd/baba` + `backend/internal/cli`), which talks to the voss on `127.0.0.1:7777`.
 
 ### Pull-Based Per-Route Net Diffs
 
-- The Host Daemon maintains a per-agent cursor keyed by `(babaId, route)`: `{ lastGen, lastView }`.
+- The voss maintains a per-agent cursor keyed by `(babaId, route)`: `{ lastGen, lastView }`.
 - **First read of a route** (or with `--full`): returns the full `ViewSnapshot` (`gen`, `route`, `facts`, `actions`, `links`).
 - **Subsequent reads of the same route**: returns a compact **net diff** against `lastView` (changed/added/removed `facts`, changed `actions`, current `gen`). If nothing changed, returns `unchanged (gen N)`.
 - This keeps agent context windows lean without relying on brittle push streams.
@@ -392,8 +426,8 @@ The agent interacts with Baba Studio strictly through the `baba` CLI (built from
 ### `--gen N` Optimistic Concurrency
 
 - Every command that changes a baba carries `--gen N` — the generation the agent last observed.
-- Before dispatching `act` to the leader, the daemon checks `currentGen === N`.
-- If `currentGen !== N` (for instance, the person edited the state in their browser tab), the daemon does **not** execute the action. It returns **`409 Conflict`** along with the current `gen` and the net diff since `N`.
+- Before dispatching `act` to the leader, the voss checks `currentGen === N`.
+- If `currentGen !== N` (for instance, the person edited the state in their browser tab), the voss does **not** execute the action. It returns **`409 Conflict`** along with the current `gen` and the net diff since `N`.
 - The agent reads what the human did and decides whether to re-apply, adapt, or defer.
 
 ### `-e` Batching
@@ -409,7 +443,7 @@ The agent interacts with Baba Studio strictly through the `baba` CLI (built from
 ### Lists, Names, and Changes
 
 - `baba list` shows the awake babas with their runtime (`browser` | `headless`) and `gen`. `--all` adds the sleeping ones (`closed`).
-- A second line says its name, its title in quotes, and its last change: action, who, how long ago, and the program's own summary. More lines follow only when the baba runs in another host or refused new code.
+- A second line says its name, its title in quotes, and its last change: action, who, how long ago, and the program's own summary. More lines follow only when the baba runs in another voss or refused new code.
 - `baba rename <babaId> "<name>"` changes its name. `""` brings back the one from birth.
 - `baba avatar <babaId> [file.svg]` draws it a new avatar, or gives it a square SVG.
 - `baba reload <babaId>` starts a baba again on its blueprint's newest code, also on code it refused before, and prints why if it refuses it again.
@@ -438,7 +472,7 @@ Every line is a self-contained JSON record with `ts`, `babaId`, `skill`, `actor`
 
 ### Built-In Self-Diagnostics Analyzer
 
-A pure analyzer in `backend/internal/core/` reads `audit/<babaId>.jsonl` (with optional `bundleSha256` and lightweight view/act structural metrics stamped by the daemon — never raw payloads) and flags concrete health and program-quality signals:
+A pure analyzer in `backend/internal/core/` reads `audit/<babaId>.jsonl` (with optional `bundleSha256` and lightweight view/act structural metrics stamped by the voss — never raw payloads) and flags concrete health and program-quality signals:
 
 - **View bloat (`view_bloat`)**: routes whose `viewBytes` exceed budget (causing agent context drag).
 - **Unstructured facts (`unstructured_fact`)**: non-`/ui` agent routes with a single fact exceeding `1 KB` or nesting depth `> 3`.
@@ -478,7 +512,7 @@ A time window (all, 24 hours, 1 hour) applies to host calls, the journal, and ev
 
 ## 9. The Data Folder (`~/.babavoss/`)
 
-**Stopping the OS service stops only the daemon** (`KillMode=process`, `AbandonProcessGroup`): a process a baba launched in the background, like a dev server, outlives a restart or an update of Studio.
+**Stopping the OS service stops only the voss** (`KillMode=process`, `AbandonProcessGroup`): a process a baba launched in the background, like a dev server, outlives a restart or an update of Studio.
 
 Babas live in their homes (§5). The data folder keeps what belongs to no home. It defaults to `~/.babavoss`, and `BABAVOSS_DATA` moves it, or the older `BABAVOSS_HOME` and `SURFACE_HOME`. Tests must set it, with a free port: `BABAVOSS_DATA=$(mktemp -d) BABAVOSS_PORT=0`.
 
@@ -489,13 +523,13 @@ Babas live in their homes (§5). The data folder keeps what belongs to no home. 
 │   ├── audit.json                           # The person's audit settings
 │   └── homes.json                           # Registered homes (read from projects.json until first written)
 ├── state/
-│   ├── open.json                            # Open babas of every home, kept across daemon restarts
+│   ├── open.json                            # Open babas of every home, kept across voss restarts
 │   ├── audit/<babaId>.jsonl                 # Append-only audit log
 │   ├── journals/<repo>-<hash>.json          # Agent journal per repository, shared by its worktrees
 │   ├── journal.json                         # Agent journal for work outside a repository
 │   └── migrated/                            # Old saves that were moved into their homes (§5)
 └── runtime/
-    ├── daemon.json                          # The running daemon's pid, port, version, and local auth token
+    ├── daemon.json                          # The running voss's pid, port, version, and local auth token
     └── logs/daemon.log
 ```
 
@@ -536,14 +570,14 @@ backend/
     │   ├── watcher/              #   watches each skill's SKILL.md, references/, and dist/
     │   ├── service/              #   auto-start service (systemd, launchd)
     │   └── fspicker/             #   finds repositories and worktrees, browses folders
-    ├── daemon/                   # Layer 2: the host's HTTP, WebSocket, and event server
+    ├── daemon/                   # Layer 2: the voss's HTTP, WebSocket, and event server
     │   └── studioembed/          #   the built Studio, embedded
     └── cli/                      # Layer 3: the `baba` command
 frontend/                         # Layer 3: Baba Studio (React, Tailwind v4)
 sdk/
 ├── contracts/                    # Layer 0: types of the program, its manifest, and the wire
 ├── core/                         # Layer 1: defineBlueprint(), story(), diffs, call rules
-├── client/                       # Layer 3: connects a page to the host
+├── client/                       # Layer 3: connects a page to the voss
 └── ui/                           # Layer 3: the optional UI kit (`babavoss/ui`)
 scripts/                          # builds Studio and the bundled skills
 skills/                           # Layer 4: babavoss, explorer, imagine, review, verification

@@ -1,10 +1,10 @@
 # babavoss
 
-A **baba** is living software that a person and AI share: one unit of code and that code's state. babavoss keeps babas alive. One host (`127.0.0.1:7777`) runs them, shows them in **Baba Studio**, and gives agents the same babas through the `baba` CLI.
+A **baba** is living software that a person and AI share: one unit of code and that code's state. A **voss** is the program that keeps babas alive on one machine. It (`127.0.0.1:7777`) runs them, shows them in **Baba Studio**, and gives agents the same babas through the `baba` CLI.
 
 Read [docs/DESIGN.md](./docs/DESIGN.md) before you change architecture, protocol, or file layout. §0 holds the model and its words. Design leads code: use its words, and update it when an invariant changes.
 
-**Plain words only.** *Baba* is the one word of our own. Never bring back `task`, `page`, `surface`, `handle`, `workspace`, or `project` for a baba, blueprint, action, or home. They live on only in the `legacy` files and in the readers of old files.
+**Plain words only.** *Baba* and *voss* are the only words of our own. The code and older docs still say `host` or `daemon` for the voss; `host.*` stays the name programs call. Never bring back `task`, `page`, `surface`, `handle`, `workspace`, or `project` for a baba, blueprint, action, or home. They live on only in the `legacy` files and in the readers of old files.
 
 ## Layers
 
