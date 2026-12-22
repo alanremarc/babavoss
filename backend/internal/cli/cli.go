@@ -311,6 +311,8 @@ Usage:
   baba <babaId|skill> journal "<what went wrong>"    Tell the author of any skill what misled you
   baba [babaId|skill] journal                        Read the home journal, shared by its worktrees
 
+A <babaId> may be the baba's address instead: name, home/name, or voss/home/name (`+"`baba list`"+` shows it).
+
 Flags:
   --headless         Boot baba in headless VM (QuickJS)
   --id <babaId>      Explicit babaId when opening or resuming a saved checkpoint
@@ -580,6 +582,11 @@ func run(ctx context.Context, argv []string, deps Deps) (int, error) {
 		return 1, err
 	}
 
+	if err := findAddressed(ctx, client, info, homeDir, &cmd); err != nil {
+		fmt.Fprintln(deps.Stderr, err.Error())
+		return 1, nil
+	}
+
 	switch cmd.Kind {
 	case CommandSkills:
 		return runSkillsCommand(ctx, cmd, info, homeDir, client, deps)
@@ -615,6 +622,50 @@ func run(ctx context.Context, argv []string, deps Deps) (int, error) {
 	default:
 		return 1, fmt.Errorf("Unsupported command: %s", cmd.Kind)
 	}
+}
+
+// findAddressed puts a babaId in place of every address the command names, such as "foru" or "cl/foru".
+func findAddressed(ctx context.Context, client *http.Client, info *contracts.DaemonInfo, homeDir string, cmd *ParsedCliCommand) error {
+	switch cmd.Kind {
+	case CommandClose, CommandReload, CommandUndo, CommandReset, CommandRename, CommandAvatar, CommandDiagnose, CommandJournal, CommandView, CommandAct:
+		id, err := babaAt(ctx, client, info, homeDir, cmd.BabaID)
+		if err != nil {
+			return err
+		}
+		cmd.BabaID = id
+	case CommandBatch:
+		found := make(map[string]string, len(cmd.Steps))
+		for i, step := range cmd.Steps {
+			id, asked := found[step.BabaID]
+			if !asked {
+				var err error
+				if id, err = babaAt(ctx, client, info, homeDir, step.BabaID); err != nil {
+					return err
+				}
+				found[step.BabaID] = id
+			}
+			cmd.Steps[i].BabaID = id
+		}
+	}
+	return nil
+}
+
+// babaAt asks the voss which baba an address names. A babaId, a skill name, and whatever an older voss cannot
+// answer come back as they are.
+func babaAt(ctx context.Context, client *http.Client, info *contracts.DaemonInfo, homeDir, target string) (string, error) {
+	if strings.TrimSpace(target) == "" {
+		return target, nil
+	}
+	query := url.Values{"target": {target}, "homeDir": {homeDir}}
+	status, raw, err := apiRequest(ctx, client, info, http.MethodGet, "/__api/address?"+query.Encode(), nil)
+	var res contracts.ApiAddressResponse
+	if err == nil && status == http.StatusOK && json.Unmarshal(raw, &res) == nil && res.BabaID != "" {
+		return res.BabaID, nil
+	}
+	if !strings.Contains(target, "/") || err != nil {
+		return target, err
+	}
+	return "", errors.New(extractAPIError(raw, fmt.Sprintf("No baba at %q", target)))
 }
 
 func runServiceCommand(
@@ -1001,6 +1052,9 @@ func describeBaba(p contracts.ApiBabaSummary, now time.Time) []string {
 	parts := make([]string, 0, 3)
 	if p.Name != "" {
 		parts = append(parts, p.Name)
+	}
+	if p.Address != "" {
+		parts = append(parts, "at "+p.Address)
 	}
 	if p.Title != "" {
 		parts = append(parts, strconv.Quote(p.Title))

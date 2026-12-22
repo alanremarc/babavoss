@@ -541,6 +541,50 @@ func TestRename(t *testing.T) {
 	}
 }
 
+func TestAddress(t *testing.T) {
+	b := newCounterBench(t)
+	ctx := context.Background()
+	one, two := b.open(b.d, ""), b.open(b.d, "")
+	name := func(id, name string) {
+		t.Helper()
+		if _, err := b.d.RenameBaba(ctx, id, contracts.ApiRenameBabaRequest{Name: name}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	name(one, "Q3 numbers")
+	address := b.row(b.d, one).Address
+	parts := strings.Split(address, "/")
+	if len(parts) != 3 || parts[0] != vossAddress() || parts[2] != "q3-numbers" {
+		t.Fatalf("address = %q", address)
+	}
+	home := parts[1]
+	for _, target := range []string{"q3-numbers", "Q3 Numbers", home + "/q3-numbers", address, home + "/" + one, one} {
+		if id, err := b.d.BabaAt(ctx, target, b.home); id != one || err != nil {
+			t.Errorf("BabaAt(%q) = (%q, %v), want %s", target, id, err, one)
+		}
+	}
+	if id, err := b.d.BabaAt(ctx, "counter", b.home); id != "" || err != nil {
+		t.Errorf("a skill name = (%q, %v), want nothing", id, err)
+	}
+	for _, target := range []string{"elsewhere/" + home + "/q3-numbers", "nowhere/q3-numbers", home + "/nobody", "a/b/c/d"} {
+		if id, err := b.d.BabaAt(ctx, target, b.home); err == nil {
+			t.Errorf("BabaAt(%q) = %q, want an error", target, id)
+		}
+	}
+	if status, body := b.api(b.info, "GET", "/__api/address?target="+url.QueryEscape(address), nil); status != 200 || body != `{"babaId":"`+one+`"}` {
+		t.Fatalf("GET address = %d %s", status, body)
+	}
+
+	// Two babas of one home with one name go by their ids, and the name alone names neither.
+	name(two, "q3  NUMBERS")
+	if got, want := b.row(b.d, two).Address, parts[0]+"/"+home+"/"+two; got != want {
+		t.Fatalf("address of a shared name = %q, want %q", got, want)
+	}
+	if _, err := b.d.BabaAt(ctx, "q3-numbers", b.home); err == nil || !strings.Contains(err.Error(), one) || !strings.Contains(err.Error(), two) {
+		t.Fatalf("a shared name = %v, want both ids", err)
+	}
+}
+
 func TestLastChangeOfAgentAndPerson(t *testing.T) {
 	b := newCounterBench(t)
 	id := b.open(b.d, "")

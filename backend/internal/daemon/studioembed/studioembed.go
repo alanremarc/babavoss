@@ -69,21 +69,24 @@ type RenderOptions struct {
 	BootID   string
 	HomeDir  string
 	VossName string
-	Version  string
-	Settings *StudioSettings
-	Initial  any
+	// VossAddress is the voss as an address writes it, the first part of "voss/home/baba".
+	VossAddress string
+	Version     string
+	Settings    *StudioSettings
+	Initial     any
 }
 
 type studioBootstrap struct {
-	Port     int            `json:"port"`
-	Token    string         `json:"token"`
-	BootID   string         `json:"bootId"`
-	HomeDir  string         `json:"homeDir"`
-	HomeName string         `json:"homeName"`
-	VossName string         `json:"vossName"`
-	Version  string         `json:"version"`
-	Settings StudioSettings `json:"settings"`
-	Initial  any            `json:"initial,omitempty"`
+	Port        int            `json:"port"`
+	Token       string         `json:"token"`
+	BootID      string         `json:"bootId"`
+	HomeDir     string         `json:"homeDir"`
+	HomeName    string         `json:"homeName"`
+	VossName    string         `json:"vossName"`
+	VossAddress string         `json:"vossAddress"`
+	Version     string         `json:"version"`
+	Settings    StudioSettings `json:"settings"`
+	Initial     any            `json:"initial,omitempty"`
 }
 
 // ServeAsset reads an embedded asset under assets/ by filename, rejecting path traversal.
@@ -193,15 +196,16 @@ func RenderStudioHTML(opts RenderOptions) string {
 	}
 
 	payload := studioBootstrap{
-		Port:     opts.Port,
-		Token:    opts.Token,
-		BootID:   opts.BootID,
-		HomeDir:  opts.HomeDir,
-		HomeName: homeBaseName(opts.HomeDir),
-		VossName: opts.VossName,
-		Version:  version,
-		Settings: settings,
-		Initial:  opts.Initial,
+		Port:        opts.Port,
+		Token:       opts.Token,
+		BootID:      opts.BootID,
+		HomeDir:     opts.HomeDir,
+		HomeName:    homeBaseName(opts.HomeDir),
+		VossName:    opts.VossName,
+		VossAddress: opts.VossAddress,
+		Version:     version,
+		Settings:    settings,
+		Initial:     opts.Initial,
 	}
 
 	raw, err := json.Marshal(payload)

@@ -371,6 +371,14 @@ type ApiBabaSummary struct {
 	UpdateFailed string `json:"updateFailed,omitempty"`
 	// RunsElsewhere is set while another host runs this baba.
 	RunsElsewhere bool `json:"runsElsewhere,omitempty"`
+	// Address names the baba from the outside in: "voss/home/baba". Empty while its home is not known to the voss.
+	Address string `json:"address,omitempty"`
+}
+
+// ApiAddressResponse is returned by GET /__api/address?target=<address>&homeDir=<dir>. BabaID is empty when a single
+// word names no baba, for it may be a skill.
+type ApiAddressResponse struct {
+	BabaID string `json:"babaId"`
 }
 
 // ApiRenameBabaRequest is the body of POST /__api/babas/<babaId>/rename. An empty name brings back the one from birth.

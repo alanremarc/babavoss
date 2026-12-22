@@ -265,6 +265,14 @@ func (d *Daemon) handleAPI(w http.ResponseWriter, r *http.Request) {
 		res.Babas = babasIn(res.Babas, scopeDir)
 		writeJSON(w, http.StatusOK, res)
 
+	case r.Method == http.MethodGet && path == "/__api/address":
+		babaID, err := d.BabaAt(ctx, r.URL.Query().Get("target"), r.URL.Query().Get("homeDir"))
+		if err != nil {
+			writeJSON(w, http.StatusNotFound, apiErrorBody(contracts.E_NOT_FOUND, err.Error()))
+			return
+		}
+		writeJSON(w, http.StatusOK, contracts.ApiAddressResponse{BabaID: babaID})
+
 	case strings.HasPrefix(path, "/__api/babas/") && len(strings.Split(strings.TrimPrefix(path, "/__api/babas/"), "/")) >= 2:
 		rest := strings.TrimPrefix(path, "/__api/babas/")
 		segs := strings.Split(rest, "/")

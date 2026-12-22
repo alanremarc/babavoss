@@ -247,6 +247,8 @@ export interface ApiBabaSummary {
   readonly updateFailed?: string
   /** Another host runs this baba now. */
   readonly runsElsewhere?: boolean
+  /** Names the baba from the outside in: `voss/home/baba`. Absent while its home is not known to the voss. */
+  readonly address?: string
 }
 
 /** `POST /__api/babas/<babaId>/rename`. An empty name brings back the one from birth. */

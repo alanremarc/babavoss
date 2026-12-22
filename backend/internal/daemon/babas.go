@@ -151,6 +151,7 @@ func (d *Daemon) ListBabas(ctx context.Context, includeClosed, drainNotices bool
 		row.StudioURL = d.studioBabaURL(ctx, row.HomeDir, id)
 		byID[id] = row
 	}
+	d.addressBabas(ctx, byID, inFolder)
 
 	babas := make([]contracts.ApiBabaSummary, 0, len(byID))
 	for _, p := range byID {

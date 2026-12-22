@@ -1087,14 +1087,15 @@ func (d *Daemon) serveStudio(w http.ResponseWriter, r *http.Request) {
 		homeDir = d.defaultHomeDir
 	}
 	html := studioembed.RenderStudioHTML(studioembed.RenderOptions{
-		Port:     d.Port(),
-		Token:    d.token,
-		BootID:   d.bootID,
-		HomeDir:  homeDir,
-		VossName: vossName(),
-		Version:  DaemonVersion,
-		Settings: toEmbedSettings(settings),
-		Initial:  initial,
+		Port:        d.Port(),
+		Token:       d.token,
+		BootID:      d.bootID,
+		HomeDir:     homeDir,
+		VossName:    vossName(),
+		VossAddress: vossAddress(),
+		Version:     DaemonVersion,
+		Settings:    toEmbedSettings(settings),
+		Initial:     initial,
 	})
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-store")
