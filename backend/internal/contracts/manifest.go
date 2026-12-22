@@ -105,6 +105,9 @@ const (
 	SkillBundleDev    SkillBundleMode = "dev"
 )
 
+// BlueprintAvatarFile is the blueprint's own square image, beside its manifest.
+const BlueprintAvatarFile = "avatar.svg"
+
 // DiscoveredSkill is a skill located on disk with its manifest and bundle hash.
 type DiscoveredSkill struct {
 	Name         string            `json:"name"`
@@ -116,4 +119,6 @@ type DiscoveredSkill struct {
 	Source       SkillSourceKind   `json:"source"`
 	Mode         SkillBundleMode   `json:"mode"`
 	BundleSha256 string            `json:"bundleSha256"`
+	// Avatar is the content of avatar.svg beside the manifest, or empty.
+	Avatar string `json:"-"`
 }

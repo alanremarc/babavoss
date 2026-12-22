@@ -32,13 +32,15 @@ baba open <skill> [--id <babaId>] [--headless]   new baba, or wake that one; --h
 baba <babaId> [route] [--full]                read; later reads show only what changed
 baba <babaId> [route] <action> k=v --gen N    act; N is the gen you last read
 baba -e "<babaId> …" -e "<babaId> …" --gen N  several steps, stops at the first refusal
-baba rename <babaId> <name>                   name it for its subject
+baba rename <babaId> <name>                   change its name
+baba avatar <babaId> [file.svg]               draw it a new avatar, or give it a square SVG
 baba reset | undo | reload | close <babaId>   clear, take the reset back, restart, put to sleep
 baba <babaId|skill> journal "<text>"          tell the skill's author what misled you
 baba diagnose [babaId]                        what the audit log says went wrong
 ```
 
-- ~~Address the skill~~ → **Address a `babaId`:** Look in `baba list --all` for a baba about the same subject before you open a new one.
+- ~~Address the skill~~ → **Address a `babaId`:** Look in `baba list --all` for a baba about the same subject before you open a new one. The name says which baba it is (`Bolu`), the title in quotes what it is about.
+- **Mute — Renaming it for its subject:** Its title already says that. Rename a baba only when the person asks.
 - **Attend — `409`, the person was here:** Your action did not run. Read the diff in the answer, then adapt or leave their change alone. Never repeat the action blindly. Notices such as `opened by person` tell you what else they did.
 - **Attend — `422`, refused:** Nothing changed. Read the reason and the offered actions, then change the call.
 - **Attend — `202`, waiting (exit code `4`):** The person must approve a host call. Tell them which one, share the URL, and do not repeat the action. Your next `baba` command says how it ended.

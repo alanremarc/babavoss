@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react"
 import type {
   ApiBabasResponse,
+  ApiAvatarBabaResponse,
   ApiBabaSummary,
   ApiCloseBabaResponse,
   ApiOpenBabaResponse,
@@ -237,11 +238,12 @@ export function useBabas({
           url: res.url,
           studioUrl: res.studioUrl,
           updatedAt: new Date().toISOString(),
+          ...(res.name ? { name: res.name } : {}),
         } as const
         setBabas((cur) =>
           cur.some((b) => b.babaId === res.babaId)
             ? cur.map((b) => (b.babaId === res.babaId ? { ...b, ...opened } : b))
-            : [...cur, { babaId: res.babaId, skill: res.skill, homeDir, route: "/", hasSave: res.resumed, ...opened }],
+            : [...cur, { babaId: res.babaId, skill: res.skill, homeDir, route: "/", hasSave: res.resumed, avatar: "", blueprintAvatar: "", ...opened }],
         )
         addOpening(res.babaId)
         warm(res.babaId)
@@ -413,7 +415,18 @@ export function useBabas({
     [addLoading, ask, dropLoading, refresh],
   )
 
-  /** An empty name gives the baba its program's title back. */
+  const redrawBaba = useCallback(
+    async (babaId: string) => {
+      const res = await ask<ApiAvatarBabaResponse>(`/__api${babaPlace(babaId)}/avatar`, {})
+      if (res?.problem) {
+        notify(`${nameOf(babaId)}: ${res.problem}`)
+      }
+      await refresh()
+    },
+    [ask, nameOf, notify, refresh],
+  )
+
+  /** An empty name gives the baba back the one it was born with. */
   const renameBaba = useCallback(
     async (babaId: string, name: string) => {
       const baba = babasRef.current.find((b) => b.babaId === babaId)
@@ -517,6 +530,7 @@ export function useBabas({
     resetBaba,
     undoReset,
     reloadBaba,
+    redrawBaba,
     renameBaba,
   }
 }

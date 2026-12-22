@@ -1,5 +1,6 @@
 // Barrel export for pure TypeScript SDK core (story harness, view diff, capability scopes, host call controls)
 
+export * from "./birth.ts"
 export * from "./blueprint.ts"
 export * from "./calls.ts"
 export * from "./diff.ts"

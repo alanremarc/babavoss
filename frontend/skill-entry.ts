@@ -14,6 +14,8 @@ export interface SkillEntry {
   /** Has a blueprint, so it records audit events. */
   readonly hasBlueprint: boolean
   readonly hasSettings: boolean
+  /** The image of its blueprint. */
+  readonly avatar: string
   readonly promptware?: SkillSummary
   /** Newest change first. */
   readonly babas: readonly ApiBabaSummary[]
@@ -40,6 +42,7 @@ export function skillEntriesOf(
         opensBabas: Boolean(skill?.hasUi),
         hasBlueprint: Boolean(skill || pw?.hasBaba),
         hasSettings: Boolean(skill?.hasSettings),
+        avatar: skill?.avatar ?? `/__avatar/blueprints/${name}.svg`,
         ...(pw ? { promptware: pw } : {}),
         babas: listed.filter((b) => b.skill === name),
       }

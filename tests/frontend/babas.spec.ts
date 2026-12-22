@@ -2,13 +2,14 @@
 
 import { describe, expect, test } from "bun:test"
 import {
+  babaLabel,
   babaName,
+  babaSubject,
   changeSentence,
   filterBabas,
   isOpen,
   listBabas,
   readableAction,
-  skillBeside,
   timeAgo,
 } from "../../frontend/babas.ts"
 import type { ApiBabaSummary, BabaChange } from "../../sdk/contracts/index.ts"
@@ -29,6 +30,8 @@ function baba(babaId: string, more: Partial<ApiBabaSummary> = {}): ApiBabaSummar
     studioUrl: "",
     updatedAt: ago(10),
     hasSave: true,
+    avatar: "",
+    blueprintAvatar: "",
     ...more,
   }
 }
@@ -41,7 +44,7 @@ const change = (by: BabaChange["by"], action: string, summary?: string, minutes 
 })
 
 describe("name", () => {
-  test("the person's name wins, then the program's title, then the skill", () => {
+  test("its name, and until it has one its title or its skill", () => {
     expect(babaName(baba("a", { name: "Login bug", title: "Reviews (3)" }))).toBe("Login bug")
     expect(babaName(baba("a", { title: "Reviews (3)" }))).toBe("Reviews (3)")
     expect(babaName(baba("a"))).toBe("review")
@@ -54,11 +57,13 @@ describe("name", () => {
     expect(babaName(baba("a", { title: "Reviewers" }))).toBe("Reviewers")
   })
 
-  test("the skill stands beside a name that does not already say it", () => {
-    expect(skillBeside(baba("a", { name: "Login bug" }))).toBe("review")
-    expect(skillBeside(baba("a"))).toBeNull()
-    expect(skillBeside(baba("a", { title: "Reviews (3)" }))).toBeNull()
-    expect(skillBeside(baba("a", { skill: "orderscan", title: "Order Scan" }))).toBeNull()
+  test("its subject stands beside the name, unless both say the same", () => {
+    expect(babaSubject(baba("a", { name: "Bolu", title: "Review: login" }))).toBe("login")
+    expect(babaSubject(baba("a", { name: "Bolu" }))).toBe("review")
+    expect(babaSubject(baba("a", { name: "Film check", title: "Film Check" }))).toBeNull()
+    expect(babaSubject(baba("a", { title: "Reviews (3)" }))).toBeNull()
+    expect(babaLabel(baba("a", { name: "Bolu", title: "Reviews (3)" }))).toBe("Bolu · Reviews (3)")
+    expect(babaLabel(baba("a"))).toBe("review")
   })
 })
 

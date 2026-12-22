@@ -226,6 +226,12 @@ func (m RpcDaemonToClient) MarshalJSON() ([]byte, error) {
 			Type string `json:"type"`
 			ID   string `json:"id"`
 		}{Type: m.Type, ID: m.ID})
+	case "vm_birth":
+		return json.Marshal(struct {
+			Type    string `json:"type"`
+			ID      string `json:"id"`
+			Payload any    `json:"payload"`
+		}{Type: m.Type, ID: m.ID, Payload: m.Payload})
 	case "vm_load":
 		return json.Marshal(struct {
 			Type     string `json:"type"`
@@ -296,6 +302,7 @@ type ApiSkillSummary struct {
 	Source       SkillSourceKind        `json:"source,omitempty"`
 	Mode         SkillBundleMode        `json:"mode"`
 	HasUI        bool                   `json:"hasUi"`
+	Avatar       string                 `json:"avatar"`
 	HasSettings  bool                   `json:"hasSettings,omitempty"`
 	BundleSha256 string                 `json:"bundleSha256"`
 	Capabilities CapabilityDeclarations `json:"capabilities"`
@@ -348,6 +355,8 @@ type OpenBabaRecord struct {
 	HomeDir  string `json:"homeDir"`
 	Title    string `json:"title,omitempty"`
 	OpenedAt string `json:"openedAt"`
+	// Birth is kept here for a baba in which nothing changed yet, since it has no save.
+	Birth
 }
 
 // ApiBabaSummary is a baba row returned by GET /__api/babas.
@@ -366,8 +375,12 @@ type ApiBabaSummary struct {
 	HasSave   bool            `json:"hasSave"`
 	// CanUndo says the state cleared by the last reset is still kept.
 	CanUndo bool `json:"canUndo,omitempty"`
-	// Name is given by a person or an agent. Show it before Title.
-	Name   string      `json:"name,omitempty"`
+	// Name is who the baba is, from its birth. Title is what it is about now.
+	Name string `json:"name,omitempty"`
+	// Avatar and BlueprintAvatar are the addresses of the two images that make up its pill.
+	Avatar          string `json:"avatar"`
+	BlueprintAvatar string `json:"blueprintAvatar"`
+
 	Change *BabaChange `json:"change,omitempty"`
 	// UpdateFailed says why this baba stays on its old code: its blueprint's new code did not start or did not accept its state.
 	UpdateFailed string `json:"updateFailed,omitempty"`
@@ -375,7 +388,7 @@ type ApiBabaSummary struct {
 	RunsElsewhere bool `json:"runsElsewhere,omitempty"`
 }
 
-// ApiRenameBabaRequest is the body of POST /__api/babas/<babaId>/rename. An empty name returns the baba to its title.
+// ApiRenameBabaRequest is the body of POST /__api/babas/<babaId>/rename. An empty name brings back the one from birth.
 type ApiRenameBabaRequest struct {
 	Name    string `json:"name"`
 	HomeDir string `json:"homeDir,omitempty"`
@@ -386,6 +399,21 @@ type ApiRenameBabaResponse struct {
 	OK     bool   `json:"ok"`
 	BabaID string `json:"babaId"`
 	Name   string `json:"name,omitempty"`
+}
+
+// ApiAvatarBabaRequest is the body of POST /__api/babas/<babaId>/avatar. Without an SVG the baba gets a newly drawn avatar.
+type ApiAvatarBabaRequest struct {
+	SVG     string `json:"svg,omitempty"`
+	HomeDir string `json:"homeDir,omitempty"`
+}
+
+// ApiAvatarBabaResponse is returned by POST /__api/babas/<babaId>/avatar.
+type ApiAvatarBabaResponse struct {
+	OK     bool   `json:"ok"`
+	BabaID string `json:"babaId"`
+	Name   string `json:"name,omitempty"`
+	// Problem says why the blueprint's own rule was not used.
+	Problem string `json:"problem,omitempty"`
 }
 
 // ApiBabasResponse is returned by GET /__api/babas.
@@ -417,6 +445,7 @@ type ApiOpenBabaRequest struct {
 type ApiOpenBabaResponse struct {
 	BabaID    string          `json:"babaId"`
 	Skill     string          `json:"skill"`
+	Name      string          `json:"name,omitempty"`
 	Runtime   BabaRuntimeKind `json:"runtime"`
 	Gen       int             `json:"gen"`
 	URL       string          `json:"url"`

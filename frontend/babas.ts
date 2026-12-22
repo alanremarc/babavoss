@@ -10,7 +10,7 @@ function plainTitle(baba: ApiBabaSummary): string {
   return raw.replace(new RegExp(`^${escaped}\\s*[:·—-]\\s*`, "i"), "").trim() || raw
 }
 
-/** What the baba is called when nobody named it. */
+/** What the baba is called while it has no name yet. */
 export function unnamedLabel(baba: ApiBabaSummary): string {
   return plainTitle(baba) || baba.skill
 }
@@ -19,11 +19,16 @@ export function babaName(baba: ApiBabaSummary): string {
   return baba.name?.trim() || unnamedLabel(baba)
 }
 
-/** The skill beside the name, unless the name already begins with it: "Order Scan" of orderscan needs no reminder. */
-export function skillBeside(baba: ApiBabaSummary): string | null {
-  const letters = (text: string): string => text.toLowerCase().replace(/[^a-z0-9]/g, "")
+/** What the baba is about now, beside its name: its program's title, or its skill until it has one. */
+export function babaSubject(baba: ApiBabaSummary): string | null {
+  const subject = unnamedLabel(baba)
 
-  return letters(babaName(baba)).startsWith(letters(baba.skill)) ? null : baba.skill
+  return subject.toLowerCase() === babaName(baba).toLowerCase() ? null : subject
+}
+
+/** Who and what in one line. */
+export function babaLabel(baba: ApiBabaSummary): string {
+  return [babaName(baba), babaSubject(baba)].filter(Boolean).join(" · ")
 }
 
 export function isAwake(baba: ApiBabaSummary): boolean {
@@ -122,7 +127,7 @@ export function filterBabas(babas: readonly ApiBabaSummary[], query: string): re
   }
 
   return babas.filter((baba) => {
-    const text = `${babaName(baba)} ${baba.skill} ${baba.babaId} ${baba.change ? changeSentence(baba.change) : ""}`.toLowerCase()
+    const text = `${babaLabel(baba)} ${baba.skill} ${baba.babaId} ${baba.change ? changeSentence(baba.change) : ""}`.toLowerCase()
 
     return words.every((word) => text.includes(word))
   })

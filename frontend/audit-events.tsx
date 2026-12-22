@@ -16,7 +16,7 @@ export const SEVERITY_TEXT: Readonly<Record<Severity, string>> = { error: "text-
 
 /** The columns of the baba list on the home page. */
 const GRID =
-  "grid min-h-7 w-full grid-cols-[1.125rem_minmax(0,1fr)_auto] items-center gap-x-2.5 rounded-[5px] px-2 text-left text-body max-sm:py-1.5 sm:grid-cols-[1.125rem_minmax(0,1fr)_minmax(0,3fr)_auto]"
+  "grid min-h-7 w-full grid-cols-[2.25rem_minmax(0,1fr)_auto] items-center gap-x-2.5 rounded-[5px] px-2 text-left text-body max-sm:py-1.5 sm:grid-cols-[2.25rem_minmax(0,1fr)_minmax(0,3fr)_auto]"
 
 function clock(at: string): string {
   const date = new Date(at)
@@ -34,7 +34,7 @@ function EventRow({ line, name, onOpen }: { readonly line: AuditLine; readonly n
       title={[line.text, line.detail].filter(Boolean).join("\n")}
       className={cn(GRID, onOpen && cn("cursor-pointer hover:bg-foreground/[0.07]", RING))}
     >
-      <BabaAvatar babaId={line.babaId} className="size-4.5" />
+      <BabaAvatar baba={line} className="h-4.5" />
       <span className="truncate text-foreground/90">{name}</span>
       <span className="flex min-w-0 items-baseline gap-2 text-meta max-sm:col-span-2 max-sm:col-start-2 max-sm:row-start-2">
         <span className="min-w-0 truncate text-muted-foreground">

@@ -40,6 +40,8 @@ export interface BlueprintSpec<TState> {
     context?: ActContext,
   ) => ActResult | Promise<ActResult>
   readonly load?: (snapshot: unknown) => TState
+  /** The blueprint's own rule for the name and the avatar of a new baba. */
+  readonly birth?: BabaProgram["birth"]
   readonly enforceOfferedActions?: boolean
 }
 
@@ -88,6 +90,8 @@ export function defineBlueprint<TState>(spec: BlueprintSpec<TState>): BabaProgra
         state = cloneJson(snapshot as TState)
       }
     },
+
+    ...(spec.birth ? { birth: spec.birth } : {}),
   }
 }
 

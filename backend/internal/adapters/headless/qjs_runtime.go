@@ -1150,7 +1150,7 @@ const qjsBootstrapJS = `(function() {
       return;
     }
 
-    if (msg.type === "vm_view" || msg.type === "vm_act" || msg.type === "vm_dump" || msg.type === "vm_load") {
+    if (msg.type === "vm_view" || msg.type === "vm_act" || msg.type === "vm_dump" || msg.type === "vm_load" || msg.type === "vm_birth") {
       const reqId = String(msg.id || "");
       (async () => {
         try {
@@ -1165,6 +1165,10 @@ const qjsBootstrapJS = `(function() {
             result = await descend(msg.cause, () => programRef.act(msg.action, msg.payload, msg.route ? { route: msg.route } : undefined));
           } else if (msg.type === "vm_dump") {
             result = await programRef.dump();
+          } else if (msg.type === "vm_birth") {
+            const rule = typeof programRef.birth === "function";
+            const born = rule ? await programRef.birth(msg.payload) : null;
+            result = { rule, name: born && born.name, avatar: born && born.avatar };
           } else {
             await programRef.load(msg.snapshot);
             result = { ok: true };

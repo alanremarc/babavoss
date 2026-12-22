@@ -46,6 +46,7 @@ func (d *Daemon) ListSkills(ctx context.Context, homeDir, scope string) (contrac
 			HasSettings:  skill.Manifest.Settings && skill.UIPath != "",
 			BundleSha256: skill.BundleSha256,
 			Capabilities: caps,
+			Avatar:       blueprintAvatarURL(homeDir, skill.Name, skill.Avatar),
 		}
 		skills = append(skills, summary)
 	}
@@ -76,6 +77,8 @@ func (d *Daemon) ListBabas(ctx context.Context, includeClosed, drainNotices bool
 		return alive
 	}
 
+	unborn := false
+	avatars := make(map[string]string)
 	byID := make(map[string]contracts.ApiBabaSummary)
 	inFolder := make(map[string]contracts.ApiBabaSummary, len(stored))
 	for _, baba := range stored {
@@ -92,6 +95,8 @@ func (d *Daemon) ListBabas(ctx context.Context, includeClosed, drainNotices bool
 		if env := baba.Save; env != nil {
 			row.Skill, row.Name, row.Title, row.Change = env.Skill, env.Name, env.Title, env.Change
 			row.Gen, row.UpdatedAt = env.Gen, env.SavedAt
+			avatars[baba.BabaID] = env.Avatar
+			unborn = unborn || d.unborn(baba)
 		}
 		inFolder[baba.BabaID] = row
 		if row.HasSave && includeClosed {
@@ -107,6 +112,12 @@ func (d *Daemon) ListBabas(ctx context.Context, includeClosed, drainNotices bool
 		row.Skill, row.Open = rec.Skill, true
 		if row.Title == "" {
 			row.Title = rec.Title
+		}
+		if row.Name == "" {
+			row.Name = rec.Name
+		}
+		if avatars[rec.BabaID] == "" {
+			avatars[rec.BabaID] = rec.Avatar
 		}
 		if row.UpdatedAt == "" {
 			row.UpdatedAt = rec.OpenedAt
@@ -124,6 +135,7 @@ func (d *Daemon) ListBabas(ctx context.Context, includeClosed, drainNotices bool
 		row.HasSave = row.HasSave || snap.Gen > 0
 		if slot := d.getSlot(snap.BabaID); slot != nil {
 			row.Name, row.Change = slot.getName(), slot.getChange()
+			avatars[snap.BabaID] = slot.getAvatar()
 			if title := slot.getTitle(); title != "" {
 				row.Title = title
 			}
@@ -131,7 +143,10 @@ func (d *Daemon) ListBabas(ctx context.Context, includeClosed, drainNotices bool
 		byID[snap.BabaID] = row
 	}
 
+	blueprints := d.blueprintAvatars(ctx)
 	for id, row := range byID {
+		row.Avatar = babaAvatarURL(id, avatars[id])
+		row.BlueprintAvatar = blueprintAvatarURL(row.HomeDir, row.Skill, d.drawnFor(row.HomeDir, id, row.Skill, blueprints)) + "&baba=" + url.QueryEscape(id)
 		row.URL = d.babaURL(row.Skill, id)
 		row.StudioURL = d.studioBabaURL(ctx, row.HomeDir, id)
 		byID[id] = row
@@ -147,6 +162,10 @@ func (d *Daemon) ListBabas(ctx context.Context, includeClosed, drainNotices bool
 		}
 		return babas[i].BabaID < babas[j].BabaID
 	})
+
+	if unborn {
+		go d.bearUnborn()
+	}
 
 	var notices []contracts.BabaNotice
 	if drainNotices {

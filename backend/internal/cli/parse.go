@@ -29,6 +29,7 @@ const (
 	CommandUndo     CommandKind = "undo"
 	CommandReset    CommandKind = "reset"
 	CommandRename   CommandKind = "rename"
+	CommandAvatar   CommandKind = "avatar"
 	CommandDiagnose CommandKind = "diagnose"
 	CommandJournal  CommandKind = "journal"
 	CommandBatch    CommandKind = "batch"
@@ -496,7 +497,7 @@ func ParseCliArgs(argv []string) (ParsedCliCommand, error) {
 
 	case "rename":
 		if len(positional) < 3 || positional[1] == "" {
-			return ParsedCliCommand{}, errors.New(`Usage: baba rename <babaId> "<name>" ("" goes back to the title)`)
+			return ParsedCliCommand{}, errors.New(`Usage: baba rename <babaId> "<name>" ("" brings back the name from birth)`)
 		}
 		return ParsedCliCommand{
 			Kind:   CommandRename,
@@ -504,6 +505,16 @@ func ParseCliArgs(argv []string) (ParsedCliCommand, error) {
 			Text:   strings.Join(positional[2:], " "),
 			Flags:  flags,
 		}, nil
+
+	case "avatar":
+		if len(positional) < 2 || len(positional) > 3 || positional[1] == "" {
+			return ParsedCliCommand{}, errors.New("Usage: baba avatar <babaId> [file.svg] (without a file it draws a new one)")
+		}
+		cmd := ParsedCliCommand{Kind: CommandAvatar, BabaID: positional[1], Flags: flags}
+		if len(positional) == 3 {
+			cmd.Text = positional[2]
+		}
+		return cmd, nil
 
 	case "pack":
 		return ParsedCliCommand{}, errors.New("`baba pack` is not built into the Go host binary; build skill dist/ bundles with your skill toolchain")

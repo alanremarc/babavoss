@@ -100,7 +100,7 @@ func (d *Daemon) persistCheckpoint(ctx context.Context, slot *babaRuntimeSlot, l
 // changed says whether an awake baba holds anything worth keeping. A sleeping one is judged by its folder.
 func (d *Daemon) changed(slot *babaRuntimeSlot) bool {
 	snap, _ := d.babas.Get(slot.babaID)
-	return snap.Gen > 0 || slot.getName() != ""
+	return snap.Gen > 0 || slot.getIdentity().chosen
 }
 
 // settle ends a baba's run on this host. A baba in which nothing changed leaves nothing behind; any other is free for
@@ -206,6 +206,7 @@ func (d *Daemon) wakeLocked(ctx context.Context, slot *babaRuntimeSlot) (*contra
 	if err := d.claim(slot); err != nil {
 		return nil, err
 	}
+	d.bornLocked(ctx, slot)
 	_, err = d.followBlueprint(ctx, slot, func() (any, error) { return stateOf(saved), nil }, false)
 	return saved, err
 }
@@ -350,6 +351,7 @@ func (d *Daemon) knownBaba(ctx context.Context, babaID string) (*babaRuntimeSlot
 	}
 	slot := d.getOrCreateSlot(babaID, open.Skill, home)
 	slot.setTitle(open.Title)
+	slot.setBirth(open.Birth)
 	return slot, nil
 }
 
@@ -394,12 +396,9 @@ func (d *Daemon) resolveBaba(ctx context.Context, target, homeDir string) (*baba
 	return nil, fmt.Errorf(`%q is a skill name, not a babaId. Available tabs: %s — pass an explicit babaId or run "baba open %s"`, target, strings.Join(labels, ", "), skill.Name)
 }
 
-// displayName is what a list calls a baba: the name it was given, or the title its program shows.
+// displayName is what a list calls a baba: its name, and what it is about now.
 func displayName(name, title string) string {
-	if name != "" {
-		return name
-	}
-	return strings.TrimSpace(title)
+	return strings.Trim(strings.TrimSpace(name)+" · "+strings.TrimSpace(title), " ·")
 }
 
 func (d *Daemon) stopSlotRuntimes(ctx context.Context, slot *babaRuntimeSlot, closeReason string) {
@@ -484,6 +483,9 @@ func (d *Daemon) OpenBaba(ctx context.Context, req contracts.ApiOpenBabaRequest)
 		if err == nil {
 			err = d.checkHere(slot)
 		}
+		if err == nil {
+			d.bornLocked(ctx, slot)
+		}
 		if err == nil && req.Headless {
 			_, err = d.ensureLeaderLocked(ctx, slot)
 		}
@@ -495,13 +497,14 @@ func (d *Daemon) OpenBaba(ctx context.Context, req contracts.ApiOpenBabaRequest)
 
 	homeDir = slot.getHomeDir()
 	snap, _ := d.babas.Get(babaID)
-	d.recordOpenBaba(babaID, slot.skill, homeDir, slot.getTitle())
+	d.recordOpenBaba(slot)
 	d.emitStudioEvent(contracts.StudioEventBabasChanged, map[string]any{"babaId": babaID})
 	d.emitStudioEvent(contracts.StudioEventHomesChanged, map[string]any{"babaId": babaID})
 
 	return contracts.ApiOpenBabaResponse{
 		BabaID:    babaID,
 		Skill:     slot.skill,
+		Name:      slot.getName(),
 		Runtime:   snap.Runtime,
 		Gen:       snap.Gen,
 		URL:       d.babaURL(slot.skill, babaID),

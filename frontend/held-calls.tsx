@@ -38,7 +38,7 @@ function HeldCallCard({ call, floating }: { readonly call: HeldCall; readonly fl
     >
       <div className="flex min-w-0 flex-1 gap-2.5">
         <span className="relative mt-px h-fit shrink-0">
-          <BabaAvatar babaId={call.babaId} className="size-4.5" />
+          <BabaAvatar baba={baba ?? call} className="h-4.5" />
           <span aria-hidden className="absolute -top-0.5 -right-0.5 size-1.5 animate-pulse rounded-full bg-destructive ring-2 ring-card" />
         </span>
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">

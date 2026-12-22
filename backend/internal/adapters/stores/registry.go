@@ -295,6 +295,7 @@ func (r *FileSkillRegistry) buildDiscoveredSkill(skillDir string, source contrac
 	}
 
 	return &contracts.DiscoveredSkill{
+		Avatar:       r.readAvatar(absDir),
 		Name:         manifest.Name,
 		Dir:          absDir,
 		DistDir:      distDir,
@@ -404,6 +405,32 @@ func (r *FileSkillRegistry) walkCandidateSkills(
 	}
 
 	return nil
+}
+
+// readAvatar reads the image a blueprint's author drew, or "" when there is none that can be used.
+func (r *FileSkillRegistry) readAvatar(skillDir string) string {
+	file := filepath.Join(skillDir, contracts.BlueprintAvatarFile)
+	raw, err := os.ReadFile(file)
+	if err != nil {
+		return ""
+	}
+	svg, err := core.CleanAvatar(string(raw))
+	if err != nil && r.OnManifestWarning != nil {
+		r.OnManifestWarning(file, []string{err.Error()})
+	}
+	return svg
+}
+
+// Avatars reads the images of a home's blueprints by skill name, without looking at their code.
+func (r *FileSkillRegistry) Avatars(ctx context.Context, homeDir string) (map[string]string, error) {
+	drawn := make(map[string]string)
+	err := r.walkCandidateSkills(ctx, homeDir, func(candidateDir string, _ contracts.SkillSourceKind, manifest contracts.BlueprintManifest) (bool, error) {
+		if _, exists := drawn[manifest.Name]; !exists {
+			drawn[manifest.Name] = r.readAvatar(candidateDir)
+		}
+		return false, nil
+	})
+	return drawn, err
 }
 
 // Discover scans home roots first, then global roots, deduplicating by skill name and sorting by name.

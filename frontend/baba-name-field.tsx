@@ -35,7 +35,7 @@ export function BabaNameField({
     }
     over.current = true
     const value = ref.current?.value.trim() ?? ""
-    // The program's title shown as the start of the edit is not a name until it is changed.
+    // A title shown because there is no name yet is not a name until it is changed.
     if (keep && (baba.name || value !== unnamedLabel(baba))) {
       void renameBaba(baba.babaId, value)
     }

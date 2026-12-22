@@ -6,7 +6,7 @@ import type { ApiBabaSummary } from "../sdk/contracts/index.ts"
 import { BabaAvatar } from "./baba-avatar.tsx"
 import { BabaMenuItems } from "./baba-menu.tsx"
 import { BabaNameField } from "./baba-name-field.tsx"
-import { babaName, skillBeside } from "./babas.ts"
+import { babaLabel, babaName, babaSubject } from "./babas.ts"
 import { useStudio } from "./context.tsx"
 import { RightClickMenu } from "./right-click-menu.tsx"
 
@@ -45,6 +45,7 @@ export function BabaPill({
   const busy = opening || closing
   const unread = unreadIds.has(baba.babaId)
   const name = babaName(baba)
+  const subject = babaSubject(baba)
 
   return (
     <RightClickMenu
@@ -68,10 +69,10 @@ export function BabaPill({
       <button
         type="button"
         role="tab"
-        aria-label={name}
+        aria-label={babaLabel(baba)}
         aria-selected={active}
         aria-keyshortcuts="Shift+F10"
-        title={[name, skillBeside(baba)].filter(Boolean).join(" · ")}
+        title={`${babaLabel(baba)}\n${baba.skill}`}
         onClick={() => onSelect(baba.babaId)}
         onMouseDown={(e) => e.button === 1 && e.preventDefault()}
         onAuxClick={(e) => {
@@ -83,7 +84,7 @@ export function BabaPill({
         className="flex min-w-0 flex-1 cursor-pointer items-center rounded-full text-left outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
       >
         <span className="relative shrink-0">
-          <BabaAvatar babaId={baba.babaId} muted={busy} className="size-6" />
+          <BabaAvatar baba={baba} muted={busy} className="h-6" />
           {(unread || baba.runtime === "headless") && (
             <span
               aria-hidden
@@ -93,7 +94,10 @@ export function BabaPill({
         </span>
         {!renaming && (
           <Unfold open={!folded}>
-            <span className="truncate pr-2.5 pl-1.5">{name}</span>
+            <span className="truncate pr-2.5 pl-1.5">
+              <span className="font-medium">{name}</span>
+              {subject && <span className="pl-1.5 text-muted-foreground">{subject}</span>}
+            </span>
           </Unfold>
         )}
       </button>

@@ -2,7 +2,7 @@
 
 import type { CallLabel } from "./calls.ts"
 import type { HostErrorShape } from "./errors.ts"
-import type { BlueprintState } from "./save.ts"
+import type { Birth, BlueprintState } from "./save.ts"
 import type { ConfigLayer } from "./scope.ts"
 import type { LayeredSkillSettingsSnapshot, SkillSettingsValues } from "./settings.ts"
 
@@ -47,11 +47,23 @@ export interface ActContext {
   readonly route?: string
 }
 
+export interface BirthInput {
+  /** Follows from the baba's id. The same input must give the same answer. */
+  readonly seed: string
+  /** The names of the other babas in the home. */
+  readonly taken: readonly string[]
+}
+
 export interface BabaProgram {
   view(route: string): BabaView | Promise<BabaView>
   act(action: string, payload?: unknown, context?: ActContext): ActResult | Promise<ActResult>
   dump(): unknown | Promise<unknown>
   load(snapshot: unknown): void | Promise<void>
+  /**
+   * Optional. Gives a new baba its name and its avatar, a square SVG. Whatever is left out, taken, or unusable comes
+   * from the host's own rule. It runs once, before the baba lives, without any state and without the host.
+   */
+  birth?(input: BirthInput): Birth | Promise<Birth>
 }
 
 export type BabaRuntime = BabaProgram

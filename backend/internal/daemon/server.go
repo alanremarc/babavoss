@@ -103,6 +103,13 @@ func isSettingsBabaID(babaID string) bool {
 	return babaID == "baba-settings" || strings.HasPrefix(babaID, "baba-settings-")
 }
 
+// identity is who a baba is, apart from its state.
+type identity struct {
+	name   string
+	avatar string
+	chosen bool // by a person or an agent, after birth
+}
+
 type babaRuntimeSlot struct {
 	babaID string
 	skill  string
@@ -112,7 +119,7 @@ type babaRuntimeSlot struct {
 
 	mu               sync.Mutex
 	homeDir          string
-	name             string
+	identity         identity
 	title            string
 	change           *contracts.BabaChange
 	program          *contracts.DiscoveredSkill // the baba's own code, as its runtime runs it
@@ -144,15 +151,16 @@ func (s *babaRuntimeSlot) expectsPage() bool {
 	return s.pageTimer != nil
 }
 
-// take adopts the names and last change a sleeping baba was saved with, or none when it was never saved.
+// take adopts who a sleeping baba is and its last change from its folder. One that was never saved keeps what it was born with.
 func (s *babaRuntimeSlot) take(saved *contracts.SaveEnvelope) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if saved == nil {
-		s.name, s.change = "", nil
+		s.identity.chosen, s.change = false, nil
 		return
 	}
-	s.name, s.title, s.change = saved.Name, saved.Title, saved.Change
+	s.identity = identity{name: saved.Name, avatar: saved.Avatar, chosen: saved.Chosen}
+	s.title, s.change = saved.Title, saved.Change
 }
 
 // envelope is the baba's state.json at gen.
@@ -163,7 +171,9 @@ func (s *babaRuntimeSlot) envelope(gen int, state any) contracts.SaveEnvelope {
 		SchemaVersion: 1,
 		BabaID:        s.babaID,
 		Skill:         s.skill,
-		Name:          s.name,
+		Name:          s.identity.name,
+		Avatar:        s.identity.avatar,
+		Chosen:        s.identity.chosen,
 		Title:         s.title,
 		HomeDir:       s.homeDir,
 		Gen:           gen,
@@ -173,16 +183,31 @@ func (s *babaRuntimeSlot) envelope(gen int, state any) contracts.SaveEnvelope {
 	}
 }
 
-func (s *babaRuntimeSlot) getName() string {
+func (s *babaRuntimeSlot) getIdentity() identity {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return s.name
+	return s.identity
 }
 
-func (s *babaRuntimeSlot) setName(name string) {
+func (s *babaRuntimeSlot) setIdentity(who identity) {
 	s.mu.Lock()
-	s.name = name
+	s.identity = who
 	s.mu.Unlock()
+}
+
+func (s *babaRuntimeSlot) getName() string   { return s.getIdentity().name }
+func (s *babaRuntimeSlot) getAvatar() string { return s.getIdentity().avatar }
+
+// setBirth fills in what the baba lacks. A name it already goes by stays.
+func (s *babaRuntimeSlot) setBirth(birth contracts.Birth) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.identity.name == "" {
+		s.identity.name = birth.Name
+	}
+	if s.identity.avatar == "" {
+		s.identity.avatar = birth.Avatar
+	}
 }
 
 func (s *babaRuntimeSlot) getChange() *contracts.BabaChange {
@@ -381,6 +406,11 @@ type Daemon struct {
 
 	slotsMu sync.RWMutex
 	slots   map[string]*babaRuntimeSlot
+
+	birthMu          sync.Mutex
+	bearing          atomic.Bool // one bearUnborn at a time
+	withoutBirthRule sync.Map    // bundleSha256 of programs known to have no birth rule
+	stillborn        sync.Map    // ids of babas that could not be given a birth
 
 	openBabasMu   sync.RWMutex
 	openBabas     map[string]contracts.OpenBabaRecord
@@ -648,6 +678,7 @@ func (d *Daemon) Start(ctx context.Context) (contracts.DaemonInfo, error) {
 			}
 		}
 	}()
+	go d.bearUnborn()
 
 	info := contracts.DaemonInfo{
 		PID:       os.Getpid(),
@@ -876,6 +907,10 @@ func (d *Daemon) serveHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if parsedHost.Kind == core.HostRouteStudio {
+		if strings.HasPrefix(r.URL.Path, avatarPath) {
+			d.serveAvatar(w, r)
+			return
+		}
 		d.serveStudio(w, r)
 		return
 	}

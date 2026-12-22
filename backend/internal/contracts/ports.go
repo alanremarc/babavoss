@@ -104,6 +104,8 @@ type SettingsStore interface {
 type SkillRegistry interface {
 	Discover(ctx context.Context, homeDir string) ([]DiscoveredSkill, error)
 	Find(ctx context.Context, homeDir string, skillName string) (*DiscoveredSkill, error)
+	// Avatars returns the images of a home's blueprints by skill name, "" where the author drew none.
+	Avatars(ctx context.Context, homeDir string) (map[string]string, error)
 }
 
 // HomeStore persists the registry of known homes.

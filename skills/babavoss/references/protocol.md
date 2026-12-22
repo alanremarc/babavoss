@@ -5,6 +5,7 @@
 ├── SKILL.md           # when to use the skill, and how to judge
 ├── blueprint.json     # what the host needs to know
 ├── blueprint.ts       # the program
+├── avatar.svg         # its square image, if it has one
 ├── ui/                # the screen, if there is one
 └── dist/              # what the host runs
 ```
@@ -66,6 +67,36 @@ if (typeof window !== "undefined") {
 - **`view` changes nothing** and returns `{ route, title, facts, actions, links? }`. It may be `async` and read through `host.*`.
 - **`act` accepts or refuses.** Its fourth argument is `context`, and `context.route` is the route the caller stood on. A refusal must leave the state exactly as it was. Acceptance advances `gen` and saves, unless it says `quiet: true`.
 - **State is JSON.** `dump()` and `load()` move it to disk and between runtimes. `load` must accept what older versions of the blueprint saved.
+
+## Name and avatars
+
+A baba shows as a pill: its blueprint's image on the left, its own on the right, and its name beside it.
+
+- **The blueprint's image** is `avatar.svg` beside `blueprint.json`. Without it, the host draws a mark from the skill's name.
+- **The baba's name and image** come from the host, unless the blueprint has a `birth` rule. Leave out what the host should decide:
+
+```ts
+import { defineBlueprint, drawsFrom, squareSvg } from "babavoss/core"
+
+defineBlueprint({
+  // initial, view, act …
+  birth: ({ seed, taken }) => {
+    const draw = drawsFrom(seed)
+    const hue = Math.floor(draw() * 360)
+    const name = ["Ash", "Fern", "Moss"].find((n) => !taken.includes(n))
+
+    return {
+      ...(name ? { name } : {}),
+      avatar: squareSvg(`<rect width="100" height="100" fill="oklch(.4 .1 ${hue})"/><circle cx="50" cy="50" r="24" fill="white"/>`),
+    }
+  },
+})
+```
+
+- **Everything follows from `seed`.** Use `drawsFrom(seed)`, never `Math.random()` or the time. A spec can call `birth` directly and compare.
+- **It runs once, alone:** without state, without `host.*`, and for at most three seconds. A changed rule is for later babas. To see it on a baba you have, run `baba avatar <babaId>`, which also says why a rule was not used.
+- **What is accepted:** a name of up to 80 characters that no other baba of the home has, and an SVG of up to 16 KB with `xmlns` and a square `viewBox`. Anything else is replaced by the default.
+- **It is shown as an image:** it cannot run scripts or load fonts and files. Studio rounds the right side, so let the ground fill the square and keep the drawing near the middle.
 
 ## `ui/index.tsx`
 

@@ -6,7 +6,7 @@ import type { ApiBabaSummary } from "../sdk/contracts/index.ts"
 import { BabaAvatar } from "./baba-avatar.tsx"
 import { BabaMenuItems } from "./baba-menu.tsx"
 import { BabaNameField } from "./baba-name-field.tsx"
-import { babaName, changedAt, changeSentence, isAwake, skillBeside, timeAgo } from "./babas.ts"
+import { babaLabel, babaName, babaSubject, changedAt, changeSentence, isAwake, timeAgo } from "./babas.ts"
 import { useStudio } from "./context.tsx"
 import { homePath } from "./homes.ts"
 import { HIGHLIGHT } from "./list-row.ts"
@@ -15,7 +15,7 @@ import { babaPlace } from "./studio-routes.ts"
 
 /** Name, last change, and time stand in columns; on a narrow page the change moves under the name. */
 const GRID =
-  "grid min-h-7 w-full cursor-pointer grid-cols-[1.125rem_minmax(0,1fr)_auto] items-center gap-x-2.5 rounded-[5px] px-2 text-left text-body outline-none max-sm:py-1.5 sm:grid-cols-[1.125rem_minmax(0,4fr)_minmax(0,5fr)_4.5rem]"
+  "grid min-h-7 w-full cursor-pointer grid-cols-[2.25rem_minmax(0,1fr)_auto] items-center gap-x-2.5 rounded-[5px] px-2 text-left text-body outline-none max-sm:py-1.5 sm:grid-cols-[2.25rem_minmax(0,4fr)_minmax(0,5fr)_4.5rem]"
 
 function stateOf(baba: ApiBabaSummary): string {
   if (baba.runsElsewhere) {
@@ -40,7 +40,7 @@ export function BabaRow({
   const busy = pendingIds.has(baba.babaId) || closingIds.has(baba.babaId)
   const retrying = loadingIds.has(baba.babaId)
   const name = babaName(baba)
-  const skill = skillBeside(baba)
+  const subject = babaSubject(baba)
   const at = changedAt(baba)
   const change = baba.change ? changeSentence(baba.change) : baba.gen === 0 ? "Nothing changed yet" : ""
 
@@ -63,7 +63,7 @@ export function BabaRow({
         href={homePath(home.slug, babaPlace(baba.babaId))}
         tabIndex={-1}
         data-run=""
-        aria-label={`${name}, ${baba.skill}, ${stateOf(baba)}. ${change}`}
+        aria-label={`${babaLabel(baba)}, ${baba.skill}, ${stateOf(baba)}. ${change}`}
         onClick={(e) => {
           if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) {
             return
@@ -75,19 +75,20 @@ export function BabaRow({
         }}
         className={GRID}
       >
-        <span className="relative" title={stateOf(baba)}>
-          <BabaAvatar babaId={baba.babaId} muted={!awake} className="size-4.5" />
-          {awake && (
-            <span aria-hidden className="absolute -right-0.5 -bottom-0.5 size-1.5 rounded-full bg-success ring-2 ring-background" />
-          )}
+        <span title={`${baba.skill} · ${stateOf(baba)}`}>
+          <BabaAvatar baba={baba} muted={!awake} className="h-4.5" />
         </span>
         <span className="flex min-w-0 items-baseline gap-2">
           {renaming ? (
             <BabaNameField baba={baba} onDone={() => setRenaming(false)} className="-ml-1 h-5 flex-1 px-1" />
           ) : (
-            <span className={cn("truncate", awake ? "font-medium text-foreground" : "text-foreground/75")}>{name}</span>
+            <span className={cn("max-w-full shrink-0 truncate font-medium", awake ? "text-foreground" : "text-foreground/75")}>{name}</span>
           )}
-          {skill && <span className="max-w-28 shrink-0 truncate text-meta text-subtle-foreground">{skill}</span>}
+          {subject && (
+            <span title={subject} className="min-w-0 truncate text-muted-foreground">
+              {subject}
+            </span>
+          )}
         </span>
         <span
           title={change}
@@ -107,7 +108,7 @@ export function BabaRow({
         </time>
       </a>
       {(baba.updateFailed || baba.runsElsewhere) && (
-        <p className="flex min-w-0 items-baseline gap-2 pr-2 pb-1.5 pl-9 text-meta max-sm:-mt-1">
+        <p className="flex min-w-0 items-baseline gap-2 pr-2 pb-1.5 pl-13.5 text-meta max-sm:-mt-1">
           {baba.updateFailed ? (
             <>
               <span className="min-w-0 truncate text-muted-foreground" title={baba.updateFailed}>

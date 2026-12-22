@@ -561,7 +561,7 @@ func (d *Daemon) handleWsHello(client *connectedClient, data wsSocketData, steal
 	if err != nil {
 		return
 	}
-	d.recordOpenBaba(slot.babaID, slot.skill, slot.getHomeDir(), slot.getTitle())
+	d.recordOpenBaba(slot)
 
 	if connected.Effect != nil {
 		_ = d.appendAudit(ctx, contracts.AuditEvent{

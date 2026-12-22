@@ -8,7 +8,8 @@
 - **Add a screen when seeing helps:** a graph, a diff, a board, a queue, or work the person wants to steer while you do it.
   - **Reject:** A sidebar, tabs, and empty cards around one command-line check.
   - **Prefer:** `blueprint.ts` and its specs first, then one small screen when the person asks to see it.
-- **One subject per baba:** one review, one board, one investigation. Let `title` say the subject, because babas are listed by it.
+- **One subject per baba:** one review, one board, one investigation. Let `title` say the subject, because it stands beside the baba's name in every list.
+- **Attend — Give the blueprint a face:** Draw `avatar.svg`: one bold, light shape on a dark ground that fills the square, still clear at 18 pixels. Bring a `birth` rule only if babas of this skill should look or be called a certain way ([protocol.md](protocol.md#name-and-avatars)).
 
 ## When deciding what to remember
 

@@ -382,7 +382,7 @@ func (w *SkillWatcher) handleEvent(ev fsnotify.Event) {
 				continue
 			}
 
-			if base == "SKILL.md" || base == "blueprint.json" || base == "surface.json" {
+			if base == "SKILL.md" || base == "blueprint.json" || base == "surface.json" || base == "avatar.svg" {
 				w.scheduleLocked(skill, changePromptware)
 			}
 

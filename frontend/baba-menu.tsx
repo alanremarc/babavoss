@@ -8,6 +8,7 @@ import {
   RefreshCwIcon,
   RotateCcwIcon,
   ScrollTextIcon,
+  ShuffleIcon,
   Trash2Icon,
   Undo2Icon,
   XIcon,
@@ -19,7 +20,7 @@ import { useStudio } from "./context.tsx"
 import { skillPageOf } from "./skill-entry.ts"
 
 export function BabaMenuItems({ baba, onRename }: { readonly baba: ApiBabaSummary; readonly onRename: () => void }) {
-  const { closeBaba, deleteBaba, navigate, notify, openBaba, reloadBaba, resetBaba, skillEntries, undoReset } = useStudio()
+  const { closeBaba, deleteBaba, navigate, notify, openBaba, redrawBaba, reloadBaba, resetBaba, skillEntries, undoReset } = useStudio()
   const skill = skillEntries.find((entry) => entry.skill === baba.skill)
 
   return (
@@ -27,6 +28,15 @@ export function BabaMenuItems({ baba, onRename }: { readonly baba: ApiBabaSummar
       <DropdownMenuItem onSelect={onRename}>
         <PencilIcon aria-hidden />
         Rename
+      </DropdownMenuItem>
+      <DropdownMenuItem
+        onSelect={(e) => {
+          e.preventDefault() // stays open, so the person can draw until one fits
+          void redrawBaba(baba.babaId)
+        }}
+      >
+        <ShuffleIcon aria-hidden />
+        New avatar
       </DropdownMenuItem>
       {skill?.opensBabas && (
         <DropdownMenuItem onSelect={() => void openBaba(baba.skill)}>

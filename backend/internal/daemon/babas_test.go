@@ -456,7 +456,7 @@ func TestRename(t *testing.T) {
 	if _, err := b.d.RenameBaba(context.Background(), id, contracts.ApiRenameBabaRequest{}); err != nil {
 		t.Fatal(err)
 	}
-	if row := b.row(b.d, id); row.Name != "" || row.Gen != 2 {
+	if row := b.row(b.d, id); row.Name == "" || row.Name == "Q3 numbers" || row.Gen != 2 {
 		t.Fatalf("after giving the name back: %+v", row)
 	}
 	if status, _ := b.api(b.info, "POST", path, map[string]any{"name": strings.Repeat("x", 81)}); status == 200 {

@@ -11,7 +11,7 @@ Release notes for `babavoss`, newest first. Pre-v1 releases are tagged `vX.Y.Z` 
 - **Babas live in their home:** each one is a folder, `<home>/.baba/babas/<babaId>/`, with its code and its state. Git ignores these folders, and you do not have to edit `.gitignore`.
 - **The first start moves your saved tasks there.** The old files are kept in `~/.babavoss/state/migrated/`. A save whose folder no longer exists stays where it was.
 - **A baba shares the fate of its home:** deleting a worktree deletes its babas.
-- **A baba is portable:** move its folder to another home and it goes on there. Copy the folder, and the copy becomes a baba of its own with a new id.
+- **A baba is portable:** move its folder to another home and it goes on there. Copy the folder, and the copy becomes a baba of its own with a new id, name, and avatar.
 - **A baba tries new code first:** if a new build does not start or does not accept the state, the baba keeps its old code and says so. The trial runs without the screen, so it does not catch a build that only breaks its UI.
 - **A state its program cannot read is never written over.** In a tab, such a baba used to start empty, and its next change replaced the saved work. It now stops and says why.
 
@@ -37,7 +37,13 @@ Release notes for `babavoss`, newest first. Pre-v1 releases are tagged `vX.Y.Z` 
 | `/__api/tasks`, `/__api/projects` | `/__api/babas`, `/__api/homes`. **Breaking:** the old routes are gone |
 
 - **Skills need no change:** built bundles keep running, and sources keep compiling. The SDK marks every old name as deprecated.
-- **`baba rename <babaId> <name>`** names a baba for its subject. Without a name of its own, it shows the title of its view.
+
+**Every baba has a name and a face.** It is born with both, and it keeps them for life unless you change them.
+
+- **One pill, two halves:** the left image is the blueprint's, the right one is the baba's own. The name stands beside it, and then what the baba is about now.
+- **Your babas get theirs at the first start.** A name you gave one stays.
+- **Change them:** `Rename` and `New avatar` in the baba's menu, or `baba rename` and `baba avatar <babaId> [file.svg]`.
+- **For skill authors, both optional:** put a square `avatar.svg` beside `blueprint.json`, and give `defineBlueprint` a `birth({ seed, taken })` that answers with a `name`, an `avatar`, or both. `drawsFrom` and `squareSvg` in `babavoss/core` help. Without them the host decides.
 
 **One undo for a reset replaces snapshots.** Breaking: `baba snapshot`, `baba snapshots`, `baba restore`, their API routes, and the snapshot types of the SDK are gone. A baba still saves itself on every change.
 

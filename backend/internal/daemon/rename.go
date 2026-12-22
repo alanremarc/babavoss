@@ -1,58 +1,77 @@
-// The name a person or an agent gives a baba. It wins over the title the program shows.
+// Changing who a baba is, its name or its avatar, after its birth.
 package daemon
 
 import (
 	"context"
-	"fmt"
-	"strings"
-	"unicode/utf8"
 
 	"github.com/alanremarc/babavoss/backend/internal/contracts"
+	"github.com/alanremarc/babavoss/backend/internal/core"
 )
 
-const maxNameLength = 80
-
-// RenameBaba names a baba, or returns it to its title when the name is empty. The state does not change, so gen stays.
+// RenameBaba names a baba. An empty name brings back the one from birth. The state does not change, so gen stays.
 func (d *Daemon) RenameBaba(ctx context.Context, target string, req contracts.ApiRenameBabaRequest) (contracts.ApiRenameBabaResponse, error) {
 	if ctx == nil {
 		ctx = context.Background()
 	}
-	name := strings.Join(strings.Fields(req.Name), " ")
-	if utf8.RuneCountInString(name) > maxNameLength {
-		return contracts.ApiRenameBabaResponse{}, fmt.Errorf("a name can be at most %d characters long", maxNameLength)
-	}
-	slot, err := d.resolveBaba(ctx, target, req.HomeDir)
+	name, err := core.CleanName(req.Name)
 	if err != nil {
 		return contracts.ApiRenameBabaResponse{}, err
 	}
-	if err := slot.acquire(ctx); err != nil {
+	slot, err := d.identify(ctx, target, req.HomeDir, func(ctx context.Context, slot *babaRuntimeSlot) {
+		next := identity{name: name, avatar: slot.getAvatar(), chosen: true}
+		if name == "" {
+			d.birthMu.Lock()
+			defer d.birthMu.Unlock()
+			birth, _ := d.bear(ctx, slot, slot.babaID)
+			next.name, next.chosen = birth.Name, next.avatar != birth.Avatar
+		}
+		slot.setIdentity(next)
+	})
+	if err != nil {
 		return contracts.ApiRenameBabaResponse{}, err
+	}
+	return contracts.ApiRenameBabaResponse{OK: true, BabaID: slot.babaID, Name: slot.getName()}, nil
+}
+
+// identify changes a baba's name or avatar and saves it, wherever the baba is. A failed save changes nothing.
+func (d *Daemon) identify(ctx context.Context, target, homeDir string, change func(context.Context, *babaRuntimeSlot)) (*babaRuntimeSlot, error) {
+	slot, err := d.resolveBaba(ctx, target, homeDir)
+	if err != nil {
+		return nil, err
+	}
+	if err := slot.acquire(ctx); err != nil {
+		return nil, err
 	}
 	defer slot.release()
 	saved, err := d.hydrate(ctx, slot)
 	if err != nil {
-		return contracts.ApiRenameBabaResponse{}, err
+		return nil, err
 	}
 	if err := d.checkHere(slot); err != nil {
-		return contracts.ApiRenameBabaResponse{}, err
+		return nil, err
 	}
+	d.bornLocked(ctx, slot)
 
-	before := slot.getName()
-	slot.setName(name)
+	before := slot.getIdentity()
+	change(ctx, slot)
 	if leader := d.getLeaderClient(slot); leader != nil {
 		if err = leader.waitReady(ctx); err == nil {
 			snap, _ := d.babas.Get(slot.babaID)
 			err = d.persistCheckpoint(ctx, slot, leader, snap.Gen)
 		}
-	} else if name != before {
+	} else if slot.getIdentity() != before {
 		snap, _ := d.babas.Get(slot.babaID)
-		err = d.save(ctx, slot, slot.envelope(snap.Gen, stateOf(saved)))
+		env := slot.envelope(snap.Gen, stateOf(saved))
+		if saved != nil { // its work did not change, so it keeps its place in every list
+			env.SavedAt = saved.SavedAt
+		}
+		err = d.save(ctx, slot, env)
 	}
 	if err != nil {
-		slot.setName(before)
-		return contracts.ApiRenameBabaResponse{}, err
+		slot.setIdentity(before)
+		return nil, err
 	}
 	d.settle(ctx, slot)
 	d.emitStudioEvent(contracts.StudioEventBabasChanged, map[string]any{"babaId": slot.babaID})
-	return contracts.ApiRenameBabaResponse{OK: true, BabaID: slot.babaID, Name: name}, nil
+	return slot, nil
 }

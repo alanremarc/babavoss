@@ -87,7 +87,9 @@ func (d *Daemon) ownProgram(slot *babaRuntimeSlot) *contracts.DiscoveredSkill {
 	if code == nil {
 		return nil
 	}
-	return programIn(slot, dir, code.BundleSha256, code.Manifest)
+	program := programIn(slot, dir, code.BundleSha256, code.Manifest)
+	program.Avatar = code.Avatar
+	return program
 }
 
 func programIn(slot *babaRuntimeSlot, dir, sha string, manifest contracts.BlueprintManifest) *contracts.DiscoveredSkill {
@@ -133,7 +135,7 @@ func (d *Daemon) followBlueprint(ctx context.Context, slot *babaRuntimeSlot, sta
 	}
 
 	sameCode := current != nil && current.BundleSha256 == skill.BundleSha256
-	if sameCode && reflect.DeepEqual(current.Manifest, skill.Manifest) {
+	if sameCode && current.Avatar == skill.Avatar && reflect.DeepEqual(current.Manifest, skill.Manifest) {
 		return "", d.saves.SetFailedUpdate(home, id, nil)
 	}
 	if refused := d.saves.FailedUpdate(home, id); refused != nil && refused.BundleSha256 == skill.BundleSha256 && !asked {
@@ -168,14 +170,42 @@ func (d *Daemon) followBlueprint(ctx context.Context, slot *babaRuntimeSlot, sta
 
 var errNotBuilt = errors.New("has not built dist/blueprint.js yet")
 
-// codeTrial is one run of new code beside the baba it is meant for.
+// codeTrial is one run of a program beside the baba it is meant for. It cannot reach the host, so nothing outside its VM changes.
 type codeTrial struct {
-	client     chan *connectedClient
+	connected  chan *connectedClient
+	client     *connectedClient
 	calledHost atomic.Bool
+	stop       func()
+}
+
+// startTrial runs a program in a VM of its own, until stop.
+func (d *Daemon) startTrial(ctx context.Context, slot *babaRuntimeSlot, program *contracts.DiscoveredSkill) (*codeTrial, error) {
+	trial := &codeTrial{connected: make(chan *connectedClient, 1)}
+	token := d.mintLaunchToken(launchTokenRecord{BabaID: slot.babaID, Skill: slot.skill, HomeDir: slot.getHomeDir(), Headless: true, trial: trial})
+	instance, err := d.launchHeadless(ctx, slot, program, token)
+	if err != nil {
+		d.dropLaunchToken(token)
+		return nil, err
+	}
+	trial.stop = func() {
+		d.dropLaunchToken(token)
+		d.stopInstance(instance)
+	}
+	select {
+	case trial.client = <-trial.connected:
+		err = trial.client.waitReady(ctx)
+	case <-ctx.Done():
+		err = ctx.Err()
+	}
+	if err != nil {
+		trial.stop()
+		return nil, err
+	}
+	return trial, nil
 }
 
 // tryCode runs new code in a VM of its own, gives it the baba's state, and looks at its first view. It returns what went
-// wrong, or "". The trial cannot reach the host, so nothing outside the VM changes.
+// wrong, or "".
 func (d *Daemon) tryCode(ctx context.Context, slot *babaRuntimeSlot, program *contracts.DiscoveredSkill, state any) string {
 	ctx, cancel := context.WithTimeout(ctx, trialTimeout)
 	defer cancel()
@@ -186,35 +216,20 @@ func (d *Daemon) tryCode(ctx context.Context, slot *babaRuntimeSlot, program *co
 		return what + ": " + err.Error()
 	}
 
-	trial := &codeTrial{client: make(chan *connectedClient, 1)}
-	token := d.mintLaunchToken(launchTokenRecord{BabaID: slot.babaID, Skill: slot.skill, HomeDir: slot.getHomeDir(), Headless: true, trial: trial})
-	defer d.dropLaunchToken(token)
-
-	instance, err := d.launchHeadless(ctx, slot, program, token)
+	trial, err := d.startTrial(ctx, slot, program)
 	if err != nil {
 		return explain("did not start", err)
 	}
-	defer d.stopInstance(instance)
-
-	var client *connectedClient
-	select {
-	case client = <-trial.client:
-		err = client.waitReady(ctx)
-	case <-ctx.Done():
-		err = ctx.Err()
-	}
-	if err != nil {
-		return explain("did not start", err)
-	}
+	defer trial.stop()
 
 	if state != nil {
-		if _, err := callClient[any](ctx, d, client, func(id string) contracts.RpcDaemonToClient {
+		if _, err := callClient[any](ctx, d, trial.client, func(id string) contracts.RpcDaemonToClient {
 			return contracts.RpcDaemonToClient{Type: "vm_load", ID: id, Snapshot: state}
 		}); err != nil {
 			return explain("did not accept the baba's state", err)
 		}
 	}
-	_, err = callClient[contracts.ViewSnapshot](ctx, d, client, func(id string) contracts.RpcDaemonToClient {
+	_, err = callClient[contracts.ViewSnapshot](ctx, d, trial.client, func(id string) contracts.RpcDaemonToClient {
 		return contracts.RpcDaemonToClient{Type: "vm_view", ID: id, Route: "/"}
 	})
 	if err != nil && !trial.calledHost.Load() { // a view that needs the host cannot be judged without it
@@ -229,7 +244,7 @@ func (d *Daemon) serveTrialWS(conn *websocket.Conn, trial *codeTrial) {
 	defer client.failAllPending(fmt.Errorf("the program stopped"))
 	defer client.close(websocket.StatusNormalClosure, "trial ended")
 	select {
-	case trial.client <- client:
+	case trial.connected <- client:
 	default:
 		return
 	}
@@ -252,7 +267,7 @@ func (d *Daemon) serveTrialWS(conn *websocket.Conn, trial *codeTrial) {
 			client.send(contracts.RpcDaemonToClient{
 				Type:  "syscall_result",
 				ID:    msg.ID,
-				Error: &contracts.HostErrorShape{Code: contracts.E_INTERNAL, Message: "new code is being tried out, so host calls do not run"},
+				Error: &contracts.HostErrorShape{Code: contracts.E_INTERNAL, Message: "this is a trial run, so host calls do not run"},
 			})
 		}
 	}
@@ -336,9 +351,7 @@ func (d *Daemon) reload(ctx context.Context, slot *babaRuntimeSlot, asked bool) 
 		}
 	}
 	if !asked && slot.bundleSha() == before {
-		if failed != "" {
-			d.emitStudioEvent(contracts.StudioEventBabasChanged, map[string]any{"babaId": slot.babaID})
-		}
+		d.emitStudioEvent(contracts.StudioEventBabasChanged, map[string]any{"babaId": slot.babaID})
 		return contracts.ApiReloadBabaResponse{}, nil
 	}
 

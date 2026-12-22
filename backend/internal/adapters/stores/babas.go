@@ -181,6 +181,7 @@ func (s *FileBabaStore) ownID(homeDir, babaID string) (string, error) {
 		}
 		s.where[id] = homeDir
 		env.BabaID, env.HomeDir = id, homeDir
+		env.Name, env.Avatar = "", "" // the host gives it its own
 		data, err := marshalIndentedLine(env)
 		if err != nil {
 			return "", err
@@ -209,6 +210,9 @@ func readEnvelope(homeDir, babaID, file string) (*contracts.SaveEnvelope, error)
 		return nil, fmt.Errorf("read %s: unknown schema version %d", path, env.SchemaVersion)
 	}
 	env.BabaID, env.HomeDir = babaID, homeDir
+	if env.Avatar == "" && env.Name != "" { // saved before babas were born with a name, so someone gave it this one
+		env.Chosen = true
+	}
 	return &env, nil
 }
 
@@ -414,7 +418,7 @@ func (s *FileBabaStore) StageCode(homeDir, babaID string, skill contracts.Discov
 	if err := copyDir(skill.DistDir, staged); err != nil {
 		return "", fmt.Errorf("copy the code of %s: %w", skill.Name, err)
 	}
-	meta, err := marshalIndentedLine(contracts.BabaCode{BundleSha256: skill.BundleSha256, Manifest: skill.Manifest})
+	meta, err := marshalIndentedLine(contracts.BabaCode{BundleSha256: skill.BundleSha256, Manifest: skill.Manifest, Avatar: skill.Avatar})
 	if err != nil {
 		return "", err
 	}

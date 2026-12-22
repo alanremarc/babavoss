@@ -1,8 +1,9 @@
 // The skills of a home on its page: those that open a new baba, and one quiet line for the others
 
 import { useState } from "react"
-import { ChevronRightIcon, PlusIcon } from "lucide-react"
+import { ChevronRightIcon } from "lucide-react"
 import { cn } from "babavoss/ui"
+import { BlueprintAvatar } from "./baba-avatar.tsx"
 import { useStudio } from "./context.tsx"
 import { HIGHLIGHT, ROW, ROW_ICON } from "./list-row.ts"
 import { type SkillEntry, skillPageOf } from "./skill-entry.ts"
@@ -45,9 +46,7 @@ function NewBabaOption({
         onClick={() => void openBaba(entry.skill)}
         className={cn(ROW, "text-foreground")}
       >
-        <span aria-hidden className={ROW_ICON}>
-          <PlusIcon />
-        </span>
+        <BlueprintAvatar src={entry.avatar} className="h-4.5" />
         <span className={cn("truncate", described && "w-28 shrink-0 font-medium")}>{entry.skill}</span>
         {described && <span className="min-w-0 flex-1 truncate text-meta text-muted-foreground">{entry.description}</span>}
       </button>

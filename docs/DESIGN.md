@@ -25,12 +25,12 @@ Design leads code. Every module, wire message, and file layout must match the in
 
 | Word | Meaning |
 | --- | --- |
-| **Baba** | One instance: its own code and its own state, under one id. It has a name that says what it is about. |
+| **Baba** | One instance: its own code and its own state, under one id. It has a name and an avatar from its birth. |
 | **State** | What a baba remembers. |
 | **View** | What a baba shows: a screen for the person, text for an agent. |
 | **Action** | What a person or an agent can do to a baba. It accepts or refuses. |
 | **Change** | An accepted action that altered the state. |
-| **Blueprint** | What makes babas. It gives a new one its code and its first state. |
+| **Blueprint** | What makes babas. It gives a new one its code, its first state, its name, and its avatar. |
 | **Blueprint state** | State that belongs to the blueprint, shared by all its babas in a home. |
 | **Home** | The folder a baba lives in. A git worktree is its own home. |
 | **Runtime** | What runs a baba: a browser tab, or the host without a tab. |
@@ -47,13 +47,23 @@ Design leads code. Every module, wire message, and file layout must match the in
 1. **Code and state stay together.** Both change over a baba's life, and only as a pair that fits. Its folder is all a runtime needs to wake it.
 2. **One runtime at a time.** A second one asks for the baba and either takes it over or shows what the first one runs. The claim is written beside the baba, so it also holds between two hosts. A claim whose host is gone is free to take.
 3. **A baba follows its blueprint, safely.** When the blueprint gets new code, an awake baba takes it at once and a sleeping one when it wakes. If the new code does not start or does not accept the baba's state, the baba keeps its old code and its state untouched, and says so.
-4. **A baba is named for its subject**, not for its skill. A person or an agent can rename it.
+4. **A name says who a baba is, and a title says what it is about now.** A baba is born with a name and an avatar, and it normally keeps both for life. A person or an agent can change them. The title comes from its program and changes with the work.
 5. **A baba remembers its last change:** who, what, and when.
 6. **A baba is kept once something in it has changed.** One that was only opened leaves nothing behind.
 7. **A baba can change its own state while awake, but it never decides.** Judgement belongs to the person and the agents.
 8. **State holds the work, not the outside world.** Files, merge requests, and balances are fetched again. The test: delete the state and ask what was lost.
 9. **Studio shows babas first.** Blueprints are how a new one is opened.
-10. **A baba is portable.** Move its folder to another home, and it goes on there under its id. Copy the folder, and the copy is a baba of its own: it starts with the same code, state, and name, and gets a new id.
+10. **A baba is portable.** Move its folder to another home, and it goes on there under its id. Copy the folder, and the copy is a baba of its own: it starts with the same code and state, and gets an id, a name, and an avatar of its own.
+
+### Birth
+
+- **The seed is the baba's id.** The blueprint's optional rule, `birth({ seed, taken })`, answers with a `name`, an `avatar`, both, or neither. The host fills in the rest: a short, soft name that no other baba of the home has, and a rosette of circles in one hue.
+- **It happens once.** The host asks before the baba first wakes and keeps the answer with its state. A later rule is for later babas.
+- **A bad rule never stops a birth.** It runs in a sandbox without the host and has three seconds. If it fails, or answers with a name that is taken or an image that is none, the default is used and the host's log says why.
+- **An avatar is a square SVG** of at most 16 KB, shown only as an image, so it can run nothing.
+- **A blueprint has an avatar too:** `avatar.svg` beside `blueprint.json`. Without one, the host draws a flat mark from the skill's name. The baba's code folder keeps a copy, so the image goes where the baba goes.
+- **Together they are one pill:** the blueprint's image on the left, the baba's on the right. Babas with the same left half have the same blueprint.
+- **A baba from before births** gets its name and avatar the same way when the host first sees it. A name somebody gave it stays.
 
 ### On Disk
 
@@ -125,12 +135,12 @@ Browsers resolve every `*.localhost` name to this computer (RFC 6761), so each b
 
 ### 2.2 Studio Today
 
-- **Home page: the babas of the home, newest change first.** One row each: avatar, name, its skill where the name does not already say it, the last change in words (`You changed the window`, or `An agent: select file` when the program gave no summary), and how long ago. A row opens its baba. An awake baba has a dot and full colour, a sleeping one is dimmed. A second line appears only when it is needed: the baba runs its old code because the new one failed, with `Try again`, or another host runs it now.
+- **Home page: the babas of the home, newest change first.** One row each: its pill, its name, its title (its skill while it has none), the last change in words (`You changed the window`, or `An agent: select file` when the program gave no summary), and how long ago. A row opens its baba. An awake baba has its full colour, a sleeping one is dimmed. A second line appears only when it is needed: the baba runs its old code because the new one failed, with `Try again`, or another host runs it now.
 - **Waiting calls** stand above the list with `Approve` and `Decline` in place. On a baba's or a skill's page they float over it.
-- **New baba:** under the list, every skill whose blueprint has a screen. A click always opens a new baba, never an existing one. `Other skills` unfolds the rest, and each leads to its own page. In a home without babas, `New baba` with a line about each skill is the page. A home without skills says how to add one.
-- **Names.** A baba is called by the name the person or an agent gave it, else by its program's title, else by its skill. `Rename` edits it in place; an empty name returns it to the title.
-- **Baba bar:** a pill floating over the bottom left of the page. At rest it shows only the home's avatar and, in a baba, that baba's avatar; hover, keyboard focus, or a first touch unfolds every open baba with its name. The home comes first and cannot be closed. A baba's avatar is circles mirrored around the centre in half-steps of one hue, derived from the `babaId`.
-- **Baba menu** (right-click on a row or in the bar): rename, new baba of its skill, show skill, reset, undo reset, reload, pop out, copy id, close, delete. A right click on the home's avatar opens `Audit`, `Settings`, `Copy path`, and `Exit`.
+- **New baba:** under the list, every skill whose blueprint has a screen, with the left half of the pill. A click always opens a new baba, never an existing one. `Other skills` unfolds the rest, and each leads to its own page. In a home without babas, `New baba` with a line about each skill is the page. A home without skills says how to add one.
+- **Names and avatars.** `Rename` edits the name in place, and an empty one brings back the name from birth. `New avatar` draws another one, as often as the person likes. Neither is a change to the work, so the baba keeps its place in the list.
+- **Baba bar:** a pill floating over the bottom left of the page. At rest it shows only the home's avatar and, in a baba, that baba's own pill; hover, keyboard focus, or a first touch unfolds every open baba with its name and title. The home comes first and cannot be closed.
+- **Baba menu** (right-click on a row or in the bar): rename, new avatar, new baba of its skill, show skill, reset, undo reset, reload, pop out, copy id, close, delete. A right click on the home's avatar opens `Audit`, `Settings`, `Copy path`, and `Exit`.
 - **Skill page:** the skill's promptware, with its own `Audit` and `Settings`, and a way to open its latest baba.
 - **Top bar:** breadcrumbs (`<home> / <skill> / …`), the page's own tools, `Settings`, and `Exit` back to the picker, where a home can be removed from the list. The home page adds a plain `Audit` link. `Settings` is the one modal, for the home or, on a skill's page, for that skill.
 - **Keyboard:** `Cmd/Ctrl+K` goes home, and from home back to the last baba. On the home page the arrow keys move over babas and skills and `Enter` opens. Past twelve babas the list folds the older ones and gains a search field, and typing anywhere finds.
@@ -155,6 +165,7 @@ A skill with a screen and a skill without one follow the same contract. The seco
 ├── SKILL.md           # for the agent: when to use the skill, and how to judge
 ├── blueprint.json     # name, entry, dist, description, and the file paths it reaches
 ├── blueprint.ts       # the program: state and window.__baba (required)
+├── avatar.svg         # its square image (optional)
 ├── ui/                # the person's screen (optional; React, Three.js, Canvas, anything)
 └── dist/              # what the host runs, built from the above
 ```
@@ -170,6 +181,7 @@ A skill built before blueprints keeps working: the host also reads `surface.json
      act(action: string, payload?: unknown, context?: { route?: string }): ActResult | Promise<ActResult>
      dump(): unknown | Promise<unknown>
      load(state: unknown): void | Promise<void>
+     birth?(input: { seed: string, taken: string[] }): { name?: string, avatar?: string } | Promise<…>
    }
    ```
 2. **The screen, only in a browser.** `dist/index.html` loads `dist/ui.js` as a second script, and it mounts only when `window.__BABA_HEADLESS` is not set. `blueprint.js` never imports it. The screen shows only `facts` from the view, enables a control only while its action is offered, acts only on a person's gesture, and keeps no copy of the state.
@@ -273,7 +285,7 @@ Every accepted action that is not quiet is on disk before the daemon answers `20
 ├── .gitignore               # "*", written with the first baba
 └── <babaId>/
     ├── code/                # its copy of the skill's dist/, with .baba.json: the code's hash and its manifest
-    ├── state.json           # { schemaVersion, babaId, skill, name, title, homeDir, gen, savedAt, change, state }
+    ├── state.json           # { schemaVersion, babaId, skill, name, avatar, title, chosen, homeDir, gen, savedAt, change, state }
     ├── reset.json           # what the last reset cleared, for one undo
     ├── runtime.json         # which host runs it, only while awake
     └── update-failed.json   # which new code it refused, and why
@@ -397,8 +409,9 @@ The agent interacts with Baba Studio strictly through the `baba` CLI (built from
 ### Lists, Names, and Changes
 
 - `baba list` shows the awake babas with their runtime (`browser` | `headless`) and `gen`. `--all` adds the sleeping ones (`closed`).
-- A second line says what the baba is called (its name, or else its title) and its last change: action, who, how long ago, and the program's own summary. More lines follow only when the baba runs in another host or refused new code.
-- `baba rename <babaId> "<name>"` names a baba. `""` returns it to its title.
+- A second line says its name, its title in quotes, and its last change: action, who, how long ago, and the program's own summary. More lines follow only when the baba runs in another host or refused new code.
+- `baba rename <babaId> "<name>"` changes its name. `""` brings back the one from birth.
+- `baba avatar <babaId> [file.svg]` draws it a new avatar, or gives it a square SVG.
 - `baba reload <babaId>` starts a baba again on its blueprint's newest code, also on code it refused before, and prints why if it refuses it again.
 
 ---

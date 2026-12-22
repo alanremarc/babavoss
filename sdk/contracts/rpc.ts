@@ -186,6 +186,8 @@ export interface ApiSkillSummary {
   readonly hasSettings?: boolean
   readonly bundleSha256: string
   readonly capabilities: CapabilityDeclarations
+  /** Where the blueprint's image is served. */
+  readonly avatar: string
 }
 
 export interface HomeRecord {
@@ -238,8 +240,11 @@ export interface ApiBabaSummary {
   readonly hasSave: boolean
   /** The state cleared by the last reset is still kept. */
   readonly canUndo?: boolean
-  /** Given by a person or an agent. Show it before `title`. */
+  /** Who the baba is, from its birth. `title` is what it is about now. */
   readonly name?: string
+  /** Where the two images of its pill are served. */
+  readonly avatar: string
+  readonly blueprintAvatar: string
   readonly change?: BabaChange
   /** Why this baba stays on its old code: its blueprint's new code did not start or did not accept its state. */
   readonly updateFailed?: string
@@ -247,7 +252,7 @@ export interface ApiBabaSummary {
   readonly runsElsewhere?: boolean
 }
 
-/** `POST /__api/babas/<babaId>/rename`. An empty name returns the baba to its program's title. */
+/** `POST /__api/babas/<babaId>/rename`. An empty name brings back the one from birth. */
 export interface ApiRenameBabaRequest {
   readonly name: string
   readonly homeDir?: string
@@ -257,6 +262,20 @@ export interface ApiRenameBabaResponse {
   readonly ok: true
   readonly babaId: string
   readonly name?: string
+}
+
+/** `POST /__api/babas/<babaId>/avatar`. Without an SVG the baba gets a newly drawn avatar. */
+export interface ApiAvatarBabaRequest {
+  readonly svg?: string
+  readonly homeDir?: string
+}
+
+export interface ApiAvatarBabaResponse {
+  readonly ok: true
+  readonly babaId: string
+  readonly name?: string
+  /** Why the blueprint's own rule was not used. */
+  readonly problem?: string
 }
 
 export interface ApiBabasResponse {
@@ -274,6 +293,7 @@ export interface ApiOpenBabaRequest {
 export interface ApiOpenBabaResponse {
   readonly babaId: string
   readonly skill: string
+  readonly name?: string
   readonly runtime: BabaRuntimeKind
   readonly gen: number
   readonly url: string

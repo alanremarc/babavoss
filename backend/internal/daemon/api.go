@@ -319,6 +319,20 @@ func (d *Daemon) handleAPI(w http.ResponseWriter, r *http.Request) {
 			}
 			writeJSON(w, http.StatusOK, res)
 
+		case len(segs) == 2 && segs[1] == "avatar" && r.Method == http.MethodPost:
+			var body contracts.ApiAvatarBabaRequest
+			if err := decodeJSONBody(r, &body); err != nil {
+				d.writeInternalError(w, r, err)
+				return
+			}
+			body.HomeDir = d.resolveHomeDirFromParams(ctx, "", body.HomeDir)
+			res, err := d.AvatarBaba(ctx, target, body)
+			if err != nil {
+				d.writeInternalError(w, r, err)
+				return
+			}
+			writeJSON(w, http.StatusOK, res)
+
 		default:
 			writeJSON(w, http.StatusNotFound, apiErrorBody(contracts.E_NOT_FOUND, fmt.Sprintf("unknown api route %s", path)))
 		}

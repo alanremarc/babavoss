@@ -297,7 +297,8 @@ Usage:
   baba daemon start|stop|status|restart [--port N]   Manage the running host server/daemon (add --foreground)
   baba skills                                        List discovered skills
   baba list [--all]                                  List awake babas (add --all for sleeping ones)
-  baba rename <babaId> "<name>"                      Name a baba ("" goes back to its title)
+  baba rename <babaId> "<name>"                      Name a baba ("" brings back the name from its birth)
+  baba avatar <babaId> [file.svg]                    Draw a baba a new avatar, or give it a square SVG
   baba close <babaId>                                Checkpoint and close a tab
   baba reload <babaId>                               Checkpoint and live-reload a tab
   baba reset <babaId>                                Reset a baba to a clean state
@@ -599,6 +600,8 @@ func run(ctx context.Context, argv []string, deps Deps) (int, error) {
 		return runResetCommand(ctx, cmd, info, homeDir, client, deps)
 	case CommandRename:
 		return runRenameCommand(ctx, cmd, info, homeDir, client, deps)
+	case CommandAvatar:
+		return runAvatarCommand(ctx, cmd, info, homeDir, client, deps)
 	case CommandDiagnose:
 		return runDiagnoseCommand(ctx, cmd, info, client, deps)
 	case CommandJournal:
@@ -995,13 +998,12 @@ func runBabasCommand(
 
 // describeBaba says what a list row cannot: what the baba is called, who changed it last, and what keeps it from running or updating.
 func describeBaba(p contracts.ApiBabaSummary, now time.Time) []string {
-	name := p.Name
-	if name == "" {
-		name = p.Title
+	parts := make([]string, 0, 3)
+	if p.Name != "" {
+		parts = append(parts, p.Name)
 	}
-	parts := make([]string, 0, 2)
-	if name != "" {
-		parts = append(parts, strconv.Quote(name))
+	if p.Title != "" {
+		parts = append(parts, strconv.Quote(p.Title))
 	}
 	if c := p.Change; c != nil {
 		change := fmt.Sprintf("last change: %s by %s", c.Action, c.By)
@@ -1176,6 +1178,9 @@ func runOpenSkillCommand(
 		data.Gen,
 		data.StudioURL,
 	)
+	if data.Name != "" {
+		fmt.Fprintf(deps.Stdout, "name: %s\n", data.Name)
+	}
 	return 0, nil
 }
 
@@ -1283,10 +1288,48 @@ func runRenameCommand(
 		return 0, writeIndentedRawJSON(deps.Stdout, raw)
 	}
 
-	if data.Name == "" {
-		fmt.Fprintf(deps.Stdout, "%s goes by its title again\n", data.BabaID)
-	} else {
-		fmt.Fprintf(deps.Stdout, "renamed %s to %q\n", data.BabaID, data.Name)
+	fmt.Fprintf(deps.Stdout, "renamed %s to %q\n", data.BabaID, data.Name)
+	return 0, nil
+}
+
+func runAvatarCommand(
+	ctx context.Context,
+	cmd ParsedCliCommand,
+	info *contracts.DaemonInfo,
+	homeDir string,
+	client *http.Client,
+	deps Deps,
+) (int, error) {
+	req := contracts.ApiAvatarBabaRequest{HomeDir: homeDir}
+	if cmd.Text != "" {
+		svg, err := os.ReadFile(cmd.Text)
+		if err != nil {
+			fmt.Fprintln(deps.Stderr, err)
+			return 1, nil
+		}
+		if req.SVG = string(svg); strings.TrimSpace(req.SVG) == "" {
+			fmt.Fprintf(deps.Stderr, "%s is empty\n", cmd.Text)
+			return 1, nil
+		}
+	}
+	status, raw, err := apiRequest(ctx, client, info, http.MethodPost, fmt.Sprintf("/__api/babas/%s/avatar", url.PathEscape(cmd.BabaID)), req)
+	if err != nil {
+		return 1, err
+	}
+	if status != http.StatusOK {
+		fmt.Fprintln(deps.Stderr, extractAPIError(raw, fmt.Sprintf("Failed to change the avatar of %s", cmd.BabaID)))
+		return 1, nil
+	}
+	if cmd.Flags.JSON {
+		return 0, writeIndentedRawJSON(deps.Stdout, raw)
+	}
+	var data contracts.ApiAvatarBabaResponse
+	if err := json.Unmarshal(raw, &data); err != nil {
+		return 1, err
+	}
+	fmt.Fprintf(deps.Stdout, "%s (%s) has a new avatar\n", data.Name, data.BabaID)
+	if data.Problem != "" {
+		fmt.Fprintln(deps.Stdout, "note:", data.Problem)
 	}
 	return 0, nil
 }

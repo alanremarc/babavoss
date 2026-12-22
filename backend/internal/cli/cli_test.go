@@ -10,6 +10,7 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"os/exec"
 	"path/filepath"
 	"reflect"
@@ -534,7 +535,17 @@ func TestOpenSkillBabasSkillsCloseReload(t *testing.T) {
 		case r.Method == http.MethodPost && r.URL.Path == "/__api/babas/review/rename":
 			var body contracts.ApiRenameBabaRequest
 			_ = json.NewDecoder(r.Body).Decode(&body)
+			if body.Name == "" {
+				body.Name = "Bolu"
+			}
 			writeJSONResp(w, http.StatusOK, contracts.ApiRenameBabaResponse{OK: true, BabaID: "review-abc", Name: body.Name})
+		case r.Method == http.MethodPost && r.URL.Path == "/__api/babas/review/avatar":
+			var body contracts.ApiAvatarBabaRequest
+			_ = json.NewDecoder(r.Body).Decode(&body)
+			if body.SVG == "" {
+				body.SVG = "drawn"
+			}
+			writeJSONResp(w, http.StatusOK, contracts.ApiAvatarBabaResponse{OK: true, BabaID: "review-abc", Name: "Bolu", Problem: body.SVG})
 		case r.Method == http.MethodPost && r.URL.Path == "/__api/babas/review/undo":
 			writeJSONResp(w, http.StatusOK, contracts.ApiUndoResetResponse{OK: true, BabaID: "review-abc", Skill: "review", Gen: 6, CanUndo: true})
 		case r.Method == http.MethodPost && r.URL.Path == "/__api/babas/review/reset":
@@ -575,11 +586,26 @@ func TestOpenSkillBabasSkillsCloseReload(t *testing.T) {
 	if c, o, _ := env.runCLI("rename", "review", "Audit gate"); c != 0 || o != "renamed review-abc to \"Audit gate\"\n" {
 		t.Fatalf("rename failed: code=%d out=%q", c, o)
 	}
-	if c, o, _ := env.runCLI("rename", "review", ""); c != 0 || o != "review-abc goes by its title again\n" {
+	if c, o, _ := env.runCLI("rename", "review", ""); c != 0 || o != "renamed review-abc to \"Bolu\"\n" {
 		t.Fatalf("rename to nothing failed: code=%d out=%q", c, o)
 	}
 	if c, _, e := env.runCLI("rename", "review"); c == 0 || !strings.Contains(e, "Usage: baba rename") {
 		t.Fatalf("rename without a name: code=%d err=%q", c, e)
+	}
+
+	// avatar
+	if c, o, _ := env.runCLI("avatar", "review"); c != 0 || o != "Bolu (review-abc) has a new avatar\nnote: drawn\n" {
+		t.Fatalf("avatar failed: code=%d out=%q", c, o)
+	}
+	file := filepath.Join(t.TempDir(), "a.svg")
+	if err := os.WriteFile(file, []byte("<svg/>"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if c, o, _ := env.runCLI("avatar", "review", file); c != 0 || o != "Bolu (review-abc) has a new avatar\nnote: <svg/>\n" {
+		t.Fatalf("avatar from a file failed: code=%d out=%q", c, o)
+	}
+	if c, _, e := env.runCLI("avatar", "review", file+".gone"); c == 0 || !strings.Contains(e, "no such file") {
+		t.Fatalf("avatar from no file: code=%d err=%q", c, e)
 	}
 
 	// babas --all
@@ -1248,7 +1274,7 @@ func TestDescribeBaba(t *testing.T) {
 	for want, baba := range map[string]contracts.ApiBabaSummary{
 		"":         {},
 		`"Boards"`: {Title: "Boards"},
-		`"Q3 numbers"  last change: save by person, 2h ago (saved 2 boards)`:                                  {Name: "Q3 numbers", Title: "Boards", Change: change},
+		`Q3 numbers  "Boards"  last change: save by person, 2h ago (saved 2 boards)`:                          {Name: "Q3 numbers", Title: "Boards", Change: change},
 		"\"Boards\"|runs in another babavoss on this computer|Runs its old code. The new code did not start.": {Title: "Boards", RunsElsewhere: true, UpdateFailed: "The new code did not start."},
 	} {
 		if got := strings.Join(describeBaba(baba, now), "|"); got != want {

@@ -8,7 +8,8 @@ import (
 	"github.com/alanremarc/babavoss/backend/internal/contracts"
 )
 
-func (d *Daemon) recordOpenBaba(babaID, skill, homeDir, title string) {
+func (d *Daemon) recordOpenBaba(slot *babaRuntimeSlot) {
+	babaID, skill, homeDir, title := slot.babaID, slot.skill, slot.getHomeDir(), slot.getTitle()
 	if strings.TrimSpace(babaID) == "" || strings.TrimSpace(skill) == "" {
 		return
 	}
@@ -20,6 +21,7 @@ func (d *Daemon) recordOpenBaba(babaID, skill, homeDir, title string) {
 		HomeDir:  absCleanPath(homeDir),
 		Title:    title,
 		OpenedAt: nowISO(),
+		Birth:    contracts.Birth{Name: slot.getName(), Avatar: slot.getAvatar()},
 	}
 	if exists {
 		if rec.HomeDir == "" {

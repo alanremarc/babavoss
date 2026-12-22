@@ -6,9 +6,12 @@ type SaveEnvelope struct {
 	SchemaVersion int    `json:"schemaVersion"`
 	BabaID        string `json:"babaId"`
 	Skill         string `json:"skill"`
-	// Name is given by a person or an agent and wins over Title, which the program's view gives.
-	Name  string `json:"name,omitempty"`
-	Title string `json:"title,omitempty"`
+	// Name and Avatar, a square SVG, are given at birth and stay. Title is what the program's view calls its subject.
+	Name   string `json:"name,omitempty"`
+	Avatar string `json:"avatar,omitempty"`
+	Title  string `json:"title,omitempty"`
+	// Chosen says that a person or an agent picked the name or the avatar after birth.
+	Chosen bool `json:"chosen,omitempty"`
 	// HomeDir is where the folder lies when it is read. The written path is a note only: a home can move.
 	HomeDir string `json:"homeDir"`
 	Gen     int    `json:"gen"`
@@ -21,7 +24,20 @@ type SaveEnvelope struct {
 
 // Changed says whether anything happened in this baba. One that was only opened is not kept.
 func (e *SaveEnvelope) Changed() bool {
-	return e != nil && (e.Gen > 0 || e.Name != "")
+	return e != nil && (e.Gen > 0 || e.Chosen)
+}
+
+// Birth is what a baba gets once, when it is born.
+type Birth struct {
+	Name   string `json:"name,omitempty"`
+	Avatar string `json:"avatar,omitempty"`
+}
+
+// BirthInput is what a blueprint's own birth rule decides from. The same input must give the same birth.
+type BirthInput struct {
+	Seed string `json:"seed"`
+	// Taken holds the names of the other babas in the home.
+	Taken []string `json:"taken"`
 }
 
 // BabaChange says who changed a baba last, how, and when.
@@ -44,6 +60,8 @@ type RuntimeClaim struct {
 type BabaCode struct {
 	BundleSha256 string            `json:"bundleSha256"`
 	Manifest     BlueprintManifest `json:"manifest"`
+	// Avatar is the blueprint's own square SVG, or empty when its author drew none.
+	Avatar string `json:"avatar,omitempty"`
 }
 
 // FailedUpdate names blueprint code a baba could not take, so that only different code is tried again.
