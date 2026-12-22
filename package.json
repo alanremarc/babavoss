@@ -1,6 +1,6 @@
 {
   "name": "babavoss",
-  "version": "0.93.1",
+  "version": "0.94.0-dev",
   "description": "Living software that you and AI share: the SDK, UI kit, and bundled skills of babavoss.",
   "license": "Apache-2.0",
   "repository": {

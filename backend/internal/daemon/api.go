@@ -256,6 +256,7 @@ func (d *Daemon) handleAPI(w http.ResponseWriter, r *http.Request) {
 		if !ok {
 			return
 		}
+		d.meetHome(ctx, r.URL.Query().Get("homeDir"))
 		res, err := d.ListBabas(ctx, includeClosed, drain)
 		if err != nil {
 			d.writeInternalError(w, r, err)

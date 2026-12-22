@@ -26,7 +26,7 @@ import (
 )
 
 // DefaultVersion is the fallback CLI version when Deps.Version is empty.
-const DefaultVersion = "0.93.1"
+const DefaultVersion = "0.94.0-dev"
 
 const (
 	daemonStartTimeout  = 8 * time.Second
@@ -583,7 +583,7 @@ func run(ctx context.Context, argv []string, deps Deps) (int, error) {
 	case CommandSkills:
 		return runSkillsCommand(ctx, cmd, info, homeDir, client, deps)
 	case CommandList:
-		return runBabasCommand(ctx, cmd, info, client, deps)
+		return runBabasCommand(ctx, cmd, info, homeDir, client, deps)
 	case CommandOpen:
 		if cmd.Skill == "" {
 			return runOpenStudioCommand(ctx, cmd, info, homeDir, client, deps)
@@ -941,12 +941,13 @@ func runBabasCommand(
 	ctx context.Context,
 	cmd ParsedCliCommand,
 	info *contracts.DaemonInfo,
+	homeDir string,
 	client *http.Client,
 	deps Deps,
 ) (int, error) {
-	path := "/__api/babas"
+	path := "/__api/babas?homeDir=" + url.QueryEscape(homeDir)
 	if cmd.Flags.All {
-		path = "/__api/babas?all=1"
+		path += "&all=1"
 	}
 	status, raw, err := apiRequest(ctx, client, info, http.MethodGet, path, nil)
 	if err != nil {

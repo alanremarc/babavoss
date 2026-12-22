@@ -347,7 +347,7 @@ func (e *testDaemonEnv) runCLI(args ...string) (int, string, string) {
 	code := Run(context.Background(), fullArgs, Deps{
 		Stdout:  &stdout,
 		Stderr:  &stderr,
-		Version: "0.93.1",
+		Version: "0.94.0-dev",
 		WorkingDir: func() (string, error) {
 			return e.homeDir, nil
 		},
@@ -365,7 +365,7 @@ func sampleStatus(port int, mode contracts.HostRunMode, installed bool) contract
 	return contracts.ApiStatusResponse{
 		PID:             4242,
 		Port:            port,
-		Version:         "0.93.1",
+		Version:         "0.94.0-dev",
 		DataDir:         "/tmp/home",
 		UptimeMs:        1234,
 		HeadlessBackend: "qjs",
@@ -584,7 +584,7 @@ func TestOpenSkillBabasSkillsCloseReload(t *testing.T) {
 
 	// babas --all
 	code, out, _ = env.runCLI("list", "--all")
-	if code != 0 || lastBabasQuery != "all=1" {
+	if code != 0 || !strings.HasSuffix(lastBabasQuery, "&all=1") {
 		t.Fatalf("babas --all failed: code=%d query=%q", code, lastBabasQuery)
 	}
 	if !strings.Contains(out, "notice: opened by person: imagine (p-1)") ||
@@ -1126,7 +1126,7 @@ func TestVersionAndHelpOutput(t *testing.T) {
 		Stdout: &stdout,
 		Stderr: &stderr,
 	})
-	if code != 0 || strings.TrimSpace(stdout.String()) != "baba 0.93.1" {
+	if code != 0 || strings.TrimSpace(stdout.String()) != "baba 0.94.0-dev" {
 		t.Fatalf("unexpected --version output: code=%d out=%q", code, stdout.String())
 	}
 

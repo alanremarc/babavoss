@@ -355,6 +355,10 @@ func (d *Daemon) resolveBaba(ctx context.Context, target, homeDir string) (*baba
 	if slot, err := d.knownBaba(ctx, target); slot != nil || err != nil {
 		return slot, err
 	}
+	d.meetHome(ctx, homeDir)
+	if slot, err := d.knownBaba(ctx, target); slot != nil || err != nil {
+		return slot, err
+	}
 
 	resolvedDir := absCleanPath(strings.TrimSpace(homeDir))
 	if resolvedDir == "" {

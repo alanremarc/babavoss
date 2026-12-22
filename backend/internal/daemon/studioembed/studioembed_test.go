@@ -155,7 +155,7 @@ func TestRenderStudioHTMLDefaultsAndScriptSafety(t *testing.T) {
 	if parsed["homeName"] != "babavoss" {
 		t.Fatalf("unexpected homeName: %v", parsed["homeName"])
 	}
-	if parsed["version"] != "0.93.1" {
+	if parsed["version"] != "0.94.0-dev" {
 		t.Fatalf("unexpected default version: %v", parsed["version"])
 	}
 

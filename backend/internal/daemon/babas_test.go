@@ -600,6 +600,31 @@ func TestBabaMovesWithItsHome(t *testing.T) {
 	}
 }
 
+func TestCopiedBabaRunsWithoutItsSkill(t *testing.T) {
+	b := newCounterBench(t)
+	d, _ := b.start(t.TempDir())
+	id := b.open(d, "")
+	b.act(d, id, "inc", 0)
+	b.close(d, id)
+	elsewhere := t.TempDir()
+	if err := os.CopyFS(filepath.Join(elsewhere, ".baba"), os.DirFS(filepath.Join(b.home, ".baba"))); err != nil {
+		t.Fatal(err)
+	}
+
+	d.meetHome(context.Background(), elsewhere)
+	all, err := d.ListBabas(context.Background(), true, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	copies := babasIn(all.Babas, elsewhere)
+	if len(copies) != 1 || copies[0].BabaID == id {
+		t.Fatalf("the copied home lists %+v", copies)
+	}
+	b.act(d, copies[0].BabaID, "inc", 1)
+	b.expect(d, copies[0].BabaID, "v1", 2, 2)
+	b.expect(d, id, "v1", 1, 1)
+}
+
 func TestStartMovesOldSavesIntoTheirHomes(t *testing.T) {
 	b := newCounterBench(t)
 	dataDir := t.TempDir()

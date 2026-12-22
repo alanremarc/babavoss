@@ -58,6 +58,11 @@ func BabaDir(homeDir, babaID string) string {
 	return filepath.Join(babasDir(homeDir), babaID)
 }
 
+// HoldsBabas says whether babas live in a folder.
+func HoldsBabas(homeDir string) bool {
+	return isDir(babasDir(homeDir))
+}
+
 func isDir(path string) bool {
 	info, err := os.Stat(path)
 	return err == nil && info.IsDir()

@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/alanremarc/babavoss/backend/internal/adapters/fspicker"
+	"github.com/alanremarc/babavoss/backend/internal/adapters/stores"
 	"github.com/alanremarc/babavoss/backend/internal/contracts"
 )
 
@@ -61,6 +62,16 @@ func (d *Daemon) touchHomeIfDir(ctx context.Context, dir, name string) {
 	existing, _ := d.homes.GetByPath(ctx, normalized)
 	if _, err := d.homes.Touch(ctx, normalized, name); err == nil && existing == nil {
 		d.emitStudioEvent(contracts.StudioEventHomesChanged, map[string]any{"path": normalized})
+	}
+}
+
+// meetHome makes a folder known when babas already live in it, as after they were moved or copied there.
+func (d *Daemon) meetHome(ctx context.Context, dir string) {
+	if dir = strings.TrimSpace(dir); dir == "" || !stores.HoldsBabas(dir) {
+		return
+	}
+	if known, _ := d.homes.GetByPath(ctx, absCleanPath(dir)); known == nil {
+		d.touchHomeIfDir(ctx, dir, "")
 	}
 }
 
