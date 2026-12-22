@@ -583,6 +583,7 @@ window.__surface = {
 }
 `,
     )
+    daemons.push(await startGoDaemon({ dataDir, home }))
     const run = (...args: string[]) => runGoBaba([...args, "--home", home], { dataDir, cwd: home })
 
     expect((await run("open", "old", "--id", "old-one", "--headless")).exitCode).toBe(0)
