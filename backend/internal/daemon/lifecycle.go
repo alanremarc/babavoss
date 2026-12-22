@@ -117,6 +117,7 @@ func (d *Daemon) tidy(ctx context.Context, babaID string) bool {
 	if homeDir == "" {
 		return false
 	}
+	claim := d.saves.Claim(homeDir, babaID)
 	if d.claimElsewhere(homeDir, babaID) != nil {
 		return true
 	}
@@ -127,7 +128,9 @@ func (d *Daemon) tidy(ctx context.Context, babaID string) bool {
 	if removed {
 		return d.saves.Find(ctx, babaID) != ""
 	}
-	_ = d.saves.SetClaim(homeDir, babaID, nil)
+	if claim != nil { // with none to clear, a claim there now is one another host has just made
+		_ = d.saves.SetClaim(homeDir, babaID, nil)
+	}
 	return true
 }
 
