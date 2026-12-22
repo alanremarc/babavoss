@@ -17,7 +17,7 @@ func (d *Daemon) PerformView(ctx context.Context, req contracts.ApiViewRequest) 
 		ctx = context.Background()
 	}
 
-	slot, skill, err := d.resolveSlotForExistingOrSaved(ctx, req.BabaID, req.HomeDir)
+	slot, err := d.resolveBaba(ctx, req.BabaID, req.HomeDir)
 	if err != nil {
 		return contracts.ApiViewResponse{}, err
 	}
@@ -28,7 +28,7 @@ func (d *Daemon) PerformView(ctx context.Context, req contracts.ApiViewRequest) 
 			return contracts.ApiViewResponse{}, err
 		}
 		defer op.end()
-		return d.performView(ctx, op, skill, req)
+		return d.performView(ctx, op, req)
 	}, func(_ contracts.ApiViewResponse, err error) {
 		text := "the view that waited on the person can be read now"
 		if err != nil {
@@ -45,11 +45,11 @@ func (d *Daemon) PerformView(ctx context.Context, req contracts.ApiViewRequest) 
 	return res, err
 }
 
-func (d *Daemon) performView(ctx context.Context, op *babaOp, skill *contracts.DiscoveredSkill, req contracts.ApiViewRequest) (contracts.ApiViewResponse, error) {
+func (d *Daemon) performView(ctx context.Context, op *babaOp, req contracts.ApiViewRequest) (contracts.ApiViewResponse, error) {
 	slot := op.slot
 
 	start := time.Now()
-	leader, err := d.ensureLeaderForOp(ctx, slot, skill)
+	leader, err := d.ensureLeaderLocked(ctx, slot)
 	if err != nil {
 		return contracts.ApiViewResponse{}, err
 	}
@@ -93,7 +93,6 @@ func (d *Daemon) performView(ctx context.Context, op *babaOp, skill *contracts.D
 		BabaID:              slot.babaID,
 		Skill:               slot.skill,
 		Actor:               contracts.AuditActorAgent,
-		BundleSha256:        bundleShaOf(skill),
 		Kind:                contracts.AuditKindView,
 		Route:               snapshot.Route,
 		Gen:                 gen,
@@ -122,7 +121,7 @@ func (d *Daemon) PerformAct(ctx context.Context, req contracts.ApiActRequest) (c
 		ctx = context.Background()
 	}
 
-	slot, skill, err := d.resolveSlotForExistingOrSaved(ctx, req.BabaID, req.HomeDir)
+	slot, err := d.resolveBaba(ctx, req.BabaID, req.HomeDir)
 	if err != nil {
 		return contracts.ApiActResponse{}, err
 	}
@@ -134,7 +133,7 @@ func (d *Daemon) PerformAct(ctx context.Context, req contracts.ApiActRequest) (c
 			return contracts.ApiActResponse{}, err
 		}
 		defer op.end()
-		return d.performAct(ctx, op, skill, req)
+		return d.performAct(ctx, op, req)
 	}, func(res contracts.ApiActResponse, err error) {
 		d.babas.NoteAnswered(slot.babaID, slot.skill, describeLateAct(req.Action, res, err))
 	})
@@ -170,11 +169,11 @@ func describeLateAct(action string, res contracts.ApiActResponse, err error) str
 	}
 }
 
-func (d *Daemon) performAct(ctx context.Context, op *babaOp, skill *contracts.DiscoveredSkill, req contracts.ApiActRequest) (contracts.ApiActResponse, error) {
+func (d *Daemon) performAct(ctx context.Context, op *babaOp, req contracts.ApiActRequest) (contracts.ApiActResponse, error) {
 	slot := op.slot
 
 	start := time.Now()
-	leader, err := d.ensureLeaderForOp(ctx, slot, skill)
+	leader, err := d.ensureLeaderLocked(ctx, slot)
 	if err != nil {
 		return contracts.ApiActResponse{}, err
 	}
@@ -205,19 +204,18 @@ func (d *Daemon) performAct(ctx context.Context, op *babaOp, skill *contracts.Di
 		diff, _ := d.cursors.DiffAgainstCursor(slot.babaID, latestView)
 
 		_ = d.appendAudit(ctx, contracts.AuditEvent{
-			TS:           nowISO(),
-			BabaID:       slot.babaID,
-			Skill:        slot.skill,
-			Actor:        contracts.AuditActorAgent,
-			BundleSha256: bundleShaOf(skill),
-			Kind:         contracts.AuditKindAct,
-			Action:       req.Action,
-			Route:        route,
-			GenBefore:    req.Gen,
-			GenAfter:     currentGen,
-			Status:       409,
-			Quiet:        false,
-			LatencyMs:    op.latencyMs(start),
+			TS:        nowISO(),
+			BabaID:    slot.babaID,
+			Skill:     slot.skill,
+			Actor:     contracts.AuditActorAgent,
+			Kind:      contracts.AuditKindAct,
+			Action:    req.Action,
+			Route:     route,
+			GenBefore: req.Gen,
+			GenAfter:  currentGen,
+			Status:    409,
+			Quiet:     false,
+			LatencyMs: op.latencyMs(start),
 		})
 
 		viewCopy := latestView
@@ -285,7 +283,6 @@ func (d *Daemon) performAct(ctx context.Context, op *babaOp, skill *contracts.Di
 			BabaID:          slot.babaID,
 			Skill:           slot.skill,
 			Actor:           contracts.AuditActorAgent,
-			BundleSha256:    bundleShaOf(skill),
 			Kind:            contracts.AuditKindAct,
 			Action:          req.Action,
 			Route:           lookupRoute,
@@ -317,6 +314,7 @@ func (d *Daemon) performAct(ctx context.Context, op *babaOp, skill *contracts.Di
 			return contracts.ApiActResponse{}, advErr
 		}
 		genAfter = nextGen
+		slot.setChange(&contracts.BabaChange{By: contracts.AuditActorAgent, Action: req.Action, Summary: result.Summary, At: nowISO()})
 		if saveErr := d.persistCheckpoint(ctx, slot, leader, genAfter); saveErr != nil {
 			return contracts.ApiActResponse{}, saveErr
 		}
@@ -365,7 +363,6 @@ func (d *Daemon) performAct(ctx context.Context, op *babaOp, skill *contracts.Di
 		BabaID:          slot.babaID,
 		Skill:           slot.skill,
 		Actor:           contracts.AuditActorAgent,
-		BundleSha256:    bundleShaOf(skill),
 		Kind:            contracts.AuditKindAct,
 		Action:          req.Action,
 		Route:           targetRoute,
@@ -411,8 +408,8 @@ func (d *Daemon) PerformBatch(ctx context.Context, req contracts.ApiBatchRequest
 
 	if req.StartGen != nil && len(req.Steps) > 0 {
 		firstTarget := req.Steps[0].BabaID
-		if _, _, resolvedID, resolveErr := d.resolveBabaTarget(ctx, firstTarget, req.HomeDir, false); resolveErr == nil && resolvedID != "" {
-			firstTarget = resolvedID
+		if slot, resolveErr := d.resolveBaba(ctx, firstTarget, req.HomeDir); resolveErr == nil {
+			firstTarget = slot.babaID
 		}
 		expectedGenByBaba[firstTarget] = *req.StartGen
 	}
@@ -421,8 +418,8 @@ func (d *Daemon) PerformBatch(ctx context.Context, req contracts.ApiBatchRequest
 
 	for i, step := range req.Steps {
 		targetID := step.BabaID
-		if _, _, resolvedID, resolveErr := d.resolveBabaTarget(ctx, step.BabaID, req.HomeDir, false); resolveErr == nil && resolvedID != "" {
-			targetID = resolvedID
+		if slot, resolveErr := d.resolveBaba(ctx, step.BabaID, req.HomeDir); resolveErr == nil {
+			targetID = slot.babaID
 		}
 
 		if step.Kind == "view" {
@@ -466,10 +463,8 @@ func (d *Daemon) PerformBatch(ctx context.Context, req contracts.ApiBatchRequest
 		if !hasExpected {
 			if req.StartGen != nil {
 				expectedGen = *req.StartGen
-			} else if snap, found := d.babas.Get(targetID); found {
-				expectedGen = snap.Gen
-			} else if saved, loadErr := d.saves.Load(ctx, targetID); loadErr == nil && saved != nil {
-				expectedGen = saved.Gen
+			} else {
+				expectedGen = d.genOf(ctx, targetID)
 			}
 		}
 
@@ -530,4 +525,15 @@ func (d *Daemon) PerformBatch(ctx context.Context, req contracts.ApiBatchRequest
 		Notices: allNotices,
 		Results: results,
 	}
+}
+
+// genOf is a baba's current gen, from its runtime or, while it sleeps, from its folder.
+func (d *Daemon) genOf(ctx context.Context, babaID string) int {
+	if snap, ok := d.babas.Get(babaID); ok && snap.State != contracts.BabaStateClosed {
+		return snap.Gen
+	}
+	if saved, err := d.saves.Load(ctx, babaID); err == nil && saved != nil {
+		return saved.Gen
+	}
+	return 0
 }

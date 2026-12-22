@@ -7,6 +7,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/alanremarc/babavoss/backend/internal/adapters/fspicker"
@@ -23,6 +24,32 @@ func (d *Daemon) resolveHomeDirFromParams(ctx context.Context, homeSlug, homeDir
 		}
 	}
 	return ""
+}
+
+// knownHomes lists every folder that may hold babas: registered homes, and those of open or used babas.
+func (d *Daemon) knownHomes() []string {
+	dirs := make([]string, 0, 16)
+	if records, err := d.homes.List(context.Background()); err == nil {
+		for _, rec := range records {
+			dirs = append(dirs, rec.Path)
+		}
+	}
+	for _, rec := range d.snapshotOpenBabas() {
+		dirs = append(dirs, rec.HomeDir)
+	}
+	d.slotsMu.RLock()
+	for _, slot := range d.slots {
+		dirs = append(dirs, slot.getHomeDir())
+	}
+	d.slotsMu.RUnlock()
+	dirs = append(dirs, d.defaultHomeDir)
+
+	seen := make(map[string]bool, len(dirs))
+	return slices.DeleteFunc(dirs, func(dir string) bool {
+		skip := dir == "" || seen[dir]
+		seen[dir] = true
+		return skip
+	})
 }
 
 func (d *Daemon) touchHomeIfDir(ctx context.Context, dir, name string) {
@@ -106,7 +133,7 @@ func (d *Daemon) listHomesIn(ctx context.Context, onlyDir string) (contracts.Api
 		openBabas := len(openIDs)
 		savedBabas := 0
 		for _, s := range saved {
-			if absCleanPath(s.HomeDir) == normalized {
+			if s.HomeDir == normalized && s.Save.Changed() {
 				savedBabas++
 			}
 		}

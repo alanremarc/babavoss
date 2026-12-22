@@ -59,111 +59,82 @@ func (d *Daemon) ListBabas(ctx context.Context, includeClosed, drainNotices bool
 		ctx = context.Background()
 	}
 
-	savedList, err := d.saves.List(ctx)
+	stored, err := d.saves.List(ctx)
 	if err != nil {
 		return contracts.ApiBabasResponse{}, err
 	}
-
-	canUndo := make(map[string]bool)
-	if keptList, err := d.resets.List(ctx); err == nil {
-		for _, env := range keptList {
-			canUndo[env.BabaID] = true
+	elsewhere := make(map[contracts.RuntimeClaim]bool) // one answer per host is enough for a list
+	runsElsewhere := func(claim *contracts.RuntimeClaim) bool {
+		if claim == nil || *claim == d.ownClaim() {
+			return false
 		}
-	}
-	savedByBaba := make(map[string]contracts.SaveEnvelope, len(savedList))
-	for _, env := range savedList {
-		savedByBaba[env.BabaID] = env
+		alive, asked := elsewhere[*claim]
+		if !asked {
+			alive = hostLives(*claim)
+			elsewhere[*claim] = alive
+		}
+		return alive
 	}
 
 	byID := make(map[string]contracts.ApiBabaSummary)
-	port := d.Port()
-	openSet := d.openBabaIDSet()
-
-	for _, snap := range d.babas.List(includeClosed) {
-		savedEnv, hasSave := savedByBaba[snap.BabaID]
-		title := savedEnv.Title
-		if slot := d.getSlot(snap.BabaID); slot != nil {
-			if liveTitle := slot.getTitle(); liveTitle != "" {
-				title = liveTitle
-			}
+	inFolder := make(map[string]contracts.ApiBabaSummary, len(stored))
+	for _, baba := range stored {
+		row := contracts.ApiBabaSummary{
+			BabaID:        baba.BabaID,
+			HomeDir:       baba.HomeDir,
+			Runtime:       contracts.BabaRuntimeClosed,
+			Route:         "/",
+			HasSave:       baba.Save.Changed(),
+			CanUndo:       baba.CanUndo,
+			UpdateFailed:  baba.UpdateFailed,
+			RunsElsewhere: runsElsewhere(baba.Claim),
 		}
-		_, isOpen := openSet[snap.BabaID]
-		byID[snap.BabaID] = contracts.ApiBabaSummary{
-			BabaID:    snap.BabaID,
-			Skill:     snap.Skill,
-			Title:     title,
-			HomeDir:   snap.HomeDir,
-			Runtime:   snap.Runtime,
-			Open:      isOpen,
-			Gen:       snap.Gen,
-			Route:     snap.Route,
-			URL:       fmt.Sprintf("http://%s.%s.localhost:%d/", snap.Skill, snap.BabaID, port),
-			StudioURL: d.studioBabaURL(ctx, snap.HomeDir, snap.BabaID),
-			UpdatedAt: snap.UpdatedAt,
-			HasSave:   hasSave,
-			CanUndo:   canUndo[snap.BabaID],
+		if env := baba.Save; env != nil {
+			row.Skill, row.Name, row.Title, row.Change = env.Skill, env.Name, env.Title, env.Change
+			row.Gen, row.UpdatedAt = env.Gen, env.SavedAt
+		}
+		inFolder[baba.BabaID] = row
+		if row.HasSave && includeClosed {
+			byID[baba.BabaID] = row
 		}
 	}
 
-	if includeClosed {
-		for _, rec := range d.snapshotOpenBabas() {
-			if existing, exists := byID[rec.BabaID]; exists {
-				existing.Open = true
-				byID[rec.BabaID] = existing
-				continue
-			}
-			savedEnv, hasSave := savedByBaba[rec.BabaID]
-			title := rec.Title
-			homeDir := rec.HomeDir
-			gen := 0
-			updatedAt := rec.OpenedAt
-			if hasSave {
-				if savedEnv.Title != "" {
-					title = savedEnv.Title
-				}
-				if savedEnv.HomeDir != "" {
-					homeDir = savedEnv.HomeDir
-				}
-				gen = savedEnv.Gen
-				if savedEnv.SavedAt != "" {
-					updatedAt = savedEnv.SavedAt
-				}
-			}
-			byID[rec.BabaID] = contracts.ApiBabaSummary{
-				BabaID:    rec.BabaID,
-				Skill:     rec.Skill,
-				Title:     title,
-				HomeDir:   homeDir,
-				Runtime:   contracts.BabaRuntimeClosed,
-				Open:      true,
-				Gen:       gen,
-				Route:     "/",
-				URL:       fmt.Sprintf("http://%s.%s.localhost:%d/", rec.Skill, rec.BabaID, port),
-				StudioURL: d.studioBabaURL(ctx, homeDir, rec.BabaID),
-				UpdatedAt: updatedAt,
-				HasSave:   hasSave,
-				CanUndo:   canUndo[rec.BabaID],
-			}
+	for _, rec := range d.snapshotOpenBabas() {
+		row, hasFolder := inFolder[rec.BabaID]
+		if !hasFolder {
+			row = contracts.ApiBabaSummary{BabaID: rec.BabaID, HomeDir: rec.HomeDir, Runtime: contracts.BabaRuntimeClosed, Route: "/"}
 		}
+		row.Skill, row.Open = rec.Skill, true
+		if row.Title == "" {
+			row.Title = rec.Title
+		}
+		if row.UpdatedAt == "" {
+			row.UpdatedAt = rec.OpenedAt
+		}
+		inFolder[rec.BabaID] = row
+		if includeClosed {
+			byID[rec.BabaID] = row
+		}
+	}
 
-		for _, env := range savedList {
-			if _, exists := byID[env.BabaID]; !exists {
-				byID[env.BabaID] = contracts.ApiBabaSummary{
-					BabaID:    env.BabaID,
-					Skill:     env.Skill,
-					Title:     env.Title,
-					HomeDir:   env.HomeDir,
-					Runtime:   contracts.BabaRuntimeClosed,
-					Gen:       env.Gen,
-					Route:     "/",
-					URL:       fmt.Sprintf("http://%s.%s.localhost:%d/", env.Skill, env.BabaID, port),
-					StudioURL: d.studioBabaURL(ctx, env.HomeDir, env.BabaID),
-					UpdatedAt: env.SavedAt,
-					HasSave:   true,
-					CanUndo:   canUndo[env.BabaID],
-				}
+	for _, snap := range d.babas.List(false) {
+		row := inFolder[snap.BabaID]
+		row.BabaID, row.Skill, row.HomeDir = snap.BabaID, snap.Skill, snap.HomeDir
+		row.Runtime, row.Gen, row.Route, row.UpdatedAt = snap.Runtime, snap.Gen, snap.Route, snap.UpdatedAt
+		row.HasSave = row.HasSave || snap.Gen > 0
+		if slot := d.getSlot(snap.BabaID); slot != nil {
+			row.Name, row.Change = slot.getName(), slot.getChange()
+			if title := slot.getTitle(); title != "" {
+				row.Title = title
 			}
 		}
+		byID[snap.BabaID] = row
+	}
+
+	for id, row := range byID {
+		row.URL = d.babaURL(row.Skill, id)
+		row.StudioURL = d.studioBabaURL(ctx, row.HomeDir, id)
+		byID[id] = row
 	}
 
 	babas := make([]contracts.ApiBabaSummary, 0, len(byID))
@@ -216,14 +187,17 @@ func (d *Daemon) babaHomeDir(ctx context.Context, babaID string) string {
 		}
 	}
 	if dir == "" {
-		if saved, err := d.saves.Load(ctx, babaID); err == nil && saved != nil {
-			dir = saved.HomeDir
-		}
+		dir = d.saves.Find(ctx, babaID)
 	}
 	if dir == "" {
 		return ""
 	}
 	return absCleanPath(dir)
+}
+
+// babaURL is where a baba's own page lives. Each baba has an origin of its own.
+func (d *Daemon) babaURL(skill, babaID string) string {
+	return fmt.Sprintf("http://%s.%s.localhost:%d/", skill, babaID, d.Port())
 }
 
 // studioURL links to a place inside a home. A folder that is not registered has no address, so it links to the picker.

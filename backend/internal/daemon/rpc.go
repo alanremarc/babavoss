@@ -144,6 +144,25 @@ func (c *connectedClient) failAllPending(err error) {
 	c.pendingMu.Unlock()
 }
 
+func (c *connectedClient) takeReply(msg inboundClientFrame) {
+	c.pendingMu.Lock()
+	ch, exists := c.pending[msg.ID]
+	delete(c.pending, msg.ID)
+	c.pendingMu.Unlock()
+	if !exists {
+		return
+	}
+	if msg.OK {
+		ch <- rpcReplyResult{raw: msg.Result}
+		return
+	}
+	shape := contracts.HostErrorShape{Code: contracts.E_RUNTIME_FAILED, Message: "client RPC error"}
+	if msg.Error != nil {
+		shape = *msg.Error
+	}
+	ch <- rpcReplyResult{err: &rpcRemoteError{shape: shape}}
+}
+
 func (d *Daemon) callClientRaw(
 	ctx context.Context,
 	client *connectedClient,
@@ -270,6 +289,11 @@ func (d *Daemon) handleWS(w http.ResponseWriter, r *http.Request, parsedHost cor
 	}
 	conn.SetReadLimit(wsReadLimitBytes)
 
+	if record.trial != nil {
+		d.serveTrialWS(conn, record.trial)
+		return
+	}
+
 	prefix := "br"
 	role := contracts.ClientRoleBrowser
 	if record.Headless {
@@ -320,7 +344,7 @@ func (d *Daemon) handleWS(w http.ResponseWriter, r *http.Request, parsedHost cor
 				case "person_view":
 					d.runPersonOp(client, data, msg, d.handlePersonView)
 				case "state_flush":
-					d.handleStateFlush(data, msg.State)
+					d.handleStateFlush(client, data, msg.State)
 				case "skill_settings_get":
 					d.handleSkillSettingsGet(client.send, data.Skill, data.HomeDir, msg.ID)
 				case "skill_settings_patch":
@@ -347,27 +371,7 @@ func (d *Daemon) handleWS(w http.ResponseWriter, r *http.Request, parsedHost cor
 			client.markReady()
 
 		case "reply":
-			client.pendingMu.Lock()
-			ch, exists := client.pending[msg.ID]
-			if exists {
-				delete(client.pending, msg.ID)
-			}
-			client.pendingMu.Unlock()
-			if !exists {
-				continue
-			}
-			if msg.OK {
-				ch <- rpcReplyResult{raw: msg.Result}
-			} else {
-				shape := contracts.HostErrorShape{
-					Code:    contracts.E_RUNTIME_FAILED,
-					Message: "client RPC error",
-				}
-				if msg.Error != nil {
-					shape = *msg.Error
-				}
-				ch <- rpcReplyResult{err: &rpcRemoteError{shape: shape}}
-			}
+			client.takeReply(msg)
 
 		case "syscall":
 			frameCopy := msg
@@ -422,10 +426,10 @@ func (d *Daemon) handleWsHello(client *connectedClient, data wsSocketData, steal
 	slot := d.getOrCreateSlot(data.BabaID, data.Skill, data.HomeDir)
 
 	if client.role == contracts.ClientRoleHeadless {
-		saved, _ := d.hydrateGenFromDisk(ctx, slot)
+		saved, hydrateErr := d.hydrate(ctx, slot)
 		currentSnap, ok := d.babas.Get(slot.babaID)
 
-		if ok && currentSnap.State == contracts.BabaStateClosed {
+		if hydrateErr == nil && ok && currentSnap.State == contracts.BabaStateClosed {
 			woke, err := d.babas.WakeHeadless(slot.babaID, client.clientID)
 			if err != nil {
 				return
@@ -449,10 +453,8 @@ func (d *Daemon) handleWsHello(client *connectedClient, data wsSocketData, steal
 				Role:        contracts.LeaseRoleLeader,
 				ClientID:    client.clientID,
 				Gen:         woke.Snapshot.Gen,
-				HasSnapshot: saved != nil,
-			}
-			if saved != nil {
-				frame.Snapshot = saved.State
+				Snapshot:    stateOf(saved),
+				HasSnapshot: stateOf(saved) != nil,
 			}
 			client.send(frame)
 
@@ -480,9 +482,21 @@ func (d *Daemon) handleWsHello(client *connectedClient, data wsSocketData, steal
 	}
 	defer slot.release()
 
-	slot.cancelDisconnectTimer()
+	saved, err := d.hydrate(ctx, slot)
+	if err == nil && !d.awake(slot.babaID) {
+		err = d.claim(slot)
+	}
+	if err != nil {
+		shape := errorShape(err)
+		client.send(contracts.RpcDaemonToClient{Type: "error", Error: &shape})
+		client.close(websocket.StatusPolicyViolation, "the baba cannot run here")
+		return
+	}
+	slot.cancelTimers()
+	if program := d.ownProgram(slot); program != nil {
+		slot.setProgram(program)
+	}
 
-	saved, _ := d.hydrateGenFromDisk(ctx, slot)
 	currentSnap, hasSnap := d.babas.Get(slot.babaID)
 	latestSnapshot := saved
 	staleLeaderReplaced := false
@@ -522,11 +536,7 @@ func (d *Daemon) handleWsHello(client *connectedClient, data wsSocketData, steal
 		toStop := slot.headlessInstance
 		slot.headlessInstance = nil
 		slot.mu.Unlock()
-		if toStop != nil {
-			stopCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
-			_ = toStop.Stop(stopCtx)
-			cancel()
-		}
+		d.stopInstance(toStop)
 	} else if hasSnap && currentSnap.State == contracts.BabaStateBrowser && steal {
 		priorLeader := d.getLeaderClient(slot)
 		if priorLeader != nil && priorLeader.clientID != client.clientID {
@@ -572,7 +582,7 @@ func (d *Daemon) handleWsHello(client *connectedClient, data wsSocketData, steal
 		Role:        connected.AssignedRole,
 		ClientID:    client.clientID,
 		Gen:         connected.Snapshot.Gen,
-		HasSnapshot: connected.AssignedRole == contracts.LeaseRoleLeader && latestSnapshot != nil,
+		HasSnapshot: connected.AssignedRole == contracts.LeaseRoleLeader && stateOf(latestSnapshot) != nil,
 	}
 	if assignFrame.HasSnapshot {
 		assignFrame.Snapshot = latestSnapshot.State
@@ -703,15 +713,12 @@ func (d *Daemon) finalizeWsDisconnect(
 			slot.mu.Unlock()
 			if promoted != nil {
 				saved, _ := d.saves.Load(ctx, slot.babaID)
-				frame := contracts.RpcDaemonToClient{
+				promoted.send(contracts.RpcDaemonToClient{
 					Type:        "lease_promoted",
 					Gen:         disconnected.Snapshot.Gen,
-					HasSnapshot: saved != nil,
-				}
-				if saved != nil {
-					frame.Snapshot = saved.State
-				}
-				promoted.send(frame)
+					Snapshot:    stateOf(saved),
+					HasSnapshot: stateOf(saved) != nil,
+				})
 			}
 		}
 	}
@@ -722,19 +729,27 @@ func (d *Daemon) finalizeWsDisconnect(
 	if remaining == 0 && d.capabilities != nil {
 		_ = d.capabilities.CloseWatches(ctx, slot.babaID)
 	}
+	if reason == contracts.BabaTransitionReload && !d.awake(slot.babaID) {
+		d.expectPage(slot) // the page is on its way back
+	}
+	d.settle(ctx, slot)
 }
 
 func (d *Daemon) handleSyscall(client *connectedClient, data wsSocketData, msg inboundClientFrame) {
 	ctx := client.ctx
-	skill, err := d.resolveSkillForRuntime(ctx, data.HomeDir, data.Skill)
-	if err != nil || skill == nil {
+	slot := d.getSlot(data.BabaID)
+	var program *contracts.DiscoveredSkill
+	if slot != nil {
+		program = slot.getProgram()
+	}
+	if program == nil {
 		client.send(contracts.RpcDaemonToClient{
 			Type: "syscall_result",
 			ID:   msg.ID,
 			OK:   false,
 			Error: &contracts.HostErrorShape{
 				Code:    contracts.E_NOT_FOUND,
-				Message: fmt.Sprintf(`skill "%s" not found`, data.Skill),
+				Message: fmt.Sprintf(`baba "%s" has no code here`, data.BabaID),
 			},
 		})
 		return
@@ -752,8 +767,8 @@ func (d *Daemon) handleSyscall(client *connectedClient, data wsSocketData, msg i
 
 	result, execErr := d.capabilities.Execute(ctx, msg.Method, params, contracts.HostSyscallContext{
 		BabaID:   data.BabaID,
-		Skill:    *skill,
-		HomeRoot: data.HomeDir,
+		Skill:    *program,
+		HomeRoot: slot.getHomeDir(),
 		Cause:    cause,
 		EmitWatchEvent: func(ev contracts.FsWatchEvent) {
 			evCopy := ev
@@ -902,6 +917,7 @@ func (d *Daemon) handlePersonAct(op *babaOp, client *connectedClient, msg inboun
 	if !result.Quiet {
 		if nextGen, advErr := d.babas.AdvanceGen(slot.babaID); advErr == nil {
 			genAfter = nextGen
+			slot.setChange(&contracts.BabaChange{By: contracts.AuditActorPerson, Action: msg.Action, Summary: result.Summary, At: nowISO()})
 		}
 		_ = d.persistCheckpoint(ctx, slot, leader, genAfter)
 		d.emitStudioEvent(contracts.StudioEventBabasChanged, map[string]any{"babaId": slot.babaID})
@@ -1000,33 +1016,18 @@ func (d *Daemon) handlePersonView(op *babaOp, client *connectedClient, msg inbou
 	})
 }
 
-func (d *Daemon) handleStateFlush(data wsSocketData, rawState json.RawMessage) {
+// handleStateFlush saves what a leaving page holds, so that a page reload also keeps quiet changes.
+func (d *Daemon) handleStateFlush(client *connectedClient, data wsSocketData, rawState json.RawMessage) {
 	slot := d.getSlot(data.BabaID)
-	if slot != nil && slot.isReloading() {
+	if slot == nil || slot.isReloading() || d.getLeaderClient(slot) != client {
 		return
 	}
 	var state any
-	if len(rawState) > 0 && string(rawState) != "null" {
-		_ = json.Unmarshal(rawState, &state)
+	if err := json.Unmarshal(rawState, &state); err != nil || state == nil {
+		return
 	}
-	gen := 0
-	if snap, ok := d.babas.Get(data.BabaID); ok {
-		gen = snap.Gen
-	}
-	title := ""
-	if slot != nil {
-		title = slot.getTitle()
-	}
-	_ = d.saves.Save(context.Background(), contracts.SaveEnvelope{
-		SchemaVersion: 1,
-		BabaID:        data.BabaID,
-		Skill:         data.Skill,
-		Title:         title,
-		HomeDir:       data.HomeDir,
-		Gen:           gen,
-		SavedAt:       nowISO(),
-		State:         state,
-	})
+	snap, _ := d.babas.Get(data.BabaID)
+	_ = d.save(context.Background(), slot, slot.envelope(snap.Gen, state))
 }
 
 func (d *Daemon) serveSettingsWS(conn *websocket.Conn, clientID string, record launchTokenRecord) {

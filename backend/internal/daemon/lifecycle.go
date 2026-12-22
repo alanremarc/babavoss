@@ -5,8 +5,9 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
+	"errors"
 	"fmt"
-	"net/url"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -15,7 +16,6 @@ import (
 
 	"github.com/coder/websocket"
 
-	"github.com/alanremarc/babavoss/backend/internal/adapters/headless"
 	"github.com/alanremarc/babavoss/backend/internal/contracts"
 	"github.com/alanremarc/babavoss/backend/internal/core"
 )
@@ -27,29 +27,64 @@ type DeleteBabaResponse struct {
 	Removed bool   `json:"removed"`
 }
 
-func (d *Daemon) hydrateGenFromDisk(ctx context.Context, slot *babaRuntimeSlot) (*contracts.SaveEnvelope, error) {
+func (d *Daemon) awake(babaID string) bool {
+	snap, ok := d.babas.Get(babaID)
+	return ok && snap.State != contracts.BabaStateClosed
+}
+
+func stateOf(env *contracts.SaveEnvelope) any {
+	if env == nil {
+		return nil
+	}
+	return env.State
+}
+
+// hydrate reads what the baba's folder holds. A sleeping baba takes its gen, names, and home from there, since another
+// host or a moved folder may have changed them. An awake one knows better itself. Caller holds the slot.
+func (d *Daemon) hydrate(ctx context.Context, slot *babaRuntimeSlot) (*contracts.SaveEnvelope, error) {
+	if !d.awake(slot.babaID) {
+		if home := d.saves.Find(ctx, slot.babaID); home != "" {
+			d.setHome(slot, home)
+		}
+	}
 	saved, err := d.saves.Load(ctx, slot.babaID)
 	if err != nil {
 		return nil, err
 	}
-
-	slot.mu.Lock()
-	alreadyLoaded := slot.loadedFromDisk
-	slot.loadedFromDisk = true
-	slot.mu.Unlock()
-
-	if !alreadyLoaded && saved != nil {
-		d.babas.SetGen(slot.babaID, saved.Gen)
-		if saved.Title != "" {
-			slot.setTitle(saved.Title)
+	if !d.awake(slot.babaID) {
+		slot.take(saved)
+		gen := 0
+		if saved != nil {
+			gen = saved.Gen
 		}
-	} else if !alreadyLoaded {
-		// A baba that was reset has no checkpoint, but its generation still goes on from the reset.
-		if kept, err := d.resets.Load(ctx, slot.babaID); err == nil && kept != nil {
-			d.babas.SetGen(slot.babaID, kept.Gen+1)
+		if snap, _ := d.babas.Get(slot.babaID); snap.Gen != gen {
+			d.babas.SetGen(slot.babaID, gen)
 		}
 	}
 	return saved, nil
+}
+
+func (d *Daemon) setHome(slot *babaRuntimeSlot, homeDir string) {
+	if homeDir == slot.getHomeDir() {
+		return
+	}
+	slot.setHomeDir(homeDir)
+	d.babas.Register(slot.babaID, slot.skill, homeDir, 0)
+}
+
+// save writes a baba's state into its home, or into the place the home was moved to.
+func (d *Daemon) save(ctx context.Context, slot *babaRuntimeSlot, env contracts.SaveEnvelope) error {
+	err := d.saves.Save(ctx, env)
+	if !errors.Is(err, contracts.ErrHomeGone) {
+		return err
+	}
+	home := d.saves.Find(ctx, env.BabaID)
+	if home == "" {
+		return err
+	}
+	d.setHome(slot, home)
+	env.HomeDir = home
+	return d.saves.Save(ctx, env)
 }
 
 func (d *Daemon) persistCheckpoint(ctx context.Context, slot *babaRuntimeSlot, leader *connectedClient, gen int) error {
@@ -59,148 +94,197 @@ func (d *Daemon) persistCheckpoint(ctx context.Context, slot *babaRuntimeSlot, l
 	if err != nil {
 		return err
 	}
-	return d.saves.Save(ctx, contracts.SaveEnvelope{
-		SchemaVersion: 1,
-		BabaID:        slot.babaID,
-		Skill:         slot.skill,
-		Title:         slot.getTitle(),
-		HomeDir:       slot.getHomeDir(),
-		Gen:           gen,
-		SavedAt:       nowISO(),
-		State:         state,
-	})
+	return d.save(ctx, slot, slot.envelope(gen, state))
 }
 
-// ensureLeaderLocked ensures slot has a ready leader client, launching a headless VM if closed.
+// changed says whether an awake baba holds anything worth keeping. A sleeping one is judged by its folder.
+func (d *Daemon) changed(slot *babaRuntimeSlot) bool {
+	snap, _ := d.babas.Get(slot.babaID)
+	return snap.Gen > 0 || slot.getName() != ""
+}
+
+// settle ends a baba's run on this host. A baba in which nothing changed leaves nothing behind; any other is free for
+// the next host. It reports whether the baba still has a folder. Caller holds the slot.
+func (d *Daemon) settle(ctx context.Context, slot *babaRuntimeSlot) bool {
+	if d.awake(slot.babaID) || slot.expectsPage() {
+		return true
+	}
+	return d.tidy(ctx, slot.babaID)
+}
+
+func (d *Daemon) tidy(ctx context.Context, babaID string) bool {
+	homeDir := d.saves.Find(ctx, babaID)
+	if homeDir == "" {
+		return false
+	}
+	if d.claimElsewhere(homeDir, babaID) != nil {
+		return true
+	}
+	removed, err := d.saves.RemoveUnchanged(ctx, homeDir, babaID)
+	if err != nil { // a state that cannot be read is not an empty one
+		d.logf("the baba %s is left as it is: %v", babaID, err)
+	}
+	if removed {
+		return d.saves.Find(ctx, babaID) != ""
+	}
+	_ = d.saves.SetClaim(homeDir, babaID, nil)
+	return true
+}
+
+// tidyAll clears what hosts that ended without closing their babas left: claims, and babas in which nothing changed.
+func (d *Daemon) tidyAll(ctx context.Context) {
+	stored, err := d.saves.List(ctx)
+	if err != nil {
+		return
+	}
+	for _, baba := range stored {
+		if baba.Claim != nil || !baba.Save.Changed() {
+			d.tidy(ctx, baba.BabaID)
+		}
+	}
+}
+
+// expectPage keeps a sleeping baba ready for the page that is loading it, and settles it when that page never connects.
+func (d *Daemon) expectPage(slot *babaRuntimeSlot) {
+	slot.mu.Lock()
+	defer slot.mu.Unlock()
+	if slot.pageTimer != nil {
+		slot.pageTimer.Stop()
+	}
+	var timer *time.Timer
+	timer = time.AfterFunc(d.pageWait, func() {
+		if d.isStopped() || slot.acquire(context.Background()) != nil {
+			return
+		}
+		defer slot.release()
+		slot.mu.Lock()
+		stale := slot.pageTimer != timer
+		if !stale {
+			slot.pageTimer = nil
+			slot.reloading = false
+		}
+		slot.mu.Unlock()
+		if !stale && !d.isStopped() {
+			d.settle(context.Background(), slot)
+		}
+	})
+	slot.pageTimer = timer
+}
+
+// prepareForPage gives a baba its code before a page loads it.
+func (d *Daemon) prepareForPage(ctx context.Context, slot *babaRuntimeSlot) error {
+	ready := func() bool { return d.awake(slot.babaID) && d.ownProgram(slot) != nil }
+	if ready() {
+		return nil
+	}
+	if err := slot.acquire(ctx); err != nil {
+		return err
+	}
+	defer slot.release()
+	if ready() {
+		return nil
+	}
+	if _, err := d.wakeLocked(ctx, slot); err != nil {
+		d.settle(ctx, slot)
+		return err
+	}
+	if !d.awake(slot.babaID) {
+		d.expectPage(slot)
+	}
+	return nil
+}
+
+// wakeLocked claims a baba, reads its state, and brings its code up to date, ready for a runtime to start.
+func (d *Daemon) wakeLocked(ctx context.Context, slot *babaRuntimeSlot) (*contracts.SaveEnvelope, error) {
+	saved, err := d.hydrate(ctx, slot)
+	if err != nil {
+		return nil, err
+	}
+	if err := d.claim(slot); err != nil {
+		return nil, err
+	}
+	_, err = d.followBlueprint(ctx, slot, func() (any, error) { return stateOf(saved), nil }, false)
+	return saved, err
+}
+
+// ensureLeaderLocked returns the client that runs the baba, starting a headless VM when it sleeps.
 // Caller MUST hold slot.opSem.
-func (d *Daemon) ensureLeaderLocked(ctx context.Context, slot *babaRuntimeSlot, skill contracts.DiscoveredSkill) (*connectedClient, error) {
+func (d *Daemon) ensureLeaderLocked(ctx context.Context, slot *babaRuntimeSlot) (*connectedClient, error) {
 	if existing := d.getLeaderClient(slot); existing != nil {
 		if err := existing.waitReady(ctx); err != nil {
 			return nil, err
 		}
 		return existing, nil
 	}
+	// The page left and may come back, as on a browser reload. It then takes the baba over from the VM started here.
+	d.babas.CloseBaba(slot.babaID, contracts.BabaTransitionReload)
 
-	saved, _ := d.hydrateGenFromDisk(ctx, slot)
-	launchToken := d.mintLaunchToken(slot.babaID, slot.skill, slot.getHomeDir(), true, false)
-	port := d.Port()
-	babaURL := fmt.Sprintf("http://%s.%s.localhost:%d/", skill.Name, slot.babaID, port)
-	rpcURL := fmt.Sprintf(
-		"ws://127.0.0.1:%d/__baba/rpc?token=%s&skill=%s&babaId=%s",
-		port,
-		url.QueryEscape(launchToken),
-		url.QueryEscape(skill.Name),
-		url.QueryEscape(slot.babaID),
-	)
+	leader, err := d.startHeadlessLocked(ctx, slot)
+	if err != nil {
+		d.logf("starting %s (%s) without a browser failed: %v", slot.babaID, slot.skill, err)
+		d.stopSlotRuntimes(ctx, slot, "start failed")
+		d.babas.CloseBaba(slot.babaID, contracts.BabaTransitionClose)
+		d.settle(ctx, slot)
+		return nil, err
+	}
+	return leader, nil
+}
+
+func (d *Daemon) startHeadlessLocked(ctx context.Context, slot *babaRuntimeSlot) (*connectedClient, error) {
+	saved, err := d.wakeLocked(ctx, slot)
+	if err != nil {
+		return nil, err
+	}
+	program := slot.getProgram()
+	if program == nil {
+		return nil, fmt.Errorf("baba %s has no code", slot.babaID)
+	}
 
 	waitCh := make(chan struct{})
 	slot.mu.Lock()
 	slot.waitingLeaders = append(slot.waitingLeaders, waitCh)
 	slot.mu.Unlock()
-
-	removeWaiter := func() {
+	defer func() {
 		slot.mu.Lock()
-		for i, ch := range slot.waitingLeaders {
-			if ch == waitCh {
-				slot.waitingLeaders = append(slot.waitingLeaders[:i], slot.waitingLeaders[i+1:]...)
-				break
-			}
-		}
+		slot.waitingLeaders = slices.DeleteFunc(slot.waitingLeaders, func(ch chan struct{}) bool { return ch == waitCh })
 		slot.mu.Unlock()
-	}
+	}()
 
-	entryBundleCode, _ := headless.LoadHeadlessBundleFromDir(skill.DistDir)
-
-	instance, err := d.headless.Launch(ctx, contracts.HeadlessLaunchSpec{
-		BabaID:          slot.babaID,
-		Skill:           skill,
-		BabaURL:         babaURL,
-		RPCURL:          rpcURL,
-		LaunchToken:     launchToken,
-		EntryBundleCode: entryBundleCode,
-	})
+	token := d.mintLaunchToken(launchTokenRecord{BabaID: slot.babaID, Skill: slot.skill, HomeDir: slot.getHomeDir(), Headless: true})
+	instance, err := d.launchHeadless(ctx, slot, program, token)
 	if err != nil {
-		removeWaiter()
-		d.logf("headless launch failed for %s (%s): %v", skill.Name, slot.babaID, err)
 		return nil, err
 	}
-
 	slot.mu.Lock()
 	slot.headlessInstance = instance
 	slot.mu.Unlock()
 
 	timer := time.NewTimer(10 * time.Second)
 	defer timer.Stop()
-
 	select {
 	case <-waitCh:
 	case <-ctx.Done():
-		removeWaiter()
 		return nil, ctx.Err()
 	case <-timer.C:
-		removeWaiter()
-		waitErr := fmt.Errorf("Timed out waiting for headless VM for %s (%s) to connect", skill.Name, slot.babaID)
-		d.logf("%v", waitErr)
-		return nil, waitErr
+		return nil, fmt.Errorf("Timed out waiting for headless VM for %s (%s) to connect", slot.skill, slot.babaID)
 	}
 
 	leader := d.getLeaderClient(slot)
 	if leader == nil {
-		return nil, fmt.Errorf("Headless VM for %s (%s) connected without acquiring baba", skill.Name, slot.babaID)
+		return nil, fmt.Errorf("Headless VM for %s (%s) connected without acquiring baba", slot.skill, slot.babaID)
 	}
-
 	if err := leader.waitReady(ctx); err != nil {
 		return nil, err
 	}
-
-	if saved != nil {
+	if state := stateOf(saved); state != nil {
+		// A program that refuses its state must not run on: its next action would write over that state.
 		if _, err := callClient[any](ctx, d, leader, func(id string) contracts.RpcDaemonToClient {
-			return contracts.RpcDaemonToClient{
-				Type:     "vm_load",
-				ID:       id,
-				Snapshot: saved.State,
-			}
+			return contracts.RpcDaemonToClient{Type: "vm_load", ID: id, Snapshot: state}
 		}); err != nil {
 			return nil, err
 		}
 	}
-
 	return leader, nil
-}
-
-func (d *Daemon) ensureLeaderForOp(ctx context.Context, slot *babaRuntimeSlot, skill *contracts.DiscoveredSkill) (*connectedClient, error) {
-	if existing := d.getLeaderClient(slot); existing != nil {
-		if err := existing.waitReady(ctx); err != nil {
-			return nil, err
-		}
-		return existing, nil
-	}
-	if skill == nil {
-		resolved, err := d.resolveSkillForRuntime(ctx, slot.getHomeDir(), slot.skill)
-		if err != nil {
-			return nil, err
-		}
-		if resolved == nil {
-			return nil, fmt.Errorf(`Skill "%s" for baba "%s" not found`, slot.skill, slot.babaID)
-		}
-		slot.setSkillSource(resolved.Source)
-		skill = resolved
-	}
-	return d.ensureLeaderLocked(ctx, slot, *skill)
-}
-
-func (d *Daemon) resolveSlotForExistingOrSaved(ctx context.Context, babaOrSkill, homeDir string) (*babaRuntimeSlot, *contracts.DiscoveredSkill, error) {
-	resolvedDir := absCleanPath(strings.TrimSpace(homeDir))
-	if resolvedDir == "" {
-		resolvedDir = d.defaultHomeDir
-	}
-	if existing := d.getSlot(babaOrSkill); existing != nil {
-		if d.getLeaderClient(existing) != nil {
-			return existing, nil, nil
-		}
-	}
-	slot, skill, _, err := d.resolveBabaTarget(ctx, babaOrSkill, resolvedDir, true)
-	return slot, skill, err
 }
 
 func (d *Daemon) generateUniqueBabaID(ctx context.Context, skill string) string {
@@ -217,10 +301,7 @@ func (d *Daemon) generateUniqueBabaID(ctx context.Context, skill string) string 
 	for i := 0; i < 16; i++ {
 		_, _ = rand.Read(buf[:])
 		candidate := base + "-" + hex.EncodeToString(buf[:])
-		if d.getSlot(candidate) != nil {
-			continue
-		}
-		if saved, err := d.saves.Load(ctx, candidate); err == nil && saved != nil {
+		if d.getSlot(candidate) != nil || d.saves.Find(ctx, candidate) != "" {
 			continue
 		}
 		if _, open := d.getOpenBaba(candidate); open {
@@ -231,124 +312,87 @@ func (d *Daemon) generateUniqueBabaID(ctx context.Context, skill string) string 
 	return fmt.Sprintf("%s-%d", base, time.Now().UnixNano())
 }
 
-func (d *Daemon) resolveBabaTarget(ctx context.Context, babaOrSkill, homeDir string, _ bool) (*babaRuntimeSlot, *contracts.DiscoveredSkill, string, error) {
+// knownBaba finds a baba by its id: awake or used before, in a home, or open but never changed. It returns nil when no such baba exists.
+func (d *Daemon) knownBaba(ctx context.Context, babaID string) (*babaRuntimeSlot, error) {
+	if slot := d.getSlot(babaID); slot != nil {
+		return slot, nil
+	}
+	open, isOpen := d.getOpenBaba(babaID)
+	if home := d.saves.Find(ctx, babaID); home != "" {
+		saved, err := d.saves.Load(ctx, babaID)
+		if err != nil {
+			return nil, err
+		}
+		skill := open.Skill
+		if saved != nil {
+			skill = saved.Skill
+		} else if code, _ := d.saves.Code(home, babaID); code != nil {
+			skill = code.Manifest.Name
+		}
+		if skill != "" {
+			slot := d.getOrCreateSlot(babaID, skill, home)
+			if saved != nil {
+				slot.take(saved)
+				d.babas.SetGen(babaID, saved.Gen)
+			}
+			return slot, nil
+		}
+	}
+	if !isOpen {
+		return nil, nil
+	}
+	home := open.HomeDir
+	if home == "" {
+		home = d.defaultHomeDir
+	}
+	slot := d.getOrCreateSlot(babaID, open.Skill, home)
+	slot.setTitle(open.Title)
+	return slot, nil
+}
+
+// resolveBaba finds the baba an agent or a person names. A bare skill name is refused with the babas it could mean.
+func (d *Daemon) resolveBaba(ctx context.Context, target, homeDir string) (*babaRuntimeSlot, error) {
+	if slot, err := d.knownBaba(ctx, target); slot != nil || err != nil {
+		return slot, err
+	}
+
 	resolvedDir := absCleanPath(strings.TrimSpace(homeDir))
 	if resolvedDir == "" {
 		resolvedDir = d.defaultHomeDir
 	}
-
-	if existing := d.getSlot(babaOrSkill); existing != nil {
-		skill, err := d.resolveSkillForRuntime(ctx, existing.getHomeDir(), existing.skill)
-		if err != nil {
-			return nil, nil, existing.babaID, err
-		}
-		if skill == nil {
-			return nil, nil, existing.babaID, fmt.Errorf(`Skill "%s" for baba "%s" not found`, existing.skill, existing.babaID)
-		}
-		existing.setSkillSource(skill.Source)
-		return existing, skill, existing.babaID, nil
+	skill, err := d.resolveSkillForRuntime(ctx, resolvedDir, target)
+	if err != nil || skill == nil {
+		return nil, fmt.Errorf(`Baba %q not found (run "baba list" or "baba open <skill>")`, target)
 	}
 
-	if saved, err := d.saves.Load(ctx, babaOrSkill); err != nil {
-		return nil, nil, "", err
-	} else if saved != nil {
-		projDir := saved.HomeDir
-		if projDir == "" {
-			projDir = resolvedDir
+	tabs := make(map[string]string)
+	if all, err := d.ListBabas(ctx, true, false); err == nil {
+		for _, baba := range babasIn(all.Babas, resolvedDir) {
+			if baba.Skill == skill.Name {
+				tabs[baba.BabaID] = displayName(baba.Name, baba.Title)
+			}
 		}
-		skill, err := d.resolveSkillForRuntime(ctx, projDir, saved.Skill)
-		if err != nil {
-			return nil, nil, saved.BabaID, err
-		}
-		if skill == nil {
-			return nil, nil, saved.BabaID, fmt.Errorf(`Skill "%s" for saved baba "%s" not found`, saved.Skill, saved.BabaID)
-		}
-		slot := d.getOrCreateSlot(saved.BabaID, saved.Skill, projDir)
-		slot.setSkillSource(skill.Source)
-		d.babas.SetGen(saved.BabaID, saved.Gen)
-		slot.mu.Lock()
-		slot.loadedFromDisk = true
-		slot.mu.Unlock()
-		return slot, skill, saved.BabaID, nil
 	}
-
-	if openRec, ok := d.getOpenBaba(babaOrSkill); ok {
-		projDir := openRec.HomeDir
-		if projDir == "" {
-			projDir = resolvedDir
-		}
-		skill, err := d.resolveSkillForRuntime(ctx, projDir, openRec.Skill)
-		if err != nil {
-			return nil, nil, openRec.BabaID, err
-		}
-		if skill == nil {
-			return nil, nil, openRec.BabaID, fmt.Errorf(`Skill "%s" for open baba "%s" not found`, openRec.Skill, openRec.BabaID)
-		}
-		slot := d.getOrCreateSlot(openRec.BabaID, openRec.Skill, projDir)
-		slot.setSkillSource(skill.Source)
-		if openRec.Title != "" {
-			slot.setTitle(openRec.Title)
-		}
-		return slot, skill, openRec.BabaID, nil
+	if len(tabs) == 0 {
+		return nil, fmt.Errorf(`%q is a skill name, not a babaId. Run "baba open %s" to create a tab first`, target, skill.Name)
 	}
-
-	// Never silently fall back to a bare skill name; program available tabs so agents address babas explicitly.
-	if skill, err := d.resolveSkillForRuntime(ctx, resolvedDir, babaOrSkill); err == nil && skill != nil {
-		tabs := make(map[string]string)
-		for _, p := range d.babas.FindBySkill(skill.Name, true) {
-			if resolvedDir != "" && p.HomeDir != "" && absCleanPath(p.HomeDir) != resolvedDir {
-				continue
-			}
-			title := ""
-			if s := d.getSlot(p.BabaID); s != nil {
-				title = s.getTitle()
-			}
-			tabs[p.BabaID] = title
+	labels := make([]string, 0, len(tabs))
+	for id, name := range tabs {
+		if name != "" {
+			id = fmt.Sprintf(`%s ("%s")`, id, name)
 		}
-		if savedList, listErr := d.saves.List(ctx); listErr == nil {
-			for _, env := range savedList {
-				if env.Skill != skill.Name {
-					continue
-				}
-				if resolvedDir != "" && env.HomeDir != "" && absCleanPath(env.HomeDir) != resolvedDir {
-					continue
-				}
-				if _, ok := tabs[env.BabaID]; !ok {
-					tabs[env.BabaID] = env.Title
-				}
-			}
-		}
-		if len(tabs) > 0 {
-			ids := make([]string, 0, len(tabs))
-			for id := range tabs {
-				ids = append(ids, id)
-			}
-			sort.Strings(ids)
-			labels := make([]string, 0, len(ids))
-			for _, id := range ids {
-				if t := strings.TrimSpace(tabs[id]); t != "" {
-					labels = append(labels, fmt.Sprintf(`%s ("%s")`, id, t))
-				} else {
-					labels = append(labels, id)
-				}
-			}
-			return nil, skill, "", fmt.Errorf(`%q is a skill name, not a babaId. Available tabs: %s — pass an explicit babaId or run "baba open %s"`, babaOrSkill, strings.Join(labels, ", "), skill.Name)
-		}
-		return nil, skill, "", fmt.Errorf(`%q is a skill name, not a babaId. Run "baba open %s" to create a tab first`, babaOrSkill, skill.Name)
+		labels = append(labels, id)
 	}
-
-	return nil, nil, "", fmt.Errorf(`Baba %q not found (run "baba list" or "baba open <skill>")`, babaOrSkill)
+	sort.Strings(labels)
+	return nil, fmt.Errorf(`%q is a skill name, not a babaId. Available tabs: %s — pass an explicit babaId or run "baba open %s"`, target, strings.Join(labels, ", "), skill.Name)
 }
 
-func (d *Daemon) resolveBabaSlot(ctx context.Context, babaOrSkill, homeDir string) (*babaRuntimeSlot, *contracts.DiscoveredSkill, error) {
-	slot, skill, _, err := d.resolveBabaTarget(ctx, babaOrSkill, homeDir, false)
-	if err != nil {
-		return nil, nil, err
+// displayName is what a list calls a baba: the name it was given, or the title its program shows.
+func displayName(name, title string) string {
+	if name != "" {
+		return name
 	}
-	if slot == nil {
-		return nil, nil, fmt.Errorf(`Baba "%s" not found (run "baba list" or "baba open %s")`, babaOrSkill, babaOrSkill)
-	}
-	return slot, skill, nil
+	return strings.TrimSpace(title)
 }
 
 func (d *Daemon) stopSlotRuntimes(ctx context.Context, slot *babaRuntimeSlot, closeReason string) {
@@ -362,11 +406,7 @@ func (d *Daemon) stopSlotRuntimes(ctx context.Context, slot *babaRuntimeSlot, cl
 	slot.clients = make(map[string]*connectedClient)
 	slot.mu.Unlock()
 
-	if toStop != nil {
-		stopCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
-		_ = toStop.Stop(stopCtx)
-		cancel()
-	}
+	d.stopInstance(toStop)
 	for _, c := range clients {
 		c.close(websocket.StatusNormalClosure, closeReason)
 	}
@@ -383,91 +423,81 @@ func (d *Daemon) acquireSlotForTeardown(ctx context.Context, slot *babaRuntimeSl
 	return slot.acquire(ctx)
 }
 
-// OpenBaba creates a new multi-instance skill baba tab, or resumes an existing one when an explicit BabaID is provided.
+// OpenBaba starts a new baba of a skill, or returns to the one named by BabaID.
 func (d *Daemon) OpenBaba(ctx context.Context, req contracts.ApiOpenBabaRequest) (contracts.ApiOpenBabaResponse, error) {
 	if ctx == nil {
 		ctx = context.Background()
 	}
-
 	homeDir := d.defaultHomeDir
 	if strings.TrimSpace(req.HomeDir) != "" {
 		homeDir = absCleanPath(req.HomeDir)
 	}
 
-	skill, err := d.resolveSkillForRuntime(ctx, homeDir, req.Skill)
-	if err != nil {
-		return contracts.ApiOpenBabaResponse{}, err
-	}
-	if skill == nil {
-		return contracts.ApiOpenBabaResponse{}, fmt.Errorf(`Skill "%s" not found in %s`, req.Skill, homeDir)
-	}
-
-	requestedID := strings.TrimSpace(req.BabaID)
-	var babaID string
-	var saved *contracts.SaveEnvelope
-	resumed := false
-
-	if requestedID != "" {
-		if !core.IsValidSlug(requestedID) {
-			return contracts.ApiOpenBabaResponse{}, fmt.Errorf(`Invalid babaId %q: expected lowercase alphanumeric slug with hyphens`, requestedID)
+	babaID := strings.TrimSpace(req.BabaID)
+	var slot *babaRuntimeSlot
+	if babaID != "" {
+		if !core.IsValidSlug(babaID) {
+			return contracts.ApiOpenBabaResponse{}, fmt.Errorf(`Invalid babaId %q: expected lowercase alphanumeric slug with hyphens`, babaID)
 		}
-		babaID = requestedID
-		if existing := d.getSlot(babaID); existing != nil {
-			if existing.skill != skill.Name {
-				return contracts.ApiOpenBabaResponse{}, fmt.Errorf(`babaId %q belongs to skill %q, not %q`, babaID, existing.skill, skill.Name)
-			}
-			resumed = true
-		}
-		saved, err = d.saves.Load(ctx, babaID)
+		known, err := d.knownBaba(ctx, babaID)
 		if err != nil {
 			return contracts.ApiOpenBabaResponse{}, err
 		}
-		if saved != nil {
-			if saved.Skill != skill.Name {
-				return contracts.ApiOpenBabaResponse{}, fmt.Errorf(`babaId %q belongs to skill %q, not %q`, babaID, saved.Skill, skill.Name)
-			}
-			resumed = true
+		if known != nil && known.skill != req.Skill {
+			return contracts.ApiOpenBabaResponse{}, fmt.Errorf(`babaId %q belongs to skill %q, not %q`, babaID, known.skill, req.Skill)
 		}
-	} else {
-		babaID = d.generateUniqueBabaID(ctx, skill.Name)
+		slot = known
+	}
+	resumed := slot != nil
+	if slot == nil || d.ownProgram(slot) == nil { // a baba with its own code opens even when its skill is gone
+		if slot != nil {
+			homeDir = slot.getHomeDir()
+		}
+		skill, err := d.resolveSkillForRuntime(ctx, homeDir, req.Skill)
+		if err != nil {
+			return contracts.ApiOpenBabaResponse{}, err
+		}
+		if skill == nil {
+			return contracts.ApiOpenBabaResponse{}, fmt.Errorf(`Skill "%s" not found in %s`, req.Skill, homeDir)
+		}
+		if slot == nil {
+			if babaID == "" {
+				babaID = d.generateUniqueBabaID(ctx, skill.Name)
+			}
+			slot = d.getOrCreateSlot(babaID, skill.Name, homeDir)
+		}
+		slot.setSkillSource(skill.Source)
 	}
 
-	slot := d.getOrCreateSlot(babaID, skill.Name, homeDir)
-	slot.setSkillSource(skill.Source)
-
-	if saved != nil {
-		d.babas.SetGen(babaID, saved.Gen)
-		slot.mu.Lock()
-		slot.loadedFromDisk = true
-		slot.mu.Unlock()
-	}
-
-	if req.Headless {
+	if !d.awake(babaID) {
 		if err := slot.acquire(ctx); err != nil {
 			return contracts.ApiOpenBabaResponse{}, err
 		}
-		_, bootErr := d.ensureLeaderLocked(ctx, slot, *skill)
+		_, err := d.hydrate(ctx, slot)
+		if err == nil {
+			err = d.checkHere(slot)
+		}
+		if err == nil && req.Headless {
+			_, err = d.ensureLeaderLocked(ctx, slot)
+		}
 		slot.release()
-		if bootErr != nil {
-			return contracts.ApiOpenBabaResponse{}, bootErr
+		if err != nil {
+			return contracts.ApiOpenBabaResponse{}, err
 		}
 	}
 
+	homeDir = slot.getHomeDir()
 	snap, _ := d.babas.Get(babaID)
-	openTitle := ""
-	if saved != nil {
-		openTitle = saved.Title
-	}
-	d.recordOpenBaba(babaID, skill.Name, homeDir, openTitle)
+	d.recordOpenBaba(babaID, slot.skill, homeDir, slot.getTitle())
 	d.emitStudioEvent(contracts.StudioEventBabasChanged, map[string]any{"babaId": babaID})
 	d.emitStudioEvent(contracts.StudioEventHomesChanged, map[string]any{"babaId": babaID})
 
 	return contracts.ApiOpenBabaResponse{
 		BabaID:    babaID,
-		Skill:     skill.Name,
+		Skill:     slot.skill,
 		Runtime:   snap.Runtime,
 		Gen:       snap.Gen,
-		URL:       fmt.Sprintf("http://%s.%s.localhost:%d/", skill.Name, babaID, d.Port()),
+		URL:       d.babaURL(slot.skill, babaID),
 		StudioURL: d.studioBabaURL(ctx, homeDir, babaID),
 		Resumed:   resumed,
 	}, nil
@@ -502,7 +532,7 @@ func (d *Daemon) SuspendHome(ctx context.Context, homeDir string) contracts.ApiS
 			defer slot.release()
 			leader := d.getLeaderClient(slot)
 			snap, ok := d.babas.Get(slot.babaID)
-			if leader == nil || !ok {
+			if leader == nil || !ok || !d.changed(slot) {
 				return
 			}
 			if d.persistCheckpoint(ctx, slot, leader, snap.Gen) == nil {
@@ -515,70 +545,28 @@ func (d *Daemon) SuspendHome(ctx context.Context, homeDir string) contracts.ApiS
 	return contracts.ApiSuspendHomeResponse{OK: true, Saved: int(saved.Load())}
 }
 
-// CloseBaba checkpoints and shuts down an active baba while keeping its save checkpoint resumable.
+// CloseBaba saves a baba and stops it. It can be opened again, unless nothing in it ever changed: then nothing is left of it.
 func (d *Daemon) CloseBaba(ctx context.Context, req contracts.ApiCloseBabaRequest) (contracts.ApiCloseBabaResponse, error) {
 	if ctx == nil {
 		ctx = context.Background()
 	}
-
-	slot, _, targetID, err := d.resolveBabaTarget(ctx, req.BabaID, req.HomeDir, false)
+	slot, err := d.resolveBaba(ctx, req.BabaID, req.HomeDir)
 	if err != nil {
 		return contracts.ApiCloseBabaResponse{}, err
 	}
-	babaID := req.BabaID
-	if targetID != "" {
-		babaID = targetID
-	}
-	if slot != nil {
-		slot.cancelDisconnectTimer()
-	}
-	_, hasSnap := d.babas.Get(babaID)
-
-	if slot == nil || !hasSnap {
-		wasOpen := d.removeOpenBaba(babaID)
-		saved, err := d.saves.Load(ctx, babaID)
-		if err != nil {
-			return contracts.ApiCloseBabaResponse{}, err
-		}
-		if saved == nil && !wasOpen {
-			return contracts.ApiCloseBabaResponse{}, fmt.Errorf(`Baba "%s" not found`, req.BabaID)
-		}
-		if wasOpen {
-			d.emitStudioEvent(contracts.StudioEventBabasChanged, map[string]any{"babaId": babaID})
-			d.emitStudioEvent(contracts.StudioEventHomesChanged, map[string]any{"babaId": babaID})
-		}
-		gen := 0
-		if saved != nil {
-			gen = saved.Gen
-		}
-		return contracts.ApiCloseBabaResponse{
-			OK:     true,
-			BabaID: babaID,
-			Gen:    gen,
-			Saved:  saved != nil,
-		}, nil
-	}
-
+	babaID := slot.babaID
 	if err := d.acquireSlotForTeardown(ctx, slot, "baba closed"); err != nil {
 		return contracts.ApiCloseBabaResponse{}, err
 	}
 	defer slot.release()
+	slot.cancelTimers()
 
-	currentGen := 0
-	if snap, ok := d.babas.Get(babaID); ok {
-		currentGen = snap.Gen
+	if leader := d.getLeaderClient(slot); leader != nil && d.changed(slot) {
+		snap, _ := d.babas.Get(babaID)
+		// A baba too busy to answer keeps its last save, which already holds every acknowledged change.
+		_ = d.persistCheckpoint(ctx, slot, leader, snap.Gen)
 	}
-
-	leader := d.getLeaderClient(slot)
-	savedNow := false
-	if leader != nil {
-		if err := d.persistCheckpoint(ctx, slot, leader, currentGen); err == nil {
-			savedNow = true
-		}
-	}
-
 	d.stopSlotRuntimes(ctx, slot, "baba closed")
-
 	closed := d.babas.CloseBaba(babaID, contracts.BabaTransitionClose)
 	if closed.Effect != nil {
 		_ = d.appendAudit(ctx, contracts.AuditEvent{
@@ -593,70 +581,65 @@ func (d *Daemon) CloseBaba(ctx context.Context, req contracts.ApiCloseBabaReques
 		})
 	}
 
-	hasSaved := savedNow
-	if !hasSaved {
-		if existingSave, err := d.saves.Load(ctx, babaID); err == nil && existingSave != nil {
-			hasSaved = true
-		}
-	}
-	if !hasSaved {
-		d.babas.Remove(babaID)
-		d.slotsMu.Lock()
-		delete(d.slots, babaID)
-		d.slotsMu.Unlock()
-	}
-
+	_, _ = d.hydrate(ctx, slot)
+	snap, _ := d.babas.Get(babaID)
+	kept := d.settle(ctx, slot)
 	d.removeOpenBaba(babaID)
 	d.emitStudioEvent(contracts.StudioEventBabasChanged, map[string]any{"babaId": babaID})
 	d.emitStudioEvent(contracts.StudioEventHomesChanged, map[string]any{"babaId": babaID})
+	if !kept {
+		d.forgetSlot(babaID)
+	}
 
-	return contracts.ApiCloseBabaResponse{
-		OK:     true,
-		BabaID: babaID,
-		Gen:    currentGen,
-		Saved:  hasSaved,
-	}, nil
+	return contracts.ApiCloseBabaResponse{OK: true, BabaID: babaID, Gen: snap.Gen, Saved: kept}, nil
 }
 
-// DeleteBaba shuts down a baba and permanently removes its saved checkpoint and registry record.
+func (d *Daemon) forgetSlot(babaID string) {
+	d.slotsMu.Lock()
+	slot := d.slots[babaID]
+	delete(d.slots, babaID)
+	d.slotsMu.Unlock()
+	if slot != nil {
+		slot.mu.Lock()
+		slot.forgotten = true
+		slot.mu.Unlock()
+	}
+	d.babas.Remove(babaID)
+}
+
+// DeleteBaba stops a baba and removes its folder.
 func (d *Daemon) DeleteBaba(ctx context.Context, babaID string) (DeleteBabaResponse, error) {
 	if ctx == nil {
 		ctx = context.Background()
 	}
+	home := d.saves.Find(ctx, babaID)
+	removed := home != ""
 
-	slot := d.getSlot(babaID)
-	hadSlot := slot != nil
-
-	if slot != nil {
-		slot.cancelDisconnectTimer()
+	if slot := d.getSlot(babaID); slot != nil {
+		removed = true
+		if err := d.checkHere(slot); err != nil {
+			return DeleteBabaResponse{}, err
+		}
 		if err := d.acquireSlotForTeardown(ctx, slot, "baba deleted"); err != nil {
 			return DeleteBabaResponse{}, err
 		}
-
+		defer slot.release()
+		slot.cancelTimers()
 		d.stopSlotRuntimes(ctx, slot, "baba deleted")
-
-		slot.release()
-
-		d.slotsMu.Lock()
-		delete(d.slots, babaID)
-		d.slotsMu.Unlock()
+	} else if home != "" {
+		if err := runsElsewhere(babaID, d.claimElsewhere(home, babaID)); err != nil {
+			return DeleteBabaResponse{}, err
+		}
+	}
+	if err := d.saves.Remove(ctx, babaID); err != nil {
+		return DeleteBabaResponse{}, err
 	}
 
 	d.cursors.ClearBaba(babaID)
-
-	wasOpen := d.removeOpenBaba(babaID)
-	saved, _ := d.saves.Load(ctx, babaID)
-	hadSave := saved != nil
-	_ = d.saves.Remove(ctx, babaID)
-	_ = d.resets.Remove(ctx, babaID)
-	hadBaba := d.babas.Remove(babaID)
-
+	removed = d.removeOpenBaba(babaID) || removed
+	d.forgetSlot(babaID)
 	d.emitStudioEvent(contracts.StudioEventBabasChanged, map[string]any{"babaId": babaID})
 	d.emitStudioEvent(contracts.StudioEventHomesChanged, map[string]any{"babaId": babaID})
 
-	return DeleteBabaResponse{
-		OK:      true,
-		BabaID:  babaID,
-		Removed: hadSave || hadBaba || hadSlot || wasOpen,
-	}, nil
+	return DeleteBabaResponse{OK: true, BabaID: babaID, Removed: removed}, nil
 }

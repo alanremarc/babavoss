@@ -1,4 +1,4 @@
-// Per-baba auto-checkpoint save envelope and daemon runtime metadata contracts
+// What a baba's folder and the data folder hold: its state, its claim, and the running daemon's own record
 
 import type { AuditActor } from "./audit.ts"
 
@@ -19,11 +19,20 @@ export interface SaveEnvelope {
   /** Given by a person or an agent. Wins over `title`, which the program's view gives. */
   readonly name?: string
   readonly title?: string
+  /** A note only: the folder's place decides the home, because a home can move. */
   readonly homeDir: string
   readonly gen: number
   readonly savedAt: string
   readonly change?: BabaChange
+  /** What the program dumped, or `null` for a baba that starts clean. */
   readonly state: unknown
+}
+
+/** A baba's `runtime.json`: the host that runs it now. A claim whose host is gone is free to take. */
+export interface RuntimeClaim {
+  readonly pid: number
+  readonly startedAt: string
+  readonly port: number
 }
 
 /** The state a blueprint shares between its babas in one home. A write that names an older `version` is refused. */

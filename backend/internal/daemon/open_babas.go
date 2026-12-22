@@ -78,16 +78,6 @@ func (d *Daemon) getOpenBaba(babaID string) (contracts.OpenBabaRecord, bool) {
 	return rec, ok
 }
 
-func (d *Daemon) openBabaIDSet() map[string]struct{} {
-	d.openBabasMu.RLock()
-	defer d.openBabasMu.RUnlock()
-	out := make(map[string]struct{}, len(d.openBabas))
-	for id := range d.openBabas {
-		out[id] = struct{}{}
-	}
-	return out
-}
-
 func (d *Daemon) snapshotOpenBabas() []contracts.OpenBabaRecord {
 	d.openBabasMu.RLock()
 	defer d.openBabasMu.RUnlock()

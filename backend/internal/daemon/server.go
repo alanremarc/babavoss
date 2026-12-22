@@ -65,6 +65,8 @@ type launchTokenRecord struct {
 	Headless     bool
 	SettingsView bool
 	CreatedAt    time.Time
+	// trial marks a VM that only tries out new code.
+	trial *codeTrial
 }
 
 type settingsSocketClient struct {
@@ -110,24 +112,109 @@ type babaRuntimeSlot struct {
 
 	mu               sync.Mutex
 	homeDir          string
+	name             string
 	title            string
+	change           *contracts.BabaChange
+	program          *contracts.DiscoveredSkill // the baba's own code, as its runtime runs it
 	skillSource      contracts.SkillSourceKind
 	clients          map[string]*connectedClient
 	headlessInstance contracts.HeadlessInstance
-	loadedFromDisk   bool
 	waitingLeaders   []chan struct{}
 	reloading        bool
+	forgotten        bool // nothing of the baba is left, so this slot must not be used again
 	disconnectTimer  *time.Timer
+	pageTimer        *time.Timer // runs while a page is loading and has not connected yet
 	ops              []*babaOp
 }
 
-func (s *babaRuntimeSlot) cancelDisconnectTimer() {
+func (s *babaRuntimeSlot) cancelTimers() {
 	s.mu.Lock()
-	if s.disconnectTimer != nil {
-		s.disconnectTimer.Stop()
-		s.disconnectTimer = nil
+	defer s.mu.Unlock()
+	for _, timer := range []*time.Timer{s.disconnectTimer, s.pageTimer} {
+		if timer != nil {
+			timer.Stop()
+		}
 	}
+	s.disconnectTimer, s.pageTimer = nil, nil
+}
+
+func (s *babaRuntimeSlot) expectsPage() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.pageTimer != nil
+}
+
+// take adopts the names and last change a sleeping baba was saved with, or none when it was never saved.
+func (s *babaRuntimeSlot) take(saved *contracts.SaveEnvelope) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if saved == nil {
+		s.name, s.change = "", nil
+		return
+	}
+	s.name, s.title, s.change = saved.Name, saved.Title, saved.Change
+}
+
+// envelope is the baba's state.json at gen.
+func (s *babaRuntimeSlot) envelope(gen int, state any) contracts.SaveEnvelope {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return contracts.SaveEnvelope{
+		SchemaVersion: 1,
+		BabaID:        s.babaID,
+		Skill:         s.skill,
+		Name:          s.name,
+		Title:         s.title,
+		HomeDir:       s.homeDir,
+		Gen:           gen,
+		SavedAt:       nowISO(),
+		Change:        s.change,
+		State:         state,
+	}
+}
+
+func (s *babaRuntimeSlot) getName() string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.name
+}
+
+func (s *babaRuntimeSlot) setName(name string) {
+	s.mu.Lock()
+	s.name = name
 	s.mu.Unlock()
+}
+
+func (s *babaRuntimeSlot) getChange() *contracts.BabaChange {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.change
+}
+
+func (s *babaRuntimeSlot) setChange(change *contracts.BabaChange) {
+	s.mu.Lock()
+	s.change = change
+	s.mu.Unlock()
+}
+
+func (s *babaRuntimeSlot) getProgram() *contracts.DiscoveredSkill {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.program
+}
+
+func (s *babaRuntimeSlot) setProgram(program *contracts.DiscoveredSkill) {
+	s.mu.Lock()
+	s.program = program
+	s.mu.Unlock()
+}
+
+// bundleSha names the code the baba runs, or "" before it first woke.
+func (s *babaRuntimeSlot) bundleSha() string {
+	if program := s.getProgram(); program != nil {
+		return program.BundleSha256
+	}
+	return ""
 }
 
 func newBabaRuntimeSlot(babaID, skill, homeDir string) *babaRuntimeSlot {
@@ -198,36 +285,31 @@ func (s *babaRuntimeSlot) setSkillSource(src contracts.SkillSourceKind) {
 	s.mu.Unlock()
 }
 
+// acquire waits for the baba. It fails when the baba was closed or deleted meanwhile, since its id may be another slot by then.
 func (s *babaRuntimeSlot) acquire(ctx context.Context) error {
-	if ctx == nil {
-		s.opSem <- struct{}{}
-		return nil
-	}
 	select {
 	case s.opSem <- struct{}{}:
-		return nil
+		return s.checkUsable()
 	case <-ctx.Done():
 		return ctx.Err()
 	}
 }
 
 func (s *babaRuntimeSlot) acquireWithTimeout(timeout time.Duration) bool {
-	if timeout <= 0 {
-		select {
-		case s.opSem <- struct{}{}:
-			return true
-		default:
-			return false
-		}
+	ctx, cancel := context.WithTimeout(context.Background(), timeout)
+	defer cancel()
+	return s.acquire(ctx) == nil
+}
+
+func (s *babaRuntimeSlot) checkUsable() error {
+	s.mu.Lock()
+	forgotten := s.forgotten
+	s.mu.Unlock()
+	if forgotten {
+		s.release()
+		return fmt.Errorf(`Baba "%s" was closed`, s.babaID)
 	}
-	timer := time.NewTimer(timeout)
-	defer timer.Stop()
-	select {
-	case s.opSem <- struct{}{}:
-		return true
-	case <-timer.C:
-		return false
-	}
+	return nil
 }
 
 func (s *babaRuntimeSlot) release() {
@@ -244,7 +326,7 @@ type Options struct {
 	ServiceManager   contracts.HostServiceManager
 	HeadlessRuntime  contracts.HeadlessRuntime
 	SkillRegistry    contracts.SkillRegistry
-	SaveStore        contracts.SaveStore
+	BabaStore        contracts.BabaStore
 	SettingsStore    contracts.SettingsStore
 	HomeStore        contracts.HomeStore
 	AuditLog         contracts.AuditLog
@@ -278,11 +360,9 @@ type Daemon struct {
 	customServiceManager contracts.HostServiceManager
 	onRestart            func()
 
-	babas   *core.BabaRegistry
-	cursors *core.RouteCursorStore
-	saves   contracts.SaveStore
-	// resets holds the state the last reset of a baba cleared, for one undo.
-	resets        contracts.SaveStore
+	babas         *core.BabaRegistry
+	cursors       *core.RouteCursorStore
+	saves         contracts.BabaStore
 	settings      contracts.SettingsStore
 	homes         contracts.HomeStore
 	audit         contracts.AuditLog
@@ -343,6 +423,7 @@ type Daemon struct {
 	rpcSeq    atomic.Uint64
 
 	rpcTimeout time.Duration
+	pageWait   time.Duration // how long a page may take to load before its baba is settled
 }
 
 // New constructs a Daemon configured from opts without binding a port yet.
@@ -399,17 +480,17 @@ func New(opts Options) *Daemon {
 		doneCh:               make(chan struct{}),
 		serveErr:             make(chan error, 1),
 		rpcTimeout:           defaultRPCTimeout,
+		pageWait:             30 * time.Second,
 	}
 
 	if d.logWriter == nil {
 		d.logWriter = os.Stderr
 	}
-	if opts.SaveStore != nil {
-		d.saves = opts.SaveStore
+	if opts.BabaStore != nil {
+		d.saves = opts.BabaStore
 	} else {
-		d.saves = stores.NewFileSaveStore(paths)
+		d.saves = stores.NewFileBabaStore(d.knownHomes)
 	}
-	d.resets = stores.NewFileResetStore(paths)
 	if opts.SettingsStore != nil {
 		d.settings = opts.SettingsStore
 	} else {
@@ -554,6 +635,10 @@ func (d *Daemon) Start(ctx context.Context) (contracts.DaemonInfo, error) {
 		}
 	}
 
+	// Requests wait in the listener until every baba is where the store looks for it.
+	stores.MigrateSaves(ctx, d.paths, d.saves, func(dir string) { d.touchHomeIfDir(ctx, dir, "") }, d.logf)
+	d.tidyAll(ctx)
+
 	go func() {
 		err := srv.Serve(ln)
 		if err != nil && !errors.Is(err, http.ErrServerClosed) {
@@ -578,14 +663,6 @@ func (d *Daemon) Start(ctx context.Context) (contracts.DaemonInfo, error) {
 		return contracts.DaemonInfo{}, fmt.Errorf("write daemon info: %w", err)
 	}
 
-	// Seed home registry from existing saves and (for ephemeral runs) defaultHomeDir.
-	if saved, listErr := d.saves.List(ctx); listErr == nil {
-		for _, s := range saved {
-			if s.HomeDir != "" {
-				d.touchHomeIfDir(ctx, s.HomeDir, "")
-			}
-		}
-	}
 	if d.mode == contracts.HostRunModeEphemeral && d.defaultHomeDir != "" {
 		d.touchHomeIfDir(ctx, d.defaultHomeDir, "")
 	}
@@ -635,29 +712,19 @@ func (d *Daemon) Stop(ctx context.Context) error {
 		defer cancel()
 
 		for _, slot := range slots {
+			slot.cancelTimers()
 			slot.mu.Lock()
-			inst := slot.headlessInstance
-			slot.headlessInstance = nil
-			clients := make([]*connectedClient, 0, len(slot.clients))
-			for _, c := range slot.clients {
-				clients = append(clients, c)
-			}
-			slot.clients = make(map[string]*connectedClient)
 			waiters := slot.waitingLeaders
 			slot.waitingLeaders = nil
 			slot.mu.Unlock()
-
 			for _, ch := range waiters {
 				close(ch)
 			}
-			if inst != nil {
-				_ = inst.Stop(stopTimeoutCtx)
-			}
-			for _, c := range clients {
-				c.close(1001, "daemon shutdown")
-			}
-			if d.capabilities != nil {
-				_ = d.capabilities.CloseWatches(stopTimeoutCtx, slot.babaID)
+			d.stopSlotRuntimes(stopTimeoutCtx, slot, "daemon shutdown")
+			if slot.acquireWithTimeout(500 * time.Millisecond) { // an operation cut off just now may still be saving
+				d.babas.CloseBaba(slot.babaID, contracts.BabaTransitionClose)
+				d.settle(stopTimeoutCtx, slot)
+				slot.release()
 			}
 		}
 
@@ -981,31 +1048,23 @@ func (d *Daemon) serveBabaAsset(w http.ResponseWriter, r *http.Request, skillNam
 			}
 			d.settingsOriginMu.RUnlock()
 		}
-	} else if existing := d.getSlot(babaID); existing != nil {
-		if pd := existing.getHomeDir(); pd != "" {
-			homeDir = pd
-		}
-	} else if saved, err := d.saves.Load(ctx, babaID); err == nil && saved != nil && saved.HomeDir != "" {
-		homeDir = saved.HomeDir
-	} else if openRec, ok := d.getOpenBaba(babaID); ok && openRec.HomeDir != "" {
-		homeDir = openRec.HomeDir
 	}
 
-	skill, err := d.resolveSkillForRuntime(ctx, homeDir, skillName)
-	if err != nil || skill == nil {
-		http.Error(w, fmt.Sprintf(`Skill "%s" not found`, skillName), http.StatusNotFound)
-		return
+	// The settings page of a skill belongs to no baba, so it comes from the skill itself.
+	var program *contracts.DiscoveredSkill
+	var status int
+	var err error
+	if isSettingsRoute {
+		program, status, err = d.settingsProgram(ctx, homeDir, skillName)
+	} else {
+		isPage := r.URL.Path == "/" || r.URL.Path == "" || strings.HasSuffix(r.URL.Path, ".html")
+		program, homeDir, status, err = d.babaProgram(ctx, babaID, skillName, isPage)
 	}
-
-	if !isSettingsRoute {
-		d.getOrCreateSlot(babaID, skillName, homeDir)
-	}
-
-	serveDir, err := filepath.Abs(skill.DistDir)
 	if err != nil {
-		http.Error(w, "Invalid skill dist directory", http.StatusInternalServerError)
+		http.Error(w, err.Error(), status)
 		return
 	}
+	serveDir := program.DistDir
 
 	rawPath := r.URL.Path
 	relPath := "index.html"
@@ -1022,14 +1081,6 @@ func (d *Daemon) serveBabaAsset(w http.ResponseWriter, r *http.Request, skillNam
 
 	info, statErr := os.Stat(fullPath)
 	if statErr != nil || !info.Mode().IsRegular() {
-		if (rawPath == "/" || rawPath == "") && skill.Mode == contracts.SkillBundleDev {
-			http.Error(
-				w,
-				fmt.Sprintf(`Skill "%s" has not built dist/ yet — build dist/blueprint.js and dist/index.html with your skill toolchain first.`, skillName),
-				http.StatusServiceUnavailable,
-			)
-			return
-		}
 		http.Error(w, fmt.Sprintf("Asset not found: %s", r.URL.Path), http.StatusNotFound)
 		return
 	}
@@ -1054,7 +1105,7 @@ func (d *Daemon) serveBabaAsset(w http.ResponseWriter, r *http.Request, skillNam
 	w.Header().Set("Content-Type", contentType)
 	w.Header().Set("Cache-Control", "no-store")
 
-	if skill.Manifest.CoopCoep != nil && *skill.Manifest.CoopCoep {
+	if program.Manifest.CoopCoep != nil && *program.Manifest.CoopCoep {
 		w.Header().Set("Cross-Origin-Opener-Policy", "same-origin")
 		w.Header().Set("Cross-Origin-Embedder-Policy", "require-corp")
 	}
@@ -1066,14 +1117,7 @@ func (d *Daemon) serveBabaAsset(w http.ResponseWriter, r *http.Request, skillNam
 			return
 		}
 
-		isHeadless := !isSettingsRoute && r.URL.Query().Get("__headless") == "1"
-		providedToken := r.URL.Query().Get("__token")
-		launchToken := ""
-		if isHeadless && providedToken != "" && d.hasLaunchToken(providedToken) {
-			launchToken = providedToken
-		} else {
-			launchToken = d.mintLaunchToken(babaID, skillName, homeDir, isHeadless, isSettingsRoute)
-		}
+		launchToken := d.mintLaunchToken(launchTokenRecord{BabaID: babaID, Skill: skillName, HomeDir: homeDir, SettingsView: isSettingsRoute})
 
 		hostHeader := r.Host
 		if hostHeader == "" {
@@ -1100,7 +1144,6 @@ func (d *Daemon) serveBabaAsset(w http.ResponseWriter, r *http.Request, skillNam
 			viewMode = "settings"
 		}
 		injected := InjectBootstrapIntoHTML(string(rawHTML), BootstrapConfig{
-			Headless:      isHeadless,
 			View:          viewMode,
 			RPCURL:        rpcURL,
 			LaunchToken:   launchToken,
@@ -1125,22 +1168,68 @@ func (d *Daemon) serveBabaAsset(w http.ResponseWriter, r *http.Request, skillNam
 	_, _ = w.Write(data)
 }
 
+func notBuiltPage(skillName string) error {
+	return fmt.Errorf(`Skill "%s" has not built dist/ yet — build dist/blueprint.js and dist/index.html with your skill toolchain first.`, skillName)
+}
+
+func (d *Daemon) settingsProgram(ctx context.Context, homeDir, skillName string) (*contracts.DiscoveredSkill, int, error) {
+	skill, err := d.resolveSkillForRuntime(ctx, homeDir, skillName)
+	if err != nil || skill == nil {
+		return nil, http.StatusNotFound, fmt.Errorf(`Skill "%s" not found`, skillName)
+	}
+	if skill.Mode == contracts.SkillBundleDev {
+		return nil, http.StatusServiceUnavailable, notBuiltPage(skillName)
+	}
+	return skill, 0, nil
+}
+
+// babaProgram returns the baba's own code and its home. A page about to load wakes the baba's code first.
+func (d *Daemon) babaProgram(ctx context.Context, babaID, skillName string, isPage bool) (*contracts.DiscoveredSkill, string, int, error) {
+	slot, err := d.knownBaba(ctx, babaID)
+	if err != nil {
+		return nil, "", http.StatusInternalServerError, err
+	}
+	if slot == nil && isPage {
+		if skill, err := d.resolveSkillForRuntime(ctx, d.defaultHomeDir, skillName); err == nil && skill != nil {
+			slot = d.getOrCreateSlot(babaID, skillName, d.defaultHomeDir)
+		}
+	}
+	if slot == nil || slot.skill != skillName {
+		return nil, "", http.StatusNotFound, fmt.Errorf(`Skill "%s" not found`, skillName)
+	}
+	if isPage {
+		if err := d.prepareForPage(ctx, slot); errors.Is(err, errNotBuilt) {
+			return nil, "", http.StatusServiceUnavailable, notBuiltPage(skillName)
+		} else if err != nil {
+			status := http.StatusInternalServerError
+			if errorShape(err).Code == contracts.E_LEASE_LOST {
+				status = http.StatusConflict
+			}
+			return nil, "", status, err
+		}
+	}
+	program := d.ownProgram(slot)
+	if program == nil {
+		return nil, "", http.StatusNotFound, fmt.Errorf(`Baba "%s" is not open`, babaID)
+	}
+	return program, slot.getHomeDir(), 0, nil
+}
+
 // --- Tokens & Helpers ---
 
-func (d *Daemon) mintLaunchToken(babaID, skill, homeDir string, isHeadless, settingsView bool) string {
-	token := randomHex(16)
+func (d *Daemon) mintLaunchToken(record launchTokenRecord) string {
+	record.Token = randomHex(16)
+	record.CreatedAt = time.Now()
 	d.tokensMu.Lock()
-	d.launchTokens[token] = launchTokenRecord{
-		Token:        token,
-		BabaID:       babaID,
-		Skill:        skill,
-		HomeDir:      homeDir,
-		Headless:     isHeadless,
-		SettingsView: settingsView,
-		CreatedAt:    time.Now(),
-	}
+	d.launchTokens[record.Token] = record
 	d.tokensMu.Unlock()
-	return token
+	return record.Token
+}
+
+func (d *Daemon) dropLaunchToken(token string) {
+	d.tokensMu.Lock()
+	delete(d.launchTokens, token)
+	d.tokensMu.Unlock()
 }
 
 func (d *Daemon) getLaunchToken(token string) (launchTokenRecord, bool) {
@@ -1148,11 +1237,6 @@ func (d *Daemon) getLaunchToken(token string) (launchTokenRecord, bool) {
 	rec, ok := d.launchTokens[token]
 	d.tokensMu.RUnlock()
 	return rec, ok
-}
-
-func (d *Daemon) hasLaunchToken(token string) bool {
-	_, ok := d.getLaunchToken(token)
-	return ok
 }
 
 func (d *Daemon) nextRPCID(prefix string) string {
@@ -1166,13 +1250,11 @@ func (d *Daemon) getSlot(babaID string) *babaRuntimeSlot {
 	return slot
 }
 
+// getOrCreateSlot returns the slot of a baba. A baba that has one stays in its home.
 func (d *Daemon) getOrCreateSlot(babaID, skill, homeDir string) *babaRuntimeSlot {
 	d.slotsMu.Lock()
 	if existing, ok := d.slots[babaID]; ok {
 		d.slotsMu.Unlock()
-		if homeDir != "" {
-			existing.setHomeDir(homeDir)
-		}
 		d.babas.Register(babaID, skill, existing.getHomeDir(), 0)
 		return existing
 	}

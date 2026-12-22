@@ -18,13 +18,6 @@ type ReadAuditOptions struct {
 	Scope    string
 }
 
-func bundleShaOf(skill *contracts.DiscoveredSkill) string {
-	if skill == nil {
-		return ""
-	}
-	return skill.BundleSha256
-}
-
 func (d *Daemon) appendAudit(ctx context.Context, event contracts.AuditEvent) error {
 	if d.isStopped() {
 		return nil
@@ -48,6 +41,9 @@ func (d *Daemon) appendAudit(ctx context.Context, event contracts.AuditEvent) er
 
 	scope := event.Scope
 	bundleSha := event.BundleSha256
+	if slot := d.getSlot(event.BabaID); slot != nil && bundleSha == "" {
+		bundleSha = slot.bundleSha()
+	}
 	if scope == "" {
 		if slot := d.getSlot(event.BabaID); slot != nil {
 			switch slot.getSkillSource() {

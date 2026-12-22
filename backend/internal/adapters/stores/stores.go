@@ -1,4 +1,4 @@
-// File-backed SaveStore, SettingsStore, AuditSettingsStore, HomeStore, AuditLog, and DaemonInfo adapters.
+// File-backed SettingsStore, AuditSettingsStore, HomeStore, AuditLog, and DaemonInfo adapters.
 package stores
 
 import (
@@ -19,7 +19,6 @@ import (
 )
 
 var (
-	_ contracts.SaveStore     = (*FileSaveStore)(nil)
 	_ contracts.SettingsStore = (*FileSettingsStore)(nil)
 	_ contracts.HomeStore     = (*FileHomeStore)(nil)
 	_ contracts.AuditLog      = (*FileAuditLog)(nil)
@@ -54,157 +53,6 @@ func marshalIndentedLine(v any) ([]byte, error) {
 		return nil, err
 	}
 	return append(data, '\n'), nil
-}
-
-// --- FileSaveStore ---
-
-// FileSaveStore persists per-baba auto-checkpoints at saves/<babaId>.save.json.
-type FileSaveStore struct {
-	mu    sync.Mutex
-	paths DataPaths
-}
-
-// NewFileSaveStore creates a FileSaveStore rooted at paths.SavesDir.
-func NewFileSaveStore(paths DataPaths) *FileSaveStore {
-	return &FileSaveStore{paths: paths}
-}
-
-// NewFileResetStore creates a FileSaveStore of the states resets cleared, one per baba, rooted at paths.ResetsDir.
-func NewFileResetStore(paths DataPaths) *FileSaveStore {
-	paths.SavesDir = paths.ResetsDir
-	return &FileSaveStore{paths: paths}
-}
-
-// SavePath returns the checkpoint file path for babaID.
-func (s *FileSaveStore) SavePath(babaID string) string {
-	return filepath.Join(s.paths.SavesDir, babaID+".save.json")
-}
-
-type rawSaveEnvelope struct {
-	SchemaVersion *int    `json:"schemaVersion"`
-	BabaID        *string `json:"babaId"`
-	// Checkpoints written before pages were renamed to babas carry the id as pageId.
-	LegacyPageID *string `json:"pageId"`
-	Skill        string  `json:"skill"`
-	Title        string  `json:"title,omitempty"`
-	HomeDir      string  `json:"homeDir"`
-	Gen          *int    `json:"gen"`
-	SavedAt      string  `json:"savedAt"`
-	State        any     `json:"state"`
-}
-
-func (s *FileSaveStore) loadUnlocked(babaID string) (*contracts.SaveEnvelope, error) {
-	rawBytes, err := os.ReadFile(s.SavePath(babaID))
-	if err != nil {
-		if errors.Is(err, os.ErrNotExist) {
-			return nil, nil
-		}
-		return nil, err
-	}
-
-	var parsed rawSaveEnvelope
-	if err := json.Unmarshal(rawBytes, &parsed); err != nil {
-		return nil, err
-	}
-
-	if parsed.BabaID == nil {
-		parsed.BabaID = parsed.LegacyPageID
-	}
-	if parsed.SchemaVersion == nil || *parsed.SchemaVersion != 1 || parsed.Gen == nil || parsed.BabaID == nil {
-		return nil, nil
-	}
-
-	return &contracts.SaveEnvelope{
-		SchemaVersion: 1,
-		BabaID:        *parsed.BabaID,
-		Skill:         parsed.Skill,
-		Title:         parsed.Title,
-		HomeDir:       parsed.HomeDir,
-		Gen:           *parsed.Gen,
-		SavedAt:       parsed.SavedAt,
-		State:         parsed.State,
-	}, nil
-}
-
-// Load reads a baba checkpoint or returns (nil, nil) if absent or schema-invalid.
-func (s *FileSaveStore) Load(ctx context.Context, babaID string) (*contracts.SaveEnvelope, error) {
-	if err := checkCtx(ctx); err != nil {
-		return nil, err
-	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	return s.loadUnlocked(babaID)
-}
-
-// Save atomically writes a baba checkpoint.
-func (s *FileSaveStore) Save(ctx context.Context, envelope contracts.SaveEnvelope) error {
-	if err := checkCtx(ctx); err != nil {
-		return err
-	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
-
-	data, err := marshalIndentedLine(envelope)
-	if err != nil {
-		return err
-	}
-	return WriteFileAtomic(s.SavePath(envelope.BabaID), data)
-}
-
-// List returns all valid checkpoints sorted by savedAt descending, then babaId ascending.
-func (s *FileSaveStore) List(ctx context.Context) ([]contracts.SaveEnvelope, error) {
-	if err := checkCtx(ctx); err != nil {
-		return nil, err
-	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
-
-	entries, err := os.ReadDir(s.paths.SavesDir)
-	if err != nil {
-		if errors.Is(err, os.ErrNotExist) {
-			return []contracts.SaveEnvelope{}, nil
-		}
-		return nil, err
-	}
-
-	envelopes := make([]contracts.SaveEnvelope, 0, len(entries))
-	const suffix = ".save.json"
-
-	for _, entry := range entries {
-		if !entry.Type().IsRegular() || !strings.HasSuffix(entry.Name(), suffix) {
-			continue
-		}
-		babaID := strings.TrimSuffix(entry.Name(), suffix)
-		env, err := s.loadUnlocked(babaID)
-		if err != nil || env == nil {
-			continue
-		}
-		envelopes = append(envelopes, *env)
-	}
-
-	sort.Slice(envelopes, func(i, j int) bool {
-		if envelopes[i].SavedAt != envelopes[j].SavedAt {
-			return envelopes[i].SavedAt > envelopes[j].SavedAt
-		}
-		return envelopes[i].BabaID < envelopes[j].BabaID
-	})
-
-	return envelopes, nil
-}
-
-// Remove deletes a baba checkpoint if it exists.
-func (s *FileSaveStore) Remove(ctx context.Context, babaID string) error {
-	if err := checkCtx(ctx); err != nil {
-		return err
-	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
-
-	err := os.Remove(s.SavePath(babaID))
-	if errors.Is(err, os.ErrNotExist) {
-		return nil
-	}
-	return err
 }
 
 // --- FileAuditLog ---
@@ -1253,39 +1101,7 @@ type openBabasFile struct {
 	Babas         []contracts.OpenBabaRecord `json:"babas"`
 }
 
-// ReadOpenBabas reads open-babas.json or returns an empty slice when absent.
-func ReadOpenBabas(paths DataPaths) ([]contracts.OpenBabaRecord, error) {
-	rawBytes, err := os.ReadFile(paths.OpenBabasFile)
-	if err != nil {
-		if errors.Is(err, os.ErrNotExist) {
-			return nil, nil
-		}
-		return nil, err
-	}
-	var parsed openBabasFile
-	if err := json.Unmarshal(rawBytes, &parsed); err != nil {
-		return nil, err
-	}
-	out := make([]contracts.OpenBabaRecord, 0, len(parsed.Babas))
-	seen := make(map[string]struct{}, len(parsed.Babas))
-	for _, rec := range parsed.Babas {
-		id := strings.TrimSpace(rec.BabaID)
-		skill := strings.TrimSpace(rec.Skill)
-		if id == "" || skill == "" {
-			continue
-		}
-		if _, dup := seen[id]; dup {
-			continue
-		}
-		seen[id] = struct{}{}
-		rec.BabaID = id
-		rec.Skill = skill
-		out = append(out, rec)
-	}
-	return out, nil
-}
-
-// WriteOpenBabas atomically persists open-babas.json.
+// WriteOpenBabas atomically persists the list of open babas.
 func WriteOpenBabas(paths DataPaths, babas []contracts.OpenBabaRecord) error {
 	if babas == nil {
 		babas = []contracts.OpenBabaRecord{}

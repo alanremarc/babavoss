@@ -44,6 +44,11 @@ func writeJSON(w http.ResponseWriter, status int, body any) {
 }
 
 func (d *Daemon) writeInternalError(w http.ResponseWriter, r *http.Request, err error) {
+	if shape := errorShape(err); shape.Code == contracts.E_LEASE_LOST {
+		// Not 409: to the CLI that is an act on an old gen.
+		writeJSON(w, http.StatusLocked, apiErrorBody(shape.Code, shape.Message))
+		return
+	}
 	d.logf("%s %s error: %v", r.Method, r.URL.Path, err)
 	writeJSON(w, http.StatusInternalServerError, apiErrorBody(contracts.E_INTERNAL, err.Error()))
 }
@@ -114,9 +119,10 @@ func (d *Daemon) handleAPI(w http.ResponseWriter, r *http.Request) {
 	if r.Method == http.MethodGet && path == "/__api/ping" {
 		w.Header().Set("Cache-Control", "no-store")
 		writeJSON(w, http.StatusOK, map[string]any{
-			"ok":      true,
-			"bootId":  d.bootID,
-			"version": DaemonVersion,
+			"ok":        true,
+			"bootId":    d.bootID,
+			"version":   DaemonVersion,
+			"startedAt": d.ownClaim().StartedAt, // tells another host whether a claim is still ours
 		})
 		return
 	}
@@ -289,6 +295,23 @@ func (d *Daemon) handleAPI(w http.ResponseWriter, r *http.Request) {
 			}
 			body.HomeDir = d.resolveHomeDirFromParams(ctx, body.Home, body.HomeDir)
 			res, err := d.UndoReset(ctx, target, body)
+			if err != nil {
+				d.writeInternalError(w, r, err)
+				return
+			}
+			writeJSON(w, http.StatusOK, res)
+
+		case len(segs) == 2 && segs[1] == "rename" && r.Method == http.MethodPost:
+			var body struct {
+				contracts.ApiRenameBabaRequest
+				Home string `json:"home,omitempty"`
+			}
+			if err := decodeJSONBody(r, &body); err != nil {
+				d.writeInternalError(w, r, err)
+				return
+			}
+			body.HomeDir = d.resolveHomeDirFromParams(ctx, body.Home, body.HomeDir)
+			res, err := d.RenameBaba(ctx, target, body.ApiRenameBabaRequest)
 			if err != nil {
 				d.writeInternalError(w, r, err)
 				return

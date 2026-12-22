@@ -8,133 +8,100 @@ import (
 	"github.com/alanremarc/babavoss/backend/internal/contracts"
 )
 
-func (d *Daemon) captureCurrentStateLocked(ctx context.Context, slot *babaRuntimeSlot, babaID string) (any, int, string, bool) {
-	currentGen := 0
-	if snap, ok := d.babas.Get(babaID); ok {
-		currentGen = snap.Gen
+// currentLocked is a baba's state as it is now: from its runtime, or from its folder while it sleeps or cannot answer.
+func (d *Daemon) currentLocked(ctx context.Context, slot *babaRuntimeSlot) (contracts.SaveEnvelope, error) {
+	saved, err := d.hydrate(ctx, slot)
+	if err != nil {
+		return contracts.SaveEnvelope{}, err
 	}
-	title := ""
-	if slot != nil {
-		title = slot.getTitle()
-		if leader := d.getLeaderClient(slot); leader != nil {
-			if waitErr := leader.waitReady(ctx); waitErr == nil {
-				if state, dumpErr := callClient[any](ctx, d, leader, func(id string) contracts.RpcDaemonToClient {
-					return contracts.RpcDaemonToClient{Type: "vm_dump", ID: id}
-				}); dumpErr == nil {
-					return state, currentGen, title, true
-				}
-			}
+	snap, _ := d.babas.Get(slot.babaID)
+	state := stateOf(saved)
+	if leader := d.getLeaderClient(slot); leader != nil && leader.waitReady(ctx) == nil {
+		if dumped, err := callClient[any](ctx, d, leader, func(id string) contracts.RpcDaemonToClient {
+			return contracts.RpcDaemonToClient{Type: "vm_dump", ID: id}
+		}); err == nil {
+			state = dumped
 		}
 	}
-	if saved, err := d.saves.Load(ctx, babaID); err == nil && saved != nil {
-		if saved.Gen > currentGen {
-			currentGen = saved.Gen
-		}
-		if title == "" {
-			title = saved.Title
-		}
-		return saved.State, currentGen, title, true
-	}
-	return nil, currentGen, title, false
+	return slot.envelope(snap.Gen, state), nil
 }
 
-// ResetBaba keeps the current state for one undo, clears save.json, advances gen monotonically, and reloads any active runtime cleanly.
-func (d *Daemon) ResetBaba(ctx context.Context, babaOrSkill string, req contracts.ApiResetBabaRequest) (contracts.ApiResetBabaResponse, error) {
+// ResetBaba gives a baba a clean state and keeps the one it had for one undo. Its name stays, and gen moves on.
+func (d *Daemon) ResetBaba(ctx context.Context, target string, req contracts.ApiResetBabaRequest) (contracts.ApiResetBabaResponse, error) {
 	if ctx == nil {
 		ctx = context.Background()
 	}
-	slot, skill, targetID, err := d.resolveBabaTarget(ctx, babaOrSkill, req.HomeDir, false)
+	slot, err := d.resolveBaba(ctx, target, req.HomeDir)
 	if err != nil {
 		return contracts.ApiResetBabaResponse{}, err
 	}
-	if skill == nil {
-		return contracts.ApiResetBabaResponse{}, fmt.Errorf(`Skill for "%s" not found`, babaOrSkill)
+	if err := slot.acquire(ctx); err != nil {
+		return contracts.ApiResetBabaResponse{}, err
 	}
-
-	if slot != nil {
-		if err := slot.acquire(ctx); err != nil {
-			return contracts.ApiResetBabaResponse{}, err
-		}
-		defer slot.release()
+	defer slot.release()
+	if err := d.checkHere(slot); err != nil {
+		return contracts.ApiResetBabaResponse{}, err
 	}
-
-	if slot != nil {
-		_, _ = d.hydrateGenFromDisk(ctx, slot)
-	}
-	existingSave, _ := d.saves.Load(ctx, targetID)
-	curState, currentGen, curTitle, hasCur := d.captureCurrentStateLocked(ctx, slot, targetID)
-
-	kept, err := d.resets.Load(ctx, targetID)
+	current, err := d.currentLocked(ctx, slot)
 	if err != nil {
 		return contracts.ApiResetBabaResponse{}, err
 	}
-	if hasCur && (currentGen > 0 || existingSave != nil) {
-		projDir := req.HomeDir
-		if slot != nil && slot.getHomeDir() != "" {
-			projDir = slot.getHomeDir()
-		}
-		if projDir == "" {
-			projDir = d.defaultHomeDir
-		}
-		if workedSince(kept, currentGen) {
-			kept = &contracts.SaveEnvelope{
-				SchemaVersion: 1,
-				BabaID:        targetID,
-				Skill:         skill.Name,
-				Title:         curTitle,
-				HomeDir:       projDir,
-				SavedAt:       nowISO(),
-				State:         curState,
-			}
-		}
-		// A reset of a baba nobody touched since the last one keeps what that one kept.
-		kept.Gen = currentGen
-		if err := d.resets.Save(ctx, *kept); err != nil {
-			return contracts.ApiResetBabaResponse{}, fmt.Errorf("keep the state for undo: %w", err)
-		}
+	kept, err := d.saves.LoadReset(ctx, slot.babaID)
+	if err != nil {
+		return contracts.ApiResetBabaResponse{}, err
 	}
 
 	nextGen := 0
-	if existingSave != nil || currentGen > 0 {
-		nextGen = currentGen + 1
+	if current.Gen > 0 {
+		nextGen = current.Gen + 1
+		// A reset of a baba nobody touched since the last one keeps what that one kept.
+		if workedSince(kept, current.Gen) {
+			kept = &current
+		}
+		undo := *kept
+		undo.Gen, undo.HomeDir = current.Gen, current.HomeDir
+		if err := d.saves.SaveReset(ctx, undo); err != nil {
+			return contracts.ApiResetBabaResponse{}, fmt.Errorf("keep the state for undo: %w", err)
+		}
 	}
-
-	if err := d.saves.Remove(ctx, targetID); err != nil {
+	slot.clearTitle()
+	slot.setChange(nil)
+	if err := d.replaceStateLocked(ctx, slot, slot.envelope(nextGen, nil), "reset"); err != nil {
 		return contracts.ApiResetBabaResponse{}, err
 	}
-	d.cursors.ClearBaba(targetID)
-
-	if slot != nil {
-		slot.clearTitle()
-		d.babas.SetGen(targetID, nextGen)
-		slot.mu.Lock()
-		slot.loadedFromDisk = true
-		slot.mu.Unlock()
-		if err := d.restartOrReloadSlotLocked(ctx, slot, *skill, nextGen, "baba reset"); err != nil {
-			return contracts.ApiResetBabaResponse{}, err
-		}
-		curSnap, _ := d.babas.Get(targetID)
-		_ = d.appendAudit(ctx, contracts.AuditEvent{
-			TS:     nowISO(),
-			BabaID: targetID,
-			Skill:  skill.Name,
-			Actor:  contracts.AuditActorSystem,
-			Kind:   contracts.AuditKindBaba,
-			From:   curSnap.State,
-			To:     curSnap.State,
-			Reason: "reset",
-		})
-	}
-
-	d.emitStudioEvent(contracts.StudioEventBabasChanged, map[string]any{"babaId": targetID})
-
 	return contracts.ApiResetBabaResponse{
 		OK:      true,
-		BabaID:  targetID,
-		Skill:   skill.Name,
+		BabaID:  slot.babaID,
+		Skill:   slot.skill,
 		Gen:     nextGen,
 		CanUndo: kept != nil,
 	}, nil
+}
+
+// replaceStateLocked saves another state than the baba runs with, and starts the baba again from it.
+func (d *Daemon) replaceStateLocked(ctx context.Context, slot *babaRuntimeSlot, env contracts.SaveEnvelope, reason string) error {
+	if err := d.save(ctx, slot, env); err != nil {
+		return err
+	}
+	d.cursors.ClearBaba(slot.babaID)
+	d.babas.SetGen(slot.babaID, env.Gen)
+	if err := d.restartLocked(ctx, slot, env.Gen, "baba "+reason); err != nil {
+		return err
+	}
+	d.settle(ctx, slot)
+	snap, _ := d.babas.Get(slot.babaID)
+	_ = d.appendAudit(ctx, contracts.AuditEvent{
+		TS:     nowISO(),
+		BabaID: slot.babaID,
+		Skill:  slot.skill,
+		Actor:  contracts.AuditActorSystem,
+		Kind:   contracts.AuditKindBaba,
+		From:   snap.State,
+		To:     snap.State,
+		Reason: reason,
+	})
+	d.emitStudioEvent(contracts.StudioEventBabasChanged, map[string]any{"babaId": slot.babaID})
+	return nil
 }
 
 // workedSince says whether a baba at gen holds work done after the reset that kept a state, which left it one generation on.
@@ -143,89 +110,58 @@ func workedSince(kept *contracts.SaveEnvelope, gen int) bool {
 }
 
 // UndoReset puts back the state the last reset cleared and keeps any work done since in its place, so a second undo returns to it.
-func (d *Daemon) UndoReset(ctx context.Context, babaOrSkill string, req contracts.ApiUndoResetRequest) (contracts.ApiUndoResetResponse, error) {
+func (d *Daemon) UndoReset(ctx context.Context, target string, req contracts.ApiUndoResetRequest) (contracts.ApiUndoResetResponse, error) {
 	if ctx == nil {
 		ctx = context.Background()
 	}
-	slot, skill, targetID, err := d.resolveBabaTarget(ctx, babaOrSkill, req.HomeDir, false)
+	slot, err := d.resolveBaba(ctx, target, req.HomeDir)
 	if err != nil {
 		return contracts.ApiUndoResetResponse{}, err
-	}
-	if slot == nil || skill == nil {
-		return contracts.ApiUndoResetResponse{}, fmt.Errorf(`Baba "%s" not found`, babaOrSkill)
 	}
 	if err := slot.acquire(ctx); err != nil {
 		return contracts.ApiUndoResetResponse{}, err
 	}
 	defer slot.release()
-
-	kept, err := d.resets.Load(ctx, targetID)
+	if err := d.checkHere(slot); err != nil {
+		return contracts.ApiUndoResetResponse{}, err
+	}
+	kept, err := d.saves.LoadReset(ctx, slot.babaID)
 	if err != nil {
 		return contracts.ApiUndoResetResponse{}, err
 	}
 	if kept == nil {
-		return contracts.ApiUndoResetResponse{}, fmt.Errorf(`no reset to undo for "%s"`, targetID)
+		return contracts.ApiUndoResetResponse{}, fmt.Errorf(`no reset to undo for "%s"`, slot.babaID)
 	}
-
-	_, _ = d.hydrateGenFromDisk(ctx, slot)
-	curState, currentGen, curTitle, hasCur := d.captureCurrentStateLocked(ctx, slot, targetID)
-	swap := hasCur && workedSince(kept, currentGen)
-	// Two on, so a reset right after this undo sees work to keep.
-	nextGen := max(currentGen, kept.Gen+1) + 2
-
-	restored := *kept
-	restored.Gen = nextGen
-	restored.SavedAt = nowISO()
-	restored.HomeDir = slot.getHomeDir()
-	replaced := contracts.SaveEnvelope{
-		SchemaVersion: 1,
-		BabaID:        targetID,
-		Skill:         skill.Name,
-		Title:         curTitle,
-		HomeDir:       slot.getHomeDir(),
-		Gen:           currentGen,
-		SavedAt:       nowISO(),
-		State:         curState,
-	}
-	if err := d.saves.Save(ctx, restored); err != nil {
-		return contracts.ApiUndoResetResponse{}, err
-	}
-	if swap {
-		err = d.resets.Save(ctx, replaced)
-	} else {
-		err = d.resets.Remove(ctx, targetID)
-	}
+	current, err := d.currentLocked(ctx, slot)
 	if err != nil {
 		return contracts.ApiUndoResetResponse{}, err
 	}
 
-	d.cursors.ClearBaba(targetID)
-	d.babas.SetGen(targetID, nextGen)
-	slot.setTitle(restored.Title)
-	if restored.Title == "" {
-		slot.clearTitle()
-	}
-	if err := d.restartOrReloadSlotLocked(ctx, slot, *skill, nextGen, "reset undone"); err != nil {
+	swap := workedSince(kept, current.Gen)
+	// Two on, so a reset right after this undo sees work to keep.
+	nextGen := max(current.Gen, kept.Gen+1) + 2
+	slot.clearTitle()
+	slot.setTitle(kept.Title)
+	slot.setChange(kept.Change)
+	restored := slot.envelope(nextGen, kept.State)
+
+	// The new undo is written last: until then a failure leaves the kept state where it was.
+	if err := d.replaceStateLocked(ctx, slot, restored, "undo_reset"); err != nil {
 		return contracts.ApiUndoResetResponse{}, err
 	}
-
-	curSnap, _ := d.babas.Get(targetID)
-	_ = d.appendAudit(ctx, contracts.AuditEvent{
-		TS:     nowISO(),
-		BabaID: targetID,
-		Skill:  skill.Name,
-		Actor:  contracts.AuditActorSystem,
-		Kind:   contracts.AuditKindBaba,
-		From:   curSnap.State,
-		To:     curSnap.State,
-		Reason: "undo_reset",
-	})
-	d.emitStudioEvent(contracts.StudioEventBabasChanged, map[string]any{"babaId": targetID})
-
+	if swap {
+		err = d.saves.SaveReset(ctx, current)
+	} else {
+		err = d.saves.RemoveReset(ctx, slot.babaID)
+	}
+	if err != nil {
+		return contracts.ApiUndoResetResponse{}, err
+	}
+	d.emitStudioEvent(contracts.StudioEventBabasChanged, map[string]any{"babaId": slot.babaID})
 	return contracts.ApiUndoResetResponse{
 		OK:      true,
-		BabaID:  targetID,
-		Skill:   skill.Name,
+		BabaID:  slot.babaID,
+		Skill:   slot.skill,
 		Gen:     nextGen,
 		CanUndo: swap,
 	}, nil
