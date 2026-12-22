@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "name": "explorer",
   "version": "0.1.0",
-  "description": "Filesystem memory keeper: explorations with traces, self-verifying kept pieces, directory-altitude strokes, and git change maps",
+  "description": "Answers about a project's files, kept with the lines that decided them and checked for whether they still hold",
   "entry": "./blueprint.ts",
   "ui": "./ui/index.tsx",
   "settings": true,

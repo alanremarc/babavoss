@@ -1,40 +1,56 @@
 ---
 name: babavoss
 description: >-
-  Open Baba Studio on the current project, operate any live baba task via `baba`,
-  design new task software layers and thin skill adapters, build primitive-first
-  task UIs, or evolve tasks from Audit Pulse and the Agent Journal. Activate when
-  starting Baba Studio, working through a `taskId`, handling `409`/`422` responses,
-  authoring or rebuilding a skill/task, or reviewing audit diagnostics.
+  Use to open Baba Studio on a project, to read or change a baba through the `baba` CLI,
+  to handle its `409`, `422`, or `202` answers, to write or rebuild a skill that has a
+  blueprint, or to fix one from audit findings and journal notes.
 ---
 
-# Baba VOSS — Task Software Layer & Studio OS
+# babavoss
 
-> **Task OS Operator:** Baba VOSS is a software layer for completing tasks for agents. A **task** (`taskId`) is the agent's sandboxed, stateful interface to one piece of work (`view`, `act`, `dump`/`load`, `host.*`, checkpoints, audit); its **skill** (`SKILL.md`) is a thin adapter that brings an agent to it; its **UI** (`ui/`) is an optional human window composed from primitives and complexified only on demand.
+> **Keeper of babas:** A **baba** is living software that you and the person share: its own code and its own state, under one `babaId`. You both change the same state, so read before you act, and never work around it.
 
-## When opening Baba Studio on this project
+- **Skill, blueprint, baba:** a skill is what you load. If it has a program, that is its blueprint, and the blueprint spawns babas.
+- **Home:** the folder a baba lives in. Each git worktree is its own home. A skill can have many babas in one home.
+- **Awake or asleep:** a browser tab or the host runs an awake baba, one at a time. A sleeping one wakes with its state when you address it.
+- **View and action:** a view tells you what is true and which actions are offered. An action is accepted or refused.
+- **Blueprint state:** what all babas of a skill in one home share, tracked by git in `.baba/blueprints/<skill>.json`.
 
-- **Attend — Bootstrap `baba` before running commands:** Check `command -v baba`. If missing, download the static binary from `https://github.com/alanremarc/babavoss/releases/latest/download/baba-<os>-<arch>` (`linux-amd64`, `linux-arm64`, `darwin-amd64`, `darwin-arm64`) to `~/.local/bin/baba` and `chmod +x` (or build with `CGO_ENABLED=0 go build -o ~/.local/bin/baba ./backend/cmd/baba`).
-- **Attend — Open the project and share the URL:** Run `baba open`, then share the printed studio URL (`http://localhost:7777/<slug>`) with the person.
-- **Attend — Offer daemon install when temporary:** If `baba open` reports `daemon: temporary`, share `http://localhost:7777/<slug>/settings` (**Host → Daemon**) so the person can opt into the persistent port-`7777` service.
-- **Mute — Installing the OS service silently:** Never run `baba service install` without the person's explicit consent.
+## When opening Baba Studio
 
-## When operating any baba task
+- **Attend — Get `baba` first:** If `command -v baba` finds nothing, download `https://github.com/alanremarc/babavoss/releases/latest/download/baba-<os>-<arch>` (`linux` or `darwin`, `amd64` or `arm64`) to `~/.local/bin/baba` and `chmod +x` it.
+- **Attend — Share the link:** Run `baba open` in the project and give the person the printed URL.
+- **Attend — Offer auto-start:** If `baba open` prints `daemon: temporary`, also share `<that URL>/settings`, where the person can let the host start by itself.
+- **Mute — Installing it yourself:** Never run `baba service install` without the person's consent.
 
-- ~~Address a bare skill name~~ → **List tasks and target an explicit `taskId`:** Run `baba tasks` (`--all` includes sleeping saved tasks) or `baba open <skill> [--id <taskId>] [--headless]`. Bare skill names fail fast so human and agent tabs never collide.
-- **Attend — Pull net diffs, act with `--gen N`:** Read via `baba <taskId> [route]` (`--full` forces a full snapshot); mutate via `baba <taskId> [route] <handle> [k=v] --gen N` (or `baba -e "..." -e "..." --gen N` for one logical batch). Route-scoped calls pass `route` into `act` automatically.
-- **Attend — Human-first notices and `409 Conflict`:** Prepend notices (`opened by person`, `closed by person`, `reloaded`) and `409` diffs show what the person changed. Read the returned diff before deciding to adapt or defer — never blindly retry and clobber a human edit.
-- **Attend — `422 Refusal` and the Agent Journal:** On `422`, read `reason`, inspect offered `handles`, and adjust (`gen` did not move). When a task or any skill was wrong or unclear, made you guess, work around it, or retry, or the person corrected the result, record one line: `baba <taskId|skill> journal "expected X, got Y, did Z"`. No trouble, no entry.
-- **Attend — Safe checkpoints and live reload:** Every change is saved by itself. `baba reset <taskId>` clears a task and `baba undo <taskId>` takes the last reset back (both advance `gen`). Rebuilding `dist/` triggers automatic `dump → reload → load` (or run `baba reload <taskId>`).
-- **Attend — `202 Waiting` (exit code `4`):** The person must approve a host call your act made. Tell them what waits and share the printed URL. Do not repeat the act: it continues once they answer, and your next `baba` command reports how it ended. `E_DECLINED` and `E_OFF` are the person's decision, so stop and ask instead of working around them.
-- **Mute — Bypassing the surface or a host call control:** Never edit `~/.babavoss/state/tasks/saves/<taskId>.save.json` directly, and never redo a declined, turned off, or denied host call in the shell. `E_CAPABILITY_DENIED` means `surface.json` does not declare that scope.
+## When working through a baba
 
-## When designing, building, or evolving a task
+```text
+baba list [--all]                             awake babas; --all adds sleeping ones
+baba skills                                   skills in this home
+baba open <skill> [--id <babaId>] [--headless]   new baba, or wake that one; --headless opens no tab
+baba <babaId> [route] [--full]                read; later reads show only what changed
+baba <babaId> [route] <action> k=v --gen N    act; N is the gen you last read
+baba -e "<babaId> …" -e "<babaId> …" --gen N  several steps, stops at the first refusal
+baba rename <babaId> <name>                   name it for its subject
+baba reset | undo | reload | close <babaId>   clear, take the reset back, restart, put to sleep
+baba <babaId|skill> journal "<text>"          tell the skill's author what misled you
+baba diagnose [babaId]                        what the audit log says went wrong
+```
 
-- **Designing a new task, its agent interface, thin `SKILL.md` adapter, or primitive-first UI** → [references/authoring.md](references/authoring.md)
-- **Implementing `surface.json`, `surface.ts`, `host.*` RPC, `dist/` packing, or `story()` specs** → [references/protocol.md](references/protocol.md)
-- **Composing a task UI from the default `babavoss/ui` kit and 3-layer Skill Settings** → [references/ui-kit.md](references/ui-kit.md)
-- **Enforcing UI-follows-View, spatial invariance, or custom Canvas/WebGL stacks** → [references/ui-discipline.md](references/ui-discipline.md)
-- **Evolving a task or skill from Audit Pulse findings and the Agent Journal** → [references/evolving.md](references/evolving.md)
+- ~~Address the skill~~ → **Address a `babaId`:** Look in `baba list --all` for a baba about the same subject before you open a new one.
+- **Attend — `409`, the person was here:** Your action did not run. Read the diff in the answer, then adapt or leave their change alone. Never repeat the action blindly. Notices such as `opened by person` tell you what else they did.
+- **Attend — `422`, refused:** Nothing changed. Read the reason and the offered actions, then change the call.
+- **Attend — `202`, waiting (exit code `4`):** The person must approve a host call. Tell them which one, share the URL, and do not repeat the action. Your next `baba` command says how it ended.
+- **Mute — Going around a no:** `E_DECLINED` and `E_OFF` are the person's decision. Never do the same thing in the shell. Stop and ask.
+- **Mute — Editing state files:** Never write into `.baba/babas/` or `.baba/blueprints/`. The one exception is a git conflict in a blueprint state file, which you resolve like any other.
+- **Attend — Trouble leaves a note:** If a skill or a baba was wrong or unclear, made you guess, or the person corrected the result, write one line: `journal "expected X, got Y, did Z"`. No trouble, no note.
 
-- **Boundary:** Never touch `~/.babavoss/` or port `7777` in tests — always isolate with `BABAVOSS_HOME=$(mktemp -d) BABAVOSS_PORT=0`. Keep `SKILL.md` for intent and judgment; let the task's `view()` and `handles` teach mechanics.
+## When writing or fixing a skill
+
+- **What the baba does, its views and actions, its `SKILL.md`** → [references/authoring.md](references/authoring.md)
+- **`blueprint.json`, `blueprint.ts`, `host.*` calls, blueprint state, builds, `story()` specs** → [references/protocol.md](references/protocol.md)
+- **A screen from the `babavoss/ui` kit, and skill settings** → [references/ui-kit.md](references/ui-kit.md)
+- **What any screen must obey, whatever draws it** → [references/ui-discipline.md](references/ui-discipline.md)
+- **Fixing a skill from audit findings and the journal** → [references/evolving.md](references/evolving.md)
+- **Boundary:** Tests never touch `~/.babavoss` or port `7777`. Run them with `BABAVOSS_DATA=$(mktemp -d) BABAVOSS_PORT=0`.

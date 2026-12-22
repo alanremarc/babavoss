@@ -1,41 +1,23 @@
-# UI Discipline — UI Follows View
+# What Every Screen Must Obey
 
-Use this guide whenever building or reviewing a skill's optional `ui/` directory.
-
----
-
-## 1. Vendor Freedom, Protocol Discipline
-
-Because every skill runs in its own browser origin at `http://<skill>.<taskId>.localhost:7777/` root `/`, **`ui/` is completely stack-agnostic**:
-
-- **Default choice:** Use the embedded **`babavoss/ui` + `babavoss/styles.css`** kit (Tailwind v4, shadcn/Radix primitives, 2-layer `Frame.*` layouts, live OKLCH theme tokens — see [ui-kit.md](./ui-kit.md)).
-- **Vendor freedom:** Or use Three.js, PixiJS, HTML5 Canvas, SVG, WebGL/WebGPU, Svelte, Solid, WASM, or vanilla DOM — whatever fits the domain best. Custom canvases can also compose inside `Frame.Canvas`.
-
-Freedom of rendering stack comes with **seven strict architectural rules**.
+Read this whenever you build or review a skill's `ui/`. Draw it with whatever fits: the [`babavoss/ui` kit](./ui-kit.md) by default, or Three.js, PixiJS, Canvas, SVG, WebGL, Svelte, WASM, or plain DOM. Every baba has its own origin, so any library works. These seven rules hold for all of them.
 
 ---
 
-## 2. The Seven Rules of UI-Follows-View
+### Rule 1 — Show `facts`, Nothing Private
+Draw only what `view(route)` returned. If the person can see something about the work, the agent must be able to read it in `facts`.
 
-### Rule 1 — Render `facts`, Never Private Model State
-- The UI renders exclusively from the `ViewSnapshot` returned by `view(route)` (and live updates pushed by the leader/daemon).
-- If the person can see a piece of domain truth on screen, the agent MUST be able to see the same truth in `view(route).facts`. Hidden domain data creates a split-brain between human and agent.
+### Rule 2 — Offer What the View Offers
+Every control stands for one action in `view(route).actions`. If the action is not offered, disable or hide the control. Never change anything around `act()`.
 
-### Rule 2 — Gate Controls on Offered `handles`
-- Every interactive control (button, form submit, drag-drop target, context menu item) maps directly to a named handle in `view(route).handles`.
-- If a handle is absent from `view(route).handles`, disable or hide its control — never invent UI-only mutations that bypass `act()`.
+### Rule 3 — Act Only on a Gesture
+Call `act()` when the person clicks, submits, presses a key, or drops something. Never call it from a mount effect, a render loop, a timer, or a view listener: those writes advance `gen` behind everybody's back and turn the agent's next action into a `409`.
 
-### Rule 3 — Gesture-Only Writes
-- Call `act(handle, payload)` **only** in response to an explicit user gesture (click, submit, keypress, confirmed drag).
-- **Never** fire `act()` inside mount effects, render loops, timers, resize observers, or `view()` listeners. Mount-time writes corrupt `gen`, race with the agent (`409` storms), and break deterministic `save.json` replay.
+### Rule 4 — Keep No Copy of the State
+The state lives in `blueprint.ts`. The screen may keep what is only about the screen: hover, an open menu, camera position, a draft that is not submitted yet. Never keep a copy of the work in React state, a store, or `localStorage`.
 
-### Rule 4 — Zero Shadow Domain State
-- Domain state lives in one place: `surface.ts`, serialized by `dump()` / `load()`.
-- Ephemeral UI-only state (hover highlight, open dropdown, canvas camera pan/zoom, in-progress text draft before submit) may stay local to the UI component — **never** mirror or diverge durable domain entities in React state, Redux, or `localStorage`.
-
-### Rule 5 — Leader & Follower Parity
-- Under the **Single Active Leader Lease**, a second browser tab on the same `(session, skill)` connects as a **follower** (unless it steals the lease).
-- Route UI reads through the surface view subscription and UI writes through the active `act()` dispatcher (which forwards transparently to the leader when this tab is a follower). Never assume the local tab is the only viewer or writer.
+### Rule 5 — You May Not Be the One Running It
+Only one tab runs a baba. A second one shows what the first runs and sends its actions there. Read through `useBaba` or the bridge and act through it, and both cases work.
 
 ### Rule 6 — Spatial Invariance (Zero Layout Jumps)
 Conditional state must never alter intrinsic box geometry; reserve the envelope or render out-of-flow.
@@ -47,7 +29,7 @@ Conditional state must never alter intrinsic box geometry; reserve the envelope 
   - *Naive:* Flip `active ? "font-medium" : "font-normal"`, mount `border-l-2`, or reserve an invisible inline gap for a conditional badge/dot inside a horizontal sequence (`A › B › C`), causing either sibling jumps or asymmetric holes that overshoot underlines.
   - *Leap:* Reserve space vertically (`min-h-5`) or at a trailing edge — never as an invisible hole inside an inline chain. For horizontal tabs/chains, stack an `inline-grid` `invisible` `aria-hidden` `font-medium` ghost copy for bold-on-active, float conditional counts/dots out-of-flow (`absolute` top-right superscript inside existing padding) or render the zero-state quietly, and use fixed padding + tint fills (`bg-primary/12`) for toggles.
 - **Mode- or layer-specific sections above shared controls**
-  - *Naive:* Put a context-only section (e.g., `Workspace`) above shared sections (`Appearance`, `Interface`) so switching tabs shifts everything below.
+  - *Naive:* Put a context-only section (e.g., `Home`) above shared sections (`Appearance`, `Interface`) so switching tabs shifts everything below.
   - *Leap:* Order invariant-first: pin shared anchors at the top and append context-specific blocks below.
 - **Scrollbars or dynamic readouts resizing containers**
   - *Naive:* Let an `8px` scrollbar pop in/out or proportional digits (`95%` → `100%`) shift centered columns and neighboring controls.
@@ -55,19 +37,19 @@ Conditional state must never alter intrinsic box geometry; reserve the envelope 
 - **Verification Wince:** Toggle every tab, filter, override, and hover state while watching unchanged siblings — any `1px` movement in an unrelated element fails the layout contract.
 
 ### Rule 7 — Read-First, Act-on-Demand (No CRUD Form Walls)
-Agents populate skills through CLI calls; humans open tasks to scan truth, judge quality, and intervene surgically.
+Agents fill a baba through the CLI. People open it to see what is true, to judge, and to change one thing.
 
 - **Permanent creation & per-row edit forms**
   - *Naive:* Fill the sidebar with always-open creation forms and render an `<Input>` + action buttons inside every checklist or finding row.
   - *Leap:* Put creation behind a quiet `+` trigger (or popover/dialog) and disclose edit/sign/record inputs only on the single selected item.
 - **Box-in-box cards & pill chrome**
-  - *Naive:* Wrap prose, code excerpts, and checklists in stacked `rounded-xl border bg-card` containers with `Badge` pill piles and internal CAS counters (`gen N`) in primary headers.
+  - *Naive:* Wrap prose, code excerpts, and checklists in stacked `rounded-xl border bg-card` containers with `Badge` pill piles and internal counters (`gen N`) in primary headers.
   - *Leap:* Render sheets directly on `bg-background` (`max-w-2xl`, `stable-gutter`) separated by `border-border-subtle` hairlines and `2px` status gutters (`bg-success`/`bg-warning`/`bg-destructive`). Reserve `bg-card` for floating panels and spatial canvas nodes; collapse status counts into one tabular mono readout (`4 pass · 2 pending`).
 
 ---
 
-## 3. Headless Guard & Bundle Hygiene
+## Also
 
-- Always lazy-load or guard `ui/` behind `if (!window.__SURFACE_HEADLESS)` so headless runs never pay UI parse/init cost or fail on missing WebGL/canvas APIs.
-- Keep route switching synchronized with the current route (`view(route)`) so when the agent navigates or inspects a route, the person can jump straight to the same route.
-- Show clear, non-destructive feedback on `422` refusals (render `reason` inline) and live re-renders when the agent advances `gen` while the person is watching.
+- Mount only if `!window.__BABA_HEADLESS`, so a baba without a tab never loads the screen.
+- Follow the route: when the agent works on a route, the person should reach the same one in one click.
+- Show the `reason` of a `422` next to the control that caused it, and let changes by the agent appear while the person watches.

@@ -1,10 +1,10 @@
-# Default UI Kit — Taste, Layouts, shadcn & Tailwind v4
+# The `babavoss/ui` Kit
 
-Use the embedded **`babavoss/ui` + `babavoss/styles.css`** kit as the **default UI foundation** for visual babas. It is opt-in, not a prison: custom vendor stacks (Three.js, Canvas, WebGL, Svelte, vanilla DOM) remain first-class — and even custom Canvas/WebGL stages compose cleanly inside `Frame.Canvas`.
+Use `babavoss/ui` with `babavoss/styles.css` for a screen unless something else fits better. Your own Canvas, WebGL, or other stack also works inside `Frame.Canvas`.
 
 ---
 
-## 1. Starter Wiring (3 Files)
+## 1. Start (2 Files)
 
 - `ui/styles.css`:
   ```css
@@ -14,29 +14,29 @@ Use the embedded **`babavoss/ui` + `babavoss/styles.css`** kit as the **default 
 - `ui/index.tsx`:
   ```tsx
   import "./styles.css"
-  import { Frame, Header, Content, Button, mountBabaUi, useSurface } from "babavoss/ui"
+  import { Frame, Header, Content, mountBabaUi, useBaba } from "babavoss/ui"
 
   function Page() {
-    // Pass "/ui" when the task serves scoped reads on agent routes; useSurface stays pinned to its route automatically.
-    const { view, gen, taskId, offered, act } = useSurface("/ui")
+    const { view, offered, act } = useBaba("/") // or "/ui", if agents read "/" in parts
     return (
-      <Frame.Sheet headerNav={<Header.Title meta={`${taskId} · gen ${gen}`}>{view?.title ?? "Baba"}</Header.Title>}>
-        <Content.Prose>{/* render view.facts, gate controls on offered.has("...") */}</Content.Prose>
+      <Frame.Sheet headerNav={<Header.Title>{view?.title ?? ""}</Header.Title>}>
+        <Content.Prose>{/* draw view.facts, and show a control only if offered.has("its action") */}</Content.Prose>
       </Frame.Sheet>
     )
   }
 
-  export const mountUi = () => mountBabaUi(Page)
+  if (typeof window !== "undefined" && !window.__BABA_HEADLESS) {
+    mountBabaUi(Page)
+  }
   ```
-- **Optional 3-layer Skill Settings (`"settings": true` in `surface.json`):**
-  Pass `{ settings: SettingsPage }` to `mountBabaUi(Page, { settings: SettingsPage })`. The Studio header's `Settings` facet renders `SettingsPage` inside a lease-free cross-origin iframe (`?__view=settings`), persisted under `skills.<name>` in the 3-layer `settings*.json` files (`User > Workspace > Local`) and pushed live to open tabs:
+- **Settings of the skill (optional):** set `"settings": true` in `blueprint.json` and call `mountBabaUi(Page, { settings: SettingsPage })`. Studio shows that component in the skill's `Settings`. Values are saved under `skills.<name>` for the person, the home, or this computer only (`User > Home > Local`), and open babas get them at once:
   ```tsx
   import { Input, SkillSettingRow, SkillSettingsSheet, useSkillSettings } from "babavoss/ui"
 
   const DEFAULTS = { defaultBase: "main" } as const
   function SettingsPage() {
-    const { snapshot, isProjectScoped, patch, reset } = useSkillSettings({ ...DEFAULTS })
-    const [layer, setLayer] = useState<"user" | "project" | "local">(isProjectScoped ? "local" : "user")
+    const { snapshot, isHomeScoped, patch, reset } = useSkillSettings({ ...DEFAULTS })
+    const [layer, setLayer] = useState<"user" | "home" | "local">(isHomeScoped ? "local" : "user")
     return (
       <SkillSettingsSheet title="Settings" snapshot={snapshot} defaults={DEFAULTS} activeLayer={layer} onActiveLayerChange={setLayer} onReset={reset}>
         <SkillSettingRow settingKey="defaultBase" label="Default base branch">
@@ -46,26 +46,20 @@ Use the embedded **`babavoss/ui` + `babavoss/styles.css`** kit as the **default 
     )
   }
   ```
-- `surface.ts` (Phase 2 guard):
-  ```ts
-  if (typeof window !== "undefined" && !window.__SURFACE_HEADLESS) {
-    void import("./ui/index.tsx").then(({ mountUi }) => mountUi())
-  }
-  ```
 
 ---
 
-## 2. Single-Subject Tasks & Two-Layer Composable Layouts
+## 2. One Subject, One Frame
 
-Baba Studio acts as a browser: one browser tab hosts one workspace, and its floating task bar has one tab per live task (several independent `taskId` tabs per skill, each with an avatar menu for reset/undo/close), and the home tab lists that workspace's skills and starts their tasks. Design each skill page to focus on **one subject per tab** (one review, one board, one run, one exploration) without duplicating master-detail sidebars — keep switching minimal (a quiet dropdown when `items.length > 1`, or a calm starter when empty) so each tab feels like a crisp, focused web page.
+Studio already has the list of babas, tabs, and a menu for each. So a screen shows **one subject**: one review, one board, one run. Add no list of babas and no second navigation. If a baba holds several items, a quiet dropdown is enough.
 
-For structured layouts, pick **one** Level 1 `Frame.*` (or a plain full-height scroll sheet), then fill its slots with Level 2 `Content.*`, `Sidebar.*`, `Header.*`, and `Toolbar.*`:
+Pick **one** `Frame.*`, or a plain full-height scroll sheet, and fill it with `Content.*`, `Sidebar.*`, `Header.*`, and `Toolbar.*`:
 
-- **`Frame.Split`**: resizable/hideable sidebar + single `h-bar` header + main content. Pass `id`; omit `side` so it automatically follows Baba Studio's `:root[data-side]` convention; collapses to a drawer below `640px`.
+- **`Frame.Split`**: resizable/hideable sidebar + single `h-bar` header + main content. Pass `id`; omit `side` so it follows Studio's `:root[data-side]`; collapses to a drawer below `640px`.
 - **`Frame.Canvas`**: edge-to-edge `<Content.Stage>` + top-leading `identity` pill + opaque `bg-popover` collapsible floating `panel` + bottom-center `Toolbar.Floating`. Ideal for spatial boards, graphs, diagrams, and WebGL/Canvas stages.
 - **`Frame.Sheet`**: zero sidebar; single `h-bar` header (`headerNav` left, `headerTools` right) + full-height content.
 
-Level 2 building blocks:
+What goes inside:
 - **`Content.*`**: `Prose`, `Markdown`, `List` + `Row`, `Table`, `Split`, `Stage`, `Grid`, `Empty`, `Error`.
 - **`Sidebar.*`**: `Tabs`, `Tree` + `Group` + `Item`, `List` + `Item`, `Section` + `Field` + `Scrub`.
 - **`Header.*` & `Toolbar.*`**: `Bar`, `Title` (`status`, `meta`, `note`), `Menu`, `Crumb`, `Segments`, `Copy`, `Spacer`; `Toolbar.Floating` (`label` required) + `Toolbar.Divider`.
@@ -83,7 +77,7 @@ Import directly from `babavoss/ui` — never hand-roll raw unstyled `<select>`, 
 
 ## 4. Theme Tokens & Taste Rules (Tailwind v4)
 
-Baba Studio injects the person's persisted OKLCH theme (`Neutral`, `Absolutely`, `Ocean`, or custom `hue`/`tint`/`vivid`, plus `dark`/`light`, `data-side`, `data-motion`, `--scale`) into every page before first paint and pushes live changes over WebSocket (`appearance_push` + `window` event `babastudio:appearance`).
+Baba Studio injects the person's persisted OKLCH theme (`Neutral`, `Absolutely`, `Ocean`, or custom `hue`/`tint`/`vivid`, plus `dark`/`light`, `data-side`, `data-motion`, `--scale`) into every page before first paint, and later changes arrive as the `window` event `babastudio:appearance`.
 
 **Never write literal hex/rgb colors, custom fonts, or arbitrary pixel sizes where a token fits:**
 
@@ -97,4 +91,4 @@ Baba Studio injects the person's persisted OKLCH theme (`Neutral`, `Absolutely`,
 | **Charts & categories** | `chart-1` .. `chart-5` (auto-derived accent ramp), `cat-1` .. `cat-6` (fixed-hue categorical ramp) |
 | **Conventions** | `dark:`, `side-left:`, `side-right:`, `motion-safe:`, `motion-reduce:` |
 
-**Custom Canvas / WebGL stages:** Read `getComputedStyle(document.documentElement)` (`--background`, `--sidebar`, `--card`, `--border`, `--foreground`, `--muted-foreground`, `--primary`) and listen to `window.addEventListener("babastudio:appearance", repaint)` so custom renders stay in lockstep when the person adjusts themes in Baba Studio `/settings`.
+**Custom Canvas / WebGL stages:** Read `getComputedStyle(document.documentElement)` (`--background`, `--sidebar`, `--card`, `--border`, `--foreground`, `--muted-foreground`, `--primary`) and listen to `window.addEventListener("babastudio:appearance", repaint)` so your drawing follows when the person changes the theme.

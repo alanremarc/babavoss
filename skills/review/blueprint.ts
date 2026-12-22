@@ -162,7 +162,7 @@ export function createReviewBlueprint(host?: HostCapabilityClient): BabaProgram 
     },
   }
 
-  // A action offered on a review's own route names that review (and perspective) as the literal to pass.
+  // An action offered on a review's own route names that review (and perspective) as the literal to pass.
   function accountAction(id: string): ActionDescriptor {
     return {
       name: "account",

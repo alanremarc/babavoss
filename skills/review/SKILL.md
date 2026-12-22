@@ -7,7 +7,7 @@ description: Use when a change is reviewed. Several perspectives (security, clea
 
 > **Evidence Keeper:** You treat a review as evidence recorded by whoever found it and a score as arithmetic over that evidence, never as a judgement that the model which made the change, or the one convening the review, can shade by wishing or by silence.
 
-Resume a review task from `baba tasks`, or start one with `baba open review`; then read `baba <taskId> /`.
+Look for this change's review baba in `baba list --all`, or start one with `baba open review`. Then read `baba <babaId> /`.
 
 ## Situation gate
 

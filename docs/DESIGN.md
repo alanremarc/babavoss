@@ -72,11 +72,10 @@ Design leads code. Every module, wire message, and file layout must match the in
 
 ### Not Built Yet
 
-The model above leads. The sections below describe the code as it is, in its older words: *task* is a baba, *workspace* is a home, *handle* is an action, `gen` counts changes, and a *save* is a baba's state.
+The model above leads. Sections 2.1, 2.2, 4, 5, 7, 8, and 9 still use older words: *task* is a baba, *workspace* is a home, *handle* is an action, `gen` counts changes, and a *save* is a baba's state.
 
 | Model | Code today |
 | --- | --- |
-| The words above | `task`, `workspace`, and `handle` in the code, the CLI, and Studio |
 | Blueprint, and rule 1 | a task has state only; its code is whatever the skill's `dist/` holds now |
 | Rule 2 | one leader per task inside one daemon (§4); two daemons do not see each other |
 | Rule 3 | open tasks reload on new code, with no old code to fall back to |
@@ -84,37 +83,34 @@ The model above leads. The sections below describe the code as it is, in its old
 | Rule 6 | a task is saved when it is closed or left, even if nothing in it changed |
 | Rule 9 | the home page lists skills and an audit score |
 | Babas in the home | state lies in `~/.babavoss/state/tasks/saves/` |
-| Blueprint state | missing; `imagine` and `verification` each built their own, with tracked and `.local/` folders |
 
 ---
 
-## 1. Core Thesis & Architectural Split
+## 1. The Host and the Babas
 
-Traditional agent tooling forces a false choice between brittle headless scripts (invisible to humans) and heavyweight framework-coupled UIs (privileged, hard to sandbox, locked to one frontend stack).
+A script is invisible to the person. An app is invisible to the agent. A baba is one program that both use, so the system has two sides with one narrow boundary between them.
 
-Baba Studio splits the system across a strict kernel/user-space boundary:
-
-| Plane | Component | Authority | Responsibility |
+| Side | What it is | What it may do | What it does |
 | --- | --- | --- | --- |
-| **Kernel** | **Baba Studio Host** (`127.0.0.1:7777`, single static Go binary, `CGO_ENABLED=0`) | Full host OS access (brokered via `host.*`) | Embedded Studio SPA (`//go:embed`, `/skills`, `/tasks/<taskId>`, `/audit`), `<skill>.<taskId>.localhost` routing with `frame-ancestors` and `connect-src` CSP, conventional `SkillWatcher` (`SKILL.md`, `references/`, `dist/` live reload `dump → reload → load`), `TaskRegistry` (`taskId`), auto-checkpoint `saves/<taskId>.save.json`, Host Capability RPC with per-call controls, append-only `audit/<taskId>.jsonl`, CLI net-diff state, `HeadlessRuntime` lifecycle. |
-| **User Space** | **Task VM** (Real Browser Tab/Frame or Headless QuickJS-NG) | **Zero ambient authority** (browser / WASM sandbox) | Runs a skill's split bundle (`dist/surface.js` + optional `dist/ui.js`). Holds live domain state, computes `view(route)`, validates & executes `act(handle, payload)`, serializes `dump()` / hydrates `load(snapshot)`, reaches the host only through `host.*` RPC. |
+| **Host** | one Go binary on `127.0.0.1:7777` (`CGO_ENABLED=0`), with Studio embedded | everything the person's account may do | finds skills, serves Studio and each baba's page, decides which runtime runs a baba, saves state, keeps blueprint state, executes `host.*` calls under the person's controls, records the audit log, and answers the CLI |
+| **Baba** | a skill's built program (`dist/blueprint.js` and an optional `dist/ui.js`) in a browser tab or in QuickJS | nothing by itself | holds its state, answers `view(route)`, accepts or refuses `act(action, payload)`, hands its state over with `dump()` and takes it back with `load(state)`, and reaches the machine only through `host.*` |
 
-### Pluggable `HeadlessRuntime` Port
+### Without a Tab
 
-When a `taskId` runs headless (or when an agent reads a closed checkpointed `taskId`), the daemon runs the Task VM behind a `HeadlessRuntime` port (`backend/internal/contracts/`). Its one adapter is **embedded QuickJS-NG** (`fastschema/qjs` via `wazero`, pure Go, `CGO_ENABLED=0`): it runs Phase 1 `dist/surface.js` inside an isolated WebAssembly JS sandbox (with browser globals stubbed and `window.__SURFACE_HEADLESS = true`, zero host/WASI/OS authority exposed to skill code), and needs no external binary and no Node/Bun runtime.
+When no tab runs a baba, the host runs it behind the `HeadlessRuntime` port (`backend/internal/contracts/`). Its one adapter is QuickJS-NG inside a WebAssembly sandbox (`fastschema/qjs` on `wazero`, pure Go). It loads only `dist/blueprint.js`, sets `window.__BABA_HEADLESS = true`, stubs the browser globals, and needs no Node, no Bun, and no other binary.
 
 ---
 
-## 2. Origin Isolation & URL Topology (`*.localhost:7777`)
+## 2. Addresses & Origins (`*.localhost:7777`)
 
-Baba Studio uses RFC 6761 `*.localhost` loopback resolution (native in Chromium, Firefox, and Safari with zero `/etc/hosts` or DNS configuration).
+Browsers resolve every `*.localhost` name to this computer (RFC 6761), so each baba gets an origin of its own without any setup.
 
-| URL | Served Content | Purpose |
-| --- | --- | --- |
-| `http://localhost:7777/` | **Workspace picker** | One panel with one field: every registered workspace by name, git worktrees nested under their repository, with open-task and waiting-call counts. The same field finds projects on this computer that are not listed yet, and a typed path (`~/…`) browses folders. `Add workspace` lists only the projects not added yet. No task runs here, and there is no task bar. |
-| `http://localhost:7777/<workspace>` (`…/skills/<skill>`, `…/skills/<skill>/{audit,settings}`, `…/tasks/<taskId>`, `…/audit`, `…/settings`) | **Baba Studio Viewer** (browser-model SPA) of one workspace | Floating task bar (the workspace's avatar as the fixed home tab, then one tab per live task of this workspace); the home tab (every route except `…/tasks/<taskId>`) with the workspace's skills and their tasks, a skill's Promptware, or `Audit` for the workspace or one skill, with `Settings` as a modal over any of them; Daemon status inside `Settings`; and cross-origin framed stages for single-subject tabs and lease-free registered skill Settings panels. |
-| `http://<skill>.<taskId>.localhost:7777/` | Skill's packed `dist/` (or live-rebuilt dev cache) | Serves the skill web app at **root `/`**. Full browser origin isolation per `taskId` with `Content-Security-Policy: frame-ancestors http://localhost:7777; connect-src` limited to its own origin. |
-| `ws://<skill>.<taskId>.localhost:7777/__surface/rpc?token=<launchToken>` | **Host Capability & Task RPC** | Per-launch authenticated WebSocket carrying task handshakes, daemon→VM `view`/`act`/`dump`/`reload` calls, follower sync, and VM→daemon `host.*` capability syscalls. |
+| URL | What it serves |
+| --- | --- |
+| `http://localhost:7777/` | **Home picker:** every home by name, with git worktrees under their repository, and the folders on this computer that can be added. No baba runs here. |
+| `http://localhost:7777/<home>/…` | **Baba Studio** for one home. `…/babas/<babaId>` shows one baba in a frame; the other pages are described in 2.2. |
+| `http://<skill>.<babaId>.localhost:7777/` | **One baba's page:** the skill's `dist/`, served at the root `/`. Its CSP lets only Studio frame it (`frame-ancestors http://localhost:7777`) and lets it connect only to itself (`connect-src`). |
+| `ws://<skill>.<babaId>.localhost:7777/__baba/rpc?token=<launchToken>` | **The line between a baba and the host:** the host asks for `view`, `act`, `dump`, and `load`, and the baba makes its `host.*` calls. |
 
 ### 2.1 One Browser Tab, One Workspace
 
@@ -134,78 +130,63 @@ Baba Studio uses RFC 6761 `*.localhost` loopback resolution (native in Chromium,
 - **Reset and undo:** `reset` keeps the state it clears in `resets/<taskId>.save.json`, one per task, and `undo` puts it back, keeping any work done since in its place. Both advance `gen` strictly monotonically (`409 Conflict` for stale callers).
 - **Skill settings:** a skill with `"settings": true` in `surface.json` registers a `Settings` component via `mountBabaUi(Task, { settings })`, rendered in a lease-free cross-origin iframe (`?__view=settings`) and backed by `skills.<name>` in the 3-layer `settings*.json` files.
 
-### Why Subdomain Origins Matter
+### Why Each Baba Has Its Own Origin
 
-- **Root-relative everything**: vendor libraries, ES modules, CSS, fonts, WASM binaries, Web Workers, and SPA routers all resolve cleanly at `/` with zero path-rewriting hacks.
-- **True origin boundary**: browser `localStorage`, IndexedDB, caches, and cookies are isolated per `(session, skill)` — one skill cannot read another skill's origin storage or forge another skill's RPC token.
-- **Decoupled skill builds**: skills own their own build (`scripts/build-skills.ts` for bundled skills, or any toolchain matching project preferences), compiling split `dist/surface.js` (Phase 1) and optional `dist/ui.js` (Phase 2). The Go host only serves, hashes, watches (`SKILL.md`, `references/`, `dist/`), and executes `dist/`.
+- **Everything resolves at `/`:** libraries, modules, fonts, WASM, workers, and routers work without rewriting a path.
+- **The browser keeps babas apart:** `localStorage`, IndexedDB, caches, and cookies belong to one baba, and no baba can use another's launch token.
+- **Skills build themselves:** `scripts/build-skills.ts` builds the bundled ones, and any other tool may build yours. The host serves, hashes, watches, and runs `dist/`. It never compiles.
 
 ---
 
-## 3. Uniform Skill Model & Two-Phase Boot
+## 3. Skills, Blueprints & Programs
 
-Interactive visual skills and headless automation scripts share **one uniform contract**.
-
-### Skill Directory Shape
+A skill with a screen and a skill without one follow the same contract. The second just has no `ui/`.
 
 ```text
 <skill-dir>/
-├── SKILL.md           # Agent-facing intent, taste, and when to invoke
-├── surface.json       # Manifest: name, entry, dist, capabilities, description
-├── surface.ts         # Phase 1: domain state + window.__surface (required)
-├── ui/                # Phase 2: optional browser UI (React, Three.js, Canvas, vanilla...)
-└── dist/              # Packed production bundle (hashed to mark reloads and stale journal entries)
+├── SKILL.md           # for the agent: when to use the skill, and how to judge
+├── blueprint.json     # name, entry, dist, description, and the file paths it reaches
+├── blueprint.ts       # the program: state and window.__baba (required)
+├── ui/                # the person's screen (optional; React, Three.js, Canvas, anything)
+└── dist/              # what the host runs, built from the above
 ```
 
-A **script-only skill** simply omits `ui/`. It still declares `surface.json`, boots `surface.ts` in V8/headless, calls declared `host.*` capabilities, exposes `view`/`act` handles to `baba`, checkpoints state if needed, and is tested black-box via `story()`.
+A skill built before blueprints keeps working: the host also reads `surface.json`, `dist/surface.js`, `window.__surface`, and `handles` in a view.
 
-### Two-Phase Boot Sequence
+### How a Program Starts
 
-Every skill entry HTML/JS executes two explicit phases inside the browser engine:
+1. **The program, always.** The runtime evaluates `dist/blueprint.js`, which sets one global. If the baba has state, the host then calls `load(state)`.
+   ```ts
+   window.__baba = {
+     view(route: string): BabaView | Promise<BabaView>
+     act(action: string, payload?: unknown, context?: { route?: string }): ActResult | Promise<ActResult>
+     dump(): unknown | Promise<unknown>
+     load(state: unknown): void | Promise<void>
+   }
+   ```
+2. **The screen, only in a browser.** `dist/index.html` loads `dist/ui.js` as a second script, and it mounts only when `window.__BABA_HEADLESS` is not set. `blueprint.js` never imports it. The screen shows only `facts` from the view, enables a control only while its action is offered, acts only on a person's gesture, and keeps no copy of the state.
 
-1. **Phase 1 — Logic (`dist/surface.js`, unconditional; runs in QuickJS-NG/`wazero` and Real Browser)**:
-   - Evaluates `surface.ts`.
-   - Connects the daemon lease/RPC channel (when launched by the daemon) and awaits initial `load(snapshot)` if a `save.json` checkpoint exists.
-   - Registers the required global contract:
-     ```ts
-     window.__surface = {
-       view(route: string): ViewSnapshot | Promise<ViewSnapshot>
-       act(handle: string, payload?: unknown): ActResult | Promise<ActResult>
-       dump(): unknown | Promise<unknown>
-       load(snapshot: unknown): void | Promise<void>
-     }
-     ```
-   - Signals ready to the Host Daemon.
+### Views & Actions
 
-2. **Phase 2 — Visual UI (`dist/ui.js`, browser-only)**:
-   - Guarded strictly by `if (!window.__SURFACE_HEADLESS)` and loaded via `<script type="module" src="/ui.js"></script>` in `dist/index.html` (never imported from Phase 1 `surface.js`).
-   - Mounts `ui/` (arbitrary vendor libraries, frameworks, WebGL/Three.js, Canvas, SVG, or vanilla DOM).
-   - Obeys **UI-follows-View**: renders only `facts` from `view()`, enables controls only for offered `handles`, dispatches mutations exclusively through `act()` on explicit user gestures, and holds zero shadow domain state.
+- **`view(route)`** says what is true now and changes nothing in the baba:
+  - `route` and `title`: where this is, and a short name for it.
+  - `facts`: what matters here, kept small. The audit log measures the size.
+  - `actions`: what can be done now, each with a `name`, a `description`, and its `params`. An action that cannot succeed is not offered.
+  - `links` (optional): the routes one step further.
+- **`act(action, payload, context)`** tries one action:
+  - **Accepted (`200`):** `{ ok: true, quiet?, route?, summary? }`. The change advances `gen` and is saved. `quiet: true` marks something not worth saving, such as switching a tab, and does neither.
+  - **Refused (`422`):** `{ ok: false, status: 422, reason }`. The state and `gen` stay as they were.
+- **`dump()` and `load(state)`** move the whole state as JSON: to disk, to another runtime, and back.
 
-### View & Action Contract
+### The Agent's Side
 
-- **`view(route)`** returns a deterministic, serializable `ViewSnapshot`:
-  - `route`: canonical route string (e.g. `"/"`, `"/items/42"`).
-  - `title`: short human/agent title for the current route.
-  - `facts`: structured, high-signal current truth (kept concise — view byte size is audited).
-  - `handles`: explicit map/list of currently valid actions (`name`, `description`, optional input schema/hint). If an action is not valid in the current state, it MUST NOT be offered.
-  - `links` (optional): navigable sub-routes from this view.
-- **`act(handle, payload)`** attempts one domain transition:
-  - **Success (`200`)**: mutates state. Returns `{ ok: true, quiet?: boolean, route?: string, summary?: string }`. Non-quiet mutations increment `gen` and trigger write-through checkpointing.
-  - **Refusal (`422`)**: domain invariant or unknown/unoffered handle rejected the action. State is unchanged, `gen` does NOT increment, returns `{ ok: false, status: 422, reason: string }`.
-- **`dump()` / `load(snapshot)`**: pure JSON-serializable state snapshot used for write-through checkpointing, lease handoff, crash recovery, and portable "Load Save" transfers.
+The agent reads and changes the work through the baba. `SKILL.md` brings it to the right one. The person decides what the baba does and what they want to see, and never has to design the text an agent reads. These rules cover that text, and `skills/babavoss/references/authoring.md` teaches them.
 
-### The Agent's Side of a Task
-
-§0 defines a baba and what belongs in its state. This section is about how it reads to an agent.
-
-The agent reads the world through the task and attempts every change through it. A **skill** (`SKILL.md`) is a thin harness adapter that brings an agent to the right task, and `ui/` is an optional human window composed from primitives and complexified only on demand. Baba VOSS owns the opinionated contract for how a surface communicates with agents (both in the host/SDK and in `skills/babavoss/references/authoring.md`), so humans steer *what the job does and what they want to see* rather than hand-crafting wire text.
-
-- **Reads**: one read per route, each scoped to the role and altitude standing there (in `review`: `/` every review in one line, `/N` one review, `/N/perspectives/NAME` a reviewer's desk holding only its own findings, `/N/findings/K` one finding whole). A read never carries what its reader must not act on, repeats nothing another fact says, and names an unknown route's neighbours instead of failing silently.
-- **Attempts & route context**: a read offers only handles valid for its state and role. `act(handle, payload, context?)` receives `{ route }` when acted from a route (`baba <taskId> /1/perspectives/lean finding ... --gen N`), so handles inherit route-fixed identifiers automatically while still accepting explicit payload arguments.
-- **Answers**: a `200` returns a concise `summary` naming what changed and what stands now plus canonical `route`. A `422` refusal names every gap at once (`finding needs where=, summary=`) or the exact legal set (`review #1 has no perspective "clean" — it has: lean, testing`).
-- **Opinionated host presentation**: `FormatViewSnapshot` / `FormatViewDiff` (mirrored identically in `sdk/core/diff.ts` for `story()` specs) renders structured arrays/objects line-by-line instead of one-line JSON walls, sorts required handle parameters before optional (`?`), includes full handle signatures on diff additions/changes, and omits prior blobs on large fact edits.
-- **Browser UI decoupling**: tasks with scoped agent reads serve full UI state on `/ui` (or any dedicated UI route). `useSurface(route)` stays pinned to its own route automatically: when an agent pushes a view for a different route, the UI refreshes its own route rather than flashing or losing state.
+- **One read per route,** for one role and one level of detail. In `review`, `/` is every review in one line, `/N` is one review, `/N/perspectives/NAME` holds only that reviewer's own findings, and `/N/findings/K` is one finding whole. A read leaves out what its reader must not act on, says nothing twice, and answers an unknown route with the routes that exist.
+- **The route fills in the rest.** An action taken at a route (`baba <babaId> /1/perspectives/lean finding … --gen N`) gets that route in `context`, so its ids need not be repeated.
+- **Answers teach the next call.** A `200` says what changed and what stands now. A `422` names every gap at once (`finding needs where=, summary=`) or every legal value (`review #1 has no perspective "clean" — it has: lean, testing`).
+- **The host formats the text,** the same in Go and in `sdk/core/diff.ts` for `story()` specs: lists line by line, required params first, and whole signatures for actions that appear or change.
+- **The screen has its own route.** A baba whose agent reads are split by role serves the full picture on `/ui`. `useBaba(route)` stays on its route when an agent looks at another one.
 
 ---
 
@@ -283,23 +264,29 @@ Every non-quiet mutation executes an atomic write-through sequence before the da
 
 ## 6. Host Calls: Labelled, Measured, and Held on Request
 
-A Task VM reaches the machine only through `host.*` calls. The person trusts the tasks they run, so this boundary is not a security gate. It exists so that every call can be categorized, labelled, measured, and, where the person wants it, held for their answer.
+A baba reaches the machine only through `host.*` calls. The person trusts the babas they run, so this boundary is not a security gate. It exists so that every call can be labelled, measured, and, where the person wants it, held for their answer.
 
-### Capability Surface
-
-Skills declare the file paths they reach in `surface.json`, and a path outside them fails with `E_CAPABILITY_DENIED`. That catches path mistakes and symlink escapes. `host.exec` and `host.net` need no declaration: labels, the audit log, and the person's controls cover them.
-
-| Capability | Purpose | Scope Constraints |
+| Call | What it does | Limit |
 | --- | --- | --- |
-| `host.fs.read` | Read files / list directories | Allowed path roots / globs (workspace-relative or explicit paths) |
-| `host.fs.write` | Write / create / remove files | Allowed path roots / globs |
-| `host.fs.watch` | Subscribe to filesystem change events | Allowed path roots / globs |
-| `host.exec` | Execute external binaries | None. One executable name plus an argv array, never a shell string |
-| `host.net` | Outbound HTTP/fetch proxied by daemon | None. Absolute `http` or `https` URL |
+| `host.fs.read` | reads a file or lists a folder | paths declared in `blueprint.json` |
+| `host.fs.write` | writes, creates, or removes a file | paths declared in `blueprint.json` |
+| `host.fs.watch` | reports file changes | paths declared in `blueprint.json` |
+| `host.exec` | runs a program | one executable and its arguments, never a shell string |
+| `host.net` | makes an HTTP request from the host | an absolute `http` or `https` URL |
+| `host.blueprint.read`, `write`, `watch` | reads, writes, and follows the blueprint state of the baba's own skill in its own home (§0) | always this one file |
+
+A path outside the declared ones fails with `E_CAPABILITY_DENIED`, symlinks resolved. That catches mistakes. The other calls need no declaration.
+
+### Blueprint State
+
+- The host labels these calls itself: `Read blueprint state` and `Watch blueprint state` are a `read`, `Change blueprint state` is a `change`. They are recorded and controlled like every other call.
+- `version` is a hash of the content, and empty while there is no file. Writing what is already there changes nothing.
+- `watch` reports `{ version }` after the file has settled, whoever wrote it: another baba, git, or an editor. The host then asks a baba in a browser for its view again, so its screen follows without further code.
+- A file that is not valid JSON, for example with an unresolved merge conflict, fails to read with `E_BROKEN_STATE` and the line. The host refuses to write over it until somebody repairs it.
 
 ### Labels
 
-Every host call accepts three optional fields, written by the task's author:
+Every host call accepts three optional fields, written by the skill's author:
 
 - **`label`**: a short human name, such as `"Post MR comment"`.
 - **`kind`**: `read` | `change` (alters something local) | `send` (others will see it) | `run` (starts something).
@@ -309,7 +296,7 @@ The host never guesses a kind and has no argument pattern rules. A call without 
 
 ### Cause
 
-Each call is linked to the operation that caused it: the actor, and the act handle or view route. The daemon stamps the cause on the `view`/`act` it sends to the VM, and the injected bridge returns it on every `host.*` call made while that operation runs, so older bundles are linked too. A call made after a timer or another untracked wait has no known cause. It is recorded with actor `system`, never with a guess.
+Each call is linked to what caused it: who, and through which action or view. The host sends this cause along with every `view` and `act`, and the injected bridge returns it on each `host.*` call made while that operation runs, so older bundles are linked too. A call made after a timer or another untracked wait has no known cause. It is recorded with actor `system`, never with a guess.
 
 ### Controls (`settings.calls`)
 
@@ -331,25 +318,20 @@ The person decides which calls need them. Controls live in the 3-layer settings 
 
 ### Held Calls
 
-1. The daemon keeps a held call in memory and pushes `calls_changed` to Studio, which shows its label, target, and cause with `Approve` and `Decline` above every view of its workspace. Other workspaces show only a dot.
-2. Waiting does not count against the call's own timeout and is recorded apart from its latency (`waitMs`). The task stays usable meanwhile.
-3. The agent whose act waits gets `202 Waiting` (CLI exit code `4`) naming the call and where to approve it. It must not repeat the act. Its next `baba` command reports how the act ended.
-4. `Decline` rejects the call in the task with `E_DECLINED`; a call turned off rejects with `E_OFF`.
-5. If the daemon restarts or the task closes, the held call is dropped and never runs. A daemon restart also loses the notice of how the act ended.
+1. The host keeps a held call in memory. Studio shows its label, target, and cause with `Approve` and `Decline` above every page of its home. Other homes show only a dot.
+2. Waiting does not count against the call's own timeout and is recorded apart from its latency (`waitMs`). The baba stays usable meanwhile.
+3. The agent whose action waits gets `202 Waiting` (CLI exit code `4`), naming the call and where to approve it. It must not repeat the action. Its next `baba` command reports how it ended.
+4. `Decline` rejects the call in the program with `E_DECLINED`. A call that is turned off rejects with `E_OFF`.
+5. If the host restarts or the baba closes, the held call is dropped and never runs. A restart also loses the notice of how the action ended.
 
 `GET /__api/calls` lists held calls; `POST /__api/calls/<id>` with `{ approve }` answers one.
 
-### Browser Boundary
+### How a Call Travels
 
-The task page's CSP sets `connect-src` to its own origin, including the RPC WebSocket. Page code reaches anything else through `host.net`, so measurement is complete.
-
-### Per-Launch-Token WebSocket RPC
-
-1. When assigning a lease, the Host Daemon mints a cryptographically random `launchToken` bound to `(taskId, skill, leaseId)`.
-2. The Skill VM opens `ws://<skill>.<taskId>.localhost:7777/__surface/rpc?token=<launchToken>`.
-3. Every `host.*` RPC request includes `{ id, method, params, cause? }`.
-4. The Host Daemon checks the lease, checks file paths against the declared scope (canonicalized `realpath` inside allowed roots, no symlink escape), and then applies the person's control.
-5. The Host Daemon records the outcome in `audit/<taskId>.jsonl` and returns the result or a typed error.
+1. When a runtime takes a baba, the host creates a random `launchToken` bound to that baba, its skill, and this one launch. The page uses it to open its WebSocket.
+2. The page's CSP allows no other connection, so everything that leaves it is a `host.*` call and is measured.
+3. A call is `{ id, method, params, cause? }`. The host checks that the sender still runs the baba, checks file paths, and applies the person's control.
+4. The host runs the call, records the outcome in the baba's audit log, and answers with the result or a typed error.
 
 ---
 
@@ -470,50 +452,56 @@ All runtime state lives outside project repositories so git working trees stay c
 
 ---
 
-## 10. Black-Box Skill Testing (`story()`)
+## 10. Testing a Skill (`story()`)
 
-Skills are verified exclusively through their public contract using the `story()` harness:
+`story()` from `babavoss/core` tests a blueprint through its public contract only. A spec never imports or inspects the program's inner state.
 
-- Boots the skill's `surface.ts` in V8/headless (`window.__SURFACE_HEADLESS = true`) against **mock `host.*` capability handlers**.
-- Actors (`agent`, `person`) only call `view()`, `act()`, `dump()`, and `load()` — **internal skill state is never imported or inspected directly**.
-- Verifies:
-  1. Offered `handles` match valid state transitions (invalid actions return `422` and leave `gen` unchanged).
-  2. Stale `--gen` returns `409`.
-  3. `dump()` → fresh VM → `load()` reproduces identical `view()` output.
-  4. Undeclared `host.*` calls are denied cleanly.
+- It runs the program without a browser, against **mock `host.*` handlers**.
+- `agent` and `person` can only `view()` and `act()`. The harness itself can `dump()` and `load()`.
+- `mockBlueprintState()` stands in for blueprint state. Pass one to several stories to test babas that share it, `set()` it to play git, or `break()` it.
+
+A spec shows that:
+
+1. offered actions work, and others are refused with `422` and leave `gen` alone;
+2. an old `gen` gets `409`;
+3. `dump()` into a fresh program and `load()` gives the same view;
+4. a file path that was not declared is denied.
 
 ---
 
-## 11. Repository & Hexagonal Layer Map
+## 11. Repository Map
+
+A layer imports only from layers with a lower number. `AGENTS.md` holds the exact rule.
 
 ```text
 backend/
-├── cmd/baba/                     # Static Go binary entrypoint (CGO_ENABLED=0)
+├── cmd/baba/                     # the binary's entry point
 └── internal/
-    ├── contracts/                # Layer 0: Go protocol schemas, error codes, port interfaces
-    ├── core/                     # Layer 1: Pure Go domain logic (lease machine, scopes and call controls, net-diff, concurrency, diagnostics)
-    ├── salience/                 # Layer 1: Salience GFM 5-level microscope parser, analyzer, promptware workspace scanner
-    ├── adapters/
-    │   ├── stores/               # Layer 2: ~/.babavoss & 3-layer .baba/ file adapters, skill discovery, dist/ SHA-256 hasher
-    │   ├── capabilities/         # Layer 2: host.* executors, symlink-safe scopes, and audit targets
-    │   ├── headless/             # Layer 2: HeadlessRuntime adapters (QuickJS-NG via wazero)
-    │   ├── watcher/              # Layer 2: Conventional fsnotify SkillWatcher (SKILL.md, references/, dist/)
-    │   ├── service/              # Layer 2: OS user-service adapters (systemd --user / launchd)
-    │   └── fspicker/             # Layer 2: Git repo/worktree discovery, folder browser, OS picker wrapper
-    ├── daemon/                   # Layer 2: Host Daemon HTTP/WS/SSE server (127.0.0.1:7777, *.localhost router)
-    │   └── studioembed/          # Layer 2: //go:embed pre-built Studio UI assets & HTML bootstrapper
-    └── cli/                      # Layer 3: Thin `baba` CLI parser, commands, and formatting
-frontend/                         # Layer 3: React + Tailwind v4 Baba Studio SPA (built into backend/internal/daemon/studioembed/assets/)
-└── skills/salience/              # Frontend Salience 5-level zoom grammar & view types
+    ├── contracts/                # Layer 0: wire and file types, error codes, port interfaces
+    ├── core/                     # Layer 1: pure rules: leases, path scopes, call controls, blueprint state format, diffs, diagnostics
+    ├── salience/                 # Layer 1: reads and checks promptware
+    ├── adapters/                 # Layer 2
+    │   ├── stores/               #   files in the data folder and in .baba/, skill discovery, dist/ hashes
+    │   ├── capabilities/         #   runs host.* calls, blueprint state among them
+    │   ├── headless/             #   QuickJS runtime
+    │   ├── watcher/              #   watches each skill's SKILL.md, references/, and dist/
+    │   ├── service/              #   auto-start service (systemd, launchd)
+    │   └── fspicker/             #   finds repositories and worktrees, browses folders
+    ├── daemon/                   # Layer 2: the host's HTTP, WebSocket, and event server
+    │   └── studioembed/          #   the built Studio, embedded
+    └── cli/                      # Layer 3: the `baba` command
+frontend/                         # Layer 3: Baba Studio (React, Tailwind v4)
 sdk/
-├── contracts/                    # Layer 0 (TS SDK): Protocol & manifest types for skills & browser client
-├── core/                         # Layer 1 (TS SDK): `story()` black-box test harness, net-diff & policy helpers
-├── client/                       # Layer 3 (TS SDK): Browser helper SDK (boot, host.* RPC client, follower bridge)
-└── ui/                           # Layer 3 (TS SDK): Opt-in Tailwind v4 + shadcn UI kit (`babavoss/ui`)
-scripts/                          # Studio embed & split skill dist builders (`build-studio.ts`, `build-skills.ts`)
-skills/                           # Layer 4: Bundled skills (`babavoss`, `explorer`, `imagine`, `review`, `verification`)
-site/                             # Public landing site (`babavoss.org`)
-docs/                             # Architecture and protocol design documentation (`DESIGN.md`)
-tests/                            # Layer 4: TS SDK, story(), frontend zoom, and black-box ./dist/baba E2E specs
-.agents/skills/                   # Repo-local skill symlinks into `skills/`
+├── contracts/                    # Layer 0: types of the program, its manifest, and the wire
+├── core/                         # Layer 1: defineBlueprint(), story(), diffs, call rules
+├── client/                       # Layer 3: connects a page to the host
+└── ui/                           # Layer 3: the optional UI kit (`babavoss/ui`)
+scripts/                          # builds Studio and the bundled skills
+skills/                           # Layer 4: babavoss, explorer, imagine, review, verification
+tests/                            # Layer 4: SDK and frontend specs, and end-to-end specs against ./dist/baba
+site/                             # babavoss.org
+docs/                             # this document
+.agents/skills/, .claude/skills/  # links into skills/, for agents working on this repository
 ```
+
+Each SDK entry has a `legacy.ts` with the names it had before babas, all deprecated, so skills in other projects still compile.

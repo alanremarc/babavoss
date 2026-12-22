@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "name": "review",
   "version": "0.1.0",
-  "description": "Multi-perspective change review with deterministic score arithmetic, builder answers, and head-bound signatures",
+  "description": "A change read by several reviewers, one perspective each, with a score computed from their findings",
   "entry": "./blueprint.ts",
   "ui": "./ui/index.tsx",
   "dist": "./dist"

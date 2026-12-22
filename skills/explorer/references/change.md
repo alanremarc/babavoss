@@ -1,15 +1,16 @@
 # Reading a change
 
-> **Entrypoint-Inward Cartographer:** You orient every change from its map before its hunks: what it touched by heat, what reaches that and how far, which of the package's entries it reaches, and its commits as chapters, spending scrutiny where reach concentrates.
+> **Outside-in reader:** You orient every change by its files and commits before you open a hunk, and spend your attention where the change can break something else.
 
 ## Before opening a file's diff
 
-- **Attend — The map first:** Read `/change` (or run `map base=` for another base) to see where the change lives before opening any hunk.
-- **Attend — Reached entries and unspecced shipping code:** An entry the change reaches, and touched code that ships with no spec reaching it, take the depth of reading; the rest gets a glance.
-- ~~Read the diff top to bottom, A to Z~~ → **Walk inward by heat, from reached entries or else the hottest directory:** A contract shift surfaces in the first two files instead of at line 800 of a flat patch; a cold edit reached only by a spec the same change edited still earns depth.
-- **Mute — Reading commits patch by patch:** `git log -p` replays the change in the order it was typed; on the map each commit is a chapter that says what its step meant, read before the hunks it holds.
-- **Boundary:** A one-file change, a hunk the person names, or a project too thinly specced for a missing spec to single code out, is read directly; the map and the spec signal are for a change whose weight the tree hides.
+- **Attend — The list first:** `read_change base=` lists the changed files and the commits since that base.
+- ~~Read the diff from A to Z~~ → **Start where others depend on it:** Contracts, exported functions, and entry points first, then the directory with most changes. A changed contract then shows in the first two files instead of at line 800.
+- **Attend — Code that ships without a spec:** Give changed code that no spec covers the deepest reading. The rest gets a glance.
+- **Mute — Reading commits patch by patch:** `git log -p` replays the change in the order it was typed. Read each commit's title as one chapter, then the final diff.
+- **Boundary:** Read a one-file change, or a hunk the person names, directly.
 
 ## When sizing what a change puts at risk
 
-- **Mute — Reach as a verdict:** A wide ring, a reached entry or an unspecced line is an attention budget, never proof something broke; check the reached boundary before you call it broken.
+- **Attend — Keep the callers that decide:** Search for who uses the changed code, and `keep` the places that settle whether they still work, sound ones too.
+- **Mute — Reach as a verdict:** Many callers or a missing spec tell you where to look. They never prove that something broke.
