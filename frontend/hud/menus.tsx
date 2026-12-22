@@ -111,7 +111,7 @@ export function HomeMenu({
           {home.exists ? (home.displayPath ?? home.path) : "This folder is missing"}
         </span>
       </MenuNote>
-      <MenuAddresses address={`${voss.address}/${home.slug}`} />
+      <MenuAddresses address={home.address ?? `${voss.address}/${home.slug}`} />
       <MenuActions>
         {!inView && (
           <MenuAction action="open" onRun={to("/")}>

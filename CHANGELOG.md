@@ -41,6 +41,7 @@ Release notes for `babavoss`, newest first. Pre-v1 releases are tagged `vX.Y.Z` 
 **A baba has an address.** `voss/home/name`, such as `rocinante/cl/foru`, names a baba from the outside in.
 
 - **Agents can use it in place of the `babaId`:** `baba cl/foru /`, or `baba foru /` from inside the home. `baba list` shows the address of every baba, and a baba's menu lists the three forms, each copied with a click.
+- **A git worktree is written `repository@branch`:** `cl@feat-hud/foru`. The slash of a branch becomes a hyphen.
 - **Two babas of one home with the same name** go by their `babaId` in the last part.
 - **Another voss in front is refused.** A voss does not reach another yet.
 - **Breaking, for code that calls the API:** `GET /__api/calls` always answers with every waiting call. Its `?home=` filter and the `elsewhere` count are gone.

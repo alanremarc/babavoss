@@ -4,9 +4,11 @@ package daemon
 import (
 	"context"
 	"fmt"
+	"path/filepath"
 	"sort"
 	"strings"
 
+	"github.com/alanremarc/babavoss/backend/internal/adapters/fspicker"
 	"github.com/alanremarc/babavoss/backend/internal/contracts"
 	"github.com/alanremarc/babavoss/backend/internal/core"
 )
@@ -17,6 +19,42 @@ func vossAddress() string {
 		return word
 	}
 	return "voss"
+}
+
+// homeWord is a home as an address writes it: its slug, or for a git worktree "repository@branch".
+func homeWord(rec contracts.HomeRecord) string {
+	git := fspicker.InspectGit(absCleanPath(rec.Path))
+	if git.IsWorktree && git.RepoRoot != "" {
+		repo, branch := core.AddressWord(filepath.Base(git.RepoRoot)), core.AddressWord(git.Branch)
+		if repo != "" && branch != "" {
+			return repo + "@" + branch
+		}
+	}
+	return rec.Slug
+}
+
+// homeWords tells how an address writes every known home, by its folder, and which folder each way of writing one
+// leads to. Two homes that would be written alike go by their slugs, and a slug always leads to its home.
+func (d *Daemon) homeWords(ctx context.Context) (byDir, dirOf map[string]string) {
+	byDir, dirOf = make(map[string]string), make(map[string]string)
+	records, err := d.homes.List(ctx)
+	if err != nil {
+		return byDir, dirOf
+	}
+	words := make([]string, len(records))
+	shared := make(map[string]int, len(records))
+	for i, rec := range records {
+		words[i] = homeWord(rec)
+		shared[words[i]]++
+	}
+	for i, rec := range records {
+		dir := absCleanPath(rec.Path)
+		if shared[words[i]] > 1 {
+			words[i] = rec.Slug
+		}
+		byDir[dir], dirOf[words[i]], dirOf[rec.Slug] = words[i], dir, dir
+	}
+	return byDir, dirOf
 }
 
 // addressBabas gives every listed baba of a known home its full address. A baba whose name another baba of its home
@@ -39,33 +77,23 @@ func (d *Daemon) addressBabas(ctx context.Context, listed, all map[string]contra
 	}
 
 	voss := vossAddress()
-	slugs := make(map[string]string)
+	homes, _ := d.homeWords(ctx)
 	for id, row := range listed {
-		if strings.TrimSpace(row.HomeDir) == "" {
-			continue
-		}
-		dir := absCleanPath(row.HomeDir)
-		slug, asked := slugs[dir]
-		if !asked {
-			if rec, err := d.homes.GetByPath(ctx, dir); err == nil && rec != nil {
-				slug = rec.Slug
-			}
-			slugs[dir] = slug
-		}
-		if slug == "" {
+		home := homes[absCleanPath(row.HomeDir)]
+		if strings.TrimSpace(row.HomeDir) == "" || home == "" {
 			continue
 		}
 		word := core.AddressWord(row.Name)
 		if word == "" || shared[key(row)] > 1 {
 			word = id
 		}
-		row.Address = core.JoinAddress(voss, slug, word)
+		row.Address = core.JoinAddress(voss, home, word)
 		listed[id] = row
 	}
 }
 
 // BabaAt finds the id of the baba an address names: "baba" in the home asked from, "home/baba", or "voss/home/baba".
-// The last part is a baba's name or its id. A single word that names no baba answers "", for it may be a skill.
+// The home is its slug, or for a git worktree "repository@branch". The last part is a baba's name or its id. A single word that names no baba answers "", for it may be a skill.
 func (d *Daemon) BabaAt(ctx context.Context, target, homeDir string) (string, error) {
 	if ctx == nil {
 		ctx = context.Background()
@@ -84,11 +112,12 @@ func (d *Daemon) BabaAt(ctx context.Context, target, homeDir string) (string, er
 		dir = d.defaultHomeDir
 	}
 	if addr.Home != "" {
-		rec, err := d.homes.GetBySlug(ctx, addr.Home)
-		if err != nil || rec == nil {
+		_, dirOf := d.homeWords(ctx)
+		found, ok := dirOf[strings.ToLower(addr.Home)]
+		if !ok {
 			return "", fmt.Errorf(`This voss has no home %q`, addr.Home)
 		}
-		dir = rec.Path
+		dir = found
 	}
 	d.meetHome(ctx, dir)
 

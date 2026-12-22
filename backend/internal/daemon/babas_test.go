@@ -585,6 +585,43 @@ func TestAddress(t *testing.T) {
 	}
 }
 
+func TestAddressOfAWorktree(t *testing.T) {
+	b := newCounterBench(t)
+	ctx := context.Background()
+	// The home becomes a worktree of a repository "Shop" on the branch feat/hud.
+	gitDir := filepath.Join(t.TempDir(), "Shop", ".git", "worktrees", "hud")
+	if err := os.MkdirAll(gitDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	write := func(path, text string) {
+		t.Helper()
+		if err := os.WriteFile(path, []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write(filepath.Join(gitDir, "HEAD"), "ref: refs/heads/feat/hud\n")
+	write(filepath.Join(b.home, ".git"), "gitdir: "+gitDir+"\n")
+
+	id := b.open(b.d, "")
+	if _, err := b.d.RenameBaba(ctx, id, contracts.ApiRenameBabaRequest{Name: "Foru"}); err != nil {
+		t.Fatal(err)
+	}
+	want := vossAddress() + "/shop@feat-hud/foru"
+	if got := b.row(b.d, id).Address; got != want {
+		t.Fatalf("address = %q, want %q", got, want)
+	}
+	homes, err := b.d.ListHomes(ctx)
+	if err != nil || len(homes.Homes) != 1 || homes.Homes[0].Address != vossAddress()+"/shop@feat-hud" {
+		t.Fatalf("homes = %+v, %v", homes.Homes, err)
+	}
+	// The slug of the home leads to it too, as before.
+	for _, target := range []string{want, "shop@feat-hud/foru", "Shop@feat-hud/Foru", homes.Homes[0].Slug + "/foru"} {
+		if got, err := b.d.BabaAt(ctx, target, ""); got != id || err != nil {
+			t.Errorf("BabaAt(%q) = (%q, %v), want %s", target, got, err, id)
+		}
+	}
+}
+
 func TestLastChangeOfAgentAndPerson(t *testing.T) {
 	b := newCounterBench(t)
 	id := b.open(b.d, "")

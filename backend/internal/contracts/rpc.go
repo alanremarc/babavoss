@@ -311,9 +311,11 @@ type ApiHomeSummary struct {
 	Branch      string `json:"branch,omitempty"`
 	RepoRoot    string `json:"repoRoot,omitempty"`
 	Exists      bool   `json:"exists"`
-	SkillCount  int    `json:"skillCount"`
-	OpenBabas   int    `json:"openBabas"`
-	SavedBabas  int    `json:"savedBabas"`
+	// Address names the home from the outside in: "voss/home", where a git worktree is "repository@branch".
+	Address    string `json:"address,omitempty"`
+	SkillCount int    `json:"skillCount"`
+	OpenBabas  int    `json:"openBabas"`
+	SavedBabas int    `json:"savedBabas"`
 }
 
 // ApiHomesResponse is returned by GET /__api/homes.

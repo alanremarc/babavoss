@@ -109,6 +109,7 @@ func (d *Daemon) listHomesIn(ctx context.Context, onlyDir string) (contracts.Api
 	}
 	saved, _ := d.saves.List(ctx)
 	live := d.babas.List(false)
+	words, _ := d.homeWords(ctx)
 
 	summaries := make([]contracts.ApiHomeSummary, 0, len(records))
 	defaultAbs := absCleanPath(d.defaultHomeDir)
@@ -166,6 +167,7 @@ func (d *Daemon) listHomesIn(ctx context.Context, onlyDir string) (contracts.Api
 			Branch:      gitMeta.Branch,
 			RepoRoot:    gitMeta.RepoRoot,
 			Exists:      exists,
+			Address:     vossAddress() + "/" + words[normalized],
 			SkillCount:  skillCount,
 			OpenBabas:   openBabas,
 			SavedBabas:  savedBabas,

@@ -202,6 +202,8 @@ export interface ApiHomeSummary extends HomeRecord {
   readonly branch?: string
   readonly repoRoot?: string
   readonly exists: boolean
+  /** Names the home from the outside in: `voss/home`, where a git worktree is `repository@branch`. */
+  readonly address?: string
   readonly skillCount: number
   readonly openBabas: number
   readonly savedBabas: number
