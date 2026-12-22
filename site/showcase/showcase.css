@@ -109,7 +109,7 @@
   -webkit-mask-image: radial-gradient(ellipse 75% 80% at 52% 50%, black 42%, transparent 94%);
 }
 
-/* Wallpaper ambient audit */
+/* The home: its babas */
 .sc-wallpaper {
   position: absolute;
   inset: 0;
@@ -118,48 +118,34 @@
   justify-content: center;
   padding: 24px;
 }
-.sc-wp-audit {
+.sc-wp-home { width: 100%; max-width: 420px }
+.sc-wp-baba {
+  display: flex;
   width: 100%;
-  max-width: 400px;
-  padding: 14px 16px;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
   border: 0;
-  border-radius: 5px;
+  border-radius: 6px;
   background: transparent;
   color: inherit;
   font: inherit;
+  font-size: 11px;
   text-align: left;
   cursor: pointer;
-  opacity: 0.46;
-  transition: opacity 0.18s;
 }
-.sc-wp-audit:hover { opacity: 0.9 }
-.sc-wp-top {
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 10px;
-}
-.sc-wp-pct { font-size: 28px; line-height: 1; font-weight: 550; color: #F4F4F5 }
-.sc-wp-pct span { font-size: 12px; color: rgba(244, 244, 245, 0.55); margin-left: 2px }
-.sc-wp-verdict { display: inline-flex; align-items: center; gap: 6px; font-size: 11px; color: rgba(244, 244, 245, 0.65); margin-left: 8px }
+.sc-wp-baba:hover { background: rgba(255, 255, 255, 0.07) }
+.sc-wp-baba-text { display: flex; min-width: 0; flex: 1; flex-direction: column; gap: 2px; color: rgba(244, 244, 245, 0.6) }
+.sc-wp-baba-text strong { font-size: 13px; font-weight: 550; color: #F4F4F5 }
 .sc-ok-dot { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: #4ADE80; flex-shrink: 0 }
-.sc-wp-ops { font-size: 10.5px; color: rgba(244, 244, 245, 0.48) }
-.sc-wp-line {
-  position: relative;
-  height: 48px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-  margin-bottom: 6px;
-}
-.sc-wp-line svg { width: 100%; height: 100%; display: block; overflow: visible }
 .sc-strip { display: grid; grid-template-columns: repeat(16, 1fr); gap: 2px; margin-bottom: 8px }
 .sc-cell { height: 5px; border-radius: 2px; background: rgba(255, 255, 255, 0.16) }
 .sc-cell.w { background: #F59E0B }
 .sc-cell.e { background: #EF4444 }
-.sc-wp-foot { display: flex; justify-content: space-between; font-size: 10.5px; color: rgba(244, 244, 245, 0.5) }
+.sc-wp-foot { display: flex; padding: 0 12px 8px; justify-content: space-between; font-size: 10.5px; color: rgba(244, 244, 245, 0.5) }
 
-/* Active Task Stage (shared frame for all 5 domain views) */
-.sc-task-layer {
+/* The open baba */
+.sc-baba-layer {
   position: absolute;
   inset: 0;
   z-index: 5;
@@ -167,7 +153,7 @@
   flex-direction: column;
   background: #121216;
 }
-.sc-task-layer[hidden] { display: none }
+.sc-baba-layer[hidden] { display: none }
 .sc-tv-head {
   display: flex;
   align-items: center;
@@ -412,11 +398,7 @@
 .sc-modal-close:hover { background: rgba(255, 255, 255, 0.08); color: #F4F4F5 }
 .sc-modal-body { flex: 1; min-height: 0; overflow-y: auto; padding: 18px 20px }
 .sc-audit-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 10px }
-.sc-audit-pct { font-size: 30px; line-height: 1; font-weight: 550; color: #F4F4F5 }
-.sc-audit-pct span { font-size: 12px; color: rgba(244, 244, 245, 0.55); margin-left: 2px }
 .sc-audit-verdict { display: inline-flex; align-items: center; gap: 6px; margin-left: 10px; font-size: 11.5px; color: rgba(244, 244, 245, 0.72) }
-.sc-audit-graph { height: 62px; border-bottom: 1px solid rgba(255, 255, 255, 0.08); margin-bottom: 6px }
-.sc-audit-graph svg { width: 100%; height: 100%; display: block }
 .sc-audit-cols { display: grid; grid-template-columns: 1fr; gap: 14px; margin-top: 14px; padding-top: 12px; border-top: 1px solid rgba(255, 255, 255, 0.08) }
 .sc-audit-pane + .sc-audit-pane { padding-top: 12px; border-top: 1px solid rgba(255, 255, 255, 0.07) }
 .sc-quote { margin: 0 0 4px; color: #F4F4F5; font-size: 12.5px; line-height: 1.48 }

@@ -1,7 +1,7 @@
-// Isolated Personal Finance task view: monthly envelope budget bars, flagged charge triage, and close-month gate.
+// The budget baba: envelopes with one charge to review, and closing the month once it is
 
-export function renderFinanceView(el, task, ctx) {
-  const { state } = task
+export function renderFinanceView(el, baba, ctx) {
+  const { state } = baba
   const flagged = state.envelopes.filter((e) => e.status !== "ok")
   const totalSpent = state.envelopes.reduce((sum, e) => sum + e.spent, 0)
   const totalCap = state.envelopes.reduce((sum, e) => sum + e.cap, 0)
@@ -24,15 +24,15 @@ export function renderFinanceView(el, task, ctx) {
     })
     .join("")
 
-  const handles = state.closed
-    ? `<span class="m">(none — period reconciled)</span>`
+  const actions = state.closed
+    ? `<span class="m">(none, the month is closed)</span>`
     : `<span class="st">- categorise(id, envelope)</span>\n  ${
         canClose ? `<span class="ok">+ close_period(transfer_surplus:true)</span>` : `<span class="m"># close_period locked (${flagged.length} flagged)</span>`
       }`
 
   el.innerHTML = `
     <div class="sc-tv-head">
-      <span class="sc-tv-title"><strong>${ctx.esc(task.title)}</strong> <span class="mono sc-muted">· ${ctx.esc(task.subtitle)} · gen ${task.gen}</span></span>
+      <span class="sc-tv-title"><strong>${ctx.esc(baba.name)}</strong> <span class="mono sc-muted">· ${ctx.esc(baba.skill)} · gen ${baba.gen}</span></span>
       <span class="sc-badge mono ${state.closed ? "ok" : flagged.length === 0 ? "ok" : "warn"}">${
         state.closed ? "reconciled" : `$${totalCap - totalSpent} under cap`
       }</span>
@@ -49,12 +49,12 @@ export function renderFinanceView(el, task, ctx) {
         </div>
       </div>
       <div class="sc-tv-col sc-agent-col">
-        <div class="sc-col-cap mono"><span>baba ${ctx.esc(task.taskId)} /</span><span>gen ${task.gen}</span></div>
+        <div class="sc-col-cap mono"><span>baba ${ctx.esc(baba.babaId)} /</span><span>gen ${baba.gen}</span></div>
         <pre class="sc-pre mono"><span class="m">facts:</span>
-  <span class="hi">${ctx.esc(task.lastDiff)}</span>
+  <span class="hi">${ctx.esc(baba.lastDiff)}</span>
   <span class="${flagged.length === 0 ? "ok" : "st"}">surplus: "$${totalCap - totalSpent}"</span>
-<span class="m">handles:</span>
-  ${handles}</pre>
+<span class="m">actions:</span>
+  ${actions}</pre>
       </div>
     </div>`
 

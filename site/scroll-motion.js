@@ -1,4 +1,4 @@
-// Motion v12 5-slide scroll-linked story choreography (expanded Studio OS from frame 0, animation-driven chat feed) for babavoss.org.
+// Scroll-driven story of the landing page: five slides, with the chat on the left and Studio on the right
 import { animate, inView, scroll } from "https://cdn.jsdelivr.net/npm/motion@12.43.0/+esm"
 
 const EASE_OUT = [0.22, 1, 0.36, 1]
@@ -7,10 +7,10 @@ const SPRING_SNAPPY = { type: "spring", stiffness: 280, damping: 28, mass: 0.9 }
 
 const SLIDES = [
   { id: 0, targetP: 0.0, caption: "Scroll for live demo ↓", nextLabel: "Demo ↓" },
-  { id: 1, targetP: 0.25, caption: "Live Review task", nextLabel: "Next ↓" },
-  { id: 2, targetP: 0.48, caption: "Shared state & handles", nextLabel: "Next ↓" },
-  { id: 3, targetP: 0.72, caption: "Multi-skill taskbar", nextLabel: "Next ↓" },
-  { id: 4, targetP: 0.96, caption: "Audit & Skill OS", nextLabel: "How it works ↓" },
+  { id: 1, targetP: 0.25, caption: "A live review", nextLabel: "Next ↓" },
+  { id: 2, targetP: 0.48, caption: "One state, two sides", nextLabel: "Next ↓" },
+  { id: 3, targetP: 0.72, caption: "Any kind of work", nextLabel: "Next ↓" },
+  { id: 4, targetP: 0.96, caption: "What got in the way", nextLabel: "How it works ↓" },
 ]
 
 function clamp(v, min = 0, max = 1) {
@@ -63,10 +63,10 @@ export function initLandingMotion({ player } = {}) {
     })
   }
 
-  // Subtle pulse on the Studio task/modal layer whenever a scroll slide updates the right-hand scene
+  // Subtle pulse on the baba or panel whenever a scroll slide updates the right-hand scene
   function pulseStudioStage() {
     if (reduceMotion || !showcaseEl) return
-    const layer = showcaseEl.querySelector("[data-sc-task]:not([hidden]), [data-sc-modal]:not([hidden])")
+    const layer = showcaseEl.querySelector("[data-sc-baba]:not([hidden]), [data-sc-modal]:not([hidden])")
     if (layer) {
       const anim = animate(layer, { opacity: [0.68, 1], y: [6, 0] }, { duration: 0.28, ease: EASE_OUT })
       anim.then?.(() => {
@@ -164,7 +164,7 @@ export function initLandingMotion({ player } = {}) {
     })
   }
 
-  // Drive the live Baba Studio OS on the right when crossing a slide boundary
+  // Drive the Studio on the right when crossing a slide boundary
   function applySlideScene(slide, prevSlide) {
     if (!player || narrowMq.matches) return
     if (slide === 0) {
@@ -366,24 +366,11 @@ export function initLandingMotion({ player } = {}) {
     )
   })
 
-  // 4. Audit Pulse curve draw + status cell ripple on viewport enter
+  // 4. The strip of calls fills in when it comes into view
   const auditSection = document.querySelector("[data-audit-pulse]")
   if (auditSection) {
-    const strokePath = auditSection.querySelector(".pulse-stroke-path")
-    const areaPath = auditSection.querySelector(".pulse-area-path")
-    const dotEl = auditSection.querySelector(".pulse-dot")
     const cells = Array.from(auditSection.querySelectorAll(".pulse-cell"))
 
-    if (strokePath) {
-      const len = strokePath.getTotalLength()
-      strokePath.style.strokeDasharray = `${len}`
-      strokePath.style.strokeDashoffset = `${len}`
-    }
-    if (areaPath) areaPath.style.opacity = "0"
-    if (dotEl) {
-      dotEl.style.opacity = "0"
-      dotEl.style.transform = "scale(0)"
-    }
     cells.forEach((cell) => {
       cell.style.opacity = "0"
       cell.style.transform = "scaleY(0.2)"
@@ -392,15 +379,6 @@ export function initLandingMotion({ player } = {}) {
     inView(
       auditSection,
       () => {
-        if (strokePath) {
-          animate(strokePath, { strokeDashoffset: 0 }, { duration: 1.05, delay: 0.18, ease: EASE_OUT })
-        }
-        if (areaPath) {
-          animate(areaPath, { opacity: 1 }, { duration: 0.7, delay: 0.45, ease: EASE_OUT })
-        }
-        if (dotEl) {
-          animate(dotEl, { opacity: 1, scale: 1 }, { ...SPRING_SNAPPY, delay: 0.92 })
-        }
         cells.forEach((cell, idx) => {
           animate(
             cell,
