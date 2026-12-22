@@ -117,6 +117,8 @@ const WOKEN_BY_ITSELF: Readonly<Record<AuditBabaEvent["reason"], string>> = {
   reload: "Reloaded",
   idle_evict: "Fell asleep, nobody used it",
   shutdown: "Fell asleep, the host stopped",
+  reset: "Reset",
+  undo_reset: "Its reset was undone",
 }
 
 const DONE_TO_IT: Readonly<Record<AuditBabaEvent["reason"], string>> = {
@@ -129,6 +131,18 @@ const DONE_TO_IT: Readonly<Record<AuditBabaEvent["reason"], string>> = {
   reload: "reloaded it",
   idle_evict: "left it unused",
   shutdown: "stopped the host",
+  reset: "reset it",
+  undo_reset: "undid its reset",
+}
+
+/** A log can hold a reason from an older version, which reads as it was written. */
+function babaText(ev: AuditBabaEvent, who: string): string {
+  const known = ev.actor === "system" ? WOKEN_BY_ITSELF[ev.reason] : DONE_TO_IT[ev.reason]
+  if (known) {
+    return ev.actor === "system" ? known : `${who} ${known}`
+  }
+
+  return `${who}: ${readableAction(ev.reason)}`
 }
 
 export function lineOf(ev: AuditEvent, limits: DiagnosticThresholds = DEFAULT_THRESHOLDS): AuditLine {
@@ -148,7 +162,7 @@ export function lineOf(ev: AuditEvent, limits: DiagnosticThresholds = DEFAULT_TH
     case "syscall":
       return { ...base, ...callText(ev), background: ev.actor === "system" }
     case "baba":
-      return { ...base, text: ev.actor === "system" ? WOKEN_BY_ITSELF[ev.reason] : `${who} ${DONE_TO_IT[ev.reason]}` }
+      return { ...base, text: babaText(ev, who) }
   }
 }
 

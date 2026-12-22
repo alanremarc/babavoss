@@ -27,6 +27,9 @@ describe("what an event says", () => {
     expect(lineOf(call({ label: "Read the log", actor: "system" }))).toMatchObject({ text: "The baba: Read the log", background: true })
     expect(lineOf(life({ actor: "person" })).text).toBe("You opened it")
     expect(lineOf(life({ actor: "system", reason: "idle_evict" })).text).toBe("Fell asleep, nobody used it")
+    expect(lineOf(life({ actor: "system", reason: "reset" })).text).toBe("Reset")
+    // A log written by an older version can hold a reason this one does not know.
+    expect(lineOf(life({ actor: "system", reason: "snapshot_restore" as AuditBabaEvent["reason"] })).text).toBe("The baba: snapshot restore")
   })
 
   test("a call that never ran is not told as one that did", () => {

@@ -14,6 +14,8 @@ export type BabaTransitionReason =
   | "reload"
   | "idle_evict"
   | "shutdown"
+  | "reset"
+  | "undo_reset"
 
 export type BabaNoticeKind = "opened_by_person" | "closed_by_person" | "reloaded" | "answered"
 
