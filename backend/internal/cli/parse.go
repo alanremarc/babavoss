@@ -28,6 +28,7 @@ const (
 	CommandReload   CommandKind = "reload"
 	CommandUndo     CommandKind = "undo"
 	CommandReset    CommandKind = "reset"
+	CommandRename   CommandKind = "rename"
 	CommandDiagnose CommandKind = "diagnose"
 	CommandJournal  CommandKind = "journal"
 	CommandBatch    CommandKind = "batch"
@@ -490,6 +491,17 @@ func ParseCliArgs(argv []string) (ParsedCliCommand, error) {
 		return ParsedCliCommand{
 			Kind:   CommandReset,
 			BabaID: positional[1],
+			Flags:  flags,
+		}, nil
+
+	case "rename":
+		if len(positional) < 3 || positional[1] == "" {
+			return ParsedCliCommand{}, errors.New(`Usage: baba rename <babaId> "<name>" ("" goes back to the title)`)
+		}
+		return ParsedCliCommand{
+			Kind:   CommandRename,
+			BabaID: positional[1],
+			Text:   strings.Join(positional[2:], " "),
 			Flags:  flags,
 		}, nil
 
