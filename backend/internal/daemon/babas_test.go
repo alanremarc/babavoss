@@ -233,7 +233,7 @@ func TestNewCodeThatRefusesTheStateIsNotTaken(t *testing.T) {
 	b := newCounterBench(t)
 	id := b.open(b.d, "")
 	b.act(b.d, id, "inc", 0)
-	trials := func() int { return strings.Count(b.logs.String(), "Its blueprint has new code") }
+	trials := func() int { return strings.Count(b.logs.String(), "The new code ") }
 
 	for i, broken := range []struct{ js, says string }{
 		{counterJS("v2", `throw new Error("no field m")`), "did not accept the baba's state: no field m"},
@@ -242,7 +242,7 @@ func TestNewCodeThatRefusesTheStateIsNotTaken(t *testing.T) {
 	} {
 		b.built(broken.js)
 		b.expect(b.d, id, "v1", 1, 1)
-		if row := b.row(b.d, id); !strings.Contains(row.UpdateFailed, broken.says) || !strings.HasSuffix(row.UpdateFailed, "The baba keeps its old code.") {
+		if row := b.row(b.d, id); !strings.Contains(row.UpdateFailed, broken.says) || !strings.HasPrefix(row.UpdateFailed, "The new code ") {
 			t.Fatalf("updateFailed = %q, want it to say %q", row.UpdateFailed, broken.says)
 		}
 		if trials() != i+1 {

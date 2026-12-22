@@ -266,6 +266,37 @@ func RenderBootstrapScript(config BootstrapConfig) string {
     send({ type: "ready" });
   }
 
+  // A program that refuses its saved state must not run on: its next change would be saved over that state.
+  let refused = null;
+
+  async function takeState(msg) {
+    const program = await waitForBaba().catch(() => null);
+    if (!program) return;
+    try {
+      await program.load(msg.snapshot);
+      refused = null;
+    } catch (err) {
+      refused = new Error("This baba cannot read its saved state: " + (err instanceof Error ? err.message : String(err)) + ". The state is kept.");
+      showRefused();
+      return;
+    }
+    try {
+      notifyView(msg.gen, await program.view("/"));
+    } catch {}
+  }
+
+  function showRefused() {
+    if (typeof document === "undefined" || !document.body) return;
+    const note = document.createElement("div");
+    note.setAttribute("role", "alert");
+    note.style.cssText = "position:fixed;inset:0;z-index:2147483647;display:grid;place-content:center;padding:32px;background:Canvas;color:CanvasText;font:14px/1.6 system-ui,sans-serif;text-align:center";
+    const line = document.createElement("p");
+    line.style.cssText = "margin:0;max-width:56ch";
+    line.textContent = refused.message + " Reload it when its blueprint is fixed, or reset it to start over.";
+    note.append(line);
+    document.body.append(note);
+  }
+
   async function waitForBaba() {
     for (let i = 0; i < 400; i += 1) {
       if (g.__baba) return g.__baba;
@@ -303,12 +334,7 @@ func RenderBootstrapScript(config BootstrapConfig) string {
     if (msg.type === "lease_assigned") {
       notifyRole(msg.role, msg.gen);
       if (msg.role === "leader" && msg.hasSnapshot) {
-        try {
-          const program = await waitForBaba();
-          await program.load(msg.snapshot);
-          const v = await program.view("/");
-          notifyView(msg.gen, v);
-        } catch {}
+        await takeState(msg);
       }
       return;
     }
@@ -354,12 +380,7 @@ func RenderBootstrapScript(config BootstrapConfig) string {
     if (msg.type === "lease_promoted") {
       notifyRole("leader", msg.gen);
       if (msg.hasSnapshot) {
-        try {
-          const program = await waitForBaba();
-          await program.load(msg.snapshot);
-          const v = await program.view("/");
-          notifyView(msg.gen, v);
-        } catch {}
+        await takeState(msg);
       }
       return;
     }
@@ -411,6 +432,7 @@ func RenderBootstrapScript(config BootstrapConfig) string {
     if (msg.type === "vm_view" || msg.type === "vm_act" || msg.type === "vm_dump" || msg.type === "vm_load") {
       try {
         const program = await waitForBaba();
+        if (refused && msg.type !== "vm_load") throw refused;
         let result;
         if (msg.type === "vm_view") {
           result = await descend(msg.cause, () => program.view(msg.route));
@@ -420,6 +442,7 @@ func RenderBootstrapScript(config BootstrapConfig) string {
           result = await program.dump();
         } else if (msg.type === "vm_load") {
           await program.load(msg.snapshot);
+          refused = null;
           result = { ok: true };
         }
         send({ type: "reply", id: msg.id, ok: true, result });
@@ -434,7 +457,7 @@ func RenderBootstrapScript(config BootstrapConfig) string {
 
   if (cfg.view !== "settings" && typeof window !== "undefined" && typeof window.addEventListener === "function") {
     window.addEventListener("beforeunload", () => {
-      if (role === "leader" && g.__baba && ws && ws.readyState === 1) {
+      if (role === "leader" && !refused && g.__baba && ws && ws.readyState === 1) {
         try {
           const dumped = g.__baba.dump();
           if (dumped && typeof dumped.then !== "function") {

@@ -1248,8 +1248,8 @@ func TestDescribeBaba(t *testing.T) {
 	for want, baba := range map[string]contracts.ApiBabaSummary{
 		"":         {},
 		`"Boards"`: {Title: "Boards"},
-		`"Q3 numbers"  last change: save by person, 2h ago (saved 2 boards)`:          {Name: "Q3 numbers", Title: "Boards", Change: change},
-		"\"Boards\"|runs in another babavoss on this computer|It keeps its old code.": {Title: "Boards", RunsElsewhere: true, UpdateFailed: "It keeps its old code."},
+		`"Q3 numbers"  last change: save by person, 2h ago (saved 2 boards)`:                                  {Name: "Q3 numbers", Title: "Boards", Change: change},
+		"\"Boards\"|runs in another babavoss on this computer|Runs its old code. The new code did not start.": {Title: "Boards", RunsElsewhere: true, UpdateFailed: "The new code did not start."},
 	} {
 		if got := strings.Join(describeBaba(baba, now), "|"); got != want {
 			t.Errorf("described as %q, want %q", got, want)

@@ -155,7 +155,7 @@ func (d *Daemon) followBlueprint(ctx context.Context, slot *babaRuntimeSlot, sta
 			if err := ctx.Err(); err != nil {
 				return "", err // nobody waited for the answer, so it says nothing about the code
 			}
-			reason := fmt.Sprintf("Its blueprint has new code, but that code %s. The baba keeps its old code.", strings.TrimRight(problem, ". \n"))
+			reason := fmt.Sprintf("The new code %s.", strings.TrimRight(problem, ". \n"))
 			d.logf("%s (%s): %s", id, slot.skill, reason)
 			return reason, d.saves.SetFailedUpdate(home, id, &contracts.FailedUpdate{BundleSha256: skill.BundleSha256, Reason: reason})
 		}

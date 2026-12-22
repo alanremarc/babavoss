@@ -67,7 +67,7 @@ export async function startGoDaemon(opts: {
       "daemon",
       "start",
       "--foreground",
-      "--home",
+      "--data",
       opts.dataDir,
       "--port",
       "0",

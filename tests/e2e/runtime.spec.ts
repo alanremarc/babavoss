@@ -592,4 +592,57 @@ window.__surface = {
     expect((await run("old-one", "/", "--full")).stdout).toContain("n: 1")
   })
 
+  it("never saves over a state that the program in a tab refused", async () => {
+    const dataDir = await makeTempDir("baba-e2e-refuse-data-")
+    const home = await makeTempDir("baba-e2e-refuse-home-")
+    const dir = join(home, ".agents", "skills", "count")
+    await mkdir(join(dir, "dist"), { recursive: true })
+    await writeFile(join(dir, "SKILL.md"), "---\nname: count\ndescription: count\n---\n\n# Count\n")
+    await writeFile(join(dir, "blueprint.json"), JSON.stringify({ schemaVersion: 1, name: "count", version: "0.1.0", description: "Count", entry: "./blueprint.ts", dist: "./dist" }))
+    await writeFile(join(dir, "dist", "index.html"), "<!doctype html><html><head></head><body></body></html>")
+    await writeFile(
+      join(dir, "dist", "blueprint.js"),
+      `let n = 0
+window.__baba = {
+  view: (route) => ({ route, title: "Count", facts: { n }, actions: [{ name: "inc", description: "Add one" }] }),
+  act: () => (n++, { ok: true, summary: "n=" + n }),
+  dump: () => ({ n }),
+  load: (s) => { n = s.n },
+}
+`,
+    )
+    const daemon = await startGoDaemon({ dataDir, home })
+    daemons.push(daemon)
+    const run = (...args: string[]) => runGoBaba([...args, "--home", home], { dataDir, cwd: home })
+    const savedState = async () => (JSON.parse(await readFile(join(home, ".baba", "babas", "count-one", "state.json"), "utf8")) as SaveEnvelope).state
+
+    expect((await run("open", "count", "--id", "count-one", "--headless")).exitCode).toBe(0)
+    expect((await run("count-one", "inc", "--gen", "0")).exitCode).toBe(0)
+    await run("close", "count-one")
+    expect(await savedState()).toEqual({ n: 1 })
+
+    // The page's own script, as the host serves it, around a program that cannot read the state.
+    const html = await (await fetch(`http://127.0.0.1:${daemon.info.port}/`, { headers: { Host: `count.count-one.localhost:${daemon.info.port}` } })).text()
+    const script = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1]!).find((code) => code.includes("lease_assigned"))
+    expect(script).toBeTruthy()
+    let n = 0
+    const page = {
+      addEventListener() {},
+      __baba: {
+        view: (route: string) => ({ route, title: "Count", facts: { n }, actions: [{ name: "inc", description: "Add one" }] }),
+        act: () => (n++, { ok: true }),
+        dump: () => ({ n }),
+        load: () => {
+          throw new Error("unknown shape")
+        },
+      },
+    }
+    new Function("window", script!)(page)
+    await pollUntil(async () => (await daemon.api<ApiBabasResponse>("/__api/babas?all=1&peek=1")).data.babas.some((b) => b.babaId === "count-one" && b.runtime === "browser"))
+
+    const act = await run("count-one", "inc", "--gen", "1")
+    expect(act.exitCode).not.toBe(0)
+    expect(act.stdout + act.stderr).toContain("cannot read its saved state: unknown shape")
+    expect(await savedState()).toEqual({ n: 1 })
+  })
 })

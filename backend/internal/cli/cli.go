@@ -1020,7 +1020,7 @@ func describeBaba(p contracts.ApiBabaSummary, now time.Time) []string {
 		lines = append(lines, "runs in another babavoss on this computer")
 	}
 	if p.UpdateFailed != "" {
-		lines = append(lines, p.UpdateFailed)
+		lines = append(lines, "Runs its old code. "+p.UpdateFailed)
 	}
 	return lines
 }
@@ -1250,7 +1250,7 @@ func runReloadCommand(
 
 	fmt.Fprintf(deps.Stdout, "reloaded %s (%s, gen %d, sha=%s)\n", data.BabaID, data.Skill, data.Gen, data.BundleSha256)
 	if data.UpdateFailed != "" {
-		fmt.Fprintln(deps.Stdout, data.UpdateFailed)
+		fmt.Fprintln(deps.Stdout, "Runs its old code. "+data.UpdateFailed)
 	}
 	return 0, nil
 }
