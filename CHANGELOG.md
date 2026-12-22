@@ -28,6 +28,7 @@ Release notes for `babavoss`, newest first. Pre-v1 releases are tagged `vX.Y.Z` 
 - **Pick a workspace first:** `/` lists the workspaces, with git worktrees under their repository. The first path segment is always the workspace name: `/<workspace>/tasks/<taskId>`. Older links without it open the picker.
 - **Only this workspace:** the task bar, events, and waiting calls of a tab belong to its workspace. A dot on the workspace's tab tells you a call waits in another one.
 - **Switching keeps your work:** `Exit` in the top bar saves the live tasks, unloads them, and returns to the picker. They reopen when you come back.
+- **One panel to open or add:** the field on `/` searches your workspaces and the projects on this computer that are not added yet. A typed path like `~/Work/` browses folders. `Enter` opens or adds, `Tab` looks inside a folder, `Esc` goes back. This replaces the separate add wizard.
 - **Home is the skills list:** a row opens the skill's Promptware, play continues its latest task, and unfolding a row lists its tasks.
 - **Floating task bar:** a pill at the bottom left shows the workspace's and the current task's avatar, and unfolds to every open task on hover, focus, or touch. Tasks fill the whole window. A click selects, and a right click opens the menu of a task or of the workspace.
 - **New task avatars:** circles in half-steps of one hue, mirrored around the centre, always the same for the same task.

@@ -43,12 +43,21 @@ export function WorkspaceAvatar({ name, className }: { readonly name: string; re
 }
 
 /** A git worktree's branch, set apart from names: small and quiet, with the prefix before the last `/` quieter still. */
-export function BranchName({ branch, className }: { readonly branch: string; readonly className?: string }) {
+export function BranchName({
+  branch,
+  icon = true,
+  className,
+}: {
+  readonly branch: string
+  /** False where the row already shows the branch icon in its own column. */
+  readonly icon?: boolean
+  readonly className?: string
+}) {
   const cut = branch.lastIndexOf("/") + 1
 
   return (
     <span data-slot="branch-name" className={cn("text-meta font-normal text-muted-foreground", className)}>
-      <GitBranchIcon aria-hidden className="mr-1 inline size-3 align-[-0.25em] opacity-70" />
+      {icon && <GitBranchIcon aria-hidden className="mr-1 inline size-3 align-[-0.25em] opacity-70" />}
       {cut > 0 && <span className="opacity-60">{branch.slice(0, cut)}</span>}
       {branch.slice(cut)}
     </span>

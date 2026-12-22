@@ -148,13 +148,6 @@ func TestBrowseDirectory(t *testing.T) {
 	if full.ParentDir == nil || *full.ParentDir != fakeHome {
 		t.Fatalf("expected parentDir %q, got %v", fakeHome, full.ParentDir)
 	}
-	crumbLabels := make([]string, len(full.Breadcrumbs))
-	for i, c := range full.Breadcrumbs {
-		crumbLabels[i] = c.Label
-	}
-	if !slices.Equal(crumbLabels, []string{"~", "Work"}) {
-		t.Fatalf("unexpected breadcrumbs: %v", crumbLabels)
-	}
 	if len(full.Entries) == 0 || full.Entries[0].Name != "zzz-repo" || !full.Entries[0].IsGit {
 		t.Fatalf("expected git repo sorted first, got %+v", full.Entries)
 	}

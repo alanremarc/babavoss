@@ -785,15 +785,10 @@ type FsDirectoryEntry struct {
 	IsGit       bool   `json:"isGit"`
 	IsWorktree  bool   `json:"isWorktree"`
 	Branch      string `json:"branch,omitempty"`
+	RepoRoot    string `json:"repoRoot,omitempty"`
 	SkillCount  int    `json:"skillCount"`
 	BabaCount   int    `json:"babaCount"`
 	UpdatedAt   string `json:"updatedAt,omitempty"`
-}
-
-// FsBreadcrumb is a clickable path segment in ApiFsBrowseResponse.
-type FsBreadcrumb struct {
-	Label string `json:"label"`
-	Path  string `json:"path"`
 }
 
 // ApiFsDiscoverResponse is returned by GET /__api/fs/discover.
@@ -805,15 +800,14 @@ type ApiFsDiscoverResponse struct {
 
 // ApiFsBrowseResponse is returned by GET /__api/fs/browse.
 type ApiFsBrowseResponse struct {
-	HomeDir     string             `json:"homeDir"`
-	Dir         string             `json:"dir"`
-	DisplayDir  string             `json:"displayDir"`
-	ParentDir   *string            `json:"parentDir"`
-	Prefix      string             `json:"prefix"`
-	Exists      bool               `json:"exists"`
-	Current     *FsDirectoryEntry  `json:"current,omitempty"`
-	Breadcrumbs []FsBreadcrumb     `json:"breadcrumbs"`
-	Entries     []FsDirectoryEntry `json:"entries"`
+	HomeDir    string             `json:"homeDir"`
+	Dir        string             `json:"dir"`
+	DisplayDir string             `json:"displayDir"`
+	ParentDir  *string            `json:"parentDir"`
+	Prefix     string             `json:"prefix"`
+	Exists     bool               `json:"exists"`
+	Current    *FsDirectoryEntry  `json:"current,omitempty"`
+	Entries    []FsDirectoryEntry `json:"entries"`
 }
 
 // ApiFsPickResponse is returned by POST /__api/fs/pick.

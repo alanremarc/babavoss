@@ -72,15 +72,10 @@ type DirectoryEntry struct {
 	IsGit       bool   `json:"isGit"`
 	IsWorktree  bool   `json:"isWorktree"`
 	Branch      string `json:"branch,omitempty"`
+	RepoRoot    string `json:"repoRoot,omitempty"`
 	SkillCount  int    `json:"skillCount"`
 	BabaCount   int    `json:"babaCount"`
 	UpdatedAt   string `json:"updatedAt,omitempty"`
-}
-
-// Breadcrumb mirrors sdk/contracts/rpc.ts FsBreadcrumb JSON layout.
-type Breadcrumb struct {
-	Label string `json:"label"`
-	Path  string `json:"path"`
 }
 
 // DiscoverResponse mirrors sdk/contracts/rpc.ts ApiFsDiscoverResponse JSON layout.
@@ -92,15 +87,14 @@ type DiscoverResponse struct {
 
 // BrowseResponse mirrors sdk/contracts/rpc.ts ApiFsBrowseResponse JSON layout.
 type BrowseResponse struct {
-	HomeDir     string           `json:"homeDir"`
-	Dir         string           `json:"dir"`
-	DisplayDir  string           `json:"displayDir"`
-	ParentDir   *string          `json:"parentDir"`
-	Prefix      string           `json:"prefix"`
-	Exists      bool             `json:"exists"`
-	Current     *DirectoryEntry  `json:"current,omitempty"`
-	Breadcrumbs []Breadcrumb     `json:"breadcrumbs"`
-	Entries     []DirectoryEntry `json:"entries"`
+	HomeDir    string           `json:"homeDir"`
+	Dir        string           `json:"dir"`
+	DisplayDir string           `json:"displayDir"`
+	ParentDir  *string          `json:"parentDir"`
+	Prefix     string           `json:"prefix"`
+	Exists     bool             `json:"exists"`
+	Current    *DirectoryEntry  `json:"current,omitempty"`
+	Entries    []DirectoryEntry `json:"entries"`
 }
 
 // PickResponse mirrors sdk/contracts/rpc.ts ApiFsPickResponse JSON layout.
@@ -219,38 +213,6 @@ func ExpandUserPath(raw, homeDir string) string {
 	}
 
 	return resolveAbs(trimmed)
-}
-
-func buildBreadcrumbs(dir, homeDir string) []Breadcrumb {
-	sep := string(filepath.Separator)
-	cleanHome := resolveAbs(homeDir)
-	cleanDir := resolveAbs(dir)
-
-	if cleanDir == cleanHome || strings.HasPrefix(cleanDir, cleanHome+sep) {
-		crumbs := []Breadcrumb{{Label: "~", Path: cleanHome}}
-		rel := strings.Split(cleanDir[len(cleanHome):], sep)
-		acc := cleanHome
-		for _, part := range rel {
-			if part == "" {
-				continue
-			}
-			acc = filepath.Join(acc, part)
-			crumbs = append(crumbs, Breadcrumb{Label: part, Path: acc})
-		}
-		return crumbs
-	}
-
-	crumbs := []Breadcrumb{{Label: "/", Path: "/"}}
-	parts := strings.Split(cleanDir, sep)
-	acc := ""
-	for _, part := range parts {
-		if part == "" {
-			continue
-		}
-		acc = acc + sep + part
-		crumbs = append(crumbs, Breadcrumb{Label: part, Path: acc})
-	}
-	return crumbs
 }
 
 // GitMetadata describes git repository and linked worktree metadata for a local directory.
@@ -443,6 +405,7 @@ func InspectDirectoryEntry(dir, homeDir string) DirectoryEntry {
 		IsGit:       git.isGit,
 		IsWorktree:  git.isWorktree,
 		Branch:      git.branch,
+		RepoRoot:    git.repoRoot,
 		SkillCount:  skillCount,
 		BabaCount:   babaCount,
 	}
@@ -609,7 +572,12 @@ func DiscoverLocalProjects(opts Options) DiscoverResponse {
 	}
 }
 
-// BrowseDirectory lists subdirectories for path browsing and prefix completion with repo-first sorting.
+// looksLikeProject tells a folder worth adding from one that is only on the way.
+func looksLikeProject(entry DirectoryEntry) bool {
+	return entry.IsGit || entry.BabaCount > 0 || entry.SkillCount > 0
+}
+
+// BrowseDirectory lists subdirectories for path browsing and prefix completion: projects first, each group by name.
 func BrowseDirectory(rawPath string, opts Options) BrowseResponse {
 	homeDir := resolveHomeDir(opts.HomeDir)
 	input := strings.TrimSpace(rawPath)
@@ -640,18 +608,15 @@ func BrowseDirectory(rawPath string, opts Options) BrowseResponse {
 		}
 	}
 
-	breadcrumbs := buildBreadcrumbs(targetDir, homeDir)
-
 	if !exists {
 		return BrowseResponse{
-			HomeDir:     homeDir,
-			Dir:         targetDir,
-			DisplayDir:  ShortenHomePath(targetDir, homeDir),
-			ParentDir:   parentDir,
-			Prefix:      prefix,
-			Exists:      false,
-			Breadcrumbs: breadcrumbs,
-			Entries:     []DirectoryEntry{},
+			HomeDir:    homeDir,
+			Dir:        targetDir,
+			DisplayDir: ShortenHomePath(targetDir, homeDir),
+			ParentDir:  parentDir,
+			Prefix:     prefix,
+			Exists:     false,
+			Entries:    []DirectoryEntry{},
 		}
 	}
 
@@ -691,23 +656,21 @@ func BrowseDirectory(rawPath string, opts Options) BrowseResponse {
 
 	sort.Slice(entries, func(i, j int) bool {
 		a, b := entries[i], entries[j]
-		aScore, bScore := entryScore(a), entryScore(b)
-		if aScore != bScore {
-			return aScore > bScore
+		if aProject, bProject := looksLikeProject(a), looksLikeProject(b); aProject != bProject {
+			return aProject
 		}
 		return compareNames(a.Name, b.Name) < 0
 	})
 
 	return BrowseResponse{
-		HomeDir:     homeDir,
-		Dir:         targetDir,
-		DisplayDir:  ShortenHomePath(targetDir, homeDir),
-		ParentDir:   parentDir,
-		Prefix:      prefix,
-		Exists:      true,
-		Current:     &current,
-		Breadcrumbs: breadcrumbs,
-		Entries:     entries,
+		HomeDir:    homeDir,
+		Dir:        targetDir,
+		DisplayDir: ShortenHomePath(targetDir, homeDir),
+		ParentDir:  parentDir,
+		Prefix:     prefix,
+		Exists:     true,
+		Current:    &current,
+		Entries:    entries,
 	}
 }
 

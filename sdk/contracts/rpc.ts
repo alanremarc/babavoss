@@ -568,14 +568,10 @@ export interface FsDirectoryEntry {
   readonly isGit: boolean
   readonly isWorktree: boolean
   readonly branch?: string
+  readonly repoRoot?: string
   readonly skillCount: number
   readonly babaCount: number
   readonly updatedAt?: string
-}
-
-export interface FsBreadcrumb {
-  readonly label: string
-  readonly path: string
 }
 
 export interface ApiFsDiscoverResponse {
@@ -592,7 +588,6 @@ export interface ApiFsBrowseResponse {
   readonly prefix: string
   readonly exists: boolean
   readonly current?: FsDirectoryEntry
-  readonly breadcrumbs: readonly FsBreadcrumb[]
   readonly entries: readonly FsDirectoryEntry[]
 }
 
