@@ -11,7 +11,7 @@ import (
 	"github.com/alanremarc/babavoss/backend/internal/core"
 )
 
-// PerformView executes view(route) on the baba leader and returns a full/diff/unchanged ViewReadResult.
+// PerformView runs view(route) in the baba's VM and returns a full/diff/unchanged ViewReadResult.
 func (d *Daemon) PerformView(ctx context.Context, req contracts.ApiViewRequest) (contracts.ApiViewResponse, error) {
 	if ctx == nil {
 		ctx = context.Background()
@@ -49,7 +49,7 @@ func (d *Daemon) performView(ctx context.Context, op *babaOp, req contracts.ApiV
 	slot := op.slot
 
 	start := time.Now()
-	leader, err := d.ensureLeaderLocked(ctx, slot)
+	vm, err := d.ensureRunnerLocked(ctx, slot)
 	if err != nil {
 		return contracts.ApiViewResponse{}, err
 	}
@@ -59,7 +59,7 @@ func (d *Daemon) performView(ctx context.Context, op *babaOp, req contracts.ApiV
 		route = "/"
 	}
 
-	snapshot, err := callClientFor[contracts.ViewSnapshot](ctx, d, op, leader, func(id string) contracts.RpcDaemonToClient {
+	snapshot, err := callClientFor[contracts.ViewSnapshot](ctx, d, op, vm, func(id string) contracts.RpcDaemonToClient {
 		return contracts.RpcDaemonToClient{
 			Type:  "vm_view",
 			ID:    id,
@@ -173,7 +173,7 @@ func (d *Daemon) performAct(ctx context.Context, op *babaOp, req contracts.ApiAc
 	slot := op.slot
 
 	start := time.Now()
-	leader, err := d.ensureLeaderLocked(ctx, slot)
+	vm, err := d.ensureRunnerLocked(ctx, slot)
 	if err != nil {
 		return contracts.ApiActResponse{}, err
 	}
@@ -190,7 +190,7 @@ func (d *Daemon) performAct(ctx context.Context, op *babaOp, req contracts.ApiAc
 		if route == "" {
 			route = "/"
 		}
-		latestView, viewErr := callClientFor[contracts.ViewSnapshot](ctx, d, op, leader, func(id string) contracts.RpcDaemonToClient {
+		latestView, viewErr := callClientFor[contracts.ViewSnapshot](ctx, d, op, vm, func(id string) contracts.RpcDaemonToClient {
 			return contracts.RpcDaemonToClient{
 				Type:  "vm_view",
 				ID:    id,
@@ -258,7 +258,7 @@ func (d *Daemon) performAct(ctx context.Context, op *babaOp, req contracts.ApiAc
 		}
 	}
 
-	result, err := callClientFor[contracts.ActResult](ctx, d, op, leader, func(id string) contracts.RpcDaemonToClient {
+	result, err := callClientFor[contracts.ActResult](ctx, d, op, vm, func(id string) contracts.RpcDaemonToClient {
 		return contracts.RpcDaemonToClient{
 			Type:    "vm_act",
 			ID:      id,
@@ -315,7 +315,7 @@ func (d *Daemon) performAct(ctx context.Context, op *babaOp, req contracts.ApiAc
 		}
 		genAfter = nextGen
 		slot.setChange(&contracts.BabaChange{By: contracts.AuditActorAgent, Action: req.Action, Summary: result.Summary, At: nowISO()})
-		if saveErr := d.persistCheckpoint(ctx, slot, leader, genAfter); saveErr != nil {
+		if saveErr := d.persistCheckpoint(ctx, slot, vm, genAfter); saveErr != nil {
 			return contracts.ApiActResponse{}, saveErr
 		}
 		d.emitStudioEvent(contracts.StudioEventBabasChanged, map[string]any{"babaId": slot.babaID})
@@ -330,7 +330,7 @@ func (d *Daemon) performAct(ctx context.Context, op *babaOp, req contracts.ApiAc
 	}
 	d.babas.SetRoute(slot.babaID, targetRoute)
 
-	updatedView, err := callClientFor[contracts.ViewSnapshot](ctx, d, op, leader, func(id string) contracts.RpcDaemonToClient {
+	updatedView, err := callClientFor[contracts.ViewSnapshot](ctx, d, op, vm, func(id string) contracts.RpcDaemonToClient {
 		return contracts.RpcDaemonToClient{
 			Type:  "vm_view",
 			ID:    id,
@@ -380,7 +380,7 @@ func (d *Daemon) performAct(ctx context.Context, op *babaOp, req contracts.ApiAc
 	})
 	d.observeAgentAct(ctx, slot, req.Action, 200)
 
-	d.pushViewToFollowers(slot, genAfter, updatedView, "")
+	d.showOnScreens(slot, genAfter, updatedView, "")
 
 	readCopy := read
 	return contracts.ApiActResponse{

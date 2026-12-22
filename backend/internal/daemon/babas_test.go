@@ -38,12 +38,18 @@ type counterBench struct {
 	home string
 	dist string
 	logs *syncBuffer
+	opts Options
 	d    *Daemon
 	info contracts.DaemonInfo
 }
 
 func newCounterBench(t *testing.T) *counterBench {
-	b := &counterBench{t: t, home: t.TempDir(), logs: &syncBuffer{}}
+	return newCounterBenchWith(t, Options{})
+}
+
+// newCounterBenchWith starts the bench's host with its own timing.
+func newCounterBenchWith(t *testing.T, opts Options) *counterBench {
+	b := &counterBench{t: t, home: t.TempDir(), logs: &syncBuffer{}, opts: opts}
 	b.dist = filepath.Join(makePackedSkill(t, b.home, "counter", map[string]any{
 		"schemaVersion": 1, "name": "counter", "version": "0.1.0", "description": "c", "entry": "./blueprint.ts", "dist": "./dist",
 	}, counterJS("v1", loadsState)), "dist")
@@ -53,7 +59,9 @@ func newCounterBench(t *testing.T) *counterBench {
 
 // start runs one more host. With another data folder it is a stranger to the first.
 func (b *counterBench) start(dataDir string) (*Daemon, contracts.DaemonInfo) {
-	return startTestDaemon(b.t, Options{DataDir: dataDir, DefaultHomeDir: b.home, WatchSkills: boolPtr(false), LogWriter: b.logs})
+	opts := b.opts
+	opts.DataDir, opts.DefaultHomeDir, opts.WatchSkills, opts.LogWriter = dataDir, b.home, boolPtr(false), b.logs
+	return startTestDaemon(b.t, opts)
 }
 
 func (b *counterBench) open(d *Daemon, id string) string {
@@ -143,7 +151,7 @@ func (b *counterBench) api(info contracts.DaemonInfo, method, path string, body 
 	return res.StatusCode, readBodyString(b.t, res)
 }
 
-// counterPage stands in for a browser tab that runs the counter.
+// counterPage stands in for a browser tab that shows the counter.
 type counterPage struct {
 	conn   *websocket.Conn
 	frames chan contracts.RpcDaemonToClient
@@ -162,39 +170,26 @@ func (b *counterBench) page(id string) *counterPage {
 	b.t.Cleanup(func() { _ = conn.CloseNow() })
 	p := &counterPage{conn: conn, frames: make(chan contracts.RpcDaemonToClient, 64)}
 	p.send(b.t, map[string]any{"type": "hello", "role": "browser"})
-	p.send(b.t, map[string]any{"type": "ready"})
 	go func() {
-		n := 0.0
 		for {
 			_, raw, err := conn.Read(ctx)
 			if err != nil {
 				return
 			}
 			var msg contracts.RpcDaemonToClient
-			if json.Unmarshal(raw, &msg) != nil {
-				continue
-			}
-			reply := func(result any) {
-				out, _ := json.Marshal(map[string]any{"type": "reply", "id": msg.ID, "ok": true, "result": result})
-				_ = conn.Write(ctx, websocket.MessageText, out)
-			}
-			if state, ok := msg.Snapshot.(map[string]any); ok {
-				n, _ = state["n"].(float64)
-			}
-			switch msg.Type {
-			case "vm_act":
-				n++
-				reply(map[string]any{"ok": true, "summary": fmt.Sprintf("now %v", n)})
-			case "vm_dump":
-				reply(map[string]any{"n": n})
-			case "vm_view":
-				reply(map[string]any{"route": "/", "title": "Counter", "facts": map[string]any{"n": n}, "actions": []any{}})
-			default:
+			if json.Unmarshal(raw, &msg) == nil {
 				p.frames <- msg
 			}
 		}
 	}()
 	return p
+}
+
+// act sends a person's action and returns the view that comes back.
+func (p *counterPage) act(t *testing.T, action string) contracts.RpcDaemonToClient {
+	t.Helper()
+	p.send(t, map[string]any{"type": "person_act", "id": "act-" + action, "action": action})
+	return p.wait(t, "person_act_result")
 }
 
 func (p *counterPage) send(t *testing.T, frame map[string]any) {
@@ -315,11 +310,16 @@ func TestTrialDoesNotReachTheHost(t *testing.T) {
 
 func TestBabaRunsAndServesItsOwnCopy(t *testing.T) {
 	b := newCounterBench(t)
+	writeFile(t, filepath.Join(b.dist, "ui.js"), []byte(`// screen of v1`))
 	id := b.open(b.d, "")
 	b.act(b.d, id, "inc", 0)
 	b.build(counterJS("v2", loadsState))
-	if _, body := b.get(b.info, id, "/blueprint.js"); !strings.Contains(body, `"v1"`) {
-		t.Fatalf("the page got code the baba does not run:\n%s", body)
+	writeFile(t, filepath.Join(b.dist, "ui.js"), []byte(`// screen of v2`))
+	if _, body := b.get(b.info, id, "/ui.js"); body != "// screen of v1" {
+		t.Fatalf("the page got a screen for code the baba does not run: %q", body)
+	}
+	if _, body := b.get(b.info, id, "/blueprint.js"); strings.Contains(body, "__baba") {
+		t.Fatalf("the page got the program, which only the host runs:\n%s", body)
 	}
 	b.close(b.d, id)
 
@@ -333,13 +333,13 @@ func TestBabaRunsAndServesItsOwnCopy(t *testing.T) {
 	}
 }
 
-func TestBrowserBabaReloadsOnlyForCodeThatWorks(t *testing.T) {
+func TestShownBabaReloadsOnlyForCodeThatWorks(t *testing.T) {
 	b := newCounterBench(t)
 	id := b.open(b.d, "")
 	b.act(b.d, id, "inc", 0)
 	page := b.page(id)
-	if frame := page.wait(t, "lease_assigned"); frame.Gen != 1 || !frame.HasSnapshot {
-		t.Fatalf("assigned %+v", frame)
+	if frame := page.wait(t, "screen"); frame.Gen != 1 {
+		t.Fatalf("screen %+v", frame)
 	}
 	b.built(counterJS("v2", `throw new Error("no")`))
 	b.built(counterJS("v3", loadsState))
@@ -347,9 +347,86 @@ func TestBrowserBabaReloadsOnlyForCodeThatWorks(t *testing.T) {
 	if frame := page.wait(t, "reload"); frame.BundleSha256 != b.d.ownProgram(b.d.getSlot(id)).BundleSha256 {
 		t.Fatalf("reload %+v", frame)
 	}
-	if _, body := b.get(b.info, id, "/blueprint.js"); !strings.Contains(body, `"v3"`) {
-		t.Fatalf("the page would reload into\n%s", body)
+	b.expect(b.d, id, "v3", 1, 1)
+	// The tab stayed connected through the restart, and shows the new code's baba.
+	if frame := page.act(t, "inc"); frame.View == nil || fmt.Sprint(frame.View.Facts) != "map[n:2 version:v3]" || frame.Gen != 2 {
+		t.Fatalf("after the restart the tab got %+v", frame)
 	}
+	if b.d.GetBabaRuntime(id) != contracts.BabaRuntimeBrowser {
+		t.Fatalf("runtime = %s", b.d.GetBabaRuntime(id))
+	}
+}
+
+func TestTabsShowOneRunningBaba(t *testing.T) {
+	b := newCounterBenchWith(t, Options{ScreenGrace: 20 * time.Millisecond})
+	id := b.open(b.d, "")
+	b.act(b.d, id, "inc", 0)
+	b.act(b.d, id, "inc", 1)
+
+	first := b.page(id)
+	if frame := first.wait(t, "screen"); frame.Gen != 2 {
+		t.Fatalf("the tab did not join the baba as it is: %+v", frame)
+	}
+	if b.d.GetBabaRuntime(id) != contracts.BabaRuntimeBrowser {
+		t.Fatalf("runtime with a tab = %s", b.d.GetBabaRuntime(id))
+	}
+	if notices := fmt.Sprint(b.d.babas.PeekNotices()); !strings.Contains(notices, "opened_by_person") {
+		t.Fatalf("the agent was not told that a person opened it: %s", notices)
+	}
+	second := b.page(id)
+	second.wait(t, "screen")
+
+	// A person's action runs in the same program the agent uses, and every other tab is told.
+	if frame := first.act(t, "inc"); frame.Gen != 3 || fmt.Sprint(frame.View.Facts) != "map[n:3 version:v1]" {
+		t.Fatalf("person's action: %+v", frame)
+	}
+	if frame := second.wait(t, "view_push"); frame.Gen != 3 || fmt.Sprint(frame.View.Facts) != "map[n:3 version:v1]" {
+		t.Fatalf("the other tab was shown %+v", frame)
+	}
+	b.act(b.d, id, "inc", 3)
+	for _, page := range []*counterPage{first, second} {
+		if frame := page.wait(t, "view_push"); frame.Gen != 4 {
+			t.Fatalf("after the agent's action a tab was shown %+v", frame)
+		}
+	}
+
+	// Tabs leave, and the baba runs on.
+	_ = first.conn.Close(websocket.StatusNormalClosure, "left")
+	_ = second.conn.Close(websocket.StatusNormalClosure, "left")
+	pollUntil(t, 10*time.Second, 5*time.Millisecond, "the baba to be on no screen", func() bool {
+		return b.d.GetBabaRuntime(id) == contracts.BabaRuntimeHeadless
+	})
+	if notices := fmt.Sprint(b.d.babas.PeekNotices()); !strings.Contains(notices, "closed_by_person") {
+		t.Fatalf("the agent was not told that the person left: %s", notices)
+	}
+	b.expect(b.d, id, "v1", 4, 4)
+}
+
+func TestUnusedBabaFallsAsleep(t *testing.T) {
+	b := newCounterBenchWith(t, Options{RestAfter: 150 * time.Millisecond, ScreenGrace: 20 * time.Millisecond})
+	id := b.open(b.d, "")
+	b.act(b.d, id, "inc", 0)
+	b.act(b.d, id, "peek", 1)
+	page := b.page(id)
+	page.wait(t, "screen")
+	slot := b.d.getSlot(id)
+	pollUntil(t, 10*time.Second, 10*time.Millisecond, "the rest time to pass twice", func() bool {
+		return slot.unusedFor() > 300*time.Millisecond
+	})
+	if b.d.GetBabaRuntime(id) != contracts.BabaRuntimeBrowser { // a baba somebody looks at stays awake
+		t.Fatalf("a shown baba fell asleep: %s", b.d.GetBabaRuntime(id))
+	}
+	_ = page.conn.Close(websocket.StatusNormalClosure, "left")
+	pollUntil(t, 10*time.Second, 10*time.Millisecond, "the baba to fall asleep", func() bool {
+		return b.d.GetBabaRuntime(id) == contracts.BabaRuntimeClosed
+	})
+	if _, open := b.d.getOpenBaba(id); open || b.claim(id) != nil {
+		t.Fatalf("a sleeping baba is still open or claimed: %+v", b.claim(id))
+	}
+	if saved := b.saved(id); saved == nil || saved.Gen != 1 || fmt.Sprint(saved.State) != "map[n:2]" {
+		t.Fatalf("it fell asleep without its quiet change: %+v", saved)
+	}
+	b.expect(b.d, id, "v1", 2, 1)
 }
 
 func TestSecondHostDoesNotRunAClaimedBaba(t *testing.T) {
@@ -485,10 +562,7 @@ func TestLastChangeOfAgentAndPerson(t *testing.T) {
 	b.act(b.d, id, "inc", 0)
 	expect("after an agent's action", "agent inc now 2")
 
-	page := b.page(id)
-	page.wait(t, "lease_assigned")
-	page.send(t, map[string]any{"type": "person_act", "id": "p1", "action": "add"})
-	page.wait(t, "person_act_result")
+	b.page(id).act(t, "add")
 	expect("after a person's action", "person add now 3")
 	b.close(b.d, id)
 	expect("while it sleeps", "person add now 3")
@@ -503,8 +577,7 @@ func TestLastChangeOfAgentAndPerson(t *testing.T) {
 }
 
 func TestUnchangedBabaLeavesNothing(t *testing.T) {
-	b := newCounterBench(t)
-	b.d.pageWait = 50 * time.Millisecond
+	b := newCounterBenchWith(t, Options{RestAfter: 50 * time.Millisecond, ScreenGrace: 20 * time.Millisecond})
 	gone := func(when string) {
 		t.Helper()
 		pollUntil(t, 10*time.Second, 10*time.Millisecond, "nothing left "+when, func() bool {
@@ -529,8 +602,9 @@ func TestUnchangedBabaLeavesNothing(t *testing.T) {
 	gone("after a page that never connected")
 
 	page := b.page("counter-page")
-	page.wait(t, "lease_assigned")
-	page.send(t, map[string]any{"type": "state_flush", "state": map[string]any{"n": 5}})
+	if frame := page.act(t, "peek"); fmt.Sprint(frame.View.Facts) != "map[n:1 version:v1]" {
+		t.Fatalf("quiet action: %+v", frame)
+	}
 	_ = page.conn.Close(websocket.StatusNormalClosure, "left")
 	gone("after a person left")
 
@@ -553,18 +627,15 @@ func TestUnchangedBabaLeavesNothing(t *testing.T) {
 	gone("after a crash and a new start")
 }
 
-func TestReloadedPageKeepsAnUnchangedBaba(t *testing.T) {
+func TestReloadedPageShowsTheSameBaba(t *testing.T) {
 	b := newCounterBench(t)
 	first := b.page("counter-1")
-	first.wait(t, "lease_assigned")
-	first.send(t, map[string]any{"type": "state_flush", "state": map[string]any{"n": 5}})
-	pollUntil(t, 10*time.Second, 5*time.Millisecond, "the quiet state to be saved", func() bool {
-		env, _ := b.d.saves.Load(context.Background(), "counter-1")
-		return env != nil
-	})
+	first.act(t, "peek")
 	_ = first.conn.Close(websocket.StatusNormalClosure, "reload")
-	if frame := b.page("counter-1").wait(t, "lease_assigned"); fmt.Sprint(frame.Snapshot) != "map[n:5]" {
-		t.Fatalf("after a page reload the baba holds %+v", frame.Snapshot)
+	again := b.page("counter-1")
+	again.send(t, map[string]any{"type": "person_view", "id": "v1", "route": "/"})
+	if frame := again.wait(t, "person_view_result"); frame.View == nil || fmt.Sprint(frame.View.Facts) != "map[n:1 version:v1]" {
+		t.Fatalf("after a page reload the baba shows %+v", frame.View)
 	}
 }
 

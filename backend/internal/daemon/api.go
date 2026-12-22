@@ -372,19 +372,6 @@ func (d *Daemon) handleAPI(w http.ResponseWriter, r *http.Request) {
 		}
 		writeJSON(w, http.StatusOK, res)
 
-	case r.Method == http.MethodPost && path == "/__api/suspend":
-		var body contracts.ApiSuspendHomeRequest
-		if err := decodeJSONBody(r, &body); err != nil {
-			d.writeInternalError(w, r, err)
-			return
-		}
-		dir := d.resolveHomeDirFromParams(ctx, body.Home, "")
-		if dir == "" {
-			writeJSON(w, http.StatusNotFound, apiErrorBody(contracts.E_NOT_FOUND, fmt.Sprintf(`home "%s" not found`, body.Home)))
-			return
-		}
-		writeJSON(w, http.StatusOK, d.SuspendHome(ctx, dir))
-
 	case r.Method == http.MethodPost && path == "/__api/close":
 		var body struct {
 			contracts.ApiCloseBabaRequest

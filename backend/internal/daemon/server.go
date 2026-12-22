@@ -2,6 +2,7 @@
 package daemon
 
 import (
+	"cmp"
 	"context"
 	"crypto/rand"
 	"encoding/hex"
@@ -126,29 +127,40 @@ type babaRuntimeSlot struct {
 	skillSource      contracts.SkillSourceKind
 	clients          map[string]*connectedClient
 	headlessInstance contracts.HeadlessInstance
-	waitingLeaders   []chan struct{}
-	reloading        bool
-	forgotten        bool // nothing of the baba is left, so this slot must not be used again
-	disconnectTimer  *time.Timer
-	pageTimer        *time.Timer // runs while a page is loading and has not connected yet
+	waitingRunners   []chan struct{}
+	reloading        bool        // the host asked the baba's pages to load again, and they have not come back yet
+	forgotten        bool        // nothing of the baba is left, so this slot must not be used again
+	screenTimer      *time.Timer // runs after the last tab left, until the baba counts as on no screen
+	usedAt           time.Time   // when something was last asked of the baba
 	ops              []*babaOp
 }
 
 func (s *babaRuntimeSlot) cancelTimers() {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	for _, timer := range []*time.Timer{s.disconnectTimer, s.pageTimer} {
-		if timer != nil {
-			timer.Stop()
-		}
+	if s.screenTimer != nil {
+		s.screenTimer.Stop()
+		s.screenTimer = nil
 	}
-	s.disconnectTimer, s.pageTimer = nil, nil
 }
 
-func (s *babaRuntimeSlot) expectsPage() bool {
+// touch notes that the baba is in use now.
+func (s *babaRuntimeSlot) touch() {
+	s.mu.Lock()
+	s.usedAt = time.Now()
+	s.mu.Unlock()
+}
+
+func (s *babaRuntimeSlot) unusedFor() time.Duration {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return s.pageTimer != nil
+	return time.Since(s.usedAt)
+}
+
+func (s *babaRuntimeSlot) hasOps() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return len(s.ops) > 0
 }
 
 // take adopts who a sleeping baba is and its last change from its folder. One that was never saved keeps what it was born with.
@@ -249,6 +261,7 @@ func newBabaRuntimeSlot(babaID, skill, homeDir string) *babaRuntimeSlot {
 		homeDir: homeDir,
 		opSem:   make(chan struct{}, 1),
 		clients: make(map[string]*connectedClient),
+		usedAt:  time.Now(),
 	}
 }
 
@@ -278,12 +291,6 @@ func (s *babaRuntimeSlot) clearTitle() {
 	s.mu.Lock()
 	s.title = ""
 	s.mu.Unlock()
-}
-
-func (s *babaRuntimeSlot) isReloading() bool {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	return s.reloading
 }
 
 func (s *babaRuntimeSlot) setHomeDir(dir string) {
@@ -359,6 +366,8 @@ type Options struct {
 	HostCapabilities contracts.HostCapabilities
 	LogWriter        io.Writer
 	OnRestart        func()
+	RestAfter        time.Duration // how long a baba stays awake unseen and unused; 15 minutes when zero
+	ScreenGrace      time.Duration // how long a baba counts as shown after its last tab left; 1.5 seconds when zero
 }
 
 type daemonAuditAdapter struct {
@@ -453,7 +462,10 @@ type Daemon struct {
 	rpcSeq    atomic.Uint64
 
 	rpcTimeout time.Duration
-	pageWait   time.Duration // how long a page may take to load before its baba is settled
+	pageWait   time.Duration // how long a page the host asked to load again may take to come back
+	restAfter  time.Duration // how long a baba stays awake on no screen with nothing asked of it
+	// how long a baba counts as shown after its last tab left, so a browser reload does not read as closing and opening it
+	screenGrace time.Duration
 }
 
 // New constructs a Daemon configured from opts without binding a port yet.
@@ -511,6 +523,8 @@ func New(opts Options) *Daemon {
 		serveErr:             make(chan error, 1),
 		rpcTimeout:           defaultRPCTimeout,
 		pageWait:             30 * time.Second,
+		restAfter:            cmp.Or(opts.RestAfter, 15*time.Minute),
+		screenGrace:          cmp.Or(opts.ScreenGrace, 1500*time.Millisecond),
 	}
 
 	if d.logWriter == nil {
@@ -679,6 +693,7 @@ func (d *Daemon) Start(ctx context.Context) (contracts.DaemonInfo, error) {
 		}
 	}()
 	go d.bearUnborn()
+	go d.rest()
 
 	info := contracts.DaemonInfo{
 		PID:       os.Getpid(),
@@ -745,15 +760,24 @@ func (d *Daemon) Stop(ctx context.Context) error {
 		for _, slot := range slots {
 			slot.cancelTimers()
 			slot.mu.Lock()
-			waiters := slot.waitingLeaders
-			slot.waitingLeaders = nil
+			waiters := slot.waitingRunners
+			slot.waitingRunners = nil
 			slot.mu.Unlock()
 			for _, ch := range waiters {
 				close(ch)
 			}
+			// A baba at rest also saves what its quiet actions changed. A busy one keeps its last save, which holds every
+			// acknowledged change.
+			free := slot.acquireWithTimeout(100 * time.Millisecond)
+			if runner := d.runner(slot); free && runner != nil && d.changed(slot) {
+				snap, _ := d.babas.Get(slot.babaID)
+				saveCtx, saved := context.WithTimeout(stopTimeoutCtx, 2*time.Second)
+				_ = d.persistCheckpoint(saveCtx, slot, runner, snap.Gen)
+				saved()
+			}
 			d.stopSlotRuntimes(stopTimeoutCtx, slot, "daemon shutdown")
-			if slot.acquireWithTimeout(500 * time.Millisecond) { // an operation cut off just now may still be saving
-				d.babas.CloseBaba(slot.babaID, contracts.BabaTransitionClose)
+			if free || slot.acquireWithTimeout(500*time.Millisecond) { // an operation cut off just now may still be saving
+				d.babas.Sleep(slot.babaID, contracts.BabaTransitionShutdown)
 				d.settle(stopTimeoutCtx, slot)
 				slot.release()
 			}
@@ -916,6 +940,11 @@ func (d *Daemon) serveHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if parsedHost.Kind == core.HostRouteBaba {
+		if r.URL.Path == "/__baba/ping" { // a page that lost its host asks here until one answers
+			w.Header().Set("Cache-Control", "no-store")
+			w.WriteHeader(http.StatusNoContent)
+			return
+		}
 		d.serveBabaAsset(w, r, parsedHost.Skill, parsedHost.BabaID)
 		return
 	}
@@ -1194,6 +1223,13 @@ func (d *Daemon) serveBabaAsset(w http.ResponseWriter, r *http.Request, skillNam
 		return
 	}
 
+	if relPath == "blueprint.js" || relPath == "surface.js" {
+		// The program runs in the host. A page built to load it gets an empty module, and stays a screen.
+		w.WriteHeader(http.StatusOK)
+		_, _ = w.Write([]byte("export {}\n"))
+		return
+	}
+
 	data, readErr := os.ReadFile(fullPath)
 	if readErr != nil {
 		http.Error(w, fmt.Sprintf("Failed to read asset: %s", r.URL.Path), http.StatusInternalServerError)
@@ -1218,7 +1254,7 @@ func (d *Daemon) settingsProgram(ctx context.Context, homeDir, skillName string)
 	return skill, 0, nil
 }
 
-// babaProgram returns the baba's own code and its home. A page about to load wakes the baba's code first.
+// babaProgram returns the baba's own code and its home. A page about to load wakes the baba first.
 func (d *Daemon) babaProgram(ctx context.Context, babaID, skillName string, isPage bool) (*contracts.DiscoveredSkill, string, int, error) {
 	slot, err := d.knownBaba(ctx, babaID)
 	if err != nil {

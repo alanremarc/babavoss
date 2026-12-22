@@ -172,6 +172,7 @@ func (s *babaRuntimeSlot) beginOp(ctx context.Context, actor contracts.AuditActo
 	op := &babaOp{slot: s, actor: actor, onHold: onHold}
 	s.mu.Lock()
 	s.ops = append(s.ops, op)
+	s.usedAt = time.Now()
 	s.mu.Unlock()
 	return op, nil
 }
@@ -180,6 +181,7 @@ func (op *babaOp) end() {
 	s := op.slot
 	s.mu.Lock()
 	s.ops = slices.DeleteFunc(s.ops, func(other *babaOp) bool { return other == op })
+	s.usedAt = time.Now()
 	s.mu.Unlock()
 	s.release()
 }
@@ -333,28 +335,6 @@ func untilHeld[T any](
 		return wait(call)
 	default:
 		return result, nil, err
-	}
-}
-
-// waitUntilAnswered blocks while the baba has held calls, so opening a tab on a headless baba does not drop them.
-func (d *Daemon) waitUntilAnswered(ctx context.Context, slot *babaRuntimeSlot) {
-	ticker := time.NewTicker(100 * time.Millisecond)
-	defer ticker.Stop()
-	for {
-		waiting := d.heldFor(slot.babaID)
-		slot.mu.Lock()
-		ops := slices.Clone(slot.ops)
-		slot.mu.Unlock()
-		if len(waiting) == 0 && !slices.ContainsFunc(ops, (*babaOp).held) {
-			return
-		}
-		select {
-		case <-ticker.C:
-		case <-ctx.Done():
-			return
-		case <-d.closingCh:
-			return
-		}
 	}
 }
 

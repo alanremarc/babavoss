@@ -89,7 +89,7 @@ function edgeStroke(tone: EdgeLink["tone"]): string {
 }
 
 function ImagineApp() {
-  const { view, role, error, act, stealLease } = useBaba("/")
+  const { view, error, act } = useBaba("/")
   const [pan, setPan] = useState({ x: 40, y: 40 })
   const [zoom, setZoom] = useState(1)
   const [selectedId, setSelectedId] = useState<string | null>(null)
@@ -364,11 +364,6 @@ function ImagineApp() {
                 onClick={() => void act("resolve_overlaps")}
               >
                 Resolve {overlapCount}
-              </Button>
-            )}
-            {role === "follower" && (
-              <Button size="xs" variant="outline" onClick={stealLease}>
-                Take control
               </Button>
             )}
           </Toolbar.Floating>

@@ -13,23 +13,26 @@ func fixedClock() func() string {
 	return func() string { return "2026-12-17T20:00:00Z" }
 }
 
+func kinds(notices []contracts.BabaNotice) []string {
+	out := make([]string, len(notices))
+	for i, n := range notices {
+		out[i] = string(n.Kind) + ":" + n.BabaID
+	}
+	return out
+}
+
 func TestBabaRegistryIndependentBabasAndNotices(t *testing.T) {
 	reg := NewBabaRegistry(fixedClock())
 
 	reg.Register("p-a1", "board", "/work", 0)
 	reg.Register("p-b2", "board", "/work", 0)
-
-	a, err := reg.ConnectBrowser("p-a1", "br-1", false, true)
-	if err != nil {
-		t.Fatalf("ConnectBrowser p-a1 failed: %v", err)
-	}
-	b, err := reg.ConnectBrowser("p-b2", "br-2", false, true)
-	if err != nil {
-		t.Fatalf("ConnectBrowser p-b2 failed: %v", err)
-	}
-
-	if a.AssignedRole != contracts.LeaseRoleLeader || b.AssignedRole != contracts.LeaseRoleLeader {
-		t.Fatalf("expected both babas to be leader: a=%q b=%q", a.AssignedRole, b.AssignedRole)
+	for _, id := range []string{"p-a1", "p-b2"} {
+		if _, _, err := reg.Wake(id, "hl-"+id); err != nil {
+			t.Fatalf("Wake %s failed: %v", id, err)
+		}
+		if effect, snap := reg.SetScreens(id, []string{"br-" + id}, true); effect == nil || snap.State != contracts.BabaStateBrowser {
+			t.Fatalf("%s on a screen: effect=%+v snap=%+v", id, effect, snap)
+		}
 	}
 
 	listed := reg.List(false)
@@ -42,91 +45,82 @@ func TestBabaRegistryIndependentBabasAndNotices(t *testing.T) {
 		t.Fatalf("listed ids = %v, want [p-a1 p-b2]", ids)
 	}
 
-	notices := reg.DrainNotices()
-	gotNotices := make([]string, len(notices))
-	for i, n := range notices {
-		gotNotices[i] = string(n.Kind) + ":" + n.BabaID
-	}
-	if !reflect.DeepEqual(gotNotices, []string{"opened_by_person:p-a1", "opened_by_person:p-b2"}) {
-		t.Fatalf("notices = %v", gotNotices)
+	if got := kinds(reg.DrainNotices()); !reflect.DeepEqual(got, []string{"opened_by_person:p-a1", "opened_by_person:p-b2"}) {
+		t.Fatalf("notices = %v", got)
 	}
 	if len(reg.DrainNotices()) != 0 {
 		t.Fatalf("expected empty notices after drain")
 	}
 }
 
-func TestBabaRegistryHeadlessToBrowserPromotion(t *testing.T) {
+func TestBabaRegistryStateFollowsRunnerAndScreens(t *testing.T) {
 	reg := NewBabaRegistry(fixedClock())
 	reg.Register("p-h9", "notes", "/work", 0)
 
-	woke, err := reg.WakeHeadless("p-h9", "hl-1")
-	if err != nil {
-		t.Fatalf("WakeHeadless failed: %v", err)
+	effect, snap, err := reg.Wake("p-h9", "hl-1")
+	if err != nil || effect == nil || effect.To != contracts.BabaStateHeadless || effect.Reason != contracts.BabaTransitionOpenHeadless {
+		t.Fatalf("Wake: effect=%+v err=%v", effect, err)
 	}
-	if woke.Effect == nil || woke.Effect.To != contracts.BabaStateHeadless {
-		t.Fatalf("unexpected WakeHeadless effect: %+v", woke.Effect)
+	if snap.RunnerClientID == nil || *snap.RunnerClientID != "hl-1" || snap.Runtime != contracts.BabaRuntimeHeadless {
+		t.Fatalf("awake snapshot = %+v", snap)
 	}
-
-	gen, err := reg.AdvanceGen("p-h9")
-	if err != nil || gen != 1 {
+	if again, kept, _ := reg.Wake("p-h9", "hl-2"); again != nil || *kept.RunnerClientID != "hl-1" {
+		t.Fatalf("an awake baba keeps its VM: effect=%+v snap=%+v", again, kept)
+	}
+	if gen, err := reg.AdvanceGen("p-h9"); err != nil || gen != 1 {
 		t.Fatalf("AdvanceGen = %d, err=%v", gen, err)
 	}
 
-	promoted, err := reg.ConnectBrowser("p-h9", "br-1", false, true)
-	if err != nil {
-		t.Fatalf("ConnectBrowser failed: %v", err)
+	// The first tab changes the state, the second does not, and neither touches the VM or the gen.
+	effect, snap = reg.SetScreens("p-h9", []string{"br-1"}, true)
+	if effect == nil || effect.From != contracts.BabaStateHeadless || effect.To != contracts.BabaStateBrowser ||
+		effect.Reason != contracts.BabaTransitionOpenBrowser || effect.Notice != contracts.BabaNoticeOpenedByPerson ||
+		snap.Gen != 1 || *snap.RunnerClientID != "hl-1" {
+		t.Fatalf("first screen: effect=%+v snap=%+v", effect, snap)
 	}
-	if promoted.AssignedRole != contracts.LeaseRoleLeader || promoted.Effect == nil {
-		t.Fatalf("unexpected promote result: %+v", promoted)
+	if effect, snap = reg.SetScreens("p-h9", []string{"br-1", "br-2"}, true); effect != nil || len(snap.ScreenClientIDs) != 2 {
+		t.Fatalf("second screen: effect=%+v snap=%+v", effect, snap)
 	}
-	if promoted.Effect.From != contracts.BabaStateHeadless ||
-		promoted.Effect.To != contracts.BabaStateBrowser ||
-		promoted.Effect.Reason != contracts.BabaTransitionPromoteBrowser ||
-		!promoted.Effect.DrainHeadless ||
-		!promoted.Effect.StopHeadless ||
-		promoted.Effect.DemoteClientID != "hl-1" ||
-		promoted.Snapshot.Gen != 1 {
-		t.Fatalf("unexpected promotion effect/snapshot: effect=%+v snap=%+v", promoted.Effect, promoted.Snapshot)
-	}
-}
-
-func TestBabaRegistryFollowerStealFailoverAndReload(t *testing.T) {
-	reg := NewBabaRegistry(fixedClock())
-	reg.Register("p-a1", "board", "/work", 0)
-
-	r1, err := reg.ConnectBrowser("p-a1", "br-1", false, true)
-	if err != nil || r1.AssignedRole != contracts.LeaseRoleLeader {
-		t.Fatalf("expected br-1 leader, got %+v err=%v", r1, err)
-	}
-	r2, err := reg.ConnectBrowser("p-a1", "br-2", false, true)
-	if err != nil || r2.AssignedRole != contracts.LeaseRoleFollower {
-		t.Fatalf("expected br-2 follower, got %+v err=%v", r2, err)
+	if effect, _ = reg.SetScreens("p-h9", []string{"br-2"}, true); effect != nil {
+		t.Fatalf("one of two screens left: effect=%+v", effect)
 	}
 
-	stolen, err := reg.ConnectBrowser("p-a1", "br-2", true, true)
-	if err != nil {
-		t.Fatalf("steal failed: %v", err)
+	// A VM that ends leaves the screens, so the next VM shows on them.
+	if effect := reg.DropRunner("p-h9", "hl-other", contracts.BabaTransitionStopped); effect != nil {
+		t.Fatalf("another VM cannot drop the baba: %+v", effect)
 	}
-	if stolen.AssignedRole != contracts.LeaseRoleLeader ||
-		stolen.Effect == nil ||
-		stolen.Effect.DemoteClientID != "br-1" ||
-		!reflect.DeepEqual(stolen.Snapshot.FollowerClientIDs, []string{"br-1"}) {
-		t.Fatalf("unexpected steal result: %+v", stolen)
+	if effect := reg.DropRunner("p-h9", "hl-1", contracts.BabaTransitionStopped); effect == nil || effect.To != contracts.BabaStateClosed {
+		t.Fatalf("DropRunner: %+v", effect)
 	}
-
-	afterClose := reg.DisconnectClient("p-a1", "br-2", contracts.BabaTransitionTabClose, true)
-	if afterClose.Effect == nil || afterClose.Effect.PromoteClientID != "br-1" || afterClose.Snapshot == nil || afterClose.Snapshot.State != contracts.BabaStateBrowser {
-		t.Fatalf("unexpected failover result: %+v", afterClose)
+	if effect, snap, _ = reg.Wake("p-h9", "hl-3"); effect == nil || effect.To != contracts.BabaStateBrowser || len(snap.ScreenClientIDs) != 1 {
+		t.Fatalf("woken under a screen: effect=%+v snap=%+v", effect, snap)
 	}
 
-	if _, ok := reg.NoteReload("p-a1"); !ok {
+	if _, ok := reg.NoteReload("p-h9"); !ok {
 		t.Fatalf("expected NoteReload to succeed")
 	}
+	reg.DrainNotices()
 
-	lastClose := reg.DisconnectClient("p-a1", "br-1", contracts.BabaTransitionTabClose, true)
-	if lastClose.Snapshot == nil || lastClose.Snapshot.State != contracts.BabaStateClosed ||
-		lastClose.Effect == nil || lastClose.Effect.Notice != contracts.BabaNoticeClosedByPerson {
-		t.Fatalf("unexpected final close result: %+v", lastClose)
+	// A page the host asked to load again leaves and comes back without the agent hearing of a person.
+	if effect, _ = reg.SetScreens("p-h9", nil, false); effect == nil || effect.Notice != "" || len(reg.DrainNotices()) != 0 {
+		t.Fatalf("quiet leave: effect=%+v", effect)
+	}
+	reg.SetScreens("p-h9", []string{"br-4"}, false)
+	effect, snap = reg.SetScreens("p-h9", nil, true)
+	if effect == nil || effect.To != contracts.BabaStateHeadless || effect.Reason != contracts.BabaTransitionTabClose ||
+		effect.Notice != contracts.BabaNoticeClosedByPerson || snap.Gen != 1 {
+		t.Fatalf("last screen left: effect=%+v snap=%+v", effect, snap)
+	}
+	if got := kinds(reg.DrainNotices()); !reflect.DeepEqual(got, []string{"closed_by_person:p-h9"}) {
+		t.Fatalf("notices = %v", got)
+	}
+
+	effect, asleep := reg.Sleep("p-h9", contracts.BabaTransitionClose)
+	if effect == nil || asleep == nil || asleep.State != contracts.BabaStateClosed || asleep.RunnerClientID != nil || asleep.Gen != 1 {
+		t.Fatalf("Sleep: effect=%+v snap=%+v", effect, asleep)
+	}
+	if len(reg.List(false)) != 0 || len(reg.List(true)) != 1 {
+		t.Fatalf("a sleeping baba is listed only with the closed ones")
 	}
 }
 
@@ -140,11 +134,13 @@ func TestBabaRegistryConcurrentSafety(t *testing.T) {
 		go func(n int) {
 			defer wg.Done()
 			id := "br-" + string(rune('a'+n))
-			_, _ = reg.ConnectBrowser("p-conc", id, n%3 == 0, true)
+			_, _, _ = reg.Wake("p-conc", "hl-"+id)
+			reg.SetScreens("p-conc", []string{id}, n%3 == 0)
 			_, _ = reg.AdvanceGen("p-conc")
 			_ = reg.List(true)
 			_ = reg.PeekNotices()
-			reg.DisconnectClient("p-conc", id, contracts.BabaTransitionTabClose, false)
+			reg.DropRunner("p-conc", "hl-"+id, contracts.BabaTransitionStopped)
+			reg.SetScreens("p-conc", nil, false)
 		}(i)
 	}
 	wg.Wait()

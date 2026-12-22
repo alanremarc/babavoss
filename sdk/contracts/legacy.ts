@@ -37,8 +37,6 @@ import type {
   ApiReloadBabaResponse,
   ApiResetBabaRequest,
   ApiResetBabaResponse,
-  ApiSuspendHomeRequest,
-  ApiSuspendHomeResponse,
   HomeRecord,
 } from "./rpc.ts"
 import type { LayeredSkillSettingsSnapshot } from "./settings.ts"
@@ -132,10 +130,6 @@ export type ApiTasksResponse = ApiBabasResponse
 export type ApiOpenTaskRequest = ApiOpenBabaRequest
 /** @deprecated Use `ApiOpenBabaResponse`. */
 export type ApiOpenTaskResponse = ApiOpenBabaResponse
-/** @deprecated Use `ApiSuspendHomeRequest`. */
-export type ApiSuspendWorkspaceRequest = ApiSuspendHomeRequest
-/** @deprecated Use `ApiSuspendHomeResponse`. */
-export type ApiSuspendWorkspaceResponse = ApiSuspendHomeResponse
 /** @deprecated Use `ApiCloseBabaRequest`. */
 export type ApiCloseTaskRequest = ApiCloseBabaRequest
 /** @deprecated Use `ApiCloseBabaResponse`. */

@@ -691,11 +691,11 @@ func TestSettingsPersistenceHTMLInjectionAndWSAppearancePush(t *testing.T) {
 		}
 	}()
 
-	pollUntil(t, 3*time.Second, 15*time.Millisecond, "lease_assigned", func() bool {
+	pollUntil(t, 10*time.Second, 15*time.Millisecond, "the tab to be a screen", func() bool {
 		msgMu.Lock()
 		defer msgMu.Unlock()
 		for _, m := range received {
-			if m.Type == "lease_assigned" {
+			if m.Type == "screen" {
 				return true
 			}
 		}
@@ -1091,92 +1091,6 @@ func TestPingBootIDRotationAndStopCleanup(t *testing.T) {
 	}](t, doReq(t, http.MethodGet, d2.BaseURL()+"/__api/ping", "", nil, nil))
 	if !ping2.OK || ping2.BootID == "" || ping2.BootID == ping1.BootID {
 		t.Fatalf("expected distinct bootId on restart: boot1=%q boot2=%q (ports %d, %d)", ping1.BootID, ping2.BootID, info1.Port, info2.Port)
-	}
-}
-
-func TestHeadlessToBrowserPromotionPreservesState(t *testing.T) {
-	dataDir := t.TempDir()
-	home := t.TempDir()
-
-	makePackedSkill(t, home, "counter", map[string]any{
-		"schemaVersion": 1,
-		"name":          "counter",
-		"version":       "0.1.0",
-		"description":   "Counter skill",
-		"entry":         "./blueprint.ts",
-		"dist":          "./dist",
-	}, `let n = 0;
-window.__baba = {
-  view: (route) => ({ route, title: "Counter", facts: { n }, actions: [{ name: "inc", description: "Inc" }] }),
-  act: (h) => { if (h !== "inc") return { ok: false, status: 422, reason: "bad" }; n += 1; return { ok: true }; },
-  dump: () => ({ n }),
-  load: (s) => { if (s && typeof s.n === "number") n = s.n; },
-};`)
-
-	d, info := startTestDaemon(t, Options{
-		DataDir:        dataDir,
-		Port:           intPtr(0),
-		DefaultHomeDir: home,
-		WatchSkills:    boolPtr(false),
-	})
-
-	ctx := context.Background()
-	opened, err := d.OpenBaba(ctx, contracts.ApiOpenBabaRequest{
-		Skill:    "counter",
-		Headless: true,
-		HomeDir:  home,
-	})
-	if err != nil {
-		t.Fatalf("OpenBaba: %v", err)
-	}
-	promoID := opened.BabaID
-	if _, err := d.PerformAct(ctx, contracts.ApiActRequest{BabaID: promoID, Action: "inc", Gen: 0}); err != nil {
-		t.Fatalf("PerformAct 1: %v", err)
-	}
-	if _, err := d.PerformAct(ctx, contracts.ApiActRequest{BabaID: promoID, Action: "inc", Gen: 1}); err != nil {
-		t.Fatalf("PerformAct 2: %v", err)
-	}
-	if d.GetBabaRuntime(promoID) != contracts.BabaRuntimeHeadless {
-		t.Fatalf("expected headless before promotion, got %s", d.GetBabaRuntime(promoID))
-	}
-
-	// Open browser HTML to mint launch token and promote headless -> browser.
-	babaResp := doReq(t, http.MethodGet, d.BaseURL()+"/", fmt.Sprintf("counter.%s.localhost:%d", promoID, info.Port), nil, nil)
-	token := babaResp.Header.Get("X-Baba-Launch-Token")
-	_ = babaResp.Body.Close()
-
-	wsCtx, wsCancel := context.WithCancel(context.Background())
-	defer wsCancel()
-	wsURL := fmt.Sprintf("ws://127.0.0.1:%d/__baba/rpc?token=%s&skill=counter&babaId=%s", info.Port, url.QueryEscape(token), promoID)
-	conn, _, err := websocket.Dial(wsCtx, wsURL, nil)
-	if err != nil {
-		t.Fatalf("ws dial: %v", err)
-	}
-	defer conn.Close(websocket.StatusNormalClosure, "done")
-
-	if err := conn.Write(wsCtx, websocket.MessageText, []byte(`{"type":"hello","role":"browser"}`)); err != nil {
-		t.Fatalf("ws hello: %v", err)
-	}
-
-	_, raw, err := conn.Read(wsCtx)
-	if err != nil {
-		t.Fatalf("ws read lease_assigned: %v", err)
-	}
-	var assigned struct {
-		Type        string         `json:"type"`
-		Role        string         `json:"role"`
-		Gen         int            `json:"gen"`
-		HasSnapshot bool           `json:"hasSnapshot"`
-		Snapshot    map[string]any `json:"snapshot"`
-	}
-	if err := json.Unmarshal(raw, &assigned); err != nil {
-		t.Fatalf("unmarshal lease_assigned: %v", err)
-	}
-	if assigned.Type != "lease_assigned" || assigned.Role != "leader" || assigned.Gen != 2 || !assigned.HasSnapshot || assigned.Snapshot["n"] != float64(2) {
-		t.Fatalf("unexpected promotion frame: %+v", assigned)
-	}
-	if d.GetBabaRuntime(promoID) != contracts.BabaRuntimeBrowser {
-		t.Fatalf("expected browser runtime after promotion, got %s", d.GetBabaRuntime(promoID))
 	}
 }
 
@@ -1616,21 +1530,17 @@ window.__baba = {
   load: (s) => { n = s && s.n || 0 }
 }`
 
-func TestSuspendHomeSavesQuietStateAndKeepsBabasOpen(t *testing.T) {
+func TestStopSavesQuietState(t *testing.T) {
 	dataDir, home := t.TempDir(), t.TempDir()
 	makePackedSkill(t, home, "alpha", map[string]any{
 		"schemaVersion": 1, "name": "alpha", "version": "0.1.0", "description": "alpha",
 		"entry": "./blueprint.ts", "dist": "./dist", "capabilities": map[string]any{},
 	}, scopeProgramJS)
-	d, info := startTestDaemon(t, Options{
+	d, _ := startTestDaemon(t, Options{
 		DataDir: dataDir, Port: intPtr(0), DefaultHomeDir: home,
 		WatchSkills: boolPtr(false), HeadlessRuntime: headless.NewQjsRuntime(),
 	})
 	ctx := context.Background()
-	proj, err := d.AddHome(ctx, contracts.ApiAddHomeRequest{Path: home, Name: "shop"})
-	if err != nil {
-		t.Fatal(err)
-	}
 	opened, err := d.OpenBaba(ctx, contracts.ApiOpenBabaRequest{Skill: "alpha", Headless: true, HomeDir: home})
 	if err != nil {
 		t.Fatal(err)
@@ -1640,18 +1550,12 @@ func TestSuspendHomeSavesQuietStateAndKeepsBabasOpen(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-
-	headers := map[string]string{"Authorization": "Bearer " + info.Token}
-	res := decodeBodyJSON[contracts.ApiSuspendHomeResponse](t, doReq(t, http.MethodPost, d.BaseURL()+"/__api/suspend", "", headers, map[string]any{"home": proj.Slug}))
-	if !res.OK || res.Saved != 1 {
-		t.Fatalf("suspend: %+v", res)
+	if err := d.Stop(ctx); err != nil {
+		t.Fatal(err)
 	}
 	saved, err := d.saves.Load(ctx, opened.BabaID)
 	if err != nil || saved == nil || saved.Gen != 1 || fmt.Sprint(saved.State) != "map[n:2]" {
 		t.Fatalf("quiet state was not saved: %+v err=%v", saved, err)
-	}
-	if _, open := d.getOpenBaba(opened.BabaID); !open {
-		t.Fatal("suspending closed the baba")
 	}
 }
 
@@ -1804,23 +1708,6 @@ window.__baba = {
 	value(last.Gen, 1, "after reset and undo of undone work")
 	reset()
 	undo()
-
-	// Verify handleStateFlush is suppressed while slot.reloading == true
-	slot := d.getSlot(open1.BabaID)
-	slot.mu.Lock()
-	slot.reloading = true
-	slot.mu.Unlock()
-	d.handleStateFlush(d.getLeaderClient(slot), wsSocketData{BabaID: open1.BabaID, Skill: "tally", HomeDir: home}, json.RawMessage(`{"n":999}`))
-	slot.mu.Lock()
-	slot.reloading = false
-	slot.mu.Unlock()
-	savedNow, err := d.saves.Load(ctx, open1.BabaID)
-	if err != nil || savedNow == nil {
-		t.Fatalf("expected save envelope present, got (%+v, %v)", savedNow, err)
-	}
-	if m, ok := savedNow.State.(map[string]any); !ok || m["n"] != float64(1) {
-		t.Fatalf("expected suppressed flush to keep n=1, got %+v", savedNow.State)
-	}
 
 	reset()
 	if _, err := d.DeleteBaba(ctx, open1.BabaID); err != nil {

@@ -54,10 +54,10 @@ func (d *Daemon) identify(ctx context.Context, target, homeDir string, change fu
 
 	before := slot.getIdentity()
 	change(ctx, slot)
-	if leader := d.getLeaderClient(slot); leader != nil {
-		if err = leader.waitReady(ctx); err == nil {
+	if vm := d.runner(slot); vm != nil {
+		if err = vm.waitReady(ctx); err == nil {
 			snap, _ := d.babas.Get(slot.babaID)
-			err = d.persistCheckpoint(ctx, slot, leader, snap.Gen)
+			err = d.persistCheckpoint(ctx, slot, vm, snap.Gen)
 		}
 	} else if slot.getIdentity() != before {
 		snap, _ := d.babas.Get(slot.babaID)

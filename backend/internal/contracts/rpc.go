@@ -3,7 +3,7 @@ package contracts
 
 import "encoding/json"
 
-// ClientRole identifies whether a Baba VM WebSocket client is a browser tab or headless runtime.
+// ClientRole says what connects to /__baba/rpc: a browser tab that shows a baba, or the VM that runs it.
 type ClientRole string
 
 const (
@@ -15,7 +15,6 @@ const (
 type RpcClientToDaemon struct {
 	Type    string          `json:"type"`
 	Role    ClientRole      `json:"role,omitempty"`
-	Steal   bool            `json:"steal,omitempty"`
 	ID      string          `json:"id,omitempty"`
 	OK      bool            `json:"ok,omitempty"`
 	Result  any             `json:"result,omitempty"`
@@ -25,7 +24,6 @@ type RpcClientToDaemon struct {
 	Action  string          `json:"action,omitempty"`
 	Payload any             `json:"payload,omitempty"`
 	Route   string          `json:"route,omitempty"`
-	State   any             `json:"state,omitempty"`
 	Layer   ConfigLayer     `json:"layer,omitempty"`
 	Values  map[string]any  `json:"values,omitempty"`
 	Reset   bool            `json:"reset,omitempty"`
@@ -38,10 +36,9 @@ func (m RpcClientToDaemon) MarshalJSON() ([]byte, error) {
 	switch m.Type {
 	case "hello":
 		return json.Marshal(struct {
-			Type  string     `json:"type"`
-			Role  ClientRole `json:"role"`
-			Steal bool       `json:"steal,omitempty"`
-		}{Type: m.Type, Role: m.Role, Steal: m.Steal})
+			Type string     `json:"type"`
+			Role ClientRole `json:"role"`
+		}{Type: m.Type, Role: m.Role})
 	case "ready":
 		return json.Marshal(struct {
 			Type string `json:"type"`
@@ -85,11 +82,6 @@ func (m RpcClientToDaemon) MarshalJSON() ([]byte, error) {
 			Route string     `json:"route"`
 			Cause *CallCause `json:"cause,omitempty"`
 		}{Type: m.Type, ID: m.ID, Route: m.Route, Cause: m.Cause})
-	case "state_flush":
-		return json.Marshal(struct {
-			Type  string `json:"type"`
-			State any    `json:"state"`
-		}{Type: m.Type, State: m.State})
 	case "skill_settings_get":
 		return json.Marshal(struct {
 			Type string `json:"type"`
@@ -161,20 +153,6 @@ func (m RpcDaemonToClient) MarshalJSON() ([]byte, error) {
 			Type   string `json:"type"`
 			Reason string `json:"reason"`
 		}{Type: m.Type, Reason: m.Reason})
-	case "lease_promoted":
-		if m.HasSnapshot {
-			return json.Marshal(struct {
-				Type        string `json:"type"`
-				Gen         int    `json:"gen"`
-				Snapshot    any    `json:"snapshot"`
-				HasSnapshot bool   `json:"hasSnapshot"`
-			}{Type: m.Type, Gen: m.Gen, Snapshot: m.Snapshot, HasSnapshot: true})
-		}
-		return json.Marshal(struct {
-			Type        string `json:"type"`
-			Gen         int    `json:"gen"`
-			HasSnapshot bool   `json:"hasSnapshot"`
-		}{Type: m.Type, Gen: m.Gen, HasSnapshot: false})
 	case "reload":
 		return json.Marshal(struct {
 			Type         string `json:"type"`
@@ -283,11 +261,18 @@ func (m RpcDaemonToClient) MarshalJSON() ([]byte, error) {
 			Type  string        `json:"type"`
 			Event *FsWatchEvent `json:"event"`
 		}{Type: m.Type, Event: m.Event})
+	case "screen":
+		return json.Marshal(struct {
+			Type     string `json:"type"`
+			ClientID string `json:"clientId"`
+			Gen      int    `json:"gen"`
+		}{Type: m.Type, ClientID: m.ClientID, Gen: m.Gen})
 	case "error":
 		return json.Marshal(struct {
 			Type  string          `json:"type"`
+			ID    string          `json:"id,omitempty"`
 			Error *HostErrorShape `json:"error"`
-		}{Type: m.Type, Error: m.Error})
+		}{Type: m.Type, ID: m.ID, Error: m.Error})
 	default:
 		type alias RpcDaemonToClient
 		return json.Marshal(alias(m))
@@ -420,17 +405,6 @@ type ApiAvatarBabaResponse struct {
 type ApiBabasResponse struct {
 	Notices []BabaNotice     `json:"notices"`
 	Babas   []ApiBabaSummary `json:"babas"`
-}
-
-// ApiSuspendHomeRequest is sent to POST /__api/suspend when a browser tab leaves its home.
-type ApiSuspendHomeRequest struct {
-	Home string `json:"home"`
-}
-
-// ApiSuspendHomeResponse reports how many live babas were checkpointed. The babas stay open.
-type ApiSuspendHomeResponse struct {
-	OK    bool `json:"ok"`
-	Saved int  `json:"saved"`
 }
 
 // ApiOpenBabaRequest is sent to POST /__api/babas/open.

@@ -99,9 +99,22 @@ func TestBabasShareBlueprintState(t *testing.T) {
 	t.Fatalf("the write is missing from the audit: %+v", events)
 }
 
+// hearingSource is a program that notes each blueprint change the moment it hears of it.
+const hearingSource = `let heard = "";
+let first = null;
+const ready = () => (first ??= window.__babaHost.blueprint.watch(({ version }) => { heard = version; }));
+window.__baba = {
+  view: async (route) => { await ready(); return { route, title: "Board", facts: { heard }, actions: [] }; },
+  act: () => ({ ok: true }),
+  dump: () => ({}),
+  load: () => {},
+};`
+
 func TestBlueprintChangeIsShownOnOpenPages(t *testing.T) {
 	home := t.TempDir()
-	boardSkill(t, home)
+	makePackedSkill(t, home, "board", map[string]any{
+		"schemaVersion": 1, "name": "board", "version": "0.1.0", "description": "Board", "entry": "./blueprint.ts", "dist": "./dist",
+	}, hearingSource)
 	d, info := startTestDaemon(t, Options{DefaultHomeDir: home, WatchSkills: boolPtr(false)})
 	opened, err := d.OpenBaba(context.Background(), contracts.ApiOpenBabaRequest{Skill: "board", HomeDir: home})
 	if err != nil {
@@ -123,31 +136,23 @@ func TestBlueprintChangeIsShownOnOpenPages(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	heard := ""
 	send(`{"type":"hello","role":"browser"}`)
+	send(`{"type":"person_view","id":"v","route":"/"}`) // the program starts to watch at its first view
 	for {
 		_, raw, err := conn.Read(ctx)
 		if err != nil {
-			t.Fatalf("no view after a change (heard version %q): %v", heard, err)
+			t.Fatalf("no view after a change: %v", err)
 		}
 		var frame struct {
-			Type, ID string
-			Event    contracts.FsWatchEvent
-			View     *contracts.ViewSnapshot
+			Type string
+			View *contracts.ViewSnapshot
 		}
 		_ = json.Unmarshal(raw, &frame)
 		switch frame.Type {
-		case "lease_assigned":
-			send(`{"type":"ready"}`)
-			send(`{"type":"syscall","id":"w","method":"host.blueprint.watch","params":{}}`)
-		case "syscall_result":
+		case "person_view_result":
 			writeFile(t, filepath.Join(home, ".baba", "blueprints", "board.json"), []byte("1\n"))
-		case "fs_watch_event":
-			heard = frame.Event.Version
-		case "vm_view":
-			send(fmt.Sprintf(`{"type":"reply","id":%q,"ok":true,"result":{"route":"/","title":"Board","facts":{"heard":%q},"actions":[]}}`, frame.ID, heard))
 		case "view_push":
-			if heard == "" || frame.View.Facts["heard"] != heard {
+			if heard, _ := frame.View.Facts["heard"].(string); heard == "" {
 				t.Fatalf("the page was shown before the program heard: %s", raw)
 			}
 			return

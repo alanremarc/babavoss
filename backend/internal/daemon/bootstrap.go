@@ -1,4 +1,4 @@
-// Self-contained VM bootstrap shim injected into browser HTML and headless Skill VMs (including zero-flash OKLCH theme sync).
+// The script the host injects into a baba's page: it makes the tab a screen of the baba, which runs in the host.
 package daemon
 
 import (
@@ -10,9 +10,8 @@ import (
 	"github.com/alanremarc/babavoss/backend/internal/core"
 )
 
-// BootstrapConfig configures the injected window.__BABA_* and WebSocket RPC bootstrap script.
+// BootstrapConfig configures the injected window.__BABA_* values and the page's connection to its baba.
 type BootstrapConfig struct {
-	Headless      bool                                    `json:"headless"`
 	View          string                                  `json:"view,omitempty"`
 	RPCURL        string                                  `json:"rpcUrl"`
 	LaunchToken   string                                  `json:"launchToken"`
@@ -22,7 +21,8 @@ type BootstrapConfig struct {
 	SkillSettings *contracts.LayeredSkillSettingsSnapshot `json:"skillSettings,omitempty"`
 }
 
-// RenderBootstrapScript renders the self-contained browser/VM bootstrap IIFE with embedded config.
+// RenderBootstrapScript renders the page script with its config. The page asks for views, sends actions, and is told
+// when the view changes. It runs none of the program.
 func RenderBootstrapScript(config BootstrapConfig) string {
 	raw, err := json.Marshal(config)
 	if err != nil {
@@ -33,7 +33,7 @@ func RenderBootstrapScript(config BootstrapConfig) string {
 	return `(() => {
   const cfg = ` + serialized + `;
   const g = typeof window !== "undefined" ? window : globalThis;
-  g.__BABA_HEADLESS = Boolean(cfg.headless);
+  g.__BABA_HEADLESS = false;
   g.__BABA_VIEW = cfg.view === "settings" ? "settings" : "ui";
   g.__BABA_RPC_URL = cfg.rpcUrl;
   g.__BABA_LAUNCH_TOKEN = cfg.launchToken;
@@ -86,9 +86,9 @@ func RenderBootstrapScript(config BootstrapConfig) string {
 
   let ws = null;
   let seq = 0;
-  let role = "follower";
   let currentGen = 0;
-  let readySent = false;
+  let opened = false;
+  let failed = false;
   let openPromiseResolve = null;
   const openPromise = new Promise((resolve) => { openPromiseResolve = resolve; });
   const pendingSyscalls = new Map();
@@ -96,7 +96,6 @@ func RenderBootstrapScript(config BootstrapConfig) string {
   const pendingSkillSettings = new Map();
   const watchHandlers = new Map();
   const viewListeners = new Set();
-  const roleListeners = new Set();
   const skillSettingsListeners = new Set();
 
   // Bundles built before babas call the home's layer "project".
@@ -133,14 +132,6 @@ func RenderBootstrapScript(config BootstrapConfig) string {
     }
   }
 
-  function notifyRole(nextRole, gen) {
-    role = nextRole;
-    if (typeof gen === "number") currentGen = gen;
-    for (const fn of roleListeners) {
-      try { fn({ role, gen: currentGen }); } catch {}
-    }
-  }
-
   function notifyView(gen, view) {
     currentGen = gen;
     withOldNames(view);
@@ -156,14 +147,23 @@ func RenderBootstrapScript(config BootstrapConfig) string {
   }
 
 ` + core.CallCauseJS + `
-  async function syscall(method, params) {
-    const cause = callCause || undefined;
+  // ask sends one request and waits for its answer. With no connection there is no answer to wait for.
+  async function ask(pending, prefix, frame, extra) {
     await openPromise;
     return new Promise((resolve, reject) => {
-      const id = nextId("sys");
-      pendingSyscalls.set(id, { resolve, reject, cause });
-      send({ type: "syscall", id, method, params, cause });
+      if (!ws || ws.readyState !== 1) {
+        reject(makeHostError({ code: "E_RUNTIME_FAILED", message: "The connection to the baba ended" }));
+        return;
+      }
+      const id = nextId(prefix);
+      pending.set(id, { resolve, reject, ...extra });
+      send({ ...frame, id });
     });
+  }
+
+  function syscall(method, params) {
+    const cause = callCause || undefined;
+    return ask(pendingSyscalls, "sys", { type: "syscall", method, params, cause }, { cause });
   }
 
   g.__babaHost = {
@@ -185,35 +185,17 @@ func RenderBootstrapScript(config BootstrapConfig) string {
 ` + core.BlueprintClientJS + `  };
 
   g.__babaBridge = {
-    get role() { return role; },
     get gen() { return currentGen; },
     subscribe(fn) {
       viewListeners.add(fn);
       return () => viewListeners.delete(fn);
     },
-    onRoleChange(fn) {
-      roleListeners.add(fn);
-      return () => roleListeners.delete(fn);
-    },
-    async view(route = "/") {
-      await openPromise;
-      return new Promise((resolve, reject) => {
-        const id = nextId("pv");
-        pendingPerson.set(id, { resolve, reject });
-        send({ type: "person_view", id, route });
-      });
-    },
-    async act(action, payload, route = "/") {
-      await openPromise;
-      return new Promise((resolve, reject) => {
-        const id = nextId("pa");
-        pendingPerson.set(id, { resolve, reject });
-        send({ type: "person_act", id, action, payload, route });
-      });
-    },
-    stealLease() {
-      send({ type: "hello", role: "browser", steal: true });
-    }
+    view: (route = "/") => ask(pendingPerson, "pv", { type: "person_view", route }),
+    act: (action, payload, route = "/") => ask(pendingPerson, "pa", { type: "person_act", action, payload, route }),
+    // Bundles built when a tab could run the program ask who runs it. Now the host always does.
+    role: "leader",
+    onRoleChange() { return () => {}; },
+    stealLease() {}
   };
 
   g.__babaSkillSettings = {
@@ -222,30 +204,9 @@ func RenderBootstrapScript(config BootstrapConfig) string {
       skillSettingsListeners.add(fn);
       return () => skillSettingsListeners.delete(fn);
     },
-    async refresh() {
-      await openPromise;
-      return new Promise((resolve, reject) => {
-        const id = nextId("ss");
-        pendingSkillSettings.set(id, { resolve, reject });
-        send({ type: "skill_settings_get", id });
-      });
-    },
-    async patch(layer, values) {
-      await openPromise;
-      return new Promise((resolve, reject) => {
-        const id = nextId("ss");
-        pendingSkillSettings.set(id, { resolve, reject });
-        send({ type: "skill_settings_patch", id, layer, values });
-      });
-    },
-    async reset(layer, keys) {
-      await openPromise;
-      return new Promise((resolve, reject) => {
-        const id = nextId("ss");
-        pendingSkillSettings.set(id, { resolve, reject });
-        send({ type: "skill_settings_patch", id, layer, reset: true, keys });
-      });
-    }
+    refresh: () => ask(pendingSkillSettings, "ss", { type: "skill_settings_get" }),
+    patch: (layer, values) => ask(pendingSkillSettings, "ss", { type: "skill_settings_patch", layer, values }),
+    reset: (layer, keys) => ask(pendingSkillSettings, "ss", { type: "skill_settings_patch", layer, reset: true, keys })
   };
 
   // Bundles built before babas had their own words: the same values and objects under the names they read.
@@ -278,71 +239,81 @@ func RenderBootstrapScript(config BootstrapConfig) string {
     return view;
   }
 
-  function maybeSendReady() {
-    if (readySent) return;
-    if (!g.__baba || !ws || ws.readyState !== 1) return;
-    readySent = true;
-    send({ type: "ready" });
+  // note covers the page with one line and one way on.
+  function note(text, label, onClick) {
+    if (typeof document === "undefined") return;
+    const show = () => {
+      const old = document.getElementById("__baba-note");
+      if (old) old.remove();
+      const box = document.createElement("div");
+      box.id = "__baba-note";
+      box.setAttribute("role", "alert");
+      box.style.cssText = "position:fixed;inset:0;z-index:2147483647;display:grid;place-content:center;justify-items:center;gap:16px;padding:32px;background:Canvas;color:CanvasText;font:14px/1.6 system-ui,sans-serif;text-align:center";
+      const line = document.createElement("p");
+      line.style.cssText = "margin:0;max-width:56ch";
+      line.textContent = text;
+      box.append(line);
+      if (label) {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.textContent = label;
+        button.style.cssText = "font:inherit;padding:6px 14px;border-radius:8px;border:1px solid color-mix(in oklab,CanvasText 25%,transparent);background:transparent;color:inherit;cursor:pointer";
+        button.addEventListener("click", onClick);
+        box.append(button);
+      }
+      document.body.append(box);
+    };
+    if (document.body) show();
+    else document.addEventListener("DOMContentLoaded", show, { once: true });
   }
 
-  // A program that refuses its saved state must not run on: its next change would be saved over that state.
-  let refused = null;
+  const reload = () => {
+    if (typeof location !== "undefined" && typeof location.reload === "function") location.reload();
+  };
 
-  async function takeState(msg) {
-    const program = await waitForBaba().catch(() => null);
-    if (!program) return;
-    try {
-      await program.load(msg.snapshot);
-      refused = null;
-    } catch (err) {
-      refused = new Error("This baba cannot read its saved state: " + (err instanceof Error ? err.message : String(err)) + ". The state is kept.");
-      showRefused();
-      return;
+  function endPending(message) {
+    const err = () => makeHostError({ code: "E_RUNTIME_FAILED", message });
+    for (const pending of pendingSyscalls.values()) pending.reject(err());
+    for (const pending of pendingPerson.values()) pending.reject(err());
+    for (const pending of pendingSkillSettings.values()) pending.reject(err());
+    pendingSyscalls.clear();
+    pendingPerson.clear();
+    pendingSkillSettings.clear();
+  }
+
+  // The host went away. The page loads again as soon as a host answers, and wakes its baba by that.
+  async function comeBack() {
+    for (;;) {
+      await new Promise((r) => setTimeout(r, 400));
+      try {
+        const res = await fetch("/__baba/ping", { cache: "no-store" });
+        if (res.ok) break;
+      } catch {}
     }
-    try {
-      notifyView(msg.gen, await program.view("/"));
-    } catch {}
-  }
-
-  function showRefused() {
-    if (typeof document === "undefined" || !document.body) return;
-    const note = document.createElement("div");
-    note.setAttribute("role", "alert");
-    note.style.cssText = "position:fixed;inset:0;z-index:2147483647;display:grid;place-content:center;padding:32px;background:Canvas;color:CanvasText;font:14px/1.6 system-ui,sans-serif;text-align:center";
-    const line = document.createElement("p");
-    line.style.cssText = "margin:0;max-width:56ch";
-    line.textContent = refused.message + " Reload it when its blueprint is fixed, or reset it to start over.";
-    note.append(line);
-    document.body.append(note);
-  }
-
-  async function waitForBaba() {
-    for (let i = 0; i < 400; i += 1) {
-      if (g.__baba) return g.__baba;
-      await new Promise((r) => setTimeout(r, 10));
-    }
-    throw new Error("window.__baba was not registered within timeout");
+    reload();
   }
 
   ws = new WebSocket(cfg.rpcUrl);
   ws.addEventListener("open", () => {
-    if (cfg.view === "settings") {
-      openPromiseResolve();
-      return;
-    }
-    send({ type: "hello", role: cfg.headless ? "headless" : "browser" });
+    opened = true;
+    if (cfg.view !== "settings") send({ type: "hello", role: "browser" });
     openPromiseResolve();
-    maybeSendReady();
-    const timer = setInterval(() => {
-      if (readySent) {
-        clearInterval(timer);
-        return;
-      }
-      maybeSendReady();
-    }, 10);
   });
 
-  ws.addEventListener("message", async (ev) => {
+  ws.addEventListener("close", (ev) => {
+    openPromiseResolve();
+    endPending("The connection to the baba ended");
+    if (cfg.view === "settings" || failed || typeof document === "undefined") return;
+    if (ev.reason === "baba closed") {
+      note("This baba is asleep.", "Wake", reload);
+    } else if (!opened) {
+      note("This page cannot reach its baba.", "Try again", reload);
+    } else {
+      comeBack();
+    }
+  });
+
+  ws.addEventListener("message", (ev) => {
     let msg;
     try {
       msg = JSON.parse(typeof ev.data === "string" ? ev.data : String(ev.data));
@@ -350,18 +321,25 @@ func RenderBootstrapScript(config BootstrapConfig) string {
       return;
     }
 
-    if (msg.type === "lease_assigned") {
-      notifyRole(msg.role, msg.gen);
-      if (msg.role === "leader" && msg.hasSnapshot) {
-        await takeState(msg);
+    if (msg.type === "screen") {
+      if (typeof msg.gen === "number") currentGen = msg.gen;
+      return;
+    }
+
+    if (msg.type === "error") {
+      const pending = pendingPerson.get(msg.id);
+      if (pending) {
+        pendingPerson.delete(msg.id);
+        pending.reject(makeHostError(msg.error));
+      } else if (!msg.id) { // the baba cannot run, so the page has nothing to show
+        failed = true;
+        note((msg.error && msg.error.message) || "This baba cannot run.", "Try again", reload);
       }
       return;
     }
 
     if (msg.type === "reload") {
-      if (typeof location !== "undefined" && typeof location.reload === "function") {
-        location.reload();
-      }
+      reload();
       return;
     }
 
@@ -387,19 +365,6 @@ func RenderBootstrapScript(config BootstrapConfig) string {
         }
       } else if (msg.ok && msg.skillSettings) {
         notifySkillSettings(msg.skillSettings);
-      }
-      return;
-    }
-
-    if (msg.type === "lease_demoted") {
-      notifyRole("follower", currentGen);
-      return;
-    }
-
-    if (msg.type === "lease_promoted") {
-      notifyRole("leader", msg.gen);
-      if (msg.hasSnapshot) {
-        await takeState(msg);
       }
       return;
     }
@@ -447,45 +412,7 @@ func RenderBootstrapScript(config BootstrapConfig) string {
       if (handler) handler(msg.event);
       return;
     }
-
-    if (msg.type === "vm_view" || msg.type === "vm_act" || msg.type === "vm_dump" || msg.type === "vm_load") {
-      try {
-        const program = await waitForBaba();
-        if (refused && msg.type !== "vm_load") throw refused;
-        let result;
-        if (msg.type === "vm_view") {
-          result = await descend(msg.cause, () => program.view(msg.route));
-        } else if (msg.type === "vm_act") {
-          result = await descend(msg.cause, () => program.act(msg.action, msg.payload, msg.route ? { route: msg.route } : undefined));
-        } else if (msg.type === "vm_dump") {
-          result = await program.dump();
-        } else if (msg.type === "vm_load") {
-          await program.load(msg.snapshot);
-          refused = null;
-          result = { ok: true };
-        }
-        send({ type: "reply", id: msg.id, ok: true, result });
-      } catch (err) {
-        const shape = err && err.shape
-          ? err.shape
-          : { code: "E_RUNTIME_FAILED", message: err instanceof Error ? err.message : String(err) };
-        send({ type: "reply", id: msg.id, ok: false, error: shape });
-      }
-    }
   });
-
-  if (cfg.view !== "settings" && typeof window !== "undefined" && typeof window.addEventListener === "function") {
-    window.addEventListener("beforeunload", () => {
-      if (role === "leader" && !refused && g.__baba && ws && ws.readyState === 1) {
-        try {
-          const dumped = g.__baba.dump();
-          if (dumped && typeof dumped.then !== "function") {
-            send({ type: "state_flush", state: dumped });
-          }
-        } catch {}
-      }
-    });
-  }
 })();`
 }
 

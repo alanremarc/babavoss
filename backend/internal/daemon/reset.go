@@ -16,8 +16,8 @@ func (d *Daemon) currentLocked(ctx context.Context, slot *babaRuntimeSlot) (cont
 	}
 	snap, _ := d.babas.Get(slot.babaID)
 	state := stateOf(saved)
-	if leader := d.getLeaderClient(slot); leader != nil && leader.waitReady(ctx) == nil {
-		if dumped, err := callClient[any](ctx, d, leader, func(id string) contracts.RpcDaemonToClient {
+	if vm := d.runner(slot); vm != nil && vm.waitReady(ctx) == nil {
+		if dumped, err := callClient[any](ctx, d, vm, func(id string) contracts.RpcDaemonToClient {
 			return contracts.RpcDaemonToClient{Type: "vm_dump", ID: id}
 		}); err == nil {
 			state = dumped

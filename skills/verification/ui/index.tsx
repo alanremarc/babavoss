@@ -92,7 +92,7 @@ function outcomeTextTone(outcome: StepOutcome): string {
 }
 
 function VerificationApp() {
-  const { view, role, offered, error, act, stealLease } = useBaba("/")
+  const { view, offered, error, act } = useBaba("/")
   const [creatingRun, setCreatingRun] = useState(false)
   const [runLabel, setRunLabel] = useState("")
   const [selectedStepKey, setSelectedStepKey] = useState<string | null>(null)
@@ -284,11 +284,6 @@ function VerificationApp() {
                 <Button size="icon-xs" variant="ghost" tip="Sync cases" onClick={() => void act("sync_cases")}>
                   <RefreshCwIcon className="size-3.5" aria-hidden />
                 </Button>
-                {role === "follower" && (
-                  <Button size="xs" variant="outline" onClick={stealLease}>
-                    Take control
-                  </Button>
-                )}
               </div>
             </header>
 

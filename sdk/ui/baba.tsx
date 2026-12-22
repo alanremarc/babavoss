@@ -12,25 +12,25 @@ import type {
 import {
   connectSkillSettings,
   connectBaba,
-  createFollowerBridge,
   getBabaId,
   getBabaView,
-  type FollowerBridge,
+  type BabaBridge,
   type PersonActResponse,
-  type LeaseRole,
 } from "../client/index.ts"
 import { TooltipProvider } from "./components/tooltip.tsx"
 
 export interface UseBabaState {
   readonly view: BabaView | null
   readonly gen: number
-  readonly role: LeaseRole
+  /** @deprecated A page no longer runs the program: this is always "leader". */
+  readonly role: "leader" | "follower"
   readonly babaId: string | undefined
   readonly offered: ReadonlySet<string>
   readonly error: string | null
   readonly clearError: () => void
   readonly refresh: (route?: string) => Promise<void>
   readonly act: (action: string, payload?: unknown, route?: string) => Promise<PersonActResponse>
+  /** @deprecated Every tab shows the same running baba: there is nothing to take over. */
   readonly stealLease: () => void
 }
 
@@ -102,16 +102,15 @@ export function useSkillSettings<T extends Record<string, unknown>>(defaults: T)
 }
 
 export function useBaba(route = "/"): UseBabaState {
-  const bridgeRef = useRef<FollowerBridge | null>(null)
+  const bridgeRef = useRef<BabaBridge | null>(null)
 
   if (!bridgeRef.current) {
-    bridgeRef.current = createFollowerBridge(connectBaba())
+    bridgeRef.current = connectBaba()
   }
   const bridge = bridgeRef.current
 
   const [view, setView] = useState<BabaView | null>(null)
-  const [gen, setGen] = useState<number>(() => bridge.getGen())
-  const [role, setRole] = useState<LeaseRole>(() => bridge.getRole())
+  const [gen, setGen] = useState<number>(() => bridge.gen)
   const [error, setError] = useState<string | null>(null)
   const readyPostedRef = useRef(false)
   const refreshSeqRef = useRef(0)
@@ -143,7 +142,7 @@ export function useBaba(route = "/"): UseBabaState {
 
     const syncOwnRoute = (targetRoute: string): void => {
       const seq = ++refreshSeqRef.current
-      void bridge.refresh(targetRoute).then((res) => {
+      void bridge.view(targetRoute).then((res) => {
         if (!cancelled && seq === refreshSeqRef.current) {
           setGen(res.gen)
           setView(res.view)
@@ -155,7 +154,7 @@ export function useBaba(route = "/"): UseBabaState {
       })
     }
 
-    const offView = bridge.onView((ev) => {
+    const offView = bridge.subscribe((ev) => {
       setGen(ev.gen)
       if (ev.view.route === route) {
         refreshSeqRef.current += 1
@@ -165,24 +164,18 @@ export function useBaba(route = "/"): UseBabaState {
         syncOwnRoute(route)
       }
     })
-    const offRole = bridge.onRole((ev) => {
-      setRole(ev.role)
-      setGen(ev.gen)
-    })
-
     syncOwnRoute(route)
 
     return () => {
       cancelled = true
       offView()
-      offRole()
     }
   }, [bridge, route])
 
   const refresh = useCallback(
     async (nextRoute = route) => {
       const seq = ++refreshSeqRef.current
-      const res = await bridge.refresh(nextRoute)
+      const res = await bridge.view(nextRoute)
       if (seq === refreshSeqRef.current) {
         setGen(res.gen)
         setView(res.view)
@@ -194,7 +187,7 @@ export function useBaba(route = "/"): UseBabaState {
   const act = useCallback(
     async (action: string, payload?: unknown, nextRoute = route): Promise<PersonActResponse> => {
       setError(null)
-      const res = await bridge.dispatch(action, payload, nextRoute)
+      const res = await bridge.act(action, payload, nextRoute)
 
       if (!res.result.ok) {
         setError(res.result.reason)
@@ -206,7 +199,7 @@ export function useBaba(route = "/"): UseBabaState {
           setView(res.view)
         } else {
           const seq = ++refreshSeqRef.current
-          void bridge.refresh(route).then((own) => {
+          void bridge.view(route).then((own) => {
             if (seq === refreshSeqRef.current) {
               setGen(own.gen)
               setView(own.view)
@@ -228,14 +221,14 @@ export function useBaba(route = "/"): UseBabaState {
   return {
     view,
     gen,
-    role,
+    role: "leader",
     babaId: getBabaId(),
     offered,
     error,
     clearError: () => setError(null),
     refresh,
     act,
-    stealLease: () => bridge.stealLease(),
+    stealLease: () => {},
   }
 }
 

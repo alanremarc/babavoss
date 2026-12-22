@@ -72,7 +72,7 @@ function severityGutter(sev: Severity): string {
 }
 
 function ReviewApp() {
-  const { view, role, offered, error, act, stealLease } = useBaba(UI_ROUTE)
+  const { view, offered, error, act } = useBaba(UI_ROUTE)
   const [creatingReview, setCreatingReview] = useState(false)
   const [newTitle, setNewTitle] = useState("")
   const [newPerspectives, setNewPerspectives] = useState("security,cleanliness,testing,lean")
@@ -256,11 +256,6 @@ function ReviewApp() {
                 <Button size="icon-xs" variant="ghost" tip="Sync git" onClick={() => void act("sync_git")}>
                   <RefreshCwIcon className="size-3.5" aria-hidden />
                 </Button>
-                {role === "follower" && (
-                  <Button size="xs" variant="outline" onClick={stealLease}>
-                    Take control
-                  </Button>
-                )}
               </div>
             </header>
 

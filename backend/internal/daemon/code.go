@@ -330,8 +330,8 @@ func (d *Daemon) reload(ctx context.Context, slot *babaRuntimeSlot, asked bool) 
 	}
 	saved := false
 	checkpoint := func() {
-		if leader := d.getLeaderClient(slot); leader != nil && !saved && leader.waitReady(ctx) == nil {
-			_ = d.persistCheckpoint(ctx, slot, leader, snap.Gen)
+		if vm := d.runner(slot); vm != nil && !saved && vm.waitReady(ctx) == nil {
+			_ = d.persistCheckpoint(ctx, slot, vm, snap.Gen)
 			saved = true
 		}
 	}
@@ -388,27 +388,25 @@ func (d *Daemon) reload(ctx context.Context, slot *babaRuntimeSlot, asked bool) 
 	}, nil
 }
 
-// restartLocked starts an awake baba again from its saved state, at gen. A sleeping one stays asleep.
+// restartLocked starts an awake baba again from its saved state, at gen, and has its pages load again. A sleeping one
+// stays asleep.
 func (d *Daemon) restartLocked(ctx context.Context, slot *babaRuntimeSlot, gen int, reason string) error {
-	snap, _ := d.babas.Get(slot.babaID)
-	switch snap.State {
-	case contracts.BabaStateHeadless:
-		d.stopSlotRuntimes(ctx, slot, reason)
-		d.babas.CloseBaba(slot.babaID, contracts.BabaTransitionReload)
-		_, err := d.ensureLeaderLocked(ctx, slot)
+	if !d.awake(slot.babaID) {
+		return nil
+	}
+	d.stopRunner(ctx, slot, reason)
+	d.babas.DropRunner(slot.babaID, "", contracts.BabaTransitionReload)
+	if _, err := d.ensureRunnerLocked(ctx, slot); err != nil {
 		return err
-
-	case contracts.BabaStateBrowser:
+	}
+	screens := slot.screens()
+	if len(screens) > 0 {
 		slot.mu.Lock()
 		slot.reloading = true
-		clients := make([]*connectedClient, 0, len(slot.clients))
-		for _, c := range slot.clients {
-			clients = append(clients, c)
-		}
 		slot.mu.Unlock()
-		for _, c := range clients {
-			c.send(contracts.RpcDaemonToClient{Type: "reload", BundleSha256: slot.bundleSha(), Gen: gen})
-		}
+	}
+	for _, c := range screens {
+		c.send(contracts.RpcDaemonToClient{Type: "reload", BundleSha256: slot.bundleSha(), Gen: gen})
 	}
 	return nil
 }

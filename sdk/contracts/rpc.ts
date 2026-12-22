@@ -17,7 +17,6 @@ export type RpcClientToDaemon =
   | {
       readonly type: "hello"
       readonly role: ClientRole
-      readonly steal?: boolean
     }
   | {
       readonly type: "ready"
@@ -54,10 +53,6 @@ export type RpcClientToDaemon =
       readonly route: string
     }
   | {
-      readonly type: "state_flush"
-      readonly state: unknown
-    }
-  | {
       readonly type: "skill_settings_get"
       readonly id: string
     }
@@ -84,10 +79,10 @@ export type RpcDaemonToClient =
       readonly reason: string
     }
   | {
-      readonly type: "lease_promoted"
+      // A browser tab now shows the baba.
+      readonly type: "screen"
+      readonly clientId: string
       readonly gen: number
-      readonly snapshot?: unknown
-      readonly hasSnapshot: boolean
     }
   | {
       readonly type: "reload"
@@ -172,7 +167,9 @@ export type RpcDaemonToClient =
       readonly event: FsWatchEvent
     }
   | {
+      // With an id: a tab's request failed. Without: the baba cannot run, and the tab's connection ends.
       readonly type: "error"
+      readonly id?: string
       readonly error: HostErrorShape
     }
 
@@ -299,16 +296,6 @@ export interface ApiOpenBabaResponse {
   readonly url: string
   readonly studioUrl: string
   readonly resumed: boolean
-}
-
-/** `POST /__api/suspend`: checkpoints a home's live babas before its browser tab leaves. They stay open. */
-export interface ApiSuspendHomeRequest {
-  readonly home: string
-}
-
-export interface ApiSuspendHomeResponse {
-  readonly ok: boolean
-  readonly saved: number
 }
 
 export interface ApiCloseBabaRequest {

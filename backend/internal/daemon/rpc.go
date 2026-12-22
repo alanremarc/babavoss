@@ -1,4 +1,4 @@
-// WebSocket /__baba/rpc endpoint, leader/follower lease lifecycle, syscall dispatch, and VM RPC calls.
+// WebSocket /__baba/rpc: the VM that runs a baba, the browser tabs that show it, host calls, and requests to the VM.
 package daemon
 
 import (
@@ -46,7 +46,6 @@ func (e *rpcRemoteError) Error() string {
 type inboundClientFrame struct {
 	Type    string                    `json:"type"`
 	Role    contracts.ClientRole      `json:"role,omitempty"`
-	Steal   bool                      `json:"steal,omitempty"`
 	ID      string                    `json:"id,omitempty"`
 	OK      bool                      `json:"ok,omitempty"`
 	Result  json.RawMessage           `json:"result,omitempty"`
@@ -57,7 +56,6 @@ type inboundClientFrame struct {
 	Payload json.RawMessage           `json:"payload,omitempty"`
 	Route   string                    `json:"route,omitempty"`
 	Cause   *contracts.CallCause      `json:"cause,omitempty"`
-	State   json.RawMessage           `json:"state,omitempty"`
 	Layer   contracts.ConfigLayer     `json:"layer,omitempty"`
 	Values  map[string]any            `json:"values,omitempty"`
 	Reset   bool                      `json:"reset,omitempty"`
@@ -338,13 +336,11 @@ func (d *Daemon) handleWS(w http.ResponseWriter, r *http.Request, parsedHost cor
 				}
 				switch msg.Type {
 				case "hello":
-					d.handleWsHello(client, data, msg.Steal)
+					d.handleWsHello(client, data)
 				case "person_act":
 					d.runPersonOp(client, data, msg, d.handlePersonAct)
 				case "person_view":
 					d.runPersonOp(client, data, msg, d.handlePersonView)
-				case "state_flush":
-					d.handleStateFlush(client, data, msg.State)
 				case "skill_settings_get":
 					d.handleSkillSettingsGet(client.send, data.Skill, data.HomeDir, msg.ID)
 				case "skill_settings_patch":
@@ -377,7 +373,7 @@ func (d *Daemon) handleWS(w http.ResponseWriter, r *http.Request, parsedHost cor
 			frameCopy := msg
 			go d.handleSyscall(client, data, frameCopy)
 
-		case "hello", "person_act", "person_view", "state_flush", "skill_settings_get", "skill_settings_patch":
+		case "hello", "person_act", "person_view", "skill_settings_get", "skill_settings_patch":
 			select {
 			case client.workCh <- msg:
 			case <-client.ctx.Done():
@@ -390,349 +386,221 @@ func (d *Daemon) handleWS(w http.ResponseWriter, r *http.Request, parsedHost cor
 	d.handleWsDisconnect(client, data)
 }
 
-func (d *Daemon) getLeaderClient(slot *babaRuntimeSlot) *connectedClient {
+// runner returns the VM that runs the baba, or nil while it sleeps.
+func (d *Daemon) runner(slot *babaRuntimeSlot) *connectedClient {
 	snap, ok := d.babas.Get(slot.babaID)
-	if !ok || snap.LeaderClientID == nil {
+	if !ok || snap.RunnerClientID == nil {
 		return nil
 	}
 	slot.mu.Lock()
-	c := slot.clients[*snap.LeaderClientID]
+	c := slot.clients[*snap.RunnerClientID]
 	slot.mu.Unlock()
 	return c
 }
 
-func (d *Daemon) pushViewToFollowers(slot *babaRuntimeSlot, gen int, view contracts.ViewSnapshot, excludeClientID string) {
-	slot.mu.Lock()
-	targets := make([]*connectedClient, 0, len(slot.clients))
-	for _, c := range slot.clients {
-		if c.role == contracts.ClientRoleBrowser && c.clientID != excludeClientID {
-			targets = append(targets, c)
+// screens returns the browser tabs that show the baba now.
+func (s *babaRuntimeSlot) screens() []*connectedClient {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	out := make([]*connectedClient, 0, len(s.clients))
+	for _, c := range s.clients {
+		if c.role == contracts.ClientRoleBrowser {
+			out = append(out, c)
 		}
 	}
-	slot.mu.Unlock()
+	return out
+}
 
+func screenIDs(screens []*connectedClient) []string {
+	ids := make([]string, 0, len(screens))
+	for _, c := range screens {
+		ids = append(ids, c.clientID)
+	}
+	return ids
+}
+
+// showOnScreens sends a view to every tab that shows the baba, except the one that already has it.
+func (d *Daemon) showOnScreens(slot *babaRuntimeSlot, gen int, view contracts.ViewSnapshot, excludeClientID string) {
 	viewCopy := view
-	for _, c := range targets {
-		c.send(contracts.RpcDaemonToClient{
-			Type: "view_push",
-			Gen:  gen,
-			View: &viewCopy,
-		})
+	for _, c := range slot.screens() {
+		if c.clientID != excludeClientID {
+			c.send(contracts.RpcDaemonToClient{Type: "view_push", Gen: gen, View: &viewCopy})
+		}
 	}
 }
 
-func (d *Daemon) handleWsHello(client *connectedClient, data wsSocketData, steal bool) {
-	ctx := context.Background()
-	slot := d.getOrCreateSlot(data.BabaID, data.Skill, data.HomeDir)
-
-	if client.role == contracts.ClientRoleHeadless {
-		saved, hydrateErr := d.hydrate(ctx, slot)
-		currentSnap, ok := d.babas.Get(slot.babaID)
-
-		if hydrateErr == nil && ok && currentSnap.State == contracts.BabaStateClosed {
-			woke, err := d.babas.WakeHeadless(slot.babaID, client.clientID)
-			if err != nil {
-				return
-			}
-			if woke.Effect != nil {
-				_ = d.appendAudit(ctx, contracts.AuditEvent{
-					TS:     nowISO(),
-					BabaID: slot.babaID,
-					Skill:  slot.skill,
-					Actor:  contracts.AuditActorSystem,
-					Kind:   contracts.AuditKindBaba,
-					From:   woke.Effect.From,
-					To:     woke.Effect.To,
-					Reason: string(woke.Effect.Reason),
-				})
-				d.emitStudioEvent(contracts.StudioEventBabasChanged, map[string]any{"babaId": slot.babaID})
-			}
-
-			frame := contracts.RpcDaemonToClient{
-				Type:        "lease_assigned",
-				Role:        contracts.LeaseRoleLeader,
-				ClientID:    client.clientID,
-				Gen:         woke.Snapshot.Gen,
-				Snapshot:    stateOf(saved),
-				HasSnapshot: stateOf(saved) != nil,
-			}
-			client.send(frame)
-
-			slot.mu.Lock()
-			waiters := slot.waitingLeaders
-			slot.waitingLeaders = nil
-			slot.mu.Unlock()
-			for _, ch := range waiters {
-				close(ch)
-			}
-		} else {
-			client.send(contracts.RpcDaemonToClient{
-				Type:   "lease_demoted",
-				Reason: "browser holds baba",
-			})
-		}
+// noteState records a change of a baba's state and tells Studio.
+func (d *Daemon) noteState(ctx context.Context, slot *babaRuntimeSlot, effect *contracts.BabaTransitionEffect, actor contracts.AuditActor) {
+	if effect == nil {
 		return
 	}
+	_ = d.appendAudit(ctx, contracts.AuditEvent{
+		TS:     nowISO(),
+		BabaID: slot.babaID,
+		Skill:  slot.skill,
+		Actor:  actor,
+		Kind:   contracts.AuditKindBaba,
+		From:   effect.From,
+		To:     effect.To,
+		Reason: string(effect.Reason),
+	})
+	d.emitStudioEvent(contracts.StudioEventBabasChanged, map[string]any{"babaId": slot.babaID})
+	d.emitStudioEvent(contracts.StudioEventHomesChanged, map[string]any{"babaId": slot.babaID})
+}
 
-	if snap, ok := d.babas.Get(slot.babaID); ok && snap.State == contracts.BabaStateHeadless {
-		d.waitUntilAnswered(client.ctx, slot)
+func (d *Daemon) handleWsHello(client *connectedClient, data wsSocketData) {
+	slot := d.getOrCreateSlot(data.BabaID, data.Skill, data.HomeDir)
+	if client.role == contracts.ClientRoleHeadless {
+		d.helloRunner(client, slot)
+		return
 	}
+	d.helloScreen(client, slot)
+}
+
+// helloRunner gives a sleeping baba to the VM the host started for it. Whoever started the VM holds the slot.
+func (d *Daemon) helloRunner(client *connectedClient, slot *babaRuntimeSlot) {
+	ctx := context.Background()
+	saved, err := d.hydrate(ctx, slot)
+	if err == nil && d.awake(slot.babaID) {
+		err = fmt.Errorf("another VM runs the baba")
+	}
+	var effect *contracts.BabaTransitionEffect
+	var snap contracts.BabaSnapshot
+	if err == nil {
+		effect, snap, err = d.babas.Wake(slot.babaID, client.clientID)
+	}
+	if err != nil {
+		client.send(contracts.RpcDaemonToClient{Type: "lease_demoted", Reason: err.Error()})
+		return
+	}
+	d.noteState(ctx, slot, effect, contracts.AuditActorSystem)
+	client.send(contracts.RpcDaemonToClient{
+		Type:        "lease_assigned",
+		Role:        contracts.LeaseRoleLeader,
+		ClientID:    client.clientID,
+		Gen:         snap.Gen,
+		Snapshot:    stateOf(saved),
+		HasSnapshot: stateOf(saved) != nil,
+	})
+
+	slot.mu.Lock()
+	waiters := slot.waitingRunners
+	slot.waitingRunners = nil
+	slot.mu.Unlock()
+	for _, ch := range waiters {
+		close(ch)
+	}
+}
+
+// helloScreen lets a browser tab show a baba, and wakes the baba for it. The tab runs none of the program: it asks for
+// views, sends actions, and is told when the view changes.
+func (d *Daemon) helloScreen(client *connectedClient, slot *babaRuntimeSlot) {
+	ctx := context.Background()
 	if err := slot.acquire(client.ctx); err != nil {
 		return
 	}
 	defer slot.release()
 
-	saved, err := d.hydrate(ctx, slot)
-	if err == nil && !d.awake(slot.babaID) {
-		err = d.claim(slot)
-	}
-	if err != nil {
+	if _, err := d.ensureRunnerLocked(ctx, slot); err != nil {
 		shape := errorShape(err)
 		client.send(contracts.RpcDaemonToClient{Type: "error", Error: &shape})
 		client.close(websocket.StatusPolicyViolation, "the baba cannot run here")
 		return
 	}
-	slot.cancelTimers()
-	if program := d.ownProgram(slot); program != nil {
-		slot.setProgram(program)
-	}
-
-	currentSnap, hasSnap := d.babas.Get(slot.babaID)
-	latestSnapshot := saved
-	staleLeaderReplaced := false
-
-	if hasSnap && currentSnap.State == contracts.BabaStateBrowser && currentSnap.LeaderClientID != nil {
-		priorID := *currentSnap.LeaderClientID
-		if priorID != client.clientID {
-			slot.mu.Lock()
-			_, priorAlive := slot.clients[priorID]
-			slot.mu.Unlock()
-			if !priorAlive {
-				// Prior browser WS dropped during a reload grace window; clean it up silently so the reloaded tab takes leadership cleanly.
-				d.babas.DisconnectClient(slot.babaID, priorID, contracts.BabaTransitionReload, false)
-				currentSnap, hasSnap = d.babas.Get(slot.babaID)
-				staleLeaderReplaced = true
-			}
-		}
-	}
-
-	if hasSnap && currentSnap.State == contracts.BabaStateHeadless {
-		headlessClient := d.getLeaderClient(slot)
-		if headlessClient != nil {
-			if waitErr := headlessClient.waitReady(ctx); waitErr == nil {
-				if err := d.persistCheckpoint(ctx, slot, headlessClient, currentSnap.Gen); err == nil {
-					if reloaded, loadErr := d.saves.Load(ctx, slot.babaID); loadErr == nil && reloaded != nil {
-						latestSnapshot = reloaded
-					}
-				}
-			}
-			slot.mu.Lock()
-			delete(slot.clients, headlessClient.clientID)
-			slot.mu.Unlock()
-			headlessClient.close(websocket.StatusNormalClosure, "promoted to browser")
-		}
-
-		slot.mu.Lock()
-		toStop := slot.headlessInstance
-		slot.headlessInstance = nil
-		slot.mu.Unlock()
-		d.stopInstance(toStop)
-	} else if hasSnap && currentSnap.State == contracts.BabaStateBrowser && steal {
-		priorLeader := d.getLeaderClient(slot)
-		if priorLeader != nil && priorLeader.clientID != client.clientID {
-			if err := d.persistCheckpoint(ctx, slot, priorLeader, currentSnap.Gen); err == nil {
-				if reloaded, loadErr := d.saves.Load(ctx, slot.babaID); loadErr == nil && reloaded != nil {
-					latestSnapshot = reloaded
-				}
-			}
-			priorLeader.send(contracts.RpcDaemonToClient{
-				Type:   "lease_demoted",
-				Reason: "taken over by another tab",
-			})
-		}
-	}
-
 	slot.mu.Lock()
-	isReloadReconnect := slot.reloading || staleLeaderReplaced
+	reloaded := slot.reloading // the host asked this page to load again, so no person opened anything
 	slot.reloading = false
 	slot.mu.Unlock()
 
-	connected, err := d.babas.ConnectBrowser(slot.babaID, client.clientID, steal, !isReloadReconnect)
-	if err != nil {
-		return
-	}
+	slot.cancelTimers()
+	effect, snap := d.babas.SetScreens(slot.babaID, screenIDs(slot.screens()), !reloaded)
 	d.recordOpenBaba(slot)
-
-	if connected.Effect != nil {
-		_ = d.appendAudit(ctx, contracts.AuditEvent{
-			TS:     nowISO(),
-			BabaID: slot.babaID,
-			Skill:  slot.skill,
-			Actor:  contracts.AuditActorPerson,
-			Kind:   contracts.AuditKindBaba,
-			From:   connected.Effect.From,
-			To:     connected.Effect.To,
-			Reason: string(connected.Effect.Reason),
-		})
-		d.emitStudioEvent(contracts.StudioEventBabasChanged, map[string]any{"babaId": slot.babaID})
-	}
-
-	assignFrame := contracts.RpcDaemonToClient{
-		Type:        "lease_assigned",
-		Role:        connected.AssignedRole,
-		ClientID:    client.clientID,
-		Gen:         connected.Snapshot.Gen,
-		HasSnapshot: connected.AssignedRole == contracts.LeaseRoleLeader && stateOf(latestSnapshot) != nil,
-	}
-	if assignFrame.HasSnapshot {
-		assignFrame.Snapshot = latestSnapshot.State
-	}
-	client.send(assignFrame)
-
-	if connected.AssignedRole == contracts.LeaseRoleFollower {
-		leader := d.getLeaderClient(slot)
-		if leader != nil {
-			if view, err := callClient[contracts.ViewSnapshot](ctx, d, leader, func(id string) contracts.RpcDaemonToClient {
-				return contracts.RpcDaemonToClient{Type: "vm_view", ID: id, Route: "/"}
-			}); err == nil {
-				normalizeViewSnapshot(&view)
-				slot.setTitle(view.Title)
-				client.send(contracts.RpcDaemonToClient{
-					Type: "view_push",
-					Gen:  connected.Snapshot.Gen,
-					View: &view,
-				})
-			}
-		}
-	}
+	d.noteState(ctx, slot, effect, contracts.AuditActorPerson)
+	client.send(contracts.RpcDaemonToClient{Type: "screen", ClientID: client.clientID, Gen: snap.Gen})
 }
 
 func (d *Daemon) handleWsDisconnect(client *connectedClient, data wsSocketData) {
 	client.failAllPending(fmt.Errorf("Client %s disconnected", client.clientID))
-
-	if d.isStopped() {
-		return
-	}
-
 	slot := d.getSlot(data.BabaID)
-	if slot == nil {
+	if slot == nil || d.isStopped() {
 		return
 	}
-
 	slot.mu.Lock()
 	delete(slot.clients, client.clientID)
 	slot.mu.Unlock()
 
+	if client.role == contracts.ClientRoleHeadless {
+		d.runnerLeft(slot, client)
+		return
+	}
+	if len(slot.screens()) > 0 {
+		d.babas.SetScreens(slot.babaID, screenIDs(slot.screens()), false)
+		return
+	}
+
+	slot.mu.Lock()
+	wait := d.screenGrace
+	if slot.reloading {
+		wait = d.pageWait
+	}
+	if slot.screenTimer != nil {
+		slot.screenTimer.Stop()
+	}
+	var timer *time.Timer
+	timer = time.AfterFunc(wait, func() {
+		slot.mu.Lock()
+		stale := slot.screenTimer != timer
+		reloaded := slot.reloading
+		if !stale {
+			slot.screenTimer, slot.reloading = nil, false
+		}
+		slot.mu.Unlock()
+		if stale || d.isStopped() {
+			return
+		}
+		effect, _ := d.babas.SetScreens(slot.babaID, screenIDs(slot.screens()), !reloaded)
+		d.noteState(context.Background(), slot, effect, contracts.AuditActorPerson)
+		slot.touch()
+		if !d.awake(slot.babaID) && slot.acquireWithTimeout(time.Second) { // it could not run, and nobody looks any more
+			if !d.awake(slot.babaID) && len(slot.screens()) == 0 {
+				d.settle(context.Background(), slot)
+			}
+			slot.release()
+		}
+	})
+	slot.screenTimer = timer
+	slot.mu.Unlock()
+}
+
+// runnerLeft handles a VM that ended. One the host stopped itself has already lost the baba, and nothing is left to do.
+// One that ended by itself leaves the baba asleep, with its screens waiting: the next request starts a new VM from the
+// last save.
+func (d *Daemon) runnerLeft(slot *babaRuntimeSlot, client *connectedClient) {
 	ctx := context.Background()
 	if err := slot.acquire(ctx); err != nil {
 		return
 	}
 	defer slot.release()
-
 	if d.isStopped() {
 		return
 	}
-
-	slot.mu.Lock()
-	reloading := slot.reloading
-	remainingClients := len(slot.clients)
-	slot.mu.Unlock()
-
-	if client.role == contracts.ClientRoleBrowser && !reloading && remainingClients == 0 {
-		// Give Studio a brief reload grace window before marking the baba closed so F5 reloads keep open tabs alive.
-		const browserReloadGrace = 1500 * time.Millisecond
-		slot.mu.Lock()
-		if slot.disconnectTimer != nil {
-			slot.disconnectTimer.Stop()
-		}
-		var timerRef *time.Timer
-		timerRef = time.AfterFunc(browserReloadGrace, func() {
-			bgCtx := context.Background()
-			if d.isStopped() {
-				return
-			}
-			if err := slot.acquire(bgCtx); err != nil {
-				return
-			}
-			defer slot.release()
-			if d.isStopped() {
-				return
-			}
-			slot.mu.Lock()
-			if slot.disconnectTimer != timerRef || len(slot.clients) > 0 {
-				slot.mu.Unlock()
-				return
-			}
-			slot.disconnectTimer = nil
-			slot.reloading = false
-			slot.mu.Unlock()
-
-			d.finalizeWsDisconnect(bgCtx, slot, client, contracts.BabaTransitionTabClose, true)
-		})
-		slot.disconnectTimer = timerRef
-		slot.mu.Unlock()
+	effect := d.babas.DropRunner(slot.babaID, client.clientID, contracts.BabaTransitionStopped)
+	if effect == nil {
 		return
 	}
-
-	reason := contracts.BabaTransitionTabClose
-	if reloading {
-		reason = contracts.BabaTransitionReload
-	}
-	d.finalizeWsDisconnect(ctx, slot, client, reason, !reloading)
-}
-
-func (d *Daemon) finalizeWsDisconnect(
-	ctx context.Context,
-	slot *babaRuntimeSlot,
-	client *connectedClient,
-	reason contracts.BabaTransitionReason,
-	emitNotice bool,
-) {
-	disconnected := d.babas.DisconnectClient(slot.babaID, client.clientID, reason, emitNotice)
-
-	if disconnected.Effect != nil {
-		actor := contracts.AuditActorSystem
-		if client.role == contracts.ClientRoleBrowser {
-			actor = contracts.AuditActorPerson
-		}
-		_ = d.appendAudit(ctx, contracts.AuditEvent{
-			TS:     nowISO(),
-			BabaID: slot.babaID,
-			Skill:  slot.skill,
-			Actor:  actor,
-			Kind:   contracts.AuditKindBaba,
-			From:   disconnected.Effect.From,
-			To:     disconnected.Effect.To,
-			Reason: string(disconnected.Effect.Reason),
-		})
-		d.emitStudioEvent(contracts.StudioEventBabasChanged, map[string]any{"babaId": slot.babaID})
-
-		if disconnected.Effect.PromoteClientID != "" && disconnected.Snapshot != nil {
-			slot.mu.Lock()
-			promoted := slot.clients[disconnected.Effect.PromoteClientID]
-			slot.mu.Unlock()
-			if promoted != nil {
-				saved, _ := d.saves.Load(ctx, slot.babaID)
-				promoted.send(contracts.RpcDaemonToClient{
-					Type:        "lease_promoted",
-					Gen:         disconnected.Snapshot.Gen,
-					Snapshot:    stateOf(saved),
-					HasSnapshot: stateOf(saved) != nil,
-				})
-			}
-		}
-	}
-
+	d.logf("the program of %s (%s) stopped by itself", slot.babaID, slot.skill)
 	slot.mu.Lock()
-	remaining := len(slot.clients)
+	instance := slot.headlessInstance
+	slot.headlessInstance = nil
 	slot.mu.Unlock()
-	if remaining == 0 && d.capabilities != nil {
+	d.stopInstance(instance)
+	if d.capabilities != nil {
 		_ = d.capabilities.CloseWatches(ctx, slot.babaID)
 	}
-	if reason == contracts.BabaTransitionReload && !d.awake(slot.babaID) {
-		d.expectPage(slot) // the page is on its way back
+	d.noteState(ctx, slot, effect, contracts.AuditActorSystem)
+	if len(slot.screens()) == 0 {
+		d.settle(ctx, slot)
 	}
-	d.settle(ctx, slot)
 }
 
 func (d *Daemon) handleSyscall(client *connectedClient, data wsSocketData, msg inboundClientFrame) {
@@ -826,31 +694,23 @@ func (d *Daemon) runPersonOp(
 	}, func(struct{}, error) {})
 }
 
+// refusePerson answers a tab's request with what went wrong.
+func refusePerson(client *connectedClient, id string, err error) {
+	shape := errorShape(err)
+	if shape.Code == contracts.E_INTERNAL {
+		shape.Code = contracts.E_RUNTIME_FAILED
+	}
+	client.send(contracts.RpcDaemonToClient{Type: "error", ID: id, Error: &shape})
+}
+
 func (d *Daemon) handlePersonAct(op *babaOp, client *connectedClient, msg inboundClientFrame) {
 	ctx := context.Background()
 	slot := op.slot
 
 	start := time.Now()
-	leader := d.getLeaderClient(slot)
-	if leader == nil {
-		client.send(contracts.RpcDaemonToClient{
-			Type: "error",
-			Error: &contracts.HostErrorShape{
-				Code:    contracts.E_LEASE_LOST,
-				Message: "no active leader for baba",
-			},
-		})
-		return
-	}
-
-	if err := leader.waitReady(ctx); err != nil {
-		client.send(contracts.RpcDaemonToClient{
-			Type: "error",
-			Error: &contracts.HostErrorShape{
-				Code:    contracts.E_RUNTIME_FAILED,
-				Message: err.Error(),
-			},
-		})
+	vm, err := d.ensureRunnerLocked(ctx, slot)
+	if err != nil {
+		refusePerson(client, msg.ID, err)
 		return
 	}
 
@@ -864,7 +724,7 @@ func (d *Daemon) handlePersonAct(op *babaOp, client *connectedClient, msg inboun
 		genBefore = snap.Gen
 	}
 
-	result, err := callClientFor[contracts.ActResult](ctx, d, op, leader, func(id string) contracts.RpcDaemonToClient {
+	result, err := callClientFor[contracts.ActResult](ctx, d, op, vm, func(id string) contracts.RpcDaemonToClient {
 		return contracts.RpcDaemonToClient{
 			Type:    "vm_act",
 			ID:      id,
@@ -875,13 +735,7 @@ func (d *Daemon) handlePersonAct(op *babaOp, client *connectedClient, msg inboun
 	})
 	if err != nil {
 		d.logf("person_act error on %s (%s): %v", slot.babaID, msg.Action, err)
-		client.send(contracts.RpcDaemonToClient{
-			Type: "error",
-			Error: &contracts.HostErrorShape{
-				Code:    contracts.E_RUNTIME_FAILED,
-				Message: err.Error(),
-			},
-		})
+		refusePerson(client, msg.ID, err)
 		return
 	}
 
@@ -922,7 +776,7 @@ func (d *Daemon) handlePersonAct(op *babaOp, client *connectedClient, msg inboun
 			genAfter = nextGen
 			slot.setChange(&contracts.BabaChange{By: contracts.AuditActorPerson, Action: msg.Action, Summary: result.Summary, At: nowISO()})
 		}
-		_ = d.persistCheckpoint(ctx, slot, leader, genAfter)
+		_ = d.persistCheckpoint(ctx, slot, vm, genAfter)
 		d.emitStudioEvent(contracts.StudioEventBabasChanged, map[string]any{"babaId": slot.babaID})
 	}
 
@@ -935,7 +789,7 @@ func (d *Daemon) handlePersonAct(op *babaOp, client *connectedClient, msg inboun
 	}
 	d.babas.SetRoute(slot.babaID, route)
 
-	view, viewErr := callClientFor[contracts.ViewSnapshot](ctx, d, op, leader, func(id string) contracts.RpcDaemonToClient {
+	view, viewErr := callClientFor[contracts.ViewSnapshot](ctx, d, op, vm, func(id string) contracts.RpcDaemonToClient {
 		return contracts.RpcDaemonToClient{
 			Type:  "vm_view",
 			ID:    id,
@@ -943,6 +797,7 @@ func (d *Daemon) handlePersonAct(op *babaOp, client *connectedClient, msg inboun
 		}
 	})
 	if viewErr != nil {
+		refusePerson(client, msg.ID, viewErr)
 		return
 	}
 	normalizeViewSnapshot(&view)
@@ -972,18 +827,16 @@ func (d *Daemon) handlePersonAct(op *babaOp, client *connectedClient, msg inboun
 		View:      &viewCopy,
 	})
 
-	d.pushViewToFollowers(slot, genAfter, view, client.clientID)
+	d.showOnScreens(slot, genAfter, view, client.clientID)
 }
 
 func (d *Daemon) handlePersonView(op *babaOp, client *connectedClient, msg inboundClientFrame) {
 	ctx := context.Background()
 	slot := op.slot
 
-	leader := d.getLeaderClient(slot)
-	if leader == nil {
-		return
-	}
-	if err := leader.waitReady(ctx); err != nil {
+	vm, err := d.ensureRunnerLocked(ctx, slot)
+	if err != nil {
+		refusePerson(client, msg.ID, err)
 		return
 	}
 
@@ -997,7 +850,7 @@ func (d *Daemon) handlePersonView(op *babaOp, client *connectedClient, msg inbou
 	}
 	d.babas.SetRoute(slot.babaID, route)
 
-	view, err := callClientFor[contracts.ViewSnapshot](ctx, d, op, leader, func(id string) contracts.RpcDaemonToClient {
+	view, err := callClientFor[contracts.ViewSnapshot](ctx, d, op, vm, func(id string) contracts.RpcDaemonToClient {
 		return contracts.RpcDaemonToClient{
 			Type:  "vm_view",
 			ID:    id,
@@ -1006,6 +859,7 @@ func (d *Daemon) handlePersonView(op *babaOp, client *connectedClient, msg inbou
 	})
 	if err != nil {
 		d.logf("person_view error on %s: %v", slot.babaID, err)
+		refusePerson(client, msg.ID, err)
 		return
 	}
 	normalizeViewSnapshot(&view)
@@ -1017,20 +871,6 @@ func (d *Daemon) handlePersonView(op *babaOp, client *connectedClient, msg inbou
 		Gen:  gen,
 		View: &view,
 	})
-}
-
-// handleStateFlush saves what a leaving page holds, so that a page reload also keeps quiet changes.
-func (d *Daemon) handleStateFlush(client *connectedClient, data wsSocketData, rawState json.RawMessage) {
-	slot := d.getSlot(data.BabaID)
-	if slot == nil || slot.isReloading() || d.getLeaderClient(slot) != client {
-		return
-	}
-	var state any
-	if err := json.Unmarshal(rawState, &state); err != nil || state == nil {
-		return
-	}
-	snap, _ := d.babas.Get(data.BabaID)
-	_ = d.save(context.Background(), slot, slot.envelope(snap.Gen, state))
 }
 
 func (d *Daemon) serveSettingsWS(conn *websocket.Conn, clientID string, record launchTokenRecord) {

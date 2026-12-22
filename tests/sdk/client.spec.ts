@@ -1,11 +1,10 @@
-// Integration specs for browser client helper SDK against the Go host daemon (two-phase boot guard, connectBaba, follower bridge)
+// Integration specs for the browser client SDK against the Go host daemon: the UI guard, and tabs that show one running baba
 
 import { afterEach, describe, expect, it } from "bun:test"
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { connectBaba, createFollowerBridge, isHeadless, mountWhenInteractive } from "../../sdk/client/index.ts"
-import { defineBlueprint } from "../../sdk/core/index.ts"
+import { connectBaba, isHeadless, mountWhenInteractive } from "../../sdk/client/index.ts"
 import { startGoDaemon, type GoDaemonHandle } from "../support/go-daemon.ts"
 
 const tempDirs: string[] = []
@@ -48,7 +47,7 @@ describe("sdk/client helper SDK", () => {
     expect(mounted).toBe(true)
   })
 
-  it("connects browser leader + follower over Go daemon WS RPC and syncs live view updates", async () => {
+  it("shows one baba, run by the host, in two tabs", async () => {
     const dataDir = await mkdtemp(join(tmpdir(), "baba-cli-home-"))
     const home = await mkdtemp(join(tmpdir(), "baba-cli-proj-"))
     tempDirs.push(dataDir, home)
@@ -68,7 +67,17 @@ describe("sdk/client helper SDK", () => {
       }),
       "utf8",
     )
-    const programJs = `window.__baba = { view: (r) => ({ route: r, title: "C", facts: { n: 0 }, actions: [] }), act: () => ({ ok: true }), dump: () => ({ n: 0 }), load: () => {} }\n`
+    const programJs = `let n = 0
+window.__baba = {
+  view: (route) => ({ route, title: "Counter", facts: { n }, actions: [{ name: "inc", description: "Increment" }] }),
+  act: (action) => {
+    if (action !== "inc") return { ok: false, status: 422, reason: "unknown" }
+    n += 1
+    return { ok: true, summary: "n=" + n }
+  },
+  dump: () => ({ n }),
+  load: (s) => { n = s.n },
+}\n`
     await writeFile(join(skillDir, "blueprint.ts"), programJs, "utf8")
     await writeFile(join(distDir, "blueprint.js"), programJs, "utf8")
     await writeFile(
@@ -81,69 +90,48 @@ describe("sdk/client helper SDK", () => {
     daemons.push(daemon)
     const { info } = daemon
 
-    const makeProgram = () =>
-      defineBlueprint<{ n: number }>({
-        initial: () => ({ n: 0 }),
-        view: (s, route) => ({
-          route,
-          title: "Counter",
-          facts: { n: s.n },
-          actions: [{ name: "inc", description: "Increment" }],
-        }),
-        act: (s, action) => {
-          if (action !== "inc") {
-            return { ok: false, status: 422, reason: "unknown" }
-          }
-          s.n += 1
-
-          return { ok: true, summary: `n=${s.n}` }
-        },
-      })
-
-    const getToken = async () => {
+    const openTab = async () => {
       const res = await fetch(`http://127.0.0.1:${info.port}/`, {
         headers: { host: `counter.p-cnt1.localhost:${info.port}` },
       })
+      const token = res.headers.get("x-baba-launch-token")!
 
-      return res.headers.get("x-baba-launch-token")!
+      return connectBaba({
+        url: `ws://127.0.0.1:${info.port}/__baba/rpc?token=${encodeURIComponent(token)}&skill=counter&babaId=p-cnt1`,
+      })
     }
 
-    const tok1 = await getToken()
-    const tab1 = connectBaba({
-      url: `ws://127.0.0.1:${info.port}/__baba/rpc?token=${encodeURIComponent(tok1)}&skill=counter&babaId=p-cnt1`,
-      role: "browser",
-      program: makeProgram(),
+    // The page gets no program to run: the host keeps it.
+    const programForPage = await fetch(`http://127.0.0.1:${info.port}/blueprint.js`, {
+      headers: { host: `counter.p-cnt1.localhost:${info.port}` },
     })
+    expect(await programForPage.text()).not.toContain("__baba")
 
-    await pollUntil(() => tab1.role === "leader")
-
-    const tok2 = await getToken()
-    const tab2 = connectBaba({
-      url: `ws://127.0.0.1:${info.port}/__baba/rpc?token=${encodeURIComponent(tok2)}&skill=counter&babaId=p-cnt1`,
-      role: "browser",
-      program: makeProgram(),
-    })
-    const follower = createFollowerBridge(tab2)
+    const tab1 = await openTab()
+    const tab2 = await openTab()
     const pushedGens: number[] = []
-    follower.onView((ev) => pushedGens.push(ev.gen))
+    tab2.subscribe((ev) => pushedGens.push(ev.gen))
+    expect((await tab2.view("/")).view.facts.n).toBe(0)
 
-    await pollUntil(() => pushedGens.length >= 1)
-    expect(follower.getRole()).toBe("follower")
-
-    // Follower dispatches a gesture; Go daemon routes it to tab1 (leader), saves, and replies
-    const actRes = await follower.dispatch("inc")
+    // One tab acts, the host runs it, and the other tab is shown the result.
+    const actRes = await tab1.act("inc")
     expect(actRes.result.ok).toBe(true)
     expect(actRes.gen).toBe(1)
     expect(actRes.view?.facts.n).toBe(1)
-
-    // An asked-for view answers the asker only; the gesture's own push is the last thing listeners hear.
     await pollUntil(() => pushedGens.includes(1))
+    expect(tab2.gen).toBe(1)
+
+    // An asked-for view answers the asker only.
     const heard = pushedGens.length
-    const own = await follower.refresh("/")
+    const own = await tab2.view("/")
     expect(own.view.facts.n).toBe(1)
     expect(pushedGens.length).toBe(heard)
 
+    // The baba runs on when a tab leaves.
     tab1.close?.()
+    expect((await tab2.act("inc")).view?.facts.n).toBe(2)
+    expect((await tab2.act("nope")).result).toMatchObject({ ok: false, status: 422 })
+
     tab2.close?.()
   })
 })

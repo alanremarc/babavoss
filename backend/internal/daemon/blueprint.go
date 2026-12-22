@@ -1,15 +1,15 @@
-// Shows a baba again on its open pages after its program heard that blueprint state changed.
+// Shows a baba again on its screens after its program heard that blueprint state changed.
 package daemon
 
 import (
 	"github.com/alanremarc/babavoss/backend/internal/contracts"
 )
 
-// showBlueprintChange asks the program for its view and pushes it to every page of the baba. The change reached the program
-// first, on the same connection, so the view already knows it.
+// showBlueprintChange asks the program for its view and shows it on every screen of the baba. The change reached the
+// program first, on the same connection, so the view already knows it.
 func (d *Daemon) showBlueprintChange(client *connectedClient, babaID string) {
 	slot := d.getSlot(babaID)
-	if slot == nil || client.role != contracts.ClientRoleBrowser {
+	if slot == nil || len(slot.screens()) == 0 {
 		return
 	}
 	op, err := slot.beginOp(client.ctx, contracts.AuditActorSystem, func(contracts.HeldCall) {})
@@ -18,7 +18,7 @@ func (d *Daemon) showBlueprintChange(client *connectedClient, babaID string) {
 	}
 	defer op.end()
 	snap, ok := d.babas.Get(babaID)
-	if !ok || d.getLeaderClient(slot) != client {
+	if !ok || d.runner(slot) != client {
 		return
 	}
 	route := snap.Route
@@ -33,5 +33,5 @@ func (d *Daemon) showBlueprintChange(client *connectedClient, babaID string) {
 	}
 	normalizeViewSnapshot(&view)
 	slot.setTitle(view.Title)
-	d.pushViewToFollowers(slot, snap.Gen, view, "")
+	d.showOnScreens(slot, snap.Gen, view, "")
 }

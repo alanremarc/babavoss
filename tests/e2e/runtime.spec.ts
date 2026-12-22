@@ -1,4 +1,4 @@
-// End-to-end black-box runtime verification across the Go `baba` binary, QuickJS headless sandbox, WS browser promotion, live reload, held host calls, audit, and the agent journal
+// End-to-end black-box runtime verification across the Go `baba` binary, the QuickJS VM, a browser tab as a screen, live reload, held host calls, audit, and the agent journal
 
 import { afterEach, describe, expect, it } from "bun:test"
 import { cp, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises"
@@ -6,7 +6,6 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import type { ApiBabasResponse, ApiHeldCallsResponse, AuditEvent, SaveEnvelope } from "../../sdk/contracts/index.ts"
 import { connectBaba } from "../../sdk/client/index.ts"
-import { createImagineBlueprint } from "../../skills/imagine/blueprint.ts"
 import { REPO_ROOT, runGoBaba, startGoDaemon, type GoDaemonHandle } from "../support/go-daemon.ts"
 
 const tempDirs: string[] = []
@@ -42,7 +41,7 @@ afterEach(async () => {
 })
 
 describe("Baba Studio Go binary E2E runtime", () => {
-  it("runs babaId open -> headless QJS act + auto-checkpoint -> browser promotion + notice -> 409 conflict -> held call approve + decline -> close & resume -> audit diagnose -> live reload & bootId rotation", async () => {
+  it("runs babaId open -> headless QJS act + auto-checkpoint -> a tab joins + notice -> 409 conflict -> held call approve + decline -> close & resume -> audit diagnose -> live reload & bootId rotation", async () => {
     const dataDir = await makeTempDir("baba-e2e-home-")
     const home = await makeTempDir("baba-e2e-proj-")
 
@@ -111,7 +110,7 @@ describe("Baba Studio Go binary E2E runtime", () => {
     expect(reviewBatch.stdout).toContain(`200 OK review (${reviewBabaId}) (gen 1)`)
     expect(reviewBatch.stdout).toContain(`200 OK review (${reviewBabaId}) (gen 1, quiet)`)
 
-    // 2. Real browser tab connects to imagineBabaId -> promotes headless to browser preserving state + emits notice
+    // 2. A browser tab joins imagineBabaId as a screen -> same running baba, same state + a notice for the agent
     const htmlRes = await fetch(`http://127.0.0.1:${info.port}/`, {
       headers: { host: `imagine.${imagineBabaId}.localhost:${info.port}` },
     })
@@ -119,23 +118,12 @@ describe("Baba Studio Go binary E2E runtime", () => {
     const launchToken = htmlRes.headers.get("x-baba-launch-token")!
     expect(launchToken).toBeTruthy()
 
-    let browserHostRef: ReturnType<typeof connectBaba>["host"] | undefined
-    const browserProgram = createImagineBlueprint(() => browserHostRef)
     const browserTab = connectBaba({
       url: `ws://127.0.0.1:${info.port}/__baba/rpc?token=${encodeURIComponent(launchToken)}&skill=imagine&babaId=${imagineBabaId}`,
-      role: "browser",
-      program: browserProgram,
     })
-    browserHostRef = browserTab.host
-
-    await pollUntil(async () => {
-      if (browserTab.role !== "leader") {
-        return false
-      }
-      const v = await browserProgram.view("/")
-
-      return v.facts.activeBoardKey === "local/arch"
-    })
+    const shown = await browserTab.view("/")
+    expect(shown.gen).toBe(1)
+    expect(shown.view.facts.activeBoardKey).toBe("local/arch")
 
     // Confirm `baba list` reports browser runtime and person-opened notice
     const babasAfterOpen = await runGoBaba(["list"], { dataDir, cwd: home })
@@ -165,7 +153,7 @@ describe("Baba Studio Go binary E2E runtime", () => {
     expect(liveAgentAct.exitCode).toBe(0)
     expect(liveAgentAct.stdout).toContain(`200 OK imagine (${imagineBabaId}) (gen 3)`)
 
-    const browserViewNow = await browserProgram.view("/")
+    const browserViewNow = (await browserTab.view("/")).view
     const activeBoardNow = browserViewNow.facts.active as { widgets: unknown[] }
     expect(activeBoardNow.widgets.length).toBe(2)
 
@@ -188,8 +176,7 @@ describe("Baba Studio Go binary E2E runtime", () => {
 
     const answerHeldCall = async (approve: boolean): Promise<void> => {
       const { data } = await daemon.api<ApiHeldCallsResponse>("/__api/calls")
-      // This tab is a bare client without the page's injected bridge, so the host cannot tell the cause and says so.
-      expect(data.calls.map((c) => [c.label, c.kind, c.cause.actor])).toEqual([["Change blueprint state", "change", "system"]])
+      expect(data.calls.map((c) => [c.label, c.kind, c.cause.actor])).toEqual([["Change blueprint state", "change", "agent"]])
       const answered = await daemon.api<ApiHeldCallsResponse>(`/__api/calls/${data.calls[0]!.id}`, {
         method: "POST",
         body: JSON.stringify({ approve }),
@@ -217,18 +204,25 @@ describe("Baba Studio Go binary E2E runtime", () => {
     expect(await readSavedGen()).toBe(5)
     expect(await readFile(blueprintFile, "utf8")).not.toContain("three")
 
-    // 5. Close browser tab -> its state stays in the home -> visible in `baba list --all` and resumable!
+    // 5. Close the browser tab -> the baba runs on, on no screen, and the agent hears that the person left
     browserTab.close?.()
-    await pollUntil(async () => {
+    const runtimeNow = async (): Promise<string | undefined> => {
       const { data } = await daemon.api<ApiBabasResponse>("/__api/babas?all=1&peek=1")
-      const found = data.babas.find((p) => p.babaId === imagineBabaId)
 
-      return found?.runtime === "closed"
-    })
+      return data.babas.find((p) => p.babaId === imagineBabaId)?.runtime
+    }
+    await pollUntil(async () => (await runtimeNow()) === "headless")
 
+    const afterTab = await runGoBaba(["list"], { dataDir, cwd: home })
+    expect(afterTab.exitCode).toBe(0)
+    expect(afterTab.stdout).toContain(`notice: closed by person: imagine (${imagineBabaId})`)
+    expect(afterTab.stdout).toContain(`${imagineBabaId}  imagine  [headless]  gen=5`)
+
+    // Close it -> its state stays in the home -> visible in `baba list --all` and resumable!
+    expect((await runGoBaba(["close", imagineBabaId], { dataDir, cwd: home })).exitCode).toBe(0)
+    expect(await runtimeNow()).toBe("closed")
     const allBabas = await runGoBaba(["list", "--all"], { dataDir, cwd: home })
     expect(allBabas.exitCode).toBe(0)
-    expect(allBabas.stdout).toContain(`notice: closed by person: imagine (${imagineBabaId})`)
     expect(allBabas.stdout).toContain(`${imagineBabaId}  imagine  [closed]  gen=5`)
 
     // Reopen/read closed babaId -> it goes on from its saved state
@@ -595,20 +589,20 @@ window.__surface = {
     expect((await run("old-one", "/", "--full")).stdout).toContain("n: 1")
   })
 
-  it("never saves over a state that the program in a tab refused", async () => {
-    const dataDir = await makeTempDir("baba-e2e-refuse-data-")
-    const home = await makeTempDir("baba-e2e-refuse-home-")
+  it("makes a page a screen of its baba through the script the host puts into it", async () => {
+    const dataDir = await makeTempDir("baba-e2e-screen-data-")
+    const home = await makeTempDir("baba-e2e-screen-home-")
     const dir = join(home, ".agents", "skills", "count")
     await mkdir(join(dir, "dist"), { recursive: true })
     await writeFile(join(dir, "SKILL.md"), "---\nname: count\ndescription: count\n---\n\n# Count\n")
     await writeFile(join(dir, "blueprint.json"), JSON.stringify({ schemaVersion: 1, name: "count", version: "0.1.0", description: "Count", entry: "./blueprint.ts", dist: "./dist" }))
-    await writeFile(join(dir, "dist", "index.html"), "<!doctype html><html><head></head><body></body></html>")
+    await writeFile(join(dir, "dist", "index.html"), `<!doctype html><html><head></head><body><script type="module" src="/blueprint.js"></script></body></html>`)
     await writeFile(
       join(dir, "dist", "blueprint.js"),
       `let n = 0
 window.__baba = {
   view: (route) => ({ route, title: "Count", facts: { n }, actions: [{ name: "inc", description: "Add one" }] }),
-  act: () => (n++, { ok: true, summary: "n=" + n }),
+  act: (name) => name === "inc" ? (n++, { ok: true, summary: "n=" + n }) : { ok: false, status: 422, reason: "no such action" },
   dump: () => ({ n }),
   load: (s) => { n = s.n },
 }
@@ -617,35 +611,56 @@ window.__baba = {
     const daemon = await startGoDaemon({ dataDir, home })
     daemons.push(daemon)
     const run = (...args: string[]) => runGoBaba([...args, "--home", home], { dataDir, cwd: home })
-    const savedState = async () => (JSON.parse(await readFile(join(home, ".baba", "babas", "count-one", "state.json"), "utf8")) as SaveEnvelope).state
+    const fromBaba = (path: string) => fetch(`http://127.0.0.1:${daemon.info.port}${path}`, { headers: { Host: `count.count-one.localhost:${daemon.info.port}` } })
+    const runtime = async () => (await daemon.api<ApiBabasResponse>("/__api/babas?all=1&peek=1")).data.babas.find((b) => b.babaId === "count-one")?.runtime
 
     expect((await run("open", "count", "--id", "count-one", "--headless")).exitCode).toBe(0)
     expect((await run("count-one", "inc", "--gen", "0")).exitCode).toBe(0)
-    await run("close", "count-one")
-    expect(await savedState()).toEqual({ n: 1 })
 
-    // The page's own script, as the host serves it, around a program that cannot read the state.
-    const html = await (await fetch(`http://127.0.0.1:${daemon.info.port}/`, { headers: { Host: `count.count-one.localhost:${daemon.info.port}` } })).text()
-    const script = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1]!).find((code) => code.includes("lease_assigned"))
+    // The page gets its own script and an empty module where the program was: the host runs the program.
+    const html = await (await fromBaba("/")).text()
+    const script = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1]!).find((code) => code.includes("person_view"))
     expect(script).toBeTruthy()
-    let n = 0
-    const page = {
-      addEventListener() {},
-      __baba: {
-        view: (route: string) => ({ route, title: "Count", facts: { n }, actions: [{ name: "inc", description: "Add one" }] }),
-        act: () => (n++, { ok: true }),
-        dump: () => ({ n }),
-        load: () => {
-          throw new Error("unknown shape")
-        },
-      },
-    }
-    new Function("window", script!)(page)
-    await pollUntil(async () => (await daemon.api<ApiBabasResponse>("/__api/babas?all=1&peek=1")).data.babas.some((b) => b.babaId === "count-one" && b.runtime === "browser"))
+    expect(await (await fromBaba("/blueprint.js")).text()).not.toContain("__baba")
 
-    const act = await run("count-one", "inc", "--gen", "1")
-    expect(act.exitCode).not.toBe(0)
-    expect(act.stdout + act.stderr).toContain("cannot read its saved state: unknown shape")
-    expect(await savedState()).toEqual({ n: 1 })
+    interface Shown {
+      readonly gen: number
+      readonly view?: { readonly facts: { readonly n: number }; readonly handles: readonly unknown[] }
+      readonly result?: { readonly ok: boolean; readonly reason?: string }
+    }
+    interface PageBridge {
+      readonly role: string
+      readonly gen: number
+      view(route?: string): Promise<Shown>
+      act(action: string, payload?: unknown): Promise<Shown>
+      subscribe(listener: (event: Shown) => void): () => void
+    }
+    const page: { addEventListener(): void; __babaBridge?: PageBridge; __baba?: unknown } = { addEventListener() {} }
+    new Function("window", script!)(page)
+    const bridge = page.__babaBridge!
+    const heard: number[] = []
+    bridge.subscribe((event) => heard.push(event.gen))
+
+    const first = await bridge.view("/")
+    expect([first.gen, first.view?.facts.n]).toEqual([1, 1])
+    expect(first.view?.handles).toHaveLength(1) // pages built before actions read them as handles
+    expect(bridge.role).toBe("leader") // and such pages ask whether they may act
+    expect(page.__baba).toBeUndefined()
+    expect(await runtime()).toBe("browser")
+
+    // The agent changes the baba, and the page hears of it.
+    expect((await run("count-one", "inc", "--gen", "1")).exitCode).toBe(0)
+    await pollUntil(() => heard.includes(2))
+
+    // The person acts through the page, in the same running program.
+    const acted = await bridge.act("inc")
+    expect([acted.gen, acted.result?.ok, acted.view?.facts.n]).toEqual([3, true, 3])
+    expect((await bridge.act("nope")).result).toMatchObject({ ok: false, reason: "no such action" })
+    expect((await run("count-one", "/", "--full")).stdout).toContain("(gen 3)")
+
+    // Put to sleep, the baba ends the page's connection, and the page's requests fail at once.
+    expect((await run("close", "count-one")).exitCode).toBe(0)
+    await pollUntil(async () => bridge.view("/").then(() => false, () => true))
+    expect(await runtime()).toBe("closed")
   })
 })

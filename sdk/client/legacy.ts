@@ -1,14 +1,25 @@
 // Names `babavoss/client` had before babas: tasks were `surfaces`, and actions were `handles`
 
 import type { ActResult, BabaProgram, BabaView, HostCapabilityClient, ShownView, SurfaceGlobal } from "../contracts/index.ts"
-import { connectBaba, getBabaId, getBabaView, registerBaba, type ConnectBabaOptions, type LeaseRole, type RoleChangeEvent } from "./index.ts"
+import { connectBaba, getBabaId, getBabaView, getHost, registerBaba, type ConnectBabaOptions } from "./index.ts"
 
-/** @deprecated Use `LeaseRole`. */
+/** @deprecated A page no longer runs the program, so it has no role. */
+export type LeaseRole = "leader" | "follower"
+
+/** @deprecated A page no longer runs the program, so it has no role. */
 export type SurfaceLeaseRole = LeaseRole
 
+/** @deprecated A page no longer runs the program, so its role never changes. */
+export interface RoleChangeEvent {
+  readonly role: LeaseRole
+  readonly gen: number
+}
+
 /** @deprecated Use `ConnectBabaOptions`. */
-export interface ConnectSurfaceOptions extends Omit<ConnectBabaOptions, "program"> {
+export interface ConnectSurfaceOptions extends ConnectBabaOptions {
   readonly surface?: SurfaceGlobal
+  readonly role?: "browser" | "headless"
+  readonly steal?: boolean
 }
 
 /** @deprecated Use `BabaBridge`. Its views carry `handles` beside `actions`. */
@@ -42,18 +53,21 @@ export function registerSurface<T extends SurfaceGlobal>(surface: T): T {
   return surface
 }
 
-/** @deprecated Use `connectBaba`. */
-export function connectSurface({ surface, ...options }: ConnectSurfaceOptions = {}): SurfaceBridgeClient {
-  const bridge = connectBaba({ ...options, ...(surface ? { program: surface as unknown as BabaProgram } : {}) })
+/** @deprecated Use `connectBaba`, and `registerBaba` for the program. */
+export function connectSurface({ surface, url }: ConnectSurfaceOptions = {}): SurfaceBridgeClient {
+  if (surface) {
+    registerSurface(surface)
+  }
+  const bridge = connectBaba(url ? { url } : {})
 
   return {
-    get role(): LeaseRole {
-      return bridge.role
-    },
+    role: "leader",
     get gen(): number {
       return bridge.gen
     },
-    host: bridge.host,
+    get host(): HostCapabilityClient {
+      return getHost()
+    },
     view: async (route) => {
       const res = await bridge.view(route)
 
@@ -65,8 +79,8 @@ export function connectSurface({ surface, ...options }: ConnectSurfaceOptions = 
       return { ...res, ...(view ? { view: withHandles(view) } : {}) }
     },
     subscribe: (listener) => bridge.subscribe((event) => listener({ ...event, view: withHandles(event.view) })),
-    onRoleChange: (listener) => bridge.onRoleChange(listener),
-    stealLease: () => bridge.stealLease(),
+    onRoleChange: () => () => {},
+    stealLease: () => {},
     close: () => bridge.close?.(),
   }
 }

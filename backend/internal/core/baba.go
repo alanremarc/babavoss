@@ -1,4 +1,4 @@
-// Pure thread-safe BabaRegistry state machine (keyed by babaId), headless-to-browser promotion, and notice queue.
+// Pure thread-safe BabaRegistry (keyed by babaId): which babas are awake, who sees them, and the notices for agents.
 package core
 
 import (
@@ -12,38 +12,29 @@ import (
 )
 
 type babaRecord struct {
-	babaID            string
-	skill             string
-	homeDir           string
-	state             contracts.BabaState
-	leaderClientID    *string
-	followerClientIDs []string
-	gen               int
-	route             string
-	createdAt         string
-	updatedAt         string
+	babaID    string
+	skill     string
+	homeDir   string
+	runner    string   // the VM that runs the baba, "" while it sleeps
+	screens   []string // the browser tabs that show it
+	gen       int
+	route     string
+	createdAt string
+	updatedAt string
 }
 
-// WakeHeadlessResult is returned by BabaRegistry.WakeHeadless.
-type WakeHeadlessResult struct {
-	Effect   *contracts.BabaTransitionEffect
-	Snapshot contracts.BabaSnapshot
+func (rec *babaRecord) state() contracts.BabaState {
+	switch {
+	case rec.runner == "":
+		return contracts.BabaStateClosed
+	case len(rec.screens) == 0:
+		return contracts.BabaStateHeadless
+	default:
+		return contracts.BabaStateBrowser
+	}
 }
 
-// BrowserConnectResult is returned by BabaRegistry.ConnectBrowser.
-type BrowserConnectResult struct {
-	AssignedRole contracts.LeaseRole
-	Effect       *contracts.BabaTransitionEffect
-	Snapshot     contracts.BabaSnapshot
-}
-
-// DisconnectResult is returned by BabaRegistry.DisconnectClient and CloseBaba.
-type DisconnectResult struct {
-	Effect   *contracts.BabaTransitionEffect
-	Snapshot *contracts.BabaSnapshot
-}
-
-// BabaRegistry manages baba lifecycle states, leases, and human-first notices.
+// BabaRegistry knows every baba the host has met: its state, its gen, and the notices agents have not read yet.
 type BabaRegistry struct {
 	mu      sync.RWMutex
 	babas   map[string]*babaRecord
@@ -77,26 +68,23 @@ func babaStateToRuntime(state contracts.BabaState) contracts.BabaRuntimeKind {
 }
 
 func (r *BabaRegistry) toSnapshotLocked(rec *babaRecord) contracts.BabaSnapshot {
-	var leader *string
-	if rec.leaderClientID != nil {
-		v := *rec.leaderClientID
-		leader = &v
+	var runner *string
+	if rec.runner != "" {
+		v := rec.runner
+		runner = &v
 	}
-	followers := make([]string, len(rec.followerClientIDs))
-	copy(followers, rec.followerClientIDs)
-
 	return contracts.BabaSnapshot{
-		BabaID:            rec.babaID,
-		Skill:             rec.skill,
-		HomeDir:           rec.homeDir,
-		State:             rec.state,
-		Runtime:           babaStateToRuntime(rec.state),
-		LeaderClientID:    leader,
-		FollowerClientIDs: followers,
-		Gen:               rec.gen,
-		Route:             rec.route,
-		CreatedAt:         rec.createdAt,
-		UpdatedAt:         rec.updatedAt,
+		BabaID:          rec.babaID,
+		Skill:           rec.skill,
+		HomeDir:         rec.homeDir,
+		State:           rec.state(),
+		Runtime:         babaStateToRuntime(rec.state()),
+		RunnerClientID:  runner,
+		ScreenClientIDs: slices.Clone(rec.screens),
+		Gen:             rec.gen,
+		Route:           rec.route,
+		CreatedAt:       rec.createdAt,
+		UpdatedAt:       rec.updatedAt,
 	}
 }
 
@@ -109,7 +97,7 @@ func (r *BabaRegistry) pushNoticeLocked(babaID, skill string, kind contracts.Bab
 	})
 }
 
-// Register creates or updates a baba record in CLOSED state with initialGen.
+// Register adds a sleeping baba at initialGen, or moves a known one to homeDir.
 func (r *BabaRegistry) Register(babaID, skill, homeDir string, initialGen int) contracts.BabaSnapshot {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -123,16 +111,13 @@ func (r *BabaRegistry) Register(babaID, skill, homeDir string, initialGen int) c
 
 	ts := r.now()
 	created := &babaRecord{
-		babaID:            babaID,
-		skill:             skill,
-		homeDir:           homeDir,
-		state:             contracts.BabaStateClosed,
-		leaderClientID:    nil,
-		followerClientIDs: make([]string, 0),
-		gen:               initialGen,
-		route:             "/",
-		createdAt:         ts,
-		updatedAt:         ts,
+		babaID:    babaID,
+		skill:     skill,
+		homeDir:   homeDir,
+		gen:       initialGen,
+		route:     "/",
+		createdAt: ts,
+		updatedAt: ts,
 	}
 	r.babas[babaID] = created
 	return r.toSnapshotLocked(created)
@@ -157,7 +142,7 @@ func (r *BabaRegistry) List(includeClosed bool) []contracts.BabaSnapshot {
 
 	out := make([]contracts.BabaSnapshot, 0, len(r.babas))
 	for _, rec := range r.babas {
-		if includeClosed || rec.state != contracts.BabaStateClosed {
+		if includeClosed || rec.runner != "" {
 			out = append(out, r.toSnapshotLocked(rec))
 		}
 	}
@@ -220,280 +205,93 @@ func (r *BabaRegistry) SetRoute(babaID, route string) {
 	}
 }
 
-// WakeHeadless transitions a CLOSED baba to HEADLESS with clientID as leader.
-func (r *BabaRegistry) WakeHeadless(babaID, clientID string) (WakeHeadlessResult, error) {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-
-	rec, ok := r.babas[babaID]
-	if !ok {
-		return WakeHeadlessResult{}, fmt.Errorf("unknown babaId: %s", babaID)
+// change reports how rec's state moved from before, or nil when it did not.
+func (r *BabaRegistry) change(rec *babaRecord, before contracts.BabaState, reason contracts.BabaTransitionReason) *contracts.BabaTransitionEffect {
+	after := rec.state()
+	if after == before {
+		return nil
 	}
-
-	if rec.state != contracts.BabaStateClosed {
-		return WakeHeadlessResult{
-			Effect:   nil,
-			Snapshot: r.toSnapshotLocked(rec),
-		}, nil
-	}
-
-	from := rec.state
-	idCopy := clientID
-	rec.state = contracts.BabaStateHeadless
-	rec.leaderClientID = &idCopy
-	rec.followerClientIDs = make([]string, 0)
 	rec.updatedAt = r.now()
-
-	effect := &contracts.BabaTransitionEffect{
-		From:            from,
-		To:              contracts.BabaStateHeadless,
-		Reason:          contracts.BabaTransitionOpenHeadless,
-		PromoteClientID: clientID,
-	}
-
-	return WakeHeadlessResult{
-		Effect:   effect,
-		Snapshot: r.toSnapshotLocked(rec),
-	}, nil
+	return &contracts.BabaTransitionEffect{From: before, To: after, Reason: reason}
 }
 
-// ConnectBrowser attaches a browser client, promoting CLOSED/HEADLESS babas, handling steal or follower assignment.
-func (r *BabaRegistry) ConnectBrowser(babaID, clientID string, steal, notifyPerson bool) (BrowserConnectResult, error) {
+// Wake makes clientID the VM that runs a sleeping baba. An awake baba keeps the VM it has.
+func (r *BabaRegistry) Wake(babaID, clientID string) (*contracts.BabaTransitionEffect, contracts.BabaSnapshot, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 
 	rec, ok := r.babas[babaID]
 	if !ok {
-		return BrowserConnectResult{}, fmt.Errorf("unknown babaId: %s", babaID)
+		return nil, contracts.BabaSnapshot{}, fmt.Errorf("unknown babaId: %s", babaID)
 	}
-
-	if rec.state == contracts.BabaStateClosed {
-		idCopy := clientID
-		rec.state = contracts.BabaStateBrowser
-		rec.leaderClientID = &idCopy
-		rec.followerClientIDs = make([]string, 0)
-		rec.updatedAt = r.now()
-
-		effect := &contracts.BabaTransitionEffect{
-			From:            contracts.BabaStateClosed,
-			To:              contracts.BabaStateBrowser,
-			Reason:          contracts.BabaTransitionOpenBrowser,
-			PromoteClientID: clientID,
-		}
-		if notifyPerson {
-			r.pushNoticeLocked(babaID, rec.skill, contracts.BabaNoticeOpenedByPerson)
-			effect.Notice = contracts.BabaNoticeOpenedByPerson
-		}
-
-		return BrowserConnectResult{
-			AssignedRole: contracts.LeaseRoleLeader,
-			Effect:       effect,
-			Snapshot:     r.toSnapshotLocked(rec),
-		}, nil
+	if rec.runner != "" {
+		return nil, r.toSnapshotLocked(rec), nil
 	}
-
-	if rec.state == contracts.BabaStateHeadless {
-		var priorHeadless string
-		if rec.leaderClientID != nil {
-			priorHeadless = *rec.leaderClientID
-		}
-		idCopy := clientID
-		rec.state = contracts.BabaStateBrowser
-		rec.leaderClientID = &idCopy
-		rec.followerClientIDs = make([]string, 0)
-		rec.updatedAt = r.now()
-
-		effect := &contracts.BabaTransitionEffect{
-			From:            contracts.BabaStateHeadless,
-			To:              contracts.BabaStateBrowser,
-			Reason:          contracts.BabaTransitionPromoteBrowser,
-			DrainHeadless:   true,
-			StopHeadless:    true,
-			DemoteClientID:  priorHeadless,
-			PromoteClientID: clientID,
-		}
-		if notifyPerson {
-			r.pushNoticeLocked(babaID, rec.skill, contracts.BabaNoticeOpenedByPerson)
-			effect.Notice = contracts.BabaNoticeOpenedByPerson
-		}
-
-		return BrowserConnectResult{
-			AssignedRole: contracts.LeaseRoleLeader,
-			Effect:       effect,
-			Snapshot:     r.toSnapshotLocked(rec),
-		}, nil
+	rec.runner = clientID
+	reason := contracts.BabaTransitionOpenHeadless
+	if len(rec.screens) > 0 {
+		reason = contracts.BabaTransitionOpenBrowser
 	}
-
-	if rec.leaderClientID != nil && *rec.leaderClientID == clientID {
-		return BrowserConnectResult{
-			AssignedRole: contracts.LeaseRoleLeader,
-			Effect:       nil,
-			Snapshot:     r.toSnapshotLocked(rec),
-		}, nil
-	}
-
-	if steal && rec.leaderClientID != nil {
-		priorLeader := *rec.leaderClientID
-		rec.followerClientIDs = slices.DeleteFunc(rec.followerClientIDs, func(id string) bool {
-			return id == clientID
-		})
-		if !slices.Contains(rec.followerClientIDs, priorLeader) {
-			rec.followerClientIDs = append(rec.followerClientIDs, priorLeader)
-		}
-		idCopy := clientID
-		rec.leaderClientID = &idCopy
-		rec.updatedAt = r.now()
-
-		return BrowserConnectResult{
-			AssignedRole: contracts.LeaseRoleLeader,
-			Effect: &contracts.BabaTransitionEffect{
-				From:            contracts.BabaStateBrowser,
-				To:              contracts.BabaStateBrowser,
-				Reason:          contracts.BabaTransitionTabSteal,
-				DemoteClientID:  priorLeader,
-				PromoteClientID: clientID,
-			},
-			Snapshot: r.toSnapshotLocked(rec),
-		}, nil
-	}
-
-	if !slices.Contains(rec.followerClientIDs, clientID) {
-		rec.followerClientIDs = append(rec.followerClientIDs, clientID)
-	}
-
-	return BrowserConnectResult{
-		AssignedRole: contracts.LeaseRoleFollower,
-		Effect:       nil,
-		Snapshot:     r.toSnapshotLocked(rec),
-	}, nil
+	effect := r.change(rec, contracts.BabaStateClosed, reason)
+	return effect, r.toSnapshotLocked(rec), nil
 }
 
-// DisconnectClient detaches a follower or leader client, failing over to the next follower or closing the baba.
-func (r *BabaRegistry) DisconnectClient(babaID, clientID string, reason contracts.BabaTransitionReason, notifyPerson bool) DisconnectResult {
+// SetScreens says which browser tabs show a baba now. The first one to come and the last one to leave change its state,
+// and with notifyPerson an agent hears of it.
+func (r *BabaRegistry) SetScreens(babaID string, clientIDs []string, notifyPerson bool) (*contracts.BabaTransitionEffect, contracts.BabaSnapshot) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 
-	if reason == "" {
-		reason = contracts.BabaTransitionTabClose
-	}
-
 	rec, ok := r.babas[babaID]
 	if !ok {
-		return DisconnectResult{Effect: nil, Snapshot: nil}
+		return nil, contracts.BabaSnapshot{}
 	}
-
-	if slices.Contains(rec.followerClientIDs, clientID) {
-		rec.followerClientIDs = slices.DeleteFunc(rec.followerClientIDs, func(id string) bool {
-			return id == clientID
-		})
-		snap := r.toSnapshotLocked(rec)
-		return DisconnectResult{Effect: nil, Snapshot: &snap}
+	before := rec.state()
+	rec.screens = slices.Clone(clientIDs)
+	reason, notice := contracts.BabaTransitionOpenBrowser, contracts.BabaNoticeOpenedByPerson
+	if len(rec.screens) == 0 {
+		reason, notice = contracts.BabaTransitionTabClose, contracts.BabaNoticeClosedByPerson
 	}
-
-	if rec.leaderClientID == nil || *rec.leaderClientID != clientID {
-		snap := r.toSnapshotLocked(rec)
-		return DisconnectResult{Effect: nil, Snapshot: &snap}
+	effect := r.change(rec, before, reason)
+	if effect != nil && notifyPerson {
+		r.pushNoticeLocked(babaID, rec.skill, notice)
+		effect.Notice = notice
 	}
-
-	if rec.state == contracts.BabaStateHeadless {
-		rec.state = contracts.BabaStateClosed
-		rec.leaderClientID = nil
-		rec.updatedAt = r.now()
-		effReason := reason
-		if effReason == contracts.BabaTransitionTabClose {
-			effReason = contracts.BabaTransitionIdleEvict
-		}
-		snap := r.toSnapshotLocked(rec)
-		return DisconnectResult{
-			Effect: &contracts.BabaTransitionEffect{
-				From:   contracts.BabaStateHeadless,
-				To:     contracts.BabaStateClosed,
-				Reason: effReason,
-			},
-			Snapshot: &snap,
-		}
-	}
-
-	if rec.state == contracts.BabaStateBrowser {
-		if len(rec.followerClientIDs) > 0 {
-			nextLeader := rec.followerClientIDs[0]
-			rec.followerClientIDs = rec.followerClientIDs[1:]
-			idCopy := nextLeader
-			rec.leaderClientID = &idCopy
-			rec.updatedAt = r.now()
-			snap := r.toSnapshotLocked(rec)
-			return DisconnectResult{
-				Effect: &contracts.BabaTransitionEffect{
-					From:            contracts.BabaStateBrowser,
-					To:              contracts.BabaStateBrowser,
-					Reason:          contracts.BabaTransitionTabClose,
-					PromoteClientID: nextLeader,
-				},
-				Snapshot: &snap,
-			}
-		}
-
-		rec.state = contracts.BabaStateClosed
-		rec.leaderClientID = nil
-		rec.updatedAt = r.now()
-
-		effect := &contracts.BabaTransitionEffect{
-			From:   contracts.BabaStateBrowser,
-			To:     contracts.BabaStateClosed,
-			Reason: reason,
-		}
-		if notifyPerson && reason == contracts.BabaTransitionTabClose {
-			r.pushNoticeLocked(babaID, rec.skill, contracts.BabaNoticeClosedByPerson)
-			effect.Notice = contracts.BabaNoticeClosedByPerson
-		}
-
-		snap := r.toSnapshotLocked(rec)
-		return DisconnectResult{
-			Effect:   effect,
-			Snapshot: &snap,
-		}
-	}
-
-	snap := r.toSnapshotLocked(rec)
-	return DisconnectResult{Effect: nil, Snapshot: &snap}
+	return effect, r.toSnapshotLocked(rec)
 }
 
-// CloseBaba transitions an active baba directly to CLOSED and clears all leases.
-func (r *BabaRegistry) CloseBaba(babaID string, reason contracts.BabaTransitionReason) DisconnectResult {
+// DropRunner takes the baba from the VM clientID, or from whichever VM runs it when clientID is empty. Its screens stay,
+// so the next VM shows on them.
+func (r *BabaRegistry) DropRunner(babaID, clientID string, reason contracts.BabaTransitionReason) *contracts.BabaTransitionEffect {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+
+	rec, ok := r.babas[babaID]
+	if !ok || rec.runner == "" || (clientID != "" && rec.runner != clientID) {
+		return nil
+	}
+	before := rec.state()
+	rec.runner = ""
+	return r.change(rec, before, reason)
+}
+
+// Sleep marks a baba as asleep and on no screen.
+func (r *BabaRegistry) Sleep(babaID string, reason contracts.BabaTransitionReason) (*contracts.BabaTransitionEffect, *contracts.BabaSnapshot) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 
 	if reason == "" {
 		reason = contracts.BabaTransitionClose
 	}
-
 	rec, ok := r.babas[babaID]
 	if !ok {
-		return DisconnectResult{Effect: nil, Snapshot: nil}
+		return nil, nil
 	}
-
-	if rec.state == contracts.BabaStateClosed {
-		snap := r.toSnapshotLocked(rec)
-		return DisconnectResult{Effect: nil, Snapshot: &snap}
-	}
-
-	from := rec.state
-	rec.state = contracts.BabaStateClosed
-	rec.leaderClientID = nil
-	rec.followerClientIDs = make([]string, 0)
-	rec.updatedAt = r.now()
-
-	effect := &contracts.BabaTransitionEffect{
-		From:         from,
-		To:           contracts.BabaStateClosed,
-		Reason:       reason,
-		StopHeadless: from == contracts.BabaStateHeadless,
-	}
+	before := rec.state()
+	rec.runner, rec.screens = "", nil
+	effect := r.change(rec, before, reason)
 	snap := r.toSnapshotLocked(rec)
-	return DisconnectResult{
-		Effect:   effect,
-		Snapshot: &snap,
-	}
+	return effect, &snap
 }
 
 // NoteReload updates updatedAt and pushes a "reloaded" notice for babaID.

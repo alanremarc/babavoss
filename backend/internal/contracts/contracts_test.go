@@ -217,17 +217,17 @@ func TestRpcAndApiActResponseJSONParity(t *testing.T) {
 	}
 
 	babaSnap := BabaSnapshot{
-		BabaID:            "p-1",
-		Skill:             "notes",
-		HomeDir:           "/work",
-		State:             BabaStateClosed,
-		Runtime:           BabaRuntimeClosed,
-		LeaderClientID:    nil,
-		FollowerClientIDs: []string{},
-		Gen:               0,
-		Route:             "/",
-		CreatedAt:         "2026-12-17T20:00:00Z",
-		UpdatedAt:         "2026-12-17T20:00:00Z",
+		BabaID:          "p-1",
+		Skill:           "notes",
+		HomeDir:         "/work",
+		State:           BabaStateClosed,
+		Runtime:         BabaRuntimeClosed,
+		RunnerClientID:  nil,
+		ScreenClientIDs: []string{},
+		Gen:             0,
+		Route:           "/",
+		CreatedAt:       "2026-12-17T20:00:00Z",
+		UpdatedAt:       "2026-12-17T20:00:00Z",
 	}
 	b, err = json.Marshal(babaSnap)
 	if err != nil {
@@ -237,9 +237,9 @@ func TestRpcAndApiActResponseJSONParity(t *testing.T) {
 	if err := json.Unmarshal(b, &m); err != nil {
 		t.Fatalf("unmarshal BabaSnapshot failed: %v", err)
 	}
-	v, hasLeader := m["leaderClientId"]
-	if !hasLeader || v != nil {
-		t.Fatalf("expected leaderClientId:null in %s", string(b))
+	v, hasRunner := m["runnerClientId"]
+	if !hasRunner || v != nil {
+		t.Fatalf("expected runnerClientId:null in %s", string(b))
 	}
 }
 

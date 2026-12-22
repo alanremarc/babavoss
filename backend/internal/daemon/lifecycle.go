@@ -10,8 +10,6 @@ import (
 	"slices"
 	"sort"
 	"strings"
-	"sync"
-	"sync/atomic"
 	"time"
 
 	"github.com/coder/websocket"
@@ -87,8 +85,9 @@ func (d *Daemon) save(ctx context.Context, slot *babaRuntimeSlot, env contracts.
 	return d.saves.Save(ctx, env)
 }
 
-func (d *Daemon) persistCheckpoint(ctx context.Context, slot *babaRuntimeSlot, leader *connectedClient, gen int) error {
-	state, err := callClient[any](ctx, d, leader, func(id string) contracts.RpcDaemonToClient {
+// persistCheckpoint asks the VM for the baba's state and saves it at gen.
+func (d *Daemon) persistCheckpoint(ctx context.Context, slot *babaRuntimeSlot, vm *connectedClient, gen int) error {
+	state, err := callClient[any](ctx, d, vm, func(id string) contracts.RpcDaemonToClient {
 		return contracts.RpcDaemonToClient{Type: "vm_dump", ID: id}
 	})
 	if err != nil {
@@ -106,7 +105,7 @@ func (d *Daemon) changed(slot *babaRuntimeSlot) bool {
 // settle ends a baba's run on this host. A baba in which nothing changed leaves nothing behind; any other is free for
 // the next host. It reports whether the baba still has a folder. Caller holds the slot.
 func (d *Daemon) settle(ctx context.Context, slot *babaRuntimeSlot) bool {
-	if d.awake(slot.babaID) || slot.expectsPage() {
+	if d.awake(slot.babaID) {
 		return true
 	}
 	return d.tidy(ctx, slot.babaID)
@@ -147,56 +146,6 @@ func (d *Daemon) tidyAll(ctx context.Context) {
 	}
 }
 
-// expectPage keeps a sleeping baba ready for the page that is loading it, and settles it when that page never connects.
-func (d *Daemon) expectPage(slot *babaRuntimeSlot) {
-	slot.mu.Lock()
-	defer slot.mu.Unlock()
-	if slot.pageTimer != nil {
-		slot.pageTimer.Stop()
-	}
-	var timer *time.Timer
-	timer = time.AfterFunc(d.pageWait, func() {
-		if d.isStopped() || slot.acquire(context.Background()) != nil {
-			return
-		}
-		defer slot.release()
-		slot.mu.Lock()
-		stale := slot.pageTimer != timer
-		if !stale {
-			slot.pageTimer = nil
-			slot.reloading = false
-		}
-		slot.mu.Unlock()
-		if !stale && !d.isStopped() {
-			d.settle(context.Background(), slot)
-		}
-	})
-	slot.pageTimer = timer
-}
-
-// prepareForPage gives a baba its code before a page loads it.
-func (d *Daemon) prepareForPage(ctx context.Context, slot *babaRuntimeSlot) error {
-	ready := func() bool { return d.awake(slot.babaID) && d.ownProgram(slot) != nil }
-	if ready() {
-		return nil
-	}
-	if err := slot.acquire(ctx); err != nil {
-		return err
-	}
-	defer slot.release()
-	if ready() {
-		return nil
-	}
-	if _, err := d.wakeLocked(ctx, slot); err != nil {
-		d.settle(ctx, slot)
-		return err
-	}
-	if !d.awake(slot.babaID) {
-		d.expectPage(slot)
-	}
-	return nil
-}
-
 // wakeLocked claims a baba, reads its state, and brings its code up to date, ready for a runtime to start.
 func (d *Daemon) wakeLocked(ctx context.Context, slot *babaRuntimeSlot) (*contracts.SaveEnvelope, error) {
 	saved, err := d.hydrate(ctx, slot)
@@ -211,27 +160,53 @@ func (d *Daemon) wakeLocked(ctx context.Context, slot *babaRuntimeSlot) (*contra
 	return saved, err
 }
 
-// ensureLeaderLocked returns the client that runs the baba, starting a headless VM when it sleeps.
-// Caller MUST hold slot.opSem.
-func (d *Daemon) ensureLeaderLocked(ctx context.Context, slot *babaRuntimeSlot) (*connectedClient, error) {
-	if existing := d.getLeaderClient(slot); existing != nil {
+// ensureRunnerLocked returns the VM that runs the baba, and starts one when the baba sleeps. Caller holds the slot.
+func (d *Daemon) ensureRunnerLocked(ctx context.Context, slot *babaRuntimeSlot) (*connectedClient, error) {
+	slot.touch()
+	if existing := d.runner(slot); existing != nil {
 		if err := existing.waitReady(ctx); err != nil {
 			return nil, err
 		}
 		return existing, nil
 	}
-	// The page left and may come back, as on a browser reload. It then takes the baba over from the VM started here.
-	d.babas.CloseBaba(slot.babaID, contracts.BabaTransitionReload)
+	// A VM whose connection just ended may still be on record.
+	d.babas.DropRunner(slot.babaID, "", contracts.BabaTransitionStopped)
 
-	leader, err := d.startHeadlessLocked(ctx, slot)
+	runner, err := d.startHeadlessLocked(ctx, slot)
 	if err != nil {
-		d.logf("starting %s (%s) without a browser failed: %v", slot.babaID, slot.skill, err)
-		d.stopSlotRuntimes(ctx, slot, "start failed")
-		d.babas.CloseBaba(slot.babaID, contracts.BabaTransitionClose)
-		d.settle(ctx, slot)
+		d.logf("starting %s (%s) failed: %v", slot.babaID, slot.skill, err)
+		d.stopRunner(ctx, slot, "start failed")
+		d.babas.DropRunner(slot.babaID, "", contracts.BabaTransitionStopped)
+		if len(slot.screens()) == 0 {
+			d.settle(ctx, slot)
+		}
 		return nil, err
 	}
-	return leader, nil
+	return runner, nil
+}
+
+// prepareForPage brings a baba's code up to date before a page loads from it, and starts its VM meanwhile.
+func (d *Daemon) prepareForPage(ctx context.Context, slot *babaRuntimeSlot) error {
+	if d.awake(slot.babaID) && d.ownProgram(slot) != nil {
+		return nil
+	}
+	if err := slot.acquire(ctx); err != nil {
+		return err
+	}
+	if d.awake(slot.babaID) && d.ownProgram(slot) != nil {
+		slot.release()
+		return nil
+	}
+	if _, err := d.wakeLocked(ctx, slot); err != nil {
+		d.settle(ctx, slot)
+		slot.release()
+		return err
+	}
+	go func() { // the page fetches its files while the VM starts, and its connection waits for the slot
+		defer slot.release()
+		_, _ = d.ensureRunnerLocked(context.Background(), slot)
+	}()
+	return nil
 }
 
 func (d *Daemon) startHeadlessLocked(ctx context.Context, slot *babaRuntimeSlot) (*connectedClient, error) {
@@ -246,11 +221,11 @@ func (d *Daemon) startHeadlessLocked(ctx context.Context, slot *babaRuntimeSlot)
 
 	waitCh := make(chan struct{})
 	slot.mu.Lock()
-	slot.waitingLeaders = append(slot.waitingLeaders, waitCh)
+	slot.waitingRunners = append(slot.waitingRunners, waitCh)
 	slot.mu.Unlock()
 	defer func() {
 		slot.mu.Lock()
-		slot.waitingLeaders = slices.DeleteFunc(slot.waitingLeaders, func(ch chan struct{}) bool { return ch == waitCh })
+		slot.waitingRunners = slices.DeleteFunc(slot.waitingRunners, func(ch chan struct{}) bool { return ch == waitCh })
 		slot.mu.Unlock()
 	}()
 
@@ -270,25 +245,27 @@ func (d *Daemon) startHeadlessLocked(ctx context.Context, slot *babaRuntimeSlot)
 	case <-ctx.Done():
 		return nil, ctx.Err()
 	case <-timer.C:
-		return nil, fmt.Errorf("Timed out waiting for headless VM for %s (%s) to connect", slot.skill, slot.babaID)
+		return nil, fmt.Errorf("Timed out waiting for the VM of %s (%s) to connect", slot.skill, slot.babaID)
 	}
 
-	leader := d.getLeaderClient(slot)
-	if leader == nil {
-		return nil, fmt.Errorf("Headless VM for %s (%s) connected without acquiring baba", slot.skill, slot.babaID)
+	vm := d.runner(slot)
+	if vm == nil {
+		return nil, fmt.Errorf("The VM for %s (%s) connected without taking the baba", slot.skill, slot.babaID)
 	}
-	if err := leader.waitReady(ctx); err != nil {
+	if err := vm.waitReady(ctx); err != nil {
 		return nil, err
 	}
 	if state := stateOf(saved); state != nil {
 		// A program that refuses its state must not run on: its next action would write over that state.
-		if _, err := callClient[any](ctx, d, leader, func(id string) contracts.RpcDaemonToClient {
+		if _, err := callClient[any](ctx, d, vm, func(id string) contracts.RpcDaemonToClient {
 			return contracts.RpcDaemonToClient{Type: "vm_load", ID: id, Snapshot: state}
 		}); err != nil {
-			return nil, err
+			shape := errorShape(err)
+			shape.Message = fmt.Sprintf("This baba cannot read its saved state: %s. The state is kept: reload the baba when its blueprint is fixed, or reset it to start over.", shape.Message)
+			return nil, &rpcRemoteError{shape: shape}
 		}
 	}
-	return leader, nil
+	return vm, nil
 }
 
 func (d *Daemon) generateUniqueBabaID(ctx context.Context, skill string) string {
@@ -401,23 +378,41 @@ func displayName(name, title string) string {
 	return strings.Trim(strings.TrimSpace(name)+" · "+strings.TrimSpace(title), " ·")
 }
 
-func (d *Daemon) stopSlotRuntimes(ctx context.Context, slot *babaRuntimeSlot, closeReason string) {
+// stopRunner ends the VM that runs a baba. Its screens stay connected.
+func (d *Daemon) stopRunner(ctx context.Context, slot *babaRuntimeSlot, closeReason string) {
 	slot.mu.Lock()
 	toStop := slot.headlessInstance
 	slot.headlessInstance = nil
-	clients := make([]*connectedClient, 0, len(slot.clients))
-	for _, c := range slot.clients {
-		clients = append(clients, c)
+	var vms []*connectedClient
+	for id, c := range slot.clients {
+		if c.role == contracts.ClientRoleHeadless {
+			vms = append(vms, c)
+			delete(slot.clients, id)
+		}
 	}
-	slot.clients = make(map[string]*connectedClient)
 	slot.mu.Unlock()
 
 	d.stopInstance(toStop)
-	for _, c := range clients {
+	for _, c := range vms {
 		c.close(websocket.StatusNormalClosure, closeReason)
 	}
 	if d.capabilities != nil {
 		_ = d.capabilities.CloseWatches(ctx, slot.babaID)
+	}
+}
+
+// stopSlotRuntimes ends the baba's VM and closes every tab's connection to it.
+func (d *Daemon) stopSlotRuntimes(ctx context.Context, slot *babaRuntimeSlot, closeReason string) {
+	d.stopRunner(ctx, slot, closeReason)
+	slot.mu.Lock()
+	screens := make([]*connectedClient, 0, len(slot.clients))
+	for _, c := range slot.clients {
+		screens = append(screens, c)
+	}
+	slot.clients = make(map[string]*connectedClient)
+	slot.mu.Unlock()
+	for _, c := range screens {
+		c.close(websocket.StatusNormalClosure, closeReason)
 	}
 }
 
@@ -487,7 +482,7 @@ func (d *Daemon) OpenBaba(ctx context.Context, req contracts.ApiOpenBabaRequest)
 			d.bornLocked(ctx, slot)
 		}
 		if err == nil && req.Headless {
-			_, err = d.ensureLeaderLocked(ctx, slot)
+			_, err = d.ensureRunnerLocked(ctx, slot)
 		}
 		slot.release()
 		if err != nil {
@@ -513,48 +508,6 @@ func (d *Daemon) OpenBaba(ctx context.Context, req contracts.ApiOpenBabaRequest)
 	}, nil
 }
 
-// SuspendHome checkpoints a home's babas before the browser tab hosting them moves to another home.
-// It covers what quiet acts left out of the last save. The babas stay open, so the home returns as it was.
-func (d *Daemon) SuspendHome(ctx context.Context, homeDir string) contracts.ApiSuspendHomeResponse {
-	ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
-	defer cancel()
-	want := absCleanPath(homeDir)
-
-	d.slotsMu.RLock()
-	slots := make([]*babaRuntimeSlot, 0, len(d.slots))
-	for _, slot := range d.slots {
-		if absCleanPath(slot.getHomeDir()) == want {
-			slots = append(slots, slot)
-		}
-	}
-	d.slotsMu.RUnlock()
-
-	var saved atomic.Int32
-	var wg sync.WaitGroup
-	for _, slot := range slots {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
-			// A baba busy past the deadline keeps its last save, which already holds every acknowledged change.
-			if slot.acquire(ctx) != nil {
-				return
-			}
-			defer slot.release()
-			leader := d.getLeaderClient(slot)
-			snap, ok := d.babas.Get(slot.babaID)
-			if leader == nil || !ok || !d.changed(slot) {
-				return
-			}
-			if d.persistCheckpoint(ctx, slot, leader, snap.Gen) == nil {
-				saved.Add(1)
-			}
-		}()
-	}
-	wg.Wait()
-
-	return contracts.ApiSuspendHomeResponse{OK: true, Saved: int(saved.Load())}
-}
-
 // CloseBaba saves a baba and stops it. It can be opened again, unless nothing in it ever changed: then nothing is left of it.
 func (d *Daemon) CloseBaba(ctx context.Context, req contracts.ApiCloseBabaRequest) (contracts.ApiCloseBabaResponse, error) {
 	if ctx == nil {
@@ -564,30 +517,35 @@ func (d *Daemon) CloseBaba(ctx context.Context, req contracts.ApiCloseBabaReques
 	if err != nil {
 		return contracts.ApiCloseBabaResponse{}, err
 	}
-	babaID := slot.babaID
 	if err := d.acquireSlotForTeardown(ctx, slot, "baba closed"); err != nil {
 		return contracts.ApiCloseBabaResponse{}, err
 	}
 	defer slot.release()
-	slot.cancelTimers()
+	gen, kept := d.sleepLocked(ctx, slot, contracts.BabaTransitionClose)
+	return contracts.ApiCloseBabaResponse{OK: true, BabaID: slot.babaID, Gen: gen, Saved: kept}, nil
+}
 
-	if leader := d.getLeaderClient(slot); leader != nil && d.changed(slot) {
+// sleepLocked saves a baba, stops its VM, and closes its screens. It reports the baba's gen and whether anything of it
+// is kept. Caller holds the slot.
+func (d *Daemon) sleepLocked(ctx context.Context, slot *babaRuntimeSlot, reason contracts.BabaTransitionReason) (int, bool) {
+	babaID := slot.babaID
+	slot.cancelTimers()
+	if runner := d.runner(slot); runner != nil && d.changed(slot) {
 		snap, _ := d.babas.Get(babaID)
 		// A baba too busy to answer keeps its last save, which already holds every acknowledged change.
-		_ = d.persistCheckpoint(ctx, slot, leader, snap.Gen)
+		_ = d.persistCheckpoint(ctx, slot, runner, snap.Gen)
 	}
 	d.stopSlotRuntimes(ctx, slot, "baba closed")
-	closed := d.babas.CloseBaba(babaID, contracts.BabaTransitionClose)
-	if closed.Effect != nil {
+	if effect, _ := d.babas.Sleep(babaID, reason); effect != nil {
 		_ = d.appendAudit(ctx, contracts.AuditEvent{
 			TS:     nowISO(),
 			BabaID: babaID,
 			Skill:  slot.skill,
 			Actor:  contracts.AuditActorSystem,
 			Kind:   contracts.AuditKindBaba,
-			From:   closed.Effect.From,
-			To:     closed.Effect.To,
-			Reason: string(contracts.BabaTransitionClose),
+			From:   effect.From,
+			To:     effect.To,
+			Reason: string(reason),
 		})
 	}
 
@@ -600,8 +558,45 @@ func (d *Daemon) CloseBaba(ctx context.Context, req contracts.ApiCloseBabaReques
 	if !kept {
 		d.forgetSlot(babaID)
 	}
+	return snap.Gen, kept
+}
 
-	return contracts.ApiCloseBabaResponse{OK: true, BabaID: babaID, Gen: snap.Gen, Saved: kept}, nil
+// rest puts babas to sleep that nobody looks at and nobody used for a while, so that awake means in use.
+func (d *Daemon) rest() {
+	every := max(d.restAfter/4, 10*time.Millisecond)
+	ticker := time.NewTicker(min(every, time.Minute))
+	defer ticker.Stop()
+	for {
+		select {
+		case <-d.closingCh:
+			return
+		case <-ticker.C:
+		}
+		d.slotsMu.RLock()
+		slots := make([]*babaRuntimeSlot, 0, len(d.slots))
+		for _, slot := range d.slots {
+			slots = append(slots, slot)
+		}
+		d.slotsMu.RUnlock()
+		for _, slot := range slots {
+			d.restIfUnused(slot)
+		}
+	}
+}
+
+func (d *Daemon) restIfUnused(slot *babaRuntimeSlot) {
+	unused := func() bool {
+		snap, ok := d.babas.Get(slot.babaID)
+		return ok && snap.State == contracts.BabaStateHeadless && slot.unusedFor() >= d.restAfter &&
+			len(slot.screens()) == 0 && len(d.heldFor(slot.babaID)) == 0
+	}
+	if !unused() || d.isStopped() || !slot.acquireWithTimeout(50*time.Millisecond) {
+		return
+	}
+	defer slot.release()
+	if unused() && !slot.hasOps() {
+		d.sleepLocked(context.Background(), slot, contracts.BabaTransitionIdleEvict)
+	}
 }
 
 func (d *Daemon) forgetSlot(babaID string) {

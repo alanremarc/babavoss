@@ -79,7 +79,7 @@ function pieceTextTone(status: PieceStatus): string {
 }
 
 function ExplorerApp() {
-  const { view, role, offered, error, act, stealLease } = useBaba("/")
+  const { view, offered, error, act } = useBaba("/")
   const { effective: explorerSettings } = useSkillSettings<ExplorerSettingsValues>({
     ...EXPLORER_SETTINGS_DEFAULTS,
   })
@@ -281,11 +281,6 @@ function ExplorerApp() {
               <GitBranchIcon className="size-3" aria-hidden />
               Read change
             </Button>
-            {role === "follower" && (
-              <Button size="xs" variant="outline" onClick={stealLease}>
-                Take control
-              </Button>
-            )}
           </div>
         </div>
 

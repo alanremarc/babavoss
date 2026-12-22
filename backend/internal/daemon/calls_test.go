@@ -283,7 +283,7 @@ func TestCauseLinks(t *testing.T) {
 	b.notice()
 }
 
-func TestOpeningATabWaitsForHeldCall(t *testing.T) {
+func TestOpeningATabLeavesAHeldCallWaiting(t *testing.T) {
 	b := newMailBench(t, "")
 	res := b.act("send", 0)
 
@@ -305,22 +305,22 @@ func TestOpeningATabWaitsForHeldCall(t *testing.T) {
 	if err := conn.Write(ctx, websocket.MessageText, []byte(`{"type":"hello","role":"browser"}`)); err != nil {
 		t.Fatal(err)
 	}
-	b.answer(res.Waiting.ID, true)
-	var assigned struct {
-		Type     string
-		Role     string
-		Snapshot struct{ Log []string }
-	}
-	for assigned.Type != "lease_assigned" {
+	var frame struct{ Type string }
+	for frame.Type != "screen" { // the tab joins at once: it takes nothing over, so it need not wait for the answer
 		_, raw, err := conn.Read(ctx)
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := json.Unmarshal(raw, &assigned); err != nil {
+		if err := json.Unmarshal(raw, &frame); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if assigned.Role != "leader" || len(assigned.Snapshot.Log) != 1 || assigned.Snapshot.Log[0] != "send" || b.sent() != "sent\n" {
-		t.Fatalf("the act must finish before the tab takes over: %+v, sent %q", assigned, b.sent())
+	if held := b.held(); len(held) != 1 || held[0].ID != res.Waiting.ID || b.sent() != "" {
+		t.Fatalf("a tab opened, and the held call is %+v, sent %q", held, b.sent())
+	}
+	b.answer(res.Waiting.ID, true)
+	b.notice()
+	if b.sent() != "sent\n" {
+		t.Fatalf("after the answer, sent %q", b.sent())
 	}
 }

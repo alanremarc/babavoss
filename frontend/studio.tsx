@@ -5,12 +5,9 @@ import { CircleAlertIcon } from "lucide-react"
 import {
   Alert,
   AlertTitle,
-  Button,
   cn,
   Dialog,
   DialogContent,
-  DialogDescription,
-  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from "babavoss/ui"
@@ -24,7 +21,6 @@ import type {
   ApiSkillsResponse,
   ApiSkillSummary,
   ApiStatusResponse,
-  ApiSuspendHomeResponse,
   ConfigLayer,
   LayeredSettingsSnapshot,
   StudioSettings,
@@ -91,7 +87,7 @@ export function Studio({
     () => bootstrap.initial?.layeredSettings ?? null,
   )
   const lastActiveBabaIdRef = useRef<string | null>(loadLastBabaId(slug))
-  const [leaving, setLeaving] = useState<"asking" | "saving" | null>(null)
+  const [leaving, setLeaving] = useState(false)
   const [toasts, setToasts] = useState<Array<{ id: number; text: string }>>([])
 
   const previewTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
@@ -348,29 +344,11 @@ export function Studio({
     }
   }
 
-  /** Saves every live baba, then loads the picker in this tab. The babas stay open for the next visit. */
-  const leaveHome = useCallback(async () => {
-    setLeaving("saving")
-    // If the host cannot save now, each baba keeps its last save, which holds every acknowledged change.
-    await api<ApiSuspendHomeResponse>("/__api/suspend", {
-      method: "POST",
-      body: JSON.stringify({ home: slug }),
-    }).catch(() => null)
+  /** Loads the picker in this tab. The babas run on in the host. */
+  const leaveHome = useCallback(() => {
+    setLeaving(true)
     location.assign("/")
-  }, [api, slug])
-
-  // Unloading a baba drops the host call it is waiting on; a baba awake without a tab is not in this one, so its call keeps waiting.
-  const callsLostOnLeave = heldCalls.filter((call) =>
-    babas.some((baba) => baba.babaId === call.babaId && baba.runtime === "browser"),
-  ).length
-
-  const requestLeave = () => {
-    if (callsLostOnLeave > 0) {
-      setLeaving("asking")
-    } else {
-      void leaveHome()
-    }
-  }
+  }, [])
 
   useEffect(() => {
     // The page arrives with this home's state, so the first read is only needed without it.
@@ -528,9 +506,9 @@ export function Studio({
                 <section className="absolute inset-0 z-10 flex min-h-0 flex-col bg-background">
                   <StudioPage
                     scope={pageScope}
-                    exiting={leaving === "saving"}
+                    exiting={leaving}
                     callsElsewhere={held.elsewhere ?? 0}
-                    onExit={requestLeave}
+                    onExit={leaveHome}
                   >
                     {pageScope.view === "audit" ? (
                       <AuditPage key={pageScope.kind} skill={pageScope.kind === "skill" ? pageScope.skillSlug : undefined} />
@@ -595,7 +573,7 @@ export function Studio({
             onSelectHome={() => navigate("/")}
             // The baba in view leads back home, as the home button does.
             onSelectBaba={(babaId) => (babaId === activeBabaId ? navigate("/") : void show(babaId))}
-            onExit={requestLeave}
+            onExit={leaveHome}
           />
         </main>
 
@@ -626,26 +604,6 @@ export function Studio({
           </Dialog>
         )}
 
-        <Dialog open={leaving === "asking"} onOpenChange={(open) => !open && setLeaving(null)}>
-          <DialogContent className="max-w-sm p-4" data-slot="leave-dialog">
-            <DialogHeader>
-              <DialogTitle className="text-body font-semibold">
-                {callsLostOnLeave === 1 ? "A call is waiting for you" : `${callsLostOnLeave} calls are waiting for you`}
-              </DialogTitle>
-              <DialogDescription>
-                Leaving {placeLabel(home)} unloads its babas, and a call waiting in one of them fails.
-              </DialogDescription>
-            </DialogHeader>
-            <DialogFooter>
-              <Button size="sm" variant="ghost" onClick={() => setLeaving(null)}>
-                Stay
-              </Button>
-              <Button size="sm" onClick={() => void leaveHome()}>
-                Leave anyway
-              </Button>
-            </DialogFooter>
-          </DialogContent>
-        </Dialog>
 
         {toasts.length > 0 && (
           <div className="pointer-events-none fixed right-3.5 bottom-13 z-50 flex flex-col gap-1.5">
