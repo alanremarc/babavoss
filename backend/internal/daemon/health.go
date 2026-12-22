@@ -177,3 +177,56 @@ func (d *Daemon) getServiceManager() contracts.HostServiceManager {
 	}
 	return d.createOsServiceManager(nil)
 }
+
+// GetStatus returns host daemon status, runtime health metrics, and OS service inspection.
+func (d *Daemon) GetStatus(ctx context.Context) (contracts.ApiStatusResponse, error) {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	var svcStatus contracts.ServiceStatus
+	if d.customServiceManager == nil {
+		d.serviceCacheMu.Lock()
+		if !d.cachedServiceAt.IsZero() && time.Since(d.cachedServiceAt) < 5*time.Second {
+			svcStatus = d.cachedService
+			d.serviceCacheMu.Unlock()
+		} else {
+			d.serviceCacheMu.Unlock()
+			inspected, err := d.getServiceManager().Inspect(ctx)
+			if err != nil {
+				return contracts.ApiStatusResponse{}, err
+			}
+			svcStatus = inspected
+			d.serviceCacheMu.Lock()
+			d.cachedService = inspected
+			d.cachedServiceAt = time.Now()
+			d.serviceCacheMu.Unlock()
+		}
+	} else {
+		var err error
+		svcStatus, err = d.getServiceManager().Inspect(ctx)
+		if err != nil {
+			return contracts.ApiStatusResponse{}, err
+		}
+	}
+
+	d.stateMu.RLock()
+	startedAt := d.startedAt
+	d.stateMu.RUnlock()
+
+	uptimeMs := int64(0)
+	if !startedAt.IsZero() {
+		uptimeMs = max(0, time.Since(startedAt).Milliseconds())
+	}
+
+	return contracts.ApiStatusResponse{
+		PID:             os.Getpid(),
+		Port:            d.Port(),
+		Version:         DaemonVersion,
+		DataDir:         d.paths.Root,
+		UptimeMs:        uptimeMs,
+		HeadlessBackend: d.headless.Name(),
+		Mode:            d.mode,
+		Service:         svcStatus,
+		Health:          d.sampleHealth(),
+	}, nil
+}
