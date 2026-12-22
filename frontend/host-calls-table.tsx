@@ -15,6 +15,7 @@ import {
 } from "babavoss/ui"
 import type { AuditEvent, CallControl, CallControls, CallKind, CallRule, ConfigLayer } from "../sdk/contracts/index.ts"
 import { resolveCallControl } from "../sdk/core/calls.ts"
+import { formatMs } from "./audit-record.ts"
 import {
   CALL_KIND_LABEL,
   CONTROL_LABEL,
@@ -25,36 +26,34 @@ import {
   type CallTarget,
 } from "./host-calls.ts"
 
-const COLUMNS = "grid grid-cols-[minmax(0,1fr)_3.5rem_3.5rem_4.5rem_6.5rem_6.5rem] items-center gap-x-2"
+/** A narrow page keeps the count and the controls. */
+const COLUMNS =
+  "grid grid-cols-[minmax(0,1fr)_2rem_5.5rem_5.5rem] items-center gap-x-2 px-2 sm:grid-cols-[minmax(0,1fr)_3rem_3rem_4rem_6.5rem_6.5rem]"
 const CAUSES: readonly (keyof CallRule)[] = ["agent", "person"]
-const CAUSE_LABEL: Readonly<Record<keyof CallRule, string>> = { agent: "Agent", person: "You & system" }
+const CAUSE_LABEL: Readonly<Record<keyof CallRule, string>> = { agent: "Agent", person: "You & baba" }
 
 function formatDuration(ms: number | null): string {
-  if (ms === null) {
-    return "—"
-  }
-
-  return ms >= 1000 ? `${(ms / 1000).toFixed(1)} s` : `${ms} ms`
+  return ms === null ? "—" : formatMs(ms)
 }
 
 function Figures({ stats }: { readonly stats: CallStats }) {
   return (
     <>
       <span
-        className="text-right font-mono text-meta text-muted-foreground tabular-nums"
+        className="text-right text-meta text-muted-foreground tabular-nums"
         title={stats.stopped > 0 ? `${stats.stopped} declined or off` : undefined}
       >
         {stats.count || "—"}
       </span>
       <span
         className={cn(
-          "text-right font-mono text-meta tabular-nums",
+          "text-right text-meta tabular-nums max-sm:hidden",
           stats.failed > 0 ? "text-destructive" : "text-subtle-foreground",
         )}
       >
         {stats.failed || "—"}
       </span>
-      <span className="text-right font-mono text-meta text-muted-foreground tabular-nums">
+      <span className="text-right text-meta text-muted-foreground tabular-nums max-sm:hidden">
         {formatDuration(stats.typicalMs)}
       </span>
     </>
@@ -119,19 +118,19 @@ export function HostCallsTable({
   }
 
   return (
-    <section aria-label="Host calls" className="flex flex-col gap-2 overflow-x-auto">
-      <div className={cn(COLUMNS, "min-w-xl text-badge text-subtle-foreground")}>
-        <h2 className="text-meta font-normal text-muted-foreground">Host calls</h2>
-        <span className="text-right">calls</span>
-        <span className="text-right">failed</span>
-        <span className="text-right">typical</span>
+    <section aria-label="Host calls" className="flex flex-col">
+      <div className={cn(COLUMNS, "h-7 text-meta text-subtle-foreground")}>
+        <h2 className="font-semibold text-muted-foreground">Host calls</h2>
+        <span className="text-right">Calls</span>
+        <span className="text-right max-sm:hidden">Failed</span>
+        <span className="text-right max-sm:hidden">Typical</span>
         {CAUSES.map((cause) => (
           <span key={cause} className="px-2">
             {CAUSE_LABEL[cause]}
           </span>
         ))}
       </div>
-      <div className="flex min-w-xl flex-col">
+      <div className="flex flex-col">
         {groups.map((group) => {
           const { kind } = group
           const title = kind ? CALL_KIND_LABEL[kind] : "No kind"
