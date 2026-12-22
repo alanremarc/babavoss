@@ -2,6 +2,14 @@
 
 Release notes for `babavoss`, newest first. Pre-v1 releases are tagged `vX.Y.Z` on GitHub (`github:alanremarc/babavoss#vX.Y.Z`), and each skill's `baba/package.json` pins its SDK version. When upgrading across multiple versions, read every section from your current version up—later rules supersede earlier ones—then run `bun test` in each skill's `baba/` package and `baba restart` if a session is running.
 
+## 0.95.0
+
+**Breaking: the skills `explorer`, `imagine`, `review`, and `verification` are gone from this repository.** They were written before the baba model, each as one app per home. New skills will follow, written from scratch for it.
+
+- **Their last version is in the tag `v0.94.0`.**
+- **A baba one of them made keeps its own code and goes on working.** Without the skill, no new one can be started.
+- **For skill authors:** the complete example of blueprint state moved to `tests/fixtures/notes/blueprint.ts`.
+
 ## 0.94.0
 
 **A task is now a baba: living software that you and AI share.** A baba has its own code and its own state. A skill's blueprint spawns it, it lives in a home, and the host runs it. Section 0 of `docs/DESIGN.md` explains the model in one page.

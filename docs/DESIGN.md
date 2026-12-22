@@ -256,7 +256,7 @@ A skill built before blueprints keeps working: the voss also reads `surface.json
 
 The agent reads and changes the work through the baba. `SKILL.md` brings it to the right one. The person decides what the baba does and what they want to see, and never has to design the text an agent reads. These rules cover that text, and `skills/babavoss/references/authoring.md` teaches them.
 
-- **One read per route,** for one role and one level of detail. In `review`, `/` is every review in one line, `/N` is one review, `/N/perspectives/NAME` holds only that reviewer's own findings, and `/N/findings/K` is one finding whole. A read leaves out what its reader must not act on, says nothing twice, and answers an unknown route with the routes that exist.
+- **One read per route,** for one role and one level of detail. In the `review` skill of 0.94.0, `/` is every review in one line, `/N` is one review, `/N/perspectives/NAME` holds only that reviewer's own findings, and `/N/findings/K` is one finding whole. A read leaves out what its reader must not act on, says nothing twice, and answers an unknown route with the routes that exist.
 - **The route fills in the rest.** An action taken at a route (`baba <babaId> /1/perspectives/lean finding … --gen N`) gets that route in `context`, so its ids need not be repeated.
 - **Answers teach the next call.** A `200` says what changed and what stands now. A `422` names every gap at once (`finding needs where=, summary=`) or every legal value (`review #1 has no perspective "clean" — it has: lean, testing`).
 - **The voss formats the text,** the same in Go and in `sdk/core/diff.ts` for `story()` specs: lists line by line, required params first, and whole signatures for actions that appear or change.
@@ -593,9 +593,9 @@ sdk/
 ├── core/                         # Layer 1: defineBlueprint(), story(), diffs, call rules
 ├── client/                       # Layer 3: connects a page to the voss
 └── ui/                           # Layer 3: the optional UI kit (`babavoss/ui`)
-scripts/                          # builds Studio and the bundled skills
-skills/                           # Layer 4: babavoss, explorer, imagine, review, verification
-tests/                            # Layer 4: SDK and frontend specs, and end-to-end specs against ./dist/baba
+scripts/                          # builds Studio, the skills, and the test program
+skills/                           # Layer 4: babavoss, the skill that teaches agents the voss
+tests/                            # Layer 4: SDK and frontend specs, end-to-end specs against ./dist/baba, and the test program in fixtures/
 site/                             # babavoss.org
 docs/                             # this document
 .agents/skills/, .claude/skills/  # links into skills/, for agents working on this repository

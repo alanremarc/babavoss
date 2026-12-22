@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "name": "notes",
+  "version": "0.1.0",
+  "description": "A test program: notes of one baba, and notes shared by the babas of a home",
+  "entry": "./blueprint.ts",
+  "dist": "./dist"
+}

@@ -145,7 +145,7 @@ await host.blueprint.write({ state: next, version })            // the whole sta
 - **`E_BROKEN_STATE` means the file is not valid JSON,** often because of a merge conflict. Keep showing the last good state, say what is wrong in `facts`, and let the person repair it.
 - **Read when `watch` told you to,** not in every view. The host asks for the view again after a change, so the screen follows by itself.
 - **It is not part of `dump()`.** Do not copy it into the baba's own state.
-- `skills/imagine/shared-boards.ts` in the babavoss repository is a complete example.
+- `tests/fixtures/notes/blueprint.ts` in the babavoss repository holds the whole loop.
 
 ## Build
 

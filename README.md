@@ -29,13 +29,7 @@ Install user-wide via [skills.sh](https://skills.sh) (leave out `-g` for one pro
 npx skills add alanremarc/babavoss -g
 ```
 
-Pick **`babavoss`** and any of the skills below. The first time your agent uses `babavoss`, it downloads the binary from GitHub Releases, or builds it from source, and opens Baba Studio on your project. If the host does not start by itself yet, your agent gives you a link to `Settings`, where you can turn that on.
-
-Skills in this repository:
-- **`explorer`**: a map of your project and of a change in it, with answers that say by themselves when they no longer hold.
-- **`imagine`**: boards that lay out in space what prose hides, linked to each other.
-- **`review`**: a change read by several reviewers, one perspective each, with a score computed from their findings.
-- **`verification`**: use cases walked live, step by step, with what was actually seen.
+Pick **`babavoss`**. The first time your agent uses `babavoss`, it downloads the binary from GitHub Releases, or builds it from source, and opens Baba Studio on your project. If the host does not start by itself yet, your agent gives you a link to `Settings`, where you can turn that on.
 
 ## How it works
 

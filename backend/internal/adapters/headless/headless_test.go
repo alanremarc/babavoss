@@ -275,7 +275,10 @@ func (m *mockRPCServer) vmLoad(t *testing.T, snapshot any) {
 	}
 }
 
-func TestQjsRuntime_AllFourRealSkillsRoundTrip(t *testing.T) {
+// notesDist is the test program in tests/fixtures/notes, built by `bun run build:skills`.
+var notesDist = filepath.Join("..", "..", "..", "..", "tests", "fixtures", "notes", "dist")
+
+func TestQjsRuntime_BuiltSkillRoundTrips(t *testing.T) {
 	rt := NewQjsRuntime()
 	if rt.Name() != "qjs" {
 		t.Fatalf("expected Name() == qjs, got %q", rt.Name())
@@ -294,87 +297,16 @@ func TestQjsRuntime_AllFourRealSkillsRoundTrip(t *testing.T) {
 
 	cases := []skillCase{
 		{
-			name:      "explorer",
-			distDir:   filepath.Join("..", "..", "..", "..", "skills", "explorer", "dist"),
-			actAction: "explore",
-			actArgs:   map[string]any{"question": "Where is headless runtime implemented?"},
+			name:      "notes",
+			distDir:   notesDist,
+			actAction: "add",
+			actArgs:   map[string]any{"text": "Where is the headless runtime?"},
 			verifyAct: func(t *testing.T, res contracts.ActResult, view contracts.ViewSnapshot) {
-				if !res.OK {
-					t.Fatalf("explorer act failed: %+v", res)
+				if !res.OK || !strings.Contains(res.Summary, "Where is the headless runtime?") {
+					t.Fatalf("notes act: %+v", res)
 				}
-				if !strings.Contains(res.Summary, "#1") {
-					t.Fatalf("unexpected explorer summary: %q", res.Summary)
-				}
-				if view.Route == "" || len(view.Actions) == 0 {
-					t.Fatalf("unexpected explorer view: %+v", view)
-				}
-			},
-		},
-		{
-			name:      "imagine",
-			distDir:   filepath.Join("..", "..", "..", "..", "skills", "imagine", "dist"),
-			actAction: "create_board",
-			actArgs: map[string]any{
-				"source":   "local",
-				"name":     "qjs-arch",
-				"title":    "QuickJS Architecture",
-				"subtitle": "Headless runtime flow",
-			},
-			verifyAct: func(t *testing.T, res contracts.ActResult, view contracts.ViewSnapshot) {
-				if !res.OK {
-					t.Fatalf("imagine act failed: %+v", res)
-				}
-				if !strings.Contains(res.Summary, "local/qjs-arch") {
-					t.Fatalf("unexpected imagine summary: %q", res.Summary)
-				}
-				if view.Title == "" || len(view.Actions) == 0 {
-					t.Fatalf("unexpected imagine view: %+v", view)
-				}
-			},
-		},
-		{
-			name:      "review",
-			distDir:   filepath.Join("..", "..", "..", "..", "skills", "review", "dist"),
-			actAction: "open_review",
-			actArgs: map[string]any{
-				"title":        "Wave 2C headless runtime",
-				"base":         "main",
-				"head":         "feat/go-host",
-				"perspectives": "security,cleanliness",
-			},
-			verifyAct: func(t *testing.T, res contracts.ActResult, view contracts.ViewSnapshot) {
-				if !res.OK {
-					t.Fatalf("review act failed: %+v", res)
-				}
-				if !strings.Contains(res.Summary, "review #1") {
-					t.Fatalf("unexpected review summary: %q", res.Summary)
-				}
-				if view.Title == "" || len(view.Actions) == 0 {
-					t.Fatalf("unexpected review view: %+v", view)
-				}
-			},
-		},
-		{
-			name:      "verification",
-			distDir:   filepath.Join("..", "..", "..", "..", "skills", "verification", "dist"),
-			actAction: "add_case",
-			actArgs: map[string]any{
-				"path": ".local/verification/qjs-smoke.md",
-				"markdown": "---\nid: qjs-smoke\n---\n\n" +
-					"# QJS Smoke Check\n\n" +
-					"## Steps\n\n" +
-					"1. Boot skill bundle inside QuickJS. **Expect:** window.__baba is registered.\n" +
-					"2. Round-trip dump and load snapshot. **Expect:** view matches identically.\n",
-			},
-			verifyAct: func(t *testing.T, res contracts.ActResult, view contracts.ViewSnapshot) {
-				if !res.OK {
-					t.Fatalf("verification act failed: %+v", res)
-				}
-				if !strings.Contains(res.Summary, "added case") {
-					t.Fatalf("unexpected verification summary: %q", res.Summary)
-				}
-				if view.Title == "" || len(view.Actions) == 0 {
-					t.Fatalf("unexpected verification view: %+v", view)
+				if view.Title != "Notes (1)" || len(view.Actions) == 0 || fmt.Sprint(view.Facts["own"]) != "[Where is the headless runtime?]" {
+					t.Fatalf("unexpected notes view: %+v", view)
 				}
 			},
 		},
@@ -720,7 +652,7 @@ func TestQjsRuntime_AsyncSyscallsAndErrorShapePropagation(t *testing.T) {
 	}
 }
 
-func TestQjsRuntime_RealReviewSkillMultiSyscallSyncGit(t *testing.T) {
+func TestQjsRuntime_BuiltSkillCallsTheHostSeveralTimesInOneAct(t *testing.T) {
 	srv := newMockRPCServer(t)
 	srv.syscallHandler = func(method contracts.CapabilityName, params json.RawMessage) (any, *contracts.HostErrorShape) {
 		if method != contracts.CapExec {
@@ -743,17 +675,17 @@ func TestQjsRuntime_RealReviewSkillMultiSyscallSyncGit(t *testing.T) {
 
 	rt := NewQjsRuntime()
 	inst, err := rt.Launch(context.Background(), contracts.HeadlessLaunchSpec{
-		BabaID:      "pg-review-git",
+		BabaID:      "pg-notes-git",
 		RPCURL:      srv.wsURL(),
 		LaunchToken: "tok-git",
 		Skill: contracts.DiscoveredSkill{
-			Name:    "review",
-			DistDir: filepath.Join("..", "..", "..", "..", "skills", "review", "dist"),
+			Name:    "notes",
+			DistDir: notesDist,
 			Mode:    contracts.SkillBundlePacked,
 		},
 	})
 	if err != nil {
-		t.Fatalf("launch review: %v", err)
+		t.Fatalf("launch notes: %v", err)
 	}
 	defer func() {
 		c, cancel := context.WithTimeout(context.Background(), 5*time.Second)
@@ -762,13 +694,13 @@ func TestQjsRuntime_RealReviewSkillMultiSyscallSyncGit(t *testing.T) {
 	}()
 
 	srv.waitReady(t)
-	res := srv.vmAct(t, "sync_git", map[string]any{"base": "main"})
+	res := srv.vmAct(t, "where", nil)
 	if !res.OK {
-		t.Fatalf("review sync_git failed: %+v", res)
+		t.Fatalf("notes where failed: %+v", res)
 	}
 	view := srv.vmView(t, "/")
-	if tree, _ := view.Facts["tree"].(string); !strings.HasPrefix(tree, "deadbee on feat/go-host") {
-		t.Fatalf("unexpected tree fact after multi-syscall sync_git: %#v", view.Facts)
+	if tree, _ := view.Facts["tree"].(string); tree != "deadbee on feat/go-host" {
+		t.Fatalf("unexpected tree fact after three host calls in one act: %#v", view.Facts)
 	}
 }
 

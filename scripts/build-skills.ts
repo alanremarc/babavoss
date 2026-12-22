@@ -1,4 +1,4 @@
-// Builds skills into dist/blueprint.js (the program) and dist/ui.js + styles.css (its UI)
+// Builds skills, and the test programs in tests/fixtures/, into dist/blueprint.js (the program) and dist/ui.js + styles.css (its UI)
 
 import { cp, mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises"
 import { dirname, join, resolve } from "node:path"
@@ -195,21 +195,20 @@ export async function buildSplitSkill(skillDir: string): Promise<{ name: string;
   }
 }
 
+/** Builds every skill of this repository, and the test programs in `tests/fixtures/`. */
 export async function buildAllBundledSkills(): Promise<void> {
-  const skillsRoot = join(REPO_ROOT, "skills")
-  const entries = await readdir(skillsRoot, { withFileTypes: true })
+  for (const root of ["skills", "tests/fixtures"]) {
+    const entries = await readdir(join(REPO_ROOT, root), { withFileTypes: true })
 
-  for (const entry of entries.sort((a, b) => a.name.localeCompare(b.name))) {
-    if (!entry.isDirectory()) {
-      continue
-    }
-    const skillDir = join(skillsRoot, entry.name)
+    for (const entry of entries.sort((a, b) => a.name.localeCompare(b.name))) {
+      const skillDir = join(REPO_ROOT, root, entry.name)
 
-    if (!(await findBlueprint(skillDir))) {
-      continue
+      if (!entry.isDirectory() || !(await findBlueprint(skillDir))) {
+        continue
+      }
+      const result = await buildSplitSkill(skillDir)
+      console.log(`${root}/${result.name}/dist: ${result.files.length} files (${result.files.join(", ")})`)
     }
-    const result = await buildSplitSkill(skillDir)
-    console.log(`skills/${result.name}/dist: ${result.files.length} files (${result.files.join(", ")})`)
   }
 }
 
