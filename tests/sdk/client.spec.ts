@@ -136,6 +136,13 @@ describe("sdk/client helper SDK", () => {
     expect(actRes.gen).toBe(1)
     expect(actRes.view?.facts.n).toBe(1)
 
+    // An asked-for view answers the asker only; the gesture's own push is the last thing listeners hear.
+    await pollUntil(() => pushedGens.includes(1))
+    const heard = pushedGens.length
+    const own = await follower.refresh("/")
+    expect(own.view.facts.n).toBe(1)
+    expect(pushedGens.length).toBe(heard)
+
     tab1.close?.()
     tab2.close?.()
   })

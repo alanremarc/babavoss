@@ -467,7 +467,8 @@ export function connectSurface(options: ConnectSurfaceOptions = {}): SurfaceBrid
         pendingPerson.delete(msg.id)
         pending.resolve({ gen: msg.gen, view: msg.view })
       }
-      emitView(msg.gen, msg.view)
+      // Only the asker gets the answer: announced to listeners, a view whose route differs from the asked one makes them ask again, forever.
+      currentGen = msg.gen
 
       return
     }

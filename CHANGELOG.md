@@ -10,6 +10,8 @@ Release notes for `babavoss`, newest first. Pre-v1 releases are tagged `vX.Y.Z` 
 - **A reset never loses work silently:** if the cleared state cannot be kept, the reset stops and says why.
 - **Deleting a task deletes all of it,** including what a reset kept. Snapshots used to stay on disk. Existing ones under `~/.babavoss/state/tasks/snapshots/` are no longer read and can be deleted.
 
+**An open task that answers `/` with another route shows its work again.** An `imagine` tab with an open board said "No spatial boards yet" and asked for its own view thousands of times a second. The answer to a view request now goes only to the page that asked. Skill bundles need no rebuild.
+
 ## 0.93.1
 
 **Restarting Studio no longer stops what your tasks started.** A dev server or any other process a task launched in the background belonged to the auto-start service and was killed with it. Now only Studio itself stops.

@@ -367,7 +367,8 @@ func RenderBootstrapScript(config BootstrapConfig) string {
         pendingPerson.delete(msg.id);
         pending.resolve(msg);
       }
-      if (msg.view) notifyView(msg.gen, msg.view);
+      // Only the asker gets the answer: announced to listeners, a view whose route differs from the asked one makes them ask again, forever.
+      if (typeof msg.gen === "number") currentGen = msg.gen;
       return;
     }
 
