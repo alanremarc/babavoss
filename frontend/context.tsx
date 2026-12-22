@@ -10,7 +10,6 @@ import type {
   ConfigLayer,
   HeldCall,
   LayeredSettingsSnapshot,
-  TaskSnapshotMeta,
   StudioSettings,
   StudioSettingsPatch,
 } from "../sdk/contracts/index.ts"
@@ -59,7 +58,6 @@ export interface StudioContextValue {
   readonly pendingTabIds: ReadonlySet<string>
   readonly closingTabIds: ReadonlySet<string>
   readonly openingSkills: ReadonlySet<string>
-  readonly snapshotsByTaskId: Readonly<Record<string, readonly TaskSnapshotMeta[]>>
   readonly status: ApiStatusResponse | null
   /** Host calls waiting for the person's answer in this workspace. */
   readonly heldCalls: readonly HeldCall[]
@@ -75,12 +73,8 @@ export interface StudioContextValue {
   readonly openSkillTask: (skill: string, opts?: { taskId?: string; headless?: boolean }) => Promise<void>
   /** Goes on with the task of this skill that changed last, or starts its first one. */
   readonly continueSkill: (entry: SkillEntry) => void
-  readonly loadSnapshots: (taskId: string) => Promise<readonly TaskSnapshotMeta[]>
-  readonly requestSaveSnapshot: (taskId: string) => void
-  readonly saveSnapshot: (taskId: string, label?: string) => Promise<TaskSnapshotMeta | null>
-  readonly restoreSnapshot: (taskId: string, snapshotId: string) => Promise<void>
-  readonly deleteSnapshot: (taskId: string, snapshotId: string) => Promise<void>
   readonly resetTask: (taskId: string) => Promise<void>
+  readonly undoReset: (taskId: string) => Promise<void>
   readonly closeTask: (taskId: string) => Promise<void>
   readonly deleteTask: (taskId: string) => Promise<void>
   readonly reloadTask: (taskId: string) => Promise<void>

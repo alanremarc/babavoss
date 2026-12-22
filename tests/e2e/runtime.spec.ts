@@ -395,7 +395,7 @@ window.__surface = {
     expect(installedRes.stdout).not.toContain("home:    ")
   }, 20_000)
 
-  it("supports multi-instance tabs with explicit taskId, rejects bare skill names, and keeps snapshots/reset/restore per tab", async () => {
+  it("supports multi-instance tabs with explicit taskId, rejects bare skill names, and keeps reset and undo per tab", async () => {
     const home = await makeTempDir("surface-e2e-snap-home-")
     const project = await makeTempDir("surface-e2e-snap-proj-")
     await cp(join(REPO_ROOT, "skills", "imagine"), join(project, "skills", "imagine"), { recursive: true })
@@ -449,21 +449,12 @@ window.__surface = {
     expect(tab2View.exitCode).toBe(0)
     expect(tab2View.stdout).toContain(`imagine (${p2.taskId}) / (gen 0)`)
 
-    // Manual snapshot on tab 1
-    const snapRes = await runGoBaba(["snapshot", p1.taskId, "Before cleanup", "--json", "--project", project], {
-      home,
-      cwd: project,
-    })
-    expect(snapRes.exitCode).toBe(0)
-    const snapBody = JSON.parse(snapRes.stdout) as { snapshot: { id: string; label: string } }
-    expect(snapBody.snapshot.label).toBe("Before cleanup")
-
-    // Reset auto-snapshots current state, clears board state, and advances gen monotonically (1 -> 2)
+    // Reset clears board state, keeps it for an undo, and advances gen monotonically (1 -> 2)
     const resetRes = await runGoBaba(["reset", p1.taskId, "--json", "--project", project], { home, cwd: project })
     expect(resetRes.exitCode).toBe(0)
-    const resetBody = JSON.parse(resetRes.stdout) as { gen: number; autoSnapshot?: { id: string } }
+    const resetBody = JSON.parse(resetRes.stdout) as { gen: number; canUndo: boolean }
     expect(resetBody.gen).toBe(2)
-    expect(resetBody.autoSnapshot?.id).toBeTruthy()
+    expect(resetBody.canUndo).toBe(true)
 
     // Stale gen 1 after reset must fail with exit 3 (409 Conflict)
     const staleAct = await runGoBaba(
@@ -473,25 +464,17 @@ window.__surface = {
     expect(staleAct.exitCode).toBe(3)
     expect(staleAct.stdout).toContain("409 Conflict")
 
-    // List snapshots shows both manual and auto entries
-    const listRes = await runGoBaba(["snapshots", p1.taskId, "--project", project], { home, cwd: project })
-    expect(listRes.exitCode).toBe(0)
-    expect(listRes.stdout).toContain("Before cleanup")
-    expect(listRes.stdout).toContain("[manual]")
-
-    // Restore manual snapshot -> brings back Snapshot Board at monotonic gen 3
-    const restoreRes = await runGoBaba(["restore", p1.taskId, snapBody.snapshot.id, "--json", "--project", project], {
-      home,
-      cwd: project,
-    })
-    expect(restoreRes.exitCode).toBe(0)
-    const restoreBody = JSON.parse(restoreRes.stdout) as { gen: number }
-    expect(restoreBody.gen).toBe(3)
+    // Undo brings back the board at a newer gen than the reset left
+    const undoRes = await runGoBaba(["undo", p1.taskId, "--json", "--project", project], { home, cwd: project })
+    expect(undoRes.exitCode).toBe(0)
+    const undoBody = JSON.parse(undoRes.stdout) as { gen: number; canUndo: boolean }
+    expect(undoBody.gen).toBe(4)
+    expect(undoBody.canUndo).toBe(false)
 
     const restoredView = await runGoBaba([p1.taskId, "/", "--full", "--project", project], { home, cwd: project })
     expect(restoredView.exitCode).toBe(0)
     expect(restoredView.stdout).toContain("Snapshot Board")
-    expect(restoredView.stdout).toContain("(gen 3)")
+    expect(restoredView.stdout).toContain("(gen 4)")
   }, 20_000)
 
   it("invites the agent to journal on a refusal loop and keeps the entry in the runtime home, not in the project", async () => {

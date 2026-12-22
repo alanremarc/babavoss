@@ -2,27 +2,22 @@
 
 import type { ReactNode } from "react"
 import {
-  BookmarkPlusIcon,
   CopyIcon,
   ExternalLinkIcon,
-  HistoryIcon,
   RefreshCwIcon,
   RotateCcwIcon,
   Trash2Icon,
+  Undo2Icon,
   XIcon,
 } from "lucide-react"
 import {
   cn,
   DropdownMenuItem,
   DropdownMenuSeparator,
-  DropdownMenuSub,
-  DropdownMenuSubContent,
-  DropdownMenuSubTrigger,
 } from "babavoss/ui"
 import type { ApiTaskSummary } from "../sdk/contracts/index.ts"
 import { useStudio } from "./context.tsx"
 import { RightClickMenu } from "./right-click-menu.tsx"
-import { RING } from "./skills/parts.tsx"
 import { TaskAvatar } from "./task-avatar.tsx"
 
 export function cleanTabTitle(tab: ApiTaskSummary): string {
@@ -34,31 +29,6 @@ export function cleanTabTitle(tab: ApiTaskSummary): string {
   const stripped = raw.replace(new RegExp(`^${escaped}\\s*[:·—-]\\s*`, "i"), "").trim()
 
   return stripped || raw
-}
-
-function formatSnapAge(iso?: string): string {
-  if (!iso) {
-    return ""
-  }
-  const ts = Date.parse(iso)
-  if (Number.isNaN(ts)) {
-    return ""
-  }
-  const sec = Math.max(0, Math.floor((Date.now() - ts) / 1000))
-  if (sec < 45) {
-    return "now"
-  }
-  const mins = Math.floor(sec / 60)
-  if (mins < 60) {
-    return `${mins}m`
-  }
-  const hours = Math.floor(mins / 60)
-  if (hours < 24) {
-    return `${hours}h`
-  }
-  const days = Math.floor(hours / 24)
-
-  return `${days}d`
 }
 
 /** Animates its content between no width and its own width, both of which stay in the page for the keyboard to reach. */
@@ -105,12 +75,8 @@ export function TabPill({
     unreadTasks,
     pendingTabIds,
     closingTabIds,
-    snapshotsByTaskId,
-    loadSnapshots,
-    requestSaveSnapshot,
-    restoreSnapshot,
-    deleteSnapshot,
     resetTask,
+    undoReset,
     reloadTask,
     closeTask,
     deleteTask,
@@ -124,16 +90,7 @@ export function TabPill({
   const isUnread = unreadTasks.has(tab.taskId)
   const taskTitle = cleanTabTitle(tab)
   const label = labelOverride ?? taskTitle
-  const snapshots = snapshotsByTaskId[tab.taskId] ?? []
-  const snapshotCount = snapshotsByTaskId[tab.taskId] ? snapshots.length : (tab.snapshotCount ?? 0)
   const bar = variant === "bar"
-
-  const onMenu = (open: boolean) => {
-    onMenuOpenChange?.(open)
-    if (open) {
-      void loadSnapshots(tab.taskId)
-    }
-  }
 
   const handleDismiss = () => {
     if (isClosed) {
@@ -159,68 +116,16 @@ export function TabPill({
     <>
       {menuItems}
       {menuItems && <DropdownMenuSeparator />}
-      {!isClosed && (
-        <DropdownMenuItem onSelect={() => requestSaveSnapshot(tab.taskId)}>
-          <BookmarkPlusIcon aria-hidden />
-          Save snapshot…
-        </DropdownMenuItem>
-      )}
-      <DropdownMenuSub>
-        <DropdownMenuSubTrigger>
-          <HistoryIcon aria-hidden />
-          Snapshots
-          {snapshotCount > 0 && (
-            <span className="ml-auto pl-2 font-mono text-badge text-muted-foreground tabular-nums">
-              {snapshotCount}
-            </span>
-          )}
-        </DropdownMenuSubTrigger>
-        <DropdownMenuSubContent className="max-h-64 min-w-56 overflow-y-auto">
-          {snapshots.length === 0 ? (
-            <DropdownMenuItem disabled>No snapshots yet</DropdownMenuItem>
-          ) : (
-            snapshots.map((snap) => (
-              <DropdownMenuItem
-                key={snap.id}
-                onSelect={() => void restoreSnapshot(tab.taskId, snap.id)}
-                className="group/snap gap-2"
-              >
-                <span className="min-w-0 flex-1 truncate">
-                  {snap.label || snap.title || `gen ${snap.gen}`}
-                </span>
-                {snap.auto && (
-                  <span className="shrink-0 font-mono text-badge text-subtle-foreground">
-                    auto
-                  </span>
-                )}
-                <span className="shrink-0 font-mono text-badge text-muted-foreground tabular-nums">
-                  {formatSnapAge(snap.createdAt)}
-                </span>
-                <button
-                  type="button"
-                  aria-label={`Delete snapshot ${snap.id}`}
-                  onPointerDown={(e) => e.stopPropagation()}
-                  onClick={(e) => {
-                    e.preventDefault()
-                    e.stopPropagation()
-                    void deleteSnapshot(tab.taskId, snap.id)
-                  }}
-                  className={cn(
-                    "inline-flex size-4 shrink-0 cursor-pointer items-center justify-center rounded-sm text-muted-foreground opacity-0 transition-opacity hover:text-destructive group-hover/snap:opacity-100 focus-visible:opacity-100",
-                    RING,
-                  )}
-                >
-                  <Trash2Icon className="size-2.5" aria-hidden />
-                </button>
-              </DropdownMenuItem>
-            ))
-          )}
-        </DropdownMenuSubContent>
-      </DropdownMenuSub>
       <DropdownMenuItem onSelect={() => void resetTask(tab.taskId)}>
         <RotateCcwIcon aria-hidden />
         Reset (clean)
       </DropdownMenuItem>
+      {tab.canUndo && (
+        <DropdownMenuItem onSelect={() => void undoReset(tab.taskId)}>
+          <Undo2Icon aria-hidden />
+          Undo reset
+        </DropdownMenuItem>
+      )}
       <DropdownMenuSeparator />
       {!isClosed && (
         <DropdownMenuItem onSelect={() => void reloadTask(tab.taskId)}>
@@ -264,7 +169,7 @@ export function TabPill({
       side={bar ? "top" : "bottom"}
       sideOffset={bar ? 10 : 2}
       disabled={isBusy}
-      onOpenChange={onMenu}
+      onOpenChange={onMenuOpenChange}
       data-slot="tab-pill"
       data-task-id={tab.taskId}
       data-state={isClosing ? "closing" : isPending ? "opening" : isClosed ? "saved" : active ? "active" : "open"}

@@ -1,4 +1,4 @@
-// The shell of one workspace: its pages, warm GPU-stacked cross-origin task iframes, snapshots, and the task bar
+// The shell of one workspace: its pages, warm GPU-stacked cross-origin task iframes, and the task bar
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { CircleAlertIcon } from "lucide-react"
@@ -13,20 +13,17 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  Input,
 } from "babavoss/ui"
 import type {
-  ApiListSnapshotsResponse,
   ApiOpenTaskResponse,
   ApiTasksResponse,
+  ApiUndoResetResponse,
   ApiTaskSummary,
   ApiHeldCallsResponse,
   ApiProjectsResponse,
   ApiProjectSummary,
   ApiResetTaskResponse,
   ApiRestartResponse,
-  ApiRestoreSnapshotResponse,
-  ApiSaveSnapshotResponse,
   ApiServiceActionResponse,
   ApiSkillsResponse,
   ApiSkillSummary,
@@ -34,7 +31,6 @@ import type {
   ApiSuspendWorkspaceResponse,
   ConfigLayer,
   LayeredSettingsSnapshot,
-  TaskSnapshotMeta,
   StudioSettings,
   StudioSettingsPatch,
 } from "../sdk/contracts/index.ts"
@@ -295,9 +291,6 @@ export function Studio({
   const [pendingTabIds, setPendingTabIds] = useState<ReadonlySet<string>>(() => new Set())
   const [closingTabIds, setClosingTabIds] = useState<ReadonlySet<string>>(() => new Set())
   const [openingSkills, setOpeningSkills] = useState<ReadonlySet<string>>(() => new Set())
-  const [snapshotsByTaskId, setSnapshotsByTaskId] = useState<Record<string, readonly TaskSnapshotMeta[]>>({})
-  const [saveDialogTaskId, setSaveDialogTaskId] = useState<string | null>(null)
-  const [saveLabel, setSaveLabel] = useState("")
   const [loadingTasks, setLoadingTasks] = useState<ReadonlySet<string>>(() => new Set())
   const [openingTasks, setOpeningTasks] = useState<ReadonlySet<string>>(() => new Set())
   const [unreadTasks, setUnreadTasks] = useState<ReadonlySet<string>>(() => new Set())
@@ -305,8 +298,6 @@ export function Studio({
   const [toasts, setToasts] = useState<Array<{ id: number; text: string }>>([])
 
   const rewarmedTasksRef = useRef<Set<string>>(new Set())
-  const snapshotsCacheRef = useRef<Record<string, readonly TaskSnapshotMeta[]>>({})
-  snapshotsCacheRef.current = snapshotsByTaskId
   const warmTaskIdsRef = useRef(warmTaskIds)
   warmTaskIdsRef.current = warmTaskIds
   const readyTaskIdsRef = useRef(readyTaskIds)
@@ -883,90 +874,6 @@ export function Studio({
     [api, navigate, notify, tasks, prewarmAndFocus, refreshCore, slug, waitForTaskReady, workspace.path],
   )
 
-  const loadSnapshots = useCallback(
-    async (taskId: string): Promise<readonly TaskSnapshotMeta[]> => {
-      const query = `?project=${encodeURIComponent(slug)}`
-      try {
-        const res = await api<ApiListSnapshotsResponse & { error?: { message: string } }>(
-          `/__api/tasks/${encodeURIComponent(taskId)}/snapshots${query}`,
-        )
-        if (res && Array.isArray(res.snapshots)) {
-          setSnapshotsByTaskId((cur) => ({ ...cur, [taskId]: res.snapshots }))
-
-          return res.snapshots
-        }
-      } catch {
-        // Ignore transient errors
-      }
-
-      return []
-    },
-    [api],
-  )
-
-  const saveSnapshot = useCallback(
-    async (taskId: string, label?: string): Promise<TaskSnapshotMeta | null> => {
-      const res = await api<ApiSaveSnapshotResponse & { error?: { message: string } }>(
-        `/__api/tasks/${encodeURIComponent(taskId)}/snapshots`,
-        {
-          method: "POST",
-          body: JSON.stringify({
-            ...(label ? { label } : {}),
-            project: slug,
-          }),
-        },
-      )
-      if (res?.error) {
-        notify(res.error.message)
-
-        return null
-      }
-      notify(res.snapshot.label ? `Saved snapshot "${res.snapshot.label}"` : `Saved snapshot for ${taskId}`)
-      await Promise.all([loadSnapshots(taskId), refreshCore()])
-
-      return res.snapshot
-    },
-    [api, loadSnapshots, notify, refreshCore],
-  )
-
-  const restoreSnapshot = useCallback(
-    async (taskId: string, snapshotId: string) => {
-      const res = await api<ApiRestoreSnapshotResponse & { error?: { message: string } }>(
-        `/__api/tasks/${encodeURIComponent(taskId)}/snapshots/${encodeURIComponent(snapshotId)}/restore`,
-        {
-          method: "POST",
-          body: JSON.stringify({ project: slug }),
-        },
-      )
-      if (res?.error) {
-        notify(res.error.message)
-
-        return
-      }
-      notify(`Restored ${res.taskId} (gen ${res.gen})`)
-      await Promise.all([loadSnapshots(taskId), refreshCore()])
-      const parsed = routeKind(routeRef.current)
-      if (parsed.kind !== "task" || parsed.taskId !== res.taskId) {
-        await openSkillTask(res.skill, { taskId: res.taskId })
-      } else {
-        setLoadingTasks((cur) => new Set(cur).add(res.taskId))
-      }
-    },
-    [api, loadSnapshots, notify, openSkillTask, refreshCore],
-  )
-
-  const deleteSnapshot = useCallback(
-    async (taskId: string, snapshotId: string) => {
-      const query = `?project=${encodeURIComponent(slug)}`
-      await api(
-        `/__api/tasks/${encodeURIComponent(taskId)}/snapshots/${encodeURIComponent(snapshotId)}${query}`,
-        { method: "DELETE" },
-      )
-      await Promise.all([loadSnapshots(taskId), refreshCore()])
-    },
-    [api, loadSnapshots, refreshCore],
-  )
-
   const resetTask = useCallback(
     async (taskId: string) => {
       const res = await api<ApiResetTaskResponse & { error?: { message: string } }>(
@@ -981,14 +888,38 @@ export function Studio({
 
         return
       }
-      notify(res.autoSnapshot ? `Reset ${res.taskId} (snapshot saved)` : `Reset ${res.taskId}`)
-      await Promise.all([loadSnapshots(taskId), refreshCore()])
+      notify(res.canUndo ? `Reset ${res.taskId}. Undo is in its menu` : `Reset ${res.taskId}`)
+      await refreshCore()
       const parsed = routeKind(routeRef.current)
       if (parsed.kind === "task" && parsed.taskId === res.taskId) {
         setLoadingTasks((cur) => new Set(cur).add(res.taskId))
       }
     },
-    [api, loadSnapshots, notify, refreshCore],
+    [api, notify, refreshCore],
+  )
+
+  const undoReset = useCallback(
+    async (taskId: string) => {
+      const res = await api<ApiUndoResetResponse & { error?: { message: string } }>(
+        `/__api/tasks/${encodeURIComponent(taskId)}/undo`,
+        {
+          method: "POST",
+          body: JSON.stringify({ project: slug }),
+        },
+      )
+      if (res?.error) {
+        notify(res.error.message)
+
+        return
+      }
+      notify(res.canUndo ? `Undid the reset of ${res.taskId}. Undo again returns to the newer work` : `Undid the reset of ${res.taskId}`)
+      await refreshCore()
+      const parsed = routeKind(routeRef.current)
+      if (parsed.kind === "task" && parsed.taskId === res.taskId) {
+        setLoadingTasks((cur) => new Set(cur).add(res.taskId))
+      }
+    },
+    [api, notify, refreshCore],
   )
 
   const closeTask = useCallback(
@@ -1153,15 +1084,6 @@ export function Studio({
 
           return next
         })
-        setSnapshotsByTaskId((cur) => {
-          if (!(taskId in cur)) {
-            return cur
-          }
-          const next = { ...cur }
-          delete next[taskId]
-
-          return next
-        })
         setLoadingTasks((cur) => {
           if (!cur.has(taskId)) {
             return cur
@@ -1217,12 +1139,6 @@ export function Studio({
       }
     } else if (msg.type === "calls_changed" && msg.payload) {
       setHeld(msg.payload as ApiHeldCallsResponse)
-    } else if (msg.type === "snapshots_changed" && msg.payload) {
-      const info = msg.payload as { taskId?: string }
-      void refreshCore()
-      if (info.taskId && Object.prototype.hasOwnProperty.call(snapshotsCacheRef.current, info.taskId)) {
-        void loadSnapshots(info.taskId)
-      }
     } else if (msg.type === "task_reloaded" && msg.payload) {
       const info = msg.payload as { taskId: string; skill: string }
       setLoadingTasks((cur) => {
@@ -1507,11 +1423,6 @@ export function Studio({
 
   const showLoadingLine = parsedRoute.kind === "task" && loadingTasks.has(parsedRoute.taskId)
 
-  const requestSaveSnapshot = useCallback((taskId: string) => {
-    setSaveLabel("")
-    setSaveDialogTaskId(taskId)
-  }, [])
-
   const ctxValue = useMemo(
     () => ({
       bootstrap,
@@ -1526,7 +1437,6 @@ export function Studio({
       pendingTabIds,
       closingTabIds,
       openingSkills,
-      snapshotsByTaskId,
       status,
       heldCalls,
       settings,
@@ -1537,12 +1447,8 @@ export function Studio({
       updateSettings,
       openSkillTask,
       continueSkill,
-      loadSnapshots,
-      requestSaveSnapshot,
-      saveSnapshot,
-      restoreSnapshot,
-      deleteSnapshot,
       resetTask,
+      undoReset,
       closeTask,
       deleteTask,
       reloadTask,
@@ -1566,7 +1472,6 @@ export function Studio({
       pendingTabIds,
       closingTabIds,
       openingSkills,
-      snapshotsByTaskId,
       status,
       heldCalls,
       settings,
@@ -1577,12 +1482,8 @@ export function Studio({
       updateSettings,
       openSkillTask,
       continueSkill,
-      loadSnapshots,
-      requestSaveSnapshot,
-      saveSnapshot,
-      restoreSnapshot,
-      deleteSnapshot,
       resetTask,
+      undoReset,
       closeTask,
       deleteTask,
       reloadTask,
@@ -1755,44 +1656,6 @@ export function Studio({
                 Leave anyway
               </Button>
             </DialogFooter>
-          </DialogContent>
-        </Dialog>
-
-        <Dialog open={saveDialogTaskId !== null} onOpenChange={(open) => !open && setSaveDialogTaskId(null)}>
-          <DialogContent className="max-w-sm p-4">
-            <DialogHeader>
-              <DialogTitle className="text-body font-semibold">
-                Save snapshot · {saveDialogTaskId}
-              </DialogTitle>
-            </DialogHeader>
-            <form
-              onSubmit={(e) => {
-                e.preventDefault()
-                if (!saveDialogTaskId) {
-                  return
-                }
-                const trimmed = saveLabel.trim()
-                void saveSnapshot(saveDialogTaskId, trimmed || undefined)
-                setSaveDialogTaskId(null)
-                setSaveLabel("")
-              }}
-              className="flex flex-col gap-3"
-            >
-              <Input
-                autoFocus
-                value={saveLabel}
-                onChange={(e) => setSaveLabel(e.target.value)}
-                placeholder="Optional label (e.g. Before refactor)"
-              />
-              <DialogFooter>
-                <Button type="button" size="sm" variant="ghost" onClick={() => setSaveDialogTaskId(null)}>
-                  Cancel
-                </Button>
-                <Button type="submit" size="sm">
-                  Save snapshot
-                </Button>
-              </DialogFooter>
-            </form>
           </DialogContent>
         </Dialog>
 

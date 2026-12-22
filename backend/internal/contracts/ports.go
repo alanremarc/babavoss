@@ -50,16 +50,6 @@ type SaveStore interface {
 	Remove(ctx context.Context, taskID string) error
 }
 
-// SnapshotStore persists manual and auto snapshots at snapshots/<taskId>/<snapshotId>.snapshot.json.
-type SnapshotStore interface {
-	Save(ctx context.Context, snap TaskSnapshotFile) (TaskSnapshotMeta, error)
-	Load(ctx context.Context, taskID, snapshotID string) (*TaskSnapshotFile, error)
-	List(ctx context.Context, taskID string) ([]TaskSnapshotMeta, error)
-	Count(ctx context.Context, taskID string) (int, error)
-	Remove(ctx context.Context, taskID, snapshotID string) (bool, error)
-	RemoveAll(ctx context.Context, taskID string) error
-}
-
 // AuditLog appends and reads per-task JSONL audit events.
 type AuditLog interface {
 	Append(ctx context.Context, event AuditEvent) error

@@ -352,19 +352,20 @@ type OpenTaskRecord struct {
 
 // ApiTaskSummary is a task row returned by GET /__api/tasks.
 type ApiTaskSummary struct {
-	TaskID        string          `json:"taskId"`
-	Skill         string          `json:"skill"`
-	Title         string          `json:"title,omitempty"`
-	ProjectDir    string          `json:"projectDir"`
-	Runtime       TaskRuntimeKind `json:"runtime"`
-	Open          bool            `json:"open,omitempty"`
-	Gen           int             `json:"gen"`
-	Route         string          `json:"route"`
-	URL           string          `json:"url"`
-	StudioURL     string          `json:"studioUrl"`
-	UpdatedAt     string          `json:"updatedAt"`
-	HasSave       bool            `json:"hasSave"`
-	SnapshotCount int             `json:"snapshotCount,omitempty"`
+	TaskID     string          `json:"taskId"`
+	Skill      string          `json:"skill"`
+	Title      string          `json:"title,omitempty"`
+	ProjectDir string          `json:"projectDir"`
+	Runtime    TaskRuntimeKind `json:"runtime"`
+	Open       bool            `json:"open,omitempty"`
+	Gen        int             `json:"gen"`
+	Route      string          `json:"route"`
+	URL        string          `json:"url"`
+	StudioURL  string          `json:"studioUrl"`
+	UpdatedAt  string          `json:"updatedAt"`
+	HasSave    bool            `json:"hasSave"`
+	// CanUndo says the state cleared by the last reset is still kept.
+	CanUndo bool `json:"canUndo,omitempty"`
 }
 
 // ApiTasksResponse is returned by GET /__api/tasks.
@@ -432,44 +433,6 @@ type ApiReloadTaskResponse struct {
 	BundleSha256 string `json:"bundleSha256"`
 }
 
-// ApiListSnapshotsResponse is returned by GET /__api/tasks/<target>/snapshots.
-type ApiListSnapshotsResponse struct {
-	TaskID    string             `json:"taskId"`
-	Skill     string             `json:"skill"`
-	Snapshots []TaskSnapshotMeta `json:"snapshots"`
-}
-
-// ApiSaveSnapshotRequest is sent to POST /__api/tasks/<target>/snapshots.
-type ApiSaveSnapshotRequest struct {
-	Label      string `json:"label,omitempty"`
-	ProjectDir string `json:"projectDir,omitempty"`
-	Project    string `json:"project,omitempty"`
-}
-
-// ApiSaveSnapshotResponse is returned by POST /__api/tasks/<target>/snapshots.
-type ApiSaveSnapshotResponse struct {
-	OK       bool             `json:"ok"`
-	TaskID   string           `json:"taskId"`
-	Skill    string           `json:"skill"`
-	Snapshot TaskSnapshotMeta `json:"snapshot"`
-}
-
-// ApiRestoreSnapshotRequest is sent to POST /__api/tasks/<target>/snapshots/<snapshotId>/restore.
-type ApiRestoreSnapshotRequest struct {
-	ProjectDir string `json:"projectDir,omitempty"`
-	Project    string `json:"project,omitempty"`
-}
-
-// ApiRestoreSnapshotResponse is returned by POST /__api/tasks/<target>/snapshots/<snapshotId>/restore.
-type ApiRestoreSnapshotResponse struct {
-	OK           bool              `json:"ok"`
-	TaskID       string            `json:"taskId"`
-	Skill        string            `json:"skill"`
-	Gen          int               `json:"gen"`
-	Restored     TaskSnapshotMeta  `json:"restored"`
-	AutoSnapshot *TaskSnapshotMeta `json:"autoSnapshot,omitempty"`
-}
-
 // ApiResetTaskRequest is sent to POST /__api/tasks/<target>/reset.
 type ApiResetTaskRequest struct {
 	ProjectDir string `json:"projectDir,omitempty"`
@@ -478,19 +441,27 @@ type ApiResetTaskRequest struct {
 
 // ApiResetTaskResponse is returned by POST /__api/tasks/<target>/reset.
 type ApiResetTaskResponse struct {
-	OK           bool              `json:"ok"`
-	TaskID       string            `json:"taskId"`
-	Skill        string            `json:"skill"`
-	Gen          int               `json:"gen"`
-	AutoSnapshot *TaskSnapshotMeta `json:"autoSnapshot,omitempty"`
+	OK      bool   `json:"ok"`
+	TaskID  string `json:"taskId"`
+	Skill   string `json:"skill"`
+	Gen     int    `json:"gen"`
+	CanUndo bool   `json:"canUndo"`
 }
 
-// ApiDeleteSnapshotResponse is returned by DELETE /__api/tasks/<target>/snapshots/<snapshotId>.
-type ApiDeleteSnapshotResponse struct {
-	OK         bool   `json:"ok"`
-	TaskID     string `json:"taskId"`
-	SnapshotID string `json:"snapshotId"`
-	Removed    bool   `json:"removed"`
+// ApiUndoResetRequest is sent to POST /__api/tasks/<target>/undo.
+type ApiUndoResetRequest struct {
+	ProjectDir string `json:"projectDir,omitempty"`
+	Project    string `json:"project,omitempty"`
+}
+
+// ApiUndoResetResponse is returned by POST /__api/tasks/<target>/undo.
+type ApiUndoResetResponse struct {
+	OK     bool   `json:"ok"`
+	TaskID string `json:"taskId"`
+	Skill  string `json:"skill"`
+	Gen    int    `json:"gen"`
+	// CanUndo says the undo replaced newer work, which another undo brings back.
+	CanUndo bool `json:"canUndo"`
 }
 
 // ApiViewRequest is sent to POST /__api/view.
@@ -760,14 +731,13 @@ type ApiRestartResponse struct {
 type StudioEventKind string
 
 const (
-	StudioEventTasksChanged     StudioEventKind = "tasks_changed"
-	StudioEventSnapshotsChanged StudioEventKind = "snapshots_changed"
-	StudioEventProjectsChanged  StudioEventKind = "projects_changed"
-	StudioEventSkillsChanged    StudioEventKind = "skills_changed"
-	StudioEventSettingsChanged  StudioEventKind = "settings_changed"
-	StudioEventAuditEvent       StudioEventKind = "audit_event"
-	StudioEventTaskReloaded     StudioEventKind = "task_reloaded"
-	StudioEventCallsChanged     StudioEventKind = "calls_changed"
+	StudioEventTasksChanged    StudioEventKind = "tasks_changed"
+	StudioEventProjectsChanged StudioEventKind = "projects_changed"
+	StudioEventSkillsChanged   StudioEventKind = "skills_changed"
+	StudioEventSettingsChanged StudioEventKind = "settings_changed"
+	StudioEventAuditEvent      StudioEventKind = "audit_event"
+	StudioEventTaskReloaded    StudioEventKind = "task_reloaded"
+	StudioEventCallsChanged    StudioEventKind = "calls_changed"
 )
 
 // StudioEvent is an SSE event envelope pushed by /__api/events.

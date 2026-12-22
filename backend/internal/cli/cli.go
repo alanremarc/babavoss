@@ -301,10 +301,8 @@ Usage:
   baba tasks [--all]                                 List live tabs (add --all for saved closed tabs)
   baba close <taskId>                                Checkpoint and close a tab
   baba reload <taskId>                               Checkpoint and live-reload a tab
-  baba snapshot <taskId> [label...]                  Save a manual snapshot of a tab
-  baba snapshots <taskId>                            List saved snapshots for a tab
-  baba restore <taskId> <snapshotId>                 Restore a snapshot (auto-snapshots current state first)
-  baba reset <taskId>                                Reset a tab to clean state (auto-snapshots first)
+  baba reset <taskId>                                Reset a task to a clean state
+  baba undo <taskId>                                 Undo the last reset of a task
   baba <taskId> [route] [--full]                     Read tab view (net diff by default)
   baba <taskId> [route] <handle> [k=v] --gen N       Execute a mutating action with CAS
   baba <taskId> act <handle> [k=v] --gen N           Explicit action form
@@ -596,12 +594,8 @@ func run(ctx context.Context, argv []string, deps Deps) (int, error) {
 		return runCloseCommand(ctx, cmd, info, projectDir, client, deps)
 	case CommandReload:
 		return runReloadCommand(ctx, cmd, info, projectDir, client, deps)
-	case CommandSnapshot:
-		return runSnapshotCommand(ctx, cmd, info, projectDir, client, deps)
-	case CommandSnapshots:
-		return runSnapshotsCommand(ctx, cmd, info, projectDir, client, deps)
-	case CommandRestore:
-		return runRestoreCommand(ctx, cmd, info, projectDir, client, deps)
+	case CommandUndo:
+		return runUndoCommand(ctx, cmd, info, projectDir, client, deps)
 	case CommandReset:
 		return runResetCommand(ctx, cmd, info, projectDir, client, deps)
 	case CommandDiagnose:
@@ -1208,143 +1202,6 @@ func runReloadCommand(
 	return 0, nil
 }
 
-func runSnapshotCommand(
-	ctx context.Context,
-	cmd ParsedCliCommand,
-	info *contracts.DaemonInfo,
-	projectDir string,
-	client *http.Client,
-	deps Deps,
-) (int, error) {
-	path := fmt.Sprintf("/__api/tasks/%s/snapshots", url.PathEscape(cmd.TaskID))
-	status, raw, err := apiRequest(
-		ctx,
-		client,
-		info,
-		http.MethodPost,
-		path,
-		contracts.ApiSaveSnapshotRequest{Label: cmd.Label, ProjectDir: projectDir},
-	)
-	if err != nil {
-		return 1, err
-	}
-	if status != http.StatusOK {
-		fmt.Fprintln(deps.Stderr, extractAPIError(raw, fmt.Sprintf("Failed to snapshot %s", cmd.TaskID)))
-		return 1, nil
-	}
-
-	var data contracts.ApiSaveSnapshotResponse
-	if err := json.Unmarshal(raw, &data); err != nil {
-		return 1, err
-	}
-
-	if cmd.Flags.JSON {
-		return 0, writeIndentedRawJSON(deps.Stdout, raw)
-	}
-
-	label := data.Snapshot.Label
-	if label == "" {
-		label = data.Snapshot.Title
-	}
-	if label != "" {
-		fmt.Fprintf(deps.Stdout, "snapshot %s (%s, gen %d) — %s\n", data.Snapshot.ID, data.Skill, data.Snapshot.Gen, label)
-	} else {
-		fmt.Fprintf(deps.Stdout, "snapshot %s (%s, gen %d)\n", data.Snapshot.ID, data.Skill, data.Snapshot.Gen)
-	}
-	return 0, nil
-}
-
-func runSnapshotsCommand(
-	ctx context.Context,
-	cmd ParsedCliCommand,
-	info *contracts.DaemonInfo,
-	projectDir string,
-	client *http.Client,
-	deps Deps,
-) (int, error) {
-	q := url.Values{}
-	if projectDir != "" {
-		q.Set("projectDir", projectDir)
-	}
-	path := fmt.Sprintf("/__api/tasks/%s/snapshots?%s", url.PathEscape(cmd.TaskID), q.Encode())
-	status, raw, err := apiRequest(ctx, client, info, http.MethodGet, path, nil)
-	if err != nil {
-		return 1, err
-	}
-	if status != http.StatusOK {
-		fmt.Fprintln(deps.Stderr, extractAPIError(raw, fmt.Sprintf("Failed to list snapshots for %s", cmd.TaskID)))
-		return 1, nil
-	}
-
-	var data contracts.ApiListSnapshotsResponse
-	if err := json.Unmarshal(raw, &data); err != nil {
-		return 1, err
-	}
-
-	if cmd.Flags.JSON {
-		return 0, writeIndentedRawJSON(deps.Stdout, raw)
-	}
-
-	if len(data.Snapshots) == 0 {
-		fmt.Fprintf(deps.Stdout, "no snapshots for %s (%s)\n", data.Skill, data.TaskID)
-		return 0, nil
-	}
-	for _, s := range data.Snapshots {
-		tag := "manual"
-		if s.Auto {
-			tag = "auto"
-		}
-		label := s.Label
-		if label == "" {
-			label = s.Title
-		}
-		if label != "" {
-			fmt.Fprintf(deps.Stdout, "  %s  [%s]  gen=%d  %s  %s\n", s.ID, tag, s.Gen, s.CreatedAt, label)
-		} else {
-			fmt.Fprintf(deps.Stdout, "  %s  [%s]  gen=%d  %s\n", s.ID, tag, s.Gen, s.CreatedAt)
-		}
-	}
-	return 0, nil
-}
-
-func runRestoreCommand(
-	ctx context.Context,
-	cmd ParsedCliCommand,
-	info *contracts.DaemonInfo,
-	projectDir string,
-	client *http.Client,
-	deps Deps,
-) (int, error) {
-	path := fmt.Sprintf("/__api/tasks/%s/snapshots/%s/restore", url.PathEscape(cmd.TaskID), url.PathEscape(cmd.SnapshotID))
-	status, raw, err := apiRequest(
-		ctx,
-		client,
-		info,
-		http.MethodPost,
-		path,
-		contracts.ApiRestoreSnapshotRequest{ProjectDir: projectDir},
-	)
-	if err != nil {
-		return 1, err
-	}
-	if status != http.StatusOK {
-		fmt.Fprintln(deps.Stderr, extractAPIError(raw, fmt.Sprintf("Failed to restore snapshot %s", cmd.SnapshotID)))
-		return 1, nil
-	}
-
-	var data contracts.ApiRestoreSnapshotResponse
-	if err := json.Unmarshal(raw, &data); err != nil {
-		return 1, err
-	}
-
-	if cmd.Flags.JSON {
-		return 0, writeIndentedRawJSON(deps.Stdout, raw)
-	}
-
-	fmt.Fprintf(deps.Stdout, "restored %s -> %s (%s, gen %d)\n", data.Restored.ID, data.TaskID, data.Skill, data.Gen)
-	return 0, nil
-}
-
 func runResetCommand(
 	ctx context.Context,
 	cmd ParsedCliCommand,
@@ -1379,10 +1236,43 @@ func runResetCommand(
 		return 0, writeIndentedRawJSON(deps.Stdout, raw)
 	}
 
-	if data.AutoSnapshot != nil {
-		fmt.Fprintf(deps.Stdout, "reset %s (%s, gen %d, auto-snapshot=%s)\n", data.TaskID, data.Skill, data.Gen, data.AutoSnapshot.ID)
-	} else {
-		fmt.Fprintf(deps.Stdout, "reset %s (%s, gen %d)\n", data.TaskID, data.Skill, data.Gen)
+	fmt.Fprintf(deps.Stdout, "reset %s (%s, gen %d)\n", data.TaskID, data.Skill, data.Gen)
+	if data.CanUndo {
+		fmt.Fprintf(deps.Stdout, "undo: baba undo %s\n", data.TaskID)
+	}
+	return 0, nil
+}
+
+func runUndoCommand(
+	ctx context.Context,
+	cmd ParsedCliCommand,
+	info *contracts.DaemonInfo,
+	projectDir string,
+	client *http.Client,
+	deps Deps,
+) (int, error) {
+	path := fmt.Sprintf("/__api/tasks/%s/undo", url.PathEscape(cmd.TaskID))
+	status, raw, err := apiRequest(ctx, client, info, http.MethodPost, path, contracts.ApiUndoResetRequest{ProjectDir: projectDir})
+	if err != nil {
+		return 1, err
+	}
+	if status != http.StatusOK {
+		fmt.Fprintln(deps.Stderr, extractAPIError(raw, fmt.Sprintf("Failed to undo the reset of %s", cmd.TaskID)))
+		return 1, nil
+	}
+
+	var data contracts.ApiUndoResetResponse
+	if err := json.Unmarshal(raw, &data); err != nil {
+		return 1, err
+	}
+
+	if cmd.Flags.JSON {
+		return 0, writeIndentedRawJSON(deps.Stdout, raw)
+	}
+
+	fmt.Fprintf(deps.Stdout, "undid the reset of %s (%s, gen %d)\n", data.TaskID, data.Skill, data.Gen)
+	if data.CanUndo {
+		fmt.Fprintf(deps.Stdout, "work done since the reset is kept: baba undo %s returns to it\n", data.TaskID)
 	}
 	return 0, nil
 }

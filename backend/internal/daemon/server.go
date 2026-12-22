@@ -245,7 +245,6 @@ type Options struct {
 	HeadlessRuntime   contracts.HeadlessRuntime
 	SkillRegistry     contracts.SkillRegistry
 	SaveStore         contracts.SaveStore
-	SnapshotStore     contracts.SnapshotStore
 	SettingsStore     contracts.SettingsStore
 	ProjectStore      contracts.ProjectStore
 	AuditLog          contracts.AuditLog
@@ -279,10 +278,11 @@ type Daemon struct {
 	customServiceManager contracts.HostServiceManager
 	onRestart            func()
 
-	tasks         *core.TaskRegistry
-	cursors       *core.RouteCursorStore
-	saves         contracts.SaveStore
-	snapshots     contracts.SnapshotStore
+	tasks   *core.TaskRegistry
+	cursors *core.RouteCursorStore
+	saves   contracts.SaveStore
+	// resets holds the state the last reset of a task cleared, for one undo.
+	resets        contracts.SaveStore
 	settings      contracts.SettingsStore
 	projects      contracts.ProjectStore
 	audit         contracts.AuditLog
@@ -409,11 +409,7 @@ func New(opts Options) *Daemon {
 	} else {
 		d.saves = stores.NewFileSaveStore(paths)
 	}
-	if opts.SnapshotStore != nil {
-		d.snapshots = opts.SnapshotStore
-	} else {
-		d.snapshots = stores.NewFileSnapshotStore(paths)
-	}
+	d.resets = stores.NewFileResetStore(paths)
 	if opts.SettingsStore != nil {
 		d.settings = opts.SettingsStore
 	} else {

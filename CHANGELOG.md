@@ -2,6 +2,14 @@
 
 Release notes for `babavoss`, newest first. Pre-v1 releases are tagged `vX.Y.Z` on GitHub (`github:alanremarc/babavoss#vX.Y.Z`), and each skill's `baba/package.json` pins its SDK version. When upgrading across multiple versions, read every section from your current version up—later rules supersede earlier ones—then run `bun test` in each skill's `baba/` package and `baba restart` if a session is running.
 
+## 0.94.0
+
+**One undo for a reset replaces snapshots.** Breaking: `baba snapshot`, `baba snapshots`, `baba restore`, their `/__api/tasks/<taskId>/snapshots` routes, and the snapshot types of the SDK are gone. A task still saves itself on every change.
+
+- **Undo a reset:** `baba undo <taskId>`, or `Undo reset` in the task's menu, brings back what the last reset cleared. Work done since the reset is kept, and another undo returns to it.
+- **A reset never loses work silently:** if the cleared state cannot be kept, the reset stops and says why.
+- **Deleting a task deletes all of it,** including what a reset kept. Snapshots used to stay on disk. Existing ones under `~/.babavoss/state/tasks/snapshots/` are no longer read and can be deleted.
+
 ## 0.93.1
 
 **Restarting Studio no longer stops what your tasks started.** A dev server or any other process a task launched in the background belonged to the auto-start service and was killed with it. Now only Studio itself stops.

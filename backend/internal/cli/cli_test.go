@@ -151,17 +151,9 @@ func TestParseCliArgsAllCommands(t *testing.T) {
 		if err != nil || openCustom.Kind != CommandOpen || openCustom.Skill != "board" || openCustom.Flags.ID != "p-custom" {
 			t.Fatalf("unexpected open with --id: %#v, err=%v", openCustom, err)
 		}
-		snapCmd, err := ParseCliArgs([]string{"snapshot", "review", "Before", "cleanup"})
-		if err != nil || snapCmd.Kind != CommandSnapshot || snapCmd.TaskID != "review" || snapCmd.Label != "Before cleanup" {
-			t.Fatalf("unexpected snapshot cmd: %#v, err=%v", snapCmd, err)
-		}
-		snapsCmd, err := ParseCliArgs([]string{"snapshots", "review"})
-		if err != nil || snapsCmd.Kind != CommandSnapshots || snapsCmd.TaskID != "review" {
-			t.Fatalf("unexpected snapshots cmd: %#v, err=%v", snapsCmd, err)
-		}
-		restoreCmd, err := ParseCliArgs([]string{"restore", "review", "snap-123"})
-		if err != nil || restoreCmd.Kind != CommandRestore || restoreCmd.TaskID != "review" || restoreCmd.SnapshotID != "snap-123" {
-			t.Fatalf("unexpected restore cmd: %#v, err=%v", restoreCmd, err)
+		undoCmd, err := ParseCliArgs([]string{"undo", "review"})
+		if err != nil || undoCmd.Kind != CommandUndo || undoCmd.TaskID != "review" {
+			t.Fatalf("unexpected undo cmd: %#v, err=%v", undoCmd, err)
 		}
 		resetCmd, err := ParseCliArgs([]string{"reset", "review"})
 		if err != nil || resetCmd.Kind != CommandReset || resetCmd.TaskID != "review" {
@@ -539,27 +531,12 @@ func TestOpenSkillTasksSkillsCloseReload(t *testing.T) {
 					},
 				},
 			})
-		case r.Method == http.MethodPost && r.URL.Path == "/__api/tasks/review/snapshots":
-			var body contracts.ApiSaveSnapshotRequest
-			_ = json.NewDecoder(r.Body).Decode(&body)
-			writeJSONResp(w, http.StatusOK, contracts.ApiSaveSnapshotResponse{
-				OK: true, TaskID: "review-abc", Skill: "review",
-				Snapshot: contracts.TaskSnapshotMeta{ID: "snap-1", TaskID: "review-abc", Skill: "review", Label: body.Label, Gen: 2, CreatedAt: "2026-12-19T12:00:00Z"},
-			})
-		case r.Method == http.MethodGet && r.URL.Path == "/__api/tasks/review/snapshots":
-			writeJSONResp(w, http.StatusOK, contracts.ApiListSnapshotsResponse{
-				TaskID: "review-abc", Skill: "review",
-				Snapshots: []contracts.TaskSnapshotMeta{{ID: "snap-1", TaskID: "review-abc", Skill: "review", Label: "Base", Gen: 2, CreatedAt: "2026-12-19T12:00:00Z"}},
-			})
-		case r.Method == http.MethodPost && r.URL.Path == "/__api/tasks/review/snapshots/snap-1/restore":
-			writeJSONResp(w, http.StatusOK, contracts.ApiRestoreSnapshotResponse{
-				OK: true, TaskID: "review-abc", Skill: "review", Gen: 3,
-				Restored: contracts.TaskSnapshotMeta{ID: "snap-1", TaskID: "review-abc", Skill: "review", Gen: 2},
-			})
+		case r.Method == http.MethodPost && r.URL.Path == "/__api/tasks/review/undo":
+			writeJSONResp(w, http.StatusOK, contracts.ApiUndoResetResponse{OK: true, TaskID: "review-abc", Skill: "review", Gen: 6, CanUndo: true})
 		case r.Method == http.MethodPost && r.URL.Path == "/__api/tasks/review/reset":
 			writeJSONResp(w, http.StatusOK, contracts.ApiResetTaskResponse{
 				OK: true, TaskID: "review-abc", Skill: "review", Gen: 4,
-				AutoSnapshot: &contracts.TaskSnapshotMeta{ID: "snap-auto", TaskID: "review-abc", Skill: "review", Auto: true, Gen: 3},
+				CanUndo: true,
 			})
 		case r.Method == http.MethodPost && r.URL.Path == "/__api/close":
 			writeJSONResp(w, http.StatusOK, contracts.ApiCloseTaskResponse{OK: true, TaskID: "p-1", Gen: 3, Saved: true})
@@ -582,17 +559,11 @@ func TestOpenSkillTasksSkillsCloseReload(t *testing.T) {
 		t.Fatalf("unexpected open skill output: %q", out)
 	}
 
-	// snapshot / snapshots / restore / reset
-	if c, o, _ := env.runCLI("snapshot", "review", "Base"); c != 0 || !strings.Contains(o, "snapshot snap-1 (review, gen 2) — Base") {
-		t.Fatalf("snapshot failed: code=%d out=%q", c, o)
+	// reset / undo
+	if c, o, _ := env.runCLI("undo", "review"); c != 0 || !strings.Contains(o, "undid the reset of review-abc (review, gen 6)\nwork done since the reset is kept") {
+		t.Fatalf("undo failed: code=%d out=%q", c, o)
 	}
-	if c, o, _ := env.runCLI("snapshots", "review"); c != 0 || !strings.Contains(o, "snap-1  [manual]  gen=2") {
-		t.Fatalf("snapshots failed: code=%d out=%q", c, o)
-	}
-	if c, o, _ := env.runCLI("restore", "review", "snap-1"); c != 0 || !strings.Contains(o, "restored snap-1 -> review-abc (review, gen 3)") {
-		t.Fatalf("restore failed: code=%d out=%q", c, o)
-	}
-	if c, o, _ := env.runCLI("reset", "review"); c != 0 || !strings.Contains(o, "reset review-abc (review, gen 4, auto-snapshot=snap-auto)") {
+	if c, o, _ := env.runCLI("reset", "review"); c != 0 || !strings.Contains(o, "reset review-abc (review, gen 4)\nundo: baba undo review-abc\n") {
 		t.Fatalf("reset failed: code=%d out=%q", c, o)
 	}
 

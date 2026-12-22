@@ -3,8 +3,6 @@ package stores
 
 import (
 	"context"
-	"crypto/rand"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -22,7 +20,6 @@ import (
 
 var (
 	_ contracts.SaveStore     = (*FileSaveStore)(nil)
-	_ contracts.SnapshotStore = (*FileSnapshotStore)(nil)
 	_ contracts.SettingsStore = (*FileSettingsStore)(nil)
 	_ contracts.ProjectStore  = (*FileProjectStore)(nil)
 	_ contracts.AuditLog      = (*FileAuditLog)(nil)
@@ -69,6 +66,12 @@ type FileSaveStore struct {
 
 // NewFileSaveStore creates a FileSaveStore rooted at paths.SavesDir.
 func NewFileSaveStore(paths SurfaceHomePaths) *FileSaveStore {
+	return &FileSaveStore{paths: paths}
+}
+
+// NewFileResetStore creates a FileSaveStore of the states resets cleared, one per task, rooted at paths.ResetsDir.
+func NewFileResetStore(paths SurfaceHomePaths) *FileSaveStore {
+	paths.SavesDir = paths.ResetsDir
 	return &FileSaveStore{paths: paths}
 }
 
@@ -202,252 +205,6 @@ func (s *FileSaveStore) Remove(ctx context.Context, taskID string) error {
 		return nil
 	}
 	return err
-}
-
-// --- FileSnapshotStore ---
-
-const (
-	maxAutoSnapshotsPerTask = 20
-	snapshotFileSuffix      = ".snapshot.json"
-)
-
-// FileSnapshotStore persists manual and auto snapshots at snapshots/<taskId>/<snapshotId>.snapshot.json.
-type FileSnapshotStore struct {
-	mu    sync.Mutex
-	paths SurfaceHomePaths
-}
-
-// NewFileSnapshotStore creates a FileSnapshotStore rooted at paths.SnapshotsDir.
-func NewFileSnapshotStore(paths SurfaceHomePaths) *FileSnapshotStore {
-	return &FileSnapshotStore{paths: paths}
-}
-
-func (s *FileSnapshotStore) taskDir(taskID string) (string, error) {
-	if !core.IsValidSlug(taskID) {
-		return "", fmt.Errorf("invalid taskId %q", taskID)
-	}
-	return filepath.Join(s.paths.SnapshotsDir, taskID), nil
-}
-
-func (s *FileSnapshotStore) snapshotPath(taskID, snapshotID string) (string, error) {
-	if !core.IsValidSlug(snapshotID) {
-		return "", fmt.Errorf("invalid snapshotId %q", snapshotID)
-	}
-	dir, err := s.taskDir(taskID)
-	if err != nil {
-		return "", err
-	}
-	return filepath.Join(dir, snapshotID+snapshotFileSuffix), nil
-}
-
-func generateSnapshotID(now time.Time) string {
-	var buf [2]byte
-	if _, err := rand.Read(buf[:]); err != nil {
-		return fmt.Sprintf("snap-%s-%04x", now.UTC().Format("20060102-150405"), uint16(now.UnixNano()))
-	}
-	return fmt.Sprintf("snap-%s-%s", now.UTC().Format("20060102-150405"), hex.EncodeToString(buf[:]))
-}
-
-func (s *FileSnapshotStore) loadUnlocked(taskID, snapshotID string) (*contracts.TaskSnapshotFile, error) {
-	path, err := s.snapshotPath(taskID, snapshotID)
-	if err != nil {
-		return nil, err
-	}
-	rawBytes, err := os.ReadFile(path)
-	if err != nil {
-		if errors.Is(err, os.ErrNotExist) {
-			return nil, nil
-		}
-		return nil, err
-	}
-	var parsed contracts.TaskSnapshotFile
-	if err := json.Unmarshal(rawBytes, &parsed); err != nil {
-		return nil, nil
-	}
-	if parsed.SchemaVersion != 1 || parsed.Meta.ID == "" || parsed.Meta.TaskID == "" {
-		return nil, nil
-	}
-	return &parsed, nil
-}
-
-func (s *FileSnapshotStore) listUnlocked(taskID string) ([]contracts.TaskSnapshotMeta, error) {
-	dir, err := s.taskDir(taskID)
-	if err != nil {
-		return nil, err
-	}
-	entries, err := os.ReadDir(dir)
-	if err != nil {
-		if errors.Is(err, os.ErrNotExist) {
-			return []contracts.TaskSnapshotMeta{}, nil
-		}
-		return nil, err
-	}
-
-	out := make([]contracts.TaskSnapshotMeta, 0, len(entries))
-	for _, entry := range entries {
-		if !entry.Type().IsRegular() || !strings.HasSuffix(entry.Name(), snapshotFileSuffix) {
-			continue
-		}
-		snapID := strings.TrimSuffix(entry.Name(), snapshotFileSuffix)
-		file, err := s.loadUnlocked(taskID, snapID)
-		if err != nil || file == nil {
-			continue
-		}
-		out = append(out, file.Meta)
-	}
-
-	sort.Slice(out, func(i, j int) bool {
-		if out[i].CreatedAt != out[j].CreatedAt {
-			return out[i].CreatedAt > out[j].CreatedAt
-		}
-		return out[i].ID > out[j].ID
-	})
-
-	return out, nil
-}
-
-// Save atomically persists a snapshot, deduping identical latest auto-snapshots and capping auto-snapshots at 20.
-func (s *FileSnapshotStore) Save(ctx context.Context, snap contracts.TaskSnapshotFile) (contracts.TaskSnapshotMeta, error) {
-	if err := checkCtx(ctx); err != nil {
-		return contracts.TaskSnapshotMeta{}, err
-	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
-
-	if _, err := s.taskDir(snap.Meta.TaskID); err != nil {
-		return contracts.TaskSnapshotMeta{}, err
-	}
-
-	now := time.Now().UTC()
-	if snap.Meta.ID == "" {
-		snap.Meta.ID = generateSnapshotID(now)
-	}
-	if !core.IsValidSlug(snap.Meta.ID) {
-		return contracts.TaskSnapshotMeta{}, fmt.Errorf("invalid snapshotId %q", snap.Meta.ID)
-	}
-	if snap.Meta.CreatedAt == "" {
-		snap.Meta.CreatedAt = now.Format(isoMillisFormat)
-	}
-	snap.SchemaVersion = 1
-
-	existing, err := s.listUnlocked(snap.Meta.TaskID)
-	if err != nil {
-		return contracts.TaskSnapshotMeta{}, err
-	}
-
-	if snap.Meta.Auto && len(existing) > 0 {
-		latest, loadErr := s.loadUnlocked(snap.Meta.TaskID, existing[0].ID)
-		if loadErr == nil && latest != nil {
-			curJSON, curErr := json.Marshal(snap.State)
-			prevJSON, prevErr := json.Marshal(latest.State)
-			if curErr == nil && prevErr == nil && string(curJSON) == string(prevJSON) {
-				return latest.Meta, nil
-			}
-		}
-	}
-
-	path, err := s.snapshotPath(snap.Meta.TaskID, snap.Meta.ID)
-	if err != nil {
-		return contracts.TaskSnapshotMeta{}, err
-	}
-	data, err := marshalIndentedLine(snap)
-	if err != nil {
-		return contracts.TaskSnapshotMeta{}, err
-	}
-	if err := WriteFileAtomic(path, data); err != nil {
-		return contracts.TaskSnapshotMeta{}, err
-	}
-
-	if snap.Meta.Auto {
-		updated, listErr := s.listUnlocked(snap.Meta.TaskID)
-		if listErr == nil {
-			autoSeen := 0
-			for _, meta := range updated {
-				if !meta.Auto {
-					continue
-				}
-				autoSeen++
-				if autoSeen > maxAutoSnapshotsPerTask {
-					if oldPath, pathErr := s.snapshotPath(snap.Meta.TaskID, meta.ID); pathErr == nil {
-						_ = os.Remove(oldPath)
-					}
-				}
-			}
-		}
-	}
-
-	return snap.Meta, nil
-}
-
-// Load reads one snapshot file by (taskID, snapshotID), returning (nil, nil) when missing.
-func (s *FileSnapshotStore) Load(ctx context.Context, taskID, snapshotID string) (*contracts.TaskSnapshotFile, error) {
-	if err := checkCtx(ctx); err != nil {
-		return nil, err
-	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	return s.loadUnlocked(taskID, snapshotID)
-}
-
-// List returns snapshot metadata for taskID sorted newest-first.
-func (s *FileSnapshotStore) List(ctx context.Context, taskID string) ([]contracts.TaskSnapshotMeta, error) {
-	if err := checkCtx(ctx); err != nil {
-		return nil, err
-	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	return s.listUnlocked(taskID)
-}
-
-// Count returns the number of snapshots stored for taskID.
-func (s *FileSnapshotStore) Count(ctx context.Context, taskID string) (int, error) {
-	list, err := s.List(ctx, taskID)
-	if err != nil {
-		return 0, err
-	}
-	return len(list), nil
-}
-
-// Remove deletes one snapshot file for taskID.
-func (s *FileSnapshotStore) Remove(ctx context.Context, taskID, snapshotID string) (bool, error) {
-	if err := checkCtx(ctx); err != nil {
-		return false, err
-	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
-
-	path, err := s.snapshotPath(taskID, snapshotID)
-	if err != nil {
-		return false, err
-	}
-	if err := os.Remove(path); err != nil {
-		if errors.Is(err, os.ErrNotExist) {
-			return false, nil
-		}
-		return false, err
-	}
-	return true, nil
-}
-
-// RemoveAll removes all snapshots for taskID.
-func (s *FileSnapshotStore) RemoveAll(ctx context.Context, taskID string) error {
-	if err := checkCtx(ctx); err != nil {
-		return err
-	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
-
-	dir, err := s.taskDir(taskID)
-	if err != nil {
-		return err
-	}
-	if err := os.RemoveAll(dir); err != nil {
-		if errors.Is(err, os.ErrNotExist) {
-			return nil
-		}
-		return err
-	}
-	return nil
 }
 
 // --- FileAuditLog ---

@@ -57,7 +57,7 @@ Use the embedded **`babavoss/ui` + `babavoss/styles.css`** kit as the **default 
 
 ## 2. Single-Subject Tasks & Two-Layer Composable Layouts
 
-Baba Studio acts as a browser: one browser tab hosts one workspace, and its floating task bar has one tab per live task (several independent `taskId` tabs per skill, each with an avatar menu for snapshots/reset/close), and the home tab lists that workspace's skills and starts their tasks. Design each skill page to focus on **one subject per tab** (one review, one board, one run, one exploration) without duplicating master-detail sidebars — keep switching minimal (a quiet dropdown when `items.length > 1`, or a calm starter when empty) so each tab feels like a crisp, focused web page.
+Baba Studio acts as a browser: one browser tab hosts one workspace, and its floating task bar has one tab per live task (several independent `taskId` tabs per skill, each with an avatar menu for reset/undo/close), and the home tab lists that workspace's skills and starts their tasks. Design each skill page to focus on **one subject per tab** (one review, one board, one run, one exploration) without duplicating master-detail sidebars — keep switching minimal (a quiet dropdown when `items.length > 1`, or a calm starter when empty) so each tab feels like a crisp, focused web page.
 
 For structured layouts, pick **one** Level 1 `Frame.*` (or a plain full-height scroll sheet), then fill its slots with Level 2 `Content.*`, `Sidebar.*`, `Header.*`, and `Toolbar.*`:
 

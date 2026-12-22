@@ -221,7 +221,6 @@ export interface ApiSkillsResponse {
   readonly skills: readonly ApiSkillSummary[]
 }
 
-import type { TaskSnapshotMeta } from "./save.ts"
 
 export interface ApiTaskSummary {
   readonly taskId: string
@@ -236,7 +235,8 @@ export interface ApiTaskSummary {
   readonly studioUrl: string
   readonly updatedAt: string
   readonly hasSave: boolean
-  readonly snapshotCount?: number
+  /** The state cleared by the last reset is still kept. */
+  readonly canUndo?: boolean
 }
 
 export interface ApiTasksResponse {
@@ -296,39 +296,6 @@ export interface ApiReloadTaskResponse {
   readonly bundleSha256: string
 }
 
-export interface ApiListSnapshotsResponse {
-  readonly taskId: string
-  readonly skill: string
-  readonly snapshots: readonly TaskSnapshotMeta[]
-}
-
-export interface ApiSaveSnapshotRequest {
-  readonly label?: string
-  readonly projectDir?: string
-  readonly project?: string
-}
-
-export interface ApiSaveSnapshotResponse {
-  readonly ok: true
-  readonly taskId: string
-  readonly skill: string
-  readonly snapshot: TaskSnapshotMeta
-}
-
-export interface ApiRestoreSnapshotRequest {
-  readonly projectDir?: string
-  readonly project?: string
-}
-
-export interface ApiRestoreSnapshotResponse {
-  readonly ok: true
-  readonly taskId: string
-  readonly skill: string
-  readonly gen: number
-  readonly restored: TaskSnapshotMeta
-  readonly autoSnapshot?: TaskSnapshotMeta
-}
-
 export interface ApiResetTaskRequest {
   readonly projectDir?: string
   readonly project?: string
@@ -339,14 +306,21 @@ export interface ApiResetTaskResponse {
   readonly taskId: string
   readonly skill: string
   readonly gen: number
-  readonly autoSnapshot?: TaskSnapshotMeta
+  readonly canUndo: boolean
 }
 
-export interface ApiDeleteSnapshotResponse {
+export interface ApiUndoResetRequest {
+  readonly projectDir?: string
+  readonly project?: string
+}
+
+export interface ApiUndoResetResponse {
   readonly ok: true
   readonly taskId: string
-  readonly snapshotId: string
-  readonly removed: boolean
+  readonly skill: string
+  readonly gen: number
+  /** The undo replaced newer work, which another undo brings back. */
+  readonly canUndo: boolean
 }
 
 export interface ApiViewRequest {
@@ -547,7 +521,6 @@ export interface ApiRestartResponse {
 
 export type StudioEventKind =
   | "tasks_changed"
-  | "snapshots_changed"
   | "projects_changed"
   | "skills_changed"
   | "settings_changed"

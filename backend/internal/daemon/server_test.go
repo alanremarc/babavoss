@@ -1653,7 +1653,7 @@ func TestSuspendWorkspaceSavesQuietStateAndKeepsTasksOpen(t *testing.T) {
 	}
 }
 
-func TestMultiInstanceTasksSnapshotsAndReset(t *testing.T) {
+func TestMultiInstanceTasksResetAndUndo(t *testing.T) {
 	home := t.TempDir()
 	project := t.TempDir()
 
@@ -1722,18 +1722,12 @@ window.__surface = {
 		t.Fatalf("tab1 batch failed: %+v", batchRes)
 	}
 
-	// Manual snapshot on tab 1
-	snapRes, err := d.SaveSnapshot(ctx, open1.TaskID, contracts.ApiSaveSnapshotRequest{Label: "Two", ProjectDir: project})
-	if err != nil || !snapRes.OK || snapRes.Snapshot.Label != "Two" {
-		t.Fatalf("SaveSnapshot failed: (%+v, %v)", snapRes, err)
-	}
-
-	// Advance tab 1 to n=3, gen=3 then reset -> auto-snapshots n=3, advances gen=4, resets n=0; tab 2 stays untouched
+	// Advance tab 1 to n=3, gen=3 then reset -> keeps n=3, advances gen=4, resets n=0; tab 2 stays untouched
 	if _, err := d.PerformAct(ctx, contracts.ApiActRequest{TaskID: open1.TaskID, Handle: "inc", Gen: 2, ProjectDir: project}); err != nil {
 		t.Fatalf("PerformAct inc to 3: %v", err)
 	}
 	resetRes, err := d.ResetTask(ctx, open1.TaskID, contracts.ApiResetTaskRequest{ProjectDir: project})
-	if err != nil || !resetRes.OK || resetRes.Gen != 4 || resetRes.AutoSnapshot == nil {
+	if err != nil || !resetRes.OK || resetRes.Gen != 4 || !resetRes.CanUndo {
 		t.Fatalf("ResetTask failed: (%+v, %v)", resetRes, err)
 	}
 
@@ -1752,15 +1746,62 @@ window.__surface = {
 		t.Fatalf("expected tab2 untouched at gen=0,n=0, got (%+v, %v)", vTab2, err)
 	}
 
-	// Restore manual snapshot ("Two") on tab 1 -> gen advances to 5, n=2
-	restoreRes, err := d.RestoreSnapshot(ctx, open1.TaskID, snapRes.Snapshot.ID, contracts.ApiRestoreSnapshotRequest{ProjectDir: project})
-	if err != nil || !restoreRes.OK || restoreRes.Gen != 5 {
-		t.Fatalf("RestoreSnapshot failed: (%+v, %v)", restoreRes, err)
+	value := func(gen int, n float64, when string) {
+		t.Helper()
+		v, err := d.PerformView(ctx, contracts.ApiViewRequest{TaskID: open1.TaskID, Route: "/", Full: true, ProjectDir: project})
+		if err != nil || v.Result.View.Facts["n"] != n || v.Result.Gen != gen {
+			t.Fatalf("%s: want n=%v at gen %d, got (%+v, %v)", when, n, gen, v.Result, err)
+		}
 	}
-	vRestored, err := d.PerformView(ctx, contracts.ApiViewRequest{TaskID: open1.TaskID, Route: "/", Full: true, ProjectDir: project})
-	if err != nil || vRestored.Result.View.Facts["n"] != float64(2) {
-		t.Fatalf("expected n=2 after restore, got (%+v, %v)", vRestored, err)
+	reset := func() contracts.ApiResetTaskResponse {
+		t.Helper()
+		res, err := d.ResetTask(ctx, open1.TaskID, contracts.ApiResetTaskRequest{ProjectDir: project})
+		if err != nil {
+			t.Fatalf("ResetTask: %v", err)
+		}
+		return res
 	}
+	undo := func() contracts.ApiUndoResetResponse {
+		t.Helper()
+		res, err := d.UndoReset(ctx, open1.TaskID, contracts.ApiUndoResetRequest{ProjectDir: project})
+		if err != nil {
+			t.Fatalf("UndoReset: %v", err)
+		}
+		return res
+	}
+
+	// More resets with nothing done in between must not lose what the first one kept
+	reset()
+	if again := reset(); again.Gen != 6 || !again.CanUndo {
+		t.Fatalf("third reset = %+v, want gen 6 and an undo", again)
+	}
+	if res := undo(); res.CanUndo {
+		t.Fatalf("undo = %+v, want nothing left to undo", res)
+	}
+	value(8, 3, "after undo")
+	if _, err := d.UndoReset(ctx, open1.TaskID, contracts.ApiUndoResetRequest{ProjectDir: project}); err == nil || !strings.Contains(err.Error(), "no reset to undo") {
+		t.Fatalf("expected an undo with nothing kept to be refused, got %v", err)
+	}
+
+	// Work done after a reset takes the place of what the undo brings back
+	afterReset := reset()
+	if _, err := d.PerformAct(ctx, contracts.ApiActRequest{TaskID: open1.TaskID, Handle: "inc", Gen: afterReset.Gen, ProjectDir: project}); err != nil {
+		t.Fatalf("PerformAct after reset: %v", err)
+	}
+	back := undo()
+	if !back.CanUndo {
+		t.Fatalf("undo = %+v, want the newer work kept", back)
+	}
+	value(back.Gen, 3, "after undo over newer work")
+	newer := undo()
+	value(newer.Gen, 1, "after undoing the undo")
+
+	// A reset right after an undo keeps the work it clears, and deleting the task clears what was kept
+	reset()
+	last := undo()
+	value(last.Gen, 1, "after reset and undo of undone work")
+	reset()
+	undo()
 
 	// Verify handleStateFlush is suppressed while slot.reloading == true
 	slot := d.getSlot(open1.TaskID)
@@ -1775,18 +1816,62 @@ window.__surface = {
 	if err != nil || savedNow == nil {
 		t.Fatalf("expected save envelope present, got (%+v, %v)", savedNow, err)
 	}
-	if m, ok := savedNow.State.(map[string]any); !ok || m["n"] != float64(2) {
-		t.Fatalf("expected suppressed flush to keep n=2, got %+v", savedNow.State)
+	if m, ok := savedNow.State.(map[string]any); !ok || m["n"] != float64(1) {
+		t.Fatalf("expected suppressed flush to keep n=1, got %+v", savedNow.State)
 	}
 
-	// List & Delete snapshot
-	listed, err := d.ListSnapshots(ctx, open1.TaskID, project)
-	if err != nil || len(listed.Snapshots) < 2 {
-		t.Fatalf("expected >=2 snapshots, got (%+v, %v)", listed, err)
+	reset()
+	if _, err := d.DeleteTask(ctx, open1.TaskID); err != nil {
+		t.Fatalf("DeleteTask: %v", err)
 	}
-	delRes, err := d.DeleteSnapshot(ctx, open1.TaskID, snapRes.Snapshot.ID, project)
-	if err != nil || !delRes.Removed {
-		t.Fatalf("DeleteSnapshot failed: (%+v, %v)", delRes, err)
+	if kept, err := d.resets.Load(ctx, open1.TaskID); err != nil || kept != nil {
+		t.Fatalf("expected no kept state after delete, got (%+v, %v)", kept, err)
+	}
+}
+
+// A reset task has no checkpoint, so a new daemon must take its generation from what the reset kept.
+func TestUndoResetAfterDaemonRestart(t *testing.T) {
+	home := t.TempDir()
+	project := t.TempDir()
+	makePackedSkill(t, project, "tally", map[string]any{
+		"schemaVersion": 1, "name": "tally", "version": "0.1.0", "description": "t", "entry": "./surface.ts", "dist": "./dist",
+	}, `let n = 0;
+window.__surface = {
+  view: (route) => ({ route, title: "Tally", facts: { n }, handles: [{ name: "inc", description: "Increment" }] }),
+  act: () => { n += 1; return { ok: true }; },
+  dump: () => ({ n }),
+  load: (s) => { if (s && typeof s.n === "number") n = s.n; },
+};`)
+	opts := Options{Home: home, Port: intPtr(0), DefaultProjectDir: project, WatchSkills: boolPtr(false)}
+	ctx := context.Background()
+
+	first, _ := startTestDaemon(t, opts)
+	opened, err := first.OpenTask(ctx, contracts.ApiOpenTaskRequest{Skill: "tally", Headless: true, ProjectDir: project})
+	if err != nil {
+		t.Fatalf("OpenTask: %v", err)
+	}
+	for gen := range 2 {
+		if _, err := first.PerformAct(ctx, contracts.ApiActRequest{TaskID: opened.TaskID, Handle: "inc", Gen: gen, ProjectDir: project}); err != nil {
+			t.Fatalf("PerformAct: %v", err)
+		}
+	}
+	if res, err := first.ResetTask(ctx, opened.TaskID, contracts.ApiResetTaskRequest{ProjectDir: project}); err != nil || res.Gen != 3 {
+		t.Fatalf("ResetTask = (%+v, %v), want gen 3", res, err)
+	}
+	if err := first.Stop(ctx); err != nil {
+		t.Fatalf("Stop: %v", err)
+	}
+
+	second, _ := startTestDaemon(t, opts)
+	if again, err := second.ResetTask(ctx, opened.TaskID, contracts.ApiResetTaskRequest{ProjectDir: project}); err != nil || !again.CanUndo || again.Gen != 4 {
+		t.Fatalf("reset after restart = (%+v, %v), want gen 4 and an undo", again, err)
+	}
+	if _, err := second.UndoReset(ctx, opened.TaskID, contracts.ApiUndoResetRequest{ProjectDir: project}); err != nil {
+		t.Fatalf("UndoReset after restart: %v", err)
+	}
+	view, err := second.PerformView(ctx, contracts.ApiViewRequest{TaskID: opened.TaskID, Route: "/", Full: true, ProjectDir: project})
+	if err != nil || view.Result.View.Facts["n"] != float64(2) {
+		t.Fatalf("expected n=2 back after the restart, got (%+v, %v)", view.Result, err)
 	}
 }
 

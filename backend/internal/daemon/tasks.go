@@ -280,6 +280,11 @@ func (d *Daemon) hydrateGenFromDisk(ctx context.Context, slot *taskRuntimeSlot) 
 		if saved.Title != "" {
 			slot.setTitle(saved.Title)
 		}
+	} else if !alreadyLoaded {
+		// A task that was reset has no checkpoint, but its generation still goes on from the reset.
+		if kept, err := d.resets.Load(ctx, slot.taskID); err == nil && kept != nil {
+			d.tasks.SetGen(slot.taskID, kept.Gen+1)
+		}
 	}
 	return saved, nil
 }
@@ -882,6 +887,7 @@ func (d *Daemon) DeleteTask(ctx context.Context, taskID string) (DeleteTaskRespo
 	saved, _ := d.saves.Load(ctx, taskID)
 	hadSave := saved != nil
 	_ = d.saves.Remove(ctx, taskID)
+	_ = d.resets.Remove(ctx, taskID)
 	hadTask := d.tasks.Remove(taskID)
 
 	d.emitStudioEvent(contracts.StudioEventTasksChanged, map[string]any{"taskId": taskID})
@@ -1003,7 +1009,7 @@ func (d *Daemon) ReloadTask(ctx context.Context, req contracts.ApiReloadTaskRequ
 	}, nil
 }
 
-// --- Snapshots & Clean Reset ---
+// --- Reset & Undo ---
 
 func (d *Daemon) captureCurrentStateLocked(ctx context.Context, slot *taskRuntimeSlot, taskID string) (any, int, string, bool) {
 	currentGen := 0
@@ -1087,203 +1093,7 @@ func (d *Daemon) restartOrReloadSlotLocked(ctx context.Context, slot *taskRuntim
 	return nil
 }
 
-// ListSnapshots lists snapshots for an explicit taskId (active or saved).
-func (d *Daemon) ListSnapshots(ctx context.Context, taskOrSkill, projectDir string) (contracts.ApiListSnapshotsResponse, error) {
-	if ctx == nil {
-		ctx = context.Background()
-	}
-	_, skill, targetID, err := d.resolveTaskTarget(ctx, taskOrSkill, projectDir, false)
-	if err != nil {
-		return contracts.ApiListSnapshotsResponse{}, err
-	}
-	list, err := d.snapshots.List(ctx, targetID)
-	if err != nil {
-		return contracts.ApiListSnapshotsResponse{}, err
-	}
-	if list == nil {
-		list = []contracts.TaskSnapshotMeta{}
-	}
-	skillName := taskOrSkill
-	if skill != nil {
-		skillName = skill.Name
-	}
-	return contracts.ApiListSnapshotsResponse{
-		TaskID:    targetID,
-		Skill:     skillName,
-		Snapshots: list,
-	}, nil
-}
-
-// SaveSnapshot captures a manual snapshot of the current live or saved state.
-func (d *Daemon) SaveSnapshot(ctx context.Context, taskOrSkill string, req contracts.ApiSaveSnapshotRequest) (contracts.ApiSaveSnapshotResponse, error) {
-	if ctx == nil {
-		ctx = context.Background()
-	}
-	slot, skill, targetID, err := d.resolveTaskTarget(ctx, taskOrSkill, req.ProjectDir, false)
-	if err != nil {
-		return contracts.ApiSaveSnapshotResponse{}, err
-	}
-	if slot != nil {
-		if err := slot.acquire(ctx); err != nil {
-			return contracts.ApiSaveSnapshotResponse{}, err
-		}
-		defer slot.release()
-	}
-
-	state, currentGen, title, hasState := d.captureCurrentStateLocked(ctx, slot, targetID)
-	if !hasState {
-		return contracts.ApiSaveSnapshotResponse{}, fmt.Errorf(`nothing to snapshot yet for "%s"`, taskOrSkill)
-	}
-
-	projDir := req.ProjectDir
-	if slot != nil && slot.getProjectDir() != "" {
-		projDir = slot.getProjectDir()
-	}
-	if projDir == "" {
-		projDir = d.defaultProjectDir
-	}
-
-	skillName := taskOrSkill
-	if skill != nil {
-		skillName = skill.Name
-	}
-
-	meta, err := d.snapshots.Save(ctx, contracts.TaskSnapshotFile{
-		SchemaVersion: 1,
-		Meta: contracts.TaskSnapshotMeta{
-			TaskID:     targetID,
-			Skill:      skillName,
-			ProjectDir: projDir,
-			Label:      strings.TrimSpace(req.Label),
-			Auto:       false,
-			Title:      title,
-			Gen:        currentGen,
-			CreatedAt:  nowISO(),
-		},
-		State: state,
-	})
-	if err != nil {
-		return contracts.ApiSaveSnapshotResponse{}, err
-	}
-
-	d.emitStudioEvent(contracts.StudioEventSnapshotsChanged, map[string]any{"taskId": targetID, "skill": skillName})
-	d.emitStudioEvent(contracts.StudioEventTasksChanged, map[string]any{"taskId": targetID})
-
-	return contracts.ApiSaveSnapshotResponse{
-		OK:       true,
-		TaskID:   targetID,
-		Skill:    skillName,
-		Snapshot: meta,
-	}, nil
-}
-
-// RestoreSnapshot auto-snapshots current state, replaces save.json with the target snapshot at a monotonic gen, and reloads active runtimes.
-func (d *Daemon) RestoreSnapshot(ctx context.Context, taskOrSkill, snapshotID string, req contracts.ApiRestoreSnapshotRequest) (contracts.ApiRestoreSnapshotResponse, error) {
-	if ctx == nil {
-		ctx = context.Background()
-	}
-	slot, skill, targetID, err := d.resolveTaskTarget(ctx, taskOrSkill, req.ProjectDir, false)
-	if err != nil {
-		return contracts.ApiRestoreSnapshotResponse{}, err
-	}
-	if slot == nil || skill == nil {
-		return contracts.ApiRestoreSnapshotResponse{}, fmt.Errorf(`Task "%s" not found`, taskOrSkill)
-	}
-
-	snapFile, err := d.snapshots.Load(ctx, targetID, snapshotID)
-	if err != nil {
-		return contracts.ApiRestoreSnapshotResponse{}, err
-	}
-	if snapFile == nil {
-		return contracts.ApiRestoreSnapshotResponse{}, fmt.Errorf(`Snapshot "%s" not found for "%s"`, snapshotID, taskOrSkill)
-	}
-
-	if err := slot.acquire(ctx); err != nil {
-		return contracts.ApiRestoreSnapshotResponse{}, err
-	}
-	defer slot.release()
-
-	curState, currentGen, curTitle, hasCur := d.captureCurrentStateLocked(ctx, slot, targetID)
-	var autoSnap *contracts.TaskSnapshotMeta
-	if hasCur {
-		savedMeta, saveErr := d.snapshots.Save(ctx, contracts.TaskSnapshotFile{
-			SchemaVersion: 1,
-			Meta: contracts.TaskSnapshotMeta{
-				TaskID:     targetID,
-				Skill:      skill.Name,
-				ProjectDir: slot.getProjectDir(),
-				Label:      "Before restore",
-				Auto:       true,
-				Title:      curTitle,
-				Gen:        currentGen,
-				CreatedAt:  nowISO(),
-			},
-			State: curState,
-		})
-		if saveErr == nil {
-			autoSnap = &savedMeta
-		}
-	}
-
-	nextGen := currentGen
-	if snapFile.Meta.Gen > nextGen {
-		nextGen = snapFile.Meta.Gen
-	}
-	nextGen++
-
-	if err := d.saves.Save(ctx, contracts.SaveEnvelope{
-		SchemaVersion: 1,
-		TaskID:        targetID,
-		Skill:         skill.Name,
-		Title:         snapFile.Meta.Title,
-		ProjectDir:    slot.getProjectDir(),
-		Gen:           nextGen,
-		SavedAt:       nowISO(),
-		State:         snapFile.State,
-	}); err != nil {
-		return contracts.ApiRestoreSnapshotResponse{}, err
-	}
-
-	d.cursors.ClearTask(targetID)
-	d.tasks.SetGen(targetID, nextGen)
-	slot.mu.Lock()
-	slot.loadedFromDisk = true
-	slot.mu.Unlock()
-	if snapFile.Meta.Title != "" {
-		slot.setTitle(snapFile.Meta.Title)
-	} else {
-		slot.clearTitle()
-	}
-
-	if err := d.restartOrReloadSlotLocked(ctx, slot, *skill, nextGen, "snapshot restored"); err != nil {
-		return contracts.ApiRestoreSnapshotResponse{}, err
-	}
-
-	curSnap, _ := d.tasks.Get(targetID)
-	_ = d.appendAudit(ctx, contracts.AuditEvent{
-		TS:     nowISO(),
-		TaskID: targetID,
-		Skill:  skill.Name,
-		Actor:  contracts.AuditActorSystem,
-		Kind:   contracts.AuditKindTask,
-		From:   curSnap.State,
-		To:     curSnap.State,
-		Reason: "restore_snapshot:" + snapshotID,
-	})
-	d.emitStudioEvent(contracts.StudioEventSnapshotsChanged, map[string]any{"taskId": targetID, "skill": skill.Name})
-	d.emitStudioEvent(contracts.StudioEventTasksChanged, map[string]any{"taskId": targetID})
-
-	return contracts.ApiRestoreSnapshotResponse{
-		OK:           true,
-		TaskID:       targetID,
-		Skill:        skill.Name,
-		Gen:          nextGen,
-		Restored:     snapFile.Meta,
-		AutoSnapshot: autoSnap,
-	}, nil
-}
-
-// ResetTask auto-snapshots current state, clears save.json, advances gen monotonically, and reloads any active runtime cleanly.
+// ResetTask keeps the current state for one undo, clears save.json, advances gen monotonically, and reloads any active runtime cleanly.
 func (d *Daemon) ResetTask(ctx context.Context, taskOrSkill string, req contracts.ApiResetTaskRequest) (contracts.ApiResetTaskResponse, error) {
 	if ctx == nil {
 		ctx = context.Background()
@@ -1303,10 +1113,16 @@ func (d *Daemon) ResetTask(ctx context.Context, taskOrSkill string, req contract
 		defer slot.release()
 	}
 
+	if slot != nil {
+		_, _ = d.hydrateGenFromDisk(ctx, slot)
+	}
 	existingSave, _ := d.saves.Load(ctx, targetID)
 	curState, currentGen, curTitle, hasCur := d.captureCurrentStateLocked(ctx, slot, targetID)
 
-	var autoSnap *contracts.TaskSnapshotMeta
+	kept, err := d.resets.Load(ctx, targetID)
+	if err != nil {
+		return contracts.ApiResetTaskResponse{}, err
+	}
 	if hasCur && (currentGen > 0 || existingSave != nil) {
 		projDir := req.ProjectDir
 		if slot != nil && slot.getProjectDir() != "" {
@@ -1315,22 +1131,21 @@ func (d *Daemon) ResetTask(ctx context.Context, taskOrSkill string, req contract
 		if projDir == "" {
 			projDir = d.defaultProjectDir
 		}
-		savedMeta, saveErr := d.snapshots.Save(ctx, contracts.TaskSnapshotFile{
-			SchemaVersion: 1,
-			Meta: contracts.TaskSnapshotMeta{
-				TaskID:     targetID,
-				Skill:      skill.Name,
-				ProjectDir: projDir,
-				Label:      "Before reset",
-				Auto:       true,
-				Title:      curTitle,
-				Gen:        currentGen,
-				CreatedAt:  nowISO(),
-			},
-			State: curState,
-		})
-		if saveErr == nil {
-			autoSnap = &savedMeta
+		if workedSince(kept, currentGen) {
+			kept = &contracts.SaveEnvelope{
+				SchemaVersion: 1,
+				TaskID:        targetID,
+				Skill:         skill.Name,
+				Title:         curTitle,
+				ProjectDir:    projDir,
+				SavedAt:       nowISO(),
+				State:         curState,
+			}
+		}
+		// A reset of a task nobody touched since the last one keeps what that one kept.
+		kept.Gen = currentGen
+		if err := d.resets.Save(ctx, *kept); err != nil {
+			return contracts.ApiResetTaskResponse{}, fmt.Errorf("keep the state for undo: %w", err)
 		}
 	}
 
@@ -1366,43 +1181,108 @@ func (d *Daemon) ResetTask(ctx context.Context, taskOrSkill string, req contract
 		})
 	}
 
-	d.emitStudioEvent(contracts.StudioEventSnapshotsChanged, map[string]any{"taskId": targetID, "skill": skill.Name})
 	d.emitStudioEvent(contracts.StudioEventTasksChanged, map[string]any{"taskId": targetID})
 
 	return contracts.ApiResetTaskResponse{
-		OK:           true,
-		TaskID:       targetID,
-		Skill:        skill.Name,
-		Gen:          nextGen,
-		AutoSnapshot: autoSnap,
+		OK:      true,
+		TaskID:  targetID,
+		Skill:   skill.Name,
+		Gen:     nextGen,
+		CanUndo: kept != nil,
 	}, nil
 }
 
-// DeleteSnapshot deletes a single snapshot belonging to an explicit taskId.
-func (d *Daemon) DeleteSnapshot(ctx context.Context, taskOrSkill, snapshotID, projectDir string) (contracts.ApiDeleteSnapshotResponse, error) {
+// workedSince says whether a task at gen holds work done after the reset that kept a state, which left it one generation on.
+func workedSince(kept *contracts.SaveEnvelope, gen int) bool {
+	return kept == nil || gen > kept.Gen+1
+}
+
+// UndoReset puts back the state the last reset cleared and keeps any work done since in its place, so a second undo returns to it.
+func (d *Daemon) UndoReset(ctx context.Context, taskOrSkill string, req contracts.ApiUndoResetRequest) (contracts.ApiUndoResetResponse, error) {
 	if ctx == nil {
 		ctx = context.Background()
 	}
-	_, skill, targetID, err := d.resolveTaskTarget(ctx, taskOrSkill, projectDir, false)
+	slot, skill, targetID, err := d.resolveTaskTarget(ctx, taskOrSkill, req.ProjectDir, false)
 	if err != nil {
-		return contracts.ApiDeleteSnapshotResponse{}, err
+		return contracts.ApiUndoResetResponse{}, err
 	}
-	removed, err := d.snapshots.Remove(ctx, targetID, snapshotID)
+	if slot == nil || skill == nil {
+		return contracts.ApiUndoResetResponse{}, fmt.Errorf(`Task "%s" not found`, taskOrSkill)
+	}
+	if err := slot.acquire(ctx); err != nil {
+		return contracts.ApiUndoResetResponse{}, err
+	}
+	defer slot.release()
+
+	kept, err := d.resets.Load(ctx, targetID)
 	if err != nil {
-		return contracts.ApiDeleteSnapshotResponse{}, err
+		return contracts.ApiUndoResetResponse{}, err
 	}
-	skillName := taskOrSkill
-	if skill != nil {
-		skillName = skill.Name
+	if kept == nil {
+		return contracts.ApiUndoResetResponse{}, fmt.Errorf(`no reset to undo for "%s"`, targetID)
 	}
-	d.emitStudioEvent(contracts.StudioEventSnapshotsChanged, map[string]any{"taskId": targetID, "skill": skillName})
+
+	_, _ = d.hydrateGenFromDisk(ctx, slot)
+	curState, currentGen, curTitle, hasCur := d.captureCurrentStateLocked(ctx, slot, targetID)
+	swap := hasCur && workedSince(kept, currentGen)
+	// Two on, so a reset right after this undo sees work to keep.
+	nextGen := max(currentGen, kept.Gen+1) + 2
+
+	restored := *kept
+	restored.Gen = nextGen
+	restored.SavedAt = nowISO()
+	restored.ProjectDir = slot.getProjectDir()
+	replaced := contracts.SaveEnvelope{
+		SchemaVersion: 1,
+		TaskID:        targetID,
+		Skill:         skill.Name,
+		Title:         curTitle,
+		ProjectDir:    slot.getProjectDir(),
+		Gen:           currentGen,
+		SavedAt:       nowISO(),
+		State:         curState,
+	}
+	if err := d.saves.Save(ctx, restored); err != nil {
+		return contracts.ApiUndoResetResponse{}, err
+	}
+	if swap {
+		err = d.resets.Save(ctx, replaced)
+	} else {
+		err = d.resets.Remove(ctx, targetID)
+	}
+	if err != nil {
+		return contracts.ApiUndoResetResponse{}, err
+	}
+
+	d.cursors.ClearTask(targetID)
+	d.tasks.SetGen(targetID, nextGen)
+	slot.setTitle(restored.Title)
+	if restored.Title == "" {
+		slot.clearTitle()
+	}
+	if err := d.restartOrReloadSlotLocked(ctx, slot, *skill, nextGen, "reset undone"); err != nil {
+		return contracts.ApiUndoResetResponse{}, err
+	}
+
+	curSnap, _ := d.tasks.Get(targetID)
+	_ = d.appendAudit(ctx, contracts.AuditEvent{
+		TS:     nowISO(),
+		TaskID: targetID,
+		Skill:  skill.Name,
+		Actor:  contracts.AuditActorSystem,
+		Kind:   contracts.AuditKindTask,
+		From:   curSnap.State,
+		To:     curSnap.State,
+		Reason: "undo_reset",
+	})
 	d.emitStudioEvent(contracts.StudioEventTasksChanged, map[string]any{"taskId": targetID})
 
-	return contracts.ApiDeleteSnapshotResponse{
-		OK:         true,
-		TaskID:     targetID,
-		SnapshotID: snapshotID,
-		Removed:    removed,
+	return contracts.ApiUndoResetResponse{
+		OK:      true,
+		TaskID:  targetID,
+		Skill:   skill.Name,
+		Gen:     nextGen,
+		CanUndo: swap,
 	}, nil
 }
 
@@ -1994,6 +1874,12 @@ func (d *Daemon) ListTasks(ctx context.Context, includeClosed, drainNotices bool
 		return contracts.ApiTasksResponse{}, err
 	}
 
+	canUndo := make(map[string]bool)
+	if keptList, err := d.resets.List(ctx); err == nil {
+		for _, env := range keptList {
+			canUndo[env.TaskID] = true
+		}
+	}
 	savedByTask := make(map[string]contracts.SaveEnvelope, len(savedList))
 	for _, env := range savedList {
 		savedByTask[env.TaskID] = env
@@ -2011,22 +1897,21 @@ func (d *Daemon) ListTasks(ctx context.Context, includeClosed, drainNotices bool
 				title = liveTitle
 			}
 		}
-		snapCount, _ := d.snapshots.Count(ctx, snap.TaskID)
 		_, isOpen := openSet[snap.TaskID]
 		byID[snap.TaskID] = contracts.ApiTaskSummary{
-			TaskID:        snap.TaskID,
-			Skill:         snap.Skill,
-			Title:         title,
-			ProjectDir:    snap.ProjectDir,
-			Runtime:       snap.Runtime,
-			Open:          isOpen,
-			Gen:           snap.Gen,
-			Route:         snap.Route,
-			URL:           fmt.Sprintf("http://%s.%s.localhost:%d/", snap.Skill, snap.TaskID, port),
-			StudioURL:     d.studioTaskURL(ctx, snap.ProjectDir, snap.TaskID),
-			UpdatedAt:     snap.UpdatedAt,
-			HasSave:       hasSave,
-			SnapshotCount: snapCount,
+			TaskID:     snap.TaskID,
+			Skill:      snap.Skill,
+			Title:      title,
+			ProjectDir: snap.ProjectDir,
+			Runtime:    snap.Runtime,
+			Open:       isOpen,
+			Gen:        snap.Gen,
+			Route:      snap.Route,
+			URL:        fmt.Sprintf("http://%s.%s.localhost:%d/", snap.Skill, snap.TaskID, port),
+			StudioURL:  d.studioTaskURL(ctx, snap.ProjectDir, snap.TaskID),
+			UpdatedAt:  snap.UpdatedAt,
+			HasSave:    hasSave,
+			CanUndo:    canUndo[snap.TaskID],
 		}
 	}
 
@@ -2054,40 +1939,38 @@ func (d *Daemon) ListTasks(ctx context.Context, includeClosed, drainNotices bool
 					updatedAt = savedEnv.SavedAt
 				}
 			}
-			snapCount, _ := d.snapshots.Count(ctx, rec.TaskID)
 			byID[rec.TaskID] = contracts.ApiTaskSummary{
-				TaskID:        rec.TaskID,
-				Skill:         rec.Skill,
-				Title:         title,
-				ProjectDir:    projectDir,
-				Runtime:       contracts.TaskRuntimeClosed,
-				Open:          true,
-				Gen:           gen,
-				Route:         "/",
-				URL:           fmt.Sprintf("http://%s.%s.localhost:%d/", rec.Skill, rec.TaskID, port),
-				StudioURL:     d.studioTaskURL(ctx, projectDir, rec.TaskID),
-				UpdatedAt:     updatedAt,
-				HasSave:       hasSave,
-				SnapshotCount: snapCount,
+				TaskID:     rec.TaskID,
+				Skill:      rec.Skill,
+				Title:      title,
+				ProjectDir: projectDir,
+				Runtime:    contracts.TaskRuntimeClosed,
+				Open:       true,
+				Gen:        gen,
+				Route:      "/",
+				URL:        fmt.Sprintf("http://%s.%s.localhost:%d/", rec.Skill, rec.TaskID, port),
+				StudioURL:  d.studioTaskURL(ctx, projectDir, rec.TaskID),
+				UpdatedAt:  updatedAt,
+				HasSave:    hasSave,
+				CanUndo:    canUndo[rec.TaskID],
 			}
 		}
 
 		for _, env := range savedList {
 			if _, exists := byID[env.TaskID]; !exists {
-				snapCount, _ := d.snapshots.Count(ctx, env.TaskID)
 				byID[env.TaskID] = contracts.ApiTaskSummary{
-					TaskID:        env.TaskID,
-					Skill:         env.Skill,
-					Title:         env.Title,
-					ProjectDir:    env.ProjectDir,
-					Runtime:       contracts.TaskRuntimeClosed,
-					Gen:           env.Gen,
-					Route:         "/",
-					URL:           fmt.Sprintf("http://%s.%s.localhost:%d/", env.Skill, env.TaskID, port),
-					StudioURL:     d.studioTaskURL(ctx, env.ProjectDir, env.TaskID),
-					UpdatedAt:     env.SavedAt,
-					HasSave:       true,
-					SnapshotCount: snapCount,
+					TaskID:     env.TaskID,
+					Skill:      env.Skill,
+					Title:      env.Title,
+					ProjectDir: env.ProjectDir,
+					Runtime:    contracts.TaskRuntimeClosed,
+					Gen:        env.Gen,
+					Route:      "/",
+					URL:        fmt.Sprintf("http://%s.%s.localhost:%d/", env.Skill, env.TaskID, port),
+					StudioURL:  d.studioTaskURL(ctx, env.ProjectDir, env.TaskID),
+					UpdatedAt:  env.SavedAt,
+					HasSave:    true,
+					CanUndo:    canUndo[env.TaskID],
 				}
 			}
 		}

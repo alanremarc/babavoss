@@ -56,7 +56,7 @@ var __esm = (fn, res, err) => () => {
   return res;
 };
 
-// node_modules/react/cjs/react.development.js
+// ../../../node_modules/react/cjs/react.development.js
 var require_react_development = __commonJS(function(exports, module) {
   (function() {
     function defineDeprecationWarning(methodName, info) {
@@ -902,7 +902,7 @@ See https://react.dev/link/invalid-hook-call for tips about how to debug and fix
   })();
 });
 
-// node_modules/react/index.js
+// ../../../node_modules/react/index.js
 var require_react = __commonJS(function(exports, module) {
   var react_development = __toESM(require_react_development());
   if (false) {} else {
@@ -910,7 +910,7 @@ var require_react = __commonJS(function(exports, module) {
   }
 });
 
-// node_modules/scheduler/cjs/scheduler.development.js
+// ../../../node_modules/scheduler/cjs/scheduler.development.js
 var require_scheduler_development = __commonJS(function(exports) {
   (function() {
     function performWorkUntilDeadline() {
@@ -1165,7 +1165,7 @@ var require_scheduler_development = __commonJS(function(exports) {
   })();
 });
 
-// node_modules/scheduler/index.js
+// ../../../node_modules/scheduler/index.js
 var require_scheduler = __commonJS(function(exports, module) {
   var scheduler_development = __toESM(require_scheduler_development());
   if (false) {} else {
@@ -1173,7 +1173,7 @@ var require_scheduler = __commonJS(function(exports, module) {
   }
 });
 
-// node_modules/react-dom/cjs/react-dom.development.js
+// ../../../node_modules/react-dom/cjs/react-dom.development.js
 var require_react_dom_development = __commonJS(function(exports) {
   var React = __toESM(require_react());
   (function() {
@@ -1369,7 +1369,7 @@ See https://react.dev/link/invalid-hook-call for tips about how to debug and fix
   })();
 });
 
-// node_modules/react-dom/index.js
+// ../../../node_modules/react-dom/index.js
 var require_react_dom = __commonJS(function(exports, module) {
   var react_dom_development = __toESM(require_react_dom_development());
   if (false) {} else {
@@ -1377,7 +1377,7 @@ var require_react_dom = __commonJS(function(exports, module) {
   }
 });
 
-// node_modules/react-dom/cjs/react-dom-client.development.js
+// ../../../node_modules/react-dom/cjs/react-dom-client.development.js
 var require_react_dom_client_development = __commonJS(function(exports) {
   var Scheduler = __toESM(require_scheduler());
   var React = __toESM(require_react());
@@ -18547,7 +18547,7 @@ You might need to use a local HTTP server (instead of file://): https://react.de
   })();
 });
 
-// node_modules/react-dom/client.js
+// ../../../node_modules/react-dom/client.js
 var require_client = __commonJS(function(exports, module) {
   var react_dom_client_development = __toESM(require_react_dom_client_development());
   if (false) {} else {
@@ -18555,7 +18555,7 @@ var require_client = __commonJS(function(exports, module) {
   }
 });
 
-// node_modules/cn/dist/engine.js
+// ../../../node_modules/cn/dist/engine.js
 var IS_JSC, EXTERNAL = -1, DEAD = -1, fnv = (str, s, e) => {
   let h = 2166136261;
   for (let p = s;p < e; p++)
@@ -19857,7 +19857,7 @@ var init_cn = __esm(() => {
   cn = createCn(cn_tables_default);
 });
 
-// node_modules/react/cjs/react-jsx-runtime.development.js
+// ../../../node_modules/react/cjs/react-jsx-runtime.development.js
 var require_react_jsx_runtime_development = __commonJS(function(exports) {
   var React = __toESM(require_react());
   (function() {
@@ -20092,7 +20092,7 @@ React keys must be passed directly to JSX without using spread:
   })();
 });
 
-// node_modules/react/jsx-runtime.js
+// ../../../node_modules/react/jsx-runtime.js
 var require_jsx_runtime = __commonJS(function(exports, module) {
   var react_jsx_runtime_development = __toESM(require_react_jsx_runtime_development());
   if (false) {} else {
@@ -20100,7 +20100,7 @@ var require_jsx_runtime = __commonJS(function(exports, module) {
   }
 });
 
-// node_modules/react/cjs/react-jsx-dev-runtime.development.js
+// ../../../node_modules/react/cjs/react-jsx-dev-runtime.development.js
 var require_react_jsx_dev_runtime_development = __commonJS(function(exports) {
   var React = __toESM(require_react());
   (function() {
@@ -20324,7 +20324,7 @@ React keys must be passed directly to JSX without using spread:
   })();
 });
 
-// node_modules/react/jsx-dev-runtime.js
+// ../../../node_modules/react/jsx-dev-runtime.js
 var require_jsx_dev_runtime = __commonJS(function(exports, module) {
   var react_jsx_dev_runtime_development = __toESM(require_react_jsx_dev_runtime_development());
   if (false) {} else {
@@ -20332,10 +20332,10 @@ var require_jsx_dev_runtime = __commonJS(function(exports, module) {
   }
 });
 
-// node_modules/dequal/dist/index.mjs
+// ../../../node_modules/dequal/dist/index.mjs
 var init_dist = () => {};
 
-// node_modules/devlop/lib/development.js
+// ../../../node_modules/devlop/lib/development.js
 function ok(value, message) {
   assert(Boolean(value), false, true, "ok", "Expected value to be truthy", message);
 }
@@ -20367,14 +20367,14 @@ var init_development = __esm(() => {
   };
 });
 
-// node_modules/comma-separated-tokens/index.js
+// ../../../node_modules/comma-separated-tokens/index.js
 function stringify(values, options) {
   const settings = options || {};
   const input = values[values.length - 1] === "" ? [...values, ""] : values;
   return input.join((settings.padRight ? " " : "") + "," + (settings.padLeft === false ? "" : " ")).trim();
 }
 
-// node_modules/estree-util-is-identifier-name/lib/index.js
+// ../../../node_modules/estree-util-is-identifier-name/lib/index.js
 function name(name, options) {
   const settings = options || emptyOptions;
   const re = settings.jsx ? nameReJsx : nameRe;
@@ -20387,12 +20387,12 @@ var init_lib = __esm(() => {
   emptyOptions = {};
 });
 
-// node_modules/estree-util-is-identifier-name/index.js
+// ../../../node_modules/estree-util-is-identifier-name/index.js
 var init_estree_util_is_identifier_name = __esm(() => {
   init_lib();
 });
 
-// node_modules/hast-util-whitespace/lib/index.js
+// ../../../node_modules/hast-util-whitespace/lib/index.js
 function whitespace(thing) {
   return typeof thing === "object" ? thing.type === "text" ? empty(thing.value) : false : empty(thing);
 }
@@ -20404,12 +20404,12 @@ var init_lib2 = __esm(() => {
   re2 = /[ \t\n\f\r]/g;
 });
 
-// node_modules/hast-util-whitespace/index.js
+// ../../../node_modules/hast-util-whitespace/index.js
 var init_hast_util_whitespace = __esm(() => {
   init_lib2();
 });
 
-// node_modules/property-information/lib/util/schema.js
+// ../../../node_modules/property-information/lib/util/schema.js
 class Schema {
   constructor(property, normal, space) {
     this.normal = normal;
@@ -20425,7 +20425,7 @@ var init_schema = __esm(() => {
   Schema.prototype.space = undefined;
 });
 
-// node_modules/property-information/lib/util/merge.js
+// ../../../node_modules/property-information/lib/util/merge.js
 function merge(definitions, space) {
   const property = {};
   const normal = {};
@@ -20439,12 +20439,12 @@ var init_merge = __esm(() => {
   init_schema();
 });
 
-// node_modules/property-information/lib/normalize.js
+// ../../../node_modules/property-information/lib/normalize.js
 function normalize(value) {
   return value.toLowerCase();
 }
 
-// node_modules/property-information/lib/util/info.js
+// ../../../node_modules/property-information/lib/util/info.js
 class Info {
   constructor(property, attribute) {
     this.attribute = attribute;
@@ -20466,7 +20466,7 @@ var init_info = __esm(() => {
   Info.prototype.space = undefined;
 });
 
-// node_modules/property-information/lib/util/types.js
+// ../../../node_modules/property-information/lib/util/types.js
 var exports_types = {};
 __export(exports_types, {
   boolean: () => boolean,
@@ -20491,7 +20491,7 @@ var init_types = __esm(() => {
   commaOrSpaceSeparated = increment();
 });
 
-// node_modules/property-information/lib/util/defined-info.js
+// ../../../node_modules/property-information/lib/util/defined-info.js
 function mark(values, key, value) {
   if (value) {
     values[key] = value;
@@ -20518,7 +20518,7 @@ var init_defined_info = __esm(() => {
   DefinedInfo.prototype.defined = true;
 });
 
-// node_modules/property-information/lib/util/create.js
+// ../../../node_modules/property-information/lib/util/create.js
 function create(definition) {
   const properties = {};
   const normals = {};
@@ -20538,7 +20538,7 @@ var init_create = __esm(() => {
   init_schema();
 });
 
-// node_modules/property-information/lib/aria.js
+// ../../../node_modules/property-information/lib/aria.js
 var aria;
 var init_aria = __esm(() => {
   init_create();
@@ -20601,18 +20601,18 @@ var init_aria = __esm(() => {
   });
 });
 
-// node_modules/property-information/lib/util/case-sensitive-transform.js
+// ../../../node_modules/property-information/lib/util/case-sensitive-transform.js
 function caseSensitiveTransform(attributes, attribute) {
   return attribute in attributes ? attributes[attribute] : attribute;
 }
 
-// node_modules/property-information/lib/util/case-insensitive-transform.js
+// ../../../node_modules/property-information/lib/util/case-insensitive-transform.js
 function caseInsensitiveTransform(attributes, property) {
   return caseSensitiveTransform(attributes, property.toLowerCase());
 }
 var init_case_insensitive_transform = () => {};
 
-// node_modules/property-information/lib/html.js
+// ../../../node_modules/property-information/lib/html.js
 var html;
 var init_html = __esm(() => {
   init_case_insensitive_transform();
@@ -20935,7 +20935,7 @@ var init_html = __esm(() => {
   });
 });
 
-// node_modules/property-information/lib/svg.js
+// ../../../node_modules/property-information/lib/svg.js
 var svg;
 var init_svg = __esm(() => {
   init_create();
@@ -21500,7 +21500,7 @@ var init_svg = __esm(() => {
   });
 });
 
-// node_modules/property-information/lib/xlink.js
+// ../../../node_modules/property-information/lib/xlink.js
 var xlink;
 var init_xlink = __esm(() => {
   init_create();
@@ -21521,7 +21521,7 @@ var init_xlink = __esm(() => {
   });
 });
 
-// node_modules/property-information/lib/xmlns.js
+// ../../../node_modules/property-information/lib/xmlns.js
 var xmlns;
 var init_xmlns = __esm(() => {
   init_create();
@@ -21534,7 +21534,7 @@ var init_xmlns = __esm(() => {
   });
 });
 
-// node_modules/property-information/lib/xml.js
+// ../../../node_modules/property-information/lib/xml.js
 var xml;
 var init_xml = __esm(() => {
   init_create();
@@ -21547,7 +21547,7 @@ var init_xml = __esm(() => {
   });
 });
 
-// node_modules/property-information/lib/hast-to-react.js
+// ../../../node_modules/property-information/lib/hast-to-react.js
 var hastToReact;
 var init_hast_to_react = __esm(() => {
   hastToReact = {
@@ -21571,7 +21571,7 @@ var init_hast_to_react = __esm(() => {
   };
 });
 
-// node_modules/property-information/lib/find.js
+// ../../../node_modules/property-information/lib/find.js
 function find(schema, value) {
   const normal = normalize(value);
   let property = value;
@@ -21612,7 +21612,7 @@ var init_find = __esm(() => {
   valid = /^data[-\w.:]+$/i;
 });
 
-// node_modules/property-information/index.js
+// ../../../node_modules/property-information/index.js
 var html2, svg2;
 var init_property_information = __esm(() => {
   init_merge();
@@ -21628,12 +21628,12 @@ var init_property_information = __esm(() => {
   svg2 = merge([aria, svg, xlink, xmlns, xml], "svg");
 });
 
-// node_modules/space-separated-tokens/index.js
+// ../../../node_modules/space-separated-tokens/index.js
 function stringify2(values) {
   return values.join(" ").trim();
 }
 
-// node_modules/inline-style-parser/esm/index.mjs
+// ../../../node_modules/inline-style-parser/esm/index.mjs
 function index3(style, options) {
   if (typeof style !== "string") {
     throw new TypeError("First argument must be a string");
@@ -21760,7 +21760,7 @@ var init_esm = __esm(() => {
   SEMICOLON_REGEX = /^[;\s]*/;
 });
 
-// node_modules/style-to-object/esm/index.mjs
+// ../../../node_modules/style-to-object/esm/index.mjs
 function StyleToObject(style, iterator) {
   let styleObject = null;
   if (!style || typeof style !== "string")
@@ -21784,7 +21784,7 @@ var init_esm2 = __esm(() => {
   init_esm();
 });
 
-// node_modules/unist-util-position/lib/index.js
+// ../../../node_modules/unist-util-position/lib/index.js
 function point(type) {
   return point;
   function point(node) {
@@ -21811,12 +21811,12 @@ var init_lib3 = __esm(() => {
   pointStart = point("start");
 });
 
-// node_modules/unist-util-position/index.js
+// ../../../node_modules/unist-util-position/index.js
 var init_unist_util_position = __esm(() => {
   init_lib3();
 });
 
-// node_modules/unist-util-stringify-position/lib/index.js
+// ../../../node_modules/unist-util-stringify-position/lib/index.js
 function stringifyPosition(value) {
   if (!value || typeof value !== "object") {
     return "";
@@ -21842,10 +21842,10 @@ function index4(value) {
   return value && typeof value === "number" ? value : 1;
 }
 
-// node_modules/unist-util-stringify-position/index.js
+// ../../../node_modules/unist-util-stringify-position/index.js
 var init_unist_util_stringify_position = () => {};
 
-// node_modules/vfile-message/lib/index.js
+// ../../../node_modules/vfile-message/lib/index.js
 var VFileMessage;
 var init_lib4 = __esm(() => {
   init_unist_util_stringify_position();
@@ -21932,12 +21932,12 @@ var init_lib4 = __esm(() => {
   });
 });
 
-// node_modules/vfile-message/index.js
+// ../../../node_modules/vfile-message/index.js
 var init_vfile_message = __esm(() => {
   init_lib4();
 });
 
-// node_modules/hast-util-to-jsx-runtime/lib/index.js
+// ../../../node_modules/hast-util-to-jsx-runtime/lib/index.js
 function toJsxRuntime(tree, options) {
   if (!options || options.Fragment === undefined) {
     throw new TypeError("Expected `Fragment` in options");
@@ -22309,12 +22309,12 @@ var init_lib5 = __esm(() => {
   tableCellElement = new Set(["td", "th"]);
 });
 
-// node_modules/hast-util-to-jsx-runtime/index.js
+// ../../../node_modules/hast-util-to-jsx-runtime/index.js
 var init_hast_util_to_jsx_runtime = __esm(() => {
   init_lib5();
 });
 
-// node_modules/html-url-attributes/lib/index.js
+// ../../../node_modules/html-url-attributes/lib/index.js
 var urlAttributes;
 var init_lib6 = __esm(() => {
   urlAttributes = {
@@ -22342,12 +22342,12 @@ var init_lib6 = __esm(() => {
   };
 });
 
-// node_modules/html-url-attributes/index.js
+// ../../../node_modules/html-url-attributes/index.js
 var init_html_url_attributes = __esm(() => {
   init_lib6();
 });
 
-// node_modules/mdast-util-to-string/lib/index.js
+// ../../../node_modules/mdast-util-to-string/lib/index.js
 function toString(value, options) {
   const settings = options || emptyOptions2;
   const includeImageAlt = typeof settings.includeImageAlt === "boolean" ? settings.includeImageAlt : true;
@@ -22387,12 +22387,12 @@ var init_lib7 = __esm(() => {
   emptyOptions2 = {};
 });
 
-// node_modules/mdast-util-to-string/index.js
+// ../../../node_modules/mdast-util-to-string/index.js
 var init_mdast_util_to_string = __esm(() => {
   init_lib7();
 });
 
-// node_modules/decode-named-character-reference/index.dom.js
+// ../../../node_modules/decode-named-character-reference/index.dom.js
 function decodeNamedCharacterReference(value) {
   const characterReference = "&" + value + ";";
   element2.innerHTML = characterReference;
@@ -22407,7 +22407,7 @@ var init_index_dom = __esm(() => {
   element2 = document.createElement("i");
 });
 
-// node_modules/micromark-util-symbol/lib/codes.js
+// ../../../node_modules/micromark-util-symbol/lib/codes.js
 var codes;
 var init_codes = __esm(() => {
   codes = {
@@ -22550,7 +22550,7 @@ var init_codes = __esm(() => {
   };
 });
 
-// node_modules/micromark-util-symbol/lib/constants.js
+// ../../../node_modules/micromark-util-symbol/lib/constants.js
 var constants;
 var init_constants = __esm(() => {
   constants = {
@@ -22591,7 +22591,7 @@ var init_constants = __esm(() => {
   };
 });
 
-// node_modules/micromark-util-symbol/lib/types.js
+// ../../../node_modules/micromark-util-symbol/lib/types.js
 var types;
 var init_types2 = __esm(() => {
   types = {
@@ -22701,7 +22701,7 @@ var init_types2 = __esm(() => {
   };
 });
 
-// node_modules/micromark-util-symbol/lib/values.js
+// ../../../node_modules/micromark-util-symbol/lib/values.js
 var values;
 var init_values = __esm(() => {
   values = {
@@ -22808,7 +22808,7 @@ var init_values = __esm(() => {
   };
 });
 
-// node_modules/micromark-util-symbol/lib/default.js
+// ../../../node_modules/micromark-util-symbol/lib/default.js
 var init_default = __esm(() => {
   init_codes();
   init_constants();
@@ -22816,7 +22816,7 @@ var init_default = __esm(() => {
   init_values();
 });
 
-// node_modules/micromark-util-chunked/dev/index.js
+// ../../../node_modules/micromark-util-chunked/dev/index.js
 function splice(list, start, remove, items) {
   const end = list.length;
   let chunkStart = 0;
@@ -22854,7 +22854,7 @@ var init_dev = __esm(() => {
   init_default();
 });
 
-// node_modules/micromark-util-combine-extensions/index.js
+// ../../../node_modules/micromark-util-combine-extensions/index.js
 function combineExtensions(extensions) {
   const all = {};
   let index = -1;
@@ -22894,7 +22894,7 @@ var init_micromark_util_combine_extensions = __esm(() => {
   hasOwnProperty = {}.hasOwnProperty;
 });
 
-// node_modules/micromark-util-decode-numeric-character-reference/dev/index.js
+// ../../../node_modules/micromark-util-decode-numeric-character-reference/dev/index.js
 function decodeNumericCharacterReference(value, base) {
   const code = Number.parseInt(value, base);
   if (code < codes.ht || code === codes.vt || code > codes.cr && code < codes.space || code > codes.tilde && code < 160 || code > 55295 && code < 57344 || code > 64975 && code < 65008 || (code & 65535) === 65535 || (code & 65535) === 65534 || code > 1114111) {
@@ -22906,7 +22906,7 @@ var init_dev2 = __esm(() => {
   init_default();
 });
 
-// node_modules/micromark-util-normalize-identifier/dev/index.js
+// ../../../node_modules/micromark-util-normalize-identifier/dev/index.js
 function normalizeIdentifier(value) {
   return value.replace(/[\t\n\r ]+/g, values.space).replace(/^ | $/g, "").toLowerCase().toUpperCase();
 }
@@ -22914,7 +22914,7 @@ var init_dev3 = __esm(() => {
   init_default();
 });
 
-// node_modules/micromark-util-character/dev/index.js
+// ../../../node_modules/micromark-util-character/dev/index.js
 function asciiControl(code) {
   return code !== null && (code < codes.space || code === codes.del);
 }
@@ -22946,7 +22946,7 @@ var init_dev4 = __esm(() => {
   unicodeWhitespace = regexCheck(/\s/);
 });
 
-// node_modules/micromark-util-sanitize-uri/dev/index.js
+// ../../../node_modules/micromark-util-sanitize-uri/dev/index.js
 function normalizeUri(value) {
   const result = [];
   let index = -1;
@@ -22989,7 +22989,7 @@ var init_dev5 = __esm(() => {
   init_default();
 });
 
-// node_modules/micromark-factory-space/dev/index.js
+// ../../../node_modules/micromark-factory-space/dev/index.js
 function factorySpace(effects, ok, type, max) {
   const limit = max ? max - 1 : Infinity;
   let size = 0;
@@ -23037,7 +23037,7 @@ var init_dev6 = __esm(() => {
   init_dev4();
 });
 
-// node_modules/micromark/dev/lib/initialize/content.js
+// ../../../node_modules/micromark/dev/lib/initialize/content.js
 function initializeContent(effects) {
   const contentStart = effects.attempt(this.parser.constructs.contentInitial, afterContentStartConstruct, paragraphInitial);
   let previous;
@@ -23094,7 +23094,7 @@ var init_content = __esm(() => {
   content2 = { tokenize: initializeContent };
 });
 
-// node_modules/micromark-util-edit-map/dev/index.js
+// ../../../node_modules/micromark-util-edit-map/dev/index.js
 class EditMap {
   constructor() {
     this.index = new Map;
@@ -23153,7 +23153,7 @@ function addImplementation(editMap, at, remove, add, before) {
   editMap.index.set(at, change);
 }
 
-// node_modules/micromark/dev/lib/initialize/document.js
+// ../../../node_modules/micromark/dev/lib/initialize/document.js
 function initializeDocument(effects) {
   const self2 = this;
   const stack = [];
@@ -23352,7 +23352,7 @@ var init_document = __esm(() => {
   containerConstruct = { tokenize: tokenizeContainer };
 });
 
-// node_modules/micromark-util-classify-character/dev/index.js
+// ../../../node_modules/micromark-util-classify-character/dev/index.js
 function classifyCharacter(code) {
   if (code === codes.eof || markdownLineEndingOrSpace(code) || unicodeWhitespace(code)) {
     return constants.characterGroupWhitespace;
@@ -23366,7 +23366,7 @@ var init_dev7 = __esm(() => {
   init_default();
 });
 
-// node_modules/micromark-util-resolve-all/index.js
+// ../../../node_modules/micromark-util-resolve-all/index.js
 function resolveAll(constructs, events, context) {
   const called = [];
   let index = -1;
@@ -23380,7 +23380,7 @@ function resolveAll(constructs, events, context) {
   return events;
 }
 
-// node_modules/micromark-core-commonmark/dev/lib/attention.js
+// ../../../node_modules/micromark-core-commonmark/dev/lib/attention.js
 function resolveAllAttention(events, context) {
   let index = -1;
   let nextEvents;
@@ -23508,7 +23508,7 @@ var init_attention = __esm(() => {
   };
 });
 
-// node_modules/micromark-core-commonmark/dev/lib/autolink.js
+// ../../../node_modules/micromark-core-commonmark/dev/lib/autolink.js
 function tokenizeAutolink(effects, ok2, nok) {
   let size = 0;
   return start;
@@ -23613,7 +23613,7 @@ var init_autolink = __esm(() => {
   autolink = { name: "autolink", tokenize: tokenizeAutolink };
 });
 
-// node_modules/micromark-core-commonmark/dev/lib/blank-line.js
+// ../../../node_modules/micromark-core-commonmark/dev/lib/blank-line.js
 function tokenizeBlankLine(effects, ok, nok) {
   return start;
   function start(code) {
@@ -23631,7 +23631,7 @@ var init_blank_line = __esm(() => {
   blankLine = { partial: true, tokenize: tokenizeBlankLine };
 });
 
-// node_modules/micromark-core-commonmark/dev/lib/block-quote.js
+// ../../../node_modules/micromark-core-commonmark/dev/lib/block-quote.js
 function tokenizeBlockQuoteStart(effects, ok2, nok) {
   const self2 = this;
   return start;
@@ -23694,7 +23694,7 @@ var init_block_quote = __esm(() => {
   };
 });
 
-// node_modules/micromark-core-commonmark/dev/lib/character-escape.js
+// ../../../node_modules/micromark-core-commonmark/dev/lib/character-escape.js
 function tokenizeCharacterEscape(effects, ok2, nok) {
   return start;
   function start(code) {
@@ -23727,7 +23727,7 @@ var init_character_escape = __esm(() => {
   };
 });
 
-// node_modules/micromark-core-commonmark/dev/lib/character-reference.js
+// ../../../node_modules/micromark-core-commonmark/dev/lib/character-reference.js
 function tokenizeCharacterReference(effects, ok2, nok) {
   const self2 = this;
   let size = 0;
@@ -23800,7 +23800,7 @@ var init_character_reference = __esm(() => {
   };
 });
 
-// node_modules/micromark-core-commonmark/dev/lib/partial-non-lazy-continuation.js
+// ../../../node_modules/micromark-core-commonmark/dev/lib/partial-non-lazy-continuation.js
 function tokenizeNonLazyContinuation(effects, ok2, nok) {
   const self2 = this;
   return start;
@@ -23829,7 +23829,7 @@ var init_partial_non_lazy_continuation = __esm(() => {
   };
 });
 
-// node_modules/micromark-core-commonmark/dev/lib/code-fenced.js
+// ../../../node_modules/micromark-core-commonmark/dev/lib/code-fenced.js
 function tokenizeCodeFenced(effects, ok2, nok) {
   const self2 = this;
   const closeStart = { partial: true, tokenize: tokenizeCloseStart };
@@ -23998,7 +23998,7 @@ var init_code_fenced = __esm(() => {
   };
 });
 
-// node_modules/micromark-core-commonmark/dev/lib/code-indented.js
+// ../../../node_modules/micromark-core-commonmark/dev/lib/code-indented.js
 function tokenizeCodeIndented(effects, ok2, nok) {
   return start;
   function start(code) {
@@ -24061,7 +24061,7 @@ var init_code_indented = __esm(() => {
   furtherStart = { partial: true, tokenize: tokenizeFurtherStart };
 });
 
-// node_modules/micromark-core-commonmark/dev/lib/code-text.js
+// ../../../node_modules/micromark-core-commonmark/dev/lib/code-text.js
 function resolveCodeText(events) {
   let tailExitIndex = events.length - 4;
   let headEnterIndex = 3;
@@ -24184,7 +24184,7 @@ var init_code_text = __esm(() => {
   };
 });
 
-// node_modules/micromark-util-subtokenize/dev/lib/splice-buffer.js
+// ../../../node_modules/micromark-util-subtokenize/dev/lib/splice-buffer.js
 class SpliceBuffer {
   constructor(initial) {
     this.left = initial ? [...initial] : [];
@@ -24270,7 +24270,7 @@ var init_splice_buffer = __esm(() => {
   init_default();
 });
 
-// node_modules/micromark-util-subtokenize/dev/index.js
+// ../../../node_modules/micromark-util-subtokenize/dev/index.js
 function subtokenize(eventsArray) {
   const jumps = {};
   let index = -1;
@@ -24429,7 +24429,7 @@ var init_dev8 = __esm(() => {
   init_splice_buffer();
 });
 
-// node_modules/micromark-core-commonmark/dev/lib/content.js
+// ../../../node_modules/micromark-core-commonmark/dev/lib/content.js
 function resolveContent(events) {
   subtokenize(events);
   return events;
@@ -24507,7 +24507,7 @@ var init_content2 = __esm(() => {
   continuationConstruct = { partial: true, tokenize: tokenizeContinuation };
 });
 
-// node_modules/micromark-factory-destination/dev/index.js
+// ../../../node_modules/micromark-factory-destination/dev/index.js
 function factoryDestination(effects, ok, nok, type, literalType, literalMarkerType, rawType, stringType, max) {
   const limit = max || Number.POSITIVE_INFINITY;
   let balance = 0;
@@ -24599,7 +24599,7 @@ var init_dev9 = __esm(() => {
   init_default();
 });
 
-// node_modules/micromark-factory-label/dev/index.js
+// ../../../node_modules/micromark-factory-label/dev/index.js
 function factoryLabel(effects, ok2, nok, type, markerType, stringType) {
   const self2 = this;
   let size = 0;
@@ -24660,7 +24660,7 @@ var init_dev10 = __esm(() => {
   init_default();
 });
 
-// node_modules/micromark-factory-title/dev/index.js
+// ../../../node_modules/micromark-factory-title/dev/index.js
 function factoryTitle(effects, ok, nok, type, markerType, stringType) {
   let marker;
   return start;
@@ -24725,7 +24725,7 @@ var init_dev11 = __esm(() => {
   init_default();
 });
 
-// node_modules/micromark-factory-whitespace/dev/index.js
+// ../../../node_modules/micromark-factory-whitespace/dev/index.js
 function factoryWhitespace(effects, ok) {
   let seen;
   return start;
@@ -24749,7 +24749,7 @@ var init_dev12 = __esm(() => {
   init_default();
 });
 
-// node_modules/micromark-core-commonmark/dev/lib/definition.js
+// ../../../node_modules/micromark-core-commonmark/dev/lib/definition.js
 function tokenizeDefinition(effects, ok2, nok) {
   const self2 = this;
   let identifier;
@@ -24823,7 +24823,7 @@ var init_definition = __esm(() => {
   titleBefore = { partial: true, tokenize: tokenizeTitleBefore };
 });
 
-// node_modules/micromark-core-commonmark/dev/lib/hard-break-escape.js
+// ../../../node_modules/micromark-core-commonmark/dev/lib/hard-break-escape.js
 function tokenizeHardBreakEscape(effects, ok2, nok) {
   return start;
   function start(code) {
@@ -24851,7 +24851,7 @@ var init_hard_break_escape = __esm(() => {
   };
 });
 
-// node_modules/micromark-core-commonmark/dev/lib/heading-atx.js
+// ../../../node_modules/micromark-core-commonmark/dev/lib/heading-atx.js
 function resolveHeadingAtx(events, context) {
   let contentEnd = events.length - 2;
   let contentStart = 3;
@@ -24954,7 +24954,7 @@ var init_heading_atx = __esm(() => {
   };
 });
 
-// node_modules/micromark-util-html-tag-name/index.js
+// ../../../node_modules/micromark-util-html-tag-name/index.js
 var htmlBlockNames, htmlRawNames;
 var init_micromark_util_html_tag_name = __esm(() => {
   htmlBlockNames = [
@@ -25024,7 +25024,7 @@ var init_micromark_util_html_tag_name = __esm(() => {
   htmlRawNames = ["pre", "script", "style", "textarea"];
 });
 
-// node_modules/micromark-core-commonmark/dev/lib/html-flow.js
+// ../../../node_modules/micromark-core-commonmark/dev/lib/html-flow.js
 function resolveToHtmlFlow(events) {
   let index = events.length;
   while (index--) {
@@ -25395,7 +25395,7 @@ var init_html_flow = __esm(() => {
   blankLineBefore = { partial: true, tokenize: tokenizeBlankLineBefore };
 });
 
-// node_modules/micromark-core-commonmark/dev/lib/html-text.js
+// ../../../node_modules/micromark-core-commonmark/dev/lib/html-text.js
 function tokenizeHtmlText(effects, ok2, nok) {
   const self2 = this;
   let marker;
@@ -25709,7 +25709,7 @@ var init_html_text = __esm(() => {
   htmlText = { name: "htmlText", tokenize: tokenizeHtmlText };
 });
 
-// node_modules/micromark-core-commonmark/dev/lib/label-end.js
+// ../../../node_modules/micromark-core-commonmark/dev/lib/label-end.js
 function resolveAllLabelEnd(events) {
   let index = -1;
   const newEvents = [];
@@ -25942,7 +25942,7 @@ var init_label_end = __esm(() => {
   referenceCollapsedConstruct = { tokenize: tokenizeReferenceCollapsed };
 });
 
-// node_modules/micromark-core-commonmark/dev/lib/label-start-image.js
+// ../../../node_modules/micromark-core-commonmark/dev/lib/label-start-image.js
 function tokenizeLabelStartImage(effects, ok2, nok) {
   const self2 = this;
   let labelImage;
@@ -25986,7 +25986,7 @@ var init_label_start_image = __esm(() => {
   };
 });
 
-// node_modules/micromark-core-commonmark/dev/lib/label-start-link.js
+// ../../../node_modules/micromark-core-commonmark/dev/lib/label-start-link.js
 function tokenizeLabelStartLink(effects, ok2, nok) {
   const self2 = this;
   let labelLink;
@@ -26021,7 +26021,7 @@ var init_label_start_link = __esm(() => {
   };
 });
 
-// node_modules/micromark-core-commonmark/dev/lib/line-ending.js
+// ../../../node_modules/micromark-core-commonmark/dev/lib/line-ending.js
 function tokenizeLineEnding(effects, ok2) {
   return start;
   function start(code) {
@@ -26041,7 +26041,7 @@ var init_line_ending = __esm(() => {
   lineEnding = { name: "lineEnding", tokenize: tokenizeLineEnding };
 });
 
-// node_modules/micromark-core-commonmark/dev/lib/thematic-break.js
+// ../../../node_modules/micromark-core-commonmark/dev/lib/thematic-break.js
 function tokenizeThematicBreak(effects, ok2, nok) {
   let size = 0;
   let marker;
@@ -26088,7 +26088,7 @@ var init_thematic_break = __esm(() => {
   };
 });
 
-// node_modules/micromark-core-commonmark/dev/lib/list.js
+// ../../../node_modules/micromark-core-commonmark/dev/lib/list.js
 function tokenizeListStart(effects, ok2, nok) {
   const self2 = this;
   const tail = self2.events[self2.events.length - 1];
@@ -26233,7 +26233,7 @@ var init_list = __esm(() => {
   indentConstruct = { partial: true, tokenize: tokenizeIndent };
 });
 
-// node_modules/micromark-core-commonmark/dev/lib/setext-underline.js
+// ../../../node_modules/micromark-core-commonmark/dev/lib/setext-underline.js
 function resolveToSetextUnderline(events, context) {
   const editMap = new EditMap;
   let index = events.length;
@@ -26333,7 +26333,7 @@ var init_setext_underline = __esm(() => {
   };
 });
 
-// node_modules/micromark-core-commonmark/dev/index.js
+// ../../../node_modules/micromark-core-commonmark/dev/index.js
 var init_dev13 = __esm(() => {
   init_attention();
   init_autolink();
@@ -26359,7 +26359,7 @@ var init_dev13 = __esm(() => {
   init_thematic_break();
 });
 
-// node_modules/micromark/dev/lib/initialize/flow.js
+// ../../../node_modules/micromark/dev/lib/initialize/flow.js
 function initializeFlow(effects) {
   const self2 = this;
   const initial = effects.attempt(blankLine, atBlankEnding, effects.attempt(this.parser.constructs.flowInitial, afterConstruct, factorySpace(effects, effects.attempt(this.parser.constructs.flow, afterConstruct, effects.attempt(content3, afterConstruct)), types.linePrefix)));
@@ -26399,7 +26399,7 @@ var init_flow = __esm(() => {
   flow = { tokenize: initializeFlow };
 });
 
-// node_modules/micromark/dev/lib/initialize/text.js
+// ../../../node_modules/micromark/dev/lib/initialize/text.js
 function initializeFactory(field) {
   return {
     resolveAll: createResolver(field === "text" ? resolveAllLineSuffixes : undefined),
@@ -26543,7 +26543,7 @@ var init_text = __esm(() => {
   text2 = initializeFactory("text");
 });
 
-// node_modules/micromark/dev/lib/constructs.js
+// ../../../node_modules/micromark/dev/lib/constructs.js
 var exports_constructs = {};
 __export(exports_constructs, {
   attentionMarkers: () => attentionMarkers,
@@ -26618,7 +26618,7 @@ var init_constructs = __esm(() => {
   disable = { null: [] };
 });
 
-// node_modules/ms/index.js
+// ../../../node_modules/ms/index.js
 var require_ms = __commonJS(function(exports, module) {
   var s = 1000;
   var m = s * 60;
@@ -26728,7 +26728,7 @@ var require_ms = __commonJS(function(exports, module) {
   }
 });
 
-// node_modules/debug/src/common.js
+// ../../../node_modules/debug/src/common.js
 var require_common = __commonJS(function(exports, module) {
   function setup(env) {
     createDebug.debug = createDebug;
@@ -26903,7 +26903,7 @@ var require_common = __commonJS(function(exports, module) {
   module.exports = setup;
 });
 
-// node_modules/debug/src/browser.js
+// ../../../node_modules/debug/src/browser.js
 var require_browser = __commonJS(function(exports, module) {
   exports.formatArgs = formatArgs;
   exports.save = save;
@@ -27063,7 +27063,7 @@ var require_browser = __commonJS(function(exports, module) {
   };
 });
 
-// node_modules/micromark/dev/lib/create-tokenizer.js
+// ../../../node_modules/micromark/dev/lib/create-tokenizer.js
 function createTokenizer(parser, initialize, from) {
   let point = {
     _bufferIndex: -1,
@@ -27387,7 +27387,7 @@ var init_create_tokenizer = __esm(() => {
   debug = import_debug.default("micromark");
 });
 
-// node_modules/micromark/dev/lib/parse.js
+// ../../../node_modules/micromark/dev/lib/parse.js
 function parse2(options) {
   const settings = options || {};
   const constructs = combineExtensions([exports_constructs, ...settings.extensions || []]);
@@ -27419,7 +27419,7 @@ var init_parse = __esm(() => {
   init_create_tokenizer();
 });
 
-// node_modules/micromark/dev/lib/postprocess.js
+// ../../../node_modules/micromark/dev/lib/postprocess.js
 function postprocess(events) {
   while (!subtokenize(events)) {}
   return events;
@@ -27428,7 +27428,7 @@ var init_postprocess = __esm(() => {
   init_dev8();
 });
 
-// node_modules/micromark/dev/lib/preprocess.js
+// ../../../node_modules/micromark/dev/lib/preprocess.js
 function preprocess() {
   let column = 1;
   let buffer = "";
@@ -27512,14 +27512,14 @@ var init_preprocess = __esm(() => {
   search = /[\0\t\n\r]/g;
 });
 
-// node_modules/micromark/dev/index.js
+// ../../../node_modules/micromark/dev/index.js
 var init_dev14 = __esm(() => {
   init_parse();
   init_postprocess();
   init_preprocess();
 });
 
-// node_modules/micromark-util-decode-string/dev/index.js
+// ../../../node_modules/micromark-util-decode-string/dev/index.js
 function decodeString(value) {
   return value.replace(characterEscapeOrReference, decode);
 }
@@ -27543,7 +27543,7 @@ var init_dev15 = __esm(() => {
   characterEscapeOrReference = /\\([!-/:-@[-`{-~])|&(#(?:\d{1,7}|x[\da-f]{1,6})|[\da-z]{1,31});/gi;
 });
 
-// node_modules/mdast-util-from-markdown/dev/lib/index.js
+// ../../../node_modules/mdast-util-from-markdown/dev/lib/index.js
 function fromMarkdown(value, encoding, options) {
   if (encoding && typeof encoding === "object") {
     options = encoding;
@@ -28315,12 +28315,12 @@ var init_lib8 = __esm(() => {
   own2 = {}.hasOwnProperty;
 });
 
-// node_modules/mdast-util-from-markdown/dev/index.js
+// ../../../node_modules/mdast-util-from-markdown/dev/index.js
 var init_dev16 = __esm(() => {
   init_lib8();
 });
 
-// node_modules/remark-parse/lib/index.js
+// ../../../node_modules/remark-parse/lib/index.js
 function remarkParse(options) {
   const self2 = this;
   self2.parser = parser;
@@ -28337,15 +28337,15 @@ var init_lib9 = __esm(() => {
   init_dev16();
 });
 
-// node_modules/remark-parse/index.js
+// ../../../node_modules/remark-parse/index.js
 var init_remark_parse = __esm(() => {
   init_lib9();
 });
 
-// node_modules/@ungap/structured-clone/esm/types.js
+// ../../../node_modules/@ungap/structured-clone/esm/types.js
 var VOID = -1, PRIMITIVE = 0, ARRAY = 1, OBJECT = 2, DATE = 3, REGEXP = 4, MAP = 5, SET = 6, ERROR = 7, BIGINT = 8;
 
-// node_modules/@ungap/structured-clone/esm/deserialize.js
+// ../../../node_modules/@ungap/structured-clone/esm/deserialize.js
 var defineProperty, env, guard = (name, init) => {
   switch (name) {
     case "Function":
@@ -28436,7 +28436,7 @@ var init_deserialize = __esm(() => {
   env = typeof self === "object" ? self : globalThis;
 });
 
-// node_modules/@ungap/structured-clone/esm/serialize.js
+// ../../../node_modules/@ungap/structured-clone/esm/serialize.js
 var EMPTY = "", toString2, keys, is2, typeOf = (value) => {
   const type = typeof value;
   if (type !== "object" || !value)
@@ -28571,7 +28571,7 @@ var init_serialize = __esm(() => {
   ({ keys, is: is2 } = Object);
 });
 
-// node_modules/@ungap/structured-clone/esm/index.js
+// ../../../node_modules/@ungap/structured-clone/esm/index.js
 var esm_default;
 var init_esm3 = __esm(() => {
   init_deserialize();
@@ -28579,7 +28579,7 @@ var init_esm3 = __esm(() => {
   esm_default = typeof structuredClone === "function" ? (any, options) => options && (("json" in options) || ("lossy" in options)) ? deserialize(serialize(any, options)) : structuredClone(any) : (any, options) => deserialize(serialize(any, options));
 });
 
-// node_modules/mdast-util-to-hast/lib/footer.js
+// ../../../node_modules/mdast-util-to-hast/lib/footer.js
 function defaultFootnoteBackContent(_, rereferenceIndex) {
   const result = [{ type: "text", value: "↩" }];
   if (rereferenceIndex > 1) {
@@ -28701,7 +28701,7 @@ var init_footer = __esm(() => {
   init_dev5();
 });
 
-// node_modules/unist-util-is/lib/index.js
+// ../../../node_modules/unist-util-is/lib/index.js
 function anyFactory(tests) {
   const checks = [];
   let index = -1;
@@ -28765,15 +28765,15 @@ var convert = function(test) {
   throw new Error("Expected function, string, or object as test");
 };
 
-// node_modules/unist-util-is/index.js
+// ../../../node_modules/unist-util-is/index.js
 var init_unist_util_is = () => {};
 
-// node_modules/unist-util-visit-parents/lib/color.js
+// ../../../node_modules/unist-util-visit-parents/lib/color.js
 function color(d) {
   return d;
 }
 
-// node_modules/unist-util-visit-parents/lib/index.js
+// ../../../node_modules/unist-util-visit-parents/lib/index.js
 function visitParents(tree, testOrEnterOrVisitors, enterOrVisitorsOrReverse, reverse) {
   if (!tree || typeof tree !== "object") {
     throw new Error("Unexpected value `" + tree + "` for `tree`, expected node");
@@ -28873,12 +28873,12 @@ var init_lib10 = __esm(() => {
   empty2 = [];
 });
 
-// node_modules/unist-util-visit-parents/index.js
+// ../../../node_modules/unist-util-visit-parents/index.js
 var init_unist_util_visit_parents = __esm(() => {
   init_lib10();
 });
 
-// node_modules/unist-util-visit/lib/index.js
+// ../../../node_modules/unist-util-visit/lib/index.js
 function visit(tree, testOrEnterOrVisitors, enterOrVisitorsOrReverse, maybeReverse) {
   let check;
   let visitors;
@@ -28916,12 +28916,12 @@ var init_lib11 = __esm(() => {
   init_unist_util_visit_parents();
 });
 
-// node_modules/unist-util-visit/index.js
+// ../../../node_modules/unist-util-visit/index.js
 var init_unist_util_visit = __esm(() => {
   init_lib11();
 });
 
-// node_modules/mdast-util-to-hast/lib/handlers/blockquote.js
+// ../../../node_modules/mdast-util-to-hast/lib/handlers/blockquote.js
 function blockquote(state, node) {
   const result = {
     type: "element",
@@ -28933,7 +28933,7 @@ function blockquote(state, node) {
   return state.applyData(node, result);
 }
 
-// node_modules/mdast-util-to-hast/lib/handlers/break.js
+// ../../../node_modules/mdast-util-to-hast/lib/handlers/break.js
 function hardBreak(state, node) {
   const result = { type: "element", tagName: "br", properties: {}, children: [] };
   state.patch(node, result);
@@ -28941,7 +28941,7 @@ function hardBreak(state, node) {
 ` }];
 }
 
-// node_modules/mdast-util-to-hast/lib/handlers/code.js
+// ../../../node_modules/mdast-util-to-hast/lib/handlers/code.js
 function code(state, node) {
   const value = node.value ? node.value + `
 ` : "";
@@ -28966,7 +28966,7 @@ function code(state, node) {
   return result;
 }
 
-// node_modules/mdast-util-to-hast/lib/handlers/delete.js
+// ../../../node_modules/mdast-util-to-hast/lib/handlers/delete.js
 function strikethrough(state, node) {
   const result = {
     type: "element",
@@ -28978,7 +28978,7 @@ function strikethrough(state, node) {
   return state.applyData(node, result);
 }
 
-// node_modules/mdast-util-to-hast/lib/handlers/emphasis.js
+// ../../../node_modules/mdast-util-to-hast/lib/handlers/emphasis.js
 function emphasis(state, node) {
   const result = {
     type: "element",
@@ -28990,7 +28990,7 @@ function emphasis(state, node) {
   return state.applyData(node, result);
 }
 
-// node_modules/mdast-util-to-hast/lib/handlers/footnote-reference.js
+// ../../../node_modules/mdast-util-to-hast/lib/handlers/footnote-reference.js
 function footnoteReference(state, node) {
   const clobberPrefix = typeof state.options.clobberPrefix === "string" ? state.options.clobberPrefix : "user-content-";
   const id = String(node.identifier).toUpperCase();
@@ -29032,7 +29032,7 @@ var init_footnote_reference = __esm(() => {
   init_dev5();
 });
 
-// node_modules/mdast-util-to-hast/lib/handlers/heading.js
+// ../../../node_modules/mdast-util-to-hast/lib/handlers/heading.js
 function heading(state, node) {
   const result = {
     type: "element",
@@ -29044,7 +29044,7 @@ function heading(state, node) {
   return state.applyData(node, result);
 }
 
-// node_modules/mdast-util-to-hast/lib/handlers/html.js
+// ../../../node_modules/mdast-util-to-hast/lib/handlers/html.js
 function html3(state, node) {
   if (state.options.allowDangerousHtml) {
     const result = { type: "raw", value: node.value };
@@ -29054,7 +29054,7 @@ function html3(state, node) {
   return;
 }
 
-// node_modules/mdast-util-to-hast/lib/revert.js
+// ../../../node_modules/mdast-util-to-hast/lib/revert.js
 function revert(state, node) {
   const subtype = node.referenceType;
   let suffix = "]";
@@ -29082,7 +29082,7 @@ function revert(state, node) {
   return contents;
 }
 
-// node_modules/mdast-util-to-hast/lib/handlers/image-reference.js
+// ../../../node_modules/mdast-util-to-hast/lib/handlers/image-reference.js
 function imageReference(state, node) {
   const id = String(node.identifier).toUpperCase();
   const definition = state.definitionById.get(id);
@@ -29104,7 +29104,7 @@ var init_image_reference = __esm(() => {
   init_dev5();
 });
 
-// node_modules/mdast-util-to-hast/lib/handlers/image.js
+// ../../../node_modules/mdast-util-to-hast/lib/handlers/image.js
 function image(state, node) {
   const properties = { src: normalizeUri(node.url) };
   if (node.alt !== null && node.alt !== undefined) {
@@ -29121,7 +29121,7 @@ var init_image = __esm(() => {
   init_dev5();
 });
 
-// node_modules/mdast-util-to-hast/lib/handlers/inline-code.js
+// ../../../node_modules/mdast-util-to-hast/lib/handlers/inline-code.js
 function inlineCode(state, node) {
   const text = { type: "text", value: node.value.replace(/\r?\n|\r/g, " ") };
   state.patch(node, text);
@@ -29135,7 +29135,7 @@ function inlineCode(state, node) {
   return state.applyData(node, result);
 }
 
-// node_modules/mdast-util-to-hast/lib/handlers/link-reference.js
+// ../../../node_modules/mdast-util-to-hast/lib/handlers/link-reference.js
 function linkReference(state, node) {
   const id = String(node.identifier).toUpperCase();
   const definition = state.definitionById.get(id);
@@ -29159,7 +29159,7 @@ var init_link_reference = __esm(() => {
   init_dev5();
 });
 
-// node_modules/mdast-util-to-hast/lib/handlers/link.js
+// ../../../node_modules/mdast-util-to-hast/lib/handlers/link.js
 function link(state, node) {
   const properties = { href: normalizeUri(node.url) };
   if (node.title !== null && node.title !== undefined) {
@@ -29178,7 +29178,7 @@ var init_link = __esm(() => {
   init_dev5();
 });
 
-// node_modules/mdast-util-to-hast/lib/handlers/list-item.js
+// ../../../node_modules/mdast-util-to-hast/lib/handlers/list-item.js
 function listItem(state, node, parent) {
   const results = state.all(node);
   const loose = parent ? listLoose(parent) : listItemLoose(node);
@@ -29243,7 +29243,7 @@ function listItemLoose(node) {
   return spread === null || spread === undefined ? node.children.length > 1 : spread;
 }
 
-// node_modules/mdast-util-to-hast/lib/handlers/list.js
+// ../../../node_modules/mdast-util-to-hast/lib/handlers/list.js
 function list2(state, node) {
   const properties = {};
   const results = state.all(node);
@@ -29268,7 +29268,7 @@ function list2(state, node) {
   return state.applyData(node, result);
 }
 
-// node_modules/mdast-util-to-hast/lib/handlers/paragraph.js
+// ../../../node_modules/mdast-util-to-hast/lib/handlers/paragraph.js
 function paragraph(state, node) {
   const result = {
     type: "element",
@@ -29280,14 +29280,14 @@ function paragraph(state, node) {
   return state.applyData(node, result);
 }
 
-// node_modules/mdast-util-to-hast/lib/handlers/root.js
+// ../../../node_modules/mdast-util-to-hast/lib/handlers/root.js
 function root2(state, node) {
   const result = { type: "root", children: state.wrap(state.all(node)) };
   state.patch(node, result);
   return state.applyData(node, result);
 }
 
-// node_modules/mdast-util-to-hast/lib/handlers/strong.js
+// ../../../node_modules/mdast-util-to-hast/lib/handlers/strong.js
 function strong(state, node) {
   const result = {
     type: "element",
@@ -29299,7 +29299,7 @@ function strong(state, node) {
   return state.applyData(node, result);
 }
 
-// node_modules/mdast-util-to-hast/lib/handlers/table.js
+// ../../../node_modules/mdast-util-to-hast/lib/handlers/table.js
 function table(state, node) {
   const rows = state.all(node);
   const firstRow = rows.shift();
@@ -29340,7 +29340,7 @@ var init_table = __esm(() => {
   init_unist_util_position();
 });
 
-// node_modules/mdast-util-to-hast/lib/handlers/table-row.js
+// ../../../node_modules/mdast-util-to-hast/lib/handlers/table-row.js
 function tableRow(state, node, parent) {
   const siblings = parent ? parent.children : undefined;
   const rowIndex = siblings ? siblings.indexOf(node) : 1;
@@ -29374,7 +29374,7 @@ function tableRow(state, node, parent) {
   return state.applyData(node, result);
 }
 
-// node_modules/mdast-util-to-hast/lib/handlers/table-cell.js
+// ../../../node_modules/mdast-util-to-hast/lib/handlers/table-cell.js
 function tableCell(state, node) {
   const result = {
     type: "element",
@@ -29386,7 +29386,7 @@ function tableCell(state, node) {
   return state.applyData(node, result);
 }
 
-// node_modules/trim-lines/index.js
+// ../../../node_modules/trim-lines/index.js
 function trimLines(value) {
   const source = String(value);
   const search = /\r?\n|\r/g;
@@ -29422,7 +29422,7 @@ function trimLine(value, start, end) {
 }
 var tab = 9, space = 32;
 
-// node_modules/mdast-util-to-hast/lib/handlers/text.js
+// ../../../node_modules/mdast-util-to-hast/lib/handlers/text.js
 function text4(state, node) {
   const result = { type: "text", value: trimLines(String(node.value)) };
   state.patch(node, result);
@@ -29430,7 +29430,7 @@ function text4(state, node) {
 }
 var init_text2 = () => {};
 
-// node_modules/mdast-util-to-hast/lib/handlers/thematic-break.js
+// ../../../node_modules/mdast-util-to-hast/lib/handlers/thematic-break.js
 function thematicBreak2(state, node) {
   const result = {
     type: "element",
@@ -29442,7 +29442,7 @@ function thematicBreak2(state, node) {
   return state.applyData(node, result);
 }
 
-// node_modules/mdast-util-to-hast/lib/handlers/index.js
+// ../../../node_modules/mdast-util-to-hast/lib/handlers/index.js
 function ignore() {
   return;
 }
@@ -29486,7 +29486,7 @@ var init_handlers = __esm(() => {
   };
 });
 
-// node_modules/mdast-util-to-hast/lib/state.js
+// ../../../node_modules/mdast-util-to-hast/lib/state.js
 function createState(tree, options) {
   const settings = options || emptyOptions3;
   const definitionById = new Map;
@@ -29639,7 +29639,7 @@ var init_state = __esm(() => {
   emptyOptions3 = {};
 });
 
-// node_modules/mdast-util-to-hast/lib/index.js
+// ../../../node_modules/mdast-util-to-hast/lib/index.js
 function toHast(tree, options) {
   const state = createState(tree, options);
   const node = state.one(tree, undefined);
@@ -29658,12 +29658,12 @@ var init_lib12 = __esm(() => {
   init_state();
 });
 
-// node_modules/mdast-util-to-hast/index.js
+// ../../../node_modules/mdast-util-to-hast/index.js
 var init_mdast_util_to_hast = __esm(() => {
   init_lib12();
 });
 
-// node_modules/remark-rehype/lib/index.js
+// ../../../node_modules/remark-rehype/lib/index.js
 function remarkRehype(destination, options) {
   if (destination && "run" in destination) {
     return async function(tree, file) {
@@ -29679,19 +29679,19 @@ var init_lib13 = __esm(() => {
   init_mdast_util_to_hast();
 });
 
-// node_modules/remark-rehype/index.js
+// ../../../node_modules/remark-rehype/index.js
 var init_remark_rehype = __esm(() => {
   init_lib13();
 });
 
-// node_modules/bail/index.js
+// ../../../node_modules/bail/index.js
 function bail(error) {
   if (error) {
     throw error;
   }
 }
 
-// node_modules/extend/index.js
+// ../../../node_modules/extend/index.js
 var require_extend = __commonJS(function(exports, module) {
   var hasOwn = Object.prototype.hasOwnProperty;
   var toStr = Object.prototype.toString;
@@ -29778,7 +29778,7 @@ var require_extend = __commonJS(function(exports, module) {
   };
 });
 
-// node_modules/is-plain-obj/index.js
+// ../../../node_modules/is-plain-obj/index.js
 function isPlainObject(value) {
   if (typeof value !== "object" || value === null) {
     return false;
@@ -29787,7 +29787,7 @@ function isPlainObject(value) {
   return (prototype === null || prototype === Object.prototype || Object.getPrototypeOf(prototype) === null) && !(Symbol.toStringTag in value) && !(Symbol.iterator in value);
 }
 
-// node_modules/trough/lib/index.js
+// ../../../node_modules/trough/lib/index.js
 function trough() {
   const fns = [];
   const pipeline = { run, use };
@@ -29866,10 +29866,10 @@ function wrap3(middleware, callback) {
   }
 }
 
-// node_modules/trough/index.js
+// ../../../node_modules/trough/index.js
 var init_trough = () => {};
 
-// node_modules/vfile/lib/minpath.browser.js
+// ../../../node_modules/vfile/lib/minpath.browser.js
 function basename(path, extname) {
   if (extname !== undefined && typeof extname !== "string") {
     throw new TypeError('"ext" argument must be a string');
@@ -30080,7 +30080,7 @@ var init_minpath_browser = __esm(() => {
   minpath = { basename, dirname, extname, join, sep: "/" };
 });
 
-// node_modules/vfile/lib/minproc.browser.js
+// ../../../node_modules/vfile/lib/minproc.browser.js
 function cwd() {
   return "/";
 }
@@ -30089,12 +30089,12 @@ var init_minproc_browser = __esm(() => {
   minproc = { cwd };
 });
 
-// node_modules/vfile/lib/minurl.shared.js
+// ../../../node_modules/vfile/lib/minurl.shared.js
 function isUrl(fileUrlOrPath) {
   return Boolean(fileUrlOrPath !== null && typeof fileUrlOrPath === "object" && "href" in fileUrlOrPath && fileUrlOrPath.href && "protocol" in fileUrlOrPath && fileUrlOrPath.protocol && fileUrlOrPath.auth === undefined);
 }
 
-// node_modules/vfile/lib/minurl.browser.js
+// ../../../node_modules/vfile/lib/minurl.browser.js
 function urlToPath(path) {
   if (typeof path === "string") {
     path = new URL(path);
@@ -30132,7 +30132,7 @@ function getPathFromURLPosix(url) {
 }
 var init_minurl_browser = () => {};
 
-// node_modules/vfile/lib/index.js
+// ../../../node_modules/vfile/lib/index.js
 class VFile {
   constructor(value) {
     let options;
@@ -30283,12 +30283,12 @@ var init_lib14 = __esm(() => {
   ];
 });
 
-// node_modules/vfile/index.js
+// ../../../node_modules/vfile/index.js
 var init_vfile = __esm(() => {
   init_lib14();
 });
 
-// node_modules/unified/lib/callable-instance.js
+// ../../../node_modules/unified/lib/callable-instance.js
 var CallableInstance = function(property) {
   const self2 = this;
   const constr = self2.constructor;
@@ -30301,7 +30301,7 @@ var CallableInstance = function(property) {
   return apply;
 };
 
-// node_modules/unified/lib/index.js
+// ../../../node_modules/unified/lib/index.js
 function assertParser(name, value) {
   if (typeof value !== "function") {
     throw new TypeError("Cannot `" + name + "` without `parser`");
@@ -30586,12 +30586,12 @@ var init_lib15 = __esm(() => {
   unified = new Processor().freeze();
 });
 
-// node_modules/unified/index.js
+// ../../../node_modules/unified/index.js
 var init_unified = __esm(() => {
   init_lib15();
 });
 
-// node_modules/react-markdown/lib/index.js
+// ../../../node_modules/react-markdown/lib/index.js
 function Markdown(options) {
   const processor = createProcessor(options);
   const file = createFile(options);
@@ -30738,12 +30738,12 @@ var init_lib16 = __esm(() => {
   ];
 });
 
-// node_modules/react-markdown/index.js
+// ../../../node_modules/react-markdown/index.js
 var init_react_markdown = __esm(() => {
   init_lib16();
 });
 
-// node_modules/ccount/index.js
+// ../../../node_modules/ccount/index.js
 function ccount(value, character) {
   const source = String(value);
   if (typeof character !== "string") {
@@ -30758,7 +30758,7 @@ function ccount(value, character) {
   return count;
 }
 
-// node_modules/escape-string-regexp/index.js
+// ../../../node_modules/escape-string-regexp/index.js
 function escapeStringRegexp(string) {
   if (typeof string !== "string") {
     throw new TypeError("Expected a string");
@@ -30766,7 +30766,7 @@ function escapeStringRegexp(string) {
   return string.replace(/[|\\{}()[\]^$+*?.]/g, "\\$&").replace(/-/g, "\\x2d");
 }
 
-// node_modules/mdast-util-find-and-replace/lib/index.js
+// ../../../node_modules/mdast-util-find-and-replace/lib/index.js
 function findAndReplace(tree, list, options) {
   const settings = options || {};
   const ignored = convert(settings.ignore || []);
@@ -30869,12 +30869,12 @@ var init_lib17 = __esm(() => {
   init_unist_util_is();
 });
 
-// node_modules/mdast-util-find-and-replace/index.js
+// ../../../node_modules/mdast-util-find-and-replace/index.js
 var init_mdast_util_find_and_replace = __esm(() => {
   init_lib17();
 });
 
-// node_modules/mdast-util-gfm-autolink-literal/lib/index.js
+// ../../../node_modules/mdast-util-gfm-autolink-literal/lib/index.js
 function gfmAutolinkLiteralFromMarkdown() {
   return {
     transforms: [transformGfmAutolinkLiterals],
@@ -31065,12 +31065,12 @@ var init_lib18 = __esm(() => {
   notInConstruct = ["autolink", "link", "image", "label"];
 });
 
-// node_modules/mdast-util-gfm-autolink-literal/index.js
+// ../../../node_modules/mdast-util-gfm-autolink-literal/index.js
 var init_mdast_util_gfm_autolink_literal = __esm(() => {
   init_lib18();
 });
 
-// node_modules/mdast-util-gfm-footnote/lib/index.js
+// ../../../node_modules/mdast-util-gfm-footnote/lib/index.js
 function enterFootnoteCallString() {
   this.buffer();
 }
@@ -31171,12 +31171,12 @@ var init_lib19 = __esm(() => {
   footnoteReference2.peek = footnoteReferencePeek;
 });
 
-// node_modules/mdast-util-gfm-footnote/index.js
+// ../../../node_modules/mdast-util-gfm-footnote/index.js
 var init_mdast_util_gfm_footnote = __esm(() => {
   init_lib19();
 });
 
-// node_modules/mdast-util-gfm-strikethrough/lib/index.js
+// ../../../node_modules/mdast-util-gfm-strikethrough/lib/index.js
 function gfmStrikethroughFromMarkdown() {
   return {
     canContainEols: ["delete"],
@@ -31236,12 +31236,12 @@ var init_lib20 = __esm(() => {
   handleDelete.peek = peekDelete;
 });
 
-// node_modules/mdast-util-gfm-strikethrough/index.js
+// ../../../node_modules/mdast-util-gfm-strikethrough/index.js
 var init_mdast_util_gfm_strikethrough = __esm(() => {
   init_lib20();
 });
 
-// node_modules/markdown-table/index.js
+// ../../../node_modules/markdown-table/index.js
 function defaultStringLength(value) {
   return value.length;
 }
@@ -31378,7 +31378,7 @@ function toAlignment(value) {
   return code === 67 || code === 99 ? 99 : code === 76 || code === 108 ? 108 : code === 82 || code === 114 ? 114 : 0;
 }
 
-// node_modules/mdast-util-to-markdown/lib/handle/blockquote.js
+// ../../../node_modules/mdast-util-to-markdown/lib/handle/blockquote.js
 function blockquote2(node, _, state, info) {
   const exit = state.enter("blockquote");
   const tracker = state.createTracker(info);
@@ -31392,7 +31392,7 @@ function map(line, _, blank) {
   return ">" + (blank ? "" : " ") + line;
 }
 
-// node_modules/mdast-util-to-markdown/lib/util/pattern-in-scope.js
+// ../../../node_modules/mdast-util-to-markdown/lib/util/pattern-in-scope.js
 function patternInScope(stack, pattern) {
   return listInScope(stack, pattern.inConstruct, true) && !listInScope(stack, pattern.notInConstruct, false);
 }
@@ -31412,7 +31412,7 @@ function listInScope(stack, list, none) {
   return false;
 }
 
-// node_modules/mdast-util-to-markdown/lib/handle/break.js
+// ../../../node_modules/mdast-util-to-markdown/lib/handle/break.js
 function hardBreak2(_, _1, state, info) {
   let index = -1;
   while (++index < state.unsafe.length) {
@@ -31426,7 +31426,7 @@ function hardBreak2(_, _1, state, info) {
 }
 var init_break = () => {};
 
-// node_modules/longest-streak/index.js
+// ../../../node_modules/longest-streak/index.js
 function longestStreak(value, substring) {
   const source = String(value);
   let index = source.indexOf(substring);
@@ -31450,12 +31450,12 @@ function longestStreak(value, substring) {
   return max;
 }
 
-// node_modules/mdast-util-to-markdown/lib/util/format-code-as-indented.js
+// ../../../node_modules/mdast-util-to-markdown/lib/util/format-code-as-indented.js
 function formatCodeAsIndented(node, state) {
   return Boolean(state.options.fences === false && node.value && !node.lang && /[^\n\r ]/.test(node.value) && !/^[\t ]*(?:[\n\r]|$)|(?:^|[\n\r])[\t ]*$/.test(node.value));
 }
 
-// node_modules/mdast-util-to-markdown/lib/util/check-fence.js
+// ../../../node_modules/mdast-util-to-markdown/lib/util/check-fence.js
 function checkFence(state) {
   const marker = state.options.fence || "`";
   if (marker !== "`" && marker !== "~") {
@@ -31464,7 +31464,7 @@ function checkFence(state) {
   return marker;
 }
 
-// node_modules/mdast-util-to-markdown/lib/handle/code.js
+// ../../../node_modules/mdast-util-to-markdown/lib/handle/code.js
 function code2(node, _, state, info) {
   const marker = checkFence(state);
   const raw = node.value || "";
@@ -31516,7 +31516,7 @@ function map2(line, _, blank) {
 }
 var init_code = () => {};
 
-// node_modules/mdast-util-to-markdown/lib/util/check-quote.js
+// ../../../node_modules/mdast-util-to-markdown/lib/util/check-quote.js
 function checkQuote(state) {
   const marker = state.options.quote || '"';
   if (marker !== '"' && marker !== "'") {
@@ -31525,7 +31525,7 @@ function checkQuote(state) {
   return marker;
 }
 
-// node_modules/mdast-util-to-markdown/lib/handle/definition.js
+// ../../../node_modules/mdast-util-to-markdown/lib/handle/definition.js
 function definition2(node, _, state, info) {
   const quote = checkQuote(state);
   const suffix = quote === '"' ? "Quote" : "Apostrophe";
@@ -31571,7 +31571,7 @@ function definition2(node, _, state, info) {
 }
 var init_definition2 = () => {};
 
-// node_modules/mdast-util-to-markdown/lib/util/check-emphasis.js
+// ../../../node_modules/mdast-util-to-markdown/lib/util/check-emphasis.js
 function checkEmphasis(state) {
   const marker = state.options.emphasis || "*";
   if (marker !== "*" && marker !== "_") {
@@ -31580,7 +31580,7 @@ function checkEmphasis(state) {
   return marker;
 }
 
-// node_modules/mdast-util-to-markdown/lib/util/character.js
+// ../../../node_modules/mdast-util-to-markdown/lib/util/character.js
 function firstCharacter(value) {
   const code = value.codePointAt(0);
   return code === undefined ? "" : String.fromCodePoint(code);
@@ -31590,12 +31590,12 @@ function lastCharacter(value) {
   return code !== undefined && code > 65535 ? value.slice(-2) : value.slice(-1);
 }
 
-// node_modules/mdast-util-to-markdown/lib/util/encode-character-reference.js
+// ../../../node_modules/mdast-util-to-markdown/lib/util/encode-character-reference.js
 function encodeCharacterReference(code) {
   return "&#x" + code.toString(16).toUpperCase() + ";";
 }
 
-// node_modules/mdast-util-to-markdown/lib/util/encode-info.js
+// ../../../node_modules/mdast-util-to-markdown/lib/util/encode-info.js
 function encodeInfo(outside, inside, marker) {
   const outsideKind = classifyCharacter(outside);
   const insideKind = classifyCharacter(inside);
@@ -31611,7 +31611,7 @@ var init_encode_info = __esm(() => {
   init_dev7();
 });
 
-// node_modules/mdast-util-to-markdown/lib/util/html-kind.js
+// ../../../node_modules/mdast-util-to-markdown/lib/util/html-kind.js
 function htmlKind(value) {
   let index = 0;
   let code = value.charCodeAt(index);
@@ -31653,7 +31653,7 @@ var init_html_kind = __esm(() => {
   init_micromark_util_html_tag_name();
 });
 
-// node_modules/mdast-util-to-markdown/lib/util/container-phrasing.js
+// ../../../node_modules/mdast-util-to-markdown/lib/util/container-phrasing.js
 function candidates(tokens, involved, runOf) {
   const related = new Set;
   for (const token of tokens) {
@@ -32011,7 +32011,7 @@ var init_container_phrasing = __esm(() => {
   ]);
 });
 
-// node_modules/mdast-util-to-markdown/lib/handle/emphasis.js
+// ../../../node_modules/mdast-util-to-markdown/lib/handle/emphasis.js
 function emphasis2(node, _, state, info) {
   const exit = state.enter("phrasing");
   const item = attentionItem(node, attention2, state, state.createTracker(info));
@@ -32036,7 +32036,7 @@ var init_emphasis = __esm(() => {
   emphasis2.peek = peek;
 });
 
-// node_modules/mdast-util-to-markdown/lib/util/format-heading-as-setext.js
+// ../../../node_modules/mdast-util-to-markdown/lib/util/format-heading-as-setext.js
 function formatHeadingAsSetext(node, state) {
   let literalWithBreak = false;
   visit(node, function(node) {
@@ -32052,7 +32052,7 @@ var init_format_heading_as_setext = __esm(() => {
   init_mdast_util_to_string();
 });
 
-// node_modules/mdast-util-to-markdown/lib/handle/heading.js
+// ../../../node_modules/mdast-util-to-markdown/lib/handle/heading.js
 function heading2(node, _, state, info) {
   const rank = Math.max(Math.min(6, node.depth || 1), 1);
   const tracker = state.createTracker(info);
@@ -32098,7 +32098,7 @@ var init_heading = __esm(() => {
   init_format_heading_as_setext();
 });
 
-// node_modules/mdast-util-to-markdown/lib/handle/html.js
+// ../../../node_modules/mdast-util-to-markdown/lib/handle/html.js
 function html4(node) {
   return node.value || "";
 }
@@ -32109,7 +32109,7 @@ var init_html2 = __esm(() => {
   html4.peek = htmlPeek;
 });
 
-// node_modules/mdast-util-to-markdown/lib/handle/image.js
+// ../../../node_modules/mdast-util-to-markdown/lib/handle/image.js
 function image2(node, _, state, info) {
   const quote = checkQuote(state);
   const suffix = quote === '"' ? "Quote" : "Apostrophe";
@@ -32156,7 +32156,7 @@ var init_image2 = __esm(() => {
   image2.peek = imagePeek;
 });
 
-// node_modules/mdast-util-to-markdown/lib/handle/image-reference.js
+// ../../../node_modules/mdast-util-to-markdown/lib/handle/image-reference.js
 function imageReference2(node, _, state, info) {
   const type = node.referenceType;
   const exit = state.enter("imageReference");
@@ -32199,7 +32199,7 @@ var init_image_reference2 = __esm(() => {
   imageReference2.peek = imageReferencePeek;
 });
 
-// node_modules/mdast-util-to-markdown/lib/handle/inline-code.js
+// ../../../node_modules/mdast-util-to-markdown/lib/handle/inline-code.js
 function inlineCode2(node, _, state) {
   let value = node.value || "";
   let sequence = "`";
@@ -32233,7 +32233,7 @@ var init_inline_code = __esm(() => {
   inlineCode2.peek = inlineCodePeek;
 });
 
-// node_modules/mdast-util-to-markdown/lib/util/format-link-as-autolink.js
+// ../../../node_modules/mdast-util-to-markdown/lib/util/format-link-as-autolink.js
 function formatLinkAsAutolink(node, state) {
   const raw = toString(node);
   return Boolean(!state.options.resourceLink && node.url && !node.title && node.children && node.children.length === 1 && node.children[0].type === "text" && (raw === node.url || "mailto:" + raw === node.url) && /^[a-z][+\-.a-z]+:/i.test(node.url) && !/[\0- <>\u007F]/.test(node.url));
@@ -32242,7 +32242,7 @@ var init_format_link_as_autolink = __esm(() => {
   init_mdast_util_to_string();
 });
 
-// node_modules/mdast-util-to-markdown/lib/handle/link.js
+// ../../../node_modules/mdast-util-to-markdown/lib/handle/link.js
 function link2(node, _, state, info) {
   const quote = checkQuote(state);
   const suffix = quote === '"' ? "Quote" : "Apostrophe";
@@ -32324,7 +32324,7 @@ var init_link2 = __esm(() => {
   link2.peek = linkPeek;
 });
 
-// node_modules/mdast-util-to-markdown/lib/handle/link-reference.js
+// ../../../node_modules/mdast-util-to-markdown/lib/handle/link-reference.js
 function linkReference2(node, _, state, info) {
   const type = node.referenceType;
   const exit = state.enter("linkReference");
@@ -32367,7 +32367,7 @@ var init_link_reference2 = __esm(() => {
   linkReference2.peek = linkReferencePeek;
 });
 
-// node_modules/mdast-util-to-markdown/lib/util/check-bullet.js
+// ../../../node_modules/mdast-util-to-markdown/lib/util/check-bullet.js
 function checkBullet(state) {
   const marker = state.options.bullet || "*";
   if (marker !== "*" && marker !== "+" && marker !== "-") {
@@ -32376,7 +32376,7 @@ function checkBullet(state) {
   return marker;
 }
 
-// node_modules/mdast-util-to-markdown/lib/util/check-bullet-other.js
+// ../../../node_modules/mdast-util-to-markdown/lib/util/check-bullet-other.js
 function checkBulletOther(state) {
   const bullet = checkBullet(state);
   const bulletOther = state.options.bulletOther;
@@ -32393,7 +32393,7 @@ function checkBulletOther(state) {
 }
 var init_check_bullet_other = () => {};
 
-// node_modules/mdast-util-to-markdown/lib/util/check-bullet-ordered.js
+// ../../../node_modules/mdast-util-to-markdown/lib/util/check-bullet-ordered.js
 function checkBulletOrdered(state) {
   const marker = state.options.bulletOrdered || ".";
   if (marker !== "." && marker !== ")") {
@@ -32402,7 +32402,7 @@ function checkBulletOrdered(state) {
   return marker;
 }
 
-// node_modules/mdast-util-to-markdown/lib/util/check-rule.js
+// ../../../node_modules/mdast-util-to-markdown/lib/util/check-rule.js
 function checkRule(state) {
   const marker = state.options.rule || "*";
   if (marker !== "*" && marker !== "-" && marker !== "_") {
@@ -32411,7 +32411,7 @@ function checkRule(state) {
   return marker;
 }
 
-// node_modules/mdast-util-to-markdown/lib/handle/list.js
+// ../../../node_modules/mdast-util-to-markdown/lib/handle/list.js
 function list3(node, parent, state, info) {
   const exit = state.enter("list");
   const bulletCurrent = state.bulletCurrent;
@@ -32448,7 +32448,7 @@ var init_list2 = __esm(() => {
   init_check_bullet_other();
 });
 
-// node_modules/mdast-util-to-markdown/lib/util/check-list-item-indent.js
+// ../../../node_modules/mdast-util-to-markdown/lib/util/check-list-item-indent.js
 function checkListItemIndent(state) {
   const style = state.options.listItemIndent || "one";
   if (style !== "tab" && style !== "one" && style !== "mixed") {
@@ -32457,7 +32457,7 @@ function checkListItemIndent(state) {
   return style;
 }
 
-// node_modules/mdast-util-to-markdown/lib/handle/list-item.js
+// ../../../node_modules/mdast-util-to-markdown/lib/handle/list-item.js
 function listItem2(node, parent, state, info) {
   const listItemIndent = checkListItemIndent(state);
   let bullet = state.bulletCurrent || checkBullet(state);
@@ -32484,7 +32484,7 @@ function listItem2(node, parent, state, info) {
 }
 var init_list_item = () => {};
 
-// node_modules/mdast-util-to-markdown/lib/handle/paragraph.js
+// ../../../node_modules/mdast-util-to-markdown/lib/handle/paragraph.js
 function paragraph2(node, _, state, info) {
   const exit = state.enter("paragraph");
   const subexit = state.enter("phrasing");
@@ -32494,7 +32494,7 @@ function paragraph2(node, _, state, info) {
   return value;
 }
 
-// node_modules/mdast-util-phrasing/lib/index.js
+// ../../../node_modules/mdast-util-phrasing/lib/index.js
 var phrasing2;
 var init_lib21 = __esm(() => {
   init_unist_util_is();
@@ -32518,12 +32518,12 @@ var init_lib21 = __esm(() => {
   ]);
 });
 
-// node_modules/mdast-util-phrasing/index.js
+// ../../../node_modules/mdast-util-phrasing/index.js
 var init_mdast_util_phrasing = __esm(() => {
   init_lib21();
 });
 
-// node_modules/mdast-util-to-markdown/lib/handle/root.js
+// ../../../node_modules/mdast-util-to-markdown/lib/handle/root.js
 function root3(node, _, state, info) {
   const hasPhrasing = node.children.some(function(d) {
     return phrasing2(d);
@@ -32539,7 +32539,7 @@ var init_root = __esm(() => {
   init_mdast_util_phrasing();
 });
 
-// node_modules/mdast-util-to-markdown/lib/util/check-strong.js
+// ../../../node_modules/mdast-util-to-markdown/lib/util/check-strong.js
 function checkStrong(state) {
   const marker = state.options.strong || "*";
   if (marker !== "*" && marker !== "_") {
@@ -32548,7 +32548,7 @@ function checkStrong(state) {
   return marker;
 }
 
-// node_modules/mdast-util-to-markdown/lib/handle/strong.js
+// ../../../node_modules/mdast-util-to-markdown/lib/handle/strong.js
 function strong2(node, _, state, info) {
   const exit = state.enter("phrasing");
   const item = attentionItem(node, attention3, state, state.createTracker(info));
@@ -32573,7 +32573,7 @@ var init_strong = __esm(() => {
   strong2.peek = peek2;
 });
 
-// node_modules/mdast-util-to-markdown/lib/handle/text.js
+// ../../../node_modules/mdast-util-to-markdown/lib/handle/text.js
 function text5(node, parent, state, info) {
   const siblings = parent ? parent.children : [];
   const index = state.indexStack[state.indexStack.length - 1];
@@ -32584,7 +32584,7 @@ function text5(node, parent, state, info) {
   });
 }
 
-// node_modules/mdast-util-to-markdown/lib/util/check-rule-repetition.js
+// ../../../node_modules/mdast-util-to-markdown/lib/util/check-rule-repetition.js
 function checkRuleRepetition(state) {
   const repetition = state.options.ruleRepetition || 3;
   if (repetition < 3) {
@@ -32593,14 +32593,14 @@ function checkRuleRepetition(state) {
   return repetition;
 }
 
-// node_modules/mdast-util-to-markdown/lib/handle/thematic-break.js
+// ../../../node_modules/mdast-util-to-markdown/lib/handle/thematic-break.js
 function thematicBreak3(_, _1, state) {
   const value = (checkRule(state) + (state.options.ruleSpaces ? " " : "")).repeat(checkRuleRepetition(state));
   return state.options.ruleSpaces ? value.slice(0, -1) : value;
 }
 var init_thematic_break2 = () => {};
 
-// node_modules/mdast-util-to-markdown/lib/handle/index.js
+// ../../../node_modules/mdast-util-to-markdown/lib/handle/index.js
 var handle;
 var init_handle = __esm(() => {
   init_break();
@@ -32643,12 +32643,12 @@ var init_handle = __esm(() => {
   };
 });
 
-// node_modules/mdast-util-to-markdown/index.js
+// ../../../node_modules/mdast-util-to-markdown/index.js
 var init_mdast_util_to_markdown = __esm(() => {
   init_handle();
 });
 
-// node_modules/mdast-util-gfm-table/lib/index.js
+// ../../../node_modules/mdast-util-gfm-table/lib/index.js
 function gfmTableFromMarkdown() {
   return {
     enter: {
@@ -32841,12 +32841,12 @@ var init_lib22 = __esm(() => {
   init_unist_util_visit();
 });
 
-// node_modules/mdast-util-gfm-table/index.js
+// ../../../node_modules/mdast-util-gfm-table/index.js
 var init_mdast_util_gfm_table = __esm(() => {
   init_lib22();
 });
 
-// node_modules/mdast-util-gfm-task-list-item/lib/index.js
+// ../../../node_modules/mdast-util-gfm-task-list-item/lib/index.js
 function gfmTaskListItemFromMarkdown() {
   return {
     exit: {
@@ -32935,12 +32935,12 @@ var init_lib23 = __esm(() => {
   init_mdast_util_to_markdown();
 });
 
-// node_modules/mdast-util-gfm-task-list-item/index.js
+// ../../../node_modules/mdast-util-gfm-task-list-item/index.js
 var init_mdast_util_gfm_task_list_item = __esm(() => {
   init_lib23();
 });
 
-// node_modules/mdast-util-gfm/lib/index.js
+// ../../../node_modules/mdast-util-gfm/lib/index.js
 function gfmFromMarkdown() {
   return [
     gfmAutolinkLiteralFromMarkdown(),
@@ -32969,12 +32969,12 @@ var init_lib24 = __esm(() => {
   init_mdast_util_gfm_task_list_item();
 });
 
-// node_modules/mdast-util-gfm/index.js
+// ../../../node_modules/mdast-util-gfm/index.js
 var init_mdast_util_gfm = __esm(() => {
   init_lib24();
 });
 
-// node_modules/micromark-extension-gfm-autolink-literal/dev/lib/syntax.js
+// ../../../node_modules/micromark-extension-gfm-autolink-literal/dev/lib/syntax.js
 function gfmAutolinkLiteral() {
   return { text: text6 };
 }
@@ -33305,12 +33305,12 @@ var init_syntax = __esm(() => {
   text6[codes.lowercaseW] = [emailAutolink, wwwAutolink];
 });
 
-// node_modules/micromark-extension-gfm-autolink-literal/dev/index.js
+// ../../../node_modules/micromark-extension-gfm-autolink-literal/dev/index.js
 var init_dev17 = __esm(() => {
   init_syntax();
 });
 
-// node_modules/micromark-extension-gfm-footnote/dev/lib/syntax.js
+// ../../../node_modules/micromark-extension-gfm-footnote/dev/lib/syntax.js
 function gfmFootnote() {
   return {
     document: {
@@ -33574,12 +33574,12 @@ var init_syntax2 = __esm(() => {
   indent = { tokenize: tokenizeIndent2, partial: true };
 });
 
-// node_modules/micromark-extension-gfm-footnote/dev/index.js
+// ../../../node_modules/micromark-extension-gfm-footnote/dev/index.js
 var init_dev18 = __esm(() => {
   init_syntax2();
 });
 
-// node_modules/micromark-extension-gfm-strikethrough/dev/lib/syntax.js
+// ../../../node_modules/micromark-extension-gfm-strikethrough/dev/lib/syntax.js
 function gfmStrikethrough(options) {
   const options_ = options || {};
   let single = options_.singleTilde;
@@ -33685,12 +33685,12 @@ var init_syntax3 = __esm(() => {
   init_default();
 });
 
-// node_modules/micromark-extension-gfm-strikethrough/dev/index.js
+// ../../../node_modules/micromark-extension-gfm-strikethrough/dev/index.js
 var init_dev19 = __esm(() => {
   init_syntax3();
 });
 
-// node_modules/micromark-extension-gfm-table/dev/lib/edit-map.js
+// ../../../node_modules/micromark-extension-gfm-table/dev/lib/edit-map.js
 class EditMap2 {
   constructor() {
     this.map = [];
@@ -33741,7 +33741,7 @@ function addImplementation2(editMap, at, remove, add) {
   editMap.index.set(at, change);
 }
 
-// node_modules/micromark-extension-gfm-table/dev/lib/infer.js
+// ../../../node_modules/micromark-extension-gfm-table/dev/lib/infer.js
 function gfmTableAlign(events, index) {
   ok(events[index][1].type === "table", "expected table");
   let inDelimiterRow = false;
@@ -33772,7 +33772,7 @@ var init_infer = __esm(() => {
   init_development();
 });
 
-// node_modules/micromark-extension-gfm-table/dev/lib/syntax.js
+// ../../../node_modules/micromark-extension-gfm-table/dev/lib/syntax.js
 function gfmTable() {
   return {
     flow: {
@@ -34165,12 +34165,12 @@ var init_syntax4 = __esm(() => {
   init_infer();
 });
 
-// node_modules/micromark-extension-gfm-table/dev/index.js
+// ../../../node_modules/micromark-extension-gfm-table/dev/index.js
 var init_dev20 = __esm(() => {
   init_syntax4();
 });
 
-// node_modules/micromark-extension-gfm-task-list-item/dev/lib/syntax.js
+// ../../../node_modules/micromark-extension-gfm-task-list-item/dev/lib/syntax.js
 function gfmTaskListItem() {
   return {
     text: { [codes.leftSquareBracket]: tasklistCheck }
@@ -34240,12 +34240,12 @@ var init_syntax5 = __esm(() => {
   tasklistCheck = { name: "tasklistCheck", tokenize: tokenizeTasklistCheck };
 });
 
-// node_modules/micromark-extension-gfm-task-list-item/dev/index.js
+// ../../../node_modules/micromark-extension-gfm-task-list-item/dev/index.js
 var init_dev21 = __esm(() => {
   init_syntax5();
 });
 
-// node_modules/micromark-extension-gfm/index.js
+// ../../../node_modules/micromark-extension-gfm/index.js
 function gfm(options) {
   return combineExtensions([
     gfmAutolinkLiteral(),
@@ -34264,7 +34264,7 @@ var init_micromark_extension_gfm = __esm(() => {
   init_dev21();
 });
 
-// node_modules/remark-gfm/lib/index.js
+// ../../../node_modules/remark-gfm/lib/index.js
 function remarkGfm(options) {
   const self2 = this;
   const settings = options || emptyOptions4;
@@ -34283,7 +34283,7 @@ var init_lib25 = __esm(() => {
   emptyOptions4 = {};
 });
 
-// node_modules/remark-gfm/index.js
+// ../../../node_modules/remark-gfm/index.js
 var init_remark_gfm = __esm(() => {
   init_lib25();
 });
@@ -34492,7 +34492,7 @@ var DEFAULT_STUDIO_SETTINGS = {
 };
 // sdk/ui/components/tooltip.tsx
 init_cn();
-// node_modules/@radix-ui/react-compose-refs/dist/index.mjs
+// ../../../node_modules/@radix-ui/react-compose-refs/dist/index.mjs
 var React = __toESM(require_react(), 1);
 var __defProp2 = Object.defineProperty;
 var __name = (target, value) => __defProp2(target, "name", { value, configurable: true });
@@ -34534,7 +34534,7 @@ function useComposedRefs(...refs) {
 }
 __name(useComposedRefs, "useComposedRefs");
 
-// node_modules/@radix-ui/react-context/dist/index.mjs
+// ../../../node_modules/@radix-ui/react-context/dist/index.mjs
 var React2 = __toESM(require_react(), 1);
 var import_jsx_runtime = __toESM(require_jsx_runtime(), 1);
 var __defProp3 = Object.defineProperty;
@@ -34629,10 +34629,10 @@ function composeContextScopes(...scopes) {
 }
 __name2(composeContextScopes, "composeContextScopes");
 
-// node_modules/@radix-ui/utils/dist/can-use-dom.mjs
+// ../../../node_modules/@radix-ui/utils/dist/can-use-dom.mjs
 var canUseDOM = !!(typeof window !== "undefined" && window.document && window.document.createElement);
 
-// node_modules/@radix-ui/utils/dist/dom.mjs
+// ../../../node_modules/@radix-ui/utils/dist/dom.mjs
 var __defProp4 = Object.defineProperty;
 var __name3 = (target, value) => __defProp4(target, "name", { value, configurable: true });
 function composeEventHandlers(originalEventHandler, ourEventHandler, { checkForDefaultPrevented = true } = {}) {
@@ -34683,13 +34683,13 @@ function isFrame(element) {
 }
 __name3(isFrame, "isFrame");
 
-// node_modules/@radix-ui/react-use-controllable-state/dist/index.mjs
+// ../../../node_modules/@radix-ui/react-use-controllable-state/dist/index.mjs
 var React5 = __toESM(require_react(), 1);
 
-// node_modules/@radix-ui/utils/dist/conditional/is-development.true.mjs
+// ../../../node_modules/@radix-ui/utils/dist/conditional/is-development.true.mjs
 var IS_DEVELOPMENT = true;
 
-// node_modules/@radix-ui/utils/dist/warning.mjs
+// ../../../node_modules/@radix-ui/utils/dist/warning.mjs
 var __defProp5 = Object.defineProperty;
 var __name4 = (target, value) => __defProp5(target, "name", { value, configurable: true });
 function warning(condition, message) {
@@ -34705,14 +34705,14 @@ function warning(condition, message) {
 }
 __name4(warning, "warning");
 
-// node_modules/@radix-ui/react-use-layout-effect/dist/index.mjs
+// ../../../node_modules/@radix-ui/react-use-layout-effect/dist/index.mjs
 var React3 = __toESM(require_react(), 1);
 var useLayoutEffect2 = globalThis?.document ? React3.useLayoutEffect : () => {};
 
-// node_modules/@radix-ui/react-use-controllable-state/dist/index.mjs
+// ../../../node_modules/@radix-ui/react-use-controllable-state/dist/index.mjs
 var React22 = __toESM(require_react(), 1);
 
-// node_modules/@radix-ui/react-use-effect-event/dist/index.mjs
+// ../../../node_modules/@radix-ui/react-use-effect-event/dist/index.mjs
 var React4 = __toESM(require_react(), 1);
 var __defProp6 = Object.defineProperty;
 var __name5 = (target, value) => __defProp6(target, "name", { value, configurable: true });
@@ -34738,7 +34738,7 @@ function useEffectEvent(callback) {
 }
 __name5(useEffectEvent, "useEffectEvent");
 
-// node_modules/@radix-ui/react-use-controllable-state/dist/index.mjs
+// ../../../node_modules/@radix-ui/react-use-controllable-state/dist/index.mjs
 var __defProp7 = Object.defineProperty;
 var __name6 = (target, value) => __defProp7(target, "name", { value, configurable: true });
 var useInsertionEffect = React5[" useInsertionEffect ".trim().toString()] || useLayoutEffect2;
@@ -34855,7 +34855,7 @@ function useControllableStateReducer(reducer, userArgs, initialArg, init) {
 }
 __name6(useControllableStateReducer, "useControllableStateReducer");
 
-// node_modules/@radix-ui/react-use-is-hydrated/dist/index.mjs
+// ../../../node_modules/@radix-ui/react-use-is-hydrated/dist/index.mjs
 var React23 = __toESM(require_react(), 1);
 var React6 = __toESM(require_react(), 1);
 var __defProp8 = Object.defineProperty;
@@ -34883,7 +34883,7 @@ function useIsHydratedModern() {
 __name7(useIsHydratedModern, "useIsHydratedModern");
 var useIsHydrated2 = typeof useReactSyncExternalStore === "function" ? useIsHydratedModern : useIsHydrated;
 
-// node_modules/@radix-ui/react-use-size/dist/index.mjs
+// ../../../node_modules/@radix-ui/react-use-size/dist/index.mjs
 var React7 = __toESM(require_react(), 1);
 var __defProp9 = Object.defineProperty;
 var __name8 = (target, value) => __defProp9(target, "name", { value, configurable: true });
@@ -34944,7 +34944,7 @@ function useSize(element) {
 }
 __name8(useSize, "useSize");
 
-// node_modules/@radix-ui/react-presence/dist/index.mjs
+// ../../../node_modules/@radix-ui/react-presence/dist/index.mjs
 var React24 = __toESM(require_react(), 1);
 var React8 = __toESM(require_react(), 1);
 "use client";
@@ -35132,17 +35132,17 @@ function getElementRef(element) {
 }
 __name9(getElementRef, "getElementRef");
 
-// node_modules/@radix-ui/react-primitive/dist/index.mjs
+// ../../../node_modules/@radix-ui/react-primitive/dist/index.mjs
 var React11 = __toESM(require_react(), 1);
 var ReactDOM = __toESM(require_react_dom(), 1);
 
-// node_modules/@radix-ui/react-slot/dist/index.mjs
+// ../../../node_modules/@radix-ui/react-slot/dist/index.mjs
 var React10 = __toESM(require_react(), 1);
 
-// node_modules/@radix-ui/utils/dist/react.mjs
+// ../../../node_modules/@radix-ui/utils/dist/react.mjs
 var React9 = __toESM(require_react(), 1);
 
-// node_modules/@radix-ui/utils/dist/type-checking.mjs
+// ../../../node_modules/@radix-ui/utils/dist/type-checking.mjs
 var __defProp11 = Object.defineProperty;
 var __name10 = (target, value) => __defProp11(target, "name", { value, configurable: true });
 function isFunction2(value) {
@@ -35154,7 +35154,7 @@ function isPromiseLike(value) {
 }
 __name10(isPromiseLike, "isPromiseLike");
 
-// node_modules/@radix-ui/utils/dist/react.mjs
+// ../../../node_modules/@radix-ui/utils/dist/react.mjs
 var __defProp12 = Object.defineProperty;
 var __name11 = (target, value) => __defProp12(target, "name", { value, configurable: true });
 var use = React9[" use ".trim().toString()];
@@ -35172,7 +35172,7 @@ function useUnwrappedLazy(value) {
 }
 __name11(useUnwrappedLazy, "useUnwrappedLazy");
 
-// node_modules/@radix-ui/react-slot/dist/index.mjs
+// ../../../node_modules/@radix-ui/react-slot/dist/index.mjs
 var __defProp13 = Object.defineProperty;
 var __name12 = (target, value) => __defProp13(target, "name", { value, configurable: true });
 var use2 = React10[" use ".trim().toString()];
@@ -35302,7 +35302,7 @@ var createSlottableError = /* @__PURE__ */ __name12((ownerName) => {
   return `${ownerName} failed to slot onto its \`Slottable\`. Expected \`Slottable\` to receive a single React element child.`;
 }, "createSlottableError");
 
-// node_modules/@radix-ui/react-primitive/dist/index.mjs
+// ../../../node_modules/@radix-ui/react-primitive/dist/index.mjs
 var import_jsx_runtime2 = __toESM(require_jsx_runtime(), 1);
 "use client";
 var __defProp14 = Object.defineProperty;
@@ -35344,13 +35344,13 @@ function dispatchDiscreteCustomEvent(target, event) {
     ReactDOM.flushSync(() => target.dispatchEvent(event));
 }
 __name13(dispatchDiscreteCustomEvent, "dispatchDiscreteCustomEvent");
-// node_modules/@radix-ui/react-context-menu/dist/index.mjs
+// ../../../node_modules/@radix-ui/react-context-menu/dist/index.mjs
 var React35 = __toESM(require_react(), 1);
 
-// node_modules/@radix-ui/react-menu/dist/index.mjs
+// ../../../node_modules/@radix-ui/react-menu/dist/index.mjs
 var React34 = __toESM(require_react(), 1);
 
-// node_modules/@radix-ui/react-collection/dist/index.mjs
+// ../../../node_modules/@radix-ui/react-collection/dist/index.mjs
 var React12 = __toESM(require_react(), 1);
 var import_jsx_runtime3 = __toESM(require_jsx_runtime(), 1);
 var React25 = __toESM(require_react(), 1);
@@ -35937,7 +35937,7 @@ function getChildListObserver(callback) {
 }
 __name14(getChildListObserver, "getChildListObserver");
 
-// node_modules/@radix-ui/react-direction/dist/index.mjs
+// ../../../node_modules/@radix-ui/react-direction/dist/index.mjs
 var React13 = __toESM(require_react(), 1);
 var import_jsx_runtime5 = __toESM(require_jsx_runtime(), 1);
 "use client";
@@ -35954,10 +35954,10 @@ function useDirection(localDir) {
 }
 __name15(useDirection, "useDirection");
 
-// node_modules/@radix-ui/react-dismissable-layer/dist/index.mjs
+// ../../../node_modules/@radix-ui/react-dismissable-layer/dist/index.mjs
 var React15 = __toESM(require_react(), 1);
 
-// node_modules/@radix-ui/react-use-callback-ref/dist/index.mjs
+// ../../../node_modules/@radix-ui/react-use-callback-ref/dist/index.mjs
 var React14 = __toESM(require_react(), 1);
 var __defProp17 = Object.defineProperty;
 var __name16 = (target, value) => __defProp17(target, "name", { value, configurable: true });
@@ -35977,7 +35977,7 @@ function useCallbackRef(callback) {
 }
 __name16(useCallbackRef, "useCallbackRef");
 
-// node_modules/@radix-ui/react-dismissable-layer/dist/index.mjs
+// ../../../node_modules/@radix-ui/react-dismissable-layer/dist/index.mjs
 var import_jsx_runtime6 = __toESM(require_jsx_runtime(), 1);
 "use client";
 var __defProp18 = Object.defineProperty;
@@ -36314,7 +36314,7 @@ function handleAndDispatchCustomEvent(name, handler, detail, { discrete }) {
 }
 __name17(handleAndDispatchCustomEvent, "handleAndDispatchCustomEvent");
 
-// node_modules/@radix-ui/react-focus-guards/dist/index.mjs
+// ../../../node_modules/@radix-ui/react-focus-guards/dist/index.mjs
 var React16 = __toESM(require_react(), 1);
 "use client";
 var __defProp19 = Object.defineProperty;
@@ -36362,7 +36362,7 @@ function createFocusGuard() {
 }
 __name18(createFocusGuard, "createFocusGuard");
 
-// node_modules/@radix-ui/react-focus-scope/dist/index.mjs
+// ../../../node_modules/@radix-ui/react-focus-scope/dist/index.mjs
 var React17 = __toESM(require_react(), 1);
 var import_jsx_runtime7 = __toESM(require_jsx_runtime(), 1);
 "use client";
@@ -36664,7 +36664,7 @@ function removeLinks(items) {
 }
 __name19(removeLinks, "removeLinks");
 
-// node_modules/@radix-ui/react-id/dist/index.mjs
+// ../../../node_modules/@radix-ui/react-id/dist/index.mjs
 var React18 = __toESM(require_react(), 1);
 var __defProp21 = Object.defineProperty;
 var __name20 = (target, value) => __defProp21(target, "name", { value, configurable: true });
@@ -36686,10 +36686,10 @@ function useIdLegacy(deterministicId) {
 __name20(useIdLegacy, "useIdLegacy");
 var useId = typeof useReactId === "function" ? useIdModern : useIdLegacy;
 
-// node_modules/@radix-ui/react-popper/dist/index.mjs
+// ../../../node_modules/@radix-ui/react-popper/dist/index.mjs
 var React20 = __toESM(require_react(), 1);
 
-// node_modules/@floating-ui/utils/dist/floating-ui.utils.mjs
+// ../../../node_modules/@floating-ui/utils/dist/floating-ui.utils.mjs
 var sides = ["top", "right", "bottom", "left"];
 var min = Math.min;
 var max = Math.max;
@@ -36819,7 +36819,7 @@ function rectToClientRect(rect) {
   };
 }
 
-// node_modules/@floating-ui/core/dist/floating-ui.core.mjs
+// ../../../node_modules/@floating-ui/core/dist/floating-ui.core.mjs
 function computeCoordsFromPlacement(_ref, placement, rtl) {
   let {
     reference,
@@ -37512,7 +37512,7 @@ var size = function(options) {
   };
 };
 
-// node_modules/@floating-ui/utils/dist/floating-ui.utils.dom.mjs
+// ../../../node_modules/@floating-ui/utils/dist/floating-ui.utils.dom.mjs
 function hasWindow() {
   return typeof window !== "undefined";
 }
@@ -37661,7 +37661,7 @@ function getFrameElement(win) {
   return win.parent && Object.getPrototypeOf(win.parent) ? win.frameElement : null;
 }
 
-// node_modules/@floating-ui/dom/dist/floating-ui.dom.mjs
+// ../../../node_modules/@floating-ui/dom/dist/floating-ui.dom.mjs
 function getCssDimensions(element) {
   const css = getComputedStyle2(element);
   let width = parseFloat(css.width) || 0;
@@ -38269,7 +38269,7 @@ var computePosition2 = (reference, floating, options) => {
   });
 };
 
-// node_modules/@floating-ui/react-dom/dist/floating-ui.react-dom.mjs
+// ../../../node_modules/@floating-ui/react-dom/dist/floating-ui.react-dom.mjs
 var React19 = __toESM(require_react(), 1);
 var import_react3 = __toESM(require_react(), 1);
 var ReactDOM2 = __toESM(require_react_dom(), 1);
@@ -38578,7 +38578,7 @@ var arrow3 = (options, deps) => {
   };
 };
 
-// node_modules/@radix-ui/react-popper/dist/index.mjs
+// ../../../node_modules/@radix-ui/react-popper/dist/index.mjs
 var import_jsx_runtime8 = __toESM(require_jsx_runtime(), 1);
 "use client";
 var __defProp22 = Object.defineProperty;
@@ -38849,7 +38849,7 @@ function getSideAndAlignFromPlacement(placement) {
 }
 __name21(getSideAndAlignFromPlacement, "getSideAndAlignFromPlacement");
 
-// node_modules/@radix-ui/react-portal/dist/index.mjs
+// ../../../node_modules/@radix-ui/react-portal/dist/index.mjs
 var React21 = __toESM(require_react(), 1);
 var ReactDOM3 = __toESM(require_react_dom(), 1);
 var import_jsx_runtime9 = __toESM(require_jsx_runtime(), 1);
@@ -38884,7 +38884,7 @@ function useIsHydratedLegacy() {
 __name22(useIsHydratedLegacy, "useIsHydratedLegacy");
 var useIsHydrated3 = typeof useSyncExternalStore2 === "function" ? useIsHydratedModern2 : useIsHydratedLegacy;
 
-// node_modules/@radix-ui/react-roving-focus/dist/index.mjs
+// ../../../node_modules/@radix-ui/react-roving-focus/dist/index.mjs
 var React26 = __toESM(require_react(), 1);
 var import_jsx_runtime10 = __toESM(require_jsx_runtime(), 1);
 "use client";
@@ -39100,7 +39100,7 @@ function wrapArray(array, startIndex) {
 }
 __name23(wrapArray, "wrapArray");
 
-// node_modules/@radix-ui/utils/dist/aria-hidden.mjs
+// ../../../node_modules/@radix-ui/utils/dist/aria-hidden.mjs
 var __defProp25 = Object.defineProperty;
 var __name24 = (target, value) => __defProp25(target, "name", { value, configurable: true });
 var counterMap = /* @__PURE__ */ new WeakMap;
@@ -39359,7 +39359,7 @@ function suppressOthers(originalTargets, parentNode, markerName = "data-suppress
 }
 __name24(suppressOthers, "suppressOthers");
 
-// node_modules/tslib/tslib.es6.mjs
+// ../../../node_modules/tslib/tslib.es6.mjs
 var __assign = function() {
   __assign = Object.assign || function __assign(t) {
     for (var s, i = 1, n = arguments.length;i < n; i++) {
@@ -39396,21 +39396,21 @@ function __spreadArray(to, from, pack) {
   return to.concat(ar || Array.prototype.slice.call(from));
 }
 
-// node_modules/react-remove-scroll/dist/es2015/Combination.js
+// ../../../node_modules/react-remove-scroll/dist/es2015/Combination.js
 var React33 = __toESM(require_react());
 
-// node_modules/react-remove-scroll/dist/es2015/UI.js
+// ../../../node_modules/react-remove-scroll/dist/es2015/UI.js
 var React29 = __toESM(require_react());
 
-// node_modules/react-remove-scroll-bar/dist/es2015/constants.js
+// ../../../node_modules/react-remove-scroll-bar/dist/es2015/constants.js
 var zeroRightClassName = "right-scroll-bar-position";
 var fullWidthClassName = "width-before-scroll-bar";
 var noScrollbarsClassName = "with-scroll-bars-hidden";
 var removedBarSizeVariable = "--removed-body-scroll-bar-size";
-// node_modules/use-callback-ref/dist/es2015/useMergeRef.js
+// ../../../node_modules/use-callback-ref/dist/es2015/useMergeRef.js
 var React27 = __toESM(require_react());
 
-// node_modules/use-callback-ref/dist/es2015/assignRef.js
+// ../../../node_modules/use-callback-ref/dist/es2015/assignRef.js
 function assignRef(ref, value) {
   if (typeof ref === "function") {
     ref(value);
@@ -39420,7 +39420,7 @@ function assignRef(ref, value) {
   return ref;
 }
 
-// node_modules/use-callback-ref/dist/es2015/useRef.js
+// ../../../node_modules/use-callback-ref/dist/es2015/useRef.js
 var import_react4 = __toESM(require_react());
 function useCallbackRef2(initialValue, callback) {
   var ref = import_react4.useState(function() {
@@ -39445,7 +39445,7 @@ function useCallbackRef2(initialValue, callback) {
   return ref.facade;
 }
 
-// node_modules/use-callback-ref/dist/es2015/useMergeRef.js
+// ../../../node_modules/use-callback-ref/dist/es2015/useMergeRef.js
 var useIsomorphicLayoutEffect = typeof window !== "undefined" ? React27.useLayoutEffect : React27.useEffect;
 var currentValues = new WeakMap;
 function useMergeRefs(refs, defaultValue) {
@@ -39475,7 +39475,7 @@ function useMergeRefs(refs, defaultValue) {
   }, [refs]);
   return callbackRef;
 }
-// node_modules/use-sidecar/dist/es2015/medium.js
+// ../../../node_modules/use-sidecar/dist/es2015/medium.js
 function ItoI(a) {
   return a;
 }
@@ -39560,7 +39560,7 @@ function createSidecarMedium(options) {
   medium.options = __assign({ async: true, ssr: false }, options);
   return medium;
 }
-// node_modules/use-sidecar/dist/es2015/exports.js
+// ../../../node_modules/use-sidecar/dist/es2015/exports.js
 var React28 = __toESM(require_react());
 var SideCar = function(_a) {
   var sideCar = _a.sideCar, rest = __rest(_a, ["sideCar"]);
@@ -39578,10 +39578,10 @@ function exportSidecar(medium, exported) {
   medium.useMedium(exported);
   return SideCar;
 }
-// node_modules/react-remove-scroll/dist/es2015/medium.js
+// ../../../node_modules/react-remove-scroll/dist/es2015/medium.js
 var effectCar = createSidecarMedium();
 
-// node_modules/react-remove-scroll/dist/es2015/UI.js
+// ../../../node_modules/react-remove-scroll/dist/es2015/UI.js
 var nothing = function() {
   return;
 };
@@ -39608,16 +39608,16 @@ RemoveScroll.classNames = {
   zeroRight: zeroRightClassName
 };
 
-// node_modules/react-remove-scroll/dist/es2015/SideEffect.js
+// ../../../node_modules/react-remove-scroll/dist/es2015/SideEffect.js
 var React32 = __toESM(require_react());
 
-// node_modules/react-remove-scroll-bar/dist/es2015/component.js
+// ../../../node_modules/react-remove-scroll-bar/dist/es2015/component.js
 var React31 = __toESM(require_react());
 
-// node_modules/react-style-singleton/dist/es2015/hook.js
+// ../../../node_modules/react-style-singleton/dist/es2015/hook.js
 var React30 = __toESM(require_react());
 
-// node_modules/get-nonce/dist/es2015/index.js
+// ../../../node_modules/get-nonce/dist/es2015/index.js
 var currentNonce;
 var getNonce = function() {
   if (currentNonce) {
@@ -39629,7 +39629,7 @@ var getNonce = function() {
   return;
 };
 
-// node_modules/react-style-singleton/dist/es2015/singleton.js
+// ../../../node_modules/react-style-singleton/dist/es2015/singleton.js
 function makeStyleTag() {
   if (!document)
     return null;
@@ -39675,7 +39675,7 @@ var stylesheetSingleton = function() {
   };
 };
 
-// node_modules/react-style-singleton/dist/es2015/hook.js
+// ../../../node_modules/react-style-singleton/dist/es2015/hook.js
 var styleHookSingleton = function() {
   var sheet = stylesheetSingleton();
   return function(styles, isDynamic) {
@@ -39688,7 +39688,7 @@ var styleHookSingleton = function() {
   };
 };
 
-// node_modules/react-style-singleton/dist/es2015/component.js
+// ../../../node_modules/react-style-singleton/dist/es2015/component.js
 var styleSingleton = function() {
   var useStyle = styleHookSingleton();
   var Sheet = function(_a) {
@@ -39698,7 +39698,7 @@ var styleSingleton = function() {
   };
   return Sheet;
 };
-// node_modules/react-remove-scroll-bar/dist/es2015/utils.js
+// ../../../node_modules/react-remove-scroll-bar/dist/es2015/utils.js
 var zeroGap = {
   left: 0,
   top: 0,
@@ -39733,7 +39733,7 @@ var getGapWidth = function(gapMode) {
   };
 };
 
-// node_modules/react-remove-scroll-bar/dist/es2015/component.js
+// ../../../node_modules/react-remove-scroll-bar/dist/es2015/component.js
 var Style = styleSingleton();
 var lockAttribute = "data-scroll-locked";
 var getStyles = function(_a, allowRelative, gapMode, important) {
@@ -39810,7 +39810,7 @@ var RemoveScrollBar = function(_a) {
   return React31.createElement(Style, { styles: getStyles(gap, !noRelative, gapMode, !noImportant ? "!important" : "") });
 };
 
-// node_modules/react-remove-scroll/dist/es2015/aggresiveCapture.js
+// ../../../node_modules/react-remove-scroll/dist/es2015/aggresiveCapture.js
 var passiveSupported = false;
 if (typeof window !== "undefined") {
   try {
@@ -39829,7 +39829,7 @@ if (typeof window !== "undefined") {
 var options;
 var nonPassive = passiveSupported ? { passive: false } : false;
 
-// node_modules/react-remove-scroll/dist/es2015/handleScroll.js
+// ../../../node_modules/react-remove-scroll/dist/es2015/handleScroll.js
 var alwaysContainsScroll = function(node) {
   return node.tagName === "TEXTAREA";
 };
@@ -39921,7 +39921,7 @@ var handleScroll = function(axis, endTarget, event, sourceDelta, noOverscroll) {
   return shouldCancelScroll;
 };
 
-// node_modules/react-remove-scroll/dist/es2015/SideEffect.js
+// ../../../node_modules/react-remove-scroll/dist/es2015/SideEffect.js
 var getTouchXY = function(event) {
   return "changedTouches" in event ? [event.changedTouches[0].clientX, event.changedTouches[0].clientY] : [0, 0];
 };
@@ -40090,25 +40090,21 @@ function getOutermostShadowParent(node) {
   return shadowParent;
 }
 
-// node_modules/react-remove-scroll/dist/es2015/sidecar.js
+// ../../../node_modules/react-remove-scroll/dist/es2015/sidecar.js
 var sidecar_default = exportSidecar(effectCar, RemoveScrollSideCar);
 
-// node_modules/react-remove-scroll/dist/es2015/Combination.js
+// ../../../node_modules/react-remove-scroll/dist/es2015/Combination.js
 var ReactRemoveScroll = React33.forwardRef(function(props, ref) {
   return React33.createElement(RemoveScroll, __assign({}, props, { ref, sideCar: sidecar_default }));
 });
 ReactRemoveScroll.classNames = RemoveScroll.classNames;
 var Combination_default = ReactRemoveScroll;
 
-// node_modules/@radix-ui/react-menu/dist/index.mjs
+// ../../../node_modules/@radix-ui/react-menu/dist/index.mjs
 var import_jsx_runtime11 = __toESM(require_jsx_runtime(), 1);
 "use client";
 var __defProp26 = Object.defineProperty;
 var __name25 = (target, value) => __defProp26(target, "name", { value, configurable: true });
-var Direction3 = {
-  LTR: "ltr",
-  RTL: "rtl"
-};
 var SELECTION_KEYS = ["Enter", " "];
 var FIRST_KEYS = ["ArrowDown", "PageUp", "Home"];
 var LAST_KEYS = ["ArrowUp", "PageDown", "End"];
@@ -40116,10 +40112,6 @@ var FIRST_LAST_KEYS = [...FIRST_KEYS, ...LAST_KEYS];
 var SUB_OPEN_KEYS = {
   ltr: [...SELECTION_KEYS, "ArrowRight"],
   rtl: [...SELECTION_KEYS, "ArrowLeft"]
-};
-var SUB_CLOSE_KEYS = {
-  ltr: ["ArrowLeft"],
-  rtl: ["ArrowRight"]
 };
 var MENU_NAME = "Menu";
 var [Collection2, useCollection2, createCollectionScope2] = createCollection(MENU_NAME);
@@ -40554,173 +40546,6 @@ var MenuSeparator = /* @__PURE__ */ React34.forwardRef(/* @__PURE__ */ __name25(
 }, "MenuSeparator"));
 var SUB_NAME = "MenuSub";
 var [MenuSubProvider, useMenuSubContext] = createMenuContext(SUB_NAME);
-var MenuSub = /* @__PURE__ */ __name25((props) => {
-  const { __scopeMenu, children, open = false, onOpenChange } = props;
-  const parentMenuContext = useMenuContext(SUB_NAME, __scopeMenu);
-  const popperScope = usePopperScope(__scopeMenu);
-  const [trigger, setTrigger] = React34.useState(null);
-  const [content, setContent] = React34.useState(null);
-  const handleOpenChange = useCallbackRef(onOpenChange);
-  React34.useEffect(() => {
-    if (parentMenuContext.open === false)
-      handleOpenChange(false);
-    return () => handleOpenChange(false);
-  }, [parentMenuContext.open, handleOpenChange]);
-  return /* @__PURE__ */ import_jsx_runtime11.jsx(Popper, { ...popperScope, children: /* @__PURE__ */ import_jsx_runtime11.jsx(MenuProvider, {
-    scope: __scopeMenu,
-    open,
-    onOpenChange: handleOpenChange,
-    content,
-    onContentChange: setContent,
-    children: /* @__PURE__ */ import_jsx_runtime11.jsx(MenuSubProvider, {
-      scope: __scopeMenu,
-      contentId: useId(),
-      triggerId: useId(),
-      trigger,
-      onTriggerChange: setTrigger,
-      children
-    })
-  }) });
-}, "MenuSub");
-var SUB_TRIGGER_NAME = "MenuSubTrigger";
-var MenuSubTrigger = /* @__PURE__ */ React34.forwardRef(/* @__PURE__ */ __name25(function MenuSubTrigger2(props, forwardedRef) {
-  const context = useMenuContext(SUB_TRIGGER_NAME, props.__scopeMenu);
-  const rootContext = useMenuRootContext(SUB_TRIGGER_NAME, props.__scopeMenu);
-  const subContext = useMenuSubContext(SUB_TRIGGER_NAME, props.__scopeMenu);
-  const contentContext = useMenuContentContext(SUB_TRIGGER_NAME, props.__scopeMenu);
-  const openTimerRef = React34.useRef(null);
-  const { pointerGraceTimerRef, onPointerGraceIntentChange } = contentContext;
-  const scope = { __scopeMenu: props.__scopeMenu };
-  const clearOpenTimer = React34.useCallback(() => {
-    if (openTimerRef.current)
-      window.clearTimeout(openTimerRef.current);
-    openTimerRef.current = null;
-  }, []);
-  React34.useEffect(() => clearOpenTimer, [clearOpenTimer]);
-  React34.useEffect(() => {
-    const pointerGraceTimer = pointerGraceTimerRef.current;
-    return () => {
-      window.clearTimeout(pointerGraceTimer);
-      onPointerGraceIntentChange(null);
-    };
-  }, [pointerGraceTimerRef, onPointerGraceIntentChange]);
-  const composedRefs = useComposedRefs(forwardedRef, subContext.onTriggerChange);
-  return /* @__PURE__ */ import_jsx_runtime11.jsx(MenuAnchor, { asChild: true, ...scope, children: /* @__PURE__ */ import_jsx_runtime11.jsx(MenuItemImpl, {
-    id: subContext.triggerId,
-    "aria-haspopup": "menu",
-    "aria-expanded": context.open,
-    "aria-controls": context.open ? subContext.contentId : undefined,
-    "data-state": getOpenState(context.open),
-    ...props,
-    ref: composedRefs,
-    onClick: (event) => {
-      props.onClick?.(event);
-      if (props.disabled || event.defaultPrevented)
-        return;
-      event.currentTarget.focus();
-      if (!context.open)
-        context.onOpenChange(true);
-    },
-    onPointerMove: composeEventHandlers(props.onPointerMove, whenMouse((event) => {
-      contentContext.onItemEnter(event);
-      if (event.defaultPrevented)
-        return;
-      if (!props.disabled && !context.open && !openTimerRef.current) {
-        contentContext.onPointerGraceIntentChange(null);
-        openTimerRef.current = window.setTimeout(() => {
-          context.onOpenChange(true);
-          clearOpenTimer();
-        }, 100);
-      }
-    })),
-    onPointerLeave: composeEventHandlers(props.onPointerLeave, whenMouse((event) => {
-      clearOpenTimer();
-      const contentRect = context.content?.getBoundingClientRect();
-      if (contentRect) {
-        const side = context.content?.dataset.side;
-        const rightSide = side === "right";
-        const bleed = rightSide ? -5 : 5;
-        const contentNearEdge = contentRect[rightSide ? "left" : "right"];
-        const contentFarEdge = contentRect[rightSide ? "right" : "left"];
-        contentContext.onPointerGraceIntentChange({
-          area: [
-            { x: event.clientX + bleed, y: event.clientY },
-            { x: contentNearEdge, y: contentRect.top },
-            { x: contentFarEdge, y: contentRect.top },
-            { x: contentFarEdge, y: contentRect.bottom },
-            { x: contentNearEdge, y: contentRect.bottom }
-          ],
-          side
-        });
-        window.clearTimeout(pointerGraceTimerRef.current);
-        pointerGraceTimerRef.current = window.setTimeout(() => contentContext.onPointerGraceIntentChange(null), 300);
-      } else {
-        contentContext.onTriggerLeave(event);
-        if (event.defaultPrevented)
-          return;
-        contentContext.onPointerGraceIntentChange(null);
-      }
-    })),
-    onKeyDown: composeEventHandlers(props.onKeyDown, (event) => {
-      if (props.disabled || event.target !== event.currentTarget) {
-        return;
-      }
-      const isTypingAhead = contentContext.searchRef.current !== "";
-      if (isTypingAhead && event.key === " ") {
-        return;
-      }
-      if (SUB_OPEN_KEYS[rootContext.dir].includes(event.key)) {
-        context.onOpenChange(true);
-        context.content?.focus();
-        event.preventDefault();
-      }
-    })
-  }) });
-}, "MenuSubTrigger"));
-var SUB_CONTENT_NAME = "MenuSubContent";
-var MenuSubContent = /* @__PURE__ */ React34.forwardRef(/* @__PURE__ */ __name25(function MenuSubContent2(props, forwardedRef) {
-  const portalContext = usePortalContext(CONTENT_NAME2, props.__scopeMenu);
-  const { forceMount = portalContext.forceMount, align = "start", ...subContentProps } = props;
-  const context = useMenuContext(CONTENT_NAME2, props.__scopeMenu);
-  const rootContext = useMenuRootContext(CONTENT_NAME2, props.__scopeMenu);
-  const subContext = useMenuSubContext(SUB_CONTENT_NAME, props.__scopeMenu);
-  const ref = React34.useRef(null);
-  const composedRefs = useComposedRefs(forwardedRef, ref);
-  return /* @__PURE__ */ import_jsx_runtime11.jsx(Collection2.Provider, { scope: props.__scopeMenu, children: /* @__PURE__ */ import_jsx_runtime11.jsx(Presence, { present: forceMount || context.open, children: /* @__PURE__ */ import_jsx_runtime11.jsx(Collection2.Slot, { scope: props.__scopeMenu, children: /* @__PURE__ */ import_jsx_runtime11.jsx(MenuContentImpl, {
-    id: subContext.contentId,
-    "aria-labelledby": subContext.triggerId,
-    ...subContentProps,
-    ref: composedRefs,
-    align,
-    side: rootContext.dir === Direction3.RTL ? "left" : "right",
-    disableOutsidePointerEvents: false,
-    disableOutsideScroll: false,
-    trapFocus: false,
-    onOpenAutoFocus: (event) => {
-      if (rootContext.isUsingKeyboardRef.current)
-        ref.current?.focus();
-      event.preventDefault();
-    },
-    onCloseAutoFocus: (event) => event.preventDefault(),
-    onFocusOutside: composeEventHandlers(props.onFocusOutside, (event) => {
-      if (event.target !== subContext.trigger)
-        context.onOpenChange(false);
-    }),
-    onEscapeKeyDown: composeEventHandlers(props.onEscapeKeyDown, (event) => {
-      rootContext.onClose();
-      event.preventDefault();
-    }),
-    onKeyDown: composeEventHandlers(props.onKeyDown, (event) => {
-      const isKeyDownInside = event.currentTarget.contains(event.target);
-      const isCloseKey = SUB_CLOSE_KEYS[rootContext.dir].includes(event.key);
-      if (isKeyDownInside && isCloseKey) {
-        context.onOpenChange(false);
-        subContext.trigger?.focus();
-        event.preventDefault();
-      }
-    })
-  }) }) }) });
-}, "MenuSubContent"));
 function getOpenState(open) {
   return open ? "open" : "closed";
 }
@@ -40789,7 +40614,7 @@ function whenMouse(handler) {
 }
 __name25(whenMouse, "whenMouse");
 
-// node_modules/@radix-ui/react-context-menu/dist/index.mjs
+// ../../../node_modules/@radix-ui/react-context-menu/dist/index.mjs
 var import_jsx_runtime12 = __toESM(require_jsx_runtime(), 1);
 "use client";
 var __defProp27 = Object.defineProperty;
@@ -40932,7 +40757,7 @@ function whenTouchOrPen(handler) {
 }
 __name26(whenTouchOrPen, "whenTouchOrPen");
 
-// node_modules/@radix-ui/react-dialog/dist/index.mjs
+// ../../../node_modules/@radix-ui/react-dialog/dist/index.mjs
 var React36 = __toESM(require_react(), 1);
 var import_jsx_runtime13 = __toESM(require_jsx_runtime(), 1);
 "use client";
@@ -41216,7 +41041,7 @@ function toValidId(value) {
   return value;
 }
 __name27(toValidId, "toValidId");
-// node_modules/@radix-ui/react-dropdown-menu/dist/index.mjs
+// ../../../node_modules/@radix-ui/react-dropdown-menu/dist/index.mjs
 var React37 = __toESM(require_react(), 1);
 var import_jsx_runtime14 = __toESM(require_jsx_runtime(), 1);
 "use client";
@@ -41359,42 +41184,7 @@ var DropdownMenuSeparator = /* @__PURE__ */ React37.forwardRef(/* @__PURE__ */ _
   const menuScope = useMenuScope2(__scopeDropdownMenu);
   return /* @__PURE__ */ import_jsx_runtime14.jsx(MenuSeparator, { ...menuScope, ...separatorProps, ref: forwardedRef });
 }, "DropdownMenuSeparator"));
-var DropdownMenuSub = /* @__PURE__ */ __name28((props) => {
-  const { __scopeDropdownMenu, children, open: openProp, onOpenChange, defaultOpen } = props;
-  const menuScope = useMenuScope2(__scopeDropdownMenu);
-  const [open, setOpen] = useControllableState({
-    prop: openProp,
-    defaultProp: defaultOpen ?? false,
-    onChange: onOpenChange,
-    caller: "DropdownMenuSub"
-  });
-  return /* @__PURE__ */ import_jsx_runtime14.jsx(MenuSub, { ...menuScope, open, onOpenChange: setOpen, children });
-}, "DropdownMenuSub");
-var DropdownMenuSubTrigger = /* @__PURE__ */ React37.forwardRef(/* @__PURE__ */ __name28(function DropdownMenuSubTrigger2(props, forwardedRef) {
-  const { __scopeDropdownMenu, ...subTriggerProps } = props;
-  const menuScope = useMenuScope2(__scopeDropdownMenu);
-  return /* @__PURE__ */ import_jsx_runtime14.jsx(MenuSubTrigger, { ...menuScope, ...subTriggerProps, ref: forwardedRef });
-}, "DropdownMenuSubTrigger"));
-var DropdownMenuSubContent = /* @__PURE__ */ React37.forwardRef(/* @__PURE__ */ __name28(function DropdownMenuSubContent2(props, forwardedRef) {
-  const { __scopeDropdownMenu, ...subContentProps } = props;
-  const menuScope = useMenuScope2(__scopeDropdownMenu);
-  return /* @__PURE__ */ import_jsx_runtime14.jsx(MenuSubContent, {
-    ...menuScope,
-    ...subContentProps,
-    ref: forwardedRef,
-    style: {
-      ...props.style,
-      ...{
-        "--radix-dropdown-menu-content-transform-origin": "var(--radix-popper-transform-origin)",
-        "--radix-dropdown-menu-content-available-width": "var(--radix-popper-available-width)",
-        "--radix-dropdown-menu-content-available-height": "var(--radix-popper-available-height)",
-        "--radix-dropdown-menu-trigger-width": "var(--radix-popper-anchor-width)",
-        "--radix-dropdown-menu-trigger-height": "var(--radix-popper-anchor-height)"
-      }
-    }
-  });
-}, "DropdownMenuSubContent"));
-// node_modules/@radix-ui/react-popover/dist/index.mjs
+// ../../../node_modules/@radix-ui/react-popover/dist/index.mjs
 var React38 = __toESM(require_react(), 1);
 var import_jsx_runtime15 = __toESM(require_jsx_runtime(), 1);
 "use client";
@@ -41635,7 +41425,7 @@ function concatAriaDescribedby3(...values) {
   return ids.size > 0 ? Array.from(ids).join(" ") : undefined;
 }
 __name29(concatAriaDescribedby3, "concatAriaDescribedby");
-// node_modules/@radix-ui/react-visually-hidden/dist/index.mjs
+// ../../../node_modules/@radix-ui/react-visually-hidden/dist/index.mjs
 var React39 = __toESM(require_react(), 1);
 var import_jsx_runtime16 = __toESM(require_jsx_runtime(), 1);
 "use client";
@@ -41660,7 +41450,7 @@ var VisuallyHidden = /* @__PURE__ */ React39.forwardRef(/* @__PURE__ */ __name30
     style: { ...VISUALLY_HIDDEN_STYLES, ...props.style }
   });
 }, "VisuallyHidden"));
-// node_modules/@radix-ui/react-switch/dist/index.mjs
+// ../../../node_modules/@radix-ui/react-switch/dist/index.mjs
 var React40 = __toESM(require_react(), 1);
 var import_jsx_runtime17 = __toESM(require_jsx_runtime(), 1);
 "use client";
@@ -41898,7 +41688,7 @@ function getState3(checked) {
   return checked ? "checked" : "unchecked";
 }
 __name31(getState3, "getState");
-// node_modules/@radix-ui/react-toggle/dist/index.mjs
+// ../../../node_modules/@radix-ui/react-toggle/dist/index.mjs
 var React41 = __toESM(require_react(), 1);
 var import_jsx_runtime18 = __toESM(require_jsx_runtime(), 1);
 "use client";
@@ -41928,7 +41718,7 @@ var Toggle = /* @__PURE__ */ React41.forwardRef(/* @__PURE__ */ __name32(functio
   });
 }, "Toggle"));
 
-// node_modules/@radix-ui/react-toggle-group/dist/index.mjs
+// ../../../node_modules/@radix-ui/react-toggle-group/dist/index.mjs
 var React42 = __toESM(require_react(), 1);
 var import_jsx_runtime19 = __toESM(require_jsx_runtime(), 1);
 "use client";
@@ -42061,7 +41851,7 @@ var ToggleGroupItemImpl = /* @__PURE__ */ React42.forwardRef(/* @__PURE__ */ __n
     }
   });
 }, "ToggleGroupItemImpl"));
-// node_modules/@radix-ui/react-tooltip/dist/index.mjs
+// ../../../node_modules/@radix-ui/react-tooltip/dist/index.mjs
 var React43 = __toESM(require_react(), 1);
 var import_jsx_runtime20 = __toESM(require_jsx_runtime(), 1);
 "use client";
@@ -42596,13 +42386,13 @@ function TooltipContent2({ className, sideOffset = 6, ...props }) {
 }
 // sdk/ui/layouts/skill-settings.tsx
 var import_react9 = __toESM(require_react(), 1);
-// node_modules/lucide-react/dist/esm/createLucideIcon.mjs
+// ../../../node_modules/lucide-react/dist/esm/createLucideIcon.mjs
 var import_react8 = __toESM(require_react(), 1);
 
-// node_modules/lucide-react/dist/esm/shared/src/utils/toKebabCase.mjs
+// ../../../node_modules/lucide-react/dist/esm/shared/src/utils/toKebabCase.mjs
 var toKebabCase = (value) => (value.match(/\d+[xX]\d+|[A-Z]?[a-z]+|[A-Z]|\d+/g) ?? []).join("-").toLowerCase();
 
-// node_modules/lucide-react/dist/esm/shared/src/utils/toLucideIconData.mjs
+// ../../../node_modules/lucide-react/dist/esm/shared/src/utils/toLucideIconData.mjs
 function toLucideIconData(iconName, iconNode, aliases = []) {
   if (iconNode == null) {
     throw new Error("[lucide]: iconNode is required when icon name is used");
@@ -42615,7 +42405,7 @@ function toLucideIconData(iconName, iconNode, aliases = []) {
   };
 }
 
-// node_modules/lucide-react/dist/esm/shared/src/utils/toCamelCase.mjs
+// ../../../node_modules/lucide-react/dist/esm/shared/src/utils/toCamelCase.mjs
 var toCamelCase = (string) => {
   let out = "";
   let upperNext = false;
@@ -42634,16 +42424,16 @@ var toCamelCase = (string) => {
   return out;
 };
 
-// node_modules/lucide-react/dist/esm/shared/src/utils/toPascalCase.mjs
+// ../../../node_modules/lucide-react/dist/esm/shared/src/utils/toPascalCase.mjs
 var toPascalCase = (string) => {
   const camelCase = toCamelCase(string);
   return camelCase.charAt(0).toUpperCase() + camelCase.slice(1);
 };
 
-// node_modules/lucide-react/dist/esm/Icon.mjs
+// ../../../node_modules/lucide-react/dist/esm/Icon.mjs
 var import_react7 = __toESM(require_react(), 1);
 
-// node_modules/lucide-react/dist/esm/shared/src/utils/mergeClasses.mjs
+// ../../../node_modules/lucide-react/dist/esm/shared/src/utils/mergeClasses.mjs
 var mergeClasses = (...classes) => {
   const tokens = /* @__PURE__ */ new Set;
   for (const cls of classes) {
@@ -42657,7 +42447,7 @@ var mergeClasses = (...classes) => {
   return [...tokens].join(" ");
 };
 
-// node_modules/lucide-react/dist/esm/shared/src/build/defaultAttributes.mjs
+// ../../../node_modules/lucide-react/dist/esm/shared/src/build/defaultAttributes.mjs
 var defaultAttributes = {
   xmlns: "http://www.w3.org/2000/svg",
   width: 24,
@@ -42670,7 +42460,7 @@ var defaultAttributes = {
   "stroke-linejoin": "round"
 };
 
-// node_modules/lucide-react/dist/esm/shared/src/build/buildLucideIconNode.mjs
+// ../../../node_modules/lucide-react/dist/esm/shared/src/build/buildLucideIconNode.mjs
 function isDefined(value) {
   return value !== null && value !== undefined;
 }
@@ -42728,7 +42518,7 @@ function buildLucideIconNode(icon, params = {}) {
   ];
 }
 
-// node_modules/lucide-react/dist/esm/shared/src/build/buildLucideIconForReact.mjs
+// ../../../node_modules/lucide-react/dist/esm/shared/src/build/buildLucideIconForReact.mjs
 function buildLucideIconForReact(icon, params = {}) {
   return buildLucideIconNode(icon, {
     ...params,
@@ -42743,7 +42533,7 @@ function buildLucideIconForReact(icon, params = {}) {
   });
 }
 
-// node_modules/lucide-react/dist/esm/shared/src/utils/hasA11yProp.mjs
+// ../../../node_modules/lucide-react/dist/esm/shared/src/utils/hasA11yProp.mjs
 var hasA11yProp = (props) => {
   if (props == null || typeof props !== "object") {
     return false;
@@ -42756,13 +42546,13 @@ var hasA11yProp = (props) => {
   return false;
 };
 
-// node_modules/lucide-react/dist/esm/context.mjs
+// ../../../node_modules/lucide-react/dist/esm/context.mjs
 var import_react6 = __toESM(require_react(), 1);
 "use client";
 var LucideContext = import_react6.createContext({});
 var useLucideContext = () => import_react6.useContext(LucideContext);
 
-// node_modules/lucide-react/dist/esm/Icon.mjs
+// ../../../node_modules/lucide-react/dist/esm/Icon.mjs
 "use client";
 var Icon = import_react7.forwardRef(({
   color,
@@ -42811,7 +42601,7 @@ var Icon = import_react7.forwardRef(({
   ]);
 });
 
-// node_modules/lucide-react/dist/esm/createLucideIcon.mjs
+// ../../../node_modules/lucide-react/dist/esm/createLucideIcon.mjs
 function createLucideIcon(iconDataOrName, iconNode = [], aliases = []) {
   const iconData = typeof iconDataOrName === "string" ? toLucideIconData(iconDataOrName, iconNode, aliases) : iconDataOrName;
   const Component = import_react8.forwardRef(({ className, ...props }, ref) => import_react8.createElement(Icon, {
@@ -42826,7 +42616,7 @@ function createLucideIcon(iconDataOrName, iconNode = [], aliases = []) {
   return Component;
 }
 
-// node_modules/lucide-react/dist/esm/icons/circle-exclamation-point.mjs
+// ../../../node_modules/lucide-react/dist/esm/icons/circle-exclamation-point.mjs
 var __iconData = {
   name: "circle-exclamation-point",
   size: 24,
@@ -42839,7 +42629,7 @@ var __iconData = {
 };
 __iconData.node;
 var CircleExclamationPoint = createLucideIcon(__iconData);
-// node_modules/lucide-react/dist/esm/icons/loader-circle.mjs
+// ../../../node_modules/lucide-react/dist/esm/icons/loader-circle.mjs
 var __iconData2 = {
   name: "loader-circle",
   size: 24,
@@ -42848,7 +42638,7 @@ var __iconData2 = {
 };
 __iconData2.node;
 var LoaderCircle = createLucideIcon(__iconData2);
-// node_modules/lucide-react/dist/esm/icons/panel-left.mjs
+// ../../../node_modules/lucide-react/dist/esm/icons/panel-left.mjs
 var __iconData3 = {
   name: "panel-left",
   size: 24,
@@ -42860,21 +42650,8 @@ var __iconData3 = {
 };
 __iconData3.node;
 var PanelLeft = createLucideIcon(__iconData3);
-// node_modules/lucide-react/dist/esm/icons/rotate-ccw-clock.mjs
+// ../../../node_modules/lucide-react/dist/esm/icons/sparkles.mjs
 var __iconData4 = {
-  name: "rotate-ccw-clock",
-  size: 24,
-  node: [
-    ["path", { d: "M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8", key: "1357e3" }],
-    ["path", { d: "M3 3v5h5", key: "1xhq8a" }],
-    ["path", { d: "M12 7v5l4 2", key: "1fdv2h" }]
-  ],
-  aliases: ["history"]
-};
-__iconData4.node;
-var RotateCcwClock = createLucideIcon(__iconData4);
-// node_modules/lucide-react/dist/esm/icons/sparkles.mjs
-var __iconData5 = {
   name: "sparkles",
   size: 24,
   node: [
@@ -42891,10 +42668,10 @@ var __iconData5 = {
   ],
   aliases: ["stars"]
 };
-__iconData5.node;
-var Sparkles = createLucideIcon(__iconData5);
-// node_modules/lucide-react/dist/esm/icons/trash.mjs
-var __iconData6 = {
+__iconData4.node;
+var Sparkles = createLucideIcon(__iconData4);
+// ../../../node_modules/lucide-react/dist/esm/icons/trash.mjs
+var __iconData5 = {
   name: "trash",
   size: 24,
   node: [
@@ -42906,10 +42683,10 @@ var __iconData6 = {
   ],
   aliases: ["trash-2"]
 };
-__iconData6.node;
-var Trash = createLucideIcon(__iconData6);
-// node_modules/lucide-react/dist/esm/icons/activity.mjs
-var __iconData7 = {
+__iconData5.node;
+var Trash = createLucideIcon(__iconData5);
+// ../../../node_modules/lucide-react/dist/esm/icons/activity.mjs
+var __iconData6 = {
   name: "activity",
   size: 24,
   node: [
@@ -42922,10 +42699,10 @@ var __iconData7 = {
     ]
   ]
 };
-__iconData7.node;
-var Activity = createLucideIcon(__iconData7);
-// node_modules/lucide-react/dist/esm/icons/arrow-down-left.mjs
-var __iconData8 = {
+__iconData6.node;
+var Activity = createLucideIcon(__iconData6);
+// ../../../node_modules/lucide-react/dist/esm/icons/arrow-down-left.mjs
+var __iconData7 = {
   name: "arrow-down-left",
   size: 24,
   node: [
@@ -42933,10 +42710,10 @@ var __iconData8 = {
     ["path", { d: "M17 17H7V7", key: "1org7z" }]
   ]
 };
-__iconData8.node;
-var ArrowDownLeft = createLucideIcon(__iconData8);
-// node_modules/lucide-react/dist/esm/icons/arrow-down-right.mjs
-var __iconData9 = {
+__iconData7.node;
+var ArrowDownLeft = createLucideIcon(__iconData7);
+// ../../../node_modules/lucide-react/dist/esm/icons/arrow-down-right.mjs
+var __iconData8 = {
   name: "arrow-down-right",
   size: 24,
   node: [
@@ -42944,10 +42721,10 @@ var __iconData9 = {
     ["path", { d: "M17 7v10H7", key: "6fjiku" }]
   ]
 };
-__iconData9.node;
-var ArrowDownRight = createLucideIcon(__iconData9);
-// node_modules/lucide-react/dist/esm/icons/arrow-down.mjs
-var __iconData10 = {
+__iconData8.node;
+var ArrowDownRight = createLucideIcon(__iconData8);
+// ../../../node_modules/lucide-react/dist/esm/icons/arrow-down.mjs
+var __iconData9 = {
   name: "arrow-down",
   size: 24,
   node: [
@@ -42955,10 +42732,10 @@ var __iconData10 = {
     ["path", { d: "m19 12-7 7-7-7", key: "1idqje" }]
   ]
 };
-__iconData10.node;
-var ArrowDown = createLucideIcon(__iconData10);
-// node_modules/lucide-react/dist/esm/icons/arrow-up-right.mjs
-var __iconData11 = {
+__iconData9.node;
+var ArrowDown = createLucideIcon(__iconData9);
+// ../../../node_modules/lucide-react/dist/esm/icons/arrow-up-right.mjs
+var __iconData10 = {
   name: "arrow-up-right",
   size: 24,
   node: [
@@ -42966,10 +42743,10 @@ var __iconData11 = {
     ["path", { d: "M7 17 17 7", key: "1vkiza" }]
   ]
 };
-__iconData11.node;
-var ArrowUpRight = createLucideIcon(__iconData11);
-// node_modules/lucide-react/dist/esm/icons/arrow-up.mjs
-var __iconData12 = {
+__iconData10.node;
+var ArrowUpRight = createLucideIcon(__iconData10);
+// ../../../node_modules/lucide-react/dist/esm/icons/arrow-up.mjs
+var __iconData11 = {
   name: "arrow-up",
   size: 24,
   node: [
@@ -42977,60 +42754,42 @@ var __iconData12 = {
     ["path", { d: "M12 19V5", key: "x0mq9r" }]
   ]
 };
-__iconData12.node;
-var ArrowUp = createLucideIcon(__iconData12);
-// node_modules/lucide-react/dist/esm/icons/bookmark-plus.mjs
-var __iconData13 = {
-  name: "bookmark-plus",
-  size: 24,
-  node: [
-    ["path", { d: "M12 7v6", key: "lw1j43" }],
-    ["path", { d: "M15 10H9", key: "o6yqo3" }],
-    [
-      "path",
-      {
-        d: "M17 3a2 2 0 0 1 2 2v15a1 1 0 0 1-1.496.868l-4.512-2.578a2 2 0 0 0-1.984 0l-4.512 2.578A1 1 0 0 1 5 20V5a2 2 0 0 1 2-2z",
-        key: "oz39mx"
-      }
-    ]
-  ]
-};
-__iconData13.node;
-var BookmarkPlus = createLucideIcon(__iconData13);
-// node_modules/lucide-react/dist/esm/icons/check.mjs
-var __iconData14 = {
+__iconData11.node;
+var ArrowUp = createLucideIcon(__iconData11);
+// ../../../node_modules/lucide-react/dist/esm/icons/check.mjs
+var __iconData12 = {
   name: "check",
   size: 24,
   node: [["path", { d: "M20 6 9 17l-5-5", key: "1gmf2c" }]]
 };
-__iconData14.node;
-var Check = createLucideIcon(__iconData14);
-// node_modules/lucide-react/dist/esm/icons/chevron-down.mjs
-var __iconData15 = {
+__iconData12.node;
+var Check = createLucideIcon(__iconData12);
+// ../../../node_modules/lucide-react/dist/esm/icons/chevron-down.mjs
+var __iconData13 = {
   name: "chevron-down",
   size: 24,
   node: [["path", { d: "m6 9 6 6 6-6", key: "qrunsl" }]]
 };
-__iconData15.node;
-var ChevronDown = createLucideIcon(__iconData15);
-// node_modules/lucide-react/dist/esm/icons/chevron-right.mjs
-var __iconData16 = {
+__iconData13.node;
+var ChevronDown = createLucideIcon(__iconData13);
+// ../../../node_modules/lucide-react/dist/esm/icons/chevron-right.mjs
+var __iconData14 = {
   name: "chevron-right",
   size: 24,
   node: [["path", { d: "m9 18 6-6-6-6", key: "mthhwq" }]]
 };
-__iconData16.node;
-var ChevronRight = createLucideIcon(__iconData16);
-// node_modules/lucide-react/dist/esm/icons/chevron-up.mjs
-var __iconData17 = {
+__iconData14.node;
+var ChevronRight = createLucideIcon(__iconData14);
+// ../../../node_modules/lucide-react/dist/esm/icons/chevron-up.mjs
+var __iconData15 = {
   name: "chevron-up",
   size: 24,
   node: [["path", { d: "m18 15-6-6-6 6", key: "153udz" }]]
 };
-__iconData17.node;
-var ChevronUp = createLucideIcon(__iconData17);
-// node_modules/lucide-react/dist/esm/icons/circle-slash.mjs
-var __iconData18 = {
+__iconData15.node;
+var ChevronUp = createLucideIcon(__iconData15);
+// ../../../node_modules/lucide-react/dist/esm/icons/circle-slash.mjs
+var __iconData16 = {
   name: "circle-slash",
   size: 24,
   node: [
@@ -43038,10 +42797,10 @@ var __iconData18 = {
     ["line", { x1: "9", x2: "15", y1: "15", y2: "9", key: "1dfufj" }]
   ]
 };
-__iconData18.node;
-var CircleSlash = createLucideIcon(__iconData18);
-// node_modules/lucide-react/dist/esm/icons/copy.mjs
-var __iconData19 = {
+__iconData16.node;
+var CircleSlash = createLucideIcon(__iconData16);
+// ../../../node_modules/lucide-react/dist/esm/icons/copy.mjs
+var __iconData17 = {
   name: "copy",
   size: 24,
   node: [
@@ -43049,10 +42808,10 @@ var __iconData19 = {
     ["path", { d: "M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2", key: "zix9uf" }]
   ]
 };
-__iconData19.node;
-var Copy = createLucideIcon(__iconData19);
-// node_modules/lucide-react/dist/esm/icons/corner-left-up.mjs
-var __iconData20 = {
+__iconData17.node;
+var Copy = createLucideIcon(__iconData17);
+// ../../../node_modules/lucide-react/dist/esm/icons/corner-left-up.mjs
+var __iconData18 = {
   name: "corner-left-up",
   size: 24,
   node: [
@@ -43060,10 +42819,10 @@ var __iconData20 = {
     ["path", { d: "M20 20h-7a4 4 0 0 1-4-4V4", key: "1blwi3" }]
   ]
 };
-__iconData20.node;
-var CornerLeftUp = createLucideIcon(__iconData20);
-// node_modules/lucide-react/dist/esm/icons/dices.mjs
-var __iconData21 = {
+__iconData18.node;
+var CornerLeftUp = createLucideIcon(__iconData18);
+// ../../../node_modules/lucide-react/dist/esm/icons/dices.mjs
+var __iconData19 = {
   name: "dices",
   size: 24,
   node: [
@@ -43081,10 +42840,10 @@ var __iconData21 = {
     ["path", { d: "M18 9h.01", key: "2061c0" }]
   ]
 };
-__iconData21.node;
-var Dices = createLucideIcon(__iconData21);
-// node_modules/lucide-react/dist/esm/icons/download.mjs
-var __iconData22 = {
+__iconData19.node;
+var Dices = createLucideIcon(__iconData19);
+// ../../../node_modules/lucide-react/dist/esm/icons/download.mjs
+var __iconData20 = {
   name: "download",
   size: 24,
   node: [
@@ -43093,10 +42852,10 @@ var __iconData22 = {
     ["path", { d: "m7 10 5 5 5-5", key: "brsn70" }]
   ]
 };
-__iconData22.node;
-var Download = createLucideIcon(__iconData22);
-// node_modules/lucide-react/dist/esm/icons/external-link.mjs
-var __iconData23 = {
+__iconData20.node;
+var Download = createLucideIcon(__iconData20);
+// ../../../node_modules/lucide-react/dist/esm/icons/external-link.mjs
+var __iconData21 = {
   name: "external-link",
   size: 24,
   node: [
@@ -43105,10 +42864,10 @@ var __iconData23 = {
     ["path", { d: "M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6", key: "a6xqqp" }]
   ]
 };
-__iconData23.node;
-var ExternalLink = createLucideIcon(__iconData23);
-// node_modules/lucide-react/dist/esm/icons/folder-open.mjs
-var __iconData24 = {
+__iconData21.node;
+var ExternalLink = createLucideIcon(__iconData21);
+// ../../../node_modules/lucide-react/dist/esm/icons/folder-open.mjs
+var __iconData22 = {
   name: "folder-open",
   size: 24,
   node: [
@@ -43121,10 +42880,10 @@ var __iconData24 = {
     ]
   ]
 };
-__iconData24.node;
-var FolderOpen = createLucideIcon(__iconData24);
-// node_modules/lucide-react/dist/esm/icons/folder-search.mjs
-var __iconData25 = {
+__iconData22.node;
+var FolderOpen = createLucideIcon(__iconData22);
+// ../../../node_modules/lucide-react/dist/esm/icons/folder-search.mjs
+var __iconData23 = {
   name: "folder-search",
   size: 24,
   node: [
@@ -43139,10 +42898,10 @@ var __iconData25 = {
     ["circle", { cx: "17", cy: "17", r: "3", key: "18b49y" }]
   ]
 };
-__iconData25.node;
-var FolderSearch = createLucideIcon(__iconData25);
-// node_modules/lucide-react/dist/esm/icons/folder.mjs
-var __iconData26 = {
+__iconData23.node;
+var FolderSearch = createLucideIcon(__iconData23);
+// ../../../node_modules/lucide-react/dist/esm/icons/folder.mjs
+var __iconData24 = {
   name: "folder",
   size: 24,
   node: [
@@ -43155,10 +42914,10 @@ var __iconData26 = {
     ]
   ]
 };
-__iconData26.node;
-var Folder = createLucideIcon(__iconData26);
-// node_modules/lucide-react/dist/esm/icons/git-branch.mjs
-var __iconData27 = {
+__iconData24.node;
+var Folder = createLucideIcon(__iconData24);
+// ../../../node_modules/lucide-react/dist/esm/icons/git-branch.mjs
+var __iconData25 = {
   name: "git-branch",
   size: 24,
   node: [
@@ -43167,10 +42926,10 @@ var __iconData27 = {
     ["circle", { cx: "6", cy: "18", r: "3", key: "fqmcym" }]
   ]
 };
-__iconData27.node;
-var GitBranch = createLucideIcon(__iconData27);
-// node_modules/lucide-react/dist/esm/icons/laptop.mjs
-var __iconData28 = {
+__iconData25.node;
+var GitBranch = createLucideIcon(__iconData25);
+// ../../../node_modules/lucide-react/dist/esm/icons/laptop.mjs
+var __iconData26 = {
   name: "laptop",
   size: 24,
   node: [
@@ -43184,10 +42943,10 @@ var __iconData28 = {
     ["path", { d: "M20.054 15.987H3.946", key: "14rxg9" }]
   ]
 };
-__iconData28.node;
-var Laptop = createLucideIcon(__iconData28);
-// node_modules/lucide-react/dist/esm/icons/log-out.mjs
-var __iconData29 = {
+__iconData26.node;
+var Laptop = createLucideIcon(__iconData26);
+// ../../../node_modules/lucide-react/dist/esm/icons/log-out.mjs
+var __iconData27 = {
   name: "log-out",
   size: 24,
   node: [
@@ -43196,18 +42955,18 @@ var __iconData29 = {
     ["path", { d: "M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4", key: "1uf3rs" }]
   ]
 };
-__iconData29.node;
-var LogOut = createLucideIcon(__iconData29);
-// node_modules/lucide-react/dist/esm/icons/minus.mjs
-var __iconData30 = {
+__iconData27.node;
+var LogOut = createLucideIcon(__iconData27);
+// ../../../node_modules/lucide-react/dist/esm/icons/minus.mjs
+var __iconData28 = {
   name: "minus",
   size: 24,
   node: [["path", { d: "M5 12h14", key: "1ays0h" }]]
 };
-__iconData30.node;
-var Minus = createLucideIcon(__iconData30);
-// node_modules/lucide-react/dist/esm/icons/monitor.mjs
-var __iconData31 = {
+__iconData28.node;
+var Minus = createLucideIcon(__iconData28);
+// ../../../node_modules/lucide-react/dist/esm/icons/monitor.mjs
+var __iconData29 = {
   name: "monitor",
   size: 24,
   node: [
@@ -43216,10 +42975,10 @@ var __iconData31 = {
     ["line", { x1: "12", x2: "12", y1: "17", y2: "21", key: "vw1qmm" }]
   ]
 };
-__iconData31.node;
-var Monitor = createLucideIcon(__iconData31);
-// node_modules/lucide-react/dist/esm/icons/moon.mjs
-var __iconData32 = {
+__iconData29.node;
+var Monitor = createLucideIcon(__iconData29);
+// ../../../node_modules/lucide-react/dist/esm/icons/moon.mjs
+var __iconData30 = {
   name: "moon",
   size: 24,
   node: [
@@ -43232,10 +42991,10 @@ var __iconData32 = {
     ]
   ]
 };
-__iconData32.node;
-var Moon = createLucideIcon(__iconData32);
-// node_modules/lucide-react/dist/esm/icons/panel-right.mjs
-var __iconData33 = {
+__iconData30.node;
+var Moon = createLucideIcon(__iconData30);
+// ../../../node_modules/lucide-react/dist/esm/icons/panel-right.mjs
+var __iconData31 = {
   name: "panel-right",
   size: 24,
   node: [
@@ -43243,10 +43002,10 @@ var __iconData33 = {
     ["path", { d: "M15 3v18", key: "14nvp0" }]
   ]
 };
-__iconData33.node;
-var PanelRight = createLucideIcon(__iconData33);
-// node_modules/lucide-react/dist/esm/icons/play.mjs
-var __iconData34 = {
+__iconData31.node;
+var PanelRight = createLucideIcon(__iconData31);
+// ../../../node_modules/lucide-react/dist/esm/icons/play.mjs
+var __iconData32 = {
   name: "play",
   size: 24,
   node: [
@@ -43259,10 +43018,10 @@ var __iconData34 = {
     ]
   ]
 };
-__iconData34.node;
-var Play = createLucideIcon(__iconData34);
-// node_modules/lucide-react/dist/esm/icons/plus.mjs
-var __iconData35 = {
+__iconData32.node;
+var Play = createLucideIcon(__iconData32);
+// ../../../node_modules/lucide-react/dist/esm/icons/plus.mjs
+var __iconData33 = {
   name: "plus",
   size: 24,
   node: [
@@ -43270,10 +43029,10 @@ var __iconData35 = {
     ["path", { d: "M12 5v14", key: "s699le" }]
   ]
 };
-__iconData35.node;
-var Plus = createLucideIcon(__iconData35);
-// node_modules/lucide-react/dist/esm/icons/refresh-cw.mjs
-var __iconData36 = {
+__iconData33.node;
+var Plus = createLucideIcon(__iconData33);
+// ../../../node_modules/lucide-react/dist/esm/icons/refresh-cw.mjs
+var __iconData34 = {
   name: "refresh-cw",
   size: 24,
   node: [
@@ -43283,10 +43042,10 @@ var __iconData36 = {
     ["path", { d: "M8 16H3v5", key: "1cv678" }]
   ]
 };
-__iconData36.node;
-var RefreshCw = createLucideIcon(__iconData36);
-// node_modules/lucide-react/dist/esm/icons/rotate-ccw.mjs
-var __iconData37 = {
+__iconData34.node;
+var RefreshCw = createLucideIcon(__iconData34);
+// ../../../node_modules/lucide-react/dist/esm/icons/rotate-ccw.mjs
+var __iconData35 = {
   name: "rotate-ccw",
   size: 24,
   node: [
@@ -43294,10 +43053,10 @@ var __iconData37 = {
     ["path", { d: "M3 3v5h5", key: "1xhq8a" }]
   ]
 };
-__iconData37.node;
-var RotateCcw = createLucideIcon(__iconData37);
-// node_modules/lucide-react/dist/esm/icons/scan-eye.mjs
-var __iconData38 = {
+__iconData35.node;
+var RotateCcw = createLucideIcon(__iconData35);
+// ../../../node_modules/lucide-react/dist/esm/icons/scan-eye.mjs
+var __iconData36 = {
   name: "scan-eye",
   size: 24,
   node: [
@@ -43315,10 +43074,10 @@ var __iconData38 = {
     ]
   ]
 };
-__iconData38.node;
-var ScanEye = createLucideIcon(__iconData38);
-// node_modules/lucide-react/dist/esm/icons/search.mjs
-var __iconData39 = {
+__iconData36.node;
+var ScanEye = createLucideIcon(__iconData36);
+// ../../../node_modules/lucide-react/dist/esm/icons/search.mjs
+var __iconData37 = {
   name: "search",
   size: 24,
   node: [
@@ -43326,10 +43085,10 @@ var __iconData39 = {
     ["circle", { cx: "11", cy: "11", r: "8", key: "4ej97u" }]
   ]
 };
-__iconData39.node;
-var Search = createLucideIcon(__iconData39);
-// node_modules/lucide-react/dist/esm/icons/settings.mjs
-var __iconData40 = {
+__iconData37.node;
+var Search = createLucideIcon(__iconData37);
+// ../../../node_modules/lucide-react/dist/esm/icons/settings.mjs
+var __iconData38 = {
   name: "settings",
   size: 24,
   node: [
@@ -43343,10 +43102,10 @@ var __iconData40 = {
     ["circle", { cx: "12", cy: "12", r: "3", key: "1v7zrd" }]
   ]
 };
-__iconData40.node;
-var Settings = createLucideIcon(__iconData40);
-// node_modules/lucide-react/dist/esm/icons/sliders-horizontal.mjs
-var __iconData41 = {
+__iconData38.node;
+var Settings = createLucideIcon(__iconData38);
+// ../../../node_modules/lucide-react/dist/esm/icons/sliders-horizontal.mjs
+var __iconData39 = {
   name: "sliders-horizontal",
   size: 24,
   node: [
@@ -43361,10 +43120,10 @@ var __iconData41 = {
     ["path", { d: "M8 12H3", key: "a7s4jb" }]
   ]
 };
-__iconData41.node;
-var SlidersHorizontal = createLucideIcon(__iconData41);
-// node_modules/lucide-react/dist/esm/icons/sun.mjs
-var __iconData42 = {
+__iconData39.node;
+var SlidersHorizontal = createLucideIcon(__iconData39);
+// ../../../node_modules/lucide-react/dist/esm/icons/sun.mjs
+var __iconData40 = {
   name: "sun",
   size: 24,
   node: [
@@ -43379,10 +43138,21 @@ var __iconData42 = {
     ["path", { d: "m19.07 4.93-1.41 1.41", key: "1shlcs" }]
   ]
 };
-__iconData42.node;
-var Sun = createLucideIcon(__iconData42);
-// node_modules/lucide-react/dist/esm/icons/user.mjs
-var __iconData43 = {
+__iconData40.node;
+var Sun = createLucideIcon(__iconData40);
+// ../../../node_modules/lucide-react/dist/esm/icons/undo-2.mjs
+var __iconData41 = {
+  name: "undo-2",
+  size: 24,
+  node: [
+    ["path", { d: "M9 14 4 9l5-5", key: "102s5s" }],
+    ["path", { d: "M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5 5.5 5.5 0 0 1-5.5 5.5H11", key: "1hiwst" }]
+  ]
+};
+__iconData41.node;
+var Undo2 = createLucideIcon(__iconData41);
+// ../../../node_modules/lucide-react/dist/esm/icons/user.mjs
+var __iconData42 = {
   name: "user",
   size: 24,
   node: [
@@ -43390,10 +43160,10 @@ var __iconData43 = {
     ["circle", { cx: "12", cy: "7", r: "4", key: "17ys0d" }]
   ]
 };
-__iconData43.node;
-var User = createLucideIcon(__iconData43);
-// node_modules/lucide-react/dist/esm/icons/x.mjs
-var __iconData44 = {
+__iconData42.node;
+var User = createLucideIcon(__iconData42);
+// ../../../node_modules/lucide-react/dist/esm/icons/x.mjs
+var __iconData43 = {
   name: "x",
   size: 24,
   node: [
@@ -43401,8 +43171,8 @@ var __iconData44 = {
     ["path", { d: "m6 6 12 12", key: "d8bk6v" }]
   ]
 };
-__iconData44.node;
-var X = createLucideIcon(__iconData44);
+__iconData43.node;
+var X = createLucideIcon(__iconData43);
 // sdk/ui/layouts/skill-settings.tsx
 init_cn();
 
@@ -43529,7 +43299,7 @@ var SkillSettingsContext = import_react9.createContext(null);
 var import_react16 = __toESM(require_react(), 1);
 init_cn();
 
-// node_modules/clsx/dist/clsx.mjs
+// ../../../node_modules/clsx/dist/clsx.mjs
 function r(e) {
   var t, f, n = "";
   if (typeof e == "string" || typeof e == "number")
@@ -43550,7 +43320,7 @@ function clsx() {
   return n;
 }
 
-// node_modules/class-variance-authority/dist/index.mjs
+// ../../../node_modules/class-variance-authority/dist/index.mjs
 var falsyToString = (value) => typeof value === "boolean" ? `${value}` : value === 0 ? "0" : value;
 var cx = clsx;
 var cva = (base, config) => (props) => {
@@ -43655,7 +43425,7 @@ function Button({
 // sdk/ui/components/resizable.tsx
 init_cn();
 
-// node_modules/react-resizable-panels/dist/react-resizable-panels.js
+// ../../../node_modules/react-resizable-panels/dist/react-resizable-panels.js
 var import_jsx_runtime21 = __toESM(require_jsx_runtime(), 1);
 var Ua = __toESM(require_react(), 1);
 var import_react10 = __toESM(require_react(), 1);
@@ -46868,36 +46638,6 @@ function DropdownMenuSeparator2({ className, ...props }) {
     "data-slot": "dropdown-menu-separator",
     className: cn("-mx-1 my-1 h-px bg-border/50", className),
     ...props
-  }, undefined, false, undefined, this);
-}
-function DropdownMenuSub2({ ...props }) {
-  return /* @__PURE__ */ jsx_dev_runtime5.jsxDEV(DropdownMenuSub, {
-    "data-slot": "dropdown-menu-sub",
-    ...props
-  }, undefined, false, undefined, this);
-}
-function DropdownMenuSubTrigger2({ className, inset, children, ...props }) {
-  return /* @__PURE__ */ jsx_dev_runtime5.jsxDEV(DropdownMenuSubTrigger, {
-    "data-slot": "dropdown-menu-sub-trigger",
-    "data-inset": inset,
-    className: cn(row, "px-2 py-1 focus:**:text-accent-foreground data-open:bg-accent data-open:text-accent-foreground", className),
-    ...props,
-    children: [
-      children,
-      /* @__PURE__ */ jsx_dev_runtime5.jsxDEV(ChevronRight, {
-        className: "ml-auto"
-      }, undefined, false, undefined, this)
-    ]
-  }, undefined, true, undefined, this);
-}
-function DropdownMenuSubContent2({ className, ...props }) {
-  return /* @__PURE__ */ jsx_dev_runtime5.jsxDEV(DropdownMenuPortal, {
-    children: /* @__PURE__ */ jsx_dev_runtime5.jsxDEV(DropdownMenuSubContent, {
-      "data-slot": "dropdown-menu-sub-content",
-      collisionPadding: 8,
-      className: cn(content, className),
-      ...props
-    }, undefined, false, undefined, this)
   }, undefined, false, undefined, this);
 }
 
@@ -53720,29 +53460,6 @@ function cleanTabTitle(tab) {
   const stripped = raw.replace(new RegExp(`^${escaped}\\s*[:·—-]\\s*`, "i"), "").trim();
   return stripped || raw;
 }
-function formatSnapAge(iso) {
-  if (!iso) {
-    return "";
-  }
-  const ts = Date.parse(iso);
-  if (Number.isNaN(ts)) {
-    return "";
-  }
-  const sec = Math.max(0, Math.floor((Date.now() - ts) / 1000));
-  if (sec < 45) {
-    return "now";
-  }
-  const mins = Math.floor(sec / 60);
-  if (mins < 60) {
-    return `${mins}m`;
-  }
-  const hours = Math.floor(mins / 60);
-  if (hours < 24) {
-    return `${hours}h`;
-  }
-  const days = Math.floor(hours / 24);
-  return `${days}d`;
-}
 function Unfold({ open, children }) {
   return /* @__PURE__ */ jsx_dev_runtime33.jsxDEV("span", {
     className: cn("grid min-w-0 shrink-0 transition-[grid-template-columns,opacity] duration-200 ease-out motion-reduce:transition-none", open ? "grid-cols-[1fr] opacity-100" : "grid-cols-[0fr] opacity-0"),
@@ -53767,12 +53484,8 @@ function TabPill({
     unreadTasks,
     pendingTabIds,
     closingTabIds,
-    snapshotsByTaskId,
-    loadSnapshots,
-    requestSaveSnapshot,
-    restoreSnapshot,
-    deleteSnapshot,
     resetTask,
+    undoReset,
     reloadTask,
     closeTask,
     deleteTask,
@@ -53785,15 +53498,7 @@ function TabPill({
   const isUnread = unreadTasks.has(tab.taskId);
   const taskTitle = cleanTabTitle(tab);
   const label = labelOverride ?? taskTitle;
-  const snapshots = snapshotsByTaskId[tab.taskId] ?? [];
-  const snapshotCount = snapshotsByTaskId[tab.taskId] ? snapshots.length : tab.snapshotCount ?? 0;
   const bar = variant === "bar";
-  const onMenu = (open) => {
-    onMenuOpenChange?.(open);
-    if (open) {
-      loadSnapshots(tab.taskId);
-    }
-  };
   const handleDismiss = () => {
     if (isClosed) {
       deleteTask(tab.taskId);
@@ -53809,70 +53514,6 @@ function TabPill({
     children: [
       menuItems,
       menuItems && /* @__PURE__ */ jsx_dev_runtime33.jsxDEV(DropdownMenuSeparator2, {}, undefined, false, undefined, this),
-      !isClosed && /* @__PURE__ */ jsx_dev_runtime33.jsxDEV(DropdownMenuItem2, {
-        onSelect: () => requestSaveSnapshot(tab.taskId),
-        children: [
-          /* @__PURE__ */ jsx_dev_runtime33.jsxDEV(BookmarkPlus, {
-            "aria-hidden": true
-          }, undefined, false, undefined, this),
-          "Save snapshot…"
-        ]
-      }, undefined, true, undefined, this),
-      /* @__PURE__ */ jsx_dev_runtime33.jsxDEV(DropdownMenuSub2, {
-        children: [
-          /* @__PURE__ */ jsx_dev_runtime33.jsxDEV(DropdownMenuSubTrigger2, {
-            children: [
-              /* @__PURE__ */ jsx_dev_runtime33.jsxDEV(RotateCcwClock, {
-                "aria-hidden": true
-              }, undefined, false, undefined, this),
-              "Snapshots",
-              snapshotCount > 0 && /* @__PURE__ */ jsx_dev_runtime33.jsxDEV("span", {
-                className: "ml-auto pl-2 font-mono text-badge text-muted-foreground tabular-nums",
-                children: snapshotCount
-              }, undefined, false, undefined, this)
-            ]
-          }, undefined, true, undefined, this),
-          /* @__PURE__ */ jsx_dev_runtime33.jsxDEV(DropdownMenuSubContent2, {
-            className: "max-h-64 min-w-56 overflow-y-auto",
-            children: snapshots.length === 0 ? /* @__PURE__ */ jsx_dev_runtime33.jsxDEV(DropdownMenuItem2, {
-              disabled: true,
-              children: "No snapshots yet"
-            }, undefined, false, undefined, this) : snapshots.map((snap) => /* @__PURE__ */ jsx_dev_runtime33.jsxDEV(DropdownMenuItem2, {
-              onSelect: () => void restoreSnapshot(tab.taskId, snap.id),
-              className: "group/snap gap-2",
-              children: [
-                /* @__PURE__ */ jsx_dev_runtime33.jsxDEV("span", {
-                  className: "min-w-0 flex-1 truncate",
-                  children: snap.label || snap.title || `gen ${snap.gen}`
-                }, undefined, false, undefined, this),
-                snap.auto && /* @__PURE__ */ jsx_dev_runtime33.jsxDEV("span", {
-                  className: "shrink-0 font-mono text-badge text-subtle-foreground",
-                  children: "auto"
-                }, undefined, false, undefined, this),
-                /* @__PURE__ */ jsx_dev_runtime33.jsxDEV("span", {
-                  className: "shrink-0 font-mono text-badge text-muted-foreground tabular-nums",
-                  children: formatSnapAge(snap.createdAt)
-                }, undefined, false, undefined, this),
-                /* @__PURE__ */ jsx_dev_runtime33.jsxDEV("button", {
-                  type: "button",
-                  "aria-label": `Delete snapshot ${snap.id}`,
-                  onPointerDown: (e) => e.stopPropagation(),
-                  onClick: (e) => {
-                    e.preventDefault();
-                    e.stopPropagation();
-                    deleteSnapshot(tab.taskId, snap.id);
-                  },
-                  className: cn("inline-flex size-4 shrink-0 cursor-pointer items-center justify-center rounded-sm text-muted-foreground opacity-0 transition-opacity hover:text-destructive group-hover/snap:opacity-100 focus-visible:opacity-100", RING),
-                  children: /* @__PURE__ */ jsx_dev_runtime33.jsxDEV(Trash, {
-                    className: "size-2.5",
-                    "aria-hidden": true
-                  }, undefined, false, undefined, this)
-                }, undefined, false, undefined, this)
-              ]
-            }, snap.id, true, undefined, this))
-          }, undefined, false, undefined, this)
-        ]
-      }, undefined, true, undefined, this),
       /* @__PURE__ */ jsx_dev_runtime33.jsxDEV(DropdownMenuItem2, {
         onSelect: () => void resetTask(tab.taskId),
         children: [
@@ -53880,6 +53521,15 @@ function TabPill({
             "aria-hidden": true
           }, undefined, false, undefined, this),
           "Reset (clean)"
+        ]
+      }, undefined, true, undefined, this),
+      tab.canUndo && /* @__PURE__ */ jsx_dev_runtime33.jsxDEV(DropdownMenuItem2, {
+        onSelect: () => void undoReset(tab.taskId),
+        children: [
+          /* @__PURE__ */ jsx_dev_runtime33.jsxDEV(Undo2, {
+            "aria-hidden": true
+          }, undefined, false, undefined, this),
+          "Undo reset"
         ]
       }, undefined, true, undefined, this),
       /* @__PURE__ */ jsx_dev_runtime33.jsxDEV(DropdownMenuSeparator2, {}, undefined, false, undefined, this),
@@ -53940,7 +53590,7 @@ function TabPill({
     side: bar ? "top" : "bottom",
     sideOffset: bar ? 10 : 2,
     disabled: isBusy,
-    onOpenChange: onMenu,
+    onOpenChange: onMenuOpenChange,
     "data-slot": "tab-pill",
     "data-task-id": tab.taskId,
     "data-state": isClosing ? "closing" : isPending ? "opening" : isClosed ? "saved" : active ? "active" : "open",
@@ -55237,17 +54887,12 @@ function Studio({
   const [pendingTabIds, setPendingTabIds] = import_react40.useState(() => new Set);
   const [closingTabIds, setClosingTabIds] = import_react40.useState(() => new Set);
   const [openingSkills, setOpeningSkills] = import_react40.useState(() => new Set);
-  const [snapshotsByTaskId, setSnapshotsByTaskId] = import_react40.useState({});
-  const [saveDialogTaskId, setSaveDialogTaskId] = import_react40.useState(null);
-  const [saveLabel, setSaveLabel] = import_react40.useState("");
   const [loadingTasks, setLoadingTasks] = import_react40.useState(() => new Set);
   const [openingTasks, setOpeningTasks] = import_react40.useState(() => new Set);
   const [unreadTasks, setUnreadTasks] = import_react40.useState(() => new Set);
   const [leaving, setLeaving] = import_react40.useState(null);
   const [toasts, setToasts] = import_react40.useState([]);
   const rewarmedTasksRef = import_react40.useRef(new Set);
-  const snapshotsCacheRef = import_react40.useRef({});
-  snapshotsCacheRef.current = snapshotsByTaskId;
   const warmTaskIdsRef = import_react40.useRef(warmTaskIds);
   warmTaskIdsRef.current = warmTaskIds;
   const readyTaskIdsRef = import_react40.useRef(readyTaskIds);
@@ -55718,56 +55363,6 @@ function Studio({
       }
     }
   }, [api, navigate, notify, tasks, prewarmAndFocus, refreshCore, slug, waitForTaskReady, workspace.path]);
-  const loadSnapshots = import_react40.useCallback(async (taskId) => {
-    const query = `?project=${encodeURIComponent(slug)}`;
-    try {
-      const res = await api(`/__api/tasks/${encodeURIComponent(taskId)}/snapshots${query}`);
-      if (res && Array.isArray(res.snapshots)) {
-        setSnapshotsByTaskId((cur) => ({ ...cur, [taskId]: res.snapshots }));
-        return res.snapshots;
-      }
-    } catch {}
-    return [];
-  }, [api]);
-  const saveSnapshot = import_react40.useCallback(async (taskId, label) => {
-    const res = await api(`/__api/tasks/${encodeURIComponent(taskId)}/snapshots`, {
-      method: "POST",
-      body: JSON.stringify({
-        ...label ? { label } : {},
-        project: slug
-      })
-    });
-    if (res?.error) {
-      notify(res.error.message);
-      return null;
-    }
-    notify(res.snapshot.label ? `Saved snapshot "${res.snapshot.label}"` : `Saved snapshot for ${taskId}`);
-    await Promise.all([loadSnapshots(taskId), refreshCore()]);
-    return res.snapshot;
-  }, [api, loadSnapshots, notify, refreshCore]);
-  const restoreSnapshot = import_react40.useCallback(async (taskId, snapshotId) => {
-    const res = await api(`/__api/tasks/${encodeURIComponent(taskId)}/snapshots/${encodeURIComponent(snapshotId)}/restore`, {
-      method: "POST",
-      body: JSON.stringify({ project: slug })
-    });
-    if (res?.error) {
-      notify(res.error.message);
-      return;
-    }
-    notify(`Restored ${res.taskId} (gen ${res.gen})`);
-    await Promise.all([loadSnapshots(taskId), refreshCore()]);
-    const parsed = routeKind(routeRef.current);
-    if (parsed.kind !== "task" || parsed.taskId !== res.taskId) {
-      await openSkillTask(res.skill, { taskId: res.taskId });
-    } else {
-      setLoadingTasks((cur) => new Set(cur).add(res.taskId));
-    }
-  }, [api, loadSnapshots, notify, openSkillTask, refreshCore]);
-  const deleteSnapshot = import_react40.useCallback(async (taskId, snapshotId) => {
-    const query = `?project=${encodeURIComponent(slug)}`;
-    await api(`/__api/tasks/${encodeURIComponent(taskId)}/snapshots/${encodeURIComponent(snapshotId)}${query}`, { method: "DELETE" });
-    await Promise.all([loadSnapshots(taskId), refreshCore()]);
-  }, [api, loadSnapshots, refreshCore]);
   const resetTask = import_react40.useCallback(async (taskId) => {
     const res = await api(`/__api/tasks/${encodeURIComponent(taskId)}/reset`, {
       method: "POST",
@@ -55777,13 +55372,29 @@ function Studio({
       notify(res.error.message);
       return;
     }
-    notify(res.autoSnapshot ? `Reset ${res.taskId} (snapshot saved)` : `Reset ${res.taskId}`);
-    await Promise.all([loadSnapshots(taskId), refreshCore()]);
+    notify(res.canUndo ? `Reset ${res.taskId}. Undo is in its menu` : `Reset ${res.taskId}`);
+    await refreshCore();
     const parsed = routeKind(routeRef.current);
     if (parsed.kind === "task" && parsed.taskId === res.taskId) {
       setLoadingTasks((cur) => new Set(cur).add(res.taskId));
     }
-  }, [api, loadSnapshots, notify, refreshCore]);
+  }, [api, notify, refreshCore]);
+  const undoReset = import_react40.useCallback(async (taskId) => {
+    const res = await api(`/__api/tasks/${encodeURIComponent(taskId)}/undo`, {
+      method: "POST",
+      body: JSON.stringify({ project: slug })
+    });
+    if (res?.error) {
+      notify(res.error.message);
+      return;
+    }
+    notify(res.canUndo ? `Undid the reset of ${res.taskId}. Undo again returns to the newer work` : `Undid the reset of ${res.taskId}`);
+    await refreshCore();
+    const parsed = routeKind(routeRef.current);
+    if (parsed.kind === "task" && parsed.taskId === res.taskId) {
+      setLoadingTasks((cur) => new Set(cur).add(res.taskId));
+    }
+  }, [api, notify, refreshCore]);
   const closeTask = import_react40.useCallback(async (taskId) => {
     if (closingTabIdsRef.current.has(taskId)) {
       return;
@@ -55893,14 +55504,6 @@ function Studio({
         next.delete(taskId);
         return next;
       });
-      setSnapshotsByTaskId((cur) => {
-        if (!(taskId in cur)) {
-          return cur;
-        }
-        const next = { ...cur };
-        delete next[taskId];
-        return next;
-      });
       setLoadingTasks((cur) => {
         if (!cur.has(taskId)) {
           return cur;
@@ -55946,12 +55549,6 @@ function Studio({
       }
     } else if (msg.type === "calls_changed" && msg.payload) {
       setHeld(msg.payload);
-    } else if (msg.type === "snapshots_changed" && msg.payload) {
-      const info = msg.payload;
-      refreshCore();
-      if (info.taskId && Object.prototype.hasOwnProperty.call(snapshotsCacheRef.current, info.taskId)) {
-        loadSnapshots(info.taskId);
-      }
     } else if (msg.type === "task_reloaded" && msg.payload) {
       const info = msg.payload;
       setLoadingTasks((cur) => {
@@ -56166,10 +55763,6 @@ function Studio({
   const settingsEntry = settingsScope?.skill ? skillEntries.find((e) => e.skill === settingsScope.skill) : undefined;
   const visibleTaskId = parsedRoute.kind === "task" ? parsedRoute.taskId : null;
   const showLoadingLine = parsedRoute.kind === "task" && loadingTasks.has(parsedRoute.taskId);
-  const requestSaveSnapshot = import_react40.useCallback((taskId) => {
-    setSaveLabel("");
-    setSaveDialogTaskId(taskId);
-  }, []);
   const ctxValue = import_react40.useMemo(() => ({
     bootstrap,
     route,
@@ -56183,7 +55776,6 @@ function Studio({
     pendingTabIds,
     closingTabIds,
     openingSkills,
-    snapshotsByTaskId,
     status,
     heldCalls,
     settings,
@@ -56194,12 +55786,8 @@ function Studio({
     updateSettings,
     openSkillTask,
     continueSkill,
-    loadSnapshots,
-    requestSaveSnapshot,
-    saveSnapshot,
-    restoreSnapshot,
-    deleteSnapshot,
     resetTask,
+    undoReset,
     closeTask,
     deleteTask,
     reloadTask,
@@ -56222,7 +55810,6 @@ function Studio({
     pendingTabIds,
     closingTabIds,
     openingSkills,
-    snapshotsByTaskId,
     status,
     heldCalls,
     settings,
@@ -56233,12 +55820,8 @@ function Studio({
     updateSettings,
     openSkillTask,
     continueSkill,
-    loadSnapshots,
-    requestSaveSnapshot,
-    saveSnapshot,
-    restoreSnapshot,
-    deleteSnapshot,
     resetTask,
+    undoReset,
     closeTask,
     deleteTask,
     reloadTask,
@@ -56415,61 +55998,6 @@ function Studio({
                     onClick: () => void leaveWorkspace(),
                     children: "Leave anyway"
                   }, undefined, false, undefined, this)
-                ]
-              }, undefined, true, undefined, this)
-            ]
-          }, undefined, true, undefined, this)
-        }, undefined, false, undefined, this),
-        /* @__PURE__ */ jsx_dev_runtime39.jsxDEV(Dialog2, {
-          open: saveDialogTaskId !== null,
-          onOpenChange: (open) => !open && setSaveDialogTaskId(null),
-          children: /* @__PURE__ */ jsx_dev_runtime39.jsxDEV(DialogContent2, {
-            className: "max-w-sm p-4",
-            children: [
-              /* @__PURE__ */ jsx_dev_runtime39.jsxDEV(DialogHeader, {
-                children: /* @__PURE__ */ jsx_dev_runtime39.jsxDEV(DialogTitle2, {
-                  className: "text-body font-semibold",
-                  children: [
-                    "Save snapshot · ",
-                    saveDialogTaskId
-                  ]
-                }, undefined, true, undefined, this)
-              }, undefined, false, undefined, this),
-              /* @__PURE__ */ jsx_dev_runtime39.jsxDEV("form", {
-                onSubmit: (e) => {
-                  e.preventDefault();
-                  if (!saveDialogTaskId) {
-                    return;
-                  }
-                  const trimmed = saveLabel.trim();
-                  saveSnapshot(saveDialogTaskId, trimmed || undefined);
-                  setSaveDialogTaskId(null);
-                  setSaveLabel("");
-                },
-                className: "flex flex-col gap-3",
-                children: [
-                  /* @__PURE__ */ jsx_dev_runtime39.jsxDEV(Input, {
-                    autoFocus: true,
-                    value: saveLabel,
-                    onChange: (e) => setSaveLabel(e.target.value),
-                    placeholder: "Optional label (e.g. Before refactor)"
-                  }, undefined, false, undefined, this),
-                  /* @__PURE__ */ jsx_dev_runtime39.jsxDEV(DialogFooter, {
-                    children: [
-                      /* @__PURE__ */ jsx_dev_runtime39.jsxDEV(Button, {
-                        type: "button",
-                        size: "sm",
-                        variant: "ghost",
-                        onClick: () => setSaveDialogTaskId(null),
-                        children: "Cancel"
-                      }, undefined, false, undefined, this),
-                      /* @__PURE__ */ jsx_dev_runtime39.jsxDEV(Button, {
-                        type: "submit",
-                        size: "sm",
-                        children: "Save snapshot"
-                      }, undefined, false, undefined, this)
-                    ]
-                  }, undefined, true, undefined, this)
                 ]
               }, undefined, true, undefined, this)
             ]

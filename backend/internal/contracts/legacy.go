@@ -28,19 +28,6 @@ func (e *SaveEnvelope) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-// UnmarshalJSON accepts snapshot metadata written under either id name.
-func (m *TaskSnapshotMeta) UnmarshalJSON(data []byte) error {
-	type plain TaskSnapshotMeta
-	if err := json.Unmarshal(data, (*plain)(m)); err != nil {
-		return err
-	}
-	if m.TaskID == "" {
-		m.TaskID = legacyTaskID(data)
-	}
-
-	return nil
-}
-
 // UnmarshalJSON accepts a journal entry written under either id name.
 func (e *JournalEntry) UnmarshalJSON(data []byte) error {
 	type plain JournalEntry

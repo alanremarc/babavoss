@@ -17,24 +17,22 @@ import (
 type CommandKind string
 
 const (
-	CommandHelp      CommandKind = "help"
-	CommandVersion   CommandKind = "version"
-	CommandService   CommandKind = "service"
-	CommandDaemon    CommandKind = "daemon"
-	CommandSkills    CommandKind = "skills"
-	CommandTasks     CommandKind = "tasks"
-	CommandOpen      CommandKind = "open"
-	CommandClose     CommandKind = "close"
-	CommandReload    CommandKind = "reload"
-	CommandSnapshot  CommandKind = "snapshot"
-	CommandSnapshots CommandKind = "snapshots"
-	CommandRestore   CommandKind = "restore"
-	CommandReset     CommandKind = "reset"
-	CommandDiagnose  CommandKind = "diagnose"
-	CommandJournal   CommandKind = "journal"
-	CommandBatch     CommandKind = "batch"
-	CommandView      CommandKind = "view"
-	CommandAct       CommandKind = "act"
+	CommandHelp     CommandKind = "help"
+	CommandVersion  CommandKind = "version"
+	CommandService  CommandKind = "service"
+	CommandDaemon   CommandKind = "daemon"
+	CommandSkills   CommandKind = "skills"
+	CommandTasks    CommandKind = "tasks"
+	CommandOpen     CommandKind = "open"
+	CommandClose    CommandKind = "close"
+	CommandReload   CommandKind = "reload"
+	CommandUndo     CommandKind = "undo"
+	CommandReset    CommandKind = "reset"
+	CommandDiagnose CommandKind = "diagnose"
+	CommandJournal  CommandKind = "journal"
+	CommandBatch    CommandKind = "batch"
+	CommandView     CommandKind = "view"
+	CommandAct      CommandKind = "act"
 )
 
 // CommonCliFlags holds global and command-shared CLI flags.
@@ -57,8 +55,6 @@ type ParsedCliCommand struct {
 	Foreground bool
 	Skill      string
 	TaskID     string
-	SnapshotID string
-	Label      string
 	Text       string
 	Route      string
 	Handle     string
@@ -477,40 +473,14 @@ func ParseCliArgs(argv []string) (ParsedCliCommand, error) {
 			Flags:  flags,
 		}, nil
 
-	case "snapshot":
+	case "undo":
 		if len(positional) < 2 || positional[1] == "" {
-			return ParsedCliCommand{}, errors.New("Usage: baba snapshot <taskId> [label...]")
-		}
-		label := ""
-		if len(positional) > 2 {
-			label = strings.Join(positional[2:], " ")
+			return ParsedCliCommand{}, errors.New("Usage: baba undo <taskId>")
 		}
 		return ParsedCliCommand{
-			Kind:   CommandSnapshot,
-			TaskID: positional[1],
-			Label:  label,
-			Flags:  flags,
-		}, nil
-
-	case "snapshots":
-		if len(positional) < 2 || positional[1] == "" {
-			return ParsedCliCommand{}, errors.New("Usage: baba snapshots <taskId>")
-		}
-		return ParsedCliCommand{
-			Kind:   CommandSnapshots,
+			Kind:   CommandUndo,
 			TaskID: positional[1],
 			Flags:  flags,
-		}, nil
-
-	case "restore":
-		if len(positional) < 3 || positional[1] == "" || positional[2] == "" {
-			return ParsedCliCommand{}, errors.New("Usage: baba restore <taskId> <snapshotId>")
-		}
-		return ParsedCliCommand{
-			Kind:       CommandRestore,
-			TaskID:     positional[1],
-			SnapshotID: positional[2],
-			Flags:      flags,
 		}, nil
 
 	case "reset":

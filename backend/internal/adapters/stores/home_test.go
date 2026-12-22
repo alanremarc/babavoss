@@ -77,7 +77,7 @@ func TestResolveSurfaceHomeOverrideAndEnv(t *testing.T) {
 		fromExplicit.AuditSettingsFile != filepath.Join(explicitRoot, "config", "audit.json") ||
 		fromExplicit.OpenTasksFile != filepath.Join(explicitRoot, "state", "tasks", "open.json") ||
 		fromExplicit.SavesDir != filepath.Join(explicitRoot, "state", "tasks", "saves") ||
-		fromExplicit.SnapshotsDir != filepath.Join(explicitRoot, "state", "tasks", "snapshots") ||
+		fromExplicit.ResetsDir != filepath.Join(explicitRoot, "state", "tasks", "resets") ||
 		fromExplicit.AuditDir != filepath.Join(explicitRoot, "state", "audit") ||
 		fromExplicit.JournalFile != filepath.Join(explicitRoot, "state", "journal.json") ||
 		fromExplicit.LiveCacheDir != filepath.Join(explicitRoot, "cache", "live") ||

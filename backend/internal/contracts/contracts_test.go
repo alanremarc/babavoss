@@ -252,14 +252,6 @@ func TestLegacyPageRecordsReadAsTasks(t *testing.T) {
 		t.Fatalf("legacy save read as %+v", save)
 	}
 
-	var snap TaskSnapshotFile
-	if err := json.Unmarshal([]byte(`{"schemaVersion":1,"meta":{"id":"s1","pageId":"review-1","gen":2}}`), &snap); err != nil {
-		t.Fatalf("snapshot: %v", err)
-	}
-	if snap.Meta.TaskID != "review-1" || snap.Meta.ID != "s1" {
-		t.Fatalf("legacy snapshot read as %+v", snap.Meta)
-	}
-
 	var entry JournalEntry
 	if err := json.Unmarshal([]byte(`{"ts":"t","skill":"review","text":"x","pageId":"review-1"}`), &entry); err != nil {
 		t.Fatalf("journal: %v", err)

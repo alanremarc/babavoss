@@ -267,52 +267,6 @@ func (d *Daemon) handleAPI(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		switch {
-		case len(segs) == 2 && segs[1] == "snapshots" && r.Method == http.MethodGet:
-			resolvedDir := d.resolveProjectDirFromParams(ctx, r.URL.Query().Get("project"), r.URL.Query().Get("projectDir"))
-			res, err := d.ListSnapshots(ctx, target, resolvedDir)
-			if err != nil {
-				d.writeInternalError(w, r, err)
-				return
-			}
-			writeJSON(w, http.StatusOK, res)
-
-		case len(segs) == 2 && segs[1] == "snapshots" && r.Method == http.MethodPost:
-			var body contracts.ApiSaveSnapshotRequest
-			if err := decodeJSONBody(r, &body); err != nil {
-				d.writeInternalError(w, r, err)
-				return
-			}
-			body.ProjectDir = d.resolveProjectDirFromParams(ctx, body.Project, body.ProjectDir)
-			res, err := d.SaveSnapshot(ctx, target, body)
-			if err != nil {
-				d.writeInternalError(w, r, err)
-				return
-			}
-			writeJSON(w, http.StatusOK, res)
-
-		case len(segs) == 4 && segs[1] == "snapshots" && segs[3] == "restore" && r.Method == http.MethodPost:
-			var body contracts.ApiRestoreSnapshotRequest
-			if err := decodeJSONBody(r, &body); err != nil {
-				d.writeInternalError(w, r, err)
-				return
-			}
-			body.ProjectDir = d.resolveProjectDirFromParams(ctx, body.Project, body.ProjectDir)
-			res, err := d.RestoreSnapshot(ctx, target, segs[2], body)
-			if err != nil {
-				d.writeInternalError(w, r, err)
-				return
-			}
-			writeJSON(w, http.StatusOK, res)
-
-		case len(segs) == 3 && segs[1] == "snapshots" && r.Method == http.MethodDelete:
-			resolvedDir := d.resolveProjectDirFromParams(ctx, r.URL.Query().Get("project"), r.URL.Query().Get("projectDir"))
-			res, err := d.DeleteSnapshot(ctx, target, segs[2], resolvedDir)
-			if err != nil {
-				d.writeInternalError(w, r, err)
-				return
-			}
-			writeJSON(w, http.StatusOK, res)
-
 		case len(segs) == 2 && segs[1] == "reset" && r.Method == http.MethodPost:
 			var body contracts.ApiResetTaskRequest
 			if err := decodeJSONBody(r, &body); err != nil {
@@ -321,6 +275,20 @@ func (d *Daemon) handleAPI(w http.ResponseWriter, r *http.Request) {
 			}
 			body.ProjectDir = d.resolveProjectDirFromParams(ctx, body.Project, body.ProjectDir)
 			res, err := d.ResetTask(ctx, target, body)
+			if err != nil {
+				d.writeInternalError(w, r, err)
+				return
+			}
+			writeJSON(w, http.StatusOK, res)
+
+		case len(segs) == 2 && segs[1] == "undo" && r.Method == http.MethodPost:
+			var body contracts.ApiUndoResetRequest
+			if err := decodeJSONBody(r, &body); err != nil {
+				d.writeInternalError(w, r, err)
+				return
+			}
+			body.ProjectDir = d.resolveProjectDirFromParams(ctx, body.Project, body.ProjectDir)
+			res, err := d.UndoReset(ctx, target, body)
 			if err != nil {
 				d.writeInternalError(w, r, err)
 				return
