@@ -9,9 +9,6 @@
   "capabilities": {
     "host.fs.read": {
       "paths": ["$BABA_HOME/canvases/**", "$BABA_HOME/.local/canvases/**"]
-    },
-    "host.fs.write": {
-      "paths": ["$BABA_HOME/canvases/**", "$BABA_HOME/.local/canvases/**"]
     }
   }
 }
