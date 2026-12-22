@@ -1,14 +1,14 @@
 // Skill VM program global contract, ViewSnapshot, ActResult, and host capability parameter/result types.
 package contracts
 
-// ActionParam describes a single parameter accepted by a program action action.
+// ActionParam describes a single parameter accepted by a program an action.
 type ActionParam struct {
 	Type        string `json:"type"`
 	Required    bool   `json:"required,omitempty"`
 	Description string `json:"description,omitempty"`
 }
 
-// ActionDescriptor describes an action action exposed by a baba view.
+// ActionDescriptor describes an an action exposed by a baba view.
 type ActionDescriptor struct {
 	Name        string                 `json:"name"`
 	Description string                 `json:"description"`

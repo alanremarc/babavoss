@@ -301,7 +301,7 @@ type ApiSkillSummary struct {
 	Capabilities CapabilityDeclarations `json:"capabilities"`
 }
 
-// HomeRecord is a registered home home entry persisted by Baba Studio.
+// HomeRecord is a registered home entry persisted by Baba Studio.
 type HomeRecord struct {
 	Slug       string `json:"slug"`
 	Name       string `json:"name"`
@@ -366,6 +366,26 @@ type ApiBabaSummary struct {
 	HasSave   bool            `json:"hasSave"`
 	// CanUndo says the state cleared by the last reset is still kept.
 	CanUndo bool `json:"canUndo,omitempty"`
+	// Name is given by a person or an agent. Show it before Title.
+	Name   string      `json:"name,omitempty"`
+	Change *BabaChange `json:"change,omitempty"`
+	// UpdateFailed says why this baba stays on its old code: its blueprint's new code did not start or did not accept its state.
+	UpdateFailed string `json:"updateFailed,omitempty"`
+	// RunsElsewhere is set while another host runs this baba.
+	RunsElsewhere bool `json:"runsElsewhere,omitempty"`
+}
+
+// ApiRenameBabaRequest is the body of POST /__api/babas/<babaId>/rename. An empty name returns the baba to its title.
+type ApiRenameBabaRequest struct {
+	Name    string `json:"name"`
+	HomeDir string `json:"homeDir,omitempty"`
+}
+
+// ApiRenameBabaResponse is returned by POST /__api/babas/<babaId>/rename.
+type ApiRenameBabaResponse struct {
+	OK     bool   `json:"ok"`
+	BabaID string `json:"babaId"`
+	Name   string `json:"name,omitempty"`
 }
 
 // ApiBabasResponse is returned by GET /__api/babas.

@@ -6,6 +6,7 @@ import type { ViewDiff, ViewReadResult } from "./diff.ts"
 import type { HostErrorShape } from "./errors.ts"
 import type { CapabilityDeclarations, CapabilityName, SkillBundleMode, SkillSourceKind } from "./manifest.ts"
 import type { BabaNotice, BabaRuntimeKind } from "./baba.ts"
+import type { BabaChange } from "./save.ts"
 import type { ConfigLayer } from "./scope.ts"
 import type { LayeredSkillSettingsSnapshot, SkillSettingsValues, StudioSettings } from "./settings.ts"
 import type { ActResult, FsWatchEvent, ViewSnapshot } from "./program.ts"
@@ -237,6 +238,25 @@ export interface ApiBabaSummary {
   readonly hasSave: boolean
   /** The state cleared by the last reset is still kept. */
   readonly canUndo?: boolean
+  /** Given by a person or an agent. Show it before `title`. */
+  readonly name?: string
+  readonly change?: BabaChange
+  /** Why this baba stays on its old code: its blueprint's new code did not start or did not accept its state. */
+  readonly updateFailed?: string
+  /** Another host runs this baba now. */
+  readonly runsElsewhere?: boolean
+}
+
+/** `POST /__api/babas/<babaId>/rename`. An empty name returns the baba to its program's title. */
+export interface ApiRenameBabaRequest {
+  readonly name: string
+  readonly homeDir?: string
+}
+
+export interface ApiRenameBabaResponse {
+  readonly ok: true
+  readonly babaId: string
+  readonly name?: string
 }
 
 export interface ApiBabasResponse {

@@ -63,7 +63,9 @@ Design leads code. Every module, wire message, and file layout must match the in
 
 - **State is the baba's own by default.** It becomes blueprint state only when the program puts it there on purpose, because it then lands in git for everyone to read.
 - **Siblings see it at once.** A change to blueprint state reaches every awake baba of that blueprint in the home.
-- **Only the host writes these files.** Blueprint state is written in a stable, readable form, so a git diff shows what changed.
+- **A program reads and writes it through the host:** `host.blueprint.read()` answers `{ state, version }`, `host.blueprint.write({ state, version })` writes the whole state, and `host.blueprint.watch(onChange)` reports every change.
+- **An old version is refused.** `version` follows the content. A write that names an older one fails with `E_STALE`, and the program reads again, exactly as an action with an old `gen` does. When git changes the file, awake babas hear of it the same way.
+- **Only the host writes these files.** Blueprint state is written in a stable, readable form (sorted keys, one value per line), so a git diff shows what changed.
 - **The host ignores its own folder:** `babas/` carries a `.gitignore` of `*`, so no repository has to be edited.
 - **A baba shares the fate of its home.** Moving the folder moves its babas, and deleting the worktree deletes them.
 - **The data folder (`~/.babavoss`) keeps what belongs to no home:** the person's settings, the list of homes, audit logs, journals, and the daemon's own files.
@@ -83,8 +85,6 @@ The model above leads. The sections below describe the code as it is, in its old
 | Rule 9 | the home page lists skills and an audit score |
 | Babas in the home | state lies in `~/.babavoss/state/tasks/saves/` |
 | Blueprint state | missing; `imagine` and `verification` each built their own, with tracked and `.local/` folders |
-
-**Open:** how a program reads and changes blueprint state, and what happens when git changes that file while its babas are awake.
 
 ---
 

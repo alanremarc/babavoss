@@ -2636,7 +2636,7 @@ func (d *Daemon) resolveRequestHomeDir(ctx context.Context, u *url.URL) string {
 	return d.defaultHomeDir
 }
 
-// ListHomes returns all registered home homes enriched with skill and baba counts.
+// ListHomes returns all registered homes enriched with skill and baba counts.
 func (d *Daemon) ListHomes(ctx context.Context) (contracts.ApiHomesResponse, error) {
 	return d.listHomesIn(ctx, "")
 }
@@ -2721,7 +2721,7 @@ func (d *Daemon) listHomesIn(ctx context.Context, onlyDir string) (contracts.Api
 	}, nil
 }
 
-// AddHome registers an existing local directory as a home home.
+// AddHome registers an existing local directory as a home.
 func (d *Daemon) AddHome(ctx context.Context, req contracts.ApiAddHomeRequest) (contracts.ApiHomeSummary, error) {
 	if ctx == nil {
 		ctx = context.Background()

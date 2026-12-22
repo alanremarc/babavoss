@@ -1,14 +1,35 @@
 // Per-baba auto-checkpoint save envelope and daemon runtime metadata contracts
 
+import type { AuditActor } from "./audit.ts"
+
+/** Who changed a baba last, how, and when. */
+export interface BabaChange {
+  readonly by: AuditActor
+  readonly action: string
+  /** The program's own sentence about the change, when it gave one. */
+  readonly summary?: string
+  readonly at: string
+}
+
+/** A baba's `state.json`: what it remembers, and what the host knows about it. */
 export interface SaveEnvelope {
   readonly schemaVersion: 1
   readonly babaId: string
   readonly skill: string
+  /** Given by a person or an agent. Wins over `title`, which the program's view gives. */
+  readonly name?: string
   readonly title?: string
   readonly homeDir: string
   readonly gen: number
   readonly savedAt: string
+  readonly change?: BabaChange
   readonly state: unknown
+}
+
+/** The state a blueprint shares between its babas in one home. A write that names an older `version` is refused. */
+export interface BlueprintState<T = unknown> {
+  readonly state: T | null
+  readonly version: string
 }
 
 export interface DaemonInfo {
