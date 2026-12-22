@@ -25,12 +25,13 @@ Design leads code. Every module, wire message, and file layout must match the in
 
 1. **Code and state stay together.** A baba is whole on its own: its folder is all a runtime needs to wake it.
 2. **One runtime at a time.** A second one asks for the baba and either takes it over or shows what the first one runs. The claim is written beside the baba, so it also holds between two hosts. A claim whose host is gone is free to take.
-3. **A baba is named for its subject**, not for its skill. A person or an agent can rename it.
-4. **A baba remembers its last change:** who, what, and when.
-5. **A baba is kept once something in it has changed.** One that was only opened leaves nothing behind.
-6. **A baba can update itself while awake, but it never decides.** Judgement belongs to the person and the agents.
-7. **State holds the work, not the outside world.** Files, merge requests, and balances are fetched again. The test: delete the state and ask what was lost.
-8. **Studio shows babas first.** Blueprints are how a new one is opened.
+3. **A baba follows its blueprint, safely.** When the blueprint gets new code, an awake baba takes it at once and a sleeping one when it wakes. If the new code does not start or does not accept the baba's state, the baba keeps its old code and its state untouched, and says so.
+4. **A baba is named for its subject**, not for its skill. A person or an agent can rename it.
+5. **A baba remembers its last change:** who, what, and when.
+6. **A baba is kept once something in it has changed.** One that was only opened leaves nothing behind.
+7. **A baba can change its own state while awake, but it never decides.** Judgement belongs to the person and the agents.
+8. **State holds the work, not the outside world.** Files, merge requests, and balances are fetched again. The test: delete the state and ask what was lost.
+9. **Studio shows babas first.** Blueprints are how a new one is opened.
 
 ### On Disk
 
@@ -68,16 +69,14 @@ The model above leads. The sections below describe the code as it is, in its old
 | The words above | `task`, `workspace`, and `handle` in the code, the CLI, and Studio |
 | Blueprint, and rule 1 | a task has state only; its code is whatever the skill's `dist/` holds now |
 | Rule 2 | one leader per task inside one daemon (§4); two daemons do not see each other |
-| Rules 3 and 4 | a skill's view gives the title, and the last change is not kept |
-| Rule 5 | a task is saved when it is closed or left, even if nothing in it changed |
-| Rule 8 | the home page lists skills and an audit score |
+| Rule 3 | open tasks reload on new code, with no old code to fall back to |
+| Rules 4 and 5 | a skill's view gives the title, and the last change is not kept |
+| Rule 6 | a task is saved when it is closed or left, even if nothing in it changed |
+| Rule 9 | the home page lists skills and an audit score |
 | Babas in the home | state lies in `~/.babavoss/state/tasks/saves/` |
 | Blueprint state | missing; `imagine` and `verification` each built their own, with tracked and `.local/` folders |
 
-**Open**
-
-- What a baba does when its blueprint gets new code: follow it, or keep its own until told.
-- How a program reads and changes blueprint state, and what happens when git changes that file while its babas are awake.
+**Open:** how a program reads and changes blueprint state, and what happens when git changes that file while its babas are awake.
 
 ---
 
