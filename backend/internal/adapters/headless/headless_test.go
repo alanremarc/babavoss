@@ -1030,6 +1030,60 @@ window.__surface = {
 	}
 }
 
+// A task that stores nothing must not grow with the traffic through it, in any direction: act payloads in, results out,
+// host call params out, and host call results in.
+func TestQjsRuntime_TrafficDoesNotGrowMemory(t *testing.T) {
+	distDir := filepath.Join(t.TempDir(), "dist")
+	if err := os.MkdirAll(distDir, 0o755); err != nil {
+		t.Fatalf("mkdir dist: %v", err)
+	}
+	bundle := `
+window.__surface = {
+  view() { return { title: "Echo", facts: {}, handles: [{ name: "echo", description: "echo" }] }; },
+  async act(h, p, ctx) {
+    const res = await window.__surfaceHost.exec({ command: "echo", args: [p.text] });
+    return { ok: true, summary: res.stdout };
+  },
+  dump() { return {}; },
+  load() {}
+};
+`
+	if err := os.WriteFile(filepath.Join(distDir, "surface.js"), []byte(bundle), 0o644); err != nil {
+		t.Fatalf("write surface.js: %v", err)
+	}
+	srv := newMockRPCServer(t)
+	srv.syscallHandler = func(_ contracts.CapabilityName, params json.RawMessage) (any, *contracts.SurfaceErrorShape) {
+		var p contracts.ExecParams
+		_ = json.Unmarshal(params, &p)
+		return contracts.ExecResult{Stdout: p.Args[0]}, nil
+	}
+	// The VM is aborted past twice this limit. The traffic below is several times that.
+	inst, err := NewQjsRuntime(WithMemoryLimit(16*1024*1024)).Launch(context.Background(), contracts.HeadlessLaunchSpec{
+		TaskID:      "p-traffic",
+		RPCURL:      srv.wsURL(),
+		LaunchToken: "tok-traffic",
+		Skill:       contracts.DiscoveredSkill{Name: "traffic", DistDir: distDir, Mode: contracts.SkillBundlePacked},
+	})
+	if err != nil {
+		t.Fatalf("launch: %v", err)
+	}
+	defer func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		_ = inst.Stop(ctx)
+	}()
+	srv.waitReady(t)
+
+	// Two-byte letters and a quote prove the text also survives the trip unchanged.
+	filler := strings.Repeat("ї\"", 65_000)
+	for i := range 80 {
+		text := fmt.Sprintf("%d%s", i, filler)
+		if res := srv.vmAct(t, "echo", map[string]any{"text": text}); res.Summary != text {
+			t.Fatalf("round %d came back changed: got %d bytes, want %d", i, len(res.Summary), len(text))
+		}
+	}
+}
+
 func TestResolveEntryCodeRejectsRawTS(t *testing.T) {
 	dir := t.TempDir()
 	tsEntry := filepath.Join(dir, "surface.ts")

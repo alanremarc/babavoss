@@ -4,6 +4,7 @@ package headless
 import (
 	"context"
 	"crypto/rand"
+	"encoding/binary"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -554,28 +555,28 @@ func (inst *qjsInstance) runActor(bootCh chan<- error) {
 
 	// Register temporary native bridge hooks that bootstrap captures in closure scope and deletes from globalThis.
 	qctx.SetFunc("__qjsRandomUUID", func(this *qjs.This) (*qjs.Value, error) {
-		return this.Context().NewString(randomUUIDv4()), nil
+		return newString(this.Context(), randomUUIDv4()), nil
 	})
-	qctx.SetFunc("__qjsNotifyReady", func(this *qjs.This) (*qjs.Value, error) {
+	setHostFunc(qctx, "__qjsNotifyReady", func(args []*qjs.Value) {
 		inst.enqueueWrite(contracts.RpcClientToDaemon{Type: "ready"})
-		return this.Context().NewUndefined(), nil
 	})
-	qctx.SetFunc("__qjsEmitSyscall", func(this *qjs.This) (*qjs.Value, error) {
-		args := this.Args()
+	setHostFunc(qctx, "__qjsEmitSyscall", func(args []*qjs.Value) {
 		if len(args) < 3 {
-			return this.Context().NewUndefined(), nil
+			return
 		}
-		id := args[0].String()
-		method := contracts.CapabilityName(args[1].String())
-		paramsStr := args[2].String()
+		id := readString(args[0])
+		method := contracts.CapabilityName(readString(args[1]))
+		paramsStr := readString(args[2])
 
 		var params any
 		if paramsStr != "" && paramsStr != "undefined" && paramsStr != "null" {
 			params = json.RawMessage(paramsStr)
 		}
 		var cause *contracts.CallCause
-		if len(args) > 3 && args[3].String() != "" {
-			_ = json.Unmarshal([]byte(args[3].String()), &cause)
+		if len(args) > 3 {
+			if causeStr := readString(args[3]); causeStr != "" {
+				_ = json.Unmarshal([]byte(causeStr), &cause)
+			}
 		}
 		inst.enqueueWrite(contracts.RpcClientToDaemon{
 			Type:   "syscall",
@@ -584,16 +585,14 @@ func (inst *qjsInstance) runActor(bootCh chan<- error) {
 			Params: params,
 			Cause:  cause,
 		})
-		return this.Context().NewUndefined(), nil
 	})
-	qctx.SetFunc("__qjsSendReply", func(this *qjs.This) (*qjs.Value, error) {
-		args := this.Args()
+	setHostFunc(qctx, "__qjsSendReply", func(args []*qjs.Value) {
 		if len(args) < 3 {
-			return this.Context().NewUndefined(), nil
+			return
 		}
-		id := args[0].String()
+		id := readString(args[0])
 		ok := args[1].Bool()
-		payloadStr := args[2].String()
+		payloadStr := readString(args[2])
 
 		if ok {
 			var res any
@@ -606,7 +605,7 @@ func (inst *qjsInstance) runActor(bootCh chan<- error) {
 				OK:     true,
 				Result: res,
 			})
-			return this.Context().NewUndefined(), nil
+			return
 		}
 
 		shape := contracts.SurfaceErrorShape{
@@ -625,32 +624,27 @@ func (inst *qjsInstance) runActor(bootCh chan<- error) {
 			OK:    false,
 			Error: &shape,
 		})
-		return this.Context().NewUndefined(), nil
 	})
-	qctx.SetFunc("__qjsSetTimer", func(this *qjs.This) (*qjs.Value, error) {
-		args := this.Args()
+	setHostFunc(qctx, "__qjsSetTimer", func(args []*qjs.Value) {
 		if len(args) < 3 {
-			return this.Context().NewUndefined(), nil
+			return
 		}
 		inst.scheduleTimer(args[0].Int64(), args[1].Int64(), args[2].Bool())
-		return this.Context().NewUndefined(), nil
 	})
-	qctx.SetFunc("__qjsClearTimer", func(this *qjs.This) (*qjs.Value, error) {
-		args := this.Args()
+	setHostFunc(qctx, "__qjsClearTimer", func(args []*qjs.Value) {
 		if len(args) < 1 {
-			return this.Context().NewUndefined(), nil
+			return
 		}
 		inst.clearTimer(args[0].Int64())
-		return this.Context().NewUndefined(), nil
 	})
 
 	// Set initial launch metadata globals directly so no JS string escaping is needed.
 	global := qctx.Global()
 	global.SetPropertyStr("__SURFACE_HEADLESS", qctx.NewBool(true))
-	global.SetPropertyStr("__SURFACE_RPC_URL", qctx.NewString(inst.spec.RPCURL))
-	global.SetPropertyStr("__SURFACE_LAUNCH_TOKEN", qctx.NewString(inst.spec.LaunchToken))
-	global.SetPropertyStr("__SURFACE_SKILL", qctx.NewString(inst.spec.Skill.Name))
-	global.SetPropertyStr("__SURFACE_TASK_ID", qctx.NewString(inst.spec.TaskID))
+	global.SetPropertyStr("__SURFACE_RPC_URL", newString(qctx, inst.spec.RPCURL))
+	global.SetPropertyStr("__SURFACE_LAUNCH_TOKEN", newString(qctx, inst.spec.LaunchToken))
+	global.SetPropertyStr("__SURFACE_SKILL", newString(qctx, inst.spec.Skill.Name))
+	global.SetPropertyStr("__SURFACE_TASK_ID", newString(qctx, inst.spec.TaskID))
 
 	// Evaluate bootstrap harness; returns the private bridge object held only by Go.
 	bridge, err := rt.Eval("<surface-bootstrap>", qjs.Code(qjsBootstrapJS))
@@ -718,7 +712,7 @@ func (inst *qjsInstance) runActor(bootCh chan<- error) {
 			case actorEventRPC:
 				stopWatch := inst.startExecWatchdog("rpc dispatch", inst.execTimeout)
 				panicked := inst.runProtected("rpc dispatch", func() {
-					arg := qctx.NewString(ev.rpcRaw)
+					arg := newString(qctx, ev.rpcRaw)
 					res, callErr := bridge.InvokeJS("handleMessage", arg)
 					arg.Free()
 					if res != nil {
@@ -760,6 +754,46 @@ func (inst *qjsInstance) runActor(bootCh chan<- error) {
 			}
 		}
 	}
+}
+
+// setHostFunc registers a native function that returns undefined. The binding hands it clones of the arguments and
+// never frees them, so they are freed here once fn returns; fn must not keep them.
+func setHostFunc(qctx *qjs.Context, name string, fn func(args []*qjs.Value)) {
+	qctx.SetFunc(name, func(this *qjs.This) (*qjs.Value, error) {
+		args := this.Args()
+		defer func() {
+			for _, arg := range args {
+				arg.Free()
+			}
+		}()
+		fn(args)
+		return this.Context().NewUndefined(), nil
+	})
+}
+
+// newString is Context.NewString without its leak: that one never frees the buffer it copies the text through.
+func newString(qctx *qjs.Context, text string) *qjs.Value {
+	buf := qctx.NewStringHandle(text)
+	defer qctx.FreeHandle(buf.Raw())
+	return qctx.Call("QJS_NewString", qctx.Raw(), buf.Raw())
+}
+
+// readString is Value.String without its leak: that one never releases the C string QuickJS made for it.
+func readString(v *qjs.Value) string {
+	qctx := v.Context()
+	ref := qctx.Call("QJS_ToCString", qctx.Raw(), v.Raw()).Raw()
+	if ref == 0 {
+		return ""
+	}
+	defer qctx.FreeHandle(ref)
+	// QJS_ToCString returns a pointer to one word: the address in the high half, the length in the low half.
+	packed := binary.LittleEndian.Uint64(qctx.MemRead(uint32(ref), 8))
+	addr, size := packed>>32, packed&0xffffffff
+	defer qctx.Call("JS_FreeCString", qctx.Raw(), addr)
+	if size == 0 {
+		return ""
+	}
+	return string(qctx.MemRead(uint32(addr), size))
 }
 
 // drainMicrotasks flushes the QuickJS promise job queue without blocking on any Go-side async work.
