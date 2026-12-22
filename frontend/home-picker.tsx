@@ -29,6 +29,7 @@ import { useAppearance } from "./appearance.ts"
 import type { StudioBootstrap } from "./context.tsx"
 import { type HostApi, useHostConnection } from "./host-connection.ts"
 import { BranchName, HomeAvatar } from "./icons.tsx"
+import { HIGHLIGHT, ROW, ROW_ICON } from "./list-row.ts"
 import { plural } from "./skills/parts.tsx"
 import { folderQuery, isPathQuery, type Place, placeParts, placeRows, homePath } from "./homes.ts"
 
@@ -128,8 +129,6 @@ function useFolder(api: HostApi, path: string | null): { readonly folder: ApiFsB
   return { folder: read?.folder ?? null, stale: path !== null && read?.path !== path }
 }
 
-const ROW = "flex h-7 min-w-0 flex-1 cursor-pointer items-center gap-2.5 rounded-[5px] px-2 text-left text-body outline-none"
-
 function PanelRow({
   row,
   index,
@@ -149,7 +148,7 @@ function PanelRow({
   const className = cn(ROW, row.quiet ? "text-muted-foreground" : "text-foreground")
   const content = (
     <>
-      <span aria-hidden className="grid size-4.5 shrink-0 place-items-center text-muted-foreground [&_svg]:size-3.5">
+      <span aria-hidden className={ROW_ICON}>
         {busy ? <Loader2Icon className="animate-spin" /> : row.icon}
       </span>
       <span className={cn("min-w-0 flex-1 truncate", home && !home.exists && "line-through opacity-60")}>{row.label}</span>
@@ -164,7 +163,7 @@ function PanelRow({
       data-slot="home-row"
       data-row={row.key}
       onPointerMove={onHighlight}
-      className={cn("flex items-center rounded-[5px]", highlighted && "bg-foreground/[0.07]")}
+      className={cn("flex items-center rounded-[5px]", highlighted && HIGHLIGHT)}
     >
       {home ? (
         <a href={homePath(home.slug)} tabIndex={-1} className={className}>

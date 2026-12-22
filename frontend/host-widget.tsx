@@ -179,7 +179,7 @@ export function HostStatusWidget({
             </div>
 
             <p className="text-badge leading-relaxed text-muted-foreground">
-              Running as a temporary session server.
+              Runs until it is stopped or you log out.
               {status.service.supported
                 ? ` Install via ${status.service.manager} to make future runs instant and keep port ${status.port} always on.`
                 : ""}
@@ -262,9 +262,9 @@ export function HostStatusWidget({
                 <span className="text-muted-foreground">babas</span>
                 <span
                   className="text-foreground"
-                  title={`${status.health.browserBabas} tab · ${status.health.headlessBabas} headless`}
+                  title={`${status.health.browserBabas} in a tab, ${status.health.headlessBabas} without one`}
                 >
-                  {status.health.openBabas} open
+                  {status.health.openBabas} awake
                 </span>
               </div>
               <div className="flex flex-col">

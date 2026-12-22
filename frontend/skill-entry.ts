@@ -1,18 +1,53 @@
-// One home skill as the Studio shell sees it: promptware, runtime facets, and its open and saved tabs
+// One skill of a home as Studio shows it: its promptware, its blueprint, and its babas
 
-import type { ApiBabaSummary } from "../sdk/contracts/index.ts"
+import type { ApiBabaSummary, ApiSkillSummary } from "../sdk/contracts/index.ts"
+import { listBabas } from "./babas.ts"
 import type { SkillSummary } from "./skills/salience/index.ts"
+import { skillPlace } from "./studio-routes.ts"
 
 export interface SkillEntry {
   readonly skill: string
   readonly title: string
   readonly description: string
-  /** Mounts a UI or viewer, so a baba of it can be opened as a tab. */
-  readonly hasUi: boolean
-  /** Has a runtime, so it records audit telemetry. */
-  readonly hasBaba: boolean
+  /** Its blueprint has a screen for the person, so Studio can open a baba of it. */
+  readonly opensBabas: boolean
+  /** Has a blueprint, so it records audit events. */
+  readonly hasBlueprint: boolean
   readonly hasSettings: boolean
   readonly promptware?: SkillSummary
-  readonly openTabs: readonly ApiBabaSummary[]
-  readonly savedTabs: readonly ApiBabaSummary[]
+  /** Newest change first. */
+  readonly babas: readonly ApiBabaSummary[]
+}
+
+/** Every skill the home has, or has babas of: those that open babas first, then by name. */
+export function skillEntriesOf(
+  skills: readonly ApiSkillSummary[],
+  promptware: readonly SkillSummary[],
+  babas: readonly ApiBabaSummary[],
+): readonly SkillEntry[] {
+  const listed = listBabas(babas)
+  const names = new Set([...skills.map((s) => s.name), ...promptware.map((p) => p.slug), ...listed.map((b) => b.skill)])
+
+  return [...names]
+    .map((name): SkillEntry => {
+      const skill = skills.find((s) => s.name === name)
+      const pw = promptware.find((p) => p.slug === name)
+
+      return {
+        skill: name,
+        title: pw?.title || name,
+        description: skill?.description || pw?.posture || pw?.thesis || "",
+        opensBabas: Boolean(skill?.hasUi),
+        hasBlueprint: Boolean(skill || pw?.hasBaba),
+        hasSettings: Boolean(skill?.hasSettings),
+        ...(pw ? { promptware: pw } : {}),
+        babas: listed.filter((b) => b.skill === name),
+      }
+    })
+    .sort((a, b) => Number(b.opensBabas) - Number(a.opensBabas) || a.skill.localeCompare(b.skill))
+}
+
+/** The skill's own page: its promptware, or its settings when no promptware was read. */
+export function skillPageOf(entry: SkillEntry): string {
+  return entry.promptware?.at ?? skillPlace(entry.skill, "/settings")
 }

@@ -1,20 +1,15 @@
 // Floating baba bar of one home: at rest a pill with the home's and the current baba's avatar, unfolding to every open baba
 
 import { useEffect, useRef, useState } from "react"
-import { ActivityIcon, CopyIcon, LogOutIcon, PanelLeftIcon, PlusIcon, SettingsIcon } from "lucide-react"
+import { ActivityIcon, CopyIcon, LogOutIcon, SettingsIcon } from "lucide-react"
 import { cn, DropdownMenuItem, DropdownMenuSeparator } from "babavoss/ui"
 import type { ApiHomeSummary, ApiBabaSummary } from "../sdk/contracts/index.ts"
+import { BabaPill, Unfold } from "./baba-pill.tsx"
 import { useStudio } from "./context.tsx"
+import { placeLabel } from "./homes.ts"
 import { HomeAvatar } from "./icons.tsx"
 import { RightClickMenu } from "./right-click-menu.tsx"
 import { RING } from "./skills/parts.tsx"
-import { TabPill, Unfold } from "./tab-pill.tsx"
-import { placeLabel } from "./homes.ts"
-
-export interface StripTab {
-  readonly baba: ApiBabaSummary
-  readonly title: string
-}
 
 /** Long enough to cross back over the edge by accident without the bar folding. */
 const FOLD_DELAY_MS = 250
@@ -68,39 +63,36 @@ function useUnfolded() {
 
 export function BabaBar({
   homeActive,
-  tabs,
+  babas,
   activeBabaId,
   home,
   callsElsewhere,
   onSelectHome,
-  onSelectTab,
-  onNewTab,
-  onShowSkill,
+  onSelectBaba,
   onExit,
 }: {
   readonly homeActive: boolean
-  readonly tabs: readonly StripTab[]
+  /** Every open baba, in order. */
+  readonly babas: readonly ApiBabaSummary[]
   readonly activeBabaId: string | null
   readonly home: ApiHomeSummary
   /** Host calls waiting for the person in other homes. */
   readonly callsElsewhere: number
   readonly onSelectHome: () => void
-  readonly onSelectTab: (babaId: string) => void
-  readonly onNewTab: (skill: string) => void
-  readonly onShowSkill: (skill: string) => void
+  readonly onSelectBaba: (babaId: string) => void
   readonly onExit: () => void
 }) {
-  const { heldCalls, unreadBabas, navigate, notify } = useStudio()
+  const { heldCalls, unreadIds, navigate, notify } = useStudio()
   const { ref, unfolded, point, setFocused, setMenuOpen } = useUnfolded()
   const label = placeLabel(home)
   const callWaits = heldCalls.length > 0 || callsElsewhere > 0
-  const foldedUnread = !unfolded && tabs.some(({ baba }) => baba.babaId !== activeBabaId && unreadBabas.has(baba.babaId))
+  const foldedUnread = !unfolded && babas.some((baba) => baba.babaId !== activeBabaId && unreadIds.has(baba.babaId))
 
   return (
     <div
       ref={ref}
       role="tablist"
-      aria-label="Studio babas"
+      aria-label="Open babas"
       data-slot="baba-bar"
       data-state={unfolded ? "unfolded" : "folded"}
       onPointerEnter={(e) => e.pointerType === "mouse" && point(true)}
@@ -179,34 +171,14 @@ export function BabaBar({
         </button>
       </RightClickMenu>
 
-      {tabs.map(({ baba, title }) => {
+      {babas.map((baba) => {
         const active = baba.babaId === activeBabaId
 
         return (
           <Unfold key={baba.babaId} open={unfolded || active}>
-            {/* The gap folds with its tab, so hidden tabs leave none behind. */}
+            {/* The gap folds with its baba, so hidden ones leave none behind. */}
             <span aria-hidden className="w-1 shrink-0" />
-            <TabPill
-              tab={baba}
-              active={active}
-              variant="bar"
-              folded={!unfolded}
-              label={title}
-              onSelect={onSelectTab}
-              onMenuOpenChange={setMenuOpen}
-              menuItems={
-                <>
-                  <DropdownMenuItem onSelect={() => onShowSkill(baba.skill)}>
-                    <PanelLeftIcon aria-hidden />
-                    Show in babavoss
-                  </DropdownMenuItem>
-                  <DropdownMenuItem onSelect={() => onNewTab(baba.skill)}>
-                    <PlusIcon aria-hidden />
-                    New {baba.skill} tab
-                  </DropdownMenuItem>
-                </>
-              }
-            />
+            <BabaPill baba={baba} active={active} folded={!unfolded} onSelect={onSelectBaba} onMenuOpenChange={setMenuOpen} />
           </Unfold>
         )
       })}

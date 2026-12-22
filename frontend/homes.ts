@@ -1,6 +1,6 @@
 // Pure home rules: the URL segment that names one, how it is labelled, and the picker's rows
 
-/** The address of a place inside a home. Places start with "/", and "/" is its skills page. */
+/** The address of a place inside a home. Places start with "/", and "/" is the list of its babas. */
 export function homePath(slug: string, place = "/"): string {
   return `/${encodeURIComponent(slug)}${place === "/" ? "" : place}`
 }

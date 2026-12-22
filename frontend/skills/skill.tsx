@@ -4,8 +4,7 @@ import { useContext } from "react"
 import { cn, Content } from "babavoss/ui"
 import { flaggedOf, paths, scopeOf, sequenceOf, UNSCOPED, type Framing, type SkillDetailView } from "./salience/index.ts"
 import { useStudio } from "../context.tsx"
-import { CameFromContext, Clamp, Column, firstSentence, Gate, Head, Kicker, Label, plural, Rows, Run, STRUCK, ZoomRow } from "./parts.tsx"
-import { hurtNote } from "./home.tsx"
+import { CameFromContext, Clamp, Column, firstSentence, Gate, Head, hurtNote, Kicker, Label, plural, Rows, Run, STRUCK, ZoomRow } from "./parts.tsx"
 
 function countIn(skill: SkillDetailView, id: string): number {
   const scope = scopeOf(skill, id)

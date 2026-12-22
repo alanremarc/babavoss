@@ -1,4 +1,4 @@
-// 5-level Salience GFM Skill Microscope orchestrator with breadcrumbs, scrubbable Ladder, keyboard zoom, and Baba launcher
+// Pages of one skill: the Salience GFM microscope with breadcrumbs, scrubbable Ladder, keyboard zoom, and Baba launcher
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react"
 import { PlayIcon, RefreshCwIcon } from "lucide-react"
@@ -29,9 +29,8 @@ import { PrimitiveLevel } from "./primitive.tsx"
 import { RethinkLevel } from "./rethink.tsx"
 import { SkillLevel } from "./skill.tsx"
 import { SourceLevel } from "./source.tsx"
-import { HomeLevel } from "./home.tsx"
 
-const ROOT_STEP: Step = { level: 1, route: "/", label: "Skills" }
+const ROOT_STEP: Step = { level: 1, route: "/", label: "Home" }
 const NOWHERE: ReadonlySet<string> = new Set()
 const KIND_TITLE = { attend: "Attend cue", mute: "Mute cue", leap: "Leap", taste: "Taste axis" } as const
 
@@ -50,10 +49,8 @@ function usePrevious(route: string): string | undefined {
 }
 
 export function SkillsMicroscope() {
-  const { promptware, skillEntries, continueSkill, refreshCore, route, navigate, api, home } = useStudio()
-  const skillsView = promptware
+  const { skillEntries, continueSkill, refreshCore, route, navigate, api, home } = useStudio()
   const [detailCache, setDetailCache] = useState<Record<string, SkillDetailView>>({})
-  const [loading, setLoading] = useState(skillsView === null)
   const [dim, setDim] = usePref<boolean>("babavoss.skills.dimMechanics", true)
   const [stageEl, setStageEl] = useState<HTMLDivElement | null>(null)
   const previous = usePrevious(route)
@@ -63,10 +60,6 @@ export function SkillsMicroscope() {
   const skill = slug ? detailCache[slug] : undefined
   const detailRef = useRef(detailCache)
   detailRef.current = detailCache
-
-  useEffect(() => {
-    setLoading(skillsView === null)
-  }, [skillsView])
 
   const refreshSkill = async (targetSlug: string) => {
     try {
@@ -282,7 +275,7 @@ export function SkillsMicroscope() {
           Dim mechanics
         </Button>
       )}
-      {entry?.hasUi && (
+      {entry?.opensBabas && (
         <Button size="xs" variant="default" onClick={() => continueSkill(entry)}>
           <PlayIcon className="size-3" />
           <span className="max-sm:sr-only">Open baba</span>
@@ -310,13 +303,7 @@ export function SkillsMicroscope() {
   let body: ReactNode
 
   if (zoom.kind === "home") {
-    body = skillsView ? (
-      <HomeLevel />
-    ) : (
-      <Content.Prose>
-        <p className="text-body text-muted-foreground">{loading ? "Scanning skills…" : "No skills found."}</p>
-      </Content.Prose>
-    )
+    body = null
   } else if (!skill) {
     body = (
       <Content.Prose>

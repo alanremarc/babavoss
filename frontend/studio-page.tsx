@@ -11,7 +11,7 @@ import { parseZoom } from "./skills/salience/index.ts"
 import { placeParts } from "./homes.ts"
 
 export type PageScope =
-  | { readonly kind: "home"; readonly view: "skills" | "audit" }
+  | { readonly kind: "home"; readonly view: "babas" | "audit" }
   | { readonly kind: "skill"; readonly skillSlug: string; readonly view: "promptware" | "audit" }
 
 const PageBarContext = createContext<{ readonly nav: HTMLElement | null; readonly tools: HTMLElement | null }>({
@@ -44,7 +44,7 @@ export function Crumb({
   return (
     <>
       {!first && (
-        <span aria-hidden className={cn("shrink-0 text-meta text-subtle-foreground/50 select-none", onClick && "max-sm:hidden")}>
+        <span aria-hidden className="shrink-0 text-meta text-subtle-foreground/50 select-none max-sm:hidden">
           /
         </span>
       )}
@@ -106,6 +106,11 @@ function IconButton({
   )
 }
 
+const BAR_LINK = cn(
+  "flex h-7 shrink-0 cursor-pointer items-center gap-1.5 rounded-md px-2 text-meta text-muted-foreground transition-colors hover:bg-foreground/[0.06] hover:text-foreground",
+  RING,
+)
+
 /** Leads back to the home picker. A modified click opens the picker in another browser tab, and this one stays. */
 function ExitButton({
   exiting,
@@ -133,8 +138,7 @@ function ExitButton({
         onExit()
       }}
       className={cn(
-        "flex h-7 shrink-0 cursor-pointer items-center gap-1.5 rounded-md px-2 text-meta text-muted-foreground transition-colors hover:bg-foreground/[0.06] hover:text-foreground",
-        RING,
+        BAR_LINK,
         exiting && "baba-shimmer pointer-events-none",
       )}
     >
@@ -170,7 +174,7 @@ export function StudioPage({
   const [nav, setNav] = useState<HTMLElement | null>(null)
   const [tools, setTools] = useState<HTMLElement | null>(null)
   const place = placeParts(home)
-  const atHome = scope.kind === "home" && scope.view === "skills"
+  const atHome = scope.kind === "home" && scope.view === "babas"
   const skillSlug = scope.kind === "skill" ? scope.skillSlug : undefined
   const skill = skillEntries.find((e) => e.skill === skillSlug)
   const skillBase = skillSlug ? `/skills/${encodeURIComponent(skillSlug)}` : ""
@@ -202,7 +206,7 @@ export function StudioPage({
         </nav>
 
         <div ref={setTools} className="flex shrink-0 items-center gap-1.5 empty:hidden" />
-        {skillSlug && skill?.hasBaba && (
+        {skillSlug && skill?.hasBlueprint && (
           <IconButton
             label={`${skill.title} audit`}
             slot="skill-audit"
@@ -211,6 +215,11 @@ export function StudioPage({
           >
             <ActivityIcon aria-hidden />
           </IconButton>
+        )}
+        {atHome && (
+          <button type="button" data-action="audit" onClick={() => navigate("/audit")} className={BAR_LINK}>
+            Audit
+          </button>
         )}
         <IconButton
           label={skillSlug ? `${skill?.title ?? skillSlug} settings` : "Settings"}

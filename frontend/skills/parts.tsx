@@ -135,3 +135,14 @@ export function firstSentence(text: string): string {
 }
 
 export const plural = (n: number, one: string, many = `${one}s`): string => `${n} ${n === 1 ? one : many}`
+
+/** What a skill's promptware suffers from, in a few words. */
+export function hurtNote(counts: { readonly warnings: number; readonly openWinces: number; readonly flagged: number }): string {
+  return [
+    counts.warnings > 0 ? plural(counts.warnings, "warning") : "",
+    counts.openWinces > 0 ? plural(counts.openWinces, "wince") : "",
+    counts.flagged > 0 ? `${counts.flagged} flagged` : "",
+  ]
+    .filter(Boolean)
+    .join(" · ")
+}

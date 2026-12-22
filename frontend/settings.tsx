@@ -1090,7 +1090,7 @@ export function SettingsPage() {
                   {visible(states.scale) && (
                     <SettingRow
                       label="Text size"
-                      note="Scale studio and babas"
+                      note="Scale Studio and its babas"
                       state={states.scale}
                       {...rowProps}
                     >
