@@ -1,10 +1,70 @@
 # Baba Studio (Baba VOSS) — Architecture & Design
 
-Baba Studio is a minimalist **Task-First Browser-Runtime Skill OS**. It gives AI agents and humans a shared, stateful execution surface for every skill: a **single Host Daemon** (`127.0.0.1:7777`) serving a multi-route viewer studio, live-reloading skill bundles on source edits, labelling, measuring, and holding host calls, and routing agent CLI calls (`baba`) to concrete browser or headless **Tasks** (`taskId`).
+babavoss is a runtime for **babas**: small programs with saved state that a person and their agents use together. One host (`127.0.0.1:7777`) runs them, shows them in **Baba Studio**, and gives agents the same babas through the `baba` CLI.
 
 Design leads code. Every module, wire message, and file layout must match the invariants and vocabulary in this document.
 
-> **Browser-Model Multi-Tab Revision (v0.4):** Baba Studio acts as a lightweight browser over single-subject skill tasks. **One browser tab hosts one workspace** (§2.1). The **task bar** is a pill floating over the bottom left of the page. At rest it shows only the workspace's avatar and, in a task, that task's avatar; hover, keyboard focus, or a first touch unfolds every open task with its name. It holds the home tab first (the workspace's avatar, not closable), then one tab per live task of the tab's workspace showing its avatar (circles mirrored around the centre in half-steps of one hue, derived from the `taskId`) and skill name, with no skill icon. Tabs are about UI only; their menu (right-click; it opens above the tab, left-aligned) holds task-state actions (reset, undo reset, reload, pop out, copy, close, delete, `Show in babavoss`, `New tab`). A right click on the workspace's avatar opens `Audit`, `Settings`, `Copy path`, and `Exit`. The home tab is the workspace's **skills page**: one list of every skill with its open and saved tasks counted. A row opens the skill's Promptware, play continues its latest task or starts the first, and unfolding a row lists its tasks and `New task`. Above the list, an audit widget shows the clean rate at a glance and opens the `Audit` page. One top bar holds breadcrumbs (`<workspace> / <skill> / …`), the page's own tools, the `Settings` button, and `Exit` back to the picker. `Settings` is the one modal: it opens over the page it was asked from, for the workspace or, on a skill's page, for that skill. `Remove workspace` lives in the picker. `Cmd/Ctrl+K` goes home, and from home back to the last task. Each `(workspace, skill)` pair supports `1..N` independent tabs with explicit `taskId` (`baba open <skill> [--id <taskId>]`, `baba <taskId> ... --gen N`); bare skill names fail fast listing available tabs so human and agent work never collides silently. `reset` keeps the state it clears in `resets/<taskId>.save.json`, one per task, and `undo` puts it back, keeping any work done since in its place. Both advance `gen` strictly monotonically (`409 Conflict` for stale callers). Skills declaring `"settings": true` in `surface.json` register a `Settings` component via `mountBabaUi(Task, { settings })`, rendered in a lease-free cross-origin iframe (`?__view=settings`) backed by `skills.<name>` inside the 3-layer `settings*.json` files.
+## 0. The Model
+
+**A baba lives in a home, runs a skill, and keeps its own state.**
+
+| Word | Meaning |
+| --- | --- |
+| **Skill** | What an agent loads: instructions, plus a program if it has one. |
+| **Baba** | One instance of a skill's program, with its own state. It has an id and a name that says what it is about. |
+| **Home** | The folder a baba comes from: its root, from its software to its state file. A git worktree is its own home. |
+| **State** | What is remembered. **Individual** state belongs to one baba, **family** state to all babas of a skill in a home. |
+| **View** | What a baba shows: a screen for the person, text for an agent. |
+| **Action** | What a person or an agent can do to a baba. It accepts or refuses. |
+| **Change** | An accepted action that altered the state. |
+
+### Rules
+
+1. **A baba is named for its subject**, not for its skill. A person or an agent can rename it.
+2. **A baba remembers its last change:** who, what, and when.
+3. **A baba is kept once something in it has changed.** One that was only opened leaves nothing behind.
+4. **A baba can update itself, but it never decides.** Judgement belongs to the person and the agents.
+5. **State holds the work, not the outside world.** Files, merge requests, and balances are fetched again. The test: delete the state and ask what was lost.
+6. **Studio shows babas first.** Skills are how a new one is opened.
+
+### Individual and Family State
+
+```text
+<home>/.baba/
+├── settings.json              # tracked: settings of this home
+├── settings.local.json        # ignored: overrides on this computer
+├── state/<skill>.json         # tracked: family state
+└── state.local/<babaId>.json  # ignored: individual state
+```
+
+| | Individual | Family |
+| --- | --- | --- |
+| **Belongs to** | one baba | all babas of one skill in one home |
+| **Git** | ignored | tracked, so it is reviewed, merged, and cloned like code |
+| **Reaches other homes** | never | through commits: each worktree holds its own copy |
+| **Holds** | drafts, choices, work in progress | what the project should keep: boards, use cases, decisions |
+
+- **Individual is the default.** State becomes family state only when the skill puts it there on purpose, because it then lands in git for everyone to read.
+- **Siblings see it at once.** A change to family state reaches every open baba of that skill in the home.
+- **Only the host writes these files.** Family state is written in a stable, readable form, so a git diff shows what changed.
+- **The host ignores its own folder:** `state.local/` carries a `.gitignore` of `*`, so no repository has to be edited.
+- **Individual state shares the fate of its home.** Moving the folder moves its babas, and deleting the worktree deletes them.
+- **The data folder (`~/.babavoss`) keeps what belongs to no home:** the person's settings, the list of homes, audit logs, journals, and the daemon's own files.
+
+### Not Built Yet
+
+The model above leads. The sections below describe the code as it is, in its older words: *task* is a baba, *workspace* is a home, *handle* is an action, `gen` counts changes, and a *save* is individual state.
+
+| Model | Code today |
+| --- | --- |
+| The words above | `task`, `workspace`, and `handle` in the code, the CLI, and Studio |
+| Rules 1 and 2 | a skill's view gives the title, and the last change is not kept |
+| Rule 3 | a task is saved when it is closed or left, even if nothing in it changed |
+| Rule 6 | the home page lists skills and an audit score |
+| Individual state in the home | `~/.babavoss/state/tasks/saves/` |
+| Family state | missing; `imagine` and `verification` each built their own, with tracked and `.local/` folders |
+
+**Open:** how a program reads and changes family state, and what happens when git changes a family file while its babas are open.
 
 ---
 
@@ -42,6 +102,17 @@ Baba Studio uses RFC 6761 `*.localhost` loopback resolution (native in Chromium,
 - **One shared daemon, isolated tabs.** A tab asks the daemon only for its own workspace (`?project=<slug>` on events, tasks, projects, and calls) and receives only its tasks and events, plus a count of calls waiting elsewhere, shown as a dot on the workspace's tab and on `Exit`. Two browser tabs can host two workspaces at once.
 - **Switching suspends.** `Exit`, in the top bar of the workspace's own pages, leads back to the picker in the same tab. Before leaving, `POST /__api/suspend` writes each live task's `save.json`; then the page unloads and its tasks with it. They stay recorded in `open-tasks.json`, so the task bar comes back when the person returns, and an agent can go on with them headless meanwhile. If a held call would be lost, the person confirms first. Modifier-click opens the picker in another browser tab and suspends nothing.
 - **One exception:** `Audit` of the home folder's workspace (`~`) can show all workspaces.
+
+### 2.2 Studio Today
+
+- **Task bar:** a pill floating over the bottom left of the page. At rest it shows only the workspace's avatar and, in a task, that task's avatar; hover, keyboard focus, or a first touch unfolds every open task with its name. The home tab comes first and cannot be closed, then one tab per live task of the workspace, with its avatar (circles mirrored around the centre in half-steps of one hue, derived from the `taskId`) and skill name.
+- **Tab menu** (right-click; it opens above the tab, left-aligned): reset, undo reset, reload, pop out, copy, close, delete, `Show in babavoss`, `New tab`. A right click on the workspace's avatar opens `Audit`, `Settings`, `Copy path`, and `Exit`.
+- **Home tab:** the workspace's skills page, one list of every skill with its open and saved tasks counted. A row opens the skill's Promptware, play continues its latest task or starts the first, and unfolding a row lists its tasks and `New task`. Above the list, an audit widget shows the clean rate and opens the `Audit` page.
+- **Top bar:** breadcrumbs (`<workspace> / <skill> / …`), the page's own tools, `Settings`, and `Exit` back to the picker, where `Remove workspace` lives. `Settings` is the one modal, for the workspace or, on a skill's page, for that skill.
+- **Keyboard:** `Cmd/Ctrl+K` goes home, and from home back to the last task.
+- **Several tasks per skill:** each `(workspace, skill)` pair supports `1..N` tabs with an explicit `taskId` (`baba open <skill> [--id <taskId>]`, `baba <taskId> … --gen N`). A bare skill name fails and lists the available tabs.
+- **Reset and undo:** `reset` keeps the state it clears in `resets/<taskId>.save.json`, one per task, and `undo` puts it back, keeping any work done since in its place. Both advance `gen` strictly monotonically (`409 Conflict` for stale callers).
+- **Skill settings:** a skill with `"settings": true` in `surface.json` registers a `Settings` component via `mountBabaUi(Task, { settings })`, rendered in a lease-free cross-origin iframe (`?__view=settings`) and backed by `skills.<name>` in the 3-layer `settings*.json` files.
 
 ### Why Subdomain Origins Matter
 
@@ -106,9 +177,7 @@ Every skill entry HTML/JS executes two explicit phases inside the browser engine
 
 ### The Agent's Side of a Task
 
-A **task** is saved state that a person and an agent work on together, through a program that runs in a browser runtime, with or without a tab. The state is the task. The program gives it meaning and can be rebuilt around it; the host, headless or a tab, can change under it.
-
-What belongs in the state is the main design decision. The work does: findings, decisions, drafts, the person's choices. The outside world does not: fetch files, merge requests, and balances again, because a saved copy goes stale. The test is to delete the state and ask what was lost.
+§0 defines a baba and what belongs in its state. This section is about how it reads to an agent.
 
 The agent reads the world through the task and attempts every change through it. A **skill** (`SKILL.md`) is a thin harness adapter that brings an agent to the right task, and `ui/` is an optional human window composed from primitives and complexified only on demand. Baba VOSS owns the opinionated contract for how a surface communicates with agents (both in the host/SDK and in `skills/babavoss/references/authoring.md`), so humans steer *what the job does and what they want to see* rather than hand-crafting wire text.
 
