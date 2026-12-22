@@ -23,7 +23,7 @@ Build bottom-up. Never import from a higher layer.
 - **A baba is whole:** it lives in a home with its own code and state, in `<home>/.baba/babas/<babaId>/`. A git worktree is its own home.
 - **Only the host runs a baba.** A browser tab shows it: it asks for views and sends actions, and never runs the program or keeps its state.
 - **A baba follows its blueprint safely:** if new code does not start or does not accept the state, the baba keeps its old code and state, and says so.
-- **Agents address a `babaId`,** never a bare skill name. A skill can have many babas in one home.
+- **Agents address a baba by its `babaId` or its address** (`name`, `home/name`, `voss/home/name`), never by a bare skill name. A skill can have many babas in one home.
 - **Every change is saved before it is acknowledged,** and `gen` only grows, through `reset` and `undo` too. An action with an old `gen` gets `409` and the diff, and never runs.
 - **State holds the work, not the outside world.** Fetch files, merge requests, and balances again.
 - **Blueprint state** is what the project keeps, in `<home>/.baba/blueprints/<skill>.json`. It is tracked by git, written only by the host, versioned by content (`E_STALE`), and never written over while it is broken.
@@ -31,7 +31,7 @@ Build bottom-up. Never import from a higher layer.
 - **A baba reaches nothing but the host:** it has its own origin, connects only to itself, and has no Node, Bun, or OS access.
 - **The program runs without its screen:** `dist/blueprint.js` never imports `ui/`, and `ui/` reaches the program only through `useBaba`.
 - **The host never compiles a skill.** It serves, hashes, and watches `dist/`.
-- **Studio is one HUD of three sheets:** voss, home, baba, each listing what is inside it with its own actions. It exists to open the screens of running babas, and reports friction, never a score. The first path segment alone decides the home, and `/` is the voss's own sheet.
+- **Studio is one HUD of two sheets and four menus:** the voss and a home each have a sheet that lists what is inside. The voss, a home, a skill, and a baba each have one face, the same wherever they show, and one menu with their address and everything that can be done to them. Studio exists to open the screens of running babas, and reports friction, never a score. The first path segment alone decides the home, and `/` is the voss's own sheet.
 - **Settings merge in three layers:** the person's (`~/.babavoss/config/`), the home's (`.baba/settings.json`, tracked), and local (`.baba/settings.local.json`, ignored).
 - **The data folder (`~/.babavoss`, `--data`, `BABAVOSS_DATA`) holds what belongs to no home:** the person's settings, the list of homes, audit logs, journals, and the daemon's files.
 - **Old names keep working:** older CLI flags, environment variables, saved files, built bundles, and SDK exports still read. When you rename an SDK export, add the old name to that entry's `legacy.ts`.

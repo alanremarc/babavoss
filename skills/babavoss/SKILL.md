@@ -39,7 +39,7 @@ baba <babaId|skill> journal "<text>"          tell the skill's author what misle
 baba diagnose [babaId]                        what the audit log says went wrong
 ```
 
-- ~~Address the skill~~ → **Address a `babaId`:** Look in `baba list --all` for a baba about the same subject before you open a new one. The name says which baba it is (`Bolu`), the title in quotes what it is about.
+- ~~Address the skill~~ → **Address a `babaId`:** Look in `baba list --all` for a baba about the same subject before you open a new one. The name says which baba it is (`Bolu`), the title in quotes what it is about. Its address after `at` (`voss/home/name`) works wherever a `babaId` does, and so do `home/name` and, in its own home, `name`.
 - **Mute — Renaming it for its subject:** Its title already says that. Rename a baba only when the person asks.
 - **Attend — `409`, the person was here:** Your action did not run. Read the diff in the answer, then adapt or leave their change alone. Never repeat the action blindly. Notices such as `opened by person` tell you what else they did.
 - **Attend — `422`, refused:** Nothing changed. Read the reason and the offered actions, then change the call.
