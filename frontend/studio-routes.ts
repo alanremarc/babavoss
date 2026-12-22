@@ -18,7 +18,8 @@ export function skillPlace(skill: string, view: "" | "/audit" | "/settings" = ""
 
 export function parseRoute(place: string): StudioRoute {
   const [section, name, view, ...more] = (place.split("?")[0] ?? "").split("/").filter(Boolean)
-  if (section === "babas" && name) {
+  // Links from before 0.94.0 say tasks, and tabs left open still hold them.
+  if ((section === "babas" || section === "tasks") && name) {
     return { kind: "baba", babaId: decodeURIComponent(name) }
   }
   if (section === "skills" && name) {

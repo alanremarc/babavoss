@@ -80,6 +80,7 @@ describe("addresses", () => {
     expect(parseRoute("/")).toEqual({ kind: "home" })
     expect(parseRoute("/audit?x=1")).toEqual({ kind: "audit" })
     expect(parseRoute(babaPlace("review-1"))).toEqual({ kind: "baba", babaId: "review-1" })
+    expect(parseRoute("/tasks/review-1")).toEqual({ kind: "baba", babaId: "review-1" })
     expect(parseRoute(skillPlace("review"))).toEqual({ kind: "skill", skill: "review" })
     expect(parseRoute(skillPlace("review", "/audit"))).toEqual({ kind: "skill-audit", skill: "review" })
     expect(parseRoute("/nowhere")).toEqual({ kind: "home" })
