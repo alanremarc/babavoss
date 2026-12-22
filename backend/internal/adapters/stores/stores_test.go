@@ -728,32 +728,3 @@ func TestCallControlsPersistAndOldGuardrailsAreIgnored(t *testing.T) {
 		t.Fatalf("reset left %+v", local.Calls)
 	}
 }
-
-func TestPinsReplaceEachOtherAndOutliveAFullReset(t *testing.T) {
-	ctx := context.Background()
-	settings := NewFileSettingsStore(ResolveSurfaceHome(t.TempDir()))
-	review := contracts.LaunchPin{Skill: "review", ProjectDir: "/work/a"}
-	explorer := contracts.LaunchPin{Skill: "explorer", ProjectDir: "/work/b"}
-	dark := contracts.AppearanceDark
-
-	for _, pins := range [][]contracts.LaunchPin{{review, explorer}, {explorer, explorer, {Skill: "broken"}}} {
-		if _, err := settings.PatchLayer(ctx, contracts.LayerUser, contracts.StudioSettingsPatch{Mode: &dark, Pins: &pins}, ""); err != nil {
-			t.Fatal(err)
-		}
-	}
-	if _, err := settings.ResetLayer(ctx, contracts.LayerUser, []contracts.StudioSettingKey{}, ""); err != nil {
-		t.Fatal(err)
-	}
-	got, err := settings.LoadLayer(ctx, contracts.LayerUser, "")
-	if err != nil || got.Mode != nil || got.Pins == nil || len(*got.Pins) != 1 || (*got.Pins)[0] != explorer {
-		t.Fatalf("want only the explorer pin left, got %+v, %v", got, err)
-	}
-
-	none := []contracts.LaunchPin{}
-	if _, err := settings.PatchLayer(ctx, contracts.LayerUser, contracts.StudioSettingsPatch{Pins: &none}, ""); err != nil {
-		t.Fatal(err)
-	}
-	if got, _ = settings.LoadLayer(ctx, contracts.LayerUser, ""); got.Pins != nil && len(*got.Pins) != 0 {
-		t.Fatalf("unpinning the last tile left %+v", *got.Pins)
-	}
-}

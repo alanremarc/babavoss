@@ -11,12 +11,6 @@ export type RailSide = "left" | "right"
 
 export type MotionPref = "full" | "reduced"
 
-/** One program of one workspace the person keeps as a one-click tile on the launcher. */
-export interface LaunchPin {
-  readonly skill: string
-  readonly projectDir: string
-}
-
 export interface StudioSettings {
   readonly schemaVersion: 1
   readonly mode: AppearanceMode
@@ -28,8 +22,6 @@ export interface StudioSettings {
   readonly motion: MotionPref
   readonly scale: number
   readonly calls?: CallControls
-  /** Read from the user layer only: the launcher spans workspaces. */
-  readonly pins?: readonly LaunchPin[]
 }
 
 export type StudioSettingKey = keyof Omit<StudioSettings, "schemaVersion">

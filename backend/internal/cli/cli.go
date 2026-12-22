@@ -1054,7 +1054,7 @@ func runOpenStudioCommand(
 		return 1, err
 	}
 
-	studioURL := fmt.Sprintf("http://localhost:%d/w/%s/", info.Port, url.PathEscape(project.Slug))
+	studioURL := fmt.Sprintf("http://localhost:%d/%s", info.Port, url.PathEscape(project.Slug))
 	homeURL := fmt.Sprintf("http://localhost:%d/", info.Port)
 	daemonInstalled := statusData.Mode == contracts.HostRunModeService || statusData.Service.Installed
 

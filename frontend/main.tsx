@@ -1,4 +1,4 @@
-// Entrypoint mounting the React + Tailwind v4 Baba Studio viewer inside an ErrorBoundary and TooltipProvider
+// Entrypoint: mounts the shell of the workspace the address names, or the workspace picker
 
 import "./styles.css"
 import { Component, type ErrorInfo, type ReactNode } from "react"
@@ -6,6 +6,7 @@ import { createRoot } from "react-dom/client"
 import { Button, TooltipProvider } from "babavoss/ui"
 import type { StudioBootstrap } from "./context.tsx"
 import { Studio } from "./studio.tsx"
+import { WorkspacePicker } from "./workspace-picker.tsx"
 
 declare global {
   interface Window {
@@ -54,11 +55,23 @@ class StudioErrorBoundary extends Component<{ readonly children: ReactNode }, Bo
 const root = document.getElementById("root")
 const bootstrap = window.__BABASTUDIO__
 
+// Going back to a workspace this tab left would revive frames whose sockets are gone, so load it fresh.
+window.addEventListener("pageshow", (e) => {
+  if (e.persisted) {
+    location.reload()
+  }
+})
+
 if (root && bootstrap) {
+  const workspace = bootstrap.initial?.projectSlug ? bootstrap.initial.projects?.[0] : undefined
   createRoot(root).render(
     <StudioErrorBoundary>
       <TooltipProvider>
-        <Studio bootstrap={bootstrap} />
+        {workspace ? (
+          <Studio bootstrap={bootstrap} initialWorkspace={workspace} />
+        ) : (
+          <WorkspacePicker bootstrap={bootstrap} />
+        )}
       </TooltipProvider>
     </StudioErrorBoundary>,
   )

@@ -22,7 +22,7 @@ Use this reference when implementing `surface.json`, `surface.ts`, `host.*` capa
   "schemaVersion": 1,
   "name": "example-skill",
   "version": "0.1.0",
-  "description": "One-line purpose shown in the http://localhost:7777/ launcher",
+  "description": "One-line purpose shown in Baba Studio's skills list",
   "entry": "./surface.ts",
   "ui": "./ui/index.ts",
   "dist": "./dist",

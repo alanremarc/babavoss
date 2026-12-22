@@ -31,7 +31,6 @@ const SNAPSHOT: LayeredSettingsSnapshot = {
     motion: "default",
     scale: "user",
     calls: "default",
-    pins: "default",
   },
   layers: {
     user: { mode: "dark", scale: 1.1 },
@@ -65,7 +64,7 @@ describe("settings-layers", () => {
 
   it("detects shadowing, provenance, and parent fallback per layer", () => {
     // Viewing Mode on User layer: set here ("dark"), shadowed by Local ("light"), parent is Default ("System")
-    const modeAtUser = inspectSettingGroup(SNAPSHOT, "mode", "user", true)
+    const modeAtUser = inspectSettingGroup(SNAPSHOT, "mode", "user")
     expect(modeAtUser.isSetInActive).toBe(true)
     expect(modeAtUser.sourceAtActive).toBe("user")
     expect(modeAtUser.parentSource).toBe("default")
@@ -80,14 +79,14 @@ describe("settings-layers", () => {
     ])
 
     // Viewing Mode on Local layer: set here ("light"), parent is User ("Dark"), not shadowed
-    const modeAtLocal = inspectSettingGroup(SNAPSHOT, "mode", "local", true)
+    const modeAtLocal = inspectSettingGroup(SNAPSHOT, "mode", "local")
     expect(modeAtLocal.isSetInActive).toBe(true)
     expect(modeAtLocal.parentSource).toBe("user")
     expect(modeAtLocal.parentSummary).toBe("Dark")
     expect(modeAtLocal.shadowedBy).toBeNull()
 
     // Viewing Scale on Local layer: inherited from User ("110%"), not set in Local
-    const scaleAtLocal = inspectSettingGroup(SNAPSHOT, "scale", "local", true)
+    const scaleAtLocal = inspectSettingGroup(SNAPSHOT, "scale", "local")
     expect(scaleAtLocal.isSetInActive).toBe(false)
     expect(scaleAtLocal.sourceAtActive).toBe("user")
     expect(scaleAtLocal.shadowedBy).toBeNull()

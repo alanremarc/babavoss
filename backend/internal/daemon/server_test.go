@@ -979,10 +979,10 @@ func TestMultiProjectIsolationAndTaskDelete(t *testing.T) {
 		}
 	}
 
-	// /w/<slug>/skills serves Studio SPA.
-	spaResp := doReq(t, http.MethodGet, fmt.Sprintf("%s/w/%s/skills", d.BaseURL(), url.PathEscape(addB.Slug)), fmt.Sprintf("localhost:%d", info.Port), nil, nil)
+	// /<slug>/skills serves the shell of that workspace.
+	spaResp := doReq(t, http.MethodGet, fmt.Sprintf("%s/%s/skills", d.BaseURL(), url.PathEscape(addB.Slug)), fmt.Sprintf("localhost:%d", info.Port), nil, nil)
 	if spaResp.StatusCode != 200 || !strings.Contains(readBodyString(t, spaResp), "__BABASTUDIO__") {
-		t.Fatalf("expected Studio SPA on /w/%s/skills", addB.Slug)
+		t.Fatalf("expected Studio SPA on /%s/skills", addB.Slug)
 	}
 
 	// DELETE /__api/projects/<slug> removes project cleanly.
@@ -1437,7 +1437,7 @@ window.__surface = {
 	}
 }
 
-func TestServeStudioEmbedsWorkspaceSnapshotFromCookie(t *testing.T) {
+func TestServeStudioHydratesTheWorkspaceInTheURL(t *testing.T) {
 	home := t.TempDir()
 	project := t.TempDir()
 
@@ -1449,7 +1449,7 @@ func TestServeStudioEmbedsWorkspaceSnapshotFromCookie(t *testing.T) {
 	})
 
 	ctx := context.Background()
-	proj, err := d.AddProject(ctx, contracts.ApiAddProjectRequest{Path: project, Name: "cookie-ws"})
+	proj, err := d.AddProject(ctx, contracts.ApiAddProjectRequest{Path: project, Name: "shell-ws"})
 	if err != nil {
 		t.Fatalf("AddProject: %v", err)
 	}
@@ -1467,11 +1467,10 @@ func TestServeStudioEmbedsWorkspaceSnapshotFromCookie(t *testing.T) {
 		t.Fatalf("UpdateSettings local: %v", err)
 	}
 
-	req, err := http.NewRequest(http.MethodGet, d.BaseURL()+"/settings", nil)
+	req, err := http.NewRequest(http.MethodGet, d.BaseURL()+"/"+proj.Slug+"/settings", nil)
 	if err != nil {
 		t.Fatalf("NewRequest: %v", err)
 	}
-	req.AddCookie(&http.Cookie{Name: "baba_project", Value: url.QueryEscape(proj.Slug)})
 
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
@@ -1510,11 +1509,147 @@ func TestServeStudioEmbedsWorkspaceSnapshotFromCookie(t *testing.T) {
 	if parsed.Initial.ProjectSlug != proj.Slug {
 		t.Fatalf("expected initial.projectSlug=%q, got %q", proj.Slug, parsed.Initial.ProjectSlug)
 	}
-	if len(parsed.Initial.Projects) < 1 {
-		t.Fatalf("expected at least 1 project in initial snapshot, got %d", len(parsed.Initial.Projects))
+	if len(parsed.Initial.Projects) != 1 {
+		t.Fatalf("expected only the shell's own project in initial snapshot, got %d", len(parsed.Initial.Projects))
 	}
 	if parsed.Initial.LayeredSettings == nil || parsed.Initial.LayeredSettings.Origins[contracts.SettingKeyTheme] != contracts.OriginLocal {
 		t.Fatalf("expected local origin for theme, got %+v", parsed.Initial.LayeredSettings)
+	}
+}
+
+func TestStudioTabSeesOnlyItsWorkspace(t *testing.T) {
+	home, projA, projB := t.TempDir(), t.TempDir(), t.TempDir()
+	for dir, name := range map[string]string{projA: "alpha", projB: "beta"} {
+		makePackedSkill(t, dir, name, map[string]any{
+			"schemaVersion": 1, "name": name, "version": "0.1.0", "description": name,
+			"entry": "./surface.ts", "dist": "./dist", "capabilities": map[string]any{},
+		}, scopeSurfaceJS)
+	}
+	d, info := startTestDaemon(t, Options{
+		Home: home, Port: intPtr(0), DefaultProjectDir: projA,
+		WatchSkills: boolPtr(false), HeadlessRuntime: headless.NewQjsRuntime(),
+	})
+	ctx := context.Background()
+	a, err := d.AddProject(ctx, contracts.ApiAddProjectRequest{Path: projA, Name: "shop"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, err := d.AddProject(ctx, contracts.ApiAddProjectRequest{Path: projB, Name: "money"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	taskA, err := d.OpenTask(ctx, contracts.ApiOpenTaskRequest{Skill: "alpha", Headless: true, ProjectDir: projA})
+	if err != nil {
+		t.Fatal(err)
+	}
+	taskB, err := d.OpenTask(ctx, contracts.ApiOpenTaskRequest{Skill: "beta", Headless: true, ProjectDir: projB})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := fmt.Sprintf("http://localhost:%d/%s/tasks/%s", info.Port, a.Slug, taskA.TaskID); taskA.StudioURL != want {
+		t.Fatalf("task link = %q, want %q", taskA.StudioURL, want)
+	}
+
+	type initialState struct {
+		ProjectSlug      string                        `json:"projectSlug"`
+		UnknownWorkspace string                        `json:"unknownWorkspace"`
+		Projects         []contracts.ApiProjectSummary `json:"projects"`
+		Tasks            []contracts.ApiTaskSummary    `json:"tasks"`
+	}
+	load := func(path string) initialState {
+		t.Helper()
+		body := readBodyString(t, doReq(t, http.MethodGet, d.BaseURL()+path, "", nil, nil))
+		_, rest, _ := strings.Cut(body, "window.__BABASTUDIO__ = ")
+		raw, _, _ := strings.Cut(rest, ";\n")
+		var parsed struct {
+			Initial initialState `json:"initial"`
+		}
+		if err := json.Unmarshal([]byte(raw), &parsed); err != nil {
+			t.Fatalf("bootstrap of %s: %v", path, err)
+		}
+		return parsed.Initial
+	}
+
+	shell := load("/" + b.Slug + "/tasks/" + taskB.TaskID)
+	if shell.ProjectSlug != b.Slug || len(shell.Projects) != 1 || len(shell.Tasks) != 1 || shell.Tasks[0].TaskID != taskB.TaskID {
+		t.Fatalf("shell shows more than its workspace: %+v", shell)
+	}
+	if picker := load("/"); picker.ProjectSlug != "" || picker.UnknownWorkspace != "" || len(picker.Projects) != 2 || len(picker.Tasks) != 0 {
+		t.Fatalf("unexpected picker: %+v", picker)
+	}
+	for _, path := range []string{"/typo", "/tasks/" + taskA.TaskID} {
+		if got := load(path); got.ProjectSlug != "" || got.UnknownWorkspace != strings.Split(path, "/")[1] {
+			t.Fatalf("%s fell back to a workspace: %+v", path, got)
+		}
+	}
+
+	headers := map[string]string{"Authorization": "Bearer " + info.Token}
+	listed := decodeBodyJSON[contracts.ApiTasksResponse](t, doReq(t, http.MethodGet, d.BaseURL()+"/__api/tasks?all=1&peek=1&project="+a.Slug, "", headers, nil))
+	if len(listed.Tasks) != 1 || listed.Tasks[0].TaskID != taskA.TaskID {
+		t.Fatalf("task list of shop: %+v", listed.Tasks)
+	}
+	missing := doReq(t, http.MethodGet, d.BaseURL()+"/__api/tasks?project=typo", "", headers, nil)
+	_ = missing.Body.Close()
+	if missing.StatusCode != http.StatusNotFound {
+		t.Fatalf("unknown workspace: status=%d, want 404", missing.StatusCode)
+	}
+
+	inA, everywhere := d.addSSEListener(absCleanPath(projA)), d.addSSEListener("")
+	defer d.removeSSEListener(inA)
+	defer d.removeSSEListener(everywhere)
+	d.emitStudioEvent(contracts.StudioEventTasksChanged, map[string]any{"taskId": taskB.TaskID})
+	d.emitStudioEvent(contracts.StudioEventSkillsChanged, map[string]any{"skill": "alpha"})
+	if first := <-inA; first.Type != contracts.StudioEventSkillsChanged {
+		t.Fatalf("shop heard about money: %+v", first)
+	}
+	if first := <-everywhere; first.Type != contracts.StudioEventTasksChanged {
+		t.Fatalf("the picker missed an event: %+v", first)
+	}
+}
+
+const scopeSurfaceJS = `
+let n = 0
+window.__surface = {
+  view: () => ({ route: "/", title: "Scope", facts: { n }, handles: [{ name: "peek", description: "quiet" }] }),
+  act: () => { n += 1; return { ok: true, quiet: true } },
+  dump: () => ({ n }),
+  load: (s) => { n = s && s.n || 0 }
+}`
+
+func TestSuspendWorkspaceSavesQuietStateAndKeepsTasksOpen(t *testing.T) {
+	home, project := t.TempDir(), t.TempDir()
+	makePackedSkill(t, project, "alpha", map[string]any{
+		"schemaVersion": 1, "name": "alpha", "version": "0.1.0", "description": "alpha",
+		"entry": "./surface.ts", "dist": "./dist", "capabilities": map[string]any{},
+	}, scopeSurfaceJS)
+	d, info := startTestDaemon(t, Options{
+		Home: home, Port: intPtr(0), DefaultProjectDir: project,
+		WatchSkills: boolPtr(false), HeadlessRuntime: headless.NewQjsRuntime(),
+	})
+	ctx := context.Background()
+	proj, err := d.AddProject(ctx, contracts.ApiAddProjectRequest{Path: project, Name: "shop"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	opened, err := d.OpenTask(ctx, contracts.ApiOpenTaskRequest{Skill: "alpha", Headless: true, ProjectDir: project})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := d.PerformAct(ctx, contracts.ApiActRequest{TaskID: opened.TaskID, Handle: "peek"}); err != nil {
+		t.Fatal(err)
+	}
+
+	headers := map[string]string{"Authorization": "Bearer " + info.Token}
+	res := decodeBodyJSON[contracts.ApiSuspendWorkspaceResponse](t, doReq(t, http.MethodPost, d.BaseURL()+"/__api/suspend", "", headers, map[string]any{"project": proj.Slug}))
+	if !res.OK || res.Saved != 1 {
+		t.Fatalf("suspend: %+v", res)
+	}
+	saved, err := d.saves.Load(ctx, opened.TaskID)
+	if err != nil || saved == nil || saved.Gen != 0 || fmt.Sprint(saved.State) != "map[n:1]" {
+		t.Fatalf("quiet state was not saved: %+v err=%v", saved, err)
+	}
+	if _, open := d.getOpenTask(opened.TaskID); !open {
+		t.Fatal("suspending closed the task")
 	}
 }
 
@@ -1960,49 +2095,5 @@ window.__surface = {
 		if item.TaskID == t2.TaskID {
 			t.Fatalf("expected unsaved closed task t2 to vanish, found %+v", item)
 		}
-	}
-}
-
-func TestProjectsListLaunchableProgramsWithTheirUse(t *testing.T) {
-	ctx := context.Background()
-	home, project := t.TempDir(), t.TempDir()
-	for name, manifest := range map[string]string{
-		"board":  `{"schemaVersion":1,"name":"board","description":"d","version":"1.0.0","dist":"dist","entry":"surface.ts","ui":"ui.tsx","capabilities":{}}`,
-		"script": `{"schemaVersion":1,"name":"script","description":"d","version":"1.0.0","dist":"dist","entry":"surface.ts","capabilities":{}}`,
-	} {
-		dir := filepath.Join(project, "skills", name)
-		if err := os.MkdirAll(dir, 0o755); err != nil {
-			t.Fatal(err)
-		}
-		for file, body := range map[string]string{"surface.json": manifest, "surface.ts": "", "ui.tsx": "", "SKILL.md": "# " + name} {
-			if err := os.WriteFile(filepath.Join(dir, file), []byte(body), 0o644); err != nil {
-				t.Fatal(err)
-			}
-		}
-	}
-
-	d, _ := startTestDaemon(t, Options{Home: home})
-	for _, ev := range []contracts.AuditEvent{
-		{TS: "2026-12-21T10:01:00Z", Actor: contracts.AuditActorPerson, Kind: contracts.AuditKindTask},
-		{TS: "2026-12-21T10:59:00Z", Actor: "agent", Kind: contracts.AuditKindAct},
-		{TS: "2026-12-21T11:00:00Z", Actor: "agent", Kind: contracts.AuditKindAct},
-		{TS: "2026-12-21T12:00:00Z", Actor: "agent", Kind: contracts.AuditKindView},
-	} {
-		ev.TaskID, ev.Skill, ev.ProjectDir = "board-1", "board", absCleanPath(project)
-		if err := d.audit.Append(ctx, ev); err != nil {
-			t.Fatal(err)
-		}
-	}
-	d.usesMu.Lock()
-	d.uses = nil
-	d.usesMu.Unlock()
-
-	added, err := d.AddProject(ctx, contracts.ApiAddProjectRequest{Path: project})
-	if err != nil {
-		t.Fatal(err)
-	}
-	want := contracts.ApiProjectProgram{Name: "board", Source: contracts.SkillSourceProject, Uses: 2}
-	if got := added.Programs; len(got) != 1 || got[0] != want {
-		t.Fatalf("want only %+v, got %+v", want, got)
 	}
 }

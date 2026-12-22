@@ -58,6 +58,8 @@ export interface HeldCall extends HostCall {
 
 export interface ApiHeldCallsResponse {
   readonly calls: readonly HeldCall[]
+  /** For one workspace: how many calls wait in every other one. */
+  readonly elsewhere?: number
 }
 
 export interface ApiAnswerCallRequest {

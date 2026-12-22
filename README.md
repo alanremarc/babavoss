@@ -27,7 +27,7 @@ Install user-wide via [skills.sh](https://skills.sh) (omit `-g` for a single pro
 npx skills add alanremarc/babavoss -g
 ```
 
-Pick **`babavoss`** (and any optional skills below) from the installer prompt. The first time your agent invokes `babavoss` in a project, it downloads a prebuilt static `baba-<os>-<arch>` binary from GitHub Releases (or builds from source if needed), opens Baba Studio on that project (`http://localhost:7777/w/<project>/`), and—if the auto-start daemon isn't installed yet—offers a link to Settings (`http://localhost:7777/settings`) where you can install it so future runs are faster and babavoss stays on port `7777`.
+Pick **`babavoss`** (and any optional skills below) from the installer prompt. The first time your agent invokes `babavoss` in a project, it downloads a prebuilt static `baba-<os>-<arch>` binary from GitHub Releases (or builds from source if needed), opens Baba Studio on that project (`http://localhost:7777/<project>`), and—if the auto-start daemon isn't installed yet—offers a link to Settings (`http://localhost:7777/<project>/settings`) where you can install it so future runs are faster and babavoss stays on port `7777`.
 
 Optional skills included in the same repo:
 - **`explorer`** — the project's tree, what changed in it, and a journal of what was learned about it that says by itself when it no longer holds.
@@ -39,7 +39,7 @@ Optional skills included in the same repo:
 
 - **Local and git-clean:** Runs on `127.0.0.1:7777`. No cloud, no hooks; runtime saves and audit logs live under `~/.surface/`.
 - **Reusable:** Every UI, a *baba*, lives inside a standard Agent Skill folder (`surface.json` + `surface.ts` + optional `ui/`), so a tool your agent builds once works across future sessions and repos.
-- **Isolated per task on one port:** Every live or saved session is a **Task** (`taskId`) running cross-origin on `http://<skill>.<taskId>.localhost:7777/`, framed inside Baba Studio (`http://localhost:7777/`).
+- **Isolated per task on one port:** Every live or saved session is a **Task** (`taskId`) running cross-origin on `http://<skill>.<taskId>.localhost:7777/`, framed inside Baba Studio (`http://localhost:7777/<project>`). One browser tab hosts one workspace; `http://localhost:7777/` is where you pick it.
 - **Auto-checkpointed:** Every state change checkpoints to `~/.surface/saves/<taskId>.save.json`, so closed tasks resume intact and headless tasks promote seamlessly to browser tabs.
 
 ---

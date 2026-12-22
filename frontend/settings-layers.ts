@@ -177,7 +177,7 @@ export interface SettingGroupState {
   readonly effectiveOrigin: SettingsLayerOrigin
   /** Whether any layer (user, project, or local) sets this group. */
   readonly hasAnyOverride: boolean
-  /** Full inheritance trace from Default through Local (or Default -> User if not in a workspace). */
+  /** Full inheritance trace from Default through Local. */
   readonly chain: readonly CascadeStep[]
 }
 
@@ -216,11 +216,9 @@ export function inspectSettingGroup(
   snapshot: LayeredSettingsSnapshot | null,
   groupId: SettingGroupId,
   activeLayer: ConfigLayer,
-  isProject: boolean,
 ): SettingGroupState {
   const group = SETTING_GROUPS[groupId]
-  const visibleLayers: readonly ConfigLayer[] = isProject ? LAYER_ORDER : ["user"]
-  const activeIdx = visibleLayers.indexOf(activeLayer)
+  const activeIdx = LAYER_ORDER.indexOf(activeLayer)
 
   const resolvedByOrigin: Record<SettingsLayerOrigin, StudioSettings> = {
     default: DEFAULT_STUDIO_SETTINGS,
@@ -232,8 +230,8 @@ export function inspectSettingGroup(
   const definedMap: Record<SettingsLayerOrigin, boolean> = {
     default: true,
     user: hasGroupInLayer(snapshot, "user", groupId),
-    project: isProject && hasGroupInLayer(snapshot, "project", groupId),
-    local: isProject && hasGroupInLayer(snapshot, "local", groupId),
+    project: hasGroupInLayer(snapshot, "project", groupId),
+    local: hasGroupInLayer(snapshot, "local", groupId),
   }
 
   const isSetInActive = definedMap[activeLayer]
@@ -241,7 +239,7 @@ export function inspectSettingGroup(
   // Source at activeLayer
   let sourceAtActive: SettingsLayerOrigin = "default"
   for (let i = 0; i <= activeIdx; i += 1) {
-    const l = visibleLayers[i]!
+    const l = LAYER_ORDER[i]!
     if (definedMap[l]) {
       sourceAtActive = l
     }
@@ -250,7 +248,7 @@ export function inspectSettingGroup(
   // Parent source (if activeLayer were cleared)
   let parentSource: SettingsLayerOrigin = "default"
   for (let i = 0; i < activeIdx; i += 1) {
-    const l = visibleLayers[i]!
+    const l = LAYER_ORDER[i]!
     if (definedMap[l]) {
       parentSource = l
     }
@@ -259,8 +257,8 @@ export function inspectSettingGroup(
 
   // Highest layer above activeLayer overriding this group
   let shadowedBy: ShadowedInfo | null = null
-  for (let i = activeIdx + 1; i < visibleLayers.length; i += 1) {
-    const l = visibleLayers[i]!
+  for (let i = activeIdx + 1; i < LAYER_ORDER.length; i += 1) {
+    const l = LAYER_ORDER[i]!
     if (definedMap[l]) {
       shadowedBy = {
         layer: l,
@@ -271,13 +269,13 @@ export function inspectSettingGroup(
 
   // Effective winning origin across all visible layers
   let effectiveOrigin: SettingsLayerOrigin = "default"
-  for (const l of visibleLayers) {
+  for (const l of LAYER_ORDER) {
     if (definedMap[l]) {
       effectiveOrigin = l
     }
   }
 
-  const origins: readonly SettingsLayerOrigin[] = isProject ? ["default", "user", "project", "local"] : ["default", "user"]
+  const origins: readonly SettingsLayerOrigin[] = ["default", "user", "project", "local"]
   const effectiveIdx = origins.indexOf(effectiveOrigin)
 
   const chain: CascadeStep[] = origins
@@ -296,7 +294,7 @@ export function inspectSettingGroup(
       }
     })
 
-  const hasAnyOverride = visibleLayers.some((l) => definedMap[l])
+  const hasAnyOverride = LAYER_ORDER.some((l) => definedMap[l])
 
   return {
     group,

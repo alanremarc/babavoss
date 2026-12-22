@@ -4,7 +4,6 @@ package core
 import (
 	"encoding/json"
 	"math"
-	"slices"
 
 	"github.com/alanremarc/babavoss/backend/internal/contracts"
 )
@@ -91,24 +90,8 @@ func SanitizeSettingsPatch(raw *contracts.StudioSettingsPatch) contracts.StudioS
 	}
 
 	out.Calls = SanitizeCallControls(raw.Calls)
-	out.Pins = sanitizePins(raw.Pins)
 
 	return out
-}
-
-// sanitizePins drops incomplete and repeated pins, keeping the person's order.
-func sanitizePins(raw *[]contracts.LaunchPin) *[]contracts.LaunchPin {
-	if raw == nil {
-		return nil
-	}
-	out := make([]contracts.LaunchPin, 0, len(*raw))
-	for _, pin := range *raw {
-		if pin.Skill == "" || pin.ProjectDir == "" || slices.Contains(out, pin) {
-			continue
-		}
-		out = append(out, pin)
-	}
-	return &out
 }
 
 // SettingsLayerInputs carries optional sparse patches for user, project, and local layers.
@@ -143,7 +126,6 @@ func MergeSettingsLayers(layers SettingsLayerInputs, files contracts.LayerFiles)
 		contracts.SettingKeyMotion: contracts.OriginDefault,
 		contracts.SettingKeyScale:  contracts.OriginDefault,
 		contracts.SettingKeyCalls:  contracts.OriginDefault,
-		contracts.SettingKeyPins:   contracts.OriginDefault,
 	}
 
 	apply := func(origin contracts.SettingsLayerOrigin, patch *contracts.StudioSettingsPatch) {
@@ -185,11 +167,6 @@ func MergeSettingsLayers(layers SettingsLayerInputs, files contracts.LayerFiles)
 		if patch.Calls != nil {
 			effective.Calls = OverlayCallControls(effective.Calls, patch.Calls)
 			origins[contracts.SettingKeyCalls] = origin
-		}
-		// The launcher spans workspaces, so only the person's own layer can pin.
-		if patch.Pins != nil && origin == contracts.OriginUser {
-			effective.Pins = *patch.Pins
-			origins[contracts.SettingKeyPins] = origin
 		}
 	}
 

@@ -71,7 +71,22 @@ func (h *heldCalls) answer(id string, approve bool) bool {
 }
 
 func (d *Daemon) emitHeldCalls() {
-	d.emitStudioEvent(contracts.StudioEventCallsChanged, contracts.ApiHeldCallsResponse{Calls: d.held.list()})
+	d.emitStudioEvent(contracts.StudioEventCallsChanged, nil)
+}
+
+// heldCallsIn splits the waiting calls into those of one workspace and a count of the rest. An empty dir means all of them.
+func (d *Daemon) heldCallsIn(ctx context.Context, projectDir string) contracts.ApiHeldCallsResponse {
+	all := d.held.list()
+	if projectDir == "" {
+		return contracts.ApiHeldCallsResponse{Calls: all}
+	}
+	own := make([]contracts.HeldCall, 0, len(all))
+	for _, call := range all {
+		if d.taskProjectDir(ctx, call.TaskID) == projectDir {
+			own = append(own, call)
+		}
+	}
+	return contracts.ApiHeldCallsResponse{Calls: own, Elsewhere: len(all) - len(own)}
 }
 
 func callRefused(code contracts.ErrorCode, format string, args ...any) error {
@@ -105,7 +120,7 @@ func (d *Daemon) gateCall(ctx context.Context, call contracts.HostCall) (time.Du
 		ID:        d.nextRPCID("call"),
 		HostCall:  call,
 		HeldAt:    nowISO(),
-		StudioURL: fmt.Sprintf("http://localhost:%d/audit", d.Port()),
+		StudioURL: d.studioURL(ctx, d.taskProjectDir(ctx, call.TaskID), "/audit"),
 	}
 	start := time.Now()
 	answer := d.held.add(held)

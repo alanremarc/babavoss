@@ -81,7 +81,7 @@ describe("frontend Salience zoom grammar", () => {
     )
 
     expect(trail.map((s) => s.level)).toEqual([1, 2, 3, 4])
-    expect(pathOf(trail[0]!)).toBe("/skills")
+    expect(pathOf(trail[0]!)).toBe("/")
     expect(pathOf(trail[1]!)).toBe("/skills/sample-craft")
   })
 })

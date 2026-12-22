@@ -433,7 +433,7 @@ func TestOpenStudioTemporaryAndInstalled(t *testing.T) {
 	}
 	for _, want := range []string{
 		"studio:  http://localhost:",
-		"/w/my-project/",
+		"/my-project\nproject:",
 		"project: my-project (" + env.projectDir + ")",
 		"daemon:  temporary (auto-start service not installed)",
 		"home:    http://localhost:",

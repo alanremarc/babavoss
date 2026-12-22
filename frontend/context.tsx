@@ -1,4 +1,4 @@
-// Shared React context for multi-project Baba Studio navigation, daemon API calls, live SSE state, and settings sync
+// Shared React context of the shell: one workspace, its tasks and skills, daemon API calls, and settings sync
 
 import { createContext, useContext } from "react"
 import type {
@@ -17,12 +17,16 @@ import type {
 import type { SkillEntry } from "./skill-entry.ts"
 import type { SkillsView } from "./skills/salience/index.ts"
 
+/** What the host put in the page: the shell of `projectSlug`, or the picker when there is none. */
 export interface StudioInitialState {
   readonly projectSlug?: string
+  /** The address named a workspace that is not registered. */
+  readonly unknownWorkspace?: string
   readonly projects?: readonly ApiProjectSummary[]
   readonly skills?: readonly ApiSkillSummary[]
   readonly tasks?: readonly ApiTaskSummary[]
   readonly heldCalls?: readonly HeldCall[]
+  readonly callsElsewhere?: number
   readonly status?: ApiStatusResponse | null
   readonly layeredSettings?: LayeredSettingsSnapshot | null
   readonly promptware?: SkillsView | null
@@ -41,14 +45,14 @@ export interface StudioBootstrap {
 
 export interface StudioContextValue {
   readonly bootstrap: StudioBootstrap
+  /** The place in view, without the workspace segment of the address. */
   readonly route: string
   readonly navigate: (to: string) => void
-  readonly projects: readonly ApiProjectSummary[]
-  readonly activeProject: ApiProjectSummary | null
-  readonly selectProject: (slug: string | null) => void
+  /** The one workspace this browser tab hosts. */
+  readonly workspace: ApiProjectSummary
   readonly skills: readonly ApiSkillSummary[]
   readonly promptware: SkillsView | null
-  /** One entry per skill of the workspace in view, with its open and saved tabs. */
+  /** One entry per skill of the workspace, with its open and saved tabs. */
   readonly skillEntries: readonly SkillEntry[]
   readonly tasks: readonly ApiTaskSummary[]
   readonly unreadTasks: ReadonlySet<string>
@@ -57,20 +61,20 @@ export interface StudioContextValue {
   readonly openingSkills: ReadonlySet<string>
   readonly snapshotsByTaskId: Readonly<Record<string, readonly TaskSnapshotMeta[]>>
   readonly status: ApiStatusResponse | null
-  /** Host calls waiting for the person's answer, from every workspace. */
+  /** Host calls waiting for the person's answer in this workspace. */
   readonly heldCalls: readonly HeldCall[]
   readonly settings: StudioSettings
   readonly layeredSettings: LayeredSettingsSnapshot | null
   readonly resolvedDark: boolean
   readonly api: <T>(path: string, init?: RequestInit) => Promise<T>
-  readonly previewSettings: (patch: StudioSettingsPatch, projectSlug?: string) => void
+  readonly previewSettings: (patch: StudioSettingsPatch) => void
   readonly updateSettings: (
     patch: StudioSettingsPatch,
-    opts?: { readonly layer?: ConfigLayer; readonly projectSlug?: string; readonly resetKeys?: readonly string[] },
+    opts?: { readonly layer?: ConfigLayer; readonly resetKeys?: readonly string[] },
   ) => Promise<void>
-  readonly addProject: (path: string, name?: string) => Promise<ApiProjectSummary>
-  readonly removeProject: (slug: string) => Promise<void>
-  readonly openSkillTask: (skill: string, opts?: { taskId?: string; headless?: boolean; projectSlug?: string }) => Promise<void>
+  readonly openSkillTask: (skill: string, opts?: { taskId?: string; headless?: boolean }) => Promise<void>
+  /** Goes on with the task of this skill that changed last, or starts its first one. */
+  readonly continueSkill: (entry: SkillEntry) => void
   readonly loadSnapshots: (taskId: string) => Promise<readonly TaskSnapshotMeta[]>
   readonly requestSaveSnapshot: (taskId: string) => void
   readonly saveSnapshot: (taskId: string, label?: string) => Promise<TaskSnapshotMeta | null>

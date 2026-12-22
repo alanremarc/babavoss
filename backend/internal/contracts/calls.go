@@ -92,8 +92,10 @@ type HeldCall struct {
 type CallGate func(ctx context.Context, call HostCall) (time.Duration, error)
 
 // ApiHeldCallsResponse is returned by GET /__api/calls and carried by the calls_changed event.
+// For one workspace, Elsewhere counts the calls waiting in every other one.
 type ApiHeldCallsResponse struct {
-	Calls []HeldCall `json:"calls"`
+	Calls     []HeldCall `json:"calls"`
+	Elsewhere int        `json:"elsewhere,omitempty"`
 }
 
 // ApiAnswerCallRequest is sent to POST /__api/calls/<id>.

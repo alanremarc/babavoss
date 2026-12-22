@@ -1,4 +1,4 @@
-// Baba Studio main React studio: header tab strip (babavoss tab + live skill tabs), warm GPU-stacked cross-origin iframes, snapshots, and the home tab
+// The shell of one workspace: its pages, warm GPU-stacked cross-origin task iframes, snapshots, and the task bar
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { CircleAlertIcon } from "lucide-react"
@@ -9,6 +9,7 @@ import {
   cn,
   Dialog,
   DialogContent,
+  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
@@ -30,63 +31,32 @@ import type {
   ApiSkillsResponse,
   ApiSkillSummary,
   ApiStatusResponse,
+  ApiSuspendWorkspaceResponse,
   ConfigLayer,
   LayeredSettingsSnapshot,
   TaskSnapshotMeta,
-  HeldCall,
   StudioSettings,
   StudioSettingsPatch,
 } from "../sdk/contracts/index.ts"
+import { useAppearance } from "./appearance.ts"
 import { AuditPage } from "./audit.tsx"
-import { SkillsLauncher } from "./babavoss-page.tsx"
 import { StudioContext, type StudioBootstrap } from "./context.tsx"
-import { StudioHome } from "./studio-home.tsx"
 import { HeldCalls } from "./held-calls.tsx"
-import { ProjectPicker } from "./project-picker.tsx"
+import { type HostEvent, useHostConnection } from "./host-connection.ts"
 import { SettingsPage } from "./settings.tsx"
 import type { SkillEntry } from "./skill-entry.ts"
 import { SkillsMicroscope } from "./skills/microscope.tsx"
 import type { SkillsView, SkillSummary } from "./skills/salience/index.ts"
-import { StudioHeader, type StripTab, type StripWorkspaceGroup } from "./studio-header.tsx"
-import { StudioModal, type ModalScope } from "./studio-modal.tsx"
+import { StudioHeader, type StripTab } from "./studio-header.tsx"
+import { StudioPage, type PageScope } from "./studio-page.tsx"
+import { placeLabel, placeOf, workspacePath } from "./workspaces.ts"
 
-const SELECTED_PROJECT_KEY = "babastudio.selectedProject.v1"
-const PROJECT_COOKIE = "baba_project"
-const WARM_TASKS_KEY = "babastudio.warmTasks.v1"
-const COLLAPSED_GROUPS_KEY = "babastudio.collapsedGroups.v1"
+const warmTasksKey = (slug: string): string => `babastudio.warmTasks.v2.${slug}`
+const lastTaskKey = (slug: string): string => `babastudio.lastTask.v1.${slug}`
 
-function loadCollapsedGroups(): ReadonlySet<string> {
+function loadWarmTaskIds(slug: string): string[] {
   try {
-    const raw = localStorage.getItem(COLLAPSED_GROUPS_KEY)
-    if (!raw) {
-      return new Set()
-    }
-    const parsed = JSON.parse(raw) as unknown
-    if (!Array.isArray(parsed)) {
-      return new Set()
-    }
-
-    return new Set(parsed.filter((v): v is string => typeof v === "string" && v.length > 0))
-  } catch {
-    return new Set()
-  }
-}
-
-function writeProjectCookie(slug: string | null) {
-  try {
-    if (slug) {
-      document.cookie = `${PROJECT_COOKIE}=${encodeURIComponent(slug)}; Path=/; SameSite=Lax; Max-Age=31536000`
-    } else {
-      document.cookie = `${PROJECT_COOKIE}=; Path=/; SameSite=Lax; Max-Age=0`
-    }
-  } catch {
-    // Ignore cookie errors in non-DOM environments
-  }
-}
-
-function loadWarmTaskIds(): string[] {
-  try {
-    const raw = sessionStorage.getItem(WARM_TASKS_KEY)
+    const raw = sessionStorage.getItem(warmTasksKey(slug))
     const parsed = raw ? (JSON.parse(raw) as unknown) : null
 
     return Array.isArray(parsed) ? parsed.filter((id): id is string => typeof id === "string" && id.length > 0) : []
@@ -95,52 +65,22 @@ function loadWarmTaskIds(): string[] {
   }
 }
 
-function loadSelectedProject(pathname: string, initialSlug?: string): string | null {
-  const initial = routeKind(pathname)
-
-  if ("projectSlug" in initial && initial.projectSlug) {
-    return initial.projectSlug
-  }
+function loadLastTaskId(slug: string): string | null {
   try {
-    const saved = sessionStorage.getItem(SELECTED_PROJECT_KEY)
-
-    if (saved && saved.trim()) {
-      return saved
-    }
+    return sessionStorage.getItem(lastTaskKey(slug))
   } catch {
-    // Ignore storage errors
+    return null
   }
-
-  return initialSlug && initialSlug.trim() ? initialSlug : null
 }
 
-function applyRootSettings(s: StudioSettings, prefersDark: boolean): boolean {
-  const dark = s.mode === "dark" || (s.mode !== "light" && prefersDark)
-  const root = document.documentElement
-  root.classList.toggle("dark", dark)
-  root.classList.toggle("light", !dark)
-  root.style.colorScheme = dark ? "dark" : "light"
-  root.dataset.theme = s.theme
-  root.style.setProperty("--theme-hue", String(s.hue))
-  root.style.setProperty("--theme-tint", String(s.tint))
-  root.style.setProperty("--theme-vivid", String(s.vivid))
-  root.dataset.mode = dark ? "dark" : "light"
-  root.dataset.side = s.side
-  root.dataset.motion = s.motion
-  root.dataset.scale = String(s.scale)
-  root.style.setProperty("--scale", String(s.scale))
-
-  return dark
-}
-
+/** Every place below is written without the workspace segment: the shell adds and removes it at the address bar. */
 type ParsedStudioRoute =
-  | { readonly kind: "home"; readonly projectSlug?: string }
-  | { readonly kind: "root"; readonly place: "audit" | "settings"; readonly projectSlug?: string }
-  | { readonly kind: "skills"; readonly projectSlug?: string; readonly skillSlug?: string }
-  | { readonly kind: "skill-audit"; readonly projectSlug?: string; readonly skillSlug: string }
-  | { readonly kind: "skill-settings"; readonly projectSlug?: string; readonly skillSlug: string }
-  | { readonly kind: "new-workspace"; readonly initialQuery?: string }
-  | { readonly kind: "task"; readonly taskId: string; readonly projectSlug?: string }
+  | { readonly kind: "home" }
+  | { readonly kind: "root"; readonly place: "audit" | "settings" }
+  | { readonly kind: "skills"; readonly skillSlug: string }
+  | { readonly kind: "skill-audit"; readonly skillSlug: string }
+  | { readonly kind: "skill-settings"; readonly skillSlug: string }
+  | { readonly kind: "task"; readonly taskId: string }
 
 function settingsHostIdFor(projectSlug?: string): string {
   if (!projectSlug) {
@@ -280,38 +220,9 @@ function SkillSettingsPanel({
 }
 
 function routeKind(rawUrl: string): ParsedStudioRoute {
-  const [pathname = "/", search = ""] = rawUrl.split("?")
+  const [pathname = "/"] = rawUrl.split("?")
   const parts = pathname.split("/").filter(Boolean)
 
-  if (parts[0] === "workspaces" && parts[1] === "new") {
-    const q = search ? new URLSearchParams(search).get("q") ?? undefined : undefined
-
-    return { kind: "new-workspace", ...(q ? { initialQuery: q } : {}) }
-  }
-
-  if (parts[0] === "w" && parts[1]) {
-    const projectSlug = decodeURIComponent(parts[1])
-
-    if (parts[2] === "tasks" && parts[3]) {
-      return { kind: "task", projectSlug, taskId: decodeURIComponent(parts[3]) }
-    }
-    if (parts[2] === "audit" || parts[2] === "settings") {
-      return { kind: "root", place: parts[2], projectSlug }
-    }
-    if (parts[2] === "skills") {
-      const skillSlug = parts[3] ? decodeURIComponent(parts[3]) : undefined
-      if (skillSlug && parts[4] === "audit" && parts.length === 5) {
-        return { kind: "skill-audit", projectSlug, skillSlug }
-      }
-      if (skillSlug && parts[4] === "settings" && parts.length === 5) {
-        return { kind: "skill-settings", projectSlug, skillSlug }
-      }
-
-      return { kind: "skills", projectSlug, skillSlug }
-    }
-
-    return { kind: "home", projectSlug }
-  }
   if (parts[0] === "tasks" && parts[1]) {
     return { kind: "task", taskId: decodeURIComponent(parts[1]) }
   }
@@ -324,7 +235,7 @@ function routeKind(rawUrl: string): ParsedStudioRoute {
       return { kind: "skill-settings", skillSlug }
     }
 
-    return { kind: "skills", skillSlug }
+    return skillSlug ? { kind: "skills", skillSlug } : { kind: "home" }
   }
   if (pathname === "/audit") {
     return { kind: "root", place: "audit" }
@@ -336,37 +247,40 @@ function routeKind(rawUrl: string): ParsedStudioRoute {
   return { kind: "home" }
 }
 
-export function Studio({ bootstrap }: { readonly bootstrap: StudioBootstrap }) {
-  const [route, setRoute] = useState<string>(() => location.pathname || "/")
-  const [selectedProjectSlug, setSelectedProjectSlug] = useState<string | null>(() =>
-    loadSelectedProject(location.pathname || "/", bootstrap.initial?.projectSlug),
-  )
-  const [projects, setProjects] = useState<readonly ApiProjectSummary[]>(() => bootstrap.initial?.projects ?? [])
+export function Studio({
+  bootstrap,
+  initialWorkspace,
+}: {
+  readonly bootstrap: StudioBootstrap
+  readonly initialWorkspace: ApiProjectSummary
+}) {
+  // One browser tab hosts one workspace. Moving to another one loads a new document, so the slug never changes here.
+  const slug = initialWorkspace.slug
+  const [workspace, setWorkspace] = useState(initialWorkspace)
+  const [route, setRoute] = useState<string>(() => placeOf(slug, location.pathname))
   const [skills, setSkills] = useState<readonly ApiSkillSummary[]>(() => bootstrap.initial?.skills ?? [])
   const [promptware, setPromptware] = useState<SkillsView | null>(() => bootstrap.initial?.promptware ?? null)
   const [tasks, setTasks] = useState<readonly ApiTaskSummary[]>(() => bootstrap.initial?.tasks ?? [])
   const [tasksLoaded, setTasksLoaded] = useState<boolean>(() => Boolean(bootstrap.initial?.tasks))
   const [status, setStatus] = useState<ApiStatusResponse | null>(() => bootstrap.initial?.status ?? null)
-  const [heldCalls, setHeldCalls] = useState<readonly HeldCall[]>(() => bootstrap.initial?.heldCalls ?? [])
+  const [held, setHeld] = useState<ApiHeldCallsResponse>(() => ({
+    calls: bootstrap.initial?.heldCalls ?? [],
+    elsewhere: bootstrap.initial?.callsElsewhere ?? 0,
+  }))
+  const heldCalls = held.calls
   const [settings, setSettings] = useState<StudioSettings>(
     () => bootstrap.initial?.layeredSettings?.effective ?? bootstrap.settings,
   )
   const [layeredSettings, setLayeredSettings] = useState<LayeredSettingsSnapshot | null>(
     () => bootstrap.initial?.layeredSettings ?? null,
   )
-  const [prefersDark, setPrefersDark] = useState<boolean>(() =>
-    typeof matchMedia === "function" ? matchMedia("(prefers-color-scheme: dark)").matches : true,
-  )
   const [warmTaskIds, setWarmTaskIds] = useState<string[]>(() => {
-    const saved = loadWarmTaskIds()
-    const initial = routeKind(location.pathname || "/")
+    const saved = loadWarmTaskIds(slug)
+    const initial = routeKind(route)
 
     return initial.kind === "task" && !saved.includes(initial.taskId) ? [...saved, initial.taskId] : saved
   })
-  const [collapsedGroups, setCollapsedGroups] = useState<ReadonlySet<string>>(() => loadCollapsedGroups())
-  const [backgroundTaskId, setBackgroundTaskId] = useState<string | null>(null)
-  const lastActiveTaskIdRef = useRef<string | null>(null)
-  const lastFocusedTaskIdRef = useRef<string | null>(null)
+  const lastActiveTaskIdRef = useRef<string | null>(loadLastTaskId(slug))
   const [readyTaskIds, setReadyTaskIds] = useState<ReadonlySet<string>>(() => new Set())
   const [pendingTabIds, setPendingTabIds] = useState<ReadonlySet<string>>(() => new Set())
   const [closingTabIds, setClosingTabIds] = useState<ReadonlySet<string>>(() => new Set())
@@ -377,7 +291,7 @@ export function Studio({ bootstrap }: { readonly bootstrap: StudioBootstrap }) {
   const [loadingTasks, setLoadingTasks] = useState<ReadonlySet<string>>(() => new Set())
   const [openingTasks, setOpeningTasks] = useState<ReadonlySet<string>>(() => new Set())
   const [unreadTasks, setUnreadTasks] = useState<ReadonlySet<string>>(() => new Set())
-  const [lostConnection, setLostConnection] = useState(false)
+  const [leaving, setLeaving] = useState<"asking" | "saving" | null>(null)
   const [toasts, setToasts] = useState<Array<{ id: number; text: string }>>([])
 
   const rewarmedTasksRef = useRef<Set<string>>(new Set())
@@ -400,27 +314,14 @@ export function Studio({ bootstrap }: { readonly bootstrap: StudioBootstrap }) {
       taskGensRef.current.set(p.taskId, p.gen)
     }
   }
-  const skippedInitialRefreshRef = useRef(false)
   const routeRef = useRef(route)
   routeRef.current = route
   const previewTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const localSettingsGuardUntilRef = useRef(0)
   const settingsEditSeqRef = useRef(0)
   const toastSeqRef = useRef(0)
-  const recoveryInFlightRef = useRef(false)
 
-  const resolvedDark = useMemo(() => applyRootSettings(settings, prefersDark), [settings, prefersDark])
-
-  useEffect(() => {
-    if (typeof matchMedia !== "function") {
-      return
-    }
-    const mq = matchMedia("(prefers-color-scheme: dark)")
-    const onChange = () => setPrefersDark(mq.matches)
-    mq.addEventListener("change", onChange)
-
-    return () => mq.removeEventListener("change", onChange)
-  }, [])
+  const resolvedDark = useAppearance(settings)
 
   const notify = useCallback((text: string) => {
     toastSeqRef.current += 1
@@ -431,86 +332,28 @@ export function Studio({ bootstrap }: { readonly bootstrap: StudioBootstrap }) {
     }, 2600)
   }, [])
 
-  const recoverFromHostRestart = useCallback(
-    async (opts: { forceReload?: boolean; requireNewBoot?: boolean } = {}) => {
-      if (recoveryInFlightRef.current) {
-        return
-      }
-      recoveryInFlightRef.current = true
-      setLostConnection(true)
-      const deadline = Date.now() + 30_000
-
-      if (opts.requireNewBoot) {
-        await new Promise((r) => setTimeout(r, 350))
-      }
-
-      try {
-        while (Date.now() < deadline) {
-          try {
-            const res = await fetch("/__api/ping", { cache: "no-store" })
-
-            if (res.ok) {
-              const body = (await res.json()) as { ok?: boolean; bootId?: string }
-              const bootChanged = Boolean(bootstrap.bootId && body.bootId && body.bootId !== bootstrap.bootId)
-
-              if (opts.requireNewBoot && !bootChanged && bootstrap.bootId) {
-                // Old daemon has not finished exiting yet; wait for the new bootId
-              } else if (opts.forceReload || bootChanged) {
-                location.reload()
-
-                return
-              } else {
-                setLostConnection(false)
-
-                return
-              }
-            }
-          } catch {
-            // Daemon is still restarting
-          }
-          await new Promise((r) => setTimeout(r, 300))
-        }
-      } finally {
-        recoveryInFlightRef.current = false
-      }
+  const onHostEventRef = useRef<(event: HostEvent) => void>(() => {})
+  const { api, lostConnection, recoverFromHostRestart } = useHostConnection(
+    bootstrap,
+    {
+      onOpen: () => {
+        void api<ApiHeldCallsResponse>(`/__api/calls?project=${encodeURIComponent(slug)}`).then(
+          (res) => res.calls && setHeld(res),
+          () => {},
+        )
+      },
+      onEvent: (event) => onHostEventRef.current(event),
     },
-    [bootstrap.bootId],
+    slug,
   )
 
-  const api = useCallback(
-    async <T,>(path: string, init: RequestInit = {}): Promise<T> => {
-      const headers = new Headers(init.headers)
-      headers.set("authorization", `Bearer ${bootstrap.token}`)
-      if (init.body && !headers.has("content-type")) {
-        headers.set("content-type", "application/json")
-      }
-      const res = await fetch(path, { ...init, headers })
-
-      if (res.status === 401) {
-        void recoverFromHostRestart({ forceReload: true })
-        throw new Error("Host session rotated; reloading studio")
-      }
-
-      const data = (await res.json()) as T
-
-      if (res.status >= 500) {
-        const msg =
-          data && typeof data === "object" && "error" in data
-            ? String((data as { error?: { message?: string } }).error?.message ?? `HTTP ${res.status}`)
-            : `HTTP ${res.status}`
-        throw new Error(msg)
-      }
-
-      return data
-    },
-    [bootstrap.token, recoverFromHostRestart],
-  )
-
+  /** `rawTo` is a place inside this workspace, such as "/skills/review". */
   const navigate = useCallback((rawTo: string) => {
     const to = rawTo || "/"
+    const url = workspacePath(slug, to)
 
-    if (`${location.pathname}${location.search}` !== to) {
-      history.pushState(null, "", to)
+    if (location.pathname !== url) {
+      history.pushState(null, "", url)
     }
     setRoute(to)
     const parsed = routeKind(to)
@@ -526,11 +369,11 @@ export function Studio({ bootstrap }: { readonly bootstrap: StudioBootstrap }) {
       })
       setWarmTaskIds((cur) => (cur.includes(parsed.taskId) ? cur : [...cur, parsed.taskId]))
     }
-  }, [])
+  }, [slug])
 
   useEffect(() => {
     const onPop = () => {
-      const next = `${location.pathname || "/"}${location.search || ""}`
+      const next = placeOf(slug, location.pathname)
       setRoute(next)
       const parsed = routeKind(next)
       if (parsed.kind === "task") {
@@ -540,7 +383,7 @@ export function Studio({ bootstrap }: { readonly bootstrap: StudioBootstrap }) {
     window.addEventListener("popstate", onPop)
 
     return () => window.removeEventListener("popstate", onPop)
-  }, [])
+  }, [slug])
 
   const refreshStatus = useCallback(async (): Promise<ApiStatusResponse | null> => {
     try {
@@ -613,102 +456,29 @@ export function Studio({ bootstrap }: { readonly bootstrap: StudioBootstrap }) {
     void waitForHostAndReload()
   }, [api, notify, waitForHostAndReload])
 
-  const selectProject = useCallback(
-    (slug: string | null) => {
-      setSelectedProjectSlug(slug)
-      writeProjectCookie(slug)
-      try {
-        if (slug) {
-          sessionStorage.setItem(SELECTED_PROJECT_KEY, slug)
-        } else {
-          sessionStorage.removeItem(SELECTED_PROJECT_KEY)
-        }
-      } catch {
-        // Ignore storage errors
-      }
-      const cur = routeKind(routeRef.current)
-      // Keep the active task or view open when browsing workspaces in the Start Menu; only normalize legacy /w/<slug>/ URLs.
-      if (cur.kind === "root" && cur.projectSlug) {
-        navigate(`/${cur.place}`)
-      } else if (cur.kind === "home" && cur.projectSlug) {
-        navigate("/")
-      }
-    },
-    [navigate],
-  )
-
   const parsedRoute = useMemo(() => routeKind(route), [route])
 
-  const activeProject = useMemo<ApiProjectSummary | null>(() => {
-    if ("projectSlug" in parsedRoute && parsedRoute.projectSlug) {
-      const bySlug = projects.find((p) => p.slug === parsedRoute.projectSlug)
-
-      if (bySlug) {
-        return bySlug
-      }
-    }
-    if (parsedRoute.kind === "task") {
-      const task = tasks.find((x) => x.taskId === parsedRoute.taskId)
-
-      if (task) {
-        return projects.find((p) => p.path === task.projectDir) ?? null
-      }
-    }
-    if (selectedProjectSlug) {
-      return projects.find((p) => p.slug === selectedProjectSlug) ?? projects[0] ?? null
-    }
-
-    return projects[0] ?? null
-  }, [parsedRoute, projects, tasks, selectedProjectSlug])
-
-  useEffect(() => {
-    if ("projectSlug" in parsedRoute && parsedRoute.projectSlug) {
-      if (selectedProjectSlug !== parsedRoute.projectSlug) {
-        setSelectedProjectSlug(parsedRoute.projectSlug)
-        try {
-          sessionStorage.setItem(SELECTED_PROJECT_KEY, parsedRoute.projectSlug)
-        } catch {
-          // Ignore
-        }
-      }
-    } else if (parsedRoute.kind === "task") {
-      const task = tasks.find((x) => x.taskId === parsedRoute.taskId)
-      const owner = task ? projects.find((p) => p.path === task.projectDir) : undefined
-
-      if (owner && selectedProjectSlug !== owner.slug) {
-        setSelectedProjectSlug(owner.slug)
-        try {
-          sessionStorage.setItem(SELECTED_PROJECT_KEY, owner.slug)
-        } catch {
-          // Ignore
-        }
-      }
-    }
-  }, [parsedRoute, tasks, projects, selectedProjectSlug])
-
-  const activeProjectSlugRef = useRef<string | undefined>(undefined)
-  activeProjectSlugRef.current =
-    activeProject?.slug ??
-    ("projectSlug" in parsedRoute ? parsedRoute.projectSlug : undefined) ??
-    selectedProjectSlug ??
-    undefined
   const layeredSettingsRef = useRef<LayeredSettingsSnapshot | null>(null)
   layeredSettingsRef.current = layeredSettings
 
   const refreshCore = useCallback(async () => {
     try {
-      const projSlug = activeProjectSlugRef.current
-      const skillsQuery = projSlug ? `?project=${encodeURIComponent(projSlug)}&scope=project` : "?scope=user"
-      const promptwareQuery = projSlug ? `?project=${encodeURIComponent(projSlug)}&scope=project` : "?scope=home"
-      const settingsQuery = projSlug ? `?project=${encodeURIComponent(projSlug)}&layered=1` : "?layered=1"
+      const project = `project=${encodeURIComponent(slug)}`
       const [projectsRes, skillsRes, pwRes, tasksRes, statusRes, layeredRes] = await Promise.all([
-        api<ApiProjectsResponse>("/__api/projects"),
-        api<ApiSkillsResponse>(`/__api/skills${skillsQuery}`),
-        api<SkillsView & { error?: unknown }>(`/__api/promptware${promptwareQuery}`),
-        api<ApiTasksResponse>("/__api/tasks?all=1&peek=1"),
+        api<ApiProjectsResponse>(`/__api/projects?${project}`),
+        api<ApiSkillsResponse>(`/__api/skills?${project}&scope=project`),
+        api<SkillsView & { error?: unknown }>(`/__api/promptware?${project}&scope=project`),
+        api<ApiTasksResponse>(`/__api/tasks?all=1&peek=1&${project}`),
         api<ApiStatusResponse>("/__api/status"),
-        api<LayeredSettingsSnapshot>(`/__api/settings${settingsQuery}`),
+        api<LayeredSettingsSnapshot>(`/__api/settings?${project}&layered=1`),
       ])
+      if (!projectsRes?.projects?.[0]) {
+        // This workspace was removed, so the same address now shows the picker.
+        location.reload()
+
+        return
+      }
+      setWorkspace(projectsRes.projects[0])
       const nextTasks = tasksRes.tasks ?? []
       const parsed = routeKind(routeRef.current)
       const focusedId = parsed.kind === "task" ? parsed.taskId : null
@@ -722,9 +492,6 @@ export function Studio({ bootstrap }: { readonly bootstrap: StudioBootstrap }) {
         taskGensRef.current.set(p.taskId, p.gen)
       }
 
-      if (Array.isArray(projectsRes?.projects)) {
-        setProjects(projectsRes.projects)
-      }
       if (Array.isArray(skillsRes?.skills)) {
         setSkills(skillsRes.skills)
       }
@@ -747,57 +514,21 @@ export function Studio({ bootstrap }: { readonly bootstrap: StudioBootstrap }) {
     } catch {
       // Ignore transient refresh errors
     }
-  }, [api])
-
-  const addProject = useCallback(
-    async (path: string, name?: string): Promise<ApiProjectSummary> => {
-      const res = await api<ApiProjectSummary & { error?: { message: string } }>("/__api/projects", {
-        method: "POST",
-        body: JSON.stringify({ path, ...(name ? { name } : {}) }),
-      })
-
-      if (res.error) {
-        throw new Error(res.error.message)
-      }
-      notify(`Added project ${res.name}`)
-      await refreshCore()
-
-      return res
-    },
-    [api, notify, refreshCore],
-  )
-
-  const removeProject = useCallback(
-    async (slug: string) => {
-      await api(`/__api/projects/${encodeURIComponent(slug)}`, { method: "DELETE" })
-      notify(`Removed project ${slug}`)
-      if (selectedProjectSlug === slug) {
-        selectProject(null)
-      }
-      await refreshCore()
-      const parsed = routeKind(routeRef.current)
-
-      if ("projectSlug" in parsed && parsed.projectSlug === slug) {
-        navigate("/")
-      }
-    },
-    [api, navigate, notify, refreshCore, selectedProjectSlug, selectProject],
-  )
+  }, [api, slug])
 
   const previewSettings = useCallback(
-    (patch: StudioSettingsPatch, projectSlug?: string) => {
+    (patch: StudioSettingsPatch) => {
       settingsEditSeqRef.current += 1
       localSettingsGuardUntilRef.current = Date.now() + 450
       setSettings((cur) => ({ ...cur, ...patch }))
       if (previewTimerRef.current) {
         clearTimeout(previewTimerRef.current)
       }
-      const targetProject = projectSlug ?? activeProjectSlugRef.current
       previewTimerRef.current = setTimeout(() => {
         localSettingsGuardUntilRef.current = Date.now() + 450
         void api<StudioSettings>("/__api/settings/preview", {
           method: "POST",
-          body: JSON.stringify({ ...patch, ...(targetProject ? { project: targetProject } : {}) }),
+          body: JSON.stringify({ ...patch, project: slug }),
         }).catch(() => {})
       }, 40)
     },
@@ -807,7 +538,7 @@ export function Studio({ bootstrap }: { readonly bootstrap: StudioBootstrap }) {
   const updateSettings = useCallback(
     async (
       patch: StudioSettingsPatch,
-      opts: { readonly layer?: ConfigLayer; readonly projectSlug?: string; readonly resetKeys?: readonly string[] } = {},
+      opts: { readonly layer?: ConfigLayer; readonly resetKeys?: readonly string[] } = {},
     ) => {
       if (previewTimerRef.current) {
         clearTimeout(previewTimerRef.current)
@@ -833,13 +564,12 @@ export function Studio({ bootstrap }: { readonly bootstrap: StudioBootstrap }) {
           setSettings((cur) => ({ ...cur, ...(unshadowed as StudioSettingsPatch) }))
         }
       }
-      const project = opts.projectSlug ?? activeProjectSlugRef.current
       const saved = await api<LayeredSettingsSnapshot>("/__api/settings?layered=1", {
         method: "PATCH",
         body: JSON.stringify({
           ...patch,
           layer,
-          ...(project ? { project } : {}),
+          project: slug,
           ...(opts.resetKeys !== undefined ? { resetKeys: opts.resetKeys } : {}),
           layered: true,
         }),
@@ -997,8 +727,7 @@ export function Studio({ bootstrap }: { readonly bootstrap: StudioBootstrap }) {
   )
 
   const openSkillTask = useCallback(
-    async (skill: string, opts: { taskId?: string; headless?: boolean; projectSlug?: string } = {}) => {
-      const targetProject = opts.projectSlug ?? activeProjectSlugRef.current
+    async (skill: string, opts: { taskId?: string; headless?: boolean } = {}) => {
       if (!opts.headless && opts.taskId) {
         const existingLive = tasks.find((p) => p.taskId === opts.taskId && (p.runtime !== "closed" || p.open))
         if (existingLive) {
@@ -1024,7 +753,7 @@ export function Studio({ bootstrap }: { readonly bootstrap: StudioBootstrap }) {
             skill,
             ...(opts.taskId ? { taskId: opts.taskId } : {}),
             ...(opts.headless ? { headless: true } : {}),
-            ...(targetProject ? { project: targetProject } : {}),
+            project: slug,
           }),
         })
         if (res.error) {
@@ -1041,9 +770,6 @@ export function Studio({ bootstrap }: { readonly bootstrap: StudioBootstrap }) {
         }
 
         openedTaskId = res.taskId
-        const ownerDir =
-          (targetProject ? projects.find((p) => p.slug === targetProject)?.path : undefined) ??
-          bootstrap.projectDir
         const nowIso = new Date().toISOString()
 
         setTasks((cur) => {
@@ -1068,7 +794,7 @@ export function Studio({ bootstrap }: { readonly bootstrap: StudioBootstrap }) {
             {
               taskId: res.taskId,
               skill: res.skill,
-              projectDir: ownerDir,
+              projectDir: workspace.path,
               runtime: "browser",
               gen: res.gen,
               route: "/",
@@ -1144,13 +870,12 @@ export function Studio({ bootstrap }: { readonly bootstrap: StudioBootstrap }) {
         }
       }
     },
-    [api, bootstrap.projectDir, navigate, notify, tasks, prewarmAndFocus, projects, refreshCore, waitForTaskReady],
+    [api, navigate, notify, tasks, prewarmAndFocus, refreshCore, slug, waitForTaskReady, workspace.path],
   )
 
   const loadSnapshots = useCallback(
     async (taskId: string): Promise<readonly TaskSnapshotMeta[]> => {
-      const projSlug = activeProjectSlugRef.current
-      const query = projSlug ? `?project=${encodeURIComponent(projSlug)}` : ""
+      const query = `?project=${encodeURIComponent(slug)}`
       try {
         const res = await api<ApiListSnapshotsResponse & { error?: { message: string } }>(
           `/__api/tasks/${encodeURIComponent(taskId)}/snapshots${query}`,
@@ -1171,14 +896,13 @@ export function Studio({ bootstrap }: { readonly bootstrap: StudioBootstrap }) {
 
   const saveSnapshot = useCallback(
     async (taskId: string, label?: string): Promise<TaskSnapshotMeta | null> => {
-      const projSlug = activeProjectSlugRef.current
       const res = await api<ApiSaveSnapshotResponse & { error?: { message: string } }>(
         `/__api/tasks/${encodeURIComponent(taskId)}/snapshots`,
         {
           method: "POST",
           body: JSON.stringify({
             ...(label ? { label } : {}),
-            ...(projSlug ? { project: projSlug } : {}),
+            project: slug,
           }),
         },
       )
@@ -1197,12 +921,11 @@ export function Studio({ bootstrap }: { readonly bootstrap: StudioBootstrap }) {
 
   const restoreSnapshot = useCallback(
     async (taskId: string, snapshotId: string) => {
-      const projSlug = activeProjectSlugRef.current
       const res = await api<ApiRestoreSnapshotResponse & { error?: { message: string } }>(
         `/__api/tasks/${encodeURIComponent(taskId)}/snapshots/${encodeURIComponent(snapshotId)}/restore`,
         {
           method: "POST",
-          body: JSON.stringify({ ...(projSlug ? { project: projSlug } : {}) }),
+          body: JSON.stringify({ project: slug }),
         },
       )
       if (res?.error) {
@@ -1214,10 +937,7 @@ export function Studio({ bootstrap }: { readonly bootstrap: StudioBootstrap }) {
       await Promise.all([loadSnapshots(taskId), refreshCore()])
       const parsed = routeKind(routeRef.current)
       if (parsed.kind !== "task" || parsed.taskId !== res.taskId) {
-        await openSkillTask(res.skill, {
-          taskId: res.taskId,
-          ...(projSlug ? { projectSlug: projSlug } : {}),
-        })
+        await openSkillTask(res.skill, { taskId: res.taskId })
       } else {
         setLoadingTasks((cur) => new Set(cur).add(res.taskId))
       }
@@ -1227,8 +947,7 @@ export function Studio({ bootstrap }: { readonly bootstrap: StudioBootstrap }) {
 
   const deleteSnapshot = useCallback(
     async (taskId: string, snapshotId: string) => {
-      const projSlug = activeProjectSlugRef.current
-      const query = projSlug ? `?project=${encodeURIComponent(projSlug)}` : ""
+      const query = `?project=${encodeURIComponent(slug)}`
       await api(
         `/__api/tasks/${encodeURIComponent(taskId)}/snapshots/${encodeURIComponent(snapshotId)}${query}`,
         { method: "DELETE" },
@@ -1240,12 +959,11 @@ export function Studio({ bootstrap }: { readonly bootstrap: StudioBootstrap }) {
 
   const resetTask = useCallback(
     async (taskId: string) => {
-      const projSlug = activeProjectSlugRef.current
       const res = await api<ApiResetTaskResponse & { error?: { message: string } }>(
         `/__api/tasks/${encodeURIComponent(taskId)}/reset`,
         {
           method: "POST",
-          body: JSON.stringify({ ...(projSlug ? { project: projSlug } : {}) }),
+          body: JSON.stringify({ project: slug }),
         },
       )
       if (res?.error) {
@@ -1271,7 +989,6 @@ export function Studio({ bootstrap }: { readonly bootstrap: StudioBootstrap }) {
       setClosingTabIds((cur) => new Set(cur).add(taskId))
 
       const closing = tasks.find((p) => p.taskId === taskId)
-      const ownerPath = closing?.projectDir
       const currentRoute = routeKind(routeRef.current)
       const isViewingClosed = currentRoute.kind === "task" && currentRoute.taskId === taskId
       const candidates =
@@ -1281,8 +998,7 @@ export function Studio({ bootstrap }: { readonly bootstrap: StudioBootstrap }) {
                 p.taskId !== taskId &&
                 p.skill === closing.skill &&
                 (p.runtime !== "closed" || p.open) &&
-                !closingTabIdsRef.current.has(p.taskId) &&
-                (!ownerPath || p.projectDir === ownerPath),
+                !closingTabIdsRef.current.has(p.taskId),
             )
           : []
       const sibling =
@@ -1370,7 +1086,6 @@ export function Studio({ bootstrap }: { readonly bootstrap: StudioBootstrap }) {
       setClosingTabIds((cur) => new Set(cur).add(taskId))
 
       const deleting = tasks.find((p) => p.taskId === taskId)
-      const ownerPath = deleting?.projectDir
       const currentRoute = routeKind(routeRef.current)
       const isViewingDeleted = currentRoute.kind === "task" && currentRoute.taskId === taskId
       const candidates =
@@ -1380,8 +1095,7 @@ export function Studio({ bootstrap }: { readonly bootstrap: StudioBootstrap }) {
                 p.taskId !== taskId &&
                 p.skill === deleting.skill &&
                 (p.runtime !== "closed" || p.open) &&
-                !closingTabIdsRef.current.has(p.taskId) &&
-                (!ownerPath || p.projectDir === ownerPath),
+                !closingTabIdsRef.current.has(p.taskId),
             )
           : []
       const sibling =
@@ -1486,79 +1200,59 @@ export function Studio({ bootstrap }: { readonly bootstrap: StudioBootstrap }) {
     [api, notify],
   )
 
-  // SSE stream from Baba Studio daemon
-  useEffect(() => {
-    const es = new EventSource(`/__api/events?token=${encodeURIComponent(bootstrap.token)}`)
-    let lostTimer: ReturnType<typeof setTimeout> | undefined
-    let wasUp = false
-
-    es.onopen = () => {
-      wasUp = true
-      if (lostTimer) {
-        clearTimeout(lostTimer)
-        lostTimer = undefined
+  onHostEventRef.current = (msg) => {
+    if (msg.type === "settings_changed") {
+      if (Date.now() >= localSettingsGuardUntilRef.current) {
+        void refreshCore()
       }
-      setLostConnection(false)
-      // A change sent while the stream was down is lost, so read the list again.
-      void api<ApiHeldCallsResponse>("/__api/calls").then((res) => setHeldCalls(res.calls ?? []), () => {})
+    } else if (msg.type === "calls_changed" && msg.payload) {
+      setHeld(msg.payload as ApiHeldCallsResponse)
+    } else if (msg.type === "snapshots_changed" && msg.payload) {
+      const info = msg.payload as { taskId?: string }
+      void refreshCore()
+      if (info.taskId && Object.prototype.hasOwnProperty.call(snapshotsCacheRef.current, info.taskId)) {
+        void loadSnapshots(info.taskId)
+      }
+    } else if (msg.type === "task_reloaded" && msg.payload) {
+      const info = msg.payload as { taskId: string; skill: string }
+      setLoadingTasks((cur) => {
+        const next = new Set(cur)
+        next.delete(info.taskId)
+
+        return next
+      })
+      notify(`Live reloaded ${info.skill} (${info.taskId})`)
+      void refreshCore()
+    } else if (msg.type !== "audit_event") {
+      void refreshCore()
     }
-    es.onerror = () => {
-      if (es.readyState === EventSource.CLOSED) {
-        void recoverFromHostRestart({ forceReload: true })
+  }
 
-        return
-      }
-      if (wasUp && !lostTimer) {
-        lostTimer = setTimeout(() => {
-          setLostConnection(true)
-          void recoverFromHostRestart()
-        }, 700)
-      }
+  /** Saves every live task, then loads the picker in this tab. The tasks stay open for the next visit. */
+  const leaveWorkspace = useCallback(async () => {
+    setLeaving("saving")
+    // If the host cannot save now, each task keeps its last save, which holds every acknowledged change.
+    await api<ApiSuspendWorkspaceResponse>("/__api/suspend", {
+      method: "POST",
+      body: JSON.stringify({ project: slug }),
+    }).catch(() => null)
+    location.assign("/")
+  }, [api, slug])
+
+  // Unloading a task drops the host call it is waiting on; a headless task is not in this tab, so its call keeps waiting.
+  const callsLostOnLeave = heldCalls.filter((call) =>
+    tasks.some((task) => task.taskId === call.taskId && task.runtime === "browser"),
+  ).length
+
+  const requestLeave = () => {
+    if (callsLostOnLeave > 0) {
+      setLeaving("asking")
+    } else {
+      void leaveWorkspace()
     }
-    es.onmessage = (ev) => {
-      try {
-        const msg = JSON.parse(ev.data) as { type: string; payload?: unknown }
+  }
 
-        if (msg.type === "settings_changed" && msg.payload) {
-          if (Date.now() >= localSettingsGuardUntilRef.current) {
-            setSettings(msg.payload as StudioSettings)
-            void refreshCore()
-          }
-        } else if (msg.type === "calls_changed" && msg.payload) {
-          setHeldCalls((msg.payload as ApiHeldCallsResponse).calls)
-        } else if (msg.type === "snapshots_changed" && msg.payload) {
-          const info = msg.payload as { taskId?: string }
-          void refreshCore()
-          if (info.taskId && Object.prototype.hasOwnProperty.call(snapshotsCacheRef.current, info.taskId)) {
-            void loadSnapshots(info.taskId)
-          }
-        } else if (msg.type === "task_reloaded" && msg.payload) {
-          const info = msg.payload as { taskId: string; skill: string }
-          setLoadingTasks((cur) => {
-            const next = new Set(cur)
-            next.delete(info.taskId)
-
-            return next
-          })
-          notify(`Live reloaded ${info.skill} (${info.taskId})`)
-          void refreshCore()
-        } else if (msg.type !== "audit_event") {
-          void refreshCore()
-        }
-      } catch {
-        // Ignore malformed SSE frame
-      }
-    }
-
-    return () => {
-      if (lostTimer) {
-        clearTimeout(lostTimer)
-      }
-      es.close()
-    }
-  }, [api, bootstrap.token, loadSnapshots, notify, recoverFromHostRestart, refreshCore])
-
-  // Ensure initial /tasks/<id> route mounts warm frame & refresh skills when switching project
+  // Ensure initial /tasks/<id> route mounts warm frame
   useEffect(() => {
     const parsed = routeKind(route)
     if (parsed.kind === "task") {
@@ -1567,58 +1261,40 @@ export function Studio({ bootstrap }: { readonly bootstrap: StudioBootstrap }) {
   }, [route])
 
   useEffect(() => {
-    if (activeProject?.slug) {
-      writeProjectCookie(activeProject.slug)
+    // The page arrives with this workspace's state, so the first read is only needed without it.
+    if (!bootstrap.initial) {
+      void refreshCore()
     }
-  }, [activeProject?.slug])
+  }, [bootstrap.initial, refreshCore])
 
   useEffect(() => {
-    if (!skippedInitialRefreshRef.current) {
-      skippedInitialRefreshRef.current = true
-      const hydrated = bootstrap.initial?.projects !== undefined
-      const initialSlug = bootstrap.initial?.projectSlug ?? undefined
-      if (hydrated && initialSlug === activeProject?.slug) {
-        return
-      }
-    }
-    void refreshCore()
-  }, [activeProject?.slug, bootstrap.initial, refreshCore])
-
-  useEffect(() => {
-    const scopeName = activeProject?.name ?? "babavoss"
+    const scopeName = placeLabel(workspace)
 
     if (parsedRoute.kind === "task") {
       const p = tasks.find((x) => x.taskId === parsedRoute.taskId)
-      document.title = p ? `${p.skill} · ${scopeName}` : `${parsedRoute.taskId} · babavoss`
+      document.title = p ? `${p.skill} · ${scopeName}` : `${parsedRoute.taskId} · ${scopeName}`
     } else if (parsedRoute.kind === "skill-audit") {
       document.title = `${parsedRoute.skillSlug} audit · ${scopeName}`
     } else if (parsedRoute.kind === "skill-settings") {
       document.title = `${parsedRoute.skillSlug} settings · ${scopeName}`
     } else if (parsedRoute.kind === "skills") {
       document.title = parsedRoute.skillSlug ? `${parsedRoute.skillSlug} · ${scopeName}` : `Skills · ${scopeName}`
-    } else if (parsedRoute.kind === "new-workspace") {
-      document.title = "new workspace · babavoss"
     } else if (parsedRoute.kind === "root") {
       document.title = `${parsedRoute.place} · ${scopeName}`
     } else {
-      document.title = "babavoss"
+      document.title = scopeName
     }
-  }, [parsedRoute, tasks, activeProject])
+  }, [parsedRoute, tasks, workspace])
 
   // One entry per workspace skill for the babavoss skill list: promptware, runtime facets, open and saved tabs
   const skillEntries = useMemo<SkillEntry[]>(() => {
-    const scopedTasks = activeProject
-      ? tasks.filter((p) => p.projectDir === activeProject.path)
-      : tasks.filter(
-          (p) => !projects.some((proj) => proj.path === p.projectDir) || skills.some((s) => s.name === p.skill),
-        )
     const skillMap = new Map(skills.map((s) => [s.name, s]))
     const pwMap = new Map<string, SkillSummary>((promptware?.skills ?? []).map((s) => [s.slug, s]))
 
     const warmIndex = new Map(warmTaskIds.map((id, i) => [id, i]))
     const openBySkill = new Map<string, ApiTaskSummary[]>()
     const savedBySkill = new Map<string, ApiTaskSummary[]>()
-    for (const p of scopedTasks) {
+    for (const p of tasks) {
       if (p.runtime !== "closed" || p.open || openingTasks.has(p.taskId) || warmIndex.has(p.taskId)) {
         const list = openBySkill.get(p.skill) ?? []
         list.push(p)
@@ -1676,23 +1352,15 @@ export function Studio({ bootstrap }: { readonly bootstrap: StudioBootstrap }) {
     entries.sort((a, b) => tierOf(a) - tierOf(b) || a.skill.localeCompare(b.skill))
 
     return entries
-  }, [activeProject, projects, tasks, skills, promptware, warmTaskIds, openingTasks])
+  }, [tasks, skills, promptware, warmTaskIds, openingTasks])
 
   useEffect(() => {
     try {
-      sessionStorage.setItem(WARM_TASKS_KEY, JSON.stringify(warmTaskIds))
+      sessionStorage.setItem(warmTasksKey(slug), JSON.stringify(warmTaskIds))
     } catch {
       // Ignore storage errors
     }
-  }, [warmTaskIds])
-
-  useEffect(() => {
-    try {
-      localStorage.setItem(COLLAPSED_GROUPS_KEY, JSON.stringify([...collapsedGroups]))
-    } catch {
-      // Ignore storage errors
-    }
-  }, [collapsedGroups])
+  }, [slug, warmTaskIds])
 
   useEffect(() => {
     if (!tasksLoaded) {
@@ -1734,28 +1402,23 @@ export function Studio({ bootstrap }: { readonly bootstrap: StudioBootstrap }) {
     if (matched) {
       if (matched.runtime === "closed" && !rewarmedTasksRef.current.has(matched.taskId)) {
         rewarmedTasksRef.current.add(matched.taskId)
-        void openSkillTask(matched.skill, {
-          taskId: matched.taskId,
-          ...(activeProject ? { projectSlug: activeProject.slug } : {}),
-        })
+        void openSkillTask(matched.skill, { taskId: matched.taskId })
       }
 
       return
     }
     navigate("/")
-  }, [tasksLoaded, parsedRoute, tasks, openingTasks, closingTabIds, activeProject, openSkillTask, navigate])
+  }, [tasksLoaded, parsedRoute, tasks, openingTasks, closingTabIds, openSkillTask, navigate])
 
   const activeTask =
     parsedRoute.kind === "task" ? tasks.find((p) => p.taskId === parsedRoute.taskId) ?? null : null
 
-  // Cross-workspace task strip: every open task across all workspaces, grouped by workspace in open order.
-  const stripGroups = useMemo<readonly StripWorkspaceGroup[]>(() => {
+  // The task bar: every open task of this workspace, in the order they were opened here.
+  const stripTabs = useMemo<readonly StripTab[]>(() => {
     const warmIndex = new Map(warmTaskIds.map((id, i) => [id, i]))
     const titleBySkill = new Map((promptware?.skills ?? []).map((pw) => [pw.slug, pw.title]))
-    const projectByPath = new Map(projects.map((proj) => [proj.path, proj]))
-    const projectOrder = new Map(projects.map((proj, i) => [proj.path, i]))
 
-    const live = tasks
+    return tasks
       .filter((p) => p.runtime !== "closed" || p.open || openingTasks.has(p.taskId) || warmIndex.has(p.taskId))
       .sort((a, b) => {
         const ia = warmIndex.get(a.taskId) ?? 10_000
@@ -1763,145 +1426,51 @@ export function Studio({ bootstrap }: { readonly bootstrap: StudioBootstrap }) {
 
         return ia !== ib ? ia - ib : a.taskId.localeCompare(b.taskId)
       })
+      .map((task) => ({ task, title: titleBySkill.get(task.skill) || task.skill }))
+  }, [tasks, promptware, openingTasks, warmTaskIds])
 
-    const grouped = new Map<string, { group: StripWorkspaceGroup; tabs: StripTab[]; order: number }>()
-    for (const task of live) {
-      const dir = task.projectDir || ""
-      const proj = projectByPath.get(dir)
-      const key = proj?.slug ?? (dir || "__global__")
-      let bucket = grouped.get(key)
-      if (!bucket) {
-        const orphanWorktree = Boolean(proj?.isWorktree && proj.repoRoot)
-        const name = proj
-          ? orphanWorktree
-            ? proj.repoRoot?.split("/").filter(Boolean).pop() || proj.name
-            : proj.name
-          : dir.split("/").filter(Boolean).pop() || "Workspace"
-        bucket = {
-          order: proj ? (projectOrder.get(proj.path) ?? 10_000) : 20_000,
-          tabs: [],
-          group: {
-            key,
-            projectDir: dir,
-            ...(proj ? { projectSlug: proj.slug } : {}),
-            name,
-            tabs: [],
-          },
-        }
-        grouped.set(key, bucket)
-      }
-      bucket.tabs.push({ task, title: titleBySkill.get(task.skill) || task.skill })
+  // The shell page in view; null while a task is.
+  const pageScope = useMemo<PageScope | null>(() => {
+    switch (parsedRoute.kind) {
+      case "task":
+        return null
+      case "root":
+        return { kind: "workspace", view: parsedRoute.place }
+      case "skill-audit":
+        return { kind: "skill", skillSlug: parsedRoute.skillSlug, view: "audit" }
+      case "skill-settings":
+        return { kind: "skill", skillSlug: parsedRoute.skillSlug, view: "settings" }
+      case "skills":
+        return { kind: "skill", skillSlug: parsedRoute.skillSlug, view: "promptware" }
+      default:
+        return { kind: "workspace", view: "skills" }
     }
+  }, [parsedRoute])
 
-    return [...grouped.values()]
-      .sort((a, b) => a.order - b.order || a.group.name.localeCompare(b.group.name))
-      .map(({ group, tabs }) => ({ ...group, tabs }))
-  }, [
-    tasks,
-    projects,
-    activeProject?.slug,
-    promptware,
-    openingTasks,
-    warmTaskIds,
-  ])
-
-  const toggleStripGroup = useCallback(
-    (groupKey: string) => {
-      const collapsing = !collapsedGroups.has(groupKey)
-      setCollapsedGroups((cur) => {
-        const next = new Set(cur)
-        if (next.has(groupKey)) {
-          next.delete(groupKey)
-        } else {
-          next.add(groupKey)
-        }
-
-        return next
-      })
-      if (collapsing && parsedRoute.kind === "task") {
-        const group = stripGroups.find((g) => g.key === groupKey)
-        if (group?.tabs.some((t) => t.task.taskId === parsedRoute.taskId)) {
-          navigate("/")
-        }
-      }
-    },
-    [collapsedGroups, parsedRoute, stripGroups, navigate],
-  )
-
-  // Auto-expand a workspace group only when focusing a different task inside it (never fighting manual collapse).
-  useEffect(() => {
-    const nextId = activeTask?.taskId ?? null
-    if (!nextId || nextId === lastFocusedTaskIdRef.current) {
-      lastFocusedTaskIdRef.current = nextId
-
-      return
-    }
-    lastFocusedTaskIdRef.current = nextId
-    const owner = stripGroups.find((g) => g.tabs.some((t) => t.task.taskId === nextId))
-    if (owner) {
-      setCollapsedGroups((cur) => {
-        if (!cur.has(owner.key)) {
-          return cur
-        }
-        const next = new Set(cur)
-        next.delete(owner.key)
-
-        return next
-      })
-    }
-  }, [activeTask?.taskId, stripGroups])
-
-  const modalScope: ModalScope | null =
-    parsedRoute.kind === "root"
-      ? { kind: "workspace", view: parsedRoute.place }
-      : parsedRoute.kind === "skills" && !parsedRoute.skillSlug
-        ? { kind: "workspace", view: "skills" }
-        : parsedRoute.kind === "skill-audit"
-          ? { kind: "skill", skillSlug: parsedRoute.skillSlug, view: "audit" }
-          : parsedRoute.kind === "skill-settings"
-            ? { kind: "skill", skillSlug: parsedRoute.skillSlug, view: "settings" }
-            : parsedRoute.kind === "skills" && parsedRoute.skillSlug
-              ? { kind: "skill", skillSlug: parsedRoute.skillSlug, view: "promptware" }
-              : parsedRoute.kind === "new-workspace"
-                ? { kind: "new-workspace" }
-                : null
-
-  const isModalRoute = modalScope !== null
-
-  // Remember the active task behind shell modals and for toggling back from the launcher.
+  // Remember the task last in view, for toggling back to it from home.
   useEffect(() => {
     if (parsedRoute.kind === "task") {
-      setBackgroundTaskId(parsedRoute.taskId)
       lastActiveTaskIdRef.current = parsedRoute.taskId
-    } else if (!isModalRoute) {
-      setBackgroundTaskId(null)
+      try {
+        sessionStorage.setItem(lastTaskKey(slug), parsedRoute.taskId)
+      } catch {
+        // Ignore storage errors
+      }
     }
-  }, [parsedRoute, isModalRoute])
+  }, [parsedRoute, slug])
 
-  // Drop the background task reference if that task closes or disappears while a modal is open.
-  useEffect(() => {
-    if (!backgroundTaskId) {
-      return
-    }
-    const stillOpen = tasks.some((t) => t.taskId === backgroundTaskId && t.runtime !== "closed")
-    if (!stillOpen) {
-      setBackgroundTaskId(null)
-    }
-  }, [backgroundTaskId, tasks])
-
-  const closeModal = useCallback(() => {
-    if (backgroundTaskId && tasks.some((t) => t.taskId === backgroundTaskId && t.runtime !== "closed")) {
-      navigate(`/tasks/${encodeURIComponent(backgroundTaskId)}`)
-
-      return
-    }
-    navigate("/")
-  }, [backgroundTaskId, tasks, navigate])
+  /** Goes on with the skill's task that changed last, or starts its first one. */
+  const continueSkill = useCallback(
+    (entry: SkillEntry) => {
+      const latest = [...entry.openTabs, ...entry.savedTabs].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))[0]
+      void openSkillTask(entry.skill, latest ? { taskId: latest.taskId } : {})
+    },
+    [openSkillTask],
+  )
 
   // Home and back: from home it returns to the task last in view, from anywhere else it goes home.
   const toggleHome = useCallback(() => {
     if (routeKind(routeRef.current).kind !== "home") {
-      setBackgroundTaskId(null)
       navigate("/")
 
       return
@@ -1912,7 +1481,7 @@ export function Studio({ bootstrap }: { readonly bootstrap: StudioBootstrap }) {
     }
   }, [navigate, prewarmAndFocus, tasks])
 
-  // Global Cmd/Ctrl+K toggles the launcher, which is home.
+  // Global Cmd/Ctrl+K toggles home.
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && !e.altKey && e.key.toLowerCase() === "k") {
@@ -1925,14 +1494,7 @@ export function Studio({ bootstrap }: { readonly bootstrap: StudioBootstrap }) {
     return () => window.removeEventListener("keydown", onKeyDown)
   }, [toggleHome])
 
-  const visibleTaskId =
-    parsedRoute.kind === "task"
-      ? parsedRoute.taskId
-      : isModalRoute
-        ? backgroundTaskId
-        : null
-
-  const showBasePanel = !visibleTaskId
+  const visibleTaskId = parsedRoute.kind === "task" ? parsedRoute.taskId : null
 
   const showLoadingLine = parsedRoute.kind === "task" && loadingTasks.has(parsedRoute.taskId)
 
@@ -1946,9 +1508,7 @@ export function Studio({ bootstrap }: { readonly bootstrap: StudioBootstrap }) {
       bootstrap,
       route,
       navigate,
-      projects,
-      activeProject,
-      selectProject,
+      workspace,
       skills,
       promptware,
       skillEntries,
@@ -1966,9 +1526,8 @@ export function Studio({ bootstrap }: { readonly bootstrap: StudioBootstrap }) {
       api,
       previewSettings,
       updateSettings,
-      addProject,
-      removeProject,
       openSkillTask,
+      continueSkill,
       loadSnapshots,
       requestSaveSnapshot,
       saveSnapshot,
@@ -1989,9 +1548,7 @@ export function Studio({ bootstrap }: { readonly bootstrap: StudioBootstrap }) {
       bootstrap,
       route,
       navigate,
-      projects,
-      activeProject,
-      selectProject,
+      workspace,
       skills,
       promptware,
       skillEntries,
@@ -2009,9 +1566,8 @@ export function Studio({ bootstrap }: { readonly bootstrap: StudioBootstrap }) {
       api,
       previewSettings,
       updateSettings,
-      addProject,
-      removeProject,
       openSkillTask,
+      continueSkill,
       loadSnapshots,
       requestSaveSnapshot,
       saveSnapshot,
@@ -2053,17 +1609,43 @@ export function Studio({ bootstrap }: { readonly bootstrap: StudioBootstrap }) {
           )}
 
           <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
-              {/* Base layer: home (default / behind modals) */}
-              <section
-                aria-hidden={!showBasePanel || undefined}
-                inert={!showBasePanel || isModalRoute || undefined}
-                className={cn(
-                  "absolute inset-0 flex min-h-0 flex-col bg-background",
-                  showBasePanel ? "visible z-10" : "pointer-events-none invisible z-0",
-                )}
-              >
-                <StudioHome active={parsedRoute.kind === "home"} />
-              </section>
+              {/* Skills (home), audit, settings, and one skill's views are pages of their own */}
+              {pageScope && (
+                <section className="absolute inset-0 z-10 flex min-h-0 flex-col bg-background">
+                  <StudioPage
+                    scope={pageScope}
+                    exiting={leaving === "saving"}
+                    callsElsewhere={held.elsewhere ?? 0}
+                    onExit={requestLeave}
+                  >
+                    {pageScope.kind === "workspace" ? (
+                      pageScope.view === "skills" ? (
+                        <SkillsMicroscope />
+                      ) : pageScope.view === "audit" ? (
+                        <AuditPage />
+                      ) : (
+                        <SettingsPage />
+                      )
+                    ) : pageScope.view === "audit" ? (
+                      <AuditPage skill={pageScope.skillSlug} />
+                    ) : pageScope.view === "settings" ? (
+                      <SkillSettingsPanel
+                        skill={pageScope.skillSlug}
+                        entry={skillEntries.find((e) => e.skill === pageScope.skillSlug)}
+                        apiSkill={skills.find((s) => s.name === pageScope.skillSlug)}
+                        hasSettings={Boolean(
+                          skills.find((s) => s.name === pageScope.skillSlug)?.hasSettings,
+                        )}
+                        port={bootstrap.port}
+                        projectSlug={slug}
+                        resolvedDark={resolvedDark}
+                      />
+                    ) : (
+                      <SkillsMicroscope />
+                    )}
+                  </StudioPage>
+                </section>
+              )}
 
               {/* Cold-load placeholder only when directly navigating/refreshing onto an unready task URL */}
               {parsedRoute.kind === "task" && !readyTaskIds.has(parsedRoute.taskId) && (
@@ -2090,7 +1672,7 @@ export function Studio({ bootstrap }: { readonly bootstrap: StudioBootstrap }) {
                     key={pid}
                     role="tabpanel"
                     aria-hidden={!visible || undefined}
-                    inert={!visible || isModalRoute || undefined}
+                    inert={!visible || undefined}
                     className={cn(
                       "absolute inset-0 flex min-h-0 flex-col bg-background",
                       visible ? "z-20 opacity-100" : "pointer-events-none z-0 opacity-0",
@@ -2116,104 +1698,53 @@ export function Studio({ bootstrap }: { readonly bootstrap: StudioBootstrap }) {
                   </section>
                 )
               })}
-
-              {/* Full-screen inset modal for all shell views (Skills Launcher, Audit, Settings, Promptware, New Workspace) */}
-              {modalScope && (
-                <StudioModal
-                  scope={modalScope}
-                  onClose={closeModal}
-                >
-                  {modalScope.kind === "new-workspace" ? (
-                    <div className="mx-auto flex min-h-0 w-full max-w-2xl flex-1 flex-col px-5 py-6">
-                      <ProjectPicker
-                        key={parsedRoute.kind === "new-workspace" ? parsedRoute.initialQuery ?? "" : ""}
-                        initialQuery={parsedRoute.kind === "new-workspace" ? parsedRoute.initialQuery ?? "" : ""}
-                        existingProjects={projects}
-                        autoFocus
-                        canClose
-                        fullHeight
-                        onSelectExisting={(proj) => {
-                          selectProject(proj.slug)
-                          navigate("/skills")
-                        }}
-                        onAdded={(created) => {
-                          selectProject(created.slug)
-                          navigate("/skills")
-                        }}
-                        onClose={closeModal}
-                      />
-                    </div>
-                  ) : modalScope.kind === "workspace" ? (
-                    modalScope.view === "skills" ? (
-                      <SkillsLauncher />
-                    ) : modalScope.view === "audit" ? (
-                      <AuditPage />
-                    ) : (
-                      <SettingsPage />
-                    )
-                  ) : modalScope.view === "audit" ? (
-                    <AuditPage skill={modalScope.skillSlug} />
-                  ) : modalScope.view === "settings" ? (
-                    <SkillSettingsPanel
-                      skill={modalScope.skillSlug}
-                      entry={skillEntries.find((e) => e.skill === modalScope.skillSlug)}
-                      apiSkill={skills.find((s) => s.name === modalScope.skillSlug)}
-                      hasSettings={Boolean(
-                        skills.find((s) => s.name === modalScope.skillSlug)?.hasSettings,
-                      )}
-                      port={bootstrap.port}
-                      projectSlug={activeProject?.slug}
-                      resolvedDark={resolvedDark}
-                    />
-                  ) : (
-                    <SkillsMicroscope />
-                  )}
-                </StudioModal>
-              )}
             </div>
 
           <StudioHeader
             shellActive={parsedRoute.kind === "home"}
-            groups={stripGroups}
-            collapsedGroups={collapsedGroups}
+            tabs={stripTabs}
             activeTaskId={activeTask?.taskId ?? null}
-            onSelectShell={toggleHome}
-            onToggleGroup={toggleStripGroup}
-            onOpenWorkspace={(projectSlug) => {
-              if (projectSlug) {
-                selectProject(projectSlug)
-              }
-              navigate("/skills")
-            }}
-            onSelectTab={(taskId, projectSlug) => {
+            workspace={workspace}
+            callsElsewhere={held.elsewhere ?? 0}
+            onSelectShell={() => navigate("/")}
+            onSelectTab={(taskId) => {
               if (parsedRoute.kind === "task" && parsedRoute.taskId === taskId) {
                 navigate("/")
 
                 return
               }
-              if (projectSlug && projectSlug !== activeProject?.slug) {
-                selectProject(projectSlug)
-              }
               void prewarmAndFocus(taskId)
             }}
-            onNewTab={(skillName, projectSlug) => {
-              const targetSlug = projectSlug ?? activeProject?.slug
-              void openSkillTask(skillName, targetSlug ? { projectSlug: targetSlug } : undefined)
-            }}
-            onShowInBabavoss={(skillName, projectSlug) => {
-              if (projectSlug && projectSlug !== activeProject?.slug) {
-                selectProject(projectSlug)
-              }
-              navigate(`/skills/${encodeURIComponent(skillName)}`)
-            }}
+            onNewTab={(skillName) => void openSkillTask(skillName)}
+            onShowInBabavoss={(skillName) => navigate(`/skills/${encodeURIComponent(skillName)}`)}
             onClearSelection={() => {
-              setBackgroundTaskId(null)
               if (parsedRoute.kind !== "home") {
                 navigate("/")
               }
             }}
           />
         </main>
+
+        <Dialog open={leaving === "asking"} onOpenChange={(open) => !open && setLeaving(null)}>
+          <DialogContent className="max-w-sm p-4" data-slot="leave-dialog">
+            <DialogHeader>
+              <DialogTitle className="text-body font-semibold">
+                {callsLostOnLeave === 1 ? "A call is waiting for you" : `${callsLostOnLeave} calls are waiting for you`}
+              </DialogTitle>
+              <DialogDescription>
+                Leaving {placeLabel(workspace)} unloads its tasks, and a call waiting in one of them fails.
+              </DialogDescription>
+            </DialogHeader>
+            <DialogFooter>
+              <Button size="sm" variant="ghost" onClick={() => setLeaving(null)}>
+                Stay
+              </Button>
+              <Button size="sm" onClick={() => void leaveWorkspace()}>
+                Leave anyway
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
 
         <Dialog open={saveDialogTaskId !== null} onOpenChange={(open) => !open && setSaveDialogTaskId(null)}>
           <DialogContent className="max-w-sm p-4">

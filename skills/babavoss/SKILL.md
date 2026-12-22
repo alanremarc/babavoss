@@ -15,8 +15,8 @@ description: >-
 ## When opening Baba Studio on this project
 
 - **Attend — Bootstrap `baba` before running commands:** Check `command -v baba`. If missing, download the static binary from `https://github.com/alanremarc/babavoss/releases/latest/download/baba-<os>-<arch>` (`linux-amd64`, `linux-arm64`, `darwin-amd64`, `darwin-arm64`) to `~/.local/bin/baba` and `chmod +x` (or build with `CGO_ENABLED=0 go build -o ~/.local/bin/baba ./backend/cmd/baba`).
-- **Attend — Open the project and share the URL:** Run `baba open`, then share the printed studio URL (`http://localhost:7777/w/<slug>/`) with the person.
-- **Attend — Offer daemon install when temporary:** If `baba open` reports `daemon: temporary`, share `http://localhost:7777/settings` (**Host → Daemon**) so the person can opt into the persistent port-`7777` service.
+- **Attend — Open the project and share the URL:** Run `baba open`, then share the printed studio URL (`http://localhost:7777/<slug>`) with the person.
+- **Attend — Offer daemon install when temporary:** If `baba open` reports `daemon: temporary`, share `http://localhost:7777/<slug>/settings` (**Host → Daemon**) so the person can opt into the persistent port-`7777` service.
 - **Mute — Installing the OS service silently:** Never run `baba service install` without the person's explicit consent.
 
 ## When operating any baba task

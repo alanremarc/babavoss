@@ -19,14 +19,13 @@ Release notes for `babavoss`, newest first. Pre-v1 releases are tagged `vX.Y.Z` 
 - **One journal per project:** entries live in `~/.babavoss/state/journals/`, shared by every worktree of a repository. They outlive the worktree and never appear in `git status`. An existing `.baba/journal.local.json` is no longer read and stays on disk.
 - **Traceable:** each entry records its checkout and the agent session that wrote it (`claude:`, `codex:`, or `t3:`).
 
-**Home is a launcher that starts any program of any workspace.**
+**One browser tab hosts one workspace.**
 
-- **No workspace to pick first:** a program that lives in one workspace starts in one click. Only a program every workspace has asks where to open.
-- **Tiles:** pin a program to keep it as a one-click tile, stored as `pins` in the user settings. Empty slots suggest your most used programs, counted from the audit log.
-- **Search:** the cursor starts in the field. `exp fin` and `Enter` opens `explorer` in `finance`.
-- **Continue by default:** starting a program continues its latest task there. `+` starts a new one.
-- **`Cmd/Ctrl+K`** goes to the launcher and back to the last task. The skills view it used to open is behind each workspace name.
-- **API:** `GET /__api/projects` lists each workspace's `programs`.
+- **Pick a workspace first:** `/` lists the workspaces, with git worktrees under their repository. The first path segment is always the workspace name: `/<workspace>/tasks/<taskId>`. Older links without it open the picker.
+- **Only this workspace:** the task bar, events, and waiting calls of a tab belong to its workspace. A dot on the workspace's tab tells you a call waits in another one.
+- **Switching keeps your work:** `Exit` in the top bar saves the live tasks, unloads them, and returns to the picker. They reopen when you come back.
+- **Home is the skills list:** a row opens the skill's Promptware, play continues its latest task, and unfolding a row lists its tasks.
+- **Pages instead of modals:** Skills, Audit, and Settings fill the page under one top bar. `Cmd/Ctrl+K` goes home and back to the last task.
 
 **Removed: what is not about tasks.** Breaking for anyone who relied on it.
 

@@ -11,6 +11,8 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/coder/websocket"
@@ -700,9 +702,51 @@ func (d *Daemon) OpenTask(ctx context.Context, req contracts.ApiOpenTaskRequest)
 		Runtime:   snap.Runtime,
 		Gen:       snap.Gen,
 		URL:       fmt.Sprintf("http://%s.%s.localhost:%d/", skill.Name, taskID, d.Port()),
-		StudioURL: fmt.Sprintf("http://localhost:%d/tasks/%s", d.Port(), url.PathEscape(taskID)),
+		StudioURL: d.studioTaskURL(ctx, projectDir, taskID),
 		Resumed:   resumed,
 	}, nil
+}
+
+// SuspendWorkspace checkpoints a workspace's tasks before the browser tab hosting them moves to another workspace.
+// It covers what quiet acts left out of the last save. The tasks stay open, so the workspace returns as it was.
+func (d *Daemon) SuspendWorkspace(ctx context.Context, projectDir string) contracts.ApiSuspendWorkspaceResponse {
+	ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
+	defer cancel()
+	want := absCleanPath(projectDir)
+
+	d.slotsMu.RLock()
+	slots := make([]*taskRuntimeSlot, 0, len(d.slots))
+	for _, slot := range d.slots {
+		if absCleanPath(slot.getProjectDir()) == want {
+			slots = append(slots, slot)
+		}
+	}
+	d.slotsMu.RUnlock()
+
+	var saved atomic.Int32
+	var wg sync.WaitGroup
+	for _, slot := range slots {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			// A task busy past the deadline keeps its last save, which already holds every acknowledged change.
+			if slot.acquire(ctx) != nil {
+				return
+			}
+			defer slot.release()
+			leader := d.getLeaderClient(slot)
+			snap, ok := d.tasks.Get(slot.taskID)
+			if leader == nil || !ok {
+				return
+			}
+			if d.persistCheckpoint(ctx, slot, leader, snap.Gen) == nil {
+				saved.Add(1)
+			}
+		}()
+	}
+	wg.Wait()
+
+	return contracts.ApiSuspendWorkspaceResponse{OK: true, Saved: int(saved.Load())}
 }
 
 // CloseTask checkpoints and shuts down an active task while keeping its save checkpoint resumable.
@@ -1979,7 +2023,7 @@ func (d *Daemon) ListTasks(ctx context.Context, includeClosed, drainNotices bool
 			Gen:           snap.Gen,
 			Route:         snap.Route,
 			URL:           fmt.Sprintf("http://%s.%s.localhost:%d/", snap.Skill, snap.TaskID, port),
-			StudioURL:     fmt.Sprintf("http://localhost:%d/tasks/%s", port, url.PathEscape(snap.TaskID)),
+			StudioURL:     d.studioTaskURL(ctx, snap.ProjectDir, snap.TaskID),
 			UpdatedAt:     snap.UpdatedAt,
 			HasSave:       hasSave,
 			SnapshotCount: snapCount,
@@ -2021,7 +2065,7 @@ func (d *Daemon) ListTasks(ctx context.Context, includeClosed, drainNotices bool
 				Gen:           gen,
 				Route:         "/",
 				URL:           fmt.Sprintf("http://%s.%s.localhost:%d/", rec.Skill, rec.TaskID, port),
-				StudioURL:     fmt.Sprintf("http://localhost:%d/tasks/%s", port, url.PathEscape(rec.TaskID)),
+				StudioURL:     d.studioTaskURL(ctx, projectDir, rec.TaskID),
 				UpdatedAt:     updatedAt,
 				HasSave:       hasSave,
 				SnapshotCount: snapCount,
@@ -2040,7 +2084,7 @@ func (d *Daemon) ListTasks(ctx context.Context, includeClosed, drainNotices bool
 					Gen:           env.Gen,
 					Route:         "/",
 					URL:           fmt.Sprintf("http://%s.%s.localhost:%d/", env.Skill, env.TaskID, port),
-					StudioURL:     fmt.Sprintf("http://localhost:%d/tasks/%s", port, url.PathEscape(env.TaskID)),
+					StudioURL:     d.studioTaskURL(ctx, env.ProjectDir, env.TaskID),
 					UpdatedAt:     env.SavedAt,
 					HasSave:       true,
 					SnapshotCount: snapCount,
@@ -2071,6 +2115,59 @@ func (d *Daemon) ListTasks(ctx context.Context, includeClosed, drainNotices bool
 		Notices: notices,
 		Tasks:   tasks,
 	}, nil
+}
+
+// tasksIn keeps the tasks of one workspace, or all of them when projectDir is empty.
+func tasksIn(tasks []contracts.ApiTaskSummary, projectDir string) []contracts.ApiTaskSummary {
+	if projectDir == "" {
+		return tasks
+	}
+	own := make([]contracts.ApiTaskSummary, 0, len(tasks))
+	for _, task := range tasks {
+		if absCleanPath(task.ProjectDir) == projectDir {
+			own = append(own, task)
+		}
+	}
+	return own
+}
+
+// taskProjectDir finds the workspace a task belongs to, or "" when no record of the task is left.
+func (d *Daemon) taskProjectDir(ctx context.Context, taskID string) string {
+	dir := ""
+	if slot := d.getSlot(taskID); slot != nil {
+		dir = slot.getProjectDir()
+	}
+	if dir == "" {
+		if rec, ok := d.getOpenTask(taskID); ok {
+			dir = rec.ProjectDir
+		}
+	}
+	if dir == "" {
+		if saved, err := d.saves.Load(ctx, taskID); err == nil && saved != nil {
+			dir = saved.ProjectDir
+		}
+	}
+	if dir == "" {
+		return ""
+	}
+	return absCleanPath(dir)
+}
+
+// studioURL links to a place inside a workspace. A folder that is not registered has no address, so it links to the picker.
+func (d *Daemon) studioURL(ctx context.Context, projectDir, place string) string {
+	base := fmt.Sprintf("http://localhost:%d/", d.Port())
+	if strings.TrimSpace(projectDir) == "" {
+		return base
+	}
+	rec, err := d.projects.GetByPath(ctx, absCleanPath(projectDir))
+	if err != nil || rec == nil {
+		return base
+	}
+	return base + url.PathEscape(rec.Slug) + place
+}
+
+func (d *Daemon) studioTaskURL(ctx context.Context, projectDir, taskID string) string {
+	return d.studioURL(ctx, projectDir, "/tasks/"+url.PathEscape(taskID))
 }
 
 // --- Audit & Diagnostics ---
@@ -2538,9 +2635,6 @@ func applyPatchInMemory(base contracts.StudioSettings, patch contracts.StudioSet
 		out.Scale = *clean.Scale
 	}
 	out.Calls = core.OverlayCallControls(out.Calls, clean.Calls)
-	if clean.Pins != nil {
-		out.Pins = *clean.Pins
-	}
 	return out
 }
 
@@ -2553,8 +2647,7 @@ func isSettingsPatchEmpty(p contracts.StudioSettingsPatch) bool {
 		p.Side == nil &&
 		p.Motion == nil &&
 		p.Scale == nil &&
-		p.Calls == nil &&
-		p.Pins == nil
+		p.Calls == nil
 }
 
 // PreviewSettings broadcasts live appearance_push over WS without persisting to disk.
@@ -2623,7 +2716,8 @@ func (d *Daemon) UpdateSettings(ctx context.Context, req SettingsUpdateRequest) 
 	} else {
 		d.pushAppearanceToSlots(next, resolvedDir)
 	}
-	d.emitStudioEvent(contracts.StudioEventSettingsChanged, next)
+	// Each open Studio reads its own effective settings; these belong to one workspace.
+	d.emitStudioEvent(contracts.StudioEventSettingsChanged, nil)
 	return next, nil
 }
 
@@ -2659,47 +2753,13 @@ func (d *Daemon) resolveRequestProjectDir(ctx context.Context, u *url.URL) strin
 	return d.defaultProjectDir
 }
 
-type programKey struct {
-	skill      string
-	projectDir string
-}
-
-// programUses counts, per program and workspace, the distinct hours it was in use according to the audit log.
-// It only orders suggestions, so a count up to ten minutes old is fine.
-func (d *Daemon) programUses(ctx context.Context) map[programKey]int {
-	d.usesMu.Lock()
-	defer d.usesMu.Unlock()
-	if d.uses != nil && time.Since(d.usesRead) < 10*time.Minute {
-		return d.uses
-	}
-	events, err := d.audit.Read(ctx, "")
-	if err != nil {
-		return d.uses
-	}
-
-	type useHour struct {
-		programKey
-		hour string
-	}
-	seen := make(map[useHour]struct{})
-	uses := make(map[programKey]int)
-	for _, ev := range events {
-		if (ev.Actor != contracts.AuditActorPerson && ev.Kind != contracts.AuditKindAct) || len(ev.TS) < len("2006-01-02T15") {
-			continue
-		}
-		key := programKey{ev.Skill, ev.ProjectDir}
-		hour := useHour{key, ev.TS[:len("2006-01-02T15")]}
-		if _, counted := seen[hour]; !counted {
-			seen[hour] = struct{}{}
-			uses[key]++
-		}
-	}
-	d.uses, d.usesRead = uses, time.Now()
-	return uses
-}
-
 // ListProjects returns all registered project workspaces enriched with skill and task counts.
 func (d *Daemon) ListProjects(ctx context.Context) (contracts.ApiProjectsResponse, error) {
+	return d.listProjectsIn(ctx, "")
+}
+
+// listProjectsIn is ListProjects limited to the workspace at onlyDir, or every workspace when onlyDir is empty.
+func (d *Daemon) listProjectsIn(ctx context.Context, onlyDir string) (contracts.ApiProjectsResponse, error) {
 	if ctx == nil {
 		ctx = context.Background()
 	}
@@ -2714,27 +2774,19 @@ func (d *Daemon) ListProjects(ctx context.Context) (contracts.ApiProjectsRespons
 	defaultAbs := absCleanPath(d.defaultProjectDir)
 	defaultSlug := ""
 	homeDir, _ := os.UserHomeDir()
-	uses := d.programUses(ctx)
 
 	for _, rec := range records {
 		normalized := absCleanPath(rec.Path)
+		if onlyDir != "" && normalized != onlyDir {
+			continue
+		}
 		info, statErr := os.Stat(normalized)
 		exists := statErr == nil && info.IsDir()
 
-		programs := []contracts.ApiProjectProgram{}
 		skillCount := 0
 		if exists {
 			if discovered, discErr := d.registry.Discover(ctx, normalized); discErr == nil {
 				skillCount = len(discovered)
-				for _, skill := range discovered {
-					if skill.UIPath != "" {
-						programs = append(programs, contracts.ApiProjectProgram{
-							Name:   skill.Name,
-							Source: skill.Source,
-							Uses:   uses[programKey{skill.Name, normalized}],
-						})
-					}
-				}
 			}
 		}
 
@@ -2775,7 +2827,6 @@ func (d *Daemon) ListProjects(ctx context.Context) (contracts.ApiProjectsRespons
 			RepoRoot:      gitMeta.RepoRoot,
 			Exists:        exists,
 			SkillCount:    skillCount,
-			Programs:      programs,
 			OpenTasks:     openTasks,
 			SavedTasks:    savedTasks,
 		})
@@ -2822,7 +2873,6 @@ func (d *Daemon) AddProject(ctx context.Context, req contracts.ApiAddProjectRequ
 	return contracts.ApiProjectSummary{
 		ProjectRecord: rec,
 		Exists:        true,
-		Programs:      []contracts.ApiProjectProgram{},
 	}, nil
 }
 

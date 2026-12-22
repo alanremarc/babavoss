@@ -91,6 +91,21 @@ func parsePromptwareScope(raw string) salience.PromptwareScope {
 	}
 }
 
+// requestScope reads the ?project= a browser tab is limited to. Without one the request covers every workspace.
+// An unknown workspace is answered with 404, never with another workspace's data.
+func (d *Daemon) requestScope(w http.ResponseWriter, r *http.Request) (string, bool) {
+	slug := strings.TrimSpace(r.URL.Query().Get("project"))
+	if slug == "" {
+		return "", true
+	}
+	dir := d.resolveProjectDirFromParams(r.Context(), slug, "")
+	if dir == "" {
+		writeJSON(w, http.StatusNotFound, apiErrorBody(contracts.E_NOT_FOUND, fmt.Sprintf(`project "%s" not found`, slug)))
+		return "", false
+	}
+	return absCleanPath(dir), true
+}
+
 func (d *Daemon) handleAPI(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	path := r.URL.Path
@@ -112,7 +127,10 @@ func (d *Daemon) handleAPI(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if r.Method == http.MethodGet && path == "/__api/events" {
-		d.handleEventsStream(w, r)
+		scopeDir, ok := d.requestScope(w, r)
+		if ok {
+			d.handleEventsStream(w, r, scopeDir)
+		}
 		return
 	}
 
@@ -126,7 +144,11 @@ func (d *Daemon) handleAPI(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, res)
 
 	case r.Method == http.MethodGet && path == "/__api/projects":
-		res, err := d.ListProjects(ctx)
+		scopeDir, ok := d.requestScope(w, r)
+		if !ok {
+			return
+		}
+		res, err := d.listProjectsIn(ctx, scopeDir)
 		if err != nil {
 			d.writeInternalError(w, r, err)
 			return
@@ -224,11 +246,16 @@ func (d *Daemon) handleAPI(w http.ResponseWriter, r *http.Request) {
 	case r.Method == http.MethodGet && path == "/__api/tasks":
 		includeClosed := r.URL.Query().Get("all") == "1"
 		drain := r.URL.Query().Get("peek") != "1"
+		scopeDir, ok := d.requestScope(w, r)
+		if !ok {
+			return
+		}
 		res, err := d.ListTasks(ctx, includeClosed, drain)
 		if err != nil {
 			d.writeInternalError(w, r, err)
 			return
 		}
+		res.Tasks = tasksIn(res.Tasks, scopeDir)
 		writeJSON(w, http.StatusOK, res)
 
 	case strings.HasPrefix(path, "/__api/tasks/") && len(strings.Split(strings.TrimPrefix(path, "/__api/tasks/"), "/")) >= 2:
@@ -339,6 +366,19 @@ func (d *Daemon) handleAPI(w http.ResponseWriter, r *http.Request) {
 		}
 		writeJSON(w, http.StatusOK, res)
 
+	case r.Method == http.MethodPost && path == "/__api/suspend":
+		var body contracts.ApiSuspendWorkspaceRequest
+		if err := decodeJSONBody(r, &body); err != nil {
+			d.writeInternalError(w, r, err)
+			return
+		}
+		dir := d.resolveProjectDirFromParams(ctx, body.Project, "")
+		if dir == "" {
+			writeJSON(w, http.StatusNotFound, apiErrorBody(contracts.E_NOT_FOUND, fmt.Sprintf(`project "%s" not found`, body.Project)))
+			return
+		}
+		writeJSON(w, http.StatusOK, d.SuspendWorkspace(ctx, dir))
+
 	case r.Method == http.MethodPost && path == "/__api/close":
 		var body struct {
 			contracts.ApiCloseTaskRequest
@@ -428,7 +468,9 @@ func (d *Daemon) handleAPI(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, d.PerformBatch(ctx, body.ApiBatchRequest))
 
 	case r.Method == http.MethodGet && path == "/__api/calls":
-		writeJSON(w, http.StatusOK, contracts.ApiHeldCallsResponse{Calls: d.held.list()})
+		if scopeDir, ok := d.requestScope(w, r); ok {
+			writeJSON(w, http.StatusOK, d.heldCallsIn(ctx, scopeDir))
+		}
 
 	case r.Method == http.MethodPost && strings.HasPrefix(path, "/__api/calls/"):
 		var body contracts.ApiAnswerCallRequest

@@ -23,7 +23,7 @@ import type {
   ApiProjectSummary,
   FsDirectoryEntry,
 } from "../sdk/contracts/index.ts"
-import { useStudio } from "./context.tsx"
+import type { HostApi } from "./host-connection.ts"
 import { WorkspaceAvatar } from "./icons.tsx"
 import { plural, RING } from "./skills/parts.tsx"
 
@@ -128,6 +128,7 @@ function entryMeta(entry: FsDirectoryEntry): string {
 }
 
 export function ProjectPicker({
+  api,
   existingProjects,
   initialQuery = "",
   autoFocus = true,
@@ -138,6 +139,7 @@ export function ProjectPicker({
   onAdded,
   onClose,
 }: {
+  readonly api: HostApi
   readonly existingProjects: readonly ApiProjectSummary[]
   readonly initialQuery?: string
   readonly autoFocus?: boolean
@@ -148,7 +150,6 @@ export function ProjectPicker({
   readonly onAdded: (project: ApiProjectSummary) => void
   readonly onClose?: () => void
 }) {
-  const { api, addProject } = useStudio()
   const [query, setQuery] = useState(initialQuery)
   const [browseForced, setBrowseForced] = useState(false)
   const [discovered, setDiscovered] = useState<ApiFsDiscoverResponse | null>(null)
@@ -316,15 +317,22 @@ export function ProjectPicker({
       setSubmittingPath(targetPath)
       setError(null)
       try {
-        const created = await addProject(targetPath, friendlyName)
-        onAdded(created)
+        const created = await api<ApiProjectSummary & { error?: { message: string } }>("/__api/projects", {
+          method: "POST",
+          body: JSON.stringify({ path: targetPath, ...(friendlyName ? { name: friendlyName } : {}) }),
+        })
+        if (created.error) {
+          setError(created.error.message)
+        } else {
+          onAdded(created)
+        }
       } catch (err) {
         setError(err instanceof Error ? err.message : String(err))
       } finally {
         setSubmittingPath(null)
       }
     },
-    [addProject, existingByPath, onAdded, onSelectExisting],
+    [api, existingByPath, onAdded, onSelectExisting],
   )
 
   const enterDirectory = useCallback(

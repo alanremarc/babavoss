@@ -313,7 +313,7 @@ type Daemon struct {
 	settingsOriginDir map[string]string
 
 	sseMu        sync.RWMutex
-	sseListeners map[chan contracts.StudioEvent]struct{}
+	sseListeners map[chan scopedEvent]string
 
 	held heldCalls
 
@@ -332,10 +332,6 @@ type Daemon struct {
 	serviceCacheMu  sync.Mutex
 	cachedService   contracts.ServiceStatus
 	cachedServiceAt time.Time
-
-	usesMu   sync.Mutex
-	uses     map[programKey]int
-	usesRead time.Time
 
 	logMu     sync.Mutex
 	logWriter io.Writer
@@ -396,7 +392,7 @@ func New(opts Options) *Daemon {
 		openTaskOrder:        make([]string, 0),
 		settingsClients:      make(map[string]*settingsSocketClient),
 		settingsOriginDir:    make(map[string]string),
-		sseListeners:         make(map[chan contracts.StudioEvent]struct{}),
+		sseListeners:         make(map[chan scopedEvent]string),
 		lastCPUTime:          sampleProcessCPUTime(),
 		lastCPUAt:            time.Now(),
 		closingCh:            make(chan struct{}),
@@ -689,21 +685,29 @@ func (d *Daemon) Stop(ctx context.Context) error {
 
 // --- Studio Event SSE ---
 
+// scopedEvent is a Studio event with the workspace it concerns, or "" when it concerns all of them.
+type scopedEvent struct {
+	contracts.StudioEvent
+	projectDir string
+}
+
 func (d *Daemon) emitStudioEvent(kind contracts.StudioEventKind, payload any) {
-	ev := contracts.StudioEvent{
-		Type:    kind,
-		At:      nowISO(),
-		Payload: payload,
+	ev := scopedEvent{StudioEvent: contracts.StudioEvent{Type: kind, At: nowISO(), Payload: payload}}
+	switch p := payload.(type) {
+	case map[string]any:
+		if taskID, ok := p["taskId"].(string); ok {
+			ev.projectDir = d.taskProjectDir(context.Background(), taskID)
+		}
+	case contracts.AuditEvent:
+		ev.projectDir = p.ProjectDir
 	}
 
 	d.sseMu.RLock()
-	listeners := make([]chan contracts.StudioEvent, 0, len(d.sseListeners))
-	for ch := range d.sseListeners {
-		listeners = append(listeners, ch)
-	}
-	d.sseMu.RUnlock()
-
-	for _, ch := range listeners {
+	defer d.sseMu.RUnlock()
+	for ch, scopeDir := range d.sseListeners {
+		if scopeDir != "" && ev.projectDir != "" && scopeDir != ev.projectDir {
+			continue
+		}
 		select {
 		case ch <- ev:
 		default:
@@ -712,15 +716,16 @@ func (d *Daemon) emitStudioEvent(kind contracts.StudioEventKind, payload any) {
 	}
 }
 
-func (d *Daemon) addSSEListener() chan contracts.StudioEvent {
-	ch := make(chan contracts.StudioEvent, 64)
+// addSSEListener subscribes to the events of one workspace, or of all when projectDir is empty.
+func (d *Daemon) addSSEListener(projectDir string) chan scopedEvent {
+	ch := make(chan scopedEvent, 64)
 	d.sseMu.Lock()
-	d.sseListeners[ch] = struct{}{}
+	d.sseListeners[ch] = projectDir
 	d.sseMu.Unlock()
 	return ch
 }
 
-func (d *Daemon) removeSSEListener(ch chan contracts.StudioEvent) {
+func (d *Daemon) removeSSEListener(ch chan scopedEvent) {
 	d.sseMu.Lock()
 	delete(d.sseListeners, ch)
 	d.sseMu.Unlock()
@@ -734,7 +739,7 @@ func (d *Daemon) closeAllSSE() {
 	d.sseMu.Unlock()
 }
 
-func (d *Daemon) handleEventsStream(w http.ResponseWriter, r *http.Request) {
+func (d *Daemon) handleEventsStream(w http.ResponseWriter, r *http.Request, scopeDir string) {
 	flusher, ok := w.(http.Flusher)
 	if !ok {
 		writeJSON(w, http.StatusInternalServerError, apiErrorBody(contracts.E_INTERNAL, "streaming unsupported"))
@@ -751,7 +756,7 @@ func (d *Daemon) handleEventsStream(w http.ResponseWriter, r *http.Request) {
 	}
 	flusher.Flush()
 
-	ch := d.addSSEListener()
+	ch := d.addSSEListener(scopeDir)
 	defer d.removeSSEListener(ch)
 
 	ticker := time.NewTicker(sseHeartbeatInterval)
@@ -767,7 +772,10 @@ func (d *Daemon) handleEventsStream(w http.ResponseWriter, r *http.Request) {
 		case <-d.doneCh:
 			return
 		case ev := <-ch:
-			raw, err := json.Marshal(ev)
+			if ev.Type == contracts.StudioEventCallsChanged {
+				ev.Payload = d.heldCallsIn(ctx, scopeDir)
+			}
+			raw, err := json.Marshal(ev.StudioEvent)
 			if err != nil {
 				continue
 			}
@@ -857,15 +865,18 @@ func toEmbedSettings(s contracts.StudioSettings) *studioembed.StudioSettings {
 	}
 }
 
+// studioInitialState hydrates one browser tab: the shell of one workspace when ProjectSlug is set, the picker otherwise.
 type studioInitialState struct {
-	ProjectSlug     string                             `json:"projectSlug,omitempty"`
-	Projects        []contracts.ApiProjectSummary      `json:"projects"`
-	Skills          []contracts.ApiSkillSummary        `json:"skills"`
-	Tasks           []contracts.ApiTaskSummary         `json:"tasks"`
-	HeldCalls       []contracts.HeldCall               `json:"heldCalls"`
-	Status          *contracts.ApiStatusResponse       `json:"status,omitempty"`
-	LayeredSettings *contracts.LayeredSettingsSnapshot `json:"layeredSettings,omitempty"`
-	Promptware      *salience.SkillsView               `json:"promptware,omitempty"`
+	ProjectSlug      string                             `json:"projectSlug,omitempty"`
+	UnknownWorkspace string                             `json:"unknownWorkspace,omitempty"`
+	Projects         []contracts.ApiProjectSummary      `json:"projects"`
+	Skills           []contracts.ApiSkillSummary        `json:"skills"`
+	Tasks            []contracts.ApiTaskSummary         `json:"tasks"`
+	HeldCalls        []contracts.HeldCall               `json:"heldCalls"`
+	CallsElsewhere   int                                `json:"callsElsewhere,omitempty"`
+	Status           *contracts.ApiStatusResponse       `json:"status,omitempty"`
+	LayeredSettings  *contracts.LayeredSettingsSnapshot `json:"layeredSettings,omitempty"`
+	Promptware       *salience.SkillsView               `json:"promptware,omitempty"`
 }
 
 func findProjectBySlug(projects []contracts.ApiProjectSummary, slug string) *contracts.ApiProjectSummary {
@@ -877,64 +888,10 @@ func findProjectBySlug(projects []contracts.ApiProjectSummary, slug string) *con
 	return nil
 }
 
-func findProjectByDir(projects []contracts.ApiProjectSummary, dir string) *contracts.ApiProjectSummary {
-	if strings.TrimSpace(dir) == "" {
-		return nil
-	}
-	want := absCleanPath(dir)
-	for i := range projects {
-		if absCleanPath(projects[i].Path) == want {
-			return &projects[i]
-		}
-	}
-	return nil
-}
-
-func (d *Daemon) resolveStudioInitialProject(ctx context.Context, r *http.Request, projects []contracts.ApiProjectSummary) *contracts.ApiProjectSummary {
-	parts := strings.Split(strings.Trim(r.URL.Path, "/"), "/")
-	if len(parts) >= 2 && parts[0] == "w" && parts[1] != "" {
-		slug, err := url.PathUnescape(parts[1])
-		if err != nil {
-			slug = parts[1]
-		}
-		if found := findProjectBySlug(projects, slug); found != nil {
-			return found
-		}
-	}
-
-	if len(parts) >= 2 && parts[0] == "tasks" && parts[1] != "" {
-		taskID, err := url.PathUnescape(parts[1])
-		if err != nil {
-			taskID = parts[1]
-		}
-		var taskDir string
-		if slot := d.getSlot(taskID); slot != nil {
-			taskDir = slot.getProjectDir()
-		} else if saved, sErr := d.saves.Load(ctx, taskID); sErr == nil && saved != nil {
-			taskDir = saved.ProjectDir
-		}
-		if found := findProjectByDir(projects, taskDir); found != nil {
-			return found
-		}
-	}
-
-	if c, err := r.Cookie("baba_project"); err == nil {
-		raw := c.Value
-		if unescaped, uErr := url.QueryUnescape(raw); uErr == nil {
-			raw = unescaped
-		}
-		slug := strings.TrimSpace(raw)
-		if slug != "" {
-			if found := findProjectBySlug(projects, slug); found != nil {
-				return found
-			}
-		}
-	}
-
-	if len(projects) > 0 {
-		return &projects[0]
-	}
-	return nil
+// workspaceSlug reads the workspace from the first segment of a Studio path. Only the URL decides which workspace a tab hosts.
+func workspaceSlug(urlPath string) string {
+	first, _, _ := strings.Cut(strings.TrimPrefix(urlPath, "/"), "/")
+	return first
 }
 
 func (d *Daemon) serveStudio(w http.ResponseWriter, r *http.Request) {
@@ -954,70 +911,49 @@ func (d *Daemon) serveStudio(w http.ResponseWriter, r *http.Request) {
 
 	ctx := r.Context()
 	projectsRes, _ := d.ListProjects(ctx)
-	projectsList := projectsRes.Projects
-	if projectsList == nil {
-		projectsList = []contracts.ApiProjectSummary{}
-	}
+	slug := workspaceSlug(r.URL.Path)
+	workspace := findProjectBySlug(projectsRes.Projects, slug)
 
-	activeProj := d.resolveStudioInitialProject(ctx, r, projectsList)
-	var activeSlug, activeDir string
-	if activeProj != nil {
-		activeSlug = activeProj.Slug
-		activeDir = activeProj.Path
+	initial := &studioInitialState{}
+	workspaceDir := ""
+	if workspace == nil {
+		// The picker: every workspace, and nothing from inside any of them.
+		initial.UnknownWorkspace = slug
+		initial.Projects = projectsRes.Projects
+		initial.Tasks = []contracts.ApiTaskSummary{}
+		initial.Skills = []contracts.ApiSkillSummary{}
+	} else {
+		workspaceDir = absCleanPath(workspace.Path)
+		initial.ProjectSlug = workspace.Slug
+		initial.Projects = []contracts.ApiProjectSummary{*workspace}
+		tasksRes, _ := d.ListTasks(ctx, true, false)
+		initial.Tasks = tasksIn(tasksRes.Tasks, workspaceDir)
+		skillsRes, _ := d.ListSkills(ctx, workspaceDir, "project")
+		initial.Skills = skillsRes.Skills
+		if statusRes, statusErr := d.GetStatus(ctx); statusErr == nil {
+			initial.Status = &statusRes
+		}
+		pw := salience.ListPromptwareWorkspace(workspaceDir, d.promptwareExtraHomeDir(), salience.ScopeProject)
+		initial.Promptware = &pw
 	}
+	held := d.heldCallsIn(ctx, workspaceDir)
+	initial.HeldCalls, initial.CallsElsewhere = held.Calls, held.Elsewhere
 
 	settings := contracts.DefaultStudioSettings
-	var layeredPtr *contracts.LayeredSettingsSnapshot
-	if layered, err := d.GetLayeredSettings(ctx, activeDir); err == nil {
+	if layered, err := d.GetLayeredSettings(ctx, workspaceDir); err == nil {
 		settings = layered.Effective
-		layeredCopy := layered
-		layeredPtr = &layeredCopy
+		initial.LayeredSettings = &layered
 	}
 
-	tasksRes, _ := d.ListTasks(ctx, true, false)
-	tasksList := tasksRes.Tasks
-	if tasksList == nil {
-		tasksList = []contracts.ApiTaskSummary{}
+	projectDir := workspaceDir
+	if projectDir == "" {
+		projectDir = d.defaultProjectDir
 	}
-
-	skillScope := "user"
-	if activeDir != "" {
-		skillScope = "project"
-	}
-	skillsRes, _ := d.ListSkills(ctx, activeDir, skillScope)
-	skillsList := skillsRes.Skills
-	if skillsList == nil {
-		skillsList = []contracts.ApiSkillSummary{}
-	}
-
-	var statusPtr *contracts.ApiStatusResponse
-	if statusRes, statusErr := d.GetStatus(ctx); statusErr == nil {
-		statusCopy := statusRes
-		statusPtr = &statusCopy
-	}
-
-	pwScope := salience.ScopeHome
-	if activeDir != "" {
-		pwScope = salience.ScopeProject
-	}
-	pw := salience.ListPromptwareWorkspace(activeDir, d.promptwareExtraHomeDir(), pwScope)
-
-	initial := &studioInitialState{
-		ProjectSlug:     activeSlug,
-		Projects:        projectsList,
-		Skills:          skillsList,
-		Tasks:           tasksList,
-		HeldCalls:       d.held.list(),
-		Status:          statusPtr,
-		LayeredSettings: layeredPtr,
-		Promptware:      &pw,
-	}
-
 	html := studioembed.RenderStudioHTML(studioembed.RenderOptions{
 		Port:       d.Port(),
 		Token:      d.token,
 		BootID:     d.bootID,
-		ProjectDir: d.defaultProjectDir,
+		ProjectDir: projectDir,
 		Version:    DaemonVersion,
 		Settings:   toEmbedSettings(settings),
 		Initial:    initial,

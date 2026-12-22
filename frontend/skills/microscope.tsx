@@ -1,7 +1,7 @@
 // 5-level Salience GFM Skill Microscope orchestrator with Header.Crumb, scrubbable Ladder, keyboard zoom, and Baba launcher
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react"
-import { RefreshCwIcon } from "lucide-react"
+import { PlayIcon, RefreshCwIcon } from "lucide-react"
 import { Button, cn, Content, Header, usePref } from "babavoss/ui"
 import {
   docOf,
@@ -21,6 +21,7 @@ import {
   type Zoom,
 } from "./salience/index.ts"
 import { useStudio } from "../context.tsx"
+import { PageBar } from "../studio-page.tsx"
 import { FramingLevel } from "./framing.tsx"
 import { Ladder, type Step } from "./ladder.tsx"
 import { CameFromContext, Run } from "./parts.tsx"
@@ -48,48 +49,30 @@ function usePrevious(route: string): string | undefined {
   return seen.route === route ? seen.previous : seen.route
 }
 
-function stripWorkspacePrefix(pathname: string): string {
-  const match = /^\/w\/[^/]+(\/.*)?$/.exec(pathname)
-
-  if (!match) {
-    return pathname
-  }
-
-  return match[1] || "/skills"
-}
-
 export function SkillsMicroscope() {
-  const { promptware, refreshCore, route, navigate, api, activeProject } = useStudio()
-  const workspace = promptware
+  const { promptware, skillEntries, continueSkill, refreshCore, route, navigate, api, workspace } = useStudio()
+  const skillsView = promptware
   const [detailCache, setDetailCache] = useState<Record<string, SkillDetailView>>({})
-  const [loading, setLoading] = useState(workspace === null)
+  const [loading, setLoading] = useState(skillsView === null)
   const [dim, setDim] = usePref<boolean>("babavoss.skills.dimMechanics", true)
   const [stageEl, setStageEl] = useState<HTMLDivElement | null>(null)
-  const projectSlug = activeProject?.slug
-  const isProjectScoped = Boolean(projectSlug)
-  const subRoute = useMemo(() => stripWorkspacePrefix(route), [route])
-  const previous = usePrevious(subRoute)
-  const zoom = useMemo<Zoom>(() => parseZoom(subRoute) ?? { kind: "workspace", level: 1 }, [subRoute])
+  const previous = usePrevious(route)
+  const zoom = useMemo<Zoom>(() => parseZoom(route) ?? { kind: "workspace", level: 1 }, [route])
   const slug = zoom.kind === "workspace" ? undefined : zoom.slug
-  const scope = isProjectScoped ? "project" : "home"
-  const projectQuery = projectSlug
-    ? `?project=${encodeURIComponent(projectSlug)}&scope=project`
-    : `?scope=${scope}`
-  const cacheKey = slug ? `${scope}:${projectSlug ?? "home"}:${slug}` : undefined
-  const skill = cacheKey ? detailCache[cacheKey] : undefined
+  const projectQuery = `?project=${encodeURIComponent(workspace.slug)}&scope=project`
+  const skill = slug ? detailCache[slug] : undefined
   const detailRef = useRef(detailCache)
   detailRef.current = detailCache
 
   useEffect(() => {
-    setLoading(workspace === null)
-  }, [workspace])
+    setLoading(skillsView === null)
+  }, [skillsView])
 
   const refreshSkill = async (targetSlug: string) => {
     try {
       const det = await api<SkillDetailView>(`/__api/promptware/${encodeURIComponent(targetSlug)}${projectQuery}`)
       if (det && "slug" in det) {
-        const key = `${scope}:${projectSlug ?? "home"}:${targetSlug}`
-        setDetailCache((prev) => ({ ...prev, [key]: det }))
+        setDetailCache((prev) => ({ ...prev, [targetSlug]: det }))
       }
     } catch {
       // Ignore missing skill
@@ -97,10 +80,10 @@ export function SkillsMicroscope() {
   }
 
   useEffect(() => {
-    if (slug && cacheKey && !detailRef.current[cacheKey]) {
+    if (slug && !detailRef.current[slug]) {
       void refreshSkill(slug)
     }
-  }, [slug, cacheKey, projectQuery])
+  }, [slug, projectQuery])
 
   // Build magnification trail and reachable 5-slot targets
   const trail = useMemo(() => trailOf(zoom, skill), [zoom, skill])
@@ -200,10 +183,14 @@ export function SkillsMicroscope() {
       if (event.metaKey || event.ctrlKey || event.altKey || isTyping(document.activeElement)) {
         return
       }
+      // An open menu or dialog owns the keys.
+      if (document.querySelector('[role="menu"], [role="dialog"]')) {
+        return
+      }
       const parentStep = steps.length > 1 ? steps[steps.length - 2] : undefined
 
       if (event.key === "Escape" || event.key === "ArrowLeft") {
-        if (parentStep && parentStep.level >= 2) {
+        if (parentStep) {
           event.preventDefault()
           navigate(parentStep.route)
         }
@@ -255,22 +242,21 @@ export function SkillsMicroscope() {
     return () => window.removeEventListener("keydown", onKeyDown, true)
   }, [steps, targets, zoom.level, primitiveCtx, stageEl, navigate])
 
-  // Sub-skill zoom crumbs (the workspace + skill anchor lives in StudioModal's header).
+  const entry = skillEntries.find((e) => e.skill === slug)
+
+  // Zoom crumbs below the skill; the page bar already names the skill and its view.
   const subSteps = steps.slice(2)
-  const headerNav: ReactNode =
-    subSteps.length > 0 ? (
-      <>
-        <Header.Crumb label="Overview" onClick={() => navigate(steps[1]?.route ?? "/")} />
-        {subSteps.slice(0, -1).map((step) => (
-          <Header.Crumb key={step.route} label={step.label} onClick={() => navigate(step.route)} />
-        ))}
-        <Header.Title>
-          <Run text={subSteps[subSteps.length - 1]!.label} />
-        </Header.Title>
-      </>
-    ) : (
-      <Header.Title>Overview</Header.Title>
-    )
+  const headerNav: ReactNode = subSteps.length > 0 && (
+    <>
+      <Header.Crumb label="Overview" onClick={() => navigate(steps[1]?.route ?? "/")} />
+      {subSteps.slice(0, -1).map((step) => (
+        <Header.Crumb key={step.route} label={step.label} onClick={() => navigate(step.route)} />
+      ))}
+      <Header.Title>
+        <Run text={subSteps[subSteps.length - 1]!.label} />
+      </Header.Title>
+    </>
+  )
 
   const doc = zoom.kind === "source" && skill ? docOf(skill.files, zoom.doc) ?? skill.files[0] : undefined
 
@@ -299,7 +285,17 @@ export function SkillsMicroscope() {
           Dim mechanics
         </Button>
       )}
-      {zoom.level > 1 && <Ladder targets={targets} level={zoom.level as Level} />}
+      {entry?.hasUi && (
+        <Button size="xs" variant="default" onClick={() => continueSkill(entry)}>
+          <PlayIcon className="size-3" />
+          <span className="max-sm:sr-only">Open task</span>
+        </Button>
+      )}
+      {zoom.level > 1 && (
+        <span className="flex max-sm:hidden">
+          <Ladder targets={targets} level={zoom.level as Level} />
+        </span>
+      )}
       <Button
         size="icon-xs"
         variant="ghost"
@@ -319,7 +315,7 @@ export function SkillsMicroscope() {
   let body: ReactNode
 
   if (zoom.kind === "workspace") {
-    body = workspace ? (
+    body = skillsView ? (
       <WorkspaceLevel />
     ) : (
       <Content.Prose>
@@ -365,13 +361,8 @@ export function SkillsMicroscope() {
 
   return (
     <CameFromContext.Provider value={cameFrom}>
+      <PageBar nav={headerNav} tools={headerTools} />
       <div className="flex h-full min-h-0 flex-1 flex-col overflow-hidden bg-background">
-        {zoom.level > 1 && (
-          <div className="flex h-9 shrink-0 items-center justify-between gap-2 border-b border-border-subtle bg-background px-4">
-            <div className="flex min-w-0 items-center gap-1">{headerNav}</div>
-            <div className="flex shrink-0 items-center gap-1.5">{headerTools}</div>
-          </div>
-        )}
         <div ref={setStageEl} className={cn("flex min-h-0 flex-1 flex-col overflow-hidden")}>
           {body}
         </div>

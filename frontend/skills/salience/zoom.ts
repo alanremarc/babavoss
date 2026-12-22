@@ -47,7 +47,7 @@ export function docKey(file: string): string {
 export const docOf = <D extends Pick<PromptDoc, "file">>(files: readonly D[], key: string): D | undefined => files.find((doc) => docKey(doc.file) === key)
 
 export const paths = {
-  workspace: (): string => "/skills",
+  workspace: (): string => "/",
   skill: (slug: string): string => `/skills/${slug}`,
   framing: (slug: string, id: string): string => `/skills/${slug}/framings/${id}`,
   rethink: (slug: string): string => `/skills/${slug}/rethink`,

@@ -140,12 +140,19 @@ func TestHeldCallApprove(t *testing.T) {
 	res := b.act("send", 0)
 	if res.OK || res.Status != 202 || res.Waiting == nil || res.Waiting.Label != "Post comment" ||
 		res.Waiting.Cause.Actor != contracts.AuditActorAgent || res.Waiting.Cause.Handle != "send" ||
-		res.Waiting.StudioURL != fmt.Sprintf("http://localhost:%d/audit", b.port) {
+		res.Waiting.StudioURL != fmt.Sprintf("http://localhost:%d/%s/audit", b.port, filepath.Base(b.project)) {
 		t.Fatalf("expected a plain waiting answer, got %+v", res)
 	}
 	held := b.held()
 	if len(held) != 1 || held[0].ID != res.Waiting.ID || held[0].Target != "sh -c echo sent >> sent.txt" {
 		t.Fatalf("unexpected held calls: %+v", held)
+	}
+	ctx := context.Background()
+	if own := b.d.heldCallsIn(ctx, absCleanPath(b.project)); len(own.Calls) != 1 || own.Elsewhere != 0 {
+		t.Fatalf("the task's own workspace does not show its call: %+v", own)
+	}
+	if other := b.d.heldCallsIn(ctx, t.TempDir()); len(other.Calls) != 0 || other.Elsewhere != 1 {
+		t.Fatalf("another workspace should only count the call: %+v", other)
 	}
 
 	// The task stays usable, and says what still waits.

@@ -116,7 +116,6 @@ function Section({ title, children }: { readonly title: string; readonly childre
 function InheritancePopover({
   state,
   activeLayer,
-  isProject,
   onSelectLayer,
   onResetLayerGroup,
   onMoveToLayer,
@@ -124,14 +123,13 @@ function InheritancePopover({
 }: {
   readonly state: SettingGroupState
   readonly activeLayer: ConfigLayer
-  readonly isProject: boolean
   readonly onSelectLayer: (layer: ConfigLayer) => void
   readonly onResetLayerGroup: (layer: ConfigLayer, groupId: SettingGroupId) => void
   readonly onMoveToLayer: (from: ConfigLayer, to: ConfigLayer, groupId: SettingGroupId) => void
   readonly trigger: ReactNode
 }) {
   const [open, setOpen] = useState(false)
-  const canMoveToProject = isProject && state.isSetInActive && activeLayer === "local"
+  const canMoveToProject = state.isSetInActive && activeLayer === "local"
   const canMoveToUser =
     state.isSetInActive && (activeLayer === "local" || activeLayer === "project")
   const hasActions = Boolean(state.shadowedBy || state.isSetInActive)
@@ -148,7 +146,7 @@ function InheritancePopover({
 
         <div className="flex flex-col py-1">
           {state.chain.map((step) => {
-            const clickable = step.origin !== "default" && (step.origin === "user" || isProject)
+            const clickable = step.origin !== "default"
             const isCurrent = step.origin === activeLayer
             const rowContent = (
               <>
@@ -294,7 +292,6 @@ function SettingRow({
   note,
   state,
   activeLayer,
-  isProject,
   onSelectLayer,
   onResetLayerGroup,
   onMoveToLayer,
@@ -305,7 +302,6 @@ function SettingRow({
   readonly note?: ReactNode
   readonly state?: SettingGroupState
   readonly activeLayer: ConfigLayer
-  readonly isProject: boolean
   readonly onSelectLayer: (layer: ConfigLayer) => void
   readonly onResetLayerGroup: (layer: ConfigLayer, groupId: SettingGroupId) => void
   readonly onMoveToLayer: (from: ConfigLayer, to: ConfigLayer, groupId: SettingGroupId) => void
@@ -321,7 +317,6 @@ function SettingRow({
       <InheritancePopover
         state={state}
         activeLayer={activeLayer}
-        isProject={isProject}
         onSelectLayer={onSelectLayer}
         onResetLayerGroup={onResetLayerGroup}
         onMoveToLayer={onMoveToLayer}
@@ -339,7 +334,6 @@ function SettingRow({
       <InheritancePopover
         state={state}
         activeLayer={activeLayer}
-        isProject={isProject}
         onSelectLayer={onSelectLayer}
         onResetLayerGroup={onResetLayerGroup}
         onMoveToLayer={onMoveToLayer}
@@ -357,7 +351,6 @@ function SettingRow({
       <InheritancePopover
         state={state}
         activeLayer={activeLayer}
-        isProject={isProject}
         onSelectLayer={onSelectLayer}
         onResetLayerGroup={onResetLayerGroup}
         onMoveToLayer={onMoveToLayer}
@@ -759,13 +752,11 @@ const LAYER_META: Readonly<
 }
 
 export function SettingsPage() {
-  const { settings, layeredSettings, activeProject, resolvedDark, previewSettings, updateSettings, notify } = useStudio()
+  const { settings, layeredSettings, resolvedDark, previewSettings, updateSettings, notify } = useStudio()
   const [editLayer, setEditLayer] = useState<ConfigLayer>("local")
   const [onlyModified, setOnlyModified] = useState(false)
 
-  const projectSlug = activeProject?.slug
-  const isProject = Boolean(projectSlug)
-  const activeLayer: ConfigLayer = isProject ? editLayer : "user"
+  const activeLayer: ConfigLayer = editLayer
 
   // Layer-resolved values so selecting User or Workspace displays & edits that layer's values directly
   const layerSettings = useMemo(
@@ -776,21 +767,21 @@ export function SettingsPage() {
   const counts = useMemo(
     () => ({
       user: countLayerGroups(layeredSettings, "user"),
-      project: isProject ? countLayerGroups(layeredSettings, "project") : 0,
-      local: isProject ? countLayerGroups(layeredSettings, "local") : 0,
+      project: countLayerGroups(layeredSettings, "project"),
+      local: countLayerGroups(layeredSettings, "local"),
     }),
-    [layeredSettings, isProject],
+    [layeredSettings],
   )
 
   const states = useMemo(
     () => ({
-      mode: inspectSettingGroup(layeredSettings, "mode", activeLayer, isProject),
-      theme: inspectSettingGroup(layeredSettings, "theme", activeLayer, isProject),
-      scale: inspectSettingGroup(layeredSettings, "scale", activeLayer, isProject),
-      side: inspectSettingGroup(layeredSettings, "side", activeLayer, isProject),
-      motion: inspectSettingGroup(layeredSettings, "motion", activeLayer, isProject),
+      mode: inspectSettingGroup(layeredSettings, "mode", activeLayer),
+      theme: inspectSettingGroup(layeredSettings, "theme", activeLayer),
+      scale: inspectSettingGroup(layeredSettings, "scale", activeLayer),
+      side: inspectSettingGroup(layeredSettings, "side", activeLayer),
+      motion: inspectSettingGroup(layeredSettings, "motion", activeLayer),
     }),
-    [layeredSettings, activeLayer, isProject],
+    [layeredSettings, activeLayer],
   )
 
   const activeLayerCount = counts[activeLayer]
@@ -798,21 +789,21 @@ export function SettingsPage() {
     const visible = [states.mode, states.theme, states.scale, states.side, states.motion]
 
     return visible.filter((s) => s.hasAnyOverride).length
-  }, [states, isProject, activeLayer])
+  }, [states])
 
   const commit = (patch: StudioSettingsPatch) => {
-    void updateSettings(patch, { layer: activeLayer, ...(projectSlug ? { projectSlug } : {}) })
+    void updateSettings(patch, { layer: activeLayer })
   }
 
   const previewIfLive = (groupState: SettingGroupState, patch: StudioSettingsPatch) => {
     if (!groupState.shadowedBy) {
-      previewSettings(patch, projectSlug)
+      previewSettings(patch)
     }
   }
 
   const resetGroupInLayer = (layer: ConfigLayer, groupId: SettingGroupId) => {
     const keys = states[groupId].group.keys
-    void updateSettings({}, { layer, ...(projectSlug ? { projectSlug } : {}), resetKeys: keys })
+    void updateSettings({}, { layer, resetKeys: keys })
   }
 
   const moveGroupBetweenLayers = async (from: ConfigLayer, to: ConfigLayer, groupId: SettingGroupId) => {
@@ -821,8 +812,8 @@ export function SettingsPage() {
       return
     }
     const keys = states[groupId].group.keys
-    await updateSettings(patch, { layer: to, ...(projectSlug ? { projectSlug } : {}) })
-    await updateSettings({}, { layer: from, ...(projectSlug ? { projectSlug } : {}), resetKeys: keys })
+    await updateSettings(patch, { layer: to })
+    await updateSettings({}, { layer: from, resetKeys: keys })
     notify(`Moved ${states[groupId].group.label} to ${layerShortTag(to)}`)
   }
 
@@ -850,7 +841,6 @@ export function SettingsPage() {
 
   const rowProps = {
     activeLayer,
-    isProject,
     onSelectLayer: setEditLayer,
     onResetLayerGroup: resetGroupInLayer,
     onMoveToLayer: (from: ConfigLayer, to: ConfigLayer, groupId: SettingGroupId) => {
@@ -858,7 +848,7 @@ export function SettingsPage() {
     },
   }
 
-  const visibleLayers: readonly ConfigLayer[] = isProject ? ["user", "project", "local"] : ["user"]
+  const visibleLayers: readonly ConfigLayer[] = ["user", "project", "local"]
 
   return (
     <div className="flex h-full min-h-0 flex-1 flex-col overflow-hidden bg-background">
@@ -945,7 +935,7 @@ export function SettingsPage() {
                 type="button"
                 title={`Clear all overrides in ${LAYER_META[activeLayer].label}`}
                 onClick={() =>
-                  void updateSettings({}, { layer: activeLayer, ...(projectSlug ? { projectSlug } : {}), resetKeys: [] })
+                  void updateSettings({}, { layer: activeLayer, resetKeys: [] })
                 }
                 className="inline-flex shrink-0 cursor-pointer items-center gap-1 text-meta text-muted-foreground transition-colors hover:text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >

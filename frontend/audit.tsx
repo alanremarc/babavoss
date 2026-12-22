@@ -438,7 +438,7 @@ function AuditConfigPopover({
 }
 
 export function AuditPage({ skill }: { readonly skill?: string } = {}) {
-  const { api, activeProject, layeredSettings, navigate, notify, updateSettings } = useStudio()
+  const { api, workspace, layeredSettings, navigate, notify, updateSettings } = useStudio()
   const [filter, setFilter] = useState("")
   const [appliedFilter, setAppliedFilter] = useState("")
   const [userScopeMode, setUserScopeMode] = useState<"user" | "all">("all")
@@ -449,12 +449,11 @@ export function AuditPage({ skill }: { readonly skill?: string } = {}) {
   const [data, setData] = useState<ApiAuditResponse | null>(null)
   const [savingConfig, setSavingConfig] = useState(false)
 
-  const projectSlug = activeProject?.slug
-  const isHomeWorkspace = activeProject?.displayPath === "~"
-  const isProject = Boolean(projectSlug)
-  const showGlobalScope = isHomeWorkspace || !isProject
-  const isGlobalView = showGlobalScope && userScopeMode === "all"
-  const activeLayer: ConfigLayer = isProject && !isGlobalView ? editLayer : "user"
+  const projectSlug = workspace.slug
+  // The home folder is where user-wide settings live, so its audit can also cover every workspace.
+  const isHomeWorkspace = workspace.displayPath === "~"
+  const isGlobalView = isHomeWorkspace && userScopeMode === "all"
+  const activeLayer: ConfigLayer = isGlobalView ? "user" : editLayer
 
   const load = useCallback(
     async () => {
@@ -469,11 +468,9 @@ export function AuditPage({ skill }: { readonly skill?: string } = {}) {
         }
         if (isGlobalView) {
           params.set("scope", "all")
-        } else if (projectSlug) {
+        } else {
           params.set("project", projectSlug)
           params.set("scope", "project")
-        } else {
-          params.set("scope", userScopeMode)
         }
         const res = await api<ApiAuditResponse & { error?: unknown }>(`/__api/audit?${params.toString()}`)
 
@@ -484,7 +481,7 @@ export function AuditPage({ skill }: { readonly skill?: string } = {}) {
         // Ignore transient load errors (e.g. during host restart)
       }
     },
-    [api, appliedFilter, isGlobalView, projectSlug, skill, userScopeMode],
+    [api, appliedFilter, isGlobalView, projectSlug, skill],
   )
 
   useEffect(() => {
@@ -499,7 +496,7 @@ export function AuditPage({ skill }: { readonly skill?: string } = {}) {
         body: JSON.stringify({
           ...patch,
           layer: activeLayer,
-          ...(projectSlug ? { project: projectSlug } : {}),
+          project: projectSlug,
         }),
       })
       notify(patch.reset ? `Reset ${activeLayer} audit overrides` : `Saved audit config (${activeLayer})`)
@@ -614,14 +611,14 @@ export function AuditPage({ skill }: { readonly skill?: string } = {}) {
           </div>
 
           <div className="flex shrink-0 items-center gap-1">
-            {showGlobalScope && (
+            {isHomeWorkspace && (
               <Segmented
                 label="Audit scope"
                 size="xs"
                 value={userScopeMode}
                 options={[
                   { value: "all", label: "All workspaces" },
-                  { value: "user", label: isHomeWorkspace ? "This folder" : "User tasks" },
+                  { value: "user", label: "This folder" },
                 ]}
                 onChange={setUserScopeMode}
               />
@@ -640,7 +637,7 @@ export function AuditPage({ skill }: { readonly skill?: string } = {}) {
             {!skill && cfg && (
               <AuditConfigPopover
                 cfg={cfg}
-                isProject={isProject && !isGlobalView}
+                isProject={!isGlobalView}
                 activeLayer={activeLayer}
                 editLayer={editLayer}
                 saving={savingConfig}

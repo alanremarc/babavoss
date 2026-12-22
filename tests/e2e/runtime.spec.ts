@@ -368,7 +368,7 @@ window.__surface = {
       daemonInstalled: boolean
     }
     expect(payload.project.path).toBe(project)
-    expect(payload.studioUrl).toBe(`http://localhost:${info.port}/w/${encodeURIComponent(payload.project.slug)}/`)
+    expect(payload.studioUrl).toBe(`http://localhost:${info.port}/${payload.project.slug}`)
     expect(payload.homeUrl).toBe(`http://localhost:${info.port}/`)
     expect(payload.mode).toBe("ephemeral")
     expect(payload.daemonInstalled).toBe(false)
