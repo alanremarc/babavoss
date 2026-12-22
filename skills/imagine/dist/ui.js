@@ -8,7 +8,7 @@ import {
   require_jsx_runtime,
   require_jsx_dev_runtime
 } from "./chunk-index-ka0vs3hf.js";
-__chunks(import.meta.url,["vfat3x0f","twh8xb85","ka0vs3hf"],[["./ui.js",2],["./chunk-markdown-render-twh8xb85.js",2],["./chunk-index-ka0vs3hf.js"]],0);
+__chunks(import.meta.url,["phwetpwj","twh8xb85","ka0vs3hf"],[["./ui.js",2],["./chunk-markdown-render-twh8xb85.js",2],["./chunk-index-ka0vs3hf.js"]],0);
 
 // ../../../node_modules/scheduler/cjs/scheduler.development.js
 var require_scheduler_development = __commonJS(function(exports) {
@@ -17970,8 +17970,26 @@ var __iconData8 = {
 };
 __iconData8.node;
 var ChevronsUpDown = createLucideIcon(__iconData8);
-// ../../../node_modules/lucide-react/dist/esm/icons/git-merge.mjs
+// ../../../node_modules/lucide-react/dist/esm/icons/folder-input.mjs
 var __iconData9 = {
+  name: "folder-input",
+  size: 24,
+  node: [
+    ["path", { d: "M2 13h8", key: "e3bqtz" }],
+    [
+      "path",
+      {
+        d: "M2 9V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H20a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-1",
+        key: "fm4g5t"
+      }
+    ],
+    ["path", { d: "m7 16 3-3-3-3", key: "x3q88a" }]
+  ]
+};
+__iconData9.node;
+var FolderInput = createLucideIcon(__iconData9);
+// ../../../node_modules/lucide-react/dist/esm/icons/git-merge.mjs
+var __iconData10 = {
   name: "git-merge",
   size: 24,
   node: [
@@ -17980,10 +17998,10 @@ var __iconData9 = {
     ["path", { d: "M6 21V9a9 9 0 0 0 9 9", key: "7kw0sc" }]
   ]
 };
-__iconData9.node;
-var GitMerge = createLucideIcon(__iconData9);
+__iconData10.node;
+var GitMerge = createLucideIcon(__iconData10);
 // ../../../node_modules/lucide-react/dist/esm/icons/maximize-2.mjs
-var __iconData10 = {
+var __iconData11 = {
   name: "maximize-2",
   size: 24,
   node: [
@@ -17993,18 +18011,18 @@ var __iconData10 = {
     ["path", { d: "M9 21H3v-6", key: "wtvkvv" }]
   ]
 };
-__iconData10.node;
-var Maximize2 = createLucideIcon(__iconData10);
+__iconData11.node;
+var Maximize2 = createLucideIcon(__iconData11);
 // ../../../node_modules/lucide-react/dist/esm/icons/minus.mjs
-var __iconData11 = {
+var __iconData12 = {
   name: "minus",
   size: 24,
   node: [["path", { d: "M5 12h14", key: "1ays0h" }]]
 };
-__iconData11.node;
-var Minus = createLucideIcon(__iconData11);
+__iconData12.node;
+var Minus = createLucideIcon(__iconData12);
 // ../../../node_modules/lucide-react/dist/esm/icons/panel-right.mjs
-var __iconData12 = {
+var __iconData13 = {
   name: "panel-right",
   size: 24,
   node: [
@@ -18012,10 +18030,10 @@ var __iconData12 = {
     ["path", { d: "M15 3v18", key: "14nvp0" }]
   ]
 };
-__iconData12.node;
-var PanelRight = createLucideIcon(__iconData12);
+__iconData13.node;
+var PanelRight = createLucideIcon(__iconData13);
 // ../../../node_modules/lucide-react/dist/esm/icons/plus.mjs
-var __iconData13 = {
+var __iconData14 = {
   name: "plus",
   size: 24,
   node: [
@@ -18023,21 +18041,8 @@ var __iconData13 = {
     ["path", { d: "M12 5v14", key: "s699le" }]
   ]
 };
-__iconData13.node;
-var Plus = createLucideIcon(__iconData13);
-// ../../../node_modules/lucide-react/dist/esm/icons/refresh-cw.mjs
-var __iconData14 = {
-  name: "refresh-cw",
-  size: 24,
-  node: [
-    ["path", { d: "M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8", key: "v9h5vc" }],
-    ["path", { d: "M21 3v5h-5", key: "1q7to0" }],
-    ["path", { d: "M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16", key: "3uifl3" }],
-    ["path", { d: "M8 16H3v5", key: "1cv678" }]
-  ]
-};
 __iconData14.node;
-var RefreshCw = createLucideIcon(__iconData14);
+var Plus = createLucideIcon(__iconData14);
 // ../../../node_modules/lucide-react/dist/esm/icons/rotate-ccw.mjs
 var __iconData15 = {
   name: "rotate-ccw",
@@ -18049,26 +18054,8 @@ var __iconData15 = {
 };
 __iconData15.node;
 var RotateCcw = createLucideIcon(__iconData15);
-// ../../../node_modules/lucide-react/dist/esm/icons/save.mjs
-var __iconData16 = {
-  name: "save",
-  size: 24,
-  node: [
-    [
-      "path",
-      {
-        d: "M15.2 3a2 2 0 0 1 1.4.6l3.8 3.8a2 2 0 0 1 .6 1.4V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z",
-        key: "1c8476"
-      }
-    ],
-    ["path", { d: "M17 21v-7a1 1 0 0 0-1-1H8a1 1 0 0 0-1 1v7", key: "1ydtos" }],
-    ["path", { d: "M7 3v4a1 1 0 0 0 1 1h7", key: "t51u73" }]
-  ]
-};
-__iconData16.node;
-var Save = createLucideIcon(__iconData16);
 // ../../../node_modules/lucide-react/dist/esm/icons/shapes.mjs
-var __iconData17 = {
+var __iconData16 = {
   name: "shapes",
   size: 24,
   node: [
@@ -18083,10 +18070,10 @@ var __iconData17 = {
     ["circle", { cx: "17.5", cy: "17.5", r: "3.5", key: "w3z12y" }]
   ]
 };
-__iconData17.node;
-var Shapes = createLucideIcon(__iconData17);
+__iconData16.node;
+var Shapes = createLucideIcon(__iconData16);
 // ../../../node_modules/lucide-react/dist/esm/icons/x.mjs
-var __iconData18 = {
+var __iconData17 = {
   name: "x",
   size: 24,
   node: [
@@ -18094,8 +18081,8 @@ var __iconData18 = {
     ["path", { d: "m6 6 12 12", key: "d8bk6v" }]
   ]
 };
-__iconData18.node;
-var X = createLucideIcon(__iconData18);
+__iconData17.node;
+var X = createLucideIcon(__iconData17);
 // sdk/ui/prefs.ts
 var import_react4 = __toESM(require_react(), 1);
 var cache = new Map;
@@ -18187,6 +18174,8 @@ var ERROR_CODES = {
   E_DECLINED: "E_DECLINED",
   E_OFF: "E_OFF",
   E_WAITING: "E_WAITING",
+  E_STALE: "E_STALE",
+  E_BROKEN_STATE: "E_BROKEN_STATE",
   E_STALE_GEN: "E_STALE_GEN",
   E_REFUSED: "E_REFUSED",
   E_NOT_FOUND: "E_NOT_FOUND",
@@ -18202,24 +18191,16 @@ var ERROR_CODES = {
 function getScope() {
   return typeof window !== "undefined" ? window : globalThis;
 }
-function isHeadless() {
-  return Boolean(getScope().__BABA_HEADLESS);
-}
 function getBabaId() {
   return getScope().__BABA_ID;
 }
 function getBabaView() {
   return getScope().__BABA_VIEW === "settings" ? "settings" : "ui";
 }
-function registerBaba(program) {
-  const scope = getScope();
-  scope.__baba = program;
-  return program;
-}
 function makeHostError(shape) {
   const resolved = shape ?? {
     code: ERROR_CODES.E_INTERNAL,
-    message: "host capability call failed"
+    message: "the baba did not answer"
   };
   const err = new Error(resolved.message);
   err.shape = resolved;
@@ -18227,60 +18208,46 @@ function makeHostError(shape) {
 }
 function connectBaba(options = {}) {
   const scope = getScope();
-  if (options.program) {
-    registerBaba(options.program);
-  }
-  if (!options.url && scope.__babaBridge && scope.__babaHost) {
+  if (!options.url && scope.__babaBridge) {
     const injected = scope.__babaBridge;
-    const host = scope.__babaHost;
     return {
-      get role() {
-        return injected.role;
-      },
       get gen() {
         return injected.gen;
       },
-      host,
       view: (route = "/") => injected.view(route),
       act: (action, payload, route = "/") => injected.act(action, payload, route),
-      subscribe: (listener) => injected.subscribe(listener),
-      onRoleChange: (listener) => injected.onRoleChange(listener),
-      stealLease: () => injected.stealLease()
+      subscribe: (listener) => injected.subscribe(listener)
     };
   }
   const rpcUrl = options.url ?? scope.__BABA_RPC_URL;
   if (!rpcUrl) {
-    throw new Error("No Program RPC URL provided and window.__BABA_RPC_URL is unset");
+    throw new Error("No RPC URL was given and window.__BABA_RPC_URL is unset");
   }
   const ws = new WebSocket(rpcUrl);
   let seq = 0;
-  let role = "follower";
   let currentGen = 0;
-  let readySent = false;
   let resolveOpen = () => {};
   const openPromise = new Promise((resolve) => {
     resolveOpen = resolve;
   });
-  const pendingSyscalls = new Map;
-  const pendingPerson = new Map;
-  const watchHandlers = new Map;
+  const pending = new Map;
   const viewListeners = new Set;
-  const roleListeners = new Set;
-  function nextId(prefix) {
-    seq += 1;
-    return `${prefix}-${seq}`;
+  function ask(prefix, frame) {
+    return openPromise.then(() => new Promise((resolve, reject) => {
+      seq += 1;
+      const id = `${prefix}-${seq}`;
+      pending.set(id, { resolve: (v) => resolve(v), reject });
+      if (ws.readyState === 1) {
+        ws.send(JSON.stringify({ ...frame, id }));
+      } else {
+        pending.delete(id);
+        reject(makeHostError({ code: ERROR_CODES.E_RUNTIME_FAILED, message: "The connection to the baba ended" }));
+      }
+    }));
   }
-  function send(msg) {
-    if (ws.readyState === 1) {
-      ws.send(JSON.stringify(msg));
-    }
-  }
-  function emitRole(nextRole, gen) {
-    role = nextRole;
-    currentGen = gen;
-    for (const listener of roleListeners) {
-      listener({ role, gen: currentGen });
-    }
+  function answer(id, value) {
+    pending.get(id)?.resolve(value);
+    pending.delete(id);
   }
   function emitView(gen, view) {
     currentGen = gen;
@@ -18288,209 +18255,60 @@ function connectBaba(options = {}) {
       listener({ gen, view });
     }
   }
-  async function callSyscall(method, params) {
-    await openPromise;
-    return new Promise((resolve, reject) => {
-      const id = nextId("sys");
-      pendingSyscalls.set(id, { resolve: (v) => resolve(v), reject });
-      send({ type: "syscall", id, method, params });
-    });
-  }
-  const host = {
-    fs: {
-      read: (params) => callSyscall("host.fs.read", params),
-      write: (params) => callSyscall("host.fs.write", params),
-      watch: async (params, onEvent) => {
-        const res = await callSyscall("host.fs.watch", params);
-        if (onEvent) {
-          watchHandlers.set(res.watchId, onEvent);
-        }
-        return {
-          watchId: res.watchId,
-          close: async () => {
-            watchHandlers.delete(res.watchId);
-          }
-        };
-      }
-    },
-    exec: (params) => callSyscall("host.exec", params),
-    net: (params) => callSyscall("host.net", params)
-  };
-  scope.__babaHost = host;
-  function maybeReady() {
-    if (readySent || ws.readyState !== 1) {
-      return;
-    }
-    if (options.program ?? scope.__baba) {
-      readySent = true;
-      send({ type: "ready" });
-    }
-  }
   ws.addEventListener("open", () => {
-    const clientRole = options.role ?? (isHeadless() ? "headless" : "browser");
-    send({ type: "hello", role: clientRole, ...options.steal ? { steal: true } : {} });
+    ws.send(JSON.stringify({ type: "hello", role: "browser" }));
     resolveOpen();
-    maybeReady();
   });
-  ws.addEventListener("message", async (ev) => {
+  ws.addEventListener("close", () => {
+    resolveOpen();
+    for (const waiting of pending.values()) {
+      waiting.reject(makeHostError({ code: ERROR_CODES.E_RUNTIME_FAILED, message: "The connection to the baba ended" }));
+    }
+    pending.clear();
+  });
+  ws.addEventListener("message", (ev) => {
     let msg;
     try {
       msg = JSON.parse(typeof ev.data === "string" ? ev.data : String(ev.data));
     } catch {
       return;
     }
-    if (msg.type === "lease_assigned") {
-      emitRole(msg.role, msg.gen);
-      const program = options.program ?? scope.__baba;
-      if (msg.role === "leader" && program) {
-        if (msg.hasSnapshot) {
-          await program.load(msg.snapshot);
-        }
-        maybeReady();
+    if (msg.type === "screen") {
+      currentGen = msg.gen;
+    } else if (msg.type === "error") {
+      if (msg.id) {
+        pending.get(msg.id)?.reject(makeHostError(msg.error));
+        pending.delete(msg.id);
       }
-      return;
-    }
-    if (msg.type === "reload") {
+    } else if (msg.type === "reload") {
       if (typeof location !== "undefined" && typeof location.reload === "function") {
         location.reload();
       }
-      return;
-    }
-    if (msg.type === "lease_demoted") {
-      emitRole("follower", currentGen);
-      return;
-    }
-    if (msg.type === "lease_promoted") {
-      emitRole("leader", msg.gen);
-      const program = options.program ?? scope.__baba;
-      if (program && msg.hasSnapshot) {
-        await program.load(msg.snapshot);
-      }
-      return;
-    }
-    if (msg.type === "syscall_result") {
-      const pending = pendingSyscalls.get(msg.id);
-      if (!pending) {
-        return;
-      }
-      pendingSyscalls.delete(msg.id);
-      if (msg.ok) {
-        pending.resolve(msg.result);
-      } else {
-        pending.reject(makeHostError(msg.error));
-      }
-      return;
-    }
-    if (msg.type === "person_act_result") {
-      const pending = pendingPerson.get(msg.id);
-      if (pending) {
-        pendingPerson.delete(msg.id);
-        pending.resolve({ gen: msg.gen, result: msg.result, ...msg.view ? { view: msg.view } : {} });
-      }
+    } else if (msg.type === "person_act_result") {
+      answer(msg.id, { gen: msg.gen, result: msg.result, ...msg.view ? { view: msg.view } : {} });
       if (msg.view) {
         emitView(msg.gen, msg.view);
       }
-      return;
-    }
-    if (msg.type === "person_view_result") {
-      const pending = pendingPerson.get(msg.id);
-      if (pending) {
-        pendingPerson.delete(msg.id);
-        pending.resolve({ gen: msg.gen, view: msg.view });
-      }
+    } else if (msg.type === "person_view_result") {
       currentGen = msg.gen;
-      return;
-    }
-    if (msg.type === "view_push") {
+      answer(msg.id, { gen: msg.gen, view: msg.view });
+    } else if (msg.type === "view_push") {
       emitView(msg.gen, msg.view);
-      return;
-    }
-    if (msg.type === "fs_watch_event") {
-      watchHandlers.get(msg.event.watchId)?.(msg.event);
-      return;
-    }
-    if (msg.type === "vm_view" || msg.type === "vm_act" || msg.type === "vm_dump" || msg.type === "vm_load") {
-      const program = options.program ?? scope.__baba;
-      if (!program) {
-        send({
-          type: "reply",
-          id: msg.id,
-          ok: false,
-          error: { code: ERROR_CODES.E_RUNTIME_FAILED, message: "window.__baba not registered" }
-        });
-        return;
-      }
-      try {
-        let result;
-        if (msg.type === "vm_view") {
-          result = await program.view(msg.route);
-        } else if (msg.type === "vm_act") {
-          result = await program.act(msg.action, msg.payload, msg.route ? { route: msg.route } : undefined);
-        } else if (msg.type === "vm_dump") {
-          result = await program.dump();
-        } else {
-          await program.load(msg.snapshot);
-          result = { ok: true };
-        }
-        send({ type: "reply", id: msg.id, ok: true, result });
-      } catch (err) {
-        const shape = err?.shape ?? {
-          code: ERROR_CODES.E_RUNTIME_FAILED,
-          message: err instanceof Error ? err.message : String(err)
-        };
-        send({ type: "reply", id: msg.id, ok: false, error: shape });
-      }
     }
   });
   return {
-    get role() {
-      return role;
-    },
     get gen() {
       return currentGen;
     },
-    host,
-    async view(route = "/") {
-      await openPromise;
-      return new Promise((resolve, reject) => {
-        const id = nextId("pv");
-        pendingPerson.set(id, { resolve: (v) => resolve(v), reject });
-        send({ type: "person_view", id, route });
-      });
-    },
-    async act(action, payload, route = "/") {
-      await openPromise;
-      return new Promise((resolve, reject) => {
-        const id = nextId("pa");
-        pendingPerson.set(id, { resolve: (v) => resolve(v), reject });
-        send({ type: "person_act", id, action, payload, route });
-      });
-    },
+    view: (route = "/") => ask("pv", { type: "person_view", route }),
+    act: (action, payload, route = "/") => ask("pa", { type: "person_act", action, payload, route }),
     subscribe(listener) {
       viewListeners.add(listener);
       return () => viewListeners.delete(listener);
     },
-    onRoleChange(listener) {
-      roleListeners.add(listener);
-      return () => roleListeners.delete(listener);
-    },
-    stealLease() {
-      send({ type: "hello", role: "browser", steal: true });
-    },
     close() {
       ws.close();
     }
-  };
-}
-function createFollowerBridge(client = connectBaba()) {
-  return {
-    getRole: () => client.role,
-    getGen: () => client.gen,
-    refresh: (route = "/") => client.view(route),
-    dispatch: (action, payload, route = "/") => client.act(action, payload, route),
-    onView: (listener) => client.subscribe(listener),
-    onRole: (listener) => client.onRoleChange(listener),
-    stealLease: () => client.stealLease()
   };
 }
 // ../../../node_modules/@radix-ui/react-compose-refs/dist/index.mjs
@@ -27007,12 +26825,11 @@ var jsx_dev_runtime2 = __toESM(require_jsx_dev_runtime(), 1);
 function useBaba(route = "/") {
   const bridgeRef = import_react8.useRef(null);
   if (!bridgeRef.current) {
-    bridgeRef.current = createFollowerBridge(connectBaba());
+    bridgeRef.current = connectBaba();
   }
   const bridge = bridgeRef.current;
   const [view, setView] = import_react8.useState(null);
-  const [gen, setGen] = import_react8.useState(() => bridge.getGen());
-  const [role, setRole] = import_react8.useState(() => bridge.getRole());
+  const [gen, setGen] = import_react8.useState(() => bridge.gen);
   const [error, setError] = import_react8.useState(null);
   const readyPostedRef = import_react8.useRef(false);
   const refreshSeqRef = import_react8.useRef(0);
@@ -27040,7 +26857,7 @@ function useBaba(route = "/") {
     let cancelled = false;
     const syncOwnRoute = (targetRoute) => {
       const seq = ++refreshSeqRef.current;
-      bridge.refresh(targetRoute).then((res) => {
+      bridge.view(targetRoute).then((res) => {
         if (!cancelled && seq === refreshSeqRef.current) {
           setGen(res.gen);
           setView(res.view);
@@ -27051,7 +26868,7 @@ function useBaba(route = "/") {
         }
       });
     };
-    const offView = bridge.onView((ev) => {
+    const offView = bridge.subscribe((ev) => {
       setGen(ev.gen);
       if (ev.view.route === route) {
         refreshSeqRef.current += 1;
@@ -27060,20 +26877,15 @@ function useBaba(route = "/") {
         syncOwnRoute(route);
       }
     });
-    const offRole = bridge.onRole((ev) => {
-      setRole(ev.role);
-      setGen(ev.gen);
-    });
     syncOwnRoute(route);
     return () => {
       cancelled = true;
       offView();
-      offRole();
     };
   }, [bridge, route]);
   const refresh = import_react8.useCallback(async (nextRoute = route) => {
     const seq = ++refreshSeqRef.current;
-    const res = await bridge.refresh(nextRoute);
+    const res = await bridge.view(nextRoute);
     if (seq === refreshSeqRef.current) {
       setGen(res.gen);
       setView(res.view);
@@ -27081,7 +26893,7 @@ function useBaba(route = "/") {
   }, [bridge, route]);
   const act = import_react8.useCallback(async (action, payload, nextRoute = route) => {
     setError(null);
-    const res = await bridge.dispatch(action, payload, nextRoute);
+    const res = await bridge.act(action, payload, nextRoute);
     if (!res.result.ok) {
       setError(res.result.reason);
     }
@@ -27092,7 +26904,7 @@ function useBaba(route = "/") {
         setView(res.view);
       } else {
         const seq = ++refreshSeqRef.current;
-        bridge.refresh(route).then((own) => {
+        bridge.view(route).then((own) => {
           if (seq === refreshSeqRef.current) {
             setGen(own.gen);
             setView(own.view);
@@ -27106,14 +26918,14 @@ function useBaba(route = "/") {
   return {
     view,
     gen,
-    role,
+    role: "leader",
     babaId: getBabaId(),
     offered,
     error,
     clearError: () => setError(null),
     refresh,
     act,
-    stealLease: () => bridge.stealLease()
+    stealLease: () => {}
   };
 }
 function mountBabaUi(Page, options) {
@@ -31858,7 +31670,7 @@ function edgeStroke(tone) {
   return "var(--muted-foreground)";
 }
 function ImagineApp() {
-  const { view, role, offered, error, act, stealLease } = useBaba("/");
+  const { view, error, act } = useBaba("/");
   const [pan, setPan] = import_react18.useState({ x: 40, y: 40 });
   const [zoom, setZoom] = import_react18.useState(1);
   const [selectedId, setSelectedId] = import_react18.useState(null);
@@ -31880,6 +31692,7 @@ function ImagineApp() {
   const facts = view?.facts ?? {};
   const boards = Array.isArray(facts.boards) ? facts.boards : [];
   const active = facts.active ?? null;
+  const problem = typeof facts.problem === "string" ? facts.problem : null;
   const history = Array.isArray(facts.history) ? facts.history : [];
   const widgetPos = (w) => dragOverrides[w.id] ?? { x: w.x, y: w.y };
   const selectedWidget = active && selectedId ? active.widgets.find((w) => w.id === selectedId) ?? null : null;
@@ -32230,19 +32043,9 @@ function ImagineApp() {
             /* @__PURE__ */ jsx_dev_runtime18.jsxDEV(Button, {
               size: "icon-xs",
               variant: "ghost",
-              tip: "Sync boards",
-              onClick: () => void act("sync_boards"),
-              children: /* @__PURE__ */ jsx_dev_runtime18.jsxDEV(RefreshCw, {
-                className: "size-3.5",
-                "aria-hidden": true
-              }, undefined, false, undefined, this)
-            }, undefined, false, undefined, this),
-            active && offered.has("save_board") && /* @__PURE__ */ jsx_dev_runtime18.jsxDEV(Button, {
-              size: "icon-xs",
-              variant: "ghost",
-              tip: "Save board",
-              onClick: () => void act("save_board"),
-              children: /* @__PURE__ */ jsx_dev_runtime18.jsxDEV(Save, {
+              tip: "Import board files",
+              onClick: () => void act("import_boards"),
+              children: /* @__PURE__ */ jsx_dev_runtime18.jsxDEV(FolderInput, {
                 className: "size-3.5",
                 "aria-hidden": true
               }, undefined, false, undefined, this)
@@ -32256,13 +32059,7 @@ function ImagineApp() {
                 "Resolve ",
                 overlapCount
               ]
-            }, undefined, true, undefined, this),
-            role === "follower" && /* @__PURE__ */ jsx_dev_runtime18.jsxDEV(Button, {
-              size: "xs",
-              variant: "outline",
-              onClick: stealLease,
-              children: "Take control"
-            }, undefined, false, undefined, this)
+            }, undefined, true, undefined, this)
           ]
         }, undefined, true, undefined, this),
         children: /* @__PURE__ */ jsx_dev_runtime18.jsxDEV("div", {
@@ -32284,13 +32081,13 @@ function ImagineApp() {
             }
           },
           children: [
-            error && /* @__PURE__ */ jsx_dev_runtime18.jsxDEV("div", {
+            (error ?? problem) && /* @__PURE__ */ jsx_dev_runtime18.jsxDEV("div", {
               "data-canvas-overlay": true,
               className: "pointer-events-auto absolute top-3 left-1/2 z-40 w-full max-w-md -translate-x-1/2 px-3",
               children: /* @__PURE__ */ jsx_dev_runtime18.jsxDEV(Alert, {
                 variant: "destructive",
                 children: /* @__PURE__ */ jsx_dev_runtime18.jsxDEV(AlertDescription, {
-                  children: error
+                  children: error ?? problem
                 }, undefined, false, undefined, this)
               }, undefined, false, undefined, this)
             }, undefined, false, undefined, this),
@@ -32456,10 +32253,15 @@ function ImagineApp() {
                   /* @__PURE__ */ jsx_dev_runtime18.jsxDEV("p", {
                     className: "text-meta text-muted-foreground",
                     children: [
-                      "Create a board or sync ",
+                      "Create a board, or import those in ",
                       /* @__PURE__ */ jsx_dev_runtime18.jsxDEV("code", {
                         className: "font-mono",
-                        children: "canvases/*.canvas.json"
+                        children: "canvases/"
+                      }, undefined, false, undefined, this),
+                      " and ",
+                      /* @__PURE__ */ jsx_dev_runtime18.jsxDEV("code", {
+                        className: "font-mono",
+                        children: ".local/canvases/"
                       }, undefined, false, undefined, this),
                       "."
                     ]
@@ -32481,13 +32283,13 @@ function ImagineApp() {
                       /* @__PURE__ */ jsx_dev_runtime18.jsxDEV(Button, {
                         size: "xs",
                         variant: "outline",
-                        onClick: () => void act("sync_boards"),
+                        onClick: () => void act("import_boards"),
                         children: [
-                          /* @__PURE__ */ jsx_dev_runtime18.jsxDEV(RefreshCw, {
+                          /* @__PURE__ */ jsx_dev_runtime18.jsxDEV(FolderInput, {
                             className: "size-3",
                             "aria-hidden": true
                           }, undefined, false, undefined, this),
-                          "Sync"
+                          "Import"
                         ]
                       }, undefined, true, undefined, this)
                     ]
@@ -32513,9 +32315,9 @@ function ImagineApp() {
                         }, undefined, false, undefined, this)
                       ]
                     }, undefined, true, undefined, this),
-                    /* @__PURE__ */ jsx_dev_runtime18.jsxDEV("span", {
-                      className: "truncate font-mono text-badge text-muted-foreground",
-                      children: b.file
+                    b.subtitle && /* @__PURE__ */ jsx_dev_runtime18.jsxDEV("span", {
+                      className: "truncate text-badge text-muted-foreground",
+                      children: b.subtitle
                     }, undefined, false, undefined, this),
                     /* @__PURE__ */ jsx_dev_runtime18.jsxDEV("span", {
                       className: "font-mono text-badge text-subtle-foreground tabular-nums",

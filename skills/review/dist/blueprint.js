@@ -54,7 +54,7 @@ function computeStanding(review, nowHead) {
 // skills/review/blueprint.ts
 var VALID_SEVERITIES = new Set(["blocker", "should", "note"]);
 var AGENT_ACTIONS = ["open_review", "sync_git", "account", "add_perspective", "finding", "answer", "resolve", "sign"];
-var HANDLE_NAMES = [...AGENT_ACTIONS, "select_review"];
+var ACTION_NAMES = [...AGENT_ACTIONS, "select_review"];
 var WEIGHTS_LINE = `${Object.keys(WEIGHTS).map((s) => `${s} ${WEIGHTS[s]}`).join(", ")}; counted until its reviewer closes it`;
 var DEFAULT_PERSPECTIVES = [
   { name: "security", framing: "Attacker reading boundaries, trust edges, and privilege escalation" },
@@ -434,7 +434,7 @@ function createReviewBlueprint(host) {
         }
       }
       const data = { ...routeDefaults, ...isRecord(payload) ? payload : {} };
-      if (!HANDLE_NAMES.includes(action)) {
+      if (!ACTION_NAMES.includes(action)) {
         return refuse(`no action "${action}" — this baba has: ${AGENT_ACTIONS.join(", ")}`);
       }
       if (action === "open_review") {
