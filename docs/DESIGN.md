@@ -100,7 +100,8 @@ window.__baba = {
 }
 ```
 
-- **Accepted:** `{ ok: true, quiet?, summary? }`. `gen` grows by one and the state is saved. `quiet: true` marks what is not worth saving, such as a selection.
+- **Accepted:** `{ ok: true, summary? }`. `gen` grows by one and the state is saved.
+- **Accepted quietly:** `{ ok: true, quiet: true }`, for what is not worth keeping, such as a selection. `gen` stays and nothing is saved until the next change.
 - **Refused:** `{ ok: false, status: 422, reason }`. State and `gen` stay.
 
 ### What the Voss Gives
@@ -115,7 +116,7 @@ window.__baba = {
 ### Rules of the Voss
 
 1. **Saved before acknowledged.** An accepted, non-quiet action is on disk before the voss answers.
-2. **An old `gen` never runs.** An action names the `gen` its sender saw. If the baba moved on, the voss answers `409` with what changed.
+2. **An agent's old `gen` never runs.** An agent's action names the `gen` it last saw. If the baba moved on, the voss answers `409` with what changed. A person acts on a screen, which always shows the newest view.
 3. **One run.** One voss runs a baba, in one VM. Tabs are screens of that run. A second voss leaves a claimed baba alone.
 4. **Any request wakes it.** It falls asleep when closed, when the voss stops, or after 15 minutes unseen and unused.
 5. **A state its code refuses is never written over.** The baba stops and says why.
@@ -134,6 +135,7 @@ window.__baba = {
     ├── code/                  #   the program it runs, and its screen
     ├── state.json             #   state, gen, name, avatar, last change
     ├── reset.json             #   what the last reset cleared, for one undo
+    ├── update-failed.json     #   which new code it refused, and why
     └── runtime.json           #   which voss runs it, only while awake
 
 <skill>/                       # in <home>/skills/ or <home>/.agents/skills/
@@ -151,7 +153,7 @@ window.__baba = {
 
 - **The place decides.** The folder's name is the baba's id, and the folder's home is its home.
 - **A baba shares the fate of its home.** Moving the home moves its babas. Deleting a worktree deletes them.
-- **Settings merge in three layers:** the person's, the home's, and the checkout's.
+- **Settings merge in three layers:** the person's (`person`), the home's (`home`), and the checkout's (`local`). What the audit records and when it warns is part of the settings.
 - **Nothing of the voss's own lands in a repository** except `.baba/settings.json` and `.baba/blueprints/`.
 
 ## 6. Reaching a Baba
@@ -207,7 +209,7 @@ These make a baba good to use. None of them makes it a baba.
 
 ## 9. Layers
 
-Build bottom-up. A layer imports only from the layers below it.
+Build bottom-up. A layer never imports from a layer above it.
 
 | Layer | Path | Holds |
 | --- | --- | --- |
