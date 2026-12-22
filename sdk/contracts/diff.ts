@@ -1,6 +1,6 @@
 // Per-route net-diff and optimistic concurrency view/response contracts
 
-import type { ActionDescriptor, ViewSnapshot } from "./program.ts"
+import type { ActionDescriptor, BabaView } from "./program.ts"
 
 export type FactChangeKind = "added" | "changed" | "removed"
 
@@ -34,13 +34,13 @@ export interface ViewDiff {
 export interface RouteCursor {
   readonly route: string
   readonly lastGen: number
-  readonly lastView: ViewSnapshot
+  readonly lastView: BabaView
 }
 
 export interface ViewReadFull {
   readonly kind: "full"
   readonly gen: number
-  readonly view: ViewSnapshot
+  readonly view: BabaView
 }
 
 export interface ViewReadDiff {

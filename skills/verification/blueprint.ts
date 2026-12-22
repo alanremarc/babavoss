@@ -1,6 +1,6 @@
 // Phase 1 Program VM logic for the verification skill: suite discovery via host.fs.read, live step runs, and tree-staleness tracking
 
-import type { ActResult, ActionDescriptor, HostCapabilityClient, BabaProgram, ViewSnapshot } from "../../sdk/contracts/index.ts"
+import type { ActResult, ActionDescriptor, HostCapabilityClient, BabaProgram, BabaView } from "../../sdk/contracts/index.ts"
 import { hostRefusal } from "../../sdk/core/calls.ts"
 import { isCase, parseCase, parseSuite, type BrokenCase, type VerificationCase, type Where } from "./cases.ts"
 
@@ -202,7 +202,7 @@ export function createVerificationBlueprint(host?: HostCapabilityClient): BabaPr
   }
 
   return {
-    view(route: string): ViewSnapshot {
+    view(route: string): BabaView {
       const normalized = route.startsWith("/") ? route : `/${route}`
       const parts = normalized.split("/").filter(Boolean)
       let active = state.runs.find((r) => r.id === state.activeRunId)

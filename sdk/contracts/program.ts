@@ -1,7 +1,8 @@
-// Skill VM program global contract, ViewSnapshot, ActResult, and host capability client types
+// What a program is: its view, its actions, its state, and the host calls it can make
 
 import type { CallLabel } from "./calls.ts"
 import type { HostErrorShape } from "./errors.ts"
+import type { BlueprintState } from "./save.ts"
 import type { ConfigLayer } from "./scope.ts"
 import type { LayeredSkillSettingsSnapshot, SkillSettingsValues } from "./settings.ts"
 
@@ -17,7 +18,8 @@ export interface ActionDescriptor {
   readonly params?: Readonly<Record<string, ActionParam>>
 }
 
-export interface ViewSnapshot {
+/** What a baba shows for one route. */
+export interface BabaView {
   readonly route: string
   readonly title: string
   readonly facts: Readonly<Record<string, unknown>>
@@ -46,7 +48,7 @@ export interface ActContext {
 }
 
 export interface BabaProgram {
-  view(route: string): ViewSnapshot | Promise<ViewSnapshot>
+  view(route: string): BabaView | Promise<BabaView>
   act(action: string, payload?: unknown, context?: ActContext): ActResult | Promise<ActResult>
   dump(): unknown | Promise<unknown>
   load(snapshot: unknown): void | Promise<void>
@@ -87,6 +89,8 @@ export interface FsWatchEvent {
   readonly watchId: string
   readonly path: string
   readonly eventType: "rename" | "change"
+  /** Set for blueprint state: the version the file has now. */
+  readonly version?: string
 }
 
 export interface ExecParams extends CallLabel {
@@ -115,6 +119,19 @@ export interface NetResult {
   readonly body: string
 }
 
+/**
+ * The state this skill shares between all its babas in one home. It lies in `.baba/blueprints/<skill>.json`, where git
+ * tracks it. A skill needs no declaration to use it.
+ */
+export interface HostBlueprintClient {
+  /** `state` is null and `version` is empty while nothing was written yet. */
+  read<T = unknown>(): Promise<BlueprintState<T>>
+  /** Replaces the whole state. Fails with `E_STALE` when `version` is not the current one: read again, then write. */
+  write(next: { readonly state: unknown; readonly version: string }): Promise<{ readonly version: string }>
+  /** Reports every new version, whether this baba, another one, or git wrote it. Start it before the first read. */
+  watch(onChange: (change: { readonly version: string }) => void): Promise<{ close(): Promise<void> }>
+}
+
 export interface HostCapabilityClient {
   readonly fs: {
     read(params: FsReadParams): Promise<FsReadResult>
@@ -123,6 +140,7 @@ export interface HostCapabilityClient {
   }
   exec(params: ExecParams): Promise<ExecResult>
   net(params: NetParams): Promise<NetResult>
+  readonly blueprint: HostBlueprintClient
 }
 
 export interface HostError extends Error {

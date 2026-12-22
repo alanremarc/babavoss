@@ -6,6 +6,9 @@ export const CAPABILITY_NAMES = [
   "host.fs.watch",
   "host.exec",
   "host.net",
+  "host.blueprint.read",
+  "host.blueprint.write",
+  "host.blueprint.watch",
 ] as const
 
 export type CapabilityName = (typeof CAPABILITY_NAMES)[number]
@@ -14,7 +17,7 @@ export interface FsCapabilityScope {
   readonly paths: readonly string[]
 }
 
-// The file paths a baba may reach. host.exec and host.net need no declaration: they are labelled, recorded, and
+// The file paths a baba may reach. Every other host call needs no declaration: it is labelled, recorded, and
 // controlled instead.
 export interface CapabilityDeclarations {
   readonly "host.fs.read"?: FsCapabilityScope

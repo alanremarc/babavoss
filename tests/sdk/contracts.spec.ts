@@ -9,15 +9,20 @@ describe("contracts", () => {
     expect(ERROR_CODES.E_STALE_GEN).toBe("E_STALE_GEN")
     expect(ERROR_CODES.E_REFUSED).toBe("E_REFUSED")
     expect(ERROR_CODES.E_HASH_MISMATCH).toBe("E_HASH_MISMATCH")
+    expect(ERROR_CODES.E_STALE).toBe("E_STALE")
+    expect(ERROR_CODES.E_BROKEN_STATE).toBe("E_BROKEN_STATE")
   })
 
-  it("lists all five host capabilities", () => {
+  it("lists every host capability", () => {
     expect(CAPABILITY_NAMES).toEqual([
       "host.fs.read",
       "host.fs.write",
       "host.fs.watch",
       "host.exec",
       "host.net",
+      "host.blueprint.read",
+      "host.blueprint.write",
+      "host.blueprint.watch",
     ])
   })
 })

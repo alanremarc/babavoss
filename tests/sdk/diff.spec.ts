@@ -1,10 +1,10 @@
 // Unit specs for per-route net-diff engine, --gen guard, and CLI formatting
 
 import { describe, expect, it } from "bun:test"
-import type { ViewSnapshot } from "../../sdk/contracts/index.ts"
+import type { BabaView } from "../../sdk/contracts/index.ts"
 import { checkGen, computeViewDiff, formatViewDiff, formatViewRead, formatViewSnapshot, RouteCursorStore } from "../../sdk/core/index.ts"
 
-const VIEW_A: ViewSnapshot = {
+const VIEW_A: BabaView = {
   route: "/",
   title: "Notes",
   facts: { count: 1, items: ["first"] },
@@ -12,7 +12,7 @@ const VIEW_A: ViewSnapshot = {
   links: ["/archive"],
 }
 
-const VIEW_B: ViewSnapshot = {
+const VIEW_B: BabaView = {
   route: "/",
   title: "Notes (2)",
   facts: { count: 2, items: ["first", "second"], dirty: true },
@@ -68,7 +68,7 @@ describe("diff & concurrency guard", () => {
   })
 
   it("formats required params first, expands structured facts, and keeps large diffs compact", () => {
-    const view: ViewSnapshot = {
+    const view: BabaView = {
       route: "/1",
       title: "Baba",
       facts: {

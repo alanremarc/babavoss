@@ -10,6 +10,7 @@ export {
   type UseSkillSettingsState,
   type UseBabaState,
 } from "./baba.tsx"
+export { useSurface, type UseSurfaceState } from "./legacy.ts"
 export {
   SkillSettingRow,
   SkillSettingsSheet,

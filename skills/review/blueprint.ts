@@ -1,6 +1,6 @@
 // Phase 1 Program VM logic for the review skill: one read per role (all reviews, one review, a reviewer's desk, one finding), the UI's own read, and fixed score arithmetic
 
-import type { ActContext, ActResult, ActionDescriptor, HostCapabilityClient, BabaProgram, ViewSnapshot } from "../../sdk/contracts/index.ts"
+import type { ActContext, ActResult, ActionDescriptor, HostCapabilityClient, BabaProgram, BabaView } from "../../sdk/contracts/index.ts"
 import { UI_ROUTE } from "./routes.ts"
 import {
   computeStanding,
@@ -285,12 +285,12 @@ export function createReviewBlueprint(host?: HostCapabilityClient): BabaProgram 
     return Object.fromEntries(Object.keys(facts).sort().map((k) => [k, facts[k]]))
   }
 
-  function notFound(route: string, title: string, facts: Record<string, unknown>, links: readonly string[]): ViewSnapshot {
+  function notFound(route: string, title: string, facts: Record<string, unknown>, links: readonly string[]): BabaView {
     return { route, title, facts: ordered(facts), actions: [], links }
   }
 
   /** `/`: every review in one line each. */
-  function readAll(route: string): ViewSnapshot {
+  function readAll(route: string): BabaView {
     return {
       route,
       title: `Reviews (${state.reviews.length})`,
@@ -310,7 +310,7 @@ export function createReviewBlueprint(host?: HostCapabilityClient): BabaProgram 
   }
 
   /** `/N`: one review as its convener and its builder read it. */
-  function readReview(route: string, review: ReviewRecord): ViewSnapshot {
+  function readReview(route: string, review: ReviewRecord): BabaView {
     const id = String(review.id)
 
     return {
@@ -339,7 +339,7 @@ export function createReviewBlueprint(host?: HostCapabilityClient): BabaProgram 
   }
 
   /** `/N/perspectives/NAME`: a reviewer's desk, holding its own findings and no other perspective's. */
-  function readDesk(route: string, review: ReviewRecord, perspective: Perspective): ViewSnapshot {
+  function readDesk(route: string, review: ReviewRecord, perspective: Perspective): BabaView {
     const id = String(review.id)
     const own = review.findings.filter((f) => f.perspective === perspective.name)
     const scored = scorePerspective(review, perspective, state.gitHead)
@@ -371,7 +371,7 @@ export function createReviewBlueprint(host?: HostCapabilityClient): BabaProgram 
   }
 
   /** `/N/findings/K`: one finding whole, with its answer and its close. */
-  function readFinding(route: string, review: ReviewRecord, item: Finding): ViewSnapshot {
+  function readFinding(route: string, review: ReviewRecord, item: Finding): BabaView {
     const id = String(review.id)
 
     return {
@@ -393,7 +393,7 @@ export function createReviewBlueprint(host?: HostCapabilityClient): BabaProgram 
   }
 
   /** `/ui`: the whole state for the browser UI, and every action it may call. */
-  function readUi(route: string): ViewSnapshot {
+  function readUi(route: string): BabaView {
     const focused = state.reviews.find((r) => r.id === state.activeReviewId)
 
     return {
@@ -433,7 +433,7 @@ export function createReviewBlueprint(host?: HostCapabilityClient): BabaProgram 
   }
 
   return {
-    view(route: string): ViewSnapshot {
+    view(route: string): BabaView {
       const normalized = route.startsWith("/") ? route : `/${route}`
       const parts = normalized.split("/").filter(Boolean)
       const all = state.reviews.map((r) => `/${r.id}`)
