@@ -11,6 +11,7 @@ Release notes for `babavoss`, newest first. Pre-v1 releases are tagged `vX.Y.Z` 
 - **Babas live in their home:** each one is a folder, `<home>/.baba/babas/<babaId>/`, with its code and its state. Git ignores these folders, and you do not have to edit `.gitignore`.
 - **The first start moves your saved tasks there.** The old files are kept in `~/.babavoss/state/migrated/`. A save whose folder no longer exists stays where it was.
 - **A baba shares the fate of its home:** deleting a worktree deletes its babas.
+- **A baba is portable:** move its folder to another home and it goes on there. Copy the folder, and the copy becomes a baba of its own with a new id.
 - **A baba tries new code first:** if a new build does not start or does not accept the state, the baba keeps its old code and says so. The trial runs without the screen, so it does not catch a build that only breaks its UI.
 - **A state its program cannot read is never written over.** In a tab, such a baba used to start empty, and its next change replaced the saved work. It now stops and says why.
 

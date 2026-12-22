@@ -14,24 +14,37 @@ Design leads code. Every module, wire message, and file layout must match the in
 
 ## 0. The Model
 
-**A baba is one unit of code and that code's state. A blueprint spawns it, it lives in a home, and a runtime wakes it.**
+**A baba is a stateful program: code and that code's state, kept together as one thing.** It is the core. Everything else makes it, runs it, or connects someone to it.
+
+```text
+ agent  ── skill + baba CLI ──┐
+                              ├──▶  BABA  (code + state)  ◀── a blueprint makes it
+ person ── Baba Studio ───────┘          ▲
+                                a runtime runs it, in its home
+```
 
 | Word | Meaning |
 | --- | --- |
-| **Skill** | What an agent loads: instructions, plus a blueprint if it has a program. |
-| **Blueprint** | What spawns babas. It gives a new baba its code and its first state. |
-| **Baba** | A living instance: its own code and its own state, under one id. It has a name that says what it is about. |
-| **Blueprint state** | State that belongs to the blueprint, shared by all its babas in a home. |
-| **Home** | The folder a baba comes from and lives in. A git worktree is its own home. |
-| **Runtime** | What runs a baba: a browser tab, or the host without a tab. |
-| **Awake, asleep** | A baba is awake while a runtime runs it, and asleep on disk otherwise. |
+| **Baba** | One instance: its own code and its own state, under one id. It has a name that says what it is about. |
+| **State** | What a baba remembers. |
 | **View** | What a baba shows: a screen for the person, text for an agent. |
 | **Action** | What a person or an agent can do to a baba. It accepts or refuses. |
 | **Change** | An accepted action that altered the state. |
+| **Blueprint** | What makes babas. It gives a new one its code and its first state. |
+| **Blueprint state** | State that belongs to the blueprint, shared by all its babas in a home. |
+| **Home** | The folder a baba lives in. A git worktree is its own home. |
+| **Runtime** | What runs a baba: a browser tab, or the host without a tab. |
+| **Awake, asleep** | A baba is awake while a runtime runs it, and asleep on disk otherwise. |
+| **Skill** | The agent's adapter. It tells an agent when to make a baba and how to use it well. |
+| **Baba Studio** | The person's adapter: it shows babas and takes clicks. |
+
+- **Adapters know the baba, and the baba knows no adapter.** It wakes, shows itself, and lists its actions in a home that has neither its skill nor its blueprint.
+- **A blueprint is delivered in its skill's folder,** because that is where harnesses look. That is packaging: the skill is the agent's side, and the blueprint is the baba's.
+- **A baba is a machine, not a bot.** People and agents operate it. It never acts on a judgement of its own.
 
 ### Rules
 
-1. **Code and state stay together.** A baba is whole on its own: its folder is all a runtime needs to wake it.
+1. **Code and state stay together.** Both change over a baba's life, and only as a pair that fits. Its folder is all a runtime needs to wake it.
 2. **One runtime at a time.** A second one asks for the baba and either takes it over or shows what the first one runs. The claim is written beside the baba, so it also holds between two hosts. A claim whose host is gone is free to take.
 3. **A baba follows its blueprint, safely.** When the blueprint gets new code, an awake baba takes it at once and a sleeping one when it wakes. If the new code does not start or does not accept the baba's state, the baba keeps its old code and its state untouched, and says so.
 4. **A baba is named for its subject**, not for its skill. A person or an agent can rename it.
@@ -40,6 +53,7 @@ Design leads code. Every module, wire message, and file layout must match the in
 7. **A baba can change its own state while awake, but it never decides.** Judgement belongs to the person and the agents.
 8. **State holds the work, not the outside world.** Files, merge requests, and balances are fetched again. The test: delete the state and ask what was lost.
 9. **Studio shows babas first.** Blueprints are how a new one is opened.
+10. **A baba is portable.** Move its folder to another home, and it goes on there under its id. Copy the folder, and the copy is a baba of its own: it starts with the same code, state, and name, and gets a new id.
 
 ### On Disk
 
@@ -58,7 +72,7 @@ Design leads code. Every module, wire message, and file layout must match the in
 | --- | --- | --- |
 | **Belongs to** | one baba | the blueprint, for all its babas in one home |
 | **Git** | ignored | tracked, so it is reviewed, merged, and cloned like code |
-| **Reaches other homes** | only if its folder is moved | through commits: each worktree holds its own copy |
+| **Reaches other homes** | only if its folder is moved or copied | through commits: each worktree holds its own copy |
 | **Holds** | drafts, choices, work in progress | what the project should keep: boards, use cases, decisions |
 
 - **State is the baba's own by default.** It becomes blueprint state only when the program puts it there on purpose, because it then lands in git for everyone to read.
@@ -69,6 +83,10 @@ Design leads code. Every module, wire message, and file layout must match the in
 - **The host ignores its own folder:** `babas/` carries a `.gitignore` of `*`, so no repository has to be edited.
 - **A baba shares the fate of its home.** Moving the folder moves its babas, and deleting the worktree deletes them.
 - **The data folder (`~/.babavoss`) keeps what belongs to no home:** the person's settings, the list of homes, audit logs, journals, and the daemon's own files.
+
+### Not Built Yet
+
+- **Whole babas (rule 1):** a program can still run scripts from its skill's folder through `host.exec`. Such a baba wakes in another home, but those scripts are missing there. The code it needs has to travel with it.
 
 ---
 

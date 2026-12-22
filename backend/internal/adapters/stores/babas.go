@@ -3,6 +3,8 @@ package stores
 
 import (
 	"context"
+	"crypto/rand"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -61,6 +63,12 @@ func isDir(path string) bool {
 	return err == nil && info.IsDir()
 }
 
+func sameDir(a, b string) bool {
+	one, errOne := os.Stat(a)
+	two, errTwo := os.Stat(b)
+	return errOne == nil && errTwo == nil && os.SameFile(one, two)
+}
+
 // readJSON reports false when the file does not exist.
 func readJSON(path string, into any) (bool, error) {
 	raw, err := os.ReadFile(path)
@@ -114,13 +122,68 @@ func (s *FileBabaStore) find(babaID string) string {
 		}
 		delete(s.where, babaID)
 	}
+	// A copied folder brings its id along. The original is the one that was last saved where it lies.
+	found := ""
 	for _, home := range s.homes() {
-		if isDir(BabaDir(home, babaID)) {
-			s.where[babaID] = absPath(home)
-			return s.where[babaID]
+		home = absPath(home)
+		if !isDir(BabaDir(home, babaID)) {
+			continue
+		}
+		if savedHere(home, babaID) {
+			found = home
+			break
+		}
+		if found == "" {
+			found = home
 		}
 	}
-	return ""
+	if found != "" {
+		s.where[babaID] = found
+	}
+	return found
+}
+
+func savedHere(homeDir, babaID string) bool {
+	var env contracts.SaveEnvelope
+	found, err := readJSON(filepath.Join(BabaDir(homeDir, babaID), stateFile), &env)
+	return err == nil && found && env.HomeDir != "" && absPath(env.HomeDir) == absPath(homeDir)
+}
+
+// ownID gives a copied folder an id of its own, so that it is a baba beside the original. It returns the new id.
+func (s *FileBabaStore) ownID(homeDir, babaID string) (string, error) {
+	env, err := readEnvelope(homeDir, babaID, stateFile)
+	if err != nil {
+		return "", err
+	}
+	if env == nil {
+		return "", fmt.Errorf("the copy of %s in %s has no state", babaID, homeDir)
+	}
+	base := strings.TrimRight(env.Skill[:min(len(env.Skill), 54)], "-")
+	for range 16 {
+		var raw [4]byte
+		if _, err := rand.Read(raw[:]); err != nil {
+			return "", err
+		}
+		id := base + "-" + hex.EncodeToString(raw[:])
+		if !core.IsValidSlug(id) {
+			return "", fmt.Errorf("the copy of %s in %s names no skill", babaID, homeDir)
+		}
+		if s.find(id) != "" {
+			continue
+		}
+		if err := os.Rename(BabaDir(homeDir, babaID), BabaDir(homeDir, id)); err != nil {
+			return "", err
+		}
+		s.where[id] = homeDir
+		env.BabaID, env.HomeDir = id, homeDir
+		data, err := marshalIndentedLine(env)
+		if err != nil {
+			return "", err
+		}
+		// A copy taken from an awake baba says that a host runs it.
+		return id, errors.Join(removeFile(filepath.Join(BabaDir(homeDir, id), claimFile)), WriteFileAtomic(filepath.Join(BabaDir(homeDir, id), stateFile), data))
+	}
+	return "", fmt.Errorf("no free id for the copy of %s in %s", babaID, homeDir)
 }
 
 // Find returns the home a baba lives in, or "" when no home has it.
@@ -207,8 +270,7 @@ func (s *FileBabaStore) RemoveReset(_ context.Context, babaID string) error {
 	return removeFile(filepath.Join(BabaDir(home, babaID), resetFile))
 }
 
-// List reads every baba of every home, newest save first. When two homes hold the same id, as after a folder was copied,
-// the one the id already resolves to is the baba.
+// List reads every baba of every home, newest save first. A folder that was copied from another home gets its own id here.
 func (s *FileBabaStore) List(ctx context.Context) ([]contracts.StoredBaba, error) {
 	if err := checkCtx(ctx); err != nil {
 		return nil, err
@@ -226,8 +288,18 @@ func (s *FileBabaStore) List(ctx context.Context) ([]contracts.StoredBaba, error
 		}
 		for _, entry := range entries {
 			id := entry.Name()
-			if !entry.IsDir() || seen[id] || s.find(id) != home {
+			if !entry.IsDir() || seen[id] {
 				continue
+			}
+			if lives := s.find(id); lives == "" {
+				continue
+			} else if lives != home {
+				if sameDir(BabaDir(lives, id), BabaDir(home, id)) {
+					continue // one home, listed under two paths
+				}
+				if id, err = s.ownID(home, id); err != nil {
+					continue // a folder that cannot be told apart stays as it is
+				}
 			}
 			seen[id] = true
 			dir := BabaDir(home, id)

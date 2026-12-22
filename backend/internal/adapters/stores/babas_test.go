@@ -117,6 +117,58 @@ func TestMovedHomeTakesItsBabasAlong(t *testing.T) {
 	}
 }
 
+func TestCopiedBabaGetsAnIDOfItsOwn(t *testing.T) {
+	ctx, home, copyHome := context.Background(), t.TempDir(), t.TempDir()
+	homes := func() []string { return []string{copyHome, home} } // the copy is found first
+	store := NewFileBabaStore(homes)
+	original := envelopeIn(home, "notes-1", 3)
+	if err := store.Save(ctx, original); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.SetClaim(home, "notes-1", &contracts.RuntimeClaim{PID: 1, Port: 1}); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.CopyFS(filepath.Join(copyHome, ".baba"), os.DirFS(filepath.Join(home, ".baba"))); err != nil {
+		t.Fatal(err)
+	}
+
+	for _, round := range []string{"after the copy", "after a restart"} {
+		store = NewFileBabaStore(homes)
+		list, err := store.List(ctx)
+		if err != nil || len(list) != 2 {
+			t.Fatalf("%s: %d babas, %v", round, len(list), err)
+		}
+		for _, baba := range list {
+			switch {
+			case baba.HomeDir == home && baba.BabaID == "notes-1" && baba.Claim != nil:
+			case baba.HomeDir == copyHome && baba.BabaID != "notes-1" && baba.Claim == nil && reflect.DeepEqual(baba.Save.State, original.State):
+				if got, err := store.Load(ctx, baba.BabaID); err != nil || got.HomeDir != copyHome {
+					t.Fatalf("%s: the copy loads as (%+v, %v)", round, got, err)
+				}
+			default:
+				t.Fatalf("%s: unexpected baba %+v", round, baba)
+			}
+		}
+	}
+	if entries, err := os.ReadDir(babasDir(copyHome)); err != nil || len(entries) != 2 { // the copy and .gitignore
+		t.Fatalf("the copied home holds %v, %v", entries, err)
+	}
+}
+
+func TestHomeListedUnderTwoPathsHoldsNoCopies(t *testing.T) {
+	ctx, home, link := context.Background(), t.TempDir(), filepath.Join(t.TempDir(), "link")
+	if err := os.Symlink(home, link); err != nil {
+		t.Fatal(err)
+	}
+	store := NewFileBabaStore(func() []string { return []string{link, home} })
+	if err := store.Save(ctx, envelopeIn(home, "notes-1", 3)); err != nil {
+		t.Fatal(err)
+	}
+	if list, err := store.List(ctx); err != nil || len(list) != 1 || list[0].BabaID != "notes-1" {
+		t.Fatalf("listed %+v, %v", list, err)
+	}
+}
+
 func TestCleanupDoesNotFollowAMovedHome(t *testing.T) {
 	ctx, root := context.Background(), t.TempDir()
 	before, after := filepath.Join(root, "before"), filepath.Join(root, "after")
