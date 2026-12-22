@@ -1,6 +1,14 @@
-# Baba Studio (Baba VOSS) — Architecture & Design
+# babavoss — Architecture & Design
 
-babavoss is a runtime for **babas**: small stateful programs that a person and their agents use together. One host (`127.0.0.1:7777`) runs them, shows them in **Baba Studio**, and gives agents the same babas through the `baba` CLI.
+> **A baba is living software that you and AI share.**
+>
+> **babavoss is what keeps it alive.**
+
+- **Living** means it remembers, it can do things, and it belongs to no single mind: a person and any agent can pick it up, and it outlasts every chat.
+- **Keeping it alive** means birth (blueprints spawn babas), life (babavoss wakes them, runs each in one place at a time, and updates them safely), and contact (it connects them to people, agents, and the world, and records what passes between them).
+- **The test for every feature:** does it help babas be born, live, or make contact? If not, it does not belong here.
+
+One host (`127.0.0.1:7777`) runs the babas, shows them in **Baba Studio**, and gives agents the same babas through the `baba` CLI.
 
 Design leads code. Every module, wire message, and file layout must match the invariants and vocabulary in this document.
 
