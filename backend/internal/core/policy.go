@@ -182,6 +182,8 @@ func EvaluateCapability(req contracts.CapabilityEvalRequest) contracts.Capabilit
 		return checkExec(req.Command)
 	case contracts.CapNet:
 		return checkNet(req.NetURL)
+	case contracts.CapBlueprintRead, contracts.CapBlueprintWrite, contracts.CapBlueprintWatch:
+		return contracts.CapabilityDecision{Allowed: true} // one fixed file per skill and home, so there is nothing to declare
 	}
 	scope := req.Declared.FsScope(req.Capability)
 	if scope == nil {

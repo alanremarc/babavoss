@@ -76,6 +76,8 @@ type FsWatchEvent struct {
 	WatchID   string `json:"watchId"`
 	Path      string `json:"path"`
 	EventType string `json:"eventType"`
+	// Version is set for blueprint state: the version the file has now.
+	Version string `json:"version,omitempty"`
 }
 
 // ExecParams are parameters for host.exec.

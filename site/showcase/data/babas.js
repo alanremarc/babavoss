@@ -1,4 +1,4 @@
-// Pure mock task instances: 2 full interactive demos (Programming Review + Personal Finance Budget) plus imagination-provoking workspaces.
+// Example babas for the showcase: a review and a budget you can use, and three that only show what else is possible
 
 function hashSeed(input) {
   let hash = 2166136261
@@ -10,11 +10,11 @@ function hashSeed(input) {
   return hash >>> 0
 }
 
-export function identiconSvg(taskId, size = 18) {
-  const hash = hashSeed(taskId)
+export function identiconSvg(babaId, size = 18) {
+  const hash = hashSeed(babaId)
   const hue = hash % 360
   const cells = []
-  let bits = hash ^ hashSeed(`${taskId}:grid`)
+  let bits = hash ^ hashSeed(`${babaId}:grid`)
   for (let row = 0; row < 5; row += 1) {
     for (let col = 0; col < 3; col += 1) {
       bits = Math.imul(bits ^ (bits >>> 13), 2246822507) >>> 0
@@ -37,15 +37,15 @@ export function identiconSvg(taskId, size = 18) {
   return `<svg class="sc-px-av" width="${size}" height="${size}" viewBox="0 0 7 7" shape-rendering="crispEdges" aria-hidden="true" style="background:${bg};border-radius:${radius}px">${rects}</svg>`
 }
 
-export function createInitialTasks() {
+export function createInitialBabas() {
   return [
-    // Demonstrable UI #1 — Programming (acme-api · Review)
     {
-      taskId: "t-pr77b9",
-      workspaceId: "acme-api",
+      babaId: "review-77b9",
+      homeId: "acme-api",
       skillId: "review",
-      title: "Review",
-      subtitle: "PR #418 · rate limiter",
+      name: "Rate limiter PR",
+      skill: "Review",
+      lastChange: "Agent · signed Lean · 4 min ago",
       viewKind: "code",
       open: true,
       gen: 7,
@@ -60,13 +60,13 @@ export function createInitialTasks() {
         ],
       },
     },
-    // Demonstrable UI #2 — Personal Finance (ledger · Budget)
     {
-      taskId: "t-fn50d1",
-      workspaceId: "ledger",
+      babaId: "budget-50d1",
+      homeId: "ledger",
       skillId: "budget",
-      title: "Budget",
-      subtitle: "November close",
+      name: "November budget",
+      skill: "Budget",
+      lastChange: "You · moved a charge to Groceries · yesterday",
       viewKind: "finance",
       open: true,
       gen: 6,
@@ -81,54 +81,55 @@ export function createInitialTasks() {
         ],
       },
     },
-
-    // Imagination-provoking workspaces (visible in taskbar groups & Start Menu without full mock UIs)
     {
-      taskId: "t-ds91a4",
-      workspaceId: "studio-kit",
+      babaId: "tokens-91a4",
+      homeId: "studio-kit",
       skillId: "tokens",
-      title: "Tokens",
-      subtitle: "Dark & Light OKLCH ramp",
+      name: "Dark mode colors",
+      skill: "Tokens",
+      lastChange: "You · made the accent lighter · 1 h ago",
       viewKind: "teaser",
       open: true,
       gen: 5,
       lastDiff: "~ APCA contrast check passed on 14/16 tokens",
       teaser: {
         domain: "Design",
-        summary: "Live OKLCH token ramp and APCA contrast auditor — build any domain-specific skill UI like this with Baba VOSS.",
-        handles: ["tune_token(id, lightness)", "audit_apca()", "export_css()"],
+        summary: "Tune the colors by hand while your agent checks the contrast of every pair.",
+        actions: ["tune_token(id, lightness)", "audit_apca()", "export_css()"],
       },
     },
     {
-      taskId: "t-sm33e7",
-      workspaceId: "growth-desk",
+      babaId: "campaigns-33e7",
+      homeId: "growth-desk",
       skillId: "campaigns",
-      title: "Campaigns",
-      subtitle: "v1.0 Launch Week",
+      name: "Launch week",
+      skill: "Campaigns",
+      lastChange: "Agent · drafted 3 posts · 20 min ago",
       viewKind: "teaser",
       open: true,
       gen: 4,
       lastDiff: "~ 3 channel drafts synced with UTM validation",
       teaser: {
         domain: "Social Media Marketing",
-        summary: "Cross-channel campaign queue with hook scoring and publish preconditions — same protocol, any workflow.",
-        handles: ["draft_post(channel, copy)", "check_utms()", "schedule_queue()"],
+        summary: "A queue of posts for every channel. Nothing is scheduled while a link or an image is missing.",
+        actions: ["draft_post(channel, copy)", "check_utms()", "schedule_queue()"],
       },
     },
     {
-      taskId: "t-vd14b6",
-      workspaceId: "cutroom",
+      babaId: "cutlist-14b6",
+      homeId: "cutroom",
       skillId: "cutlist",
-      title: "Cutlist",
-      subtitle: "Ep. 14 · 08:42 rough cut",
+      name: "Episode 14",
+      skill: "Cutlist",
+      lastChange: "Agent · timed 4 scenes · Monday",
       viewKind: "teaser",
       open: true,
       gen: 8,
       lastDiff: "~ 4 scenes timed · -14 LUFS loudness check",
       teaser: {
         domain: "Video Creation",
-        summary: "Frame-accurate scene cutlist, B-roll coverage tracker, and render gate — one skill per task.",
-        handles: ["mark_scene(id, status)", "check_loudness()", "render_master()"],
+        summary: "Every scene with its timing and B-roll. Rendering is offered only when nothing is missing.",
+        actions: ["mark_scene(id, status)", "check_loudness()", "render_master()"],
       },
     },
   ]

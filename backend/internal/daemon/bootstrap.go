@@ -99,11 +99,24 @@ func RenderBootstrapScript(config BootstrapConfig) string {
   const roleListeners = new Set();
   const skillSettingsListeners = new Set();
 
+  // Bundles built before babas call the home's layer "project".
+  const oldSnapshots = new WeakMap();
+  function oldSettings(snap) {
+    if (!snap) return snap;
+    if (!oldSnapshots.has(snap)) {
+      const layer = (all) => ({ ...all, project: all.home });
+      const origins = Object.fromEntries(Object.entries(snap.origins || {}).map(([key, from]) => [key, from === "home" ? "project" : from]));
+      oldSnapshots.set(snap, { ...snap, layers: layer(snap.layers), files: layer(snap.files), origins });
+    }
+    return oldSnapshots.get(snap);
+  }
+  const newLayer = (layer) => layer === "project" ? "home" : layer;
+
   function notifySkillSettings(snap) {
     if (!snap) return;
     currentSkillSettings = snap;
     g.__BABA_SKILL_SETTINGS = snap;
-    g.__SURFACE_SKILL_SETTINGS = snap;
+    g.__SURFACE_SKILL_SETTINGS = oldSettings(snap);
     for (const fn of skillSettingsListeners) {
       try { fn(snap); } catch {}
     }
@@ -168,8 +181,8 @@ func RenderBootstrapScript(config BootstrapConfig) string {
       }
     },
     exec: (params) => syscall("host.exec", params),
-    net: (params) => syscall("host.net", params)
-  };
+    net: (params) => syscall("host.net", params),
+` + core.BlueprintClientJS + `  };
 
   g.__babaBridge = {
     get role() { return role; },
@@ -244,10 +257,16 @@ func RenderBootstrapScript(config BootstrapConfig) string {
     __SURFACE_SKILL: g.__BABA_SKILL,
     __SURFACE_TASK_ID: g.__BABA_ID,
     __SURFACE_PAGE_ID: g.__BABA_ID,
-    __SURFACE_SKILL_SETTINGS: g.__BABA_SKILL_SETTINGS,
+    __SURFACE_SKILL_SETTINGS: oldSettings(g.__BABA_SKILL_SETTINGS),
     __surfaceHost: g.__babaHost,
     __surfaceBridge: g.__babaBridge,
-    __surfaceSkillSettings: g.__babaSkillSettings
+    __surfaceSkillSettings: {
+      getSnapshot: () => oldSettings(currentSkillSettings),
+      subscribe: (fn) => g.__babaSkillSettings.subscribe((snap) => fn(oldSettings(snap))),
+      refresh: () => g.__babaSkillSettings.refresh().then(oldSettings),
+      patch: (layer, values) => g.__babaSkillSettings.patch(newLayer(layer), values).then(oldSettings),
+      reset: (layer, keys) => g.__babaSkillSettings.reset(newLayer(layer), keys).then(oldSettings)
+    }
   });
   Object.defineProperty(g, "__surface", {
     configurable: true,

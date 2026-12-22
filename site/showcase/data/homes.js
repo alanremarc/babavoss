@@ -1,6 +1,6 @@
-// Pure anonymized showcase data: 5 workspaces across Design, Programming, Personal Finance, Social Media Marketing, and Video Creation.
+// Example homes for the showcase: design, programming, personal finance, social media, and video
 
-export const WORKSPACES = [
+export const HOMES = [
   {
     id: "studio-kit",
     name: "studio-kit",
@@ -10,14 +10,9 @@ export const WORKSPACES = [
     branch: "tokens-v2",
     isGit: true,
     audit: {
-      cleanPct: 96,
-      trend: 19,
       ops: 24,
       flagged: 1,
       p95Ms: 14,
-      diffSavings: 82,
-      verdict: "Running smoothly",
-      curve: [74, 78, 76, 82, 85, 91, 94, 96, 96, 96],
       cells: ["ok", "w", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok"],
       journal: {
         quote: "Contrast check failed on dark muted labels before switching to APCA floor.",
@@ -50,7 +45,7 @@ export const WORKSPACES = [
         title: "Brand Voice",
         viewKind: null,
         ui: false,
-        summary: "Framing-only skill for microcopy tone, error copy, and empty states.",
+        summary: "Instructions only: tone of labels, errors, and empty states.",
         framings: ["Writing empty states", "Trimming UI labels"],
       },
     ],
@@ -64,21 +59,16 @@ export const WORKSPACES = [
     branch: "main",
     isGit: true,
     audit: {
-      cleanPct: 94,
-      trend: 28,
       ops: 31,
       flagged: 4,
       p95Ms: 18,
-      diffSavings: 78,
-      verdict: "Getting smoother",
-      curve: [66, 64, 72, 69, 76, 88, 93, 94, 94, 95],
       cells: ["ok", "w", "w", "ok", "e", "w", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok"],
       journal: {
         quote: "sign refused 422 without listing which reviewer perspective still had an open finding.",
         meta: "review · after sign 422 · before rebuild",
       },
       diagnostics: [
-        { name: "Offered handle refused", metric: "2×", fix: "Omit sign() until every perspective resolves open findings." },
+        { name: "Offered action refused", metric: "2×", fix: "Omit sign() until every perspective resolves open findings." },
         { name: "Unstructured fact", metric: "2.4 KB", fix: "Keep / summary flat; scope diffs to /finding/:id." },
         { name: "Noisy gen churn", metric: "3×", fix: "Mark focus transitions quiet: true." },
       ],
@@ -89,7 +79,7 @@ export const WORKSPACES = [
         title: "Review",
         viewKind: "code",
         ui: true,
-        summary: "Multi-perspective code review with fixed scoring and builder responses.",
+        summary: "A change read by several reviewers, one perspective each, with a score computed from their findings.",
         framings: ["Security pass", "Cleanliness pass", "Answering findings"],
       },
       {
@@ -97,15 +87,15 @@ export const WORKSPACES = [
         title: "Explorer",
         viewKind: "code",
         ui: true,
-        summary: "Filesystem memory with self-verifying kept notes and change reach maps.",
-        framings: ["Mapping a module", "Checking stale traces"],
+        summary: "Answers about the code, kept with the lines that decided them and checked for whether they still hold.",
+        framings: ["Mapping a module", "Checking old answers"],
       },
       {
         id: "release",
         title: "Release",
         viewKind: null,
         ui: false,
-        summary: "Tree-bound ship checklist for changelog, tags, and regression gates.",
+        summary: "Instructions only: changelog, tags, and the checks before a release.",
         framings: ["Pre-flight checks", "Cutting a tag"],
       },
     ],
@@ -119,14 +109,9 @@ export const WORKSPACES = [
     branch: "~/Finance",
     isGit: false,
     audit: {
-      cleanPct: 98,
-      trend: 12,
       ops: 19,
       flagged: 0,
       p95Ms: 11,
-      diffSavings: 84,
-      verdict: "Running smoothly",
-      curve: [86, 88, 90, 92, 95, 97, 98, 98, 98, 98],
       cells: ["ok", "ok", "w", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok"],
       journal: {
         quote: "Categorization locked cleanly once recurring transfers were excluded from spend totals.",
@@ -172,21 +157,16 @@ export const WORKSPACES = [
     branch: "q4-launch",
     isGit: true,
     audit: {
-      cleanPct: 91,
-      trend: 21,
       ops: 22,
       flagged: 2,
       p95Ms: 16,
-      diffSavings: 74,
-      verdict: "Getting smoother",
-      curve: [70, 72, 68, 75, 81, 86, 89, 91, 91, 91],
       cells: ["w", "ok", "w", "e", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok"],
       journal: {
         quote: "schedule() accepted a post with a broken UTM tag until link validation became a precondition.",
         meta: "campaigns · after schedule 422 · fixed",
       },
       diagnostics: [
-        { name: "Offered handle refused", metric: "1×", fix: "Gate schedule() until hook, media, and UTM pass." },
+        { name: "Offered action refused", metric: "1×", fix: "Gate schedule() until hook, media, and UTM pass." },
         { name: "Vague answer", metric: "1×", fix: "Return exact missing slot id on validation refusal." },
       ],
     },
@@ -226,14 +206,9 @@ export const WORKSPACES = [
     branch: "~/Videos/ep-14",
     isGit: false,
     audit: {
-      cleanPct: 95,
-      trend: 17,
       ops: 27,
       flagged: 1,
       p95Ms: 21,
-      diffSavings: 79,
-      verdict: "Running smoothly",
-      curve: [78, 80, 79, 84, 89, 92, 94, 95, 95, 95],
       cells: ["ok", "ok", "w", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok"],
       journal: {
         quote: "render_master refused when scene 03 still had placeholder B-roll — clear refusal saved a 12-min export.",

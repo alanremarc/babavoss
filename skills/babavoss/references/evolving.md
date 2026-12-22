@@ -1,33 +1,33 @@
-# Evolving a Task & Skill from Evidence
+# Fixing a Skill from Evidence
 
-> **Task Evolver:** You change a task or its skill adapter only on evidence from real work: Audit Pulse diagnostics (`baba diagnose`), Agent Journal entries (`baba <skill> journal`), or human corrections. Fix the task's software layer before patching prose — a clearer fact, handle, or `422` refusal eliminates a failure permanently at zero token cost.
+> **Evidence first:** You change a skill because of something that happened: a finding of `baba diagnose`, a journal note, or a correction by the person. Fix the program before the prose, because a clearer fact, action, or refusal works every time and costs no attention.
 
-## When friction lands mid-job
+## When trouble appears in the middle of work
 
-- ~~Rewrite the task or skill mid-flight~~ → **Log now, evolve once the job settles:** Record one line via `baba <taskId|skill> journal "expected X, got Y, did Z"` and finish the job. Edit mid-flight only when the person asks to fix the task now or the task blocks completion.
-- **Attend — Read both exhaust and testimony before editing:** Start every evolution pass with `baba diagnose` (or Audit Pulse in Baba Studio) and `baba <skill> journal`. Entries tagged stale predated the last `dist/` rebuild; focus on current-bundle entries and active trouble cells. An entry is a lead, not proof: open the transcript its `session` names before acting on it.
+- ~~Rewrite the skill now~~ → **Write a note and finish:** `baba <babaId|skill> journal "expected X, got Y, did Z"`. Fix it at once only if the person asks or it blocks the work.
+- **Attend — Measurements and notes:** Before you edit, read `baba diagnose` and `baba <skill> journal`. A note marked stale was written before the last build. A note is a lead, not proof: open the transcript its `session` names.
 
-## When choosing where a fix belongs
+## When choosing where to fix
 
-- **Fix the task surface (`surface.ts`) > Add a rule to `SKILL.md`:** Prose competes for attention on every turn; software invariants enforce themselves.
-  - **Reject:** Adding a warning in `SKILL.md` telling agents not to pass an invalid state or forget a required field.
-  - **Prefer:** Making the invalid handle un-offerable, inferring route context in `act()`, or returning a `422` reason that names every gap and legal value at once.
+- **The program > a rule in `SKILL.md`:** A rule competes for attention in every turn.
+  - **Reject:** A line that tells agents not to forget a param.
+  - **Prefer:** Not offering the action yet, taking the id from the route, or a refusal that names every gap.
 
 ```text
-signal in Audit / Journal              layer to fix       concrete move
-offered_handle_refused / refusal_loop  surface.ts         omit illegal handles, expose missing preconditions in facts, or tighten 422 reason
-unstructured_fact / view_bloat         surface.ts         flatten deep blobs, paginate large lists, move full UI payload to /ui
-unscoped_route / diff_amplification    surface.ts         scope reads per route and split monolithic facts so net-diff stays small
-undocumented_handle / vague_answer     surface.ts         add handle descriptions/params, concise 200 summaries, and complete 422 reasons
-noisy_gen_churn / conflict_churn       surface.ts / ui/   mark ephemeral UI toggles quiet: true; narrow human/agent write granularity
-read_storm (--full / repeated reads)   surface.ts         surface the missing decision fact on the primary route so agents act on first read
-capability_denied                      surface.json       declare the needed host.fs.* path, or stop reaching for it
-slow_path (view / act / syscall)       surface.ts         cache or narrow host.exec/fs scans; avoid full-tree work on every view()
-wrong skill loaded or bad habit        SKILL.md           sharpen frontmatter description, add one Mute/Leap under its ## When, cut a redundant line
+finding                                     where           what to do
+offered_action_refused, refusal_loop        blueprint.ts    offer the action only when it can succeed; say in facts what blocks it
+unstructured_fact, view_bloat               blueprint.ts    flatten facts, split long lists by route, move the screen's data to /ui
+unscoped_route, diff_amplification          blueprint.ts    give each route its own facts; split one big fact into small ones
+undocumented_action, vague_answer           blueprint.ts    describe actions and params; say what changed; name every gap
+noisy_gen_churn, conflict_churn             blueprint.ts    quiet: true for looking around; smaller actions, so people and agents collide less
+read_storm                                  blueprint.ts    put the missing fact on the first route
+capability_denied                           blueprint.json  declare the path, or stop reaching for it
+slow_path                                   blueprint.ts    read less, or keep a result between views
+wrong skill loaded, or a habit to break     SKILL.md        sharpen the description, or add one line and cut another
 ```
 
-## When landing a skill or task improvement
+## When the fix is in
 
-- **Attend — Every promptware add names its cut:** When editing `SKILL.md`, keep it under 120 lines and 14 primitives per framing, with zero Salience Microscope warnings.
-- **Attend — Pin the fix and verify trouble fades:** Add a `story()` case covering the failure (including exact view text or `422` reason), rebuild `dist/` (which automatically marks prior journal entries stale), and confirm in Audit Pulse that trouble fades to the right of the reload marker.
-- **Boundary:** Never fabricate journal entries to justify an unrequested refactor, and never silently widen `host.*` capabilities in `surface.json` without telling the person.
+- **Attend — Prove it:** Add a `story()` spec for the failure, with the exact text or refusal, and rebuild `dist/`. Awake babas take the new code by themselves.
+- **Attend — Every new line in `SKILL.md` replaces one.**
+- **Boundary:** Never invent journal notes to justify a change, and tell the person when a skill needs more file paths than before.

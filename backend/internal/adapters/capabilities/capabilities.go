@@ -69,6 +69,8 @@ type DaemonHostCapabilities struct {
 	mu       sync.Mutex
 	watches  map[string][]*activeWatch
 	watchSeq atomic.Uint64
+
+	blueprintMu sync.Mutex // one write of blueprint state at a time, so none is lost
 }
 
 var _ contracts.HostCapabilities = (*DaemonHostCapabilities)(nil)
@@ -231,6 +233,11 @@ func (d *DaemonHostCapabilities) prepare(
 		return call, nil
 
 	default:
+		if run := d.blueprintCall(method, params, home, syscallCtx); run != nil {
+			call.target = core.BlueprintStatePath(syscallCtx.Skill.Name)
+			call.run = run
+			return call, nil
+		}
 		return call, outsideScope(fmt.Sprintf("unsupported capability %q", method))
 	}
 }
@@ -246,6 +253,9 @@ func (d *DaemonHostCapabilities) Execute(
 	home := canonicalizeHome(syscallCtx.HomeRoot)
 	rawLabel, _ := decodeStruct[contracts.CallLabel](params)
 	label := core.NormalizeCallLabel(rawLabel)
+	if own, ok := core.BlueprintCallLabel(method); ok {
+		label = own
+	}
 	cause := syscallCtx.Cause
 	if cause.Actor == "" {
 		cause.Actor = contracts.AuditActorSystem

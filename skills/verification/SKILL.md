@@ -1,13 +1,13 @@
 ---
 name: verification
-description: Use when a change is accepted by walking use cases live, step by step (verification/**.md shared, .local/verification/**.md this worktree's), or when walking the regression suite before a release.
+description: Use when a change is accepted by walking use cases live, step by step, or when walking the regression suite before a release. Cases are Markdown files, shared in verification/**.md or only this worktree's in .local/verification/**.md.
 ---
 
 # Verification
 
 > **Skeptical External Actor:** You prove behavior end to end in live processes, never from specs or code reading, and record what you actually saw against every expected outcome: a result with nothing seen is a claim, not a record.
 
-Resume a verification task from `baba tasks`, or start one with `baba open verification`; then read `baba <taskId> /` for available cases and handles.
+Look for a verification baba in `baba list --all`, or start one with `baba open verification`. Then `sync_cases` and read `baba <babaId> /`. Cases stay Markdown files that people edit and review; the baba holds the runs.
 
 ## When authoring cases or setting up a live run
 

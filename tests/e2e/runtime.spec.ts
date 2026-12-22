@@ -170,24 +170,26 @@ describe("Baba Studio Go binary E2E runtime", () => {
     expect(activeBoardNow.widgets.length).toBe(2)
 
     // 4. A change runs by default without asking
-    const auditSave = await runGoBaba([imagineBabaId, "save_board", "--gen", "3"], { dataDir, cwd: home })
-    expect(auditSave.exitCode).toBe(0)
-    expect(auditSave.stdout).toContain(`200 OK imagine (${imagineBabaId}) (gen 4)`)
-    const savedCanvas = await readFile(join(home, ".local", "canvases", "arch.canvas.json"), "utf8")
-    expect(savedCanvas).toContain("Human Host Node")
-    expect(savedCanvas).toContain("Agent VM Node")
+    const createTracked = (name: string, gen: number) =>
+      runGoBaba([imagineBabaId, "create_board", "source=tracked", `name=${name}`, `title=${name}`, "--gen", String(gen)], { dataDir, cwd: home })
+    const blueprintFile = join(home, ".baba", "blueprints", "imagine.json")
 
-    // Ask before an agent changes files -> the act is held, says so, and finishes once approved
+    const changed = await createTracked("one", 3)
+    expect(changed.exitCode).toBe(0)
+    expect(changed.stdout).toContain(`200 OK imagine (${imagineBabaId}) (gen 4)`)
+    expect(await readFile(blueprintFile, "utf8")).toContain('"one"')
+
+    // Ask before an agent changes anything -> the act is held, says so, and finishes once approved
     const askRes = await daemon.api("/__api/settings", {
       method: "PATCH",
       body: JSON.stringify({ layer: "local", homeDir: home, calls: { kinds: { change: { agent: "ask" } } } }),
     })
     expect(askRes.status).toBe(200)
 
-    const answerHeldSave = async (approve: boolean): Promise<void> => {
+    const answerHeldCall = async (approve: boolean): Promise<void> => {
       const { data } = await daemon.api<ApiHeldCallsResponse>("/__api/calls")
       // This tab is a bare client without the page's injected bridge, so the host cannot tell the cause and says so.
-      expect(data.calls.map((c) => [c.label, c.kind, c.cause.actor])).toEqual([["Save board", "change", "system"]])
+      expect(data.calls.map((c) => [c.label, c.kind, c.cause.actor])).toEqual([["Change blueprint state", "change", "system"]])
       const answered = await daemon.api<ApiHeldCallsResponse>(`/__api/calls/${data.calls[0]!.id}`, {
         method: "POST",
         body: JSON.stringify({ approve }),
@@ -197,23 +199,23 @@ describe("Baba Studio Go binary E2E runtime", () => {
     }
     const readSavedGen = async (): Promise<number> => (JSON.parse(await readFile(savePath, "utf8")) as SaveEnvelope).gen
 
-    const heldSave = await runGoBaba([imagineBabaId, "save_board", "--gen", "4"], { dataDir, cwd: home })
-    expect(heldSave.exitCode).toBe(4)
-    expect(heldSave.stdout).toContain(`202 Waiting imagine (${imagineBabaId})`)
-    expect(heldSave.stdout).toContain("Save board")
-    await answerHeldSave(true)
+    const held = await createTracked("two", 4)
+    expect(held.exitCode).toBe(4)
+    expect(held.stdout).toContain(`202 Waiting imagine (${imagineBabaId})`)
+    expect(held.stdout).toContain("Change blueprint state")
+    await answerHeldCall(true)
     await pollUntil(async () => (await readSavedGen()) === 5)
 
     // Declining the next one leaves the baba as it was
-    const declinedSave = await runGoBaba([imagineBabaId, "save_board", "--gen", "5"], { dataDir, cwd: home })
-    expect(declinedSave.exitCode).toBe(4)
-    await answerHeldSave(false)
+    expect((await createTracked("three", 5)).exitCode).toBe(4)
+    await answerHeldCall(false)
     await pollUntil(async () => {
       const audit = await readFile(join(dataDir, "state", "audit", `${imagineBabaId}.jsonl`), "utf8")
 
       return audit.includes('"outcome":"declined"')
     })
     expect(await readSavedGen()).toBe(5)
+    expect(await readFile(blueprintFile, "utf8")).not.toContain("three")
 
     // 5. Close browser tab -> its state stays in the home -> visible in `baba list --all` and resumable!
     browserTab.close?.()
@@ -230,7 +232,7 @@ describe("Baba Studio Go binary E2E runtime", () => {
     expect(allBabas.stdout).toContain(`${imagineBabaId}  imagine  [closed]  gen=5`)
 
     // Reopen/read closed babaId -> it goes on from its saved state
-    const resumedView = await runGoBaba([imagineBabaId, "/", "--full"], { dataDir, cwd: home })
+    const resumedView = await runGoBaba([imagineBabaId, "/boards/local/arch", "--full"], { dataDir, cwd: home })
     expect(resumedView.exitCode).toBe(0)
     expect(resumedView.stdout).toContain(`imagine (${imagineBabaId}) /boards/local/arch (gen 5)`)
     expect(resumedView.stdout).toContain("Agent VM Node")
@@ -581,6 +583,7 @@ window.__surface = {
 }
 `,
     )
+    daemons.push(await startGoDaemon({ dataDir, home }))
     const run = (...args: string[]) => runGoBaba([...args, "--home", home], { dataDir, cwd: home })
 
     expect((await run("open", "old", "--id", "old-one", "--headless")).exitCode).toBe(0)

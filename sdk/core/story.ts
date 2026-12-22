@@ -21,14 +21,18 @@ import type {
   BabaProgram,
   ViewDiff,
   ViewReadResult,
-  ViewSnapshot,
+  BabaView,
+  ShownView,
+  SurfaceGlobal,
 } from "../contracts/index.ts"
+import { mockBlueprintState, type MockBlueprintState } from "./blueprint.ts"
 import { checkGen, RouteCursorStore } from "./diff.ts"
+import { withActions } from "./legacy.ts"
 import { evaluateCapability } from "./policy.ts"
 
 export interface BlueprintSpec<TState> {
   readonly initial: () => TState
-  readonly view: (state: Readonly<TState>, route: string) => ViewSnapshot | Promise<ViewSnapshot>
+  readonly view: (state: Readonly<TState>, route: string) => BabaView | Promise<BabaView>
   readonly act: (
     state: TState,
     action: string,
@@ -47,7 +51,7 @@ export function defineBlueprint<TState>(spec: BlueprintSpec<TState>): BabaProgra
   let state = spec.initial()
 
   return {
-    async view(route: string): Promise<ViewSnapshot> {
+    async view(route: string): Promise<BabaView> {
       const normalizedRoute = route.startsWith("/") ? route : `/${route}`
 
       return spec.view(state, normalizedRoute)
@@ -108,9 +112,13 @@ export interface RecordedSyscall {
 export interface StoryOptions {
   readonly skill?: string
   readonly homeRoot?: string
+  /** @deprecated Use `homeRoot`. */
+  readonly workspaceRoot?: string
   readonly declaredCapabilities?: CapabilityDeclarations
-  readonly create: (host: HostCapabilityClient) => BabaProgram | Promise<BabaProgram>
+  readonly create: (host: HostCapabilityClient) => BabaProgram | SurfaceGlobal | Promise<BabaProgram | SurfaceGlobal>
   readonly host?: MockHostHandlers
+  /** Blueprint state to share: give two stories the same `mockBlueprintState()` and they are babas of one home. */
+  readonly blueprint?: MockBlueprintState
   readonly initialSnapshot?: unknown
 }
 
@@ -122,7 +130,7 @@ export type StoryActOutcome =
 export interface StoryActor {
   readonly name: "agent" | "person"
   readonly gen: number
-  view(route?: string, opts?: { full?: boolean }): Promise<{ readonly gen: number; readonly snapshot: ViewSnapshot; readonly read: ViewReadResult }>
+  view(route?: string, opts?: { full?: boolean }): Promise<{ readonly gen: number; readonly snapshot: ShownView; readonly read: ViewReadResult }>
   act(action: string, payload?: unknown, opts?: { gen?: number; route?: string }): Promise<StoryActOutcome>
 }
 
@@ -134,7 +142,7 @@ export interface StoryHarness {
   readonly checkpoint: unknown
   dump(): Promise<unknown>
   load(snapshot: unknown): Promise<void>
-  roundTrip(route?: string): Promise<{ readonly before: ViewSnapshot; readonly after: ViewSnapshot; readonly identical: boolean }>
+  roundTrip(route?: string): Promise<{ readonly before: ShownView; readonly after: ShownView; readonly identical: boolean }>
 }
 
 export class MockHostError extends Error {
@@ -150,9 +158,10 @@ export class MockHostError extends Error {
 function createMockHost(
   options: StoryOptions,
   syscalls: RecordedSyscall[],
+  blueprint: MockBlueprintState,
 ): HostCapabilityClient {
   const skill = options.skill ?? "story-skill"
-  const homeRoot = options.homeRoot ?? "/home"
+  const homeRoot = options.homeRoot ?? options.workspaceRoot ?? "/home"
   const declared = options.declaredCapabilities
   const handlers = options.host ?? {}
   let watchSeq = 0
@@ -234,12 +243,14 @@ function createMockHost(
 
       return handlers.net(params)
     },
+
+    blueprint: blueprint.client((method, params) => enforce(method, {}, params)),
   }
 }
 
 export async function story(options: StoryOptions): Promise<StoryHarness> {
   const syscalls: RecordedSyscall[] = []
-  const host = createMockHost(options, syscalls)
+  const host = createMockHost(options, syscalls, options.blueprint ?? mockBlueprintState())
   let program = await options.create(host)
   let currentGen = 0
   let checkpoint: unknown = undefined
@@ -249,6 +260,7 @@ export async function story(options: StoryOptions): Promise<StoryHarness> {
     checkpoint = cloneJson(options.initialSnapshot)
   }
 
+  const show = async (route: string): Promise<ShownView> => withActions(await program.view(route))
   const cursors = new RouteCursorStore()
   const skillName = options.skill ?? "story-skill"
 
@@ -260,7 +272,7 @@ export async function story(options: StoryOptions): Promise<StoryHarness> {
       },
 
       async view(route = "/", opts?: { full?: boolean }) {
-        const snapshot = await program.view(route)
+        const snapshot = await show(route)
         const read = cursors.read(`${name}:${skillName}`, snapshot, currentGen, opts?.full ?? false)
 
         return { gen: currentGen, snapshot, read }
@@ -271,7 +283,7 @@ export async function story(options: StoryOptions): Promise<StoryHarness> {
           const check = checkGen(opts.gen, currentGen)
 
           if (!check.ok) {
-            const latestView = await program.view(opts.route ?? "/")
+            const latestView = await show(opts.route ?? "/")
             const diff = cursors.diffAgainstCursor(`${name}:${skillName}`, latestView)
 
             return {
@@ -333,13 +345,13 @@ export async function story(options: StoryOptions): Promise<StoryHarness> {
     async load(snapshot: unknown): Promise<void> {
       await program.load(cloneJson(snapshot))
     },
-    async roundTrip(route = "/"): Promise<{ readonly before: ViewSnapshot; readonly after: ViewSnapshot; readonly identical: boolean }> {
-      const before = await program.view(route)
+    async roundTrip(route = "/"): Promise<{ readonly before: ShownView; readonly after: ShownView; readonly identical: boolean }> {
+      const before = await show(route)
       const dumped = cloneJson(await program.dump())
       const freshProgram = await options.create(host)
       await freshProgram.load(dumped)
       program = freshProgram
-      const after = await program.view(route)
+      const after = await show(route)
       const identical = JSON.stringify(before) === JSON.stringify(after)
 
       return { before, after, identical }

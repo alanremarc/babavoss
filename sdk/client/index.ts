@@ -1,8 +1,9 @@
-// Optional zero-dependency browser helper SDK for Program OS skills
+// Optional browser helper for skills: connects a page to its baba, with no dependencies
 
 import { ERROR_CODES } from "../contracts/index.ts"
 import type {
   ActResult,
+  BlueprintState,
   CapabilityName,
   ConfigLayer,
   ExecParams,
@@ -21,15 +22,16 @@ import type {
   SkillSettingsBridge,
   SkillSettingsValues,
   HostErrorShape,
+  BabaBootstrapEnv,
   BabaProgram,
-  ViewSnapshot,
+  BabaView,
 } from "../contracts/index.ts"
 
 export type LeaseRole = "leader" | "follower"
 
 export interface ViewPushEvent {
   readonly gen: number
-  readonly view: ViewSnapshot
+  readonly view: BabaView
 }
 
 export interface RoleChangeEvent {
@@ -40,12 +42,12 @@ export interface RoleChangeEvent {
 export interface PersonActResponse {
   readonly gen: number
   readonly result: ActResult
-  readonly view?: ViewSnapshot
+  readonly view?: BabaView
 }
 
 export interface PersonViewResponse {
   readonly gen: number
-  readonly view: ViewSnapshot
+  readonly view: BabaView
 }
 
 export interface BabaBridge {
@@ -70,12 +72,12 @@ interface InjectedBridge {
   stealLease(): void
 }
 
-type BabaGlobalScope = typeof globalThis & {
+interface BabaGlobalScope extends BabaBootstrapEnv {
   __babaBridge?: InjectedBridge
 }
 
 function getScope(): BabaGlobalScope {
-  return (typeof window !== "undefined" ? window : globalThis) as BabaGlobalScope
+  return (typeof window !== "undefined" ? window : globalThis) as unknown as BabaGlobalScope
 }
 
 export function isHeadless(): boolean {
@@ -220,7 +222,7 @@ export function getHost(): HostCapabilityClient {
   const host = getScope().__babaHost
 
   if (!host) {
-    throw new Error("Program host capability client is not initialized")
+    throw new Error("window.__babaHost is not there: this code does not run in a baba")
   }
 
   return host
@@ -283,7 +285,7 @@ export function connectBaba(options: ConnectBabaOptions = {}): BabaBridge {
   const rpcUrl = options.url ?? scope.__BABA_RPC_URL
 
   if (!rpcUrl) {
-    throw new Error("No Program RPC URL provided and window.__BABA_RPC_URL is unset")
+    throw new Error("No RPC URL was given and window.__BABA_RPC_URL is unset")
   }
 
   const ws = new WebSocket(rpcUrl)
@@ -323,7 +325,7 @@ export function connectBaba(options: ConnectBabaOptions = {}): BabaBridge {
     }
   }
 
-  function emitView(gen: number, view: ViewSnapshot): void {
+  function emitView(gen: number, view: BabaView): void {
     currentGen = gen
     for (const listener of viewListeners) {
       listener({ gen, view })
@@ -361,6 +363,20 @@ export function connectBaba(options: ConnectBabaOptions = {}): BabaBridge {
     },
     exec: (params: ExecParams) => callSyscall<ExecResult>("host.exec", params),
     net: (params: NetParams) => callSyscall<NetResult>("host.net", params),
+    blueprint: {
+      read: <T>() => callSyscall<BlueprintState<T>>("host.blueprint.read", {}),
+      write: ({ state, version }) => callSyscall<{ version: string }>("host.blueprint.write", { state, version }),
+      watch: async (onChange) => {
+        const { watchId } = await callSyscall<{ watchId: string }>("host.blueprint.watch", {})
+        watchHandlers.set(watchId, (event) => onChange({ version: event.version ?? "" }))
+
+        return {
+          close: async () => {
+            watchHandlers.delete(watchId)
+          },
+        }
+      },
+    },
   }
 
   scope.__babaHost = host
@@ -589,3 +605,5 @@ export function createFollowerBridge(client: BabaBridge = connectBaba()): Follow
     stealLease: () => client.stealLease(),
   }
 }
+
+export * from "./legacy.ts"

@@ -1,14 +1,14 @@
 <!doctype html>
-<!-- babavoss.org: landing page for Baba VOSS — centered Hero with interactive HTML/CSS Studio shell showcase in front of retro-cyberpunk pixel artwork. -->
+<!-- babavoss.org: landing page with an interactive Studio you can click -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
-<title>Baba VOSS — Father of skills</title>
-<meta name="description" content="Father of skills. Free and open source skill studio. Turn markdown skills into live tasks — crisp for your agent, visual for you.">
-<meta property="og:title" content="Baba VOSS — Father of skills">
-<meta property="og:description" content="Free and open source skill studio. Turn markdown skills into live tasks — crisp for your agent, visual for you.">
+<title>Baba VOSS — living software that you and AI share</title>
+<meta name="description" content="A baba is living software that you and AI share: a screen for you, text for your agent, one state. Free and open source, on your computer.">
+<meta property="og:title" content="Baba VOSS — living software that you and AI share">
+<meta property="og:description" content="A screen for you, text for your agent, one state. Free and open source, on your computer.">
 <meta property="og:url" content="https://babavoss.org/">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/motion@12.43.0/+esm">
@@ -101,10 +101,8 @@
 
   /* =====================================================================
      SCREEN 1: 5-SLIDE SCROLL-DRIVEN WINDOW HERO (powered by Motion v12)
-     Slide 0: Centered 1-col chat hero -> Slide 1: Live Review task -> Slide 2: Shared state diff
-     -> Slide 3: Multi-skill Budget tab -> Slide 4: Self-diagnosing Audit + 5-workspace OS
-     Narrow (<= 840px): Single 1-column window with inline mini Studio preview inside the chat stream
-     ===================================================================== */
+     Slide 0: introduction -> Slide 1: a live review -> Slide 2: one state, two sides
+     -> Slide 3: any kind of work -> Slide 4: what got in the way */
   .hero-track {
     position: relative;
     z-index: 2;
@@ -859,7 +857,7 @@
   .cue-text.muted { color: var(--muted); text-decoration: line-through; text-decoration-color: var(--line-strong) }
 
   /* Screen 3: Dual-interface Agent ↔ UI demo */
-  .surface-box {
+  .term-box {
     border: 1px solid var(--line);
     border-radius: var(--r-ctrl);
     background: var(--well);
@@ -926,7 +924,7 @@
     color: var(--muted);
   }
 
-  .taskbar {
+  .bababar {
     display: flex;
     align-items: stretch;
     height: 36px;
@@ -1020,28 +1018,11 @@
     font-size: 13px;
     font-weight: 450;
     color: var(--muted);
-    margin-left: 3px;
+    margin-left: 8px;
+    letter-spacing: 0;
   }
   .pulse-delta { font-size: 12px; color: var(--ok); font-weight: 500 }
   .pulse-stats { font-size: 11px; color: var(--muted) }
-  .pulse-chart {
-    position: relative;
-    height: 68px;
-    border-top: 1px dashed var(--line-strong);
-    border-bottom: 1px solid var(--line);
-    margin-bottom: 8px;
-  }
-  .pulse-chart svg { width: 100%; height: 100%; display: block; overflow: visible }
-  .pulse-dot {
-    position: absolute;
-    right: -2px;
-    top: calc(9% - 3px);
-    width: 6px;
-    height: 6px;
-    border-radius: 50%;
-    background: var(--pulse);
-    box-shadow: 0 0 0 2px var(--bg);
-  }
   .pulse-strip {
     display: grid;
     grid-template-columns: repeat(16, 1fr);
@@ -1349,9 +1330,9 @@
                 <div class="chat-msg agent" data-hero-intro>
                   <span class="chat-role mono"><span class="chat-role-dot" aria-hidden="true"></span>Agent</span>
                   <div class="chat-agent-body">
-                    <h1>Father of skills.</h1>
+                    <h1>Living software that you and AI share.</h1>
                     <p class="chat-def mono"><strong>Baba</strong> (Swahili: father) · <strong>VOSS</strong> (Very Opinionated Skill Studio)</p>
-                    <p class="chat-p">Free, open-source skill studio. Turns markdown skills into live tasks — crisp diffs for me, visual tabs for you.</p>
+                    <p class="chat-p">That is a baba. You see a screen, I read text, and we both change the same thing. babavoss keeps your babas alive, free and open source, on your computer.</p>
 
                     <div class="install-stack">
                       <div class="agent-prompt">
@@ -1393,7 +1374,7 @@
                 </div>
               </div>
 
-              <!-- Slide 1: Live Review Task replaces a 200-line chat dump -->
+              <!-- Slide 1: a live review instead of a long chat message -->
               <div class="chat-slide-block is-future" data-slide-block="1" aria-live="polite">
                 <div class="chat-turn-sep" aria-hidden="true"></div>
                 <div class="chat-msg user" data-turn-user>
@@ -1406,12 +1387,12 @@
                       <span class="chat-call-cmd"><span class="k">▸</span> baba open review</span>
                       <span class="chat-call-res warn">gen 7 · 1 open</span>
                     </button>
-                    <p class="chat-p">Opened a live <strong>Review</strong> tab instead of dumping markdown here. Cleanliness (88) blocks <code>sign_tree</code>.</p>
+                    <p class="chat-p">I opened <strong>Rate limiter PR</strong> next to this chat. One finding under Cleanliness is open, so it cannot be signed yet.</p>
                   </div>
                 </div>
               </div>
 
-              <!-- Slide 2: Shared State — agent & human mutate the exact same task -->
+              <!-- Slide 2: the person and the agent change the same baba -->
               <div class="chat-slide-block is-future" data-slide-block="2" aria-live="polite">
                 <div class="chat-turn-sep" aria-hidden="true"></div>
                 <div class="chat-msg user" data-turn-user>
@@ -1421,15 +1402,15 @@
                   <span class="chat-role mono"><span class="chat-role-dot" aria-hidden="true"></span>Agent</span>
                   <div class="chat-agent-body">
                     <button type="button" class="chat-call mono" data-scene-review-resolved>
-                      <span class="chat-call-cmd"><span class="k">▸</span> baba t-pr77b9 resolve clean</span>
+                      <span class="chat-call-cmd"><span class="k">▸</span> baba review-77b9 resolve clean</span>
                       <span class="chat-call-res ok">gen 8 · + sign_tree</span>
                     </button>
-                    <p class="chat-p">Resolved → <strong>100</strong>. Same live state for both of us — click <strong>Sign review</strong> on the right, or tell me to.</p>
+                    <p class="chat-p">Resolved, and you can see it on the right. Click <strong>Sign review</strong>, or tell me to.</p>
                   </div>
                 </div>
               </div>
 
-              <!-- Slide 3: Beyond Code — any workflow becomes a tab in the bottom taskbar -->
+              <!-- Slide 3: any kind of work -->
               <div class="chat-slide-block is-future" data-slide-block="3" aria-live="polite">
                 <div class="chat-turn-sep" aria-hidden="true"></div>
                 <div class="chat-msg user" data-turn-user>
@@ -1442,12 +1423,12 @@
                       <span class="chat-call-cmd"><span class="k">▸</span> baba open budget</span>
                       <span class="chat-call-res warn">ledger · $43 flagged</span>
                     </button>
-                    <p class="chat-p">Opened <strong>Budget</strong> — one unreviewed transit charge. Your PR review stays live in the bottom bar.</p>
+                    <p class="chat-p">I opened <strong>November budget</strong>. One transit charge needs a look. Your review stays open beside it.</p>
                   </div>
                 </div>
               </div>
 
-              <!-- Slide 4: Self-Diagnosing Audit + 5-Workspace OS -->
+              <!-- Slide 4: what got in the way -->
               <div class="chat-slide-block is-future" data-slide-block="4" aria-live="polite">
                 <div class="chat-turn-sep" aria-hidden="true"></div>
                 <div class="chat-msg user" data-turn-user>
@@ -1457,12 +1438,12 @@
                   <span class="chat-role mono"><span class="chat-role-dot" aria-hidden="true"></span>Agent</span>
                   <div class="chat-agent-body">
                     <button type="button" class="chat-call mono" data-scene-audit>
-                      <span class="chat-call-cmd"><span class="k">▸</span> baba audit</span>
-                      <span class="chat-call-res ok">94% clean · +28 pts</span>
+                      <span class="chat-call-cmd"><span class="k">▸</span> baba diagnose</span>
+                      <span class="chat-call-res ok">4 calls got in the way</span>
                     </button>
-                    <p class="chat-p">Logged to <strong>Audit</strong> and my journal. Fix the task once instead of patching prompts.</p>
+                    <p class="chat-p">Babavoss records what got in my way, and I leave a note. Then we fix the skill once, instead of explaining it again in every chat.</p>
                     <div class="chat-tools mono" aria-label="Explore Studio views">
-                      <button type="button" class="chat-tool-chip" data-toggle-menu><span class="chip-k">⋯</span> 5 workspaces</button>
+                      <button type="button" class="chat-tool-chip" data-toggle-menu><span class="chip-k">⋯</span> 5 homes</button>
                       <button type="button" class="chat-tool-chip" data-scene-review-resolved><span class="chip-k">baba</span> review</button>
                       <button type="button" class="chat-tool-chip" data-scene-budget><span class="chip-k">baba</span> budget</button>
                     </div>
@@ -1470,7 +1451,7 @@
                     <!-- Narrow screens (<= 840px): mini Baba Studio browser lives inline right here -->
                     <div class="chat-inline-studio">
                       <div class="chat-inline-bar mono">
-                        <span id="inline-url">localhost:7777/tasks/t-pr77b9</span>
+                        <span id="inline-url">localhost:7777/acme-api/babas/review-77b9</span>
                         <span>interactive preview</span>
                       </div>
                       <div id="inline-studio-slot"></div>
@@ -1484,18 +1465,18 @@
           <div class="harness-foot mono">
             <div class="slide-stepper" role="tablist" aria-label="Demo steps">
               <button type="button" class="slide-dot is-active" data-goto-slide="0" aria-label="Slide 1: Intro">01</button>
-              <button type="button" class="slide-dot" data-goto-slide="1" aria-label="Slide 2: Live Task">02</button>
-              <button type="button" class="slide-dot" data-goto-slide="2" aria-label="Slide 3: Shared State">03</button>
-              <button type="button" class="slide-dot" data-goto-slide="3" aria-label="Slide 4: Any Skill">04</button>
-              <button type="button" class="slide-dot" data-goto-slide="4" aria-label="Slide 5: Audit & OS">05</button>
-              <span id="harness-status" class="slide-caption">Scroll to watch a skill run ↓</span>
+              <button type="button" class="slide-dot" data-goto-slide="1" aria-label="Slide 2: A live review">02</button>
+              <button type="button" class="slide-dot" data-goto-slide="2" aria-label="Slide 3: One state">03</button>
+              <button type="button" class="slide-dot" data-goto-slide="3" aria-label="Slide 4: Any kind of work">04</button>
+              <button type="button" class="slide-dot" data-goto-slide="4" aria-label="Slide 5: What got in the way">05</button>
+              <span id="harness-status" class="slide-caption">Scroll for the demo ↓</span>
             </div>
             <button id="harness-jump" type="button" class="harness-scroll">Next ↓</button>
           </div>
         </aside>
 
         <div id="desktop-studio-slot" class="studio-pane">
-          <div id="studio-showcase" class="sc-fill" role="region" aria-label="Interactive Baba Studio OS preview"></div>
+          <div id="studio-showcase" class="sc-fill" role="region" aria-label="Interactive Baba Studio preview"></div>
         </div>
       </div>
     </section>
@@ -1508,10 +1489,10 @@
     <div data-reveal-copy>
       <p class="kicker mono">01 · Focus</p>
       <h2 class="section-title">Stop writing 400-line manuals.</h2>
-      <p class="section-sub">When every line in <code>SKILL.md</code> screams “ALWAYS”, your agent reads none of it. Surface what matters in each moment and dim the rest.</p>
+      <p class="section-sub">When every line in <code>SKILL.md</code> screams “ALWAYS”, your agent reads none of it. Say what matters in each moment and leave out the rest.</p>
       <ul class="checklist">
-        <li><span class="check-mark mono" aria-hidden="true">✓</span><span>Thin markdown for judgment, real code for mechanics</span></li>
-        <li><span class="check-mark mono" aria-hidden="true">✓</span><span>Salience microscope spots rule bloat before it rots</span></li>
+        <li><span class="check-mark mono" aria-hidden="true">✓</span><span>Short instructions for judgement, real code for the rest</span></li>
+        <li><span class="check-mark mono" aria-hidden="true">✓</span><span>Studio shows how a skill reads to an agent, line by line</span></li>
         <li><span class="check-mark mono" aria-hidden="true">✓</span><span>Works with Claude Code, Codex, and Antigravity</span></li>
       </ul>
     </div>
@@ -1543,38 +1524,38 @@
     </div>
   </section>
 
-  <!-- Screen 3: Live dual-interface protocol -->
-  <section class="screen" data-reveal-section aria-label="Stateful skill tasks">
+  <!-- Screen 3: one baba, two sides -->
+  <section class="screen" data-reveal-section aria-label="One baba, two sides">
     <div class="wide-head" data-reveal-copy>
-      <p class="kicker mono">02 · Live Tasks</p>
-      <h2 class="section-title">One skill. One live task.</h2>
-      <p class="section-sub">Markdown hits a ceiling fast. Back a skill with a stateful Task: compact diffs and only legal actions for the agent, paired with a live visual tab in your bottom taskbar.</p>
+      <p class="kicker mono">02 · Babas</p>
+      <h2 class="section-title">One state. Two sides.</h2>
+      <p class="section-sub">A skill can bring a program, its blueprint. Every baba it spawns has its own state. Your agent reads text and sees only the actions that can succeed. You see the same thing as a screen.</p>
     </div>
 
     <div class="frame" data-reveal-stage>
       <div class="split">
         <div class="pane">
           <div class="pane-head mono">
-            <span>baba task-a4f1 /</span>
+            <span>baba campaigns-33e7 /</span>
             <span id="demo-gen">gen 1 · synced</span>
           </div>
-          <div class="surface-box">
+          <div class="term-box">
             <pre id="demo-term" class="term mono"></pre>
           </div>
         </div>
         <div class="pane">
           <div class="pane-head mono">
-            <span class="live">Visual task</span>
+            <span class="live">Your side</span>
             <button id="demo-reset" class="btn ghost mono" type="button" hidden>Reset</button>
           </div>
-          <div id="demo-ui" class="demo-ui" role="group" aria-label="Interactive task demo"></div>
+          <div id="demo-ui" class="demo-ui" role="group" aria-label="Interactive baba demo"></div>
           <div class="demo-actions">
             <span id="demo-hint" class="mono">Toggle drafts to unlock Publish.</span>
             <button id="demo-publish" class="btn primary mono" type="button" disabled>Publish</button>
           </div>
         </div>
       </div>
-      <div class="taskbar mono" aria-label="Simulated Baba Studio task bar">
+      <div class="bababar mono" aria-label="Example of the bar in Baba Studio">
         <span class="tb-start" aria-hidden="true">⋯</span>
         <span class="tb-ws" aria-hidden="true"><span class="tb-ws-badge">GD</span></span>
         <span class="tb-tab">
@@ -1602,21 +1583,21 @@
     </div>
 
     <ul class="checklist inline">
-      <li><span class="check-mark mono" aria-hidden="true">✓</span><span>Headless by default, visual on demand</span></li>
-      <li><span class="check-mark mono" aria-hidden="true">✓</span><span>A checkpoint on every change</span></li>
-      <li><span class="check-mark mono" aria-hidden="true">✓</span><span>You and your agent drive the exact same state</span></li>
+      <li><span class="check-mark mono" aria-hidden="true">✓</span><span>Runs with or without a tab</span></li>
+      <li><span class="check-mark mono" aria-hidden="true">✓</span><span>Every change is saved</span></li>
+      <li><span class="check-mark mono" aria-hidden="true">✓</span><span>Close it, and it sleeps until one of you comes back</span></li>
     </ul>
   </section>
 
-  <!-- Screen 4: Self-diagnosing Audit & Journal -->
+  <!-- Screen 4: audit and journal -->
   <section class="screen asym" data-reveal-section data-audit-pulse aria-label="Audit and agent journal">
     <div data-reveal-copy>
-      <p class="kicker mono">03 · Self-Diagnostics</p>
-      <h2 class="section-title">Fix the task, not the prompt.</h2>
-      <p class="section-sub">Every call is quietly audited for friction, and the agent leaves a one-line note when a task misleads it.</p>
+      <p class="kicker mono">03 · Evidence</p>
+      <h2 class="section-title">Fix the skill, not the prompt.</h2>
+      <p class="section-sub">Babavoss records every call, and your agent leaves a one-line note when a skill misled it. So you fix what really went wrong.</p>
       <ul class="checklist">
-        <li><span class="check-mark mono" aria-hidden="true">✓</span><span>Catches refused handles and bloated reads automatically</span></li>
-        <li><span class="check-mark mono" aria-hidden="true">✓</span><span>Watch clean-rate climb after every rebuild</span></li>
+        <li><span class="check-mark mono" aria-hidden="true">✓</span><span>Finds refused actions and views that are too long</span></li>
+        <li><span class="check-mark mono" aria-hidden="true">✓</span><span>Shows whether the trouble is gone after the fix</span></li>
         <li><span class="check-mark mono" aria-hidden="true">✓</span><span>Choose which calls run on their own and which ask you first</span></li>
       </ul>
     </div>
@@ -1625,23 +1606,10 @@
       <div class="pulse-top">
         <div class="pulse-verdict">
           <div class="pulse-left">
-            <div class="pulse-pct mono">94<span>% clean</span></div>
-            <span class="pulse-delta mono">↑ 28 pts</span>
+            <div class="pulse-pct mono">4<span>calls got in the way</span></div>
+            <span class="pulse-delta mono">none since the new build</span>
           </div>
-          <span class="pulse-stats mono">16 ops · p95 18 ms</span>
-        </div>
-        <div class="pulse-chart" aria-hidden="true">
-          <svg viewBox="0 0 160 68" preserveAspectRatio="none">
-            <defs>
-              <linearGradient id="pfill" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stop-color="var(--pulse)" stop-opacity="0.16"/>
-                <stop offset="100%" stop-color="var(--pulse)" stop-opacity="0"/>
-              </linearGradient>
-            </defs>
-            <path class="pulse-area-path" d="M0,48 C20,50 35,41 55,44 C70,45 80,28 95,12 C115,7 135,6 160,6 L160,68 L0,68 Z" fill="url(#pfill)"/>
-            <path class="pulse-stroke-path" d="M0,48 C20,50 35,41 55,44 C70,45 80,28 95,12 C115,7 135,6 160,6" fill="none" stroke="var(--pulse)" stroke-width="1.75" stroke-linecap="round" vector-effect="non-scaling-stroke"/>
-          </svg>
-          <span class="pulse-dot"></span>
+          <span class="pulse-stats mono">16 calls</span>
         </div>
         <div class="pulse-strip" aria-label="Per-operation status strip before and after rebuild">
           <span class="pulse-cell"></span>
@@ -1662,8 +1630,8 @@
           <span class="pulse-cell"></span>
         </div>
         <div class="pulse-marks mono">
-          <span>launch · 4 flagged earlier</span>
-          <span><i class="diamond" aria-hidden="true"></i>rebuilt task</span>
+          <span>4 calls before the fix</span>
+          <span><i class="diamond" aria-hidden="true"></i>new build</span>
         </div>
       </div>
 
@@ -1677,29 +1645,29 @@
         </div>
         <div class="pane">
           <div class="pane-head mono">
-            <span class="live">Surface diagnostics</span>
+            <span class="live">What to fix</span>
           </div>
           <div class="signal-list">
             <div class="signal-row">
               <div class="signal-head">
-                <span class="signal-name">Offered handle refused</span>
+                <span class="signal-name">Offered action refused</span>
                 <span class="signal-metric mono">2×</span>
               </div>
-              <span class="signal-fix">Omit <code>publish</code> until preconditions hold.</span>
+              <span class="signal-fix">Offer <code>publish</code> only when nothing is in draft.</span>
             </div>
             <div class="signal-row">
               <div class="signal-head">
                 <span class="signal-name">Unstructured fact</span>
                 <span class="signal-metric mono">2.4 KB</span>
               </div>
-              <span class="signal-fix">Keep <code>/</code> flat; scope detail to sub-routes.</span>
+              <span class="signal-fix">Keep <code>/</code> short and give details their own route.</span>
             </div>
             <div class="signal-row">
               <div class="signal-head">
                 <span class="signal-name">Noisy gen churn</span>
                 <span class="signal-metric mono">3×</span>
               </div>
-              <span class="signal-fix">Mark empty-diff transitions <code>quiet: true</code>.</span>
+              <span class="signal-fix">Mark what changes nothing as <code>quiet: true</code>.</span>
             </div>
           </div>
         </div>
@@ -1712,24 +1680,24 @@
     <div class="ref-label mono">Reference</div>
     <div class="more">
       <details>
-        <summary>The Baba VOSS opinion</summary>
+        <summary>What a baba is</summary>
         <div class="detail-body">
           <ul>
-            <li><strong>One skill per task:</strong> thin <code>SKILL.md</code> for judgment; sandboxed Task for state, invariants, and checkpoints.</li>
-            <li><strong>Opinionated agent interface:</strong> scoped routes, structured facts, legal handles, compact net diffs, and exact <code>422</code> refusals.</li>
-            <li><strong>Visual on demand:</strong> headless by default, promoted to your bottom task bar whenever you want to watch or steer.</li>
-            <li><strong>Audit first:</strong> evolve tasks from telemetry and the Agent Journal; you choose which host calls ask first.</li>
+            <li><strong>Living:</strong> it remembers, it can do things, and it outlasts every chat. You and any agent can pick it up.</li>
+            <li><strong>Spawned by a blueprint:</strong> a skill's <code>SKILL.md</code> says how to judge, and its blueprint is the program. One blueprint can spawn many babas.</li>
+            <li><strong>At home in your project:</strong> each baba keeps its own code and state there. What the whole project should share goes into git.</li>
+            <li><strong>In contact:</strong> it reaches files, programs, and the web only through babavoss, which records each call. You choose which ones ask you first.</li>
           </ul>
         </div>
       </details>
 
       <details>
-        <summary>How first run works</summary>
+        <summary>The first run</summary>
         <div class="detail-body">
           <ol>
             <li>Paste the agent prompt above (or run <code>npx skills add alanremarc/babavoss -g</code>).</li>
-            <li>Invoke <strong>babavoss</strong> — your agent installs the static Go binary and opens Studio at <code>http://localhost:7777/</code>.</li>
-            <li>Enable the auto-start daemon under <strong>Settings → Host</strong> to keep open tasks alive across restarts.</li>
+            <li>Invoke <strong>babavoss</strong> — your agent installs one program and opens Studio at <code>http://localhost:7777/</code>.</li>
+            <li>Turn on auto-start in <strong>Settings</strong>, so Studio is there after a restart.</li>
           </ol>
         </div>
       </details>
@@ -1738,10 +1706,10 @@
         <summary>Included skills (4)</summary>
         <div class="detail-body">
           <ul>
-            <li><strong>explorer</strong> — filesystem memory with traces, self-verifying kept pieces, and change maps.</li>
-            <li><strong>imagine</strong> — spatial diagrams with semantic placement, collision audits, and nested boards.</li>
-            <li><strong>review</strong> — multi-perspective review desks with fixed-arithmetic scoring and tree-bound signatures.</li>
-            <li><strong>verification</strong> — step-by-step live walkthroughs with observed evidence and staleness checks.</li>
+            <li><strong>explorer</strong>: answers about your files that say by themselves when they no longer hold.</li>
+            <li><strong>imagine</strong>: boards that lay out in space what prose hides.</li>
+            <li><strong>review</strong>: a change read by several reviewers, one perspective each.</li>
+            <li><strong>verification</strong>: use cases walked live, with what was actually seen.</li>
           </ul>
         </div>
       </details>
@@ -1751,8 +1719,8 @@
   <!-- Closing CTA beat -->
   <section class="closing" data-reveal-section aria-label="Get started">
     <div data-reveal-copy>
-      <h2 class="closing-title">Your skills deserve better than a wall of text.</h2>
-      <p class="closing-sub">Free, open source, single local Go binary. Paste one line to your agent and let your skills grow up.</p>
+      <h2 class="closing-title">Give your next idea a baba.</h2>
+      <p class="closing-sub">Free, open source, and on your computer. Paste one line to your agent to start.</p>
       <div class="closing-actions mono">
         <button id="copy-agent-bottom" class="btn primary" type="button" aria-live="polite">
           <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
@@ -1781,7 +1749,7 @@
           <path fill="currentColor" fill-rule="evenodd" d="M5 1H19A4 4 0 0 1 23 5V19A4 4 0 0 1 19 23H5A4 4 0 0 1 1 19V5A4 4 0 0 1 5 1ZM4.9 12a1.6 1.6 0 1 0 3.2 0a1.6 1.6 0 1 0 -3.2 0ZM10.4 12a1.6 1.6 0 1 0 3.2 0a1.6 1.6 0 1 0 -3.2 0ZM15.9 12a1.6 1.6 0 1 0 3.2 0a1.6 1.6 0 1 0 -3.2 0Z"/>
         </svg>
         <span>Baba VOSS</span>
-        <span class="sub">· Father of skills.</span>
+        <span class="sub">· Living software that you and AI share.</span>
       </div>
       <div class="foot-links">
         <a href="https://github.com/alanremarc/babavoss">GitHub</a>
@@ -1926,7 +1894,7 @@
     })
   }
 
-  // Screen 3: Interactive Task dual-interface demo
+  // Screen 3: one baba, two sides
   var initial = [
     { id: 1, title: "Pricing page copy", status: "ready" },
     { id: 2, title: "Onboarding checklist", status: "ready" },
@@ -1947,7 +1915,7 @@
   var publishBtn = document.getElementById("demo-publish")
   var resetBtn = document.getElementById("demo-reset")
 
-  function renderTask() {
+  function renderDemo() {
     var drafts = state.filter(function (i) { return i.status === "draft" })
     var canPublish = drafts.length === 0 && !published
 
@@ -1963,7 +1931,7 @@
 
     var lines = []
     if (gen > 1) {
-      lines.push('<span class="hi">notice: updated by you (gen ' + gen + ")</span>")
+      lines.push('<span class="hi">notice: changed by you (gen ' + gen + ")</span>")
     }
     lines.push('<span class="m">facts:</span>')
     lines.push('  <span class="' + (gen > 1 ? "hi" : "st") + '">' + esc(lastDiff) + "</span>")
@@ -1974,14 +1942,14 @@
     } else {
       lines.push('  <span class="ok">blocker: null</span>')
     }
-    lines.push('<span class="m">handles:</span>')
+    lines.push('<span class="m">actions:</span>')
     if (!published) {
       lines.push('  <span class="st">- set_status(id:1..3, status:ready|draft)</span>')
       if (canPublish) {
         lines.push('  <span class="ok">+ publish(note?:string)</span>')
       }
     } else {
-      lines.push('  <span class="m">(none — task complete)</span>')
+      lines.push('  <span class="m">(none, it is published)</span>')
     }
     termEl.innerHTML = lines.join("\n")
 
@@ -2000,7 +1968,7 @@
         item.status = prev === "ready" ? "draft" : "ready"
         gen += 1
         lastDiff = '~ item ' + item.id + ': "' + prev + '" → "' + item.status + '" (' + item.title + ")"
-        renderTask()
+        renderDemo()
       })
       uiEl.appendChild(btn)
     })
@@ -2008,9 +1976,9 @@
     publishBtn.disabled = !canPublish
     publishBtn.textContent = published ? "Published" : "Publish"
     hintEl.textContent = published
-      ? "Checkpoint saved."
+      ? "Saved."
       : canPublish
-        ? "Publish handle offered."
+        ? "Publish is offered now."
         : "Toggle drafts to unlock Publish."
   }
 
@@ -2018,7 +1986,7 @@
     published = true
     gen += 1
     lastDiff = '~ published: true (3 of 3 items ready)'
-    renderTask()
+    renderDemo()
   })
 
   resetBtn.addEventListener("click", function () {
@@ -2026,11 +1994,11 @@
     gen = 1
     published = false
     lastDiff = '~ item 3: "draft" (Mobile layout)'
-    renderTask()
+    renderDemo()
   })
 
   renderMoments()
-  renderTask()
+  renderDemo()
 })()
 </script>
 <script type="module">

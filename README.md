@@ -1,6 +1,6 @@
 # Baba VOSS
 
-**Live UI for Agent Skills.** Give any skill a shared browser tab beside your chat — you shape things directly, and your agent picks up your changes on the next turn.
+**A baba is living software that you and AI share.** It opens in a browser tab beside your chat. You click, your agent types, and both of you change the same thing.
 
 ![Without baba you describe a visual change in a long chat message; with baba you click it](site/point.svg)
 
@@ -10,37 +10,40 @@
 
 [babavoss.org](https://babavoss.org)
 
-Instead of describing visual edits in paragraphs or tossing away static HTML previews your agent can't see you touch, Baba VOSS gives your agent a local browser tab over the same state. Clicking or dragging never triggers surprise agent turns — when you reply in chat, your agent reads exactly what you changed and builds on it. Need a new view or control? Ask in chat and your agent grows the tool without losing your work.
+A chat message is a slow way to say "move this left", and your agent cannot see what you do in a static HTML preview. A baba has one state with two sides: a screen for you, and compact text for your agent. Clicking never starts an agent turn. When you reply in chat, your agent reads what you changed and builds on it. If you need another view or control, ask for it, and your agent changes the baba without losing your work.
+
+babavoss is what keeps babas alive: it wakes them, saves them, updates them, and connects them to you, your agents, and your computer.
 
 ## Who this is for
 
-- **Use it if** you already work in Claude Code, Codex, or Antigravity and hit tasks where linear chat is the bottleneck — diagrams, side-by-side comparisons, timelines, parameter tuning, or multi-item triage where clicking is 10× faster than explaining.
+- **Use it if** you work in Claude Code, Codex, or Antigravity and some work does not fit a chat: diagrams, side-by-side comparisons, timelines, tuning values, or sorting many items.
 - **Skip it if** plain chat and file edits already cover everything you need.
 
 ## Install
 
-Runs as a single static `baba` binary on macOS or Linux (no Bun or Node required to run Baba Studio or packed skills; Bun 1.4+ is only needed when authoring JS/TS skills with the default kit). Works with Claude Code, Codex, Antigravity, and any [Agent Skills](https://agentskills.io) harness.
+One `baba` binary for macOS or Linux runs everything. You need Bun 1.4+ only to write skills with the UI kit. It works with Claude Code, Codex, Antigravity, and any [Agent Skills](https://agentskills.io) harness.
 
-Install user-wide via [skills.sh](https://skills.sh) (omit `-g` for a single project):
+Install user-wide via [skills.sh](https://skills.sh) (leave out `-g` for one project):
 
 ```sh
 npx skills add alanremarc/babavoss -g
 ```
 
-Pick **`babavoss`** (and any optional skills below) from the installer prompt. The first time your agent invokes `babavoss` in a project, it downloads a prebuilt static `baba-<os>-<arch>` binary from GitHub Releases (or builds from source if needed), opens Baba Studio on that project (`http://localhost:7777/<project>`), and—if the auto-start daemon isn't installed yet—offers a link to Settings (`http://localhost:7777/<project>/settings`) where you can install it so future runs are faster and babavoss stays on port `7777`.
+Pick **`babavoss`** and any of the skills below. The first time your agent uses `babavoss`, it downloads the binary from GitHub Releases, or builds it from source, and opens Baba Studio on your project. If the host does not start by itself yet, your agent gives you a link to `Settings`, where you can turn that on.
 
-Optional skills included in the same repo:
-- **`explorer`** — the project's tree, what changed in it, and a journal of what was learned about it that says by itself when it no longer holds.
-- **`imagine`** — spatial boards that lay out in space what prose hides, nested by links.
-- **`review`** — a change read through several perspectives, each reviewer recording its own findings, scored by arithmetic nobody writes.
-- **`verification`** — use cases walked live, step by step, with what was actually seen.
+Skills in this repository:
+- **`explorer`**: a map of your project and of a change in it, with answers that say by themselves when they no longer hold.
+- **`imagine`**: boards that lay out in space what prose hides, linked to each other.
+- **`review`**: a change read by several reviewers, one perspective each, with a score computed from their findings.
+- **`verification`**: use cases walked live, step by step, with what was actually seen.
 
-## Properties that matter
+## How it works
 
-- **Local and git-clean:** Runs on `127.0.0.1:7777`. No cloud, no hooks; runtime saves and audit logs live under `~/.babavoss/`.
-- **Reusable:** Every UI, a *baba*, lives inside a standard Agent Skill folder (`surface.json` + `surface.ts` + optional `ui/`), so a tool your agent builds once works across future sessions and repos.
-- **Isolated per task on one port:** Every live or saved session is a **Task** (`taskId`) running cross-origin on `http://<skill>.<taskId>.localhost:7777/`, framed inside Baba Studio (`http://localhost:7777/<project>`). One browser tab hosts one workspace; `http://localhost:7777/` is where you pick it.
-- **Auto-checkpointed:** Every state change checkpoints to `~/.babavoss/state/tasks/saves/<taskId>.save.json`, so closed tasks resume intact and headless tasks promote seamlessly to browser tabs.
+- **A skill brings a blueprint, and the blueprint spawns babas.** Each baba has its own code and state, and a name that says what it is about. Close it, and it sleeps on disk until you or an agent need it again.
+- **Babas live in your project,** in `.baba/babas/`, which git ignores. A git worktree is a home of its own.
+- **What the project should keep goes into git.** A skill can share state between all its babas in `.baba/blueprints/<skill>.json`, so it is reviewed, merged, and cloned like code.
+- **Everything stays on your computer.** The host listens on `127.0.0.1:7777`. Your settings and audit logs live in `~/.babavoss/`.
+- **Every baba has its own browser origin** and reaches your computer only through the host. Each call is labelled and recorded, and you choose which ones ask you first.
 
 ---
 

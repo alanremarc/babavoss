@@ -11,9 +11,11 @@ type ErrorCode string
 
 const (
 	E_CAPABILITY_DENIED ErrorCode = "E_CAPABILITY_DENIED"
-	E_DECLINED          ErrorCode = "E_DECLINED" // the person declined a held host call
-	E_OFF               ErrorCode = "E_OFF"      // the person turned this host call off
-	E_WAITING           ErrorCode = "E_WAITING"  // the operation waits on the person's answer to a held host call
+	E_DECLINED          ErrorCode = "E_DECLINED"     // the person declined a held host call
+	E_OFF               ErrorCode = "E_OFF"          // the person turned this host call off
+	E_WAITING           ErrorCode = "E_WAITING"      // the operation waits on the person's answer to a held host call
+	E_STALE             ErrorCode = "E_STALE"        // blueprint state changed since the version the write names
+	E_BROKEN_STATE      ErrorCode = "E_BROKEN_STATE" // a blueprint state file is not valid JSON
 	E_STALE_GEN         ErrorCode = "E_STALE_GEN"
 	E_REFUSED           ErrorCode = "E_REFUSED"
 	E_NOT_FOUND         ErrorCode = "E_NOT_FOUND"

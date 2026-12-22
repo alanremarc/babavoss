@@ -6,12 +6,11 @@ import {
   ArrowLeftIcon,
   ArrowUpRightIcon,
   ChevronsUpDownIcon,
+  FolderInputIcon,
   GitMergeIcon,
   Maximize2Icon,
   MinusIcon,
   PlusIcon,
-  RefreshCwIcon,
-  SaveIcon,
   ShapesIcon,
   Trash2Icon,
   XIcon,
@@ -57,7 +56,6 @@ interface BoardSummary {
   readonly slug: string
   readonly title: string
   readonly subtitle: string
-  readonly file: string
   readonly widgets: number
   readonly edges: number
   readonly outgoing: readonly string[]
@@ -70,7 +68,6 @@ interface ActiveBoardFact {
   readonly slug: string
   readonly title: string
   readonly subtitle: string
-  readonly file: string
   readonly widgets: readonly WidgetNode[]
   readonly edges: readonly EdgeLink[]
   readonly layout: LayoutAudit
@@ -92,7 +89,7 @@ function edgeStroke(tone: EdgeLink["tone"]): string {
 }
 
 function ImagineApp() {
-  const { view, role, offered, error, act, stealLease } = useBaba("/")
+  const { view, role, error, act, stealLease } = useBaba("/")
   const [pan, setPan] = useState({ x: 40, y: 40 })
   const [zoom, setZoom] = useState(1)
   const [selectedId, setSelectedId] = useState<string | null>(null)
@@ -116,6 +113,7 @@ function ImagineApp() {
   const facts = view?.facts ?? {}
   const boards = (Array.isArray(facts.boards) ? facts.boards : []) as BoardSummary[]
   const active = (facts.active ?? null) as ActiveBoardFact | null
+  const problem = typeof facts.problem === "string" ? facts.problem : null
   const history = (Array.isArray(facts.history) ? facts.history : []) as string[]
 
   const widgetPos = (w: WidgetNode) => dragOverrides[w.id] ?? { x: w.x, y: w.y }
@@ -355,14 +353,9 @@ function ImagineApp() {
               <Maximize2Icon className="size-3.5" />
             </Button>
             <span aria-hidden className="mx-0.5 h-3.5 w-px bg-border-subtle" />
-            <Button size="icon-xs" variant="ghost" tip="Sync boards" onClick={() => void act("sync_boards")}>
-              <RefreshCwIcon className="size-3.5" aria-hidden />
+            <Button size="icon-xs" variant="ghost" tip="Import board files" onClick={() => void act("import_boards")}>
+              <FolderInputIcon className="size-3.5" aria-hidden />
             </Button>
-            {active && offered.has("save_board") && (
-              <Button size="icon-xs" variant="ghost" tip="Save board" onClick={() => void act("save_board")}>
-                <SaveIcon className="size-3.5" aria-hidden />
-              </Button>
-            )}
             {overlapCount > 0 && (
               <Button
                 size="xs"
@@ -400,10 +393,10 @@ function ImagineApp() {
             }
           }}
         >
-          {error && (
+          {(error ?? problem) && (
             <div data-canvas-overlay className="pointer-events-auto absolute top-3 left-1/2 z-40 w-full max-w-md -translate-x-1/2 px-3">
               <Alert variant="destructive">
-                <AlertDescription>{error}</AlertDescription>
+                <AlertDescription>{error ?? problem}</AlertDescription>
               </Alert>
             </div>
           )}
@@ -535,16 +528,16 @@ function ImagineApp() {
                   <ShapesIcon className="size-6 text-subtle-foreground" aria-hidden />
                   <p className="text-body font-medium text-foreground">No spatial boards yet</p>
                   <p className="text-meta text-muted-foreground">
-                    Create a board or sync <code className="font-mono">canvases/*.canvas.json</code>.
+                    Create a board, or import those in <code className="font-mono">canvases/</code> and <code className="font-mono">.local/canvases/</code>.
                   </p>
                   <div className="flex items-center gap-2">
                     <Button size="xs" onClick={() => setCreateBoardOpen(true)}>
                       <PlusIcon className="size-3" aria-hidden />
                       New board
                     </Button>
-                    <Button size="xs" variant="outline" onClick={() => void act("sync_boards")}>
-                      <RefreshCwIcon className="size-3" aria-hidden />
-                      Sync
+                    <Button size="xs" variant="outline" onClick={() => void act("import_boards")}>
+                      <FolderInputIcon className="size-3" aria-hidden />
+                      Import
                     </Button>
                   </div>
                 </div>
@@ -561,7 +554,7 @@ function ImagineApp() {
                         <span className="truncate font-medium text-foreground">{b.title}</span>
                         <span className="shrink-0 font-mono text-badge text-subtle-foreground">{b.source}</span>
                       </div>
-                      <span className="truncate font-mono text-badge text-muted-foreground">{b.file}</span>
+                      {b.subtitle && <span className="truncate text-badge text-muted-foreground">{b.subtitle}</span>}
                       <span className="font-mono text-badge text-subtle-foreground tabular-nums">
                         {b.widgets} widgets · {b.edges} edges
                       </span>

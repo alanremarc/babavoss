@@ -9,7 +9,7 @@ import type { BabaNotice, BabaRuntimeKind } from "./baba.ts"
 import type { BabaChange } from "./save.ts"
 import type { ConfigLayer } from "./scope.ts"
 import type { LayeredSkillSettingsSnapshot, SkillSettingsValues, StudioSettings } from "./settings.ts"
-import type { ActResult, FsWatchEvent, ViewSnapshot } from "./program.ts"
+import type { ActResult, FsWatchEvent, BabaView } from "./program.ts"
 
 export type ClientRole = "browser" | "headless"
 
@@ -154,18 +154,18 @@ export type RpcDaemonToClient =
       readonly id: string
       readonly gen: number
       readonly result: ActResult
-      readonly view?: ViewSnapshot
+      readonly view?: BabaView
     }
   | {
       readonly type: "person_view_result"
       readonly id: string
       readonly gen: number
-      readonly view: ViewSnapshot
+      readonly view: BabaView
     }
   | {
       readonly type: "view_push"
       readonly gen: number
-      readonly view: ViewSnapshot
+      readonly view: BabaView
     }
   | {
       readonly type: "fs_watch_event"
@@ -403,7 +403,7 @@ export interface ApiActConflictResponse {
   readonly expectedGen: number
   readonly currentGen: number
   readonly diff?: ViewDiff
-  readonly view?: ViewSnapshot
+  readonly view?: BabaView
   readonly notices: readonly BabaNotice[]
   readonly journalInvite?: boolean
 }

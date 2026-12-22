@@ -1,10 +1,10 @@
-// Ambient browser global declarations for Baba Studio Baba VMs
+// Globals the host sets for a baba, in a page and without one
 
 import type { LayeredSkillSettingsSnapshot } from "./contracts/settings.ts"
-import type { HostCapabilityClient, SkillSettingsBridge, BabaProgram } from "./contracts/blueprint.ts"
+import type { BabaProgram, HostCapabilityClient, SkillSettingsBridge, SurfaceBootstrapEnv } from "./contracts/index.ts"
 
 declare global {
-  interface Window {
+  interface Window extends SurfaceBootstrapEnv {
     __BABA_HEADLESS?: boolean
     __BABA_VIEW?: "ui" | "settings"
     __BABA_RPC_URL?: string

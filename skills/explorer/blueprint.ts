@@ -1,6 +1,6 @@
 // Phase 1 Program VM logic for the explorer skill: journal explorations, stamped pieces, traces, strokes, tree reader, and git change map
 
-import type { ActResult, ActionDescriptor, HostCapabilityClient, BabaProgram, ViewSnapshot } from "../../sdk/contracts/index.ts"
+import type { ActResult, ActionDescriptor, HostCapabilityClient, BabaProgram, BabaView } from "../../sdk/contracts/index.ts"
 import { hostRefusal } from "../../sdk/core/calls.ts"
 import { extractLines, verifyPieceAgainstText, type KeptPiece } from "./pieces.ts"
 
@@ -196,7 +196,7 @@ export function createExplorerBlueprint(host?: HostCapabilityClient): BabaProgra
   }
 
   return {
-    view(route: string): ViewSnapshot {
+    view(route: string): BabaView {
       const normalized = route.startsWith("/") ? route : `/${route}`
       const active = activeExploration() ?? null
 

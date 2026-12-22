@@ -4,13 +4,46 @@ Release notes for `babavoss`, newest first. Pre-v1 releases are tagged `vX.Y.Z` 
 
 ## 0.94.0
 
-**One undo for a reset replaces snapshots.** Breaking: `baba snapshot`, `baba snapshots`, `baba restore`, their `/__api/tasks/<taskId>/snapshots` routes, and the snapshot types of the SDK are gone. A task still saves itself on every change.
+**A task is now a baba: living software that you and AI share.** A baba has its own code and its own state. A skill's blueprint spawns it, it lives in a home, and one runtime at a time wakes it. Section 0 of `docs/DESIGN.md` explains the model in one page.
 
-- **Undo a reset:** `baba undo <taskId>`, or `Undo reset` in the task's menu, brings back what the last reset cleared. Work done since the reset is kept, and another undo returns to it.
+**Your work moves by itself.**
+
+- **Babas live in their home:** each one is a folder, `<home>/.baba/babas/<babaId>/`, with its code and its state. Git ignores these folders, and you do not have to edit `.gitignore`.
+- **The first start moves your saved tasks there.** The old files are kept in `~/.babavoss/state/migrated/`. A save whose folder no longer exists stays where it was.
+- **A baba shares the fate of its home:** deleting a worktree deletes its babas.
+- **New code cannot break a baba:** if a new build does not start or does not accept the state, the baba keeps its old code and says so.
+
+**A skill can keep state for the whole project.** Blueprint state is one file per skill, `<home>/.baba/blueprints/<skill>.json`, tracked by git and shared by all babas of that skill in the home.
+
+- **For skill authors:** `host.blueprint.read()`, `write()`, and `watch()`, without a declaration. A write from an old version fails with `E_STALE`. A file with a merge conflict fails with `E_BROKEN_STATE` and is never written over. `story()` takes a `mockBlueprintState()`.
+- **`imagine` uses it:** tracked boards are blueprint state, and local boards stay in their baba. Run its `import_boards` action once to bring in `canvases/*.canvas.json` and `.local/canvases/*.canvas.json`. It never changes or deletes those files. `sync_boards` and `save_board` are gone.
+
+**New names. The old ones on the left still work,** except where it says so.
+
+| Before | Now |
+| --- | --- |
+| `baba tasks` | `baba list` |
+| `--project <dir>` | `--home <dir>` |
+| `--home <dir>` for the data folder | `--data <dir>`. **Breaking:** `--home` now means the folder a baba lives in |
+| `BABAVOSS_HOME`, `SURFACE_HOME` | `BABAVOSS_DATA` |
+| `SURFACE_PORT` | `BABAVOSS_PORT` |
+| `surface.json`, `surface.ts`, `dist/surface.js` | `blueprint.json`, `blueprint.ts`, `dist/blueprint.js` |
+| `$WORKSPACE` in a manifest | `$BABA_HOME` |
+| `window.__surface`, `window.__SURFACE_*` | `window.__baba`, `window.__BABA_*` |
+| `handles` in a view | `actions` |
+| `defineSurface`, `registerSurface`, `connectSurface`, `useSurface`, `getTaskId` | `defineBlueprint`, `registerBaba`, `connectBaba`, `useBaba`, `getBabaId` |
+| `/__api/tasks`, `/__api/projects` | `/__api/babas`, `/__api/homes`. **Breaking:** the old routes are gone |
+
+- **Skills need no change:** built bundles keep running, and sources keep compiling. The SDK marks every old name as deprecated.
+- **`baba rename <babaId> <name>`** names a baba for its subject. Without a name of its own, it shows the title of its view.
+
+**One undo for a reset replaces snapshots.** Breaking: `baba snapshot`, `baba snapshots`, `baba restore`, their API routes, and the snapshot types of the SDK are gone. A baba still saves itself on every change.
+
+- **Undo a reset:** `baba undo <babaId>`, or `Undo reset` in the baba's menu, brings back what the last reset cleared. Work done since the reset is kept, and another undo returns to it.
 - **A reset never loses work silently:** if the cleared state cannot be kept, the reset stops and says why.
-- **Deleting a task deletes all of it,** including what a reset kept. Snapshots used to stay on disk. Existing ones under `~/.babavoss/state/tasks/snapshots/` are no longer read and can be deleted.
+- **Deleting a baba deletes all of it,** including what a reset kept. Snapshots used to stay on disk. Existing ones under `~/.babavoss/state/tasks/snapshots/` are no longer read and can be deleted.
 
-**An open task that answers `/` with another route shows its work again.** An `imagine` tab with an open board said "No spatial boards yet" and asked for its own view thousands of times a second. The answer to a view request now goes only to the page that asked. Skill bundles need no rebuild.
+**An open baba that answers `/` with another route shows its work again.** An `imagine` tab with an open board said "No spatial boards yet" and asked for its own view thousands of times a second. The answer to a view request now goes only to the page that asked. Skill bundles need no rebuild.
 
 ## 0.93.1
 

@@ -35,7 +35,9 @@ export function normalizePosixPath(input: string): string {
   return isAbsolute ? `/${joined}` : joined
 }
 
-function resolvePattern(pattern: string, homeRoot: string): string {
+function resolvePattern(written: string, homeRoot: string): string {
+  // Manifests written before homes call the same folder $WORKSPACE.
+  const pattern = written.replace(/^\$WORKSPACE(?=\/|$)/, "$$BABA_HOME")
   const cleanRoot = normalizePosixPath(homeRoot).replace(/\/+$/, "")
 
   if (pattern === "$BABA_HOME") {
@@ -186,6 +188,9 @@ export function evaluateCapability(req: CapabilityEvalRequest): CapabilityDecisi
   }
   if (req.capability === "host.net") {
     return checkNet(req.netUrl)
+  }
+  if (req.capability === "host.blueprint.read" || req.capability === "host.blueprint.write" || req.capability === "host.blueprint.watch") {
+    return { allowed: true }
   }
 
   return checkFsScope(req, req.declared?.[req.capability])

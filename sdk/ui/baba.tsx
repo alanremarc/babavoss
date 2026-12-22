@@ -1,4 +1,4 @@
-// React Program bridge hooks (`useBaba`, `useSkillSettings`) and zero-boilerplate UI mounter (`mountBabaUi`) for opt-in kit skills
+// React hooks (`useBaba`, `useSkillSettings`) and zero-boilerplate UI mounter (`mountBabaUi`) for opt-in kit skills
 
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentType } from "react"
 import { createRoot } from "react-dom/client"
@@ -7,7 +7,7 @@ import type {
   LayeredSkillSettingsSnapshot,
   SettingsLayerOrigin,
   SkillSettingsValues,
-  ViewSnapshot,
+  BabaView,
 } from "../contracts/index.ts"
 import {
   connectSkillSettings,
@@ -22,7 +22,7 @@ import {
 import { TooltipProvider } from "./components/tooltip.tsx"
 
 export interface UseBabaState {
-  readonly view: ViewSnapshot | null
+  readonly view: BabaView | null
   readonly gen: number
   readonly role: LeaseRole
   readonly babaId: string | undefined
@@ -39,6 +39,8 @@ export interface UseSkillSettingsState<T extends Record<string, unknown>> {
   readonly snapshot: LayeredSkillSettingsSnapshot | null
   readonly originOf: (key: keyof T & string) => SettingsLayerOrigin
   readonly isHomeScoped: boolean
+  /** @deprecated Use `isHomeScoped`. */
+  readonly isProjectScoped: boolean
   readonly patch: (layer: ConfigLayer, values: Partial<T>) => Promise<LayeredSkillSettingsSnapshot>
   readonly reset: (layer: ConfigLayer, keys?: readonly (keyof T & string)[]) => Promise<LayeredSkillSettingsSnapshot>
   readonly refresh: () => Promise<LayeredSkillSettingsSnapshot>
@@ -92,6 +94,7 @@ export function useSkillSettings<T extends Record<string, unknown>>(defaults: T)
     snapshot,
     originOf,
     isHomeScoped: Boolean(snapshot?.files.home),
+    isProjectScoped: Boolean(snapshot?.files.home),
     patch,
     reset,
     refresh,
@@ -106,7 +109,7 @@ export function useBaba(route = "/"): UseBabaState {
   }
   const bridge = bridgeRef.current
 
-  const [view, setView] = useState<ViewSnapshot | null>(null)
+  const [view, setView] = useState<BabaView | null>(null)
   const [gen, setGen] = useState<number>(() => bridge.getGen())
   const [role, setRole] = useState<LeaseRole>(() => bridge.getRole())
   const [error, setError] = useState<string | null>(null)

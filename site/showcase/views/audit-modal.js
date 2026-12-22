@@ -1,35 +1,12 @@
-// Isolated flat inset modal renderer for Audit, Settings, and Skill Promptware/About inside the mock Studio player.
+// Audit, Settings, and Promptware panels of the showcase
 
-export function buildPulseSvgPath(values, width = 160, height = 60) {
-  if (!values || values.length < 2) return { line: "", area: "" }
-  const min = Math.max(0, Math.min(...values) - 10)
-  const span = Math.max(10, 100 - min)
-  const pts = values.map((v, i) => ({
-    x: (i / (values.length - 1)) * width,
-    y: height - 6 - ((v - min) / span) * (height - 14),
-  }))
-  let d = `M${pts[0].x.toFixed(1)},${pts[0].y.toFixed(1)}`
-  for (let i = 0; i < pts.length - 1; i += 1) {
-    const p = pts[i]
-    const q = pts[i + 1]
-    const mx = ((p.x + q.x) / 2).toFixed(1)
-    d += ` C${mx},${p.y.toFixed(1)} ${mx},${q.y.toFixed(1)} ${q.x.toFixed(1)},${q.y.toFixed(1)}`
-  }
+export function renderStudioModal(el, { home, homes, view, skill, onClose, onSelectHome, onSelectView, esc }) {
+  const { audit } = home
 
-  return {
-    line: d,
-    area: `${d} L${width},${height} L0,${height} Z`,
-  }
-}
-
-export function renderStudioModal(el, { workspace, workspaces, view, skill, onClose, onSelectWorkspace, onSelectView, esc }) {
-  const { audit } = workspace
-  const { line, area } = buildPulseSvgPath(audit.curve, 160, 62)
-
-  const wsOptions = workspaces
+  const homeOptions = homes
     .map(
       (w) =>
-        `<button type="button" class="sc-pill-btn${w.id === workspace.id ? " active" : ""}" data-modal-ws="${esc(w.id)}"><span class="sc-ws-sq mono ${w.tone}">${esc(w.badge)}</span><span>${esc(w.name)}</span></button>`,
+        `<button type="button" class="sc-pill-btn${w.id === home.id ? " active" : ""}" data-modal-ws="${esc(w.id)}"><span class="sc-ws-sq mono ${w.tone}">${esc(w.badge)}</span><span>${esc(w.name)}</span></button>`,
     )
     .join("")
 
@@ -50,22 +27,9 @@ export function renderStudioModal(el, { workspace, workspaces, view, skill, onCl
       <div class="sc-modal-audit">
         <div class="sc-audit-head">
           <div>
-            <span class="sc-audit-pct mono">${audit.cleanPct}<span>% clean</span></span>
-            <span class="sc-audit-verdict"><span class="sc-ok-dot"></span>${esc(audit.verdict)} · ↑ ${audit.trend} pts</span>
+            <span class="sc-audit-verdict"><span class="sc-ok-dot"></span>${audit.flagged === 0 ? "Nothing got in the way" : `${audit.flagged} ${audit.flagged === 1 ? "call" : "calls"} got in the way, none since the last build`}</span>
           </div>
-          <span class="mono sc-muted">${audit.ops} ops · p95 ${audit.p95Ms} ms · ${audit.diffSavings}% diff savings</span>
-        </div>
-        <div class="sc-audit-graph">
-          <svg viewBox="0 0 160 62" preserveAspectRatio="none">
-            <defs>
-              <linearGradient id="sc-amfill" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stop-color="#60A5FA" stop-opacity="0.18"/>
-                <stop offset="100%" stop-color="#60A5FA" stop-opacity="0"/>
-              </linearGradient>
-            </defs>
-            <path d="${area}" fill="url(#sc-amfill)"/>
-            <path d="${line}" fill="none" stroke="#60A5FA" stroke-width="1.75" stroke-linecap="round" vector-effect="non-scaling-stroke"/>
-          </svg>
+          <span class="mono sc-muted">${audit.ops} calls · p95 ${audit.p95Ms} ms</span>
         </div>
         <div class="sc-strip">${cellsHtml}</div>
         <div class="sc-audit-cols">
@@ -75,7 +39,7 @@ export function renderStudioModal(el, { workspace, workspaces, view, skill, onCl
             <p class="sc-quote-meta mono">${esc(audit.journal.meta)}</p>
           </div>
           <div class="sc-audit-pane">
-            <div class="sc-col-cap mono"><span>Surface diagnostics</span></div>
+            <div class="sc-col-cap mono"><span>What to fix</span></div>
             ${diagHtml}
           </div>
         </div>
@@ -87,7 +51,7 @@ export function renderStudioModal(el, { workspace, workspaces, view, skill, onCl
     bodyHtml = `
       <div class="sc-modal-settings">
         <div class="sc-set-section">
-          <div class="sc-col-cap mono"><span>SKILL.md · ${esc(skill.title)}</span><span>${skill.ui ? "Task + UI" : "Promptware only"}</span></div>
+          <div class="sc-col-cap mono"><span>SKILL.md · ${esc(skill.title)}</span><span>${skill.ui ? "Instructions + blueprint" : "Instructions only"}</span></div>
           <p class="sc-about-p">${esc(skill.summary)}</p>
           <div class="sc-pw-list">${framingsHtml}</div>
         </div>
@@ -97,13 +61,13 @@ export function renderStudioModal(el, { workspace, workspaces, view, skill, onCl
       <div class="sc-modal-settings">
         <div class="sc-layer-bar mono">
           <span class="sc-layer">User</span><span>›</span>
-          <span class="sc-layer active">Workspace</span><span>›</span>
+          <span class="sc-layer active">Home</span><span>›</span>
           <span class="sc-layer">Local</span>
           <span class="sc-layer-path">.baba/settings.json</span>
         </div>
         <div class="sc-set-rows">
-          <div class="sc-set-row"><span>Workspace</span><span class="mono">${esc(workspace.name)} · ${esc(workspace.domain)}</span></div>
-          <div class="sc-set-row"><span>Location</span><span class="mono">${esc(workspace.branch)}</span></div>
+          <div class="sc-set-row"><span>Home</span><span class="mono">${esc(home.name)} · ${esc(home.domain)}</span></div>
+          <div class="sc-set-row"><span>Location</span><span class="mono">${esc(home.branch)}</span></div>
           <div class="sc-set-row"><span>Agent sends</span><span class="sc-badge mono ok">Ask me</span></div>
           <div class="sc-set-row"><span>Theme</span><span class="mono">Neutral · Dark</span></div>
         </div>
@@ -114,8 +78,8 @@ export function renderStudioModal(el, { workspace, workspaces, view, skill, onCl
     <div class="sc-modal-box">
       <div class="sc-modal-head">
         <div class="sc-modal-nav">
-          <span class="sc-ws-sq mono ${workspace.tone}">${esc(workspace.badge)}</span>
-          <strong class="sc-modal-ws">${esc(workspace.name)}</strong>
+          <span class="sc-ws-sq mono ${home.tone}">${esc(home.badge)}</span>
+          <strong class="sc-modal-ws">${esc(home.name)}</strong>
           <span class="sc-sep">/</span>
           ${skill && view === "promptware" ? `<span>${esc(skill.title)}</span><span class="sc-sep">/</span>` : ""}
           <div class="sc-view-tabs mono">
@@ -125,7 +89,7 @@ export function renderStudioModal(el, { workspace, workspaces, view, skill, onCl
           </div>
         </div>
         <div class="sc-modal-right">
-          <div class="sc-ws-pills">${wsOptions}</div>
+          <div class="sc-ws-pills">${homeOptions}</div>
           <button type="button" class="sc-modal-close" data-modal-close aria-label="Close modal">×</button>
         </div>
       </div>
@@ -134,7 +98,7 @@ export function renderStudioModal(el, { workspace, workspaces, view, skill, onCl
 
   el.querySelector("[data-modal-close]")?.addEventListener("click", onClose)
   el.querySelectorAll("[data-modal-ws]").forEach((b) => {
-    b.addEventListener("click", () => onSelectWorkspace(b.dataset.modalWs))
+    b.addEventListener("click", () => onSelectHome(b.dataset.modalWs))
   })
   el.querySelectorAll("[data-modal-view]").forEach((b) => {
     b.addEventListener("click", () => onSelectView(b.dataset.modalView))

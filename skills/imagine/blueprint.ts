@@ -1,54 +1,32 @@
-// Phase 1 Program VM logic for the imagine skill: spatial boards, relative topology, overlap audit/resolve, nested board links, and canvas file sync
+// The imagine program: spatial boards, tracked ones in blueprint state and local ones in the baba's own state
 
-import type { ActResult, ActionDescriptor, HostCapabilityClient, BabaProgram, ViewSnapshot } from "../../sdk/contracts/index.ts"
+import type { ActContext, ActionDescriptor, ActResult, BabaProgram, BabaView, HostCapabilityClient } from "../../sdk/contracts/index.ts"
 import { hostRefusal } from "../../sdk/core/calls.ts"
-import {
-  auditBoardLayout,
-  boardFilePath,
-  boardKey,
-  computeRelativePlacement,
-  defaultWidgetSize,
-  resolveBoardOverlaps,
-  type BoardDocument,
-  type BoardSource,
-  type EdgeLink,
-  type EdgeTone,
-  type PlacementSide,
-  type Salience,
-  type WidgetKind,
-  type WidgetNode,
-} from "./spatial.ts"
+import { BOARD_EDITS, editBoard, slugify } from "./board-edits.ts"
+import { isRecord, readBoard, sameBoard } from "./boards.ts"
+import { createSharedBoards } from "./shared-boards.ts"
+import { auditBoardLayout, boardKey, type BoardDocument, type BoardSource } from "./spatial.ts"
 
 interface ImagineState {
   activeBoardKey: string | null
   history: string[]
+  /** Local boards. A baba saved by an older imagine also holds tracked ones, until an edit or `import_boards` moves them. */
   boards: Record<string, BoardDocument>
 }
 
 const VALID_SOURCES = new Set<string>(["tracked", "local"])
-const VALID_SIDES = new Set<string>(["right", "left", "below", "above"])
-const VALID_SALIENCE = new Set<string>(["foreground", "normal", "background"])
-const VALID_KINDS = new Set<string>(["note", "metric", "stack", "table", "barlist"])
-const VALID_TONES = new Set<string>(["neutral", "accent", "warn", "danger"])
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value)
-}
+const CANVAS_FOLDERS = [
+  ["canvases", "tracked"],
+  [".local/canvases", "local"],
+] as const
 
 function defaultState(): ImagineState {
   return { activeBoardKey: null, history: [], boards: {} }
 }
 
-function slugify(raw: string): string {
-  return raw
-    .trim()
-    .toLowerCase()
-    .replace(/[^a-z0-9-]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-}
-
 export function createImagineBlueprint(host?: HostCapabilityClient | (() => HostCapabilityClient | undefined)): BabaProgram {
   let state: ImagineState = defaultState()
+  const shared = createSharedBoards(() => getHost()?.blueprint)
 
   function getHost(): HostCapabilityClient | undefined {
     if (typeof host === "function") {
@@ -64,14 +42,19 @@ export function createImagineBlueprint(host?: HostCapabilityClient | (() => Host
     return undefined
   }
 
+  function allBoards(): Readonly<Record<string, BoardDocument>> {
+    return { ...state.boards, ...shared.boards }
+  }
+
   function linksOf(targetKey: string): { readonly outgoing: string[]; readonly incoming: string[] } {
-    const board = state.boards[targetKey]
+    const boards = allBoards()
+    const board = boards[targetKey]
     const outgoing = board
       ? [...new Set(board.widgets.filter((w) => w.link).map((w) => boardKey(w.link!.source, w.link!.slug)))]
       : []
     const incoming: string[] = []
 
-    for (const [k, b] of Object.entries(state.boards)) {
+    for (const [k, b] of Object.entries(boards)) {
       if (k !== targetKey && b.widgets.some((w) => w.link && boardKey(w.link.source, w.link.slug) === targetKey)) {
         incoming.push(k)
       }
@@ -80,15 +63,119 @@ export function createImagineBlueprint(host?: HostCapabilityClient | (() => Host
     return { outgoing, incoming }
   }
 
-  function activeBoard(): BoardDocument | undefined {
-    return state.activeBoardKey ? state.boards[state.activeBoardKey] : undefined
+  /** The board a route names, else the open one. */
+  function boardAt(route: string): BoardDocument | undefined {
+    const [root, source, slug] = route.split("/").filter(Boolean)
+    const boards = allBoards()
+
+    return (root === "boards" ? boards[`${source}/${slug}`] : undefined) ?? boards[state.activeBoardKey ?? ""]
+  }
+
+  /** Tracked boards this baba holds and the project does not have, or has with other content. */
+  function onlyHere(): BoardDocument[] {
+    return Object.entries(state.boards)
+      .filter(([key, board]) => board.source === "tracked" && !(shared.boards[key] && sameBoard(shared.boards[key], board)))
+      .map(([, board]) => board)
+  }
+
+  async function readCanvasFiles(fs: HostCapabilityClient["fs"]): Promise<{ readonly found: BoardDocument[]; readonly unreadable: string[] }> {
+    const found: BoardDocument[] = []
+    const unreadable: string[] = []
+
+    for (const [dir, source] of CANVAS_FOLDERS) {
+      let entries: readonly string[]
+
+      try {
+        entries = (await fs.read({ path: dir, listDir: true, label: "List board files", kind: "read" })).entries ?? []
+      } catch (err) {
+        if (hostRefusal(err) !== null) {
+          throw err
+        }
+        continue // no such folder
+      }
+      for (const file of entries.filter((name) => name.endsWith(".canvas.json"))) {
+        const path = `${dir}/${file}`
+        const { content } = await fs.read({ path, label: "Read board file", kind: "read" })
+        let raw: unknown
+
+        try {
+          raw = JSON.parse(content ?? "")
+        } catch {
+          raw = undefined
+        }
+        const board = readBoard(raw, source, file.replace(/\.canvas\.json$/, ""))
+
+        if (board) {
+          found.push(board)
+        } else {
+          unreadable.push(path)
+        }
+      }
+    }
+
+    return { found, unreadable }
+  }
+
+  // Moves boards to where they are kept now. It never replaces a board and never changes a file.
+  async function importBoards(fs: HostCapabilityClient["fs"]): Promise<ActResult> {
+    const { found, unreadable } = await readCanvasFiles(fs)
+    let added: string[] = []
+    let different: string[] = []
+
+    const add = (into: Record<string, BoardDocument>, board: BoardDocument): void => {
+      const key = boardKey(board.source, board.slug)
+      const present = into[key]
+
+      if (!present) {
+        into[key] = board
+        added.push(key)
+      } else if (!sameBoard(present, board)) {
+        different.push(key)
+      }
+    }
+    const tracked = [...found, ...onlyHere()].filter((board) => board.source === "tracked")
+
+    if (tracked.length > 0) {
+      const result = await shared.update((boards) => {
+        added = []
+        different = []
+        for (const board of tracked) {
+          add(boards, board)
+        }
+
+        return { ok: true }
+      })
+      if (!result.ok) {
+        return result
+      }
+    }
+    for (const board of onlyHere()) {
+      let slug = board.slug
+
+      for (let n = 2; state.boards[boardKey("local", slug)]; n += 1) {
+        slug = `${board.slug}-${n}`
+      }
+      state.boards[boardKey("local", slug)] = { ...board, source: "local", slug }
+      added.push(boardKey("local", slug))
+    }
+    state.boards = Object.fromEntries(Object.entries(state.boards).filter(([, board]) => board.source === "local"))
+    for (const board of found.filter(({ source }) => source === "local")) {
+      add(state.boards, board)
+    }
+    const parts = [
+      `added ${added.length} boards${added.length > 0 ? ` (${added.join(", ")})` : ""}`,
+      ...(different.length > 0 ? [`kept the present version of ${[...new Set(different)].join(", ")}`] : []),
+      ...(unreadable.length > 0 ? [`could not read ${unreadable.join(", ")}`] : []),
+    ]
+
+    return { ok: true, summary: parts.join("; ") }
   }
 
   function buildActions(active: BoardDocument | undefined): readonly ActionDescriptor[] {
     const actions: ActionDescriptor[] = [
       {
         name: "create_board",
-        description: "Create a new spatial board (source: tracked in canvases/ or local in .local/canvases/)",
+        description: "Create a board: tracked is kept by the project and shared with its other babas, local is kept by this baba",
         params: {
           source: { type: "tracked|local", required: false, description: "Default: local" },
           name: { type: "string", required: true, description: "Kebab-case board slug" },
@@ -97,12 +184,12 @@ export function createImagineBlueprint(host?: HostCapabilityClient | (() => Host
         },
       },
       {
-        name: "sync_boards",
-        description: "Load *.canvas.json files from canvases/ and .local/canvases/ via host.fs.read",
+        name: "import_boards",
+        description: "Add the boards in canvases/*.canvas.json (tracked) and .local/canvases/*.canvas.json (local). Boards already here and the files stay as they are",
       },
     ]
 
-    if (Object.keys(state.boards).length > 0) {
+    if (Object.keys(allBoards()).length > 0) {
       actions.push({
         name: "select_board",
         description: "Quietly open a board by key (<source>/<slug>) or empty string to return to picker",
@@ -128,10 +215,6 @@ export function createImagineBlueprint(host?: HostCapabilityClient | (() => Host
             w: { type: "number", required: false },
             h: { type: "number", required: false },
           },
-        },
-        {
-          name: "save_board",
-          description: "Write active board JSON to canvases/ or .local/canvases/ via host.fs.write",
         },
       )
 
@@ -184,20 +267,11 @@ export function createImagineBlueprint(host?: HostCapabilityClient | (() => Host
   }
 
   return {
-    view(route: string): ViewSnapshot {
-      const normalized = route.startsWith("/") ? route : `/${route}`
-      const parts = normalized.split("/").filter(Boolean)
-      let current = activeBoard()
+    async view(route: string): Promise<BabaView> {
+      await shared.pull()
+      const current = boardAt(route)
 
-      if (parts[0] === "boards" && parts[1] && parts[2]) {
-        const key = `${parts[1]}/${parts[2]}`
-
-        if (state.boards[key]) {
-          current = state.boards[key]
-        }
-      }
-
-      const boardSummaries = Object.entries(state.boards)
+      const boardSummaries = Object.entries(allBoards())
         .map(([key, b]) => {
           const refs = linksOf(key)
 
@@ -207,7 +281,6 @@ export function createImagineBlueprint(host?: HostCapabilityClient | (() => Host
             slug: b.slug,
             title: b.title,
             subtitle: b.subtitle,
-            file: boardFilePath(b.source, b.slug),
             widgets: b.widgets.length,
             edges: b.edges.length,
             outgoing: refs.outgoing,
@@ -224,7 +297,6 @@ export function createImagineBlueprint(host?: HostCapabilityClient | (() => Host
             slug: current.slug,
             title: current.title,
             subtitle: current.subtitle,
-            file: boardFilePath(current.source, current.slug),
             widgets: current.widgets,
             edges: current.edges,
             layout: auditBoardLayout(current.widgets, current.edges),
@@ -240,13 +312,16 @@ export function createImagineBlueprint(host?: HostCapabilityClient | (() => Host
           history: state.history,
           boards: boardSummaries,
           active: activeDetail,
+          ...(shared.problem ? { problem: `Tracked boards cannot be read: ${shared.problem}` } : {}),
+          ...(onlyHere().length > 0 ? { notShared: onlyHere().map((b) => boardKey(b.source, b.slug)) } : {}),
         },
         actions: buildActions(current),
         links: boardSummaries.map((b) => `/boards/${b.key}`),
       }
     },
 
-    async act(action: string, payload?: unknown): Promise<ActResult> {
+    async act(action: string, payload?: unknown, context?: ActContext): Promise<ActResult> {
+      await shared.pull(true)
       const data = isRecord(payload) ? payload : {}
 
       if (action === "create_board") {
@@ -264,7 +339,7 @@ export function createImagineBlueprint(host?: HostCapabilityClient | (() => Host
         }
         const key = boardKey(source, slug)
 
-        if (state.boards[key]) {
+        if (allBoards()[key]) {
           return { ok: false, status: 422, reason: `board "${key}" already exists` }
         }
         const board: BoardDocument = {
@@ -275,7 +350,22 @@ export function createImagineBlueprint(host?: HostCapabilityClient | (() => Host
           widgets: [],
           edges: [],
         }
-        state.boards[key] = board
+        if (source === "tracked") {
+          const result = await shared.update((boards) => {
+            if (boards[key]) {
+              return { ok: false, status: 422, reason: `board "${key}" already exists` }
+            }
+            boards[key] = board
+
+            return { ok: true }
+          })
+
+          if (!result.ok) {
+            return result
+          }
+        } else {
+          state.boards[key] = board
+        }
         state.activeBoardKey = key
 
         return { ok: true, route: `/boards/${key}`, summary: `created board ${key}` }
@@ -290,7 +380,7 @@ export function createImagineBlueprint(host?: HostCapabilityClient | (() => Host
 
           return { ok: true, quiet: true, route: "/", summary: "returned to board picker" }
         }
-        if (!state.boards[raw]) {
+        if (!allBoards()[raw]) {
           return { ok: false, status: 422, reason: `board "${raw}" not found` }
         }
         if (state.activeBoardKey && state.activeBoardKey !== raw) {
@@ -305,219 +395,38 @@ export function createImagineBlueprint(host?: HostCapabilityClient | (() => Host
         return { ok: true, quiet: true, route: `/boards/${raw}`, summary: `opened board ${raw}` }
       }
 
-      if (action === "sync_boards") {
+      if (action === "import_boards") {
         const bridge = getHost()
 
         if (!bridge) {
           return { ok: false, status: 422, reason: "host.fs.read unavailable" }
         }
-        let loaded = 0
-
-        for (const [dir, source] of [
-          ["canvases", "tracked"],
-          [".local/canvases", "local"],
-        ] as const) {
-          let entries: readonly string[] = []
-
-          try {
-            const list = await bridge.fs.read({ path: dir, listDir: true, label: "List boards", kind: "read" })
-            entries = list.entries ?? []
-          } catch (err) {
-            const refusal = hostRefusal(err)
-
-            if (refusal !== null) {
-              return { ok: false, status: 422, reason: refusal }
-            }
-            continue
-          }
-
-          for (const file of entries) {
-            if (!file.endsWith(".canvas.json")) {
-              continue
-            }
-            try {
-              const read = await bridge.fs.read({ path: `${dir}/${file}`, label: "Load board", kind: "read" })
-              const parsed = JSON.parse(read.content ?? "{}") as unknown
-
-              if (isRecord(parsed) && typeof parsed.title === "string") {
-                const slug = file.replace(/\.canvas\.json$/, "")
-                const key = boardKey(source, slug)
-                state.boards[key] = {
-                  source,
-                  slug,
-                  title: parsed.title,
-                  subtitle: typeof parsed.subtitle === "string" ? parsed.subtitle : "",
-                  widgets: Array.isArray(parsed.widgets) ? (parsed.widgets as WidgetNode[]) : [],
-                  edges: Array.isArray(parsed.edges) ? (parsed.edges as EdgeLink[]) : [],
-                }
-                loaded += 1
-              }
-            } catch {
-              // Skip invalid canvas JSON
-            }
-          }
-        }
-
-        return { ok: true, route: state.activeBoardKey ? `/boards/${state.activeBoardKey}` : "/", summary: `synced ${loaded} boards from home` }
-      }
-
-      const board = activeBoard()
-
-      if (!board) {
-        return { ok: false, status: 422, reason: "no active board — call create_board or select_board first" }
-      }
-
-      const activeKey = boardKey(board.source, board.slug)
-
-      if (action === "save_board") {
-        const bridge = getHost()
-
-        if (!bridge) {
-          return { ok: false, status: 422, reason: "host.fs.write unavailable" }
-        }
-        const path = boardFilePath(board.source, board.slug)
         try {
-          await bridge.fs.write({ path, content: `${JSON.stringify(board, null, 2)}\n`, label: "Save board", kind: "change" })
-
-          return { ok: true, route: `/boards/${activeKey}`, summary: `saved ${path}` }
+          return await importBoards(bridge.fs)
         } catch (err) {
           return { ok: false, status: 422, reason: err instanceof Error ? err.message : String(err) }
         }
       }
 
-      if (action === "place_near") {
-        const title = typeof data.title === "string" ? data.title.trim() : ""
-
-        if (!title) {
-          return { ok: false, status: 422, reason: "title is required" }
-        }
-        const rawKind = typeof data.kind === "string" && VALID_KINDS.has(data.kind) ? data.kind : "note"
-        const kind = rawKind as WidgetKind
-        const body = typeof data.body === "string" ? data.body : ""
-        const rawSalience = typeof data.salience === "string" && VALID_SALIENCE.has(data.salience) ? data.salience : "normal"
-        const salience = rawSalience as Salience
-        const rawSide = typeof data.side === "string" && VALID_SIDES.has(data.side) ? data.side : "right"
-        const side = rawSide as PlacementSide
-        const autoSize = defaultWidgetSize(kind, body)
-        const w = typeof data.w === "number" && data.w > 0 ? Math.round(data.w) : autoSize.w
-        const h = typeof data.h === "number" && data.h > 0 ? Math.round(data.h) : autoSize.h
-        const anchor = typeof data.anchor === "string" && data.anchor.trim() ? data.anchor.trim() : undefined
-        const pos = computeRelativePlacement(board.widgets, anchor, side, w, h)
-        const baseId = slugify(typeof data.id === "string" && data.id.trim() ? data.id : title) || `node-${board.widgets.length + 1}`
-        let id = baseId
-        let n = 2
-
-        while (board.widgets.some((node) => node.id === id)) {
-          id = `${baseId}-${n}`
-          n += 1
-        }
-        const widget: WidgetNode = {
-          id,
-          title,
-          kind,
-          body,
-          salience,
-          x: pos.x,
-          y: pos.y,
-          w,
-          h,
-        }
-        board.widgets.push(widget)
-
-        return { ok: true, route: `/boards/${activeKey}`, summary: `placed widget ${id} (${pos.x},${pos.y})` }
+      if (!BOARD_EDITS.has(action)) {
+        return { ok: false, status: 422, reason: `unknown action "${action}"` }
       }
+      const board = boardAt(context?.route ?? "/")
 
-      if (action === "move_widget") {
-        const id = typeof data.id === "string" ? data.id.trim() : ""
-        const widget = board.widgets.find((w) => w.id === id)
-
-        if (!widget) {
-          return { ok: false, status: 422, reason: `widget "${id}" not found` }
-        }
-        if (typeof data.x === "number") {
-          widget.x = Math.round(data.x)
-        }
-        if (typeof data.y === "number") {
-          widget.y = Math.round(data.y)
-        }
-        if (typeof data.w === "number" && data.w >= 120) {
-          widget.w = Math.round(data.w)
-        }
-        if (typeof data.h === "number" && data.h >= 64) {
-          widget.h = Math.round(data.h)
-        }
-        if (typeof data.salience === "string" && VALID_SALIENCE.has(data.salience)) {
-          widget.salience = data.salience as Salience
-        }
-
-        return { ok: true, route: `/boards/${activeKey}`, summary: `updated widget ${id}` }
+      if (!board) {
+        return { ok: false, status: 422, reason: "no active board — call create_board or select_board first" }
       }
-
-      if (action === "remove_widget") {
-        const id = typeof data.id === "string" ? data.id.trim() : ""
-        const idx = board.widgets.findIndex((w) => w.id === id)
-
-        if (idx === -1) {
-          return { ok: false, status: 422, reason: `widget "${id}" not found` }
-        }
-        board.widgets.splice(idx, 1)
-        for (let i = board.edges.length - 1; i >= 0; i -= 1) {
-          if (board.edges[i]!.from === id || board.edges[i]!.to === id) {
-            board.edges.splice(i, 1)
-          }
-        }
-
-        return { ok: true, route: `/boards/${activeKey}`, summary: `removed widget ${id}` }
+      if (board.source === "local") {
+        return editBoard(board, action, data, allBoards())
       }
+      const key = boardKey(board.source, board.slug)
+      const result = await shared.update((boards) => {
+        const target = (boards[key] ??= JSON.parse(JSON.stringify(board)) as BoardDocument)
 
-      if (action === "connect") {
-        const from = typeof data.from === "string" ? data.from.trim() : ""
-        const to = typeof data.to === "string" ? data.to.trim() : ""
+        return editBoard(target, action, data, { ...state.boards, ...boards })
+      })
 
-        if (!from || !to || from === to) {
-          return { ok: false, status: 422, reason: "distinct from and to widget ids are required" }
-        }
-        if (!board.widgets.some((w) => w.id === from) || !board.widgets.some((w) => w.id === to)) {
-          return { ok: false, status: 422, reason: `both "${from}" and "${to}" must exist on board ${activeKey}` }
-        }
-        const label = typeof data.label === "string" ? data.label.trim() : ""
-        const tone = typeof data.tone === "string" && VALID_TONES.has(data.tone) ? (data.tone as EdgeTone) : "neutral"
-        const edge: EdgeLink = {
-          id: `e-${from}-${to}-${board.edges.length + 1}`,
-          from,
-          to,
-          label,
-          tone,
-        }
-        board.edges.push(edge)
-
-        return { ok: true, route: `/boards/${activeKey}`, summary: `connected ${from} -> ${to}` }
-      }
-
-      if (action === "link_board") {
-        const widgetId = typeof data.widget === "string" ? data.widget.trim() : ""
-        const targetKey = typeof data.target === "string" ? data.target.trim() : ""
-        const widget = board.widgets.find((w) => w.id === widgetId)
-        const target = state.boards[targetKey]
-
-        if (!widget) {
-          return { ok: false, status: 422, reason: `widget "${widgetId}" not found` }
-        }
-        if (!target) {
-          return { ok: false, status: 422, reason: `target board "${targetKey}" must exist before linking` }
-        }
-        widget.link = { source: target.source, slug: target.slug }
-
-        return { ok: true, route: `/boards/${activeKey}`, summary: `linked ${widgetId} -> ${targetKey}` }
-      }
-
-      if (action === "resolve_overlaps") {
-        const moved = resolveBoardOverlaps(board.widgets)
-
-        return { ok: true, route: `/boards/${activeKey}`, summary: `resolved overlaps (${moved} adjustments)` }
-      }
-
-      return { ok: false, status: 422, reason: `unknown action "${action}"` }
+      return result
     },
 
     dump(): unknown {

@@ -11,6 +11,7 @@ import type {
   ViewReadResult,
   ViewSnapshot,
 } from "../contracts/index.ts"
+import { withActions } from "./legacy.ts"
 
 export type GenCheckResult =
   | { readonly ok: true }
@@ -56,7 +57,9 @@ export function deepEqual(a: unknown, b: unknown): boolean {
   return false
 }
 
-export function computeViewDiff(prev: ViewSnapshot, next: ViewSnapshot): ViewDiff {
+export function computeViewDiff(before: ViewSnapshot, after: ViewSnapshot): ViewDiff {
+  const prev = withActions(before)
+  const next = withActions(after)
   const titleChanged = prev.title !== next.title
     ? { before: prev.title, after: next.title }
     : undefined
@@ -173,10 +176,11 @@ export class RouteCursorStore {
 
   read(
     babaId: string,
-    view: ViewSnapshot,
+    shown: ViewSnapshot,
     gen: number,
     full = false,
   ): ViewReadResult {
+    const view = withActions(shown)
     const k = this.key(babaId, view.route)
     const prev = this.cursors.get(k)
 
@@ -322,7 +326,8 @@ export function formatNotices(notices: readonly BabaNotice[]): string {
     .join("\n")
 }
 
-export function formatViewSnapshot(label: string, gen: number, view: ViewSnapshot): string {
+export function formatViewSnapshot(label: string, gen: number, shown: ViewSnapshot): string {
+  const view = withActions(shown)
   const lines: string[] = [
     `${label} ${view.route} (gen ${gen}) — ${view.title}`,
   ]

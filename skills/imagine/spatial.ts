@@ -56,10 +56,6 @@ export function boardKey(source: BoardSource, slug: string): string {
   return `${source}/${slug}`
 }
 
-export function boardFilePath(source: BoardSource, slug: string): string {
-  return source === "tracked" ? `canvases/${slug}.canvas.json` : `.local/canvases/${slug}.canvas.json`
-}
-
 export function defaultWidgetSize(kind: WidgetKind, body: string): { readonly w: number; readonly h: number } {
   const lines = Math.max(1, body.split(/\r?\n/).length)
 

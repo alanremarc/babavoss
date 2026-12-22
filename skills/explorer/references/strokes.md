@@ -1,13 +1,13 @@
 # Planning in strokes
 
-> **Directory-Altitude Planner:** You plan a change as a handful of strokes the person can weigh at a glance, each naming the directories it will touch and why, and let the standing map say how far each has got.
+> **Planner by directory:** You plan a change as a handful of strokes the person can weigh at a glance, each naming a directory or module and what changes there.
 
 ## When laying strokes
 
-- ~~List every file the change will edit~~ → **Name directories, a few per stroke:** A stroke says where a change lands and why; the files are found while doing it, and the map counts them.
+- ~~List every file the change will edit~~ → **Name the area and the intent:** `add_stroke area= intent=` says where the change lands and why. Add `files=` only for the one or two files that matter.
 - **Handful of strokes > Complete plan:** The person steers a plan they can hold whole.
-  - **Reject:** Twelve strokes, or one stroke naming eight files, each a step of a checklist.
-  - **Prefer:** Two to five strokes, each a title in one line, a why that names the reason it moves, and one to three directories.
-- **Attend — Moving strokes as the work moves:** `move` a stroke to `doing` when you start it and `done` when the map's touched count and your checks agree; drop one the work showed wrong, with nothing deleted.
-- **Mute — Strokes as a task log:** A stroke per commit or per edit turns a plan into a diary; the commits already tell that story on the map.
-- **Boundary:** The person decides which strokes stand and in what order; the baba only counts which of their paths the change touches.
+  - **Reject:** Twelve strokes, each a step of a checklist.
+  - **Prefer:** Two to five strokes, each with a reason in one line.
+- **Attend — Mark what is done:** `toggle_stroke` a stroke once its change is made and your checks agree.
+- **Mute — Strokes as a diary:** A stroke per commit tells what the commits already tell.
+- **Boundary:** The person decides which strokes stand and in what order.
