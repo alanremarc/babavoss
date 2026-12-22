@@ -348,7 +348,7 @@ func (e *testDaemonEnv) runCLI(args ...string) (int, string, string) {
 	code := Run(context.Background(), fullArgs, Deps{
 		Stdout:  &stdout,
 		Stderr:  &stderr,
-		Version: "0.94.0-dev",
+		Version: "0.94.0",
 		WorkingDir: func() (string, error) {
 			return e.homeDir, nil
 		},
@@ -366,7 +366,7 @@ func sampleStatus(port int, mode contracts.HostRunMode, installed bool) contract
 	return contracts.ApiStatusResponse{
 		PID:             4242,
 		Port:            port,
-		Version:         "0.94.0-dev",
+		Version:         "0.94.0",
 		DataDir:         "/tmp/home",
 		UptimeMs:        1234,
 		HeadlessBackend: "qjs",
@@ -1152,7 +1152,7 @@ func TestVersionAndHelpOutput(t *testing.T) {
 		Stdout: &stdout,
 		Stderr: &stderr,
 	})
-	if code != 0 || strings.TrimSpace(stdout.String()) != "baba 0.94.0-dev" {
+	if code != 0 || strings.TrimSpace(stdout.String()) != "baba 0.94.0" {
 		t.Fatalf("unexpected --version output: code=%d out=%q", code, stdout.String())
 	}
 

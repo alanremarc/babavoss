@@ -26,7 +26,7 @@ import (
 )
 
 // DefaultVersion is the fallback CLI version when Deps.Version is empty.
-const DefaultVersion = "0.94.0-dev"
+const DefaultVersion = "0.94.0"
 
 const (
 	daemonStartTimeout  = 8 * time.Second
