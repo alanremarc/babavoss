@@ -161,10 +161,10 @@ export function Studio({
     }
 
     if (res.ok && res.handingOff) {
-      notify("Switching to managed host daemon…")
+      notify("Switching to the voss that starts by itself…")
       void waitForHostAndReload()
     } else if (res.ok) {
-      notify("Auto-start host daemon installed")
+      notify("The voss now starts by itself")
       await refreshStatus()
     }
 
@@ -182,7 +182,7 @@ export function Studio({
     }
 
     if (res.ok) {
-      notify("Auto-start host daemon removed")
+      notify("The voss no longer starts by itself")
       await refreshStatus()
     }
 
@@ -198,7 +198,7 @@ export function Studio({
       throw new Error(res.error.message)
     }
 
-    notify(res.message || "Restarting host…")
+    notify(res.message || "Restarting the voss…")
     void waitForHostAndReload()
   }, [api, notify, waitForHostAndReload])
 

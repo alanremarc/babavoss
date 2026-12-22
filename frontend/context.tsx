@@ -40,6 +40,8 @@ export interface StudioBootstrap {
   readonly homeName: string
   /** What the person calls this voss: the machine's name. */
   readonly vossName: string
+  /** The voss as an address writes it: the first part of `voss/home/baba`. */
+  readonly vossAddress?: string
   readonly version: string
   readonly settings: StudioSettings
   readonly initial?: StudioInitialState

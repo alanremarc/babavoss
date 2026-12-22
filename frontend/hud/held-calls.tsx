@@ -4,24 +4,27 @@ import { useState } from "react"
 import { Button } from "babavoss/ui"
 import type { ApiAnswerCallRequest, ApiBabaSummary, ApiHeldCallsResponse, HeldCall } from "../../sdk/contracts/index.ts"
 import { BabaAvatar } from "../baba-avatar.tsx"
-import { babaName } from "../babas.ts"
 import { homeOfUrl } from "../homes.ts"
 import type { HostApi } from "../host-connection.ts"
 import { CALL_KIND_LABEL, describeCause } from "../host-calls.ts"
+import { babaHint } from "./baba-row.tsx"
 
 interface Around {
   readonly api: HostApi
   readonly notify: (text: string) => void
-  /** The babas this tab knows, for their names. */
+  /** The babas this tab knows. */
   readonly babas?: readonly ApiBabaSummary[]
   /** The home this tab hosts. A call from another home says which. */
   readonly ownHome?: string
+  /** Shows a baba of this tab's home without leaving the page. */
+  readonly onPick?: (baba: ApiBabaSummary) => void
 }
 
-function HeldCallCard({ call, api, notify, babas, ownHome }: Around & { readonly call: HeldCall }) {
+function HeldCallCard({ call, api, notify, babas, ownHome, onPick }: Around & { readonly call: HeldCall }) {
   const [answering, setAnswering] = useState(false)
   const baba = babas?.find((b) => b.babaId === call.babaId)
   const from = homeOfUrl(call.studioUrl)
+  const elsewhere = from && from !== ownHome ? from : null
 
   const answer = async (approve: boolean) => {
     setAnswering(true)
@@ -44,10 +47,22 @@ function HeldCallCard({ call, api, notify, babas, ownHome }: Around & { readonly
       className="flex items-center gap-3 rounded-[13px] border border-border bg-popover px-3 py-2.5 text-body text-popover-foreground shadow-popover"
     >
       <div className="flex min-w-0 flex-1 gap-2.5">
-        <span className="relative mt-px h-fit shrink-0">
+        <a
+          href={new URL(call.studioUrl, location.href).pathname}
+          data-baba-id={call.babaId}
+          aria-label="Show the baba that asks"
+          title={baba ? babaHint(baba) : call.skill}
+          onClick={(e) => {
+            if (baba && onPick && !(e.metaKey || e.ctrlKey || e.shiftKey || e.altKey)) {
+              e.preventDefault()
+              onPick(baba)
+            }
+          }}
+          className="relative mt-px h-fit shrink-0 rounded-full outline-none hover:ring-[1.5px] hover:ring-foreground hover:ring-offset-2 hover:ring-offset-popover focus-visible:ring-2 focus-visible:ring-ring"
+        >
           <BabaAvatar baba={baba ?? call} className="h-5" />
           <span aria-hidden className="absolute -top-0.5 -right-0.5 size-1.5 animate-pulse rounded-full bg-destructive ring-2 ring-popover" />
-        </span>
+        </a>
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
           <p className="flex min-w-0 items-baseline gap-2">
             <span className="truncate font-medium">{call.label ?? call.capability.replace(/^host\./, "")}</span>
@@ -57,8 +72,16 @@ function HeldCallCard({ call, api, notify, babas, ownHome }: Around & { readonly
             {call.target}
           </p>
           <p className="truncate text-meta text-muted-foreground">
-            {baba ? babaName(baba) : call.skill}
-            {from && from !== ownHome && ` in ${from}`} · asked by {describeCause(call)}
+            {elsewhere && (
+              <>
+                In{" "}
+                <a href={`/${encodeURIComponent(elsewhere)}`} className="text-foreground/80 underline-offset-2 hover:underline">
+                  {elsewhere}
+                </a>
+                {" · "}
+              </>
+            )}
+            {elsewhere ? "asked" : "Asked"} by {describeCause(call)}
           </p>
         </div>
       </div>

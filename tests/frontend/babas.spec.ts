@@ -2,6 +2,7 @@
 
 import { describe, expect, test } from "bun:test"
 import {
+  babaAbout,
   babaLabel,
   babaName,
   babaSubject,
@@ -58,6 +59,8 @@ describe("name", () => {
   })
 
   test("its subject stands beside the name, unless both say the same", () => {
+    expect(babaAbout(baba("a", { name: "Bolu", title: "Review: login" }))).toBe("login")
+    expect(babaAbout(baba("a", { name: "Bolu" }))).toBe("review")
     expect(babaSubject(baba("a", { name: "Bolu", title: "Review: login" }))).toBe("login")
     expect(babaSubject(baba("a", { name: "Bolu" }))).toBe("review")
     expect(babaSubject(baba("a", { name: "Film check", title: "Film Check" }))).toBeNull()

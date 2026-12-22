@@ -115,7 +115,7 @@ const WOKEN_BY_ITSELF: Readonly<Record<AuditBabaEvent["reason"], string>> = {
   reload: "Reloaded",
   idle_evict: "Fell asleep, nobody used it",
   stopped: "Its program stopped by itself",
-  shutdown: "Fell asleep, the host stopped",
+  shutdown: "Fell asleep, the voss stopped",
   reset: "Reset",
   undo_reset: "Its reset was undone",
 }
@@ -128,7 +128,7 @@ const DONE_TO_IT: Readonly<Record<AuditBabaEvent["reason"], string>> = {
   reload: "reloaded it",
   idle_evict: "left it unused",
   stopped: "saw its program stop",
-  shutdown: "stopped the host",
+  shutdown: "stopped the voss",
   reset: "reset it",
   undo_reset: "undid its reset",
 }

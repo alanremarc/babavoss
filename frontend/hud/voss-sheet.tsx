@@ -21,13 +21,16 @@ import type {
   FsDirectoryEntry,
 } from "../../sdk/contracts/index.ts"
 import { BabaAvatar } from "../baba-avatar.tsx"
-import { babaLabel } from "../babas.ts"
 import type { StudioBootstrap } from "../context.tsx"
 import { folderQuery, homePath, isPathQuery, type Place, placeParts, placeRows } from "../homes.ts"
 import type { HostApi } from "../host-connection.ts"
 import { BranchName } from "../icons.tsx"
 import { HIGHLIGHT } from "../list-row.ts"
 import { plural } from "../skills/parts.tsx"
+import { BabaMenuElsewhere } from "./baba-menu.tsx"
+import { babaHint } from "./baba-row.tsx"
+import { Menu, MenuDots, type MenuOf } from "./menu.tsx"
+import { HomeMenu, type VossFacts, vossFacts, VossMenu } from "./menus.tsx"
 import { Head, HomeMark, MARK, SHEET_ROW, VossMark } from "./parts.tsx"
 import { useVoss } from "./use-voss.ts"
 
@@ -62,6 +65,10 @@ export interface OwnHome {
   readonly babas: readonly ApiBabaSummary[]
   readonly onOpen: () => void
   readonly onOpenBaba: (babaId: string) => void
+  /** Shows a page of this home or of the voss, in this tab. */
+  readonly onGo: (place: string) => void
+  /** The menu of one of its babas. */
+  readonly babaMenu: (baba: ApiBabaSummary) => MenuOf
 }
 
 function PlaceName({ place, nested }: { readonly place: Place; readonly nested: boolean }) {
@@ -75,13 +82,9 @@ function PlaceName({ place, nested }: { readonly place: Place; readonly nested: 
   )
 }
 
-function placeMark(place: Place, nested: boolean, listed: boolean): ReactNode {
-  return (
-    <HomeMark
-      place={nested ? place : { ...place, isWorktree: false }}
-      className={cn(!nested && !listed && "bg-transparent text-muted-foreground ring-1 ring-border ring-inset")}
-    />
-  )
+/** The avatar of a home. One that is not in the list yet is drawn in outline. */
+function placeMark(place: Place, listed: boolean): ReactNode {
+  return <HomeMark place={place} className={cn(!listed && "bg-transparent text-muted-foreground ring-1 ring-border ring-inset")} />
 }
 
 function foundDetail(entry: FsDirectoryEntry): string {
@@ -136,30 +139,31 @@ function useFolder(api: HostApi, path: string | null): { readonly folder: ApiFsB
   return { folder: read?.folder ?? null, stale: path !== null && read?.path !== path }
 }
 
-/** The babas awake in one home. Each opens with one click, from any home. */
+/** The babas awake in one home. Each opens with one click, from any home, and has its menu here too. */
 function AwakePills({ babas, own }: { readonly babas: readonly ApiBabaSummary[]; readonly own?: OwnHome | undefined }) {
   const shown = babas.slice(0, PILLS)
 
   return (
     <span data-slot="home-awake" className="flex shrink-0 items-center gap-1 pr-1.5">
       {shown.map((baba) => (
-        <a
-          key={baba.babaId}
-          href={new URL(baba.studioUrl, location.href).pathname}
-          tabIndex={-1}
-          title={`${babaLabel(baba)}\n${baba.skill}`}
-          aria-label={babaLabel(baba)}
-          data-baba-id={baba.babaId}
-          onClick={(e) => {
-            if (own && !(e.metaKey || e.ctrlKey || e.shiftKey || e.altKey)) {
-              e.preventDefault()
-              own.onOpenBaba(baba.babaId)
-            }
-          }}
-          className="block rounded-full outline-none hover:ring-[1.5px] hover:ring-foreground hover:ring-offset-2 hover:ring-offset-popover"
-        >
-          <BabaAvatar baba={baba} className="h-4.5" />
-        </a>
+        <Menu key={baba.babaId} side="bottom" menu={own ? own.babaMenu(baba) : () => <BabaMenuElsewhere baba={baba} />} className="flex">
+          <a
+            href={new URL(baba.studioUrl, location.href).pathname}
+            tabIndex={-1}
+            title={babaHint(baba)}
+            aria-label={babaHint(baba)}
+            data-baba-id={baba.babaId}
+            onClick={(e) => {
+              if (own && !(e.metaKey || e.ctrlKey || e.shiftKey || e.altKey)) {
+                e.preventDefault()
+                own.onOpenBaba(baba.babaId)
+              }
+            }}
+            className="block rounded-full outline-none hover:ring-[1.5px] hover:ring-foreground hover:ring-offset-2 hover:ring-offset-popover"
+          >
+            <BabaAvatar baba={baba} className="h-4.5" />
+          </a>
+        </Menu>
       ))}
       {babas.length > shown.length && <span className="pl-0.5 text-meta text-muted-foreground tabular-nums">+{babas.length - shown.length}</span>}
     </span>
@@ -172,6 +176,7 @@ function SheetRow({
   highlighted,
   busy,
   own,
+  homeMenu,
   onHighlight,
 }: {
   readonly row: Row
@@ -179,6 +184,8 @@ function SheetRow({
   readonly highlighted: boolean
   readonly busy: boolean
   readonly own?: OwnHome | undefined
+  /** The menu of the home a row stands for. */
+  readonly homeMenu: (home: ApiHomeSummary) => MenuOf
   readonly onHighlight: () => void
 }) {
   const { home } = row
@@ -194,17 +201,18 @@ function SheetRow({
     </>
   )
 
-  return (
-    <div
-      id={`home-row-${index}`}
-      role="option"
-      aria-selected={highlighted}
-      aria-current={isOwn || undefined}
-      data-slot="home-row"
-      data-row={row.key}
-      onPointerMove={onHighlight}
-      className={cn("flex items-center rounded-[7px]", highlighted && HIGHLIGHT)}
-    >
+  const line = {
+    id: `home-row-${index}`,
+    role: "option",
+    "aria-selected": highlighted,
+    "aria-current": isOwn || undefined,
+    "data-slot": "home-row",
+    "data-row": row.key,
+    onPointerMove: onHighlight,
+    className: cn("flex items-center rounded-[7px] data-menu-open:bg-foreground/[0.07]", highlighted && HIGHLIGHT),
+  } as const
+  const inside = (
+    <>
       {home ? (
         <a
           href={homePath(home.slug)}
@@ -238,7 +246,15 @@ function SheetRow({
           <ChevronRightIcon className="size-3.5" aria-hidden />
         </button>
       )}
-    </div>
+    </>
+  )
+
+  return home ? (
+    <Menu menu={homeMenu(home)} {...line}>
+      {inside}
+    </Menu>
+  ) : (
+    <div {...line}>{inside}</div>
   )
 }
 
@@ -247,7 +263,6 @@ export function VossSheet({
   api,
   changed,
   own,
-  tools,
   lostConnection = false,
 }: {
   readonly bootstrap: StudioBootstrap
@@ -255,7 +270,6 @@ export function VossSheet({
   /** Null inside a home, where the sheet listens to the voss itself; see `useVoss`. */
   readonly changed: number | null
   readonly own?: OwnHome
-  readonly tools?: ReactNode
   readonly lostConnection?: boolean
 }) {
   const { homes: listedHomes, awake } = useVoss(bootstrap, api, changed)
@@ -346,7 +360,7 @@ export function VossSheet({
   const homeRows = (): readonly Row[] =>
     placeRows(homes, query).map(({ place, nested }) => ({
       key: place.path,
-      mark: placeMark(place, nested, true),
+      mark: placeMark(place, true),
       label: <PlaceName place={place} nested={nested} />,
       detail: place.exists ? (place.displayPath ?? place.path) : "This folder is missing",
       nested,
@@ -359,7 +373,7 @@ export function VossSheet({
   const foundRows = (): readonly Row[] =>
     placeRows(missing, query).map(({ place, nested }) => ({
       key: place.path,
-      mark: placeMark(place, nested, false),
+      mark: placeMark(place, false),
       label: <PlaceName place={place} nested={nested} />,
       note: adding ? undefined : "add",
       detail: foundDetail(place),
@@ -405,7 +419,7 @@ export function VossSheet({
 
         return {
           key: entry.path,
-          mark: isHome ? placeMark(entry, false, known) : <FolderIcon />,
+          mark: isHome ? placeMark(entry, known) : <FolderIcon />,
           label: isHome ? <PlaceName place={entry} nested={false} /> : entry.name,
           note: isHome ? (known ? "open" : "add") : undefined,
           detail: foundDetail(entry),
@@ -514,6 +528,26 @@ export function VossSheet({
     }
   }
 
+  const voss: VossFacts = vossFacts(bootstrap)
+  // The pages of the voss are shown inside a home: this tab's own, or from the voss's own page the one used last.
+  const goVoss = own?.onGo ?? (lastUsed ? (place: string) => location.assign(homePath(lastUsed.slug, place)) : undefined)
+  const homeMenu =
+    (home: ApiHomeSummary): MenuOf =>
+    (close) => {
+      const isOwn = own && home.slug === own.home.slug
+
+      return (
+        <HomeMenu
+          home={home}
+          voss={voss}
+          api={api}
+          go={(place) => (!isOwn ? location.assign(homePath(home.slug, place)) : place === "/" ? own.onOpen() : own.onGo(place))}
+          onProblem={setError}
+          close={close}
+        />
+      )
+    }
+
   const unknown = bootstrap.initial?.unknownHome
   const title = adding ? "Add a home" : "Open a home"
   const fieldShown = adding || browsing || query !== "" || homes.length > FIELD_FROM
@@ -533,9 +567,11 @@ export function VossSheet({
 
   return (
     <>
-      <Head mark={<VossMark />} tools={tools}>
-        <span className="truncate font-semibold">{bootstrap.vossName}</span>
-      </Head>
+      <Menu menu={(close) => <VossMenu voss={voss} go={goVoss} close={close} />} data-slot="voss-head" className="shrink-0">
+        <Head mark={<VossMark />} tools={<MenuDots label="This voss: its address, audit and settings" className="-mr-2" />}>
+          <span className="truncate font-semibold">{voss.name}</span>
+        </Head>
+      </Menu>
 
       {/* Hidden, the field still takes the keys: the arrows move, and the first letter typed shows it. */}
       <div
@@ -582,8 +618,8 @@ export function VossSheet({
         aria-label={title}
         data-slot="voss-sheet"
         onPointerDown={(e) => {
-          // A click on a row must not take the keys away from the field.
-          if (!(e.target as HTMLElement).closest("input")) {
+          // A click on a row must not take the keys away from the field. A right click opens a menu, which takes them.
+          if (e.button === 0 && !(e.target as HTMLElement).closest("input")) {
             requestAnimationFrame(() => inputRef.current?.focus({ preventScroll: true }))
           }
         }}
@@ -602,6 +638,7 @@ export function VossSheet({
             highlighted={i === highlighted}
             busy={busyKey === row.key}
             own={own}
+            homeMenu={homeMenu}
             onHighlight={() => setHighlight(i)}
           />
         ))}

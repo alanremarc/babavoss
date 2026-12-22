@@ -125,8 +125,8 @@ export function HostStatusWidget({
         {variant === "rail" ? (
           <button
             type="button"
-            aria-label={`Host status :${port}`}
-            title={`Host :${port}${status && !isConfigured ? " (temporary)" : ""}`}
+            aria-label={`Voss status :${port}`}
+            title={`Voss :${port}${status && !isConfigured ? " (temporary)" : ""}`}
             data-slot="host-status-trigger"
             className={cn(
               "grid size-7 shrink-0 cursor-pointer place-items-center rounded-full transition-colors hover:bg-foreground/6",
@@ -144,7 +144,7 @@ export function HostStatusWidget({
         ) : (
           <button
             type="button"
-            aria-label="Host status"
+            aria-label="Voss status"
             data-slot="host-status-trigger"
             className={cn(
               "inline-flex h-6 cursor-pointer items-center gap-1.5 rounded-md px-2 font-mono text-badge text-muted-foreground transition-colors hover:bg-foreground/[0.06] hover:text-foreground",
@@ -165,13 +165,13 @@ export function HostStatusWidget({
       </PopoverTrigger>
       <PopoverContent side={popoverSide} align="end" sideOffset={8} className="w-80 p-3">
         {!status ? (
-          <p className="text-meta text-muted-foreground">Loading host status…</p>
+          <p className="text-meta text-muted-foreground">Loading the status of the voss…</p>
         ) : !isConfigured ? (
           <div data-slot="host-onboarding-card" className="flex flex-col gap-2.5">
             <div className="flex items-center justify-between gap-2">
               <span className="inline-flex items-center gap-1.5 text-meta font-medium text-foreground">
                 <span className="size-1.5 rounded-full bg-warning" aria-hidden />
-                <span>Temporary host</span>
+                <span>Temporary voss</span>
               </span>
               <span className="font-mono text-badge text-muted-foreground tabular-nums">
                 v{bootstrap.version} · :{status.port}

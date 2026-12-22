@@ -90,7 +90,7 @@ export function useHostConnection(
 
       if (res.status === 401) {
         void recoverFromHostRestart({ forceReload: true })
-        throw new Error("Host session rotated; reloading studio")
+        throw new Error("The voss started anew; reloading Studio")
       }
 
       const data = (await res.json()) as T

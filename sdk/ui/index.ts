@@ -40,7 +40,7 @@ export {
 export { Alert, AlertAction, AlertDescription, AlertTitle } from "./components/alert.tsx"
 export { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "./components/empty.tsx"
 export { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "./components/dialog.tsx"
-export { Popover, PopoverContent, PopoverTrigger } from "./components/popover.tsx"
+export { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from "./components/popover.tsx"
 export { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "./components/tooltip.tsx"
 export { Toggle, toggleVariants } from "./components/toggle.tsx"
 export { ToggleGroup, ToggleGroupItem } from "./components/toggle-group.tsx"

@@ -15,6 +15,11 @@ export function unnamedLabel(baba: ApiBabaSummary): string {
   return plainTitle(baba) || baba.skill
 }
 
+/** What the baba is about now, as its face says it beside the pill: its program's title, or its skill until it has one. */
+export function babaAbout(baba: ApiBabaSummary): string {
+  return unnamedLabel(baba)
+}
+
 export function babaName(baba: ApiBabaSummary): string {
   return baba.name?.trim() || unnamedLabel(baba)
 }

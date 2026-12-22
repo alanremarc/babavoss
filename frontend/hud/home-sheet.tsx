@@ -1,4 +1,4 @@
-// The sheet of one home: its babas awake and asleep, the skills that start a new one, and the home's own actions
+// The sheet of one home: its babas awake and asleep, and the skills that start a new one
 
 import { useEffect, useRef, useState } from "react"
 import { ChevronDownIcon, SearchIcon } from "lucide-react"
@@ -10,7 +10,8 @@ import { HIGHLIGHT, isStepKey, stepOption } from "../list-row.ts"
 import { RING } from "../skills/parts.tsx"
 import { BabaRow } from "./baba-row.tsx"
 import { newBabaKey, NewBabaOptions, OtherSkills } from "./new-baba.tsx"
-import { Head, HomeMark, HomeName, Label, MARK, SHEET_ROW, Tool, TwiceButton } from "./parts.tsx"
+import { Menu, MenuDots, type MenuOf } from "./menu.tsx"
+import { Head, HomeMark, HomeName, Label, MARK, SHEET_ROW } from "./parts.tsx"
 
 /** With more babas than this, the sheet gets a field to find one. */
 const FIELD_FROM = 12
@@ -34,15 +35,15 @@ function useNow(everyMs: number): number {
 export function HomeSheet({
   inViewId,
   onPick,
-  onActions,
+  menu,
 }: {
   /** The baba this tab shows now, under the sheet. */
   readonly inViewId: string | null
   readonly onPick: (baba: ApiBabaSummary) => void
-  /** Opens the sheet of one baba. */
-  readonly onActions: (babaId: string) => void
+  /** The menu of the home itself. */
+  readonly menu: MenuOf
 }) {
-  const { api, babas, home, navigate, notify, openingIds, skillEntries } = useStudio()
+  const { babas, home, openingIds, skillEntries } = useStudio()
   const now = useNow(30_000)
   const [query, setQuery] = useState("")
   const [whole, setWhole] = useState(false)
@@ -140,15 +141,6 @@ export function HomeSheet({
     setWhole(true)
   }
 
-  const remove = async () => {
-    try {
-      await api(`/__api/homes/${encodeURIComponent(home.slug)}`, { method: "DELETE" })
-      location.assign("/")
-    } catch (err) {
-      notify(err instanceof Error ? err.message : String(err))
-    }
-  }
-
   const rows = (list: readonly ApiBabaSummary[]) =>
     list.map((baba) => (
       <BabaRow
@@ -158,29 +150,18 @@ export function HomeSheet({
         inView={baba.babaId === inViewId}
         now={now}
         onPick={onPick}
-        onActions={onActions}
       />
     ))
 
   return (
     <>
-      <Head
-        mark={<HomeMark place={home} />}
-        tools={
-          <>
-            <Tool action="audit" onClick={() => navigate("/audit")}>
-              Audit
-            </Tool>
-            <Tool action="settings" onClick={() => navigate("/settings")}>
-              Settings
-            </Tool>
-          </>
-        }
-      >
-        <span className="flex min-w-0 items-baseline gap-2 font-semibold">
-          <HomeName place={home} />
-        </span>
-      </Head>
+      <Menu menu={menu} data-slot="home-head" className="shrink-0">
+        <Head mark={<HomeMark place={home} />} tools={<MenuDots label="This home: its address, audit, settings and more" className="-mr-2" />}>
+          <span className="flex min-w-0 items-baseline gap-2 font-semibold">
+            <HomeName place={home} />
+          </span>
+        </Head>
+      </Menu>
 
       {searchable && (
         <div className="flex h-9 shrink-0 items-center gap-2.5 border-t border-border-subtle pr-3 pl-2.5">
@@ -283,25 +264,11 @@ export function HomeSheet({
         {!words && <OtherSkills entries={others} />}
       </div>
 
-      <p data-slot="home-own" className="flex h-7 shrink-0 items-center gap-3 border-t border-border-subtle px-3 text-meta text-subtle-foreground">
-        <span className="min-w-0 flex-1 truncate" title={home.path}>
-          {home.exists ? (home.displayPath ?? home.path) : "This folder is missing"}
-        </span>
-        <button
-          type="button"
-          data-action="copy-path"
-          onClick={() => {
-            void navigator.clipboard?.writeText(home.path)
-            notify(`Copied ${home.path}`)
-          }}
-          className={QUIET}
-        >
-          Copy path
-        </button>
-        <TwiceButton action="remove-home" sure="Remove from the list?" onRun={() => void remove()} className={QUIET}>
-          Remove home
-        </TwiceButton>
-      </p>
+      {!home.exists && (
+        <p data-slot="home-missing" className="flex h-7 shrink-0 items-center border-t border-border-subtle px-3 text-meta text-warning">
+          This folder is missing
+        </p>
+      )}
     </>
   )
 }

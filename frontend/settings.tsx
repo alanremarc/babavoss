@@ -1137,10 +1137,10 @@ export function SettingsPage({ layer = "local" }: { /** The layer it opens on: t
               )}
 
               {!onlyModified && (
-                <Section title="Host">
+                <Section title="Voss">
                   <SettingRow
-                    label="Daemon"
-                    note="Local host server, auto-start service, and live metrics"
+                    label="Status"
+                    note="The voss of this computer: whether it starts by itself, and how it runs now"
                     {...rowProps}
                   >
                     <HostStatusWidget popoverSide="top" />

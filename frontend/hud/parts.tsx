@@ -1,4 +1,4 @@
-// The pieces every sheet of the HUD is made of: the sheet itself, a head, the edge of the sheet above, rows, and marks
+// The pieces every sheet of the HUD is made of: the sheet itself, a head, the edge of the sheet above, rows, and the faces of the voss and of a home
 
 import { type ReactNode, useEffect, useState } from "react"
 import { GitBranchIcon } from "lucide-react"
@@ -19,7 +19,7 @@ export const HUD_ALONE = `${HUD_COLUMN} inset-x-0 top-[46px] mx-auto max-h-[calc
 /** Where the HUD stands over a baba or a page: in the bottom left corner, growing upwards. */
 export const HUD_OVER = `${HUD_COLUMN} bottom-3 left-3 max-h-[calc(100%-1.5rem)] justify-end`
 
-/** The voss, home, or baba in view, stacked: every sheet lies inside the one of what holds it. */
+/** The voss or the home in view, stacked: the sheet of a home lies inside the one of the voss that holds it. */
 export function Sheet({ className, children, ...rest }: { readonly className?: string; readonly children: ReactNode } & Record<`data-${string}`, string>) {
   return (
     <div
@@ -39,7 +39,7 @@ export function Inner({ children }: { readonly children: ReactNode }) {
   return <div className="flex min-h-0 flex-col rounded-t-[13px] border-t border-border bg-foreground/[0.045]">{children}</div>
 }
 
-/** The first line of the sheet in view: what it is, and its own tools. */
+/** The first line of the sheet in view: the face of what it lists, and the way into its menu. */
 export function Head({ mark, tools, children }: { readonly mark: ReactNode; readonly tools?: ReactNode; readonly children: ReactNode }) {
   return (
     <div data-slot="sheet-head" className="flex h-10 shrink-0 items-center gap-2.5 pr-3 pl-2.5">
@@ -76,20 +76,6 @@ export function Edge({
     >
       <span className={MARK}>{mark}</span>
       <span className="flex min-w-0 items-baseline gap-2 font-medium">{children}</span>
-    </button>
-  )
-}
-
-/** A quiet word in a head that opens something of the sheet's own. */
-export function Tool({ action, onClick, children }: { readonly action: string; readonly onClick: () => void; readonly children: ReactNode }) {
-  return (
-    <button
-      type="button"
-      data-action={action}
-      onClick={onClick}
-      className={cn("cursor-pointer rounded-[4px] text-meta text-muted-foreground transition-colors hover:text-foreground", RING)}
-    >
-      {children}
     </button>
   )
 }
@@ -150,14 +136,36 @@ export function VossMark({ className }: { readonly className?: string }) {
   )
 }
 
-/** The mark of a home: its letters, or for a git worktree the branch icon. */
+/** A hue that follows from a text alone, so the same branch wears the same colour everywhere. */
+function hueOf(text: string): number {
+  let hash = 2166136261
+  for (let i = 0; i < text.length; i++) {
+    hash = Math.imul(hash ^ text.charCodeAt(i), 16777619)
+  }
+
+  return (hash >>> 0) % 360
+}
+
+/**
+ * The avatar of a home: the letters of its name. A git worktree wears its repository's letters and a badge in a colour
+ * of its branch, so two worktrees of one repository are told apart at a glance.
+ */
 export function HomeMark({ place, round = false, className }: { readonly place: Place; readonly round?: boolean; readonly className?: string }) {
-  return place.isWorktree && place.repoRoot ? (
-    <span aria-hidden className={cn("grid size-5 shrink-0 place-items-center text-muted-foreground", className)}>
-      <GitBranchIcon className="size-3.5" />
+  const { name, branch } = placeParts(place)
+
+  return (
+    <span aria-hidden data-slot="home-mark" className="relative grid size-5 shrink-0">
+      <HomeAvatar name={name} className={cn("size-5 text-[8.5px]", round ? "rounded-full" : "rounded-[5px]", className)} />
+      {branch && (
+        <span
+          data-slot="branch-badge"
+          className="absolute -right-[3px] -bottom-[3px] grid size-[10px] place-items-center rounded-full text-black/75 ring-[1.5px] ring-popover"
+          style={{ background: `hsl(${hueOf(branch)} 58% 62%)` }}
+        >
+          <GitBranchIcon strokeWidth={3} style={{ width: 7, height: 7 }} />
+        </span>
+      )}
     </span>
-  ) : (
-    <HomeAvatar name={placeParts(place).name} className={cn("size-5 text-[8.5px]", round ? "rounded-full" : "rounded-[5px]", className)} />
   )
 }
 
