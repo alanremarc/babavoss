@@ -80,6 +80,8 @@ type UnitSpec struct {
 	File     string
 	Text     string
 	Start    [][]string
+	// startsAt is the first Start command that needs the running daemon gone.
+	startsAt int
 	Stop     [][]string
 	Restart  [][]string
 	IsActive []string
@@ -255,6 +257,8 @@ func BuildServiceUnit(opts Options) *UnitSpec {
 			"StandardError=append:"+logFile,
 			"Restart=on-failure",
 			"RestartSec=1",
+			// Only the daemon stops with the service. What a task started, like a dev server, goes on.
+			"KillMode=process",
 			"",
 			"[Install]",
 			"WantedBy=default.target",
@@ -271,6 +275,7 @@ func BuildServiceUnit(opts Options) *UnitSpec {
 				{"systemctl", "--user", "enable", ServiceUnitName},
 				{"systemctl", "--user", "restart", ServiceUnitName},
 			},
+			startsAt: 1,
 			Stop: [][]string{
 				{"systemctl", "--user", "disable", "--now", ServiceUnitName},
 				{"systemctl", "--user", "daemon-reload"},
@@ -312,6 +317,7 @@ func BuildServiceUnit(opts Options) *UnitSpec {
 			fmt.Sprintf("  <key>ProgramArguments</key><array>%s</array>", argXML.String()),
 			fmt.Sprintf("  <key>EnvironmentVariables</key><dict>%s</dict>", envXML.String()),
 			`  <key>RunAtLoad</key><true/>`,
+			`  <key>AbandonProcessGroup</key><true/>`,
 			`  <key>KeepAlive</key><dict><key>SuccessfulExit</key><false/></dict>`,
 			fmt.Sprintf("  <key>StandardOutPath</key><string>%s</string>", escapeXML(logFile)),
 			fmt.Sprintf("  <key>StandardErrorPath</key><string>%s</string>", escapeXML(logFile)),
@@ -465,13 +471,13 @@ func (m *OsHostServiceManager) Install() (ActionResult, error) {
 		}
 	}
 
-	if m.opts.BeforeStart != nil {
-		if err := m.opts.BeforeStart(); err != nil {
-			return ActionResult{}, err
+	for i, argv := range spec.Start {
+		// systemd reloads before the running daemon is told to stop, so that stop already follows the new unit.
+		if i == spec.startsAt && m.opts.BeforeStart != nil {
+			if err := m.opts.BeforeStart(); err != nil {
+				return ActionResult{}, err
+			}
 		}
-	}
-
-	for _, argv := range spec.Start {
 		res := m.run(argv)
 		if res.Status != 0 {
 			detail := strings.TrimSpace(res.Stderr)

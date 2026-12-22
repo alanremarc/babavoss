@@ -356,6 +356,8 @@ The Audit page (`/audit`, `/skills/<skill>/audit`) reads as one figure built on 
 
 ## 9. Runtime State Layout (`~/.babavoss/`)
 
+**Stopping the OS service stops only the daemon** (`KillMode=process`, `AbandonProcessGroup`): a process a task launched in the background, like a dev server, outlives a restart or an update of Studio.
+
 All runtime state lives outside project repositories so git working trees stay clean. The root path defaults to `~/.babavoss` and is overridable via `BABAVOSS_HOME`, or the older `SURFACE_HOME` (mandatory in tests: `BABAVOSS_HOME=$(mktemp -d) SURFACE_PORT=0`).
 
 ```text

@@ -36,6 +36,9 @@ func TestBuildServiceUnitAndDetectRunMode(t *testing.T) {
 	if !strings.Contains(linux.Text, "Restart=on-failure") {
 		t.Fatal("expected Restart=on-failure in systemd unit")
 	}
+	if !strings.Contains(linux.Text, "\nKillMode=process\n") {
+		t.Fatal("expected the systemd unit to stop only the daemon, not what its tasks started")
+	}
 	if !strings.Contains(linux.Text, "/opt/baba/run.ts") {
 		t.Fatal("expected entry path in systemd unit")
 	}
@@ -80,6 +83,9 @@ func TestBuildServiceUnitAndDetectRunMode(t *testing.T) {
 	}
 	if darwin.File != "/Users/alice/Library/LaunchAgents/org.babavoss.babastudio.plist" {
 		t.Fatalf("unexpected macOS plist path: %q", darwin.File)
+	}
+	if !strings.Contains(darwin.Text, "<key>AbandonProcessGroup</key><true/>") {
+		t.Fatal("expected the launchd job to leave what its tasks started running")
 	}
 	if !strings.Contains(darwin.Text, "<key>RunAtLoad</key><true/>") {
 		t.Fatal("expected RunAtLoad in launchd plist")
@@ -153,6 +159,9 @@ func TestOsHostServiceManagerLifecycleLinux(t *testing.T) {
 		Env:         map[string]string{"PATH": "/usr/bin"},
 		BeforeStart: func() error {
 			beforeStartCalled = true
+			if len(calls) == 0 || !slices.Contains(calls[len(calls)-1], "daemon-reload") {
+				t.Errorf("expected the new unit to be loaded before the daemon stops, got %v", calls)
+			}
 			return nil
 		},
 		Run: func(argv []string) CommandResult {

@@ -2,6 +2,12 @@
 
 Release notes for `babavoss`, newest first. Pre-v1 releases are tagged `vX.Y.Z` on GitHub (`github:alanremarc/babavoss#vX.Y.Z`), and each skill's `baba/package.json` pins its SDK version. When upgrading across multiple versions, read every section from your current version up—later rules supersede earlier ones—then run `bun test` in each skill's `baba/` package and `baba restart` if a session is running.
 
+## 0.93.1
+
+**Restarting Studio no longer stops what your tasks started.** A dev server or any other process a task launched in the background belonged to the auto-start service and was killed with it. Now only Studio itself stops.
+
+- **Upgrading:** run `baba service install` once with the new version. It rewrites the service and restarts Studio, and on Linux processes started earlier survive that restart too.
+
 ## 0.93.0
 
 **Pages are now tasks, one browser tab hosts one workspace, and host calls are labelled and controlled instead of permitted.** Breaking, in four places to check before upgrading:
