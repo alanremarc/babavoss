@@ -82,7 +82,6 @@ The model above leads. The sections below describe the code as it is, in its old
 | Rule 3 | open tasks reload on new code, with no old code to fall back to |
 | Rules 4 and 5 | a skill's view gives the title, and the last change is not kept |
 | Rule 6 | a task is saved when it is closed or left, even if nothing in it changed |
-| Rule 9 | the home page lists skills and an audit score |
 | Babas in the home | state lies in `~/.babavoss/state/tasks/saves/` |
 | Blueprint state | missing; `imagine` and `verification` each built their own, with tracked and `.local/` folders |
 
@@ -116,23 +115,27 @@ Baba Studio uses RFC 6761 `*.localhost` loopback resolution (native in Chromium,
 | `http://<skill>.<taskId>.localhost:7777/` | Skill's packed `dist/` (or live-rebuilt dev cache) | Serves the skill web app at **root `/`**. Full browser origin isolation per `taskId` with `Content-Security-Policy: frame-ancestors http://localhost:7777; connect-src` limited to its own origin. |
 | `ws://<skill>.<taskId>.localhost:7777/__surface/rpc?token=<launchToken>` | **Host Capability & Task RPC** | Per-launch authenticated WebSocket carrying task handshakes, daemon→VM `view`/`act`/`dump`/`reload` calls, follower sync, and VM→daemon `host.*` capability syscalls. |
 
-### 2.1 One Browser Tab, One Workspace
+### 2.1 One Browser Tab, One Home
 
-- **The URL alone decides the workspace.** The first path segment is always the workspace name (its `slug`), and nothing else picks one: no cookie, no last-used fallback. `/` shows the picker. An unknown name shows the picker and says so. A git worktree is its own workspace.
-- **One shared daemon, isolated tabs.** A tab asks the daemon only for its own workspace (`?project=<slug>` on events, tasks, projects, and calls) and receives only its tasks and events, plus a count of calls waiting elsewhere, shown as a dot on the workspace's tab and on `Exit`. Two browser tabs can host two workspaces at once.
-- **Switching suspends.** `Exit`, in the top bar of the workspace's own pages, leads back to the picker in the same tab. Before leaving, `POST /__api/suspend` writes each live task's `save.json`; then the page unloads and its tasks with it. They stay recorded in `open-tasks.json`, so the task bar comes back when the person returns, and an agent can go on with them headless meanwhile. If a held call would be lost, the person confirms first. Modifier-click opens the picker in another browser tab and suspends nothing.
-- **One exception:** `Audit` of the home folder's workspace (`~`) can show all workspaces.
+- **The URL alone decides the home.** The first path segment is always the home's name (its `slug`), and nothing else picks one: no cookie, no last-used fallback. `/` shows the picker. An unknown name shows the picker and says so. A git worktree is its own home.
+- **One shared daemon, one home per tab.** A browser tab asks the daemon only for its own home (`?home=<slug>` on events, babas, and calls) and receives only that home's babas and events, plus a count of calls waiting elsewhere, shown as a dot on the home's avatar and on `Exit`. Two browser tabs can host two homes at once.
+- **Leaving a home puts its babas to sleep.** `Exit`, in the top bar of the home's own pages, leads back to the picker in the same tab. Before leaving, `POST /__api/suspend` writes the state of each baba awake in the tab; then the page unloads and its babas with it. They stay recorded in `open-babas.json`, so the baba bar comes back when the person returns, and an agent can go on with them without a tab meanwhile. If a held call would be lost, the person confirms first. A modified click opens the picker in another browser tab and leaves nothing.
+- **One exception:** `Audit` of the user's own folder (`~`) can show every home.
 
 ### 2.2 Studio Today
 
-- **Task bar:** a pill floating over the bottom left of the page. At rest it shows only the workspace's avatar and, in a task, that task's avatar; hover, keyboard focus, or a first touch unfolds every open task with its name. The home tab comes first and cannot be closed, then one tab per live task of the workspace, with its avatar (circles mirrored around the centre in half-steps of one hue, derived from the `taskId`) and skill name.
-- **Tab menu** (right-click; it opens above the tab, left-aligned): reset, undo reset, reload, pop out, copy, close, delete, `Show in babavoss`, `New tab`. A right click on the workspace's avatar opens `Audit`, `Settings`, `Copy path`, and `Exit`.
-- **Home tab:** the workspace's skills page, one list of every skill with its open and saved tasks counted. A row opens the skill's Promptware, play continues its latest task or starts the first, and unfolding a row lists its tasks and `New task`. Above the list, an audit widget shows the clean rate and opens the `Audit` page.
-- **Top bar:** breadcrumbs (`<workspace> / <skill> / …`), the page's own tools, `Settings`, and `Exit` back to the picker, where `Remove workspace` lives. `Settings` is the one modal, for the workspace or, on a skill's page, for that skill.
-- **Keyboard:** `Cmd/Ctrl+K` goes home, and from home back to the last task.
-- **Several tasks per skill:** each `(workspace, skill)` pair supports `1..N` tabs with an explicit `taskId` (`baba open <skill> [--id <taskId>]`, `baba <taskId> … --gen N`). A bare skill name fails and lists the available tabs.
-- **Reset and undo:** `reset` keeps the state it clears in `resets/<taskId>.save.json`, one per task, and `undo` puts it back, keeping any work done since in its place. Both advance `gen` strictly monotonically (`409 Conflict` for stale callers).
-- **Skill settings:** a skill with `"settings": true` in `surface.json` registers a `Settings` component via `mountBabaUi(Task, { settings })`, rendered in a lease-free cross-origin iframe (`?__view=settings`) and backed by `skills.<name>` in the 3-layer `settings*.json` files.
+- **Home page: the babas of the home, newest change first.** One row each: avatar, name, its skill where the name does not already say it, the last change in words (`You changed the window`, or `An agent: select file` when the program gave no summary), and how long ago. A row opens its baba. An awake baba has a dot and full colour, a sleeping one is dimmed. A second line appears only when it is needed: the baba runs its old code because the new one failed, with `Try again`, or another host runs it now.
+- **Waiting calls** stand above the list with `Approve` and `Decline` in place. On a baba's or a skill's page they float over it.
+- **New baba:** under the list, every skill whose blueprint has a screen. A click always opens a new baba, never an existing one. `Other skills` unfolds the rest, and each leads to its own page. In a home without babas, `New baba` with a line about each skill is the page. A home without skills says how to add one.
+- **Names.** A baba is called by the name the person or an agent gave it, else by its program's title, else by its skill. `Rename` edits it in place; an empty name returns it to the title.
+- **Baba bar:** a pill floating over the bottom left of the page. At rest it shows only the home's avatar and, in a baba, that baba's avatar; hover, keyboard focus, or a first touch unfolds every open baba with its name. The home comes first and cannot be closed. A baba's avatar is circles mirrored around the centre in half-steps of one hue, derived from the `babaId`.
+- **Baba menu** (right-click on a row or in the bar): rename, new baba of its skill, show skill, reset, undo reset, reload, pop out, copy id, close, delete. A right click on the home's avatar opens `Audit`, `Settings`, `Copy path`, and `Exit`.
+- **Skill page:** the skill's promptware, with its own `Audit` and `Settings`, and a way to open its latest baba.
+- **Top bar:** breadcrumbs (`<home> / <skill> / …`), the page's own tools, `Settings`, and `Exit` back to the picker, where a home can be removed from the list. The home page adds a plain `Audit` link. `Settings` is the one modal, for the home or, on a skill's page, for that skill.
+- **Keyboard:** `Cmd/Ctrl+K` goes home, and from home back to the last baba. On the home page the arrow keys move over babas and skills and `Enter` opens. Past twelve babas the list folds the older ones and gains a search field, and typing anywhere finds.
+- **Several babas per skill:** each `(home, skill)` pair supports `1..N` babas with an explicit `babaId` (`baba open <skill> [--id <babaId>]`, `baba <babaId> … --gen N`). A bare skill name fails and lists the babas there are.
+- **Reset and undo:** `reset` keeps the state it clears in `resets/<babaId>.save.json`, one per baba, and `undo` puts it back, keeping any work done since in its place. Both advance `gen` strictly monotonically (`409 Conflict` for stale callers).
+- **Skill settings:** a skill with `"settings": true` in `surface.json` registers a `Settings` component via `mountBabaUi(Baba, { settings })`, rendered in a lease-free cross-origin iframe (`?__view=settings`) and backed by `skills.<name>` in the 3-layer `settings*.json` files.
 
 ### Why Subdomain Origins Matter
 
@@ -432,14 +435,15 @@ Telemetry is exhaust; the journal is testimony. It holds what only the agent kno
 
 ### Studio Audit Screen
 
-The Audit page (`/audit`, `/skills/<skill>/audit`) reads as one figure built on one metric, **clean rate**: the share of operations (`view`, `act`, `syscall`) that went through without trouble (`409` conflict, scope denial, `422` refusal, slow, heavy view).
+The Audit page (`/audit`, `/skills/<skill>/audit`) is the record of what happened. It gives no score and no verdict. In this order:
 
-- **Verdict**: the clean rate, a status dot with a three-word verdict, and the change between the earlier and later half of the window.
-- **Pulse**: operations are folded oldest → newest into up to 36 equal-count columns (activity order, so idle gaps never flatten the picture). A single rolling clean-rate line sits above one status strip per skill (per handle / capability / view route when skill-scoped). Clean cells stay neutral; colour is reserved for trouble (`friction` amber, `blocked` red). Reload markers show where a rebuilt skill landed, so improvement after feedback is visible as trouble fading to the right of a marker. Journal markers show where the agent spoke up; hovering the column quotes it.
-- **Vitals**: speed, payload, and activity as plain numbers with a neutral sparkline.
+- **Waiting calls**, with `Approve` and `Decline` in place.
 - **Host calls**: grouped by kind and label, with count, failures, and typical duration, and the person's control for agent-caused and other calls beside each row. A change is written to the layer the view edits.
 - **Journal**: the agent's entries, newest first, each with the trouble it followed. Entries written before the last rebuild are dimmed.
-- **Worth a look**: the analyzer's findings as one-line rows. The raw event trace stays collapsed underneath.
+- **Worth a look**: the analyzer's findings as one-line rows, the most serious first.
+- **Events**: one plain line per event under its day: which baba, who did what, when, and its trouble in words (`Out of date`, `Refused`, `Failed`, `Not allowed`, `Slow`, `Large`). Equal neighbours fold into one line with a count; so do a baba's own repeated calls when a few other lines stand between them. The list filters by changes, by trouble, and by typing.
+
+A time window (all, 24 hours, 1 hour) applies to host calls, the journal, and events. Recording, its limits, and the layer they are written to are in one menu of the top bar.
 
 ---
 
