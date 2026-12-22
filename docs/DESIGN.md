@@ -179,7 +179,7 @@ Every non-quiet mutation executes an atomic write-through sequence before the da
 3. Daemon calls `dump()` on the leader.
 4. Daemon writes `{ schemaVersion, taskId, skill, gen, savedAt, state }` atomically (`write temp → fsync → rename`) to:
    ```text
-   ~/.surface/saves/<taskId>.save.json
+   ~/.babavoss/state/tasks/saves/<taskId>.save.json
    ```
 5. Daemon acknowledges the `act` with the new `gen` and pushes updated views to any followers.
 
@@ -300,7 +300,7 @@ The agent interacts with Baba Studio strictly through the `baba` CLI (built from
 Every task maintains an append-only JSONL ledger at:
 
 ```text
-~/.surface/audit/<taskId>.jsonl
+~/.babavoss/state/audit/<taskId>.jsonl
 ```
 
 ### Recorded Event Schema
@@ -354,24 +354,27 @@ The Audit page (`/audit`, `/skills/<skill>/audit`) reads as one figure built on 
 
 ---
 
-## 9. Runtime State Layout (`~/.surface/`)
+## 9. Runtime State Layout (`~/.babavoss/`)
 
-All runtime state lives outside project repositories so git working trees stay clean. The root path defaults to `~/.surface` and is overridable via `SURFACE_HOME` (mandatory in tests: `SURFACE_HOME=$(mktemp -d) SURFACE_PORT=0`).
+All runtime state lives outside project repositories so git working trees stay clean. The root path defaults to `~/.babavoss` and is overridable via `BABAVOSS_HOME`, or the older `SURFACE_HOME` (mandatory in tests: `BABAVOSS_HOME=$(mktemp -d) SURFACE_PORT=0`).
 
 ```text
-~/.surface/
-├── daemon.json                              # Active daemon pid, port, version, local auth token
-├── settings.json                            # User-level studio appearance & preferences
-├── projects.json                            # Registered workspace projects
-├── open-tasks.json                          # Open tab strip state per workspace (persisted across daemon restarts)
-├── state/journals/<repo>-<hash>.json        # Agent journal per project, shared by its worktrees
-├── state/journal.json                       # Agent journal for work outside a project
-├── saves/
-│   └── <taskId>.save.json                   # Atomic write-through checkpoints
-├── snapshots/
-│   └── <taskId>/<snapshotId>.snapshot.json  # Manual & auto snapshots (auto capped at 20; manual preserved)
-└── audit/
-    └── <taskId>.jsonl                       # Append-only audit & telemetry ledger
+~/.babavoss/
+├── config/
+│   ├── settings.json                        # User-level studio appearance & preferences
+│   ├── audit.json                           # User-level audit settings
+│   └── projects.json                        # Registered workspace projects
+├── state/
+│   ├── tasks/
+│   │   ├── open.json                        # Open tasks per workspace (persisted across daemon restarts)
+│   │   ├── saves/<taskId>.save.json         # Atomic write-through checkpoints
+│   │   └── snapshots/<taskId>/<snapshotId>.snapshot.json  # Manual & auto snapshots (auto capped at 20; manual preserved)
+│   ├── audit/<taskId>.jsonl                 # Append-only audit & telemetry ledger
+│   ├── journals/<repo>-<hash>.json          # Agent journal per project, shared by its worktrees
+│   └── journal.json                         # Agent journal for work outside a project
+└── runtime/
+    ├── daemon.json                          # Active daemon pid, port, version, local auth token
+    └── logs/daemon.log
 ```
 
 ---
@@ -400,7 +403,7 @@ backend/
     ├── core/                     # Layer 1: Pure Go domain logic (lease machine, scopes and call controls, net-diff, concurrency, diagnostics)
     ├── salience/                 # Layer 1: Salience GFM 5-level microscope parser, analyzer, promptware workspace scanner
     ├── adapters/
-    │   ├── stores/               # Layer 2: ~/.surface & 3-layer .baba/ file adapters, skill discovery, dist/ SHA-256 hasher
+    │   ├── stores/               # Layer 2: ~/.babavoss & 3-layer .baba/ file adapters, skill discovery, dist/ SHA-256 hasher
     │   ├── capabilities/         # Layer 2: host.* executors, symlink-safe scopes, and audit targets
     │   ├── headless/             # Layer 2: HeadlessRuntime adapters (QuickJS-NG via wazero)
     │   ├── watcher/              # Layer 2: Conventional fsnotify SkillWatcher (SKILL.md, references/, dist/)

@@ -4,7 +4,17 @@ Release notes for `babavoss`, newest first. Pre-v1 releases are tagged `vX.Y.Z` 
 
 ## 0.93.0
 
-**Upgrading a skill's types:** `CapabilityDeclarations` no longer has `host.exec` and `host.net`. Remove both from typed manifests, or the type check fails.
+**Pages are now tasks, one browser tab hosts one workspace, and host calls are labelled and controlled instead of permitted.** Breaking, in four places to check before upgrading:
+
+- **Saved work starts fresh:** the home folder is now `~/.babavoss` (`BABAVOSS_HOME`), and nothing is copied from `~/.surface`. The old folder stays on disk, untouched.
+- **Page is task everywhere:** `baba pages` is `baba tasks`, `/pages/<id>` is `/<workspace>/tasks/<taskId>`, `/__api/pages` is `/__api/tasks`, and the SDK's `getPageId` is `getTaskId`. Skill bundles built against the older SDK keep running.
+- **Typed manifests:** `CapabilityDeclarations` no longer has `host.exec` and `host.net`. Remove both, or the type check fails.
+- **Permissions are gone:** see host calls below.
+
+**A skill can have several tasks open at once.**
+
+- **Explicit tasks:** `baba open <skill> --id <taskId>` opens as many as you need, each with its own state and snapshots. Agents address a task by its `taskId`, and a bare skill name answers with the list of its tasks.
+- **Skill settings:** a skill can register its own Settings panel, stored under `skills.<name>` in the layered settings files.
 
 **Tasks without a tab no longer run out of memory.** They kept a copy of every message, and were stopped with "disconnected" after enough traffic.
 
@@ -17,10 +27,10 @@ Release notes for `babavoss`, newest first. Pre-v1 releases are tagged `vX.Y.Z` 
 - **Task pages connect only to their own origin:** `connect-src` now blocks direct outside connections from page code, so use `host.net`. This can break a page that fetched from another host.
 - **SDK:** `hostRefusal(err)` tells a refused call from a failed one. `story()` no longer takes `grantedCapabilities`, `guardrails`, or `bundleSha256`, and its recorded host calls carry `allowed` instead of `decision`.
 
-**The agent journal takes notes about any skill, and keeps them.**
+**Agents can leave notes about what misled them.**
 
-- **Any skill:** `baba <skill> journal "<text>"` works for a skill without a surface or an open task.
-- **One journal per project:** entries live in `~/.babavoss/state/journals/`, shared by every worktree of a repository. They outlive the worktree and never appear in `git status`. An existing `.baba/journal.local.json` is no longer read and stays on disk.
+- **Any skill:** `baba <skill> journal "<text>"` records a note for the skill's author, also for a skill without a surface or an open task.
+- **One journal per project:** entries live in `~/.babavoss/state/journals/`, shared by every worktree of a repository. They outlive the worktree and never appear in `git status`.
 - **Traceable:** each entry records its checkout and the agent session that wrote it (`claude:`, `codex:`, or `t3:`).
 
 **One browser tab hosts one workspace.**
@@ -31,7 +41,7 @@ Release notes for `babavoss`, newest first. Pre-v1 releases are tagged `vX.Y.Z` 
 - **One panel to open or add:** the field on `/` searches your workspaces and the projects on this computer that are not added yet. A typed path like `~/Work/` browses folders. `Enter` opens or adds, `Tab` looks inside a folder, `Esc` goes back. This replaces the separate add wizard.
 - **Home is the skills list:** a row opens the skill's Promptware, play continues its latest task, and unfolding a row lists its tasks.
 - **Floating task bar:** a pill at the bottom left shows the workspace's and the current task's avatar, and unfolds to every open task on hover, focus, or touch. Tasks fill the whole window. A click selects, and a right click opens the menu of a task or of the workspace.
-- **New task avatars:** circles in half-steps of one hue, mirrored around the centre, always the same for the same task.
+- **Task avatars:** circles in half-steps of one hue, mirrored around the centre, always the same for the same task.
 - **Audit at a glance:** a widget on home shows the clean rate and recent trouble, and opens the full Audit page.
 - **One top bar:** breadcrumbs, `Settings`, and `Exit`. Settings open in a modal over the page you are on. `Cmd/Ctrl+K` goes home and back to the last task.
 
@@ -40,8 +50,6 @@ Release notes for `babavoss`, newest first. Pre-v1 releases are tagged `vX.Y.Z` 
 - **Lightpanda:** headless tasks always run in the embedded QuickJS.
 - **`host.exec` and `host.net` declarations:** both work without one. Older `surface.json` files still load, and their lists are ignored. File paths are still checked. A malformed command or URL now fails with `E_INVALID_REQUEST`.
 - **Workspace icons and colours:** workspaces show their initials. Saved icon settings are ignored.
-- **Desktop wallpaper:** home is the launcher.
-- **`~/.surface` migration:** a home from before `~/.babavoss` is no longer copied over.
 
 ## 0.92.0
 
