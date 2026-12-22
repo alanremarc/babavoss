@@ -1047,8 +1047,8 @@ const qjsBootstrapJS = `(function() {
       }
     },
     exec: (params) => syscall("host.exec", params),
-    net: (params) => syscall("host.net", params)
-  };
+    net: (params) => syscall("host.net", params),
+` + core.BlueprintClientJS + `  };
 
   // Track window.__baba registration and send "ready" at most once.
   let programRef = undefined;

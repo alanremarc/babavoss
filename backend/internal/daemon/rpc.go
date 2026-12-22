@@ -761,6 +761,9 @@ func (d *Daemon) handleSyscall(client *connectedClient, data wsSocketData, msg i
 				Type:  "fs_watch_event",
 				Event: &evCopy,
 			})
+			if msg.Method == contracts.CapBlueprintWatch {
+				go d.showBlueprintChange(client, data.BabaID)
+			}
 		},
 	})
 	if execErr != nil {
