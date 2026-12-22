@@ -292,11 +292,11 @@ Every accepted action that is not quiet is on disk before the daemon answers `20
 ```
 
 - **The place decides.** The folder's name is the id and the folder's home is the home. `homeDir` inside `state.json` is only a note, so a moved home takes its babas along once it is opened in its new place.
-- **Ids are unique across homes.** The daemon finds a baba through the registered homes and the open list. When a copied folder brings the same id into two homes, the first one found is the baba, and the other stays hidden.
+- **Ids are unique across homes.** The daemon finds a baba through the registered homes and the open list. When a copied folder brings the same id into two homes, the one that was last saved where it lies keeps the id, and the other gets a new one.
 - **A crash loses nothing acknowledged.** Quiet actions (`quiet: true`, such as switching an inspection tab) do not raise `gen` and are not written.
-- **Kept once changed.** A baba counts as changed when its `gen` is above 0 or it has a name. Any other baba leaves no folder when it is closed or left. What a crashed host left of one is cleared at the next start.
-- **A name** is given by a person or an agent and wins over the title its program shows. An empty name returns to the title. Renaming does not raise `gen`.
-- **A reset** writes a clean state (`state: null`) at the next `gen`, and keeps the name. The undo brings the state and its last change back.
+- **Kept once changed.** A baba counts as changed when its `gen` is above 0 or somebody picked its name or avatar (`chosen`). Any other baba leaves no folder when it is closed or left. What a crashed host left of one is cleared at the next start.
+- **The name and the avatar** are there from birth. Changing one does not raise `gen`.
+- **A reset** writes a clean state (`state: null`) at the next `gen`, and keeps the name and the avatar. The undo brings the state and its last change back.
 - **A state that cannot be read is an error,** never an empty baba, and the daemon leaves it as it is.
 
 ### Older Saves
