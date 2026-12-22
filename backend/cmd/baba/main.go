@@ -9,7 +9,7 @@ import (
 	"github.com/alanremarc/babavoss/backend/internal/daemon"
 )
 
-var version = "0.92.0"
+var version = "0.93.0"
 
 func main() {
 	os.Exit(cli.Run(context.Background(), os.Args[1:], cli.Deps{

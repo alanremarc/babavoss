@@ -2,7 +2,11 @@
 
 Release notes for `babavoss`, newest first. Pre-v1 releases are tagged `vX.Y.Z` on GitHub (`github:alanremarc/babavoss#vX.Y.Z`), and each skill's `baba/package.json` pins its SDK version. When upgrading across multiple versions, read every section from your current version up—later rules supersede earlier ones—then run `bun test` in each skill's `baba/` package and `baba restart` if a session is running.
 
-## Unreleased
+## 0.93.0
+
+**Upgrading a skill's types:** `CapabilityDeclarations` no longer has `host.exec` and `host.net`. Remove both from typed manifests, or the type check fails.
+
+**Tasks without a tab no longer run out of memory.** They kept a copy of every message, and were stopped with "disconnected" after enough traffic.
 
 **Host calls are labelled, measured, and held on request, and the permission system is gone.** Breaking: `baba permit` and `baba revoke`, the Permissions screen and its API, `guardrails` modes, and SHA-256-pinned grants are removed. Existing `permissions*.json` files and `guardrails` settings are ignored and left on disk. Skill bundles built against the older SDK keep running unchanged.
 

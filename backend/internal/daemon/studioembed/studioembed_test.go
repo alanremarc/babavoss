@@ -155,7 +155,7 @@ func TestRenderStudioHTMLDefaultsAndScriptSafety(t *testing.T) {
 	if parsed["projectName"] != "babavoss" {
 		t.Fatalf("unexpected projectName: %v", parsed["projectName"])
 	}
-	if parsed["version"] != "0.92.0" {
+	if parsed["version"] != "0.93.0" {
 		t.Fatalf("unexpected default version: %v", parsed["version"])
 	}
 
