@@ -26,6 +26,17 @@ Release notes for `babavoss`, newest first. Pre-v1 releases are tagged `vX.Y.Z` 
 - **For skill authors:** `useBaba` works as before. Its `role` is always `"leader"` and `stealLease` does nothing; both are deprecated. A screen cannot read `window.__baba` any more: read and act through `useBaba`.
 - **Breaking, for code that calls `connectBaba` itself:** it takes only `url`, and its result has no `role`, `host`, `onRoleChange`, or `stealLease`. `createFollowerBridge` and `POST /__api/suspend` are gone. In lists and the audit log, `browser` now means "a tab shows it", and the reasons `promote_browser` and `tab_steal` no longer occur.
 
+**Studio is one HUD now.** Three sheets lie one inside the other: this computer, the home, the baba. Each lists what is inside it and holds its own actions.
+
+- **At rest it is three marks** at the bottom left, over the baba you work in. A click on a mark opens its sheet, and a click outside or `Escape` closes it.
+- **This computer's sheet** lists every home with the babas running in it. One click on a pill opens that baba, from any home. It replaces the home picker and `Exit`.
+- **The home's sheet** lists its babas under `Running` and `Asleep`, and the skills that start a new one. It replaces the home page and the baba bar. `Copy path` and `Remove home` are in its last line.
+- **The baba's sheet** replaces the right-click menus: `Rename`, `New avatar`, `Restart`, `Reset`, `Put to sleep`, `Delete`, and more. The dots at the end of a row open it for a baba you are not in. `Delete` and `Remove home` ask once more.
+- **A waiting call shows in every tab,** whichever home its baba lives in.
+- **`Audit` and `Settings` open from the sheet they belong to.** The audit of every home is in this computer's sheet, no longer in the audit of your user folder.
+- **`Cmd/Ctrl+K`** opens and closes the home's sheet.
+- **Breaking, for code that calls the API:** `GET /__api/calls` always answers with every waiting call. Its `?home=` filter and the `elsewhere` count are gone.
+
 **A skill can keep state for the whole project.** Blueprint state is one file per skill, `<home>/.baba/blueprints/<skill>.json`, tracked by git and shared by all babas of that skill in the home.
 
 - **For skill authors:** `host.blueprint.read()`, `write()`, and `watch()`, without a declaration. A write from an old version fails with `E_STALE`. A file with a merge conflict fails with `E_BROKEN_STATE` and is never written over. `story()` takes a `mockBlueprintState()`.
@@ -53,12 +64,12 @@ Release notes for `babavoss`, newest first. Pre-v1 releases are tagged `vX.Y.Z` 
 
 - **One pill, two halves:** the left image is the blueprint's, the right one is the baba's own. The name stands beside it, and then what the baba is about now.
 - **Your babas get theirs at the first start.** A name you gave one stays.
-- **Change them:** `Rename` and `New avatar` in the baba's menu, or `baba rename` and `baba avatar <babaId> [file.svg]`.
+- **Change them:** `Rename` and `New avatar` in the baba's sheet, or `baba rename` and `baba avatar <babaId> [file.svg]`.
 - **For skill authors, both optional:** put a square `avatar.svg` beside `blueprint.json`, and give `defineBlueprint` a `birth({ seed, taken })` that answers with a `name`, an `avatar`, or both. `drawsFrom` and `squareSvg` in `babavoss/core` help. Without them the host decides.
 
 **One undo for a reset replaces snapshots.** Breaking: `baba snapshot`, `baba snapshots`, `baba restore`, their API routes, and the snapshot types of the SDK are gone. A baba still saves itself on every change.
 
-- **Undo a reset:** `baba undo <babaId>`, or `Undo reset` in the baba's menu, brings back what the last reset cleared. Work done since the reset is kept, and another undo returns to it.
+- **Undo a reset:** `baba undo <babaId>`, or `Undo reset` in the baba's sheet, brings back what the last reset cleared. Work done since the reset is kept, and another undo returns to it.
 - **A reset never loses work silently:** if the cleared state cannot be kept, the reset stops and says why.
 - **Deleting a baba deletes all of it,** including what a reset kept. Snapshots used to stay on disk. Existing ones under `~/.babavoss/state/tasks/snapshots/` are no longer read and can be deleted.
 

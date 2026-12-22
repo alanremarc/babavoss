@@ -155,29 +155,33 @@ Browsers resolve every `*.localhost` name to this computer (RFC 6761), so each b
 
 | URL | What it serves |
 | --- | --- |
-| `http://localhost:7777/` | **Home picker:** every home by name, with git worktrees under their repository, and the folders on this computer that can be added. No baba runs here. |
+| `http://localhost:7777/` | **The voss's own page:** its sheet alone. Every home by name with the babas awake in it, git worktrees under their repository, and the folders on this computer that can be added. |
 | `http://localhost:7777/<home>/…` | **Baba Studio** for one home. `…/babas/<babaId>` shows one baba in a frame; the other pages are described in 2.2. |
 | `http://<skill>.<babaId>.localhost:7777/` | **One baba's page:** the skill's `dist/`, served at the root `/`. Its CSP lets only Studio frame it (`frame-ancestors http://localhost:7777`) and lets it connect only to itself (`connect-src`). |
 | `ws://<skill>.<babaId>.localhost:7777/__baba/rpc?token=<launchToken>` | **The line to the voss.** The baba's VM answers `view`, `act`, `dump`, and `load` on it and makes its `host.*` calls. A tab asks for views and sends the person's actions on it. |
 
 ### 2.1 One Browser Tab, One Home
 
-- **The URL alone decides the home.** The first path segment is always the home's name (its `slug`), and nothing else picks one: no cookie, no last-used fallback. `/` shows the picker. An unknown name shows the picker and says so. A git worktree is its own home.
-- **One shared voss, one home per tab.** A browser tab asks the voss only for its own home (`?home=<slug>` on events, babas, and calls) and receives only that home's babas and events, plus a count of calls waiting elsewhere, shown as a dot on the home's avatar and on `Exit`. Two browser tabs can show two homes at once.
-- **Leaving a home leaves its babas running.** `Exit`, in the top bar of the home's own pages, leads back to the picker in the same tab. The babas stay awake in the voss, a held call keeps waiting, and an agent goes on with them. They stay recorded in `open-babas.json`, so the baba bar comes back when the person returns. A modified click opens the picker in another browser tab.
-- **One exception:** `Audit` of the user's own folder (`~`) can show every home.
+- **The URL alone decides the home.** The first path segment is always the home's name (its `slug`), and nothing else picks one: no cookie, no last-used fallback. `/` shows the sheet of the voss. An unknown name shows it too and says so. A git worktree is its own home.
+- **One shared voss, one home per tab.** A browser tab asks the voss only for its own home (`?home=<slug>` on events and babas) and receives only that home's babas and events. Two things reach every tab: every waiting call, and, while the voss's sheet is open, every home with its awake babas. Two browser tabs can show two homes at once.
+- **Leaving a home leaves its babas running.** Another home, or a baba in it, opens from the voss's sheet as a new page in the same tab; a modified click opens it in another browser tab. The babas stay awake in the voss, a held call keeps waiting, and an agent goes on with them.
+- **The voss's own `Audit` and `Settings` show from inside a home** (`/<home>/audit/voss`, `/<home>/settings/voss`): the events of every home, and the settings every home starts from. The voss's own page at `/` has neither yet.
 
 ### 2.2 Studio Today
 
-- **Home page: the babas of the home, newest change first.** One row each: its pill, its name, its title (its skill while it has none), the last change in words (`You changed the window`, or `An agent: select file` when the program gave no summary), and how long ago. A row opens its baba. An awake baba has its full colour, a sleeping one is dimmed. A second line appears only when it is needed: the baba runs its old code because the new one failed, with `Try again`, or another voss runs it now.
-- **Waiting calls** stand above the list with `Approve` and `Decline` in place. On a baba's or a skill's page they float over it.
-- **New baba:** under the list, every skill whose blueprint has a screen, with the left half of the pill. A click always opens a new baba, never an existing one. `Other skills` unfolds the rest, and each leads to its own page. In a home without babas, `New baba` with a line about each skill is the page. A home without skills says how to add one.
+Studio is one HUD over the baba in view. It exists to open the screens of running babas.
+
+- **Three sheets, one inside the other:** the voss, the home, the baba. Each lists what is inside it and holds its own actions. Of the sheets above, one line each stays at the top, and a click on it opens that sheet.
+- **At rest** the HUD is a pill at the bottom left with one mark each for the voss, the home, and the baba in view. Their names unfold beside the marks on hover or keyboard focus, never between them. A click on a mark opens its sheet over the dimmed baba; a click outside or `Escape` closes it.
+- **With nothing under it, the sheet is the page:** the voss's at `/`, the home's at `/<home>`, in the middle near the top.
+- **Voss sheet:** every home by name, git worktrees under their repository, each with the pills of its awake babas. A row opens the home, a pill opens that baba with one click. `Add home` lists the folders found on this computer, browses to one, or asks the system dialog. Typing finds a home, and a path browses folders.
+- **Home sheet:** its babas under `Running` and `Asleep`, newest change first. One row each: its pill, its name, its title (its skill while it has none), and how long ago it changed; the baba in view says `in view`. A row opens its baba. A second line appears only when it is needed: the baba runs its old code because the new one failed, with `Try again`, or another voss runs it now. Past five, the sleeping ones fold; past twelve babas, the sheet gains a search field and typing anywhere finds. Its head holds `Audit` and `Settings`, its last line the folder, `Copy path`, and `Remove home`.
+- **New baba:** in the home's sheet, every skill whose blueprint has a screen, with the left half of the pill. A click always opens a new baba, never an existing one. `Other skills` unfolds the rest, and each leads to its own page. In a home without babas, `New baba` with a line about each skill is the sheet. A home without skills says how to add one.
+- **Baba sheet:** opened from the baba's mark, or from the dots at the end of its row. It says what changed last (`You changed the window`, or `An agent: select file` when the program gave no summary), when, and whether the baba is awake. Its actions: `Open`, `Rename`, `New avatar`, `Restart`, `Reset`, `Undo reset`, `Put to sleep`, `Delete`, `Copy id`, `Pop out`, `Show skill`. `Audit` in its head is the audit of its skill. `Delete` and `Remove home` ask once more before they run.
+- **Waiting calls** float above the HUD in every tab, whichever home their baba lives in, with `Approve` and `Decline` in place.
 - **Names and avatars.** `Rename` edits the name in place, and an empty one brings back the name from birth. `New avatar` draws another one, as often as the person likes. Neither is a change to the work, so the baba keeps its place in the list.
-- **Baba bar:** a pill floating over the bottom left of the page. At rest it shows only the home's avatar and, in a baba, that baba's own pill; hover, keyboard focus, or a first touch unfolds every open baba with its name and title. The home comes first and cannot be closed.
-- **Baba menu** (right-click on a row or in the bar): rename, new avatar, new baba of its skill, show skill, reset, undo reset, reload, pop out, copy id, close, delete. A right click on the home's avatar opens `Audit`, `Settings`, `Copy path`, and `Exit`.
-- **Skill page:** the skill's promptware, with its own `Audit` and `Settings`, and a way to open its latest baba.
-- **Top bar:** breadcrumbs (`<home> / <skill> / …`), the page's own tools, `Settings`, and `Exit` back to the picker, where a home can be removed from the list. The home page adds a plain `Audit` link. `Settings` is the one modal, for the home or, on a skill's page, for that skill.
-- **Keyboard:** `Cmd/Ctrl+K` goes home, and from home back to the last baba. On the home page the arrow keys move over babas and skills and `Enter` opens. Past twelve babas the list folds the older ones and gains a search field, and typing anywhere finds.
+- **Pages under the HUD:** an audit, and a skill's page with its promptware and its own `Audit` and `Settings`. A page has one slim bar: its name, deeper steps, and its own tools. `Settings` is the one modal, for the voss, the home, or one skill.
+- **Keyboard:** `Cmd/Ctrl+K` opens the home's sheet and closes it; with the sheet alone on the page, it leads back to the last baba. In a sheet the arrow keys move, `Enter` opens, `→` opens the baba's own sheet, and `Escape` closes.
 - **Several babas per skill:** each `(home, skill)` pair supports `1..N` babas with an explicit `babaId` (`baba open <skill> [--id <babaId>]`, `baba <babaId> … --gen N`). A bare skill name fails and lists the babas there are.
 - **Reset and undo:** `reset` keeps the state it clears in the baba's `reset.json`, one per baba, and `undo` puts it back, keeping any work done since in its place. Both advance `gen` strictly monotonically (`409 Conflict` for stale callers).
 - **Skill settings:** a skill with `"settings": true` in `blueprint.json` registers a `Settings` component via `mountBabaUi(Baba, { settings })`, rendered in a lease-free cross-origin iframe (`?__view=settings`) and backed by `skills.<name>` in the 3-layer `settings*.json` files.
@@ -493,15 +497,14 @@ Telemetry is exhaust; the journal is testimony. It holds what only the agent kno
 
 ### Studio Audit Screen
 
-The Audit page (`/audit`, `/skills/<skill>/audit`) is the record of what happened. It gives no score and no verdict. In this order:
+The Audit page (`/audit`, `/audit/voss` for every home, `/skills/<skill>/audit`) is the record of what happened. It gives no score and no verdict. In this order:
 
-- **Waiting calls**, with `Approve` and `Decline` in place.
 - **Host calls**: grouped by kind and label, with count, failures, and typical duration, and the person's control for agent-caused and other calls beside each row. A change is written to the layer the view edits.
 - **Journal**: the agent's entries, newest first, each with the trouble it followed. Entries written before the last rebuild are dimmed.
 - **Worth a look**: the analyzer's findings as one-line rows, the most serious first.
 - **Events**: one plain line per event under its day: which baba, who did what, when, and its trouble in words (`Out of date`, `Refused`, `Failed`, `Not allowed`, `Slow`, `Large`). Equal neighbours fold into one line with a count; so do a baba's own repeated calls when a few other lines stand between them. The list filters by changes, by trouble, and by typing.
 
-A time window (all, 24 hours, 1 hour) applies to host calls, the journal, and events. Recording, its limits, and the layer they are written to are in one menu of the top bar.
+A time window (all, 24 hours, 1 hour) applies to host calls, the journal, and events. Recording, its limits, and the layer they are written to are in one menu of the page's bar.
 
 ---
 

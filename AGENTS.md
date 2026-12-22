@@ -31,7 +31,7 @@ Build bottom-up. Never import from a higher layer.
 - **A baba reaches nothing but the host:** it has its own origin, connects only to itself, and has no Node, Bun, or OS access.
 - **The program runs without its screen:** `dist/blueprint.js` never imports `ui/`, and `ui/` reaches the program only through `useBaba`.
 - **The host never compiles a skill.** It serves, hashes, and watches `dist/`.
-- **Studio shows babas first.** Blueprints are how a new one is opened. It reports friction, never a score. The first path segment alone decides the home, and `/` is the home picker.
+- **Studio is one HUD of three sheets:** voss, home, baba, each listing what is inside it with its own actions. It exists to open the screens of running babas, and reports friction, never a score. The first path segment alone decides the home, and `/` is the voss's own sheet.
 - **Settings merge in three layers:** the person's (`~/.babavoss/config/`), the home's (`.baba/settings.json`, tracked), and local (`.baba/settings.local.json`, ignored).
 - **The data folder (`~/.babavoss`, `--data`, `BABAVOSS_DATA`) holds what belongs to no home:** the person's settings, the list of homes, audit logs, journals, and the daemon's files.
 - **Old names keep working:** older CLI flags, environment variables, saved files, built bundles, and SDK exports still read. When you rename an SDK export, add the old name to that entry's `legacy.ts`.
