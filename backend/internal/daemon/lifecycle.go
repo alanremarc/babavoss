@@ -163,6 +163,7 @@ func (d *Daemon) wakeLocked(ctx context.Context, slot *babaRuntimeSlot) (*contra
 // ensureRunnerLocked returns the VM that runs the baba, and starts one when the baba sleeps. Caller holds the slot.
 func (d *Daemon) ensureRunnerLocked(ctx context.Context, slot *babaRuntimeSlot) (*connectedClient, error) {
 	slot.touch()
+	defer slot.touch() // waking takes time, and the rest time counts from its end
 	if existing := d.runner(slot); existing != nil {
 		if err := existing.waitReady(ctx); err != nil {
 			return nil, err

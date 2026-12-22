@@ -417,12 +417,10 @@ func TestUnusedBabaFallsAsleep(t *testing.T) {
 		t.Fatalf("a shown baba fell asleep: %s", b.d.GetBabaRuntime(id))
 	}
 	_ = page.conn.Close(websocket.StatusNormalClosure, "left")
-	pollUntil(t, 10*time.Second, 10*time.Millisecond, "the baba to fall asleep", func() bool {
-		return b.d.GetBabaRuntime(id) == contracts.BabaRuntimeClosed
+	pollUntil(t, 10*time.Second, 10*time.Millisecond, "the baba to fall asleep, closed and unclaimed", func() bool {
+		_, open := b.d.getOpenBaba(id)
+		return b.d.GetBabaRuntime(id) == contracts.BabaRuntimeClosed && !open && b.claim(id) == nil
 	})
-	if _, open := b.d.getOpenBaba(id); open || b.claim(id) != nil {
-		t.Fatalf("a sleeping baba is still open or claimed: %+v", b.claim(id))
-	}
 	if saved := b.saved(id); saved == nil || saved.Gen != 1 || fmt.Sprint(saved.State) != "map[n:2]" {
 		t.Fatalf("it fell asleep without its quiet change: %+v", saved)
 	}
