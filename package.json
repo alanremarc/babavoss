@@ -1,7 +1,7 @@
 {
   "name": "babavoss",
   "version": "0.93.1",
-  "description": "Page-first browser runtime and interactive workbench for Agent Skills, with opt-in Tailwind v4 + shadcn UI kit.",
+  "description": "Living software that you and AI share: the SDK, UI kit, and bundled skills of babavoss.",
   "license": "Apache-2.0",
   "repository": {
     "type": "git",
